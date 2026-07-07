@@ -83,3 +83,41 @@ class TestConfirmGate:
         assert row is not None
         assert row["status"] == "called"
         assert row["disposition"] is None
+
+    async def test_trash_ask_then_yes_trashes(  # type: ignore[no-untyped-def]
+        self, e2e_bot, seeded_trainee, test_pool: asyncpg.Pool
+    ) -> None:
+        """The 🗑 corner of the gate: ask(NOT_EXISTS) stages nothing, then the
+        🗑 apply (action="disposition") actually moves the contact to trash."""
+        del seeded_trainee
+        await e2e_bot.send_message("/start")
+        contact_id = await _seed_contact(test_pool)
+
+        # Tap 1: ask — still in the active set, nothing trashed
+        await e2e_bot.click_button(
+            _cd("disp_ask", contact_id, Disposition.NOT_EXISTS)
+        )
+        assert (
+            await test_pool.fetchval(
+                "SELECT count(*) FROM call_bot.contacts WHERE id = $1", contact_id
+            )
+            == 1
+        )
+
+        # Tap 2: 🗑 Да, в корзину (the existing apply action) — contact trashed
+        await e2e_bot.click_button(
+            _cd("disposition", contact_id, Disposition.NOT_EXISTS)
+        )
+        assert (
+            await test_pool.fetchval(
+                "SELECT count(*) FROM call_bot.contacts WHERE id = $1", contact_id
+            )
+            == 0
+        )
+        assert (
+            await test_pool.fetchval(
+                "SELECT count(*) FROM call_bot.contacts_trash WHERE id = $1",
+                contact_id,
+            )
+            == 1
+        )

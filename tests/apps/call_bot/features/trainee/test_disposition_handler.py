@@ -17,6 +17,7 @@ from apps.call_bot.features.trainee.handlers.disposition import (
     _on_disp_back,
     _on_disposition,
 )
+from apps.call_bot.features.trainee.templates.contact_card import ContactCardTemplates
 from apps.call_bot.models.call_state import ContactState
 from apps.call_bot.models.card_data import CardData
 from apps.call_bot.models.contact import Contact
@@ -174,31 +175,6 @@ class TestOnDisposition:
         assert fresh_data.contact.id == contact_id
         assert fresh_data.call_state == card_data.call_state
 
-    async def test_contact_not_found_shows_alert(self) -> None:
-        """Contact already gone at first fetch -> no service call, return early."""
-        telegram_id = 100
-        contact_id = 42
-
-        card_fetcher = AsyncMock()
-        card_fetcher.get_card_data.side_effect = ContactNotFoundError(
-            contact_id=contact_id,
-        )
-
-        disposition_service = AsyncMock()
-
-        # Simulate handler logic:
-        try:
-            await card_fetcher.get_card_data(telegram_id, contact_id)
-            # Would continue to apply_disposition
-            apply_called = True
-        except ContactNotFoundError:
-            # Show alert and return
-            apply_called = False
-
-        # Assertions
-        assert not apply_called
-        disposition_service.apply_disposition.assert_not_awaited()
-
     async def test_unitalk_state_unknown_when_no_result(self) -> None:
         """When call_state has no result, passes 'UNKNOWN' to service."""
         telegram_id = 100
@@ -324,6 +300,37 @@ class TestDispositionFailureSurface:
         assert any(e["event"] == "pipeline_entry_failed" for e in logs)
         # No card re-render attempted after a rolled-back write.
         callback.bot.edit_message_text.assert_not_called()
+
+    async def test_contact_not_found_shows_alert(self) -> None:
+        """Contact gone at fetch -> not-found toast, no service call (not silent)."""
+        callback_data = TraineeAction(
+            action="disposition",
+            contact_id=42,
+            value=Disposition.WANTS_PROGRAM,
+        )
+        callback_answer = CallbackAnswer(answered=False, disabled=False)
+
+        card_fetcher = AsyncMock()
+        card_fetcher.get_card_data.side_effect = ContactNotFoundError(contact_id=42)
+        disposition_service = AsyncMock()
+        call_state = AsyncMock()
+
+        with capture_logs() as logs:
+            await _on_disposition(
+                self._callback(),
+                callback_data,
+                callback_answer,
+                disposition_service,
+                card_fetcher,
+                call_state,
+                self._settings(),
+            )
+
+        assert callback_answer.text == ContactCardTemplates.contact_not_found()
+        disposition_service.apply_disposition.assert_not_awaited()
+        assert any(
+            e["event"] == "disposition_contact_not_found" for e in logs
+        )
 
 
 class TestDispositionRedisMirror:
@@ -531,6 +538,7 @@ class TestDispAsk:
                 TraineeAction(
                     action="disp_ask", contact_id=10, value=Disposition.NOT_EXISTS
                 ),
+                CallbackAnswer(answered=False, disabled=False),
                 card_fetcher,
                 call_state,
                 self._settings(),
@@ -552,6 +560,7 @@ class TestDispAsk:
             TraineeAction(
                 action="disp_ask", contact_id=10, value=Disposition.NO_ANSWER
             ),
+            CallbackAnswer(answered=False, disabled=False),
             card_fetcher,
             call_state,
             self._settings(),
@@ -566,16 +575,20 @@ class TestDispAsk:
             contact_id=10
         )
         call_state = AsyncMock()
+        callback_answer = CallbackAnswer(answered=False, disabled=False)
         await _on_disp_ask(
             self._callback(),
             TraineeAction(
                 action="disp_ask", contact_id=10, value=Disposition.NO_ANSWER
             ),
+            callback_answer,
             card_fetcher,
             call_state,
             self._settings(),
         )
+        # No pending staged, and no silent failure — trainee sees the toast.
         call_state.set_pending_disposition.assert_not_awaited()
+        assert callback_answer.text == ContactCardTemplates.contact_not_found()
 
 
 class TestDispBack:
@@ -604,6 +617,7 @@ class TestDispBack:
             await _on_disp_back(
                 TestDispAsk._callback(),
                 TraineeAction(action="disp_back", contact_id=10),
+                CallbackAnswer(answered=False, disabled=False),
                 card_fetcher,
                 call_state,
                 TestDispAsk._settings(),
@@ -614,3 +628,22 @@ class TestDispBack:
         assert any(
             e["event"] == "disposition_confirm_cancelled" for e in logs
         )
+
+    async def test_contact_not_found_shows_alert_no_clear(self) -> None:
+        """Contact gone before ◀ Нет -> not-found toast, pending NOT cleared."""
+        card_fetcher = AsyncMock()
+        card_fetcher.get_card_data.side_effect = ContactNotFoundError(contact_id=10)
+        call_state = AsyncMock()
+        callback_answer = CallbackAnswer(answered=False, disabled=False)
+
+        await _on_disp_back(
+            TestDispAsk._callback(),
+            TraineeAction(action="disp_back", contact_id=10),
+            callback_answer,
+            card_fetcher,
+            call_state,
+            TestDispAsk._settings(),
+        )
+
+        call_state.set_pending_disposition.assert_not_awaited()
+        assert callback_answer.text == ContactCardTemplates.contact_not_found()

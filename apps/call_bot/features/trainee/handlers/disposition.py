@@ -13,12 +13,45 @@ from dishka.integrations.aiogram import FromDishka, inject
 from apps.call_bot.errors import ContactNotFoundError, PipelineEntryWriteError
 from apps.call_bot.features.trainee.callbacks import TraineeAction
 from apps.call_bot.features.trainee.render_card import fire_and_forget_render
+from apps.call_bot.features.trainee.templates.contact_card import ContactCardTemplates
 from apps.call_bot.features.trainee.templates.disposition import DispositionTemplates
+from apps.call_bot.models.card_data import CardData
 from apps.call_bot.repositories.redis_call_state import RedisCallState
 from apps.call_bot.services.protocols import CardDataFetcher, DispositionApplier
 from libs.core.config import Settings
 
 logger = structlog.get_logger(__name__)
+
+
+async def _fetch_card_or_not_found(
+    card_fetcher: CardDataFetcher,
+    telegram_id: int,
+    contact_id: int,
+    callback_answer: CallbackAnswer,
+) -> CardData | None:
+    """Fetch the card; a deleted/missing contact → not-found toast + INFO log +
+    ``None``.
+
+    No silent bot failure (handlers.md §14, logging.md §5): the trainee sees
+    «Контакт удалён или не найден» instead of a dead tap, and the flow stays
+    reconstructable. ``except*`` because ``get_card_data`` runs a ``TaskGroup``
+    so ``ContactNotFoundError`` arrives wrapped in an ``ExceptionGroup`` (a plain
+    ``except`` would miss it); rule §8 forbids ``return`` inside ``except*``, so
+    the ``None`` sentinel carries the miss out.
+    """
+    data: CardData | None = None
+    try:
+        data = await card_fetcher.get_card_data(telegram_id, contact_id)
+    except* ContactNotFoundError:
+        data = None
+    if data is None:
+        callback_answer.text = ContactCardTemplates.contact_not_found()
+        logger.info(
+            "disposition_contact_not_found",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+        )
+    return data
 
 
 async def _on_disposition(
@@ -39,12 +72,10 @@ async def _on_disposition(
     contact_id = callback_data.contact_id
     disposition = callback_data.value
 
-    _not_found = False
-    try:
-        data = await card_fetcher.get_card_data(telegram_id, contact_id)
-    except* ContactNotFoundError:
-        _not_found = True
-    if _not_found:
+    data = await _fetch_card_or_not_found(
+        card_fetcher, telegram_id, contact_id, callback_answer
+    )
+    if data is None:
         return
 
     state = data.call_state
@@ -93,6 +124,7 @@ async def _on_disposition(
 async def _on_disp_ask(
     callback: CallbackQuery,
     callback_data: TraineeAction,
+    callback_answer: CallbackAnswer,
     card_fetcher: CardDataFetcher,
     call_state: RedisCallState,
     settings: Settings,
@@ -106,12 +138,10 @@ async def _on_disp_ask(
     contact_id = callback_data.contact_id
     disposition = callback_data.value
 
-    _not_found = False
-    try:
-        data = await card_fetcher.get_card_data(telegram_id, contact_id)
-    except* ContactNotFoundError:
-        _not_found = True
-    if _not_found:
+    data = await _fetch_card_or_not_found(
+        card_fetcher, telegram_id, contact_id, callback_answer
+    )
+    if data is None:
         return
 
     await call_state.set_pending_disposition(
@@ -137,6 +167,7 @@ async def _on_disp_ask(
 async def _on_disp_back(
     callback: CallbackQuery,
     callback_data: TraineeAction,
+    callback_answer: CallbackAnswer,
     card_fetcher: CardDataFetcher,
     call_state: RedisCallState,
     settings: Settings,
@@ -148,12 +179,10 @@ async def _on_disp_back(
     telegram_id = callback.from_user.id
     contact_id = callback_data.contact_id
 
-    _not_found = False
-    try:
-        data = await card_fetcher.get_card_data(telegram_id, contact_id)
-    except* ContactNotFoundError:
-        _not_found = True
-    if _not_found:
+    data = await _fetch_card_or_not_found(
+        card_fetcher, telegram_id, contact_id, callback_answer
+    )
+    if data is None:
         return
 
     await call_state.set_pending_disposition(telegram_id, contact_id, None)
@@ -199,27 +228,33 @@ def create_disposition_router() -> Router:
         )
 
     @router.callback_query(TraineeAction.filter(F.action == "disp_ask"))
+    @flags.callback_answer(pre=False)
     @inject
     async def on_disp_ask(
         callback: CallbackQuery,
         callback_data: TraineeAction,
+        callback_answer: CallbackAnswer,
         card_fetcher: FromDishka[CardDataFetcher],
         call_state: FromDishka[RedisCallState],
         settings: FromDishka[Settings],
     ) -> None:
-        await _on_disp_ask(callback, callback_data, card_fetcher, call_state, settings)
+        await _on_disp_ask(
+            callback, callback_data, callback_answer, card_fetcher, call_state, settings
+        )
 
     @router.callback_query(TraineeAction.filter(F.action == "disp_back"))
+    @flags.callback_answer(pre=False)
     @inject
     async def on_disp_back(
         callback: CallbackQuery,
         callback_data: TraineeAction,
+        callback_answer: CallbackAnswer,
         card_fetcher: FromDishka[CardDataFetcher],
         call_state: FromDishka[RedisCallState],
         settings: FromDishka[Settings],
     ) -> None:
         await _on_disp_back(
-            callback, callback_data, card_fetcher, call_state, settings
+            callback, callback_data, callback_answer, card_fetcher, call_state, settings
         )
 
     return router

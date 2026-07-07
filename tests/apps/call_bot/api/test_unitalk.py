@@ -499,6 +499,31 @@ class TestKnownCombos:
             assert len(error_calls) == 1
             assert error_calls[0].kwargs["cause"] == 999
 
+    def test_novel_fail_cause_still_logs_combo(self) -> None:
+        """obzvon-1 §4.1/§4.2: an unlisted FAIL cause renders «Не дозвонилась»
+        yet the observability belt still pages — the card-text remap does NOT
+        suppress the alert for a truly new FAIL cause."""
+        cs = AsyncMock(spec=RedisCallState)
+        payload = {
+            **VALID_PAYLOAD,
+            "call": {**VALID_PAYLOAD["call"], "state": "FAIL", "cause": 99},
+        }
+        app, _ = _make_app(call_state=cs)
+        with TestClient(app, raise_server_exceptions=False) as client:
+            with patch("apps.call_bot.api.routes.call_end.logger") as mock_logger:
+                client.post(
+                    "/webhook/unitalk",
+                    json=payload,
+                    headers={"X-Webhook-Secret": SECRET},
+                )
+            error_calls = [
+                c
+                for c in mock_logger.error.call_args_list
+                if c.args[0] == "unknown_call_combo"
+            ]
+            assert len(error_calls) == 1
+            assert error_calls[0].kwargs["cause"] == 99
+
     def test_null_cause_skips_combo_check(self) -> None:
         cs = AsyncMock(spec=RedisCallState)
         payload = {

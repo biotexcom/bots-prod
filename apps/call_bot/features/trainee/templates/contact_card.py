@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from apps.call_bot.models.enums import CallResult
 from libs.core.i18n import _t
 
 if TYPE_CHECKING:
@@ -174,7 +175,7 @@ class ContactCardTemplates:
         # FAIL/1 was caught by the dict above — the rest of FAIL is not-reached.
         if unitalk_state in _NOT_REACHED_STATES:
             return ContactCardTemplates.call_result_not_reached()
-        if unitalk_state == "ANSWER":
+        if unitalk_state == CallResult.ANSWER:
             return ContactCardTemplates.call_result_reached(
                 seconds_talk=seconds_talk,
             )
@@ -262,4 +263,6 @@ _RESULT_BY_COMBO: dict[tuple[str, int | None], _ResultFn] = {
     ("BUSYOUT", 16): lambda _: ContactCardTemplates.call_result_busyout(),
 }
 
-_NOT_REACHED_STATES: frozenset[str] = frozenset({"NOANSWER", "BUSY", "FAIL"})
+_NOT_REACHED_STATES: frozenset[CallResult] = frozenset(
+    {CallResult.NOANSWER, CallResult.BUSY, CallResult.FAIL}
+)
