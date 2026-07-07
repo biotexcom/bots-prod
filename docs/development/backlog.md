@@ -8,7 +8,9 @@ Row format: title · Status (`NEXT: <step> · hand-off: …`) · Design · Plan.
 ### call_bot
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| 83 — SIP cause codes (FAIL/18, FAIL/31, FAIL/65) + retry card + auto-trash | scoped | `docs/development/plans/2026-05-05-phase-83-design.md` | — |
+| Обзвон-1 — карточка недозвона: cause-коды (авто-трэш ТОЛЬКО FAIL/1, state-aware текст, все cause в `_KNOWN_COMBOS`) + слияние Раскладки-2 7→4 (кнопка `no_answer`) + confirm на ВСЕ итоги (синие; трэш «🗑 Да, в корзину»; pending-итог в Redis-blob `ContactState` — переживает reload+рестарт) + жирная шапка + защита трэша. Без миграции. Absorbs/supersedes Phase 83. | **NEXT: Plan** · hand-off `docs/development/handoff/obzvon-1.md` · seed `2026-07-07-obzvon-disposition-redesign-archive.md` | `docs/development/plans/2026-07-07-obzvon-1-design.md` | — |
+| Обзвон-2 — LLM-триаж «Другое» (Sonnet 5 + `libs/flows/brain_dialog` + snooze + таблица `contact_triage_events` + mig021 + кнопка `other` в Раскладке-1) | concept · seed §D (`2026-07-07-obzvon-disposition-redesign-archive.md`) | — |
+| Обзвон-3 — восстановление корзины (~3630 зря-в-трэше номеров; data-op, ПОСЛЕ деплоя Обзвон-1/2) | concept · seed §Z (`2026-07-07-obzvon-disposition-redesign-archive.md`) | — |
 
 ### potential
 | Phase | Status | Design | Plan |
