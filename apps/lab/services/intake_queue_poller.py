@@ -30,6 +30,12 @@ logger = structlog.get_logger(__name__)
 RETRY_TRANSIENT_S = 60  # server overloaded / timeout / rate limit — recovers fast
 RETRY_CREDIT_S = 3600  # the $200/mo Agent-SDK pool — won't recover for a while
 MAX_ATTEMPTS = 5
+
+
+def retry_seconds(category: str) -> int:
+    """The single source of truth for the re-due interval per retry category —
+    shared by the poller's bump and the first-attempt park in the intake service."""
+    return RETRY_CREDIT_S if category == "credit_limit" else RETRY_TRANSIENT_S
 POLL_BATCH = 5
 # The lab worker who dropped the file is not stored on the queue row; a retry is a
 # system action, attributed to this sentinel.
@@ -101,11 +107,7 @@ async def _poll_due(
                     attempts=row.attempts + 1,
                 )
             else:
-                seconds = (
-                    RETRY_CREDIT_S
-                    if row.category == "credit_limit"
-                    else RETRY_TRANSIENT_S
-                )
+                seconds = retry_seconds(row.category)
                 await repo.bump_attempt(row.id, now + timedelta(seconds=seconds))
                 logger.info(
                     "lab_intake_retry",

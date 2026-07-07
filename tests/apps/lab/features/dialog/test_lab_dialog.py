@@ -69,15 +69,15 @@ class _Deps(Provider):
 
     @provide(scope=Scope.REQUEST)
     def repo(self) -> LabRepository:
-        return self._m.repo  # type: ignore[no-any-return]
+        return self._m.repo
 
     @provide(scope=Scope.APP)
     def manager(self) -> LabDialogProcessManager:
-        return self._m.manager  # type: ignore[no-any-return]
+        return self._m.manager
 
     @provide(scope=Scope.APP)
     def sink(self) -> CandidateLabSink:
-        return self._m.sink  # type: ignore[no-any-return]
+        return self._m.sink
 
     @provide(scope=Scope.APP)
     async def sender(self) -> AsyncIterator[GroupSender]:
@@ -171,6 +171,7 @@ async def test_operator_text_enters_dialog_and_streams(
     )
     feed = await _run_text(container, state, _msg(reply_to=333))
     feed.assert_awaited_once()
+    assert feed.await_args is not None
     prompt = feed.await_args.kwargs["prompt"]
     assert "ROLE: lab-dialog" in prompt
     assert "PLACE:" in prompt
@@ -196,6 +197,7 @@ async def test_dialog_key_is_negative_lab_id_in_general_topic(
         ),
     )
     feed = await _run_text(container, state, _msg(thread_id=GENERAL_TOPIC))
+    assert feed.await_args is not None
     deps = feed.await_args.args[0]
     assert deps.dialog_key == -LAB_ID  # C4: unique per manager instance
     mocks.repo.by_thread.assert_not_awaited()
@@ -226,6 +228,7 @@ async def test_second_turn_sends_input_only(
     await state.set_state(BrainDialogSG.in_dialog)
     await state.set_data({"first_turn_done": True, "send_id": 5})
     feed = await _run_text(container, state, _msg(text="Tushundim"))
+    assert feed.await_args is not None
     prompt = feed.await_args.kwargs["prompt"]
     assert prompt == "INPUT: Tushundim"
 

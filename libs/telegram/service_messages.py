@@ -7,7 +7,7 @@ mirror aiogram's ContentType service members (verified against aiogram 3.29.1).
 
 from aiogram.enums import ContentType
 
-SERVICE_CONTENT_TYPES: frozenset[str] = frozenset(
+SERVICE_CONTENT_TYPES: frozenset[ContentType] = frozenset(
     {
         ContentType.FORUM_TOPIC_CREATED,
         ContentType.FORUM_TOPIC_EDITED,

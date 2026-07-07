@@ -389,6 +389,36 @@ async def test_final_check_runs_even_when_render_fails(
     final_check.assert_awaited_once()
 
 
+async def test_final_check_failure_after_record_never_parks(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # #11 (correctness review F2): the LAST file records (trail written), then the
+    # completeness turn RAISES. A recorded file must NEVER be parked — the failure
+    # is loud (lab_intake_render_failed), not a re-dued queue row + «queued» flicker.
+    svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
+    _stub_operator_records_full_panel(svc, repo, send_id, file_id="f1")
+
+    async def _boom(*_a: object, **_kw: object) -> None:
+        raise RuntimeError("final_check operator stream died")
+
+    # __slots__ forbids shadowing the bound method on the instance — patch the class.
+    monkeypatch.setattr(svc.__class__, "final_check", _boom)
+    resolved = await svc.intake_file(
+        send_id=send_id,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=9,
+        operator_id=1,
+    )
+    assert resolved is True  # recorded → success, never a park
+    # The reply keeps its verdict line — a park would have flipped it to «queued»
+    # (the bug: final_check raising fell through to the outer catch → _park_unexpected).
+    last_edit = svc._bot.edit_message_text.call_args.kwargs["text"]
+    assert last_edit != BoardTemplates.queued_line()
+
+
 async def test_intake_file_parks_on_unexpected_error(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:

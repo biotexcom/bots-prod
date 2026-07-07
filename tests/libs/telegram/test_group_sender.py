@@ -1,6 +1,8 @@
 """GroupSender — per-chat FIFO queue over the bot (fix-1 §4.1)."""
 
 import asyncio
+from collections.abc import AsyncIterator
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -32,7 +34,7 @@ def clock() -> FakeClock:
 
 
 @pytest_asyncio.fixture
-async def sender(bot: AsyncMock, clock: FakeClock):
+async def sender(bot: AsyncMock, clock: FakeClock) -> AsyncIterator[GroupSender]:
     async def instant_sleep(seconds: float) -> None:
         clock.now += seconds  # advance virtual time instead of waiting
 
@@ -41,7 +43,9 @@ async def sender(bot: AsyncMock, clock: FakeClock):
     await s.stop()
 
 
-async def test_send_returns_the_sent_message(sender, bot) -> None:
+async def test_send_returns_the_sent_message(
+    sender: GroupSender, bot: AsyncMock
+) -> None:
     msg = await sender.send_message(-100, message_thread_id=5, text="hi")
     assert msg.message_id == 7
     bot.send_message.assert_awaited_once_with(
@@ -53,11 +57,11 @@ async def test_send_returns_the_sent_message(sender, bot) -> None:
     )
 
 
-async def test_fifo_order_within_a_chat(sender, bot) -> None:
+async def test_fifo_order_within_a_chat(sender: GroupSender, bot: AsyncMock) -> None:
     order: list[str] = []
 
-    async def record(**kwargs) -> MagicMock:
-        order.append(kwargs["text"])
+    async def record(**kwargs: object) -> MagicMock:
+        order.append(cast(str, kwargs["text"]))
         return MagicMock(message_id=1)
 
     bot.send_message.side_effect = record
@@ -69,7 +73,9 @@ async def test_fifo_order_within_a_chat(sender, bot) -> None:
     assert order == ["a", "b", "c"]
 
 
-async def test_bad_request_reraises_to_the_caller(sender, bot) -> None:
+async def test_bad_request_reraises_to_the_caller(
+    sender: GroupSender, bot: AsyncMock
+) -> None:
     bot.edit_message_text.side_effect = TelegramBadRequest(
         method=None,  # type: ignore[arg-type]
         message="Bad Request: message to edit not found",
@@ -78,19 +84,19 @@ async def test_bad_request_reraises_to_the_caller(sender, bot) -> None:
         await sender.edit_message_text(-100, 9, "x")
 
 
-async def test_stop_drains_pending_items(bot, clock) -> None:
+async def test_stop_drains_pending_items(bot: AsyncMock, clock: FakeClock) -> None:
     async def instant_sleep(seconds: float) -> None:
         clock.now += seconds
 
     s = GroupSender(bot, clock=clock, sleeper=instant_sleep)
-    fut = asyncio.ensure_future(
-        s.send_message(-100, message_thread_id=1, text="last")
-    )
+    fut = asyncio.ensure_future(s.send_message(-100, message_thread_id=1, text="last"))
     await s.stop()
     assert (await fut).message_id == 7
 
 
-async def test_pacing_caps_at_18_actions_per_minute(bot, clock) -> None:
+async def test_pacing_caps_at_18_actions_per_minute(
+    bot: AsyncMock, clock: FakeClock
+) -> None:
     sleeps: list[float] = []
 
     async def recording_sleep(seconds: float) -> None:
@@ -98,14 +104,67 @@ async def test_pacing_caps_at_18_actions_per_minute(bot, clock) -> None:
         clock.now += seconds
 
     s = GroupSender(bot, clock=clock, sleeper=recording_sleep)
-    for i in range(19):
+    for i in range(18):
         await s.send_message(-100, message_thread_id=1, text=f"m{i}")
-    # the 19th action must have waited for the window to free up
-    assert sleeps, "action 19 within one minute must sleep"
+    assert not sleeps, "the first 18 actions in one minute must NOT be paced"
+    await s.send_message(-100, message_thread_id=1, text="m18")
+    # the 19th crosses the 18/min cap → it waits out the rest of the window
+    assert sleeps == [60.0], "action 19 waits the full window (no earlier action slept)"
     await s.stop()
 
 
-async def test_retry_after_pauses_and_retries_transparently(bot, clock) -> None:
+async def test_large_retry_after_halves_the_drain_rate(
+    bot: AsyncMock, clock: FakeClock
+) -> None:
+    # retry_after >= LARGE_RETRY_AFTER_S (10) drops the cap to 9/min for a minute —
+    # so the 10th action in that window waits (it would not at the normal 18 cap).
+    sleeps: list[float] = []
+
+    async def recording_sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        clock.now += seconds
+
+    bot.send_message.side_effect = [
+        TelegramRetryAfter(method=None, message="flood", retry_after=10),  # type: ignore[arg-type]
+        *[MagicMock(message_id=i) for i in range(20)],
+    ]
+    s = GroupSender(bot, clock=clock, sleeper=recording_sleep)
+    await s.send_message(-100, message_thread_id=1, text="m0")  # trips the 429 → halves
+    sleeps.clear()  # drop the retry_after sleep; watch only pacing from here
+    for i in range(1, 9):  # m1..m8 fill the 9-slot window (m0 already counts as 1)
+        await s.send_message(-100, message_thread_id=1, text=f"m{i}")
+    assert not sleeps, "9 actions fit the halved window"
+    await s.send_message(-100, message_thread_id=1, text="m9")  # the 10th must wait
+    assert sleeps, "with the drain rate halved to 9, the 10th action waits"
+    await s.stop()
+
+
+async def test_small_retry_after_does_not_halve(
+    bot: AsyncMock, clock: FakeClock
+) -> None:
+    # retry_after below the threshold pauses but keeps the full 18/min cap.
+    sleeps: list[float] = []
+
+    async def recording_sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        clock.now += seconds
+
+    bot.send_message.side_effect = [
+        TelegramRetryAfter(method=None, message="flood", retry_after=9),  # type: ignore[arg-type]
+        *[MagicMock(message_id=i) for i in range(20)],
+    ]
+    s = GroupSender(bot, clock=clock, sleeper=recording_sleep)
+    await s.send_message(-100, message_thread_id=1, text="m0")  # 429 < 10 → NO halving
+    sleeps.clear()
+    for i in range(1, 10):  # m1..m9 — 10 total, still under the un-halved 18 cap
+        await s.send_message(-100, message_thread_id=1, text=f"m{i}")
+    assert not sleeps, "the 18/min cap is intact — 10 actions do not pace"
+    await s.stop()
+
+
+async def test_retry_after_pauses_and_retries_transparently(
+    bot: AsyncMock, clock: FakeClock
+) -> None:
     sleeps: list[float] = []
 
     async def recording_sleep(seconds: float) -> None:
@@ -123,7 +182,7 @@ async def test_retry_after_pauses_and_retries_transparently(bot, clock) -> None:
     await s.stop()
 
 
-async def test_same_message_edits_are_spaced(bot, clock) -> None:
+async def test_same_message_edits_are_spaced(bot: AsyncMock, clock: FakeClock) -> None:
     sleeps: list[float] = []
 
     async def recording_sleep(seconds: float) -> None:
@@ -137,16 +196,20 @@ async def test_same_message_edits_are_spaced(bot, clock) -> None:
     await s.stop()
 
 
-async def test_noop_edit_is_suppressed_locally(sender, bot) -> None:
+async def test_noop_edit_is_suppressed_locally(
+    sender: GroupSender, bot: AsyncMock
+) -> None:
     await sender.edit_message_text(-100, 9, "same")
     await sender.edit_message_text(-100, 9, "same")  # identical — never sent
     assert bot.edit_message_text.await_count == 1
 
 
-async def test_newer_edit_coalesces_the_waiting_one(bot, clock) -> None:
+async def test_newer_edit_coalesces_the_waiting_one(
+    bot: AsyncMock, clock: FakeClock
+) -> None:
     release = asyncio.Event()
 
-    async def slow_first_call(**kwargs):
+    async def slow_first_call(**kwargs: object) -> MagicMock:
         await release.wait()
         return MagicMock(message_id=1)
 
@@ -173,7 +236,7 @@ async def test_newer_edit_coalesces_the_waiting_one(bot, clock) -> None:
     await s.stop()
 
 
-async def test_sends_never_coalesce(sender, bot) -> None:
+async def test_sends_never_coalesce(sender: GroupSender, bot: AsyncMock) -> None:
     await sender.send_message(-100, message_thread_id=1, text="a")
     await sender.send_message(-100, message_thread_id=1, text="a")
     assert bot.send_message.await_count == 2

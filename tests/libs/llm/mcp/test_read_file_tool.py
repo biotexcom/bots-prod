@@ -97,7 +97,7 @@ async def test_passport_read_appends_date_checks(
         raw="{}",
     )
     ctx = make_tool_context(role=None, surface=Surface.LAB_OPERATOR, file_id="F1")
-    ctx.container.get = AsyncMock(return_value=svc)
+    ctx.container.get = AsyncMock(return_value=svc)  # type: ignore[method-assign]
 
     result = await tool.run({"prompt": "read passport"}, ctx)
     payload = json.loads(result["content"][0]["text"])
@@ -120,7 +120,7 @@ async def test_non_passport_read_has_no_date_checks(
         doc_type="analysis_form", fields={"hemoglobin": "120"}, parse_ok=True, raw="{}"
     )
     ctx = make_tool_context(role=None, surface=Surface.LAB_OPERATOR, file_id="F1")
-    ctx.container.get = AsyncMock(return_value=svc)
+    ctx.container.get = AsyncMock(return_value=svc)  # type: ignore[method-assign]
 
     result = await tool.run({"prompt": "read this form"}, ctx)
     payload = json.loads(result["content"][0]["text"])

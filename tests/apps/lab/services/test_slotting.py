@@ -5,7 +5,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from apps.lab.models.enums import FileVerdict, Freshness, LabProgram
-from apps.lab.models.snapshot import build_initial_snapshot
+from apps.lab.models.snapshot import LabSnapshot, build_initial_snapshot
 from apps.lab.services.slotting import (
     SlotDecision,
     SlottingInput,
@@ -46,7 +46,7 @@ def _input(**kw: object) -> SlottingInput:
     return SlottingInput(**base)  # type: ignore[arg-type]
 
 
-def _snap():
+def _snap() -> LabSnapshot:
     return build_initial_snapshot(LabProgram.DONOR, passport_name="X")
 
 

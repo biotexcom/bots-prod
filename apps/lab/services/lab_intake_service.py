@@ -39,7 +39,7 @@ from apps.lab.features.board.render import force_uz
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabEventType
 from apps.lab.models.snapshot import deviations as snapshot_deviations
-from apps.lab.services.intake_queue_poller import RETRY_CREDIT_S, RETRY_TRANSIENT_S
+from apps.lab.services.intake_queue_poller import RETRY_TRANSIENT_S, retry_seconds
 from apps.lab.services.slotting import SlottingInput, apply_slotting, is_complete
 from libs.core.timezone import business_today, now_tashkent
 from libs.lab_link import CandidateLabSink
@@ -267,12 +267,13 @@ class LabIntakeService:
         """Download → placeholder reply → operator run → reply edit → header sync →
         completeness check. Returns True when the file needs no retry — slotted or a
         terminal rejection (a `FileTrail` entry exists) — and False when it was
-        parked for retry. NEVER raises into the supervising caller: any failure
-        (Claude down, infra error, a bug) parks the file (on `attempt == 0`) and
-        shows the queued line — the file is never lost and the worker is never left
-        in silence; the traceback still reaches the error topic. On a poller re-run
-        (`attempt > 0`) the poller owns the queue row, so this only edits the
-        reply."""
+        parked for retry. NEVER raises into the supervising caller: any failure once
+        the journal row exists (Claude down, infra error, a bug) parks the file (on
+        `attempt == 0`) and shows the queued line — the file is never lost and the
+        worker is never left in silence; the traceback still reaches the error topic.
+        A failure BEFORE the journal row (download) fails fast — nothing to re-run yet
+        (Change B/D). On a poller re-run (`attempt > 0`) the poller owns the queue row,
+        so this only edits the reply."""
         force_uz()
         scratch = _scratch_path(file_id)
         local_file: Path | None = None
@@ -385,15 +386,24 @@ class LabIntakeService:
                             send_id, group_id, header_id, snapshot
                         )
                     except Exception:
-                        # A recorded file is NEVER parked (#11): anything failing
-                        # after the trail is a RENDER failure — loud, not queued.
+                        # A recorded file is NEVER parked (#11): a RENDER failure is
+                        # loud, not queued — and it must not skip the completeness
+                        # check + mark_done below (the last file still needs them).
                         logger.exception("lab_intake_render_failed")
-                    if is_complete(snapshot) and not snapshot.collected:
-                        await self.final_check(
-                            send_id, group_id=group_id, operator_id=operator_id
-                        )
-                    if queue_id is not None:
-                        await self._repo.mark_done(queue_id)
+                    # final_check + mark_done ride their OWN guard: a recorded file is
+                    # never parked (#11), so an unexpected raise HERE (operator stream,
+                    # asyncpg) must stay loud, not fall through to the outer catch-all's
+                    # re-due. If mark_done is missed the row stays 'queued' and the
+                    # poller repaints from the trail + marks it done (no paid re-run).
+                    try:
+                        if is_complete(snapshot) and not snapshot.collected:
+                            await self.final_check(
+                                send_id, group_id=group_id, operator_id=operator_id
+                            )
+                        if queue_id is not None:
+                            await self._repo.mark_done(queue_id)
+                    except Exception:
+                        logger.exception("lab_intake_render_failed")
                     logger.info("lab_intake_completed", outcome=trail.verdict.value)
                     return True
                 if error_text:
@@ -424,8 +434,10 @@ class LabIntakeService:
                 # Last resort: an unexpected infra error or bug must never lose the
                 # file or freeze the reply. Log the traceback (→ error topic), re-due
                 # the journal row (if one exists), show the queued line. The poller
-                # retries + dead-letters. A failure BEFORE the journal row (download)
-                # means nothing was captured — nothing to re-run (Change B/D).
+                # retries + dead-letters. With no journal row (queue_id is None — a
+                # failure before the enqueue) there is nothing for the poller to claim;
+                # capture may already have archived a blob, which the 1d orphan-GCS
+                # job reconciles — the error-topic traceback is the record (Change B/D).
                 logger.exception("lab_intake_unexpected", attempt=attempt)
                 await self._park_unexpected(
                     send_id,
@@ -596,9 +608,7 @@ class LabIntakeService:
             # Attempt 0 owns its journal row: re-due it (never a second INSERT —
             # one row per file, Change D). On a poller re-run queue_id is None and
             # the poller owns the row's attempts/next_attempt.
-            seconds = (
-                RETRY_CREDIT_S if category == "credit_limit" else RETRY_TRANSIENT_S
-            )
+            seconds = retry_seconds(category)
             await self._repo.redue(
                 queue_id,
                 next_attempt_at=now_tashkent() + timedelta(seconds=seconds),
@@ -632,9 +642,10 @@ class LabIntakeService:
     ) -> None:
         """Best-effort park after an unexpected error: re-due the journal row (so the
         poller retries) + edit the reply to the queued line, each step suppressed so
-        the handler can never raise again. A failure BEFORE the journal row was
-        INSERTed (download/capture) leaves queue_id None — nothing was captured, so
-        there is nothing to re-run; the error-topic traceback is the only record."""
+        the handler can never raise again. A failure BEFORE the enqueue leaves queue_id
+        None — no journal row for the poller to claim, so there is nothing to re-run (a
+        capture that already ran is reconciled by the 1d orphan-GCS job); the
+        error-topic traceback is the only record."""
         if queue_id is not None:
             with contextlib.suppress(asyncpg.PostgresError, asyncpg.InterfaceError):
                 await self._repo.redue(

@@ -5,7 +5,7 @@ for the rest of the dialog and would escalate every later turn)."""
 import re
 from pathlib import Path
 
-from apps.potential.features.potential_pipeline.handlers.track_b.producer_dialog import (
+from apps.potential.features.potential_pipeline.handlers.track_b.producer_dialog import (  # noqa: E501
     THINK_HARD_LINE,
     _with_think_hard,
 )

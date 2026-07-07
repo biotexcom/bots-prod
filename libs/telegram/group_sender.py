@@ -9,9 +9,10 @@ same message. `TelegramRetryAfter` pauses the WHOLE per-chat queue and retries
 the item transparently (the caller never sees the 429 — the PTB "global brake"
 model); a large retry_after additionally halves the drain rate for a minute.
 No-op edits are suppressed locally; a newer queued edit for the same message
-DROPS the older waiting one (coalescing) — drops never reorder, per-message
-FIFO holds. BadRequest / NotFound / Forbidden re-raise into the awaiting
-caller: business handling stays at the call site.
+DROPS the older waiting one (coalescing) — per-message order is preserved
+(Telegram imposes no cross-message edit ordering). BadRequest / NotFound /
+Forbidden re-raise into the awaiting caller: business handling stays at the
+call site.
 
 The Конвейер-2 doctor group is the second consumer (rule-of-two → libs).
 """
@@ -23,7 +24,8 @@ import time
 from collections import deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, cast
+from functools import partial
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import structlog
 from aiogram.exceptions import TelegramRetryAfter
@@ -46,13 +48,14 @@ QUEUE_DEPTH_WARN = 20
 DRAIN_TIMEOUT_S = 5.0
 
 type EditKey = tuple[int, int]  # (chat_id, message_id)
+type ActionKind = Literal["send", "edit", "topic", "pin"]  # logging + pacing label
 
 
 @dataclass(slots=True)
 class _Action:
     run: Callable[[], Awaitable[Any]]
     future: asyncio.Future[Any]
-    kind: str  # "send" | "edit" | "topic" | "pin" — logging + pacing label
+    kind: ActionKind
     edit_key: EditKey | None = None  # set → coalescible (edits only)
     content_hash: str | None = None  # set → no-op-suppressible
     superseded: bool = False
@@ -301,9 +304,7 @@ class GroupSender:
             ),
         )
 
-    async def delete_forum_topic(
-        self, chat_id: int, message_thread_id: int
-    ) -> None:
+    async def delete_forum_topic(self, chat_id: int, message_thread_id: int) -> None:
         await self._submit(
             chat_id,
             kind="topic",
@@ -348,7 +349,7 @@ class GroupSender:
         self,
         chat_id: int,
         *,
-        kind: str,
+        kind: ActionKind,
         run: Callable[[], Awaitable[T]],
         edit_key: EditKey | None = None,
         content_hash: str | None = None,
@@ -381,10 +382,23 @@ class GroupSender:
             )
         wake.set()
         if chat_id not in self._workers or self._workers[chat_id].done():
-            self._workers[chat_id] = asyncio.create_task(
+            task = asyncio.create_task(
                 self._worker(chat_id), name=f"group-sender-{chat_id}"
             )
+            self._workers[chat_id] = task
+            # A worker only exits on stop() (clean) or cancellation; any OTHER exit
+            # is an unexpected crash whose traceback would otherwise be lost with the
+            # un-awaited task. Surface it at ERROR (→ error topic); the next _submit
+            # recreates the worker (the `.done()` check above).
+            task.add_done_callback(partial(self._on_worker_done, chat_id))
         return cast(T, await action.future)
+
+    def _on_worker_done(self, chat_id: int, task: asyncio.Task[None]) -> None:
+        if task.cancelled():
+            return
+        exc = task.exception()
+        if exc is not None:
+            logger.error("group_sender_worker_died", chat_id=chat_id, exc_info=exc)
 
     async def _worker(self, chat_id: int) -> None:
         queue = self._queues[chat_id]
@@ -484,8 +498,6 @@ class GroupSender:
             self._last_edit_at[action.edit_key] = now
 
 
-def _content_hash(
-    kind: str, body: str, markup: InlineKeyboardMarkup | None
-) -> str:
+def _content_hash(kind: str, body: str, markup: InlineKeyboardMarkup | None) -> str:
     markup_repr = markup.model_dump_json() if markup is not None else ""
     return f"{kind}\x00{body}\x00{markup_repr}"

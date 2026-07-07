@@ -1,6 +1,7 @@
 """SendService — create_send + came/no_show transitions."""
 
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from datetime import date
 from unittest.mock import AsyncMock, MagicMock
 
@@ -402,7 +403,7 @@ async def test_cancel_send_reasoned_close_shows_by_manager_word(
 _TODAY = date(2026, 7, 6)
 
 
-def _frozen_clock():  # type: ignore[no-untyped-def]
+def _frozen_clock() -> AbstractContextManager[MagicMock]:
     from unittest.mock import patch
 
     return patch("apps.lab.services.send_service.business_today", return_value=_TODAY)

@@ -65,3 +65,29 @@ def test_nothing_parseable_returns_none() -> None:
 def test_age_boundary_day_before_birthday() -> None:
     checks = passport_date_checks({"date of birth": "07.07.1991"}, today=TODAY)
     assert checks is not None and checks.age == 34  # birthday tomorrow
+
+
+def test_expiry_exactly_today_is_not_expired() -> None:
+    # boundary: valid THROUGH the expiry date — expired only STRICTLY after it.
+    checks = passport_date_checks({"Действителен до": "06.07.2026"}, today=TODAY)
+    assert checks is not None and checks.expired is False
+
+
+def test_issue_exactly_today_is_not_in_future() -> None:
+    # boundary: issued today is valid — «in the future» only STRICTLY after today.
+    checks = passport_date_checks({"Дата выдачи": "06.07.2026"}, today=TODAY)
+    assert checks is not None and checks.issue_in_future is False
+
+
+def test_out_of_order_dates_flag_false() -> None:
+    # the field's whole purpose: dob < issue < expiry must hold. Here the issue
+    # date precedes the birth date — a forgery signal → date_order_ok is False.
+    checks = passport_date_checks(
+        {
+            "Дата рождения": "01.01.2000",
+            "Дата выдачи": "01.01.1999",  # issued BEFORE birth → impossible
+            "Действителен до": "01.01.2030",
+        },
+        today=TODAY,
+    )
+    assert checks is not None and checks.date_order_ok is False
