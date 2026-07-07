@@ -9,10 +9,10 @@ import asyncpg
 import pytest
 import structlog
 from aiogram import Bot
-from aiogram.exceptions import TelegramRetryAfter
+from aiogram.exceptions import TelegramNotFound, TelegramRetryAfter
 
 from apps.lab.config import LabConfig
-from apps.lab.features.board.render import force_uz
+from apps.lab.features.board.render import force_uz, topic_title
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import LabProgram
 from apps.lab.models.send import LabSend
@@ -153,6 +153,36 @@ async def test_mark_came_syncs_existing_topic(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
+    send = make_lab_send(
+        send_id=5,
+        lab_id=LAB_ID,
+        status="arrived",
+        board_message_id=42,
+        topic_thread_id=88,
+    )
+    repo.get.return_value = send
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, "X")
+    repo.manager_pseudonym.return_value = "Aynura"
+    bot = AsyncMock(spec=Bot)
+    topics = AsyncMock(spec=TopicService)
+
+    svc = _service(registry, repo, bot, topics)
+    await svc.mark_came(5, operator_id=111)
+
+    bot.edit_forum_topic.assert_awaited_once()
+    # Pin the TITLE value, not just the call — a regression sending the stale date
+    # or dropping the (Manager) suffix would otherwise be invisible.
+    assert bot.edit_forum_topic.await_args.kwargs["name"] == topic_title(
+        send, passport_name="X", manager="Aynura"
+    )
+
+
+async def test_mark_came_topic_rename_graceful_when_topic_swept(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # error-handling.md §5: the topic may be swept between fetch and edit. The DB
+    # transition already landed, so a lost title repaint must NOT propagate.
+    repo = AsyncMock(spec=LabRepository)
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -163,10 +193,13 @@ async def test_mark_came_syncs_existing_topic(
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, "X")
     repo.manager_pseudonym.return_value = "Aynura"
     bot = AsyncMock(spec=Bot)
+    bot.edit_forum_topic.side_effect = TelegramNotFound(
+        method=MagicMock(), message="Bad Request: message thread not found"
+    )
     topics = AsyncMock(spec=TopicService)
 
     svc = _service(registry, repo, bot, topics)
-    await svc.mark_came(5, operator_id=111)
+    await svc.mark_came(5, operator_id=111)  # must not raise
 
     bot.edit_forum_topic.assert_awaited_once()
 

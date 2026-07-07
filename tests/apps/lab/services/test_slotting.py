@@ -112,12 +112,18 @@ def test_same_file_rerecord_is_accepted_not_duplicate() -> None:
     item = next(s.panel_item for s in _snap().slots)
     d = [SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])]
     snap1, _ = apply_slotting(
-        _snap(), _input(file_id="f1", form_date=T, decisions=d),
-        today=T, operator_id=1, now=NOW,
+        _snap(),
+        _input(file_id="f1", form_date=T, decisions=d),
+        today=T,
+        operator_id=1,
+        now=NOW,
     )
     snap2, verdict = apply_slotting(
-        snap1, _input(file_id="f1", form_date=T, decisions=d),
-        today=T, operator_id=1, now=NOW,
+        snap1,
+        _input(file_id="f1", form_date=T, decisions=d),
+        today=T,
+        operator_id=1,
+        now=NOW,
     )
     assert verdict is FileVerdict.ACCEPTED
     assert snap2.slots == snap1.slots  # state unchanged

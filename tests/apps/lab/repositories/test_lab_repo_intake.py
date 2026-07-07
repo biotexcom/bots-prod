@@ -201,9 +201,7 @@ async def test_set_queue_reply_fills_the_anchor(
     )
     await repo.set_queue_reply(qid, 555)
     row = next(
-        r
-        for r in await repo.claim_due(now=due + timedelta(seconds=1))
-        if r.id == qid
+        r for r in await repo.claim_due(now=due + timedelta(seconds=1)) if r.id == qid
     )
     assert row.reply_message_id == 555
 
@@ -227,8 +225,6 @@ async def test_redue_moves_due_and_category(
     await repo.redue(qid, next_attempt_at=later, category="credit_limit")
     assert qid not in {r.id for r in await repo.claim_due(now=now_tashkent())}
     row = next(
-        r
-        for r in await repo.claim_due(now=later + timedelta(seconds=1))
-        if r.id == qid
+        r for r in await repo.claim_due(now=later + timedelta(seconds=1)) if r.id == qid
     )
     assert row.category == "credit_limit"

@@ -7,7 +7,7 @@ import asyncpg
 import pytest
 
 from apps.lab.config import LabConfig
-from apps.lab.repositories.lab_repo import LabRepository
+from apps.lab.repositories.lab_repo import LabRepository, QueueCategory
 from apps.lab.services.intake_queue_poller import (
     MAX_ATTEMPTS,
     RETRY_CREDIT_S,
@@ -21,13 +21,11 @@ pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),
 ]
 
-_REGISTRY = {
-    7: LabConfig(lab_id=7, name="L", group_id=-100, board_topic_id=2)
-}
+_REGISTRY = {7: LabConfig(lab_id=7, name="L", group_id=-100, board_topic_id=2)}
 
 
 async def _enqueue(
-    repo: LabRepository, *, category: str = "transient"
+    repo: LabRepository, *, category: QueueCategory = "transient"
 ) -> tuple[int, int]:
     sid = await repo.create_send(lab_id=7, program="donor", passport_file_id="p")
     qid = await repo.enqueue(
@@ -185,6 +183,32 @@ async def test_poller_reclaims_overdue_processing_row(
     intake.intake_file.assert_awaited_once()  # the crashed row was reclaimed
     rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1))
     assert qid not in {r.id for r in rows}  # marked done
+
+
+async def test_bumped_processing_row_becomes_queued(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    # code-review #3: once a crashed 'processing' row is reclaimed and bumped, it
+    # must normalize to 'queued' — otherwise every later retry re-logs the poller's
+    # `lab_intake_rescued` branch with an ever-growing overdue_s.
+    repo = LabRepository(db_pool)
+    sid = await repo.create_send(lab_id=7, program="donor", passport_file_id="p")
+    qid = await repo.enqueue(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        thread_id=10,
+        reply_message_id=20,
+        category="transient",
+        next_attempt_at=now_tashkent() - timedelta(seconds=10),
+        status="processing",
+    )
+    intake = AsyncMock()
+    intake.repaint_from_trail.return_value = RepaintOutcome(repainted=False)
+    intake.intake_file.return_value = False  # not resolved → poller bumps
+    await _poll_due(repo, _REGISTRY, intake, now=now_tashkent())
+    (row,) = await repo.claim_due(now=now_tashkent() + timedelta(days=1))
+    assert row.id == qid and row.status == "queued"  # normalized, no longer rescued
 
 
 async def test_poller_dead_letter_edits_reply_to_resend_line(

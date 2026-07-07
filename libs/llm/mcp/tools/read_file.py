@@ -65,9 +65,7 @@ async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
             # STATES them, never computes (models fail temporal arithmetic).
             payload["date_checks"] = dataclasses.asdict(checks)
     return {
-        "content": [
-            {"type": "text", "text": json.dumps(payload, ensure_ascii=False)}
-        ]
+        "content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False)}]
     }
 
 

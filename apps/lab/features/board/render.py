@@ -45,6 +45,13 @@ def jump_link(group_id: int, thread_id: int) -> str:
     return f"https://t.me/c/{internal}/{thread_id}"
 
 
+def jump_url_for(group_id: int, send: LabSend) -> str | None:
+    """The deep link into a send's personal topic, or None if it has none."""
+    if send.topic_thread_id is None:
+        return None
+    return jump_link(group_id, send.topic_thread_id)
+
+
 TITLE_MAX = 128  # createForumTopic name limit
 
 # Arrival-status glyph for the topic title (same family as the card states).
@@ -152,9 +159,7 @@ def _list_toggle_btn(
         act = LabCardAction.LIST_HIDE if expanded else LabCardAction.LIST_SHOW
     else:
         act = (
-            LabCardAction.TOPIC_LIST_HIDE
-            if expanded
-            else LabCardAction.TOPIC_LIST_SHOW
+            LabCardAction.TOPIC_LIST_HIDE if expanded else LabCardAction.TOPIC_LIST_SHOW
         )
     label = BoardTemplates.list_hide() if expanded else BoardTemplates.list_show()
     # Green [📋] once the girl's panel is complete (design §4.11B).

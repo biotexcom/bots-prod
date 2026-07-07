@@ -100,9 +100,7 @@ def create_board_router() -> Router:
 
     @router.callback_query(
         LabCardCb.filter(
-            F.act.in_(
-                {LabCardAction.TOPIC_LIST_SHOW, LabCardAction.TOPIC_LIST_HIDE}
-            )
+            F.act.in_({LabCardAction.TOPIC_LIST_SHOW, LabCardAction.TOPIC_LIST_HIDE})
         )
     )
     @inject
@@ -280,8 +278,6 @@ async def _edit_markup(
     if not isinstance(message, Message):
         return
     try:
-        await sender.edit_message_reply_markup(
-            message.chat.id, message.message_id, kb
-        )
+        await sender.edit_message_reply_markup(message.chat.id, message.message_id, kb)
     except (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError) as exc:
         logger.warning("lab_board_edit_failed", error=exc.message)

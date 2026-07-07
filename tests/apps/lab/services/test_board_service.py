@@ -145,7 +145,10 @@ async def test_create_passes_program_icon(
     # A DONOR send's topic is created with the 👶 program icon (design §4.12).
     repo = AsyncMock(spec=LabRepository)
     repo.get.return_value = make_lab_send(
-        send_id=5, lab_id=LAB_ID, status="arrived", program=LabProgram.DONOR,
+        send_id=5,
+        lab_id=LAB_ID,
+        status="arrived",
+        program=LabProgram.DONOR,
         topic_thread_id=None,
     )
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.DONOR, "X")
@@ -171,7 +174,10 @@ async def test_refresh_board_keyboard_blue_after_sweep(
 
     repo = AsyncMock(spec=LabRepository)
     repo.get.return_value = make_lab_send(
-        send_id=5, lab_id=LAB_ID, status="arrived", board_message_id=42,
+        send_id=5,
+        lab_id=LAB_ID,
+        status="arrived",
+        board_message_id=42,
         topic_thread_id=None,
     )
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.DONOR, None)
@@ -215,4 +221,5 @@ async def test_toggle_topic_card_has_topic_scope_and_no_mavzu(
     cap, kb = await svc.toggle_topic_card(5, show=True)
     assert "⬜" in cap
     (toggle,) = kb.inline_keyboard[0]  # single-button row — no Mavzu in a topic
+    assert toggle.callback_data is not None
     assert LabCardCb.unpack(toggle.callback_data).act is LabCardAction.TOPIC_LIST_HIDE

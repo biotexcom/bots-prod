@@ -75,8 +75,9 @@ class LabSnapshot(BaseModel):
     # H2: the collected milestone was reported to the sink. Additive — old jsonb
     # parses via the default (database.md §20); replayed until True.
     collected_reported: bool = False
-    # the live topic-header message (the animated N/M counter) — process-agnostic
-    # so the poller / a restart edits the same message instead of re-posting.
+    # the pinned unified checklist card in the personal topic (fix-2 §4.11 — the
+    # deleted animated N/M header was replaced by this card) — process-agnostic so
+    # the poller / a restart edits the same message instead of re-posting.
     header_message_id: int | None = None
 
 

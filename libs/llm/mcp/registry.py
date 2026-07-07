@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, NotRequired, TypedDict
+from typing import TYPE_CHECKING, Any, Literal, NotRequired, TypedDict
 
 if TYPE_CHECKING:
     from aiogram import Bot
@@ -24,6 +24,11 @@ class ToolResult(TypedDict):
 
     content: list[dict[str, Any]]
     is_error: NotRequired[bool]
+
+
+# The closed set of progress stages a tool may report through `ToolContext.on_stage`
+# (fix-2 §4.11A ladder). Closed `Literal` so a producer typo is a type error.
+type LadderStage = Literal["reading", "crosscheck"]
 
 
 @dataclass(slots=True)
@@ -80,10 +85,11 @@ class ToolContext:
     # manager confirmed) refuses in CODE, not just in the brain's text rules.
     confirmed: bool = False
     # Optional CODE-supplied progress seam (fix-2 §4.11A): a tool reports its
-    # stage ("reading" / "crosscheck") so the conduit orchestrator can paint the
-    # per-file reply ladder. None (every non-conduit caller) = no-op. Plain
-    # Callable — the registry stays project-import-free (monorepo boundary).
-    on_stage: Callable[[str], None] | None = None
+    # stage so the conduit orchestrator can paint the per-file reply ladder. None
+    # (every non-conduit caller) = no-op. The stage set is a closed `Literal` (a
+    # stdlib type, NOT a project import — the monorepo boundary holds): a typo is a
+    # type error at the producer, never a silently-dropped ladder tick.
+    on_stage: Callable[[LadderStage], None] | None = None
 
 
 type ToolRun = Callable[[dict[str, Any], ToolContext], Awaitable[ToolResult]]

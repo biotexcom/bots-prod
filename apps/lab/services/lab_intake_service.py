@@ -31,13 +31,12 @@ from aiogram.exceptions import (
     TelegramNetworkError,
     TelegramNotFound,
 )
-from aiogram.types import ReplyParameters
+from aiogram.types import InlineKeyboardMarkup, ReplyParameters
 from structlog.contextvars import bound_contextvars
 
 from apps.lab.config import LabConfig
 from apps.lab.features.board.intake_render import card_caption, file_reply
-from apps.lab.features.board.render import card_keyboard, force_uz
-from apps.lab.features.board.render import jump_link as _jump_link
+from apps.lab.features.board.render import card_keyboard, force_uz, jump_url_for
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabEventType
 from apps.lab.models.snapshot import deviations as snapshot_deviations
@@ -45,7 +44,7 @@ from apps.lab.services.intake_queue_poller import RETRY_TRANSIENT_S, retry_secon
 from apps.lab.services.slotting import SlottingInput, apply_slotting, is_complete
 from libs.core.timezone import business_today, now_tashkent
 from libs.lab_link import CandidateLabSink
-from libs.llm.mcp.registry import ToolContext
+from libs.llm.mcp.registry import LadderStage, ToolContext
 from libs.models.enums import FileSource, Surface
 from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
 from libs.vision.frames import VideoExtractError
@@ -295,6 +294,7 @@ class LabIntakeService:
             # replays this report (H2). A BUG is NOT caught here → it propagates.
             logger.exception("lab_sink_write_failed", send_id=send_id)
             return
+
         # Success: persist the flag (+ audit event) so a re-collect never double-
         # reports. Post-commit of the sink call, mirrors the §D-4.1 ordering.
         def _flag(s: LabSnapshot) -> tuple[LabSnapshot, list[LabEventRow]]:
@@ -452,13 +452,21 @@ class LabIntakeService:
                             )
                     except Exception:
                         logger.exception("lab_intake_render_failed")
-                    if fc_error and queue_id is not None:
-                        await self._repo.redue(
-                            queue_id,
-                            next_attempt_at=now_tashkent()
-                            + timedelta(seconds=retry_seconds("transient")),
-                            category="transient",
-                        )
+                    if fc_error:
+                        # H1: re-attempt the completeness check. On attempt-0 we own
+                        # the journal row → re-due it here; on a poller RETRY
+                        # (queue_id is None, the poller owns the row) we MUST still
+                        # return False so the poller bumps + re-attempts — otherwise a
+                        # first-time record whose final_check errors would be marked
+                        # done and the 🟢 flip + sink report lost forever (code-review
+                        # #1). The failure already surfaced at ERROR via final_check.
+                        if queue_id is not None:
+                            await self._repo.redue(
+                                queue_id,
+                                next_attempt_at=now_tashkent()
+                                + timedelta(seconds=retry_seconds("transient")),
+                                category="transient",
+                            )
                         logger.info(
                             "lab_intake_completed", outcome="final_check_failed"
                         )
@@ -484,9 +492,7 @@ class LabIntakeService:
                 # Clean turn, nothing recorded: the operator handled it as a dialog
                 # (or a brain gap) — last-resort reply, NO paid re-run (#12E).
                 logger.warning("lab_intake_no_trail", file_id=file_id)
-                await self._edit(
-                    group_id, reply_id, BoardTemplates.could_not_process()
-                )
+                await self._edit(group_id, reply_id, BoardTemplates.could_not_process())
                 if queue_id is not None:
                     await self._repo.mark_done(queue_id)
                 logger.info("lab_intake_completed", outcome="no_trail_fallback")
@@ -586,7 +592,7 @@ class LabIntakeService:
         return send
 
     async def _download(
-        self, file_id: str, file_kind: str, scratch: Path
+        self, file_id: str, file_kind: FileKind, scratch: Path
     ) -> tuple[Path, Path | None]:
         """Fetch the file to a local path. Returns (capture_path, server_copy) —
         server_copy is the shared-volume path `finally` must clean, or None on the
@@ -626,25 +632,33 @@ class LabIntakeService:
 
     def _make_stage_hook(
         self, group_id: int, reply_id: int
-    ) -> Callable[[str], None]:
+    ) -> Callable[[LadderStage], None]:
         """A sync callback the operator's tools call to paint the ladder: 👀 on the
         read, 🧾 on the cross-check. Fire-and-forget edits (held in a strong-ref set,
-        coalesced by the sender); an unknown stage is ignored."""
+        coalesced by the sender). `LadderStage` is a closed Literal, so the stage is
+        always a valid `ladder_stage` key — no unknown-stage branch to guard."""
 
-        def on_stage(stage: str) -> None:
-            if stage == "reading":
-                icon = BoardTemplates.ladder_stage("reading")
-            elif stage == "crosscheck":
-                icon = BoardTemplates.ladder_stage("crosscheck")
-            else:
-                return
+        def on_stage(stage: LadderStage) -> None:
             task = asyncio.create_task(
-                self._edit(group_id, reply_id, icon), name=f"lab-ladder-{reply_id}"
+                self._edit(group_id, reply_id, BoardTemplates.ladder_stage(stage)),
+                name=f"lab-ladder-{reply_id}",
             )
             self._stage_tasks.add(task)
-            task.add_done_callback(self._stage_tasks.discard)
+            task.add_done_callback(self._on_stage_done)
 
         return on_stage
+
+    def _on_stage_done(self, task: asyncio.Task[None]) -> None:
+        # Discard the strong ref AND surface any escaped exception (F2): the inner
+        # `_edit` already swallows benign `_EDIT_ERRORS`, so anything reaching here is
+        # an unexpected fault that must hit the error topic, not asyncio's generic
+        # "Task exception was never retrieved".
+        self._stage_tasks.discard(task)
+        if task.cancelled():
+            return
+        exc = task.exception()
+        if exc is not None:
+            logger.error("lab_ladder_stage_failed", error=str(exc), exc_info=exc)
 
     async def edit_reply(self, group_id: int, reply_id: int, text: str) -> None:
         """Poller entrypoint: edit a parked file's reply ladder (dead-letter line)."""
@@ -683,7 +697,7 @@ class LabIntakeService:
         operator_id: int,
         *,
         file_id: str | None = None,
-        on_stage: Callable[[str], None] | None = None,
+        on_stage: Callable[[LadderStage], None] | None = None,
     ) -> str:
         snapshot = await self._repo.read_snapshot(send_id)
         prompt = _build_prompt(await self._send(send_id), snapshot, file_kind, file_id)
@@ -804,40 +818,55 @@ class LabIntakeService:
         send = await self._send(send_id)
         force_uz()
         if snapshot.header_message_id is not None:
-            with contextlib.suppress(*_EDIT_ERRORS):
-                await self._sender.edit_message_caption(
-                    group_id,
-                    snapshot.header_message_id,
-                    card_caption(send, snapshot, expanded=True),
-                    reply_markup=card_keyboard(
-                        send,
-                        place="topic",
-                        expanded=True,
-                        collected=snapshot.collected,
-                        jump_url=None,
-                    ),
-                    parse_mode=None,
-                )
-        if send.board_message_id is not None:
-            jump_url = (
-                _jump_link(group_id, send.topic_thread_id)
-                if send.topic_thread_id is not None
-                else None
+            await self._edit_caption(
+                group_id,
+                snapshot.header_message_id,
+                card_caption(send, snapshot, expanded=True),
+                card_keyboard(
+                    send,
+                    place="topic",
+                    expanded=True,
+                    collected=snapshot.collected,
+                    jump_url=None,
+                ),
             )
-            with contextlib.suppress(*_EDIT_ERRORS):
-                await self._sender.edit_message_caption(
-                    group_id,
-                    send.board_message_id,
-                    card_caption(send, snapshot, expanded=False),
-                    reply_markup=card_keyboard(
-                        send,
-                        place="board",
-                        expanded=False,
-                        collected=snapshot.collected,
-                        jump_url=jump_url,
-                    ),
-                    parse_mode=None,
-                )
+        if send.board_message_id is not None:
+            await self._edit_caption(
+                group_id,
+                send.board_message_id,
+                card_caption(send, snapshot, expanded=False),
+                card_keyboard(
+                    send,
+                    place="board",
+                    expanded=False,
+                    collected=snapshot.collected,
+                    jump_url=jump_url_for(group_id, send),
+                ),
+            )
+
+    async def _edit_caption(
+        self,
+        group_id: int,
+        message_id: int,
+        caption: str,
+        reply_markup: InlineKeyboardMarkup,
+    ) -> None:
+        try:
+            await self._sender.edit_message_caption(
+                group_id,
+                message_id,
+                caption,
+                reply_markup=reply_markup,
+                parse_mode=None,
+            )
+        except _EDIT_ERRORS as exc:
+            # A card repaint that fails must NOT be silent (code-review F1): a
+            # non-benign BadRequest (markup/parse) would freeze the checklist card —
+            # no 🟢 flip, no trace. "not modified" is the benign common case; logging
+            # it at warning is cheap and keeps the failure visible in the topic.
+            logger.warning(
+                "lab_card_sync_failed", message_id=message_id, error=exc.message
+            )
 
     async def _edit(self, group_id: int, message_id: int, text: str) -> None:
         try:

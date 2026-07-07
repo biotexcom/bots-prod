@@ -220,12 +220,19 @@ isolation (one row's failure never aborts the batch). Registered as
 
 ## 8. Signalling
 
-Per-file reply (one per file, edited through stages): `uploading()` → `recognizing()`
-→ `file_reply(verdict, seen_description)` (a fixed code status line + the operator's
-UZ "what I saw"). Aggregate header (topic message ↔ board card caption, single
-contract via `header_caption`): `⏳ Checking N/M` → `🟡 Collecting N/M` → `🟢
-Collected M/M`. The `HeaderAnimator` (reuses the `with_dots` walking-dots primitive)
-runs only on the topic header, best-effort; the board mirrors on counter change. All
+Per-file reply ladder (one reply per file, anchored ON the file message, icons only,
+edited in place via `BoardTemplates.ladder_stage`): `📥 received` (posted BEFORE the
+download, fix-2 §4.11А) → `⏳ waiting` (painted only when the operator pool is
+contended) → `👀 reading` (vision reads the file) → `🧾 crosscheck` → final
+`file_reply(verdict, seen_description)` (a fixed code status line + the operator's UZ
+"what I saw"). A download failure / dead-letter edits this SAME reply (`edit_reply`).
+Aggregate = the ONE unified checklist card (`card_caption`), IDENTICAL on the board and
+pinned in the girl's topic (fix-2 §4.11); its state line via `header_caption`:
+`⏳ Проверяю/Tekshiraman N/M` → `🟡 Собираю/Yig'yapman N/M` → `🟢 Собрано/Yig'ildi M/M`.
+Expanded appends the ✅/⬜ panel; over the UTF-16 caption budget it degrades
+deterministically to `collected_short` + missing-⬜ lines (§4.11C) — never a silent
+edit failure. **NO walking-dots animation anywhere in the group** — `HeaderAnimator` is
+DELETED (fix-2 §4.11); the DM `claude_runner` dots (`with_dots`) are unaffected. All
 renders go through `force_uz()` (hard-UZ).
 
 ## 9. Access / video (LAB2b shipped)

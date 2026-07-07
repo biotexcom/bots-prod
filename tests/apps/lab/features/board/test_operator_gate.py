@@ -15,9 +15,7 @@ from libs.models.enums import ManagerRole
 from libs.models.manager import Manager
 from libs.repositories.protocols import ManagerAuthChecker
 
-_LAB = LabConfig(
-    lab_id=7, name="Lab", group_id=-100123, board_topic_id=2
-)
+_LAB = LabConfig(lab_id=7, name="Lab", group_id=-100123, board_topic_id=2)
 
 
 def _manager(role: ManagerRole, *, is_active: bool = True) -> Manager:

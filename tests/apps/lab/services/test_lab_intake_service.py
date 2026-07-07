@@ -228,6 +228,89 @@ async def test_sync_card_edits_both_captions_with_keyboards(
     assert all(c.kwargs.get("reply_markup") is not None for c in calls)
 
 
+async def test_sync_card_logs_when_edit_fails(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # F1 (silent-failure): a card repaint that raises a non-benign BadRequest must
+    # NOT be swallowed silently — otherwise the operator sees a frozen card (no 🟢
+    # flip) with zero trace. The failure surfaces at warning (→ error topic).
+    import structlog
+    from aiogram.exceptions import TelegramBadRequest
+
+    svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
+    await repo.set_board_message_id(send_id, 42)
+    await repo.set_header_message_id(send_id, 99)
+    snap = await repo.read_snapshot(send_id)
+    svc._bot.edit_message_caption.side_effect = TelegramBadRequest(
+        method=MagicMock(), message="Bad Request: message caption is too long"
+    )
+    with structlog.testing.capture_logs() as logs:
+        await svc._sync_card(send_id, group_id=-100, snapshot=snap)
+    assert any(e["event"] == "lab_card_sync_failed" for e in logs)
+
+
+async def test_stage_hook_done_logs_unexpected_exception(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # F2: the inner _edit swallows benign _EDIT_ERRORS, so anything escaping a
+    # fire-and-forget ladder-stage task is an unexpected fault that must reach the
+    # error topic — not asyncio's generic "Task exception was never retrieved".
+    import structlog
+
+    svc, _repo, _sid = await make_intake_service(LabProgram.DONOR)
+
+    async def _boom() -> None:
+        raise RuntimeError("stage edit blew up")
+
+    task = asyncio.create_task(_boom())
+    await asyncio.wait({task})  # completes with an (as-yet unretrieved) exception
+    with structlog.testing.capture_logs() as logs:
+        svc._on_stage_done(task)
+    assert any(e["event"] == "lab_ladder_stage_failed" for e in logs)
+
+
+async def test_ladder_paints_waiting_when_operator_pool_contended(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # The ⏳ "waiting" ladder stage is emitted ONLY when the operator pool is
+    # contended (another file mid-read). Force .locked() by taking both permits.
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    sem = svc._operator_pool.slot()
+    await sem.acquire()
+    await sem.acquire()  # Semaphore(2) fully taken → .locked() is True
+    try:
+        await svc.intake_file(
+            send_id=sid,
+            file_id="f1",
+            file_kind="photo",
+            group_id=-100,
+            thread_id=7,
+            operator_id=5,
+        )
+    finally:
+        sem.release()
+        sem.release()
+    texts = [c.kwargs["text"] for c in svc._bot.edit_message_text.await_args_list]
+    assert BoardTemplates.ladder_stage("waiting") in texts
+
+
+async def test_ladder_no_waiting_when_operator_pool_free(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # The common idle-pool path must NOT paint ⏳ — the read starts at once.
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=7,
+        operator_id=5,
+    )
+    texts = [c.kwargs["text"] for c in svc._bot.edit_message_text.await_args_list]
+    assert BoardTemplates.ladder_stage("waiting") not in texts
+
+
 def _decision(item: str) -> SlottingInput:
     return SlottingInput(
         file_id=item,
@@ -325,9 +408,7 @@ async def test_clean_no_trail_turn_gets_fallback_reply_not_queue(
     assert last_edit == BoardTemplates.could_not_process()
 
 
-async def _write_trail(
-    svc: Any, repo: Any, send_id: int, *, file_id: str
-) -> None:
+async def _write_trail(svc: Any, repo: Any, send_id: int, *, file_id: str) -> None:
     """Write a real ACCEPTED trail via the record write-path (no operator run)."""
     snap = await repo.read_snapshot(send_id)
     item = snap.slots[0].panel_item
@@ -486,6 +567,55 @@ async def test_final_check_error_redues_not_done(
     )
 
 
+async def test_final_check_error_on_poller_retry_returns_false(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # code-review #1: on a poller RETRY (attempt>0 → intake_file holds NO queue_id)
+    # that records the file for the FIRST time then hits a final_check error, the H1
+    # re-due was gated on `queue_id is not None`, so it returned True → the poller
+    # marked the row done → the card never went 🟢 and the girl was never notified.
+    # The return MUST be False so the poller bumps + re-attempts (bounded by cap).
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    calls = {"n": 0}
+
+    async def _op(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
+        calls["n"] += 1
+        if calls["n"] == 1:  # the (retry) file turn — record the whole panel
+            snap = await repo.read_snapshot(sid)
+            await svc.record(
+                send_id=sid,
+                inp=SlottingInput(
+                    file_id="f1",
+                    name_match=True,
+                    is_form=True,
+                    in_panel=True,
+                    form_date=None,
+                    decisions=[
+                        SlotDecision(panel_item=s.panel_item, analysis_name="OAK")
+                        for s in snap.slots
+                    ],
+                    seen_description="ok",
+                ),
+                operator_id=5,
+            )
+            yield StreamEvent(kind="end", text="done")
+        else:  # the final_check turn — engine error
+            yield StreamEvent(kind="error", text="Claude down")
+
+    svc._operator.send = lambda *a, **k: _op(*a, **k)
+    ok = await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=7,
+        operator_id=5,
+        reply_message_id=99,  # the poller passes the existing ladder reply
+        attempt=1,  # poller retry: intake_file holds NO queue_id of its own
+    )
+    assert ok is False  # → poller bumps + re-attempts, never mark_done
+
+
 async def test_intake_file_parks_on_unexpected_error(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
@@ -638,7 +768,9 @@ async def test_stage_hook_edits_reading_then_crosscheck(
 
     await fire_and_drain("reading")
     await fire_and_drain("crosscheck")
-    hook("bogus")  # unknown stage → no task created
+    # An unknown stage is no longer a runtime concern: `on_stage` takes a closed
+    # `LadderStage` Literal, so a bad value is a type error at the producer, not a
+    # silently-dropped tick (fix-2 Post-work, type-review).
     assert not svc._stage_tasks
     texts = [c.kwargs["text"] for c in svc._bot.edit_message_text.await_args_list]
     assert "👀" in texts and "🧾" in texts

@@ -388,9 +388,13 @@ class LabRepository:
         return [QueueRow(**dict(r)) for r in rows]
 
     async def bump_attempt(self, queue_id: int, next_attempt_at: datetime) -> None:
+        # Normalize status→'queued' (like redue): a born-'processing' attempt-0 row
+        # reclaimed once is now a plain parked retry, so it must NOT keep re-entering
+        # the poller's "rescued" branch each cycle with an ever-growing overdue_s
+        # (code-review #3 — metrics accuracy; the retry itself was already correct).
         await self._pool.execute(
             "UPDATE call_bot.lab_intake_queue "
-            "SET attempts=attempts+1, next_attempt_at=$2 WHERE id=$1",
+            "SET attempts=attempts+1, next_attempt_at=$2, status='queued' WHERE id=$1",
             queue_id,
             next_attempt_at,
         )

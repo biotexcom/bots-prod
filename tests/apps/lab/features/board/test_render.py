@@ -12,6 +12,7 @@ from apps.lab.features.board.render import (
     card_keyboard,
     confirm_keyboard,
     jump_link,
+    program_emoji,
     short_name,
     topic_title,
 )
@@ -123,6 +124,7 @@ def test_arrived_board_keyboard_blue_callback_without_topic(
     )
     mavzu = kb.inline_keyboard[0][1]
     assert mavzu.url is None and mavzu.style == "primary"
+    assert mavzu.callback_data is not None
     assert LabCardCb.unpack(mavzu.callback_data).act is LabCardAction.TOPIC
 
 
@@ -134,9 +136,8 @@ def test_topic_place_has_no_mavzu_and_own_toggle_scope(
         send, place="topic", expanded=True, collected=False, jump_url=None
     )
     (toggle,) = kb.inline_keyboard[0]
-    assert LabCardCb.unpack(toggle.callback_data).act is (
-        LabCardAction.TOPIC_LIST_HIDE
-    )
+    assert toggle.callback_data is not None
+    assert LabCardCb.unpack(toggle.callback_data).act is (LabCardAction.TOPIC_LIST_HIDE)
 
 
 def test_list_button_goes_green_on_collected(
@@ -204,6 +205,20 @@ def test_topic_title_clamps_128_and_survives_missing_parts(
     assert len(topic_title(send, passport_name="R" * 300, manager=None)) <= 128
     dated = topic_title(send, passport_name=None, manager=None)
     assert dated.startswith("✅ ") and "(" not in dated  # date fallback, no "()"
+
+
+@pytest.mark.parametrize(
+    ("program", "expected"),
+    [
+        (LabProgram.DONOR, "👶"),
+        (LabProgram.SURROGATE_DONOR, "🤰👶"),
+        (LabProgram.SURROGATE, "🤰"),
+    ],
+)
+def test_program_emoji_is_baby_not_egg(program: LabProgram, expected: str) -> None:
+    # Positive counterpart to the 🥚-absent drift-lock: a regression mapping DONOR
+    # to the wrong glyph would pass test_no_egg_emoji but not this.
+    assert program_emoji(program) == expected
 
 
 def test_card_caption_appends_note_line_when_set(

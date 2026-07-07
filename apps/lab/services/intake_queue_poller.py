@@ -42,6 +42,8 @@ def retry_seconds(category: QueueCategory) -> int:
     """The single source of truth for the re-due interval per retry category —
     shared by the poller's bump and the first-attempt park in the intake service."""
     return RETRY_CREDIT_S if category == "credit_limit" else RETRY_TRANSIENT_S
+
+
 POLL_BATCH = 5
 # The lab worker who dropped the file is not stored on the queue row; a retry is a
 # system action, attributed to this sentinel.

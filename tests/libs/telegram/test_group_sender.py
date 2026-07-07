@@ -252,9 +252,7 @@ async def test_send_message_passes_reply_parameters(
     assert bot.send_message.call_args.kwargs["reply_parameters"] is rp
 
 
-async def test_dedup_dicts_capped_at_512(
-    sender: GroupSender, bot: AsyncMock
-) -> None:
+async def test_dedup_dicts_capped_at_512(sender: GroupSender, bot: AsyncMock) -> None:
     for i in range(DEDUP_CACHE_MAX + 1):
         await sender.edit_message_text(-100, i, f"t{i}")
     assert len(sender._last_content) == DEDUP_CACHE_MAX
