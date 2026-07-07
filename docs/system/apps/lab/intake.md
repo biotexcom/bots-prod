@@ -55,76 +55,65 @@ worth the flagship; revisit against the $200/mo Agent-SDK pool after deploy).
 ## 3. Orchestration — `lab/services/lab_intake_service.py`
 
 `intake_file(*, send_id, file_id, file_kind, group_id, thread_id, operator_id,
-mime="application/octet-stream", reply_message_id=None, attempt=0) -> bool`
-(conduit-1a added `mime`). **fix-1 Changes B+D — archive-first + journal-first:**
-capture and the queue-journal row happen BEFORE any group I/O, so a flood/crash at
-the first send loses nothing (F-C7). The order:
-1. **Download — no UI yet** («nothing to lose a file over»). **Photo/PDF:**
-   `bot.get_file(file_id)` → when the local server returns an ABSOLUTE `file_path`
-   (LAB2c) that on-disk server copy is captured as `local_file` and deleted in
-   `finally` (cloud mode returns a RELATIVE path → no on-disk copy to clean) →
-   `bot.download(file, …)` writes the /tmp scratch; `capture_path = scratch`.
-   **Video (LAB2b+):** the video path ALWAYS runs (the dev `video_enabled` gate was
-   removed in LAB2c) — `bot.get_file(file_id)` (the local server returns an absolute
-   on-disk `file_path` on the shared volume — no byte streaming; an empty path fails
-   fast into the catch-all); `capture_path = local_file`. **conduit-1a: the video is
-   NO LONGER montaged at intake** — Gemini reads the `gs://` object natively (the
-   montage moved to the `ClaudeVisionReader` fallback). The stored `file_id` stays
-   the VIDEO's.
-2. **Total capture (conduit-1a, code seam, BEFORE the placeholder), attempt 0 only:**
-   `FileCaptureService.capture(local_path=<video local_file | photo/doc scratch>,
-   file_id, source=FileSource.LAB, contact_id=None, created_by=operator_id, mime=…)`
-   — one `call_bot.files` row + one GCS blob per file (`files.contact_id` is NULL at
-   lab intake — `LabSend` is passport-keyed). See
-   `docs/system/libs/vision/vision-capture.md`.
-3. **Journal (fix-1 Change D), attempt 0 only:** `repo.enqueue(reply_message_id=NULL,
-   category="transient", next_attempt_at=now + JOURNAL_GRACE_S=300 s)` — the queue
-   row is a PROCESSING journal, created up front and due in 5 min. A crash anywhere
-   later → the poller claims the overdue row (§4.2 trail check decides repaint vs
-   re-run). One row per file, ever. `lab_intake_journaled` logs `queue_id`.
-4. **Placeholder — rides the sender** (cannot 429 into the catch-all): posts
-   `video_checking()` (video) / `recognizing()` (photo/PDF) directly via
-   `_ensure_reply` (there is no separate `uploading` stage now — download+capture
-   already ran; on a poller re-run `reply_id` is set so this edits the existing
-   reply). Then `set_queue_reply(queue_id, reply_id)` fills the anchor.
-5. `_ensure_header` — post the N/M header message once (persisted surgically via
-   `jsonb_set` on `snapshot.header_message_id`, so a concurrent `record_analysis`
-   write is never clobbered); start the best-effort walking-dots `HeaderAnimator`.
-   Then `_run_operator` — run the operator with `ToolContext(surface=LAB_OPERATOR,
-   container=self._container = the APP parent, file_kind=<the seam's file kind>,
-   file_id=<the telegram file_id>)` (LAB2d: `file_kind` is the deterministic carrier
-   the УЗИ gate keys on; conduit-1a: `file_id` is how `read_file` resolves the
-   captured `FileRef`). The prompt carries the STATE and the INPUT (names the
-   `file_id`, tells the operator to `read_file`). `contextlib.aclosing` on the stream.
-6. After the operator run, read the snapshot and look for the file's `FileTrail`
-   entry FIRST. If it exists the file IS slotted (even if a non-terminal `error`
-   StreamEvent was seen). **fix-1 #11 — a recorded file is NEVER re-queued:** the
-   reply edit (`file_reply(verdict, seen_description)`) + header sync run inside
-   their OWN `try/except` — any failure there is a RENDER failure
-   (`lab_intake_render_failed` ERROR → error topic), never a park. Then, OUTSIDE
-   that guard, if `is_complete` → `final_check` (so the completeness check still
-   fires when the last file's render crashed); on attempt 0 `mark_done(queue_id)`;
-   return `True`.
-7. No trail entry → the file was not recorded. **fix-1 splits the two cases:**
-   - `error_text` non-empty (real engine failure) → `_on_failure(error_text,
-     queue_id=queue_id)`: classify (`ClaudeBannerTemplates.classify_error` →
-     `credit_limit` vs `transient`), on attempt 0 `redue` the SAME journal row
-     (never a second INSERT) + append the `file_queued` event, throttle the error
-     topic (`SET lab:err_throttle:{category} NX EX 3600`), edit the reply to
-     `queued_line()`; return `False`.
-   - clean turn, nothing recorded (the operator handled it as a dialog / a brain
-     gap) → `lab_intake_no_trail` WARNING, edit the reply to `could_not_process()`
-     (the last-resort bilingual «пришлите чётче / что передать» line), on attempt 0
-     `mark_done(queue_id)`, return `True` — NO paid re-run (#12E). `outcome=no_trail_fallback`.
-8. `except Exception` (last resort) — an unexpected infra error/bug must never lose
-   the file or freeze the reply: `logger.exception` (→ error topic with traceback),
-   `_park_unexpected(queue_id=queue_id)` (best-effort `redue(category=transient)` if
-   the journal row exists + `queued_line()` if a reply was posted, each suppressed),
-   return `False`. A failure BEFORE the journal row (download/capture) leaves
-   `queue_id` None — nothing was captured, so there is nothing to re-run.
-   `intake_file` therefore NEVER raises into its supervising caller; the poller
-   retries and dead-letters at `MAX_ATTEMPTS`.
-7. `finally` — stop the animator; delete the scratch file AND the shared-volume
+mime="application/octet-stream", reply_message_id=None, source_message_id=None,
+attempt=0) -> bool` (conduit-1a added `mime`; fix-2 added `source_message_id` to
+anchor the ladder). **fix-2 §4.11а/§4.11б — journal FIRST OF ALL:** the queue row
+is born before the download, so EVERY later failure (now including the download)
+leaves a claimable row and edits the operator-visible ladder. The order:
+1. **Journal first-of-all (attempt 0 only):** `repo.enqueue(reply_message_id=NULL,
+   category="transient", next_attempt_at=now + PROCESSING_DEADLINE_S=900 s,
+   status="processing")` — only Postgres can fail before it. Born `processing`, due
+   at the crash deadline; a clean run marks it done long before then. One row per
+   file, ever. `lab_intake_journaled` logs `queue_id`. (`JOURNAL_GRACE_S` retired.)
+2. **📥 immediately** — `_ensure_reply(text=ladder_stage("received"),
+   reply_to=source_message_id)`: posts the ladder reply ANCHORED on the file message
+   (via `ReplyParameters`) BEFORE the download, so there is no first-feedback
+   silence. `set_queue_reply(queue_id, reply_id)` fills the anchor.
+3. **Download inside a stamina mini-retry** (`on=TelegramNetworkError, attempts=3,
+   timeout=10 s`): `_download` splits the video (absolute on-disk `file_path` from
+   the local Bot API server — empty path → `VideoExtractError`) vs photo/PDF
+   (`bot.download` to the /tmp scratch; an absolute server copy is captured for
+   `finally` cleanup). A hard failure → `_on_download_failure`: edit the ladder to
+   `download_retrying()`, `redue` the row (queued, due at `retry_seconds`), return
+   `False` (`lab_intake_download_failed` WARNING). conduit-1a: the video is NOT
+   montaged at intake — Gemini reads the `gs://` object natively.
+4. **Idempotent capture (fix-2 §4.11а B2):** probe `files.by_telegram_file_id`; a
+   row already exists → SKIP capture (`lab_intake_capture_skipped`; a NULL-`gs_uri`
+   row is repaired by the hourly `gcs-reupload` job); else
+   `FileCaptureService.capture(...)` — one `files` row + one GCS blob (`contact_id`
+   NULL at lab intake). The PROBE decides, not the attempt counter, so a re-run whose
+   attempt-0 died before capture still archives and one after a good capture never
+   duplicates. See `docs/system/libs/vision/vision-capture.md`.
+5. **⏳ only when contended:** if `operator_pool.slot().locked()` (someone else is
+   mid-read) edit the ladder to `ladder_stage("waiting")`; else the read starts at
+   once and 👀 follows.
+6. **Operator run with the ladder stage hook:** `_run_operator(...,
+   on_stage=self._make_stage_hook(group_id, reply_id))` threads the hook into
+   `ToolContext(surface=LAB_OPERATOR, container=<the APP parent>, file_kind=<seam
+   kind>, file_id=<telegram id>, on_stage=…)`. `read_file` fires `"reading"` → 👀 and
+   `record_analysis` fires `"crosscheck"` → 🧾 (fire-and-forget edits, coalesced by
+   the sender; NO dots animation anywhere in the group — §4.11B).
+7. After the run, read the snapshot, look for the file's `FileTrail` entry FIRST. If
+   it exists the file IS slotted. **#11 — a recorded file is NEVER re-queued:** the
+   verdict edit (`file_reply`) + `_sync_card` (repaints BOTH the pinned topic card
+   and the board card, each WITH its keyboard) run in their OWN `try/except`
+   (`lab_intake_render_failed` ERROR, never a park). Then, OUTSIDE that guard, if
+   `is_complete` → `fc_error = final_check(...)`. **fix-2 H1:** a RETURNED
+   `final_check` error → `redue` the row (bounded by `MAX_ATTEMPTS`), `outcome=
+   final_check_failed`, return `False`; else `mark_done(queue_id)`, return `True`.
+8. No trail entry → the file was not recorded:
+   - `error_text` non-empty (engine failure) → `_on_failure`: classify (`credit_limit`
+     vs `transient`), on attempt 0 `redue` the SAME row + append `file_queued`,
+     throttle the error topic (`SET lab:err_throttle:{category} NX EX 3600`), edit the
+     reply to `queued_line()`; return `False`.
+   - clean turn, nothing recorded → `lab_intake_no_trail` WARNING, edit the reply to
+     `could_not_process()`, on attempt 0 `mark_done`, return `True` — NO paid re-run
+     (#12E). `outcome=no_trail_fallback`.
+9. `except Exception` (last resort) — `logger.exception` (→ error topic),
+   `_park_unexpected(queue_id=queue_id)` (best-effort `redue` + `queued_line()`, each
+   suppressed), return `False`. `intake_file` NEVER raises into its caller; the poller
+   retries and dead-letters at `MAX_ATTEMPTS` (editing the ladder to the resend line).
+10. `finally` — delete the scratch file AND the shared-volume
    video/photo copy (best-effort, `OSError` suppressed; conduit-1a: no montage is
    created at intake, so there is no montage JPEG to clean here). A
    `VideoExtractError` (or any error) falls through the existing `except Exception`
@@ -139,8 +128,13 @@ append events: `analysis_slotted` per filled slot, else `analysis_rejected`) →
 serializes concurrent file drops on one send — no fill is lost to a stale read.
 `mark_collected(send_id, *, operator_id)` — the same atomic mutate: verify
 `is_complete`, write the `collected` event + flip the snapshot flag (idempotent;
-returns `{ok, reason?}`). `final_check` — a second operator turn that may call
-`mark_collected`; green header on success.
+returns `{ok, reason?}`). On success (or a `reason=already_collected` whose
+`collected_reported` flag is still False — **fix-2 H2 replay**) `_report_collected`
+calls the sink; an INFRA failure is swallowed (the flag stays False → replayed next
+call), a BUG propagates; on success it persists `collected_reported` + the event.
+`final_check` — a second operator turn that may call `mark_collected`; returns `""`
+or the engine error (**H1**: routed to the error topic, the caller re-dues); the
+green card renders on success.
 
 ## 4. MCP tools — `lab/mcp_tools.py` (surface-gated `{LAB_OPERATOR}`, roles=∅)
 
@@ -192,25 +186,29 @@ unregistered) and `register_surface(build_lab_operator_config(...))`.
   sets `files.category`; failures degrade to `unclassified`
   (`file_classify_failed` WARNING). Runs only when `gs_uri` is set.
 
-## 6. Migration `db/migrations/lab/002_intake_queue.sql`
+## 6. Migration `db/migrations/lab/002_intake_queue.sql` (+ `005`, `006`)
 
 `call_bot.lab_intake_queue{id, send_id FK→lab_sends ON DELETE CASCADE, file_id,
 file_kind, thread_id, reply_message_id, attempts, next_attempt_at, category, status
-(queued|done|dead), created_at}`. Partial index `(next_attempt_at) WHERE
-status='queued'` (the claim query) + `(send_id)`. Bytes are never stored — only
-`file_id`; the poller re-downloads on retry. **fix-1 (migration
-`005_queue_reply_nullable.sql`):** `reply_message_id` is now NULLABLE — journal-first
-INSERTs the row (Change D) BEFORE the placeholder posts, so the anchor starts NULL and
-`set_queue_reply` fills it once the message id is known.
+(queued|processing|done|dead), created_at}`. **fix-2 (migration
+`006_queue_processing_claim.sql`):** the partial claim index widens to
+`(next_attempt_at) WHERE status IN ('queued','processing')` — an attempt-0 row is
+now born `processing` (in-flight) and reclaimed only past its 900 s deadline (a
+crash), so the poller never re-runs a live attempt. Bytes are never stored — only
+`file_id`; the poller re-downloads on retry. `reply_message_id` is NULLABLE
+(migration `005`) — the journal INSERTs FIRST OF ALL, so the anchor starts NULL and
+`set_queue_reply` fills it once the ladder reply posts. `QueueStatus` / `QueueCategory`
+/ `FileKind` are Literal-typed through the whole write path (fix-2 H4).
 
 ## 7. Resilience — `lab/services/intake_queue_poller.py` (NO picker)
 
 `run_intake_poller_once(app)` → `_poll_due(repo, registry, intake, now)`: claim due
 rows (`FOR UPDATE SKIP LOCKED`; single uvicorn worker + APScheduler `max_instances=1`
 make this belt-and-suspenders). **fix-1 #12C — trail repaint FIRST:** before any
-re-run, `intake.repaint_from_trail(...)`; if the file already has a trail (a
-crash/flood struck AFTER the paid operator recorded) the poller repaints the reply +
-header from the trail, `mark_done`s, logs `outcome=repainted`, and NEVER re-runs the
+re-run, `intake.repaint_from_trail(...)` (returns a `RepaintOutcome`); if the file
+already has a trail (a crash/flood struck AFTER the paid operator recorded) the poller
+repaints the reply + the card from the trail, `mark_done`s, logs `outcome=repainted`,
+and NEVER re-runs the
 operator (no double-read, no false «🔁 Dublikat»). Otherwise re-run
 `intake_file(attempt=row.attempts+1)`. On
 `True` → `mark_done`; on `False` with `attempts+1 >= MAX_ATTEMPTS (5)` → `mark_dead`

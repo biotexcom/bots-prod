@@ -16,6 +16,7 @@ from unittest.mock import AsyncMock, MagicMock
 import asyncpg
 import pytest
 from aiogram import Bot
+from aiogram.exceptions import TelegramNetworkError
 from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
 from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
@@ -309,3 +310,138 @@ async def test_video_queue_then_retry_resolves(
     snap = await repo.read_snapshot(send_id)
     assert any(s.filled and s.file_id == "v1" for s in snap.slots)
     assert not await repo.claim_due(now=now_tashkent() + timedelta(days=1))
+
+
+async def test_download_failure_then_poller_resolves(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    # §4.11а end-to-end: the download dies at attempt 0 → the ladder shows
+    # «retrying» and the row is parked; a poller pass (download recovers) runs the
+    # operator and the file reaches its verdict — never lost, never silent.
+    from apps.lab.features.board.templates import BoardTemplates
+    from libs.core.timezone import now_tashkent
+
+    svc, repo, bot, _op, send_id = await _harness(db_pool, "accept")
+    bot.get_file.side_effect = TelegramNetworkError(
+        method=None,  # type: ignore[arg-type]
+        message="down",
+    )
+    ok = await svc.intake_file(
+        send_id=send_id,
+        file_id="f1",
+        file_kind="photo",
+        group_id=GROUP_ID,
+        thread_id=THREAD_ID,
+        operator_id=9,
+        source_message_id=77,
+    )
+    assert ok is False
+    texts = [c.kwargs.get("text", "") for c in bot.edit_message_text.await_args_list]
+    assert BoardTemplates.download_retrying() in texts
+    (row,) = await repo.claim_due(now=now_tashkent() + timedelta(seconds=61))
+    assert row.status == "queued"
+
+    # poller pass: the download recovers → operator runs → the slot fills.
+    bot.get_file.side_effect = None
+    bot.get_file.return_value = SimpleNamespace(file_path="photos/rel.jpg")
+    await _poll_due(repo, REGISTRY, svc, now=now_tashkent() + timedelta(seconds=61))
+    snap = await repo.read_snapshot(send_id)
+    assert any(s.filled and s.file_id == "f1" for s in snap.slots)
+
+
+async def test_two_files_parallel_independent_ladders(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    # Two files run independently: A blocks in the operator while B completes → B
+    # fills its slot while A is still mid-flight; releasing A completes it. Each
+    # file has its OWN reply anchor (distinct message ids).
+    from apps.lab.models.snapshot import build_initial_snapshot
+
+    repo = LabRepository(db_pool)
+    send_id = await repo.create_send(
+        lab_id=LAB_ID, program=LabProgram.DONOR, passport_file_id="p"
+    )
+    await repo.set_snapshot(send_id, build_initial_snapshot(LabProgram.DONOR, "X"))
+    await repo.set_topic_thread(send_id, THREAD_ID, restored=False, created_by=1)
+    await repo.mark_came(send_id, created_by=1)
+    slots = (await repo.read_snapshot(send_id)).slots
+    targets = {"A": slots[0].panel_item, "B": slots[1].panel_item}
+    gate = asyncio.Event()
+
+    class _GatedOp:
+        def send(
+            self, tid: int, prompt: str, *, remember: bool, tool_context: object
+        ) -> AsyncIterator[StreamEvent]:
+            return self._gen(tid, prompt, tool_context)
+
+        async def _gen(
+            self, tid: int, prompt: str, ctx: object
+        ) -> AsyncIterator[StreamEvent]:
+            svc: LabIntakeService = await ctx.container.get(LabIntakeService)  # type: ignore[attr-defined]
+            sid = int(re.search(r"send_id=(\d+)", prompt).group(1))  # type: ignore[union-attr]
+            file_id = re.search(r"file_id=([\w-]+)", prompt).group(1)  # type: ignore[union-attr]
+            if file_id == "A":
+                await gate.wait()  # A parks in the operator until released
+            await svc.record(
+                send_id=sid,
+                inp=SlottingInput(
+                    file_id=file_id,
+                    name_match=True,
+                    is_form=True,
+                    in_panel=True,
+                    form_date=None,
+                    decisions=[
+                        SlotDecision(panel_item=targets[file_id], analysis_name="x")
+                    ],
+                    seen_description="ok",
+                ),
+                operator_id=tid,
+                file_kind=ctx.file_kind,  # type: ignore[attr-defined]
+            )
+            yield StreamEvent(kind="end", text="done")
+
+    bot = AsyncMock(spec=Bot)
+    reply_ids = iter([1001, 1002, 1003, 1004])
+    bot.send_message.side_effect = lambda **_k: MagicMock(message_id=next(reply_ids))
+    bot.get_file = AsyncMock(return_value=SimpleNamespace(file_path="photos/rel.jpg"))
+    container = make_async_container(
+        _IntakeProvider(
+            pool=db_pool,
+            operator=_GatedOp(),  # type: ignore[arg-type]
+            bot=bot,
+            redis=FakeRedis(server=FakeServer(), decode_responses=True),
+        )
+    )
+    svc = await container.get(LabIntakeService)
+
+    task_a = asyncio.ensure_future(
+        svc.intake_file(
+            send_id=send_id,
+            file_id="A",
+            file_kind="photo",
+            group_id=GROUP_ID,
+            thread_id=THREAD_ID,
+            operator_id=9,
+            source_message_id=501,
+        )
+    )
+    for _ in range(5):  # let A start and park in the operator
+        await asyncio.sleep(0)
+    # B runs to completion while A is blocked.
+    await svc.intake_file(
+        send_id=send_id,
+        file_id="B",
+        file_kind="photo",
+        group_id=GROUP_ID,
+        thread_id=THREAD_ID,
+        operator_id=9,
+        source_message_id=502,
+    )
+    mid = await repo.read_snapshot(send_id)
+    assert any(s.filled and s.file_id == "B" for s in mid.slots)  # B done
+    assert not any(s.filled and s.file_id == "A" for s in mid.slots)  # A still blocked
+    gate.set()
+    await task_a
+    done = await repo.read_snapshot(send_id)
+    assert any(s.filled and s.file_id == "A" for s in done.slots)  # A now done
+    await svc._sender.stop()

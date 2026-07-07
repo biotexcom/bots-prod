@@ -135,7 +135,9 @@ async def test_topic_list_toggle_edits_pinned_card(
     # Clicking the pinned TOPIC card's [📋] routes to toggle_topic_card and edits
     # that card's caption in place (its own scope — never the board card).
     _lang_var.set("uz")
-    send = make_lab_send(send_id=5, lab_id=7, status="arrived", program=LabProgram.DONOR)
+    send = make_lab_send(
+        send_id=5, lab_id=7, status="arrived", program=LabProgram.DONOR
+    )
     topic_kb = card_keyboard(
         send, place="topic", expanded=False, collected=False, jump_url=None
     )

@@ -21,8 +21,10 @@
 |---|---|---|
 | `lab_topic_opened_started` | INFO | `send_id`, `flow_run_id` |
 | `lab_topic_opened_completed` | INFO | `send_id`, `flow_run_id`, `action` (`touch` / `create` / `rebuild`) |
+| `lab_topic_card_pinned` | INFO | `send_id`, `message_id`, `rebuilt` — (fix-2 §4.11B) the pinned unified checklist card was posted + pinned as the topic anchor (create or rebuild) |
+| `lab_board_keyboard_repainted` | INFO | `send_id` — (fix-2 §4.10) the board card's Mavzu button was repainted 🟢↔🔵 (topic opened, or swept) |
 
-`SendService` (`lab/services/send_service.py`) also emits `lab_board_edit_failed` (WARNING, `error`) when a post-transition board-card / forum-topic repaint hits a stale message, and `lab_board_card_missing_id` (WARNING, `send_id`) if a send reaches a transition with no persisted `board_message_id`.
+`SendService` (`lab/services/send_service.py`) also emits `lab_topic_renamed` (INFO, `send_id`, `title`) on an arrival-status rename, `lab_topic_rename_noop` (DEBUG, `send_id`) when the rename is a no-op (§4.12), `lab_board_edit_failed` (WARNING, `error`) when a post-transition board-card / forum-topic repaint hits a stale message, and `lab_board_card_missing_id` (WARNING, `send_id`) if a send reaches a transition with no persisted `board_message_id`.
 
 ## Repository (`lab/repositories/lab_repo.py`)
 
@@ -37,24 +39,26 @@ Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_c
 | Event | Level | Keys |
 |---|---|---|
 | `lab_intake_started` | INFO | `file_kind`, `attempt`, `flow_run_id`, `lab_send_id` |
-| `lab_intake_journaled` | INFO | `queue_id` — (fix-1 Change D) the processing-journal queue row was INSERTed right after capture (attempt 0), due in `JOURNAL_GRACE_S`=300 s; a crash later → the poller claims it |
-| `lab_intake_completed` | INFO | `outcome`, `flow_run_id`, `lab_send_id` |
+| `lab_intake_journaled` | INFO | `queue_id` — (fix-2 §4.11б) the queue row is INSERTed FIRST OF ALL (attempt 0), BEFORE the download, born `status='processing'` with `next_attempt_at = now + PROCESSING_DEADLINE_S`=900 s; a crash anywhere later → the poller reclaims it after the deadline (`JOURNAL_GRACE_S` retired) |
+| `lab_intake_capture_skipped` | INFO | `has_gs_uri` — (fix-2 §4.11а B2) a `files` row already existed for this telegram file_id, so capture was skipped (idempotent probe, not the attempt counter) |
+| `lab_intake_download_failed` | WARNING | `error` — (fix-2 §4.11а) the download exhausted its stamina mini-retry; the ladder shows «retrying» and the journal row is re-dued (never lost, never silent) |
+| `lab_intake_completed` | INFO | `outcome` (adds `final_check_failed` — fix-2 H1) , `flow_run_id`, `lab_send_id` |
 | `vision_montage_started` | INFO | (conduit-1a) `tid` — ffmpeg montage begins in the Claude fallback reader (`libs/vision/claude_reader.py`; moved out of intake — Gemini now reads video gs:// natively) |
 | `vision_montage_completed` | INFO | (conduit-1a) `montage_bytes` (NEVER raw frames/bytes), `tid` |
 | `lab_analysis_recorded` | INFO | `send_id`, `verdict`, `filled`, `total` |
 | `lab_collected` | INFO | `send_id` — the AI «collected» approval landed (writes the `collected` lab_event) |
-| `lab_collected_confirmed` | INFO | `send_id` — the final-check operator run confirmed completeness, green header rendered |
+| `lab_collected_confirmed` | INFO | `send_id` — the final-check operator run confirmed completeness, the green card rendered |
 | `lab_intake_unexpected` | ERROR | `attempt` — an unexpected infra error/bug mid-intake; the file is parked + the traceback reaches the error topic (the operator-ended-without-recording case is now a `lab_intake_completed` `outcome=queued`) |
-| `lab_intake_render_failed` | ERROR | (fix-1 #11) the reply/header render RAISED after the file was already recorded — a recorded file is NEVER re-queued, so this is logged loud (→ error topic) instead of parked |
+| `lab_intake_render_failed` | ERROR | (fix-1 #11) the reply/card render RAISED after the file was already recorded — a recorded file is NEVER re-queued, so this is logged loud (→ error topic) instead of parked |
 | `lab_intake_no_trail` | WARNING | `file_id` — (fix-1 #12E) a clean operator turn recorded nothing and returned no error; the `could_not_process` fallback reply is shown, the row is `mark_done`d, no re-run |
-| `lab_intake_error` | ERROR | `category`, `error` — a Claude failure, throttled ~1/h per category before the error topic |
+| `lab_intake_error` | ERROR | `category`, `error` — a Claude failure (now ALSO the `final_check` completeness turn — fix-2 H1), throttled ~1/h per category before the error topic |
 | `lab_intake_error_throttled` | WARNING | `category` — a Claude failure suppressed by the 1/h throttle |
-| `lab_final_check_error` | WARNING | `error` — the «collected» final-check operator run failed (retried next intake) |
-| `lab_header_post_failed` | WARNING | `error` — the topic N/M header message could not be posted |
-| `lab_header_anim_failed` | WARNING | `error` — the cosmetic header animator stopped on an edit error |
-| `lab_intake_edit_failed` | WARNING | `error` — a per-file reply / header edit hit a stale message |
+| `lab_sink_write_failed` | ERROR | `send_id` — (fix-2 H2) the collected sink write failed on an INFRA error; `collected_reported` stays False so the next `mark_collected` replays it (a BUG propagates, is NOT logged here) |
+| `lab_intake_edit_failed` | WARNING | `error` — a per-file reply edit hit a stale message |
 
-`lab_events` DB types written here (append-only, `lab_events.event_type`): `analysis_slotted` (one per filled slot), `analysis_rejected` (a non-accepted verdict), `file_queued` (Claude down → parked), `collected` (the final approval).
+Retired in fix-2: `lab_final_check_error` (H1 now routes through `lab_intake_error`), `lab_header_post_failed` / `lab_header_anim_failed` (the text N/M header + walking-dots animator are gone — the pinned unified card replaces them, §4.11B).
+
+`lab_events` DB types written here (append-only, `lab_events.event_type`): `analysis_slotted` (one per filled slot), `analysis_rejected` (a non-accepted verdict), `file_queued` (Claude down → parked), `collected` (the final approval), `collected_reported` (fix-2 H2 — the sink milestone landed; drives the replay-until-True guard).
 
 ## Intake retry poller (LAB2 — `lab/services/intake_queue_poller.py`)
 
@@ -62,8 +66,9 @@ Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_c
 |---|---|---|
 | `lab_intake_poller_started` | INFO | — |
 | `lab_intake_poller_completed` | INFO | — |
-| `lab_intake_retry` | INFO | `queue_id`, `outcome` (`done` / `bumped` / `repainted`), `attempts` — (fix-1 #12C) `repainted` = the row's file already had a trail, so the poller repainted from it and `mark_done`d WITHOUT re-running the operator |
-| `lab_intake_retry_dead` | ERROR | `queue_id`, `file_id`, `attempts` — the retry cap is exhausted; reaches the error topic |
+| `lab_intake_rescued` | INFO | `queue_id`, `overdue_s` — (fix-2 §4.11б) a `status='processing'` row past its 900 s deadline is a CRASHED in-flight attempt the poller reclaims (a live one stays invisible) |
+| `lab_intake_retry` | INFO | `queue_id`, `outcome` (`done` / `bumped` / `repainted` / `final_check_failed`), `attempts` — (fix-1 #12C) `repainted` = the row's file already had a trail, so the poller repainted from it WITHOUT re-running the operator; `final_check_failed` (fix-2 H1) = repainted but the completeness re-check still errored → bumped |
+| `lab_intake_retry_dead` | ERROR | `queue_id`, `file_id`, `attempts` — the retry cap is exhausted; reaches the error topic AND edits the ladder reply to the resend line (fix-2 §4.11а — never silent toward the lab) |
 | `lab_intake_retry_orphan` | WARNING | `queue_id` — the send / lab binding vanished; the row is marked dead |
 | `lab_intake_retry_failed` | ERROR | `queue_id` — one row's retry raised; isolated, the batch continues |
 

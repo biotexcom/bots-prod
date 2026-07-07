@@ -28,15 +28,17 @@ bot restart (the registry is a startup snapshot) — no migration, no deploy.
 
 ## Columns
 `lab_partners`: `id` (identity PK) · `name` · `address` · `language`
-(default `uz`) · `group_id` (forum supergroup) · `board_topic_id` · `panel` ·
-`is_active` (registry filter) · `created_at`.
+(default `uz`) · `group_id` (forum supergroup) · `board_topic_id` ·
+`is_active` (registry filter) · `general_topic_id` · `created_at`.
+(fix-2 §4.13: the dead `panel` column was DROPPED in mig `call_bot/021` — the
+board checklist comes from the `LabProgram` enum, not this column.)
 `lab_partner_operators`: `(lab_id FK CASCADE, telegram_id)` composite PK.
 
 ## Seeding recipe (dev AND prod — no seed code exists, C4)
 ```sql
 INSERT INTO call_bot.lab_partners
-    (name, address, language, group_id, board_topic_id, panel)
-VALUES ('Zilola', 'Ташкент, ул. …', 'uz', -1001234567890, 2, 'surrogate');
+    (name, address, language, group_id, board_topic_id)
+VALUES ('Zilola', 'Ташкент, ул. …', 'uz', -1001234567890, 2);
 
 INSERT INTO call_bot.lab_partner_operators (lab_id, telegram_id)
 VALUES ((SELECT id FROM call_bot.lab_partners WHERE name = 'Zilola'), 123456789);

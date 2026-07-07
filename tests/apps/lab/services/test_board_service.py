@@ -109,7 +109,12 @@ async def test_open_after_sweep_rebuilds_and_marks_restored(
     )
     snap = build_initial_snapshot(LabProgram.SURROGATE, "X")
     snap = snap.model_copy(
-        update={"slots": [snap.slots[0].model_copy(update={"filled": True}), *snap.slots[1:]]}
+        update={
+            "slots": [
+                snap.slots[0].model_copy(update={"filled": True}),
+                *snap.slots[1:],
+            ]
+        }
     )
     repo.read_snapshot.return_value = snap
     repo.has_event.return_value = True  # prior topic_created exists → rebuild

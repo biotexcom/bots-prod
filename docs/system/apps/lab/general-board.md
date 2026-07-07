@@ -56,42 +56,54 @@ without manual encoding.
 
 ## Card states + transitions
 
-Status drives the caption and keyboard (`render.base_caption` / `render.keyboard`):
+**fix-2 §4.11B: ONE unified checklist card renderer** (`intake_render.card_caption`
++ `render.card_keyboard`) — IDENTICAL on the board and pinned in the girl's topic (a
+photo caption; ≤ 1024 UTF-16 units, deterministic degrade to «✅ Yig'ildi N» +
+missing-⬜ lines if a long note overflows). The panel program glyph is per-program
+(🤰 / 🤰👶 / 👶 — fix-2: 👶 replaces 🥚 everywhere).
 
-| Status | Caption shape | Keyboard |
+| Status | Card line | Keyboard (board) |
 |---|---|---|
-| `announced` | `🤰 · 📅 <date> · ⏳ Ждём` | `[📋]` · `[✅][❌]` |
-| `arrived` | `🤰 · ✅ Пришла · ⏳ ждём результаты · <date>` | `[📋][📂]` |
-| `no_show` | `🤰 · ❌ Не пришла · <date>` | `[📂]` iff a `topic_created` event exists, else empty |
+| `announced` | `🤰 · 📅 <date> · ⏳ Kutyapmiz` | `[📋]` · `[✅][❌]` |
+| `arrived` (no file) | `🤰 · ✅ Keldi · ⏳ natijani kutyapmiz · <date>` | `[📋][📂 Mavzu]` |
+| `arrived` (collecting) | `🤰 · 🟡 Yig'yapman N/M` + ✅/⬜ panel when expanded | `[📋][📂 Mavzu]` |
+| `no_show` | `🤰 · ❌ Kelmadi · <date>` | `[📂 Mavzu]` iff a `topic_created` event exists, else empty |
 
-Date via `libs.common.date_format.format_day_month`. Every render forces Uzbek
-(`render.force_uz`) — the group is single-language. Buttons are all blue
-(`styled_button(style="primary")`); no red, no green (green is reserved for the
-later «collected» state).
+Every render forces Uzbek (`render.force_uz`). The `[📂 Mavzu]` button has two
+states (§4.10): 🟢 a `url=` deep-link straight into the live topic when the thread is
+known, or 🔵 a `TOPIC` callback that (re)creates the topic and repaints the button to
+🟢 (`refresh_board_keyboard`). The `[📋]` list toggle goes 🟢 (`success`) on
+`collected`. The topic-pinned card scopes its own toggle (`tshow`/`thide`) and never
+shows a Mavzu button. No dots animation anywhere in the group — the pinned card edits
+only on events, and the per-file reply ladder (📥→⏳→👀→🧾→verdict) carries in-flight
+signal.
 
-Confirm flow (decision: writes nothing until commit): `arr`/`nsh` only swap the
-keyboard row to a confirm row (no DB write); `cxl` restores the action row;
-`arr_ok` → `mark_came`, `nsh_ok` → `mark_no_show`. The list toggle is stateless —
-the action (`lshow`/`lhide`) encodes the direction; the base caption is recomputed
-from the row each time.
+Confirm flow (writes nothing until commit): `arr`/`nsh` only swap the keyboard row to
+a confirm row; `cxl` restores it; `arr_ok` → `mark_came`, `nsh_ok` → `mark_no_show`.
 
 ## Topic lifecycle + sweep
 
 - **Create / rebuild** (`board_service.open_topic`): `ensure_personal_topic`
   returns the live thread (Redis cache) or creates one (SET-NX lock serializes a
-  race). On a first create the passport is posted + pinned; on a rebuild (a prior
-  `topic_created` event exists but the DB thread is NULL after a sweep) it is
-  re-posted via `rebuild_from_files`. Either way `set_topic_thread` records the
-  thread + a `topic_created` / `topic_restored` event.
+  race), passing the program icon (`PROGRAM_TOPIC_ICON`: 🤰/🤰/👶 by program, fix-2
+  §4.12). Both first-create AND post-sweep rebuild post the passport photo with the
+  **pinned unified card** (`card_caption` expanded + topic keyboard), pin it, and
+  persist its id via `set_header_message_id` (the card IS the one anchor — no
+  separate passport-files replay). `set_topic_thread` records the thread + a
+  `topic_created` / `topic_restored` event. The topic title is
+  `⏳/✅/❌ Фамилия И.О. (Manager)` (`render.topic_title` + `short_name` +
+  `repo.manager_pseudonym`), clamped to 128 chars, NO file counter.
 - **No-show delete** (immediate): `send_service.mark_no_show` deletes the live
   topic via `topic_service.delete_topic`, clears the Redis cache
   (`forget_thread`), and writes back through `mark_topic_swept`.
 - **24h-idle sweep**: `scheduled_jobs._run_lab_topic_sweep_once` runs every 15
   min (`CronTrigger(minute="*/15", timezone=TASHKENT)`) plus a one-shot startup
   catch-up pass in `main.py`. It resolves `TopicService` + `LabRepository` +
-  `LabOverdueTopicSource`, then calls `topic_service.sweep(source, now=…,
-  on_deleted=…)`. The `on_deleted` write-port NULLs `topic_thread_id` + appends
-  `topic_deleted`, so the next sweep cannot re-find the topic (idempotent).
+  `LabOverdueTopicSource` + `BoardService`, then calls `topic_service.sweep(source,
+  now=…, on_deleted=…)`. The `on_deleted` write-port NULLs `topic_thread_id` +
+  appends `topic_deleted` (so the next sweep cannot re-find the topic) AND calls
+  `board.refresh_board_keyboard` to repaint the card's Mavzu button 🟢 → 🔵 (fix-2
+  §4.10 — a swept topic's green link never dangles).
 - **Deletable predicate (LAB1)**: a personal topic, not `no_show`, idle ≥ 24h →
   always deletable (no round-open / unanswered-question gate yet). In the normal
   flow the 24h trigger mostly reaps abandoned opened topics; the immediate
@@ -103,16 +115,20 @@ from the row each time.
 
 ## Board ↔ topic sync
 
-On `mark_came`, the board card edits to state 2 and — if a topic exists — the
-topic title is updated via `edit_forum_topic` to reflect arrival. The pinned
-passport caption mirrors the board caption at create/rebuild time.
+On `mark_came`, the board card edits to the arrived state and — if a topic exists —
+the topic title is renamed via `edit_forum_topic` (name only; `icon_custom_emoji_id`
+OMITTED so the program icon is kept; a «not modified» no-op is quiet). During intake,
+`_sync_card` keeps BOTH the pinned topic card and the board card in step from the
+snapshot, each edit carrying its keyboard (a caption edit without `reply_markup`
+would strip the buttons).
 
 ## Config + registry (DB — `lab_partners`)
 
 Since 1c the registry lives in the SHARED `call_bot.lab_partners` table
 (mig `call_bot/019_lab_partners.sql`; columns incl. `group_id`,
-`board_topic_id`, `panel`, `language`, and since 1d `general_topic_id` —
-mig `call_bot/020_lab_general_topic.sql`). `registry_from_partners`
+`board_topic_id`, `language`, and since 1d `general_topic_id` —
+mig `call_bot/020_lab_general_topic.sql`; the dead `panel` column was DROPPED in
+mig `call_bot/021`, fix-2 §4.13). `registry_from_partners`
 (`apps/lab/config.py`) assembles `dict[int, LabConfig]` at startup — an empty
 table yields an empty registry, so the lab router matches no chats. Adding a
 real lab = a `lab_partners` row + an enrolled operator

@@ -223,11 +223,10 @@ async def test_poller_repaint_fc_error_bumps_not_done(
     await _poll_due(repo, _REGISTRY, intake, now=now)
     intake.intake_file.assert_not_awaited()  # never re-reads the file
     # bumped out of the immediate window, due again after the transient interval
-    assert qid not in {r.id for r in await repo.claim_due(now=now + timedelta(seconds=1))}
-    assert qid in {
-        r.id
-        for r in await repo.claim_due(now=now + timedelta(seconds=RETRY_TRANSIENT_S + 5))
-    }
+    soon = await repo.claim_due(now=now + timedelta(seconds=1))
+    assert qid not in {r.id for r in soon}
+    later = await repo.claim_due(now=now + timedelta(seconds=RETRY_TRANSIENT_S + 5))
+    assert qid in {r.id for r in later}
 
 
 async def test_poller_orphan_row_marked_dead_without_running_intake(
