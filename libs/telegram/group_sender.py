@@ -393,7 +393,8 @@ class GroupSender:
                 return
 
     async def _execute(self, chat_id: int, action: _Action) -> None:
-        # Pacing + no-op suppression land in Tasks 5-6; core = run + route errors.
+        # No-op suppression + coalescing land in Task 6; here = pace + run + route.
+        await self._pace(chat_id, action)
         while True:
             try:
                 result = await action.run()
@@ -404,6 +405,12 @@ class GroupSender:
                     retry_after=exc.retry_after,
                     kind=action.kind,
                 )
+                if exc.retry_after >= LARGE_RETRY_AFTER_S:
+                    # the server said «slow down», not just «wait» — halve the
+                    # drain rate for the next minute
+                    self._halved_until[chat_id] = (
+                        self._clock() + exc.retry_after + HALVED_DRAIN_WINDOW_S
+                    )
                 await self._sleeper(exc.retry_after)
                 continue  # retry the SAME item; queue stays paused behind it
             except asyncio.CancelledError:
@@ -413,10 +420,42 @@ class GroupSender:
             except Exception as exc:  # BadRequest/NotFound/Forbidden/bugs
                 if not action.future.done():
                     action.future.set_exception(exc)
+                # a rejected request still consumed a budget slot server-side
+                self._record_sent(chat_id, action)
                 return
             if not action.future.done():
                 action.future.set_result(result)
+            self._record_sent(chat_id, action)
             return
+
+    def _effective_limit(self, chat_id: int) -> int:
+        if self._clock() < self._halved_until.get(chat_id, 0.0):
+            return MAX_ACTIONS_PER_MINUTE // 2
+        return MAX_ACTIONS_PER_MINUTE
+
+    async def _pace(self, chat_id: int, action: _Action) -> None:
+        sent = self._sent_at.setdefault(chat_id, deque())
+        while True:
+            now = self._clock()
+            while sent and now - sent[0] > PACING_WINDOW_S:
+                sent.popleft()
+            wait = 0.0
+            if len(sent) >= self._effective_limit(chat_id):
+                wait = sent[0] + PACING_WINDOW_S - now
+            if action.edit_key is not None:
+                last = self._last_edit_at.get(action.edit_key)
+                if last is not None:
+                    spacing = last + SAME_MESSAGE_EDIT_SPACING_S - now
+                    wait = max(wait, spacing)
+            if wait <= 0:
+                return
+            await self._sleeper(wait)
+
+    def _record_sent(self, chat_id: int, action: _Action) -> None:
+        now = self._clock()
+        self._sent_at.setdefault(chat_id, deque()).append(now)
+        if action.edit_key is not None:
+            self._last_edit_at[action.edit_key] = now
 
 
 def _content_hash(

@@ -88,3 +88,50 @@ async def test_stop_drains_pending_items(bot, clock) -> None:
     )
     await s.stop()
     assert (await fut).message_id == 7
+
+
+async def test_pacing_caps_at_18_actions_per_minute(bot, clock) -> None:
+    sleeps: list[float] = []
+
+    async def recording_sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        clock.now += seconds
+
+    s = GroupSender(bot, clock=clock, sleeper=recording_sleep)
+    for i in range(19):
+        await s.send_message(-100, message_thread_id=1, text=f"m{i}")
+    # the 19th action must have waited for the window to free up
+    assert sleeps, "action 19 within one minute must sleep"
+    await s.stop()
+
+
+async def test_retry_after_pauses_and_retries_transparently(bot, clock) -> None:
+    sleeps: list[float] = []
+
+    async def recording_sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        clock.now += seconds
+
+    bot.send_message.side_effect = [
+        TelegramRetryAfter(method=None, message="flood", retry_after=34),  # type: ignore[arg-type]
+        MagicMock(message_id=42),
+    ]
+    s = GroupSender(bot, clock=clock, sleeper=recording_sleep)
+    msg = await s.send_message(-100, message_thread_id=1, text="x")
+    assert msg.message_id == 42  # delivered after the pause, no exception
+    assert 34 in sleeps
+    await s.stop()
+
+
+async def test_same_message_edits_are_spaced(bot, clock) -> None:
+    sleeps: list[float] = []
+
+    async def recording_sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        clock.now += seconds
+
+    s = GroupSender(bot, clock=clock, sleeper=recording_sleep)
+    await s.edit_message_text(-100, 9, "v1")
+    await s.edit_message_text(-100, 9, "v2")  # same message — must be spaced
+    assert any(s_ >= 1.0 for s_ in sleeps)
+    await s.stop()
