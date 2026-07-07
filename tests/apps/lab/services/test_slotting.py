@@ -68,6 +68,27 @@ def test_not_a_form_rejected() -> None:
     assert all(not s.filled for s in snap.slots)
 
 
+def test_unreadable_records_trail_without_touching_slots() -> None:
+    # fix-1 #13: the FIRST gate — an unreadable file yields no reliable
+    # is_form/name_match, so it records UNREADABLE and never fills a slot.
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(
+            name_match=False,
+            is_form=False,
+            in_panel=False,
+            seen_description="rasm xira — qayta yuboring",
+            unreadable=True,
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.UNREADABLE
+    assert snap.trail[-1].verdict is FileVerdict.UNREADABLE
+    assert all(not s.filled for s in snap.slots)
+
+
 def test_accepted_fills_slot() -> None:
     item = next(s.panel_item for s in _snap().slots)
     snap, verdict = apply_slotting(

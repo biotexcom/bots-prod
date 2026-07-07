@@ -63,6 +63,13 @@ _RECORD_SCHEMA: dict[str, Any] = {
                 "false otherwise (e.g. a blood test or a non-ultrasound video)."
             ),
         },
+        "unreadable": {
+            "type": "boolean",
+            "description": (
+                "The file WAS a form/document but could not be read (blurry, "
+                "cropped, glare) — the reply asks to resend clearer."
+            ),
+        },
         "slots": {
             "type": "array",
             "description": "the panel slot(s) this file fills",
@@ -192,6 +199,7 @@ async def _run_record(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         is_ultrasound=(
             bool(args["is_ultrasound"]) if "is_ultrasound" in args else None
         ),
+        unreadable=bool(args.get("unreadable", False)),
     )
     service = await ctx.container.get(LabIntakeService)
     out = await service.record(

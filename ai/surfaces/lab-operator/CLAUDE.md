@@ -49,7 +49,12 @@ through confirmation (✅ / ✏️ / ◀).
   - **a result form, but arrival NOT yet confirmed** (the lab has not pressed the ✅ arrival button) → do
     NOT slot; per-file reply: "mark her as arrived first". Arrival is an explicit lab action on the board
     — forms are slotted only after it.
-  - **a form it could not read** (blurry, cropped) → per-file reply: "resend a clearer photo".
+  - **a form it could not read** (read-file returned `unreadable`, or the data is
+    hopelessly blurry/cropped) → record it immediately: record-analysis with
+    `unreadable=true` (NOT `is_form=false`) and your one-line reason as
+    `seen_description` («xira / qirqilgan — qayta yuboring»). The code prints
+    «⚠️ O'qib bo'lmadi» + your line; never call a real-but-blurred form «not an
+    analysis».
   - **not a result form** (read-file returned a selfie / receipt / screenshot / document, not a form) →
     name what it is and record it as seen (record-analysis, `is_form=false`, plus your one-line "what I
     saw") so the file is closed and never re-processed. Then act on intent:

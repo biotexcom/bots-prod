@@ -55,6 +55,10 @@ class SlottingInput:
     is_ultrasound: bool | None = None
     # 1d §9А(в): CODE-supplied by record() from the registry lab name.
     lab_source: str | None = None
+    # fix-1 #13: the file WAS a form/document but could not be read (blur, crop,
+    # glare) — resend clearer. Checked FIRST: an unreadable file yields no reliable
+    # is_form/name_match, so no later gate may fire.
+    unreadable: bool = False
 
 
 def is_complete(snapshot: LabSnapshot) -> bool:
@@ -109,6 +113,11 @@ def apply_slotting(
             ),
             verdict,
         )
+
+    if inp.unreadable:
+        # fix-1 #13 FIRST gate: a file the operator could not read yields no
+        # reliable is_form/name_match — record UNREADABLE, touch no slot.
+        return reject(FileVerdict.UNREADABLE)
 
     is_video = file_kind == "video"
     # УЗИ gate (design §"The fixes" #2, deterministic): VIDEO-ONLY. A video must

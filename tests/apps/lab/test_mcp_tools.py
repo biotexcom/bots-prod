@@ -14,6 +14,26 @@ def test_record_schema_requires_is_ultrasound() -> None:
     assert "is_ultrasound" in apps.lab.mcp_tools._RECORD_SCHEMA["required"]
 
 
+def test_record_schema_required_list_unchanged() -> None:
+    # fix-1 #13: `unreadable` is OPTIONAL — old queued rows re-run against the
+    # SAME required contract (backward-read-safe).
+    import apps.lab.mcp_tools
+
+    importlib.reload(apps.lab.mcp_tools)
+    schema = apps.lab.mcp_tools._RECORD_SCHEMA
+    assert schema["required"] == [
+        "send_id",
+        "file_id",
+        "name_match",
+        "is_form",
+        "in_panel",
+        "is_ultrasound",
+        "seen_description",
+        "slots",
+    ]
+    assert schema["properties"]["unreadable"]["type"] == "boolean"
+
+
 @pytest.mark.asyncio
 async def test_record_analysis_calls_service_and_returns_verdict() -> None:
     clear_registry()
