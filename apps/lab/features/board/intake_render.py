@@ -19,15 +19,21 @@ from aiogram.exceptions import (
     TelegramNotFound,
 )
 
-from apps.lab.features.board.render import program_emoji
+from apps.lab.features.board.panels import panel_items
+from apps.lab.features.board.render import base_caption, force_uz, program_emoji
 from apps.lab.features.board.templates import BoardTemplates
-from apps.lab.models.enums import FileVerdict
+from apps.lab.models.enums import FileVerdict, LabSendStatus
 from libs.templates.waiting_phrases import with_dots
 
 if TYPE_CHECKING:
     from apps.lab.models.send import LabSend
     from apps.lab.models.snapshot import LabSnapshot
     from libs.telegram.group_sender import GroupSender
+
+# Caption limit is 1024 UTF-16 code units after entity parsing (design §4.11C);
+# 50 units of headroom against a long note / future panel growth. Measured
+# worst case (SURROGATE_DONOR, all ✅, realistic note) = 831.
+CAPTION_BUDGET = 1024 - 50
 
 logger = structlog.get_logger(__name__)
 
@@ -64,6 +70,60 @@ def header_state(snapshot: LabSnapshot) -> str:
 def header_caption(send: LabSend, snapshot: LabSnapshot) -> str:
     """The `🤰 · <state> N/M` line shared by the board card and the topic header."""
     return BoardTemplates.card_line(program_emoji(send.program), header_state(snapshot))
+
+
+def _utf16_len(s: str) -> int:
+    """Caption length as Telegram counts it — UTF-16 code units (emoji = 2)."""
+    return len(s.encode("utf-16-le")) // 2
+
+
+def _slot_displays(snapshot: LabSnapshot) -> dict[str, str]:
+    return {item.id: item.display for item in panel_items(snapshot.program)}
+
+
+def panel_marks(snapshot: LabSnapshot) -> str:
+    """The checklist block: ✅/⬜ + display per slot, in panel-item order."""
+    displays = _slot_displays(snapshot)
+    lines = []
+    for slot in snapshot.slots:
+        mark = "✅" if slot.filled else "⬜"
+        lines.append(f"{mark} {displays.get(slot.panel_item, slot.panel_item)}")
+    return "\n".join(lines)
+
+
+def _status_line(send: LabSend, snapshot: LabSnapshot) -> str:
+    # ARRIVED-with-trail shows the live N/M header; every other state (incl.
+    # ARRIVED-no-file-yet) keeps today's base wording (clarify C4).
+    if send.status is LabSendStatus.ARRIVED and snapshot.trail:
+        return header_caption(send, snapshot)
+    return base_caption(send)
+
+
+def card_caption(send: LabSend, snapshot: LabSnapshot, *, expanded: bool) -> str:
+    """The ONE checklist-card caption — board and pinned topic share this render.
+
+    Collapsed = status line (+ note). Expanded appends the ✅/⬜ panel. If a long
+    note ever pushes the caption over budget, degrade deterministically to
+    «✅ Yig'ildi N» + the missing-⬜ lines only (design §4.11C) — never a silent
+    edit failure.
+    """
+    force_uz()
+    parts = [_status_line(send, snapshot)]
+    if send.note_uz:
+        parts.append(f"\U0001f4dd {send.note_uz}")
+    body = "\n".join(parts)
+    full = f"{body}\n\n{panel_marks(snapshot)}" if expanded else body
+    if _utf16_len(full) <= CAPTION_BUDGET:
+        return full
+    filled = sum(1 for slot in snapshot.slots if slot.filled)
+    displays = _slot_displays(snapshot)
+    missing = "\n".join(
+        f"⬜ {displays.get(slot.panel_item, slot.panel_item)}"
+        for slot in snapshot.slots
+        if not slot.filled
+    )
+    degraded = BoardTemplates.collected_short(filled)
+    return f"{degraded}\n{missing}" if missing else degraded
 
 
 class HeaderAnimator:

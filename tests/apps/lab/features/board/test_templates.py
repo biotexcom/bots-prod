@@ -32,6 +32,13 @@ def test_caption_fragments_uz() -> None:
     assert BoardTemplates.not_arrived_yet() == "🔴 Qiz hali kelmadi"
 
 
+def test_collected_short_uz_branch() -> None:
+    _lang_var.set("uz")
+    assert BoardTemplates.collected_short(7) == "✅ Yig'ildi 7"
+    _lang_var.set("ru")
+    assert BoardTemplates.collected_short(7) == "✅ Собрано 7"
+
+
 def test_card_line_joins_nonempty_parts() -> None:
     assert BoardTemplates.card_line("🤰", "12 iyun", "⏳ Kutyapmiz") == (
         "🤰 · 12 iyun · ⏳ Kutyapmiz"

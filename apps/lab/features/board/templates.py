@@ -155,6 +155,11 @@ class BoardTemplates:
     def collected_header(m: int) -> str:
         return _t(ru=f"🟢 Собрано {m}/{m}", uz=f"🟢 Yig'ildi {m}/{m}")
 
+    @staticmethod
+    def collected_short(n: int) -> str:
+        # Degrade-path summary line (design §4.11C) — count only, no total.
+        return _t(ru=f"✅ Собрано {n}", uz=f"✅ Yig'ildi {n}")
+
     # ---- formatter -------------------------------------------------------
     @staticmethod
     def card_line(*parts: str) -> str:
