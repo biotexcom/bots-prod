@@ -102,10 +102,11 @@ the topic; renames now happen only on arrival-status change).
 | 8 | #2 | Passport date arithmetic moves to CODE: `read_file` appends ready-made `date_checks` facts (`expired / issue_in_future / age / date_order_ok`) for passports; the brain states them, never computes | fix-1 |
 | 9 | #4 | Two-layer thinking: code appends one THINK-HARD line to the producer prompt on the turn that CARRIES a file (not the sticky `last_file_id`) | fix-1 |
 | 10 | #5 | [📂 Mavzu] two states: 🟢 green URL button straight into the live topic / 🔵 blue callback that (re)creates + repaints to 🟢 + toast; the transient «топик готов» post deleted; the 24h sweep repaints 🟢→🔵; flood → «try in N s» toast | fix-2 |
-| 11 | #10 + #10.2a | Per-file reply ladder (📥→⏳→👀→🧾→verdict, icons only, edited in place, reply ON the file); ONE checklist card = passport photo + caption checklist + buttons, IDENTICAL on the board and pinned in the girl's topic (one renderer; ✅/⬜ marks, [📋] toggle both places, green [📋] on collected; worst case measured 831/1024); NO dots animation anywhere in the group — incl. the lab-topic Q&A placeholder (static in group; §4.11а). **+ §4.11а download-failure closure (owner 2026-07-07): journal INSERT first-of-all · idempotent capture (probe, not attempt-0) · 📥 BEFORE download · download-failure + dead-letter edit the ladder reply · stamina mini-retry on get_file/download** | fix-2 |
+| 11 | #10 + #10.2a | Per-file reply ladder (📥→⏳→👀→🧾→verdict, icons only, edited in place, reply ON the file); ONE checklist card = passport photo + caption checklist + buttons, IDENTICAL on the board and pinned in the girl's topic (one renderer; ✅/⬜ marks, [📋] toggle both places, green [📋] on collected; worst case measured 831/1024); NO dots animation anywhere in the group — incl. the lab-topic Q&A placeholder (static in group; §4.11а). **+ §4.11а download-failure closure (owner 2026-07-07): journal INSERT first-of-all · idempotent capture (probe, not attempt-0) · 📥 BEFORE download · download-failure + dead-letter edit the ladder reply · stamina mini-retry on get_file/download** · **+ §4.11б grace-window double-run closure (owner 2026-07-07): attempt-0 row born `processing` (deadline 900 s, poller-invisible; crash-rescue claim + mig lab/006 index) · same-`file_id` re-record idempotent → ACCEPTED, never false «Дубликат»** | fix-2 |
 | 12 | #8 (reduced) | Girl-topic title `⏳/✅/❌ Фамилия И.О. (Manager)` — NO counter (renames only on status change; every rename posts a service message into the topic); topic icon by program (🤰 / 👶); 👶 replaces 🥚 EVERYWHERE (lists, reports, lab) | fix-2 |
 | 13 | #3 | Migration DROP `lab_partners.panel` + `LabConfig`/`LabPartner`/SELECT cleanup + ~14 test fixture files | fix-2 |
 | 14 | #9 + #8.1 | CARVED OUT → new phase `lab-access-mcp`: access MCP tools (add/remove people, rights), userbot-vs-invite-link decision, foreign-member policy, `bootstrap_lab` (create 🧪/❓ topics with icons, hide General, post + pin the board header — closes F-A2) | own phase |
+| 15 | Post-work review (owner 2026-07-07) | Hardening batch §4.15: H1 `final_check` failure → ERROR + redue-retry (never a silently un-collected send) · H2 `_report_collected` narrow except + replayable 🟢 flip (`collected_reported` flag) · H3 GroupSender dedup-dict size cap (512) · H4 `QueueCategory`/`FileKind` Literals through the repo write path | fix-2 |
 
 ## 4. Detail
 
@@ -693,6 +694,66 @@ idempotence: an already-captured file re-run → NO second files row / GCS put;
 group placeholders render once; (6) the F-C7 + false-Dublikat regression pins
 stay green unchanged.
 
+### 4.11б Grace-window double-run closure — `processing` state + same-file idempotency (fix-2; owner 2026-07-07)
+
+**Live evidence (fix-1 Post-work correctness review, F1 — CONFIRMED reachable).**
+The fix-1 journal-first order INSERTs the attempt-0 row `status='queued'`,
+`next_attempt_at = now + JOURNAL_GRACE_S (300 s)`, then runs the operator with
+NO lock on the row. Under flood — GroupSender pacing (18/min) + `LabOperatorPool`
+(sem=2) — a later file's attempt-0 legitimately runs PAST 300 s while still in
+progress. The minute poller then claims the still-`queued` row, `repaint_from_trail`
+returns False (no trail yet) and launches a SECOND concurrent operator read of the
+SAME file. Slotting (`slotting.py` — same-or-older on a filled slot → skip →
+`filled_any` False) answers the second run `FileVerdict.DUPLICATE` → a false
+«🔁 Дубликат» + a duplicate paid read — the exact bug fix-1 targeted, reintroduced
+through the timing gap. **Owner decision 2026-07-07: close from BOTH sides in
+fix-2 (this section rides the §4.11а `intake_file` restructure).**
+
+**Change J1 — the attempt-0 row is born `processing`, not `queued`.** §4.11а's
+journal-first-of-all INSERT (Change D2) uses a new status value `processing`
+(text column, no CHECK constraint — no schema change to the column) with
+`next_attempt_at = now + PROCESSING_DEADLINE_S` (new constant, **900 s**;
+`JOURNAL_GRACE_S=300` dies with it — its whole job is replaced by the state).
+The poller's claim takes `status IN ('queued','processing') AND next_attempt_at
+<= now` — so an in-flight attempt-0 is INVISIBLE to the poller for 15 minutes
+(never a concurrent second run), while a crashed attempt-0 (process died: row
+stuck at `processing`) is RESCUED after the deadline — the journal safety-net
+invariant of §4.11а holds. Terminal transitions: success → `mark_done` ('done')
+as today; engine failure → `redue` gains `status='queued'` in its SET (the
+re-armed row is a normal queued retry; today redue never changes status — with
+J1 it MUST, or a failed attempt-0 row would wait the full 15 min instead of
+`retry_seconds(category)`). A poller claim of a `processing` row is a crash
+rescue — log it as its own event (`lab_intake_rescued`, INFO, `queue_id` +
+overdue seconds) so floods vs crashes are distinguishable in analytics.
+
+**Migration `lab/006`** (append-only, two statements): re-create the partial
+claim index as `WHERE status IN ('queued','processing')` (the fix-1 index
+`lab_intake_queue_due WHERE status='queued'` no longer covers the claim — DROP
++ CREATE under the new predicate, same `(next_attempt_at)` key); no column
+changes. Bump the migration-count drift-lock (`test_migrate_fresh_db.py`,
+32 → 33 — the fix-1 hand-off's standing note).
+
+**Change J2 — same-file re-record is idempotent (kills the false «Дубликат»
+category-wide).** In `apply_slotting`'s slot loop, BEFORE the `_is_newer`
+duplicate check: `slot.filled and slot.file_id == inp.file_id` → count the slot
+as filled (`filled_any = True`) and `continue` — state unchanged, NO rewrite.
+A re-run of a file that already filled its slots then ends `ACCEPTED` (a second
+ACCEPTED trail entry appends — harmless, repaint reads the LAST trail), never
+`DUPLICATE`. «Дубликат» now means what it says: a DIFFERENT file carrying
+same-or-older data. J2 is the belt to J1's suspenders: even a double-run that
+slips through some future path renders ✅ twice, never a false ❌.
+
+**Tests (plan-ready).** (1) THE RACE PIN: attempt-0 in flight (operator stub
+blocks on an Event) + `claim_due(now + 300 s)` → returns NOTHING (row is
+`processing`); release the stub → row goes `done`; (2) crash rescue:
+`processing` row overdue past `PROCESSING_DEADLINE_S` → claimed, re-run,
+`lab_intake_rescued` logged; (3) redue flips `processing → queued` and the row
+is claimable at `retry_seconds(category)`, not 900 s; (4) J2 idempotency:
+re-record the SAME `file_id` on a filled slot → `ACCEPTED`, snapshot unchanged,
+no `DUPLICATE`; a DIFFERENT file, same-or-older date → still `DUPLICATE`
+(the real-duplicate behaviour is pinned unchanged); (5) migration drift-lock
+count 33; (6) fix-1's F-C7/F-C4 pins stay green unchanged.
+
 ### 4.12 Girl-topic title + icons + 👶 everywhere (#8 reduced; fix-2)
 
 - **Title format** (today `[✅/❌ ]🤰 <date>` — `render.py:30-43`):
@@ -788,6 +849,67 @@ Moved there wholesale:
 
 Nothing in fix-1/fix-2 depends on this phase (girl topics are created by the
 existing flows). Backlog gets a `lab-access-mcp` concept row.
+
+### 4.15 Hardening batch — fix-1 Post-work review findings (fix-2; owner 2026-07-07)
+
+Four independent small fixes from the fix-1 Post-work multi-agent review
+(2026-07-07), owner-approved to ride fix-2 as ONE task group — three of the
+four live in files fix-2 already rewrites.
+
+**H1 — `final_check` failure surfaces + retries (silent-failure review #1;
+pre-existing).** Today a `final_check` operator error is `logger.warning
+("lab_final_check_error")` + return: it never reaches the error topic
+(`TelegramErrorHandler` is ERROR+), and — since `final_check` fires only when
+the panel is complete — NO further file re-triggers it: the send stays
+PERMANENTLY un-collected (header never green, sink never called), invisibly.
+Fix: on `error_text` route through the standard failure path — `logger.error`
+via the classify/log choke point (→ error topic) AND do NOT `mark_done` the
+current file's journal row; instead `redue(queued, retry_seconds(category))`.
+The poller's re-run finds the trail → `repaint_from_trail` → its own
+completeness branch re-attempts `final_check`. Bounded by `MAX_ATTEMPTS`
+dead-letter as any failure. Test: final_check returns error_text → row re-dued
+(not done), `logger.error` emitted; poller re-run with a healthy operator →
+collected, header green, row done.
+
+**H2 — `_report_collected` narrow except + real replay (silent-failure review
+#2; pre-existing `7c7256bf`).** Today: bare `except Exception` wraps BOTH the
+sink call and the deviations dict-build (a snapshot-shape bug masquerades as
+`lab_sink_write_failed`), and the docstring's «replayable from lab_events» is
+FALSE — `_report_collected` runs only on the FIRST collected write
+(`already_collected` skips it), so one transient sink failure permanently
+loses the girl-card 🟢 flip. Fix: (a) narrow the except to infra
+(`asyncpg.PostgresError, asyncpg.InterfaceError, ConnectionError,
+TimeoutError`) — bugs propagate; (b) make the flip replayable: a
+`collected_reported` flag on the snapshot (folded from a new event/payload
+key, written ONLY after a successful sink write); `mark_collected` calls
+`_report_collected` whenever `collected and not collected_reported` — so the
+next intake/final_check/repaint on that send retries the sink until it lands.
+Test: sink raises once → flag stays false → next mark_collected call
+re-reports → flag true; a `KeyError` in the deviations build propagates (not
+swallowed as `lab_sink_write_failed`).
+
+**H3 — GroupSender per-message dedup dicts get a size cap (correctness review
+F3; fix-1 code).** `_last_content` / `_last_edit_at` (keyed
+`(chat_id, message_id)`) grow one entry per message ever edited, forever.
+Fix: cap each at `DEDUP_CACHE_MAX = 512` entries — on overflow evict the
+OLDEST insertion (plain dict preserves insertion order; `next(iter(d))` pop).
+Consequence of eviction is benign by design: one redundant no-op edit slot or
+one missed 1.1 s spacing on a message untouched for 512 edits — never a
+correctness loss. Test: 513th distinct edit key evicts the first; dedup still
+suppresses within the window.
+
+**H4 — queue closed sets typed (type-design review #1).** `QueueCategory =
+Literal["transient", "credit_limit"]` and `FileKind = Literal["photo",
+"document", "video"]` (in `lab_repo.py`, exported): `enqueue`/`redue` params +
+`QueueRow` fields + the service-side locals move onto them; the intake
+handlers narrow their inbound `str` ONCE at the boundary (the aiogram
+content-type dispatch already guarantees the three values — assert-narrow
+there, no runtime cost). mypy then proves the write side matches the read
+side. Test: none beyond mypy strict (the drift IS the type check).
+
+**Sequencing note (plan).** H1+H2 touch `lab_intake_service.py` — land them
+WITH/AFTER the §4.11а/§4.11б restructure tasks, not before (avoid double
+rework). H3+H4 are standalone — any slot.
 
 ## 5. Grill results (pre-mortem / red-team)
 
