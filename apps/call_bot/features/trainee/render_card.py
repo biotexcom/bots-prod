@@ -68,7 +68,7 @@ def format_card_text(
         result_text = ContactCardTemplates.call_result_text(
             unitalk_state=call_state.result.value,
             seconds_talk=call_state.seconds_talk,
-            cause=call_state.cause,  # type: ignore[arg-type]
+            cause=call_state.cause,
         )
 
         # Disposition already selected -> show selected + back (+ call for retryable)
@@ -84,12 +84,16 @@ def format_card_text(
                 show_edit=call_state.answered and disposition not in TRASH_DISPOSITIONS,
             )
 
-        # Non-system result, no disposition yet -> show disposition buttons
+        # Non-system result, no disposition yet -> bold header + buttons
         if call_state.result not in SYSTEM_ERRORS:
             is_answer = call_state.result == CallResult.ANSWER
             return card_text, CardFlags(
                 has_result=True,
-                result_text=result_text,
+                result_text=(
+                    ContactCardTemplates.header_answered(call_state.seconds_talk)
+                    if is_answer
+                    else ContactCardTemplates.header_not_reached()
+                ),
                 show_disposition=True,
                 disposition_type="answer" if is_answer else "not_reached",
                 show_back=False,

@@ -381,3 +381,33 @@ class TestStateAwareResultText:
         finally:
             _lang_var.reset(token)
         assert text == "📞 Bog'lana olmadi"
+
+
+class TestBoldStateHeaders:
+    """obzvon-1 §4.4: bold header above the buttons (HTML card)."""
+
+    def test_header_not_reached_ru(self) -> None:
+        text = ContactCardTemplates.header_not_reached()
+        assert text == "<b>📞 Не дозвонилась — выберите причину</b>"
+
+    def test_header_not_reached_uz(self) -> None:
+        token = _lang_var.set("uz")
+        try:
+            text = ContactCardTemplates.header_not_reached()
+        finally:
+            _lang_var.reset(token)
+        assert text == "<b>📞 Bog'lana olmadi — sababni tanlang</b>"
+
+    def test_header_answered_ru(self) -> None:
+        assert (
+            ContactCardTemplates.header_answered(143)
+            == "<b>✅ Дозвонилась (143 сек)</b>"
+        )
+
+    def test_header_answered_uz(self) -> None:
+        token = _lang_var.set("uz")
+        try:
+            text = ContactCardTemplates.header_answered(143)
+        finally:
+            _lang_var.reset(token)
+        assert text == "<b>✅ Javob berdi (143 sek)</b>"

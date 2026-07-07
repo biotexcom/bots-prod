@@ -220,6 +220,20 @@ class ContactCardTemplates:
         )
 
     @staticmethod
+    def header_not_reached() -> str:
+        return _t(
+            ru="<b>📞 Не дозвонилась — выберите причину</b>",
+            uz="<b>📞 Bog'lana olmadi — sababni tanlang</b>",
+        )
+
+    @staticmethod
+    def header_answered(seconds_talk: int) -> str:
+        return _t(
+            ru=f"<b>✅ Дозвонилась ({seconds_talk} сек)</b>",
+            uz=f"<b>✅ Javob berdi ({seconds_talk} sek)</b>",
+        )
+
+    @staticmethod
     def section_call_result() -> str:
         return _t(ru="<b>Результат звонка:</b>", uz="<b>Qo'ng'iroq natijasi:</b>")
 

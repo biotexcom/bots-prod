@@ -230,6 +230,32 @@ class TestFormatCardText:
             ContactCardTemplates.section_call_result()
         )
 
+    def test_buttons_state_shows_bold_not_reached_header(self) -> None:
+        _, flags = format_card_text(
+            _make_contact(),
+            ContactState(result=CallResult.NOANSWER, cause=16),
+        )
+        assert flags.result_text == ContactCardTemplates.header_not_reached()
+
+    def test_buttons_state_shows_bold_answered_header(self) -> None:
+        _, flags = format_card_text(
+            _make_contact(),
+            ContactState(result=CallResult.ANSWER, seconds_talk=30, cause=16),
+        )
+        assert flags.result_text == ContactCardTemplates.header_answered(30)
+
+    def test_state2_keeps_plain_combo_text(self) -> None:
+        _, flags = format_card_text(
+            _make_contact(),
+            ContactState(result=CallResult.NOANSWER, cause=16),
+            disposition=Disposition.NO_ANSWER,
+        )
+        assert flags.result_text is not None
+        assert flags.result_text.startswith(
+            ContactCardTemplates.section_call_result()
+        )
+        assert "Не дозвонилась" in flags.result_text
+
 
 # --- build_card_keyboard ---
 
