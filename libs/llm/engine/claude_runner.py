@@ -142,10 +142,15 @@ async def run_once(
         logger.error("claude_placeholder_send_failed", tid=chat_id, error=str(e))
         return "", f"placeholder send failed: {e}"
 
-    anim = asyncio.create_task(
-        _animate(bot, chat_id, placeholder.message_id, started),
-        name=f"claude-anim-{chat_id}",
-    )
+    # No dots animation in a GROUP (fix-2 §4.11A, owner #10.2a): a group's
+    # ~20-actions/min budget is shared by sends+edits, so tick edits are banned.
+    # Group/supergroup chat ids are negative; a DM is positive → animate as before.
+    anim: asyncio.Task[None] | None = None
+    if chat_id >= 0:
+        anim = asyncio.create_task(
+            _animate(bot, chat_id, placeholder.message_id, started),
+            name=f"claude-anim-{chat_id}",
+        )
     answer = ""
     error_text: str | None = None
     try:
@@ -195,13 +200,14 @@ async def run_once(
         # hits a suppressed TelegramBadRequest. The await must swallow ANY
         # stored exception (not just CancelledError): a failed cosmetic edit
         # must never skip the delete or discard the received answer.
-        anim.cancel()
-        try:
-            await anim
-        except asyncio.CancelledError:
-            pass
-        except Exception:
-            logger.exception("claude_anim_task_error", tid=chat_id)
+        if anim is not None:
+            anim.cancel()
+            try:
+                await anim
+            except asyncio.CancelledError:
+                pass
+            except Exception:
+                logger.exception("claude_anim_task_error", tid=chat_id)
         with contextlib.suppress(TelegramBadRequest, TelegramNotFound):
             await bot.delete_message(chat_id, placeholder.message_id)
 

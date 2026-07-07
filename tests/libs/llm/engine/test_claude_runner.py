@@ -44,6 +44,52 @@ def _evt(kind: str, text: str = "") -> MagicMock:
 
 
 @pytest.mark.asyncio
+async def test_run_once_group_placeholder_is_static(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # fix-2 §4.11A: no dots animation anywhere in a GROUP (negative chat id) —
+    # the placeholder posts once, static. The manager-DM animation is untouched.
+    real_sleep = asyncio.sleep
+
+    async def fast_sleep(_s: float) -> None:
+        await real_sleep(0)  # let the animator (if any) tick without real delay
+
+    monkeypatch.setattr(claude_runner.asyncio, "sleep", fast_sleep)
+    release = asyncio.Event()
+
+    class _Mgr:
+        async def send(self, *_a: Any, **_k: Any) -> AsyncGenerator[MagicMock]:
+            await release.wait()
+            yield _evt("end", "answer")
+
+    async def drive(chat_id: int) -> AsyncMock:
+        release.clear()
+        bot = AsyncMock()
+        bot.send_message.return_value = MagicMock(message_id=99)
+        task = asyncio.ensure_future(
+            run_once(
+                bot,
+                chat_id=chat_id,
+                process_manager=cast(ClaudeProcessManager, _Mgr()),
+                prompt="P",
+                message_thread_id=55,
+            )
+        )
+        for _ in range(10):  # give the animator turns to tick, if it exists
+            await real_sleep(0)
+        release.set()
+        await task
+        return bot
+
+    group_bot = await drive(-1001234)
+    group_bot.edit_message_text.assert_not_awaited()  # GROUP: zero tick edits
+    group_bot.delete_message.assert_awaited_once()  # replaced by the answer
+
+    dm_bot = await drive(1234)
+    dm_bot.edit_message_text.assert_awaited()  # DM animation untouched
+
+
+@pytest.mark.asyncio
 async def test_run_once_returns_text_no_draft_call() -> None:
     bot = AsyncMock()
     bot.send_message.return_value = MagicMock(message_id=777)
