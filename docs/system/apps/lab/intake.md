@@ -195,13 +195,21 @@ unregistered) and `register_surface(build_lab_operator_config(...))`.
 file_kind, thread_id, reply_message_id, attempts, next_attempt_at, category, status
 (queued|done|dead), created_at}`. Partial index `(next_attempt_at) WHERE
 status='queued'` (the claim query) + `(send_id)`. Bytes are never stored — only
-`file_id`; the poller re-downloads on retry.
+`file_id`; the poller re-downloads on retry. **fix-1 (migration
+`005_queue_reply_nullable.sql`):** `reply_message_id` is now NULLABLE — journal-first
+INSERTs the row (Change D) BEFORE the placeholder posts, so the anchor starts NULL and
+`set_queue_reply` fills it once the message id is known.
 
 ## 7. Resilience — `lab/services/intake_queue_poller.py` (NO picker)
 
 `run_intake_poller_once(app)` → `_poll_due(repo, registry, intake, now)`: claim due
 rows (`FOR UPDATE SKIP LOCKED`; single uvicorn worker + APScheduler `max_instances=1`
-make this belt-and-suspenders), re-run `intake_file(attempt=row.attempts+1)`. On
+make this belt-and-suspenders). **fix-1 #12C — trail repaint FIRST:** before any
+re-run, `intake.repaint_from_trail(...)`; if the file already has a trail (a
+crash/flood struck AFTER the paid operator recorded) the poller repaints the reply +
+header from the trail, `mark_done`s, logs `outcome=repainted`, and NEVER re-runs the
+operator (no double-read, no false «🔁 Dublikat»). Otherwise re-run
+`intake_file(attempt=row.attempts+1)`. On
 `True` → `mark_done`; on `False` with `attempts+1 >= MAX_ATTEMPTS (5)` → `mark_dead`
 + an ERROR line (error topic); else `bump_attempt(next_attempt_at = now +
 interval(category))` — `RETRY_TRANSIENT_S=60`, `RETRY_CREDIT_S=3600`. Per-row

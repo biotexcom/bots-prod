@@ -40,12 +40,28 @@ async def _enqueue(
     return sid, qid
 
 
+async def test_poller_repaints_instead_of_rerunning(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    # #12C / F-C4: a queued row whose file already has a trail is REPAINTED from
+    # the trail — the paid operator NEVER re-runs (no false «🔁 Dublikat»).
+    repo = LabRepository(db_pool)
+    _sid, qid = await _enqueue(repo)
+    intake = AsyncMock()
+    intake.repaint_from_trail.return_value = True
+    await _poll_due(repo, _REGISTRY, intake, now=now_tashkent())
+    intake.intake_file.assert_not_awaited()  # false-Dublikat regression
+    rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1))
+    assert qid not in {r.id for r in rows}  # mark_done ran
+
+
 async def test_poller_marks_done_on_success(
     db_pool: asyncpg.Pool, cleanup_lab: None
 ) -> None:
     repo = LabRepository(db_pool)
     _sid, qid = await _enqueue(repo)
     intake = AsyncMock()
+    intake.repaint_from_trail.return_value = False
     intake.intake_file.return_value = True
     await _poll_due(repo, _REGISTRY, intake, now=now_tashkent())
     intake.intake_file.assert_awaited_once()
@@ -73,6 +89,7 @@ async def test_poller_retry_document_uses_pdf_mime_not_octet_stream(
         category="transient",
     )
     intake = AsyncMock()
+    intake.repaint_from_trail.return_value = False
     intake.intake_file.return_value = True
     await _poll_due(repo, _REGISTRY, intake, now=now_tashkent())
     assert intake.intake_file.call_args.kwargs["mime"] == "application/pdf"
@@ -84,6 +101,7 @@ async def test_poller_bumps_on_transient_failure(
     repo = LabRepository(db_pool)
     _sid, qid = await _enqueue(repo)
     intake = AsyncMock()
+    intake.repaint_from_trail.return_value = False
     intake.intake_file.return_value = False
     now = now_tashkent()
     await _poll_due(repo, _REGISTRY, intake, now=now)
@@ -105,6 +123,7 @@ async def test_poller_bumps_credit_limit_by_the_long_interval(
     repo = LabRepository(db_pool)
     _sid, qid = await _enqueue(repo, category="credit_limit")
     intake = AsyncMock()
+    intake.repaint_from_trail.return_value = False
     intake.intake_file.return_value = False
     now = now_tashkent()
     await _poll_due(repo, _REGISTRY, intake, now=now)
@@ -133,6 +152,7 @@ async def test_poller_marks_dead_after_max_attempts(
         MAX_ATTEMPTS - 1,
     )
     intake = AsyncMock()
+    intake.repaint_from_trail.return_value = False
     intake.intake_file.return_value = False
     await _poll_due(repo, _REGISTRY, intake, now=now_tashkent())
     # dead → never due again, even far in the future

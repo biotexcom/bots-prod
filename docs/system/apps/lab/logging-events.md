@@ -62,7 +62,7 @@ Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_c
 |---|---|---|
 | `lab_intake_poller_started` | INFO | — |
 | `lab_intake_poller_completed` | INFO | — |
-| `lab_intake_retry` | INFO | `queue_id`, `outcome` (`done` / `bumped`), `attempts` |
+| `lab_intake_retry` | INFO | `queue_id`, `outcome` (`done` / `bumped` / `repainted`), `attempts` — (fix-1 #12C) `repainted` = the row's file already had a trail, so the poller repainted from it and `mark_done`d WITHOUT re-running the operator |
 | `lab_intake_retry_dead` | ERROR | `queue_id`, `file_id`, `attempts` — the retry cap is exhausted; reaches the error topic |
 | `lab_intake_retry_orphan` | WARNING | `queue_id` — the send / lab binding vanished; the row is marked dead |
 | `lab_intake_retry_failed` | ERROR | `queue_id` — one row's retry raised; isolated, the batch continues |

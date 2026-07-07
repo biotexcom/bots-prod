@@ -446,6 +446,40 @@ class LabIntakeService:
                     # crash leaves behind.
                     _best_effort_unlink(local_file)
 
+    async def repaint_from_trail(
+        self,
+        *,
+        send_id: int,
+        file_id: str,
+        group_id: int,
+        thread_id: int,
+        reply_id: int | None,
+        operator_id: int,
+    ) -> bool:
+        """#12C: a queued row whose file ALREADY has a trail is a RENDER debt, not
+        a processing debt — repaint from the trail, never re-run the paid operator.
+        Idempotent by construction. Returns True (repainted) / False (no trail)."""
+        force_uz()
+        snapshot = await self._repo.read_snapshot(send_id)
+        trail = _last_trail(snapshot, file_id)
+        if trail is None:
+            return False
+        with bound_contextvars(lab_send_id=send_id):
+            await self._ensure_reply(
+                group_id,
+                thread_id,
+                reply_id,
+                uploading_text=file_reply(trail.verdict, trail.seen_description),
+            )
+            await self._sync_header(
+                send_id, group_id, snapshot.header_message_id, snapshot
+            )
+            if is_complete(snapshot) and not snapshot.collected:
+                await self.final_check(
+                    send_id, group_id=group_id, operator_id=operator_id
+                )
+        return True
+
     async def final_check(
         self, send_id: int, *, group_id: int, operator_id: int
     ) -> None:

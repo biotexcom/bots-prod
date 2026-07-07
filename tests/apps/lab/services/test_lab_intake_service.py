@@ -311,6 +311,60 @@ async def test_clean_no_trail_turn_gets_fallback_reply_not_queue(
     assert last_edit == BoardTemplates.could_not_process()
 
 
+async def _write_trail(
+    svc: Any, repo: Any, send_id: int, *, file_id: str
+) -> None:
+    """Write a real ACCEPTED trail via the record write-path (no operator run)."""
+    snap = await repo.read_snapshot(send_id)
+    item = snap.slots[0].panel_item
+    await svc.record(
+        send_id=send_id,
+        inp=SlottingInput(
+            file_id=file_id,
+            name_match=True,
+            is_form=True,
+            in_panel=True,
+            form_date=None,
+            decisions=[SlotDecision(panel_item=item, analysis_name="OAK")],
+            seen_description="ok",
+        ),
+        operator_id=1,
+    )
+
+
+async def test_repaint_from_trail_repaints_without_operator(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
+    await _write_trail(svc, repo, send_id, file_id="f1")  # via svc.record(...)
+    done = await svc.repaint_from_trail(
+        send_id=send_id,
+        file_id="f1",
+        group_id=-100,
+        thread_id=9,
+        reply_id=None,
+        operator_id=0,
+    )
+    assert done is True
+    svc._operator.send.assert_not_called()  # NO second paid run
+    svc._bot.send_message.assert_awaited()  # NULL reply → posted anew
+
+
+async def test_repaint_returns_false_without_trail(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    svc, _repo, send_id = await make_intake_service(LabProgram.DONOR)
+    done = await svc.repaint_from_trail(
+        send_id=send_id,
+        file_id="ghost",
+        group_id=-100,
+        thread_id=9,
+        reply_id=5,
+        operator_id=0,
+    )
+    assert done is False
+
+
 async def test_final_check_runs_even_when_render_fails(
     make_intake_service: Callable[..., Awaitable[Any]],
     monkeypatch: pytest.MonkeyPatch,

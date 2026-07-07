@@ -62,6 +62,21 @@ async def _poll_due(
                 await repo.mark_dead(row.id)
                 logger.warning("lab_intake_retry_orphan", queue_id=row.id)
                 continue
+            # #12C / F-C4: if the file already has a trail (a crash/flood struck
+            # AFTER the paid operator recorded), REPAINT from the trail — never
+            # re-run the operator (which would double-read and false-«Dublikat»).
+            repainted = await intake.repaint_from_trail(
+                send_id=row.send_id,
+                file_id=row.file_id,
+                group_id=cfg.group_id,
+                thread_id=row.thread_id,
+                reply_id=row.reply_message_id,
+                operator_id=_SYSTEM_OPERATOR,
+            )
+            if repainted:
+                await repo.mark_done(row.id)
+                logger.info("lab_intake_retry", queue_id=row.id, outcome="repainted")
+                continue
             resolved = await intake.intake_file(
                 send_id=row.send_id,
                 file_id=row.file_id,
