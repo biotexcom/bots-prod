@@ -32,7 +32,12 @@ from aiogram.exceptions import TelegramRetryAfter
 
 if TYPE_CHECKING:
     from aiogram import Bot
-    from aiogram.types import ForumTopic, InlineKeyboardMarkup, Message
+    from aiogram.types import (
+        ForumTopic,
+        InlineKeyboardMarkup,
+        Message,
+        ReplyParameters,
+    )
 
 logger = structlog.get_logger(__name__)
 
@@ -46,6 +51,12 @@ LARGE_RETRY_AFTER_S = 10
 HALVED_DRAIN_WINDOW_S = 60.0
 QUEUE_DEPTH_WARN = 20
 DRAIN_TIMEOUT_S = 5.0
+# H3: per-message dedup state (_last_content/_last_edit_at) is unbounded without
+# this cap — a long-lived process editing thousands of distinct messages would
+# leak. Evict oldest-insert once over the cap; the eviction consequence is benign
+# by design (one redundant no-op slot / one missed 1.1 s spacing on a message not
+# touched in ≥512 later edits).
+DEDUP_CACHE_MAX = 512
 
 type EditKey = tuple[int, int]  # (chat_id, message_id)
 type ActionKind = Literal["send", "edit", "topic", "pin"]  # logging + pacing label
@@ -106,6 +117,7 @@ class GroupSender:
         text: str,
         parse_mode: str | None = None,
         reply_markup: InlineKeyboardMarkup | None = None,
+        reply_parameters: ReplyParameters | None = None,
     ) -> Message:
         return await self._submit(
             chat_id,
@@ -116,6 +128,7 @@ class GroupSender:
                 text=text,
                 parse_mode=parse_mode,
                 reply_markup=reply_markup,
+                reply_parameters=reply_parameters,
             ),
         )
 
@@ -465,6 +478,7 @@ class GroupSender:
                 action.future.set_result(result)
             if action.edit_key is not None and action.content_hash is not None:
                 self._last_content[action.edit_key] = action.content_hash
+                _cap_oldest(self._last_content)  # H3: bound dedup state
             self._record_sent(chat_id, action)
             return
 
@@ -496,6 +510,13 @@ class GroupSender:
         self._sent_at.setdefault(chat_id, deque()).append(now)
         if action.edit_key is not None:
             self._last_edit_at[action.edit_key] = now
+            _cap_oldest(self._last_edit_at)  # H3: bound dedup state
+
+
+def _cap_oldest[V](cache: dict[EditKey, V]) -> None:
+    # dict preserves insertion order → next(iter()) is the oldest-inserted key.
+    while len(cache) > DEDUP_CACHE_MAX:
+        del cache[next(iter(cache))]
 
 
 def _content_hash(kind: str, body: str, markup: InlineKeyboardMarkup | None) -> str:

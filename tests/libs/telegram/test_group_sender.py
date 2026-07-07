@@ -9,8 +9,9 @@ import pytest
 import pytest_asyncio
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest, TelegramRetryAfter
+from aiogram.types import ReplyParameters
 
-from libs.telegram.group_sender import GroupSender
+from libs.telegram.group_sender import DEDUP_CACHE_MAX, GroupSender
 
 
 class FakeClock:
@@ -54,6 +55,7 @@ async def test_send_returns_the_sent_message(
         text="hi",
         parse_mode=None,
         reply_markup=None,
+        reply_parameters=None,
     )
 
 
@@ -240,3 +242,29 @@ async def test_sends_never_coalesce(sender: GroupSender, bot: AsyncMock) -> None
     await sender.send_message(-100, message_thread_id=1, text="a")
     await sender.send_message(-100, message_thread_id=1, text="a")
     assert bot.send_message.await_count == 2
+
+
+async def test_send_message_passes_reply_parameters(
+    sender: GroupSender, bot: AsyncMock
+) -> None:
+    rp = ReplyParameters(message_id=42, allow_sending_without_reply=True)
+    await sender.send_message(-100, message_thread_id=7, text="📥", reply_parameters=rp)
+    assert bot.send_message.call_args.kwargs["reply_parameters"] is rp
+
+
+async def test_dedup_dicts_capped_at_512(
+    sender: GroupSender, bot: AsyncMock
+) -> None:
+    for i in range(DEDUP_CACHE_MAX + 1):
+        await sender.edit_message_text(-100, i, f"t{i}")
+    assert len(sender._last_content) == DEDUP_CACHE_MAX
+    assert len(sender._last_edit_at) == DEDUP_CACHE_MAX
+    assert (-100, 0) not in sender._last_content  # oldest evicted
+
+
+async def test_dedup_still_suppresses_within_window(
+    sender: GroupSender, bot: AsyncMock
+) -> None:
+    await sender.edit_message_text(-100, 1, "same")
+    await sender.edit_message_text(-100, 1, "same")  # no-op dropped locally
+    assert bot.edit_message_text.await_count == 1
