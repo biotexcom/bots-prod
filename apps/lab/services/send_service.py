@@ -21,10 +21,11 @@ from aiogram.exceptions import (
 from structlog.contextvars import bound_contextvars
 
 from apps.lab.config import LabConfig
+from apps.lab.features.board.intake_render import card_caption
 from apps.lab.features.board.render import (
-    caption,
+    card_keyboard,
     force_uz,
-    keyboard,
+    jump_link,
     program_emoji,
     topic_title,
 )
@@ -99,9 +100,8 @@ class SendService:
                 appointment_date=appointment_date,
                 note_uz=note_uz,
             )
-            await self._repo.set_snapshot(
-                send_id, build_initial_snapshot(program, passport_name)
-            )
+            snapshot = build_initial_snapshot(program, passport_name)
+            await self._repo.set_snapshot(send_id, snapshot)
             send = await self._repo.get(send_id)
             assert send is not None
             force_uz()
@@ -109,8 +109,14 @@ class SendService:
                 cfg.group_id,
                 passport_file_id,
                 message_thread_id=cfg.board_topic_id,
-                caption=caption(send, show_panel=False),
-                reply_markup=keyboard(send, show_panel=False),
+                caption=card_caption(send, snapshot, expanded=False),
+                reply_markup=card_keyboard(
+                    send,
+                    place="board",
+                    expanded=False,
+                    collected=snapshot.collected,
+                    jump_url=None,
+                ),
                 parse_mode=None,
             )
             await self._repo.set_board_message_id(send_id, msg.message_id)
@@ -243,19 +249,30 @@ class SendService:
             logger.warning("lab_board_card_missing_id", send_id=send.id)
             return
         force_uz()
+        snapshot = await self._repo.read_snapshot(send.id)
+        jump_url = (
+            jump_link(group_id, send.topic_thread_id)
+            if send.topic_thread_id is not None
+            else None
+        )
         # The board card is a disposable rendering; a stale/deleted card must not
         # turn a committed status transition into error-topic noise (handlers.md §18).
+        # One edit carries BOTH caption and keyboard — an editMessageCaption without
+        # reply_markup would strip the buttons (Bot API semantics).
         try:
             await self._sender.edit_message_caption(
                 group_id,
                 send.board_message_id,
-                caption(send, show_panel=False),
+                card_caption(send, snapshot, expanded=False),
+                reply_markup=card_keyboard(
+                    send,
+                    place="board",
+                    expanded=False,
+                    collected=snapshot.collected,
+                    jump_url=jump_url,
+                    has_topic=has_topic,
+                ),
                 parse_mode=None,
-            )
-            await self._sender.edit_message_reply_markup(
-                group_id,
-                send.board_message_id,
-                keyboard(send, show_panel=False, has_topic=has_topic),
             )
         except (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError) as exc:
             logger.warning("lab_board_edit_failed", error=exc.message)

@@ -9,6 +9,7 @@ from aiogram import Bot
 from apps.lab.config import LabConfig
 from apps.lab.models.enums import LabProgram
 from apps.lab.models.send import LabSend
+from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
 from libs.telegram.group_sender import GroupSender
@@ -125,6 +126,7 @@ async def test_toggle_list_reveals_panel_item(
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="announced", program=LabProgram.DONOR
     )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.DONOR, None)
     repo.has_event.return_value = False
     svc = _service(registry, repo, AsyncMock(), AsyncMock())
 

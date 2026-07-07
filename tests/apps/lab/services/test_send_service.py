@@ -16,6 +16,7 @@ from apps.lab.features.board.render import force_uz
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import LabProgram
 from apps.lab.models.send import LabSend
+from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.send_service import SendService
 from libs.telegram.group_sender import GroupSender
@@ -134,6 +135,7 @@ async def test_mark_came_edits_board_card(
         board_message_id=42,
         topic_thread_id=None,
     )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
 
@@ -141,8 +143,10 @@ async def test_mark_came_edits_board_card(
     await svc.mark_came(5, operator_id=111)
 
     repo.mark_came.assert_awaited_once_with(5, created_by=111)
+    # one edit carries both caption AND keyboard (a markup-less caption edit
+    # would strip the buttons)
     bot.edit_message_caption.assert_awaited_once()
-    bot.edit_message_reply_markup.assert_awaited_once()
+    assert bot.edit_message_caption.call_args.kwargs["reply_markup"] is not None
     topics.delete_topic.assert_not_awaited()
 
 
@@ -227,6 +231,7 @@ async def test_mark_no_show_delete_failure_keeps_topic_and_button(
         board_message_id=42,
         topic_thread_id=88,
     )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.has_event.return_value = True
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
@@ -238,8 +243,8 @@ async def test_mark_no_show_delete_failure_keeps_topic_and_button(
     topics.delete_topic.assert_awaited_once_with(group_id=GROUP_ID, thread_id=88)
     topics.forget_thread.assert_not_awaited()
     repo.mark_topic_swept.assert_not_awaited()
-    # card re-rendered with the 📂 rebuild button still present
-    _, kwargs = bot.edit_message_reply_markup.await_args
+    # card re-rendered (caption + keyboard in one edit) with the 📂 rebuild button
+    kwargs = bot.edit_message_caption.await_args.kwargs
     texts = [b.text for row in kwargs["reply_markup"].inline_keyboard for b in row]
     assert any("📂" in t for t in texts)
 

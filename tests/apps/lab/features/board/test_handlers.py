@@ -18,7 +18,7 @@ from dishka.integrations.aiogram import (
 
 from apps.lab.config import LabConfig
 from apps.lab.features.board.handlers import create_board_router
-from apps.lab.features.board.render import keyboard
+from apps.lab.features.board.render import card_keyboard
 from apps.lab.models.enums import LabProgram, LabSendStatus
 from apps.lab.models.send import LabSend
 from apps.lab.repositories.lab_repo import LabRepository
@@ -110,7 +110,9 @@ def _board_kb(
 ) -> tuple[LabSend, InlineKeyboardMarkup]:
     _lang_var.set("uz")
     send = make_lab_send(send_id=5, lab_id=7, status=status, program=program)
-    return send, keyboard(send, show_panel=False)
+    return send, card_keyboard(
+        send, place="board", expanded=False, collected=False, jump_url=None
+    )
 
 
 async def _seed_card(bot: MockTelegramBot, kb: InlineKeyboardMarkup) -> int:

@@ -17,6 +17,10 @@ class LabCardAction(StrEnum):
     NO_SHOW_OK = "nsh_ok"
     CANCEL = "cxl"
     TOPIC = "topic"
+    # Topic-scope panel toggle — distinct from the board's LIST_SHOW/HIDE so the
+    # pinned card's [📋] edits the topic card, not the board card (fix-2 §4.11B).
+    TOPIC_LIST_SHOW = "tshow"
+    TOPIC_LIST_HIDE = "thide"
 
 
 class LabCardCb(CallbackData, prefix="labc"):

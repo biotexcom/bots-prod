@@ -16,13 +16,14 @@ from aiogram.types import InlineKeyboardMarkup
 from structlog.contextvars import bound_contextvars
 
 from apps.lab.config import LabConfig
+from apps.lab.features.board.intake_render import card_caption
 from apps.lab.features.board.render import (
     base_caption,
-    caption,
+    card_keyboard,
     force_uz,
-    keyboard,
     topic_title,
 )
+from apps.lab.features.board.render import jump_link as _jump_link
 from apps.lab.models.enums import LabEventType, LabSendStatus
 from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
@@ -30,10 +31,6 @@ from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
 
 logger = structlog.get_logger(__name__)
-
-# Telegram private-supergroup deep-link offset: a `-100…` chat id maps to the
-# public c/<internal> form by stripping the -100 prefix (= abs(id) - 10**12).
-_SUPERGROUP_OFFSET = 10**12
 
 
 class BoardService:
@@ -169,20 +166,33 @@ class BoardService:
             return thread_id
 
     def jump_link(self, group_id: int, thread_id: int) -> str:
-        internal = abs(group_id) - _SUPERGROUP_OFFSET
-        return f"https://t.me/c/{internal}/{thread_id}"
+        return _jump_link(group_id, thread_id)
 
     async def toggle_list(
         self, send_id: int, *, show: bool
     ) -> tuple[str, InlineKeyboardMarkup]:
-        """Recompute the board caption + keyboard with the panel shown/hidden."""
+        """Recompute the board card caption + keyboard with the panel shown/hidden."""
         send = await self._repo.get(send_id)
         assert send is not None
+        snapshot = await self._repo.read_snapshot(send_id)
         force_uz()
+        cfg = self._registry[send.lab_id]
         has_topic = send.status is LabSendStatus.NO_SHOW and await self._repo.has_event(
             send_id, LabEventType.TOPIC_CREATED
         )
+        jump_url = (
+            _jump_link(cfg.group_id, send.topic_thread_id)
+            if send.topic_thread_id is not None
+            else None
+        )
         return (
-            caption(send, show_panel=show),
-            keyboard(send, show_panel=show, has_topic=has_topic),
+            card_caption(send, snapshot, expanded=show),
+            card_keyboard(
+                send,
+                place="board",
+                expanded=show,
+                collected=snapshot.collected,
+                jump_url=jump_url,
+                has_topic=has_topic,
+            ),
         )

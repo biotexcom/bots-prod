@@ -13,18 +13,36 @@ from typing import Literal
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
-from apps.lab.features.board.panels import panel_block
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import LabProgram, LabSendStatus
 from apps.lab.models.send import LabSend
 from libs.core.date_format import format_day_month
 from libs.core.i18n import _lang_var
-from libs.telegram.colored_button import styled_button
+from libs.telegram.colored_button import ButtonStyle, styled_button
+
+# Telegram private-supergroup deep-link offset: a `-100…` chat id maps to the
+# public c/<internal> form by stripping the -100 prefix (= abs(id) - 10**12).
+_SUPERGROUP_OFFSET = 10**12
+
+# Topic icon custom-emoji ids by program (live-probed 2026-07-07 via
+# getForumTopicIconStickers). 🤰 for a carrying mother, 👶 for a donor; set at
+# topic creation, never changed by arrival status (design §4.12).
+PROGRAM_TOPIC_ICON: dict[LabProgram, str] = {
+    LabProgram.SURROGATE: "5386609083400856174",
+    LabProgram.SURROGATE_DONOR: "5386609083400856174",
+    LabProgram.DONOR: "5377675010259297233",
+}
 
 
 def force_uz() -> None:
     """The lab group surface renders in Uzbek for everyone."""
     _lang_var.set("uz")
+
+
+def jump_link(group_id: int, thread_id: int) -> str:
+    """Deep link into a private-supergroup topic (members only)."""
+    internal = abs(group_id) - _SUPERGROUP_OFFSET
+    return f"https://t.me/c/{internal}/{thread_id}"
 
 
 def topic_title(send: LabSend) -> str:
@@ -76,16 +94,6 @@ def base_caption(send: LabSend) -> str:
     return BoardTemplates.card_line(emoji, f"📅 {date}", BoardTemplates.waiting())
 
 
-def caption(send: LabSend, *, show_panel: bool) -> str:
-    base = base_caption(send)
-    if send.note_uz:
-        # 1c §4.10: the manager's note to the lab rides the card caption.
-        base = f"{base}\n\U0001f4dd {send.note_uz}"
-    if not show_panel:
-        return base
-    return f"{base}\n\n{panel_block(send.program)}"
-
-
 def _btn(text: str, act: LabCardAction, sid: int) -> InlineKeyboardButton:
     return styled_button(text, LabCardCb(act=act, sid=sid).pack(), style="primary")
 
@@ -114,20 +122,53 @@ def confirm_keyboard(
     )
 
 
-def keyboard(
+def _list_toggle_btn(
+    send: LabSend, *, place: Literal["board", "topic"], expanded: bool, collected: bool
+) -> InlineKeyboardButton:
+    if place == "board":
+        act = LabCardAction.LIST_HIDE if expanded else LabCardAction.LIST_SHOW
+    else:
+        act = (
+            LabCardAction.TOPIC_LIST_HIDE
+            if expanded
+            else LabCardAction.TOPIC_LIST_SHOW
+        )
+    label = BoardTemplates.list_hide() if expanded else BoardTemplates.list_show()
+    # Green [📋] once the girl's panel is complete (design §4.11B).
+    style: ButtonStyle = "success" if collected else "primary"
+    return styled_button(label, LabCardCb(act=act, sid=send.id).pack(), style=style)
+
+
+def _mavzu_btn(send: LabSend, *, jump_url: str | None) -> InlineKeyboardButton:
+    # 🟢 URL straight into the live topic when known; else 🔵 callback that
+    # (re)creates it and repaints the card (design §4.10).
+    if jump_url is not None:
+        return styled_button(BoardTemplates.topic(), url=jump_url, style="success")
+    return styled_button(
+        BoardTemplates.topic(),
+        LabCardCb(act=LabCardAction.TOPIC, sid=send.id).pack(),
+        style="primary",
+    )
+
+
+def card_keyboard(
     send: LabSend,
     *,
-    show_panel: bool,
+    place: Literal["board", "topic"],
+    expanded: bool,
+    collected: bool,
+    jump_url: str | None,
     has_topic: bool = False,
 ) -> InlineKeyboardMarkup:
+    """The ONE checklist-card keyboard. `place="topic"` omits the Mavzu button
+    (already inside the topic) and scopes its [📋] toggle to the pinned card."""
     force_uz()
     sid = send.id
-
-    list_btn = (
-        _btn(BoardTemplates.list_hide(), LabCardAction.LIST_HIDE, sid)
-        if show_panel
-        else _btn(BoardTemplates.list_show(), LabCardAction.LIST_SHOW, sid)
+    list_btn = _list_toggle_btn(
+        send, place=place, expanded=expanded, collected=collected
     )
+    if place == "topic":
+        return InlineKeyboardMarkup(inline_keyboard=[[list_btn]])
 
     if send.status is LabSendStatus.ANNOUNCED:
         return InlineKeyboardMarkup(
@@ -141,13 +182,11 @@ def keyboard(
         )
     if send.status is LabSendStatus.ARRIVED:
         return InlineKeyboardMarkup(
-            inline_keyboard=[
-                [list_btn, _btn(BoardTemplates.topic(), LabCardAction.TOPIC, sid)]
-            ]
+            inline_keyboard=[[list_btn, _mavzu_btn(send, jump_url=jump_url)]]
         )
     # NO_SHOW (terminal): 📂 only if a topic existed (rebuild history); else none.
     if has_topic:
         return InlineKeyboardMarkup(
-            inline_keyboard=[[_btn(BoardTemplates.topic(), LabCardAction.TOPIC, sid)]]
+            inline_keyboard=[[_mavzu_btn(send, jump_url=jump_url)]]
         )
     return InlineKeyboardMarkup(inline_keyboard=[])
