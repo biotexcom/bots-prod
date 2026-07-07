@@ -86,12 +86,11 @@ def topic_title(
 
 
 def program_emoji(program: LabProgram) -> str:
-    # LAB1 placeholder — one glyph for every program; per-program glyphs land
-    # later. The dict marks where they will diverge.
+    # 🤰 carrying mother · 👶 donor · 🤰👶 both (owner 2026-07-06 baby-not-egg).
     return {
         LabProgram.SURROGATE: "🤰",
-        LabProgram.SURROGATE_DONOR: "🤰",
-        LabProgram.DONOR: "🤰",
+        LabProgram.SURROGATE_DONOR: "🤰👶",
+        LabProgram.DONOR: "👶",
     }[program]
 
 

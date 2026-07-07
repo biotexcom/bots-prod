@@ -58,8 +58,8 @@ _EXIT_LABELS: dict[ExitColumn, tuple[str, str]] = {
 }
 _PROGRAM_LABELS: dict[ProgramColumn, tuple[str, str]] = {
     ProgramColumn.SURROGATE: ("🤰 Сурмама", "🤰 Surma'ma"),
-    ProgramColumn.DONOR: ("🥚 Донор", "🥚 Donor"),
-    ProgramColumn.SURROGATE_DONOR: ("🤰🥚 Сурмама + донор", "🤰🥚 Surma'ma + donor"),
+    ProgramColumn.DONOR: ("👶 Донор", "👶 Donor"),
+    ProgramColumn.SURROGATE_DONOR: ("🤰👶 Сурмама + донор", "🤰👶 Surma'ma + donor"),
     ProgramColumn.NONE: ("— не выбрана", "— tanlanmagan"),
 }
 
