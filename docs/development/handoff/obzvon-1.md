@@ -6,7 +6,7 @@
 **Plan:** — not written yet.
 
 ## Checklist
-- [x] Design · commit `<this commit>`
+- [x] Design · commit `f6140f9f`
 - [ ] Plan · commit `<hash>`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
