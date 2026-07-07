@@ -7,8 +7,53 @@
 ## Checklist
 - [x] Design · commit `c96be667`
 - [x] Plan · commit `9318da22`
-- [ ] Execute · commit `<hash>`
+- [~] Execute · **Batch A (Tasks 1–10) DONE** · commits `c8d2ff4d..624226ff`
+  (tick this line only when Task 20 is green; Batch B = Tasks 11–20 NEXT)
 - [ ] Post-work · commit `<hash>`
+
+## Batch A checkpoint (done through Task 10) — 2026-07-07
+Ten green TDD commits, one per task (`c8d2ff4d` … `624226ff`):
+1 shared `SERVICE_CONTENT_TYPES` · 2 guard ignores bot/service (#6) · 3
+`_call_guarded` retry (#7) · 4–6 `GroupSender` (core → pacing/retry-brake →
+no-op/coalesce) · 7 `GroupApi` Protocol + APP-scope provider · 8 intake +
+HeaderAnimator ride the sender · 9 board/send/dialog all ride the sender · 10
+drift-lock `tests/apps/lab/test_no_direct_group_io.py`.
+Boundary green: `pytest tests/apps/call_bot/ tests/libs/ tests/apps/potential/
+tests/apps/lab/` → **5362 passed, 1 xfailed** (pre-existing), ruff+mypy clean on
+every touched file. No half-state: all lab-group I/O is flood-safe; intake
+logic (journal-first reorder) is UNTOUCHED — that is Batch B.
+
+### Subtleties discovered in Batch A (Batch B will hit the same shapes)
+- **Plan test snippets vs real fixtures.** The plan's guard-test used
+  `make_message`/`make_user`/`guard`/`handler` fixtures that DO NOT exist —
+  `tests/libs/middleware/test_topic_group_guard.py` uses `_message()`/
+  `_callback()` factories. ADAPT the plan's assertions to the module's real
+  factories (read the file first). Expect the same for Batch B test files.
+- **`AsyncMock(spec=Message)` auto-attrs.** `_message()` had to gain explicit
+  `is_bot=False` + `content_type="text"` defaults — an unset `msg.from_user.is_bot`
+  is a TRUTHY Mock and would make every existing guard test "ignored". Any new
+  attribute the code reads off a spec-mock needs a default in the factory.
+- **`GroupSender._submit` is PEP 695 generic + `cast`.** A naive `-> Any`
+  tripped mypy `no-any-return` at every typed send site; `_submit[T](... run:
+  Callable[[], Awaitable[T]]) -> T` with `return cast(T, await fut)` is the fix.
+  mypy PROVED both `Bot` and `GroupSender` satisfy `GroupApi` (plan NOT-DONE
+  item closed).
+- **`_instant` sleeper lives in `tests/apps/lab/services/conftest.py`** and is
+  imported by test_send_service / test_board_service / test_cancel_send /
+  test_deliver / test_intake_collected_sink / e2e/test_intake_flow /
+  test_lab_dialog. `make_intake_service` now injects
+  `sender=GroupSender(bot, sleeper=_instant)` and yields+stops senders in
+  teardown — Batch B's Task 12/13/14 tests inherit this.
+- **Handler-test DI for the sender.** Board handler tests resolve the sender
+  from the update bot via `AiogramProvider()` + a `sender(self, data:
+  AiogramMiddlewareData)` provider (`data["bot"]`). The dialog test wraps a
+  mock bot on `_Mocks` (APP yield-provider) and asserts on `mocks.bot` (not
+  `cb.bot`). Batch B does not touch these handlers, but the pattern is here if
+  needed.
+- **The sender adds `caption/parse_mode/reply_markup=None` kwargs** to every
+  underlying `bot.send_*`/`edit_*` call. Existing tests survived because they
+  do SUBSET kwarg checks (`.await_args.kwargs["x"]`), NOT exact
+  `assert_awaited_once_with(...)`. Watch for exact-match assertions in Batch B.
 
 ## WHAT this phase is
 The MECHANICS half of the live-acceptance fixes — everything invisible that
@@ -145,10 +190,18 @@ Migration `db/migrations/lab/005_queue_reply_nullable.sql` lands in Batch B
   widen the trio (rule is owner-governed; not applied).
 
 ## NEXT
-Execute (Batch A) — invoke `dev-execute` → work through
-`docs/development/plans/2026-07-06-conveyor-1-fix-1-plan.md` Tasks 1–10 ONLY,
-committing per green task; then checkpoint this hand-off and /clear (Batch B =
-Tasks 11–20 in the following Execute session).
+Execute (Batch B) — invoke `dev-execute` → work through
+`docs/development/plans/2026-07-06-conveyor-1-fix-1-plan.md` Tasks 11–20 (Batch A
+1–10 is DONE, commits `c8d2ff4d..624226ff`). Task 11 lands migration
+`db/migrations/lab/005_queue_reply_nullable.sql` + the repo journal methods;
+Task 12 reorders `intake_file` (download → capture → journal INSERT →
+placeholder → set_queue_reply → operator) and changes `_on_failure` /
+`_park_unexpected` from `enqueue: bool` to `queue_id: int | None`; Tasks 15–19
+are `[P]`. `_ensure_reply` / `_edit` already ride the sender (Batch A) — reuse,
+don't re-add. Commit per green task. At Task 20 green: run the Execute §6
+self-audit (`tighten-types` · `try-except` · `/code-review low`) on the WHOLE
+phase diff, write `docs/development/ledger.md`, tick the Execute checklist line,
+flip this hand-off to `NEXT: Post-work`, commit, /clear.
 
 ## OUT of scope
 - fix-2 (§3 rows 10–13: Mavzu button, reply ladder + unified photo-card,
