@@ -1,57 +1,92 @@
-# Step ledger — obzvon-1 Execute session (2026-07-07)
+# Step ledger — obzvon-1 Post-work session (2026-07-07)
 
-Prior ledgers (obzvon-1 Plan; earlier phases) are in `git log`. This session: dev-execute
-§1–§7 for phase Обзвон-1 → 9 TDD tasks T1–T9 shipped, one commit each.
+Prior ledgers (obzvon-1 Execute; Plan; earlier phases) are in `git log`. This session:
+`dev-post-work` §0–§8 strict sequential quality gate over the phase diff
+`cd8281ec..697c5f93` (+ the post-work fix commit).
 
 ## Step ledger
-- [x] Step 1: DONE — `superpowers:executing-plans` invoked; plan read IN FULL
-  (`2026-07-07-obzvon-1-plan.md`, 1731 lines, both pages) + design §4.5/§5 + hand-off.
-  Resume check: `git log` showed no T1–T9 commits, clean tree on `master`, base
-  `cd8281ec`. One todo per task (TaskCreate #1–#10). Worktree/subagent sub-steps skipped
-  (house rule).
-- [x] Step 2: DONE — TDD per task (`superpowers:test-driven-development`): RED test written
-  + run + confirmed failing for the RIGHT reason, then MINIMAL GREEN, then targeted
-  re-run, for every task T1–T9. Evidence per task: T1 RED `"📞" not in "⚠️ Неизвестная
-  ошибка"` → GREEN 60 passed; T2 5 params fired `unknown_call_combo` → GREEN 46; T3 `7 !=
-  4` + old label → GREEN 1582 (libs+trainee); T4 `AttributeError header_answered` → GREEN
-  401; T5 `AttributeError set_pending_disposition`/`ImportError` → GREEN 88 (R1 old tests
-  unedited); T6 15 RED (confirm flags/templates/`disp_ask` flip) → GREEN 417; T7
-  `ImportError _on_disp_ask` → GREEN 16; T8 new E2E → 2 passed; T9 docs. Mechanical
-  fix-forwards inside their task: `import pytest` (T2), `_has_disposition_buttons`
-  `"disposition"→"disp_ask"` helper (T6, root-caused as the rename drift, behaviour
-  correct). Domain skills read for touched files: `tighten-types`+`try-except` (§6),
-  `dev-system-spec`+`dev-manager-skill` (T9).
-- [x] Step 3: DONE — completion gate (`superpowers:verification-before-completion`): every
-  task's proving command run FRESH + FULL, claimed done only on the observed PASS + exit.
-  Full per-project gate (Task 8 Step 3): `pytest tests/apps/call_bot/ tests/libs/` →
-  2366 passed, 1 failed. The 1 failure (`test_normalizer_surface.py::
-  test_build_normalizer_config_shape_manager`, `cfg.model` sonnet≠opus) root-caused
-  (`superpowers:systematic-debugging`) to the OWNER's UNCOMMITTED working-tree change
-  `libs/llm/engine/normalizer_surface.py:131` `model=MODEL_SONNET` («TEMP TEST … revert to
-  MODEL_OPUS»): passes with `git stash -u`, fails on pop; not in my commits
-  (`git diff cd8281ec..HEAD` empty for that file), outside `apps/call_bot`, a lab surface —
-  NOT an obzvon-1 regression. Gate deselecting it: 2366 passed. ruff + mypy on all 11
-  touched source files: clean.
-- [x] Step 4: DONE — one small green commit per task (pre-authorized): T1 `579a5065` ·
-  T2 `44b04c39` · T3 `1b7ca563` · T4 `e03b044d` · T5 `3f85a068` · T6 `1a4b39dd` ·
-  T7 `2d6e82d0` · T8 `2f189fe1` · T9 `697c5f93`. Each `git add` pinned to the plan's file
-  list (shared working tree — never `git add -A`).
-- [x] Step 5: DONE — no plan/design divergence. Two mechanical snippet fixes handled
-  fix-forward inside their tasks (§2) per the hand-off's NOT-DONE allowance; no logic drift,
-  no un-named files touched beyond the plan's lists + the two drift-lock test helpers the
-  rename required (`test_card_disposition_redis_source.py`, both inside `apps/call_bot`
-  tests). No config/deploy/deps/security files touched.
-- [x] Step 6: DONE — self-audit on the whole diff. `tighten-types`: read + applied — typing
-  already tight (`Disposition | None`, `int | None`, `frozenset[str]`, annotated dataclass
-  fields; removed the obsolete `# type: ignore[arg-type]`; `_mutate_fields(dict[str,Any])`
-  matches the pre-existing loose-blob pattern, `ContactState` is the typed read model) →
-  0 changes, mypy strict-clean. `try-except`: read + applied — the 2 new blocks are
-  §1.B validate-by-parsing (`_parse_disposition` `except ValueError`) and external-fetch
-  (`except* ContactNotFoundError`, mirrors `_on_disposition`), both tightly scoped, correct
-  narrow types → 0 changes. `/code-review low` (inline single-context, NOT the Workflow
-  fan-out — dev-execute mandate): 0 high-confidence bugs. Docs finalized to shipped code
-  (T9) via `dev-system-spec` + `dev-manager-skill`; docs drift-locks green (39 passed).
-  No cleanup commit needed (audits produced no edits).
-- [x] Step 7: DONE — this ledger written + staged; hand-off `obzvon-1.md` updated
-  (Execute commit hashes + deploy manifest + `NEXT: Post-work`); backlog row flipped to
-  `NEXT: Post-work`; committed (pre-authorized).
+- [x] Step 0: DONE — verify-gate (`superpowers:verification-before-completion`). Full
+  suite `pytest tests/` → **5858 passed, 1 xfailed, 4 failed**. All 4 failures are
+  `sonnet == opus` assertion failures from the OWNER's uncommitted TEMP change
+  `libs/llm/engine/normalizer_surface.py:131` `model=MODEL_SONNET` — obzvon-1's diff
+  touches NONE of those files (`git diff cd8281ec..697c5f93` empty for
+  normalizer/potential-providers). The Execute ledger under-counted at "1 failure"
+  (it ran the narrower `tests/apps/call_bot/ tests/libs/`; the full suite adds 3 more
+  from `tests/apps/potential/`, same single root cause). Anti-reward-hacking: read
+  `git diff cd8281ec..697c5f93 -- tests/` — every deleted assertion maps to an
+  intentional behaviour change (7→4 button merge, the 3 `call_result_*` methods deleted
+  in T1, `disposition`→`disp_ask` rename, state-aware text). No weakened tests.
+- [x] Step 1: DONE — `/lint`. ruff + mypy clean on all 11 changed source files
+  (`Success: no issues found in 11 source files`); ruff clean on the changed tests.
+- [x] Step 2: DONE — conditional gates. TRIGGERED: `/e2e` (confirm-gate feature flow) →
+  `tests/apps/call_bot/scenarios/` 9 passed, confirm-gate covers ask/apply/cancel;
+  doc-artifact re-verify (T9 touched system spec + manager skill) → docs drift-locks
+  147 passed, `disposition.md`/`sip-cause-codes.md`/`redis-keys.md` + `call-disposition`
+  SKILL.md match shipped code. NOT triggered (stated, not skipped silently): `/db-audit`
+  (no SQL/Postgres/migration — only the Redis repo), `/mock-sync` (no new `bot.*` method
+  or aiogram update type — `disp_ask`/`disp_back` reuse the existing `callback_query`
+  surface). `/perf` advisory only (render path per-interaction, not a bulk hot path) → no
+  concern.
+- [x] Step 3: DONE — `/test-quality`. Manual mutation analysis by inspection on the
+  changed pure logic (`call_result_text`, `_parse_disposition`): every branch/boundary
+  has a killing test — `[FAIL,41/99/None]` kills "drop FAIL from `_NOT_REACHED_STATES`",
+  `test_fail_1_still_dead_number` kills the combo entry, `test_unknown_state_still_unknown`
+  kills the else-branch, `test_answer_off_cause_still_reached` kills the ANSWER check,
+  `test_corrupt_value_self_heals` kills the parse try/except. No survived mutants.
+  Property-based testing not warranted (pure enum-mapping/parsing, no hidden branches);
+  handlers/repos excluded per skill. No production fix needed.
+- [x] Step 4: DONE — `/audit`. bandit clean; secret-scan none; deps unchanged (no CVE
+  surface); vulture no dead code; deleted `call_result_busy/no_answer/dropped` have zero
+  dangling callers (word-boundary grep); LEGACY `Disposition.BUSY/PHONE_OFF/UNAVAILABLE`
+  still referenced by two classifier frozensets (`apps/call_bot/models/enums.py:99-101,
+  120-122`) — retained by design, not dead. tighten-types / try-except read: the new
+  `except*`/`except ValueError`/`except PipelineEntryWriteError` blocks are narrow and
+  correct. No high-confidence findings.
+- [x] Step 5: DONE — `/pr-review-toolkit:review-pr` (subagents, the only step allowing
+  them). 6 orthogonal reviewers on `cd8281ec..697c5f93`. Triaged via
+  `superpowers:receiving-code-review` (verified each against the code, no vote-averaging):
+  - **FIXED (HIGH, silent-failure-hunter):** `_on_disposition`/`_on_disp_ask`/`_on_disp_back`
+    caught `ContactNotFoundError` and returned with NO toast + NO log (handlers.md §14,
+    logging.md §5) — diverging from the canonical `handle_on_contact` sibling. Ground truth:
+    `_on_disposition`'s silent return pre-existed base `cd8281ec`; this phase newly added the
+    two silent returns in disp_ask/disp_back. Resolved for all three via a shared
+    `_fetch_card_or_not_found()` helper (also satisfies code-simplifier's DRY rule-of-three);
+    disp_ask/disp_back gained `@flags.callback_answer(pre=False)` + `CallbackAnswer`.
+    Resolves the code-reviewer↔silent-failure-hunter conflict (consistent AND correct).
+  - **FIXED (typing, type-design-analyzer):** `_NOT_REACHED_STATES: frozenset[str]` + the
+    `"ANSWER"` literal (`contact_card.py`) were a closed set of `CallResult` StrEnum members
+    typed as bare `str` (TYPING rule). Now `frozenset[CallResult]` + `CallResult.ANSWER`;
+    behaviour preserved (StrEnum == raw `call_state.result.value`).
+  - **ADDED (pr-test-analyzer):** E2E trash+apply through the gate; `_on_disp_back`
+    contact-not-found test; novel-FAIL-cause (`FAIL/99`) still-logs-`unknown_call_combo`;
+    rewrote the hollow `test_contact_not_found_shows_alert` (never called the handler) to
+    invoke `_on_disposition` + assert toast/log.
+  - **DEFERRED (reasoned):** comment-analyzer's 2 cosmetic notes (`[A|B] over [C]` notation,
+    a docstring blank line) — not worth post-Execute churn; code-reviewer's ~40 note (novel
+    telephony state header vs result-line) — design-intended (§A) + unreachable for prod
+    states; pr-test-analyzer's optional E2E-visible-card assertion — seam covered by unit
+    render tests + the DB-gate E2E.
+- [x] Step 6: DONE — final verify + cherry-pick validation.
+  (a) Final verify: after fixes, `pytest tests/` → **5861 passed, 1 xfailed** (3 new tests;
+  4 owner MODEL_SONNET failures deselected); ruff + mypy clean on all changed files.
+  (b) Cherry-pick validation in an isolated worktree off `main` (READ-FIRST #3 — "green
+  master proves nothing"): **surfaced a DEPLOY BLOCKER.** `main` (= prod) has the
+  pre-restructure `call_bot/...` layout; the `apps/` move `c8efd083` is one of 706
+  undeployed `main..HEAD` commits (`git cat-file -e main:apps/call_bot/...` → absent;
+  `main:call_bot/...` → present; `merge-base --is-ancestor c8efd083 main` → false). The
+  phase touches `apps/call_bot/...`, which does NOT exist on `main`, so the hand-off's
+  "partial cherry-pick of the 9 SHAs onto a branch off main" is NOT viable — a naive
+  cherry-pick silently creates orphan files at `apps/call_bot/...` (T1/T2 applied but
+  wrong) then conflicts (T3+). Worktree removed after. Full deploy-branch suite is the
+  deploy session's job (needs an isolated venv — the editable `_editable_impl_call_bot.pth`
+  pins `/root/clinic-bot`, so a worktree pytest would resolve to the original tree). Blocker
+  handed to the owner (see hand-off «⚠️ DEPLOY BLOCKER» + «⚠️ Owner — proposals»).
+- [x] Step 7: DONE — `/commit`. Post-work fix `6481898a` (5 files, all inside
+  `apps/call_bot/`; staged by name in the shared working tree — never `git add -A`; owner's
+  `normalizer_surface.py` + the parallel conveyor untracked doc left untouched).
+- [x] Step 8: DONE — close. Citation-sweep: N/A (no plan/hand-off/design DELETED this
+  session — the phase's DEPLOY is unresolved, so artifacts are KEPT, still referenced by the
+  backlog row → not orphans). Ledger written + staged. Hand-off + backlog updated with the
+  deploy blocker + corrected manifest + `NEXT: owner deploy-strategy decision`. Docs
+  committed separately (pre-authorized). NOT deleting + NOT seeding a deploy session while
+  the deploy path is undefined (HARD RULE — surfaced to owner, did not guess).
