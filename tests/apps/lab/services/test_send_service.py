@@ -8,6 +8,7 @@ import asyncpg
 import pytest
 import structlog
 from aiogram import Bot
+from aiogram.exceptions import TelegramRetryAfter
 
 from apps.lab.config import LabConfig
 from apps.lab.features.board.render import force_uz
@@ -16,7 +17,9 @@ from apps.lab.models.enums import LabProgram
 from apps.lab.models.send import LabSend
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.send_service import SendService
+from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
+from tests.apps.lab.services.conftest import _instant
 
 LAB_ID = 7
 GROUP_ID = -1001234567890
@@ -42,7 +45,12 @@ def _service(
     bot: Bot,
     topics: TopicService,
 ) -> SendService:
-    return SendService(repo=repo, bot=bot, registry=registry, topic_service=topics)
+    return SendService(
+        repo=repo,
+        sender=GroupSender(bot, sleeper=_instant),
+        registry=registry,
+        topic_service=topics,
+    )
 
 
 async def test_create_send_posts_board_photo(
@@ -67,6 +75,31 @@ async def test_create_send_posts_board_photo(
     assert kwargs["message_thread_id"] == BOARD_TOPIC_ID
     assert kwargs["photo"] == "pX"
     repo.set_board_message_id.assert_awaited_once_with(5, 42)
+
+
+async def test_board_card_post_rides_the_sender(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # A 429 on the board-card photo post must be absorbed by the sender and
+    # retried transparently, never raised into create_send.
+    repo = AsyncMock(spec=LabRepository)
+    repo.create_send.return_value = 5
+    repo.get.return_value = make_lab_send(send_id=5, lab_id=LAB_ID, status="announced")
+    bot = AsyncMock(spec=Bot)
+    bot.send_photo.side_effect = [
+        TelegramRetryAfter(method=None, message="flood", retry_after=1),  # type: ignore[arg-type]
+        MagicMock(message_id=77),
+    ]
+    topics = AsyncMock(spec=TopicService)
+
+    svc = _service(registry, repo, bot, topics)
+    sid = await svc.create_send(
+        lab_id=LAB_ID, program=LabProgram.SURROGATE, passport_file_id="pX"
+    )
+
+    assert sid == 5
+    assert bot.send_photo.await_count == 2
+    repo.set_board_message_id.assert_awaited_once_with(5, 77)
 
 
 async def test_create_send_logs_started_and_completed(
@@ -230,7 +263,7 @@ async def test_create_send_writes_initial_snapshot(
     }
     svc = SendService(
         repo=repo,
-        bot=bot,
+        sender=GroupSender(bot, sleeper=_instant),
         registry=registry,
         topic_service=AsyncMock(spec=TopicService),
     )
@@ -384,7 +417,7 @@ def _sink_service(
     topics = AsyncMock(spec=TopicService)
     return SendService(
         repo=repo,
-        bot=bot,
+        sender=GroupSender(bot, sleeper=_instant),
         registry=registry,
         topic_service=topics,
         sink=sink,
@@ -475,6 +508,11 @@ async def test_send_service_without_sink_still_works(
     )
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
-    svc = SendService(repo=repo, bot=bot, registry=registry, topic_service=topics)
+    svc = SendService(
+        repo=repo,
+        sender=GroupSender(bot, sleeper=_instant),
+        registry=registry,
+        topic_service=topics,
+    )
     with _frozen_clock():
         await svc.mark_came(5, operator_id=9)  # sink=None default — no crash

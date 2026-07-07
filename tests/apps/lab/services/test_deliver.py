@@ -12,7 +12,9 @@ from apps.lab.config import LabConfig
 from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
+from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
+from tests.apps.lab.services.conftest import _instant
 
 LAB_ID = 7
 GROUP_ID = -1001234567890
@@ -44,7 +46,7 @@ def _service(
     svc = BoardService(
         repo=AsyncMock(spec=LabRepository),
         topic_service=topics or AsyncMock(spec=TopicService),
-        bot=bot,
+        sender=GroupSender(bot, sleeper=_instant),
         registry=registry,
         partners=partners,
     )

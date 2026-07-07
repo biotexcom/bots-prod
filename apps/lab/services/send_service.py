@@ -13,7 +13,6 @@ from datetime import date
 from uuid import uuid4
 
 import structlog
-from aiogram import Bot
 from aiogram.exceptions import (
     TelegramBadRequest,
     TelegramForbiddenError,
@@ -37,25 +36,26 @@ from apps.lab.repositories.lab_repo import LabRepository
 from libs.core.date_format import format_day_month
 from libs.core.timezone import business_today
 from libs.lab_link import CandidateLabSink, LabNotLoadedError
+from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
 
 logger = structlog.get_logger(__name__)
 
 
 class SendService:
-    __slots__ = ("_bot", "_registry", "_repo", "_sink", "_topics")
+    __slots__ = ("_registry", "_repo", "_sender", "_sink", "_topics")
 
     def __init__(
         self,
         *,
         repo: LabRepository,
-        bot: Bot,
+        sender: GroupSender,
         registry: dict[int, LabConfig],
         topic_service: TopicService,
         sink: CandidateLabSink | None = None,
     ) -> None:
         self._repo = repo
-        self._bot = bot
+        self._sender = sender
         self._registry = registry
         self._topics = topic_service
         self._sink = sink
@@ -105,10 +105,10 @@ class SendService:
             send = await self._repo.get(send_id)
             assert send is not None
             force_uz()
-            msg = await self._bot.send_photo(
-                chat_id=cfg.group_id,
+            msg = await self._sender.send_photo(
+                cfg.group_id,
+                passport_file_id,
                 message_thread_id=cfg.board_topic_id,
-                photo=passport_file_id,
                 caption=caption(send, show_panel=False),
                 reply_markup=keyboard(send, show_panel=False),
                 parse_mode=None,
@@ -128,9 +128,9 @@ class SendService:
             # board ↔ topic sync: reflect arrival in the personal topic title.
             force_uz()
             try:
-                await self._bot.edit_forum_topic(
-                    chat_id=cfg.group_id,
-                    message_thread_id=send.topic_thread_id,
+                await self._sender.edit_forum_topic(
+                    cfg.group_id,
+                    send.topic_thread_id,
                     name=topic_title(send),
                 )
             except (
@@ -218,10 +218,10 @@ class SendService:
                 format_day_month(send.created_at.date()),
             )
             try:
-                await self._bot.edit_message_caption(
-                    chat_id=cfg.group_id,
-                    message_id=send.board_message_id,
-                    caption=body,
+                await self._sender.edit_message_caption(
+                    cfg.group_id,
+                    send.board_message_id,
+                    body,
                     reply_markup=None,
                 )
             except (
@@ -246,16 +246,16 @@ class SendService:
         # The board card is a disposable rendering; a stale/deleted card must not
         # turn a committed status transition into error-topic noise (handlers.md §18).
         try:
-            await self._bot.edit_message_caption(
-                chat_id=group_id,
-                message_id=send.board_message_id,
-                caption=caption(send, show_panel=False),
+            await self._sender.edit_message_caption(
+                group_id,
+                send.board_message_id,
+                caption(send, show_panel=False),
                 parse_mode=None,
             )
-            await self._bot.edit_message_reply_markup(
-                chat_id=group_id,
-                message_id=send.board_message_id,
-                reply_markup=keyboard(send, show_panel=False, has_topic=has_topic),
+            await self._sender.edit_message_reply_markup(
+                group_id,
+                send.board_message_id,
+                keyboard(send, show_panel=False, has_topic=has_topic),
             )
         except (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError) as exc:
             logger.warning("lab_board_edit_failed", error=exc.message)

@@ -11,7 +11,9 @@ from apps.lab.models.enums import LabProgram
 from apps.lab.models.send import LabSend
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
+from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
+from tests.apps.lab.services.conftest import _instant
 
 LAB_ID = 7
 GROUP_ID = -1001234567890
@@ -37,7 +39,12 @@ def _service(
     bot: Bot,
     topics: TopicService,
 ) -> BoardService:
-    return BoardService(repo=repo, topic_service=topics, bot=bot, registry=registry)
+    return BoardService(
+        repo=repo,
+        topic_service=topics,
+        sender=GroupSender(bot, sleeper=_instant),
+        registry=registry,
+    )
 
 
 async def test_first_open_posts_and_pins_passport(

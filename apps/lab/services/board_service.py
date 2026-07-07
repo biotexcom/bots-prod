@@ -12,7 +12,6 @@ from dataclasses import replace
 from uuid import uuid4
 
 import structlog
-from aiogram import Bot
 from aiogram.types import InlineKeyboardMarkup
 from structlog.contextvars import bound_contextvars
 
@@ -27,6 +26,7 @@ from apps.lab.features.board.render import (
 from apps.lab.models.enums import LabEventType, LabSendStatus
 from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
+from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
 
 logger = structlog.get_logger(__name__)
@@ -37,20 +37,20 @@ _SUPERGROUP_OFFSET = 10**12
 
 
 class BoardService:
-    __slots__ = ("_bot", "_partners", "_registry", "_repo", "_topics")
+    __slots__ = ("_partners", "_registry", "_repo", "_sender", "_topics")
 
     def __init__(
         self,
         *,
         repo: LabRepository,
         topic_service: TopicService,
-        bot: Bot,
+        sender: GroupSender,
         registry: dict[int, LabConfig],
         partners: LabPartnersRepository | None = None,
     ) -> None:
         self._repo = repo
         self._topics = topic_service
-        self._bot = bot
+        self._sender = sender
         self._registry = registry
         # 1d C3: persists the on-demand general topic; optional so the 1c
         # fixtures stay valid (deliver to a general topic then requires it).
@@ -77,19 +77,19 @@ class BoardService:
             thread_id = await self._ensure_general_topic(cfg)
         for file_id, kind in files:
             if kind == "photo":
-                await self._bot.send_photo(
-                    chat_id=cfg.group_id,
-                    photo=file_id,
+                await self._sender.send_photo(
+                    cfg.group_id,
+                    file_id,
                     message_thread_id=thread_id,
                 )
             else:
-                await self._bot.send_document(
-                    chat_id=cfg.group_id,
-                    document=file_id,
+                await self._sender.send_document(
+                    cfg.group_id,
+                    file_id,
                     message_thread_id=thread_id,
                 )
-        msg = await self._bot.send_message(
-            chat_id=cfg.group_id,
+        msg = await self._sender.send_message(
+            cfg.group_id,
             message_thread_id=thread_id,
             text=text_uz,
             parse_mode=None,
@@ -148,15 +148,15 @@ class BoardService:
                 )
             else:
                 # First create — post + pin the passport as the topic anchor.
-                msg = await self._bot.send_photo(
-                    chat_id=cfg.group_id,
+                msg = await self._sender.send_photo(
+                    cfg.group_id,
+                    send.passport_file_id,
                     message_thread_id=thread_id,
-                    photo=send.passport_file_id,
                     caption=base_caption(send),
                     parse_mode=None,
                 )
-                await self._bot.pin_chat_message(
-                    chat_id=cfg.group_id, message_id=msg.message_id
+                await self._sender.pin_chat_message(
+                    cfg.group_id, msg.message_id, disable_notification=True
                 )
             await self._repo.set_topic_thread(
                 send_id, thread_id, restored=prior, created_by=operator_id

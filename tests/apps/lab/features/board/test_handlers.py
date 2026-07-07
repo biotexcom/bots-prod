@@ -10,7 +10,11 @@ from aiogram import Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import InlineKeyboardMarkup
 from dishka import Provider, Scope, make_async_container, provide
-from dishka.integrations.aiogram import setup_dishka
+from dishka.integrations.aiogram import (
+    AiogramMiddlewareData,
+    AiogramProvider,
+    setup_dishka,
+)
 
 from apps.lab.config import LabConfig
 from apps.lab.features.board.handlers import create_board_router
@@ -22,6 +26,8 @@ from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.send_service import SendService
 from libs.core.i18n import _lang_var
+from libs.telegram.group_sender import GroupSender
+from tests.apps.lab.services.conftest import _instant
 from tests.mock_server import MockTelegramBot
 
 OPERATOR = 555
@@ -74,6 +80,12 @@ class _MockProvider(Provider):
     def intake(self) -> LabIntakeService:
         return self._holder.intake
 
+    @provide
+    def sender(self, data: AiogramMiddlewareData) -> GroupSender:
+        # Wrap the SAME update bot the handler would post through, so group
+        # sends still reach the mock server (real production wraps the APP Bot).
+        return GroupSender(data["bot"], sleeper=_instant)
+
 
 @pytest.fixture
 def holder() -> MockHolder:
@@ -84,7 +96,7 @@ def holder() -> MockHolder:
 async def dp(holder: MockHolder) -> AsyncIterator[Dispatcher]:
     dp = Dispatcher(storage=MemoryStorage())
     dp.include_router(create_board_router())
-    container = make_async_container(_MockProvider(holder))
+    container = make_async_container(_MockProvider(holder), AiogramProvider())
     setup_dishka(container=container, router=dp, auto_inject=True)
     yield dp
     await container.close()

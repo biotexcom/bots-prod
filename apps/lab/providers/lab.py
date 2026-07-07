@@ -9,7 +9,6 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 
 import asyncpg
-from aiogram import Bot
 from dishka import Provider, Scope, provide
 from redis.asyncio import Redis
 
@@ -60,7 +59,7 @@ class LabProvider(Provider):
     def send_service(
         self,
         repo: LabRepository,
-        bot: Bot,
+        sender: GroupSender,
         registry: dict[int, LabConfig],
         topic_service: TopicService,
         sink: CandidateLabSink,
@@ -69,7 +68,7 @@ class LabProvider(Provider):
         # registers it at APP scope (Task 6, Gemini F1 note).
         return SendService(
             repo=repo,
-            bot=bot,
+            sender=sender,
             registry=registry,
             topic_service=topic_service,
             sink=sink,
@@ -80,14 +79,14 @@ class LabProvider(Provider):
         self,
         repo: LabRepository,
         topic_service: TopicService,
-        bot: Bot,
+        sender: GroupSender,
         registry: dict[int, LabConfig],
         partners: LabPartnersRepository,
     ) -> BoardService:
         return BoardService(
             repo=repo,
             topic_service=topic_service,
-            bot=bot,
+            sender=sender,
             registry=registry,
             partners=partners,
         )

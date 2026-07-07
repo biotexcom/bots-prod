@@ -45,6 +45,7 @@ from libs.llm.engine.claude_runner import leave_claude_surface
 from libs.llm.mcp.registry import ToolContext
 from libs.models.enums import Surface
 from libs.telegram.delete_messages import delete_messages_chunked
+from libs.telegram.group_sender import GroupSender
 
 if TYPE_CHECKING:
     from apps.lab.models.send import LabSend
@@ -177,6 +178,7 @@ def create_lab_dialog_router() -> Router:
         registry: FromDishka[dict[int, LabConfig]],
         sink: FromDishka[CandidateLabSink],
         manager: FromDishka[LabDialogProcessManager],
+        sender: FromDishka[GroupSender],
     ) -> None:
         assert cb.from_user is not None
         assert cb.bot is not None
@@ -186,6 +188,9 @@ def create_lab_dialog_router() -> Router:
         if cfg is None:
             return
         thread_id = cb.message.message_thread_id
+        # The composer-confirm fires only inside a girl topic (general is
+        # deliver-only, C26), so the message always carries a thread id.
+        assert thread_id is not None
         data = await state.get_data()
         body = str(data.get("confirm_body") or "")
         if not body.strip():
@@ -203,8 +208,8 @@ def create_lab_dialog_router() -> Router:
         force_uz()
         # C-Exec-6: pure-code commit — post the final text, then the sink
         # event (girl topics only; the general topic is DELIVER-ONLY, C26).
-        final = await cb.bot.send_message(
-            chat_id=cfg.group_id,
+        final = await sender.send_message(
+            cfg.group_id,
             message_thread_id=thread_id,
             text=body,
             parse_mode=None,

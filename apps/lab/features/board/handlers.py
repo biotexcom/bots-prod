@@ -37,6 +37,7 @@ from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.send_service import SendService
+from libs.telegram.group_sender import GroupSender
 from libs.telegram.schedule_delete import schedule_delete
 
 logger = structlog.get_logger(__name__)
@@ -86,35 +87,43 @@ def create_board_router() -> Router:
     )
     @inject
     async def on_list_toggle(
-        callback: CallbackQuery, board: FromDishka[BoardService]
+        callback: CallbackQuery,
+        board: FromDishka[BoardService],
+        sender: FromDishka[GroupSender],
     ) -> None:
         data = LabCardCb.unpack(_data(callback))
         cap, kb = await board.toggle_list(
             data.sid, show=data.act == LabCardAction.LIST_SHOW
         )
-        await _edit_card(callback, cap, kb)
+        await _edit_card(sender, callback, cap, kb)
 
     @router.callback_query(LabCardCb.filter(F.act == LabCardAction.ARRIVE))
     @inject
-    async def on_arrive(callback: CallbackQuery) -> None:
+    async def on_arrive(
+        callback: CallbackQuery, sender: FromDishka[GroupSender]
+    ) -> None:
         data = LabCardCb.unpack(_data(callback))
-        await _edit_markup(callback, confirm_keyboard(data.sid, "came"))
+        await _edit_markup(sender, callback, confirm_keyboard(data.sid, "came"))
 
     @router.callback_query(LabCardCb.filter(F.act == LabCardAction.NO_SHOW))
     @inject
-    async def on_no_show(callback: CallbackQuery) -> None:
+    async def on_no_show(
+        callback: CallbackQuery, sender: FromDishka[GroupSender]
+    ) -> None:
         data = LabCardCb.unpack(_data(callback))
-        await _edit_markup(callback, confirm_keyboard(data.sid, "no_show"))
+        await _edit_markup(sender, callback, confirm_keyboard(data.sid, "no_show"))
 
     @router.callback_query(LabCardCb.filter(F.act == LabCardAction.CANCEL))
     @inject
     async def on_cancel(
-        callback: CallbackQuery, board: FromDishka[BoardService]
+        callback: CallbackQuery,
+        board: FromDishka[BoardService],
+        sender: FromDishka[GroupSender],
     ) -> None:
         # Restore the action row (panel hidden); caption is left untouched.
         data = LabCardCb.unpack(_data(callback))
         _cap, kb = await board.toggle_list(data.sid, show=False)
-        await _edit_markup(callback, kb)
+        await _edit_markup(sender, callback, kb)
 
     @router.callback_query(LabCardCb.filter(F.act == LabCardAction.ARRIVE_OK))
     @inject
@@ -137,7 +146,10 @@ def create_board_router() -> Router:
     @router.callback_query(LabCardCb.filter(F.act == LabCardAction.TOPIC))
     @inject
     async def on_topic(
-        callback: CallbackQuery, board: FromDishka[BoardService]
+        callback: CallbackQuery,
+        board: FromDishka[BoardService],
+        registry: FromDishka[dict[int, LabConfig]],
+        sender: FromDishka[GroupSender],
     ) -> None:
         data = LabCardCb.unpack(_data(callback))
         assert callback.from_user is not None
@@ -147,8 +159,20 @@ def create_board_router() -> Router:
             return
         force_uz()
         link = board.jump_link(message.chat.id, thread)
-        sent = await message.answer(
-            BoardTemplates.topic_ready(),
+        # The jump-link toast lands in the BOARD topic where the card lives (not
+        # the personal `thread`); fix-2 replaces it with the green/blue button.
+        cfg = next(
+            (c for c in registry.values() if c.group_id == message.chat.id), None
+        )
+        board_thread = message.message_thread_id or (
+            cfg.board_topic_id if cfg is not None else None
+        )
+        if board_thread is None:
+            return
+        sent = await sender.send_message(
+            message.chat.id,
+            message_thread_id=board_thread,
+            text=BoardTemplates.topic_ready(),
             reply_markup=InlineKeyboardMarkup(
                 inline_keyboard=[
                     [InlineKeyboardButton(text=BoardTemplates.open_topic(), url=link)]
@@ -165,6 +189,7 @@ def create_board_router() -> Router:
         registry: FromDishka[dict[int, LabConfig]],
         repo: FromDishka[LabRepository],
         container: FromDishka[AsyncContainer],
+        sender: FromDishka[GroupSender],
     ) -> None:
         # A file in a personal topic: BEFORE arrival → «mark her arrived first»;
         # AFTER arrival → route into the lab-operator intake (fire-and-forget, the
@@ -181,7 +206,13 @@ def create_board_router() -> Router:
         send = await repo.by_thread(thread_id)
         force_uz()
         if send is None or send.status is not LabSendStatus.ARRIVED:
-            await message.reply(BoardTemplates.not_arrived_yet())
+            # Rides the sender (closes F-C3-kin); reply-anchoring returns in fix-2.
+            await sender.send_message(
+                message.chat.id,
+                message_thread_id=thread_id,
+                text=BoardTemplates.not_arrived_yet(),
+                parse_mode=None,
+            )
             return
         extracted = _extract_file(message)
         if extracted is None:
@@ -215,22 +246,35 @@ def _data(callback: CallbackQuery) -> str:
 
 
 async def _edit_card(
-    callback: CallbackQuery, caption: str, kb: InlineKeyboardMarkup
+    sender: GroupSender,
+    callback: CallbackQuery,
+    caption: str,
+    kb: InlineKeyboardMarkup,
 ) -> None:
     message = callback.message
     if not isinstance(message, Message):
         return
     try:
-        await message.edit_caption(caption=caption, reply_markup=kb, parse_mode=None)
+        await sender.edit_message_caption(
+            message.chat.id,
+            message.message_id,
+            caption,
+            reply_markup=kb,
+            parse_mode=None,
+        )
     except (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError) as exc:
         logger.warning("lab_board_edit_failed", error=exc.message)
 
 
-async def _edit_markup(callback: CallbackQuery, kb: InlineKeyboardMarkup) -> None:
+async def _edit_markup(
+    sender: GroupSender, callback: CallbackQuery, kb: InlineKeyboardMarkup
+) -> None:
     message = callback.message
     if not isinstance(message, Message):
         return
     try:
-        await message.edit_reply_markup(reply_markup=kb)
+        await sender.edit_message_reply_markup(
+            message.chat.id, message.message_id, kb
+        )
     except (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError) as exc:
         logger.warning("lab_board_edit_failed", error=exc.message)

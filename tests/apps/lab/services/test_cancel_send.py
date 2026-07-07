@@ -13,7 +13,9 @@ from apps.lab.config import LabConfig
 from apps.lab.models.send import LabSend
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.send_service import SendService
+from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
+from tests.apps.lab.services.conftest import _instant
 
 LAB_ID = 7
 GROUP_ID = -1001234567890
@@ -32,7 +34,12 @@ def _registry() -> dict[int, LabConfig]:
 
 
 def _service(repo: LabRepository, bot: Bot, topics: TopicService) -> SendService:
-    return SendService(repo=repo, bot=bot, registry=_registry(), topic_service=topics)
+    return SendService(
+        repo=repo,
+        sender=GroupSender(bot, sleeper=_instant),
+        registry=_registry(),
+        topic_service=topics,
+    )
 
 
 async def test_cancel_send_marks_and_repaints(

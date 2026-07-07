@@ -7,7 +7,7 @@ contract is under test: topic routing, dialog keys (C4), the deterministic
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -24,6 +24,8 @@ from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.flows.brain_dialog import BrainDialogSG
 from libs.lab_link import CandidateLabSink
+from libs.telegram.group_sender import GroupSender
+from tests.apps.lab.services.conftest import _instant
 
 _MODULE = "apps.lab.features.dialog.handlers"
 
@@ -50,6 +52,10 @@ class _Mocks:
         self.repo = AsyncMock(spec=LabRepository)
         self.manager = AsyncMock(spec=LabDialogProcessManager)
         self.sink = AsyncMock()
+        # The composer posts via the injected GroupSender (not cb.bot) — assert
+        # on THIS bot, which the sender wraps.
+        self.bot = AsyncMock()
+        self.sender = GroupSender(self.bot, sleeper=_instant)
 
 
 class _Deps(Provider):
@@ -72,6 +78,11 @@ class _Deps(Provider):
     @provide(scope=Scope.APP)
     def sink(self) -> CandidateLabSink:
         return self._m.sink  # type: ignore[no-any-return]
+
+    @provide(scope=Scope.APP)
+    async def sender(self) -> AsyncIterator[GroupSender]:
+        yield self._m.sender
+        await self._m.sender.stop()
 
 
 @pytest.fixture
@@ -245,8 +256,8 @@ async def test_confirm_commits_sink_and_posts_final(
             "dialog_msg_ids": [600, 601],
         }
     )
-    cb, deleter = await _run_confirm(container, state)
-    sent = cb.bot.send_message.await_args_list[0].kwargs
+    _, deleter = await _run_confirm(container, state)
+    sent = mocks.bot.send_message.await_args_list[0].kwargs
     assert sent["chat_id"] == GROUP_ID
     assert sent["message_thread_id"] == 42
     assert sent["text"] == "Javob tayyor"
@@ -284,8 +295,8 @@ async def test_general_topic_composer_posts_without_sink(
             "dialog_msg_ids": [600],
         }
     )
-    cb, _deleter = await _run_confirm(container, state)
-    cb.bot.send_message.assert_awaited()
+    _, _deleter = await _run_confirm(container, state)
+    mocks.bot.send_message.assert_awaited()
     mocks.sink.lab_message.assert_not_awaited()
     assert await state.get_state() is None
 
