@@ -3,6 +3,7 @@ deviations payload (1d Task 7) — real repo + snapshot, mocked sink."""
 
 from __future__ import annotations
 
+import asyncio
 from datetime import date
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -18,6 +19,8 @@ from apps.lab.models.enums import LabProgram
 from apps.lab.models.snapshot import Parameter, build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.lab_intake_service import LabIntakeService
+from libs.files.repo import FilesRepository
+from libs.llm.engine.claude_pool import LabOperatorPool
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.telegram.group_sender import GroupSender
 from tests.apps.lab.services.conftest import _instant
@@ -62,6 +65,8 @@ async def _make_service(
     bot = AsyncMock(spec=Bot)
     bot.send_message.return_value = MagicMock(message_id=555)
     bot.get_file = AsyncMock(return_value=SimpleNamespace(file_path="p/rel.jpg"))
+    files = AsyncMock(spec=FilesRepository)
+    files.by_telegram_file_id.return_value = None
     svc = LabIntakeService(
         repo=repo,
         operator=AsyncMock(spec=ClaudeProcessManager),
@@ -70,6 +75,8 @@ async def _make_service(
         container=AsyncMock(),
         capture=AsyncMock(),
         sender=GroupSender(bot, sleeper=_instant),
+        files=files,
+        operator_pool=LabOperatorPool("lab-op", asyncio.Semaphore(2)),
         sink=sink,
     )
     return svc, repo, send_id

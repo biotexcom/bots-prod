@@ -2,6 +2,7 @@
 LabIntakeService over the real test-DB repo with a mocked Bot + operator + Redis,
 returning (service, repo, send_id)."""
 
+import asyncio
 from collections.abc import AsyncIterator, Callable
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
@@ -17,6 +18,8 @@ from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.slotting import SlotDecision, SlottingInput
+from libs.files.repo import FilesRepository
+from libs.llm.engine.claude_pool import LabOperatorPool
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager, StreamEvent
 from libs.telegram.group_sender import GroupSender
 from libs.vision.reader import FileRef
@@ -145,6 +148,11 @@ async def make_intake_service(
         )
         sender = GroupSender(bot, sleeper=_instant)  # real sender, mocked bot
         senders.append(sender)
+        files = AsyncMock(spec=FilesRepository)
+        # Default: no prior files row → capture runs (fix-2 idempotent-probe path).
+        files.by_telegram_file_id.return_value = None
+        # Default: the operator pool is free → no ⏳ contention icon.
+        operator_pool = LabOperatorPool("lab-op", asyncio.Semaphore(2))
         svc = LabIntakeService(
             repo=repo,
             operator=AsyncMock(spec=ClaudeProcessManager),
@@ -153,6 +161,8 @@ async def make_intake_service(
             container=AsyncMock(),
             capture=capture,
             sender=sender,
+            files=files,
+            operator_pool=operator_pool,
         )
         return svc, repo, send_id
 

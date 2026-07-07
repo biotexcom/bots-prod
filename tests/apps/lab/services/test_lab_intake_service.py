@@ -3,12 +3,13 @@
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import timedelta
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import asyncpg
 import pytest
-from aiogram.exceptions import TelegramRetryAfter
+from aiogram.exceptions import TelegramNetworkError, TelegramRetryAfter
 
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabEventType, LabProgram
@@ -130,28 +131,25 @@ async def test_intake_file_captures_before_operator_with_file_id(
     assert seen["ctx"].file_id == "F1"  # type: ignore[attr-defined]
 
 
-async def test_intake_file_retry_does_not_recapture(
+async def test_recapture_skipped_when_files_row_exists(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # A poller re-run (attempt > 0) must NOT re-capture. Re-inserting a files row +
-    # GCS blob would duplicate the archive AND a fresh row shadows the attempt-0 row
-    # (by_telegram_file_id ORDER BY id DESC), so a retry whose GCS put fails would
-    # mask an already-archived good blob and turn a readable file unreadable. Capture
-    # happens exactly once, on attempt 0.
+    # fix-2 §4.11а B2: capture is idempotent by PROBE, not attempt counter. A files
+    # row already exists for this telegram file_id → skip capture (a NULL-gs_uri row
+    # is repaired by the hourly gcs-reupload job); a re-run never duplicates.
     svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    svc._files.by_telegram_file_id.return_value = MagicMock(gs_uri="gs://x")
     svc._operator.send = lambda *a, **k: _aiter([StreamEvent(kind="end", text="ok")])
-    for attempt in (0, 1):
-        await svc.intake_file(
-            send_id=sid,
-            file_id="F1",
-            file_kind="photo",
-            mime="application/pdf",
-            group_id=-100,
-            thread_id=5,
-            operator_id=9,
-            attempt=attempt,
-        )
-    svc._capture.capture.assert_awaited_once()
+    await svc.intake_file(
+        send_id=sid,
+        file_id="F1",
+        file_kind="photo",
+        mime="application/pdf",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+    )
+    svc._capture.capture.assert_not_awaited()
 
 
 async def test_intake_file_queues_on_claude_error(
@@ -462,12 +460,12 @@ async def test_intake_file_parks_on_unexpected_error(
 _FILE_REF = FileRef(gs_uri="gs://b/k", mime="application/pdf", file_id="x")
 
 
-async def test_capture_and_journal_precede_the_placeholder(
+async def test_journal_and_placeholder_precede_the_download(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # F-C7 root: the placeholder used to be FIRST; now file safety comes first.
-    # Engine-error stub (NOT no-trail) so this test also survives Task 13's
-    # no-trail → mark_done change: an engine failure keeps the row queued.
+    # fix-2 §4.11а: the journal row is FIRST OF ALL and the 📥 placeholder posts
+    # BEFORE the download+capture (no first-feedback silence). Engine-error stub so
+    # the row stays claimable for the anchor assertion.
     svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
     order: list[str] = []
 
@@ -489,11 +487,108 @@ async def test_capture_and_journal_precede_the_placeholder(
         group_id=-100,
         thread_id=9,
         operator_id=1,
+        source_message_id=333,
     )
-    assert order[:2] == ["capture", "placeholder"]
-    # the journal row exists and now anchors the posted placeholder
+    assert order[:2] == ["placeholder", "capture"]  # 📥 before download/capture
+    # the journal row was born processing FIRST and now anchors the placeholder
     rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1), limit=10)
     assert any(r.file_id == "f1" and r.reply_message_id == 5 for r in rows)
+
+
+async def test_download_failure_edits_ladder_and_redues(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # fix-2 §4.11а: a download failure at attempt 0 edits the ladder to «retrying»
+    # and re-dues the journal row (queued, claimable at 60 s not 900) — the file is
+    # never lost and the operator is never left in silence.
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    svc._bot.get_file.side_effect = TelegramNetworkError(
+        method=None,  # type: ignore[arg-type]
+        message="timeout",
+    )
+    ok = await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=7,
+        operator_id=5,
+        source_message_id=333,
+    )
+    assert ok is False
+    texts = [c.kwargs["text"] for c in svc._bot.edit_message_text.await_args_list]
+    assert BoardTemplates.download_retrying() in texts
+    (row,) = await repo.claim_due(now=now_tashkent() + timedelta(seconds=61))
+    assert row.status == "queued"  # re-dued, claimable at 60 s not 900
+
+
+async def test_network_blips_resolve_without_redue(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # fix-2 §4.11а: two transient blips then success — the stamina mini-retry
+    # resolves inline, the row is marked done (never claimable), no redue.
+    import stamina
+
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    good = SimpleNamespace(file_path="photos/rel.jpg")
+    svc._bot.get_file.side_effect = [
+        TelegramNetworkError(method=None, message="blip"),  # type: ignore[arg-type]
+        TelegramNetworkError(method=None, message="blip"),  # type: ignore[arg-type]
+        good,
+    ]
+    _stub_operator_records_trail(svc, repo, sid, file_id="f1")
+    with stamina.set_testing(True, attempts=3):
+        ok = await svc.intake_file(
+            send_id=sid,
+            file_id="f1",
+            file_kind="photo",
+            group_id=-100,
+            thread_id=7,
+            operator_id=5,
+        )
+    assert ok is True
+    assert await repo.claim_due(now=now_tashkent() + timedelta(seconds=901)) == []
+
+
+async def test_ladder_reply_anchored_on_source_message(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # The 📥 reply is anchored ON the file message so the ladder sits under it.
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    _stub_operator_no_trail(svc)
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=7,
+        operator_id=5,
+        source_message_id=333,
+    )
+    rp = svc._bot.send_message.await_args.kwargs["reply_parameters"]
+    assert rp.message_id == 333 and rp.allow_sending_without_reply is True
+
+
+async def test_stage_hook_edits_reading_then_crosscheck(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # _make_stage_hook paints the ladder: 👀 on the read, 🧾 on the cross-check.
+    # (Drain between stages: same-message edits coalesce by design under load —
+    # here we verify each stage reaches the bot when the sender is idle.)
+    svc, _repo, _sid = await make_intake_service(LabProgram.DONOR)
+    hook = svc._make_stage_hook(-100, 42)
+
+    async def fire_and_drain(stage: str) -> None:
+        hook(stage)
+        while svc._stage_tasks:
+            await asyncio.gather(*svc._stage_tasks, return_exceptions=True)
+
+    await fire_and_drain("reading")
+    await fire_and_drain("crosscheck")
+    hook("bogus")  # unknown stage → no task created
+    assert not svc._stage_tasks
+    texts = [c.kwargs["text"] for c in svc._bot.edit_message_text.await_args_list]
+    assert "👀" in texts and "🧾" in texts
 
 
 async def test_success_marks_the_journal_row_done(

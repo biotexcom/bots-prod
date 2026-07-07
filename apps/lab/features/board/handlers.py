@@ -255,6 +255,8 @@ def create_board_router() -> Router:
             group_id=message.chat.id,
             thread_id=thread_id,
             operator_id=message.from_user.id,
+            # Anchor the ladder reply on the file message (fix-2 §4.11A).
+            source_message_id=message.message_id,
         )
 
     return router

@@ -6,6 +6,7 @@ process + Telegram transport are mocked.
 
 from __future__ import annotations
 
+import asyncio
 import re
 from collections.abc import AsyncIterator
 from datetime import timedelta
@@ -26,6 +27,8 @@ from apps.lab.services.intake_queue_poller import _poll_due
 from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.timezone import now_tashkent
+from libs.files.repo import FilesRepository
+from libs.llm.engine.claude_pool import LabOperatorPool
 from libs.llm.engine.claude_process_manager import StreamEvent
 from libs.telegram.group_sender import GroupSender
 from libs.vision.reader import FileRef
@@ -136,6 +139,8 @@ class _IntakeProvider(Provider):
             container=container,
             capture=capture,
             sender=GroupSender(self._bot, sleeper=_instant),
+            files=FilesRepository(self._pool),
+            operator_pool=LabOperatorPool("lab-op", asyncio.Semaphore(2)),
         )
 
 

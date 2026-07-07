@@ -5,6 +5,7 @@ This file is the SINGLE source the spec table is built from — keep UZ correct.
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Literal
 
 from apps.lab.models.enums import FileVerdict
 from libs.core.i18n import _t
@@ -103,22 +104,35 @@ class BoardTemplates:
         """The fixed code-set first line of a per-file reply (hard-UZ on screen)."""
         return _STATUS_LINES[verdict]()
 
+    # ---- intake: per-file reply ladder (fix-2 §4.11A) -------------------
     @staticmethod
-    def uploading() -> str:
-        return _t(ru="⏳ Загружаю", uz="⏳ Yuklanmoqda")
+    def ladder_stage(
+        stage: Literal["received", "waiting", "reading", "crosscheck"],
+    ) -> str:
+        # Language-neutral icons (clarify C5): 📥 got it · ⏳ queued behind a busy
+        # operator · 👀 reading the file · 🧾 cross-checking before the verdict.
+        return {
+            "received": "📥",
+            "waiting": "⏳",
+            "reading": "👀",
+            "crosscheck": "🧾",
+        }[stage]
 
     @staticmethod
-    def recognizing() -> str:
-        return _t(ru="🔎 Проверяю", uz="🔎 Tekshiryapman")
-
-    # ---- intake: video stage placeholders (LAB2b) -----------------------
-    @staticmethod
-    def video_uploading() -> str:
-        return _t(ru="⏳ Загружаю видео", uz="⏳ Video yuklanmoqda")
+    def download_retrying() -> str:
+        return _t(
+            ru="⚠️ Не удалось загрузить, попробую ещё раз",
+            uz="⚠️ Yuklab ololmadim, yana urinib ko'raman",
+        )
 
     @staticmethod
-    def video_checking() -> str:
-        return _t(ru="🔎 Проверяю УЗИ", uz="🔎 UZI tekshirilmoqda")
+    def dead_letter_line() -> str:
+        # A dead-lettered file (download or processing exhausted its retries) —
+        # the operator's fix is always the same: resend the file.
+        return _t(
+            ru="⚠️ Не удалось обработать — пришлите этот файл ещё раз",
+            uz="⚠️ Yuklab bo'lmadi — shu faylni qayta yuboring",
+        )
 
     @staticmethod
     def queued_line() -> str:

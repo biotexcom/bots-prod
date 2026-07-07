@@ -46,10 +46,18 @@ def test_card_line_joins_nonempty_parts() -> None:
     assert BoardTemplates.card_line("🤰", "", "❌ Kelmadi") == "🤰 · ❌ Kelmadi"
 
 
-def test_video_stage_strings_uz() -> None:
+def test_ladder_stage_icons() -> None:
+    # Language-neutral ladder icons (fix-2 §4.11A) — no _t needed.
+    assert BoardTemplates.ladder_stage("received") == "📥"
+    assert BoardTemplates.ladder_stage("waiting") == "⏳"
+    assert BoardTemplates.ladder_stage("reading") == "👀"
+    assert BoardTemplates.ladder_stage("crosscheck") == "🧾"
+
+
+def test_download_and_dead_letter_lines_uz() -> None:
     _lang_var.set("uz")
-    assert "Video" in BoardTemplates.video_uploading()
-    assert "UZI" in BoardTemplates.video_checking()
+    assert "urinib" in BoardTemplates.download_retrying()
+    assert "qayta yuboring" in BoardTemplates.dead_letter_line()
 
 
 def test_not_an_ultrasound_status_line_uz() -> None:

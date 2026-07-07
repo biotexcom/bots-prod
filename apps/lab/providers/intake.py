@@ -23,6 +23,7 @@ from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.lab_intake_service import LabIntakeService
 from libs.core.config import Settings
 from libs.files.capture import FileCaptureService
+from libs.files.repo import FilesRepository
 from libs.lab_link import CandidateLabSink
 from libs.llm.engine.claude_pool import LabOperatorPool
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
@@ -87,6 +88,8 @@ class LabIntakeProvider(Provider):
             container=container,
             capture=capture,
             sender=sender,
+            files=FilesRepository(pool),
+            operator_pool=operator_pool,
             sink=sink,
             registry=registry,
         )

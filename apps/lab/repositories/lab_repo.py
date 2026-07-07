@@ -37,6 +37,11 @@ class OverdueTopicRow:
     topic_thread_id: int
 
 
+# The queue row lifecycle. A row is born 'processing' (attempt-0, in-flight),
+# re-armed to 'queued' on a failed run, and closed 'done'/'dead' (fix-2 §4.11б).
+type QueueStatus = Literal["queued", "processing", "done", "dead"]
+
+
 @dataclass(frozen=True, slots=True)
 class QueueRow:
     """A claimed intake-queue row the poller re-runs (Tasks 8/16)."""
@@ -49,6 +54,8 @@ class QueueRow:
     reply_message_id: int | None  # NULL until the placeholder posts (fix-1 D)
     attempts: int
     category: Literal["transient", "credit_limit"]
+    status: QueueStatus
+    next_attempt_at: datetime
 
 
 class LabRepository:
@@ -296,16 +303,18 @@ class LabRepository:
         reply_message_id: int | None,
         category: str,
         next_attempt_at: datetime | None = None,
+        status: QueueStatus = "queued",
     ) -> int:
-        """Insert the file's queue-journal row (fix-1 Change D: created BEFORE
-        the placeholder, due in JOURNAL_GRACE_S — a crash anywhere later means
-        the poller finds the file). Returns the queue row id."""
+        """Insert the file's queue-journal row (fix-2 §4.11б: created FIRST OF ALL,
+        before download, born 'processing' with next_attempt_at = the crash
+        deadline — a crash anywhere later means the poller reclaims the file).
+        Returns the queue row id."""
         queue_id: int = await self._pool.fetchval(
             """
             INSERT INTO call_bot.lab_intake_queue
                 (send_id, file_id, file_kind, thread_id, reply_message_id,
-                 category, next_attempt_at)
-            VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, now()))
+                 category, next_attempt_at, status)
+            VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, now()), $8)
             RETURNING id
             """,
             send_id,
@@ -315,6 +324,7 @@ class LabRepository:
             reply_message_id,
             category,
             next_attempt_at,
+            status,
         )
         return queue_id
 
@@ -329,24 +339,26 @@ class LabRepository:
     async def redue(
         self, queue_id: int, *, next_attempt_at: datetime, category: str
     ) -> None:
-        """Re-arm the existing journal row after a failed attempt-0 run — the
-        journal never gets a second row for the same file (fix-1 Change D)."""
+        """Re-arm the existing journal row after a failed run — flips a born-
+        'processing' row back to 'queued' so the poller re-claims it (fix-2 §4.11б
+        J1). The journal never gets a second row for the same file."""
         await self._pool.execute(
             "UPDATE call_bot.lab_intake_queue "
-            "SET next_attempt_at=$2, category=$3 WHERE id=$1",
+            "SET next_attempt_at=$2, category=$3, status='queued' WHERE id=$1",
             queue_id,
             next_attempt_at,
             category,
         )
 
     async def claim_due(self, *, now: datetime, limit: int = 5) -> list[QueueRow]:
-        """Due queued rows, skipping rows another poller already holds."""
+        """Due rows — both 'queued' (parked) and 'processing' (in-flight past its
+        crash deadline, fix-2 §4.11б) — skipping rows another poller already holds."""
         rows = await self._pool.fetch(
             """
             SELECT id, send_id, file_id, file_kind, thread_id,
-                   reply_message_id, attempts, category
+                   reply_message_id, attempts, category, status, next_attempt_at
             FROM call_bot.lab_intake_queue
-            WHERE status='queued' AND next_attempt_at <= $1
+            WHERE status IN ('queued', 'processing') AND next_attempt_at <= $1
             ORDER BY next_attempt_at
             LIMIT $2
             FOR UPDATE SKIP LOCKED

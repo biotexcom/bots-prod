@@ -160,6 +160,53 @@ async def test_poller_marks_dead_after_max_attempts(
     assert qid not in {r.id for r in rows}
 
 
+async def test_poller_reclaims_overdue_processing_row(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    # §4.11б: a 'processing' row past its crash deadline is a CRASHED in-flight
+    # attempt — the poller reclaims and runs it (a live one stays invisible).
+    repo = LabRepository(db_pool)
+    sid = await repo.create_send(lab_id=7, program="donor", passport_file_id="p")
+    qid = await repo.enqueue(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        thread_id=10,
+        reply_message_id=20,
+        category="transient",
+        next_attempt_at=now_tashkent() - timedelta(seconds=10),
+        status="processing",
+    )
+    intake = AsyncMock()
+    intake.repaint_from_trail.return_value = False
+    intake.intake_file.return_value = True
+    await _poll_due(repo, _REGISTRY, intake, now=now_tashkent())
+    intake.intake_file.assert_awaited_once()  # the crashed row was reclaimed
+    rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1))
+    assert qid not in {r.id for r in rows}  # marked done
+
+
+async def test_poller_dead_letter_edits_reply_to_resend_line(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    # §4.11а: a dead-lettered file is never silent toward the lab — the ladder
+    # reply is edited to the «resend» line.
+    repo = LabRepository(db_pool)
+    _sid, qid = await _enqueue(repo)  # reply_message_id=20
+    await db_pool.execute(
+        "UPDATE call_bot.lab_intake_queue SET attempts=$2 WHERE id=$1",
+        qid,
+        MAX_ATTEMPTS - 1,
+    )
+    intake = AsyncMock()
+    intake.repaint_from_trail.return_value = False
+    intake.intake_file.return_value = False
+    await _poll_due(repo, _REGISTRY, intake, now=now_tashkent())
+    intake.edit_reply.assert_awaited_once()
+    assert intake.edit_reply.await_args.args[0] == -100  # group id
+    assert intake.edit_reply.await_args.args[1] == 20  # the ladder reply anchor
+
+
 async def test_poller_orphan_row_marked_dead_without_running_intake(
     db_pool: asyncpg.Pool, cleanup_lab: None
 ) -> None:

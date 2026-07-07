@@ -12,6 +12,7 @@ APP scope (Task 14).
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import dataclasses
 import tempfile
@@ -21,12 +22,15 @@ from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 import asyncpg
+import stamina
 import structlog
 from aiogram.exceptions import (
     TelegramBadRequest,
     TelegramForbiddenError,
+    TelegramNetworkError,
     TelegramNotFound,
 )
+from aiogram.types import ReplyParameters
 from structlog.contextvars import bound_contextvars
 
 from apps.lab.config import LabConfig
@@ -46,6 +50,8 @@ from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_erro
 from libs.vision.frames import VideoExtractError
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from aiogram import Bot
     from dishka import AsyncContainer
     from redis.asyncio import Redis
@@ -54,6 +60,8 @@ if TYPE_CHECKING:
     from apps.lab.models.snapshot import FileTrail, LabSnapshot
     from apps.lab.repositories.lab_repo import LabEventRow, LabRepository
     from libs.files.capture import FileCaptureService
+    from libs.files.repo import FilesRepository
+    from libs.llm.engine.claude_pool import LabOperatorPool
     from libs.llm.engine.claude_process_manager import ClaudeProcessManager
     from libs.telegram.group_sender import GroupSender
     from libs.templates.claude_banners import ClassifiedError
@@ -65,9 +73,14 @@ logger = structlog.get_logger(__name__)
 _ACCEPT_VERDICTS = (FileVerdict.ACCEPTED, FileVerdict.ACCEPTED_STALE)
 _EDIT_ERRORS = (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError)
 _ERR_THROTTLE_TTL = 3600  # one error-topic line per category per hour (design §4)
-# fix-1 Change D: the journal row comes due JOURNAL_GRACE_S after capture — a
-# crash anywhere later means the poller finds the file (never a silent strand).
-JOURNAL_GRACE_S = 300
+# fix-2 §4.11б J1: an attempt-0 row is born 'processing' and due this many seconds
+# out — the poller reclaims it ONLY if the in-flight run crashed (never reruns a
+# live one). A clean run marks it done long before the deadline.
+PROCESSING_DEADLINE_S = 900
+# fix-2 §4.11а: a transient network blip on get_file/download is retried inline a
+# few times (native stamina backoff+jitter) before the file is parked.
+DOWNLOAD_RETRY_ATTEMPTS = 3
+DOWNLOAD_RETRY_TIMEOUT_S = 10.0
 
 
 class LabIntakeService:
@@ -75,12 +88,15 @@ class LabIntakeService:
         "_bot",
         "_capture",
         "_container",
+        "_files",
         "_operator",
+        "_operator_pool",
         "_redis",
         "_registry",
         "_repo",
         "_sender",
         "_sink",
+        "_stage_tasks",
     )
 
     def __init__(
@@ -93,6 +109,8 @@ class LabIntakeService:
         container: AsyncContainer,
         capture: FileCaptureService,
         sender: GroupSender,
+        files: FilesRepository,
+        operator_pool: LabOperatorPool,
         sink: CandidateLabSink | None = None,
         registry: dict[int, LabConfig] | None = None,
     ) -> None:
@@ -103,9 +121,15 @@ class LabIntakeService:
         self._container = container
         self._capture = capture
         self._sender = sender
+        # fix-2 §4.11а: probe an existing files row to keep capture idempotent.
+        self._files = files
+        # fix-2 §4.11А stage 2: only paint ⏳ when the operator pool is contended.
+        self._operator_pool = operator_pool
         self._sink = sink
         # 1d §9А(в): lab_source = the registry lab name (CODE-supplied).
         self._registry = registry or {}
+        # Strong refs so fire-and-forget ladder stage edits aren't GC'd mid-flight.
+        self._stage_tasks: set[asyncio.Task[None]] = set()
 
     async def record(
         self,
@@ -256,18 +280,17 @@ class LabIntakeService:
         operator_id: int,
         mime: str = "application/octet-stream",
         reply_message_id: int | None = None,
+        source_message_id: int | None = None,
         attempt: int = 0,
     ) -> bool:
-        """Download → placeholder reply → operator run → reply edit → header sync →
-        completeness check. Returns True when the file needs no retry — slotted or a
-        terminal rejection (a `FileTrail` entry exists) — and False when it was
-        parked for retry. NEVER raises into the supervising caller: any failure once
-        the journal row exists (Claude down, infra error, a bug) parks the file (on
-        `attempt == 0`) and shows the queued line — the file is never lost and the
-        worker is never left in silence; the traceback still reaches the error topic.
-        A failure BEFORE the journal row (download) fails fast — nothing to re-run yet
-        (Change B/D). On a poller re-run (`attempt > 0`) the poller owns the queue row,
-        so this only edits the reply."""
+        """Journal-first-of-all → 📥 reply → download → capture → operator run →
+        verdict edit → card sync → completeness check. Returns True when the file
+        needs no retry (slotted or a terminal rejection — a `FileTrail` entry
+        exists) and False when it was parked. NEVER raises into the supervising
+        caller: the journal row is born FIRST (fix-2 §4.11б), so EVERY later
+        failure — now including the download — leaves a claimable row and edits the
+        operator-visible ladder; the file is never lost and the worker never sits
+        in silence. On a poller re-run (`attempt > 0`) the poller owns the row."""
         force_uz()
         scratch = _scratch_path(file_id)
         local_file: Path | None = None
@@ -276,53 +299,12 @@ class LabIntakeService:
         with bound_contextvars(flow_run_id=str(uuid4()), lab_send_id=send_id):
             logger.info("lab_intake_started", file_kind=file_kind, attempt=attempt)
             try:
-                # 1. DOWNLOAD — no UI yet (Change B): nothing to lose a file over.
-                if file_kind == "video":
-                    # Local Bot API server: get_file returns an absolute on-disk
-                    # path on the shared volume; the bytes never stream through us.
-                    file = await self._bot.get_file(file_id)
-                    if not file.file_path:
-                        # No on-disk path means the local server is misconfigured
-                        # (or we are wrongly on the cloud session). Fail fast with a
-                        # clear cause instead of capturing Path("") and parking an
-                        # opaque, perpetually-retried error.
-                        raise VideoExtractError("get_file returned no file_path")
-                    local_file = Path(file.file_path)
-                    # 1a: capture the RAW video (Gemini reads gs:// natively — no
-                    # montage here; the montage now lives only in the Claude
-                    # fallback reader). Streams to GCS; bytes never load in memory.
-                    capture_path = local_file
-                else:
-                    file = await self._bot.get_file(file_id)
-                    if file.file_path and Path(file.file_path).is_absolute():
-                        # Local Bot API server: the file already sits on the shared
-                        # volume at an absolute path. Capture it so `finally` deletes
-                        # the server copy (cloud mode returns a RELATIVE path → no
-                        # on-disk copy to clean).
-                        local_file = Path(file.file_path)
-                    await self._bot.download(file, destination=str(scratch))
-                    capture_path = scratch
-                # 2. CAPTURE — archive-first (Change B): one files row + one GCS blob
-                # per inbound file, BEFORE any UI. contact_id is NULL at lab intake
-                # (LabSend is passport-keyed, not contacts-keyed — 1a §4.1/D2). ONLY
-                # on attempt 0: a poller re-run must NOT re-capture — that would
-                # insert a duplicate row + blob and (worse) a fresh row shadows the
-                # attempt-0 row via by_telegram_file_id's ORDER BY id DESC, so a retry
-                # whose GCS put fails would mask an already-archived good blob and
-                # turn a readable file unreadable. Re-uploading a row left with
-                # gs_uri=NULL after a failed attempt-0 put is the 1d orphan-GCS job.
+                # 1. JOURNAL FIRST OF ALL (fix-2 §4.11б): the row exists before the
+                # download — only Postgres can fail before it (and if it is down the
+                # whole bot is down). Born 'processing', due at the crash deadline; a
+                # clean run marks it done long before then. attempt > 0 → the poller
+                # already owns the row, so no INSERT here.
                 if attempt == 0:
-                    await self._capture.capture(
-                        local_path=capture_path,
-                        file_id=file_id,
-                        source=FileSource.LAB,
-                        contact_id=None,
-                        created_by=operator_id,
-                        mime=mime,
-                    )
-                    # 3. JOURNAL — the row exists BEFORE any UI/operator (Change D):
-                    # a crash anywhere later → the poller claims this overdue row.
-                    # reply anchor starts NULL, filled once the placeholder posts.
                     queue_id = await self._repo.enqueue(
                         send_id=send_id,
                         file_id=file_id,
@@ -331,28 +313,74 @@ class LabIntakeService:
                         reply_message_id=reply_id,
                         category="transient",
                         next_attempt_at=now_tashkent()
-                        + timedelta(seconds=JOURNAL_GRACE_S),
+                        + timedelta(seconds=PROCESSING_DEADLINE_S),
+                        status="processing",
                     )
                     logger.info("lab_intake_journaled", queue_id=queue_id)
-                # 4. PLACEHOLDER — rides the sender, cannot 429 into the catch-all.
-                # Posts recognizing/video_checking directly (the download+capture
-                # already happened; there is no separate «uploading» stage now). On a
-                # poller re-run reply_id is set, so this edits the existing reply.
-                placeholder = (
-                    BoardTemplates.video_checking()
-                    if file_kind == "video"
-                    else BoardTemplates.recognizing()
-                )
+                # 2. 📥 IMMEDIATELY — anchored on the file message so the ladder sits
+                # under it. Posts BEFORE the download (no first-feedback silence).
                 reply_id = await self._ensure_reply(
-                    group_id, thread_id, reply_id, uploading_text=placeholder
+                    group_id,
+                    thread_id,
+                    reply_id,
+                    text=BoardTemplates.ladder_stage("received"),
+                    reply_to=source_message_id,
                 )
                 if queue_id is not None:
                     await self._repo.set_queue_reply(queue_id, reply_id)
-                # 5. OPERATOR. No header post / no animation (design §4.11B): the
-                # pinned unified card (created at topic-open) is the aggregate view;
-                # the per-file reply ladder carries all in-flight signal.
+                # 3. DOWNLOAD inside a stamina mini-retry — a transient network blip
+                # resolves inline; a hard failure edits the ladder + re-dues the row.
+                capture_path = scratch
+                try:
+                    async for attempt_ctx in stamina.retry_context(
+                        on=TelegramNetworkError,
+                        attempts=DOWNLOAD_RETRY_ATTEMPTS,
+                        timeout=DOWNLOAD_RETRY_TIMEOUT_S,
+                    ):
+                        with attempt_ctx:
+                            capture_path, local_file = await self._download(
+                                file_id, file_kind, scratch
+                            )
+                except (TelegramNetworkError, VideoExtractError) as exc:
+                    await self._on_download_failure(
+                        group_id, reply_id, queue_id, error=str(exc)
+                    )
+                    return False
+                # 4. CAPTURE — idempotent probe (fix-2 §4.11а B2): a files row for
+                # this telegram file_id already exists → skip (a NULL-gs_uri row is
+                # repaired by the hourly gcs-reupload job); else capture. The PROBE,
+                # not the attempt counter, decides — a re-run whose attempt-0 died
+                # before capture still archives; one after a good capture never
+                # duplicates (the shadowing hazard from the fix-1 comment is void).
+                existing = await self._files.by_telegram_file_id(file_id)
+                if existing is None:
+                    await self._capture.capture(
+                        local_path=capture_path,
+                        file_id=file_id,
+                        source=FileSource.LAB,
+                        contact_id=None,
+                        created_by=operator_id,
+                        mime=mime,
+                    )
+                else:
+                    logger.info(
+                        "lab_intake_capture_skipped",
+                        has_gs_uri=existing.gs_uri is not None,
+                    )
+                # 5. ⏳ only when the operator pool is contended (someone else is
+                # mid-read) — otherwise the read starts at once and 👀 follows.
+                if self._operator_pool.slot().locked():
+                    await self._edit(
+                        group_id, reply_id, BoardTemplates.ladder_stage("waiting")
+                    )
+                # 6. OPERATOR run — the stage hook paints 👀 then 🧾 as read_file /
+                # record_analysis fire (edits coalesce in the sender).
                 error_text = await self._run_operator(
-                    send_id, file_kind, operator_id, file_id=file_id
+                    send_id,
+                    file_kind,
+                    operator_id,
+                    file_id=file_id,
+                    on_stage=self._make_stage_hook(group_id, reply_id),
                 )
                 snapshot = await self._repo.read_snapshot(send_id)
                 trail = _last_trail(snapshot, file_id)
@@ -463,7 +491,7 @@ class LabIntakeService:
                 group_id,
                 thread_id,
                 reply_id,
-                uploading_text=file_reply(trail.verdict, trail.seen_description),
+                text=file_reply(trail.verdict, trail.seen_description),
             )
             await self._sync_card(send_id, group_id, snapshot)
             if is_complete(snapshot) and not snapshot.collected:
@@ -497,22 +525,94 @@ class LabIntakeService:
             raise ValueError(msg)
         return send
 
+    async def _download(
+        self, file_id: str, file_kind: str, scratch: Path
+    ) -> tuple[Path, Path | None]:
+        """Fetch the file to a local path. Returns (capture_path, server_copy) —
+        server_copy is the shared-volume path `finally` must clean, or None on the
+        cloud session. Raises TelegramNetworkError on a transient blip (retried by
+        the caller) / VideoExtractError when the local server yields no video path."""
+        file = await self._bot.get_file(file_id)
+        if file_kind == "video":
+            # Local Bot API server: get_file returns an absolute on-disk path on the
+            # shared volume; the bytes never stream through us. Gemini reads gs://
+            # natively — the raw clip is captured, no montage here.
+            if not file.file_path:
+                raise VideoExtractError("get_file returned no file_path")
+            local = Path(file.file_path)
+            return local, local
+        server_copy: Path | None = None
+        if file.file_path and Path(file.file_path).is_absolute():
+            # Local Bot API server wrote the file to the shared volume already.
+            server_copy = Path(file.file_path)
+        await self._bot.download(file, destination=str(scratch))
+        return scratch, server_copy
+
+    async def _on_download_failure(
+        self, group_id: int, reply_id: int, queue_id: int | None, *, error: str
+    ) -> None:
+        """A download that exhausted its inline retries: edit the ladder to the
+        «retrying» line and re-due the journal row (attempt 0) so the poller picks
+        it up. On a poller re-run queue_id is None → returning False bumps/deads."""
+        await self._edit(group_id, reply_id, BoardTemplates.download_retrying())
+        if queue_id is not None:
+            await self._repo.redue(
+                queue_id,
+                next_attempt_at=now_tashkent()
+                + timedelta(seconds=retry_seconds("transient")),
+                category="transient",
+            )
+        logger.warning("lab_intake_download_failed", error=error)
+
+    def _make_stage_hook(
+        self, group_id: int, reply_id: int
+    ) -> Callable[[str], None]:
+        """A sync callback the operator's tools call to paint the ladder: 👀 on the
+        read, 🧾 on the cross-check. Fire-and-forget edits (held in a strong-ref set,
+        coalesced by the sender); an unknown stage is ignored."""
+
+        def on_stage(stage: str) -> None:
+            if stage == "reading":
+                icon = BoardTemplates.ladder_stage("reading")
+            elif stage == "crosscheck":
+                icon = BoardTemplates.ladder_stage("crosscheck")
+            else:
+                return
+            task = asyncio.create_task(
+                self._edit(group_id, reply_id, icon), name=f"lab-ladder-{reply_id}"
+            )
+            self._stage_tasks.add(task)
+            task.add_done_callback(self._stage_tasks.discard)
+
+        return on_stage
+
+    async def edit_reply(self, group_id: int, reply_id: int, text: str) -> None:
+        """Poller entrypoint: edit a parked file's reply ladder (dead-letter line)."""
+        await self._edit(group_id, reply_id, text)
+
     async def _ensure_reply(
         self,
         group_id: int,
         thread_id: int,
         reply_id: int | None,
         *,
-        uploading_text: str,
+        text: str,
+        reply_to: int | None = None,
     ) -> int:
         if reply_id is not None:
-            await self._edit(group_id, reply_id, uploading_text)
+            await self._edit(group_id, reply_id, text)
             return reply_id
+        reply_parameters = (
+            ReplyParameters(message_id=reply_to, allow_sending_without_reply=True)
+            if reply_to is not None
+            else None
+        )
         msg = await self._sender.send_message(
             chat_id=group_id,
             message_thread_id=thread_id,
-            text=uploading_text,
+            text=text,
             parse_mode=None,
+            reply_parameters=reply_parameters,
         )
         return msg.message_id
 
@@ -523,6 +623,7 @@ class LabIntakeService:
         operator_id: int,
         *,
         file_id: str | None = None,
+        on_stage: Callable[[str], None] | None = None,
     ) -> str:
         snapshot = await self._repo.read_snapshot(send_id)
         prompt = _build_prompt(await self._send(send_id), snapshot, file_kind, file_id)
@@ -536,6 +637,8 @@ class LabIntakeService:
             # Deterministic FileRef resolution (1a §4.1/D1): read_file resolves the
             # captured files row by this id, never the model's echoed text.
             file_id=file_id,
+            # fix-2 §4.11A: the tools paint the ladder via this hook (None elsewhere).
+            on_stage=on_stage,
         )
         error_text = ""
         async with contextlib.aclosing(

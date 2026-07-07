@@ -56,6 +56,54 @@ async def test_claim_due_returns_queued_row(
     assert qid in {r.id for r in rows}
 
 
+async def test_processing_row_invisible_until_deadline(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    # §4.11б J1: an attempt-0 row born 'processing' with a 900 s deadline is
+    # INVISIBLE to the poller until its deadline (a live in-flight run), then
+    # reclaimable (a crashed one) — carrying its status through claim_due.
+    repo = LabRepository(db_pool)
+    sid = await repo.create_send(
+        lab_id=1, program=LabProgram.DONOR, passport_file_id="p"
+    )
+    qid = await repo.enqueue(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        thread_id=7,
+        reply_message_id=None,
+        category="transient",
+        next_attempt_at=now_tashkent() + timedelta(seconds=900),
+        status="processing",
+    )
+    assert await repo.claim_due(now=now_tashkent() + timedelta(seconds=300)) == []
+    rows = await repo.claim_due(now=now_tashkent() + timedelta(seconds=901))
+    assert [r.id for r in rows] == [qid] and rows[0].status == "processing"
+
+
+async def test_redue_flips_processing_to_queued(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    # §4.11б J1: redue re-arms a born-'processing' row back to 'queued'.
+    repo = LabRepository(db_pool)
+    sid = await repo.create_send(
+        lab_id=1, program=LabProgram.DONOR, passport_file_id="p"
+    )
+    qid = await repo.enqueue(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        thread_id=7,
+        reply_message_id=None,
+        category="transient",
+        next_attempt_at=now_tashkent() + timedelta(seconds=900),
+        status="processing",
+    )
+    await repo.redue(qid, next_attempt_at=now_tashkent(), category="transient")
+    (row,) = await repo.claim_due(now=now_tashkent() + timedelta(seconds=1))
+    assert row.status == "queued"
+
+
 async def test_by_thread_finds_live_send(
     db_pool: asyncpg.Pool, cleanup_lab: None
 ) -> None:

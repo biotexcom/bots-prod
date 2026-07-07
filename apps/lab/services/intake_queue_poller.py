@@ -16,6 +16,8 @@ from typing import TYPE_CHECKING
 
 import structlog
 
+from apps.lab.features.board.render import force_uz
+from apps.lab.features.board.templates import BoardTemplates
 from libs.core.timezone import now_tashkent
 
 if TYPE_CHECKING:
@@ -59,9 +61,19 @@ async def _poll_due(
     *,
     now: datetime,
 ) -> None:
+    force_uz()  # the lab group is hard-UZ; dead-letter lines render Uzbek
     rows = await repo.claim_due(now=now, limit=POLL_BATCH)
     for row in rows:
         try:
+            if row.status == "processing":
+                # fix-2 §4.11б: a 'processing' row past its deadline is a CRASHED
+                # in-flight attempt (a live one is invisible until the deadline),
+                # distinct from a normal parked 'queued' retry.
+                logger.info(
+                    "lab_intake_rescued",
+                    queue_id=row.id,
+                    overdue_s=int((now - row.next_attempt_at).total_seconds()),
+                )
             send = await repo.get(row.send_id)
             cfg = registry.get(send.lab_id) if send is not None else None
             if send is None or cfg is None:
@@ -106,6 +118,14 @@ async def _poll_due(
                     file_id=row.file_id,
                     attempts=row.attempts + 1,
                 )
+                # ...and never silent toward the lab worker: edit the ladder reply
+                # to the resend line (fix-2 §4.11а — the dead path is not silent).
+                if row.reply_message_id is not None:
+                    await intake.edit_reply(
+                        cfg.group_id,
+                        row.reply_message_id,
+                        BoardTemplates.dead_letter_line(),
+                    )
             else:
                 seconds = retry_seconds(row.category)
                 await repo.bump_attempt(row.id, now + timedelta(seconds=seconds))

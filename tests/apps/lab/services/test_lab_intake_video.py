@@ -74,13 +74,13 @@ async def test_video_captured_raw_not_montaged(
     assert snap.trail[-1].file_id == "v1"  # the VIDEO id is stored
 
 
-async def test_empty_file_path_fails_fast_not_crashes(
+async def test_empty_file_path_parks_and_retries(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # get_file with no on-disk path (local server misconfigured) must fail fast
-    # into the catch-all → returns False, never raises. The failure is DURING
-    # download, BEFORE capture + journal (Change B/D): nothing was captured, so
-    # there is no queue row to park — the error-topic traceback is the record.
+    # get_file with no on-disk path (local server misconfigured) is a download
+    # failure — under fix-2 §4.11а the journal row is born FIRST, so this now
+    # PARKS (queued) and edits the ladder instead of vanishing silently. Never
+    # raises; nothing captured.
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     svc._bot.get_file = AsyncMock(return_value=_file(""))
     ok = await svc.intake_file(
@@ -94,8 +94,8 @@ async def test_empty_file_path_fails_fast_not_crashes(
     )
     assert ok is False  # never raised
     svc._capture.capture.assert_not_awaited()
-    rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1))
-    assert not [r for r in rows if r.file_id == "v1"]  # nothing captured to park
+    (row,) = await repo.claim_due(now=now_tashkent() + timedelta(seconds=61))
+    assert row.file_id == "v1" and row.status == "queued"  # parked, retryable
 
 
 async def test_photo_server_copy_deleted(
