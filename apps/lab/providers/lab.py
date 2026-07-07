@@ -21,6 +21,7 @@ from apps.lab.services.board_service import BoardService
 from apps.lab.services.send_service import SendService
 from apps.lab.services.topic_sweep_source import LabOverdueTopicSource
 from libs.lab_link import CandidateLabSink, LabDispatcher
+from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
 
 
@@ -46,8 +47,10 @@ class LabProvider(Provider):
         return SendServiceLabDispatcher(send_service, board_service=board_service)
 
     @provide(scope=Scope.APP)
-    def topic_service(self, bot: Bot, redis: Redis) -> TopicService:
-        return TopicService(bot, redis)
+    def topic_service(self, sender: GroupSender, redis: Redis) -> TopicService:
+        # The lab's topic actions ride the paced sender (design §4.1) — topic
+        # creation and rebuild share the same 20/min group budget.
+        return TopicService(sender, redis)
 
     @provide(scope=Scope.REQUEST)
     def lab_repo(self, pool: asyncpg.Pool) -> LabRepository:

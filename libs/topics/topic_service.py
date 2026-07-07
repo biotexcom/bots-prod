@@ -14,10 +14,9 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
 
 import structlog
-from aiogram import Bot
 from aiogram.exceptions import (
     TelegramAPIError,
     TelegramBadRequest,
@@ -27,6 +26,9 @@ from aiogram.exceptions import (
 from redis.asyncio import Redis
 
 from libs.templates.topic_group import TopicGroupTemplates
+
+if TYPE_CHECKING:
+    from aiogram.types import ForumTopic, InlineKeyboardMarkup, Message
 
 logger = structlog.get_logger(__name__)
 
@@ -38,6 +40,70 @@ _THREAD_GONE = ("thread not found", "message thread not found", "THREAD_NOT_FOUN
 # 5 × 0.2s = 1s, well within the default 10s lock TTL.
 _RACE_POLL_ATTEMPTS = 5
 _RACE_POLL_INTERVAL = 0.2
+
+
+class GroupApi(Protocol):
+    """The bot-shaped transport subset TopicService drives. Satisfied by BOTH
+    aiogram `Bot` (direct — tests, non-flood surfaces) and
+    `libs.telegram.group_sender.GroupSender` (paced — lab, doctor). Topic
+    creation/rebuild are group actions on the same 20/min budget (design §4.1),
+    so the lab provider passes the sender here."""
+
+    async def create_forum_topic(
+        self,
+        chat_id: int,
+        name: str,
+        *,
+        icon_color: int | None = None,
+        icon_custom_emoji_id: str | None = None,
+    ) -> ForumTopic: ...
+
+    async def delete_forum_topic(
+        self, chat_id: int, message_thread_id: int
+    ) -> bool | None: ...
+
+    async def hide_general_forum_topic(self, chat_id: int) -> bool | None: ...
+
+    async def send_message(
+        self,
+        chat_id: int,
+        *,
+        message_thread_id: int,
+        text: str,
+        parse_mode: str | None = None,
+        reply_markup: InlineKeyboardMarkup | None = None,
+    ) -> Message: ...
+
+    async def send_photo(
+        self,
+        chat_id: int,
+        photo: str,
+        *,
+        message_thread_id: int,
+        caption: str | None = None,
+        parse_mode: str | None = None,
+        reply_markup: InlineKeyboardMarkup | None = None,
+    ) -> Message: ...
+
+    async def send_video(
+        self,
+        chat_id: int,
+        video: str,
+        *,
+        message_thread_id: int,
+        caption: str | None = None,
+        parse_mode: str | None = None,
+    ) -> Message: ...
+
+    async def send_document(
+        self,
+        chat_id: int,
+        document: str,
+        *,
+        message_thread_id: int,
+        caption: str | None = None,
+        parse_mode: str | None = None,
+    ) -> Message: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,7 +138,7 @@ def _is_thread_gone(exc: TelegramAPIError) -> bool:
 class TopicService:
     __slots__ = ("_bot", "_lock_ttl", "_redis")
 
-    def __init__(self, bot: Bot, redis: Redis, *, lock_ttl: int = 10) -> None:
+    def __init__(self, bot: GroupApi, redis: Redis, *, lock_ttl: int = 10) -> None:
         self._bot = bot
         self._redis = redis
         self._lock_ttl = lock_ttl

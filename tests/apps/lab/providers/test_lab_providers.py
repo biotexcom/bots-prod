@@ -49,6 +49,22 @@ class _TestInfra(Provider):
         return AsyncMock(spec=FileCaptureService)
 
 
+async def test_group_sender_resolves_at_app_scope(settings: Settings) -> None:
+    from libs.telegram.group_sender import GroupSender
+
+    container = make_async_container(
+        _TestInfra(settings),
+        ClaudePoolProvider(),
+        LabSinkProvider(),
+        *get_all_providers(),
+    )
+    try:
+        sender = await container.get(GroupSender)
+        assert isinstance(sender, GroupSender)
+    finally:
+        await container.close()
+
+
 async def test_container_resolves_lab_services(settings: Settings) -> None:
     container = make_async_container(
         _TestInfra(settings),
