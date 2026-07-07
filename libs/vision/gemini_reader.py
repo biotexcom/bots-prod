@@ -73,7 +73,8 @@ _NEUTRAL_PROMPT = (
     "conclusion. Do NOT diagnose, interpret, judge, or add anything not present "
     "in the file. Reply with a single JSON object: "
     '{"doc_type": '
-    '"<analysis_form|conclusion|ultrasound_video|passport|other|unreadable>", '
+    '"<analysis_form|conclusion|ultrasound_video|passport|selfie|receipt|'
+    'screenshot|document|other|unreadable>", '
     '"fields": {"<label>": "<value as printed>"}}. '
     'If the file is unreadable, reply {"doc_type": "unreadable", "fields": {}}.'
 )

@@ -27,6 +27,12 @@ fits none of the types, return type "other" with a short description.
   (one clip may show several). If the frames do not reveal the region, say
   "ultrasound, region unclear" — never guess a region. You report what the frames show;
   the operator decides the slot.
+- **selfie / screenshot** → say which it is and describe in one line what it shows;
+  extract nothing else.
+- **document** (any other paper/PDF that is none of the above) → its title/heading,
+  date if any, and a one-line description.
+
+Canonical `doc_type` values (use EXACTLY one): analysis_form · conclusion · ultrasound_video · passport · selfie · receipt · screenshot · document · other · unreadable
 
 ## Rules
 - Take any norm or price **from the document itself** — never from memory.
