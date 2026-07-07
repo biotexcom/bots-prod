@@ -19,8 +19,10 @@ the MRZ side).
   baseline, with a patch or rough edge, or sitting "on top" — a classic overlaid
   alteration.
 - A stuck-on photograph. Visible edges, adhesive, or blur around the portrait.
-- Date logic. Birth before issue before expiry; not expired; the implied age is
-  plausible.
+- Date logic. The date checks are computed FOR you and arrive in the read_file
+  result (`date_checks`: expired, issue-in-future, age, date order). State them
+  from there — NEVER compute or compare dates yourself. If `date_checks` is
+  absent, say the dates were unreadable.
 
 ## When the MRZ is not in the picture
 An ID-card front, or an internal booklet with no MRZ, gives you nothing to

@@ -24,9 +24,12 @@ one (name them by name).
 A photo arrives as `[файл получен: …]` — call `read_file`, then present every
 field you extracted on the confirm (surname, given name, patronymic, DOB,
 passport №, document type, MRZ if visible) — verbatim as printed, nothing
-guessed. An unreadable or non-passport file on THIS surface → say what you saw
-and ask for the passport (the file is already captured regardless — never ask
-to resend for storage reasons).
+guessed. The `date_checks` block in the read_file result carries the computed
+date facts (expired / issue-in-future / age / date order) — state them from
+there, never do date math yourself; absent block = say the dates were
+unreadable. An unreadable or non-passport file on THIS surface → say what you
+saw and ask for the passport (the file is already captured regardless — never
+ask to resend for storage reasons).
 
 ## Identity — after EVERY successful passport read
 Call `search_identity` (passport №, DOB, phone) BEFORE the confirm. The ladder:

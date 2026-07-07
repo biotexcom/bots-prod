@@ -14,11 +14,14 @@ synthetic surface set (Task 5).
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from typing import Any
 
 import structlog
 
+from libs.core.passport_dates import passport_date_checks
+from libs.core.timezone import business_today
 from libs.llm.engine.document_reader import DocumentReaderService
 from libs.llm.mcp.registry import AssistantTool, ToolContext, ToolResult, register_tool
 from libs.models.enums import Surface
@@ -47,20 +50,21 @@ async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         file_id=ctx.file_id,
         surface=ctx.surface or Surface.DOCUMENT_READER,
     )
+    payload: dict[str, Any] = {
+        "doc_type": facts.doc_type,
+        "fields": facts.fields,
+        "structured": facts.structured,
+        "parse_ok": facts.parse_ok,
+    }
+    if facts.doc_type == "passport":
+        checks = passport_date_checks(facts.fields, today=business_today())
+        if checks is not None:
+            # fix-1 #2: relative-date facts computed by CODE — the brain
+            # STATES them, never computes (models fail temporal arithmetic).
+            payload["date_checks"] = dataclasses.asdict(checks)
     return {
         "content": [
-            {
-                "type": "text",
-                "text": json.dumps(
-                    {
-                        "doc_type": facts.doc_type,
-                        "fields": facts.fields,
-                        "structured": facts.structured,
-                        "parse_ok": facts.parse_ok,
-                    },
-                    ensure_ascii=False,
-                ),
-            }
+            {"type": "text", "text": json.dumps(payload, ensure_ascii=False)}
         ]
     }
 

@@ -78,6 +78,56 @@ async def test_read_file_defaults_surface_to_document_reader_when_absent(
     clear_registry()
 
 
+async def test_passport_read_appends_date_checks(
+    make_tool_context: Callable[..., ToolContext],
+) -> None:
+    # fix-1 #2: doc_type == "passport" → the tool result carries date_checks
+    # (relative-date facts computed in CODE, not by the model).
+    import libs.llm.mcp.tools.read_file as rf
+
+    clear_registry()
+    importlib.reload(rf)
+    tool = next(t for t in all_tools() if t.name == "read_file")
+
+    svc = AsyncMock()
+    svc.read.return_value = DocumentFacts(
+        doc_type="passport",
+        fields={"Дата рождения": "12.03.1991"},
+        parse_ok=True,
+        raw="{}",
+    )
+    ctx = make_tool_context(role=None, surface=Surface.LAB_OPERATOR, file_id="F1")
+    ctx.container.get = AsyncMock(return_value=svc)
+
+    result = await tool.run({"prompt": "read passport"}, ctx)
+    payload = json.loads(result["content"][0]["text"])
+    assert payload["date_checks"]["age"] == 35
+    assert payload["date_checks"]["expired"] is None
+    clear_registry()
+
+
+async def test_non_passport_read_has_no_date_checks(
+    make_tool_context: Callable[..., ToolContext],
+) -> None:
+    import libs.llm.mcp.tools.read_file as rf
+
+    clear_registry()
+    importlib.reload(rf)
+    tool = next(t for t in all_tools() if t.name == "read_file")
+
+    svc = AsyncMock()
+    svc.read.return_value = DocumentFacts(
+        doc_type="analysis_form", fields={"hemoglobin": "120"}, parse_ok=True, raw="{}"
+    )
+    ctx = make_tool_context(role=None, surface=Surface.LAB_OPERATOR, file_id="F1")
+    ctx.container.get = AsyncMock(return_value=svc)
+
+    result = await tool.run({"prompt": "read this form"}, ctx)
+    payload = json.loads(result["content"][0]["text"])
+    assert "date_checks" not in payload
+    clear_registry()
+
+
 def test_read_file_registered_for_manager_analyses() -> None:
     # C1 pin (1c): the producer's passport reads go through read_file — the
     # surface gate must keep MANAGER_ANALYSES registered (shipped 1a/1b).
