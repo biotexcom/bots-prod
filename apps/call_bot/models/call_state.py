@@ -26,3 +26,6 @@ class ContactState:
     cause: int | None = None  # None only during CALLING (no result yet)
     answered: bool = False  # True when CALL_ANSWER webhook received
     disposition: str | None = None  # итог mirror (None = not chosen yet → "не готово")
+    # obzvon-1 §G: итог awaiting confirm (None = no confirm card up). Cleared by
+    # set_calling/set_result/set_error/set_disposition — see redis_call_state.py.
+    pending_disposition: str | None = None

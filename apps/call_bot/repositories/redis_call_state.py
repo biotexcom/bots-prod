@@ -80,6 +80,21 @@ class RedisCallState:
                 pipe.delete(flag_key)
             await pipe.execute()
 
+    async def _mutate_fields(
+        self,
+        telegram_id: int,
+        contact_id: int,
+        fields: dict[str, Any],
+    ) -> None:
+        """Read blob → update the given fields → save. Mutate-pattern core
+
+        shared by set_answered / set_disposition / set_pending_disposition;
+        preserves every sibling field, no calling-flag change.
+        """
+        existing = await self._get_raw(telegram_id, contact_id)
+        existing.update(fields)
+        await self._save_raw(telegram_id, contact_id, existing)
+
     async def set_calling(
         self,
         telegram_id: int,
@@ -98,6 +113,7 @@ class RedisCallState:
             "lang": lang,
             "answered": False,
             "disposition": None,
+            "pending_disposition": None,
         }
         await self._save_raw(telegram_id, contact_id, data, set_flag=True)
         logger.debug(
@@ -127,6 +143,7 @@ class RedisCallState:
             "cause": cause,
             "answered": existing.get("answered", False),
             "disposition": existing.get("disposition"),
+            "pending_disposition": None,
         }
         await self._save_raw(telegram_id, contact_id, data, clear_flag=True)
         logger.info(
@@ -154,6 +171,7 @@ class RedisCallState:
             "lang": existing.get("lang", "ru"),
             "answered": existing.get("answered", False),
             "disposition": existing.get("disposition"),
+            "pending_disposition": None,
         }
         await self._save_raw(telegram_id, contact_id, data, clear_flag=True)
         logger.info(
@@ -165,9 +183,7 @@ class RedisCallState:
 
     async def set_answered(self, telegram_id: int, contact_id: int) -> None:
         """Mark that the contact answered the call (CALL_ANSWER received)."""
-        existing = await self._get_raw(telegram_id, contact_id)
-        existing["answered"] = True
-        await self._save_raw(telegram_id, contact_id, existing)
+        await self._mutate_fields(telegram_id, contact_id, {"answered": True})
         logger.info(
             "call_state_answered",
             telegram_id=telegram_id,
@@ -179,18 +195,40 @@ class RedisCallState:
     ) -> None:
         """Mirror the chosen итог into the call-state blob.
 
-        Mutate-pattern (like set_answered): preserves result/before_call_error/
+        Mutate-pattern (via _mutate_fields): preserves result/before_call_error/
         phone/etc. The batch list reads готово/colour from this field only — no
-        DB read in render. No calling-flag change.
+        DB read in render. No calling-flag change. Also consumes the pending
+        confirm (obzvon-1 §4.5).
         """
-        existing = await self._get_raw(telegram_id, contact_id)
-        existing["disposition"] = disposition
-        await self._save_raw(telegram_id, contact_id, existing)
+        await self._mutate_fields(
+            telegram_id,
+            contact_id,
+            {"disposition": disposition, "pending_disposition": None},
+        )
         logger.info(
             "call_state_disposition",
             telegram_id=telegram_id,
             contact_id=contact_id,
             disposition=disposition,
+        )
+
+    async def set_pending_disposition(
+        self,
+        telegram_id: int,
+        contact_id: int,
+        disposition: str | None,
+    ) -> None:
+        """Stage (or clear, with None) the итог awaiting confirm (obzvon-1 §G)."""
+        await self._mutate_fields(
+            telegram_id,
+            contact_id,
+            {"pending_disposition": disposition},
+        )
+        logger.info(
+            "call_state_pending_disposition",
+            telegram_id=telegram_id,
+            contact_id=contact_id,
+            pending_disposition=disposition,
         )
 
     async def get_state(self, telegram_id: int, contact_id: int) -> ContactState:
@@ -212,6 +250,7 @@ class RedisCallState:
             cause=data.get("cause"),
             answered=data.get("answered", False),
             disposition=data.get("disposition"),
+            pending_disposition=data.get("pending_disposition"),
         )
 
     async def get_batch_states(
@@ -247,6 +286,7 @@ class RedisCallState:
                 cause=data.get("cause"),
                 answered=data.get("answered", False),
                 disposition=data.get("disposition"),
+                pending_disposition=data.get("pending_disposition"),
             )
         return result
 

@@ -427,3 +427,73 @@ class TestDisposition:
     ) -> None:
         state = await store.get_state(TID, 999)
         assert state.disposition is None
+
+
+class TestPendingDisposition:
+    """obzvon-1 §4.5 blob-clear discipline — the correctness-critical table."""
+
+    async def test_set_and_read(self, store: RedisCallState) -> None:
+        await store.set_result(TID, CID, result="NOANSWER", seconds_talk=0, cause=16)
+        await store.set_pending_disposition(TID, CID, "no_answer")
+        state = await store.get_state(TID, CID)
+        assert state.pending_disposition == "no_answer"
+        assert state.result is CallResult.NOANSWER  # blob fields preserved
+
+    async def test_clear_with_none(self, store: RedisCallState) -> None:
+        await store.set_pending_disposition(TID, CID, "no_answer")
+        await store.set_pending_disposition(TID, CID, None)
+        state = await store.get_state(TID, CID)
+        assert state.pending_disposition is None
+
+    async def test_set_calling_clears_pending(self, store: RedisCallState) -> None:
+        await store.set_pending_disposition(TID, CID, "no_answer")
+        await store.set_calling(TID, CID, phone="+998901112233", started_at=1.0)
+        assert (await store.get_state(TID, CID)).pending_disposition is None
+
+    async def test_set_result_clears_pending(self, store: RedisCallState) -> None:
+        await store.set_pending_disposition(TID, CID, "no_answer")
+        await store.set_result(TID, CID, result="NOANSWER", seconds_talk=0, cause=16)
+        assert (await store.get_state(TID, CID)).pending_disposition is None
+
+    async def test_set_error_clears_pending(self, store: RedisCallState) -> None:
+        await store.set_pending_disposition(TID, CID, "no_answer")
+        await store.set_error(TID, CID, CallError.API_DOWN)
+        assert (await store.get_state(TID, CID)).pending_disposition is None
+
+    async def test_set_disposition_clears_pending(
+        self, store: RedisCallState
+    ) -> None:
+        await store.set_pending_disposition(TID, CID, "no_answer")
+        await store.set_disposition(TID, CID, "no_answer")
+        state = await store.get_state(TID, CID)
+        assert state.pending_disposition is None
+        assert state.disposition == "no_answer"
+
+    async def test_pending_survives_restart(self, redis: FakeRedis) -> None:
+        """Restart-safety: a FRESH RedisCallState over the same Redis re-reads it."""
+        store_before = RedisCallState(redis)
+        await store_before.set_result(
+            TID, CID, result="NOANSWER", seconds_talk=0, cause=16
+        )
+        await store_before.set_pending_disposition(TID, CID, "not_exists")
+        store_after = RedisCallState(redis)  # "restarted" process
+        state = await store_after.get_state(TID, CID)
+        assert state.pending_disposition == "not_exists"
+
+    async def test_batch_states_read_pending(self, store: RedisCallState) -> None:
+        await store.set_pending_disposition(TID, 10, "blocked")
+        states = await store.get_batch_states(TID, [10, 11])
+        assert states[10].pending_disposition == "blocked"
+        assert states[11].pending_disposition is None
+
+    async def test_mutate_preserves_answered_and_disposition(
+        self, store: RedisCallState
+    ) -> None:
+        """R1 regression: the extracted _mutate_fields keeps sibling fields."""
+        await store.set_calling(TID, CID, phone="+7900", started_at=1.0, lang="uz")
+        await store.set_answered(TID, CID)
+        await store.set_pending_disposition(TID, CID, "no_answer")
+        state = await store.get_state(TID, CID)
+        assert state.answered is True
+        assert state.lang == "uz"
+        assert state.pending_disposition == "no_answer"

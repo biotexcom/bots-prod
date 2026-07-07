@@ -22,6 +22,17 @@ logger = structlog.get_logger(__name__)
 _TRASH_VALUES: frozenset[str] = frozenset(d.value for d in TRASH_DISPOSITIONS)
 
 
+def _parse_disposition(raw: str | None) -> Disposition | None:
+    """Defensive Disposition parse — corrupt/unknown blob value → None, never raises."""
+    if not raw:
+        return None
+    try:
+        return Disposition(raw)
+    except ValueError:
+        logger.warning("unknown_disposition", raw_disposition=raw)
+        return None
+
+
 def selected_disposition(state: ContactState) -> Disposition | None:
     """The итог the obzvon UI renders, taken from Redis call state ONLY.
 
@@ -31,14 +42,16 @@ def selected_disposition(state: ContactState) -> Disposition | None:
     defensive pattern as ``_parse_call_result``: a corrupt blob must not crash
     the render, it self-heals to the "no итог yet" view.
     """
-    raw = state.disposition
-    if not raw:
-        return None
-    try:
-        return Disposition(raw)
-    except ValueError:
-        logger.warning("unknown_disposition", raw_disposition=raw)
-        return None
+    return _parse_disposition(state.disposition)
+
+
+def pending_confirm_disposition(state: ContactState) -> Disposition | None:
+    """The итог awaiting confirm (obzvon-1 §G), from the Redis blob ONLY.
+
+    Same defensive parse as ``selected_disposition`` — a corrupt
+    ``pending_disposition`` self-heals to the buttons card, never crashes.
+    """
+    return _parse_disposition(state.pending_disposition)
 
 
 def is_processed(state: ContactState) -> bool:

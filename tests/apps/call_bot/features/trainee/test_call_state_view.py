@@ -5,6 +5,7 @@ from structlog.testing import capture_logs
 from apps.call_bot.features.trainee.call_state_view import (
     button_style,
     is_processed,
+    pending_confirm_disposition,
     selected_disposition,
 )
 from apps.call_bot.models.call_state import ContactState
@@ -24,6 +25,19 @@ class TestSelectedDisposition:
         with capture_logs() as logs:
             assert selected_disposition(state) is None
         assert any(e["event"] == "unknown_disposition" for e in logs)
+
+
+class TestPendingConfirmDisposition:
+    def test_valid_value(self) -> None:
+        state = ContactState(pending_disposition="not_exists")
+        assert pending_confirm_disposition(state) is Disposition.NOT_EXISTS
+
+    def test_none(self) -> None:
+        assert pending_confirm_disposition(ContactState()) is None
+
+    def test_corrupt_value_self_heals(self) -> None:
+        state = ContactState(pending_disposition="garbage_value")
+        assert pending_confirm_disposition(state) is None
 
 
 class TestIsProcessed:
