@@ -232,17 +232,11 @@ Migration `db/migrations/lab/005_queue_reply_nullable.sql` lands in Batch B
   (rule predates the lab suite) — observation logged 2026-07-06; proposal:
   widen the trio (rule is owner-governed; not applied).
 - [MED · behaviour] **Download-failure at attempt 0 leaves the operator with no
-  reply.** The archive-first/journal-first reorder (design §4.1 B/D, intended)
-  moved the placeholder AFTER download+capture, so a failure during download
-  (misconfigured local Bot API server → empty `file_path`; or a `bot.download`
-  network blip) now posts nothing to the group and creates no queue row — it is
-  logged to the error topic only (`lab_intake_unexpected`). The file still lives
-  on Telegram and can be resent, and the developer is paged, but the operator
-  sees silence on that specific edge. Design accepts «nothing to lose a file
-  over» during download; flagging in case the owner wants a bilingual «⚠️ не
-  смог загрузить, попробуйте ещё раз» reply on a NULL-anchor download failure
-  (would need a placeholder post before download, re-introducing a small F-C5
-  flood-surface — hence NOT done here). Owner decides.
+  reply.** → **DECIDED by owner 2026-07-07: close in fix-2.** Design updated
+  same day — new §4.11а (journal INSERT first-of-all · idempotent capture ·
+  📥 before download · download-failure/dead-letter edit the ladder reply ·
+  stamina mini-retry; §3 row 11 updated). No fix-1 code change — lands with
+  the fix-2 ladder (same `intake_file` surface).
 - [LOW · process] `/code-review low` (dev-execute §6 mandatory) now routes to a
   high-effort multi-agent Workflow the same skill's own guidance forbids at
   Execute — the single-context `low` path appears unavailable via the Skill

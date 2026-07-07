@@ -102,7 +102,7 @@ the topic; renames now happen only on arrival-status change).
 | 8 | #2 | Passport date arithmetic moves to CODE: `read_file` appends ready-made `date_checks` facts (`expired / issue_in_future / age / date_order_ok`) for passports; the brain states them, never computes | fix-1 |
 | 9 | #4 | Two-layer thinking: code appends one THINK-HARD line to the producer prompt on the turn that CARRIES a file (not the sticky `last_file_id`) | fix-1 |
 | 10 | #5 | [📂 Mavzu] two states: 🟢 green URL button straight into the live topic / 🔵 blue callback that (re)creates + repaints to 🟢 + toast; the transient «топик готов» post deleted; the 24h sweep repaints 🟢→🔵; flood → «try in N s» toast | fix-2 |
-| 11 | #10 + #10.2a | Per-file reply ladder (📥→⏳→👀→🧾→verdict, icons only, edited in place, reply ON the file); ONE checklist card = passport photo + caption checklist + buttons, IDENTICAL on the board and pinned in the girl's topic (one renderer; ✅/⬜ marks, [📋] toggle both places, green [📋] on collected; worst case measured 831/1024); NO dots animation anywhere in the group | fix-2 |
+| 11 | #10 + #10.2a | Per-file reply ladder (📥→⏳→👀→🧾→verdict, icons only, edited in place, reply ON the file); ONE checklist card = passport photo + caption checklist + buttons, IDENTICAL on the board and pinned in the girl's topic (one renderer; ✅/⬜ marks, [📋] toggle both places, green [📋] on collected; worst case measured 831/1024); NO dots animation anywhere in the group — incl. the lab-topic Q&A placeholder (static in group; §4.11а). **+ §4.11а download-failure closure (owner 2026-07-07): journal INSERT first-of-all · idempotent capture (probe, not attempt-0) · 📥 BEFORE download · download-failure + dead-letter edit the ladder reply · stamina mini-retry on get_file/download** | fix-2 |
 | 12 | #8 (reduced) | Girl-topic title `⏳/✅/❌ Фамилия И.О. (Manager)` — NO counter (renames only on status change; every rename posts a service message into the topic); topic icon by program (🤰 / 👶); 👶 replaces 🥚 EVERYWHERE (lists, reports, lab) | fix-2 |
 | 13 | #3 | Migration DROP `lab_partners.panel` + `LabConfig`/`LabPartner`/SELECT cleanup + ~14 test fixture files | fix-2 |
 | 14 | #9 + #8.1 | CARVED OUT → new phase `lab-access-mcp`: access MCP tools (add/remove people, rights), userbot-vs-invite-link decision, foreign-member policy, `bootstrap_lab` (create 🧪/❓ topics with icons, hide General, post + pin the board header — closes F-A2) | own phase |
@@ -625,6 +625,73 @@ renderer degrades THAT card to «✅ yig'ildi N» + the missing-⬜ lines only
 re-pin on rebuild; toggle in the topic; green [📋] on collected; E2E: two
 files in parallel live independent ladders; regression: no `HeaderAnimator`
 references remain in the lab (source-grep).
+
+### 4.11а Download-failure closure — journal first-of-all + idempotent capture (fix-2; owner 2026-07-07)
+
+**Live evidence.** fix-1 Execute surfaced the residual corner (fix-1 hand-off
+«Owner — proposals», [MED · behaviour]): a failure DURING download at attempt 0
+(empty `file_path` from a misconfigured local Bot API server; a network blip in
+`bot.download`) happens BEFORE capture+journal in the fix-1 order →
+`queue_id` is None → no journal row, no reply. The operator sees PERMANENT
+silence; only the error topic is paged. **Owner decision 2026-07-07: close it
+so a download failure becomes a NORMAL parked-and-retried case, not an edge.**
+
+**Change D2 — journal FIRST OF ALL.** The queue-journal INSERT moves to the
+VERY TOP of `intake_file` (attempt 0), BEFORE download: it needs only
+`send_id/file_id/file_kind/thread_id` — all known at entry — with
+`reply_message_id=NULL`, `category="transient"`, `next_attempt_at = now +
+JOURNAL_GRACE_S`. Nothing before it can fail except Postgres itself (with
+which the whole bot is down anyway). Any later failure — now INCLUDING
+download — leaves a claimable row; `mark_done` on success as today.
+
+**Change B2 — idempotent capture replaces «attempt-0 only».** The fix-1 guard
+`if attempt == 0: capture` becomes «capture UNLESS already captured»: probe
+the files row by telegram file_id (`by_telegram_file_id`) — a row with
+non-NULL `gs_uri` exists → skip capture; else capture. This is what makes D2
+sound: a poller re-run whose attempt-0 died BEFORE capture now captures on
+the re-run (invariant (a) «archive before any operator run» keeps holding),
+while a re-run after a successful capture cannot duplicate — the PROBE
+decides, not the attempt counter, so the `by_telegram_file_id ORDER BY id
+DESC` shadowing hazard from the fix-1 comment is void (no second row is ever
+inserted). The 1d orphan-GCS reconciliation note stays for rows left with
+`gs_uri=NULL` by a failed attempt-0 put.
+
+**Ladder stage 1 timing (sharpens §4.11 A).** `📥` posts IMMEDIATELY on
+entry — right after the journal INSERT and BEFORE download (through the
+sender; `set_queue_reply` fills the anchor as soon as the message id
+returns). The fix-1 «2–3 s first-feedback silence» (capture-first trade-off,
+pre-mortem item 2) disappears; safety holds because the sender absorbs 429s
+(they no longer reach the intake catch-all) and D2 covers crashes.
+
+**Download-failure surface (the closure itself).** A `get_file`/`download`
+failure edits the ladder reply to «⚠️ Yuklab ololmadim, yana urinib
+ko'raman» (transient park; the journal row redues exactly as an engine
+failure does today). When the poller exhausts `MAX_ATTEMPTS`, it dead-letters
+(unchanged ERROR → error topic) AND edits the reply to «⚠️ Yuklab bo'lmadi —
+shu faylni qayta yuboring» — the dead path is never silent toward the lab.
+
+**Instant mini-retry.** `get_file` + `download` get a `stamina` retry
+(narrow: `TelegramNetworkError`, 2–3 attempts within seconds —
+error-handling.md §4 «External APIs») — an ordinary network blip resolves
+inline, without burning a 5-minute journal cycle; the journal stays the
+safety net for real outages.
+
+**No-dots rule extends to the Q&A placeholder (completes #10.2a).** The
+lab-topic dialog placeholder (`run_once` «⏳ Ishga tushyapman» + `_animate`'s
+1.5 s tick edits) spends the SAME 20/min group budget the HeaderAnimator did:
+in GROUP topics the placeholder is STATIC — posted once, no tick edits,
+replaced by the answer. The manager-DM animation is untouched (private-chat
+limits are mild).
+
+**Tests (plan-ready).** (1) e2e: download fails at attempt 0 → journal row
+exists, reply shows «yana urinib ko'raman», poller re-run
+downloads+captures+slots, row done, reply = verdict; (2) capture-probe
+idempotence: an already-captured file re-run → NO second files row / GCS put;
+(3) dead-letter edits the reply to «qayta yuboring» (and still ERRORs);
+(4) mini-retry: two network blips then success → no journal redue at all;
+(5) drift-lock: no tick-animated placeholder addressed at a group chat id —
+group placeholders render once; (6) the F-C7 + false-Dublikat regression pins
+stay green unchanged.
 
 ### 4.12 Girl-topic title + icons + 👶 everywhere (#8 reduced; fix-2)
 
