@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
+from datetime import timedelta
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -15,6 +16,12 @@ from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.timezone import now_tashkent
 from libs.llm.engine.claude_process_manager import StreamEvent
 from libs.models.enums import FileSource
+from libs.vision.reader import FileRef
+from tests.apps.lab.services.conftest import (
+    _stub_operator_error,
+    _stub_operator_no_trail,
+    _stub_operator_records_trail,
+)
 
 pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),
@@ -160,8 +167,9 @@ async def test_intake_file_queues_on_claude_error(
         thread_id=5,
         operator_id=9,
     )
-    rows = await repo.claim_due(now=now_tashkent())
-    assert any(r.file_id == "f1" for r in rows)  # enqueued, not crashed
+    # journal-first: the row is re-dued into the future on the engine error.
+    rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1))
+    assert any(r.file_id == "f1" for r in rows)  # journaled, not crashed
 
 
 async def test_intake_file_success_edits_reply_and_header(
@@ -276,17 +284,22 @@ async def test_intake_file_queues_when_operator_ends_without_recording(
         operator_id=9,
     )
     assert resolved is False
-    assert any(r.file_id == "f1" for r in await repo.claim_due(now=now_tashkent()))
+    rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1))
+    assert any(r.file_id == "f1" for r in rows)
     assert await repo.has_event(sid, LabEventType.FILE_QUEUED)
 
 
 async def test_intake_file_parks_on_unexpected_error(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # An unexpected infra error (download blows up) must NOT raise, NOT leave a
-    # stuck reply, and NOT lose the file — it is parked for the poller.
+    # An unexpected infra error AFTER the journal row exists (header post blows up)
+    # must NOT raise and must re-due the existing row (never lose the file). The
+    # placeholder posts first (message_id 5), then the header send raises.
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
-    svc._bot.download.side_effect = RuntimeError("network blip")
+    svc._bot.send_message.side_effect = [
+        MagicMock(message_id=5),  # placeholder posts
+        RuntimeError("network blip"),  # header send blows up → catch-all
+    ]
     resolved = await svc.intake_file(
         send_id=sid,
         file_id="f1",
@@ -296,5 +309,97 @@ async def test_intake_file_parks_on_unexpected_error(
         operator_id=9,
     )
     assert resolved is False  # never raised
-    rows = await repo.claim_due(now=now_tashkent())
+    rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1))
     assert any(r.file_id == "f1" and r.category == "transient" for r in rows)
+
+
+_FILE_REF = FileRef(gs_uri="gs://b/k", mime="application/pdf", file_id="x")
+
+
+async def test_capture_and_journal_precede_the_placeholder(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # F-C7 root: the placeholder used to be FIRST; now file safety comes first.
+    # Engine-error stub (NOT no-trail) so this test also survives Task 13's
+    # no-trail → mark_done change: an engine failure keeps the row queued.
+    svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
+    order: list[str] = []
+
+    async def record_capture(**kw: object) -> FileRef:
+        order.append("capture")
+        return _FILE_REF
+
+    async def record_placeholder(**kw: object) -> MagicMock:
+        order.append("placeholder")
+        return MagicMock(message_id=5)
+
+    svc._capture.capture.side_effect = record_capture
+    svc._bot.send_message.side_effect = record_placeholder
+    _stub_operator_error(svc, "Claude down")
+    await svc.intake_file(
+        send_id=send_id,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=9,
+        operator_id=1,
+    )
+    assert order[:2] == ["capture", "placeholder"]
+    # the journal row exists and now anchors the posted placeholder
+    rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1), limit=10)
+    assert any(r.file_id == "f1" and r.reply_message_id == 5 for r in rows)
+
+
+async def test_success_marks_the_journal_row_done(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
+    _stub_operator_records_trail(svc, repo, send_id, file_id="f1")
+    resolved = await svc.intake_file(
+        send_id=send_id,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=9,
+        operator_id=1,
+    )
+    assert resolved is True
+    rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1), limit=10)
+    assert not [r for r in rows if r.file_id == "f1"]  # done, never due
+
+
+async def test_engine_failure_redues_the_same_row(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
+    _stub_operator_error(svc, "Claude down")  # error_text non-empty
+    await svc.intake_file(
+        send_id=send_id,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=9,
+        operator_id=1,
+    )
+    rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1), limit=10)
+    assert len([r for r in rows if r.file_id == "f1"]) == 1  # ONE row, re-dued
+
+
+async def test_poller_rerun_never_touches_the_queue(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # attempt > 0: the poller owns the row — intake must not insert/mark.
+    svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
+    _stub_operator_no_trail(svc)
+    await svc.intake_file(
+        send_id=send_id,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=9,
+        operator_id=1,
+        reply_message_id=5,
+        attempt=1,
+    )
+    rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1))
+    assert not [r for r in rows if r.file_id == "f1"]

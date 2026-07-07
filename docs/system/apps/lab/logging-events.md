@@ -37,6 +37,7 @@ Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_c
 | Event | Level | Keys |
 |---|---|---|
 | `lab_intake_started` | INFO | `file_kind`, `attempt`, `flow_run_id`, `lab_send_id` |
+| `lab_intake_journaled` | INFO | `queue_id` — (fix-1 Change D) the processing-journal queue row was INSERTed right after capture (attempt 0), due in `JOURNAL_GRACE_S`=300 s; a crash later → the poller claims it |
 | `lab_intake_completed` | INFO | `outcome`, `flow_run_id`, `lab_send_id` |
 | `vision_montage_started` | INFO | (conduit-1a) `tid` — ffmpeg montage begins in the Claude fallback reader (`libs/vision/claude_reader.py`; moved out of intake — Gemini now reads video gs:// natively) |
 | `vision_montage_completed` | INFO | (conduit-1a) `montage_bytes` (NEVER raw frames/bytes), `tid` |

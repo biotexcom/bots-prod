@@ -15,6 +15,7 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -38,6 +39,7 @@ from apps.lab.features.board.render import force_uz
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabEventType
 from apps.lab.models.snapshot import deviations as snapshot_deviations
+from apps.lab.services.intake_queue_poller import RETRY_CREDIT_S, RETRY_TRANSIENT_S
 from apps.lab.services.slotting import SlottingInput, apply_slotting, is_complete
 from libs.core.timezone import business_today, now_tashkent
 from libs.lab_link import CandidateLabSink
@@ -64,6 +66,9 @@ logger = structlog.get_logger(__name__)
 _ACCEPT_VERDICTS = (FileVerdict.ACCEPTED, FileVerdict.ACCEPTED_STALE)
 _EDIT_ERRORS = (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError)
 _ERR_THROTTLE_TTL = 3600  # one error-topic line per category per hour (design §4)
+# fix-1 Change D: the journal row comes due JOURNAL_GRACE_S after capture — a
+# crash anywhere later means the poller finds the file (never a silent strand).
+JOURNAL_GRACE_S = 300
 
 
 class LabIntakeService:
@@ -271,16 +276,12 @@ class LabIntakeService:
         local_file: Path | None = None
         reply_id = reply_message_id
         header_id: int | None = None
+        queue_id: int | None = None
         with bound_contextvars(flow_run_id=str(uuid4()), lab_send_id=send_id):
             logger.info("lab_intake_started", file_kind=file_kind, attempt=attempt)
             try:
+                # 1. DOWNLOAD — no UI yet (Change B): nothing to lose a file over.
                 if file_kind == "video":
-                    reply_id = await self._ensure_reply(
-                        group_id,
-                        thread_id,
-                        reply_id,
-                        uploading_text=BoardTemplates.video_uploading(),
-                    )
                     # Local Bot API server: get_file returns an absolute on-disk
                     # path on the shared volume; the bytes never stream through us.
                     file = await self._bot.get_file(file_id)
@@ -291,20 +292,11 @@ class LabIntakeService:
                         # opaque, perpetually-retried error.
                         raise VideoExtractError("get_file returned no file_path")
                     local_file = Path(file.file_path)
-                    await self._edit(
-                        group_id, reply_id, BoardTemplates.video_checking()
-                    )
                     # 1a: capture the RAW video (Gemini reads gs:// natively — no
                     # montage here; the montage now lives only in the Claude
                     # fallback reader). Streams to GCS; bytes never load in memory.
                     capture_path = local_file
                 else:
-                    reply_id = await self._ensure_reply(
-                        group_id,
-                        thread_id,
-                        reply_id,
-                        uploading_text=BoardTemplates.uploading(),
-                    )
                     file = await self._bot.get_file(file_id)
                     if file.file_path and Path(file.file_path).is_absolute():
                         # Local Bot API server: the file already sits on the shared
@@ -313,17 +305,16 @@ class LabIntakeService:
                         # on-disk copy to clean).
                         local_file = Path(file.file_path)
                     await self._bot.download(file, destination=str(scratch))
-                    await self._edit(group_id, reply_id, BoardTemplates.recognizing())
                     capture_path = scratch
-                # Total capture (code, BEFORE the model): one files row + one GCS
-                # blob per inbound file. contact_id is NULL at lab intake (LabSend is
-                # passport-keyed, not contacts-keyed — 1a §4.1/D2). ONLY on attempt 0:
-                # a poller re-run must NOT re-capture — that would insert a duplicate
-                # row + blob and (worse) a fresh row shadows the attempt-0 row via
-                # by_telegram_file_id's ORDER BY id DESC, so a retry whose GCS put
-                # fails would mask an already-archived good blob and turn a readable
-                # file unreadable. Re-uploading a row left with gs_uri=NULL after a
-                # failed attempt-0 put is the 1d orphan-GCS reconciliation job.
+                # 2. CAPTURE — archive-first (Change B): one files row + one GCS blob
+                # per inbound file, BEFORE any UI. contact_id is NULL at lab intake
+                # (LabSend is passport-keyed, not contacts-keyed — 1a §4.1/D2). ONLY
+                # on attempt 0: a poller re-run must NOT re-capture — that would
+                # insert a duplicate row + blob and (worse) a fresh row shadows the
+                # attempt-0 row via by_telegram_file_id's ORDER BY id DESC, so a retry
+                # whose GCS put fails would mask an already-archived good blob and
+                # turn a readable file unreadable. Re-uploading a row left with
+                # gs_uri=NULL after a failed attempt-0 put is the 1d orphan-GCS job.
                 if attempt == 0:
                     await self._capture.capture(
                         local_path=capture_path,
@@ -333,6 +324,35 @@ class LabIntakeService:
                         created_by=operator_id,
                         mime=mime,
                     )
+                    # 3. JOURNAL — the row exists BEFORE any UI/operator (Change D):
+                    # a crash anywhere later → the poller claims this overdue row.
+                    # reply anchor starts NULL, filled once the placeholder posts.
+                    queue_id = await self._repo.enqueue(
+                        send_id=send_id,
+                        file_id=file_id,
+                        file_kind=file_kind,
+                        thread_id=thread_id,
+                        reply_message_id=reply_id,
+                        category="transient",
+                        next_attempt_at=now_tashkent()
+                        + timedelta(seconds=JOURNAL_GRACE_S),
+                    )
+                    logger.info("lab_intake_journaled", queue_id=queue_id)
+                # 4. PLACEHOLDER — rides the sender, cannot 429 into the catch-all.
+                # Posts recognizing/video_checking directly (the download+capture
+                # already happened; there is no separate «uploading» stage now). On a
+                # poller re-run reply_id is set, so this edits the existing reply.
+                placeholder = (
+                    BoardTemplates.video_checking()
+                    if file_kind == "video"
+                    else BoardTemplates.recognizing()
+                )
+                reply_id = await self._ensure_reply(
+                    group_id, thread_id, reply_id, uploading_text=placeholder
+                )
+                if queue_id is not None:
+                    await self._repo.set_queue_reply(queue_id, reply_id)
+                # 5. HEADER + ANIMATOR + OPERATOR.
                 snapshot = await self._repo.read_snapshot(send_id)
                 header_id = await self._ensure_header(
                     send_id, group_id, thread_id, snapshot
@@ -363,6 +383,8 @@ class LabIntakeService:
                         await self.final_check(
                             send_id, group_id=group_id, operator_id=operator_id
                         )
+                    if queue_id is not None:
+                        await self._repo.mark_done(queue_id)
                     logger.info("lab_intake_completed", outcome=trail.verdict.value)
                     return True
                 # Not recorded: Claude down (error_text) or the operator ended
@@ -375,14 +397,16 @@ class LabIntakeService:
                     thread_id,
                     reply_id,
                     error_text or "no_trail",
-                    enqueue=attempt == 0,
+                    queue_id=queue_id,
                 )
                 logger.info("lab_intake_completed", outcome="queued")
                 return False
             except Exception:
                 # Last resort: an unexpected infra error or bug must never lose the
-                # file or freeze the reply. Log the traceback (→ error topic), park
-                # the file, show the queued line. The poller retries + dead-letters.
+                # file or freeze the reply. Log the traceback (→ error topic), re-due
+                # the journal row (if one exists), show the queued line. The poller
+                # retries + dead-letters. A failure BEFORE the journal row (download)
+                # means nothing was captured — nothing to re-run (Change B/D).
                 logger.exception("lab_intake_unexpected", attempt=attempt)
                 await self._park_unexpected(
                     send_id,
@@ -391,7 +415,7 @@ class LabIntakeService:
                     group_id,
                     thread_id,
                     reply_id,
-                    enqueue=attempt == 0,
+                    queue_id=queue_id,
                 )
                 return False
             finally:
@@ -509,20 +533,22 @@ class LabIntakeService:
         reply_id: int,
         error_text: str,
         *,
-        enqueue: bool,
+        queue_id: int | None,
     ) -> None:
         classified = ClaudeBannerTemplates.classify_error(error_text)
         category = (
             "credit_limit" if classified.category == "credit_limit" else "transient"
         )
-        if enqueue:
-            # First attempt: park the file (the poller owns the row on re-runs).
-            await self._repo.enqueue(
-                send_id=send_id,
-                file_id=file_id,
-                file_kind=file_kind,
-                thread_id=thread_id,
-                reply_message_id=reply_id,
+        if queue_id is not None:
+            # Attempt 0 owns its journal row: re-due it (never a second INSERT —
+            # one row per file, Change D). On a poller re-run queue_id is None and
+            # the poller owns the row's attempts/next_attempt.
+            seconds = (
+                RETRY_CREDIT_S if category == "credit_limit" else RETRY_TRANSIENT_S
+            )
+            await self._repo.redue(
+                queue_id,
+                next_attempt_at=now_tashkent() + timedelta(seconds=seconds),
                 category=category,
             )
 
@@ -549,32 +575,29 @@ class LabIntakeService:
         thread_id: int,
         reply_id: int | None,
         *,
-        enqueue: bool,
+        queue_id: int | None,
     ) -> None:
-        """Best-effort park after an unexpected error: enqueue the file (so the
+        """Best-effort park after an unexpected error: re-due the journal row (so the
         poller retries) + edit the reply to the queued line, each step suppressed so
-        the handler can never raise again. A queued row needs a posted reply to
-        anchor on; without one (failure before the placeholder) the file cannot be
-        parked and the error-topic traceback is the only record."""
-        if reply_id is None:
-            return
-        if enqueue:
+        the handler can never raise again. A failure BEFORE the journal row was
+        INSERTed (download/capture) leaves queue_id None — nothing was captured, so
+        there is nothing to re-run; the error-topic traceback is the only record."""
+        if queue_id is not None:
             with contextlib.suppress(asyncpg.PostgresError, asyncpg.InterfaceError):
-                await self._repo.enqueue(
-                    send_id=send_id,
-                    file_id=file_id,
-                    file_kind=file_kind,
-                    thread_id=thread_id,
-                    reply_message_id=reply_id,
+                await self._repo.redue(
+                    queue_id,
+                    next_attempt_at=now_tashkent()
+                    + timedelta(seconds=RETRY_TRANSIENT_S),
                     category="transient",
                 )
-        with contextlib.suppress(*_EDIT_ERRORS):
-            await self._sender.edit_message_text(
-                group_id,
-                reply_id,
-                BoardTemplates.queued_line(),
-                parse_mode=None,
-            )
+        if reply_id is not None:
+            with contextlib.suppress(*_EDIT_ERRORS):
+                await self._sender.edit_message_text(
+                    group_id,
+                    reply_id,
+                    BoardTemplates.queued_line(),
+                    parse_mode=None,
+                )
 
     async def _throttled_error_topic(
         self, classified: ClassifiedError, error_text: str

@@ -220,11 +220,14 @@ async def test_queue_then_retry_resolves(
         operator_id=9,
     )
     assert await repo.has_event(send_id, LabEventType.FILE_QUEUED)
-    queued = await repo.claim_due(now=now_tashkent())
+    # journal-first (Change D): the row is re-dued into the future on the engine
+    # error, so it comes due only after the retry interval — poll at a future now.
+    retry_at = now_tashkent() + timedelta(hours=2)
+    queued = await repo.claim_due(now=retry_at)
     assert any(r.file_id == "f1" for r in queued)
     # Claude back → the poller re-runs and resolves it
     operator.mode = "accept"
-    await _poll_due(repo, REGISTRY, svc, now=now_tashkent())
+    await _poll_due(repo, REGISTRY, svc, now=retry_at)
     snap = await repo.read_snapshot(send_id)
     assert any(s.filled and s.file_id == "f1" for s in snap.slots)
     assert not await repo.claim_due(now=now_tashkent() + timedelta(days=1))
@@ -292,11 +295,12 @@ async def test_video_queue_then_retry_resolves(
         thread_id=THREAD_ID,
         operator_id=9,
     )
-    queued = await repo.claim_due(now=now_tashkent())
+    retry_at = now_tashkent() + timedelta(hours=2)
+    queued = await repo.claim_due(now=retry_at)
     assert any(r.file_id == "v1" and r.file_kind == "video" for r in queued)
     # Claude back → the poller re-runs the video branch → resolved.
     operator.mode = "video_accept"
-    await _poll_due(repo, REGISTRY, svc, now=now_tashkent())
+    await _poll_due(repo, REGISTRY, svc, now=retry_at)
     snap = await repo.read_snapshot(send_id)
     assert any(s.filled and s.file_id == "v1" for s in snap.slots)
     assert not await repo.claim_due(now=now_tashkent() + timedelta(days=1))

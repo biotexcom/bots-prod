@@ -56,54 +56,66 @@ worth the flagship; revisit against the $200/mo Agent-SDK pool after deploy).
 
 `intake_file(*, send_id, file_id, file_kind, group_id, thread_id, operator_id,
 mime="application/octet-stream", reply_message_id=None, attempt=0) -> bool`
-(conduit-1a added `mime`):
-1. `_ensure_reply` — post the placeholder reply in the topic, or edit the existing
-   one (poller re-run). **Photo/PDF:** `uploading()` → `bot.get_file(file_id)` →
-   `bot.download(file, …)` (writes the /tmp scratch) → `recognizing()`. When the
-   local server returns an ABSOLUTE `file_path` (LAB2c) that on-disk server copy is
-   captured as `local_file` and deleted in `finally` (cloud mode returns a RELATIVE
-   path → no on-disk copy to clean).
-   **Video (LAB2b+):** the video path ALWAYS runs — the dev `video_enabled` gate was
-   removed in LAB2c (dev now runs a local Bot API server like prod):
-   `video_uploading()` → `bot.get_file(file_id)` (the local server returns an
-   absolute on-disk `file_path` on the shared volume — no byte streaming) →
-   `video_checking()`. **conduit-1a: the video is NO LONGER montaged at intake** —
-   Gemini reads the `gs://` object natively (the montage moved to the
-   `ClaudeVisionReader` fallback). The stored `file_id` stays the VIDEO's.
-1a. **Total capture (conduit-1a, code seam, BEFORE the operator):** `intake_file`
-   calls `FileCaptureService.capture(local_path=<video local_file | photo/doc
-   scratch>, file_id, source=FileSource.LAB, contact_id=None, created_by=operator_id,
-   mime=…)` — one `call_bot.files` row + one GCS blob per file, unconditionally
-   (`files.contact_id` is NULL at lab intake — `LabSend` is passport-keyed). See
+(conduit-1a added `mime`). **fix-1 Changes B+D — archive-first + journal-first:**
+capture and the queue-journal row happen BEFORE any group I/O, so a flood/crash at
+the first send loses nothing (F-C7). The order:
+1. **Download — no UI yet** («nothing to lose a file over»). **Photo/PDF:**
+   `bot.get_file(file_id)` → when the local server returns an ABSOLUTE `file_path`
+   (LAB2c) that on-disk server copy is captured as `local_file` and deleted in
+   `finally` (cloud mode returns a RELATIVE path → no on-disk copy to clean) →
+   `bot.download(file, …)` writes the /tmp scratch; `capture_path = scratch`.
+   **Video (LAB2b+):** the video path ALWAYS runs (the dev `video_enabled` gate was
+   removed in LAB2c) — `bot.get_file(file_id)` (the local server returns an absolute
+   on-disk `file_path` on the shared volume — no byte streaming; an empty path fails
+   fast into the catch-all); `capture_path = local_file`. **conduit-1a: the video is
+   NO LONGER montaged at intake** — Gemini reads the `gs://` object natively (the
+   montage moved to the `ClaudeVisionReader` fallback). The stored `file_id` stays
+   the VIDEO's.
+2. **Total capture (conduit-1a, code seam, BEFORE the placeholder), attempt 0 only:**
+   `FileCaptureService.capture(local_path=<video local_file | photo/doc scratch>,
+   file_id, source=FileSource.LAB, contact_id=None, created_by=operator_id, mime=…)`
+   — one `call_bot.files` row + one GCS blob per file (`files.contact_id` is NULL at
+   lab intake — `LabSend` is passport-keyed). See
    `docs/system/libs/vision/vision-capture.md`.
-2. `_ensure_header` — post the N/M header message once (persisted surgically via
+3. **Journal (fix-1 Change D), attempt 0 only:** `repo.enqueue(reply_message_id=NULL,
+   category="transient", next_attempt_at=now + JOURNAL_GRACE_S=300 s)` — the queue
+   row is a PROCESSING journal, created up front and due in 5 min. A crash anywhere
+   later → the poller claims the overdue row (§4.2 trail check decides repaint vs
+   re-run). One row per file, ever. `lab_intake_journaled` logs `queue_id`.
+4. **Placeholder — rides the sender** (cannot 429 into the catch-all): posts
+   `video_checking()` (video) / `recognizing()` (photo/PDF) directly via
+   `_ensure_reply` (there is no separate `uploading` stage now — download+capture
+   already ran; on a poller re-run `reply_id` is set so this edits the existing
+   reply). Then `set_queue_reply(queue_id, reply_id)` fills the anchor.
+5. `_ensure_header` — post the N/M header message once (persisted surgically via
    `jsonb_set` on `snapshot.header_message_id`, so a concurrent `record_analysis`
    write is never clobbered); start the best-effort walking-dots `HeaderAnimator`.
-3. `_run_operator` — run the operator with `ToolContext(surface=LAB_OPERATOR,
+   Then `_run_operator` — run the operator with `ToolContext(surface=LAB_OPERATOR,
    container=self._container = the APP parent, file_kind=<the seam's file kind>,
    file_id=<the telegram file_id>)` (LAB2d: `file_kind` is the deterministic carrier
    the УЗИ gate keys on; conduit-1a: `file_id` is how `read_file` resolves the
-   captured `FileRef`). The prompt carries the STATE (passport name, today,
-   filled/missing panel) and the INPUT — conduit-1a: it names the `file_id` and tells
-   the operator to `read_file` (NO scratch path embedded anymore). `contextlib.aclosing`
-   on the stream.
-4. After the operator run, read the snapshot and look for the file's `FileTrail`
+   captured `FileRef`). The prompt carries the STATE and the INPUT (names the
+   `file_id`, tells the operator to `read_file`). `contextlib.aclosing` on the stream.
+6. After the operator run, read the snapshot and look for the file's `FileTrail`
    entry FIRST. If it exists the file IS slotted (even if a non-terminal `error`
    StreamEvent was seen) → edit the reply via `file_reply(verdict, seen_description)`,
-   sync the header (topic message + board card caption), and if `is_complete` →
-   `final_check`; return `True`.
-5. No trail entry → the file was not recorded (Claude down, or the operator ended
-   without recording) → `_on_failure(error_text or "no_trail", enqueue=attempt==0)`:
-   classify (`ClaudeBannerTemplates.classify_error` → `credit_limit` vs `transient`),
-   on the first attempt `enqueue` + append the `file_queued` event (the poller owns
-   the row on re-runs), throttle the error topic (`SET lab:err_throttle:{category} NX
-   EX 3600`), edit the reply to `queued_line()`; return `False`. A missing trail is
-   parked, never a silent loss.
-6. `except Exception` (last resort) — an unexpected infra error/bug must never lose
+   sync the header (topic message + board card caption), if `is_complete` →
+   `final_check`; on attempt 0 `mark_done(queue_id)`; return `True`.
+7. No trail entry → the file was not recorded → `_on_failure(error_text or
+   "no_trail", queue_id=queue_id)`: classify
+   (`ClaudeBannerTemplates.classify_error` → `credit_limit` vs `transient`), on
+   attempt 0 `redue` the SAME journal row (never a second INSERT) + append the
+   `file_queued` event, throttle the error topic (`SET lab:err_throttle:{category} NX
+   EX 3600`), edit the reply to `queued_line()`; return `False`. (fix-1 Task 13 splits
+   a clean no-trail turn off into a `could_not_process` fallback + `mark_done`.)
+8. `except Exception` (last resort) — an unexpected infra error/bug must never lose
    the file or freeze the reply: `logger.exception` (→ error topic with traceback),
-   `_park_unexpected` (best-effort `enqueue(category=transient)` + `queued_line()`,
-   each suppressed), return `False`. `intake_file` therefore NEVER raises into its
-   supervising caller; the poller retries and dead-letters at `MAX_ATTEMPTS`.
+   `_park_unexpected(queue_id=queue_id)` (best-effort `redue(category=transient)` if
+   the journal row exists + `queued_line()` if a reply was posted, each suppressed),
+   return `False`. A failure BEFORE the journal row (download/capture) leaves
+   `queue_id` None — nothing was captured, so there is nothing to re-run.
+   `intake_file` therefore NEVER raises into its supervising caller; the poller
+   retries and dead-letters at `MAX_ATTEMPTS`.
 7. `finally` — stop the animator; delete the scratch file AND the shared-volume
    video/photo copy (best-effort, `OSError` suppressed; conduit-1a: no montage is
    created at intake, so there is no montage JPEG to clean here). A

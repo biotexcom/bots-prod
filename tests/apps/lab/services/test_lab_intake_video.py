@@ -3,6 +3,7 @@ gs:// natively; no montage here — the montage moved to ClaudeVisionReader). Th
 video file_id is stored; a missing on-disk path parks; server copies are cleaned."""
 
 from collections.abc import AsyncIterator, Awaitable, Callable
+from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -73,11 +74,13 @@ async def test_video_captured_raw_not_montaged(
     assert snap.trail[-1].file_id == "v1"  # the VIDEO id is stored
 
 
-async def test_empty_file_path_parks_not_crashes(
+async def test_empty_file_path_fails_fast_not_crashes(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
     # get_file with no on-disk path (local server misconfigured) must fail fast
-    # into the catch-all → parked; capture is never reached with an empty path.
+    # into the catch-all → returns False, never raises. The failure is DURING
+    # download, BEFORE capture + journal (Change B/D): nothing was captured, so
+    # there is no queue row to park — the error-topic traceback is the record.
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     svc._bot.get_file = AsyncMock(return_value=_file(""))
     ok = await svc.intake_file(
@@ -89,10 +92,10 @@ async def test_empty_file_path_parks_not_crashes(
         thread_id=5,
         operator_id=9,
     )
-    assert ok is False  # parked for retry
+    assert ok is False  # never raised
     svc._capture.capture.assert_not_awaited()
-    rows = await repo.claim_due(now=now_tashkent())
-    assert any(r.file_id == "v1" for r in rows)
+    rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1))
+    assert not [r for r in rows if r.file_id == "v1"]  # nothing captured to park
 
 
 async def test_photo_server_copy_deleted(

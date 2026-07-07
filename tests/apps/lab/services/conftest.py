@@ -16,13 +16,102 @@ from apps.lab.models.enums import LabProgram
 from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.lab_intake_service import LabIntakeService
-from libs.llm.engine.claude_process_manager import ClaudeProcessManager
+from apps.lab.services.slotting import SlotDecision, SlottingInput
+from libs.llm.engine.claude_process_manager import ClaudeProcessManager, StreamEvent
 from libs.telegram.group_sender import GroupSender
 from libs.vision.reader import FileRef
 
 
 async def _instant(_seconds: float) -> None:
     """Sender sleeper stub — never wait real time in tests (testing.md §14)."""
+
+
+# ------------------------------------------------------------------ #
+# Operator-stream stubs (shared by test_lab_intake_service + Task 20  #
+# regressions). Each sets `svc._operator.send` to a MagicMock so the  #
+# call count/`assert_not_called` still work AND calling it yields the #
+# desired StreamEvents (records a trail as a side effect where noted).#
+# ------------------------------------------------------------------ #
+def _stub_operator_no_trail(svc: LabIntakeService) -> None:
+    """Operator ends cleanly WITHOUT recording — no trail, no error."""
+
+    async def _run(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
+        yield StreamEvent(kind="end", text="ok")
+
+    svc._operator.send = MagicMock(side_effect=_run)  # type: ignore[method-assign]
+
+
+def _stub_operator_error(svc: LabIntakeService, text: str) -> None:
+    """Operator emits a real engine error (`error_text` non-empty)."""
+
+    async def _run(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
+        yield StreamEvent(kind="error", text=text)
+
+    svc._operator.send = MagicMock(side_effect=_run)  # type: ignore[method-assign]
+
+
+def _stub_operator_records_trail(
+    svc: LabIntakeService,
+    repo: LabRepository,
+    send_id: int,
+    *,
+    file_id: str = "f1",
+) -> None:
+    """Operator records a real trail (fills the FIRST panel slot) then ends —
+    the true snapshot write-path, so `_last_trail` finds the entry."""
+
+    async def _run(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
+        snap = await repo.read_snapshot(send_id)
+        item = snap.slots[0].panel_item
+        await svc.record(
+            send_id=send_id,
+            inp=SlottingInput(
+                file_id=file_id,
+                name_match=True,
+                is_form=True,
+                in_panel=True,
+                form_date=None,
+                decisions=[SlotDecision(panel_item=item, analysis_name="OAK")],
+                seen_description="ok",
+            ),
+            operator_id=1,
+        )
+        yield StreamEvent(kind="end", text="done")
+
+    svc._operator.send = MagicMock(side_effect=_run)  # type: ignore[method-assign]
+
+
+def _stub_operator_records_full_panel(
+    svc: LabIntakeService,
+    repo: LabRepository,
+    send_id: int,
+    *,
+    file_id: str = "f1",
+) -> None:
+    """Operator records a trail that fills EVERY panel slot (→ is_complete),
+    then ends — used to exercise the final_check branch (Task 13)."""
+
+    async def _run(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
+        snap = await repo.read_snapshot(send_id)
+        await svc.record(
+            send_id=send_id,
+            inp=SlottingInput(
+                file_id=file_id,
+                name_match=True,
+                is_form=True,
+                in_panel=True,
+                form_date=None,
+                decisions=[
+                    SlotDecision(panel_item=slot.panel_item, analysis_name="OAK")
+                    for slot in snap.slots
+                ],
+                seen_description="ok",
+            ),
+            operator_id=1,
+        )
+        yield StreamEvent(kind="end", text="done")
+
+    svc._operator.send = MagicMock(side_effect=_run)  # type: ignore[method-assign]
 
 
 @pytest_asyncio.fixture(loop_scope="session")
