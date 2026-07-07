@@ -1,17 +1,56 @@
-# Ledger — Конвейер-1-fix-2 Post-work (2026-07-07)
+# Step ledger — obzvon-1 Plan session (2026-07-07)
 
-Post-work quality gate on the 16-task Execute (`7e2be6ef`..`6737b1af`). Fixes
-committed `a1ffb11c`; phase closed (plan + hand-off + backlog row deleted). The
-prior ledger (obzvon-1 Design) is recoverable from `git log`. NOTHING deployed —
-master only; no `master → main` without the owner's explicit ask.
+Prior ledger (Конвейер-1-fix-2 Post-work) is in `git log`. This session: dev-plan §1–§8
+for phase Обзвон-1 → plan `docs/development/plans/2026-07-07-obzvon-1-plan.md`.
 
 ## Step ledger
-- [x] Step 0: DONE — verify-gate (`superpowers:verification-before-completion`): full `pytest tests/` = `5801 passed, 1 xfailed` at baseline; test-diff anti-hack (`git diff <base>..HEAD -- tests/`) — every removed assert maps to shipped behaviour (🥚→👶, caption budget 1024→974, panel drop, HeaderAnimator/dots removal, migrate-count 32→34); replacements are TIGHTER (`_utf16_len ≤ CAPTION_BUDGET`, migrate 34); zero new skip/xfail/`assert True`; no test deleted this phase.
-- [x] Step 1: DONE — `/lint`: `ruff check` clean; `ruff format` had 15 phase files dirty (the entire `apps/`+`libs/` tree was otherwise format-clean → Execute skipped `ruff format`) → applied; `mypy --strict` clean on the 29 changed source files.
-- [x] Step 2: DONE — conditional gates (triggered stated): `/db-audit` (repos + mig lab/006 + call_bot/021) — PASS (append-only, parameterized+Literal queries, `FOR UPDATE SKIP LOCKED` claim matches the partial index, column drop complete); `/mock-sync` (bot API surface changed) — PASS (mock serves `create_forum_topic` icon param / `edit_forum_topic` / `edit_message_caption`, aiogram 3.29.1); `/e2e` (flows) — PASS (ladder/download-failure/parallel/retry/topic/Mavzu covered, both paths); `/perf` (advisory) — no issues (H3 dedup cap is itself the memory fix); doc-sync — FIXED `intake.md` §8 (still described the deleted `HeaderAnimator`/header-message model → rewrote to the pinned-card + icon-ladder model). NOT triggered: manager-skill, ai-brain (no such files changed).
-- [x] Step 3: DONE — `/test-quality`: added a hypothesis property test proving `card_caption` never exceeds `CAPTION_BUDGET` across all programs × note-len 0–4000 × expanded/collapsed × every fill pattern (300 examples); manual mutation analysis — `_cap_oldest` boundary + `card_caption` budget + `header_state` branches all killed by existing/new tests. No production bug.
-- [x] Step 4: DONE — `/audit`: gitleaks (phase range, BLOCKING) — no leaks; bandit — no medium+; `pip-audit` — no CVEs; vulture — no dead code (HeaderAnimator/panel fully removed); complexity 7 C-rank recorded-not-refactored (inherent tested orchestration); try/except — the 3 broad `except Exception` in `intake_file` are the sanctioned supervised-boundary catch-alls (log + re-due/park); types Literal/Pydantic/`| None`. No BLOCKING finding.
-- [x] Step 5: DONE — `/pr-review-toolkit:review-pr`: 6 orthogonal subagents on the phase diff, findings triaged via `superpowers:receiving-code-review`. FIXED: correctness bug (final_check strands on poller retry — `queue_id` guard, code-review #1); F1 `_sync_card` silent suppress; F2 stage-hook swallow; `on_stage` → `LadderStage` Literal; `_download(file_kind: FileKind)`; `jump_url_for` DRY (4 sites); stale `snapshot.py` comment; `bump_attempt` status normalize (#3); +test gaps (⏳ waiting ×2, mark_came title+graceful, program_emoji 👶, final_check-retry, sync_card/stage-hook logging, bumped-processing, caption property). DEFERRED → owner-proposals: F3 raised-final_check (deliberate per #11), F4 sweep-repaint ordering, code-review #2 dup-reply narrow window, type #3/#4/#5, comment #2/#3.
-- [x] Step 6: DONE — final verify: full `pytest tests/` = `5812 passed, 1 xfailed` (+11 new tests; one potential-producer flake resolved on re-run, passes in isolation); `ruff` + `mypy --strict` clean on all 20 changed `.py`. Surprises root-caused, not test-patched: the `LadderStage` typing made the old `hook("bogus")` no-op line obsolete (removed — type now prevents it); 3 pre-existing test-mypy errors (str|None `unpack`, `_enqueue` category vs H4 Literal) narrowed in the touched files.
-- [x] Step 7: DONE — `/commit` `a1ffb11c` (post-work fixes; staged by name — the concurrent obzvon-1 session's files were NEVER `git add -A`'d; it committed independently, index clean at commit time).
-- [x] Step 8: DONE — close phase: citation-sweep: doomed `plans/2026-07-06-conveyor-1-fix-2-plan.md` + `handoff/conveyor-1-fix-2.md` grepped across `docs/ .claude/ ai/ apps/ libs/` → CLOSED TRIO (all refs internal: the plan↔hand-off pair + backlog row 59, deleted together; no external citation); shared design `2026-07-06-conveyor-1-fix-design.md` KEPT (backlog row 60 `lab-access-mcp` §4.14 still pending — not an orphan); the prior obzvon mention in `ledger.md` is superseded by this overwrite. Deleted plan + hand-off + backlog row; no continuation hand-off to seed (fix-2 terminal; `lab-access-mcp` is a fresh future Design). Orphan sweep: 2 pre-existing non-phase orphans surfaced to owner, NOT deleted (`…-reuse-plan-archive.md` = hook-exempt frozen archive; `…-whatsapp-meta-setup-owner-checklist.md` = owner-facing setup doc for the pending whatsapp phase).
+- [x] Step 1: DONE — read IN FULL: `CLAUDE.md` + `process.md` + hand-off `obzvon-1.md` +
+  design `2026-07-07-obzvon-1-design.md` + seed archive + rules (handlers/middleware/
+  error-handling/logging/templates/testing/timezone/database/security/DI in session
+  context; `unitalk-api.md` via hook) + ALL touched source & tests: `contact_card.py`,
+  `render_card.py`, `call_end.py`, `disposition.py` (templates + handlers),
+  `call_state.py`, `redis_call_state.py`, `render_flags.py`, `call_state_view.py`,
+  `callbacks.py`, `enums.py` (both), `handlers/__init__.py`, `disposition_service.py`,
+  `webhook_card_renderer.py`, `edit_message.py`, `infra.py:80-100`, `card_data.py` +
+  tests `test_render_disposition` / `test_disposition_handler` / `test_templates` /
+  `test_render` / `test_render_card_primary` / `test_redis_call_state` /
+  `test_call_state_view` (head) / `test_disposition_templates` / `test_unitalk`
+  (:420-500) / `test_manager_templates` / `test_pipeline_entry_e2e`.
+- [x] Step 2: DONE — skills READ in full: `python-idioms`, `error-handling-patterns`,
+  `structured-logging`, `python-testing-strategies`, `telegram-features`,
+  `redis-patterns`. SKIPPED with proof (plan's audit-trail table):
+  `python-layered-architecture` (no new module/layer), `python-design-patterns` (no new
+  abstraction), `async-python-patterns` (reuses fire_and_forget unchanged),
+  `postgres-patterns` (zero SQL), `fastapi-patterns` (frozenset literal only),
+  `test-quality`/`python-performance`/`docker-*` (no complex algo / hot path / deploy
+  change), `mock-telegram-server` (E2E copies the live `test_pipeline_entry_e2e.py`
+  pattern; Mock parity N/A — no new API method/update type), `context7` (no external
+  library API beyond what the edited files already exercise).
+- [x] Step 3: DONE — External-API ledger in the plan: NO new dependency; every fact proven
+  against INSTALLED packages / live code this session: aiogram 3.29.1 +
+  `InlineKeyboardButton.style` present (probe), `TraineeAction.pack` budget 38≤64 bytes +
+  `disp_back` literal `'trainee:disp_back:42:'` (probes), `copy.replace` (prod code
+  `handlers/disposition.py:5`), fakeredis + `capture_logs` (existing tests), HTML parse
+  mode (`infra.py` / `edit_message.py` reads). Reuse register R1–R5; sole-emitter grep of
+  `action="disposition"` (1 prod hit `render_card.py:224`); dead-template caller grep;
+  `libs/models/enums.py` undeployed-drift check (57 lines → cherry-pick flag).
+- [x] Step 4: DONE — design re-review: 8 Clarify-log entries, all RESOLVED in the plan
+  (`_RESULT_BY_COMBO` slim, dead templates deleted with grep proof, UNKNOWN header,
+  empty-blob `disp_ask` edge, CALL_END-drops-confirm accepted per design §5, pipeline txn
+  untouched, `SipCause` not extended, e2e stale-keyboard path kept as regression). No
+  design defect — no return to Design.
+- [x] Step 5: DONE — `superpowers:writing-plans` invoked; plan written:
+  `docs/development/plans/2026-07-07-obzvon-1-plan.md` — 9 TDD tasks, complete code in
+  every step, exact run commands + expected FAIL/PASS, spec-coverage map (design №1–13 →
+  T1–T9), per-task commit commands with pinned file lists (cherry-pick discipline).
+- [x] Step 6: DONE — self-verify: `## Self-verify (gate — Plan)` block in the plan, all 16
+  items PASS/N/A incl. the 7 named gates; RED-FIXTURES proven by live probes (FAIL/99 and
+  NOANSWER/None → unknown text today; 7 keyboard rows emitting `disposition`; no
+  `pending_disposition` attr); 2 fresh-eyes findings fixed (T6 file list; pack-literal
+  pinned as proven).
+- [x] Step 7: DONE — test scope: targeted file per TDD step; per-project subset
+  `pytest tests/apps/call_bot/ tests/libs/` as the Task-8 gate (change not cross-cutting:
+  `apps/call_bot/` + one comment in `libs/models/enums.py`).
+- [x] Step 8: DONE — this ledger written + staged; hand-off updated (`NEXT: Execute`, plan
+  pointer, libs-touch cherry-pick flag); backlog row flipped to `NEXT: Execute` with the
+  plan path; committed (hash pinned in the hand-off checklist by the follow-up commit).
