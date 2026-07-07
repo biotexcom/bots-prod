@@ -137,6 +137,62 @@ class TestNormalFlow:
         handler.assert_awaited_once_with(event, data)
 
 
+class TestRetryBranchGuarded:
+    async def test_retry_stale_callback_swallowed(
+        self,
+        event: AsyncMock,
+        data: dict[str, object],
+    ) -> None:
+        # F-C3: flood → sleep 17s → re-run → answerCallbackQuery «query is too
+        # old» FROM THE RETRY must be swallowed at DEBUG, not raised.
+        middleware = TelegramErrorMiddleware()
+        handler = AsyncMock(
+            side_effect=[
+                TelegramRetryAfter(method=None, message="flood", retry_after=17),  # type: ignore[arg-type]
+                TelegramBadRequest(
+                    method=None,  # type: ignore[arg-type]
+                    message="query is too old and response timeout expired",
+                ),
+            ],
+        )
+        with patch("libs.middleware.dispatcher.error_handler.asyncio.sleep"):
+            result = await middleware(handler, event, data)
+        assert result is None
+        assert handler.await_count == 2
+
+    async def test_retry_forbidden_swallowed(
+        self,
+        event: AsyncMock,
+        data: dict[str, object],
+    ) -> None:
+        middleware = TelegramErrorMiddleware()
+        handler = AsyncMock(
+            side_effect=[
+                TelegramRetryAfter(method=None, message="flood", retry_after=5),  # type: ignore[arg-type]
+                TelegramForbiddenError(method=None, message="Forbidden"),  # type: ignore[arg-type]
+            ],
+        )
+        with patch("libs.middleware.dispatcher.error_handler.asyncio.sleep"):
+            result = await middleware(handler, event, data)
+        assert result is None
+
+    async def test_retry_unexpected_bug_still_logged_swallowed(
+        self,
+        event: AsyncMock,
+    ) -> None:
+        middleware = TelegramErrorMiddleware()
+        data = {"event_from_user": MagicMock(id=1), "bot": AsyncMock()}
+        handler = AsyncMock(
+            side_effect=[
+                TelegramRetryAfter(method=None, message="flood", retry_after=5),  # type: ignore[arg-type]
+                ValueError("bug in handler"),
+            ],
+        )
+        with patch("libs.middleware.dispatcher.error_handler.asyncio.sleep"):
+            result = await middleware(handler, event, data)
+        assert result is None
+
+
 class TestUnhandledError:
     """Unhandled exceptions are logged and swallowed (Sentry captures via logging)."""
 
