@@ -20,8 +20,9 @@ def _contact(disposition: str | None = None) -> Contact:
 
 
 def _has_disposition_buttons(kb: InlineKeyboardMarkup) -> bool:
+    # obzvon-1: itog buttons now ASK for confirm (action="disp_ask") before apply.
     return any(
-        btn.callback_data is not None and "disposition" in btn.callback_data
+        btn.callback_data is not None and "disp_ask" in btn.callback_data
         for row in kb.inline_keyboard
         for btn in row
     )

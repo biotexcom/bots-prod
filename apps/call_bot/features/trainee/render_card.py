@@ -13,6 +13,7 @@ from aiogram.exceptions import TelegramNetworkError
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from apps.call_bot.features.trainee.call_state_view import (
+    pending_confirm_disposition,
     selected_disposition,
     show_call_after_disposition,
     show_call_after_result,
@@ -86,6 +87,16 @@ def format_card_text(
 
         # Non-system result, no disposition yet -> bold header + buttons
         if call_state.result not in SYSTEM_ERRORS:
+            pending = pending_confirm_disposition(call_state)
+            if pending is not None:
+                # Confirm card (obzvon-1 §4.6) — derived from the blob, so any
+                # re-render (duplicate webhook, /start, restart) redraws it.
+                return card_text, CardFlags(
+                    has_result=True,
+                    result_text=DispositionTemplates.confirm_question(pending),
+                    confirm_disposition=pending,
+                    show_back=False,
+                )
             is_answer = call_state.result == CallResult.ANSWER
             return card_text, CardFlags(
                 has_result=True,
@@ -140,6 +151,9 @@ def build_card_keyboard(
     webapp_url: str = "",
 ) -> InlineKeyboardMarkup:
     """Build inline keyboard for contact card based on flags."""
+    if flags.confirm_disposition is not None:
+        return _build_confirm_keyboard(contact_id, flags.confirm_disposition)
+
     if flags.show_disposition and flags.disposition_type:
         return build_disposition_keyboard(contact_id, flags.disposition_type)
 
@@ -224,7 +238,7 @@ def build_disposition_keyboard(
             InlineKeyboardButton(
                 text=text_fn(),
                 callback_data=TraineeAction(
-                    action="disposition",
+                    action="disp_ask",
                     contact_id=contact_id,
                     value=disp,
                 ).pack(),
@@ -234,6 +248,43 @@ def build_disposition_keyboard(
         for disp, text_fn in buttons
     ]
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def _build_confirm_keyboard(
+    contact_id: int,
+    disposition: Disposition,
+) -> InlineKeyboardMarkup:
+    """[✅ Да | 🗑 Да, в корзину] over [◀ Нет] — ✅ re-uses the apply action."""
+    yes_text = (
+        DispositionTemplates.btn_confirm_yes_trash()
+        if disposition in TRASH_DISPOSITIONS
+        else DispositionTemplates.btn_confirm_yes()
+    )
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=yes_text,
+                    callback_data=TraineeAction(
+                        action="disposition",
+                        contact_id=contact_id,
+                        value=disposition,
+                    ).pack(),
+                    style="primary",
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text=DispositionTemplates.btn_confirm_no(),
+                    callback_data=TraineeAction(
+                        action="disp_back",
+                        contact_id=contact_id,
+                    ).pack(),
+                    style="primary",
+                )
+            ],
+        ]
+    )
 
 
 async def _edit_message(

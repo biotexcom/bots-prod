@@ -100,10 +100,10 @@ class TestBuildDispositionKeyboard:
         # Each row has exactly 1 button
         for row in kb.inline_keyboard:
             assert len(row) == 1
-        # All buttons have disposition action in callback_data
+        # All buttons ASK for confirm (obzvon-1 §4.6), not apply directly
         for row in kb.inline_keyboard:
             assert row[0].callback_data is not None
-            assert "disposition" in row[0].callback_data
+            assert "disp_ask" in row[0].callback_data
 
     def test_build_disposition_keyboard_not_reached(self) -> None:
         """obzvon-1 §4.3: not-reached type -> exactly 4 buttons, merged order."""
@@ -142,7 +142,7 @@ class TestBuildCardKeyboardDisposition:
         assert len(kb.inline_keyboard) == 6
         for row in kb.inline_keyboard:
             assert row[0].callback_data is not None
-            assert "disposition" in row[0].callback_data
+            assert "disp_ask" in row[0].callback_data
 
 
 # --- is_processed with disposition ---
@@ -195,3 +195,84 @@ class TestDispositionTexts:
     def test_blocked_says_nomer(self) -> None:
         text = DispositionTemplates.btn_blocked()
         assert "Номер" in text or "Raqam" in text
+
+
+class TestConfirmRender:
+    """obzvon-1 §4.6: pending set -> confirm card derived from the blob."""
+
+    def test_pending_renders_confirm_flags(self) -> None:
+        state = ContactState(
+            result=CallResult.NOANSWER, cause=16, pending_disposition="not_exists"
+        )
+        _, flags = format_card_text(_make_contact(), state, None)
+        assert flags.confirm_disposition is Disposition.NOT_EXISTS
+        assert flags.result_text == DispositionTemplates.confirm_question(
+            "not_exists"
+        )
+        assert flags.show_disposition is False
+        assert flags.show_back is False
+
+    def test_rerender_from_same_state_still_confirm(self) -> None:
+        """D4: a duplicate render from the same blob redraws the confirm."""
+        state = ContactState(
+            result=CallResult.NOANSWER, cause=16, pending_disposition="no_answer"
+        )
+        _, first = format_card_text(_make_contact(), state, None)
+        _, second = format_card_text(_make_contact(), state, None)
+        assert first.confirm_disposition == second.confirm_disposition
+
+    def test_corrupt_pending_falls_back_to_buttons(self) -> None:
+        state = ContactState(
+            result=CallResult.NOANSWER, cause=16, pending_disposition="garbage"
+        )
+        _, flags = format_card_text(_make_contact(), state, None)
+        assert flags.confirm_disposition is None
+        assert flags.show_disposition is True
+
+    def test_applied_disposition_wins_over_stale_pending(self) -> None:
+        state = ContactState(
+            result=CallResult.NOANSWER, cause=16, pending_disposition="no_answer"
+        )
+        _, flags = format_card_text(
+            _make_contact(), state, Disposition.NO_ANSWER
+        )
+        assert flags.confirm_disposition is None
+        assert flags.selected_disposition is not None
+
+    def test_system_error_ignores_pending(self) -> None:
+        state = ContactState(
+            result=CallResult.NOMONEY, cause=16, pending_disposition="no_answer"
+        )
+        _, flags = format_card_text(_make_contact(), state, None)
+        assert flags.confirm_disposition is None
+        assert flags.show_call is True
+
+
+class TestConfirmKeyboard:
+    def test_non_trash_yes_and_no(self) -> None:
+        flags = CardFlags(
+            has_result=True, confirm_disposition=Disposition.NO_ANSWER
+        )
+        kb = build_card_keyboard(42, flags)
+        assert len(kb.inline_keyboard) == 2
+        yes, no = kb.inline_keyboard[0][0], kb.inline_keyboard[1][0]
+        assert yes.text == DispositionTemplates.btn_confirm_yes()
+        assert yes.callback_data == "trainee:disposition:42:no_answer"
+        assert no.text == DispositionTemplates.btn_confirm_no()
+        assert no.callback_data == "trainee:disp_back:42:"
+
+    def test_trash_shows_trash_yes(self) -> None:
+        flags = CardFlags(
+            has_result=True, confirm_disposition=Disposition.NOT_EXISTS
+        )
+        kb = build_card_keyboard(42, flags)
+        yes = kb.inline_keyboard[0][0]
+        assert yes.text == DispositionTemplates.btn_confirm_yes_trash()
+        assert yes.callback_data == "trainee:disposition:42:not_exists"
+
+    def test_all_confirm_buttons_primary(self) -> None:
+        flags = CardFlags(
+            has_result=True, confirm_disposition=Disposition.NOT_EXISTS
+        )
+        kb = build_card_keyboard(42, flags)
+        assert all(b.style == "primary" for row in kb.inline_keyboard for b in row)

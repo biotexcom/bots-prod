@@ -71,3 +71,33 @@ class TestDispositionTemplates:
             )
         finally:
             _lang_var.reset(token)
+
+
+class TestConfirmTemplates:
+    def test_confirm_question_embeds_button_label(self) -> None:
+        text = DispositionTemplates.confirm_question("not_exists")
+        assert text == "<b>«🚫 Номер не существует»?</b>"
+
+    def test_confirm_question_uz(self) -> None:
+        token = _lang_var.set("uz")
+        try:
+            text = DispositionTemplates.confirm_question("no_answer")
+        finally:
+            _lang_var.reset(token)
+        assert text == "<b>«📵 Bog'lana olmadi»?</b>"
+
+    @pytest.mark.parametrize(
+        ("method", "ru", "uz"),
+        [
+            ("btn_confirm_yes", "✅ Да", "✅ Ha"),
+            ("btn_confirm_yes_trash", "🗑 Да, в корзину", "🗑 Ha, savatga"),
+            ("btn_confirm_no", "◀ Нет", "◀ Yo'q"),
+        ],
+    )
+    def test_confirm_buttons_bilingual(self, method: str, ru: str, uz: str) -> None:
+        assert getattr(DispositionTemplates, method)() == ru
+        token = _lang_var.set("uz")
+        try:
+            assert getattr(DispositionTemplates, method)() == uz
+        finally:
+            _lang_var.reset(token)

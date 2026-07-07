@@ -76,6 +76,26 @@ class DispositionTemplates:
             uz="Nimadir xato ketdi, keyinroq urinib ko'ring. Menejerga xabar berildi.",
         )
 
+    # --- Confirm step (obzvon-1 §G) ---
+
+    @staticmethod
+    def confirm_question(disposition: str) -> str:
+        """Bold «label»? — label re-uses the itog button text (one source)."""
+        label = DispositionTemplates.selected_text(disposition)
+        return f"<b>«{label}»?</b>"
+
+    @staticmethod
+    def btn_confirm_yes() -> str:
+        return _t(ru="✅ Да", uz="✅ Ha")
+
+    @staticmethod
+    def btn_confirm_yes_trash() -> str:
+        return _t(ru="🗑 Да, в корзину", uz="🗑 Ha, savatga")
+
+    @staticmethod
+    def btn_confirm_no() -> str:
+        return _t(ru="◀ Нет", uz="◀ Yo'q")
+
     # --- Selected disposition display text ---
 
     @staticmethod

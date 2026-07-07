@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+from apps.call_bot.models.enums import Disposition
+
 
 @dataclass(frozen=True, slots=True)
 class CardFlags:
@@ -20,6 +22,7 @@ class CardFlags:
     disposition_type: Literal["answer", "not_reached"] | None = None
     selected_disposition: str | None = None
     show_edit: bool = False
+    confirm_disposition: Disposition | None = None
 
 
 @dataclass(frozen=True, slots=True)
