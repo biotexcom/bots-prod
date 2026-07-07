@@ -53,6 +53,33 @@ async def test_read_file_run_resolves_service_from_container(
     clear_registry()
 
 
+async def test_read_file_fires_reading_stage(
+    make_tool_context: Callable[..., ToolContext],
+) -> None:
+    # The optional on_stage hook lets the conduit paint a 👀 ladder icon while the
+    # vision read runs; a None hook (every non-lab caller) is a no-op.
+    import dataclasses
+
+    import libs.llm.mcp.tools.read_file as rf
+
+    clear_registry()
+    importlib.reload(rf)
+    tool = next(t for t in all_tools() if t.name == "read_file")
+
+    svc = AsyncMock()
+    svc.read.return_value = DocumentFacts(
+        doc_type="analysis_form", fields={}, parse_ok=True, raw="{}"
+    )
+    stages: list[str] = []
+    base = make_tool_context(role=None, surface=Surface.LAB_OPERATOR, file_id="F1")
+    ctx = dataclasses.replace(base, on_stage=stages.append)
+    ctx.container.get = AsyncMock(return_value=svc)
+
+    await tool.run({"prompt": "read it"}, ctx)
+    assert stages == ["reading"]
+    clear_registry()
+
+
 async def test_read_file_defaults_surface_to_document_reader_when_absent(
     make_tool_context: Callable[..., ToolContext],
 ) -> None:

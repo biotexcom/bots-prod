@@ -79,6 +79,11 @@ class ToolContext:
     # there and nowhere else, so a write tool called mid-dialog (before the
     # manager confirmed) refuses in CODE, not just in the brain's text rules.
     confirmed: bool = False
+    # Optional CODE-supplied progress seam (fix-2 §4.11A): a tool reports its
+    # stage ("reading" / "crosscheck") so the conduit orchestrator can paint the
+    # per-file reply ladder. None (every non-conduit caller) = no-op. Plain
+    # Callable — the registry stays project-import-free (monorepo boundary).
+    on_stage: Callable[[str], None] | None = None
 
 
 type ToolRun = Callable[[dict[str, Any], ToolContext], Awaitable[ToolResult]]

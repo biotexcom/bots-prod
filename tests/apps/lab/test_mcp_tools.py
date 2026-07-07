@@ -35,6 +35,49 @@ def test_record_schema_required_list_unchanged() -> None:
 
 
 @pytest.mark.asyncio
+async def test_record_analysis_fires_crosscheck_stage() -> None:
+    # record_analysis reports a 🧾 crosscheck stage before the write — the intake
+    # orchestrator paints the ladder from it.
+    import dataclasses
+
+    clear_registry()
+    import apps.lab.mcp_tools
+
+    importlib.reload(apps.lab.mcp_tools)
+    tool = next(t for t in all_tools() if t.name == "record_analysis")
+
+    svc = AsyncMock()
+    svc.record.return_value = {"verdict": "accepted", "filled": 1, "total": 11}
+    container = AsyncMock()
+    container.get.return_value = svc
+    stages: list[str] = []
+    ctx = dataclasses.replace(
+        ToolContext(
+            telegram_id=5,
+            role=None,
+            bot=AsyncMock(),
+            container=container,
+            surface=Surface.LAB_OPERATOR,
+        ),
+        on_stage=stages.append,
+    )
+    await tool.run(
+        {
+            "send_id": 1,
+            "file_id": "f1",
+            "name_match": True,
+            "is_form": True,
+            "in_panel": True,
+            "is_ultrasound": False,
+            "seen_description": "AMH",
+            "slots": [{"panel_item": "amh", "analysis_name": "AMH", "parameters": []}],
+        },
+        ctx,
+    )
+    assert stages == ["crosscheck"]
+
+
+@pytest.mark.asyncio
 async def test_record_analysis_calls_service_and_returns_verdict() -> None:
     clear_registry()
     import apps.lab.mcp_tools

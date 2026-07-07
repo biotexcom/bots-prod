@@ -41,6 +41,8 @@ _INPUT_SCHEMA: dict[str, Any] = {
 
 
 async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
+    if ctx.on_stage is not None:
+        ctx.on_stage("reading")  # 👀 ladder icon while vision reads (fix-2 §4.11A)
     # Resolve from the APP parent container — NEVER the closed REQUEST
     # sub-container (the MCP1 lesson; reuse §8).
     service = await ctx.container.get(DocumentReaderService)

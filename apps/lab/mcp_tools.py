@@ -188,6 +188,8 @@ def _decisions(raw_slots: Any) -> list[SlotDecision]:
 
 
 async def _run_record(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
+    if ctx.on_stage is not None:
+        ctx.on_stage("crosscheck")  # 🧾 ladder icon before the write (fix-2 §4.11A)
     inp = SlottingInput(
         file_id=str(args.get("file_id", "")),
         name_match=bool(args.get("name_match")),
