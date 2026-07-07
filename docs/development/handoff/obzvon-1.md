@@ -7,7 +7,7 @@
 
 ## Checklist
 - [x] Design · commit `f6140f9f`
-- [x] Plan · commit `<hash>`
+- [x] Plan · commit `892168ac`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
