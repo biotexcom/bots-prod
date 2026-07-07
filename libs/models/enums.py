@@ -125,6 +125,9 @@ class Disposition(StrEnum):
     NOT_TALKED = "not_talked"
     NO_AUDIO = "no_audio"
     NO_ANSWER = "no_answer"
+    # LEGACY (since 2026-07, obzvon-1): busy/phone_off/unavailable are no longer
+    # written from the UI after the «Не дозвонилась» merge. DO NOT DELETE — old
+    # DB rows/analytics carry them; assign_batch/STREAK still classify them.
     BUSY = "busy"
     PHONE_OFF = "phone_off"
     UNAVAILABLE = "unavailable"

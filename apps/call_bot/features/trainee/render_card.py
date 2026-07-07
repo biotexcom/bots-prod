@@ -199,11 +199,10 @@ _ANSWER_BUTTONS: list[tuple[Disposition, Callable[[], str]]] = [
     (Disposition.NO_AUDIO, DispositionTemplates.btn_no_audio),
 ]
 
+# obzvon-1 §4.3: 7→4 merge — busy/phone_off/unavailable are LEGACY (enum keeps
+# them for old rows + stale keyboards; see libs/models/enums.py).
 _NOT_REACHED_BUTTONS: list[tuple[Disposition, Callable[[], str]]] = [
     (Disposition.NO_ANSWER, DispositionTemplates.btn_no_answer),
-    (Disposition.BUSY, DispositionTemplates.btn_busy),
-    (Disposition.PHONE_OFF, DispositionTemplates.btn_phone_off),
-    (Disposition.UNAVAILABLE, DispositionTemplates.btn_unavailable),
     (Disposition.BLOCKED, DispositionTemplates.btn_blocked),
     (Disposition.NOT_EXISTS, DispositionTemplates.btn_not_exists),
     (Disposition.WRONG_NUMBER, DispositionTemplates.btn_wrong_number),

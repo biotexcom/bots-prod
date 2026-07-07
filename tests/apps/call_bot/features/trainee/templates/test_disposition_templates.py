@@ -40,6 +40,20 @@ class TestDispositionTemplates:
     def test_selected_text_unknown_returns_value(self) -> None:
         assert DispositionTemplates.selected_text("unknown_value") == "unknown_value"
 
+    def test_btn_no_answer_merged_label_ru(self) -> None:
+        token = _lang_var.set("ru")
+        try:
+            assert DispositionTemplates.btn_no_answer() == "📵 Не дозвонилась"
+        finally:
+            _lang_var.reset(token)
+
+    def test_btn_no_answer_merged_label_uz(self) -> None:
+        token = _lang_var.set("uz")
+        try:
+            assert DispositionTemplates.btn_no_answer() == "📵 Bog'lana olmadi"
+        finally:
+            _lang_var.reset(token)
+
     def test_pipeline_error_ru(self) -> None:
         token = _lang_var.set("ru")
         try:

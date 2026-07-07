@@ -40,7 +40,7 @@ class DispositionTemplates:
 
     @staticmethod
     def btn_no_answer() -> str:
-        return _t(ru="🔔 Гудки, не берёт", uz="🔔 Javob bermayapti")
+        return _t(ru="📵 Не дозвонилась", uz="📵 Bog'lana olmadi")
 
     @staticmethod
     def btn_busy() -> str:

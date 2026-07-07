@@ -11,7 +11,13 @@ from apps.call_bot.features.trainee.render_card import (
 from apps.call_bot.features.trainee.templates import DispositionTemplates
 from apps.call_bot.models.call_state import ContactState
 from apps.call_bot.models.contact import Contact
-from apps.call_bot.models.enums import CallError, CallResult, Disposition
+from apps.call_bot.models.enums import (
+    NOT_REACHED_DISPOSITIONS,
+    STREAK_DISPOSITIONS,
+    CallError,
+    CallResult,
+    Disposition,
+)
 from apps.call_bot.models.render_flags import CardFlags
 
 _NOW = datetime.now(tz=UTC)
@@ -100,13 +106,23 @@ class TestBuildDispositionKeyboard:
             assert "disposition" in row[0].callback_data
 
     def test_build_disposition_keyboard_not_reached(self) -> None:
-        """Not-reached type -> 7 buttons (one per row)."""
+        """obzvon-1 §4.3: not-reached type -> exactly 4 buttons, merged order."""
         kb = build_disposition_keyboard(42, "not_reached")
-        assert len(kb.inline_keyboard) == 7
-        for row in kb.inline_keyboard:
-            assert len(row) == 1
-            assert row[0].callback_data is not None
-            assert "disposition" in row[0].callback_data
+        assert len(kb.inline_keyboard) == 4
+        values = [
+            row[0].callback_data.split(":")[-1] for row in kb.inline_keyboard
+        ]
+        assert values == ["no_answer", "blocked", "not_exists", "wrong_number"]
+
+    def test_legacy_dispositions_survive_in_enum(self) -> None:
+        """LEGACY busy/phone_off/unavailable stay readable (old rows, stale kb)."""
+        for legacy in (
+            Disposition.BUSY,
+            Disposition.PHONE_OFF,
+            Disposition.UNAVAILABLE,
+        ):
+            assert legacy in NOT_REACHED_DISPOSITIONS
+            assert legacy in STREAK_DISPOSITIONS
 
 
 # --- build_card_keyboard with disposition ---
