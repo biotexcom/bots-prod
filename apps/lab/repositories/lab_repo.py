@@ -46,7 +46,7 @@ class QueueRow:
     file_id: str
     file_kind: Literal["photo", "document", "video"]
     thread_id: int
-    reply_message_id: int
+    reply_message_id: int | None  # NULL until the placeholder posts (fix-1 D)
     attempts: int
     category: Literal["transient", "credit_limit"]
 
@@ -293,15 +293,19 @@ class LabRepository:
         file_id: str,
         file_kind: str,
         thread_id: int,
-        reply_message_id: int,
+        reply_message_id: int | None,
         category: str,
+        next_attempt_at: datetime | None = None,
     ) -> int:
-        """Park a file for retry (Claude down). Returns the queue row id."""
+        """Insert the file's queue-journal row (fix-1 Change D: created BEFORE
+        the placeholder, due in JOURNAL_GRACE_S — a crash anywhere later means
+        the poller finds the file). Returns the queue row id."""
         queue_id: int = await self._pool.fetchval(
             """
             INSERT INTO call_bot.lab_intake_queue
-                (send_id, file_id, file_kind, thread_id, reply_message_id, category)
-            VALUES ($1, $2, $3, $4, $5, $6)
+                (send_id, file_id, file_kind, thread_id, reply_message_id,
+                 category, next_attempt_at)
+            VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, now()))
             RETURNING id
             """,
             send_id,
@@ -310,8 +314,30 @@ class LabRepository:
             thread_id,
             reply_message_id,
             category,
+            next_attempt_at,
         )
         return queue_id
+
+    async def set_queue_reply(self, queue_id: int, reply_message_id: int) -> None:
+        """Fill the reply anchor once the placeholder message id is known."""
+        await self._pool.execute(
+            "UPDATE call_bot.lab_intake_queue SET reply_message_id=$2 WHERE id=$1",
+            queue_id,
+            reply_message_id,
+        )
+
+    async def redue(
+        self, queue_id: int, *, next_attempt_at: datetime, category: str
+    ) -> None:
+        """Re-arm the existing journal row after a failed attempt-0 run — the
+        journal never gets a second row for the same file (fix-1 Change D)."""
+        await self._pool.execute(
+            "UPDATE call_bot.lab_intake_queue "
+            "SET next_attempt_at=$2, category=$3 WHERE id=$1",
+            queue_id,
+            next_attempt_at,
+            category,
+        )
 
     async def claim_due(self, *, now: datetime, limit: int = 5) -> list[QueueRow]:
         """Due queued rows, skipping rows another poller already holds."""

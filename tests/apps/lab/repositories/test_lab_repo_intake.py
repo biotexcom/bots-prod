@@ -1,5 +1,7 @@
 """LabRepository LAB2 intake — snapshot write/read, by_thread, queue CRUD (real PG)."""
 
+from datetime import timedelta
+
 import asyncpg
 import pytest
 
@@ -84,3 +86,79 @@ async def test_mark_done_removes_row_from_due(
     await repo.mark_done(qid)
     rows = await repo.claim_due(now=now_tashkent(), limit=5)
     assert qid not in {r.id for r in rows}
+
+
+async def test_enqueue_accepts_null_reply_and_future_due(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    repo = LabRepository(db_pool)
+    sid = await repo.create_send(
+        lab_id=7, program=LabProgram.DONOR, passport_file_id="p"
+    )
+    due = now_tashkent() + timedelta(seconds=300)
+    qid = await repo.enqueue(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        thread_id=10,
+        reply_message_id=None,
+        category="transient",
+        next_attempt_at=due,
+    )
+    # not due yet
+    assert qid not in {r.id for r in await repo.claim_due(now=now_tashkent())}
+    rows = await repo.claim_due(now=due + timedelta(seconds=1))
+    row = next(r for r in rows if r.id == qid)
+    assert row.reply_message_id is None
+
+
+async def test_set_queue_reply_fills_the_anchor(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    repo = LabRepository(db_pool)
+    sid = await repo.create_send(
+        lab_id=7, program=LabProgram.DONOR, passport_file_id="p"
+    )
+    due = now_tashkent() + timedelta(seconds=300)
+    qid = await repo.enqueue(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        thread_id=10,
+        reply_message_id=None,
+        category="transient",
+        next_attempt_at=due,
+    )
+    await repo.set_queue_reply(qid, 555)
+    row = next(
+        r
+        for r in await repo.claim_due(now=due + timedelta(seconds=1))
+        if r.id == qid
+    )
+    assert row.reply_message_id == 555
+
+
+async def test_redue_moves_due_and_category(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    repo = LabRepository(db_pool)
+    sid = await repo.create_send(
+        lab_id=7, program=LabProgram.DONOR, passport_file_id="p"
+    )
+    qid = await repo.enqueue(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        thread_id=10,
+        reply_message_id=None,
+        category="transient",
+    )
+    later = now_tashkent() + timedelta(seconds=3600)
+    await repo.redue(qid, next_attempt_at=later, category="credit_limit")
+    assert qid not in {r.id for r in await repo.claim_due(now=now_tashkent())}
+    row = next(
+        r
+        for r in await repo.claim_due(now=later + timedelta(seconds=1))
+        if r.id == qid
+    )
+    assert row.category == "credit_limit"
