@@ -214,6 +214,22 @@ async def test_intake_file_success_edits_reply_and_header(
     assert any("🟢" in text for text in edits)
 
 
+async def test_sync_card_edits_both_captions_with_keyboards(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # _sync_card repaints BOTH the pinned topic card and the board card, each
+    # caption edit carrying its keyboard (an edit without reply_markup would
+    # strip the buttons).
+    svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
+    await repo.set_board_message_id(send_id, 42)
+    await repo.set_header_message_id(send_id, 99)
+    snap = await repo.read_snapshot(send_id)
+    await svc._sync_card(send_id, group_id=-100, snapshot=snap)
+    calls = svc._bot.edit_message_caption.await_args_list
+    assert len(calls) == 2  # pinned card + board card
+    assert all(c.kwargs.get("reply_markup") is not None for c in calls)
+
+
 def _decision(item: str) -> SlottingInput:
     return SlottingInput(
         file_id=item,

@@ -55,6 +55,7 @@ async def test_first_open_posts_and_pins_passport(
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=None
     )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, "X")
     repo.has_event.return_value = False  # no prior topic_created → first create
     bot = AsyncMock(spec=Bot)
     bot.send_photo.return_value = MagicMock(message_id=70)
@@ -65,8 +66,12 @@ async def test_first_open_posts_and_pins_passport(
     thread = await svc.open_topic(5, operator_id=111)
 
     assert thread == 88
+    # the pinned anchor IS the unified card: photo + card caption + keyboard
     bot.send_photo.assert_awaited_once()
+    assert bot.send_photo.call_args.kwargs["reply_markup"] is not None
+    assert "⬜" in bot.send_photo.call_args.kwargs["caption"]  # expanded panel
     bot.pin_chat_message.assert_awaited_once()
+    repo.set_header_message_id.assert_awaited_once_with(5, 70)
     repo.set_topic_thread.assert_awaited_once_with(
         5, 88, restored=False, created_by=111
     )
@@ -95,13 +100,20 @@ async def test_open_existing_live_topic_does_not_repost(
 async def test_open_after_sweep_rebuilds_and_marks_restored(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
+    # A rebuild restores the card in the CURRENT state (marks from the snapshot)
+    # and re-pins — no separate passport-files replay (the card IS the anchor).
     repo = AsyncMock(spec=LabRepository)
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=None
     )
+    snap = build_initial_snapshot(LabProgram.SURROGATE, "X")
+    snap = snap.model_copy(
+        update={"slots": [snap.slots[0].model_copy(update={"filled": True}), *snap.slots[1:]]}
+    )
+    repo.read_snapshot.return_value = snap
     repo.has_event.return_value = True  # prior topic_created exists → rebuild
-    repo.passport_files.return_value = []
     bot = AsyncMock(spec=Bot)
+    bot.send_photo.return_value = MagicMock(message_id=71)
     topics = AsyncMock(spec=TopicService)
     topics.ensure_personal_topic.return_value = 99
 
@@ -109,8 +121,10 @@ async def test_open_after_sweep_rebuilds_and_marks_restored(
     thread = await svc.open_topic(5, operator_id=111)
 
     assert thread == 99
-    topics.rebuild_from_files.assert_awaited_once()
-    bot.send_photo.assert_not_awaited()
+    bot.send_photo.assert_awaited_once()
+    assert "✅" in bot.send_photo.call_args.kwargs["caption"]  # current marks kept
+    bot.pin_chat_message.assert_awaited_once()
+    repo.set_header_message_id.assert_awaited_once_with(5, 71)
     repo.set_topic_thread.assert_awaited_once_with(5, 99, restored=True, created_by=111)
 
 
@@ -132,3 +146,21 @@ async def test_toggle_list_reveals_panel_item(
 
     cap, _kb = await svc.toggle_list(5, show=True)
     assert "⬜" in cap  # a checklist item appeared
+
+
+async def test_toggle_topic_card_has_topic_scope_and_no_mavzu(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
+
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="arrived", program=LabProgram.DONOR
+    )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.DONOR, None)
+    svc = _service(registry, repo, AsyncMock(), AsyncMock())
+
+    cap, kb = await svc.toggle_topic_card(5, show=True)
+    assert "⬜" in cap
+    (toggle,) = kb.inline_keyboard[0]  # single-button row — no Mavzu in a topic
+    assert LabCardCb.unpack(toggle.callback_data).act is LabCardAction.TOPIC_LIST_HIDE

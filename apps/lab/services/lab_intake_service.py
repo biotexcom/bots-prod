@@ -30,12 +30,9 @@ from aiogram.exceptions import (
 from structlog.contextvars import bound_contextvars
 
 from apps.lab.config import LabConfig
-from apps.lab.features.board.intake_render import (
-    HeaderAnimator,
-    file_reply,
-    header_caption,
-)
-from apps.lab.features.board.render import force_uz
+from apps.lab.features.board.intake_render import card_caption, file_reply
+from apps.lab.features.board.render import card_keyboard, force_uz
+from apps.lab.features.board.render import jump_link as _jump_link
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabEventType
 from apps.lab.models.snapshot import deviations as snapshot_deviations
@@ -75,7 +72,6 @@ JOURNAL_GRACE_S = 300
 
 class LabIntakeService:
     __slots__ = (
-        "_animator",
         "_bot",
         "_capture",
         "_container",
@@ -110,8 +106,6 @@ class LabIntakeService:
         self._sink = sink
         # 1d §9А(в): lab_source = the registry lab name (CODE-supplied).
         self._registry = registry or {}
-        # All lab-group I/O rides the flood-aware sender (design §4.1).
-        self._animator = HeaderAnimator(sender)
 
     async def record(
         self,
@@ -278,7 +272,6 @@ class LabIntakeService:
         scratch = _scratch_path(file_id)
         local_file: Path | None = None
         reply_id = reply_message_id
-        header_id: int | None = None
         queue_id: int | None = None
         with bound_contextvars(flow_run_id=str(uuid4()), lab_send_id=send_id):
             logger.info("lab_intake_started", file_kind=file_kind, attempt=attempt)
@@ -355,22 +348,12 @@ class LabIntakeService:
                 )
                 if queue_id is not None:
                     await self._repo.set_queue_reply(queue_id, reply_id)
-                # 5. HEADER + ANIMATOR + OPERATOR.
-                snapshot = await self._repo.read_snapshot(send_id)
-                header_id = await self._ensure_header(
-                    send_id, group_id, thread_id, snapshot
-                )
-                if header_id is not None:
-                    self._animator.start(
-                        send_id,
-                        group_id=group_id,
-                        message_id=header_id,
-                        base_text=header_caption(await self._send(send_id), snapshot),
-                    )
+                # 5. OPERATOR. No header post / no animation (design §4.11B): the
+                # pinned unified card (created at topic-open) is the aggregate view;
+                # the per-file reply ladder carries all in-flight signal.
                 error_text = await self._run_operator(
                     send_id, file_kind, operator_id, file_id=file_id
                 )
-                self._animator.stop(send_id)
                 snapshot = await self._repo.read_snapshot(send_id)
                 trail = _last_trail(snapshot, file_id)
                 if trail is not None:
@@ -382,9 +365,7 @@ class LabIntakeService:
                             reply_id,
                             file_reply(trail.verdict, trail.seen_description),
                         )
-                        await self._sync_header(
-                            send_id, group_id, header_id, snapshot
-                        )
+                        await self._sync_card(send_id, group_id, snapshot)
                     except Exception:
                         # A recorded file is NEVER parked (#11): a RENDER failure is
                         # loud, not queued — and it must not skip the completeness
@@ -450,7 +431,6 @@ class LabIntakeService:
                 )
                 return False
             finally:
-                self._animator.stop(send_id)
                 _best_effort_unlink(scratch)
                 if local_file is not None:
                     # The shared-volume copy the local Bot API server wrote (video,
@@ -485,9 +465,7 @@ class LabIntakeService:
                 reply_id,
                 uploading_text=file_reply(trail.verdict, trail.seen_description),
             )
-            await self._sync_header(
-                send_id, group_id, snapshot.header_message_id, snapshot
-            )
+            await self._sync_card(send_id, group_id, snapshot)
             if is_complete(snapshot) and not snapshot.collected:
                 await self.final_check(
                     send_id, group_id=group_id, operator_id=operator_id
@@ -506,9 +484,7 @@ class LabIntakeService:
             return
         snapshot = await self._repo.read_snapshot(send_id)
         if snapshot.collected:
-            await self._sync_header(
-                send_id, group_id, snapshot.header_message_id, snapshot
-            )
+            await self._sync_card(send_id, group_id, snapshot)
             logger.info("lab_collected_confirmed", send_id=send_id)
 
     # ------------------------------------------------------------------ #
@@ -538,24 +514,6 @@ class LabIntakeService:
             text=uploading_text,
             parse_mode=None,
         )
-        return msg.message_id
-
-    async def _ensure_header(
-        self, send_id: int, group_id: int, thread_id: int, snapshot: LabSnapshot
-    ) -> int | None:
-        if snapshot.header_message_id is not None:
-            return snapshot.header_message_id
-        try:
-            msg = await self._sender.send_message(
-                chat_id=group_id,
-                message_thread_id=thread_id,
-                text=header_caption(await self._send(send_id), snapshot),
-                parse_mode=None,
-            )
-        except _EDIT_ERRORS as exc:
-            logger.warning("lab_header_post_failed", error=exc.message)
-            return None
-        await self._repo.set_header_message_id(send_id, msg.message_id)
         return msg.message_id
 
     async def _run_operator(
@@ -674,24 +632,47 @@ class LabIntakeService:
         else:
             logger.warning("lab_intake_error_throttled", category=category)
 
-    async def _sync_header(
-        self,
-        send_id: int,
-        group_id: int,
-        header_id: int | None,
-        snapshot: LabSnapshot,
+    async def _sync_card(
+        self, send_id: int, group_id: int, snapshot: LabSnapshot
     ) -> None:
+        """Repaint BOTH checklist cards from the snapshot: the pinned topic card
+        (expanded) and the board card (collapsed), each WITH its keyboard — a
+        caption edit that omits reply_markup would strip the buttons."""
         send = await self._send(send_id)
         force_uz()
-        caption = header_caption(send, snapshot)
-        if header_id is not None:
-            await self._edit(group_id, header_id, caption)
+        if snapshot.header_message_id is not None:
+            with contextlib.suppress(*_EDIT_ERRORS):
+                await self._sender.edit_message_caption(
+                    group_id,
+                    snapshot.header_message_id,
+                    card_caption(send, snapshot, expanded=True),
+                    reply_markup=card_keyboard(
+                        send,
+                        place="topic",
+                        expanded=True,
+                        collected=snapshot.collected,
+                        jump_url=None,
+                    ),
+                    parse_mode=None,
+                )
         if send.board_message_id is not None:
+            jump_url = (
+                _jump_link(group_id, send.topic_thread_id)
+                if send.topic_thread_id is not None
+                else None
+            )
             with contextlib.suppress(*_EDIT_ERRORS):
                 await self._sender.edit_message_caption(
                     group_id,
                     send.board_message_id,
-                    caption,
+                    card_caption(send, snapshot, expanded=False),
+                    reply_markup=card_keyboard(
+                        send,
+                        place="board",
+                        expanded=False,
+                        collected=snapshot.collected,
+                        jump_url=jump_url,
+                    ),
                     parse_mode=None,
                 )
 

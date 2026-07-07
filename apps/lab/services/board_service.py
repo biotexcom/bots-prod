@@ -8,7 +8,6 @@ run hard-UZ.
 
 from __future__ import annotations
 
-from dataclasses import replace
 from uuid import uuid4
 
 import structlog
@@ -18,7 +17,6 @@ from structlog.contextvars import bound_contextvars
 from apps.lab.config import LabConfig
 from apps.lab.features.board.intake_render import card_caption
 from apps.lab.features.board.render import (
-    base_caption,
     card_keyboard,
     force_uz,
     topic_title,
@@ -115,13 +113,19 @@ class BoardService:
         return thread_id
 
     async def open_topic(self, send_id: int, *, operator_id: int) -> int:
-        """Ensure the personal topic exists (create / rebuild) and return its id."""
+        """Ensure the personal topic exists (create / rebuild) and return its id.
+
+        The pinned unified card IS the topic anchor (fix-2 §4.11B): both first
+        create AND a post-sweep rebuild post the passport photo with the current
+        checklist-card caption + keyboard, pin it, and persist its id as the
+        `header_message_id` the intake sync edits."""
         with bound_contextvars(flow_run_id=str(uuid4())):
             logger.info("lab_topic_opened_started", send_id=send_id)
             prior = await self._repo.has_event(send_id, LabEventType.TOPIC_CREATED)
             send = await self._repo.get(send_id)
             assert send is not None
             cfg = self._registry[send.lab_id]
+            snapshot = await self._repo.read_snapshot(send_id)
             force_uz()
             thread_id = await self._topics.ensure_personal_topic(
                 group_id=cfg.group_id, key=f"send:{send_id}", name=topic_title(send)
@@ -134,29 +138,34 @@ class BoardService:
                 )
                 return thread_id
 
-            if prior:
-                # Rebuild 1:1 from file_id (Telegram/Redis lost the topic via a sweep).
-                files = [
-                    replace(f, caption=base_caption(send))
-                    for f in await self._repo.passport_files(send_id)
-                ]
-                await self._topics.rebuild_from_files(
-                    group_id=cfg.group_id, thread_id=thread_id, files=files
-                )
-            else:
-                # First create — post + pin the passport as the topic anchor.
-                msg = await self._sender.send_photo(
-                    cfg.group_id,
-                    send.passport_file_id,
-                    message_thread_id=thread_id,
-                    caption=base_caption(send),
-                    parse_mode=None,
-                )
-                await self._sender.pin_chat_message(
-                    cfg.group_id, msg.message_id, disable_notification=True
-                )
+            # Create OR rebuild: the card rebuilds 1:1 from state (no separate
+            # passport-files replay — the card IS the one anchor message).
+            msg = await self._sender.send_photo(
+                cfg.group_id,
+                send.passport_file_id,
+                message_thread_id=thread_id,
+                caption=card_caption(send, snapshot, expanded=True),
+                reply_markup=card_keyboard(
+                    send,
+                    place="topic",
+                    expanded=True,
+                    collected=snapshot.collected,
+                    jump_url=None,
+                ),
+                parse_mode=None,
+            )
+            await self._sender.pin_chat_message(
+                cfg.group_id, msg.message_id, disable_notification=True
+            )
+            await self._repo.set_header_message_id(send_id, msg.message_id)
             await self._repo.set_topic_thread(
                 send_id, thread_id, restored=prior, created_by=operator_id
+            )
+            logger.info(
+                "lab_topic_card_pinned",
+                send_id=send_id,
+                message_id=msg.message_id,
+                rebuilt=prior,
             )
             logger.info(
                 "lab_topic_opened_completed",
@@ -167,6 +176,26 @@ class BoardService:
 
     def jump_link(self, group_id: int, thread_id: int) -> str:
         return _jump_link(group_id, thread_id)
+
+    async def toggle_topic_card(
+        self, send_id: int, *, show: bool
+    ) -> tuple[str, InlineKeyboardMarkup]:
+        """Recompute the pinned TOPIC card caption + keyboard (its own toggle
+        scope — never a Mavzu button)."""
+        send = await self._repo.get(send_id)
+        assert send is not None
+        snapshot = await self._repo.read_snapshot(send_id)
+        force_uz()
+        return (
+            card_caption(send, snapshot, expanded=show),
+            card_keyboard(
+                send,
+                place="topic",
+                expanded=show,
+                collected=snapshot.collected,
+                jump_url=None,
+            ),
+        )
 
     async def toggle_list(
         self, send_id: int, *, show: bool

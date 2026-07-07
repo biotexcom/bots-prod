@@ -97,6 +97,26 @@ def create_board_router() -> Router:
         )
         await _edit_card(sender, callback, cap, kb)
 
+    @router.callback_query(
+        LabCardCb.filter(
+            F.act.in_(
+                {LabCardAction.TOPIC_LIST_SHOW, LabCardAction.TOPIC_LIST_HIDE}
+            )
+        )
+    )
+    @inject
+    async def on_topic_list_toggle(
+        callback: CallbackQuery,
+        board: FromDishka[BoardService],
+        sender: FromDishka[GroupSender],
+    ) -> None:
+        # The pinned TOPIC card's [📋] toggle — edits the pinned card in place.
+        data = LabCardCb.unpack(_data(callback))
+        cap, kb = await board.toggle_topic_card(
+            data.sid, show=data.act == LabCardAction.TOPIC_LIST_SHOW
+        )
+        await _edit_card(sender, callback, cap, kb)
+
     @router.callback_query(LabCardCb.filter(F.act == LabCardAction.ARRIVE))
     @inject
     async def on_arrive(

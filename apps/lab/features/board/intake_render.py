@@ -1,47 +1,29 @@
-"""Intake rendering (design §3): the per-file reply, the aggregate N/M header,
-and a best-effort walking-dots animator for the actively-collecting topic.
+"""Intake rendering (design §3, fix-2 §4.11B): the per-file reply ladder and the
+ONE unified checklist card (board + pinned topic share `card_caption`).
 
 Hard-UZ: every entrypoint relies on the caller having set `force_uz()` (the lab
-group renders Uzbek for everyone). The DB snapshot is the source of truth — the
-animator is purely cosmetic, never raises into the orchestration, and is normally
-ended by an explicit `stop()`.
+group renders Uzbek for everyone). The DB snapshot is the source of truth. There
+is NO in-group animation (owner #10.2a) — the reply ladder carries all in-flight
+signal; the card edits only on events (a ✅ lighting up, status change).
 """
 
 from __future__ import annotations
 
-import asyncio
 from typing import TYPE_CHECKING
-
-import structlog
-from aiogram.exceptions import (
-    TelegramAPIError,
-    TelegramBadRequest,
-    TelegramNotFound,
-)
 
 from apps.lab.features.board.panels import panel_items
 from apps.lab.features.board.render import base_caption, force_uz, program_emoji
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabSendStatus
-from libs.templates.waiting_phrases import with_dots
 
 if TYPE_CHECKING:
     from apps.lab.models.send import LabSend
     from apps.lab.models.snapshot import LabSnapshot
-    from libs.telegram.group_sender import GroupSender
 
 # Caption limit is 1024 UTF-16 code units after entity parsing (design §4.11C);
 # 50 units of headroom against a long note / future panel growth. Measured
 # worst case (SURROGATE_DONOR, all ✅, realistic note) = 831.
 CAPTION_BUDGET = 1024 - 50
-
-logger = structlog.get_logger(__name__)
-
-# The animator rides the paced GroupSender: TelegramRetryAfter is absorbed by the
-# sender (never reaches here), so only BadRequest/NotFound are the transient
-# continue-catch. Its ticks coalesce per message id (fix-2 deletes the animator).
-_TG_EDIT_ERRORS = (TelegramBadRequest, TelegramNotFound)
-_ANIM_INTERVAL = 1.5
 
 
 def file_reply(verdict: FileVerdict, seen_description: str) -> str:
@@ -124,57 +106,3 @@ def card_caption(send: LabSend, snapshot: LabSnapshot, *, expanded: bool) -> str
     )
     degraded = BoardTemplates.collected_short(filled)
     return f"{degraded}\n{missing}" if missing else degraded
-
-
-class HeaderAnimator:
-    """ONE walking-dots task per actively-collecting topic (design §3). Process-
-    local — a post-restart cache miss is acceptable (the snapshot is the truth, a
-    static header self-heals on the next counter change). Best-effort: transient
-    edit errors are swallowed and the loop keeps retrying until `stop()`; an
-    unexpected API error logs a warning and ends the task. NEVER raises into the
-    orchestration."""
-
-    __slots__ = ("_sender", "_tasks")
-
-    def __init__(self, sender: GroupSender) -> None:
-        self._sender = sender
-        self._tasks: dict[int, asyncio.Task[None]] = {}
-
-    def start(
-        self,
-        send_id: int,
-        *,
-        group_id: int,
-        message_id: int,
-        base_text: str,
-    ) -> None:
-        self.stop(send_id)
-        task = asyncio.create_task(
-            self._loop(group_id, message_id, base_text),
-            name=f"lab-hdr-anim-{send_id}",
-        )
-        self._tasks[send_id] = task
-        task.add_done_callback(lambda _t: self._tasks.pop(send_id, None))
-
-    def stop(self, send_id: int) -> None:
-        task = self._tasks.pop(send_id, None)
-        if task is not None and not task.done():
-            task.cancel()
-
-    async def _loop(self, group_id: int, message_id: int, base_text: str) -> None:
-        tick = 0
-        while True:
-            await asyncio.sleep(_ANIM_INTERVAL)
-            tick += 1
-            try:
-                await self._sender.edit_message_text(
-                    group_id,
-                    message_id,
-                    with_dots(base_text, tick),
-                    parse_mode=None,
-                )
-            except _TG_EDIT_ERRORS:
-                continue
-            except TelegramAPIError as exc:
-                logger.warning("lab_header_anim_failed", error=str(exc))
-                return

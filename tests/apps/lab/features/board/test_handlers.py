@@ -126,6 +126,36 @@ async def _seed_card(bot: MockTelegramBot, kb: InlineKeyboardMarkup) -> int:
     return msg.message_id
 
 
+async def test_topic_list_toggle_edits_pinned_card(
+    dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
+) -> None:
+    # Clicking the pinned TOPIC card's [📋] routes to toggle_topic_card and edits
+    # that card's caption in place (its own scope — never the board card).
+    _lang_var.set("uz")
+    send = make_lab_send(send_id=5, lab_id=7, status="arrived", program=LabProgram.DONOR)
+    topic_kb = card_keyboard(
+        send, place="topic", expanded=False, collected=False, jump_url=None
+    )
+    expanded_kb = card_keyboard(
+        send, place="topic", expanded=True, collected=False, jump_url=None
+    )
+    holder.board.toggle_topic_card.return_value = ("🤰 · card\n\n⬜ AMG", expanded_kb)
+    async with MockTelegramBot(
+        dp,
+        user_id=OPERATOR,
+        chat_id=GROUP_ID,
+        chat_type="supergroup",
+        message_thread_id=99,
+    ) as bot:
+        await _seed_card(bot, topic_kb)
+        await bot.click_button_by_text("📋 Ro'yxat")
+        holder.board.toggle_topic_card.assert_awaited_once_with(5, show=True)
+        last = bot.get_last_bot_message()
+        assert last is not None and last.reply_markup is not None
+        texts = [b["text"] for row in last.reply_markup["inline_keyboard"] for b in row]
+        assert texts == ["📋 Yashirish"]  # flipped to the hide (expanded) button
+
+
 async def test_arrive_shows_confirm_row(
     dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
 ) -> None:
