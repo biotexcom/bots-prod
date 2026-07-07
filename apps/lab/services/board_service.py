@@ -177,6 +177,41 @@ class BoardService:
     def jump_link(self, group_id: int, thread_id: int) -> str:
         return _jump_link(group_id, thread_id)
 
+    async def refresh_board_keyboard(self, send_id: int) -> None:
+        """Repaint the board card's keyboard from current state — the Mavzu button
+        flips 🟢↔🔵 as the topic is (re)created or swept (design §4.10). Markup-only
+        edit (the caption is unchanged)."""
+        send = await self._repo.get(send_id)
+        if send is None:
+            return
+        cfg = self._registry.get(send.lab_id)
+        if cfg is None or send.board_message_id is None:
+            logger.warning("lab_board_card_missing_id", send_id=send_id)
+            return
+        force_uz()
+        snapshot = await self._repo.read_snapshot(send_id)
+        jump_url = (
+            _jump_link(cfg.group_id, send.topic_thread_id)
+            if send.topic_thread_id is not None
+            else None
+        )
+        has_topic = send.status is LabSendStatus.NO_SHOW and await self._repo.has_event(
+            send_id, LabEventType.TOPIC_CREATED
+        )
+        await self._sender.edit_message_reply_markup(
+            cfg.group_id,
+            send.board_message_id,
+            card_keyboard(
+                send,
+                place="board",
+                expanded=False,
+                collected=snapshot.collected,
+                jump_url=jump_url,
+                has_topic=has_topic,
+            ),
+        )
+        logger.info("lab_board_keyboard_repainted", send_id=send_id)
+
     async def toggle_topic_card(
         self, send_id: int, *, show: bool
     ) -> tuple[str, InlineKeyboardMarkup]:

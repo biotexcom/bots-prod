@@ -133,6 +133,29 @@ def test_jump_link(registry: dict[int, LabConfig]) -> None:
     assert svc.jump_link(GROUP_ID, 55) == "https://t.me/c/1234567890/55"
 
 
+async def test_refresh_board_keyboard_blue_after_sweep(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # After a sweep NULLs topic_thread_id, the repaint flips the Mavzu button to
+    # the 🔵 callback (no green URL to a deleted topic).
+    from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
+
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="arrived", board_message_id=42,
+        topic_thread_id=None,
+    )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.DONOR, None)
+    repo.has_event.return_value = False
+    bot = AsyncMock(spec=Bot)
+    svc = _service(registry, repo, bot, AsyncMock())
+    await svc.refresh_board_keyboard(5)
+    kb = bot.edit_message_reply_markup.await_args.kwargs["reply_markup"]
+    mavzu = kb.inline_keyboard[0][1]
+    assert mavzu.url is None
+    assert LabCardCb.unpack(mavzu.callback_data).act is LabCardAction.TOPIC
+
+
 async def test_toggle_list_reveals_panel_item(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:

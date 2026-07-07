@@ -26,3 +26,12 @@ def test_file_unavailable_shows_both_languages_regardless_of_lang() -> None:
         TopicGroupTemplates.file_unavailable() == "⚠️ файл недоступен / fayl mavjud emas"
     )
     _lang_var.set("ru")
+
+
+def test_topic_opened_and_flood_wait_uz_branch() -> None:
+    _lang_var.set("uz")
+    assert TopicGroupTemplates.topic_opened() == "Mavzu ochildi"
+    assert "17" in TopicGroupTemplates.flood_wait(17)
+    _lang_var.set("ru")
+    assert TopicGroupTemplates.topic_opened() == "Топик открыт"
+    assert "17" in TopicGroupTemplates.flood_wait(17)

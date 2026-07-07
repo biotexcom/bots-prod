@@ -13,6 +13,7 @@ import pytest
 
 from apps.lab.models.enums import LabProgram
 from apps.lab.repositories.lab_repo import LabRepository
+from apps.lab.services.board_service import BoardService
 from apps.lab.services.send_service import SendService
 from libs.topics.topic_service import TopicService
 from tests.apps.lab.scenarios.conftest import GROUP_ID
@@ -80,15 +81,19 @@ async def test_topic_create_then_rebuild(
     assert "topic_created" in await _event_types(test_pool, sid)
 
     # simulate a sweep: delete the topic + NULL the DB thread + clear the cache
+    # + repaint the board card (🟢 → 🔵) exactly as scheduled_jobs does — so the
+    # Mavzu button becomes a clickable callback again (fix-2 §4.10).
     container = lab_e2e_bot._lab_container  # type: ignore[attr-defined]
     async with container() as rc:
         repo = await rc.get(LabRepository)
         topics = await rc.get(TopicService)
+        board = await rc.get(BoardService)
         send = await repo.get(sid)
         assert send is not None and send.topic_thread_id is not None
         await topics.delete_topic(group_id=GROUP_ID, thread_id=send.topic_thread_id)
         await topics.forget_thread(group_id=GROUP_ID, key=f"send:{sid}")
         await repo.mark_topic_swept(sid)
+        await board.refresh_board_keyboard(sid)
 
     # second 📂 → rebuild 1:1 by file_id → topic_restored
     await lab_e2e_bot.click_button_by_text("📂 Mavzu")

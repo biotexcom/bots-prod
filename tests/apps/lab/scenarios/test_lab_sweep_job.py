@@ -10,6 +10,8 @@ from dishka import Provider, Scope, make_async_container, provide
 from fakeredis.aioredis import FakeRedis
 from redis.asyncio import Redis
 
+from apps.lab.models.enums import LabProgram
+from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.potential.providers.lab_sink import LabSinkProvider
@@ -61,10 +63,12 @@ async def test_sweep_deletes_idle_writes_back_skips_fresh_and_noshow(
 ) -> None:
     repo = LabRepository(test_pool)
 
-    # idle 25h, arrived, with a live topic → swept
+    # idle 25h, arrived, with a live topic + a board card → swept + repainted
     idle = await repo.create_send(lab_id=LAB_ID, program="donor", passport_file_id="p1")
+    await repo.set_snapshot(idle, build_initial_snapshot(LabProgram.DONOR, None))
     await repo.mark_came(idle, created_by=1)
     await repo.set_topic_thread(idle, 55, restored=False, created_by=1)
+    await repo.set_board_message_id(idle, 42)
 
     # fresh (idle 1h) with a topic → untouched
     fresh = await repo.create_send(
@@ -126,6 +130,11 @@ async def test_sweep_deletes_idle_writes_back_skips_fresh_and_noshow(
     )
     swept = await repo.get(idle)
     assert swept is not None and swept.topic_thread_id is None
+    # fix-2 §4.10: the swept send's board card keyboard was repainted (🟢 → 🔵).
+    assert any(
+        c.kwargs.get("message_id") == 42
+        for c in bot.edit_message_reply_markup.await_args_list
+    )
     # fresh untouched; no-show never had its (excluded) topic touched
     fresh_send = await repo.get(fresh)
     assert fresh_send is not None and fresh_send.topic_thread_id == 56

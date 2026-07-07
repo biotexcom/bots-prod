@@ -9,6 +9,7 @@ import pytest_asyncio
 from aiogram import Dispatcher
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import InlineKeyboardMarkup
+from aiogram.utils.callback_answer import CallbackAnswerMiddleware
 from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.aiogram import (
     AiogramMiddlewareData,
@@ -95,6 +96,9 @@ def holder() -> MockHolder:
 @pytest_asyncio.fixture
 async def dp(holder: MockHolder) -> AsyncIterator[Dispatcher]:
     dp = Dispatcher(storage=MemoryStorage())
+    # @flags.callback_answer(pre=False) handlers need the middleware to inject
+    # `callback_answer` (production wires this in create_dp).
+    dp.callback_query.middleware(CallbackAnswerMiddleware(pre=True))
     dp.include_router(create_board_router())
     container = make_async_container(_MockProvider(holder), AiogramProvider())
     setup_dishka(container=container, router=dp, auto_inject=True)
@@ -238,12 +242,13 @@ async def test_list_toggle_calls_service(
     holder.board.toggle_list.assert_awaited_once_with(5, show=True)
 
 
-async def test_topic_posts_jump_link(
+async def test_topic_click_opens_repaints_and_toasts(
     dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
 ) -> None:
+    # 🔵 press: open_topic + refresh_board_keyboard, NO transient jump post
+    # (fix-2 §4.10 — the button IS the link).
     _send, kb = _board_kb(make_lab_send, status="arrived")
     holder.board.open_topic.return_value = 88
-    holder.board.jump_link.return_value = "https://t.me/c/1234567890/88"
     async with MockTelegramBot(
         dp,
         user_id=OPERATOR,
@@ -254,8 +259,32 @@ async def test_topic_posts_jump_link(
         await _seed_card(bot, kb)
         before = bot.get_message_count()
         await bot.click_button_by_text("📂 Mavzu")
-        assert bot.get_message_count() > before
+        assert bot.get_message_count() == before  # no transient post
     holder.board.open_topic.assert_awaited_once_with(5, operator_id=OPERATOR)
+    holder.board.refresh_board_keyboard.assert_awaited_once_with(5)
+
+
+async def test_topic_click_flood_toasts_retry_seconds(
+    dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
+) -> None:
+    from aiogram.exceptions import TelegramRetryAfter
+
+    _send, kb = _board_kb(make_lab_send, status="arrived")
+    holder.board.open_topic.side_effect = TelegramRetryAfter(
+        method=None,  # type: ignore[arg-type]
+        message="flood",
+        retry_after=17,
+    )
+    async with MockTelegramBot(
+        dp,
+        user_id=OPERATOR,
+        chat_id=GROUP_ID,
+        chat_type="supergroup",
+        message_thread_id=BOARD_TOPIC_ID,
+    ) as bot:
+        await _seed_card(bot, kb)
+        await bot.click_button_by_text("📂 Mavzu")
+    holder.board.refresh_board_keyboard.assert_not_awaited()  # open failed → no repaint
 
 
 async def test_premature_file_replies_not_arrived(

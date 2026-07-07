@@ -99,11 +99,12 @@ async def _run_lab_topic_sweep_once(app: FastAPI) -> None:
     through the `on_deleted` write-port so the next sweep cannot re-find it.
     Per-topic delete failures are isolated inside TopicService.sweep."""
     from apps.lab.repositories.lab_repo import LabRepository
+    from apps.lab.services.board_service import BoardService
     from apps.lab.services.topic_sweep_source import (
         LabOverdueTopicSource,
         send_id_from_key,
     )
-    from libs.topics.topic_service import TopicService
+    from libs.topics.topic_service import OverdueTopic, TopicService
 
     logger.info("lab_topic_sweep_started")
     container = app.state.dishka_container
@@ -111,12 +112,17 @@ async def _run_lab_topic_sweep_once(app: FastAPI) -> None:
     async with container() as request:
         topics = await request.get(TopicService)
         repo = await request.get(LabRepository)
+        board = await request.get(BoardService)
         source = await request.get(LabOverdueTopicSource)
-        deleted = await topics.sweep(
-            source,
-            now=now_tashkent(),
-            on_deleted=lambda item: repo.mark_topic_swept(send_id_from_key(item.key)),
-        )
+
+        async def on_deleted(item: OverdueTopic) -> None:
+            # NULL the thread AND repaint the board card 🟢 → 🔵 so a swept topic's
+            # green link never dangles (fix-2 §4.10).
+            sid = send_id_from_key(item.key)
+            await repo.mark_topic_swept(sid)
+            await board.refresh_board_keyboard(sid)
+
+        deleted = await topics.sweep(source, now=now_tashkent(), on_deleted=on_deleted)
     logger.info("lab_topic_sweep_completed", deleted=deleted)
 
 

@@ -22,3 +22,15 @@ class TopicGroupTemplates:
         # Posted by the system rebuild (no per-user lang context) → both
         # languages at once, unlike the per-actor guard hints above.
         return "⚠️ файл недоступен / fayl mavjud emas"
+
+    @staticmethod
+    def topic_opened() -> str:
+        # 📂 Mavzu toast after a (re)create — the button is already repainted 🟢.
+        return _t(ru="Топик открыт", uz="Mavzu ochildi")
+
+    @staticmethod
+    def flood_wait(seconds: int) -> str:
+        return _t(
+            ru=f"Слишком часто — попробуйте через {seconds} секунд",
+            uz=f"Juda tez-tez — {seconds} soniyadan keyin qayta urinib ko'ring",
+        )

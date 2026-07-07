@@ -13,18 +13,19 @@ from __future__ import annotations
 import asyncio
 
 import structlog
-from aiogram import F, Router
+from aiogram import F, Router, flags
 from aiogram.exceptions import (
     TelegramBadRequest,
     TelegramForbiddenError,
     TelegramNotFound,
+    TelegramRetryAfter,
 )
 from aiogram.types import (
     CallbackQuery,
-    InlineKeyboardButton,
     InlineKeyboardMarkup,
     Message,
 )
+from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import AsyncContainer
 from dishka.integrations.aiogram import FromDishka, inject
 
@@ -38,7 +39,7 @@ from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.send_service import SendService
 from libs.telegram.group_sender import GroupSender
-from libs.telegram.schedule_delete import schedule_delete
+from libs.templates.topic_group import TopicGroupTemplates
 
 logger = structlog.get_logger(__name__)
 
@@ -164,43 +165,27 @@ def create_board_router() -> Router:
         await send_svc.mark_no_show(data.sid, operator_id=callback.from_user.id)
 
     @router.callback_query(LabCardCb.filter(F.act == LabCardAction.TOPIC))
+    @flags.callback_answer(pre=False)
     @inject
     async def on_topic(
         callback: CallbackQuery,
+        callback_answer: CallbackAnswer,
         board: FromDishka[BoardService],
-        registry: FromDishka[dict[int, LabConfig]],
-        sender: FromDishka[GroupSender],
     ) -> None:
+        # 🔵 press: (re)create the topic, repaint the board card's Mavzu button to
+        # 🟢, and toast. No transient jump-post (fix-2 §4.10 — the button IS the
+        # link). A late/flooded press toasts «try in N s»; the sender normally
+        # absorbs 429s, so TelegramRetryAfter here is defensive.
         data = LabCardCb.unpack(_data(callback))
         assert callback.from_user is not None
-        thread = await board.open_topic(data.sid, operator_id=callback.from_user.id)
-        message = callback.message
-        if not isinstance(message, Message):
-            return
         force_uz()
-        link = board.jump_link(message.chat.id, thread)
-        # The jump-link toast lands in the BOARD topic where the card lives (not
-        # the personal `thread`); fix-2 replaces it with the green/blue button.
-        cfg = next(
-            (c for c in registry.values() if c.group_id == message.chat.id), None
-        )
-        board_thread = message.message_thread_id or (
-            cfg.board_topic_id if cfg is not None else None
-        )
-        if board_thread is None:
+        try:
+            await board.open_topic(data.sid, operator_id=callback.from_user.id)
+        except TelegramRetryAfter as e:
+            callback_answer.text = TopicGroupTemplates.flood_wait(e.retry_after)
             return
-        sent = await sender.send_message(
-            message.chat.id,
-            message_thread_id=board_thread,
-            text=BoardTemplates.topic_ready(),
-            reply_markup=InlineKeyboardMarkup(
-                inline_keyboard=[
-                    [InlineKeyboardButton(text=BoardTemplates.open_topic(), url=link)]
-                ]
-            ),
-        )
-        assert callback.bot is not None
-        schedule_delete(callback.bot, sent.chat.id, [sent.message_id])
+        await board.refresh_board_keyboard(data.sid)  # 🔵 → 🟢
+        callback_answer.text = TopicGroupTemplates.topic_opened()
 
     @router.message(F.photo | F.document | F.video)
     @inject
