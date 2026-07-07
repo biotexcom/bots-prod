@@ -8,7 +8,7 @@
 ## Checklist
 - [x] Design · commit `f6140f9f`
 - [x] Plan · commit `892168ac`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commits `579a5065`(T1) → `697c5f93`(T9) — full SHA list in «DEPLOY manifest»
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -33,23 +33,42 @@ comment. Absorbs & supersedes the deleted Phase 83.
   two different fixes (§F header, §A combo). (Owner asked twice — this was the confusing bit.)
 - **No migration in this phase.** Snooze/`other`/migration 021 belong to Обзвон-2.
 
-## SCOPE of next step (Execute)
-Implement the plan task-by-task (TDD, one task = one commit, `dev-execute`): T1 state-aware text
-(`contact_card.py`) → T2 `[P]` `_KNOWN_COMBOS` (`call_end.py`) → T3 7→4 + relabel + LEGACY comment
-(`render_card.py`, `templates/disposition.py`, `libs/models/enums.py` ⚠️) → T4 bold headers →
-T5 blob field + discipline (R1 `_mutate_fields` + R2 `_parse_disposition` extractions) → T6 confirm
-render/keyboard/templates + `disp_ask` emission → T7 `disp_ask`/`disp_back` handlers → T8 E2E +
-full per-project gate → T9 knowledge-sync (disposition.md, sip-cause-codes.md, redis-keys.md,
-call-disposition SKILL.md). Every task's commit step pins its exact `git add` file list — follow it
-verbatim (shared working tree).
+## SCOPE of next step (Post-work)
+Execute is COMPLETE — all 9 tasks shipped, one commit each (see «DEPLOY manifest»). Post-work runs
+the strict sequential quality gate (`dev-post-work`): `/lint` → `/test-quality` → `/audit` (+ the
+other pre-deploy audits) over the phase diff, then `/pr-review-toolkit:review-pr`, fix every
+finding, then the orphan sweep + produce the FINAL deploy manifest and set `NEXT:` to the deploy
+session (or close the phase). The shift-left pass this Execute session (tighten-types + try-except +
+`/code-review low`, all 0-change) means the gate should CONFIRM, not repair.
 
-## READ-FIRST (Execute session)
-1. `docs/development/plans/2026-07-07-obzvon-1-plan.md` — the FULL script: code for every step,
-   run commands, expected FAIL/PASS, commit commands. Execute needs no other planning input.
-2. `docs/development/plans/2026-07-07-obzvon-1-design.md` §4.5 (blob-clear discipline table) +
-   §5 (accepted edge verdicts) — the correctness-critical context behind T5/T6.
-3. Plan's «Reuse & rewrite-for-extension register» (R1–R5) — R1/R2 rewrite existing methods;
-   their old tests MUST stay green untouched (behaviour-preservation proof).
+## READ-FIRST (Post-work session)
+1. `docs/development/ledger.md` — the Execute step ledger (§1–§7 with per-step evidence + the 9
+   commit SHAs). Read it FIRST to see exactly what shipped and the one deselected pre-existing
+   failure.
+2. This hand-off's «DEPLOY manifest» + «NOT DONE» — the cherry-pick SHA list, the single `libs/`
+   touch, and the owner's uncommitted `MODEL_SONNET` test-failure caveat.
+3. `docs/development/plans/2026-07-07-obzvon-1-plan.md` §Global Constraints (deploy = partial
+   cherry-pick) — Post-work runs the FULL suite + audits ON A BRANCH OFF `main` after cherry-pick,
+   never trusting green `master`.
+
+## DEPLOY manifest (Execute output — Post-work finalizes)
+Cherry-pick order (oldest→newest), all inside `apps/call_bot/` + its tests + `docs/` + the manager
+skill, EXCEPT the one flagged `libs/` touch:
+1. `579a5065` T1 — state-aware call result text (`contact_card.py` + tests)
+2. `44b04c39` T2 — widen `_KNOWN_COMBOS` (`call_end.py` + tests)
+3. `1b7ca563` T3 — 7→4 merge + relabel + LEGACY comment — **⚠️ touches `libs/models/enums.py`**
+   (comment-only, inside `class Disposition` which is identical on both branches → should apply
+   cleanly; that file carries 57 undeployed `main..master` lines — the phase's ONLY `libs/` touch)
+4. `e03b044d` T4 — bold state headers (`contact_card.py`, `render_card.py` + tests)
+5. `3f85a068` T5 — `pending_disposition` blob field + discipline (`call_state.py`,
+   `redis_call_state.py`, `call_state_view.py` + tests)
+6. `1a4b39dd` T6 — confirm render + keyboard + templates (`render_flags.py`, `render_card.py`,
+   `disposition.py` + tests, incl. the `_has_disposition_buttons` drift-lock helper)
+7. `2d6e82d0` T7 — `disp_ask`/`disp_back` handlers (`handlers/disposition.py`, `callbacks.py` + tests)
+8. `2f189fe1` T8 — E2E confirm gate (new `scenarios/test_disposition_confirm_e2e.py`)
+9. `697c5f93` T9 — docs sync (`disposition.md`, `sip-cause-codes.md`, `redis-keys.md`,
+   `call-disposition/SKILL.md`)
+The hand-off/ledger/backlog commit that follows is NOT part of the deploy (docs-process only).
 
 ## GOTCHAS
 - **`action="disposition"` is reused as the confirm-✅ apply action.** Itog buttons switch to
@@ -88,16 +107,26 @@ verbatim (shared working tree).
   `_apply_pipeline_disposition`; confirm only gates the trigger — transaction untouched, popup path kept.
 
 ## NOT DONE / residual (mandatory)
-- No production code written — Plan only. Execute/Post-work pending; every RED-fixture claim in the
-  plan was probe-proven this session (see plan «Self-verify» RED-FIXTURES line).
-- Knowledge-sync files (`disposition.md`, `sip-cause-codes.md`, `redis-keys.md`,
-  `call-disposition/SKILL.md`) untouched — they document SHIPPED code; edited in Execute T9.
-- `_KNOWN_COMBOS` additions stay seed-derived (`FAIL 18/27/28/31/65`); Execute may widen if logs
-  show more — the novel-combo belt makes under-listing self-correcting.
-- Plan test snippets were NOT executed as files (they are new code by definition); only the
-  underlying red-probes ran. If a snippet needs a mechanical fix at Execute (import/line), fix
-  forward inside its task.
-- `process-observations.md`: 0 lines appended this session (honest zero).
+- **Pre-existing unrelated test failure (NOT obzvon-1).** `pytest tests/apps/call_bot/ tests/libs/`
+  → 2366 passed, 1 failed: `tests/libs/llm/engine/test_normalizer_surface.py::
+  test_build_normalizer_config_shape_manager` (`cfg.model` sonnet≠opus). Root cause: the OWNER's
+  **uncommitted working-tree change** `libs/llm/engine/normalizer_surface.py:131`
+  `model=MODEL_SONNET` («TEMP TEST (uncommitted, owner request 2026-07-07) … revert to MODEL_OPUS
+  after testing»). Proven not mine: passes under `git stash -u` at base `cd8281ec` AND at every
+  obzvon-1 commit in isolation; `git diff cd8281ec..HEAD` is EMPTY for that file; it is a lab/LLM
+  surface outside `apps/call_bot`. Gate deselecting it → **2366 passed**. Do NOT touch the owner's
+  file. When Post-work reruns the suite it will see the same 1 failure — deselect it or expect the
+  owner to have reverted the TEMP change by then.
+- Post-work + the deploy session are pending (Execute complete). The deploy is a **partial
+  cherry-pick** of the 9 SHAs in «DEPLOY manifest» onto a branch off `main` — `git merge master →
+  main` is FORBIDDEN (master ~689 commits ahead). Owner's explicit go required to deploy.
+- `_KNOWN_COMBOS` additions are seed-derived (`FAIL 18/27/28/31/65`); the novel-combo belt still
+  logs any truly new combo, so under-listing self-corrects — widen later from prod logs if needed.
+- Two mechanical fix-forwards were applied inside their tasks (plan snippets are new code): `import
+  pytest` in `test_unitalk.py` (T2); `_has_disposition_buttons` helper flipped `"disposition"` →
+  `"disp_ask"` in `test_card_disposition_redis_source.py` (T6, root-caused as the action-rename
+  drift — behaviour unchanged, buttons still render). Both listed in the T6 commit / deploy manifest.
+- `process-observations.md`: 0 lines appended this session (honest zero — no rule/skill defect hit).
 
 ## DEPLOY = partial cherry-pick — MANDATORY (owner 2026-07-07; full rules: seed §Деплой)
 This phase ships to prod ALONE — `master` is ~689 commits ahead of `main` (Конвейер/lab held back);
@@ -120,8 +149,10 @@ This phase ships to prod ALONE — `master` is ~689 commits ahead of `main` (К�
   ONLY on the owner's explicit go.
 
 ## NEXT
-Execute — invoke `dev-execute` → implement plan T1–T9 (one commit per task; then update this
-hand-off + backlog and set `NEXT: Post-work`).
+Post-work — invoke `dev-post-work` → run the strict sequential quality gate over the phase diff
+(`/lint` → `/test-quality` → `/audit` + pre-deploy audits → `/pr-review-toolkit:review-pr`), fix
+every finding, run the orphan sweep, finalize the deploy manifest, then set `NEXT:` to the deploy
+session (owner's explicit go required — partial cherry-pick, NOT a `master→main` merge).
 
 ## OUT of scope
 `other`/LLM triage/snooze/migration 021/`contact_triage_events` (Обзвон-2); trash recovery of ~3630
