@@ -7,9 +7,52 @@
 ## Checklist
 - [x] Design · commit `c96be667`
 - [x] Plan · commit `9318da22`
-- [~] Execute · **Batch A (Tasks 1–10) DONE** · commits `c8d2ff4d..624226ff`
-  (tick this line only when Task 20 is green; Batch B = Tasks 11–20 NEXT)
+- [x] Execute · **Batch A (Tasks 1–10) `c8d2ff4d..624226ff` + Batch B
+  (Tasks 11–20) `e5922fa1..e803bf9b` DONE** · Task 20 green · suite 5395 passed,
+  1 xfailed (pre-existing)
 - [ ] Post-work · commit `<hash>`
+
+## Batch B checkpoint (done through Task 20) — 2026-07-07
+Ten green TDD commits (`e5922fa1` … `e803bf9b`), one per task:
+11 queue-journal repo (migration `005_queue_reply_nullable.sql` DROP NOT NULL +
+`enqueue(next_attempt_at)` + `set_queue_reply` + `redue`; `QueueRow.reply_message_id:
+int | None`) · 12 `intake_file` archive-first + journal-first reorder (download →
+capture → journal INSERT → placeholder → set_queue_reply → operator;
+`_on_failure`/`_park_unexpected` `enqueue:bool`→`queue_id:int|None`) · 13
+recorded-never-parked (render try/except) + no-trail `could_not_process` fallback ·
+14 poller `repaint_from_trail` · 15 doc_type vocabulary (10 tokens, both eyes) +
+brain drift-locks · 16 `unreadable` record outcome · 17 single 14-day freshness
+(`MAX_AGE_DAYS=14`, `Freshness.STALE` deleted, `ACCEPTED_STALE` legacy-read) · 18
+`passport_date_checks` in code + read_file `date_checks` · 19 `THINK_HARD_LINE` on
+file turns · 20 F-C7 + false-Dublikat regression pins.
+Boundary green: `pytest tests/apps/lab/ tests/apps/call_bot/ tests/libs/
+tests/apps/potential/` → **5395 passed, 1 xfailed** (pre-existing). ruff check +
+mypy strict clean on every changed source file. Self-audit (Execute §6) done —
+see `docs/development/ledger.md`.
+
+### Subtleties discovered in Batch B (Post-work should know)
+- **Download-failure now does NOT park.** With the Change B/D reorder,
+  download happens BEFORE capture+journal, so a failure DURING download
+  (get_file empty path / `bot.download` raises) leaves `queue_id=None` → the
+  file is NOT queued and (placeholder not yet posted) the operator sees no
+  reply. Design-consistent («nothing to lose a file over» §4.1 B — nothing was
+  captured to retry); logged to the error topic via `lab_intake_unexpected`.
+  Two tests were rewritten to this new behaviour (`test_intake_file_parks_on_
+  unexpected_error` → post-journal failure; `test_empty_file_path_parks_not_
+  crashes` → `…fails_fast_not_crashes`). Flagged in Owner-proposals.
+- **redue pushes rows into the future.** A journal row is INSERTed due `now+300s`
+  (JOURNAL_GRACE_S) and re-dued `now+60s`/`now+3600s` on failure — so every
+  `claim_due(now=now_tashkent())` assertion in intake/e2e tests moved to a
+  future `now`. New pattern; Post-work's own tests must follow it.
+- **`__slots__` blocks method-shadowing.** `svc.final_check = AsyncMock()` fails
+  (`LabIntakeService` has `__slots__`); patch the CLASS attr instead
+  (`monkeypatch.setattr(svc.__class__, "final_check", …)`).
+- **Sender re-calls on 429.** `GroupSender._execute` retries the SAME
+  `bot.send_message` after a `TelegramRetryAfter` (group_sender.py:438), and a
+  fresh intake posts placeholder + header — so a fixed-list `side_effect`
+  exhausts. Model floods with a function, assert `>= 2` calls, not `== 2`.
+- **Migration count drift-lock.** Adding `lab/005` bumped
+  `test_migrate_fresh_db.py` from 31 → 32; any further migration must bump it.
 
 ## Batch A checkpoint (done through Task 10) — 2026-07-07
 Ten green TDD commits, one per task (`c8d2ff4d` … `624226ff`):
@@ -188,20 +231,39 @@ Migration `db/migrations/lab/005_queue_reply_nullable.sql` lands in Batch B
 - [MED] testing.md §1's canonical fast-subset command omits `tests/apps/lab/`
   (rule predates the lab suite) — observation logged 2026-07-06; proposal:
   widen the trio (rule is owner-governed; not applied).
+- [MED · behaviour] **Download-failure at attempt 0 leaves the operator with no
+  reply.** The archive-first/journal-first reorder (design §4.1 B/D, intended)
+  moved the placeholder AFTER download+capture, so a failure during download
+  (misconfigured local Bot API server → empty `file_path`; or a `bot.download`
+  network blip) now posts nothing to the group and creates no queue row — it is
+  logged to the error topic only (`lab_intake_unexpected`). The file still lives
+  on Telegram and can be resent, and the developer is paged, but the operator
+  sees silence on that specific edge. Design accepts «nothing to lose a file
+  over» during download; flagging in case the owner wants a bilingual «⚠️ не
+  смог загрузить, попробуйте ещё раз» reply on a NULL-anchor download failure
+  (would need a placeholder post before download, re-introducing a small F-C5
+  flood-surface — hence NOT done here). Owner decides.
+- [LOW · process] `/code-review low` (dev-execute §6 mandatory) now routes to a
+  high-effort multi-agent Workflow the same skill's own guidance forbids at
+  Execute — the single-context `low` path appears unavailable via the Skill
+  tool. Did the equivalent single-context pass manually. Proposal: reconcile the
+  `code-review` skill's redirect with dev-execute §6 (owner-governed).
 
 ## NEXT
-Execute (Batch B) — invoke `dev-execute` → work through
-`docs/development/plans/2026-07-06-conveyor-1-fix-1-plan.md` Tasks 11–20 (Batch A
-1–10 is DONE, commits `c8d2ff4d..624226ff`). Task 11 lands migration
-`db/migrations/lab/005_queue_reply_nullable.sql` + the repo journal methods;
-Task 12 reorders `intake_file` (download → capture → journal INSERT →
-placeholder → set_queue_reply → operator) and changes `_on_failure` /
-`_park_unexpected` from `enqueue: bool` to `queue_id: int | None`; Tasks 15–19
-are `[P]`. `_ensure_reply` / `_edit` already ride the sender (Batch A) — reuse,
-don't re-add. Commit per green task. At Task 20 green: run the Execute §6
-self-audit (`tighten-types` · `try-except` · `/code-review low`) on the WHOLE
-phase diff, write `docs/development/ledger.md`, tick the Execute checklist line,
-flip this hand-off to `NEXT: Post-work`, commit, /clear.
+Post-work — invoke `dev-post-work`. Execute is COMPLETE: all 20 tasks green
+(Batch A `c8d2ff4d..624226ff` + Batch B `e5922fa1..e803bf9b`), suite 5395 passed
+/ 1 xfailed (pre-existing), ruff check + mypy strict clean, Execute §6 self-audit
+done (`docs/development/ledger.md`). Post-work runs the full-phase quality gate on
+the WHOLE phase diff `27b4e397..HEAD`: `/lint` → `/test-quality` → `/audit`
+(code-quality slash commands) → `/pr-review-toolkit:review-pr` (the broad
+multi-agent sweep deferred from Execute). Fix every finding. Then the Post-work
+lifecycle: DELETE this hand-off + the plan + the design + the backlog row (their
+work is done; `git log` is the archive), seed the fix-2 phase (§3 rows 10–13 —
+Mavzu button, reply ladder + unified photo-card, topic titles/icons/👶, DROP
+panel; HeaderAnimator DELETION lives there), surface the «Owner — proposals»
+above, commit, /clear. NOTHING is deployed by this phase (master only) — no
+`master → main` merge without the owner's explicit ask (deploy gate + no-deploy
+rule).
 
 ## OUT of scope
 - fix-2 (§3 rows 10–13: Mavzu button, reply ladder + unified photo-card,
