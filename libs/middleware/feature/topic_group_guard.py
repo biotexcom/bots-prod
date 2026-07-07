@@ -22,6 +22,7 @@ from aiogram.exceptions import (
 from aiogram.types import CallbackQuery, Message, TelegramObject
 
 from libs.telegram.schedule_delete import schedule_delete
+from libs.telegram.service_messages import SERVICE_CONTENT_TYPES
 from libs.templates.topic_group import TopicGroupTemplates
 
 logger = structlog.get_logger(__name__)
@@ -91,6 +92,21 @@ class TopicGroupGuard(BaseMiddleware):
         msg: Message,
         data: dict[str, Any],
     ) -> Any:
+        if (msg.from_user is not None and msg.from_user.is_bot) or (
+            msg.content_type in SERVICE_CONTENT_TYPES
+        ):
+            # Bot-authored + service messages are silently IGNORED (design §4.4):
+            # nothing here is ours to delete (undeletable service lines, admin
+            # bots) nor to process (a foreign bot's file must never reach the
+            # paid intake — Bot API 10.0 lets bots see certain bot messages).
+            logger.info(
+                "group_message_ignored",
+                chat_id=msg.chat.id,
+                content_type=msg.content_type,
+                from_bot=bool(msg.from_user and msg.from_user.is_bot),
+            )
+            return None
+
         chat_id = msg.chat.id
         user_id = msg.from_user.id if msg.from_user else 0
         allowed = await self._is_allowed(chat_id, user_id)

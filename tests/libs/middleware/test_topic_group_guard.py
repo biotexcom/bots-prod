@@ -29,12 +29,14 @@ def _callback() -> AsyncMock:
     return cb
 
 
-def _message() -> AsyncMock:
+def _message(*, is_bot: bool = False, content_type: str = "text") -> AsyncMock:
     msg = AsyncMock(spec=Message)
     msg.chat = MagicMock()
     msg.chat.id = -100500
     msg.from_user = MagicMock()
     msg.from_user.id = 77
+    msg.from_user.is_bot = is_bot
+    msg.content_type = content_type
     msg.text = "junk"
     msg.delete = AsyncMock()
     msg.answer = AsyncMock(return_value=MagicMock(message_id=999))
@@ -130,6 +132,43 @@ async def test_denied_user_in_personal_topic_deleted_with_no_access() -> None:
     msg.delete.assert_awaited()
     msg.answer.assert_awaited_once_with(TopicGroupTemplates.no_access())
     handler.assert_not_called()
+
+
+async def test_bot_service_message_is_ignored() -> None:
+    # forum_topic_created arrives authored by OUR bot on every topic creation:
+    # silently ignored — not deleted (undeletable service line), no hint, never
+    # passed to handlers.
+    guard = TopicGroupGuard(_allow(True), group_id=-100500, board_topic_id=2)
+    msg = _message(is_bot=True, content_type="forum_topic_created")
+    msg.message_thread_id = 2  # the board topic
+    handler = AsyncMock()
+    result = await guard(handler, msg, {})
+    assert result is None
+    handler.assert_not_awaited()  # NOT passed through
+    msg.delete.assert_not_awaited()  # no delete attempt
+    msg.answer.assert_not_awaited()  # no «нет доступа» hint
+
+
+async def test_foreign_bot_photo_is_ignored_not_intaken() -> None:
+    # Bot API 10.0: bots can see certain other bots' group messages — a foreign
+    # bot's photo must NOT reach handlers (paid intake).
+    guard = TopicGroupGuard(_allow(True), group_id=-100500, board_topic_id=2)
+    msg = _message(is_bot=True, content_type="photo")
+    msg.message_thread_id = 99  # a personal (girl) topic
+    handler = AsyncMock()
+    result = await guard(handler, msg, {})
+    assert result is None
+    handler.assert_not_awaited()
+
+
+async def test_human_junk_text_still_deleted() -> None:
+    # regression: the existing delete+hint path must survive
+    guard = TopicGroupGuard(_allow(False), group_id=-100500, board_topic_id=2)
+    msg = _message(is_bot=False, content_type="text")
+    msg.message_thread_id = 2  # the board topic
+    handler = AsyncMock()
+    await guard(handler, msg, {})
+    msg.delete.assert_awaited_once()
 
 
 async def test_delete_failure_is_suppressed_and_hint_still_sent() -> None:
