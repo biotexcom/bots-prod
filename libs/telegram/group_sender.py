@@ -1,0 +1,426 @@
+"""GroupSender — the ONE flood-aware gateway for forum-group sends/edits
+(Конвейер-1-fix-1 design §4.1, Change A).
+
+Telegram gives every group ONE ~20-actions/minute budget SHARED by sends and
+edits (TDLib maintainer, tdlib/td#3034). This class is the single choke point:
+a per-chat FIFO queue drained by one worker task per chat, paced at
+MAX_ACTIONS_PER_MINUTE, with ≥ SAME_MESSAGE_EDIT_SPACING_S between edits of the
+same message. `TelegramRetryAfter` pauses the WHOLE per-chat queue and retries
+the item transparently (the caller never sees the 429 — the PTB "global brake"
+model); a large retry_after additionally halves the drain rate for a minute.
+No-op edits are suppressed locally; a newer queued edit for the same message
+DROPS the older waiting one (coalescing) — drops never reorder, per-message
+FIFO holds. BadRequest / NotFound / Forbidden re-raise into the awaiting
+caller: business handling stays at the call site.
+
+The Конвейер-2 doctor group is the second consumer (rule-of-two → libs).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from collections import deque
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, cast
+
+import structlog
+from aiogram.exceptions import TelegramRetryAfter
+
+if TYPE_CHECKING:
+    from aiogram import Bot
+    from aiogram.types import ForumTopic, InlineKeyboardMarkup, Message
+
+logger = structlog.get_logger(__name__)
+
+# 20 msgs/min per group, sends+edits SHARED (tdlib/td#3034) — 18 leaves headroom.
+MAX_ACTIONS_PER_MINUTE = 18
+PACING_WINDOW_S = 60.0
+# Heuristic same-message edit spacing — no documented per-message number exists.
+SAME_MESSAGE_EDIT_SPACING_S = 1.1
+# retry_after at/above this halves the drain rate for HALVED_DRAIN_WINDOW_S.
+LARGE_RETRY_AFTER_S = 10
+HALVED_DRAIN_WINDOW_S = 60.0
+QUEUE_DEPTH_WARN = 20
+DRAIN_TIMEOUT_S = 5.0
+
+type EditKey = tuple[int, int]  # (chat_id, message_id)
+
+
+@dataclass(slots=True)
+class _Action:
+    run: Callable[[], Awaitable[Any]]
+    future: asyncio.Future[Any]
+    kind: str  # "send" | "edit" | "topic" | "pin" — logging + pacing label
+    edit_key: EditKey | None = None  # set → coalescible (edits only)
+    content_hash: str | None = None  # set → no-op-suppressible
+    superseded: bool = False
+
+
+class GroupSender:
+    __slots__ = (
+        "_bot",
+        "_clock",
+        "_halved_until",
+        "_last_content",
+        "_last_edit_at",
+        "_queues",
+        "_sent_at",
+        "_sleeper",
+        "_stopping",
+        "_wakeups",
+        "_workers",
+    )
+
+    def __init__(
+        self,
+        bot: Bot,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        sleeper: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    ) -> None:
+        self._bot = bot
+        self._clock = clock
+        self._sleeper = sleeper
+        self._queues: dict[int, deque[_Action]] = {}
+        self._wakeups: dict[int, asyncio.Event] = {}
+        self._workers: dict[int, asyncio.Task[None]] = {}
+        self._sent_at: dict[int, deque[float]] = {}
+        self._halved_until: dict[int, float] = {}
+        self._last_edit_at: dict[EditKey, float] = {}
+        self._last_content: dict[EditKey, str] = {}
+        self._stopping = False
+
+    # ------------------------------------------------------------------ #
+    # Public API — mirrors the aiogram calls the lab uses today.          #
+    # ------------------------------------------------------------------ #
+    async def send_message(
+        self,
+        chat_id: int,
+        *,
+        message_thread_id: int,
+        text: str,
+        parse_mode: str | None = None,
+        reply_markup: InlineKeyboardMarkup | None = None,
+    ) -> Message:
+        return await self._submit(
+            chat_id,
+            kind="send",
+            run=lambda: self._bot.send_message(
+                chat_id=chat_id,
+                message_thread_id=message_thread_id,
+                text=text,
+                parse_mode=parse_mode,
+                reply_markup=reply_markup,
+            ),
+        )
+
+    async def send_photo(
+        self,
+        chat_id: int,
+        photo: str,
+        *,
+        message_thread_id: int,
+        caption: str | None = None,
+        parse_mode: str | None = None,
+        reply_markup: InlineKeyboardMarkup | None = None,
+    ) -> Message:
+        return await self._submit(
+            chat_id,
+            kind="send",
+            run=lambda: self._bot.send_photo(
+                chat_id=chat_id,
+                photo=photo,
+                message_thread_id=message_thread_id,
+                caption=caption,
+                parse_mode=parse_mode,
+                reply_markup=reply_markup,
+            ),
+        )
+
+    async def send_document(
+        self,
+        chat_id: int,
+        document: str,
+        *,
+        message_thread_id: int,
+        caption: str | None = None,
+        parse_mode: str | None = None,
+    ) -> Message:
+        return await self._submit(
+            chat_id,
+            kind="send",
+            run=lambda: self._bot.send_document(
+                chat_id=chat_id,
+                document=document,
+                message_thread_id=message_thread_id,
+                caption=caption,
+                parse_mode=parse_mode,
+            ),
+        )
+
+    async def send_video(
+        self,
+        chat_id: int,
+        video: str,
+        *,
+        message_thread_id: int,
+        caption: str | None = None,
+        parse_mode: str | None = None,
+    ) -> Message:
+        return await self._submit(
+            chat_id,
+            kind="send",
+            run=lambda: self._bot.send_video(
+                chat_id=chat_id,
+                video=video,
+                message_thread_id=message_thread_id,
+                caption=caption,
+                parse_mode=parse_mode,
+            ),
+        )
+
+    async def edit_message_text(
+        self,
+        chat_id: int,
+        message_id: int,
+        text: str,
+        *,
+        parse_mode: str | None = None,
+        reply_markup: InlineKeyboardMarkup | None = None,
+    ) -> None:
+        key = (chat_id, message_id)
+        await self._submit(
+            chat_id,
+            kind="edit",
+            edit_key=key,
+            content_hash=_content_hash("text", text, reply_markup),
+            run=lambda: self._bot.edit_message_text(
+                chat_id=chat_id,
+                message_id=message_id,
+                text=text,
+                parse_mode=parse_mode,
+                reply_markup=reply_markup,
+            ),
+        )
+
+    async def edit_message_caption(
+        self,
+        chat_id: int,
+        message_id: int,
+        caption: str,
+        *,
+        parse_mode: str | None = None,
+        reply_markup: InlineKeyboardMarkup | None = None,
+    ) -> None:
+        key = (chat_id, message_id)
+        await self._submit(
+            chat_id,
+            kind="edit",
+            edit_key=key,
+            content_hash=_content_hash("caption", caption, reply_markup),
+            run=lambda: self._bot.edit_message_caption(
+                chat_id=chat_id,
+                message_id=message_id,
+                caption=caption,
+                parse_mode=parse_mode,
+                reply_markup=reply_markup,
+            ),
+        )
+
+    async def edit_message_reply_markup(
+        self,
+        chat_id: int,
+        message_id: int,
+        reply_markup: InlineKeyboardMarkup | None,
+    ) -> None:
+        key = (chat_id, message_id)
+        await self._submit(
+            chat_id,
+            kind="edit",
+            edit_key=key,
+            content_hash=_content_hash("markup", "", reply_markup),
+            run=lambda: self._bot.edit_message_reply_markup(
+                chat_id=chat_id,
+                message_id=message_id,
+                reply_markup=reply_markup,
+            ),
+        )
+
+    async def pin_chat_message(
+        self, chat_id: int, message_id: int, *, disable_notification: bool = True
+    ) -> None:
+        await self._submit(
+            chat_id,
+            kind="pin",
+            run=lambda: self._bot.pin_chat_message(
+                chat_id=chat_id,
+                message_id=message_id,
+                disable_notification=disable_notification,
+            ),
+        )
+
+    async def create_forum_topic(
+        self,
+        chat_id: int,
+        name: str,
+        *,
+        icon_color: int | None = None,
+        icon_custom_emoji_id: str | None = None,
+    ) -> ForumTopic:
+        return await self._submit(
+            chat_id,
+            kind="topic",
+            run=lambda: self._bot.create_forum_topic(
+                chat_id=chat_id,
+                name=name,
+                icon_color=icon_color,
+                icon_custom_emoji_id=icon_custom_emoji_id,
+            ),
+        )
+
+    async def edit_forum_topic(
+        self,
+        chat_id: int,
+        message_thread_id: int,
+        *,
+        name: str | None = None,
+        icon_custom_emoji_id: str | None = None,
+    ) -> None:
+        # kwargs pass through UNCHANGED — an omitted icon_custom_emoji_id must
+        # stay omitted (None = keep the icon; "" would strip it).
+        await self._submit(
+            chat_id,
+            kind="topic",
+            run=lambda: self._bot.edit_forum_topic(
+                chat_id=chat_id,
+                message_thread_id=message_thread_id,
+                name=name,
+                icon_custom_emoji_id=icon_custom_emoji_id,
+            ),
+        )
+
+    async def delete_forum_topic(
+        self, chat_id: int, message_thread_id: int
+    ) -> None:
+        await self._submit(
+            chat_id,
+            kind="topic",
+            run=lambda: self._bot.delete_forum_topic(
+                chat_id=chat_id,
+                message_thread_id=message_thread_id,
+            ),
+        )
+
+    async def hide_general_forum_topic(self, chat_id: int) -> None:
+        await self._submit(
+            chat_id,
+            kind="topic",
+            run=lambda: self._bot.hide_general_forum_topic(chat_id=chat_id),
+        )
+
+    async def stop(self) -> None:
+        """Drain up to DRAIN_TIMEOUT_S, then cancel workers + leftover futures."""
+        self._stopping = True
+        for wake in self._wakeups.values():
+            wake.set()
+        workers = [t for t in self._workers.values() if not t.done()]
+        if workers:
+            try:
+                async with asyncio.timeout(DRAIN_TIMEOUT_S):
+                    await asyncio.gather(*workers, return_exceptions=True)
+            except TimeoutError:
+                for t in workers:
+                    t.cancel()
+        pending = sum(len(q) for q in self._queues.values())
+        for queue in self._queues.values():
+            while queue:
+                action = queue.popleft()
+                if not action.future.done():
+                    action.future.cancel()
+        logger.info("group_sender_stopped", pending=pending)
+
+    # ------------------------------------------------------------------ #
+    # Internals.                                                          #
+    # ------------------------------------------------------------------ #
+    async def _submit[T](
+        self,
+        chat_id: int,
+        *,
+        kind: str,
+        run: Callable[[], Awaitable[T]],
+        edit_key: EditKey | None = None,
+        content_hash: str | None = None,
+    ) -> T:
+        loop = asyncio.get_running_loop()
+        action = _Action(
+            run=run,
+            future=loop.create_future(),
+            kind=kind,
+            edit_key=edit_key,
+            content_hash=content_hash,
+        )
+        queue = self._queues.setdefault(chat_id, deque())
+        wake = self._wakeups.setdefault(chat_id, asyncio.Event())
+        # Coalescing lands in Task 6 — this task appends unconditionally.
+        queue.append(action)
+        if len(queue) > QUEUE_DEPTH_WARN:
+            logger.warning(
+                "group_send_queue_depth_high", chat_id=chat_id, depth=len(queue)
+            )
+        wake.set()
+        if chat_id not in self._workers or self._workers[chat_id].done():
+            self._workers[chat_id] = asyncio.create_task(
+                self._worker(chat_id), name=f"group-sender-{chat_id}"
+            )
+        return cast(T, await action.future)
+
+    async def _worker(self, chat_id: int) -> None:
+        queue = self._queues[chat_id]
+        wake = self._wakeups[chat_id]
+        while True:
+            while not queue:
+                if self._stopping:
+                    return
+                wake.clear()
+                await wake.wait()
+            action = queue.popleft()
+            if action.superseded:
+                continue  # its future was already resolved at supersede time
+            await self._execute(chat_id, action)
+            if self._stopping and not queue:
+                return
+
+    async def _execute(self, chat_id: int, action: _Action) -> None:
+        # Pacing + no-op suppression land in Tasks 5-6; core = run + route errors.
+        while True:
+            try:
+                result = await action.run()
+            except TelegramRetryAfter as exc:
+                logger.warning(
+                    "group_send_retry_after",
+                    chat_id=chat_id,
+                    retry_after=exc.retry_after,
+                    kind=action.kind,
+                )
+                await self._sleeper(exc.retry_after)
+                continue  # retry the SAME item; queue stays paused behind it
+            except asyncio.CancelledError:
+                if not action.future.done():
+                    action.future.cancel()
+                raise
+            except Exception as exc:  # BadRequest/NotFound/Forbidden/bugs
+                if not action.future.done():
+                    action.future.set_exception(exc)
+                return
+            if not action.future.done():
+                action.future.set_result(result)
+            return
+
+
+def _content_hash(
+    kind: str, body: str, markup: InlineKeyboardMarkup | None
+) -> str:
+    markup_repr = markup.model_dump_json() if markup is not None else ""
+    return f"{kind}\x00{body}\x00{markup_repr}"
