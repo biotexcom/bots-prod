@@ -126,24 +126,10 @@ class ContactCardTemplates:
         )
 
     @staticmethod
-    def call_result_busy() -> str:
+    def call_result_not_reached() -> str:
         return _t(
-            ru="☎️ Занято",
-            uz="☎️ Band",
-        )
-
-    @staticmethod
-    def call_result_no_answer() -> str:
-        return _t(
-            ru="📵 Не берёт трубку или недоступен",
-            uz="📵 Telefon ko'tarmayapti yoki mavjud emas",
-        )
-
-    @staticmethod
-    def call_result_dropped() -> str:
-        return _t(
-            ru="💔 Звонок оборвался",
-            uz="💔 Qo'ng'iroq uzildi",
+            ru="📞 Не дозвонилась",
+            uz="📞 Bog'lana olmadi",
         )
 
     @staticmethod
@@ -179,12 +165,19 @@ class ContactCardTemplates:
         *,
         unitalk_state: str,
         seconds_talk: int,
-        cause: int,
+        cause: int | None,
     ) -> str:
-        """Map (state, cause) composite key to result text."""
+        """Map (state, cause) to result text; state-aware fallback for the rest."""
         fn = _RESULT_BY_COMBO.get((unitalk_state, cause))
         if fn:
             return fn(seconds_talk)
+        # FAIL/1 was caught by the dict above — the rest of FAIL is not-reached.
+        if unitalk_state in _NOT_REACHED_STATES:
+            return ContactCardTemplates.call_result_not_reached()
+        if unitalk_state == "ANSWER":
+            return ContactCardTemplates.call_result_reached(
+                seconds_talk=seconds_talk,
+            )
         return ContactCardTemplates.call_result_unknown()
 
     # --- Buttons ---
@@ -244,14 +237,15 @@ _CALL_ERROR_MAP: dict[str, Callable[[], str]] = {
 
 type _ResultFn = Callable[[int], str]
 
-_RESULT_BY_COMBO: dict[tuple[str, int], _ResultFn] = {
+# Special combos only; every other NOANSWER/BUSY/FAIL falls to the state-aware
+# fallback in call_result_text (obzvon-1 §4.1). FAIL/1 is the ONLY auto-trash text.
+_RESULT_BY_COMBO: dict[tuple[str, int | None], _ResultFn] = {
     ("ANSWER", 16): lambda sec: ContactCardTemplates.call_result_reached(
         seconds_talk=sec,
     ),
-    ("NOANSWER", 16): lambda _: ContactCardTemplates.call_result_no_answer(),
-    ("BUSY", 17): lambda _: ContactCardTemplates.call_result_busy(),
-    ("FAIL", 41): lambda _: ContactCardTemplates.call_result_dropped(),
     ("FAIL", 1): lambda _: ContactCardTemplates.call_result_dead_number(),
     ("NOMONEY", 16): lambda _: ContactCardTemplates.call_result_nomoney(),
     ("BUSYOUT", 16): lambda _: ContactCardTemplates.call_result_busyout(),
 }
+
+_NOT_REACHED_STATES: frozenset[str] = frozenset({"NOANSWER", "BUSY", "FAIL"})

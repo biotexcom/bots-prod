@@ -161,28 +161,6 @@ class TestCallResultTemplates:
         text = ContactCardTemplates.call_result_reached(seconds_talk=0)
         assert text  # non-empty
 
-    def test_call_result_busy(self) -> None:
-        text = ContactCardTemplates.call_result_busy()
-        assert text  # non-empty
-
-    def test_call_result_no_answer(self) -> None:
-        text = ContactCardTemplates.call_result_no_answer()
-        assert text  # non-empty
-
-    def test_call_result_dropped(self) -> None:
-        text = ContactCardTemplates.call_result_dropped()
-        assert "💔" in text
-
-    def test_call_result_text_fail_41_shows_dropped(self) -> None:
-        """FAIL/41 should show dropped call text, not invalid number."""
-        text = ContactCardTemplates.call_result_text(
-            unitalk_state="FAIL",
-            seconds_talk=0,
-            cause=41,
-        )
-        assert "оборвался" in text or "uzildi" in text
-        assert "Неверный" not in text
-
     def test_call_result_unknown(self) -> None:
         text = ContactCardTemplates.call_result_unknown()
         assert text  # non-empty
@@ -277,39 +255,6 @@ class TestCallResultTextComposite:
         assert "✅" in text
         assert "9" in text
 
-    def test_noanswer_16(self) -> None:
-        text = ContactCardTemplates.call_result_text(
-            unitalk_state="NOANSWER",
-            seconds_talk=0,
-            cause=16,
-        )
-        assert "📵" in text
-        assert "трубку" in text
-
-    def test_noanswer_16_expanded_text(self) -> None:
-        text = ContactCardTemplates.call_result_no_answer()
-        assert "📵" in text
-        assert "недоступен" in text
-
-    def test_busy_17(self) -> None:
-        text = ContactCardTemplates.call_result_text(
-            unitalk_state="BUSY",
-            seconds_talk=0,
-            cause=17,
-        )
-        assert "☎️" in text
-        assert "Занято" in text
-
-    def test_fail_41(self) -> None:
-        text = ContactCardTemplates.call_result_text(
-            unitalk_state="FAIL",
-            seconds_talk=0,
-            cause=41,
-        )
-        assert "💔" in text
-        assert "оборвался" in text
-        assert "Неверный" not in text
-
     def test_fail_1(self) -> None:
         text = ContactCardTemplates.call_result_text(
             unitalk_state="FAIL",
@@ -362,10 +307,6 @@ class TestIconChanges:
         text = ContactCardTemplates.call_result_dead_number()
         assert "❌" in text
 
-    def test_call_result_busy_uses_muted_icon(self) -> None:
-        text = ContactCardTemplates.call_result_busy()
-        assert "☎️" in text
-
 
 class TestRefreshTemplates:
     @pytest.mark.parametrize("lang", ["ru", "uz"])
@@ -388,3 +329,55 @@ class TestRefreshTemplates:
     def test_refresh_api_error(self) -> None:
         text = ContactCardTemplates.refresh_api_error()
         assert "⚠️" in text
+
+
+class TestStateAwareResultText:
+    """obzvon-1 §4.1: unlisted not-reached combos → «Не дозвонилась», not unknown."""
+
+    @pytest.mark.parametrize(
+        ("state", "cause"),
+        [
+            ("NOANSWER", 16),
+            ("NOANSWER", None),
+            ("BUSY", 17),
+            ("FAIL", 41),
+            ("FAIL", 99),
+            ("FAIL", None),
+        ],
+    )
+    def test_not_reached_states_show_not_reached(
+        self, state: str, cause: int | None
+    ) -> None:
+        text = ContactCardTemplates.call_result_text(
+            unitalk_state=state, seconds_talk=0, cause=cause
+        )
+        assert "📞" in text
+        assert "Не дозвонилась" in text
+
+    def test_fail_1_still_dead_number(self) -> None:
+        text = ContactCardTemplates.call_result_text(
+            unitalk_state="FAIL", seconds_talk=0, cause=1
+        )
+        assert "❌" in text
+        assert "не существует" in text
+
+    def test_answer_off_cause_still_reached(self) -> None:
+        text = ContactCardTemplates.call_result_text(
+            unitalk_state="ANSWER", seconds_talk=7, cause=31
+        )
+        assert "✅" in text
+        assert "7" in text
+
+    def test_unknown_state_still_unknown(self) -> None:
+        text = ContactCardTemplates.call_result_text(
+            unitalk_state="XYZZY", seconds_talk=0, cause=999
+        )
+        assert "Неизвестная" in text
+
+    def test_not_reached_uz_branch(self) -> None:
+        token = _lang_var.set("uz")
+        try:
+            text = ContactCardTemplates.call_result_not_reached()
+        finally:
+            _lang_var.reset(token)
+        assert text == "📞 Bog'lana olmadi"
