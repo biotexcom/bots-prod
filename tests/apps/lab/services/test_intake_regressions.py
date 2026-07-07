@@ -86,7 +86,7 @@ async def test_fc4_cascade_runs_vision_exactly_once(
     )
     registry = {
         1: LabConfig(
-            lab_id=1, name="L", group_id=-100, board_topic_id=2, panel="donor"
+            lab_id=1, name="L", group_id=-100, board_topic_id=2
         )
     }
     # write the trail through one real intake run

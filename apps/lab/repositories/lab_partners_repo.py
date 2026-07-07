@@ -17,7 +17,6 @@ class LabPartner:
     language: str
     group_id: int
     board_topic_id: int
-    panel: str
     is_active: bool
     # 1d C3: the persisted «❓ Общие вопросы» topic (mig call_bot/020).
     general_topic_id: int | None = None
@@ -33,7 +32,7 @@ class LabPartnersRepository:
         rows = await self._pool.fetch(
             """
             SELECT id, name, address, language, group_id, board_topic_id,
-                   panel, is_active, general_topic_id
+                   is_active, general_topic_id
             FROM call_bot.lab_partners
             WHERE is_active
             ORDER BY id

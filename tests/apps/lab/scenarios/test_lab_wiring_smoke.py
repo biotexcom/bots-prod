@@ -52,7 +52,6 @@ async def test_lab_providers_resolve_in_container(settings: Settings) -> None:
                 name="Lab",
                 group_id=-100123,
                 board_topic_id=2,
-                panel="surrogate",
             )
         }
     )
@@ -79,7 +78,6 @@ async def test_discover_lab_features_returns_board_router(settings: Settings) ->
                 name="Lab",
                 group_id=-100123,
                 board_topic_id=2,
-                panel="surrogate",
             )
         }
     )

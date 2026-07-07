@@ -21,7 +21,6 @@ class LabConfig:
     name: str
     group_id: int  # forum supergroup id
     board_topic_id: int  # permanent dedicated board topic
-    panel: str  # which analysis panel this lab runs
     # 1d C18: the lab's language — the LABS block tells the brain the
     # translation target. Defaults keep the 1c test fixtures valid.
     language: str = "uz"
@@ -41,7 +40,6 @@ def registry_from_partners(rows: Iterable[LabPartner]) -> LabRegistry:
             name=r.name,
             group_id=r.group_id,
             board_topic_id=r.board_topic_id,
-            panel=r.panel,
             language=r.language,
             general_topic_id=r.general_topic_id,
         )

@@ -62,8 +62,8 @@ async def _seed_lab(pool: asyncpg.Pool) -> int:
     lab_id: int = await pool.fetchval(
         """
         INSERT INTO call_bot.lab_partners
-            (name, address, language, group_id, board_topic_id, panel)
-        VALUES ('Zilola', 'Ташкент', 'uz', -1001234567, 3, 'surrogate')
+            (name, address, language, group_id, board_topic_id)
+        VALUES ('Zilola', 'Ташкент', 'uz', -1001234567, 3)
         RETURNING id
         """
     )

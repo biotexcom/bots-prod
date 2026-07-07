@@ -161,15 +161,15 @@ async def test_labs_reader_active_only(pg_pool: asyncpg.Pool) -> None:
     lab_id: int = await pg_pool.fetchval(
         """
         INSERT INTO call_bot.lab_partners
-            (name, address, language, group_id, board_topic_id, panel)
-        VALUES ('Zilola', 'Ташкент', 'uz', -1, 1, 'full') RETURNING id
+            (name, address, language, group_id, board_topic_id)
+        VALUES ('Zilola', 'Ташкент', 'uz', -1, 1) RETURNING id
         """
     )
     await pg_pool.execute(
         """
         INSERT INTO call_bot.lab_partners
-            (name, language, group_id, board_topic_id, panel, is_active)
-        VALUES ('Dead', 'uz', -2, 2, 'full', false)
+            (name, language, group_id, board_topic_id, is_active)
+        VALUES ('Dead', 'uz', -2, 2, false)
         """
     )
     labs = await LabPartnersReader(pg_pool).active_labs()

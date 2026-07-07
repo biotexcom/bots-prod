@@ -65,7 +65,6 @@ async def test_setup_bound_lab_has_guard(settings: Settings) -> None:
                 "language": "uz",
                 "group_id": -100123,
                 "board_topic_id": 2,
-                "panel": "surrogate",
                 "is_active": True,
             }
         ]

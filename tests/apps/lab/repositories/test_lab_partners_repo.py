@@ -25,8 +25,8 @@ async def _insert_partner(
     lab_id: int = await pool.fetchval(
         """
         INSERT INTO call_bot.lab_partners
-            (name, address, language, group_id, board_topic_id, panel, is_active)
-        VALUES ($1, 'Ташкент, ул. Лаборатории 1', 'uz', -100500, 77, 'full', $2)
+            (name, address, language, group_id, board_topic_id, is_active)
+        VALUES ($1, 'Ташкент, ул. Лаборатории 1', 'uz', -100500, 77, $2)
         RETURNING id
         """,
         name,
@@ -47,7 +47,6 @@ async def test_active_filters_and_orders(
     assert rows[0].name == "Zilola"
     assert rows[0].group_id == -100500
     assert rows[0].board_topic_id == 77
-    assert rows[0].panel == "full"
     assert rows[0].language == "uz"
     assert rows[0].address == "Ташкент, ул. Лаборатории 1"
 

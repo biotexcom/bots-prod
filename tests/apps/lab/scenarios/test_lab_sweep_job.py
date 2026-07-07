@@ -103,9 +103,9 @@ async def test_sweep_deletes_idle_writes_back_skips_fresh_and_noshow(
     await test_pool.execute(
         """
         INSERT INTO call_bot.lab_partners
-            (id, name, language, group_id, board_topic_id, panel)
+            (id, name, language, group_id, board_topic_id)
         OVERRIDING SYSTEM VALUE
-        VALUES ($1, 'Lab', 'uz', $2, 2, 'surrogate')
+        VALUES ($1, 'Lab', 'uz', $2, 2)
         """,
         LAB_ID,
         GROUP_ID,

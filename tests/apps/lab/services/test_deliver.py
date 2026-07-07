@@ -27,7 +27,6 @@ def _cfg(general_topic_id: int | None = None) -> dict[int, LabConfig]:
             name="Lab",
             group_id=GROUP_ID,
             board_topic_id=2,
-            panel="surrogate",
             general_topic_id=general_topic_id,
         )
     }

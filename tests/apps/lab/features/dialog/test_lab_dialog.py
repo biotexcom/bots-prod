@@ -41,7 +41,6 @@ def _registry() -> dict[int, LabConfig]:
             name="Zilola",
             group_id=GROUP_ID,
             board_topic_id=2,
-            panel="surrogate",
             general_topic_id=GENERAL_TOPIC,
         )
     }

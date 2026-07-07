@@ -22,7 +22,6 @@ def _registry() -> dict[int, LabConfig]:
             name="Lab",
             group_id=GROUP_ID,
             board_topic_id=2,
-            panel="surrogate",
         )
     }
 

@@ -22,7 +22,7 @@ pytestmark = [
 ]
 
 _REGISTRY = {
-    7: LabConfig(lab_id=7, name="L", group_id=-100, board_topic_id=2, panel="donor")
+    7: LabConfig(lab_id=7, name="L", group_id=-100, board_topic_id=2)
 }
 
 

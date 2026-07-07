@@ -46,7 +46,7 @@ GROUP_ID = -100
 THREAD_ID = 5
 REGISTRY = {
     LAB_ID: LabConfig(
-        lab_id=LAB_ID, name="L", group_id=GROUP_ID, board_topic_id=2, panel="donor"
+        lab_id=LAB_ID, name="L", group_id=GROUP_ID, board_topic_id=2
     )
 }
 

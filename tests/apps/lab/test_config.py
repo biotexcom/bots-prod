@@ -15,7 +15,6 @@ def _partner(lab_id: int, name: str = "Zilola") -> LabPartner:
         language="uz",
         group_id=-100500 - lab_id,
         board_topic_id=70 + lab_id,
-        panel="full",
         is_active=True,
     )
 
@@ -28,6 +27,6 @@ def test_rows_map_to_configs_keyed_by_id() -> None:
     reg = registry_from_partners([_partner(1), _partner(2, name="DiaLab")])
     assert set(reg) == {1, 2}
     assert reg[1] == LabConfig(
-        lab_id=1, name="Zilola", group_id=-100501, board_topic_id=71, panel="full"
+        lab_id=1, name="Zilola", group_id=-100501, board_topic_id=71
     )
     assert reg[2].name == "DiaLab"

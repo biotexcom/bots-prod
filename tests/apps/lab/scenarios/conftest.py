@@ -94,9 +94,9 @@ async def lab_e2e_bot(
     await test_pool.execute(
         """
         INSERT INTO call_bot.lab_partners
-            (id, name, language, group_id, board_topic_id, panel)
+            (id, name, language, group_id, board_topic_id)
         OVERRIDING SYSTEM VALUE
-        VALUES ($1, 'E2E Lab', 'uz', $2, $3, 'surrogate')
+        VALUES ($1, 'E2E Lab', 'uz', $2, $3)
         """,
         LAB_ID,
         GROUP_ID,
