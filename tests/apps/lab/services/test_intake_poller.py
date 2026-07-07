@@ -14,6 +14,7 @@ from apps.lab.services.intake_queue_poller import (
     RETRY_TRANSIENT_S,
     _poll_due,
 )
+from apps.lab.services.lab_intake_service import RepaintOutcome
 from libs.core.timezone import now_tashkent
 
 pytestmark = [
@@ -48,7 +49,7 @@ async def test_poller_repaints_instead_of_rerunning(
     repo = LabRepository(db_pool)
     _sid, qid = await _enqueue(repo)
     intake = AsyncMock()
-    intake.repaint_from_trail.return_value = True
+    intake.repaint_from_trail.return_value = RepaintOutcome(repainted=True)
     await _poll_due(repo, _REGISTRY, intake, now=now_tashkent())
     intake.intake_file.assert_not_awaited()  # false-Dublikat regression
     rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1))
@@ -61,7 +62,7 @@ async def test_poller_marks_done_on_success(
     repo = LabRepository(db_pool)
     _sid, qid = await _enqueue(repo)
     intake = AsyncMock()
-    intake.repaint_from_trail.return_value = False
+    intake.repaint_from_trail.return_value = RepaintOutcome(repainted=False)
     intake.intake_file.return_value = True
     await _poll_due(repo, _REGISTRY, intake, now=now_tashkent())
     intake.intake_file.assert_awaited_once()
@@ -89,7 +90,7 @@ async def test_poller_retry_document_uses_pdf_mime_not_octet_stream(
         category="transient",
     )
     intake = AsyncMock()
-    intake.repaint_from_trail.return_value = False
+    intake.repaint_from_trail.return_value = RepaintOutcome(repainted=False)
     intake.intake_file.return_value = True
     await _poll_due(repo, _REGISTRY, intake, now=now_tashkent())
     assert intake.intake_file.call_args.kwargs["mime"] == "application/pdf"
@@ -101,7 +102,7 @@ async def test_poller_bumps_on_transient_failure(
     repo = LabRepository(db_pool)
     _sid, qid = await _enqueue(repo)
     intake = AsyncMock()
-    intake.repaint_from_trail.return_value = False
+    intake.repaint_from_trail.return_value = RepaintOutcome(repainted=False)
     intake.intake_file.return_value = False
     now = now_tashkent()
     await _poll_due(repo, _REGISTRY, intake, now=now)
@@ -123,7 +124,7 @@ async def test_poller_bumps_credit_limit_by_the_long_interval(
     repo = LabRepository(db_pool)
     _sid, qid = await _enqueue(repo, category="credit_limit")
     intake = AsyncMock()
-    intake.repaint_from_trail.return_value = False
+    intake.repaint_from_trail.return_value = RepaintOutcome(repainted=False)
     intake.intake_file.return_value = False
     now = now_tashkent()
     await _poll_due(repo, _REGISTRY, intake, now=now)
@@ -152,7 +153,7 @@ async def test_poller_marks_dead_after_max_attempts(
         MAX_ATTEMPTS - 1,
     )
     intake = AsyncMock()
-    intake.repaint_from_trail.return_value = False
+    intake.repaint_from_trail.return_value = RepaintOutcome(repainted=False)
     intake.intake_file.return_value = False
     await _poll_due(repo, _REGISTRY, intake, now=now_tashkent())
     # dead → never due again, even far in the future
@@ -178,7 +179,7 @@ async def test_poller_reclaims_overdue_processing_row(
         status="processing",
     )
     intake = AsyncMock()
-    intake.repaint_from_trail.return_value = False
+    intake.repaint_from_trail.return_value = RepaintOutcome(repainted=False)
     intake.intake_file.return_value = True
     await _poll_due(repo, _REGISTRY, intake, now=now_tashkent())
     intake.intake_file.assert_awaited_once()  # the crashed row was reclaimed
@@ -199,12 +200,34 @@ async def test_poller_dead_letter_edits_reply_to_resend_line(
         MAX_ATTEMPTS - 1,
     )
     intake = AsyncMock()
-    intake.repaint_from_trail.return_value = False
+    intake.repaint_from_trail.return_value = RepaintOutcome(repainted=False)
     intake.intake_file.return_value = False
     await _poll_due(repo, _REGISTRY, intake, now=now_tashkent())
     intake.edit_reply.assert_awaited_once()
     assert intake.edit_reply.await_args.args[0] == -100  # group id
     assert intake.edit_reply.await_args.args[1] == 20  # the ladder reply anchor
+
+
+async def test_poller_repaint_fc_error_bumps_not_done(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    # H1: a repainted row whose completeness re-check still errors is BUMPED (not
+    # marked done, not re-read) — bounded by the attempt cap.
+    repo = LabRepository(db_pool)
+    _sid, qid = await _enqueue(repo)
+    intake = AsyncMock()
+    intake.repaint_from_trail.return_value = RepaintOutcome(
+        repainted=True, final_check_error="Claude down"
+    )
+    now = now_tashkent()
+    await _poll_due(repo, _REGISTRY, intake, now=now)
+    intake.intake_file.assert_not_awaited()  # never re-reads the file
+    # bumped out of the immediate window, due again after the transient interval
+    assert qid not in {r.id for r in await repo.claim_due(now=now + timedelta(seconds=1))}
+    assert qid in {
+        r.id
+        for r in await repo.claim_due(now=now + timedelta(seconds=RETRY_TRANSIENT_S + 5))
+    }
 
 
 async def test_poller_orphan_row_marked_dead_without_running_intake(

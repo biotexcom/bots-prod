@@ -38,6 +38,7 @@ class LabEventType(StrEnum):
     ANALYSIS_REJECTED = "analysis_rejected"
     FILE_QUEUED = "file_queued"
     COLLECTED = "collected"
+    COLLECTED_REPORTED = "collected_reported"  # H2: the sink milestone landed
     # 1d №6: the audit row behind LabSendStatus.CANCELLED (payload: reason).
     CANCELLED = "cancelled"
 

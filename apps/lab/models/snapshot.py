@@ -72,6 +72,9 @@ class LabSnapshot(BaseModel):
     collected: bool = False
     collected_by: int | None = None
     collected_at: datetime | None = None
+    # H2: the collected milestone was reported to the sink. Additive — old jsonb
+    # parses via the default (database.md §20); replayed until True.
+    collected_reported: bool = False
     # the live topic-header message (the animated N/M counter) — process-agnostic
     # so the poller / a restart edits the same message instead of re-posting.
     header_message_id: int | None = None

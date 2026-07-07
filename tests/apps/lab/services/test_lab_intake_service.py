@@ -351,7 +351,7 @@ async def test_repaint_from_trail_repaints_without_operator(
 ) -> None:
     svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
     await _write_trail(svc, repo, send_id, file_id="f1")  # via svc.record(...)
-    done = await svc.repaint_from_trail(
+    outcome = await svc.repaint_from_trail(
         send_id=send_id,
         file_id="f1",
         group_id=-100,
@@ -359,7 +359,7 @@ async def test_repaint_from_trail_repaints_without_operator(
         reply_id=None,
         operator_id=0,
     )
-    assert done is True
+    assert outcome.repainted is True
     svc._operator.send.assert_not_called()  # NO second paid run
     svc._bot.send_message.assert_awaited()  # NULL reply → posted anew
 
@@ -368,7 +368,7 @@ async def test_repaint_returns_false_without_trail(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
     svc, _repo, send_id = await make_intake_service(LabProgram.DONOR)
-    done = await svc.repaint_from_trail(
+    outcome = await svc.repaint_from_trail(
         send_id=send_id,
         file_id="ghost",
         group_id=-100,
@@ -376,7 +376,7 @@ async def test_repaint_returns_false_without_trail(
         reply_id=5,
         operator_id=0,
     )
-    assert done is False
+    assert outcome.repainted is False
 
 
 async def test_final_check_runs_even_when_render_fails(
@@ -431,6 +431,59 @@ async def test_final_check_failure_after_record_never_parks(
     # (the bug: final_check raising fell through to the outer catch → _park_unexpected).
     last_edit = svc._bot.edit_message_text.call_args.kwargs["text"]
     assert last_edit != BoardTemplates.queued_line()
+
+
+async def test_final_check_error_redues_not_done(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # H1: the LAST file records (full panel), then the completeness turn errors.
+    # The row is RE-DUED (queued), never marked done, and the error surfaces at
+    # ERROR (→ error topic via the choke point) — never a silent stall.
+    import structlog
+
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    calls = {"n": 0}
+
+    async def _op(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
+        calls["n"] += 1
+        if calls["n"] == 1:  # the file turn — record the whole panel
+            snap = await repo.read_snapshot(sid)
+            await svc.record(
+                send_id=sid,
+                inp=SlottingInput(
+                    file_id="f1",
+                    name_match=True,
+                    is_form=True,
+                    in_panel=True,
+                    form_date=None,
+                    decisions=[
+                        SlotDecision(panel_item=s.panel_item, analysis_name="OAK")
+                        for s in snap.slots
+                    ],
+                    seen_description="ok",
+                ),
+                operator_id=5,
+            )
+            yield StreamEvent(kind="end", text="done")
+        else:  # the final_check turn — engine error
+            yield StreamEvent(kind="error", text="Claude down")
+
+    svc._operator.send = lambda *a, **k: _op(*a, **k)
+    with structlog.testing.capture_logs() as logs:
+        ok = await svc.intake_file(
+            send_id=sid,
+            file_id="f1",
+            file_kind="photo",
+            group_id=-100,
+            thread_id=7,
+            operator_id=5,
+        )
+    assert ok is False  # final_check failed → not done
+    (row,) = await repo.claim_due(now=now_tashkent() + timedelta(seconds=61))
+    assert row.status == "queued"  # re-dued, NOT done
+    assert any(
+        e["event"] == "lab_intake_error" and e["log_level"] == "error" for e in logs
+    )
 
 
 async def test_intake_file_parks_on_unexpected_error(

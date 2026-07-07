@@ -16,6 +16,7 @@ import asyncio
 import contextlib
 import dataclasses
 import tempfile
+from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -81,6 +82,15 @@ PROCESSING_DEADLINE_S = 900
 # few times (native stamina backoff+jitter) before the file is parked.
 DOWNLOAD_RETRY_ATTEMPTS = 3
 DOWNLOAD_RETRY_TIMEOUT_S = 10.0
+
+
+@dataclass(frozen=True, slots=True)
+class RepaintOutcome:
+    """The result of a poller repaint (H1): whether the card was repainted from
+    the trail, and any error the re-attempted completeness check reported."""
+
+    repainted: bool
+    final_check_error: str = ""
 
 
 class LabIntakeService:
@@ -207,14 +217,16 @@ class LabIntakeService:
         result: dict[str, Any] = {}
         # Kept OUTSIDE `result` — the tool relays `result` verbatim, a snapshot
         # object leaking into it would break the tool's JSON serialization.
-        collected_snap: list[LabSnapshot] = []
+        captured: list[LabSnapshot] = []
 
         def mutate(snapshot: LabSnapshot) -> tuple[LabSnapshot, list[LabEventRow]]:
             if not is_complete(snapshot):
                 result.update(ok=False, reason="not_all_slots_filled")
+                captured.append(snapshot)
                 return snapshot, []
             if snapshot.collected:
                 result.update(ok=True, reason="already_collected")
+                captured.append(snapshot)
                 return snapshot, []
             new_snap = snapshot.model_copy(
                 update={
@@ -224,19 +236,24 @@ class LabIntakeService:
                 }
             )
             result.update(ok=True)
-            collected_snap.append(new_snap)
+            captured.append(new_snap)
             return new_snap, [(LabEventType.COLLECTED, {}, operator_id)]
 
         await self._repo.apply_to_snapshot(send_id, mutate)
-        if result.get("ok") and "reason" not in result:
-            logger.info("lab_collected", send_id=send_id)
-            await self._report_collected(send_id, collected_snap[-1])
+        snap = captured[-1]
+        # Report when collected AND not yet reported — covers a fresh collect AND
+        # the H2 replay (an already_collected send whose earlier sink write failed).
+        if result.get("ok") and not snap.collected_reported:
+            if "reason" not in result:
+                logger.info("lab_collected", send_id=send_id)
+            await self._report_collected(send_id, snap)
         return result
 
     async def _report_collected(self, send_id: int, snap: LabSnapshot) -> None:
-        """Sink call AFTER the collected transaction committed (§D-4.1): the
-        girl's card flips 🟢 with the deviations block. ANY failure is logged
-        loud + swallowed — replayable from lab_events, lab UI keeps working."""
+        """Sink call AFTER the collected transaction committed (§D-4.1): the girl's
+        card flips 🟢 with the deviations block. An INFRA failure is logged +
+        swallowed (the `collected_reported` flag stays False → replayed on the next
+        mark_collected); a BUG (KeyError in the deviations build) PROPAGATES (H2)."""
         if self._sink is None:
             return
         try:
@@ -263,8 +280,25 @@ class LabIntakeService:
                     for panel_item, p in snapshot_deviations(snap)
                 ],
             )
-        except Exception:
+        except (
+            asyncpg.PostgresError,
+            asyncpg.InterfaceError,
+            ConnectionError,
+            TimeoutError,
+        ):
+            # Infra hiccup — the flag stays False, so the next mark_collected
+            # replays this report (H2). A BUG is NOT caught here → it propagates.
             logger.exception("lab_sink_write_failed", send_id=send_id)
+            return
+        # Success: persist the flag (+ audit event) so a re-collect never double-
+        # reports. Post-commit of the sink call, mirrors the §D-4.1 ordering.
+        def _flag(s: LabSnapshot) -> tuple[LabSnapshot, list[LabEventRow]]:
+            return (
+                s.model_copy(update={"collected_reported": True}),
+                [(LabEventType.COLLECTED_REPORTED, {}, None)],
+            )
+
+        await self._repo.apply_to_snapshot(send_id, _flag)
 
     # ------------------------------------------------------------------ #
     # Orchestration (fire-and-forget per file).                          #
@@ -402,17 +436,30 @@ class LabIntakeService:
                     # final_check + mark_done ride their OWN guard: a recorded file is
                     # never parked (#11), so an unexpected raise HERE (operator stream,
                     # asyncpg) must stay loud, not fall through to the outer catch-all's
-                    # re-due. If mark_done is missed the row stays 'queued' and the
-                    # poller repaints from the trail + marks it done (no paid re-run).
+                    # re-due. A RETURNED final_check error (H1) is different: re-due
+                    # (bounded by MAX_ATTEMPTS) so the poller re-attempts the check —
+                    # the file stays recorded, no paid re-read.
+                    fc_error = ""
                     try:
                         if is_complete(snapshot) and not snapshot.collected:
-                            await self.final_check(
+                            fc_error = await self.final_check(
                                 send_id, group_id=group_id, operator_id=operator_id
                             )
-                        if queue_id is not None:
-                            await self._repo.mark_done(queue_id)
                     except Exception:
                         logger.exception("lab_intake_render_failed")
+                    if fc_error and queue_id is not None:
+                        await self._repo.redue(
+                            queue_id,
+                            next_attempt_at=now_tashkent()
+                            + timedelta(seconds=retry_seconds("transient")),
+                            category="transient",
+                        )
+                        logger.info(
+                            "lab_intake_completed", outcome="final_check_failed"
+                        )
+                        return False
+                    if queue_id is not None:
+                        await self._repo.mark_done(queue_id)
                     logger.info("lab_intake_completed", outcome=trail.verdict.value)
                     return True
                 if error_text:
@@ -477,15 +524,17 @@ class LabIntakeService:
         thread_id: int,
         reply_id: int | None,
         operator_id: int,
-    ) -> bool:
+    ) -> RepaintOutcome:
         """#12C: a queued row whose file ALREADY has a trail is a RENDER debt, not
         a processing debt — repaint from the trail, never re-run the paid operator.
-        Idempotent by construction. Returns True (repainted) / False (no trail)."""
+        Idempotent by construction. Returns whether it repainted + any final_check
+        error the poller must act on (H1)."""
         force_uz()
         snapshot = await self._repo.read_snapshot(send_id)
         trail = _last_trail(snapshot, file_id)
         if trail is None:
-            return False
+            return RepaintOutcome(repainted=False)
+        fc_error = ""
         with bound_contextvars(lab_send_id=send_id):
             await self._ensure_reply(
                 group_id,
@@ -495,25 +544,31 @@ class LabIntakeService:
             )
             await self._sync_card(send_id, group_id, snapshot)
             if is_complete(snapshot) and not snapshot.collected:
-                await self.final_check(
+                fc_error = await self.final_check(
                     send_id, group_id=group_id, operator_id=operator_id
                 )
-        return True
+        return RepaintOutcome(repainted=True, final_check_error=fc_error)
 
     async def final_check(
         self, send_id: int, *, group_id: int, operator_id: int
-    ) -> None:
+    ) -> str:
         """The «collected» approval: a second operator turn that may call
-        `mark_collected`. On approval the header goes green."""
+        `mark_collected`. On approval the card goes green. Returns "" on success or
+        the engine error text — routed to the error topic (H1) so a failed
+        completeness turn is never silent and the caller can re-due."""
         force_uz()
         error_text = await self._run_operator(send_id, "final_check", operator_id)
         if error_text:
-            logger.warning("lab_final_check_error", error=error_text)
-            return
+            # H1: surface through the choke point (ERROR → error topic), not a lone
+            # warning. The caller re-dues so the poller re-attempts (bounded).
+            classified = ClaudeBannerTemplates.classify_error(error_text)
+            await self._throttled_error_topic(classified, error_text)
+            return error_text
         snapshot = await self._repo.read_snapshot(send_id)
         if snapshot.collected:
             await self._sync_card(send_id, group_id, snapshot)
             logger.info("lab_collected_confirmed", send_id=send_id)
+        return ""
 
     # ------------------------------------------------------------------ #
     # Private helpers.                                                    #

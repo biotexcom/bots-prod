@@ -83,7 +83,7 @@ async def _poll_due(
             # #12C / F-C4: if the file already has a trail (a crash/flood struck
             # AFTER the paid operator recorded), REPAINT from the trail — never
             # re-run the operator (which would double-read and false-«Dublikat»).
-            repainted = await intake.repaint_from_trail(
+            outcome = await intake.repaint_from_trail(
                 send_id=row.send_id,
                 file_id=row.file_id,
                 group_id=cfg.group_id,
@@ -91,9 +91,37 @@ async def _poll_due(
                 reply_id=row.reply_message_id,
                 operator_id=_SYSTEM_OPERATOR,
             )
-            if repainted:
-                await repo.mark_done(row.id)
-                logger.info("lab_intake_retry", queue_id=row.id, outcome="repainted")
+            if outcome.repainted:
+                if not outcome.final_check_error:
+                    await repo.mark_done(row.id)
+                    logger.info(
+                        "lab_intake_retry", queue_id=row.id, outcome="repainted"
+                    )
+                elif row.attempts + 1 >= MAX_ATTEMPTS:
+                    await repo.mark_dead(row.id)
+                    logger.error(
+                        "lab_intake_retry_dead",
+                        queue_id=row.id,
+                        file_id=row.file_id,
+                        attempts=row.attempts + 1,
+                    )
+                    if row.reply_message_id is not None:
+                        await intake.edit_reply(
+                            cfg.group_id,
+                            row.reply_message_id,
+                            BoardTemplates.dead_letter_line(),
+                        )
+                else:
+                    # H1: the completeness check still fails — bump so the poller
+                    # re-attempts it (never re-reads the file; bounded by the cap).
+                    await repo.bump_attempt(
+                        row.id, now + timedelta(seconds=retry_seconds(row.category))
+                    )
+                    logger.info(
+                        "lab_intake_retry",
+                        queue_id=row.id,
+                        outcome="final_check_failed",
+                    )
                 continue
             resolved = await intake.intake_file(
                 send_id=row.send_id,

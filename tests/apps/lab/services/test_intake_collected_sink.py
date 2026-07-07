@@ -140,7 +140,9 @@ async def test_mark_collected_sink_failure_never_breaks_lab_ui(
 ) -> None:
     contact = await create_test_contact_pg(db_pool, name="Sink Down Girl")
     sink = AsyncMock()
-    sink.analyses_collected.side_effect = RuntimeError("potential db down")
+    # H2: an INFRA failure (connection down) is swallowed — the lab UI keeps
+    # working and the milestone replays; a BUG would propagate (separate test).
+    sink.analyses_collected.side_effect = ConnectionError("potential db down")
     svc, _repo, send_id = await _make_service(db_pool, contact_id=contact.id, sink=sink)
 
     with structlog.testing.capture_logs() as logs:
@@ -166,3 +168,45 @@ async def test_already_collected_does_not_resink(
     await svc.mark_collected(send_id, operator_id=9)  # idempotent repeat
 
     sink.analyses_collected.assert_awaited_once()
+
+
+async def test_sink_failure_keeps_flag_false_then_replays(
+    db_pool: asyncpg.Pool,
+    cleanup_lab: None,
+    cleanup_pg: None,
+) -> None:
+    # H2: a sink infra failure leaves collected_reported False → the NEXT
+    # mark_collected (already_collected) replays the report and sets the flag.
+    contact = await create_test_contact_pg(db_pool, name="Replay Girl")
+    sink = AsyncMock()
+    sink.analyses_collected.side_effect = [ConnectionError("down"), None]
+    svc, repo, send_id = await _make_service(db_pool, contact_id=contact.id, sink=sink)
+
+    await svc.mark_collected(send_id, operator_id=9)  # collects; sink fails
+    assert (await repo.read_snapshot(send_id)).collected_reported is False
+
+    await svc.mark_collected(send_id, operator_id=9)  # already_collected → replay
+    assert sink.analyses_collected.await_count == 2
+    assert (await repo.read_snapshot(send_id)).collected_reported is True
+
+
+async def test_deviations_bug_propagates_not_swallowed(
+    db_pool: asyncpg.Pool,
+    cleanup_lab: None,
+    cleanup_pg: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # H2: a BUG in the deviations build (not infra) must PROPAGATE, never be
+    # masked as a swallowed sink failure.
+    contact = await create_test_contact_pg(db_pool, name="Bug Girl")
+    sink = AsyncMock()
+    svc, _repo, send_id = await _make_service(db_pool, contact_id=contact.id, sink=sink)
+
+    def _boom(_snap: object) -> list[object]:
+        raise KeyError("deviations bug")
+
+    monkeypatch.setattr(
+        "apps.lab.services.lab_intake_service.snapshot_deviations", _boom
+    )
+    with pytest.raises(KeyError):
+        await svc.mark_collected(send_id, operator_id=9)
