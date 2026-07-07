@@ -20,6 +20,7 @@ from apps.lab.features.board.render import (
     PROGRAM_TOPIC_ICON,
     card_keyboard,
     force_uz,
+    jump_url_for,
     topic_title,
 )
 from apps.lab.features.board.render import jump_link as _jump_link
@@ -184,10 +185,14 @@ class BoardService:
     def jump_link(self, group_id: int, thread_id: int) -> str:
         return _jump_link(group_id, thread_id)
 
-    async def refresh_board_keyboard(self, send_id: int) -> None:
+    async def refresh_board_keyboard(
+        self, send_id: int, *, force_no_topic: bool = False
+    ) -> None:
         """Repaint the board card's keyboard from current state — the Mavzu button
         flips 🟢↔🔵 as the topic is (re)created or swept (design §4.10). Markup-only
-        edit (the caption is unchanged)."""
+        edit (the caption is unchanged). `force_no_topic=True` forces the 🔵 (recreate)
+        state even while `topic_thread_id` is still set — the sweep repaints BEFORE it
+        NULLs the thread so a repaint failure self-heals on the next sweep (F4)."""
         send = await self._repo.get(send_id)
         if send is None:
             return
@@ -197,11 +202,7 @@ class BoardService:
             return
         force_uz()
         snapshot = await self._repo.read_snapshot(send_id)
-        jump_url = (
-            _jump_link(cfg.group_id, send.topic_thread_id)
-            if send.topic_thread_id is not None
-            else None
-        )
+        jump_url = None if force_no_topic else jump_url_for(cfg.group_id, send)
         has_topic = send.status is LabSendStatus.NO_SHOW and await self._repo.has_event(
             send_id, LabEventType.TOPIC_CREATED
         )
@@ -251,11 +252,7 @@ class BoardService:
         has_topic = send.status is LabSendStatus.NO_SHOW and await self._repo.has_event(
             send_id, LabEventType.TOPIC_CREATED
         )
-        jump_url = (
-            _jump_link(cfg.group_id, send.topic_thread_id)
-            if send.topic_thread_id is not None
-            else None
-        )
+        jump_url = jump_url_for(cfg.group_id, send)
         return (
             card_caption(send, snapshot, expanded=show),
             card_keyboard(

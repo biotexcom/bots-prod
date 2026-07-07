@@ -6,13 +6,23 @@ missing rather than silently rendering a colourless button in production.
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, overload
 
 from aiogram.types import InlineKeyboardButton
 
 type ButtonStyle = Literal["primary", "success", "danger", "default"]
 
 
+# Exactly one of callback_data / url — expressed in the type so a miscall is a
+# call-site error under mypy, not just the runtime ValueError below.
+@overload
+def styled_button(
+    text: str, callback_data: str, *, style: ButtonStyle = "primary"
+) -> InlineKeyboardButton: ...
+@overload
+def styled_button(
+    text: str, *, url: str, style: ButtonStyle = "primary"
+) -> InlineKeyboardButton: ...
 def styled_button(
     text: str,
     callback_data: str | None = None,

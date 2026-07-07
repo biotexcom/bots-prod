@@ -94,7 +94,7 @@ class RepaintOutcome:
     the trail, and any error the re-attempted completeness check reported."""
 
     repainted: bool
-    final_check_error: str = ""
+    final_check_error: str | None = None
 
 
 class LabIntakeService:
@@ -321,6 +321,7 @@ class LabIntakeService:
         reply_message_id: int | None = None,
         source_message_id: int | None = None,
         attempt: int = 0,
+        queue_row_id: int | None = None,
     ) -> bool:
         """Journal-first-of-all → 📥 reply → download → capture → operator run →
         verdict edit → card sync → completeness check. Returns True when the file
@@ -365,8 +366,14 @@ class LabIntakeService:
                     text=BoardTemplates.ladder_stage("received"),
                     reply_to=source_message_id,
                 )
-                if queue_id is not None:
-                    await self._repo.set_queue_reply(queue_id, reply_id)
+                # Persist the ladder reply id against whichever row owns it — the
+                # attempt-0 journal row (queue_id) OR the poller's row on a retry
+                # (queue_row_id). Without the retry branch, a crash in the narrow
+                # window between enqueue and this line leaves reply_message_id NULL,
+                # and every later poll re-posts a NEW ladder reply (code-review #2).
+                persist_reply_to = queue_id if queue_id is not None else queue_row_id
+                if persist_reply_to is not None:
+                    await self._repo.set_queue_reply(persist_reply_to, reply_id)
                 # 3. DOWNLOAD inside a stamina mini-retry — a transient network blip
                 # resolves inline; a hard failure edits the ladder + re-dues the row.
                 capture_path = scratch
@@ -438,20 +445,21 @@ class LabIntakeService:
                         # loud, not queued — and it must not skip the completeness
                         # check + mark_done below (the last file still needs them).
                         logger.exception("lab_intake_render_failed")
-                    # final_check + mark_done ride their OWN guard: a recorded file is
-                    # never parked (#11), so an unexpected raise HERE (operator stream,
-                    # asyncpg) must stay loud, not fall through to the outer catch-all's
-                    # re-due. A RETURNED final_check error (H1) is different: re-due
-                    # (bounded by MAX_ATTEMPTS) so the poller re-attempts the check —
-                    # the file stays recorded, no paid re-read.
-                    fc_error = ""
+                    # The completeness check re-dues on failure (H1) — never parks the
+                    # recorded file (#11): re-due only re-attempts the CHECK, it never
+                    # re-reads the paid file. A RETURNED error and a RAISED one (asyncpg
+                    # blip, a bug) are treated alike (F3): both set fc_error → re-due
+                    # (bounded by MAX_ATTEMPTS), so a transient fault on the last file's
+                    # completeness turn never strands the 🟢 flip. Loud each time.
+                    fc_error: str | None = None
                     try:
                         if is_complete(snapshot) and not snapshot.collected:
                             fc_error = await self.final_check(
                                 send_id, group_id=group_id, operator_id=operator_id
                             )
-                    except Exception:
-                        logger.exception("lab_intake_render_failed")
+                    except Exception as exc:
+                        logger.exception("lab_intake_final_check_raised")
+                        fc_error = f"final_check raised: {exc}"
                     if fc_error:
                         # H1: re-attempt the completeness check. On attempt-0 we own
                         # the journal row → re-due it here; on a poller RETRY
@@ -545,7 +553,7 @@ class LabIntakeService:
         trail = _last_trail(snapshot, file_id)
         if trail is None:
             return RepaintOutcome(repainted=False)
-        fc_error = ""
+        fc_error: str | None = None
         with bound_contextvars(lab_send_id=send_id):
             await self._ensure_reply(
                 group_id,
@@ -562,9 +570,9 @@ class LabIntakeService:
 
     async def final_check(
         self, send_id: int, *, group_id: int, operator_id: int
-    ) -> str:
+    ) -> str | None:
         """The «collected» approval: a second operator turn that may call
-        `mark_collected`. On approval the card goes green. Returns "" on success or
+        `mark_collected`. On approval the card goes green. Returns None on success or
         the engine error text — routed to the error topic (H1) so a failed
         completeness turn is never silent and the caller can re-due."""
         force_uz()
@@ -579,7 +587,7 @@ class LabIntakeService:
         if snapshot.collected:
             await self._sync_card(send_id, group_id, snapshot)
             logger.info("lab_collected_confirmed", send_id=send_id)
-        return ""
+        return None
 
     # ------------------------------------------------------------------ #
     # Private helpers.                                                    #

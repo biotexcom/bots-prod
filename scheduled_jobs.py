@@ -116,11 +116,13 @@ async def _run_lab_topic_sweep_once(app: FastAPI) -> None:
         source = await request.get(LabOverdueTopicSource)
 
         async def on_deleted(item: OverdueTopic) -> None:
-            # NULL the thread AND repaint the board card 🟢 → 🔵 so a swept topic's
-            # green link never dangles (fix-2 §4.10).
+            # Repaint the board card 🟢 → 🔵 BEFORE NULLing the thread (F4): if the
+            # repaint fails, mark_topic_swept never runs, the topic stays re-findable,
+            # and the next sweep retries (delete_topic is idempotent-True on an
+            # already-gone topic) — so a swept topic's green link never dangles.
             sid = send_id_from_key(item.key)
+            await board.refresh_board_keyboard(sid, force_no_topic=True)
             await repo.mark_topic_swept(sid)
-            await board.refresh_board_keyboard(sid)
 
         deleted = await topics.sweep(source, now=now_tashkent(), on_deleted=on_deleted)
     logger.info("lab_topic_sweep_completed", deleted=deleted)

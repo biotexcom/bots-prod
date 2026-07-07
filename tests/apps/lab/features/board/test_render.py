@@ -221,6 +221,17 @@ def test_program_emoji_is_baby_not_egg(program: LabProgram, expected: str) -> No
     assert program_emoji(program) == expected
 
 
+def test_glyph_maps_cover_every_enum_member() -> None:
+    # Exhaustiveness drift-lock (type-review #5): STATUS_GLYPH / PROGRAM_TOPIC_ICON
+    # are indexed directly (`[send.status]`), so a NEW enum member would KeyError at
+    # runtime. Pin that every member has a glyph — and program_emoji stays total too.
+    from apps.lab.features.board.render import PROGRAM_TOPIC_ICON, STATUS_GLYPH
+
+    assert set(STATUS_GLYPH) == set(LabSendStatus)
+    assert set(PROGRAM_TOPIC_ICON) == set(LabProgram)
+    assert all(program_emoji(p) for p in LabProgram)
+
+
 def test_card_caption_appends_note_line_when_set(
     make_lab_send: Callable[..., LabSend],
 ) -> None:

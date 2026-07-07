@@ -139,6 +139,7 @@ async def _poll_due(
                 operator_id=_SYSTEM_OPERATOR,
                 reply_message_id=row.reply_message_id,
                 attempt=row.attempts + 1,
+                queue_row_id=row.id,  # so a freshly-created reply is persisted (#2)
             )
             if resolved:
                 await repo.mark_done(row.id)

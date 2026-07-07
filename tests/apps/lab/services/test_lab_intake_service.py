@@ -484,13 +484,15 @@ async def test_final_check_runs_even_when_render_fails(
     final_check.assert_awaited_once()
 
 
-async def test_final_check_failure_after_record_never_parks(
+async def test_final_check_raise_redues_but_does_not_reread(
     make_intake_service: Callable[..., Awaitable[Any]],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # #11 (correctness review F2): the LAST file records (trail written), then the
-    # completeness turn RAISES. A recorded file must NEVER be parked — the failure
-    # is loud (lab_intake_render_failed), not a re-dued queue row + «queued» flicker.
+    # F3: the LAST file records (trail written), then the completeness turn RAISES.
+    # A RAISED final_check is now treated like a RETURNED error — re-due (so the poller
+    # re-attempts the check and the 🟢 flip is never stranded), bounded by MAX_ATTEMPTS
+    # and loud each time. #11 still holds: the recorded file is NEVER re-read / parked —
+    # only the completeness CHECK retries, so the reply keeps its verdict line.
     svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
     _stub_operator_records_full_panel(svc, repo, send_id, file_id="f1")
 
@@ -507,9 +509,10 @@ async def test_final_check_failure_after_record_never_parks(
         thread_id=9,
         operator_id=1,
     )
-    assert resolved is True  # recorded → success, never a park
-    # The reply keeps its verdict line — a park would have flipped it to «queued»
-    # (the bug: final_check raising fell through to the outer catch → _park_unexpected).
+    assert resolved is False  # re-dued → poller re-attempts the check
+    (row,) = await repo.claim_due(now=now_tashkent() + timedelta(seconds=61))
+    assert row.status == "queued"  # re-dued, NOT marked done
+    # The reply keeps its verdict line — the file is NOT parked/re-read (no «queued»).
     last_edit = svc._bot.edit_message_text.call_args.kwargs["text"]
     assert last_edit != BoardTemplates.queued_line()
 
@@ -614,6 +617,43 @@ async def test_final_check_error_on_poller_retry_returns_false(
         attempt=1,  # poller retry: intake_file holds NO queue_id of its own
     )
     assert ok is False  # → poller bumps + re-attempts, never mark_done
+
+
+async def test_poller_retry_persists_freshly_created_reply(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # code-review #2: a poller retry whose row still has NO reply id (a crash in the
+    # window between enqueue and set_queue_reply) must persist the freshly-created
+    # ladder reply against the row — otherwise every later poll re-posts a NEW reply.
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    qid = await repo.enqueue(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        thread_id=9,
+        reply_message_id=None,  # the crash-window state: no anchor persisted yet
+        category="transient",
+        next_attempt_at=now_tashkent(),
+        status="queued",
+    )
+
+    async def _err(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
+        yield StreamEvent(kind="error", text="Claude down")
+
+    svc._operator.send = lambda *a, **k: _err(*a, **k)
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=9,
+        operator_id=5,
+        reply_message_id=None,
+        attempt=1,
+        queue_row_id=qid,  # the poller hands its row id so the reply is persisted
+    )
+    (row,) = await repo.claim_due(now=now_tashkent() + timedelta(hours=3))
+    assert row.id == qid and row.reply_message_id == 555  # persisted, no longer NULL
 
 
 async def test_intake_file_parks_on_unexpected_error(
