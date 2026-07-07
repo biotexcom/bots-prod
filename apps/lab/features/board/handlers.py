@@ -34,7 +34,7 @@ from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
 from apps.lab.features.board.render import confirm_keyboard, force_uz
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import LabSendStatus
-from apps.lab.repositories.lab_repo import LabRepository
+from apps.lab.repositories.lab_repo import FileKind, LabRepository
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.send_service import SendService
@@ -66,7 +66,7 @@ def _log_intake_task(task: asyncio.Task[bool]) -> None:
         logger.error("lab_intake_task_failed", error=str(exc), exc_info=exc)
 
 
-def _extract_file(message: Message) -> tuple[str, str, str] | None:
+def _extract_file(message: Message) -> tuple[str, FileKind, str] | None:
     """The downloadable file + its kind + its mime, or None for an unsupported
     type. The mime is threaded into capture / Gemini `Part.from_uri` (1a D3)."""
     if message.photo:

@@ -37,9 +37,12 @@ class OverdueTopicRow:
     topic_thread_id: int
 
 
-# The queue row lifecycle. A row is born 'processing' (attempt-0, in-flight),
-# re-armed to 'queued' on a failed run, and closed 'done'/'dead' (fix-2 §4.11б).
+# Closed sets threaded through the whole intake write path (H4: the drift IS the
+# type check). A row is born 'processing' (attempt-0, in-flight), re-armed to
+# 'queued' on a failed run, and closed 'done'/'dead' (fix-2 §4.11б).
 type QueueStatus = Literal["queued", "processing", "done", "dead"]
+type QueueCategory = Literal["transient", "credit_limit"]
+type FileKind = Literal["photo", "document", "video"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,11 +52,11 @@ class QueueRow:
     id: int
     send_id: int
     file_id: str
-    file_kind: Literal["photo", "document", "video"]
+    file_kind: FileKind
     thread_id: int
     reply_message_id: int | None  # NULL until the placeholder posts (fix-1 D)
     attempts: int
-    category: Literal["transient", "credit_limit"]
+    category: QueueCategory
     status: QueueStatus
     next_attempt_at: datetime
 
@@ -314,10 +317,10 @@ class LabRepository:
         *,
         send_id: int,
         file_id: str,
-        file_kind: str,
+        file_kind: FileKind,
         thread_id: int,
         reply_message_id: int | None,
-        category: str,
+        category: QueueCategory,
         next_attempt_at: datetime | None = None,
         status: QueueStatus = "queued",
     ) -> int:
@@ -353,7 +356,7 @@ class LabRepository:
         )
 
     async def redue(
-        self, queue_id: int, *, next_attempt_at: datetime, category: str
+        self, queue_id: int, *, next_attempt_at: datetime, category: QueueCategory
     ) -> None:
         """Re-arm the existing journal row after a failed run — flips a born-
         'processing' row back to 'queued' so the poller re-claims it (fix-2 §4.11б

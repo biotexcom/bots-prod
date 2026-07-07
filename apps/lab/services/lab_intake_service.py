@@ -59,7 +59,12 @@ if TYPE_CHECKING:
 
     from apps.lab.models.send import LabSend
     from apps.lab.models.snapshot import FileTrail, LabSnapshot
-    from apps.lab.repositories.lab_repo import LabEventRow, LabRepository
+    from apps.lab.repositories.lab_repo import (
+        FileKind,
+        LabEventRow,
+        LabRepository,
+        QueueCategory,
+    )
     from libs.files.capture import FileCaptureService
     from libs.files.repo import FilesRepository
     from libs.llm.engine.claude_pool import LabOperatorPool
@@ -308,7 +313,7 @@ class LabIntakeService:
         *,
         send_id: int,
         file_id: str,
-        file_kind: str,
+        file_kind: FileKind,
         group_id: int,
         thread_id: int,
         operator_id: int,
@@ -717,7 +722,7 @@ class LabIntakeService:
         queue_id: int | None,
     ) -> None:
         classified = ClaudeBannerTemplates.classify_error(error_text)
-        category = (
+        category: QueueCategory = (
             "credit_limit" if classified.category == "credit_limit" else "transient"
         )
         if queue_id is not None:

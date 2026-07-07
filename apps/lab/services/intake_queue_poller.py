@@ -24,7 +24,11 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
     from apps.lab.config import LabConfig
-    from apps.lab.repositories.lab_repo import LabRepository
+    from apps.lab.repositories.lab_repo import (
+        FileKind,
+        LabRepository,
+        QueueCategory,
+    )
     from apps.lab.services.lab_intake_service import LabIntakeService
 
 logger = structlog.get_logger(__name__)
@@ -34,7 +38,7 @@ RETRY_CREDIT_S = 3600  # the $200/mo Agent-SDK pool — won't recover for a whil
 MAX_ATTEMPTS = 5
 
 
-def retry_seconds(category: str) -> int:
+def retry_seconds(category: QueueCategory) -> int:
     """The single source of truth for the re-due interval per retry category —
     shared by the poller's bump and the first-attempt park in the intake service."""
     return RETRY_CREDIT_S if category == "credit_limit" else RETRY_TRANSIENT_S
@@ -47,7 +51,7 @@ _SYSTEM_OPERATOR = 0
 # lab documents are overwhelmingly PDFs, and Gemini `Part.from_uri` cannot read a
 # PDF sent as octet-stream — octet-stream would force every retried PDF off the
 # native reader onto the costlier Claude fallback.
-_MIME_BY_KIND = {
+_MIME_BY_KIND: dict[FileKind, str] = {
     "video": "video/mp4",
     "photo": "image/jpeg",
     "document": "application/pdf",
