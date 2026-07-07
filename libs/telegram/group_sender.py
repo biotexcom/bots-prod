@@ -363,7 +363,17 @@ class GroupSender:
         )
         queue = self._queues.setdefault(chat_id, deque())
         wake = self._wakeups.setdefault(chat_id, asyncio.Event())
-        # Coalescing lands in Task 6 — this task appends unconditionally.
+        if edit_key is not None:
+            for waiting in queue:
+                if waiting.edit_key == edit_key and not waiting.superseded:
+                    waiting.superseded = True
+                    if not waiting.future.done():
+                        waiting.future.set_result(None)
+                    logger.debug(
+                        "group_send_dropped_coalesced",
+                        chat_id=chat_id,
+                        message_id=edit_key[1],
+                    )
         queue.append(action)
         if len(queue) > QUEUE_DEPTH_WARN:
             logger.warning(
@@ -393,7 +403,21 @@ class GroupSender:
                 return
 
     async def _execute(self, chat_id: int, action: _Action) -> None:
-        # No-op suppression + coalescing land in Task 6; here = pace + run + route.
+        if (
+            action.edit_key is not None
+            and action.content_hash is not None
+            and self._last_content.get(action.edit_key) == action.content_hash
+        ):
+            # a no-op edit still burns a budget slot AND raises
+            # «message is not modified» server-side — drop it locally
+            logger.debug(
+                "group_send_dropped_noop",
+                chat_id=chat_id,
+                message_id=action.edit_key[1],
+            )
+            if not action.future.done():
+                action.future.set_result(None)
+            return
         await self._pace(chat_id, action)
         while True:
             try:
@@ -425,6 +449,8 @@ class GroupSender:
                 return
             if not action.future.done():
                 action.future.set_result(result)
+            if action.edit_key is not None and action.content_hash is not None:
+                self._last_content[action.edit_key] = action.content_hash
             self._record_sent(chat_id, action)
             return
 

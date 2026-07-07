@@ -135,3 +135,45 @@ async def test_same_message_edits_are_spaced(bot, clock) -> None:
     await s.edit_message_text(-100, 9, "v2")  # same message — must be spaced
     assert any(s_ >= 1.0 for s_ in sleeps)
     await s.stop()
+
+
+async def test_noop_edit_is_suppressed_locally(sender, bot) -> None:
+    await sender.edit_message_text(-100, 9, "same")
+    await sender.edit_message_text(-100, 9, "same")  # identical — never sent
+    assert bot.edit_message_text.await_count == 1
+
+
+async def test_newer_edit_coalesces_the_waiting_one(bot, clock) -> None:
+    release = asyncio.Event()
+
+    async def slow_first_call(**kwargs):
+        await release.wait()
+        return MagicMock(message_id=1)
+
+    bot.send_message.side_effect = slow_first_call
+    bot.edit_message_text.return_value = MagicMock()
+
+    async def instant_sleep(seconds: float) -> None:
+        clock.now += seconds
+
+    s = GroupSender(bot, clock=clock, sleeper=instant_sleep)
+    blocker = asyncio.ensure_future(
+        s.send_message(-100, message_thread_id=1, text="blocker")
+    )
+    await asyncio.sleep(0)  # let the worker pick up the blocker
+    e1 = asyncio.ensure_future(s.edit_message_text(-100, 9, "v1"))
+    await asyncio.sleep(0)
+    e2 = asyncio.ensure_future(s.edit_message_text(-100, 9, "v2"))
+    await asyncio.sleep(0)
+    release.set()
+    await asyncio.gather(blocker, e1, e2)
+    # v1 was superseded while waiting; only v2 reached Telegram
+    assert bot.edit_message_text.await_count == 1
+    assert bot.edit_message_text.call_args.kwargs["text"] == "v2"
+    await s.stop()
+
+
+async def test_sends_never_coalesce(sender, bot) -> None:
+    await sender.send_message(-100, message_thread_id=1, text="a")
+    await sender.send_message(-100, message_thread_id=1, text="a")
+    assert bot.send_message.await_count == 2
