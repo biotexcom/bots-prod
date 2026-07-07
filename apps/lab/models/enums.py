@@ -43,11 +43,10 @@ class LabEventType(StrEnum):
 
 
 class Freshness(StrEnum):
-    """How old the analysis form is vs today (design §3, slotting authority)."""
+    """Form age vs today (fix-1 D4): single 14-day threshold."""
 
-    FRESH = "fresh"  # ≤ 7 days
-    STALE = "stale"  # ≤ 60 days (accepted, flagged "old")
-    TOO_OLD = "too_old"  # > 60 days (rejected)
+    FRESH = "fresh"  # ≤ 14 days (or undated)
+    TOO_OLD = "too_old"  # > 14 days (rejected)
 
 
 class FileVerdict(StrEnum):
@@ -55,9 +54,10 @@ class FileVerdict(StrEnum):
     the FileTrail entry). Values = the names lower-cased (persisted analytics)."""
 
     ACCEPTED = "accepted"
-    ACCEPTED_STALE = "accepted_stale"
+    ACCEPTED_STALE = "accepted_stale"  # legacy-read, NO writer (fix-1 D4) —
+    # LAB dev snapshots/trails contain it; prod has no lab rows
     REJECTED_FOREIGN = "rejected_foreign"  # name does not match the passport
-    REJECTED_OLD = "rejected_old"  # > 60 days
+    REJECTED_OLD = "rejected_old"  # > 14 days (fix-1 D4)
     NOT_IN_PANEL = "not_in_panel"  # a real form, but no slot for it
     DUPLICATE = "duplicate"  # same-or-older than the slot's current fill
     NOT_A_FORM = "not_a_form"  # not a recognized analysis result

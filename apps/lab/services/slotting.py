@@ -15,18 +15,20 @@ from datetime import date, datetime
 from apps.lab.models.enums import FileVerdict, Freshness
 from apps.lab.models.snapshot import FileTrail, LabSnapshot, Parameter, Slot
 
-FRESH_DAYS = 7
-STALE_DAYS = 60
+# fix-1 D4 (owner 2026-07-06): «Старше 2 недель не принимаем — 2 недели дают
+# запас на праздники». The 8-60-day «accepted-stale» band is DEAD; its enum
+# members stay legacy-read only.
+MAX_AGE_DAYS = 14
 
 
 def classify_freshness(form_date: date, today: date) -> Freshness:
-    """≤7d FRESH · ≤60d STALE (accepted, flagged old) · else TOO_OLD (rejected)."""
-    age = (today - form_date).days
-    if age <= FRESH_DAYS:
-        return Freshness.FRESH
-    if age <= STALE_DAYS:
-        return Freshness.STALE
-    return Freshness.TOO_OLD
+    """≤14d FRESH · else TOO_OLD (rejected). Undated forms never reach here —
+    the caller treats form_date=None as FRESH (unchanged behaviour)."""
+    return (
+        Freshness.FRESH
+        if (today - form_date).days <= MAX_AGE_DAYS
+        else Freshness.TOO_OLD
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,7 +147,6 @@ def apply_slotting(
     if freshness is Freshness.TOO_OLD:
         return reject(FileVerdict.REJECTED_OLD)
 
-    stale = freshness is Freshness.STALE
     slots = list(snapshot.slots)
     by_item = {slot.panel_item: idx for idx, slot in enumerate(slots)}
     filled_any = False
@@ -160,7 +161,7 @@ def apply_slotting(
             update={
                 "filled": True,
                 "lab_source": inp.lab_source,
-                "stale": stale,
+                "stale": False,  # fix-1 D4: the stale band is dead (field kept)
                 "file_id": inp.file_id,
                 "form_date": inp.form_date,
                 "analysis_name": decision.analysis_name,
@@ -174,7 +175,7 @@ def apply_slotting(
     if not filled_any:
         return reject(FileVerdict.DUPLICATE)
 
-    verdict = FileVerdict.ACCEPTED_STALE if stale else FileVerdict.ACCEPTED
+    verdict = FileVerdict.ACCEPTED
     return (
         _with_trail(
             snapshot,

@@ -63,6 +63,8 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger(__name__)
 
+# ACCEPTED_STALE: legacy-read only (fix-1 D4) — kept so pre-existing LAB dev
+# trails still count as accepted; NO writer emits it (drift-locked).
 _ACCEPT_VERDICTS = (FileVerdict.ACCEPTED, FileVerdict.ACCEPTED_STALE)
 _EDIT_ERRORS = (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError)
 _ERR_THROTTLE_TTL = 3600  # one error-topic line per category per hour (design §4)

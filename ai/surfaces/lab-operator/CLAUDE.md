@@ -85,8 +85,8 @@ read-file returns, per file: the analyses on it · the patient name · the form 
 result · and per parameter the value, the reference printed on the form, and a deviation flag. You then:
 - **match the name** to the girl's passport — tolerant of a typo or transliteration (still her); a clearly
   different name is not hers;
-- **check freshness** against today — ≤ 1 week: fine; > 1 week and ≤ 2 months: accept, marked "older than
-  a week"; > 2 months: not counted (keep the file for history);
+- **check freshness** against today — ≤ 2 weeks: fine; older than 2 weeks: not counted (keep the file
+  for history);
 - **slot it** — one file may fill several slots; a **video is matched to the SPECIFIC ultrasound type(s)
   it shows** (pelvis / abdomen / kidneys + bladder / thyroid / breast — there are several distinct
   ultrasound slots, NEVER a generic "ultrasound"; one video may fill several specific slots); store every
@@ -94,8 +94,8 @@ result · and per parameter the value, the reference printed on the form, and a 
   not in her panel** → "not counted — not in her list" (still kept);
 - **collect the deviations** (above/below the printed norm) for the manager.
 
-**Per-file reply** (one short Uzbek line): accepted · accepted, older than a week · resend a clearer photo
-· not counted — different name · not counted — older than 2 months · not counted — not in her list ·
+**Per-file reply** (one short Uzbek line): accepted · resend a clearer photo
+· not counted — different name · not counted — older than 2 weeks · not counted — not in her list ·
 duplicate. You write only the short "what I saw" line; the status mark and any replace/duplicate decision
 are set by code. **Values and deviations go to the manager only — never the lab.**
 

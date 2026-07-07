@@ -68,6 +68,18 @@ def test_could_not_process_uz_branch() -> None:
     assert "tushunolmadim" in text.lower()
 
 
+def test_rejected_old_says_two_weeks_uz() -> None:
+    # fix-1 D4: the rejection threshold moved from 2 months to 2 weeks.
+    from apps.lab.models.enums import FileVerdict
+
+    token = _lang_var.set("uz")
+    try:
+        line = BoardTemplates.status_line(FileVerdict.REJECTED_OLD)
+    finally:
+        _lang_var.reset(token)
+    assert "2 haftadan eski" in line
+
+
 def test_send_photo_not_video_removed() -> None:
     # Video is now accepted (LAB2b) — the refusal string is gone.
     assert not hasattr(BoardTemplates, "send_photo_not_video")

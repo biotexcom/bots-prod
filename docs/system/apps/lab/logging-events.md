@@ -32,7 +32,7 @@
 
 ## Intake (LAB2 — `lab/services/lab_intake_service.py`)
 
-Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_completed` bracket every intake; `outcome` ∈ `accepted` / `accepted_stale` / `rejected_*` / `duplicate` / `not_a_form` / `queued` / `no_trail_fallback` (fix-1: a clean operator turn recorded nothing — the `could_not_process` reply is shown and the journal row is `mark_done`d, NO paid re-run).
+Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_completed` bracket every intake; `outcome` ∈ `accepted` / `accepted_stale` (legacy — no writer since fix-1 D4) / `rejected_*` / `duplicate` / `not_a_form` / `queued` / `no_trail_fallback` (fix-1: a clean operator turn recorded nothing — the `could_not_process` reply is shown and the journal row is `mark_done`d, NO paid re-run).
 
 | Event | Level | Keys |
 |---|---|---|

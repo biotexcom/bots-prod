@@ -22,9 +22,8 @@ NOW = datetime(2026, 6, 26)
     "delta,expected",
     [
         (0, Freshness.FRESH),
-        (7, Freshness.FRESH),
-        (8, Freshness.STALE),
-        (60, Freshness.STALE),
+        (14, Freshness.FRESH),  # boundary: exactly 2 weeks → accepted
+        (15, Freshness.TOO_OLD),  # boundary: 15 days → rejected
         (61, Freshness.TOO_OLD),
     ],
 )
@@ -106,12 +105,14 @@ def test_accepted_fills_slot() -> None:
     assert any(s.filled and s.panel_item == item for s in snap.slots)
 
 
-def test_stale_marks_slot() -> None:
+def test_10_day_old_form_is_plain_accepted() -> None:
+    # fix-1 D4: the 8-60-day «accepted-stale» band is DEAD — a 10-day form is
+    # plainly ACCEPTED, never flagged stale.
     item = next(s.panel_item for s in _snap().slots)
     snap, verdict = apply_slotting(
         _snap(),
         _input(
-            form_date=T - timedelta(days=30),
+            form_date=T - timedelta(days=10),
             decisions=[
                 SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])
             ],
@@ -120,9 +121,9 @@ def test_stale_marks_slot() -> None:
         operator_id=1,
         now=NOW,
     )
-    assert verdict is FileVerdict.ACCEPTED_STALE
+    assert verdict is FileVerdict.ACCEPTED
     slot = next(s for s in snap.slots if s.panel_item == item)
-    assert slot.filled and slot.stale
+    assert slot.filled and slot.stale is False
 
 
 def test_older_duplicate_does_not_replace() -> None:

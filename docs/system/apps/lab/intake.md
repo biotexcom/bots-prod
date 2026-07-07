@@ -171,8 +171,11 @@ unregistered) and `register_surface(build_lab_operator_config(...))`.
 - **Panels** — `lab/features/board/panels.py`: `PanelItem{id, display, kind}`;
   ultrasound split into specific sub-slots (surrogate 5, donor 2). `id` is the slot
   key; `display` the label. Counts: surrogate 33, surrogate+donor 36, donor 11.
-- **Freshness** — `FRESH_DAYS=7`, `STALE_DAYS=60`. ≤7d ACCEPTED · ≤60d ACCEPTED_STALE
-  (slot `stale=True`) · >60d REJECTED_OLD.
+- **Freshness** — `MAX_AGE_DAYS=14` (fix-1 D4, owner: «2 weeks covers holidays»).
+  ≤14d ACCEPTED · >14d REJECTED_OLD (undated forms stay accepted). The 8-60-day
+  «accepted-stale» band is DEAD; `FileVerdict.ACCEPTED_STALE` + `Freshness` were
+  reduced to FRESH/TOO_OLD — `ACCEPTED_STALE` is legacy-read only (no writer,
+  drift-locked; LAB dev trails still carry it, prod has no lab rows).
 - **Dup/replace** — strictly-newer `form_date` replaces; same-or-older = DUPLICATE;
   a missing date never replaces a dated fill.
 

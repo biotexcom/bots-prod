@@ -166,12 +166,14 @@ class BoardTemplates:
 # FileVerdict (a new verdict without a line fails the verdict-coverage test).
 _STATUS_LINES: dict[FileVerdict, Callable[[], str]] = {
     FileVerdict.ACCEPTED: lambda: _t(ru="🟢 Принято", uz="🟢 Qabul qilindi"),
+    # fix-1 D4: ACCEPTED_STALE is legacy-read only (no writer) — the line stays to
+    # render pre-existing LAB dev trails that still carry the verdict.
     FileVerdict.ACCEPTED_STALE: lambda: _t(
         ru="🟢 Принято, старше недели", uz="🟢 Qabul qilindi, bir haftadan eski"
     ),
     FileVerdict.REJECTED_FOREIGN: lambda: _t(ru="⛔ Другое имя", uz="⛔ Boshqa ism"),
     FileVerdict.REJECTED_OLD: lambda: _t(
-        ru="⛔ Старше 2 месяцев", uz="⛔ 2 oydan eski"
+        ru="⛔ Старше 2 недель", uz="⛔ 2 haftadan eski"
     ),
     FileVerdict.NOT_IN_PANEL: lambda: _t(ru="⛔ Нет в списке", uz="⛔ Ro'yxatda yo'q"),
     FileVerdict.DUPLICATE: lambda: _t(ru="🔁 Дубликат", uz="🔁 Dublikat"),
