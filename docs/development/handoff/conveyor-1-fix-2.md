@@ -2,12 +2,13 @@
 
 **Backlog row:** `docs/development/backlog.md` → medtrack → "Конвейер-1-fix-2".
 **Design:** `docs/development/plans/2026-07-06-conveyor-1-fix-design.md` — the SHARED
-multi-phase design. fix-2 = §3 rows 10–13, detail §4.10–§4.13 + **§4.11а** (download-
-failure closure, owner 2026-07-07). fix-1 (§3 rows 1–9) is DONE — its mechanics are the
-substrate this UX rides on.
+multi-phase design. fix-2 = §3 rows 10–13 + 15, detail §4.10–§4.13 + **§4.11а**
+(download-failure closure) + **§4.11б** (grace-window double-run closure) + **§4.15**
+(hardening batch) — all three owner 2026-07-07. fix-1 (§3 rows 1–9) is DONE — its
+mechanics are the substrate this UX rides on.
 
 ## Checklist
-- [ ] Design · DONE (shared design, fix-2 sections authored) — commit `c96be667` + §4.11а `8603f17a`
+- [ ] Design · DONE (shared design, fix-2 sections authored) — commit `c96be667` + §4.11а `8603f17a` + §4.11б/§4.15 `707eb2a0`
 - [ ] Plan · commit `<hash>`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
@@ -26,13 +27,18 @@ recorded-file-never-parked, the queue journal + poller). Four deliverables (desi
   worst case measured **831/1024**); **NO dots animation anywhere in the group** — this is
   where **`HeaderAnimator` is DELETED** (`_ANIM_INTERVAL`, the lab `with_dots` group usage;
   the DM `claude_runner` animation STAYS — see fix-1 memory). **+ §4.11а download-failure
-  closure** (see LOCKED below).
+  closure + §4.11б grace-window double-run closure** (see LOCKED below).
 - **Row 12 (#8 reduced) — girl-topic titles + icons + 👶** (§4.12): title
   `⏳/✅/❌ Фамилия И.О. (Manager)` — **NO counter** (owner cancelled n/m — every rename posts
   a service message into the topic, so a per-file counter would spam); topic icon by program
   (🤰 / 👶); **👶 replaces 🥚 EVERYWHERE** (lists, reports, lab).
 - **Row 13 (#3) — DROP `lab_partners.panel`** (§4.13): migration DROP + `LabConfig`/
   `LabPartner`/SELECT cleanup + ~14 test-fixture files.
+- **Row 15 — hardening batch** (§4.15, owner 2026-07-07, from the fix-1 Post-work
+  review): H1 `final_check` failure → ERROR + redue-retry · H2 `_report_collected`
+  narrow except + replayable 🟢 flip · H3 GroupSender dedup-dict cap (512) ·
+  H4 `QueueCategory`/`FileKind` Literals. One task group; H1+H2 sequence WITH/AFTER
+  the §4.11а/§4.11б restructure (same file), H3+H4 standalone.
 
 ## LOCKED decisions
 - Every target behaviour = OWNER decision (acceptance 2026-07-06 + design session) —
@@ -42,8 +48,19 @@ recorded-file-never-parked, the queue journal + poller). Four deliverables (desi
   park and the operator sees no reply. fix-2 closes it: **journal INSERT first-of-all**
   (before download) · **idempotent capture** (a probe, not attempt-0-gated) · **📥 posted
   BEFORE download** · **download-failure + dead-letter edit the ladder reply** · **stamina
-  mini-retry on `get_file`/`download`**. This RESTRUCTURES `intake_file` — see «Owner —
-  proposals» F1 below, which the same restructure should also resolve.
+  mini-retry on `get_file`/`download`**. This RESTRUCTURES `intake_file`.
+- **§4.11б grace-window double-run closure (owner 2026-07-07)** — closes the fix-1
+  Post-work HIGH finding (F1, confirmed reachable) from BOTH sides: **J1** the attempt-0
+  journal row is born `status='processing'` with `next_attempt_at = now +
+  PROCESSING_DEADLINE_S (900 s)` (`JOURNAL_GRACE_S` dies); the poller claims
+  `status IN ('queued','processing')` due rows — an in-flight attempt-0 is invisible,
+  a crashed one is rescued after 15 min (`lab_intake_rescued` INFO); `redue` gains
+  `status='queued'`; migration `lab/006` re-creates the partial claim index under the
+  new predicate (drift-lock count 32 → 33). **J2** same-`file_id` re-record on a filled
+  slot is idempotent → `ACCEPTED`, never a false «🔁 Дубликат» (a DIFFERENT file with
+  same-or-older data stays `DUPLICATE`).
+- **§4.15 hardening batch (owner 2026-07-07)** — H1–H4 as summarized in WHAT above;
+  full detail + tests per item in the design section.
 - Titles have NO counter; program icon 🤰/👶; 👶 replaces 🥚 everywhere.
 - The checklist card is ONE renderer, IDENTICAL on board + pinned topic; board keyboard adds
   [📂 Mavzu], topic omits it (design §4.11).
@@ -51,11 +68,14 @@ recorded-file-never-parked, the queue journal + poller). Four deliverables (desi
 
 ## SCOPE of next step (Plan)
 Author the executable TDD plan (`docs/development/plans/2026-07-06-conveyor-1-fix-2-plan.md`)
-for rows 10–13 + §4.11а. Close every fork at Design-level from the design doc; Plan asks the
-owner NOTHING (per `feedback_plan_stage_no_questions`). Follow `dev-plan` gates. The plan
-must sequence: (a) the ladder + unified card renderer (deletes `HeaderAnimator`), (b) the
-§4.11а intake restructure (journal-first-of-all + idempotent capture + 📥-before-download +
-stamina mini-retry), (c) Mavzu button, (d) title/icon/👶, (e) DROP panel migration + cleanup.
+for rows 10–13 + 15 (§4.10–§4.13 + §4.11а + §4.11б + §4.15). Close every fork at
+Design-level from the design doc; Plan asks the owner NOTHING (per
+`feedback_plan_stage_no_questions`). Follow `dev-plan` gates. The plan must sequence:
+(a) the ladder + unified card renderer (deletes `HeaderAnimator`), (b) the §4.11а+§4.11б
+intake restructure (journal-first-of-all AS `processing` + idempotent capture +
+📥-before-download + stamina mini-retry + slotting same-file idempotency + mig lab/006),
+(c) H1+H2 hardening (same file — after b), (d) Mavzu button, (e) title/icon/👶,
+(f) DROP panel migration + cleanup, (g) H3+H4 (standalone, any slot).
 
 ## READ-FIRST
 1. The DESIGN §4.10–§4.13 + §4.11а in full — `docs/development/plans/2026-07-06-conveyor-1-fix-design.md`.
@@ -79,51 +99,15 @@ stamina mini-retry), (c) Mavzu button, (d) title/icon/👶, (e) DROP panel migra
 - §4.11а mini-retry uses `stamina` — confirm the exact `on=` exception set at Plan
   (`get_file`/`download` transient errors), per `feedback_context7_full_api_sweep_at_plan`.
 
-## ⚠️ Owner — proposals (surfaced from fix-1 Post-work review, 2026-07-07)
-The fix-1 Post-work multi-agent review found these; verified against code, NOT fixed in fix-1
-(design-level or out of phase scope). Owner decides; several are natural fix-2 work.
-- **[HIGH · F1 — grace-window false «Дубликат», phase-introduced] Confirmed reachable.** With
-  the journal-first reorder, at attempt 0 the queue row is INSERTed `status='queued'`,
-  `next_attempt_at = now + JOURNAL_GRACE_S (300s)`, then the operator runs with NO row lock.
-  Under flood (GroupSender 18/min pacing + `LabOperatorPool` sem=2), a later file's attempt-0
-  can still be running past 300s → the poller claims the row, `repaint_from_trail` returns
-  False (no trail yet), and runs a SECOND concurrent operator read of the SAME file. Slotting
-  (`slotting.py:158-176`) returns `FileVerdict.DUPLICATE` for a same-`file_id` re-record on an
-  already-filled slot → a genuine false «Дубликат» (+ a duplicate paid GCS read) — the exact
-  bug fix-1 targeted, reintroduced via the grace window. **Fix is design-level** (owner-LOCKED
-  `JOURNAL_GRACE_S`): options — mark the row `processing` during attempt-0 so `claim_due`
-  skips it · a real in-progress lock · make a same-`file_id` re-record idempotent (ACCEPTED,
-  not DUPLICATE) · larger grace. **Recommend closing inside §4.11а** (it already restructures
-  `intake_file` + the journal ordering). · re-run: the correctness reviewer's scenario. · harden:
-  a regression test where attempt-0 is still in-flight when the poller claims the row.
-- **[LOW · F3] GroupSender leaks per-message state unboundedly.** `_last_content` /
-  `_last_edit_at` (keyed `(chat_id, message_id)`) are never evicted — every reply/header adds
-  an entry for life. Bounded in practice by weekly deploys, but a real leak. Proposal: cap via
-  an LRU/size bound (the subtlety: no natural «message finalized» signal → a naive cap can miss
-  a still-active message's dedup state). · harden: a growth test.
-- **[MED · pre-existing, out of fix-1 scope] `final_check` operator failure is WARNING, not
-  ERROR.** `lab_intake_service.py` `final_check` logs `lab_final_check_error` at `logger.warning`
-  and returns — does NOT reach the error topic (`TelegramErrorHandler` is ERROR+), and a complete
-  panel then stays silently un-collected with no retry (the warning-swallow predates fix-1;
-  `-S` last-touched `f6c5cc70`). Proposal: `logger.error` + a recovery path for a failed
-  collected-gate. (Distinct from fix-1's F2 fix, which stopped `final_check` RAISING from
-  parking the file.)
-- **[MED · pre-existing sink code `7c7256bf`, out of fix-1 scope] `_report_collected` bare
-  `except Exception` + false «replayable».** The catch wraps the sink call AND the deviations
-  comprehension (a snapshot-shape bug is masked as `lab_sink_write_failed`), and the docstring's
-  «replayable from lab_events» is false — `_report_collected` only runs on the FIRST collected
-  event, so a single sink failure permanently fails the card flip. Proposal: narrow the except
-  to infra errors + a real replay path.
-- **[MED · type-design, project rule] `category` / `file_kind` are bare `str` at the repo
-  WRITE boundary** (`enqueue`/`redue` params) while `QueueRow` reads them as `Literal`. The
-  read `Literal` is documentation-only (`QueueRow(**dict(row))` does not validate). Proposal:
-  a `QueueCategory` / `FileKind` Literal (or StrEnum) on the write side. NOT fixed in fix-1
-  because `file_kind` cascades to handler signatures — wants a boundary narrow/cast. (`category`
-  alone is clean — built from a 2-literal ternary — and could land standalone.)
+## ⚠️ Owner — proposals (remaining open; fix-1 Post-work review, 2026-07-07)
+The review's five substantive findings were DECIDED by the owner 2026-07-07 and are now
+fix-2 scope (§4.11б: grace-window false «Дубликат»; §4.15 H1–H4: `final_check` surfacing,
+`_report_collected` replay, sender dict cap, queue Literals) — no longer proposals. Still open:
 - **[LOW · test debt] Lower-rated GroupSender/intake coverage gaps** (test-analyzer): stop()
   timeout→cancel path, per-chat pacing isolation, `_throttled_error_topic` one-per-hour,
   `_ensure_header` graceful-degrade-vs-park, repaint-of-last-file→final_check, poller per-row
-  exception isolation, `dd/mm/yyyy` + `_yymmdd` 2000s-pivot passport branches. Add opportunistically.
+  exception isolation, `dd/mm/yyyy` + `_yymmdd` 2000s-pivot passport branches. Add
+  opportunistically where fix-2 tasks touch the same files.
 - **[LOW · UX] `on_topic` silent return** when `board_thread` can't be resolved
   (`board/handlers.py`) — the worker gets no jump-link + no log. Add a WARNING + toast.
 - **[MED · process] `/code-review low`** (dev-execute §6) routes to a high-effort multi-agent
@@ -134,13 +118,14 @@ The fix-1 Post-work multi-agent review found these; verified against code, NOT f
 
 ## NEXT
 Plan — invoke `dev-plan`. Design is COMPLETE (shared design, fix-2 sections §4.10–§4.13 +
-§4.11а authored). Produce the executable TDD plan for rows 10–13 + §4.11а, self-verify gate
-PASS, then hand-off flips to `NEXT: Execute`. NOTHING is deployed by this phase (master only) —
-no `master → main` merge without the owner's explicit ask.
+§4.11а + §4.11б + §4.15 authored — plan-ready per owner 2026-07-07). Produce the executable
+TDD plan for rows 10–13 + 15, self-verify gate PASS, then hand-off flips to `NEXT: Execute`.
+NOTHING is deployed by this phase (master only) — no `master → main` merge without the
+owner's explicit ask.
 
 ## OUT of scope
 - fix-1 (§3 rows 1–9) — DONE (`git log`).
 - `lab-access-mcp` (§4.14) — own future Design WITH the owner.
-- The pre-existing owner-proposals above beyond §4.11а/F1 — owner decides whether they ride
-  fix-2 or a later phase; do NOT silently fold them into the plan without the owner.
+- The remaining OPEN proposals above (test debt, `on_topic`, the two process items) — NOT
+  fix-2 tasks; owner decides separately. Do NOT silently fold them into the plan.
 - `.claude/rules/*`, `CLAUDE.md` — read-only.
