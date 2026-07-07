@@ -82,6 +82,21 @@ Turn design §3/§4 into a zero-context TDD task plan. 13 change items (§3 tabl
   logs show more — the novel-combo belt makes under-listing self-correcting, not dangerous.
 - `process-observations.md`: 0 lines appended this session (honest zero).
 
+## DEPLOY = partial cherry-pick — MANDATORY (owner 2026-07-07; full rules: seed §Деплой)
+This phase ships to prod ALONE — `master` is ~689 commits ahead of `main` (Конвейер/lab held back);
+`git merge master → main` is FORBIDDEN for this phase.
+- **Execute:** keep the diff inside `apps/call_bot/` + its tests; any `libs/` touch → its own line in
+  this hand-off (cherry-pick conflict candidate); never rely on undeployed code (check with
+  `git diff main..master -- <file>`) without an explicit note here.
+- **Shared working tree:** конвейер sessions run in PARALLEL in this same checkout — `git add` ONLY
+  your own files, NEVER `git add -A`/`git commit -a`. A stray `apps/lab` file inside a phase commit
+  rides the cherry-pick straight to prod.
+- **Post-work:** produce the **deploy manifest** in this hand-off — exact SHA list of every phase
+  commit (cherry-pick order) + the phase files that also carry undeployed `main..master` changes.
+- **Deploy session:** branch off `main` → cherry-pick the manifest SHAs → FULL test suite +
+  pre-deploy audits ON THAT BRANCH (green `master` proves nothing) → merge to `main` → push/deploy
+  ONLY on the owner's explicit go.
+
 ## NEXT
 Plan — invoke `dev-plan` → `docs/development/plans/2026-07-07-obzvon-1-plan.md`.
 
