@@ -6,10 +6,12 @@ multi-phase design. fix-2 = §3 rows 10–13 + 15, detail §4.10–§4.13 + **§
 (download-failure closure) + **§4.11б** (grace-window double-run closure) + **§4.15**
 (hardening batch) — all three owner 2026-07-07. fix-1 (§3 rows 1–9) is DONE — its
 mechanics are the substrate this UX rides on.
+**Plan:** `docs/development/plans/2026-07-06-conveyor-1-fix-2-plan.md` (READ FIRST at
+Execute — 16 tasks, task graph, clarify log C1–C18, self-verify gate PASS).
 
 ## Checklist
-- [ ] Design · DONE (shared design, fix-2 sections authored) — commit `c96be667` + §4.11а `8603f17a` + §4.11б/§4.15 `707eb2a0`
-- [ ] Plan · commit `<hash>`
+- [x] Design · DONE (shared design, fix-2 sections authored) — commit `c96be667` + §4.11а `8603f17a` + §4.11б/§4.15 `707eb2a0`
+- [x] Plan · commit `04c201c2` (2026-07-07 — plan + step ledger + 1 process observation)
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
@@ -66,38 +68,53 @@ recorded-file-never-parked, the queue journal + poller). Four deliverables (desi
   [📂 Mavzu], topic omits it (design §4.11).
 - `lab-access-mcp` (§4.14) is a SEPARATE future phase (own Design with the owner) — NOT fix-2.
 
-## SCOPE of next step (Plan)
-Author the executable TDD plan (`docs/development/plans/2026-07-06-conveyor-1-fix-2-plan.md`)
-for rows 10–13 + 15 (§4.10–§4.13 + §4.11а + §4.11б + §4.15). Close every fork at
-Design-level from the design doc; Plan asks the owner NOTHING (per
-`feedback_plan_stage_no_questions`). Follow `dev-plan` gates. The plan must sequence:
-(a) the ladder + unified card renderer (deletes `HeaderAnimator`), (b) the §4.11а+§4.11б
-intake restructure (journal-first-of-all AS `processing` + idempotent capture +
-📥-before-download + stamina mini-retry + slotting same-file idempotency + mig lab/006),
-(c) H1+H2 hardening (same file — after b), (d) Mavzu button, (e) title/icon/👶,
-(f) DROP panel migration + cleanup, (g) H3+H4 (standalone, any slot).
+## SCOPE of next step (Execute)
+Implement the PLAN task-by-task (`2026-07-06-conveyor-1-fix-2-plan.md`, 16 tasks, TDD,
+one checkpoint commit per task, order per the task-graph table; [P]-marked tasks may
+reorder). The plan is self-contained: exact files, signatures, SQL, template wordings
+(owner UZ verbatim), test code, run commands, BLAST call-site lists. Do NOT re-derive
+decisions — the clarify log C1–C18 closed every fork.
 
 ## READ-FIRST
-1. The DESIGN §4.10–§4.13 + §4.11а in full — `docs/development/plans/2026-07-06-conveyor-1-fix-design.md`.
-2. `apps/lab/services/lab_intake_service.py::intake_file` — the orchestrator §4.11а
-   restructures (fix-1 left it C18; the reorder is journaled at fix-1's `git log`).
-3. `apps/lab/features/board/intake_render.py::HeaderAnimator` — the class fix-2 DELETES.
-4. `libs/telegram/group_sender.py` — the flood killer the ladder + card edits ride (fix-1).
-5. `docs/system/apps/lab/intake.md` — the system spec to keep in sync (knowledge-sync gate).
+1. The PLAN in full — `docs/development/plans/2026-07-06-conveyor-1-fix-2-plan.md`
+   (its READ-FIRST list points into the design + source).
+2. The DESIGN §4.10–§4.15 — behaviour ground truth if a plan line ever seems ambiguous.
 
 ## GOTCHAS
-- **831/1024 caption budget** is UTF-16 code units (Telegram limit) — the worst-case render
-  test is mandatory (design §4.11 / success criteria §806).
-- Deleting `HeaderAnimator` touches its drift-lock + the fire-and-forget render drain
-  (`tests/mock_server/client.py::_drain_all_renders`) — remove the animator entry there.
-- Row 13 DROP `lab_partners.panel` needs the TWO-deploy backwards-read rule (`database.md` #19)
-  IF prod had the column read — verify current readers before the DROP migration.
-- 👶-replaces-🥚 is EVERYWHERE (lists, reports, lab) — grep the whole tree, not just lab.
+- **PARALLEL SESSION's UNSTAGED edits live in the tree**: `docs/development/backlog.md`
+  (row 83 title) + `docs/development/plans/2026-05-05-phase-83-design.md` — a Phase-83
+  session's work. NEVER `git add -A` / `git add .`; stage checkpoint files BY NAME.
+  (This Plan session staged its own backlog hunk selectively via a filtered patch.)
+- **831/1024 caption budget** is UTF-16 code units — `CAPTION_BUDGET = 974`; the
+  worst-case render test is Task 3 (mandatory).
+- **editMessageCaption/Text WITHOUT `reply_markup` STRIPS the inline keyboard** — every
+  card-caption edit passes the keyboard (plan Task 5 tests pin this).
+- GroupSender tests need the FAKE clock+sleeper pair (advancing clock); a real clock with
+  an instant sleeper makes `_pace` spin forever (probe-proven this session).
+- The mini-retry test re-enters `stamina.set_testing(True, attempts=3)` — the autouse
+  testing fixture sets attempts=1, which would hide the retry (plan Task 7 test shows it).
+- `HeaderAnimator` deletion: NO entry exists in `_drain_all_renders` (verified — the old
+  hand-off note was stale); the animator lives only in `intake_render.py` + the service
+  start/stop sites; T16 greps for stragglers.
+- Row 13 DROP `panel`: single-deploy is SAFE — verified this session: prod predates
+  `lab_partners` entirely; the only readers are `LabPartner`/`LabConfig`, both dropped in
+  the same task (plan Task 15 migration comment records this).
+- 👶-replaces-🥚: 8 code sites enumerated in plan Task 12; drift-lock scopes `apps/`+`libs/`
+  `*.py` only (docs of other phases stay — owner proposal below).
+- Migration count drift-lock changes TWICE: 33 at Task 7 (lab/006), 34 at Task 15
+  (call_bot/021) — keep the breakdown comments in sync.
+- Topic icon ids are Telegram-GLOBAL (fixed 112-sticker set) — probed via the dev bot,
+  valid for prod: 🤰 `5386609083400856174`, 👶 `5377675010259297233`.
 
 ## NOT DONE / residual (mandatory)
-- fix-2 is un-started beyond Design. The plan does not exist yet.
-- §4.11а mini-retry uses `stamina` — confirm the exact `on=` exception set at Plan
-  (`get_file`/`download` transient errors), per `feedback_context7_full_api_sweep_at_plan`.
+- Execute is un-started — no fix-2 code exists yet; the plan is the only artifact.
+- The §4.11а stamina question from the previous hand-off is RESOLVED at Plan
+  (ledger + plan External-API table): `on=TelegramNetworkError`, inline
+  `stamina.retry_context(...)`, verified against installed stamina 25.2.0.
+- Plan-time probes ran against dev only (icon set live probe; J2/H3/run_once red-proofs);
+  nothing was verified on prod (nothing needed — no deploy this phase).
+- process-observations: 1 line appended this session (dev-plan §5 ↔
+  `superpowers:writing-plans` contradictions — save path / header / end-of-plan question).
 
 ## ⚠️ Owner — proposals (remaining open; fix-1 Post-work review, 2026-07-07)
 The review's five substantive findings were DECIDED by the owner 2026-07-07 and are now
@@ -109,7 +126,12 @@ fix-2 scope (§4.11б: grace-window false «Дубликат»; §4.15 H1–H4: 
   exception isolation, `dd/mm/yyyy` + `_yymmdd` 2000s-pivot passport branches. Add
   opportunistically where fix-2 tasks touch the same files.
 - **[LOW · UX] `on_topic` silent return** when `board_thread` can't be resolved
-  (`board/handlers.py`) — the worker gets no jump-link + no log. Add a WARNING + toast.
+  (`board/handlers.py`) — ABSORBED by plan Task 10: the rework deletes the transient
+  post (no `board_thread` lookup remains) and always answers with a toast.
+- **[LOW · docs] WA1/WA2 designs still specify 🥚 badges**
+  (`2026-07-01-whatsapp-intake-design.md:60`, `2026-07-02-wa2-obzvon-design.md:42-43,117-118`)
+  — under «👶 everywhere» those unexecuted designs would reintroduce 🥚; owner to decide
+  whether they inherit 👶 (fix-2 does NOT edit other phases' designs).
 - **[MED · process] `/code-review low`** (dev-execute §6) routes to a high-effort multi-agent
   Workflow that the same skill forbids at Execute; the single-context `low` path seems
   unavailable via the Skill tool. Reconcile the redirect (owner-governed). Carried from fix-1.
@@ -117,11 +139,10 @@ fix-2 scope (§4.11б: grace-window false «Дубликат»; §4.15 H1–H4: 
   the lab suite). Widen the trio. Carried from fix-1.
 
 ## NEXT
-Plan — invoke `dev-plan`. Design is COMPLETE (shared design, fix-2 sections §4.10–§4.13 +
-§4.11а + §4.11б + §4.15 authored — plan-ready per owner 2026-07-07). Produce the executable
-TDD plan for rows 10–13 + 15, self-verify gate PASS, then hand-off flips to `NEXT: Execute`.
-NOTHING is deployed by this phase (master only) — no `master → main` merge without the
-owner's explicit ask.
+Execute — invoke `dev-execute` → implement
+`docs/development/plans/2026-07-06-conveyor-1-fix-2-plan.md` (16 tasks, checkpoint commit
+per task). NOTHING is deployed by this phase (master only) — no `master → main` merge
+without the owner's explicit ask.
 
 ## OUT of scope
 - fix-1 (§3 rows 1–9) — DONE (`git log`).
