@@ -98,16 +98,24 @@ the first send loses nothing (F-C7). The order:
    `file_id`, tells the operator to `read_file`). `contextlib.aclosing` on the stream.
 6. After the operator run, read the snapshot and look for the file's `FileTrail`
    entry FIRST. If it exists the file IS slotted (even if a non-terminal `error`
-   StreamEvent was seen) → edit the reply via `file_reply(verdict, seen_description)`,
-   sync the header (topic message + board card caption), if `is_complete` →
-   `final_check`; on attempt 0 `mark_done(queue_id)`; return `True`.
-7. No trail entry → the file was not recorded → `_on_failure(error_text or
-   "no_trail", queue_id=queue_id)`: classify
-   (`ClaudeBannerTemplates.classify_error` → `credit_limit` vs `transient`), on
-   attempt 0 `redue` the SAME journal row (never a second INSERT) + append the
-   `file_queued` event, throttle the error topic (`SET lab:err_throttle:{category} NX
-   EX 3600`), edit the reply to `queued_line()`; return `False`. (fix-1 Task 13 splits
-   a clean no-trail turn off into a `could_not_process` fallback + `mark_done`.)
+   StreamEvent was seen). **fix-1 #11 — a recorded file is NEVER re-queued:** the
+   reply edit (`file_reply(verdict, seen_description)`) + header sync run inside
+   their OWN `try/except` — any failure there is a RENDER failure
+   (`lab_intake_render_failed` ERROR → error topic), never a park. Then, OUTSIDE
+   that guard, if `is_complete` → `final_check` (so the completeness check still
+   fires when the last file's render crashed); on attempt 0 `mark_done(queue_id)`;
+   return `True`.
+7. No trail entry → the file was not recorded. **fix-1 splits the two cases:**
+   - `error_text` non-empty (real engine failure) → `_on_failure(error_text,
+     queue_id=queue_id)`: classify (`ClaudeBannerTemplates.classify_error` →
+     `credit_limit` vs `transient`), on attempt 0 `redue` the SAME journal row
+     (never a second INSERT) + append the `file_queued` event, throttle the error
+     topic (`SET lab:err_throttle:{category} NX EX 3600`), edit the reply to
+     `queued_line()`; return `False`.
+   - clean turn, nothing recorded (the operator handled it as a dialog / a brain
+     gap) → `lab_intake_no_trail` WARNING, edit the reply to `could_not_process()`
+     (the last-resort bilingual «пришлите чётче / что передать» line), on attempt 0
+     `mark_done(queue_id)`, return `True` — NO paid re-run (#12E). `outcome=no_trail_fallback`.
 8. `except Exception` (last resort) — an unexpected infra error/bug must never lose
    the file or freeze the reply: `logger.exception` (→ error topic with traceback),
    `_park_unexpected(queue_id=queue_id)` (best-effort `redue(category=transient)` if

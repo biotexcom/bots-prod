@@ -373,12 +373,19 @@ class LabIntakeService:
                 if trail is not None:
                     # Recorded — even if a non-terminal error event was seen, the
                     # file IS slotted, so this is a success, not a queue.
-                    await self._edit(
-                        group_id,
-                        reply_id,
-                        file_reply(trail.verdict, trail.seen_description),
-                    )
-                    await self._sync_header(send_id, group_id, header_id, snapshot)
+                    try:
+                        await self._edit(
+                            group_id,
+                            reply_id,
+                            file_reply(trail.verdict, trail.seen_description),
+                        )
+                        await self._sync_header(
+                            send_id, group_id, header_id, snapshot
+                        )
+                    except Exception:
+                        # A recorded file is NEVER parked (#11): anything failing
+                        # after the trail is a RENDER failure — loud, not queued.
+                        logger.exception("lab_intake_render_failed")
                     if is_complete(snapshot) and not snapshot.collected:
                         await self.final_check(
                             send_id, group_id=group_id, operator_id=operator_id
@@ -387,20 +394,30 @@ class LabIntakeService:
                         await self._repo.mark_done(queue_id)
                     logger.info("lab_intake_completed", outcome=trail.verdict.value)
                     return True
-                # Not recorded: Claude down (error_text) or the operator ended
-                # without recording (no_trail) — never silently lose the file.
-                await self._on_failure(
-                    send_id,
-                    file_id,
-                    file_kind,
-                    group_id,
-                    thread_id,
-                    reply_id,
-                    error_text or "no_trail",
-                    queue_id=queue_id,
+                if error_text:
+                    # Real engine failure — park (re-due) the journal row + surface.
+                    await self._on_failure(
+                        send_id,
+                        file_id,
+                        file_kind,
+                        group_id,
+                        thread_id,
+                        reply_id,
+                        error_text,
+                        queue_id=queue_id,
+                    )
+                    logger.info("lab_intake_completed", outcome="queued")
+                    return False
+                # Clean turn, nothing recorded: the operator handled it as a dialog
+                # (or a brain gap) — last-resort reply, NO paid re-run (#12E).
+                logger.warning("lab_intake_no_trail", file_id=file_id)
+                await self._edit(
+                    group_id, reply_id, BoardTemplates.could_not_process()
                 )
-                logger.info("lab_intake_completed", outcome="queued")
-                return False
+                if queue_id is not None:
+                    await self._repo.mark_done(queue_id)
+                logger.info("lab_intake_completed", outcome="no_trail_fallback")
+                return True
             except Exception:
                 # Last resort: an unexpected infra error or bug must never lose the
                 # file or freeze the reply. Log the traceback (→ error topic), re-due

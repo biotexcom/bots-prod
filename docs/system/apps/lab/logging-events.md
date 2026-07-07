@@ -32,7 +32,7 @@
 
 ## Intake (LAB2 — `lab/services/lab_intake_service.py`)
 
-Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_completed` bracket every intake; `outcome` ∈ `accepted` / `accepted_stale` / `rejected_*` / `duplicate` / `not_a_form` / `queued`.
+Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_completed` bracket every intake; `outcome` ∈ `accepted` / `accepted_stale` / `rejected_*` / `duplicate` / `not_a_form` / `queued` / `no_trail_fallback` (fix-1: a clean operator turn recorded nothing — the `could_not_process` reply is shown and the journal row is `mark_done`d, NO paid re-run).
 
 | Event | Level | Keys |
 |---|---|---|
@@ -45,6 +45,8 @@ Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_c
 | `lab_collected` | INFO | `send_id` — the AI «collected» approval landed (writes the `collected` lab_event) |
 | `lab_collected_confirmed` | INFO | `send_id` — the final-check operator run confirmed completeness, green header rendered |
 | `lab_intake_unexpected` | ERROR | `attempt` — an unexpected infra error/bug mid-intake; the file is parked + the traceback reaches the error topic (the operator-ended-without-recording case is now a `lab_intake_completed` `outcome=queued`) |
+| `lab_intake_render_failed` | ERROR | (fix-1 #11) the reply/header render RAISED after the file was already recorded — a recorded file is NEVER re-queued, so this is logged loud (→ error topic) instead of parked |
+| `lab_intake_no_trail` | WARNING | `file_id` — (fix-1 #12E) a clean operator turn recorded nothing and returned no error; the `could_not_process` fallback reply is shown, the row is `mark_done`d, no re-run |
 | `lab_intake_error` | ERROR | `category`, `error` — a Claude failure, throttled ~1/h per category before the error topic |
 | `lab_intake_error_throttled` | WARNING | `category` — a Claude failure suppressed by the 1/h throttle |
 | `lab_final_check_error` | WARNING | `error` — the «collected» final-check operator run failed (retried next intake) |

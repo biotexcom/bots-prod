@@ -4,12 +4,13 @@ import asyncio
 from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import timedelta
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import asyncpg
 import pytest
 from aiogram.exceptions import TelegramRetryAfter
 
+from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabEventType, LabProgram
 from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.services.slotting import SlotDecision, SlottingInput
@@ -20,6 +21,7 @@ from libs.vision.reader import FileRef
 from tests.apps.lab.services.conftest import (
     _stub_operator_error,
     _stub_operator_no_trail,
+    _stub_operator_records_full_panel,
     _stub_operator_records_trail,
 )
 
@@ -268,25 +270,69 @@ async def test_mark_collected_gating(
     assert count == 1
 
 
-async def test_intake_file_queues_when_operator_ends_without_recording(
+async def test_render_failure_after_record_never_parks(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # no_trail defensive path: operator ends cleanly but never called
-    # record_analysis → the file must be parked, never silently dropped.
-    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
-    svc._operator.send = lambda *a, **k: _aiter([StreamEvent(kind="end", text="ok")])
+    # F-C4: the verdict edit blowing up must NOT queue a re-run (false Dublikat).
+    svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
+    _stub_operator_records_trail(svc, repo, send_id, file_id="f1")
+    svc._bot.edit_message_text.side_effect = RuntimeError("render bug")
     resolved = await svc.intake_file(
-        send_id=sid,
+        send_id=send_id,
         file_id="f1",
         file_kind="photo",
         group_id=-100,
-        thread_id=5,
-        operator_id=9,
+        thread_id=9,
+        operator_id=1,
     )
-    assert resolved is False
+    assert resolved is True  # a RENDER failure ≠ processing
     rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1))
-    assert any(r.file_id == "f1" for r in rows)
-    assert await repo.has_event(sid, LabEventType.FILE_QUEUED)
+    assert not [r for r in rows if r.file_id == "f1"]  # done, not re-dued
+
+
+async def test_clean_no_trail_turn_gets_fallback_reply_not_queue(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # C-1: the brain asked a question (no trail, no error) — no paid re-run.
+    svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
+    _stub_operator_no_trail(svc)
+    resolved = await svc.intake_file(
+        send_id=send_id,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=9,
+        operator_id=1,
+    )
+    assert resolved is True
+    rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1))
+    assert not [r for r in rows if r.file_id == "f1"]
+    last_edit = svc._bot.edit_message_text.call_args.kwargs["text"]
+    assert last_edit == BoardTemplates.could_not_process()
+
+
+async def test_final_check_runs_even_when_render_fails(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # self-review find §4.2: the LAST file records; the reply edit crashes; the
+    # completeness check must still fire (no more files are coming).
+    svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
+    _stub_operator_records_full_panel(svc, repo, send_id, file_id="f1")
+    svc._bot.edit_message_text.side_effect = RuntimeError("render bug")
+    final_check = AsyncMock()
+    # __slots__ forbids shadowing the bound method on the instance — patch the
+    # class attribute (an AsyncMock is not a descriptor, so `self` is not bound).
+    monkeypatch.setattr(svc.__class__, "final_check", final_check)
+    await svc.intake_file(
+        send_id=send_id,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=9,
+        operator_id=1,
+    )
+    final_check.assert_awaited_once()
 
 
 async def test_intake_file_parks_on_unexpected_error(

@@ -125,6 +125,23 @@ class BoardTemplates:
         # Same string as the QUEUED status line (one source — no spec drift).
         return BoardTemplates.status_line(FileVerdict.QUEUED)
 
+    @staticmethod
+    def could_not_process() -> str:
+        # fix-1 §4.5E: the last-resort per-file reply when a clean operator turn
+        # recorded nothing — replaces the false «queued» promise (no paid re-run).
+        return _t(
+            ru=(
+                "Не удалось понять этот файл. Если это анализ — пришлите "
+                "бланк чётче. Если это сообщение менеджеру — напишите, "
+                "что передать."
+            ),
+            uz=(
+                "Bu faylni tushunolmadim. Tahlil bo'lsa — blankani aniqroq "
+                "qilib qayta yuboring. Menejerga xabar bo'lsa — nima "
+                "yetkazishni yozing."
+            ),
+        )
+
     # ---- intake: aggregate header states (board caption ↔ topic header) --
     @staticmethod
     def checking_header(n: int, m: int) -> str:
