@@ -90,6 +90,88 @@ async def _on_disposition(
     )
 
 
+async def _on_disp_ask(
+    callback: CallbackQuery,
+    callback_data: TraineeAction,
+    card_fetcher: CardDataFetcher,
+    call_state: RedisCallState,
+    settings: Settings,
+) -> None:
+    """Itog tap → stage pending + redraw as confirm card. ZERO DB writes."""
+    assert callback.bot is not None
+    assert callback_data.contact_id is not None
+    assert callback_data.value is not None
+
+    telegram_id = callback.from_user.id
+    contact_id = callback_data.contact_id
+    disposition = callback_data.value
+
+    _not_found = False
+    try:
+        data = await card_fetcher.get_card_data(telegram_id, contact_id)
+    except* ContactNotFoundError:
+        _not_found = True
+    if _not_found:
+        return
+
+    await call_state.set_pending_disposition(
+        telegram_id, contact_id, disposition.value
+    )
+    logger.info(
+        "disposition_confirm_shown",
+        telegram_id=telegram_id,
+        contact_id=contact_id,
+        disposition=disposition.value,
+    )
+
+    # Instant confirm render — patch the blob copy (same pattern as post-итог).
+    patched_state = replace(data.call_state, pending_disposition=disposition.value)
+    fire_and_forget_render(
+        callback.bot,
+        telegram_id,
+        replace(data, call_state=patched_state),
+        webapp_url=settings.call.webapp_url,
+    )
+
+
+async def _on_disp_back(
+    callback: CallbackQuery,
+    callback_data: TraineeAction,
+    card_fetcher: CardDataFetcher,
+    call_state: RedisCallState,
+    settings: Settings,
+) -> None:
+    """◀ Нет on the confirm card → clear pending + redraw the buttons card."""
+    assert callback.bot is not None
+    assert callback_data.contact_id is not None
+
+    telegram_id = callback.from_user.id
+    contact_id = callback_data.contact_id
+
+    _not_found = False
+    try:
+        data = await card_fetcher.get_card_data(telegram_id, contact_id)
+    except* ContactNotFoundError:
+        _not_found = True
+    if _not_found:
+        return
+
+    await call_state.set_pending_disposition(telegram_id, contact_id, None)
+    logger.info(
+        "disposition_confirm_cancelled",
+        telegram_id=telegram_id,
+        contact_id=contact_id,
+    )
+
+    patched_state = replace(data.call_state, pending_disposition=None)
+    fire_and_forget_render(
+        callback.bot,
+        telegram_id,
+        replace(data, call_state=patched_state),
+        webapp_url=settings.call.webapp_url,
+    )
+
+
 def create_disposition_router() -> Router:
     """Create disposition handler router."""
     router = Router(name="trainee_disposition")
@@ -114,6 +196,30 @@ def create_disposition_router() -> Router:
             card_fetcher,
             call_state,
             settings,
+        )
+
+    @router.callback_query(TraineeAction.filter(F.action == "disp_ask"))
+    @inject
+    async def on_disp_ask(
+        callback: CallbackQuery,
+        callback_data: TraineeAction,
+        card_fetcher: FromDishka[CardDataFetcher],
+        call_state: FromDishka[RedisCallState],
+        settings: FromDishka[Settings],
+    ) -> None:
+        await _on_disp_ask(callback, callback_data, card_fetcher, call_state, settings)
+
+    @router.callback_query(TraineeAction.filter(F.action == "disp_back"))
+    @inject
+    async def on_disp_back(
+        callback: CallbackQuery,
+        callback_data: TraineeAction,
+        card_fetcher: FromDishka[CardDataFetcher],
+        call_state: FromDishka[RedisCallState],
+        settings: FromDishka[Settings],
+    ) -> None:
+        await _on_disp_back(
+            callback, callback_data, card_fetcher, call_state, settings
         )
 
     return router

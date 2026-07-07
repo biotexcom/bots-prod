@@ -9,7 +9,7 @@ class TraineeAction(CallbackData, prefix="trainee"):
     """All trainee card/batch inline button actions.
 
     Actions: contact, call, refresh, back, next_batch, disposition,
-    add_contact, cancel_add
+    disp_ask, disp_back, add_contact, cancel_add
     """
 
     action: str

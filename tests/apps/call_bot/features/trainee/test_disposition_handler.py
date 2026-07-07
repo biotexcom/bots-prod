@@ -12,7 +12,11 @@ from structlog.testing import capture_logs
 
 from apps.call_bot.errors import ContactNotFoundError, PipelineEntryWriteError
 from apps.call_bot.features.trainee.callbacks import TraineeAction
-from apps.call_bot.features.trainee.handlers.disposition import _on_disposition
+from apps.call_bot.features.trainee.handlers.disposition import (
+    _on_disp_ask,
+    _on_disp_back,
+    _on_disposition,
+)
 from apps.call_bot.models.call_state import ContactState
 from apps.call_bot.models.card_data import CardData
 from apps.call_bot.models.contact import Contact
@@ -481,3 +485,132 @@ class TestDispositionRenderSource:
         rendered = captured["data"]
         assert rendered.call_state.disposition == Disposition.NO_ANSWER
         assert rendered.contact.disposition is None  # DB copy not a render input
+
+
+class TestDispAsk:
+    """obzvon-1 §4.7: tap итог -> pending written + confirm rendered, ZERO DB."""
+
+    @staticmethod
+    def _callback(telegram_id: int = 100) -> AsyncMock:
+        callback = AsyncMock()
+        callback.bot = AsyncMock()
+        callback.from_user = MagicMock()
+        callback.from_user.id = telegram_id
+        return callback
+
+    @staticmethod
+    def _settings() -> MagicMock:
+        settings = MagicMock()
+        settings.call.webapp_url = "https://example.test/webapp"
+        return settings
+
+    async def test_writes_pending_and_renders_confirm(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        captured: dict[str, CardData] = {}
+
+        def _capture(
+            bot: object, telegram_id: int, data: CardData, *, webapp_url: str = ""
+        ) -> None:
+            captured["data"] = data
+
+        monkeypatch.setattr(
+            "apps.call_bot.features.trainee.handlers.disposition."
+            "fire_and_forget_render",
+            _capture,
+        )
+        card_fetcher = AsyncMock()
+        card_fetcher.get_card_data.return_value = _make_card_data(
+            contact_id=10, result=CallResult.NOANSWER, seconds_talk=0
+        )
+        call_state = AsyncMock()
+
+        with capture_logs() as logs:
+            await _on_disp_ask(
+                self._callback(),
+                TraineeAction(
+                    action="disp_ask", contact_id=10, value=Disposition.NOT_EXISTS
+                ),
+                card_fetcher,
+                call_state,
+                self._settings(),
+            )
+
+        call_state.set_pending_disposition.assert_awaited_once_with(
+            100, 10, "not_exists"
+        )
+        assert captured["data"].call_state.pending_disposition == "not_exists"
+        assert any(e["event"] == "disposition_confirm_shown" for e in logs)
+
+    async def test_no_db_apply_on_ask(self) -> None:
+        """Partial-flow safety: disp_ask never touches DispositionApplier."""
+        card_fetcher = AsyncMock()
+        card_fetcher.get_card_data.return_value = _make_card_data(contact_id=10)
+        call_state = AsyncMock()
+        await _on_disp_ask(
+            self._callback(),
+            TraineeAction(
+                action="disp_ask", contact_id=10, value=Disposition.NO_ANSWER
+            ),
+            card_fetcher,
+            call_state,
+            self._settings(),
+        )
+        # signature has no DispositionApplier at all — assert pending only
+        call_state.set_pending_disposition.assert_awaited_once()
+        call_state.set_disposition.assert_not_awaited()
+
+    async def test_contact_not_found_returns_early(self) -> None:
+        card_fetcher = AsyncMock()
+        card_fetcher.get_card_data.side_effect = ContactNotFoundError(
+            contact_id=10
+        )
+        call_state = AsyncMock()
+        await _on_disp_ask(
+            self._callback(),
+            TraineeAction(
+                action="disp_ask", contact_id=10, value=Disposition.NO_ANSWER
+            ),
+            card_fetcher,
+            call_state,
+            self._settings(),
+        )
+        call_state.set_pending_disposition.assert_not_awaited()
+
+
+class TestDispBack:
+    """obzvon-1 §4.7: ◀ Нет -> pending cleared + buttons card re-rendered."""
+
+    async def test_clears_pending_and_rerenders(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        captured: dict[str, CardData] = {}
+
+        def _capture(
+            bot: object, telegram_id: int, data: CardData, *, webapp_url: str = ""
+        ) -> None:
+            captured["data"] = data
+
+        monkeypatch.setattr(
+            "apps.call_bot.features.trainee.handlers.disposition."
+            "fire_and_forget_render",
+            _capture,
+        )
+        card_fetcher = AsyncMock()
+        card_fetcher.get_card_data.return_value = _make_card_data(contact_id=10)
+        call_state = AsyncMock()
+
+        with capture_logs() as logs:
+            await _on_disp_back(
+                TestDispAsk._callback(),
+                TraineeAction(action="disp_back", contact_id=10),
+                card_fetcher,
+                call_state,
+                TestDispAsk._settings(),
+            )
+
+        call_state.set_pending_disposition.assert_awaited_once_with(100, 10, None)
+        assert captured["data"].call_state.pending_disposition is None
+        assert any(
+            e["event"] == "disposition_confirm_cancelled" for e in logs
+        )
