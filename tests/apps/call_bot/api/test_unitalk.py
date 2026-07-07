@@ -4,6 +4,7 @@ from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import asyncpg
+import pytest
 import redis.exceptions
 from dishka import Provider, Scope, make_async_container, provide
 from dishka.integrations.fastapi import setup_dishka
@@ -437,6 +438,29 @@ class TestKnownCombos:
         payload = {
             **VALID_PAYLOAD,
             "call": {**VALID_PAYLOAD["call"], "state": "NOANSWER", "cause": 16},
+        }
+        app, _ = _make_app(call_state=cs)
+        with TestClient(app, raise_server_exceptions=False) as client:
+            with patch("apps.call_bot.api.routes.call_end.logger") as mock_logger:
+                client.post(
+                    "/webhook/unitalk",
+                    json=payload,
+                    headers={"X-Webhook-Secret": SECRET},
+                )
+            error_calls = [
+                c
+                for c in mock_logger.error.call_args_list
+                if c.args[0] == "unknown_call_combo"
+            ]
+            assert len(error_calls) == 0
+
+    @pytest.mark.parametrize("cause", [18, 27, 28, 31, 65])
+    def test_seen_fail_causes_are_known(self, cause: int) -> None:
+        """obzvon-1 §4.2: FAIL causes seen in the 741-recording corpus are known."""
+        cs = AsyncMock(spec=RedisCallState)
+        payload = {
+            **VALID_PAYLOAD,
+            "call": {**VALID_PAYLOAD["call"], "state": "FAIL", "cause": cause},
         }
         app, _ = _make_app(call_state=cs)
         with TestClient(app, raise_server_exceptions=False) as client:

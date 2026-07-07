@@ -25,6 +25,13 @@ _KNOWN_COMBOS: frozenset[tuple[str, int]] = frozenset(
         ("FAIL", 1),
         ("NOMONEY", 16),
         ("BUSYOUT", 16),
+        # obzvon-1 §4.2: FAIL causes seen in the 741-recording corpus —
+        # ordinary not-reached, not novel. A truly new combo still logs (belt).
+        ("FAIL", 18),
+        ("FAIL", 27),
+        ("FAIL", 28),
+        ("FAIL", 31),
+        ("FAIL", 65),
     }
 )
 
