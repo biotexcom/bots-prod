@@ -10,8 +10,6 @@ answers every callback, so handlers need no explicit `callback.answer()`.
 
 from __future__ import annotations
 
-import asyncio
-
 import structlog
 from aiogram import F, Router, flags
 from aiogram.exceptions import (
@@ -32,6 +30,7 @@ from dishka.integrations.aiogram import FromDishka, inject
 from apps.lab.config import LabConfig
 from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
 from apps.lab.features.board.card_ops import edit_card_caption_raw
+from apps.lab.features.board.intake_batch import submit_file
 from apps.lab.features.board.render import confirm_keyboard, force_uz
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import LabSendStatus
@@ -43,28 +42,6 @@ from libs.telegram.group_sender import GroupSender
 from libs.templates.topic_group import TopicGroupTemplates
 
 logger = structlog.get_logger(__name__)
-
-# Strong-ref set so fire-and-forget intake tasks aren't GC'd mid-flight
-# (async-python-patterns); the done-callback discards + logs failures.
-_INTAKE_TASKS: set[asyncio.Task[bool]] = set()
-
-
-def _fire_and_forget_intake(intake: LabIntakeService, **kwargs: object) -> None:
-    task = asyncio.create_task(intake.intake_file(**kwargs))  # type: ignore[arg-type]
-    _INTAKE_TASKS.add(task)
-    task.add_done_callback(_INTAKE_TASKS.discard)
-    task.add_done_callback(_log_intake_task)
-
-
-def _log_intake_task(task: asyncio.Task[bool]) -> None:
-    if task.cancelled():
-        return
-    exc = task.exception()
-    if exc is not None:
-        # intake_file is designed never to raise; this is a defensive net (a bug in
-        # its own catch-all, or task cancellation). Attach the traceback so the sole
-        # error-topic line is debuggable.
-        logger.error("lab_intake_task_failed", error=str(exc), exc_info=exc)
 
 
 def _extract_file(message: Message) -> tuple[str, FileKind, str] | None:
@@ -230,17 +207,21 @@ def create_board_router() -> Router:
             thread_id=thread_id,
         )
         intake = await container.get(LabIntakeService)
-        _fire_and_forget_intake(
+        # item 12: route through the batcher — an album (media_group_id) coalesces
+        # behind ONE batch ack; every drop is serialized per send (arrival order).
+        # The ladder reply anchors on the file message (fix-2 §4.11A).
+        submit_file(
             intake,
+            sender,
             send_id=send.id,
+            group_id=message.chat.id,
+            thread_id=thread_id,
             file_id=file_id,
             file_kind=file_kind,
             mime=mime,
-            group_id=message.chat.id,
-            thread_id=thread_id,
-            operator_id=message.from_user.id,
-            # Anchor the ladder reply on the file message (fix-2 §4.11A).
             source_message_id=message.message_id,
+            operator_id=message.from_user.id,
+            media_group_id=message.media_group_id,
         )
 
     return router

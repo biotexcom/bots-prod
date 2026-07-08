@@ -124,6 +124,11 @@ async def _drain_all_renders() -> None:
 
     await drain_pending_anchor_tasks()
 
+    # apps/lab/ file-intake batch dispatch tasks (item 12, fix-2a T8).
+    from apps.lab.features.board.intake_batch import drain_pending_batch_intake
+
+    await drain_pending_batch_intake()
+
 
 logger = logging.getLogger("mock_server.client")
 

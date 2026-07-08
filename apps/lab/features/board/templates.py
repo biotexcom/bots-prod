@@ -109,6 +109,15 @@ class BoardTemplates:
         return pool[seq % len(pool)]()
 
     @staticmethod
+    def batch_ack(n: int) -> str:
+        # item 12: ONE leading ack for a burst/album — the files then process in
+        # arrival order behind it.
+        return _t(
+            ru=f"📥 Принимаю файлы ({n}), обрабатываю по очереди…",
+            uz=f"📥 Fayllarni ({n}) qabul qilyapman, navbat bilan ko'raman…",
+        )
+
+    @staticmethod
     def download_retrying() -> str:
         return _t(
             ru="⚠️ Не удалось загрузить, попробую ещё раз",

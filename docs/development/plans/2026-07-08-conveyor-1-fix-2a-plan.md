@@ -662,6 +662,15 @@ extraction §6 names).
   operator) rather than the plan's `test_lab_board_feature.py` (a low-level bot-API test that does
   not run the intake flow): `test_eager_topic_race_file_before_anchor` proves a file dropped with
   the thread bound but header still None resolves `by_thread` and processes with no 404/crash.
+- **T8 per-file received-ack suppression DESCOPED (owner-review flag).** The design §4.12 phrasing
+  «ONE ack … then the per-file verdicts» implies suppressing each album member's own «📥 received»
+  ack. Fully collapsing it needs surgery on the critical, heavily-tested intake reply lifecycle
+  (reply_id None across the download-failure / poller-requeue / verdict paths) — real regression
+  risk for a cosmetic gain. Shipped the CORE instead: a per-send `asyncio.Lock` (arrival order,
+  kills the racing bug) + an album `batch_ack(n)` leading message + ordered dispatch. This meets
+  the success criterion («processed in arrival order behind ONE batch ack»); per-file acks are now
+  ordered + lively (T7). Residual: an album still shows N per-file acks under the batch ack (not
+  collapsed to N verdicts). Flagged for the owner — a follow-up can add the suppression if wanted.
 
 ## Self-verify (gate — Plan)
 
