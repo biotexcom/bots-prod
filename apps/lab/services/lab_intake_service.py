@@ -31,12 +31,13 @@ from aiogram.exceptions import (
     TelegramNetworkError,
     TelegramNotFound,
 )
-from aiogram.types import InlineKeyboardMarkup, ReplyParameters
+from aiogram.types import ReplyParameters
 from structlog.contextvars import bound_contextvars
 
 from apps.lab.config import LabConfig
-from apps.lab.features.board.intake_render import card_caption, file_reply
-from apps.lab.features.board.render import card_keyboard, force_uz, jump_url_for
+from apps.lab.features.board.card_ops import edit_card_caption
+from apps.lab.features.board.intake_render import file_reply
+from apps.lab.features.board.render import force_uz, jump_url_for
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabEventType
 from apps.lab.models.snapshot import deviations as snapshot_deviations
@@ -825,55 +826,32 @@ class LabIntakeService:
         caption edit that omits reply_markup would strip the buttons."""
         send = await self._send(send_id)
         force_uz()
+        # A card repaint that fails must NOT be silent (code-review F1): the shared
+        # helper suppresses only _EDIT_ERRORS and logs `lab_card_sync_failed` at
+        # WARNING (the distinct analytics key for the intake sync path).
         if snapshot.header_message_id is not None:
-            await self._edit_caption(
-                group_id,
-                snapshot.header_message_id,
-                card_caption(send, snapshot, expanded=True),
-                card_keyboard(
-                    send,
-                    place="topic",
-                    expanded=True,
-                    collected=snapshot.collected,
-                    jump_url=None,
-                ),
+            await edit_card_caption(
+                self._sender,
+                group_id=group_id,
+                message_id=snapshot.header_message_id,
+                send=send,
+                snapshot=snapshot,
+                place="topic",
+                expanded=True,
+                jump_url=None,
+                log_event="lab_card_sync_failed",
             )
         if send.board_message_id is not None:
-            await self._edit_caption(
-                group_id,
-                send.board_message_id,
-                card_caption(send, snapshot, expanded=False),
-                card_keyboard(
-                    send,
-                    place="board",
-                    expanded=False,
-                    collected=snapshot.collected,
-                    jump_url=jump_url_for(group_id, send),
-                ),
-            )
-
-    async def _edit_caption(
-        self,
-        group_id: int,
-        message_id: int,
-        caption: str,
-        reply_markup: InlineKeyboardMarkup,
-    ) -> None:
-        try:
-            await self._sender.edit_message_caption(
-                group_id,
-                message_id,
-                caption,
-                reply_markup=reply_markup,
-                parse_mode=None,
-            )
-        except _EDIT_ERRORS as exc:
-            # A card repaint that fails must NOT be silent (code-review F1): a
-            # non-benign BadRequest (markup/parse) would freeze the checklist card —
-            # no 🟢 flip, no trace. "not modified" is the benign common case; logging
-            # it at warning is cheap and keeps the failure visible in the topic.
-            logger.warning(
-                "lab_card_sync_failed", message_id=message_id, error=exc.message
+            await edit_card_caption(
+                self._sender,
+                group_id=group_id,
+                message_id=send.board_message_id,
+                send=send,
+                snapshot=snapshot,
+                place="board",
+                expanded=False,
+                jump_url=jump_url_for(group_id, send),
+                log_event="lab_card_sync_failed",
             )
 
     async def _edit(self, group_id: int, message_id: int, text: str) -> None:

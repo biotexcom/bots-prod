@@ -15,6 +15,7 @@ from aiogram.types import InlineKeyboardMarkup
 from structlog.contextvars import bound_contextvars
 
 from apps.lab.config import LabConfig
+from apps.lab.features.board.card_ops import post_card_photo
 from apps.lab.features.board.intake_render import card_caption
 from apps.lab.features.board.render import (
     PROGRAM_TOPIC_ICON,
@@ -148,19 +149,16 @@ class BoardService:
 
             # Create OR rebuild: the card rebuilds 1:1 from state (no separate
             # passport-files replay — the card IS the one anchor message).
-            msg = await self._sender.send_photo(
-                cfg.group_id,
-                send.passport_file_id,
-                message_thread_id=thread_id,
-                caption=card_caption(send, snapshot, expanded=True),
-                reply_markup=card_keyboard(
-                    send,
-                    place="topic",
-                    expanded=True,
-                    collected=snapshot.collected,
-                    jump_url=None,
-                ),
-                parse_mode=None,
+            msg = await post_card_photo(
+                self._sender,
+                group_id=cfg.group_id,
+                thread_id=thread_id,
+                photo=send.passport_file_id,
+                send=send,
+                snapshot=snapshot,
+                place="topic",
+                expanded=True,
+                jump_url=None,
             )
             await self._sender.pin_chat_message(
                 cfg.group_id, msg.message_id, disable_notification=True

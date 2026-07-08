@@ -21,9 +21,8 @@ from aiogram.exceptions import (
 from structlog.contextvars import bound_contextvars
 
 from apps.lab.config import LabConfig
-from apps.lab.features.board.intake_render import card_caption
+from apps.lab.features.board.card_ops import edit_card_caption, post_card_photo
 from apps.lab.features.board.render import (
-    card_keyboard,
     force_uz,
     jump_link,
     program_emoji,
@@ -105,19 +104,16 @@ class SendService:
             send = await self._repo.get(send_id)
             assert send is not None
             force_uz()
-            msg = await self._sender.send_photo(
-                cfg.group_id,
-                passport_file_id,
-                message_thread_id=cfg.board_topic_id,
-                caption=card_caption(send, snapshot, expanded=False),
-                reply_markup=card_keyboard(
-                    send,
-                    place="board",
-                    expanded=False,
-                    collected=snapshot.collected,
-                    jump_url=None,
-                ),
-                parse_mode=None,
+            msg = await post_card_photo(
+                self._sender,
+                group_id=cfg.group_id,
+                thread_id=cfg.board_topic_id,
+                photo=passport_file_id,
+                send=send,
+                snapshot=snapshot,
+                place="board",
+                expanded=False,
+                jump_url=None,
             )
             await self._repo.set_board_message_id(send_id, msg.message_id)
             logger.info("lab_send_created_completed", send_id=send_id)
@@ -266,20 +262,14 @@ class SendService:
         # turn a committed status transition into error-topic noise (handlers.md §18).
         # One edit carries BOTH caption and keyboard — an editMessageCaption without
         # reply_markup would strip the buttons (Bot API semantics).
-        try:
-            await self._sender.edit_message_caption(
-                group_id,
-                send.board_message_id,
-                card_caption(send, snapshot, expanded=False),
-                reply_markup=card_keyboard(
-                    send,
-                    place="board",
-                    expanded=False,
-                    collected=snapshot.collected,
-                    jump_url=jump_url,
-                    has_topic=has_topic,
-                ),
-                parse_mode=None,
-            )
-        except (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError) as exc:
-            logger.warning("lab_board_edit_failed", error=exc.message)
+        await edit_card_caption(
+            self._sender,
+            group_id=group_id,
+            message_id=send.board_message_id,
+            send=send,
+            snapshot=snapshot,
+            place="board",
+            expanded=False,
+            jump_url=jump_url,
+            has_topic=has_topic,
+        )

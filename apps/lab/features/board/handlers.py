@@ -31,6 +31,7 @@ from dishka.integrations.aiogram import FromDishka, inject
 
 from apps.lab.config import LabConfig
 from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
+from apps.lab.features.board.card_ops import edit_card_caption_raw
 from apps.lab.features.board.render import confirm_keyboard, force_uz
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import LabSendStatus
@@ -259,16 +260,9 @@ async def _edit_card(
     message = callback.message
     if not isinstance(message, Message):
         return
-    try:
-        await sender.edit_message_caption(
-            message.chat.id,
-            message.message_id,
-            caption,
-            reply_markup=kb,
-            parse_mode=None,
-        )
-    except (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError) as exc:
-        logger.warning("lab_board_edit_failed", error=exc.message)
+    await edit_card_caption_raw(
+        sender, message.chat.id, message.message_id, caption, kb
+    )
 
 
 async def _edit_markup(
