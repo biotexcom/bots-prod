@@ -36,7 +36,8 @@ saw and ask for the passport (the file is already captured regardless — never
 ask to resend for storage reasons).
 
 ## Identity — after EVERY successful passport read
-Call `search_identity` (passport №, DOB, phone) BEFORE the confirm. The ladder:
+Call `search_identity` (passport №, DOB — her phone numbers are added by the
+code, you never pass them) BEFORE the confirm. The ladder:
 - **A — exact:** passport № AND full name AND DOB all match one existing girl
   (name compare is transliteration-tolerant: KARIMOVA/Каримова is the same) →
   auto-link: pass `linked_contact_id`, `matched_on`, `confidence="exact"` to

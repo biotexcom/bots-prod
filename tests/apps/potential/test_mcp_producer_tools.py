@@ -120,6 +120,7 @@ def _card(*, kind: TrackBStageKind, age: int | None = 24) -> MagicMock:
     card.contact.date_of_birth = None
     card.contact.program_type = None
     card.events = []  # no donor-rejection in history by default
+    card.phones = []  # MagicMock is not iterable — search_identity threads this
     return card
 
 
@@ -639,6 +640,23 @@ async def test_search_identity_bad_dob_refuses(
     )
     assert out.get("is_error")
     mocks.identity.search.assert_not_awaited()
+
+
+async def test_search_identity_passes_card_phones(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.phones = [MagicMock(phone="+998901112233"), MagicMock(phone="+998900000000")]
+    mocks.fetcher.fetch_card.return_value = card
+    await tools["search_identity"].run({"passport_no": "AB1"}, _ctx(container))
+    kwargs = mocks.identity.search.await_args.kwargs
+    assert kwargs["phones"] == ["+998901112233", "+998900000000"]
+    assert "phone" not in kwargs
+
+
+def test_search_schema_has_no_phone(tools: dict[str, Any]) -> None:
+    schema = tools["search_identity"].input_schema
+    assert "phone" not in schema["properties"]
 
 
 def test_program_set_is_single_sourced() -> None:

@@ -184,7 +184,6 @@ _SEARCH_SCHEMA: dict[str, Any] = {
     "properties": {
         "passport_no": {"type": "string"},
         "dob": {"type": "string", "description": "ISO YYYY-MM-DD"},
-        "phone": {"type": "string"},
     },
     "required": ["passport_no"],
 }
@@ -972,11 +971,17 @@ async def _run_search_identity(args: dict[str, Any], ctx: ToolContext) -> ToolRe
         # can turn a real duplicate into "no matches" with zero trace.
         return _error(ProducerMsg.DOB_ISO)
     async with ctx.container() as req:
+        # fix-3 §4.2: the CODE supplies her phone numbers — the model never
+        # passes them (a model-typed phone dropped the real duplicate live).
+        fetcher = await req.get(CardFetcher)
+        card = await fetcher.fetch_card(
+            contact_id=contact_id, telegram_id=ctx.telegram_id
+        )
         service = await req.get(IdentitySearchService)
         found = await service.search(
             passport_no=passport_no,
             dob=dob,
-            phone=str(args["phone"]) if args.get("phone") else None,
+            phones=[p.phone for p in card.phones],
             exclude_contact_id=contact_id,
         )
     logger.info(
@@ -1048,8 +1053,9 @@ def register() -> None:
             name="search_identity",
             description=(
                 "Search for an existing girl with the same passport №, date of "
-                "birth or phone (incl. the archive). REQUIRED after every "
-                "successful passport read, BEFORE the confirm. Read-only."
+                "birth or phone (incl. the archive) — her phone numbers are "
+                "supplied by the code, you never pass them. REQUIRED after "
+                "every successful passport read, BEFORE the confirm. Read-only."
             ),
             input_schema=_SEARCH_SCHEMA,
             roles=frozenset(),
