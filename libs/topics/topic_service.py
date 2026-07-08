@@ -118,7 +118,7 @@ class OverdueTopic:
     group_id: int
     thread_id: int
     key: str
-    # caller already applied round-open / unanswered-question / 24h gating
+    # caller already applied round-open / unanswered-question / 12h gating
     is_deletable: bool
 
 
