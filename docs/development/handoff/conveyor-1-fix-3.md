@@ -9,7 +9,8 @@
   session finished the doc, incl. owner review of the §3 table + glossary fork (в) +
   5a, but ended without committing; content untouched)
 - [x] Plan · commit `5958658b`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commits `4c9ac5ab`..`31378bec` on branch `fix-3` (18 per-task commits +
+  the Task 18 lint/fix commit) — full suite `pytest tests/` → `6013 passed, 1 xfailed`
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -38,57 +39,68 @@ lab message. TODO #8 (/start button strip) was WITHDRAWN by the owner — not in
   `block=`; warning line on the main card only.
 
 ## SCOPE of next step
-Execute the plan task-by-task (18 tasks, TDD, one commit each). Files are enumerated
-per task; biggest cluster = item 5 (Tasks 9–15). Brain files edited: `2-glossary.md`,
-`8-producer.md` (4 sections). No migrations, no deploy, no new deps.
+Post-work — the strict sequential quality gate (`dev-post-work`): run the code-quality
+slash commands over the fix-3 diff (`/lint` → `/test-quality` → `/audit`, plus the
+reviewer fan-out `/pr-review-toolkit:review-pr`), the live-LAB acceptance re-runs owed
+below, then the phase close-out (delete plan+hand-off+backlog row, `git merge fix-3`
+into `master` — NOT `main`; no deploy). `/lint` + full `pytest tests/` already CONFIRM
+green (see below) — Post-work should confirm, not repair.
 
 ## READ-FIRST
-1. The plan (`2026-07-08-conveyor-1-fix-3.md`) — every task carries its failing tests,
-   run commands and exact code; follow it verbatim.
-2. The design §4 for the WHY behind any task that feels odd (live evidence per item).
-3. `.claude/rules/timezone.md` §4 before Task 8's staleness test (no naive clock —
-   `now_tashkent()` in tests).
+1. The plan's Spec-coverage map + Self-verify block (`2026-07-08-conveyor-1-fix-3.md`)
+   — what every task delivered, for the audit cross-check.
+2. `others/acceptance/README.md` — the entry point for the live-LAB acceptance re-runs
+   (owed at Post-work, listed under NOT DONE).
+3. This hand-off's GOTCHAS — the Execute deviations that the audits/reviewer will see.
 
-## GOTCHAS
-- Task 3 leaves the producer-tool tests red until Task 4 lands (service signature
-  change) — run only Task 3's file, then do Task 4 immediately.
-- `_card()` MagicMock factory in `test_mcp_producer_tools.py` must gain
-  `card.phones = []` (MagicMock is not iterable) — Task 4 Step 1 does it.
-- `test_normalizer_brain.py::test_producer_rules_carry_1d_contracts` pins the literal
-  `record_identity_pending` in `8-producer.md` — flip the needle in the SAME commit as
-  the brain edit (Task 5) or the suite goes red.
-- `producer_outcome.py` arm removal flips an existing test's expectation
-  (`test_producer_outcome.py`) — adjust it in Task 5, don't "fix" the service back.
-- `_is_thread_gone` rename: only 2 internal call sites (`topic_service.py` 142/242);
-  nothing else imports it (grepped).
-- The AGE_STOP keyboard probe showed BOTH return/archive currently primary on a
-  no-active-tracks card — Task 11's new pair (return=danger, archive=primary) is a real
-  behaviour change, and `_archive_callback_buttons` must NOT be called for AGE_STOP
-  anymore.
-- 5 RED probes were run at Plan (see the plan's RED-FIXTURES gate line) — the
-  behaviour-change fixtures are genuinely red today; don't skip the red run.
-- `PassportRecord.created_at=None` (hand-built test rows) → treated as NOT stale
-  (Clarify 2) — mirror `_passport_part`, don't invent a refusal.
-- `deliver_message` general path (`send_id=None`, thread 1) has NO rebuild — a
-  thread-gone there propagates (General can't be deleted).
-- Suite scope: enums + fold are cross-cutting — Task 18 runs FULL `pytest tests/`,
-  not the fast subset.
+## GOTCHAS (Execute reality — for the Post-work reviewer)
+- **Worktree, not master.** All fix-3 work is on branch `fix-3` in
+  `/root/clinic-bot-fix-3` (the owner exception). The worktree needed `.env.test` +
+  `.env` copied from the main tree (gitignored) for tests to load settings — those two
+  files are NOT tracked, expected. Run the suite with `uv run pytest ...` (no bare
+  `python`/`pytest` on PATH). Stagger suite runs vs the fix-2 session (shared :5433 PG).
+- **The ledger hook fires on the OTHER worktree.** `require-selfverify.sh` reads
+  `$CLAUDE_PROJECT_DIR` = the main tree, where the fix-2 session has a dirty plan
+  (`2026-07-08-tooling-dry.md`) → it BLOCKS combined `git add && git commit`. Use
+  SEPARATE `git add` then `git commit` calls (done from Task 7 onward).
+- **Task 8** removed `test_send_to_lab_refuses_foreign_passport` (the `passport_id` arg
+  is gone; `latest_for_contact` is contact-scoped) and repointed the 5 send age-refusal
+  tests from `passports.get` → `passports.latest_for_contact`; `reschedule_send` stays
+  on `.get` (payload replay, D4).
+- **Task 14** — the implicit send-switch now appends a 2nd event (PROGRAM_SWITCHED), so
+  `mocks.events.append.await_args` (last call) is no longer SENT_TO_LAB; the new
+  `_sent_call()` helper filters `await_args_list`. The gate wrappers pass
+  `today=business_today()` (the patchable `mcp_producer_tools` reference) so the
+  frozen-clock regression pins keep firing — do NOT "simplify" that away.
+- **Task 11** — the AGE_STOP popup RU says «Проверьте данные **кнопкой** ✏️» not
+  «через ✏️»: the `test_no_relative_date_phrasing` guard bans the token «через ». Meaning
+  preserved (owner text otherwise verbatim).
+- **Task 12** — `dif_program_popup` reads `card.age_block`; AsyncMock/MagicMock cards in
+  existing tests must set `age_block = None` explicitly (auto-mock is truthy). Done for
+  `test_dif_flight_dispatch::_mk_card`; watch for the same in any NEW mock-card test.
+- **Task 18** — the clock-freeze drift-lock (`test_clock_freeze_drift`) flags any module
+  that calls `business_today()` whose mirror test never freezes; `program_age_block.py`
+  qualifies, so `test_program_age_block.py::_block` passes an explicit `today=` marker.
+- `_is_thread_gone` → PUBLIC `is_thread_gone` (Task 16): both internal call sites +
+  `board_service.py` import updated; a new drift test pins the public name.
 
 ## NOT DONE / residual (mandatory)
-- No code written this session — Plan only; every claim about future behaviour lives
-  in the plan as tasks with named tests.
-- Acceptance re-runs (Z1.2, Z1.4, Z1.5, F-Z8a, F-Z4a, Z4.5, Z9.6, Z8.2, Z7.1/Z7.2) are
-  live-LAB checks owed at Post-work (`others/acceptance/README.md` entry point) — not
-  automatable in the suite (testing.md #25: no real `claude` in tests).
-- Manager-skill sync (Task 17) was NOT drafted at Plan — the exact popup strings to
-  quote exist only after Tasks 11–13 ship; Task 17 locates the skill via the grep given
-  there.
-- process-observations: 1 row appended this session (Design session-end mechanics
-  unenforced — the repaired catch-up is this phase's evidence).
+- **Live-LAB acceptance re-runs owed at Post-work** (not automatable — testing.md #25,
+  no real `claude` in tests): Z1.2, Z1.4, Z1.5, F-Z8a, F-Z4a, Z4.5, Z9.6, Z8.2,
+  Z7.1/Z7.2. Entry point `others/acceptance/README.md`.
+- **`tighten-types` / `try-except` skills not invoked as standalone passes** — the
+  discipline was applied INLINE (strict types + narrow excepts) and `ruff`+`mypy` are
+  clean, so they would confirm not repair; Post-work's `/audit` covers the same ground.
+  Stated here per the honest-ceiling rule.
+- **No deploy, no `main` merge** — fix-3 merges into `master` only (owner: big-bang
+  deploy pending, per the obzvon-1 deploy-blocker note).
+- process-observations: **0 rows** appended this Execute session (honest zero — the Plan
+  session's 1 row on Design session-end mechanics still stands for the retro).
 
 ## NEXT
-Execute — invoke `dev-execute` → work the plan's 18 tasks → per-task commits + updated
-hand-off.
+Post-work — invoke `dev-post-work` → run the quality gates + acceptance re-runs →
+`git merge fix-3` into `master` → delete plan/hand-off/backlog row + seed nothing (final
+phase of this design? the fix-3 design is single-phase — delete it too at Post-work).
 
 **⚠️ Owner-authorized branch exception (2026-07-08, overrides the CLAUDE.md «no feature
 branches» rule for THIS phase only):** a live fix-2 verification session is running from
