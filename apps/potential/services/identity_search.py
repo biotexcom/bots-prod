@@ -88,15 +88,34 @@ SELECT a.contact_id, a.in_trash, a.name, a.dob, a.matched_keys,
            AND c.pipeline_added_at IS NOT NULL) AS owned_since,
        EXISTS (
            SELECT 1 FROM call_bot.candidate_events e
-           WHERE e.event_type = 'contact_link_suspected'
-             AND e.payload->>'confirmed' = 'false'
+           WHERE e.event_type = 'identity_refuted'
              AND (
                (e.contact_id = $4
                 AND (e.payload->>'other_contact_id')::bigint = a.contact_id)
                OR (e.contact_id = a.contact_id
                    AND (e.payload->>'other_contact_id')::bigint = $4)
              )
-       ) AS refuted
+       ) AS refuted,
+       EXISTS (
+           SELECT 1 FROM call_bot.candidate_events pe
+           WHERE pe.event_type = 'identity_check_pending'
+             AND (
+               (pe.contact_id = $4
+                AND (pe.payload->>'other_contact_id')::bigint = a.contact_id)
+               OR (pe.contact_id = a.contact_id
+                   AND (pe.payload->>'other_contact_id')::bigint = $4)
+             )
+             AND pe.id > COALESCE((
+               SELECT max(re.id) FROM call_bot.candidate_events re
+               WHERE re.event_type IN ('contact_link_suspected', 'identity_refuted')
+                 AND (
+                   (re.contact_id = $4
+                    AND (re.payload->>'other_contact_id')::bigint = a.contact_id)
+                   OR (re.contact_id = a.contact_id
+                       AND (re.payload->>'other_contact_id')::bigint = $4)
+                 )
+             ), 0)
+       ) AS pending
 FROM agg a
 ORDER BY a.in_trash, a.contact_id
 LIMIT $5
@@ -116,6 +135,9 @@ class IdentityCandidate:
     passport_file_id: str | None = None  # latest passport photo (whitelist)
     manager_name: str | None = None  # owning manager pseudonym
     owned_since: str | None = None  # pipeline month, "2026-05"
+    # fix-3 §4.3: an unanswered «та же девушка?» — the brain reminds, never
+    # re-confronts.
+    pending: bool = False
 
 
 class IdentitySearchService:
@@ -151,6 +173,7 @@ class IdentitySearchService:
                 passport_file_id=r["passport_file_id"],
                 manager_name=r["manager_name"],
                 owned_since=r["owned_since"],
+                pending=r["pending"],
             )
             for r in rows
             # §D-4.12: a REFUTED pair is never re-asked.
