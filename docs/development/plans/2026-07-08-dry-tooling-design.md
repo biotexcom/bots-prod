@@ -1,0 +1,194 @@
+# tooling/dry — reuse mechanism (WIP concept — owner discussion in progress)
+
+**Status 2026-07-08:** discussion record, PRE-Design. Part 1 (ast-grep) is agreed with the owner
+IN DETAIL; parts 2–6 are concept-level and will be detailed one by one in follow-up discussion
+sessions (owner's explicit plan: «потом так же будем все части дописывать»). When all parts are
+agreed, a normal `dev-design` phase turns this into the formal design. A fresh session picking
+this up: read top-to-bottom; every decision marked **LOCKED** is owner-confirmed — do NOT
+re-litigate.
+
+**Scope guard (owner 2026-07-08):** this is a DAYTIME mechanism built now. Do NOT couple it to
+SELFOPT/night-watchman («ночную не думаем вообще, её нет») — SELFOPT §15.3 overlaps in intent
+but is irrelevant here.
+
+## 1. Problem
+
+When duplicated code is merged into a helper (e.g. fix-2a T1: three copies of "edit card caption
++ suppress errors + warn" → `card_ops.py`), the knowledge "we now write it ONLY via the helper"
+lives in the session's memory and dies at `/clear`. Consequences: (a) a missed 4th duplicate stays
+unmigrated; (b) a later session, unaware of the helper, reintroduces the old pattern; (c) at
+Design/Plan, existing reusable components are rediscovered by luck (grep + memory), not
+systematically.
+
+Industry evidence this failure mode is real and AI-amplified: GitClear's 211M-line study — 8×
+rise in duplicated 5+-line blocks; in 2024 copy/pasted lines exceeded refactored ("moved") lines
+for the first time (gitclear.com/ai_assistant_code_quality_2025_research).
+
+## 2. The mechanism — six parts (overview)
+
+| # | Part | What it is | Stage it serves | Home |
+|---|---|---|---|---|
+| 1 | **Чёрный список старого кода** — ast-grep rules | Executable memory of every "old pattern → use helper X" decision | Execute (rule authored) → Post-work/CI (scan) | `tooling/dry/ast-grep/` |
+| 2 | **Каталог-скилл** (витрина) | Curated "what reusable blocks exist, when to use, extension points, when NOT to merge" | Design + Plan (read before proposing new code) | `.claude/skills/component-catalog/` (owner-governed — diffs to owner) |
+| 3 | **Реестр** (generated) | One line per component: path · one-liner · consumer count · ladder level. GENERATED, never hand-maintained; two-way drift-locks | Design/Plan input; Post-work refresh | `tooling/dry/registry/` (script) → `docs/system/component-registry.md` (output) |
+| 4 | **Лестница масштабирования** | function → `<project>/common/` → `libs/` promotion thresholds computed from consumer counts (rule of three); demotion too | Post-work (candidates listed) | rule inside part 2 + script inside part 3 |
+| 5 | **Гейты** | Design: reuse decision-ladder step (Ponytail-style). Plan: ledger line «каталог проверен: ближайшие X,Y; почему не переиспользованы». Execute: helper change ⇒ card update same commit | dev-* skills (owner-governed — diffs to owner) | — |
+| 6 | **Радар дублей** — jscpd v5 | Finds NEW clones (the "third copy" trigger for extraction) | Post-work/CI | `tooling/dry/jscpd/` |
+
+Division vs context7 (owner asked): **context7 = not writing EXTERNAL code from memory** (fresh
+library docs); **this mechanism = not writing OUR OWN code from memory**. Complementary layers,
+both read at Design/Plan.
+
+## 3. LOCKED structural decisions (owner 2026-07-08)
+
+- **New root folder `tooling/`** — the ONE home for dev-time machinery. Scaling rule, two levels:
+  `tooling/` grows by **one folder per MECHANISM**; inside a mechanism, one folder per detail.
+  The repo root is frozen — no new root folders per instrument, ever.
+- **This mechanism's folder: `tooling/dry/`** (name = the DRY principle, already in CLAUDE.md
+  vocabulary; owner rejected `reuse/`).
+- **`tooling/` goes into `.dockerignore`** — dev-only, never ships in the prod image.
+- **`sgconfig.yml` lives INSIDE `tooling/dry/ast-grep/`**, not at repo root — verified: `ast-grep
+  scan -c <path>` exists ("Path to ast-grep root config, default is sgconfig.yml") and all paths
+  in the file resolve relative to the file itself. Root gets ZERO new files.
+- **Promotion symmetry:** if a detail is one day needed by TWO mechanisms, it promotes a level up
+  (same rule-of-three as code).
+
+```
+tooling/
+└── dry/
+    ├── ast-grep/
+    │   ├── sgconfig.yml        # ruleDirs + testConfigs (relative to this file)
+    │   ├── RULE_TEMPLATE.md    # checklist against the known FN traps (§4.6)
+    │   ├── rules/              # 1 YAML = 1 «старое → новое» decision
+    │   └── rule-tests/         # 1 test file per rule
+    ├── registry/               # part 3: generator (grimp consumer-counter) — TBD
+    ├── jscpd/                  # part 6: duplication radar config — TBD
+    └── README.md               # what this mechanism is + the scaling rule
+```
+
+## 4. Part 1 IN FULL — «чёрный список старого кода» (AGREED)
+
+### 4.1 What ast-grep is
+Rust CLI scanner (`uv add --dev ast-grep-cli`; PyPI 0.44.1, 2026-07-04; MIT). Name: **A**bstract
+**S**yntax **T**ree + grep — searches by parse-tree structure, not text; a pattern is ordinary
+Python with metavariable holes (`await $SENDER.edit_message_caption($$$ARGS)`), immune to
+formatting/line breaks. Two commands: `ast-grep scan` (run rules), `ast-grep test` (test rules).
+The docs do NOT expand "sg" — it is the tool's short command name (`sgconfig` = "sg config").
+
+### 4.2 Rule anatomy (example born from fix-2a T1)
+```yaml
+id: use-card-ops-edit-card-caption
+language: python
+severity: warning
+message: Правка caption мимо card_ops — используй card_ops.edit_card_caption
+note: |
+  Новое место: apps/lab/features/board/card_ops.py::edit_card_caption
+  (сам подавляет _EDIT_ERRORS и логирует lab_board_edit_failed).
+rule:
+  any:                                   # BOTH call shapes — FN trap №2 (§4.6)
+    - pattern: await $SENDER.edit_message_caption($$$ARGS)
+    - pattern: await edit_message_caption($$$ARGS)
+files: [apps/lab/**]
+ignores: [apps/lab/features/board/card_ops.py]   # the one legal site
+```
+
+### 4.3 Rule test anatomy
+```yaml
+id: use-card-ops-edit-card-caption
+valid:      # must NOT match (false positive = test failure)
+  - await edit_card_caption(sender, group_id=g, message_id=m)
+invalid:    # MUST match (miss = test failure, reported as class `missing`)
+  - await self._sender.edit_message_caption(chat_id=g, message_id=m, caption=c)
+```
+`ast-grep test` outcome classes include **`missing`** = a false NEGATIVE on an `invalid:` snippet
+— so the `invalid:` list is the FN regression corpus. Populate it with REAL fragments from the
+extraction's git diff (the code just replaced), never invented examples.
+
+### 4.4 Lifecycle
+| Moment | Action | Who |
+|---|---|---|
+| Birth: Execute merges dups into a helper | Rule + test in the SAME commit (~10 min); `invalid:` from the diff | session |
+| Work: Post-work of every phase (+ optionally CI/pre-commit — decide at Design) | `ast-grep scan -c tooling/dry/ast-grep/sgconfig.yml` — hits = unmigrated sites → hand-off/backlog; recidivism fixed before phase end | session, gate step |
+| Guard: same Post-work | `ast-grep test` — no rule has gone blind | automatic |
+| Death: old pattern physically impossible (helper's predecessor deleted), 0 hits long-term | DELETE the rule (git = archive) — the folder must not grow forever | session, noted in hand-off |
+
+### 4.5 Division of labour
+| Replacing | Tool | Why |
+|---|---|---|
+| A code SHAPE (multi-line wrapper/combo) | ast-grep rule | a decorator can't express shape |
+| A specific function/class | `@warnings.deprecated("use X")` (PEP 702, stdlib 3.13) + mypy `--enable-error-code=deprecated` (≥1.14, opt-in) | type-aware — catches aliases/wrappers where patterns are blind |
+| A one-off migration, old code already gone | nothing | a dead rule is dead weight |
+
+### 4.6 False-negative insurance stack (owner's worry — all evidence-backed)
+1. `invalid:` corpus from the REAL git diff + `missing` outcome class (docs: guide/test-rule).
+2. `RULE_TEMPLATE.md` checklist against the TWO documented Python FN traps: (a) relational rules
+   default `stopBy: neighbor` — one level only; always consider `stopBy: end`; (b) `f()` and
+   `$X.f()` are DIFFERENT node kinds — pattern both shapes (`any:`). (Sources: docs
+   relational-rule + FAQ/discussion #2030.)
+3. ripgrep cross-audit when authoring (canonical semgrep-world practice, r2c methodology blog):
+   raw text-grep count vs rule hits — every difference explained by eye.
+4. Independent `@deprecated`+mypy layer for the commonest case (§4.5) — no pattern to be narrow.
+5. A miss is DEGRADED, not broken: unmigrated old code still works (tech debt, not a bug). Worst
+   case is strictly better than today's "nothing is caught".
+
+Style/layout donors: official Python catalog (ast-grep.github.io/catalog/python — incl. the
+migration genre: OpenAI SDK migration, `Optional[X]`→`X | None`) and coderabbitai/ast-grep-essentials
+(48 Python rules, each with a paired test; Apache-2.0).
+
+### 4.7 Risks (weighed, accepted)
+- **Single-maintainer project** (2,756 commits vs 14 for the next human; pre-1.0). Counterweights:
+  15k★, monthly releases, 0 open bug-labeled issues, Python bugs fixed fast (#2231, #2485, #1405),
+  CodeRabbit builds on it. Our exposure is dev-only (the BOT never depends on it); if it dies,
+  rules remain readable YAML knowledge → port to pytest drift-locks (house pattern). Pin the
+  version in `pyproject.toml`.
+- **Purely syntactic, no types** — `$X.f(...)` matches any receiver. Fine for rare method names;
+  for common ones narrow via `files:`/`inside:` or take the `@deprecated` path.
+
+## 5. Research base (4 web agents, 2026-07-08 — primary-source verified)
+
+| Verdict | Item |
+|---|---|
+| copy wholesale | ast-grep (rules+tests+scan), PEP 702 `@deprecated`+mypy, jscpd v5 (Rust rewrite, 24–37× faster, SARIF+thresholds+AI-reporter/MCP), import-linter v2.13 (boundary contracts), ~30-line grimp script (programmatic "who imports X" with file:line), Ponytail decision-ladder text (77k★) |
+| take idea | Backstage colocated-descriptor + generated index; aider repo-map / RepoMapper (tree-sitter+PageRank auto-map — optional layer under the curated catalog); Anthropic best practices: inventory NOT in root CLAUDE.md → a skill loaded on demand; tach (tach-org, MIT) as import-linter alternative if its deprecated-deps/public-interfaces features are wanted; semgrep-world rule-QA practices (annotation tests, ripgrep cross-audit) |
+| skip / watch | semgrep (registry-rules license tightened; ast-grep lighter for our genre), Fixit (alpha), OpenRewrite-Python (commercial Moderne only), Codemod.com (no Python), vector DB for the catalog (small corpus; files are git-diffable + drift-lockable; house precedent: SELFOPT glossary decision), pylint R0801 / PMD CPD (jscpd picked) |
+| nothing exists | a general-purpose "reuse registry for coding agents" (closest: shadcn registry — UI-only); rule coverage/mutation tooling; a packaged "frontmatter + generated index for LLM" — we build these small pieces ourselves |
+
+## 6. Parts 2–6 — concept level (each gets its own discussion round)
+
+- **Part 2, каталог-скилл** `.claude/skills/component-catalog/SKILL.md`: per reusable block —
+  when to use, extension points, «extend, don't copy», PLUS the counter-principle (Sandi Metz:
+  duplication is cheaper than the wrong abstraction — when NOT to merge). Read at Design+Plan.
+  Open: card format, what's curated vs generated, granularity.
+- **Part 3, реестр**: `tooling/dry/registry/` grimp-based generator → `docs/system/component-registry.md`
+  (path · one-liner · consumer count · ladder level). Component cards colocated with code
+  (Backstage pattern). Two-way drift-locks: every entry's path exists; every public `libs/` module
+  has a card. Open: card location format (docstring vs sidecar), update trigger.
+- **Part 4, лестница**: thresholds — 1 consumer = feature-local; 2–3 in ONE project → `<project>/common/`
+  (rule of three); 2+ projects → `libs/`; external repo consumer → standalone lib (practically
+  never). Demotion mirrors it. Pros/cons per step recorded in part 2. `libs/` evolution = contracts
+  first (import-linter), then small `/prove-pure-move` steps — no big-bang restructure.
+- **Part 5, гейты**: Design reuse-ladder step; Plan ledger line; Execute same-commit card update.
+  ⚠️ all dev-skill edits are owner-governed — this part ships as DIFFS for owner approval.
+- **Part 6, радар**: jscpd v5 config in `tooling/dry/jscpd/`; CI/Post-work run; threshold gates.
+  Open: thresholds, whether AI-reporter/MCP is used.
+
+## 7. Constraints & relations
+
+- **Owner-governed:** parts 2 and 5 touch `.claude/skills/*` — proposals/diffs to the owner, never
+  self-applied (CLAUDE.md «owner-governed»).
+- **SELFOPT §15.3** (component-catalog) overlaps in intent; this mechanism is built daytime-now,
+  independent of it. If SELFOPT ever ships, ITS maintenance duties can absorb this — not our concern.
+- **House precedents reused:** registry-table + keep-in-sync + drift-lock (`timezone.md`,
+  `templates.md` §12); ledger gates (`require-selfverify.sh`); `/prove-pure-move`; CLAUDE.md DRY
+  rule (`common/` → `libs/`, rule of three) — part 4 makes it computed instead of remembered.
+- **Owner rule for these discussions (memory `feedback-verify-claims-online`):** no factual claim
+  without explicit evidence — say «посмотрю в интернете» and verify (web agents pre-approved;
+  NOT /deep-research).
+
+## 8. Next steps
+
+1. Discussion rounds with the owner: part 2 → 3 → 4 → 5 → 6 (append each agreement HERE).
+2. When all parts agreed → formal `dev-design` phase (fresh session) referencing this doc → Plan →
+   Execute (folders, rules, scripts, gates as owner-approved diffs).
+3. First real content: backfill rules/cards for the fix-2a extractions (`card_ops`,
+   `post_topic_anchor`) as the pilot.
