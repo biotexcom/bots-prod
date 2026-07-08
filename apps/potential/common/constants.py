@@ -9,5 +9,9 @@ DONOR_AGE_MAX_INCLUSIVE: Final[int] = 31
 # 1d §D-4.13: surrogate programs stop at 40 — a CODE gate (tools + card mode).
 SURROGATE_AGE_MAX_INCLUSIVE: Final[int] = 40
 
+# fix-3 §4.4: the producer rule's "fresh ≈ 2 months" window — CODE does the
+# date math (models are unreliable at temporal arithmetic).
+PASSPORT_FRESH_DAYS: Final[int] = 60
+
 # Coke (COC) course length in days.
 COKE_COURSE_DAYS: Final[int] = 21

@@ -20,6 +20,7 @@ import structlog
 
 from apps.potential.common.constants import (
     DONOR_AGE_MAX_INCLUSIVE,
+    PASSPORT_FRESH_DAYS,
     SURROGATE_AGE_MAX_INCLUSIVE,
 )
 from apps.potential.mcp_producer_messages import ProducerMsg
@@ -32,7 +33,7 @@ from apps.potential.services.passport_service import PassportApplyService
 from apps.potential.services.protocols import CardFetcher, ProgramTypeSetter
 from apps.potential.services.track_state.effective_program import is_donor_rejected
 from apps.potential.services.track_state.fold import compute_unseen_lab_msgs
-from libs.core.timezone import business_today
+from libs.core.timezone import TASHKENT, business_today
 from libs.files.repo import FilesRepository
 from libs.lab_link import LabDispatcher, LabLinkProgram, LabNotLoadedError
 from libs.llm.mcp.registry import (
@@ -62,10 +63,6 @@ _SEND_SCHEMA: dict[str, Any] = {
             "type": "string",
             "description": "when she goes to the lab, ISO YYYY-MM-DD",
         },
-        "passport_id": {
-            "type": "integer",
-            "description": "the contact_passports row from link_by_passport",
-        },
         "note_uz": {
             "type": "string",
             "description": "the manager's note to the lab, Uzbek (omit if none)",
@@ -77,7 +74,6 @@ _SEND_SCHEMA: dict[str, Any] = {
         "lab_id",
         "program",
         "appointment_date",
-        "passport_id",
     ],
 }
 
@@ -336,7 +332,6 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
     contact_id = ctx.contact_id
     try:
         lab_id = int(args["lab_id"])
-        passport_id = int(args["passport_id"])
         program = str(args["program"])
     except (KeyError, ValueError, TypeError):
         return _error(ProducerMsg.SEND_BAD_ARGS)
@@ -361,18 +356,28 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
             TrackBStageKind.CLOSED_SUCCESS,
             TrackBStageKind.CLOSED_NEGATIVE,
         )
-        # Seatbelt 2 — the passport row must exist; donor programs verify age.
+        # Seatbelt 2 — the tool resolves her LATEST passport itself (fix-3
+        # §4.4): the model never carries internal ids (fix #1 pattern; F-Z8a:
+        # a guessed id made reuse-sends impossible). Donor programs verify age.
         passports = await req.get(PassportRepository)
-        row = await passports.get(passport_id)
-        if row is None or row.contact_id != contact_id:
-            # Ownership check: a stale/mistyped passport_id must never dispatch
-            # ANOTHER girl's passport (review [1]).
-            reason = (
-                f"passport {passport_id} not found"
-                if row is None
-                else f"passport {passport_id} belongs to another contact"
+        row = await passports.latest_for_contact(contact_id)
+        if row is None:
+            return _refuse(ctx, "send_to_lab", contact_id, ProducerMsg.SEND_NO_PASSPORT)
+        read_date = (
+            row.created_at.astimezone(TASHKENT).date()
+            if row.created_at is not None
+            else None
+        )
+        if (
+            read_date is not None
+            and (business_today() - read_date).days > PASSPORT_FRESH_DAYS
+        ):
+            return _refuse(
+                ctx,
+                "send_to_lab",
+                contact_id,
+                ProducerMsg.send_passport_stale(read_date),
             )
-            return _refuse(ctx, "send_to_lab", contact_id, reason)
         block = _program_gate(program, row.dob, card.contact.age, card.events)
         if block is not None:
             return _refuse(ctx, "send_to_lab", contact_id, block)
@@ -419,7 +424,7 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
                     "program": program,
                     "appointment_date": appointment.isoformat(),
                     "is_retake": is_retake,
-                    "passport_id": passport_id,
+                    "passport_id": row.id,
                     "full_ru": str(args.get("full_ru", "") or ""),
                     "full_uz": str(args.get("full_uz", "") or ""),
                     "note_uz": note_uz,
@@ -456,6 +461,7 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
         send_id=send_id,
         lab_id=lab_id,
         is_retake=is_retake,
+        passport_id=row.id,
     )
     return _text(ProducerMsg.sent(send_id))
 

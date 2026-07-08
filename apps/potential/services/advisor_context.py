@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 import structlog
 
+from apps.potential.common.constants import PASSPORT_FRESH_DAYS
 from apps.potential.models.enums import EventType, TrackBStageKind
 from apps.potential.repositories.passport_repo import (
     PassportRecord,
@@ -241,12 +242,6 @@ def _treatment_part(card: PotentialCardData) -> str:
     if tr.kind == TrackBStageKind.ACTIVE and tr.treatment_end_date:
         return f"treatment: active until {tr.treatment_end_date}"
     return _stage("treatment", tr.kind)
-
-
-# The producer rule's "fresh ≈ 2 months" window — the CODE does the date math
-# (models are unreliable at temporal arithmetic; finding #2 of the live
-# acceptance), the brain only reads the verdict word.
-PASSPORT_FRESH_DAYS = 60
 
 
 def _passport_part(passport: PassportRecord | None) -> str:

@@ -27,11 +27,19 @@ class ProducerMsg:
 
     # -- send_to_lab ----------------------------------------------------------
     SEND_BAD_ARGS = (
-        "error: bad arguments — lab_id/passport_id must "
-        "be integers, program one of the enum values"
+        "error: bad arguments — lab_id must be an integer, "
+        "program one of the enum values"
     )
     APPOINTMENT_DATE_ISO = "error: appointment_date must be ISO YYYY-MM-DD"
     STAGE_ALREADY_ACTIVE = "analyses stage already active"
+    SEND_NO_PASSPORT = "no passport on file — ask for a passport photo"
+
+    @staticmethod
+    def send_passport_stale(read_date: object) -> str:
+        return (
+            f"passport read on {read_date} is older than 2 months — "
+            "ask for a fresh photo"
+        )
 
     @staticmethod
     def unknown_program(program: object, programs: object) -> str:

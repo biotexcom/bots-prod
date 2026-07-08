@@ -186,7 +186,6 @@ def _send_args(**over: Any) -> dict[str, Any]:
         "lab_id": 1,
         "program": "surrogate",
         "appointment_date": "2026-07-10",
-        "passport_id": 44,
         "note_uz": "och qoringa",
         "full_ru": "сдаёт завтра",
         "full_uz": "ertaga topshiradi",
@@ -209,7 +208,9 @@ async def test_send_to_lab_refuses_on_active_fold(
 async def test_send_to_lab_donor_age_over_limit_refused(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    mocks.passports.get.return_value = _passport_row(dob=date(1990, 1, 1))
+    mocks.passports.latest_for_contact.return_value = _passport_row(
+        dob=date(1990, 1, 1)
+    )
     out = await tools["send_to_lab"].run(_send_args(program="donor"), _ctx(container))
     assert "refused" in out["content"][0]["text"]
     mocks.dispatcher.create_send.assert_not_awaited()
@@ -218,7 +219,7 @@ async def test_send_to_lab_donor_age_over_limit_refused(
 async def test_send_to_lab_donor_age_unverifiable_refused(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    mocks.passports.get.return_value = _passport_row(dob=None)
+    mocks.passports.latest_for_contact.return_value = _passport_row(dob=None)
     mocks.fetcher.fetch_card.return_value = _card(kind=TrackBStageKind.EMPTY, age=None)
     out = await tools["send_to_lab"].run(_send_args(program="donor"), _ctx(container))
     assert "refused" in out["content"][0]["text"]
@@ -423,17 +424,45 @@ async def test_tools_visible_only_to_manager_analyses(
 # --- review-fix pins (code-review 2026-07-04, findings 1/2/5/6/8/10) ---
 
 
-async def test_send_to_lab_refuses_foreign_passport(
+async def test_send_to_lab_resolves_latest_passport(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    # [1] ownership: a passport row of ANOTHER contact must never dispatch.
-    row = _passport_row(dob=date(2000, 1, 2))
-    object.__setattr__(row, "contact_id", 999)
-    mocks.passports.get.return_value = row
     out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
-    assert "refused" in out["content"][0]["text"]
-    assert "another contact" in out["content"][0]["text"]
+    assert "sent" in out["content"][0]["text"]
+    mocks.passports.latest_for_contact.assert_awaited_once_with(101)
+    payload = mocks.events.append.await_args.kwargs["payload"]
+    assert payload["passport_id"] == 44  # the RESOLVED row id
+
+
+async def test_send_to_lab_refuses_without_passport(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.passports.latest_for_contact.return_value = None
+    out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
+    assert "no passport on file" in out["content"][0]["text"]
     mocks.dispatcher.create_send.assert_not_awaited()
+
+
+async def test_send_to_lab_refuses_stale_passport(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    import dataclasses
+    from datetime import timedelta
+
+    from libs.core.timezone import now_tashkent
+
+    row = _passport_row(dob=date(2000, 1, 2))
+    stale = dataclasses.replace(row, created_at=now_tashkent() - timedelta(days=61))
+    mocks.passports.latest_for_contact.return_value = stale
+    out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
+    assert "older than 2 months" in out["content"][0]["text"]
+    mocks.dispatcher.create_send.assert_not_awaited()
+
+
+def test_send_schema_has_no_passport_id(tools: dict[str, Any]) -> None:
+    schema = tools["send_to_lab"].input_schema
+    assert "passport_id" not in schema["properties"]
+    assert "passport_id" not in schema["required"]
 
 
 async def test_send_to_lab_donor_rejected_gate(
@@ -546,7 +575,7 @@ async def test_send_to_lab_donor_age_boundary_by_dob(
     dob: date,
     allowed: bool,
 ) -> None:
-    mocks.passports.get.return_value = _passport_row(dob=dob)
+    mocks.passports.latest_for_contact.return_value = _passport_row(dob=dob)
     with patch(
         "apps.potential.mcp_producer_tools.business_today",
         return_value=date(2026, 7, 4),
@@ -1074,7 +1103,9 @@ async def test_send_to_lab_refuses_over_40_any_program(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
     # Passport DOB → 42: EVERY program refuses, not just donor ones.
-    mocks.passports.get.return_value = _passport_row(dob=date(1984, 1, 1))
+    mocks.passports.latest_for_contact.return_value = _passport_row(
+        dob=date(1984, 1, 1)
+    )
     with _frozen_age_clock():
         out = await tools["send_to_lab"].run(
             _send_args(program="surrogate"), _ctx(container)
@@ -1087,7 +1118,7 @@ async def test_send_to_lab_refuses_over_40_any_program(
 async def test_send_to_lab_anketa_age_over_40_refuses(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    mocks.passports.get.return_value = _passport_row(dob=None)
+    mocks.passports.latest_for_contact.return_value = _passport_row(dob=None)
     mocks.fetcher.fetch_card.return_value = _card(kind=TrackBStageKind.EMPTY, age=41)
     with _frozen_age_clock():
         out = await tools["send_to_lab"].run(_send_args(), _ctx(container))

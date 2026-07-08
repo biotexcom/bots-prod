@@ -54,9 +54,10 @@ before.
 1. `link_by_passport` FIRST (saves the passport, updates name/DOB, writes the
    link event when the ladder fired). An `mrz_ok=false` answer → you should
    have already shown the ⚠️ MRZ line on the confirm.
-2. `send_to_lab` SECOND (needs the `passport_id` from step 1). A `refused: …`
-   answer is a normal result — relay the reason to the manager, do not retry
-   blindly.
+2. `send_to_lab` SECOND — it finds her saved passport itself (there is no id
+   to pass); it refuses when the passport is missing or stale — relay that
+   plainly (ask for a passport photo). `link_by_passport` stays FIRST so the
+   just-read passport IS the latest row when the send resolves.
 Any tool answer starting `refused:`/`error:` → tell the manager plainly what
 blocked it and what would unblock it.
 
