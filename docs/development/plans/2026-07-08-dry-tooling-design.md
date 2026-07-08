@@ -282,6 +282,12 @@ migration genre: OpenAI SDK migration, `Optional[X]`→`X | None`) and coderabbi
     «self-explanatory names» rule. The ladder references, does not restate.
 - **Part 5, гейты**: Design reuse-ladder step; Plan ledger line; Execute same-commit card update.
   ⚠️ all dev-skill edits are owner-governed — this part ships as DIFFS for owner approval.
+  **Rollout pipeline (owner 2026-07-08):** after the owner applies the part-5 diffs, EACH modified
+  dev-* skill (dev-design / dev-plan / dev-execute / dev-post-work) passes: (1) `skill-creator` —
+  description/triggering pass (the new steps must be reflected in the trigger description or the
+  skill won't fire when needed); (2) an owner-authorized `/harden-skill` run so the new gate steps
+  become ENFORCED (ledger/hook), not advisory — and the SAME run hardens the skill's pre-existing
+  never-hardened steps («усилить то, что не усилил»).
 - **Part 6, радар — AGREED IN FULL (owner 2026-07-08; jscpd v5 facts source-verified by agent):**
   - **What it covers:** NEW, unknown duplication (parts 1/3 only handle KNOWN patterns/components).
     Token-based (Rabin-Karp) → catches exact copy-paste and reformatting; **does NOT catch renamed

@@ -88,6 +88,63 @@ exceptions keep bloating CLAUDE.md.
   hard-disables apply, and that stays). «Assign category to new ones» ships as an owner diff (the
   map is 🔴 — a write channel into it would let the agent recategorize); 🟡/🔴 stay owner-decided.
 
+## 2a. Part ⑤ EXPANDED (owner 2026-07-08) — стюардство инструктивного слоя
+
+The project is not only edit-RIGHTS: part ⑤ becomes the STEWARD of everything that instructs
+Claude — monitoring, improving, and detecting what is MISSING. Absorbs the retro STRUCTURE
+dimension (inventory stays inside).
+
+- **Surfaces under watch:** project skills (`.claude/skills`) · commands (`.claude/commands`) ·
+  rules (`.claude/rules`) · **hooks — ALL triggers, with CANARY TESTS** («does it actually
+  fire?»: a synthetic event MUST be blocked, red test otherwise — precedent: the
+  `require-selfverify.sh` bypass was patched only post-hoc; hook EDITS stay 🔴, the steward
+  VERIFIES and PROPOSES) · CLAUDE.md itself (via §2 exception-only flow) · `harden-skill` itself
+  (it is a skill too — improved through the same pipeline, 🔴 = owner diffs) · the brain-building
+  dev skills (`dev-ai-brain`, `dev-system-spec`, `dev-manager-skill`) · **the surface brains' own
+  CLAUDE.md files** (normalizer, lab-operator… — the same lean-main-file principle applies to bot
+  brains: when a brain's CLAUDE.md bloats, dev-ai-brain moves content into that surface's
+  rules/skills — an explicit instruction to add to dev-ai-brain).
+- **Standing decisions the steward makes:** skill↔command conversion (auto-triggered knowledge =
+  skill; deliberately-invoked ritual = command) · which skill to SHORTEN so the description gets
+  crisper AND triggering improves · which NEW skill to create · which `.claude/rules` sections to
+  convert into on-demand skills (absorbs the 2026-07-05 «Rules diet» копилка observation) and
+  which rule to ADD · **a CLAUDE.md size budget + an explicit what-lives-here / what-does-NOT
+  instruction** (mirror of the official 500-line skill limit) · the per-category table «what runs
+  through skill-creator vs harden-skill vs both, and when».
+- **Plugin skills (superpowers etc. — upstream-updated cache, never edited in place):** per-skill
+  verdict at inventory: use-as-is / OVERRIDE (our skill states explicitly which parts of the
+  plugin skill are authoritative and which are overridden — the dev-plan↔`writing-plans` conflict
+  already sits in the копилка) / FORK into the project (full control; price: no upstream updates).
+- **Residence = the same ladder as code:** a skill consumed ONLY by this project moves INTO
+  `.claude/skills/` (in-repo, reviewed, versioned — also closes refuter finding 10); consumed by
+  several projects → stays global (`~/.claude/skills`) in PROPOSAL-only edit mode. **Unused is
+  MEASURED, not felt:** invocation counters (the skill-eval hook can log which skills actually
+  load) + N weeks of zero use → delete; project skills — git is the archive; gitignored globals —
+  tar to `others/` BEFORE deletion (no git history there, deletion is forever).
+- **Dependency linkage (pyproject ↔ skills ↔ context7) — they work as ONE loop:** tech-reference
+  skills document library versions and go stale on every bump. The steward keeps a «dependency →
+  dependents» table (which skills document it, which sync actions run — generalizing the existing
+  «aiogram upgrade → `/mock-sync`» rule); a version bump OBLIGES walking that row, incl. creating
+  a new skill for a new important dependency (or explicitly not). Division of labor:
+  version-sensitive RAW API facts leave our skills — context7 serves them fresh at use-time (the
+  Plan-stage context7 sweep is already mandatory); our skills slim down to the slow-aging
+  distillate (patterns, gotchas, project wiring) — shorter AND more reliable. context7's actual
+  freshness for OUR dependencies = a part-⑤ verification PROBE (ask it 2–3 of our libs, compare
+  versions), not an assumption. Bumping versions itself is NOT the steward's scope (normal phases
+  + pip-audit); the steward owns the LINKAGE.
+- **GAP DETECTOR — finding the skill/rule that is MISSING (owner 2026-07-08):** inputs: копилка
+  rows (`rule-gap` / `doc-miss` / `rule-unclear`, counted BY THEME — three rows on one theme = a
+  confirmed hole) + session traces via claude-mem/transcripts (the same grep / web-research /
+  file-re-read repeated across sessions — the session doesn't notice its own friction, the
+  detector notices FOR it; daytime adoption of the SELFOPT §15.5 inspector idea) + retro SPEED
+  data (a stage consistently burning ×2 on one topic = undistilled knowledge). Decision rule:
+  **rule of three for KNOWLEDGE** — the third search for the same thing = a hole; close it with a
+  rule line / a skill (via skill-creator) / a dry card, by size. One-off questions do NOT become
+  skills (else the unused-deletion pass reaps them later). Success metric (owner's words):
+  **«второй раз не ищем»** — a question that cost two long searches must be answered by READING
+  the third time. This is what makes Design/Plan/Execute faster: fewer agents, fewer
+  re-derivations, fewer model round-trips.
+
 ## 3. Parts to discuss (the dry-style rounds; each gets its own web-research pass)
 
 ① Categories final + per-category conditions (the edit-rights map; incl. refuter tails:
@@ -96,9 +153,9 @@ question, skill-crafting's own category). ② `edit-rights` skill content + the 
 wording (lock-line itself hook-protected). ③ `skill-crafting` skill content (procedures + evals;
 trigger-eval storage + pass bar). ④ The iron enforcement: PreToolUse hook (`Edit|Write|
 NotebookEdit` + `Bash` grep) + Stop-hook git-diff detector (final path list, implementation,
-permission-prompt escape hatch, allow-list pruning proposal). ⑤ Retro STRUCTURE dimension +
-one-time inventory pass over all skills/commands (categorize, rename, convert; interactive-only
-apply).
+permission-prompt escape hatch, allow-list pruning proposal). ⑤ Стюардство of the whole
+instruction layer — SCOPE EXPANDED, see §2a (retro STRUCTURE dimension + the one-time inventory
+pass remain inside it; interactive-only apply).
 ⑥ Interim CLAUDE.md rule «когда можно исправлять» to bridge until this project ships (owner
 proposed adding it NOW — wording to agree at part ⑥ or earlier on ask).
 
