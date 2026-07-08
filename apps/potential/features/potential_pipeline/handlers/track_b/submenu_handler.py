@@ -14,7 +14,6 @@ from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
-from apps.potential.common.constants import DONOR_AGE_MAX_INCLUSIVE
 from apps.potential.features.potential_pipeline.callbacks import (
     AnalysesMenuAction,
     AnalysesMenuSub,
@@ -37,7 +36,6 @@ from apps.potential.providers.normalizer import NormalizerProcessManager
 from apps.potential.repositories.redis_potential_session import RedisPotentialSession
 from apps.potential.services.protocols import CardFetcher
 from libs.core.config import Settings
-from libs.models.age import display_age
 
 logger = structlog.get_logger(__name__)
 
@@ -330,18 +328,23 @@ def create_analyses_menu_router() -> Router:
         )
         if card is None:
             return
-        shown_age = display_age(card.contact)
-        if shown_age is not None and shown_age > DONOR_AGE_MAX_INCLUSIVE:
+        block = card.age_block
+        if block is not None and block.donor_blocked:
             from apps.potential.features.potential_pipeline.templates.analysis_templates import (  # noqa: E501
                 ProgramChoiceTemplates,
             )
 
-            callback_answer.text = ProgramChoiceTemplates.popup_donor_age_limit()
+            callback_answer.text = (
+                ProgramChoiceTemplates.popup_donor_age_limit()
+                if block.donor_blocked_by == "age"
+                else ProgramChoiceTemplates.popup_donor_rejected_2nd()
+            )
             logger.info(
-                "doctor_2nd_donor_age_blocked",
+                "doctor_2nd_donor_blocked",
                 telegram_id=telegram_id,
                 contact_id=contact_id,
-                age=shown_age,
+                age=block.age,
+                blocked_by=block.donor_blocked_by,
             )
             return
         msg_id = cb.message.message_id

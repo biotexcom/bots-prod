@@ -656,6 +656,14 @@ class ProgramChoiceTemplates:
             uz="⚠️ Qiz 31 yoshdan katta, donor bo'la olmaydi",
         )
 
+    @staticmethod
+    def popup_donor_rejected_2nd() -> str:
+        # fix-3 §4.5E/F refusal voice: the 2nd doctor's rejection is final.
+        return _t(
+            ru="⚠️ Врач запретил — донорство закрыто",
+            uz="⚠️ Shifokor taqiqladi — donorlik yopiq",
+        )
+
 
 # -----------------------------------------------------------------------------
 # Phase S15c2 — donor verdict handler templates
