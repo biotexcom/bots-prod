@@ -272,8 +272,44 @@ migration genre: OpenAI SDK migration, `Optional[X]`→`X | None`) and coderabbi
     «self-explanatory names» rule. The ladder references, does not restate.
 - **Part 5, гейты**: Design reuse-ladder step; Plan ledger line; Execute same-commit card update.
   ⚠️ all dev-skill edits are owner-governed — this part ships as DIFFS for owner approval.
-- **Part 6, радар**: jscpd v5 config in `tooling/dry/jscpd/`; CI/Post-work run; threshold gates.
-  Open: thresholds, whether AI-reporter/MCP is used.
+- **Part 6, радар — AGREED IN FULL (owner 2026-07-08; jscpd v5 facts source-verified by agent):**
+  - **What it covers:** NEW, unknown duplication (parts 1/3 only handle KNOWN patterns/components).
+    Token-based (Rabin-Karp) → catches copy-paste incl. renamed variables; SEMANTIC clones
+    (same logic restructured) are confirmed industry-unreachable by tools (Sourcery=IDE-only,
+    PyCharm=no CI, LLM detectors=papers) — that layer stays with the catalog at Design + review.
+  - **Config (LOCKED):** `tooling/dry/jscpd/config.json` passed via `--config` (discovery order
+    verified: `--config` → `./.jscpd.json` → package.json). Keys verified from source: `path` =
+    apps+libs; `minTokens: 100` (industry floor; jscpd default 50 doubled); `ignore` globs:
+    `db/migrations/**`, `tests/**` (AAA similarity is legal), webapp vendor; `.gitignore`
+    respected by default → `others/` auto-excluded; `reporters: console, json` (JSON feeds the
+    gate script; AI-reporter −79% tokens + first-party `dry-refactoring` agent skill — EVALUATE
+    at Design, name collision is coincidence); version PINNED — v5 tokenizer differs 1–2% from
+    v4, never mix engines in one baseline. Perf: non-issue (17k files/3.4s verified benchmark).
+  - **Pairs→classes:** v5 JSON has NO clone-class id (source-verified) but each pair carries
+    `fragment` (raw duplicated text) → the gate script groups pairs by fragment (~10 lines) so
+    the rule-of-three trigger counts REAL 3rd copies. PMD CPD (native grouping) rejected: JVM
+    dependency for what 10 lines solve.
+  - **False-positive levers (all source-verified for Python):** `# jscpd:ignore-start/end`
+    comment markers (tokenizer test covers Python `#`); `ignorePattern` regex for framework
+    boilerplate (handler signatures, DI providers); `minTokens` as the primary knob.
+  - **Fires:** Post-work of every phase, as a gate step (like /lint + pytest); manual anytime;
+    NO own schedule — code only changes in phases. Finding flow: 2nd copy → recorded, nothing
+    done (rule of three); 3rd copy → cheap = merge right there (own commit) + ast-grep rule,
+    else → `### dry` row (month started).
+- **INITIAL ADOPTION — baseline + ratchet (LOCKED, owner 2026-07-08; solves the «море работы на
+  первом Post-work» wave):** at the mechanism's Execute, ONE command snapshots every existing
+  finding into `tooling/dry/baseline.json` (in git) as FINGERPRINTS, not counts — jscpd: fragment
+  text hash + file set (NOT line numbers — they churn); ruff-size: rule + file + function. Gate
+  rule: RED only for findings NOT in the snapshot — old debt blocks nothing. RATCHET: the gate
+  script auto-removes snapshot entries that disappeared (one-way shrink); it REFUSES to add new
+  entries (new debt is fixed, never legalized); manual additions forbidden (frozen-judge
+  principle, cf. SELFOPT §15.2); sole manual action = strike-through with «false positive» note,
+  visible in the commit diff for owner review. BURN-DOWN of old debt: (a) Design of every phase
+  peeks at the snapshot for ITS files → cheap items become preparatory plan tasks (owner's idea);
+  (b) boy-scout on Execute — touched a file, clear its snapshot findings (that file only);
+  (c) untouched corners keep their debt indefinitely — correct per Fowler (debt in rarely-touched
+  code may go unpaid). `git log` of baseline.json = the debt burn-down chart for free. Industry
+  validation: SonarQube's default quality gate is exactly «duplication on NEW code ≤3%».
 
 ## 7. Constraints & relations
 
