@@ -77,11 +77,13 @@ def test_doctor_2nd_btn_style_age_boundary(age: int | None, expected: str) -> No
 
 
 def test_doctor_2nd_btn_style_active_young_is_success() -> None:
-    assert _doctor_2nd_btn_style(TrackBStageKind.ACTIVE, _blk(anketa_age=25)) == "success"
+    style = _doctor_2nd_btn_style(TrackBStageKind.ACTIVE, _blk(anketa_age=25))
+    assert style == "success"
 
 
 def test_doctor_2nd_btn_style_active_old_still_danger() -> None:
-    assert _doctor_2nd_btn_style(TrackBStageKind.ACTIVE, _blk(anketa_age=45)) == "danger"
+    style = _doctor_2nd_btn_style(TrackBStageKind.ACTIVE, _blk(anketa_age=45))
+    assert style == "danger"
 
 
 def test_doctor_2nd_red_when_donor_rejected() -> None:

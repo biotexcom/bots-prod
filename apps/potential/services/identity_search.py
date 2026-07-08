@@ -156,7 +156,9 @@ class IdentitySearchService:
     ) -> list[IdentityCandidate]:
         # fix-3 §4.2: CODE supplies the girl's own numbers — normalize + dedupe
         # preserving order; the phone arm keys on ANY of them.
-        normalized = [n for n in dict.fromkeys(normalize_phone(p) for p in phones if p) if n]
+        normalized = [
+            n for n in dict.fromkeys(normalize_phone(p) for p in phones if p) if n
+        ]
         rows = await self._pool.fetch(
             _SEARCH_SQL, passport_no, dob, normalized, exclude_contact_id, _LIMIT
         )

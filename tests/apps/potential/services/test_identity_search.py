@@ -357,7 +357,9 @@ async def test_trashed_contact_passport_still_found(pg_pool: asyncpg.Pool) -> No
 # ---- fix-3 Task 3: the girl's phone LIST + the matched stored number ----------
 
 
-async def test_phone_arm_matches_any_of_the_girls_numbers(pg_pool: asyncpg.Pool) -> None:
+async def test_phone_arm_matches_any_of_the_girls_numbers(
+    pg_pool: asyncpg.Pool,
+) -> None:
     girl = await _contact(pg_pool, name="Новая")
     other = await _contact(pg_pool, name="Старая")
     await _add_phone(pg_pool, other, "998901112233")

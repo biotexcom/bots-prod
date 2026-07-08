@@ -8,13 +8,13 @@ import structlog
 
 from apps.potential.models.card_data import PotentialCardData
 from apps.potential.repositories.protocols import EventReader
-from apps.potential.services.track_state.finale_preconditions import (
-    compute_finale_preconditions,
-)
 from apps.potential.services.program_age_block import compute_program_age_block
 from apps.potential.services.track_state.effective_program import (
     compute_effective_program,
     is_donor_rejected,
+)
+from apps.potential.services.track_state.finale_preconditions import (
+    compute_finale_preconditions,
 )
 from apps.potential.services.track_state.fold import fold_card_states
 from libs.core.timezone import business_today

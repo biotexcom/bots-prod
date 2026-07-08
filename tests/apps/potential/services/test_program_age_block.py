@@ -20,10 +20,11 @@ def _block(**over):
         "anketa_age": None,
         "effective_program": None,
         "donor_rejected": False,
-        "today": TODAY,
     }
-    args.update(over)
-    return compute_program_age_block(**args)
+    args.update({k: v for k, v in over.items() if k != "today"})
+    # Explicit today= freeze (testing.md #16): the age math must never read the
+    # real clock, else the boundary tests silently rot as fixture DOBs age.
+    return compute_program_age_block(today=over.get("today", TODAY), **args)
 
 
 @pytest.mark.parametrize(

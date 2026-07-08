@@ -86,11 +86,11 @@ All popup texts (RU / UZ) are in the §"All strings" popups table; here each pop
 | Tap 🔖 Other while another action is active | "close active actions first" |
 | Tap ↩️ Return to calling / 🗑 Archive while an action is active | "finish active actions" |
 | Tap 🧪🥼🤒 while the anketa is incomplete | "fill in: {field list}" |
-| Tap any dispatch button when her PASSPORT age is over 40 | 🔴 «По паспорту ей N — программы доступны до 40. Проверьте данные кнопкой ✏️ или отправьте в архив.» (the whole card is in this "age-stop" state: ↩️ В обзвон is red, 🗑 В архив is the one blue exit) |
-| Tap 💉 ДИФ on a donor / «сурмама + донор» program | ⚠️ donor → «Донорам ДИФ не колют — программа „донор"»; сурмама+донор → «ДИФ при „сурмама и донор" колют позже в Киеве — здесь не назначаем». (An already-scheduled ДИФ stays reachable so it can be cancelled/completed.) |
-| Tap 🥼🥼 2nd doctor when donor is closed | age > 31 → «Девушка старше 31, не может быть донором»; the 2nd doctor rejected her → «Врач запретил — донорство закрыто» |
+| Tap any dispatch button when her PASSPORT age is over 40 | the "over 40 — programs go up to 40, check with ✏️ or archive" 🔴 popup (the whole card is in this age-stop state: ↩️ Return to calling is red, 🗑 Archive is the one blue exit) |
+| Tap 💉 DIF on a donor / «surrogate + donor» program | the DIF-by-program popup: donor → "donors are not given DIF"; surrogate+donor → "DIF is given later in Kyiv". An already-scheduled DIF stays reachable so it can be cancelled/completed |
+| Tap 🥼🥼 2nd doctor when donor is closed | age > 31 → "older than 31, cannot be a donor"; the 2nd doctor rejected her → "the doctor forbade it — donor is closed" |
 
-If instead only her ANKETA says over 40 (no passport yet), the card is NOT blocked — it shows a ⚠️ line «По анкете ей N — подтвердите возраст паспортом» and stays fully usable (a passport photo confirms or corrects the age).
+If instead only her ANKETA says over 40 (no passport yet), the card is NOT blocked — it shows a ⚠️ warning line ("by the form she is N — confirm the age with a passport") and stays fully usable (a passport photo confirms or corrects the age). All exact RU/UZ popup texts are in the §"All strings" popups table.
 
 Rare technical popups also exist — if the card session expired, the card was not found, or a save failed, the bot asks the manager to reopen the candidate from the list and try again.
 
@@ -193,6 +193,11 @@ Complete reference of every on-screen string this card and its two submenus can 
 | `⚠️ Врач отказал — действия заблокированы` | `⚠️ Shifokor rad etdi — harakatlar bloklangan` |
 | `⚠️ Сессия истекла, начни заново` | `⚠️ Sessiya tugadi, qaytadan boshla` |
 | `⚠️ Лечение назначает только врач` | `⚠️ Davolashni faqat shifokor belgilaydi` |
+| `🔴 По паспорту ей N — программы доступны до 40. Проверьте данные кнопкой ✏️ или отправьте в архив.` | `🔴 Pasport bo'yicha u N yoshda — dasturlar 40 yoshgacha. Ma'lumotlarni ✏️ orqali tekshiring yoki arxivga yuboring.` |
+| `⚠️ По анкете ей N — подтвердите возраст паспортом` | `⚠️ Anketa bo'yicha u N yoshda — yoshini pasport bilan tasdiqlang` |
+| `⚠️ Донорам ДИФ не колют — программа «донор»` | `⚠️ Donorlarga DIF qilinmaydi — dastur «donor»` |
+| `⚠️ ДИФ при «сурмама и донор» колют позже в Киеве — здесь не назначаем` | `⚠️ «Surma'ma + donor» dasturida DIF keyinroq Kiyevda qilinadi — bu yerda belgilamaymiz` |
+| `⚠️ Врач запретил — донорство закрыто` | `⚠️ Shifokor taqiqladi — donorlik yopiq` |
 
 The field-name fillers used inside `⚠️ Заполните: …` / `⚠️ To'ldiring: …`:
 

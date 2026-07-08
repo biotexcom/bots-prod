@@ -17,12 +17,12 @@ import structlog
 
 from apps.potential.common.constants import PASSPORT_FRESH_DAYS
 from apps.potential.models.enums import EventType, TrackBStageKind
-from apps.potential.services.track_state.effective_program import (
-    compute_effective_program,
-)
 from apps.potential.repositories.passport_repo import (
     PassportRecord,
     PassportRepository,
+)
+from apps.potential.services.track_state.effective_program import (
+    compute_effective_program,
 )
 from libs.core.timezone import TASHKENT, business_today
 

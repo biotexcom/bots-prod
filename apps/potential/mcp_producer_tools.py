@@ -120,11 +120,11 @@ _PROGRAM_SCHEMA: dict[str, Any] = {
         },
         "full_ru": {
             "type": "string",
-            "description": "the switch REASON — required when the program actually changes",
+            "description": "the switch REASON — required when the program changes",
         },
         "full_uz": {
             "type": "string",
-            "description": "the switch REASON — required when the program actually changes",
+            "description": "the switch REASON — required when the program changes",
         },
     },
     "required": ["program"],
