@@ -69,7 +69,7 @@ class VisionProvider(Provider):
             common=cfg.common,
             disallowed_tools=cfg.disallowed_tools,
             tools=cfg.tools,
-            model=cfg.model,  # opus — vision reads photos / multi-page PDFs
+            model=cfg.model,  # sonnet — fix-2b §4.1: Claude-side vision runs Sonnet 5
             session_store=None,  # memory-less one-shot (cfg.memory is False)
             pool=cfg.pool,
         )

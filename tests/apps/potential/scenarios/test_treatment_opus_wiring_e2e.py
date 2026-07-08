@@ -1,4 +1,4 @@
-"""E2E DI-wiring: treatment normalizer resolves to a distinct Opus manager mock."""
+"""E2E DI-wiring: treatment normalizer resolves to a distinct manager mock."""
 
 from __future__ import annotations
 

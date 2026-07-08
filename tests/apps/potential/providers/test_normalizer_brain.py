@@ -15,7 +15,7 @@ from libs.core.config import Settings, get_settings
 from libs.llm.engine.claude_pool import DEFAULT_POOL
 from libs.llm.engine.claude_process_manager import (
     DENY_ALL_FS,
-    MODEL_OPUS,
+    MODEL_SONNET,
     _read_brain,
 )
 from libs.providers.claude_pools import ClaudePoolProvider
@@ -56,11 +56,11 @@ async def test_normalizer_provider_injects_brain_and_deny_list(
     mgr = await container.get(NormalizerProcessManager)
     assert mgr._system_prompt is not None  # brain injected, not legacy
     assert mgr._disallowed == DENY_ALL_FS
-    # Behaviour-neutrality guard (§2.7): the provider must FORWARD cfg.model /
-    # cfg.pool / cfg.tools into the manager. The manager's class default is
-    # Sonnet + DEFAULT_POOL is a singleton, so a dropped forwarding would
-    # silently downgrade the model / split the pool with the grep still green.
-    assert mgr._model == MODEL_OPUS
+    # fix-2b §4.1 (owner 2026-07-07): both manager surfaces run Sonnet 5.
+    # NOTE (C11): the model pin documents the Sonnet lock; it can no longer
+    # catch a dropped cfg.model forward (the class default IS sonnet) — the
+    # _pool / _tools pins below still guard the forwarding.
+    assert mgr._model == MODEL_SONNET
     assert mgr._pool is DEFAULT_POOL
     assert mgr._tools == ""
     from libs.llm.engine.normalizer_surface import SURFACES
@@ -82,8 +82,8 @@ async def test_treatment_normalizer_provider_injects_brain_and_deny_list(
     mgr = await container.get(TreatmentNormalizerProcessManager)
     assert mgr._system_prompt is not None
     assert mgr._disallowed == DENY_ALL_FS
-    # Same behaviour-neutrality guard as the regular normalizer (§2.7).
-    assert mgr._model == MODEL_OPUS
+    # Same Sonnet-lock pin as the regular normalizer (fix-2b §4.1; C11).
+    assert mgr._model == MODEL_SONNET
     assert mgr._pool is DEFAULT_POOL
     assert mgr._tools == ""
     from libs.llm.engine.normalizer_surface import SURFACES

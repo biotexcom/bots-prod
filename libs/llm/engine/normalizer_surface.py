@@ -17,7 +17,7 @@ from libs.llm.engine.claude_pool import ClaudePool
 from libs.llm.engine.claude_process_manager import (
     DENY_ALL_FS,
     DENY_WRITE_EXEC,
-    MODEL_OPUS,
+    MODEL_SONNET,
     ClaudeModel,
 )
 from libs.llm.engine.redis_session_store import Surface as MemoryNamespace
@@ -33,7 +33,7 @@ class SurfaceConfig:
     output_language: Literal["ru", "uz"] | None
     tools: str  # SDK built-in preset: "" none · "default" all · "WebSearch"
     pool: ClaudePool  # default vs lab
-    model: ClaudeModel = "sonnet"  # lab surfaces → opus; sonnet = text-only default
+    model: ClaudeModel = MODEL_SONNET  # fix-2b §4.1: Sonnet 5 default (greppable)
     # Named shared fragments appended after the brain's own rules (DRY common/).
     common: tuple[str, ...] = ()
     # qa per-project plugin roots; empty for the single-brain surfaces.
@@ -80,7 +80,7 @@ def build_document_reader_config(
         output_language=None,
         tools="default",
         pool=lab_pool,
-        model="opus",  # design §1.1: vision reads phone photos / multi-page PDFs
+        model=MODEL_SONNET,  # fix-2b §4.1: Sonnet 5 frontier vision (passports)
         disallowed_tools=DENY_WRITE_EXEC,  # Read ALLOWED — the vision tool
     )
 
@@ -91,18 +91,18 @@ def build_lab_operator_config(
     operator_pool: ClaudePool,
     common_paths: tuple[str, ...] = (),
 ) -> SurfaceConfig:
-    """The lab-operator surface (design §1.2). Opus text-reasoning over the
-    reader's facts; UZ output; no SDK built-ins (its hands are the MCP read_file +
-    record_analysis); memory-less — STATE/HISTORY rebuilt from the DB each call.
-    `common_paths` (the shared `ai/common/rules/*` fragments — messaging,
-    conductor, dialog-output) are appended to the brain in order."""
+    """The lab-operator surface (design §1.2). Sonnet 5 text-reasoning (fix-2b
+    §4.1) over the reader's facts; UZ output; no SDK built-ins (its hands are the
+    MCP read_file + record_analysis); memory-less — STATE/HISTORY rebuilt from the
+    DB each call. `common_paths` (the shared `ai/common/rules/*` fragments —
+    messaging, conductor, dialog-output) are appended to the brain in order."""
     return SurfaceConfig(
         surface=Surface.LAB_OPERATOR,
         brain_dir=brain_dir,
         output_language="uz",
         tools="",
         pool=operator_pool,
-        model="opus",
+        model=MODEL_SONNET,  # fix-2b §4.1 (owner 2026-07-07)
         common=common_paths,
         disallowed_tools=DENY_ALL_FS,
     )
@@ -115,8 +115,9 @@ def build_normalizer_config(
     claude_pool: ClaudePool,
     common: tuple[str, ...] = (),
 ) -> SurfaceConfig:
-    """The manager's normalizer surface (foundation §4/§5). Opus text reasoning;
-    per-UI-language output; no SDK built-ins (tool-less in 1b); MEMORY on — one
+    """The manager's normalizer surface (foundation §4/§5). Sonnet 5 text
+    reasoning (fix-2b §4.1); per-UI-language output; no SDK built-ins
+    (tool-less in 1b); MEMORY on — one
     Redis session per manager-person, namespace "norm". Used for BOTH
     MANAGER_ANALYSES (regular) and TREATMENT — identical wiring today; the two are
     distinct surfaces so 1c can gate their tools apart."""
@@ -127,7 +128,9 @@ def build_normalizer_config(
         tools="",  # no SDK built-ins
         pool=claude_pool,  # == DEFAULT_POOL (behaviour preserved)
         memory_namespace="norm",  # one memory per manager-person
-        model=MODEL_OPUS,  # named constant → the Opus lock stays greppable
+        model=MODEL_SONNET,  # fix-2b §4.1 (owner 2026-07-07): Sonnet 5 on the
+        # reasoning surfaces; escape hatch = revert THIS builder to MODEL_OPUS
+        # if per-surface acceptance shows a quality drop
         common=common,  # shared fragments (1c: conductor + dialog-output)
         disallowed_tools=DENY_ALL_FS,
     )
