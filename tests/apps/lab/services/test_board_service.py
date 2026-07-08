@@ -166,6 +166,29 @@ async def test_open_after_sweep_rebuilds_and_marks_restored(
     repo.set_topic_thread.assert_awaited_once_with(5, 99, restored=True, created_by=111)
 
 
+async def test_post_topic_anchor_pins_and_persists(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # item 6a: the extracted anchor posts the pinned card + persists the header id
+    # and binds the thread — the reusable tail shared by open_topic and eager create.
+    repo = AsyncMock(spec=LabRepository)
+    send = make_lab_send(send_id=5, lab_id=LAB_ID, status="arrived")
+    snap = build_initial_snapshot(LabProgram.SURROGATE, "X")
+    bot = AsyncMock(spec=Bot)
+    bot.send_photo.return_value = MagicMock(message_id=70)
+    svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
+    cfg = registry[LAB_ID]
+
+    await svc._post_topic_anchor(
+        send, cfg, 88, snap, None, restored=True, created_by=9
+    )
+
+    bot.send_photo.assert_awaited_once()
+    bot.pin_chat_message.assert_awaited_once()
+    repo.set_header_message_id.assert_awaited_once_with(5, 70)
+    repo.set_topic_thread.assert_awaited_once_with(5, 88, restored=True, created_by=9)
+
+
 def test_jump_link(registry: dict[int, LabConfig]) -> None:
     svc = _service(registry, AsyncMock(), AsyncMock(), AsyncMock())
     assert svc.jump_link(GROUP_ID, 55) == "https://t.me/c/1234567890/55"

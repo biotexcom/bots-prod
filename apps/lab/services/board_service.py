@@ -8,11 +8,16 @@ run hard-UZ.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import structlog
 from aiogram.types import InlineKeyboardMarkup
 from structlog.contextvars import bound_contextvars
+
+if TYPE_CHECKING:
+    from apps.lab.models.send import LabSend
+    from apps.lab.models.snapshot import LabSnapshot
 
 from apps.lab.config import LabConfig
 from apps.lab.features.board.card_ops import post_card_photo
@@ -150,33 +155,14 @@ class BoardService:
                 )
                 return thread_id
 
-            # Create OR rebuild: the card rebuilds 1:1 from state (no separate
-            # passport-files replay — the card IS the one anchor message). Item 5:
-            # the pinned card opens COLLAPSED; the [📋] toggle expands the list.
-            msg = await post_card_photo(
-                self._sender,
-                group_id=cfg.group_id,
-                thread_id=thread_id,
-                photo=send.passport_file_id,
-                send=send,
-                snapshot=snapshot,
-                place="topic",
-                expanded=False,
-                jump_url=None,
-                manager=manager,
-            )
-            await self._sender.pin_chat_message(
-                cfg.group_id, msg.message_id, disable_notification=True
-            )
-            await self._repo.set_header_message_id(send_id, msg.message_id)
-            await self._repo.set_topic_thread(
-                send_id, thread_id, restored=prior, created_by=operator_id
-            )
-            logger.info(
-                "lab_topic_card_pinned",
-                send_id=send_id,
-                message_id=msg.message_id,
-                rebuilt=prior,
+            await self._post_topic_anchor(
+                send,
+                cfg,
+                thread_id,
+                snapshot,
+                manager,
+                restored=prior,
+                created_by=operator_id,
             )
             logger.info(
                 "lab_topic_opened_completed",
@@ -184,6 +170,49 @@ class BoardService:
                 action="rebuild" if prior else "create",
             )
             return thread_id
+
+    async def _post_topic_anchor(
+        self,
+        send: LabSend,
+        cfg: LabConfig,
+        thread_id: int,
+        snapshot: LabSnapshot,
+        manager: str | None,
+        *,
+        restored: bool,
+        created_by: int,
+    ) -> None:
+        """Post the pinned passport card into the (already-created) personal topic,
+        persist it as the header anchor, and bind the thread. Shared by open_topic
+        (lazy create/rebuild) and the eager create_send path (item 6). The card
+        rebuilds 1:1 from state and opens COLLAPSED (item 5); the [📋] toggle expands.
+        The caller has already read `snapshot`/`manager` — passed in to avoid a
+        redundant fetch."""
+        msg = await post_card_photo(
+            self._sender,
+            group_id=cfg.group_id,
+            thread_id=thread_id,
+            photo=send.passport_file_id,
+            send=send,
+            snapshot=snapshot,
+            place="topic",
+            expanded=False,
+            jump_url=None,
+            manager=manager,
+        )
+        await self._sender.pin_chat_message(
+            cfg.group_id, msg.message_id, disable_notification=True
+        )
+        await self._repo.set_header_message_id(send.id, msg.message_id)
+        await self._repo.set_topic_thread(
+            send.id, thread_id, restored=restored, created_by=created_by
+        )
+        logger.info(
+            "lab_topic_card_pinned",
+            send_id=send.id,
+            message_id=msg.message_id,
+            rebuilt=restored,
+        )
 
     def jump_link(self, group_id: int, thread_id: int) -> str:
         return _jump_link(group_id, thread_id)
