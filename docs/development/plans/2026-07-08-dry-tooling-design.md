@@ -172,10 +172,36 @@ migration genre: OpenAI SDK migration, `Optional[X]`→`X | None`) and coderabbi
   LATER IF the catalog step proves to be skipped in practice (repair tool, not a scheduled step);
   edit rights: see §7 exception (now also in CLAUDE.md as the third standing exception).
   Still open: exact card format finalization, curated-vs-generated boundary vs part 3.
-- **Part 3, реестр**: `tooling/dry/registry/` grimp-based generator → `docs/system/component-registry.md`
-  (path · one-liner · consumer count · ladder level). Component cards colocated with code
-  (Backstage pattern). Two-way drift-locks: every entry's path exists; every public `libs/` module
-  has a card. Open: card location format (docstring vs sidecar), update trigger.
+- **Part 3, реестр — AGREED IN FULL (owner 2026-07-08):**
+  - **What:** machine inventory generated from the import graph; complements the hand-written
+    catalog (part 2). Built on **grimp** (BSD-2, v3.14 2025-12; the library under import-linter;
+    Rust core + cache — seconds): `find_modules_that_directly_import()`, `get_import_details()`
+    (file:line evidence). Generator ≈ 50–80 lines on top.
+  - **Layout (LOCKED):** `tooling/dry/registry/build_registry.py` + `config.py` (zones) →
+    output `docs/system/dry-registry.md` (generated table, header «DO NOT EDIT BY HAND —
+    regenerated each Post-work»); drift-locks in `tests/tooling/dry/test_registry_drift.py`.
+  - **Output columns:** component · path · consumer count (distinct modules) · consuming
+    projects · ladder level; plus a **«Кандидаты лестницы»** section (⬆️ promote / ⬇️ demote)
+    consumed by part 4 and copied into the phase hand-off.
+  - **FOUR drift-locks:** (1) every path cited in a `dry`-skill card EXISTS; (2) every public
+    `libs/` module HAS a card (apps/*/common — warning, not failure; finalize at Design);
+    (3) freshness: regenerate in-memory and diff vs the committed file — mismatch = red (lockfile
+    principle: the registry cannot silently go stale); (4) coverage: every top-level Python
+    package in the repo is either in the scan config or in an EXPLICIT exclusion list with a
+    reason — a new `apps/*` project is auto-discovered (glob, zero edits), a new top-level folder
+    that nobody registered turns the suite red instead of becoming a silent blind spot.
+  - **Hand/script boundary (closes the part-2 tail):** numbers live ONLY in the registry, never
+    in cards. Card = opinions (when to use · extension handles · «НЕ для» · one example); registry
+    = facts (path · counts · projects · level · candidates). Linked by component name. The script
+    never writes into cards; the hand never writes counts.
+  - **Detector, not fixer:** a red lock names the lying card/path precisely; the FIX is manual and
+    MUST land in the same phase (red suite blocks Post-work). A card cannot lie longer than one phase.
+  - **Weak spots — decided handling:** (a) static-imports-only blindness → closed by part 1
+    itself: an ast-grep rule bans `importlib`/dynamic import of INTERNAL modules (already a code
+    smell), so graph-invisible internal code cannot exist; (b) module granularity accepted —
+    ladder decisions are about modules; per-function counts = ad-hoc ripgrep; (c) consumer count
+    (not call intensity) is the CORRECT ladder metric by design — recorded so a future session
+    does not "improve" it.
 - **Part 4, лестница**: thresholds — 1 consumer = feature-local; 2–3 in ONE project → `<project>/common/`
   (rule of three); 2+ projects → `libs/`; external repo consumer → standalone lib (practically
   never). Demotion mirrors it. Pros/cons per step recorded in part 2. `libs/` evolution = contracts
