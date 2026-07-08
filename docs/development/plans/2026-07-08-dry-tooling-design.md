@@ -340,12 +340,12 @@ migration genre: OpenAI SDK migration, `Optional[X]`→`X | None`) and coderabbi
    Execute (folders, rules, scripts, gates as owner-approved diffs).
 3. First real content: backfill rules/cards for the fix-2a extractions (`card_ops`,
    `post_topic_anchor`) as the pilot.
-4. **LAST step (LOCKED, owner 2026-07-08): governance moves to a skill.** The whole CLAUDE.md
-   «owner-governed» block (ban + all standing exceptions) moves into a dedicated governance skill
-   built via the proven skill-creator → harden-skill pipeline; CLAUDE.md keeps ONE categorical
-   lock-line: «Before ANY edit to CLAUDE.md / .claude/rules/* / skills — you MUST read skill
-   <name> first». Done last so every exception that must move is already known and the pipeline
-   is battle-tested on the `dry` skill.
+4. ~~LAST step: governance moves to a skill~~ **SPLIT OUT (owner 2026-07-08) into its own
+   project — `edit-rights-governance`** (backlog row + WIP doc
+   `2026-07-08-edit-rights-governance-design.md`), which supersedes this step entirely: three-floor
+   architecture (проза/железо/приказы), TWO skills (`edit-rights` + `skill-crafting`), CLAUDE.md
+   lock-line, retro STRUCTURE dimension. Dry's Execute runs under CURRENT rules (exception 3 is
+   sufficient for its own skills).
 5. Order at skill creation (LOCKED): `skill-creator` (scaffold + description optimization +
    trigger eval) → immediately `/harden-skill` on it (owner pre-authorized 2026-07-08) — double
    lock: found reliably + steps not skippable.
