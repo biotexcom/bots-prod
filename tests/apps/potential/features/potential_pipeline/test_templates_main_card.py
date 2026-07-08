@@ -86,3 +86,14 @@ def test_line_anketa_age_unconfirmed_bilingual() -> None:
     assert "паспортом" in MainCardTemplates.line_anketa_age_unconfirmed(43)
     _lang_var.set("uz")
     assert "pasport" in MainCardTemplates.line_anketa_age_unconfirmed(43)
+
+
+def test_popup_age_stop_texts() -> None:
+    ru = MainCardTemplates.popup_age_stop(46)
+    assert ru.startswith("🔴")
+    assert "до 40" in ru
+    _lang_var.set("uz")
+    try:
+        assert "40" in MainCardTemplates.popup_age_stop(46)
+    finally:
+        _lang_var.set("ru")

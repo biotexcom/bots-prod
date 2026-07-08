@@ -153,10 +153,17 @@ class MainCardTemplates:
 
     @staticmethod
     def popup_age_stop(age: int) -> str:
-        # 1d §D-4.13: display-age > 40 — programs are closed; only Архив.
+        # fix-3 §4.5C (owner text, 🔴 first). Stays a toast (middleware.md §5).
         return _t(
-            ru=f"Ей {age} — программы недоступны",
-            uz=f"U {age} yoshda — dasturlar mavjud emas",
+            ru=(
+                f"🔴 По паспорту ей {age} — программы доступны до 40. "
+                "Проверьте данные кнопкой ✏️ или отправьте в архив."
+            ),
+            uz=(
+                f"🔴 Pasport bo'yicha u {age} yoshda — dasturlar 40 "
+                "yoshgacha. Ma'lumotlarni ✏️ orqali tekshiring yoki "
+                "arxivga yuboring."
+            ),
         )
 
     @staticmethod

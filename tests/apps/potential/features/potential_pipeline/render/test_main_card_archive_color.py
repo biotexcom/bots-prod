@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Generator
 from datetime import date, datetime
 
@@ -13,11 +14,14 @@ from apps.potential.features.potential_pipeline.render.main_card import (
     build_main_card_keyboard,
     is_any_track_active,
 )
+from apps.potential.features.potential_pipeline.templates.main_card import (
+    MainCardTemplates,
+)
 from apps.potential.models.analyses_state import AnalysesState
 from apps.potential.models.card_data import PotentialCardData
 from apps.potential.models.doctor_1st_state import Doctor1stState
 from apps.potential.models.doctor_2nd_state import Doctor2ndState
-from apps.potential.models.enums import TrackBStageKind, TrackStateKind
+from apps.potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from apps.potential.models.period_enums import CokeKind, PeriodKind
 from apps.potential.models.track_state import (
     CokeState,
@@ -82,6 +86,16 @@ def _find_button(
             if btn.text.startswith(text_prefix):
                 return btn
     return None
+
+
+def test_age_stop_return_red_archive_blue() -> None:
+    # fix-3 §4.5C: AGE_STOP builds its OWN pair — return=danger ALWAYS,
+    # archive=primary ALWAYS (regardless of active tracks).
+    card = dataclasses.replace(_card(), mode=CardMode.AGE_STOP)
+    kb = build_main_card_keyboard(card)
+    assert _find_button(kb, MainCardTemplates.btn_return_to_queue()).style == "danger"
+    archive_btn = _find_button(kb, MainCardTemplates.btn_archive())
+    assert getattr(archive_btn, "style", None) in (None, "primary")
 
 
 class TestIsAnyTrackActive:
