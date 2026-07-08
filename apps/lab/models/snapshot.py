@@ -59,6 +59,11 @@ class FileTrail(BaseModel):
     form_date: date | None
     seen_description: str
     processed_at: datetime
+    # fix-2b §4.3: set when the verdict is REJECTED_DUPLICATE_FOREIGN — the
+    # poller repaint re-renders the named warning idempotently. Additive —
+    # old jsonb parses via the defaults (database.md §20).
+    duplicate_of_contact_id: int | None = None
+    duplicate_of_name: str | None = None
 
 
 class LabSnapshot(BaseModel):

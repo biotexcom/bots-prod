@@ -65,3 +65,6 @@ class FileVerdict(StrEnum):
     UNREADABLE = "unreadable"  # vision could not parse it
     QUEUED = "queued"  # Claude down — accepted by file_id, awaiting retry
     NOT_AN_ULTRASOUND = "not_an_ultrasound"  # a video that is not a УЗИ (LAB2b)
+    # fix-2b §4.3 anti-fraud: byte-identical file already SLOTTED for another
+    # girl (authority = lab_events(analysis_slotted), never files.contact_id).
+    REJECTED_DUPLICATE_FOREIGN = "rejected_duplicate_foreign"

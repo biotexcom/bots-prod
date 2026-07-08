@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
+from apps.lab.models.duplicate import ForeignDuplicate
 from apps.lab.models.enums import FileVerdict, Freshness
 from apps.lab.models.snapshot import FileTrail, LabSnapshot, Parameter, Slot
 
@@ -61,6 +62,11 @@ class SlottingInput:
     # glare) — resend clearer. Checked FIRST: an unreadable file yields no reliable
     # is_form/name_match, so no later gate may fire.
     unreadable: bool = False
+    # fix-2b §4.3: CODE-supplied by record() from the repo lookup — the file's
+    # bytes are already SLOTTED for another girl. Checked as the FIRST gate:
+    # byte-deterministic and independent of operator judgment, so no later
+    # gate may shadow it.
+    duplicate_of: ForeignDuplicate | None = None
 
 
 def is_complete(snapshot: LabSnapshot) -> bool:
@@ -77,6 +83,7 @@ def _with_trail(
     seen_description: str,
     now: datetime,
     slots: list[Slot] | None = None,
+    duplicate_of: ForeignDuplicate | None = None,
 ) -> LabSnapshot:
     entry = FileTrail(
         file_id=file_id,
@@ -84,6 +91,12 @@ def _with_trail(
         form_date=form_date,
         seen_description=seen_description,
         processed_at=now,
+        duplicate_of_contact_id=(
+            duplicate_of.contact_id if duplicate_of is not None else None
+        ),
+        duplicate_of_name=(
+            duplicate_of.display_name if duplicate_of is not None else None
+        ),
     )
     update: dict[str, object] = {"trail": [*snapshot.trail, entry]}
     if slots is not None:
@@ -112,9 +125,15 @@ def apply_slotting(
                 form_date=inp.form_date,
                 seen_description=inp.seen_description,
                 now=now,
+                duplicate_of=inp.duplicate_of,
             ),
             verdict,
         )
+
+    if inp.duplicate_of is not None:
+        # fix-2b §4.3 FIRST gate: the bytes are already accepted for another
+        # girl — reject before any judgment-dependent gate.
+        return reject(FileVerdict.REJECTED_DUPLICATE_FOREIGN)
 
     if inp.unreadable:
         # fix-1 #13 FIRST gate: a file the operator could not read yields no

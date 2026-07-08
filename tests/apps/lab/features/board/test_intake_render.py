@@ -15,6 +15,12 @@ def test_file_reply_two_lines_uz() -> None:
     assert out.splitlines()[0] == BoardTemplates.status_line(FileVerdict.ACCEPTED)
 
 
+def test_rejected_duplicate_foreign_line_uz() -> None:
+    _lang_var.set("uz")
+    line = BoardTemplates.status_line(FileVerdict.REJECTED_DUPLICATE_FOREIGN)
+    assert line == "⛔ Boshqa qizning fayli"
+
+
 def test_status_line_has_uz_for_every_verdict() -> None:
     _lang_var.set("uz")
     for v in FileVerdict:

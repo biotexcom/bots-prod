@@ -462,3 +462,81 @@ def test_video_gate_accepts_iff_ultrasound(is_us: bool | None) -> None:
     else:
         assert verdict is FileVerdict.NOT_AN_ULTRASOUND
         assert all(not s.filled for s in snap.slots)
+
+
+def test_foreign_duplicate_rejected_first_even_when_unreadable() -> None:
+    # fix-2b §4.3: the guard is the FIRST gate — byte-deterministic, so not
+    # even `unreadable` may shadow it. Trail carries the other girl.
+    from apps.lab.models.duplicate import ForeignDuplicate
+
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(
+            unreadable=True,
+            duplicate_of=ForeignDuplicate(contact_id=7, display_name="Karimova A"),
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.REJECTED_DUPLICATE_FOREIGN
+    entry = snap.trail[-1]
+    assert entry.verdict is FileVerdict.REJECTED_DUPLICATE_FOREIGN
+    assert entry.duplicate_of_contact_id == 7
+    assert entry.duplicate_of_name == "Karimova A"
+    assert all(not s.filled for s in snap.slots)
+
+
+def test_foreign_duplicate_beats_video_gate() -> None:
+    from apps.lab.models.duplicate import ForeignDuplicate
+
+    _snap_out, verdict = apply_slotting(
+        _snap(),
+        _input(
+            is_ultrasound=None,
+            form_date=None,
+            duplicate_of=ForeignDuplicate(contact_id=9, display_name="X"),
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+        file_kind="video",
+    )
+    assert verdict is FileVerdict.REJECTED_DUPLICATE_FOREIGN
+
+
+def test_no_duplicate_flag_keeps_existing_behaviour() -> None:
+    # duplicate_of defaults to None → the accepted path is untouched.
+    item = next(s.panel_item for s in _snap().slots)
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])
+            ]
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.ACCEPTED
+    assert snap.trail[-1].duplicate_of_contact_id is None
+    assert snap.trail[-1].duplicate_of_name is None
+
+
+def test_old_trail_json_parses_without_duplicate_fields() -> None:
+    # database.md §20: additive JSONB — a pre-fix-2b trail entry parses via
+    # defaults (old snapshots must never brick the board).
+    from apps.lab.models.snapshot import FileTrail
+
+    entry = FileTrail.model_validate(
+        {
+            "file_id": "f",
+            "verdict": "accepted",
+            "form_date": None,
+            "seen_description": "x",
+            "processed_at": "2026-07-08T10:00:00+05:00",
+        }
+    )
+    assert entry.duplicate_of_contact_id is None
+    assert entry.duplicate_of_name is None

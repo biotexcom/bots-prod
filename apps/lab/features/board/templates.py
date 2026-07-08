@@ -234,4 +234,9 @@ _STATUS_LINES: dict[FileVerdict, Callable[[], str]] = {
     FileVerdict.NOT_AN_ULTRASOUND: lambda: _t(
         ru="⚠️ Это не видео УЗИ", uz="⚠️ Bu UZI videosi emas"
     ),
+    # fix-2b §4.3: the anti-fraud reject — this file's bytes are already slotted
+    # for another girl (the reply appends ": {her name}" via file_reply).
+    FileVerdict.REJECTED_DUPLICATE_FOREIGN: lambda: _t(
+        ru="⛔ Файл другой девушки", uz="⛔ Boshqa qizning fayli"
+    ),
 }
