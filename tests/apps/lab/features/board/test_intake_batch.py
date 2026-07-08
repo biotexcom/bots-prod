@@ -48,7 +48,15 @@ def _sender(*message_ids: int) -> AsyncMock:
     return sender
 
 
-def _submit(
+def _intake() -> AsyncMock:
+    # journal-at-arrival: every drop gets a queue row id; the flush CAS succeeds.
+    intake = AsyncMock(spec=LabIntakeService)
+    intake.journal_drop.side_effect = range(501, 599)
+    intake.claim_buffered.return_value = True
+    return intake
+
+
+async def _submit(
     intake: LabIntakeService,
     sender: GroupSender,
     *,
@@ -56,7 +64,7 @@ def _submit(
     file_id: str,
     source_message_id: int = 100,
 ) -> None:
-    intake_batch.submit_file(
+    await intake_batch.submit_file(
         intake,
         sender,
         send_id=send_id,
@@ -74,11 +82,11 @@ async def test_burst_anchors_every_file_then_processes_in_order() -> None:
     # A pack (grouped or not — both arrive as separate messages) is answered only
     # AFTER the quiet window: one ⏳ anchor reply under EACH file, in arrival
     # order, then the files process strictly sequentially with those anchors.
-    intake = AsyncMock(spec=LabIntakeService)
+    intake = _intake()
     sender = _sender(201, 202, 203)
 
     for i, fid in enumerate(("f1", "f2", "f3")):
-        _submit(intake, sender, file_id=fid, source_message_id=101 + i)
+        await _submit(intake, sender, file_id=fid, source_message_id=101 + i)
     await intake_batch.drain_pending_batch_intake()
 
     # anchors: one reply per file, anchored on ITS message, in order — no header
@@ -99,10 +107,10 @@ async def test_burst_anchors_every_file_then_processes_in_order() -> None:
 
 
 async def test_single_file_is_a_burst_of_one() -> None:
-    intake = AsyncMock(spec=LabIntakeService)
+    intake = _intake()
     sender = _sender(201)
 
-    _submit(intake, sender, file_id="f1")
+    await _submit(intake, sender, file_id="f1")
     await intake_batch.drain_pending_batch_intake()
 
     sender.send_message.assert_awaited_once()  # its anchor — nothing else
@@ -113,13 +121,13 @@ async def test_single_file_is_a_burst_of_one() -> None:
 async def test_anchor_failure_degrades_to_none() -> None:
     # A failed anchor post never loses the file — intake_file gets None and
     # self-heals by posting its own reply.
-    intake = AsyncMock(spec=LabIntakeService)
+    intake = _intake()
     sender = AsyncMock(spec=GroupSender)
     sender.send_message.side_effect = TelegramBadRequest(
         method=MagicMock(), message="thread closed"
     )
 
-    _submit(intake, sender, file_id="f1")
+    await _submit(intake, sender, file_id="f1")
     await intake_batch.drain_pending_batch_intake()
 
     intake.intake_file.assert_awaited_once()
@@ -132,7 +140,7 @@ async def test_anchor_network_error_never_kills_the_pack() -> None:
     # strand every file unjournaled (nothing for the poller to claim) with the
     # earlier anchors frozen at ⏳. The blipped file degrades to None and
     # self-heals; its siblings keep their anchors.
-    intake = AsyncMock(spec=LabIntakeService)
+    intake = _intake()
     sender = AsyncMock(spec=GroupSender)
     sender.send_message.side_effect = [
         MagicMock(message_id=201),
@@ -141,12 +149,46 @@ async def test_anchor_network_error_never_kills_the_pack() -> None:
     ]
 
     for i, fid in enumerate(("f1", "f2", "f3")):
-        _submit(intake, sender, file_id=fid, source_message_id=101 + i)
+        await _submit(intake, sender, file_id=fid, source_message_id=101 + i)
     await intake_batch.drain_pending_batch_intake()
 
     runs = intake.intake_file.await_args_list
     assert [c.kwargs["file_id"] for c in runs] == ["f1", "f2", "f3"]  # none lost
     assert [c.kwargs["reply_message_id"] for c in runs] == [201, None, 203]
+
+
+async def test_submit_journals_before_buffering() -> None:
+    # Restart-safety (owner 2026-07-08): the queue row is born AT ARRIVAL —
+    # before the drop enters the in-memory buffer — so a restart during the
+    # quiet window loses nothing (the poller reclaims the row).
+    intake = _intake()
+    sender = _sender(201)
+
+    await _submit(intake, sender, file_id="f1")  # no drain — window still open
+
+    intake.journal_drop.assert_awaited_once_with(
+        send_id=5, file_id="f1", file_kind="photo", thread_id=THREAD_ID
+    )
+    assert intake_batch._BURSTS  # buffered AFTER the journal write
+    await intake_batch.drain_pending_batch_intake()
+    # the flush hands the arrival-time row to intake_file — no second journal
+    assert intake.intake_file.await_args.kwargs["queue_row_id"] == 501
+
+
+async def test_flush_skips_file_reclaimed_by_poller() -> None:
+    # A pack buffered/processed past the crash deadline: the poller reclaimed
+    # file 2's row. The flush's CAS fails for it → skipped (the poller owns it;
+    # never two runs of one file); its siblings process normally.
+    intake = _intake()
+    intake.claim_buffered.side_effect = [True, False, True]
+    sender = _sender(201, 202, 203)
+
+    for i, fid in enumerate(("f1", "f2", "f3")):
+        await _submit(intake, sender, file_id=fid, source_message_id=101 + i)
+    await intake_batch.drain_pending_batch_intake()
+
+    runs = intake.intake_file.await_args_list
+    assert [c.kwargs["file_id"] for c in runs] == ["f1", "f3"]  # f2 → poller
 
 
 async def test_files_never_interleave() -> None:
@@ -161,12 +203,12 @@ async def test_files_never_interleave() -> None:
         order.append(("end", fid))
         return True
 
-    intake = AsyncMock(spec=LabIntakeService)
+    intake = _intake()
     intake.intake_file.side_effect = _rec
     sender = _sender(201, 202)
 
-    _submit(intake, sender, file_id="f1")
-    _submit(intake, sender, file_id="f2")
+    await _submit(intake, sender, file_id="f1")
+    await _submit(intake, sender, file_id="f2")
     await intake_batch.drain_pending_batch_intake()
 
     assert order == [("start", "f1"), ("end", "f1"), ("start", "f2"), ("end", "f2")]
@@ -179,7 +221,7 @@ async def test_quiet_window_restarts_per_arrival_and_anchors_precede_processing(
     # DURING the wait join the same pack (never split), and no processing starts
     # until every file of the pack has its anchor. Deterministic — the fake
     # sleep injects the next arrival instead of waiting.
-    intake = AsyncMock(spec=LabIntakeService)
+    intake = _intake()
     events: list[str] = []
 
     anchor_ids = iter((201, 202, 203))
@@ -201,12 +243,14 @@ async def test_quiet_window_restarts_per_arrival_and_anchors_precede_processing(
     async def _sleep_injects_arrival(_delay: float) -> None:
         fid = next(late, None)
         if fid is not None:  # a new file lands mid-window → the window restarts
-            _submit(intake, sender, file_id=fid, source_message_id=int(fid[1]) + 100)
+            await _submit(
+                intake, sender, file_id=fid, source_message_id=int(fid[1]) + 100
+            )
 
     # intake_batch awaits the module-global asyncio.sleep — patch it there.
     monkeypatch.setattr(asyncio, "sleep", _sleep_injects_arrival)
 
-    _submit(intake, sender, file_id="f1", source_message_id=101)
+    await _submit(intake, sender, file_id="f1", source_message_id=101)
     await intake_batch.drain_pending_batch_intake()
 
     # ONE pack of three: every anchor posted before ANY file processes.
@@ -227,7 +271,7 @@ async def test_drop_during_processing_starts_new_pack_and_is_never_lost() -> Non
     # The open-pack buffer is closed BEFORE processing starts — a file dropped
     # while an earlier pack is still being read starts a NEW pack (queued behind
     # the per-send lock) instead of joining a list already being iterated.
-    intake = AsyncMock(spec=LabIntakeService)
+    intake = _intake()
     sender = _sender(201, 202)
     dropped = False
 
@@ -235,12 +279,12 @@ async def test_drop_during_processing_starts_new_pack_and_is_never_lost() -> Non
         nonlocal dropped
         if not dropped:
             dropped = True
-            _submit(intake, sender, file_id="f2", source_message_id=102)
+            await _submit(intake, sender, file_id="f2", source_message_id=102)
         return True
 
     intake.intake_file.side_effect = _drop_mid_processing
 
-    _submit(intake, sender, file_id="f1", source_message_id=101)
+    await _submit(intake, sender, file_id="f1", source_message_id=101)
     await intake_batch.drain_pending_batch_intake()
 
     runs = intake.intake_file.await_args_list

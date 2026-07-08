@@ -15,7 +15,12 @@ racing per-file tasks reorder processing. This collector:
   sequentially; each anchor is the file's single dynamic reply, edited in
   place through ⏳ → 👀 → verdict;
 - a lone file is just a pack of one (its ack appears one quiet-window later
-  than before — the accepted cost of never tearing packs apart).
+  than before — the accepted cost of never tearing packs apart);
+- durability: every drop is JOURNALED at arrival (`journal_drop`, owner
+  2026-07-08) — the in-memory buffer is only the pack-shape/UX state, so a
+  restart mid-window loses nothing (the poller reclaims the rows at their
+  crash deadline); at flush each row is CAS-claimed (`claim_buffered`) so the
+  flush and the poller never both run one file.
 
 Every flush runs as a supervised fire-and-forget task (strong-ref set +
 done-callback — async-python-patterns); the handler never blocks on the read.
@@ -71,6 +76,9 @@ class _PendingFile:
     mime: str
     source_message_id: int
     operator_id: int
+    # The queue-journal row born at ARRIVAL (`journal_drop`) — the buffered file
+    # is durable from the first moment; a restart mid-window loses nothing.
+    queue_id: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,7 +132,7 @@ def _log_task(task: asyncio.Task[None]) -> None:
         logger.error("lab_intake_batch_task_failed", error=str(exc), exc_info=exc)
 
 
-def submit_file(
+async def submit_file(
     intake: LabIntakeService,
     sender: GroupSender,
     *,
@@ -137,10 +145,14 @@ def submit_file(
     source_message_id: int,
     operator_id: int,
 ) -> None:
-    """Buffer a drop into the send's current pack (sync — the handler stays
-    thin); the first drop arms the quiet-window flush. First-drop-wins: the
-    pack's `group_id`/`thread_id` come from its FIRST file — one send lives in
-    exactly one topic, so later drops always carry the same destination."""
+    """Journal the drop (durable BEFORE any buffering — restart-safe), then
+    buffer it into the send's current pack; the first drop arms the
+    quiet-window flush. First-drop-wins: the pack's `group_id`/`thread_id` come
+    from its FIRST file — one send lives in exactly one topic, so later drops
+    always carry the same destination."""
+    queue_id = await intake.journal_drop(
+        send_id=send_id, file_id=file_id, file_kind=file_kind, thread_id=thread_id
+    )
     burst = _BURSTS.get(send_id)
     if burst is None:
         burst = _Burst(group_id=group_id, thread_id=thread_id)
@@ -153,6 +165,7 @@ def submit_file(
             mime=mime,
             source_message_id=source_message_id,
             operator_id=operator_id,
+            queue_id=queue_id,
         )
     )
 
@@ -177,8 +190,19 @@ async def _flush_when_quiet(
             staged.append(
                 (pending, await _post_anchor(sender, burst, pending, seq, send_id), seq)
             )
-        # 2. Then process strictly in arrival order, one at a time.
+        # 2. Then process strictly in arrival order, one at a time. Each file's
+        # journal row was born at arrival — CAS-claim it first: if the poller
+        # reclaimed it meanwhile (a pack buffered past the crash deadline), the
+        # poller owns the file and the flush skips it — never two runs.
         for pending, anchor_id, seq in staged:
+            if not await intake.claim_buffered(pending.queue_id):
+                logger.warning(
+                    "lab_intake_flush_skipped_reclaimed",
+                    send_id=send_id,
+                    file_id=pending.file_id,
+                    queue_id=pending.queue_id,
+                )
+                continue
             await intake.intake_file(
                 send_id=send_id,
                 file_id=pending.file_id,
@@ -189,6 +213,7 @@ async def _flush_when_quiet(
                 operator_id=pending.operator_id,
                 reply_message_id=anchor_id,
                 source_message_id=pending.source_message_id,
+                queue_row_id=pending.queue_id,
                 seq=seq,
             )
 

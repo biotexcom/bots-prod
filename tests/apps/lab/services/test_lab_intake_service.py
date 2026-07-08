@@ -872,3 +872,33 @@ async def test_poller_rerun_never_touches_the_queue(
     )
     rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1))
     assert not [r for r in rows if r.file_id == "f1"]
+
+
+async def test_intake_file_reuses_arrival_journal_row(
+    make_intake_service: Callable[..., Awaitable[Any]], db_pool: asyncpg.Pool
+) -> None:
+    # Restart-loss fix (owner 2026-07-08): the burst collector journals the
+    # drop at arrival (journal_drop) and hands the row in — intake_file must
+    # REUSE it (no second INSERT) and drive it to 'done' as its own.
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    qid = await svc.journal_drop(
+        send_id=sid, file_id="f1", file_kind="photo", thread_id=5
+    )
+    assert await svc.claim_buffered(qid) is True  # unclaimed → flush may run it
+    svc._operator.send = lambda *a, **k: _aiter([StreamEvent(kind="end", text="ok")])
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+        queue_row_id=qid,
+    )
+    rows = await db_pool.fetch(
+        "SELECT id, status FROM call_bot.lab_intake_queue "
+        "WHERE send_id=$1 AND file_id='f1'",
+        sid,
+    )
+    assert len(rows) == 1  # the arrival-time row, no duplicate journal
+    assert rows[0]["id"] == qid and rows[0]["status"] == "done"

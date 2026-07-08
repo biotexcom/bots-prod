@@ -399,6 +399,23 @@ class LabRepository:
             next_attempt_at,
         )
 
+    async def refresh_processing_deadline(
+        self, queue_id: int, *, next_attempt_at: datetime
+    ) -> bool:
+        """CAS: re-arm the crash deadline of a still-unclaimed attempt-0
+        'processing' row (the burst collector journals a drop at ARRIVAL, so a
+        long pack's tail row may near its deadline while still buffered — the
+        flush re-arms it right before running the file). Returns False when the
+        poller already claimed the row (attempts bumped / status changed) — the
+        caller must then SKIP the file: exactly one of {flush, poller} runs it."""
+        row = await self._pool.fetchval(
+            "UPDATE call_bot.lab_intake_queue SET next_attempt_at=$2 "
+            "WHERE id=$1 AND status='processing' AND attempts=0 RETURNING id",
+            queue_id,
+            next_attempt_at,
+        )
+        return row is not None
+
     async def mark_done(self, queue_id: int) -> None:
         await self._pool.execute(
             "UPDATE call_bot.lab_intake_queue SET status='done' WHERE id=$1", queue_id

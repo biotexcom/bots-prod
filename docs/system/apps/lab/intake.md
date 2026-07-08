@@ -29,12 +29,18 @@ the queue/retry, and the invariants. English-only; never shipped as a skill.
    Each file carries exactly ONE dynamic reply (its ladder) and nothing else — no
    batch header, no «received» frame. A failed anchor post (incl. network/5xx
    transients) degrades to None (intake self-heals by posting its own) — it never
-   kills the flush, since the journal row is born only inside `intake_file`.
-   Flushes run as supervised f&f tasks (`_BATCH_TASKS`, drained in the E2E
-   harness). Known trade-off: the buffered pack lives in process memory for the
-   quiet window (≥1.5 s) BEFORE journaling — a restart in that window loses the
-   pack (accepted for the low-restart lab; the poller covers everything after
-   the journal row exists).
+   kills the flush. Flushes run as supervised f&f tasks (`_BATCH_TASKS`, drained
+   in the E2E harness). Durability (owner 2026-07-08, restart-loss fix): every
+   drop is JOURNALED AT ARRIVAL — `submit_file` awaits
+   `LabIntakeService.journal_drop` (a `lab_intake_queue` row born 'processing',
+   due at the crash deadline) BEFORE buffering, so the in-memory pack is only
+   UX state; a restart mid-window loses nothing (the poller reclaims the rows).
+   At flush each row is CAS-claimed (`claim_buffered` →
+   `refresh_processing_deadline`: re-arm the deadline iff still attempt-0
+   'processing') — if the poller reclaimed a row meanwhile (a pack buffered past
+   the deadline), the flush SKIPS that file, so the flush and the poller never
+   both run one file. `intake_file` receives the arrival-time row as
+   `queue_row_id` and reuses it (no second INSERT).
 
 ## 2. AI / code / vision split (reuse §5 determinism)
 

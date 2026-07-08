@@ -309,6 +309,42 @@ class LabIntakeService:
     # ------------------------------------------------------------------ #
     # Orchestration (fire-and-forget per file).                          #
     # ------------------------------------------------------------------ #
+    async def journal_drop(
+        self,
+        *,
+        send_id: int,
+        file_id: str,
+        file_kind: FileKind,
+        thread_id: int,
+    ) -> int:
+        """Journal a file AT ARRIVAL (owner 2026-07-08, restart-loss fix): the
+        burst collector buffers drops in memory for the quiet window, so the
+        queue row must exist BEFORE the buffering — a restart mid-window then
+        loses nothing (the poller reclaims the row at its crash deadline).
+        Born 'processing' exactly like intake_file's own journal write."""
+        queue_id = await self._repo.enqueue(
+            send_id=send_id,
+            file_id=file_id,
+            file_kind=file_kind,
+            thread_id=thread_id,
+            reply_message_id=None,  # the anchor is posted at flush, persisted later
+            category="transient",
+            next_attempt_at=now_tashkent() + timedelta(seconds=PROCESSING_DEADLINE_S),
+            status="processing",
+        )
+        logger.info("lab_intake_journaled", queue_id=queue_id, file_id=file_id)
+        return queue_id
+
+    async def claim_buffered(self, queue_id: int) -> bool:
+        """Flush-side CAS on a drop journaled by `journal_drop`: re-arm the crash
+        deadline and confirm the poller has not reclaimed the row meanwhile (a
+        pack buffered/processed longer than the deadline). False → the poller
+        owns the file now; the flush must skip it — never two runs of one file."""
+        return await self._repo.refresh_processing_deadline(
+            queue_id,
+            next_attempt_at=now_tashkent() + timedelta(seconds=PROCESSING_DEADLINE_S),
+        )
+
     async def intake_file(
         self,
         *,
@@ -343,26 +379,29 @@ class LabIntakeService:
             try:
                 # 1. JOURNAL FIRST OF ALL (fix-2 §4.11б): the row exists before the
                 # download — only Postgres can fail before it (and if it is down the
-                # whole bot is down). NOTE (item-12 rework): the burst collector now
-                # buffers a drop IN MEMORY for the quiet window (≥1.5 s) before this
-                # journal write — a restart inside that window loses the pack. The
-                # accepted anchor-UX trade-off; the poller covers everything AFTER
-                # this row exists. Born 'processing', due at the crash deadline; a
-                # clean run marks it done long before then. attempt > 0 → the poller
-                # already owns the row, so no INSERT here.
+                # whole bot is down). The burst collector journals every drop AT
+                # ARRIVAL (`journal_drop`) and hands the row in as queue_row_id, so
+                # a restart during the quiet window loses nothing. Born
+                # 'processing', due at the crash deadline; a clean run marks it
+                # done long before then. attempt > 0 → the poller already owns the
+                # row, so no INSERT here.
                 if attempt == 0:
-                    queue_id = await self._repo.enqueue(
-                        send_id=send_id,
-                        file_id=file_id,
-                        file_kind=file_kind,
-                        thread_id=thread_id,
-                        reply_message_id=reply_id,
-                        category="transient",
-                        next_attempt_at=now_tashkent()
-                        + timedelta(seconds=PROCESSING_DEADLINE_S),
-                        status="processing",
-                    )
-                    logger.info("lab_intake_journaled", queue_id=queue_id)
+                    if queue_row_id is not None:
+                        # journaled at drop time by the burst collector
+                        queue_id = queue_row_id
+                    else:
+                        queue_id = await self._repo.enqueue(
+                            send_id=send_id,
+                            file_id=file_id,
+                            file_kind=file_kind,
+                            thread_id=thread_id,
+                            reply_message_id=reply_id,
+                            category="transient",
+                            next_attempt_at=now_tashkent()
+                            + timedelta(seconds=PROCESSING_DEADLINE_S),
+                            status="processing",
+                        )
+                        logger.info("lab_intake_journaled", queue_id=queue_id)
                 # 2. The ladder anchor — the burst collector normally pre-posted
                 # it under the file (owner 2026-07-08: born ⏳, no «received»
                 # frame), so an existing reply is reused UNTOUCHED. Fallback (a

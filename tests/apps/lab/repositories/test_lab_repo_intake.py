@@ -228,3 +228,31 @@ async def test_redue_moves_due_and_category(
         r for r in await repo.claim_due(now=later + timedelta(seconds=1)) if r.id == qid
     )
     assert row.category == "credit_limit"
+
+
+async def test_refresh_processing_deadline_cas(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    # Flush-side CAS for arrival-time journaling: re-arms an unclaimed
+    # attempt-0 'processing' row; returns False once the poller bumped it.
+    repo = LabRepository(db_pool)
+    sid = await repo.create_send(
+        lab_id=1, program=LabProgram.DONOR, passport_file_id="p"
+    )
+    qid = await repo.enqueue(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        thread_id=7,
+        reply_message_id=None,
+        category="transient",
+        next_attempt_at=now_tashkent() + timedelta(seconds=1),
+        status="processing",
+    )
+    later = now_tashkent() + timedelta(seconds=900)
+    assert await repo.refresh_processing_deadline(qid, next_attempt_at=later) is True
+    # deadline re-armed: invisible to the poller before `later`
+    assert qid not in {r.id for r in await repo.claim_due(now=now_tashkent())}
+    # the poller reclaims the row → the CAS must fail from now on
+    await repo.bump_attempt(qid, now_tashkent())
+    assert await repo.refresh_processing_deadline(qid, next_attempt_at=later) is False

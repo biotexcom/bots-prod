@@ -216,7 +216,8 @@ def create_board_router() -> Router:
         # reply under EACH file and processes them strictly in arrival order.
         # No batch header, no «received» frame — each anchor is the file's
         # single dynamic reply (⏳ → 👀 → verdict, fix-2 §4.11A).
-        submit_file(
+        # journal-at-arrival is awaited (one INSERT, ms) — durability before ACK
+        await submit_file(
             intake,
             sender,
             send_id=send.id,
