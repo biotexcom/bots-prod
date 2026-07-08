@@ -94,10 +94,21 @@ green (see below) — Post-work should confirm, not repair.
   Stated here per the honest-ceiling rule.
 - **No deploy, no `main` merge** — fix-3 merges into `master` only (owner: big-bang
   deploy pending, per the obzvon-1 deploy-blocker note).
-- process-observations: **1 row** appended this Execute session (gate-friction: the
-  ledger hook reads `$CLAUDE_PROJECT_DIR` = main tree, so a sibling worktree's dirty
-  plan blocked combined stage+commit → separate calls; candidate = resolve the repo root
-  from the invoking cwd). The Plan session's row on Design session-end mechanics stands.
+- process-observations: **2 rows** appended this Execute session — (1) gate-friction:
+  the ledger hook reads `$CLAUDE_PROJECT_DIR` = main tree, so a sibling worktree's
+  dirty plan blocked combined stage+commit → separate calls; (2) owner-correction:
+  knowledge files were edited without invoking `dev-ai-brain` / `dev-manager-skill` /
+  `dev-system-spec` → Russian leaked into the brain + bare-RU into system specs +
+  potential-track-b skill not synced; repaired in `3bce22c0` (gates: brain drift-lock +
+  tests/libs/docs → 44 passed). The Plan session's Design session-end row stands.
+- **Pre-existing (NOT fixed — needs owner sign-off, out of fix-3 scope):** bare Cyrillic
+  outside legit RU/UZ tables predates this phase across the knowledge tree — brain
+  `8-producer.md` has 4 pre-fix-3 RU snippets (the «same girl?» question wording ×2, the
+  lab-note example prompt, the «что там у неё?» recognition anchor; `[файл получен:` and
+  KARIMOVA/Каримова are legit code/data anchors), and ~17 files under
+  `docs/system/apps/potential/` carry ~90 bare-RU lines (button labels like
+  `[↩️ В обзвон]`, prose words «обзвон»/«Потенциальные»/«Другое») violating
+  dev-system-spec rule 2. Measured 2026-07-08 (grep counts in the correction session).
 
 ## NEXT
 Post-work — invoke `dev-post-work` → run the quality gates + acceptance re-runs →
@@ -123,3 +134,15 @@ withdrawn TODO #8 («old buttons after /start» stays 2026-06-11 by-design).
   Plan session, observation row logged 2026-07-08) — candidate gate: refuse ending a
   Design session with an untracked `*-design.md`. Re-run: none needed. Harden:
   `dev-design` session-end block or a hook.
+- **Language sweep phase (candidate backlog row):** pre-existing bare-RU across
+  `docs/system/apps/potential/*` (~90 lines / 17 files) + 4 RU snippets in brain
+  `8-producer.md` predate fix-3 and violate dev-system-spec rule 2 / dev-ai-brain rule 1.
+  What: a dedicated sweep converting prose/labels to English (+ full RU/UZ pairs only
+  where the exact wording carries behaviour). Re-run: `grep -P '[а-яА-ЯёЁ]'` per file,
+  classify legit tables vs violations. Harden: a drift-lock test that greps brains +
+  system specs for Cyrillic outside whitelisted table sections — makes the language
+  rules enforceable instead of memory-dependent.
+- **Tool-description RU quotes in code:** `mcp_producer_tools.py` descriptions (mine per
+  the approved plan, e.g. `record_identity_answer`: «нет, другая»/«подожди/уточню», and
+  the pre-existing ones) carry RU recognition anchors — same leak logic as the brain.
+  Owner call: keep as deliberate recognition anchors or English-ify in the sweep.
