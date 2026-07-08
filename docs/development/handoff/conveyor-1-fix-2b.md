@@ -87,12 +87,11 @@ new pure route fn in `libs/vision/` · `apps/lab/services/{slotting,lab_intake_s
 - process-observations: 1 line appended this session (pre-mortem invocation conflict).
 
 ## ⚠️ Owner — proposals
-- **dev-design §8 vs `pre-mortem` skill conflict** — what: the skill ships
-  `disable-model-invocation: true`, so the mandated Skill-tool invoke is refused every Design
-  session (hit + worked around this session by reading its SKILL.md and applying the method
-  manually); re-run: any Design session reproduces it; harden: either reword dev-design §8 to
-  "apply the pre-mortem method (read its SKILL.md by path)" or drop the flag from the skill.
-  Logged in `process-observations.md` (1 line this session).
+- **dev-design §8 vs `pre-mortem` skill conflict — RESOLVED in-session**: owner authorized
+  variant Б (2026-07-08) → `disable-model-invocation: true` removed from
+  `~/.claude/skills/pre-mortem/SKILL.md` (dir is gitignored in ~/.claude — no commit); the
+  Skill tool now lists `pre-mortem` as invocable, dev-design §8 works as written. Observation
+  row in `process-observations.md` marked ✅ with the resolution.
 
 ## NEXT
 Plan — invoke `dev-plan` → `docs/development/plans/2026-07-08-conveyor-1-fix-2b-plan.md`.
