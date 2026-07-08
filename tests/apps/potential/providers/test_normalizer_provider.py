@@ -81,9 +81,13 @@ def test_surface_provider_inventory_is_complete() -> None:
     # ...and the inventory itself cannot rot: no provider may forward a model
     # without being listed above (else the drift-lock silently skips it, which
     # is exactly how apps/lab/providers/{intake,dialog}.py were first missed).
-    found = {
-        path
-        for path in Path().glob("**/providers/*.py")
-        if "test" not in str(path) and "model=cfg.model" in path.read_text()
-    }
+    # Scoped to the PROJECT provider trees (DI §6: apps/*/providers/ +
+    # libs/providers/) — a bare `**/providers/*.py` also walks `.venv`
+    # site-packages (openai/providers/, pydantic_settings/.../providers/), making
+    # the test hostage to whatever pip installed.
+    candidates = [
+        *Path("apps").glob("*/providers/*.py"),
+        *Path("libs/providers").glob("*.py"),
+    ]
+    found = {p for p in candidates if "model=cfg.model" in p.read_text()}
     assert {Path(p) for p in _SURFACE_PROVIDERS} == found
