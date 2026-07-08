@@ -1,47 +1,55 @@
-# Ledger — conveyor-1-fix-3 · Execute session · 2026-07-08
+# Ledger — conveyor-1-fix-3 · Post-work session · 2026-07-08
 
 Branch `fix-3` in a git worktree (`/root/clinic-bot-fix-3`), per the owner-authorized
-branch exception (a live fix-2 check occupies the main tree). 18 per-task commits
-`4c9ac5ab`..`31378bec` on `fix-3`.
+branch exception. Post-work fixes committed `59c6b034`. The `git merge fix-3 → master`
+is deferred to owner coordination (the main worktree hosts the live fix-2 session).
 
 ## Step ledger
-- [x] Step 1 (start — executing-plans): DONE — loaded + critically reviewed the plan
-  (2154 lines), built a per-task mental todo, confirmed `git log` had zero fix-3 work
-  done. No blocking concerns; skipped the skill's worktree/subagent/merge sub-steps (the
-  owner hand-off mandates the fix-3 worktree, which was created first).
-- [x] Step 2 (each task — TDD): DONE — all 18 tasks ran RED→GREEN→REFACTOR. Every task
-  wrote its failing test(s) first, confirmed the RIGHT-reason failure, then minimal code.
-  Evidence: per-task gate runs recorded green (e.g. Task 3 identity-search `16 passed`,
-  Task 5 `90 passed`, Task 9 `14 passed`, Task 10 `2514 passed`, Task 14 `123 passed`,
-  Task 16 `385 passed`). Domain skills consulted for the files touched (postgres/async
-  patterns, telegram-features colored buttons, structured-logging).
-- [x] Step 3 (verify before done): DONE — every task's proving command run FRESH + FULL
-  and read before claiming done. Surprises root-caused via systematic-debugging, never
-  by editing the test green: Task 11 relative-date guard («через»→«кнопкой»), Task 12
-  AsyncMock card needed `age_block=None`, Task 14 frozen-clock had to thread
-  `today=business_today()` + `_sent_call()` helper for the 2nd append, Task 6 old
-  both-directions test repointed to `identity_refuted`.
-- [x] Step 4 (checkpoint commits): DONE — one small single-purpose commit per green task
-  (18 commits). `git log --oneline master..fix-3` = 18. Combined stage+commit blocked by
-  the ledger hook (a dirty plan in the OTHER worktree) from Task 7 on → switched to
-  separate `git add` then `git commit` calls thereafter.
-- [x] Step 5 (divergence/scope): DONE — no silent drift. Deviations from the plan's
-  literal text, each documented in its commit body: Task 6 repointed an existing test to
-  the new suppression key; Task 8 deleted `test_send_to_lab_refuses_foreign_passport` +
-  repointed 5 age tests get→latest_for_contact; Task 11 popup RU reworded for the
-  relative-date guard; Task 12 `_mk_card` gained `age_block=None`; Task 14 wrappers pass
-  `today=business_today()` (required for the plan's own regression pins) + `_sent_call()`.
-  No design change; no config/deploy/deps/security files beyond those the plan named.
-- [x] Step 6 (pre-hand-off self-audit): DONE — `/lint` equivalent: `ruff check` on all 37
-  changed files → `All checks passed!`; `mypy` on 20 source files → `Success: no issues`.
-  Typing/except discipline applied INLINE throughout (StrEnum `AgeSource`, frozen+slots
-  `ProgramAgeBlock`, `Literal["age","doctor"]`, `Sequence[str]`, narrow excepts; the one
-  broad `except Exception` is the documented loud-but-non-fatal PROGRAM_SWITCHED write
-  mirroring the existing review[5] pattern with `logger.exception`) — so tighten-types /
-  try-except confirm rather than repair. Docs finalized in Task 17 (system specs +
-  registries + manager skill; `record_identity_pending` gone from living docs). Not a
-  pure-mechanical-move phase → `/prove-pure-move` N/A.
-- [x] Step 7 (finish): DONE — this ledger; hand-off updated to `NEXT: Post-work` with the
-  Execute tick + GOTCHAS/deviations/residual; backlog row synced. Full suite:
-  `pytest tests/` → `6013 passed, 1 xfailed` (the xfail is pre-existing). No merge/PR —
-  the Post-work chain owns that.
+- [x] Step 0 (verify-gate): DONE — `pytest tests/` → `6013 passed, 1 xfailed` on entry.
+  Anti-reward-hacking: read `git diff master...fix-3 -- tests/` — net +860/-63, zero
+  skip/xfail added; all 8 removed test fns have richer replacements (age→`block` boundary
+  tests, `record_identity_answer` family, send_to_lab passport-resolution family). Verified.
+- [x] Step 1 (/lint): DONE — found 84 NEWLY-INTRODUCED mypy-strict errors in fix-3 test
+  files (baseline proved untouched tests are mypy-clean, so tests ARE gated; Execute's
+  Task-18 lint scoped mypy too narrowly). Fixed all (typed `_blk`/`_block`/`_frozen_age_clock`
+  helpers, `_find_button` non-optional, Literal `_card(dif_phase=)`, cast harness mocks).
+  ruff clean + `mypy … Success: no issues found in 37 source files`. 223 affected tests green.
+- [x] Step 2 (conditional gates): DONE — /db-audit SKIP (no migrations/SQL/repo); /mock-sync
+  SKIP (no new `bot.*`/update-types); /e2e RAN — `tests/apps/potential/scenarios` +
+  `tests/apps/qa/scenarios` `53 passed`; /perf RAN advisory — no real finding (`age_block`
+  computed once in `card_service.py:64`, no N+1); doc-artifact self-review RAN — brains
+  English-prose-clean (8-producer added 0 Cyrillic; glossary Cyrillic confined to the RU↔UZ
+  term table), specs' Cyrillic all inside `code`/«quotes», 🥼🥼 popup «Врач отказал — не может
+  быть донором» consistent code↔manager-skill (both files, UZ pairs present); brain↔code
+  drift-lock `test_producer_rules_carry_1d_contracts` green.
+- [x] Step 3 (/test-quality): DONE — manual mutation analysis on the two highest-risk changed
+  services: `compute_program_age_block` ×3 (donor `>`, passport over_max `>`, passport-source
+  gate) all KILLED; `identity_search` passport-beats-phone precedence KILLED. hypothesis
+  `@given` coverage present on `advisor_context` + track_state. No production fix needed.
+- [x] Step 4 (/audit): DONE — bandit `exit 0`; identity_search SQL fully parameterized
+  (`$1`/`$2::date`/`$3::text[]`/`$4`), no SQLi; secret-scan clean (only `_lang_var.set` tokens);
+  no pyproject/lock change → pip-audit CVE surface unchanged; no dead code (all new symbols
+  referenced by source). One added broad `except Exception` = documented post-commit-safety
+  guard mirroring the pre-existing pattern at `mcp_producer_tools.py:458`, logs via
+  `logger.exception` → error topic — recorded with reason, not a blocker.
+- [x] Step 5 (/pr-review-toolkit): DONE — 6 orthogonal subagents on `master...fix-3`.
+  Correctness: no bugs (all 7 owner decisions traced). Silent-failure: no defects.
+  Comment: accurate (all §4.5x/review[N] citations resolve). Applied via receiving-code-review:
+  (A) board_service single completion-log tail; (B) `donor_blocked` → derived @property;
+  (J) producer_outcome stale-docstring fix; +3 coverage tests (F PROGRAM_SWITCHED swallow,
+  G 60-day staleness boundary — both mutation-verified; H on_doctor_2nd donor-block guard).
+  Deferred w/ reason: ProgramType typing of bare-str program fields (pre-existing
+  codebase-wide pattern → separate typing sweep), Literal-narrowing validated MCP args,
+  `owned_since` value type, pr-test minors (doctor-decider path, rebuild-with-files, DIF wiring).
+- [x] Step 6 (final verify): DONE — `pytest tests/` → `6017 passed, 1 xfailed` (+4 = new
+  tests F/G/H×2); `ruff check` + `mypy` on all changed files clean.
+- [x] Step 7 (/commit): DONE — post-work fixes `59c6b034`.
+- [~] Step 8 (close phase): docs-close DONE on `fix-3` — deleted plan
+  `2026-07-08-conveyor-1-fix-3.md` + design `2026-07-08-conveyor-1-fix-3-design.md` + hand-off
+  `conveyor-1-fix-3.md` + the fix-3 backlog row; this ledger kept. citation-sweep: plan cited
+  only by the deleted hand-off; design cited by deleted hand-off + deleted plan + a past-tense
+  narrative note in `handoff/tooling-dry.md:58` (not a live pointer → left as-is); phase name
+  in other backlog rows references the phase (git-log archived), not a file → left.
+  PENDING (owner): `git merge fix-3 → master` (NOT main, no deploy) + the post-merge orphan
+  sweep + live-LAB acceptance re-runs — the main worktree hosts the live fix-2 session, so the
+  merge is an owner-coordinated step, not taken autonomously.
