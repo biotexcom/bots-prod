@@ -95,19 +95,18 @@ class BoardTemplates:
         """The fixed code-set first line of a per-file reply (hard-UZ on screen)."""
         return _STATUS_LINES[verdict]()
 
-    # ---- intake: per-file reply ladder (fix-2 §4.11A) -------------------
+    # ---- intake: per-file reply ladder (fix-2 §4.11A, item 11) ----------
     @staticmethod
     def ladder_stage(
         stage: Literal["received", "waiting", "reading", "crosscheck"],
+        *,
+        seq: int = 0,
     ) -> str:
-        # Language-neutral icons (clarify C5): 📥 got it · ⏳ queued behind a busy
-        # operator · 👀 reading the file · 🧾 cross-checking before the verdict.
-        return {
-            "received": "📥",
-            "waiting": "⏳",
-            "reading": "👀",
-            "crosscheck": "🧾",
-        }[stage]
+        # Lively per-stage acks (item 11): each stage carries a small bilingual pool,
+        # picked deterministically by the file's arrival index within the send (no
+        # RNG — «каждый раз чуть иначе»). A single file → seq 0 → the first entry.
+        pool = _LADDER_POOLS[stage]
+        return pool[seq % len(pool)]()
 
     @staticmethod
     def download_retrying() -> str:
@@ -170,6 +169,33 @@ class BoardTemplates:
     def card_line(*parts: str) -> str:
         """Join non-empty caption parts with the ` · ` separator."""
         return " · ".join(p for p in parts if p)
+
+
+# Per-stage ladder pools (item 11, design §4.11): a bilingual `_t` pool per stage,
+# rotated by the file's arrival index so a burst reads a little differently each
+# line. Hard-UZ on screen (the RU half only feeds the manager-spec table).
+_LADDER_POOLS: dict[str, tuple[Callable[[], str], ...]] = {
+    "received": (
+        lambda: _t(ru="📥 Получил файл", uz="📥 Faylni oldim"),
+        lambda: _t(ru="📄 Вижу файл", uz="📄 Faylni ko'ryapman"),
+        lambda: _t(ru="📎 Файл у меня", uz="📎 Fayl menda"),
+    ),
+    "waiting": (
+        lambda: _t(
+            ru="⏳ В очереди, скоро обработаю", uz="⏳ Navbatda, tez orada ko'raman"
+        ),
+        lambda: _t(ru="🕐 Встал в очередь", uz="🕐 Navbatga turdi"),
+    ),
+    "reading": (
+        lambda: _t(ru="🔎 Читаю…", uz="🔎 O'qiyapman…"),
+        lambda: _t(ru="👀 Смотрю…", uz="👀 Qarayapman…"),
+        lambda: _t(ru="🧐 Разбираю…", uz="🧐 Tahlil qilyapman…"),
+    ),
+    "crosscheck": (
+        lambda: _t(ru="🧾 Сверяю перед ответом", uz="🧾 Javobdan oldin tekshiryapman"),
+        lambda: _t(ru="🧾 Проверяю по списку", uz="🧾 Ro'yxat bo'yicha tekshiryapman"),
+    ),
+}
 
 
 # Per-verdict status lines. Kept as a dispatch dict so `status_line` is total over

@@ -799,7 +799,7 @@ async def test_stage_hook_edits_reading_then_crosscheck(
     # (Drain between stages: same-message edits coalesce by design under load —
     # here we verify each stage reaches the bot when the sender is idle.)
     svc, _repo, _sid = await make_intake_service(LabProgram.DONOR)
-    hook = svc._make_stage_hook(-100, 42)
+    hook = svc._make_stage_hook(-100, 42, 0)
 
     async def fire_and_drain(stage: str) -> None:
         hook(stage)
@@ -813,7 +813,9 @@ async def test_stage_hook_edits_reading_then_crosscheck(
     # silently-dropped tick (fix-2 Post-work, type-review).
     assert not svc._stage_tasks
     texts = [c.kwargs["text"] for c in svc._bot.edit_message_text.await_args_list]
-    assert "👀" in texts and "🧾" in texts
+    # item 11 pools: reading paints a reading-family ack; crosscheck a 🧾 ack.
+    assert any(t[0] in "🔎👀🧐" for t in texts)
+    assert any("🧾" in t for t in texts)
 
 
 async def test_success_marks_the_journal_row_done(

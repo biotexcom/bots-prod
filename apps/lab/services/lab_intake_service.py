@@ -323,6 +323,7 @@ class LabIntakeService:
         source_message_id: int | None = None,
         attempt: int = 0,
         queue_row_id: int | None = None,
+        seq: int = 0,
     ) -> bool:
         """Journal-first-of-all → 📥 reply → download → capture → operator run →
         verdict edit → card sync → completeness check. Returns True when the file
@@ -364,7 +365,7 @@ class LabIntakeService:
                     group_id,
                     thread_id,
                     reply_id,
-                    text=BoardTemplates.ladder_stage("received"),
+                    text=BoardTemplates.ladder_stage("received", seq=seq),
                     reply_to=source_message_id,
                 )
                 # Persist the ladder reply id against whichever row owns it — the
@@ -418,7 +419,9 @@ class LabIntakeService:
                 # mid-read) — otherwise the read starts at once and 👀 follows.
                 if self._operator_pool.slot().locked():
                     await self._edit(
-                        group_id, reply_id, BoardTemplates.ladder_stage("waiting")
+                        group_id,
+                        reply_id,
+                        BoardTemplates.ladder_stage("waiting", seq=seq),
                     )
                 # 6. OPERATOR run — the stage hook paints 👀 then 🧾 as read_file /
                 # record_analysis fire (edits coalesce in the sender).
@@ -427,7 +430,7 @@ class LabIntakeService:
                     file_kind,
                     operator_id,
                     file_id=file_id,
-                    on_stage=self._make_stage_hook(group_id, reply_id),
+                    on_stage=self._make_stage_hook(group_id, reply_id, seq),
                 )
                 snapshot = await self._repo.read_snapshot(send_id)
                 trail = _last_trail(snapshot, file_id)
@@ -640,16 +643,19 @@ class LabIntakeService:
         logger.warning("lab_intake_download_failed", error=error)
 
     def _make_stage_hook(
-        self, group_id: int, reply_id: int
+        self, group_id: int, reply_id: int, seq: int
     ) -> Callable[[LadderStage], None]:
         """A sync callback the operator's tools call to paint the ladder: 👀 on the
         read, 🧾 on the cross-check. Fire-and-forget edits (held in a strong-ref set,
         coalesced by the sender). `LadderStage` is a closed Literal, so the stage is
-        always a valid `ladder_stage` key — no unknown-stage branch to guard."""
+        always a valid `ladder_stage` key — no unknown-stage branch to guard. `seq`
+        is the file's arrival index, so a burst reads a little differently (item 11)."""
 
         def on_stage(stage: LadderStage) -> None:
             task = asyncio.create_task(
-                self._edit(group_id, reply_id, BoardTemplates.ladder_stage(stage)),
+                self._edit(
+                    group_id, reply_id, BoardTemplates.ladder_stage(stage, seq=seq)
+                ),
                 name=f"lab-ladder-{reply_id}",
             )
             self._stage_tasks.add(task)

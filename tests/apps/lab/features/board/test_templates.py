@@ -46,12 +46,27 @@ def test_card_line_joins_nonempty_parts() -> None:
     assert BoardTemplates.card_line("🤰", "", "❌ Kelmadi") == "🤰 · ❌ Kelmadi"
 
 
-def test_ladder_stage_icons() -> None:
-    # Language-neutral ladder icons (fix-2 §4.11A) — no _t needed.
-    assert BoardTemplates.ladder_stage("received") == "📥"
-    assert BoardTemplates.ladder_stage("waiting") == "⏳"
-    assert BoardTemplates.ladder_stage("reading") == "👀"
-    assert BoardTemplates.ladder_stage("crosscheck") == "🧾"
+def test_ladder_stage_rotates_by_seq() -> None:
+    # item 11: each stage rotates through a small pool by the file's arrival index.
+    _lang_var.set("uz")
+    assert BoardTemplates.ladder_stage("reading", seq=0) != BoardTemplates.ladder_stage(
+        "reading", seq=1
+    )
+    # both reading entries stay on-topic (a reading-family icon)
+    for s in range(3):
+        assert BoardTemplates.ladder_stage("reading", seq=s)[0] in "🔎👀🧐"
+    # the index wraps modulo the pool size (received pool has 3 entries)
+    assert BoardTemplates.ladder_stage("received", seq=3) == BoardTemplates.ladder_stage(
+        "received", seq=0
+    )
+
+
+def test_ladder_stage_uz_branch() -> None:
+    # hard-UZ on screen (templates.md §11): the pool returns the UZ half.
+    _lang_var.set("uz")
+    assert BoardTemplates.ladder_stage("received", seq=0) == "📥 Faylni oldim"
+    _lang_var.set("ru")
+    assert BoardTemplates.ladder_stage("received", seq=0) == "📥 Получил файл"
 
 
 def test_download_and_dead_letter_lines_uz() -> None:
