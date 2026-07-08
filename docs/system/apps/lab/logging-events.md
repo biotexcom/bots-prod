@@ -140,6 +140,7 @@ Retired in fix-2: `lab_final_check_error` (H1 now routes through `lab_intake_err
 | `lab_send_cancelled_started` / `_completed` | INFO | `send_id`, `reason` (`rescheduled` / `closed_by_manager`) |
 | `lab_send_cancel_noop` | INFO | `send_id` — already cancelled/terminal (idempotent) |
 | `lab_deliver_started` / `_completed` | INFO | `lab_id`, `send_id` — manager message posted into the girl/general topic |
+| `lab_deliver_thread_gone` | WARNING | `lab_id`, `send_id`, `thread_id` — the girl's topic was swept/hand-deleted; the deliver path aligns DB truth, drops the Redis cache, rebuilds the topic 1:1 and redelivers ONCE (fix-3 §4.6). A 2nd thread-gone propagates to the crash choke point |
 | `lab_dialog_started` / `lab_dialog_turn` / `lab_dialog_confirmed` / `lab_dialog_completed` / `lab_dialog_cancelled` | INFO | `lab_id`, `send_id`, `flow_run_id` |
 | `lab_dialog_sink_failed` | ERROR | `lab_id`, `send_id` — the ✅ commit's sink write broke; hint shown, dialog reopens |
 | `file_classify_failed` | WARNING | (`libs.vision.classifier`) `file_row_id` — classification degraded to `unclassified` |

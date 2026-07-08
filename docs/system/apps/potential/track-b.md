@@ -22,7 +22,7 @@ code. Cross-links: `system/events-catalog.md` (event payloads), `system/main-car
 | Event-write orchestration | `services/analysis_service.py::AnalysisService` (9 methods) |
 | Per-stage folds | `services/track_state/compute_analyses.py`, `compute_doctor_1st.py`, `compute_doctor_2nd.py`, `compute_treatment.py`, `analysis.py` (`parse_iso_date`) |
 | Models | `models/analyses_state.py`, `doctor_1st_state.py`, `doctor_2nd_state.py`, `treatment_state.py` |
-| Templates | `templates/track_b_menu.py`, `doctor_1st_templates.py`, `analysis_templates.py` (`ProgramChoiceTemplates` keeps ONLY `popup_donor_age_limit` for the 🥼🥼 gate) |
+| Templates | `templates/track_b_menu.py`, `doctor_1st_templates.py`, `analysis_templates.py` (`ProgramChoiceTemplates` keeps `popup_donor_age_limit` + `popup_donor_rejected_2nd` for the 🥼🥼 gate — fix-3 §4.5E) |
 
 ## Four independent stages (per-stage kind = `TrackBStageKind`: EMPTY / ACTIVE / CLOSED_SUCCESS / CLOSED_NEGATIVE)
 
@@ -33,7 +33,7 @@ Each stage folds independently from the same event list (S44 per-stage independe
 | 🧪 analyses | anketa gate → `enter_producer_dialog` (EMPTY and CLOSED_* enter the SAME buttonless brain dialog — `producer-dialog.md`) | sub-card: always the waiting render (ACTIVE always implies not-submitted) |
 | 🥼 doctor 1st | `enter_doctor_1st_picker` (calendar) | `sub_doctor_1st` |
 | 🤒 treatment | popup `popup_treatment_not_active` (blocked) | `sub_treatment` |
-| 🥼🥼 doctor 2nd | age > `DONOR_AGE_MAX_INCLUSIVE` → popup `popup_donor_age_limit`; else `enter_doctor_2nd_picker` | `sub_donor_verdict` |
+| 🥼🥼 doctor 2nd | `card.age_block.donor_blocked` → popup by cause: `donor_blocked_by=="age"` → `popup_donor_age_limit`, `=="doctor"` → `popup_donor_rejected_2nd` («Врач запретил — донорство закрыто»); else `enter_doctor_2nd_picker`. Style `_doctor_2nd_btn_style(kind, block)` → danger when `donor_blocked` (fix-3 §4.5E — now also catches the 2nd-doctor rejection, not only age). Event `doctor_2nd_donor_blocked` (+`blocked_by`). | `sub_donor_verdict` |
 
 Anketa gate (`get_missing_anketa_fields`, dispatcher + submenu): 8 fields — name, age, city, phone, height, weight, cesarean, children (blood NOT required). Missing → `popup_validation_required(missing)`. The program is set by the BRAIN via `set_switch_program` inside the producer dialog (1c) — the old age-branched program screen and the silent `SURROGATE` default are gone.
 

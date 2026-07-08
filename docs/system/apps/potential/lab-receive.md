@@ -47,10 +47,13 @@ Reschedule/close/question are conducted via the `reschedule_send` /
   `mark_messages_seen` tool (the brain surfaces the messages first).
 
 ## Pending identity
-`record_identity_pending` (an ✏️/«подожди» wrap-up of the identity
-confrontation) writes `identity_check_pending`; `compute_pending_identity`
-keeps it visible on the main card («⏳ проверка личности», build_pending_
-identity_part) until a `contact_link_suspected` with `confirmed` lands.
+`record_identity_answer(answer="pending")` (the «подожди/уточню» answer to the
+identity confrontation — NOT confirm-gated, fix-3) writes
+`identity_check_pending`; `compute_pending_identity` keeps it visible on the
+main card («⏳ проверка личности», build_pending_identity_part) until a newer
+`contact_link_suspected` (with `confirmed`) OR `identity_refuted` for the same
+pair lands. The «нет, другая» answer is `record_identity_answer(answer="refuted")`
+→ `identity_refuted` (clears the line + suppresses the pair).
 
 ## General-topic boundary (1d scope)
 `candidate_events.contact_id` is NOT NULL — a girl-less general-topic message
