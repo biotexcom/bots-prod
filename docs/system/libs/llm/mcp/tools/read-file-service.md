@@ -15,7 +15,8 @@ Frozen: `doc_type: str`, `fields: dict[str, str]`, `structured: dict` (the full
 parsed object — forms need nested `analyses[]`), `parse_ok: bool`, `raw: str`.
 
 ## Defensive parse (`parse_document_reply`)
-Opus JSON is NOT guaranteed, so the parser is defensive: strip a ```json … ```
+Neither eye (Sonnet 5 Claude / Gemini) guarantees clean JSON, so the parser is
+defensive: strip a ```json … ```
 (or bare ```) fence, take the outermost `{...}` span, `json.loads`. On ANY failure
 (empty, non-JSON, broken, a non-object like `[]`/`null`) it returns a structured
 `DocumentFacts(doc_type="unreadable", fields={}, parse_ok=False, raw=text)` — it
@@ -26,13 +27,17 @@ never crashes and never returns a silent empty success. A present-but-non-dict
 `read(*, telegram_id, prompt, file_id, surface: Surface) -> DocumentFacts`. The
 `surface` parameter is the `Surface` enum end-to-end (Conveyor-1b — it was `str`;
 now threaded unchanged from `read_file` through the service to the reader
-adapters). Streams the DOCUMENT_READER
-manager with `remember=False` (memory-less one-shot — each file read in a FRESH
-isolated session, so no cross-file value mix-ups), captures the `end` text, and
-parses it. A stream `error` with no answer → `unreadable`. Logs
-`document_read_started` / `document_read_completed` (doc_type + parse_ok +
-field_count) and `document_read_parse_failed` on a bad parse — NEVER the raw bytes
-(logging.md §2: a file is logged as type+size+id, never content).
+adapters). fix-2b §4.2: the service picks the reader ORDER per file via
+`route_vision_read(mime, category, surface)` (mime → known label → surface) — a
+passport on the manager surface reads Claude (Sonnet 5) first; a bulk form / video
+reads Gemini first — the OTHER eye is the fallback on `unreadable`. The Claude eye
+streams the DOCUMENT_READER manager with `remember=False` (memory-less one-shot —
+each file read in a FRESH isolated session, so no cross-file value mix-ups),
+captures the `end` text, and parses it. A stream `error` with no answer →
+`unreadable`. Logs `document_read_started` (now carrying `route` = the chosen
+provider, `rule` = which precedence rule fired, `file_id`) /
+`document_read_completed` (doc_type + parse_ok + field_count) — NEVER the raw
+bytes (logging.md §2: a file is logged as type+size+id, never content).
 
 ## The read_file MCP tool
 `name="read_file"`, `roles=frozenset()` (NOT role-gated), `surfaces={LAB_OPERATOR,

@@ -12,17 +12,19 @@ Two `ClaudeProcessManager` subclasses, each its own APP-scope provider
 
 | Manager | Model alias | Used by |
 |---|---|---|
-| `NormalizerProcessManager` | `opus` | every text-input flow except the two below |
-| `TreatmentNormalizerProcessManager` | `opus` | `verdict_treatment_flow.py` + `treatment_prolong_flow.py` only (injected in `stage1_input` + `stage1_confirm`) |
+| `NormalizerProcessManager` | `sonnet` | every text-input flow except the two below |
+| `TreatmentNormalizerProcessManager` | `sonnet` | `verdict_treatment_flow.py` + `treatment_prolong_flow.py` only (injected in `stage1_input` + `stage1_confirm`) |
 
-Since the 2026-06-09 design §2.7 ALL normalization runs on Opus — the two
-classes survive only as separate Dishka DI keys (separate APP-scope instances,
-enumerable by `NormalizerKillMiddleware`). **Conveyor-1b:** both providers now
-build their manager from a `SurfaceConfig` via `build_normalizer_config`
-(surfaces `MANAGER_ANALYSES` / `TREATMENT`, registered idempotently on resolve);
-the two Dishka keys, Opus, and the shared `"norm"` memory namespace are UNCHANGED
-— only the construction path moved onto the registry. The alias is `opus` (always latest
-Opus, not pinned to a dated id); model selection is a constructor arg on
+Since fix-2b §4.1 (owner 2026-07-07) ALL normalization runs on Sonnet 5 (QA
+alone stays Opus) — the two classes survive only as separate Dishka DI keys
+(separate APP-scope instances, enumerable by `NormalizerKillMiddleware`).
+**Conveyor-1b:** both providers now build their manager from a `SurfaceConfig`
+via `build_normalizer_config` (surfaces `MANAGER_ANALYSES` / `TREATMENT`,
+registered idempotently on resolve); the two Dishka keys and the shared `"norm"`
+memory namespace are UNCHANGED — only the construction path moved onto the
+registry (fix-2b flipped the model Opus→Sonnet 5 inside the builder). The alias
+is `sonnet` (always latest Sonnet 5, not pinned to a dated id); model selection
+is a constructor arg on
 `ClaudeProcessManager` mapped onto `ClaudeAgentOptions.model`. **Only the DI
 key differs** — cwd, rules, prompt, supplement-vs-overwrite merge logic,
 `existing_text`, `event_context`, session-store surface (`norm`, shared — one

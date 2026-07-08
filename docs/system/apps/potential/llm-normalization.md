@@ -12,10 +12,10 @@ Cross-link only; never edit them here.
 |---|---|
 | Text-input CLI flow (normalizer-only, moved out of `libs/`) | `potential/flows/text_input_cli.py` (`start_cli_normalization`, `_normalization_task`, `handle_confirm_callback`, `delete_cli_messages`, `_build_normalizer_prompt`, `_banner_keyboard`) |
 | Library text-input LLM router | `libs/flows/text_input_llm.py` (`create_text_input_llm_router`, `TextInputLLMConfig`, `FlowStepCb`/`FlowStepAction` — stay in `libs/`) |
-| Engine (Agent SDK, process-per-question) | `libs/llm/engine/claude_process_manager.py::ClaudeProcessManager` (`send()` drives SDK `query()`; `_STREAM_IDLE_TIMEOUT`; `_QUERY_SEMAPHORE`; `clear_memory`; `MODEL_OPUS`) |
+| Engine (Agent SDK, process-per-question) | `libs/llm/engine/claude_process_manager.py::ClaudeProcessManager` (`send()` drives SDK `query()`; `_STREAM_IDLE_TIMEOUT`; `_QUERY_SEMAPHORE`; `clear_memory`; class default `MODEL_SONNET`) |
 | Session memory store | `libs/llm/engine/redis_session_store.py::RedisSessionStore` (SDK `SessionStore` adapter: `append`/`load`/`delete` + pointer `get_pointer`/`set_pointer`/`clear`) |
 | Run-once helper (placeholder + two-phase animation) | `libs/llm/engine/claude_runner.py::run_once` (+ `fire_and_forget_stream`, `cancel_pending`, `leave_claude_surface`, `_animate`) |
-| Normalizer providers | `potential/providers/normalizer.py` (`NormalizerProcessManager` Opus, `TreatmentNormalizerProcessManager` Opus — Conveyor-1b: both built from a `SurfaceConfig` via `build_normalizer_config`, surfaces `MANAGER_ANALYSES` / `TREATMENT`; still `RedisSessionStore(surface="norm")`, the two DI keys + Opus unchanged) |
+| Normalizer providers | `potential/providers/normalizer.py` (`NormalizerProcessManager` Sonnet 5, `TreatmentNormalizerProcessManager` Sonnet 5 — Conveyor-1b: both built from a `SurfaceConfig` via `build_normalizer_config`, surfaces `MANAGER_ANALYSES` / `TREATMENT`; still `RedisSessionStore(surface="norm")`, the two DI keys unchanged; fix-2b §4.1 flipped the model Opus→Sonnet 5) |
 | Surface error banner | `potential/flows/normalizer_templates.py::NormalizerBannerTemplates.could_not_process` (the `unknown`-category catch-all, with «Отмена») |
 | Shared infra banners + classification | `libs/templates/claude_banners.py::ClaudeBannerTemplates` (`classify_error` → `ClassifiedError`) — shared by every Claude-CLI flow |
 | Spam guard during processing | `potential/middleware/normalizer_kill.py` (moved out of `libs/`; + content-filter) |
@@ -55,21 +55,23 @@ Each SDK message read is wrapped in `asyncio.timeout(_STREAM_IDLE_TIMEOUT)`
 (120 s). Each message resets the window; it fires ONLY on real silence → emit
 `claude_process_stream_timeout` (with `idle_s`) → yield an `error` event
 (`"timeout"`) → closing the iterator reaps the CLI. An idle timeout is NOT
-treated as a resume failure (no paid second attempt). A long-but-healthy Opus
+treated as a resume failure (no paid second attempt). A long-but-healthy Sonnet 5
 answer is never cut.
 
-## Two normalizers (both Opus)
+## Two normalizers (both Sonnet 5)
 
 Both run the same CLI, cwd = `settings.potential_normalizer_project_path`, same
-rules/prompt; ALL normalization runs on Opus 4.8 (design §2.7). **Conveyor-1b**
-unified both onto a `SurfaceConfig`: each provider calls
-`build_normalizer_config(surface=…)` (`MANAGER_ANALYSES` / `TREATMENT`) — Opus,
-`tools=""`, `DENY_ALL_FS`, and `"norm"` memory reproduced exactly; the two Dishka
-keys and the ≈20 flow injections are unchanged.
-- `NormalizerProcessManager` — Opus, every flow except the two treatment flows
-  (wired `model=MODEL_OPUS` in `NormalizerProvider`; the base-class default stays
-  sonnet but the provider overrides it).
-- `TreatmentNormalizerProcessManager` — Opus (`MODEL_OPUS`), ONLY
+rules/prompt; ALL normalization runs on Sonnet 5 (fix-2b §4.1, owner 2026-07-07;
+QA alone stays Opus). **Conveyor-1b** unified both onto a `SurfaceConfig`: each
+provider calls `build_normalizer_config(surface=…)`
+(`MANAGER_ANALYSES` / `TREATMENT`) — `model=MODEL_SONNET`, `tools=""`,
+`DENY_ALL_FS`, and `"norm"` memory reproduced exactly; the two Dishka keys and the
+≈20 flow injections are unchanged.
+- `NormalizerProcessManager` — Sonnet 5, every flow except the two treatment
+  flows. The model now lives in `build_normalizer_config` (`model=MODEL_SONNET`);
+  the base-class default is also sonnet, so the provider forwards the builder's
+  value with no explicit override.
+- `TreatmentNormalizerProcessManager` — Sonnet 5 (`MODEL_SONNET`), ONLY
   `verdict_treatment` + `treatment_prolong`. Both APP-scope, `stop_all()` on
   shutdown.
 
@@ -249,8 +251,8 @@ handler fires — pre-existing shared-callback semantics, unchanged.
 
 - Treatment merge: when a treatment is already active and the trainee adds text
   from the doctor verdict, the CLI is asked to MERGE existing + new into one
-  description (see `system/track-b.md`). All normalization is Opus, so there is no
-  longer a per-flow model difference.
+  description (see `system/track-b.md`). All normalization is Sonnet 5 (fix-2b
+  §4.1), so there is no per-flow model difference.
 - Spam during processing: incoming text while the model works is blocked instantly
   with `❗Дождитесь ответа модели` / `❗Model javobini kuting`.
 - The `event_context` string passed to `start_cli_normalization` is the English

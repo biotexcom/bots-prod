@@ -46,6 +46,8 @@ Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_c
 | `vision_montage_started` | INFO | (conduit-1a) `tid` — ffmpeg montage begins in the Claude fallback reader (`libs/vision/claude_reader.py`; moved out of intake — Gemini now reads video gs:// natively) |
 | `vision_montage_completed` | INFO | (conduit-1a) `montage_bytes` (NEVER raw frames/bytes), `tid` |
 | `lab_analysis_recorded` | INFO | `send_id`, `verdict`, `filled`, `total` |
+| `lab_duplicate_foreign_detected` | INFO | (fix-2b §4.3) `send_id`, `contact_id`, `duplicate_of_contact_id`, `file_id` — the anti-fraud guard found this file's bytes already SLOTTED for ANOTHER girl → verdict `rejected_duplicate_foreign` |
+| `lab_duplicate_guard_skipped` | WARNING | (fix-2b §4.3) `reason` (`no_contact` — pre-1c send · `no_files_row` — capture bug signal), `file_id` — a missing prerequisite skips the guard LOUDLY; intake is never blocked, no error-topic page (business signal, owner F4) |
 | `lab_collected` | INFO | `send_id` — the AI «collected» approval landed (writes the `collected` lab_event) |
 | `lab_collected_confirmed` | INFO | `send_id` — the final-check operator run confirmed completeness, the green card rendered |
 | `lab_intake_unexpected` | ERROR | `attempt` — an unexpected infra error/bug mid-intake; the file is parked + the traceback reaches the error topic (the operator-ended-without-recording case is now a `lab_intake_completed` `outcome=queued`) |
@@ -58,7 +60,7 @@ Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_c
 
 Retired in fix-2: `lab_final_check_error` (H1 now routes through `lab_intake_error`), `lab_header_post_failed` / `lab_header_anim_failed` (the text N/M header + walking-dots animator are gone — the pinned unified card replaces them, §4.11B).
 
-`lab_events` DB types written here (append-only, `lab_events.event_type`): `analysis_slotted` (one per filled slot), `analysis_rejected` (a non-accepted verdict), `file_queued` (Claude down → parked), `collected` (the final approval), `collected_reported` (fix-2 H2 — the sink milestone landed; drives the replay-until-True guard).
+`lab_events` DB types written here (append-only, `lab_events.event_type`): `analysis_slotted` (one per filled slot), `analysis_rejected` (a non-accepted verdict; fix-2b §4.3 adds `payload.duplicate_of_contact_id` when the verdict is `rejected_duplicate_foreign`), `file_queued` (Claude down → parked), `collected` (the final approval), `collected_reported` (fix-2 H2 — the sink milestone landed; drives the replay-until-True guard).
 
 ## Intake retry poller (LAB2 — `lab/services/intake_queue_poller.py`)
 

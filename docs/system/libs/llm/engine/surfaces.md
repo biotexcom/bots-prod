@@ -33,16 +33,19 @@ duplicate; `surface_config(s)` raises `KeyError` for an unregistered surface.
 
 ## Registered surfaces
 - `DOCUMENT_READER` — `build_document_reader_config(brain_dir, lab_pool)`:
+  Sonnet 5 (`MODEL_SONNET`, fix-2b §4.1 — frontier vision for passports/MRZ),
   `output_language=None`, `tools="default"` (SDK built-in vision so the reader
   brain reads the image/PDF directly), `pool=lab_pool`, `memory=False` (one-shot
   per file). Registered inside `VisionProvider` (idempotent guard).
 - `LAB_OPERATOR` — `build_lab_operator_config(brain_dir, operator_pool,
-  common_paths)`: Opus, `output_language="uz"`, `tools=""`, `memory=False`,
-  `DENY_ALL_FS`. `common_paths` = (`messaging.md`, `conductor.md`,
-  `dialog-output.md`) — the shared `ai/common/rules/*` fragments (1c §4.11).
+  common_paths)`: Sonnet 5 (`MODEL_SONNET`, fix-2b §4.1), `output_language="uz"`,
+  `tools=""`, `memory=False`, `DENY_ALL_FS`. `common_paths` = (`messaging.md`,
+  `conductor.md`, `dialog-output.md`) — the shared `ai/common/rules/*` fragments
+  (1c §4.11).
 - `MANAGER_ANALYSES` + `TREATMENT` (**Conveyor-1b**) — BOTH built by
   `build_normalizer_config(surface, brain_dir, claude_pool, common)`: one brain, two
-  surfaces; Opus (`MODEL_OPUS`), `output_language=None` (per UI language),
+  surfaces; Sonnet 5 (`MODEL_SONNET`, fix-2b §4.1 — QA alone stays Opus),
+  `output_language=None` (per UI language),
   `tools=""`, `DENY_ALL_FS`, `memory=True` with `memory_namespace="norm"` (one
   memory per manager-person). Registered idempotently inside `NormalizerProvider`
   / `TreatmentNormalizerProvider` on first resolve. The two normalizer Dishka keys

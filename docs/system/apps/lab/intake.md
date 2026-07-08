@@ -44,16 +44,18 @@ the queue/retry, and the invariants. English-only; never shipped as a skill.
 
 ## 2. AI / code / vision split (reuse §5 determinism)
 
-- **AI — lab-operator (Opus, `Surface.LAB_OPERATOR`, memory-less):** name-match,
+- **AI — lab-operator (Sonnet 5, fix-2b §4.1, `Surface.LAB_OPERATOR`, memory-less):** name-match,
   is-form, analysis→panel-slot mapping, the UZ "what I saw" line, the final
   «collected» check. Its hands are the MCP tools `read_file` + `record_analysis`
   (+ `mark_collected`); `tools=""` (no SDK built-ins). STATE/HISTORY are rebuilt
   from the DB snapshot each call (no SDK resume — the $200/mo budget).
 - **VISION — `DocumentReaderService` behind a `VisionReader` port (conduit-1a):**
   `read_file` resolves the file from `ctx.file_id` (a `files`-row lookup, NOT a
-  scratch path in the prompt) and reads it via `GeminiVisionReader` (primary, reads
-  the `gs://` archive natively) with a `ClaudeVisionReader` fallback (the old Opus
-  document-reader manager + the ffmpeg montage). Never judges/slots. For an
+  scratch path in the prompt) and reads it via a per-read route (fix-2b §4.2:
+  mime → known label → surface): `GeminiVisionReader` (reads the `gs://` archive
+  natively) OR `ClaudeVisionReader` (the Sonnet 5 document-reader manager + the
+  ffmpeg montage) — bulk lab forms / video read Gemini first, the other eye is the
+  fallback on `unreadable`. Never judges/slots. For an
   ultrasound video it reports the **region(s)** shown (pelvis · abdomen · kidneys +
   bladder · thyroid · breast) or "ultrasound, region unclear" — the input the
   operator (denied `Read`) needs to pick the specific `us_*` slot (LAB2d). Full
@@ -69,9 +71,10 @@ the queue/retry, and the invariants. English-only; never shipped as a skill.
 reader pool: the operator holds an operator slot then acquires a *separate* reader
 slot inside `read_file`; one shared semaphore deadlocks when both operator slots are
 held. `ClaudePoolProvider` provides all three; `DocumentReaderProvider` injects
-`LabPool`. `SurfaceConfig.model` (added LAB2) → `opus` for both the reader and the
-operator (medical forms are hard vision + the operator's slot/name reasoning is
-worth the flagship; revisit against the $200/mo Agent-SDK pool after deploy).
+`LabPool`. `SurfaceConfig.model` → `MODEL_SONNET` for both the reader and the
+operator (fix-2b §4.1, owner 2026-07-07 — Sonnet 5 on every Claude reasoning
+surface; QA alone stays Opus; escape hatch = revert one builder line to
+`MODEL_OPUS`).
 
 ## 3. Orchestration — `lab/services/lab_intake_service.py`
 
@@ -103,8 +106,11 @@ leaves a claimable row and edits the operator-visible ladder. The order:
 4. **Idempotent capture (fix-2 §4.11а B2):** probe `files.by_telegram_file_id`; a
    row already exists → SKIP capture (`lab_intake_capture_skipped`; a NULL-`gs_uri`
    row is repaired by the hourly `gcs-reupload` job); else
-   `FileCaptureService.capture(...)` — one `files` row + one GCS blob (`contact_id`
-   NULL at lab intake). The PROBE decides, not the attempt counter, so a re-run whose
+   `FileCaptureService.capture(...)` — one `files` row + one GCS blob. fix-2b §4.3
+   ATTRIBUTION: capture now carries the send's girl (`contact_id=send_row.contact_id`
+   via one PK `self._repo.get(send_id)`; `None` only for a pre-1c send) — the total-
+   capture row is attributable, though the anti-fraud guard keys on `lab_events`, not
+   this column. The PROBE decides, not the attempt counter, so a re-run whose
    attempt-0 died before capture still archives and one after a good capture never
    duplicates. See `docs/system/libs/vision/vision-capture.md`.
 5. **⏳ only when contended:** if `operator_pool.slot().locked()` (someone else is
@@ -143,12 +149,24 @@ leaves a claimable row and edits the operator-visible ladder. The order:
    catch-all → parked for retry (the video branch never raises into its caller).
 
 `record(*, send_id, inp: SlottingInput, operator_id, file_kind=None) -> dict` — the
-tool's CODE write-path, run through `LabRepository.apply_to_snapshot` (ONE txn:
-`SELECT … FOR UPDATE` → read the CURRENT snapshot under that lock → `apply_slotting`
-(`file_kind` forwarded into the УЗИ gate, §9b) → UPDATE +
-append events: `analysis_slotted` per filled slot, else `analysis_rejected`) →
-`{verdict, filled, total}`. Reading under the same lock that gates the write
-serializes concurrent file drops on one send — no fill is lost to a stale read.
+tool's CODE write-path. BEFORE the locked mutate it runs the **cross-contact
+duplicate guard** (fix-2b §4.3, `_foreign_duplicate(send, file_id)`): read-only —
+looks up the file's `content_hash` (via `FilesRepository.by_telegram_file_id`) and
+asks `LabRepository.foreign_slotted_contact(content_hash, exclude_contact_id=
+send.contact_id)` whether byte-identical bytes are ALREADY `analysis_slotted` for a
+DIFFERENT girl (authority = `lab_events`, NEVER `files.contact_id` — fork 2). A hit
+→ `dataclasses.replace(inp, duplicate_of=ForeignDuplicate(contact_id, name))` +
+`lab_duplicate_foreign_detected` INFO; a missing prerequisite (pre-1c send with
+`contact_id=None`, or no files row = capture-bug signal) → `lab_duplicate_guard_
+skipped` WARNING and intake proceeds (never blocked, no error-topic page — F4).
+Then `LabRepository.apply_to_snapshot` (ONE txn: `SELECT … FOR UPDATE` → read the
+CURRENT snapshot under that lock → `apply_slotting` (guard is the FIRST gate →
+`REJECTED_DUPLICATE_FOREIGN`, else `file_kind` forwarded into the УЗИ gate, §9b) →
+UPDATE + append events: `analysis_slotted` per filled slot, else
+`analysis_rejected` — whose payload gains `duplicate_of_contact_id` for the foreign
+verdict) → `{verdict, filled, total}`. Reading under the same lock that gates the
+write serializes concurrent file drops on one send — no fill is lost to a stale
+read.
 `mark_collected(send_id, *, operator_id)` — the same atomic mutate: verify
 `is_complete`, write the `collected` event + flip the snapshot flag (idempotent;
 returns `{ok, reason?}`). On success (or a `reason=already_collected` whose
@@ -182,7 +200,11 @@ unregistered) and `register_surface(build_lab_operator_config(...))`.
   in `mcp_tools._parameter` when confidence is low) · `Slot{…, lab_source}`
   (the lab's name, filled by `record()` via `dataclasses.replace` from the
   registry) ·
-  `FileTrail{file_id, verdict, form_date, seen_description, processed_at}`.
+  `FileTrail{file_id, verdict, form_date, seen_description, processed_at,
+  duplicate_of_contact_id?, duplicate_of_name?}` (fix-2b §4.3: the last two are
+  set only for `REJECTED_DUPLICATE_FOREIGN`; additive — old jsonb parses via the
+  `None` defaults, database.md §20 — and the poller repaint renders the named
+  warning idempotently).
   Deviations are a DERIVED view over filled slots (`flag != normal`) — never stored.
   Seeded at `create_send` (program + passport_name + one empty `Slot` per panel item).
 - **Panels** — `lab/features/board/panels.py`: `PanelItem{id, display, kind}`;
@@ -195,6 +217,14 @@ unregistered) and `register_surface(build_lab_operator_config(...))`.
   drift-locked; LAB dev trails still carry it, prod has no lab rows).
 - **Dup/replace** — strictly-newer `form_date` replaces; same-or-older = DUPLICATE;
   a missing date never replaces a dated fill.
+- **Cross-contact anti-fraud** (fix-2b §4.3) — `FileVerdict.REJECTED_DUPLICATE_FOREIGN`:
+  the FIRST gate in `apply_slotting` (byte-deterministic → not even `unreadable` may
+  shadow it). Fires when `SlottingInput.duplicate_of` is set by `record()`'s guard
+  (bytes already `analysis_slotted` for another girl). Authority is
+  `lab_events(analysis_slotted)` → `lab_sends.contact_id`, via the partial expression
+  index `idx_lab_events_slotted_file_id` on `(payload->>'file_id')` (mig `lab/007`);
+  newest hit wins; same-girl re-sends and merely-captured (never-slotted) files never
+  accuse. Value is a persisted analytics key — never rename after ship.
 
 ## 5а. Receive milestones + classification (1d)
 
@@ -247,8 +277,12 @@ Per-file reply ladder (ONE reply per file — the ⏳ anchor the burst collector
 under the file once the pack settles — edited in place via
 `BoardTemplates.ladder_stage(stage, seq=…)`): `⏳ waiting` (the birth frame; also
 repainted when the operator pool is contended) → `👀 reading` (vision reads the
-file) → `🧾 crosscheck` → final `file_reply(verdict, seen_description)` (a fixed
-code status line + the operator's UZ "what I saw"). The `received` stage is GONE
+file) → `🧾 crosscheck` → final `file_reply(verdict, seen_description,
+duplicate_of_name)` (a fixed code status line + the operator's UZ "what I saw"; for
+`REJECTED_DUPLICATE_FOREIGN` the status line RU «⛔ Файл другой девушки» / UZ
+«⛔ Boshqa qizning fayli» gains `: {other girl's name}` from the trail field, so
+the poller repaint renders the same named warning — fix-2b §4.3). The `received`
+stage is GONE
 (owner 2026-07-08). Each stage draws from a small bilingual **rotating pool**
 (`_LADDER_POOLS`) picked by the file's arrival `seq` (fix-2a item 11) so a pack
 reads a little differently each line; a lone file → `seq 0`. A download failure /
@@ -288,7 +322,7 @@ ultrasound sweep is continuous) + a ≥1 s `select` cadence + `scale` (long edge
 exit / timeout / empty output → `VideoExtractError`. `FRAME_COUNT=6` is a default
 constant, owner-tuned by probing real УЗИ clips at the acceptance test. ONE montage
 (not N frame files) keeps the video «just an image» so the whole downstream pipeline
-is reused unchanged and the draw on the $200/mo pool is one Opus vision read.
+is reused unchanged and the draw on the $200/mo pool is one Sonnet 5 vision read.
 
 ### 9b. УЗИ gate (deterministic), file_kind threading, region routing (LAB2d)
 
@@ -410,7 +444,7 @@ full per the project exception.
 Default suite mocks `DocumentReaderService` + `FileCaptureService` (conduit-1a:
 `extract_montage` is no longer patched at the lab-intake seam — the montage moved to
 the Claude fallback, tested in `tests/libs/vision/test_claude_reader.py`); the
-real-Opus bank is opt-in (`@pytest.mark.vision`) and the real-ffmpeg case is opt-in
+real-Sonnet-5 bank is opt-in (`@pytest.mark.vision`) and the real-ffmpeg case is opt-in
 (`@pytest.mark.video`) — both excluded via `-m 'not vision and not video'`. `scripts/
 probe_lab_document_reader.py` is the manual probe. conduit-1a: the DOMINANT cost is
 now a Gemini vision read (separate GCP bill, `call_bot.llm_usage`), with the Claude

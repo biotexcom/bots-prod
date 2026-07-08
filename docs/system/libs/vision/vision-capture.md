@@ -9,10 +9,12 @@ Cross-links: `llm/mcp/tools/read-file-service.md`, `llm/gemini.md`,
 
 ## What it is
 A hexagonal (ports & adapters) vision backend + a total file-capture layer:
-- `DocumentReaderService` keeps its external contract but delegates the read to a
-  `VisionReader` port with two adapters — `GeminiVisionReader` (primary, reads a
-  `gs://` object natively on Vertex) and `ClaudeVisionReader` (fallback = today's
-  Opus document-reader manager + an ffmpeg video montage).
+- `DocumentReaderService` keeps its external contract but routes the read ORDER
+  per file (fix-2b §4.2, `libs/vision/route.py::route_vision_read`: mime → known
+  label → surface): it holds two `VisionReader` adapters — `GeminiVisionReader`
+  (reads a `gs://` object natively on Vertex) and `ClaudeVisionReader` (the
+  Sonnet 5 document-reader manager + an ffmpeg video montage). Whichever the route
+  does not pick is the fallback.
 - A code-driven `FileCaptureService` writes exactly one `call_bot.files` row + one
   GCS blob per inbound file, unconditionally and BEFORE the model runs.
 - `LlmUsageRecorder` writes one `call_bot.llm_usage` row per **Gemini** vision call
@@ -24,8 +26,9 @@ No user-facing surface (invisible foundation). Key symbols:
 | Concern | File · symbol |
 |---|---|
 | Vision port + handle | `libs/vision/reader.py::VisionReader`, `::FileRef` |
-| Gemini adapter (primary) | `libs/vision/gemini_reader.py::GeminiVisionReader` |
-| Claude adapter (fallback) | `libs/vision/claude_reader.py::ClaudeVisionReader` |
+| Per-read route (pure) | `libs/vision/route.py::route_vision_read`, `::VisionRoute`, `::RouteRule` |
+| Gemini adapter (`gemini=`) | `libs/vision/gemini_reader.py::GeminiVisionReader` |
+| Claude adapter (`claude=`, Sonnet 5) | `libs/vision/claude_reader.py::ClaudeVisionReader` |
 | ffmpeg montage (moved from lab) | `libs/vision/frames.py::extract_montage` |
 | Service (port owner) | `libs/llm/engine/document_reader.py::DocumentReaderService` |
 | FileRef resolution seam | `libs/llm/mcp/registry.py::ToolContext.file_id`, `libs/llm/mcp/tools/read_file.py::_run` |
@@ -84,9 +87,14 @@ Signature: `read(*, telegram_id, prompt, file_id, surface) -> DocumentFacts`.
 2. `FilesRepository.by_telegram_file_id(file_id)` → latest row; `None` →
    `logger.error("read_file_unknown_file_id")` → `unreadable`.
 3. Build `FileRef(gs_uri=rec.gs_uri, mime=rec.mime or "application/octet-stream",
-   size=rec.size_bytes or 0, file_id=file_id)`; call `primary.read(..., contact_id=rec.contact_id)`.
-4. Primary `doc_type == "unreadable"` → `logger.warning("vision_fallback")` →
-   `fallback.read(...)`.
+   file_id=file_id)`; `route_vision_read(mime=ref.mime, category=rec.category,
+   surface=surface)` picks the primary eye (Gemini or Claude) — the other is the
+   fallback. `logger.info("document_read_started", route=route.primary.value,
+   rule=route.rule.value, file_id=…)` (fix-2b §4.2 — MOVED here after resolution so
+   the chosen route rides the event; the pre-resolution failure paths keep their
+   own events). Call `primary_reader.read(..., contact_id=rec.contact_id)`.
+4. Chosen-primary `doc_type == "unreadable"` → `logger.warning("vision_fallback",
+   route=route.primary.value)` → `fallback_reader.read(...)`.
 5. Still `unreadable` → `logger.warning("document_read_dead_letter")` and return
    `unreadable`. A genuinely-unreadable document is a BUSINESS outcome (blurry photo,
    non-medical file), NOT a pageable infra error — it does NOT page the error topic;
@@ -98,7 +106,7 @@ The `file_id` reaches `read_file._run` deterministically via `ctx.file_id`
 text (1a §4.1 / Clarify D1). `read_file._run` also forwards
 `ctx.surface.value if ctx.surface else "document_reader"`.
 
-## GeminiVisionReader (primary) branches
+## GeminiVisionReader (the Gemini eye) branches
 `gs_uri is None` → `unreadable` (Gemini reads ONLY gs://; the Claude adapter takes
 the local path). Contents = `[types.Part.from_uri(file_uri, mime_type), neutral+caller prompt]`;
 config = `response_mime_type="application/json"` + `SafetySetting(threshold="OFF")`
@@ -117,7 +125,7 @@ path, then `unreadable`. Concurrency: module `GEMINI_VISION_SEMAPHORE
 = asyncio.Semaphore(2)`. Neutral prompt: `_NEUTRAL_PROMPT` (DRAFT — tuned on real
 LAB samples at acceptance).
 
-## ClaudeVisionReader (fallback) branches
+## ClaudeVisionReader (the Claude eye, Sonnet 5) branches
 Local path = `ref.local_path` or (download `ref.gs_uri` to a scratch temp; both None
 → `vision_claude_no_source` → `unreadable`). A `video/*` mime → `vision_montage_started`
 → `extract_montage` → `vision_montage_completed` (the montage lives ONLY here now);
@@ -139,9 +147,15 @@ causes). `DocumentReaderService` routes infra outcomes through
 `libs/vision/escalation.py::VisionEscalator` — `SET nx ex=3600` on
 `vision:err:{source}:{cause}` so the error topic gets ONE `vision_infra_error`
 ERROR per cause per hour (repeats → `vision_error_throttled` WARNING; Redis
-down → un-throttled ERROR). Taxonomy: primary infra-failed but fallback read →
-"degraded" line; both down → ONE escalation naming both causes; both
-content-None → `vision_dead_letter` WARNING (not infra). A `vision:kill` Redis
+down → un-throttled ERROR). Taxonomy (fix-2b §4.2 — PROVIDER-keyed, so it names
+the ACTUAL primary regardless of read order, via `_SOURCE_OF[route.primary]`):
+the chosen primary infra-failed but the fallback read → "degraded" line naming
+the real roles (`vision degraded: {route.primary} … running on the
+{route.fallback} fallback`); both down → ONE escalation naming both causes, keyed
+on the Claude-side cause when it is serious (credit/auth/stream) else the
+Gemini-side cause (position-independent — reduces to the old behaviour for the
+Gemini-primary order); both content-None → `vision_dead_letter` WARNING (not
+infra). A `vision:kill` Redis
 key short-circuits every read to `unreadable()` (source="vision",
 cause="killed") — the owner's emergency stop. Wired in
 `libs/providers/vision.py` (Redis + escalator kwargs).
@@ -179,7 +193,7 @@ natively, no montage at intake) BEFORE `_run_operator`, which sets `ctx.file_id`
 (`_MIME_BY_KIND`). See `../apps/lab/intake.md`.
 
 ## Files
-- `libs/vision/{reader,gemini_reader,claude_reader,frames}.py`
+- `libs/vision/{reader,route,gemini_reader,claude_reader,frames}.py`
 - `libs/storage/{blob,gcs}.py`
 - `libs/files/{model,repo,capture}.py`
 - `libs/llm/usage.py`, `libs/llm/engine/document_reader.py`
