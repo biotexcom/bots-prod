@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from datetime import timedelta
+from unittest.mock import AsyncMock
 
 import asyncpg
 import pytest_asyncio
@@ -28,6 +29,7 @@ from redis.asyncio import Redis
 from apps.call_bot.providers.manager import ManagerProvider
 from apps.lab.features import auto_discover as discover_lab
 from apps.lab.providers import get_all_providers as get_lab_providers
+from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.potential.providers.lab_sink import LabSinkProvider
 from libs.core.config import Settings, get_settings
 from libs.providers import get_libs_providers
@@ -78,6 +80,13 @@ class _LabInfra(Provider):
             data_ttl=timedelta(days=7),
         )
 
+    @provide
+    def dialog_manager(self) -> LabDialogProcessManager:
+        # testing.md §25 — a real `claude` subprocess is NEVER spawned; the real
+        # LabDialogProvider is filtered out below (it fails loud on the unset
+        # LAB_OPERATOR_PROJECT_PATH anyway).
+        return AsyncMock(spec=LabDialogProcessManager)
+
 
 @pytest_asyncio.fixture(loop_scope="session")
 async def lab_e2e_bot(
@@ -123,9 +132,14 @@ async def lab_e2e_bot(
         message_thread_id=BOARD_TOPIC_ID,
     ) as bot:
         infra = _LabInfra(pool=test_pool, bot=bot.bot, redis=redis, settings=settings)
+        # LabDialogProvider is dropped — _LabInfra provides the mocked
+        # LabDialogProcessManager instead (testing.md §25).
+        lab_providers = [
+            p for p in get_lab_providers() if type(p).__name__ != "LabDialogProvider"
+        ]
         container = make_async_container(
             *_filter_providers(get_libs_providers()),
-            *get_lab_providers(),
+            *lab_providers,
             LabSinkProvider(),  # C-Exec-4: the sink dep of Send/Intake services
             ManagerProvider(),
             infra,

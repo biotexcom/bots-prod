@@ -1,21 +1,24 @@
-"""Per-send file-intake batching + serialization (item 12, fix-2a §4.12).
+"""Per-send file-intake burst collector (item 12, fix-2a §4.12; reworked per
+owner decision 2026-07-08 — no batch header, no «received» frame).
 
-A trainee dropping an album or several files in a burst must not spawn racing
-per-file tasks (non-deterministic order + a wall of replies). This collector:
+Files dropped in a pack — a Telegram album AND a rapid ungrouped run both
+arrive as SEPARATE messages — must not be answered instantly: an instant reply
+wedges between the still-arriving files and tears the pack apart visually, and
+racing per-file tasks reorder processing. This collector:
 
-- serializes intake per `send_id` via an `asyncio.Lock` (process-local — one
-  uvicorn worker, `main.md`) so files land in strict arrival order;
-- coalesces a Telegram album (N messages sharing `media_group_id`) into ONE
-  leading batch ack, then processes its files in order;
-- leaves a single (non-album) drop behaving exactly as before — dispatched
-  immediately, just serialized behind any in-flight file for the same send.
+- buffers a send's drops until the pack is COMPLETE — Telegram sends no "pack
+  finished" signal, so completeness = a quiet window with no new file
+  (`_QUIET_WINDOW_S`); the window restarts on every arrival;
+- then, under the per-send `asyncio.Lock` (process-local — one uvicorn worker,
+  `main.md`), posts ONE anchor reply under EACH file (arrival order — every
+  ladder sits cleanly under its own file) and processes the files strictly
+  sequentially; each anchor is the file's single dynamic reply, edited in
+  place through ⏳ → 👀 → verdict;
+- a lone file is just a pack of one (its ack appears one quiet-window later
+  than before — the accepted cost of never tearing packs apart).
 
-Every dispatch runs as a supervised fire-and-forget task (strong-ref set +
-done-callback — async-python-patterns); the trainee-facing handler never blocks
-on the slow read. `NOTE:` per-file «received» acks are retained (now ordered +
-lively per T7) — full received→batch-ack collapse is deferred (would need risky
-surgery on the intake reply lifecycle; the leading batch ack + ordered acks
-already fix the racing/reorder bug).
+Every flush runs as a supervised fire-and-forget task (strong-ref set +
+done-callback — async-python-patterns); the handler never blocks on the read.
 """
 
 from __future__ import annotations
@@ -26,6 +29,12 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import structlog
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNotFound,
+)
+from aiogram.types import ReplyParameters
 
 from apps.lab.features.board.render import force_uz
 from apps.lab.features.board.templates import BoardTemplates
@@ -37,19 +46,19 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger(__name__)
 
-# Debounce window to gather an album's separate messages (Telegram sends no
-# "album complete" signal). Module-level so tests can monkeypatch it to 0.
-_DEBOUNCE_S = 1.5
+# The pack-completeness signal: no new file for this long → the pack is done.
+# Module-level so tests can monkeypatch it to 0.
+_QUIET_WINDOW_S = 1.5
 
-# Process-local per-send serialization + rotating ack index; album buffers keyed
-# by media_group_id. The lock/seq dicts are bounded: when over the cap the OLDEST
-# IDLE (unlocked) entry is evicted — a send that old is long done, so eviction
-# never splits an in-flight lock across two tasks.
+# Process-local per-send serialization + rotating ack index; open pack buffers
+# keyed by send_id. The lock/seq dicts are bounded: when over the cap the
+# OLDEST IDLE (unlocked) entry is evicted — a send that old is long done, so
+# eviction never splits an in-flight lock across two tasks.
 _MAX_TRACKED_SENDS = 1024
 _SEND_LOCKS: dict[int, asyncio.Lock] = {}
 _SEND_SEQ: dict[int, int] = {}
-_ALBUMS: dict[str, _Album] = {}
-# Strong-ref set so the dispatch/flush tasks aren't GC'd mid-flight.
+_BURSTS: dict[int, _Burst] = {}
+# Strong-ref set so the flush tasks aren't GC'd mid-flight.
 _BATCH_TASKS: set[asyncio.Task[None]] = set()
 
 
@@ -63,8 +72,7 @@ class _PendingFile:
 
 
 @dataclass(slots=True)
-class _Album:
-    send_id: int
+class _Burst:
     group_id: int
     thread_id: int
     files: list[_PendingFile] = field(default_factory=list)
@@ -126,79 +134,79 @@ def submit_file(
     mime: str,
     source_message_id: int,
     operator_id: int,
-    media_group_id: str | None,
 ) -> None:
-    """Route a premature-file drop through the batcher (sync — the handler stays
-    thin). A `media_group_id` (album) buffers behind a debounce; anything else
-    dispatches at once, serialized per send."""
-    pending = _PendingFile(file_id, file_kind, mime, source_message_id, operator_id)
-    if media_group_id is None:
-        _spawn(_run_single(intake, send_id, group_id, thread_id, pending))
-        return
-    album = _ALBUMS.get(media_group_id)
-    if album is None:
-        album = _Album(send_id=send_id, group_id=group_id, thread_id=thread_id)
-        _ALBUMS[media_group_id] = album
-        _spawn(_flush_album(intake, sender, media_group_id))
-    album.files.append(pending)
+    """Buffer a drop into the send's current pack (sync — the handler stays
+    thin); the first drop arms the quiet-window flush."""
+    burst = _BURSTS.get(send_id)
+    if burst is None:
+        burst = _Burst(group_id=group_id, thread_id=thread_id)
+        _BURSTS[send_id] = burst
+        _spawn(_flush_when_quiet(intake, sender, send_id))
+    burst.files.append(
+        _PendingFile(file_id, file_kind, mime, source_message_id, operator_id)
+    )
 
 
-async def _run_single(
-    intake: LabIntakeService,
-    send_id: int,
-    group_id: int,
-    thread_id: int,
-    pending: _PendingFile,
+async def _flush_when_quiet(
+    intake: LabIntakeService, sender: GroupSender, send_id: int
 ) -> None:
+    burst = _BURSTS[send_id]
+    seen = -1
+    while len(burst.files) != seen:  # the window restarts on every new arrival
+        seen = len(burst.files)
+        await asyncio.sleep(_QUIET_WINDOW_S)
+    # A drop landing from here on starts a NEW pack — it queues behind the lock.
+    del _BURSTS[send_id]
     async with _lock(send_id):
-        await intake.intake_file(
-            send_id=send_id,
-            file_id=pending.file_id,
-            file_kind=pending.file_kind,
-            mime=pending.mime,
-            group_id=group_id,
-            thread_id=thread_id,
-            operator_id=pending.operator_id,
-            source_message_id=pending.source_message_id,
-            seq=_next_seq(send_id),
-        )
-
-
-async def _flush_album(
-    intake: LabIntakeService, sender: GroupSender, media_group_id: str
-) -> None:
-    await asyncio.sleep(_DEBOUNCE_S)  # let the album's separate messages arrive
-    album = _ALBUMS.pop(media_group_id, None)
-    if album is None or not album.files:
-        return
-    files = album.files
-    async with _lock(album.send_id):
-        if len(files) > 1:
-            force_uz()
-            await sender.send_message(
-                album.group_id,
-                message_thread_id=album.thread_id,
-                text=BoardTemplates.batch_ack(len(files)),
-                parse_mode=None,
+        force_uz()
+        # 1. Anchor EVERY file first — the pack is fully arrived, so the replies
+        # attach cleanly under their files with nothing wedged between.
+        staged: list[tuple[_PendingFile, int | None, int]] = []
+        for pending in burst.files:
+            seq = _next_seq(send_id)
+            staged.append(
+                (pending, await _post_anchor(sender, burst, pending, seq), seq)
             )
-            logger.info(
-                "lab_intake_batch_ack", send_id=album.send_id, count=len(files)
-            )
-        for i, pending in enumerate(files):
+        # 2. Then process strictly in arrival order, one at a time.
+        for pending, anchor_id, seq in staged:
             await intake.intake_file(
-                send_id=album.send_id,
+                send_id=send_id,
                 file_id=pending.file_id,
                 file_kind=pending.file_kind,
                 mime=pending.mime,
-                group_id=album.group_id,
-                thread_id=album.thread_id,
+                group_id=burst.group_id,
+                thread_id=burst.thread_id,
                 operator_id=pending.operator_id,
+                reply_message_id=anchor_id,
                 source_message_id=pending.source_message_id,
-                seq=i,
+                seq=seq,
             )
 
 
+async def _post_anchor(
+    sender: GroupSender, burst: _Burst, pending: _PendingFile, seq: int
+) -> int | None:
+    """Birth the file's single dynamic reply (a ⏳ waiting frame) — the intake
+    ladder then edits it in place through 👀 to the verdict. A failed post
+    degrades to None: intake_file self-heals by posting its own reply."""
+    try:
+        msg = await sender.send_message(
+            burst.group_id,
+            message_thread_id=burst.thread_id,
+            text=BoardTemplates.ladder_stage("waiting", seq=seq),
+            parse_mode=None,
+            reply_parameters=ReplyParameters(
+                message_id=pending.source_message_id,
+                allow_sending_without_reply=True,
+            ),
+        )
+        return int(msg.message_id)
+    except (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError) as exc:
+        logger.warning("lab_intake_anchor_failed", error=exc.message)
+        return None
+
+
 async def drain_pending_batch_intake() -> None:
-    """Await the batcher's dispatch/flush tasks (E2E teardown — testing.md §21)."""
+    """Await the flush tasks (E2E teardown — testing.md §21)."""
     while _BATCH_TASKS:
         await asyncio.gather(*_BATCH_TASKS, return_exceptions=True)

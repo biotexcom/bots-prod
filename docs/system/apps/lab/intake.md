@@ -18,12 +18,18 @@ the queue/retry, and the invariants. English-only; never shipped as a skill.
 5. photo/document/video + ARRIVED → resolve `LabIntakeService` LAZILY from the request
    container (`container.get(...)`, NOT a direct `FromDishka` param — the APP-scoped
    service fails loud on an empty bundle path, so a pre-arrival drop must not trigger
-   its resolution) → `board/intake_batch.submit_file(...)` (fix-2a item 12). The UI
-   answers instantly. The batcher (`intake_batch.py`) serializes intake per `send_id`
-   via an `asyncio.Lock` (arrival order) and coalesces a Telegram album
-   (`media_group_id`) behind ONE leading `batch_ack(n)` message; a lone drop is
-   dispatched immediately with a rotating ack `seq`. Dispatch runs as supervised f&f
-   tasks (`_BATCH_TASKS`, drained in the E2E harness).
+   its resolution) → `board/intake_batch.submit_file(...)` (fix-2a item 12, owner
+   2026-07-08). The handler answers instantly; the burst collector
+   (`intake_batch.py`) buffers the send's drops until the pack is complete (quiet
+   window `_QUIET_WINDOW_S`=1.5 s, restarted on every arrival — Telegram sends no
+   "pack finished" signal; albums and ungrouped runs alike), then under the
+   per-send `asyncio.Lock` posts ONE ⏳ anchor reply under EACH file (arrival
+   order — nothing wedges between the pack's files) and processes them strictly
+   sequentially, passing each anchor as `reply_message_id` + a rotating `seq`.
+   Each file carries exactly ONE dynamic reply (its ladder) and nothing else — no
+   batch header, no «received» frame. A failed anchor post degrades to None
+   (intake self-heals by posting its own). Flushes run as supervised f&f tasks
+   (`_BATCH_TASKS`, drained in the E2E harness).
 
 ## 2. AI / code / vision split (reuse §5 determinism)
 
@@ -69,10 +75,12 @@ leaves a claimable row and edits the operator-visible ladder. The order:
    status="processing")` — only Postgres can fail before it. Born `processing`, due
    at the crash deadline; a clean run marks it done long before then. One row per
    file, ever. `lab_intake_journaled` logs `queue_id`. (`JOURNAL_GRACE_S` retired.)
-2. **📥 immediately** — `_ensure_reply(text=ladder_stage("received"),
-   reply_to=source_message_id)`: posts the ladder reply ANCHORED on the file message
-   (via `ReplyParameters`) BEFORE the download, so there is no first-feedback
-   silence. `set_queue_reply(queue_id, reply_id)` fills the anchor.
+2. **The ladder anchor** — the burst collector normally PRE-POSTED it under the
+   file (born as a ⏳ waiting frame — no «received» stage, owner 2026-07-08);
+   `_ensure_reply` reuses an existing reply UNTOUCHED and only births a fresh one
+   (⏳, ANCHORED on the file message via `ReplyParameters`, BEFORE the download —
+   never silence) when none exists: a failed anchor post, or a poller retry whose
+   reply was lost. `set_queue_reply(queue_id, reply_id)` fills the anchor.
 3. **Download inside a stamina mini-retry** (`on=TelegramNetworkError, attempts=3,
    timeout=10 s`): `_download` splits the video (absolute on-disk `file_path` from
    the local Bot API server — empty path → `VideoExtractError`) vs photo/PDF
@@ -224,15 +232,16 @@ isolation (one row's failure never aborts the batch). Registered as
 
 ## 8. Signalling
 
-Per-file reply ladder (one reply per file, anchored ON the file message, edited in
-place via `BoardTemplates.ladder_stage(stage, seq=…)`): `📥 received` (posted BEFORE
-the download, fix-2 §4.11А) → `⏳ waiting` (painted only when the operator pool is
-contended) → `👀 reading` (vision reads the file) → `🧾 crosscheck` → final
-`file_reply(verdict, seen_description)` (a fixed code status line + the operator's UZ
-"what I saw"). Each stage draws from a small bilingual **rotating pool**
-(`_LADDER_POOLS`) picked by the file's arrival `seq` (fix-2a item 11) so a burst reads
-a little differently each line; a lone file → `seq 0`. A download failure / dead-letter
-edits this SAME reply (`edit_reply`).
+Per-file reply ladder (ONE reply per file — the ⏳ anchor the burst collector posts
+under the file once the pack settles — edited in place via
+`BoardTemplates.ladder_stage(stage, seq=…)`): `⏳ waiting` (the birth frame; also
+repainted when the operator pool is contended) → `👀 reading` (vision reads the
+file) → `🧾 crosscheck` → final `file_reply(verdict, seen_description)` (a fixed
+code status line + the operator's UZ "what I saw"). The `received` stage is GONE
+(owner 2026-07-08). Each stage draws from a small bilingual **rotating pool**
+(`_LADDER_POOLS`) picked by the file's arrival `seq` (fix-2a item 11) so a pack
+reads a little differently each line; a lone file → `seq 0`. A download failure /
+dead-letter edits this SAME reply (`edit_reply`).
 Aggregate = the ONE unified checklist card (`card_caption`), IDENTICAL on the board and
 pinned in the girl's topic (fix-2 §4.11); its state line via `header_caption`:
 `⏳ Проверяю/Tekshiraman N/M` → `🟡 Собираю/Yig'yapman N/M` → `🟢 Собрано/Yig'ildi M/M`.

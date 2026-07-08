@@ -672,16 +672,22 @@ extraction §6 names).
   (rename General + post/pin the header, once per lab group, failure-isolated so it never breaks
   startup). `GENERAL_THREAD_ID = 1` lives in `libs/topics/topic_service.py`. The eager-topic
   behaviour change (§4.6) forced 4 scenario-test rewrites (already noted at T6); the board→General
-  move added an item-13 E2E (`test_board_lives_in_general`).
-- **T8 per-file received-ack suppression DESCOPED (owner-review flag).** The design §4.12 phrasing
-  «ONE ack … then the per-file verdicts» implies suppressing each album member's own «📥 received»
-  ack. Fully collapsing it needs surgery on the critical, heavily-tested intake reply lifecycle
-  (reply_id None across the download-failure / poller-requeue / verdict paths) — real regression
-  risk for a cosmetic gain. Shipped the CORE instead: a per-send `asyncio.Lock` (arrival order,
-  kills the racing bug) + an album `batch_ack(n)` leading message + ordered dispatch. This meets
-  the success criterion («processed in arrival order behind ONE batch ack»); per-file acks are now
-  ordered + lively (T7). Residual: an album still shows N per-file acks under the batch ack (not
-  collapsed to N verdicts). Flagged for the owner — a follow-up can add the suppression if wanted.
+  move added an item-13 E2E (`test_board_lives_in_general`). The C9 chain is ALSO proven end-to-end
+  (owner ask, Execute follow-up): `test_general_text_enters_dialog_engine` drives a real operator
+  TEXT on thread 1 through the live dispatcher (guard passes → board router ignores → general
+  dialog keys `-lab_id`); the scenario container mocks `LabDialogProcessManager` (testing.md §25).
+- **T8 REWORKED to the owner's actual intent (owner decision 2026-07-08, Execute follow-up).**
+  The initially-shipped shape (per-send lock + album `batch_ack(n)` header + per-file «📥 received»
+  frames) misread the owner: he wants ONE dynamic reply per file and NOTHING else, with replies
+  attaching only after the pack finished arriving (an instant reply wedges between the still-arriving
+  files of an ungrouped run). Final shape: `intake_batch.py` is a BURST COLLECTOR — a quiet window
+  (`_QUIET_WINDOW_S`=1.5 s, restarted per arrival, albums and ungrouped runs alike) detects pack
+  completeness; on flush, under the per-send lock, ONE ⏳ anchor reply is posted under EACH file in
+  arrival order, then the files process strictly sequentially with those anchors
+  (`reply_message_id`). The `batch_ack` header and the «received» ladder stage are DELETED;
+  `_ensure_reply` reuses an existing anchor UNTOUCHED (posts a fresh ⏳ one only as fallback).
+  Trade-off accepted by the owner: a lone file's first ack appears one quiet-window (~1.5 s) later.
+  The earlier «received-ack suppression descoped» residual is VOID.
 
 ## Self-verify (gate — Plan)
 

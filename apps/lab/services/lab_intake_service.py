@@ -325,7 +325,7 @@ class LabIntakeService:
         queue_row_id: int | None = None,
         seq: int = 0,
     ) -> bool:
-        """Journal-first-of-all → 📥 reply → download → capture → operator run →
+        """Journal-first-of-all → ⏳ anchor reply → download → capture → operator run →
         verdict edit → card sync → completeness check. Returns True when the file
         needs no retry (slotted or a terminal rejection — a `FileTrail` entry
         exists) and False when it was parked. NEVER raises into the supervising
@@ -359,13 +359,16 @@ class LabIntakeService:
                         status="processing",
                     )
                     logger.info("lab_intake_journaled", queue_id=queue_id)
-                # 2. 📥 IMMEDIATELY — anchored on the file message so the ladder sits
-                # under it. Posts BEFORE the download (no first-feedback silence).
+                # 2. The ladder anchor — the burst collector normally pre-posted
+                # it under the file (owner 2026-07-08: born ⏳, no «received»
+                # frame), so an existing reply is reused UNTOUCHED. Fallback (a
+                # failed anchor post, or a poller retry whose reply was lost):
+                # birth it here, BEFORE the download — never silence.
                 reply_id = await self._ensure_reply(
                     group_id,
                     thread_id,
                     reply_id,
-                    text=BoardTemplates.ladder_stage("received", seq=seq),
+                    text=BoardTemplates.ladder_stage("waiting", seq=seq),
                     reply_to=source_message_id,
                 )
                 # Persist the ladder reply id against whichever row owns it — the
@@ -688,8 +691,11 @@ class LabIntakeService:
         text: str,
         reply_to: int | None = None,
     ) -> int:
+        """Return the file's ladder anchor: an EXISTING reply (pre-posted by the
+        burst collector, or persisted on the queue row) is reused UNTOUCHED — its
+        current frame (⏳ / queued line) stands until the next real stage edit.
+        Only when none exists is a fresh one posted, anchored on the file."""
         if reply_id is not None:
-            await self._edit(group_id, reply_id, text)
             return reply_id
         reply_parameters = (
             ReplyParameters(message_id=reply_to, allow_sending_without_reply=True)

@@ -1,6 +1,5 @@
 """Board callback handlers — integration via MockTelegramBot (supergroup)."""
 
-import asyncio
 from collections.abc import AsyncIterator, Callable
 from unittest.mock import AsyncMock
 
@@ -18,6 +17,7 @@ from dishka.integrations.aiogram import (
 )
 
 from apps.lab.config import LabConfig
+from apps.lab.features.board import intake_batch
 from apps.lab.features.board.handlers import create_board_router
 from apps.lab.features.board.render import card_keyboard
 from apps.lab.models.enums import LabProgram, LabSendStatus
@@ -34,6 +34,20 @@ from tests.mock_server import MockTelegramBot
 OPERATOR = 555
 GROUP_ID = -1001234567890
 BOARD_TOPIC_ID = 2
+
+
+@pytest.fixture(autouse=True)
+def _fast_intake_collector(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The burst collector's quiet window must not real-sleep in tests; its
+    # module-level state is process-local — reset per test.
+    monkeypatch.setattr(intake_batch, "_QUIET_WINDOW_S", 0)
+    for store in (
+        intake_batch._BURSTS,
+        intake_batch._SEND_LOCKS,
+        intake_batch._SEND_SEQ,
+        intake_batch._BATCH_TASKS,
+    ):
+        store.clear()
 
 
 class MockHolder:
@@ -318,7 +332,7 @@ async def test_file_in_arrived_topic_routes_to_intake(
         message_thread_id=99,
     ) as bot:
         await bot.send_photo("some-file")
-        await asyncio.sleep(0)  # let the fire-and-forget intake task run
+        await intake_batch.drain_pending_batch_intake()  # flush the burst collector
     holder.intake.intake_file.assert_called_once()
     assert holder.intake.intake_file.call_args.kwargs["send_id"] == 5
     assert holder.intake.intake_file.call_args.kwargs["mime"] == "image/jpeg"
@@ -338,7 +352,7 @@ async def test_video_in_arrived_topic_routes_to_intake(
         message_thread_id=99,
     ) as bot:
         await bot.send_video("vid-file")
-        await asyncio.sleep(0)  # let the fire-and-forget intake task run
+        await intake_batch.drain_pending_batch_intake()  # flush the burst collector
     holder.intake.intake_file.assert_called_once()
     assert holder.intake.intake_file.call_args.kwargs["file_kind"] == "video"
     assert holder.intake.intake_file.call_args.kwargs["mime"] == "video/mp4"
@@ -358,7 +372,7 @@ async def test_video_no_longer_refused(
         message_thread_id=99,
     ) as bot:
         await bot.send_video("vid-file")
-        await asyncio.sleep(0)
+        await intake_batch.drain_pending_batch_intake()
         last = bot.get_last_bot_message()
         # the old "🎞 Video not accepted" refusal must NOT appear
         assert "hozircha qabul qilinmaydi" not in ((last and last.text) or "")

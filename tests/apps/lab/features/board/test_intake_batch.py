@@ -1,15 +1,17 @@
-"""Per-send intake batching + serialization (item 12, fix-2a §4.12)."""
+"""Per-send burst collector (item 12, fix-2a §4.12; reworked per owner decision
+2026-07-08): wait out the pack (quiet window) → ONE anchor reply under EACH
+file → process strictly in arrival order. No batch header, no «received»."""
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import Iterator
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from aiogram.exceptions import TelegramBadRequest
 
 from apps.lab.features.board import intake_batch
-from apps.lab.features.board.render import force_uz
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.services.lab_intake_service import LabIntakeService
 from libs.core.i18n import _lang_var
@@ -20,17 +22,30 @@ THREAD_ID = 9
 
 
 @pytest.fixture(autouse=True)
-def _reset_batcher_state() -> Iterator[None]:
-    # Module-level batcher state is process-local — reset between tests.
-    intake_batch._SEND_LOCKS.clear()
-    intake_batch._SEND_SEQ.clear()
-    intake_batch._ALBUMS.clear()
-    intake_batch._BATCH_TASKS.clear()
+def _fast_quiet_window(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    # Collector state is process-local — reset between tests; no real sleeps.
+    monkeypatch.setattr(intake_batch, "_QUIET_WINDOW_S", 0)
+    for store in (
+        intake_batch._SEND_LOCKS,
+        intake_batch._SEND_SEQ,
+        intake_batch._BURSTS,
+        intake_batch._BATCH_TASKS,
+    ):
+        store.clear()
     yield
-    intake_batch._SEND_LOCKS.clear()
-    intake_batch._SEND_SEQ.clear()
-    intake_batch._ALBUMS.clear()
-    intake_batch._BATCH_TASKS.clear()
+    for store in (
+        intake_batch._SEND_LOCKS,
+        intake_batch._SEND_SEQ,
+        intake_batch._BURSTS,
+        intake_batch._BATCH_TASKS,
+    ):
+        store.clear()
+
+
+def _sender(*message_ids: int) -> AsyncMock:
+    sender = AsyncMock(spec=GroupSender)
+    sender.send_message.side_effect = [MagicMock(message_id=m) for m in message_ids]
+    return sender
 
 
 def _submit(
@@ -39,7 +54,7 @@ def _submit(
     *,
     send_id: int = 5,
     file_id: str,
-    media_group_id: str | None,
+    source_message_id: int = 100,
 ) -> None:
     intake_batch.submit_file(
         intake,
@@ -50,66 +65,88 @@ def _submit(
         file_id=file_id,
         file_kind="photo",
         mime="image/jpeg",
-        source_message_id=100,
+        source_message_id=source_message_id,
         operator_id=1,
-        media_group_id=media_group_id,
     )
 
 
-async def test_album_coalesces_to_one_ack(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(intake_batch, "_DEBOUNCE_S", 0)
+async def test_burst_anchors_every_file_then_processes_in_order() -> None:
+    # A pack (grouped or not — both arrive as separate messages) is answered only
+    # AFTER the quiet window: one ⏳ anchor reply under EACH file, in arrival
+    # order, then the files process strictly sequentially with those anchors.
     intake = AsyncMock(spec=LabIntakeService)
-    sender = AsyncMock(spec=GroupSender)
+    sender = _sender(201, 202, 203)
 
-    for fid in ("f1", "f2", "f3"):
-        _submit(intake, sender, file_id=fid, media_group_id="g1")
+    for i, fid in enumerate(("f1", "f2", "f3")):
+        _submit(intake, sender, file_id=fid, source_message_id=101 + i)
     await intake_batch.drain_pending_batch_intake()
 
-    # ONE batch ack for the whole album
-    sender.send_message.assert_awaited_once()
-    force_uz()
-    assert sender.send_message.await_args.kwargs["text"] == BoardTemplates.batch_ack(3)
-    # three intakes dispatched in arrival order, seq 0/1/2
-    seqs = [c.kwargs["seq"] for c in intake.intake_file.await_args_list]
-    files = [c.kwargs["file_id"] for c in intake.intake_file.await_args_list]
-    assert seqs == [0, 1, 2]
-    assert files == ["f1", "f2", "f3"]
+    # anchors: one reply per file, anchored on ITS message, in order — no header
+    anchor_calls = sender.send_message.await_args_list
+    assert [c.kwargs["reply_parameters"].message_id for c in anchor_calls] == [
+        101,
+        102,
+        103,
+    ]
+    _lang_var.set("uz")
+    for c in anchor_calls:
+        assert c.kwargs["text"][0] in "⏳🕐"  # waiting-family frame, never «received»
+    # processing: sequential, arrival order, each with ITS anchor + rotating seq
+    runs = intake.intake_file.await_args_list
+    assert [c.kwargs["file_id"] for c in runs] == ["f1", "f2", "f3"]
+    assert [c.kwargs["reply_message_id"] for c in runs] == [201, 202, 203]
+    assert [c.kwargs["seq"] for c in runs] == [0, 1, 2]
 
 
-async def test_single_file_no_batch_ack() -> None:
+async def test_single_file_is_a_burst_of_one() -> None:
     intake = AsyncMock(spec=LabIntakeService)
-    sender = AsyncMock(spec=GroupSender)
+    sender = _sender(201)
 
-    _submit(intake, sender, file_id="f1", media_group_id=None)
+    _submit(intake, sender, file_id="f1")
     await intake_batch.drain_pending_batch_intake()
 
-    sender.send_message.assert_not_awaited()  # no batch ack for a lone file
+    sender.send_message.assert_awaited_once()  # its anchor — nothing else
     intake.intake_file.assert_awaited_once()
-    assert intake.intake_file.await_args.kwargs["seq"] == 0
+    assert intake.intake_file.await_args.kwargs["reply_message_id"] == 201
 
 
-async def test_per_send_lock_serializes() -> None:
-    # Two concurrent drops for the same send must not interleave the read+reply —
-    # the per-send lock holds each intake to completion before the next starts.
-    order: list[tuple[str, int]] = []
+async def test_anchor_failure_degrades_to_none() -> None:
+    # A failed anchor post never loses the file — intake_file gets None and
+    # self-heals by posting its own reply.
+    intake = AsyncMock(spec=LabIntakeService)
+    sender = AsyncMock(spec=GroupSender)
+    sender.send_message.side_effect = TelegramBadRequest(
+        method=MagicMock(), message="thread closed"
+    )
+
+    _submit(intake, sender, file_id="f1")
+    await intake_batch.drain_pending_batch_intake()
+
+    intake.intake_file.assert_awaited_once()
+    assert intake.intake_file.await_args.kwargs["reply_message_id"] is None
+
+
+async def test_files_never_interleave() -> None:
+    # The slow read of file 1 fully completes before file 2 starts (the burst
+    # processes under the per-send lock, one at a time).
+    order: list[tuple[str, str]] = []
 
     async def _rec(**kwargs: object) -> bool:
-        seq = int(kwargs["seq"])  # type: ignore[call-overload]
-        order.append(("start", seq))
+        fid = str(kwargs["file_id"])
+        order.append(("start", fid))
         await asyncio.sleep(0)
-        order.append(("end", seq))
+        order.append(("end", fid))
         return True
 
     intake = AsyncMock(spec=LabIntakeService)
     intake.intake_file.side_effect = _rec
-    sender = AsyncMock(spec=GroupSender)
+    sender = _sender(201, 202)
 
-    _submit(intake, sender, file_id="f1", media_group_id=None)
-    _submit(intake, sender, file_id="f2", media_group_id=None)
+    _submit(intake, sender, file_id="f1")
+    _submit(intake, sender, file_id="f2")
     await intake_batch.drain_pending_batch_intake()
 
-    # serial, not interleaved (an unlocked run would give start0,start1,end0,end1)
-    assert order == [("start", 0), ("end", 0), ("start", 1), ("end", 1)]
+    assert order == [("start", "f1"), ("end", "f1"), ("start", "f2"), ("end", "f2")]
 
 
 def test_lock_dict_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -123,12 +160,13 @@ def test_lock_dict_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
     assert len(intake_batch._SEND_SEQ) <= 4
 
 
-def test_batch_ack_uz_branch() -> None:
-    _lang_var.set("uz")
-    assert BoardTemplates.batch_ack(3) == (
-        "📥 Fayllarni (3) qabul qilyapman, navbat bilan ko'raman…"
-    )
+def test_no_received_wording_anywhere() -> None:
+    # Owner 2026-07-08: the «📥 Получил» frame is gone — the ladder pools carry
+    # only waiting / reading / crosscheck.
+    assert "received" not in intake_batch.__dict__.get("_LADDER_POOLS", {})
+    from apps.lab.features.board.templates import _LADDER_POOLS
+
+    assert set(_LADDER_POOLS) == {"waiting", "reading", "crosscheck"}
     _lang_var.set("ru")
-    assert BoardTemplates.batch_ack(3) == (
-        "📥 Принимаю файлы (3), обрабатываю по очереди…"
-    )
+    with pytest.raises(KeyError):
+        BoardTemplates.ladder_stage("received")  # type: ignore[arg-type]

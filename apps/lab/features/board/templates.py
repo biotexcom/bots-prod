@@ -104,24 +104,17 @@ class BoardTemplates:
     # ---- intake: per-file reply ladder (fix-2 §4.11A, item 11) ----------
     @staticmethod
     def ladder_stage(
-        stage: Literal["received", "waiting", "reading", "crosscheck"],
+        stage: Literal["waiting", "reading", "crosscheck"],
         *,
         seq: int = 0,
     ) -> str:
         # Lively per-stage acks (item 11): each stage carries a small bilingual pool,
         # picked deterministically by the file's arrival index within the send (no
         # RNG — «каждый раз чуть иначе»). A single file → seq 0 → the first entry.
+        # The «received» stage is GONE (owner 2026-07-08) — a file's reply is born
+        # as the ⏳ waiting anchor and lives straight to 👀 → verdict.
         pool = _LADDER_POOLS[stage]
         return pool[seq % len(pool)]()
-
-    @staticmethod
-    def batch_ack(n: int) -> str:
-        # item 12: ONE leading ack for a burst/album — the files then process in
-        # arrival order behind it.
-        return _t(
-            ru=f"📥 Принимаю файлы ({n}), обрабатываю по очереди…",
-            uz=f"📥 Fayllarni ({n}) qabul qilyapman, navbat bilan ko'raman…",
-        )
 
     @staticmethod
     def download_retrying() -> str:
@@ -190,11 +183,6 @@ class BoardTemplates:
 # rotated by the file's arrival index so a burst reads a little differently each
 # line. Hard-UZ on screen (the RU half only feeds the manager-spec table).
 _LADDER_POOLS: dict[str, tuple[Callable[[], str], ...]] = {
-    "received": (
-        lambda: _t(ru="📥 Получил файл", uz="📥 Faylni oldim"),
-        lambda: _t(ru="📄 Вижу файл", uz="📄 Faylni ko'ryapman"),
-        lambda: _t(ru="📎 Файл у меня", uz="📎 Fayl menda"),
-    ),
     "waiting": (
         lambda: _t(
             ru="⏳ В очереди, скоро обработаю", uz="⏳ Navbatda, tez orada ko'raman"

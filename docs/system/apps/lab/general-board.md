@@ -84,8 +84,8 @@ ANNOUNCED card too now (fix-2a item 6 — eager topic) and has two states (§4.1
 `collected`. The topic-pinned card opens **collapsed** (fix-2a item 5,
 `expanded=False`) and scopes its own toggle (`tshow`/`thide`), never a Mavzu button.
 No dots animation anywhere in the group — the pinned card edits only on events, and
-the per-file reply ladder (📥→⏳→👀→🧾→verdict, lively rotating pools per fix-2a
-item 11) carries in-flight signal.
+the per-file reply ladder (⏳→👀→🧾→verdict, lively rotating pools per fix-2a
+item 11; the pack-aware anchor per item 12) carries in-flight signal.
 
 Confirm flow (writes nothing until commit): `arr`/`nsh` only swap the keyboard row to
 a confirm row; `cxl` restores it; `arr_ok` → `mark_came`, `nsh_ok` → `mark_no_show`.
@@ -181,7 +181,7 @@ operator can never reach it.
 `createForumTopic`, `deleteForumTopic`, `editGeneralForumTopic` (board bootstrap →
 General «Анализы», fix-2a item 13), `editForumTopic`, `pinChatMessage`,
 `editMessageCaption`, `editMessageReplyMarkup`, `sendPhoto`, `sendMessage`
-(jump-link + hints + batch ack). Admin prerequisites (manual, per group,
+(jump-link + hints). Admin prerequisites (manual, per group,
 post-phase): a private supergroup with Topics enabled, the bot promoted admin
 with `can_manage_topics` + `can_restrict_members` + `can_delete_messages`.
 

@@ -55,18 +55,22 @@ def test_ladder_stage_rotates_by_seq() -> None:
     # both reading entries stay on-topic (a reading-family icon)
     for s in range(3):
         assert BoardTemplates.ladder_stage("reading", seq=s)[0] in "🔎👀🧐"
-    # the index wraps modulo the pool size (received pool has 3 entries)
-    assert BoardTemplates.ladder_stage("received", seq=3) == BoardTemplates.ladder_stage(
-        "received", seq=0
+    # the index wraps modulo the pool size (waiting pool has 2 entries)
+    assert BoardTemplates.ladder_stage("waiting", seq=2) == BoardTemplates.ladder_stage(
+        "waiting", seq=0
     )
 
 
 def test_ladder_stage_uz_branch() -> None:
     # hard-UZ on screen (templates.md §11): the pool returns the UZ half.
     _lang_var.set("uz")
-    assert BoardTemplates.ladder_stage("received", seq=0) == "📥 Faylni oldim"
+    assert BoardTemplates.ladder_stage("waiting", seq=0) == (
+        "⏳ Navbatda, tez orada ko'raman"
+    )
     _lang_var.set("ru")
-    assert BoardTemplates.ladder_stage("received", seq=0) == "📥 Получил файл"
+    assert BoardTemplates.ladder_stage("waiting", seq=0) == (
+        "⏳ В очереди, скоро обработаю"
+    )
 
 
 def test_download_and_dead_letter_lines_uz() -> None:

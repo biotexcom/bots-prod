@@ -210,9 +210,11 @@ def create_board_router() -> Router:
             thread_id=thread_id,
         )
         intake = await container.get(LabIntakeService)
-        # item 12: route through the batcher — an album (media_group_id) coalesces
-        # behind ONE batch ack; every drop is serialized per send (arrival order).
-        # The ladder reply anchors on the file message (fix-2 §4.11A).
+        # item 12 (owner 2026-07-08): the burst collector waits out the pack
+        # (quiet window — album or ungrouped run alike), then puts ONE anchor
+        # reply under EACH file and processes them strictly in arrival order.
+        # No batch header, no «received» frame — each anchor is the file's
+        # single dynamic reply (⏳ → 👀 → verdict, fix-2 §4.11A).
         submit_file(
             intake,
             sender,
@@ -224,7 +226,6 @@ def create_board_router() -> Router:
             mime=mime,
             source_message_id=message.message_id,
             operator_id=message.from_user.id,
-            media_group_id=message.media_group_id,
         )
 
     return router
