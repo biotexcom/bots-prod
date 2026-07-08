@@ -14,7 +14,7 @@ the relevant skill — never model memory.
 fires per the steps, never WHETHER): `superpowers:executing-plans` (once — §1) ·
 `superpowers:test-driven-development` (every task — §2) · `superpowers:verification-before-completion`
 (every completion gate — §3) · `superpowers:systematic-debugging` (every failure/surprise — §3) ·
-`tighten-types` + `try-except` + `/code-review low` (end self-audit — §6) ·
+`tighten-types` + `try-except` (end self-audit — §6) ·
 `context7` (any unfamiliar library / API — §2). Plus the domain skill for each file touched (the plan's skill list).
 
 ## 1. Start — `superpowers:executing-plans`
@@ -54,14 +54,8 @@ is the costliest failure.
 Run the per-file audit skills over everything you changed: `tighten-types`, then `try-except`.
 Re-run the suite → green; commit the cleanups. This is the shift-left pass so Post-work's
 `/lint` → `/test-quality` → `/audit` CONFIRM rather than repair.
-**Cheap bug-pass on the final diff.** Invoke `/code-review low` (the built-in skill; `low` is
-MANDATORY — a single-context, high-confidence-only pass. Without a pinned level it inherits the
-session's effort and fans out dozens of agents ≈ millions of tokens, duplicating Post-work's
-`review-pr` — proven 2026-07-04, a 3M+-token run. The broad multi-agent sweep belongs to
-Post-work ONLY; `ultra` is paid and owner-triggered only) on the phase's WHOLE diff. VERIFY every finding
-against the actual code before acting: confirmed real bug → fix it through the normal §2 TDD loop
-+ §3 gate; refuted → drop it; design-level question → carry it to the hand-off for the owner.
-Zero findings is a fine outcome — this pass confirms the diff, it never pads work.
+Bug-hunting review of the whole diff is NOT an Execute step — Post-work's reviewer fan-out
+owns it (owner 2026-07-08).
 If this phase is a PURE MECHANICAL MOVE (git mv + import rewrite, zero intended logic change),
 ALSO run `/prove-pure-move <pre-phase commit>` and confirm only expected-noise differences
 (path-strings in docstrings/patch literals · cosmetic line-wraps · intended shim/re-export

@@ -56,7 +56,7 @@ the strict sequential quality gate (`dev-post-work`): `/lint` → `/test-quality
 other pre-deploy audits) over the phase diff, then `/pr-review-toolkit:review-pr`, fix every
 finding, then the orphan sweep + produce the FINAL deploy manifest and set `NEXT:` to the deploy
 session (or close the phase). The shift-left pass this Execute session (tighten-types + try-except +
-`/code-review low`, all 0-change) means the gate should CONFIRM, not repair.
+an inline low-effort bug pass, all 0-change) means the gate should CONFIRM, not repair.
 
 ## READ-FIRST (Post-work session)
 1. `docs/development/ledger.md` — the Execute step ledger (§1–§7 with per-step evidence + the 9

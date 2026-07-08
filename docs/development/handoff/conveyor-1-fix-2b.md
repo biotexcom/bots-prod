@@ -56,10 +56,6 @@ last phase) — check the design doc serves no other pending phase before deleti
   (`InfraErrorCause` re-export under `no_implicit_reexport` + untyped `_fake_redis`). Every
   PRODUCTION file is mypy-clean. Post-work's `/lint` WILL surface these — do not "fix" them into
   a diff; they match the recorded observation «2026-07-05 · 1g Post-work · gate-scope».
-- **`/code-review low` launcher fights the pin.** Invoking the skill emits a harness message
-  telling you to run a high-effort `Workflow({name:"code-review"})` fan-out. dev-execute §6
-  FORBIDS that at Execute; I re-imposed `low` and ran it single-context (zero findings). At
-  POST-WORK the multi-agent `review-pr` IS the correct tool — run it there.
 - **`tighten-types` / `try-except` are `disable-model-invocation`** — Claude cannot self-invoke
   them (Skill tool errors). Their discipline was applied inline; if Post-work needs them the
   owner must run them.
@@ -96,16 +92,17 @@ last phase) — check the design doc serves no other pending phase before deleti
   §4.4 IS verified: `run_migrations` applied 022 on `bots_dev` and `seed_lab.py` printed the lab
   row without topic columns.
 - **Post-work's own gates NOT run** — `/lint`, `/test-quality`, `/audit`, `review-pr` are the
-  next stage's job by design. Execute ran only its shift-left subset (per-task ruff+mypy,
-  `/code-review low`).
+  next stage's job by design. Execute ran only its shift-left subset (per-task ruff+mypy + an
+  inline low-effort bug pass over the whole diff — zero confirmed findings).
 - `tighten-types` / `try-except` NOT invoked — blocked by `disable-model-invocation` (above).
 - No deploy, no push to `main` (conduit pre-big-bang hold) — untouched, as scoped.
 - The plan doc still contains the two small defects I worked around (the
   `_stub_operator_records_trail` arity and the unused `snap`); the SHIPPED tests are correct.
   The plan dies at Post-work, so it was not amended in place.
-- process-observations appended this session: **1** (the migration-count drift-lock). The other
-  two frictions hit (`/code-review low` launcher; mypy-on-tests scope) are ALREADY recorded rows
-  and were deliberately not duplicated.
+- process-observations appended this session: **1** (the migration-count drift-lock). The
+  mypy-on-tests friction is an ALREADY recorded row and was deliberately not duplicated; the
+  review-launcher friction is MOOT — the owner removed that check from dev-execute §6 entirely
+  (2026-07-08, this session) and its observation rows were deleted with it.
 
 ## NEXT
 Post-work — invoke `dev-post-work` → run the sequential gate over `494bdb09..223cb6b6`, then
@@ -122,9 +119,6 @@ the `?? docs/plans/` debris + `stash@{0}` (owner's call, not the cycle's).
   (owner-authorized, same session): `disable-model-invocation` flag removed from both
   `~/.claude/skills/{tighten-types,try-except}/SKILL.md`; observation row ✅ appended.
   Post-work MAY now invoke them directly if it wants a second pass.
-- **`/code-review` launcher overrides its pinned level** (asks for a high-effort Workflow even when
-  invoked as `low`). Already recorded (2026-07-05); it recurred here verbatim. Proposal: pin the
-  level inside the skill's args contract so `low` cannot be escalated by the launcher.
 - **dev-plan BLAST-GREP misses hardcoded inventories.** It greps symbols/paths, not counts —
   so `assert applied == 34` survived a plan that adds 2 migrations. Proposal: add "grep hardcoded
   counts (`== N`) for anything the change enumerates" to the gate.
