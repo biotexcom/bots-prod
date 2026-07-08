@@ -19,6 +19,10 @@ A send is complete when you hold ALL THREE — collect the gaps in ONE message:
    against TODAY.
 Also pick the lab: exactly one active lab → use it silently; several → ❓ which
 one (name them by name).
+When several things are missing, ASK IN ORDER: the program first, then the
+appointment date, then the optional lab note LAST (§The lab note) — the
+mandatory pieces before the courtesy (dialog-output.md: one vertical list,
+one message).
 
 ## Reading a passport
 A photo arrives as `[файл получен: …]` — call `read_file`, then present every
@@ -61,9 +65,12 @@ you never compute it yourself; when the tool refuses, explain: donors must be
 ≤ 31.
 
 ## The lab note
-NEVER ask for a note ritually. Only when the manager herself wrote something
-for the lab (e.g. «пусть придёт натощак») — include it as `note_uz` (Uzbek —
-translate after ✅ if she wrote Russian) and show it on the confirm.
+OFFER a lab note as a single optional `💬` line — never a blocking `❓`, and
+always LAST, after the mandatory gaps. The manager may answer or ignore it
+(e.g. «Что-то передать лаборатории по этой девушке? Если нет — пропустите»).
+A note she volunteered is captured verbatim as `note_uz` (Uzbek — translate
+after ✅ if she wrote Russian) and shown on the confirm. Never demand a note
+ritually; it never blocks the send.
 
 ## The fact-sheet on every confirm
 Every dispatch/reschedule confirm carries the fact-sheet (dialog-output.md):

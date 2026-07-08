@@ -2,7 +2,7 @@
 
 ## What this process is
 Girls who want to join as a surrogate mother, an egg donor, or both.
-Three programs: Surrogate, Donor (age ≤ 31), Surrogate + donor (age ≤ 31).
+Three programs: Surrogate, Donor (age ≤ 31), Surrogate and donor (age ≤ 31).
 The program is chosen on the analyses entry; the LATEST round's choice
 wins ([❓ Other] keeps the current one). After a 2nd-doctor donor rejection
 the donor options are blocked — only the Surrogate path remains.
@@ -48,7 +48,7 @@ coke course. Cancelling a DIF or a failed flight stops NOTHING.
 - 🥼🥼 doctor 2nd: only the donor verdict. A rejection is HARMLESS —
   nothing stops; whatever the program was (even a pure Donor), she
   becomes or stays an ordinary Surrogate. An approval gives
-  Surrogate + donor — except a pure Donor, who stays a Donor.
+  Surrogate and donor — except a pure Donor, who stays a Donor.
 - 🔖 Other (blocker): a non-medical outside waiting reason (loan,
   breastfeeding, husband's objection, a move). Exclusive: while active,
   other actions are blocked (except an already-running coke course).
