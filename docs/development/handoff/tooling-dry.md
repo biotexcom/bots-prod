@@ -82,6 +82,19 @@ test, run command, expected output, DoD, rollback — follow verbatim; TDD per `
 - Canary rule-test may confuse `ast-grep test` (files-scoped rule) — C10 fallback: delete
   the test file, the output-grep in check.sh is the real canary check; note in hand-off.
 - Working tree must stay phase-clean: commit per task, scope `dry`; NO push/deploy.
+- **Parallel branch `fix-3` is live** (worktree `/root/clinic-bot-fix-3`, conveyor-1-fix-3
+  Execute in progress). Its diff heavily edits `apps/potential/mcp_producer_tools.py`
+  (also in our T4 file-length allowlist) + `apps/lab/services/board_service.py` +
+  `libs/topics/topic_service.py` + docs (ledger/backlog). It does NOT touch
+  `send_service.py` (T6 conflict-free). Expected merge friction: T3's `--add-noqa`
+  comments on def-lines fix-3 also edits, and the docs files both phases overwrite.
+  Merge protocol (if dry-1 runs on its own branch — owner decision pending at Plan-end):
+  fix-3 merges into master FIRST; the dry branch merges LAST with one «merge-settling»
+  commit — rerun `ruff check apps libs --select C901,PLR0912,PLR0913,PLR0915 --add-noqa`
+  for violations fix-3 introduced, then REGENERATE both baselines (delete +
+  `--snapshot` = the design's sanctioned rebaseline event, diff-visible, owner reviews
+  the merge) + `check.sh` green + full `pytest tests/` green before the merge commit
+  closes.
 
 ## NOT DONE / residual
 - Nothing of the mechanism is built yet — all 12 tasks are Execute's work (this session
@@ -97,10 +110,11 @@ test, run command, expected output, DoD, rollback — follow verbatim; TDD per `
   was resolved as plan Clarify C2, a design-doc nit, not a rule/skill defect).
 
 ## ⚠️ Owner — proposals
-- **T12 seeds the backlog `### dry` section** with the ⬇️ demote candidate
-  `libs.telegram.group_sender` (11 consumers, all `apps.lab`; month clock starts at the
-  Execute date; move via `/prove-pure-move`) — per design §4.9 this row is listed here
-  for your VETO before/при Post-work; nothing else pending.
+- **group_sender demote: RESOLVED — VETOED by owner 2026-07-08** («он скоро будет …
+  обслуживать проект врача» — a 2nd consuming project is coming, so `libs/` is the
+  correct home per PLACE rule 2). Plan T11/T12 updated: the veto is recorded in the
+  group_sender card's «НЕ для» field; NO `### dry` backlog row; the registry's machine
+  ⬇️ line stays report-only. Nothing pending.
 
 ## NEXT
 Execute — invoke `dev-execute` → implement `docs/development/plans/2026-07-08-tooling-dry.md`

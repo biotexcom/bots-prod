@@ -158,8 +158,11 @@ external tools were probed LIVE on this box this session (ledger below); `tighte
 - **C8 jscpd `fragment` non-empty this session** (design spike saw empty): design's
   mechanism never reads `fragment` — no impact (ledger note above).
 - **C9 backlog `### dry` seed:** design §4.9 says «may create … if the owner-facing
-  hand-off confirms» → T12 creates the section + the group_sender demote row AND lists it
-  in the hand-off «⚠️ Owner — proposals» for veto (month clock starts at the Execute date).
+  hand-off confirms» → the owner VETOED the only candidate (2026-07-08: group_sender gets
+  a 2nd consuming project — врач/conduit — soon; correct home is `libs/`). T12 therefore
+  seeds NOTHING; the section is created when the first REAL candidate lands (design §4.9);
+  the veto is recorded in the group_sender card's «НЕ для» field (T11) so no future
+  session re-proposes the demote.
 - **C10 canary rule-test:** rule-tests exercise the matcher (not `files:` scoping) — T2
   ships a canary rule-test; if `ast-grep test` chokes on it at Execute, DELETE the test
   file (the real canary check is the output-grep in check.sh) and note in hand-off.
@@ -172,7 +175,7 @@ external tools were probed LIVE on this box this session (ledger below); `tighte
 
 T1 skeleton → T2 ast-grep infra → T3 ruff wave → T4 size ratchets → T5 mypy deprecated
 [P with T6] → T6 pilot rules + migration → T7 jscpd gate → T8 baseline snapshot →
-T9 registry → T10 check.sh → T11 dry skill → T12 backlog seed + final green.
+T9 registry → T10 check.sh → T11 dry skill → T12 final green sweep (no backlog seed — C9).
 Only T5 is truly independent (may run any time after T1); everything else is ordered by
 data/file dependencies (design §4.11 adoption sequence, C2-adjusted).
 
@@ -1287,8 +1290,11 @@ def test_three_pilot_cards_present() -> None:
   `apps.lab.services.board_service` (card documents `post_topic_anchor` (line ~158) as
   THE reuse surface — a method never gets its own card key; consumers:
   `apps.lab.providers.lab`, `apps.lab.services.send_service`);
-  `libs.telegram.group_sender` (rate-limited group send/edit with dedupe; the live ⬇️
-  demote candidate — 11 consumers all `apps.lab`, tracked by the registry).
+  `libs.telegram.group_sender` (rate-limited group send/edit with dedupe; its «НЕ для»
+  field MUST record: **demote VETOED — owner 2026-07-08: the doctor project (врач,
+  conduit) becomes its 2nd consuming project soon, so `libs/` is the correct home per
+  PLACE rule 2; the registry's machine ⬇️ candidate line for this module is expected and
+  stays report-only — do NOT file a `### dry` backlog row for it**).
 - [ ] **Step 3: shrink the allowlist** — remove `libs.telegram.group_sender` from
   `MISSING_CARD_ALLOWLIST` in `tooling/dry/registry/config.py` (lock-2 final state:
   «113 of the 114»); regen: `uv run python -m tooling.dry.registry.build_registry` —
@@ -1305,32 +1311,28 @@ def test_three_pilot_cards_present() -> None:
 §5.6 fallback: skip T11, finish the rest, hand-off note; rollback = delete skill dir +
 restore allowlist line.
 
-### Task 12: Backlog `### dry` seed + final green sweep
+### Task 12: Final green sweep (no backlog seed — owner veto, C9)
 
-**Files:**
-- Modify: `docs/development/backlog.md` (new `### dry (машинные кандидаты)` section)
+**Files:** none created/modified (verification-only; commit only if the sweep shifted
+generated artifacts).
 
-- [ ] **Step 1: add the section** — sibling of `### infra`, per design §4.9 row format:
-
-```markdown
-### dry (машинные кандидаты)
-
-| кандидат | источник · добавлено | файлы |
-|---|---|---|
-| ⬇️ Спустить `libs.telegram.group_sender` в `apps/lab` (через `/prove-pure-move`) — все 11 потребителей в одном проекте | registry demote · добавлено <EXECUTE-DATE> | `libs/telegram/group_sender.py` |
-```
-
-  (`<EXECUTE-DATE>` = the Execute session's real date, YYYY-MM-DD — the do-or-drop month
-  clock starts here; the hand-off's «⚠️ Owner — proposals» lists this row for veto — C9.)
+- [ ] **Step 1: NO `### dry` backlog section is created** — the owner VETOED the only
+  machine candidate (group_sender demote — 2026-07-08, reason in its T11 card «НЕ для»
+  field); per design §4.9 the section appears when the FIRST real candidate lands, at
+  some future Post-work. Verify the registry's ⬇️ demote section still lists
+  `libs.telegram.group_sender` (expected, report-only) and that its card carries the
+  veto note (T11).
 - [ ] **Step 2: final full sweep** — `tooling/dry/check.sh` → GREEN;
   `uv run pytest tests/` → full suite green (~15 s; cross-cutting pyproject/lab changes
   justify the full run — testing.md §1); `uv run ruff check apps libs tooling` clean;
   `uv run mypy tooling` clean.
-- [ ] **Step 3:** `git add docs/development/backlog.md && git commit -m "docs(dry): backlog ### dry section — group_sender demote candidate, month clock started (T12)"`
+- [ ] **Step 3:** if check.sh staged regenerated artifacts:
+  `git commit -m "chore(dry): final gate sweep — regenerated artifacts (T12)"`;
+  otherwise nothing to commit — record the sweep evidence in the ledger/hand-off.
 
 **DoD:** phase-complete tree: one command (`tooling/dry/check.sh`) green, full suite
-green, first candidate on the clock. **Risk:** none — docs row; owner veto path via
-hand-off.
+green; no `### dry` section (vetoed candidate documented in the card, not the backlog).
+**Risk:** none — verification-only.
 
 ---
 
@@ -1348,7 +1350,7 @@ hand-off.
 | 8 check.sh entry point | T10 |
 | 9 dry skill (skill-creator → 3 cards → harden) | T11 |
 | 10 part-5 gates | — PHASE dry-2 (explicitly NOT here) |
-| 11 backlog ### dry protocol | T12 |
+| 11 backlog ### dry protocol | protocol documented (README T1 + `dry` skill T11); NO seed row — owner vetoed the only candidate 2026-07-08 (C9); section is born with the first real candidate (design §4.9) |
 | 12 tests for gate.py + build_registry.py | T7 + T9 (+T4/T10 harness locks) |
 
 No orphan requirement; no orphan task. Design §5 grill mitigations are embedded: CWD pin
