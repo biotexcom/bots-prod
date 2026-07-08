@@ -202,10 +202,54 @@ migration genre: OpenAI SDK migration, `Optional[X]`→`X | None`) and coderabbi
     ladder decisions are about modules; per-function counts = ad-hoc ripgrep; (c) consumer count
     (not call intensity) is the CORRECT ladder metric by design — recorded so a future session
     does not "improve" it.
-- **Part 4, лестница**: thresholds — 1 consumer = feature-local; 2–3 in ONE project → `<project>/common/`
-  (rule of three); 2+ projects → `libs/`; external repo consumer → standalone lib (practically
-  never). Demotion mirrors it. Pros/cons per step recorded in part 2. `libs/` evolution = contracts
-  first (import-linter), then small `/prove-pure-move` steps — no big-bang restructure.
+- **Part 4, лестница — AGREED IN FULL (owner 2026-07-08; evidence-backed by web research):**
+  - **Two axes, do not conflate.** SIZE axis (function → class → module → package) grows when code
+    BLOATS — judged by mechanical linter thresholds + review. PLACE axis (feature → `<proj>/common/`
+    → `libs/`) grows with CONSUMERS — computed by the registry (part 3). Independent axes.
+  - **PLACE thresholds are RULES, not owner decisions (owner: «чтобы я решения не принимал»):**
+    (1) 2nd consumer in one project = MAY extract (if same meaning), 3rd = MUST (rule of three —
+    Fowler/Roberts, Refactoring 1999, still mainstream); the registry auto-files the backlog task.
+    (2) 2nd PROJECT needs it = MUST move to `libs/` immediately — no counter, cross-project imports
+    are forbidden by contract, so `libs/` is the only legal path. (3) external-repo consumer →
+    standalone lib: FROZEN (single repo — recorded so nobody "improves" it). (4) DEMOTION (ход
+    вниз): a `libs/` module with single-project consumers for >6 months → auto-filed task to move
+    down into that project's `common/`, via `/prove-pure-move`. Owner only reads hand-offs;
+    intervenes only to veto.
+  - **Wrong-abstraction tripwire (objective, not taste)** — Sandi Metz «The Wrong Abstraction»
+    (sandimetz.com 2016; RailsConf 2014): the documented decay is «new case almost fits → add a
+    parameter + conditional per consumer → thicket». RULE: if merging two similar blocks requires
+    per-consumer params/branches in the shared code — NOT one component, do not merge; record
+    «do not merge with X» in the card once. Cure for an existing wrong abstraction = inline back
+    into callers, delete unused branches (Metz's prescription — grounds the demotion path).
+    Codified successor: Kent C. Dodds AHA («Avoid Hasty Abstractions»).
+  - **Extraction floor (corrected by evidence — no authority gives a human threshold):** the only
+    industry numbers are detector floors — pylint `duplicate-code` min-similarity-lines = 4;
+    SonarQube/PMD CPD = 100 tokens (≈10–15 lines). RULE: below the detector floor do NOT extract
+    (even the radar stays silent); EXCEPTION: a business rule is extracted however short.
+  - **SIZE axis enforced mechanically via ruff (defaults verified docs.astral.sh):** C901
+    max-complexity=10 · PLR0913 max-args=5 (matches the existing handlers.md «max 5 DI deps») ·
+    PLR0915 max-statements=50 · PLR0912 max-branches=12; Google Python Style Guide «~40 lines —
+    think about splitting» stays a REVIEW heuristic (no linter). **Known gap:** ruff has NO
+    file-length rule (pylint C0302 max-module-lines=1000 unimplemented, ruff#970) — if a file cap
+    is wanted it is a small custom drift-lock; decide at Design.
+  - **Per-stage principles (the dry skill's ladder section POINTS to existing skills, never
+    duplicates):** function — SRP, guard clauses, naming; class — SOLID, `__slots__`/frozen,
+    Protocol boundaries; module — one concern, fits-in-head; package — Martin's component
+    principles (Clean Architecture ch.13): CCP «changes together → lives together», CRP «don't
+    force consumers to depend on what they don't use», REP; the CCP↔CRP/REP **tension triangle**
+    (young project → CCP dominates; mature/reused → REP/CRP) is the compass for `libs/` package
+    growth: new libs code joins its existing domain package by CCP; a new package only for a new
+    domain. Boundaries = import-linter contracts; moves = `/prove-pure-move`; NO big-bang libs
+    redesign.
+  - **When improvements STOP (evidence-backed):** improvement is EVENT-driven, never scheduled
+    polishing — Fowler «Opportunistic Refactoring» (ride-along with a change, know when to «call
+    it a day»), Kent Beck «make the change easy, then make the easy change» + «Tidy First?»
+    (timing decided economically), fitness-function framing (Building Evolutionary Architectures)
+    = our drift-locks. Code is DONE when: all locks green + not in ladder candidates + not in the
+    clone radar + under ruff thresholds. Touching it without such a driver is forbidden churn (YAGNI).
+  - **Naming:** PEP 8 (files/functions/vars snake_case · classes PascalCase · constants
+    UPPER_SNAKE — peps.python.org/pep-0008 #naming-conventions) + the project's standing
+    «self-explanatory names» rule. The ladder references, does not restate.
 - **Part 5, гейты**: Design reuse-ladder step; Plan ledger line; Execute same-commit card update.
   ⚠️ all dev-skill edits are owner-governed — this part ships as DIFFS for owner approval.
 - **Part 6, радар**: jscpd v5 config in `tooling/dry/jscpd/`; CI/Post-work run; threshold gates.
