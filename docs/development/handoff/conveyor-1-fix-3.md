@@ -90,6 +90,15 @@ per task; biggest cluster = item 5 (Tasks 9–15). Brain files edited: `2-glossa
 Execute — invoke `dev-execute` → work the plan's 18 tasks → per-task commits + updated
 hand-off.
 
+**⚠️ Owner-authorized branch exception (2026-07-08, overrides the CLAUDE.md «no feature
+branches» rule for THIS phase only):** a live fix-2 verification session is running from
+the main working tree — do NOT touch it. Execute + Post-work run on branch `fix-3`
+inside a git WORKTREE (e.g. `git worktree add ../clinic-bot-fix-3 -b fix-3 master`);
+all phase commits land on that branch. After Post-work completes, `git merge fix-3`
+into `master` (NOT `main` — no deploy). Do not run the pytest suite at the same moment
+as the fix-2 session's runs — both share the :5433 test Postgres and its per-xdist-worker
+databases (`gw0…`), so concurrent runs truncate each other; stagger the suite runs.
+
 ## OUT of scope
 WAITING_* stranded callback; lab-access-mcp; Конвейер-2 doctor surfaces (only the
 `decided_by` schema seam ships); vision/reader routing (fix-2b); prod deploy; the
