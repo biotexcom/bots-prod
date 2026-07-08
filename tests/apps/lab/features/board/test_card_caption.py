@@ -37,7 +37,7 @@ def test_worst_case_caption_fits_budget(make_lab_send: Callable[..., LabSend]) -
     snap = snap.model_copy(
         update={"slots": [s.model_copy(update={"filled": True}) for s in snap.slots]}
     )
-    cap = card_caption(send, snap, expanded=True)
+    cap = card_caption(send, snap, expanded=True, manager=None)
     assert _utf16_len(cap) <= CAPTION_BUDGET
 
 
@@ -54,7 +54,7 @@ def test_overflow_degrades_to_missing_only(
             ]
         }
     )
-    cap = card_caption(send, snap, expanded=True)
+    cap = card_caption(send, snap, expanded=True, manager=None)
     assert _utf16_len(cap) <= CAPTION_BUDGET
     assert "✅" in cap.split("\n\n")[-1].split("\n")[0]  # collected_short line
     assert cap.count("⬜") == sum(1 for s in snap.slots if not s.filled)
@@ -66,4 +66,5 @@ def test_arrived_no_trail_keeps_waiting_wording(
 ) -> None:
     send = make_lab_send(status=LabSendStatus.ARRIVED)
     snap = build_initial_snapshot(send.program, "X")
-    assert "natijani kutyapmiz" in card_caption(send, snap, expanded=False)
+    cap = card_caption(send, snap, expanded=False, manager=None)
+    assert "natijani kutyapmiz" in cap

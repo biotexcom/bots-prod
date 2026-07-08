@@ -56,8 +56,8 @@ async def post_card_photo(
     place: CardPlace,
     expanded: bool,
     jump_url: str | None,
+    manager: str | None,
     has_topic: bool = False,
-    manager: str | None = None,
 ) -> Message:
     """Post the passport photo as a checklist card (caption + keyboard) — the ONE
     place a card is created (board create + topic create/rebuild)."""
@@ -88,8 +88,8 @@ async def edit_card_caption(
     place: CardPlace,
     expanded: bool,
     jump_url: str | None,
+    manager: str | None,
     has_topic: bool = False,
-    manager: str | None = None,
     log_event: str = "lab_board_edit_failed",
 ) -> None:
     """Repaint a live card's caption + keyboard in ONE edit (a markup-less caption

@@ -87,7 +87,7 @@ def card_caption(
     snapshot: LabSnapshot,
     *,
     expanded: bool,
-    manager: str | None = None,
+    manager: str | None,
 ) -> str:
     """The ONE checklist-card caption — board and pinned topic share this render.
 

@@ -279,7 +279,8 @@ def test_card_caption_appends_note_line_when_set(
     # 1c §4.10: the manager's lab note rides the card caption.
     send = make_lab_send(note_uz="och qoringa keling")
     snap = build_initial_snapshot(send.program, None)
-    assert "\U0001f4dd och qoringa keling" in card_caption(send, snap, expanded=False)
+    cap = card_caption(send, snap, expanded=False, manager=None)
+    assert "\U0001f4dd och qoringa keling" in cap
 
 
 def test_card_caption_no_note_line_when_absent(
@@ -287,4 +288,4 @@ def test_card_caption_no_note_line_when_absent(
 ) -> None:
     send = make_lab_send()
     snap = build_initial_snapshot(send.program, None)
-    assert "\U0001f4dd" not in card_caption(send, snap, expanded=False)
+    assert "\U0001f4dd" not in card_caption(send, snap, expanded=False, manager=None)

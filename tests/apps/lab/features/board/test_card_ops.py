@@ -81,11 +81,12 @@ async def test_post_card_photo_builds_card(
         place="board",
         expanded=False,
         jump_url=None,
+        manager=None,
     )
 
     assert msg.message_id == 70
     kwargs = bot.send_photo.await_args.kwargs
-    assert kwargs["caption"] == card_caption(send, snap, expanded=False)
+    assert kwargs["caption"] == card_caption(send, snap, expanded=False, manager=None)
     assert kwargs["reply_markup"] == card_keyboard(
         send, place="board", expanded=False, collected=snap.collected, jump_url=None
     )
