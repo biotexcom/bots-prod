@@ -1,24 +1,62 @@
-# Ledger — tooling-dry · Design (2026-07-08)
+# Ledger — conveyor-1-fix-3 · Plan session · 2026-07-08
 
 ## Step ledger
-- [x] Step 1 (Triage): DONE — NON-TRIVIAL, full chain; concept pre-agreed (seed doc), Design resolves §8 tails.
-- [x] Step 2 (Appetite): DONE — one session/day; spikes timeboxed to minutes each.
-- [x] Step 3 (Discover): DONE — repo read IN FULL: 4 dev-* SKILL.md + dev-hand-off, `require-selfverify.sh` + `dev-ledger-gate.sh` + `settings.json`, `tests/boundary_helpers.py`, `card_ops.py`, `send_service.py:330-390`, `pyproject.toml`, `.dockerignore`, libs inventory (19 pkgs/114 modules), `installed_plugins.json` (skill-creator present). External-dependency checks (authoritative/live): ast-grep 0.44.1 run via `uvx --from ast-grep-cli` · jscpd 5.0.12 run via `npx -y` (Node v22.22.1) · grimp 3.15 via `uv run --with grimp` · Ponytail URL via WebFetch (77.8k★ confirmed) · `/usr/bin/sg` = util-linux, NOT ast-grep. SPIKES (`others/spike-dry/`, all run 2026-07-08): ast-grep — wrong-CWD silent 0-hits/exit 0 reproduced, warning→exit 0 / error→exit 1, gitignore-walker skip, `[Missing]` FN class, `--skip-snapshot-tests` semantics; jscpd — config `path` resolves config-relative (silent 0 files), weak 86 clones/107 ms, `fragment` empty 85/85, `position` = byte offset, pair slices non-identical (60-63/85) → union-find grouping; grimp — 536-module graph in 0.04 s, `group_sender` 11 consumers all apps.lab, file:line details. Owner confirmation of a research plan: N/A — owner's session brief mandates autonomous verify-mode; web research base pre-done at concept (7 agents, seed §5).
-- [x] Step 4 (Define): DONE — design §1 (drivers/success/out-of-scope).
-- [x] Step 5 (Clarify): DONE — every seed-§8 tail enumerated and resolved in design §2 (15-row decision table); owner questions = 0 per the session brief (only LOCKED-breaking findings may escalate; none found).
-- [skip] Step 6 (Brainstorm skill): SKIPPED — the approach is LOCKED by the owner-approved concept; only per-tail 2-option calls remained (weighed in §2 with reasons); `superpowers:brainstorming`'s approval discipline requires owner interaction, excluded by the brief.
-- [skip] Step 7 (Weighted matrix): SKIPPED — no ≥3-option ≥4-criteria decision existed; per-tail choices are 2-option with one dominant criterion (reasons stated in §2).
-- [x] Step 8 (Grill): DONE — design §5: ≥5 failure causes + red-team + inversion + prerequisite feasibility (skill-creator plugin verified installed, fallback stated); pre-mortem SKILL read, its full workflow N/A for a doc-only phase (observation row logged), its fragility catalogue applied → 3 fixes (baseline `schema` field · orphan-card lock · mode into config).
-- [x] Step 9 (Write doc): DONE — `docs/development/plans/2026-07-08-tooling-dry-design.md` (§1–§7, numbered changes 1–12, part-5 diff texts §4.8).
-- [x] Step 10 (Self-review): DONE — design §6 (contradiction/duplication/scope/assumption pass; 2 concept sketches corrected on evidence and marked).
-- [x] Step 11 (Finish): DONE — owner-mandated adversarial refuter run INSTEAD of live owner review (session brief): fresh zero-context agent, blind authorship, evidence-mandatory → 6 findings, ALL fixed inline (§5.12); ledger written; hand-off `docs/development/handoff/tooling-dry.md` created (NEXT: Plan); backlog row synced; committed.
-
----
-
-## Maintenance — orphan deletion (conveyor-1-fix-2b Post-work follow-up, 2026-07-08)
-
-Owner-ordered ("удали оба") after the fix-2b Post-work surfaced both files as backlog-orphans.
-Appended, not overwriting the tooling-dry ledger above — a separate, non-cycle maintenance commit.
-
-- [x] citation-sweep: `2026-07-02-whatsapp-meta-setup-owner-checklist.md` · `2026-06-25-medtrack-conduit-reuse-plan-archive.md` → grepped across `docs/ .claude/ ai/ apps/ libs/ tests/`. **3 live hits found and repointed** (they were NOT dangling orphans): `handoff/whatsapp-intake.md:11` + `:95` (the runbook a PENDING phase names as its go-live prerequisite) and `plans/2026-06-18-lab-system-unified-design.md:23` (cites the archive as its full engineering layout). All three now resolve via `git show 0ccdf97d:<path>`. Zero hits in `.claude/` or `ai/` → no owner-governed citation touched. Both files were git-tracked, so `git log` is a real archive.
-- [x] Same commit also repoints the THIRD stale `libs/logging_config.py` citation (`tests/mock_server/helpers.py:187`) found by a repo-wide grep after `78af6dc4`; the old path now has zero hits outside `.git/.venv/others`.
+- [x] Step 1 (read everything): DONE — read in full: CLAUDE.md + process.md (session
+  context), the fix-3 design doc (500 lines), rules handlers/templates/logging/
+  error-handling/timezone/database/testing (session context), and the touched sources:
+  `mcp_producer_tools.py` (1169 l), `identity_search.py`, `advisor_context.py`,
+  `fold.py`, `card_mode.py`, `card_service.py`, `main_card.py`, `sub_track_b_menu.py`,
+  `handlers/card.py`, `submenu_handler.py`, `passport_repo.py`,
+  `apps/lab/services/board_service.py`, `libs/topics/topic_service.py`,
+  `apps/lab/adapters/lab_link.py`, `mcp_producer_messages.py` (identity/gate sections),
+  brain `8-producer.md` + `2-glossary.md`, `producer_outcome.py` (outcome arms),
+  `effective_program.py`, `libs/models/age.py`, `models/identity.py`, `constants.py`,
+  `card_data.py`, plus the test harnesses (`test_mcp_producer_tools.py` head + all
+  test names, `test_identity_search.py`, `test_board_service.py`, `test_deliver.py`,
+  `test_card_mode.py`, `test_fold.py`, `test_advisor_context.py` outlines,
+  `test_normalizer_brain.py` drift-lock).
+- [x] Step 2 (skill audit): DONE — READ in full: python-idioms, error-handling-patterns,
+  structured-logging, python-testing-strategies, python-layered-architecture,
+  python-design-patterns, telegram-features, postgres-patterns, test-quality.
+  SKIPPED with proof (recorded in the plan §2): async-python-patterns, redis-patterns,
+  fastapi-patterns, python-performance, docker-*, mock-telegram-server.
+- [x] Step 3 (best solution + reuse + External-API ledger): DONE — no new library (all
+  changes ride aiogram/asyncpg/structlog already in the stack; context7 pull not needed
+  — no new dep). Ledger verified per dep: aiogram 3.29.1 — LIVE probe
+  (`TelegramBadRequest.message` attr + `_is_thread_gone` match on the exact server
+  string + installed version ≥ colored-button floor); asyncpg array-`ANY($::text[])` —
+  postgres-patterns (read) + exercised by real-PG tests in the plan; structlog — skill
+  (read); stamina — no new retry surface (all I/O categories already covered by
+  error-handling.md §4). Reuse grepped: `age_from_dob`/`display_age`,
+  `compute_effective_program`/`is_donor_rejected`, `normalize_phone`,
+  `latest_for_contact`, `styled_button`, `open_topic` prior-branch, `mark_topic_swept`,
+  `forget_thread`. Relocation greps: `PASSPORT_FRESH_DAYS`, `_is_thread_gone`,
+  fold/mode `age=` kwarg, `record_identity_pending` — every hit enumerated as a task.
+- [x] Step 4 (design re-review): DONE — two design gaps found and closed as plan tasks
+  (`producer_outcome.py` must drop the IDENTITY_CHECK_PENDING confirm-arm once the tool
+  is un-gated; brain drift-lock needle `record_identity_pending` in
+  `test_normalizer_brain.py`), plus 10 clarifications resolved in the plan's Clarify
+  log (phones element type, `created_at=None` staleness, per-cause 🥼🥼 popup,
+  PROGRAM_SWITCHED only-on-update, fold signature, etc.). Nothing open; the design
+  itself is sound — no return to Design.
+- [x] Step 5 (write the plan): DONE —
+  `docs/development/plans/2026-07-08-conveyor-1-fix-3.md` via
+  superpowers:writing-plans: 18 dependency-ordered TDD tasks, context briefing, norms,
+  clarify log, per-task files/interfaces/failing-tests/run-cmds/DoD/rollback,
+  spec-coverage map with zero orphans.
+- [x] Step 6 (self-verify gates): DONE — all 15 gates PASS; `## Self-verify (gate —
+  Plan)` block appended. RED-FIXTURE probes actually RUN against live code (5 probes:
+  anketa-46→AGE_STOP today · AGE_STOP pair both-primary today · deliver propagates
+  thread-gone with `mark_topic_swept` never awaited · suppression SQL still on the old
+  key with no `pending` column · switch tool has no EventWriter and PROGRAM_SWITCHED
+  absent). PATH-PIN existence sweep run (only `Create:`/`(new)` paths missing);
+  CROSS-REFS grep-audited (Task 1–18 all resolve); test-helper names verified against
+  the actual files (`_ev` l.13, `_find_button` l.76, `_mk_card` l.42, `_builder_for`
+  l.92, `EMPTY_TRACKS`) and corrected in the plan.
+- [x] Step 7 (test scope): DONE — per-task targeted files (fast subset); full
+  `pytest tests/` reserved for Task 18 (cross-cutting: enums + fold + libs/topics).
+- [x] Step 8 (finish): DONE — this ledger; hand-off
+  `docs/development/handoff/conveyor-1-fix-3.md` created with `NEXT: Execute`,
+  including the Design catch-up (the Design session had left the doc uncommitted, no
+  hand-off, stale backlog row — repaired this session, observation row appended);
+  backlog row synced; commits per the hand-off checklist.
