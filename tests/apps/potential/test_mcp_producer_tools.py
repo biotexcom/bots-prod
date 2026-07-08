@@ -1024,34 +1024,35 @@ async def test_search_whitelists_photo_ids(
     assert ctx.signals.photo_file_ids == ["tg-old-passport"]
 
 
-async def test_record_identity_pending_writes_event(
+async def test_record_identity_answer_refuted_writes_event(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    out = await tools["record_identity_pending"].run(
-        {"other_contact_id": 7, "matched_on": ["phone"]},
-        _ctx(container),
+    out = await tools["record_identity_answer"].run(
+        {"other_contact_id": 55, "answer": "refuted", "matched_on": ["passport_no"]},
+        _ctx(container, confirmed=False),  # NOT confirm-gated
     )
-    assert "is_error" not in out, out
+    assert "recorded" in out["content"][0]["text"]
+    kwargs = mocks.events.append.await_args.kwargs
+    assert kwargs["event_type"] == EventType.IDENTITY_REFUTED
+    assert kwargs["payload"] == {"other_contact_id": 55, "matched_on": ["passport_no"]}
+
+
+async def test_record_identity_answer_pending_writes_event(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    await tools["record_identity_answer"].run(
+        {"other_contact_id": 55, "answer": "pending"}, _ctx(container, confirmed=False)
+    )
     kwargs = mocks.events.append.await_args.kwargs
     assert kwargs["event_type"] == EventType.IDENTITY_CHECK_PENDING
-    assert kwargs["payload"] == {"other_contact_id": 7, "matched_on": ["phone"]}
+    assert kwargs["payload"] == {"other_contact_id": 55, "matched_on": []}
 
 
-async def test_record_identity_pending_requires_confirmed(
+async def test_record_identity_answer_bad_answer_refuses(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    out = await tools["record_identity_pending"].run(
-        {"other_contact_id": 7},
-        _ctx(container, confirmed=False),
-    )
-    assert out.get("is_error") is True
-
-
-async def test_record_identity_pending_bad_other_id_refuses(
-    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
-) -> None:
-    out = await tools["record_identity_pending"].run(
-        {"other_contact_id": "семь"}, _ctx(container)
+    out = await tools["record_identity_answer"].run(
+        {"other_contact_id": 55, "answer": "maybe"}, _ctx(container)
     )
     assert out.get("is_error") is True
     mocks.events.append.assert_not_awaited()
@@ -1133,7 +1134,7 @@ _CONTACT_SCOPED_TOOLS = (
     "close_send",
     "mark_messages_seen",
     "search_identity",
-    "record_identity_pending",
+    "record_identity_answer",
 )
 
 

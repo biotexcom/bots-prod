@@ -133,9 +133,11 @@ class ProducerMsg:
     SEARCH_BAD_ARGS = "error: bad arguments — passport_no required"
     NO_MATCHES = "no matches"
 
-    # -- record_identity_pending ---------------------------------------------
+    # -- record_identity_answer ----------------------------------------------
     IDENTITY_IDS_INT = "error: other_contact_id must be an integer"
+    IDENTITY_ANSWER_INVALID = 'error: answer must be "refuted" or "pending"'
     IDENTITY_RECORDED = "identity check recorded — the card shows the waiting line"
+    IDENTITY_REFUTED_RECORDED = "identity answer recorded — not the same person"
 
     # -- gate reasons (fed into `refused: {reason}`) --------------------------
     DONOR_REJECTED_FINAL = "the 2nd doctor rejected her as a donor (medically final)"

@@ -188,12 +188,16 @@ _SEARCH_SCHEMA: dict[str, Any] = {
     "required": ["passport_no"],
 }
 
-_PENDING_SCHEMA: dict[str, Any] = {
+_ANSWER_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
         "other_contact_id": {
             "type": "integer",
-            "description": "the matched card the manager will verify",
+            "description": "the matched card the manager answered about",
+        },
+        "answer": {
+            "enum": ["refuted", "pending"],
+            "description": '"refuted" = «нет, другая»; "pending" = «подожди/уточню»',
         },
         "matched_on": {
             "type": "array",
@@ -201,7 +205,7 @@ _PENDING_SCHEMA: dict[str, Any] = {
             "description": "which keys matched (passport_no / dob / phone)",
         },
     },
-    "required": ["other_contact_id"],
+    "required": ["other_contact_id", "answer"],
 }
 
 
@@ -1005,18 +1009,19 @@ async def _run_search_identity(args: dict[str, Any], ctx: ToolContext) -> ToolRe
     return _text(json.dumps(payload, ensure_ascii=False))
 
 
-async def _run_record_identity_pending(
+async def _run_record_identity_answer(
     args: dict[str, Any], ctx: ToolContext
 ) -> ToolResult:
     logger.info(
-        "producer_tool_record_identity_pending_started",
+        "producer_tool_record_identity_answer_started",
         manager_id=ctx.telegram_id,
         contact_id=ctx.contact_id,
         args=args,
     )
-    if (refusal := _not_confirmed(ctx, "record_identity_pending")) is not None:
-        return refusal
-    if (refusal := _no_contact(ctx, "record_identity_pending")) is not None:
+    # fix-3 §4.3: NOT confirm-gated — the manager's answer in the dialog IS
+    # the fact; the confirm gate is exactly what lost it live (Z1.4). Cf.
+    # mark_messages_seen.
+    if (refusal := _no_contact(ctx, "record_identity_answer")) is not None:
         return refusal
     assert ctx.contact_id is not None  # narrowed by _no_contact
     contact_id = ctx.contact_id
@@ -1024,12 +1029,20 @@ async def _run_record_identity_pending(
         other_contact_id = int(args["other_contact_id"])
     except (KeyError, ValueError, TypeError):
         return _error(ProducerMsg.IDENTITY_IDS_INT)
+    answer = str(args.get("answer"))
+    if answer not in ("refuted", "pending"):
+        return _error(ProducerMsg.IDENTITY_ANSWER_INVALID)
     matched_on = [str(k) for k in args.get("matched_on") or []]
+    event_type = (
+        EventType.IDENTITY_REFUTED
+        if answer == "refuted"
+        else EventType.IDENTITY_CHECK_PENDING
+    )
     async with ctx.container() as req:
         events = await req.get(EventWriter)
         await events.append(
             contact_id=contact_id,
-            event_type=EventType.IDENTITY_CHECK_PENDING,
+            event_type=event_type,
             payload={
                 "other_contact_id": other_contact_id,
                 "matched_on": matched_on,
@@ -1037,12 +1050,17 @@ async def _run_record_identity_pending(
             created_by=ctx.telegram_id,
         )
     logger.info(
-        "producer_tool_record_identity_pending_completed",
+        "producer_tool_record_identity_answer_completed",
         manager_id=ctx.telegram_id,
         contact_id=contact_id,
         other_contact_id=other_contact_id,
+        answer=answer,
     )
-    return _text(ProducerMsg.IDENTITY_RECORDED)
+    return _text(
+        ProducerMsg.IDENTITY_REFUTED_RECORDED
+        if answer == "refuted"
+        else ProducerMsg.IDENTITY_RECORDED
+    )
 
 
 def register() -> None:
@@ -1063,16 +1081,16 @@ def register() -> None:
             surfaces=manager_surface,
         ),
         AssistantTool(
-            name="record_identity_pending",
+            name="record_identity_answer",
             description=(
-                "The manager pressed ✏️ + «подожди» on the same-girl "
-                "confrontation: record that the answer is pending — the card "
-                "shows «⚠️ жду ответа» until the next link_by_passport for "
-                "the same pair answers it."
+                "The manager answered the same-girl confrontation: `refuted` = "
+                "«нет, другая» (recorded immediately — the pair is never "
+                "re-asked), `pending` = «подожди/уточню» (the card shows ⚠️ жду "
+                "ответа). Call the MOMENT she answers — no confirm needed."
             ),
-            input_schema=_PENDING_SCHEMA,
+            input_schema=_ANSWER_SCHEMA,
             roles=frozenset(),
-            run=_run_record_identity_pending,
+            run=_run_record_identity_answer,
             surfaces=manager_surface,
         ),
         AssistantTool(

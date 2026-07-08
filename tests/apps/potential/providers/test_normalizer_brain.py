@@ -131,7 +131,7 @@ def test_producer_rules_carry_1d_contracts() -> None:
         "close_send",
         "deliver_to_topic",
         "mark_messages_seen",
-        "record_identity_pending",
+        "record_identity_answer",
         "[[FACTS:",
         "[[PHOTO:",
         "fact-sheet",

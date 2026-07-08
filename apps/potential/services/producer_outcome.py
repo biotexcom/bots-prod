@@ -72,9 +72,10 @@ class ProducerOutcomeService:
             and e.event_type
             in (
                 EventType.CONTACT_LINK_SUSPECTED,
-                # C15 (1d): close_send / record_identity_pending confirms.
+                # C15 (1d): close_send confirms. identity answers are NOT
+                # confirm-gated (fix-3) — like PARTNER_MESSAGES_SEEN they must
+                # not fake an outcome.
                 EventType.ACTION_CANCELLED,
-                EventType.IDENTITY_CHECK_PENDING,
             )
             for e in evs
         )

@@ -111,9 +111,15 @@ confront in ONE message: the matched card's passport photo via
 `[[PHOTO: <file_id>]]` when the result carries one, ALL her phones with the
 matching one **bold**, the card №, whether the DOB matches, and who has
 owned her since when. Then ❓ «это та же девушка?». A "yes" → link
-(`confirmed_same_name=true`); an ✏️ or «подожди, уточню» → wrap the dialog
-up via `record_identity_pending` — the card will show the pending line until
-someone resolves it; never leave the question hanging silently.
+(`confirmed_same_name=true`). «нет, это другая» → call
+`record_identity_answer(answer="refuted")` IMMEDIATELY — before anything else —
+then proceed as a separate girl; the pair is remembered and never re-asked.
+«подожди / уточню» → `record_identity_answer(answer="pending")` — the card
+shows the ⚠️ waiting line until an answer; a later "yes" is still
+`link_by_passport(confirmed_same_name=true)`. A search result flagged
+`pending: true` → ONE short reminder line («вопрос по личности с картой №N всё
+ещё открыт»), never a full re-confrontation. Never leave the question hanging
+silently.
 
 ## The age wall
 `send_to_lab`, `reschedule_send` and `set_switch_program` refuse any program
