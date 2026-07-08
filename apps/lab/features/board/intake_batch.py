@@ -42,7 +42,10 @@ logger = structlog.get_logger(__name__)
 _DEBOUNCE_S = 1.5
 
 # Process-local per-send serialization + rotating ack index; album buffers keyed
-# by media_group_id. Reclaimed when a send/album drains (bounded growth).
+# by media_group_id. The lock/seq dicts are bounded: when over the cap the OLDEST
+# IDLE (unlocked) entry is evicted — a send that old is long done, so eviction
+# never splits an in-flight lock across two tasks.
+_MAX_TRACKED_SENDS = 1024
 _SEND_LOCKS: dict[int, asyncio.Lock] = {}
 _SEND_SEQ: dict[int, int] = {}
 _ALBUMS: dict[str, _Album] = {}
@@ -68,7 +71,24 @@ class _Album:
 
 
 def _lock(send_id: int) -> asyncio.Lock:
-    return _SEND_LOCKS.setdefault(send_id, asyncio.Lock())
+    lock = _SEND_LOCKS.get(send_id)
+    if lock is None:
+        _evict_oldest_idle()
+        lock = _SEND_LOCKS[send_id] = asyncio.Lock()
+    return lock
+
+
+def _evict_oldest_idle() -> None:
+    """Bound the tracking dicts: drop the oldest UNLOCKED lock (+ its seq) when at
+    the cap. Only idle entries are evicted, so an in-flight lock is never split."""
+    while len(_SEND_LOCKS) >= _MAX_TRACKED_SENDS:
+        for sid, held in _SEND_LOCKS.items():
+            if not held.locked():
+                del _SEND_LOCKS[sid]
+                _SEND_SEQ.pop(sid, None)
+                break
+        else:
+            return  # everything is locked (pathological) — do not force-evict
 
 
 def _next_seq(send_id: int) -> int:

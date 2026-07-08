@@ -9,7 +9,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from aiogram import Bot
 
 from apps.lab.config import LabConfig
-from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
 from libs.telegram.group_sender import GroupSender
@@ -36,7 +35,6 @@ def _service(
     *,
     registry: dict[int, LabConfig],
     topics: TopicService | None = None,
-    partners: LabPartnersRepository | None = None,
 ) -> tuple[BoardService, AsyncMock]:
     bot = AsyncMock(spec=Bot)
     bot.send_message.return_value = MagicMock(message_id=901)
@@ -47,7 +45,6 @@ def _service(
         topic_service=topics or AsyncMock(spec=TopicService),
         sender=GroupSender(bot, sleeper=_instant),
         registry=registry,
-        partners=partners,
     )
     return svc, bot
 
@@ -90,8 +87,7 @@ async def test_deliver_general_targets_general_thread() -> None:
     from libs.topics.topic_service import GENERAL_THREAD_ID
 
     topics = AsyncMock(spec=TopicService)
-    partners = AsyncMock(spec=LabPartnersRepository)
-    svc, bot = _service(registry=_cfg(), topics=topics, partners=partners)
+    svc, bot = _service(registry=_cfg(), topics=topics)
 
     msg_id = await svc.deliver_message(
         lab_id=LAB_ID, send_id=None, text_uz="Umumiy savol", files=[]
@@ -99,5 +95,4 @@ async def test_deliver_general_targets_general_thread() -> None:
 
     assert bot.send_message.await_args.kwargs["message_thread_id"] == GENERAL_THREAD_ID
     topics.ensure_personal_topic.assert_not_awaited()  # no separate topic
-    partners.set_general_topic_id.assert_not_awaited()
     assert msg_id == 901

@@ -31,7 +31,6 @@ from apps.lab.features.board.render import (
 )
 from apps.lab.features.board.render import jump_link as _jump_link
 from apps.lab.models.enums import LabEventType, LabSendStatus
-from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import GENERAL_THREAD_ID, TopicService
@@ -40,7 +39,7 @@ logger = structlog.get_logger(__name__)
 
 
 class BoardService:
-    __slots__ = ("_partners", "_registry", "_repo", "_sender", "_topics")
+    __slots__ = ("_registry", "_repo", "_sender", "_topics")
 
     def __init__(
         self,
@@ -49,15 +48,11 @@ class BoardService:
         topic_service: TopicService,
         sender: GroupSender,
         registry: dict[int, LabConfig],
-        partners: LabPartnersRepository | None = None,
     ) -> None:
         self._repo = repo
         self._topics = topic_service
         self._sender = sender
         self._registry = registry
-        # 1d C3: persists the on-demand general topic; optional so the 1c
-        # fixtures stay valid (deliver to a general topic then requires it).
-        self._partners = partners
 
     async def deliver_message(
         self,

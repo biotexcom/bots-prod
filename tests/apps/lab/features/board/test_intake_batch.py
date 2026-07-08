@@ -112,6 +112,17 @@ async def test_per_send_lock_serializes() -> None:
     assert order == [("start", 0), ("end", 0), ("start", 1), ("end", 1)]
 
 
+def test_lock_dict_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The per-send lock/seq dicts must not grow without bound (T8 DoD): idle
+    # locks are evicted at the cap.
+    monkeypatch.setattr(intake_batch, "_MAX_TRACKED_SENDS", 4)
+    for sid in range(20):
+        intake_batch._lock(sid)  # all idle (never acquired)
+        intake_batch._next_seq(sid)
+    assert len(intake_batch._SEND_LOCKS) <= 4
+    assert len(intake_batch._SEND_SEQ) <= 4
+
+
 def test_batch_ack_uz_branch() -> None:
     _lang_var.set("uz")
     assert BoardTemplates.batch_ack(3) == (

@@ -85,14 +85,12 @@ class LabProvider(Provider):
         topic_service: TopicService,
         sender: GroupSender,
         registry: dict[int, LabConfig],
-        partners: LabPartnersRepository,
     ) -> BoardService:
         return BoardService(
             repo=repo,
             topic_service=topic_service,
             sender=sender,
             registry=registry,
-            partners=partners,
         )
 
     @provide(scope=Scope.REQUEST)
