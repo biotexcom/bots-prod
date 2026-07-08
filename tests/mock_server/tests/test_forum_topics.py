@@ -108,6 +108,22 @@ class TestEditForumTopic:
             assert stored is not None
             assert stored.name == "Renamed"
 
+    async def test_edit_forum_topic_same_name_400s(self) -> None:
+        """A no-change edit 400s (TOPIC_NOT_MODIFIED) — real-Telegram parity."""
+        from aiogram.exceptions import TelegramBadRequest
+
+        async with MockBot() as mock:
+            topic = await mock.bot.create_forum_topic(
+                chat_id=GROUP_CHAT_ID,
+                name="Original",
+            )
+            with pytest.raises(TelegramBadRequest, match="TOPIC_NOT_MODIFIED"):
+                await mock.bot.edit_forum_topic(
+                    chat_id=GROUP_CHAT_ID,
+                    message_thread_id=topic.message_thread_id,
+                    name="Original",
+                )
+
     async def test_edit_forum_topic_icon(self) -> None:
         """editForumTopic changes topic icon in ChatState."""
         async with MockBot() as mock:

@@ -102,12 +102,14 @@ def handle_edit_forum_topic(
     name = data.get("name")
     icon_custom_emoji_id = data.get("icon_custom_emoji_id")
 
-    chat_state.edit_forum_topic(
+    if not chat_state.edit_forum_topic(
         chat_id=chat_id,
         message_thread_id=message_thread_id,
         name=name,
         icon_custom_emoji_id=icon_custom_emoji_id,
-    )
+    ):
+        # Real Telegram 400s an edit that changes nothing.
+        return make_error_response("Bad Request: TOPIC_NOT_MODIFIED")
 
     logger.debug(
         "editForumTopic: chat=%d, thread=%d, name=%s, icon=%s",
@@ -237,7 +239,9 @@ def handle_edit_general_forum_topic(
     if chat_id is None or not name:
         return make_error_response("Bad Request: chat_id and name are required")
 
-    chat_state.rename_general(chat_id, name)
+    if not chat_state.rename_general(chat_id, name):
+        # Real Telegram 400s a same-name rename — every restart after the first.
+        return make_error_response("Bad Request: TOPIC_NOT_MODIFIED")
 
     logger.debug("editGeneralForumTopic: chat=%d, name=%s", chat_id, name)
 

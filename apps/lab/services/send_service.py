@@ -272,7 +272,9 @@ class SendService:
                 )
                 logger.info("lab_topic_renamed", send_id=send_id, title=title)
             except TelegramBadRequest as exc:
-                if "not modified" in exc.message.lower():
+                # Both server spellings («… is not modified» / TOPIC_NOT_MODIFIED).
+                low = exc.message.lower()
+                if "not modified" in low or "not_modified" in low:
                     logger.debug("lab_topic_rename_noop", send_id=send_id)
                 else:
                     logger.warning("lab_board_edit_failed", error=exc.message)

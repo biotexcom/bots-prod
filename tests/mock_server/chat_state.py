@@ -402,12 +402,23 @@ class ChatState:
         name: str | None = None,
         icon_custom_emoji_id: str | None = None,
     ) -> bool:
-        """Edit a forum topic."""
+        """Edit a forum topic. Returns False when the edit changes NOTHING —
+        real Telegram 400s a no-op edit (TOPIC_NOT_MODIFIED), and the mock must
+        be exactly as strict (a lenient mock let the same-name bootstrap-rename
+        bug pass the whole suite, fix-2a Post-work)."""
         topic = self.get_forum_topic(chat_id, message_thread_id)
         if topic is None:
             # Telegram API returns True even for non-existent topics in some cases
             # But we'll track it if exists
             return True
+
+        changes_name = name is not None and name != topic.name
+        changes_icon = (
+            icon_custom_emoji_id is not None
+            and icon_custom_emoji_id != topic.icon_custom_emoji_id
+        )
+        if not changes_name and not changes_icon:
+            return False  # → route layer answers 400 TOPIC_NOT_MODIFIED
 
         if name is not None:
             topic.name = name
@@ -423,19 +434,24 @@ class ChatState:
         )
         return True
 
-    def rename_general(self, chat_id: int, name: str) -> None:
+    def rename_general(self, chat_id: int, name: str) -> bool:
         """editGeneralForumTopic — rename the built-in General topic (thread 1),
         modelled as a ForumTopic with message_thread_id=GENERAL_THREAD_ID so
-        `get_forum_topic(chat_id, 1)` reflects the rename."""
+        `get_forum_topic(chat_id, 1)` reflects the rename. Returns False on a
+        SAME-NAME rename — real Telegram 400s it (TOPIC_NOT_MODIFIED; that is
+        every bot restart after the first), and the mock must match."""
         topics = self._forum_topics.setdefault(chat_id, {})
         general = topics.get(GENERAL_THREAD_ID)
         if general is None:
             topics[GENERAL_THREAD_ID] = ForumTopic(
                 message_thread_id=GENERAL_THREAD_ID, chat_id=chat_id, name=name
             )
+        elif general.name == name:
+            return False  # → route layer answers 400 TOPIC_NOT_MODIFIED
         else:
             general.name = name
         logger.debug("renamed General topic in chat %d: %s", chat_id, name)
+        return True
 
     def close_forum_topic(self, chat_id: int, message_thread_id: int) -> bool:
         """Close a forum topic."""

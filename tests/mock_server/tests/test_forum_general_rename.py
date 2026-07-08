@@ -33,3 +33,16 @@ async def test_edit_general_forum_topic_renames_general(
     assert ok is True
     general = lab_bot.chat_state.get_forum_topic(GROUP_ID, GENERAL_THREAD_ID)
     assert general is not None and general.name == "Анализы"
+
+
+async def test_same_name_rename_400s_like_real_telegram(
+    lab_bot: MockTelegramBot,
+) -> None:
+    # Real Telegram 400s a no-change rename (TOPIC_NOT_MODIFIED) — every bot
+    # restart after the first hits this. The lenient mock let the bootstrap
+    # header-repost bug pass the whole suite (fix-2a Post-work) — never again.
+    from aiogram.exceptions import TelegramBadRequest
+
+    await lab_bot.bot.edit_general_forum_topic(chat_id=GROUP_ID, name="Анализы")
+    with pytest.raises(TelegramBadRequest, match="TOPIC_NOT_MODIFIED"):
+        await lab_bot.bot.edit_general_forum_topic(chat_id=GROUP_ID, name="Анализы")
