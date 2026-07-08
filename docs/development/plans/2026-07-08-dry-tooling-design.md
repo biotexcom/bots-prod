@@ -331,7 +331,11 @@ migration genre: OpenAI SDK migration, `Optional[X]`→`X | None`) and coderabbi
 
 ## 8. Next steps
 
-1. Discussion rounds with the owner: part 2 → 3 → 4 → 5 → 6 (append each agreement HERE).
+1. ~~Discussion rounds with the owner~~ **DONE 2026-07-08 — all 6 parts agreed** (this doc holds
+   every LOCKED decision). Small tails LEFT FOR DESIGN: exact part-5 diff texts for dev-* skills
+   (owner-approval diffs); `apps/*/common/` card-lock softness (warning vs failure); file-length
+   cap (custom drift-lock or skip); jscpd `mode` (mild vs weak) + evaluate jscpd's first-party
+   `dry-refactoring` agent skill; exact card format template.
 2. When all parts agreed → formal `dev-design` phase (fresh session) referencing this doc → Plan →
    Execute (folders, rules, scripts, gates as owner-approved diffs).
 3. First real content: backfill rules/cards for the fix-2a extractions (`card_ops`,
