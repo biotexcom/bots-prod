@@ -17,6 +17,7 @@ from typing import Any, Literal
 import asyncpg
 import structlog
 
+from apps.lab.models.duplicate import ForeignDuplicate
 from apps.lab.models.enums import LabEventType, LabSendStatus
 from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import LabSnapshot
@@ -239,6 +240,41 @@ class LabRepository:
             send_id,
         )
         return pseudonym
+
+    async def foreign_slotted_contact(
+        self, *, content_hash: str, exclude_contact_id: int
+    ) -> ForeignDuplicate | None:
+        """fix-2b §4.3 anti-fraud authority: has a byte-identical file (same
+        content_hash, ANY telegram_file_id) been SLOTTED as an analysis for a
+        DIFFERENT girl? Authority = lab_events(analysis_slotted) joined to the
+        send's contact — NEVER files.contact_id (fork 2: a wrongly-attached
+        and rejected file must not poison its true owner). Newest hit wins.
+        The contacts JOIN is plain SQL into call_bot.contacts (no cross-project
+        import). Query repeats the idx_lab_events_slotted_file_id expression."""
+        row = await self._pool.fetchrow(
+            """
+            SELECT ls.contact_id, c.name
+            FROM call_bot.files f_sib
+            JOIN call_bot.lab_events le
+              ON le.event_type = 'analysis_slotted'
+             AND le.payload->>'file_id' = f_sib.telegram_file_id
+            JOIN call_bot.lab_sends ls ON ls.id = le.send_id
+            JOIN call_bot.contacts c ON c.id = ls.contact_id
+            WHERE f_sib.content_hash = $1
+              AND f_sib.telegram_file_id IS NOT NULL
+              AND ls.contact_id IS NOT NULL
+              AND ls.contact_id <> $2
+            ORDER BY le.id DESC
+            LIMIT 1
+            """,
+            content_hash,
+            exclude_contact_id,
+        )
+        if row is None:
+            return None
+        return ForeignDuplicate(
+            contact_id=row["contact_id"], display_name=row["name"] or "—"
+        )
 
     async def by_thread(self, thread_id: int) -> LabSend | None:
         """Reverse lookup a live send by its bound topic thread (the intake seam)."""
