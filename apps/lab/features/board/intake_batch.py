@@ -32,7 +32,9 @@ import structlog
 from aiogram.exceptions import (
     TelegramBadRequest,
     TelegramForbiddenError,
+    TelegramNetworkError,
     TelegramNotFound,
+    TelegramServerError,
 )
 from aiogram.types import ReplyParameters
 
@@ -62,7 +64,7 @@ _BURSTS: dict[int, _Burst] = {}
 _BATCH_TASKS: set[asyncio.Task[None]] = set()
 
 
-@dataclass(slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class _PendingFile:
     file_id: str
     file_kind: FileKind
@@ -71,7 +73,7 @@ class _PendingFile:
     operator_id: int
 
 
-@dataclass(slots=True)
+@dataclass(frozen=True, slots=True)
 class _Burst:
     group_id: int
     thread_id: int
@@ -136,14 +138,22 @@ def submit_file(
     operator_id: int,
 ) -> None:
     """Buffer a drop into the send's current pack (sync — the handler stays
-    thin); the first drop arms the quiet-window flush."""
+    thin); the first drop arms the quiet-window flush. First-drop-wins: the
+    pack's `group_id`/`thread_id` come from its FIRST file — one send lives in
+    exactly one topic, so later drops always carry the same destination."""
     burst = _BURSTS.get(send_id)
     if burst is None:
         burst = _Burst(group_id=group_id, thread_id=thread_id)
         _BURSTS[send_id] = burst
         _spawn(_flush_when_quiet(intake, sender, send_id))
     burst.files.append(
-        _PendingFile(file_id, file_kind, mime, source_message_id, operator_id)
+        _PendingFile(
+            file_id=file_id,
+            file_kind=file_kind,
+            mime=mime,
+            source_message_id=source_message_id,
+            operator_id=operator_id,
+        )
     )
 
 
@@ -165,7 +175,7 @@ async def _flush_when_quiet(
         for pending in burst.files:
             seq = _next_seq(send_id)
             staged.append(
-                (pending, await _post_anchor(sender, burst, pending, seq), seq)
+                (pending, await _post_anchor(sender, burst, pending, seq, send_id), seq)
             )
         # 2. Then process strictly in arrival order, one at a time.
         for pending, anchor_id, seq in staged:
@@ -184,11 +194,15 @@ async def _flush_when_quiet(
 
 
 async def _post_anchor(
-    sender: GroupSender, burst: _Burst, pending: _PendingFile, seq: int
+    sender: GroupSender, burst: _Burst, pending: _PendingFile, seq: int, send_id: int
 ) -> int | None:
     """Birth the file's single dynamic reply (a ⏳ waiting frame) — the intake
-    ladder then edits it in place through 👀 to the verdict. A failed post
-    degrades to None: intake_file self-heals by posting its own reply."""
+    ladder then edits it in place through 👀 to the verdict. ANY Telegram failure
+    degrades to None (intake_file self-heals by posting its own reply) — an
+    anchor post must never kill the flush task: the pack is journaled only
+    inside intake_file, so a task death here would strand EVERY file of the
+    pack unjournaled (nothing for the poller to claim) with the earlier anchors
+    frozen at ⏳."""
     try:
         msg = await sender.send_message(
             burst.group_id,
@@ -201,8 +215,20 @@ async def _post_anchor(
             ),
         )
         return int(msg.message_id)
-    except (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError) as exc:
-        logger.warning("lab_intake_anchor_failed", error=exc.message)
+    except (
+        TelegramBadRequest,
+        TelegramNotFound,
+        TelegramForbiddenError,
+        TelegramNetworkError,
+        TelegramServerError,
+    ) as exc:
+        logger.warning(
+            "lab_intake_anchor_failed",
+            send_id=send_id,
+            source_message_id=pending.source_message_id,
+            seq=seq,
+            error=exc.message,
+        )
         return None
 
 
@@ -210,3 +236,8 @@ async def drain_pending_batch_intake() -> None:
     """Await the flush tasks (E2E teardown — testing.md §21)."""
     while _BATCH_TASKS:
         await asyncio.gather(*_BATCH_TASKS, return_exceptions=True)
+        # Awaiting a gather whose tasks all finished earlier completes WITHOUT
+        # yielding, so the set-discard done-callbacks would starve and the loop
+        # would spin forever on a task that is done but never removed. One
+        # explicit yield lets those callbacks empty the set.
+        await asyncio.sleep(0)

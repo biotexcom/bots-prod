@@ -1,6 +1,6 @@
 from collections.abc import AsyncIterator
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import pytest_asyncio
@@ -157,6 +157,35 @@ async def test_bootstrap_board_renames_general(
     assert board == GENERAL_THREAD_ID
     general = mock_bot.chat_state.get_forum_topic(GROUP_ID, GENERAL_THREAD_ID)
     assert general is not None and general.name == "🧪 Analyses"
+
+
+async def test_bootstrap_board_swallows_not_modified(
+    redis_client: FakeRedis,
+) -> None:
+    # Every boot after the first renames General to the SAME name — Telegram
+    # 400s a no-change edit. The noop must not abort the caller's bootstrap
+    # (it would skip the header re-post behind one isolation catch).
+    bot = AsyncMock()
+    bot.edit_general_forum_topic.side_effect = TelegramBadRequest(
+        method=MagicMock(), message="Bad Request: TOPIC_NOT_MODIFIED"
+    )
+    svc = TopicService(bot, redis_client)
+    board = await svc.bootstrap_board(group_id=GROUP_ID, board_name="🧪 Analyses")
+    assert board == 1  # GENERAL_THREAD_ID — the noop is benign
+
+
+async def test_bootstrap_board_reraises_real_bad_request(
+    redis_client: FakeRedis,
+) -> None:
+    # A REAL failure (not the benign noop) must reach the caller's isolation
+    # catch so it lands in the error topic — never silently swallowed here.
+    bot = AsyncMock()
+    bot.edit_general_forum_topic.side_effect = TelegramBadRequest(
+        method=MagicMock(), message="Bad Request: chat is not a forum"
+    )
+    svc = TopicService(bot, redis_client)
+    with pytest.raises(TelegramBadRequest):
+        await svc.bootstrap_board(group_id=GROUP_ID, board_name="🧪 Analyses")
 
 
 async def test_arm_delete_timer_sets_marker_with_ttl(

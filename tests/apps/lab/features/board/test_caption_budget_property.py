@@ -32,6 +32,10 @@ from apps.lab.models.snapshot import build_initial_snapshot
 @given(
     program=st.sampled_from(list(LabProgram)),
     note_len=st.integers(min_value=0, max_value=4000),
+    # item 14 surface: HTML escape INFLATES the note (&→&amp; ×5 UTF-16 units)
+    # and the manager line adds <b>…</b> + its own escaped free text.
+    note_char=st.sampled_from("Ж<>&"),
+    manager=st.one_of(st.none(), st.text(alphabet="Иv<>&", max_size=64)),
     expanded=st.booleans(),
     fill_seed=st.integers(min_value=0, max_value=2**16),
 )
@@ -39,13 +43,15 @@ def test_card_caption_never_exceeds_budget(
     make_lab_send: Callable[..., LabSend],
     program: LabProgram,
     note_len: int,
+    note_char: str,
+    manager: str | None,
     expanded: bool,
     fill_seed: int,
 ) -> None:
     send = make_lab_send(
         program=program.value,
         status="arrived",
-        note_uz="Ж" * note_len,  # Cyrillic = 1 UTF-16 unit each
+        note_uz=note_char * note_len,
     )
     snap = build_initial_snapshot(program, "Familiya Ism")
     new_slots = [
@@ -53,8 +59,9 @@ def test_card_caption_never_exceeds_budget(
         for i, s in enumerate(snap.slots)
     ]
     snap = snap.model_copy(update={"slots": new_slots})
-    cap = card_caption(send, snap, expanded=expanded)
+    cap = card_caption(send, snap, expanded=expanded, manager=manager)
     assert _utf16_len(cap) <= CAPTION_BUDGET, (
         f"OVERFLOW {_utf16_len(cap)} > {CAPTION_BUDGET} "
-        f"program={program} note_len={note_len} expanded={expanded}"
+        f"program={program} note_len={note_len} note_char={note_char!r} "
+        f"manager={manager!r} expanded={expanded}"
     )

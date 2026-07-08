@@ -1,9 +1,10 @@
 """BoardService — personal-topic open / rebuild, jump-link, and list toggle.
 
-The personal topic is created on the first `📂 Топик` press. The DB is the truth:
-if Telegram/Redis lost the topic (a sweep), the next press rebuilds it 1:1 from
-`file_id`. A topic that is already live is just touched (no re-post). All renders
-run hard-UZ.
+The personal topic is created EAGERLY at send time (item 6 —
+`SendService._maybe_eager_topic`); the `📂 Топик` press is the rebuild/fallback
+path. The DB is the truth: if Telegram/Redis lost the topic (a sweep), the next
+press rebuilds it 1:1 from `file_id`. A topic that is already live is just
+touched (no re-post). All renders run hard-UZ.
 """
 
 from __future__ import annotations
@@ -63,10 +64,10 @@ class BoardService:
         files: list[tuple[str, str]],
     ) -> int:
         """1d №6b: post a manager message (already name-prefixed by the
-        caller) into the girl's topic (`send_id` set) or the lab's general
-        «❓ Общие вопросы» topic. Media ride by their captured KIND — a photo
-        file_id cannot ride sendDocument. Returns the TEXT message id (the
-        C12 Q↔A pairing anchor)."""
+        caller) into the girl's topic (`send_id` set) or the General «Анализы»
+        board thread (`send_id` None — item 15). Media ride by their captured
+        KIND — a photo file_id cannot ride sendDocument. Returns the TEXT
+        message id (the C12 Q↔A pairing anchor)."""
         logger.info("lab_deliver_started", lab_id=lab_id, send_id=send_id)
         cfg = self._registry[lab_id]
         if send_id is not None:

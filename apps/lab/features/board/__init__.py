@@ -1,7 +1,9 @@
 """Lab board feature — `setup(container)` builds the group-scoped router.
 
 The router is filtered to the bound lab group(s) and guarded by `TopicGroupGuard`
-(operator-only, board topic = bot cards). An unbound bot (empty registry) builds
+(operator-only; on the General/board thread bot cards + operator TEXT pass —
+text flows to the general-Q&A dialog (C9) — while stray files are deleted). An
+unbound bot (empty registry) builds
 a router that matches no chats. `is_allowed` checks the `lab_partner_operators`
 whitelist first (1c §4.9 — operators have no managers row), then falls back to
 an active-OWNER manager check.

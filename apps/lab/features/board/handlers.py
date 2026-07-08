@@ -3,9 +3,10 @@
 The confirm flow (`arr`/`nsh` → `arr_ok`/`nsh_ok`, `cxl` to back out) writes
 nothing to the DB until commit; it only swaps the keyboard row in place. The
 list toggle is stateless (the action encodes the direction). `📂 Топик` ensures
-the personal topic (create / rebuild) and drops a transient self-deleting
-jump-link into the board topic. `CallbackAnswerMiddleware(pre=True)` already
-answers every callback, so handlers need no explicit `callback.answer()`.
+the personal topic (create / rebuild) and repaints the board keyboard — no
+transient jump-post (fix-2 §4.10: the button IS the link).
+`CallbackAnswerMiddleware(pre=True)` already answers every callback, so handlers
+need no explicit `callback.answer()`.
 """
 
 from __future__ import annotations

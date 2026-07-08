@@ -12,7 +12,7 @@ text keeps a None parse mode at its own sites (frozen by the T2 drift-lock).
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
 import structlog
 from aiogram.exceptions import (
@@ -22,7 +22,7 @@ from aiogram.exceptions import (
 )
 
 from apps.lab.features.board.intake_render import card_caption
-from apps.lab.features.board.render import card_keyboard
+from apps.lab.features.board.render import CardPlace, card_keyboard
 
 if TYPE_CHECKING:
     from aiogram.types import InlineKeyboardMarkup, Message
@@ -53,7 +53,7 @@ async def post_card_photo(
     photo: str,
     send: LabSend,
     snapshot: LabSnapshot,
-    place: Literal["board", "topic"],
+    place: CardPlace,
     expanded: bool,
     jump_url: str | None,
     has_topic: bool = False,
@@ -85,7 +85,7 @@ async def edit_card_caption(
     message_id: int,
     send: LabSend,
     snapshot: LabSnapshot,
-    place: Literal["board", "topic"],
+    place: CardPlace,
     expanded: bool,
     jump_url: str | None,
     has_topic: bool = False,

@@ -686,9 +686,9 @@ _FILE_REF = FileRef(gs_uri="gs://b/k", mime="application/pdf", file_id="x")
 async def test_journal_and_placeholder_precede_the_download(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # fix-2 §4.11а: the journal row is FIRST OF ALL and the 📥 placeholder posts
-    # BEFORE the download+capture (no first-feedback silence). Engine-error stub so
-    # the row stays claimable for the anchor assertion.
+    # fix-2 §4.11а: the journal row is FIRST OF ALL and the ⏳ fallback
+    # placeholder posts BEFORE the download+capture (no first-feedback silence).
+    # Engine-error stub so the row stays claimable for the anchor assertion.
     svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
     order: list[str] = []
 
@@ -712,7 +712,8 @@ async def test_journal_and_placeholder_precede_the_download(
         operator_id=1,
         source_message_id=333,
     )
-    assert order[:2] == ["placeholder", "capture"]  # 📥 before download/capture
+    # ⏳ placeholder before download/capture
+    assert order[:2] == ["placeholder", "capture"]
     # the journal row was born processing FIRST and now anchors the placeholder
     rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1), limit=10)
     assert any(r.file_id == "f1" and r.reply_message_id == 5 for r in rows)
@@ -776,7 +777,7 @@ async def test_network_blips_resolve_without_redue(
 async def test_ladder_reply_anchored_on_source_message(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # The 📥 reply is anchored ON the file message so the ladder sits under it.
+    # The ⏳ fallback reply is anchored ON the file message so the ladder sits under it.
     svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
     _stub_operator_no_trail(svc)
     await svc.intake_file(
@@ -809,8 +810,8 @@ async def test_stage_hook_edits_reading_then_crosscheck(
     await fire_and_drain("reading")
     await fire_and_drain("crosscheck")
     # An unknown stage is no longer a runtime concern: `on_stage` takes a closed
-    # `LadderStage` Literal, so a bad value is a type error at the producer, not a
-    # silently-dropped tick (fix-2 Post-work, type-review).
+    # `ToolLadderStage` Literal, so a bad value is a type error at the producer,
+    # not a silently-dropped tick (fix-2 Post-work, type-review).
     assert not svc._stage_tasks
     texts = [c.kwargs["text"] for c in svc._bot.edit_message_text.await_args_list]
     # item 11 pools: reading paints a reading-family ack; crosscheck a 🧾 ack.

@@ -164,6 +164,7 @@ async def test_general_text_enters_dialog_engine(
         await lab_e2e_bot.dispatcher.feed_update(lab_e2e_bot.bot, update)
 
     feed.assert_awaited_once()  # the guard passed the text + dialog picked it up
+    assert feed.await_args is not None
     deps = feed.await_args.args[0]
     assert deps.dialog_key == -7  # LAB_ID — the GENERAL dialog key (C4)
     assert deps.target.thread_id == GENERAL_THREAD_ID

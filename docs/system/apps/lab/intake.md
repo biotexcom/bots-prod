@@ -27,9 +27,14 @@ the queue/retry, and the invariants. English-only; never shipped as a skill.
    order — nothing wedges between the pack's files) and processes them strictly
    sequentially, passing each anchor as `reply_message_id` + a rotating `seq`.
    Each file carries exactly ONE dynamic reply (its ladder) and nothing else — no
-   batch header, no «received» frame. A failed anchor post degrades to None
-   (intake self-heals by posting its own). Flushes run as supervised f&f tasks
-   (`_BATCH_TASKS`, drained in the E2E harness).
+   batch header, no «received» frame. A failed anchor post (incl. network/5xx
+   transients) degrades to None (intake self-heals by posting its own) — it never
+   kills the flush, since the journal row is born only inside `intake_file`.
+   Flushes run as supervised f&f tasks (`_BATCH_TASKS`, drained in the E2E
+   harness). Known trade-off: the buffered pack lives in process memory for the
+   quiet window (≥1.5 s) BEFORE journaling — a restart in that window loses the
+   pack (accepted for the low-restart lab; the poller covers everything after
+   the journal row exists).
 
 ## 2. AI / code / vision split (reuse §5 determinism)
 

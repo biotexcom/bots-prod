@@ -9,7 +9,6 @@ of truth; this service keeps the Telegram board card in sync with it.
 from __future__ import annotations
 
 import asyncio
-import contextlib
 from collections.abc import Awaitable
 from datetime import date
 from typing import TYPE_CHECKING
@@ -19,9 +18,12 @@ import structlog
 from aiogram.exceptions import (
     TelegramBadRequest,
     TelegramForbiddenError,
+    TelegramNetworkError,
     TelegramNotFound,
     TelegramRetryAfter,
+    TelegramServerError,
 )
+from redis.exceptions import RedisError
 from structlog.contextvars import bound_contextvars
 
 from apps.lab.config import LabConfig
@@ -188,10 +190,26 @@ class SendService:
             await self._repo.set_topic_thread(
                 send.id, thread_id, restored=False, created_by=0
             )
-        except (TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter) as exc:
+        except (
+            TelegramBadRequest,
+            TelegramForbiddenError,
+            TelegramRetryAfter,
+            TelegramNetworkError,
+            TelegramServerError,
+        ) as exc:
             # RetryAfter is normally absorbed by GroupSender's worker; catching it
-            # here is defensive (e.g. the bot lost can_manage_topics).
+            # here is defensive (e.g. the bot lost can_manage_topics). Network/5xx
+            # transients degrade too — the send is already committed and the card
+            # posted, so an escape here would fail the WHOLE producer tool call
+            # AFTER the lab side went live (cross-system divergence + a retried
+            # send_to_lab = duplicate send). The lazy 🔵 press retries creation.
             logger.warning("lab_topic_eager_failed", send_id=send.id, error=exc.message)
+            return
+        except (RedisError, TimeoutError) as exc:
+            # ensure_personal_topic's topic-key cache/lock lives in Redis. Redis
+            # down = infra incident (error topic must see it), but the committed
+            # send still must not fail — same lazy-🔵 degradation.
+            logger.exception("lab_topic_eager_failed", send_id=send.id, error=str(exc))
             return
         logger.info("lab_topic_eager_created", send_id=send.id, thread_id=thread_id)
         # Defer the heavy anchor body (pinned card + pin + header id). The thread is
@@ -209,9 +227,7 @@ class SendService:
         # self-heals when the operator presses (on_topic repaints on open).
         force_uz()
         jump_url = jump_link(cfg.group_id, thread_id)
-        with contextlib.suppress(
-            TelegramBadRequest, TelegramNotFound, TelegramForbiddenError
-        ):
+        try:
             await self._sender.edit_message_reply_markup(
                 cfg.group_id,
                 board_message_id,
@@ -222,6 +238,12 @@ class SendService:
                     collected=snapshot.collected,
                     jump_url=jump_url,
                 ),
+            )
+        except (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError) as exc:
+            # Never silent: a malformed keyboard would otherwise hide forever
+            # behind the self-heal (on_topic repaints via a DIFFERENT path).
+            logger.warning(
+                "lab_board_green_repaint_failed", send_id=send.id, error=exc.message
             )
 
     async def mark_came(self, send_id: int, *, operator_id: int) -> None:

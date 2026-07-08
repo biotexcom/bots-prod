@@ -1,9 +1,9 @@
 """The ONE board-card render — caption + keyboard per state + panel block.
 
 The lab group is hard-UZ: every render entrypoint calls `force_uz()` so labels
-resolve to Uzbek regardless of the actor's Telegram language. Buttons are all
-blue (`styled_button(style="primary")`) — no red, no green (green = LAB2
-«collected»). Captions mirror design §3.1.
+resolve to Uzbek regardless of the actor's Telegram language. Buttons are blue
+(`styled_button(style="primary")`) — except the Mavzu button, which turns into a
+green (`success`) URL jump-link once the topic exists. Captions mirror design §3.1.
 """
 
 from __future__ import annotations
@@ -19,6 +19,10 @@ from apps.lab.models.send import LabSend
 from libs.core.date_format import format_day_month
 from libs.core.i18n import _lang_var
 from libs.telegram.colored_button import ButtonStyle, styled_button
+
+# The closed set of card surfaces: the board card in the General thread vs the
+# pinned passport card inside the girl's personal topic.
+type CardPlace = Literal["board", "topic"]
 
 # Telegram private-supergroup deep-link offset: a `-100…` chat id maps to the
 # public c/<internal> form by stripping the -100 prefix (= abs(id) - 10**12).
@@ -160,7 +164,7 @@ def confirm_keyboard(
 
 
 def _list_toggle_btn(
-    send: LabSend, *, place: Literal["board", "topic"], expanded: bool, collected: bool
+    send: LabSend, *, place: CardPlace, expanded: bool, collected: bool
 ) -> InlineKeyboardButton:
     if place == "board":
         act = LabCardAction.LIST_HIDE if expanded else LabCardAction.LIST_SHOW
@@ -189,7 +193,7 @@ def _mavzu_btn(send: LabSend, *, jump_url: str | None) -> InlineKeyboardButton:
 def card_keyboard(
     send: LabSend,
     *,
-    place: Literal["board", "topic"],
+    place: CardPlace,
     expanded: bool,
     collected: bool,
     jump_url: str | None,

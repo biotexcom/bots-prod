@@ -51,6 +51,19 @@ def test_card_caption_escapes_manager_angle(
     assert "a<b>" not in cap  # the raw (unescaped) pseudonym never appears
 
 
+def test_card_caption_escapes_note_angle(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    # The producer's free-text note is the OTHER user field on the HTML caption:
+    # a literal <, >, & must be escaped, or post_card_photo 400s on create and
+    # every later repaint silently no-ops (edit errors are suppressed by design).
+    send = make_lab_send(status="announced", note_uz="a<b>&")
+    snap = build_initial_snapshot(send.program, "X")
+    cap = card_caption(send, snap, expanded=False)
+    assert "a&lt;b&gt;&amp;" in cap
+    assert "a<b>" not in cap  # the raw (unescaped) note never appears
+
+
 def test_card_caption_degrade_is_html(
     make_lab_send: Callable[..., LabSend],
 ) -> None:

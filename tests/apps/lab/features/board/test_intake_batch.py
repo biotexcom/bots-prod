@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
 
 from apps.lab.features.board import intake_batch
 from apps.lab.features.board.templates import BoardTemplates
@@ -126,6 +126,29 @@ async def test_anchor_failure_degrades_to_none() -> None:
     assert intake.intake_file.await_args.kwargs["reply_message_id"] is None
 
 
+async def test_anchor_network_error_never_kills_the_pack() -> None:
+    # A transient network blip on ONE anchor post must not kill the flush task:
+    # the pack is journaled only inside intake_file, so a task death here would
+    # strand every file unjournaled (nothing for the poller to claim) with the
+    # earlier anchors frozen at ⏳. The blipped file degrades to None and
+    # self-heals; its siblings keep their anchors.
+    intake = AsyncMock(spec=LabIntakeService)
+    sender = AsyncMock(spec=GroupSender)
+    sender.send_message.side_effect = [
+        MagicMock(message_id=201),
+        TelegramNetworkError(method=MagicMock(), message="connection reset"),
+        MagicMock(message_id=203),
+    ]
+
+    for i, fid in enumerate(("f1", "f2", "f3")):
+        _submit(intake, sender, file_id=fid, source_message_id=101 + i)
+    await intake_batch.drain_pending_batch_intake()
+
+    runs = intake.intake_file.await_args_list
+    assert [c.kwargs["file_id"] for c in runs] == ["f1", "f2", "f3"]  # none lost
+    assert [c.kwargs["reply_message_id"] for c in runs] == [201, None, 203]
+
+
 async def test_files_never_interleave() -> None:
     # The slow read of file 1 fully completes before file 2 starts (the burst
     # processes under the per-send lock, one at a time).
@@ -147,6 +170,83 @@ async def test_files_never_interleave() -> None:
     await intake_batch.drain_pending_batch_intake()
 
     assert order == [("start", "f1"), ("end", "f1"), ("start", "f2"), ("end", "f2")]
+
+
+async def test_quiet_window_restarts_per_arrival_and_anchors_precede_processing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Pack completeness = the window RESTARTS on every arrival: files landing
+    # DURING the wait join the same pack (never split), and no processing starts
+    # until every file of the pack has its anchor. Deterministic — the fake
+    # sleep injects the next arrival instead of waiting.
+    intake = AsyncMock(spec=LabIntakeService)
+    events: list[str] = []
+
+    anchor_ids = iter((201, 202, 203))
+    sender = AsyncMock(spec=GroupSender)
+
+    async def _anchor(*args: object, **kwargs: object) -> MagicMock:
+        events.append("anchor")
+        return MagicMock(message_id=next(anchor_ids))
+
+    async def _process(**kwargs: object) -> bool:
+        events.append(f"intake:{kwargs['file_id']}")
+        return True
+
+    sender.send_message.side_effect = _anchor
+    intake.intake_file.side_effect = _process
+
+    late = iter(("f2", "f3"))
+
+    async def _sleep_injects_arrival(_delay: float) -> None:
+        fid = next(late, None)
+        if fid is not None:  # a new file lands mid-window → the window restarts
+            _submit(intake, sender, file_id=fid, source_message_id=int(fid[1]) + 100)
+
+    # intake_batch awaits the module-global asyncio.sleep — patch it there.
+    monkeypatch.setattr(asyncio, "sleep", _sleep_injects_arrival)
+
+    _submit(intake, sender, file_id="f1", source_message_id=101)
+    await intake_batch.drain_pending_batch_intake()
+
+    # ONE pack of three: every anchor posted before ANY file processes.
+    assert events == [
+        "anchor",
+        "anchor",
+        "anchor",
+        "intake:f1",
+        "intake:f2",
+        "intake:f3",
+    ]
+    runs = intake.intake_file.await_args_list
+    assert [c.kwargs["reply_message_id"] for c in runs] == [201, 202, 203]
+    assert [c.kwargs["seq"] for c in runs] == [0, 1, 2]
+
+
+async def test_drop_during_processing_starts_new_pack_and_is_never_lost() -> None:
+    # The open-pack buffer is closed BEFORE processing starts — a file dropped
+    # while an earlier pack is still being read starts a NEW pack (queued behind
+    # the per-send lock) instead of joining a list already being iterated.
+    intake = AsyncMock(spec=LabIntakeService)
+    sender = _sender(201, 202)
+    dropped = False
+
+    async def _drop_mid_processing(**kwargs: object) -> bool:
+        nonlocal dropped
+        if not dropped:
+            dropped = True
+            _submit(intake, sender, file_id="f2", source_message_id=102)
+        return True
+
+    intake.intake_file.side_effect = _drop_mid_processing
+
+    _submit(intake, sender, file_id="f1", source_message_id=101)
+    await intake_batch.drain_pending_batch_intake()
+
+    runs = intake.intake_file.await_args_list
+    assert [c.kwargs["file_id"] for c in runs] == ["f1", "f2"]  # f2 never lost
+    assert [c.kwargs["reply_message_id"] for c in runs] == [201, 202]
+    assert not intake_batch._BURSTS  # no orphaned open pack
 
 
 def test_lock_dict_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:

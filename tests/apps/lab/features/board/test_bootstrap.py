@@ -1,0 +1,54 @@
+"""`_bootstrap_boards` (item 13) — per-group failure isolation.
+
+The docstring's contract: a misconfigured group NEVER breaks startup, and one
+bad group must not skip the rest. This is the only place that guards the whole
+`setup()` → `auto_discover` → bot-startup chain from a lab-side Telegram fault.
+"""
+
+from __future__ import annotations
+
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+import structlog
+from aiogram.exceptions import TelegramBadRequest
+
+from apps.lab.config import LabConfig
+from apps.lab.features.board import _bootstrap_boards
+from libs.telegram.group_sender import GroupSender
+from libs.topics.topic_service import TopicService
+
+pytestmark = [pytest.mark.asyncio(loop_scope="session")]
+
+
+def _cfg(lab_id: int, group_id: int) -> LabConfig:
+    return LabConfig(
+        lab_id=lab_id, name=f"Lab{lab_id}", group_id=group_id, board_topic_id=2
+    )
+
+
+async def test_failing_group_is_isolated_and_the_rest_bootstrap() -> None:
+    topics = AsyncMock(spec=TopicService)
+    # group 1: the bot lost can_manage_topics (or the chat is not a forum);
+    # group 2: healthy.
+    topics.bootstrap_board.side_effect = [
+        TelegramBadRequest(method=MagicMock(), message="not enough rights"),
+        1,
+    ]
+    sender = AsyncMock(spec=GroupSender)
+    sender.send_message.return_value = MagicMock(message_id=9)
+    container = AsyncMock()
+    container.get.side_effect = lambda dep: {
+        TopicService: topics,
+        GroupSender: sender,
+    }[dep]
+    registry = {1: _cfg(1, -100), 2: _cfg(2, -200)}
+
+    with structlog.testing.capture_logs() as logs:
+        await _bootstrap_boards(container, registry)  # must NOT raise
+
+    assert any(e["event"] == "lab_board_bootstrap_failed" for e in logs)
+    # the healthy group still got its header posted + pinned
+    sender.send_message.assert_awaited_once()
+    assert sender.send_message.await_args.args[0] == -200
+    sender.pin_chat_message.assert_awaited_once()

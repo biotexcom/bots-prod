@@ -117,3 +117,23 @@ def test_rejected_old_says_two_weeks_uz() -> None:
 def test_send_photo_not_video_removed() -> None:
     # Video is now accepted (LAB2b) — the refusal string is gone.
     assert not hasattr(BoardTemplates, "send_photo_not_video")
+
+
+def test_ladder_pools_cover_every_stage_in_both_languages() -> None:
+    # Totality guard (mirror of the FileVerdict coverage in test_intake_render):
+    # a stage added to `LadderStage` without a pool entry would compile clean and
+    # KeyError at runtime inside `ladder_stage`.
+    from typing import get_args
+
+    from apps.lab.features.board.templates import _LADDER_POOLS, LadderStage
+
+    stages = get_args(LadderStage.__value__)
+    assert set(_LADDER_POOLS) == set(stages)
+    for lang in ("ru", "uz"):
+        token = _lang_var.set(lang)
+        try:
+            for stage in stages:
+                pool = _LADDER_POOLS[stage]
+                assert pool and all(fn() for fn in pool)
+        finally:
+            _lang_var.reset(token)

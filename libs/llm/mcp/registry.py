@@ -26,9 +26,12 @@ class ToolResult(TypedDict):
     is_error: NotRequired[bool]
 
 
-# The closed set of progress stages a tool may report through `ToolContext.on_stage`
-# (fix-2 §4.11A ladder). Closed `Literal` so a producer typo is a type error.
-type LadderStage = Literal["reading", "crosscheck"]
+# The closed set of progress stages a TOOL may report through
+# `ToolContext.on_stage` (fix-2 §4.11A ladder). Deliberately a strict SUBSET of
+# the render-side ladder (`apps/lab/features/board/templates.py::LadderStage`,
+# which adds the pre-tool "waiting" anchor stage) — libs cannot import apps, and
+# mypy enforces the subset direction at the on_stage → ladder_stage call site.
+type ToolLadderStage = Literal["reading", "crosscheck"]
 
 
 @dataclass(slots=True)
@@ -89,7 +92,7 @@ class ToolContext:
     # (every non-conduit caller) = no-op. The stage set is a closed `Literal` (a
     # stdlib type, NOT a project import — the monorepo boundary holds): a typo is a
     # type error at the producer, never a silently-dropped ladder tick.
-    on_stage: Callable[[LadderStage], None] | None = None
+    on_stage: Callable[[ToolLadderStage], None] | None = None
 
 
 type ToolRun = Callable[[dict[str, Any], ToolContext], Awaitable[ToolResult]]

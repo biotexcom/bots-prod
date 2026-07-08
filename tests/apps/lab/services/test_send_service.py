@@ -11,6 +11,7 @@ import structlog
 from aiogram import Bot
 from aiogram.exceptions import (
     TelegramBadRequest,
+    TelegramNetworkError,
     TelegramNotFound,
     TelegramRetryAfter,
 )
@@ -184,6 +185,80 @@ async def test_create_send_eager_failure_falls_back(
     flat = [b for row in kb.inline_keyboard for b in row]
     mavzu = next(b for b in flat if b.text == BoardTemplates.topic())
     assert mavzu.url is None and mavzu.callback_data is not None
+
+
+async def test_create_send_eager_network_error_falls_back(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # The docstring's contract: the send NEVER fails on eager-create — including
+    # the transient class (network blip / 5xx). An escape here would fail the
+    # producer's whole send_to_lab call AFTER the send committed (divergence +
+    # a retried duplicate send).
+    repo = AsyncMock(spec=LabRepository)
+    repo.create_send.return_value = 5
+    repo.get.return_value = make_lab_send(send_id=5, lab_id=LAB_ID, status="announced")
+    repo.manager_pseudonym.return_value = None
+    bot = AsyncMock(spec=Bot)
+    bot.send_photo.return_value = MagicMock(message_id=42)
+    topics = AsyncMock(spec=TopicService)
+    topics.ensure_personal_topic.side_effect = TelegramNetworkError(
+        method=MagicMock(), message="connection reset"
+    )
+    board = AsyncMock(spec=BoardService)
+
+    svc = SendService(
+        repo=repo,
+        sender=GroupSender(bot, sleeper=_instant),
+        registry=registry,
+        topic_service=topics,
+        board=board,
+    )
+    with structlog.testing.capture_logs() as logs:
+        sid = await svc.create_send(
+            lab_id=LAB_ID, program=LabProgram.SURROGATE, passport_file_id="pX"
+        )
+    await drain_pending_anchor_tasks()
+
+    assert sid == 5  # the send survived
+    assert any(e["event"] == "lab_topic_eager_failed" for e in logs)
+    board.post_topic_anchor.assert_not_awaited()
+
+
+async def test_create_send_green_repaint_failure_is_logged_not_raised(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # The best-effort green repaint degrades to the on-press self-heal, but
+    # NEVER silently: a malformed keyboard would otherwise hide forever behind
+    # a different render path.
+    repo = AsyncMock(spec=LabRepository)
+    repo.create_send.return_value = 5
+    repo.get.return_value = make_lab_send(send_id=5, lab_id=LAB_ID, status="announced")
+    repo.manager_pseudonym.return_value = None
+    bot = AsyncMock(spec=Bot)
+    bot.send_photo.return_value = MagicMock(message_id=42)
+    bot.edit_message_reply_markup.side_effect = TelegramBadRequest(
+        method=MagicMock(), message="reply markup is invalid"
+    )
+    topics = AsyncMock(spec=TopicService)
+    topics.ensure_personal_topic.return_value = 77
+    board = AsyncMock(spec=BoardService)
+
+    svc = SendService(
+        repo=repo,
+        sender=GroupSender(bot, sleeper=_instant),
+        registry=registry,
+        topic_service=topics,
+        board=board,
+    )
+    with structlog.testing.capture_logs() as logs:
+        sid = await svc.create_send(
+            lab_id=LAB_ID, program=LabProgram.SURROGATE, passport_file_id="pX"
+        )
+    await drain_pending_anchor_tasks()
+
+    assert sid == 5  # create_send survived the repaint failure
+    board.post_topic_anchor.assert_awaited_once()  # anchor unaffected
+    assert any(e["event"] == "lab_board_green_repaint_failed" for e in logs)
 
 
 async def test_create_send_logs_started_and_completed(

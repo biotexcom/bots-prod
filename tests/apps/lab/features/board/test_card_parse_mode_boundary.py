@@ -31,7 +31,7 @@ def test_card_ops_is_html_never_none() -> None:
 
 
 def test_plain_sites_stay_none() -> None:
-    # The six operator/verdict/ladder/dialog sends that must NOT become HTML.
+    # The seven operator/verdict/ladder/dialog sends that must NOT become HTML.
     # Each anchor pins the specific call so a future edit that flips it to HTML
     # (or routes it through the card helper) trips this lock.
     plain = {

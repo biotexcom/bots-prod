@@ -10,6 +10,12 @@ from typing import Literal
 from apps.lab.models.enums import FileVerdict
 from libs.core.i18n import _t
 
+# The closed set of intake-ladder stages (a file's reply is born ⏳ waiting and
+# lives straight to 👀 reading → 🧾 crosscheck → verdict). A strict SUPERSET of
+# `libs/llm/mcp/registry.py::ToolLadderStage` — tools never signal "waiting";
+# mypy checks the subset direction where an on_stage callback calls ladder_stage.
+type LadderStage = Literal["waiting", "reading", "crosscheck"]
+
 
 @dataclass(frozen=True, slots=True)
 class BoardTemplates:
@@ -104,7 +110,7 @@ class BoardTemplates:
     # ---- intake: per-file reply ladder (fix-2 §4.11A, item 11) ----------
     @staticmethod
     def ladder_stage(
-        stage: Literal["waiting", "reading", "crosscheck"],
+        stage: LadderStage,
         *,
         seq: int = 0,
     ) -> str:
@@ -182,7 +188,7 @@ class BoardTemplates:
 # Per-stage ladder pools (item 11, design §4.11): a bilingual `_t` pool per stage,
 # rotated by the file's arrival index so a burst reads a little differently each
 # line. Hard-UZ on screen (the RU half only feeds the manager-spec table).
-_LADDER_POOLS: dict[str, tuple[Callable[[], str], ...]] = {
+_LADDER_POOLS: dict[LadderStage, tuple[Callable[[], str], ...]] = {
     "waiting": (
         lambda: _t(
             ru="⏳ В очереди, скоро обработаю", uz="⏳ Navbatda, tez orada ko'raman"

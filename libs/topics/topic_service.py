@@ -165,7 +165,18 @@ class TopicService:
         its thread id (GENERAL_THREAD_ID). The board + the girl-less general
         questions both live in this one main topic — reverses the old «hide General
         + create a dedicated board topic» intent."""
-        await self._bot.edit_general_forum_topic(chat_id=group_id, name=board_name)
+        try:
+            await self._bot.edit_general_forum_topic(chat_id=group_id, name=board_name)
+        except TelegramBadRequest as exc:
+            # Telegram 400s an edit that changes nothing (cf. the lab's
+            # edit_forum_topic rename handling) — every boot after the first is
+            # exactly that. A benign noop must not abort the caller's bootstrap
+            # (it would skip the header re-post behind one isolation catch).
+            # Both server spellings («message is not modified» / TOPIC_NOT_MODIFIED).
+            low = exc.message.lower()
+            if "not modified" not in low and "not_modified" not in low:
+                raise
+            logger.debug("board_rename_noop", group_id=group_id)
         logger.info(
             "topic_created",
             group_id=group_id,

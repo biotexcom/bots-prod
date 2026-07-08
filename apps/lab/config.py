@@ -20,11 +20,14 @@ class LabConfig:
     lab_id: int
     name: str
     group_id: int  # forum supergroup id
-    board_topic_id: int  # permanent dedicated board topic
+    # RETIRED (item 13): the board lives in General (thread 1); loaded, unused.
+    board_topic_id: int
     # 1d C18: the lab's language — the LABS block tells the brain the
     # translation target. Defaults keep the 1c test fixtures valid.
     language: str = "uz"
-    # 1d C3: the persisted «❓ Общие вопросы» topic (created on demand).
+    # RETIRED (item 15): girl-less Q&A rerouted to General (thread 1); the
+    # on-demand «❓ Общие вопросы» topic is gone. Loaded, unused — column
+    # removal is a fix-2b follow-up (backwards-read, database.md §19).
     general_topic_id: int | None = None
 
 

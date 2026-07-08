@@ -45,7 +45,7 @@ from apps.lab.services.intake_queue_poller import RETRY_TRANSIENT_S, retry_secon
 from apps.lab.services.slotting import SlottingInput, apply_slotting, is_complete
 from libs.core.timezone import business_today, now_tashkent
 from libs.lab_link import CandidateLabSink
-from libs.llm.mcp.registry import LadderStage, ToolContext
+from libs.llm.mcp.registry import ToolContext, ToolLadderStage
 from libs.models.enums import FileSource, Surface
 from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
 from libs.vision.frames import VideoExtractError
@@ -343,7 +343,11 @@ class LabIntakeService:
             try:
                 # 1. JOURNAL FIRST OF ALL (fix-2 §4.11б): the row exists before the
                 # download — only Postgres can fail before it (and if it is down the
-                # whole bot is down). Born 'processing', due at the crash deadline; a
+                # whole bot is down). NOTE (item-12 rework): the burst collector now
+                # buffers a drop IN MEMORY for the quiet window (≥1.5 s) before this
+                # journal write — a restart inside that window loses the pack. The
+                # accepted anchor-UX trade-off; the poller covers everything AFTER
+                # this row exists. Born 'processing', due at the crash deadline; a
                 # clean run marks it done long before then. attempt > 0 → the poller
                 # already owns the row, so no INSERT here.
                 if attempt == 0:
@@ -647,14 +651,14 @@ class LabIntakeService:
 
     def _make_stage_hook(
         self, group_id: int, reply_id: int, seq: int
-    ) -> Callable[[LadderStage], None]:
+    ) -> Callable[[ToolLadderStage], None]:
         """A sync callback the operator's tools call to paint the ladder: 👀 on the
         read, 🧾 on the cross-check. Fire-and-forget edits (held in a strong-ref set,
-        coalesced by the sender). `LadderStage` is a closed Literal, so the stage is
+        coalesced by the sender). `ToolLadderStage` is a closed Literal, so the stage is
         always a valid `ladder_stage` key — no unknown-stage branch to guard. `seq`
         is the file's arrival index, so a burst reads a little differently (item 11)."""
 
-        def on_stage(stage: LadderStage) -> None:
+        def on_stage(stage: ToolLadderStage) -> None:
             task = asyncio.create_task(
                 self._edit(
                     group_id, reply_id, BoardTemplates.ladder_stage(stage, seq=seq)
@@ -718,7 +722,7 @@ class LabIntakeService:
         operator_id: int,
         *,
         file_id: str | None = None,
-        on_stage: Callable[[LadderStage], None] | None = None,
+        on_stage: Callable[[ToolLadderStage], None] | None = None,
     ) -> str:
         snapshot = await self._repo.read_snapshot(send_id)
         prompt = _build_prompt(await self._send(send_id), snapshot, file_kind, file_id)
