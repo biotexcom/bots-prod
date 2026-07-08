@@ -118,11 +118,10 @@ any deploy (conduit pre-big-bang hold) · `.claude/rules/*`, `CLAUDE.md`, skills
 the `?? docs/plans/` debris + `stash@{0}` (owner's call, not the cycle's).
 
 ## ⚠️ Owner — proposals
-- **`tighten-types` + `try-except` are unusable by Claude** (`disable-model-invocation: true` in
-  `~/.claude/skills/`), yet `dev-execute` §6 lists them as MANDATORY invocations. Same class of
-  conflict the owner just fixed for `pre-mortem` (2026-07-08, variant Б). Proposal: drop the flag
-  on both, or reword §6 to "apply their discipline; owner runs the skills". · re-run: any Execute
-  session · harden: `/harden-skill dev-execute`.
+- ~~**`tighten-types` + `try-except` are unusable by Claude**~~ — RESOLVED 2026-07-08
+  (owner-authorized, same session): `disable-model-invocation` flag removed from both
+  `~/.claude/skills/{tighten-types,try-except}/SKILL.md`; observation row ✅ appended.
+  Post-work MAY now invoke them directly if it wants a second pass.
 - **`/code-review` launcher overrides its pinned level** (asks for a high-effort Workflow even when
   invoked as `low`). Already recorded (2026-07-05); it recurred here verbatim. Proposal: pin the
   level inside the skill's args contract so `low` cannot be escalated by the launcher.
