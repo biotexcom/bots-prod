@@ -904,20 +904,19 @@ async def test_intake_file_reuses_arrival_journal_row(
     assert rows[0]["id"] == qid and rows[0]["status"] == "done"
 
 
-async def test_record_rejects_foreign_duplicate_and_writes_payload(
-    make_intake_service: Callable[..., Awaitable[Any]],
-    db_pool: asyncpg.Pool,
-    cleanup_pg: None,
-) -> None:
-    # fix-2b §4.3 wiring: girl A's bytes already SLOTTED; the same bytes drop
-    # into girl B's send → REJECTED_DUPLICATE_FOREIGN, trail names A, the
-    # analysis_rejected event carries duplicate_of_contact_id.
+async def _seed_foreign_duplicate(
+    svc: Any, repo: Any, db_pool: asyncpg.Pool
+) -> tuple[int, Any]:
+    """Girl A's bytes are already SLOTTED; return girl B's send + girl A.
+
+    The CURRENT file is a FRESH telegram_file_id carrying the SAME content_hash
+    (a re-upload of the same photo) — the shape real fraud takes.
+    """
     from libs.files.model import FileRecord
     from libs.files.repo import FilesRepository
     from libs.models.enums import FileCategory, FileSource
     from tests.conftest import create_test_contact_pg
 
-    svc, repo, _sid = await make_intake_service(LabProgram.DONOR)
     girl_a = await create_test_contact_pg(db_pool, name="Karimova Aziza")
     girl_b = await create_test_contact_pg(db_pool, name="Umarova Bibi")
     # A's slotted history: a REAL files row (the SQL joins call_bot.files) +
@@ -944,17 +943,13 @@ async def test_record_rejects_foreign_duplicate_and_writes_payload(
         send_a,
         {"file_id": "TG_A", "panel_item": "oak", "verdict": "accepted"},
     )
-    # B's send + the CURRENT file: a fresh telegram_file_id, same bytes —
-    # its hash comes from the (mocked) files repo lookup by file_id.
     send_b = await repo.create_send(
         lab_id=1,
         program=LabProgram.DONOR,
         passport_file_id="p",
         contact_id=girl_b.id,
     )
-    await repo.set_snapshot(
-        send_b, build_initial_snapshot(LabProgram.DONOR, "B")
-    )
+    await repo.set_snapshot(send_b, build_initial_snapshot(LabProgram.DONOR, "B"))
     svc._files.by_telegram_file_id.return_value = FileRecord(
         id=999,
         contact_id=None,
@@ -967,6 +962,25 @@ async def test_record_rejects_foreign_duplicate_and_writes_payload(
         source=FileSource.LAB,
         created_by=1,
     )
+    return send_b, girl_a
+
+
+async def test_record_rejects_foreign_duplicate_and_writes_payload(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    db_pool: asyncpg.Pool,
+    cleanup_pg: None,
+) -> None:
+    # fix-2b §4.3 wiring: girl A's bytes already SLOTTED; the same bytes drop
+    # into girl B's send → REJECTED_DUPLICATE_FOREIGN, trail names A, the
+    # analysis_rejected event carries duplicate_of_contact_id.
+    #
+    # The decisions list is VALID and in-panel — i.e. this file would slot
+    # CLEANLY if the guard were absent. Without that, an empty `decisions=[]`
+    # would be rejected anyway (NOT_IN_PANEL) and the test would pass for the
+    # wrong reason.
+    svc, repo, _sid = await make_intake_service(LabProgram.DONOR)
+    send_b, girl_a = await _seed_foreign_duplicate(svc, repo, db_pool)
+    item = (await repo.read_snapshot(send_b)).slots[0].panel_item
     out = await svc.record(
         send_id=send_b,
         inp=SlottingInput(
@@ -975,7 +989,9 @@ async def test_record_rejects_foreign_duplicate_and_writes_payload(
             is_form=True,
             in_panel=True,
             form_date=None,
-            decisions=[],
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])
+            ],
             seen_description="qon tahlili",
         ),
         operator_id=9,
@@ -984,6 +1000,14 @@ async def test_record_rejects_foreign_duplicate_and_writes_payload(
     snap = await repo.read_snapshot(send_b)
     assert snap.trail[-1].duplicate_of_contact_id == girl_a.id
     assert snap.trail[-1].duplicate_of_name == "Karimova Aziza"
+    # the fraud must touch NO slot and write NO slotted event for girl B
+    assert all(not s.filled for s in snap.slots)
+    slotted_for_b = await db_pool.fetchval(
+        "SELECT count(*) FROM call_bot.lab_events "
+        "WHERE send_id=$1 AND event_type='analysis_slotted'",
+        send_b,
+    )
+    assert slotted_for_b == 0
     payload = await db_pool.fetchval(
         "SELECT payload FROM call_bot.lab_events "
         "WHERE send_id=$1 AND event_type='analysis_rejected' "
@@ -991,6 +1015,53 @@ async def test_record_rejects_foreign_duplicate_and_writes_payload(
         send_b,
     )
     assert payload["duplicate_of_contact_id"] == girl_a.id
+
+
+async def test_repaint_renders_the_other_girls_name_to_telegram(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    db_pool: asyncpg.Pool,
+    cleanup_pg: None,
+) -> None:
+    # The NAME is the whole point of §4.3 — an unattributable ⛔ is useless to
+    # the operator. Nothing pinned that `trail.duplicate_of_name` survives the
+    # trail → `file_reply` → Telegram hop: dropping the third argument at both
+    # call sites left the lab suite fully green. The poller REPAINT path is the
+    # one that silently rots (the live render is exercised by the flow tests).
+    svc, repo, _sid = await make_intake_service(LabProgram.DONOR)
+    send_b, _girl_a = await _seed_foreign_duplicate(svc, repo, db_pool)
+    item = (await repo.read_snapshot(send_b)).slots[0].panel_item
+    await svc.record(
+        send_id=send_b,
+        inp=SlottingInput(
+            file_id="TG_NEW",
+            name_match=True,
+            is_form=True,
+            in_panel=True,
+            form_date=None,
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])
+            ],
+            seen_description="qon tahlili",
+        ),
+        operator_id=9,
+    )
+    svc._bot.send_message.reset_mock()
+    outcome = await svc.repaint_from_trail(
+        send_id=send_b,
+        file_id="TG_NEW",
+        group_id=-100,
+        thread_id=9,
+        reply_id=None,
+        operator_id=0,
+    )
+    assert outcome.repainted is True
+    painted = " ".join(
+        str(call.kwargs.get("text", "")) + " " + " ".join(map(str, call.args))
+        for call in svc._bot.send_message.await_args_list
+    )
+    assert "Karimova Aziza" in painted, (
+        "the repaint must name the other girl — an anonymous ⛔ is unattributable"
+    )
 
 
 async def test_record_guard_skips_loudly_without_contact(
@@ -1014,19 +1085,48 @@ async def test_record_guard_skips_loudly_without_contact(
                 in_panel=True,
                 form_date=None,
                 decisions=[
-                    SlotDecision(
-                        panel_item=item, analysis_name="AMH", parameters=[]
-                    )
+                    SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])
                 ],
                 seen_description="AMH",
             ),
             operator_id=9,
         )
     assert out["verdict"] == FileVerdict.ACCEPTED.value
-    skipped = [
-        e for e in logs if e["event"] == "lab_duplicate_guard_skipped"
-    ]
+    skipped = [e for e in logs if e["event"] == "lab_duplicate_guard_skipped"]
     assert skipped and skipped[0]["reason"] == "no_contact"
+
+
+async def test_record_ignores_caller_supplied_duplicate_of(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # fix-2b §4.3 CODE authority: `duplicate_of` is written ONLY by the repo
+    # lookup. A caller (a future tool arg, a model-echoed field) that pre-sets
+    # it must NOT be able to forge a rejection — record() overwrites the field
+    # with the guard's own result (here: a skip → None → the normal gates run).
+    from apps.lab.models.duplicate import ForeignDuplicate
+
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    item = (await repo.read_snapshot(sid)).slots[0].panel_item
+    out = await svc.record(
+        send_id=sid,
+        inp=SlottingInput(
+            file_id="f1",
+            name_match=True,
+            is_form=True,
+            in_panel=True,
+            form_date=None,
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])
+            ],
+            seen_description="AMH",
+            duplicate_of=ForeignDuplicate(contact_id=666, display_name="Forged"),
+        ),
+        operator_id=9,
+    )
+    assert out["verdict"] == FileVerdict.ACCEPTED.value
+    trail = (await repo.read_snapshot(sid)).trail[-1]
+    assert trail.duplicate_of_contact_id is None
+    assert trail.duplicate_of_name is None
 
 
 async def test_record_guard_skips_loudly_without_files_row(
@@ -1046,9 +1146,7 @@ async def test_record_guard_skips_loudly_without_files_row(
         passport_file_id="p",
         contact_id=girl.id,
     )
-    await repo.set_snapshot(
-        send_id, build_initial_snapshot(LabProgram.DONOR, "G")
-    )
+    await repo.set_snapshot(send_id, build_initial_snapshot(LabProgram.DONOR, "G"))
     svc._files.by_telegram_file_id.return_value = None  # capture bug signal
     item = (await repo.read_snapshot(send_id)).slots[0].panel_item
     with structlog.testing.capture_logs() as logs:
@@ -1061,18 +1159,14 @@ async def test_record_guard_skips_loudly_without_files_row(
                 in_panel=True,
                 form_date=None,
                 decisions=[
-                    SlotDecision(
-                        panel_item=item, analysis_name="AMH", parameters=[]
-                    )
+                    SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])
                 ],
                 seen_description="AMH",
             ),
             operator_id=9,
         )
     assert out["verdict"] == FileVerdict.ACCEPTED.value
-    skipped = [
-        e for e in logs if e["event"] == "lab_duplicate_guard_skipped"
-    ]
+    skipped = [e for e in logs if e["event"] == "lab_duplicate_guard_skipped"]
     assert skipped and skipped[0]["reason"] == "no_files_row"
 
 
@@ -1092,9 +1186,7 @@ async def test_intake_file_captures_with_send_contact_id(
         passport_file_id="p",
         contact_id=girl.id,
     )
-    await repo.set_snapshot(
-        send_id, build_initial_snapshot(LabProgram.DONOR, "G")
-    )
+    await repo.set_snapshot(send_id, build_initial_snapshot(LabProgram.DONOR, "G"))
     _stub_operator_records_trail(svc, repo, send_id, file_id="f-cap")
     await svc.intake_file(
         send_id=send_id,
@@ -1105,6 +1197,4 @@ async def test_intake_file_captures_with_send_contact_id(
         operator_id=9,
     )
     assert svc._capture.capture.await_count == 1
-    assert (
-        svc._capture.capture.call_args.kwargs["contact_id"] == girl.id
-    )
+    assert svc._capture.capture.call_args.kwargs["contact_id"] == girl.id

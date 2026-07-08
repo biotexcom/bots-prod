@@ -2,7 +2,7 @@
 
 Tier-A only: turn a video into ONE contact-sheet montage so the existing
 photo pipeline (read_file → operator → slotting) can answer «is this an
-ultrasound?» with a single Opus vision read. Sampling is UNIFORM mpdecimate +
+ultrasound?» with a single Claude vision read. Sampling is UNIFORM mpdecimate +
 a ≥1 s cadence (ultrasound is a continuous sweep — neighbouring frames are
 dupes; scene-detection would be wrong). NO measuring/reading findings.
 
@@ -23,7 +23,7 @@ FRAME_COUNT = 6  # owner-tunable; confirmed by probing real УЗИ clips at acce
 # Per-frame WIDTH cap (px). The scale filter bounds width only; height follows
 # the source aspect ratio (-2). For the usual landscape УЗИ capture this is the
 # long edge; a portrait clip's height is left unbounded by design (rare).
-MAX_FRAME_WIDTH = 1024  # Opus vision; speckle + probe UI stay legible
+MAX_FRAME_WIDTH = 1024  # Claude vision; speckle + probe UI stay legible
 FFMPEG_TIMEOUT_S = 60
 
 # frame count → (cols, rows) tile grid (kept square-ish, cols ≥ rows)

@@ -4,8 +4,9 @@
 `DocumentReaderService` keeps its external contract but routes per read (mime →
 label → surface, fix-2b §4.2): it holds BOTH `VisionReader` adapters —
 `GeminiVisionReader` (reads gs:// natively on Vertex) and `ClaudeVisionReader`
-(the Sonnet 5 document-reader manager + the ffmpeg montage; reads passports
-first on the manager route). Fail-loud on empty Gemini project (via
+(the Sonnet 5 document-reader manager + the ffmpeg montage; reads a PASSPORT
+label first on any surface, and anything unlabeled on the manager surface).
+Fail-loud on empty Gemini project (via
 `build_gemini_client`) or an empty document-reader brain dir.
 """
 
@@ -54,8 +55,9 @@ class VisionProvider(Provider):
         )
 
         # The Claude eye (Sonnet 5) — the document-reader manager wrapped by
-        # ClaudeVisionReader (montage lives here); reads passports first on the
-        # manager route and video via ffmpeg-montage per fix-2b §4.2.
+        # ClaudeVisionReader (the montage lives here). Per fix-2b §4.2 it reads a
+        # PASSPORT label first on any surface; video always routes to Gemini
+        # first, so the ffmpeg montage runs only when Claude is the fallback.
         brain_dir = settings.document_reader_project_path
         if not brain_dir:
             raise ValueError(

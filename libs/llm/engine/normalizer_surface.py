@@ -3,9 +3,12 @@ drives the engine (cwd/tools/pool/memory), the in-repo `ai/` brain dir,
 and (via Surface) the MCP gate. Adding a partner group later = one row + one
 brain file, not a new ClaudeProcessManager subclass.
 
-MED0 registers ONLY `DOCUMENT_READER` live; later phases add their own rows. The
-existing `NormalizerProcessManager` / `TreatmentNormalizerProcessManager`
-subclasses are NOT migrated here (decision §0.4) — they keep running unchanged.
+Every Claude surface is now registered here and built from its `SurfaceConfig`:
+`DOCUMENT_READER` (libs/providers/vision.py), `LAB_OPERATOR` + the lab dialog
+(apps/lab/providers/), and `MANAGER_ANALYSES` + `TREATMENT` (the two normalizer
+managers, apps/potential/providers/normalizer.py). A manager's model / pool /
+memory come from the builder below, NOT from the subclass — the class default is
+only a fallback, so read the builder to know what a surface actually runs.
 """
 
 from __future__ import annotations

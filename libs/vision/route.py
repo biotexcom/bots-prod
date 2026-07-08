@@ -1,26 +1,43 @@
 """Per-read vision routing (fix-2b §4.2) — a pure precedence table.
 
 CODE decides which eye reads a file (foundation §1 AI/code split): never a
-model-supplied hint, never the async classifier label ALONE (it is written
-fire-and-forget AFTER capture, so a fresh file is usually still UNCLASSIFIED —
-the race is why rule 4 falls back to the SURFACE). The other reader is always
-the fallback (`VisionRoute.fallback`).
+model-supplied hint, and never a classifier label the CODE has not confirmed is
+usable — the label is written fire-and-forget AFTER capture, so a fresh file is
+usually still UNCLASSIFIED. That race is why rules 4/5 fall back to the SURFACE.
+(Rules 2 and 3 DO route on the label alone — once it is present, it is trusted;
+what is never trusted is its presence.) Whichever eye is not primary is the
+fallback (`VisionRoute.fallback`).
 
-Precedence (top wins):
-1. video mime → Gemini (only Gemini reads video natively; Claude keeps the
-   ffmpeg-montage fallback);
-2. a KNOWN passport label → Claude on any surface (frontier vision for MRZ);
-3. known form-like labels → Gemini (cheap bulk vision, off the $200/mo pool);
-4. no usable label → by surface: manager dialog → Claude (passports arrive
-   there), everything else → Gemini.
+Precedence (top wins) — one `RouteRule` member each:
+1. VIDEO — video mime → Gemini (only Gemini reads video natively; Claude keeps
+   the ffmpeg-montage fallback);
+2. KNOWN_PASSPORT — a passport label → Claude on ANY surface (frontier vision
+   for MRZ);
+3. KNOWN_FORM_LIKE — a form-like label → Gemini (cheap bulk vision, off the
+   $200/mo pool);
+4. MANAGER_SURFACE — no usable label, manager dialog → Claude (passports arrive
+   there);
+5. DEFAULT_SURFACE — no usable label, any other surface → Gemini.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import TYPE_CHECKING, Final
 
 from libs.models.enums import FileCategory, LlmProvider, Surface
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+# The two eyes, each other's fallback. A MAP, not an `if GEMINI else CLAUDE`
+# inversion: a third `LlmProvider` member would make the inversion silently
+# answer GEMINI for it, while this raises KeyError at the first read.
+_OTHER_EYE: Final[Mapping[LlmProvider, LlmProvider]] = {
+    LlmProvider.GEMINI: LlmProvider.CLAUDE,
+    LlmProvider.CLAUDE: LlmProvider.GEMINI,
+}
 
 # Labels that mean "a bulk document" — stay on cheap Gemini vision even when
 # attached on the manager surface. ULTRASOUND_VIDEO here covers a PHOTO of a
@@ -53,11 +70,7 @@ class VisionRoute:
 
     @property
     def fallback(self) -> LlmProvider:
-        return (
-            LlmProvider.CLAUDE
-            if self.primary is LlmProvider.GEMINI
-            else LlmProvider.GEMINI
-        )
+        return _OTHER_EYE[self.primary]
 
 
 def route_vision_read(
@@ -66,15 +79,9 @@ def route_vision_read(
     if mime.startswith("video/"):
         return VisionRoute(primary=LlmProvider.GEMINI, rule=RouteRule.VIDEO)
     if category is FileCategory.PASSPORT:
-        return VisionRoute(
-            primary=LlmProvider.CLAUDE, rule=RouteRule.KNOWN_PASSPORT
-        )
+        return VisionRoute(primary=LlmProvider.CLAUDE, rule=RouteRule.KNOWN_PASSPORT)
     if category in _FORM_LIKE:
-        return VisionRoute(
-            primary=LlmProvider.GEMINI, rule=RouteRule.KNOWN_FORM_LIKE
-        )
+        return VisionRoute(primary=LlmProvider.GEMINI, rule=RouteRule.KNOWN_FORM_LIKE)
     if surface is Surface.MANAGER_ANALYSES:
-        return VisionRoute(
-            primary=LlmProvider.CLAUDE, rule=RouteRule.MANAGER_SURFACE
-        )
+        return VisionRoute(primary=LlmProvider.CLAUDE, rule=RouteRule.MANAGER_SURFACE)
     return VisionRoute(primary=LlmProvider.GEMINI, rule=RouteRule.DEFAULT_SURFACE)

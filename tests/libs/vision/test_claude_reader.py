@@ -11,6 +11,7 @@ import pytest
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager, StreamEvent
 from libs.models.enums import Surface
 from libs.vision.claude_reader import ClaudeVisionReader
+from libs.vision.errors import InfraErrorCause
 from libs.vision.reader import FileRef
 
 
@@ -171,21 +172,15 @@ async def _stream_error_facts(error_text: str):  # type: ignore[no-untyped-def]
 
 
 async def test_stream_error_generic_is_claude_stream(tmp_path: Path) -> None:
-    from libs.llm.engine.document_reader import InfraErrorCause
-
     facts = await _stream_error_facts("overloaded 529")
     assert facts.infra_error is InfraErrorCause.CLAUDE_STREAM
 
 
 async def test_stream_error_credit_maps_to_credit() -> None:
-    from libs.llm.engine.document_reader import InfraErrorCause
-
     facts = await _stream_error_facts("credit balance exhausted")
     assert facts.infra_error is InfraErrorCause.CREDIT
 
 
 async def test_stream_error_auth_maps_to_auth() -> None:
-    from libs.llm.engine.document_reader import InfraErrorCause
-
     facts = await _stream_error_facts("auth expired — run /login")
     assert facts.infra_error is InfraErrorCause.AUTH

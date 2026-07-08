@@ -3,7 +3,7 @@
 NO I/O — every decision here is deterministic given the operator's structured
 input + the current snapshot + today's date. This is the determinism guarantee:
 freshness, duplicate/replace, the per-file verdict, and completeness never depend
-on a model. The operator (Opus) decides name-match / is-form / which slot; CODE
+on a model. The operator (Sonnet 5) decides name-match / is-form / which slot; CODE
 decides everything age- and dedup-related. Property/mutation tested.
 """
 
@@ -116,7 +116,15 @@ def apply_slotting(
     """The whole code rulebook. Returns the NEW snapshot + the file verdict, and
     ALWAYS appends exactly one FileTrail entry (the file is never lost)."""
 
-    def reject(verdict: FileVerdict) -> tuple[LabSnapshot, FileVerdict]:
+    def reject(
+        verdict: FileVerdict, *, duplicate_of: ForeignDuplicate | None = None
+    ) -> tuple[LabSnapshot, FileVerdict]:
+        # `duplicate_of` is stamped on the trail ONLY by the duplicate gate below.
+        # Forwarding `inp.duplicate_of` for EVERY reject would make the trail's
+        # "named iff REJECTED_DUPLICATE_FOREIGN" invariant depend on the gate
+        # ORDER: a future gate hoisted above the duplicate gate would persist
+        # e.g. FileTrail(verdict=UNREADABLE, duplicate_of_name="Мария") and the
+        # board would print one girl's name on another girl's unreadable file.
         return (
             _with_trail(
                 snapshot,
@@ -125,7 +133,7 @@ def apply_slotting(
                 form_date=inp.form_date,
                 seen_description=inp.seen_description,
                 now=now,
-                duplicate_of=inp.duplicate_of,
+                duplicate_of=duplicate_of,
             ),
             verdict,
         )
@@ -133,11 +141,14 @@ def apply_slotting(
     if inp.duplicate_of is not None:
         # fix-2b §4.3 FIRST gate: the bytes are already accepted for another
         # girl — reject before any judgment-dependent gate.
-        return reject(FileVerdict.REJECTED_DUPLICATE_FOREIGN)
+        return reject(
+            FileVerdict.REJECTED_DUPLICATE_FOREIGN, duplicate_of=inp.duplicate_of
+        )
 
     if inp.unreadable:
-        # fix-1 #13 FIRST gate: a file the operator could not read yields no
-        # reliable is_form/name_match — record UNREADABLE, touch no slot.
+        # fix-1 #13: checked SECOND, ahead of every judgment-dependent gate — a
+        # file the operator could not read yields no reliable is_form/name_match,
+        # so record UNREADABLE and touch no slot.
         return reject(FileVerdict.UNREADABLE)
 
     is_video = file_kind == "video"

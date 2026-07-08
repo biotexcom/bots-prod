@@ -166,9 +166,12 @@ class LabIntakeService:
             # §9А(в): lab_source is CODE-supplied — never a model arg.
             inp = dataclasses.replace(inp, lab_source=cfg.name)
 
+        # §4.3: duplicate_of is CODE authority — always OVERWRITE (never
+        # `if foreign is not None`), so a caller-supplied value can neither
+        # forge a rejection nor survive a guard skip. The DB lookup is the
+        # only writer of this field.
         foreign = await self._foreign_duplicate(send, inp.file_id)
-        if foreign is not None:
-            inp = dataclasses.replace(inp, duplicate_of=foreign)
+        inp = dataclasses.replace(inp, duplicate_of=foreign)
 
         def mutate(snapshot: LabSnapshot) -> tuple[LabSnapshot, list[LabEventRow]]:
             new_snap, verdict = apply_slotting(
@@ -201,9 +204,7 @@ class LabIntakeService:
                 }
                 if inp.duplicate_of is not None:
                     payload["duplicate_of_contact_id"] = inp.duplicate_of.contact_id
-                events = [
-                    (LabEventType.ANALYSIS_REJECTED, payload, operator_id)
-                ]
+                events = [(LabEventType.ANALYSIS_REJECTED, payload, operator_id)]
             return new_snap, events
 
         new_snap = await self._repo.apply_to_snapshot(send_id, mutate)
@@ -671,10 +672,15 @@ class LabIntakeService:
         self, send: LabSend | None, file_id: str
     ) -> ForeignDuplicate | None:
         """fix-2b §4.3: is this file byte-identical to one already SLOTTED for
-        ANOTHER girl? Read-only; runs BEFORE the locked mutate. A missing
-        prerequisite skips the guard LOUDLY (WARNING) — capture runs before
-        the operator, so a missing files row signals a capture bug and must
-        never block intake. No error-topic page — business signal (F4)."""
+        ANOTHER girl? Read-only; runs BEFORE the locked mutate.
+
+        Two DIFFERENT skips, both LOUD (WARNING) and neither blocking intake:
+        `no_contact` — a pre-1c send with no linked girl; normal, nobody to
+        compare against. `no_files_row` — capture runs before the operator, so
+        an absent row means the file_id never reached `files` (a capture bug, or
+        an echoed file_id). Neither pages the error topic — business signal (F4).
+        A DB error is NOT caught here: it propagates, so the guard fails CLOSED
+        rather than waving a possibly-foreign file through."""
         if send is None or send.contact_id is None:
             logger.warning(
                 "lab_duplicate_guard_skipped",

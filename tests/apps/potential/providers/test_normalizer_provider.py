@@ -48,3 +48,42 @@ def test_both_providers_wire_sonnet() -> None:
     assert "class TreatmentNormalizerProvider" in prov_src
     assert "Surface.MANAGER_ANALYSES" in prov_src
     assert "Surface.TREATMENT" in prov_src
+
+
+# EVERY provider that builds a manager from a SurfaceConfig. A new Claude surface
+# adds its provider file here — the drift-lock below then demands it forwards the
+# configured model. Keep in sync with `grep -rn "model=cfg.model" apps/ libs/`.
+_SURFACE_PROVIDERS: dict[str, int] = {
+    "apps/potential/providers/normalizer.py": 2,  # normalizer + treatment
+    "apps/lab/providers/intake.py": 1,  # lab-operator
+    "apps/lab/providers/dialog.py": 1,  # lab dialog
+    "libs/providers/vision.py": 1,  # the Claude vision eye
+}
+
+
+def test_providers_forward_cfg_model_into_the_manager() -> None:
+    # DRIFT-LOCK (C11). Before fix-2b the `mgr._model == MODEL_OPUS` pins doubled
+    # as a forwarding guard: the class default was sonnet, so a dropped
+    # `model=cfg.model` showed up as the wrong model. Now that every surface here
+    # IS sonnet, a dropped forward is INVISIBLE — the manager falls back to the
+    # identical class default and every model pin stays green. Then the day a
+    # surface moves back to Opus, the config change is silently ignored.
+    # Pin the forward at the source, at EVERY site.
+    for path, expected in _SURFACE_PROVIDERS.items():
+        src = Path(path).read_text()
+        assert src.count("model=cfg.model") == expected, (
+            f"{path} must forward model=cfg.model {expected}× "
+            "— a dropped forward silently pins the class default"
+        )
+
+
+def test_surface_provider_inventory_is_complete() -> None:
+    # ...and the inventory itself cannot rot: no provider may forward a model
+    # without being listed above (else the drift-lock silently skips it, which
+    # is exactly how apps/lab/providers/{intake,dialog}.py were first missed).
+    found = {
+        path
+        for path in Path().glob("**/providers/*.py")
+        if "test" not in str(path) and "model=cfg.model" in path.read_text()
+    }
+    assert {Path(p) for p in _SURFACE_PROVIDERS} == found

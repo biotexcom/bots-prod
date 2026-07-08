@@ -18,9 +18,9 @@ from libs.models.enums import Surface
 
 
 class NormalizerProcessManager(ClaudeProcessManager):
-    """Regular normalizer — every flow except the two treatment flows. Wired on
-    Opus 4.8 by NormalizerProvider (2026-06-09 claude-cli-rework design §2.7:
-    all normalization on Opus)."""
+    """Regular normalizer — every flow except the two treatment flows. Wired to
+    the model in `build_normalizer_config` by NormalizerProvider — Sonnet 5 since
+    fix-2b §4.1 (owner 2026-07-07); QA alone stays on Opus."""
 
     __slots__ = ()
 
@@ -29,8 +29,7 @@ class TreatmentNormalizerProcessManager(ClaudeProcessManager):
     """Treatment normalizer — verdict_treatment + treatment_prolong only.
 
     Identical wiring to NormalizerProcessManager (same cwd / rules / prompt /
-    Opus model since the 2026-06-09 design §2.7 moved everything to Opus). The
-    class exists as
+    model — Sonnet 5 since fix-2b §4.1). The class exists as
     a separate Dishka DI key so the treatment flows resolve their own APP-scope
     manager and NormalizerKillMiddleware can enumerate both manager types.
     """
@@ -47,7 +46,7 @@ class NormalizerProvider(Provider):
     ) -> AsyncIterator[NormalizerProcessManager]:
         # Unified onto SurfaceConfig (conduit-1b): the manager brain now lives in
         # the SURFACES registry like lab-operator. Behaviour-identical — the
-        # builder reproduces every config arg (Opus, DENY_ALL_FS, tools="",
+        # builder reproduces every config arg (model, DENY_ALL_FS, tools="",
         # "norm" memory, pool == DEFAULT_POOL); max_turns stays the manager's own
         # default of 3 (neither path passes it).
         cfg = build_normalizer_config(

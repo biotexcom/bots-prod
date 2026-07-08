@@ -3,7 +3,8 @@ adapters, design §4 / reuse §1.4/§3; fix-2b §4.2 per-read routing).
 
 Every surface (manager passport/receipts, lab forms, doctor documents) reads
 documents through this one service → one entry point, never a per-surface copy.
-It resolves the `FileRef` from `ctx.file_id`, then picks the reader ORDER per
+It resolves the `FileRef` from the CODE-supplied `file_id` (the MCP tool passes
+its `ctx.file_id`), then picks the reader ORDER per
 file via `route_vision_read` (mime → known label → surface): `GeminiVisionReader`
 (a flat Vertex call on `gs://` — no Claude session) and `ClaudeVisionReader` (the
 Sonnet 5 document-reader manager, the ONLY path that runs a `remember=False`
@@ -29,6 +30,8 @@ from libs.vision.reader import FileRef
 from libs.vision.route import route_vision_read
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from redis.asyncio import Redis
 
     from libs.files.repo import FilesRepository
@@ -45,13 +48,13 @@ UNREADABLE: Final = "unreadable"
 
 
 # The "serious → immediately" categories (foundation §11-12).
-_CLAUDE_CAUSES = frozenset(
+_CLAUDE_CAUSES: Final[frozenset[InfraErrorCause]] = frozenset(
     {InfraErrorCause.CLAUDE_STREAM, InfraErrorCause.CREDIT, InfraErrorCause.AUTH}
 )
 
 # The error-topic source namespace per reader provider (fix-2b §4.2) — so the
-# degradation page names the ACTUAL primary regardless of which eye read first.
-_SOURCE_OF: dict[LlmProvider, VisionErrorSource] = {
+# degradation page names the eye the ROUTE picked, not a hardcoded provider.
+_SOURCE_OF: Final[Mapping[LlmProvider, VisionErrorSource]] = {
     LlmProvider.GEMINI: VisionErrorSource.GEMINI,
     LlmProvider.CLAUDE: VisionErrorSource.CLAUDE,
 }
@@ -144,8 +147,9 @@ class DocumentReaderService:
     """The ONE shared vision service (unchanged external contract). Holds BOTH
     reader adapters — `GeminiVisionReader` and `ClaudeVisionReader` (Sonnet 5) —
     and resolves the read ORDER per file via `route_vision_read` (fix-2b §4.2:
-    mime → known label → surface). Resolves the file to read from `ctx.file_id`
-    (a deterministic `files`-row lookup, D1), never the model's echoed text.
+    mime → known label → surface). Resolves the file to read from the
+    CODE-supplied `file_id`
+    (a deterministic `files`-row lookup), never the model's echoed text.
     Chosen-primary `unreadable` → the other eye → dead-letter; the external
     `read` still returns `DocumentFacts`, never a silent empty success.
     """
@@ -173,18 +177,23 @@ class DocumentReaderService:
     async def read(
         self, *, telegram_id: int, prompt: str, file_id: str | None, surface: Surface
     ) -> DocumentFacts:
-        # design §10: NEVER log raw bytes. The started log MOVES after file
-        # resolution (C4) so it carries the chosen route; the pre-resolution
-        # failure paths below each emit their own explicit event.
+        # design §10: NEVER log raw bytes. The started log fires AFTER file
+        # resolution so it carries the chosen route; every pre-resolution failure
+        # path below emits its own explicit event instead.
         if self._redis is not None and await self._redis.get("vision:kill"):
             # C20: `SET vision:kill 1` = the ops lever — one global flag, the
             # surface named in the (throttled) notice.
-            if self._escalator is not None:
-                await self._escalator.escalate(
-                    source=VisionErrorSource.VISION,
-                    cause=InfraErrorCause.KILLED,
-                    line=f"vision killed by ops flag (surface={surface})",
-                )
+            # Route through `_escalate`, NOT `self._escalator.escalate` directly:
+            # the wrapper falls back to a WARNING when no escalator is wired
+            # (a construction the ctor still blesses). Calling the escalator
+            # directly under an `is not None` guard would return this read with
+            # ZERO log lines — the `document_read_started` INFO now fires after
+            # file resolution, so this branch is the only thing that speaks.
+            await self._escalate(
+                source=VisionErrorSource.VISION,
+                cause=InfraErrorCause.KILLED,
+                line=f"vision killed by ops flag (surface={surface})",
+            )
             return DocumentFacts.unreadable()
         if file_id is None:
             # The seam MUST supply the code-set file_id; None = an orchestration
@@ -215,8 +224,8 @@ class DocumentReaderService:
             if route.primary is LlmProvider.GEMINI
             else (self._claude, self._gemini)
         )
-        # Moved AFTER resolution so the chosen route is on the event (C4);
-        # the earlier failure paths each emit their own explicit event.
+        # After resolution, so the chosen route is on the event; the earlier
+        # failure paths each emit their own explicit event.
         logger.info(
             "document_read_started",
             tid=telegram_id,
@@ -265,7 +274,7 @@ class DocumentReaderService:
             p_cause = primary_facts.infra_error
             f_cause = facts.infra_error
             if p_cause is not None or f_cause is not None:
-                # Taxonomy cases 2+3, PROVIDER-keyed (C5, position-independent):
+                # Taxonomy cases 2+3, PROVIDER-keyed and position-independent:
                 # the Claude-side cause wins the claude:{cause} axis when it is
                 # "serious → immediately" (credit/auth/stream — all of them);
                 # else page on the Gemini-side cause. Reduces exactly to the

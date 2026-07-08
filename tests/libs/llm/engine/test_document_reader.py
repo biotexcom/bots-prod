@@ -4,6 +4,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 import structlog
+from fakeredis import FakeServer
+from fakeredis.aioredis import FakeRedis
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -14,6 +16,7 @@ from libs.llm.engine.document_reader import (
     parse_document_reply,
 )
 from libs.models.enums import FileCategory, FileSource, Surface
+from libs.vision.errors import InfraErrorCause
 
 _BASE_RECORD = FileRecord(
     id=1,
@@ -261,8 +264,6 @@ def test_only_non_facts_object_stays_unreadable_when_wrapped() -> None:
 
 
 def test_unreadable_factory_identity() -> None:
-    from libs.llm.engine.document_reader import InfraErrorCause
-
     facts = DocumentFacts.unreadable()
     assert facts.doc_type == "unreadable"
     assert facts.parse_ok is False
@@ -272,10 +273,7 @@ def test_unreadable_factory_identity() -> None:
     assert caused.raw == "boom"
 
 
-def _fake_redis():  # type: ignore[no-untyped-def]
-    from fakeredis import FakeServer
-    from fakeredis.aioredis import FakeRedis
-
+def _fake_redis() -> FakeRedis:
     return FakeRedis(server=FakeServer(), decode_responses=True)
 
 
@@ -297,8 +295,6 @@ def _svc_with_escalation(gemini_facts: DocumentFacts, claude_facts: DocumentFact
 async def test_taxonomy_degraded_pages_but_read_succeeds() -> None:
     # Case 1: Gemini infra-failed, Claude READ it → one throttled ERROR line;
     # the read still returns the facts.
-    from libs.llm.engine.document_reader import InfraErrorCause
-
     good = DocumentFacts(doc_type="analysis_form", parse_ok=True)
     svc = _svc_with_escalation(
         DocumentFacts.unreadable(cause=InfraErrorCause.GEMINI_API), good
@@ -315,8 +311,6 @@ async def test_taxonomy_degraded_pages_but_read_succeeds() -> None:
 
 async def test_taxonomy_both_down_pages_combined_line() -> None:
     # Case 3: both eyes down with causes → ONE "document not read" ERROR.
-    from libs.llm.engine.document_reader import InfraErrorCause
-
     svc = _svc_with_escalation(
         DocumentFacts.unreadable(cause=InfraErrorCause.GEMINI_API),
         DocumentFacts.unreadable(cause=InfraErrorCause.CREDIT),
@@ -337,7 +331,6 @@ async def test_taxonomy_claude_credit_uses_claude_throttle_key() -> None:
     # merged into the gemini bucket, or a real credit page gets suppressed as a
     # gemini repeat. Pins document_reader.py's `source` branch (collapsing it to
     # always-"gemini" flips the key and fails here).
-    from libs.llm.engine.document_reader import InfraErrorCause
     from libs.vision.escalation import VisionEscalator
 
     files = AsyncMock()
@@ -394,9 +387,7 @@ async def test_kill_switch_short_circuits() -> None:
 
 async def test_known_passport_label_reads_claude_first() -> None:
     files = AsyncMock()
-    files.by_telegram_file_id.return_value = _record(
-        category=FileCategory.PASSPORT
-    )
+    files.by_telegram_file_id.return_value = _record(category=FileCategory.PASSPORT)
     gemini = _reader(DocumentFacts(doc_type="analysis_form", parse_ok=True))
     claude = _reader(DocumentFacts(doc_type="passport", parse_ok=True))
     svc = DocumentReaderService(gemini=gemini, claude=claude, files_repo=files)
@@ -437,9 +428,7 @@ async def test_video_reads_gemini_first_even_on_manager_surface() -> None:
 
 async def test_claude_primary_falls_back_to_gemini() -> None:
     files = AsyncMock()
-    files.by_telegram_file_id.return_value = _record(
-        category=FileCategory.PASSPORT
-    )
+    files.by_telegram_file_id.return_value = _record(category=FileCategory.PASSPORT)
     gemini = _reader(DocumentFacts(doc_type="passport", parse_ok=True))
     claude = _reader(DocumentFacts(doc_type="unreadable"))
     svc = DocumentReaderService(gemini=gemini, claude=claude, files_repo=files)
@@ -453,19 +442,14 @@ async def test_claude_primary_falls_back_to_gemini() -> None:
 async def test_degradation_page_names_actual_primary_claude() -> None:
     # Claude primary infra-fails, Gemini fallback reads it → ONE throttled
     # ERROR on the CLAUDE axis, line names the actual roles.
-    from libs.llm.engine.document_reader import InfraErrorCause
     from libs.vision.escalation import VisionEscalator
 
     files = AsyncMock()
-    files.by_telegram_file_id.return_value = _record(
-        category=FileCategory.PASSPORT
-    )
+    files.by_telegram_file_id.return_value = _record(category=FileCategory.PASSPORT)
     redis = _fake_redis()
     svc = DocumentReaderService(
         gemini=_reader(DocumentFacts(doc_type="passport", parse_ok=True)),
-        claude=_reader(
-            DocumentFacts.unreadable(cause=InfraErrorCause.CLAUDE_STREAM)
-        ),
+        claude=_reader(DocumentFacts.unreadable(cause=InfraErrorCause.CLAUDE_STREAM)),
         files_repo=files,
         redis=redis,
         escalator=VisionEscalator(redis),
@@ -485,13 +469,10 @@ async def test_degradation_page_names_actual_primary_claude() -> None:
 async def test_double_page_invariant_holds_for_claude_primary_order() -> None:
     # Both eyes down on the Claude-primary route → exactly ONE combined ERROR,
     # claude:{cause} axis (CREDIT is serious regardless of position).
-    from libs.llm.engine.document_reader import InfraErrorCause
     from libs.vision.escalation import VisionEscalator
 
     files = AsyncMock()
-    files.by_telegram_file_id.return_value = _record(
-        category=FileCategory.PASSPORT
-    )
+    files.by_telegram_file_id.return_value = _record(category=FileCategory.PASSPORT)
     redis = _fake_redis()
     svc = DocumentReaderService(
         gemini=_reader(DocumentFacts.unreadable(cause=InfraErrorCause.GEMINI_API)),
@@ -526,3 +507,31 @@ async def test_started_log_carries_route_and_rule() -> None:
     assert started and started[0]["route"] == "gemini"
     assert started[0]["rule"] == "default_surface"
     assert started[0]["file_id"] == "F"
+
+
+async def test_kill_switch_without_escalator_still_speaks() -> None:
+    # REGRESSION (fix-2b Post-work): `document_read_started` moved BELOW the kill
+    # check (C4), so the kill branch became the only thing that logs. It used to
+    # call `self._escalator.escalate` directly under an `is not None` guard —
+    # meaning an escalator-less construction (which the ctor still blesses)
+    # returned `unreadable` having logged NOTHING at all. Route it through
+    # `_escalate`, whose no-escalator path emits the honest WARNING.
+    files = AsyncMock()
+    files.by_telegram_file_id.return_value = _record()
+    redis = _fake_redis()
+    await redis.set("vision:kill", "1")
+    svc = DocumentReaderService(
+        gemini=_reader(DocumentFacts(doc_type="analysis_form", parse_ok=True)),
+        claude=_reader(DocumentFacts.unreadable()),
+        files_repo=files,
+        redis=redis,
+        escalator=None,  # pre-1d construction — blessed by the ctor comment
+    )
+    with structlog.testing.capture_logs() as logs:
+        out = await svc.read(
+            telegram_id=1, prompt="p", file_id="F", surface=Surface.LAB_OPERATOR
+        )
+    assert out.doc_type == "unreadable"
+    assert logs, "the kill branch must never return silently"
+    unescalated = [e for e in logs if e["event"] == "vision_infra_error_unescalated"]
+    assert unescalated and unescalated[0]["cause"] is InfraErrorCause.KILLED

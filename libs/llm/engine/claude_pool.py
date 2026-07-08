@@ -41,11 +41,11 @@ DEFAULT_POOL: ClaudePool = ClaudePool("default", asyncio.Semaphore(DEFAULT_CONCU
 
 
 class LabPool(ClaudePool):
-    """The read_file / document-reader spawn pool (Opus vision). Distinct DI key
+    """The read_file / document-reader spawn pool (Sonnet 5 vision). Distinct DI key
     so Dishka can provide it separately from the default + operator pools."""
 
 
 class LabOperatorPool(ClaudePool):
-    """The lab-operator pool (Opus). MUST be a different semaphore than LabPool:
+    """The lab-operator pool (Sonnet 5). MUST be a different semaphore than LabPool:
     the operator calls read_file inside its agentic loop; one shared semaphore
     would deadlock when both operator slots are held."""

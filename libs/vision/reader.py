@@ -3,7 +3,7 @@
 `DocumentReaderService` keeps its external contract but delegates the actual
 document read to a `VisionReader` — `GeminiVisionReader` (primary, reads a
 `gs://` URI natively from the GCS archive) or `ClaudeVisionReader` (fallback,
-today's Opus-vision path with a video → ffmpeg montage). Both return the shared
+the Claude-vision path with a video → ffmpeg montage). Both return the shared
 `DocumentFacts`; the empty/SAFETY/error path returns a structured `unreadable`
 fact, never a silent empty success.
 """

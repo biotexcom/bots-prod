@@ -1,13 +1,15 @@
 """ClaudeVisionReader — the Claude-side VisionReader adapter (1a design §2.1/§4.3).
 
 The Sonnet 5 vision path (fix-2b §4.1), reached per the per-read route
-(fix-2b §4.2) — primary for passports on the manager surface, fallback
-elsewhere. Reads the file from a local disk path (downloading the `gs://`
-object first if needed), montaging a `video/*` file into a single JPEG (the
-montage lives ONLY here now — Gemini reads video natively). Claude usage is NOT
-recorded to `llm_usage` — only the Gemini primary is accounted (owner decision
-2026-07-03; `StreamEvent` carries no token counts anyway). A stream error /
-VideoExtractError → a structured `unreadable`.
+(fix-2b §4.2) — primary for a PASSPORT label on ANY surface, and for anything
+without a usable label on the manager surface; the fallback everywhere else.
+Reads the file from a local disk path (downloading the `gs://` object first if
+needed), montaging a `video/*` file into a single JPEG. Video always routes to
+Gemini FIRST (it reads video natively), so the montage runs only when this
+reader is the fallback — but it lives ONLY here. Claude usage is NOT recorded to
+`llm_usage`: only the Gemini eye is accounted, whichever eye the route made
+primary (owner decision 2026-07-03; `StreamEvent` carries no token counts
+anyway). A stream error / VideoExtractError → a structured `unreadable`.
 """
 
 from __future__ import annotations

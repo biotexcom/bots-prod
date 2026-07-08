@@ -38,6 +38,20 @@ def test_file_reply_without_name_is_unchanged() -> None:
     assert out.splitlines()[0] == "🟢 Qabul qilindi"
 
 
+def test_file_reply_never_names_a_girl_under_a_non_duplicate_verdict() -> None:
+    # The VERDICT owns the name, not the truthiness of the trail field. A stray
+    # `duplicate_of_name` (e.g. a future gate hoisted above the duplicate gate,
+    # or an old snapshot) must NEVER print one girl's name on another girl's
+    # unreadable file — «Не читается: Мария» in a topic operators read.
+    _lang_var.set("uz")
+    for verdict in FileVerdict:
+        out = file_reply(verdict, "", duplicate_of_name="Karimova Aziza")
+        named = "Karimova Aziza" in out
+        assert named is (verdict is FileVerdict.REJECTED_DUPLICATE_FOREIGN), (
+            f"{verdict} must not carry the other girl's name"
+        )
+
+
 def test_status_line_has_uz_for_every_verdict() -> None:
     _lang_var.set("uz")
     for v in FileVerdict:

@@ -36,7 +36,10 @@ def file_reply(
     saw'. For REJECTED_DUPLICATE_FOREIGN the caller passes the OTHER girl's
     name (from the TRAIL fields, so the poller repaint renders it too)."""
     status = BoardTemplates.status_line(verdict)
-    if duplicate_of_name:
+    # The VERDICT decides whether a name belongs on the line — never the mere
+    # truthiness of `duplicate_of_name`. Two sources of truth for one fact let a
+    # stray trail field print a girl's name under an unrelated verdict.
+    if verdict is FileVerdict.REJECTED_DUPLICATE_FOREIGN and duplicate_of_name:
         status = f"{status}: {duplicate_of_name}"
     if not seen_description:
         return status

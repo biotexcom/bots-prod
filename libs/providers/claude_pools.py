@@ -4,7 +4,7 @@
 Three injectable pools, each a distinct Semaphore(2) keyed by its own type so
 Dishka can resolve them independently:
 - `default` (DEFAULT_POOL) — every direct ClaudeProcessManager shares one cap.
-- `lab` (LabPool) — the read_file / document-reader (Opus vision) spawn pool, so
+- `lab` (LabPool) — the read_file / document-reader (Sonnet 5 vision) spawn pool, so
   bulk reads never starve the manager normalizer.
 - `lab_operator` (LabOperatorPool) — the lab-operator; MUST be a separate
   semaphore from LabPool because the operator calls read_file inside its loop
@@ -36,7 +36,7 @@ class ClaudePoolProvider(Provider):
 
     @provide
     def lab_pool(self) -> LabPool:
-        # The reader pool (Opus read_file spawns). Bulk reads never starve the
+        # The reader pool (Sonnet 5 read_file spawns). Bulk reads never starve the
         # manager normalizer (separate semaphore).
         return LabPool("lab", asyncio.Semaphore(DEFAULT_CONCURRENCY))
 

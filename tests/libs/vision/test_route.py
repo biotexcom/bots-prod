@@ -130,8 +130,20 @@ def test_route_total_over_category_and_surface() -> None:
     for category in FileCategory:
         for surface in Surface:
             for mime in ("image/jpeg", "video/mp4", "application/octet-stream"):
-                route = route_vision_read(
-                    mime=mime, category=category, surface=surface
-                )
+                route = route_vision_read(mime=mime, category=category, surface=surface)
                 assert isinstance(route, VisionRoute)
                 assert route.fallback is not route.primary
+
+
+def test_every_provider_has_an_other_eye_and_an_error_source() -> None:
+    # DRIFT-LOCK. Both maps are indexed by `route.primary` on live paths — and
+    # `_SOURCE_OF` is indexed INSIDE the escalation branch, i.e. the code that
+    # reports a vision outage. A new LlmProvider member added without a row here
+    # would KeyError while pageing an outage: the failure reporter fails.
+    from libs.llm.engine.document_reader import _SOURCE_OF
+    from libs.vision.route import _OTHER_EYE
+
+    assert set(_OTHER_EYE) == set(LlmProvider)
+    assert set(_SOURCE_OF) == set(LlmProvider)
+    for provider in LlmProvider:
+        assert _OTHER_EYE[provider] is not provider

@@ -540,3 +540,20 @@ def test_old_trail_json_parses_without_duplicate_fields() -> None:
     )
     assert entry.duplicate_of_contact_id is None
     assert entry.duplicate_of_name is None
+
+
+def test_only_the_duplicate_verdict_stamps_the_other_girl_on_the_trail() -> None:
+    # `reject()` must stamp `duplicate_of` ONLY for REJECTED_DUPLICATE_FOREIGN.
+    # Here the duplicate gate is BYPASSED (duplicate_of=None) while a *different*
+    # reject verdict fires — the trail must carry no name. Pinning this keeps the
+    # "named iff duplicate" invariant structural instead of gate-order-dependent.
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(unreadable=True, duplicate_of=None),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.UNREADABLE
+    assert snap.trail[-1].duplicate_of_contact_id is None
+    assert snap.trail[-1].duplicate_of_name is None
