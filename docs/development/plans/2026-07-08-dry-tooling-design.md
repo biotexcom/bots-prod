@@ -212,9 +212,26 @@ migration genre: OpenAI SDK migration, `Optional[X]`→`X | None`) and coderabbi
     (2) 2nd PROJECT needs it = MUST move to `libs/` immediately — no counter, cross-project imports
     are forbidden by contract, so `libs/` is the only legal path. (3) external-repo consumer →
     standalone lib: FROZEN (single repo — recorded so nobody "improves" it). (4) DEMOTION (ход
-    вниз): a `libs/` module with single-project consumers for >6 months → auto-filed task to move
-    down into that project's `common/`, via `/prove-pure-move`. Owner only reads hand-offs;
+    вниз): a `libs/` module with single-project consumers for **1 month (owner 2026-07-08)** →
+    do-or-drop (see trigger model below), move via `/prove-pure-move`. Owner only reads hand-offs;
     intervenes only to veto.
+  - **TRIGGER MODEL (owner instinct CONFIRMED by industry research 2026-07-08 — in-flow first,
+    no rotting backlog):** evidence: Fowler opportunistic/preparatory refactoring + «a team
+    refactoring well should hardly ever need planned refactoring»; Beck «make the change easy,
+    then make the easy change»; refactoring backlogs are a DOCUMENTED failure mode (Jeffries «Not
+    on the Backlog!»; industrial study: 62/209 tracked debt items ever paid); Google eng-practices:
+    refactor in a SEPARATE commit from behavior change; SWE-at-Google ch.22: standalone moves =
+    dedicated small changes. THE MODEL: (1) PRIMARY — in-phase: Design/Plan read the catalog; a
+    threshold hit inside the phase's own code becomes the phase plan's FIRST task (preparatory —
+    the fix-2a T1 pattern); Execute never writes the 3rd duplicate — extracts on the spot, in its
+    own commit, separate from feature commits. (2) SAFETY NET — Post-work scans catch what
+    slipped: a cheap pure move is done RIGHT THERE (`/prove-pure-move`, own commit); the rest =
+    one row in backlog section `### dry (машинные кандидаты)` (human-readable Russian rows;
+    hand-off «⚠️ Owner» carries the plain-language summary). (3) DO-OR-DROP CAP — a dry-candidate
+    older than 1 MONTH is, at the next Post-work, either executed as a dedicated small change or
+    DELETED with «not worth it» noted (Fowler: debt in rarely-touched code may go unpaid). The
+    section structurally cannot accumulate. No cron/daemon — everything fires inside the normal
+    Design→Plan→Execute→Post-work stages.
   - **Wrong-abstraction tripwire (objective, not taste)** — Sandi Metz «The Wrong Abstraction»
     (sandimetz.com 2016; RailsConf 2014): the documented decay is «new case almost fits → add a
     parameter + conditional per consumer → thicket». RULE: if merging two similar blocks requires
@@ -231,7 +248,10 @@ migration genre: OpenAI SDK migration, `Optional[X]`→`X | None`) and coderabbi
     PLR0915 max-statements=50 · PLR0912 max-branches=12; Google Python Style Guide «~40 lines —
     think about splitting» stays a REVIEW heuristic (no linter). **Known gap:** ruff has NO
     file-length rule (pylint C0302 max-module-lines=1000 unimplemented, ruff#970) — if a file cap
-    is wanted it is a small custom drift-lock; decide at Design.
+    is wanted it is a small custom drift-lock; decide at Design. **GAP verified in-repo
+    (2026-07-08):** our `pyproject.toml` selects only E/W/F/I/UP/B/SIM/A/C4/T20/RUF — `C901`,
+    `PLR*` and `N*` (pep8-naming) are NOT enabled today; enabling them (+ triaging the initial
+    violation wave) is an explicit Execute task of this mechanism.
   - **Per-stage principles (the dry skill's ladder section POINTS to existing skills, never
     duplicates):** function — SRP, guard clauses, naming; class — SOLID, `__slots__`/frozen,
     Protocol boundaries; module — one concern, fits-in-head; package — Martin's component
