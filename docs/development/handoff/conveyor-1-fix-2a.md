@@ -8,7 +8,8 @@
 ## Checklist
 - [x] Design · commit `4ba870ae`
 - [x] Plan · commit `8fec61ce` (+ `1918e950`)
-- [x] Execute · commit `1b3f4651` (final of 15 task commits `93830442`→`1b3f4651`)
+- [x] Execute · commit `2a22ce7f` (15 task commits `93830442`→`1b3f4651` + owner-directed
+  follow-up `2a22ce7f` — pack-aware anchors rework + C9 chain E2E)
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -33,6 +34,18 @@ hand-off/backlog delete + next-phase seed. **NO deploy** — conduit is pre-big-
 3. This file's GOTCHAS.
 
 ## GOTCHAS (learned this session)
+- **Item 12 was REWORKED post-Execute by the owner (2026-07-08, commit `2a22ce7f`):** no batch
+  header, no «received» ladder stage. `intake_batch.py` = a burst collector: quiet window
+  (`_QUIET_WINDOW_S`=1.5 s, restarts per arrival; albums AND ungrouped runs) → one ⏳ anchor reply
+  under EACH file in arrival order → strictly sequential processing with those anchors
+  (`reply_message_id`). `_ensure_reply` reuses an existing anchor UNTOUCHED (fresh ⏳ only as
+  fallback). Accepted trade-off: a lone file's first ack lands ~1.5 s later. Tests touching intake
+  drops must monkeypatch `_QUIET_WINDOW_S=0` + drain `drain_pending_batch_intake()`
+  (see `test_handlers.py::_fast_intake_collector`).
+- **C9 chain is E2E-proven** (`test_general_text_enters_dialog_engine`): real operator text on
+  thread 1 through the live dispatcher → general dialog. The scenarios container now filters the
+  real `LabDialogProvider` (fails loud on unset `LAB_OPERATOR_PROJECT_PATH`) and mocks
+  `LabDialogProcessManager` (testing.md §25).
 - **Eager topic is a BEHAVIOUR CHANGE (item 6):** every `create_send` now emits `topic_created` at
   send time + greens the ANNOUNCED card's `📂`. This forced 4 scenario-test rewrites
   (`tests/apps/lab/scenarios/test_lab_board_e2e.py`) — event order `[announced,topic_created,came]`,
@@ -53,10 +66,6 @@ hand-off/backlog delete + next-phase seed. **NO deploy** — conduit is pre-big-
 - **`bootstrap_board` was orphaned** (obs 3233) — now wired into `board/setup()`.
 
 ## NOT DONE / residual (mandatory)
-- **T8 per-file received-ack suppression DESCOPED** — owner-review flag (plan «Execute divergences»).
-  The core (per-send lock + album `batch_ack` + ordered dispatch) meets the success criterion; full
-  received→verdict collapse needs risky surgery on the critical intake reply lifecycle. Owner decides
-  a follow-up.
 - **T14 seed** (`others/acceptance/seed_lab.py` `"ACC Ruslan"`→`"Ruslan"`) — edited but GITIGNORED
   (`others/`), so NOT committed; anyone re-running the acceptance seed picks it up automatically.
 - **1 pre-existing test failure — NOT this phase:** `test_normalizer_surface.py::…_shape_manager`
@@ -69,9 +78,7 @@ hand-off/backlog delete + next-phase seed. **NO deploy** — conduit is pre-big-
   ours, harmless.
 
 ## ⚠️ Owner — proposals
-- **T8 received-ack suppression** — want the full «1 batch ack + N verdicts» (suppress per-file 📥)?
-  It needs an intake reply-lifecycle change (reply_id None across download-fail/poller/verdict).
-  · re-run: a fix-2b-adjacent task · harden: none (deliberate scope call).
+- none — the T8 proposal was resolved by the owner in-session (2026-07-08, rework `2a22ce7f`).
 
 ## NEXT
 Post-work — invoke `dev-post-work`. Run the quality gate over `git diff 1918e950..HEAD`; then the
