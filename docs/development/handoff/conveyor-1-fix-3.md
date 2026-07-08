@@ -94,8 +94,10 @@ green (see below) — Post-work should confirm, not repair.
   Stated here per the honest-ceiling rule.
 - **No deploy, no `main` merge** — fix-3 merges into `master` only (owner: big-bang
   deploy pending, per the obzvon-1 deploy-blocker note).
-- process-observations: **0 rows** appended this Execute session (honest zero — the Plan
-  session's 1 row on Design session-end mechanics still stands for the retro).
+- process-observations: **1 row** appended this Execute session (gate-friction: the
+  ledger hook reads `$CLAUDE_PROJECT_DIR` = main tree, so a sibling worktree's dirty
+  plan blocked combined stage+commit → separate calls; candidate = resolve the repo root
+  from the invoking cwd). The Plan session's row on Design session-end mechanics stands.
 
 ## NEXT
 Post-work — invoke `dev-post-work` → run the quality gates + acceptance re-runs →
