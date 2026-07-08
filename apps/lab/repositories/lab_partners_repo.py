@@ -16,10 +16,10 @@ class LabPartner:
     address: str | None
     language: str
     group_id: int
-    board_topic_id: int
     is_active: bool
-    # 1d C3: the persisted «❓ Общие вопросы» topic (mig call_bot/020).
-    general_topic_id: int | None = None
+    # board_topic_id / general_topic_id are RETIRED (items 13/15 — everything
+    # lives in General, thread 1): no longer SELECTed; the DB columns are
+    # dropped by a LATER migration (database.md §19 two-deploy).
 
 
 class LabPartnersRepository:
@@ -31,23 +31,13 @@ class LabPartnersRepository:
     async def active(self) -> list[LabPartner]:
         rows = await self._pool.fetch(
             """
-            SELECT id, name, address, language, group_id, board_topic_id,
-                   is_active, general_topic_id
+            SELECT id, name, address, language, group_id, is_active
             FROM call_bot.lab_partners
             WHERE is_active
             ORDER BY id
             """
         )
         return [LabPartner(**dict(r)) for r in rows]
-
-    async def set_general_topic_id(self, lab_id: int, topic_id: int) -> None:
-        """Persist the on-demand-created general topic (1d C3) — survives a
-        Redis flush; the startup registry snapshot re-reads it."""
-        await self._pool.execute(
-            "UPDATE call_bot.lab_partners SET general_topic_id=$2 WHERE id=$1",
-            lab_id,
-            topic_id,
-        )
 
     async def is_operator(self, telegram_id: int, lab_id: int) -> bool:
         exists: bool = await self._pool.fetchval(

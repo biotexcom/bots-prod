@@ -21,7 +21,6 @@ def _registry() -> dict[int, LabConfig]:
             lab_id=KNOWN_LAB,
             name="Lab",
             group_id=GROUP_ID,
-            board_topic_id=2,
         )
     }
 

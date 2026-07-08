@@ -21,7 +21,7 @@ pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),
 ]
 
-_REGISTRY = {7: LabConfig(lab_id=7, name="L", group_id=-100, board_topic_id=2)}
+_REGISTRY = {7: LabConfig(lab_id=7, name="L", group_id=-100)}
 
 
 async def _enqueue(

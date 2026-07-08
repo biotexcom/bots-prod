@@ -84,7 +84,7 @@ async def test_fc4_cascade_runs_vision_exactly_once(
         reply_message_id=None,
         category="transient",
     )
-    registry = {1: LabConfig(lab_id=1, name="L", group_id=-100, board_topic_id=2)}
+    registry = {1: LabConfig(lab_id=1, name="L", group_id=-100)}
     # write the trail through one real intake run
     await svc.intake_file(
         send_id=send_id,

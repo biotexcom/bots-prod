@@ -57,21 +57,20 @@ class _Deps(Provider):
                 lab_id=LAB_ID,
                 name="Zilola",
                 group_id=GROUP_ID,
-                board_topic_id=2,
             )
         }
 
     @provide(scope=Scope.REQUEST)
     def repo(self) -> LabRepository:
-        return self._m.repo  # type: ignore[no-any-return]
+        return self._m.repo
 
     @provide(scope=Scope.APP)
     def manager(self) -> LabDialogProcessManager:
-        return self._m.manager  # type: ignore[no-any-return]
+        return self._m.manager
 
     @provide(scope=Scope.APP)
     def sink(self) -> CandidateLabSink:
-        return self._m.sink  # type: ignore[no-any-return]
+        return self._m.sink
 
 
 def _error_stream() -> Callable[..., AsyncIterator[StreamEvent]]:

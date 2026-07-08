@@ -20,15 +20,12 @@ class LabConfig:
     lab_id: int
     name: str
     group_id: int  # forum supergroup id
-    # RETIRED (item 13): the board lives in General (thread 1); loaded, unused.
-    board_topic_id: int
+    # The board + girl-less Q&A live in General (thread 1, items 13/15) — the
+    # old board_topic_id / general_topic_id are gone from the config (their DB
+    # columns are dropped by a LATER migration, database.md §19 two-deploy).
     # 1d C18: the lab's language — the LABS block tells the brain the
     # translation target. Defaults keep the 1c test fixtures valid.
     language: str = "uz"
-    # RETIRED (item 15): girl-less Q&A rerouted to General (thread 1); the
-    # on-demand «❓ Общие вопросы» topic is gone. Loaded, unused — column
-    # removal is a fix-2b follow-up (backwards-read, database.md §19).
-    general_topic_id: int | None = None
 
 
 type LabRegistry = dict[int, LabConfig]
@@ -42,9 +39,7 @@ def registry_from_partners(rows: Iterable[LabPartner]) -> LabRegistry:
             lab_id=r.id,
             name=r.name,
             group_id=r.group_id,
-            board_topic_id=r.board_topic_id,
             language=r.language,
-            general_topic_id=r.general_topic_id,
         )
         for r in rows
     }

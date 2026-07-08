@@ -19,14 +19,12 @@ LAB_ID = 7
 GROUP_ID = -1001234567890
 
 
-def _cfg(general_topic_id: int | None = None) -> dict[int, LabConfig]:
+def _cfg() -> dict[int, LabConfig]:
     return {
         LAB_ID: LabConfig(
             lab_id=LAB_ID,
             name="Lab",
             group_id=GROUP_ID,
-            board_topic_id=2,
-            general_topic_id=general_topic_id,
         )
     }
 

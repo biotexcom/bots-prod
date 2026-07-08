@@ -83,7 +83,6 @@ async def test_container_resolves_lab_services(settings: Settings) -> None:
                 "address": None,
                 "language": "uz",
                 "group_id": -100123,
-                "board_topic_id": 2,
                 "is_active": True,
             }
         ]

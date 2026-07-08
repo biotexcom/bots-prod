@@ -30,7 +30,6 @@ def registry() -> dict[int, LabConfig]:
             lab_id=LAB_ID,
             name="Lab",
             group_id=GROUP_ID,
-            board_topic_id=BOARD_TOPIC_ID,
         )
     }
 

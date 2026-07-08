@@ -40,8 +40,6 @@ def _registry() -> dict[int, LabConfig]:
             lab_id=LAB_ID,
             name="Zilola",
             group_id=GROUP_ID,
-            board_topic_id=2,
-            general_topic_id=GENERAL_TOPIC,
         )
     }
 

@@ -62,7 +62,6 @@ class MockHolder:
                 lab_id=7,
                 name="Lab",
                 group_id=GROUP_ID,
-                board_topic_id=BOARD_TOPIC_ID,
             )
         }
 

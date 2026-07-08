@@ -46,7 +46,6 @@ async def test_active_filters_and_orders(
     assert [r.id for r in rows] == [first, second]  # inactive gone, id order
     assert rows[0].name == "Zilola"
     assert rows[0].group_id == -100500
-    assert rows[0].board_topic_id == 77
     assert rows[0].language == "uz"
     assert rows[0].address == "Ташкент, ул. Лаборатории 1"
 

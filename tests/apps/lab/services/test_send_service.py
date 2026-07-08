@@ -41,7 +41,6 @@ def registry() -> dict[int, LabConfig]:
             lab_id=LAB_ID,
             name="Lab",
             group_id=GROUP_ID,
-            board_topic_id=BOARD_TOPIC_ID,
         )
     }
 
@@ -455,7 +454,6 @@ async def test_create_send_writes_initial_snapshot(
             lab_id=1,
             name="Lab",
             group_id=GROUP_ID,
-            board_topic_id=BOARD_TOPIC_ID,
         )
     }
     svc = SendService(
