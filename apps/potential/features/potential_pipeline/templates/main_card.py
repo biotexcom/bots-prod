@@ -167,6 +167,21 @@ class MainCardTemplates:
         )
 
     @staticmethod
+    def popup_dif_blocked_donor() -> str:
+        return _t(
+            ru="⚠️ Донорам ДИФ не колют — программа «донор»",
+            uz="⚠️ Donorlarga DIF qilinmaydi — dastur «donor»",
+        )
+
+    @staticmethod
+    def popup_dif_blocked_surrogate_donor() -> str:
+        return _t(
+            ru="⚠️ ДИФ при «сурмама и донор» колют позже в Киеве — здесь не назначаем",
+            uz="⚠️ «Surma'ma + donor» dasturida DIF keyinroq Kiyevda qilinadi — "
+            "bu yerda belgilamaymiz",
+        )
+
+    @staticmethod
     def popup_doctor_rejected() -> str:
         return _t(
             ru="⚠️ Врач отказал — действия заблокированы",

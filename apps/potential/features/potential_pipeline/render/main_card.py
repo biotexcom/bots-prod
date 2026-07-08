@@ -385,10 +385,17 @@ def build_main_card_keyboard(
         anketa_incomplete=anketa_incomplete,
     )
     style_c = _compute_other_style(card, active_count)
-    style_dif = _action_btn_style(
-        card,
-        is_active=card.track_d.dif_phase == "rescheduled",
-    )
+    dif_active = card.track_d.dif_phase == "rescheduled"
+    style_dif = _action_btn_style(card, is_active=dif_active)
+    if (
+        card.age_block is not None
+        and card.age_block.dif_blocked_by_program
+        and not dif_active
+    ):
+        # fix-3 §4.5D: red BY PROGRAM; an in-flight DIF keeps its success so
+        # the manager can still manage it (mirrors the dispatch-guard
+        # exemption).
+        style_dif = "danger"
     style_flight = _action_btn_style(
         card,
         is_active=card.track_d.flight_phase == "rescheduled",

@@ -42,6 +42,9 @@ from apps.potential.services.protocols import (
     ListPageFetcher,
 )
 from apps.potential.services.safe_fetch import safe_fetch_card
+from apps.potential.services.track_state.effective_program import (
+    compute_effective_program,
+)
 from libs.core.config import Settings
 from libs.models.age import display_age
 from libs.repositories.protocols import ManagerRoleReader
@@ -77,6 +80,20 @@ def _blocking_popup(card: PotentialCardData, action: CardAction) -> str | None:
     if card.track_c.kind == TrackStateKind.OTHER_ACTIVE:
         return MainCardTemplates.popup_close_other_first()
     return None
+
+
+def dif_program_popup(card: PotentialCardData) -> str | None:
+    """fix-3 §4.5D: guard ONLY the schedule-a-NEW-DIF path — an already-active
+    DIF sub-card stays reachable (cancel/complete of a DIF scheduled before a
+    program switch must remain possible)."""
+    if card.age_block is None or not card.age_block.dif_blocked_by_program:
+        return None
+    if card.track_d.dif_phase == "rescheduled":
+        return None
+    program = compute_effective_program(card.contact.program_type, card.events)
+    if program == "donor":
+        return MainCardTemplates.popup_dif_blocked_donor()
+    return MainCardTemplates.popup_dif_blocked_surrogate_donor()
 
 
 async def handle_pot_card_back_to_list(
@@ -179,6 +196,15 @@ async def handle_pot_card_action(
             return
 
         if action == CardAction.DIF:
+            popup = dif_program_popup(card)
+            if popup is not None:
+                logger.info(
+                    "dif_blocked_by_program",
+                    telegram_id=telegram_id,
+                    contact_id=contact_id,
+                )
+                callback_answer.text = popup
+                return
             from apps.potential.features.potential_pipeline.handlers.track_d.dispatcher import (  # noqa: E501
                 handle_dif_entry,
             )

@@ -80,6 +80,7 @@ def _mk_card(
     card.track_c = OtherTrackState(kind=TrackStateKind.EMPTY)
     card.track_d = DifTrackState(dif_phase=dif_phase, flight_phase=flight_phase)
     card.events = []
+    card.age_block = None  # fix-3: no program/age block → DIF dispatch proceeds
     return card
 
 

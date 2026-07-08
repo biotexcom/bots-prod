@@ -97,3 +97,12 @@ def test_popup_age_stop_texts() -> None:
         assert "40" in MainCardTemplates.popup_age_stop(46)
     finally:
         _lang_var.set("ru")
+
+
+def test_popup_dif_blocked_bilingual() -> None:
+    _lang_var.set("ru")
+    assert "ДИФ" in MainCardTemplates.popup_dif_blocked_donor()
+    assert "Киеве" in MainCardTemplates.popup_dif_blocked_surrogate_donor()
+    _lang_var.set("uz")
+    assert "DIF" in MainCardTemplates.popup_dif_blocked_donor()
+    assert "Kiyev" in MainCardTemplates.popup_dif_blocked_surrogate_donor()
