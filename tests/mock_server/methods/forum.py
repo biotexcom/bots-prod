@@ -222,6 +222,28 @@ def handle_hide_general_forum_topic(
     return make_true_response()
 
 
+def handle_edit_general_forum_topic(
+    data: dict[str, Any],
+    chat_state: ChatState,
+) -> dict[str, Any]:
+    """Handle editGeneralForumTopic API call.
+
+    Telegram API: https://core.telegram.org/bots/api#editgeneralforumtopic
+    Renames the built-in General topic (thread 1). Returns True on success.
+    """
+    chat_id = _safe_int(data.get("chat_id"))
+    name = data.get("name")
+
+    if chat_id is None or not name:
+        return make_error_response("Bad Request: chat_id and name are required")
+
+    chat_state.rename_general(chat_id, name)
+
+    logger.debug("editGeneralForumTopic: chat=%d, name=%s", chat_id, name)
+
+    return make_true_response()
+
+
 def handle_pin_chat_message(
     data: dict[str, Any],
     chat_state: ChatState,

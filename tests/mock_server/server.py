@@ -24,6 +24,7 @@ from tests.mock_server.methods import (
     handle_delete_message,
     handle_delete_messages,
     handle_edit_forum_topic,
+    handle_edit_general_forum_topic,
     handle_edit_message_caption,
     handle_edit_message_media,
     handle_edit_message_reply_markup,
@@ -177,6 +178,9 @@ class FakeTelegramServer:
             # Forum topics
             "createForumTopic": lambda d: handle_create_forum_topic(d, chat_state),
             "editForumTopic": lambda d: handle_edit_forum_topic(d, chat_state),
+            "editGeneralForumTopic": lambda d: handle_edit_general_forum_topic(
+                d, chat_state
+            ),
             "closeForumTopic": lambda d: handle_close_forum_topic(d, chat_state),
             "reopenForumTopic": lambda d: handle_reopen_forum_topic(d, chat_state),
             "deleteForumTopic": lambda d: handle_delete_forum_topic(d, chat_state),

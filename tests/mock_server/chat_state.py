@@ -76,6 +76,10 @@ class StoredMessage:
         return button
 
 
+# The built-in General forum topic is always message_thread_id 1 (Telegram).
+GENERAL_THREAD_ID = 1
+
+
 @dataclass
 class ForumTopic:
     """Forum topic stored in chat state."""
@@ -418,6 +422,20 @@ class ChatState:
             icon_custom_emoji_id,
         )
         return True
+
+    def rename_general(self, chat_id: int, name: str) -> None:
+        """editGeneralForumTopic — rename the built-in General topic (thread 1),
+        modelled as a ForumTopic with message_thread_id=GENERAL_THREAD_ID so
+        `get_forum_topic(chat_id, 1)` reflects the rename."""
+        topics = self._forum_topics.setdefault(chat_id, {})
+        general = topics.get(GENERAL_THREAD_ID)
+        if general is None:
+            topics[GENERAL_THREAD_ID] = ForumTopic(
+                message_thread_id=GENERAL_THREAD_ID, chat_id=chat_id, name=name
+            )
+        else:
+            general.name = name
+        logger.debug("renamed General topic in chat %d: %s", chat_id, name)
 
     def close_forum_topic(self, chat_id: int, message_thread_id: int) -> bool:
         """Close a forum topic."""
