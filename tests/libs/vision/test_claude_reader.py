@@ -1,4 +1,4 @@
-"""ClaudeVisionReader fallback — Opus path + video montage (mocked manager)."""
+"""ClaudeVisionReader — Claude path + video montage (mocked manager)."""
 
 from __future__ import annotations
 

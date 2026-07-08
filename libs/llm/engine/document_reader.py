@@ -1,13 +1,14 @@
 """The ONE shared vision service — the caller of the `VisionReader` port (ports &
-adapters, design §4 / reuse §1.4/§3; 1a refactor to Gemini-primary).
+adapters, design §4 / reuse §1.4/§3; fix-2b §4.2 per-read routing).
 
 Every surface (manager passport/receipts, lab forms, doctor documents) reads
 documents through this one service → one entry point, never a per-surface copy.
-It resolves the `FileRef` from `ctx.file_id`, then delegates the read to the port:
-`GeminiVisionReader` (primary, a flat Vertex call on `gs://` — no Claude session)
-with a `ClaudeVisionReader` fallback (the Opus document-reader manager, the ONLY
-path that runs a `remember=False` session and the video montage). This service
-runs no session itself.
+It resolves the `FileRef` from `ctx.file_id`, then picks the reader ORDER per
+file via `route_vision_read` (mime → known label → surface): `GeminiVisionReader`
+(a flat Vertex call on `gs://` — no Claude session) and `ClaudeVisionReader` (the
+Sonnet 5 document-reader manager, the ONLY path that runs a `remember=False`
+session and the video montage). Whichever is not primary is the fallback. This
+service runs no session itself.
 
 Neither provider guarantees clean JSON → defensive parse: strip ```json fences,
 find the JSON object, `json.loads`; on ANY failure return a structured
@@ -22,8 +23,10 @@ from typing import TYPE_CHECKING, Any, Final
 
 import structlog
 
+from libs.models.enums import LlmProvider
 from libs.vision.errors import InfraErrorCause, VisionErrorSource
 from libs.vision.reader import FileRef
+from libs.vision.route import route_vision_read
 
 if TYPE_CHECKING:
     from redis.asyncio import Redis
@@ -45,6 +48,13 @@ UNREADABLE: Final = "unreadable"
 _CLAUDE_CAUSES = frozenset(
     {InfraErrorCause.CLAUDE_STREAM, InfraErrorCause.CREDIT, InfraErrorCause.AUTH}
 )
+
+# The error-topic source namespace per reader provider (fix-2b §4.2) — so the
+# degradation page names the ACTUAL primary regardless of which eye read first.
+_SOURCE_OF: dict[LlmProvider, VisionErrorSource] = {
+    LlmProvider.GEMINI: VisionErrorSource.GEMINI,
+    LlmProvider.CLAUDE: VisionErrorSource.CLAUDE,
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,27 +141,28 @@ def parse_document_reply(text: str) -> DocumentFacts:
 
 
 class DocumentReaderService:
-    """The ONE shared vision service (unchanged external contract). Delegates to
-    a `VisionReader` port — `GeminiVisionReader` (primary, reads gs:// natively)
-    with a `ClaudeVisionReader` fallback (1a design §4.1). Resolves the file to
-    read from `ctx.file_id` (a deterministic `files`-row lookup, D1), never the
-    model's echoed text. Primary `unreadable` → fallback → dead-letter; the
-    external `read` still returns `DocumentFacts`, never a silent empty success.
+    """The ONE shared vision service (unchanged external contract). Holds BOTH
+    reader adapters — `GeminiVisionReader` and `ClaudeVisionReader` (Sonnet 5) —
+    and resolves the read ORDER per file via `route_vision_read` (fix-2b §4.2:
+    mime → known label → surface). Resolves the file to read from `ctx.file_id`
+    (a deterministic `files`-row lookup, D1), never the model's echoed text.
+    Chosen-primary `unreadable` → the other eye → dead-letter; the external
+    `read` still returns `DocumentFacts`, never a silent empty success.
     """
 
-    __slots__ = ("_escalator", "_fallback", "_files_repo", "_primary", "_redis")
+    __slots__ = ("_claude", "_escalator", "_files_repo", "_gemini", "_redis")
 
     def __init__(
         self,
         *,
-        primary: VisionReader,
-        fallback: VisionReader,
+        gemini: VisionReader,
+        claude: VisionReader,
         files_repo: FilesRepository,
         redis: Redis | None = None,
         escalator: VisionEscalator | None = None,
     ) -> None:
-        self._primary = primary
-        self._fallback = fallback
+        self._gemini = gemini
+        self._claude = claude
         self._files_repo = files_repo
         # 1d Task 19: the kill-switch lever + the throttled topic pager.
         # Optional (None = off) so pre-1d direct constructions stay valid;
@@ -162,8 +173,9 @@ class DocumentReaderService:
     async def read(
         self, *, telegram_id: int, prompt: str, file_id: str | None, surface: Surface
     ) -> DocumentFacts:
-        # design §10: NEVER log raw bytes; log a facts summary + parse flag.
-        logger.info("document_read_started", tid=telegram_id, surface=surface)
+        # design §10: NEVER log raw bytes. The started log MOVES after file
+        # resolution (C4) so it carries the chosen route; the pre-resolution
+        # failure paths below each emit their own explicit event.
         if self._redis is not None and await self._redis.get("vision:kill"):
             # C20: `SET vision:kill 1` = the ops lever — one global flag, the
             # surface named in the (throttled) notice.
@@ -195,7 +207,25 @@ class DocumentReaderService:
             local_path=None,
             file_id=file_id,
         )
-        primary_facts = await self._primary.read(
+        route = route_vision_read(
+            mime=ref.mime, category=record.category, surface=surface
+        )
+        primary_reader, fallback_reader = (
+            (self._gemini, self._claude)
+            if route.primary is LlmProvider.GEMINI
+            else (self._claude, self._gemini)
+        )
+        # Moved AFTER resolution so the chosen route is on the event (C4);
+        # the earlier failure paths each emit their own explicit event.
+        logger.info(
+            "document_read_started",
+            tid=telegram_id,
+            surface=surface,
+            file_id=file_id,
+            route=route.primary.value,
+            rule=route.rule.value,
+        )
+        primary_facts = await primary_reader.read(
             ref=ref,
             prompt=prompt,
             telegram_id=telegram_id,
@@ -204,8 +234,13 @@ class DocumentReaderService:
         )
         facts = primary_facts
         if facts.doc_type == UNREADABLE:
-            logger.warning("vision_fallback", tid=telegram_id, surface=surface)
-            facts = await self._fallback.read(
+            logger.warning(
+                "vision_fallback",
+                tid=telegram_id,
+                surface=surface,
+                route=route.primary.value,
+            )
+            facts = await fallback_reader.read(
                 ref=ref,
                 prompt=prompt,
                 telegram_id=telegram_id,
@@ -213,14 +248,15 @@ class DocumentReaderService:
                 surface=surface,
             )
             if facts.doc_type != UNREADABLE and primary_facts.infra_error is not None:
-                # Taxonomy case 1 (§D-4.14): Gemini down but the Claude
-                # fallback DID read it — a throttled degradation page.
+                # Taxonomy case 1: the PRIMARY infra-failed but the fallback
+                # read it — one throttled degradation page naming actual roles.
                 await self._escalate(
-                    source=VisionErrorSource.GEMINI,
+                    source=_SOURCE_OF[route.primary],
                     cause=primary_facts.infra_error,
                     line=(
-                        f"vision degraded: Gemini {primary_facts.infra_error},"
-                        " running on the Claude fallback"
+                        f"vision degraded: {route.primary}"
+                        f" {primary_facts.infra_error}, running on the"
+                        f" {route.fallback} fallback"
                         f" (surface={surface}, contact={record.contact_id},"
                         f" file={file_id})"
                     ),
@@ -229,21 +265,27 @@ class DocumentReaderService:
             p_cause = primary_facts.infra_error
             f_cause = facts.infra_error
             if p_cause is not None or f_cause is not None:
-                # Taxonomy cases 2+3: an infra failure somewhere — ONE combined
-                # ERROR per window (the double-page risk is test-pinned). The
-                # key prefers the claude:{cause} axis when the FALLBACK broke
-                # (credit/auth are the "serious → immediately" categories).
-                if f_cause is not None and f_cause in _CLAUDE_CAUSES:
-                    source, cause = VisionErrorSource.CLAUDE, f_cause
+                # Taxonomy cases 2+3, PROVIDER-keyed (C5, position-independent):
+                # the Claude-side cause wins the claude:{cause} axis when it is
+                # "serious → immediately" (credit/auth/stream — all of them);
+                # else page on the Gemini-side cause. Reduces exactly to the
+                # old behavior for the Gemini-primary order (test-pinned).
+                if route.primary is LlmProvider.GEMINI:
+                    gemini_cause, claude_cause = p_cause, f_cause
                 else:
-                    known = p_cause or f_cause
+                    gemini_cause, claude_cause = f_cause, p_cause
+                if claude_cause is not None and claude_cause in _CLAUDE_CAUSES:
+                    source, cause = VisionErrorSource.CLAUDE, claude_cause
+                else:
+                    known = gemini_cause or claude_cause
                     assert known is not None  # guarded above
                     source, cause = VisionErrorSource.GEMINI, known
                 await self._escalate(
                     source=source,
                     cause=cause,
                     line=(
-                        f"document not read: Gemini={p_cause}, Claude={f_cause}"
+                        f"document not read: Gemini={gemini_cause},"
+                        f" Claude={claude_cause}"
                         f" (surface={surface}, contact={record.contact_id},"
                         f" file={file_id})"
                     ),

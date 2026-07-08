@@ -1,7 +1,8 @@
-"""ClaudeVisionReader — the FALLBACK VisionReader adapter (1a design §2.1/§4.3).
+"""ClaudeVisionReader — the Claude-side VisionReader adapter (1a design §2.1/§4.3).
 
-Today's Opus-vision path, reached only when the Gemini primary returns
-`unreadable`. Reads the file from a local disk path (downloading the `gs://`
+The Sonnet 5 vision path (fix-2b §4.1), reached per the per-read route
+(fix-2b §4.2) — primary for passports on the manager surface, fallback
+elsewhere. Reads the file from a local disk path (downloading the `gs://`
 object first if needed), montaging a `video/*` file into a single JPEG (the
 montage lives ONLY here now — Gemini reads video natively). Claude usage is NOT
 recorded to `llm_usage` — only the Gemini primary is accounted (owner decision

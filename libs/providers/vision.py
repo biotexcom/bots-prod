@@ -1,10 +1,11 @@
 """DI for the conduit vision service (1a design §2.1/§2.6) — REPLACES the old
 `DocumentReaderProvider`.
 
-`DocumentReaderService` keeps its external contract but now delegates to a
-`VisionReader` port: `GeminiVisionReader` (primary, reads gs:// natively on
-Vertex) with a `ClaudeVisionReader` fallback (today's Opus document-reader
-manager + the ffmpeg montage). Fail-loud on empty Gemini project (via
+`DocumentReaderService` keeps its external contract but routes per read (mime →
+label → surface, fix-2b §4.2): it holds BOTH `VisionReader` adapters —
+`GeminiVisionReader` (reads gs:// natively on Vertex) and `ClaudeVisionReader`
+(the Sonnet 5 document-reader manager + the ffmpeg montage; reads passports
+first on the manager route). Fail-loud on empty Gemini project (via
 `build_gemini_client`) or an empty document-reader brain dir.
 """
 
@@ -45,15 +46,16 @@ class VisionProvider(Provider):
         recorder: LlmUsageRecorder,
         redis: Redis,
     ) -> DocumentReaderService:
-        # Primary — Gemini native gs:// vision. build_gemini_client fail-fasts on
+        # The Gemini eye — native gs:// vision. build_gemini_client fail-fasts on
         # empty project / creds (DI §15).
         gemini_client = build_gemini_client(settings)
-        primary = GeminiVisionReader(
+        gemini_reader = GeminiVisionReader(
             client=gemini_client, model=settings.gemini_model, recorder=recorder
         )
 
-        # Fallback — today's Opus document-reader manager (the old provider's
-        # build), now wrapped by ClaudeVisionReader (montage lives here).
+        # The Claude eye (Sonnet 5) — the document-reader manager wrapped by
+        # ClaudeVisionReader (montage lives here); reads passports first on the
+        # manager route and video via ffmpeg-montage per fix-2b §4.2.
         brain_dir = settings.document_reader_project_path
         if not brain_dir:
             raise ValueError(
@@ -73,13 +75,13 @@ class VisionProvider(Provider):
             session_store=None,  # memory-less one-shot (cfg.memory is False)
             pool=cfg.pool,
         )
-        # Claude fallback does NOT record llm_usage — only Gemini is accounted
+        # The Claude eye does NOT record llm_usage — only Gemini is accounted
         # (owner decision 2026-07-03).
-        fallback = ClaudeVisionReader(manager=manager, blob=blob)
+        claude_reader = ClaudeVisionReader(manager=manager, blob=blob)
 
         return DocumentReaderService(
-            primary=primary,
-            fallback=fallback,
+            gemini=gemini_reader,
+            claude=claude_reader,
             files_repo=files_repo,
             # 1d Task 19 (C21): kill-switch + throttled topic pager.
             redis=redis,

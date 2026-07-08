@@ -154,7 +154,7 @@ async def test_read_resolves_fileref_and_uses_primary() -> None:
     )
     primary = _reader(DocumentFacts(doc_type="analysis_form", parse_ok=True))
     fallback = _reader(DocumentFacts(doc_type="unreadable"))
-    svc = DocumentReaderService(primary=primary, fallback=fallback, files_repo=files)
+    svc = DocumentReaderService(gemini=primary, claude=fallback, files_repo=files)
     facts = await svc.read(
         telegram_id=1, prompt="x", file_id="F1", surface=Surface.LAB_OPERATOR
     )
@@ -171,7 +171,7 @@ async def test_read_falls_back_when_primary_unreadable() -> None:
     files.by_telegram_file_id.return_value = _record()
     primary = _reader(DocumentFacts(doc_type="unreadable"))
     fallback = _reader(DocumentFacts(doc_type="passport", parse_ok=True))
-    svc = DocumentReaderService(primary=primary, fallback=fallback, files_repo=files)
+    svc = DocumentReaderService(gemini=primary, claude=fallback, files_repo=files)
     facts = await svc.read(
         telegram_id=1, prompt="x", file_id="F", surface=Surface.LAB_OPERATOR
     )
@@ -183,8 +183,8 @@ async def test_read_dead_letters_when_both_unreadable() -> None:
     files = AsyncMock()
     files.by_telegram_file_id.return_value = _record()
     svc = DocumentReaderService(
-        primary=_reader(DocumentFacts(doc_type="unreadable")),
-        fallback=_reader(DocumentFacts(doc_type="unreadable")),
+        gemini=_reader(DocumentFacts(doc_type="unreadable")),
+        claude=_reader(DocumentFacts(doc_type="unreadable")),
         files_repo=files,
     )
     with structlog.testing.capture_logs() as logs:
@@ -200,7 +200,7 @@ async def test_read_dead_letters_when_both_unreadable() -> None:
 
 async def test_read_missing_file_id_is_error_not_silent() -> None:
     svc = DocumentReaderService(
-        primary=AsyncMock(), fallback=AsyncMock(), files_repo=AsyncMock()
+        gemini=AsyncMock(), claude=AsyncMock(), files_repo=AsyncMock()
     )
     with structlog.testing.capture_logs() as logs:
         facts = await svc.read(
@@ -214,7 +214,7 @@ async def test_read_unknown_file_id_is_error_not_silent() -> None:
     files = AsyncMock()
     files.by_telegram_file_id.return_value = None
     svc = DocumentReaderService(
-        primary=AsyncMock(), fallback=AsyncMock(), files_repo=files
+        gemini=AsyncMock(), claude=AsyncMock(), files_repo=files
     )
     with structlog.testing.capture_logs() as logs:
         facts = await svc.read(
@@ -279,15 +279,15 @@ def _fake_redis():  # type: ignore[no-untyped-def]
     return FakeRedis(server=FakeServer(), decode_responses=True)
 
 
-def _svc_with_escalation(primary_facts: DocumentFacts, fallback_facts: DocumentFacts):  # type: ignore[no-untyped-def]
+def _svc_with_escalation(gemini_facts: DocumentFacts, claude_facts: DocumentFacts):  # type: ignore[no-untyped-def]
     from libs.vision.escalation import VisionEscalator
 
     files = AsyncMock()
     files.by_telegram_file_id.return_value = _record()
     redis = _fake_redis()
     return DocumentReaderService(
-        primary=_reader(primary_facts),
-        fallback=_reader(fallback_facts),
+        gemini=_reader(gemini_facts),
+        claude=_reader(claude_facts),
         files_repo=files,
         redis=redis,
         escalator=VisionEscalator(redis),
@@ -344,8 +344,8 @@ async def test_taxonomy_claude_credit_uses_claude_throttle_key() -> None:
     files.by_telegram_file_id.return_value = _record()
     redis = _fake_redis()
     svc = DocumentReaderService(
-        primary=_reader(DocumentFacts.unreadable(cause=InfraErrorCause.GEMINI_API)),
-        fallback=_reader(DocumentFacts.unreadable(cause=InfraErrorCause.CREDIT)),
+        gemini=_reader(DocumentFacts.unreadable(cause=InfraErrorCause.GEMINI_API)),
+        claude=_reader(DocumentFacts.unreadable(cause=InfraErrorCause.CREDIT)),
         files_repo=files,
         redis=redis,
         escalator=VisionEscalator(redis),
@@ -376,8 +376,8 @@ async def test_kill_switch_short_circuits() -> None:
     redis = _fake_redis()
     await redis.set("vision:kill", "1")
     svc = DocumentReaderService(
-        primary=primary,
-        fallback=_reader(DocumentFacts.unreadable()),
+        gemini=primary,
+        claude=_reader(DocumentFacts.unreadable()),
         files_repo=files,
         redis=redis,
         escalator=VisionEscalator(redis),
@@ -387,3 +387,142 @@ async def test_kill_switch_short_circuits() -> None:
     )
     assert out.doc_type == "unreadable"
     primary.read.assert_not_awaited()
+
+
+# ---- fix-2b §4.2: per-read routing -----------------------------------------
+
+
+async def test_known_passport_label_reads_claude_first() -> None:
+    files = AsyncMock()
+    files.by_telegram_file_id.return_value = _record(
+        category=FileCategory.PASSPORT
+    )
+    gemini = _reader(DocumentFacts(doc_type="analysis_form", parse_ok=True))
+    claude = _reader(DocumentFacts(doc_type="passport", parse_ok=True))
+    svc = DocumentReaderService(gemini=gemini, claude=claude, files_repo=files)
+    facts = await svc.read(
+        telegram_id=1, prompt="x", file_id="F", surface=Surface.LAB_OPERATOR
+    )
+    assert facts.doc_type == "passport"
+    gemini.read.assert_not_awaited()
+
+
+async def test_manager_surface_unclassified_reads_claude_first() -> None:
+    # The acceptance regression (contact 27): a FRESH still-unclassified photo
+    # attached in the producer dialog must hit Claude first, label race or not.
+    files = AsyncMock()
+    files.by_telegram_file_id.return_value = _record()  # UNCLASSIFIED
+    gemini = _reader(DocumentFacts(doc_type="analysis_form", parse_ok=True))
+    claude = _reader(DocumentFacts(doc_type="passport", parse_ok=True))
+    svc = DocumentReaderService(gemini=gemini, claude=claude, files_repo=files)
+    facts = await svc.read(
+        telegram_id=1, prompt="x", file_id="F", surface=Surface.MANAGER_ANALYSES
+    )
+    assert facts.doc_type == "passport"
+    gemini.read.assert_not_awaited()
+
+
+async def test_video_reads_gemini_first_even_on_manager_surface() -> None:
+    files = AsyncMock()
+    files.by_telegram_file_id.return_value = _record(mime="video/mp4")
+    gemini = _reader(DocumentFacts(doc_type="ultrasound", parse_ok=True))
+    claude = _reader(DocumentFacts(doc_type="unreadable"))
+    svc = DocumentReaderService(gemini=gemini, claude=claude, files_repo=files)
+    facts = await svc.read(
+        telegram_id=1, prompt="x", file_id="F", surface=Surface.MANAGER_ANALYSES
+    )
+    assert facts.doc_type == "ultrasound"
+    claude.read.assert_not_awaited()
+
+
+async def test_claude_primary_falls_back_to_gemini() -> None:
+    files = AsyncMock()
+    files.by_telegram_file_id.return_value = _record(
+        category=FileCategory.PASSPORT
+    )
+    gemini = _reader(DocumentFacts(doc_type="passport", parse_ok=True))
+    claude = _reader(DocumentFacts(doc_type="unreadable"))
+    svc = DocumentReaderService(gemini=gemini, claude=claude, files_repo=files)
+    facts = await svc.read(
+        telegram_id=1, prompt="x", file_id="F", surface=Surface.LAB_OPERATOR
+    )
+    assert facts.doc_type == "passport"
+    gemini.read.assert_awaited_once()
+
+
+async def test_degradation_page_names_actual_primary_claude() -> None:
+    # Claude primary infra-fails, Gemini fallback reads it → ONE throttled
+    # ERROR on the CLAUDE axis, line names the actual roles.
+    from libs.llm.engine.document_reader import InfraErrorCause
+    from libs.vision.escalation import VisionEscalator
+
+    files = AsyncMock()
+    files.by_telegram_file_id.return_value = _record(
+        category=FileCategory.PASSPORT
+    )
+    redis = _fake_redis()
+    svc = DocumentReaderService(
+        gemini=_reader(DocumentFacts(doc_type="passport", parse_ok=True)),
+        claude=_reader(
+            DocumentFacts.unreadable(cause=InfraErrorCause.CLAUDE_STREAM)
+        ),
+        files_repo=files,
+        redis=redis,
+        escalator=VisionEscalator(redis),
+    )
+    with structlog.testing.capture_logs() as logs:
+        out = await svc.read(
+            telegram_id=1, prompt="p", file_id="F", surface=Surface.LAB_OPERATOR
+        )
+    assert out.doc_type == "passport"
+    errors = [e for e in logs if e["log_level"] == "error"]
+    assert len(errors) == 1
+    assert "degraded" in str(errors[0])
+    assert "claude" in str(errors[0])
+    assert await redis.get("vision:err:claude:claude_stream") is not None
+
+
+async def test_double_page_invariant_holds_for_claude_primary_order() -> None:
+    # Both eyes down on the Claude-primary route → exactly ONE combined ERROR,
+    # claude:{cause} axis (CREDIT is serious regardless of position).
+    from libs.llm.engine.document_reader import InfraErrorCause
+    from libs.vision.escalation import VisionEscalator
+
+    files = AsyncMock()
+    files.by_telegram_file_id.return_value = _record(
+        category=FileCategory.PASSPORT
+    )
+    redis = _fake_redis()
+    svc = DocumentReaderService(
+        gemini=_reader(DocumentFacts.unreadable(cause=InfraErrorCause.GEMINI_API)),
+        claude=_reader(DocumentFacts.unreadable(cause=InfraErrorCause.CREDIT)),
+        files_repo=files,
+        redis=redis,
+        escalator=VisionEscalator(redis),
+    )
+    with structlog.testing.capture_logs() as logs:
+        await svc.read(
+            telegram_id=1, prompt="p", file_id="F", surface=Surface.LAB_OPERATOR
+        )
+    errors = [e for e in logs if e["log_level"] == "error"]
+    assert len(errors) == 1
+    assert "document not read" in str(errors[0])
+    assert await redis.get("vision:err:claude:credit") is not None
+
+
+async def test_started_log_carries_route_and_rule() -> None:
+    files = AsyncMock()
+    files.by_telegram_file_id.return_value = _record()  # UNCLASSIFIED, image
+    svc = DocumentReaderService(
+        gemini=_reader(DocumentFacts(doc_type="analysis_form", parse_ok=True)),
+        claude=_reader(DocumentFacts(doc_type="unreadable")),
+        files_repo=files,
+    )
+    with structlog.testing.capture_logs() as logs:
+        await svc.read(
+            telegram_id=1, prompt="x", file_id="F", surface=Surface.LAB_OPERATOR
+        )
+    started = [e for e in logs if e["event"] == "document_read_started"]
+    assert started and started[0]["route"] == "gemini"
+    assert started[0]["rule"] == "default_surface"
+    assert started[0]["file_id"] == "F"
