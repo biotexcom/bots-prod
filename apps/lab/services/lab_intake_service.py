@@ -57,6 +57,7 @@ if TYPE_CHECKING:
     from dishka import AsyncContainer
     from redis.asyncio import Redis
 
+    from apps.lab.models.duplicate import ForeignDuplicate
     from apps.lab.models.send import LabSend
     from apps.lab.models.snapshot import FileTrail, LabSnapshot
     from apps.lab.repositories.lab_repo import (
@@ -165,6 +166,10 @@ class LabIntakeService:
             # §9А(в): lab_source is CODE-supplied — never a model arg.
             inp = dataclasses.replace(inp, lab_source=cfg.name)
 
+        foreign = await self._foreign_duplicate(send, inp.file_id)
+        if foreign is not None:
+            inp = dataclasses.replace(inp, duplicate_of=foreign)
+
         def mutate(snapshot: LabSnapshot) -> tuple[LabSnapshot, list[LabEventRow]]:
             new_snap, verdict = apply_slotting(
                 snapshot,
@@ -190,12 +195,14 @@ class LabIntakeService:
                     if slot.filled and slot.file_id == inp.file_id
                 ]
             else:
+                payload: dict[str, Any] = {
+                    "file_id": inp.file_id,
+                    "verdict": verdict.value,
+                }
+                if inp.duplicate_of is not None:
+                    payload["duplicate_of_contact_id"] = inp.duplicate_of.contact_id
                 events = [
-                    (
-                        LabEventType.ANALYSIS_REJECTED,
-                        {"file_id": inp.file_id, "verdict": verdict.value},
-                        operator_id,
-                    )
+                    (LabEventType.ANALYSIS_REJECTED, payload, operator_id)
                 ]
             return new_snap, events
 
@@ -448,11 +455,16 @@ class LabIntakeService:
                 # duplicates (the shadowing hazard from the fix-1 comment is void).
                 existing = await self._files.by_telegram_file_id(file_id)
                 if existing is None:
+                    # fix-2b §4.3 attribution: total-capture rows carry the
+                    # send's girl (one PK fetch; None for a pre-1c send).
+                    send_row = await self._repo.get(send_id)
                     await self._capture.capture(
                         local_path=capture_path,
                         file_id=file_id,
                         source=FileSource.LAB,
-                        contact_id=None,
+                        contact_id=(
+                            send_row.contact_id if send_row is not None else None
+                        ),
                         created_by=operator_id,
                         mime=mime,
                     )
@@ -487,7 +499,11 @@ class LabIntakeService:
                         await self._edit(
                             group_id,
                             reply_id,
-                            file_reply(trail.verdict, trail.seen_description),
+                            file_reply(
+                                trail.verdict,
+                                trail.seen_description,
+                                trail.duplicate_of_name,
+                            ),
                         )
                         await self._sync_card(send_id, group_id, snapshot)
                     except Exception:
@@ -609,7 +625,9 @@ class LabIntakeService:
                 group_id,
                 thread_id,
                 reply_id,
-                text=file_reply(trail.verdict, trail.seen_description),
+                text=file_reply(
+                    trail.verdict, trail.seen_description, trail.duplicate_of_name
+                ),
             )
             await self._sync_card(send_id, group_id, snapshot)
             if is_complete(snapshot) and not snapshot.collected:
@@ -648,6 +666,43 @@ class LabIntakeService:
             msg = f"lab_send {send_id} vanished mid-intake"
             raise ValueError(msg)
         return send
+
+    async def _foreign_duplicate(
+        self, send: LabSend | None, file_id: str
+    ) -> ForeignDuplicate | None:
+        """fix-2b §4.3: is this file byte-identical to one already SLOTTED for
+        ANOTHER girl? Read-only; runs BEFORE the locked mutate. A missing
+        prerequisite skips the guard LOUDLY (WARNING) — capture runs before
+        the operator, so a missing files row signals a capture bug and must
+        never block intake. No error-topic page — business signal (F4)."""
+        if send is None or send.contact_id is None:
+            logger.warning(
+                "lab_duplicate_guard_skipped",
+                reason="no_contact",
+                file_id=file_id,
+            )
+            return None
+        record = await self._files.by_telegram_file_id(file_id)
+        if record is None:
+            logger.warning(
+                "lab_duplicate_guard_skipped",
+                reason="no_files_row",
+                file_id=file_id,
+            )
+            return None
+        foreign = await self._repo.foreign_slotted_contact(
+            content_hash=record.content_hash,
+            exclude_contact_id=send.contact_id,
+        )
+        if foreign is not None:
+            logger.info(
+                "lab_duplicate_foreign_detected",
+                send_id=send.id,
+                contact_id=send.contact_id,
+                duplicate_of_contact_id=foreign.contact_id,
+                file_id=file_id,
+            )
+        return foreign
 
     async def _download(
         self, file_id: str, file_kind: FileKind, scratch: Path

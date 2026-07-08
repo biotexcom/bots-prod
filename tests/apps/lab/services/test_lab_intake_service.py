@@ -902,3 +902,209 @@ async def test_intake_file_reuses_arrival_journal_row(
     )
     assert len(rows) == 1  # the arrival-time row, no duplicate journal
     assert rows[0]["id"] == qid and rows[0]["status"] == "done"
+
+
+async def test_record_rejects_foreign_duplicate_and_writes_payload(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    db_pool: asyncpg.Pool,
+    cleanup_pg: None,
+) -> None:
+    # fix-2b §4.3 wiring: girl A's bytes already SLOTTED; the same bytes drop
+    # into girl B's send → REJECTED_DUPLICATE_FOREIGN, trail names A, the
+    # analysis_rejected event carries duplicate_of_contact_id.
+    from libs.files.model import FileRecord
+    from libs.files.repo import FilesRepository
+    from libs.models.enums import FileCategory, FileSource
+    from tests.conftest import create_test_contact_pg
+
+    svc, repo, _sid = await make_intake_service(LabProgram.DONOR)
+    girl_a = await create_test_contact_pg(db_pool, name="Karimova Aziza")
+    girl_b = await create_test_contact_pg(db_pool, name="Umarova Bibi")
+    # A's slotted history: a REAL files row (the SQL joins call_bot.files) +
+    # a slotted event on A's send.
+    await FilesRepository(db_pool).insert(
+        contact_id=None,
+        category=FileCategory.UNCLASSIFIED,
+        telegram_file_id="TG_A",
+        content_hash="H_FRAUD",
+        mime="image/jpeg",
+        size_bytes=1,
+        source=FileSource.LAB,
+        created_by=1,
+    )
+    send_a = await repo.create_send(
+        lab_id=1,
+        program=LabProgram.DONOR,
+        passport_file_id="p",
+        contact_id=girl_a.id,
+    )
+    await db_pool.execute(
+        "INSERT INTO call_bot.lab_events (send_id, event_type, payload) "
+        "VALUES ($1, 'analysis_slotted', $2)",
+        send_a,
+        {"file_id": "TG_A", "panel_item": "oak", "verdict": "accepted"},
+    )
+    # B's send + the CURRENT file: a fresh telegram_file_id, same bytes —
+    # its hash comes from the (mocked) files repo lookup by file_id.
+    send_b = await repo.create_send(
+        lab_id=1,
+        program=LabProgram.DONOR,
+        passport_file_id="p",
+        contact_id=girl_b.id,
+    )
+    await repo.set_snapshot(
+        send_b, build_initial_snapshot(LabProgram.DONOR, "B")
+    )
+    svc._files.by_telegram_file_id.return_value = FileRecord(
+        id=999,
+        contact_id=None,
+        category=FileCategory.UNCLASSIFIED,
+        telegram_file_id="TG_NEW",
+        gs_uri="gs://b/k",
+        content_hash="H_FRAUD",
+        mime="image/jpeg",
+        size_bytes=1,
+        source=FileSource.LAB,
+        created_by=1,
+    )
+    out = await svc.record(
+        send_id=send_b,
+        inp=SlottingInput(
+            file_id="TG_NEW",
+            name_match=True,
+            is_form=True,
+            in_panel=True,
+            form_date=None,
+            decisions=[],
+            seen_description="qon tahlili",
+        ),
+        operator_id=9,
+    )
+    assert out["verdict"] == "rejected_duplicate_foreign"
+    snap = await repo.read_snapshot(send_b)
+    assert snap.trail[-1].duplicate_of_contact_id == girl_a.id
+    assert snap.trail[-1].duplicate_of_name == "Karimova Aziza"
+    payload = await db_pool.fetchval(
+        "SELECT payload FROM call_bot.lab_events "
+        "WHERE send_id=$1 AND event_type='analysis_rejected' "
+        "ORDER BY id DESC LIMIT 1",
+        send_b,
+    )
+    assert payload["duplicate_of_contact_id"] == girl_a.id
+
+
+async def test_record_guard_skips_loudly_without_contact(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # Pre-1c send (contact_id NULL): the guard skips with a WARNING and the
+    # normal gates run — never blocks intake. make_intake_service creates the
+    # send WITHOUT a contact, so every pre-existing record test already walks
+    # this path; here we pin the log.
+    import structlog
+
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    item = (await repo.read_snapshot(sid)).slots[0].panel_item
+    with structlog.testing.capture_logs() as logs:
+        out = await svc.record(
+            send_id=sid,
+            inp=SlottingInput(
+                file_id="f1",
+                name_match=True,
+                is_form=True,
+                in_panel=True,
+                form_date=None,
+                decisions=[
+                    SlotDecision(
+                        panel_item=item, analysis_name="AMH", parameters=[]
+                    )
+                ],
+                seen_description="AMH",
+            ),
+            operator_id=9,
+        )
+    assert out["verdict"] == FileVerdict.ACCEPTED.value
+    skipped = [
+        e for e in logs if e["event"] == "lab_duplicate_guard_skipped"
+    ]
+    assert skipped and skipped[0]["reason"] == "no_contact"
+
+
+async def test_record_guard_skips_loudly_without_files_row(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    db_pool: asyncpg.Pool,
+    cleanup_pg: None,
+) -> None:
+    import structlog
+
+    from tests.conftest import create_test_contact_pg
+
+    svc, repo, _sid = await make_intake_service(LabProgram.DONOR)
+    girl = await create_test_contact_pg(db_pool, name="G")
+    send_id = await repo.create_send(
+        lab_id=1,
+        program=LabProgram.DONOR,
+        passport_file_id="p",
+        contact_id=girl.id,
+    )
+    await repo.set_snapshot(
+        send_id, build_initial_snapshot(LabProgram.DONOR, "G")
+    )
+    svc._files.by_telegram_file_id.return_value = None  # capture bug signal
+    item = (await repo.read_snapshot(send_id)).slots[0].panel_item
+    with structlog.testing.capture_logs() as logs:
+        out = await svc.record(
+            send_id=send_id,
+            inp=SlottingInput(
+                file_id="ghost",
+                name_match=True,
+                is_form=True,
+                in_panel=True,
+                form_date=None,
+                decisions=[
+                    SlotDecision(
+                        panel_item=item, analysis_name="AMH", parameters=[]
+                    )
+                ],
+                seen_description="AMH",
+            ),
+            operator_id=9,
+        )
+    assert out["verdict"] == FileVerdict.ACCEPTED.value
+    skipped = [
+        e for e in logs if e["event"] == "lab_duplicate_guard_skipped"
+    ]
+    assert skipped and skipped[0]["reason"] == "no_files_row"
+
+
+async def test_intake_file_captures_with_send_contact_id(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    db_pool: asyncpg.Pool,
+    cleanup_pg: None,
+) -> None:
+    # fix-2b §4.3 attribution fix: capture carries the send's girl, not None.
+    from tests.conftest import create_test_contact_pg
+
+    svc, repo, _sid = await make_intake_service(LabProgram.DONOR)
+    girl = await create_test_contact_pg(db_pool, name="G")
+    send_id = await repo.create_send(
+        lab_id=1,
+        program=LabProgram.DONOR,
+        passport_file_id="p",
+        contact_id=girl.id,
+    )
+    await repo.set_snapshot(
+        send_id, build_initial_snapshot(LabProgram.DONOR, "G")
+    )
+    _stub_operator_records_trail(svc, repo, send_id, file_id="f-cap")
+    await svc.intake_file(
+        send_id=send_id,
+        file_id="f-cap",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+    )
+    assert svc._capture.capture.await_count == 1
+    assert (
+        svc._capture.capture.call_args.kwargs["contact_id"] == girl.id
+    )

@@ -27,9 +27,17 @@ if TYPE_CHECKING:
 CAPTION_BUDGET = 1024 - 50
 
 
-def file_reply(verdict: FileVerdict, seen_description: str) -> str:
-    """Per-file reply = the code-set status line + the operator's UZ 'what I saw'."""
+def file_reply(
+    verdict: FileVerdict,
+    seen_description: str,
+    duplicate_of_name: str | None = None,
+) -> str:
+    """Per-file reply = the code-set status line + the operator's UZ 'what I
+    saw'. For REJECTED_DUPLICATE_FOREIGN the caller passes the OTHER girl's
+    name (from the TRAIL fields, so the poller repaint renders it too)."""
     status = BoardTemplates.status_line(verdict)
+    if duplicate_of_name:
+        status = f"{status}: {duplicate_of_name}"
     if not seen_description:
         return status
     return f"{status}\n{seen_description}"

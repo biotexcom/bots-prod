@@ -21,6 +21,23 @@ def test_rejected_duplicate_foreign_line_uz() -> None:
     assert line == "⛔ Boshqa qizning fayli"
 
 
+def test_file_reply_names_the_other_girl_uz() -> None:
+    _lang_var.set("uz")
+    out = file_reply(
+        FileVerdict.REJECTED_DUPLICATE_FOREIGN,
+        "qon tahlili",
+        duplicate_of_name="Karimova Aziza",
+    )
+    assert out.splitlines()[0] == "⛔ Boshqa qizning fayli: Karimova Aziza"
+    assert out.splitlines()[1] == "qon tahlili"
+
+
+def test_file_reply_without_name_is_unchanged() -> None:
+    _lang_var.set("uz")
+    out = file_reply(FileVerdict.ACCEPTED, "AMH")
+    assert out.splitlines()[0] == "🟢 Qabul qilindi"
+
+
 def test_status_line_has_uz_for_every_verdict() -> None:
     _lang_var.set("uz")
     for v in FileVerdict:
