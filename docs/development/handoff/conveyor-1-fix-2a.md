@@ -2,11 +2,11 @@
 
 **Backlog row:** `docs/development/backlog.md` → medtrack → "Конвейер-1-fix-2a".
 **Design:** `docs/development/plans/2026-07-08-conveyor-1-fix-2a-design.md` (READ FIRST — the full spec).
-**Plan:** — not written yet.
+**Plan:** `docs/development/plans/2026-07-08-conveyor-1-fix-2a-plan.md` (READ SECOND — the 15-task TDD graph).
 
 ## Checklist
 - [x] Design · commit `4ba870ae`
-- [ ] Plan · commit `<hash>`
+- [x] Plan · commit `<hash>`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
@@ -97,7 +97,24 @@ Turn the design's §4.1–§4.16 into a zero-context TDD plan. Item groups + the
   noticed in the rules/skills used).
 
 ## NEXT
-Plan — invoke `dev-plan` → `docs/development/plans/2026-07-08-conveyor-1-fix-2a-plan.md`.
+Execute — invoke `dev-execute`. Follow `2026-07-08-conveyor-1-fix-2a-plan.md` task-by-task (TDD,
+per-task commit, prefix `lab-fix2a`). Task order: T1 (card_ops merge) → T2/T3/T5 → T6 → parallel
+T4/T7/T12/T13/T14; T9 (mock-parity) → T10 → T11; T15 knowledge-sync. Run tests via
+`pytest tests/apps/lab/ tests/libs/ tests/mock_server/`.
+
+## PLAN OUTPUTS (key decisions locked at Plan)
+- **parse_mode boundary (INVARIANT):** 5 CARD sites → HTML (via the new `card_ops.py` helpers);
+  6 PLAIN sites (deliver_message text, not_arrived_yet, dialog body, intake ladder ×3) STAY
+  `parse_mode=None`. A T2 drift-lock freezes this.
+- **General topic = `message_thread_id=1`** (verified). Board retargets from `board_topic_id` to
+  thread 1; `GENERAL_THREAD_ID = 1` constant; guard/`__init__` comparisons updated (5 sites).
+- **Mock-parity (T9) BEFORE item 13 (T10):** mock lacks `editGeneralForumTopic` — add it + General
+  model + `/mock-sync`, else T10 tests false-green.
+- **Two structural refactors are their own tasks:** T1 (merge 3 card-edit dups + 2 card-post blocks
+  → `card_ops.py`, behavior-preserving, parse_mode stays None) and the T10 `bootstrap_board` rewrite
+  (hide+create → `editGeneralForumTopic` rename; it is orphaned today — T10 wires it in).
+- **New f&f task sets** `_ANCHOR_TASKS` (T6) + `_BATCH_TASKS` (T8) MUST be added to the E2E
+  `_drain_all_renders` (`testing.md §21`) or renders leak past teardown.
 
 ## OUT of scope
 - fix-2b items 7 (Sonnet 5), 8 (vision routing), 9 (duplicate guard).

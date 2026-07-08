@@ -1,17 +1,39 @@
-# Step ledger — conveyor-1-fix-2a (Design session, 2026-07-08)
+# Step ledger — conveyor-1-fix-2a (Plan session, 2026-07-08)
 
-Prior ledgers (obzvon-1 Post-work; earlier phases) are in `git log`. This session:
-`dev-design` §1–§11 over the fix-2a slice of the round-2 live-acceptance fixes.
+Prior ledgers (this phase's Design; earlier phases) are in `git log`. This session:
+`dev-plan` §1–§8 over the fix-2a slice.
 
 ## Step ledger
-- [x] Step 1 (Triage): DONE — NON-TRIVIAL (13 render/brain/UX items); full chain run.
-- [x] Step 2 (Appetite): DONE — ~1 day; round-2 polish, no new package/service/migration.
-- [x] Step 3 (Discover): DONE — read-by-hand of the two brains (`dialog-output.md`, `8-producer.md` + rules `1..7`), the lab board/service/topic layer (`render.py`, `intake_render.py`, `templates.py`, `board/handlers.py`, `board_service.py`, `send_service.py`, `topic_sweep_source.py`) and git history (round-1 `lab-fix1`/`lab-fix2` shipped `4f8aab87`→`cd8281ec`). **External-dependency checks:** NONE external — every change is in-repo. Load-bearing facts verified from OUR code, not memory: (a) global `parse_mode=HTML` + the safe `md_to_telegram_html` escaper — `libs/telegram/markdown_html.py:1-70` + `libs/providers/infra.py`; (b) `format_full_text_block` accordion helper — `templates.md §13`; (c) Telegram topic APIs (`createForumTopic`/`editGeneralForumTopic`/`pinChatMessage`) already used by the shipped `TopicService`/`send_service`. **Spike:** none — no external model/format bet in fix-2a (the Sonnet/Gemini spikes belong to fix-2b). **0 research agents** (owner-confirmed — pure local read).
-- [x] Step 4 (Define): DONE — §1 context / drivers / success / out-of-scope.
-- [x] Step 5 (Clarify): DONE — forks closed WITH the owner: two-phase split (2a first); item 5 = default-collapsed (`expanded=False`); item 6 = **6-fast** eager topic; item 14 = card→HTML via `md_to_telegram_html`; item 15 = **REROUTE** (not remove) girl-less questions into General «Анализы».
-- [x] Step 6 (Brainstorm): DONE — options weighed inline: item 6 eager-vs-optimistic, then 6-fast-vs-6-simple; item 5 native-accordion-vs-default-collapse.
-- [skip] Step 7 (Decide matrix): SKIPPED — every open call was 2-option / one-dominant-criterion; reasons stated in §2 / §4 (no ≥3-option × ≥4-criterion decision).
-- [x] Step 8 (Grill): DONE — §5 pre-mortem + red-team + inversion; 7 failure scenarios + mitigations + 2 required tests.
-- [x] Step 9 (Write): DONE — `docs/development/plans/2026-07-08-conveyor-1-fix-2a-design.md` §1–§8 (owner-reviewed item-by-item; §4.15 corrected reroute; §4.6 6-fast).
-- [x] Step 10 (Self-review): DONE — §6, passed (fixes folded inline).
-- [x] Step 11 (Finish): DONE — doc approved by owner; ledger + hand-off (`NEXT: Plan`) + backlog rows written; committed (pre-authorized).
+- [x] Step 1 (Read everything): DONE — read in full: the design doc, hand-off, `CLAUDE.md`,
+  `process.md`, and the touched code — `render.py`, `intake_render.py`, `board_service.py`,
+  `send_service.py`, `board/handlers.py`, `templates.py`, `libs/topics/topic_service.py`,
+  `libs/telegram/group_sender.py`, `libs/telegram/markdown_html.py`, `config.py`,
+  `topic_sweep_source.py`, `dialog/handlers.py`, `lab_intake_service.py`, `mcp_producer_tools.py`,
+  `tests/mock_server/methods/forum.py`.
+- [x] Step 2 (Skills + audit): DONE — READ: `telegram-features` (forum-topics.md — General=thread 1,
+  editGeneralForumTopic rename-only), `mock-telegram-server` (editGeneralForumTopic gap),
+  `async-python-patterns` (strong-ref f&f, asyncio.Lock), project rules `error-handling`/`logging`/
+  `testing` (in-context, authoritative). SKIP: `python-idioms` (no new idiom surface),
+  `layered-architecture`/`design-patterns` (no new layer/abstraction — card_ops = thin render fns),
+  `postgres`/`redis`/`fastapi` (no migration/SQL/route/new key), `test-quality` (thin render/handler).
+- [x] Step 3 (Reuse + External-API ledger): DONE — deps verified: aiogram 3.29.1 +
+  `Bot.edit_general_forum_topic` (hasattr probe); General thread=1 + editGeneralForumTopic
+  rename-only (forum-topics.md:37,41); editForumTopic icon omit-to-keep (forum-topics.md:29); topic
+  error strings (forum-topics.md:189-194); mock gap editGeneralForumTopic (grep server.py). Reuse
+  strategy: merge 3 card-edit dups + 2 card-post blocks → `card_ops.py`; reuse
+  `ensure_personal_topic`/`_mavzu_btn`/`_INTAKE_TASKS`/`md_to_telegram_html`/`snapshot.collected`/
+  `on_stage`; generalize `STATUS_GLYPH`→`status_glyph(status,collected)`; rewrite orphaned
+  `bootstrap_board` (hide+create → editGeneralForumTopic).
+- [x] Step 4 (Re-review design completeness): DONE — clarify log C1–C11 closes every open mechanic
+  (General thread id, degrade-HTML, board-topic retirement, general-dialog key, guard interplay,
+  pool determinism, debounce window). No design gap → no return-to-Design.
+- [x] Step 5 (Write plan): DONE — `docs/development/plans/2026-07-08-conveyor-1-fix-2a-plan.md`
+  (context briefing + skill audit + External-API ledger + norms + clarify log + 15-task graph +
+  per-task TDD/DoD/risk + spec-coverage map).
+- [x] Step 6 (Self-verify): DONE — `## Self-verify (gate — Plan)` block present, all 15 items PASS
+  (incl. the 7 named gates OBSERVABILITY/ERROR-SURFACING/GROUND-TRUTH/CROSS-REFS/RED-FIXTURES/
+  PATH-PIN/BLAST-GREP). RED-FIXTURES probed against live code this session.
+- [x] Step 7 (Test scope): DONE — fast subset `pytest tests/apps/lab/ tests/libs/ tests/mock_server/`
+  named per task; full `pytest tests/` for the cross-cutting mock-parity.
+- [x] Step 8 (Finish): DONE — ledger (this file) + hand-off (`NEXT: Execute`) + backlog row updated;
+  committed (pre-authorized).
