@@ -103,6 +103,7 @@ class SendService:
             await self._repo.set_snapshot(send_id, snapshot)
             send = await self._repo.get(send_id)
             assert send is not None
+            manager = await self._repo.manager_pseudonym(send_id)
             force_uz()
             msg = await post_card_photo(
                 self._sender,
@@ -114,6 +115,7 @@ class SendService:
                 place="board",
                 expanded=False,
                 jump_url=None,
+                manager=manager,
             )
             await self._repo.set_board_message_id(send_id, msg.message_id)
             logger.info("lab_send_created_completed", send_id=send_id)
@@ -253,6 +255,7 @@ class SendService:
             return
         force_uz()
         snapshot = await self._repo.read_snapshot(send.id)
+        manager = await self._repo.manager_pseudonym(send.id)
         jump_url = (
             jump_link(group_id, send.topic_thread_id)
             if send.topic_thread_id is not None
@@ -272,4 +275,5 @@ class SendService:
             expanded=False,
             jump_url=jump_url,
             has_topic=has_topic,
+            manager=manager,
         )

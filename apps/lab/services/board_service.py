@@ -159,6 +159,7 @@ class BoardService:
                 place="topic",
                 expanded=True,
                 jump_url=None,
+                manager=manager,
             )
             await self._sender.pin_chat_message(
                 cfg.group_id, msg.message_id, disable_notification=True
@@ -226,9 +227,10 @@ class BoardService:
         send = await self._repo.get(send_id)
         assert send is not None
         snapshot = await self._repo.read_snapshot(send_id)
+        manager = await self._repo.manager_pseudonym(send_id)
         force_uz()
         return (
-            card_caption(send, snapshot, expanded=show),
+            card_caption(send, snapshot, expanded=show, manager=manager),
             card_keyboard(
                 send,
                 place="topic",
@@ -245,6 +247,7 @@ class BoardService:
         send = await self._repo.get(send_id)
         assert send is not None
         snapshot = await self._repo.read_snapshot(send_id)
+        manager = await self._repo.manager_pseudonym(send_id)
         force_uz()
         cfg = self._registry[send.lab_id]
         has_topic = send.status is LabSendStatus.NO_SHOW and await self._repo.has_event(
@@ -252,7 +255,7 @@ class BoardService:
         )
         jump_url = jump_url_for(cfg.group_id, send)
         return (
-            card_caption(send, snapshot, expanded=show),
+            card_caption(send, snapshot, expanded=show, manager=manager),
             card_keyboard(
                 send,
                 place="board",

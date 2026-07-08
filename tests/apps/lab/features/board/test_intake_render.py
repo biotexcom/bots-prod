@@ -1,6 +1,10 @@
-from apps.lab.features.board.intake_render import file_reply
+from collections.abc import Callable
+
+from apps.lab.features.board.intake_render import card_caption, file_reply
 from apps.lab.features.board.templates import BoardTemplates
-from apps.lab.models.enums import FileVerdict
+from apps.lab.models.enums import FileVerdict, LabProgram
+from apps.lab.models.send import LabSend
+from apps.lab.models.snapshot import build_initial_snapshot
 from libs.core.i18n import _lang_var
 
 
@@ -21,3 +25,47 @@ def test_status_line_has_ru_for_every_verdict() -> None:
     _lang_var.set("ru")
     for v in FileVerdict:
         assert BoardTemplates.status_line(v)
+
+
+# ---- item 14: manager bold on the card (card → HTML) -----------------------
+
+
+def test_card_caption_renders_bold_pseudonym_html(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    send = make_lab_send(status="announced")
+    snap = build_initial_snapshot(send.program, "X")
+    cap = card_caption(send, snap, expanded=False, manager="Иван")
+    assert "<b>Иван</b>" in cap
+
+
+def test_card_caption_escapes_manager_angle(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    # A pseudonym with <, >, & must be HTML-escaped at the embedding boundary —
+    # only OUR <b> tag survives (no raw injection).
+    send = make_lab_send(status="announced")
+    snap = build_initial_snapshot(send.program, "X")
+    cap = card_caption(send, snap, expanded=False, manager="a<b>&")
+    assert "a&lt;b&gt;&amp;" in cap
+    assert "a<b>" not in cap  # the raw (unescaped) pseudonym never appears
+
+
+def test_card_caption_degrade_is_html(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    # An over-budget note degrades to «✅ collected N» + missing ⬜ lines; the
+    # result must stay HTML-valid (no stray tags from the dropped note, C2).
+    send = make_lab_send(program=LabProgram.SURROGATE_DONOR, note_uz="N" * 900)
+    snap = build_initial_snapshot(LabProgram.SURROGATE_DONOR, "X")
+    snap = snap.model_copy(
+        update={
+            "slots": [
+                snap.slots[0].model_copy(update={"filled": True}),
+                *snap.slots[1:],
+            ]
+        }
+    )
+    cap = card_caption(send, snap, expanded=True, manager="Иван")
+    assert cap.startswith(BoardTemplates.collected_short(1))
+    assert "<" not in cap  # degrade drops the note + manager line — no tags left

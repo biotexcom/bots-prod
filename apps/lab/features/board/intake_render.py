@@ -15,6 +15,7 @@ from apps.lab.features.board.panels import panel_items
 from apps.lab.features.board.render import base_caption, force_uz, program_emoji
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabSendStatus
+from libs.telegram.markdown_html import md_to_telegram_html
 
 if TYPE_CHECKING:
     from apps.lab.models.send import LabSend
@@ -81,18 +82,30 @@ def _status_line(send: LabSend, snapshot: LabSnapshot) -> str:
     return base_caption(send)
 
 
-def card_caption(send: LabSend, snapshot: LabSnapshot, *, expanded: bool) -> str:
+def card_caption(
+    send: LabSend,
+    snapshot: LabSnapshot,
+    *,
+    expanded: bool,
+    manager: str | None = None,
+) -> str:
     """The ONE checklist-card caption — board and pinned topic share this render.
 
-    Collapsed = status line (+ note). Expanded appends the ✅/⬜ panel. If a long
-    note ever pushes the caption over budget, degrade deterministically to
-    «✅ Yig'ildi N» + the missing-⬜ lines only (design §4.11C) — never a silent
-    edit failure.
+    Rendered as Telegram HTML (item 14): the manager `pseudonym` shows as a bold
+    first line and every embedded free field (pseudonym, note) is escaped via
+    `md_to_telegram_html` so a literal `<`/`&` is never an injection/parse risk.
+    Collapsed = manager + status line (+ note). Expanded appends the ✅/⬜ panel.
+    If a long note ever pushes the caption over budget, degrade deterministically
+    to «✅ Yig'ildi N» + the missing-⬜ lines only (design §4.11C) — never a silent
+    edit failure. `manager=None` (tests/legacy callers) → no manager line.
     """
     force_uz()
-    parts = [_status_line(send, snapshot)]
+    parts: list[str] = []
+    if manager:
+        parts.append(md_to_telegram_html(f"**{manager}**"))
+    parts.append(_status_line(send, snapshot))
     if send.note_uz:
-        parts.append(f"\U0001f4dd {send.note_uz}")
+        parts.append(f"\U0001f4dd {md_to_telegram_html(send.note_uz)}")
     body = "\n".join(parts)
     full = f"{body}\n\n{panel_marks(snapshot)}" if expanded else body
     if _utf16_len(full) <= CAPTION_BUDGET:

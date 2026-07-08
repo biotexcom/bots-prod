@@ -4,8 +4,10 @@ or repainted (fix-2a T1).
 Board create, topic create/rebuild, and every in-place caption edit route through
 these so the item-5 (collapsed) and item-14 (card→HTML) flips land on a single
 site. Renders assume the caller already set `force_uz()` (card_caption /
-card_keyboard also force it). `parse_mode` stays None here — T2 flips the card
-class to HTML via `_CARD_PARSE_MODE`.
+card_keyboard also force it). Every card carries a bold manager pseudonym → the
+caption is sent HTML (`_CARD_PARSE_MODE`); `card_caption` escapes each embedded
+free field so the only tags are ours. The plain operator/verdict/ladder/dialog
+text keeps a None parse mode at its own sites (frozen by the T2 drift-lock).
 """
 
 from __future__ import annotations
@@ -35,6 +37,13 @@ logger = structlog.get_logger(__name__)
 # (handlers.md §18) — a stale/deleted card edit is suppressed + logged at WARNING.
 _EDIT_ERRORS = (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError)
 
+# The card caption carries a bold manager pseudonym (item 14) → it MUST render as
+# HTML. `card_caption` escapes every embedded free field via md_to_telegram_html,
+# so the only tags in the caption are the ones we emit (injection/parse-safe).
+# This is the SINGLE card parse_mode — the plain operator/verdict/ladder text
+# keeps a None parse mode at its own sites (T2 drift-lock freezes the boundary).
+_CARD_PARSE_MODE = "HTML"
+
 
 async def post_card_photo(
     sender: GroupSender,
@@ -48,6 +57,7 @@ async def post_card_photo(
     expanded: bool,
     jump_url: str | None,
     has_topic: bool = False,
+    manager: str | None = None,
 ) -> Message:
     """Post the passport photo as a checklist card (caption + keyboard) — the ONE
     place a card is created (board create + topic create/rebuild)."""
@@ -55,7 +65,7 @@ async def post_card_photo(
         group_id,
         photo,
         message_thread_id=thread_id,
-        caption=card_caption(send, snapshot, expanded=expanded),
+        caption=card_caption(send, snapshot, expanded=expanded, manager=manager),
         reply_markup=card_keyboard(
             send,
             place=place,
@@ -64,7 +74,7 @@ async def post_card_photo(
             jump_url=jump_url,
             has_topic=has_topic,
         ),
-        parse_mode=None,
+        parse_mode=_CARD_PARSE_MODE,
     )
 
 
@@ -79,6 +89,7 @@ async def edit_card_caption(
     expanded: bool,
     jump_url: str | None,
     has_topic: bool = False,
+    manager: str | None = None,
     log_event: str = "lab_board_edit_failed",
 ) -> None:
     """Repaint a live card's caption + keyboard in ONE edit (a markup-less caption
@@ -87,7 +98,7 @@ async def edit_card_caption(
         sender,
         group_id,
         message_id,
-        card_caption(send, snapshot, expanded=expanded),
+        card_caption(send, snapshot, expanded=expanded, manager=manager),
         card_keyboard(
             send,
             place=place,
@@ -118,7 +129,7 @@ async def edit_card_caption_raw(
             message_id,
             caption,
             reply_markup=kb,
-            parse_mode=None,
+            parse_mode=_CARD_PARSE_MODE,
         )
     except _EDIT_ERRORS as exc:
         logger.warning(log_event, message_id=message_id, error=exc.message)

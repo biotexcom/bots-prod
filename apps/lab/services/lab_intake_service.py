@@ -825,6 +825,7 @@ class LabIntakeService:
         (expanded) and the board card (collapsed), each WITH its keyboard — a
         caption edit that omits reply_markup would strip the buttons."""
         send = await self._send(send_id)
+        manager = await self._repo.manager_pseudonym(send_id)
         force_uz()
         # A card repaint that fails must NOT be silent (code-review F1): the shared
         # helper suppresses only _EDIT_ERRORS and logs `lab_card_sync_failed` at
@@ -839,6 +840,7 @@ class LabIntakeService:
                 place="topic",
                 expanded=True,
                 jump_url=None,
+                manager=manager,
                 log_event="lab_card_sync_failed",
             )
         if send.board_message_id is not None:
@@ -851,6 +853,7 @@ class LabIntakeService:
                 place="board",
                 expanded=False,
                 jump_url=jump_url_for(group_id, send),
+                manager=manager,
                 log_event="lab_card_sync_failed",
             )
 
