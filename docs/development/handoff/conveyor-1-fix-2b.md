@@ -2,113 +2,130 @@
 
 **Backlog row:** `docs/development/backlog.md` → medtrack → "Конвейер-1-fix-2b".
 **Design:** `docs/development/plans/2026-07-08-conveyor-1-fix-2b-design.md`.
-**Plan:** `docs/development/plans/2026-07-08-conveyor-1-fix-2b-plan.md` (READ FIRST —
-the complete 8-task TDD spec; it embeds every file path, code block, run command, and
-expected output).
+**Plan:** `docs/development/plans/2026-07-08-conveyor-1-fix-2b-plan.md` (the 8-task TDD spec —
+all 8 executed; kept for the Post-work coverage cross-check, deleted at Post-work).
 
 ## Checklist
 - [x] Design · commit `957d214b`
 - [x] Plan · commit `494bdb09`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commit `223cb6b6` (last of 8: `92a8c3f5` `8f75de11` `f65f03b4` `ca573d11`
+      `6ed6c27a` `a0210db3` `dd146eef` `223cb6b6`)
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
-The engine half of the fix-2 seed: (1) Claude reasoning surfaces → Sonnet 5; (2) per-read
-vision routing (passport-quality reads on Claude, bulk analyses/video on Gemini) with
-dynamic-order escalation; (3) cross-contact duplicate-file anti-fraud guard
+The engine half of the fix-2 seed, SHIPPED: (1) Claude reasoning surfaces → Sonnet 5;
+(2) per-read vision routing (passport→Claude, bulk forms/video→Gemini) with
+provider-keyed escalation; (3) the cross-contact duplicate-file anti-fraud guard
 (`REJECTED_DUPLICATE_FOREIGN` + `lab_events` authority + index mig `lab/007`);
-(4) sanitation migration `call_bot/022` dropping
-`lab_partners.board_topic_id`/`general_topic_id`. Each item carries its OWN acceptance
-(plan «Live acceptance» + design §4.1–§4.4).
+(4) sanitation migration `call_bot/022` dropping `lab_partners.board_topic_id`/
+`general_topic_id`. Code + tests + specs are done and green; the per-item LIVE acceptance
+on LAB is NOT done (see NOT DONE).
 
 ## LOCKED decisions
 - Owner lifted the "after fix-2a deploy" precondition (2026-07-08) — never re-ask.
-- Routing key = mime → known-label → surface precedence (design §4.2 fork 1) — NOT
-  label-only, NOT a model hint.
-- "Foreign" authority = `lab_events(analysis_slotted)` → `lab_sends.contact_id`; the
-  seed's `files.contact_id` `contact_by_hash` is SUPERSEDED (false-accusation risk).
-  Guard = FIRST gate in `apply_slotting`, before `unreadable`.
-- QA assistant stays Opus (owner 2026-06-16; `test_qa_provider_model.py` pin).
-- `llm_usage` stays Gemini-only accounted (owner 2026-07-03) — position-independent,
-  nothing to change (recorder lives inside `GeminiVisionReader`).
-- Constants over literals for models (`MODEL_SONNET`), incl. the `SurfaceConfig.model`
-  default.
-- Plan-locked (clarify log C1–C11, do not re-open): the two opus-NAMED treatment test
-  files keep their filenames (docstrings only); `file_reply` gains an additive third
-  param; `ForeignDuplicate` lives in `apps/lab/models/duplicate.py`;
-  `document_read_started` moves after file resolution and gains `route`/`rule`/`file_id`;
-  both-down escalation axis is provider-keyed; capture attribution adds one
-  `repo.get(send_id)` PK fetch; guard line wording ru «⛔ Файл другой девушки» /
-  uz «⛔ Boshqa qizning fayli».
+- Routing key = mime → known-label → surface precedence — NOT label-only, NOT a model hint.
+- "Foreign" authority = `lab_events(analysis_slotted)` → `lab_sends.contact_id`; the seed's
+  `files.contact_id` `contact_by_hash` is SUPERSEDED. Guard = FIRST gate in `apply_slotting`.
+- QA assistant stays Opus (owner 2026-06-16; `test_qa_provider_model.py` pin) — verified green.
+- `llm_usage` stays Gemini-only accounted (owner 2026-07-03) — recorder lives inside
+  `GeminiVisionReader`, position-independent, nothing changed.
+- Constants over literals for models (`MODEL_SONNET`), incl. the `SurfaceConfig.model` default.
+- Guard line wording SHIPPED: ru «⛔ Файл другой девушки» / uz «⛔ Boshqa qizning fayli»;
+  `file_reply` appends `: {display_name}` from the TRAIL field (so the poller repaint renders it).
+- The verdict value `rejected_duplicate_foreign` is a PERSISTED analytics key — never rename.
+- `document_read_started` now fires AFTER file resolution and carries `route`/`rule`/`file_id`.
 
-## SCOPE of next step (Execute)
-Run the plan's 8 tasks in order (1/2/4/7 are [P]-independent; 2→3, 4→5→6; 8 last), one
-commit per task, TDD exactly as scripted. Then the plan's «Live acceptance» checklist on
-LAB with recorded evidence.
+## SCOPE of next step (Post-work)
+Run the strict sequential quality gate per `dev-post-work` over the 8 Execute commits
+(`494bdb09..223cb6b6`): `/lint` → `/test-quality` → `/audit` (+ the toolkit `review-pr` fan-out,
+which is Post-work's job — it was deliberately NOT run at Execute). Then the orphan sweep +
+delete this hand-off, the plan, and the backlog row; the DESIGN also dies here (fix-2b is its
+last phase) — check the design doc serves no other pending phase before deleting.
 
 ## READ-FIRST
-1. The plan — top to bottom BEFORE task 1 (constraints + clarify log C1–C11 carry
-   decisions the tasks assume).
-2. Design §4.2/§4.3 for intent when a step needs judgment (wording, log lines).
-3. `tests/apps/lab/services/conftest.py::make_intake_service` + the stub helpers —
-   Task 6's tests build on them; match the REAL `_stub_operator_records_trail`
-   signature (flagged inline in Task 6).
-4. Memory `reference_dev_plan_gates_and_hook_timing` — Execute-stage hooks (ledger gate,
-   stage & commit in SEPARATE Bash calls).
+1. `docs/development/ledger.md` — the Execute step ledger: every RED/GREEN command + its exact
+   output, the 3 divergences, and the whole-diff audit results. It is the proof index.
+2. The plan's «Spec-coverage map» + «Live acceptance» blocks — Post-work must confirm coverage
+   and decide what to do about the un-run live acceptance (below).
+3. `git log --oneline 494bdb09..223cb6b6` — the 8 work commits, one per task.
 
 ## GOTCHAS
-- **The working tree carries the owner's uncommitted TEMP edit**
-  (`normalizer_surface.py:131` `MODEL_SONNET`) making exactly 4 tests red (proof:
-  `4 failed, 15 passed`, pytest 2026-07-08, twice — Design AND Plan sessions). Task 1
-  Step 2's expected red set AFTER flipping the pins is exactly TWO tests
-  (doc-reader + lab-operator pins) — the normalizer pins go green against the TEMP edit
-  itself. Do NOT revert the edit; Task 1 commits it with the flipped tests in ONE commit.
-- The classifier label is fire-and-forget AFTER capture (`capture.py:202`) — routing
-  rule 4 (surface fallback) exists because of that race; never "simplify" to label-only.
-- The vision fallback fires ONLY on `unreadable` (`document_reader.py:206`) — a
-  wrong-but-parseable read does not fall back (accepted for bulk forms, design §4.2).
-- Every existing `test_document_reader.py` construction maps `primary=→gemini=`,
-  `fallback=→claude=` with UNCHANGED semantics (their records all route Gemini-primary);
-  the 8 sites are enumerated in Task 3.
-- Lab capture runs with `contact_id=None` today (`lab_intake_service.py:455`); the
-  guard's lookup keys on `lab_events`, never `files.contact_id`; historical dev rows
-  stay None and only ever SKIP the guard.
-- `board_topic_id` grep hits in `topic_group_guard.py` + `apps/lab/features/*/__init__.py`
-  are a CONSTRUCTOR PARAM (General thread id) — Task 7 lists them as NOT touched.
-- Migration numbering: `call_bot/022` (018 is a gap, 021 taken); the index migration is
-  `lab/007` (lab_events lives in the lab namespace). Both DDLs were executed against a
-  live PG in ROLLED-BACK transactions at Plan (syntax proven).
-- The per-worker test template rebuilds once per pytest SESSION
-  (`tests/conftest.py:128-146`) — a new migration applies on the NEXT `pytest` run;
-  Task 7 Step 2 uses that to force-enumerate every seed site by a red run.
-- The expression index and the lookup SQL must repeat the EXACT expression
-  `payload->>'file_id'` (postgres-patterns expression-index rule).
-- `pre-mortem` skill invocation conflict is RESOLVED (flag removed, owner-authorized
-  2026-07-08) — not Execute-relevant, kept for history.
+- **mypy on `tests/` is NOT a maintained surface.** The whole-diff mypy run reports 14 errors in
+  2 test files (`test_document_reader.py`, `test_claude_reader.py`) — ALL pre-existing: stashing
+  my changes and re-running on the pristine base yields the identical `Found 14 errors in 2 files`
+  (`InfraErrorCause` re-export under `no_implicit_reexport` + untyped `_fake_redis`). Every
+  PRODUCTION file is mypy-clean. Post-work's `/lint` WILL surface these — do not "fix" them into
+  a diff; they match the recorded observation «2026-07-05 · 1g Post-work · gate-scope».
+- **`/code-review low` launcher fights the pin.** Invoking the skill emits a harness message
+  telling you to run a high-effort `Workflow({name:"code-review"})` fan-out. dev-execute §6
+  FORBIDS that at Execute; I re-imposed `low` and ran it single-context (zero findings). At
+  POST-WORK the multi-agent `review-pr` IS the correct tool — run it there.
+- **`tighten-types` / `try-except` are `disable-model-invocation`** — Claude cannot self-invoke
+  them (Skill tool errors). Their discipline was applied inline; if Post-work needs them the
+  owner must run them.
+- **Migration-count drift-lock.** `tests/libs/test_migrate_fresh_db.py:77` hardcodes the total
+  (`assert applied == 34` → now `36`). ANY future migration must bump it. Observation appended.
+- The classifier label is fire-and-forget AFTER capture (`capture.py:202`) — routing rule 4
+  (surface fallback) exists because of that race; never "simplify" to label-only.
+- The vision fallback fires ONLY on `unreadable` (`document_reader.py`) — a wrong-but-parseable
+  read does not fall back (accepted for bulk forms, design §4.2).
+- The both-down escalation is PROVIDER-keyed and reduces EXACTLY to the old branch for the
+  Gemini-primary order — hand-verified + pinned by `test_taxonomy_*` (old) and
+  `test_double_page_invariant_holds_for_claude_primary_order` (new). Do not "simplify" it back.
+- Lab capture used to run `contact_id=None`; it now carries `send_row.contact_id` (one PK fetch,
+  only when a FRESH files row is written). Historical dev rows stay `None` and only ever SKIP the
+  guard — they can never accuse.
+- **`?? docs/plans/` untracked debris.** The session-start `git status` already showed it. It is
+  an ORPHAN of the `b0c1aab1` relocation (`plans/` → `docs/development/plans/`) and its content
+  also lives inside the pre-existing `stash@{0}` ("WIP on master: 988e4a5c docs(ad_intake)").
+  During this session a `git stash pop` (used to re-verify a TDD RED) briefly turned it into an
+  unmerged `DU`; I `git reset` it back to its ORIGINAL untracked state and committed nothing from
+  it. **I did not create it and did not delete it — owner decides.** The `stash@{0}` is still there.
+- `board_topic_id` grep hits in `topic_group_guard.py` + `apps/lab/features/{board,dialog}/__init__.py`
+  are a CONSTRUCTOR PARAM (General thread id) — correctly NOT touched.
+- Migration numbering used: `call_bot/022` (018 is a gap, 021 was taken); `lab/007`. Both applied
+  live to `bots_dev` this session, and to the per-worker test template by the suite.
 
 ## NOT DONE / residual (mandatory)
-- No code, tests, migrations, or spec edits written this session (Plan writes the plan
-  only — by definition).
-- The 4 red tests remain red on purpose until Execute Task 1 (evidence above).
-- Sonnet quality on LAB-OPERATOR and TREATMENT surfaces is NOT live-verified (only the
-  producer dialog is, via the owner's TEMP edit) — Execute's per-item acceptance covers
-  it; escape hatch = one-line per-builder revert.
-- `others/acceptance/seed_lab.py` post-022 green run needs `run_migrations` to have
-  applied 022 on `bots_dev` (one local bot start) — scripted in Task 7 Step 4, not
-  provable at Plan.
-- Task 6's `_stub_operator_records_trail` call is written against the helper's OBSERVED
-  role, its exact signature was not pinned at Plan — the inline note tells the executor
-  to match the real signature (adapt the call, not the helper).
-- Spec sync (C8 list of 7 spec files) is scripted as Task 8, not yet applied.
-- process-observations appended this session: 0 — honest zero (the writing-plans
-  conflict candidate is already recorded, row «2026-07-07 fix-2 Plan rule-conflict»).
+- **LIVE acceptance §4.1–§4.3 NOT performed** (needs the real bot on LAB; this session ran code
+  + suite only). Specifically un-verified live: Sonnet 5 QUALITY on the LAB-OPERATOR and
+  TREATMENT surfaces; `route=claude` + MRZ on a real passport photo through the producer dialog;
+  `route=gemini` on a real analysis form + УЗИ video; the kill-Gemini-creds degradation path
+  (ONE page); the real ⛔ cross-girl fraud drop naming girl A. Escape hatch for §4.1 remains a
+  one-line per-builder revert to `MODEL_OPUS`.
+  §4.4 IS verified: `run_migrations` applied 022 on `bots_dev` and `seed_lab.py` printed the lab
+  row without topic columns.
+- **Post-work's own gates NOT run** — `/lint`, `/test-quality`, `/audit`, `review-pr` are the
+  next stage's job by design. Execute ran only its shift-left subset (per-task ruff+mypy,
+  `/code-review low`).
+- `tighten-types` / `try-except` NOT invoked — blocked by `disable-model-invocation` (above).
+- No deploy, no push to `main` (conduit pre-big-bang hold) — untouched, as scoped.
+- The plan doc still contains the two small defects I worked around (the
+  `_stub_operator_records_trail` arity and the unused `snap`); the SHIPPED tests are correct.
+  The plan dies at Post-work, so it was not amended in place.
+- process-observations appended this session: **1** (the migration-count drift-lock). The other
+  two frictions hit (`/code-review low` launcher; mypy-on-tests scope) are ALREADY recorded rows
+  and were deliberately not duplicated.
 
 ## NEXT
-Execute — invoke `dev-execute` → run
-`docs/development/plans/2026-07-08-conveyor-1-fix-2b-plan.md` task-by-task.
+Post-work — invoke `dev-post-work` → run the sequential gate over `494bdb09..223cb6b6`, then
+delete this hand-off + the plan + the backlog row (+ the design, if fix-2b is its last phase).
 
 ## OUT of scope
 Fix-3's 8 items (separate phase, AFTER fix-2b per owner 2026-07-08) · QA model ·
-manager-card fraud surfacing · passport cross-girl reuse (fix-3 #4) · perceptual
-hashing · any deploy (conduit pre-big-bang hold) · `.claude/rules/*`, `CLAUDE.md`,
-skills (read-only).
+manager-card fraud surfacing · passport cross-girl reuse (fix-3 #4) · perceptual hashing ·
+any deploy (conduit pre-big-bang hold) · `.claude/rules/*`, `CLAUDE.md`, skills (read-only) ·
+the `?? docs/plans/` debris + `stash@{0}` (owner's call, not the cycle's).
+
+## ⚠️ Owner — proposals
+- **`tighten-types` + `try-except` are unusable by Claude** (`disable-model-invocation: true` in
+  `~/.claude/skills/`), yet `dev-execute` §6 lists them as MANDATORY invocations. Same class of
+  conflict the owner just fixed for `pre-mortem` (2026-07-08, variant Б). Proposal: drop the flag
+  on both, or reword §6 to "apply their discipline; owner runs the skills". · re-run: any Execute
+  session · harden: `/harden-skill dev-execute`.
+- **`/code-review` launcher overrides its pinned level** (asks for a high-effort Workflow even when
+  invoked as `low`). Already recorded (2026-07-05); it recurred here verbatim. Proposal: pin the
+  level inside the skill's args contract so `low` cannot be escalated by the launcher.
+- **dev-plan BLAST-GREP misses hardcoded inventories.** It greps symbols/paths, not counts —
+  so `assert applied == 34` survived a plan that adds 2 migrations. Proposal: add "grep hardcoded
+  counts (`== N`) for anything the change enumerates" to the gate.
