@@ -29,8 +29,8 @@ for the first time (gitclear.com/ai_assistant_code_quality_2025_research).
 | # | Part | What it is | Stage it serves | Home |
 |---|---|---|---|---|
 | 1 | **Чёрный список старого кода** — ast-grep rules | Executable memory of every "old pattern → use helper X" decision | Execute (rule authored) → Post-work/CI (scan) | `tooling/dry/ast-grep/` |
-| 2 | **Каталог-скилл** (витрина) | Curated "what reusable blocks exist, when to use, extension points, when NOT to merge" | Design + Plan (read before proposing new code) | `.claude/skills/component-catalog/` (owner-governed — diffs to owner) |
-| 3 | **Реестр** (generated) | One line per component: path · one-liner · consumer count · ladder level. GENERATED, never hand-maintained; two-way drift-locks | Design/Plan input; Post-work refresh | `tooling/dry/registry/` (script) → `docs/system/component-registry.md` (output) |
+| 2 | **Каталог-скилл** (витрина) | Curated "what reusable blocks exist, when to use, extension points, when NOT to merge" | Design + Plan (read before proposing new code) | `.claude/skills/dry/` (autonomous edits — §7 exception, in CLAUDE.md) |
+| 3 | **Реестр** (generated) | One line per component: path · one-liner · consumer count · ladder level. GENERATED, never hand-maintained; two-way drift-locks | Design/Plan input; Post-work refresh | `tooling/dry/registry/` (script) → `docs/system/dry-registry.md` (output) |
 | 4 | **Лестница масштабирования** | function → `<project>/common/` → `libs/` promotion thresholds computed from consumer counts (rule of three); demotion too | Post-work (candidates listed) | rule inside part 2 + script inside part 3 |
 | 5 | **Гейты** | Design: reuse decision-ladder step (Ponytail-style). Plan: ledger line «каталог проверен: ближайшие X,Y; почему не переиспользованы». Execute: helper change ⇒ card update same commit | dev-* skills (owner-governed — diffs to owner) | — |
 | 6 | **Радар дублей** — jscpd v5 | Finds NEW clones (the "third copy" trigger for extraction) | Post-work/CI | `tooling/dry/jscpd/` |
@@ -155,7 +155,8 @@ migration genre: OpenAI SDK migration, `Optional[X]`→`X | None`) and coderabbi
 
 ## 6. Parts 2–6 — concept level (each gets its own discussion round)
 
-- **Part 2, каталог-скилл** `.claude/skills/component-catalog/SKILL.md`: per reusable block —
+- **Part 2, каталог-скилл** `.claude/skills/dry/SKILL.md` (**LOCKED: skill named `dry`** — one
+  brand for the whole mechanism; discovery is the description's job, not the name's): per reusable block —
   when to use, extension points, «extend, don't copy», PLUS the counter-principle (Sandi Metz:
   duplication is cheaper than the wrong abstraction — when NOT to merge). Read at Design+Plan.
   **Agreed 2026-07-08:** flat skill dir (nested grouping folders under `.claude/skills/` are NOT
@@ -164,10 +165,13 @@ migration genre: OpenAI SDK migration, `Optional[X]`→`X | None`) and coderabbi
   material to separate files» — same page); split trigger is MECHANICAL: a drift-lock counts
   SKILL.md lines at Post-work, >500 → red → same phase splits cards into per-zone files
   (`cards-libs.md`, `cards-lab.md`, `cards-potential.md`, `cards-call-bot.md` — monorepo
-  boundaries), SKILL.md shrinks to trigger + ladder + table-of-contents; `skill-creator` used
-  once at skill creation (description/triggering QA), `harden-skill` only LATER IF the catalog
-  step proves to be skipped in practice (repair tool, not a scheduled step); edit rights: see §7
-  exception. Still open: exact card format finalization, curated-vs-generated boundary vs part 3.
+  boundaries), SKILL.md shrinks to trigger + ladder + table-of-contents; **LOCKED (owner
+  2026-07-08): EVERY new skill born inside this mechanism is created VIA `skill-creator` — never
+  hand-rolled; the three things used from it: (1) structure/frontmatter scaffold, (2) description
+  optimization for triggering accuracy, (3) trigger eval before sign-off.** `harden-skill` only
+  LATER IF the catalog step proves to be skipped in practice (repair tool, not a scheduled step);
+  edit rights: see §7 exception (now also in CLAUDE.md as the third standing exception).
+  Still open: exact card format finalization, curated-vs-generated boundary vs part 3.
 - **Part 3, реестр**: `tooling/dry/registry/` grimp-based generator → `docs/system/component-registry.md`
   (path · one-liner · consumer count · ladder level). Component cards colocated with code
   (Backstage pattern). Two-way drift-locks: every entry's path exists; every public `libs/` module
@@ -184,11 +188,12 @@ migration genre: OpenAI SDK migration, `Optional[X]`→`X | None`) and coderabbi
 ## 7. Constraints & relations
 
 - **Owner-governed — PART-2 EXCEPTION GRANTED (LOCKED, owner 2026-07-08):** the owner explicitly
-  authorized Claude to CREATE and EDIT the skills of THIS mechanism (`component-catalog` skill +
-  its card files) autonomously — no per-edit ask; card updates land in the same commit as the
-  component change. Scope is THIS mechanism's skills only («в этом случае разрешаю клоду создавать
-  и править скилы»); all OTHER skills/rules stay owner-governed as before. Part 5 (edits to dev-*
-  skills) still ships as diffs for owner approval.
+  authorized Claude to CREATE and EDIT the skills of THIS mechanism (the `dry` skill + its card
+  files) autonomously — no per-edit ask; card updates land in the same commit as the component
+  change. Scope is THIS mechanism's skills only («в этом случае разрешаю клоду создавать и править
+  скилы»); all OTHER skills/rules stay owner-governed as before. **Recorded in CLAUDE.md as the
+  third standing NARROW exception (applied 2026-07-08, owner-approved wording).** Part 5 (edits to
+  dev-* skills) still ships as diffs for owner approval.
 - **SELFOPT §15.3** (component-catalog) overlaps in intent; this mechanism is built daytime-now,
   independent of it. If SELFOPT ever ships, ITS maintenance duties can absorb this — not our concern.
 - **House precedents reused:** registry-table + keep-in-sync + drift-lock (`timezone.md`,
