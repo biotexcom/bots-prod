@@ -1,5 +1,6 @@
 """render_main_card -- text + 8-button keyboard; modes 2-5 -> banner."""
 
+import dataclasses
 from collections.abc import Generator
 from datetime import date, datetime
 
@@ -59,6 +60,28 @@ def _mk_card(
         final=final,
         mode=mode,
     )
+
+
+def _blk(**over):
+    from apps.potential.services.program_age_block import compute_program_age_block
+
+    args = {
+        "dob": None,
+        "anketa_age": None,
+        "effective_program": None,
+        "donor_rejected": False,
+        "today": date(2026, 7, 8),
+    }
+    args.update(over)
+    return compute_program_age_block(**args)
+
+
+def test_soft_age_warning_line_rendered() -> None:
+    card = dataclasses.replace(
+        _mk_card(CardMode.NORMAL), age_block=_blk(anketa_age=43)
+    )
+    text = build_main_card_text(card)
+    assert "подтвердите возраст паспортом" in text
 
 
 def test_normal_mode_all_empty_tracks_render_no_placeholder_lines() -> None:

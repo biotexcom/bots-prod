@@ -61,6 +61,11 @@ def build_main_card_text(card: PotentialCardData) -> str:
         program_type=program_type,
     )
     body = _build_card_body(card)
+    blk = card.age_block
+    if blk is not None and blk.soft_age_warning and blk.age is not None:
+        # fix-3 §4.5B: anketa-only >40 renders NORMAL with a warning line.
+        warning = MainCardTemplates.line_anketa_age_unconfirmed(blk.age)
+        return f"{header}\n{warning}\n\n{body}"
     return f"{header}\n\n{body}"
 
 

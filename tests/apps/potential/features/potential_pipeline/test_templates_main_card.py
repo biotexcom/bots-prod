@@ -79,3 +79,10 @@ def test_btn_donor_2nd_bilingual() -> None:
     token = _lang_var.set("uz")
     assert MainCardTemplates.btn_donor_2nd() == "🥼🥼 2-shifokor"
     _lang_var.reset(token)
+
+
+def test_line_anketa_age_unconfirmed_bilingual() -> None:
+    _lang_var.set("ru")
+    assert "паспортом" in MainCardTemplates.line_anketa_age_unconfirmed(43)
+    _lang_var.set("uz")
+    assert "pasport" in MainCardTemplates.line_anketa_age_unconfirmed(43)
