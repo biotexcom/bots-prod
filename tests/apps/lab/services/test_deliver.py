@@ -6,7 +6,10 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
 from aiogram import Bot
+from aiogram.exceptions import TelegramBadRequest
+from aiogram.methods import SendMessage
 
 from apps.lab.config import LabConfig
 from apps.lab.repositories.lab_repo import LabRepository
@@ -14,6 +17,13 @@ from apps.lab.services.board_service import BoardService
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
 from tests.apps.lab.services.conftest import _instant
+
+
+def _thread_gone() -> TelegramBadRequest:
+    return TelegramBadRequest(
+        method=SendMessage(chat_id=1, text="x"),
+        message="Bad Request: message thread not found",
+    )
 
 LAB_ID = 7
 GROUP_ID = -1001234567890
@@ -94,3 +104,43 @@ async def test_deliver_general_targets_general_thread() -> None:
     assert bot.send_message.await_args.kwargs["message_thread_id"] == GENERAL_THREAD_ID
     topics.ensure_personal_topic.assert_not_awaited()  # no separate topic
     assert msg_id == 901
+
+
+async def test_deliver_thread_gone_rebuilds_and_redelivers() -> None:
+    topics = AsyncMock(spec=TopicService)
+    svc, bot = _service(registry=_cfg(), topics=topics)
+    bot.send_message.side_effect = [_thread_gone(), MagicMock(message_id=905)]
+    repo = svc._repo  # AsyncMock from the harness
+    with patch.object(
+        BoardService, "open_topic", AsyncMock(side_effect=[16, 77])
+    ) as opener:
+        msg_id = await svc.deliver_message(
+            lab_id=LAB_ID, send_id=5, text_uz="Savol?", files=[]
+        )
+    assert msg_id == 905
+    repo.mark_topic_swept.assert_awaited_once_with(5)
+    topics.forget_thread.assert_awaited_once_with(group_id=GROUP_ID, key="send:5")
+    assert opener.await_count == 2  # original + rebuild
+    assert bot.send_message.await_args.kwargs["message_thread_id"] == 77
+
+
+async def test_deliver_double_thread_gone_raises() -> None:
+    svc, bot = _service(registry=_cfg())
+    bot.send_message.side_effect = [_thread_gone(), _thread_gone()]
+    with (
+        patch.object(BoardService, "open_topic", AsyncMock(side_effect=[16, 77])),
+        pytest.raises(TelegramBadRequest),
+    ):
+        await svc.deliver_message(
+            lab_id=LAB_ID, send_id=5, text_uz="Savol?", files=[]
+        )
+
+
+async def test_deliver_general_thread_gone_propagates() -> None:
+    # thread 1 (General) cannot be deleted — no rebuild path for send_id=None.
+    svc, bot = _service(registry=_cfg())
+    bot.send_message.side_effect = _thread_gone()
+    with pytest.raises(TelegramBadRequest):
+        await svc.deliver_message(
+            lab_id=LAB_ID, send_id=None, text_uz="Umumiy", files=[]
+        )
