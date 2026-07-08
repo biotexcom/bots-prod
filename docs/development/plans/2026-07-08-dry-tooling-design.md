@@ -1,11 +1,11 @@
 # tooling/dry — reuse mechanism (WIP concept — owner discussion in progress)
 
-**Status 2026-07-08:** discussion record, PRE-Design. Part 1 (ast-grep) is agreed with the owner
-IN DETAIL; parts 2–6 are concept-level and will be detailed one by one in follow-up discussion
-sessions (owner's explicit plan: «потом так же будем все части дописывать»). When all parts are
-agreed, a normal `dev-design` phase turns this into the formal design. A fresh session picking
-this up: read top-to-bottom; every decision marked **LOCKED** is owner-confirmed — do NOT
-re-litigate.
+**Status 2026-07-08 (final):** ALL 6 parts agreed with the owner (§6 + §8.1); an adversarial
+REFUTER pass (fresh zero-context session, 2026-07-08) audited the doc and its accepted fixes are
+integrated INLINE below — refuter-corrected passages are marked «(refuter fix)». NEXT: a formal
+`dev-design` phase turns this into the design (§8 lists tails deliberately left open). A fresh
+session picking this up: read top-to-bottom; every decision marked **LOCKED** is owner-confirmed
+— do NOT re-litigate.
 
 **Scope guard (owner 2026-07-08):** this is a DAYTIME mechanism built now. Do NOT couple it to
 SELFOPT/night-watchman («ночную не думаем вообще, её нет») — SELFOPT §15.3 overlaps in intent
@@ -79,7 +79,7 @@ The docs do NOT expand "sg" — it is the tool's short command name (`sgconfig` 
 ```yaml
 id: use-card-ops-edit-card-caption
 language: python
-severity: warning
+severity: error   # refuter fix: scan даёт exit 0 на warning-хиты — механизированный гейт был бы вечно зелёным
 message: Правка caption мимо card_ops — используй card_ops.edit_card_caption
 note: |
   Новое место: apps/lab/features/board/card_ops.py::edit_card_caption
@@ -108,7 +108,7 @@ extraction's git diff (the code just replaced), never invented examples.
 | Moment | Action | Who |
 |---|---|---|
 | Birth: Execute merges dups into a helper | Rule + test in the SAME commit (~10 min); `invalid:` from the diff | session |
-| Work: Post-work of every phase (+ optionally CI/pre-commit — decide at Design) | `ast-grep scan -c tooling/dry/ast-grep/sgconfig.yml` — hits = unmigrated sites → hand-off/backlog; recidivism fixed before phase end | session, gate step |
+| Work: Post-work of every phase (+ optionally CI/pre-commit — decide at Design) | via a CHECKED-IN wrapper script: `cd "$(git rev-parse --show-toplevel)"` → `ast-grep scan -c tooling/dry/ast-grep/sgconfig.yml` (refuter fix, EMPIRICAL: rule-level `files:` globs resolve against the scan CWD, not the config dir — official docs claim otherwise; wrong CWD = silent 0 hits, exit 0) — hits = unmigrated sites → hand-off/backlog; recidivism fixed before phase end | session, gate step |
 | Guard: same Post-work | `ast-grep test` — no rule has gone blind | automatic |
 | Death: old pattern physically impossible (helper's predecessor deleted), 0 hits long-term | DELETE the rule (git = archive) — the folder must not grow forever | session, noted in hand-off |
 
@@ -130,6 +130,9 @@ extraction's git diff (the code just replaced), never invented examples.
 4. Independent `@deprecated`+mypy layer for the commonest case (§4.5) — no pattern to be narrow.
 5. A miss is DEGRADED, not broken: unmigrated old code still works (tech debt, not a bug). Worst
    case is strictly better than today's "nothing is caught".
+6. CANARY rule (refuter fix): one rule + a committed fixture that MUST always hit; a scan
+   reporting 0 total findings (canary included) = broken harness (CWD, `./`-glob, config typo),
+   never «clean repo» — every silent-false-negative class becomes a loud failure.
 
 Style/layout donors: official Python catalog (ast-grep.github.io/catalog/python — incl. the
 migration genre: OpenAI SDK migration, `Optional[X]`→`X | None`) and coderabbitai/ast-grep-essentials
@@ -168,9 +171,10 @@ migration genre: OpenAI SDK migration, `Optional[X]`→`X | None`) and coderabbi
   boundaries), SKILL.md shrinks to trigger + ladder + table-of-contents; **LOCKED (owner
   2026-07-08): EVERY new skill born inside this mechanism is created VIA `skill-creator` — never
   hand-rolled; the three things used from it: (1) structure/frontmatter scaffold, (2) description
-  optimization for triggering accuracy, (3) trigger eval before sign-off.** `harden-skill` only
-  LATER IF the catalog step proves to be skipped in practice (repair tool, not a scheduled step);
-  edit rights: see §7 exception (now also in CLAUDE.md as the third standing exception).
+  optimization for triggering accuracy, (3) trigger eval before sign-off.** `/harden-skill` runs
+  IMMEDIATELY after creation per §8.5 (refuter fix: an earlier «only later if skipped» sentence
+  here contradicted the LOCKED §8.5 order — §8.5 wins, contradiction removed); edit rights: see
+  §7 exception (now also in CLAUDE.md as the third standing exception).
   Still open: exact card format finalization, curated-vs-generated boundary vs part 3.
 - **Part 3, реестр — AGREED IN FULL (owner 2026-07-08):**
   - **What:** machine inventory generated from the import graph; complements the hand-written
@@ -185,8 +189,11 @@ migration genre: OpenAI SDK migration, `Optional[X]`→`X | None`) and coderabbi
     consumed by part 4 and copied into the phase hand-off.
   - **FOUR drift-locks:** (1) every path cited in a `dry`-skill card EXISTS; (2) every public
     `libs/` module HAS a card (apps/*/common — warning, not failure; finalize at Design);
-    (3) freshness: regenerate in-memory and diff vs the committed file — mismatch = red (lockfile
-    principle: the registry cannot silently go stale); (4) coverage: every top-level Python
+    (3) freshness — LOCKFILE BEHAVIOR (refuter fix: consumer counts change with nearly every
+    Execute task; a hard always-on diff-lock would redden the suite for the whole stage): the
+    registry is regenerated-and-staged AUTOMATICALLY by a script step of the commit ritual (like
+    `uv.lock`); the pytest lock asserts structural invariants (paths exist, coverage) at all
+    times, FRESHNESS only at Post-work; (4) coverage: every top-level Python
     package in the repo is either in the scan config or in an EXPLICIT exclusion list with a
     reason — a new `apps/*` project is auto-discovered (glob, zero edits), a new top-level folder
     that nobody registered turns the suite red instead of becoming a silent blind spot.
@@ -196,9 +203,12 @@ migration genre: OpenAI SDK migration, `Optional[X]`→`X | None`) and coderabbi
     never writes into cards; the hand never writes counts.
   - **Detector, not fixer:** a red lock names the lying card/path precisely; the FIX is manual and
     MUST land in the same phase (red suite blocks Post-work). A card cannot lie longer than one phase.
-  - **Weak spots — decided handling:** (a) static-imports-only blindness → closed by part 1
-    itself: an ast-grep rule bans `importlib`/dynamic import of INTERNAL modules (already a code
-    smell), so graph-invisible internal code cannot exist; (b) module granularity accepted —
+  - **Weak spots — decided handling:** (a) static-imports-only blindness → NARROWED by part 1
+    (refuter fix: a blanket ban would red the MANDATED auto-discovery — `libs/core/discovery.py`
+    uses `pkgutil`+`importlib` per handlers.md §6 / DI-rules §6): the ast-grep rule bans dynamic
+    import of internal modules everywhere EXCEPT `libs/core/discovery.py` (`ignores:`); discovery
+    TARGETS (`apps/*/features|providers`) are outside registry consumer-counting BY DESIGN —
+    recorded so no session «fixes» auto-discovery; (b) module granularity accepted —
     ladder decisions are about modules; per-function counts = ad-hoc ripgrep; (c) consumer count
     (not call intensity) is the CORRECT ladder metric by design — recorded so a future session
     does not "improve" it.
@@ -274,17 +284,22 @@ migration genre: OpenAI SDK migration, `Optional[X]`→`X | None`) and coderabbi
   ⚠️ all dev-skill edits are owner-governed — this part ships as DIFFS for owner approval.
 - **Part 6, радар — AGREED IN FULL (owner 2026-07-08; jscpd v5 facts source-verified by agent):**
   - **What it covers:** NEW, unknown duplication (parts 1/3 only handle KNOWN patterns/components).
-    Token-based (Rabin-Karp) → catches copy-paste incl. renamed variables; SEMANTIC clones
-    (same logic restructured) are confirmed industry-unreachable by tools (Sourcery=IDE-only,
-    PyCharm=no CI, LLM detectors=papers) — that layer stays with the catalog at Design + review.
+    Token-based (Rabin-Karp) → catches exact copy-paste and reformatting; **does NOT catch renamed
+    identifiers** (refuter fix of a false earlier claim — v5 hashes token TEXT, source-verified
+    `cpd-core/src/hash.rs`). Renamed AND semantic clones stay with the catalog at Design + review
+    (industry ceiling confirmed: Sourcery=IDE-only, PyCharm=no CI, LLM detectors=papers); optional
+    Design decision: a slow PMD-CPD `--ignore-identifiers` lane for periodic deep scans.
   - **Config (LOCKED):** `tooling/dry/jscpd/config.json` passed via `--config` (discovery order
     verified: `--config` → `./.jscpd.json` → package.json). Keys verified from source: `path` =
     apps+libs; `minTokens: 100` (industry floor; jscpd default 50 doubled); `ignore` globs:
     `db/migrations/**`, `tests/**` (AAA similarity is legal), webapp vendor; `.gitignore`
     respected by default → `others/` auto-excluded; `reporters: console, json` (JSON feeds the
     gate script; AI-reporter −79% tokens + first-party `dry-refactoring` agent skill — EVALUATE
-    at Design, name collision is coincidence); version PINNED — v5 tokenizer differs 1–2% from
-    v4, never mix engines in one baseline. Perf: non-issue (17k files/3.4s verified benchmark).
+    at Design, name collision is coincidence); version PINNED to an exact release — jscpd is NOT
+    a Python package (install channel npm/binary = Design tail), and v4→v5 measures **17–83% MORE
+    clones** (jscpd's own performance-comparison.md; the earlier «1–2%» was false — refuter fix),
+    so never mix engines in one baseline and treat any engine bump as a rebaseline event (escape
+    hatch (b) below). Perf: non-issue (17k files/3.4s verified benchmark).
   - **Pairs→classes:** v5 JSON has NO clone-class id (source-verified) but each pair carries
     `fragment` (raw duplicated text) → the gate script groups pairs by fragment (~10 lines) so
     the rule-of-three trigger counts REAL 3rd copies. PMD CPD (native grouping) rejected: JVM
@@ -297,14 +312,25 @@ migration genre: OpenAI SDK migration, `Optional[X]`→`X | None`) and coderabbi
     done (rule of three); 3rd copy → cheap = merge right there (own commit) + ast-grep rule,
     else → `### dry` row (month started).
 - **INITIAL ADOPTION — baseline + ratchet (LOCKED, owner 2026-07-08; solves the «море работы на
-  первом Post-work» wave):** at the mechanism's Execute, ONE command snapshots every existing
-  finding into `tooling/dry/baseline.json` (in git) as FINGERPRINTS, not counts — jscpd: fragment
-  text hash + file set (NOT line numbers — they churn); ruff-size: rule + file + function. Gate
-  rule: RED only for findings NOT in the snapshot — old debt blocks nothing. RATCHET: the gate
-  script auto-removes snapshot entries that disappeared (one-way shrink); it REFUSES to add new
-  entries (new debt is fixed, never legalized); manual additions forbidden (frozen-judge
-  principle, cf. SELFOPT §15.2); sole manual action = strike-through with «false positive» note,
-  visible in the commit diff for owner review. BURN-DOWN of old debt: (a) Design of every phase
+  первом Post-work» wave):** at the mechanism's Execute, ONE command snapshots existing jscpd
+  findings into `tooling/dry/baseline.json` (in git) as FINGERPRINTS, not counts — fragment text
+  hash + file set (NOT line numbers — they churn). **ruff-size violations are NOT in
+  baseline.json** (refuter fix: ruff has no baseline mechanism — ruff#1149 — and a side-file would
+  make `/lint`/audits disagree with the dry gate by construction): the C901/PLR wave is absorbed
+  ONCE via `ruff check --add-noqa` (committed, diffable), then ratcheted by a shrink-only
+  noqa-count drift-lock — ONE mechanism that `/lint`, audits, editors and the dry gate all see.
+  Gate rule: RED only for findings NOT in the snapshot — old debt blocks nothing. RATCHET: the
+  gate script auto-removes snapshot entries that disappeared (one-way shrink); it REFUSES to add
+  new entries (new debt is fixed, never legalized); manual additions forbidden (frozen-judge
+  principle, cf. SELFOPT §15.2); the sole manual action is a `waived: <reason>` field on an entry
+  (baseline is JSON — no literal strike-through; refuter fix), visible in the commit diff for
+  owner review. **TWO legal escape hatches (refuter fix — without them the ratchet deadlocks):**
+  (a) touching one copy of an old clone diverges its fingerprint — the entry may be REWRITTEN
+  (old hash → diverged hash) in the same commit, diff-visible; (b) engine upgrade → owner-reviewed
+  one-commit rebaseline. **(d) part-3's card-coverage lock ships STAGED** (refuter fix: ~113
+  `libs/` modules vs 2 pilot cards would redden the first Post-work — the exact wave this section
+  solves): lock 1 (cited paths exist) hard from day one; lock 2 starts as a shrink-only
+  missing-cards allowlist — the baseline principle applied to the mechanism itself. BURN-DOWN of old debt: (a) Design of every phase
   peeks at the snapshot for ITS files → cheap items become preparatory plan tasks (owner's idea);
   (b) boy-scout on Execute — touched a file, clear its snapshot findings (that file only);
   (c) untouched corners keep their debt indefinitely — correct per Fowler (debt in rarely-touched
@@ -333,9 +359,17 @@ migration genre: OpenAI SDK migration, `Optional[X]`→`X | None`) and coderabbi
 
 1. ~~Discussion rounds with the owner~~ **DONE 2026-07-08 — all 6 parts agreed** (this doc holds
    every LOCKED decision). Small tails LEFT FOR DESIGN: exact part-5 diff texts for dev-* skills
-   (owner-approval diffs); `apps/*/common/` card-lock softness (warning vs failure); file-length
-   cap (custom drift-lock or skip); jscpd `mode` (mild vs weak) + evaluate jscpd's first-party
-   `dry-refactoring` agent skill; exact card format template.
+   (owner-approval diffs) — **incl. the dev-post-work step list (scan → rule-tests → jscpd gate →
+   registry regen → do-or-drop sweep) and the hook-vs-prose decision for the Plan ledger line
+   (the hook is owner territory)**; `apps/*/common/` card-lock softness (warning vs failure);
+   file-length cap (custom drift-lock or skip); jscpd `mode` (mild vs weak) + install/pin channel
+   + evaluate jscpd's first-party `dry-refactoring` agent skill; exact card format template;
+   **refuter-added tails:** «public libs module» definition + the ladder-level enum; the registry
+   one-liner's source (docstring extraction — hand-writing into a generated file is banned by its
+   own header); month-clock storage for demotion candidates = a backlog `### dry` row (hand-offs
+   are ephemeral); the pairs→classes gate script's home + its tests; import-linter's part/home +
+   decision vs the existing regex boundary drift-locks (avoid a DRY violation inside the DRY
+   mechanism); Ponytail = github.com/DietrichGebert/ponytail (URL was missing).
 2. When all parts agreed → formal `dev-design` phase (fresh session) referencing this doc → Plan →
    Execute (folders, rules, scripts, gates as owner-approved diffs).
 3. First real content: backfill rules/cards for the fix-2a extractions (`card_ops`,
