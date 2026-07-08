@@ -31,7 +31,7 @@ reuse ladder — WebFetch 2026-07-08).
 
 | # | §8 tail | Decision | Why / evidence |
 |---|---|---|---|
-| 1 | part-5 diff texts | Written in full in §4.8 (owner-approval diffs; NOT applied by Execute) | concept part 5 mandates diffs-to-owner |
+| 1 | part-5 diff texts | Written in full in §4.8; applied by PHASE dry-2's Execute (owner-authorized 2026-07-08, standing — no per-edit ask; see §3 Phasing) | owner 2026-07-08: part 5 = its own phase with exact texts fixed in the design |
 | 2 | Plan ledger line: hook vs prose | BOTH — prose step in `dev-plan` §3 + one-word hook diff: `REUSE-CATALOG` added to `REQUIRED_GATES` in `.claude/hooks/require-selfverify.sh` | the hook already enforces a keyword list (`require-selfverify.sh:10`) — cheapest possible enforcement, proven mechanism |
 | 3 | `apps/*/common/` card-lock softness | WARNING (report-only section in the generated registry, pytest lock does NOT fail) | 2 pilot cards vs whole-repo coverage; libs/ lock-2 is already staged (shrink-only allowlist) — common/ gets the same treatment one notch softer; revisit when card corpus matures |
 | 4 | file-length cap | ADOPT: drift-lock, cap 1000 lines (pylint C0302 default), shrink-only allowlist seeded with today's 2 violators | `wc -l` sweep 2026-07-08: `apps/potential/mcp_producer_tools.py` 1169, `apps/lab/services/lab_intake_service.py` 1055; next is 963 < cap. ruff has no such rule (ruff#970) |
@@ -49,6 +49,18 @@ reuse ladder — WebFetch 2026-07-08).
 
 ## 3. Changes — overview
 
+**Phasing (owner 2026-07-08):** this design ships as TWO phases, each with its own
+Plan → Execute → Post-work.
+- **Phase dry-1 — the mechanism:** changes 1–9 + 11–12. Touches NO dev-* skill and no hook.
+- **Phase dry-2 — the gates (concept part 5):** change 10. Its Execute APPLIES the §4.8 diff
+  texts to the four dev-* skills and `require-selfverify.sh` — the owner AUTHORIZED these
+  specific edits on 2026-07-08 («да, я разрешаю править, чтобы не спрашивал») as a standing
+  authorization scoped to the §4.8 texts; no per-edit re-ask. Then the LOCKED rollout pipeline
+  (skill-creator → `/harden-skill` per modified skill) + a gate-canary acceptance (prove the new
+  gates actually fire: a plan missing REUSE-CATALOG is blocked by the hook; dev-post-work's step
+  3 runs `check.sh`). ORDER IS HARD: dry-2 only AFTER dry-1 — the gates reference the `dry`
+  skill, the registry and `check.sh`, all built by dry-1.
+
 | № | Change | Files |
 |---|---|---|
 | 1 | Folder skeleton + README + `.dockerignore` line | `tooling/dry/README.md`, `.dockerignore` (owner-governed? NO — `.dockerignore` is not in the owner-governed list; editable) |
@@ -60,7 +72,7 @@ reuse ladder — WebFetch 2026-07-08).
 | 7 | `@deprecated` layer: mypy error code | `pyproject.toml` (`enable_error_code = ["deprecated"]`) |
 | 8 | The ONE gate entry point (Post-work step) | `tooling/dry/check.sh` |
 | 9 | `dry` skill born via skill-creator + 3 pilot cards + immediate `/harden-skill` | `.claude/skills/dry/SKILL.md` (autonomous per CLAUDE.md exception 3) |
-| 10 | Part-5 diffs for the owner (dev-design/dev-plan/dev-execute/dev-post-work + hook one-worder) + rollout pipeline | §4.8 texts → hand-off «⚠️ Owner — proposals»; NOT applied by Execute |
+| 10 | **PHASE dry-2** — apply the part-5 diffs (dev-design/dev-plan/dev-execute/dev-post-work + hook one-worder) + rollout pipeline + gate-canary acceptance | §4.8 texts; owner-authorized 2026-07-08 — dry-2's Execute applies them directly (see Phasing note above) |
 | 11 | Backlog `### dry` section (машинные кандидаты) protocol | `docs/development/backlog.md` (section added when first candidate lands) |
 | 12 | Tests for gate.py + build_registry.py | `tests/tooling/dry/` |
 
@@ -273,7 +285,7 @@ live ⬇️ demote-candidate exemplar).
 Split trigger: drift-lock counts SKILL.md lines at Post-work, >500 → red → split into per-zone
 card files (concept part 2, LOCKED).
 
-### 4.8 Part-5 diffs — owner-approval texts (Execute puts these in the hand-off, does NOT apply)
+### 4.8 Part-5 diffs — the EXACT texts phase dry-2's Execute applies (owner-authorized 2026-07-08; §3 Phasing)
 **4.8.1 `dev-design` SKILL.md** — in §3 Discover, extend the local angle:
 > - Our codebase (local): … **Reuse gate: invoke the `dry` skill (catalog cards + ladder) and open
 >   `docs/system/dry-registry.md` BEFORE proposing any new module/helper; the design's §2 states
@@ -314,7 +326,8 @@ Rationale for position 3: dry findings may produce code fixes — they must prec
 `/test-quality`/`/audit`/review so those gates validate the fixed tree. (The ledger hook is
 step-count-agnostic — `dev-ledger-gate.sh` checks completeness, not numbering.)
 
-**4.8.6 Rollout pipeline (LOCKED, concept part 5):** after the owner applies 4.8.1–4.8.5, EACH
+**4.8.6 Rollout pipeline (LOCKED, concept part 5):** after dry-2's Execute applies 4.8.1–4.8.5
+(owner-authorized 2026-07-08 — §3 Phasing), EACH
 modified dev-* skill passes skill-creator (description/trigger pass) + one owner-authorized
 `/harden-skill` run (enforce the new steps AND the skill's pre-existing never-hardened steps).
 
@@ -351,7 +364,9 @@ error-topic mandates; `tests/tooling/dry/` locks their behaviour instead.
 4. Pilot rules + the send_service.py:362 migration (change 3) — TDD.
 5. gate.py + registry + drift-locks (changes 4–5, 12).
 6. `dry` skill via skill-creator + 3 pilot cards + `/harden-skill` (change 9).
-7. Hand-off «⚠️ Owner — proposals»: part-5 diff texts (change 10) + `### dry` seed row (change 11).
+7. (closes dry-1) Hand-off: `### dry` seed row (change 11). Change 10 is PHASE dry-2 (§3
+   Phasing): apply the §4.8 diffs → skill-creator + `/harden-skill` per modified skill →
+   gate-canary acceptance.
 
 ### 4.12 Non-goals of the scripts
 No structlog/Telegram error-topic wiring (dev-only, exempt — §4.10); no i18n (owner-facing
@@ -425,7 +440,8 @@ reproduced spike; the one deliberately deferred detail — tests' import mechani
 is flagged as Plan-time with two workable options).
 
 ## 7. Out of scope
-- Applying ANY dev-* skill / hook / CLAUDE.md edit (owner-governed; diffs only — §4.8).
+- (dry-1 only) dev-* skill / hook edits — they are PHASE dry-2's scope, owner-authorized
+  2026-07-08 (§3 Phasing / §4.8). CLAUDE.md edits remain fully out of scope for BOTH phases.
 - SELFOPT integration; edit-rights-governance (own project).
 - PMD-CPD `--ignore-identifiers` deep lane (concept: optional; not adopted now — no evidence of
   need; the catalog covers renamed clones at Design).

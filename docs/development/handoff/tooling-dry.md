@@ -1,6 +1,6 @@
-# Hand-off — tooling-dry
+# Hand-off — tooling-dry-1 (the mechanism; part 5 = phase tooling-dry-2, same design)
 
-**Backlog row:** `docs/development/backlog.md` → `### infra` → "tooling-dry".
+**Backlog row:** `docs/development/backlog.md` → `### infra` → "tooling-dry-1" (+ "tooling-dry-2").
 **Design:** `docs/development/plans/2026-07-08-tooling-dry-design.md` (READ FIRST — the full spec).
 **Seed concept (owner-LOCKED decisions):** `docs/development/plans/2026-07-08-dry-tooling-design.md`.
 **Plan:** — not written yet
@@ -12,12 +12,15 @@
 - [ ] Post-work · commit ``
 
 ## WHAT this phase is
-Build the daytime code-reuse mechanism `tooling/dry/` — 6 parts: ① ast-grep blacklist of
-superseded patterns (+canary, CWD-pinned wrapper) · ② `dry` catalog skill (3 pilot cards, born via
-skill-creator + immediate /harden-skill) · ③ grimp-generated registry (`docs/system/dry-registry.md`,
-4 drift-locks) · ④ scaling ladder (SIZE axis = ruff C901/PLR + noqa ratchet + file-length lock;
-PLACE axis = registry candidates) · ⑤ reuse gates in dev-* skills (OWNER-APPROVAL DIFFS ONLY,
-design §4.8) · ⑥ jscpd clone radar with baseline+ratchet (`tooling/dry/baseline.json`).
+**PHASE dry-1 of the two-phase design (§3 Phasing, owner 2026-07-08).** Build the daytime
+code-reuse mechanism `tooling/dry/` — parts ① ③ ④ ⑥ + the skill: ast-grep blacklist of superseded
+patterns (+canary, CWD-pinned wrapper) · `dry` catalog skill (3 pilot cards, born via skill-creator
++ immediate /harden-skill) · grimp-generated registry (`docs/system/dry-registry.md`, 4
+drift-locks) · scaling ladder (SIZE axis = ruff C901/PLR + noqa ratchet + file-length lock; PLACE
+axis = registry candidates) · jscpd clone radar with baseline+ratchet (`tooling/dry/baseline.json`).
+Part ⑤ (reuse gates in dev-* skills + hook) is **PHASE dry-2** — its Execute applies the design's
+§4.8 texts, owner-authorized 2026-07-08 (standing, no per-edit ask); dry-2 runs strictly AFTER
+dry-1 (gates reference the `dry` skill, the registry and `check.sh`).
 
 ## LOCKED decisions
 - Everything marked LOCKED in the seed concept (tooling/dry layout · skill named `dry` ·
@@ -30,8 +33,8 @@ design §4.8) · ⑥ jscpd clone radar with baseline+ratchet (`tooling/dry/basel
   zone modules ∪ card-keyed modules.
 
 ## SCOPE of next step
-Plan turns design §3 (12 numbered changes) into a zero-context TDD plan; adoption order is
-pre-sequenced in design §4.11. Verify tool APIs per dev-plan §3 ledger (ast-grep-cli pin,
+Plan (for dry-1) turns design §3 changes 1–9 + 11–12 into a zero-context TDD plan (change 10 =
+dry-2, NOT in this plan); adoption order is pre-sequenced in design §4.11. Verify tool APIs per dev-plan §3 ledger (ast-grep-cli pin,
 jscpd 5.0.12 flags, grimp 3.15 API — all already live-probed this session, spike evidence in
 `others/spike-dry/` + design EMPIRICAL tags).
 
@@ -58,28 +61,27 @@ jscpd 5.0.12 flags, grimp 3.15 API — all already live-probed this session, spi
   it via `edit_card_caption_raw` (widen kb to `| None`), fallback = `ignores:` + `### dry` row.
 
 ## NOT DONE / residual
-- Part-5 dev-skill edits + `require-selfverify.sh` REUSE-CATALOG keyword: NOT applied (owner-governed
-  by design) — exact diff texts wait in design §4.8 for the owner's go; rollout pipeline
-  (skill-creator + /harden-skill per modified skill) fires only after owner applies.
-- Live owner review of the design did not happen in-session (owner's brief replaced it with the
-  adversarial refuter — run, 6/6 findings fixed); owner reads this hand-off + design §2/§4.8.
+- Part-5 dev-skill edits + `require-selfverify.sh` REUSE-CATALOG keyword: NOT applied YET — they
+  are PHASE dry-2's Execute (owner AUTHORIZED the §4.8 edits 2026-07-08, standing; dry-2 runs
+  after dry-1's Post-work).
+- Live owner review of the full design text did not happen in-session (owner's brief replaced it
+  with the adversarial refuter — run, 6/6 findings fixed); owner set the phasing + part-5
+  authorization in the follow-up exchange 2026-07-08.
 - Tests' import mechanism for `tooling/` packages (rootdir-on-sys.path vs direct module load) —
   deliberately deferred to Plan (both options verified workable, design §4.1).
 - Spike artifacts are LAB-local (`others/` gitignored) — evidence lives in the design's EMPIRICAL
   tags + ledger; a fresh machine must re-run probes to reproduce.
 
 ## ⚠️ Owner — proposals
-- **Part-5 diffs (design §4.8.1–4.8.5):** reuse gates for dev-design / dev-plan / dev-execute /
-  dev-post-work + the one-word `REUSE-CATALOG` addition to `require-selfverify.sh` — apply when
-  ready (Execute does NOT apply them); then the LOCKED rollout pipeline (skill-creator +
-  /harden-skill per skill).
+- **Part-5 diffs: RESOLVED 2026-07-08** — owner authorized the §4.8 edits and moved them into
+  phase dry-2 (design §3 Phasing); nothing pending on this item.
 - **Process observation (1 this session):** dev-design §8 points at the code-scoped `pre-mortem`
   skill — doc-only phases can't run it verbatim (catalogue-as-checklist worked; see
   process-observations.md row 2026-07-08).
 
 ## NEXT
-Plan — invoke `dev-plan` → `docs/development/plans/2026-07-08-tooling-dry.md`.
+Plan (dry-1) — invoke `dev-plan` → `docs/development/plans/2026-07-08-tooling-dry.md`.
 
 ## OUT of scope
-Applying any dev-* skill / hook / CLAUDE.md edit (owner-governed); SELFOPT;
+dev-* skill / hook edits (= phase dry-2, after dry-1); ANY CLAUDE.md edit (both phases); SELFOPT;
 edit-rights-governance (own project); prod image; PMD-CPD deep lane; docstring wave.
