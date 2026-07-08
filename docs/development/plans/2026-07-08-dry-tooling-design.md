@@ -158,7 +158,16 @@ migration genre: OpenAI SDK migration, `Optional[X]`→`X | None`) and coderabbi
 - **Part 2, каталог-скилл** `.claude/skills/component-catalog/SKILL.md`: per reusable block —
   when to use, extension points, «extend, don't copy», PLUS the counter-principle (Sandi Metz:
   duplication is cheaper than the wrong abstraction — when NOT to merge). Read at Design+Plan.
-  Open: card format, what's curated vs generated, granularity.
+  **Agreed 2026-07-08:** flat skill dir (nested grouping folders under `.claude/skills/` are NOT
+  supported — verified vs code.claude.com/docs/en/skills.md; prefix naming is the only grouping);
+  supporting-files pattern is official («Keep SKILL.md under 500 lines. Move detailed reference
+  material to separate files» — same page); split trigger is MECHANICAL: a drift-lock counts
+  SKILL.md lines at Post-work, >500 → red → same phase splits cards into per-zone files
+  (`cards-libs.md`, `cards-lab.md`, `cards-potential.md`, `cards-call-bot.md` — monorepo
+  boundaries), SKILL.md shrinks to trigger + ladder + table-of-contents; `skill-creator` used
+  once at skill creation (description/triggering QA), `harden-skill` only LATER IF the catalog
+  step proves to be skipped in practice (repair tool, not a scheduled step); edit rights: see §7
+  exception. Still open: exact card format finalization, curated-vs-generated boundary vs part 3.
 - **Part 3, реестр**: `tooling/dry/registry/` grimp-based generator → `docs/system/component-registry.md`
   (path · one-liner · consumer count · ladder level). Component cards colocated with code
   (Backstage pattern). Two-way drift-locks: every entry's path exists; every public `libs/` module
@@ -174,8 +183,12 @@ migration genre: OpenAI SDK migration, `Optional[X]`→`X | None`) and coderabbi
 
 ## 7. Constraints & relations
 
-- **Owner-governed:** parts 2 and 5 touch `.claude/skills/*` — proposals/diffs to the owner, never
-  self-applied (CLAUDE.md «owner-governed»).
+- **Owner-governed — PART-2 EXCEPTION GRANTED (LOCKED, owner 2026-07-08):** the owner explicitly
+  authorized Claude to CREATE and EDIT the skills of THIS mechanism (`component-catalog` skill +
+  its card files) autonomously — no per-edit ask; card updates land in the same commit as the
+  component change. Scope is THIS mechanism's skills only («в этом случае разрешаю клоду создавать
+  и править скилы»); all OTHER skills/rules stay owner-governed as before. Part 5 (edits to dev-*
+  skills) still ships as diffs for owner approval.
 - **SELFOPT §15.3** (component-catalog) overlaps in intent; this mechanism is built daytime-now,
   independent of it. If SELFOPT ever ships, ITS maintenance duties can absorb this — not our concern.
 - **House precedents reused:** registry-table + keep-in-sync + drift-lock (`timezone.md`,
