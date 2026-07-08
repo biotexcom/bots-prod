@@ -1,87 +1,112 @@
 # Hand-off — tooling-dry-1 (the mechanism; part 5 = phase tooling-dry-2, same design)
 
 **Backlog row:** `docs/development/backlog.md` → `### infra` → "tooling-dry-1" (+ "tooling-dry-2").
-**Design:** `docs/development/plans/2026-07-08-tooling-dry-design.md` (READ FIRST — the full spec).
+**Design:** `docs/development/plans/2026-07-08-tooling-dry-design.md` (the full spec).
 **Seed concept (owner-LOCKED decisions):** `docs/development/plans/2026-07-08-dry-tooling-design.md`.
-**Plan:** — not written yet
+**Plan:** `docs/development/plans/2026-07-08-tooling-dry.md` (READ FIRST — zero-context TDD).
 
 ## Checklist
 - [x] Design · commit `2ddabc65`
-- [ ] Plan · commit ``
+- [x] Plan · commit `5f635bbf`
 - [ ] Execute · commit ``
 - [ ] Post-work · commit ``
 
 ## WHAT this phase is
 **PHASE dry-1 of the two-phase design (§3 Phasing, owner 2026-07-08).** Build the daytime
-code-reuse mechanism `tooling/dry/` — parts ① ③ ④ ⑥ + the skill: ast-grep blacklist of superseded
-patterns (+canary, CWD-pinned wrapper) · `dry` catalog skill (3 pilot cards, born via skill-creator
-+ immediate /harden-skill) · grimp-generated registry (`docs/system/dry-registry.md`, 4
-drift-locks) · scaling ladder (SIZE axis = ruff C901/PLR + noqa ratchet + file-length lock; PLACE
-axis = registry candidates) · jscpd clone radar with baseline+ratchet (`tooling/dry/baseline.json`).
-Part ⑤ (reuse gates in dev-* skills + hook) is **PHASE dry-2** — its Execute applies the design's
-§4.8 texts, owner-authorized 2026-07-08 (standing, no per-edit ask); dry-2 runs strictly AFTER
-dry-1 (gates reference the `dry` skill, the registry and `check.sh`).
+code-reuse mechanism `tooling/dry/` — parts ① ③ ④ ⑥ + the skill: ast-grep blacklist
+(+canary, CWD-pinned `check.sh`) · `dry` catalog skill (3 pilot cards, skill-creator →
+`/harden-skill`) · grimp registry (`docs/system/dry-registry.md`, 4 drift-locks) · SIZE
+ratchets (ruff C901/PLR091x, max-args=8, noqa shrink-lock, 1000-line cap) · jscpd radar
+5.0.12 (weak, baseline+ratchet). Part ⑤ (dev-* skill gates + hook word) is **PHASE dry-2**,
+strictly AFTER dry-1.
 
 ## LOCKED decisions
 - Everything marked LOCKED in the seed concept (tooling/dry layout · skill named `dry` ·
-  CLAUDE.md exception 3 · in-flow-first trigger model · baseline+ratchet · 1-month do-or-drop ·
-  skill-creator→harden-skill order) — never re-litigate.
-- Design decisions (this phase, evidence-backed — design §2 table): jscpd 5.0.12 via pinned npx,
-  `mode: weak`, `--absolute` mandatory · canary = the ONE warning-severity rule with `files:` glob,
-  checked by output-grep · union-find location grouping (NOT fragment-text) · max-args=8 (measured)
-  · import-linter NOT adopted · no CI/pre-commit lane · cards module-keyed; registry rows =
-  zone modules ∪ card-keyed modules.
+  CLAUDE.md exception 3 · in-flow-first trigger model · baseline+ratchet · 1-month
+  do-or-drop · skill-creator→harden-skill order) — never re-litigate.
+- Design §2 decisions (evidence-backed): jscpd 5.0.12 pinned npx · `mode: weak` ·
+  `--absolute` mandatory · canary = the ONE warning-severity rule with `files:` glob,
+  checked by output-grep · union-find location grouping · max-args=8 · import-linter NOT
+  adopted · no CI/pre-commit lane · cards module-keyed; rows = zones ∪ card-keyed modules.
+- Plan clarifications (Clarify log C1–C12, all closed): component keys = DOTTED module
+  paths; gate.py (T7) BEFORE the baseline snapshot (T8); size-ratchet shrink lives in
+  `tooling/dry/size_ratchet.py` + check.sh; pilot rule 1 patterns WITHOUT `await`
+  (probe-proven to subsume awaited calls); allowlist seeded 114 → shrunk to 113 at T11.
 
 ## SCOPE of next step
-Plan (for dry-1) turns design §3 changes 1–9 + 11–12 into a zero-context TDD plan (change 10 =
-dry-2, NOT in this plan); adoption order is pre-sequenced in design §4.11. Verify tool APIs per dev-plan §3 ledger (ast-grep-cli pin,
-jscpd 5.0.12 flags, grimp 3.15 API — all already live-probed this session, spike evidence in
-`others/spike-dry/` + design EMPIRICAL tags).
+Execute the plan's 12 tasks IN ORDER (T5 may float): T1 skeleton → T2 ast-grep infra →
+T3 ruff wave (own commit) → T4 size ratchets → T5 mypy deprecated → T6 pilot rules +
+send_service migration → T7 jscpd gate → T8 baseline snapshot → T9 registry → T10
+check.sh → T11 dry skill → T12 backlog seed + full green. Every task carries its failing
+test, run command, expected output, DoD, rollback — follow verbatim; TDD per `dev-execute`.
 
 ## READ-FIRST
-1. `docs/development/plans/2026-07-08-tooling-dry-design.md` — the full spec (§2 decision table,
-   §4 details, §4.8 owner-diff texts, §5.12 refuter-audit record).
-2. Seed concept §4 (rule anatomy/lifecycle/FN-insurance) + §6 (parts 2–6) — the LOCKED substrate.
-3. `others/spike-dry/` on LAB (gitignored) — runnable spike artifacts; rerun cheaply if in doubt.
+1. `docs/development/plans/2026-07-08-tooling-dry.md` — THE plan (Global constraints +
+   Clarify log C1–C12 + exact file contents per task).
+2. Design §4 (per-part detail, EMPIRICAL tags) + §5 (grill — the failure classes each
+   task's canary/lock closes).
+3. Seed concept §4 (rule anatomy/lifecycle/FN-insurance) + part 4 (ladder text the `dry`
+   skill carries) — LOCKED substrate.
 
 ## GOTCHAS
-- `/usr/bin/sg` is util-linux setgroups, NOT ast-grep — never call bare `sg`.
-- ast-grep `files:` globs resolve against the SCAN CWD (silent 0 hits from wrong CWD) — every
-  invocation goes through the CWD-pinned wrapper; warning-severity hits exit 0.
-- ast-grep's walker respects `.gitignore` — canary fixture MUST be tracked (`tooling/` is).
-- `ast-grep test` without `--skip-snapshot-tests` demands committed snapshots (`[Wrong] No
-  baseline found`); the flag keeps `[Missing]` FN detection + nonzero exit.
-- jscpd config `path` key resolves relative to the CONFIG FILE dir (silent 0 files) — paths are
-  positional CLI args; report `fragment` is EMPTY; `startLoc.position` is a BYTE offset (Cyrillic
-  files misalign char slicing); without `--absolute` report names are scan-root-relative and
-  ambiguous across two roots.
-- Working tree carried an untracked `2026-07-08-conveyor-1-fix-3-design.md` (another phase's
-  file) — do not touch/commit it from this phase.
-- `apps/lab/services/send_service.py:362` is the pilot rule's single live hit — Execute migrates
-  it via `edit_card_caption_raw` (widen kb to `| None`), fallback = `ignores:` + `### dry` row.
+- `/usr/bin/sg` is util-linux setgroups, NOT ast-grep — always `uv run ast-grep`.
+- ast-grep `files:` globs + jscpd positional roots resolve against the SCAN CWD — silent
+  0-hits from a wrong CWD REPRODUCED at Plan for BOTH tools; check.sh pins
+  `cd "$(git rev-parse --show-toplevel)"`; run everything from repo root.
+- ast-grep walker respects `.gitignore` → canary fixture MUST be tracked; warning-severity
+  hits exit 0 (canary is checked by OUTPUT-GREP, never exit code); error hit → exit 1;
+  `test --skip-snapshot-tests` mandatory (else `[Wrong] No baseline found`); `[Missing]`
+  invalid → exit 4.
+- Rule patterns: write them WITHOUT `await` — `$X.f($$$A)` matches awaited AND bare calls
+  (probe 2/2); awaited-only patterns silently miss the bare-call shape (the spike's
+  `[Missing]` case).
+- jscpd: config-file `path` key resolves vs the CONFIG dir (trap) — scan roots are
+  positional CLI args; `--absolute` mandatory (report names else ambiguous);
+  `startLoc.position` is a BYTE offset (Cyrillic-safe slicing); `fragment` was NON-empty
+  in Plan probes (design spike saw empty) — irrelevant, the gate never reads it; selftest
+  uses `--exit-code 1` where exit 0 = «saw nothing» = broken harness.
+- Live baseline size ≈86 entries (weak, minTokens 100, measured at Plan) — record the
+  real number; `--snapshot` REFUSES overwrite (rebaseline = delete first, owner-reviewed).
+- ruff: after enabling C901/PLR091x expect exactly 52/9/44(args-8)/38 violations (measured);
+  absorb via `--add-noqa` with explicit `--select` in ONE own commit. PLC0415 is NOT
+  enabled → no noqa on in-function imports (RUF100 flags unused noqa). New `tooling/**`
+  code must NOT be noqa'd — keep functions under the thresholds. E702: no semicolon
+  compound lines in tests (E family is selected).
+- `tooling.*` imports work everywhere via the editable `.pth` (`/root/clinic-bot` on
+  sys.path — proven `import db.migrate, main`); `python -m tooling.dry.…` from repo root.
+- T6 migration: existing `tests/apps/lab/services/test_cancel_send.py` asserts
+  `bot.edit_message_caption` kwargs that SURVIVE the card_ops helper (stays green);
+  tombstone texts are HTML-safe (no `<>&` — verified); the parse-mode boundary drift-lock
+  does NOT anchor send_service.py. Fallback on drift: `ignores:` + `### dry` row (plan T6
+  step 4).
+- Canary rule-test may confuse `ast-grep test` (files-scoped rule) — C10 fallback: delete
+  the test file, the output-grep in check.sh is the real canary check; note in hand-off.
+- Working tree must stay phase-clean: commit per task, scope `dry`; NO push/deploy.
 
 ## NOT DONE / residual
-- Part-5 dev-skill edits + `require-selfverify.sh` REUSE-CATALOG keyword: NOT applied YET — they
-  are PHASE dry-2's Execute (owner AUTHORIZED the §4.8 edits 2026-07-08, standing; dry-2 runs
-  after dry-1's Post-work).
-- Live owner review of the full design text did not happen in-session (owner's brief replaced it
-  with the adversarial refuter — run, 6/6 findings fixed); owner set the phasing + part-5
-  authorization in the follow-up exchange 2026-07-08.
-- Tests' import mechanism for `tooling/` packages (rootdir-on-sys.path vs direct module load) —
-  deliberately deferred to Plan (both options verified workable, design §4.1).
-- Spike artifacts are LAB-local (`others/` gitignored) — evidence lives in the design's EMPIRICAL
-  tags + ledger; a fresh machine must re-run probes to reproduce.
+- Nothing of the mechanism is built yet — all 12 tasks are Execute's work (this session
+  produced only the plan; evidence: commit `5f635bbf` touches docs only).
+- Canary rule-test acceptance under `ast-grep test` unverified at Plan (C10 flag) — the
+  one deliberately deferred micro-detail, with a written fallback.
+- skill-creator plugin verified installed TODAY — RE-CHECK at Execute before T11 (design
+  §5.6 fallback if gone: build T1–T10+T12, leave the skill to a follow-up session).
+- Baseline entry count / noqa counts may drift a few units from the measured 86/143 if
+  interim commits land before Execute — the plan says record the real numbers, not force
+  the measured ones.
+- process-observations appended this session: 0 (honest zero — the §4.11 ordering wrinkle
+  was resolved as plan Clarify C2, a design-doc nit, not a rule/skill defect).
 
 ## ⚠️ Owner — proposals
-- **Part-5 diffs: RESOLVED 2026-07-08** — owner authorized the §4.8 edits and moved them into
-  phase dry-2 (design §3 Phasing); nothing pending on this item.
-- **Process observation (1 this session):** dev-design §8 points at the code-scoped `pre-mortem`
-  skill — doc-only phases can't run it verbatim (catalogue-as-checklist worked; see
-  process-observations.md row 2026-07-08).
+- **T12 seeds the backlog `### dry` section** with the ⬇️ demote candidate
+  `libs.telegram.group_sender` (11 consumers, all `apps.lab`; month clock starts at the
+  Execute date; move via `/prove-pure-move`) — per design §4.9 this row is listed here
+  for your VETO before/при Post-work; nothing else pending.
 
 ## NEXT
-Plan (dry-1) — invoke `dev-plan` → `docs/development/plans/2026-07-08-tooling-dry.md`.
+Execute — invoke `dev-execute` → implement `docs/development/plans/2026-07-08-tooling-dry.md`
+tasks T1–T12 (TDD, commit per task).
 
 ## OUT of scope
-dev-* skill / hook edits (= phase dry-2, after dry-1); ANY CLAUDE.md edit (both phases); SELFOPT;
-edit-rights-governance (own project); prod image; PMD-CPD deep lane; docstring wave.
+dev-* skill / hook edits (= phase dry-2, after dry-1); ANY CLAUDE.md edit (both phases);
+SELFOPT; edit-rights-governance (own project); prod image; PMD-CPD deep lane; docstring
+wave; renamed/semantic clone detection.
