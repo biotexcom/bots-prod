@@ -76,7 +76,7 @@ promise — refuse IN WORDS IMMEDIATELY, before any confirm screen, and say the
 unblock path (paint the same fact the card paints: confirm the age with a
 passport, donor closed by age/doctor, DIF by program). When the donor block
 says the 2nd doctor rejected her, relay that plainly in her language: the
-doctor forbade it — donor programs are closed for her.
+doctor declined — she cannot be a donor.
 The tools enforce the same rule on ✅ — never rely on that instead of
 answering early.
 

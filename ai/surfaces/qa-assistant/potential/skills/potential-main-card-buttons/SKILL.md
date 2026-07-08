@@ -88,7 +88,7 @@ All popup texts (RU / UZ) are in the §"All strings" popups table; here each pop
 | Tap 🧪🥼🤒 while the anketa is incomplete | "fill in: {field list}" |
 | Tap any dispatch button when her PASSPORT age is over 40 | the "over 40 — programs go up to 40, check with ✏️ or archive" 🔴 popup (the whole card is in this age-stop state: ↩️ Return to calling is red, 🗑 Archive is the one blue exit) |
 | Tap 💉 DIF on a donor / «surrogate + donor» program | the DIF-by-program popup: donor → "donors are not given DIF"; surrogate+donor → "DIF is given later in Kyiv". An already-scheduled DIF stays reachable so it can be cancelled/completed |
-| Tap 🥼🥼 2nd doctor when donor is closed | age > 31 → "older than 31, cannot be a donor"; the 2nd doctor rejected her → "the doctor forbade it — donor is closed" |
+| Tap 🥼🥼 2nd doctor when donor is closed | age > 31 → "older than 31, cannot be a donor"; the 2nd doctor rejected her → "the doctor declined — she cannot be a donor" |
 
 If instead only her ANKETA says over 40 (no passport yet), the card is NOT blocked — it shows a ⚠️ warning line ("by the form she is N — confirm the age with a passport") and stays fully usable (a passport photo confirms or corrects the age). All exact RU/UZ popup texts are in the §"All strings" popups table.
 
@@ -197,7 +197,7 @@ Complete reference of every on-screen string this card and its two submenus can 
 | `⚠️ По анкете ей N — подтвердите возраст паспортом` | `⚠️ Anketa bo'yicha u N yoshda — yoshini pasport bilan tasdiqlang` |
 | `⚠️ Донорам ДИФ не колют — программа «донор»` | `⚠️ Donorlarga DIF qilinmaydi — dastur «donor»` |
 | `⚠️ ДИФ при «сурмама и донор» колют позже в Киеве — здесь не назначаем` | `⚠️ «Surma'ma + donor» dasturida DIF keyinroq Kiyevda qilinadi — bu yerda belgilamaymiz` |
-| `⚠️ Врач запретил — донорство закрыто` | `⚠️ Shifokor taqiqladi — donorlik yopiq` |
+| `⚠️ Врач отказал — не может быть донором` | `⚠️ Shifokor rad etdi — donor bo'la olmaydi` |
 
 The field-name fillers used inside `⚠️ Заполните: …` / `⚠️ To'ldiring: …`:
 

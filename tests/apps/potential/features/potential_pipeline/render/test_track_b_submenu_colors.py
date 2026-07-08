@@ -98,7 +98,7 @@ def test_doctor_2nd_blue_when_no_block() -> None:
 
 def test_popup_donor_rejected_2nd_bilingual() -> None:
     _lang_var.set("ru")
-    assert "Врач запретил" in ProgramChoiceTemplates.popup_donor_rejected_2nd()
+    assert "Врач отказал" in ProgramChoiceTemplates.popup_donor_rejected_2nd()
     _lang_var.set("uz")
     assert "Shifokor" in ProgramChoiceTemplates.popup_donor_rejected_2nd()
     _lang_var.set("ru")
