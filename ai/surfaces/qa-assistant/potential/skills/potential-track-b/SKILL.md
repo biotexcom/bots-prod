@@ -34,9 +34,9 @@ Full header + ALL track lines. Only stage buttons + `[◀ Back]`.
 **Submenu button colors:**
 - 🧪, 🥼: ACTIVE → green, not active → blue
 - 🤒 Treatment: ACTIVE → green, **not active → red (danger)** — visual warning that treatment can only be started by doctor
-- 🥼🥼 Doctor 2nd: ACTIVE → green, not active + **age > 31 → red (danger)**, not active + age ≤ 31 → blue
+- 🥼🥼 Doctor 2nd: ACTIVE → green; not active + **donor closed for her → red (danger)**; otherwise blue
 
-🤒 is always red when not active. 🥼🥼 is red when not active AND contact is over 31 (donor not possible). If the manager presses red 🥼🥼 → the over-31 donor-block popup (exact text in the strings table).
+🤒 is always red when not active. 🥼🥼 is red when not active AND donor is closed for her — either she is over 31, or the 2nd doctor has already rejected her (donor is impossible either way). Pressing red 🥼🥼 → the popup matching the cause: the over-31 donor-block popup, or the "doctor forbade — donor is closed" popup (exact texts in the strings table). The why: the button warns EARLY, before a pointless visit gets scheduled — and after a real doctor's "no" the answer stays honest about the reason instead of blaming her age.
 
 ### 1.1. Anketa gate (8 required fields)
 Before opening the submenu, the bot checks 8 fields: name, age, city, phone, height, weight, cesarean count, children count. Blood type NOT required.
@@ -438,7 +438,7 @@ Complete bilingual reference — every on-screen string Track B can show, verbat
 |---|---|
 | `⚠️ Лечение назначает только врач` | `⚠️ Davolashni faqat shifokor belgilaydi` |
 | `⚠️ Девушка старше 31, не может быть донором` | `⚠️ Qiz 31 yoshdan katta, donor bo'la olmaydi` |
-| `⚠️ 2-й врач отказал — донором быть не может` | `⚠️ 2-shifokor rad etdi — donor bo'la olmaydi` |
+| `⚠️ Врач запретил — донорство закрыто` | `⚠️ Shifokor taqiqladi — donorlik yopiq` |
 | `⚠️ Заполни анкету полностью` | `⚠️ Anketani to'liq to'ldir` |
 | `⚠️ Заполните: <список>` | `⚠️ To'ldiring: <ro'yxat>` |
 | `⚠️ Врач отказал — действия заблокированы` | `⚠️ Shifokor rad etdi — harakatlar bloklangan` |

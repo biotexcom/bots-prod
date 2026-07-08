@@ -106,7 +106,7 @@
 | `producer_tool_send_to_lab_completed` | INFO | `potential.mcp_producer_tools` | + `passport_id` (fix-3: the tool resolves the latest passport itself) |
 | `producer_tool_set_switch_program_completed` | INFO | same | `program`, `decided_by`, `prev_program`, `updated` (fix-3 §4.5F) |
 | `producer_tool_program_switched_write_failed` | ERROR | same | `manager_id`, `contact_id`, `send_id` — the implicit send-switch PROGRAM_SWITCHED write failed; send committed, success returned (fix-3) |
-| `dif_blocked_by_program` | INFO | `potential...handlers.card` | `telegram_id`, `contact_id` — a 💉 ДИФ click on a donor/сурмама+донор program (fix-3 §4.5D) |
+| `dif_blocked_by_program` | INFO | `potential...handlers.card` | `telegram_id`, `contact_id` — a 💉 DIF click on a donor / surrogate+donor program (fix-3 §4.5D) |
 | `doctor_2nd_donor_blocked` | INFO | `potential...track_b.submenu_handler` | `telegram_id`, `contact_id`, `age`, `blocked_by` (`age`\|`doctor`) — fix-3 §4.5E (was `doctor_2nd_donor_age_blocked`) |
 | `passport_applied` | INFO | `potential.services.passport_service` | `contact_id`, `passport_id`, `passport_no`, `doc_type`, `name`, `dob`, `mrz_ok` |
 | `dialog_collapse_started` / `_completed` | INFO | `libs.flows.dialog_collapse` | `chat_id`, `dialog_len`; `_completed`: `mode` (`edited` \| `reposted`), `deleted` |

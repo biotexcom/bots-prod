@@ -47,12 +47,13 @@ Reschedule/close/question are conducted via the `reschedule_send` /
   `mark_messages_seen` tool (the brain surfaces the messages first).
 
 ## Pending identity
-`record_identity_answer(answer="pending")` (the «подожди/уточню» answer to the
-identity confrontation — NOT confirm-gated, fix-3) writes
-`identity_check_pending`; `compute_pending_identity` keeps it visible on the
-main card («⏳ проверка личности», build_pending_identity_part) until a newer
-`contact_link_suspected` (with `confirmed`) OR `identity_refuted` for the same
-pair lands. The «нет, другая» answer is `record_identity_answer(answer="refuted")`
+`record_identity_answer(answer="pending")` (the manager's "wait / I'll check"
+answer to the identity confrontation — NOT confirm-gated, fix-3) writes
+`identity_check_pending`; `compute_pending_identity` keeps the ⏳
+identity-check-pending line visible on the main card
+(build_pending_identity_part) until a newer `contact_link_suspected` (with
+`confirmed`) OR `identity_refuted` for the same pair lands. The "no — a
+different person" answer is `record_identity_answer(answer="refuted")`
 → `identity_refuted` (clears the line + suppresses the pair).
 
 ## General-topic boundary (1d scope)

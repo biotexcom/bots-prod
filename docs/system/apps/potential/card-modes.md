@@ -36,7 +36,7 @@ card stays `NORMAL` for a new cycle.
 - **NORMAL** — full 10-button keyboard, standard three-colour rules (`system/main-card.md`).
 - **OTHER_ACTIVE** — Track C exclusivity: every other action button red, Другое green (the colour rules read `track_c.kind == OTHER_ACTIVE` directly, so this is consistent with the mode).
 - **REJECTED** — 1st-doctor rejection: all action buttons red, `[↩️ В обзвон]` blocked, `[🗑 В архив]` blue (see `system/terminal.md` / `system/track-b.md`).
-- **AGE_STOP** (fix-3 §4.5C) — passport age > 40: every dispatch-shaped button red (a click pops the 🔴 explanation, `MainCardTemplates.popup_age_stop`); the return/archive pair is `[↩️ В обзвон]` **danger** ALWAYS + `[🗑 В архив]` **primary** ALWAYS (Архив is the one intended exit — the keyboard builds its OWN pair, it does NOT call `_archive_callback_buttons`). Edit + back stay normal.
+- **AGE_STOP** (fix-3 §4.5C) — passport age > 40: every dispatch-shaped button red (a click pops the 🔴 explanation, `MainCardTemplates.popup_age_stop`); the return/archive pair is `↩️ Return to calling` **danger** ALWAYS + `🗑 Archive` **primary** ALWAYS (Archive is the one intended exit — the keyboard builds its OWN pair, it does NOT call `_archive_callback_buttons`). Edit + back stay normal.
 - **IN_PROGRAM** — she joined/flew: keyboard collapses to `[✏️ Изменить]` + `[◀ К списку]` + `[🔄 Передать]`; the list filter excludes her (`matches_filter` returns False for `IN_PROGRAM`, `system/list.md`).
 
 ## Finality (`compute_finality`)
