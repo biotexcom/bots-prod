@@ -89,8 +89,10 @@ says what the assistant is DOING — the assistant words it itself to match the
 action (sending to the lab / saving the passport / moving the date); the
 refreshed card is the sign that everything completed.
 
-**A note for the lab:** never asked for. If the manager herself wrote one,
-the assistant includes it and the lab sees it on the girl's card as a 📝 line.
+**A note for the lab:** optional. The assistant may OFFER a single 💬 line the
+manager can answer or ignore; it never blocks the send and comes last after the
+required pieces. If the manager writes one, the assistant includes it and the lab
+sees it on the girl's card as a 📝 line.
 
 **If something goes wrong** (the model fails, or the confirm did not actually
 dispatch): the manager sees the "could not process" banner (strings table)

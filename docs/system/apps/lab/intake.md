@@ -7,7 +7,7 @@ the queue/retry, and the invariants. English-only; never shipped as a skill.
 ## 1. The seam
 
 `lab/features/board/handlers.py::on_premature_file` (`F.photo | F.document | F.video`):
-1. Resolve the lab by `chat.id`; ignore the board topic and the General topic.
+1. Resolve the lab by `chat.id`; ignore the board/General thread (`GENERAL_THREAD_ID`).
 2. `LabRepository.by_thread(message_thread_id)` → the live send.
 3. Send not found / not `ARRIVED` → LAB1 `not_arrived_yet()` reply.
 4. `_extract_file` returns `(file_id, "photo"|"document"|"video", mime)` (conduit-1a
@@ -18,8 +18,12 @@ the queue/retry, and the invariants. English-only; never shipped as a skill.
 5. photo/document/video + ARRIVED → resolve `LabIntakeService` LAZILY from the request
    container (`container.get(...)`, NOT a direct `FromDishka` param — the APP-scoped
    service fails loud on an empty bundle path, so a pre-arrival drop must not trigger
-   its resolution) → `fire_and_forget_intake(...)` (module-level strong-ref `set`
-   + `add_done_callback` discard + error log). The UI answers instantly.
+   its resolution) → `board/intake_batch.submit_file(...)` (fix-2a item 12). The UI
+   answers instantly. The batcher (`intake_batch.py`) serializes intake per `send_id`
+   via an `asyncio.Lock` (arrival order) and coalesces a Telegram album
+   (`media_group_id`) behind ONE leading `batch_ack(n)` message; a lone drop is
+   dispatched immediately with a rotating ack `seq`. Dispatch runs as supervised f&f
+   tasks (`_BATCH_TASKS`, drained in the E2E harness).
 
 ## 2. AI / code / vision split (reuse §5 determinism)
 
@@ -220,12 +224,15 @@ isolation (one row's failure never aborts the batch). Registered as
 
 ## 8. Signalling
 
-Per-file reply ladder (one reply per file, anchored ON the file message, icons only,
-edited in place via `BoardTemplates.ladder_stage`): `📥 received` (posted BEFORE the
-download, fix-2 §4.11А) → `⏳ waiting` (painted only when the operator pool is
+Per-file reply ladder (one reply per file, anchored ON the file message, edited in
+place via `BoardTemplates.ladder_stage(stage, seq=…)`): `📥 received` (posted BEFORE
+the download, fix-2 §4.11А) → `⏳ waiting` (painted only when the operator pool is
 contended) → `👀 reading` (vision reads the file) → `🧾 crosscheck` → final
 `file_reply(verdict, seen_description)` (a fixed code status line + the operator's UZ
-"what I saw"). A download failure / dead-letter edits this SAME reply (`edit_reply`).
+"what I saw"). Each stage draws from a small bilingual **rotating pool**
+(`_LADDER_POOLS`) picked by the file's arrival `seq` (fix-2a item 11) so a burst reads
+a little differently each line; a lone file → `seq 0`. A download failure / dead-letter
+edits this SAME reply (`edit_reply`).
 Aggregate = the ONE unified checklist card (`card_caption`), IDENTICAL on the board and
 pinned in the girl's topic (fix-2 §4.11); its state line via `header_caption`:
 `⏳ Проверяю/Tekshiraman N/M` → `🟡 Собираю/Yig'yapman N/M` → `🟢 Собрано/Yig'ildi M/M`.

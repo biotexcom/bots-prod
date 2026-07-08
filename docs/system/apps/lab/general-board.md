@@ -64,50 +64,69 @@ missing-⬜ lines if a long note overflows). The panel program glyph is per-prog
 
 | Status | Card line | Keyboard (board) |
 |---|---|---|
-| `announced` | `🤰 · 📅 <date> · ⏳ Kutyapmiz` | `[📋]` · `[✅][❌]` |
+| `announced` | `🤰 · 📅 <date> · ⏳ Kutyapmiz` | `[📋][📂 Mavzu]` · `[✅][❌]` |
 | `arrived` (no file) | `🤰 · ✅ Keldi · ⏳ natijani kutyapmiz · <date>` | `[📋][📂 Mavzu]` |
 | `arrived` (collecting) | `🤰 · 🟡 Yig'yapman N/M` + ✅/⬜ panel when expanded | `[📋][📂 Mavzu]` |
 | `no_show` | `🤰 · ❌ Kelmadi · <date>` | `[📂 Mavzu]` iff a `topic_created` event exists, else empty |
 
-Every render forces Uzbek (`render.force_uz`). The `[📂 Mavzu]` button has two
-states (§4.10): 🟢 a `url=` deep-link straight into the live topic when the thread is
-known, or 🔵 a `TOPIC` callback that (re)creates the topic and repaints the button to
-🟢 (`refresh_board_keyboard`). The `[📋]` list toggle goes 🟢 (`success`) on
-`collected`. The topic-pinned card scopes its own toggle (`tshow`/`thide`) and never
-shows a Mavzu button. No dots animation anywhere in the group — the pinned card edits
-only on events, and the per-file reply ladder (📥→⏳→👀→🧾→verdict) carries in-flight
-signal.
+The card caption is rendered as **Telegram HTML** (fix-2a item 14): the manager
+`pseudonym` shows as a **bold** first line (`card_caption(..., manager=…)`); every
+embedded free field (pseudonym, note) is escaped via `md_to_telegram_html`. Both
+card sends AND edits route through `board/card_ops.py` (`post_card_photo` /
+`edit_card_caption`) — the ONE `_CARD_PARSE_MODE="HTML"`; a T2 drift-lock freezes
+the 5 HTML card sites vs the 6 plain operator/verdict/ladder/dialog sites.
+
+Every render forces Uzbek (`render.force_uz`). The `[📂 Mavzu]` button rides the
+ANNOUNCED card too now (fix-2a item 6 — eager topic) and has two states (§4.10):
+🟢 a `url=` deep-link straight into the live topic when the thread is known, or 🔵 a
+`TOPIC` callback that (re)creates the topic and repaints the button to 🟢
+(`refresh_board_keyboard`). The `[📋]` list toggle goes 🟢 (`success`) on
+`collected`. The topic-pinned card opens **collapsed** (fix-2a item 5,
+`expanded=False`) and scopes its own toggle (`tshow`/`thide`), never a Mavzu button.
+No dots animation anywhere in the group — the pinned card edits only on events, and
+the per-file reply ladder (📥→⏳→👀→🧾→verdict, lively rotating pools per fix-2a
+item 11) carries in-flight signal.
 
 Confirm flow (writes nothing until commit): `arr`/`nsh` only swap the keyboard row to
 a confirm row; `cxl` restores it; `arr_ok` → `mark_came`, `nsh_ok` → `mark_no_show`.
 
 ## Topic lifecycle + sweep
 
+- **Eager create at send time** (fix-2a item 6, `send_service._maybe_eager_topic`):
+  `create_send` creates the personal topic on the fast path (one `createForumTopic`
+  via `ensure_personal_topic`), binds the thread EARLY (`set_topic_thread` →
+  `topic_created`, so a file dropped before the anchor lands is found `by_thread`),
+  greens the board `📂` immediately, and defers the pinned-card body to a supervised
+  f&f anchor (`board_service.post_topic_anchor`, tracked in `_ANCHOR_TASKS`). An
+  eager `createForumTopic` failure degrades to the lazy 🔵 button — the send never
+  fails. `post_topic_anchor` posts + pins + `set_header_message_id` ONLY; the caller
+  owns the `set_topic_thread` bind (so `topic_created` fires exactly once).
 - **Create / rebuild** (`board_service.open_topic`): `ensure_personal_topic`
   returns the live thread (Redis cache) or creates one (SET-NX lock serializes a
   race), passing the program icon (`PROGRAM_TOPIC_ICON`: 🤰/🤰/👶 by program, fix-2
   §4.12). Both first-create AND post-sweep rebuild post the passport photo with the
-  **pinned unified card** (`card_caption` expanded + topic keyboard), pin it, and
-  persist its id via `set_header_message_id` (the card IS the one anchor — no
-  separate passport-files replay). `set_topic_thread` records the thread + a
-  `topic_created` / `topic_restored` event. The topic title is
-  `⏳/✅/❌ Фамилия И.О. (Manager)` (`render.topic_title` + `short_name` +
-  `repo.manager_pseudonym`), clamped to 128 chars, NO file counter.
+  **pinned unified card** (`card_caption` **collapsed** — fix-2a item 5 — + topic
+  keyboard), pin it, persist its id via `set_header_message_id`, then bind the thread
+  (`set_topic_thread` → `topic_created` / `topic_restored`). The topic title glyph
+  reads **status + slot completeness** (fix-2a item 10, `render.status_glyph`):
+  ⏳ announced · 🔵 arrived+incomplete · 🟢 arrived+complete · ❌ no-show/cancelled —
+  `⏳/🔵/🟢/❌ Фамилия И.О. (Manager)`, clamped to 128 chars, NO file counter.
 - **No-show delete** (immediate): `send_service.mark_no_show` deletes the live
   topic via `topic_service.delete_topic`, clears the Redis cache
   (`forget_thread`), and writes back through `mark_topic_swept`.
-- **24h-idle sweep**: `scheduled_jobs._run_lab_topic_sweep_once` runs every 15
-  min (`CronTrigger(minute="*/15", timezone=TASHKENT)`) plus a one-shot startup
-  catch-up pass in `main.py`. It resolves `TopicService` + `LabRepository` +
+- **12h-idle sweep** (fix-2a item 16): `scheduled_jobs._run_lab_topic_sweep_once`
+  runs every 15 min (`CronTrigger(minute="*/15", timezone=TASHKENT)`) plus a one-shot
+  startup catch-up pass in `main.py`. It resolves `TopicService` + `LabRepository` +
   `LabOverdueTopicSource` + `BoardService`, then calls `topic_service.sweep(source,
   now=…, on_deleted=…)`. The `on_deleted` write-port NULLs `topic_thread_id` +
   appends `topic_deleted` (so the next sweep cannot re-find the topic) AND calls
   `board.refresh_board_keyboard` to repaint the card's Mavzu button 🟢 → 🔵 (fix-2
-  §4.10 — a swept topic's green link never dangles).
-- **Deletable predicate (LAB1)**: a personal topic, not `no_show`, idle ≥ 24h →
-  always deletable (no round-open / unanswered-question gate yet). In the normal
-  flow the 24h trigger mostly reaps abandoned opened topics; the immediate
-  no-show delete is the live path.
+  §4.10 — a swept topic's green link never dangles). An unopened eager topic
+  self-heals to the lazy rebuild-on-press after 12h.
+- **Deletable predicate (LAB1)**: a personal topic, not `no_show`, idle ≥ 12h
+  (`_IDLE_HOURS`) → always deletable (no round-open / unanswered-question gate yet).
+  In the normal flow the 12h trigger mostly reaps abandoned opened topics; the
+  immediate no-show delete is the live path.
 - **Reliability**: only the bot deletes; a delete failure (kicked / lost rights)
   keeps the mark and retries next sweep; "thread not found" is treated as
   already-gone; a stale `file_id` on rebuild posts a placeholder, never crashes
@@ -116,8 +135,9 @@ a confirm row; `cxl` restores it; `arr_ok` → `mark_came`, `nsh_ok` → `mark_n
 ## Board ↔ topic sync
 
 On `mark_came`, the board card edits to the arrived state and — if a topic exists —
-the topic title is renamed via `edit_forum_topic` (name only; `icon_custom_emoji_id`
-OMITTED so the program icon is kept; a «not modified» no-op is quiet). During intake,
+the topic title is renamed via `edit_forum_topic` to carry the new completeness glyph
+(🔵→🟢; name only; `icon_custom_emoji_id` OMITTED so the program icon is kept; a «not
+modified» no-op is quiet). During intake,
 `_sync_card` keeps BOTH the pinned topic card and the board card in step from the
 snapshot, each edit carrying its keyboard (a caption edit without `reply_markup`
 would strip the buttons).
@@ -134,21 +154,34 @@ table yields an empty registry, so the lab router matches no chats. Adding a
 real lab = a `lab_partners` row + an enrolled operator
 (`lab_partner_operators`) + bot restart; no `.env` edit.
 
+**fix-2a item 13 — the board lives in General «Анализы».** The board no longer uses
+a dedicated `board_topic_id` topic: at startup `board/setup()` → `_bootstrap_boards`
+renames Telegram's built-in **General** topic (`message_thread_id = 1`,
+`GENERAL_THREAD_ID` in `libs/topics/topic_service.py`) to the board title via
+`bootstrap_board` → `GroupSender.edit_general_forum_topic`, and (re)posts + pins the
+board header there (failure-isolated — a misconfigured group never breaks startup).
+New girl cards post to thread 1; the guard + handlers compare against
+`GENERAL_THREAD_ID`. The `board_topic_id` / `general_topic_id` columns stay
+(backward-read, no writer).
+
 ## Access
 
 `TopicGroupGuard` (MED0) on the lab router: `is_allowed(chat_id, user_id)`
 resolves the operator manager from the container per check and applies
 `lab_surface_allowed` (owner bypass; otherwise `laboratory` role bound to this
-`lab_id`). The board topic is bot-cards-only — text there is deleted with a
+`lab_id`). The board/General thread (thread 1) holds bot cards AND the girl-less general Q&A
+(fix-2a items 13/15): the guard PASSES an allowed operator's TEXT there (→ dialog
+general-question handling) while a stray FILE is rejected (cards only, C9) with a
 self-deleting hint. The board is deliberately NOT a Telegram-closed topic. The
 trainee dialing surface is restricted to the `trainee` role so a `laboratory`
 operator can never reach it.
 
 ## Bot API surface
 
-`createForumTopic`, `deleteForumTopic`, `hideGeneralForumTopic`, `editForumTopic`,
-`pinChatMessage`, `editMessageCaption`, `editMessageReplyMarkup`, `sendPhoto`,
-`sendMessage` (jump-link + hints). Admin prerequisites (manual, per group,
+`createForumTopic`, `deleteForumTopic`, `editGeneralForumTopic` (board bootstrap →
+General «Анализы», fix-2a item 13), `editForumTopic`, `pinChatMessage`,
+`editMessageCaption`, `editMessageReplyMarkup`, `sendPhoto`, `sendMessage`
+(jump-link + hints + batch ack). Admin prerequisites (manual, per group,
 post-phase): a private supergroup with Topics enabled, the bot promoted admin
 with `can_manage_topics` + `can_restrict_members` + `can_delete_messages`.
 
@@ -168,15 +201,17 @@ board caption (`BoardTemplates.cancelled_rescheduled()` «📅 Ko'chirildi» /
 `cancelled_by_manager()` «❌ Bekor qilindi»), the girl's topic deleted.
 
 `BoardService.deliver_message(*, lab_id, send_id, text_uz, files)` posts a
-manager message into the girl's topic, or — `send_id=None` — into the lab's
-general «❓ Общие вопросы» topic (`_ensure_general_topic` creates it once via
-`ensure_personal_topic(key=f"lab_general:{lab_id}")` and persists
-`set_general_topic_id`).
+manager message into the girl's topic, or — `send_id=None` — into the General
+«Анализы» thread (fix-2a item 15: `GENERAL_THREAD_ID`; the separate
+«❓ Общие вопросы» topic + `_ensure_general_topic` / `set_general_topic_id` are
+retired). Producer tool `deliver_to_topic(general=true)` keeps its contract; only
+its resolved target thread changed.
 
 ## Lab dialog (Q&A composer, 1d Task 15)
 
-`apps/lab/features/dialog/` — operator TEXT in a girl's topic (or the general
-topic) runs the `brain_dialog` engine (`LabDialogProcessManager`,
+`apps/lab/features/dialog/` — operator TEXT in a girl's topic (or the General
+«Анализы» thread, `GENERAL_THREAD_ID` — fix-2a item 15) runs the `brain_dialog`
+engine (`LabDialogProcessManager`,
 `RedisSessionStore(surface="lab")`, `LabOperatorPool`; provider
 `apps/lab/providers/dialog.py`). `dialog_key` = `send.id` (girl topic) or
 `-lab_id` (general). First-turn prompt: `ROLE: lab-dialog` + PLACE + INPUT +

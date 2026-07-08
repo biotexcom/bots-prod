@@ -1,6 +1,6 @@
 ---
 name: lab-general-board
-description: Use when the lab operator (or the owner) asks about the analyses board — the card that appears for every woman sent to the lab, the "came" / "did not come" confirm, the checklist toggle, opening her personal topic, what happens on a no-show, the 24-hour topic cleanup, and who is allowed to press the buttons.
+description: Use when the lab operator (or the owner) asks about the analyses board — the card that appears for every woman sent to the lab, the "came" / "did not come" confirm, the checklist toggle, opening her personal topic, what happens on a no-show, the 12-hour topic cleanup, and who is allowed to press the buttons.
 ---
 
 # Analyses board (lab side)
@@ -10,7 +10,7 @@ description: Use when the lab operator (or the owner) asks about the analyses bo
 > NO code, NO variable names, NO database columns, NO programming terms.
 > Every rule must be understandable by a non-technical person looking at the Telegram screen.
 
-The lab is a private Telegram group with topics. One permanent topic — 🧪 Analyses (label in §"All strings") — is the **board**: a card appears there for every woman the clinic sends for analyses. The operator confirms whether she came, and opens a personal topic for her when needed. Everything on the board is in Uzbek; the buttons are blue.
+The lab is a private Telegram group with topics. One permanent main topic — 🧪 Analyses (label in §"All strings") — is the **board**: a card appears there for every woman the clinic sends for analyses. The operator confirms whether she came, and opens a personal topic for her when needed. This same main topic also holds the **general questions** a manager asks that are not about one specific woman — there is no separate "general questions" topic. Everything on the board is in Uzbek; the buttons are blue.
 
 ---
 
@@ -80,7 +80,7 @@ During the confirm there is no 📋 List button.
 
 ## 4. The 📂 Topic button — her personal topic
 
-📂 Topic opens the woman's own topic inside the lab group. The first time it is pressed, the bot creates the topic and posts her passport photo there, pinned at the top, with the same caption as the board card and its own 📋 List button. After pressing 📂 Topic the operator sees a short message with an 📂 Open topic → button that jumps straight into her topic; that little message removes itself after a few seconds.
+📂 Topic opens the woman's own topic inside the lab group. Her topic is created the **moment she is sent** — the 📂 Topic button is a live green jump-link straight away, so a tap opens her topic instantly (no waiting). Her passport photo is pinned at the top, with the same caption as the board card and its own 📋 List button; that pinned card opens with its checklist **collapsed** (press 📋 List to reveal it). If the topic could not be created for some reason, the button falls back to a blue press-to-open — the first press creates it as before.
 
 If the topic was cleaned up earlier (see §6) and the operator presses 📂 Topic again, the bot **rebuilds it from scratch** — the same passport photo is re-posted — so nothing is ever lost. Pressing 📂 Topic twice quickly, or two operators pressing at the same time, still results in a single topic.
 
@@ -100,9 +100,9 @@ A no-show card is never revived. If the woman comes another day, the clinic send
 
 ---
 
-## 6. Automatic topic cleanup (24 hours)
+## 6. Automatic topic cleanup (12 hours)
 
-Personal topics are temporary. A topic that has had no activity for **24 hours** is deleted automatically to keep the group tidy. Because the board always rebuilds a topic from the passport on demand, a deleted topic is never a problem — the next 📂 Topic press brings it back exactly as before. A no-show topic is deleted at once (see §5), not after 24 hours.
+Personal topics are temporary. A topic that has had no activity for **12 hours** is deleted automatically to keep the group tidy. Because the board always rebuilds a topic from the passport on demand, a deleted topic is never a problem — the next 📂 Topic press brings it back exactly as before. A no-show topic is deleted at once (see §5), not after 12 hours.
 
 The operator does not need to do anything for cleanup — it runs on its own.
 
