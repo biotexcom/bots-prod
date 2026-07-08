@@ -173,7 +173,7 @@ async def test_mark_came_syncs_existing_topic(
     # Pin the TITLE value, not just the call — a regression sending the stale date
     # or dropping the (Manager) suffix would otherwise be invisible.
     assert bot.edit_forum_topic.await_args.kwargs["name"] == topic_title(
-        send, passport_name="X", manager="Aynura"
+        send, passport_name="X", manager="Aynura", collected=False
     )
 
 

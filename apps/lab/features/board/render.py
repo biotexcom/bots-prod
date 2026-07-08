@@ -8,7 +8,7 @@ blue (`styled_button(style="primary")`) — no red, no green (green = LAB2
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, assert_never
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
@@ -54,13 +54,20 @@ def jump_url_for(group_id: int, send: LabSend) -> str | None:
 
 TITLE_MAX = 128  # createForumTopic name limit
 
-# Arrival-status glyph for the topic title (same family as the card states).
-STATUS_GLYPH: dict[LabSendStatus, str] = {
-    LabSendStatus.ANNOUNCED: "⏳",
-    LabSendStatus.ARRIVED: "✅",
-    LabSendStatus.NO_SHOW: "❌",
-    LabSendStatus.CANCELLED: "❌",
-}
+
+def status_glyph(status: LabSendStatus, *, collected: bool) -> str:
+    """The topic-title glyph, keyed on arrival status AND slot completeness
+    (item 10): ⏳ announced · 🔵 arrived+incomplete · 🟢 arrived+complete ·
+    ❌ no-show/cancelled. Total over LabSendStatus — a new member without a branch
+    trips `assert_never` at type-check AND runtime (mirrors verdict-coverage)."""
+    match status:
+        case LabSendStatus.ANNOUNCED:
+            return "⏳"
+        case LabSendStatus.ARRIVED:
+            return "🟢" if collected else "🔵"
+        case LabSendStatus.NO_SHOW | LabSendStatus.CANCELLED:
+            return "❌"
+    assert_never(status)
 
 
 def short_name(full: str) -> str:
@@ -74,13 +81,13 @@ def short_name(full: str) -> str:
 
 
 def topic_title(
-    send: LabSend, *, passport_name: str | None, manager: str | None
+    send: LabSend, *, passport_name: str | None, manager: str | None, collected: bool
 ) -> str:
-    """Personal-topic title: `⏳/✅/❌ Фамилия И.О. (Manager)`, clamped to the
-    128-char limit. No passport name yet → the round date; no manager → no
-    parenthetical (design §4.12)."""
+    """Personal-topic title: `⏳/🔵/🟢/❌ Фамилия И.О. (Manager)`, clamped to the
+    128-char limit. The glyph reads status + completeness (item 10). No passport
+    name yet → the round date; no manager → no parenthetical (design §4.12)."""
     force_uz()
-    glyph = STATUS_GLYPH[send.status]
+    glyph = status_glyph(send.status, collected=collected)
     name = (
         short_name(passport_name)
         if passport_name

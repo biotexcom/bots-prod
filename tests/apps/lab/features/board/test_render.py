@@ -14,6 +14,7 @@ from apps.lab.features.board.render import (
     jump_link,
     program_emoji,
     short_name,
+    status_glyph,
     topic_title,
 )
 from apps.lab.features.board.templates import BoardTemplates
@@ -179,21 +180,37 @@ def test_short_name_surname_plus_initials() -> None:
     assert short_name("Rahmonova") == "Rahmonova"  # single token as-is
 
 
+def test_status_glyph_reads_status_and_completeness() -> None:
+    # item 10: the topic-title glyph keys on arrival status AND slot completeness.
+    assert status_glyph(LabSendStatus.ANNOUNCED, collected=False) == "⏳"
+    assert status_glyph(LabSendStatus.ARRIVED, collected=False) == "🔵"
+    assert status_glyph(LabSendStatus.ARRIVED, collected=True) == "🟢"
+    assert status_glyph(LabSendStatus.NO_SHOW, collected=False) == "❌"
+    assert status_glyph(LabSendStatus.CANCELLED, collected=False) == "❌"
+
+
 @pytest.mark.parametrize(
-    ("status", "glyph"),
+    ("status", "collected", "glyph"),
     [
-        (LabSendStatus.ANNOUNCED, "⏳"),
-        (LabSendStatus.ARRIVED, "✅"),
-        (LabSendStatus.NO_SHOW, "❌"),
-        (LabSendStatus.CANCELLED, "❌"),
+        (LabSendStatus.ANNOUNCED, False, "⏳"),
+        (LabSendStatus.ARRIVED, False, "🔵"),
+        (LabSendStatus.ARRIVED, True, "🟢"),
+        (LabSendStatus.NO_SHOW, False, "❌"),
+        (LabSendStatus.CANCELLED, False, "❌"),
     ],
 )
 def test_topic_title_glyph_name_manager(
-    make_lab_send: Callable[..., LabSend], status: LabSendStatus, glyph: str
+    make_lab_send: Callable[..., LabSend],
+    status: LabSendStatus,
+    collected: bool,
+    glyph: str,
 ) -> None:
     send = make_lab_send(status=status)
     title = topic_title(
-        send, passport_name="Rahmonova Oygul Anvarovna", manager="Aynura"
+        send,
+        passport_name="Rahmonova Oygul Anvarovna",
+        manager="Aynura",
+        collected=collected,
     )
     assert title == f"{glyph} Rahmonova O.A. (Aynura)"
 
@@ -202,9 +219,12 @@ def test_topic_title_clamps_128_and_survives_missing_parts(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
     send = make_lab_send(status=LabSendStatus.ARRIVED)
-    assert len(topic_title(send, passport_name="R" * 300, manager=None)) <= 128
-    dated = topic_title(send, passport_name=None, manager=None)
-    assert dated.startswith("✅ ") and "(" not in dated  # date fallback, no "()"
+    assert (
+        len(topic_title(send, passport_name="R" * 300, manager=None, collected=False))
+        <= 128
+    )
+    dated = topic_title(send, passport_name=None, manager=None, collected=False)
+    assert dated.startswith("🔵 ") and "(" not in dated  # date fallback, no "()"
 
 
 @pytest.mark.parametrize(
@@ -222,12 +242,13 @@ def test_program_emoji_is_baby_not_egg(program: LabProgram, expected: str) -> No
 
 
 def test_glyph_maps_cover_every_enum_member() -> None:
-    # Exhaustiveness drift-lock (type-review #5): STATUS_GLYPH / PROGRAM_TOPIC_ICON
-    # are indexed directly (`[send.status]`), so a NEW enum member would KeyError at
-    # runtime. Pin that every member has a glyph — and program_emoji stays total too.
-    from apps.lab.features.board.render import PROGRAM_TOPIC_ICON, STATUS_GLYPH
+    # Exhaustiveness drift-lock (type-review #5): status_glyph is total over
+    # LabSendStatus (assert_never on a new member) and PROGRAM_TOPIC_ICON /
+    # program_emoji stay total too — every member resolves, no runtime miss.
+    from apps.lab.features.board.render import PROGRAM_TOPIC_ICON
 
-    assert set(STATUS_GLYPH) == set(LabSendStatus)
+    assert all(status_glyph(s, collected=False) for s in LabSendStatus)
+    assert all(status_glyph(s, collected=True) for s in LabSendStatus)
     assert set(PROGRAM_TOPIC_ICON) == set(LabProgram)
     assert all(program_emoji(p) for p in LabProgram)
 

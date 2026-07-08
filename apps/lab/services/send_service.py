@@ -136,7 +136,10 @@ class SendService:
             snapshot = await self._repo.read_snapshot(send_id)
             manager = await self._repo.manager_pseudonym(send_id)
             title = topic_title(
-                send, passport_name=snapshot.passport_name, manager=manager
+                send,
+                passport_name=snapshot.passport_name,
+                manager=manager,
+                collected=snapshot.collected,
             )
             try:
                 await self._sender.edit_forum_topic(

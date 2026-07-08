@@ -135,7 +135,10 @@ class BoardService:
                 group_id=cfg.group_id,
                 key=f"send:{send_id}",
                 name=topic_title(
-                    send, passport_name=snapshot.passport_name, manager=manager
+                    send,
+                    passport_name=snapshot.passport_name,
+                    manager=manager,
+                    collected=snapshot.collected,
                 ),
                 icon_custom_emoji_id=PROGRAM_TOPIC_ICON[send.program],
             )
