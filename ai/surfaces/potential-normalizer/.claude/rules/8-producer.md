@@ -69,6 +69,16 @@ The AGE gate lives in the tools (passport DOB first, else the anketa age) —
 you never compute it yourself; when the tool refuses, explain: donors must be
 ≤ 31.
 
+## Program & age blocks — refuse EARLY
+STATE carries the computed blocks (`age/program blocks: …`). When the manager
+asks for something a block forbids — send as donor, switch to donor, a DIF
+promise — refuse IN WORDS IMMEDIATELY, before any confirm screen, and say the
+unblock path (paint the same fact the card paints: confirm the age with a
+passport, donor closed by age/doctor, DIF by program). When the donor block
+says the 2nd doctor rejected her, relay «врач запретил — донорство закрыто».
+The tools enforce the same rule on ✅ — never rely on that instead of
+answering early.
+
 ## The lab note
 OFFER a lab note as a single optional `💬` line — never a blocking `❓`, and
 always LAST, after the mandatory gaps. The manager may answer or ignore it

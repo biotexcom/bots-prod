@@ -17,6 +17,9 @@ import structlog
 
 from apps.potential.common.constants import PASSPORT_FRESH_DAYS
 from apps.potential.models.enums import EventType, TrackBStageKind
+from apps.potential.services.track_state.effective_program import (
+    compute_effective_program,
+)
 from apps.potential.repositories.passport_repo import (
     PassportRecord,
     PassportRepository,
@@ -269,6 +272,32 @@ def _passport_part(passport: PassportRecord | None) -> str:
     )
 
 
+def _blocks_part(card: PotentialCardData) -> str | None:
+    """fix-3 §4.5G: the computed blocks, MANAGER scope only — the brain
+    refuses blocked asks BEFORE any confirm from this line."""
+    b = card.age_block
+    if b is None:
+        return None
+    parts: list[str] = []
+    if b.full_stop:
+        parts.append(f"all programs closed (passport age {b.age} > 40)")
+    elif b.soft_age_warning:
+        parts.append(f"anketa age {b.age} unconfirmed — needs a passport")
+    if b.donor_blocked:
+        cause = (
+            f"age {b.age} > 31"
+            if b.donor_blocked_by == "age"
+            else "2nd doctor rejected"
+        )
+        parts.append(f"donor programs closed ({cause})")
+    if b.dif_blocked_by_program:
+        program = compute_effective_program(card.contact.program_type, card.events)
+        parts.append(f"DIF: blocked by program ({program})")
+    if not parts:
+        return None
+    return "age/program blocks: " + "; ".join(parts)
+
+
 def _render_current_state(
     card: PotentialCardData, passport: PassportRecord | None
 ) -> str:
@@ -279,6 +308,9 @@ def _render_current_state(
     program = card.contact.program_type
     parts.append(f"program: {program}" if program else "program: not set")
     parts.append(_passport_part(passport))
+    blocks = _blocks_part(card)
+    if blocks:
+        parts.append(blocks)
     period_detail = (
         f" (expected {card.period.expected})" if card.period.expected else ""
     )
