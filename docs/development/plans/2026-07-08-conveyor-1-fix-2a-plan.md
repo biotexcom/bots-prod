@@ -68,6 +68,14 @@ always present — verified `telegram-features/references/forum-topics.md:37`).
 | `editForumTopic` | omit `icon_custom_emoji_id` to keep; `""` strips it | forum-topics.md:29 (matches `group_sender.py:307` comment) |
 | topic error strings | `MESSAGE_THREAD_INVALID`/`THREAD_NOT_FOUND`→retry-without-thread/dead; `TOPIC_CLOSED`→reopen/drop | forum-topics.md:189-194 |
 | mock coverage | `editGeneralForumTopic` NOT routed (gap → T9); create/edit/delete/hideGeneral/pin covered | grep `tests/mock_server/server.py` + `methods/forum.py` this session |
+| aiogram exception tree | `TelegramBadRequest`(400)/`TelegramNotFound`(404)/`TelegramForbiddenError`(403)/`TelegramRetryAfter`(flood, `.retry_after: int`) all subclass `TelegramAPIError`; `check_response` maps status→exc | **context7** `/websites/aiogram_dev_en` (docs.aiogram.dev/en/latest/dispatcher/errors.html + client/session/base.html) this session — confirms the `_EDIT_ERRORS` suppress set + eager-block catches are the correct CURRENT classes, not memory |
+
+> **context7 error-handling note (refinement).** `TelegramRetryAfter` on the eager `createForumTopic`
+> is ABSORBED by `GroupSender`'s worker retry loop (`group_sender.py::_execute` sleeps `retry_after`
+> and retries the SAME item) — so it does NOT normally surface into `create_send`. The T6 eager-block
+> catch of `TelegramRetryAfter` is therefore DEFENSIVE-only; the real fallback triggers are
+> `TelegramBadRequest`/`TelegramForbiddenError` (e.g. bot lost `can_manage_topics`). The plan's
+> error handling REUSES the already-shipped, already-correct patterns — no new hand-rolled retry.
 
 **Out of scope.** fix-2b items 7 (Sonnet 5), 8 (vision routing), 9 (duplicate guard) — separate
 Design. Identity ladder, vision reading, dispatch mechanics, intake correctness (round-1). Any

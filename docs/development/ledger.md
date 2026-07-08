@@ -19,7 +19,10 @@ Prior ledgers (this phase's Design; earlier phases) are in `git log`. This sessi
 - [x] Step 3 (Reuse + External-API ledger): DONE — deps verified: aiogram 3.29.1 +
   `Bot.edit_general_forum_topic` (hasattr probe); General thread=1 + editGeneralForumTopic
   rename-only (forum-topics.md:37,41); editForumTopic icon omit-to-keep (forum-topics.md:29); topic
-  error strings (forum-topics.md:189-194); mock gap editGeneralForumTopic (grep server.py). Reuse
+  error strings (forum-topics.md:189-194); mock gap editGeneralForumTopic (grep server.py);
+  **context7 sweep** of aiogram exception tree (`/websites/aiogram_dev_en` — errors.html +
+  check_response) confirms `_EDIT_ERRORS`/eager-block catches are the correct current classes and
+  RetryAfter is absorbed by GroupSender (defensive-only in the eager block). Reuse
   strategy: merge 3 card-edit dups + 2 card-post blocks → `card_ops.py`; reuse
   `ensure_personal_topic`/`_mavzu_btn`/`_INTAKE_TASKS`/`md_to_telegram_html`/`snapshot.collected`/
   `on_stage`; generalize `STATUS_GLYPH`→`status_glyph(status,collected)`; rewrite orphaned
