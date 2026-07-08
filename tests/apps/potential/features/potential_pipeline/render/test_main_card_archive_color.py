@@ -80,12 +80,12 @@ def _card(
 def _find_button(
     kb: InlineKeyboardMarkup,
     text_prefix: str,
-) -> InlineKeyboardButton | None:
+) -> InlineKeyboardButton:
     for row in kb.inline_keyboard:
         for btn in row:
             if btn.text.startswith(text_prefix):
                 return btn
-    return None
+    raise AssertionError(f"no button matching {text_prefix!r}")
 
 
 def test_age_stop_return_red_archive_blue() -> None:

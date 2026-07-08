@@ -30,8 +30,7 @@ class MainCardTemplates:
         # fix-3 §4.5B: anketa-only >40 — the card stays alive, 🧪 open.
         return _t(
             ru=f"⚠️ По анкете ей {age} — подтвердите возраст паспортом",
-            uz=f"⚠️ Anketa bo'yicha u {age} yoshda — yoshini pasport bilan "
-            "tasdiqlang",
+            uz=f"⚠️ Anketa bo'yicha u {age} yoshda — yoshini pasport bilan tasdiqlang",
         )
 
     # --- Button labels ---

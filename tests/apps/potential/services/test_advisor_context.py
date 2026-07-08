@@ -29,19 +29,28 @@ from apps.potential.services.advisor_context import (
     _current_cycle,
     _render_event,
 )
-from apps.potential.services.program_age_block import compute_program_age_block
+from apps.potential.services.program_age_block import (
+    ProgramAgeBlock,
+    compute_program_age_block,
+)
 
 
-def _blk(**over):
-    args = {
-        "dob": None,
-        "anketa_age": None,
-        "effective_program": None,
-        "donor_rejected": False,
-        "today": date(2026, 7, 8),
-    }
-    args.update(over)
-    return compute_program_age_block(**args)
+def _blk(
+    *,
+    dob: date | None = None,
+    anketa_age: int | None = None,
+    effective_program: str | None = None,
+    donor_rejected: bool = False,
+    today: date | None = date(2026, 7, 8),
+) -> ProgramAgeBlock:
+    return compute_program_age_block(
+        dob=dob,
+        anketa_age=anketa_age,
+        effective_program=effective_program,
+        donor_rejected=donor_rejected,
+        today=today,
+    )
+
 
 _NOW = datetime(2026, 5, 20, tzinfo=UTC)
 

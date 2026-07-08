@@ -16,21 +16,30 @@ from apps.potential.models.track_state import (
     OtherTrackState,
     PeriodState,
 )
-from apps.potential.services.program_age_block import compute_program_age_block
+from apps.potential.services.program_age_block import (
+    ProgramAgeBlock,
+    compute_program_age_block,
+)
 from apps.potential.services.track_state.card_mode import compute_card_mode
 from apps.potential.services.track_state.finality import FinalState
 
 
-def _blk(**over):
-    args = {
-        "dob": None,
-        "anketa_age": None,
-        "effective_program": None,
-        "donor_rejected": False,
-        "today": date(2026, 7, 8),
-    }
-    args.update(over)
-    return compute_program_age_block(**args)
+def _blk(
+    *,
+    dob: date | None = None,
+    anketa_age: int | None = None,
+    effective_program: str | None = None,
+    donor_rejected: bool = False,
+    today: date | None = date(2026, 7, 8),
+) -> ProgramAgeBlock:
+    return compute_program_age_block(
+        dob=dob,
+        anketa_age=anketa_age,
+        effective_program=effective_program,
+        donor_rejected=donor_rejected,
+        today=today,
+    )
+
 
 EMPTY_TRACKS = (
     PeriodState(),

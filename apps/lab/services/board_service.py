@@ -79,35 +79,30 @@ class BoardService:
             # item 15: girl-less questions land in the General «Анализы» thread (1),
             # alongside the board — it cannot be deleted, so no rebuild path here.
             msg_id = await self._post(cfg, GENERAL_THREAD_ID, text_uz, files)
-            logger.info(
-                "lab_deliver_completed",
-                lab_id=lab_id,
-                send_id=send_id,
-                message_id=msg_id,
-            )
-            return msg_id
-        thread_id = await self.open_topic(send_id, operator_id=0)
-        try:
-            msg_id = await self._post(cfg, thread_id, text_uz, files)
-        except TelegramBadRequest as exc:
-            if not is_thread_gone(exc):
-                raise
-            # fix-3 §4.6 (F-Z4a): the 12h sweep / a hand-delete left a stale
-            # thread id — align DB truth, drop the Redis cache, rebuild 1:1 via
-            # the existing `prior` branch, redeliver ONCE. A second thread-gone
-            # propagates to the mcp_tool_crashed choke point.
-            logger.warning(
-                "lab_deliver_thread_gone",
-                lab_id=lab_id,
-                send_id=send_id,
-                thread_id=thread_id,
-            )
-            await self._repo.mark_topic_swept(send_id)
-            await self._topics.forget_thread(
-                group_id=cfg.group_id, key=f"send:{send_id}"
-            )
+        else:
             thread_id = await self.open_topic(send_id, operator_id=0)
-            msg_id = await self._post(cfg, thread_id, text_uz, files)
+            try:
+                msg_id = await self._post(cfg, thread_id, text_uz, files)
+            except TelegramBadRequest as exc:
+                if not is_thread_gone(exc):
+                    raise
+                # fix-3 §4.6 (F-Z4a): the 12h sweep / a hand-delete left a stale
+                # thread id — align DB truth, drop the Redis cache, rebuild 1:1 via
+                # the existing `prior` branch, redeliver ONCE. A second thread-gone
+                # propagates to the mcp_tool_crashed choke point.
+                logger.warning(
+                    "lab_deliver_thread_gone",
+                    lab_id=lab_id,
+                    send_id=send_id,
+                    thread_id=thread_id,
+                )
+                await self._repo.mark_topic_swept(send_id)
+                await self._topics.forget_thread(
+                    group_id=cfg.group_id, key=f"send:{send_id}"
+                )
+                thread_id = await self.open_topic(send_id, operator_id=0)
+                msg_id = await self._post(cfg, thread_id, text_uz, files)
+        # One completion event on every path (logging.md §13 — no per-branch drift).
         logger.info(
             "lab_deliver_completed",
             lab_id=lab_id,

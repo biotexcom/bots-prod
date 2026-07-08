@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Generator
 from datetime import date, datetime
+from typing import Literal
 
 import pytest
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
@@ -22,7 +23,10 @@ from apps.potential.models.track_state import (
     OtherTrackState,
     PeriodState,
 )
-from apps.potential.services.program_age_block import compute_program_age_block
+from apps.potential.services.program_age_block import (
+    ProgramAgeBlock,
+    compute_program_age_block,
+)
 from libs.core.i18n import _lang_var
 
 
@@ -33,22 +37,27 @@ def _lang() -> Generator[None]:
     _lang_var.reset(token)
 
 
-def _blk(**over):
-    args = {
-        "dob": None,
-        "anketa_age": None,
-        "effective_program": None,
-        "donor_rejected": False,
-        "today": date(2026, 7, 8),
-    }
-    args.update(over)
-    return compute_program_age_block(**args)
+def _blk(
+    *,
+    dob: date | None = None,
+    anketa_age: int | None = None,
+    effective_program: str | None = None,
+    donor_rejected: bool = False,
+    today: date | None = date(2026, 7, 8),
+) -> ProgramAgeBlock:
+    return compute_program_age_block(
+        dob=dob,
+        anketa_age=anketa_age,
+        effective_program=effective_program,
+        donor_rejected=donor_rejected,
+        today=today,
+    )
 
 
 def _card(
     *,
-    age_block=None,
-    dif_phase: str | None = None,
+    age_block: ProgramAgeBlock | None = None,
+    dif_phase: Literal["rescheduled", "injected", "skipped"] | None = None,
     program_type: str | None = None,
 ) -> PotentialCardData:
     return PotentialCardData(
@@ -71,14 +80,12 @@ def _card(
     )
 
 
-def _find_button(
-    kb: InlineKeyboardMarkup, text_prefix: str
-) -> InlineKeyboardButton | None:
+def _find_button(kb: InlineKeyboardMarkup, text_prefix: str) -> InlineKeyboardButton:
     for row in kb.inline_keyboard:
         for btn in row:
             if btn.text.startswith(text_prefix):
                 return btn
-    return None
+    raise AssertionError(f"no button matching {text_prefix!r}")
 
 
 def test_dif_red_for_donor_program() -> None:

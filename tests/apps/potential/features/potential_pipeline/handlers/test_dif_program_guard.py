@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Generator
 from datetime import date, datetime
+from typing import Literal
 
 import pytest
 
@@ -18,7 +19,10 @@ from apps.potential.models.track_state import (
     OtherTrackState,
     PeriodState,
 )
-from apps.potential.services.program_age_block import compute_program_age_block
+from apps.potential.services.program_age_block import (
+    ProgramAgeBlock,
+    compute_program_age_block,
+)
 from libs.core.i18n import _lang_var
 
 
@@ -29,22 +33,27 @@ def _lang() -> Generator[None]:
     _lang_var.reset(token)
 
 
-def _blk(**over):
-    args = {
-        "dob": None,
-        "anketa_age": None,
-        "effective_program": None,
-        "donor_rejected": False,
-        "today": date(2026, 7, 8),
-    }
-    args.update(over)
-    return compute_program_age_block(**args)
+def _blk(
+    *,
+    dob: date | None = None,
+    anketa_age: int | None = None,
+    effective_program: str | None = None,
+    donor_rejected: bool = False,
+    today: date | None = date(2026, 7, 8),
+) -> ProgramAgeBlock:
+    return compute_program_age_block(
+        dob=dob,
+        anketa_age=anketa_age,
+        effective_program=effective_program,
+        donor_rejected=donor_rejected,
+        today=today,
+    )
 
 
 def _card(
     *,
-    age_block=None,
-    dif_phase: str | None = None,
+    age_block: ProgramAgeBlock | None = None,
+    dif_phase: Literal["rescheduled", "injected", "skipped"] | None = None,
     program_type: str | None = None,
 ) -> PotentialCardData:
     return PotentialCardData(
@@ -69,7 +78,9 @@ def _card(
 
 def test_donor_program_pops() -> None:
     card = _card(age_block=_blk(effective_program="donor"), program_type="donor")
-    assert "Донорам ДИФ не колют" in dif_program_popup(card)
+    popup = dif_program_popup(card)
+    assert popup is not None
+    assert "Донорам ДИФ не колют" in popup
 
 
 def test_surrogate_donor_pops_kyiv() -> None:
@@ -77,7 +88,9 @@ def test_surrogate_donor_pops_kyiv() -> None:
         age_block=_blk(effective_program="surrogate_donor"),
         program_type="surrogate_donor",
     )
-    assert "Киеве" in dif_program_popup(card)
+    popup = dif_program_popup(card)
+    assert popup is not None
+    assert "Киеве" in popup
 
 
 def test_active_dif_stays_reachable() -> None:

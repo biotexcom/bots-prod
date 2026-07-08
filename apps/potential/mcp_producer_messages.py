@@ -81,8 +81,7 @@ class ProducerMsg:
     # -- set_switch_program ---------------------------------------------------
     SWITCH_BAD_ARGS = "error: bad arguments — program required"
     SWITCH_REASON_REQUIRED = (
-        "error: a program CHANGE needs the reason in both languages "
-        "(full_ru + full_uz)"
+        "error: a program CHANGE needs the reason in both languages (full_ru + full_uz)"
     )
     DECIDED_BY_INVALID = 'error: decided_by must be "manager" or "doctor"'
 

@@ -4,6 +4,7 @@ message id (the C12 pairing anchor)."""
 
 from __future__ import annotations
 
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -24,6 +25,7 @@ def _thread_gone() -> TelegramBadRequest:
         method=SendMessage(chat_id=1, text="x"),
         message="Bad Request: message thread not found",
     )
+
 
 LAB_ID = 7
 GROUP_ID = -1001234567890
@@ -110,7 +112,7 @@ async def test_deliver_thread_gone_rebuilds_and_redelivers() -> None:
     topics = AsyncMock(spec=TopicService)
     svc, bot = _service(registry=_cfg(), topics=topics)
     bot.send_message.side_effect = [_thread_gone(), MagicMock(message_id=905)]
-    repo = svc._repo  # AsyncMock from the harness
+    repo = cast(AsyncMock, svc._repo)  # AsyncMock from the harness
     with patch.object(
         BoardService, "open_topic", AsyncMock(side_effect=[16, 77])
     ) as opener:
@@ -131,9 +133,7 @@ async def test_deliver_double_thread_gone_raises() -> None:
         patch.object(BoardService, "open_topic", AsyncMock(side_effect=[16, 77])),
         pytest.raises(TelegramBadRequest),
     ):
-        await svc.deliver_message(
-            lab_id=LAB_ID, send_id=5, text_uz="Savol?", files=[]
-        )
+        await svc.deliver_message(lab_id=LAB_ID, send_id=5, text_uz="Savol?", files=[])
 
 
 async def test_deliver_general_thread_gone_propagates() -> None:

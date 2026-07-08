@@ -221,7 +221,9 @@ async def _event(
             (contact_id, event_type, payload, created_by)
         VALUES ($1, $2, $3, 1)
         """,
-        cid, etype, payload,
+        cid,
+        etype,
+        payload,
     )
 
 
@@ -409,7 +411,9 @@ async def test_old_link_suspected_false_no_longer_suppresses(
     other = await _contact(pg_pool, name="Другая")
     await _add_passport(pg_pool, other, "AB1234567")
     await _event(
-        pg_pool, girl, "contact_link_suspected",
+        pg_pool,
+        girl,
+        "contact_link_suspected",
         {"other_contact_id": other, "confirmed": False},
     )
     svc = IdentitySearchService(pg_pool)
@@ -437,7 +441,9 @@ async def test_pending_cleared_by_newer_resolution(pg_pool: asyncpg.Pool) -> Non
     await _add_passport(pg_pool, other, "AB1234567")
     await _event(pg_pool, girl, "identity_check_pending", {"other_contact_id": other})
     await _event(
-        pg_pool, girl, "contact_link_suspected",
+        pg_pool,
+        girl,
+        "contact_link_suspected",
         {"other_contact_id": other, "confirmed": True},
     )
     svc = IdentitySearchService(pg_pool)

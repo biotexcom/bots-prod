@@ -5,8 +5,8 @@ the tools via a fresh request sub-container (C15)."""
 from __future__ import annotations
 
 import importlib
-from datetime import date
-from typing import Any
+from datetime import date, datetime
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -25,6 +25,7 @@ from apps.potential.services.identity_search import (
 )
 from apps.potential.services.passport_service import PassportApplyService
 from apps.potential.services.protocols import CardFetcher, ProgramTypeSetter
+from libs.core.timezone import TASHKENT
 from libs.files.repo import FilesRepository
 from libs.lab_link import LabDispatcher, LabNotLoadedError
 from libs.llm.mcp.registry import ToolContext, all_tools, clear_registry
@@ -55,50 +56,52 @@ class _Deps(Provider):
 
     @provide(scope=Scope.REQUEST)
     def fetcher(self) -> CardFetcher:
-        return self._m.fetcher  # type: ignore[no-any-return]
+        return self._m.fetcher
 
     @provide(scope=Scope.REQUEST)
     def passports(self) -> PassportRepository:
-        return self._m.passports  # type: ignore[no-any-return]
+        return self._m.passports
 
     @provide(scope=Scope.REQUEST)
     def apply(self) -> PassportApplyService:
-        return self._m.apply  # type: ignore[no-any-return]
+        return self._m.apply
 
     @provide(scope=Scope.REQUEST)
     def labs(self) -> LabPartnersReader:
-        return self._m.labs  # type: ignore[no-any-return]
+        return self._m.labs
 
     @provide(scope=Scope.REQUEST)
     def identity(self) -> IdentitySearchService:
-        return self._m.identity  # type: ignore[no-any-return]
+        return self._m.identity
 
     @provide(scope=Scope.REQUEST)
     def events(self) -> EventWriter:
-        return self._m.events  # type: ignore[no-any-return]
+        return self._m.events
 
     @provide(scope=Scope.REQUEST)
     def setter(self) -> ProgramTypeSetter:
-        return self._m.setter  # type: ignore[no-any-return]
+        return self._m.setter
 
     @provide(scope=Scope.REQUEST)
     def dispatcher(self) -> LabDispatcher:
-        return self._m.dispatcher  # type: ignore[no-any-return]
+        return self._m.dispatcher
 
     @provide(scope=Scope.REQUEST)
     def files(self) -> FilesRepository:
-        return self._m.files  # type: ignore[no-any-return]
+        return self._m.files
 
     @provide(scope=Scope.REQUEST)
     def event_reader(self) -> EventReader:
-        return self._m.event_reader  # type: ignore[no-any-return]
+        return self._m.event_reader
 
     @provide(scope=Scope.REQUEST)
     def managers(self) -> ManagerAuthChecker:
-        return self._m.managers  # type: ignore[no-any-return]
+        return self._m.managers
 
 
-def _passport_row(*, dob: date | None) -> PassportRecord:
+def _passport_row(
+    *, dob: date | None, created_at: datetime | None = None
+) -> PassportRecord:
     return PassportRecord(
         id=44,
         contact_id=101,
@@ -110,6 +113,7 @@ def _passport_row(*, dob: date | None) -> PassportRecord:
         doc_type="international",
         mrz=None,
         telegram_file_id="tg-passport-1",
+        created_at=created_at,
     )
 
 
@@ -199,7 +203,7 @@ def _sent_call(mocks: _Mocks) -> dict[str, Any]:
     # implicit switch, so `await_args` may be that event — pick the SENT_TO_LAB.
     for c in mocks.events.append.await_args_list:
         if c.kwargs["event_type"] == EventType.SENT_TO_LAB:
-            return c.kwargs
+            return cast("dict[str, Any]", c.kwargs)
     raise AssertionError("no SENT_TO_LAB append")
 
 
@@ -616,6 +620,43 @@ async def test_send_to_lab_event_write_failure_still_reports_sent(
     text = out["content"][0]["text"]
     assert text.startswith("sent: send_id=9")
     assert "event write failed" in text
+
+
+async def test_send_to_lab_program_switched_write_failure_still_sends(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # review [5], second guard: SENT_TO_LAB is committed and the program column
+    # is switched; a failing PROGRAM_SWITCHED *history* write must NOT surface as
+    # failure (that would invite a duplicating retry) — it is swallowed + logged.
+    # The first append (SENT_TO_LAB) succeeds, only the switch event blows up.
+    async def _fail_switch(*, event_type: EventType, **_: Any) -> int:
+        if event_type == EventType.PROGRAM_SWITCHED:
+            raise RuntimeError("history blip")
+        return 500
+
+    mocks.events.append.side_effect = _fail_switch
+    out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
+    text = out["content"][0]["text"]
+    assert text == "sent: send_id=9"
+    assert "event write failed" not in text
+    mocks.dispatcher.create_send.assert_awaited_once()
+
+
+async def test_send_to_lab_passport_exactly_60_days_is_fresh(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # fix-3 §4.4: staleness refuses only when STRICTLY older than 60 days. A
+    # passport read exactly 60 days ago (frozen today 2026-07-09 → read 2026-05-10)
+    # is still fresh → dispatch proceeds. Guards the `> PASSPORT_FRESH_DAYS`
+    # boundary from the positive side (a `>` → `>=` mutation flips this to refused).
+    mocks.passports.latest_for_contact.return_value = _passport_row(
+        dob=date(2000, 1, 2),
+        created_at=datetime(2026, 5, 10, 12, 0, tzinfo=TASHKENT),
+    )
+    with _frozen_age_clock():
+        out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
+    assert out["content"][0]["text"] == "sent: send_id=9"
+    mocks.dispatcher.create_send.assert_awaited_once()
 
 
 async def test_send_to_lab_persists_dispatched_program(
@@ -1179,7 +1220,7 @@ async def test_record_identity_answer_bad_answer_refuses(
 _FROZEN_TODAY = date(2026, 7, 9)
 
 
-def _frozen_age_clock():  # type: ignore[no-untyped-def]
+def _frozen_age_clock() -> Any:
     return patch(
         "apps.potential.mcp_producer_tools.business_today",
         return_value=_FROZEN_TODAY,

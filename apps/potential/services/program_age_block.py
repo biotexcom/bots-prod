@@ -35,9 +35,14 @@ class ProgramAgeBlock:
     source: AgeSource | None  # which age we are looking at
     full_stop: bool  # PASSPORT age > 40 → hard stop (AGE_STOP)
     soft_age_warning: bool  # ANKETA-only age > 40 (no passport DOB)
-    donor_blocked: bool  # donor programs closed
     donor_blocked_by: Literal["age", "doctor"] | None
     dif_blocked_by_program: bool  # effective program ∈ {donor, surrogate_donor}
+
+    @property
+    def donor_blocked(self) -> bool:
+        """Donor programs closed. Derived — never a field, so the ‹blocked
+        flag› and ‹cause› can never disagree on a hand-built instance."""
+        return self.donor_blocked_by is not None
 
 
 def compute_program_age_block(
@@ -70,7 +75,6 @@ def compute_program_age_block(
         source=source,
         full_stop=source is AgeSource.PASSPORT and over_max,
         soft_age_warning=source is AgeSource.ANKETA and over_max,
-        donor_blocked=donor_blocked_by is not None,
         donor_blocked_by=donor_blocked_by,
         dif_blocked_by_program=effective_program in _DIF_BLOCKED_PROGRAMS,
     )

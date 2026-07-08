@@ -17,20 +17,28 @@ from apps.potential.features.potential_pipeline.templates.track_b_menu import (
     TrackBMenuTemplates,
 )
 from apps.potential.models.enums import TrackBStageKind
-from apps.potential.services.program_age_block import compute_program_age_block
+from apps.potential.services.program_age_block import (
+    ProgramAgeBlock,
+    compute_program_age_block,
+)
 from libs.core.i18n import _lang_var
 
 
-def _blk(**over):
-    args = {
-        "dob": None,
-        "anketa_age": None,
-        "effective_program": None,
-        "donor_rejected": False,
-        "today": date(2026, 7, 8),
-    }
-    args.update(over)
-    return compute_program_age_block(**args)
+def _blk(
+    *,
+    dob: date | None = None,
+    anketa_age: int | None = None,
+    effective_program: str | None = None,
+    donor_rejected: bool = False,
+    today: date | None = date(2026, 7, 8),
+) -> ProgramAgeBlock:
+    return compute_program_age_block(
+        dob=dob,
+        anketa_age=anketa_age,
+        effective_program=effective_program,
+        donor_rejected=donor_rejected,
+        today=today,
+    )
 
 
 def test_treatment_empty_is_danger() -> None:
@@ -71,9 +79,9 @@ def test_popup_treatment_not_active_uz() -> None:
     [(31, "primary"), (32, "danger"), (45, "danger"), (None, "primary")],
 )
 def test_doctor_2nd_btn_style_age_boundary(age: int | None, expected: str) -> None:
-    assert _doctor_2nd_btn_style(
-        TrackBStageKind.EMPTY, _blk(anketa_age=age)
-    ) == expected
+    assert (
+        _doctor_2nd_btn_style(TrackBStageKind.EMPTY, _blk(anketa_age=age)) == expected
+    )
 
 
 def test_doctor_2nd_btn_style_active_young_is_success() -> None:

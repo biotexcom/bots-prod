@@ -8,30 +8,37 @@ import pytest
 
 from apps.potential.services.program_age_block import (
     AgeSource,
+    ProgramAgeBlock,
     compute_program_age_block,
 )
 
 TODAY = date(2026, 7, 8)
 
 
-def _block(**over):
-    args = {
-        "dob": None,
-        "anketa_age": None,
-        "effective_program": None,
-        "donor_rejected": False,
-    }
-    args.update({k: v for k, v in over.items() if k != "today"})
+def _block(
+    *,
+    dob: date | None = None,
+    anketa_age: int | None = None,
+    effective_program: str | None = None,
+    donor_rejected: bool = False,
+    today: date | None = None,
+) -> ProgramAgeBlock:
     # Explicit today= freeze (testing.md #16): the age math must never read the
     # real clock, else the boundary tests silently rot as fixture DOBs age.
-    return compute_program_age_block(today=over.get("today", TODAY), **args)
+    return compute_program_age_block(
+        dob=dob,
+        anketa_age=anketa_age,
+        effective_program=effective_program,
+        donor_rejected=donor_rejected,
+        today=today if today is not None else TODAY,
+    )
 
 
 @pytest.mark.parametrize(
     ("dob", "full_stop"),
     [
-        (date(1986, 7, 8), False),   # exactly 40 — allowed (inclusive max)
-        (date(1985, 7, 8), True),    # 41
+        (date(1986, 7, 8), False),  # exactly 40 — allowed (inclusive max)
+        (date(1985, 7, 8), True),  # 41
     ],
 )
 def test_passport_40_41_boundary(dob: date, full_stop: bool) -> None:
