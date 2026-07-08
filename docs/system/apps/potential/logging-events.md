@@ -14,22 +14,22 @@
 
 | Event | Level | Emitted by | Keys |
 |---|---|---|---|
-| `claude_process_started` | INFO | `libs.services.claude_process_manager` | `tid`, `model` (`sonnet` \| `opus`), `resumed` (bool), `sid` (resumed session id \| None), `question` — one SDK `query()` per question; the resume decision is folded into this event (no separate `claude_session_resumed`) |
-| `claude_process_stream_end` | INFO | `libs.services.claude_process_manager` | `tid`, `answer_len` |
-| `claude_process_stream_error` | WARNING | `libs.services.claude_process_manager` | `tid`, `error`, `api_error_status` (an error result/SDK exception on a FRESH attempt — the surface then classifies + logs at ERROR) |
-| `claude_process_stream_timeout` | WARNING | `libs.services.claude_process_manager` | `tid`, `idle_s` (per-read idle window elapsed → query closed, CLI reaped) |
-| `claude_process_stdout_closed` | WARNING | `libs.services.claude_process_manager` | `tid`, `answer_len` (stream ended without a result frame) |
-| `claude_process_finished` | INFO | `libs.services.claude_process_manager` | `tid` (per-question exit — the SDK reaps the CLI in `query()`'s finally) |
-| `claude_session_resume_failed` | WARNING | `libs.services.claude_process_manager` | `tid`, `sid`, `error` — resume fallback: ONE silent fresh retry; the ONE non-error Claude event (never a banner) |
-| `claude_session_cleared` | INFO | `libs.services.redis_session_store` | `surface` (`qa` \| `norm`), `tid`, `sid` — a §2.3 deletion boundary ran (confirm / cancel / entry / tab-leave) |
-| `claude_transcript_appended` | DEBUG | `libs.services.redis_session_store` | `surface`, `sid`, `entries` (SDK mirror batch written to Redis) |
-| `claude_transcript_loaded` | INFO | `libs.services.redis_session_store` | `surface`, `sid`, `entries` (resume hydration read) |
-| `claude_mirror_append_failed` | WARNING | `libs.services.claude_process_manager` | `tid`, `error` — the SDK dropped a mirror batch after 3 retries (Redis blip): a memory hole, the turn itself is unaffected |
-| `claude_surface_left` | INFO | `libs.services.claude_runner` | `tid` (catch-all cleanup ran: QA entry/leave, normalizer entry — cancels the runner, stops queries, DELETES the SDK session memory) |
-| `claude_placeholder_send_failed` | ERROR | `libs.services.claude_runner` | `tid`, `error` (bot blocked before the placeholder could be sent — never silently die) |
-| `claude_anim_edit_failed` | WARNING | `libs.services.claude_runner` | `tid`, `error` (cosmetic animation edit failed — animation stops, answer unaffected) |
-| `claude_stream_error` | ERROR | `libs.services.claude_runner` | `task_name` (a fire-and-forget runner task crashed) |
-| `normalizer_process_killed` | INFO | `libs.services.claude_process_manager` | `tid`, `model` (`sonnet` \| `opus`), `reason` (`cancel` — the only deliberate kill left; process-per-question reaps the rest) |
+| `claude_process_started` | INFO | `libs.llm.engine.claude_process_manager` | `tid`, `model` (`sonnet` \| `opus`), `resumed` (bool), `sid` (resumed session id \| None), `question` — one SDK `query()` per question; the resume decision is folded into this event (no separate `claude_session_resumed`) |
+| `claude_process_stream_end` | INFO | `libs.llm.engine.claude_process_manager` | `tid`, `answer_len` |
+| `claude_process_stream_error` | WARNING | `libs.llm.engine.claude_process_manager` | `tid`, `error`, `api_error_status` (an error result/SDK exception on a FRESH attempt — the surface then classifies + logs at ERROR) |
+| `claude_process_stream_timeout` | WARNING | `libs.llm.engine.claude_process_manager` | `tid`, `idle_s` (per-read idle window elapsed → query closed, CLI reaped) |
+| `claude_process_stdout_closed` | WARNING | `libs.llm.engine.claude_process_manager` | `tid`, `answer_len` (stream ended without a result frame) |
+| `claude_process_finished` | INFO | `libs.llm.engine.claude_process_manager` | `tid` (per-question exit — the SDK reaps the CLI in `query()`'s finally) |
+| `claude_session_resume_failed` | WARNING | `libs.llm.engine.claude_process_manager` | `tid`, `sid`, `error` — resume fallback: ONE silent fresh retry; the ONE non-error Claude event (never a banner) |
+| `claude_session_cleared` | INFO | `libs.llm.engine.redis_session_store` | `surface` (`qa` \| `norm`), `tid`, `sid` — a §2.3 deletion boundary ran (confirm / cancel / entry / tab-leave) |
+| `claude_transcript_appended` | DEBUG | `libs.llm.engine.redis_session_store` | `surface`, `sid`, `entries` (SDK mirror batch written to Redis) |
+| `claude_transcript_loaded` | INFO | `libs.llm.engine.redis_session_store` | `surface`, `sid`, `entries` (resume hydration read) |
+| `claude_mirror_append_failed` | WARNING | `libs.llm.engine.claude_process_manager` | `tid`, `error` — the SDK dropped a mirror batch after 3 retries (Redis blip): a memory hole, the turn itself is unaffected |
+| `claude_surface_left` | INFO | `libs.llm.engine.claude_runner` | `tid` (catch-all cleanup ran: QA entry/leave, normalizer entry — cancels the runner, stops queries, DELETES the SDK session memory) |
+| `claude_placeholder_send_failed` | ERROR | `libs.llm.engine.claude_runner` | `tid`, `error` (bot blocked before the placeholder could be sent — never silently die) |
+| `claude_anim_edit_failed` | WARNING | `libs.llm.engine.claude_runner` | `tid`, `error` (cosmetic animation edit failed — animation stops, answer unaffected) |
+| `claude_stream_error` | ERROR | `libs.llm.engine.claude_runner` | `task_name` (a fire-and-forget runner task crashed) |
+| `normalizer_process_killed` | INFO | `libs.llm.engine.claude_process_manager` | `tid`, `model` (`sonnet` \| `opus`), `reason` (`cancel` — the only deliberate kill left; process-per-question reaps the rest) |
 | `normalizer_cancel_kill` | INFO | `potential.middleware.normalizer_kill` | `tid` (a `fls:cancel` reaps any in-flight process AND clears the session memory) |
 | `normalizer_claude_response` | INFO | `potential.flows.text_input_cli` | `tid`, `contact_id`, `response_text`, `is_clarification` |
 | `normalizer_claude_error` | ERROR | `potential.flows.text_input_cli` | `tid`, `error`, `category` (#1–#6) — EVERY category → ERROR → error topic (severity routing removed, design §2.5) |
@@ -41,9 +41,9 @@
 | `normalizer_stale_flow_button` | INFO | `potential.flows.text_input_cli` + `potential.features.potential_pipeline.handlers.stale_flow_button` | `tid`, `step` (`edit` \| `cancel` \| `confirm`), `fsm_state` (the dead state or `None`) — a button on an EXPIRED note was pressed: keyboard stripped (best-effort), session-expired notice sent |
 | `normalizer_cancel_kill_failed` | ERROR | `potential.middleware.normalizer_kill` | `tid` — stop/clear housekeeping failed on cancel; the Cancel handler STILL runs |
 | `delete_cli_messages_failed` | WARNING | `potential.flows.text_input_cli` | `chat_id`, `count` — cleanup delete failed; stale LLM messages stay on screen |
-| `claude_unknown_message` | DEBUG | `libs.services.claude_process_manager` | `tid`, `message_type` — future SDK message subtype dropped from the event surface (traced, never invisible) |
-| `claude_process_stop_error` | ERROR | `libs.services.claude_process_manager` | a background stop task crashed (done-callback supervision) |
-| `claude_stream_overwritten` | WARNING | `libs.services.claude_runner` | `tid`, `old_task` — one-runner-per-tid invariant breach made loud |
+| `claude_unknown_message` | DEBUG | `libs.llm.engine.claude_process_manager` | `tid`, `message_type` — future SDK message subtype dropped from the event surface (traced, never invisible) |
+| `claude_process_stop_error` | ERROR | `libs.llm.engine.claude_process_manager` | a background stop task crashed (done-callback supervision) |
+| `claude_stream_overwritten` | WARNING | `libs.llm.engine.claude_runner` | `tid`, `old_task` — one-runner-per-tid invariant breach made loud |
 | `normalizer_input_received` | INFO | `potential.flows.text_input_cli` | `tid`, `contact_id`, `event_context` (English ACTION key), `raw_text`, `is_correction`, `ui_lang`, `prompt` (smart-normalizer Part A — the FULL untruncated prompt incl. the HISTORY block) |
 | `advisor_context_failed` | ERROR | `potential.flows.text_input_cli` | `tid`, `contact_id` — the curator HISTORY/CURRENT STATE builder hit a DB blip; normalization DEGRADES to a history-less prompt (never a dead-end) |
 

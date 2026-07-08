@@ -17,7 +17,7 @@ Precedence is top-to-bottom: a `call_bot` or `potential` logger keeps its own su
 
 ## Where it runs
 
-The tag is applied by the `_add_module` processor (`libs/logging_config.py`), inserted first in the stdlib `ProcessorFormatter` processor chain. It must live there — not in the structlog `shared_processors` chain — because the logger name only reaches the event as a stdlib `LogRecord` after `wrap_for_formatter` hands the event from structlog to the stdlib formatter. In `shared_processors` the record is not yet attached, so the name would be unavailable. It also runs before `remove_processors_meta`, which strips that record from the event.
+The tag is applied by the `_add_module` processor (`libs/core/logging_config.py`), inserted first in the stdlib `ProcessorFormatter` processor chain. It must live there — not in the structlog `shared_processors` chain — because the logger name only reaches the event as a stdlib `LogRecord` after `wrap_for_formatter` hands the event from structlog to the stdlib formatter. In `shared_processors` the record is not yet attached, so the name would be unavailable. It also runs before `remove_processors_meta`, which strips that record from the event.
 
 ## Examples
 

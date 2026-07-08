@@ -82,20 +82,21 @@ hand-rolled-loop `obzvon_lock_sweep_loop_error`.
 ## medtrack conduit foundation (MED0 — libs/infra)
 New `libs/` events shipped by the medtrack foundation. All are surface-gated +
 UNREACHABLE in prod until a later phase wires a caller (LAB1/LAB2) — they fire
-only in tests today. Module tag (`_module_for`, `libs/logging_config.py`):
-`claude_process_started` is emitted from `libs.services.claude_process_manager`
+only in tests today. Module tag (`_add_module`, `libs/core/logging_config.py`):
+`claude_process_started` is emitted from `libs.llm.engine.claude_process_manager`
 (contains `claude` → `module=assistant`); the `document_read_*`, `topic_*`, and
 `group_*` events are emitted from plain `libs.*` modules → no `module` field (the
 consuming feature's own business events carry the project tag once LAB1/LAB2
 ship). Confirmed, not a gap.
 | Event | Level | Emitted by | Meaning |
 |---|---|---|---|
-| `claude_process_started` | INFO | `libs.services.claude_process_manager` | gained a `pool=<name>` field (the per-pool concurrency discriminator) |
-| `document_read_started` | INFO | `libs.services.document_reader` | a one-shot document read began (`tid`); raw bytes NEVER logged |
+| `claude_process_started` | INFO | `libs.llm.engine.claude_process_manager` | gained a `pool=<name>` field (the per-pool concurrency discriminator) |
+| `document_read_started` | INFO | `libs.llm.engine.document_reader` | a one-shot document read began (`tid`, `surface`, `file_id`, `route`, `rule`); fix-2b §4.2 moved it AFTER file resolution so it carries the chosen eye (`route` = `gemini`/`claude`) and the precedence rule that picked it; raw bytes NEVER logged |
 | `document_read_completed` | INFO | same | read finished (`tid`, `doc_type`, `parse_ok`, `field_count`) |
 | `document_read_parse_failed` | WARNING | same | the reply was empty/malformed (or a stream error) → `unreadable` facts returned |
-| `mcp_tool_denied` | WARNING | `libs.mcp.server` | the two-axis double-lock refused a tool (`tool`, `role`, `surface`) — replaces `mcp_tool_role_denied` |
-| `topic_created` | INFO | `libs.services.topic_service` | a board/personal forum topic was created (`group_id`, `thread_id`, `key`/`kind`) |
+| `vision_fallback` | WARNING | same | the chosen primary returned `unreadable` → the other eye retries (`tid`, `surface`, `route` = the primary that failed) |
+| `mcp_tool_denied` | WARNING | `libs.llm.mcp.server` | the two-axis double-lock refused a tool (`tool`, `role`, `surface`) — replaces `mcp_tool_role_denied` |
+| `topic_created` | INFO | `libs.topics.topic_service` | a board/personal forum topic was created (`group_id`, `thread_id`, `key`/`kind`) |
 | `topic_deleted` | INFO | same | a topic was deleted or was already gone (`group_id`, `thread_id`, `already_gone`) |
 | `topic_delete_failed` | ERROR | same | a REAL delete failure (kicked / lost rights) → mark kept, retried next sweep |
 | `topic_restored` | INFO | same | a topic was rebuilt from `file_id`s (`group_id`, `thread_id`, `files`) |
