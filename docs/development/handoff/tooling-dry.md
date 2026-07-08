@@ -82,19 +82,21 @@ test, run command, expected output, DoD, rollback — follow verbatim; TDD per `
 - Canary rule-test may confuse `ast-grep test` (files-scoped rule) — C10 fallback: delete
   the test file, the output-grep in check.sh is the real canary check; note in hand-off.
 - Working tree must stay phase-clean: commit per task, scope `dry`; NO push/deploy.
-- **Parallel branch `fix-3` is live** (worktree `/root/clinic-bot-fix-3`, conveyor-1-fix-3
-  Execute in progress). Its diff heavily edits `apps/potential/mcp_producer_tools.py`
-  (also in our T4 file-length allowlist) + `apps/lab/services/board_service.py` +
-  `libs/topics/topic_service.py` + docs (ledger/backlog). It does NOT touch
-  `send_service.py` (T6 conflict-free). Expected merge friction: T3's `--add-noqa`
-  comments on def-lines fix-3 also edits, and the docs files both phases overwrite.
-  Merge protocol (if dry-1 runs on its own branch — owner decision pending at Plan-end):
-  fix-3 merges into master FIRST; the dry branch merges LAST with one «merge-settling»
-  commit — rerun `ruff check apps libs --select C901,PLR0912,PLR0913,PLR0915 --add-noqa`
-  for violations fix-3 introduced, then REGENERATE both baselines (delete +
-  `--snapshot` = the design's sanctioned rebaseline event, diff-visible, owner reviews
-  the merge) + `check.sh` green + full `pytest tests/` green before the merge commit
-  closes.
+- **SEQUENCING — owner decision 2026-07-08: dry-1 Execute WAITS for fix-3.** The
+  parallel branch `fix-3` (worktree `/root/clinic-bot-fix-3`, conveyor-1-fix-3 Execute
+  in progress) heavily edits `apps/potential/mcp_producer_tools.py` (also in our T4
+  file-length allowlist) + `apps/lab/services/board_service.py` +
+  `libs/topics/topic_service.py` — direct collision with T3's repo-wide `--add-noqa`
+  wave. Owner chose: do NOT start dry-1 Execute until fix-3 is MERGED into master; then
+  run dry-1 straight on master (no dry branch, no merge protocol) — the noqa wave and
+  both baselines snapshot the post-fix-3 tree, so the plan's measured numbers
+  (143 noqas / ~86 clones) WILL drift: record the real ones, as the plan already says.
+  A session that opens this hand-off while `git branch --list fix-3` still exists or
+  the fix-3 backlog row is not closed → STOP, do not Execute, tell the owner.
+  Fallback ONLY if the owner re-orders later: dry on its own branch, merged LAST with
+  one «merge-settling» commit (catch-up `--add-noqa` → delete+`--snapshot` both
+  baselines = sanctioned rebaseline, diff-visible → `check.sh` + full `pytest tests/`
+  green).
 
 ## NOT DONE / residual
 - Nothing of the mechanism is built yet — all 12 tasks are Execute's work (this session
