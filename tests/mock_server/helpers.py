@@ -184,7 +184,7 @@ def assert_callback_answered_with_text(mock_bot: Any, expected_text: str) -> Non
 def assert_no_unhandled_errors(caplog: pytest.LogCaptureFixture) -> None:
     """Scan caplog for ERROR-level entries; fail with a list of offenders.
 
-    Project's `libs/logging_config.py` uses ProcessorFormatter to forward
+    Project's `libs/core/logging_config.py` uses ProcessorFormatter to forward
     structlog events to stdlib's `caplog`, so this captures both.
     """
     bad = [
