@@ -190,6 +190,10 @@ _EVENT_RENDERERS: dict[EventType, Callable[[CandidateEvent, dict[str, Any]], str
     EventType.IDENTITY_CHECK_PENDING: lambda ev, p: (
         f"identity confirmation pending (contact {p.get('other_contact_id', '?')})"
     ),
+    EventType.IDENTITY_REFUTED: lambda ev, p: (
+        f"identity answered: NOT the same person as contact "
+        f"{p.get('other_contact_id', '?')}"
+    ),
 }
 
 

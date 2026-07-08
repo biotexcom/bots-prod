@@ -570,6 +570,20 @@ async def test_sent_to_lab_renders_english_with_quote() -> None:
     assert "analyses sent to lab (lab 2) for 2026-05-12 «сдаёт завтра»" in result
 
 
+async def test_identity_refuted_renders() -> None:
+    events = [
+        _event(
+            id_=1,
+            event_type=EventType.IDENTITY_REFUTED,
+            payload={"other_contact_id": 55},
+            created_at=datetime(2026, 5, 2, tzinfo=UTC),
+        )
+    ]
+    builder = _builder_for(_card(events=events))
+    out = await builder.build_advisor_context(contact_id=1, telegram_id=7)
+    assert "identity answered: NOT the same person as contact 55" in out
+
+
 async def test_contact_link_suspected_renders_named() -> None:
     events = [
         _event(

@@ -109,8 +109,9 @@ def compute_pending_identity(
     events: list[CandidateEvent],
 ) -> PendingIdentity | None:
     """The LAST IDENTITY_CHECK_PENDING not yet answered by a NEWER
-    CONTACT_LINK_SUSPECTED for the same pair (§D-4.3 — confirmed True or
-    False both clear the question)."""
+    CONTACT_LINK_SUSPECTED or IDENTITY_REFUTED for the same pair (§D-4.3 —
+    confirmed True or False, or a «нет, другая» refusal, all clear the
+    question)."""
     pending: tuple[int, PendingIdentity] | None = None
     for ev in events:
         if ev.event_type == EventType.IDENTITY_CHECK_PENDING:
@@ -127,7 +128,8 @@ def compute_pending_identity(
                 PendingIdentity(other_contact_id=other, matched_on=matched),
             )
         elif (
-            ev.event_type == EventType.CONTACT_LINK_SUSPECTED
+            ev.event_type
+            in (EventType.CONTACT_LINK_SUSPECTED, EventType.IDENTITY_REFUTED)
             and pending is not None
             and ev.id > pending[0]
             and ev.payload.get("other_contact_id") == pending[1].other_contact_id
