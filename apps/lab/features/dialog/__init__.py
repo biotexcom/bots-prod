@@ -16,6 +16,7 @@ from aiogram import Router
 
 from apps.lab.config import LabConfig
 from libs.middleware.feature.topic_group_guard import TopicGroupGuard
+from libs.topics.topic_service import GENERAL_THREAD_ID
 
 if TYPE_CHECKING:
     from dishka import AsyncContainer
@@ -43,7 +44,7 @@ async def setup(
     is_allowed = _make_is_allowed(container, registry)
     for cfg in registry.values():
         guard = TopicGroupGuard(
-            is_allowed, group_id=cfg.group_id, board_topic_id=cfg.board_topic_id
+            is_allowed, group_id=cfg.group_id, board_topic_id=GENERAL_THREAD_ID
         )
         router.message.outer_middleware(guard)
         router.callback_query.outer_middleware(guard)

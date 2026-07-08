@@ -662,6 +662,17 @@ extraction §6 names).
   operator) rather than the plan's `test_lab_board_feature.py` (a low-level bot-API test that does
   not run the intake flow): `test_eager_topic_race_file_before_anchor` proves a file dropped with
   the thread bound but header still None resolves `by_thread` and processes with no 404/crash.
+- **T10+T11 shipped together + a C9 guard change the plan under-specified.** Items 13+15
+  converge on ONE General topic (design §3), so the board-target/bootstrap (T10) and the
+  girl-less-question reroute (T11) landed as one consolidation. The plan's «== cfg.board_topic_id
+  → == 1» line MISSED that `TopicGroupGuard` DELETES every non-bot message on the board thread —
+  pointing it at thread 1 would delete general Q&A text too. Fixed per C9: the guard now PASSES an
+  allowed operator's TEXT on the General thread (→ dialog general-Q&A) while still deleting stray
+  FILES (cards only). `bootstrap_board` is wired into `board/setup()` via `_bootstrap_boards`
+  (rename General + post/pin the header, once per lab group, failure-isolated so it never breaks
+  startup). `GENERAL_THREAD_ID = 1` lives in `libs/topics/topic_service.py`. The eager-topic
+  behaviour change (§4.6) forced 4 scenario-test rewrites (already noted at T6); the board→General
+  move added an item-13 E2E (`test_board_lives_in_general`).
 - **T8 per-file received-ack suppression DESCOPED (owner-review flag).** The design §4.12 phrasing
   «ONE ack … then the per-file verdicts» implies suppressing each album member's own «📥 received»
   ack. Fully collapsing it needs surgery on the critical, heavily-tested intake reply lifecycle

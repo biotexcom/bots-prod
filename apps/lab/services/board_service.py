@@ -34,7 +34,7 @@ from apps.lab.models.enums import LabEventType, LabSendStatus
 from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.telegram.group_sender import GroupSender
-from libs.topics.topic_service import TopicService
+from libs.topics.topic_service import GENERAL_THREAD_ID, TopicService
 
 logger = structlog.get_logger(__name__)
 
@@ -77,7 +77,9 @@ class BoardService:
         if send_id is not None:
             thread_id = await self.open_topic(send_id, operator_id=0)
         else:
-            thread_id = await self._ensure_general_topic(cfg)
+            # item 15: girl-less questions land in the General «Анализы» thread (1),
+            # alongside the board — the separate «❓ Общие вопросы» topic is retired.
+            thread_id = GENERAL_THREAD_ID
         for file_id, kind in files:
             if kind == "photo":
                 await self._sender.send_photo(
@@ -104,21 +106,6 @@ class BoardService:
             message_id=msg.message_id,
         )
         return int(msg.message_id)
-
-    async def _ensure_general_topic(self, cfg: LabConfig) -> int:
-        if cfg.general_topic_id is not None:
-            return cfg.general_topic_id
-        thread_id = await self._topics.ensure_personal_topic(
-            group_id=cfg.group_id,
-            key=f"lab_general:{cfg.lab_id}",
-            name="❓ Общие вопросы",
-        )
-        if self._partners is not None:
-            # Persisted so a message in this thread reverse-resolves as
-            # "general" after a Redis flush (C3); the frozen registry keeps
-            # None until restart — the Redis key serves the same run.
-            await self._partners.set_general_topic_id(cfg.lab_id, thread_id)
-        return thread_id
 
     async def open_topic(self, send_id: int, *, operator_id: int) -> int:
         """Ensure the personal topic exists (create / rebuild) and return its id.

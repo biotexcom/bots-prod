@@ -144,27 +144,19 @@ async def test_ensure_personal_topic_race_lost_falls_back_to_create(
     assert await redis_client.get(svc._thread_key(GROUP_ID, "send:r2")) == str(got)
 
 
-async def test_bootstrap_board_hides_general_and_creates_board(
-    redis_client: FakeRedis, mock_bot: MockBot, monkeypatch: pytest.MonkeyPatch
+async def test_bootstrap_board_renames_general(
+    redis_client: FakeRedis, mock_bot: MockBot
 ) -> None:
+    # item 13: bootstrap RENAMES the built-in General topic to the board name and
+    # returns thread 1 — the board lives in General (no separate board topic).
+    from tests.mock_server.chat_state import GENERAL_THREAD_ID
+
     svc = TopicService(mock_bot.bot, redis_client)
-    order: list[str] = []
-    real_hide = mock_bot.bot.hide_general_forum_topic
-    real_create = mock_bot.bot.create_forum_topic
-
-    async def hide(*a: Any, **k: Any) -> Any:
-        order.append("hide")
-        return await real_hide(*a, **k)
-
-    async def create(*a: Any, **k: Any) -> Any:
-        order.append("create")
-        return await real_create(*a, **k)
-
-    monkeypatch.setattr(mock_bot.bot, "hide_general_forum_topic", hide)
-    monkeypatch.setattr(mock_bot.bot, "create_forum_topic", create)
     board = await svc.bootstrap_board(group_id=GROUP_ID, board_name="🧪 Analyses")
-    assert isinstance(board, int)
-    assert order == ["hide", "create"]  # hide General BEFORE creating the board
+
+    assert board == GENERAL_THREAD_ID
+    general = mock_bot.chat_state.get_forum_topic(GROUP_ID, GENERAL_THREAD_ID)
+    assert general is not None and general.name == "🧪 Analyses"
 
 
 async def test_arm_delete_timer_sets_marker_with_ttl(

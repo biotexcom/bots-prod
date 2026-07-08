@@ -189,13 +189,16 @@ async def test_dialog_key_is_negative_lab_id_in_general_topic(
     container: AsyncContainer,
     mocks: _Mocks,
 ) -> None:
+    # item 15: girl-less general Q&A now lives in the General thread (1).
+    from libs.topics.topic_service import GENERAL_THREAD_ID
+
     state = FSMContext(
         storage=MemoryStorage(),
         key=StorageKey(
-            bot_id=1, chat_id=GROUP_ID, user_id=9001, thread_id=GENERAL_TOPIC
+            bot_id=1, chat_id=GROUP_ID, user_id=9001, thread_id=GENERAL_THREAD_ID
         ),
     )
-    feed = await _run_text(container, state, _msg(thread_id=GENERAL_TOPIC))
+    feed = await _run_text(container, state, _msg(thread_id=GENERAL_THREAD_ID))
     assert feed.await_args is not None
     deps = feed.await_args.args[0]
     assert deps.dialog_key == -LAB_ID  # C4: unique per manager instance

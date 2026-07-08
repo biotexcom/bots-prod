@@ -110,12 +110,25 @@ async def test_allowed_user_in_personal_topic_passes_through() -> None:
     msg.delete.assert_not_awaited()
 
 
-async def test_allowed_user_in_board_topic_gets_use_buttons_hint() -> None:
-    # Board topic is bot-cards only → even an allowed member's text is deleted,
-    # but with the softer "use the buttons" hint, NOT "no access".
+async def test_allowed_text_on_board_thread_passes_to_dialog() -> None:
+    # item 13/15: the board/General thread also hosts girl-less general Q&A — an
+    # allowed operator's TEXT falls through to the handler (dialog), NOT deleted.
     guard = TopicGroupGuard(_allow(True), group_id=-100500, board_topic_id=2)
     msg = _message()
-    msg.message_thread_id = 2  # the board
+    msg.message_thread_id = 2  # the board/General thread
+    handler = AsyncMock(return_value="ok")
+    result = await guard(handler, msg, {})
+    assert result == "ok"
+    msg.delete.assert_not_awaited()
+
+
+async def test_file_on_board_thread_deleted_with_use_buttons_hint() -> None:
+    # A stray FILE on the board/General thread is rejected (cards only, C9) — with
+    # the softer "use the buttons" hint, NOT "no access".
+    guard = TopicGroupGuard(_allow(True), group_id=-100500, board_topic_id=2)
+    msg = _message(content_type="document")
+    msg.text = None  # a file (no text) — not general Q&A
+    msg.message_thread_id = 2
     handler = AsyncMock()
     await guard(handler, msg, {})
     msg.delete.assert_awaited()

@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING
 
+import structlog
 from aiogram import Router
 
 from apps.lab.config import LabConfig
@@ -19,9 +20,12 @@ from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from libs.middleware.feature.topic_group_guard import TopicGroupGuard
 from libs.models.enums import ManagerRole
 from libs.repositories.protocols import ManagerAuthChecker
+from libs.topics.topic_service import GENERAL_THREAD_ID
 
 if TYPE_CHECKING:
     from dishka import AsyncContainer
+
+logger = structlog.get_logger(__name__)
 
 
 async def setup(container: AsyncContainer) -> Router:
@@ -41,13 +45,48 @@ async def setup(container: AsyncContainer) -> Router:
 
     is_allowed = _make_is_allowed(container, registry)
     for cfg in registry.values():
+        # item 13: the board lives in General (thread 1); the guard rejects stray
+        # files there (cards only) while general Q&A text falls through to dialog.
         guard = TopicGroupGuard(
-            is_allowed, group_id=cfg.group_id, board_topic_id=cfg.board_topic_id
+            is_allowed, group_id=cfg.group_id, board_topic_id=GENERAL_THREAD_ID
         )
         router.message.outer_middleware(guard)
         router.callback_query.outer_middleware(guard)
 
+    await _bootstrap_boards(container, registry)
     return router
+
+
+async def _bootstrap_boards(
+    container: AsyncContainer, registry: dict[int, LabConfig]
+) -> None:
+    """Item 13: once per lab group at startup, rename General → the board name and
+    (re)post the pinned board header into thread 1. Idempotent (a rename is a no-op
+    when unchanged; a re-posted header each restart is benign for a low-restart
+    lab). A misconfigured group NEVER breaks startup — logged + skipped."""
+    from apps.lab.features.board.render import force_uz
+    from apps.lab.features.board.templates import BoardTemplates
+    from libs.telegram.group_sender import GroupSender
+    from libs.topics.topic_service import TopicService
+
+    topics = await container.get(TopicService)
+    sender = await container.get(GroupSender)
+    force_uz()
+    title = BoardTemplates.board_topic_title()
+    header = BoardTemplates.board_header()
+    for cfg in registry.values():
+        try:
+            await topics.bootstrap_board(group_id=cfg.group_id, board_name=title)
+            msg = await sender.send_message(
+                cfg.group_id,
+                message_thread_id=GENERAL_THREAD_ID,
+                text=header,
+                parse_mode="HTML",
+            )
+            await sender.pin_chat_message(cfg.group_id, msg.message_id)
+            logger.info("lab_board_bootstrapped", group_id=cfg.group_id)
+        except Exception:
+            logger.exception("lab_board_bootstrap_failed", group_id=cfg.group_id)
 
 
 def _make_is_allowed(

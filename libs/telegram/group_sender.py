@@ -334,6 +334,14 @@ class GroupSender:
             run=lambda: self._bot.hide_general_forum_topic(chat_id=chat_id),
         )
 
+    async def edit_general_forum_topic(self, chat_id: int, name: str) -> None:
+        # item 13: rename the built-in General topic to the board name («Анализы»).
+        await self._submit(
+            chat_id,
+            kind="topic",
+            run=lambda: self._bot.edit_general_forum_topic(chat_id=chat_id, name=name),
+        )
+
     async def stop(self) -> None:
         """Drain up to DRAIN_TIMEOUT_S, then cancel workers + leftover futures."""
         self._stopping = True

@@ -71,6 +71,28 @@ async def test_lifecycle_came(
     ]
 
 
+async def test_board_lives_in_general(
+    lab_e2e_bot: MockTelegramBot, test_pool: asyncpg.Pool
+) -> None:
+    # item 13: bootstrap renamed General to the board title; new girl cards post
+    # into thread 1 (General), not a separate board topic.
+    from apps.lab.features.board.render import force_uz
+    from apps.lab.features.board.templates import BoardTemplates
+    from libs.topics.topic_service import GENERAL_THREAD_ID
+
+    force_uz()
+    general = lab_e2e_bot.chat_state.get_forum_topic(GROUP_ID, GENERAL_THREAD_ID)
+    assert general is not None
+    assert general.name == BoardTemplates.board_topic_title()
+
+    await _create_send(lab_e2e_bot, LabProgram.SURROGATE)
+    board_card = lab_e2e_bot.chat_state.find_message_with_button(
+        lab_e2e_bot.chat_id, "✅ Keldi"
+    )
+    assert board_card is not None
+    assert board_card.message_thread_id == GENERAL_THREAD_ID
+
+
 async def test_no_show(lab_e2e_bot: MockTelegramBot, test_pool: asyncpg.Pool) -> None:
     sid = await _create_send(lab_e2e_bot, LabProgram.DONOR)
     await lab_e2e_bot.click_button_by_text("❌ Kelmadi")

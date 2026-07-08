@@ -73,6 +73,12 @@ class BoardTemplates:
         return _t(ru="🔴 Девушка ещё не пришла", uz="🔴 Qiz hali kelmadi")
 
     @staticmethod
+    def board_topic_title() -> str:
+        # item 13: the General topic is renamed to this (plain — Telegram titles
+        # have no HTML). Hard-UZ on screen.
+        return _t(ru="🧪 Анализы", uz="🧪 Tahlillar")
+
+    @staticmethod
     def board_header() -> str:
         return _t(
             ru=(

@@ -35,6 +35,11 @@ logger = structlog.get_logger(__name__)
 # "thread not found" substrings (telegram-features error matrix) → already-deleted.
 _THREAD_GONE = ("thread not found", "message thread not found", "THREAD_NOT_FOUND")
 
+# Telegram's built-in General forum topic is always message_thread_id 1. Item 13
+# renames it to the board name and hosts the board + girl-less general questions
+# there, so the lab's "is this the board thread" checks compare against this.
+GENERAL_THREAD_ID = 1
+
 # Race-loss poll: when the SET NX lock is lost, wait for the winner's cache write
 # (a create_forum_topic round-trip is ~hundreds of ms) before creating ourselves.
 # 5 × 0.2s = 1s, well within the default 10s lock TTL.
@@ -63,6 +68,10 @@ class GroupApi(Protocol):
     ) -> bool | None: ...
 
     async def hide_general_forum_topic(self, chat_id: int) -> bool | None: ...
+
+    async def edit_general_forum_topic(
+        self, chat_id: int, name: str
+    ) -> bool | None: ...
 
     async def send_message(
         self,
@@ -152,15 +161,18 @@ class TopicService:
         return f"topic:lock:{group_id}:{key}"
 
     async def bootstrap_board(self, *, group_id: int, board_name: str) -> int:
-        await self._bot.hide_general_forum_topic(chat_id=group_id)
-        topic = await self._bot.create_forum_topic(chat_id=group_id, name=board_name)
+        """Rename the built-in General topic to the board name (item 13) and return
+        its thread id (GENERAL_THREAD_ID). The board + the girl-less general
+        questions both live in this one main topic — reverses the old «hide General
+        + create a dedicated board topic» intent."""
+        await self._bot.edit_general_forum_topic(chat_id=group_id, name=board_name)
         logger.info(
             "topic_created",
             group_id=group_id,
             kind="board",
-            thread_id=topic.message_thread_id,
+            thread_id=GENERAL_THREAD_ID,
         )
-        return topic.message_thread_id
+        return GENERAL_THREAD_ID
 
     async def ensure_personal_topic(
         self,

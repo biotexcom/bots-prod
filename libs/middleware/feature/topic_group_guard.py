@@ -110,9 +110,14 @@ class TopicGroupGuard(BaseMiddleware):
         chat_id = msg.chat.id
         user_id = msg.from_user.id if msg.from_user else 0
         allowed = await self._is_allowed(chat_id, user_id)
-        # Board topic is bot-cards only → delete every text. (Personal-topic
+        # The board/General thread (item 13) holds bot cards AND the girl-less
+        # general Q&A. An allowed operator's TEXT falls through to the dialog
+        # router's general-question handling (item 15); a stray FILE is rejected
+        # (cards only, C9) and any non-operator message is denied. (Personal-topic
         # content is agent-classified elsewhere — not this guard's job.)
         if msg.message_thread_id == self._board_topic_id:
+            if allowed and msg.text is not None:
+                return await handler(msg, data)
             hint = (
                 TopicGroupTemplates.use_buttons()
                 if allowed

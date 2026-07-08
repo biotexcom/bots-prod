@@ -40,6 +40,7 @@ from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.send_service import SendService
 from libs.telegram.group_sender import GroupSender
 from libs.templates.topic_group import TopicGroupTemplates
+from libs.topics.topic_service import GENERAL_THREAD_ID
 
 logger = structlog.get_logger(__name__)
 
@@ -182,7 +183,9 @@ def create_board_router() -> Router:
             (c for c in registry.values() if c.group_id == message.chat.id), None
         )
         thread_id = message.message_thread_id
-        if cfg is None or thread_id is None or thread_id == cfg.board_topic_id:
+        # item 13: the board lives in General (thread 1) — files there are cards
+        # only; a girl-less text on it is general Q&A (dialog router owns that).
+        if cfg is None or thread_id is None or thread_id == GENERAL_THREAD_ID:
             return
         send = await repo.by_thread(thread_id)
         force_uz()

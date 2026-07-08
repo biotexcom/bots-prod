@@ -43,7 +43,7 @@ from libs.core.date_format import format_day_month
 from libs.core.timezone import business_today
 from libs.lab_link import CandidateLabSink, LabNotLoadedError
 from libs.telegram.group_sender import GroupSender
-from libs.topics.topic_service import TopicService
+from libs.topics.topic_service import GENERAL_THREAD_ID, TopicService
 
 if TYPE_CHECKING:
     from apps.lab.models.snapshot import LabSnapshot
@@ -142,7 +142,7 @@ class SendService:
             msg = await post_card_photo(
                 self._sender,
                 group_id=cfg.group_id,
-                thread_id=cfg.board_topic_id,
+                thread_id=GENERAL_THREAD_ID,  # item 13: the board lives in General
                 photo=passport_file_id,
                 send=send,
                 snapshot=snapshot,

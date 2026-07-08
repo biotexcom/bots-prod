@@ -78,7 +78,7 @@ async def test_create_send_posts_board_photo(
     repo.create_send.assert_awaited_once()
     kwargs = bot.send_photo.await_args.kwargs
     assert kwargs["chat_id"] == GROUP_ID
-    assert kwargs["message_thread_id"] == BOARD_TOPIC_ID
+    assert kwargs["message_thread_id"] == 1  # item 13: board posts to General
     assert kwargs["photo"] == "pX"
     repo.set_board_message_id.assert_awaited_once_with(5, 42)
 

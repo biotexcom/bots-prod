@@ -46,6 +46,7 @@ from libs.llm.mcp.registry import ToolContext
 from libs.models.enums import Surface
 from libs.telegram.delete_messages import delete_messages_chunked
 from libs.telegram.group_sender import GroupSender
+from libs.topics.topic_service import GENERAL_THREAD_ID
 
 if TYPE_CHECKING:
     from apps.lab.models.send import LabSend
@@ -81,10 +82,13 @@ def create_lab_dialog_router() -> Router:
         assert msg.bot is not None
         cfg = _cfg_for_chat(registry, msg.chat.id)
         thread_id = msg.message_thread_id
-        if cfg is None or thread_id is None or thread_id == cfg.board_topic_id:
+        if cfg is None or thread_id is None:
             return
         send: LabSend | None = None
-        if thread_id == cfg.general_topic_id:
+        if thread_id == GENERAL_THREAD_ID:
+            # item 15: girl-less general Q&A now lives in the General «Анализы»
+            # thread (1) alongside the board — the separate «❓ Общие вопросы»
+            # topic is retired. The guard passes operator TEXT here through.
             dialog_key = -cfg.lab_id  # C4: unique per manager instance
             place = "general questions"
         else:

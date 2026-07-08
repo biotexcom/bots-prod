@@ -84,9 +84,12 @@ async def test_deliver_sends_media_by_kind() -> None:
     assert bot.send_document.await_args.kwargs["document"] == "f-doc"
 
 
-async def test_deliver_general_creates_and_persists_topic() -> None:
+async def test_deliver_general_targets_general_thread() -> None:
+    # item 15: girl-less delivery lands in the General «Анализы» thread (1); the
+    # separate «❓ Общие вопросы» topic + its persist are retired.
+    from libs.topics.topic_service import GENERAL_THREAD_ID
+
     topics = AsyncMock(spec=TopicService)
-    topics.ensure_personal_topic.return_value = 777
     partners = AsyncMock(spec=LabPartnersRepository)
     svc, bot = _service(registry=_cfg(), topics=topics, partners=partners)
 
@@ -94,25 +97,7 @@ async def test_deliver_general_creates_and_persists_topic() -> None:
         lab_id=LAB_ID, send_id=None, text_uz="Umumiy savol", files=[]
     )
 
-    topics.ensure_personal_topic.assert_awaited_once_with(
-        group_id=GROUP_ID, key=f"lab_general:{LAB_ID}", name="❓ Общие вопросы"
-    )
-    partners.set_general_topic_id.assert_awaited_once_with(LAB_ID, 777)
-    assert msg_id == 901
-    assert bot.send_message.await_args.kwargs["message_thread_id"] == 777
-
-
-async def test_deliver_general_reuses_persisted_topic() -> None:
-    topics = AsyncMock(spec=TopicService)
-    partners = AsyncMock(spec=LabPartnersRepository)
-    svc, bot = _service(
-        registry=_cfg(general_topic_id=777), topics=topics, partners=partners
-    )
-
-    await svc.deliver_message(
-        lab_id=LAB_ID, send_id=None, text_uz="Yana savol", files=[]
-    )
-
-    topics.ensure_personal_topic.assert_not_awaited()
+    assert bot.send_message.await_args.kwargs["message_thread_id"] == GENERAL_THREAD_ID
+    topics.ensure_personal_topic.assert_not_awaited()  # no separate topic
     partners.set_general_topic_id.assert_not_awaited()
-    assert bot.send_message.await_args.kwargs["message_thread_id"] == 777
+    assert msg_id == 901
