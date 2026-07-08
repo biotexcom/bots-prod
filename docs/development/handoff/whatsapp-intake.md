@@ -7,9 +7,9 @@
 3. WA2 Plan → Execute (build обзвон part);
 4. WA-chat / WA3 / WA4 designs LATER, on built code + real lead data (full picture stays in
    WA1 design §7 roadmap — not lost).
-**Owner parallel track:** Meta/number setup runbook =
-`docs/development/plans/2026-07-02-whatsapp-meta-setup-owner-checklist.md` (start Business
-Verification NOW — longest lead time; blocks WA1 go-live, not WA1 coding).
+**Owner parallel track:** Meta/number setup runbook — DELETED from the tree (owner 2026-07-08),
+archive is `git log`: `git show 0ccdf97d:docs/development/plans/2026-07-02-whatsapp-meta-setup-owner-checklist.md`.
+Start Business Verification NOW — longest lead time; blocks WA1 go-live, not WA1 coding.
 Design: `docs/development/plans/2026-07-01-whatsapp-intake-design.md`
 Memory: `project_whatsapp_intake_redesign.md` (full decision log)
 
@@ -92,6 +92,6 @@ rule/skill issues.)
 ## NOT DONE / residual (mandatory)
 - Design only — Plan / Execute / Post-work NOT started; nothing built.
 - Go-LIVE (not coding) BLOCKED on the owner's Meta track: Business Verification + fresh number +
-  display-name + `source_id→program` populated (runbook `2026-07-02-whatsapp-meta-setup-owner-checklist.md`).
+  display-name + `source_id→program` populated (runbook deleted — `git show 0ccdf97d:docs/development/plans/2026-07-02-whatsapp-meta-setup-owner-checklist.md`).
 - Plan must still lock the «For Plan» list above (Meta Flows mechanics, webhook HMAC/wamid idempotency,
   extraction repoint keeping Telegram green, mig 018 shape, first-card-open marker, reminder scheduler).

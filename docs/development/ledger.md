@@ -12,3 +12,13 @@
 - [x] Step 9 (Write doc): DONE — `docs/development/plans/2026-07-08-tooling-dry-design.md` (§1–§7, numbered changes 1–12, part-5 diff texts §4.8).
 - [x] Step 10 (Self-review): DONE — design §6 (contradiction/duplication/scope/assumption pass; 2 concept sketches corrected on evidence and marked).
 - [x] Step 11 (Finish): DONE — owner-mandated adversarial refuter run INSTEAD of live owner review (session brief): fresh zero-context agent, blind authorship, evidence-mandatory → 6 findings, ALL fixed inline (§5.12); ledger written; hand-off `docs/development/handoff/tooling-dry.md` created (NEXT: Plan); backlog row synced; committed.
+
+---
+
+## Maintenance — orphan deletion (conveyor-1-fix-2b Post-work follow-up, 2026-07-08)
+
+Owner-ordered ("удали оба") after the fix-2b Post-work surfaced both files as backlog-orphans.
+Appended, not overwriting the tooling-dry ledger above — a separate, non-cycle maintenance commit.
+
+- [x] citation-sweep: `2026-07-02-whatsapp-meta-setup-owner-checklist.md` · `2026-06-25-medtrack-conduit-reuse-plan-archive.md` → grepped across `docs/ .claude/ ai/ apps/ libs/ tests/`. **3 live hits found and repointed** (they were NOT dangling orphans): `handoff/whatsapp-intake.md:11` + `:95` (the runbook a PENDING phase names as its go-live prerequisite) and `plans/2026-06-18-lab-system-unified-design.md:23` (cites the archive as its full engineering layout). All three now resolve via `git show 0ccdf97d:<path>`. Zero hits in `.claude/` or `ai/` → no owner-governed citation touched. Both files were git-tracked, so `git log` is a real archive.
+- [x] Same commit also repoints the THIRD stale `libs/logging_config.py` citation (`tests/mock_server/helpers.py:187`) found by a repo-wide grep after `78af6dc4`; the old path now has zero hits outside `.git/.venv/others`.
