@@ -38,6 +38,12 @@ exceptions keep bloating CLAUDE.md.
 - **CLAUDE.md keeps ONE categorical lock-line** («before editing ANYTHING beyond the phase's code
   deliverables — read `edit-rights` FIRST»); exceptions NEVER grow CLAUDE.md again — they live in
   the skill's numbered list with date + owner-quote.
+- **CLAUDE.md itself = the project's BRAIN — exception-ONLY forever (owner 2026-07-08).** The flip
+  does NOT apply to CLAUDE.md: it never becomes a 🟢 category. Any edit to it — including the
+  lock-line, project facts, budgets, workflow — happens ONLY as an explicit exception: I present
+  the exact diff + the reason (what is stale/broken, with evidence) → owner approves → apply in
+  its own commit. Target state keeps CLAUDE.md so thin (lock-line + pointers) that it should
+  almost never NEED editing — content churn lives in skills/rules, never here.
 - **Skill categories (draft A–H, to finalize at part ①):** A справочные-техно (global `python-*`,
   `telegram-features`… ~25) → 🟢 evidence+applied-sync · B манагер-скиллы → 🟢 (knowledge-sync
   already MANDATES) · C мозги LLM-поверхностей → 🟢 (phases already edit) · D механизменные
