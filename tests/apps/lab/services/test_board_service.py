@@ -7,6 +7,8 @@ import pytest
 from aiogram import Bot
 
 from apps.lab.config import LabConfig
+from apps.lab.features.board.intake_render import card_caption
+from apps.lab.features.board.render import force_uz
 from apps.lab.models.enums import LabProgram
 from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import build_initial_snapshot
@@ -68,12 +70,40 @@ async def test_first_open_posts_and_pins_passport(
     # the pinned anchor IS the unified card: photo + card caption + keyboard
     bot.send_photo.assert_awaited_once()
     assert bot.send_photo.call_args.kwargs["reply_markup"] is not None
-    assert "⬜" in bot.send_photo.call_args.kwargs["caption"]  # expanded panel
+    assert "⬜" not in bot.send_photo.call_args.kwargs["caption"]  # item 5: collapsed
     bot.pin_chat_message.assert_awaited_once()
     repo.set_header_message_id.assert_awaited_once_with(5, 70)
     repo.set_topic_thread.assert_awaited_once_with(
         5, 88, restored=False, created_by=111
     )
+
+
+async def test_open_topic_posts_collapsed_card(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # item 5: the pinned topic card opens with the analyses list HIDDEN; the
+    # [📋] toggle (unchanged) expands it on demand.
+    repo = AsyncMock(spec=LabRepository)
+    send = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=None
+    )
+    repo.get.return_value = send
+    snap = build_initial_snapshot(LabProgram.SURROGATE, "X")
+    repo.read_snapshot.return_value = snap
+    repo.manager_pseudonym.return_value = None
+    repo.has_event.return_value = False
+    bot = AsyncMock(spec=Bot)
+    bot.send_photo.return_value = MagicMock(message_id=70)
+    topics = AsyncMock(spec=TopicService)
+    topics.ensure_personal_topic.return_value = 88
+
+    svc = _service(registry, repo, bot, topics)
+    await svc.open_topic(5, operator_id=111)
+
+    force_uz()
+    caption = bot.send_photo.call_args.kwargs["caption"]
+    assert caption == card_caption(send, snap, expanded=False, manager=None)
+    assert "⬜" not in caption  # collapsed — no ⬜ panel until [📋]
 
 
 async def test_open_existing_live_topic_does_not_repost(
@@ -128,7 +158,9 @@ async def test_open_after_sweep_rebuilds_and_marks_restored(
 
     assert thread == 99
     bot.send_photo.assert_awaited_once()
-    assert "✅" in bot.send_photo.call_args.kwargs["caption"]  # current marks kept
+    # item 5: the rebuilt card opens collapsed — the restored marks live in the
+    # snapshot (restored=True below), not the caption, until [📋] expands.
+    assert "⬜" not in bot.send_photo.call_args.kwargs["caption"]
     bot.pin_chat_message.assert_awaited_once()
     repo.set_header_message_id.assert_awaited_once_with(5, 71)
     repo.set_topic_thread.assert_awaited_once_with(5, 99, restored=True, created_by=111)

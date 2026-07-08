@@ -148,7 +148,8 @@ class BoardService:
                 return thread_id
 
             # Create OR rebuild: the card rebuilds 1:1 from state (no separate
-            # passport-files replay — the card IS the one anchor message).
+            # passport-files replay — the card IS the one anchor message). Item 5:
+            # the pinned card opens COLLAPSED; the [📋] toggle expands the list.
             msg = await post_card_photo(
                 self._sender,
                 group_id=cfg.group_id,
@@ -157,7 +158,7 @@ class BoardService:
                 send=send,
                 snapshot=snapshot,
                 place="topic",
-                expanded=True,
+                expanded=False,
                 jump_url=None,
                 manager=manager,
             )
