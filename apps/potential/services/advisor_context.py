@@ -195,6 +195,11 @@ _EVENT_RENDERERS: dict[EventType, Callable[[CandidateEvent, dict[str, Any]], str
         f"identity answered: NOT the same person as contact "
         f"{p.get('other_contact_id', '?')}"
     ),
+    EventType.PROGRAM_SWITCHED: lambda ev, p: (
+        f"program switched: {p.get('prev_program') or 'not set'} → "
+        f"{p.get('program', '?')} (decided by {p.get('decided_by', 'manager')})"
+        f"{_q(p)}"
+    ),
 }
 
 

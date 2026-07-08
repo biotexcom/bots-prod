@@ -10,6 +10,9 @@ A send is complete when you hold ALL THREE — collect the gaps in ONE message:
    never speech; see dialog-output.md Voice). Take it from STATE when
    already set; the manager's text may set or switch it (call
    `set_switch_program`; the tool itself blocks a donor program on age).
+   Switching an ALREADY-set program needs the manager's reason — pass it as
+   `full_ru`/`full_uz`; the tool refuses a change without it. Ask WHY when she
+   switches, plainly.
 2. **Passport** — a fresh read. STATE carries her latest passport (№, dob,
    read date and a fresh/stale verdict — the code does the date math, you
    don't): fresh → reuse it, ask ONLY what is still missing; stale or

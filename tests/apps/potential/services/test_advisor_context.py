@@ -570,6 +570,24 @@ async def test_sent_to_lab_renders_english_with_quote() -> None:
     assert "analyses sent to lab (lab 2) for 2026-05-12 «сдаёт завтра»" in result
 
 
+async def test_program_switched_renders() -> None:
+    events = [
+        _event(
+            id_=1,
+            event_type=EventType.PROGRAM_SWITCHED,
+            payload={
+                "program": "surrogate_donor",
+                "prev_program": "surrogate",
+                "decided_by": "manager",
+            },
+            created_at=datetime(2026, 5, 2, tzinfo=UTC),
+        )
+    ]
+    builder = _builder_for(_card(events=events))
+    out = await builder.build_advisor_context(contact_id=1, telegram_id=7)
+    assert "program switched: surrogate → surrogate_donor (decided by manager)" in out
+
+
 async def test_identity_refuted_renders() -> None:
     events = [
         _event(

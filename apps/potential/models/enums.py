@@ -51,6 +51,9 @@ class EventType(StrEnum):
     # by reassign_service; carried so the event reader can coerce it (a roster
     # fold that includes a reassigned contact must not crash). Not a track action.
     CONTACT_REASSIGNED = "contact_reassigned"
+    # fix-3 §4.5F (5a): who switched the program and why — history, not fold
+    # input; the program COLUMN stays authoritative.
+    PROGRAM_SWITCHED = "program_switched"
 
 
 class TrackKind(StrEnum):

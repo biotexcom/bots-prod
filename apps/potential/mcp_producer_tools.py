@@ -21,7 +21,6 @@ import structlog
 from apps.potential.common.constants import (
     DONOR_AGE_MAX_INCLUSIVE,
     PASSPORT_FRESH_DAYS,
-    SURROGATE_AGE_MAX_INCLUSIVE,
 )
 from apps.potential.mcp_producer_messages import ProducerMsg
 from apps.potential.models.enums import EventType, TrackBStageKind
@@ -30,6 +29,7 @@ from apps.potential.repositories.passport_repo import DOC_TYPES, PassportReposit
 from apps.potential.repositories.protocols import EventReader, EventWriter
 from apps.potential.services.identity_search import IdentitySearchService
 from apps.potential.services.passport_service import PassportApplyService
+from apps.potential.services.program_age_block import compute_program_age_block
 from apps.potential.services.protocols import CardFetcher, ProgramTypeSetter
 from apps.potential.services.track_state.effective_program import is_donor_rejected
 from apps.potential.services.track_state.fold import compute_unseen_lab_msgs
@@ -43,7 +43,6 @@ from libs.llm.mcp.registry import (
     all_tools,
     register_tool,
 )
-from libs.models.age import age_from_dob
 from libs.models.enums import Surface
 from libs.repositories.protocols import ManagerAuthChecker
 
@@ -112,8 +111,21 @@ _PROGRAM_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
         "program": {"enum": _PROGRAMS},
-        "full_ru": {"type": "string"},
-        "full_uz": {"type": "string"},
+        "decided_by": {
+            "enum": ["manager", "doctor"],
+            "description": (
+                "who decided; omit = manager (the doctor brain of Конвейер-2 "
+                "sends doctor)"
+            ),
+        },
+        "full_ru": {
+            "type": "string",
+            "description": "the switch REASON — required when the program actually changes",
+        },
+        "full_uz": {
+            "type": "string",
+            "description": "the switch REASON — required when the program actually changes",
+        },
     },
     "required": ["program"],
 }
@@ -282,22 +294,34 @@ def _donor_rejected_blocked(events: object) -> str | None:
 
 
 def _age_blocked(dob: date | None, contact_age: int | None) -> str | None:
-    """§D-4.13: ANY program dispatch refuses past 40 — display-age equivalent
-    (passport DOB via age_from_dob first, else the stored anketa age)."""
-    age = age_from_dob(dob, today=business_today()) if dob is not None else contact_age
-    if age is not None and age > SURROGATE_AGE_MAX_INCLUSIVE:
-        return ProducerMsg.surrogate_age_blocked(age)
+    """D2: tool severity UNCHANGED — passport-first-else-anketa > 40 refuses
+    (the card's two-tier softening is render-only)."""
+    b = compute_program_age_block(
+        dob=dob,
+        anketa_age=contact_age,
+        effective_program=None,
+        donor_rejected=False,
+        today=business_today(),
+    )
+    if b.full_stop or b.soft_age_warning:
+        return ProducerMsg.surrogate_age_blocked(b.age)
     return None
 
 
 def _donor_age_blocked(dob: date | None, contact_age: int | None) -> str | None:
     """The AUTHORITATIVE donor gate (design §4.5): passport DOB when present,
     else the stored anketa age. Returns the refusal reason or None."""
-    age = age_from_dob(dob, today=business_today()) if dob is not None else contact_age
-    if age is None:
+    b = compute_program_age_block(
+        dob=dob,
+        anketa_age=contact_age,
+        effective_program=None,
+        donor_rejected=False,
+        today=business_today(),
+    )
+    if b.age is None:
         return ProducerMsg.DONOR_AGE_UNVERIFIABLE
-    if age > DONOR_AGE_MAX_INCLUSIVE:
-        return ProducerMsg.donor_age_exceeds(age, DONOR_AGE_MAX_INCLUSIVE)
+    if b.donor_blocked_by == "age":
+        return ProducerMsg.donor_age_exceeds(b.age, DONOR_AGE_MAX_INCLUSIVE)
     return None
 
 
@@ -449,11 +473,34 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
             # even if the brain forgot set_switch_program (the old picker wrote
             # it deterministically on every entry).
             setter = await req.get(ProgramTypeSetter)
-            await setter.set_program_type(
+            updated = await setter.set_program_type(
                 contact_id=contact_id,
                 telegram_id=ctx.telegram_id,
                 program_type=program,
             )
+            if updated:
+                try:
+                    await events.append(
+                        contact_id=contact_id,
+                        event_type=EventType.PROGRAM_SWITCHED,
+                        payload={
+                            "program": program,
+                            "prev_program": card.contact.program_type,
+                            "decided_by": "manager",
+                            "full_ru": str(args.get("full_ru", "") or ""),
+                            "full_uz": str(args.get("full_uz", "") or ""),
+                        },
+                        created_by=ctx.telegram_id,
+                    )
+                except Exception:
+                    # The send row + SENT_TO_LAB are committed — a history
+                    # event must not invite a duplicating retry (review [5]).
+                    logger.exception(
+                        "producer_tool_program_switched_write_failed",
+                        manager_id=ctx.telegram_id,
+                        contact_id=contact_id,
+                        send_id=send_id,
+                    )
     logger.info(
         "producer_tool_send_to_lab_completed",
         manager_id=ctx.telegram_id,
@@ -581,6 +628,12 @@ async def _run_set_switch_program(args: dict[str, Any], ctx: ToolContext) -> Too
         # Same advisory-schema gate as send_to_lab — an out-of-enum program
         # must never be PERSISTED by set_program_type.
         return _error(ProducerMsg.unknown_program(program, _PROGRAMS))
+    decided_by = str(args.get("decided_by") or "manager")
+    if decided_by not in ("manager", "doctor"):
+        return _error(ProducerMsg.DECIDED_BY_INVALID)
+    full_ru = str(args.get("full_ru", "") or "")
+    full_uz = str(args.get("full_uz", "") or "")
+    updated = False
     async with ctx.container() as req:
         passports = await req.get(PassportRepository)
         latest = await passports.latest_for_contact(contact_id)
@@ -596,17 +649,43 @@ async def _run_set_switch_program(args: dict[str, Any], ctx: ToolContext) -> Too
         )
         if block is not None:
             return _refuse(ctx, "set_switch_program", contact_id, block)
+        prev_program = card.contact.program_type
+        if (
+            prev_program is not None
+            and prev_program != program
+            and (not full_ru.strip() or not full_uz.strip())
+        ):
+            # §D-4.6 discipline: a program CHANGE is always reasoned, both
+            # languages; the first set needs none.
+            return _error(ProducerMsg.SWITCH_REASON_REQUIRED)
         setter = await req.get(ProgramTypeSetter)
-        await setter.set_program_type(
+        updated = await setter.set_program_type(
             contact_id=contact_id,
             telegram_id=ctx.telegram_id,
             program_type=program,
         )
+        if updated:
+            events = await req.get(EventWriter)
+            await events.append(
+                contact_id=contact_id,
+                event_type=EventType.PROGRAM_SWITCHED,
+                payload={
+                    "program": program,
+                    "prev_program": prev_program,
+                    "decided_by": decided_by,
+                    "full_ru": full_ru,
+                    "full_uz": full_uz,
+                },
+                created_by=ctx.telegram_id,
+            )
     logger.info(
         "producer_tool_set_switch_program_completed",
         manager_id=ctx.telegram_id,
         contact_id=contact_id,
         program=program,
+        decided_by=decided_by,
+        prev_program=prev_program,
+        updated=updated,
     )
     return _text(ProducerMsg.program_set(program))
 

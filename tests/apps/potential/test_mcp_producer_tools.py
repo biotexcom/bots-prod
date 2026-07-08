@@ -194,6 +194,15 @@ def _send_args(**over: Any) -> dict[str, Any]:
     return args
 
 
+def _sent_call(mocks: _Mocks) -> dict[str, Any]:
+    # fix-3 Task 14: send_to_lab now also appends a PROGRAM_SWITCHED event on an
+    # implicit switch, so `await_args` may be that event — pick the SENT_TO_LAB.
+    for c in mocks.events.append.await_args_list:
+        if c.kwargs["event_type"] == EventType.SENT_TO_LAB:
+            return c.kwargs
+    raise AssertionError("no SENT_TO_LAB append")
+
+
 async def test_send_to_lab_refuses_on_active_fold(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
@@ -244,7 +253,7 @@ async def test_send_to_lab_happy_path(
     assert kwargs["passport_file_id"] == "tg-passport-1"
     assert kwargs["passport_name"] == "KARIMOVA AZIZA"
     assert kwargs["appointment_date"] == date(2026, 7, 10)
-    ev = mocks.events.append.await_args.kwargs
+    ev = _sent_call(mocks)
     assert ev["event_type"] == EventType.SENT_TO_LAB
     assert ev["created_by"] == 777
     assert ev["payload"] == {
@@ -265,7 +274,7 @@ async def test_send_to_lab_retake_from_closed_fold(
 ) -> None:
     mocks.fetcher.fetch_card.return_value = _card(kind=TrackBStageKind.CLOSED_SUCCESS)
     await tools["send_to_lab"].run(_send_args(), _ctx(container))
-    assert mocks.events.append.await_args.kwargs["payload"]["is_retake"] is True
+    assert _sent_call(mocks)["payload"]["is_retake"] is True
 
 
 def _link_args(**over: Any) -> dict[str, Any]:
@@ -361,6 +370,84 @@ async def test_set_switch_program_sets(
     )
 
 
+async def test_switch_writes_program_switched_event(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.contact.program_type = "surrogate"
+    mocks.fetcher.fetch_card.return_value = card
+    await tools["set_switch_program"].run(
+        {"program": "surrogate_donor", "full_ru": "решила", "full_uz": "qaror"},
+        _ctx(container),
+    )
+    kwargs = mocks.events.append.await_args.kwargs
+    assert kwargs["event_type"] == EventType.PROGRAM_SWITCHED
+    assert kwargs["payload"] == {
+        "program": "surrogate_donor",
+        "prev_program": "surrogate",
+        "decided_by": "manager",
+        "full_ru": "решила",
+        "full_uz": "qaror",
+    }
+
+
+async def test_switch_change_requires_reason(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.contact.program_type = "surrogate"
+    mocks.fetcher.fetch_card.return_value = card
+    out = await tools["set_switch_program"].run(
+        {"program": "surrogate_donor"}, _ctx(container)
+    )
+    assert out.get("is_error") is True
+    mocks.setter.set_program_type.assert_not_awaited()
+
+
+async def test_first_set_needs_no_reason_and_writes_event(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    await tools["set_switch_program"].run({"program": "surrogate"}, _ctx(container))
+    payload = mocks.events.append.await_args.kwargs["payload"]
+    assert payload["prev_program"] is None
+
+
+async def test_noop_switch_writes_no_event(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.setter.set_program_type.return_value = False  # column already matched
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.contact.program_type = "surrogate"
+    mocks.fetcher.fetch_card.return_value = card
+    await tools["set_switch_program"].run({"program": "surrogate"}, _ctx(container))
+    mocks.events.append.assert_not_awaited()
+
+
+async def test_send_to_lab_implicit_switch_writes_event(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.contact.program_type = None
+    mocks.fetcher.fetch_card.return_value = card
+    await tools["send_to_lab"].run(_send_args(), _ctx(container))
+    switched = [
+        c
+        for c in mocks.events.append.await_args_list
+        if c.kwargs["event_type"] == EventType.PROGRAM_SWITCHED
+    ]
+    assert len(switched) == 1
+    assert switched[0].kwargs["payload"]["decided_by"] == "manager"
+
+
+async def test_switch_invalid_decided_by_refuses(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    out = await tools["set_switch_program"].run(
+        {"program": "surrogate", "decided_by": "alien"}, _ctx(container)
+    )
+    assert out.get("is_error") is True
+
+
 async def test_search_identity_returns_candidates(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
@@ -430,7 +517,7 @@ async def test_send_to_lab_resolves_latest_passport(
     out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
     assert "sent" in out["content"][0]["text"]
     mocks.passports.latest_for_contact.assert_awaited_once_with(101)
-    payload = mocks.events.append.await_args.kwargs["payload"]
+    payload = _sent_call(mocks)["payload"]
     assert payload["passport_id"] == 44  # the RESOLVED row id
 
 
