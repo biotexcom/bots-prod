@@ -25,8 +25,8 @@ async def _insert_partner(
     lab_id: int = await pool.fetchval(
         """
         INSERT INTO call_bot.lab_partners
-            (name, address, language, group_id, board_topic_id, is_active)
-        VALUES ($1, 'Ташкент, ул. Лаборатории 1', 'uz', -100500, 77, $2)
+            (name, address, language, group_id, is_active)
+        VALUES ($1, 'Ташкент, ул. Лаборатории 1', 'uz', -100500, $2)
         RETURNING id
         """,
         name,
