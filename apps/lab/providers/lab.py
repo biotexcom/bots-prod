@@ -63,15 +63,19 @@ class LabProvider(Provider):
         registry: dict[int, LabConfig],
         topic_service: TopicService,
         sink: CandidateLabSink,
+        board_service: BoardService,
     ) -> SendService:
         # The sink port is resolvable at REQUEST scope because LabSinkProvider
-        # registers it at APP scope (Task 6, Gemini F1 note).
+        # registers it at APP scope (Task 6, Gemini F1 note). board_service backs the
+        # item-6 eager topic (create_send → post_topic_anchor); no cycle since
+        # BoardService never depends on SendService.
         return SendService(
             repo=repo,
             sender=sender,
             registry=registry,
             topic_service=topic_service,
             sink=sink,
+            board=board_service,
         )
 
     @provide(scope=Scope.REQUEST)

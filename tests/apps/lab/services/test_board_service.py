@@ -169,8 +169,9 @@ async def test_open_after_sweep_rebuilds_and_marks_restored(
 async def test_post_topic_anchor_pins_and_persists(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
-    # item 6a: the extracted anchor posts the pinned card + persists the header id
-    # and binds the thread — the reusable tail shared by open_topic and eager create.
+    # item 6a: the extracted anchor posts the pinned card + persists the header id —
+    # the reusable tail shared by open_topic and eager create. The caller owns the
+    # set_topic_thread bind (so topic_created fires once), so the anchor never binds.
     repo = AsyncMock(spec=LabRepository)
     send = make_lab_send(send_id=5, lab_id=LAB_ID, status="arrived")
     snap = build_initial_snapshot(LabProgram.SURROGATE, "X")
@@ -179,14 +180,12 @@ async def test_post_topic_anchor_pins_and_persists(
     svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
     cfg = registry[LAB_ID]
 
-    await svc._post_topic_anchor(
-        send, cfg, 88, snap, None, restored=True, created_by=9
-    )
+    await svc.post_topic_anchor(send, cfg, 88, snap, None, restored=True)
 
     bot.send_photo.assert_awaited_once()
     bot.pin_chat_message.assert_awaited_once()
     repo.set_header_message_id.assert_awaited_once_with(5, 70)
-    repo.set_topic_thread.assert_awaited_once_with(5, 88, restored=True, created_by=9)
+    repo.set_topic_thread.assert_not_awaited()  # the caller owns the bind
 
 
 def test_jump_link(registry: dict[int, LabConfig]) -> None:

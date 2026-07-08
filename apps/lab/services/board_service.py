@@ -155,14 +155,15 @@ class BoardService:
                 )
                 return thread_id
 
-            await self._post_topic_anchor(
-                send,
-                cfg,
-                thread_id,
-                snapshot,
-                manager,
-                restored=prior,
-                created_by=operator_id,
+            await self.post_topic_anchor(
+                send, cfg, thread_id, snapshot, manager, restored=prior
+            )
+            # Bind the thread AFTER the anchor (open_topic's original order). The
+            # eager path binds it BEFORE its f&f anchor (early, so a file dropped
+            # before the anchor lands is found by_thread) — the anchor itself never
+            # binds, so topic_created is emitted exactly once per path.
+            await self._repo.set_topic_thread(
+                send_id, thread_id, restored=prior, created_by=operator_id
             )
             logger.info(
                 "lab_topic_opened_completed",
@@ -171,7 +172,7 @@ class BoardService:
             )
             return thread_id
 
-    async def _post_topic_anchor(
+    async def post_topic_anchor(
         self,
         send: LabSend,
         cfg: LabConfig,
@@ -180,14 +181,13 @@ class BoardService:
         manager: str | None,
         *,
         restored: bool,
-        created_by: int,
     ) -> None:
-        """Post the pinned passport card into the (already-created) personal topic,
-        persist it as the header anchor, and bind the thread. Shared by open_topic
-        (lazy create/rebuild) and the eager create_send path (item 6). The card
-        rebuilds 1:1 from state and opens COLLAPSED (item 5); the [📋] toggle expands.
-        The caller has already read `snapshot`/`manager` — passed in to avoid a
-        redundant fetch."""
+        """Post the pinned passport card into the (already-created) personal topic
+        and persist it as the header anchor. Shared by open_topic (lazy
+        create/rebuild) and the eager create_send path (item 6). The card rebuilds
+        1:1 from state and opens COLLAPSED (item 5); the [📋] toggle expands. The
+        caller has already read `snapshot`/`manager` (passed in to avoid a redundant
+        fetch) and owns the `set_topic_thread` bind (so topic_created fires once)."""
         msg = await post_card_photo(
             self._sender,
             group_id=cfg.group_id,
@@ -204,9 +204,6 @@ class BoardService:
             cfg.group_id, msg.message_id, disable_notification=True
         )
         await self._repo.set_header_message_id(send.id, msg.message_id)
-        await self._repo.set_topic_thread(
-            send.id, thread_id, restored=restored, created_by=created_by
-        )
         logger.info(
             "lab_topic_card_pinned",
             send_id=send.id,

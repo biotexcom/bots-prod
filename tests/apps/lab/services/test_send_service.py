@@ -9,7 +9,11 @@ import asyncpg
 import pytest
 import structlog
 from aiogram import Bot
-from aiogram.exceptions import TelegramNotFound, TelegramRetryAfter
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramNotFound,
+    TelegramRetryAfter,
+)
 
 from apps.lab.config import LabConfig
 from apps.lab.features.board.render import force_uz, topic_title
@@ -18,7 +22,8 @@ from apps.lab.models.enums import LabProgram
 from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
-from apps.lab.services.send_service import SendService
+from apps.lab.services.board_service import BoardService
+from apps.lab.services.send_service import SendService, drain_pending_anchor_tasks
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
 from tests.apps.lab.services.conftest import _instant
@@ -101,6 +106,84 @@ async def test_board_card_post_rides_the_sender(
     assert sid == 5
     assert bot.send_photo.await_count == 2
     repo.set_board_message_id.assert_awaited_once_with(5, 77)
+
+
+async def test_create_send_eager_topic_greens_button(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # item 6: create_send eagerly makes the personal topic and greens the board 📂
+    # immediately; the heavy passport-card body is deferred to a f&f anchor.
+    repo = AsyncMock(spec=LabRepository)
+    repo.create_send.return_value = 5
+    repo.get.return_value = make_lab_send(send_id=5, lab_id=LAB_ID, status="announced")
+    repo.manager_pseudonym.return_value = None
+    bot = AsyncMock(spec=Bot)
+    bot.send_photo.return_value = MagicMock(message_id=42)
+    topics = AsyncMock(spec=TopicService)
+    topics.ensure_personal_topic.return_value = 77
+    board = AsyncMock(spec=BoardService)
+
+    svc = SendService(
+        repo=repo,
+        sender=GroupSender(bot, sleeper=_instant),
+        registry=registry,
+        topic_service=topics,
+        board=board,
+    )
+    sid = await svc.create_send(
+        lab_id=LAB_ID, program=LabProgram.SURROGATE, passport_file_id="pX"
+    )
+    await drain_pending_anchor_tasks()
+
+    assert sid == 5
+    repo.set_topic_thread.assert_awaited_once_with(5, 77, restored=False, created_by=0)
+    board.post_topic_anchor.assert_awaited_once()  # heavy body deferred
+    # the board 📂 greened: a URL Mavzu button now sits on the ANNOUNCED card
+    kb = bot.edit_message_reply_markup.await_args.kwargs["reply_markup"]
+    flat = [b for row in kb.inline_keyboard for b in row]
+    assert any(b.url is not None and b.style == "success" for b in flat)
+
+
+async def test_create_send_eager_failure_falls_back(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # item 6: an eager createForumTopic failure NEVER fails the send — the card
+    # keeps its lazy 🔵 callback Mavzu (first 📂 press rebuilds via open_topic).
+    repo = AsyncMock(spec=LabRepository)
+    repo.create_send.return_value = 5
+    repo.get.return_value = make_lab_send(send_id=5, lab_id=LAB_ID, status="announced")
+    repo.manager_pseudonym.return_value = None
+    bot = AsyncMock(spec=Bot)
+    bot.send_photo.return_value = MagicMock(message_id=42)
+    topics = AsyncMock(spec=TopicService)
+    topics.ensure_personal_topic.side_effect = TelegramBadRequest(
+        method=MagicMock(), message="not enough rights to manage topics"
+    )
+    board = AsyncMock(spec=BoardService)
+
+    svc = SendService(
+        repo=repo,
+        sender=GroupSender(bot, sleeper=_instant),
+        registry=registry,
+        topic_service=topics,
+        board=board,
+    )
+    with structlog.testing.capture_logs() as logs:
+        sid = await svc.create_send(
+            lab_id=LAB_ID, program=LabProgram.SURROGATE, passport_file_id="pX"
+        )
+    await drain_pending_anchor_tasks()
+
+    assert sid == 5
+    assert any(e["event"] == "lab_topic_eager_failed" for e in logs)
+    board.post_topic_anchor.assert_not_awaited()  # anchor never launched
+    bot.edit_message_reply_markup.assert_not_awaited()  # no green repaint
+    # the initial board card carries the blue callback Mavzu (rebuild-on-press)
+    force_uz()
+    kb = bot.send_photo.await_args.kwargs["reply_markup"]
+    flat = [b for row in kb.inline_keyboard for b in row]
+    mavzu = next(b for b in flat if b.text == BoardTemplates.topic())
+    assert mavzu.url is None and mavzu.callback_data is not None
 
 
 async def test_create_send_logs_started_and_completed(

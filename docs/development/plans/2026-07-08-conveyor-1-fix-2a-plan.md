@@ -637,6 +637,32 @@ Draft the deltas now; finalize at Execute (per process knowledge-sync gate).
 No orphan requirement; no orphan task (T1 = the merge foundation §6 self-review names; T5 = the
 extraction §6 names).
 
+## Execute divergences (recorded per dev-execute §5)
+
+- **T5/T6 `_post_topic_anchor` → public `post_topic_anchor`.** The anchor is reused
+  cross-service (open_topic in BoardService + eager create_send in SendService), so it is a
+  public `BoardService.post_topic_anchor` (not a private `_`-method reached across classes).
+  Signature also takes `snapshot`+`manager` (callers already hold them) to avoid a redundant
+  re-read — open_topic stays a single-read extraction.
+- **T6 double-`topic_created` fix (design flaw in the plan).** The plan had create_send call
+  `set_topic_thread` AND launch `post_topic_anchor`, which ALSO called `set_topic_thread` →
+  TWO `topic_created` events per send. Fixed by moving `set_topic_thread` OUT of the anchor into
+  the callers: open_topic binds AFTER the anchor (its original order); the eager path binds
+  BEFORE its f&f anchor (early, so a file dropped before the anchor lands is found `by_thread`).
+  Each path emits `topic_created` exactly once.
+- **T6 SendService gains an optional `board` dep** (REQUEST-scope, no cycle — BoardService never
+  depends on SendService); wired in `LabProvider.send_service`. The green board repaint is an
+  inline `edit_message_reply_markup` (markup-only, plan-allowed) — deterministic, no re-fetch.
+- **T6 eager topic is a real behaviour change** (design §4.6): every create_send now emits
+  `topic_created` at send time and greens the ANNOUNCED card's 📂 (Mavzu added to the ANNOUNCED
+  keyboard). Four scenario tests in `tests/apps/lab/scenarios/test_lab_board_e2e.py` that assumed
+  lazy-on-press topic creation were updated to this reality (event order, 4-button card, rebuild
+  after a simulated sweep). This E2E blast radius was under-scoped by the plan.
+- **T6 race E2E placed in `tests/apps/lab/e2e/test_intake_flow.py`** (real intake, mocked
+  operator) rather than the plan's `test_lab_board_feature.py` (a low-level bot-API test that does
+  not run the intake flow): `test_eager_topic_race_file_before_anchor` proves a file dropped with
+  the thread bound but header still None resolves `by_thread` and processes with no 404/crash.
+
 ## Self-verify (gate — Plan)
 
 - [x] CONSISTENCY: PASS — every design §4.x + §5 risk maps to a task (coverage map); terms match the

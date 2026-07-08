@@ -195,6 +195,32 @@ async def test_happy_path_slots_and_edits_reply(
     assert any("🟢" in t for t in edits)  # accepted status line shown
 
 
+async def test_eager_topic_race_file_before_anchor(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    # item 6 / design §5 risk 3: a file dropped into the EAGER topic BEFORE the
+    # deferred anchor sets header_message_id. The thread was bound early, so intake
+    # resolves the send by_thread; _sync_card tolerates the missing header (no 404,
+    # no crash) and the verdict still posts.
+    svc, repo, _bot, _op, send_id = await _harness(db_pool, "accept")
+    # the eager mid-flight state: thread bound (in _harness) but no anchor card yet
+    snap = await repo.read_snapshot(send_id)
+    assert snap.header_message_id is None
+    found = await repo.by_thread(THREAD_ID)  # resolved purely from the bound thread
+    assert found is not None and found.id == send_id
+
+    await svc.intake_file(  # must not raise despite the missing header
+        send_id=send_id,
+        file_id="f1",
+        file_kind="photo",
+        group_id=GROUP_ID,
+        thread_id=THREAD_ID,
+        operator_id=9,
+    )
+    snap = await repo.read_snapshot(send_id)
+    assert any(s.filled and s.file_id == "f1" for s in snap.slots)  # verdict posted
+
+
 async def test_foreign_name_rejected(db_pool: asyncpg.Pool, cleanup_lab: None) -> None:
     svc, repo, _bot, _op, send_id = await _harness(db_pool, "foreign")
     await svc.intake_file(

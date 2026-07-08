@@ -119,6 +119,11 @@ async def _drain_all_renders() -> None:
 
     await drain_pending_streams()
 
+    # apps/lab/ eager-topic anchor f&f tasks (item 6, fix-2a T6).
+    from apps.lab.services.send_service import drain_pending_anchor_tasks
+
+    await drain_pending_anchor_tasks()
+
 
 logger = logging.getLogger("mock_server.client")
 

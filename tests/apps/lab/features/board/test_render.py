@@ -68,16 +68,36 @@ def test_confirm_no_show_row_commits_via_nsh_ok(
     assert "nsh_ok" in acts and "arr_ok" not in acts
 
 
-def test_announced_card_keyboard_three_blue_buttons(
+def test_announced_card_keyboard_blue_buttons_and_mavzu(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
+    # item 6: ANNOUNCED now carries list + Mavzu (blue callback, no topic yet) +
+    # came/not_came — four blue buttons.
     send = make_lab_send(program=LabProgram.DONOR, status="announced")
     kb = card_keyboard(
         send, place="board", expanded=False, collected=False, jump_url=None
     )
     flat = [b for row in kb.inline_keyboard for b in row]
-    assert len(flat) == 3
+    assert len(flat) == 4
     assert all(b.style == "primary" for b in flat if b.callback_data)
+    assert any(b.text == BoardTemplates.topic() for b in flat)  # Mavzu present
+
+
+def test_announced_card_keyboard_greens_mavzu_with_jump_url(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    # item 6: once the eager topic is live, the ANNOUNCED card's Mavzu is a 🟢 URL.
+    send = make_lab_send(status="announced")
+    kb = card_keyboard(
+        send,
+        place="board",
+        expanded=False,
+        collected=False,
+        jump_url="https://t.me/c/1/2",
+    )
+    mavzu = kb.inline_keyboard[0][1]
+    assert mavzu.url == "https://t.me/c/1/2" and mavzu.style == "success"
+    assert mavzu.callback_data is None
 
 
 def test_list_button_label_and_action_flip_with_panel_state(

@@ -14,7 +14,7 @@ import pytest
 from apps.lab.models.enums import LabProgram
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
-from apps.lab.services.send_service import SendService
+from apps.lab.services.send_service import SendService, drain_pending_anchor_tasks
 from libs.topics.topic_service import TopicService
 from tests.apps.lab.scenarios.conftest import GROUP_ID
 from tests.mock_server import MockTelegramBot
@@ -29,9 +29,13 @@ async def _create_send(bot: MockTelegramBot, program: LabProgram) -> int:
     container = bot._lab_container  # type: ignore[attr-defined]
     async with container() as rc:
         svc: SendService = await rc.get(SendService)
-        return await svc.create_send(
+        sid = await svc.create_send(
             lab_id=7, program=program, passport_file_id="passport-file"
         )
+    # item 6: create_send launches a f&f anchor that posts the pinned topic card —
+    # drain it so the personal topic + its card exist deterministically.
+    await drain_pending_anchor_tasks()
+    return sid
 
 
 async def _event_types(pool: asyncpg.Pool, send_id: int) -> list[str]:
@@ -46,17 +50,25 @@ async def test_lifecycle_came(
     lab_e2e_bot: MockTelegramBot, test_pool: asyncpg.Pool
 ) -> None:
     sid = await _create_send(lab_e2e_bot, LabProgram.SURROGATE)
-    card = lab_e2e_bot.get_last_bot_message()
-    assert card is not None and card.reply_markup is not None
-    flat = [b for row in card.reply_markup["inline_keyboard"] for b in row]
-    assert len(flat) == 3  # 📋 + ✅ + ❌
+    # the ANNOUNCED board card now carries 📋 + 📂 Mavzu (eager, item 6) + ✅ + ❌.
+    board_card = lab_e2e_bot.chat_state.find_message_with_button(
+        lab_e2e_bot.chat_id, "✅ Keldi"
+    )
+    assert board_card is not None and board_card.reply_markup is not None
+    flat = [b for row in board_card.reply_markup["inline_keyboard"] for b in row]
+    assert len(flat) == 4  # 📋 + 📂 + ✅ + ❌
 
     await lab_e2e_bot.click_button_by_text("✅ Keldi")  # confirm row
     await lab_e2e_bot.click_button_by_text("✅ Ha, keldi")  # commit
 
     send = await LabRepository(test_pool).get(sid)
     assert send is not None and send.status == "arrived"
-    assert await _event_types(test_pool, sid) == ["announced", "came"]
+    # eager topic emits topic_created at send time (design §4.6), before came.
+    assert await _event_types(test_pool, sid) == [
+        "announced",
+        "topic_created",
+        "came",
+    ]
 
 
 async def test_no_show(lab_e2e_bot: MockTelegramBot, test_pool: asyncpg.Pool) -> None:
@@ -76,8 +88,8 @@ async def test_topic_create_then_rebuild(
     await lab_e2e_bot.click_button_by_text("✅ Keldi")
     await lab_e2e_bot.click_button_by_text("✅ Ha, keldi")
 
-    # first 📂 → create the personal topic (passport posted + pinned)
-    await lab_e2e_bot.click_button_by_text("📂 Mavzu")
+    # item 6: the personal topic was created EAGERLY at send time (no press needed);
+    # the board 📂 is already a live green jump-link.
     assert "topic_created" in await _event_types(test_pool, sid)
 
     # simulate a sweep: delete the topic + NULL the DB thread + clear the cache
@@ -162,8 +174,15 @@ async def test_program_variants_list(
 
     assert len(panel_items(program)) == expected
     await _create_send(lab_e2e_bot, program)
-    await lab_e2e_bot.click_button_by_text("📋 Ro'yxat")
-    card = lab_e2e_bot.get_last_bot_message()
-    assert card is not None
+    # Two cards now carry 📋 (board + eager topic pinned card). Toggle the BOARD
+    # card specifically (the one with ✅ Keldi) and re-read it by id.
+    board_card = lab_e2e_bot.chat_state.find_message_with_button(
+        lab_e2e_bot.chat_id, "✅ Keldi"
+    )
+    assert board_card is not None
+    list_cb = board_card.get_button_callback_data("📋 Ro'yxat")
+    assert list_cb is not None
+    await lab_e2e_bot.click_button(list_cb, board_card.message_id)
+    card = lab_e2e_bot.get_message(board_card.message_id)
     # the toggled caption now carries the checklist
-    assert card.text is not None and "⬜" in card.text
+    assert card is not None and card.text is not None and "⬜" in card.text

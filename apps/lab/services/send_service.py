@@ -8,8 +8,11 @@ of truth; this service keeps the Telegram board card in sync with it.
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 from collections.abc import Awaitable
 from datetime import date
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import structlog
@@ -17,12 +20,15 @@ from aiogram.exceptions import (
     TelegramBadRequest,
     TelegramForbiddenError,
     TelegramNotFound,
+    TelegramRetryAfter,
 )
 from structlog.contextvars import bound_contextvars
 
 from apps.lab.config import LabConfig
 from apps.lab.features.board.card_ops import edit_card_caption, post_card_photo
 from apps.lab.features.board.render import (
+    PROGRAM_TOPIC_ICON,
+    card_keyboard,
     force_uz,
     jump_link,
     program_emoji,
@@ -39,11 +45,35 @@ from libs.lab_link import CandidateLabSink, LabNotLoadedError
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
 
+if TYPE_CHECKING:
+    from apps.lab.models.snapshot import LabSnapshot
+    from apps.lab.services.board_service import BoardService
+
 logger = structlog.get_logger(__name__)
+
+# Strong-ref set so the eager-topic anchor f&f tasks aren't GC'd mid-flight
+# (async-python-patterns); the done-callback discards + surfaces any escaped fault.
+_ANCHOR_TASKS: set[asyncio.Task[None]] = set()
+
+
+def _log_anchor_task(task: asyncio.Task[None]) -> None:
+    if task.cancelled():
+        return
+    exc = task.exception()
+    if exc is not None:
+        # post_topic_anchor's card edits swallow benign _EDIT_ERRORS; anything
+        # reaching here is an unexpected fault that must hit the error topic.
+        logger.error("lab_topic_anchor_task_failed", error=str(exc), exc_info=exc)
+
+
+async def drain_pending_anchor_tasks() -> None:
+    """Await the eager-topic anchor f&f tasks (E2E teardown — testing.md §21)."""
+    if _ANCHOR_TASKS:
+        await asyncio.gather(*_ANCHOR_TASKS, return_exceptions=True)
 
 
 class SendService:
-    __slots__ = ("_registry", "_repo", "_sender", "_sink", "_topics")
+    __slots__ = ("_board", "_registry", "_repo", "_sender", "_sink", "_topics")
 
     def __init__(
         self,
@@ -53,12 +83,16 @@ class SendService:
         registry: dict[int, LabConfig],
         topic_service: TopicService,
         sink: CandidateLabSink | None = None,
+        board: BoardService | None = None,
     ) -> None:
         self._repo = repo
         self._sender = sender
         self._registry = registry
         self._topics = topic_service
         self._sink = sink
+        # item 6: the eager topic reuses BoardService.post_topic_anchor. Optional so
+        # unit tests that never exercise the eager path stay light (None → lazy only).
+        self._board = board
 
     async def _report_milestone(self, send_id: int, call: Awaitable[None]) -> None:
         """Await one sink call AFTER the lab's own transaction committed
@@ -118,8 +152,77 @@ class SendService:
                 manager=manager,
             )
             await self._repo.set_board_message_id(send_id, msg.message_id)
+            await self._maybe_eager_topic(
+                send, cfg, snapshot, manager, board_message_id=msg.message_id
+            )
             logger.info("lab_send_created_completed", send_id=send_id)
             return send_id
+
+    async def _maybe_eager_topic(
+        self,
+        send: LabSend,
+        cfg: LabConfig,
+        snapshot: LabSnapshot,
+        manager: str | None,
+        *,
+        board_message_id: int,
+    ) -> None:
+        """Item 6: eagerly create the personal topic on the fast path so the board
+        card's 📂 greens the instant the girl is sent; the heavy passport-card body
+        (pin + header) is deferred to a supervised f&f anchor. Any Telegram failure
+        degrades to the lazy 🔵 button — the send NEVER fails on eager-create."""
+        if self._board is None:
+            return
+        try:
+            thread_id = await self._topics.ensure_personal_topic(
+                group_id=cfg.group_id,
+                key=f"send:{send.id}",
+                name=topic_title(
+                    send,
+                    passport_name=snapshot.passport_name,
+                    manager=manager,
+                    collected=snapshot.collected,
+                ),
+                icon_custom_emoji_id=PROGRAM_TOPIC_ICON[send.program],
+            )
+            await self._repo.set_topic_thread(
+                send.id, thread_id, restored=False, created_by=0
+            )
+        except (TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter) as exc:
+            # RetryAfter is normally absorbed by GroupSender's worker; catching it
+            # here is defensive (e.g. the bot lost can_manage_topics).
+            logger.warning("lab_topic_eager_failed", send_id=send.id, error=exc.message)
+            return
+        logger.info("lab_topic_eager_created", send_id=send.id, thread_id=thread_id)
+        # Defer the heavy anchor body (pinned card + pin + header id). The thread is
+        # already bound above (early) — the anchor never re-binds, so topic_created
+        # fired exactly once.
+        task = asyncio.create_task(
+            self._board.post_topic_anchor(
+                send, cfg, thread_id, snapshot, manager, restored=False
+            )
+        )
+        _ANCHOR_TASKS.add(task)
+        task.add_done_callback(_ANCHOR_TASKS.discard)
+        task.add_done_callback(_log_anchor_task)
+        # Green the board 📂 now (the topic EXISTS) — best-effort; a repaint miss
+        # self-heals when the operator presses (on_topic repaints on open).
+        force_uz()
+        jump_url = jump_link(cfg.group_id, thread_id)
+        with contextlib.suppress(
+            TelegramBadRequest, TelegramNotFound, TelegramForbiddenError
+        ):
+            await self._sender.edit_message_reply_markup(
+                cfg.group_id,
+                board_message_id,
+                card_keyboard(
+                    send,
+                    place="board",
+                    expanded=False,
+                    collected=snapshot.collected,
+                    jump_url=jump_url,
+                ),
+            )
 
     async def mark_came(self, send_id: int, *, operator_id: int) -> None:
         logger.info("lab_came_started", send_id=send_id)
