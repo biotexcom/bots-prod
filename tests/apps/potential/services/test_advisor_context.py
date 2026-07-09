@@ -734,3 +734,79 @@ async def test_doctor_scope_gets_no_passport_line() -> None:
     )
     assert "passport" not in result
     assert "program:" not in result
+
+
+async def test_doctor_reschedule_resolves_kind_and_date_via_chain() -> None:
+    # fix-4 §4.7: reschedule_doctor writes {previous_event_id,
+    # new_scheduled_date} with NO kind (analysis_service.py:426-431).
+    events = [
+        _event(id_=1, event_type=EventType.ADDED_TO_PIPELINE,
+               created_at=datetime(2026, 6, 1, tzinfo=UTC)),
+        _event(id_=2, event_type=EventType.ACTION_SCHEDULED,
+               payload={"kind": "doctor_1st", "scheduled_date": "2026-07-01"},
+               created_at=datetime(2026, 6, 2, tzinfo=UTC)),
+        _event(id_=3, event_type=EventType.ACTION_EXTENDED,
+               payload={"previous_event_id": 2,
+                        "new_scheduled_date": "2026-07-15"},
+               created_at=datetime(2026, 7, 1, tzinfo=UTC)),
+    ]
+    builder = _builder_for(_card(events=events))
+    out = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+    assert "doctor 1st visit rescheduled to 2026-07-15" in out
+    assert "rescheduled to ?" not in out
+
+
+async def test_chain_chase_crosses_cycle_boundary() -> None:
+    # grill §5.1: the parent ACTION_SCHEDULED lives in the PREVIOUS cycle —
+    # the index is built from the FULL list, not the _current_cycle slice.
+    events = [
+        _event(id_=1, event_type=EventType.ACTION_SCHEDULED,
+               payload={"kind": "doctor_2nd", "scheduled_date": "2026-06-01"},
+               created_at=datetime(2026, 5, 1, tzinfo=UTC)),
+        _event(id_=2, event_type=EventType.ADDED_TO_PIPELINE,
+               created_at=datetime(2026, 6, 1, tzinfo=UTC)),
+        _event(id_=3, event_type=EventType.ACTION_EXTENDED,
+               payload={"previous_event_id": 1,
+                        "new_scheduled_date": "2026-07-15"},
+               created_at=datetime(2026, 7, 1, tzinfo=UTC)),
+    ]
+    builder = _builder_for(_card(events=events))
+    out = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+    assert "doctor 2nd visit rescheduled to 2026-07-15" in out
+
+
+async def test_chain_loop_falls_back_generic_no_hang() -> None:
+    events = [
+        _event(id_=1, event_type=EventType.ADDED_TO_PIPELINE,
+               created_at=datetime(2026, 6, 1, tzinfo=UTC)),
+        _event(id_=2, event_type=EventType.ACTION_EXTENDED,
+               payload={"previous_event_id": 3, "new_date": "2026-07-15"},
+               created_at=datetime(2026, 7, 1, tzinfo=UTC)),
+        _event(id_=3, event_type=EventType.ACTION_EXTENDED,
+               payload={"previous_event_id": 2, "new_date": "2026-07-15"},
+               created_at=datetime(2026, 7, 2, tzinfo=UTC)),
+    ]
+    builder = _builder_for(_card(events=events))
+    out = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+    assert "rescheduled to 2026-07-15" in out  # returned — bounded, no hang
+
+
+async def test_period_completed_renders_kind_via_chain() -> None:
+    # period_service.complete_period_waiting: {previous_event_id,
+    # reason_code, period_date} — no kind (period_service.py:74-78).
+    events = [
+        _event(id_=1, event_type=EventType.ADDED_TO_PIPELINE,
+               created_at=datetime(2026, 6, 1, tzinfo=UTC)),
+        _event(id_=2, event_type=EventType.ACTION_SCHEDULED,
+               payload={"kind": "period_waiting",
+                        "expected_date": "2026-07-05"},
+               created_at=datetime(2026, 6, 2, tzinfo=UTC)),
+        _event(id_=3, event_type=EventType.ACTION_COMPLETED,
+               payload={"previous_event_id": 2,
+                        "reason_code": "period_started",
+                        "period_date": "2026-07-06"},
+               created_at=datetime(2026, 7, 6, tzinfo=UTC)),
+    ]
+    builder = _builder_for(_card(events=events))
+    out = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+    assert "period waiting completed" in out

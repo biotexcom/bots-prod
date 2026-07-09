@@ -10,6 +10,7 @@ All labels English — the model translates per OUTPUT-LANGUAGE.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
@@ -94,12 +95,14 @@ _DATE_KEYS: tuple[str, ...] = (
     "new_expected_date",
     "new_start_date",
     "new_end_date",
+    "new_scheduled_date",
     "new_date",
     "appointment_date",
     "expected_date",
     "start_date",
     "end_date",
     "scheduled_date",
+    "period_date",
     "date",
 )
 
@@ -120,6 +123,45 @@ def _date(p: dict[str, Any]) -> str:
 def _kind(p: dict[str, Any]) -> str:
     raw = str(p.get("kind", "") or "")
     return _KIND_EN.get(raw, raw or "action")
+
+
+_KIND_CHASE_MAX_HOPS = 10
+
+
+def _resolve_kind_via_chain(
+    ev: CandidateEvent, events_by_id: dict[int, CandidateEvent]
+) -> CandidateEvent:
+    """fix-4 §4.7: ACTION_* follow-ups deliberately carry no `kind` (folds
+    chain by previous_event_id — the writer contract is untouched); resolve
+    the EFFECTIVE kind for RENDERING by walking the chain. The index is
+    built from the FULL event list (grill §5.1: a reschedule may chain into
+    a previous cycle). Bounded + visited-set against corrupt loops;
+    unresolvable → today's generic fallback. 1st consumer of an event-chain
+    walk — extract to track_state/ only on a 2nd (dry ladder 1/3)."""
+    p = ev.payload or {}
+    if p.get("kind") or not p.get("previous_event_id"):
+        return ev
+    visited: set[int] = set()
+    cur = p
+    for _ in range(_KIND_CHASE_MAX_HOPS):
+        try:
+            prev_id = int(cur.get("previous_event_id", 0)) or None
+        except (TypeError, ValueError):
+            prev_id = None
+        if prev_id is None or prev_id in visited:
+            break
+        visited.add(prev_id)
+        parent = events_by_id.get(prev_id)
+        if parent is None:
+            break
+        kind = (parent.payload or {}).get("kind")
+        if kind:
+            # payload COPY — CandidateEvent.payload is a live shared dict
+            # (its own docstring forbids in-place mutation).
+            return replace(ev, payload={**p, "kind": str(kind)})
+        cur = parent.payload or {}
+    logger.debug("advisor_kind_chain_unresolved", event_id=ev.id)
+    return ev
 
 
 def _render_generic(ev: CandidateEvent, p: dict[str, Any]) -> str:
@@ -378,7 +420,11 @@ class AdvisorContextBuilder:
             if scope is HistoryScope.MANAGER
             else None
         )
-        events = _current_cycle(card.events)
+        events_by_id = {e.id: e for e in card.events}
+        events = [
+            _resolve_kind_via_chain(ev, events_by_id)
+            for ev in _current_cycle(card.events)
+        ]
         allowed = _SCOPE_EVENTS.get(scope)
         if allowed is not None:
             events = [ev for ev in events if ev.event_type in allowed]
