@@ -15,10 +15,10 @@ printf '%s' "$CMD" | grep -qE 'git[[:space:]]+commit' || exit 0      # only comm
 
 ROOT=$(git -C "$(printf '%s' "$INPUT" | jq -r '.cwd // "."')" rev-parse --show-toplevel 2>/dev/null) || exit 0
 
-# Bypass guard (retro P3, owner-authorized 2026-07-04): a combined `git add … && git commit`
-# (or `git commit -a…`) stages the plan AFTER this hook reads --cached → the gate sees
-# nothing. If any plan doc is dirty/untracked while the command both stages and commits,
-# force separate calls so the staged plan is inspectable.
+# Bypass guard (retro P3, owner-authorized 2026-07-04; extended to design docs 2026-07-09):
+# a combined `git add … && git commit` (or `git commit -a…`) stages the doc AFTER this hook
+# reads --cached → the gate sees nothing. If any plan OR design doc is dirty/untracked while
+# the command both stages and commits, force separate calls so the staged docs are inspectable.
 if printf '%s' "$CMD" | grep -qE 'git[[:space:]]+add|git[[:space:]]+commit[[:space:]]+-[A-Za-z]*a'; then
   DIRTY_PLANS=$( { git -C "$ROOT" diff --name-only; git -C "$ROOT" ls-files --others --exclude-standard; } 2>/dev/null \
         | grep -E '^docs/development/plans/.+\.md$' | grep -vE '\-(design|archive)\.md$' || true)
@@ -78,8 +78,8 @@ while IFS= read -r f; do
     PROBLEMS="${PROBLEMS}
   - ${f}: Self-verify still has unchecked '- [ ]' items"
   fi
-  # the three always-required gates must be PRESENT (not just complete) — a plan
-  # that omits them entirely would otherwise pass the unchecked-box scan.
+  # the always-required gates (REQUIRED_GATES — eight as of 2026-07-08) must be PRESENT
+  # (not just complete) — a plan that omits them would otherwise pass the unchecked-box scan.
   for kw in $REQUIRED_GATES; do
     printf '%s' "$SECTION" | grep -q "$kw" || PROBLEMS="${PROBLEMS}
   - ${f}: Self-verify missing required gate '${kw}'"
