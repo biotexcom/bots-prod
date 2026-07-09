@@ -863,7 +863,9 @@ async def test_deliver_girl_bound_confirm_no_banner(e2e_bot, test_pool) -> None:
         contact_id,
     )
     assert row is not None
-    assert json.loads(row["payload"])["direction"] == "manager"
+    # test_pool has the JSONB codec (_init_connection) → payload is already a
+    # dict; do NOT json.loads it (that crashes on a dict). [amended at Execute]
+    assert row["payload"]["direction"] == "manager"
     for msg in e2e_bot.get_conversation():
         assert FlowPrompts.brain_could_not_process() not in (msg.text or "")
 
