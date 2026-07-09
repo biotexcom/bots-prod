@@ -27,6 +27,17 @@ async def _run(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     return {"content": []}
 
 
+def test_tool_signals_fresh_per_context_and_deliver_flag_defaults_false() -> None:
+    # fix-4 §4.1 grill §5.8: a reused ToolContext would leak a stale
+    # deliver_committed into a later confirm — signals are per-confirm.
+    from unittest.mock import MagicMock
+
+    a = ToolContext(telegram_id=1, bot=MagicMock(), container=MagicMock())
+    b = ToolContext(telegram_id=1, bot=MagicMock(), container=MagicMock())
+    assert a.signals is not b.signals
+    assert a.signals.deliver_committed is False
+
+
 def _tool(name: str, roles: frozenset[ManagerRole]) -> AssistantTool:
     return AssistantTool(
         name=name,

@@ -36,8 +36,9 @@ type ToolLadderStage = Literal["reading", "crosscheck"]
 
 @dataclass(slots=True)
 class ToolSignals:
-    """Mutable side-channel: the in-process SDK MCP server runs a tool in the
-    SAME event loop as the calling handler, so a tool that already delivered a
+    """Mutable side-channel carrying CODE-set delivery-truth signals from a tool
+    back to its handler: the in-process SDK MCP server runs a tool in the SAME
+    event loop as the calling handler, so a tool that already delivered a
     user-visible message records its id here; the handler then suppresses a
     duplicate text reply. None = nothing delivered → the handler replies as usual."""
 
@@ -46,6 +47,12 @@ class ToolSignals:
     # engine persists them into the dialog's FSM whitelist; a [[PHOTO:]] marker
     # may reference ONLY whitelisted ids (a hallucinated id is never posted).
     photo_file_ids: list[str] = field(default_factory=list)
+    # fix-4 §4.1: code-set truth for the EVENT-LESS general deliver (C26 —
+    # a girl-less message has no DB home). Set by _run_deliver_to_topic
+    # strictly AFTER a successful Telegram dispatch — as model-proof as a
+    # DB row. Per-confirm: ToolContext builds a fresh ToolSignals, so no
+    # stale flag can leak across turns.
+    deliver_committed: bool = False
 
 
 @dataclass(frozen=True, slots=True)
