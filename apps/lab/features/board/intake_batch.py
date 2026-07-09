@@ -132,7 +132,7 @@ def _log_task(task: asyncio.Task[None]) -> None:
         logger.error("lab_intake_batch_task_failed", error=str(exc), exc_info=exc)
 
 
-async def submit_file(
+async def submit_file(  # noqa: PLR0913
     intake: LabIntakeService,
     sender: GroupSender,
     *,

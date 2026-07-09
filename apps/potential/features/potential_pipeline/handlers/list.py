@@ -172,7 +172,7 @@ async def handle_pot_refresh(
     )
 
 
-async def handle_pot_list_open(
+async def handle_pot_list_open(  # noqa: PLR0913
     callback: CallbackQuery,
     callback_data: PotListOpen,
     callback_answer: CallbackAnswer,
@@ -288,7 +288,7 @@ def create_list_router() -> Router:
     @router.callback_query(PotListOpen.filter())
     @flags.callback_answer(pre=False)
     @inject
-    async def on_open(
+    async def on_open(  # noqa: PLR0913
         callback: CallbackQuery,
         callback_data: PotListOpen,
         callback_answer: CallbackAnswer,

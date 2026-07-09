@@ -110,7 +110,7 @@ def _count_overdue_tracks(row: CandidateRow, today: date) -> int:
     return count
 
 
-def format_candidate_view(
+def format_candidate_view(  # noqa: C901, PLR0912
     row: CandidateRow,
     today: date | None = None,
     *,
@@ -251,7 +251,7 @@ def _format_phone_row(p: ContactPhone, index: int, *, show_star: bool) -> list[s
     return lines
 
 
-def format_card_header(contact: Contact, phones: list[ContactPhone]) -> str:
+def format_card_header(contact: Contact, phones: list[ContactPhone]) -> str:  # noqa: C901
     """Multi-line top block per main-card.md. Hides empty fields.
 
     Phase S12 — main card uses `parse_mode="HTML"`. Trainee-supplied strings

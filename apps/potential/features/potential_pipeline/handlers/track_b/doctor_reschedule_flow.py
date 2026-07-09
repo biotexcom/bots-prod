@@ -133,7 +133,7 @@ DOCTOR_2ND_RESCHEDULE_CONFIG = DoctorRescheduleConfig(
 )
 
 
-def create_doctor_reschedule_router(cfg: DoctorRescheduleConfig) -> Router:
+def create_doctor_reschedule_router(cfg: DoctorRescheduleConfig) -> Router:  # noqa: C901, PLR0915
     text_cfg = TextInputLLMConfig(
         states=cfg.states,
         entry_filter=TrackBSub.filter(F.action == cfg.entry_action),

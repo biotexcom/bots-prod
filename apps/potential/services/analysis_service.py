@@ -320,7 +320,7 @@ class AnalysisService:
         )
         return eid
 
-    async def record_donor_verdict(
+    async def record_donor_verdict(  # noqa: PLR0913
         self,
         *,
         contact_id: int,

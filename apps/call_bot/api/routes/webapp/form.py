@@ -54,7 +54,7 @@ async def get_form(
 
 
 @router.put("/form/{contact_id}")
-async def update_form(
+async def update_form(  # noqa: PLR0913
     contact_id: int,
     body: FormUpdateRequest,
     user: TelegramUser = _get_user,

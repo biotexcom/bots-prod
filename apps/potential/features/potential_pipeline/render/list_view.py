@@ -72,7 +72,7 @@ def _with_unseen_badge(display_name: str, unseen: int) -> str:
     return f"{display_name} 💬{unseen}" if unseen > 1 else f"{display_name} 💬"
 
 
-def build_list_text(data: ListPageData, *, today: date | None = None) -> str:
+def build_list_text(data: ListPageData, *, today: date | None = None) -> str:  # noqa: C901, PLR0912
     if today is None:
         today = business_today()
 

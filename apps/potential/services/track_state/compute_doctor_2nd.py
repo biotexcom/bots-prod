@@ -24,7 +24,7 @@ from apps.potential.services.track_state.analysis import EventChain, parse_iso_d
 logger = structlog.get_logger(__name__)
 
 
-def compute_doctor_2nd(
+def compute_doctor_2nd(  # noqa: C901
     events: Iterable[CandidateEvent],
     *,
     now: date,

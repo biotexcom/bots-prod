@@ -20,7 +20,7 @@ class TabRenderCoordinatorProvider(Provider):
     """REQUEST scope: TabRenderCoordinator with deps (Facade — see S5c plan)."""
 
     @provide(scope=Scope.REQUEST)
-    def coordinator(
+    def coordinator(  # noqa: PLR0913
         self,
         card_fetcher: CardDataFetcher,
         list_fetcher: ListPageFetcher,

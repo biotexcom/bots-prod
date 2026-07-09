@@ -147,7 +147,7 @@ class PageDataReader(Protocol):
 class FormWriter(Protocol):
     """Webapp form — update form data for a contact."""
 
-    async def update_form(
+    async def update_form(  # noqa: PLR0913
         self,
         contact_id: int,
         *,
@@ -168,7 +168,7 @@ class FormWriter(Protocol):
 class ContactCreator(Protocol):
     """Webapp — create new contact from Mini App form."""
 
-    async def create_contact(
+    async def create_contact(  # noqa: PLR0913
         self,
         *,
         telegram_id: int,

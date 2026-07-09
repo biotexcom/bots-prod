@@ -29,7 +29,7 @@ _TRACK_D_TYPES = frozenset(
 )
 
 
-def compute_track_d(events: Iterable[CandidateEvent]) -> DifTrackState:
+def compute_track_d(events: Iterable[CandidateEvent]) -> DifTrackState:  # noqa: PLR0915
     dif_phase: DifPhase | None = None
     dif_date: date | None = None
     dif_full_ru = ""

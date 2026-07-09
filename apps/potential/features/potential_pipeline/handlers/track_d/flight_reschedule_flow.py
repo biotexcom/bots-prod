@@ -61,7 +61,7 @@ logger = structlog.get_logger(__name__)
 _TG_ERRORS = (TelegramBadRequest, TelegramNotFound)
 
 
-def create_flight_reschedule_router() -> Router:
+def create_flight_reschedule_router() -> Router:  # noqa: C901, PLR0915
     config = TextInputLLMConfig(
         states=FlightRescheduleSG,
         entry_filter=TrackDSub.filter(F.action == TrackDSubAction.FLY_RESC),

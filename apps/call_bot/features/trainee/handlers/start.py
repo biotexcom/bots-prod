@@ -54,7 +54,7 @@ from libs.telegram.delete_messages import delete_messages_chunked
 logger = structlog.get_logger(__name__)
 
 
-async def handle_cmd_start(
+async def handle_cmd_start(  # noqa: C901, PLR0913, PLR0915
     *,
     bot: Bot,
     telegram_id: int,
@@ -272,7 +272,7 @@ def create_start_router() -> Router:
 
     @router.message(CommandStart())
     @inject
-    async def cmd_start(
+    async def cmd_start(  # noqa: PLR0913
         message: Message,
         state: FSMContext,
         trainee_session: FromDishka[RedisTraineeSession],

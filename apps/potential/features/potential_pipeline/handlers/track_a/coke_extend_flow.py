@@ -75,7 +75,7 @@ class CokeExtendSG(StatesGroup):
     waiting_llm_review = State()
 
 
-def create_coke_extend_router() -> Router:
+def create_coke_extend_router() -> Router:  # noqa: PLR0915
     config = TextInputLLMConfig(
         states=CokeExtendSG,
         entry_filter=PeriodSub.filter(F.action == PeriodSubAction.COKE_EXTEND),

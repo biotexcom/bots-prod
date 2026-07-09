@@ -504,7 +504,7 @@ class ContactRepository:
             available_from_iso=available_from.isoformat(),
         )
 
-    async def create_contact_on_conn(
+    async def create_contact_on_conn(  # noqa: PLR0913
         self,
         conn: asyncpg.Connection,
         *,

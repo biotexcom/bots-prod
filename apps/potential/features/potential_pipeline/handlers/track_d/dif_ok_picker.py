@@ -47,7 +47,7 @@ from libs.templates.flows import FlowPrompts
 logger = structlog.get_logger(__name__)
 
 
-async def handle_dif_ok_save(
+async def handle_dif_ok_save(  # noqa: PLR0913
     *,
     contact_id: int,
     telegram_id: int,

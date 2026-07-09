@@ -27,7 +27,7 @@ class FilesRepository:
     def __init__(self, pool: asyncpg.Pool) -> None:
         self._pool = pool
 
-    async def insert(
+    async def insert(  # noqa: PLR0913
         self,
         *,
         contact_id: int | None,

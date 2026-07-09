@@ -377,7 +377,7 @@ def _build_confirmation_keyboard() -> InlineKeyboardMarkup:
     )
 
 
-async def _show_confirmation(
+async def _show_confirmation(  # noqa: PLR0913
     state: FSMContext,
     bot: Bot,
     card_fetcher: CardFetcher,
@@ -519,7 +519,7 @@ async def _rerender_preconfirm(
 # ---- consumer router: all handlers ----------------------------------------
 
 
-def create_archive_flow_router() -> Router:
+def create_archive_flow_router() -> Router:  # noqa: C901, PLR0915
     text_config = TextInputLLMConfig(
         states=ArchiveFlowSG,
         entry_filter=_NeverEntry(),
@@ -638,7 +638,7 @@ def create_archive_flow_router() -> Router:
     )
     @flags.callback_answer(pre=False)
     @inject
-    async def on_confirm_yes(
+    async def on_confirm_yes(  # noqa: PLR0913
         cb: CallbackQuery,
         state: FSMContext,
         callback_answer: CallbackAnswer,
@@ -856,7 +856,7 @@ async def _handle_custom(
 # ---- shared write + render helper -----------------------------------------
 
 
-async def _archive_and_render(
+async def _archive_and_render(  # noqa: PLR0913
     *,
     cb: CallbackQuery,
     bot: Bot,

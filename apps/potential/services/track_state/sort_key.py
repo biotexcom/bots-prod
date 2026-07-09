@@ -18,7 +18,7 @@ from apps.potential.services.track_state.priority import (
 )
 
 
-def _determining_track_date(row: CandidateRow, visible: list[str], today: date) -> int:
+def _determining_track_date(row: CandidateRow, visible: list[str], today: date) -> int:  # noqa: C901
     """Days-to-event for the determining track."""
     if not visible:
         return 0

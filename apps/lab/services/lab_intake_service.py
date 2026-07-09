@@ -115,7 +115,7 @@ class LabIntakeService:
         "_stage_tasks",
     )
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         *,
         repo: LabRepository,
@@ -353,7 +353,7 @@ class LabIntakeService:
             next_attempt_at=now_tashkent() + timedelta(seconds=PROCESSING_DEADLINE_S),
         )
 
-    async def intake_file(
+    async def intake_file(  # noqa: C901, PLR0912, PLR0913, PLR0915
         self,
         *,
         send_id: int,

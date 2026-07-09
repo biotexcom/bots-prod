@@ -123,7 +123,7 @@ async def enter_donor_verdict_picker(
     )
 
 
-async def handle_donor_verdict_ok_save(
+async def handle_donor_verdict_ok_save(  # noqa: PLR0913
     telegram_id: int,
     state: FSMContext,
     chosen_date: date,

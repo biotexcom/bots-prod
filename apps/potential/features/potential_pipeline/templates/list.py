@@ -106,7 +106,7 @@ class ListTemplates:
         )
 
     @staticmethod
-    def row(
+    def row(  # noqa: C901
         *,
         index: int,
         name: str | None,

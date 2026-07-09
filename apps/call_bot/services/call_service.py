@@ -132,7 +132,7 @@ class CallService:
         logger.info("call_initiated", contact_id=contact_id, telegram_id=telegram_id)
         return ContactState(started_at=now, phone=phone)
 
-    async def refresh(
+    async def refresh(  # noqa: C901
         self,
         telegram_id: int,
         contact_id: int,

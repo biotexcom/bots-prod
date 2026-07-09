@@ -84,7 +84,7 @@ def _lab_milestone_date(
         return None
 
 
-def compute_analyses(
+def compute_analyses(  # noqa: C901, PLR0912, PLR0915
     events: Iterable[CandidateEvent],
     *,
     now: date,

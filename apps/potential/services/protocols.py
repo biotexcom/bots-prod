@@ -288,7 +288,7 @@ class TreatmentCanceller(Protocol):
 
 @runtime_checkable
 class DonorVerdictRecorder(Protocol):
-    async def record_donor_verdict(
+    async def record_donor_verdict(  # noqa: PLR0913
         self,
         *,
         contact_id: int,

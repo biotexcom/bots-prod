@@ -65,7 +65,7 @@ def _first_turn_prompt(*, place: str, input_text: str, reply: str | None) -> str
     return "\n".join(parts)
 
 
-def create_lab_dialog_router() -> Router:
+def create_lab_dialog_router() -> Router:  # noqa: C901, PLR0915
     router = Router(name="lab_dialog")
 
     @router.message(F.text, StateFilter(None, BrainDialogSG.in_dialog))

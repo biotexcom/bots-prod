@@ -111,7 +111,7 @@ async def _animate(
             return
 
 
-async def run_once(
+async def run_once(  # noqa: C901
     bot: Bot,
     chat_id: int,
     process_manager: ClaudeProcessManager,

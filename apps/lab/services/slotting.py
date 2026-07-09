@@ -104,7 +104,7 @@ def _with_trail(
     return snapshot.model_copy(update=update)
 
 
-def apply_slotting(
+def apply_slotting(  # noqa: C901
     snapshot: LabSnapshot,
     inp: SlottingInput,
     *,

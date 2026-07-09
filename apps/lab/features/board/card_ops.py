@@ -45,7 +45,7 @@ _EDIT_ERRORS = (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError)
 _CARD_PARSE_MODE = "HTML"
 
 
-async def post_card_photo(
+async def post_card_photo(  # noqa: PLR0913
     sender: GroupSender,
     *,
     group_id: int,
@@ -78,7 +78,7 @@ async def post_card_photo(
     )
 
 
-async def edit_card_caption(
+async def edit_card_caption(  # noqa: PLR0913
     sender: GroupSender,
     *,
     group_id: int,

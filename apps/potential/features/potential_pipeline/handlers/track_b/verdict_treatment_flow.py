@@ -95,7 +95,7 @@ class VerdictTreatmentSG(StatesGroup):
     waiting_end_date = State()
 
 
-def create_verdict_treatment_flow_router() -> Router:
+def create_verdict_treatment_flow_router() -> Router:  # noqa: C901, PLR0915
     config = TextInputLLMConfig(
         states=VerdictTreatmentSG,
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.VERDICT_TREATMENT),

@@ -114,7 +114,7 @@ class ContactFormService:
         phones = await self._phone_reader.get_by_contact_id(contact_id)
         return _build_form_data(contact, phones)
 
-    async def update_form(
+    async def update_form(  # noqa: PLR0913
         self,
         contact_id: int,
         *,
@@ -160,7 +160,7 @@ class ContactFormService:
             "form_phones_replaced", contact_id=contact_id, count=len(corrected_phones)
         )
 
-    async def create_contact(
+    async def create_contact(  # noqa: PLR0913
         self,
         *,
         telegram_id: int,

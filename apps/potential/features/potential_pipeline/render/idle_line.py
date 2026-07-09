@@ -50,7 +50,7 @@ class _IdleCandidate(NamedTuple):
     reason_code: str | None = None
 
 
-def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:
+def build_idle_line(row: CandidateRow, today: date) -> tuple[str, str]:  # noqa: C901, PLR0912, PLR0915
     candidates: list[_IdleCandidate] = []
     ck = row.coke
     pk = row.period

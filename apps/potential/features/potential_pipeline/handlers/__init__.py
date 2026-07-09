@@ -268,7 +268,7 @@ def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
     register_content_rules(content_mw)
 
 
-def register_all(
+def register_all(  # noqa: PLR0915
     parent: Router, content_mw: ContentFilterMiddleware | None = None
 ) -> None:
     """Include all sub-routers on the parent `potential_pipeline` router.

@@ -153,7 +153,7 @@ def summary_to_sheets(tables: SummaryTables) -> list[SheetSpec]:
     ]
 
 
-def build_summary_tables(
+def build_summary_tables(  # noqa: C901, PLR0915
     grouped: _Grouped,
     *,
     window: _Window,

@@ -116,7 +116,7 @@ class ClaudeProcessManager:
         "_tools",
     )
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         cwd: str,
         *,
@@ -279,7 +279,7 @@ class ClaudeProcessManager:
             max_buffer_size=_MAX_BUFFER_SIZE,
         )
 
-    async def send(
+    async def send(  # noqa: C901, PLR0912, PLR0915
         self,
         telegram_id: int,
         question: str,

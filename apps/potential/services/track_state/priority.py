@@ -40,7 +40,7 @@ def list_visible_tracks(row: CandidateRow) -> list[str]:
     return visible
 
 
-def group_for_track(row: CandidateRow, track_letter: str) -> PriorityGroup:
+def group_for_track(row: CandidateRow, track_letter: str) -> PriorityGroup:  # noqa: C901
     if track_letter == "D":
         if is_d_flight(row.track_d):
             return PriorityGroup.FINAL

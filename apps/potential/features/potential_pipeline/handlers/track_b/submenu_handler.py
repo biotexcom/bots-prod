@@ -48,7 +48,7 @@ _ENTRY_KINDS: frozenset[TrackBStageKind] = frozenset(
 )
 
 
-def create_analyses_menu_router() -> Router:
+def create_analyses_menu_router() -> Router:  # noqa: C901, PLR0915
     router = Router(name="potential_pipeline_analyses_menu")
 
     @router.callback_query(

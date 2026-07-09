@@ -180,7 +180,7 @@ class ContactPhoneWriter(Protocol):
 class ContactCreator(Protocol):
     """Webapp — create a new contact inside a transaction."""
 
-    async def create_contact_on_conn(
+    async def create_contact_on_conn(  # noqa: PLR0913
         self,
         conn: asyncpg.Connection,
         *,

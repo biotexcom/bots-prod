@@ -61,7 +61,7 @@ logger = structlog.get_logger(__name__)
 _TG_ERRORS = (TelegramBadRequest, TelegramNotFound)
 
 
-def create_other_cancel_flow_router() -> Router:
+def create_other_cancel_flow_router() -> Router:  # noqa: C901, PLR0915
     config = TextInputLLMConfig(
         states=OtherCancelSG,
         entry_filter=TrackCSub.filter(F.action == TrackCSubAction.OTHER_CANCEL),

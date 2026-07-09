@@ -447,7 +447,7 @@ class GroupSender:
             if self._stopping and not queue:
                 return
 
-    async def _execute(self, chat_id: int, action: _Action) -> None:
+    async def _execute(self, chat_id: int, action: _Action) -> None:  # noqa: C901
         if (
             action.edit_key is not None
             and action.content_hash is not None

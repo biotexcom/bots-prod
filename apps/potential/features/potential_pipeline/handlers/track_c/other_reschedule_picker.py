@@ -69,7 +69,7 @@ class OtherRescheduleSG(StatesGroup):
     waiting_new_date = State()
 
 
-def create_other_reschedule_router() -> Router:
+def create_other_reschedule_router() -> Router:  # noqa: C901, PLR0915
     config = TextInputLLMConfig(
         states=OtherRescheduleSG,
         entry_filter=TrackCSub.filter(F.action == TrackCSubAction.OTHER_RESCHEDULE),

@@ -128,7 +128,7 @@ async def handle_pot_card_back_to_list(
     logger.info("pot_card_back_to_list", telegram_id=telegram_id)
 
 
-async def handle_pot_card_action(
+async def handle_pot_card_action(  # noqa: C901, PLR0912, PLR0915
     callback: CallbackQuery,
     callback_data: PotCard,
     callback_answer: CallbackAnswer,
@@ -423,7 +423,7 @@ async def handle_pot_card_action(
         return
 
 
-def create_card_router() -> Router:
+def create_card_router() -> Router:  # noqa: C901, PLR0915
     router = Router(name="potential_pipeline_card")
 
     @router.callback_query(PotCard.filter(F.action == CardAction.TRANSFER))
@@ -504,7 +504,7 @@ def create_card_router() -> Router:
     @router.callback_query(PeriodMenuSub.filter())
     @flags.callback_answer(pre=False)
     @inject
-    async def on_period_menu_action(
+    async def on_period_menu_action(  # noqa: C901
         callback: CallbackQuery,
         callback_data: PeriodMenuSub,
         callback_answer: CallbackAnswer,

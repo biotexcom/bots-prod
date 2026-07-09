@@ -71,7 +71,7 @@ class PeriodCancelSG(StatesGroup):
     waiting_cancel_date = State()
 
 
-def create_period_cancel_router() -> Router:
+def create_period_cancel_router() -> Router:  # noqa: C901, PLR0915
     config = TextInputLLMConfig(
         states=PeriodCancelSG,
         entry_filter=PeriodSub.filter(F.action == PeriodSubAction.WAITING_CANCEL),

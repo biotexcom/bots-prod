@@ -66,7 +66,7 @@ class PeriodRescheduleSG(StatesGroup):
     waiting_new_date = State()
 
 
-def create_period_reschedule_router() -> Router:
+def create_period_reschedule_router() -> Router:  # noqa: C901, PLR0915
     config = TextInputLLMConfig(
         states=PeriodRescheduleSG,
         entry_filter=PeriodSub.filter(F.action == PeriodSubAction.WAITING_RESCHEDULE),

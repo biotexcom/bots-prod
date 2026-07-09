@@ -69,7 +69,7 @@ class CokeStopSG(StatesGroup):
     waiting_new_date = State()
 
 
-def create_coke_stop_router() -> Router:
+def create_coke_stop_router() -> Router:  # noqa: C901, PLR0915
     config = TextInputLLMConfig(
         states=CokeStopSG,
         entry_filter=PeriodSub.filter(F.action == PeriodSubAction.COKE_STOP),

@@ -341,7 +341,7 @@ def _program_gate(
     return None
 
 
-async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
+async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult:  # noqa: C901, PLR0912
     logger.info(
         "producer_tool_send_to_lab_started",
         manager_id=ctx.telegram_id,
@@ -513,7 +513,7 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
     return _text(ProducerMsg.sent(send_id))
 
 
-async def _run_link_by_passport(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
+async def _run_link_by_passport(args: dict[str, Any], ctx: ToolContext) -> ToolResult:  # noqa: C901
     logger.info(
         "producer_tool_link_by_passport_started",
         manager_id=ctx.telegram_id,
@@ -703,7 +703,7 @@ def _newest_send_payload(events: object, send_id: int) -> dict[str, Any] | None:
     return newest
 
 
-async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
+async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolResult:  # noqa: C901
     logger.info(
         "producer_tool_reschedule_send_started",
         manager_id=ctx.telegram_id,
@@ -912,7 +912,7 @@ def _latest_send_target(card: Any) -> tuple[int | None, int | None]:
     return None, None
 
 
-async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
+async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolResult:  # noqa: C901
     logger.info(
         "producer_tool_deliver_started",
         manager_id=ctx.telegram_id,

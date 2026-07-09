@@ -62,7 +62,7 @@ logger = structlog.get_logger(__name__)
 _TG_ERRORS = (TelegramBadRequest, TelegramNotFound)
 
 
-def create_not_flown_router() -> Router:
+def create_not_flown_router() -> Router:  # noqa: C901, PLR0915
     config = TextInputLLMConfig(
         states=NotFlownSG,
         entry_filter=TrackDSub.filter(F.action == TrackDSubAction.FLY_SKIP),

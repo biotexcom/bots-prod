@@ -60,7 +60,7 @@ def _extract_file(message: Message) -> tuple[str, FileKind, str] | None:
     return None
 
 
-def create_board_router() -> Router:
+def create_board_router() -> Router:  # noqa: C901, PLR0915
     router = Router(name="lab_board")
 
     @router.callback_query(

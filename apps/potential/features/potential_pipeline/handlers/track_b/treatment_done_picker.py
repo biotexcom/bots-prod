@@ -58,7 +58,7 @@ async def _title_text(telegram_id: int, entity_id: int, lang: str) -> str:
     return ActionPrompts.treatment_done_date()
 
 
-def create_treatment_done_router() -> Router:
+def create_treatment_done_router() -> Router:  # noqa: PLR0915
     config = DatePickerConfig(
         states=TreatmentDoneSG,
         entry_filter=_NeverEntry(),

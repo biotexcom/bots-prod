@@ -150,7 +150,7 @@ async def render_filter_keyboard_only(
     await edit_keyboard(bot, chat_id=chat_id, message_id=message_id, reply_markup=kb)
 
 
-async def render_filter_with_list(
+async def render_filter_with_list(  # noqa: PLR0913
     *,
     bot: Bot,
     chat_id: int,
@@ -206,7 +206,7 @@ def fire_and_forget_filter_keyboard(
     task.add_done_callback(_on_render_done)
 
 
-def fire_and_forget_filter_with_list(
+def fire_and_forget_filter_with_list(  # noqa: PLR0913
     *,
     bot: Bot,
     chat_id: int,

@@ -30,7 +30,7 @@ from libs.repositories.protocols import ObzvonGateReader
 logger = structlog.get_logger(__name__)
 
 
-async def handle_on_contact(
+async def handle_on_contact(  # noqa: PLR0913
     *,
     bot: Bot,
     telegram_id: int,

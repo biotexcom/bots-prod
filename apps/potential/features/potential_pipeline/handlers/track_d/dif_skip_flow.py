@@ -59,7 +59,7 @@ logger = structlog.get_logger(__name__)
 _TG_ERRORS = (TelegramBadRequest, TelegramNotFound)
 
 
-def create_dif_skip_router() -> Router:
+def create_dif_skip_router() -> Router:  # noqa: C901, PLR0915
     config = TextInputLLMConfig(
         states=DifSkipSG,
         entry_filter=TrackDSub.filter(F.action == TrackDSubAction.DIF_SKIP),

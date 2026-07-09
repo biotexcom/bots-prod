@@ -212,7 +212,7 @@ async def _handle_age(
     logger.info("ad_lead_age_captured", telegram_id=tid)
 
 
-def register_all(
+def register_all(  # noqa: C901, PLR0915
     router: Router,
     *,
     bot: Bot,

@@ -61,7 +61,7 @@ logger = structlog.get_logger(__name__)
 _TG_ERRORS = (TelegramBadRequest, TelegramNotFound)
 
 
-def create_dif_reschedule_router() -> Router:
+def create_dif_reschedule_router() -> Router:  # noqa: C901, PLR0915
     config = TextInputLLMConfig(
         states=DifRescheduleSG,
         entry_filter=TrackDSub.filter(F.action == TrackDSubAction.DIF_RESC),

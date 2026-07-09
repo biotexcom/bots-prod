@@ -71,7 +71,7 @@ class TreatmentProlongSG(StatesGroup):
     waiting_end_date = State()
 
 
-def create_treatment_prolong_flow_router() -> Router:
+def create_treatment_prolong_flow_router() -> Router:  # noqa: C901, PLR0915
     config = TextInputLLMConfig(
         states=TreatmentProlongSG,
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.TREATMENT_PROLONG),

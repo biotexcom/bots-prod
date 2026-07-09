@@ -29,7 +29,7 @@ class PassportApplyService:
         self._pool = pool
         self._repo = repo
 
-    async def apply(
+    async def apply(  # noqa: PLR0913
         self,
         *,
         contact_id: int,

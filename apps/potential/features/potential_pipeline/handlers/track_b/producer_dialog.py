@@ -201,12 +201,12 @@ def _first_turn_prompt(*, history: str, labs_lines: str, input_text: str) -> str
     )
 
 
-def create_producer_dialog_router() -> Router:
+def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
     router = Router(name="producer_dialog")
 
     @router.message(StateFilter(BrainDialogSG.in_dialog))
     @inject
-    async def on_dialog_input(
+    async def on_dialog_input(  # noqa: PLR0915
         msg: Message,
         state: FSMContext,
         trainee: Manager,  # ManagerAccessMiddleware(data_key="trainee")
@@ -341,7 +341,7 @@ def create_producer_dialog_router() -> Router:
     )
     @flags.callback_answer(pre=False)
     @inject
-    async def on_confirm(
+    async def on_confirm(  # noqa: PLR0913
         cb: CallbackQuery,
         state: FSMContext,
         callback_answer: CallbackAnswer,

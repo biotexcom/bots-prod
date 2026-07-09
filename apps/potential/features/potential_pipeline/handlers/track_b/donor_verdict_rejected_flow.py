@@ -71,7 +71,7 @@ class DonorVerdictRejectedSG(StatesGroup):
     waiting_date = State()
 
 
-def create_donor_verdict_rejected_flow_router() -> Router:
+def create_donor_verdict_rejected_flow_router() -> Router:  # noqa: C901, PLR0915
     config = TextInputLLMConfig(
         states=DonorVerdictRejectedSG,
         entry_filter=TrackBSub.filter(

@@ -28,7 +28,7 @@ class ContactCardTemplates:
         )
 
     @staticmethod
-    def contact_card(
+    def contact_card(  # noqa: PLR0913
         *,
         name: str | None,
         city: str | None,

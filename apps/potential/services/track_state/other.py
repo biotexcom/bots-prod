@@ -64,7 +64,7 @@ def _is_track_c(event: CandidateEvent) -> bool:
     return et == EventType.ACTION_EXTENDED
 
 
-def compute_track_c(
+def compute_track_c(  # noqa: C901, PLR0915
     events: Iterable[CandidateEvent],
     *,
     now: date,

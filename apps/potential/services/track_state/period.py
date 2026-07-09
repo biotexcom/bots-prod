@@ -23,7 +23,7 @@ from apps.potential.models.track_state import CokeState, PeriodState
 logger = structlog.get_logger(__name__)
 
 
-def compute_period(
+def compute_period(  # noqa: C901, PLR0915
     events: Iterable[CandidateEvent],
     *,
     now: date,

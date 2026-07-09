@@ -55,7 +55,7 @@ from libs.templates.flows import FlowPrompts
 logger = structlog.get_logger(__name__)
 
 
-async def handle_fly_ok_save(
+async def handle_fly_ok_save(  # noqa: PLR0913
     *,
     contact_id: int,
     telegram_id: int,
@@ -187,7 +187,7 @@ def create_fly_ok_router() -> Router:
     )
     @flags.callback_answer(pre=False)
     @inject
-    async def on_date_selected(
+    async def on_date_selected(  # noqa: PLR0913
         cb: CallbackQuery,
         callback_data: CalendarCallback,
         state: FSMContext,

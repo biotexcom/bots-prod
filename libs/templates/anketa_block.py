@@ -42,7 +42,7 @@ def format_bmi_line(height_cm: int | None, weight_kg: int | None) -> str:
     return f"📊 ИМТ: {bmi:.1f}"
 
 
-def format_anketa_block(
+def format_anketa_block(  # noqa: C901, PLR0913
     *,
     title: str,
     name: str | None,

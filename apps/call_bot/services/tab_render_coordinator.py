@@ -106,7 +106,7 @@ class TabRenderCoordinator:
         "_settings",
     )
 
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         *,
         card_fetcher: CardDataFetcher,

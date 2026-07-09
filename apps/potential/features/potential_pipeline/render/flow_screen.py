@@ -75,7 +75,7 @@ def _header_with_override(
     return f"{header}\n\n{accordion}" if accordion else None
 
 
-def build_flow_screen_text(
+def build_flow_screen_text(  # noqa: C901, PLR0912
     *,
     card: PotentialCardData,
     program_type: str | None = None,
@@ -148,7 +148,7 @@ def build_flow_screen_text(
     return f"{header}\n\n{track_block}"
 
 
-async def show_stage2_calendar(
+async def show_stage2_calendar(  # noqa: PLR0913
     *,
     bot: Bot,
     ctx: SaveContext | None = None,

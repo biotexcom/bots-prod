@@ -80,12 +80,25 @@ select = [
     "C4",  # flake8-comprehensions
     "T20", # flake8-print — no print()
     "RUF", # ruff-specific rules
+    "C901",    # mccabe complexity >10 — SIZE axis (dry design §4.5)
+    "PLR0912", # too many branches >12
+    "PLR0913", # too many args — house cap 8, see [tool.ruff.lint.pylint]
+    "PLR0915", # too many statements >50
 ]
 ignore = [
     "RUF001", # ambiguous unicode — false positive for Cyrillic (Russian UI texts)
     "RUF002", # ambiguous unicode in docstrings — same Cyrillic false positive
     "RUF003", # ambiguous unicode in comments — same Cyrillic false positive
 ]
+
+[tool.ruff.lint.pylint]
+# 5 (ruff default) false-flags legal house style: 5 FromDishka deps (handlers.md §2)
+# + ~3 framework params. Measured 2026-07-08: 5→241, 8→44, 10→19. 8 = honest mirror.
+max-args = 8
+
+[tool.ruff.lint.per-file-ignores]
+# Dev-side gate scripts print verdicts to stdout by design (dry design §4.10).
+"tooling/**" = ["T201"]
 
 [tool.mypy]
 python_version = "3.13"

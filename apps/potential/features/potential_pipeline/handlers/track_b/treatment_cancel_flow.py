@@ -72,7 +72,7 @@ class TreatmentCancelSG(StatesGroup):
     waiting_date = State()
 
 
-def create_treatment_cancel_flow_router() -> Router:
+def create_treatment_cancel_flow_router() -> Router:  # noqa: C901, PLR0915
     config = TextInputLLMConfig(
         states=TreatmentCancelSG,
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.TREATMENT_CANCEL),

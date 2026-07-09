@@ -38,7 +38,7 @@ from libs.telegram.group_sender import GroupSender
 
 class LabIntakeProvider(Provider):
     @provide(scope=Scope.APP)
-    def intake_service(
+    def intake_service(  # noqa: PLR0913
         self,
         settings: Settings,
         pool: asyncpg.Pool,

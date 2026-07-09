@@ -112,7 +112,7 @@ async def _rerender_main_card(
     )
 
 
-async def handle_transfer_cb(
+async def handle_transfer_cb(  # noqa: PLR0913
     callback: CallbackQuery,
     callback_data: TransferCb,
     callback_answer: CallbackAnswer,
@@ -209,7 +209,7 @@ def create_transfer_router() -> Router:
     @router.callback_query(TransferCb.filter())
     @flags.callback_answer(pre=False)
     @inject
-    async def on_transfer_cb(
+    async def on_transfer_cb(  # noqa: PLR0913
         callback: CallbackQuery,
         callback_data: TransferCb,
         callback_answer: CallbackAnswer,

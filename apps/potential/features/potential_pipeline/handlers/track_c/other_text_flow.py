@@ -125,7 +125,7 @@ async def enter_other_flow(
     )
 
 
-def create_other_text_flow_router() -> Router:
+def create_other_text_flow_router() -> Router:  # noqa: C901, PLR0915
     config = TextInputLLMConfig(
         states=OtherFlowSG,
         entry_filter=_NeverEntry(),

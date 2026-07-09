@@ -60,7 +60,7 @@ _MIME_BY_KIND: dict[FileKind, str] = {
 }
 
 
-async def _poll_due(
+async def _poll_due(  # noqa: C901, PLR0912
     repo: LabRepository,
     registry: dict[int, LabConfig],
     intake: LabIntakeService,

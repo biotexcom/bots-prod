@@ -71,7 +71,7 @@ class VerdictRejectedSG(StatesGroup):
     waiting_date = State()
 
 
-def create_verdict_rejected_flow_router() -> Router:
+def create_verdict_rejected_flow_router() -> Router:  # noqa: C901, PLR0915
     config = TextInputLLMConfig(
         states=VerdictRejectedSG,
         entry_filter=TrackBSub.filter(F.action == TrackBSubAction.VERDICT_REJECTED),
