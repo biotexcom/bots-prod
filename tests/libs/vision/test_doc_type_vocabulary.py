@@ -11,11 +11,11 @@ CANON = (
 
 
 def test_gemini_prompt_carries_the_canonical_set() -> None:
-    from libs.vision.gemini_reader import _NEUTRAL_PROMPT
+    from libs.vision.prompt import NEUTRAL_VISION_PROMPT
 
     assert (
         '"<analysis_form|conclusion|ultrasound_video|passport|selfie|receipt|'
-        'screenshot|document|other|unreadable>"' in _NEUTRAL_PROMPT
+        'screenshot|document|other|unreadable>"' in NEUTRAL_VISION_PROMPT
     )
 
 

@@ -23,6 +23,7 @@ from libs.llm.engine.document_reader import DocumentFacts, parse_document_reply
 from libs.llm.gemini.cost import usage_to_cost
 from libs.models.enums import LlmProvider, LlmPurpose, Surface
 from libs.vision.errors import InfraErrorCause
+from libs.vision.prompt import NEUTRAL_VISION_PROMPT
 
 if TYPE_CHECKING:
     from google.genai import Client
@@ -63,22 +64,6 @@ _BLOCK_FINISH: frozenset[str] = frozenset(
         "IMAGE_PROHIBITED_CONTENT",
     }
 )
-
-# Neutral extraction persona (DRAFT — tuned against real LAB samples at
-# acceptance, dev-ai-brain). The caller's per-file `prompt` is appended.
-_NEUTRAL_PROMPT = (
-    "You are a document-reading eye. Transcribe EXACTLY what is printed or shown "
-    "in the attached medical file — analysis values with their units and the "
-    "reference ranges AS PRINTED, form headers, dates, and any written "
-    "conclusion. Do NOT diagnose, interpret, judge, or add anything not present "
-    "in the file. Reply with a single JSON object: "
-    '{"doc_type": '
-    '"<analysis_form|conclusion|ultrasound_video|passport|selfie|receipt|'
-    'screenshot|document|other|unreadable>", '
-    '"fields": {"<label>": "<value as printed>"}}. '
-    'If the file is unreadable, reply {"doc_type": "unreadable", "fields": {}}.'
-)
-
 
 def _finish_name(candidate: object) -> str:
     fr = getattr(candidate, "finish_reason", None)
@@ -135,7 +120,7 @@ class GeminiVisionReader:
             return DocumentFacts.unreadable()
         contents = [
             types.Part.from_uri(file_uri=ref.gs_uri, mime_type=ref.mime),
-            f"{_NEUTRAL_PROMPT}\n\n{prompt}",
+            f"{NEUTRAL_VISION_PROMPT}\n\n{prompt}",
         ]
         config = types.GenerateContentConfig(
             response_mime_type="application/json",

@@ -107,3 +107,15 @@ Do not polish further.
   backlog row for it.
 - **Example** (from `card_ops.post_card_photo`):
   `await sender.send_photo(group_id, photo, message_thread_id=thread_id, caption=..., reply_markup=..., parse_mode="HTML")`
+
+### libs.vision.prompt
+`libs/vision/prompt.py`
+- **Use when:** any vision eye (Gemini / Claude / a future third) needs the
+  JSON-extraction preamble — prepend `NEUTRAL_VISION_PROMPT` to the per-file
+  prompt. One constant, every eye imports it (fix-4 grill §5.3b parity).
+- **Extension points:** the doc_type vocabulary inside the constant —
+  drift-locked by `tests/libs/vision/test_doc_type_vocabulary.py`.
+- **НЕ для / do not merge with:** per-surface BRAIN prompts (`ai/`), the
+  per-file caller `prompt` argument.
+- **Example** (from `gemini_reader.read`):
+  `f"{NEUTRAL_VISION_PROMPT}\n\n{prompt}"`
