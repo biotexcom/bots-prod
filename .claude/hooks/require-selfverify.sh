@@ -6,30 +6,56 @@
 # and already-green "failing" fixtures survived a first self-verify pass; plus
 # PATH-PIN + BLAST-GREP, owner-authorized retro P2 2026-07-04: unpinned paths and
 # un-enumerated DI construction sites survived the same pass).
+# plus REUSE-CATALOG, owner-authorized 2026-07-08 (dry design §4.8 — Plan catalog-check gate).
 # exit 2 is the only mechanism immune to the git-commit allow-list bypass.
-REQUIRED_GATES="OBSERVABILITY ERROR-SURFACING GROUND-TRUTH CROSS-REFS RED-FIXTURES PATH-PIN BLAST-GREP"
+REQUIRED_GATES="OBSERVABILITY ERROR-SURFACING GROUND-TRUTH CROSS-REFS RED-FIXTURES PATH-PIN BLAST-GREP REUSE-CATALOG"
 INPUT=$(cat)
 CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty')
 printf '%s' "$CMD" | grep -qE 'git[[:space:]]+commit' || exit 0      # only commits
 
 ROOT=$(git -C "$(printf '%s' "$INPUT" | jq -r '.cwd // "."')" rev-parse --show-toplevel 2>/dev/null) || exit 0
 
-# Bypass guard (retro P3, owner-authorized 2026-07-04): a combined `git add … && git commit`
-# (or `git commit -a…`) stages the plan AFTER this hook reads --cached → the gate sees
-# nothing. If any plan doc is dirty/untracked while the command both stages and commits,
-# force separate calls so the staged plan is inspectable.
+# Bypass guard (retro P3, owner-authorized 2026-07-04; extended to design docs 2026-07-09):
+# a combined `git add … && git commit` (or `git commit -a…`) stages the doc AFTER this hook
+# reads --cached → the gate sees nothing. If any plan OR design doc is dirty/untracked while
+# the command both stages and commits, force separate calls so the staged docs are inspectable.
 if printf '%s' "$CMD" | grep -qE 'git[[:space:]]+add|git[[:space:]]+commit[[:space:]]+-[A-Za-z]*a'; then
   DIRTY_PLANS=$( { git -C "$ROOT" diff --name-only; git -C "$ROOT" ls-files --others --exclude-standard; } 2>/dev/null \
         | grep -E '^docs/development/plans/.+\.md$' | grep -vE '\-(design|archive)\.md$' || true)
-  if [ -n "$DIRTY_PLANS" ]; then
+  # untracked (would-be-added) design docs also hide from the reuse-verdict gate below
+  DIRTY_DESIGNS=$(git -C "$ROOT" ls-files --others --exclude-standard 2>/dev/null \
+        | grep -E '^docs/development/plans/.+-design\.md$' || true)
+  if [ -n "$DIRTY_PLANS$DIRTY_DESIGNS" ]; then
     {
-      echo "BLOCKED — combined stage+commit hides plan docs from this gate."
-      echo "Stage (git add) and commit in SEPARATE Bash calls so the staged plan can be inspected. Dirty plans:"
+      echo "BLOCKED — combined stage+commit hides plan/design docs from this gate."
+      echo "Stage (git add) and commit in SEPARATE Bash calls so the staged docs can be inspected. Dirty docs:"
       echo "$DIRTY_PLANS"
+      echo "$DIRTY_DESIGNS"
     } >&2
     exit 2
   fi
 fi
+
+# Reuse-verdict gate (owner-authorized 2026-07-09, closes the unenforced dev-design reuse gate):
+# a NEWLY ADDED design doc must carry a literal 'Reuse verdict:' line (dev-design §3 —
+# extend existing X / compose X+Y / build new + the ladder rung). Modified older designs are
+# exempt (--diff-filter=A) so a later phase can touch a shared multi-phase design without
+# retrofitting the line.
+NEW_DESIGNS=$(git -C "$ROOT" diff --cached --name-only --diff-filter=A 2>/dev/null \
+        | grep -E '^docs/development/plans/.+-design\.md$' || true)
+while IFS= read -r f; do
+  [ -z "$f" ] && continue
+  git -C "$ROOT" show ":$f" 2>/dev/null | grep -q 'Reuse verdict:' || {
+    {
+      echo "BLOCKED — new design doc '$f' has no 'Reuse verdict:' line."
+      echo "dev-design §3 reuse gate: invoke the dry skill + docs/system/dry-registry.md, then state"
+      echo "'Reuse verdict: extend <X> / compose <X+Y> / build new (ladder rung — why)' in the design."
+    } >&2
+    exit 2
+  }
+done <<EOF
+$NEW_DESIGNS
+EOF
 
 # plan docs staged for THIS commit, excluding *-design.md (designs have no plan gate)
 # and *-archive.md (frozen reference docs — no Self-verify block to maintain)
@@ -52,8 +78,8 @@ while IFS= read -r f; do
     PROBLEMS="${PROBLEMS}
   - ${f}: Self-verify still has unchecked '- [ ]' items"
   fi
-  # the three always-required gates must be PRESENT (not just complete) — a plan
-  # that omits them entirely would otherwise pass the unchecked-box scan.
+  # the always-required gates (REQUIRED_GATES — eight as of 2026-07-08) must be PRESENT
+  # (not just complete) — a plan that omits them would otherwise pass the unchecked-box scan.
   for kw in $REQUIRED_GATES; do
     printf '%s' "$SECTION" | grep -q "$kw" || PROBLEMS="${PROBLEMS}
   - ${f}: Self-verify missing required gate '${kw}'"

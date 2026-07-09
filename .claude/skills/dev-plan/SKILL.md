@@ -72,6 +72,9 @@ EXPLICITLY flagged, never a silent default. The §6 GROUND-TRUTH gate enforces t
   Under-verifying here (checking only the happy path) is the recurring defect the GROUND-TRUTH gate
   (§6) blocks. Defer a line to Execute ONLY if unverifiable at Plan, and flag it explicitly.
 - **Reuse our own code:** grep the repo (the concept / verb) before authoring — reuse > rewrite.
+- **Catalog check (MANDATORY):** read the `dry` skill cards + `docs/system/dry-registry.md`; the
+  plan carries a ledger line «каталог проверен: ближайшие X, Y; почему не переиспользованы» (or
+  «reused: X»). A plan without it fails the REUSE-CATALOG gate.
 - **Relocation path-grep (MANDATORY when the phase moves / renames ANY file):** for EVERY file
   the phase moves, `grep -rn` its OLD path across the WHOLE repo — `tests/` AND source AND docs
   AND config (`.gitignore` / `.dockerignore` / Dockerfile). EVERY hit (incl. drift-locks reading
@@ -172,16 +175,18 @@ Re-read the finished plan with fresh eyes (main context — no subagent); create
   construction sites found by grep (`make_async_container`, container test fixtures) — every
   site gets a task line (proven conduit-1b Execute discovery C3b: two un-enumerated container
   test files raised `GraphMissingFactoryError`).
+- REUSE-CATALOG: the §3 catalog-check line exists and names the nearest components (or states
+  the reuse).
 
 Fix every finding. Then append to the plan a `## Self-verify (gate — Plan)` block, one line per
 item (ALL of the above — including OBSERVABILITY, ERROR-SURFACING, GROUND-TRUTH, CROSS-REFS,
-RED-FIXTURES, PATH-PIN, BLAST-GREP):
+RED-FIXTURES, PATH-PIN, BLAST-GREP, REUSE-CATALOG):
 `- [x] CONSISTENCY: PASS — <proof>` or `- [N/A] CONSISTENCY: N/A — <reason>` (no item left
-`- [ ]`). That block is the evidence the gate ran; without it — or missing any of the SEVEN named
+`- [ ]`). That block is the evidence the gate ran; without it — or missing any of the EIGHT named
 gates (OBSERVABILITY / ERROR-SURFACING / GROUND-TRUTH / CROSS-REFS /
-RED-FIXTURES / PATH-PIN / BLAST-GREP) — the plan is incomplete and
+RED-FIXTURES / PATH-PIN / BLAST-GREP / REUSE-CATALOG) — the plan is incomplete and
 §8 must not start (a commit hook — `.claude/hooks/require-selfverify.sh` — enforces BOTH that the
-block is complete AND that all seven are present).
+block is complete AND that all eight are present).
 
 ## 7. Test scope
 Default to the fast per-project test subset (~15s); use the full `pytest tests/` when the

@@ -27,6 +27,10 @@ Skip that skill's worktree / subagent / merge sub-steps — house rules.
 - GREEN: the MINIMAL code to pass (YAGNI — no extra features). Run the test → pass; run the
   suite (the plan's test-scope) → still green.
 - REFACTOR: clean up while green; no new behaviour.
+- DRY in-flow: NEVER write the 3rd duplicate — extract on the spot in its OWN commit (separate
+  from feature commits), add the ast-grep rule + rule-test in the SAME commit (`tooling/dry/
+  ast-grep/RULE_TEMPLATE.md`), and update/add the component's `dry`-skill card in that commit
+  (autonomous per CLAUDE.md exception 3).
 Write strict-typed / narrow-except / logged code AS YOU GO — per the plan's per-task shift-left
 spec; read the relevant domain skill for the file you touch (the plan's skill list says which:
 postgres / async / fastapi / structured-logging …). Unfamiliar library / API → `context7`

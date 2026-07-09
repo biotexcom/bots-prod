@@ -12,3 +12,12 @@
 - [x] Step 9 (Write doc): DONE — `docs/development/plans/2026-07-09-conveyor-1-fix-4-design.md` rewritten from the seed into the full English-only design (§1–§7, all numbered).
 - [x] Step 10 (Self-review): DONE — design §6 (duplication · contradictions · all 10 seed items covered · scope · unproven assumptions — none left).
 - [x] Step 11 (Finish): DONE — this ledger; hand-off `docs/development/handoff/conveyor-1-fix-4.md` created, `NEXT: Plan`; backlog row synced; work + hand-off committed (hashes in the hand-off checklist).
+
+## Merge note — tooling-dry-2 integrated into master 2026-07-09
+Merged branch `dry-2` (`--no-ff`). Its Post-work is CLOSED at `776ae377` (full Post-work
+ledger preserved there). That close already performed the citation-sweep for the files this
+merge replays as deletions — doomed docs `docs/development/plans/2026-07-08-tooling-dry-2.md`
+(plan) + `docs/development/handoff/tooling-dry-2.md` (hand-off) → 0 hits to repoint (no
+owner-governed reference; the only survivors are `process-observations.md` rows that use the
+phase NAME as a retro label, not a path citation). citation-sweep: tooling-dry-2 plan+hand-off
+→ 0 hits (evidence in `776ae377`). ledger.md kept the active conveyor-1-fix-4 phase's ledger.

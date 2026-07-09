@@ -1,0 +1,66 @@
+"""Gate-wiring locks: the dry-2 §4.8 texts + the hook keyword stay wired (dry-2)."""
+
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[3]
+
+
+def _read(rel: str) -> str:
+    return (_ROOT / rel).read_text()
+
+
+def test_dev_design_has_reuse_gate() -> None:
+    text = _read(".claude/skills/dev-design/SKILL.md")
+    assert "Reuse gate" in text
+    assert "docs/system/dry-registry.md" in text
+
+
+def test_dev_plan_has_catalog_check_and_gate() -> None:
+    text = _read(".claude/skills/dev-plan/SKILL.md")
+    assert "Catalog check (MANDATORY)" in text
+    assert text.count("REUSE-CATALOG") >= 3  # §3 bullet + §6 item + block template
+    assert "SEVEN named" not in text  # stale count would desync skill vs hook
+    assert "all seven" not in text
+
+
+def test_hook_requires_reuse_catalog_gate() -> None:
+    hook = _read(".claude/hooks/require-selfverify.sh")
+    gates_line = next(
+        line for line in hook.splitlines() if line.startswith("REQUIRED_GATES=")
+    )
+    assert "REUSE-CATALOG" in gates_line
+
+
+def test_dev_execute_has_dry_in_flow() -> None:
+    text = _read(".claude/skills/dev-execute/SKILL.md")
+    assert "NEVER write the 3rd duplicate" in text
+
+
+def test_design_reuse_verdict_gate_in_hook() -> None:
+    # Anchor to the EXECUTABLE gate lines, not a comment mention — a keyword that
+    # only survives in a comment must NOT satisfy this (behaviour is locked in
+    # test_reuse_verdict_gate_behaviour.py; this pins the mechanism cheaply).
+    lines = _read(".claude/hooks/require-selfverify.sh").splitlines()
+    assert any(
+        "--diff-filter=A" in ln and "diff --cached" in ln for ln in lines
+    ), "reuse-verdict gate must select newly-added designs on a staged diff"
+    assert any(
+        "DIRTY_DESIGNS" in ln for ln in lines
+    ), "bypass guard must cover untracked design docs"
+
+
+def test_dev_design_ledger_names_reuse_verdict() -> None:
+    text = _read(".claude/skills/dev-design/SKILL.md")
+    assert "Reuse verdict:" in text  # §11 ledger ties Step 3 to the verdict
+
+
+def test_dev_post_work_has_dry_gate_step() -> None:
+    text = _read(".claude/skills/dev-post-work/SKILL.md")
+    assert "3 dry gate" in text  # the step list
+    assert "## 3. Dry gate" in text  # the section
+    assert "tooling/dry/check.sh" in text  # names the ONE entry point
+    assert "9 close phase" in text  # renumber landed
+    assert "steps 1-5" not in text  # stale cross-refs would misdirect fixes
+    assert "EXCEPT step 5" not in text
+    assert "Step 8 ledger line" not in text
+    assert "0–8" not in text
