@@ -21,3 +21,11 @@ def test_dev_plan_has_catalog_check_and_gate() -> None:
     assert text.count("REUSE-CATALOG") >= 3  # §3 bullet + §6 item + block template
     assert "SEVEN named" not in text  # stale count would desync skill vs hook
     assert "all seven" not in text
+
+
+def test_hook_requires_reuse_catalog_gate() -> None:
+    hook = _read(".claude/hooks/require-selfverify.sh")
+    gates_line = next(
+        line for line in hook.splitlines() if line.startswith("REQUIRED_GATES=")
+    )
+    assert "REUSE-CATALOG" in gates_line

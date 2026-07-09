@@ -6,8 +6,9 @@
 # and already-green "failing" fixtures survived a first self-verify pass; plus
 # PATH-PIN + BLAST-GREP, owner-authorized retro P2 2026-07-04: unpinned paths and
 # un-enumerated DI construction sites survived the same pass).
+# plus REUSE-CATALOG, owner-authorized 2026-07-08 (dry design §4.8 — Plan catalog-check gate).
 # exit 2 is the only mechanism immune to the git-commit allow-list bypass.
-REQUIRED_GATES="OBSERVABILITY ERROR-SURFACING GROUND-TRUTH CROSS-REFS RED-FIXTURES PATH-PIN BLAST-GREP"
+REQUIRED_GATES="OBSERVABILITY ERROR-SURFACING GROUND-TRUTH CROSS-REFS RED-FIXTURES PATH-PIN BLAST-GREP REUSE-CATALOG"
 INPUT=$(cat)
 CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty')
 printf '%s' "$CMD" | grep -qE 'git[[:space:]]+commit' || exit 0      # only commits
