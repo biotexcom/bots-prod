@@ -254,7 +254,10 @@ def _render_body(ev: CandidateEvent) -> str:
 
 
 def _render_event(ev: CandidateEvent) -> str:
-    return f"{ev.created_at.date().isoformat()} — {_render_body(ev)}"
+    # fix-4 §4.8: manager-facing chronology dates in business time — the
+    # exact pattern _passport_part already uses (timezone.md registry row).
+    local_date = ev.created_at.astimezone(TASHKENT).date()
+    return f"{local_date.isoformat()} — {_render_body(ev)}"
 
 
 def _current_cycle(events: list[CandidateEvent]) -> list[CandidateEvent]:

@@ -736,6 +736,18 @@ async def test_doctor_scope_gets_no_passport_line() -> None:
     assert "program:" not in result
 
 
+async def test_history_dates_render_in_tashkent_night_event() -> None:
+    # fix-4 §4.8 / grill §5.5: tz-AWARE UTC fixture — naive would make
+    # astimezone system-tz-dependent and the test flaky off-UTC.
+    events = [
+        _event(id_=1, event_type=EventType.ADDED_TO_PIPELINE,
+               created_at=datetime(2026, 7, 8, 21, 30, tzinfo=UTC)),
+    ]
+    builder = _builder_for(_card(events=events))
+    out = await builder.build_advisor_context(contact_id=1, telegram_id=42)
+    assert "2026-07-09 — added to pipeline" in out  # 02:30 Tashkent next day
+
+
 async def test_doctor_reschedule_resolves_kind_and_date_via_chain() -> None:
     # fix-4 §4.7: reschedule_doctor writes {previous_event_id,
     # new_scheduled_date} with NO kind (analysis_service.py:426-431).
