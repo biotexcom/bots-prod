@@ -80,7 +80,7 @@ def test_donor_program_pops() -> None:
     card = _card(age_block=_blk(effective_program="donor"), program_type="donor")
     popup = dif_program_popup(card)
     assert popup is not None
-    assert "Донорам ДИФ не колют" in popup
+    assert "Донорам ДИФ не колется" in popup  # fix-4 §4.10 owner wording
 
 
 def test_surrogate_donor_pops_kyiv() -> None:

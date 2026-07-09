@@ -193,9 +193,9 @@ Complete reference of every on-screen string this card and its two submenus can 
 | `⚠️ Врач отказал — действия заблокированы` | `⚠️ Shifokor rad etdi — harakatlar bloklangan` |
 | `⚠️ Сессия истекла, начни заново` | `⚠️ Sessiya tugadi, qaytadan boshla` |
 | `⚠️ Лечение назначает только врач` | `⚠️ Davolashni faqat shifokor belgilaydi` |
-| `🔴 По паспорту ей N — программы доступны до 40. Проверьте данные кнопкой ✏️ или отправьте в архив.` | `🔴 Pasport bo'yicha u N yoshda — dasturlar 40 yoshgacha. Ma'lumotlarni ✏️ orqali tekshiring yoki arxivga yuboring.` |
+| `🔴 По паспорту ей N — программы доступны до 40.` | `🔴 Pasport bo'yicha u N yoshda — dasturlar 40 yoshgacha.` |
 | `⚠️ По анкете ей N — подтвердите возраст паспортом` | `⚠️ Anketa bo'yicha u N yoshda — yoshini pasport bilan tasdiqlang` |
-| `⚠️ Донорам ДИФ не колют — программа «донор»` | `⚠️ Donorlarga DIF qilinmaydi — dastur «donor»` |
+| `⚠️ Донорам ДИФ не колется` | `⚠️ Donorlarga DIF qilinmaydi` |
 | `⚠️ ДИФ при «сурмама и донор» колют позже в Киеве — здесь не назначаем` | `⚠️ «Surma'ma + donor» dasturida DIF keyinroq Kiyevda qilinadi — bu yerda belgilamaymiz` |
 | `⚠️ Врач отказал — не может быть донором` | `⚠️ Shifokor rad etdi — donor bo'la olmaydi` |
 

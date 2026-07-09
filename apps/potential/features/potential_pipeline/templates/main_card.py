@@ -152,24 +152,19 @@ class MainCardTemplates:
 
     @staticmethod
     def popup_age_stop(age: int) -> str:
-        # fix-3 §4.5C (owner text, 🔴 first). Stays a toast (middleware.md §5).
+        # fix-4 §4.10 (owner text): one sentence — the ✏️/архив hint dropped.
+        # Stays a toast (middleware.md §5).
         return _t(
-            ru=(
-                f"🔴 По паспорту ей {age} — программы доступны до 40. "
-                "Проверьте данные кнопкой ✏️ или отправьте в архив."
-            ),
-            uz=(
-                f"🔴 Pasport bo'yicha u {age} yoshda — dasturlar 40 "
-                "yoshgacha. Ma'lumotlarni ✏️ orqali tekshiring yoki "
-                "arxivga yuboring."
-            ),
+            ru=f"🔴 По паспорту ей {age} — программы доступны до 40.",
+            uz=f"🔴 Pasport bo'yicha u {age} yoshda — dasturlar 40 yoshgacha.",
         )
 
     @staticmethod
     def popup_dif_blocked_donor() -> str:
+        # fix-4 §4.10 (owner text — «не колется», not «не колют»).
         return _t(
-            ru="⚠️ Донорам ДИФ не колют — программа «донор»",
-            uz="⚠️ Donorlarga DIF qilinmaydi — dastur «donor»",
+            ru="⚠️ Донорам ДИФ не колется",
+            uz="⚠️ Donorlarga DIF qilinmaydi",
         )
 
     @staticmethod

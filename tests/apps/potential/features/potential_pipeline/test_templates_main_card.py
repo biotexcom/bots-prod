@@ -90,19 +90,24 @@ def test_line_anketa_age_unconfirmed_bilingual() -> None:
 
 def test_popup_age_stop_texts() -> None:
     ru = MainCardTemplates.popup_age_stop(46)
-    assert ru.startswith("🔴")
-    assert "до 40" in ru
+    assert ru == "🔴 По паспорту ей 46 — программы доступны до 40."
     _lang_var.set("uz")
     try:
-        assert "40" in MainCardTemplates.popup_age_stop(46)
+        assert (
+            MainCardTemplates.popup_age_stop(46)
+            == "🔴 Pasport bo'yicha u 46 yoshda — dasturlar 40 yoshgacha."
+        )
     finally:
         _lang_var.set("ru")
 
 
 def test_popup_dif_blocked_bilingual() -> None:
     _lang_var.set("ru")
-    assert "ДИФ" in MainCardTemplates.popup_dif_blocked_donor()
+    assert MainCardTemplates.popup_dif_blocked_donor() == "⚠️ Донорам ДИФ не колется"
     assert "Киеве" in MainCardTemplates.popup_dif_blocked_surrogate_donor()
     _lang_var.set("uz")
-    assert "DIF" in MainCardTemplates.popup_dif_blocked_donor()
+    assert (
+        MainCardTemplates.popup_dif_blocked_donor()
+        == "⚠️ Donorlarga DIF qilinmaydi"
+    )
     assert "Kiyev" in MainCardTemplates.popup_dif_blocked_surrogate_donor()
