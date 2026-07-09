@@ -50,6 +50,10 @@ All items are two-option calls (no weighted matrix — reasons inline in §4):
 - **#9** refusal enforced in `PassportApplyService` (single choke point for all
   current and future callers), translated to a brain refusal at the tool.
 
+**Reuse verdict:** extend existing components where possible + 3 narrow new ones,
+none of which duplicates a catalog entry — dry catalog + `docs/system/dry-registry.md`
+consulted 2026-07-09 (retro-added under the dry reuse gate; detail in §3 «Reuse check»).
+
 ## 3. Changes — overview
 
 | № | Sev | What changes | Where |
@@ -67,6 +71,38 @@ All items are two-option calls (no weighted matrix — reasons inline in §4):
 
 Single phase — all items are small and independent; Execute orders them
 HIGH → MED → LOW (5, 1, 6, 7, 8, 9, 2, 3, 4, 10).
+
+### 3.5 Reuse check (dry catalog + `docs/system/dry-registry.md`, 2026-07-09)
+
+Catalog + registry consulted before any new module. Per new/changed component:
+- **#5а shared vision preamble** — REUSE-by-EXTRACT: `_NEUTRAL_PROMPT` lives ONLY
+  in `libs/vision/gemini_reader.py:69`; `ClaudeVisionReader` becoming its 2nd
+  consumer triggers PLACE rule 1 → extract to a shared `libs/vision/` constant
+  (both eyes import). This is already §4.5а's plan; the catalog confirms it.
+- **#5а `add_dirs` passthrough** — EXTEND `libs.llm.engine.claude_process_manager`
+  (14 consumers) via a constructor param; no new component.
+- **#5б `MediaAttachment`** — BUILD NEW (no attachment value type exists;
+  `libs.files.model` is a DB row, not an in-memory handle). Ladder rung: 1st
+  consumer, a frozen value object crossing the manager↔reader seam. Execute
+  REUSES the mime knowledge already in `apps/lab/services/intake_queue_poller.py`
+  (`_MIME_BY_KIND`) for the mime→kind mapping rather than re-deriving it.
+- **#7 kind chain-chase** — BUILD NEW, but explicitly checked against the fold
+  subsystem: `track_state/fold.py` (`fold_card_states`/`build_candidate_row`),
+  `report/contact_fold.py` and `list_service._load_folded_rows` fold events by
+  CONTACT and compute card states; NONE exposes a generic "walk `previous_event_id`
+  to resolve a kind" helper (`events_by_id` there is `contact_id→events`, not
+  `event_id→event`). So this is a 1st consumer, NOT a duplicate — build it as a
+  NAMED local helper in `advisor_context.py`; if a 2nd event-chain consumer
+  appears, extract to `track_state/` (rule of three: 1/3, recorded here).
+- **#6 `AGE_STOP_BLOCKED_ACTIONS`** — app-local single-project DRY (ONE frozenset
+  driving paint + guard); not a `libs/` candidate.
+- **#9 `PassportDobMissingError`** — EXTEND the existing error hierarchy
+  (`apps/potential/errors.py` → `libs.core.errors`), not a new taxonomy.
+
+Net: 2 extend · 1 extract (already planned §4.5а) · 3 build-new (all 1st-consumer,
+none duplicates a catalog entry). No preparatory-refactor task triggered — but the
+Plan stage must carry the two Execute reuse notes (mime→kind via `_MIME_BY_KIND`;
+chain-chase as a named extractable helper) as the `REUSE-CATALOG` gate line.
 
 ## 4. Detail
 
@@ -386,7 +422,9 @@ Execute; sync if cited.
 
 ## 6. Self-review
 
-Checked: no duplication between §4 items; no contradiction between §4.1's
+Checked: no duplication between §4 items; reuse check §3.5 — dry catalog +
+registry consulted, no new component duplicates a catalog entry (2 extend, 1
+extract-already-planned, 3 build-new all 1st-consumer); no contradiction between §4.1's
 trust-contract note and the C7 sources it updates; every seed item (#1–#10) has
 a §4 section with a verified root cause, a decided fix and a test/verification;
 scope is one phase of 10 small independent items (no split needed); external
