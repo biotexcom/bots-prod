@@ -4,6 +4,8 @@
 | component | path | описание | consumers | projects | level |
 |---|---|---|---|---|---|
 | `apps.call_bot.common.constants` | `apps/call_bot/common/constants.py` | (no docstring) | 1 | apps.call_bot | common |
+| `apps.lab.features.board.card_ops` | `apps/lab/features/board/card_ops.py` | Shared lab-card post/edit helpers — the ONE place a checklist card is created | 4 | apps.lab | feature |
+| `apps.lab.services.board_service` | `apps/lab/services/board_service.py` | BoardService — personal-topic open / rebuild, jump-link, and list toggle. | 4 | apps.lab | feature |
 | `apps.potential.common.constants` | `apps/potential/common/constants.py` | Potential constants — page size, filter keys. | 12 | apps.potential | common |
 | `libs.ad_intake.channel` | `libs/ad_intake/channel.py` | Channel descriptor — the per-source knobs the shared intake core needs. | 2 | libs | libs |
 | `libs.ad_intake.models` | `libs/ad_intake/models.py` | Frozen value objects crossing the repo↔service↔adapter boundary. | 5 | libs | libs |
@@ -227,7 +229,6 @@
 - `libs.telegram.delete_messages`
 - `libs.telegram.edit_message`
 - `libs.telegram.filters`
-- `libs.telegram.group_sender`
 - `libs.telegram.llm_message`
 - `libs.telegram.manager_lookup`
 - `libs.telegram.markdown_html`

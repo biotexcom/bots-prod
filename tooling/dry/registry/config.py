@@ -120,7 +120,6 @@ MISSING_CARD_ALLOWLIST: frozenset[str] = frozenset({
     "libs.telegram.delete_messages",
     "libs.telegram.edit_message",
     "libs.telegram.filters",
-    "libs.telegram.group_sender",
     "libs.telegram.llm_message",
     "libs.telegram.manager_lookup",
     "libs.telegram.markdown_html",

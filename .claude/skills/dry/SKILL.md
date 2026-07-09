@@ -1,0 +1,109 @@
+---
+name: dry
+description: Catalog of this repo's reusable components (dry-mechanism cards) + the reuse-ladder rules. Use when designing or planning ANY new module, helper, service, renderer or handler — BEFORE writing new code — to check what already exists; when deciding whether to extract duplicated code (rule of three), merge two similar blocks, promote a component to common/ or libs/, or demote one; and when judging wrong-abstraction risk. Consult it at every Design/Plan reuse moment even when nobody says «dry», «reuse» or «duplicate» — proposing a new component without reading the cards is the exact failure this skill prevents.
+---
+
+# dry — the component catalog + reuse ladder
+
+## 1. What this is
+
+The curated half of the `tooling/dry/` code-reuse mechanism (machinery + gate:
+`tooling/dry/README.md`; generated consumer counts: `docs/system/dry-registry.md`).
+Cards below describe components that already exist so that new code is written
+INTO them, not beside them.
+
+- **Read the cards BEFORE proposing new code** at Design and Plan — a threshold
+  hit inside the phase's own code becomes the plan's FIRST task (preparatory
+  refactor); Execute never writes the 3rd duplicate — it extracts on the spot,
+  in its own commit.
+- **A card update ships in the SAME commit as the component change** it
+  documents (CLAUDE.md standing exception 3 — this skill is edited autonomously).
+- Card keys are DOTTED MODULE PATHS (= registry component keys, grimp
+  granularity). A method-level helper is documented INSIDE its module's card,
+  never as its own key. Numbers (consumer counts) live ONLY in the registry —
+  never copy them into cards.
+
+## 2. Reuse ladder
+
+**Two axes — do not conflate.** SIZE (function → class → module → package)
+grows when code BLOATS — judged by ruff thresholds (`C901` complexity 10 ·
+`PLR0912` branches 12 · `PLR0913` args 8 · `PLR0915` statements 50) + the
+1000-line file cap, ratcheted shrink-only in `tooling/dry/size-baseline.json`.
+PLACE (feature → `<proj>/common/` → `libs/`) grows with CONSUMERS — computed by
+the registry. Independent axes.
+
+**PLACE rules (mechanical, not owner decisions):**
+1. 2nd consumer in one project = MAY extract (if same meaning); 3rd = MUST
+   (rule of three — Fowler/Roberts).
+2. 2nd PROJECT needs it = MUST move to `libs/` immediately — no counter;
+   cross-project imports are forbidden, so `libs/` is the only legal path.
+3. External-repo consumer → standalone lib: FROZEN (single repo, recorded so
+   nobody "improves" it).
+4. DEMOTION: a `libs/` module with single-project consumers for 1 month →
+   do-or-drop, move via `/prove-pure-move`. The registry's ⬇️ list is
+   report-only — a human files the `### dry` backlog row.
+
+**Extraction floor:** below the detector floor (~4 similar lines / 100 tokens)
+do NOT extract — even the radar stays silent. EXCEPTION: a business rule is
+extracted however short.
+
+**Wrong-abstraction tripwire (Sandi Metz):** if merging two similar blocks
+requires per-consumer params/branches in the shared code — NOT one component,
+do not merge; record the verdict in the card's «НЕ для» field once. Cure for an
+existing wrong abstraction = inline back into callers, delete unused branches.
+
+**Per-stage principles are pointers, not copies:** structure/placement →
+`python-layered-architecture`; abstractions → `python-design-patterns`;
+line-level style → PEP 8 / `python-idioms`.
+
+**When improvements STOP:** all locks green + not a ladder candidate = done.
+Do not polish further.
+
+## 3. Cards
+
+### apps.lab.features.board.card_ops
+`apps/lab/features/board/card_ops.py`
+- **Use when:** posting or repainting a lab checklist card (board or topic) —
+  the ONE card post/edit site; every caption edit in `apps/lab` MUST route here
+  (ast-grep rule `use-card-ops-edit-card-caption`).
+- **Extension points:** `log_event` (per-caller warn event name);
+  `edit_card_caption_raw(sender, group_id, message_id, caption, kb)` for
+  precomputed caption+keyboard paths — `kb=None` strips the keyboard (tombstone
+  path); the single `_CARD_PARSE_MODE = "HTML"` constant.
+- **НЕ для / do not merge with:** plain operator/verdict/ladder/dialog text —
+  those keep a None parse mode at their own sites (frozen by the parse-mode
+  boundary drift-lock `tests/apps/lab/features/board/test_card_parse_mode_boundary.py`).
+- **Example** (from `send_service._edit_board_card`):
+  `await edit_card_caption(self._sender, group_id=group_id, message_id=send.board_message_id, send=send, snapshot=snapshot, place="board", expanded=False, jump_url=jump_url, has_topic=has_topic, manager=manager)`
+
+### apps.lab.services.board_service
+`apps/lab/services/board_service.py`
+- **Use when:** a lab send needs its pinned passport-card anchor posted into a
+  personal topic — `post_topic_anchor(send, cfg, thread_id, snapshot, manager,
+  *, restored)` is THE reuse surface (shared by lazy open_topic
+  create/rebuild AND the eager create_send path). A method never gets its own
+  card key — it is documented here, inside its module's card.
+- **Extension points:** `restored=` flag switches the restored-header variant;
+  the anchor is persisted as the topic header (repo side) so callers never
+  hand-manage message ids.
+- **НЕ для / do not merge with:** —
+- **Example** (from `open_topic`):
+  `await self.post_topic_anchor(send, cfg, thread_id, snapshot, manager, restored=prior)`
+
+### libs.telegram.group_sender
+`libs/telegram/group_sender.py`
+- **Use when:** ANY send/edit into a forum group — the ONE flood-aware gateway
+  (per-chat FIFO paced at ~20 actions/min, RetryAfter pauses the whole queue,
+  no-op edit suppression, same-message edit coalescing). Never call
+  `bot.send_*`/`bot.edit_*` directly for group traffic.
+- **Extension points:** `send_message/photo/document/video`,
+  `edit_message_text/caption/reply_markup`, `pin_chat_message`;
+  `message_thread_id` accepts the General pseudo-id and translates it to the
+  wire-correct `None` (`_general_to_none`, F-2A-1).
+- **НЕ для / do not merge with:** demote VETOED — owner 2026-07-08: the doctor
+  project (врач, conduit) becomes its 2nd consuming project soon, so `libs/` is
+  the correct home per PLACE rule 2; the registry's machine ⬇️ candidate line
+  for this module is expected and stays report-only — do NOT file a `### dry`
+  backlog row for it.
+- **Example** (from `card_ops.post_card_photo`):
+  `await sender.send_photo(group_id, photo, message_thread_id=thread_id, caption=..., reply_markup=..., parse_mode="HTML")`
