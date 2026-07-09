@@ -27,8 +27,12 @@ echo "ast-grep scan: OK (canary hit)"
 uv run ast-grep test -c tooling/dry/ast-grep/sgconfig.yml --skip-snapshot-tests
 echo "ast-grep rule-tests: OK"
 
-# 4. jscpd harness self-test — the committed 2-file clone MUST be seen (exit 1)
+# 4. jscpd harness self-test — the committed 2-file clone MUST be seen (exit 1).
+#    Uses the REAL --config so config drift (minTokens/mode/ignore) is exercised
+#    here too, not only the bare binary (a broken config that scans 0 clones in
+#    step 5 would otherwise pass unnoticed — see gate.py's 0-pairs floor guard).
 if npx -y "jscpd@${JSCPD_VERSION}" tooling/dry/jscpd/selftest \
+    --config tooling/dry/jscpd/config.json \
     --silent --no-tips --exit-code 1 >/dev/null 2>&1; then
   echo "dry gate: RED — jscpd self-test saw 0 clones: radar harness broken"
   exit 1
@@ -45,8 +49,11 @@ uv run python -m tooling.dry.jscpd.gate "$tmp/jscpd-report.json"
 # 6. registry regen (lockfile behaviour — staged below like uv.lock)
 uv run python -m tooling.dry.registry.build_registry
 
-# 7. SIZE ratchet shrink (noqa counts + file-length allowlist)
+# 7. SIZE ratchet — shrink counts down (auto), then RED on any GROWTH. --shrink
+#    alone always exits 0; --check is what makes a new noqa or >1000-line file red
+#    the gate's own exit code (not only the pytest drift-lock).
 uv run python -m tooling.dry.size_ratchet --shrink
+uv run python -m tooling.dry.size_ratchet --check
 
 # 8. stage generated artifacts
 git add docs/system/dry-registry.md tooling/dry/baseline.json \

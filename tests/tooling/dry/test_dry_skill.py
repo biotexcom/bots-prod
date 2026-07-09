@@ -20,4 +20,4 @@ def test_skill_md_under_500_lines() -> None:
 
 def test_three_pilot_cards_present() -> None:
     keys = {c.key for c in parse_cards(_SKILL_DIR)}
-    assert _PILOTS <= keys
+    assert keys >= _PILOTS

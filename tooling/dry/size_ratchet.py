@@ -12,6 +12,7 @@ import argparse
 import json
 import re
 import sys
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -25,9 +26,13 @@ _DEFAULT_BASELINE = Path(__file__).resolve().parent / "size-baseline.json"
 
 @dataclass(frozen=True, slots=True)
 class SizeBaseline:
-    """Committed ratchet state — noqa counts per code + >1000-line allowlist."""
+    """Committed ratchet state — noqa counts per code + >1000-line allowlist.
 
-    noqa: dict[str, int]
+    ``noqa`` is a read-only ``Mapping`` so ``frozen=True`` protects the counts from
+    in-place mutation, not just attribute rebinding (a shrink builds a fresh dict).
+    """
+
+    noqa: Mapping[str, int]
     file_length_allowlist: frozenset[str]
 
 

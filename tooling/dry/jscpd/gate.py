@@ -1,12 +1,17 @@
-"""jscpd gate — content-addressed baseline ratchet + union-find clone classes.
+"""jscpd gate — path+content-addressed baseline ratchet + union-find clone classes.
 
-Reads a jscpd JSON report (produced by check.sh with ``--absolute``), turns each
-duplicate pair into a line-free fingerprint (sha256 of the whitespace-stripped
-BYTE slice — ``startLoc.position`` is a byte offset, Cyrillic-safe), and diffs
-the set against ``tooling/dry/baseline.json``: new fingerprints are RED, healed
-entries auto-shrink out (one-way ratchet — the gate never adds), old debt never
-blocks. Clone classes come from union-find over locations; a class with ≥3
-distinct locations prints as a rule-of-three candidate (report-only).
+Reads a jscpd JSON report (produced by check.sh with ``--absolute``) and keys each
+duplicate pair line-free: every side becomes ``(repo-relative path, sha256 of the
+whitespace-stripped BYTE slice)`` — ``startLoc.position`` is a byte offset, so the
+slice is Cyrillic-safe — and the pair fingerprint is the sorted join of both sides.
+The key therefore encodes the file PATH as well as the content: moving a baselined
+clone to a different path diverges its fingerprint (the old entry heals out, the
+moved copy reds as new). The set is diffed against ``tooling/dry/baseline.json``:
+new fingerprints are RED, healed entries auto-shrink out (one-way ratchet — the gate
+never adds), old debt never blocks. A scan that yields 0 pairs while the baseline is
+non-empty is treated as a broken radar (RED, baseline left intact), never as a mass
+heal. Clone classes come from union-find over locations; a class with ≥3 distinct
+locations prints as a rule-of-three candidate (report-only).
 """
 
 import argparse
@@ -58,14 +63,20 @@ def _rel(name: str, repo_root: Path) -> str:
 
 
 def _side_key(side: _Side, repo_root: Path) -> tuple[str, str]:
-    file_bytes = (repo_root / _rel(side["name"], repo_root)).read_bytes()
+    rel = _rel(side["name"], repo_root)
+    file_bytes = (repo_root / rel).read_bytes()
     byte_slice = file_bytes[side["startLoc"]["position"] : side["endLoc"]["position"]]
     digest = hashlib.sha256(byte_slice.translate(None, delete=_WHITESPACE)).hexdigest()
-    return _rel(side["name"], repo_root), digest
+    return rel, digest
 
 
 def fingerprint(pair: _Pair, repo_root: Path) -> str:
-    """Content-addressed, order-free pair key — line numbers never enter it."""
+    """Path+content-addressed, order-free pair key — line numbers never enter it.
+
+    Each side is ``(repo-relative path, sha256 of whitespace-stripped byte slice)``;
+    the key is the sorted join, so a whitespace-only reformat keeps it stable but a
+    file move diverges it.
+    """
     sides = sorted(
         (
             _side_key(pair["firstFile"], repo_root),
@@ -98,9 +109,8 @@ def _canonical_locations(
     return canon
 
 
-def _location(side: _Side, repo_root: Path | None = None) -> CloneLocation:
-    name = side["name"] if repo_root is None else _rel(side["name"], repo_root)
-    return CloneLocation(name, side["startLoc"]["line"], side["endLoc"]["line"])
+def _location(side: _Side) -> CloneLocation:
+    return CloneLocation(side["name"], side["startLoc"]["line"], side["endLoc"]["line"])
 
 
 def clone_classes(pairs: list[_Pair]) -> list[frozenset[CloneLocation]]:
@@ -161,6 +171,15 @@ def apply_gate(pairs: list[_Pair], baseline_path: Path, repo_root: Path) -> int:
     if entries is None:
         print("jscpd gate: RED — unknown baseline schema (rebaseline event)")
         return 1
+    if not pairs and entries:
+        # 0 pairs against a non-empty baseline is not a mass heal — it is a broken
+        # radar (jscpd version/config/ignore-glob drift, or apps/libs moved so the
+        # scan roots miss the tree). Red WITHOUT rewriting, so the baseline survives.
+        print(
+            f"jscpd gate: RED — 0 pairs scanned but baseline has {len(entries)} "
+            "entries; the radar is likely broken. Baseline left intact."
+        )
+        return 1
     current = {fingerprint(pair, repo_root) for pair in pairs}
     fresh = current - entries.keys()
     healed = entries.keys() - current
@@ -173,7 +192,7 @@ def apply_gate(pairs: list[_Pair], baseline_path: Path, repo_root: Path) -> int:
         print("== rule-of-three candidates ==")
         for members in candidates:
             for loc in sorted(members, key=lambda m: (m.file, m.start)):
-                print(f"  {loc.file}:{loc.start}-{loc.end}")
+                print(f"  {_rel(loc.file, repo_root)}:{loc.start}-{loc.end}")
             print("  --")
     print(
         f"jscpd gate: {len(pairs)} pairs, {len(fresh)} new, "

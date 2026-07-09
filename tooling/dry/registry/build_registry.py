@@ -89,7 +89,7 @@ def demote_candidates(rows: dict[str, set[str]]) -> tuple[str, ...]:
     )
 
 
-def promote_candidates(graph: grimp.ImportGraph, root: Path) -> tuple[str, ...]:
+def promote_candidates(graph: grimp.ImportGraph) -> tuple[str, ...]:
     """Feature modules imported by ≥3 same-project modules outside their feature."""
     candidates: list[str] = []
     for module in sorted(graph.modules):
@@ -182,16 +182,15 @@ def _render(
 def main() -> int:
     graph = grimp.build_graph("apps", "libs")
     carded = {card.key for card in parse_cards(_SKILL_DIR)}
-    keys = tuple(set(zone_modules(_REPO_ROOT)) | carded)
+    zone = zone_modules(_REPO_ROOT)
+    keys = tuple(set(zone) | carded)
     rows = build_rows(graph, _REPO_ROOT, keys)
     demote = demote_candidates(_consumer_projects(graph))
-    promote = promote_candidates(graph, _REPO_ROOT)
+    promote = promote_candidates(graph)
     public_libs = public_libs_modules(_REPO_ROOT)
     libs_without_cards = tuple(m for m in public_libs if m not in carded)
     common_without_cards = tuple(
-        m
-        for m in zone_modules(_REPO_ROOT)
-        if not m.startswith("libs.") and m not in carded
+        m for m in zone if not m.startswith("libs.") and m not in carded
     )
     _OUTPUT.write_text(
         _render(rows, demote, promote, libs_without_cards, common_without_cards)

@@ -44,8 +44,7 @@ def test_counting_is_per_code_occurrence(tmp_path: Path) -> None:
     pkg = tmp_path / "apps"
     pkg.mkdir()
     (pkg / "m.py").write_text(
-        "def f():  # noqa: C901, PLR0915\n    pass\n"
-        "def g():  # noqa: C901\n    pass\n"
+        "def f():  # noqa: C901, PLR0915\n    pass\ndef g():  # noqa: C901\n    pass\n"
     )
     counts = count_noqas(tmp_path)
     assert counts["C901"] == 2
@@ -59,9 +58,18 @@ def test_snapshot_refuses_overwrite(tmp_path: Path) -> None:
     target = tmp_path / "b.json"
     target.write_text(json.dumps({"schema": 1}))
     proc = subprocess.run(
-        [sys.executable, "-m", "tooling.dry.size_ratchet",
-         "--snapshot", "--baseline", str(target)],
-        capture_output=True, text=True, cwd=_ROOT, check=False,
+        [
+            sys.executable,
+            "-m",
+            "tooling.dry.size_ratchet",
+            "--snapshot",
+            "--baseline",
+            str(target),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=_ROOT,
+        check=False,
     )
     assert proc.returncode == 1
     assert "exists" in proc.stdout + proc.stderr

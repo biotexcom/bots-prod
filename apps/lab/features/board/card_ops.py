@@ -123,7 +123,9 @@ async def edit_card_caption_raw(
     """The low-level card-caption edit shared by the send-aware helper and the
     precomputed toggle path (which already holds caption+kb). Owns the
     _EDIT_ERRORS suppress + warn so no caller re-implements it.
-    kb=None strips the keyboard (the tombstone path)."""
+    kb=None strips the keyboard (the tombstone path). Renders HTML like every card
+    (the lab card boundary, fix-2a §4.14) — callers must HTML-escape any embedded
+    free field in `caption`."""
     try:
         await sender.edit_message_caption(
             group_id,

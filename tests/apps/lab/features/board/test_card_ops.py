@@ -1,6 +1,6 @@
 """card_ops — the shared card post/edit helpers (T1). Behaviour-preserving
-merge of the 3 edit-dups + 2 post-blocks; parse_mode stays None here (T2 flips
-it to HTML)."""
+merge of the 3 edit-dups + 2 post-blocks; every card render uses parse_mode=HTML
+(_CARD_PARSE_MODE) — the lab card boundary (fix-2a §4.14, drift-locked)."""
 
 from collections.abc import Callable
 from unittest.mock import AsyncMock, MagicMock
@@ -59,6 +59,19 @@ async def test_edit_card_caption_raw_honours_log_event() -> None:
         )
     assert any(e["event"] == "lab_card_sync_failed" for e in logs)
     await sender.stop()
+
+
+async def test_edit_card_caption_raw_html_and_kb_none_strips_keyboard() -> None:
+    # Every card edit renders HTML (_CARD_PARSE_MODE, the lab card boundary); the
+    # tombstone caller passes kb=None → keyboard stripped while staying HTML (its
+    # body is HTML-safe: emoji + fixed word + date, no free field).
+    bot = AsyncMock(spec=Bot)
+    sender = GroupSender(bot, sleeper=_instant)
+    await edit_card_caption_raw(sender, -100, 43, "tomb", None)  # tombstone path
+    await sender.stop()
+    kwargs = bot.edit_message_caption.await_args.kwargs
+    assert kwargs["parse_mode"] == "HTML"  # card boundary — never plain
+    assert kwargs["reply_markup"] is None  # keyboard stripped
 
 
 async def test_post_card_photo_builds_card(

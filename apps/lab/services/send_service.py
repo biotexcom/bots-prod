@@ -364,6 +364,8 @@ class SendService:
             )
             # Tombstone edit routes through card_ops (dry pilot rule) — the helper
             # owns the _EDIT_ERRORS suppress+warn; kb=None strips the keyboard.
+            # body is HTML-safe (emoji + fixed template word + date, no free field);
+            # card_ops renders HTML per the lab card boundary (fix-2a §4.14).
             await edit_card_caption_raw(
                 self._sender,
                 cfg.group_id,

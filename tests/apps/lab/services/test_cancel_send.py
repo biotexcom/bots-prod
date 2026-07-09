@@ -59,6 +59,7 @@ async def test_cancel_send_marks_and_repaints(
     assert kwargs["message_id"] == 100
     assert "Ko'chirildi" in kwargs["caption"]  # per-reason UZ word (force_uz)
     assert kwargs["reply_markup"] is None  # keyboard removed
+    assert kwargs["parse_mode"] == "HTML"  # card boundary — HTML (body HTML-safe)
 
 
 async def test_cancel_send_close_reason_caption(

@@ -16,5 +16,17 @@ def _selftest_payload(base: int, factor: int, offset: int) -> tuple[int, ...]:
     tenth = seventh * 4 + eighth * 5
     eleventh = ninth - tenth + offset
     twelfth = ninth + tenth - offset
-    return (first, second, third, fourth, fifth, sixth,
-            seventh, eighth, ninth, tenth, eleventh, twelfth)
+    return (
+        first,
+        second,
+        third,
+        fourth,
+        fifth,
+        sixth,
+        seventh,
+        eighth,
+        ninth,
+        tenth,
+        eleventh,
+        twelfth,
+    )

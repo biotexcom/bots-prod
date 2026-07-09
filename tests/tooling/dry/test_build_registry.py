@@ -31,10 +31,10 @@ def test_level_for() -> None:
 
 def test_demote_only_when_single_project_and_libs() -> None:
     rows = {
-        "libs.a": {"apps.lab"},                # candidate
+        "libs.a": {"apps.lab"},  # candidate
         "libs.b": {"apps.lab", "apps.potential"},
-        "libs.c": {"apps.lab", "libs"},        # libs-internal consumer blocks
-        "apps.lab.common.x": {"apps.lab"},     # not libs level
+        "libs.c": {"apps.lab", "libs"},  # libs-internal consumer blocks
+        "apps.lab.common.x": {"apps.lab"},  # not libs level
     }
     assert demote_candidates(rows) == ("libs.a",)
 
