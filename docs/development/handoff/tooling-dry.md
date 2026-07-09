@@ -40,6 +40,15 @@ skill-creator, trigger-eval run, hardened). Part ⑤ (dev-* skill gates + hook w
   the card's «НЕ для» field; registry ⬇️ line stays report-only).
 
 ## SCOPE of next step (Post-work)
+**OWNER DECISION 2026-07-09: Post-work runs on BRANCH `dry-postwork` in worktree
+`/root/clinic-bot-dry-postwork` (created at Execute close, off `8aeb739c`) — the fix-3
+worktree-exception pattern — so `master` in `/root/clinic-bot` stays untouched for the
+owner's live fix-2a/fix-3 acceptance testing.** Work there; merge `dry-postwork → master`
+only on the owner's go (expect a trivial docs conflict if master moves — fix-3 precedent:
+`ledger.md`). Known frictions from fix-3: the ledger-gate hook reads the MAIN worktree —
+a dirty plan in `/root/clinic-bot` can block worktree commits (workaround: separate
+`git add` / `git commit` calls, pathspec commits); do NOT run the full pytest suite in
+both worktrees simultaneously (shared test-PG).
 Execute is COMPLETE — all 12 tasks, one commit each (ledger Step 2). Post-work runs the
 strict sequential quality gate (`dev-post-work`) over the phase diff
 (`git diff 68e93fd2..HEAD` minus the foreign fix-4-seed docs commit `a7b300b7`):
