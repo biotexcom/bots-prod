@@ -33,6 +33,7 @@ from db.migrate import run_migrations
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.llm.engine.claude_process_manager import StreamEvent
 from libs.llm.mcp.registry import all_tools
+from libs.templates.flows import FlowPrompts
 from libs.templates.main_keyboard import TabSwitch
 
 pytestmark = [
@@ -245,3 +246,95 @@ async def test_producer_confirm_without_outcome_banners(  # type: ignore[no-unty
     assert any("Не получилось обработать" in (m.text or "") for m in convo), [
         m.text for m in convo
     ]
+
+
+def _deliver_brain(*, lab_id: int, general: bool) -> Any:
+    """Turn 1 → a deliver confirm; the CONFIRMED turn invokes the REAL
+    deliver_to_topic tool (fix-4 §4.1)."""
+
+    async def _send(chat_id: int, prompt: str, **kw: Any) -> AsyncIterator[StreamEvent]:
+        await asyncio.sleep(0)
+        if prompt == "CONFIRMED":
+            tool = next(t for t in all_tools() if t.name == "deliver_to_topic")
+            # lab_id in BOTH shapes: the seeded girl has no active send, so
+            # _latest_send_target finds none and the tool needs the arg.
+            args: dict[str, Any] = {
+                "text_uz": "Savol bor?",
+                "text_ru": "Вопрос",
+                "lab_id": lab_id,
+            }
+            if general:
+                args["general"] = True
+            out = await tool.run(args, kw["tool_context"])
+            assert "delivered" in out["content"][0]["text"], out
+            yield StreamEvent(kind="end", text="готово")
+            return
+        yield StreamEvent(
+            kind="end",
+            text="Передаю вопрос лаборатории.\n[[TOAST: Отправляю…]]\n[[CONFIRM]]",
+        )
+
+    return _send
+
+
+async def test_deliver_girl_bound_confirm_no_banner(  # type: ignore[no-untyped-def]
+    e2e_bot,
+    seeded_trainee,
+    test_pool: asyncpg.Pool,
+) -> None:
+    # Writes LAB_MESSAGE(direction=manager) → the Task 8 DB arm → collapse,
+    # no banner, no brain_dialog_outcome_missing (was F-2A-2 live).
+    del seeded_trainee
+    await run_migrations(test_pool)
+    lab_id = await _seed_lab(test_pool)
+    contact_id, _pid = await _seed_girl(test_pool)
+
+    container = e2e_bot.dispatcher["dishka_container"]
+    pm = await container.get(NormalizerProcessManager)
+    pm.send = _deliver_brain(lab_id=lab_id, general=False)
+    pm.is_alive = lambda _tid: True
+
+    await _enter_dialog_and_type(e2e_bot, contact_id)
+    await e2e_bot.click_button(FlowStepCb(step=FlowStepAction.CONFIRM).pack())
+
+    row = await test_pool.fetchrow(
+        "SELECT payload FROM call_bot.candidate_events "
+        "WHERE contact_id = $1 AND event_type = 'lab_message'",
+        contact_id,
+    )
+    assert row is not None
+    # test_pool has the JSONB codec (_init_connection) → payload is already a
+    # dict; do NOT json.loads it (that crashes on a dict).
+    assert row["payload"]["direction"] == "manager"
+    for msg in e2e_bot.get_conversation():
+        assert FlowPrompts.brain_could_not_process() not in (msg.text or "")
+
+
+async def test_deliver_general_confirm_no_banner(  # type: ignore[no-untyped-def]
+    e2e_bot,
+    seeded_trainee,
+    test_pool: asyncpg.Pool,
+) -> None:
+    # general=True writes NO event (C26) — the outcome resolves via the
+    # code-set deliver_committed signal, never a banner.
+    del seeded_trainee
+    await run_migrations(test_pool)
+    lab_id = await _seed_lab(test_pool)
+    contact_id, _pid = await _seed_girl(test_pool)
+
+    container = e2e_bot.dispatcher["dishka_container"]
+    pm = await container.get(NormalizerProcessManager)
+    pm.send = _deliver_brain(lab_id=lab_id, general=True)
+    pm.is_alive = lambda _tid: True
+
+    await _enter_dialog_and_type(e2e_bot, contact_id)
+    await e2e_bot.click_button(FlowStepCb(step=FlowStepAction.CONFIRM).pack())
+
+    count = await test_pool.fetchval(
+        "SELECT count(*) FROM call_bot.candidate_events "
+        "WHERE contact_id = $1 AND event_type = 'lab_message'",
+        contact_id,
+    )
+    assert count == 0
+    for msg in e2e_bot.get_conversation():
+        assert FlowPrompts.brain_could_not_process() not in (msg.text or "")

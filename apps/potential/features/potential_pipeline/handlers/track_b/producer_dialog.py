@@ -383,12 +383,34 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
 
         # C7 outcome snapshot — three values BEFORE the CONFIRMED turn.
         snapshot = await outcome_service.take_snapshot(contact_id)
+
+        app_container = dishka_container.parent_container or dishka_container
+        tool_context = ToolContext(
+            telegram_id=tid,
+            role=trainee.role,
+            bot=bot,
+            container=app_container,
+            surface=Surface.MANAGER_ANALYSES,
+            file_id=(str(data["last_file_id"]) if data.get("last_file_id") else None),
+            # №16a: ONLY the ✅ turn unlocks the write tools.
+            confirmed=True,
+            # CODE-supplied girl id (finding #1): tools key on it, the brain
+            # never passes it. 0 = the FSM scratch is gone — pass None so the
+            # tool refuses loudly instead of FK-crashing on 0.
+            contact_id=contact_id or None,
+        )
         # The verified outcome is kept for _on_success (№16b): the FACTS
         # cross-check needs the committed SENT_TO_LAB payload, not a re-read.
         outcome_box: list[ConfirmOutcome] = []
 
         async def outcome_ok() -> bool:
             out = await outcome_service.outcome(contact_id, snapshot)
+            if not out.ok and tool_context.signals.deliver_committed:
+                # fix-4 §4.1: the event-less GENERAL deliver — the code-set
+                # post-success signal is as model-proof as a DB row (set by
+                # our tool strictly after the Telegram call returned).
+                logger.info("brain_dialog_outcome_from_deliver_signal", **log_extra)
+                out = ConfirmOutcome(ok=True, sent=False)
             outcome_box.append(out)
             return out.ok
 
@@ -469,21 +491,6 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
             # turn (the instant [[TOAST: …]] above replaced it — owner
             # decision 2026-07-04); the fresh card IS the success signal.
 
-        app_container = dishka_container.parent_container or dishka_container
-        tool_context = ToolContext(
-            telegram_id=tid,
-            role=trainee.role,
-            bot=bot,
-            container=app_container,
-            surface=Surface.MANAGER_ANALYSES,
-            file_id=(str(data["last_file_id"]) if data.get("last_file_id") else None),
-            # №16a: ONLY the ✅ turn unlocks the write tools.
-            confirmed=True,
-            # CODE-supplied girl id (finding #1): tools key on it, the brain
-            # never passes it. 0 = the FSM scratch is gone — pass None so the
-            # tool refuses loudly instead of FK-crashing on 0.
-            contact_id=contact_id or None,
-        )
         deps = BrainTurnDeps(
             bot=bot,
             manager=process_manager,

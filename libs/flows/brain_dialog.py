@@ -482,7 +482,8 @@ async def _confirm_turn_body(
         message_thread_id=deps.target.thread_id,
     )
 
-    # C7: the DB outcome is the truth — ToolSignals/reply text never are.
+    # C7 (fix-4 §4.1): a committed DB trace OR a code-set post-success delivery
+    # signal is the truth — the brain's reply text never is.
     if await outcome_ok():
         logger.info(
             "brain_dialog_confirmed",
