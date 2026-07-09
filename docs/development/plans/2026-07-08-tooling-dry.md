@@ -64,8 +64,8 @@ external tools were probed LIVE on this box this session (ledger below); `tighte
   re-run): `ast-grep --version` → 0.44.1 ✓; `scan -c <sgconfig> <path>` with an
   error-severity hit → **exit 1**; warning-severity hit → exit 0; `test -c <sgconfig>
   --skip-snapshot-tests` with a `[Missing]` invalid → **exit 4**, without the flag →
-  `[Wrong] No baseline found`; rule-level `files:` globs resolve vs the SCAN CWD (design
-  EMPIRICAL, refuter-reproduced); walker respects `.gitignore` → canary fixture must be
+  `[Wrong] No baseline found`; rule-level `files:` globs: CORRECTED at Execute — see C13
+  (projectDir-relative for in-project files, CWD-relative outside); walker respects `.gitignore` → canary fixture must be
   tracked; pattern `$X.f($$$A)` matches BOTH `await x.f(...)` and bare `x.f(...)` (probe:
   2/2 matches) — closes the spike's `[Missing]` bare-call class. Config keys used:
   `ruleDirs`, `testConfigs[].testDir` (paths relative to the file — spike sgconfig ✓).
@@ -170,6 +170,16 @@ external tools were probed LIVE on this box this session (ledger below); `tighte
   tooling with no trainee/manager-facing behaviour; `tooling/dry/README.md` is the doc.
 - **C12 check.sh assembly point:** design change 8 has no §4.11 slot → T10, after every
   piece it calls exists.
+- **C13 `files:` glob anchor (Execute 2026-07-09, live-probed 4 ways):** with `-c
+  sgconfig.yml`, a scanned file INSIDE the sgconfig's projectDir is matched against its
+  path RELATIVE TO THE PROJECTDIR (`tooling/dry/ast-grep`); a file OUTSIDE it is matched
+  against its CWD-relative path. Therefore the canary rule's glob is `canary/**` (the
+  planned `tooling/dry/ast-grep/canary/**` NEVER matches — probe: 0 hits), while T6's
+  `apps/lab/**`/`apps/**`/`libs/**` globs + file-path `ignores:` work as written (probe:
+  send_service.py:362 hit, card_ops.py ignored). The Plan-time claim «globs resolve vs
+  the SCAN CWD» holds only for files outside the projectDir; the CWD pin in check.sh
+  stays mandatory for exactly those rules. T2's rule snippet + harness-test assertion
+  amended accordingly.
 
 ## Task graph
 
@@ -283,7 +293,7 @@ def test_every_rule_is_error_severity_except_canary() -> None:
     for rule in _rules():
         if rule["id"] == "dry-canary":
             assert rule["severity"] == "warning"
-            assert rule["files"] == ["tooling/dry/ast-grep/canary/**"]
+            assert rule["files"] == ["canary/**"]  # projectDir-relative — C13
         else:
             assert rule["severity"] == "error", rule["id"]
 
@@ -318,7 +328,7 @@ message: CANARY — must ALWAYS hit its fixture; a scan with 0 canary findings =
 rule:
   pattern: dry_canary_marker($$$ARGS)
 files:
-  - tooling/dry/ast-grep/canary/**
+  - canary/**   # relative to the sgconfig projectDir — C13 (in-project files strip the prefix)
 ```
 
   `canary/canary_fixture.py`:
