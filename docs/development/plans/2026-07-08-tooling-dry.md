@@ -180,6 +180,12 @@ external tools were probed LIVE on this box this session (ledger below); `tighte
   the SCAN CWD» holds only for files outside the projectDir; the CWD pin in check.sh
   stays mandatory for exactly those rules. T2's rule snippet + harness-test assertion
   amended accordingly.
+- **C14 check.sh CWD pin must anchor on the SCRIPT, not the caller's CWD (Execute
+  2026-07-09, probe-caught):** the planned `cd "$(git rev-parse --show-toplevel)"` fails
+  the plan's own negative probe — run from `/root` (not a git repo) `git rev-parse`
+  errors out (`fatal: not a git repository`). Fix: resolve the repo from the script's
+  own location: `cd "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse
+  --show-toplevel)"`. T10's script line + drift-lock assertion amended.
 
 ## Task graph
 
@@ -1132,7 +1138,8 @@ _SH = Path(__file__).resolve().parents[3] / "tooling/dry/check.sh"
 def test_check_sh_exists_executable_and_pinned() -> None:
     text = _SH.read_text()
     assert os.access(_SH, os.X_OK)
-    assert 'cd "$(git rev-parse --show-toplevel)"' in text   # CWD pin
+    assert 'rev-parse --show-toplevel)"' in text             # CWD pin (script-anchored, C14)
+    assert '"$(dirname "${BASH_SOURCE[0]}")"' in text        # …resolved from the script
     assert "set -euo pipefail" in text
     assert 'JSCPD_VERSION="5.0.12"' in text                  # the ONE version site
     assert text.count("jscpd@${JSCPD_VERSION}") == 2         # selftest + radar
@@ -1151,7 +1158,9 @@ def test_check_sh_exists_executable_and_pinned() -> None:
 # tooling/dry — THE Post-work gate entry point (design §4.10).
 # Sub-steps print one-line verdicts; the script's exit code is the gate.
 set -euo pipefail
-cd "$(git rev-parse --show-toplevel)"   # CWD pin — ast-grep/jscpd globs resolve vs CWD
+# CWD pin — anchored on the SCRIPT's location (C14): callable from ANY directory,
+# even outside the repo; ast-grep/jscpd globs resolve vs this CWD.
+cd "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 
 JSCPD_VERSION="5.0.12"                  # the ONE pinned version (design §2 decision 6)
 
