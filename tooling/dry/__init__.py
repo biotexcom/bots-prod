@@ -1,1 +1,1 @@
-"""DRY mechanism — code-reuse gates: ast-grep blacklist, jscpd radar, registry, ratchets."""
+"""DRY mechanism — reuse gates: ast-grep blacklist, jscpd radar, registry, ratchets."""

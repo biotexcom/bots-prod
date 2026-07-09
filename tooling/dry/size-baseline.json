@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "noqa": {
+    "C901": 52,
+    "PLR0912": 10,
+    "PLR0913": 44,
+    "PLR0915": 38
+  },
+  "file_length_allowlist": [
+    "apps/lab/services/lab_intake_service.py",
+    "apps/potential/mcp_producer_tools.py"
+  ]
+}
