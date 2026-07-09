@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
 from collections.abc import AsyncGenerator, Callable
 from dataclasses import dataclass
@@ -59,6 +60,46 @@ DENY_ALL_FS: tuple[str, ...] = (*DENY_WRITE_EXEC, "Read")
 class StreamEvent:
     kind: _PublicKind
     text: str
+
+
+@dataclass(frozen=True, slots=True)
+class MediaAttachment:
+    """One in-memory file handed DIRECTLY to the model as a streaming-input
+    content block (fix-4 §4.5б; spike others/spike_fix4_direct_image.py —
+    image AND `document` PDF proven on SDK 0.2.95, num_turns=1). `kind`
+    picks the block type; `media_type` is the exact IANA mime."""
+
+    data: bytes
+    media_type: str
+    kind: Literal["image", "document"]
+
+
+def _media_prompt(
+    question: str, media: MediaAttachment
+) -> AsyncGenerator[dict[str, Any]]:
+    """ONE streaming-input user message: text block + base64 media block.
+    Built FRESH per query() attempt — an async generator is single-use and
+    the resume-retry loop may call query() twice."""
+    block: dict[str, Any] = {
+        "type": media.kind,
+        "source": {
+            "type": "base64",
+            "media_type": media.media_type,
+            "data": base64.standard_b64encode(media.data).decode(),
+        },
+    }
+
+    async def _gen() -> AsyncGenerator[dict[str, Any]]:
+        yield {
+            "type": "user",
+            "message": {
+                "role": "user",
+                "content": [{"type": "text", "text": question}, block],
+            },
+            "parent_tool_use_id": None,
+        }
+
+    return _gen()
 
 
 def _map_tools(tools: str) -> list[str] | ToolsPreset:
@@ -295,6 +336,7 @@ class ClaudeProcessManager:
         remember: bool = True,
         on_init: Callable[[], None] | None = None,
         tool_context: ToolContext | None = None,
+        media: MediaAttachment | None = None,
     ) -> AsyncGenerator[StreamEvent]:
         # Process-per-question on the SDK (design §2.2): query() spawns ONE CLI
         # subprocess per call and reaps it. Memory (design §2.1): pointer →
@@ -318,6 +360,7 @@ class ClaudeProcessManager:
                     resumed=resume_sid is not None,
                     sid=resume_sid,
                     question=question,
+                    has_media=media is not None,
                 )
                 attempt_resume = resume_sid
                 while True:  # at most 2 iterations: resumed attempt → fresh retry
@@ -331,7 +374,14 @@ class ClaudeProcessManager:
                         # generator at runtime — aclosing needs its .aclose.
                         stream_gen = cast(
                             "AsyncGenerator[Any]",
-                            query(prompt=question, options=options),
+                            query(
+                                prompt=(
+                                    question
+                                    if media is None
+                                    else _media_prompt(question, media)
+                                ),
+                                options=options,
+                            ),
                         )
                         async with contextlib.aclosing(stream_gen) as stream:
                             while True:

@@ -22,6 +22,7 @@ from fakeredis.aioredis import FakeRedis
 from libs.llm.engine.claude_process_manager import (
     MODEL_OPUS,
     ClaudeProcessManager,
+    MediaAttachment,
     StreamEvent,
 )
 from libs.llm.engine.redis_session_store import RedisSessionStore
@@ -115,6 +116,49 @@ async def test_add_dirs_default_empty() -> None:
     with patch("libs.llm.engine.claude_process_manager.query", fake):
         await _collect(mgr)
     assert cap["options"].add_dirs == []
+
+
+async def test_send_media_none_keeps_plain_string_prompt() -> None:
+    fake, cap = _fake_query([_result()])
+    mgr = ClaudeProcessManager(cwd="/x")
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
+        await _collect(mgr, q="hello")
+    assert cap["prompt"] == "hello"  # byte-identical legacy behaviour
+
+
+async def test_send_media_builds_streaming_input_block() -> None:
+    # fix-4 §4.5б — the exact spike-proven shape
+    # (others/spike_fix4_direct_image.py, SDK 0.2.95, num_turns=1).
+    import base64
+
+    fake, cap = _fake_query([_result()])
+    mgr = ClaudeProcessManager(cwd="/x")
+    media = MediaAttachment(data=b"\x89PNG", media_type="image/png", kind="image")
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
+        await _collect(mgr, q="read", media=media)
+    prompt = cap["prompt"]
+    assert not isinstance(prompt, str)
+    msgs = [m async for m in prompt]
+    assert msgs == [
+        {
+            "type": "user",
+            "message": {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": "read"},
+                    {
+                        "type": "image",
+                        "source": {
+                            "type": "base64",
+                            "media_type": "image/png",
+                            "data": base64.standard_b64encode(b"\x89PNG").decode(),
+                        },
+                    },
+                ],
+            },
+            "parent_tool_use_id": None,
+        }
+    ]
 
 
 # ---- brain-source injection (T1) --------------------------------------------
