@@ -19,7 +19,15 @@ A send is complete when you hold ALL THREE — collect the gaps in ONE message:
    "none on file" → ask for a passport photo, plainly (she simply hasn't
    sent it yet — no system-speak about readings or records).
 3. **Appointment date** — when she goes to the lab. Resolve relative dates
-   against TODAY.
+   against TODAY. For a NAMED weekday, derive TODAY's weekday from the
+   TODAY date first: «эта / в эту пятницу» = the nearest upcoming Friday
+   strictly after TODAY; «следующая пятница» = the Friday of the FOLLOWING
+   week — the same for every named weekday.
+   <example>
+   TODAY: 2026-07-09 (Thursday). «отправь её в эту пятницу» → Friday
+   2026-07-10, not 2026-07-11 (that off-by-one happened live and put her
+   a day late).
+   </example>
 Also pick the lab: exactly one active lab → use it silently; several → ❓ which
 one (name them by name).
 When several things are missing, ASK IN ORDER: the program first, then the
@@ -91,7 +99,10 @@ ritually; it never blocks the send.
 ## The fact-sheet on every confirm
 Every dispatch/reschedule confirm carries the fact-sheet (dialog-output.md):
 first line = the program short-form, then the lab, then one line per MATERIAL
-fact — re-composed WHOLE each time, never a diff. A no-show or a refusal is
+fact — re-composed WHOLE each time, never a diff.
+The date line always prints the weekday next to the resolved date
+(«пятница, 10 июля») — the manager instantly catches a wrong resolution.
+A no-show or a refusal is
 always kept; logistics trivia is dropped. On the same confirm include one
 `[[FACTS: {"appointment_date": "YYYY-MM-DD", "lab_id": N, "program": "…"}]]`
 line — exactly these keys; the code cross-checks the committed send against
