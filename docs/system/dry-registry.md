@@ -1,0 +1,263 @@
+# DRY-реестр — generated
+<!-- DO NOT EDIT BY HAND — regenerated each Post-work by tooling/dry/registry/build_registry.py -->
+
+| component | path | описание | consumers | projects | level |
+|---|---|---|---|---|---|
+| `apps.call_bot.common.constants` | `apps/call_bot/common/constants.py` | (no docstring) | 1 | apps.call_bot | common |
+| `apps.potential.common.constants` | `apps/potential/common/constants.py` | Potential constants — page size, filter keys. | 12 | apps.potential | common |
+| `libs.ad_intake.channel` | `libs/ad_intake/channel.py` | Channel descriptor — the per-source knobs the shared intake core needs. | 2 | libs | libs |
+| `libs.ad_intake.models` | `libs/ad_intake/models.py` | Frozen value objects crossing the repo↔service↔adapter boundary. | 5 | libs | libs |
+| `libs.ad_intake.pool_flags` | `libs/ad_intake/pool_flags.py` | Pool-flag-column → ad-source registry — the ONE mapping both AD4 gates share. | 3 | apps.call_bot, libs | libs |
+| `libs.ad_intake.protocols` | `libs/ad_intake/protocols.py` | Repository Protocol — defined where it is consumed (the service layer). | 2 | libs | libs |
+| `libs.ad_intake.repo` | `libs/ad_intake/repo.py` | AdIntakeRepository — asyncpg access to call_bot.* for ad intake. | 1 | libs | libs |
+| `libs.ad_intake.round_robin` | `libs/ad_intake/round_robin.py` | Round-robin pick — pure strategy (least-recently-assigned, NULLS first). | 2 | libs | libs |
+| `libs.ad_intake.service` | `libs/ad_intake/service.py` | IntakeService — the submit use case (one transaction). | 1 | libs | libs |
+| `libs.api.routes.health` | `libs/api/routes/health.py` | Health check endpoint. | 0 | — | libs |
+| `libs.api.routes.telegram` | `libs/api/routes/telegram.py` | Telegram webhook endpoint. | 0 | — | libs |
+| `libs.core.ad_sources` | `libs/core/ad_sources.py` | Single extensible registry of contact origins that count as an "ad lead". | 4 | apps.ad_telegram, apps.call_bot, libs | libs |
+| `libs.core.config` | `libs/core/config.py` | Application settings — shared + per-domain nested config. | 66 | apps.call_bot, apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.core.constants` | `libs/core/constants.py` | (no docstring) | 2 | apps.call_bot, libs | libs |
+| `libs.core.date_format` | `libs/core/date_format.py` | Bilingual day-month date formatting (RU / UZ), shared across projects. | 3 | apps.lab, apps.potential | libs |
+| `libs.core.discovery` | `libs/core/discovery.py` | Auto-discovery utilities for routers and Dishka providers. | 10 | apps.ad_telegram, apps.call_bot, apps.lab, apps.potential, apps.qa | libs |
+| `libs.core.errors` | `libs/core/errors.py` | Base error hierarchy for all bots in the monorepo. | 9 | apps.call_bot, apps.potential, apps.qa | libs |
+| `libs.core.i18n` | `libs/core/i18n.py` | Bilingual i18n helpers with per-request language via ContextVar. | 94 | apps.ad_telegram, apps.call_bot, apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.core.logging_config` | `libs/core/logging_config.py` | structlog configuration — shared across all bots. | 0 | — | libs |
+| `libs.core.mrz` | `libs/core/mrz.py` | ICAO 9303 MRZ check digits — TD3 (passport booklet) + TD1 (ID card). | 1 | apps.potential | libs |
+| `libs.core.passport_dates` | `libs/core/passport_dates.py` | Passport date facts computed by CODE (fix-1 #2, dev-ai-brain Hard rule 4: | 1 | libs | libs |
+| `libs.core.phone` | `libs/core/phone.py` | Phone helpers shared across projects (DRY — see AD1 design §2a/§2). | 6 | apps.ad_telegram, apps.call_bot, apps.potential, libs | libs |
+| `libs.core.timezone` | `libs/core/timezone.py` | Timezone helpers — the single source of truth for clocks in the monorepo. | 42 | apps.call_bot, apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.dev.redis_hooks` | `libs/dev/redis_hooks.py` | Dev Redis lifecycle hooks — flush on startup/shutdown, preserve session keys. | 0 | — | libs |
+| `libs.files.capture` | `libs/files/capture.py` | FileCaptureService — the code-driven total-capture seam (foundation §10 / | 4 | apps.lab, apps.potential, libs | libs |
+| `libs.files.model` | `libs/files/model.py` | The `call_bot.files` row (1a design §4.4). NOT the vision handle — that is | 2 | libs | libs |
+| `libs.files.reconcile` | `libs/files/reconcile.py` | GcsReconciler — the GCS self-healing pair (1d Task 20 / §D-4.15). | 0 | — | libs |
+| `libs.files.repo` | `libs/files/repo.py` | FilesRepository — asyncpg CRUD for call_bot.files. | 8 | apps.lab, apps.potential, libs | libs |
+| `libs.flows.brain_dialog` | `libs/flows/brain_dialog.py` | brain_dialog — the buttonless conductor engine (1c §4.1, foundation §3). | 4 | apps.lab, apps.potential | libs |
+| `libs.flows.date_picker` | `libs/flows/date_picker.py` | DatePickerFlow -- calendar entry via StyledCalendar. | 32 | apps.potential, libs | libs |
+| `libs.flows.dialog_collapse` | `libs/flows/dialog_collapse.py` | Dialog-collapse — the standing shared ending of EVERY brain dialog | 1 | apps.potential | libs |
+| `libs.flows.preconfirm` | `libs/flows/preconfirm.py` | PreconfirmTextInputFlow -- step-0 suggestion chooser + nested TextInputWithLLMFlow. | 2 | apps.potential, libs | libs |
+| `libs.flows.text_input_llm` | `libs/flows/text_input_llm.py` | TextInputWithLLMFlow — entry transition + FSM setup (Phase S12/S50). | 44 | apps.lab, apps.potential, libs | libs |
+| `libs.flows.text_step` | `libs/flows/text_step.py` | Generic single-step validated text-input engine (AD1 §3). | 2 | apps.ad_telegram, libs | libs |
+| `libs.llm.engine.claude_pool` | `libs/llm/engine/claude_pool.py` | Per-pool Claude concurrency (design §2 / reuse §1.2). | 8 | apps.lab, apps.potential, libs | libs |
+| `libs.llm.engine.claude_process_manager` | `libs/llm/engine/claude_process_manager.py` | (no docstring) | 14 | apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.llm.engine.claude_runner` | `libs/llm/engine/claude_runner.py` | Shared Claude runner: placeholder + waiting animation + run-once, fire-and-forget. | 8 | apps.call_bot, apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.llm.engine.document_reader` | `libs/llm/engine/document_reader.py` | The ONE shared vision service — the caller of the `VisionReader` port (ports & | 5 | libs | libs |
+| `libs.llm.engine.normalizer_surface` | `libs/llm/engine/normalizer_surface.py` | Surface = DATA (design §3 / reuse §1.3). A surface is one registry row that | 4 | apps.lab, apps.potential, libs | libs |
+| `libs.llm.engine.redis_session_store` | `libs/llm/engine/redis_session_store.py` | Redis adapter for the Agent SDK SessionStore + per-surface session pointer. | 5 | apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.llm.gemini.client` | `libs/llm/gemini/client.py` | Vertex google-genai client builder + a bare concurrency cap. First true | 2 | libs | libs |
+| `libs.llm.gemini.config` | `libs/llm/gemini/config.py` | Gemini reviewer knobs (primitives only — translated to the SDK config in | 1 | libs | libs |
+| `libs.llm.gemini.cost` | `libs/llm/gemini/cost.py` | Compute per-response USD from Gemini usage_metadata (vision cost tracking). | 2 | libs | libs |
+| `libs.llm.mcp.registry` | `libs/llm/mcp/registry.py` | The MCP foundation: a tiny registry of role-gated assistant tools. | 10 | apps.lab, apps.potential, libs | libs |
+| `libs.llm.mcp.server` | `libs/llm/mcp/server.py` | Assemble the in-process SDK MCP server for ONE requester. Role gate is | 1 | libs | libs |
+| `libs.llm.mcp.tools.read_file` | `libs/llm/mcp/tools/read_file.py` | The `read_file` MCP tool — the operators' hands for reading documents | 1 | apps.lab | libs |
+| `libs.llm.usage` | `libs/llm/usage.py` | LlmUsageRecorder — one call_bot.llm_usage row per LLM call, 100 % coverage | 5 | libs | libs |
+| `libs.middleware.dialog.content_filter` | `libs/middleware/dialog/content_filter.py` | ContentFilterMiddleware — single global instance with feature-registered rules. | 8 | apps.ad_telegram, apps.potential, apps.qa, libs | libs |
+| `libs.middleware.dispatcher.behaviour_log` | `libs/middleware/dispatcher/behaviour_log.py` | BehaviourLogMiddleware — the single source of 100% behavioural capture. | 1 | libs | libs |
+| `libs.middleware.dispatcher.error_handler` | `libs/middleware/dispatcher/error_handler.py` | Telegram error handling middleware — global error catch. | 1 | libs | libs |
+| `libs.middleware.dispatcher.lang` | `libs/middleware/dispatcher/lang.py` | Language middleware -- sets per-user language from Telegram language_code. | 1 | libs | libs |
+| `libs.middleware.dispatcher.logging_context` | `libs/middleware/dispatcher/logging_context.py` | Logging context middleware — binds user_id, update_type, flow_run_id. | 1 | libs | libs |
+| `libs.middleware.dispatcher.throttle` | `libs/middleware/dispatcher/throttle.py` | ThrottleMiddleware — in-memory callback_query debounce. | 1 | libs | libs |
+| `libs.middleware.feature.manager_access` | `libs/middleware/feature/manager_access.py` | ManagerAccessMiddleware — DB-driven access control for private chat. | 3 | apps.call_bot, apps.potential, apps.qa | libs |
+| `libs.middleware.feature.topic_group_guard` | `libs/middleware/feature/topic_group_guard.py` | Generic group-surface guard (design §3.12 / §7.2). A fusion of | 2 | apps.lab | libs |
+| `libs.models.age` | `libs/models/age.py` | display_age — the ONE age helper for BOTH projects' renders (1c §4.7). | 6 | apps.call_bot, apps.potential, libs | libs |
+| `libs.models.contact` | `libs/models/contact.py` | Contact model — represents a row in call_bot.contacts. | 8 | apps.call_bot, apps.potential, libs | libs |
+| `libs.models.contact_phone` | `libs/models/contact_phone.py` | ContactPhone model — represents a row in call_bot.contact_phones. | 7 | apps.call_bot, apps.potential, libs | libs |
+| `libs.models.enums` | `libs/models/enums.py` | Shared enums across all bots. | 37 | apps.call_bot, apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.models.manager` | `libs/models/manager.py` | Manager model — represents a row in call_bot.managers. | 8 | apps.call_bot, apps.potential, apps.qa, libs | libs |
+| `libs.models.qa_surface` | `libs/models/qa_surface.py` | QaSurface — the assistant Home surface (text + optional keyboard). | 2 | apps.call_bot, apps.qa | libs |
+| `libs.models.report_file` | `libs/models/report_file.py` | A built report file, ready to send as a Telegram document. Generic across | 2 | apps.potential, libs | libs |
+| `libs.providers.ad_intake` | `libs/providers/ad_intake.py` | Dishka wiring for the shared ad-intake core (APP scope, stateless). | 1 | libs | libs |
+| `libs.providers.classifier` | `libs/providers/classifier.py` | DI for the capture auto-classifier (1d §D-4.11). | 1 | libs | libs |
+| `libs.providers.claude_pools` | `libs/providers/claude_pools.py` | DI for per-pool Claude concurrency + the shared document-reader | 1 | libs | libs |
+| `libs.providers.files` | `libs/providers/files.py` | DI for the conduit total-capture layer (1a design §2.4/§2.6). | 1 | libs | libs |
+| `libs.providers.infra` | `libs/providers/infra.py` | Infrastructure DI provider — APP scope shared resources. | 1 | libs | libs |
+| `libs.providers.llm_usage` | `libs/providers/llm_usage.py` | DI for the 100 %-coverage LLM accounting recorder (1a design §2.5/§2.6). | 1 | libs | libs |
+| `libs.providers.storage` | `libs/providers/storage.py` | DI for the conduit blob storage (1a design §2.3/§2.6). | 1 | libs | libs |
+| `libs.providers.unseen` | `libs/providers/unseen.py` | DI for the 💎 tab badge reader (1d Task 22 / C7). Manual-list provider | 1 | libs | libs |
+| `libs.providers.vision` | `libs/providers/vision.py` | DI for the conduit vision service (1a design §2.1/§2.6) — REPLACES the old | 1 | libs | libs |
+| `libs.reporting.builder` | `libs/reporting/builder.py` | The report-builder boundary: a libs Protocol so a consumer (the qa assistant | 2 | apps.potential, apps.qa | libs |
+| `libs.reporting.report_window` | `libs/reporting/report_window.py` | Fixed report windows in Asia/Tashkent. Shared by every report tool | 3 | apps.potential, apps.qa, libs | libs |
+| `libs.reporting.workbook` | `libs/reporting/workbook.py` | Generic .xlsx scaffolding shared by every report (Потенциальные now, Обзвон | 2 | apps.potential | libs |
+| `libs.repositories.protocols` | `libs/repositories/protocols.py` | Repository protocols — ISP-split by consumer use-case. | 39 | apps.call_bot, apps.lab, apps.potential, libs | libs |
+| `libs.repositories.unseen_lab_messages` | `libs/repositories/unseen_lab_messages.py` | UnseenLabCounts — the 💎 tab badge source (1d Task 22 / §D-4.8, C7). | 3 | apps.call_bot, libs | libs |
+| `libs.scheduler.scheduler` | `libs/scheduler/scheduler.py` | Project-agnostic APScheduler engine (no feature-project imports). | 0 | — | libs |
+| `libs.storage.blob` | `libs/storage/blob.py` | The BlobStore port (hexagonal, 1a design §2.3). | 6 | libs | libs |
+| `libs.storage.gcs` | `libs/storage/gcs.py` | GcsStore — the BlobStore adapter over google-cloud-storage. | 1 | libs | libs |
+| `libs.telegram.autodelete` | `libs/telegram/autodelete.py` | Awaited self-deleting error reply (AD1 §1). | 2 | apps.ad_telegram, libs | libs |
+| `libs.telegram.bot_info` | `libs/telegram/bot_info.py` | Shared bot profile setup — parameterized for multi-domain monorepo. | 0 | — | libs |
+| `libs.telegram.calendar` | `libs/telegram/calendar.py` | Custom calendar renderer with colored buttons. | 31 | apps.potential, libs | libs |
+| `libs.telegram.colored_button` | `libs/telegram/colored_button.py` | Coloured inline button helper (Bot API 9.4+, aiogram 3.25+). | 49 | apps.ad_telegram, apps.call_bot, apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.telegram.delete_messages` | `libs/telegram/delete_messages.py` | Chunked deletion of bot messages with safe error swallowing. | 5 | apps.call_bot, apps.lab, apps.potential, libs | libs |
+| `libs.telegram.edit_message` | `libs/telegram/edit_message.py` | Edit-only message update with safe error swallowing. | 46 | apps.ad_telegram, apps.call_bot, apps.potential, apps.qa, libs | libs |
+| `libs.telegram.filters` | `libs/telegram/filters.py` | Generic aiogram filters shared across features. | 4 | apps.ad_telegram, apps.call_bot, apps.potential, apps.qa | libs |
+| `libs.telegram.group_sender` | `libs/telegram/group_sender.py` | GroupSender — the ONE flood-aware gateway for forum-group sends/edits | 11 | apps.lab | libs |
+| `libs.telegram.llm_message` | `libs/telegram/llm_message.py` | Send free-form LLM/assistant text under the global HTML parse_mode. | 4 | apps.potential, apps.qa, libs | libs |
+| `libs.telegram.manager_lookup` | `libs/telegram/manager_lookup.py` | Cached membership lookup shared by the access middleware and NotManager filter. | 2 | libs | libs |
+| `libs.telegram.markdown_html` | `libs/telegram/markdown_html.py` | Convert a locked Markdown subset to Telegram HTML, safely. | 5 | apps.lab, apps.potential, libs | libs |
+| `libs.telegram.message_tracker` | `libs/telegram/message_tracker.py` | MessageTracker — FSM implementation for message ID tracking. | 0 | — | libs |
+| `libs.telegram.schedule_delete` | `libs/telegram/schedule_delete.py` | Shared schedule_delete — auto-delete messages after a delay. | 4 | apps.call_bot, libs | libs |
+| `libs.telegram.service_messages` | `libs/telegram/service_messages.py` | Service-message content types shared by the group/DM middlewares. | 2 | libs | libs |
+| `libs.telegram.telegram_error_handler` | `libs/telegram/telegram_error_handler.py` | Logging handler — sends ERROR+ logs to Telegram error topic. | 0 | — | libs |
+| `libs.templates.anketa_block` | `libs/templates/anketa_block.py` | Shared contact-anketa block for Обзвон + Потенциальные main cards (Bug 9). | 2 | apps.call_bot, apps.potential | libs |
+| `libs.templates.bot_description` | `libs/templates/bot_description.py` | Bot description — shared, set once at startup from main.py. | 0 | — | libs |
+| `libs.templates.channel_icons` | `libs/templates/channel_icons.py` | Single source of truth for channel→icon: Telegram = 📣, WhatsApp = 💬. | 3 | apps.ad_telegram, apps.call_bot, libs | libs |
+| `libs.templates.claude_banners` | `libs/templates/claude_banners.py` | Shared Claude infra banner templates — errors and status. | 6 | apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.templates.content_filter` | `libs/templates/content_filter.py` | Content filter middleware templates (shared across features). | 5 | apps.ad_telegram, apps.call_bot, apps.potential, apps.qa, libs | libs |
+| `libs.templates.flows` | `libs/templates/flows.py` | Universal prompts for `libs/flows/` consumers. | 37 | apps.potential, libs | libs |
+| `libs.templates.main_keyboard` | `libs/templates/main_keyboard.py` | Inline-tab anchor keyboard for the single-chat tab UX (Phase S5c). | 5 | apps.call_bot | libs |
+| `libs.templates.manager_access` | `libs/templates/manager_access.py` | Manager access middleware templates (shared across features). | 3 | apps.call_bot, apps.potential, apps.qa | libs |
+| `libs.templates.phone_block` | `libs/templates/phone_block.py` | Shared phone-block formatter for contact cards (Обзвон + Потенциальные). | 2 | apps.potential, libs | libs |
+| `libs.templates.report` | `libs/templates/report.py` | Shared report-surface strings. Lives in libs/ because both the qa button | 2 | apps.potential, apps.qa | libs |
+| `libs.templates.report_picker` | `libs/templates/report_picker.py` | Shared period-picker for report tools (Потенциальные now, Обзвон in MCP2). | 1 | apps.qa | libs |
+| `libs.templates.topic_group` | `libs/templates/topic_group.py` | Bilingual texts for the topic-group surfaces — `TopicGroupGuard` and the | 3 | apps.lab, libs | libs |
+| `libs.templates.waiting_phrases` | `libs/templates/waiting_phrases.py` | (no docstring) | 1 | libs | libs |
+| `libs.topics.topic_service` | `libs/topics/topic_service.py` | Forum-topic lifecycle engine (design §3.4 / §7.1, reuse §0b). ONE generic | 9 | apps.lab | libs |
+| `libs.vision.classifier` | `libs/vision/classifier.py` | FileClassifier — the Gemini-Flash per-file label at capture (1d §D-4.11). | 3 | libs | libs |
+| `libs.vision.claude_reader` | `libs/vision/claude_reader.py` | ClaudeVisionReader — the Claude-side VisionReader adapter (1a design §2.1/§4.3). | 1 | libs | libs |
+| `libs.vision.errors` | `libs/vision/errors.py` | Vision error taxonomy — the source + cause of an infra-level vision failure. | 4 | libs | libs |
+| `libs.vision.escalation` | `libs/vision/escalation.py` | VisionEscalator — throttled vision-infra pages to the error topic | 2 | libs | libs |
+| `libs.vision.frames` | `libs/vision/frames.py` | ffmpeg frame-extraction for video УЗИ intake (design §1.2, LAB2b). | 2 | apps.lab, libs | libs |
+| `libs.vision.gemini_reader` | `libs/vision/gemini_reader.py` | GeminiVisionReader — the PRIMARY VisionReader adapter (1a design §2.1/§4.2). | 2 | libs | libs |
+| `libs.vision.reader` | `libs/vision/reader.py` | The VisionReader port (hexagonal, 1a design §2.1/§4.1). | 4 | libs | libs |
+| `libs.vision.route` | `libs/vision/route.py` | Per-read vision routing (fix-2b §4.2) — a pure precedence table. | 1 | libs | libs |
+
+## Кандидаты лестницы
+
+### ⬇️ demote
+- `libs.core.mrz`
+- `libs.flows.dialog_collapse`
+- `libs.llm.mcp.tools.read_file`
+- `libs.middleware.feature.topic_group_guard`
+- `libs.reporting.workbook`
+- `libs.telegram.group_sender`
+- `libs.templates.main_keyboard`
+- `libs.templates.report_picker`
+- `libs.topics.topic_service`
+
+### ⬆️ promote-to-common
+- `apps.call_bot.features.trainee.gate_recompute`
+- `apps.call_bot.features.trainee.render_batch`
+- `apps.call_bot.features.trainee.render_card`
+- `apps.lab.features.board.card_ops`
+- `apps.lab.features.board.render`
+- `apps.lab.features.board.templates`
+
+## Modules without cards
+
+### libs (lock 2 — allowlist)
+- `libs.ad_intake.channel`
+- `libs.ad_intake.models`
+- `libs.ad_intake.pool_flags`
+- `libs.ad_intake.protocols`
+- `libs.ad_intake.repo`
+- `libs.ad_intake.round_robin`
+- `libs.ad_intake.service`
+- `libs.api.routes.health`
+- `libs.api.routes.telegram`
+- `libs.core.ad_sources`
+- `libs.core.config`
+- `libs.core.constants`
+- `libs.core.date_format`
+- `libs.core.discovery`
+- `libs.core.errors`
+- `libs.core.i18n`
+- `libs.core.logging_config`
+- `libs.core.mrz`
+- `libs.core.passport_dates`
+- `libs.core.phone`
+- `libs.core.timezone`
+- `libs.files.capture`
+- `libs.files.model`
+- `libs.files.reconcile`
+- `libs.files.repo`
+- `libs.flows.brain_dialog`
+- `libs.flows.date_picker`
+- `libs.flows.dialog_collapse`
+- `libs.flows.preconfirm`
+- `libs.flows.text_input_llm`
+- `libs.flows.text_step`
+- `libs.llm.engine.claude_pool`
+- `libs.llm.engine.claude_process_manager`
+- `libs.llm.engine.claude_runner`
+- `libs.llm.engine.document_reader`
+- `libs.llm.engine.normalizer_surface`
+- `libs.llm.engine.redis_session_store`
+- `libs.llm.gemini.client`
+- `libs.llm.gemini.config`
+- `libs.llm.gemini.cost`
+- `libs.llm.mcp.registry`
+- `libs.llm.mcp.server`
+- `libs.llm.mcp.tools.read_file`
+- `libs.llm.usage`
+- `libs.middleware.dialog.content_filter`
+- `libs.middleware.dispatcher.behaviour_log`
+- `libs.middleware.dispatcher.error_handler`
+- `libs.middleware.dispatcher.lang`
+- `libs.middleware.dispatcher.logging_context`
+- `libs.middleware.dispatcher.throttle`
+- `libs.middleware.feature.manager_access`
+- `libs.middleware.feature.topic_group_guard`
+- `libs.models.age`
+- `libs.models.contact`
+- `libs.models.contact_phone`
+- `libs.models.enums`
+- `libs.models.manager`
+- `libs.models.qa_surface`
+- `libs.models.report_file`
+- `libs.providers.ad_intake`
+- `libs.providers.classifier`
+- `libs.providers.claude_pools`
+- `libs.providers.files`
+- `libs.providers.infra`
+- `libs.providers.llm_usage`
+- `libs.providers.storage`
+- `libs.providers.unseen`
+- `libs.providers.vision`
+- `libs.reporting.builder`
+- `libs.reporting.report_window`
+- `libs.reporting.workbook`
+- `libs.repositories.protocols`
+- `libs.repositories.unseen_lab_messages`
+- `libs.scheduler.scheduler`
+- `libs.storage.blob`
+- `libs.storage.gcs`
+- `libs.telegram.autodelete`
+- `libs.telegram.bot_info`
+- `libs.telegram.calendar`
+- `libs.telegram.colored_button`
+- `libs.telegram.delete_messages`
+- `libs.telegram.edit_message`
+- `libs.telegram.filters`
+- `libs.telegram.group_sender`
+- `libs.telegram.llm_message`
+- `libs.telegram.manager_lookup`
+- `libs.telegram.markdown_html`
+- `libs.telegram.message_tracker`
+- `libs.telegram.schedule_delete`
+- `libs.telegram.service_messages`
+- `libs.telegram.telegram_error_handler`
+- `libs.templates.anketa_block`
+- `libs.templates.bot_description`
+- `libs.templates.channel_icons`
+- `libs.templates.claude_banners`
+- `libs.templates.content_filter`
+- `libs.templates.flows`
+- `libs.templates.main_keyboard`
+- `libs.templates.manager_access`
+- `libs.templates.phone_block`
+- `libs.templates.report`
+- `libs.templates.report_picker`
+- `libs.templates.topic_group`
+- `libs.templates.waiting_phrases`
+- `libs.topics.topic_service`
+- `libs.vision.classifier`
+- `libs.vision.claude_reader`
+- `libs.vision.errors`
+- `libs.vision.escalation`
+- `libs.vision.frames`
+- `libs.vision.gemini_reader`
+- `libs.vision.reader`
+- `libs.vision.route`
+
+### apps/*/common (report-only)
+- `apps.call_bot.common.constants`
+- `apps.potential.common.constants`

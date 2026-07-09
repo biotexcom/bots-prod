@@ -51,6 +51,7 @@ dev = [
     "deepeval>=4.0.7",
     "ast-grep-cli>=0.44.1",
     "pyyaml>=6.0",
+    "grimp>=3.15",
 ]
 
 [tool.uv]
