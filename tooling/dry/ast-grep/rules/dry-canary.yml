@@ -1,0 +1,8 @@
+id: dry-canary
+language: python
+severity: warning
+message: CANARY — must ALWAYS hit its fixture; a scan with 0 canary findings = broken harness (wrong CWD / config typo), never a clean repo
+rule:
+  pattern: dry_canary_marker($$$ARGS)
+files:
+  - canary/**   # relative to the sgconfig projectDir — plan C13 (in-project files strip the prefix)

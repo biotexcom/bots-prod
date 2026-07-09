@@ -72,7 +72,9 @@ tooling/dry/check.sh
 ```
 
 One command, run from anywhere (it pins its own CWD to the repo root — ast-grep
-`files:` globs and jscpd scan roots resolve against the CWD). It scans the
+`files:` globs for `apps/**`/`libs/**` and jscpd scan roots resolve against the
+CWD; globs for files inside `tooling/dry/ast-grep/` itself are projectDir-relative
+— plan C13). It scans the
 blacklist, greps the canary, runs rule-tests, self-tests the jscpd harness, diffs
 the radar against `baseline.json`, regenerates the registry, shrinks the SIZE
 ratchets, and stages the regenerated artifacts (lockfile behaviour). Exit 0 =
