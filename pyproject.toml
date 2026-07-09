@@ -105,6 +105,7 @@ python_version = "3.13"
 strict = true
 ignore_missing_imports = true
 plugins = ["pydantic.mypy"]
+enable_error_code = ["deprecated"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
