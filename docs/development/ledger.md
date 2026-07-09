@@ -49,4 +49,5 @@ acceptance). Post-work fixes committed `f441a2af`; this close is a separate docs
   `2026-07-08-dry-tooling-design.md` SURVIVE (multi-phase design referenced by the pending dry-2 row
   46; seed cited by CLAUDE.md + the design + now dry-2 row 46 — non-orphan). Deleted plan + hand-off;
   deleted backlog row 45, updated row 46 (Status → NEXT: Plan); seeded `handoff/tooling-dry-2.md`.
-  Orphan sweep: no plans/handoff file left unreferenced. process-observations appended this session: 0.
+  Orphan sweep: no plans/handoff file left unreferenced. process-observations appended this session: 1
+  (worktree `.env.test` friction — a fresh worktree lacks gitignored files → 32+32 spurious failures).
