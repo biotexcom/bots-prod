@@ -34,3 +34,15 @@ def test_hook_requires_reuse_catalog_gate() -> None:
 def test_dev_execute_has_dry_in_flow() -> None:
     text = _read(".claude/skills/dev-execute/SKILL.md")
     assert "NEVER write the 3rd duplicate" in text
+
+
+def test_dev_post_work_has_dry_gate_step() -> None:
+    text = _read(".claude/skills/dev-post-work/SKILL.md")
+    assert "3 dry gate" in text  # the step list
+    assert "## 3. Dry gate" in text  # the section
+    assert "tooling/dry/check.sh" in text  # names the ONE entry point
+    assert "9 close phase" in text  # renumber landed
+    assert "steps 1-5" not in text  # stale cross-refs would misdirect fixes
+    assert "EXCEPT step 5" not in text
+    assert "Step 8 ledger line" not in text
+    assert "0–8" not in text
