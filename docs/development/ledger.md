@@ -1,53 +1,14 @@
-# Ledger — tooling-dry-1 · Post-work session · 2026-07-09
-
-Strict sequential quality gate over the phase diff (`68e93fd2..HEAD` minus the foreign
-fix-4-seed commit `a7b300b7`). Ran on branch `dry-postwork` in worktree
-`/root/clinic-bot-dry-postwork` (owner decision — `master` left free for live fix-2a/3
-acceptance). Post-work fixes committed `f441a2af`; this close is a separate docs commit.
+# Ledger — conveyor-1-fix-4 · Design session · 2026-07-09
 
 ## Step ledger
-- [x] Step 0 (verify-gate): DONE — full `pytest tests/` → 6060 passed, 1 xfailed, 0 failed
-  (after provisioning the worktree's gitignored `.env.test` — the 32 failed + 32 errored on
-  the first run were purely missing-env, not a regression). Anti-reward-hacking: `git diff
-  68e93fd2 -- tests/` is all NEW files (+367, 0 deletions) — no existing assertion weakened.
-- [x] Step 1 (/lint): DONE — fixed 2 ruff (E501, SIM300), 7 unformatted files, 10 mypy-strict
-  errors, all confined to the new `tooling/**`/`tests/tooling/**` files Execute's lint missed.
-  `ruff check` + `ruff format --check` + `mypy` clean on 98 changed files.
-- [x] Step 2 (conditional gates): DONE — only /e2e triggered (T6 lab tombstone reroute): covered
-  by test_cancel_send/test_send_service/test_card_ops (green), HTML-safety verified. NOT triggered
-  (stated): /db-audit (repo edits are `# noqa` markers only — no SQL/migration), /mock-sync (same
-  `edit_message_caption` via an existing helper — no new bot method/update-type), /perf (no
-  hot-path logic change), doc-sync (no feature spec/manager-skill/AI-brain).
-- [x] Step 3 (/test-quality): DONE — mutmut not installed → manual mutation analysis on
-  `fingerprint` + `clone_classes`; existing tests kill the primary-logic mutants. The one real gap
-  (whitespace-strip survivor — independently found by pr-test-analyzer) is now CLOSED by a new test.
-- [x] Step 4 (/audit): DONE — bandit 0 High (3 Medium B608 are pre-existing + non-reachable: static
-  `_COLUMNS`/`_ALLOWED_COLUMNS` constants + parameterized `$n` values); gitleaks `68e93fd2..HEAD` →
-  no leaks; pip-audit → no CVEs; radon avg A (no D/E); vulture clean; tooling has no broad/swallowed
-  excepts (fail-loud dev tools).
-- [x] Step 5 (review-pr): DONE — 6 orthogonal subagents (code-reviewer, code-simplifier,
-  silent-failure-hunter, type-design-analyzer, comment-analyzer, pr-test-analyzer) on the phase
-  diff. Convergent gate-integrity defects FIXED: jscpd 0-pairs silent baseline-wipe → floor-guard
-  RED; check.sh size-growth gap → added `size_ratchet --check`; jscpd self-test → real `--config`.
-  Test-teeth added: ast-grep rule-tests run in pytest, fingerprint whitespace-insensitivity,
-  floor-guard, card_ops HTML/kb-none. Cleanups: S1-S4 dead params/dedup, `SizeBaseline.noqa` →
-  `Mapping`, accurate path+content docstring, rel-path rule-of-three output. Pushed back:
-  type-design "vestigial dict" (it is the waiver slot, used by test_gate_green). A reviewer finding
-  CORRECTED my own repair: the T6 "parity restore" (plain-text tombstone) fought the fix-2a §4.14
-  card-HTML boundary drift-lock (`test_card_parse_mode_boundary.py`) → reverted; T6-as-HTML is the
-  correct alignment (tombstone body is HTML-safe). Deferred (see git log `f441a2af`): jscpd Pydantic
-  boundary parse (version pinned → floor-guard covers the catastrophic drift), bare-`# noqa` ratchet
-  evasion, dirty-baseline-after-RED, Literal noqa keys, promote_candidates/_snapshot/_shrink tests.
-- [x] Step 6 (final verify): DONE — full `pytest tests/` → 6064 passed, 1 xfailed (the 4 new tests
-  included); `ruff check` + `format --check` + `mypy` clean on 98 files; `bash tooling/dry/check.sh`
-  → `== dry gate: GREEN ==` (exit 0), registry byte-identical (118 rows, nothing staged).
-- [x] Step 7 (/commit): DONE — post-work fixes committed `f441a2af` (17 files, +353/-179).
-- [x] Step 8 (close phase): DONE — citation-sweep: for the two deleted files `2026-07-08-tooling-dry.md`
-  (plan) + `handoff/tooling-dry.md`, refs were in ledger.md (rewritten here → repointed to git log),
-  backlog row 45 (deleted), and process-observations #80 (a HISTORICAL fix-3 incident record — left
-  intact as an archive, like git log). The design `2026-07-08-tooling-dry-design.md` + seed
-  `2026-07-08-dry-tooling-design.md` SURVIVE (multi-phase design referenced by the pending dry-2 row
-  46; seed cited by CLAUDE.md + the design + now dry-2 row 46 — non-orphan). Deleted plan + hand-off;
-  deleted backlog row 45, updated row 46 (Status → NEXT: Plan); seeded `handoff/tooling-dry-2.md`.
-  Orphan sweep: no plans/handoff file left unreferenced. process-observations appended this session: 1
-  (worktree `.env.test` friction — a fresh worktree lacks gitignored files → 32+32 spurious failures).
+- [x] Step 1 (Triage): DONE — NON-TRIVIAL (10 items; #1/#5 touch the C7 trust contract and the vision engine seam) → full chain ran.
+- [x] Step 2 (Appetite): DONE — one working day for the design; research capped at one external angle.
+- [x] Step 3 (Discover): DONE — local: every seed-cited location read in full (producer_outcome.py · mcp_producer_tools.py:915-1004 · brain_dialog.py:436-529 · producer_dialog.py:330-501 · registry.py ToolSignals · claude_process_manager.py · normalizer_surface.py · providers/vision.py · claude_reader.py · document-reader brain · card.py:40-423 · render/main_card.py:318-369 · advisor_context.py · analysis_service.py:411-442 · period_service.py:64-89 · passport_service.py · templates/main_card.py:130-189 · lab-operator CLAUDE.md · 8-producer.md · slotting.py:141-178). External-dependency checks: (1) claude-agent-sdk 0.2.95 streaming-input image blocks + max_turns semantics — context7 on `/anthropics/claude-agent-sdk-python` + code.claude.com docs (`agent-sdk/streaming-vs-single-mode`, `agent-loop`): image blocks documented; single-message mode has NO attachments; 1 turn = 1 assistant round-trip incl. its tool calls; cap → `error_max_turns`. (2) document (PDF) block — NOT in CLI docs → SPIKE `others/spike_fix4_direct_image.py` run against the real document-reader brain: image PNG read `num_turns=1 is_error=False` ($0.09); PDF document block read `num_turns=1 is_error=False` ($0.06). Both load-bearing facts verified, none recalled.
+- [x] Step 4 (Define): DONE — design §1 (context · drivers · success criteria · out-of-scope).
+- [x] Step 5 (Clarify): DONE — owner pre-stamped every WHAT-decision in the seed (2026-07-09); remaining HOW-forks enumerated to the owner in-session; owner ordered «Close the design phase entirely» → forks closed in-doc with reasoning (design §2).
+- [x] Step 6 (Brainstorm): DONE — scaled: options generated per fork; design §2 lists chosen + rejected with reasons; no re-discovery of the problem (seed framed it).
+- [skip] Step 7 (Decision matrix): SKIPPED — every fork is a 2-option call; reasons inline in design §2 (skill: matrix only for ≥3 options AND ≥4 criteria).
+- [x] Step 8 (Grill): DONE — `pre-mortem` skill invoked; 10 findings in design §5; three changed the design itself (full-list chain index §4.7 · behavioural drift-lock §4.6 · size-guard degradation §4.5).
+- [x] Step 9 (Write doc): DONE — `docs/development/plans/2026-07-09-conveyor-1-fix-4-design.md` rewritten from the seed into the full English-only design (§1–§7, all numbered).
+- [x] Step 10 (Self-review): DONE — design §6 (duplication · contradictions · all 10 seed items covered · scope · unproven assumptions — none left).
+- [x] Step 11 (Finish): DONE — this ledger; hand-off `docs/development/handoff/conveyor-1-fix-4.md` created, `NEXT: Plan`; backlog row synced; work + hand-off committed (hashes in the hand-off checklist).
