@@ -97,6 +97,26 @@ async def test_options_map_skill_tools_and_no_turn_cap() -> None:
     assert cap["options"].tools == ["Skill"] and cap["options"].max_turns is None
 
 
+async def test_add_dirs_passthrough_to_options() -> None:
+    # fix-4 §4.5а: a headless session denies Read outside its dirs — the
+    # vision manager must grant the REAL file homes (probe-proven).
+    fake, cap = _fake_query([_result()])
+    mgr = ClaudeProcessManager(
+        cwd="/x", add_dirs=("/tmpdir", "/var/lib/telegram-bot-api")
+    )
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
+        await _collect(mgr)
+    assert cap["options"].add_dirs == ["/tmpdir", "/var/lib/telegram-bot-api"]
+
+
+async def test_add_dirs_default_empty() -> None:
+    fake, cap = _fake_query([_result()])
+    mgr = ClaudeProcessManager(cwd="/x")
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
+        await _collect(mgr)
+    assert cap["options"].add_dirs == []
+
+
 # ---- brain-source injection (T1) --------------------------------------------
 
 

@@ -101,6 +101,7 @@ def _read_brain(brain_dir: str, common: tuple[str, ...]) -> str:
 class ClaudeProcessManager:
     __slots__ = (
         "_active",
+        "_add_dirs",
         "_brain_dir",
         "_common",
         "_cwd",
@@ -129,6 +130,7 @@ class ClaudeProcessManager:
         common: tuple[str, ...] = (),
         skills_roots: tuple[str, ...] = (),
         disallowed_tools: tuple[str, ...] = (),
+        add_dirs: tuple[str, ...] = (),
         system_prompt_mode: Literal["replace", "append"] = "replace",
     ) -> None:
         # `tools`: "" disables all tools (the eager-rules normalizer needs none),
@@ -157,6 +159,10 @@ class ClaudeProcessManager:
         self._common = common
         self._skills_roots = skills_roots
         self._disallowed = disallowed_tools
+        # fix-4 §4.5а: extra read-granted dirs (--add-dir) — the vision manager
+        # passes the download tempdir + the local Bot API work dir; every other
+        # surface stays cwd-only.
+        self._add_dirs = add_dirs
         self._system_prompt = (
             _read_brain(brain_dir, common) if brain_dir is not None else None
         )
@@ -259,6 +265,7 @@ class ClaudeProcessManager:
                 skills="all" if self._skills_roots else None,
                 allowed_tools=allowed_tools,
                 disallowed_tools=list(self._disallowed),
+                add_dirs=list(self._add_dirs),
                 mcp_servers=mcp_servers,
                 session_store=store,
                 resume=resume,
@@ -273,6 +280,7 @@ class ClaudeProcessManager:
             # which would crash on None. Empty → no --allowedTools flag, so the
             # no-context normalizer path keeps its prior behaviour exactly.
             allowed_tools=allowed_tools,
+            add_dirs=list(self._add_dirs),
             mcp_servers=mcp_servers,
             session_store=store,
             resume=resume,
