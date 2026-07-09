@@ -8,12 +8,16 @@ import structlog
 
 from apps.potential.models.card_data import PotentialCardData
 from apps.potential.repositories.protocols import EventReader
+from apps.potential.services.program_age_block import compute_program_age_block
+from apps.potential.services.track_state.effective_program import (
+    compute_effective_program,
+    is_donor_rejected,
+)
 from apps.potential.services.track_state.finale_preconditions import (
     compute_finale_preconditions,
 )
 from apps.potential.services.track_state.fold import fold_card_states
 from libs.core.timezone import business_today
-from libs.models.age import display_age
 from libs.repositories.protocols import ContactByIdReader, ContactPhoneReader
 
 logger = structlog.get_logger(__name__)
@@ -55,9 +59,18 @@ class TraineeCardService:
         now = business_today()
         contact = contact_task.result()
         events = events_task.result()
+        # fix-3 §4.5: the ONE age/program rule, computed per fetch — the fold
+        # (AGE_STOP) + every render/handler derive from it.
+        block = compute_program_age_block(
+            dob=contact.date_of_birth,
+            anketa_age=contact.age,
+            effective_program=compute_effective_program(contact.program_type, events),
+            donor_rejected=is_donor_rejected(events),
+            today=now,
+        )
         # Shared fold (same as list/counts services — DRY single source).
         # The 4 per-stage track-B boxes are folded there too (design §4, Level 1).
-        f = fold_card_states(events, now=now, age=display_age(contact))
+        f = fold_card_states(events, now=now, block=block)
         finale_preconditions = compute_finale_preconditions(events)
 
         logger.debug(
@@ -86,4 +99,5 @@ class TraineeCardService:
             finale_preconditions=finale_preconditions,
             unseen_lab_msgs=f.unseen_lab_msgs,
             pending_identity=f.pending_identity,
+            age_block=block,
         )

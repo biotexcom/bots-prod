@@ -25,6 +25,14 @@ class MainCardTemplates:
         )
 
     # --- Mode banners (Режимы 3/4/5 stub) ---
+    @staticmethod
+    def line_anketa_age_unconfirmed(age: int) -> str:
+        # fix-3 §4.5B: anketa-only >40 — the card stays alive, 🧪 open.
+        return _t(
+            ru=f"⚠️ По анкете ей {age} — подтвердите возраст паспортом",
+            uz=f"⚠️ Anketa bo'yicha u {age} yoshda — yoshini pasport bilan tasdiqlang",
+        )
+
     # --- Button labels ---
     @staticmethod
     def btn_period() -> str:
@@ -144,10 +152,32 @@ class MainCardTemplates:
 
     @staticmethod
     def popup_age_stop(age: int) -> str:
-        # 1d §D-4.13: display-age > 40 — programs are closed; only Архив.
+        # fix-3 §4.5C (owner text, 🔴 first). Stays a toast (middleware.md §5).
         return _t(
-            ru=f"Ей {age} — программы недоступны",
-            uz=f"U {age} yoshda — dasturlar mavjud emas",
+            ru=(
+                f"🔴 По паспорту ей {age} — программы доступны до 40. "
+                "Проверьте данные кнопкой ✏️ или отправьте в архив."
+            ),
+            uz=(
+                f"🔴 Pasport bo'yicha u {age} yoshda — dasturlar 40 "
+                "yoshgacha. Ma'lumotlarni ✏️ orqali tekshiring yoki "
+                "arxivga yuboring."
+            ),
+        )
+
+    @staticmethod
+    def popup_dif_blocked_donor() -> str:
+        return _t(
+            ru="⚠️ Донорам ДИФ не колют — программа «донор»",
+            uz="⚠️ Donorlarga DIF qilinmaydi — dastur «donor»",
+        )
+
+    @staticmethod
+    def popup_dif_blocked_surrogate_donor() -> str:
+        return _t(
+            ru="⚠️ ДИФ при «сурмама и донор» колют позже в Киеве — здесь не назначаем",
+            uz="⚠️ «Surma'ma + donor» dasturida DIF keyinroq Kiyevda qilinadi — "
+            "bu yerda belgilamaymiz",
         )
 
     @staticmethod

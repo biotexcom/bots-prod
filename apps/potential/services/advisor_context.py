@@ -15,10 +15,14 @@ from typing import TYPE_CHECKING, Any
 
 import structlog
 
+from apps.potential.common.constants import PASSPORT_FRESH_DAYS
 from apps.potential.models.enums import EventType, TrackBStageKind
 from apps.potential.repositories.passport_repo import (
     PassportRecord,
     PassportRepository,
+)
+from apps.potential.services.track_state.effective_program import (
+    compute_effective_program,
 )
 from libs.core.timezone import TASHKENT, business_today
 
@@ -190,6 +194,15 @@ _EVENT_RENDERERS: dict[EventType, Callable[[CandidateEvent, dict[str, Any]], str
     EventType.IDENTITY_CHECK_PENDING: lambda ev, p: (
         f"identity confirmation pending (contact {p.get('other_contact_id', '?')})"
     ),
+    EventType.IDENTITY_REFUTED: lambda ev, p: (
+        f"identity answered: NOT the same person as contact "
+        f"{p.get('other_contact_id', '?')}"
+    ),
+    EventType.PROGRAM_SWITCHED: lambda ev, p: (
+        f"program switched: {p.get('prev_program') or 'not set'} → "
+        f"{p.get('program', '?')} (decided by {p.get('decided_by', 'manager')})"
+        f"{_q(p)}"
+    ),
 }
 
 
@@ -239,12 +252,6 @@ def _treatment_part(card: PotentialCardData) -> str:
     return _stage("treatment", tr.kind)
 
 
-# The producer rule's "fresh ≈ 2 months" window — the CODE does the date math
-# (models are unreliable at temporal arithmetic; finding #2 of the live
-# acceptance), the brain only reads the verdict word.
-PASSPORT_FRESH_DAYS = 60
-
-
 def _passport_part(passport: PassportRecord | None) -> str:
     if passport is None:
         return "passport: none on file"
@@ -265,6 +272,32 @@ def _passport_part(passport: PassportRecord | None) -> str:
     )
 
 
+def _blocks_part(card: PotentialCardData) -> str | None:
+    """fix-3 §4.5G: the computed blocks, MANAGER scope only — the brain
+    refuses blocked asks BEFORE any confirm from this line."""
+    b = card.age_block
+    if b is None:
+        return None
+    parts: list[str] = []
+    if b.full_stop:
+        parts.append(f"all programs closed (passport age {b.age} > 40)")
+    elif b.soft_age_warning:
+        parts.append(f"anketa age {b.age} unconfirmed — needs a passport")
+    if b.donor_blocked:
+        cause = (
+            f"age {b.age} > 31"
+            if b.donor_blocked_by == "age"
+            else "2nd doctor rejected"
+        )
+        parts.append(f"donor programs closed ({cause})")
+    if b.dif_blocked_by_program:
+        program = compute_effective_program(card.contact.program_type, card.events)
+        parts.append(f"DIF: blocked by program ({program})")
+    if not parts:
+        return None
+    return "age/program blocks: " + "; ".join(parts)
+
+
 def _render_current_state(
     card: PotentialCardData, passport: PassportRecord | None
 ) -> str:
@@ -275,6 +308,9 @@ def _render_current_state(
     program = card.contact.program_type
     parts.append(f"program: {program}" if program else "program: not set")
     parts.append(_passport_part(passport))
+    blocks = _blocks_part(card)
+    if blocks:
+        parts.append(blocks)
     period_detail = (
         f" (expected {card.period.expected})" if card.period.expected else ""
     )

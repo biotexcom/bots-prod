@@ -17,8 +17,15 @@ deterministic frame described here.
 - Tools: `apps/potential/mcp_producer_tools.py` (`search_identity`,
   `link_by_passport`, `send_to_lab`, `set_switch_program`, and since 1d
   `reschedule_send`, `close_send`, `deliver_to_topic`, `mark_messages_seen`,
-  `record_identity_pending`) — registered by the `ProducerProvider` import;
-  surface-gated to `MANAGER_ANALYSES`.
+  `record_identity_answer`) — registered by the `ProducerProvider` import;
+  surface-gated to `MANAGER_ANALYSES`. **fix-3:** `search_identity` no longer
+  takes a `phone` arg (the code threads the card's numbers); `send_to_lab` no
+  longer takes `passport_id` (it resolves the latest passport itself + a 60-day
+  staleness belt); `record_identity_answer` (which supersedes the earlier
+  pending-only identity tool) is NOT confirm-gated and takes `answer`
+  (`refuted`\|`pending`); `set_switch_program`
+  gains `decided_by` + requires a reason on an actual change and writes
+  `program_switched`.
 - Brain rules: `ai/surfaces/potential-normalizer/.claude/rules/8-producer.md`
   + the shared `ai/common/rules/conductor.md` / `dialog-output.md` (attached
   via `SurfaceConfig.common` on BOTH normalizer surfaces + the lab operator).
@@ -105,12 +112,13 @@ weaken the donor gate and the identity DOB arm).
   `other_contact_id` (WHICH other card matched — a real brain decision)
   stay model args.
 - `send_to_lab`: ① fold `analyses.kind is ACTIVE` → `refused:` (idempotency;
-  `is_retake` = fold was CLOSED_*); ② the passport row must exist AND belong
-  to this contact (ownership — a stale passport_id never dispatches another
-  girl's passport); donor programs are blocked by a 🥼🥼 donor rejection
-  (deterministic B10 gate, `is_donor_rejected`) and verify age (passport DOB
-  via `libs.models.age.age_from_dob` at `business_today()`, else anketa age;
-  > 31 or unverifiable → refuse); ③ the lab must be an active `lab_partners`
+  `is_retake` = fold was CLOSED_*); ② the tool resolves the girl's LATEST
+  passport itself (fix-3 — no model-supplied `passport_id`; `latest_for_contact`
+  is contact-scoped by construction); missing → `no passport on file`, read
+  > 60 days ago → `older than 2 months` (the CODE does the date math); donor
+  programs are blocked by a 🥼🥼 donor rejection (deterministic B10 gate,
+  `is_donor_rejected`) and verify age via `compute_program_age_block` (passport
+  DOB first, else anketa age; > 31 or unverifiable → refuse); ③ the lab must be an active `lab_partners`
   row; a lab added after boot raises the DISTINCT `LabNotLoadedError` from
   `SendService` BEFORE any insert → clean "restart required" refusal, while a
   deep `KeyError` from the post-commit snapshot/board path propagates to
@@ -139,15 +147,20 @@ weaken the donor gate and the identity DOB arm).
   phones (`array_agg`) with the matched one, the latest passport
   `telegram_file_id` (incl. a trashed girl's via `passports.original_contact_id`,
   mig `conduit/005`), the owning manager's pseudonym + owned-since month;
-  ≤ 20 rows, self excluded. A passport-№ hit drops phone-only rows; pairs the
-  manager already refuted (`contact_link_suspected.confirmed=false`, both
-  directions) are suppressed (`suppressed_refuted` logged). The returned
-  passport file ids are whitelisted into `ToolSignals.photo_file_ids` for
-  `[[PHOTO:]]`.
-- `reschedule_send` / `close_send` / `deliver_to_topic` /
-  `record_identity_pending`: every writer refuses pre-✅ via
-  `ToolContext.confirmed` (`_not_confirmed`, 1d Task 2 — the harness passes
-  `confirmed=True` only on the CONFIRMED turn). `reschedule_send` re-runs the
+  ≤ 20 rows, self excluded. **fix-3:** the model no longer passes a phone — the
+  code threads the card's own numbers (`ANY($::text[])`); `matched_phone` is the
+  actual stored number that hit. A passport-№ hit drops phone-only rows; pairs
+  the manager refuted are suppressed via `identity_refuted` (both directions —
+  the old `contact_link_suspected.confirmed=false` key is dead; `suppressed_refuted`
+  logged); an unanswered pair returns with `pending: true` (the brain reminds,
+  never re-confronts). The returned passport file ids are whitelisted into
+  `ToolSignals.photo_file_ids` for `[[PHOTO:]]`.
+- `reschedule_send` / `close_send` / `deliver_to_topic`: every writer refuses
+  pre-✅ via `ToolContext.confirmed` (`_not_confirmed`, 1d Task 2 — the harness
+  passes `confirmed=True` only on the CONFIRMED turn). **fix-3:**
+  `record_identity_answer` and `mark_messages_seen` are the ONLY non-confirm-gated
+  producer writers (the manager's answer/ack IS the fact; the confirm gate is
+  what lost the identity answer live, Z1.4). `reschedule_send` re-runs the
   age gate, cancels the old send (`LabDispatcher.cancel_send(reason=
   "rescheduled")`) and writes a `SENT_TO_LAB` with `supersedes_send_id`;
   `close_send` cancels with `reason="closed_by_manager"` and writes the
@@ -157,10 +170,14 @@ weaken the donor gate and the identity DOB arm).
   (general-topic form = `general: true` + `lab_id`: deliver-only, NO event —
   see `lab-receive.md`). `mark_messages_seen` is NOT confirm-gated (a read
   acknowledgement).
-- The age wall (1d Task 16): `send_to_lab`/`reschedule_send`/
+- The age wall (1d Task 16 / fix-3 §4.5): `send_to_lab`/`reschedule_send`/
   `set_switch_program` refuse ANY program when she is over
   `SURROGATE_AGE_MAX_INCLUSIVE = 40` (passport DOB first, anketa age
-  fallback); `CardMode.AGE_STOP` paints the card (see `card-modes.md`).
+  fallback) — the tool gates keep this CURRENT severity (D2). All age/donor/DIF
+  gates now derive from the ONE pure rule `compute_program_age_block`
+  (`apps/potential/services/program_age_block.py`); the card render softens an
+  ANKETA-only >40 to NORMAL + a ⚠️ warning line while a PASSPORT >40 is
+  `CardMode.AGE_STOP` (two-tier, card-only — see `card-modes.md`).
 - `ToolSignals` carries ONLY the photo whitelist (design F7 — the DB outcome
   stays the truth for commits).
 

@@ -102,7 +102,9 @@ milestone to the ACTIVE send.
 | `analyses_collected` | `send_id`, `collected_on`, `deviations` (list of `{panel_item, name, value, unit, reference, flag, ref_version?, extraction_confidence?, needs_review?}`) | analyses CLOSED_SUCCESS, keeps `send_id` → 🟢 + deviations accordion |
 | `lab_message` | `send_id?`, `direction` (`lab`/`manager`), `section=analyses`, `text_uz`, `text_ru`, `file_ids`, `reply_to_event_id?` | no fold state change; feeds the 💬 unseen counter + advisor HISTORY |
 | `partner_messages_seen` | `section=analyses`, `up_to_event_id` | clears 💬 for messages `id ≤ up_to_event_id` (never rendered) |
-| `identity_check_pending` | `other_contact_id`, `matched_on` | main-card «⏳ проверка личности» line until `contact_link_suspected` resolves it |
+| `identity_check_pending` | `other_contact_id`, `matched_on` | main-card ⏳ identity-check-pending line until a newer `contact_link_suspected` OR `identity_refuted` for the same pair resolves it (fix-3) |
+| `identity_refuted` | `other_contact_id`, `matched_on` | the manager's "no — a different person" answer (written by `record_identity_answer`, NOT confirm-gated). Suppression key for `identity_search` — the pair is never re-shown; clears the pending line; rendered in the advisor HISTORY (fix-3 §4.3) |
+| `program_switched` | `program`, `prev_program`, `decided_by` (`manager`\|`doctor`), `full_ru`/`full_uz` | history-only — the program COLUMN stays authoritative; written on an actual change by `set_switch_program` (reason required) or the implicit `send_to_lab` switch (`decided_by=manager`, loud-but-non-fatal). No fold effect (fix-3 §4.5F) |
 | `sent_to_lab` (reschedule form) | + `supersedes_send_id` | closes the superseded round's chain and opens the new ACTIVE send |
 | `action_cancelled` (`no_show`, after-red) | + `supersedes_send_id` | `close_send` resolution of a 🔴 `lab_no_show` → standard reasoned ❌ |
 

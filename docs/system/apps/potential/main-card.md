@@ -31,9 +31,11 @@ First match wins: `final.status == JOINED` → `IN_PROGRAM`; any `CONTACT_REJECT
 ## Keyboard colour rules (`render/main_card.py`)
 
 - **Track A / DIF / Flight** — `_action_btn_style(card, is_active)`: `_is_doctor_rejected` → danger; `track_c == OTHER_ACTIVE` → danger; `is_active` → success; else primary. (`_is_doctor_rejected` = `doctor_1st.kind == CLOSED_NEGATIVE`.)
+- **💉 DIF by program (fix-3 §4.5D)** — after `_action_btn_style`, if `card.age_block.dif_blocked_by_program` (effective program ∈ {donor, surrogate_donor}) AND the DIF is not already active (`dif_phase != "rescheduled"`), the button is forced **danger**. A click pops `dif_program_popup(card)` (`handlers/card.py`): donor → `popup_dif_blocked_donor` (donors are never injected with DIF), surrogate+donor → `popup_dif_blocked_surrogate_donor` (injected later in Kyiv, not here). An in-flight DIF keeps its success and stays dispatchable (cancel/complete of a DIF scheduled before a switch).
 - **Track B** — `compute_track_b_btn_style`: rejected → danger; other-active → danger; any of the 4 B-stages ACTIVE → success; `anketa_incomplete` → danger; else primary.
 - **Track C (Другое)** — `_compute_other_style`: rejected → danger; `count_active_actions > 0` → danger; `OTHER_ACTIVE` → success; else primary.
-- **Return / Archive** — `_archive_callback_buttons`: rejected → return=danger, archive=primary; `is_any_track_active` → both danger; else both primary.
+- **Return / Archive** — `_archive_callback_buttons`: rejected → return=danger, archive=primary; `is_any_track_active` → both danger; else both primary. **AGE_STOP is the exception (fix-3 §4.5C):** its branch builds its own pair BEFORE this call — return=danger ALWAYS, archive=primary ALWAYS.
+- **⚠️ anketa-age warning line (fix-3 §4.5B)** — `build_main_card_text` inserts `MainCardTemplates.line_anketa_age_unconfirmed(age)` between header and body when `card.age_block.soft_age_warning` (ANKETA-only age > 40, no passport DOB). The card stays NORMAL; a passport read still resolves it.
 
 `count_active_actions` counts the 5 non-exclusive actions (period WAITING, coke ACTIVE, any B-stage ACTIVE, DIF rescheduled, flight rescheduled); Track C is exclusive and handled by the colour/popup rules, not counted.
 

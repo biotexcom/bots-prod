@@ -27,11 +27,19 @@ class ProducerMsg:
 
     # -- send_to_lab ----------------------------------------------------------
     SEND_BAD_ARGS = (
-        "error: bad arguments — lab_id/passport_id must "
-        "be integers, program one of the enum values"
+        "error: bad arguments — lab_id must be an integer, "
+        "program one of the enum values"
     )
     APPOINTMENT_DATE_ISO = "error: appointment_date must be ISO YYYY-MM-DD"
     STAGE_ALREADY_ACTIVE = "analyses stage already active"
+    SEND_NO_PASSPORT = "no passport on file — ask for a passport photo"
+
+    @staticmethod
+    def send_passport_stale(read_date: object) -> str:
+        return (
+            f"passport read on {read_date} is older than 2 months — "
+            "ask for a fresh photo"
+        )
 
     @staticmethod
     def unknown_program(program: object, programs: object) -> str:
@@ -72,6 +80,10 @@ class ProducerMsg:
 
     # -- set_switch_program ---------------------------------------------------
     SWITCH_BAD_ARGS = "error: bad arguments — program required"
+    SWITCH_REASON_REQUIRED = (
+        "error: a program CHANGE needs the reason in both languages (full_ru + full_uz)"
+    )
+    DECIDED_BY_INVALID = 'error: decided_by must be "manager" or "doctor"'
 
     @staticmethod
     def program_set(program: object) -> str:
@@ -133,9 +145,11 @@ class ProducerMsg:
     SEARCH_BAD_ARGS = "error: bad arguments — passport_no required"
     NO_MATCHES = "no matches"
 
-    # -- record_identity_pending ---------------------------------------------
+    # -- record_identity_answer ----------------------------------------------
     IDENTITY_IDS_INT = "error: other_contact_id must be an integer"
+    IDENTITY_ANSWER_INVALID = 'error: answer must be "refuted" or "pending"'
     IDENTITY_RECORDED = "identity check recorded — the card shows the waiting line"
+    IDENTITY_REFUTED_RECORDED = "identity answer recorded — not the same person"
 
     # -- gate reasons (fed into `refused: {reason}`) --------------------------
     DONOR_REJECTED_FINAL = "the 2nd doctor rejected her as a donor (medically final)"

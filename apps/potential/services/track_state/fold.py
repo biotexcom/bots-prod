@@ -17,6 +17,7 @@ from __future__ import annotations
 import copy
 from dataclasses import dataclass
 from datetime import date
+from typing import TYPE_CHECKING
 
 from apps.potential.models.analyses_state import AnalysesState
 from apps.potential.models.candidate_event import CandidateEvent
@@ -52,6 +53,9 @@ from apps.potential.services.track_state.finality import FinalState
 from apps.potential.services.track_state.fresh_cycle import compute_is_fresh_cycle
 from apps.potential.services.track_state.priority import compute_priority_group
 from apps.potential.services.track_state.sort_key import compute_sort_key
+
+if TYPE_CHECKING:
+    from apps.potential.services.program_age_block import ProgramAgeBlock
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,8 +113,9 @@ def compute_pending_identity(
     events: list[CandidateEvent],
 ) -> PendingIdentity | None:
     """The LAST IDENTITY_CHECK_PENDING not yet answered by a NEWER
-    CONTACT_LINK_SUSPECTED for the same pair (§D-4.3 — confirmed True or
-    False both clear the question)."""
+    CONTACT_LINK_SUSPECTED or IDENTITY_REFUTED for the same pair (§D-4.3 —
+    confirmed True or False, or a «нет, другая» refusal, all clear the
+    question)."""
     pending: tuple[int, PendingIdentity] | None = None
     for ev in events:
         if ev.event_type == EventType.IDENTITY_CHECK_PENDING:
@@ -127,7 +132,8 @@ def compute_pending_identity(
                 PendingIdentity(other_contact_id=other, matched_on=matched),
             )
         elif (
-            ev.event_type == EventType.CONTACT_LINK_SUSPECTED
+            ev.event_type
+            in (EventType.CONTACT_LINK_SUSPECTED, EventType.IDENTITY_REFUTED)
             and pending is not None
             and ev.id > pending[0]
             and ev.payload.get("other_contact_id") == pending[1].other_contact_id
@@ -140,19 +146,20 @@ def fold_card_states(
     events: list[CandidateEvent],
     *,
     now: date,
-    age: int | None = None,
+    block: ProgramAgeBlock | None = None,
 ) -> FoldedStates:
     """Fold all track states: 4 common tracks + 4 per-stage Track B boxes.
 
     Order matters: `compute_card_mode` reads the four track states + finality.
-    `age` (C10): supplied only by the card service — the list path has no DOB.
+    `block` (fix-3 §4.5B): supplied only by the card service — the list path
+    has no DOB, so AGE_STOP stays card-only.
     """
     period = compute_period(events, now=now)
     coke = compute_coke(events, now=now)
     track_c = compute_track_c(events, now=now)
     track_d = compute_track_d(events)
     final = compute_finality(events)
-    mode = compute_card_mode(events, (period, coke, track_c), final, age=age)
+    mode = compute_card_mode(events, (period, coke, track_c), final, block=block)
     analyses = compute_analyses(events, now=now)
     doctor_1st = compute_doctor_1st(events, now=now)
     doctor_2nd = compute_doctor_2nd(events, now=now)

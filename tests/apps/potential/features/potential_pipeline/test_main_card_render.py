@@ -1,5 +1,6 @@
 """render_main_card -- text + 8-button keyboard; modes 2-5 -> banner."""
 
+import dataclasses
 from collections.abc import Generator
 from datetime import date, datetime
 
@@ -27,6 +28,10 @@ from apps.potential.models.track_state import (
     PeriodState,
 )
 from apps.potential.models.treatment_state import TreatmentState
+from apps.potential.services.program_age_block import (
+    ProgramAgeBlock,
+    compute_program_age_block,
+)
 from apps.potential.services.track_state.finality import FinalState
 from libs.core.i18n import _lang_var
 from libs.templates.flows import FlowPrompts
@@ -59,6 +64,29 @@ def _mk_card(
         final=final,
         mode=mode,
     )
+
+
+def _blk(
+    *,
+    dob: date | None = None,
+    anketa_age: int | None = None,
+    effective_program: str | None = None,
+    donor_rejected: bool = False,
+    today: date | None = date(2026, 7, 8),
+) -> ProgramAgeBlock:
+    return compute_program_age_block(
+        dob=dob,
+        anketa_age=anketa_age,
+        effective_program=effective_program,
+        donor_rejected=donor_rejected,
+        today=today,
+    )
+
+
+def test_soft_age_warning_line_rendered() -> None:
+    card = dataclasses.replace(_mk_card(CardMode.NORMAL), age_block=_blk(anketa_age=43))
+    text = build_main_card_text(card)
+    assert "подтвердите возраст паспортом" in text
 
 
 def test_normal_mode_all_empty_tracks_render_no_placeholder_lines() -> None:

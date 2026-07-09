@@ -44,10 +44,16 @@ class EventType(StrEnum):
     LAB_MESSAGE = "lab_message"
     PARTNER_MESSAGES_SEEN = "partner_messages_seen"
     IDENTITY_CHECK_PENDING = "identity_check_pending"
+    # fix-3 §4.3: the manager's «нет, другая» answer — suppression key for
+    # identity_search.
+    IDENTITY_REFUTED = "identity_refuted"
     # Administrative: ReassignService hands a contact to another manager. Written
     # by reassign_service; carried so the event reader can coerce it (a roster
     # fold that includes a reassigned contact must not crash). Not a track action.
     CONTACT_REASSIGNED = "contact_reassigned"
+    # fix-3 §4.5F (5a): who switched the program and why — history, not fold
+    # input; the program COLUMN stays authoritative.
+    PROGRAM_SWITCHED = "program_switched"
 
 
 class TrackKind(StrEnum):

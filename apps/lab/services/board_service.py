@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import structlog
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import InlineKeyboardMarkup
 from structlog.contextvars import bound_contextvars
 
@@ -34,7 +35,11 @@ from apps.lab.features.board.render import jump_link as _jump_link
 from apps.lab.models.enums import LabEventType, LabSendStatus
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.telegram.group_sender import GroupSender
-from libs.topics.topic_service import GENERAL_THREAD_ID, TopicService
+from libs.topics.topic_service import (
+    GENERAL_THREAD_ID,
+    TopicService,
+    is_thread_gone,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -70,36 +75,63 @@ class BoardService:
         message id (the C12 Q↔A pairing anchor)."""
         logger.info("lab_deliver_started", lab_id=lab_id, send_id=send_id)
         cfg = self._registry[lab_id]
-        if send_id is not None:
-            thread_id = await self.open_topic(send_id, operator_id=0)
-        else:
+        if send_id is None:
             # item 15: girl-less questions land in the General «Анализы» thread (1),
-            # alongside the board — the separate «❓ Общие вопросы» topic is retired.
-            thread_id = GENERAL_THREAD_ID
+            # alongside the board — it cannot be deleted, so no rebuild path here.
+            msg_id = await self._post(cfg, GENERAL_THREAD_ID, text_uz, files)
+        else:
+            thread_id = await self.open_topic(send_id, operator_id=0)
+            try:
+                msg_id = await self._post(cfg, thread_id, text_uz, files)
+            except TelegramBadRequest as exc:
+                if not is_thread_gone(exc):
+                    raise
+                # fix-3 §4.6 (F-Z4a): the 12h sweep / a hand-delete left a stale
+                # thread id — align DB truth, drop the Redis cache, rebuild 1:1 via
+                # the existing `prior` branch, redeliver ONCE. A second thread-gone
+                # propagates to the mcp_tool_crashed choke point.
+                logger.warning(
+                    "lab_deliver_thread_gone",
+                    lab_id=lab_id,
+                    send_id=send_id,
+                    thread_id=thread_id,
+                )
+                await self._repo.mark_topic_swept(send_id)
+                await self._topics.forget_thread(
+                    group_id=cfg.group_id, key=f"send:{send_id}"
+                )
+                thread_id = await self.open_topic(send_id, operator_id=0)
+                msg_id = await self._post(cfg, thread_id, text_uz, files)
+        # One completion event on every path (logging.md §13 — no per-branch drift).
+        logger.info(
+            "lab_deliver_completed",
+            lab_id=lab_id,
+            send_id=send_id,
+            message_id=msg_id,
+        )
+        return msg_id
+
+    async def _post(
+        self,
+        cfg: LabConfig,
+        thread_id: int,
+        text_uz: str,
+        files: list[tuple[str, str]],
+    ) -> int:
         for file_id, kind in files:
             if kind == "photo":
                 await self._sender.send_photo(
-                    cfg.group_id,
-                    file_id,
-                    message_thread_id=thread_id,
+                    cfg.group_id, file_id, message_thread_id=thread_id
                 )
             else:
                 await self._sender.send_document(
-                    cfg.group_id,
-                    file_id,
-                    message_thread_id=thread_id,
+                    cfg.group_id, file_id, message_thread_id=thread_id
                 )
         msg = await self._sender.send_message(
             cfg.group_id,
             message_thread_id=thread_id,
             text=text_uz,
             parse_mode=None,
-        )
-        logger.info(
-            "lab_deliver_completed",
-            lab_id=lab_id,
-            send_id=send_id,
-            message_id=msg.message_id,
         )
         return int(msg.message_id)
 

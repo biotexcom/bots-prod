@@ -5,8 +5,8 @@ the tools via a fresh request sub-container (C15)."""
 from __future__ import annotations
 
 import importlib
-from datetime import date
-from typing import Any
+from datetime import date, datetime
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -25,6 +25,7 @@ from apps.potential.services.identity_search import (
 )
 from apps.potential.services.passport_service import PassportApplyService
 from apps.potential.services.protocols import CardFetcher, ProgramTypeSetter
+from libs.core.timezone import TASHKENT
 from libs.files.repo import FilesRepository
 from libs.lab_link import LabDispatcher, LabNotLoadedError
 from libs.llm.mcp.registry import ToolContext, all_tools, clear_registry
@@ -55,50 +56,52 @@ class _Deps(Provider):
 
     @provide(scope=Scope.REQUEST)
     def fetcher(self) -> CardFetcher:
-        return self._m.fetcher  # type: ignore[no-any-return]
+        return self._m.fetcher
 
     @provide(scope=Scope.REQUEST)
     def passports(self) -> PassportRepository:
-        return self._m.passports  # type: ignore[no-any-return]
+        return self._m.passports
 
     @provide(scope=Scope.REQUEST)
     def apply(self) -> PassportApplyService:
-        return self._m.apply  # type: ignore[no-any-return]
+        return self._m.apply
 
     @provide(scope=Scope.REQUEST)
     def labs(self) -> LabPartnersReader:
-        return self._m.labs  # type: ignore[no-any-return]
+        return self._m.labs
 
     @provide(scope=Scope.REQUEST)
     def identity(self) -> IdentitySearchService:
-        return self._m.identity  # type: ignore[no-any-return]
+        return self._m.identity
 
     @provide(scope=Scope.REQUEST)
     def events(self) -> EventWriter:
-        return self._m.events  # type: ignore[no-any-return]
+        return self._m.events
 
     @provide(scope=Scope.REQUEST)
     def setter(self) -> ProgramTypeSetter:
-        return self._m.setter  # type: ignore[no-any-return]
+        return self._m.setter
 
     @provide(scope=Scope.REQUEST)
     def dispatcher(self) -> LabDispatcher:
-        return self._m.dispatcher  # type: ignore[no-any-return]
+        return self._m.dispatcher
 
     @provide(scope=Scope.REQUEST)
     def files(self) -> FilesRepository:
-        return self._m.files  # type: ignore[no-any-return]
+        return self._m.files
 
     @provide(scope=Scope.REQUEST)
     def event_reader(self) -> EventReader:
-        return self._m.event_reader  # type: ignore[no-any-return]
+        return self._m.event_reader
 
     @provide(scope=Scope.REQUEST)
     def managers(self) -> ManagerAuthChecker:
-        return self._m.managers  # type: ignore[no-any-return]
+        return self._m.managers
 
 
-def _passport_row(*, dob: date | None) -> PassportRecord:
+def _passport_row(
+    *, dob: date | None, created_at: datetime | None = None
+) -> PassportRecord:
     return PassportRecord(
         id=44,
         contact_id=101,
@@ -110,6 +113,7 @@ def _passport_row(*, dob: date | None) -> PassportRecord:
         doc_type="international",
         mrz=None,
         telegram_file_id="tg-passport-1",
+        created_at=created_at,
     )
 
 
@@ -120,6 +124,7 @@ def _card(*, kind: TrackBStageKind, age: int | None = 24) -> MagicMock:
     card.contact.date_of_birth = None
     card.contact.program_type = None
     card.events = []  # no donor-rejection in history by default
+    card.phones = []  # MagicMock is not iterable — search_identity threads this
     return card
 
 
@@ -185,13 +190,21 @@ def _send_args(**over: Any) -> dict[str, Any]:
         "lab_id": 1,
         "program": "surrogate",
         "appointment_date": "2026-07-10",
-        "passport_id": 44,
         "note_uz": "och qoringa",
         "full_ru": "сдаёт завтра",
         "full_uz": "ertaga topshiradi",
     }
     args.update(over)
     return args
+
+
+def _sent_call(mocks: _Mocks) -> dict[str, Any]:
+    # fix-3 Task 14: send_to_lab now also appends a PROGRAM_SWITCHED event on an
+    # implicit switch, so `await_args` may be that event — pick the SENT_TO_LAB.
+    for c in mocks.events.append.await_args_list:
+        if c.kwargs["event_type"] == EventType.SENT_TO_LAB:
+            return cast("dict[str, Any]", c.kwargs)
+    raise AssertionError("no SENT_TO_LAB append")
 
 
 async def test_send_to_lab_refuses_on_active_fold(
@@ -208,7 +221,9 @@ async def test_send_to_lab_refuses_on_active_fold(
 async def test_send_to_lab_donor_age_over_limit_refused(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    mocks.passports.get.return_value = _passport_row(dob=date(1990, 1, 1))
+    mocks.passports.latest_for_contact.return_value = _passport_row(
+        dob=date(1990, 1, 1)
+    )
     out = await tools["send_to_lab"].run(_send_args(program="donor"), _ctx(container))
     assert "refused" in out["content"][0]["text"]
     mocks.dispatcher.create_send.assert_not_awaited()
@@ -217,7 +232,7 @@ async def test_send_to_lab_donor_age_over_limit_refused(
 async def test_send_to_lab_donor_age_unverifiable_refused(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    mocks.passports.get.return_value = _passport_row(dob=None)
+    mocks.passports.latest_for_contact.return_value = _passport_row(dob=None)
     mocks.fetcher.fetch_card.return_value = _card(kind=TrackBStageKind.EMPTY, age=None)
     out = await tools["send_to_lab"].run(_send_args(program="donor"), _ctx(container))
     assert "refused" in out["content"][0]["text"]
@@ -242,7 +257,7 @@ async def test_send_to_lab_happy_path(
     assert kwargs["passport_file_id"] == "tg-passport-1"
     assert kwargs["passport_name"] == "KARIMOVA AZIZA"
     assert kwargs["appointment_date"] == date(2026, 7, 10)
-    ev = mocks.events.append.await_args.kwargs
+    ev = _sent_call(mocks)
     assert ev["event_type"] == EventType.SENT_TO_LAB
     assert ev["created_by"] == 777
     assert ev["payload"] == {
@@ -263,7 +278,7 @@ async def test_send_to_lab_retake_from_closed_fold(
 ) -> None:
     mocks.fetcher.fetch_card.return_value = _card(kind=TrackBStageKind.CLOSED_SUCCESS)
     await tools["send_to_lab"].run(_send_args(), _ctx(container))
-    assert mocks.events.append.await_args.kwargs["payload"]["is_retake"] is True
+    assert _sent_call(mocks)["payload"]["is_retake"] is True
 
 
 def _link_args(**over: Any) -> dict[str, Any]:
@@ -359,6 +374,84 @@ async def test_set_switch_program_sets(
     )
 
 
+async def test_switch_writes_program_switched_event(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.contact.program_type = "surrogate"
+    mocks.fetcher.fetch_card.return_value = card
+    await tools["set_switch_program"].run(
+        {"program": "surrogate_donor", "full_ru": "решила", "full_uz": "qaror"},
+        _ctx(container),
+    )
+    kwargs = mocks.events.append.await_args.kwargs
+    assert kwargs["event_type"] == EventType.PROGRAM_SWITCHED
+    assert kwargs["payload"] == {
+        "program": "surrogate_donor",
+        "prev_program": "surrogate",
+        "decided_by": "manager",
+        "full_ru": "решила",
+        "full_uz": "qaror",
+    }
+
+
+async def test_switch_change_requires_reason(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.contact.program_type = "surrogate"
+    mocks.fetcher.fetch_card.return_value = card
+    out = await tools["set_switch_program"].run(
+        {"program": "surrogate_donor"}, _ctx(container)
+    )
+    assert out.get("is_error") is True
+    mocks.setter.set_program_type.assert_not_awaited()
+
+
+async def test_first_set_needs_no_reason_and_writes_event(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    await tools["set_switch_program"].run({"program": "surrogate"}, _ctx(container))
+    payload = mocks.events.append.await_args.kwargs["payload"]
+    assert payload["prev_program"] is None
+
+
+async def test_noop_switch_writes_no_event(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.setter.set_program_type.return_value = False  # column already matched
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.contact.program_type = "surrogate"
+    mocks.fetcher.fetch_card.return_value = card
+    await tools["set_switch_program"].run({"program": "surrogate"}, _ctx(container))
+    mocks.events.append.assert_not_awaited()
+
+
+async def test_send_to_lab_implicit_switch_writes_event(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.contact.program_type = None
+    mocks.fetcher.fetch_card.return_value = card
+    await tools["send_to_lab"].run(_send_args(), _ctx(container))
+    switched = [
+        c
+        for c in mocks.events.append.await_args_list
+        if c.kwargs["event_type"] == EventType.PROGRAM_SWITCHED
+    ]
+    assert len(switched) == 1
+    assert switched[0].kwargs["payload"]["decided_by"] == "manager"
+
+
+async def test_switch_invalid_decided_by_refuses(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    out = await tools["set_switch_program"].run(
+        {"program": "surrogate", "decided_by": "alien"}, _ctx(container)
+    )
+    assert out.get("is_error") is True
+
+
 async def test_search_identity_returns_candidates(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
@@ -422,17 +515,45 @@ async def test_tools_visible_only_to_manager_analyses(
 # --- review-fix pins (code-review 2026-07-04, findings 1/2/5/6/8/10) ---
 
 
-async def test_send_to_lab_refuses_foreign_passport(
+async def test_send_to_lab_resolves_latest_passport(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    # [1] ownership: a passport row of ANOTHER contact must never dispatch.
-    row = _passport_row(dob=date(2000, 1, 2))
-    object.__setattr__(row, "contact_id", 999)
-    mocks.passports.get.return_value = row
     out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
-    assert "refused" in out["content"][0]["text"]
-    assert "another contact" in out["content"][0]["text"]
+    assert "sent" in out["content"][0]["text"]
+    mocks.passports.latest_for_contact.assert_awaited_once_with(101)
+    payload = _sent_call(mocks)["payload"]
+    assert payload["passport_id"] == 44  # the RESOLVED row id
+
+
+async def test_send_to_lab_refuses_without_passport(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.passports.latest_for_contact.return_value = None
+    out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
+    assert "no passport on file" in out["content"][0]["text"]
     mocks.dispatcher.create_send.assert_not_awaited()
+
+
+async def test_send_to_lab_refuses_stale_passport(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    import dataclasses
+    from datetime import timedelta
+
+    from libs.core.timezone import now_tashkent
+
+    row = _passport_row(dob=date(2000, 1, 2))
+    stale = dataclasses.replace(row, created_at=now_tashkent() - timedelta(days=61))
+    mocks.passports.latest_for_contact.return_value = stale
+    out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
+    assert "older than 2 months" in out["content"][0]["text"]
+    mocks.dispatcher.create_send.assert_not_awaited()
+
+
+def test_send_schema_has_no_passport_id(tools: dict[str, Any]) -> None:
+    schema = tools["send_to_lab"].input_schema
+    assert "passport_id" not in schema["properties"]
+    assert "passport_id" not in schema["required"]
 
 
 async def test_send_to_lab_donor_rejected_gate(
@@ -501,6 +622,43 @@ async def test_send_to_lab_event_write_failure_still_reports_sent(
     assert "event write failed" in text
 
 
+async def test_send_to_lab_program_switched_write_failure_still_sends(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # review [5], second guard: SENT_TO_LAB is committed and the program column
+    # is switched; a failing PROGRAM_SWITCHED *history* write must NOT surface as
+    # failure (that would invite a duplicating retry) — it is swallowed + logged.
+    # The first append (SENT_TO_LAB) succeeds, only the switch event blows up.
+    async def _fail_switch(*, event_type: EventType, **_: Any) -> int:
+        if event_type == EventType.PROGRAM_SWITCHED:
+            raise RuntimeError("history blip")
+        return 500
+
+    mocks.events.append.side_effect = _fail_switch
+    out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
+    text = out["content"][0]["text"]
+    assert text == "sent: send_id=9"
+    assert "event write failed" not in text
+    mocks.dispatcher.create_send.assert_awaited_once()
+
+
+async def test_send_to_lab_passport_exactly_60_days_is_fresh(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # fix-3 §4.4: staleness refuses only when STRICTLY older than 60 days. A
+    # passport read exactly 60 days ago (frozen today 2026-07-09 → read 2026-05-10)
+    # is still fresh → dispatch proceeds. Guards the `> PASSPORT_FRESH_DAYS`
+    # boundary from the positive side (a `>` → `>=` mutation flips this to refused).
+    mocks.passports.latest_for_contact.return_value = _passport_row(
+        dob=date(2000, 1, 2),
+        created_at=datetime(2026, 5, 10, 12, 0, tzinfo=TASHKENT),
+    )
+    with _frozen_age_clock():
+        out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
+    assert out["content"][0]["text"] == "sent: send_id=9"
+    mocks.dispatcher.create_send.assert_awaited_once()
+
+
 async def test_send_to_lab_persists_dispatched_program(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
@@ -545,7 +703,7 @@ async def test_send_to_lab_donor_age_boundary_by_dob(
     dob: date,
     allowed: bool,
 ) -> None:
-    mocks.passports.get.return_value = _passport_row(dob=dob)
+    mocks.passports.latest_for_contact.return_value = _passport_row(dob=dob)
     with patch(
         "apps.potential.mcp_producer_tools.business_today",
         return_value=date(2026, 7, 4),
@@ -639,6 +797,23 @@ async def test_search_identity_bad_dob_refuses(
     )
     assert out.get("is_error")
     mocks.identity.search.assert_not_awaited()
+
+
+async def test_search_identity_passes_card_phones(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.phones = [MagicMock(phone="+998901112233"), MagicMock(phone="+998900000000")]
+    mocks.fetcher.fetch_card.return_value = card
+    await tools["search_identity"].run({"passport_no": "AB1"}, _ctx(container))
+    kwargs = mocks.identity.search.await_args.kwargs
+    assert kwargs["phones"] == ["+998901112233", "+998900000000"]
+    assert "phone" not in kwargs
+
+
+def test_search_schema_has_no_phone(tools: dict[str, Any]) -> None:
+    schema = tools["search_identity"].input_schema
+    assert "phone" not in schema["properties"]
 
 
 def test_program_set_is_single_sourced() -> None:
@@ -1006,34 +1181,35 @@ async def test_search_whitelists_photo_ids(
     assert ctx.signals.photo_file_ids == ["tg-old-passport"]
 
 
-async def test_record_identity_pending_writes_event(
+async def test_record_identity_answer_refuted_writes_event(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    out = await tools["record_identity_pending"].run(
-        {"other_contact_id": 7, "matched_on": ["phone"]},
-        _ctx(container),
+    out = await tools["record_identity_answer"].run(
+        {"other_contact_id": 55, "answer": "refuted", "matched_on": ["passport_no"]},
+        _ctx(container, confirmed=False),  # NOT confirm-gated
     )
-    assert "is_error" not in out, out
+    assert "recorded" in out["content"][0]["text"]
+    kwargs = mocks.events.append.await_args.kwargs
+    assert kwargs["event_type"] == EventType.IDENTITY_REFUTED
+    assert kwargs["payload"] == {"other_contact_id": 55, "matched_on": ["passport_no"]}
+
+
+async def test_record_identity_answer_pending_writes_event(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    await tools["record_identity_answer"].run(
+        {"other_contact_id": 55, "answer": "pending"}, _ctx(container, confirmed=False)
+    )
     kwargs = mocks.events.append.await_args.kwargs
     assert kwargs["event_type"] == EventType.IDENTITY_CHECK_PENDING
-    assert kwargs["payload"] == {"other_contact_id": 7, "matched_on": ["phone"]}
+    assert kwargs["payload"] == {"other_contact_id": 55, "matched_on": []}
 
 
-async def test_record_identity_pending_requires_confirmed(
+async def test_record_identity_answer_bad_answer_refuses(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    out = await tools["record_identity_pending"].run(
-        {"other_contact_id": 7},
-        _ctx(container, confirmed=False),
-    )
-    assert out.get("is_error") is True
-
-
-async def test_record_identity_pending_bad_other_id_refuses(
-    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
-) -> None:
-    out = await tools["record_identity_pending"].run(
-        {"other_contact_id": "семь"}, _ctx(container)
+    out = await tools["record_identity_answer"].run(
+        {"other_contact_id": 55, "answer": "maybe"}, _ctx(container)
     )
     assert out.get("is_error") is True
     mocks.events.append.assert_not_awaited()
@@ -1044,7 +1220,7 @@ async def test_record_identity_pending_bad_other_id_refuses(
 _FROZEN_TODAY = date(2026, 7, 9)
 
 
-def _frozen_age_clock():  # type: ignore[no-untyped-def]
+def _frozen_age_clock() -> Any:
     return patch(
         "apps.potential.mcp_producer_tools.business_today",
         return_value=_FROZEN_TODAY,
@@ -1055,7 +1231,9 @@ async def test_send_to_lab_refuses_over_40_any_program(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
     # Passport DOB → 42: EVERY program refuses, not just donor ones.
-    mocks.passports.get.return_value = _passport_row(dob=date(1984, 1, 1))
+    mocks.passports.latest_for_contact.return_value = _passport_row(
+        dob=date(1984, 1, 1)
+    )
     with _frozen_age_clock():
         out = await tools["send_to_lab"].run(
             _send_args(program="surrogate"), _ctx(container)
@@ -1068,7 +1246,7 @@ async def test_send_to_lab_refuses_over_40_any_program(
 async def test_send_to_lab_anketa_age_over_40_refuses(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    mocks.passports.get.return_value = _passport_row(dob=None)
+    mocks.passports.latest_for_contact.return_value = _passport_row(dob=None)
     mocks.fetcher.fetch_card.return_value = _card(kind=TrackBStageKind.EMPTY, age=41)
     with _frozen_age_clock():
         out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
@@ -1115,7 +1293,7 @@ _CONTACT_SCOPED_TOOLS = (
     "close_send",
     "mark_messages_seen",
     "search_identity",
-    "record_identity_pending",
+    "record_identity_answer",
 )
 
 

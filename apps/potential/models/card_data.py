@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from apps.potential.models.analyses_state import AnalysesState
 from apps.potential.models.candidate_event import CandidateEvent
@@ -22,6 +22,9 @@ from apps.potential.models.treatment_state import TreatmentState
 from apps.potential.services.track_state.finality import FinalState
 from libs.models.contact import Contact
 from libs.models.contact_phone import ContactPhone
+
+if TYPE_CHECKING:
+    from apps.potential.services.program_age_block import ProgramAgeBlock
 
 # Phase S6 Phase 6 default — "not finalizable" sentinel used when callers
 # build `PotentialCardData` without an explicit precondition fold (mostly
@@ -59,3 +62,6 @@ class PotentialCardData:
     # ⚠️ «жду ответа: та же ли девушка» flag — threaded from the shared fold.
     unseen_lab_msgs: int = 0
     pending_identity: PendingIdentity | None = None
+    # fix-3 §4.5: the ONE age/program rule, computed per fetch — renders/handlers
+    # derive colors + guards from it on EVERY render.
+    age_block: ProgramAgeBlock | None = None

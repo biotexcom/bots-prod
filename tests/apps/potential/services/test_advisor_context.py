@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from datetime import UTC, date, datetime
 from unittest.mock import AsyncMock, patch
 
@@ -28,6 +29,28 @@ from apps.potential.services.advisor_context import (
     _current_cycle,
     _render_event,
 )
+from apps.potential.services.program_age_block import (
+    ProgramAgeBlock,
+    compute_program_age_block,
+)
+
+
+def _blk(
+    *,
+    dob: date | None = None,
+    anketa_age: int | None = None,
+    effective_program: str | None = None,
+    donor_rejected: bool = False,
+    today: date | None = date(2026, 7, 8),
+) -> ProgramAgeBlock:
+    return compute_program_age_block(
+        dob=dob,
+        anketa_age=anketa_age,
+        effective_program=effective_program,
+        donor_rejected=donor_rejected,
+        today=today,
+    )
+
 
 _NOW = datetime(2026, 5, 20, tzinfo=UTC)
 
@@ -568,6 +591,70 @@ async def test_sent_to_lab_renders_english_with_quote() -> None:
     # A registered renderer, NOT the generic fallback — the brain reads this
     # to see its own dispatch (design §4.5).
     assert "analyses sent to lab (lab 2) for 2026-05-12 «сдаёт завтра»" in result
+
+
+async def test_state_carries_donor_age_block() -> None:
+    card = dataclasses.replace(_card(), age_block=_blk(anketa_age=34))
+    builder = _builder_for(card)
+    out = await builder.build_advisor_context(contact_id=1, telegram_id=7)
+    assert "age/program blocks: donor programs closed (age 34 > 31)" in out
+
+
+async def test_state_carries_full_stop() -> None:
+    card = dataclasses.replace(_card(), age_block=_blk(dob=date(1980, 7, 8)))
+    builder = _builder_for(card)
+    out = await builder.build_advisor_context(contact_id=1, telegram_id=7)
+    assert "all programs closed (passport age 46 > 40)" in out
+
+
+async def test_state_carries_soft_warning_and_dif() -> None:
+    card = dataclasses.replace(
+        _card(),
+        contact=_contact(program_type="donor"),
+        age_block=_blk(anketa_age=43, effective_program="donor"),
+    )
+    builder = _builder_for(card)
+    out = await builder.build_advisor_context(contact_id=1, telegram_id=7)
+    assert "anketa age 43 unconfirmed — needs a passport" in out
+    assert "DIF: blocked by program (donor)" in out
+
+
+async def test_state_block_line_absent_when_clean() -> None:
+    builder = _builder_for(_card())
+    out = await builder.build_advisor_context(contact_id=1, telegram_id=7)
+    assert "age/program blocks" not in out
+
+
+async def test_program_switched_renders() -> None:
+    events = [
+        _event(
+            id_=1,
+            event_type=EventType.PROGRAM_SWITCHED,
+            payload={
+                "program": "surrogate_donor",
+                "prev_program": "surrogate",
+                "decided_by": "manager",
+            },
+            created_at=datetime(2026, 5, 2, tzinfo=UTC),
+        )
+    ]
+    builder = _builder_for(_card(events=events))
+    out = await builder.build_advisor_context(contact_id=1, telegram_id=7)
+    assert "program switched: surrogate → surrogate_donor (decided by manager)" in out
+
+
+async def test_identity_refuted_renders() -> None:
+    events = [
+        _event(
+            id_=1,
+            event_type=EventType.IDENTITY_REFUTED,
+            payload={"other_contact_id": 55},
+            created_at=datetime(2026, 5, 2, tzinfo=UTC),
+        )
+    ]
+    builder = _builder_for(_card(events=events))
+    out = await builder.build_advisor_context(contact_id=1, telegram_id=7)
+    assert "identity answered: NOT the same person as contact 55" in out
 
 
 async def test_contact_link_suspected_renders_named() -> None:

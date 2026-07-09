@@ -61,6 +61,11 @@ def build_main_card_text(card: PotentialCardData) -> str:
         program_type=program_type,
     )
     body = _build_card_body(card)
+    blk = card.age_block
+    if blk is not None and blk.soft_age_warning and blk.age is not None:
+        # fix-3 §4.5B: anketa-only >40 renders NORMAL with a warning line.
+        warning = MainCardTemplates.line_anketa_age_unconfirmed(blk.age)
+        return f"{header}\n{warning}\n\n{body}"
     return f"{header}\n\n{body}"
 
 
@@ -317,11 +322,19 @@ def build_main_card_keyboard(
             ],
         )
 
-    return_btn, archive_btn = _archive_callback_buttons(card)
-
     if mode == CardMode.AGE_STOP:
         # §D-4.13/C11: dispatch-shaped buttons render red (the click pops the
-        # explanation); archive + return + back + edit stay normal.
+        # explanation); back + edit stay normal.
+        # fix-3 §4.5C (owner spec): return=danger ALWAYS, archive=primary
+        # ALWAYS — Архив is the one intended exit for a >40 girl (do NOT call
+        # _archive_callback_buttons here — its active-tracks branch would paint
+        # both danger).
+        return_stop = styled_button(
+            MainCardTemplates.btn_return_to_queue(),
+            PotCard(action=CardAction.RETURN_TO_QUEUE).pack(),
+            style="danger",
+        )
+        archive_stop = _btn(MainCardTemplates.btn_archive(), CardAction.ARCHIVE)
         rows_stop: list[list[InlineKeyboardButton]] = [
             _row(
                 _styled_track_btn(_track_a_label(), CardAction.PERIOD_MENU, "danger"),
@@ -345,7 +358,7 @@ def build_main_card_keyboard(
                 ),
                 edit_btn,
             ),
-            _row(return_btn, archive_btn),
+            _row(return_stop, archive_stop),
             _row(
                 back_btn,
                 _styled_track_btn(
@@ -354,6 +367,8 @@ def build_main_card_keyboard(
             ),
         ]
         return InlineKeyboardMarkup(inline_keyboard=[r for r in rows_stop if r])
+
+    return_btn, archive_btn = _archive_callback_buttons(card)
 
     active_count = count_active_actions(card)
     track_a_label = _track_a_label()
@@ -370,10 +385,17 @@ def build_main_card_keyboard(
         anketa_incomplete=anketa_incomplete,
     )
     style_c = _compute_other_style(card, active_count)
-    style_dif = _action_btn_style(
-        card,
-        is_active=card.track_d.dif_phase == "rescheduled",
-    )
+    dif_active = card.track_d.dif_phase == "rescheduled"
+    style_dif = _action_btn_style(card, is_active=dif_active)
+    if (
+        card.age_block is not None
+        and card.age_block.dif_blocked_by_program
+        and not dif_active
+    ):
+        # fix-3 §4.5D: red BY PROGRAM; an in-flight DIF keeps its success so
+        # the manager can still manage it (mirrors the dispatch-guard
+        # exemption).
+        style_dif = "danger"
     style_flight = _action_btn_style(
         card,
         is_active=card.track_d.flight_phase == "rescheduled",

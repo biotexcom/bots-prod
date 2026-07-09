@@ -656,6 +656,15 @@ class ProgramChoiceTemplates:
             uz="⚠️ Qiz 31 yoshdan katta, donor bo'la olmaydi",
         )
 
+    @staticmethod
+    def popup_donor_rejected_2nd() -> str:
+        # fix-3 §4.5E, owner wording 2026-07-08: the 2nd doctor declined her
+        # as a donor — say that, not a global-sounding "donation is closed".
+        return _t(
+            ru="⚠️ Врач отказал — не может быть донором",
+            uz="⚠️ Shifokor rad etdi — donor bo'la olmaydi",
+        )
+
 
 # -----------------------------------------------------------------------------
 # Phase S15c2 — donor verdict handler templates

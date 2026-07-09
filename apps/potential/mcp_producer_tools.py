@@ -20,7 +20,7 @@ import structlog
 
 from apps.potential.common.constants import (
     DONOR_AGE_MAX_INCLUSIVE,
-    SURROGATE_AGE_MAX_INCLUSIVE,
+    PASSPORT_FRESH_DAYS,
 )
 from apps.potential.mcp_producer_messages import ProducerMsg
 from apps.potential.models.enums import EventType, TrackBStageKind
@@ -29,10 +29,11 @@ from apps.potential.repositories.passport_repo import DOC_TYPES, PassportReposit
 from apps.potential.repositories.protocols import EventReader, EventWriter
 from apps.potential.services.identity_search import IdentitySearchService
 from apps.potential.services.passport_service import PassportApplyService
+from apps.potential.services.program_age_block import compute_program_age_block
 from apps.potential.services.protocols import CardFetcher, ProgramTypeSetter
 from apps.potential.services.track_state.effective_program import is_donor_rejected
 from apps.potential.services.track_state.fold import compute_unseen_lab_msgs
-from libs.core.timezone import business_today
+from libs.core.timezone import TASHKENT, business_today
 from libs.files.repo import FilesRepository
 from libs.lab_link import LabDispatcher, LabLinkProgram, LabNotLoadedError
 from libs.llm.mcp.registry import (
@@ -42,7 +43,6 @@ from libs.llm.mcp.registry import (
     all_tools,
     register_tool,
 )
-from libs.models.age import age_from_dob
 from libs.models.enums import Surface
 from libs.repositories.protocols import ManagerAuthChecker
 
@@ -62,10 +62,6 @@ _SEND_SCHEMA: dict[str, Any] = {
             "type": "string",
             "description": "when she goes to the lab, ISO YYYY-MM-DD",
         },
-        "passport_id": {
-            "type": "integer",
-            "description": "the contact_passports row from link_by_passport",
-        },
         "note_uz": {
             "type": "string",
             "description": "the manager's note to the lab, Uzbek (omit if none)",
@@ -77,7 +73,6 @@ _SEND_SCHEMA: dict[str, Any] = {
         "lab_id",
         "program",
         "appointment_date",
-        "passport_id",
     ],
 }
 
@@ -116,8 +111,21 @@ _PROGRAM_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
         "program": {"enum": _PROGRAMS},
-        "full_ru": {"type": "string"},
-        "full_uz": {"type": "string"},
+        "decided_by": {
+            "enum": ["manager", "doctor"],
+            "description": (
+                "who decided; omit = manager (the doctor brain of Конвейер-2 "
+                "sends doctor)"
+            ),
+        },
+        "full_ru": {
+            "type": "string",
+            "description": "the switch REASON — required when the program changes",
+        },
+        "full_uz": {
+            "type": "string",
+            "description": "the switch REASON — required when the program changes",
+        },
     },
     "required": ["program"],
 }
@@ -184,17 +192,20 @@ _SEARCH_SCHEMA: dict[str, Any] = {
     "properties": {
         "passport_no": {"type": "string"},
         "dob": {"type": "string", "description": "ISO YYYY-MM-DD"},
-        "phone": {"type": "string"},
     },
     "required": ["passport_no"],
 }
 
-_PENDING_SCHEMA: dict[str, Any] = {
+_ANSWER_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
         "other_contact_id": {
             "type": "integer",
-            "description": "the matched card the manager will verify",
+            "description": "the matched card the manager answered about",
+        },
+        "answer": {
+            "enum": ["refuted", "pending"],
+            "description": '"refuted" = «нет, другая»; "pending" = «подожди/уточню»',
         },
         "matched_on": {
             "type": "array",
@@ -202,7 +213,7 @@ _PENDING_SCHEMA: dict[str, Any] = {
             "description": "which keys matched (passport_no / dob / phone)",
         },
     },
-    "required": ["other_contact_id"],
+    "required": ["other_contact_id", "answer"],
 }
 
 
@@ -283,22 +294,34 @@ def _donor_rejected_blocked(events: object) -> str | None:
 
 
 def _age_blocked(dob: date | None, contact_age: int | None) -> str | None:
-    """§D-4.13: ANY program dispatch refuses past 40 — display-age equivalent
-    (passport DOB via age_from_dob first, else the stored anketa age)."""
-    age = age_from_dob(dob, today=business_today()) if dob is not None else contact_age
-    if age is not None and age > SURROGATE_AGE_MAX_INCLUSIVE:
-        return ProducerMsg.surrogate_age_blocked(age)
+    """D2: tool severity UNCHANGED — passport-first-else-anketa > 40 refuses
+    (the card's two-tier softening is render-only)."""
+    b = compute_program_age_block(
+        dob=dob,
+        anketa_age=contact_age,
+        effective_program=None,
+        donor_rejected=False,
+        today=business_today(),
+    )
+    if b.full_stop or b.soft_age_warning:
+        return ProducerMsg.surrogate_age_blocked(b.age)
     return None
 
 
 def _donor_age_blocked(dob: date | None, contact_age: int | None) -> str | None:
     """The AUTHORITATIVE donor gate (design §4.5): passport DOB when present,
     else the stored anketa age. Returns the refusal reason or None."""
-    age = age_from_dob(dob, today=business_today()) if dob is not None else contact_age
-    if age is None:
+    b = compute_program_age_block(
+        dob=dob,
+        anketa_age=contact_age,
+        effective_program=None,
+        donor_rejected=False,
+        today=business_today(),
+    )
+    if b.age is None:
         return ProducerMsg.DONOR_AGE_UNVERIFIABLE
-    if age > DONOR_AGE_MAX_INCLUSIVE:
-        return ProducerMsg.donor_age_exceeds(age, DONOR_AGE_MAX_INCLUSIVE)
+    if b.donor_blocked_by == "age":
+        return ProducerMsg.donor_age_exceeds(b.age, DONOR_AGE_MAX_INCLUSIVE)
     return None
 
 
@@ -333,7 +356,6 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
     contact_id = ctx.contact_id
     try:
         lab_id = int(args["lab_id"])
-        passport_id = int(args["passport_id"])
         program = str(args["program"])
     except (KeyError, ValueError, TypeError):
         return _error(ProducerMsg.SEND_BAD_ARGS)
@@ -358,18 +380,28 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
             TrackBStageKind.CLOSED_SUCCESS,
             TrackBStageKind.CLOSED_NEGATIVE,
         )
-        # Seatbelt 2 — the passport row must exist; donor programs verify age.
+        # Seatbelt 2 — the tool resolves her LATEST passport itself (fix-3
+        # §4.4): the model never carries internal ids (fix #1 pattern; F-Z8a:
+        # a guessed id made reuse-sends impossible). Donor programs verify age.
         passports = await req.get(PassportRepository)
-        row = await passports.get(passport_id)
-        if row is None or row.contact_id != contact_id:
-            # Ownership check: a stale/mistyped passport_id must never dispatch
-            # ANOTHER girl's passport (review [1]).
-            reason = (
-                f"passport {passport_id} not found"
-                if row is None
-                else f"passport {passport_id} belongs to another contact"
+        row = await passports.latest_for_contact(contact_id)
+        if row is None:
+            return _refuse(ctx, "send_to_lab", contact_id, ProducerMsg.SEND_NO_PASSPORT)
+        read_date = (
+            row.created_at.astimezone(TASHKENT).date()
+            if row.created_at is not None
+            else None
+        )
+        if (
+            read_date is not None
+            and (business_today() - read_date).days > PASSPORT_FRESH_DAYS
+        ):
+            return _refuse(
+                ctx,
+                "send_to_lab",
+                contact_id,
+                ProducerMsg.send_passport_stale(read_date),
             )
-            return _refuse(ctx, "send_to_lab", contact_id, reason)
         block = _program_gate(program, row.dob, card.contact.age, card.events)
         if block is not None:
             return _refuse(ctx, "send_to_lab", contact_id, block)
@@ -416,7 +448,7 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
                     "program": program,
                     "appointment_date": appointment.isoformat(),
                     "is_retake": is_retake,
-                    "passport_id": passport_id,
+                    "passport_id": row.id,
                     "full_ru": str(args.get("full_ru", "") or ""),
                     "full_uz": str(args.get("full_uz", "") or ""),
                     "note_uz": note_uz,
@@ -441,11 +473,34 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
             # even if the brain forgot set_switch_program (the old picker wrote
             # it deterministically on every entry).
             setter = await req.get(ProgramTypeSetter)
-            await setter.set_program_type(
+            updated = await setter.set_program_type(
                 contact_id=contact_id,
                 telegram_id=ctx.telegram_id,
                 program_type=program,
             )
+            if updated:
+                try:
+                    await events.append(
+                        contact_id=contact_id,
+                        event_type=EventType.PROGRAM_SWITCHED,
+                        payload={
+                            "program": program,
+                            "prev_program": card.contact.program_type,
+                            "decided_by": "manager",
+                            "full_ru": str(args.get("full_ru", "") or ""),
+                            "full_uz": str(args.get("full_uz", "") or ""),
+                        },
+                        created_by=ctx.telegram_id,
+                    )
+                except Exception:
+                    # The send row + SENT_TO_LAB are committed — a history
+                    # event must not invite a duplicating retry (review [5]).
+                    logger.exception(
+                        "producer_tool_program_switched_write_failed",
+                        manager_id=ctx.telegram_id,
+                        contact_id=contact_id,
+                        send_id=send_id,
+                    )
     logger.info(
         "producer_tool_send_to_lab_completed",
         manager_id=ctx.telegram_id,
@@ -453,6 +508,7 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
         send_id=send_id,
         lab_id=lab_id,
         is_retake=is_retake,
+        passport_id=row.id,
     )
     return _text(ProducerMsg.sent(send_id))
 
@@ -572,6 +628,12 @@ async def _run_set_switch_program(args: dict[str, Any], ctx: ToolContext) -> Too
         # Same advisory-schema gate as send_to_lab — an out-of-enum program
         # must never be PERSISTED by set_program_type.
         return _error(ProducerMsg.unknown_program(program, _PROGRAMS))
+    decided_by = str(args.get("decided_by") or "manager")
+    if decided_by not in ("manager", "doctor"):
+        return _error(ProducerMsg.DECIDED_BY_INVALID)
+    full_ru = str(args.get("full_ru", "") or "")
+    full_uz = str(args.get("full_uz", "") or "")
+    updated = False
     async with ctx.container() as req:
         passports = await req.get(PassportRepository)
         latest = await passports.latest_for_contact(contact_id)
@@ -587,17 +649,43 @@ async def _run_set_switch_program(args: dict[str, Any], ctx: ToolContext) -> Too
         )
         if block is not None:
             return _refuse(ctx, "set_switch_program", contact_id, block)
+        prev_program = card.contact.program_type
+        if (
+            prev_program is not None
+            and prev_program != program
+            and (not full_ru.strip() or not full_uz.strip())
+        ):
+            # §D-4.6 discipline: a program CHANGE is always reasoned, both
+            # languages; the first set needs none.
+            return _error(ProducerMsg.SWITCH_REASON_REQUIRED)
         setter = await req.get(ProgramTypeSetter)
-        await setter.set_program_type(
+        updated = await setter.set_program_type(
             contact_id=contact_id,
             telegram_id=ctx.telegram_id,
             program_type=program,
         )
+        if updated:
+            events = await req.get(EventWriter)
+            await events.append(
+                contact_id=contact_id,
+                event_type=EventType.PROGRAM_SWITCHED,
+                payload={
+                    "program": program,
+                    "prev_program": prev_program,
+                    "decided_by": decided_by,
+                    "full_ru": full_ru,
+                    "full_uz": full_uz,
+                },
+                created_by=ctx.telegram_id,
+            )
     logger.info(
         "producer_tool_set_switch_program_completed",
         manager_id=ctx.telegram_id,
         contact_id=contact_id,
         program=program,
+        decided_by=decided_by,
+        prev_program=prev_program,
+        updated=updated,
     )
     return _text(ProducerMsg.program_set(program))
 
@@ -972,11 +1060,17 @@ async def _run_search_identity(args: dict[str, Any], ctx: ToolContext) -> ToolRe
         # can turn a real duplicate into "no matches" with zero trace.
         return _error(ProducerMsg.DOB_ISO)
     async with ctx.container() as req:
+        # fix-3 §4.2: the CODE supplies her phone numbers — the model never
+        # passes them (a model-typed phone dropped the real duplicate live).
+        fetcher = await req.get(CardFetcher)
+        card = await fetcher.fetch_card(
+            contact_id=contact_id, telegram_id=ctx.telegram_id
+        )
         service = await req.get(IdentitySearchService)
         found = await service.search(
             passport_no=passport_no,
             dob=dob,
-            phone=str(args["phone"]) if args.get("phone") else None,
+            phones=[p.phone for p in card.phones],
             exclude_contact_id=contact_id,
         )
     logger.info(
@@ -1000,18 +1094,19 @@ async def _run_search_identity(args: dict[str, Any], ctx: ToolContext) -> ToolRe
     return _text(json.dumps(payload, ensure_ascii=False))
 
 
-async def _run_record_identity_pending(
+async def _run_record_identity_answer(
     args: dict[str, Any], ctx: ToolContext
 ) -> ToolResult:
     logger.info(
-        "producer_tool_record_identity_pending_started",
+        "producer_tool_record_identity_answer_started",
         manager_id=ctx.telegram_id,
         contact_id=ctx.contact_id,
         args=args,
     )
-    if (refusal := _not_confirmed(ctx, "record_identity_pending")) is not None:
-        return refusal
-    if (refusal := _no_contact(ctx, "record_identity_pending")) is not None:
+    # fix-3 §4.3: NOT confirm-gated — the manager's answer in the dialog IS
+    # the fact; the confirm gate is exactly what lost it live (Z1.4). Cf.
+    # mark_messages_seen.
+    if (refusal := _no_contact(ctx, "record_identity_answer")) is not None:
         return refusal
     assert ctx.contact_id is not None  # narrowed by _no_contact
     contact_id = ctx.contact_id
@@ -1019,12 +1114,20 @@ async def _run_record_identity_pending(
         other_contact_id = int(args["other_contact_id"])
     except (KeyError, ValueError, TypeError):
         return _error(ProducerMsg.IDENTITY_IDS_INT)
+    answer = str(args.get("answer"))
+    if answer not in ("refuted", "pending"):
+        return _error(ProducerMsg.IDENTITY_ANSWER_INVALID)
     matched_on = [str(k) for k in args.get("matched_on") or []]
+    event_type = (
+        EventType.IDENTITY_REFUTED
+        if answer == "refuted"
+        else EventType.IDENTITY_CHECK_PENDING
+    )
     async with ctx.container() as req:
         events = await req.get(EventWriter)
         await events.append(
             contact_id=contact_id,
-            event_type=EventType.IDENTITY_CHECK_PENDING,
+            event_type=event_type,
             payload={
                 "other_contact_id": other_contact_id,
                 "matched_on": matched_on,
@@ -1032,12 +1135,17 @@ async def _run_record_identity_pending(
             created_by=ctx.telegram_id,
         )
     logger.info(
-        "producer_tool_record_identity_pending_completed",
+        "producer_tool_record_identity_answer_completed",
         manager_id=ctx.telegram_id,
         contact_id=contact_id,
         other_contact_id=other_contact_id,
+        answer=answer,
     )
-    return _text(ProducerMsg.IDENTITY_RECORDED)
+    return _text(
+        ProducerMsg.IDENTITY_REFUTED_RECORDED
+        if answer == "refuted"
+        else ProducerMsg.IDENTITY_RECORDED
+    )
 
 
 def register() -> None:
@@ -1048,8 +1156,9 @@ def register() -> None:
             name="search_identity",
             description=(
                 "Search for an existing girl with the same passport №, date of "
-                "birth or phone (incl. the archive). REQUIRED after every "
-                "successful passport read, BEFORE the confirm. Read-only."
+                "birth or phone (incl. the archive) — her phone numbers are "
+                "supplied by the code, you never pass them. REQUIRED after "
+                "every successful passport read, BEFORE the confirm. Read-only."
             ),
             input_schema=_SEARCH_SCHEMA,
             roles=frozenset(),
@@ -1057,16 +1166,16 @@ def register() -> None:
             surfaces=manager_surface,
         ),
         AssistantTool(
-            name="record_identity_pending",
+            name="record_identity_answer",
             description=(
-                "The manager pressed ✏️ + «подожди» on the same-girl "
-                "confrontation: record that the answer is pending — the card "
-                "shows «⚠️ жду ответа» until the next link_by_passport for "
-                "the same pair answers it."
+                "The manager answered the same-girl confrontation: `refuted` = "
+                "«нет, другая» (recorded immediately — the pair is never "
+                "re-asked), `pending` = «подожди/уточню» (the card shows ⚠️ жду "
+                "ответа). Call the MOMENT she answers — no confirm needed."
             ),
-            input_schema=_PENDING_SCHEMA,
+            input_schema=_ANSWER_SCHEMA,
             roles=frozenset(),
-            run=_run_record_identity_pending,
+            run=_run_record_identity_answer,
             surfaces=manager_surface,
         ),
         AssistantTool(

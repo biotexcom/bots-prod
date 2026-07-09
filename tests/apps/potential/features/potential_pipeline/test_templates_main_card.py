@@ -79,3 +79,30 @@ def test_btn_donor_2nd_bilingual() -> None:
     token = _lang_var.set("uz")
     assert MainCardTemplates.btn_donor_2nd() == "🥼🥼 2-shifokor"
     _lang_var.reset(token)
+
+
+def test_line_anketa_age_unconfirmed_bilingual() -> None:
+    _lang_var.set("ru")
+    assert "паспортом" in MainCardTemplates.line_anketa_age_unconfirmed(43)
+    _lang_var.set("uz")
+    assert "pasport" in MainCardTemplates.line_anketa_age_unconfirmed(43)
+
+
+def test_popup_age_stop_texts() -> None:
+    ru = MainCardTemplates.popup_age_stop(46)
+    assert ru.startswith("🔴")
+    assert "до 40" in ru
+    _lang_var.set("uz")
+    try:
+        assert "40" in MainCardTemplates.popup_age_stop(46)
+    finally:
+        _lang_var.set("ru")
+
+
+def test_popup_dif_blocked_bilingual() -> None:
+    _lang_var.set("ru")
+    assert "ДИФ" in MainCardTemplates.popup_dif_blocked_donor()
+    assert "Киеве" in MainCardTemplates.popup_dif_blocked_surrogate_donor()
+    _lang_var.set("uz")
+    assert "DIF" in MainCardTemplates.popup_dif_blocked_donor()
+    assert "Kiyev" in MainCardTemplates.popup_dif_blocked_surrogate_donor()

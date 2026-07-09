@@ -64,6 +64,15 @@ async def test_delete_topic_handles_already_gone(
     assert await svc.delete_topic(group_id=GROUP_ID, thread_id=tid) is True
 
 
+def test_is_thread_gone_is_public() -> None:
+    from libs.topics.topic_service import is_thread_gone
+
+    exc = TelegramBadRequest(
+        method=MagicMock(), message="Bad Request: message thread not found"
+    )
+    assert is_thread_gone(exc) is True
+
+
 @pytest.mark.parametrize(
     "exc",
     [

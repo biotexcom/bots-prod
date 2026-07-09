@@ -118,10 +118,12 @@ async def test_outcome_close_arm() -> None:
 
 
 async def test_outcome_identity_pending_arm() -> None:
+    # fix-3: identity answers are NOT confirm-gated — like PARTNER_MESSAGES_SEEN
+    # they must not fake an outcome, so the pending event is no longer an arm.
     svc = _service(events_after=[_event(1, EventType.IDENTITY_CHECK_PENDING)])
     snap = await svc.take_snapshot(101)
     result = await svc.outcome(101, snap)
-    assert result.ok is True and result.sent is False
+    assert result.ok is False
 
 
 async def test_partner_messages_seen_is_not_an_outcome() -> None:

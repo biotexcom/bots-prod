@@ -16,8 +16,30 @@ from apps.potential.models.track_state import (
     OtherTrackState,
     PeriodState,
 )
+from apps.potential.services.program_age_block import (
+    ProgramAgeBlock,
+    compute_program_age_block,
+)
 from apps.potential.services.track_state.card_mode import compute_card_mode
 from apps.potential.services.track_state.finality import FinalState
+
+
+def _blk(
+    *,
+    dob: date | None = None,
+    anketa_age: int | None = None,
+    effective_program: str | None = None,
+    donor_rejected: bool = False,
+    today: date | None = date(2026, 7, 8),
+) -> ProgramAgeBlock:
+    return compute_program_age_block(
+        dob=dob,
+        anketa_age=anketa_age,
+        effective_program=effective_program,
+        donor_rejected=donor_rejected,
+        today=today,
+    )
+
 
 EMPTY_TRACKS = (
     PeriodState(),
@@ -98,23 +120,25 @@ def test_all_final_statuses_map_to_exactly_one_mode(status: FinalStatus) -> None
     assert mode in CardMode
 
 
-# ---- 1d Task 16: AGE_STOP (surrogate > 40 — §D-4.13) --------------------------
+# ---- fix-3 §4.5B: two-tier AGE_STOP (passport-only) --------------------------
 
 
-def test_age_stop_mode_over_40() -> None:
-    assert compute_card_mode([], EMPTY_TRACKS, None, age=42) == CardMode.AGE_STOP
+def test_passport_over_40_is_age_stop() -> None:
+    blk = _blk(dob=date(1980, 1, 1))
+    assert compute_card_mode([], EMPTY_TRACKS, None, block=blk) == CardMode.AGE_STOP
 
 
-def test_age_none_keeps_normal() -> None:
-    # The list path (ContactRow — no age/DOB) leaves the kwarg off (C10).
-    assert compute_card_mode([], EMPTY_TRACKS, None, age=None) == CardMode.NORMAL
+def test_anketa_only_over_40_is_normal() -> None:
+    blk = _blk(anketa_age=46)
+    assert compute_card_mode([], EMPTY_TRACKS, None, block=blk) == CardMode.NORMAL
 
 
-def test_age_40_inclusive_allowed() -> None:
-    assert compute_card_mode([], EMPTY_TRACKS, None, age=40) == CardMode.NORMAL
+def test_no_block_is_normal() -> None:
+    assert compute_card_mode([], EMPTY_TRACKS, None, block=None) == CardMode.NORMAL
 
 
-def test_rejected_precedence_over_age() -> None:
+def test_rejected_beats_age_stop() -> None:
     # §D-5.11: REJECTED wins — prevents mode flapping on a rejected 41yo.
     events = [_ev(EventType.CONTACT_REJECTED)]
-    assert compute_card_mode(events, EMPTY_TRACKS, None, age=42) == CardMode.REJECTED
+    blk = _blk(dob=date(1980, 1, 1))
+    assert compute_card_mode(events, EMPTY_TRACKS, None, block=blk) == CardMode.REJECTED

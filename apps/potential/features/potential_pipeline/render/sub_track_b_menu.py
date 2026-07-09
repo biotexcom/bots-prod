@@ -7,12 +7,12 @@ from __future__ import annotations
 
 import asyncio
 from datetime import date
+from typing import TYPE_CHECKING
 
 import structlog
 from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from apps.potential.common.constants import DONOR_AGE_MAX_INCLUSIVE
 from apps.potential.features.potential_pipeline.callbacks import (
     AnalysesMenuAction,
     AnalysesMenuSub,
@@ -38,9 +38,11 @@ from apps.potential.features.potential_pipeline.templates.track_b_menu import (
 from apps.potential.models.card_data import PotentialCardData
 from apps.potential.models.enums import TrackBStageKind
 from libs.core.timezone import business_today
-from libs.models.age import display_age
 from libs.telegram.colored_button import ButtonStyle, styled_button
 from libs.telegram.edit_message import edit_message
+
+if TYPE_CHECKING:
+    from apps.potential.services.program_age_block import ProgramAgeBlock
 
 logger = structlog.get_logger(__name__)
 
@@ -52,9 +54,10 @@ def _stage_btn_style(kind: TrackBStageKind) -> ButtonStyle:
 
 
 def _doctor_2nd_btn_style(
-    kind: TrackBStageKind, contact_age: int | None
+    kind: TrackBStageKind, block: ProgramAgeBlock | None
 ) -> ButtonStyle:
-    if contact_age is not None and contact_age > DONOR_AGE_MAX_INCLUSIVE:
+    # fix-3 §4.5E: donor block by age OR the 2nd doctor's rejection.
+    if block is not None and block.donor_blocked:
         return "danger"
     return _stage_btn_style(kind)
 
@@ -116,7 +119,7 @@ def build_sub_track_b_menu_keyboard(
     doctor_2nd_btn = styled_button(
         TrackBMenuTemplates.btn_doctor_2nd(),
         AnalysesMenuSub(action=AnalysesMenuAction.DOCTOR_2ND).pack(),
-        style=_doctor_2nd_btn_style(card.doctor_2nd.kind, display_age(card.contact)),
+        style=_doctor_2nd_btn_style(card.doctor_2nd.kind, card.age_block),
     )
     back_btn = styled_button(
         TrackBMenuTemplates.btn_back(),

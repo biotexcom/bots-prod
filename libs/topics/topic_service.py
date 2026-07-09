@@ -139,7 +139,9 @@ class OverdueTopicSource(Protocol):
     async def overdue(self, now: datetime) -> list[OverdueTopic]: ...
 
 
-def _is_thread_gone(exc: TelegramAPIError) -> bool:
+def is_thread_gone(exc: TelegramAPIError) -> bool:
+    """Shared thread-gone matcher — TopicService internals + the lab deliver
+    rebuild path (fix-3 §4.6) both classify a 'message thread not found' 400."""
     msg = (exc.message or "").lower()
     return any(s.lower() in msg for s in _THREAD_GONE)
 
@@ -239,7 +241,7 @@ class TopicService:
                 chat_id=group_id, message_thread_id=thread_id
             )
         except (TelegramBadRequest, TelegramForbiddenError, TelegramNotFound) as exc:
-            if _is_thread_gone(exc):
+            if is_thread_gone(exc):
                 logger.info(
                     "topic_deleted",
                     group_id=group_id,

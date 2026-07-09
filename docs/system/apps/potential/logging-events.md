@@ -102,7 +102,12 @@
 | `producer_tool_send_lab_not_loaded` | ERROR | `potential.mcp_producer_tools` | `manager_id`, `contact_id`, `lab_id` — the lab passed the live-table seatbelt but is absent from the boot registry snapshot (restart pending; the DISTINCT `LabNotLoadedError`, raised before any insert); refused cleanly |
 | `producer_link_passport_file_row_missing` | WARNING | `potential.mcp_producer_tools` | `manager_id`, `contact_id`, `telegram_file_id` — the C20 capture left no `files` row for this photo; passport saved without file linkage (capture bug signal) |
 | `producer_tool_send_event_write_failed` | ERROR | `potential.mcp_producer_tools` | `manager_id`, `contact_id`, `send_id`, `lab_id` — the send row is committed but the SENT_TO_LAB event write failed; success returned (retry would duplicate), reconcile by hand |
-| `identity_search_completed` | INFO | `potential.services.identity_search` | `passport_no`, `dob`, `phone`, `found`, `truncated` (LIMIT 20 cap) |
+| `identity_search_completed` | INFO | `potential.services.identity_search` | `passport_no`, `dob`, `phones` (the code-supplied LIST — fix-3), `found`, `truncated` (LIMIT 20 cap) |
+| `producer_tool_send_to_lab_completed` | INFO | `potential.mcp_producer_tools` | + `passport_id` (fix-3: the tool resolves the latest passport itself) |
+| `producer_tool_set_switch_program_completed` | INFO | same | `program`, `decided_by`, `prev_program`, `updated` (fix-3 §4.5F) |
+| `producer_tool_program_switched_write_failed` | ERROR | same | `manager_id`, `contact_id`, `send_id` — the implicit send-switch PROGRAM_SWITCHED write failed; send committed, success returned (fix-3) |
+| `dif_blocked_by_program` | INFO | `potential...handlers.card` | `telegram_id`, `contact_id` — a 💉 DIF click on a donor / surrogate+donor program (fix-3 §4.5D) |
+| `doctor_2nd_donor_blocked` | INFO | `potential...track_b.submenu_handler` | `telegram_id`, `contact_id`, `age`, `blocked_by` (`age`\|`doctor`) — fix-3 §4.5E (was `doctor_2nd_donor_age_blocked`) |
 | `passport_applied` | INFO | `potential.services.passport_service` | `contact_id`, `passport_id`, `passport_no`, `doc_type`, `name`, `dob`, `mrz_ok` |
 | `dialog_collapse_started` / `_completed` | INFO | `libs.flows.dialog_collapse` | `chat_id`, `dialog_len`; `_completed`: `mode` (`edited` \| `reposted`), `deleted` |
 | `analyses_sent_to_lab` | DEBUG | `potential.services.track_state.compute_analyses` | `event_id`, `contact_id` (fold accepted a SENT_TO_LAB) |
@@ -115,7 +120,7 @@
 | `producer_tool_close_send_started` / `_completed` / `_refused` | INFO | same | `manager_id`, `contact_id`, `send_id` |
 | `producer_tool_deliver_started` / `_completed` / `_refused` | INFO | same | `manager_id`, `contact_id`/`lab_id`, `send_id` |
 | `producer_tool_mark_seen_completed` | INFO | same | `manager_id`, `contact_id`, `up_to_event_id` |
-| `producer_tool_record_identity_pending_started` / `_completed` | INFO | same | `manager_id`, `contact_id`, `other_contact_id` |
+| `producer_tool_record_identity_answer_started` / `_completed` | INFO | same | `manager_id`, `contact_id`, `other_contact_id`, `answer` (`refuted`\|`pending`) — NOT confirm-gated (fix-3 §4.3) |
 | `producer_tool_send_event_write_failed` (reused by reschedule) | ERROR | same | the NEW send is committed but the superseding SENT_TO_LAB write failed — success returned, reconcile by hand |
 | `brain_dialog_outcome_mismatch` | ERROR | `potential...track_b.producer_dialog` | `flow_run_id`, `facts`, `payload` — the ✅ outcome contradicts the confirm's `[[FACTS:]]` |
 | `identity_search_completed` | INFO | `potential.services.identity_search` | + `suppressed_refuted` (1d: refuted-pair suppression count) |
@@ -124,4 +129,5 @@
 Domain events written to `candidate_events`: `sent_to_lab`,
 `contact_link_suspected`, and the 1d receive set `lab_came` / `lab_no_show` /
 `analyses_collected` / `lab_message` / `partner_messages_seen` /
-`identity_check_pending` (payloads in `events-catalog.md`).
+`identity_check_pending` / `identity_refuted` / `program_switched`
+(payloads in `events-catalog.md`).
