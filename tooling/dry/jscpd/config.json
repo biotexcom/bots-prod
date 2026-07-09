@@ -1,0 +1,5 @@
+{
+  "minTokens": 100,
+  "mode": "weak",
+  "ignore": ["**/db/migrations/**", "**/tests/**"]
+}
