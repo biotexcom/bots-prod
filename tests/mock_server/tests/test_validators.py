@@ -17,8 +17,22 @@ from tests.mock_server.validators import (
     validate_callback_data_size,
     validate_caption_length,
     validate_html_parse_mode,
+    validate_message_thread_id,
     validate_text_length,
 )
+
+
+@pytest.mark.parametrize("raw", [1, "1"])
+def test_validate_message_thread_id_rejects_general_myth(raw: Any) -> None:
+    err = validate_message_thread_id(raw)
+    assert err is not None
+    assert err.error_code == 400
+    assert "message thread not found" in err.description
+
+
+@pytest.mark.parametrize("raw", [None, 2, 16, "16", "abc", ""])
+def test_validate_message_thread_id_accepts_everything_else(raw: Any) -> None:
+    assert validate_message_thread_id(raw) is None
 
 
 def _kb(callback_data: str) -> dict[str, Any]:

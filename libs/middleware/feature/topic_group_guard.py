@@ -115,7 +115,12 @@ class TopicGroupGuard(BaseMiddleware):
         # router's general-question handling (item 15); a stray FILE is rejected
         # (cards only, C9) and any non-operator message is denied. (Personal-topic
         # content is agent-classified elsewhere — not this guard's job.)
-        if msg.message_thread_id == self._board_topic_id:
+        # F-2A-1: real General/board messages arrive with message_thread_id=None
+        # (never 1), so `== self._board_topic_id (1)` alone never matched — also
+        # accept None when the board lives in General.
+        if msg.message_thread_id == self._board_topic_id or (
+            self._board_topic_id == 1 and msg.message_thread_id is None
+        ):
             if allowed and msg.text is not None:
                 return await handler(msg, data)
             hint = (

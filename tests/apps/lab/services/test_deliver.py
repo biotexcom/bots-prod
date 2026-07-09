@@ -92,10 +92,10 @@ async def test_deliver_sends_media_by_kind() -> None:
 
 
 async def test_deliver_general_targets_general_thread() -> None:
-    # item 15: girl-less delivery lands in the General «Анализы» thread (1); the
-    # separate «❓ Общие вопросы» topic + its persist are retired.
-    from libs.topics.topic_service import GENERAL_THREAD_ID
-
+    # item 15: girl-less delivery lands in General; the separate «❓ Общие
+    # вопросы» topic + its persist are retired. General has no addressable
+    # thread id → the send goes out with message_thread_id=None (thread 1 is a
+    # myth the real API rejects; F-2A-1), NOT 1.
     topics = AsyncMock(spec=TopicService)
     svc, bot = _service(registry=_cfg(), topics=topics)
 
@@ -103,7 +103,7 @@ async def test_deliver_general_targets_general_thread() -> None:
         lab_id=LAB_ID, send_id=None, text_uz="Umumiy savol", files=[]
     )
 
-    assert bot.send_message.await_args.kwargs["message_thread_id"] == GENERAL_THREAD_ID
+    assert bot.send_message.await_args.kwargs["message_thread_id"] is None
     topics.ensure_personal_topic.assert_not_awaited()  # no separate topic
     assert msg_id == 901
 

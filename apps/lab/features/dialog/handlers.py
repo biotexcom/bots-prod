@@ -82,10 +82,14 @@ def create_lab_dialog_router() -> Router:
         assert msg.bot is not None
         cfg = _cfg_for_chat(registry, msg.chat.id)
         thread_id = msg.message_thread_id
-        if cfg is None or thread_id is None:
+        if cfg is None:
             return
         send: LabSend | None = None
-        if thread_id == GENERAL_THREAD_ID:
+        # F-2A-1: real General messages arrive with message_thread_id=None (never
+        # 1). The old `thread_id is None: return` killed General Q&A and the `== 1`
+        # branch was dead — detect General by `is None` (GENERAL_THREAD_ID stays the
+        # internal sentinel for topic-entity ops).
+        if thread_id is None or thread_id == GENERAL_THREAD_ID:
             # item 15: girl-less general Q&A now lives in the General «Анализы»
             # thread (1) alongside the board — the separate «❓ Общие вопросы»
             # topic is retired. The guard passes operator TEXT here through.

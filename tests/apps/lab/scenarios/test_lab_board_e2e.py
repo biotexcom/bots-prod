@@ -90,7 +90,8 @@ async def test_board_lives_in_general(
         lab_e2e_bot.chat_id, "✅ Keldi"
     )
     assert board_card is not None
-    assert board_card.message_thread_id == GENERAL_THREAD_ID
+    # General is posted wire-correct with message_thread_id=None, not 1 (F-2A-1).
+    assert board_card.message_thread_id is None
 
 
 async def test_no_show(lab_e2e_bot: MockTelegramBot, test_pool: asyncpg.Pool) -> None:

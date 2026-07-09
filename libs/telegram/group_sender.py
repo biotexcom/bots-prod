@@ -109,6 +109,16 @@ class GroupSender:
     # ------------------------------------------------------------------ #
     # Public API — mirrors the aiogram calls the lab uses today.          #
     # ------------------------------------------------------------------ #
+    @staticmethod
+    def _general_to_none(message_thread_id: int) -> int | None:
+        # Telegram's General topic has NO addressable thread id — a send must
+        # OMIT message_thread_id (pass None). `message_thread_id=1` is a myth the
+        # real Bot API rejects («message thread not found»); see the
+        # telegram-features skill (forum-topics.md). The lab uses the sentinel
+        # GENERAL_THREAD_ID=1 internally, so translate it to None here at the one
+        # send boundary — every General send goes out wire-correct (F-2A-1).
+        return None if message_thread_id == 1 else message_thread_id
+
     async def send_message(
         self,
         chat_id: int,
@@ -124,7 +134,7 @@ class GroupSender:
             kind="send",
             run=lambda: self._bot.send_message(
                 chat_id=chat_id,
-                message_thread_id=message_thread_id,
+                message_thread_id=self._general_to_none(message_thread_id),
                 text=text,
                 parse_mode=parse_mode,
                 reply_markup=reply_markup,
@@ -148,7 +158,7 @@ class GroupSender:
             run=lambda: self._bot.send_photo(
                 chat_id=chat_id,
                 photo=photo,
-                message_thread_id=message_thread_id,
+                message_thread_id=self._general_to_none(message_thread_id),
                 caption=caption,
                 parse_mode=parse_mode,
                 reply_markup=reply_markup,
@@ -170,7 +180,7 @@ class GroupSender:
             run=lambda: self._bot.send_document(
                 chat_id=chat_id,
                 document=document,
-                message_thread_id=message_thread_id,
+                message_thread_id=self._general_to_none(message_thread_id),
                 caption=caption,
                 parse_mode=parse_mode,
             ),
@@ -191,7 +201,7 @@ class GroupSender:
             run=lambda: self._bot.send_video(
                 chat_id=chat_id,
                 video=video,
-                message_thread_id=message_thread_id,
+                message_thread_id=self._general_to_none(message_thread_id),
                 caption=caption,
                 parse_mode=parse_mode,
             ),

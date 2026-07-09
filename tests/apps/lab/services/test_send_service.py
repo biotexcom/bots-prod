@@ -78,7 +78,9 @@ async def test_create_send_posts_board_photo(
     repo.create_send.assert_awaited_once()
     kwargs = bot.send_photo.await_args.kwargs
     assert kwargs["chat_id"] == GROUP_ID
-    assert kwargs["message_thread_id"] == 1  # item 13: board posts to General
+    # item 13: board posts to General → wire-correct message_thread_id=None
+    # (thread 1 is a myth the real API rejects; F-2A-1).
+    assert kwargs["message_thread_id"] is None
     assert kwargs["photo"] == "pX"
     repo.set_board_message_id.assert_awaited_once_with(5, 42)
 

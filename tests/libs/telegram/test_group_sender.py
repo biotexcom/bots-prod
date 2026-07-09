@@ -266,3 +266,31 @@ async def test_dedup_still_suppresses_within_window(
     await sender.edit_message_text(-100, 1, "same")
     await sender.edit_message_text(-100, 1, "same")  # no-op dropped locally
     assert bot.edit_message_text.await_count == 1
+
+
+@pytest.mark.parametrize(
+    ("given", "sent"),
+    [(1, None), (5, 5), (16, 16)],
+    ids=["general_1_to_none", "real_topic_5", "real_topic_16"],
+)
+async def test_general_sentinel_1_goes_out_as_none(
+    sender: GroupSender, bot: AsyncMock, given: int, sent: int | None
+) -> None:
+    # F-2A-1: Telegram's General has no thread id — the sentinel 1 must leave as
+    # message_thread_id=None (real API rejects an explicit 1). Real ids pass through.
+    bot.send_photo.return_value = MagicMock(message_id=8)
+    await sender.send_message(-100, message_thread_id=given, text="x")
+    assert bot.send_message.await_args.kwargs["message_thread_id"] == sent
+    await sender.send_photo(-100, message_thread_id=given, photo="p", caption=None)
+    assert bot.send_photo.await_args.kwargs["message_thread_id"] == sent
+
+
+def test_every_wire_send_translates_the_general_sentinel() -> None:
+    # Drift-lock: all four wire-send methods must route message_thread_id through
+    # _general_to_none, or the General myth (thread 1) resurrects on that path.
+    import inspect
+
+    from libs.telegram import group_sender
+
+    src = inspect.getsource(group_sender)
+    assert src.count("message_thread_id=self._general_to_none(message_thread_id)") == 4

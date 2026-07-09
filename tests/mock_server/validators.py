@@ -75,6 +75,29 @@ def validate_callback_data_size(
     return None
 
 
+def validate_message_thread_id(raw: Any) -> ValidationError | None:
+    """Reject `message_thread_id=1` — the General-topic myth.
+
+    Telegram's General topic has no addressable thread id; a General send must
+    OMIT the field (pass None). The real Bot API rejects an explicit `1` with
+    «message thread not found». The mock must mirror this or it false-greens a
+    thread=1 send (finding F-2A-1) — the exact bug that let a wrong-semantics
+    board post pass. Anything but 1 (real topic ids 2+, or None) passes.
+    """
+    if raw is None:
+        return None
+    try:
+        thread_id = int(raw)
+    except (TypeError, ValueError):
+        return None
+    if thread_id == 1:
+        return ValidationError(
+            error_code=400,
+            description="Bad Request: message thread not found",
+        )
+    return None
+
+
 def validate_text_length(text: str | None) -> ValidationError | None:
     """Reject text longer than 4096 chars (Telegram message text limit)."""
     if text is not None and len(text) > _MAX_TEXT_CHARS:

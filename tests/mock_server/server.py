@@ -250,6 +250,7 @@ class FakeTelegramServer:
             validate_callback_data_size,
             validate_caption_length,
             validate_html_parse_mode,
+            validate_message_thread_id,
             validate_text_length,
         )
 
@@ -263,6 +264,23 @@ class FakeTelegramServer:
             "editMessageCaption",
         }
         markup_methods = text_methods | caption_methods | {"editMessageReplyMarkup"}
+        # Every method that carries message_thread_id (all sends) — the General
+        # myth (thread=1) must 400 like the real API (F-2A-1).
+        thread_methods = {
+            "sendMessage",
+            "sendPhoto",
+            "sendVideo",
+            "sendVideoNote",
+            "sendDocument",
+            "sendMediaGroup",
+        }
+
+        if (
+            method in thread_methods
+            and (err := validate_message_thread_id(data.get("message_thread_id")))
+            is not None
+        ):
+            return make_error_response(err.description, error_code=err.error_code)
 
         if method in text_methods:
             if (err := validate_text_length(data.get("text"))) is not None:

@@ -62,6 +62,25 @@ async def test_edit_message_text_with_unclosed_html_returns_400() -> None:
 
 
 @pytest.mark.asyncio
+async def test_send_to_general_thread_1_returns_400() -> None:
+    # F-2A-1: the real Bot API rejects message_thread_id=1 (General has no thread
+    # id). The mock must too, or it false-greens a wrong-semantics General send.
+    async with MockBot() as mock:
+        with pytest.raises(TelegramBadRequest, match="message thread not found"):
+            await mock.bot.send_message(chat_id=1, text="hi", message_thread_id=1)
+
+
+@pytest.mark.asyncio
+async def test_send_to_real_topic_thread_passes() -> None:
+    # A real topic id (2+) is fine; None (omitted) is fine — only 1 is the myth.
+    async with MockBot() as mock:
+        msg = await mock.bot.send_message(chat_id=1, text="hi", message_thread_id=16)
+        assert msg.message_thread_id == 16
+        plain = await mock.bot.send_message(chat_id=1, text="general")
+        assert plain.message_thread_id is None
+
+
+@pytest.mark.asyncio
 async def test_edit_message_reply_markup_oversize_callback_data_returns_400() -> None:
     huge = "x" * 65
     async with MockBot() as mock:
