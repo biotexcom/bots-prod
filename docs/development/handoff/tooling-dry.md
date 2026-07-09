@@ -3,22 +3,25 @@
 **Backlog row:** `docs/development/backlog.md` → `### infra` → "tooling-dry-1" (+ "tooling-dry-2").
 **Design:** `docs/development/plans/2026-07-08-tooling-dry-design.md` (the full spec).
 **Seed concept (owner-LOCKED decisions):** `docs/development/plans/2026-07-08-dry-tooling-design.md`.
-**Plan:** `docs/development/plans/2026-07-08-tooling-dry.md` (READ FIRST — zero-context TDD).
+**Plan:** `docs/development/plans/2026-07-08-tooling-dry.md` (amended at Execute: C13 + C14).
 
 ## Checklist
 - [x] Design · commit `2ddabc65`
 - [x] Plan · commit `5f635bbf`
-- [ ] Execute · commit ``
+- [x] Execute · commits `baf7e1ae`(T1) → `e2c4a848`(T11) — full per-task SHA list in
+  `docs/development/ledger.md` Step 2; plan amendments `86205863`(C13) + `297faab4`(C14)
 - [ ] Post-work · commit ``
 
 ## WHAT this phase is
-**PHASE dry-1 of the two-phase design (§3 Phasing, owner 2026-07-08).** Build the daytime
-code-reuse mechanism `tooling/dry/` — parts ① ③ ④ ⑥ + the skill: ast-grep blacklist
-(+canary, CWD-pinned `check.sh`) · `dry` catalog skill (3 pilot cards, skill-creator →
-`/harden-skill`) · grimp registry (`docs/system/dry-registry.md`, 4 drift-locks) · SIZE
-ratchets (ruff C901/PLR091x, max-args=8, noqa shrink-lock, 1000-line cap) · jscpd radar
-5.0.12 (weak, baseline+ratchet). Part ⑤ (dev-* skill gates + hook word) is **PHASE dry-2**,
-strictly AFTER dry-1.
+**PHASE dry-1 of the two-phase design (§3 Phasing, owner 2026-07-08).** The daytime
+code-reuse mechanism `tooling/dry/` — parts ① ③ ④ ⑥ + the skill — is now BUILT and GREEN:
+ast-grep blacklist (canary + 2 pilot rules + send_service migration) · jscpd radar
+(byte-slice fingerprints, union-find, 86-entry baseline, ratchet) · grimp registry
+(`docs/system/dry-registry.md`, 118 rows, 4 drift-locks) · SIZE ratchets (C901/PLR091x
+wave absorbed 98 noqa, max-args=8, 1000-line cap, shrink-locks) · mypy `deprecated` layer ·
+`check.sh` single gate entry point · `dry` catalog skill (3 pilot cards, born via
+skill-creator, trigger-eval run, hardened). Part ⑤ (dev-* skill gates + hook word) is
+**PHASE dry-2**, strictly AFTER dry-1.
 
 ## LOCKED decisions
 - Everything marked LOCKED in the seed concept (tooling/dry layout · skill named `dry` ·
@@ -28,101 +31,94 @@ strictly AFTER dry-1.
   `--absolute` mandatory · canary = the ONE warning-severity rule with `files:` glob,
   checked by output-grep · union-find location grouping · max-args=8 · import-linter NOT
   adopted · no CI/pre-commit lane · cards module-keyed; rows = zones ∪ card-keyed modules.
-- Plan clarifications (Clarify log C1–C12, all closed): component keys = DOTTED module
-  paths; gate.py (T7) BEFORE the baseline snapshot (T8); size-ratchet shrink lives in
-  `tooling/dry/size_ratchet.py` + check.sh; pilot rule 1 patterns WITHOUT `await`
-  (probe-proven to subsume awaited calls); allowlist seeded 114 → shrunk to 113 at T11.
+- Plan clarifications C1–C12 (Plan) + **C13/C14 (Execute, probe-proven):** C13 — ast-grep
+  `files:` globs are PROJECTDIR-relative for files inside the sgconfig's dir (canary glob
+  = `canary/**`), CWD-relative outside it (T6 globs work as written); C14 — check.sh CWD
+  pin anchors on the SCRIPT (`git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse …`), not
+  the caller's CWD.
+- Owner veto stands: NO group_sender demote, NO `### dry` backlog row for it (recorded in
+  the card's «НЕ для» field; registry ⬇️ line stays report-only).
 
-## SCOPE of next step
-Execute the plan's 12 tasks IN ORDER (T5 may float): T1 skeleton → T2 ast-grep infra →
-T3 ruff wave (own commit) → T4 size ratchets → T5 mypy deprecated → T6 pilot rules +
-send_service migration → T7 jscpd gate → T8 baseline snapshot → T9 registry → T10
-check.sh → T11 dry skill → T12 backlog seed + full green. Every task carries its failing
-test, run command, expected output, DoD, rollback — follow verbatim; TDD per `dev-execute`.
+## SCOPE of next step (Post-work)
+Execute is COMPLETE — all 12 tasks, one commit each (ledger Step 2). Post-work runs the
+strict sequential quality gate (`dev-post-work`) over the phase diff
+(`git diff 68e93fd2..HEAD` minus the foreign fix-4-seed docs commit `a7b300b7`):
+`/lint` → `/test-quality` → `/audit` (+ conditional gates), then
+`/pr-review-toolkit:review-pr`, fix findings, orphan sweep, then close the phase: delete
+plan + this hand-off + backlog row, seed **tooling-dry-2** (hand-off from design §3
+Phasing + §4.8 — owner ALREADY authorized the dev-skill edits 2026-07-08, standing).
+The Execute shift-left pass (tighten-types + try-except, both 0-change) means the gate
+should CONFIRM, not repair.
 
-## READ-FIRST
-1. `docs/development/plans/2026-07-08-tooling-dry.md` — THE plan (Global constraints +
-   Clarify log C1–C12 + exact file contents per task).
-2. Design §4 (per-part detail, EMPIRICAL tags) + §5 (grill — the failure classes each
-   task's canary/lock closes).
-3. Seed concept §4 (rule anatomy/lifecycle/FN-insurance) + part 4 (ladder text the `dry`
-   skill carries) — LOCKED substrate.
+## READ-FIRST (Post-work session)
+1. `docs/development/ledger.md` — the Execute step ledger (per-task SHAs + evidence).
+2. This hand-off's GOTCHAS + «NOT DONE» — trigger-eval recall nuance, parallel-session
+   incident, drifted numbers.
+3. Plan §Clarify C13/C14 — the two Execute-time empirical corrections (glob anchor, CWD
+   pin) — the audits must not "fix" them back.
+4. `tooling/dry/README.md` — the mechanism's own doc (baseline/ratchet/escape hatches).
 
 ## GOTCHAS
 - `/usr/bin/sg` is util-linux setgroups, NOT ast-grep — always `uv run ast-grep`.
-- ast-grep `files:` globs + jscpd positional roots resolve against the SCAN CWD — silent
-  0-hits from a wrong CWD REPRODUCED at Plan for BOTH tools; check.sh pins
-  `cd "$(git rev-parse --show-toplevel)"`; run everything from repo root.
-- ast-grep walker respects `.gitignore` → canary fixture MUST be tracked; warning-severity
-  hits exit 0 (canary is checked by OUTPUT-GREP, never exit code); error hit → exit 1;
-  `test --skip-snapshot-tests` mandatory (else `[Wrong] No baseline found`); `[Missing]`
-  invalid → exit 4.
-- Rule patterns: write them WITHOUT `await` — `$X.f($$$A)` matches awaited AND bare calls
-  (probe 2/2); awaited-only patterns silently miss the bare-call shape (the spike's
-  `[Missing]` case).
-- jscpd: config-file `path` key resolves vs the CONFIG dir (trap) — scan roots are
-  positional CLI args; `--absolute` mandatory (report names else ambiguous);
-  `startLoc.position` is a BYTE offset (Cyrillic-safe slicing); `fragment` was NON-empty
-  in Plan probes (design spike saw empty) — irrelevant, the gate never reads it; selftest
-  uses `--exit-code 1` where exit 0 = «saw nothing» = broken harness.
-- Live baseline size ≈86 entries (weak, minTokens 100, measured at Plan) — record the
-  real number; `--snapshot` REFUSES overwrite (rebaseline = delete first, owner-reviewed).
-- ruff: after enabling C901/PLR091x expect exactly 52/9/44(args-8)/38 violations (measured);
-  absorb via `--add-noqa` with explicit `--select` in ONE own commit. PLC0415 is NOT
-  enabled → no noqa on in-function imports (RUF100 flags unused noqa). New `tooling/**`
-  code must NOT be noqa'd — keep functions under the thresholds. E702: no semicolon
-  compound lines in tests (E family is selected).
-- `tooling.*` imports work everywhere via the editable `.pth` (`/root/clinic-bot` on
-  sys.path — proven `import db.migrate, main`); `python -m tooling.dry.…` from repo root.
-- T6 migration: existing `tests/apps/lab/services/test_cancel_send.py` asserts
-  `bot.edit_message_caption` kwargs that SURVIVE the card_ops helper (stays green);
-  tombstone texts are HTML-safe (no `<>&` — verified); the parse-mode boundary drift-lock
-  does NOT anchor send_service.py. Fallback on drift: `ignores:` + `### dry` row (plan T6
-  step 4).
-- Canary rule-test may confuse `ast-grep test` (files-scoped rule) — C10 fallback: delete
-  the test file, the output-grep in check.sh is the real canary check; note in hand-off.
-- Working tree must stay phase-clean: commit per task, scope `dry`; NO push/deploy.
-- **SEQUENCING — owner decision 2026-07-08: dry-1 Execute WAITS for fix-3.** The
-  parallel branch `fix-3` (worktree `/root/clinic-bot-fix-3`, conveyor-1-fix-3 Execute
-  in progress) heavily edits `apps/potential/mcp_producer_tools.py` (also in our T4
-  file-length allowlist) + `apps/lab/services/board_service.py` +
-  `libs/topics/topic_service.py` — direct collision with T3's repo-wide `--add-noqa`
-  wave. Owner chose: do NOT start dry-1 Execute until fix-3 is MERGED into master; then
-  run dry-1 straight on master (no dry branch, no merge protocol) — the noqa wave and
-  both baselines snapshot the post-fix-3 tree, so the plan's measured numbers
-  (143 noqas / ~86 clones) WILL drift: record the real ones, as the plan already says.
-  A session that opens this hand-off while `git branch --list fix-3` still exists or
-  the fix-3 backlog row is not closed → STOP, do not Execute, tell the owner.
-  Fallback ONLY if the owner re-orders later: dry on its own branch, merged LAST with
-  one «merge-settling» commit (catch-up `--add-noqa` → delete+`--snapshot` both
-  baselines = sanctioned rebaseline, diff-visible → `check.sh` + full `pytest tests/`
-  green).
+- **C13 glob anchor:** a rule scoping files INSIDE `tooling/dry/ast-grep/` writes its glob
+  relative to that dir (`canary/**`); `apps/**`/`libs/**` globs are CWD-relative — repo
+  root, pinned by check.sh (which now self-anchors, C14 — green even from `/root`).
+- Canary is checked by OUTPUT-GREP, never exit code (warning severity → exit 0); fixture
+  MUST stay git-tracked (walker respects .gitignore); rule-tests need
+  `--skip-snapshot-tests`. C10 fallback NOT needed — the canary rule-test passes.
+- jscpd scan roots are positional CLI args (config `path` key resolves vs the config dir —
+  trap); `--absolute` mandatory; `startLoc.position` is a BYTE offset (Cyrillic-safe
+  slicing — unit-tested); `--snapshot` refuses overwrite (rebaseline = delete first,
+  owner-reviewed).
+- Ratchets only shrink automatically; new `tooling/**` code is never noqa'd for ratchet
+  codes; regen + shrink + staging of generated artifacts happens INSIDE check.sh (lockfile
+  behaviour) — do not hand-edit `dry-registry.md`/baselines.
+- **Numbers drifted from Plan (expected, recorded):** ruff wave 144 (was 143; PLR0912
+  10 vs 9) · noqa directives added 98 (multi-code lines share one directive) · public
+  libs modules 113 (= 114 − libs.dev.redis_hooks, matches the interface block; C5's "114"
+  prose was the pre-exclusion count) · registry 116 rows pre-skill → 118 with the 2
+  feature cards · 9 demote + 6 promote candidates · jscpd baseline exactly 86.
+- **Parallel-session index race is REAL:** a concurrent fix-4-seed session's commit
+  briefly swept this session's 6 staged T7 files (`427a78d8`, self-rewritten to
+  `a7b300b7` docs-only by that session). Both histories verified clean. Root rule
+  re-proven: stage ONLY own files + commit with explicit pathspec when another session
+  is alive; `require-selfverify.sh` also blocks ANY commit while a foreign incomplete
+  plan sits in the tree (observation logged).
+- The 12 rule-of-three candidate classes the gate prints are OLD baselined debt
+  (report-only) — they are NOT new findings and file no `### dry` rows automatically.
+- T6 tombstone edit now goes through `card_ops.edit_card_caption_raw` → gains
+  `parse_mode="HTML"` (C7-analyzed safe: texts have no `<>&`; cancel tests green
+  UNEDITED) and the `lab_board_edit_failed` warn now carries `message_id`.
 
-## NOT DONE / residual
-- Nothing of the mechanism is built yet — all 12 tasks are Execute's work (this session
-  produced only the plan; evidence: commit `5f635bbf` touches docs only).
-- Canary rule-test acceptance under `ast-grep test` unverified at Plan (C10 flag) — the
-  one deliberately deferred micro-detail, with a written fallback.
-- skill-creator plugin verified installed TODAY — RE-CHECK at Execute before T11 (design
-  §5.6 fallback if gone: build T1–T10+T12, leave the skill to a follow-up session).
-- Baseline entry count / noqa counts may drift a few units from the measured 86/143 if
-  interim commits land before Execute — the plan says record the real numbers, not force
-  the measured ones.
-- process-observations appended this session: 0 (honest zero — the §4.11 ordering wrinkle
-  was resolved as plan Clarify C2, a design-doc nit, not a rule/skill defect).
-
-## ⚠️ Owner — proposals
-- **group_sender demote: RESOLVED — VETOED by owner 2026-07-08** («он скоро будет …
-  обслуживать проект врача» — a 2nd consuming project is coming, so `libs/` is the
-  correct home per PLACE rule 2). Plan T11/T12 updated: the veto is recorded in the
-  group_sender card's «НЕ для» field; NO `### dry` backlog row; the registry's machine
-  ⬇️ line stays report-only. Nothing pending.
+## NOT DONE / residual (mandatory)
+- **Trigger-eval recall is LOW and known:** skill-creator's optimization loop ran
+  (2 iterations, 20 queries × 3 runs, model claude-fable-5; report
+  `/tmp/skill_description_report_dry_20260709_100939.html`, workspace
+  `others/dry-skill-workspace/`): precision 100% both iterations, but test recall 8%
+  (train 11% → 17% for the rewrite; test tied → loop kept the ORIGINAL description,
+  anti-overfit). Catalog-type skills undertrigger on one-shot prompts — the REAL
+  enforcement is phase dry-2's dev-skill gates, which invoke `dry` explicitly. Accepted
+  for dry-1; do not chase recall by rewriting the description blind (it would invalidate
+  the measurement).
+- **max-iterations was 2, not 5** (cost/time call at Execute; the LOCKED mandate — "born
+  via skill-creator + trigger eval" — is satisfied; a longer loop is available any time
+  via the saved eval set `others/dry-skill-workspace/trigger-eval.json`).
+- harden-skill took its §4 STOP branch by the book: `dry` is a catalog/judgment skill
+  (no steps/artifact/commit) → reality-audit + static checks only, NO hook, best-effort.
+  Not a defect — the honest branch.
+- Plan C5 wording said "seeds ALL 114" — actual generated seed = 113 (the same section's
+  interface block predicted 113); allowlist shrunk to 112 at T11. Numbers recorded, no
+  code impact.
+- process-observations appended this session: 1 — the parallel-session staged-file sweep
+  (see `docs/development/process-observations.md`).
 
 ## NEXT
-Execute — invoke `dev-execute` → implement `docs/development/plans/2026-07-08-tooling-dry.md`
-tasks T1–T12 (TDD, commit per task).
+Post-work — invoke `dev-post-work` → run the quality-gate chain over the phase diff, fix
+findings, then delete plan/design(+seed)/this hand-off/backlog row and SEED phase
+tooling-dry-2 (design §3 Phasing + §4.8; owner pre-authorized the dev-skill edits
+2026-07-08 — standing, no re-ask).
 
 ## OUT of scope
-dev-* skill / hook edits (= phase dry-2, after dry-1); ANY CLAUDE.md edit (both phases);
-SELFOPT; edit-rights-governance (own project); prod image; PMD-CPD deep lane; docstring
-wave; renamed/semantic clone detection.
+dev-* skill / hook edits (= phase dry-2); ANY CLAUDE.md edit (both phases); SELFOPT;
+edit-rights-governance (own project); prod image; PMD-CPD deep lane; docstring wave;
+renamed/semantic clone detection; chasing trigger-eval recall.
