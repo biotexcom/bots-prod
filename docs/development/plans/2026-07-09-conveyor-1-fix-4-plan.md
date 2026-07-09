@@ -1448,7 +1448,7 @@ async def test_link_refuses_when_service_raises_dob_missing(
     assert "is_error" not in out  # a refusal is a NORMAL relayed result
 ```
 
-Also update `test_apply_name_without_patronymic` (:79) — it passes `dob=None` today and will now raise: give it `dob=date(2000, 1, 2)` (its assertion is about the name only).
+Also update TWO more tests that pass `dob=None` today and will now raise (both assert something OTHER than dob) — [3rd one found at Execute; the plan/GOTCHA named only 2]: `test_apply_name_without_patronymic` (:79 — asserts the name only) AND `test_insert_runs_on_the_transaction_connection` (:145 — asserts `conn` threading): give BOTH `dob=date(2000, 1, 2)`.
 - [ ] **Step 2: run** → FAIL (ImportError `PassportDobMissingError` — trivially red, new-symbol exemption).
 - [ ] **Step 3: implement:**
   - `errors.py` (+ `__all__` entry, alphabetical):
