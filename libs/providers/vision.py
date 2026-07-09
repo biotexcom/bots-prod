@@ -12,6 +12,8 @@ Fail-loud on empty Gemini project (via
 
 from __future__ import annotations
 
+import tempfile
+
 from dishka import Provider, Scope, provide
 from redis.asyncio import Redis
 
@@ -32,6 +34,18 @@ from libs.storage.blob import BlobStore
 from libs.vision.claude_reader import ClaudeVisionReader
 from libs.vision.escalation import VisionEscalator
 from libs.vision.gemini_reader import GeminiVisionReader
+
+
+def vision_add_dirs(settings: Settings) -> tuple[str, ...]:
+    """The dirs the Claude eye must be able to Read (fix-4 §4.5а): the
+    gs://-download scratch + montage home (tempdir), and the local Bot API
+    server's on-disk file store when one is configured. Settings-derived —
+    a hardcoded path here re-creates the permission-denial disease the
+    moment a file home moves (grill §5.3a)."""
+    dirs = [tempfile.gettempdir()]
+    if settings.lab.bot_api_base_url:
+        dirs.append(str(settings.lab.bot_api_work_dir))
+    return tuple(dirs)
 
 
 class VisionProvider(Provider):
@@ -76,6 +90,7 @@ class VisionProvider(Provider):
             model=cfg.model,  # sonnet — fix-2b §4.1: Claude-side vision runs Sonnet 5
             session_store=None,  # memory-less one-shot (cfg.memory is False)
             pool=cfg.pool,
+            add_dirs=vision_add_dirs(settings),
         )
         # The Claude eye does NOT record llm_usage — only Gemini is accounted
         # (owner decision 2026-07-03).
