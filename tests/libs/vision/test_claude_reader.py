@@ -212,3 +212,93 @@ async def test_run_prepends_shared_preamble_agentic(tmp_path: Path) -> None:
     assert captured["prompt"].startswith(NEUTRAL_VISION_PROMPT)
     assert "read it" in captured["prompt"]
     assert f"The file to read is on disk at: {f}" in captured["prompt"]
+
+
+def _reader_with_spy() -> tuple[ClaudeVisionReader, AsyncMock]:
+    async def _gen(tid: int, prompt: str, **kw: object) -> AsyncIterator[StreamEvent]:
+        yield StreamEvent(kind="end", text='{"doc_type":"passport","fields":{}}')
+
+    mgr = AsyncMock(spec=ClaudeProcessManager)
+    mgr.send.side_effect = _gen
+    return ClaudeVisionReader(manager=mgr, blob=AsyncMock()), mgr
+
+
+async def _read(reader: ClaudeVisionReader, *, mime: str, path: Path) -> None:
+    await reader.read(
+        ref=FileRef(gs_uri=None, mime=mime, local_path=path),
+        prompt="read",
+        telegram_id=1,
+        contact_id=None,
+        surface=Surface.LAB_OPERATOR,
+    )
+
+
+async def test_media_path_image(tmp_path: Path) -> None:
+    f = tmp_path / "p.png"
+    f.write_bytes(b"\x89PNG")
+    reader, mgr = _reader_with_spy()
+    await _read(reader, mime="image/png", path=f)
+    media = mgr.send.call_args.kwargs["media"]
+    assert media is not None
+    assert (media.kind, media.media_type, media.data) == (
+        "image",
+        "image/png",
+        b"\x89PNG",
+    )
+    prompt = mgr.send.call_args.args[1]
+    assert "The file to read is on disk at:" not in prompt
+
+
+async def test_media_path_pdf_is_document(tmp_path: Path) -> None:
+    f = tmp_path / "f.pdf"
+    f.write_bytes(b"%PDF")
+    reader, mgr = _reader_with_spy()
+    await _read(reader, mime="application/pdf", path=f)
+    media = mgr.send.call_args.kwargs["media"]
+    assert (media.kind, media.media_type) == ("document", "application/pdf")
+
+
+async def test_media_path_montage_is_jpeg_image(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # video/* routes through the montage → the ATTACHED file is the JPEG.
+    v = tmp_path / "v.mp4"
+    v.write_bytes(b"vid")
+    montage = tmp_path / "m.jpg"
+    montage.write_bytes(b"jpeg")
+    monkeypatch.setattr(
+        "libs.vision.claude_reader.extract_montage",
+        AsyncMock(return_value=montage),
+    )
+    reader, mgr = _reader_with_spy()
+    await _read(reader, mime="video/mp4", path=v)
+    media = mgr.send.call_args.kwargs["media"]
+    assert (media.kind, media.media_type, media.data) == (
+        "image",
+        "image/jpeg",
+        b"jpeg",
+    )
+
+
+async def test_oversized_image_degrades_to_agentic(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # grill §5.2/§5.3: an oversized direct block would 400 and reproduce the
+    # false-«unreadable» class — the deterministic guard falls back to the
+    # disk-path prompt (healed by add_dirs).
+    monkeypatch.setattr("libs.vision.claude_reader._MAX_IMAGE_BYTES", 2)
+    f = tmp_path / "big.png"
+    f.write_bytes(b"\x89PNG")
+    reader, mgr = _reader_with_spy()
+    await _read(reader, mime="image/png", path=f)
+    assert mgr.send.call_args.kwargs["media"] is None
+    assert "The file to read is on disk at:" in mgr.send.call_args.args[1]
+
+
+async def test_unsupported_mime_stays_agentic(tmp_path: Path) -> None:
+    f = tmp_path / "f.bin"
+    f.write_bytes(b"x")
+    reader, mgr = _reader_with_spy()
+    await _read(reader, mime="application/octet-stream", path=f)
+    assert mgr.send.call_args.kwargs["media"] is None
+    assert "The file to read is on disk at:" in mgr.send.call_args.args[1]

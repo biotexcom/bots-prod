@@ -24,6 +24,7 @@ import structlog
 from google.api_core.exceptions import GoogleAPIError
 from google.auth.exceptions import GoogleAuthError
 
+from libs.llm.engine.claude_process_manager import MediaAttachment
 from libs.llm.engine.document_reader import DocumentFacts, parse_document_reply
 from libs.models.enums import LlmProvider, Surface
 from libs.templates.claude_banners import ClaudeBannerTemplates
@@ -37,6 +38,43 @@ if TYPE_CHECKING:
     from libs.vision.reader import FileRef
 
 logger = structlog.get_logger(__name__)
+
+# fix-4 §4.5б size guard — below the Messages API caps (~3.75 MB/image raw,
+# 32 MB/request): an oversized block would 400 and reproduce the exact
+# false-«unreadable» class this fixes (grill §5.2). Over the guard → the
+# agentic disk-path degradation (healed by add_dirs, §4.5а).
+_MAX_IMAGE_BYTES = 3_500_000
+_MAX_PDF_BYTES = 30_000_000
+
+
+def _media_for(mime: str, input_path: Path, telegram_id: int) -> MediaAttachment | None:
+    if mime == "application/pdf":
+        limit, kind = _MAX_PDF_BYTES, "document"
+    elif mime.startswith("image/"):
+        limit, kind = _MAX_IMAGE_BYTES, "image"
+    else:
+        return None
+    try:
+        size = input_path.stat().st_size
+        if size > limit:
+            logger.warning(
+                "vision_claude_media_too_large",
+                tid=telegram_id,
+                mime=mime,
+                size=size,
+                limit=limit,
+            )
+            return None
+        data = input_path.read_bytes()
+    except OSError as exc:
+        # The vision contract never crashes into read_file — a vanished /
+        # unreadable scratch file degrades to the agentic path (whose own
+        # failure surfaces as a structured `unreadable`).
+        logger.warning(
+            "vision_claude_media_read_failed", tid=telegram_id, error=str(exc)
+        )
+        return None
+    return MediaAttachment(data=data, media_type=mime, kind=kind)
 
 
 class ClaudeVisionReader:
@@ -87,7 +125,12 @@ class ClaudeVisionReader:
             else:
                 input_path = local
 
-            answer, error_text = await self._run(telegram_id, prompt, input_path)
+            input_mime = (
+                "image/jpeg" if ref.mime.startswith("video/") else ref.mime
+            )
+            answer, error_text = await self._run(
+                telegram_id, prompt, input_path, input_mime
+            )
         except VideoExtractError as exc:
             logger.warning(
                 "vision_claude_montage_failed", tid=telegram_id, error=str(exc)
@@ -134,16 +177,25 @@ class ClaudeVisionReader:
         return facts
 
     async def _run(
-        self, telegram_id: int, prompt: str, input_path: Path
+        self, telegram_id: int, prompt: str, input_path: Path, mime: str
     ) -> tuple[str, str]:
+        media = _media_for(mime, input_path, telegram_id)
+        base = f"{NEUTRAL_VISION_PROMPT}\n\n{prompt}"
         full_prompt = (
-            f"{NEUTRAL_VISION_PROMPT}\n\n{prompt}\n\n"
-            f"The file to read is on disk at: {input_path}"
+            base
+            if media is not None
+            else f"{base}\n\nThe file to read is on disk at: {input_path}"
+        )
+        logger.info(
+            "vision_claude_input_mode",
+            tid=telegram_id,
+            mode="media" if media is not None else "agentic",
+            mime=mime,
         )
         answer = ""
         error_text = ""
         async with contextlib.aclosing(
-            self._manager.send(telegram_id, full_prompt, remember=False)
+            self._manager.send(telegram_id, full_prompt, remember=False, media=media)
         ) as stream:
             async for ev in stream:
                 if ev.kind == "end":
