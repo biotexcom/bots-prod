@@ -10,6 +10,7 @@ from aiogram import Bot
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from apps.potential.features.potential_pipeline.callbacks import (
+    AGE_STOP_BLOCKED_ACTIONS,
     CardAction,
     PotCard,
 )
@@ -329,32 +330,48 @@ def build_main_card_keyboard(
         # ALWAYS — Архив is the one intended exit for a >40 girl (do NOT call
         # _archive_callback_buttons here — its active-tracks branch would paint
         # both danger).
+        def _stop_style(action: CardAction) -> ButtonStyle:
+            # fix-4 §4.6: the paint derives from the guard set — a new red
+            # button either joins AGE_STOP_BLOCKED_ACTIONS or the paint assert
+            # fails. Visual output unchanged (every button here is in the set).
+            return "danger" if action in AGE_STOP_BLOCKED_ACTIONS else "primary"
+
         return_stop = styled_button(
             MainCardTemplates.btn_return_to_queue(),
             PotCard(action=CardAction.RETURN_TO_QUEUE).pack(),
-            style="danger",
+            style=_stop_style(CardAction.RETURN_TO_QUEUE),
         )
         archive_stop = _btn(MainCardTemplates.btn_archive(), CardAction.ARCHIVE)
         rows_stop: list[list[InlineKeyboardButton]] = [
             _row(
-                _styled_track_btn(_track_a_label(), CardAction.PERIOD_MENU, "danger"),
+                _styled_track_btn(
+                    _track_a_label(),
+                    CardAction.PERIOD_MENU,
+                    _stop_style(CardAction.PERIOD_MENU),
+                ),
                 _styled_track_btn(
                     _track_b_label(card.unseen_lab_msgs),
                     CardAction.ANALYSES_MENU,
-                    "danger",
+                    _stop_style(CardAction.ANALYSES_MENU),
                 ),
             ),
             _row(
                 _styled_track_btn(
-                    MainCardTemplates.btn_other(), CardAction.OTHER, "danger"
+                    MainCardTemplates.btn_other(),
+                    CardAction.OTHER,
+                    _stop_style(CardAction.OTHER),
                 ),
                 _styled_track_btn(
-                    MainCardTemplates.btn_dif(), CardAction.DIF, "danger"
+                    MainCardTemplates.btn_dif(),
+                    CardAction.DIF,
+                    _stop_style(CardAction.DIF),
                 ),
             ),
             _row(
                 _styled_track_btn(
-                    MainCardTemplates.btn_final(), CardAction.FLIGHT, "danger"
+                    MainCardTemplates.btn_final(),
+                    CardAction.FLIGHT,
+                    _stop_style(CardAction.FLIGHT),
                 ),
                 edit_btn,
             ),
@@ -362,7 +379,9 @@ def build_main_card_keyboard(
             _row(
                 back_btn,
                 _styled_track_btn(
-                    MainCardTemplates.btn_transfer(), CardAction.TRANSFER, "danger"
+                    MainCardTemplates.btn_transfer(),
+                    CardAction.TRANSFER,
+                    _stop_style(CardAction.TRANSFER),
                 ),
             ),
         ]

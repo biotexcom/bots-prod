@@ -9,7 +9,11 @@ from datetime import date, datetime
 
 import pytest
 
-from apps.potential.features.potential_pipeline.callbacks import CardAction
+from apps.potential.features.potential_pipeline.callbacks import (
+    AGE_STOP_BLOCKED_ACTIONS,
+    CardAction,
+    PotCard,
+)
 from apps.potential.features.potential_pipeline.handlers.card import (
     _blocking_popup,
 )
@@ -117,3 +121,24 @@ def test_popup_age_stop_uz_branch(uz: None) -> None:
     _ = uz
     text = MainCardTemplates.popup_age_stop(42)
     assert "42" in text and text != ""
+
+
+def test_age_stop_keyboard_paint_matches_guard_set() -> None:
+    kb = build_main_card_keyboard(_card())
+    danger: set[CardAction] = set()
+    normal: set[CardAction] = set()
+    for row in kb.inline_keyboard:
+        for btn in row:
+            if btn.callback_data is None:
+                continue  # ✏️ WebApp button has no callback action
+            action = PotCard.unpack(btn.callback_data).action
+            target = danger if getattr(btn, "style", None) == "danger" else normal
+            target.add(action)
+    present = danger | normal
+    assert danger == AGE_STOP_BLOCKED_ACTIONS & present
+    assert normal & AGE_STOP_BLOCKED_ACTIONS == set()
+    # the ONLY guarded actions without a button are the stale-keyboard pair
+    assert AGE_STOP_BLOCKED_ACTIONS - present == {
+        CardAction.PERIOD,
+        CardAction.ANALYSES,
+    }

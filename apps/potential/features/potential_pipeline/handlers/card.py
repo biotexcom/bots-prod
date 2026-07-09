@@ -11,6 +11,7 @@ from dishka.integrations.aiogram import FromDishka, inject
 
 from apps.call_bot.services.main_message_service import MainMessageService
 from apps.potential.features.potential_pipeline.callbacks import (
+    AGE_STOP_BLOCKED_ACTIONS,
     CardAction,
     PeriodMenuAction,
     PeriodMenuSub,
@@ -66,10 +67,9 @@ _TRACK_ACTIONS: frozenset[CardAction] = frozenset(
 
 
 def _blocking_popup(card: PotentialCardData, action: CardAction) -> str | None:
-    if card.mode is CardMode.AGE_STOP and action in (
-        _TRACK_ACTIONS | {CardAction.TRANSFER}
-    ):
+    if card.mode is CardMode.AGE_STOP and action in AGE_STOP_BLOCKED_ACTIONS:
         # C11 (owner: only Архив alive) — every dispatch-shaped action pops.
+        # fix-4 §4.6: the guard set is the ONE source of truth (== the paint).
         return MainCardTemplates.popup_age_stop(display_age(card.contact) or 0)
     if _is_doctor_rejected(card):
         return MainCardTemplates.popup_doctor_rejected()
@@ -390,6 +390,20 @@ async def handle_pot_card_action(  # noqa: C901, PLR0912, PLR0915
         if card is None:
             callback_answer.text = MainCardTemplates.popup_contact_not_found()
             return
+        if card.mode is CardMode.AGE_STOP:
+            # fix-4 §4.6: red must behave red — В обзвон pops, never opens
+            # the return flow (C11: only Архив moves a >40 girl). RETURN is
+            # NOT in _TRACK_ACTIONS so it needs its OWN AGE_STOP check.
+            callback_answer.text = MainCardTemplates.popup_age_stop(
+                display_age(card.contact) or 0
+            )
+            logger.info(
+                "action_blocked_popup",
+                telegram_id=telegram_id,
+                contact_id=contact_id,
+                action=action.value,
+            )
+            return
         if _is_doctor_rejected(card):
             callback_answer.text = MainCardTemplates.popup_doctor_rejected()
             logger.info(
@@ -423,6 +437,44 @@ async def handle_pot_card_action(  # noqa: C901, PLR0912, PLR0915
         return
 
 
+async def handle_transfer_screen(
+    callback: CallbackQuery,
+    *,
+    session: RedisPotentialSession,
+    card_fetcher: CardFetcher,
+    manager_repo: ManagerRoleReader,
+) -> None:
+    # Extracted from the router closure (handlers.md §28) so the AGE_STOP
+    # behavioural sweep covers TRANSFER too (fix-4 §4.6). Body unchanged.
+    from apps.potential.features.potential_pipeline.handlers.transfer_flow import (
+        show_transfer_screen,
+    )
+
+    assert callback.from_user is not None
+    tid = callback.from_user.id
+    ui = await session.get_ui_state(tid)
+    contact_id = ui["opened_contact_id"]
+    if contact_id is None:
+        logger.warning("pot_transfer_no_opened_contact", telegram_id=tid)
+        await callback.answer(
+            MainCardTemplates.popup_session_expired(),
+            show_alert=True,
+        )
+        return
+    card = await card_fetcher.fetch_card(
+        contact_id=contact_id,
+        telegram_id=tid,
+    )
+    if card.mode is CardMode.AGE_STOP:
+        # C11: Передать is blocked too — only Архив moves a >40 girl.
+        await callback.answer(
+            MainCardTemplates.popup_age_stop(display_age(card.contact) or 0),
+            show_alert=True,
+        )
+        return
+    await show_transfer_screen(callback, card, manager_repo, tid)
+
+
 def create_card_router() -> Router:  # noqa: C901, PLR0915
     router = Router(name="potential_pipeline_card")
 
@@ -434,33 +486,12 @@ def create_card_router() -> Router:  # noqa: C901, PLR0915
         card_fetcher: FromDishka[CardFetcher],
         manager_repo: FromDishka[ManagerRoleReader],
     ) -> None:
-        from apps.potential.features.potential_pipeline.handlers.transfer_flow import (
-            show_transfer_screen,
+        await handle_transfer_screen(
+            callback,
+            session=session,
+            card_fetcher=card_fetcher,
+            manager_repo=manager_repo,
         )
-
-        assert callback.from_user is not None
-        tid = callback.from_user.id
-        ui = await session.get_ui_state(tid)
-        contact_id = ui["opened_contact_id"]
-        if contact_id is None:
-            logger.warning("pot_transfer_no_opened_contact", telegram_id=tid)
-            await callback.answer(
-                MainCardTemplates.popup_session_expired(),
-                show_alert=True,
-            )
-            return
-        card = await card_fetcher.fetch_card(
-            contact_id=contact_id,
-            telegram_id=tid,
-        )
-        if card.mode is CardMode.AGE_STOP:
-            # C11: Передать is blocked too — only Архив moves a >40 girl.
-            await callback.answer(
-                MainCardTemplates.popup_age_stop(display_age(card.contact) or 0),
-                show_alert=True,
-            )
-            return
-        await show_transfer_screen(callback, card, manager_repo, tid)
 
     @router.callback_query(PotCard.filter(F.action == CardAction.BACK_TO_LIST))
     @inject

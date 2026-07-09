@@ -141,6 +141,27 @@ class CardAction(StrEnum):
     BACK_TO_LIST = "back_to_list"
 
 
+# fix-4 §4.6: ONE source of truth for "red on an AGE_STOP card" — the popup
+# guard (handlers/card.py) AND the keyboard danger paint (render/main_card.py)
+# both derive from this set, so a future red button either joins it (and the
+# behavioural drift-lock sweep) or the paint assert fails. PERIOD/ANALYSES
+# have no button on the AGE_STOP keyboard (menu buttons only) but stay
+# guarded: a cached pre-AGE_STOP keyboard can still send them.
+AGE_STOP_BLOCKED_ACTIONS: frozenset[CardAction] = frozenset(
+    {
+        CardAction.PERIOD,
+        CardAction.PERIOD_MENU,
+        CardAction.ANALYSES,
+        CardAction.ANALYSES_MENU,
+        CardAction.OTHER,
+        CardAction.FLIGHT,
+        CardAction.DIF,
+        CardAction.TRANSFER,
+        CardAction.RETURN_TO_QUEUE,
+    }
+)
+
+
 class PotCard(CallbackData, prefix="c"):
     action: CardAction
 
