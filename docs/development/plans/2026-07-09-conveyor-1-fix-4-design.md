@@ -39,9 +39,11 @@ All items are two-option calls (no weighted matrix — reasons inline in §4):
 - **#1** deliver-outcome truth = DB arm for girl-bound + code-set ToolSignal for
   general (rejected: seatbelt exemption keyed off the model's reply — model-
   controlled, exactly what C7 distrusts).
-- **#5** two steps as owner decided: turn-cap raise NOW + direct content blocks
-  NEXT, with agentic-Read kept as size-guard degradation (spike-proven direct
-  input; see §4.5).
+- **#5** REVISED after E2E probes (owner-prompted, 2026-07-09): the root cause
+  is a headless PERMISSION denial + a missing JSON preamble, NOT the turn cap —
+  so step (а) = `add_dirs` read grant + shared JSON preamble; the turn cap
+  stays 3 (owner: no raise); direct content blocks stay as step (б), agentic
+  path kept as size-guard degradation (see §4.5).
 - **#7** renderer-side chain-chase + `_DATE_KEYS` additions (rejected:
   writers-add-kind — heals only future rows; prod already holds historical
   payloads in these shapes).
@@ -56,7 +58,7 @@ All items are two-option calls (no weighted matrix — reasons inline in §4):
 | 2 | LOW | Producer brain: named-weekday resolution rule + weekday printed on the confirm date (belt) | `ai/surfaces/potential-normalizer/.claude/rules/8-producer.md` |
 | 3 | LOW | Lab-operator brain: "video that is not an ultrasound" → `is_ultrasound=false`, never `unreadable=true` | `ai/surfaces/lab-operator/CLAUDE.md` |
 | 4 | LOW | Lab-operator brain: `seen_description` 100% Latin — transliterate Cyrillic abbreviations, as-printed names, units | `ai/surfaces/lab-operator/CLAUDE.md` |
-| 5 | HIGH | Vision fallback repair: (а) `max_turns=10` for the document-reader manager; (б) direct image/PDF content blocks via streaming input (`send(..., media=…)`), agentic-Read kept as oversized-file degradation; (в) broken-Gemini live verification | `libs/providers/vision.py` · `libs/llm/engine/claude_process_manager.py` · `libs/vision/claude_reader.py` |
+| 5 | HIGH | Vision fallback repair: (а) `add_dirs` read grant (tmp downloads + Bot API work dir) + shared JSON preamble for the Claude eye — turn cap STAYS 3 (owner: no raise); (б) direct image/PDF content blocks via streaming input (`send(..., media=…)`), agentic-Read kept as oversized-file degradation; (в) broken-Gemini live verification | `libs/providers/vision.py` · `libs/llm/engine/claude_process_manager.py` · `libs/vision/claude_reader.py` · `libs/vision/gemini_reader.py` (preamble extraction) |
 | 6 | MED | AGE_STOP: `RETURN_TO_QUEUE` joins the popup guard; ONE shared frozenset for paint+guard; behavioural drift-lock "danger == popup" | `apps/potential/features/potential_pipeline/handlers/card.py` · `render/main_card.py` · callbacks module (constant home) + new test |
 | 7 | MED | Advisor HISTORY: add `new_scheduled_date`/`period_date` to `_DATE_KEYS`; resolve missing `kind` by chasing `previous_event_id` over the FULL event list; writer-payload render drift-lock | `apps/potential/services/advisor_context.py` + new test |
 | 8 | MED | HISTORY line dates in Tashkent: `ev.created_at.astimezone(TASHKENT).date()` + night-event test + `timezone.md` registry row (applied-sync) | `apps/potential/services/advisor_context.py:215` · `.claude/rules/timezone.md` |
@@ -155,59 +157,84 @@ when the source document prints Cyrillic. Verification: DB retro-scan of
 
 ### 4.5 (#5, F-fix2b-live-1) The Claude vision fallback must actually read
 
-**Verified root cause.** `providers/vision.py` builds the document-reader
-`ClaudeProcessManager` without `max_turns` → default **3**
-(`claude_process_manager.py:123`); `claude_reader.py::_run` sends only a disk
-path, forcing the brain through the agentic `Read` tool; the loop hits
-`error_max_turns` → structured `unreadable` → false «пришлите чётче» on a good
-form. The path never ran in normal operation (Claude is the fallback), so it
-was never caught.
+**Verified root cause — REVISED 2026-07-09 after owner-prompted E2E probes
+(supersedes the seed's «max_turns=3 too low» hypothesis).** TWO stacked
+defects, both proven through the REAL wiring (`ClaudeProcessManager` built
+exactly as `providers/vision.py` + real `ClaudeVisionReader`):
+1. **Headless permission denial.** `claude_reader.py::_run` sends only a disk
+   path; the file lives OUTSIDE the brain cwd (`/tmp` download / Bot API work
+   dir vs `ai/mcp/document-reader`), and a headless session denies `Read`
+   outside its allowed directories: the tool result is literally *"Claude
+   requested permissions to read from …, but you haven't granted it yet"*. Per
+   the official agent-loop contract a denied tool is fed back and the model
+   "attempts a different approach" — each retry burns a turn (probe: Read →
+   ToolSearch → Read → … → `error_max_turns`; at `max_turns=8` it STILL never
+   read the file and answered blind). The turn cap only converts the flailing
+   into `error_max_turns`; raising it is NOT a fix.
+2. **Missing JSON preamble.** The «reply with a single JSON object» extraction
+   preamble (`_NEUTRAL_PROMPT`) lives ONLY inside `gemini_reader.py` (plus
+   `response_mime_type="application/json"`); `ClaudeVisionReader` never adds
+   an equivalent, so even a successful Claude read returns markdown →
+   `parse_document_reply` finds no facts-shaped JSON → structured
+   `unreadable`. Probe B (permissions fixed, no preamble): full passport text
+   in `raw`, `parse_ok=False`.
+
+**Probe chain (all through the real reader, in-memory patches only):**
+A prod-as-is → `error_max_turns`/unreadable (disease reproduced) ·
+B +`add_dirs` → file read, parse fails ·
+C +`add_dirs`+preamble → **`doc_type=passport, parse_ok=True`, 11 fields,
+`num_turns=2`** — healthy end-to-end inside the EXISTING cap of 3.
 
 **External facts (verified 2026-07-09, not recalled).**
-- Spike `others/spike_fix4_direct_image.py` against the real document-reader
-  brain, SDK 0.2.95 + bundled CLI: streaming-input content blocks are accepted
-  for BOTH `{"type":"image","source":{"type":"base64",…}}` (PNG passport →
-  full extraction, `num_turns=1`, $0.09) and
-  `{"type":"document","source":{"type":"base64","media_type":"application/pdf",…}}`
-  (PDF form → full parameter table, `num_turns=1`, $0.06). Zero tool
-  round-trips.
-- context7 (claude-agent-sdk docs, `agent-sdk/streaming-vs-single-mode` +
-  `agent-loop`): image blocks in streaming input are the documented direct-
-  attachment path; single-message mode does NOT support attachments; one turn =
-  one assistant round-trip incl. its tool calls; cap hit →
-  `ResultMessage.subtype == "error_max_turns"`. The `document` block is NOT
-  shown in CLI docs (spike-proven only) — hence the degradation path below.
+- Spike `others/spike_fix4_direct_image.py` (SDK 0.2.95 + bundled CLI):
+  streaming-input content blocks accepted for BOTH image (PNG passport,
+  `num_turns=1`) and `document` PDF (`num_turns=1`) — zero tool round-trips.
+- context7 + web (official `agent-sdk/agent-loop`, `streaming-vs-single-mode`;
+  field reports github.com/LiamBCN/fuse PR#1, powershop-analytics#855): a turn
+  = one assistant round-trip incl. tool calls; DENIED tools burn turns via
+  retries (`num_turns` = cap+1 pattern matches our probes); image blocks are
+  the documented streaming-input attachment path; single-message mode has no
+  attachments; the `document` block is NOT in CLI docs (spike-proven only) —
+  hence the degradation path. `@filename` prompt embedding was probe-REFUTED
+  for out-of-cwd files (still triggers Read + denial).
 - Size limits (Messages API): ~3.75MB raw / 5MB base64 per image; 32MB request
-  cap. Not enforced by the CLI docs — treat as the guard threshold.
+  cap — treat as the guard threshold.
 
-**Fix (owner-decided two steps + a degradation belt):**
-- **(а) NOW:** pass `max_turns=10` when constructing the document-reader
-  manager in `providers/vision.py` (headroom over the worst honest agentic
-  read; still a loop bound). One line + a provider test.
-- **(б) NEXT:** hand the file directly. `ClaudeProcessManager.send()` gains an
+**Fix (owner 2026-07-09: «не подымаем turns» — the cap stays 3):**
+- **(а) NOW — permissions + preamble:**
+  `ClaudeProcessManager` gains a constructor passthrough `add_dirs:
+  tuple[str, ...] = ()` → `ClaudeAgentOptions.add_dirs`;
+  `providers/vision.py` passes the REAL file homes (`tempfile.gettempdir()` +
+  the Bot API work dir from settings when configured). Extract
+  `_NEUTRAL_PROMPT` from `gemini_reader.py` into a shared module
+  (`libs/vision/` — both eyes import it; DRY) and prepend it in
+  `ClaudeVisionReader._run` exactly as the Gemini eye does. Probe C proves the
+  pair heals the path inside the existing `max_turns=3`.
+- **(б) NEXT — hand the file directly:** `ClaudeProcessManager.send()` gains an
   optional keyword `media: MediaAttachment | None = None`
   (`MediaAttachment` = frozen dataclass: `data: bytes`, `media_type: str`,
   `kind: Literal["image","document"]`). When set, `send` wraps
   `query(prompt=<async gen>)` yielding ONE streaming-input user message whose
   `content` is `[{"type":"text",…}, {image|document block, base64}]`; when
-  None, behaviour is byte-identical to today (plain string prompt) — zero
-  change for every other surface. `ClaudeVisionReader._run` maps:
-  `image/*` → image block; montage JPEG → image block; `application/pdf` →
-  document block.
+  None, behaviour is byte-identical to today — zero change for every other
+  surface. `ClaudeVisionReader._run` maps: `image/*` → image block; montage
+  JPEG → image block; `application/pdf` → document block. The shared preamble
+  applies here too (spike replies without it were markdown).
 - **Degradation belt (grill §5.2/§5.3):** if the file exceeds the guard
-  (image > 3.5MB raw, pdf > 30MB) — or `media` is a mime we cannot block-type —
-  fall back to today's disk-path prompt (now viable with `max_turns=10`).
-  Deterministic, unit-testable. The agentic path is therefore kept as code,
-  not deleted.
+  (image > 3.5MB raw, pdf > 30MB) — or the mime cannot be block-typed — fall
+  back to the disk-path prompt, which (а) has made viable within cap 3.
+  Deterministic, unit-testable. The agentic path is kept as code, not deleted.
 - **(в) Verification (mandatory, owner):** live broken-Gemini run
   (`run_dev_brokengem.sh` + the raster form from
   `runs/2026-07-09_fix-2b-3/artifacts/`) → the Claude eye READS the good form;
-  plus the not-file-specific reads (photo, PDF, video montage) in the same run.
+  plus photo, PDF and video-montage reads in the same run.
 
-**Tests.** Unit: `send(media=…)` builds the exact block shape (transport-level
-assert via a fake transport/spy); size-guard branch; `_run` mime→block mapping;
-`max_turns=10` asserted on the built options. Suite never spawns a real CLI
-(testing.md §25) — the real proof is (в).
+**Tests.** Unit: `add_dirs` passthrough asserted on built options; preamble
+prepended in `_run` (both agentic and media paths); `send(media=…)` builds the
+exact block shape (fake-transport spy); size-guard branch; mime→block mapping.
+Suite never spawns a real CLI (testing.md §25) — the real proof is (в).
+Probe scripts: `others/spike_fix4_direct_image.py` +
+`others/spike_fix4_agentic_turns.py` (gitignored).
 
 ### 4.6 (#6, F-fix3-live-1) Red «В обзвон» must pop, not act
 
@@ -316,11 +343,24 @@ Execute; sync if cited.
    MITIGATED IN DESIGN: index built from the full event list; bounded walk.
 2. **Direct content blocks are version-coupled** (#5б): the `document` block is
    spike-proven on 0.2.95 but absent from CLI docs; an SDK upgrade could break
-   it. → MITIGATED: agentic-Read path kept as automatic degradation + (в) live
-   verification is a standing acceptance item; comment cites the spike.
+   it (a documented incident broke even image blocks on 0.1.68). → MITIGATED:
+   agentic-Read path kept as automatic degradation + (в) live verification is
+   a standing acceptance item; comment cites the spike.
 3. **Oversized file 400s the direct path** (#5б): >3.75MB image / >32MB request
    would reproduce the exact false-«unreadable» class being fixed. →
-   MITIGATED: deterministic size guard → disk-path fallback (max_turns=10).
+   MITIGATED: deterministic size guard → disk-path fallback (healed by (а)).
+3a. **Headless permission denial burns turns silently** (#5а — found by the
+   E2E probes, was the ACTUAL root cause): a denied tool is retried and every
+   retry costs a turn; a future file home not listed in `add_dirs` (a new
+   download dir, a moved Bot API volume) re-creates the disease with green
+   tests. → MITIGATED: `add_dirs` derived from settings (not hardcoded), the
+   degradation path logs the raw stream error, and (в) live verification;
+   residual accepted — the class is only fully killed by (б).
+3b. **Preamble parity between the eyes** (#5а): the JSON-extraction preamble
+   existed only in the Gemini eye; a future third eye (or a prompt refactor)
+   can silently drop it again → markdown replies → false `unreadable`. →
+   MITIGATED: single shared constant used by both eyes; unit test asserts
+   `ClaudeVisionReader._run` prepends it on both the agentic and media paths.
 4. **Set-equality drift-lock false-green** (#6): a new danger button wired via a
    new router handler passes a set==set lock with no real guard. → MITIGATED:
    behavioural parametrized lock (click → popup + no flow) + paint assert.
@@ -338,9 +378,11 @@ Execute; sync if cited.
    BEFORE the event append on purpose — a delivered message must never produce
    a failure banner (the C7 "no false banner after a real dispatch" principle);
    the append crash still surfaces via the tool-crash choke point.
-10. **Inversion check** (#5а): does a raised turn cap mask a looping brain? Cap
-    10 is still a hard bound; the pool caps concurrency; cost per read is
-    bounded. Accepted.
+10. **Inversion check** (#5а): the seed's own «raise max_turns» step was
+    probe-REFUTED as a cure (at cap 8 the model still never read the file) —
+    shipping it alone would have been a false fix; the cap therefore stays 3
+    (owner 2026-07-09), keeping the flail-cost bounded, and the cure is
+    permissions + preamble.
 
 ## 6. Self-review
 
@@ -352,6 +394,14 @@ bets are spike/context7-verified (§4.5), not recalled; brain rule texts are
 specified to wording level (§4.2–4.4, per dev-ai-brain the exact lines land in
 the brain files at Execute); relocation sweep n/a (no file moves); Non-English
 content: only verbatim UI strings / manager quotes (data, not prose). PASSED.
+
+**Amendment 2026-07-09 (post-commit, owner-approved «вноси»).** §4.5 root cause
+REVISED after the owner's «зачем поднимать turns?» prompted E2E probes through
+the real `ClaudeVisionReader`: the disease is a headless Read-permission denial
+(+ a missing JSON preamble), not the turn cap; «raise max_turns» was
+probe-refuted and REMOVED (cap stays 3, owner decision); §2/§3/§5 synced
+(decision-reversal sweep: `grep -n "max_turns" <this doc>` → only §4.5's
+historical/mechanics mentions remain, no live «raise» instruction).
 
 ## 7. Out of scope
 

@@ -13,6 +13,9 @@
 - [x] Step 10 (Self-review): DONE — design §6 (duplication · contradictions · all 10 seed items covered · scope · unproven assumptions — none left).
 - [x] Step 11 (Finish): DONE — this ledger; hand-off `docs/development/handoff/conveyor-1-fix-4.md` created, `NEXT: Plan`; backlog row synced; work + hand-off committed (hashes in the hand-off checklist).
 
+## Amendment (same day, post-commit, owner-approved)
+- [x] §4.5 REVISED after the owner's «зачем поднимать turns?»: E2E probes through the REAL `ClaudeVisionReader` (in-memory patches, repo untouched) — A prod-as-is reproduced `error_max_turns`; B +`add_dirs` read the file but `parse_ok=False` (JSON preamble exists only in the Gemini eye); C +`add_dirs`+preamble → `doc_type=passport, parse_ok=True`, 11 fields, `num_turns=2`. Web agent confirmed the denied-tool-burns-turns mechanism (official agent-loop doc + 2 field reports) and refuted `@filename` for out-of-cwd files. «Raise max_turns» REMOVED (owner: «не подымаем»); fix = `add_dirs` passthrough + shared preamble. Design §2/§3/§4.5/§5/§6 + hand-off synced; decision-reversal sweep run (grep `max_turns` → no live raise instruction). Probes: `others/spike_fix4_agentic_turns.py` + inline heredocs; owner-correction row appended to process-observations.
+
 ## Merge note — tooling-dry-2 integrated into master 2026-07-09
 Merged branch `dry-2` (`--no-ff`). Its Post-work is CLOSED at `776ae377` (full Post-work
 ledger preserved there). That close already performed the citation-sweep for the files this
