@@ -2,8 +2,9 @@
 
 Bundles the three snapshot reads (newest event id · program · newest passport
 id) and the outcome verdict in ONE place, so the confirm handler stays inside
-handlers.md §2's DI budget and every outcome arm is unit-testable. The DB
-outcome is the TRUTH — ToolSignals and the brain's reply text never are."""
+handlers.md §2's DI budget and every outcome arm is unit-testable. The truth is
+a committed DB trace OR a code-set post-success delivery signal
+(ToolSignals.deliver_committed, fix-4 §4.1) — the brain's reply text never is."""
 
 from __future__ import annotations
 
@@ -58,9 +59,11 @@ class ProducerOutcomeService:
 
     async def outcome(self, contact_id: int, snap: OutcomeSnapshot) -> ConfirmOutcome:
         """The event arms, cheapest-first: a new SENT_TO_LAB / link /
-        reasoned-close event, a changed program, a new passport row.
-        PARTNER_MESSAGES_SEEN and identity answers are deliberately NOT arms
-        (C15 / fix-3) — they are not confirm-gated and would fake an outcome."""
+        reasoned-close event, a delivered girl-bound lab question
+        (LAB_MESSAGE direction=manager, fix-4 §4.1), a changed program, a new
+        passport row. PARTNER_MESSAGES_SEEN and identity answers are
+        deliberately NOT arms (C15 / fix-3) — they are not confirm-gated and
+        would fake an outcome."""
         evs = await self._events.get_for_contact(contact_id)
         new_sends = [
             e
@@ -86,6 +89,18 @@ class ProducerOutcomeService:
                 sent=bool(new_sends),
                 sent_payload=newest.payload if newest is not None else None,
             )
+        delivered = any(
+            e.id > snap.max_event_id
+            and e.event_type == EventType.LAB_MESSAGE
+            and e.payload.get("direction") == "manager"
+            for e in evs
+        )
+        if delivered:
+            # fix-4 §4.1: a delivered girl-bound lab question (written by
+            # _run_deliver_to_topic ONLY) is a confirm outcome. Direction
+            # filter is mandatory — lab-direction rows arrive concurrently
+            # from the receive loop and are not confirm-gated.
+            return ConfirmOutcome(ok=True, sent=False)
         if await self._program.get_program_type(contact_id) != snap.program_before:
             return ConfirmOutcome(ok=True, sent=False)
         ok = await self._passports.max_id_for_contact(contact_id) > snap.max_passport_id

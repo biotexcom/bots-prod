@@ -132,3 +132,37 @@ async def test_partner_messages_seen_is_not_an_outcome() -> None:
     snap = await svc.take_snapshot(101)
     result = await svc.outcome(101, snap)
     assert result.ok is False
+
+
+async def test_manager_deliver_event_arm() -> None:
+    # fix-4 §4.1 DB arm: a delivered girl-bound lab question IS an outcome.
+    svc = _service(
+        events_after=[_event(1, EventType.LAB_MESSAGE, {"direction": "manager"})]
+    )
+    assert await _outcome(svc) == (True, False)
+
+
+async def test_lab_direction_message_is_not_an_outcome() -> None:
+    # The receive loop writes lab-direction rows concurrently and they are
+    # NOT confirm-gated — they must not fake an outcome (grill §5.7).
+    svc = _service(
+        events_after=[_event(1, EventType.LAB_MESSAGE, {"direction": "lab"})]
+    )
+    ok, _sent = await _outcome(svc)
+    assert ok is False
+
+
+async def test_pre_snapshot_manager_deliver_does_not_count() -> None:
+    # Mirrors test_pre_snapshot_event_does_not_count (:96): the SAME event
+    # visible at snapshot time is not a fresh outcome.
+    events = AsyncMock()
+    old = _event(5, EventType.LAB_MESSAGE, {"direction": "manager"})
+    events.get_for_contact.side_effect = [[old], [old]]
+    program = AsyncMock()
+    program.get_program_type.side_effect = [None, None]
+    passports = AsyncMock()
+    passports.max_id_for_contact.side_effect = [44, 44]
+    svc = ProducerOutcomeService(events=events, program=program, passports=passports)
+    snap = await svc.take_snapshot(101)
+    result = await svc.outcome(101, snap)
+    assert result.ok is False
