@@ -1,88 +1,93 @@
 # Hand-off — tooling-dry-2 (the GATES; concept part ⑤)
 
 **Backlog row:** `docs/development/backlog.md` → `### infra` → "tooling-dry-2".
-**Design:** `docs/development/plans/2026-07-08-tooling-dry-design.md` (READ FIRST — §3 Phasing
-+ **§4.8** carries the exact diff texts). Shared multi-phase design (dry-1 + dry-2), commit `2ddabc65`.
+**Design:** `docs/development/plans/2026-07-08-tooling-dry-design.md` (§3 Phasing + §4.8). Shared
+multi-phase design (dry-1 + dry-2), commit `2ddabc65`.
 **Seed concept (owner-LOCKED):** `docs/development/plans/2026-07-08-dry-tooling-design.md`.
-**Plan:** — not written yet (this phase's NEXT).
+**Plan:** `docs/development/plans/2026-07-08-tooling-dry-2.md` (READ FIRST — the Execute session
+works FROM THE PLAN; it embeds the final verbatim texts, anchor-validated 2026-07-09, so the
+design §4.8 is background, not the copy source).
 
 ## Working setup (owner 2026-07-09)
-This phase runs in its OWN worktree **`/root/clinic-bot-dry-2`** on branch **`dry-2`** (created off
-master `34ceefb8`, right after dry-1 was merged + its `dry-postwork` branch deleted). **Copy
-`.env.test` in FIRST** — a fresh worktree does NOT carry gitignored files, so tests fail with
-32+32 spurious env errors until you do (process-observations 2026-07-09):
-`cp /root/clinic-bot/.env.test /root/clinic-bot-dry-2/.env.test`. Merge `dry-2 → master` only on
-the owner's explicit go (fast-forward if master hasn't moved; else expect a trivial `ledger.md`/
-`backlog.md` conflict).
+This phase runs in its OWN worktree **`/root/clinic-bot-dry-2`** on branch **`dry-2`** (off master
+`34ceefb8`). `.env.test` already provisioned (copied 2026-07-09). Merge `dry-2 → master` only on
+the owner's explicit go.
 
 ## Checklist
 - [x] Design · commit `2ddabc65` (shared with dry-1 — §3 Phasing splits the two phases)
-- [ ] Plan · commit ``
+- [x] Plan · commit `8f9d815b`
 - [ ] Execute · commit ``
 - [ ] Post-work · commit ``
 
 ## WHAT this phase is
-Concept **part ⑤ — the gates**. dry-1 built the mechanism (`tooling/dry/`: ast-grep blacklist ·
-jscpd radar · grimp registry · SIZE ratchets · `check.sh` · the `dry` catalog skill). dry-2 wires
-the dev cycle INTO it: Execute applies the design **§4.8** diff texts to the four `dev-*` skills and
-adds one word to a hook, then rolls each edited skill through the LOCKED `skill-creator → /harden-skill`
-pipeline, then a gate-canary acceptance proves the new gates actually fire.
+Concept **part ⑤ — the gates**. dry-1 built the mechanism; dry-2 wires the dev cycle INTO it:
+apply the §4.8 texts to the four `dev-*` skills + one word to `require-selfverify.sh`, add a
+gate-wiring drift-lock test, roll each edited skill through `skill-creator → /harden-skill`, and
+prove with live canaries that the gates actually fire.
 
 ## LOCKED decisions
 - **Owner AUTHORIZED the §4.8 dev-skill edits 2026-07-08 (standing, no per-edit re-ask)** — scoped
-  to the §4.8 texts only. This is the ONLY dev-* skill / hook editing allowed; anything beyond §4.8
-  still needs the owner (CLAUDE.md «owner-governed»).
-- **Order is HARD: dry-2 only AFTER dry-1** — the gates reference the `dry` skill, `docs/system/dry-registry.md`,
-  and `tooling/dry/check.sh`, all shipped by dry-1 (CLOSED 2026-07-09, Post-work `f441a2af`).
-- The four §4.8 edits (design change 10): dev-design reuse-gate · dev-plan catalog-check +
-  `REUSE-CATALOG` ledger line · dev-execute «don't write the 3rd duplicate» · dev-post-work **new
-  step 3 «dry gate»** (full renumber 0→9, so dry findings land BEFORE `/test-quality`·`/audit`·review).
-- Hook one-worder: add `REUSE-CATALOG` to `REQUIRED_GATES` in `.claude/hooks/require-selfverify.sh`
-  (the hook already enforces a keyword list — cheapest enforcement, proven mechanism).
-- Every edited skill is (re)born via `skill-creator` (structure + description-trigger optimization +
-  trigger eval), THEN `/harden-skill` — never hand-rolled (CLAUDE.md exception-3 pipeline).
+  to the §4.8 texts + the plan's applied-syncs (C1–C3) + the LOCKED harden spine (C6). Anything
+  else in those files still needs the owner.
+- **Order HARD: edits (T1–T5) → rollout (T6–T9) → acceptance (T10)** — design §4.8.6.
+- The four §4.8 edits: dev-design reuse-gate · dev-plan catalog-check + `REUSE-CATALOG` gate ·
+  dev-execute «don't write the 3rd duplicate» · dev-post-work new step 3 «dry gate» (renumber 0–9).
+- Hook one-worder: `REUSE-CATALOG` → `REQUIRED_GATES` in `.claude/hooks/require-selfverify.sh`.
+- Rollout per skill: `skill-creator` pass (structure + written trigger verdict; eval loop ONLY if
+  a description actually changes — plan C5) then one owner-authorized `/harden-skill` run.
 
-## SCOPE of next step (Plan)
-Author `docs/development/plans/2026-07-08-tooling-dry-2.md` — a TDD task breakdown that: (1) applies
-each §4.8 diff text to its skill (`dev-design`/`dev-plan`/`dev-execute`/`dev-post-work`) + the hook
-one-worder; (2) runs the `skill-creator → /harden-skill` rollout per edited skill; (3) a gate-canary
-acceptance — prove a plan missing `REUSE-CATALOG` is BLOCKED by the hook, and that dev-post-work's new
-step 3 runs `tooling/dry/check.sh`. Plan asks the owner NOTHING (close every fork at Design; the §4.8
-texts are already fixed) — see `feedback_plan_stage_no_questions`.
+## SCOPE of next step (Execute)
+Work the plan task-by-task (T1→T11), TDD per task, one commit per task, ALL in
+`/root/clinic-bot-dry-2`. New file: `tests/tooling/dry/test_gate_wiring_drift.py` (grows one test
+fn per edit task). Acceptance artifacts under `others/dry2-acceptance/` (gitignored, never staged).
 
-## READ-FIRST (Plan session)
-1. Design **§4.8** — the verbatim diff texts for the four skills + the hook (do NOT paraphrase; the
-   Plan tasks apply them as written). Plus §3 Phasing (change 10, the phase boundary).
-2. The four target skills as they stand today: `.claude/skills/dev-design/`, `dev-plan/`,
-   `dev-execute/`, `dev-post-work/` (+ `.claude/rules/process.md` route) — to slot the §4.8 texts.
-3. dry-1's shipped surface the gates call: `tooling/dry/check.sh` (the ONE gate entry point — now with
-   the 0-pairs floor-guard + `size_ratchet --check`, Post-work `f441a2af`), `docs/system/dry-registry.md`,
-   and `.claude/skills/dry/`.
-4. `.claude/hooks/require-selfverify.sh` — the `REQUIRED_GATES` keyword list the one-worder extends.
+## READ-FIRST (Execute session)
+1. The plan `2026-07-08-tooling-dry-2.md` IN FULL — Global constraints + Clarify log C1–C12 are
+   binding; the final texts live in Tasks 1–5 (copy from the PLAN, not the design).
+2. Design §4.8.6 + §5.6 (rollout mandate; skill-creator-missing fallback).
+3. `tooling/dry/check.sh` (untouched dry-1 surface T10 exercises).
 
 ## GOTCHAS
-- **`require-selfverify.sh` reads `$CLAUDE_PROJECT_DIR` (the MAIN worktree), not the session cwd**
-  (process-observations #80, 2026-07-08): a sibling worktree's dirty plan can BLOCK an unrelated
-  commit. Workaround proven in dry-1: split `git add` and `git commit` into separate calls, commit
-  with explicit pathspec. If dry-2 runs in its own worktree, expect the same.
-- dev-* skill edits are **owner-governed** — pre-authorized ONLY for the §4.8 texts. Do not "improve"
-  anything else in those skills; surface any other idea as an owner-proposal.
-- `/harden-skill` on a catalog/judgment skill takes a STOP branch (no hook) — but the dev-* skills are
-  PROCESS skills with steps, so their harden runs the full path. Don't copy dry-1's `dry`-skill
-  best-effort branch here.
-- The gate-canary acceptance must actually TRIP the gates (a plan without `REUSE-CATALOG` → hook RED;
-  step-3 `check.sh` runs), not just assert the text is present — dry-1's lesson: string-grep ≠ behaviour.
+- **Worktree hook bypass (plan C12):** the plan/ledger gates resolve repo root from the SESSION
+  cwd (`/root/clinic-bot`), so commits into this worktree are NOT inspected by the hooks — the
+  discipline (separate add/commit, complete ledgers) is on you; observation filed.
+- **/harden-skill must target the WORKTREE paths** (`/root/clinic-bot-dry-2/.claude/skills/…`)
+  and must NOT copy hook scripts into `$CLAUDE_PROJECT_DIR` (= the MAIN worktree) — the
+  commit-gate is already installed; plan T6–T9 step 3 has the guard.
+- **Gates go LIVE only at merge (plan C7)** — sessions load skills/hooks from `/root/clinic-bot`
+  master; the acceptance proves the worktree copies by explicit path, which is valid because the
+  script logic (not registration) changed.
+- **T10(c) violation canary:** if the RED run fires on anything OTHER than the probe file, that
+  is REAL new debt — handle per gate rules before closing the task; probe must be deleted after
+  (`git status --short` clean is part of the DoD).
+- The §4.8.5 renumber touches `dev-ledger-gate.sh` MESSAGE text (§8→§9, plan C3) — text only,
+  zero logic; the gate itself is completeness-based and renumber-safe (verified at Plan).
+- dry-1 lesson stands: string-grep ≠ behaviour — T10's probes ARE the acceptance, the drift-locks
+  are only the regression insurance.
 
 ## NOT DONE / residual (mandatory)
-- Seed only — NO stage of dry-2 executed yet (Plan/Execute/Post-work all pending). Everything above is
-  grounded from the design + backlog row, not from work done this session.
-- The §4.8 texts have not been re-validated against the CURRENT dev-* skills this session; the Plan
-  session must diff them (the skills may have shifted since 2026-07-08).
+- No Execute work started — Tasks 1–11 all pending; the four skills, the hook, and the test file
+  are untouched in this worktree (verified: all 7 target strings grep-ABSENT at Plan).
+- The rollout's expected «description unchanged» verdicts (plan C5) are a Plan-time prediction,
+  not a verified fact — Execute records the real per-skill verdicts.
+- Full `pytest tests/` NOT run this session (only `tests/tooling/` surfaces are touched by the
+  plan; the full suite belongs to Post-work step 0). `check.sh` GREEN run evidence is from THIS
+  worktree, 2026-07-09.
+- process-observations: **2 rows appended this session** (design-text rot between phases; sibling-
+  worktree hook bypass).
+
+## ⚠️ Owner — proposals (review after the fact)
+- applied-sync (planned for Execute, per CLAUDE.md exception 2): dev-plan «SEVEN»→«EIGHT» gate
+  count (C1) · dev-post-work step-3 enumeration extended to shipped check.sh (jscpd self-test +
+  SIZE ratchet, C2) · `dev-ledger-gate.sh` §8→§9 message text (C3) · `require-selfverify.sh`
+  header-comment line naming REUSE-CATALOG (T3).
+- Process candidates (observations, for retro): hooks derive repo root from `git -C` when
+  present; seed hand-offs mark deferred verbatim texts' enumerations as «sync at apply time».
 
 ## NEXT
-Plan — invoke `dev-plan` → `docs/development/plans/2026-07-08-tooling-dry-2.md`.
+Execute — invoke `dev-execute` → work `docs/development/plans/2026-07-08-tooling-dry-2.md` T1→T11.
 
 ## OUT of scope
-The mechanism itself (dry-1, CLOSED — do not re-touch `tooling/dry/**`); anything beyond the §4.8
-diff texts + the one hook word; ANY `CLAUDE.md` edit; the deferred dry-1 review hardening (see git
-log `f441a2af` message + the dry-1 Post-work ledger residuals).
+`tooling/dry/**` (dry-1 CLOSED — check.sh untouched); anything in the dev-* skills / hooks beyond
+the plan's Tasks 1–5 texts + C1–C3 syncs + the harden spine; ANY `CLAUDE.md` edit; merge to
+master; deploy; the deferred dry-1 review hardening (git log `f441a2af`).
