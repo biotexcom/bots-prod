@@ -10,6 +10,7 @@ new ACTION_* writer ⇒ add its literal payload shape here — mirrors the
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -23,7 +24,6 @@ from apps.potential.models.enums import EventType
 from apps.potential.models.track_state import CokeState, OtherTrackState, PeriodState
 from apps.potential.models.treatment_state import TreatmentState
 from apps.potential.services.advisor_context import AdvisorContextBuilder
-from unittest.mock import AsyncMock
 
 _NOW = datetime(2026, 5, 20, tzinfo=UTC)
 

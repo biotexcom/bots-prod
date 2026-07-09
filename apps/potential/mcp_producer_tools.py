@@ -24,13 +24,13 @@ from apps.potential.common.constants import (
     DONOR_AGE_MAX_INCLUSIVE,
     PASSPORT_FRESH_DAYS,
 )
+from apps.potential.errors import PassportDobMissingError
 from apps.potential.mcp_producer_messages import ProducerMsg
 from apps.potential.models.enums import EventType, TrackBStageKind
 from apps.potential.repositories.lab_partners_reader import LabPartnersReader
 from apps.potential.repositories.passport_repo import DOC_TYPES, PassportRepository
 from apps.potential.repositories.protocols import EventReader, EventWriter
 from apps.potential.services.identity_search import IdentitySearchService
-from apps.potential.errors import PassportDobMissingError
 from apps.potential.services.passport_service import PassportApplyService
 from apps.potential.services.program_age_block import compute_program_age_block
 from apps.potential.services.protocols import CardFetcher, ProgramTypeSetter

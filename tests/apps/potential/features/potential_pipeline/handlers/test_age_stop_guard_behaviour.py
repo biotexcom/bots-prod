@@ -4,7 +4,7 @@ green with a missing guard — grill §5.4)."""
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest

@@ -17,7 +17,7 @@ from __future__ import annotations
 import contextlib
 import tempfile
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 from uuid import uuid4
 
 import structlog
@@ -48,6 +48,7 @@ _MAX_PDF_BYTES = 30_000_000
 
 
 def _media_for(mime: str, input_path: Path, telegram_id: int) -> MediaAttachment | None:
+    kind: Literal["image", "document"]
     if mime == "application/pdf":
         limit, kind = _MAX_PDF_BYTES, "document"
     elif mime.startswith("image/"):

@@ -475,7 +475,7 @@ async def handle_transfer_screen(
     await show_transfer_screen(callback, card, manager_repo, tid)
 
 
-def create_card_router() -> Router:  # noqa: C901, PLR0915
+def create_card_router() -> Router:  # noqa: C901
     router = Router(name="potential_pipeline_card")
 
     @router.callback_query(PotCard.filter(F.action == CardAction.TRANSFER))
