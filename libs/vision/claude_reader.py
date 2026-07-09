@@ -29,6 +29,7 @@ from libs.models.enums import LlmProvider, Surface
 from libs.templates.claude_banners import ClaudeBannerTemplates
 from libs.vision.errors import InfraErrorCause
 from libs.vision.frames import VideoExtractError, extract_montage
+from libs.vision.prompt import NEUTRAL_VISION_PROMPT
 
 if TYPE_CHECKING:
     from libs.llm.engine.claude_process_manager import ClaudeProcessManager
@@ -135,7 +136,10 @@ class ClaudeVisionReader:
     async def _run(
         self, telegram_id: int, prompt: str, input_path: Path
     ) -> tuple[str, str]:
-        full_prompt = f"{prompt}\n\nThe file to read is on disk at: {input_path}"
+        full_prompt = (
+            f"{NEUTRAL_VISION_PROMPT}\n\n{prompt}\n\n"
+            f"The file to read is on disk at: {input_path}"
+        )
         answer = ""
         error_text = ""
         async with contextlib.aclosing(

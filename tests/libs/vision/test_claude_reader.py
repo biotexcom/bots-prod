@@ -184,3 +184,31 @@ async def test_stream_error_credit_maps_to_credit() -> None:
 async def test_stream_error_auth_maps_to_auth() -> None:
     facts = await _stream_error_facts("auth expired — run /login")
     assert facts.infra_error is InfraErrorCause.AUTH
+
+
+async def test_run_prepends_shared_preamble_agentic(tmp_path: Path) -> None:
+    # fix-4 §4.5а probe B: without the JSON preamble a successful Claude
+    # read returns markdown → parse_ok=False → false `unreadable`.
+    from libs.vision.prompt import NEUTRAL_VISION_PROMPT
+
+    f = tmp_path / "f.bin"
+    f.write_bytes(b"x")
+    captured: dict[str, str] = {}
+
+    async def _gen(tid: int, prompt: str, **kw: object) -> AsyncIterator[StreamEvent]:
+        captured["prompt"] = prompt
+        yield StreamEvent(kind="end", text='{"doc_type":"passport","fields":{}}')
+
+    mgr = AsyncMock(spec=ClaudeProcessManager)
+    mgr.send.side_effect = _gen
+    reader = ClaudeVisionReader(manager=mgr, blob=AsyncMock())
+    await reader.read(
+        ref=FileRef(gs_uri=None, mime="application/octet-stream", local_path=f),
+        prompt="read it",
+        telegram_id=1,
+        contact_id=None,
+        surface=Surface.LAB_OPERATOR,
+    )
+    assert captured["prompt"].startswith(NEUTRAL_VISION_PROMPT)
+    assert "read it" in captured["prompt"]
+    assert f"The file to read is on disk at: {f}" in captured["prompt"]
