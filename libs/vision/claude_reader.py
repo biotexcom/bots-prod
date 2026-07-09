@@ -126,9 +126,7 @@ class ClaudeVisionReader:
             else:
                 input_path = local
 
-            input_mime = (
-                "image/jpeg" if ref.mime.startswith("video/") else ref.mime
-            )
+            input_mime = "image/jpeg" if ref.mime.startswith("video/") else ref.mime
             answer, error_text = await self._run(
                 telegram_id, prompt, input_path, input_mime
             )

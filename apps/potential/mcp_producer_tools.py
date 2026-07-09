@@ -574,9 +574,7 @@ async def _run_link_by_passport(args: dict[str, Any], ctx: ToolContext) -> ToolR
                 contact_id=contact_id,
                 surname=surname,
                 given_name=given_name,
-                patronymic=str(args["patronymic"])
-                if args.get("patronymic")
-                else None,
+                patronymic=str(args["patronymic"]) if args.get("patronymic") else None,
                 dob=dob,
                 passport_no=passport_no,
                 doc_type=doc_type,  # type: ignore[arg-type]  # validated above

@@ -65,6 +65,7 @@ _BLOCK_FINISH: frozenset[str] = frozenset(
     }
 )
 
+
 def _finish_name(candidate: object) -> str:
     fr = getattr(candidate, "finish_reason", None)
     if fr is None:

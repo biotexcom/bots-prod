@@ -64,7 +64,7 @@ class PassportApplyService:
         reuse = (
             latest is not None
             and latest.passport_no == passport_no
-            and (dob is None or latest.dob is None or latest.dob == dob)
+            and (latest.dob is None or latest.dob == dob)
         )
         async with self._pool.acquire() as conn, conn.transaction():
             if reuse:
@@ -94,9 +94,10 @@ class PassportApplyService:
                 """
                 UPDATE call_bot.contacts
                 SET name = $1,
-                    -- a dob-less re-read must NEVER wipe a verified DOB
-                    -- (review [4]): only overwrite when the new read has one
-                    date_of_birth = COALESCE($2, date_of_birth),
+                    -- $2 (dob) is guaranteed non-None by the fail-fast guard
+                    -- above (fix-4 §4.9), so this always writes a real date;
+                    -- a dob-less read never reaches here (it raised).
+                    date_of_birth = $2,
                     updated_at = now()
                 WHERE id = $3
                 """,

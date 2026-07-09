@@ -65,9 +65,10 @@ class StreamEvent:
 @dataclass(frozen=True, slots=True)
 class MediaAttachment:
     """One in-memory file handed DIRECTLY to the model as a streaming-input
-    content block (fix-4 §4.5б; spike others/spike_fix4_direct_image.py —
-    image AND `document` PDF proven on SDK 0.2.95, num_turns=1). `kind`
-    picks the block type; `media_type` is the exact IANA mime."""
+    content block (design fix-4 §4.5б — image AND `document` PDF proven on
+    claude-agent-sdk 0.2.95, num_turns=1; exercised by
+    tests/libs/vision/test_claude_reader.py::test_media_path_*). `kind` picks
+    the block type; `media_type` is the exact IANA mime."""
 
     data: bytes
     media_type: str

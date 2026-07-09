@@ -234,6 +234,8 @@ async def _read(reader: ClaudeVisionReader, *, mime: str, path: Path) -> None:
 
 
 async def test_media_path_image(tmp_path: Path) -> None:
+    from libs.vision.prompt import NEUTRAL_VISION_PROMPT
+
     f = tmp_path / "p.png"
     f.write_bytes(b"\x89PNG")
     reader, mgr = _reader_with_spy()
@@ -246,6 +248,11 @@ async def test_media_path_image(tmp_path: Path) -> None:
         b"\x89PNG",
     )
     prompt = mgr.send.call_args.args[1]
+    # fix-4 §4.5а regression guard: the shared preamble MUST ride the MEDIA
+    # branch too (the primary image/PDF path) — its absence was the exact
+    # false-«unreadable» root cause and the agentic-path test can't catch a
+    # media-branch drop.
+    assert prompt.startswith(NEUTRAL_VISION_PROMPT)
     assert "The file to read is on disk at:" not in prompt
 
 
@@ -289,6 +296,40 @@ async def test_oversized_image_degrades_to_agentic(
     monkeypatch.setattr("libs.vision.claude_reader._MAX_IMAGE_BYTES", 2)
     f = tmp_path / "big.png"
     f.write_bytes(b"\x89PNG")
+    reader, mgr = _reader_with_spy()
+    await _read(reader, mime="image/png", path=f)
+    assert mgr.send.call_args.kwargs["media"] is None
+    assert "The file to read is on disk at:" in mgr.send.call_args.args[1]
+
+
+async def test_oversized_pdf_degrades_to_agentic(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The PDF branch has its own limit/kind (30 MB → `document`); an over-limit
+    # PDF must degrade to the disk path exactly like the image branch, else an
+    # oversized document block 400s and reproduces the false-«unreadable» class.
+    monkeypatch.setattr("libs.vision.claude_reader._MAX_PDF_BYTES", 2)
+    f = tmp_path / "big.pdf"
+    f.write_bytes(b"%PDF")
+    reader, mgr = _reader_with_spy()
+    await _read(reader, mime="application/pdf", path=f)
+    assert mgr.send.call_args.kwargs["media"] is None
+    assert "The file to read is on disk at:" in mgr.send.call_args.args[1]
+
+
+async def test_media_read_oserror_degrades_to_agentic(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # A vanished/unreadable scratch file (tempdir cleanup race) must NOT crash
+    # the vision read into read_file — `_media_for` catches OSError and degrades
+    # to the agentic disk path (whose own failure surfaces as `unreadable`).
+    f = tmp_path / "p.png"
+    f.write_bytes(b"\x89PNG")
+
+    def _boom(self: Path) -> bytes:
+        raise OSError("scratch vanished")
+
+    monkeypatch.setattr(Path, "read_bytes", _boom)
     reader, mgr = _reader_with_spy()
     await _read(reader, mime="image/png", path=f)
     assert mgr.send.call_args.kwargs["media"] is None

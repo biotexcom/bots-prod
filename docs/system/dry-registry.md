@@ -119,6 +119,7 @@
 | `libs.vision.escalation` | `libs/vision/escalation.py` | VisionEscalator — throttled vision-infra pages to the error topic | 2 | libs | libs |
 | `libs.vision.frames` | `libs/vision/frames.py` | ffmpeg frame-extraction for video УЗИ intake (design §1.2, LAB2b). | 2 | apps.lab, libs | libs |
 | `libs.vision.gemini_reader` | `libs/vision/gemini_reader.py` | GeminiVisionReader — the PRIMARY VisionReader adapter (1a design §2.1/§4.2). | 2 | libs | libs |
+| `libs.vision.prompt` | `libs/vision/prompt.py` | The shared vision-extraction preamble (fix-4 §4.5а / §3.5 PLACE rule 1). | 2 | libs | libs |
 | `libs.vision.reader` | `libs/vision/reader.py` | The VisionReader port (hexagonal, 1a design §2.1/§4.1). | 4 | libs | libs |
 | `libs.vision.route` | `libs/vision/route.py` | Per-read vision routing (fix-2b §4.2) — a pure precedence table. | 1 | libs | libs |
 

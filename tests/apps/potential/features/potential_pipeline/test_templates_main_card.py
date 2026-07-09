@@ -106,8 +106,5 @@ def test_popup_dif_blocked_bilingual() -> None:
     assert MainCardTemplates.popup_dif_blocked_donor() == "⚠️ Донорам ДИФ не колется"
     assert "Киеве" in MainCardTemplates.popup_dif_blocked_surrogate_donor()
     _lang_var.set("uz")
-    assert (
-        MainCardTemplates.popup_dif_blocked_donor()
-        == "⚠️ Donorlarga DIF qilinmaydi"
-    )
+    assert MainCardTemplates.popup_dif_blocked_donor() == "⚠️ Donorlarga DIF qilinmaydi"
     assert "Kiyev" in MainCardTemplates.popup_dif_blocked_surrogate_donor()

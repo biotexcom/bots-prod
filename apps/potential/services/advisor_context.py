@@ -136,8 +136,10 @@ def _resolve_kind_via_chain(
     the EFFECTIVE kind for RENDERING by walking the chain. The index is
     built from the FULL event list (grill §5.1: a reschedule may chain into
     a previous cycle). Bounded + visited-set against corrupt loops;
-    unresolvable → today's generic fallback. 1st consumer of an event-chain
-    walk — extract to track_state/ only on a 2nd (dry ladder 1/3)."""
+    unresolvable → returns the event as-is, and `_kind()` then renders the
+    generic `action` label. This is the 1st RENDERING-side kind resolver
+    (track_state/ has its own per-track chain walkers); extract a shared
+    helper only on a 2nd rendering-side consumer (dry ladder 1/3)."""
     p = ev.payload or {}
     if p.get("kind") or not p.get("previous_event_id"):
         return ev
