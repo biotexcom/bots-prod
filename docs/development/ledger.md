@@ -1,46 +1,52 @@
-# Ledger — tooling-dry-1 · Execute session · 2026-07-09
+# Ledger — tooling-dry-1 · Post-work session · 2026-07-09
 
-All 12 plan tasks (T1–T12) shipped on `master`, one checkpoint commit per task
-(T12 verification-only, no commit). Plan amended twice at Execute (C13, C14 —
-both probe-caught divergences, amended-then-coded per dev-execute §5).
+Strict sequential quality gate over the phase diff (`68e93fd2..HEAD` minus the foreign
+fix-4-seed commit `a7b300b7`). Ran on branch `dry-postwork` in worktree
+`/root/clinic-bot-dry-postwork` (owner decision — `master` left free for live fix-2a/3
+acceptance). Post-work fixes committed `f441a2af`; this close is a separate docs commit.
 
 ## Step ledger
-- [x] Step 1 (start / executing-plans): DONE — plan `2026-07-08-tooling-dry.md` read in
-  full (1439 lines); `git log` checked — zero prior dry commits, clean start from T1;
-  12 todos created (task tracker #1–#12); fix-3 precondition verified CLEARED
-  (`git branch --list fix-3` empty, backlog row closed `d24b7d40`).
-- [x] Step 2 (TDD per task): DONE — every task RED→GREEN→commit: T1 `baf7e1ae` (3 tests) ·
-  T2 `15a87e9a` (3 + live canary scan exit 0 + rule-test pass) · T3 `d7881f40` (red wall
-  144 errors → `--add-noqa` 98 directives → `All checks passed!` + fast suite `5299 passed,
-  1 xfailed`) · T4 `d7bf5b72` (5 tests; baseline 52/10/44/38 = ruff --statistics exactly) ·
-  T5 `8e6620d6` (config-only; zero `@deprecated` uses proven grep rc=1) · T6 `41c024ab`
-  (RED live hit send_service.py:362 exit 1 → migrate → scan exit 0, `pytest tests/apps/lab/`
-  → `367 passed`, cancel tests UNEDITED) · T7 `d8d16973` (5 tests incl. Cyrillic byte-offset;
-  live selftest exit 1) · T8 `903f37ef` (86 entries = plan's measured number; idempotence
-  `0 new, 0 healed` exit 0; overwrite refused exit 1) · T9 `d94652e5` (10 tests incl. 4
-  drift-locks; registry 116 rows, group_sender in ⬇️ demote) · T10 `4948b18c` (live gate
-  GREEN exit 0; CWD probe from /root exit 0; canary-removal probe exit 1 + restore green) ·
-  T11 `e2c4a848` (2 tests; skill via skill-creator; trigger-eval run — see NOT-DONE nuance
-  in hand-off; harden-skill §4 best-effort branch) · T12 no commit (verification-only).
-- [x] Step 3 (verify before done): DONE — every claim above is a fresh command + read
-  output; two surprises root-caused via systematic-debugging: C13 (`files:` glob anchor —
-  4-way probe) and C14 (check.sh CWD pin — negative probe from /root).
-- [x] Step 4 (checkpoint commits): DONE — 11 work commits + 2 plan-amendment commits
-  (`86205863` C13, `297faab4` C14); T7/T9/T11 committed with explicit pathspec to dodge a
-  PARALLEL fix-4-seed session sharing the index (its commit briefly swept my 6 staged T7
-  files; that session self-rewrote to docs-only `a7b300b7`, my files re-staged, then
-  committed cleanly — history verified clean both sides).
-- [x] Step 5 (divergence protocol): DONE — two plan divergences found; BOTH amended in the
-  PLAN first (Clarify C13 + C14, own docs commits), then the code. No design-level defect;
-  no out-of-plan files touched.
-- [x] Step 6 (self-audit): DONE — tighten-types: 0 edits (diff already strict —
-  `mypy --strict tooling` → `Success: 12 source files`; apps/lab pair → `Success: 2 source
-  files`); try-except: 0 edits (tooling has ZERO try/except by design §4.10; T6 REMOVED the
-  one touched try/except in favour of card_ops helper). Knowledge-sync: C11 — no system
-  spec/manager skill/brain for dev-only tooling; README is the doc. Not a mechanical-move
-  phase → /prove-pure-move N/A.
-- [x] Step 7 (finish): DONE — final sweep: `tooling/dry/check.sh` → `== dry gate: GREEN ==`
-  exit 0; FULL `pytest tests/` → `6060 passed, 1 xfailed`; `ruff check apps libs tooling` →
-  `All checks passed!`; `mypy tooling` → `Success`. No `### dry` backlog section (C9 —
-  grep count 0); veto note in group_sender card (grep count 1); this ledger + hand-off +
-  backlog row committed.
+- [x] Step 0 (verify-gate): DONE — full `pytest tests/` → 6060 passed, 1 xfailed, 0 failed
+  (after provisioning the worktree's gitignored `.env.test` — the 32 failed + 32 errored on
+  the first run were purely missing-env, not a regression). Anti-reward-hacking: `git diff
+  68e93fd2 -- tests/` is all NEW files (+367, 0 deletions) — no existing assertion weakened.
+- [x] Step 1 (/lint): DONE — fixed 2 ruff (E501, SIM300), 7 unformatted files, 10 mypy-strict
+  errors, all confined to the new `tooling/**`/`tests/tooling/**` files Execute's lint missed.
+  `ruff check` + `ruff format --check` + `mypy` clean on 98 changed files.
+- [x] Step 2 (conditional gates): DONE — only /e2e triggered (T6 lab tombstone reroute): covered
+  by test_cancel_send/test_send_service/test_card_ops (green), HTML-safety verified. NOT triggered
+  (stated): /db-audit (repo edits are `# noqa` markers only — no SQL/migration), /mock-sync (same
+  `edit_message_caption` via an existing helper — no new bot method/update-type), /perf (no
+  hot-path logic change), doc-sync (no feature spec/manager-skill/AI-brain).
+- [x] Step 3 (/test-quality): DONE — mutmut not installed → manual mutation analysis on
+  `fingerprint` + `clone_classes`; existing tests kill the primary-logic mutants. The one real gap
+  (whitespace-strip survivor — independently found by pr-test-analyzer) is now CLOSED by a new test.
+- [x] Step 4 (/audit): DONE — bandit 0 High (3 Medium B608 are pre-existing + non-reachable: static
+  `_COLUMNS`/`_ALLOWED_COLUMNS` constants + parameterized `$n` values); gitleaks `68e93fd2..HEAD` →
+  no leaks; pip-audit → no CVEs; radon avg A (no D/E); vulture clean; tooling has no broad/swallowed
+  excepts (fail-loud dev tools).
+- [x] Step 5 (review-pr): DONE — 6 orthogonal subagents (code-reviewer, code-simplifier,
+  silent-failure-hunter, type-design-analyzer, comment-analyzer, pr-test-analyzer) on the phase
+  diff. Convergent gate-integrity defects FIXED: jscpd 0-pairs silent baseline-wipe → floor-guard
+  RED; check.sh size-growth gap → added `size_ratchet --check`; jscpd self-test → real `--config`.
+  Test-teeth added: ast-grep rule-tests run in pytest, fingerprint whitespace-insensitivity,
+  floor-guard, card_ops HTML/kb-none. Cleanups: S1-S4 dead params/dedup, `SizeBaseline.noqa` →
+  `Mapping`, accurate path+content docstring, rel-path rule-of-three output. Pushed back:
+  type-design "vestigial dict" (it is the waiver slot, used by test_gate_green). A reviewer finding
+  CORRECTED my own repair: the T6 "parity restore" (plain-text tombstone) fought the fix-2a §4.14
+  card-HTML boundary drift-lock (`test_card_parse_mode_boundary.py`) → reverted; T6-as-HTML is the
+  correct alignment (tombstone body is HTML-safe). Deferred (see git log `f441a2af`): jscpd Pydantic
+  boundary parse (version pinned → floor-guard covers the catastrophic drift), bare-`# noqa` ratchet
+  evasion, dirty-baseline-after-RED, Literal noqa keys, promote_candidates/_snapshot/_shrink tests.
+- [x] Step 6 (final verify): DONE — full `pytest tests/` → 6064 passed, 1 xfailed (the 4 new tests
+  included); `ruff check` + `format --check` + `mypy` clean on 98 files; `bash tooling/dry/check.sh`
+  → `== dry gate: GREEN ==` (exit 0), registry byte-identical (118 rows, nothing staged).
+- [x] Step 7 (/commit): DONE — post-work fixes committed `f441a2af` (17 files, +353/-179).
+- [x] Step 8 (close phase): DONE — citation-sweep: for the two deleted files `2026-07-08-tooling-dry.md`
+  (plan) + `handoff/tooling-dry.md`, refs were in ledger.md (rewritten here → repointed to git log),
+  backlog row 45 (deleted), and process-observations #80 (a HISTORICAL fix-3 incident record — left
+  intact as an archive, like git log). The design `2026-07-08-tooling-dry-design.md` + seed
+  `2026-07-08-dry-tooling-design.md` SURVIVE (multi-phase design referenced by the pending dry-2 row
+  46; seed cited by CLAUDE.md + the design + now dry-2 row 46 — non-orphan). Deleted plan + hand-off;
+  deleted backlog row 45, updated row 46 (Status → NEXT: Plan); seeded `handoff/tooling-dry-2.md`.
+  Orphan sweep: no plans/handoff file left unreferenced. process-observations appended this session: 0.
