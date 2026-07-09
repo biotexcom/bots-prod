@@ -122,19 +122,41 @@ parser tries `json.JSONDecoder().raw_decode` from the first `{` (parses the
 FIRST complete object, ignoring a second object / stray brace in the tail —
 5/61 real spike replies), then falls back to the fence-strip + outermost-braces
 path, then `unreadable`. Concurrency: module `GEMINI_VISION_SEMAPHORE
-= asyncio.Semaphore(2)`. Neutral prompt: `_NEUTRAL_PROMPT` (DRAFT — tuned on real
-LAB samples at acceptance).
+= asyncio.Semaphore(2)`. Neutral prompt: the shared `libs.vision.prompt.NEUTRAL_VISION_PROMPT`
+(fix-4 §4.5а — was the Gemini-local `_NEUTRAL_PROMPT`; both eyes now import the one constant;
+DRAFT — tuned on real LAB samples at acceptance).
 
 ## ClaudeVisionReader (the Claude eye, Sonnet 5) branches
 Local path = `ref.local_path` or (download `ref.gs_uri` to a scratch temp; both None
 → `vision_claude_no_source` → `unreadable`). A `video/*` mime → `vision_montage_started`
-→ `extract_montage` → `vision_montage_completed` (the montage lives ONLY here now);
-else read the file directly. Prompt = the caller prompt + `The file to read is on disk
-at: {input_path}`; `manager.send(remember=False)` collects `end`/`error`. A stream
-error with no answer → `unreadable`; `VideoExtractError` → `unreadable`. **Claude usage
-is NOT recorded** to `llm_usage` — only the Gemini primary is accounted (owner decision
-2026-07-03; `StreamEvent` carries no token counts anyway). The reader takes no
-`recorder`. Scratch + montage unlinked in `finally` (best-effort).
+→ `extract_montage` → `vision_montage_completed` (the montage lives ONLY here now, and
+the effective mime becomes `image/jpeg`); else read the file directly.
+
+**Two input modes (fix-4 §4.5, `_run`/`_media_for`).** `_media_for(mime, path, tid)`
+decides per read and `vision_claude_input_mode` (mode=`media`|`agentic`) logs it:
+- **Direct content block (`media`)** — an `image/*` (≤ `_MAX_IMAGE_BYTES` 3.5 MB) or an
+  `application/pdf` (≤ `_MAX_PDF_BYTES` 30 MB) is handed to the model AS a streaming-input
+  content block (`MediaAttachment` → `send(media=…)`; image block / `document` block,
+  spike-proven on claude-agent-sdk 0.2.95). The prompt is the shared preamble + caller
+  prompt, with NO disk-path line.
+- **Agentic disk path (`agentic`)** — any other mime, or an over-guard image/PDF
+  (`vision_claude_media_too_large`), or an `OSError` reading the file
+  (`vision_claude_media_read_failed`) → `media=None`; the prompt appends
+  `The file to read is on disk at: {input_path}` and the model reads it with `Read`. The
+  vision manager is granted the real file homes for this via `add_dirs`
+  (`libs/providers/vision.py::vision_add_dirs` = the download tempdir + the local Bot API
+  work dir when `settings.lab.bot_api_base_url` is set); without the grant a headless
+  session denied `Read` and every read parsed as `unreadable` (fix-4 §4.5а root cause).
+  `max_turns` stays 3 (owner 2026-07-09 «не подымаем»).
+
+Both modes prepend `libs.vision.prompt.NEUTRAL_VISION_PROMPT` — the SHARED JSON-extraction
+preamble, one constant imported by BOTH eyes (fix-4 §4.5а: its absence on the Claude side
+made every successful read parse as `unreadable`; drift-locked by
+`tests/libs/vision/test_doc_type_vocabulary.py`). `manager.send(remember=False)` collects
+`end`/`error`. A stream error with no answer → `unreadable`; `VideoExtractError` →
+`unreadable`. **Claude usage is NOT recorded** to `llm_usage` — only the Gemini primary is
+accounted (owner decision 2026-07-03; `StreamEvent` carries no token counts anyway). The
+reader takes no `recorder`. Scratch + montage unlinked in `finally` (best-effort).
 
 ## Infra-error escalation + kill-switch (1d Task 19)
 
@@ -193,7 +215,8 @@ natively, no montage at intake) BEFORE `_run_operator`, which sets `ctx.file_id`
 (`_MIME_BY_KIND`). See `../apps/lab/intake.md`.
 
 ## Files
-- `libs/vision/{reader,route,gemini_reader,claude_reader,frames}.py`
+- `libs/vision/{reader,route,gemini_reader,claude_reader,frames,prompt}.py`
+- `libs/llm/engine/claude_process_manager.py` (`MediaAttachment` · `send(media=…)` · `add_dirs`)
 - `libs/storage/{blob,gcs}.py`
 - `libs/files/{model,repo,capture}.py`
 - `libs/llm/usage.py`, `libs/llm/engine/document_reader.py`

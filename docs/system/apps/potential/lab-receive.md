@@ -38,6 +38,12 @@ Reschedule/close/question are conducted via the `reschedule_send` /
   (`apps/lab/features/dialog/`); manager → lab: `deliver_to_topic` writes
   `direction="manager"` and posts into the girl's topic via
   `LabDispatcher.deliver`.
+- A girl-bound `direction="manager"` delivery IS a confirm outcome (fix-4 §4.1):
+  `ProducerOutcomeService.outcome` counts a fresh `lab_message(direction="manager")`
+  as a satisfied ✅ turn, so the producer dialog collapses without a false
+  «couldn't process» banner. The `direction` filter is load-bearing — a concurrent
+  `direction="lab"` receive-loop row is NOT confirm-gated and must not fake an
+  outcome. See `producer-dialog.md`.
 - Unseen = lab-direction messages newer than the latest
   `partner_messages_seen.up_to_event_id` (fold `compute_unseen_lab_msgs`;
   SQL twin `libs/repositories/unseen_lab_messages.py` for the 💎 tab badge).

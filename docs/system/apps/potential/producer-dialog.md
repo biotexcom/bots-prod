@@ -61,7 +61,17 @@ deterministic frame described here.
    `candidate_events` id · `program_type` · max passport id — one service so
    the handler stays ≤ 5 DI deps, handlers.md §2) → `confirm_turn` sets
    `committing`, sends one `CONFIRMED` turn, then `outcome(contact_id, snap)`
-   re-reads the arms. Outcome present → `on_success`: fresh card +
+   re-reads the arms. **The arms** (`ProducerOutcomeService.outcome`): a new
+   `sent_to_lab` / link / reasoned-close event, a delivered girl-bound lab
+   question — `lab_message` with `direction=="manager"`, written ONLY by
+   `_run_deliver_to_topic` (fix-4 §4.1 DB arm; a `direction=="lab"` receive-loop
+   row is deliberately NOT an arm) — a changed program, a new passport row.
+   For the EVENT-LESS general deliver (C26 — a girl-less message has no DB home)
+   `outcome_ok` also honours `ToolContext.signals.deliver_committed`, a code-set
+   flag the deliver tool sets strictly AFTER `LabDispatcher.deliver` returns and
+   BEFORE the event append (so an append crash never turns a real delivery into a
+   failure banner); the rescue logs `brain_dialog_outcome_from_deliver_signal`.
+   Outcome present → `on_success`: fresh card +
    `collapse_dialog` (edit last bot msg into the main card; dead edit → repost
    via `repost_main_card_fresh`; delete the rest; `session.save_main_msg_id`)
    + `state.clear()` (no post-outcome toast — see the ✅-toast rule below).
@@ -101,7 +111,14 @@ every closed set / date arg is re-validated in code and refuses with an
 from the `LabLinkProgram` Literal — drift-locked to both app enums),
 `doc_type` against `passport_repo.DOC_TYPES`, `appointment_date`/`dob` must be
 ISO (a PRESENT-but-garbage `dob` refuses — silently saving `dob=NULL` would
-weaken the donor gate and the identity DOB arm).
+weaken the donor gate and the identity DOB arm). An ABSENT `dob` is refused too
+(fix-4 §4.9): `PassportApplyService.apply` fail-fasts with `PassportDobMissingError`
+BEFORE any DB write — the single choke point that covers every caller incl. the
+same-№ reuse/re-read path (an unreadable read must not refresh freshness either);
+`link_by_passport` catches it and relays `ProducerMsg.PASSPORT_DOB_UNREADABLE`
+(a NORMAL refusal — re-shoot the photo, `is_error` unset). Invariant: every saved
+passport row carries a DOB, so `contact_passports.dob` (the age gate) and
+`contacts.date_of_birth` (the card) can never diverge.
 - The girl's id is CODE-supplied — `ToolContext.contact_id`, set by the dialog
   from its FSM scratch (0 → `None`); it is NOT in any producer `input_schema`
   and a stray `args["contact_id"]` is ignored (live-acceptance finding #1:
@@ -178,8 +195,11 @@ weaken the donor gate and the identity DOB arm).
   (`apps/potential/services/program_age_block.py`); the card render softens an
   ANKETA-only >40 to NORMAL + a ⚠️ warning line while a PASSPORT >40 is
   `CardMode.AGE_STOP` (two-tier, card-only — see `card-modes.md`).
-- `ToolSignals` carries ONLY the photo whitelist (design F7 — the DB outcome
-  stays the truth for commits).
+- `ToolSignals` carries ONLY code-set facts: the `photo_file_ids` whitelist
+  (design F7) and `deliver_committed` (fix-4 §4.1 — set by `deliver_to_topic`
+  after a successful dispatch, read by `outcome_ok` for the event-less general
+  deliver). A committed DB trace OR this code-set signal is the truth for
+  commits — never the brain's reply text.
 
 ## The ✅ toast (owner 2026-07-04)
 The brain pre-composes the toast ON the confirm turn: one `[[TOAST: <text>]]`
