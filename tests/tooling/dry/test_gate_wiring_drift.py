@@ -29,3 +29,8 @@ def test_hook_requires_reuse_catalog_gate() -> None:
         line for line in hook.splitlines() if line.startswith("REQUIRED_GATES=")
     )
     assert "REUSE-CATALOG" in gates_line
+
+
+def test_dev_execute_has_dry_in_flow() -> None:
+    text = _read(".claude/skills/dev-execute/SKILL.md")
+    assert "NEVER write the 3rd duplicate" in text
