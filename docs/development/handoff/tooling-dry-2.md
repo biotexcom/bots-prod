@@ -15,6 +15,7 @@ This phase runs in its OWN worktree **`/root/clinic-bot-dry-2`** on branch **`dr
 - [x] Design · commit `2ddabc65` (shared with dry-1 — §3 Phasing splits the two phases)
 - [x] Plan · commit `8f9d815b`
 - [x] Execute · commits `a684c6b7`→`dd85ecf1` (T1–T5; T6–T9 no-diff, T10 probes unstaged)
+  + follow-up `47829548` (reuse-verdict gate, owner-authorized 2026-07-09)
 - [ ] Post-work · commit ``
 
 ## WHAT this phase is
@@ -33,6 +34,13 @@ prove with live canaries that the gates actually fire.
   dev-execute «3rd duplicate» (§4.8.4) · dev-post-work step 3 «dry gate» + renumber 0–9 (§4.8.5).
 - Rollout verdict: all four descriptions gate on the STAGE (`NEXT says X`); the §4.8 edits are
   intra-stage → NO description change → no run_loop eval (plan C5, now VERIFIED not just predicted).
+- **Reuse-verdict ENFORCEMENT (owner-authorized 2026-07-09, post-Execute follow-up, commit
+  `47829548`):** the dev-design reuse gate now has teeth — `require-selfverify.sh` blocks the
+  finish commit of a NEWLY ADDED `*-design.md` without a literal `Reuse verdict:` line
+  (`--diff-filter=A`; modified older designs exempt); the bypass guard also covers untracked
+  design docs in combined `add && commit`; dev-design §11 Step-3 ledger line must name the
+  verdict. Proven live: matrix **2/0/0/2** (no-verdict→2 · with→0 · modified-old→0 ·
+  combined-with-untracked→2); plan-gate regression re-proven (2/0); 7 drift-locks green.
 
 ## SCOPE of next step (Post-work)
 Run `dev-post-work` steps 0→9 in a FRESH `/clear`'d session, IN `/root/clinic-bot-dry-2`.
@@ -64,9 +72,8 @@ The diff is 4 skill `.md` + 2 hook `.sh` (message text) + 1 test `.py` — no bo
   completeness-based and renumber-safe — the §5 pipe-test matrix (2/0/0/0) reconfirmed it.
 
 ## NOT DONE / residual (mandatory)
-- Full `pytest tests/` NOT run this Execute session (plan test-scope = `tests/tooling/` only, 37
-  passed); it is Post-work step 0's job. `check.sh` GREEN + canary evidence is from THIS worktree,
-  2026-07-09.
+- Full `pytest tests/` WAS run in the follow-up (owner ask): **6071 passed, 1 xfailed, 26s** in
+  this worktree 2026-07-09 — Post-work step 0 still re-runs it fresh (its own gate discipline).
 - T6–T9 harden rollout produced NO edits (reality audit clean, ledgers present, hook installed,
   static OK) → four no-diff passes; nothing committed. The `/harden-skill` §5 deterministic hook
   test was run against the SHARED `commit-ledger-gate.sh` (the enforcement all four skills use),
@@ -78,6 +85,10 @@ The diff is 4 skill `.md` + 2 hook `.sh` (message text) + 1 test `.py` — no bo
   rot between phases; sibling-worktree hook bypass — were filed at Plan; nothing new surfaced).
 
 ## ⚠️ Owner — proposals (review after the fact)
+- Reuse-verdict gate (`47829548`) — NOT an applied-sync: applied on the owner's EXPLICIT chat
+  authorization 2026-07-09 («можешь все 4 сделать по порядку… reuse-gate тоже»). Diff shown in
+  session; scope = hook design-gate + bypass-guard extension + dev-design §3 sentence + §11
+  ledger tie-in + 2 drift-lock tests.
 - applied-sync (APPLIED this Execute, per CLAUDE.md exception 2): dev-plan «SEVEN»→«EIGHT» +
   «all seven»→«all eight» gate count (C1, commit `a5d15492`) · dev-post-work step-3 enumeration
   written to match shipped check.sh (jscpd self-test + SIZE ratchet, C2, commit `dd85ecf1`) ·

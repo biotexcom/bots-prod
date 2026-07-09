@@ -70,3 +70,20 @@ Task commits: T1 `a684c6b7` · T2 `a5d15492` · T3 `636e1bcf` · T4 `a7646b7f` �
   ledger written; hand-off updated `NEXT: Post-work` (applied-sync C1/C2/C3 + C7 in Owner-proposals);
   backlog row synced; committed in a separate docs commit. Full `pytest tests/` belongs to
   Post-work step 0 (plan test-scope). Not merged/deployed — owner-gated.
+
+## Addendum — owner-requested follow-ups (same session, owner-authorized in chat 2026-07-09)
+Owner reviewed the 4 Execute remarks and ordered all fixed («можешь все 4 сделать по порядку…
+reuse-gate тоже»):
+1. **Reuse-verdict enforcement** (commit `47829548`, TDD RED→GREEN): `require-selfverify.sh`
+   gained a design gate — a NEWLY ADDED `docs/development/plans/*-design.md` without a literal
+   `Reuse verdict:` line blocks the commit (`--diff-filter=A`; modified old designs exempt);
+   bypass guard extended to untracked design docs in combined `add && commit`; dev-design §3
+   names the literal-line requirement, §11 Step-3 ledger line must name the verdict; +2 drift-lock
+   fns (7 total). Live matrix: no-verdict→**exit 2** · with-verdict→**0** · modified-old→**0** ·
+   combined-untracked→**2**; plan-gate regression **2/0**; `bash -n` OK.
+2. **Rollout re-pass on the edited dev-design**: quick_validate → "Skill is valid!"; 178 lines
+   (<500); trigger verdict unchanged (intra-stage edit); 7 drift-locks green.
+3. **Full suite**: `uv run pytest tests/` in the worktree → **6071 passed, 1 xfailed, 26.15s**.
+4. **Gates-live-at-merge**: no code fix possible pre-merge (C7 — sessions load from master);
+   hand-off GOTCHAS already instruct Post-work to call `bash tooling/dry/check.sh` by explicit
+   worktree path; merge stays owner-gated AFTER Post-work.
