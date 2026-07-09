@@ -6,6 +6,15 @@
 **Seed concept (owner-LOCKED):** `docs/development/plans/2026-07-08-dry-tooling-design.md`.
 **Plan:** — not written yet (this phase's NEXT).
 
+## Working setup (owner 2026-07-09)
+This phase runs in its OWN worktree **`/root/clinic-bot-dry-2`** on branch **`dry-2`** (created off
+master `34ceefb8`, right after dry-1 was merged + its `dry-postwork` branch deleted). **Copy
+`.env.test` in FIRST** — a fresh worktree does NOT carry gitignored files, so tests fail with
+32+32 spurious env errors until you do (process-observations 2026-07-09):
+`cp /root/clinic-bot/.env.test /root/clinic-bot-dry-2/.env.test`. Merge `dry-2 → master` only on
+the owner's explicit go (fast-forward if master hasn't moved; else expect a trivial `ledger.md`/
+`backlog.md` conflict).
+
 ## Checklist
 - [x] Design · commit `2ddabc65` (shared with dry-1 — §3 Phasing splits the two phases)
 - [ ] Plan · commit ``
