@@ -1576,6 +1576,7 @@ output — zero Cyrillic characters, always.
 **Files:**
 - Modify: `apps/potential/features/potential_pipeline/templates/main_card.py:153-181`
 - Modify: `tests/apps/potential/features/potential_pipeline/test_templates_main_card.py:91-107`, `tests/apps/potential/features/potential_pipeline/render/test_age_stop.py:116-119` (assertions unchanged unless they pin dropped text)
+- Modify: `tests/apps/potential/features/potential_pipeline/handlers/test_dif_program_guard.py:83` [found at Execute — plan missed it]: `test_donor_program_pops` asserts the OLD «Донорам ДИФ не колют» donor popup → align to «не колется» (string alignment, not coverage loss).
 - Modify: `ai/surfaces/qa-assistant/potential/skills/potential-main-card-buttons/SKILL.md:196,198` (knowledge-sync, `dev-manager-skill` scope)
 
 - [ ] **Step 1: failing test tweaks** — extend `test_popup_age_stop_texts`:
