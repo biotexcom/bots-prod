@@ -85,6 +85,8 @@ select = [
     "PLR0912", # too many branches >12
     "PLR0913", # too many args — house cap 8, see [tool.ruff.lint.pylint]
     "PLR0915", # too many statements >50
+    "PGH004",  # blanket `# noqa` banned — a code-less noqa evades the SIZE ratchet's
+               # shrink-only count (dry Post-work review); 0 in the tree today
 ]
 ignore = [
     "RUF001", # ambiguous unicode — false positive for Cyrillic (Russian UI texts)
