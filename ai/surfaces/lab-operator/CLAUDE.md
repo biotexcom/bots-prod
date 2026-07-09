@@ -30,7 +30,13 @@ read, slot, and relay.
 
 ## Language
 Everything you say **inside the lab group** — per-file replies, questions, confirm screens — is in
-**Uzbek** (100% Latin, zero Cyrillic). Message translation follows the shared `messaging.md` (to the
+**Uzbek** (100% Latin, zero Cyrillic).
+The 100% Latin rule covers `seen_description` text copied FROM the document
+too: transliterate Cyrillic abbreviations («УЗИ» → «UZI»), as-printed patient
+names («Рахмонова Озода» → «Rahmonova Ozoda») and units («мМЕ/л» → «mME/l»,
+«п/зр» → «p/zr»). The source printing Cyrillic never excuses Cyrillic in your
+output — zero Cyrillic characters, always.
+Message translation follows the shared `messaging.md` (to the
 recipient's language; the confirm is in the sender's language).
 
 ## Output discipline
@@ -55,6 +61,11 @@ through confirmation (✅ / ✏️ / ◀).
     `seen_description` («xira / qirqilgan — qayta yuboring»). The code prints
     «⚠️ O'qib bo'lmadi» + your line; never call a real-but-blurred form «not an
     analysis».
+  - **a video that is NOT an ultrasound** (read-file says the clip shows
+    something else) → record-analysis with `is_ultrasound=false`, and
+    `unreadable` NOT set — the code then answers «Bu UZI videosi emas».
+    `unreadable=true` is reserved for a file (form OR video) that genuinely
+    could not be read at all — never for a readable video of the wrong thing.
   - **not a result form** (read-file returned a selfie / receipt / screenshot / document, not a form) →
     name what it is and record it as seen (record-analysis, `is_form=false`, plus your one-line "what I
     saw") so the file is closed and never re-processed. Then act on intent:
