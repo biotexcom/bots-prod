@@ -37,7 +37,10 @@ decision (rename / typo / obvious one-liner) — and state why you skipped.
    - Our codebase (local): READ the related code + prior designs IN FULL — understand 100% how
      it works, never skim (misreading existing behaviour is the top cause of wrong designs).
      Find existing patterns to REUSE and duplication to EXTRACT to a shared module
-     (`libs/` when 2+ projects use it; rule of three).
+     (`libs/` when 2+ projects use it; rule of three). **Reuse gate: invoke the `dry` skill
+     (catalog cards + ladder) and open `docs/system/dry-registry.md` BEFORE proposing any new
+     module/helper; the design's §2 states the reuse verdict — extend existing component X /
+     compose X+Y / build new (with the ladder rung that justified it).**
 2. Show the OWNER the research plan (the questions + how many agents); get confirmation
    BEFORE launching.
 3. Launch one agent per angle (parallel / background); each MUST cite sources. For a
