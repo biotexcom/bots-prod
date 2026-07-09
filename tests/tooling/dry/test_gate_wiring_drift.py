@@ -36,6 +36,17 @@ def test_dev_execute_has_dry_in_flow() -> None:
     assert "NEVER write the 3rd duplicate" in text
 
 
+def test_design_reuse_verdict_gate_in_hook() -> None:
+    hook = _read(".claude/hooks/require-selfverify.sh")
+    assert "Reuse verdict" in hook  # the design-doc gate marker
+    assert "--diff-filter=A" in hook  # only NEWLY ADDED designs are gated
+
+
+def test_dev_design_ledger_names_reuse_verdict() -> None:
+    text = _read(".claude/skills/dev-design/SKILL.md")
+    assert "Reuse verdict:" in text  # §11 ledger ties Step 3 to the verdict
+
+
 def test_dev_post_work_has_dry_gate_step() -> None:
     text = _read(".claude/skills/dev-post-work/SKILL.md")
     assert "3 dry gate" in text  # the step list

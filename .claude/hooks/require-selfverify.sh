@@ -22,15 +22,40 @@ ROOT=$(git -C "$(printf '%s' "$INPUT" | jq -r '.cwd // "."')" rev-parse --show-t
 if printf '%s' "$CMD" | grep -qE 'git[[:space:]]+add|git[[:space:]]+commit[[:space:]]+-[A-Za-z]*a'; then
   DIRTY_PLANS=$( { git -C "$ROOT" diff --name-only; git -C "$ROOT" ls-files --others --exclude-standard; } 2>/dev/null \
         | grep -E '^docs/development/plans/.+\.md$' | grep -vE '\-(design|archive)\.md$' || true)
-  if [ -n "$DIRTY_PLANS" ]; then
+  # untracked (would-be-added) design docs also hide from the reuse-verdict gate below
+  DIRTY_DESIGNS=$(git -C "$ROOT" ls-files --others --exclude-standard 2>/dev/null \
+        | grep -E '^docs/development/plans/.+-design\.md$' || true)
+  if [ -n "$DIRTY_PLANS$DIRTY_DESIGNS" ]; then
     {
-      echo "BLOCKED — combined stage+commit hides plan docs from this gate."
-      echo "Stage (git add) and commit in SEPARATE Bash calls so the staged plan can be inspected. Dirty plans:"
+      echo "BLOCKED — combined stage+commit hides plan/design docs from this gate."
+      echo "Stage (git add) and commit in SEPARATE Bash calls so the staged docs can be inspected. Dirty docs:"
       echo "$DIRTY_PLANS"
+      echo "$DIRTY_DESIGNS"
     } >&2
     exit 2
   fi
 fi
+
+# Reuse-verdict gate (owner-authorized 2026-07-09, closes the unenforced dev-design reuse gate):
+# a NEWLY ADDED design doc must carry a literal 'Reuse verdict:' line (dev-design §3 —
+# extend existing X / compose X+Y / build new + the ladder rung). Modified older designs are
+# exempt (--diff-filter=A) so a later phase can touch a shared multi-phase design without
+# retrofitting the line.
+NEW_DESIGNS=$(git -C "$ROOT" diff --cached --name-only --diff-filter=A 2>/dev/null \
+        | grep -E '^docs/development/plans/.+-design\.md$' || true)
+while IFS= read -r f; do
+  [ -z "$f" ] && continue
+  git -C "$ROOT" show ":$f" 2>/dev/null | grep -q 'Reuse verdict:' || {
+    {
+      echo "BLOCKED — new design doc '$f' has no 'Reuse verdict:' line."
+      echo "dev-design §3 reuse gate: invoke the dry skill + docs/system/dry-registry.md, then state"
+      echo "'Reuse verdict: extend <X> / compose <X+Y> / build new (ladder rung — why)' in the design."
+    } >&2
+    exit 2
+  }
+done <<EOF
+$NEW_DESIGNS
+EOF
 
 # plan docs staged for THIS commit, excluding *-design.md (designs have no plan gate)
 # and *-archive.md (frozen reference docs — no Self-verify block to maintain)

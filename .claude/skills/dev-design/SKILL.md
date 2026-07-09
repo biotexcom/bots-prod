@@ -40,7 +40,9 @@ decision (rename / typo / obvious one-liner) — and state why you skipped.
      (`libs/` when 2+ projects use it; rule of three). **Reuse gate: invoke the `dry` skill
      (catalog cards + ladder) and open `docs/system/dry-registry.md` BEFORE proposing any new
      module/helper; the design's §2 states the reuse verdict — extend existing component X /
-     compose X+Y / build new (with the ladder rung that justified it).**
+     compose X+Y / build new (with the ladder rung that justified it).** The verdict is a
+     literal `Reuse verdict:` line in the design doc — `require-selfverify.sh` BLOCKS the
+     Design finish commit of a new design without it (owner-authorized 2026-07-09).
 2. Show the OWNER the research plan (the questions + how many agents); get confirmation
    BEFORE launching.
 3. Launch one agent per angle (parallel / background); each MUST cite sources. For a
@@ -169,7 +171,8 @@ every outcome / edge case covered · unproven assumptions. Fix inline.
   `- [ ]` left); `git add docs/development/ledger.md`. The finish commit is blocked until the ledger is
   complete (a hook enforces it — it records accountability, not truthfulness).
   Step 3's line MUST name the external-dependency checks done (which fact · which authoritative
-  source) + any spike run (file + result); a Step 3 that names neither is incomplete.
+  source) + any spike run (file + result) + the design's `Reuse verdict:` (extend / compose /
+  build new); a Step 3 that names none of these is incomplete.
 - Then create OR update the phase hand-off (invoke `dev-hand-off` — a seeded phase already has the
   file), set `NEXT: Plan`, add/update the backlog
   row, commit (pre-authorized — never ask), `/clear`.
