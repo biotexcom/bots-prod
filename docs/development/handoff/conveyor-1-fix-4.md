@@ -5,7 +5,7 @@
 **Plan:** — not written yet
 
 ## Checklist
-- [x] Design · commit `581d4631` · §4.5 amendment (owner-approved) — see the amendment commit in git log
+- [x] Design · commit `581d4631` · §4.5 amendment (owner-approved) `9cf06ffa`
 - [ ] Plan · commit `<hash>`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
