@@ -62,3 +62,5 @@ scripts
 
 # LAB-only self-optimization tooling (SELFOPT §15.8) — never ships in the prod image
 optimizer
+# Dev-time machinery (DRY mechanism etc.) — never ships in the prod image
+tooling
