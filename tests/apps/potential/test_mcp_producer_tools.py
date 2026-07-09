@@ -1122,6 +1122,31 @@ async def test_deliver_general_topic_writes_no_event(
     mocks.events.append.assert_not_awaited()
 
 
+async def test_deliver_sets_deliver_committed_signal(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.dispatcher.deliver.return_value = 333
+    ctx = _ctx(container)
+    await tools["deliver_to_topic"].run(
+        {"text_uz": "Savol?", "general": True, "lab_id": 1}, ctx
+    )
+    assert ctx.signals.deliver_committed is True
+
+
+async def test_deliver_signal_set_even_when_event_append_crashes(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # fix-4 §4.1 grill §5.9: delivered = truth even if the append crashes —
+    # the signal is set BEFORE the append, so the confirm still resolves ok.
+    mocks.fetcher.fetch_card.return_value = _active_card()
+    mocks.dispatcher.deliver.return_value = 333
+    mocks.events.append.side_effect = RuntimeError("db down")
+    ctx = _ctx(container)  # girl-bound (contact_id set by the harness)
+    with pytest.raises(RuntimeError):
+        await tools["deliver_to_topic"].run({"text_uz": "Savol?"}, ctx)
+    assert ctx.signals.deliver_committed is True
+
+
 async def test_deliver_requires_confirmed(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:

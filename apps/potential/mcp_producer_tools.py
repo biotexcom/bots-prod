@@ -6,8 +6,10 @@ Seatbelts live HERE, not in the brain: no-second-active-send (fold check),
 donor age on passport DOB (else anketa age), lab must be an active registry
 row. A refusal is a NORMAL text result the brain relays (`is_error` unset).
 Deps are resolved by opening a FRESH request sub-container (C15 / MCP1
-lesson) — never a captured closed container. `ToolSignals` is never touched:
-the ✅ toast is the brain's pre-composed [[TOAST: …]], flashed on press."""
+lesson) — never a captured closed container. `ToolSignals` carries only
+CODE-set facts: `deliver_committed` (set by `deliver_to_topic` strictly after
+a successful dispatch, fix-4 §4.1) and `photo_file_ids`; the ✅ toast stays the
+brain's pre-composed [[TOAST: …]], flashed on press."""
 
 from __future__ import annotations
 
@@ -972,6 +974,11 @@ async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolR
             text_uz=f"{name}:\n{text_uz}",
             files=files,
         )
+        # fix-4 §4.1: the delivery is COMMITTED the moment the Telegram call
+        # returns — record the code-set truth BEFORE the event append (an
+        # append crash must not turn a real delivery into a failure banner;
+        # same principle as brain_dialog_success_render_failed).
+        ctx.signals.deliver_committed = True
         if contact_id is not None:
             events = await req.get(EventWriter)
             await events.append(
@@ -1000,6 +1007,7 @@ async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolR
         lab_id=lab_id,
         send_id=send_id,
         topic_message_id=topic_message_id,
+        general=general,
     )
     return _text(ProducerMsg.delivered(topic_message_id))
 
