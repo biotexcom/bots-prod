@@ -13,6 +13,7 @@ from datetime import date
 import asyncpg
 import structlog
 
+from apps.potential.errors import PassportDobMissingError
 from apps.potential.repositories.passport_repo import (
     PassportDocType,
     PassportRepository,
@@ -48,6 +49,12 @@ class PassportApplyService:
         [Отчество]», date_of_birth=dob; run verify_mrz(mrz) when mrz is not
         None. Returns (passport_id, mrz_ok) — mrz_ok None when no/unknown-shape
         MRZ."""
+        if dob is None:
+            # fix-4 §4.9: fail fast — no dob-less row ever reaches the DB (the
+            # single choke point for every caller, incl. the reuse/re-read).
+            raise PassportDobMissingError(
+                f"passport save refused: dob missing (contact {contact_id})"
+            )
         name = " ".join(p for p in (surname, given_name, patronymic) if p)
         # F-B7 (live acceptance 2026-07-06): a re-read of the SAME document
         # (same girl, same №, no conflicting DOB) reuses the existing row —

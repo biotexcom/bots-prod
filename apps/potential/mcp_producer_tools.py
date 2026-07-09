@@ -30,6 +30,7 @@ from apps.potential.repositories.lab_partners_reader import LabPartnersReader
 from apps.potential.repositories.passport_repo import DOC_TYPES, PassportRepository
 from apps.potential.repositories.protocols import EventReader, EventWriter
 from apps.potential.services.identity_search import IdentitySearchService
+from apps.potential.errors import PassportDobMissingError
 from apps.potential.services.passport_service import PassportApplyService
 from apps.potential.services.program_age_block import compute_program_age_block
 from apps.potential.services.protocols import CardFetcher, ProgramTypeSetter
@@ -568,19 +569,32 @@ async def _run_link_by_passport(args: dict[str, Any], ctx: ToolContext) -> ToolR
                 telegram_file_id=ctx.file_id,
             )
         apply_service = await req.get(PassportApplyService)
-        passport_id, mrz_ok = await apply_service.apply(
-            contact_id=contact_id,
-            surname=surname,
-            given_name=given_name,
-            patronymic=str(args["patronymic"]) if args.get("patronymic") else None,
-            dob=dob,
-            passport_no=passport_no,
-            doc_type=doc_type,  # type: ignore[arg-type]  # validated above
-            mrz=str(args["mrz"]) if args.get("mrz") else None,
-            telegram_file_id=ctx.file_id,
-            file_row_id=file_row.id if file_row is not None else None,
-            created_by=ctx.telegram_id,
-        )
+        try:
+            passport_id, mrz_ok = await apply_service.apply(
+                contact_id=contact_id,
+                surname=surname,
+                given_name=given_name,
+                patronymic=str(args["patronymic"])
+                if args.get("patronymic")
+                else None,
+                dob=dob,
+                passport_no=passport_no,
+                doc_type=doc_type,  # type: ignore[arg-type]  # validated above
+                mrz=str(args["mrz"]) if args.get("mrz") else None,
+                telegram_file_id=ctx.file_id,
+                file_row_id=file_row.id if file_row is not None else None,
+                created_by=ctx.telegram_id,
+            )
+        except PassportDobMissingError:
+            # fix-4 §4.9: a dob-less read is refused at the service choke point;
+            # relay a re-shoot ask (a NORMAL result, not is_error).
+            return _refuse(
+                ctx,
+                "link_by_passport",
+                contact_id,
+                "dob missing",
+                reply=ProducerMsg.PASSPORT_DOB_UNREADABLE,
+            )
         if linked_id is not None:
             events = await req.get(EventWriter)
             await events.append(

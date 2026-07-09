@@ -33,6 +33,12 @@ class ProducerMsg:
     APPOINTMENT_DATE_ISO = "error: appointment_date must be ISO YYYY-MM-DD"
     STAGE_ALREADY_ACTIVE = "analyses stage already active"
     SEND_NO_PASSPORT = "no passport on file — ask for a passport photo"
+    # fix-4 §4.9: the reader could not see the DOB zone — the passport was NOT
+    # saved (a dob-less row would diverge the age gate from the card).
+    PASSPORT_DOB_UNREADABLE = (
+        "refused: the date of birth was not readable — the passport was NOT "
+        "saved; ask the manager for a clearer photo showing the DOB"
+    )
 
     @staticmethod
     def send_passport_stale(read_date: object) -> str:

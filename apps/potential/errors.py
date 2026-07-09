@@ -13,6 +13,7 @@ __all__ = [
     "FinalePreconditionsNotMet",
     "FinaleWriteError",
     "FinalizationError",
+    "PassportDobMissingError",
     "PotentialError",
     "ReassignTargetMissingError",
     "ReassignWriteError",
@@ -26,6 +27,16 @@ class PotentialError(BaseAppError):
 
 class EventNotFoundError(PotentialError):
     """CandidateEvent not found by id — lookup during flow finalization (S4+)."""
+
+
+class PassportDobMissingError(PotentialError):
+    """fix-4 §4.9: a passport read without a DOB is not saved — the send/
+    reschedule age gates key on `contact_passports.dob` while the card
+    keys on `contacts.date_of_birth`; a dob-less row lets them diverge
+    (AGE_STOP card + passing gate). Raised by `PassportApplyService.apply`
+    (the single choke point — covers every future caller, incl. the
+    reuse/re-read path: an unreadable read must not refresh freshness);
+    `link_by_passport` translates it to a brain refusal (re-shoot)."""
 
 
 class FinalizationError(InfraError):

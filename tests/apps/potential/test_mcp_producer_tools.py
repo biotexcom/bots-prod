@@ -12,6 +12,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
 
+from apps.potential.errors import PassportDobMissingError
+from apps.potential.mcp_producer_messages import ProducerMsg
 from apps.potential.models.enums import EventType, TrackBStageKind
 from apps.potential.repositories.lab_partners_reader import LabPartnersReader, LabRow
 from apps.potential.repositories.passport_repo import (
@@ -786,6 +788,18 @@ async def test_link_by_passport_bad_dob_refuses(
     assert out.get("is_error")
     assert "dob" in out["content"][0]["text"]
     mocks.apply.apply.assert_not_awaited()
+
+
+async def test_link_refuses_when_service_raises_dob_missing(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.apply.apply.side_effect = PassportDobMissingError("dob missing")
+    out = await tools["link_by_passport"].run(
+        _link_args(), _ctx(container, file_id="tg-passport-1")
+    )
+    text = out["content"][0]["text"]
+    assert text == ProducerMsg.PASSPORT_DOB_UNREADABLE
+    assert "is_error" not in out  # a refusal is a NORMAL relayed result
 
 
 async def test_search_identity_bad_dob_refuses(

@@ -8,6 +8,7 @@ from datetime import date
 import asyncpg
 import pytest
 
+from apps.potential.errors import PassportDobMissingError
 from apps.potential.repositories.passport_repo import PassportRepository
 from apps.potential.services.passport_service import PassportApplyService
 from tests.conftest import create_test_contact_pg
@@ -84,7 +85,7 @@ async def test_apply_name_without_patronymic(pg_pool: asyncpg.Pool) -> None:
         surname="Каримова",
         given_name="Азиза",
         patronymic=None,
-        dob=None,
+        dob=date(2000, 1, 2),  # fix-4 §4.9: a dob-less apply now refuses
         passport_no="AB0007777",
         doc_type="booklet",
         mrz=None,
@@ -116,30 +117,55 @@ async def test_apply_mrz_unknown_shape_is_none(pg_pool: asyncpg.Pool) -> None:
     assert mrz_ok is None
 
 
-async def test_apply_dobless_reread_keeps_existing_dob(
-    pg_pool: asyncpg.Pool,
-) -> None:
-    # review [4]: an unreadable-DOB re-read must never wipe a verified DOB.
+async def test_apply_refuses_dob_none_new_passport(pg_pool: asyncpg.Pool) -> None:
+    # fix-4 §4.9 (owner: «нечитаемый паспорт не принимаем»): a dob-less row
+    # would let the age gate (contact_passports.dob) and the card
+    # (contacts.date_of_birth) diverge.
     cid = await make_contact_id(pg_pool)
     svc = _service(pg_pool)
-    await _apply(svc, cid, mrz=None)  # sets dob 2000-01-02
-    await svc.apply(
-        contact_id=cid,
-        surname="Каримова",
-        given_name="Азиза",
-        patronymic=None,
-        dob=None,  # the re-read could not see the DOB zone
-        passport_no="AB7654321",
-        doc_type="id_card",
-        mrz=None,
-        telegram_file_id="tgfile-9",
-        file_row_id=None,
-        created_by=900001,
+    with pytest.raises(PassportDobMissingError):
+        await svc.apply(
+            contact_id=cid,
+            surname="Каримова",
+            given_name="Азиза",
+            patronymic=None,
+            dob=None,
+            passport_no="AB9999999",
+            doc_type="id_card",
+            mrz=None,
+            telegram_file_id="tgfile-9",
+            file_row_id=None,
+            created_by=900001,
+        )
+    count = await pg_pool.fetchval(
+        "SELECT count(*) FROM call_bot.contact_passports WHERE contact_id = $1",
+        cid,
     )
-    dob = await pg_pool.fetchval(
-        "SELECT date_of_birth FROM call_bot.contacts WHERE id = $1", cid
-    )
-    assert dob == date(2000, 1, 2)
+    assert count == 0  # nothing persisted
+
+
+async def test_apply_refuses_dob_none_reread_of_known_passport(
+    pg_pool: asyncpg.Pool,
+) -> None:
+    # Deliberate (design §4.9): an unreadable read must not refresh
+    # passport freshness either — the re-read path refuses too.
+    cid = await make_contact_id(pg_pool)
+    svc = _service(pg_pool)
+    await _apply(svc, cid, mrz=None)  # seeds AB7654321 with a real dob
+    with pytest.raises(PassportDobMissingError):
+        await svc.apply(
+            contact_id=cid,
+            surname="Каримова",
+            given_name="Азиза",
+            patronymic=None,
+            dob=None,
+            passport_no="AB7654321",  # the SAME № — the reuse path
+            doc_type="id_card",
+            mrz=None,
+            telegram_file_id="tgfile-2",
+            file_row_id=None,
+            created_by=900001,
+        )
 
 
 async def test_insert_runs_on_the_transaction_connection() -> None:
@@ -163,7 +189,7 @@ async def test_insert_runs_on_the_transaction_connection() -> None:
         surname="KARIMOVA",
         given_name="AZIZA",
         patronymic=None,
-        dob=None,
+        dob=date(2000, 1, 2),  # fix-4 §4.9: a dob-less apply now refuses
         passport_no="AB1234567",
         doc_type="international",
         mrz=None,
