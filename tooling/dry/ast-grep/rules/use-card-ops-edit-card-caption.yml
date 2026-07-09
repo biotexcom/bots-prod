@@ -1,0 +1,15 @@
+id: use-card-ops-edit-card-caption
+language: python
+severity: error
+message: Правка caption мимо card_ops — используй card_ops.edit_card_caption / edit_card_caption_raw
+note: |
+  Новое место: apps/lab/features/board/card_ops.py::edit_card_caption(_raw)
+  (сам подавляет _EDIT_ERRORS и логирует lab_board_edit_failed).
+rule:
+  any:
+    - pattern: $SENDER.edit_message_caption($$$ARGS)
+    - pattern: edit_message_caption($$$ARGS)
+files:
+  - apps/lab/**
+ignores:
+  - apps/lab/features/board/card_ops.py

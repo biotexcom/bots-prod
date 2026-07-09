@@ -1,0 +1,8 @@
+id: use-card-ops-edit-card-caption
+valid:
+  - await edit_card_caption(sender, group_id=g, message_id=m)
+  - await edit_card_caption_raw(sender, g, m, caption, kb)
+invalid:
+  - await self._sender.edit_message_caption(chat_id=g, message_id=m, caption=c)
+  - await edit_message_caption(g, m, c)
+  - sender.edit_message_caption(g, m, c)

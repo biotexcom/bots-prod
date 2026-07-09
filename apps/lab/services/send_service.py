@@ -27,7 +27,11 @@ from redis.exceptions import RedisError
 from structlog.contextvars import bound_contextvars
 
 from apps.lab.config import LabConfig
-from apps.lab.features.board.card_ops import edit_card_caption, post_card_photo
+from apps.lab.features.board.card_ops import (
+    edit_card_caption,
+    edit_card_caption_raw,
+    post_card_photo,
+)
 from apps.lab.features.board.render import (
     PROGRAM_TOPIC_ICON,
     card_keyboard,
@@ -358,21 +362,15 @@ class SendService:
                 word,
                 format_day_month(send.created_at.date()),
             )
-            try:
-                await self._sender.edit_message_caption(
-                    cfg.group_id,
-                    send.board_message_id,
-                    body,
-                    reply_markup=None,
-                )
-            except (
-                TelegramBadRequest,
-                TelegramNotFound,
-                TelegramForbiddenError,
-            ) as exc:
-                # The DB transition already landed — a lost repaint is
-                # non-fatal (the base_caption CANCELLED branch self-heals).
-                logger.warning("lab_board_edit_failed", error=exc.message)
+            # Tombstone edit routes through card_ops (dry pilot rule) — the helper
+            # owns the _EDIT_ERRORS suppress+warn; kb=None strips the keyboard.
+            await edit_card_caption_raw(
+                self._sender,
+                cfg.group_id,
+                send.board_message_id,
+                body,
+                None,
+            )
         logger.info("lab_send_cancelled_completed", send_id=send_id, reason=reason)
 
     async def _edit_board_card(

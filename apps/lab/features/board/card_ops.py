@@ -116,13 +116,14 @@ async def edit_card_caption_raw(
     group_id: int,
     message_id: int,
     caption: str,
-    kb: InlineKeyboardMarkup,
+    kb: InlineKeyboardMarkup | None,
     *,
     log_event: str = "lab_board_edit_failed",
 ) -> None:
     """The low-level card-caption edit shared by the send-aware helper and the
     precomputed toggle path (which already holds caption+kb). Owns the
-    _EDIT_ERRORS suppress + warn so no caller re-implements it."""
+    _EDIT_ERRORS suppress + warn so no caller re-implements it.
+    kb=None strips the keyboard (the tombstone path)."""
     try:
         await sender.edit_message_caption(
             group_id,
