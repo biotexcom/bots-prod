@@ -1,12 +1,13 @@
 # Hand-off — conveyor-1-fix-4
 
 **Backlog row:** `docs/development/backlog.md` → medtrack → "Конвейер-1-fix-4".
-**Design:** `docs/development/plans/2026-07-09-conveyor-1-fix-4-design.md` (READ FIRST — the full spec).
-**Plan:** — not written yet
+**Design:** `docs/development/plans/2026-07-09-conveyor-1-fix-4-design.md` (the WHY/WHAT spec).
+**Plan:** `docs/development/plans/2026-07-09-conveyor-1-fix-4-plan.md` (READ FIRST at Execute — the
+zero-context task list; it embeds every design decision).
 
 ## Checklist
 - [x] Design · commit `581d4631` · §4.5 amendment (owner-approved) `9cf06ffa`
-- [ ] Plan · commit `<hash>`
+- [x] Plan · commit `1b52329a`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
@@ -25,109 +26,90 @@ Prod is pre-big-bang — NO deploy from this phase.
   step was probe-refuted as a false fix)**;
   #6 block «В обзвон» on AGE_STOP + drift-lock worth more than the fix;
   #9 strict "unreadable passport is not accepted"; #10 exact popup wordings.
-- Design forks (design §2, closed with owner's «close the phase entirely»
-  mandate): #1 = DB arm (LAB_MESSAGE `direction=="manager"`) + NEW
-  `ToolSignals.deliver_committed` code-set flag for the general (event-less)
-  deliver — NOT a seatbelt exemption keyed off model output; #7 =
-  renderer-side chain-chase (heals historical prod rows) — writers and the
-  fold `previous_event_id` contract untouched; #9 = raise in
-  `PassportApplyService.apply` (single choke point), tool translates to a
-  brain refusal.
-- #5а mechanism (E2E-probe-proven through the REAL `ClaudeVisionReader`):
-  root cause = headless Read-permission denial outside the brain cwd («Claude
-  requested permissions … but you haven't granted it yet» → denied-tool
-  retries burn the turns) + the JSON preamble (`_NEUTRAL_PROMPT`) existing
-  ONLY in the Gemini eye. Fix = `ClaudeProcessManager` passthrough
-  `add_dirs` (settings-derived: tempdir + Bot API work dir) + the preamble
-  extracted to a shared `libs/vision/` constant and prepended by BOTH eyes.
-  Probe C: `doc_type=passport, parse_ok=True`, `num_turns=2` — inside cap 3.
-- #5б mechanism (SPIKE-proven, SDK 0.2.95): streaming-input content blocks —
-  `image` (base64) for image/* + montage JPEG, `document` (base64 pdf) for
-  PDFs; `ClaudeProcessManager.send` gains optional `media:` kwarg, plain-string
-  behaviour byte-identical when absent; the shared preamble applies here too;
-  agentic-Read path KEPT as the oversized-file degradation (image > 3.5MB raw
-  / pdf > 30MB → disk-path prompt, healed by #5а).
+- Design forks (design §2): #1 = DB arm (LAB_MESSAGE `direction=="manager"`) +
+  NEW code-set `ToolSignals.deliver_committed` for the event-less general
+  deliver; #7 = renderer-side chain-chase over the FULL event list; #9 = raise
+  in `PassportApplyService.apply` (single choke point) → tool refusal.
+- #5а/#5б mechanisms: `add_dirs` passthrough (settings-derived) + shared
+  `libs/vision/prompt.py` preamble; `send(media=…)` streaming-input blocks
+  with the size-guard degradation (image 3.5 MB / pdf 30 MB) to the agentic
+  disk-path prompt.
+- Plan-stage pins (Clarify log — treat as decided): `MediaAttachment` lives in
+  `claude_process_manager.py` (no new libs module); Bot API work dir joins
+  `add_dirs` ONLY when `settings.lab.bot_api_base_url` is non-empty;
+  `on_transfer_screen` closure KEEPS its name (registration-order test) and
+  delegates to the extracted `handle_transfer_screen`; media prompt generator
+  is built FRESH per `query()` attempt (single-use).
 - Claude eye stays OFF `llm_usage` accounting (owner 2026-07-03) — unchanged.
 
 ## SCOPE of next step
-Plan the 10 items as TDD tasks (design §3 table, §4 details; Execute order
-5 → 1 → 6 → 7 → 8 → 9 → 2 → 3 → 4 → 10). Code files: `producer_outcome.py` ·
-`mcp_producer_tools.py` · `libs/llm/mcp/registry.py` · `producer_dialog.py` ·
-`libs/flows/brain_dialog.py` (comment) · `libs/providers/vision.py` ·
-`libs/llm/engine/claude_process_manager.py` · `libs/vision/claude_reader.py` ·
-`handlers/card.py` · `render/main_card.py` · callbacks module (new frozenset) ·
-`advisor_context.py` · `passport_service.py` · potential errors module ·
-`templates/main_card.py`. Brain files: `8-producer.md` · lab-operator
-`CLAUDE.md` (§4.2–4.4 wordings). Rules sync: `timezone.md` registry row
-(applied-sync exception, design §4.8).
+Execute the plan's 18 tasks IN ORDER (they already follow the design's
+5→1→6→7→8→9→2→3→4→10 item order): TDD per task, one commit per green task,
+snippets in the plan are copy-ready with the REAL test-harness signatures.
+Task 18 is the closing gate: full suite + `/lint` + the MANDATORY live
+broken-Gemini run (5в) + knowledge-sync of 4 system specs + this hand-off.
 
 ## READ-FIRST
-1. The design §4 — every item carries verified root cause + file:line + fix +
-   test; §5 grill mitigations are DESIGN REQUIREMENTS (full-list chain index,
-   behavioural drift-lock, size guard, tz-aware fixtures, direction filter).
-2. `others/spike_fix4_direct_image.py` + its inline results (gitignored) — the
-   exact working content-block shapes for #5б; copy the block JSON from there.
-3. `apps/potential/features/potential_pipeline/handlers/track_b/producer_dialog.py:384-501`
-   — the confirm/outcome wiring #1 hooks into (`outcome_box`, `outcome_ok`).
-4. `apps/potential/services/advisor_context.py` — `_DATE_KEYS` comment contract
-   + `_current_cycle` (the slice #7's index must NOT be built from).
-5. context7 sweep at Plan (standing gate): claude-agent-sdk streaming-input +
-   ClaudeAgentOptions; aiogram callback_answer for #6's handler test.
+1. The plan — top to bottom before Task 1 (Global constraints + Clarify log
+   carry the decisions the tasks assume).
+2. Design §4.5 + §5 for the vision items' root-cause background (probes A/B/C).
+3. `others/spike_fix4_direct_image.py` (gitignored) — the proven content-block
+   JSON; Task 5's snippet already embeds it.
+4. `tests/apps/potential/scenarios/test_producer_dialog_e2e.py:40-155` — the
+   E2E harness Task 10 extends (`_seed_lab`/`_seed_girl`/`_brain`).
 
 ## GOTCHAS
-- **#1:** the general deliver writes NO event (C26) — a DB-only fix false-fixes
-  half the bug; the direction filter is mandatory (lab-direction LAB_MESSAGE
-  rows arrive concurrently, not confirm-gated); set `deliver_committed` BEFORE
-  the event append (delivered = truth even if the append crashes); do NOT
-  reuse `delivered_message_id` (existing duplicate-reply-suppression consumer).
-- **#5:** single-message mode does NOT support attachments — streaming-input
-  generator is required; `document` block is spike-proven but NOT in CLI docs
-  → keep the disk-path degradation; suite never spawns a real CLI
-  (testing.md §25) — the real proof is the broken-Gemini live run
-  (`runs/2026-07-09_fix-2b-3/artifacts/run_dev_brokengem.sh` + raster form).
-  Do NOT raise `max_turns` (owner) — at cap 8 the denied model still never
-  read the file; `@filename` prompt embedding probe-REFUTED for out-of-cwd
-  files; `add_dirs` must come from settings, not hardcoded paths — a missed
-  dir re-creates the disease with green tests (grill §5.3a). Probe scripts:
-  `others/spike_fix4_direct_image.py` + `others/spike_fix4_agentic_turns.py`.
-- **#6:** `_blocking_popup` only runs for `_TRACK_ACTIONS` (card.py:161) — the
-  RETURN_TO_QUEUE arm (:384) needs its OWN AGE_STOP check; TRANSFER's guard
-  lives in a separate handler (:456, modal alert — pre-existing, out of scope).
-- **#7:** chain index from FULL `card.events`, not `_current_cycle` slice
-  (cross-cycle parents are legitimate); bounded walk (visited set, ≤10 hops).
-- **#8:** night-event test fixture MUST be tz-aware UTC (naive → astimezone
-  uses the machine tz → flaky off-UTC).
-- **#9:** the strict rule also refuses a dob-less RE-read of a known passport
-  (deliberate: an unreadable read must not refresh passport freshness).
-- **#10:** exact owner wordings in design §4.10 (note «не колется», not the
-  current «не колют»); grep qa-assistant manager skills for the old strings.
-- Parallel-session hazard (observations 2026-07-09): stage with explicit
-  pathspec; `git add` and `git commit` in SEPARATE Bash calls.
+- **All plan snippets use verified signatures** (`_service(events_after=…)`,
+  `_event(id_=…)`, `_link_args()`, `_fake_query`) — do not "fix" them back to
+  invented shapes.
+- **#1:** the general deliver writes NO event (C26); set `deliver_committed`
+  BEFORE the event append; do NOT reuse `delivered_message_id`; the module
+  docstring «ToolSignals is never touched» is STALE — Task 9 updates it.
+- **#5:** suite never spawns a real CLI (testing.md §25) — the real proof is
+  Task 18's live run (`others/acceptance/conveyor-1/runs/2026-07-09_fix-2b-3/
+  artifacts/run_dev_brokengem.sh`); do NOT touch `max_turns`; `document` block
+  is spike-proven but absent from CLI docs → the agentic degradation stays.
+- **#6:** `_blocking_popup` runs only for `_TRACK_ACTIONS` — the
+  RETURN_TO_QUEUE arm needs its OWN AGE_STOP check FIRST (plan Task 11);
+  TRANSFER's guard already exists in its handler; paint assert pins
+  `frozenset - keyboard == {PERIOD, ANALYSES}` (stale-keyboard pair).
+- **#7:** chain index from FULL `card.events`; bounded walk (visited set,
+  ≤10 hops); copy the payload (`dataclasses.replace`) — never mutate in place.
+- **#8:** the advisor test files are ALREADY tz-aware UTC — Step 4 is a grep
+  verification, not a rewrite.
+- **#9:** TWO existing tests conflict with the strict rule —
+  `test_apply_dobless_reread_keeps_existing_dob` (replaced) AND
+  `test_apply_name_without_patronymic` (gets a real dob).
+- **#16:** the lab-operator brain edit must keep the
+  `test_lab_operator_brain_drift.py` substring anchors (record-first + intent
+  fork) in their current order — insert, don't rewrite.
+- Parallel-session hazard: stage with explicit pathspec; `git add` and
+  `git commit` in SEPARATE Bash calls; re-check `git status` before commit.
 
 ## ⚠️ Owner — proposals
-- applied-sync (planned at Execute, design §4.8): `timezone.md` gains the
+- applied-sync (planned, lands at Execute Task 13): `timezone.md` gains the
   advisor-HISTORY row in the same change — per the registry's own sync clause.
-- process-observations this session: 2 appended (seed-language rule-conflict ·
-  pre-mortem-skill/design-grill mismatch) — retro fuel, no action needed now.
+- applied-sync (this session): backlog row description corrected — the
+  probe-refuted «поднять лимит СРАЗУ» seed phrase replaced with the
+  owner-approved amendment wording (permissions+preamble, cap stays 3).
+- process-observations this session: 1 appended (backlog-row decision text not
+  covered by the hand-off sync clause) — retro fuel, no action needed now.
 
 ## NOT DONE / residual
-- Design NOT reviewed by the owner item-by-item EXCEPT #5 — the owner
-  personally drove the #5 amendment (probes A/B/C, «не подымаем turns»,
-  «вноси и комить»); the other HOW-forks (§2) await his eyes at Plan review
-  or on demand.
-- No unit test can pin the brain behaviours (#2 «эта пятница», #3 not-УЗИ
-  label, #4 Latin transliteration) — verification is the next live acceptance
-  (O3 re-run · R2 re-run · trail retro-scan), listed per item in the design.
-- The «why 3 turns weren't enough» question is now CLOSED (permission-denial
-  retries — probes + official agent-loop doc + field reports), but the exact
-  Bot API work-dir path for `add_dirs` on prod-like setups is settings work
-  for Plan/Execute (`TG_BOT_API_DIR`/`LAB__BOT_API_WORK_DIR`, dev-setup.md) —
-  not pinned in the design.
-- Probe/spike scripts left in `others/` (gitignored, cited by design §4.5) —
-  not repo-tracked by design.
+- No code written this session — Plan only; every RED probe ran against live
+  code (evidence in the plan's RED-fixture section + `ledger.md`).
+- The design's HOW-forks (except #5) still await the owner's eyes on demand —
+  the plan implements them as designed (owner mandate: close the phase).
+- No unit test can pin the brain behaviours (#2/#3/#4) — verification is the
+  next live acceptance (O3 re-run · R2 re-run · trail retro-scan), wired into
+  plan Task 18 Step 4.
+- Task 18's live run needs the LAB dev bot + local Bot API container up — if
+  unavailable at Execute time, it is written NOT DONE there, never claimed.
+- Probe/spike scripts remain in `others/` (gitignored) — by design.
 
 ## NEXT
-Plan — invoke `dev-plan` → `docs/development/plans/2026-07-09-conveyor-1-fix-4-plan.md`.
+Execute — invoke `dev-execute` → work through
+`docs/development/plans/2026-07-09-conveyor-1-fix-4-plan.md` Tasks 1–18.
 
 ## OUT of scope
 WAITING_* stranded-button catch-all (pre-big-bang backlog block) · general-topic
