@@ -64,3 +64,38 @@ def test_dev_post_work_has_dry_gate_step() -> None:
     assert "EXCEPT step 5" not in text
     assert "Step 8 ledger line" not in text
     assert "0–8" not in text
+
+
+def test_dev_design_has_probe_step() -> None:
+    text = _read(".claude/skills/dev-design/SKILL.md")
+    assert "tooling.dry.probe.reuse_probe" in text
+    assert "## New components/concepts" in text
+
+
+def test_dev_plan_reads_symbol_shards_and_reruns_probe() -> None:
+    text = _read(".claude/skills/dev-plan/SKILL.md")
+    assert "dry-symbols" in text
+    assert "RE-RUN" in text and "probe" in text
+    assert "Catalog check (MANDATORY)" in text  # survived the edit
+
+
+def test_dev_execute_has_glossary_and_docstring_line() -> None:
+    text = _read(".claude/skills/dev-execute/SKILL.md")
+    assert "checked against" in text and "glossary" in text
+    assert "SAME commit" in text
+    assert "NEVER write the 3rd duplicate" in text  # survived
+
+
+def test_dev_post_work_has_delta_kpi_hatch_and_retirement() -> None:
+    text = _read(".claude/skills/dev-post-work/SKILL.md")
+    assert "delta read:" in text
+    assert "kpi record" in text
+    assert "hatch growth" in text.lower()
+    assert "FEATURES.md" in text
+    assert "## 3. Dry gate" in text and "9 close phase" in text  # survived
+
+
+def test_dev_system_spec_has_description_convention() -> None:
+    text = _read(".claude/skills/dev-system-spec/SKILL.md")
+    assert "FEATURES.md" in text
+    assert "description" in text

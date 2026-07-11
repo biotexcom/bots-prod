@@ -43,6 +43,14 @@ decision (rename / typo / obvious one-liner) — and state why you skipped.
      compose X+Y / build new (with the ladder rung that justified it).** The verdict is a
      literal `Reuse verdict:` line in the design doc — `require-selfverify.sh` BLOCKS the
      Design finish commit of a new design without it (owner-authorized 2026-07-09).
+     **Probe step (MANDATORY, dry-3):** write out the design's new components/concepts →
+     run `uv run python -m tooling.dry.probe.reuse_probe "<concepts>" [--area <folder> …]`
+     → paste the report under a `## New components/concepts` section in the design doc
+     (hook-gated: the section must exist and be non-empty; 'nothing found' output is a
+     valid report). The report's halves (similar symbols / similar features / duplicate
+     families) feed the Reuse verdict, which must cite ≥1 backticked catalog key (an index
+     symbol / a registry module / a card) OR the honest hatch
+     `build new (no catalog neighbour — <why>)` — the hook's R4 floor blocks anything less.
 2. Show the OWNER the research plan (the questions + how many agents); get confirmation
    BEFORE launching.
 3. Launch one agent per angle (parallel / background); each MUST cite sources. For a

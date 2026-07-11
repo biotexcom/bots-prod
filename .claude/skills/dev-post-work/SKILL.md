@@ -39,10 +39,19 @@ State which triggered and which did not — never skip silently.
 Run `tooling/dry/check.sh` (CWD-pinned wrapper): ast-grep scan (canary must hit) → ast-grep
 rule-tests (`--skip-snapshot-tests`) → jscpd harness self-test → jscpd gate vs
 `tooling/dry/baseline.json` (new-debt-only red; ratchet auto-shrink staged) → registry regen
-(staged like `uv.lock`) → SIZE ratchet (`--shrink` then `--check`) → do-or-drop sweep of backlog
-`### dry` rows older than 1 month (execute as a dedicated small change or DELETE with «not worth
-it»). Unmigrated-site hits → fix before phase end or a `### dry` row; cheap pure moves right here
-via `/prove-pure-move` (own commit).
+(staged like `uv.lock`) → SIZE ratchet (`--shrink` then `--check`) → symbols index regen +
+`--check` + W4 docstring ratchet (7a/7b) → cards freshness + feature index + KPI (7c–7e) →
+do-or-drop sweep of backlog `### dry` rows older than 1 month (execute as a dedicated small
+change or DELETE with «not worth it»). Unmigrated-site hits → fix before phase end or a `### dry`
+row; cheap pure moves right here via `/prove-pure-move` (own commit).
+Then, from the gate's output:
+- Read the symbol-index DELTA it printed; mark card candidates in the hand-off (ledger evidence:
+  `delta read: N new symbols, M card candidates`).
+- Record the probe cross-check — new jscpd radar pairs vs this phase's probe report — via
+  `uv run python -m tooling.dry.probe.kpi record hit|miss` (a miss also gets a
+  process-observations row).
+- Hatch growth (the ratchet's `hatches: N (was P, +d)` line with d > 0) → a line in the
+  hand-off's «⚠️ Owner — proposals» block.
 
 ## 4. `/test-quality` — BLOCKING
 hypothesis property tests + manual mutation analysis on the changed services. A failing example
@@ -81,6 +90,8 @@ task-by-task; this commits only what Post-work repaired.)
 - DELETE the finished phase's plan + its hand-off file + its backlog row. The DESIGN is deleted
   only when its LAST phase finishes (a design shared by several phases survives until all are
   done); `git log` is the archive — no files kept for completed work.
+- Feature retired this phase → DELETE its `docs/system/` spec (citation sweep applies) —
+  FEATURES.md drops the row on regen.
 - Orphan sweep (per `process.md`): any file in `docs/development/plans/` or `handoff/` with NO
   backlog row referencing it → DELETE (its phase finished). A design / plan still referenced by a
   pending row (incl. a multi-phase design) is NOT an orphan.

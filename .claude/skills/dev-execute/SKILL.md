@@ -31,6 +31,9 @@ Skip that skill's worktree / subagent / merge sub-steps — house rules.
   from feature commits), add the ast-grep rule + rule-test in the SAME commit (`tooling/dry/
   ast-grep/RULE_TEMPLATE.md`), and update/add the component's `dry`-skill card in that commit
   (autonomous per CLAUDE.md exception 3).
+- New public symbol → its name encodes the concept, checked against the `dry` skill's naming
+  glossary (record `name checked against glossary` in the ledger evidence) + a one-line EN
+  docstring in the SAME commit (the W4 ratchet reds the suite/gate otherwise).
 Write strict-typed / narrow-except / logged code AS YOU GO — per the plan's per-task shift-left
 spec; read the relevant domain skill for the file you touch (the plan's skill list says which:
 postgres / async / fastapi / structured-logging …). Unfamiliar library / API → `context7`

@@ -35,6 +35,9 @@ manager-facing half is the skill in `ai/` (see `dev-manager-skill`).
 6. **Write the footer** — `## Files` list + cross-links to sibling system specs.
 
 ## House structure
+The line directly after the H1 is the spec's ONE-LINE description —
+`docs/system/FEATURES.md` (generated feature index) extracts it; a spec without it is
+flagged in the index debt counter (`specs without a description`).
 ```
 # System — <feature>
 Technical twin of the `<proj>:<feature>` manager skill. Source of truth: apps/<proj>/ code.

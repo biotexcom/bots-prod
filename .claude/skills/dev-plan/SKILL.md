@@ -72,9 +72,13 @@ EXPLICITLY flagged, never a silent default. The §6 GROUND-TRUTH gate enforces t
   Under-verifying here (checking only the happy path) is the recurring defect the GROUND-TRUTH gate
   (§6) blocks. Defer a line to Execute ONLY if unverifiable at Plan, and flag it explicitly.
 - **Reuse our own code:** grep the repo (the concept / verb) before authoring — reuse > rewrite.
-- **Catalog check (MANDATORY):** read the `dry` skill cards + `docs/system/dry-registry.md`; the
-  plan carries a ledger line «каталог проверен: ближайшие X, Y; почему не переиспользованы» (or
-  «reused: X»). A plan without it fails the REUSE-CATALOG gate.
+- **Catalog check (MANDATORY):** read the `dry` skill cards + `docs/system/dry-registry.md` +
+  the `docs/system/dry-symbols/` shard(s) for the touched packages; the plan carries a ledger
+  line «каталог проверен: ближайшие X, Y; почему не переиспользованы» (or «reused: X»). A plan
+  without it fails the REUSE-CATALOG gate. RE-RUN the reuse probe
+  (`uv run python -m tooling.dry.probe.reuse_probe "<concepts>"`) if Plan introduces ANY
+  component/concept the design's probe report did not cover — the REUSE-CATALOG ledger line
+  cites the design's probe report (or the re-run).
 - **Relocation path-grep (MANDATORY when the phase moves / renames ANY file):** for EVERY file
   the phase moves, `grep -rn` its OLD path across the WHOLE repo — `tests/` AND source AND docs
   AND config (`.gitignore` / `.dockerignore` / Dockerfile). EVERY hit (incl. drift-locks reading
