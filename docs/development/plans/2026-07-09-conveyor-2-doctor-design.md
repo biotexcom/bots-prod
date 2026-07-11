@@ -87,9 +87,11 @@ Conceptual items agreed with the owner on 2026-07-09. Status: ✅ agreed → §4
 **Discussion order (owner 2026-07-09): the whole COMMUNICATION block — items 5, 11, 12, 13
 (manager ↔ doctor ↔ lab messaging, incl. главврач + медсестра roles) — is discussed LAST.**
 Numbers stay stable — they are how the owner and the doc refer to items.
-**REMAINING ROAD (for the continuing session):** the COMMUNICATION BLOCK IS DONE (№5/11/12/
-13/17/22 → §4.16–§4.19). Left: №24 (harvest labeling) → №21 (brain sweep — the very last) → then Grill (§5) → self-review (§6) → finalize
-§1/§2 → finish per `dev-design` §11 (ledger, hand-off, backlog, commit). Pending owner from
+**REMAINING ROAD (for the continuing session):** the COMMUNICATION BLOCK IS DONE
+(№5/№11/№12/№13/№17/№22 → §4.16–§4.19). Left: №24 (harvest labeling — PLAN agreed → §4.21;
+execution awaits the owner's «скачивай» / «размечай») → №21 (brain sweep — the very last) →
+then Grill (§5) → self-review (§6) → finalize §1/§2 → finish per `dev-design` §11 (ledger,
+hand-off, backlog, commit). Pending owner from
 §4.17 research: the digest board idea + response-deadline forms (neither adopted nor
 rejected).
 Every item: discuss with the owner → write ONLY on his «записывай» (see the header rule).
@@ -119,7 +121,7 @@ Every item: discuss with the owner → write ONLY on his «записывай» 
 | 21 | FINAL sweep of ALL brains (manager/lab/doctor + common rules): rewrite, improve, DEDUPE — the very last item | ⏳ (last of all) |
 | 22 | Program-change questions — the CORE is SETTLED in §4.14; here remains: GIRL-LESS asks (the girl may not be in the pipeline — the manager asks generally, attaching PHOTOS of her data; the owner will ask partners to photograph) + JOINT answering (nurse / doctor / главврач — one, two, or all three) | ✅ §4.18 |
 | 23 | Dialog-capture table: EVERY brain conversation (manager / lab / doctor; successful AND failed) stored in its own table, LINKED to `candidate_events` + the doctor/lab sides, plus metadata («почему был этот разговор») — full history reconstruction like from logs; the future basis for evaluating «поручить всё мозгу» | ✅ §4.20 |
-| 24 | Old-group corpus labeling: `others/harvest/` (2000 msgs, sender roles already tagged at collection) — label the ANSWERS of doctor-1 / главврач / nurse, extract immediate brain improvements + the `reason_code` starting dictionary (§4.11) + feed the future AI-verdict | ⏳ |
+| 24 | Old-group corpus labeling: `others/harvest/` (2000 msgs, sender roles already tagged at collection) — label the ANSWERS of doctor-1 / главврач / nurse, extract immediate brain improvements + the `reason_code` starting dictionary (§4.11) + feed the future AI-verdict | ⏳ plan ✅ §4.21; execution awaits the owner's go |
 
 ## 4. Detail
 
@@ -136,7 +138,7 @@ the lab side and dispatches it by program:
 - `surrogate`, `surrogate_donor` → **doctor 1** (doctor 1 is always first);
 - pure `donor` → **doctor 2**.
 «Dispatch» physically = a card on the doctor board + her personal topic with all files (form —
-items №7/№8). The manager presses nothing; the brain asks the lab nothing; there is NO toast
+§4.5/§4.6). The manager presses nothing; the brain asks the lab nothing; there is NO toast
 and NO ping — nobody pressed anything, the card refreshes passively. *Supersedes archive §13.1
 (owner 2026-06-24 had the manager-brain judge the send via a completeness-event MCP; owner
 2026-07-09: «мозг ничего не спрашивает лабораторию, тихо код отправляет»).*
@@ -206,7 +208,7 @@ the fix the dispatch completes.
 girl may not want it — that is why it is not automatic). He asks via ✍️ («а этой девушке можно
 в программу суррогатного материнства?») → the manager brain triggers an MCP that sends doctor 1
 the full analyses set + everything known from doctor 2's decision (why not suitable). The
-doctor-side look of that delivery — items №8/№13, discussed later.
+doctor-side look of that delivery — §4.6 (delivery composition) + §4.17 (messaging).
 
 **8. Doctor-2 outcome space:** «подходит» / «подходит + лечение» / «лечение» (cure-first) /
 «отказ». A doctor-2 reject closes ONLY the donor option — a girl whose surrogacy doctor-1
@@ -243,7 +245,7 @@ implemented in this phase.
   (`DOCTOR_2ND` = 3, `DOCTOR_1ST` = 4 of 10) — works automatically once the blue line exists,
   zero new code.
 - Stuck → **the manager sees it and writes to the doctor himself** via ✍️ (the messaging block
-  — end of the agenda, items 5/11/12/13). No automated reminders in either direction.
+  — §4.17). No automated reminders in either direction.
 
 ### 4.3. Verdict model, the doctor's plan-of-steps, card/list renders, ДИФ/Вылет gates (agreed 2026-07-09)
 
@@ -255,7 +257,7 @@ analyses).
 
 **B. Verdict kinds and what they do to the buttons.** Two GREEN kinds + reject; the kind is a
 STRUCTURED field the doctor brain records with the verdict (persisted in the `doctor_verdict`
-payload — item №15), so the gate reads it deterministically, never by re-parsing text:
+payload — §4.11), so the gate reads it deterministically, never by re-parsing text:
 - **«Подходит»** — incl. «подходит + лечение» and «подходит + анализы» (rare but supported):
   ДИФ/Вылет NOT red; the girl proceeds while finishing the light prescription.
 - **«Лечение» (cure-first)** — green too (NOT a reject: «чтобы попасть в программу —
@@ -264,7 +266,7 @@ payload — item №15), so the gate reads it deterministically, never by re-par
 
 **C. The plan-of-steps (brain normalization contract).** The doctor's free-text verdict is
 normalized by the doctor brain into an ORDERED sequence of steps, stored as structured lines in
-the `doctor_verdict` payload (item №15) and rendered everywhere from that one source. Each line
+the `doctor_verdict` payload (§4.11) and rendered everywhere from that one source. Each line
 is prefixed by its EXECUTION icon — the icon says WHICH manager flow will execute the step:
 - **🧪 = everything «go and bring a result»** — re-take, external doctor visit / consultation,
   ЭКГ, certificate — all executed via the ANALYSES flow («другое»/re-take), the external doctor
@@ -283,7 +285,7 @@ Each doctor is his own line; a green close carries ONE expandable = the REMAININ
 lines inside one `<blockquote expandable>`). Live rules: a step the manager STARTED leaves the
 plan hint — it is now represented by its own live track line (🤒 treatment line / 🧪 analyses
 line); a DONE step just disappears; a CHANGED treatment updates its line. (How a started flow is
-matched to its plan step — item №16.)
+matched to its plan step — §4.12.)
 ```
 🟢 🥼 28 мая
 <expandable>🧪 Пересдать мазок после лечения.</expandable>   ← 🤒 gone — treatment was started
@@ -321,7 +323,7 @@ always, live** (same source as D — the remaining plan):
 PRE-FILLED, he only adds timing — Конвейер-3 flow) → main `🟡 🤒 …`, hint holds only 🧪; (2)
 treatment done, re-take started → main `🟡 🧪 …`, hints empty, card shows `🟢 🥼` + `🟢 🤒` +
 `🟡 🧪`; (3) «собрано» → §4.1 code trigger re-dispatches to the doctor → `🔵 🥼 15 июля ждём
-заключение` (a new round — item №16); (4) «подходит» → ДИФ/Вылет open.
+заключение` (a new round — §4.12); (4) «подходит» → ДИФ/Вылет open.
 
 **G. ДИФ/Вылет gate matrix (code, deterministic; armed from the recorded verdict kind — B):**
 
@@ -396,7 +398,7 @@ personal topics exactly like the lab's. Everything is reused 100% — only topic
 
 **3. Language — Russian everywhere** (the lab group is Uzbek; the doctor groups are the
 opposite direction). Uzbek documents are delivered with Russian translation; the exact
-translation render standard — communication block (items №5/11/12/13), standardized for reuse.
+translation render standard — §4.17 A9 (full translation under the named message).
 
 **4. What doctor 2 receives (surrogate+donor girl):** NOT the full history — only the **donor
 slice of the collected set** + **doctor-1's conclusion** (подходит / подходит+лечение /
@@ -755,8 +757,8 @@ loads into the group, and everything is re-pinned.
   SOURCE is visible by which button carries the badge (no separate emoji per source needed);
 - the «Потенциальные» tab button: the TOTAL across all girls.
 Counter mechanics = the existing fold `compute_unseen_lab_msgs(events, section=…)` — already
-parameterized; doctor messages write their event with `section="doctor"` (event naming — item
-№15).
+parameterized; doctor messages write their event with `section="doctor"` (event naming —
+§4.11).
 
 **2. The inbox: tap the badge-carrying stage button → sub-card + unread ITEMS below.** The
 sub-card nav is `[◀ Назад]` only (no «Написать» button anywhere — §0 glossary). Each unread
@@ -1064,11 +1066,11 @@ kill-switch on `Surface.DOCTOR_OPERATOR`, a `SurfaceConfig` registry row + build
 
 | Block | Content |
 |---|---|
-| PLACE | the girl's topic — or the «Заключения» board (girl-less: who handles it → item №12) |
+| PLACE | the girl's topic — or the «Заключения» board (girl-less handling → §4.18/§4.19) |
 | ROLE | who wrote/tapped: name + registry role (doctor / nurse / главврач) + the REPEAT-GIRL flag (the nurse's verdict right, §4.5) |
 | HISTORY | THIS topic's chronology (rounds, verdicts, Q&A — old and new events in one timeline) — built by the existing `AdvisorContextBuilder` with the ready `HistoryScope.DOCTOR` filter (medical slice only, never manager internals) |
 | STATE | program · round no + kind · `chosen_kind` from the button (§4.7 hook) · the current plan as a CODE-NUMBERED list (for §4.12 step marks) · the collected panel · the gates line (`dif: blocked…` §4.11) · **deviation lines with file numbers** («ОАК от 8 июня: гемоглобин 90 ↓ — файл 3») · **the CODE-NUMBERED file list of the set** · today · the owning manager |
-| INPUT | the doctor's text / a button tap / a file (incoming-file routing — item №13) |
+| INPUT | the doctor's text / a button tap / a file (incoming-file routing — §4.17 B/D) |
 
 **Tools (the brain's hands):**
 - `record_response` — writes the verdict (code invariant: refuses without motivation +
@@ -1107,7 +1109,7 @@ ai/surfaces/doctor-operator/CLAUDE.md      -- thin role: who you are, three jobs
 reuse 1:1. NEW: the thin `CLAUDE.md`, one verdict-rules file, the surface builder, the
 `read_case_file` tool, the `deliver_to_topic` file_no extension.
 
-### 4.14. Program-change questions to the doctor (agreed 2026-07-11; the CORE — girl-less asks + joint answering stay in item №22)
+### 4.14. Program-change questions to the doctor (agreed 2026-07-11; the girl-less asks + joint answering — settled in §4.18)
 
 **1. When a doctor question is needed at all.** Before ANY doctor involvement (no verdict, no
 treatment) the manager changes the program freely — himself, with a confirm, age gates in code
@@ -1376,7 +1378,7 @@ one consolidated register of the CODE layer plus the four decisions that were st
 | Вылет, same pending-verdict state | `⚠️ Ждём заключение врача — вылет пока закрыт` |
 | Age stop (kept, fix-4) | `🔴 По паспорту ей {N} — программы доступны до 40.` |
 
-### 4.17. Cross-party messaging — ONE standard + lab file triage + smart buttons (items №5 + №13-lab, agreed 2026-07-11)
+### 4.17. Cross-party messaging — ONE standard + lab file triage + smart buttons (items №5 + №11 + №13, agreed 2026-07-11)
 
 **Research basis (3 web agents, 2026-07-11).** (1) Helpdesk/shared-inbox/bridge systems
 (Chatwoot, Zammad, Intercom, mautrix bridges, Telegram helpdesk bots) ALL converge on one
@@ -1441,7 +1443,7 @@ industry norm (6–10× cheaper than a full read; AWS case: −50% cost, +20% ac
 10. **Girl-less General topics** (lab «Анализы», doctor «Заключения»): same messaging rules;
     routing of answers = the asking manager (from history). A FILE in General can never be an
     analysis (no girl) — it is part of a message: with text → rides along; without → the brain
-    asks what to pass and to whom (smart buttons apply). Storage of girl-less threads — №17.
+    asks what to pass and to whom (smart buttons apply). Storage of girl-less threads — §4.19.
 
 **B. Lab file triage — the cheap glance (item №13, lab half; owner-approved through the drawn
 scenes 2026-07-11):**
@@ -1531,9 +1533,6 @@ scenes 2026-07-11):**
    ordinary message with an attachment; file as a swipe-reply to an open question = the
    answer — neither shows buttons.
 
-**№12/№17 + the №13 owner-UX-input leftovers (quick look, 📥/💬 button, live reading
-steps) remain open.**
-
 ### 4.18. Multi-party group dialog + assembled decisions + the repeat-entry ask (item №22, agreed 2026-07-11)
 
 **Research basis (web agent, 2026-07-11):** production group-chat agents (OpenClaw, Discord/
@@ -1604,7 +1603,7 @@ the same engine, usually single-writer):**
    conversation (`kind=repeat_entry` + the girl's name/data + photos + the answer with
    motivation and decider) — «сколько повторных спрашивали и что ответили» is one SQL query.
    If the girl later enters the pipeline, the stored name/data link lets the brain hint «по
-   ней уже спрашивали — ответ был „можно“». Physical storage of girl-less records — №17.
+   ней уже спрашивали — ответ был „можно“». Physical storage of girl-less records — §4.19.
 5. The final answer: replied onto the question message in General + the asking manager's
    §4.9 inbox (💬).
 
@@ -1615,7 +1614,10 @@ asks: «вы в воскресенье работаете?», repeat-entry asks 
 DM chat with the bot** — the SAME item mechanics as the card inbox (§4.9): the quoted
 question + the answer + blue `[Ответить] [Прочитано]`; the item disappears after either;
 seen is per-item. No card, no badge — the DM message IS the notification (his own question —
-he expects the answer).
+he expects the answer). **Deliberate exception to the no-pings principle (owner-approved
+2026-07-11):** girl-less items are the ONE case where the bot posts into the manager's DM —
+an answer continues a conversation HE started; an announcement (item 2) has no other home.
+Do not «fix» this back to pull-only.
 
 **2. Partner-initiated girl-less announcements** («с понедельника новые цены») — the
 existing lab-brain rule stays: the brain asks «всем менеджерам или кому-то одному?»; ALL →
@@ -1696,6 +1698,67 @@ a verdict on the card is one hop from its full conversation and back.
 keys (database.md §20); append-only (no bloat); ~100–300 dialogs/day → years on plain
 indexes; the later escape hatches (time partitioning, trigram search) attach WITHOUT
 changing the shape. Retention: forever.
+
+### 4.21. Harvest-corpus labeling — the №24 PLAN (agreed in chat 2026-07-11; EXECUTION NOT STARTED — awaits the owner's explicit «скачивай» / «размечай»)
+
+**Status.** The plan below is owner-agreed; nothing has been downloaded or labeled beyond the
+pre-existing sample. Do NOT start the download or the labeling without the owner's explicit
+command (a premature launch was already stopped once — «можешь ли?» is a question, not
+permission).
+
+**What already exists (verified 2026-07-11):**
+- `others/harvest/` (gitignored, PII — never in git): resumable Telethon script
+  (`harvest.py`; login session saved — no re-login expected), group «Первичка Узбекистан».
+- Sample: 2000 newest messages (2026-02-23…06-30) in
+  `data/messages.limit2000.backup.jsonl` + 1328 media in `data/files/` + `roles.json`
+  (managers · гинеколог=doctor-1 · главврач · медсестра · директор · переводчик · owner).
+- `data/med_threads.jsonl` — 319 medic-authored messages with reply-thread context, built by
+  script (the labeling input).
+- FULL history download = run `harvest.py messages --group "Первичка Узбекистан"` with NO
+  --limit (resumable via cursor); move the sample file aside first (append-mode duplicates).
+- First raw stat (already telling): гинеколог 355 msgs · переводчик 175 · главврач 8 ·
+  медсестра 6 → the §4.18 three-way discussion is RARE in practice; the translator role is
+  exactly what the brain replaces.
+
+**Pipeline (owner-agreed, incl. model tiers for cost):**
+1. Download the FULL history (script, 0 tokens, background).
+2. Scripts (0 tokens): threads, stats, dedup, batches of ~50 messages.
+3. Bulk labeling by **Haiku 4.5** agents (cheapest; strict label schema per message:
+   category · verdict kind · reason theme · motivation present? · evidence referenced? ·
+   prescription executable? · closing re-take present?). Labels → files next to the corpus.
+4. Verification: **Sonnet 5** re-labels a random 10%; disagreements escalate to the main
+   session. (The RouteLLM/classify-then-extract cascade from the §4.17 research.)
+5. Synthesis by the main session → the deliverables below.
+
+**Deliverables (products 1–14, owner-extended):**
+1. `reason_code` starting dictionary with frequencies + verbatim wordings (→ §4.11).
+2. Bank of the doctor's REAL verdict/prescription phrasings (→ the №21 brain sweep).
+3. Report «reality vs design» per §4.x: confirmed / contradicted / designed-but-never-occurs
+   (candidates to CUT) / occurs-but-not-designed (candidates to ADD).
+4. Manager profiles: question quality, unanswered asks; fired-vs-current comparison (roles
+   file marks «Бывший менеджер 1/2 — уволен») → training material.
+5. The translator's 175 messages: what he actually did beyond translation (functions the
+   brain must absorb).
+6. Owner/director escalations: which situations reached them → error-topic/audit hints.
+7. Doctor answer-latency distribution → calibrate the 12 h sweep, «зависло» thresholds.
+8. Lost questions (never answered) + reminder frequency → validates the §4.17 open-status.
+9. How files REALLY arrive (packs vs singles, captions, junk share) → validates §4.17 B
+   pre-build.
+10. Voice/video messages from the doctor — if ANY exist, the design has a hole (nothing
+    handles voice) — check explicitly.
+11. Misunderstanding cases (wrong girl, re-asks) → brain cleaning rules.
+12. Real repeat-entry precedents («она уже была — можно снова?») → validates §4.18 C.
+13. Group rhythm (messages by hour/day) → when the doctor is actually online.
+14. **Анкеты (owner 2026-07-11):** find every анкета posted in the group + collect ALL doctor
+    criticism of badly-filled анкеты → (а) list of анкета files with links; (б) checklist
+    «правильная анкета глазами врача»; (в) POSSIBLE DESIGN GAP found by this item: §4.6
+    delivery does NOT send the girl's анкета to the doctor topic, while in the old group he
+    judges by it (age, вес ребёнка, кесарево) — verify how анкета data participates in real
+    verdicts and propose the §4.6 fix to the owner afterwards.
+
+**Billing note:** labeling runs on the Claude Code subscription (NOT the bot's $200/mo
+Agent-SDK pool); Haiku 4.5 ($1/$5 per MTok) ≈ 3× cheaper than Sonnet 5, 10× cheaper than the
+main-session model.
 
 ## 5. Grill results
 
