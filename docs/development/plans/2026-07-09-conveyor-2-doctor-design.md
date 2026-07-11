@@ -1437,6 +1437,14 @@ industry norm (6–10× cheaper than a full read; AWS case: −50% cost, +20% ac
      message ABOUT the анкета carries `about_event_id` → «покажи переписку по анкете этой
      девушки» is ONE indexed query. The corpus shows this thread is heavy and hot (30
      anketa_related messages, doctor's recurring rants: 699321, 716760, 721601–721710).
+   - **`topic` theme tag on every stored message (owner 2026-07-11):** when the brain
+     records a message envelope it ALSO sets an optional `topic` from a CLOSED code list —
+     `anketa | verdict | program | repeat_entry | treatment | money | org` (new theme = new
+     registry member, same discipline as the §4.17-C action registry). This covers free-form
+     talk that presses no buttons and anchors no file (врач↔медсестра обсуждают анкету
+     словами) — «покажи все обсуждения анкет за месяц» stays ONE query even for chatter.
+     The tag is the brain's judgment call — unsure → NULL, never a guess forced into a wrong
+     theme; typed events/anchors (about_event_id, event types) remain the precise hooks.
    - exact tables/columns — Plan stage; the shape (registry + envelope + deliveries map) is
      FIXED here.
 6. **Album replies:** technically a reply lands on ONE file of a media group; the code
