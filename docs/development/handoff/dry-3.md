@@ -52,8 +52,9 @@ via skill-creator, canaries + one-time mutation-proofs per §4.10, `build_regist
 4. `.claude/hooks/require-selfverify.sh` lines 39–58 — the loop §4.6 replaces.
 
 ## GOTCHAS
-- **Plan MUST NOT start before the owner's Design approval + the TWO sign-offs** (hook diff
-  §4.6 · six skill edits §4.8) — delivered for decision at Design close, PENDING.
+- **Owner approval RECEIVED 2026-07-11** («закомить и разрешаю правки»): design approved,
+  hook diff (§4.6) SIGNED, six skill edits (§4.8) AUTHORIZED — Plan is UNBLOCKED. The skill
+  edits still ship ONLY at Execute via skill-creator + `/harden-skill` at phase end.
 - Spike scripts live in `others/dry3-spikes/` (gitignored) — reusable as the Execute
   starting point for engine.py/build_symbols.py; spike numbers in design §2.1 are from repo
   state `c5797156`.
@@ -67,25 +68,22 @@ via skill-creator, canaries + one-time mutation-proofs per §4.10, `build_regist
   drift-lock (§4.4).
 - kpi.json is written by probe runs at Design time — the change rides the design commit
   (accepted, grill #5).
-- Uncommitted FOREIGN state in the tree: `docs/development/process-observations.md`
-  (retro run #2 bookkeeping + this session's 1 appended row) and untracked
-  `docs/development/retro-reports/2026-07-11.md` — left uncommitted deliberately (not this
-  cycle's work; retro proposals PENDING owner). Do not sweep into phase commits.
+- Retro run #2 state (`process-observations.md` bookkeeping + `retro-reports/2026-07-11.md`)
+  COMMITTED separately on the owner's «закомить» 2026-07-11; the 13 retro PROPOSALS stay
+  PENDING the owner's review — committing recorded them, it did not apply them.
 - verb grouping in shards: verb = first token of the function/method NAME, not the
   class-qualified qualname (§4.1).
 
 ## NOT DONE / residual (mandatory)
-- Owner approval of the design + sign-off on the hook diff (§4.6) + "yes" on the six skill
-  edits (§4.8) — PENDING; requested at Design close. Plan is BLOCKED on it.
 - No code written, no canaries exist yet — Execute deliverables by design.
 - The exact final symbol count under the signed scope (~1250–1430) is regenerated at
   Execute (the spike classifier approximates the engine's griffe-based one).
 - process-observations: 1 row appended this session (pre-mortem genre mismatch at Design)
-  — in the working tree, uncommitted (rides with the retro-state resolution, see GOTCHAS).
+  — committed with the retro bookkeeping on the owner's «закомить» (2026-07-11).
 
 ## NEXT
-Plan — invoke `dev-plan` → `docs/development/plans/<date>-dry-3.md`. ONLY after the owner
-approves the Design (incl. the two sign-offs).
+Plan — invoke `dev-plan` → `docs/development/plans/<date>-dry-3.md`. (Owner approval +
+both sign-offs received 2026-07-11 — unblocked.)
 
 ## OUT of scope
 Seed §6 / design §7: no cycle re-gating, no semantic search first step, no auto-extraction,
