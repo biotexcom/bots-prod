@@ -1,40 +1,66 @@
 """Parser for the `dry` skill's component cards.
 
 A card is a ``### <dotted.module.path>`` heading followed by a backtick-quoted
-repo-relative path line. Cards live in ``.claude/skills/dry/SKILL.md`` and any
-``cards-*.md`` beside it. The registry generator unions card keys into its row
-set; drift-lock 1 asserts every card cites a real, matching module.
+repo-relative path line, optionally followed (directly) by a
+``**Card scope:** paths `a.py`, `b.py` · verified `<short-sha>``` line — the
+freshness back wall (dry-3 §4.5). Cards live in ``.claude/skills/dry/SKILL.md``
+and any ``cards-*.md`` beside it. The registry generator unions card keys into
+its row set; drift-lock 1 asserts every card cites a real, matching module.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 _HEADING_RE = re.compile(r"^### (?P<key>[a-z_][a-z0-9_.]+)\s*(?:<!--.*-->)?\s*$")
 _PATH_RE = re.compile(r"^`(?P<path>[^`]+)`")
+_SCOPE_RE = re.compile(
+    r"^\*\*Card scope:\*\* paths (?P<paths>.+?) · verified `(?P<sha>[^`]+)`\s*$"
+)
+_BACKTICKED_RE = re.compile(r"`([^`]+)`")
 
 
 @dataclass(frozen=True, slots=True)
 class Card:
-    """One catalog card: dotted component key + its repo-relative path."""
+    """One catalog card: dotted component key + its repo-relative path.
+
+    ``scope_paths``/``verified_sha`` come from the optional Card-scope line;
+    their defaults keep every pre-dry-3 caller and card ("unstamped") green.
+    """
 
     key: str
     path: str
+    scope_paths: tuple[str, ...] = ()
+    verified_sha: str | None = None
 
 
 def _parse_file(text: str) -> list[Card]:
     cards: list[Card] = []
     pending_key: str | None = None
+    scope_target: int | None = None  # index of the card a scope line may stamp
     for line in text.splitlines():
         heading = _HEADING_RE.match(line)
         if heading is not None:
             pending_key = heading.group("key")
+            scope_target = None
             continue
-        if pending_key is None or not line.strip():
+        stripped = line.strip()
+        if scope_target is not None:  # the line directly after a path line
+            scope = _SCOPE_RE.match(stripped)
+            if scope is not None:
+                cards[scope_target] = replace(
+                    cards[scope_target],
+                    scope_paths=tuple(_BACKTICKED_RE.findall(scope.group("paths"))),
+                    verified_sha=scope.group("sha"),
+                )
+            scope_target = None
             continue
-        path_match = _PATH_RE.match(line.strip())
+        if pending_key is None or not stripped:
+            continue
+        path_match = _PATH_RE.match(stripped)
         if path_match is not None:
             cards.append(Card(key=pending_key, path=path_match.group("path")))
+            scope_target = len(cards) - 1
         pending_key = None
     return cards
 

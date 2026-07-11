@@ -1,0 +1,96 @@
+"""Card scope parsing + the freshness back wall (dry-3 row 6)."""
+
+import subprocess
+from pathlib import Path
+
+from tooling.dry.cards_freshness import check_freshness
+from tooling.dry.registry.cards import parse_cards
+
+_CARD_WITH_SCOPE = """\
+### libs.demo.x
+`libs/demo/x.py`
+**Card scope:** paths `a.py`, `b.py` · verified `abc1234`
+- **Use when:** testing.
+"""
+
+_CARD_LEGACY = """\
+### libs.demo.y
+`libs/demo/y.py`
+- **Use when:** testing legacy shape.
+"""
+
+
+def _skill_dir(tmp_path: Path, body: str) -> Path:
+    skill = tmp_path / "skill"
+    skill.mkdir()
+    (skill / "SKILL.md").write_text(body)
+    return skill
+
+
+def test_scope_line_roundtrips(tmp_path: Path) -> None:
+    cards = parse_cards(_skill_dir(tmp_path, _CARD_WITH_SCOPE))
+    assert len(cards) == 1
+    assert cards[0].scope_paths == ("a.py", "b.py")
+    assert cards[0].verified_sha == "abc1234"
+
+
+def test_legacy_card_defaults_unstamped(tmp_path: Path) -> None:
+    cards = parse_cards(_skill_dir(tmp_path, _CARD_LEGACY))
+    assert len(cards) == 1
+    assert cards[0].scope_paths == ()
+    assert cards[0].verified_sha is None
+
+
+# ── freshness against a throwaway git repo ────────────────────────────────────
+
+
+def _git(repo: Path, *args: str) -> str:
+    proc = subprocess.run(
+        ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True
+    )
+    return proc.stdout.strip()
+
+
+def _make_repo(tmp_path: Path) -> tuple[Path, str]:
+    """Repo with one committed libs/demo/x.py; returns (repo, its short sha)."""
+    repo = tmp_path / "repo"
+    (repo / "libs/demo").mkdir(parents=True)
+    _git(repo, "init", "-q")
+    _git(repo, "config", "user.email", "t@t")
+    _git(repo, "config", "user.name", "t")
+    (repo / "libs/demo/x.py").write_text("X = 1\n")
+    _git(repo, "add", "libs/demo/x.py")
+    _git(repo, "commit", "-q", "-m", "seed")
+    return repo, _git(repo, "rev-parse", "--short", "HEAD")
+
+
+def _card(sha: str | None) -> str:
+    scope = (
+        f"**Card scope:** paths `libs/demo/x.py` · verified `{sha}`\n" if sha else ""
+    )
+    return f"### libs.demo.x\n`libs/demo/x.py`\n{scope}- **Use when:** testing.\n"
+
+
+def test_untouched_paths_stay_fresh(tmp_path: Path) -> None:
+    repo, sha = _make_repo(tmp_path)
+    skill = _skill_dir(tmp_path, _card(sha))
+    report = check_freshness(repo, skill)
+    assert [c.key for c in report.fresh] == ["libs.demo.x"]
+    assert not report.stale and not report.unstamped
+
+
+def test_changed_paths_flag_stale(tmp_path: Path) -> None:
+    repo, sha = _make_repo(tmp_path)
+    (repo / "libs/demo/x.py").write_text("X = 2\n")
+    _git(repo, "add", "libs/demo/x.py")
+    _git(repo, "commit", "-q", "-m", "change x")
+    report = check_freshness(repo, _skill_dir(tmp_path, _card(sha)))
+    assert [c.key for c in report.stale] == ["libs.demo.x"]
+    assert not report.fresh and not report.unstamped
+
+
+def test_missing_scope_line_reports_unstamped(tmp_path: Path) -> None:
+    repo, _ = _make_repo(tmp_path)
+    report = check_freshness(repo, _skill_dir(tmp_path, _card(None)))
+    assert [c.key for c in report.unstamped] == ["libs.demo.x"]
+    assert not report.fresh and not report.stale
