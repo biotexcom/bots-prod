@@ -87,12 +87,12 @@ Conceptual items agreed with the owner on 2026-07-09. Status: ✅ agreed → §4
 **Discussion order (owner 2026-07-09): the whole COMMUNICATION block — items 5, 11, 12, 13
 (manager ↔ doctor ↔ lab messaging, incl. главврач + медсестра roles) — is discussed LAST.**
 Numbers stay stable — they are how the owner and the doc refer to items.
-**REMAINING ROAD (for the continuing session):** №12 → №17 → the №13 owner-UX-input
-leftovers (quick look, 📥/💬 button, live reading steps) → finals №21 → №23 → №24 → then
-Grill (§5) → self-review (§6) → finalize §1/§2 → finish per `dev-design` §11 (ledger,
-hand-off, backlog, commit). Done since: №20 → §4.16 · №5 + the unified messaging standard +
-№13-file-routing → §4.17 · №11 → §4.17 D · №22 → §4.18. Pending owner from §4.17 research:
-the digest board idea + response-deadline forms (neither adopted nor rejected).
+**REMAINING ROAD (for the continuing session):** the COMMUNICATION BLOCK IS DONE (№5/11/12/
+13/17/22 → §4.16–§4.19). Left: finals №21 (brain sweep — the very last) → №23 (dialog-
+capture table) → №24 (harvest labeling) → then Grill (§5) → self-review (§6) → finalize
+§1/§2 → finish per `dev-design` §11 (ledger, hand-off, backlog, commit). Pending owner from
+§4.17 research: the digest board idea + response-deadline forms (neither adopted nor
+rejected).
 Every item: discuss with the owner → write ONLY on his «записывай» (see the header rule).
 
 | № | Item | Status |
@@ -108,12 +108,12 @@ Every item: discuss with the owner → write ONLY on his «записывай» 
 | 9 | Verdict flow: kind buttons on the topic card, interrogation ladder, executability rule, pins + cleanup | ✅ §4.7 |
 | 10 | Rounds: per-girl topic, primary/secondary cards, reply chain, pins, closing-🧪 rule | ✅ §4.8 |
 | 11 | Manager question inside the doctor topic (named, reply-routed) | ✅ §4.17 D |
-| 12 | ❓ Общие вопросы (girl-less) — storage, routing, read status; built once for doctor AND lab | ⏳ (last block) |
-| 13 | Intent-router / owner UX input 2026-07-08 (quick look, 📥/💬 button, live reading steps) | ⏳ file routing ✅ §4.17 B/C/D (lab glance + smart buttons + doctor fallback); the 2026-07-08 owner-UX-input items (quick look, 📥/💬 button, live reading steps) pending |
+| 12 | ❓ Общие вопросы (girl-less) — storage, routing, read status; built once for doctor AND lab | ✅ §4.19 |
+| 13 | Intent-router / owner UX input 2026-07-08 (quick look, 📥/💬 button, live reading steps) | ✅ §4.17 B/C/D |
 | 14 | Tables: groups + people + DUTIES split, nurses, cases+events+snapshot, no-migration growth | ✅ §4.10 |
 | 15 | Events: names+payloads, NO gate event (fold computes), legacy read-as-is (prod-verified), readers checklist | ✅ §4.11 |
 | 16 | Rounds mechanics: computed round_no + plan-step linkage (brain passes step NUMBER, code resolves ids) | ✅ §4.12 |
-| 17 | Girl-less message storage (outside `candidate_events`) | ⏳ |
+| 17 | Girl-less message storage (outside `candidate_events`) | ✅ §4.19 |
 | 18 | Doctor brain passport: 3 jobs, input blocks, tools incl. NEW `read_case_file`, file layout | ✅ §4.13 |
 | 19 | Manager brain additions: removals, HISTORY/STATE lines, step marks, seatbelts, inbox, the responsibility map | ✅ §4.15 |
 | 20 | Hard code layer: ДИФ+flight gates, verdict invariants, group whitelist, red-button toast texts | ✅ §4.16 |
@@ -1464,6 +1464,23 @@ scenes 2026-07-11):**
 6. Real lab non-analyses (owner): selfies, passport photos, referrals, external doctors'
    conclusions, screenshots. Receipts are NOT a lab reality — the firm pays the lab directly
    (receipts belong to the treatment/manager money path).
+7. **Pack = ONE glance, ONE question (owner 2026-07-11, closes the №13 UX-input).** The
+   Конвейер-1 burst-collector already groups an album; the glance runs ONCE per collected
+   pack — all images in one call + the girl's panel → a per-file verdict list (cheaper than
+   per-file calls, and the pack context catches «file 4 is page 2 of the same form»). Then:
+   analyses proceed straight to the full pipeline (each with its own ladder reply, unchanged);
+   ALL unclear/non-analysis files of the pack are gathered into ONE bot question — never a
+   question per file.
+8. **Pointing at files in that question:** the bot replies onto the FIRST unclear file (its
+   thumbnail rides in the quote) and names each one inside the text: documents by FILENAME
+   («Karimova_napravlenie.pdf»), photos by the glance's short «what I saw» + album position
+   («4-й файл — селфи»). The person answers by button or in words per description; code keeps
+   the exact message↔file mapping underneath.
+9. **Caption beats the file (owner 2026-07-11):** a file arriving WITH a caption is routed by
+   the caption's words — «передай менеджеру, это её старые результаты» makes it a MESSAGE
+   even if the file looks like an analysis. The glance triages only bare files.
+10. **Background deep reading with the live ladder** («👀 читаю → 🧾 сверяю → ✅», topic never
+    locked) — reused from Конвейер-1 AS IS, nothing new to build.
 
 **C. Smart buttons — the framework (owner-approved 2026-07-11):**
 1. **Actions from a CLOSED code registry only** (forward_to_manager · forward_to_doctor ·
@@ -1591,6 +1608,32 @@ the same engine, usually single-writer):**
    ней уже спрашивали — ответ был „можно“». Physical storage of girl-less records — №17.
 5. The final answer: replied onto the question message in General + the asking manager's
    §4.9 inbox (💬).
+
+### 4.19. Girl-less conversations — delivery to the manager + storage (items №12 + №17, agreed 2026-07-11)
+
+**1. The manager side (№12).** An answer to a manager's girl-less question (General-topic
+asks: «вы в воскресенье работаете?», repeat-entry asks §4.18 C) arrives as an item **in his
+DM chat with the bot** — the SAME item mechanics as the card inbox (§4.9): the quoted
+question + the answer + blue `[Ответить] [Прочитано]`; the item disappears after either;
+seen is per-item. No card, no badge — the DM message IS the notification (his own question —
+he expects the answer).
+
+**2. Partner-initiated girl-less announcements** («с понедельника новые цены») — the
+existing lab-brain rule stays: the brain asks «всем менеджерам или кому-то одному?»; ALL →
+every manager gets the DM item; one → that manager. Doctor General works identically (built
+once for both groups — the №12 mandate).
+
+**3. Storage (№17) — the «common shelf».** Girl-less conversations get their own store
+OUTSIDE `candidate_events` (its `contact_id` is NOT NULL by design — never weakened): the
+same §4.17 message envelope (sender/recipient party, text_ru/uz, file_ids, reply/about refs)
++ the §4.17 conversation-registry row with `contact_id NULL` + the conversation `kind`
+(`general_question` / `repeat_entry` / `announcement`) and open/answered status. This CLOSES
+the deliberate Конвейер-1 hole (C26: girl-less General messages were deliver-only, no DB
+home). «Покажи все общие вопросы лаборатории за месяц» = one SQL query. Exact table DDL —
+Plan stage; the shape is fixed here.
+
+**4. Repeat-entry linkage (confirms §4.18 C-4):** the stored girl name/data on the shelf lets
+the brain hint a prior «можно/нельзя» when the girl later enters the pipeline.
 
 ## 5. Grill results
 
