@@ -1,7 +1,7 @@
-# DRY-реестр — generated
+# DRY registry — generated
 <!-- DO NOT EDIT BY HAND — regenerated each Post-work by tooling/dry/registry/build_registry.py -->
 
-| component | path | описание | consumers | projects | level |
+| component | path | description | consumers | projects | level |
 |---|---|---|---|---|---|
 | `apps.call_bot.common.constants` | `apps/call_bot/common/constants.py` | (no docstring) | 1 | apps.call_bot | common |
 | `apps.lab.features.board.card_ops` | `apps/lab/features/board/card_ops.py` | Shared lab-card post/edit helpers — the ONE place a checklist card is created | 4 | apps.lab | feature |
@@ -123,7 +123,7 @@
 | `libs.vision.reader` | `libs/vision/reader.py` | The VisionReader port (hexagonal, 1a design §2.1/§4.1). | 4 | libs | libs |
 | `libs.vision.route` | `libs/vision/route.py` | Per-read vision routing (fix-2b §4.2) — a pure precedence table. | 1 | libs | libs |
 
-## Кандидаты лестницы
+## Ladder candidates
 
 ### ⬇️ demote
 - `libs.core.mrz`

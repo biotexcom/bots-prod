@@ -154,11 +154,11 @@ def _render(
     common_without_cards: tuple[str, ...],
 ) -> str:
     lines = [
-        "# DRY-реестр — generated",
+        "# DRY registry — generated",
         "<!-- DO NOT EDIT BY HAND — regenerated each Post-work by"
         " tooling/dry/registry/build_registry.py -->",
         "",
-        "| component | path | описание | consumers | projects | level |",
+        "| component | path | description | consumers | projects | level |",
         "|---|---|---|---|---|---|",
     ]
     for row in rows:
@@ -168,7 +168,7 @@ def _render(
             f"| `{row.key}` | `{row.path}` | {description} "
             f"| {row.consumers} | {projects} | {row.level} |"
         )
-    lines += ["", "## Кандидаты лестницы", "", "### ⬇️ demote"]
+    lines += ["", "## Ladder candidates", "", "### ⬇️ demote"]
     lines += [f"- `{m}`" for m in demote] or ["- (none)"]
     lines += ["", "### ⬆️ promote-to-common"]
     lines += [f"- `{m}`" for m in promote] or ["- (none)"]
