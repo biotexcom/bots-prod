@@ -1,0 +1,147 @@
+"""Generator for docs/system/FEATURES.md — the one-screen feature index.
+
+Row unit = spec FILE under docs/system/apps/** + docs/system/libs/** (m6);
+every field machine-derived: name from the H1, description from the first
+prose line after it (the dev-system-spec convention), date from git — an
+untracked spec renders "—", never the wall clock (C12). Description-less
+specs are counted as debt and flagged inline (grill #10: the counter flags,
+the convention fixes forward — ZERO hand-typed overrides). Regen-only,
+always exit 0 (lockfile behaviour, staged by check.sh step 7d).
+"""
+
+import argparse
+import subprocess
+import sys
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+_HEADER = (
+    "# FEATURES — generated, do not edit\n"
+    "<!-- regenerate: uv run python -m tooling.dry.features.build_feature_index -->"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class SpecRow:
+    """One feature-spec file, as one index row."""
+
+    project: str
+    name: str
+    rel_path: str
+    description: str | None
+    last_modified: str
+
+
+def _spec_date(repo_root: Path, spec: Path) -> str:
+    proc = subprocess.run(
+        [
+            "git", "-C", str(repo_root), "log", "-1", "--format=%as", "--",
+            spec.relative_to(repo_root).as_posix(),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    date = proc.stdout.strip()
+    return date if proc.returncode == 0 and date else "—"
+
+
+def _name_of(h1: str, spec: Path) -> str:
+    text = h1.removeprefix("# ").strip()
+    if not text:
+        return spec.stem
+    if "—" in text:
+        return text.split("—", 1)[1].strip()
+    return text
+
+
+def _description_of(lines: list[str], h1_index: int) -> str | None:
+    first = next(
+        (line.strip() for line in lines[h1_index + 1 :] if line.strip()), ""
+    )
+    if not first or first.startswith(("#", "|")):
+        return None
+    return first
+
+
+def _row_for(repo_root: Path, spec: Path) -> SpecRow:
+    rel = spec.relative_to(repo_root / "docs/system").as_posix()
+    parts = rel.split("/")
+    project = parts[1] if parts[0] == "apps" else "libs"
+    lines = spec.read_text().splitlines()
+    h1_index = next(
+        (i for i, line in enumerate(lines) if line.startswith("# ")), -1
+    )
+    h1 = lines[h1_index] if h1_index >= 0 else ""
+    return SpecRow(
+        project=project,
+        name=_name_of(h1, spec),
+        rel_path=rel,
+        description=_description_of(lines, h1_index) if h1_index >= 0 else None,
+        last_modified=_spec_date(repo_root, spec),
+    )
+
+
+def collect_specs(repo_root: Path) -> tuple[SpecRow, ...]:
+    """Every spec under docs/system/apps/** + docs/system/libs/**, sorted."""
+    rows: list[SpecRow] = []
+    for base in (repo_root / "docs/system/apps", repo_root / "docs/system/libs"):
+        if not base.is_dir():
+            continue
+        rows += [_row_for(repo_root, spec) for spec in sorted(base.rglob("*.md"))]
+    return tuple(sorted(rows, key=lambda r: (r.project, r.name, r.rel_path)))
+
+
+def render_index(rows: Sequence[SpecRow], sha: str) -> str:
+    """The full FEATURES.md text: header + counts + per-project pipe tables."""
+    debt = sum(1 for row in rows if row.description is None)
+    lines = [
+        _HEADER,
+        f"<!-- generated: {sha} -->",
+        f"features: {len(rows)} · specs without a description: {debt} ⚠️",
+    ]
+    for project in sorted({row.project for row in rows}):
+        lines += [
+            "",
+            f"## {project}",
+            "",
+            "| feature | description | last modified |",
+            "|---|---|---|",
+        ]
+        for row in rows:
+            if row.project != project:
+                continue
+            description = row.description or "⚠️ no description"
+            lines.append(
+                f"| [{row.name}]({row.rel_path}) | {description}"
+                f" | {row.last_modified} |"
+            )
+    return "\n".join(lines) + "\n"
+
+
+def _short_sha(repo_root: Path) -> str:
+    proc = subprocess.run(
+        ["git", "-C", str(repo_root), "rev-parse", "--short", "HEAD"],
+        capture_output=True,
+        text=True,
+    )
+    sha = proc.stdout.strip()
+    return sha if proc.returncode == 0 and sha else "0000000"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=_REPO_ROOT)
+    args = parser.parse_args(argv)
+    repo_root: Path = args.root
+    rows = collect_specs(repo_root)
+    out = repo_root / "docs/system/FEATURES.md"
+    out.write_text(render_index(rows, _short_sha(repo_root)))
+    debt = sum(1 for row in rows if row.description is None)
+    print(f"feature index: {len(rows)} rows · {debt} without a description")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
