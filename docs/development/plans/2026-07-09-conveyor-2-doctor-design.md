@@ -88,11 +88,11 @@ Conceptual items agreed with the owner on 2026-07-09. Status: ✅ agreed → §4
 (manager ↔ doctor ↔ lab messaging, incl. главврач + медсестра roles) — is discussed LAST.**
 Numbers stay stable — they are how the owner and the doc refer to items.
 **REMAINING ROAD (for the continuing session):** the COMMUNICATION BLOCK IS DONE
-(№5/№11/№12/№13/№17/№22 → §4.16–§4.19). Left: №24 (harvest labeling — PLAN agreed → §4.21;
-execution awaits the owner's «скачивай» / «размечай») → №21 (brain sweep — the very last) →
-then Grill (§5) → self-review (§6) → finalize §1/§2 → finish per `dev-design` §11 (ledger,
-hand-off, backlog, commit). Pending owner from
-§4.17 research: the digest board idea + response-deadline forms (neither adopted nor
+(№5/№11/№12/№13/№17/№22 → §4.16–§4.19). Left: №24 (harvest labeling — detailed
+execution plan → §4.21; runs as its OWN dedicated session, kickoff issued by the owner) →
+№21 (brain sweep — the very last; waits for the №24 report) → then Grill (§5) → self-review
+(§6) → finalize §1/§2 → finish per `dev-design` §11 (ledger, hand-off, backlog, commit).
+Pending owner from §4.17 research: the digest board idea + response-deadline forms (neither adopted nor
 rejected).
 Every item: discuss with the owner → write ONLY on his «записывай» (see the header rule).
 
@@ -121,7 +121,7 @@ Every item: discuss with the owner → write ONLY on his «записывай» 
 | 21 | FINAL sweep of ALL brains (manager/lab/doctor + common rules): rewrite, improve, DEDUPE — the very last item | ⏳ (last of all) |
 | 22 | Program-change questions — the CORE is SETTLED in §4.14; here remains: GIRL-LESS asks (the girl may not be in the pipeline — the manager asks generally, attaching PHOTOS of her data; the owner will ask partners to photograph) + JOINT answering (nurse / doctor / главврач — one, two, or all three) | ✅ §4.18 |
 | 23 | Dialog-capture table: EVERY brain conversation (manager / lab / doctor; successful AND failed) stored in its own table, LINKED to `candidate_events` + the doctor/lab sides, plus metadata («почему был этот разговор») — full history reconstruction like from logs; the future basis for evaluating «поручить всё мозгу» | ✅ §4.20 |
-| 24 | Old-group corpus labeling: `others/harvest/` (2000 msgs, sender roles already tagged at collection) — label the ANSWERS of doctor-1 / главврач / nurse, extract immediate brain improvements + the `reason_code` starting dictionary (§4.11) + feed the future AI-verdict | ⏳ plan ✅ §4.21; execution awaits the owner's go |
+| 24 | Old-group corpus labeling: `others/harvest/` — full-history download + labeling + «reality vs design» report; detailed execution plan for a fresh session | ⏳ plan ✅ §4.21; runs as its OWN session, in parallel with the design finish |
 
 ## 4. Detail
 
@@ -1699,66 +1699,128 @@ keys (database.md §20); append-only (no bloat); ~100–300 dialogs/day → year
 indexes; the later escape hatches (time partitioning, trigram search) attach WITHOUT
 changing the shape. Retention: forever.
 
-### 4.21. Harvest-corpus labeling — the №24 PLAN (agreed in chat 2026-07-11; EXECUTION NOT STARTED — awaits the owner's explicit «скачивай» / «размечай»)
+### 4.21. Harvest-corpus labeling — №24 EXECUTION PLAN for a fresh labeling session (owner-agreed 2026-07-11)
 
-**Status.** The plan below is owner-agreed; nothing has been downloaded or labeled beyond the
-pre-existing sample. Do NOT start the download or the labeling without the owner's explicit
-command (a premature launch was already stopped once — «можешь ли?» is a question, not
-permission).
+**Who runs this.** A FRESH session, dedicated to №24 only. Its job: download the full group
+history, label it, extract the deliverables, and bring the OWNER a report. It does NOT edit
+this design from its findings — cut/add decisions are the owner's (§8 below).
 
-**What already exists (verified 2026-07-11):**
-- `others/harvest/` (gitignored, PII — never in git): resumable Telethon script
-  (`harvest.py`; login session saved — no re-login expected), group «Первичка Узбекистан».
-- Sample: 2000 newest messages (2026-02-23…06-30) in
-  `data/messages.limit2000.backup.jsonl` + 1328 media in `data/files/` + `roles.json`
-  (managers · гинеколог=doctor-1 · главврач · медсестра · директор · переводчик · owner).
-- `data/med_threads.jsonl` — 319 medic-authored messages with reply-thread context, built by
-  script (the labeling input).
-- FULL history download = run `harvest.py messages --group "Первичка Узбекистан"` with NO
-  --limit (resumable via cursor); move the sample file aside first (append-mode duplicates).
-- First raw stat (already telling): гинеколог 355 msgs · переводчик 175 · главврач 8 ·
-  медсестра 6 → the §4.18 three-way discussion is RARE in practice; the translator role is
-  exactly what the brain replaces.
+**0. Read first (entry protocol for the labeling session):**
+1. This section, top to bottom — it is self-sufficient for the work.
+2. `others/harvest/README.md` — the harvest tool mechanics.
+3. For the «reality vs design» comparison (§7): the design sections its findings validate —
+   §4.5–§4.8 (groups, delivery, verdict flow, rounds), §4.11 (events + reason_code), §4.14
+   (program questions), §4.17–§4.19 (messaging, triage, multi-party, girl-less). Read them
+   BEFORE synthesis, not before downloading.
+4. Everything else (fold code, brains) — only on demand.
 
-**Pipeline (owner-agreed, incl. model tiers for cost):**
-1. Download the FULL history (script, 0 tokens, background).
-2. Scripts (0 tokens): threads, stats, dedup, batches of ~50 messages.
-3. Bulk labeling by **Haiku 4.5** agents (cheapest; strict label schema per message:
-   category · verdict kind · reason theme · motivation present? · evidence referenced? ·
-   prescription executable? · closing re-take present?). Labels → files next to the corpus.
-4. Verification: **Sonnet 5** re-labels a random 10%; disagreements escalate to the main
-   session. (The RouteLLM/classify-then-extract cascade from the §4.17 research.)
-5. Synthesis by the main session → the deliverables below.
+**1. What already exists (verified 2026-07-11):**
+- `others/harvest/` (gitignored, PII — NEVER in git): resumable Telethon script `harvest.py`;
+  login session saved at `data/harvest.session` — no re-login expected. Group:
+  «Первичка Узбекистан».
+- Sample: 2000 newest messages (2026-02-23…06-30) in `data/messages.limit2000.backup.jsonl`
+  + 1328 media files in `data/files/` + `data/roles.json` (managers · гинеколог=doctor-1 ·
+  главврач · медсестра · директор · переводчик · owner; two managers marked «уволен»).
+- `data/med_threads.jsonl` — 319 medic-authored messages with reply context (sample-built).
+- First raw stat: гинеколог 355 msgs · переводчик 175 · главврач 8 · медсестра 6 → the §4.18
+  three-way discussion is RARE live; the translator's job is what the brain replaces.
 
-**Deliverables (products 1–14, owner-extended):**
-1. `reason_code` starting dictionary with frequencies + verbatim wordings (→ §4.11).
-2. Bank of the doctor's REAL verdict/prescription phrasings (→ the №21 brain sweep).
-3. Report «reality vs design» per §4.x: confirmed / contradicted / designed-but-never-occurs
-   (candidates to CUT) / occurs-but-not-designed (candidates to ADD).
-4. Manager profiles: question quality, unanswered asks; fired-vs-current comparison (roles
-   file marks «Бывший менеджер 1/2 — уволен») → training material.
-5. The translator's 175 messages: what he actually did beyond translation (functions the
-   brain must absorb).
-6. Owner/director escalations: which situations reached them → error-topic/audit hints.
-7. Doctor answer-latency distribution → calibrate the 12 h sweep, «зависло» thresholds.
-8. Lost questions (never answered) + reminder frequency → validates the §4.17 open-status.
-9. How files REALLY arrive (packs vs singles, captions, junk share) → validates §4.17 B
-   pre-build.
-10. Voice/video messages from the doctor — if ANY exist, the design has a hole (nothing
-    handles voice) — check explicitly.
-11. Misunderstanding cases (wrong girl, re-asks) → brain cleaning rules.
-12. Real repeat-entry precedents («она уже была — можно снова?») → validates §4.18 C.
-13. Group rhythm (messages by hour/day) → when the doctor is actually online.
-14. **Анкеты (owner 2026-07-11):** find every анкета posted in the group + collect ALL doctor
-    criticism of badly-filled анкеты → (а) list of анкета files with links; (б) checklist
-    «правильная анкета глазами врача»; (в) POSSIBLE DESIGN GAP found by this item: §4.6
-    delivery does NOT send the girl's анкета to the doctor topic, while in the old group he
-    judges by it (age, вес ребёнка, кесарево) — verify how анкета data participates in real
-    verdicts and propose the §4.6 fix to the owner afterwards.
+**2. Step 1 — download the FULL history** (0 tokens, background):
+```
+cd others/harvest
+mv data/messages.jsonl data/messages.old.jsonl 2>/dev/null   # full mode APPENDS — clear first
+nohup uv run --with telethon python harvest.py messages \
+  --group "Первичка Узбекистан" > data/full_harvest.log 2>&1 &
+```
+No `--limit` = resumable oldest→newest via `data/cursor.txt`; FloodWait is handled by the
+script; watch `full_harvest.log` (progress lines every 100 msgs; a Traceback/EOF = the saved
+session died → the OWNER re-logins once via `!`-command, see README). Verify at the end:
+line count, date range covers group start → today, media count.
 
-**Billing note:** labeling runs on the Claude Code subscription (NOT the bot's $200/mo
-Agent-SDK pool); Haiku 4.5 ($1/$5 per MTok) ≈ 3× cheaper than Sonnet 5, 10× cheaper than the
-main-session model.
+**3. Step 2 — preparation scripts** (0 tokens, write them fresh; sample scripts are throwaway):
+- rebuild threads over the FULL set — ALL roles, not only medics (manager questions are
+  needed for the lost-questions product);
+- stats: messages per role / per month, reply latencies (question→answer), hour-of-day;
+- technical junk filter — ONLY technically empty items: no text AND no media, service
+  messages, sticker-only. NO meaning-based filtering by script — «спасибо/добрый день» is
+  labeled `org_chatter` by the model, never silently dropped;
+- slice into batches of ~50 messages, each message with its thread context (what it replies
+  to, who answered it) and stable ids;
+- media inventory: file list with message ids and captions (feeds §6 анкеты).
+
+**4. Step 3 — the labeling script** (Python, same shape as harvest.py; the session writes it):
+1. Loop: take next batch → build the request = FIXED instruction with the §5 label schema +
+   the 50 messages with ids → ONE headless call `claude -p --model haiku ...` (same auth
+   already on LAB; no new keys) → strict JSON array back.
+2. CODE distrusts the model: every response validated — all ids present, labels within the
+   enums, JSON parses; invalid → automatic retry. The only free-text field is `unexpected`.
+3. Resumable: labels appended line-by-line to `data/analysis/labels.jsonl`, cursor saved —
+   crash/stop → rerun continues.
+4. Verify mode (flag): random 10% of batches re-labeled by `--model sonnet`; diffs written to
+   `data/analysis/disagreements.jsonl`; the SESSION reads the diffs itself and adjudicates.
+5. **Calibrate before the conveyor:** run ONE batch → the session READS the labels with its
+   own eyes → tune the prompt/schema → only then run all batches in background.
+6. Cost expectation: full history on Haiku ≈ $1–3; Sonnet verification — cents. Runs on the
+   Claude Code subscription, NOT the bot's $200/mo pool.
+
+**5. Step 4 — the label schema** (per message; tune wording at calibration, keep the fields):
+- `category`: verdict | prescription | retest_request | answer_to_manager | own_question |
+  staff_discussion (врач↔главврач↔медсестра between themselves) | nurse_permission (repeat
+  entries) | anketa_related | org_chatter | other
+- for verdict: `kind` (approve | approve_with_treatment | cure_first | reject |
+  repeat_entry_answer) · `reason_theme` (slug: low_amh, cesarean_recent, child_low_weight,
+  age, infection, thyroid, hemoglobin, uterus_pathology, …) · `motivation_present` (bool) ·
+  `evidence_ref` (bool + WHICH analyses/files the doctor referenced, verbatim) ·
+  `decided_by` (doctor | chief_doctor | nurse)
+- for prescription: `executable` (named drug+dose+duration / named test / named external
+  doctor with a goal — the §4.7-4 rule) · `has_closing_retest` (bool, the §4.8-6 rule)
+- for nurse_permission: allowed/denied + what she checked (paper records?)
+- for anketa_related: what the doctor re-asked / criticized · lying or under-filled case?
+- `unexpected` — MANDATORY field, usually empty: anything that does not fit the schema,
+  described in free text. Nothing is silently dropped.
+- `needs_review` (bool) — the model is unsure → the session looks itself.
+
+**6. Step 5 — targeted extractions (the owner's search list, 2026-07-11):**
+1. Doctor-1 CONCLUSIONS — the full bank, verbatim, with message ids.
+2. Every case where ГЛАВВРАЧ took the final word — full thread quotes (validates §4.5-6/§4.18).
+3. Staff-to-staff exchanges (врач↔главврач↔медсестра) — how they actually talk to each other.
+4. How the NURSE allowed / denied repeat entries (validates §4.18 C).
+5. Treatment conclusions + which FILES the doctor referenced (validates §4.7-5 evidence).
+6. **Анкеты — full treatment:** find анкета files (via discussions + vision classification
+   over the media inventory); READ every анкета with the existing vision eye; record the
+   full contents; collect ALL doctor re-asks/criticism of badly-filled анкеты; mark
+   lying/under-filled cases. Deliverables: анкета catalog with file links · checklist
+   «правильная анкета глазами врача» · plus the KNOWN design-gap check: §4.6 delivery does
+   NOT send the анкета to the doctor topic while the real doctor judges by it — gather the
+   evidence and propose the §4.6 fix to the owner.
+7. Voice/video messages from the doctor side — if ANY exist, the design has a hole (nothing
+   handles voice); count and quote them.
+8. Anything the owner forgot to name — that is what `unexpected` (§5) and the critic (§7) are for.
+
+**7. Step 6 — the discovery loop (finding what nobody anticipated):**
+1. Collect all non-empty `unexpected` notes → derive new categories.
+2. Cheap SECOND labeling pass (Haiku) for the new categories where relevant.
+3. **Completeness critic:** a fresh look at a random sample with ONE question — «что здесь
+   происходит, чего нет в нашей схеме?» — its findings loop back to step 1 until dry.
+
+**8. Step 7 — synthesis and the report (main session, NOT agents):**
+- deliverables: `reason_code` dictionary with frequencies + verbatim wordings (→ §4.11) ·
+  doctor phrasebank (→ №21 brain sweep) · manager profiles incl. fired-vs-current ·
+  translator function analysis · owner/director escalation cases · answer-latency
+  distribution (→ 12 h sweep calibration) · lost questions + reminders (→ §4.17 status) ·
+  file-arrival patterns (→ §4.17 B validation) · misunderstanding cases · repeat precedents ·
+  group rhythm · the анкета products (§6.6);
+- the REPORT «reality vs design», per §4.x section, four columns: confirmed / contradicted /
+  designed-but-never-occurs (CUT candidates) / occurs-but-not-designed (ADD candidates) —
+  every claim with message-id evidence;
+- output files live in `others/harvest/data/analysis/` (gitignored, LAB); the report is
+  ALSO presented in chat to the owner;
+- **the session does NOT edit this design** — the owner decides cuts/adds, then edits happen
+  on his «записывай» (the header rule of this file).
+
+**9. Hard rules for the labeling session:** everything in `others/` stays out of git (PII);
+no bot code is touched; talk to the owner по-простому, пункты раздельно, один вопрос за раз;
+report progress honestly (evidence or it didn't happen).
 
 ## 5. Grill results
 
