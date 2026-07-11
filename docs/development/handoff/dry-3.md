@@ -76,6 +76,15 @@ final verify → /commit → close phase. PLUS the phase-END owner-authorized st
 - process-observations: 1 row appended this session (plan-gap: External-API probes
   should also run in the consumer's fixture shape — the griffe CWD traps).
 
+## ⚠️ Owner — proposals
+- **plan-gap (process-observations row, 2026-07-11):** dev-plan's External-API
+  ledger verified griffe on the LIVE repo only — two fixture-shape traps
+  (`try_relative_path` CWD resolution, CWD-relative `relative_filepath`) surfaced
+  only at Execute's first fixture-tree test run. What: add "probe once in the
+  consumer's shape (tmp_path fixture), not only live" to the dev-plan ledger ·
+  re-run: next Plan with a new external dep · harden: `/harden-skill dev-plan`
+  (already scheduled for the six touched skills at Post-work; this would ride it).
+
 ## NEXT
 Post-work — invoke `dev-post-work` → run the full gate chain over
 `0b86e504..69226d08`, then close the phase (delete plan/hand-off/backlog row,
