@@ -1,0 +1,1309 @@
+# Конвейер-2 · Врач (doctor conduit) — design
+
+> Date: 2026-07-09 · Status: **DRAFT — written item-by-item with the owner** (live discussion).
+> Foundation: `2026-07-02-conduit-0-foundation-design.md` (§2/§4/§6/§9/§9А/§17). Screen-level
+> prior art: archive `2026-06-18-lab-system-unified-design.md` §13 — each agreed item below
+> REPLACES its §13 slice. Every UI string is quoted verbatim in Russian (bilingual `_t(ru, uz)`
+> at build time as usual).
+> Working rule (owner 2026-07-09): an item is discussed in chat → written here ONLY on the
+> owner's explicit «записывай» → next item starts only on his go.
+> Full discussion transcript (ARCHAEOLOGY ONLY — decisions there may be since REVOKED; THIS
+> file is the sole source of truth): grep the session log
+> `/root/.claude/projects/-root-clinic-bot/c49fd945-80ca-4455-b3c3-aef316e85ebb.jsonl` by
+> keywords — never read it whole (11 MB).
+
+## 0. How to read — glossary for a fresh session
+
+- **Manager surfaces** = the Потенциальные bot: the **СПИСОК** (one row per girl: a `↳` main
+  line + expandables) and the **КАРТОЧКА** (one girl: header, track lines, action buttons).
+- **Sub-card** = tapping a track button on the card opens that track's small screen. In the
+  conveyor world sub-cards have NO «Написать» button (Конвейер-1 removed it) — the manager
+  just TYPES and the text enters the brain dialog; the only nav button is `◀ Назад`. When
+  this document says «via ✍️» it means exactly that free-typing entry, not a button.
+- **Fold** = card/list state is never stored; it is COMPUTED from the girl's append-only event
+  history (`candidate_events`) by pure functions (`fold.py`). List and card read the SAME
+  computed state, so a new line/hint appears on both automatically.
+- **Programs**: `surrogate` (сурмама) · `surrogate_donor` (сурмама+донор) · `donor` (чистый
+  донор). **Doctor 1 (🥼)** judges surrogacy; **doctor 2 (🥼🥼)** judges donor eligibility.
+  Formally «doctor N» is not a column: doctor 1 = the person holding the active PRIMARY
+  `surrogate_verdict` duty, doctor 2 = `donor_verdict` (§4.10).
+- **ДИФ (💉)** = an irreversible injection given on the surrogate path; donor programs NEVER
+  get it. **Вылет (✈️)** = the flight to the clinic. Both are card buttons behind a CODE gate.
+- **«Собрано» / `ANALYSES_COLLECTED`** = the lab-side event «her analysis panel is complete»
+  (Конвейер-1); it closes the 🧪 line green.
+- **Track line** = one `{circle} {icon} {date} {text}` line on the card/list (existing
+  `TrackLine` machinery). **Expandable** = Telegram `<blockquote expandable>` accordion under
+  a line.
+- **The PLAN / plan hint** = the doctor's verdict normalized into ordered steps (§4.3 C-E):
+  what the girl must still do; rendered live under lines, shrinking as steps are done.
+- **Circles**: 🔵 waiting on a partner (manager can't speed it) · 🟡 upcoming / 🟠 overdue
+  (manager-owned date) · 🟢 closed positive · 🔴 terminal negative · ❌ reasoned close ·
+  💤 idle (nothing active). Colour names are always written out (the owner is red-green
+  colourblind).
+
+## 1. Problem
+
+Конвейер-1 built the manager↔laboratory half of the medical conduit. This phase builds the
+DOCTOR half: `apps/doctor/` (new project) — the 1st + 2nd doctor working in TWO
+Russian-language partner Telegram groups through one role-aware brain, verdicts with mandatory
+motivation (foundation §9А), the deterministic code gates verdicts arm (ДИФ/Вылет), donor
+routing, program-change questions, and the manager-card renders that make it all passively
+visible.
+
+**Decision drivers:** (1) every verdict captured WITH the doctor's reason — the corpus for the
+future AI-verdict («копия врача»: motivation is perishable, unasked = lost); (2) passivity —
+no pings in any direction, pull-only; (3) maximum reuse of the Конвейер-1 machinery — new code
+only where the doctor domain genuinely differs; (4) determinism wherever a mistake is
+irreversible (dispatch, gates, verdict invariants) — the brain judges, code enforces;
+(5) the document itself readable by a context-free session.
+
+**Success criteria:** (a) on «собрано» the girl reaches the RIGHT doctor with zero manager
+taps; (b) every verdict lands with kind + real motivation + doctor-confirmed evidence + a plan
+whose every step is executable by a non-medical manager; (c) the manager learns everything
+passively (lines, hints, badges) — the bot never writes first; (d) ДИФ/Вылет follow the §4.3 G
+matrix exactly, computed — never stored; (e) on deploy day every existing girl's card renders
+exactly as the day before (zero migration, §4.11); (f) the phase passes the foundation-§16
+live acceptance on LAB against `others/acceptance/anylysis/`.
+
+## 2. Decision (PRELIMINARY — finalized at finish per dev-design §11)
+
+**Architecture & placement** (details in §4.10/§4.13): `apps/doctor/` mirrors `apps/lab/`
+(features/board + dialog · services · repositories · adapters · providers); the brain at
+`ai/surfaces/doctor-operator/` (thin CLAUDE.md + ONE verdict-rules file + shared
+`ai/common/rules/*`); registry + work tables per §4.10 (migrations: registry in `call_bot`
+namespace, cases in new `db/migrations/doctor/`); shared additions in `libs/` (surface-gated):
+`read_case_file`, `deliver_to_topic` file_no extension.
+
+**Reuse verdict: EXTEND existing components** (dry-registry consulted 2026-07-09). Reused
+as-is: `TopicService`, `GroupSender`, `TopicGroupGuard`, checklist-card ops, the brain engine
+(`ClaudeProcessManager`/pools/sessions/confirm markers), fold/advisor/badges/plan machinery,
+delivery composition. Built NEW (narrow): doctor tables + case snapshot, verdict-kind button
+flow, the program-question flow, `read_case_file`. No new frameworks, no new abstractions
+beyond the duty-table split (§4.10).
+
+## 3. Changes — overview (discussion agenda)
+
+Conceptual items agreed with the owner on 2026-07-09. Status: ✅ agreed → §4.x · ⏳ pending.
+**Discussion order (owner 2026-07-09): the whole COMMUNICATION block — items 5, 11, 12, 13
+(manager ↔ doctor ↔ lab messaging, incl. главврач + медсестра roles) — is discussed LAST.**
+Numbers stay stable — they are how the owner and the doc refer to items.
+**REMAINING ROAD (for the continuing session):** №20 → the communication block in order
+№5 → №11 → №12 → №17 → №22 → №13 → finals №21 → №23 → №24 → then Grill (§5) → self-review
+(§6) → finalize §1/§2 → finish per `dev-design` §11 (ledger, hand-off, backlog, commit).
+Every item: discuss with the owner → write ONLY on his «записывай» (see the header rule).
+
+| № | Item | Status |
+|---|---|---|
+| 1 | Auto-dispatch to the doctor on «собрано» + reject/donor branching + verdict lines on the manager card | ✅ §4.1 |
+| 2 | Stuck at the doctor — no attention machinery; manager sees the counter and writes himself | ✅ §4.2 |
+| 3 | Verdict model + plan-of-steps + card/list renders + ДИФ/Вылет gate matrix | ✅ §4.3 |
+| 4 | 💬 badges with counts + the unread-items inbox under the sub-card ([Ответить]/[Прочитано]) | ✅ §4.9 |
+| 5 | Manager writes to the doctor (✍️ → clean → confirm → topic delivery) | ⏳ (last block) |
+| 6 | Two-doctor interplay: flight rule, merged two-doctor plan hint, sub-cards, one-blue invariant | ✅ §4.4 |
+| 7 | Doctor groups: TWO groups, composition, verdict rights (nurse/главврач), topics, guard | ✅ §4.5 |
+| 8 | Doctor-side look: board card, 📂 lifecycle, topic content + delivery composition, lab-side УЗИ storage, panel fixes, 👑 icon | ✅ §4.6 |
+| 9 | Verdict flow: kind buttons on the topic card, interrogation ladder, executability rule, pins + cleanup | ✅ §4.7 |
+| 10 | Rounds: per-girl topic, primary/secondary cards, reply chain, pins, closing-🧪 rule | ✅ §4.8 |
+| 11 | Manager question inside the doctor topic (named, reply-routed) | ⏳ (last block) |
+| 12 | ❓ Общие вопросы (girl-less) — storage, routing, read status; built once for doctor AND lab | ⏳ (last block) |
+| 13 | Intent-router / owner UX input 2026-07-08 (quick look, 📥/💬 button, live reading steps) | ⏳ (last block) |
+| 14 | Tables: groups + people + DUTIES split, nurses, cases+events+snapshot, no-migration growth | ✅ §4.10 |
+| 15 | Events: names+payloads, NO gate event (fold computes), legacy read-as-is (prod-verified), readers checklist | ✅ §4.11 |
+| 16 | Rounds mechanics: computed round_no + plan-step linkage (brain passes step NUMBER, code resolves ids) | ✅ §4.12 |
+| 17 | Girl-less message storage (outside `candidate_events`) | ⏳ |
+| 18 | Doctor brain passport: 3 jobs, input blocks, tools incl. NEW `read_case_file`, file layout | ✅ §4.13 |
+| 19 | Manager brain additions: removals, HISTORY/STATE lines, step marks, seatbelts, inbox, the responsibility map | ✅ §4.15 |
+| 20 | Hard code layer: ДИФ+flight gates, verdict invariants, group whitelist, red-button toast texts | ⏳ |
+| 21 | FINAL sweep of ALL brains (manager/lab/doctor + common rules): rewrite, improve, DEDUPE — the very last item | ⏳ (last of all) |
+| 22 | Program-change questions — the CORE is SETTLED in §4.14; here remains: GIRL-LESS asks (the girl may not be in the pipeline — the manager asks generally, attaching PHOTOS of her data; the owner will ask partners to photograph) + JOINT answering (nurse / doctor / главврач — one, two, or all three) | ⏳ (last block, with №11/№12) |
+| 23 | Dialog-capture table: EVERY brain conversation (manager / lab / doctor; successful AND failed) stored in its own table, LINKED to `candidate_events` + the doctor/lab sides, plus metadata («почему был этот разговор») — full history reconstruction like from logs; the future basis for evaluating «поручить всё мозгу» | ⏳ |
+| 24 | Old-group corpus labeling: `others/harvest/` (2000 msgs, sender roles already tagged at collection) — label the ANSWERS of doctor-1 / главврач / nurse, extract immediate brain improvements + the `reason_code` starting dictionary (§4.11) + feed the future AI-verdict | ⏳ |
+
+## 4. Detail
+
+### 4.1. Auto-dispatch to the doctor + reject/donor branching + verdict lines (agreed 2026-07-09)
+
+**Fluorography is OUT of scope entirely** (owner 2026-07-09: «флюрографию убираем из списка пока
+насовсем… забыли про флюру как будто и не было»). No external-document precondition exists; the
+donor set ships straight from the lab like every other set.
+
+**1. Trigger — a silent CODE trigger, no brain in the dispatch chain.** The moment
+`ANALYSES_COLLECTED` lands in the girl's event history (the exact hook point is a Plan-stage
+decision), a deterministic code path composes the FULL analyses set of the current cycle from
+the lab side and dispatches it by program:
+- `surrogate`, `surrogate_donor` → **doctor 1** (doctor 1 is always first);
+- pure `donor` → **doctor 2**.
+«Dispatch» physically = a card on the doctor board + her personal topic with all files (form —
+items №7/№8). The manager presses nothing; the brain asks the lab nothing; there is NO toast
+and NO ping — nobody pressed anything, the card refreshes passively. *Supersedes archive §13.1
+(owner 2026-06-24 had the manager-brain judge the send via a completeness-event MCP; owner
+2026-07-09: «мозг ничего не спрашивает лабораторию, тихо код отправляет»).*
+
+**2. Manager card at «собрано» — unchanged, plus a bold deviations header.** The analyses stage
+closes green exactly as today (`track_b_analyses_line.py`): `🟢 🧪 10 июня` + expandable. The
+ONLY change: a bold «Отклонения:» header above the deviation bullets:
+```
+🟢 🧪 10 июня
+<expandable><b>Отклонения:</b>
+• Гемоглобин: 180 г/л (норма ≤150) ↑
+• ТТГ: 0.2 мкМЕ/мл (норма 0.4–4.0) ↓</expandable>
+```
+(clean panel: `✅ Отклонений не обнаружено — все показатели в норме` — unchanged, no header).
+
+**3. The blue doctor line appears immediately** — same template family as the 🧪 line (date
+formatting via `format_date_with_relative`, waiting counter like «ждём результат N дн.»); the
+LIST shows it automatically (fold — §0):
+```
+🔵 🥼 сегодня ждём заключение
+🔵 🥼 25 мая ждём заключение 2 дн.
+🔵 🥼🥼 25 мая ждём заключение 2 дн.     ← doctor 2 (ActionIcon.DOCTOR_2ND = "🥼🥼")
+```
+
+**4. The manager cannot CLOSE the girl's current action while a verdict is pending.** «Close»
+here = any manager attempt, via his ✍️ dialog, to cancel/close the girl's current cycle stage
+(she disappeared, refuses, etc.) while she sits «у врача». The brain performs closes (it stamps
+today's date — the day the manager reported), but a **CODE seatbelt in the close MCP tool**
+refuses while a doctor verdict is pending — the brain also sees the pending verdict in HISTORY
+and refuses conversationally. The seatbelt is designed REUSABLE for later stages (treatment,
+analyses-other). A girl who disappeared still waits for the doctor's verdict — the manager
+closes her only AFTER it lands (owner: «врач вынесет вердикт, и менеджер её закроет — всё
+просто на этапе врача»).
+
+**5. The dispatch must ALWAYS leave (owner 2026-07-09).** The code trigger retries on its own
+until the dispatch lands. When it genuinely cannot (something is truly broken) → a notification
+to the error topic; the owner fixes. The girl is never lost: «собрано» sits in the DB, and after
+the fix the dispatch completes.
+
+**6. Surrogate+donor chain and the doctor-1 reject branch.**
+- ANY non-reject verdict from doctor 1 («подходит» / «подходит + …» / «лечение» cure-first) →
+  code auto-forwards the **DONOR SLICE** of the set (§4.5 item 4) to **doctor 2** for the donor
+  verdict, with a supplement: **doctor-1's name + his prescriptions VERBATIM** — treatment-STATUS
+  words are forbidden (§4.6 item 9: no «уже лечится»). The two verdicts may run with treatment
+  in parallel.
+- **Doctor-1 REJECT on surrogacy is NO LONGER an automatic global stop** (*supersedes archive
+  §13.8 trigger*): the doctor brain immediately asks doctor 1 in the same topic — «есть смысл
+  отправить её на донора, или второй врач тоже откажет?»
+  - **Donor age gate first:** when the code age gate (`DONOR_AGE_MAX`) closes donor, the
+    question is NOT asked — the brain knows the gate and answers itself («на донора не подходит
+    по возрасту»); the card goes straight to the full stop below.
+  - **«Да» (donor try)** → the set goes to doctor 2 with doctor-1's EXACT rejection reason /
+    prescribed treatment appended at the bottom; **her program switches to `donor`** (the
+    existing `set_switch_program` tool, `decided_by="doctor"` — already supported in code).
+    The card is NOT globally stopped while the donor path runs; ДИФ is red (donor program
+    block). Intermediate render:
+    ```
+    🔴 🥼 28 мая
+    <expandable>🔴 По суррогатному не подходит: два кесарева за последний год.</expandable>
+    🔵 🥼🥼 28 мая ждём заключение
+    ```
+  - **«Нет»** → full stop styled exactly like the 40+ age-stop render (all action buttons red,
+    only 🗑 В архив as the exit).
+- The full stop also fires when the donor try FAILS later (doctor-2 reject on this branch).
+
+**7. Pure donor rejected by doctor 2 → donor closes; the MANAGER decides about surrogacy** (the
+girl may not want it — that is why it is not automatic). He asks via ✍️ («а этой девушке можно
+в программу суррогатного материнства?») → the manager brain triggers an MCP that sends doctor 1
+the full analyses set + everything known from doctor 2's decision (why not suitable). The
+doctor-side look of that delivery — items №8/№13, discussed later.
+
+**8. Doctor-2 outcome space:** «подходит» / «подходит + лечение» / «лечение» (cure-first) /
+«отказ». A doctor-2 reject closes ONLY the donor option — a girl whose surrogacy doctor-1
+already approved stays an approved surrogate.
+
+**9. Treatment records — data laid now, execution is Конвейер-3.** Doctor 1 and doctor 2 may
+EACH prescribe: **two separate records, each attributed to its doctor**. Treatment execution
+always runs through **doctor 1**; after recovery there is **NO return to doctor 2** — his
+«лечение» verdict is a conditional approval («подходит после лечения»); doctor 1 confirms
+recovery and the donor program proceeds. The future treatment brain reads BOTH prescriptions
+from HISTORY and knows whose is whose.
+
+**10. Verdict lines on the manager card** — each doctor is his OWN line (order = card
+chronology, unchanged), closing green with the LIVE plan in ONE expandable under it (format —
+§4.3 C/D):
+```
+🟢 🥼 25 мая
+<expandable>Подходит.
+🤒 Препараты железа, курс 1 месяц.</expandable>
+🟢 🥼🥼 28 мая
+<expandable>🤒 Антибиотик 10 дней.
+🧪 Пересдать мазок после лечения.</expandable>
+```
+
+### 4.2. Stuck at the doctor — NO attention machinery (agreed 2026-07-09)
+
+Nothing new is built for stuck girls. NO ⚠️ markers, NO extra filters, NO tab badges, NO
+«требует внимания» pull list — the foundation §12 attention-list intent is consciously NOT
+implemented in this phase.
+
+- **The manager's signal = the day counter on the blue line** (`🔵 🥼 25 мая ждём заключение
+  8 дн.`), visible on the card AND in the list (§4.1 item 3).
+- Doctor girls already float near the top of the list via the existing `PriorityGroup` ladder
+  (`DOCTOR_2ND` = 3, `DOCTOR_1ST` = 4 of 10) — works automatically once the blue line exists,
+  zero new code.
+- Stuck → **the manager sees it and writes to the doctor himself** via ✍️ (the messaging block
+  — end of the agenda, items 5/11/12/13). No automated reminders in either direction.
+
+### 4.3. Verdict model, the doctor's plan-of-steps, card/list renders, ДИФ/Вылет gates (agreed 2026-07-09)
+
+**A. Verdict colours — exactly TWO.** Green = any positive close, red = reject. The archive
+§13.8a third glyph (a 🤒 line state) and the fourth outcome «ждём ещё» are **CANCELLED**: they
+do not exist. A doctor who wants more done expresses it as the PLAN inside his green verdict;
+the follow-ups run through the existing потенциальные flows (лечение · «другое»/re-take inside
+analyses).
+
+**B. Verdict kinds and what they do to the buttons.** Two GREEN kinds + reject; the kind is a
+STRUCTURED field the doctor brain records with the verdict (persisted in the `doctor_verdict`
+payload — item №15), so the gate reads it deterministically, never by re-parsing text:
+- **«Подходит»** — incl. «подходит + лечение» and «подходит + анализы» (rare but supported):
+  ДИФ/Вылет NOT red; the girl proceeds while finishing the light prescription.
+- **«Лечение» (cure-first)** — green too (NOT a reject: «чтобы попасть в программу —
+  вылечись»); ДИФ + Вылет stay red until the plan is done and the doctor says «подходит».
+- **«Не подходит»** — red; §4.1 item 6 branching (donor try via doctor-1's go, or full stop).
+
+**C. The plan-of-steps (brain normalization contract).** The doctor's free-text verdict is
+normalized by the doctor brain into an ORDERED sequence of steps, stored as structured lines in
+the `doctor_verdict` payload (item №15) and rendered everywhere from that one source. Each line
+is prefixed by its EXECUTION icon — the icon says WHICH manager flow will execute the step:
+- **🧪 = everything «go and bring a result»** — re-take, external doctor visit / consultation,
+  ЭКГ, certificate — all executed via the ANALYSES flow («другое»/re-take), the external doctor
+  is written into it as text;
+- **🤒 = the concrete treatment** — drugs / doses / course — executed via the ЛЕЧЕНИЕ flow
+  (Конвейер-3).
+Line order = the doctor's intended order; CONSECUTIVE same-type steps merge under one icon:
+```
+<expandable>🧪 Печёночные пробы, затем консультация гастроэнтеролога.
+🤒 Лечение по назначению гастроэнтеролога.
+🧪 Пересдать печёночные после лечения.</expandable>
+```
+
+**D. Card render — the plan is LIVE.** Card line order is UNCHANGED (chronological as today).
+Each doctor is his own line; a green close carries ONE expandable = the REMAINING plan (all
+lines inside one `<blockquote expandable>`). Live rules: a step the manager STARTED leaves the
+plan hint — it is now represented by its own live track line (🤒 treatment line / 🧪 analyses
+line); a DONE step just disappears; a CHANGED treatment updates its line. (How a started flow is
+matched to its plan step — item №16.)
+```
+🟢 🥼 28 мая
+<expandable>🧪 Пересдать мазок после лечения.</expandable>   ← 🤒 gone — treatment was started
+🟡 🤒 1 июля через 34 дн.
+<expandable>Антибиотик 10 дней. Начнёт 1 июня, ждём пока купит препараты.</expandable>
+```
+
+**E. List render — the live plan hint under ANY main line.** The main `↳` line is picked by the
+EXISTING ladder (unchanged), incl. the existing rule «treatment yields the main line to every
+other active stage» (lives in `formatting.py`). NEW: under the main line rides ONE
+expandable = the main line's own detail text first (no icon), then the not-yet-done plan steps
+with icons. Today only demoted treatment shows there; it becomes **treatment AND analyses,
+always, live** (same source as D — the remaining plan):
+```
+5. Каримова Камила 🤰
+   ↳ 🟡 🤒 1 июля через 30 дн.
+   <expandable>Антибиотик 10 дней. Начнёт 1 июня, ждём пока купит препараты.
+   🧪 Пересдать мазок после лечения.</expandable>
+```
+- Partial re-take → **bold what she is submitting now** (formatting dictionary: bold = the key
+  thing), the untouched remainder stays plain with icons:
+```
+   ↳ 🟡 🧪 5 июня через 3 дн.
+   <expandable><b>Сдаёт: печёночные пробы.</b>
+   🧪 Мазок — ещё не сдавала.
+   🤒 Антибиотик 10 дней (идёт).</expandable>
+```
+- The hint follows the girl through EVERY main-line state — 💤 idle, 🤒, 🧪, 💊/🌙 (re-started
+  КОК/period takes the main line over treatment — existing yield rule, no rank change), 🥼🥼,
+  💉, ✈️.
+
+**F. Lifecycle walkthrough (agreed picture).** Verdict «сначала вылечись» (plan: 🤒 antibiotic
++ 🧪 re-take мазок): (0) nothing started → the girl idles (existing 💤 rules, untouched):
+`💤 🥼 28 мая` + full plan hint; (1) the manager himself opens 🤒 Лечение (prescription
+PRE-FILLED, he only adds timing — Конвейер-3 flow) → main `🟡 🤒 …`, hint holds only 🧪; (2)
+treatment done, re-take started → main `🟡 🧪 …`, hints empty, card shows `🟢 🥼` + `🟢 🤒` +
+`🟡 🧪`; (3) «собрано» → §4.1 code trigger re-dispatches to the doctor → `🔵 🥼 15 июля ждём
+заключение` (a new round — item №16); (4) «подходит» → ДИФ/Вылет open.
+
+**G. ДИФ/Вылет gate matrix (code, deterministic; armed from the recorded verdict kind — B):**
+
+| Program | ДИФ | Вылет |
+|---|---|---|
+| pure donor | red ALWAYS (ДИФ is surrogate-path-only — donor never gets it) | red until doctor-2 says «подходит» |
+| surrogate+donor | red ALWAYS (donor in the program) | red until BOTH doctors resolve positively — §4.4 item 1 |
+| pure surrogate | red until doctor-1 says «подходит»; «лечение» (cure-first) keeps it red; reject → stop | same |
+
+Tap on a red button → disappearing toast with the matching reason (toast texts — item №20).
+
+**H. Rejects — red circle everywhere.** Card: `🔴 🥼 28 мая` / `🔴 🥼🥼 28 мая` with the reason
+in the expandable, red circle inside:
+```
+<expandable>🔴 На донора не подходит: низкий АМГ.</expandable>
+```
+Idle list line: `💤 🔴 🥼 28 мая` + the same expandable — EXISTING code, zero new work
+(`idle_line.py`: a negative close whose icon is 🥼/🥼🥼 already forces the 🔴 status icon;
+positive closes render ✅). Doctor-2 reject closes ONLY donor — the girl lives on as an approved surrogate
+(doctor-1's green line sits above by date). Full stop = the 40+ age-stop render, `🔄 Передать`
+red, exit 🗑 В архив.
+
+**I. Reused UNCHANGED:** the list priority ladder; the treatment-yields rule; card line order;
+idle/💤 mechanics; date/circle template families; 🌙/💊/🔖 tracks.
+
+**Former open point of §4.3 — SETTLED in §4.12:** plan-step ↔ launched-flow linking (step
+«started»/«done» mechanics).
+
+### 4.4. Two-doctor interplay on one card (agreed 2026-07-09)
+
+**1. Flight rule for `surrogate_donor` — the flight waits for BOTH doctors.** Donor and
+surrogacy are medically linked (the donor check only adds the follicle assessment), so:
+- doctor-1 «подходит» + doctor-2 «подходит» / «подходит + лечение» → ✈️ Вылет opens;
+- doctor-2 «лечение» (cure-first) → ✈️ stays red; after the treatment the re-check goes to
+  **doctor 1** (§4.1 item 9 — no return to doctor 2), and HIS post-treatment «добро» opens the
+  flight. Owner: extremely rare case, but recorded.
+
+**2. Two doctors' plans in ONE hint — merged under one icon, attributed by bold labels.** When
+both doctors left plan steps, same-type steps share one icon line-group; each doctor's part
+starts with his bold label on a new line:
+```
+7. Каримова Камила 👑
+   💤 ✅ 🥼🥼 28 мая                        ← existing idle format: 💤 {✅/❌/🔴} {icon} {date}
+   <expandable>🤒 <b>1-й врач:</b> препараты железа, курс 1 месяц.
+   <b>2-й врач:</b> антибиотик 10 дней.
+   🧪 <b>2-й врач:</b> пересдать мазок после лечения.</expandable>
+```
+Same live rules as §4.3 D/E (started → leaves the hint; done → disappears).
+
+**3. Doctor sub-cards = the analyses sub-card 1:1.** Tapping 🥼 / 🥼🥼 in the card submenu
+opens the stage view with `[◀ Назад]` only — NO «Написать» button anywhere (verified in
+Конвейер-1 code: the manager just types, the text enters the brain dialog). The treatment
+(🤒) sub-card follows the same 1:1 pattern.
+
+**4. Invariant — never two blue lines.** Routing is strictly sequential (doctor 1 → then
+doctor 2; the donor try — only after doctor-1's answer), so a card can NEVER show two
+🔵 «ждём заключение» lines at once. Code may rely on this.
+
+### 4.5. Doctor groups — two groups, composition, rights, topics (agreed 2026-07-10)
+
+**1. TWO Telegram forum groups, one per doctor** — each an exact machinery copy of the
+Конвейер-1 lab group (bot is admin; the board topic IS the renamed General — the lab already
+works this way: `board_topic_id == 1`, messages arrive with `message_thread_id=None`, see the
+F-2A-1 handling in `TopicGroupGuard`):
+- **Group of doctor 1** (surrogacy verdicts): doctor 1 + his nurse + **главврач**.
+- **Group of doctor 2** (donor verdicts): doctor 2 + his nurse.
+
+**2. Topics — only TWO kinds per group.** The board **«Заключения»** (renamed General; girls'
+cards land here, and girl-less general questions are ALSO asked here — a separate «❓ Общие
+вопросы» topic is NOT created, *supersedes archive §13.3 three-topic mirror*) + per-girl
+personal topics exactly like the lab's. Everything is reused 100% — only topic names change.
+
+**3. Language — Russian everywhere** (the lab group is Uzbek; the doctor groups are the
+opposite direction). Uzbek documents are delivered with Russian translation; the exact
+translation render standard — communication block (items №5/11/12/13), standardized for reuse.
+
+**4. What doctor 2 receives (surrogate+donor girl):** NOT the full history — only the **donor
+slice of the collected set** + **doctor-1's conclusion** (подходит / подходит+лечение /
+лечение / не подходит, with his reasons). The donor slice is code-determined by the existing
+donor panel — `apps/lab/features/board/panels.py::_DONOR`, **after the §4.6 item 7 cleanup =
+10 slots**: AMH · УЗИ малого таза + антральные фолликулы · ОАК · группа крови+резус · ВИЧ ·
+гепатит B · гепатит C · сифилис · мазки на инфекции · УЗИ молочных желёз. (Fluorography is
+REMOVED from the panels entirely — §4.6 item 7.)
+
+**5. Membership + rights (per group):**
+- **Writers** (doctor(s), nurse, главврач in group 1) — the whitelist is DERIVED, never stored
+  (§4.10): people with an active `doctor_duties` row in this group + their nurses via
+  `doctor_nurse`.
+- **Read-only**: the owner + **ALL managers** are added to BOTH groups as readers (they watch,
+  never write). This is a deliberate difference from the lab group (no managers there).
+- Group/topic creation, adding people by telegram id, and assigning these rights are done by
+  the **lab-access-mcp** tool — that design (`2026-07-06-conveyor-1-fix-design.md` §4.14,
+  backlog row «lab-access-mcp») is EXTENDED with doctor groups; Конвейер-2 does not wait for
+  it (LAB acceptance bootstraps groups by hand/script).
+
+**6. Who may pronounce a VERDICT:**
+- **Doctor 1 — 99% of cases** (his group, surrogacy).
+- **His nurse — ONLY for repeat girls** (девушка повторно идёт в программу — she has the
+  previous program's data). Usually as an answer to a manager's question in «Заключения» or in
+  the girl's topic. The code/brain precondition: the manager brain in потенциальных marks the
+  girl «повторно в программу» when the manager asks about a repeat girl — the nurse's verdict
+  right exists only on that flag; otherwise the brain politely asks for the doctor. Verdict
+  attribution = the nurse's own id.
+- **Главврач — the last word (rarely used):** he can override doctor-1's verdict — e.g. pass a
+  girl doctor 1 did not pass (after the manager brings extra evidence, or doctor 1 himself asks
+  him «пропускать?»). His override affects ONLY the verdict/gate; **treatment prescriptions
+  are doctor-1's alone** — главврач never touches them, and his «пропустить» does NOT cancel
+  prescribed treatment. Attribution = главврач's id.
+- **Group 2: only doctor 2 decides.** His nurse writes messages but has NO verdict rights for
+  now.
+- Главврач ↔ doctor 1 ↔ nurse ↔ manager all talk THROUGH the brain; everything stays in the
+  topic as recorded history and is fully captured.
+
+**7. Strangers — `TopicGroupGuard` copied 1:1** (verified in code): a non-whitelisted message
+is deleted + a self-deleting «нет доступа» hint (3 s); a button tap → a disappearing toast;
+other bots' + service messages are silently ignored; everything logged. No kick.
+
+### 4.6. Doctor-side look: board card, topic, delivery composition + lab-side УЗИ data (agreed 2026-07-10)
+
+**Ground truth for Execute/acceptance:** `others/acceptance/anylysis/` — 16 REAL files of one
+girl (5 УЗИ заключения: матка/щитовитка/малочка/бр полости/почка · 9 lab PDFs: оак/оам/
+биохимя/гормон/вич/пцр/торч/сахар/группа · a 171 MB УЗИ video · a summary Order_results PDF).
+The executing session MUST open these and cross-check every render below against them. Real
+УЗИ бланк anatomy (verified by reading all five): ONE file = detailed protocol (organ
+measurements; эндометрий М-эхо, антральные фолликулы PER OVARY as ranges «8–10 / 7–9», cycle
+day, volumes with printed norms) + a short «Заключение:» diagnosis section + usually
+«Рекомендовано:». Findings are COMMON (3 of 5 here: аденомиоз матки · диффузное изменение ЩЖ ·
+фиброзная мастопатия); «clean» = «эхопатология не выявлена / без эхопатологии».
+
+**1. Board «Заключения» card** (photo + caption + buttons; the pinned topic card carries the
+SAME caption, synced — lab `post_card_photo` board/topic mechanism; KEYBOARDS differ by place:
+the board card has `📂/📋`, the topic card has `📋` + the §4.7 verdict-kind buttons):
+```
+[фото паспорта]
+🤰 Каримова Камила · 28 мая
+[📂 Топик] [📋 Список]
+```
+- No arrival buttons (documents travel, not the girl). `📋 Список` STAYS — the collected
+  checklist with all-✅ marks (lab renderer, «loaded» state) so the doctor sees the set is
+  complete.
+- Caption verdict tail (board + topic, synced), bare before the verdict:
+  `· 🟢 Подходит` / `· 🟢🤒 Подходит, лечение` / `· 🤒🧪 Лечение и анализы` / `· 🔴 Не подходит`.
+
+**2. `📂 Топик` button lifecycle — lab copy (verified in `board_service.py`):** topic created
+EAGERLY at dispatch → button GREEN (direct jump url). Sweep deleted it → button repainted BLUE
+(callback) BEFORE the thread is nulled → press: instant 1:1 rebuild from the DB (pinned
+passport card + full history re-posted by file_id), link inserted, toast, button green again.
+A delivery into a dead thread self-heals (mark swept → forget → rebuild → deliver once — the
+existing F-Z4a fix). **Doctor TTL:** same 12 h idle sweep as the lab; an UNANSWERED message
+(the doctor's or the manager's) keeps the topic alive; after the answer — 12 h, then delete.
+
+**3. Topic title — verdict glyphs IN FRONT, code-composed:** `{glyphs} Фамилия И.О. (Manager)`
+(lab format). Glyph rule: `🔵` waiting → then `🟢` if подходит / `🔴` if отказ / no circle for
+cure-first; `+🤒` when the verdict has a treatment component; `+🧪` when it has an analyses
+component. Full set: 🔵 · 🟢 · 🟢🤒 · 🟢🧪 · 🟢🤒🧪 · 🤒 · 🤒🧪 · 🧪 · 🔴.
+
+**4. Program icon — 👑 for сурмама+донор (owner 2026-07-10).** Topic icon id
+`5357107601584693888` (from the fixed `getForumTopicIconStickers` set — fetched live, bots may
+use ONLY that set; current: 🤰 `5386609083400856174`, 👶 `5377675010259297233`). The 🤰👶
+combined-program emoji is replaced by **👑 EVERYWHERE in code** (list rows `_PROGRAM_ICONS`,
+program-choice buttons, the 🎯 card line, lab + doctor topic icons). Group avatar — like the
+lab's. Board header text — written in the lab-access-mcp design, not here.
+
+**5. Delivery composition — ONE rule for everything:** *clean files ride in packs; EVERY file
+with a finding goes as its OWN message with its ⚠️ text below it; the VIDEO always stays in
+the main УЗИ pack (it never travels with a problem file). The doctor sees every deviation
+without opening a single file.* Pack = album ≤10 (Bot API limit); «как файлы» mode — all items
+sent as documents. **Live probe 2026-07-10** (dev bot, cleaned up): PDF+mp4 both as
+`type=document` in one `sendMediaGroup` + caption → OK; a video `file_id` inside a documents
+album → `400 MEDIA_INVALID` (file_id type is fixed) → the video is RE-UPLOADED from captured
+bytes (GCS / local Bot API disk) — Plan detail. Section headers in captions are BOLD.
+
+Renders (real filenames; «УЗИ:»/«Кровь:»/organ titles bold):
+```
+── main УЗИ pack: video + CLEAN заключения ──────────────
+🎬 video_2026-06-15_14-53-28.mp4
+📄 Рахмонова Озода бр полости.pdf
+📄 Рахмонова Озода почка.pdf
+
+<b>УЗИ:</b> брюшная полость, почки — без отклонений.
+
+── each finding-бланк SEPARATELY (video stays above) ────
+📄 Рахмонова Озода матка.pdf
+
+<b>УЗИ малого таза:</b>
+⚠️ Аденомиоз матки.
+Эндометрий 11 мм. Фолликулы: 8–10 / 7–9.
+Рекомендовано: УЗИ в динамике, консультация гинеколога.
+
+── all-clean case: ONE pack, video + ALL заключения ─────
+🎬 video…mp4  📄 матка  📄 щитовитка  📄 малочка  📄 бр полости  📄 почка
+
+<b>УЗИ:</b> малый таз, щитовидка, молочные железы, брюшная полость,
+почки — по заключениям без отклонений.
+Эндометрий 11 мм. Фолликулы: 8–10 / 7–9.
+
+── lab analyses, clean → packs ≤10 ──────────────────────
+📄 оак.pdf  📄 биохимя.pdf  📄 сахар.pdf  📄 группа.pdf
+
+<b>Кровь:</b> общий анализ, биохимия, глюкоза/HbA1c, группа крови +
+резус (II положительная) — всё в норме.
+
+── lab analysis with deviations → separately ────────────
+📄 Рахмонова Озода пцр.pdf
+
+<b>ПЦР:</b>
+⚠️ Трихомониаз: положительно.
+⚠️ Уреаплазма: положительно.
+Гонококк, микоплазма, хламидия — отрицательно.
+```
+- Video without a заключение-бланк → ⚠️ `Заключение узиста не приложено`.
+- Program key numbers (эндометрий, АФК) are ALWAYS visible — in the матка message when it is
+  separate, else in the main pack caption. Missing endometrium (rare) → accepted, bold
+  ⚠️ `Эндометрий в заключении не указан`.
+- Caption text is CODE-composed from stored slot data (below) — nothing is invented; the words
+  are the sonographer's/form's verbatim.
+
+**6. Lab-side УЗИ storage — additive `Slot` fields** (filled at reading/slotting time,
+Конвейер-1 intake code touched in this phase; old snapshots parse via defaults):
+- `conclusion` — the «Заключение:» text verbatim (optional — a bare video has none);
+- `recommendation` — the «Рекомендовано:» text when present;
+- `has_finding` — the reader's judgment «names a pathology vs не выявлено», recorded once;
+  every render decision (pack vs separate message) is then deterministic on it;
+- key numbers from the protocol body go into the EXISTING `parameters` (эндометрий; АФК
+  справа/слева; день цикла; тиреоидный объём with its printed norm — so numeric УЗИ values
+  join the deviation machinery).
+**Manager card:** УЗИ findings (`has_finding`) join the existing ⚠️ deviations block —
+`⚠️ УЗИ малого таза: аденомиоз матки` (today only numeric deviations show there).
+
+**7. Panel fixes (lab side, this phase):**
+- **Fluorography slot REMOVED entirely** from `_DONOR` and `_SURROGATE_DONOR`
+  (`apps/lab/features/board/panels.py`) — cleanup, compat with existing snapshots at Plan.
+- **`_SURROGATE_DONOR` УЗИ малого таза → the AFC variant** («+ подсчёт антральных
+  фолликулов», like `_DONOR.us_pelvis_afc`) — the doctor's words: for donor assessment the
+  pelvic УЗИ must count antral follicles, not only endometrium.
+- **Donor-program seatbelt:** a pelvic УЗИ бланк WITHOUT the follicle count → the slot does
+  NOT close, per-file reply asks the lab «попросите узиста дописать подсчёт антральных
+  фолликулов» — «собрано» cannot fire without it (caught at the lab while the girl is near).
+
+**8. Blood-group hook (new):** when the «группа крови + резус» analysis is read with a
+confident value → CODE updates the girl's card `blood_type` (shown in the 🏥 header). A
+girl's stated blood group is replaced by the lab-verified one.
+
+**9. Doctor-2 topic:** same rules, files = the donor slice (`_DONOR` minus fluorography) +
+after the files one message: `<b>🥼 Заключение 1-го врача (Иванов):</b> …` — his verdict +
+prescriptions VERBATIM; treatment-STATUS words are FORBIDDEN (no «уже лечится» — treatment may
+be merely potential). On the donor-try branch the message carries his exact surrogacy-rejection
+reason instead.
+
+**10. Scope:** PRIMARY round only («первичный анализ» — name it so in code). Secondary /
+additional analyses arriving later (reply-threading, duplicate cards) are specified TOGETHER
+with the analyses re-take flow, not here.
+
+### 4.7. Verdict flow in the topic (agreed 2026-07-10)
+
+**1. Verdict-KIND buttons on the pinned card — in the girl's TOPIC only** (the board card keeps
+its `📂/📋`). Four labeled buttons (labels stay until doctors are fluent — emoji-only or no
+buttons later, flow unchanged) + `📋 Список` on top; the two подходит buttons are GREEN
+(coloured-button helper):
+```
+Состояние 1 — исходное (вердикта нет):
+📌 [фото паспорта] · 🤰 Каримова Камила · 28 мая
+   [📋 Список]
+   [🟢 Подходит]  [🟢🤒 Подходит, лечение]
+   [🤒 Лечение]   [🔴 Не подходит]
+
+Состояние 2 — тап по типу → подтверждение тапа; ТЕКСТ карточки не меняется;
+кнопка «Да» НАЗЫВАЕТ выбранный тип (владелец 2026-07-10 — против слепого тапа):
+   [📋 Список]
+   [✅ Да, не подходит]  [◀ Нет]     ← или «Да, лечение» / «Да, подходит» /
+                                       «Да, подходит + лечение»; «Нет» возвращает четыре кнопки
+
+Состояние 3 — «Да» → выбор записан, мозг ведёт допрос в топике:
+   [📋 Список]
+
+Состояние 4 — вердикт подтверждён (✅ в диалоге) → карточка сразу перерисована:
+📌 … · 🤰 Каримова Камила · 28 мая · 🔴 Не подходит
+   [📋 Список]                ← кнопки типов не возвращаются
+```
+The card TEXT never changes between states — only keyboards. **Button taps are subject to the
+§4.5 item 6 verdict rights** (a tap IS pronouncing a verdict): the code checks the tapper's id —
+a nurse on a non-repeat girl / anyone outside the whitelist gets the refusal toast, the keyboard
+stays. **The tap is a DB hook:** the
+chosen kind is persisted (per-topic dialog state) and rides into the brain's STATE block — the
+brain KNOWS the kind and never guesses it; the kind later deterministically arms
+`set_program_gate`. **Free text without a button still works** (fallback): the brain parses,
+and ONLY when the kind is ambiguous asks «она уже сейчас подходит, или сначала вылечиться?».
+**Doctor 2 — identical buttons and flow** (his domain is donor eligibility).
+
+**2. Gate consequence (confirms §4.3 G):** kind «подходит» / «подходит + лечение» → gate NOT
+armed (opens/clears); «лечение» (cure-first) → ДИФ+Вылет stay red; «отказ» → §4.1 item 6
+branching. Deterministic code on the recorded kind — never the brain.
+
+**3. Interrogation ladder — three depths** (no question when the doctor's own text already
+carries the answer):
+- **«Подходит»** — light, ONE ❓: «На чём основано решение — пара слов? Может, что-то и
+  смутило, но некритично?» One sentence suffices.
+- **Prescription** — clinical rationale (why THESE drugs / what is treated) + the
+  EXECUTABILITY drill (below).
+- **«Не подходит»** — deepest: an irreversible decision needs the doctor's professional,
+  near-scientific reason (which findings close the program and why).
+
+**4. Executability rule (owner 2026-07-10).** Every plan step must be EXECUTABLE by a manager
+with zero medical knowledge. Exactly three allowed step forms:
+1. **concrete treatment** — drug + dose + duration;
+2. **named investigation** — a specific analysis / ЭКГ / МРТ / anything — but NAMED;
+3. **external doctor WITH the goal** — which doctor and what he must do («вылечить X» or
+   «назначить лечение X»).
+A step not fitting any form is NOT recorded — the brain asks for the missing concreteness
+ONLY («❓ Чем поднимать — какой препарат, доза, срок?»). **The brain NEVER invents options the
+doctor did not say** (offering «пусть решит терапевт» when no external doctor was mentioned is
+a defect); the external-doctor form appears only when the doctor himself names it. One
+GENERALIZED example of this drill goes into the doctor brain:
+```
+Врач:  пусть пропьёт что-нибудь для щитовидки, потом покажете
+Бот:   ❓ Что именно пропить — препарат, доза, срок?
+Врач:  пусть эндокринолог подберёт                ← врач САМ назвал внешнего
+План:  🧪 Консультация эндокринолога — назначить лечение щитовидной железы.
+```
+*Closes a real hole found in the manager-side brain (`7-treatment.md` takes prescriptions
+VERBATIM with no specificity check — «поднять гемоглобин» would have passed to a manager who
+cannot execute it). The drill at the doctor SOURCE guarantees the manager side receives only
+executable plans.*
+
+**5. Evidence files — the DOCTOR designates, the brain points.** The brain proposes the basis
+by POINTING at concrete files/deviations («Основание — ПЦР от 29 июня, трихомониаз и
+уреаплазма положительные?»); the doctor confirms or corrects; the doctor-confirmed set is
+recorded. CODE invariant in `record_response` (foundation §9А): no verdict event without
+non-empty motivation AND evidence file ids.
+
+**6. Reject continuation:** right after the reject ✅ the brain ITSELF asks doctor 1 the donor
+question (no manager in the loop; the donor age gate first — blocked age → the brain answers
+itself «на донора не подходит по возрасту») — full branching in §4.1 item 6.
+
+**7. The §13.6 prompt «Назначить что-то дополнительно?» is REMOVED** — the doctor writes
+prescriptions in his own words; the plan normalization handles them.
+
+**8. Pins — TWO:** first the passport card (as everywhere), second the FINAL normalized
+verdict message (the treatment plan or the reject) — pinned when the verdict commits.
+
+**9. Draft cleanup:** after ✅ the whole interrogation exchange (brain questions, doctor
+answers, the confirm screen) is DELETED — the topic keeps ONE normalized verdict message
+(same draft-cleanup discipline as the message composer).
+
+**10. Manager side — nothing new and NO ping:** the verdict shows passively through the §4.3
+statuses (🟢/🔴 line + plan expandable on card and list, ДИФ/Вылет buttons).
+
+**Example dialog (kind button + drill), end to end:**
+```
+Врач жмёт [🤒 Лечение] → [✅ Да, лечение]
+Бот:   Что назначаете? (препарат, доза, срок)
+Врач:  феррум лек 1 таб 2 раза в день месяц, потом оак повторно
+Бот:   Вердикт: сначала лечение.
+       Основание: ОАК от 8 июня — гемоглобин 90 г/л, анемия.   ← мозг указал на отклонение
+       План:
+       🤒 Феррум Лек 1 таб × 2 р/день, 1 месяц.
+       🧪 ОАК повторно после курса.
+       [✅ Подтверждаю] [✏️ Исправить] [◀ Отмена]
+✅ →  тост · карточка+название топика перерисованы (🤒🧪) · план закреплён вторым пином ·
+      черновики удалены · событие записано · гейт остался закрытым
+```
+
+### 4.8. Rounds — the girl's topic over time (agreed 2026-07-10)
+
+**1. One topic per girl PER DOCTOR GROUP; every round lands in it.** A `surrogate_donor` girl
+has TWO topics — one in doctor-1's group, one in doctor-2's group; each follows these rules
+independently. The cure-first loop (§4.3 F) makes round 2+ part of THIS phase: plan done →
+re-take «собрано» → the §4.1 code trigger dispatches to the doctor again. All of a girl's
+rounds live in her ONE topic of that group, chronologically (old above, new below).
+
+**2. Two round kinds — the code knows which from the send content, never guesses:**
+- **PRIMARY** — the full program panel (the first submission, or a full re-submission after the
+  set expired, e.g. she vanished for two months and everything went stale). Clean flow from
+  scratch: the new card is BARE — `🤰 Каримова Камила · 20 сентября`, `📋 Список` = the full
+  panel, no trace of old verdicts.
+- **SECONDARY** — a re-take / additional items per the doctor's plan. The new card carries the
+  **imprint of the previous verdict** so the doctor instantly sees the context:
+```
+[фото паспорта]                              ← реплаем на предыдущую карточку
+🤰 Каримова Камила · 15 июля · 🤒🧪 Лечение   ← хвост ПРОШЛОГО вердикта
+[📋 Список]                                   ← список = ТОЛЬКО пересданное /
+[🟢 Подходит]  [🟢🤒 Подходит, лечение]          заключения внешнего врача
+[🤒 Лечение]   [🔴 Не подходит]               ← кнопки типов возвращаются (§4.7 state 1)
+```
+The card holds ONLY the list; the actual files + translations arrive as separate topic
+messages per the §4.6 delivery rules. Round 3+ — same two kinds, any sequence.
+
+**3. Card reply chain.** Every new round card (topic AND board) is sent as a REPLY to the
+previous round's card. Verified in the docs: the Bot API has NO age limit on replies — a
+year-old target works; `allow_sending_without_reply=true` is the belt (a deleted target →
+the card still sends, just without the reply arrow). Topic cards die with the 12 h sweep —
+the rebuild re-posts them with NEW ids, which are STORED (the doctor-side work table keeps
+per-round card message ids), and the chain replies to the re-posted instance. Board
+(«Заключения» = General) cards are never swept — that chain lives for years untouched.
+
+**4. Pins — every milestone, forever.** Pinned in the girl's topic: every round card · every
+final verdict/decision message · every question card (§4.14) · every question-cancel reason
+message. Old pins are NEVER removed (a forum group is a supergroup — pins are unlimited; the
+pin bar cycles). The TOP pin is always the newest milestone: open a huge topic, tap the pin
+bar — you jump straight to the current point of her history. The board has NO pins — it is the
+reply CHAIN (item 3). Pin pointers live in the case snapshot (`pinned_message_ids`, §4.10);
+a rebuild re-pins everything.
+
+**5. External doctor conclusions → OUR doctor 1 approves.** Whatever an external doctor
+concludes or prescribes, the approval always comes from OUR doctor 1 — even when it was
+doctor 2 who sent her to the external doctor.
+
+**6. The closing-🧪 rule (verified on the harvest corpus, 43 real doctor treatment messages).**
+A cure-first «лечение» verdict MUST end with a closing 🧪 step — a NAMED re-take or an external
+doctor's clearance; without one the brain asks: «Что подтвердит выздоровление — пересдача
+чего?». Physically necessary: the §4.1 trigger re-dispatches her on that re-take's «собрано» —
+no closing step, no way back to the doctor. «Подходит + лечение» is exempt (corpus:
+«Рахмонова Озода. Подходит. Только дайте ей препарат железа — пусть пьёт и к нам приезжает,
+не отменяя препарат» — no re-take). Corpus evidence for the rule: «хламидиоз… после лечения
+пересдаёт анализы на инфекции и цитологию» · «консультация терапевта… если полечит и разрешит
+беременность, пересдаст анализы» · «швы должны зажить, ждём 4 месяца, потом повторно УЗИ и
+анализы». *Конвейер-3 note (captured, not built here): doctors demand treatment CONTROL in
+real practice — «Покажите её лечение», «видео, где она принимает таблетки».*
+
+**7. Recreate flow (precise wording, completes §4.6 item 2):** the swept topic's button is
+BLUE with no stale link → tap → topic created → the jump link loads into the button → button
+GREEN + toast → then the FULL history up to the deletion (all rounds: cards, files, verdicts)
+loads into the group, and everything is re-pinned.
+
+### 4.9. 💬 badges + the unread-items inbox (agreed 2026-07-10)
+
+**1. Badges — always WITH the count, four places:**
+- list row: `3. Каримова Камила 👑 💬2` (after the name — existing `_with_unseen_badge`);
+- card submenu aggregate button: `[🧪🥼🤒 💬2]`;
+- the specific stage button inside the submenu: `[🥼 Врач 💬2]` / `[🧪 Анализы 💬1]` — the
+  SOURCE is visible by which button carries the badge (no separate emoji per source needed);
+- the «Потенциальные» tab button: the TOTAL across all girls.
+Counter mechanics = the existing fold `compute_unseen_lab_msgs(events, section=…)` — already
+parameterized; doctor messages write their event with `section="doctor"` (event naming — item
+№15).
+
+**2. The inbox: tap the badge-carrying stage button → sub-card + unread ITEMS below.** The
+sub-card nav is `[◀ Назад]` only (no «Написать» button anywhere — §0 glossary). Each unread
+item is its own message with BLUE buttons:
+```
+┌ суб-карточка ───────────────────────────┐
+│ 🔵 🥼 25 мая ждём заключение 2 дн.      │
+│ [◀ Назад]                               │
+└─────────────────────────────────────────┘
+┌ пункт 1 ────────────────────────────────┐
+│ 🥼 Врач Иванов — ответ на ваш вопрос    │
+│ «можно ли ей кофе?»:                    │
+│ «Можно, но не в день сдачи анализов.»   │
+│ [Ответить] [Прочитано]                  │
+└─────────────────────────────────────────┘
+┌ пункт 2 ────────────────────────────────┐
+│ 🥼 Врач Иванов: пусть приедет натощак.  │
+│ (+ фото направления)                    │
+│ [Ответить] [Прочитано]                  │
+└─────────────────────────────────────────┘
+```
+
+**3. Items — «one reaction = one item».** The BRAIN structures the raw unread messages into
+items (structural markers, like `[[CONFIRM]]`), the CODE renders the messages + buttons;
+restart-safe — items derive from the unread events, buttons carry event ids. Rules:
+- several messages about ONE thing (a photo + its follow-up text) → ONE item;
+- two DIFFERENT questions — even inside one message → TWO items (each needs its own answer,
+  delivered as a reply to ITS message);
+- an ANSWER to the manager's question → the item quotes her question + the answer (see пункт 1
+  above).
+
+**4. Buttons (blue):**
+- **[Прочитано]** — NO confirmation: the item message is DELETED immediately, the message is
+  marked seen (a seen-event is written — history stays intact), badge −1.
+- **[Ответить]** — the OTHER items are hidden → the normal reply dialog (text → confirm
+  `[✅/✏️/◀]` → delivered into the doctor topic as a REPLY to that exact message). After ✅ —
+  exit to the MAIN CARD (standard flow navigation); the answered item counts as seen; the
+  remaining unread stay behind the badges — she re-enters via the card button when she wants.
+- **Just typing** (an ordinary flow action, not an answer) — the items are hidden for the
+  dialog the same way; ✅ → main card; **◀ Отмена** → back to the sub-card with the items
+  re-rendered.
+
+**5. Seen is PER-ITEM** (answered or «прочитано» — minus one). This changes the lab's current
+«relay all → mark all seen» behaviour — the LAB is RETROFITTED to this same per-item inbox
+mechanism.
+
+**6. Notification sound (checked 2026-07-10):** the Bot API cannot control notification
+sounds (only silent/normal). A manager MAY set a client-side custom sound on the bot's chat
+(Telegram: chat profile → Уведомления → Звук, any ≤5 s file). With our no-pings principle the
+bot sends her nothing on a doctor message — badges are silent edits — so nothing rings unless
+that principle is ever revisited. Informational, nothing to build.
+
+### 4.10. Data model — the doctor-side tables (agreed 2026-07-10)
+
+**Core decision — split «who the person is» from «what he does and where»** (owner 2026-07-10;
+*supersedes foundation §9's `handles_surrogate`/`handles_donor` booleans on the person row*).
+The flags-on-person shape breaks on four REAL future scenarios: vacation substitution · a
+second gynecologist sharing the load · главврач present in both groups · new duty kinds from
+Конвейер-3/4 (treatment supervision, external experts). The duties table absorbs all four with
+zero migrations.
+
+**Registry (migration in the `call_bot` namespace, like `lab_partners` 019):**
+
+```sql
+-- call_bot.doctor_groups — реестр врачебных групп (свип/доска итерируют по нему)
+id           bigint PK
+tg_group_id  bigint NOT NULL UNIQUE  -- id форум-группы в Telegram
+label        text NOT NULL           -- closed set, StrEnum in code, ENGLISH values:
+                                     -- 'doctor_1' | 'doctor_2' (new group kind = new member)
+is_active    boolean NOT NULL DEFAULT true
+created_at   timestamptz NOT NULL DEFAULT now()
+
+-- call_bot.doctor_partners — только ЛИЧНОСТЬ, никаких обязанностей
+id            bigint PK
+full_name     text NOT NULL           -- «Иванова Наталья Николаевна» — мозг обращается по имени
+medical_role  text NOT NULL           -- 'gynecologist' | 'chief_doctor' | … ENGLISH values
+                                      -- (informational — behaviour is driven by duties)
+telegram_id   bigint NOT NULL UNIQUE  -- guard whitelist + verdict attribution
+language      text NOT NULL DEFAULT 'ru'
+is_active     boolean NOT NULL DEFAULT true
+created_at    timestamptz NOT NULL DEFAULT now()
+
+-- call_bot.doctor_duties — «этот человек делает ЭТО в ЭТОЙ группе»
+id          bigint PK
+doctor_id   bigint NOT NULL REFERENCES doctor_partners(id) ON DELETE CASCADE
+duty        text NOT NULL       -- 'surrogate_verdict' | 'donor_verdict' | 'verdict_override'
+                                -- (главврач); future WITHOUT migrations:
+                                -- 'treatment_supervision', 'uzi_expert', …
+group_id    bigint NOT NULL REFERENCES doctor_groups(id)
+is_primary  boolean NOT NULL DEFAULT true  -- кому шлёт авто-триггер §4.1, когда судящих несколько
+is_active   boolean NOT NULL DEFAULT true
+created_at  timestamptz NOT NULL DEFAULT now()
+-- partial UNIQUE (duty) WHERE is_primary AND is_active — ровно один primary на duty
+
+-- call_bot.nurses
+id           bigint PK
+full_name    text NOT NULL
+telegram_id  bigint NOT NULL UNIQUE   -- guard + attribution (repeat-girl verdicts, §4.5)
+language     text NOT NULL DEFAULT 'ru'
+is_active    boolean NOT NULL DEFAULT true
+created_at   timestamptz NOT NULL DEFAULT now()
+
+-- call_bot.doctor_nurse — чья медсестра (M2M)
+doctor_id  bigint REFERENCES doctor_partners(id) ON DELETE CASCADE
+nurse_id   bigint REFERENCES nurses(id) ON DELETE CASCADE
+PRIMARY KEY (doctor_id, nurse_id)
+-- future seam (NOT built): a group_id column here, if a two-group doctor's nurse
+-- must ever be restricted to one group
+```
+
+How the duties model kills the crutches: «1-й врач» = the active PRIMARY
+`duty='surrogate_verdict'` row (the §4.1 trigger dispatches to him); vacation substitution =
+flip two duty rows, people untouched; a second gynecologist = a non-primary duty row; главврач
+in both groups = two `verdict_override` rows; a new partner kind = a new duty word.
+
+**Derived, never stored:** writers of group X = doctor_partners with an active duty in X + their
+nurses via `doctor_nurse`; read-only members = `managers` (existing table) + the owner.
+
+**Work pair (NEW migration namespace `db/migrations/doctor/001_init.sql`, lab mirror):**
+
+```sql
+-- call_bot.doctor_cases — кейс девушки у конкретного врача (топик = кейс)
+id                bigint PK
+contact_id        bigint NOT NULL REFERENCES contacts(id) ON DELETE CASCADE
+doctor_id         bigint NOT NULL REFERENCES doctor_partners(id)  -- кто реально судит
+topic_thread_id   bigint NULL          -- живой топик; NULL = свипнут (rebuild по 📂/доставке)
+pending_question  boolean NOT NULL DEFAULT false  -- неотвеченный вопрос → 12ч-свип НЕ трогает
+snapshot          jsonb NOT NULL DEFAULT '{}'
+created_at        timestamptz NOT NULL DEFAULT now()
+last_activity_at  timestamptz NOT NULL DEFAULT now()  -- питает свип
+UNIQUE (contact_id, doctor_id)         -- ОДИН кейс на пару «девушка+врач»
+-- индексы: (doctor_id); свип-частичный (last_activity_at)
+--          WHERE topic_thread_id IS NOT NULL AND NOT pending_question
+-- сурмама+донор ⇒ ДВА кейса (по группе на врача), каждый со своим топиком (§4.8)
+
+-- call_bot.doctor_case_events — append-only журнал кейса (зеркало lab_events)
+id          bigint PK
+case_id     bigint NOT NULL REFERENCES doctor_cases(id) ON DELETE CASCADE
+event_type  text NOT NULL              -- topic_created / card_posted / verdict_committed / …
+payload     jsonb NOT NULL DEFAULT '{}'
+created_at  timestamptz NOT NULL DEFAULT now()
+created_by  bigint                     -- telegram_id действовавшего (врач/медсестра/0=код)
+-- индексы: (case_id, created_at), (event_type)
+```
+
+**`snapshot` layout** (frozen-Pydantic model like `LabSnapshot`; everything §4.6–4.8 must
+remember):
+```
+rounds: [ { no, kind: "primary"|"secondary",
+            board_card_message_id,     -- карточка на доске (реплай-цепочка §4.8)
+            topic_card_message_id,     -- закреплённая карточка в топике
+            verdict_message_id | null, -- финальное вердикт-сообщение (пин)
+            chosen_kind | null,        -- тип с кнопки до подтверждения (§4.7 hook); значения =
+                                       -- 4 кнопки: 'approved'|'approved_with_plan'|'cure_first'|
+                                       -- 'rejected' (в событии №15 первые два сливаются в 'approved')
+            file_refs: [...] } ]       -- для rebuild 1:1
+pinned_message_ids: [...]              -- перезакреп при rebuild
+```
+
+**Extension principle (owner 2026-07-10) — growth WITHOUT touching the DB:** new needs = new
+`event_type` strings (text, no DB enum) + ADDITIVE `payload`/`snapshot` JSONB keys (old readers
+ignore unknown keys — database.md §20; removals via a graceful-read period). A COLUMN exists
+only where SQL must index/filter (that is why `pending_question` is a column and rounds are
+JSONB). The cases pair is final as written — no reshaping expected.
+
+**Relations:**
+```
+doctor_groups ──1:N── doctor_duties ──N:1── doctor_partners ──N:M── nurses (doctor_nurse)
+contacts ──1:N── doctor_cases ──N:1── doctor_partners;  doctor_cases ──1:N── doctor_case_events
+candidate_events (по contact_id) — БИЗНЕС-события девушки (№15);  managers — читатели, без новой таблицы
+```
+
+### 4.11. Events in `candidate_events` (agreed 2026-07-10)
+
+**Principle — ONE source of truth.** A girl's truth is her single chronological event list
+(`candidate_events`, current cycle). The card fold and the brain's HISTORY are two projections
+of that one list; the LATEST event wins. Old and new event types live in ONE fold loop — the
+proven precedent is `compute_analyses.py`: legacy `ACTION_SCHEDULED(kind=analysis)` /
+`ANALYSIS_SUBMITTED` and conveyor `SENT_TO_LAB` / `ANALYSES_COLLECTED` are branches of the SAME
+chronological walk. The doctor gets the identical treatment: new branches inside the existing
+`compute_doctor_1st/2nd`, no parallel fold, no priority logic, no data conversion.
+
+**New event types:**
+
+| Event | Written by | When | Read by |
+|---|---|---|---|
+| `sent_to_doctor` | the §4.1 code trigger | dispatch to a doctor | fold → 🔵 «ждём заключение»; brain HISTORY |
+| `doctor_verdict` | `record_response` MCP | the doctor's ✅ | fold → 🟢/🔴 line + plan hints + GATES; brain; future AI-verdict corpus |
+| `doctor_message` | message delivery (both directions) | doctor↔manager message | 💬 badges (`section="doctor"`), the §4.9 inbox |
+| `blood_type_verified` | the §4.6-8 lab hook | blood group read confidently | audit trail (the card reads `contacts.blood_type`) |
+`partner_messages_seen` — already exists, works as-is with `section="doctor"`.
+
+**Payloads (all values English; bilingual texts as `full_ru`/`text_ru` + `_uz` per the
+canonical-keys convention):**
+```
+sent_to_doctor:  case_id · doctor_id · round_no · round_kind ('primary'|'secondary') · slots[]
+
+doctor_verdict:
+  kind          'approved' | 'cure_first' | 'rejected'   -- «подходит+лечение» = approved + план
+  motivation    -- дословное врачебное обоснование; КОД не пишет событие без него (§9А)
+  reason_code   -- из словаря; начальный словарь заводится из harvest-корпуса
+  evidence_file_ids[]                 -- файлы-основания, подтверждены врачом (§4.7-5)
+  plan: [ { order, step: 'treatment'|'analyses',   -- 🤒/🧪 — какой флоу исполняет
+            text_ru, text_uz,                       -- текст шага для карточки
+            drug, dose, duration,                   -- структурно, когда шаг = лечение
+            closing: bool } ]                       -- замыкающий 🧪-шаг (§4.8-6)
+  clinician_id · clinician_kind ('doctor'|'nurse'|'chief_doctor') · case_id · round_no · program
+  -- поля required_retests из §9А НЕТ: пересдачи = 🧪-шаги плана (одна правда)
+
+doctor_message:  direction ('manager'|'doctor') · section 'doctor' · case_id · doctor_id ·
+                 text_ru · text_uz · file_ids · topic_message_id · group_key (склейка §4.9)
+
+blood_type_verified:  value · file_id
+```
+
+**Gate — NO event, NO tool (owner 2026-07-10; *supersedes foundation §6 `set_program_gate`*).**
+ДИФ/Вылет redness is 100% computable from two already-recorded facts: the verdict `kind` +
+the girl's program (§4.3 G matrix). A separate gate event would be a second truth that can
+drift. Three layers instead:
+1. **CODE** — the fold computes the gate from verdict+program and paints the buttons;
+2. **STATE** — the code injects a ready line into the manager brain's STATE
+   (`dif: blocked (donor program) · flight: blocked (cure-first)`) — the existing
+   `age/program blocks:` pattern, brain must refuse EARLY in words (`8-producer.md`);
+3. **BRAIN RULES** — the WHY is written into the brain so it explains «почему ДИФ красный»
+   like a human.
+**Old-verdict mapping in the gate fold:** legacy `analysis_result` values — `ok` → open ·
+`treatment_needed` → blocked until a later approved · `rejected` → global stop (unchanged).
+
+**Legacy events — kept, read as-is, ZERO migration (verified on PROD 2026-07-10, read-only):**
+prod has 416 girls with history (94 active); old-world doctor data = 20 manual doctor-1 visits
++ 19 verdicts (10 `ok` / 6 `treatment_needed` / 3 `rejected`) across 14 girls; doctor-2 manual
+events: ZERO ever; exactly ONE girl mid-visit today. Why keeping matters: 3 girls' GLOBAL STOP
+and 6 girls' treatment lines render FROM those old events — dropping the read branches would
+un-stop rejected girls on deploy day. Conversion = code + risk for zero gain (39 events).
+The manager brain's manual doctor actions (`doctor rejected…`, `reschedule doctor visit`)
+STAY — they close the transitional tails.
+
+**Deploy day — nothing is redistributed:** every card renders from the same list as yesterday;
+the NEW tables start EMPTY by design (a `doctor_case` is born the first time the conveyor
+dispatches that girl); the only manual step is seeding the registry (groups, doctor_partners,
+duties, nurses) — setup, not data.
+
+**Readers checklist (the fix-4 K-1 lesson — an event type unknown to a reader renders «?»).**
+Every new EventType MUST be registered in ALL consumers in the same phase:
+1. fold branches — `compute_doctor_1st` / `compute_doctor_2nd` (+ the gate fold);
+2. `advisor_context.py` — a renderer line per type + the `_DOCTOR_EVENTS` / `_LAB_EVENTS`
+   scope sets (`HistoryScope.DOCTOR` already exists and awaits exactly these);
+3. reports — `detailed_rows.py` / `summary_tables.py`;
+4. the unseen fold — accept `doctor_message` beside `lab_message`.
+Plan-stage rule: `grep` EVERY consumer of `candidate_events` and task each one explicitly.
+
+### 4.12. Rounds mechanics + plan-step linkage (agreed 2026-07-10)
+
+**1. `round_no` — computed, never stored.** A round is born by a `sent_to_doctor` event;
+`round_no` = the count of previous `sent_to_doctor` events **of the same case** + 1 — the fold
+counts it straight off the event list. Rounds are linked by chronology alone (visually — the
+§4.8 card reply chain). A `surrogate_donor` girl has two cases → two independent counters.
+Legacy manual doctor events produce NO rounds (conveyor events only). This CLOSES the
+foundation §9А open question «точный механизм связки раундов».
+
+**2. Plan-step ↔ launched-flow linkage** (closes the §4.3 open point). The problem: the card
+must know a plan step is STARTED (leaves the hint, becomes a live line) and later DONE.
+Mechanics — the brain judges, the CODE resolves every id (the F-Z8a / fix-3 §4.4 seatbelt:
+a model NEVER carries internal ids — a guessed id broke reuse-sends live):
+- the plan arrives in the brain's STATE as a CODE-composed NUMBERED list (шаг 1, шаг 2…);
+- launching a flow (treatment pre-filled from a 🤒 step; a re-take from a 🧪 step), the brain
+  passes ONLY the step number (`plan_step: 1`) — a number it sees in its own STATE;
+- the TOOL itself resolves the latest `doctor_verdict` event of the case in code and stamps
+  `{verdict_event: <code-resolved>, step: 1}` into the launch event's payload (additive JSONB
+  key — §4.10 extension principle, no migration);
+- the fold then subtracts: a step with a launch mark leaves the hint; the linked flow closing
+  (treatment 🟢 / the re-take's «собрано») makes it DONE. Two same-type pending steps are
+  disambiguated by the explicit number.
+**Fallback:** a launch the brain did not link (an unrelated flow — no mark) breaks nothing:
+the step just stays in the hint; the next verdict REPLACES the whole plan anyway.
+
+**3. The loop:** the closing 🧪 step's «собрано» → the §4.1 trigger re-dispatches → new round
+(secondary card with the previous-verdict imprint, §4.8) → the new verdict's plan fully
+replaces the old one in every hint.
+
+**Walkthrough:**
+```
+Раунд 1, вердикт «лечение»: шаг1 🤒 антибиотик · шаг2 🧪 мазок после (closing)
+  подсказка: [🤒 антибиотик, 🧪 мазок]
+Менеджер запускает лечение (предзаполнено из шага 1; мозг передал plan_step=1)
+  подсказка: [🧪 мазок];  живая 🟡 🤒 на карточке
+Лечение 🟢; менеджер запускает пересдачу (plan_step=2)
+  подсказка пуста;  живая 🟡 🧪
+«Собрано» → авто-отправка → раунд 2 (round_no=2, secondary) → вердикт «подходит» → гейт открыт
+```
+
+### 4.13. The doctor brain — surface passport (agreed 2026-07-10)
+
+**Who he is.** The operator of a doctor group (`ai/surfaces/doctor-operator/`), Russian 100%,
+house-style = the lab-operator brain (117 lines, the template). THREE jobs:
+1. **record verdicts** — kind (button or text), the §4.7 interrogation ladder, step
+   executability, evidence pointing, confirm → `record_response`;
+2. **relay doctor ↔ manager** messages per the shared `messaging.md`;
+3. **relay doctor ↔ LAB** (owner 2026-07-10) — mechanics defined in the communication block.
+He NEVER judges medicine — the doctor judges; the brain structures and interrogates to
+completeness. Machinery: session PER TOPIC (lab pattern), own `DoctorPool` semaphore,
+kill-switch on `Surface.DOCTOR_OPERATOR`, a `SurfaceConfig` registry row + builder.
+
+**Input blocks:**
+
+| Block | Content |
+|---|---|
+| PLACE | the girl's topic — or the «Заключения» board (girl-less: who handles it → item №12) |
+| ROLE | who wrote/tapped: name + registry role (doctor / nurse / главврач) + the REPEAT-GIRL flag (the nurse's verdict right, §4.5) |
+| HISTORY | THIS topic's chronology (rounds, verdicts, Q&A — old and new events in one timeline) — built by the existing `AdvisorContextBuilder` with the ready `HistoryScope.DOCTOR` filter (medical slice only, never manager internals) |
+| STATE | program · round no + kind · `chosen_kind` from the button (§4.7 hook) · the current plan as a CODE-NUMBERED list (for §4.12 step marks) · the collected panel · the gates line (`dif: blocked…` §4.11) · **deviation lines with file numbers** («ОАК от 8 июня: гемоглобин 90 ↓ — файл 3») · **the CODE-NUMBERED file list of the set** · today · the owning manager |
+| INPUT | the doctor's text / a button tap / a file (incoming-file routing — item №13) |
+
+**Tools (the brain's hands):**
+- `record_response` — writes the verdict (code invariant: refuses without motivation +
+  evidence, §9А);
+- `deliver_to_topic` (doctor side) — delivery to the manager; **extended with `file_no`**: the
+  brain names a file NUMBER from its STATE list, the code attaches the stored file itself;
+- `read_file` — the EXISTING tool, reads ONLY the file attached to the current turn (verified
+  in code: `ctx.file_id` is code-supplied, no file selector — deliberate);
+- **`read_case_file(file_no, prompt)` — NEW tool (does not exist today, must be built):** reads
+  a STORED file of the girl's set. The brain passes the NUMBER from its STATE list (the F-Z8a
+  belt — a model never carries internal ids); the CODE resolves it to the stored refs.
+  Retrieval: **vision reads (Gemini) go straight from GCS by `gs://` URI — no download at all**
+  (Vertex native; the reason GCS was chosen); the Claude fallback downloads GCS bytes; a
+  re-POST into a topic tries the `telegram_file_id` first (instant, free) → dead id → GCS bytes
+  re-upload. Telegram id = the fast lane, GCS = the eternal truth (capture writes it
+  unconditionally, §10). Both new abilities live in `libs/` (surface-gated — the lab and the
+  manager brains get them too).
+STATE deviations + `read_case_file` together mean: 95% of evidence-pointing is instant and
+free from STATE; the deep read is there for the unforeseen (the doctor argues, asks «а что
+точно написано в цитологии?») — the brain decides by situation.
+
+**Brain file layout (lab mirror; verbatim texts written at Execute — the LOGIC is fully
+specified by §4.5–§4.12):**
+```
+ai/surfaces/doctor-operator/CLAUDE.md      -- thin role: who you are, three jobs, blocks,
+                                              hands, language, output discipline
++ shared rules included as-is: conductor.md · messaging.md · dialog-output.md · refusal-tone.md
++ ONE NEW rules file — the verdict discipline (the heart):
+    the 3-depth interrogation ladder (§4.7-3) · the executability rule + the generalized
+    drill example (§4.7-4) · NEVER invent options the doctor didn't say (§4.7-4) ·
+    the closing-🧪 rule for cure-first (§4.8-6) · evidence pointing (§4.7-5) ·
+    the donor question after a reject, age-gated (§4.1-6) · verdict rights: nurse =
+    repeat girls only, главврач = the last word (§4.5-6)
+```
+**Reuse vs new:** engine, sessions, pools, confirm mechanics, the four shared rule files —
+reuse 1:1. NEW: the thin `CLAUDE.md`, one verdict-rules file, the surface builder, the
+`read_case_file` tool, the `deliver_to_topic` file_no extension.
+
+### 4.14. Program-change questions to the doctor (agreed 2026-07-11; the CORE — girl-less asks + joint answering stay in item №22)
+
+**1. When a doctor question is needed at all.** Before ANY doctor involvement (no verdict, no
+treatment) the manager changes the program freely — himself, with a confirm, age gates in code
+(today's behaviour). A doctor QUESTION is required ONLY when the girl has doctor history:
+active treatment, a verdict, or a reject.
+
+**2. Program/panel change = manager brain + ONE MCP call + a deterministic CODE cascade.**
+The manager writes to his brain → the brain collects the mandatory REASON (stored in history)
+→ confirm → the brain calls `set_switch_program` (age gates inside). Then CODE — no brain —
+cascades: the lab checklist is redrawn INSIDE the live send (the lab sees new empty slots even
+mid-collection) · the topic icon changes (🤰→👑) · the manager card updates · a normal NAMED
+manager message drops into the girl's LAB topic (translated, hard-UZ):
+```
+Aynura:
+Qo'shimcha tahlillar topshirish kerak: AMG, follikulalar
+hisobi bilan kichik tos UZI, infeksiyalarga surtmalar.
+```
+
+**3. Who is asked, who may answer.** A donor-add question for a girl under treatment goes to
+DOCTOR 1 (he owns the treatment). The question-card buttons may be tapped by doctor 1 or
+главврач ONLY; everyone else (incl. the nurse) gets the refusal toast — same mechanism and
+texts as the lab.
+
+**4. The question card — minimal, ZERO body text.** Card = photo + short caption + buttons;
+the QUESTION itself is a separate named manager message; «what is missing» is shown by the
+existing checklist under `[📋 Список]` (✅ = covered by her files, ⬜ = missing):
+```
+┌── карточка вопроса (закреплена) ─────────────┐
+│ [фото паспорта]                              │
+│                                              │
+│ 👑 Каримова Камила · 10 июля · ❓ Донорство  │
+│                                              │
+│ [📋 Список]                                  │
+│                                              │
+│ [✅ Можно]   [❌ Нельзя]        ← синие      │
+└──────────────────────────────────────────────┘
+
+┌── сообщение менеджера (это и есть вопрос) ───┐
+│ Айнура:                                      │
+│ Девушка хочет участвовать и как донор.       │
+│ Можно?                                       │
+└──────────────────────────────────────────────┘
+```
+`[📋 Список]` → the TARGET program's checklist checked against her files:
+`✅ Umumiy qon tahlili · ✅ Qon guruhi · ⬜ AMG · ⬜ Kichik tos UZI + follikulalar · ⬜ Surtmalar`.
+
+**5. Placement — two cases.**
+- **History at doctor 1 EXISTS** (e.g. she is under his treatment): the card + question message
+  land in her LIVE topic; her files are ALREADY there — never re-posted. Board caption gains
+  `· ❓`; the topic title gains ❓.
+- **NO history at doctor 1** (a pure donor asks about surrogacy): the standard §4.6 dispatch
+  creates the case — fresh board card with `· ❓ Суррогатное материнство`, topic, her files per
+  §4.6, and the other doctor's conclusion IF IT EXISTS, §4.6-9 style:
+  `🥼 Заключение 2-го врача (Петрова): отказ — низкий АМГ.`
+Files are ALWAYS present (case Б — shipped with the dispatch; case А — already in the topic).
+
+**6. [✅ Можно] — the full path.** Tap → `[✅ Да, можно] [◀ Нет]` (anti-mistap, §4.7 pattern).
+Then the brain posts ONE stub message — the open-❓ discipline applies: buttons
+`[✏️ Исправить] [◀ Отмена]` ONLY, no ✅ until everything is answered:
+```
+Досдать для донора: АМГ, УЗИ малого таза с фолликулами, мазки.
+
+❓ Напишите, пожалуйста, на чём основано ваше решение —
+медицинское обоснование.
+
+❓ Назначите что-то дополнительно к списку?
+```
+The doctor answers → final confirm `[✅ Подтверждаю] [✏️ Исправить] [◀ Отмена]` → on ✅:
+toast (brain-composed) · the stub + drafts are DELETED · the decision message is PINNED ·
+❓ removed from board caption and topic title. Then automation: the program switches
+(`decided_by="doctor"`) — case А (surrogate adds donor) → `surrogate_donor`; case Б (donor
+rejected by doctor 2 asks surrogacy) → pure `surrogate` (donor stays closed by the B10 gate) ·
+the досдача lands as 🧪 plan steps in the manager's hints (§4.3) ·
+the manager dispatches the delta to the lab IN PARALLEL with the treatment · «собрано» → the
+§4.1 trigger auto-dispatches to doctor 2. Doctor 2 receives: the donor slice + doctor-1's
+conclusion + the treatment taken from the LIVE 🤒 action (current truth: drug, dates,
+reschedules; no live action → from the verdict text; analyses the same way — live 🧪 action
+first).
+
+**7. [❌ Нельзя].** Tap → `[❌ Да, нельзя] [◀ Нет]` → the reason interrogation (mandatory) →
+confirm → ONLY the donor option closes (the existing B10 gate keeps it closed); the surrogacy
+path and the treatment continue. «Нельзя совсем ни в одну программу» does NOT live in this
+flow — a total reject is a normal VERDICT the doctor pronounces separately when he means it.
+
+**8. The medical rationale is REAL, never a formality.** If there is no current treatment,
+«лечение не помешает» does not pass — the brain re-asks until it gets the actual clinical
+reason for THIS girl («показатели в норме, противопоказаний к донорству нет»). Same
+completeness bar as manager reasons. The fixed question wording:
+**«❓ Напишите, пожалуйста, на чём основано ваше решение — медицинское обоснование.»**
+
+**9. Age crossing the limit mid-path — two layers, the brain never computes dates:**
+- HARD: the age gate re-runs inside EVERY tool (existing) — a later dispatch refuses, the brain
+  relays in words («ей исполнилось 32 — донорская программа закрыта по возрасту»);
+- SMART: at ASK time the CODE computes and injects a ready STATE line
+  (`возраст 31 · до донорской границы 2 месяца`) — the brain only VOICES the warning
+  («с трёхмесячным лечением может не успеть»). Models never do date arithmetic (fix-1 #2).
+
+**10. Three seatbelts.**
+- One open question per girl — a second ask is refused by code («вопрос уже задан»).
+- A question is NOT a dispatch: it may coexist with a blue «ждём заключение» at the OTHER
+  doctor (the §4.4-4 one-blue invariant governs dispatches only). Example: she waits for
+  doctor-2's donor verdict (blue 🥼🥼) — the manager may still ask doctor 1 about surrogacy.
+- An open question holds the topic alive (`pending_question`, §4.10) — the 12 h sweep skips it.
+
+**11. Cancelling the question (manager; ONLY while unanswered).** The manager gives the
+mandatory reason → confirm → the brain calls the cancel MCP → CODE, all at once: the question
+card's caption tail → `· ❓ Донорство — снят` (body untouched, NO reason written into the
+card), buttons → `[📋 Список]` only, board caption → `· ❓ снят`, ❓ removed from the topic
+title, `pending_question` cleared. The REASON = a normal named manager message, PINNED:
+```
+Айнура:
+Вопрос по донорству больше не актуален — девушка передумала,
+муж против.
+```
+The manager card: the reason line joins the 🥼 expandable
+(`Вопрос о донорстве снят: передумала — муж против.`). Doctor already answered → nothing to
+cancel: the answer stands, the manager simply does not act on it.
+
+**12. Events (same rules as §4.11 — readers checklist applies to each):**
+```
+program_question:            case_id · doctor_id · program (target) ·
+                             repeat: { claimed: bool, source: 'history'|'manager' } · full_ru/full_uz
+program_question_answered:   allowed: bool · motivation · plan[] (досдача, §4.11 shape) ·
+                             clinician_id · clinician_kind
+program_question_cancelled:  full_ru/full_uz (the reason)
+```
+The `repeat` flag: `source='history'` — the code itself sees a completed program in her events;
+`source='manager'` — nothing in our records (she was in the program before the bot), the
+manager STATES it and the brain marks the ask. Either source activates the nurse's repeat-girl
+verdict right (§4.5-6) — the nurse verifies against the clinic's own paper records.
+
+**13. The manager card while the question is open:** a blue line of the §4.1 family —
+`🔵 🥼 10 июля вопрос о программе` (passive, no pings).
+
+**🧠 BRAIN NOTES (collected by item №21):** the doctor brain gets the question discipline
+(missing-list awareness, the stub's two ❓, real-rationale bar, «нельзя» = donor only); the
+manager brain gets the entry «хочет программу X» → gates in words BEFORE asking + the
+warn-on-old-reject; the repeat flag with its source.
+
+### 4.15. Manager brain — additions (item №19, agreed 2026-07-11)
+
+**1. REMOVED from the plan:** no `send_to_doctor` tool (dispatch = the §4.1 code trigger; the
+brain's rules say «отправка к врачу — работа конвейера, не твоя») · no event-triggered brain
+runs («собрано» is handled by code; the manager brain wakes ONLY on manager messages).
+
+**2. HISTORY:** doctor events join the timeline with their own renderer lines (§4.11 readers
+checklist): «отправлена 1-му врачу (раунд 1)» · «вердикт: сначала лечение (план: …)» ·
+«сообщение врача: …». «Что там у врача?» is answered by READING history — no tools.
+
+**3. STATE — three CODE-composed lines** (the brain reads, never computes):
+- gates: `диф: закрыт (донорская программа) · вылет: закрыт (сначала лечение)` — the brain
+  refuses IN WORDS before any tool call (the existing `age/program blocks` refuse-EARLY
+  pattern);
+- the doctor's plan as a NUMBERED list («шаг 1 🤒 антибиотик · шаг 2 🧪 мазок») — the numbers
+  feed the §4.12 step marks;
+- the set's files as a NUMBERED list («файл 1: ОАК 8 июня · файл 2: УЗИ матки») — the numbers
+  feed `read_case_file` / deliver-with-file (§4.13).
+
+**4. Step mark duty (§4.12):** launching a treatment / re-take from the plan, the brain passes
+`plan_step: N` (the number from its OWN STATE list — never an internal id, F-Z8a). Without the
+mark the card hint lies («шаг не начат» while it runs).
+
+**5. Close seatbelt (§4.1-4):** the close tool refuses in code while a verdict is pending; the
+brain sees the pending verdict in HISTORY and refuses in words first («ждём заключение врача —
+после него закроешь»).
+
+**6. The repeat flag:** the manager asks about a girl with a completed program in HISTORY →
+the brain marks the ask `repeat(source='history')`; nothing in our records but the manager
+states she was in the program → `repeat(source='manager')` (§4.14-12).
+
+**7. Inbox assembly — a duty, NOT a tool:** the brain splits unread partner messages into
+«one reaction = one item» items (§4.9-3) and emits them as STRUCTURAL MARKERS in its reply
+text (like `[[CONFIRM]]`); CODE renders the item messages + blue buttons and handles the taps
+itself — the brain does not wake on [Прочитано].
+
+**8. The «кто за что отвечает» map — a NEW shared rules file** for the manager brain: per
+pipeline stage three columns — what happens AUTOMATICALLY (the conveyor: dispatch on
+«собрано», result delivery, badges, the program-change cascade) · what the MANAGER does by
+hand (start treatment, start a re-take, ask the doctor, cancel a question) · WHAT TO ADVISE
+when the manager asks for an automatic thing manually. The brain knows its boundaries at every
+stage and explains them instead of guessing.
+
+**9. Transitional behaviour — explain, never forbid:** «запиши её к врачу на 15-е» for a
+conveyor girl → the brain writes NOTHING and explains per the map («врачу возит конвейер сам,
+как только лаборатория соберёт»). The OLD manual doctor actions in `actions.md` STAY alive —
+they close the old-world transitional girls (prod has exactly one mid-visit today).
+
+## 5. Grill results
+
+TBD (run before finish).
+
+## 6. Self-review
+
+TBD (run before finish).
+
+## 7. Out of scope
+
+- Fluorography — removed entirely: no dispatch precondition (owner 2026-07-09) AND its slots
+  are deleted from the lab panels (§4.6 item 7). It exists nowhere in the conveyor.
+- Treatment EXECUTION (purchase control, closing gate) — Конвейер-3; this phase only lays the
+  attributed prescription records.
