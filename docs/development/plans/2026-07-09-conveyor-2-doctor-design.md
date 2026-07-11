@@ -88,8 +88,7 @@ Conceptual items agreed with the owner on 2026-07-09. Status: ✅ agreed → §4
 (manager ↔ doctor ↔ lab messaging, incl. главврач + медсестра roles) — is discussed LAST.**
 Numbers stay stable — they are how the owner and the doc refer to items.
 **REMAINING ROAD (for the continuing session):** the COMMUNICATION BLOCK IS DONE (№5/11/12/
-13/17/22 → §4.16–§4.19). Left: finals №21 (brain sweep — the very last) → №23 (dialog-
-capture table) → №24 (harvest labeling) → then Grill (§5) → self-review (§6) → finalize
+13/17/22 → §4.16–§4.19). Left: №24 (harvest labeling) → №21 (brain sweep — the very last) → then Grill (§5) → self-review (§6) → finalize
 §1/§2 → finish per `dev-design` §11 (ledger, hand-off, backlog, commit). Pending owner from
 §4.17 research: the digest board idea + response-deadline forms (neither adopted nor
 rejected).
@@ -119,7 +118,7 @@ Every item: discuss with the owner → write ONLY on his «записывай» 
 | 20 | Hard code layer: ДИФ+flight gates, verdict invariants, group whitelist, red-button toast texts | ✅ §4.16 |
 | 21 | FINAL sweep of ALL brains (manager/lab/doctor + common rules): rewrite, improve, DEDUPE — the very last item | ⏳ (last of all) |
 | 22 | Program-change questions — the CORE is SETTLED in §4.14; here remains: GIRL-LESS asks (the girl may not be in the pipeline — the manager asks generally, attaching PHOTOS of her data; the owner will ask partners to photograph) + JOINT answering (nurse / doctor / главврач — one, two, or all three) | ✅ §4.18 |
-| 23 | Dialog-capture table: EVERY brain conversation (manager / lab / doctor; successful AND failed) stored in its own table, LINKED to `candidate_events` + the doctor/lab sides, plus metadata («почему был этот разговор») — full history reconstruction like from logs; the future basis for evaluating «поручить всё мозгу» | ⏳ |
+| 23 | Dialog-capture table: EVERY brain conversation (manager / lab / doctor; successful AND failed) stored in its own table, LINKED to `candidate_events` + the doctor/lab sides, plus metadata («почему был этот разговор») — full history reconstruction like from logs; the future basis for evaluating «поручить всё мозгу» | ✅ §4.20 |
 | 24 | Old-group corpus labeling: `others/harvest/` (2000 msgs, sender roles already tagged at collection) — label the ANSWERS of doctor-1 / главврач / nurse, extract immediate brain improvements + the `reason_code` starting dictionary (§4.11) + feed the future AI-verdict | ⏳ |
 
 ## 4. Detail
@@ -1634,6 +1633,69 @@ Plan stage; the shape is fixed here.
 
 **4. Repeat-entry linkage (confirms §4.18 C-4):** the stored girl name/data on the shelf lets
 the brain hint a prior «можно/нельзя» when the girl later enters the pipeline.
+
+### 4.20. Dialog-capture — ONE table for every brain conversation (item №23, agreed 2026-07-11)
+
+**Purpose.** `candidate_events` keeps FACTS; this store keeps HOW they were reached — every
+brain conversation of every surface (manager / lab / doctor-1 / doctor-2 / future), incl.
+the drafts deleted from Telegram, the ✏️ corrections, cancellations and errors. It is the
+raw material for: finding weak brain rules (the «предложил → человек исправил» pairs),
+dropping confirmations that are never edited, killing unused buttons, the future
+«поручить всё мозгу» readiness evaluation, and SELFOPT's nightly reading. The shape mirrors
+what dedicated LLM-tracing products (LangFuse/LangSmith trace+spans) converged on.
+
+**Design principles (same as §4.10):** a COLUMN only where SQL filters/joins; everything
+else JSONB (additive keys, no migrations); NO db enums — new surface/party/outcome/kind =
+a new text value; append-only (rows are never rewritten). One WRITER seam — the brain
+ENGINE — so every surface, incl. future ones, is captured automatically; per-flow work is
+zero.
+
+```sql
+-- call_bot.brain_dialogs — один разговор человека с мозгом (append-only, живёт вечно)
+id               bigint PK
+surface          text NOT NULL      -- какой мозг: 'manager_analyses'|'lab_operator'|
+                                    -- 'doctor_operator'|… новый мозг = новое значение
+party            text NOT NULL      -- чья сторона: 'manager'|'lab_1'|'doctor_1'|'doctor_2'|…
+contact_id       bigint NULL        -- девушка; NULL = girl-less. БЕЗ foreign key НАРОЧНО:
+                                    -- архив разговоров живёт дольше контакта (корзина
+                                    -- не трогает историю)
+initiator_id     bigint NOT NULL    -- telegram id начавшего (0 = запустил код/конвейер)
+flow_run_id      text NOT NULL      -- сшивка со structlog-логами и llm_usage
+conversation_id  bigint NULL        -- нитка §4.17-реестра, если разговор — часть переписки
+started_at       timestamptz NOT NULL DEFAULT now()
+ended_at         timestamptz NULL
+outcome          text NULL          -- 'confirmed'|'cancelled'|'error'|'abandoned'|… (текст)
+context          jsonb NOT NULL DEFAULT '{}'
+  -- всё остальное ключами без миграций: case_id врача · send_id лабы · полка girl-less ·
+  -- вид действия ('verdict'|'repeat_entry'|'reschedule'|…) · round_no ·
+  -- brain_version (версия правил мозга + модель — сравнение «до/после» правок) · будущее
+-- индексы: (contact_id, started_at DESC) WHERE contact_id IS NOT NULL ·
+--          (surface, started_at DESC) · (outcome) · (flow_run_id)
+
+-- call_bot.brain_dialog_turns — реплики разговора (append-only, пишутся ПО ХОДУ —
+-- упавший на середине диалог сохраняет всё сказанное)
+id         bigint PK
+dialog_id  bigint NOT NULL REFERENCES brain_dialogs(id) ON DELETE CASCADE
+seq        int NOT NULL              -- порядок; UNIQUE (dialog_id, seq)
+at         timestamptz NOT NULL DEFAULT now()
+actor      text NOT NULL             -- 'manager'|'doctor'|'nurse'|'chief_doctor'|'brain'|'code'
+actor_id   bigint NULL               -- telegram id, когда пишет человек
+kind       text NOT NULL             -- 'message'|'button_tap'|'brain_reply'|'confirm_screen'|
+                                     -- 'edit'|'tool_call'|'tool_result'|'silent_pass'|'error'|…
+payload    jsonb NOT NULL DEFAULT '{}'
+  -- текст · file_ids · нажатая кнопка (action id) · инструмент+аргументы+краткий результат ·
+  -- для ✏️: пара «предложено/исправлено». БОЛЬШИЕ результаты инструментов — ССЫЛКОЙ
+  -- (файл №, размер), никогда копией (восстановимы повторным чтением)
+```
+
+**Links (two-way, owner-agreed):** every event a brain writes anywhere (`candidate_events`,
+lab/doctor case events, the girl-less shelf) carries `dialog_id` as an additive JSONB key —
+a verdict on the card is one hop from its full conversation and back.
+
+**Scale-without-migrations properties:** new sides/kinds = text values; new data = JSONB
+keys (database.md §20); append-only (no bloat); ~100–300 dialogs/day → years on plain
+indexes; the later escape hatches (time partitioning, trigram search) attach WITHOUT
+changing the shape. Retention: forever.
 
 ## 5. Grill results
 
