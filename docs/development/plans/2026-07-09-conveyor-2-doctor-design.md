@@ -87,9 +87,12 @@ Conceptual items agreed with the owner on 2026-07-09. Status: ✅ agreed → §4
 **Discussion order (owner 2026-07-09): the whole COMMUNICATION block — items 5, 11, 12, 13
 (manager ↔ doctor ↔ lab messaging, incl. главврач + медсестра roles) — is discussed LAST.**
 Numbers stay stable — they are how the owner and the doc refer to items.
-**REMAINING ROAD (for the continuing session):** №20 → the communication block in order
-№5 → №11 → №12 → №17 → №22 → №13 → finals №21 → №23 → №24 → then Grill (§5) → self-review
-(§6) → finalize §1/§2 → finish per `dev-design` §11 (ledger, hand-off, backlog, commit).
+**REMAINING ROAD (for the continuing session):** №12 → №17 → the №13 owner-UX-input
+leftovers (quick look, 📥/💬 button, live reading steps) → finals №21 → №23 → №24 → then
+Grill (§5) → self-review (§6) → finalize §1/§2 → finish per `dev-design` §11 (ledger,
+hand-off, backlog, commit). Done since: №20 → §4.16 · №5 + the unified messaging standard +
+№13-file-routing → §4.17 · №11 → §4.17 D · №22 → §4.18. Pending owner from §4.17 research:
+the digest board idea + response-deadline forms (neither adopted nor rejected).
 Every item: discuss with the owner → write ONLY on his «записывай» (see the header rule).
 
 | № | Item | Status |
@@ -98,24 +101,24 @@ Every item: discuss with the owner → write ONLY on his «записывай» 
 | 2 | Stuck at the doctor — no attention machinery; manager sees the counter and writes himself | ✅ §4.2 |
 | 3 | Verdict model + plan-of-steps + card/list renders + ДИФ/Вылет gate matrix | ✅ §4.3 |
 | 4 | 💬 badges with counts + the unread-items inbox under the sub-card ([Ответить]/[Прочитано]) | ✅ §4.9 |
-| 5 | Manager writes to the doctor (✍️ → clean → confirm → topic delivery) | ⏳ (last block) |
+| 5 | Manager writes to the doctor (✍️ → clean → confirm → topic delivery) | ✅ §4.17 A |
 | 6 | Two-doctor interplay: flight rule, merged two-doctor plan hint, sub-cards, one-blue invariant | ✅ §4.4 |
 | 7 | Doctor groups: TWO groups, composition, verdict rights (nurse/главврач), topics, guard | ✅ §4.5 |
 | 8 | Doctor-side look: board card, 📂 lifecycle, topic content + delivery composition, lab-side УЗИ storage, panel fixes, 👑 icon | ✅ §4.6 |
 | 9 | Verdict flow: kind buttons on the topic card, interrogation ladder, executability rule, pins + cleanup | ✅ §4.7 |
 | 10 | Rounds: per-girl topic, primary/secondary cards, reply chain, pins, closing-🧪 rule | ✅ §4.8 |
-| 11 | Manager question inside the doctor topic (named, reply-routed) | ⏳ (last block) |
+| 11 | Manager question inside the doctor topic (named, reply-routed) | ✅ §4.17 D |
 | 12 | ❓ Общие вопросы (girl-less) — storage, routing, read status; built once for doctor AND lab | ⏳ (last block) |
-| 13 | Intent-router / owner UX input 2026-07-08 (quick look, 📥/💬 button, live reading steps) | ⏳ (last block) |
+| 13 | Intent-router / owner UX input 2026-07-08 (quick look, 📥/💬 button, live reading steps) | ⏳ file routing ✅ §4.17 B/C/D (lab glance + smart buttons + doctor fallback); the 2026-07-08 owner-UX-input items (quick look, 📥/💬 button, live reading steps) pending |
 | 14 | Tables: groups + people + DUTIES split, nurses, cases+events+snapshot, no-migration growth | ✅ §4.10 |
 | 15 | Events: names+payloads, NO gate event (fold computes), legacy read-as-is (prod-verified), readers checklist | ✅ §4.11 |
 | 16 | Rounds mechanics: computed round_no + plan-step linkage (brain passes step NUMBER, code resolves ids) | ✅ §4.12 |
 | 17 | Girl-less message storage (outside `candidate_events`) | ⏳ |
 | 18 | Doctor brain passport: 3 jobs, input blocks, tools incl. NEW `read_case_file`, file layout | ✅ §4.13 |
 | 19 | Manager brain additions: removals, HISTORY/STATE lines, step marks, seatbelts, inbox, the responsibility map | ✅ §4.15 |
-| 20 | Hard code layer: ДИФ+flight gates, verdict invariants, group whitelist, red-button toast texts | ⏳ |
+| 20 | Hard code layer: ДИФ+flight gates, verdict invariants, group whitelist, red-button toast texts | ✅ §4.16 |
 | 21 | FINAL sweep of ALL brains (manager/lab/doctor + common rules): rewrite, improve, DEDUPE — the very last item | ⏳ (last of all) |
-| 22 | Program-change questions — the CORE is SETTLED in §4.14; here remains: GIRL-LESS asks (the girl may not be in the pipeline — the manager asks generally, attaching PHOTOS of her data; the owner will ask partners to photograph) + JOINT answering (nurse / doctor / главврач — one, two, or all three) | ⏳ (last block, with №11/№12) |
+| 22 | Program-change questions — the CORE is SETTLED in §4.14; here remains: GIRL-LESS asks (the girl may not be in the pipeline — the manager asks generally, attaching PHOTOS of her data; the owner will ask partners to photograph) + JOINT answering (nurse / doctor / главврач — one, two, or all three) | ✅ §4.18 |
 | 23 | Dialog-capture table: EVERY brain conversation (manager / lab / doctor; successful AND failed) stored in its own table, LINKED to `candidate_events` + the doctor/lab sides, plus metadata («почему был этот разговор») — full history reconstruction like from logs; the future basis for evaluating «поручить всё мозгу» | ⏳ |
 | 24 | Old-group corpus labeling: `others/harvest/` (2000 msgs, sender roles already tagged at collection) — label the ANSWERS of doctor-1 / главврач / nurse, extract immediate brain improvements + the `reason_code` starting dictionary (§4.11) + feed the future AI-verdict | ⏳ |
 
@@ -329,7 +332,7 @@ treatment done, re-take started → main `🟡 🧪 …`, hints empty, card show
 | surrogate+donor | red ALWAYS (donor in the program) | red until BOTH doctors resolve positively — §4.4 item 1 |
 | pure surrogate | red until doctor-1 says «подходит»; «лечение» (cure-first) keeps it red; reject → stop | same |
 
-Tap on a red button → disappearing toast with the matching reason (toast texts — item №20).
+Tap on a red button → disappearing toast with the matching reason (toast texts — §4.16 D).
 
 **H. Rejects — red circle everywhere.** Card: `🔴 🥼 28 мая` / `🔴 🥼🥼 28 мая` with the reason
 in the expandable, red circle inside:
@@ -1292,6 +1295,302 @@ stage and explains them instead of guessing.
 conveyor girl → the brain writes NOTHING and explains per the map («врачу возит конвейер сам,
 как только лаборатория соберёт»). The OLD manual doctor actions in `actions.md` STAY alive —
 they close the old-world transitional girls (prod has exactly one mid-visit today).
+
+### 4.16. Hard code layer — gates, verdict invariants, whitelist, toasts (item №20, agreed 2026-07-11)
+
+The deterministic floor under the whole phase (foundation §3 brain/code split). Everything the
+brain can NEVER override; most single facts were fixed in earlier sections — this section is the
+one consolidated register of the CODE layer plus the four decisions that were still open.
+
+**A. The ДИФ/Вылет gate — computed, code-owned.**
+- Computed by the fold from TWO recorded facts — the verdict `kind` + the girl's program — per
+  the §4.3 G matrix; NO gate event, NO tool (§4.11). Placement: extends the existing
+  `compute_program_age_block` "one rule — many consumers" home
+  (`apps/potential/services/program_age_block.py`) — button paint, handler guard, MCP tool
+  gates and the brain-STATE line all read the SAME pure function; today's
+  `dif_blocked_by_program` is joined by the verdict-derived causes (exact shape — Plan).
+- **ДИФ is red ALWAYS for `donor` AND `surrogate_donor`** (owner re-confirmed 2026-07-11) —
+  program-based, verdict-independent; already live in code, kept as is.
+- **Arming rule (owner 2026-07-11 — variant А):** the VERDICT-derived gate arms ONLY for a girl
+  with doctor history in the CURRENT cycle (a conveyor `sent_to_doctor` / `doctor_verdict`, or a
+  legacy doctor event). A girl with NO doctor history keeps today's behaviour — the manager may
+  press ДИФ/Вылет exactly as in the old manual world (doctor's «добро» was verbal). Deploy day:
+  nobody reddens; transitional girls are never blocked.
+- Legacy-verdict mapping in the gate fold (§4.11): `ok` → open · `treatment_needed` → blocked
+  until a later approved · `rejected` → global stop. **Accepted deviation from §1(e)** (owner
+  2026-07-11): the ~6 prod girls whose latest legacy verdict is `treatment_needed` get their
+  ДИФ/Вылет buttons REPAINTED red on deploy day — colour + toast only, card lines unchanged.
+- Tap on a red button → disappearing toast with the matching cause (texts in D below).
+
+**B. Verdict invariants — `record_response` refuses in CODE:**
+1. **No verdict without substance (§9А):** non-empty `motivation` AND non-empty
+   `evidence_file_ids` — else the event is not written, whatever the brain says.
+2. **`kind` is structural:** one of `approved` / `cure_first` / `rejected`, recorded from the
+   §4.7 button (or the brain's disambiguated parse) — the gate never re-parses text.
+3. **Rights by ACTOR id** (tap or written verdict, §4.5-6/§4.7-1): an active
+   `doctor_duties` holder of THIS group; a nurse ONLY when the girl carries the repeat flag;
+   главврач = override. Anyone else → the plain no-access toast (C below), keyboard stays.
+4. **Cure-first needs its closing step — HARD (owner 2026-07-11):** `kind=cure_first` is
+   REFUSED unless the plan carries ≥1 step with `closing=true` (a named re-take or an external
+   doctor's clearance). The §4.8-6 closing-🧪 rule is thereby code-enforced, not brain-only —
+   without that step the §4.1 trigger can never re-dispatch her and the loop physically breaks.
+   `approved` (incl. approved + plan) is exempt (corpus: a re-take is not always needed).
+5. **A later verdict SUPERSEDES (owner 2026-07-11):** a second `record_response` on the same
+   round is ALLOWED (rights per item 3) and fully replaces the previous verdict in the fold /
+   gates / plan hints (latest-wins, append-only). ONE mechanism covers both «врач передумал»
+   and the главврач override — no separate retract tool; the old verdict stays in history with
+   its attribution.
+6. Structural relies (fixed earlier, code may lean on them): one case per (girl, doctor) —
+   UNIQUE (§4.10); never two blue «ждём заключение» lines (§4.4-4); plan steps are structured
+   `treatment`/`analyses` lines with the `closing` flag (§4.11 payload).
+7. Companion seatbelts (fixed earlier, listed for completeness): age gates re-run inside EVERY
+   tool (§4.14-9) · the manager's close tool refuses while a verdict is pending (§4.1-4) · one
+   open question per girl (§4.14-10) · the dispatch always leaves — retries + error topic
+   (§4.1-5).
+
+**C. Group whitelist — derived, guard copied 1:1.**
+- Writers of group X = active `doctor_duties` holders in X + their nurses via `doctor_nurse`;
+  readers = the owner + ALL managers (§4.10 «derived, never stored»).
+- `TopicGroupGuard` 1:1 (§4.5-7): a non-whitelisted message is deleted + a self-deleting
+  «нет доступа» hint (3 s); a button tap → a disappearing toast; other bots' + service messages
+  silently ignored; everything logged; no kick.
+- **No special texts for known readers (owner 2026-07-11):** a MANAGER writing in a doctor
+  group gets the SAME plain «нет доступа» as a stranger; a NURSE (or anyone without the right)
+  tapping a verdict / question-card button gets the SAME plain no-access toast — the lab's
+  mechanism and texts, no dedicated wording. A nurse writing a verdict as TEXT is the brain's
+  matter: it sees ROLE + the repeat flag, knows she does not decide for a first-time girl, and
+  politely asks to wait for the doctor (§4.5-6) — conversational, no popup.
+
+**D. Red-button toast texts — manager card (owner-approved verbatim 2026-07-11; bilingual via
+`_t(ru, uz)` at build):**
+
+| Cause | Toast (RU) |
+|---|---|
+| ДИФ, pure donor (kept — fix-4 owner text) | `⚠️ Донорам ДИФ не колется` |
+| ДИФ, сурмама+донор (REPLACES the fix-4 wording) | `⚠️ При «сурмама и донор» ДИФ не назначаем — его сделают позже в клинике` |
+| Global stop after a doctor reject (REPLACES `⚠️ Врач отказал — действия заблокированы`) | `🔴 Врач отказал — девушку можно только в архив` |
+| ДИФ, cure-first verdict | `⚠️ Врач назначил лечение — ДИФ откроется после его «подходит»` |
+| Вылет, cure-first verdict | `⚠️ Врач назначил лечение — вылет откроется после его «подходит»` |
+| Вылет, pure donor, doctor-2 pending | `⚠️ Вылет откроется после заключения 2-го врача` |
+| Вылет, сурмама+донор, not both doctors positive | `⚠️ Вылет откроется, когда решат оба врача` |
+| ДИФ, conveyor girl dispatched, first verdict still pending (blue 🔵 line) | `⚠️ Ждём заключение врача — ДИФ пока закрыт` |
+| Вылет, same pending-verdict state | `⚠️ Ждём заключение врача — вылет пока закрыт` |
+| Age stop (kept, fix-4) | `🔴 По паспорту ей {N} — программы доступны до 40.` |
+
+### 4.17. Cross-party messaging — ONE standard + lab file triage + smart buttons (items №5 + №13-lab, agreed 2026-07-11)
+
+**Research basis (3 web agents, 2026-07-11).** (1) Helpdesk/shared-inbox/bridge systems
+(Chatwoot, Zammad, Intercom, mautrix bridges, Telegram helpdesk bots) ALL converge on one
+skeleton: a conversation registry + a flat message log + a per-delivery message-id map; a
+question about a document stores TWO pointers — «reply to which message» + «about which
+document» (FHIR Communication splits them as `inResponseTo` vs `about`); nobody copies bytes —
+the transport re-sends by file_id at delivery. (2) Blue-sky sweep: NO paradigm beats this for
+our case (agent-to-agent has zero production B2B evidence; blackboard/annotation models lose
+ADDRESSEDNESS, fatal in a no-ping culture). Adopted steals: typed open/answered question status
++ artifact anchoring. Pending owner (NOT adopted): per-party digest board («что тебя ждёт»);
+response-schema+deadline on brain asks. (3) Triage research: cheap classify-then-extract is the
+industry norm (6–10× cheaper than a full read; AWS case: −50% cost, +20% accuracy); buttons =
+«model proposes from a CLOSED action set, code validates and renders» (Vercel/Rasa/Teams).
+
+**A. The ONE standard — every party pair (manager↔lab, manager↔doctor, doctor↔lab):**
+1. **Entry is the surface's native one:** the manager types on the card (✍️ dialog); a lab/
+   doctor person types in the topic. `messaging.md` governs: clean → confirm `[✅ ✏️ ◀]` in
+   the SENDER's language → translate to the recipient → deliver as a NAMED message → drafts
+   deleted, the clean final message stays.
+2. **Answer detection needs NO swipe.** The brain resolves the typed text against the OPEN
+   questions of this topic: confident from context → composes the answer with no re-ask;
+   unsure (e.g. two open questions) → ONE re-ask line («Это ответ на какой вопрос — …?»).
+   The confirm ALWAYS names the recipient and the question being answered («Ответ Айнуре на
+   вопрос „Камила сможет завтра…“») — a wrong resolution is caught by ✏️ before delivery.
+   A swipe-reply skips the resolution (explicit target).
+3. **The answer lands as a NATIVE reply** to the question message in the partner topic — the
+   Q→A pair stays visible in the group history forever.
+4. **Manager side is the §4.9 inbox** (unchanged): fresh items as messages with blue
+   `[Ответить] [Прочитано]`, item disappears after either; the FULL thread is never paged on
+   screen — the manager asks the brain («что там врач ответил про мазок?») and it answers
+   from HISTORY. Fresh = buttons, archive = words on demand.
+5. **Storage — the researched skeleton on top of `candidate_events`:**
+   - message envelope keys (additive JSONB): sender/recipient party · text_ru/text_uz ·
+     file_ids · `in_reply_to_event_id` (which message) · `about_event_id` (which document —
+     the artifact anchor; may differ from the reply target);
+   - a **conversation registry**: party pair + contact_id (NULL = girl-less General thread) —
+     any thread is ONE indexed SQL query (the owner's «хук»);
+   - a **deliveries map**: (chat_id, message_id) → event, written for EVERY delivered message
+     AND file. This is what resolves ANY party's native swipe-reply back to OUR document and
+     lets the document RIDE WITH the question to the other party (re-send by file_id + the
+     translated question as a reply to it).
+   - exact tables/columns — Plan stage; the shape (registry + envelope + deliveries map) is
+     FIXED here.
+6. **Album replies:** technically a reply lands on ONE file of a media group; the code
+   resolves pack membership via the deliveries map; the brain widens by MEANING («эти все
+   свежие?» → the whole pack); genuinely unclear → one re-ask line. Both refs recorded (the
+   file and its pack).
+7. **Open/answered status is typed** (adopted steal): an unanswered question is a computable
+   state — it keeps the topic alive under the 12 h sweep (§4.6-2) and makes «какие вопросы
+   висят и сколько дней» a SQL query, not a guess.
+8. **Manager→doctor routing (item №5, owner «подтверждаю»):** the brain routes by MEANING and
+   state — treatment/surrogacy → doctor 1, donor/follicles → doctor 2; one case or one blue
+   line → obvious, no ask; genuinely ambiguous → one line («какому врачу — первому или
+   второму?»); NO case anywhere → «она ещё не у врача» + offer the §4.14 program question or
+   the girl-less general question (№12).
+9. **Attached non-Russian document to the doctor:** the file rides as-is (file_id); the brain
+   (which already read it via `read_file` — MCP; translation is the BRAIN's own text work, no
+   tool) appends «Перевод заключения:» + the FULL translation of the document text (owner:
+   полный перевод, not a summary) in the named message. Russian document → no addition.
+   Mechanics chain: code captures file (not MCP) → `read_file` (MCP, the eye) → brain cleans/
+   translates (itself) → confirm → ✅ → `deliver_to_topic` (MCP).
+10. **Girl-less General topics** (lab «Анализы», doctor «Заключения»): same messaging rules;
+    routing of answers = the asking manager (from history). A FILE in General can never be an
+    analysis (no girl) — it is part of a message: with text → rides along; without → the brain
+    asks what to pass and to whom (smart buttons apply). Storage of girl-less threads — №17.
+
+**B. Lab file triage — the cheap glance (item №13, lab half; owner-approved through the drawn
+scenes 2026-07-11):**
+1. **CODE runs a cheap glance on every file** dropped in a girl's lab topic, BEFORE the full
+   pipeline: one Gemini call, tiny prompt («вот список анализов этой девушки — этот файл
+   похож на анализ из списка? да / нет / не уверен»). Invisible to the operator; classify is
+   6–10× cheaper than a full read.
+2. **Three outcomes, never a silent guess:** `analysis` → the full pipeline exactly as today
+   (the glance is invisible); `not_analysis` / `unsure` → the bot asks the uploader with a
+   reply on the file + smart buttons. «Не уверен» wording is honest («Не разберу, что это —
+   что делаем?»).
+3. **Human override beats the glance:** `[Это анализ]` → full read regardless (which may
+   still conclude «not a form» — today's reply); the girl's data can never be lost either
+   way (total capture runs before everything).
+4. **Cancel branch:** the bot's question message is deleted; the file stays captured.
+5. **Every glance verdict + the human's click is LOGGED as an eval pair** — real accuracy is
+   measured on live traffic and the threshold tuned (or the glance dropped for uploaders who
+   are ~100% analyses).
+6. Real lab non-analyses (owner): selfies, passport photos, referrals, external doctors'
+   conclusions, screenshots. Receipts are NOT a lab reality — the firm pays the lab directly
+   (receipts belong to the treatment/manager money path).
+
+**C. Smart buttons — the framework (owner-approved 2026-07-11):**
+1. **Actions from a CLOSED code registry only** (forward_to_manager · forward_to_doctor ·
+   forward_to_lab · is_analysis · **other** · cancel; new action = new registry member). The
+   brain can NEVER invent an action; a button tap dispatches deterministically in code — never
+   back through the model. The SHOWN buttons vary by situation (the brain's plausible guesses
+   — «не от фонаря», owner 2026-07-11); the action registry behind them is fixed code.
+   **`[Другое]` is a standing member of every intent ask** (owner 2026-07-11 — the person must
+   SEE the options are not exhaustive): tap → one line «Напишите, что сделать с файлом» → free
+   text takes over.
+2. **Labels are brain-composed** — short, situational, in the group's language («Заключение —
+   врачу», «Bu tahlil»); code validates: hard length cap (~24–28 chars), sanitized, max 3
+   smart buttons, `[◀ Отмена]` ALWAYS added by code (never the brain's choice).
+3. **Contextual, not mechanical:** the brain offers only the options that genuinely fit the
+   girl's state, most-likely FIRST — often ONE smart button + cancel (external conclusion
+   expected by the doctor's plan → `[Заключение — врачу]`); `forward_to_doctor` appears only
+   when a doctor case exists. Buttons are shortcuts — free text always works instead.
+4. **Dynamic keyboard layout by label length** (mobile width): ≤~12–14 chars → two per row;
+   longer → the button takes a full row; cancel on the last row. Deterministic code.
+5. **Choice buttons disappear forever after the tap** (owner 2026-07-11) — the ask message is
+   replaced/deleted; same discipline as the §4.7 verdict-kind and §4.14 `[✅ Можно]/[❌ Нельзя]`
+   buttons, which never return after the final choice.
+6. **Colours:** every messaging/triage/inbox button is BLUE; the only green buttons anywhere
+   are the two positive verdict kinds on the doctor card (§4.7).
+7. Transport: a new structural marker (whole-line, like `[[CONFIRM]]`) carrying action ids +
+   labels; exact shape — Plan stage.
+
+**D. Doctor-topic application (items №11 + №13-doctor-half, agreed through drawn scenes
+2026-07-11):**
+1. **Manager question in the doctor topic (№11)** = the A-standard applied 1:1: the ✍️-typed
+   question arrives as a NAMED message («Айнура: Можно ли Камиле кофе во время лечения?»), no
+   buttons; open question keeps the topic alive; the doctor answers WITHOUT a swipe (the brain
+   resolves against the open questions, confirm names the recipient + question); the clean
+   answer stays as a native reply; the manager gets the 💬 badge → §4.9 inbox item. After the
+   answer the exchange is closed → 12 h of silence → sweep (📂 rebuilds); a counter-question
+   from the doctor keeps it alive.
+2. **Doctor→lab with a document reference** = the A-standard: swipe-reply on a stored file
+   («мазок смазан — пусть пересдаст») → confirm in Russian → delivered into the girl's LAB
+   topic in Uzbek: the file itself (resolved via the deliveries map, re-sent by file_id) + the
+   named question as a reply to it; the lab's answer returns translated into the doctor topic.
+   Album replies resolve per A6.
+3. **Doctors/nurses do NOT add case files** (owner 2026-07-11) — documents flow TO them via
+   the conveyor; from themselves they only WRITE (ask the manager / ask the lab). A bare file
+   from the doctor side is a RARE fallback, not a work scenario.
+4. **Bare file fallback:** code captures it into the girl's case SILENTLY (total capture — no
+   «attach to case» button exists, and the bot never narrates its own mechanics); the brain
+   asks ONE intent question — «Для чего файл — что с ним сделать?» — with its plausible
+   guesses as buttons: `[Менеджеру] [Лаборатории] [Другое] [◀ Отмена]`. File WITH text = an
+   ordinary message with an attachment; file as a swipe-reply to an open question = the
+   answer — neither shows buttons.
+
+**№12/№17 + the №13 owner-UX-input leftovers (quick look, 📥/💬 button, live reading
+steps) remain open.**
+
+### 4.18. Multi-party group dialog + assembled decisions + the repeat-entry ask (item №22, agreed 2026-07-11)
+
+**Research basis (web agent, 2026-07-11):** production group-chat agents (OpenClaw, Discord/
+Slack bots, Meta AI in WhatsApp groups, the MUCA paper) converge on: speaker-attributed
+messages inside ONE `user` stream (no per-speaker API roles) · a silent-pass output for
+lurking · debounce-batching in front of a per-conversation FIFO · direct-address bypass ·
+rights enforced in CODE keyed to the verified sender (models are near chance at guessing
+«who was addressed» — never trust the brain's free-text attribution).
+
+**A. Group-dialog mechanics (ALL partner topics — doctor groups incl. General; the lab gets
+the same engine, usually single-writer):**
+1. **Speaker attribution:** every message reaches the brain prefixed
+   `[HH:MM] Имя (роль: врач|медсестра|главврач|менеджер): текст` — roles from the registry,
+   never guessed. Humans write PLAIN messages; swipe-replies are an optional strong signal,
+   never required.
+2. **Batching:** the bot waits ~3–5 s of topic quiet and reads the burst as ONE brain turn
+   (window capped by time/count so a long discussion still arrives in digestible batches).
+   Direct address (reply-to-bot, a button, the bot's name) bypasses the wait — instant.
+3. **One FIFO run per topic:** messages arriving mid-run queue; no parallel runs; nothing is
+   ever dropped.
+4. **Rebuild-before-send:** before posting a prepared reply the bot re-checks the queue; new
+   human messages → the draft is discarded and rebuilt on the fuller picture. A pending
+   confirm's buttons are RETIRED when new input lands (the existing strip-then-think rule) —
+   nobody can ✅ a stale intent.
+5. **Silent by default:** the brain reads the batch and may answer with an explicit silent
+   pass (reason logged). It speaks ONLY when: (а) directly addressed; (б) an AUTHORIZED
+   person pronounced a final decision; (в) a question appeared that it must relay/act on.
+   People mostly talk to EACH OTHER — the brain lurks.
+6. **Humans are NEVER blocked in a group** — no busy window, no «идёт обработка» (that stays
+   a DM-dialog pattern only). The only visible effect of the machinery: bot replies arrive a
+   few seconds later; a stale confirm's buttons vanish.
+7. **Bot addressing in a multi-person room:** the bot talks to a specific person by REPLYING
+   to their message; the final outcome message replies to WHAT IT CLOSES (the question card /
+   the manager's question).
+
+**B. Decisions and rights in a group discussion:**
+1. A DECISION = a button tap OR an explicit final word from a person with the right («берём»
+   from главврач). «Сейчас посмотрю карту» is not a decision. The brain concludes; the
+   recording tool takes the id of the authorizing MESSAGE and CODE verifies its author's
+   right against the registry (the F-Z8a family — attribution is never the model's word).
+2. Disagreement (nurse «можно», doctor «нельзя») → the brain never picks: главврач's word is
+   last (§4.5-6); if he is not in the conversation — one line: «Мнения разошлись — финальное
+   слово за кем?».
+3. **Motivation — variant А (owner 2026-07-11):** the brain ASSEMBLES the basis from the
+   discussion's own words («программа 2024 прошла гладко (врач); карта без осложнений
+   (медсестра)») and shows it to the DECIDER on the confirm — one ✅, no retyping; each part
+   attributed to its author. New facts landing mid-confirm (the резус-конфликт case) →
+   rebuild + the brain re-asks the decider «решение в силе?». No discussion happened (silent
+   button tap) → the standard «на чём основано?» interrogation as in §4.7.
+4. **Assembled verdict in a girl's topic — attribution split (confirms §4.5-6):** the
+   ADMISSION may be closed by главврач (his name on the verdict); TREATMENT steps come ONLY
+   from doctor-1's words, verbatim, attributed to him — главврач never prescribes. A vague
+   prescription → the executability drill goes to DOCTOR-1 (reply to him). The assembled
+   confirm is replied to the admission decider, who presses ✅.
+
+**C. The repeat-entry ask in General (the №22 girl-less core):**
+1. **Entry:** the manager asks via the ordinary ✍️ (doctor-1 context) from ANY open card —
+   the ask is general, not bound to the opened girl; the brain routes it to the doctor
+   group's General. Attached PHOTOS of her paper data ride along (the owner will ask partners
+   to photograph records).
+2. **In General:** the photo album + the named question message with `[✅ Можно] [❌ Нельзя]`
+   buttons ON it (every group message is bot-posted, so buttons sit right on the question).
+   Anti-mistap confirm; buttons disappear FOREVER after the decision.
+3. **Who answers:** doctor-1, главврач — and the NURSE (a repeat girl activates her right;
+   `repeat.source='manager'`, §4.14-12; she verifies the clinic's paper records). Joint
+   discussion → the A/B mechanics above.
+4. **Marked and countable (owner 2026-07-11):** the ask is stored as a TYPED girl-less
+   conversation (`kind=repeat_entry` + the girl's name/data + photos + the answer with
+   motivation and decider) — «сколько повторных спрашивали и что ответили» is one SQL query.
+   If the girl later enters the pipeline, the stored name/data link lets the brain hint «по
+   ней уже спрашивали — ответ был „можно“». Physical storage of girl-less records — №17.
+5. The final answer: replied onto the question message in General + the asking manager's
+   §4.9 inbox (💬).
 
 ## 5. Grill results
 
