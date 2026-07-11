@@ -88,10 +88,12 @@ Conceptual items agreed with the owner on 2026-07-09. Status: ✅ agreed → §4
 (manager ↔ doctor ↔ lab messaging, incl. главврач + медсестра roles) — is discussed LAST.**
 Numbers stay stable — they are how the owner and the doc refer to items.
 **REMAINING ROAD (for the continuing session):** the COMMUNICATION BLOCK IS DONE
-(№5/№11/№12/№13/№17/№22 → §4.16–§4.19). Left: №24 (harvest labeling — detailed
-execution plan → §4.21; runs as its OWN dedicated session, kickoff issued by the owner) →
-№21 (brain sweep — the very last; waits for the №24 report) → then Grill (§5) → self-review
-(§6) → finalize §1/§2 → finish per `dev-design` §11 (ledger, hand-off, backlog, commit).
+(№5/№11/№12/№13/№17/№22 → §4.16–§4.19). №24 is DONE (2026-07-11: report =
+`others/harvest/data/analysis/REPORT.md`; findings folded into §4.5-4/§4.6/§4.17/§4.18/§4.21/§4.22
+with PER-ITEM owner approval in chat — the §4.21-8 «session does not edit» rule was lifted by
+the owner for that fold). Left: №21 (brain sweep — the very last; its brief = §4.22, its
+corpus material = the №24 report) → then Grill (§5) → self-review (§6) → finalize §1/§2 →
+finish per `dev-design` §11 (ledger, hand-off, backlog, commit).
 Pending owner from §4.17 research: the digest board idea + response-deadline forms (neither adopted nor
 rejected).
 Every item: discuss with the owner → write ONLY on his «записывай» (see the header rule).
@@ -121,7 +123,7 @@ Every item: discuss with the owner → write ONLY on his «записывай» 
 | 21 | FINAL sweep of ALL brains (manager/lab/doctor + common rules): rewrite, improve, DEDUPE — the very last item | ⏳ (last of all) · working principles + ОЖИДАЕТСЯ line ✅ §4.22 |
 | 22 | Program-change questions — the CORE is SETTLED in §4.14; here remains: GIRL-LESS asks (the girl may not be in the pipeline — the manager asks generally, attaching PHOTOS of her data; the owner will ask partners to photograph) + JOINT answering (nurse / doctor / главврач — one, two, or all three) | ✅ §4.18 |
 | 23 | Dialog-capture table: EVERY brain conversation (manager / lab / doctor; successful AND failed) stored in its own table, LINKED to `candidate_events` + the doctor/lab sides, plus metadata («почему был этот разговор») — full history reconstruction like from logs; the future basis for evaluating «поручить всё мозгу» | ✅ §4.20 |
-| 24 | Old-group corpus labeling: `others/harvest/` — full-history download + labeling + «reality vs design» report; detailed execution plan for a fresh session | ⏳ plan ✅ §4.21; runs as its OWN session, in parallel with the design finish |
+| 24 | Old-group corpus labeling: `others/harvest/` — full-history download + labeling + «reality vs design» report; detailed execution plan for a fresh session | ✅ done 2026-07-11 — plan §4.21 · report `others/harvest/data/analysis/REPORT.md` · findings folded (owner-approved per item): анкета §4.6-5/7+§4.17-A5 · repeat-entry §4.18-C · voice §4.17-A10 · case_info §4.21-5 · №21 brief §4.22 |
 
 ## 4. Detail
 
@@ -404,9 +406,11 @@ translation render standard — §4.17 A9 (full translation under the named mess
 slice of the collected set** + **doctor-1's conclusion** (подходит / подходит+лечение /
 лечение / не подходит, with his reasons). The donor slice is code-determined by the existing
 donor panel — `apps/lab/features/board/panels.py::_DONOR`, **after the §4.6 item 7 cleanup =
-10 slots**: AMH · УЗИ малого таза + антральные фолликулы · ОАК · группа крови+резус · ВИЧ ·
-гепатит B · гепатит C · сифилис · мазки на инфекции · УЗИ молочных желёз. (Fluorography is
-REMOVED from the panels entirely — §4.6 item 7.)
+10 analysis slots + the «Анкета» slot (§4.6-7, harvest №24)**: AMH · УЗИ малого таза +
+антральные фолликулы · ОАК · группа крови+резус · ВИЧ · гепатит B · гепатит C · сифилис ·
+мазки на инфекции · УЗИ молочных желёз · анкета-страницы. (Fluorography is REMOVED from the
+panels entirely — §4.6 item 7.) The анкета pack rides with doctor-2's delivery exactly as
+with doctor-1's (§4.6-5) — the real doctor cross-checks age/anamnesis against it.
 
 **5. Membership + rights (per group):**
 - **Writers** (doctor(s), nurse, главврач in group 1) — the whitelist is DERIVED, never stored
@@ -534,11 +538,12 @@ Renders (real filenames; «УЗИ:»/«Кровь:»/organ titles bold):
 ⚠️ Уреаплазма: положительно.
 Гонококк, микоплазма, хламидия — отрицательно.
 ```
-- **Анкета pack (harvest №24, owner 2026-07-11):** after the УЗИ pack and analyses packs the
-  doctor ALWAYS receives the анкета pages as their own pack with the bold caption
-  `<b>Анкета</b>` — the real doctor judges BY the анкета (age/scar/births cross-checks:
-  756476, 699321, 758639; voice 745109) and today's §4.6 delivery would have silently
-  dropped that instrument.
+- **Анкета pack (harvest №24, owner 2026-07-11):** after the УЗИ pack and analyses packs,
+  every PRIMARY-round delivery (§4.8-2) carries the анкета pages as their own pack with the
+  bold caption `<b>Анкета</b>` — the real doctor judges BY the анкета (age/scar/births
+  cross-checks: 756476, 699321, 758639; voice 745109) and today's §4.6 delivery would have
+  silently dropped that instrument. A SECONDARY round does NOT re-send it (per §4.8-2 it
+  carries only the re-taken items; the анкета already sits above in the topic).
 - Video without a заключение-бланк → ⚠️ `Заключение узиста не приложено`.
 - Program key numbers (эндометрий, АФК) are ALWAYS visible — in the матка message when it is
   separate, else in the main pack caption. Missing endometrium (rare) → accepted, bold
@@ -568,6 +573,8 @@ Renders (real filenames; «УЗИ:»/«Кровь:»/organ titles bold):
   pages travel as images. Corpus ground truth: ALL 31 vision-read анкета pages carry defects
   (unfilled fields, hand corrections, contradictions — `others/harvest/data/analysis/
   anketa_catalog.md`), so the анкета must reach the doctor AS IS, not as a retyped summary.
+  Mid-collection compat (girls already collecting on deploy day) — Plan stage, same treatment
+  as the fluorography removal above.
 - **`_SURROGATE_DONOR` УЗИ малого таза → the AFC variant** («+ подсчёт антральных
   фолликулов», like `_DONOR.us_pelvis_afc`) — the doctor's words: for donor assessment the
   pelvic УЗИ must count antral follicles, not only endometrium.
@@ -579,7 +586,7 @@ Renders (real filenames; «УЗИ:»/«Кровь:»/organ titles bold):
 confident value → CODE updates the girl's card `blood_type` (shown in the 🏥 header). A
 girl's stated blood group is replaced by the lab-verified one.
 
-**9. Doctor-2 topic:** same rules, files = the donor slice (`_DONOR` minus fluorography) +
+**9. Doctor-2 topic:** same rules, files = the donor slice (`_DONOR` per §4.5-4, анкета pack included) +
 after the files one message: `<b>🥼 Заключение 1-го врача (Иванов):</b> …` — his verdict +
 prescriptions VERBATIM; treatment-STATUS words are FORBIDDEN (no «уже лечится» — treatment may
 be merely potential). On the donor-try branch the message carries his exact surrogacy-rejection
@@ -1644,7 +1651,8 @@ the same engine, usually single-writer):**
 3a. **«Можно» answer discipline (harvest №24, owner 2026-07-11).** A «можно» MUST carry
    the MONTH from which she may enter — that is the ONLY mandatory follow-up; NO medical
    motivation is demanded on «можно» (corpus: the chief answers «Можна», «Не раньше марта»
-   bare). The stub after `[✅ Да, можно]` is ONE line — `❓ С какого месяца ей можно в
+   bare). For the repeat-entry ask this SUPERSEDES the §4.18-B3 silent-tap default («на чём
+   основано?» interrogation) — that default keeps applying to verdicts and other decisions. The stub after `[✅ Да, можно]` is ONE line — `❓ С какого месяца ей можно в
    программу?` + `[✏️ Исправить] [◀ Отмена]` (no «Решение:» header). If the month already
    sounded in the tap-author's words or the discussion → no stub, straight to the confirm.
    The confirm text is bare — `Файзуллаевой можно повторно, с марта.` — no «Ответ <кому>»
@@ -1652,8 +1660,9 @@ the same engine, usually single-writer):**
    the author is recorded in the event, not painted in the text). `[❌ Нельзя]` keeps the
    mandatory reason interrogation (§4.7-3 deepest ladder — a reject is irreversible).
 4. **Marked and countable (owner 2026-07-11):** the ask is stored as a TYPED girl-less
-   conversation (`kind=repeat_entry` + the girl's name/data + photos + the answer with
-   motivation and decider) — «сколько повторных спрашивали и что ответили» is one SQL query.
+   conversation (`kind=repeat_entry` + the girl's name/data + photos + the answer — the month
+   for «можно» / the mandatory reason for «нельзя» (§C-3a) — and the decider) — «сколько
+   повторных спрашивали и что ответили» is one SQL query.
    If the girl later enters the pipeline, the stored name/data link lets the brain hint «по
    ней уже спрашивали — ответ был „можно“». Physical storage of girl-less records — §4.19.
 5. The final answer: replied onto the question message in General + the asking manager's
