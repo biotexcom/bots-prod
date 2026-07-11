@@ -4,97 +4,85 @@
 **Design:** `docs/development/plans/2026-07-11-dry-3-design.md` (the buildable spec)
 + the BINDING decision record `docs/development/plans/2026-07-09-dry-3-design.md`
 (seed §OWNER DECISIONS wins on any wording difference).
-**Plan:** `docs/development/plans/2026-07-11-dry-3.md` (READ FIRST at Execute —
-15 tasks, zero-context TDD; its Context briefing lists everything else to read).
+**Plan:** `docs/development/plans/2026-07-11-dry-3.md` (DONE — carries two Execute
+amendments: griffe `try_relative_path=False`, demo.md glob pin).
 
 ## Checklist
 - [x] Design · commit `c214befc`
 - [x] Plan · commit `c76c02d7`
-- [ ] Execute · commit ``
+- [x] Execute · commit `69226d08` (15 checkpoint commits `0b86e504..69226d08`)
 - [ ] Post-work · commit ``
 
 ## WHAT this phase is
-Add the symbol layer to the shipped dry-1/dry-2 mechanism: WRITE-side (name + one-line
+The symbol layer on the shipped dry-1/dry-2 mechanism: WRITE-side (name + one-line
 EN docstring at every new in-scope public symbol, ratcheted) + READ-side (generated
-per-package symbol index, a 4-source design-time reuse probe, jscpd family clusters at
-Design, card freshness back wall, generated FEATURES.md, and a raised
-`Reuse verdict:` hook floor).
+per-package symbol index, 4-source design-time reuse probe, jscpd family clusters,
+card freshness back wall, generated FEATURES.md, raised `Reuse verdict:` hook floor).
 
 ## LOCKED decisions
-- Everything in seed §OWNER DECISIONS (2026-07-11) — 8 elements + card freshness +
-  LANGUAGE POLICY + feature index #10 + OWNER EDICT (skills ONLY via skill-creator,
-  `/harden-skill` at phase end). Never re-litigate.
-- Design-signed spike data (design §2): scope = MEDIUM minus noise; BUILD
-  `check_new_symbols.py`; ADOPT griffe 2.1.0 behind `engine.py` (the ONLY griffe
-  import). Probe symbols source = `engine.collect_symbols()` LIVE, never the
-  markdown shards (grill #14). Baseline id `file.py::qualname`; moves red as new —
-  intended (grill #15).
-- Plan-pinned concretizations (plan §Clarify log C1–C16 — follow, do not re-open):
-  hatch on the def/class line exactly (C1), ranking sort key
-  `(-consumers, -recency, key)` (C2), volatile header = `<!-- generated:` lines only
-  (C4), delta key `(signature, file)` (C5), the 4 legacy cards get stamped (C6),
-  dynamic shard set (C9), CONST value truncated at 60 chars for display (C11).
+- Everything in seed §OWNER DECISIONS (2026-07-11) + design-signed spike data +
+  plan Clarify log C1–C16 — all SHIPPED as specified; never re-litigate.
+- Hook diff §4.6 applied VERBATIM (owner-SIGNED); six skill edits §4.8 shipped via
+  skill-creator (AUTHORIZED 2026-07-11).
+- Two plan amendments (recorded in the plan, evidence in `0b86e504`/`3e104332`):
+  `griffe.load(..., try_relative_path=False)` is REQUIRED (default resolves the
+  objspec against CWD before `search_paths`); engine derives repo-relative paths
+  from `mod.filepath` (griffe's `relative_filepath` is CWD-relative).
 
-## SCOPE of next step (Execute)
-Implement plan Tasks 1–15 in order (deps in the plan's task graph): griffe dev dep +
-`tooling/dry/symbols/{engine,build_symbols,check_new_symbols}.py` + baseline +
-generated `docs/system/dry-symbols/`; `dry` SKILL.md edit (glossary + naming + card
-scope, via skill-creator); RU→EN registry strings; `tooling/dry/probe/{glossary,kpi,
-clusters,reuse_probe}.py` + `sources/`; `cards.py` extension + `cards_freshness.py`;
-`features/build_feature_index.py` + `FEATURES.md`; the VERBATIM §4.6 hook diff +
-behaviour tests; check.sh 7a–7e; five dev-* skill edits via skill-creator; 10-row
-mutation-proof pass; README sync + full suite.
+## SCOPE of next step (Post-work)
+The dev-post-work sequential gate over the Execute diff (`0b86e504..69226d08`,
+15 commits): /lint → tests → dry gate (`tooling/dry/check.sh` — now runs 7a–7e) →
+/test-quality → /audit → reviewer fan-out (`/pr-review-toolkit:review-pr`) →
+final verify → /commit → close phase. PLUS the phase-END owner-authorized step:
+`/harden-skill <name>` for each of the six touched skills (`dry`, `dev-design`,
+`dev-plan`, `dev-execute`, `dev-post-work`, `dev-system-spec`).
 
 ## READ-FIRST
-1. `docs/development/plans/2026-07-11-dry-3.md` — the plan; per task it embeds the
-   failing tests, interfaces, run commands and expected outputs.
-2. Design §4.6 (the owner-SIGNED hook diff — copy character-for-character) and §4.8
-   (the six skill-edit texts).
-3. `others/dry3-spikes/scope_spike.py` (gitignored) — classifier prototype reusable
-   as the Task 1 starting point.
+1. `docs/development/ledger.md` — the Execute step ledger + the 10-row
+   mutation-proof evidence + final-verification numbers.
+2. `git log --oneline c76c02d7..69226d08` — the 15 checkpoint commits, each with
+   its own evidence block.
+3. `tooling/dry/README.md` — the synced mechanism state (parts 7–12 are new).
 
 ## GOTCHAS
-- **griffe alias trap (probe-proven at Plan):** `is_class` on an ALIAS member RAISES
-  `AliasResolutionError` — the walk must `if m.is_alias: continue` BEFORE any other
-  predicate. Full griffe surface probes are in the plan's External-API ledger.
-- **Task 11 updates an EXISTING test fixture:** `_DESIGN_WITH_VERDICT` in
-  `test_reuse_verdict_gate_behaviour.py` passes today's hook but MUST be blocked by
-  the new floor (probe-proven exit 0 today) — update it to the hatch formula +
-  non-empty section, or the suite reds after the hook edit.
-- **Skill-edit guardrails:** drift-locked strings in `test_gate_wiring_drift.py` +
-  `test_dry_skill.py` (≤500 lines) must survive every skill edit — the plan's Norms
-  section lists each string; run that test file after EACH edit.
-- **check.sh asserts:** keep exactly 2 × `jscpd@${JSCPD_VERSION}` (clusters.py runs
-  its OWN npx) and the `git add docs/system/dry-registry.md` substring.
-- The symbols ratchet baseline path is `tooling/dry/symbols/baseline.json` — the
-  bare name collides with the jscpd `tooling/dry/baseline.json` (review m13).
-- `check_new_symbols` locates hatches via tokenize COMMENT tokens, never raw grep —
-  `# dry: skip` inside a string literal is the canary trap (§4.10).
-- `--check` compares EXCLUDING the volatile `<!-- generated:` lines (§2.3.4);
-  snapshot (`--snapshot`) only on a clean post-suite tree (grill #6).
-- clusters.py reads `JSCPD_VERSION=` from check.sh at runtime (single-pin) — its
-  drift-lock test pins the extraction (§4.4).
-- No suite drift-lock on shard freshness (Post-work-only regen, closed fork 4) —
-  the ONLY suite tooth is the docstring ratchet drift-lock.
-- kpi.json is written by probe runs (rides the working commit — accepted grill #5).
-- Verb grouping: verb = first token of the function/method NAME, not the
-  class-qualified qualname (§4.1); singleton verbs pool under `## other verbs`.
-- Stage and commit in SEPARATE Bash calls — the self-verify hook blocks combined
-  `git add … && git commit` while plan/design docs are dirty.
+- **Shipped-state numbers (2026-07-11):** 1238 symbols / 6 shards; W4 baseline 582
+  undocumented legacy ids (`tooling/dry/symbols/baseline.json` — DISTINCT from the
+  jscpd `tooling/dry/baseline.json`); hatches 0; FEATURES.md 78 rows / 15 without a
+  description (expected debt, grill #10); 4 cards stamped fresh at `be9f6869`;
+  kpi.json runs=1 (the Task 8 live smoke — accepted C8).
+- The new dev-post-work step-3 text (shipped this phase) now asks Post-work itself
+  to: read the symbol-index DELTA (ledger evidence `delta read: N new symbols, M
+  card candidates`), record the probe cross-check via
+  `uv run python -m tooling.dry.probe.kpi record hit|miss`, and escalate hatch
+  growth to «⚠️ Owner — proposals». This phase's own delta will show the dry-3
+  tooling symbols are NOT in the index (tooling/ is out of scope by design —
+  the ratchet never gates the mechanism's own code).
+- check.sh runs the probe's KPI print but NOT the probe itself; the probe is a
+  Design/Plan-time tool. `clusters.run_radar` needs npx (network on first run).
+- The suite has NO shard-freshness drift-lock (closed fork 4 — Post-work-only
+  regen via check.sh 7a); the only suite tooth is `test_symbol_docstrings.py`.
+- `git status` at Execute end: clean except possibly parallel-session files
+  (a conveyor-2 doc was dirty mid-session, later resolved — not this phase's).
 
 ## NOT DONE / residual (mandatory)
-- No code written yet — Tasks 1–15 are Execute deliverables; live symbol count
-  (~1250–1430) and baseline size (≈800) are regenerated truth at Execute.
-- `/harden-skill` for the six touched skills — owner-authorized phase-END step
-  (after the edits ship), noted for Post-work.
-- process-observations: 0 rows appended this session (honest zero — nothing broken/
-  stale/contradictory surfaced beyond what the design already records).
+- `/harden-skill` for the six touched skills — owner-authorized phase-END step,
+  runs at Post-work (listed in SCOPE).
+- The plan's Task 8 smoke expectation "engine symbols themselves in the output"
+  was unfulfillable as written (tooling/ is outside index scope by design) — the
+  smoke instead proved 52 real candidates from apps/libs + kpi bump; recorded as a
+  process observation.
+- FEATURES.md's 15 description-less specs stay as visible debt (grill #10 —
+  convention fixes forward; NOT an Execute defect).
+- process-observations: 1 row appended this session (plan-gap: External-API probes
+  should also run in the consumer's fixture shape — the griffe CWD traps).
 
 ## NEXT
-Execute — invoke `dev-execute` → implement `docs/development/plans/2026-07-11-dry-3.md`
-task-by-task (TDD, checkpoint commit per green task).
+Post-work — invoke `dev-post-work` → run the full gate chain over
+`0b86e504..69226d08`, then close the phase (delete plan/hand-off/backlog row,
+delete BOTH dry-3 designs ONLY if no dry-4 phase row references them — the seed
+carries dry-4 research pointers, check the backlog before deleting).
 
 ## OUT of scope
-Seed §6 / design §7: no cycle re-gating, no semantic search first step, no
-auto-extraction, no CLAUDE.md/rules edits beyond the signed hook diff, no private
-one-off registration, no mass renaming, no jscpd-server MCP.
+Seed §6 / design §7: no cycle re-gating, no semantic search source, no
+auto-extraction, no CLAUDE.md/rules edits beyond the shipped signed hook diff, no
+private one-off registration, no mass renaming, no jscpd-server MCP.
