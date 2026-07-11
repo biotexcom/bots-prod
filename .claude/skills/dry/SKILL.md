@@ -1,6 +1,6 @@
 ---
 name: dry
-description: Catalog of this repo's reusable components (dry-mechanism cards) + the reuse-ladder rules. Use when designing or planning ANY new module, helper, service, renderer or handler — BEFORE writing new code — to check what already exists; when deciding whether to extract duplicated code (rule of three), merge two similar blocks, promote a component to common/ or libs/, or demote one; and when judging wrong-abstraction risk. Consult it at every Design/Plan reuse moment even when nobody says «dry», «reuse» or «duplicate» — proposing a new component without reading the cards is the exact failure this skill prevents.
+description: Catalog of this repo's reusable components (dry-mechanism cards) + the reuse-ladder rules + the naming glossary. Use when designing or planning ANY new module, helper, service, renderer or handler — BEFORE writing new code — to check what already exists; when NAMING any new public symbol (function, method, class, constant) — the «Naming is the search key» glossary maps concepts to canonical name shapes so the reuse probe can find the code later; when deciding whether to extract duplicated code (rule of three), merge two similar blocks, promote a component to common/ or libs/, or demote one; and when judging wrong-abstraction risk. Consult it at every Design/Plan reuse moment even when nobody says «dry», «reuse» or «duplicate» — proposing a new component without reading the cards is the exact failure this skill prevents.
 ---
 
 # dry — the component catalog + reuse ladder
@@ -22,6 +22,12 @@ INTO them, not beside them.
   granularity). A method-level helper is documented INSIDE its module's card,
   never as its own key. Numbers (consumer counts) live ONLY in the registry —
   never copy them into cards.
+- **Card scope line (optional, recommended):** directly after the path line a
+  card MAY carry ``**Card scope:** paths `a.py`, `b.py` · verified `<short-sha>` ``
+  — the paths the card's claims were verified against and the commit they were
+  verified at. `tooling/dry/cards_freshness.py` (check.sh step 7c) reports a
+  stamped card STALE once any scope path changes after its sha — restamp after
+  re-reading. Cards without the line report as "unstamped" (no back wall).
 
 ## 2. Reuse ladder
 
@@ -59,10 +65,36 @@ line-level style → PEP 8 / `python-idioms`.
 **When improvements STOP:** all locks green + not a ladder candidate = done.
 Do not polish further.
 
-## 3. Cards
+## 3. Naming is the search key
+
+A public symbol's NAME is how the next author (and the reuse probe) will find
+it — a name encodes the CONCEPT, not the mechanics: `mime_for_kind`, not `_m`;
+`resolve_kind_via_chain`, not `_walk`. Before naming a new public symbol, scan
+the glossary below: if the concept has a canonical term, use its shape.
+
+- **Good / bad:** `build_report(day)` (concept: build a surface) vs
+  `mk_rep(d)` (unsearchable); `wait_days_for_track(track)` (map value→value)
+  vs `calc(t)`.
+- **Enforcement is advisory** — review judgement at Design/Plan/Execute, not a
+  linter; the payoff is that `reuse_probe` queries (EN or RU) actually match
+  your symbol next phase.
+
+| concept | canonical term | synonyms | RU query aliases |
+|---|---|---|---|
+| build/render a surface | `build_*` / `render_*` | format, compose | собрать, отрисовать |
+| map value→value | `<x>_for_<y>` | mapping, lookup | маппинг, соответствие |
+| walk a chain/history | `*_via_chain` / `walk_*` | traverse, fold | цепочка, обход |
+| guard/validate | `ensure_*` / `validate_*` | check, verify | проверка |
+
+(Seed table — grows opportunistically; each row = one concept, one canonical
+term. `tooling/dry/probe/glossary.py` parses this exact 4-column table — keep
+the header row intact.)
+
+## 4. Cards
 
 ### apps.lab.features.board.card_ops
 `apps/lab/features/board/card_ops.py`
+**Card scope:** paths `apps/lab/features/board/card_ops.py` · verified `be9f6869`
 - **Use when:** posting or repainting a lab checklist card (board or topic) —
   the ONE card post/edit site; every caption edit in `apps/lab` MUST route here
   (ast-grep rule `use-card-ops-edit-card-caption`).
@@ -78,6 +110,7 @@ Do not polish further.
 
 ### apps.lab.services.board_service
 `apps/lab/services/board_service.py`
+**Card scope:** paths `apps/lab/services/board_service.py` · verified `be9f6869`
 - **Use when:** a lab send needs its pinned passport-card anchor posted into a
   personal topic — `post_topic_anchor(send, cfg, thread_id, snapshot, manager,
   *, restored)` is THE reuse surface (shared by lazy open_topic
@@ -92,6 +125,7 @@ Do not polish further.
 
 ### libs.telegram.group_sender
 `libs/telegram/group_sender.py`
+**Card scope:** paths `libs/telegram/group_sender.py` · verified `be9f6869`
 - **Use when:** ANY send/edit into a forum group — the ONE flood-aware gateway
   (per-chat FIFO paced at ~20 actions/min, RetryAfter pauses the whole queue,
   no-op edit suppression, same-message edit coalescing). Never call
@@ -110,6 +144,7 @@ Do not polish further.
 
 ### libs.vision.prompt
 `libs/vision/prompt.py`
+**Card scope:** paths `libs/vision/prompt.py` · verified `be9f6869`
 - **Use when:** any vision eye (Gemini / Claude / a future third) needs the
   JSON-extraction preamble — prepend `NEUTRAL_VISION_PROMPT` to the per-file
   prompt. One constant, every eye imports it (fix-4 grill §5.3b parity).
