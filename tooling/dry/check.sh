@@ -55,9 +55,29 @@ uv run python -m tooling.dry.registry.build_registry
 uv run python -m tooling.dry.size_ratchet --shrink
 uv run python -m tooling.dry.size_ratchet --check
 
+# 7a. symbols index — regen (+delta/stats), then the hand-edit/determinism tooth
+uv run python -m tooling.dry.symbols.build_symbols
+uv run python -m tooling.dry.symbols.build_symbols --check
+
+# 7b. W4 docstring ratchet — prune dead hatches, shrink baseline, red on new debt
+uv run python -m tooling.dry.symbols.check_new_symbols --prune
+uv run python -m tooling.dry.symbols.check_new_symbols --shrink
+uv run python -m tooling.dry.symbols.check_new_symbols --check
+
+# 7c. cards freshness (report-only, never red)
+uv run python -m tooling.dry.cards_freshness
+
+# 7d. feature index regen
+uv run python -m tooling.dry.features.build_feature_index
+
+# 7e. probe KPI (report-only)
+uv run python -m tooling.dry.probe.kpi print
+
 # 8. stage generated artifacts
 git add docs/system/dry-registry.md tooling/dry/baseline.json \
-        tooling/dry/size-baseline.json
+        tooling/dry/size-baseline.json docs/system/dry-symbols \
+        docs/system/FEATURES.md tooling/dry/symbols/baseline.json \
+        tooling/dry/probe/kpi.json
 
 echo "== dry gate: GREEN =="
 echo "reminder: sweep backlog '### dry' rows older than 1 month (do-or-drop)."

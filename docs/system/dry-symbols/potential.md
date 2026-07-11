@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 0b86e504 · symbols 506 · documented 139 · undocumented 367 -->
+<!-- generated: 83728061 · symbols 506 · documented 139 · undocumented 367 -->
 
 ## active
 `active_circle(due, today) -> str` — Circle for an ACTIVE stage sub-card: 🟡 upcoming / 🟠 overdue. · `apps/potential/features/potential_pipeline/render/track_line.py:42`

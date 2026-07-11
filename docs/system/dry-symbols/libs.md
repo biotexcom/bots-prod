@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 0b86e504 · symbols 351 · documented 174 · undocumented 177 -->
+<!-- generated: 83728061 · symbols 351 · documented 174 · undocumented 177 -->
 
 ## append
 `append(key, entries) -> None` · `libs/llm/engine/redis_session_store.py:52`
