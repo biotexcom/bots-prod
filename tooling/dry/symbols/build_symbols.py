@@ -161,15 +161,14 @@ def print_delta(repo_root: Path, out_dir: Path) -> None:
     fresh = _render_all(repo_root)
     new: list[str] = []
     for package, text in sorted(fresh.items()):
-        try:
-            rel = (
-                (out_dir / f"{package}.md")
-                .resolve()
-                .relative_to(repo_root.resolve())
-                .as_posix()
-            )
-        except ValueError:  # out_dir outside the tree (test harness) → all new
-            rel = None
+        shard_path = (out_dir / f"{package}.md").resolve()
+        root = repo_root.resolve()
+        # out_dir outside the tree (test harness) → no HEAD blob → all rows new
+        rel = (
+            shard_path.relative_to(root).as_posix()
+            if shard_path.is_relative_to(root)
+            else None
+        )
         head_keys: set[tuple[str, str]] = set()
         if rel is not None:
             proc = subprocess.run(

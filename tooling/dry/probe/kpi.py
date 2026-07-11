@@ -12,25 +12,35 @@ import json
 import subprocess
 import sys
 from pathlib import Path
-from typing import Literal
+from typing import Literal, TypedDict
 
 _DEFAULT_KPI = Path(__file__).resolve().parent / "kpi.json"
 _OUTCOMES = ("hit", "miss")
 
 
-def _load(path: Path) -> dict[str, object]:
-    data: dict[str, object] = json.loads(path.read_text())
+class _KpiData(TypedDict):
+    """The kpi.json shape (schema 1)."""
+
+    schema: int
+    runs: int
+    hits: int
+    misses: int
+    last_miss: str | None
+
+
+def _load(path: Path) -> _KpiData:
+    data: _KpiData = json.loads(path.read_text())
     return data
 
 
-def _write(path: Path, data: dict[str, object]) -> None:
+def _write(path: Path, data: _KpiData) -> None:
     path.write_text(json.dumps(data, indent=2) + "\n")
 
 
 def bump_runs(path: Path) -> None:
     """Increment the runs counter (called by every reuse_probe invocation)."""
     data = _load(path)
-    data["runs"] = int(str(data["runs"])) + 1
+    data["runs"] += 1
     _write(path, data)
 
 
@@ -41,9 +51,10 @@ def record(
     if outcome not in _OUTCOMES:
         raise ValueError(f"unknown KPI outcome: {outcome!r} (hit|miss)")
     data = _load(path)
-    key = "hits" if outcome == "hit" else "misses"
-    data[key] = int(str(data[key])) + 1
-    if outcome == "miss":
+    if outcome == "hit":
+        data["hits"] += 1
+    else:
+        data["misses"] += 1
         data["last_miss"] = miss_date
     _write(path, data)
 
@@ -51,7 +62,7 @@ def record(
 def summary_line(path: Path) -> str:
     """One printable line with every cumulative counter."""
     data = _load(path)
-    last_miss = data.get("last_miss") or "never"
+    last_miss = data["last_miss"] or "never"
     return (
         f"probe runs {data['runs']} · hits {data['hits']}"
         f" · misses {data['misses']} · last miss {last_miss}"
