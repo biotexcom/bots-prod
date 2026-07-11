@@ -534,6 +534,11 @@ Renders (real filenames; «УЗИ:»/«Кровь:»/organ titles bold):
 ⚠️ Уреаплазма: положительно.
 Гонококк, микоплазма, хламидия — отрицательно.
 ```
+- **Анкета pack (harvest №24, owner 2026-07-11):** after the УЗИ pack and analyses packs the
+  doctor ALWAYS receives the анкета pages as their own pack with the bold caption
+  `<b>Анкета</b>` — the real doctor judges BY the анкета (age/scar/births cross-checks:
+  756476, 699321, 758639; voice 745109) and today's §4.6 delivery would have silently
+  dropped that instrument.
 - Video without a заключение-бланк → ⚠️ `Заключение узиста не приложено`.
 - Program key numbers (эндометрий, АФК) are ALWAYS visible — in the матка message when it is
   separate, else in the main pack caption. Missing endometrium (rare) → accepted, bold
@@ -556,6 +561,13 @@ Renders (real filenames; «УЗИ:»/«Кровь:»/organ titles bold):
 **7. Panel fixes (lab side, this phase):**
 - **Fluorography slot REMOVED entirely** from `_DONOR` and `_SURROGATE_DONOR`
   (`apps/lab/features/board/panels.py`) — cleanup, compat with existing snapshots at Plan.
+- **«Анкета» slot ADDED to ALL program panels** (harvest №24, owner 2026-07-11): the paper
+  анкета is filled by hand at the lab's регистратура (corpus: 721674, 758719) — the lab
+  photographs ALL its pages into the girl's topic; the slot closes on captured pages
+  (multi-page: several photos = one slot). No vision reading of анкета fields in this phase —
+  pages travel as images. Corpus ground truth: ALL 31 vision-read анкета pages carry defects
+  (unfilled fields, hand corrections, contradictions — `others/harvest/data/analysis/
+  anketa_catalog.md`), so the анкета must reach the doctor AS IS, not as a retyped summary.
 - **`_SURROGATE_DONOR` УЗИ малого таза → the AFC variant** («+ подсчёт антральных
   фолликулов», like `_DONOR.us_pelvis_afc`) — the doctor's words: for donor assessment the
   pelvic УЗИ must count antral follicles, not only endometrium.
@@ -1420,6 +1432,11 @@ industry norm (6–10× cheaper than a full read; AWS case: −50% cost, +20% ac
      AND file. This is what resolves ANY party's native swipe-reply back to OUR document and
      lets the document RIDE WITH the question to the other party (re-send by file_id + the
      translated question as a reply to it).
+   - **Анкета correspondence is anchorable (harvest №24, owner 2026-07-11):** the анкета
+     pages are first-class stored artifacts (the §4.6-7 lab slot), so any doctor↔manager
+     message ABOUT the анкета carries `about_event_id` → «покажи переписку по анкете этой
+     девушки» is ONE indexed query. The corpus shows this thread is heavy and hot (30
+     anketa_related messages, doctor's recurring rants: 699321, 716760, 721601–721710).
    - exact tables/columns — Plan stage; the shape (registry + envelope + deliveries map) is
      FIXED here.
 6. **Album replies:** technically a reply lands on ONE file of a media group; the code
@@ -1440,7 +1457,16 @@ industry norm (6–10× cheaper than a full read; AWS case: −50% cost, +20% ac
    полный перевод, not a summary) in the named message. Russian document → no addition.
    Mechanics chain: code captures file (not MCP) → `read_file` (MCP, the eye) → brain cleans/
    translates (itself) → confirm → ✅ → `deliver_to_topic` (MCP).
-10. **Girl-less General topics** (lab «Анализы», doctor «Заключения»): same messaging rules;
+10. **Voice messages / video notes (harvest №24, owner 2026-07-11):** a голосовое/кружок in
+    any partner topic → CODE transcribes it via Gemini (the existing production-vision
+    infrastructure; corpus proof: 8 corpus voice files transcribed for $0.037) → the text
+    enters the brain as an ordinary message marked «голосовое, расшифровка» — then every
+    existing rule applies unchanged (verdict interrogation, delivery with translation).
+    Why it matters: the corpus doctor puts her WEIGHTIEST decisions in voice — «отказ
+    навсегда, чёрный список» (748944), the precancer policy (736024/25), the herpes→cesarean
+    instruction to the manager (745353) — 7 voice/video из ~700 её сообщений, but each one
+    policy-grade. Without this the brain is deaf exactly where it matters most.
+11. **Girl-less General topics** (lab «Анализы», doctor «Заключения»): same messaging rules;
     routing of answers = the asking manager (from history). A FILE in General can never be an
     analysis (no girl) — it is part of a message: with text → rides along; without → the brain
     asks what to pass and to whom (smart buttons apply). Storage of girl-less threads — §4.19.
@@ -1592,13 +1618,31 @@ the same engine, usually single-writer):**
 1. **Entry:** the manager asks via the ordinary ✍️ (doctor-1 context) from ANY open card —
    the ask is general, not bound to the opened girl; the brain routes it to the doctor
    group's General. Attached PHOTOS of her paper data ride along (the owner will ask partners
-   to photograph records).
+   to photograph records). **Mandatory ask data (harvest №24, owner 2026-07-11) — exactly
+   TWO facts, nothing more:** the brain does NOT send the ask without (1) когда родила —
+   месяц и год; (2) было ли кесарево — да/нет. No other questions (no «осложнения»). The
+   chief's answers are timing rules keyed to exactly that (717003 «Рано ей ещё. Не раньше
+   марта», 706757 «На январь-февраль»).
 2. **In General:** the photo album + the named question message with `[✅ Можно] [❌ Нельзя]`
    buttons ON it (every group message is bot-posted, so buttons sit right on the question).
    Anti-mistap confirm; buttons disappear FOREVER after the decision.
 3. **Who answers:** doctor-1, главврач — and the NURSE (a repeat girl activates her right;
    `repeat.source='manager'`, §4.14-12; she verifies the clinic's paper records). Joint
-   discussion → the A/B mechanics above.
+   discussion → the A/B mechanics above. **Corpus emphasis (harvest №24): the PRIMARY
+   repeat decider is the ГЛАВВРАЧ** (8+ decisions: 706757/706758, 709307/709311/709313,
+   717003, 741777/741805) — the nurse mostly SUPPLIES card-file data (720278, 720281) and
+   decided herself only 2–3 times (744969). Rights unchanged; the brain simply expects the
+   chief's word first on repeat asks.
+3a. **«Можно» answer discipline (harvest №24, owner 2026-07-11).** A «можно» MUST carry
+   the MONTH from which she may enter — that is the ONLY mandatory follow-up; NO medical
+   motivation is demanded on «можно» (corpus: the chief answers «Можна», «Не раньше марта»
+   bare). The stub after `[✅ Да, можно]` is ONE line — `❓ С какого месяца ей можно в
+   программу?` + `[✏️ Исправить] [◀ Отмена]` (no «Решение:» header). If the month already
+   sounded in the tap-author's words or the discussion → no stub, straight to the confirm.
+   The confirm text is bare — `Файзуллаевой можно повторно, с марта.` — no «Ответ <кому>»
+   prefix and no bracketed author attribution (it is a native reply to the question message;
+   the author is recorded in the event, not painted in the text). `[❌ Нельзя]` keeps the
+   mandatory reason interrogation (§4.7-3 deepest ladder — a reject is irreversible).
 4. **Marked and countable (owner 2026-07-11):** the ask is stored as a TYPED girl-less
    conversation (`kind=repeat_entry` + the girl's name/data + photos + the answer with
    motivation and decider) — «сколько повторных спрашивали и что ответили» is one SQL query.
@@ -1766,7 +1810,9 @@ line count, date range covers group start → today, media count.
 **5. Step 4 — the label schema** (per message; tune wording at calibration, keep the fields):
 - `category`: verdict | prescription | retest_request | answer_to_manager | own_question |
   staff_discussion (врач↔главврач↔медсестра between themselves) | nurse_permission (repeat
-  entries) | anketa_related | org_chatter | other
+  entries) | anketa_related | case_info (менеджер даёт сведения по девушке без вопроса —
+  added at labeling calibration, owner-ratified 2026-07-11; 253 msgs in the corpus) |
+  org_chatter | other
 - for verdict: `kind` (approve | approve_with_treatment | cure_first | reject |
   repeat_entry_answer) · `reason_theme` (slug: low_amh, cesarean_recent, child_low_weight,
   age, infection, thyroid, hemoglobin, uterus_pathology, …) · `motivation_present` (bool) ·
