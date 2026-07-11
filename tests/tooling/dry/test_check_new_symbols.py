@@ -1,0 +1,99 @@
+"""W4 ratchet: baseline, hatches, prune, string-literal trap (dry-3 row 3)."""
+
+import json
+from pathlib import Path
+
+from tooling.dry.symbols.check_new_symbols import (
+    prune_dead_hatches,
+    violations,
+)
+
+_PKG = "apps/demo/services"
+
+
+def _tree(tmp_path: Path, body: str) -> Path:
+    f = tmp_path / _PKG / "svc.py"
+    f.parent.mkdir(parents=True)
+    for init in ("apps/__init__.py", "apps/demo/__init__.py", f"{_PKG}/__init__.py"):
+        (tmp_path / init).write_text("")
+    f.write_text(body)
+    return tmp_path
+
+
+def test_new_undocumented_symbol_is_red(tmp_path: Path) -> None:
+    tree = _tree(tmp_path, "def fresh_helper(x: int) -> int:\n    return x\n")
+    out = violations(tree, baseline=frozenset())
+    assert len(out) == 1 and "fresh_helper" in out[0]
+
+
+def test_documented_symbol_is_green(tmp_path: Path) -> None:
+    tree = _tree(
+        tmp_path,
+        'def fresh_helper(x: int) -> int:\n    """Doubles x for demo."""\n'
+        "    return x\n",
+    )
+    assert violations(tree, baseline=frozenset()) == []
+
+
+def test_baseline_symbol_is_green(tmp_path: Path) -> None:
+    tree = _tree(tmp_path, "def old_helper(x: int) -> int:\n    return x\n")
+    baseline = frozenset({f"{_PKG}/svc.py::old_helper"})
+    assert violations(tree, baseline=baseline) == []
+
+
+def test_bare_hatch_and_stub_reason_are_red(tmp_path: Path) -> None:
+    body = (
+        "def a(x: int) -> int:  # dry: skip\n    return x\n\n\n"
+        "def b(x: int) -> int:  # dry: skip -- todo\n    return x\n"
+    )
+    out = violations(_tree(tmp_path, body), baseline=frozenset())
+    assert len(out) == 2
+
+
+def test_reasoned_hatch_is_green(tmp_path: Path) -> None:
+    body = (
+        "def gen(x: int) -> int:"
+        "  # dry: skip -- generated stub, docs live in the proto file\n"
+        "    return x\n"
+    )
+    assert violations(_tree(tmp_path, body), baseline=frozenset()) == []
+
+
+def test_hatch_inside_string_literal_is_not_a_hatch(tmp_path: Path) -> None:
+    body = (
+        "def f(x: int) -> int:\n"
+        '    s = "# dry: skip -- inside a string literal, not a comment"\n'
+        "    return len(s) + x\n"
+    )
+    out = violations(_tree(tmp_path, body), baseline=frozenset())
+    assert len(out) == 1  # still red — the "hatch" is data, not a comment
+
+
+def test_prune_removes_dead_hatch_keeps_live_and_strings(tmp_path: Path) -> None:
+    body = (
+        'def done(x: int) -> int:  # dry: skip -- was undocumented, now it is not\n'
+        '    """Documented now — the hatch above is dead."""\n'
+        "    return x\n\n\n"
+        "def alive(x: int) -> int:  # dry: skip -- deliberate: internal scratch API\n"
+        "    return x\n\n\n"
+        "def keeper(x: int) -> int:\n"
+        '    """Keeps a literal."""\n'
+        '    return len("# dry: skip -- in a string, never pruned") + x\n'
+    )
+    tree = _tree(tmp_path, body)
+    pruned = prune_dead_hatches(tree)
+    text = (tree / _PKG / "svc.py").read_text()
+    assert len(pruned) == 1
+    assert "was undocumented" not in text
+    assert "deliberate: internal scratch API" in text
+    assert "in a string, never pruned" in text
+
+
+def test_snapshot_refuses_overwrite(tmp_path: Path) -> None:
+    from tooling.dry.symbols.check_new_symbols import main
+
+    baseline = tmp_path / "baseline.json"
+    baseline.write_text(json.dumps({"schema": 1, "undocumented": [], "meta": {}}))
+    tree = _tree(tmp_path, "X = 1\n")
+    rc = main(["--snapshot", "--root", str(tree), "--baseline", str(baseline)])
+    assert rc == 1
