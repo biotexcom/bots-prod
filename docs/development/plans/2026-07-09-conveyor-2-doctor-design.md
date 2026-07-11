@@ -118,7 +118,7 @@ Every item: discuss with the owner → write ONLY on his «записывай» 
 | 18 | Doctor brain passport: 3 jobs, input blocks, tools incl. NEW `read_case_file`, file layout | ✅ §4.13 |
 | 19 | Manager brain additions: removals, HISTORY/STATE lines, step marks, seatbelts, inbox, the responsibility map | ✅ §4.15 |
 | 20 | Hard code layer: ДИФ+flight gates, verdict invariants, group whitelist, red-button toast texts | ✅ §4.16 |
-| 21 | FINAL sweep of ALL brains (manager/lab/doctor + common rules): rewrite, improve, DEDUPE — the very last item | ⏳ (last of all) |
+| 21 | FINAL sweep of ALL brains (manager/lab/doctor + common rules): rewrite, improve, DEDUPE — the very last item | ⏳ (last of all) · working principles + ОЖИДАЕТСЯ line ✅ §4.22 |
 | 22 | Program-change questions — the CORE is SETTLED in §4.14; here remains: GIRL-LESS asks (the girl may not be in the pipeline — the manager asks generally, attaching PHOTOS of her data; the owner will ask partners to photograph) + JOINT answering (nurse / doctor / главврач — one, two, or all three) | ✅ §4.18 |
 | 23 | Dialog-capture table: EVERY brain conversation (manager / lab / doctor; successful AND failed) stored in its own table, LINKED to `candidate_events` + the doctor/lab sides, plus metadata («почему был этот разговор») — full history reconstruction like from logs; the future basis for evaluating «поручить всё мозгу» | ✅ §4.20 |
 | 24 | Old-group corpus labeling: `others/harvest/` — full-history download + labeling + «reality vs design» report; detailed execution plan for a fresh session | ⏳ plan ✅ §4.21; runs as its OWN session, in parallel with the design finish |
@@ -1081,7 +1081,7 @@ kill-switch on `Surface.DOCTOR_OPERATOR`, a `SurfaceConfig` registry row + build
 | PLACE | the girl's topic — or the «Заключения» board (girl-less handling → §4.18/§4.19) |
 | ROLE | who wrote/tapped: name + registry role (doctor / nurse / главврач) + the REPEAT-GIRL flag (the nurse's verdict right, §4.5) |
 | HISTORY | THIS topic's chronology (rounds, verdicts, Q&A — old and new events in one timeline) — built by the existing `AdvisorContextBuilder` with the ready `HistoryScope.DOCTOR` filter (medical slice only, never manager internals) |
-| STATE | program · round no + kind · `chosen_kind` from the button (§4.7 hook) · the current plan as a CODE-NUMBERED list (for §4.12 step marks) · the collected panel · the gates line (`dif: blocked…` §4.11) · **deviation lines with file numbers** («ОАК от 8 июня: гемоглобин 90 ↓ — файл 3») · **the CODE-NUMBERED file list of the set** · today · the owning manager |
+| STATE | program · round no + kind · `chosen_kind` from the button (§4.7 hook) · the current plan as a CODE-NUMBERED list (for §4.12 step marks) · the collected panel · the gates line (`dif: blocked…` §4.11) · **deviation lines with file numbers** («ОАК от 8 июня: гемоглобин 90 ↓ — файл 3») · **the CODE-NUMBERED file list of the set** · **the ОЖИДАЕТСЯ line (§4.22-1)** · today · the owning manager |
 | INPUT | the doctor's text / a button tap / a file (incoming-file routing — §4.17 B/D) |
 
 **Tools (the brain's hands):**
@@ -1722,7 +1722,9 @@ outcome          text NULL          -- 'confirmed'|'cancelled'|'error'|'abandone
 context          jsonb NOT NULL DEFAULT '{}'
   -- всё остальное ключами без миграций: case_id врача · send_id лабы · полка girl-less ·
   -- вид действия ('verdict'|'repeat_entry'|'reschedule'|…) · round_no ·
-  -- brain_version (версия правил мозга + модель — сравнение «до/после» правок) · будущее
+  -- brain_version (версия правил мозга + модель — сравнение «до/после» правок) ·
+  -- expected (текст ОЖИДАЕТСЯ-шпаргалки этого разговора, §4.22-1 — копится для будущей
+  --   оценки «сработала ли»; улучшайку НЕ строим сейчас, owner 2026-07-11) · будущее
 -- индексы: (contact_id, started_at DESC) WHERE contact_id IS NOT NULL ·
 --          (surface, started_at DESC) · (outcome) · (flow_run_id)
 
@@ -1875,6 +1877,49 @@ line count, date range covers group start → today, media count.
 **9. Hard rules for the labeling session:** everything in `others/` stays out of git (PII);
 no bot code is touched; talk to the owner по-простому, пункты раздельно, один вопрос за раз;
 report progress honestly (evidence or it didn't happen).
+
+### 4.22. №21 brain-sweep working principles + the ОЖИДАЕТСЯ line (owner-agreed 2026-07-11)
+
+Agreed BEFORE the №21 sweep runs; grounded in the harvest report + two web-research passes
+(2026-07-11: state-conditioned prompting — StateFlow arXiv 2403.11322, Kakao arXiv 2505.23006,
+LangChain dynamic prompts; prompt-length/style — Anthropic context-engineering + Claude-4/5
+prompting best practices, IFScale arXiv 2507.11538, Claude Code memory docs). The brains run
+on **Sonnet 5** (fix-2b §4.1) — the style rules below are that model's official guidance.
+
+**1. The ОЖИДАЕТСЯ line (шпаргалка) — CODE-composed expectations in STATE.** Today the brain
+derives «what should happen now» from STATE each turn (conductor.md step 1). The code will
+ALSO hand it a ready expectation line — the conductor keeps judging, but the notes come from
+code («код считает — мозг озвучивает», same family as dates/age/gates):
+- **Composed by CODE only** — a pure function over already-recorded facts: empty panel slots ·
+  open questions (§4.17-A7 typed status, who asked what) · round no/kind + plan steps (§4.12) ·
+  `chosen_kind` (§4.7 hook) · time since the last action (owner's example: «последний файл
+  1 мин назад, пусто ещё 5 слотов → похоже, идёт пачка, ждём продолжения»). NO model in the
+  loop — a wrong prediction would poison the brain; code cannot be wrong about recorded facts.
+- **Where:** the doctor brain STATE (§4.13 table) and the LAB brain STATE (lab-operator —
+  Конвейер-1 surface, touched in this phase like §4.6-6/7). The manager brain keeps its
+  existing hints/blocks lines — no new machinery there.
+- Example rendering: `ОЖИДАЕТСЯ: пересдача мазка (шаг 2 плана) · открытый вопрос Айнуры про
+  пересдачу · последний файл 1 мин назад — вероятно, пачка продолжается`.
+- **Stored for evaluation:** the line is written into `brain_dialogs.context.expected` (§4.20)
+  every dialog. Knowledge ACCUMULATES; the offline improvement loop (a smart model reading
+  dialogs and proposing shпаргалка-rule changes) is deliberately NOT built now (owner
+  2026-07-11) — `brain_version` + `expected` + outcomes make it possible later with SQL only.
+
+**2. Style principles for the №21 rewrite (apply to EVERY brain file):**
+- **Dedupe into common rules** — the Uzbek-Latin rule, output discipline, «never lose a
+  medical detail» live in 2+ files today; on the literal-following Sonnet 5 two drifting
+  copies of one rule are a real hazard, not cosmetics. One rule = one home (`ai/common/rules/`).
+- **Calm wording** — the corpus of 122 CRITICAL/MUST/NEVER/ALWAYS markers per 994 lines is
+  legacy anti-under-triggering pressure; official Claude 4.5+/Sonnet 5 guidance: these now
+  OVER-trigger. Rewrite as plain imperatives with the WHY («ответ читает не-медик, поэтому…»).
+- **Principles over scripts** — goal + boundaries + why (the conductor.md «right altitude»),
+  never step-by-step scripts; Sonnet 5 executes scripts literally and worse.
+- **Examples ONLY for output FORMAT** (3–5, as in 3-examples.md) — they illustrate shape,
+  they never replace a principle.
+- **Explicit scope on every rule** — Sonnet 5 does not generalize from one case to another;
+  a rule meant broadly must SAY so («ко всем сообщениям, не только к файлам»).
+- **Budget check** — every file stays ≤200 lines (Anthropic's number; adherence drops beyond);
+  re-measure real token weight with `count_tokens` (Sonnet 5 tokenizer: same text ≈ +30%).
 
 ## 5. Grill results
 
