@@ -1,0 +1,149 @@
+"""The 4-source design-time reuse probe (dry-3 row 4).
+
+Pipeline: split the concept query → glossary-expand (RU→EN) → each source's
+``find`` → merge/dedupe → liveness-rank (C2) → print two halves (similar
+symbols / similar FEATURES) with an honest truncation line → duplicate-family
+radar (unless ``--no-radar``) → bump the KPI runs counter. Exit 0 ALWAYS —
+'nothing found' printed is a valid report (the hook gates the SECTION being
+present in the design doc, not the probe's verdict).
+
+A 5th source (semantic search, dry-4) pours into ``_SOURCES``.
+"""
+
+import argparse
+import subprocess
+import sys
+from collections.abc import Callable, Sequence
+from pathlib import Path
+
+from tooling.dry.probe import clusters, kpi
+from tooling.dry.probe.glossary import GlossaryRow, expand, parse_glossary
+from tooling.dry.probe.sources import Candidate, ProbeSource
+from tooling.dry.probe.sources import features as features_source
+from tooling.dry.probe.sources import live_code as live_code_source
+from tooling.dry.probe.sources import registry as registry_source
+from tooling.dry.probe.sources import symbols as symbols_source
+
+SourceFn = Callable[[frozenset[str], Path], list[Candidate]]
+
+_SOURCES: tuple[SourceFn, ...] = (
+    symbols_source.find,
+    registry_source.find,
+    live_code_source.find,
+    features_source.find,
+)
+_SYMBOL_HALF = frozenset(
+    {ProbeSource.SYMBOLS, ProbeSource.REGISTRY, ProbeSource.LIVE_CODE}
+)
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+_DEFAULT_GLOSSARY = _REPO_ROOT / ".claude/skills/dry/SKILL.md"
+
+
+def _last_modified_unix(repo_root: Path, file: str) -> int:
+    proc = subprocess.run(
+        ["git", "-C", str(repo_root), "log", "-1", "--format=%at", "--", file],
+        capture_output=True,
+        text=True,
+    )
+    stamp = proc.stdout.strip()
+    return int(stamp) if proc.returncode == 0 and stamp.isdigit() else 0
+
+
+def rank(
+    cands: list[Candidate],
+    consumers: dict[str, int],
+    repo_root: Path,
+    top: int,
+) -> list[Candidate]:
+    """C2 sort key: (-consumers, -last_modified_unix, key), recency for 3×top."""
+
+    def consumer_count(candidate: Candidate) -> int:
+        return consumers.get(candidate.module or "", 0)
+
+    by_consumers = sorted(cands, key=lambda c: (-consumer_count(c), c.key))
+    recency = {
+        candidate: _last_modified_unix(repo_root, candidate.file)
+        for candidate in by_consumers[: 3 * top]
+    }
+    ranked = sorted(
+        by_consumers,
+        key=lambda c: (-consumer_count(c), -recency.get(c, 0), c.key),
+    )
+    return ranked[:top]
+
+
+def _line_for(candidate: Candidate) -> str:
+    location = candidate.file if candidate.line == 0 else (
+        f"{candidate.file}:{candidate.line}"
+    )
+    return (
+        f"  [{candidate.source}] `{candidate.key}` — {candidate.context}"
+        f" · {location}"
+    )
+
+
+def _print_half(title: str, shown: Sequence[Candidate], raw_total: int) -> None:
+    print(f"== {title} ==")
+    if not shown:
+        print("  nothing found")
+        return
+    for candidate in shown:
+        print(_line_for(candidate))
+    if raw_total > len(shown):
+        print(f"  showing {len(shown)} of {raw_total} raw matches")
+
+
+def _print_radar(repo_root: Path, areas: Sequence[str]) -> None:
+    pairs = clusters.run_radar(repo_root)
+    fams = clusters.families(pairs, areas)
+    print("== duplicate families in your area ==")
+    print(clusters.render_report(fams, areas))
+
+
+def _glossary_rows(path: Path) -> tuple[GlossaryRow, ...]:
+    return parse_glossary(path) if path.exists() else ()
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("query")
+    parser.add_argument("--top", type=int, default=7)
+    parser.add_argument("--area", action="append", default=[])
+    parser.add_argument("--root", type=Path, default=_REPO_ROOT)
+    parser.add_argument("--glossary", type=Path, default=_DEFAULT_GLOSSARY)
+    parser.add_argument("--no-radar", action="store_true")
+    args = parser.parse_args(argv)
+    repo_root: Path = args.root
+    terms = expand(args.query.split(), _glossary_rows(args.glossary))
+    merged: dict[tuple[ProbeSource, str, str, int], Candidate] = {}
+    for source_find in _SOURCES:
+        for candidate in source_find(terms, repo_root):
+            merged.setdefault(
+                (candidate.source, candidate.key, candidate.file, candidate.line),
+                candidate,
+            )
+    candidates = list(merged.values())
+    symbol_half = [c for c in candidates if c.source in _SYMBOL_HALF]
+    features_half = sorted(
+        (c for c in candidates if c.source is ProbeSource.FEATURES),
+        key=lambda c: c.key,
+    )
+    consumers = registry_source.consumers_by_module(repo_root)
+    _print_half(
+        "similar symbols",
+        rank(symbol_half, consumers, repo_root, args.top),
+        len(symbol_half),
+    )
+    _print_half("similar FEATURES", features_half[: args.top], len(features_half))
+    if not candidates:
+        print("nothing found")
+    if not args.no_radar:
+        _print_radar(repo_root, args.area)
+    kpi_path = repo_root / "tooling/dry/probe/kpi.json"
+    if kpi_path.exists():
+        kpi.bump_runs(kpi_path)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

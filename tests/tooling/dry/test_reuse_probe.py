@@ -1,0 +1,119 @@
+"""4-source probe: find, rank, truncation honesty, CLI smoke (dry-3 row 4)."""
+
+import re
+from pathlib import Path
+
+import pytest
+
+from tooling.dry.probe.reuse_probe import main, rank
+from tooling.dry.probe.sources import Candidate, ProbeSource
+from tooling.dry.probe.sources import features as features_source
+from tooling.dry.probe.sources import symbols as symbols_source
+
+_GLOSSARY_WITH_MIME = """\
+## Naming is the search key
+
+| concept | canonical term | synonyms | RU query aliases |
+|---|---|---|---|
+| map value→value | `<x>_for_<y>` | mime, lookup | маппинг, соответствие |
+"""
+
+
+def _tree(tmp_path: Path) -> Path:
+    media = tmp_path / "libs/demo/media.py"
+    media.parent.mkdir(parents=True)
+    for init in ("libs/__init__.py", "libs/demo/__init__.py"):
+        (tmp_path / init).write_text("")
+    media.write_text(
+        "def mime_for_kind(kind: str) -> str:\n"
+        '    """Maps a media kind to its mime type."""\n'
+        "    return kind\n"
+    )
+    spec = tmp_path / "docs/system/apps/potential/media.md"
+    spec.parent.mkdir(parents=True)
+    spec.write_text(
+        "# System — media intake\n\nInbound media files: mime detection.\n"
+    )
+    return tmp_path
+
+
+def test_symbols_source_finds_by_name(tmp_path: Path) -> None:
+    cands = symbols_source.find(frozenset({"mime"}), _tree(tmp_path))
+    match = [c for c in cands if c.key == "mime_for_kind"]
+    assert match and match[0].source is ProbeSource.SYMBOLS
+
+
+def test_probe_expands_query_via_glossary(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A RU query only matches after glossary expansion — proves expand() runs."""
+    tree = _tree(tmp_path)
+    glossary = tmp_path / "glossary.md"
+    glossary.write_text(_GLOSSARY_WITH_MIME)
+    rc = main(
+        ["маппинг", "--top", "3", "--root", str(tree),
+         "--glossary", str(glossary), "--no-radar"]
+    )
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "mime_for_kind" in out
+
+
+def test_gibberish_query_empty_and_exit_zero(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rc = main(["zzzqqqxxx", "--root", str(_tree(tmp_path)), "--no-radar"])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "nothing found" in out
+
+
+def test_truncation_line_is_honest(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tree = _tree(tmp_path)
+    many = tmp_path / "libs/demo/many.py"
+    many.write_text(
+        "\n\n".join(
+            f"def mime_variant_{i}(x: int) -> int:\n    return x" for i in range(10)
+        )
+        + "\n"
+    )
+    rc = main(["mime", "--top", "3", "--root", str(tree), "--no-radar"])
+    out = capsys.readouterr().out
+    assert rc == 0
+    shown = re.search(r"showing 3 of (\d+) raw matches", out)
+    assert shown is not None and int(shown.group(1)) > 3
+
+
+def test_rank_prefers_registry_consumers(tmp_path: Path) -> None:
+    rich = Candidate(
+        key="libs.a.fn", file="libs/a.py", line=1, context="",
+        source=ProbeSource.SYMBOLS, module="libs.a",
+    )
+    poor = Candidate(
+        key="libs.b.fn", file="libs/b.py", line=1, context="",
+        source=ProbeSource.SYMBOLS, module="libs.b",
+    )
+    ranked = rank(
+        [poor, rich], consumers={"libs.a": 5, "libs.b": 0},
+        repo_root=tmp_path, top=2,
+    )
+    assert ranked[0] is rich
+
+
+def test_features_source_matches_spec_h1(tmp_path: Path) -> None:
+    cands = features_source.find(frozenset({"media"}), _tree(tmp_path))
+    match = [c for c in cands if c.key == "media intake"]
+    assert match and match[0].source is ProbeSource.FEATURES
+
+
+def test_cli_smoke_two_halves(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rc = main(["mime", "--top", "3", "--root", str(_tree(tmp_path)), "--no-radar"])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "== similar symbols ==" in out
+    assert "== similar FEATURES ==" in out
+    assert "media intake" in out
