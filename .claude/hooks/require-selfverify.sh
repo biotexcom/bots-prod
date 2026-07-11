@@ -45,14 +45,37 @@ NEW_DESIGNS=$(git -C "$ROOT" diff --cached --name-only --diff-filter=A 2>/dev/nu
         | grep -E '^docs/development/plans/.+-design\.md$' || true)
 while IFS= read -r f; do
   [ -z "$f" ] && continue
-  git -C "$ROOT" show ":$f" 2>/dev/null | grep -q 'Reuse verdict:' || {
+  BLOB=$(git -C "$ROOT" show ":$f" 2>/dev/null) || continue
+  # (1) R4 verdict floor — the line must exist, be line-anchored (the 2026-07-04
+  #     string-literal rake: indented/quoted verdict-like text no longer satisfies),
+  #     and name >=1 backticked catalog key OR the honest build-new hatch.
+  VERDICT_LINE=$(printf '%s\n' "$BLOB" | grep -m1 -E '^\*{0,2}Reuse verdict:' || true)
+  if [ -z "$VERDICT_LINE" ]; then
     {
       echo "BLOCKED — new design doc '$f' has no 'Reuse verdict:' line."
       echo "dev-design §3 reuse gate: invoke the dry skill + docs/system/dry-registry.md, then state"
       echo "'Reuse verdict: extend <X> / compose <X+Y> / build new (ladder rung — why)' in the design."
     } >&2
     exit 2
-  }
+  fi
+  if ! printf '%s' "$VERDICT_LINE" | grep -qE '`[^`]+`|build new \(no catalog neighbour'; then
+    {
+      echo "BLOCKED — '$f' Reuse verdict names no catalog key."
+      echo "R4 floor: cite >=1 concrete key in backticks (an index symbol / a registry module / a card)"
+      echo "OR the honest hatch: 'build new (no catalog neighbour — <why>)'."
+    } >&2
+    exit 2
+  fi
+  # (2) R2 probe-report gate — a non-empty '## New components/concepts' section.
+  SECTION=$(printf '%s\n' "$BLOB" | awk '/^## New components\/concepts/{i=1;next} i&&/^## /{i=0} i{print}')
+  if ! printf '%s' "$SECTION" | grep -qE '[^[:space:]]'; then
+    {
+      echo "BLOCKED — '$f' is missing a non-empty '## New components/concepts' section."
+      echo "R2: list the design's new components/concepts and paste the reuse-probe report under it"
+      echo "(tooling/dry/probe/reuse_probe.py). 'Nothing found' output is a valid report."
+    } >&2
+    exit 2
+  fi
 done <<EOF
 $NEW_DESIGNS
 EOF
