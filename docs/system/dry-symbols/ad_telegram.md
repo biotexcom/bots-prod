@@ -1,6 +1,6 @@
 # dry symbols — ad_telegram — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 83728061 · symbols 11 · documented 1 · undocumented 10 -->
+<!-- generated: 222bb14b · symbols 11 · documented 1 · undocumented 10 -->
 
 ## get
 `get_anchor(telegram_id) -> int | None` · `apps/ad_telegram/repositories/redis_ad_session.py:24`

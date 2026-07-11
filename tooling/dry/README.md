@@ -6,7 +6,7 @@ blocks on old debt. It is NOT imported by the bot, never ships in the prod image
 (`tooling` is in `.dockerignore`), and is exempt from structlog/error-topic rules —
 scripts print one-line verdicts to stdout; `tests/tooling/dry/` locks behaviour.
 
-## The six parts (phase dry-1 scope)
+## The parts (dry-1 shipped 1–4+6, dry-2 shipped 5, dry-3 shipped 7–12)
 
 1. **ast-grep blacklist** (`ast-grep/`) — one YAML rule per «старое → новое»
    migration decision; an error-severity hit anywhere = red gate. A permanent
@@ -26,11 +26,60 @@ scripts print one-line verdicts to stdout; `tests/tooling/dry/` locks behaviour.
    (one mechanical commit) and then ratcheted: `size_ratchet.py` locks noqa counts
    shrink-only and caps files at 1000 lines (allowlist for the pre-existing
    violators, also shrink-only).
-5. **dev-* skill gates** — NOT here; that is phase dry-2 (strictly after dry-1).
+5. **dev-* skill gates** (shipped in dry-2/dry-3) — the reuse gates wired into
+   `dev-design`/`dev-plan`/`dev-execute`/`dev-post-work` + the
+   `require-selfverify.sh` hook: a NEW design doc must carry a line-anchored
+   `Reuse verdict:` citing ≥1 backticked catalog key (or the honest
+   `build new (no catalog neighbour — <why>)` hatch) AND a non-empty
+   `## New components/concepts` section with the probe report pasted under it.
 6. **jscpd clone radar** (`jscpd/`) — weak-mode copy-paste detector over
    `apps/ libs/`; `gate.py` compares content-addressed fingerprints against
    `baseline.json` and reds ONLY new clones; union-find clone classes with
    ≥3 locations print as rule-of-three candidates (report-only).
+
+## The dry-3 symbol layer
+
+7. **Symbol index** (`symbols/engine.py` + `symbols/build_symbols.py` →
+   generated `docs/system/dry-symbols/<package>.md`, one shard per package).
+   `engine.py` is the ONLY griffe import site (a griffe swap touches one file);
+   scope = MEDIUM minus noise: public module-level functions, value types,
+   errors, constants, service classes + their public methods — excluding
+   `/providers/` files, module-level functions in `/handlers/` files,
+   `StatesGroup`/`CallbackData` subclasses, and value-type methods.
+   Regen prints the delta vs the last commit + per-shard stats; `--check`
+   re-renders in memory and reds on hand edits or stale shards, EXCLUDING the
+   volatile `<!-- generated: … -->` header line — so a sha-only diff never
+   reds, and a real drift self-heals by rerunning the regen step. Machine
+   consumers NEVER parse the shards — they call `engine.collect_symbols()`
+   live; the shards are for human/Design reading only.
+8. **W4 docstring ratchet** (`symbols/check_new_symbols.py` +
+   `symbols/baseline.json` — NOTE: a DIFFERENT file from the jscpd
+   `tooling/dry/baseline.json`). Every NEW in-scope public symbol (CONST is
+   exempt) needs a one-line EN docstring, or a trailing
+   `# dry: skip -- <reason ≥20 chars, non-stub>` hatch on its def/class line.
+   Legacy debt lives in the shrink-only baseline. Hatches are found via
+   tokenize COMMENT tokens (a hatch-shaped string literal is data, not a
+   hatch); `--prune` deletes dead hatches; the suite drift-lock
+   `tests/tooling/dry/test_symbol_docstrings.py` is the second trigger.
+9. **Reuse probe** (`probe/reuse_probe.py` + `probe/sources/`) — the
+   design-time search: 4 sources (live symbol walk · registry rows · raw code
+   lines · feature specs/FEATURES.md), glossary-expanded queries (RU→EN via
+   the `dry` skill's naming table, `probe/glossary.py`), liveness ranking
+   (registry consumers + git recency), duplicate-family radar section, honest
+   truncation line, exit 0 always. KPI counters (`probe/kpi.py` +
+   `probe/kpi.json`) count runs/hits/misses — `print` never writes.
+10. **Family clusters** (`probe/clusters.py`) — composes the jscpd gate's
+    union-find into design-time families («family of K + your design adds the
+    K+1th → extraction moment»); jscpd version read at runtime from the ONE
+    `JSCPD_VERSION` pin in check.sh.
+11. **Cards freshness** (`cards_freshness.py`) — the back wall: a card
+    stamped `**Card scope:** paths … · verified <sha>` reports STALE once any
+    scope path changed after that sha; report-only, never blocks.
+12. **Feature index** (`features/build_feature_index.py` → generated
+    `docs/system/FEATURES.md`) — one row per spec file under
+    `docs/system/apps/**` + `docs/system/libs/**`: H1 name, first-prose-line
+    description (missing → debt counter ⚠️), git last-modified date
+    (untracked → `—`). Zero hand-typed fields.
 
 ## The `tooling/` scaling rule
 
@@ -55,15 +104,32 @@ tooling/dry/
 │   ├── canary/canary_fixture.py   # TRACKED — gitignored dirs are not walked
 │   ├── rules/              # 1 YAML = 1 «старое → новое» decision (+ dry-canary.yml)
 │   └── rule-tests/         # 1 test file per rule
+├── cards_freshness.py      # card scope/verified back wall (report-only)
 ├── jscpd/
 │   ├── config.json         # detection knobs ONLY (scan roots are CLI args — path trap)
 │   ├── gate.py             # pairs→classes + baseline + ratchet
 │   └── selftest/           # committed 2-file clone — the jscpd analogue of the canary
-└── registry/
-    ├── config.py           # zones + exclusion list with reasons
-    ├── cards.py            # dry-skill card parser
-    └── build_registry.py   # grimp generator → docs/system/dry-registry.md
+├── registry/
+│   ├── config.py           # zones + exclusion list with reasons
+│   ├── cards.py            # dry-skill card parser (+ Card scope line)
+│   └── build_registry.py   # grimp generator → docs/system/dry-registry.md
+├── symbols/
+│   ├── engine.py           # the ONLY griffe import — Symbol extraction
+│   ├── build_symbols.py    # shard generator → docs/system/dry-symbols/ + --check
+│   ├── check_new_symbols.py  # W4 docstring ratchet + hatches CLI
+│   └── baseline.json       # undocumented legacy ids — committed, shrink-only
+├── probe/
+│   ├── reuse_probe.py      # the 4-source design-time probe CLI
+│   ├── glossary.py         # dry-skill naming-table parser + query expansion
+│   ├── clusters.py         # jscpd pairs → families (composes gate.clone_classes)
+│   ├── kpi.py / kpi.json   # probe run/hit/miss counters — committed
+│   └── sources/            # symbols · registry · live_code · features
+└── features/
+    └── build_feature_index.py  # spec index generator → docs/system/FEATURES.md
 ```
+
+Generated artifacts (committed, regen-only): `docs/system/dry-registry.md`,
+`docs/system/dry-symbols/*.md`, `docs/system/FEATURES.md`.
 
 ## Running the gate
 
@@ -77,8 +143,12 @@ CWD; globs for files inside `tooling/dry/ast-grep/` itself are projectDir-relati
 — plan C13). It scans the
 blacklist, greps the canary, runs rule-tests, self-tests the jscpd harness, diffs
 the radar against `baseline.json`, regenerates the registry, shrinks the SIZE
-ratchets, and stages the regenerated artifacts (lockfile behaviour). Exit 0 =
-green. jscpd's exact version is pinned in ONE place: `JSCPD_VERSION` in `check.sh`.
+ratchets, then runs the dry-3 chain — 7a symbols regen + `--check`, 7b docstring
+ratchet (`--prune` → `--shrink` → `--check`), 7c cards freshness (report-only),
+7d feature index regen, 7e probe KPI print — and stages the regenerated
+artifacts (lockfile behaviour). Exit 0 = green. jscpd's exact version is pinned
+in ONE place: `JSCPD_VERSION` in `check.sh` (`probe/clusters.py` reads it at
+runtime).
 NEVER call bare `sg` — `/usr/bin/sg` is util-linux setgroups; always
 `uv run ast-grep`.
 
