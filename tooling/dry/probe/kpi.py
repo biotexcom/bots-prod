@@ -1,0 +1,98 @@
+"""Probe KPI counters — machine-printed cumulative numbers (review m19).
+
+``kpi.json`` rides the working commit: ``reuse_probe`` bumps ``runs`` on every
+invocation (accepted, grill #5); Post-work records the radar-vs-probe
+cross-check via ``record hit|miss`` (dev-post-work step 3). ``print`` never
+writes — a check must not mutate state (C8). The miss date comes from
+``git log -1 --format=%as HEAD`` — deterministic, never the wall clock.
+"""
+
+import argparse
+import json
+import subprocess
+import sys
+from pathlib import Path
+from typing import Literal
+
+_DEFAULT_KPI = Path(__file__).resolve().parent / "kpi.json"
+_OUTCOMES = ("hit", "miss")
+
+
+def _load(path: Path) -> dict[str, object]:
+    data: dict[str, object] = json.loads(path.read_text())
+    return data
+
+
+def _write(path: Path, data: dict[str, object]) -> None:
+    path.write_text(json.dumps(data, indent=2) + "\n")
+
+
+def bump_runs(path: Path) -> None:
+    """Increment the runs counter (called by every reuse_probe invocation)."""
+    data = _load(path)
+    data["runs"] = int(str(data["runs"])) + 1
+    _write(path, data)
+
+
+def record(
+    path: Path, outcome: Literal["hit", "miss"], miss_date: str | None
+) -> None:
+    """Count one Post-work cross-check outcome; a miss stamps its date."""
+    if outcome not in _OUTCOMES:
+        raise ValueError(f"unknown KPI outcome: {outcome!r} (hit|miss)")
+    data = _load(path)
+    key = "hits" if outcome == "hit" else "misses"
+    data[key] = int(str(data[key])) + 1
+    if outcome == "miss":
+        data["last_miss"] = miss_date
+    _write(path, data)
+
+
+def summary_line(path: Path) -> str:
+    """One printable line with every cumulative counter."""
+    data = _load(path)
+    last_miss = data.get("last_miss") or "never"
+    return (
+        f"probe runs {data['runs']} · hits {data['hits']}"
+        f" · misses {data['misses']} · last miss {last_miss}"
+    )
+
+
+def _head_commit_date() -> str:
+    proc = subprocess.run(
+        ["git", "log", "-1", "--format=%as", "HEAD"],
+        capture_output=True,
+        text=True,
+    )
+    return proc.stdout.strip() if proc.returncode == 0 else "unknown"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=["record", "print"])
+    parser.add_argument("outcome", nargs="?", choices=list(_OUTCOMES))
+    parser.add_argument("--note", default=None)
+    parser.add_argument("--kpi", type=Path, default=_DEFAULT_KPI)
+    args = parser.parse_args(argv)
+    if args.mode == "print":
+        print(summary_line(args.kpi))
+        return 0
+    if args.outcome is None:
+        parser.error("record needs an outcome: hit|miss")
+    outcome: Literal["hit", "miss"] = args.outcome
+    record(
+        args.kpi,
+        outcome,
+        miss_date=_head_commit_date() if outcome == "miss" else None,
+    )
+    if args.note:
+        print(
+            f"note (NOT stored — R2 pin): {args.note}\n"
+            "reminder: append the matching process-observations row now."
+        )
+    print(summary_line(args.kpi))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
