@@ -1,18 +1,62 @@
-# Ledger — dry-3 · Design session · 2026-07-11
+# Ledger — dry-3 · Plan session · 2026-07-11
 
 ## Step ledger
-- [x] Step 1 (Triage): DONE — NON-TRIVIAL (new mechanism layer, 11 build-inventory rows) → full chain run.
-- [x] Step 2 (Appetite): DONE — one session (~half-day): the heavy research was pre-done (seed + session-1 + adversarial review + 2 micro-researches); this session = local read + the 2 mandated spikes + the doc.
-- [x] Step 3 (Discover): DONE — external research NOT re-run (owner 2026-07-11: no additional research; all inputs in the seed — so no research-plan confirmation was needed). Local code read IN FULL: `tooling/dry/check.sh`, `registry/build_registry.py`, `registry/cards.py`, `registry/config.py`, `jscpd/gate.py`, `size_ratchet.py`, `.claude/hooks/require-selfverify.sh`, `dry`/`dev-plan`/`dev-execute`/`dev-post-work`/`dev-system-spec` SKILL.md, `docs/system` spec samples, `pyproject.toml`. External-dependency checks done LIVE (installed tools, not memory): ruff 0.15.2 — D1 statistics on repo (1668 findings), `# noqa: D102 -- reason` suppresses, bare noqa suppresses too (no reason enforcement), RUF100 `--fix` prunes, `--add-noqa` sprays bare directives (scratchpad fixture runs); griffe 2.1.0 — `griffe.load` apps+libs 0.59 s, `is_alias`/`is_public`/bases/params/returns/attribute values verified (live probes). SPIKES RUN: `others/dry3-spikes/scope_spike.py` → narrow 1006 / medium 1565 / wide 2243 public symbols, tuned medium-minus-noise 1432, judged 20-row samples per variant (design §2.1); build-vs-adopt probes → design §2.2. Reuse verdict: extend dry-1/dry-2 + compose `gate.clone_classes`/`cards.py`/`size_ratchet` pattern + adopt griffe (engine only, thin adapter).
-- [x] Step 4 (Define): DONE — design §1 (context/drivers/success/out-of-scope, carried from the binding seed).
-- [x] Step 5 (Clarify): DONE — zero open ambiguity: all 8 element forks pre-closed in seed §OWNER DECISIONS; governance pre-answers (review m11) cover the skill-edit and hook questions; nothing needed asking (the adversarial review's completeness verdict confirmed this).
-- [skip] Step 6 (Brainstorm): SKIPPED — the solution space is closed by BINDING owner decisions (seed, 2026-07-11); re-opening forks is explicitly forbidden. The only Design-delegated choices (scope, build-vs-adopt) were data questions, not option generation.
-- [skip] Step 7 (Decide/matrix): SKIPPED — no open options to score; the two delegated decisions were resolved by the mandated spikes under data (design §2.1, §2.2), each with the counterweights recorded.
-- [x] Step 8 (Grill): DONE — `pre-mortem` skill invoked (fragility-catalogue pass over the designed artifacts; genre-adapted: findings recorded in design §5, not a separate PRE-MORTEM.md); 3 new findings folded (§5 #13 --check ordering paradox → §4.1 semantics pinned; #14 probe must not parse its own markdown → §4.3 engine-live source; #15 baseline-id move semantics → §4.2 intended + documented); red-team/inversion §5 #11; prerequisite feasibility §5 #12 (none external).
-- [x] Step 9 (Write the doc): DONE — `docs/development/plans/2026-07-11-dry-3-design.md` (588 lines, English; numbered §3 = 11 rows; §4 detail incl. the verbatim hook diff §4.6 and the six skill-edit texts §4.8). Folder layout NOT re-proposed to the owner — the seed's owner-approved inventory table already pins every path (tooling/dry/{symbols,probe,features}/, docs/system/dry-symbols/, FEATURES.md); only sub-file split inside those pinned folders was designed here. §3-overview owner pre-check likewise pre-satisfied by the seed inventory walkthrough (owner 2026-07-11).
-- [x] Step 10 (Self-review): DONE — design §6; inline fixes applied (cross-ref §4.10, `sources/symbols.py` rename after grill #14, hook-regex backtick quoting, §3 row-4/row-7 wording).
-- [x] Step 11 (Finish): DONE — this ledger; hand-off `docs/development/handoff/dry-3.md` created (NEXT: Plan, gated on the two owner sign-offs); backlog row synced; commits per session-end block. Owner presentation with the TWO scheduled sign-off points (hook diff §4.6 · six skill edits §4.8) delivered in the session's closing message — approval PENDING, Plan must not start before it.
+- [x] Step 1: DONE — read in full: CLAUDE.md + process.md (session context), design
+  `2026-07-11-dry-3-design.md`, seed `2026-07-09-dry-3-design.md` (OWNER DECISIONS),
+  hand-off `handoff/dry-3.md`, backlog dry-3 row; source read in full:
+  `tooling/dry/check.sh`, `size_ratchet.py`, `jscpd/gate.py`,
+  `registry/{build_registry,cards,config}.py`, `.claude/hooks/require-selfverify.sh`,
+  `tests/tooling/dry/{test_reuse_verdict_gate_behaviour,test_registry_drift,
+  test_gate_wiring_drift,test_build_registry,test_dry_skill,test_check_sh}.py`,
+  `tests/libs/docs/test_docs_system_structure.py` + `test_docs_flat_clean.py`, the
+  6 target skills, `others/dry3-spikes/scope_spike.py`, `pyproject.toml` tool
+  config, dry-registry format, docs/system spec H1 shapes sampled (78 specs).
+- [x] Step 2: DONE — skills READ: python-idioms · error-handling-patterns ·
+  structured-logging (N/A-by-convention for tooling — README exemption) ·
+  python-testing-strategies · python-design-patterns (Adapter for engine.py) ·
+  python-layered-architecture (tooling scaling rule governs placement) ·
+  test-quality (mutation-proof rationale) · dry skill + dry-registry (catalog
+  check) · superpowers:writing-plans (invoked). SKIPPED with proof:
+  postgres/redis/fastapi/telegram-features/async-python-patterns (zero
+  SQL/Redis/routes/handlers/async in the inventory — all sync CLI tooling),
+  python-performance (dev-only gates, 0.57 s walk measured), docker-* (no deploy
+  change; tooling/ already in .dockerignore). Full trail: plan §Skill audit trail.
+- [x] Step 3: DONE — External-API ledger deps verified: **griffe 2.1.0** via LIVE
+  probes on the installed package (`uv run --with griffe==2.1.0`): load signature,
+  the alias trap (`is_class` on an alias raises `AliasResolutionError` —
+  probe-caught, walk must check `is_alias` first), bases/labels/parameters/returns/
+  attribute-value/relative_filepath, top-level error classes, 0.57 s apps+libs
+  walk; PyPI JSON API → latest = 2.1.0. **jscpd 5.0.12** → shipped surface
+  (check.sh:44-46 + gate.py TypedDicts + test_jscpd_gate.py). **stdlib tokenize** →
+  live probe: string-literal `# dry: skip` yields no COMMENT token. **git
+  plumbing** (`log -1 --format=%as`, `show HEAD:`) → probed live. Catalog check:
+  composes `gate.clone_classes`, mirrors `size_ratchet`/`parse_cards`/
+  `build_registry` shapes; genuinely-new names grep-proven absent (plan §Catalog
+  check).
+- [x] Step 4: DONE — design re-review: NO design error found; Plan-level
+  concretizations recorded as Clarify C1–C16 (ranking key, hatch position, volatile
+  header, delta key, stamp-4-legacy-cards, etc.); a live RED probe of the current
+  hook proved the C10 stale-fixture consequence (existing allow-fixture must be
+  updated at Task 11).
+- [x] Step 5: DONE — plan written via superpowers:writing-plans to
+  `docs/development/plans/2026-07-11-dry-3.md`: 15 dependency-ordered tasks, TDD
+  steps with embedded test code, interfaces, DoD + rollback per task, spec-coverage
+  map, Clarify log C1–C16, External-API ledger.
+- [x] Step 6: DONE — self-verify ran as 10 todos (all completed); findings fixed
+  inline: undefined ShardStats return, verb-singleton fixture contradicting the C13
+  ≥2 rule, missing load_baseline interface, missing snippet imports/_ROOT,
+  sha-in-non-git-tree ambiguity, unnamed Task 9/10 tests, garbled Task 14 sentence,
+  grep-exit-code wording, two >88-col snippet lines. `## Self-verify (gate — Plan)`
+  block appended — all 16 items PASS/N/A.
+- [x] Step 7: DONE — test scope pinned: per-task `pytest tests/tooling/ -q` (fast,
+  no DB); full `pytest tests/` at Task 15 (hook + skill drift-locks are
+  cross-cutting).
+- [x] Step 8: DONE — this ledger; hand-off updated to NEXT: Execute + backlog row
+  synced; committed per session-end block (plan commit first, hash ticked into the
+  hand-off, then the docs commit).
 
 ## NOT DONE (carried)
-- Owner approval of the design + the two sign-offs (hook diff · six skill edits) — PENDING; Plan is blocked on it.
-- The previous ledger's fix-4 carried items were closed by the 2026-07-10 live acceptance (10/10 PASS, artefacts `others/acceptance/runs/2026-07-10_fix-4/`) — nothing carried forward from it.
+- No code exists yet — Execute builds Tasks 1–15; the exact live symbol count
+  (~1250–1430) and baseline size (≈800) are regenerated truth at Execute.
+- `/harden-skill` for the six touched skills = owner-authorized phase-END step
+  (after Execute ships the edits), not a Plan artifact.
