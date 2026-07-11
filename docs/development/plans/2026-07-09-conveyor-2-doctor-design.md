@@ -1889,6 +1889,22 @@ report progress honestly (evidence or it didn't happen).
 
 ### 4.22. №21 brain-sweep working principles + the ОЖИДАЕТСЯ line (owner-agreed 2026-07-11)
 
+**Entry protocol for the №21 session (read IN FULL, in this order, BEFORE touching anything):**
+1. This file's header (working rules: discuss an item → write ONLY on the owner's «записывай»)
+   + §3 REMAINING ROAD.
+2. This section top to bottom — the sweep's brief.
+3. The brain passports: §4.13 (doctor) · §4.15 (manager additions) · §4.16–§4.20 (the code
+   layer, events, dialog capture — the brain/code boundary).
+4. The BRAINS themselves, every file: `ai/surfaces/lab-operator/` ·
+   `ai/surfaces/potential-normalizer/` (CLAUDE.md + `.claude/rules/*`) · `ai/common/rules/*` —
+   build YOUR OWN list of duplicates and aggressive wording, do not trust prior counts.
+5. Corpus material (`others/harvest/data/analysis/`): `REPORT.md` §2–3 (reason dictionary +
+   the doctor phrasebank — these get woven into the doctor brain) · `reason_themes.json` ·
+   `verdict_bank.md` selectively as needed.
+6. The `dev-ai-brain` skill (how brains are written in this repo).
+Scope note: design decisions are recorded here per item; the brain FILES are rewritten at
+Execute, not in this stage.
+
 Agreed BEFORE the №21 sweep runs; grounded in the harvest report + two web-research passes
 (2026-07-11: state-conditioned prompting — StateFlow arXiv 2403.11322, Kakao arXiv 2505.23006,
 LangChain dynamic prompts; prompt-length/style — Anthropic context-engineering + Claude-4/5
