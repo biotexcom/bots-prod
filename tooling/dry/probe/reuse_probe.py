@@ -94,8 +94,11 @@ def _print_half(title: str, shown: Sequence[Candidate], raw_total: int) -> None:
 
 
 def _print_radar(repo_root: Path, areas: Sequence[str]) -> None:
-    pairs = clusters.run_radar(repo_root)
-    fams = clusters.families(pairs, areas)
+    result = clusters.run_radar(repo_root)
+    if result.pairs is None:
+        print(f"duplicate-families radar unavailable — {result.note}")
+        return
+    fams = clusters.families(result.pairs, areas)
     print("== duplicate families in your area ==")
     print(clusters.render_report(fams, areas))
 

@@ -18,10 +18,18 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from tooling.dry.common.paths import REPO_ROOT
-from tooling.dry.jscpd.gate import CloneLocation, _Pair, clone_classes
+from tooling.dry.jscpd.gate import CloneLocation, Pair, clone_classes
 
 _VERSION_RE = re.compile(r'^JSCPD_VERSION="([^"]+)"', re.MULTILINE)
 _CHECK_SH = REPO_ROOT / "tooling/dry/check.sh"
+
+
+@dataclass(frozen=True, slots=True)
+class RadarResult:
+    """Radar outcome — pairs, or None with the reason it was unavailable (№6)."""
+
+    pairs: list[Pair] | None
+    note: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,7 +54,7 @@ def _in_area(locations: Sequence[CloneLocation], areas: Sequence[str]) -> bool:
     return any(loc.file.startswith(area) for loc in locations for area in areas)
 
 
-def families(pairs: list[_Pair], areas: Sequence[str]) -> tuple[Family, ...]:
+def families(pairs: list[Pair], areas: Sequence[str]) -> tuple[Family, ...]:
     """Union-find clone classes (composed from gate.clone_classes), area-tagged."""
     result = [
         Family(
@@ -60,48 +68,71 @@ def families(pairs: list[_Pair], areas: Sequence[str]) -> tuple[Family, ...]:
     )
 
 
-def run_radar(repo_root: Path) -> list[_Pair]:
-    """Thin jscpd run mirroring check.sh:44-46 (needs npx; not suite-driven, C7)."""
+def run_radar(repo_root: Path) -> RadarResult:
+    """jscpd run mirroring check.sh — unavailability is a RESULT, never a raise.
+
+    A nonzero rc WITH a report stays legal (jscpd exits 1 on found clones);
+    a missing npx / report / key degrades to ``RadarResult(None, <reason>)``
+    so the probe keeps its exit-0 contract (№6).
+    """
     version = jscpd_version(_CHECK_SH)
-    with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run(
-            [
-                "npx",
-                "-y",
-                f"jscpd@{version}",
-                "apps",
-                "libs",
-                "--absolute",
-                "--config",
-                "tooling/dry/jscpd/config.json",
-                "--reporters",
-                "json",
-                "--silent",
-                "--no-tips",
-                "--output",
-                tmp,
-            ],
-            cwd=repo_root,
-            check=False,  # jscpd exits nonzero on found clones — we want the report
-            capture_output=True,
-        )
-        report = json.loads((Path(tmp) / "jscpd-report.json").read_text())
-    pairs: list[_Pair] = report["duplicates"]
-    return pairs
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            proc = subprocess.run(
+                [
+                    "npx",
+                    "-y",
+                    f"jscpd@{version}",
+                    "apps",
+                    "libs",
+                    "--absolute",
+                    "--config",
+                    "tooling/dry/jscpd/config.json",
+                    "--reporters",
+                    "json",
+                    "--silent",
+                    "--no-tips",
+                    "--output",
+                    tmp,
+                ],
+                cwd=repo_root,
+                check=False,  # jscpd exits nonzero on found clones — report wanted
+                capture_output=True,
+                text=True,
+            )
+            report_path = Path(tmp) / "jscpd-report.json"
+            if not report_path.exists():
+                stderr_lines = (proc.stderr or "").strip().splitlines()
+                note = (
+                    stderr_lines[0]
+                    if stderr_lines
+                    else f"jscpd exited {proc.returncode} with no report"
+                )
+                return RadarResult(pairs=None, note=note)
+            report = json.loads(report_path.read_text())
+            pairs: list[Pair] = report["duplicates"]
+    except (OSError, json.JSONDecodeError, KeyError) as exc:
+        # OSError covers the missing-npx FileNotFoundError
+        return RadarResult(pairs=None, note=str(exc))
+    return RadarResult(pairs=pairs, note=None)
 
 
 def render_report(fams: Sequence[Family], areas: Sequence[str]) -> str:
     """The probe's duplicate-families section, extraction moments flagged."""
     in_area = [f for f in fams if f.in_area]
-    lines = [f"families in your area: {len(in_area)} (repo total: {len(fams)})"]
+    title = (
+        f"families in your area: {len(in_area)} (repo total: {len(fams)})"
+        if areas
+        else f"repo-wide duplicate families: {len(fams)}"  # honest without areas (№13)
+    )
+    lines = [title]
     for family in in_area:
         for loc in family.locations:
             lines.append(f"  {loc.file}:{loc.start}-{loc.end}")
-        size = len(family.locations)
-        if size >= 2:
-            lines.append(
-                f"  family of {size} + your design adds the {size + 1}th instance"
-                " → extraction moment"
-            )
+        size = len(family.locations)  # every family has >= 2 locations
+        lines.append(
+            f"  family of {size} + your design adds the {size + 1}th instance"
+            " → extraction moment"
+        )
         lines.append("  --")
     return "\n".join(lines)

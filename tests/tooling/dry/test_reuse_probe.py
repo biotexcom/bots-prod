@@ -126,6 +126,24 @@ def test_probe_prints_recency_unavailable_outside_a_repo(
     assert "liveness: git recency unavailable — ranking by consumers only" in out
 
 
+def test_probe_exit_zero_when_radar_unavailable(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from tooling.dry.probe import clusters
+
+    monkeypatch.setattr(
+        clusters,
+        "run_radar",
+        lambda root: clusters.RadarResult(pairs=None, note="npx not found"),
+    )
+    rc = main(["mime", "--root", str(_tree(tmp_path))])   # radar NOT disabled
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "duplicate-families radar unavailable — npx not found" in out
+
+
 def test_rank_prefers_registry_consumers(tmp_path: Path) -> None:
     rich = Candidate(
         key="libs.a.fn",

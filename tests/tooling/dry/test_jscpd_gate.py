@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from tooling.dry.jscpd.gate import (
-    _Pair,
+    Pair,
     _Side,
     _side_key,
     apply_gate,
@@ -34,7 +34,7 @@ def _pair(
     s2: int,
     e2: int,
     p2: tuple[int, int],
-) -> _Pair:
+) -> Pair:
     def side(name: str, start: int, end: int, pos: tuple[int, int]) -> _Side:
         return {
             "name": name,
@@ -48,7 +48,7 @@ def _pair(
 
 
 @pytest.fixture
-def two_clones(tmp_path: Path) -> tuple[Path, _Pair]:
+def two_clones(tmp_path: Path) -> tuple[Path, Pair]:
     body = b"x = 1\ny = 2\nz = x + y\n"
     cyr_comment = "# комм\n".encode()  # Cyrillic → byte offset != char offset
     (tmp_path / "a.py").write_bytes(cyr_comment + body)
@@ -68,11 +68,11 @@ def two_clones(tmp_path: Path) -> tuple[Path, _Pair]:
 
 
 def test_fingerprint_is_content_addressed_and_order_free(
-    two_clones: tuple[Path, _Pair],
+    two_clones: tuple[Path, Pair],
 ) -> None:
     root, pair = two_clones
     fp = fingerprint(pair, root)
-    swapped: _Pair = {"firstFile": pair["secondFile"], "secondFile": pair["firstFile"]}
+    swapped: Pair = {"firstFile": pair["secondFile"], "secondFile": pair["firstFile"]}
     assert fingerprint(swapped, root) == fp  # side order irrelevant
     assert "a.py@" in fp and "|b.py@" in fp  # repo-relative, sorted
     h1 = fp.split("|")[0].split("@")[1]
@@ -91,7 +91,7 @@ def test_clone_classes_union_find_three_locations() -> None:
 
 
 def test_gate_red_on_new_debt_and_shrinks_stale(
-    tmp_path: Path, two_clones: tuple[Path, _Pair]
+    tmp_path: Path, two_clones: tuple[Path, Pair]
 ) -> None:
     root, pair = two_clones
     baseline = tmp_path / "baseline.json"
@@ -104,7 +104,7 @@ def test_gate_red_on_new_debt_and_shrinks_stale(
 
 
 def test_gate_green_when_baselined_and_waived_preserved(
-    tmp_path: Path, two_clones: tuple[Path, _Pair]
+    tmp_path: Path, two_clones: tuple[Path, Pair]
 ) -> None:
     root, pair = two_clones
     baseline = tmp_path / "baseline.json"
@@ -117,7 +117,7 @@ def test_gate_green_when_baselined_and_waived_preserved(
 
 
 def test_gate_rejects_unknown_schema(
-    tmp_path: Path, two_clones: tuple[Path, _Pair]
+    tmp_path: Path, two_clones: tuple[Path, Pair]
 ) -> None:
     root, pair = two_clones
     baseline = tmp_path / "baseline.json"

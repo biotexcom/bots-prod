@@ -48,7 +48,7 @@ class _Side(TypedDict):
     endLoc: _Loc
 
 
-class _Pair(TypedDict):
+class Pair(TypedDict):
     firstFile: _Side
     secondFile: _Side
 
@@ -77,7 +77,7 @@ def _side_key(side: _Side, repo_root: Path) -> tuple[str, str]:
     return rel, digest
 
 
-def fingerprint(pair: _Pair, repo_root: Path) -> str:
+def fingerprint(pair: Pair, repo_root: Path) -> str:
     """Path+content-addressed, order-free pair key — line numbers never enter it.
 
     Each side is ``(repo-relative path, sha256 of whitespace-stripped byte slice)``;
@@ -120,7 +120,7 @@ def _location(side: _Side) -> CloneLocation:
     return CloneLocation(side["name"], side["startLoc"]["line"], side["endLoc"]["line"])
 
 
-def clone_classes(pairs: list[_Pair]) -> list[frozenset[CloneLocation]]:
+def clone_classes(pairs: list[Pair]) -> list[frozenset[CloneLocation]]:
     """Union-find over locations; class = distinct canonical locations."""
     locations = {
         _location(side)
@@ -163,7 +163,7 @@ def _write_baseline(baseline_path: Path, entries: dict[str, dict[str, str]]) -> 
     )
 
 
-def _print_new(pairs: list[_Pair], fresh: set[str], repo_root: Path) -> None:
+def _print_new(pairs: list[Pair], fresh: set[str], repo_root: Path) -> None:
     for pair in pairs:
         if fingerprint(pair, repo_root) not in fresh:
             continue
@@ -175,7 +175,7 @@ def _print_new(pairs: list[_Pair], fresh: set[str], repo_root: Path) -> None:
         )
 
 
-def apply_gate(pairs: list[_Pair], baseline_path: Path, repo_root: Path) -> int:
+def apply_gate(pairs: list[Pair], baseline_path: Path, repo_root: Path) -> int:
     """Diff report fingerprints against the baseline; shrink-only ratchet."""
     entries = _load_baseline(baseline_path)
     if entries is None:
@@ -214,7 +214,7 @@ def apply_gate(pairs: list[_Pair], baseline_path: Path, repo_root: Path) -> int:
     return 0
 
 
-def _snapshot(pairs: list[_Pair], baseline_path: Path, repo_root: Path) -> int:
+def _snapshot(pairs: list[Pair], baseline_path: Path, repo_root: Path) -> int:
     if refuse_existing_snapshot(baseline_path, "jscpd gate"):
         return 1
     entries: dict[str, dict[str, str]] = {
@@ -233,7 +233,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     repo_root = REPO_ROOT
     report = json.loads(args.report.read_text())
-    pairs: list[_Pair] = report["duplicates"]
+    pairs: list[Pair] = report["duplicates"]
     if args.snapshot:
         return _snapshot(pairs, args.baseline, repo_root)
     return apply_gate(pairs, args.baseline, repo_root)
