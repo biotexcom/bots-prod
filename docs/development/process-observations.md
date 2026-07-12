@@ -85,6 +85,10 @@ in the applied commits; reports are deleted per lifecycle.)
   don't-recall stated ONCE (§2 LAW; §3/§6 point to it; §6 keeps the P2 internal-fact half; honest
   −4 lines — sketch's «~15» predated P2). Beyond sketch: §7 → `pytest tests/` (contradicted P8);
   testing.md §19 «~15s»→«~30s». Owner DROPPED the ≤200 pin (official 500 = SKILL.md) · P11–P13 pending.
+- 2026-07-12 · owner applied 2026-07-11 P11 RESHAPED (`f1c53bfd`): handlers.md §27–40 → PATH-SCOPED
+  rules (handlers-obzvon.md / handlers-potential.md) — beats the sketch's specs-move: auto-load on
+  matching files, canary-proven CLI 2.1.207; measurement precondition met (530-transcript mine,
+  §29/§37/§39=0). Root 13.3→6.6KB byte-identical; 21 refs repointed (2 stale fixed); 6257✓ · P12–P13 pending.
 
 | St | Date | Context | Trigger | Observation → idea | Resolution |
 |---|---|---|---|---|---|
