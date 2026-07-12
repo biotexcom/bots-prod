@@ -69,6 +69,11 @@ EXPLICITLY flagged, never a silent default. The §6 GROUND-TRUTH gate enforces t
   - [ ] native retry / backoff the SDK already provides — reuse it, don't hand-roll what it does
   - [ ] structured-output / schema limits (nesting, enums, size) — and the fallback if it rejects
   - [ ] EVERY named dep, not only the primary one (client + eval / judge / adapter — each)
+  - [ ] for any dep whose surface is NEW to this repo (a new library, or an unexercised surface of
+    a known one): a runnable probe in the CONSUMER'S shape — call it the way the plan's code will
+    (fixture tree / tmp_path / the real input kind), not only docs-reading or a live-repo run
+    (proven dry-3: griffe resolved paths against CWD — invisible in docs and in a live-repo probe;
+    surfaced red only at Execute)
   Under-verifying here (checking only the happy path) is the recurring defect the GROUND-TRUTH gate
   (§6) blocks. Defer a line to Execute ONLY if unverifiable at Plan, and flag it explicitly.
 - **Reuse our own code:** grep the repo (the concept / verb) before authoring — reuse > rewrite.
@@ -161,7 +166,10 @@ Re-read the finished plan with fresh eyes (main context — no subagent); create
   CLI / config format, versions, pricing) is PROVEN against a CURRENT source (`context7` / web /
   installed package) WITH the source cited — never memory; the §3 External-API ledger is filled for
   EVERY named dep across the WHOLE surface (errors + retry + limits), not just happy-path; nothing is
-  deferred to Execute without an explicit "unverifiable-at-Plan" flag.
+  deferred to Execute without an explicit "unverifiable-at-Plan" flag. Every internal-codebase fact
+  a task's correctness DEPENDS on (a key name, a signature, an existing behaviour) is read from the
+  code at Plan time and carries its file:line (proven: a plan asserted `data_key="manager"`; the
+  code said `"trainee"` — caught only at E2E).
 - CROSS-REFS: after the FINAL task numbering, grep the finished doc for EVERY internal
   pointer (`Task N`, `§N`, clarify-log ids) and verify each one points at the intended
   target. Renumbering tasks mid-writing leaves stale pointers that send the executor into

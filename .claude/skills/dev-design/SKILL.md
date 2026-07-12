@@ -80,6 +80,13 @@ A fact recalled from training instead of verified is the single biggest cause of
 mid-build. Any load-bearing external fact you cannot verify from docs, you MUST spike (next point) —
 never assume it, and never defer it to Plan.
 
+**Agent findings are hypotheses — re-verify before they enter the doc.** A research agent's
+"verified" fact is a CLAIM. Before a load-bearing fact enters the design, open its cited source
+YOURSELF in main context (the file:line / the URL) and confirm it says what the agent says. A fact
+whose citation you cannot open and confirm does NOT enter the doc (proven 2026-07-11: research
+agents recorded 6 false facts as "verified" — incl. a nonexistent arxiv principle and an inverted
+description of a competitor's flow).
+
 **Spike a load-bearing external bet — a runnable probe beats reading.** When the whole approach
 rests on an external capability behaving a certain way (a vision/LLM model reading a format, a size
 limit, a safety/content filter, an API accepting an input), do NOT settle it from docs or memory —
@@ -87,7 +94,10 @@ write a throwaway script under `others/` (git-ignored), run it against REAL inpu
 actually happened. A spike reveals what docs stay silent on: an undocumented size limit, whether a
 safety/content filter blocks the input, real latency, whether a format is accepted. This is Discover
 work, done BEFORE committing to the approach; cite the spike file + its result in the design doc AND
-in the Step-3 ledger line.
+in the Step-3 ledger line. When the phase FIXES a broken path, the spike MUST first REPRODUCE the
+failure through the REAL wiring (see it red), then prove the cure on that same probe (see it
+green) — testing only the new mechanism proves nothing about the disease (proven fix-4 `9cf06ffa`:
+a "raise max_turns" fix built on an unreproduced bug was refuted by owner probes).
 
 ## 4. Define — compress to one problem statement (MADR shape)
 - Context: 2-3 sentences (or a question).
@@ -179,7 +189,8 @@ every outcome / edge case covered · unproven assumptions. Fix inline.
   `- [ ]` left); `git add docs/development/ledger.md`. The finish commit is blocked until the ledger is
   complete (a hook enforces it — it records accountability, not truthfulness).
   Step 3's line MUST name the external-dependency checks done (which fact · which authoritative
-  source) + any spike run (file + result) + the design's `Reuse verdict:` (extend / compose /
+  source) + any spike run (file + result) + the KEY facts re-verified at source (fact · citation
+  opened) + the design's `Reuse verdict:` (extend / compose /
   build new); a Step 3 that names none of these is incomplete.
 - Then create OR update the phase hand-off (invoke `dev-hand-off` — a seeded phase already has the
   file), set `NEXT: Plan`, add/update the backlog
