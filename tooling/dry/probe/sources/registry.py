@@ -39,7 +39,7 @@ def find(terms: frozenset[str], repo_root: Path) -> list[Candidate]:
     if not registry.exists():
         return []
     out: list[Candidate] = []
-    for line in registry.read_text().splitlines():
+    for line in registry.read_text(encoding="utf-8").splitlines():
         match = _ROW_RE.match(line)
         if match is None:
             continue
@@ -65,6 +65,6 @@ def consumers_by_module(repo_root: Path) -> dict[str, int]:
         return {}
     return {
         match.group("key"): int(match.group("consumers"))
-        for line in registry.read_text().splitlines()
+        for line in registry.read_text(encoding="utf-8").splitlines()
         if (match := _ROW_RE.match(line)) is not None
     }

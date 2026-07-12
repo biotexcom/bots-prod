@@ -42,7 +42,7 @@ class Family:
 
 def jscpd_version(check_sh: Path) -> str:
     """The single pinned jscpd version, extracted from check.sh at runtime."""
-    match = _VERSION_RE.search(check_sh.read_text())
+    match = _VERSION_RE.search(check_sh.read_text(encoding="utf-8"))
     if match is None:
         raise ValueError(f"JSCPD_VERSION pin not found in {check_sh}")
     return match.group(1)
@@ -109,7 +109,7 @@ def run_radar(repo_root: Path) -> RadarResult:
                     else f"jscpd exited {proc.returncode} with no report"
                 )
                 return RadarResult(pairs=None, note=note)
-            report = json.loads(report_path.read_text())
+            report = json.loads(report_path.read_text(encoding="utf-8"))
             pairs: list[Pair] = report["duplicates"]
     except (OSError, json.JSONDecodeError, KeyError) as exc:
         # OSError covers the missing-npx FileNotFoundError

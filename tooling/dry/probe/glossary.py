@@ -41,7 +41,7 @@ def parse_glossary(skill_md: Path) -> tuple[GlossaryRow, ...]:
     rows: list[GlossaryRow] = []
     in_section = False
     in_table = False
-    for line in skill_md.read_text().splitlines():
+    for line in skill_md.read_text(encoding="utf-8").splitlines():
         if line.startswith("## "):
             if in_table:
                 break

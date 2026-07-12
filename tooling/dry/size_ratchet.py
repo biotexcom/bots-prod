@@ -47,7 +47,7 @@ def count_noqas(root: Path) -> dict[str, int]:
     """Occurrences of each ratchet code inside ``# noqa:`` directives."""
     counts: dict[str, int] = dict.fromkeys(sorted(RATCHET_CODES), 0)
     for path in python_files(root):
-        for line in path.read_text().splitlines():
+        for line in path.read_text(encoding="utf-8").splitlines():
             match = _NOQA_RE.search(line)
             if match is None:
                 continue
@@ -62,7 +62,8 @@ def overlong_files(root: Path) -> dict[str, int]:
     return {
         path.relative_to(root).as_posix(): line_count
         for path in python_files(root)
-        if (line_count := len(path.read_text().splitlines())) > MAX_FILE_LINES
+        if (line_count := len(path.read_text(encoding="utf-8").splitlines()))
+        > MAX_FILE_LINES
     }
 
 

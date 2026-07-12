@@ -1,6 +1,8 @@
 """W4 ratchet: baseline, hatches, prune, string-literal trap (dry-3 row 3)."""
 
 import json
+import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -230,6 +232,38 @@ def test_prune_refuses_a_blind_scan(tmp_path: Path) -> None:
     (tmp_path / "apps").mkdir()
     rc = main(["--prune", "--root", str(tmp_path)])
     assert rc == 1
+
+
+def test_hatch_scan_survives_c_locale(tmp_path: Path) -> None:
+    # PEP 538 coercion masks the C locale unless explicitly disabled — proven
+    # at Plan 2026-07-12: with these four vars, plain read_text() raises
+    # UnicodeDecodeError (preferred encoding ANSI_X3.4-1968).
+    body = (
+        "def f(x: int) -> int:"
+        "  # dry: skip -- причина по-русски достаточной длины для флора\n"
+        "    return x\n"
+    )
+    tree = _tree(tmp_path, body)
+    env = os.environ | {
+        "LC_ALL": "C",
+        "LANG": "C",
+        "PYTHONCOERCECLOCALE": "0",
+        "PYTHONUTF8": "0",
+    }
+    code = (
+        "from pathlib import Path\n"
+        "from tooling.dry.symbols.check_new_symbols import violations\n"
+        f"print(len(violations(Path({str(tree)!r}), baseline=frozenset())))\n"
+    )
+    proc = subprocess.run(
+        ["uv", "run", "python", "-c", code],
+        env=env,
+        cwd=Path(__file__).resolve().parents[3],
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert proc.stdout.strip().splitlines()[-1] == "0"   # valid RU-reason hatch
 
 
 def test_prune_keeps_a_live_hatch_on_a_decorated_def(tmp_path: Path) -> None:

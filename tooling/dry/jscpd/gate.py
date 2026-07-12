@@ -232,7 +232,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--snapshot", action="store_true")
     args = parser.parse_args(argv)
     repo_root = REPO_ROOT
-    report = json.loads(args.report.read_text())
+    report = json.loads(args.report.read_text(encoding="utf-8"))
     pairs: list[Pair] = report["duplicates"]
     if args.snapshot:
         return _snapshot(pairs, args.baseline, repo_root)

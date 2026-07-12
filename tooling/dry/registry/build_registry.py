@@ -62,7 +62,7 @@ def level_for(module: str) -> LadderLevel:
 
 
 def one_liner(py_file: Path) -> str:
-    docstring = get_docstring(parse(py_file.read_text()))
+    docstring = get_docstring(parse(py_file.read_text(encoding="utf-8")))
     if not docstring:
         return "(no docstring)"
     return docstring.splitlines()[0].strip()
@@ -199,12 +199,12 @@ def main(argv: list[str] | None = None) -> int:
         if not _OUTPUT.exists():
             print(f"registry --check: RED — {_OUTPUT} missing")
             return 1
-        if not check_generated(fresh, _OUTPUT.read_text()):
+        if not check_generated(fresh, _OUTPUT.read_text(encoding="utf-8")):
             print("registry --check: RED — drifted (hand edit or stale regen)")
             return 1
         print("registry --check: OK")
         return 0
-    _OUTPUT.write_text(fresh)
+    _OUTPUT.write_text(fresh, encoding="utf-8")
     stale_allowlist = MISSING_CARD_ALLOWLIST & carded
     if stale_allowlist:
         print(f"registry: WARNING stale allowlist entries: {sorted(stale_allowlist)}")

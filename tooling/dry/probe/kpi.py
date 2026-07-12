@@ -31,14 +31,14 @@ class _KpiData(TypedDict):
 
 
 def _load(path: Path) -> _KpiData:
-    data: _KpiData = json.loads(path.read_text())
+    data: _KpiData = json.loads(path.read_text(encoding="utf-8"))
     if data["schema"] != 1:
         raise ValueError(f"unknown kpi schema: {data['schema']!r}")
     return data
 
 
 def _write(path: Path, data: _KpiData) -> None:
-    path.write_text(json.dumps(data, indent=2) + "\n")
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
 def bump_runs(path: Path) -> None:

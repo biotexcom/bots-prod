@@ -30,7 +30,7 @@ def find(terms: frozenset[str], repo_root: Path) -> list[Candidate]:
     seen: set[tuple[str, int]] = set()
     for path in python_files(repo_root):
         rel = path.relative_to(repo_root).as_posix()
-        for number, line in enumerate(path.read_text().splitlines(), 1):
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             lowered = line.casefold()
             if not any(term in lowered for term in terms):
                 continue

@@ -118,7 +118,7 @@ def write_shards(repo_root: Path, out_dir: Path) -> None:
             print(f"{existing.stem}: shard removed (package gone)")
     for package, group in sorted(groups.items()):
         text = render_shard(package, group, sha)
-        (out_dir / f"{package}.md").write_text(text)
+        (out_dir / f"{package}.md").write_text(text, encoding="utf-8")
         documented = sum(1 for s in group if s.docstring_first_line)
         print(
             f"{package}: symbols {len(group)} · documented {documented}"
@@ -137,7 +137,8 @@ def check_shards(repo_root: Path, out_dir: Path) -> int:
         for pkg in sorted(on_disk.keys() - fresh.keys())
     ]
     for pkg in sorted(fresh.keys() & on_disk.keys()):
-        if comparable_lines(fresh[pkg]) != comparable_lines(on_disk[pkg].read_text()):
+        on_disk_text = on_disk[pkg].read_text(encoding="utf-8")
+        if comparable_lines(fresh[pkg]) != comparable_lines(on_disk_text):
             drifted.append(f"{pkg}: shard drifted (hand edit or stale regen)")
     for line in drifted:
         print(line)

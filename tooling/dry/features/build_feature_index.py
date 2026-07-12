@@ -69,7 +69,7 @@ def _row_for(repo_root: Path, spec: Path) -> SpecRow:
     rel = spec.relative_to(repo_root / "docs/system").as_posix()
     parts = rel.split("/")
     project = parts[1] if parts[0] == "apps" else "libs"
-    lines = spec.read_text().splitlines()
+    lines = spec.read_text(encoding="utf-8").splitlines()
     h1_index = next((i for i, line in enumerate(lines) if line.startswith("# ")), -1)
     h1 = lines[h1_index] if h1_index >= 0 else ""
     return SpecRow(
@@ -142,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
         if not out.exists():
             print(f"feature index --check: RED — {out} missing")
             return 1
-        if not check_generated(fresh, out.read_text()):
+        if not check_generated(fresh, out.read_text(encoding="utf-8")):
             print("feature index --check: RED — drifted (hand edit or stale regen)")
             return 1
         print("feature index --check: OK")
@@ -155,7 +155,7 @@ def main(argv: list[str] | None = None) -> int:
             "missing or empty); file untouched"
         )
         return 1
-    out.write_text(fresh)
+    out.write_text(fresh, encoding="utf-8")
     debt = sum(1 for row in rows if row.description is None)
     print(f"feature index: {len(rows)} rows · {debt} without a description")
     return 0

@@ -120,7 +120,9 @@ def find_hatches(repo_root: Path, files: Iterable[str]) -> dict[tuple[str, int],
     """Hatch comments via tokenize COMMENT tokens ONLY (string-literal safe)."""
     out: dict[tuple[str, int], Hatch] = {}
     for rel in sorted(set(files)):
-        with (repo_root / rel).open() as handle:
+        # tokenize.open is PEP 263-aware and defaults to UTF-8 — immune to the
+        # C-locale ASCII trap (№11).
+        with tokenize.open(repo_root / rel) as handle:
             for token in tokenize.generate_tokens(handle.readline):
                 if token.type != tokenize.COMMENT:
                     continue
@@ -155,7 +157,7 @@ def _header_spans(
     spans: dict[tuple[str, int], tuple[int, int]] = {}
     for rel in sorted(set(files)):
         try:
-            tree = ast.parse((repo_root / rel).read_text())
+            tree = ast.parse((repo_root / rel).read_text(encoding="utf-8"))
         except SyntaxError:
             continue
         for node in ast.walk(tree):
@@ -265,13 +267,13 @@ def prune_dead_hatches(
     pruned: list[str] = []
     for file, hatches in sorted(dead_by_file.items()):
         path = repo_root / file
-        lines = path.read_text().splitlines(keepends=True)
+        lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
         for hatch in hatches:
             raw = lines[hatch.line - 1]
             trailing_newline = "\n" if raw.endswith("\n") else ""
             lines[hatch.line - 1] = raw[: hatch.col].rstrip() + trailing_newline
             pruned.append(f"{file}:{hatch.line}")
-        path.write_text("".join(lines))
+        path.write_text("".join(lines), encoding="utf-8")
     return sorted(pruned)
 
 

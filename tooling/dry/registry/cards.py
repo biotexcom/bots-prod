@@ -86,5 +86,5 @@ def parse_cards(skill_dir: Path) -> tuple[Card, ...]:
     cards: list[Card] = []
     for file in files:
         if file.exists():
-            cards.extend(_parse_file(file.read_text()))
+            cards.extend(_parse_file(file.read_text(encoding="utf-8")))
     return tuple(cards)
