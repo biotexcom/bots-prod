@@ -46,6 +46,10 @@ in the applied commits; reports are deleted per lifecycle.)
   `retro-reports/2026-07-11.md`, PENDING owner; 8 settled outcomes recorded: ✅ toast-align `171ecc63` ·
   clock-freeze drift-lock · pre-mortem/tighten-types flag removals · citation repoints; 🚫 end-of-Execute lint; ➡️ 1г + 1d folds) ·
   5 parked seen:1 · last-retro verify: P1/P2/P3a/P3b/P5/P6 ALL CONFIRMED live (P2 + P3a refined by new proposals 4 + 1) · 0 applied (unattended, no commits).
+- 2026-07-12 · owner applied 2026-07-11 P1 RESHAPED (commit `d0845212`): worktree-per-session rule
+  (dev-setup.md) supersedes the proposed pathspec-intersection + staging-discipline (declined as
+  unnecessary under one-worktree) · hook now catches `git -C` commits AND resolves ROOT from the -C
+  target (bypass RED→GREEN proven) · `.worktreeinclude` ships `.env.test` · P2–P13 still pending.
 
 ## Log
 
