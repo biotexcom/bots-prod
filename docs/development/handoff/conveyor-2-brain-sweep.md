@@ -3,7 +3,7 @@
 **Backlog row:** `docs/development/backlog.md` → «conveyor-2 (Врач)» → "conveyor-2-brain-sweep".
 **Design:** `docs/development/plans/2026-07-09-conveyor-2-doctor-design.md` (READ FIRST — §4.22
 principles + §4.23 decisions are THIS phase's full spec; the rest of the doc is the doctor
-conduit, phase 2).
+conduit, phases ф2–ф9 per the §4.23-A map).
 **Plan:** — not written yet.
 
 ## Checklist
