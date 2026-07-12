@@ -3,7 +3,8 @@
 The `dry` SKILL.md «Naming is the search key» section carries a 4-column table
 (concept | canonical term | synonyms | RU query aliases). ``expand`` folds a
 probe query through it: a term hitting any cell of a row pulls in that row's
-canonical tokens + synonyms, so a RU query («маппинг») finds EN-named symbols.
+canonical tokens + synonyms, so a RU query ("mapping" queried as its Russian
+alias) finds EN-named symbols.
 A drift-lock test parses the REAL SKILL.md — a reshaped table reds the suite,
 never silently blinds the probe (grill #4).
 """

@@ -1,6 +1,10 @@
 # tooling/dry — the code-reuse (DRY) mechanism
 
-Dev-only machinery that keeps the codebase on the «меньше кода, лучше код» track:
+LANGUAGE POLICY: everything in this mechanism — code, comments, rule messages,
+docs — is English-only; the sole legal Cyrillic is the glossary's RU
+query-alias data (the table column in the dry SKILL.md).
+
+Dev-only machinery that keeps the codebase on the "less code, better code" track:
 it blocks NEW duplication and NEW oversize, surfaces reuse candidates, and never
 blocks on old debt. It is NOT imported by the bot, never ships in the prod image
 (`tooling` is in `.dockerignore`), and is exempt from structlog/error-topic rules —
@@ -8,12 +12,12 @@ scripts print one-line verdicts to stdout; `tests/tooling/dry/` locks behaviour.
 
 ## The parts (dry-1 shipped 1–4+6, dry-2 shipped 5, dry-3 shipped 7–12)
 
-1. **ast-grep blacklist** (`ast-grep/`) — one YAML rule per «старое → новое»
+1. **ast-grep blacklist** (`ast-grep/`) — one YAML rule per "old → new"
    migration decision; an error-severity hit anywhere = red gate. A permanent
    `dry-canary` warning-rule must ALWAYS hit its fixture — a scan with zero canary
    findings means the harness is broken (wrong CWD, config typo), never a clean repo.
 2. **`dry` catalog skill** (`.claude/skills/dry/`) — curated cards describing
-   reusable components (what to use, extension points, recorded «НЕ для» verdicts).
+   reusable components (what to use, extension points, recorded "NOT for" verdicts).
    A card update ships in the SAME commit as the component change.
 3. **Consumer registry** (`registry/` → `docs/system/dry-registry.md`) — generated
    by grimp from the real import graph: component → consumers → ladder level, plus
@@ -103,7 +107,7 @@ tooling/dry/
 │   ├── sgconfig.yml        # ruleDirs: [rules]; testConfigs: [{testDir: rule-tests}]
 │   ├── RULE_TEMPLATE.md    # rule-authoring checklist (FN traps)
 │   ├── canary/canary_fixture.py   # TRACKED — gitignored dirs are not walked
-│   ├── rules/              # 1 YAML = 1 «старое → новое» decision (+ dry-canary.yml)
+│   ├── rules/              # 1 YAML = 1 "old → new" decision (+ dry-canary.yml)
 │   └── rule-tests/         # 1 test file per rule
 ├── cards_freshness.py      # card scope/verified back wall (report-only)
 ├── jscpd/
@@ -182,6 +186,6 @@ NEVER call bare `sg` — `/usr/bin/sg` is util-linux setgroups; always
 Reuse candidates (jscpd rule-of-three classes, registry demote lines, deferred
 rule migrations) become rows in a `### dry` section of
 `docs/development/backlog.md` (created with the first real candidate). Row format:
-`| <candidate — plain words> | добавлено YYYY-MM-DD · источник: … | <files> |`.
+`| <candidate — plain words> | added YYYY-MM-DD · source: … | <files> |`.
 At Post-work, any row older than 1 month is DO-OR-DROP: schedule it into a phase
 or delete the row — the list never silts up.

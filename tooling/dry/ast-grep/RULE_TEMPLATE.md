@@ -1,6 +1,6 @@
 # Rule-authoring checklist (design §4.2 — every new blacklist rule)
 
-One YAML rule = one «старое → новое» migration decision. Work through EVERY item —
+One YAML rule = one "old → new" migration decision. Work through EVERY item —
 each one closes a proven false-negative class.
 
 - [ ] **(a) Both call shapes.** Write patterns WITHOUT `await` — `$X.f($$$A)`

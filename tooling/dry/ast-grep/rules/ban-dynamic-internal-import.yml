@@ -1,10 +1,10 @@
 id: ban-dynamic-internal-import
 language: python
 severity: error
-message: Динамический импорт вне libs/core/discovery.py запрещён — grimp-реестр его не видит
+message: Dynamic import outside libs/core/discovery.py is forbidden — the grimp registry cannot see it
 note: |
-  Auto-discovery живёт ТОЛЬКО в libs/core/discovery.py (handlers.md §6).
-  Динамический импорт в другом месте = слепое пятно реестра потребителей.
+  Auto-discovery lives ONLY in libs/core/discovery.py (handlers.md §6).
+  A dynamic import anywhere else is a blind spot of the consumer registry.
 rule:
   any:
     - pattern: importlib.import_module($$$ARGS)

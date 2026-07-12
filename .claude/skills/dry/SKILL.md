@@ -55,7 +55,7 @@ extracted however short.
 
 **Wrong-abstraction tripwire (Sandi Metz):** if merging two similar blocks
 requires per-consumer params/branches in the shared code — NOT one component,
-do not merge; record the verdict in the card's «НЕ для» field once. Cure for an
+do not merge; record the verdict in the card's "NOT for" field once. Cure for an
 existing wrong abstraction = inline back into callers, delete unused branches.
 
 **Per-stage principles are pointers, not copies:** structure/placement →
@@ -102,7 +102,7 @@ the header row intact.)
   `edit_card_caption_raw(sender, group_id, message_id, caption, kb)` for
   precomputed caption+keyboard paths — `kb=None` strips the keyboard (tombstone
   path); the single `_CARD_PARSE_MODE = "HTML"` constant.
-- **НЕ для / do not merge with:** plain operator/verdict/ladder/dialog text —
+- **NOT for / do not merge with:** plain operator/verdict/ladder/dialog text —
   those keep a None parse mode at their own sites (frozen by the parse-mode
   boundary drift-lock `tests/apps/lab/features/board/test_card_parse_mode_boundary.py`).
 - **Example** (from `send_service._edit_board_card`):
@@ -119,7 +119,7 @@ the header row intact.)
 - **Extension points:** `restored=` flag switches the restored-header variant;
   the anchor is persisted as the topic header (repo side) so callers never
   hand-manage message ids.
-- **НЕ для / do not merge with:** —
+- **NOT for / do not merge with:** —
 - **Example** (from `open_topic`):
   `await self.post_topic_anchor(send, cfg, thread_id, snapshot, manager, restored=prior)`
 
@@ -134,7 +134,7 @@ the header row intact.)
   `edit_message_text/caption/reply_markup`, `pin_chat_message`;
   `message_thread_id` accepts the General pseudo-id and translates it to the
   wire-correct `None` (`_general_to_none`, F-2A-1).
-- **НЕ для / do not merge with:** demote VETOED — owner 2026-07-08: the doctor
+- **NOT for / do not merge with:** demote VETOED — owner 2026-07-08: the doctor
   project (врач, conduit) becomes its 2nd consuming project soon, so `libs/` is
   the correct home per PLACE rule 2; the registry's machine ⬇️ candidate line
   for this module is expected and stays report-only — do NOT file a `### dry`
@@ -150,7 +150,7 @@ the header row intact.)
   prompt. One constant, every eye imports it (fix-4 grill §5.3b parity).
 - **Extension points:** the doc_type vocabulary inside the constant —
   drift-locked by `tests/libs/vision/test_doc_type_vocabulary.py`.
-- **НЕ для / do not merge with:** per-surface BRAIN prompts (`ai/`), the
+- **NOT for / do not merge with:** per-surface BRAIN prompts (`ai/`), the
   per-file caller `prompt` argument.
 - **Example** (from `gemini_reader.read`):
   `f"{NEUTRAL_VISION_PROMPT}\n\n{prompt}"`
