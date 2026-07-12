@@ -21,6 +21,7 @@
 - Out of scope (owner-locked): ANY doctor-conduit code · `ai/mcp/document-reader/` · qa-assistant · any render/output-format standardization («вообще ничего не делай») · translating `3-examples.md`.
 - Python touched (providers, tests, probe scripts): ruff clean (≤88 cols) + `mypy --strict` clean; repo markdown style (no blank lines between bullets).
 - Dev-bot probe rules (METHOD.md грабли): fresh-process check before every run (bot start time vs last commit — грабля 15/1) · never `source .env` (грабля 9) · dev restart wipes Redis → re-create fixtures, take ids from output (грабля 12) · multi-turn inside ONE dialog needs the k6-style driver, `prod.py` /starts every time (грабля 11) · long dialogs run in background, not under the 120s Bash timeout (грабля 7) · group callback buttons are dead to fabricated updates — probes never click lab-group buttons (грабля 8).
+- **AMENDED at Execute (2026-07-12, T2): the belt runs on TWO stands.** Probe 3 (non-УЗИ video) cannot run on the cloud stand: `LabIntakeService._download` (`apps/lab/services/lab_intake_service.py:721-728`) treats a `video` file_kind as an ABSOLUTE on-disk path from the LOCAL Bot API server (which is what PROD runs — `dev-setup.md` «on-disk paths like prod»), never downloading it from `api.telegram.org`; in cloud mode every video intake dies on `FileNotFoundError: videos/file_NN.mp4`, retries, and deads. This is by design, NOT a finding. Probes 1/2/4–12 run on the CLOUD stand (`run_dev.sh`); probe 3 runs in a LOCAL-stand block (`compose.dev.yaml` + `logOut` + `run_dev_local.sh`, uploads via `localhost:8081` — file ids are server-scoped) in BOTH the «до» (T2) and «после» (T13) runs. The stand is restored to cloud after each block.
 
 ## Skill audit trail (§2)
 - `python-idioms` — READ in full: probe scripts + test edits follow it (guard clauses, pathlib, f-strings, no mutable defaults).
@@ -107,7 +108,7 @@ T1 probe suite → T2 «до» snapshot → T3 uzbek-latin home+wiring → T4 di
 - [ ] 1. Start the dev bot (`others/acceptance/run_dev.sh`, background); verify fresh process: first timestamped `logs/bot.log` line is NEWER than `git log -1 --format=%cI` (грабля 15/1).
 - [ ] 2. `toolkit/cost.py` snapshot (before).
 - [ ] 3. Create fixtures AFTER the restart (Redis wiped — грабля 12): `make_girl.py` (ordinary + over-40 + the exact/partial identity pair), lab topics via `toolkit/brain_fixture.py`, take every id from script output.
-- [ ] 4. Run probes 1–12 one at a time, long ones in background (грабля 7). Each writes its artefact.
+- [ ] 4. Run probes 1–12 one at a time, long ones in background (грабля 7). Each writes its artefact. Probe 3 runs in its own LOCAL-Bot-API block (see the amended Global constraint): `docker compose --env-file .env.test -f deployment/dev/compose.dev.yaml up -d` → `curl .../bot<DEV_TOKEN>/logOut` → `run_dev_local.sh` → `SWEEP_API=local` probe 3 → restore the cloud stand.
 - [ ] 5. `token_weight.py` → record the «до» first-turn prompt weight per surface; also `wc -l` all 16 brain files → baseline table.
 - [ ] 6. `toolkit/cost.py` snapshot (after); write `runs/<date>-before/SUMMARY.md` — 12 rows: probe · binary checks pass/fail · reply excerpt.
 - [ ] 7. Update the hand-off «Checklist/progress» section with the «до» table (tracked evidence) + commit the hand-off only.
@@ -252,7 +253,7 @@ T1 probe suite → T2 «до» snapshot → T3 uzbek-latin home+wiring → T4 di
 **Files:** `others/acceptance/conveyor-2/sweep/runs/<date>-after/` artefacts; hand-off comparison table.
 **Steps:**
 - [ ] 1. RESTART the dev bot (new prompt text loads at next spawn, but restart anyway to reset Redis/fixtures deterministically); fresh-process check (грабля 15/1); re-create fixtures (грабля 12); `cost.py` before.
-- [ ] 2. Run the SAME 12 probes with the SAME inputs → `runs/<date>-after/`.
+- [ ] 2. Run the SAME 12 probes with the SAME inputs → `runs/<date>-after/` (probe 3 in its LOCAL-stand block, per the amended Global constraint — same two-stand shape as T2).
 - [ ] 3. `token_weight.py` → «после» prompt weight per surface (this IS the §E3 `count_tokens` re-measure — Sonnet 5 tokenizer, real assembled prompt).
 - [ ] 4. Compare: per probe, «до» vs «после» — binary checks must be ≥ baseline (no check that passed «до» may fail «после»); replies diffed side-by-side into `SUMMARY-compare.md`. A regression → fix the owning brain file (invoke `dev-ai-brain`, own commit) and re-run THAT probe; two consecutive failed fixes on one probe → STOP, back to the owner (eval belt is the mitigation for Grill risk 7 — do not argue with it).
 - [ ] 5. `cost.py` after; record in the hand-off: 12-row comparison verdict + token table («до»/«после» per surface) + line-count table.
