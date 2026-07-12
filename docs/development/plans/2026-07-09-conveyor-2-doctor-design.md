@@ -64,8 +64,9 @@ taps; (b) every verdict lands with kind + real motivation + doctor-confirmed evi
 whose every step is executable by a non-medical manager; (c) the manager learns everything
 passively (lines, hints, badges) — the bot never writes first; (d) ДИФ/Вылет follow the §4.3 G
 matrix exactly, computed — never stored; (e) on deploy day every existing girl's card renders
-exactly as the day before (zero migration, §4.11); (f) the phase passes the foundation-§16
-live acceptance on LAB against `others/acceptance/anylysis/`.
+exactly as the day before (zero migration, §4.11; ONE accepted deviation — §4.16-A repaints
+the ДИФ/Вылет buttons red for ~6 legacy cure-first girls, colour+toast only); (f) the phase
+passes the foundation-§16 live acceptance on LAB against `others/acceptance/anylysis/`.
 
 ## 2. Decision (finalized 2026-07-12)
 
@@ -89,18 +90,20 @@ beyond the duty-table split (§4.10).
 
 ## 3. Changes — overview (discussion agenda)
 
-Conceptual items agreed with the owner on 2026-07-09. Status: ✅ agreed → §4.x · ⏳ pending.
-**Discussion order (owner 2026-07-09): the whole COMMUNICATION block — items 5, 11, 12, 13
-(manager ↔ doctor ↔ lab messaging, incl. главврач + медсестра roles) — is discussed LAST.**
+Conceptual items agreed with the owner on 2026-07-09. Status: ✅ agreed → §4.x (all 24 are ✅
+— the table is now the map from item № to its section).
 Numbers stay stable — they are how the owner and the doc refer to items.
 **DESIGN CLOSED 2026-07-12** — all 24 items ✅ (№24 folded 2026-07-11 with per-item owner
 approval; №21 last → §4.23). Grill = §5 · self-review = §6 · §1/§2 finalized. Implementation
 phases seeded in the backlog: 1) `conveyor-2-brain-sweep` (hand-off exists, NEXT: Plan) →
 2) `conveyor-2-doctor` (waits for the sweep's Post-work). This file survives until the LAST
 phase's Post-work.
+**A fresh session continues via the CYCLE, not via this file:** open
+`docs/development/handoff/conveyor-2-brain-sweep.md`, follow its `NEXT:` (per
+`.claude/rules/process.md`). This design is the SPEC those phases read — not a to-do list;
+nothing in §4.x is executed from here directly.
 Pending owner from §4.17 research: the digest board idea + response-deadline forms (neither adopted nor
 rejected).
-Every item: discuss with the owner → write ONLY on his «записывай» (see the header rule).
 
 | № | Item | Status |
 |---|---|---|
@@ -384,9 +387,11 @@ opens the stage view with `[◀ Назад]` only — NO «Написать» bu
 Конвейер-1 code: the manager just types, the text enters the brain dialog). The treatment
 (🤒) sub-card follows the same 1:1 pattern.
 
-**4. Invariant — never two blue lines.** Routing is strictly sequential (doctor 1 → then
-doctor 2; the donor try — only after doctor-1's answer), so a card can NEVER show two
-🔵 «ждём заключение» lines at once. Code may rely on this.
+**4. Invariant — never two blue DISPATCH lines.** Routing is strictly sequential (doctor 1 →
+then doctor 2; the donor try — only after doctor-1's answer), so a card can NEVER show two
+🔵 «ждём заключение» lines at once. Code may rely on this. Scope: dispatch lines only — the
+§4.14-13 blue QUESTION line («вопрос о программе») is a separate family and MAY coexist with
+one dispatch line (§4.14-10).
 
 ### 4.5. Doctor groups — two groups, composition, rights, topics (agreed 2026-07-10)
 
@@ -681,8 +686,11 @@ non-empty motivation AND evidence file ids.
 question (no manager in the loop; the donor age gate first — blocked age → the brain answers
 itself «на донора не подходит по возрасту») — full branching in §4.1 item 6.
 
-**7. The §13.6 prompt «Назначить что-то дополнительно?» is REMOVED** — the doctor writes
-prescriptions in his own words; the plan normalization handles them.
+**7. The §13.6 prompt «Назначить что-то дополнительно?» is REMOVED from the VERDICT flow** —
+the doctor writes prescriptions in his own words; the plan normalization handles them. (The
+§4.14-6 program-question stub keeps its own «❓ Назначите что-то дополнительно к списку?» —
+a different flow, deliberate: there the досдача list is code-known and the doctor may extend
+it.)
 
 **8. Pins — TWO:** first the passport card (as everywhere), second the FINAL normalized
 verdict message (the treatment plan or the reject) — pinned when the verdict commits.
@@ -1075,8 +1083,10 @@ replaces the old one in every hint.
 
 ### 4.13. The doctor brain — surface passport (agreed 2026-07-10)
 
-**Who he is.** The operator of a doctor group (`ai/surfaces/doctor-operator/`), Russian 100%,
-house-style = the lab-operator brain (117 lines, the template). THREE jobs:
+**Who he is.** The operator of a doctor group (`ai/surfaces/doctor-operator/`); house-style =
+the lab-operator brain (the template). Language: his own replies in the doctor group are
+Russian 100%; doctor→lab deliveries are translated to Uzbek per `messaging.md`; Ukrainian
+INPUT is understood and answered in Russian (§4.23-G4). THREE jobs:
 1. **record verdicts** — kind (button or text), the §4.7 interrogation ladder, step
    executability, evidence pointing, confirm → `record_response`;
 2. **relay doctor ↔ manager** messages per the shared `messaging.md`;
@@ -1267,10 +1277,11 @@ verdict right (§4.5-6) — the nurse verifies against the clinic's own paper re
 **13. The manager card while the question is open:** a blue line of the §4.1 family —
 `🔵 🥼 10 июля вопрос о программе` (passive, no pings).
 
-**🧠 BRAIN NOTES (collected by item №21):** the doctor brain gets the question discipline
-(missing-list awareness, the stub's two ❓, real-rationale bar, «нельзя» = donor only); the
-manager brain gets the entry «хочет программу X» → gates in words BEFORE asking + the
-warn-on-old-reject; the repeat flag with its source.
+**🧠 BRAIN NOTES — content OBLIGATIONS for the doctor-conduit phase (`conveyor-2-doctor`),
+alongside §4.13's verdict-rules list and §4.23-G:** the doctor brain gets the question
+discipline (missing-list awareness, the stub's two ❓, real-rationale bar, «нельзя» = donor
+only); the manager brain gets the entry «хочет программу X» → gates in words BEFORE asking +
+the warn-on-old-reject; the repeat flag with its source.
 
 ### 4.15. Manager brain — additions (item №19, agreed 2026-07-11)
 
@@ -1308,7 +1319,8 @@ states she was in the program → `repeat(source='manager')` (§4.14-12).
 text (like `[[CONFIRM]]`); CODE renders the item messages + blue buttons and handles the taps
 itself — the brain does not wake on [Прочитано].
 
-**8. The «кто за что отвечает» map — a NEW shared rules file** for the manager brain: per
+**8. The «кто за что отвечает» map — a NEW rules file INSIDE the manager brain**
+(`ai/surfaces/potential-normalizer/.claude/rules/` — manager-only knowledge, NOT `ai/common/`): per
 pipeline stage three columns — what happens AUTOMATICALLY (the conveyor: dispatch on
 «собрано», result delivery, badges, the program-change cascade) · what the MANAGER does by
 hand (start treatment, start a re-take, ask the doctor, cancel a question) · WHAT TO ADVISE
@@ -1464,7 +1476,10 @@ industry norm (6–10× cheaper than a full read; AWS case: −50% cost, +20% ac
    file and its pack).
 7. **Open/answered status is typed** (adopted steal): an unanswered question is a computable
    state — it keeps the topic alive under the 12 h sweep (§4.6-2) and makes «какие вопросы
-   висят и сколько дней» a SQL query, not a guess.
+   висят и сколько дней» a SQL query, not a guess. Wiring seam (Plan): the case flag
+   `pending_question` (§4.10) is the sweep-facing PROJECTION of this typed status — ONE truth;
+   the same code that records open/answered sets/clears the flag, never two independent
+   mechanisms.
 8. **Manager→doctor routing (item №5, owner «подтверждаю»):** the brain routes by MEANING and
    state — treatment/surrogacy → doctor 1, donor/follicles → doctor 2; one case or one blue
    line → obvious, no ask; genuinely ambiguous → one line («какому врачу — первому или
@@ -1768,6 +1783,11 @@ changing the shape. Retention: forever.
 
 ### 4.21. Harvest-corpus labeling — №24 EXECUTION PLAN for a fresh labeling session (owner-agreed 2026-07-11)
 
+> **STATUS: EXECUTED 2026-07-11 — nothing here is pending.** Kept as the archived execution
+> plan (the §4.21-5 label schema is still cited by §3 row 24). Deliverables live in
+> `others/harvest/data/analysis/` (REPORT.md + banks); findings were folded into
+> §4.5-4/§4.6/§4.17/§4.18/§4.22 with per-item owner approval. Do NOT re-run anything below.
+
 **Who runs this.** A FRESH session, dedicated to №24 only. Its job: download the full group
 history, label it, extract the deliverables, and bring the OWNER a report. It does NOT edit
 this design from its findings — cut/add decisions are the owner's (§8 below).
@@ -1893,6 +1913,12 @@ report progress honestly (evidence or it didn't happen).
 
 ### 4.22. №21 brain-sweep working principles + the ОЖИДАЕТСЯ line (owner-agreed 2026-07-11)
 
+> **STATUS: the №21 DESIGN pass ran 2026-07-12 → its decisions are §4.23.** The entry protocol
+> below is SATISFIED (do not re-run it as a design step). What stays LIVE from this section:
+> item 1 (the ОЖИДАЕТСЯ line — built in the doctor phase) and item 2 (the six style
+> principles — binding on the `conveyor-2-brain-sweep` phase's Execute and on every future
+> brain edit).
+
 **Entry protocol for the №21 session (read IN FULL, in this order, BEFORE touching anything):**
 1. This file's header (working rules: discuss an item → write ONLY on the owner's «записывай»)
    + §3 REMAINING ROAD.
@@ -1954,8 +1980,9 @@ code («код считает — мозг озвучивает», same family a
 
 The sweep ran per the §4.22 entry protocol (all 16 brain files read in full — 994 lines; own
 audit, prior counts not trusted). Own numbers: **228 all-caps emphasis words** (block names and
-acronyms excluded; NOT ×20 · ONE ×16 · ONLY ×14 · NEVER ×8 · EVERY ×7 + tail) and **12 duplicate
-families**. Everything below is a DECISION; the brain file texts themselves are written at the
+acronyms excluded; NOT ×20 · ONE ×16 · ONLY ×14 · NEVER ×8 · EVERY ×7 + tail — the §4.22
+brief's «122» counted only the CRITICAL/MUST/NEVER/ALWAYS tokens; both figures describe the
+same corpus, this wider one is the working number) and **12 duplicate families**. Everything below is a DECISION; the brain file texts themselves are written at the
 sweep phase's Execute (per the §4.22 scope note), and every session that edits a brain invokes
 `dev-ai-brain` first.
 
