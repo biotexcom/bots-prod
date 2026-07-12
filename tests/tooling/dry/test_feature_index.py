@@ -55,6 +55,16 @@ def test_grouped_by_project_and_links_keep_md(tmp_path: Path) -> None:
     assert "](/" not in text  # links never lead with /
 
 
+def test_zero_spec_rows_is_red_and_file_untouched(tmp_path: Path) -> None:
+    from tooling.dry.features.build_feature_index import main
+
+    (tmp_path / "docs/system").mkdir(parents=True)   # no apps/, no libs/
+    out = tmp_path / "docs/system/FEATURES.md"
+    out.write_text("previous content\n", encoding="utf-8")
+    assert main(["--root", str(tmp_path)]) == 1
+    assert out.read_text(encoding="utf-8") == "previous content\n"
+
+
 def test_check_mode_red_on_hand_edit_green_after_regen(tmp_path: Path) -> None:
     from tooling.dry.features.build_feature_index import main
 
@@ -77,4 +87,6 @@ def test_untracked_spec_renders_dash_date(tmp_path: Path) -> None:
     )
     rows = collect_specs(repo)
     fresh = next(r for r in rows if r.rel_path == "libs/fresh.md")
-    assert fresh.last_modified == "—"  # C12: never the wall clock
+    assert fresh.last_modified is None  # C12: never the wall clock
+    text = render_index(rows, sha="abc1234")
+    assert "| [fresh thing](libs/fresh.md) | Not committed yet. | — |" in text

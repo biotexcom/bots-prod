@@ -21,17 +21,28 @@ _BACKTICKED_RE = re.compile(r"`([^`]+)`")
 
 
 @dataclass(frozen=True, slots=True)
+class CardScope:
+    """The freshness back-wall stamp: scope paths + the sha they were verified at.
+
+    In-memory only — the on-disk Card-scope line format is untouched (№14);
+    paths-without-sha is unrepresentable by construction.
+    """
+
+    paths: tuple[str, ...]
+    sha: str
+
+
+@dataclass(frozen=True, slots=True)
 class Card:
     """One catalog card: dotted component key + its repo-relative path.
 
-    ``scope_paths``/``verified_sha`` come from the optional Card-scope line;
-    their defaults keep every pre-dry-3 caller and card ("unstamped") green.
+    ``scope`` comes from the optional Card-scope line; ``None`` keeps every
+    pre-dry-3 caller and card ("unstamped") green.
     """
 
     key: str
     path: str
-    scope_paths: tuple[str, ...] = ()
-    verified_sha: str | None = None
+    scope: CardScope | None = None
 
 
 def _parse_file(text: str) -> list[Card]:
@@ -50,8 +61,10 @@ def _parse_file(text: str) -> list[Card]:
             if scope is not None:
                 cards[scope_target] = replace(
                     cards[scope_target],
-                    scope_paths=tuple(_BACKTICKED_RE.findall(scope.group("paths"))),
-                    verified_sha=scope.group("sha"),
+                    scope=CardScope(
+                        paths=tuple(_BACKTICKED_RE.findall(scope.group("paths"))),
+                        sha=scope.group("sha"),
+                    ),
                 )
             scope_target = None
             continue

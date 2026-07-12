@@ -3,6 +3,8 @@
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from tooling.dry.cards_freshness import check_freshness
 from tooling.dry.registry.cards import parse_cards
 
@@ -30,15 +32,15 @@ def _skill_dir(tmp_path: Path, body: str) -> Path:
 def test_scope_line_roundtrips(tmp_path: Path) -> None:
     cards = parse_cards(_skill_dir(tmp_path, _CARD_WITH_SCOPE))
     assert len(cards) == 1
-    assert cards[0].scope_paths == ("a.py", "b.py")
-    assert cards[0].verified_sha == "abc1234"
+    assert cards[0].scope is not None
+    assert cards[0].scope.paths == ("a.py", "b.py")
+    assert cards[0].scope.sha == "abc1234"
 
 
 def test_legacy_card_defaults_unstamped(tmp_path: Path) -> None:
     cards = parse_cards(_skill_dir(tmp_path, _CARD_LEGACY))
     assert len(cards) == 1
-    assert cards[0].scope_paths == ()
-    assert cards[0].verified_sha is None
+    assert cards[0].scope is None
 
 
 # ── freshness against a throwaway git repo ────────────────────────────────────
@@ -85,8 +87,43 @@ def test_changed_paths_flag_stale(tmp_path: Path) -> None:
     _git(repo, "add", "libs/demo/x.py")
     _git(repo, "commit", "-q", "-m", "change x")
     report = check_freshness(repo, _skill_dir(tmp_path, _card(sha)))
-    assert [c.key for c in report.stale] == ["libs.demo.x"]
+    assert [e.card.key for e in report.stale] == ["libs.demo.x"]
+    assert report.stale[0].reason == f"changed since {sha}"
     assert not report.fresh and not report.unstamped
+
+
+def test_gone_scope_path_flags_stale(tmp_path: Path) -> None:
+    repo, sha = _make_repo(tmp_path)
+    card = (
+        f"### libs.demo.x\n`libs/demo/x.py`\n"
+        f"**Card scope:** paths `libs/demo/GONE.py` · verified `{sha}`\n"
+        "- **Use when:** testing.\n"
+    )
+    report = check_freshness(repo, _skill_dir(tmp_path, card))
+    assert len(report.stale) == 1
+    assert report.stale[0].reason == "path gone: libs/demo/GONE.py"
+
+
+def test_zero_cards_prints_warning(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from tooling.dry.cards_freshness import main
+
+    repo, _ = _make_repo(tmp_path)
+    empty = tmp_path / "empty-skill"
+    empty.mkdir()
+    (empty / "SKILL.md").write_text("# no cards here\n")
+    rc = main(["--root", str(repo), "--skill-dir", str(empty)])
+    out = capsys.readouterr().out
+    assert rc == 0  # report-only
+    assert "WARNING — 0 cards parsed" in out
+
+
+def test_real_skill_dir_parses_stamped_cards() -> None:
+    _ROOT = Path(__file__).resolve().parents[3]
+    cards = parse_cards(_ROOT / ".claude/skills/dry")
+    assert len(cards) >= 4, "0/few cards parsed — parser or skill-dir breakage"
+    assert sum(1 for c in cards if c.scope is not None) >= 4   # be9f6869 set
 
 
 def test_missing_scope_line_reports_unstamped(tmp_path: Path) -> None:

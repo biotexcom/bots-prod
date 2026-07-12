@@ -33,10 +33,10 @@ class SpecRow:
     name: str
     rel_path: str
     description: str | None
-    last_modified: str
+    last_modified: str | None  # None = untracked / git failure; renders "—"
 
 
-def _spec_date(repo_root: Path, spec: Path) -> str:
+def _spec_date(repo_root: Path, spec: Path) -> str | None:
     out = run_git(
         repo_root,
         "log",
@@ -45,8 +45,8 @@ def _spec_date(repo_root: Path, spec: Path) -> str:
         "--",
         spec.relative_to(repo_root).as_posix(),
     )
-    # git failure or untracked spec → "—", never the wall clock (C12)
-    return (out or "").strip() or "—"
+    # git failure or untracked spec → None, never the wall clock (C12)
+    return (out or "").strip() or None
 
 
 def _name_of(h1: str, spec: Path) -> str:
@@ -113,7 +113,7 @@ def render_index(rows: Sequence[SpecRow], sha: str) -> str:
             description = row.description or "⚠️ no description"
             lines.append(
                 f"| [{row.name}]({row.rel_path}) | {description}"
-                f" | {row.last_modified} |"
+                f" | {row.last_modified or '—'} |"
             )
     return "\n".join(lines) + "\n"
 
@@ -142,6 +142,14 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print("feature index --check: OK")
         return 0
+    if not rows:
+        # A 0-row regen would overwrite the committed index with an empty one
+        # — red and leave the file alone (№7; check.sh `set -e` propagates).
+        print(
+            "feature index: RED — 0 spec rows (docs/system/apps + docs/system/libs "
+            "missing or empty); file untouched"
+        )
+        return 1
     out.write_text(fresh)
     debt = sum(1 for row in rows if row.description is None)
     print(f"feature index: {len(rows)} rows · {debt} without a description")

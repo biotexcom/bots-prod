@@ -14,28 +14,36 @@ from pathlib import Path
 
 from tooling.dry.common.git import run_git
 from tooling.dry.common.paths import REPO_ROOT
-from tooling.dry.registry.cards import Card, parse_cards
+from tooling.dry.registry.cards import Card, CardScope, parse_cards
 
 _SKILL_DIR = REPO_ROOT / ".claude/skills/dry"
+
+
+@dataclass(frozen=True, slots=True)
+class StaleEntry:
+    """One stale card with the concrete reason it needs a restamp."""
+
+    card: Card
+    reason: str  # "changed since <sha>" | "path gone: <p>"
 
 
 @dataclass(frozen=True, slots=True)
 class FreshnessReport:
     """Every card, bucketed: stale / fresh / unstamped."""
 
-    stale: tuple[Card, ...]
+    stale: tuple[StaleEntry, ...]
     fresh: tuple[Card, ...]
     unstamped: tuple[Card, ...]
 
 
-def _is_stale(repo_root: Path, card: Card) -> bool:
+def _is_stale(repo_root: Path, scope: CardScope) -> bool:
     out = run_git(
         repo_root,
         "log",
         "--oneline",
-        f"{card.verified_sha}..HEAD",
+        f"{scope.sha}..HEAD",
         "--",
-        *card.scope_paths,
+        *scope.paths,
     )
     # unknown sha (rebased away / fixture) or no repo also needs a restamp → stale
     return out is None or bool(out.strip())
@@ -43,14 +51,25 @@ def _is_stale(repo_root: Path, card: Card) -> bool:
 
 def check_freshness(repo_root: Path, skill_dir: Path) -> FreshnessReport:
     """Bucket every card by its scope-paths change history since its stamp."""
-    stale: list[Card] = []
+    stale: list[StaleEntry] = []
     fresh: list[Card] = []
     unstamped: list[Card] = []
     for card in parse_cards(skill_dir):
-        if card.verified_sha is None or not card.scope_paths:
+        if card.scope is None:
             unstamped.append(card)
-        elif _is_stale(repo_root, card):
-            stale.append(card)
+            continue
+        # A vanished scope path makes `git log <sha>..HEAD -- <gone>` empty
+        # FOREVER — without this floor a typo'd path keeps a card eternally
+        # fresh (№8, the permanent-freshness hole).
+        gone = next(
+            (p for p in card.scope.paths if not (repo_root / p).exists()), None
+        )
+        if gone is not None:
+            stale.append(StaleEntry(card=card, reason=f"path gone: {gone}"))
+        elif _is_stale(repo_root, card.scope):
+            stale.append(
+                StaleEntry(card=card, reason=f"changed since {card.scope.sha}")
+            )
         else:
             fresh.append(card)
     return FreshnessReport(
@@ -64,8 +83,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--skill-dir", type=Path, default=_SKILL_DIR)
     args = parser.parse_args(argv)
     report = check_freshness(args.root, args.skill_dir)
+    if not (report.stale or report.fresh or report.unstamped):
+        print(
+            "cards freshness: WARNING — 0 cards parsed "
+            "(parser or skill-dir breakage?)"
+        )
+    print(f"STALE (restamp after re-reading): {len(report.stale)}")
+    for entry in report.stale:
+        print(f"  {entry.card.key} — {entry.reason}")
     for title, cards in (
-        ("STALE (restamp after re-reading)", report.stale),
         ("fresh", report.fresh),
         ("unstamped (no back wall)", report.unstamped),
     ):
