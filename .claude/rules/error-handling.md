@@ -38,6 +38,7 @@ Every call that leaves the process MUST have retry. No exceptions. Three categor
 Specify exact exception types — never retry on all exceptions. Use `@stamina.retry` decorator for methods, `await stamina.retry(func, on=...)` for inline calls.
 ## 5. Graceful degradation
 When a primary data source is unavailable, fall back to cache / default / secondary. Don't crash on a single dependency failure. Narrow the `except` to real infra errors (`ConnectionError`, `TimeoutError`, `RedisError`) — never bare `except Exception` for degradation (hides bugs).
+- **Telegram degradation catches must be transient-complete** — a "degrade, never fail" catch around an outbound Telegram call (failure must not kill the task or fail an already-committed operation) MUST include `TelegramNetworkError` + `TelegramServerError` (+ `TelegramRetryAfter` only where no `GroupSender` queue absorbs it). BadRequest/Forbidden alone is the proven-too-narrow set (cf. `edfba072`). Do NOT "complete" catches that deliberately let transients propagate to a supervised fire-and-forget callback (`_edit_message` — `handlers.md` §18): that narrowness is their contract.
 ## 6. Best practices
 - **Fail fast** — validate inputs at the top of the function, before any logic.
 - **`raise X from e`** — always chain exceptions to preserve traceback. Inside `except`: `from e` (preserve), `from None` (hide), or bare `raise` (re-raise). Never `raise NewError("msg")` without `from`.
