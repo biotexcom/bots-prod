@@ -212,7 +212,7 @@ remains in the CLI (the only deliberate kill is the Cancel-button
 A confirm card / banner / ❓ screen outlives its flow on `/start` mid-dialog,
 FSM Redis TTL (7 d), or a restart. The three buttons used to die three ways:
 `✏️` stripped the keyboard then silently returned; `◀`/`✅` matched NO handler
-(every live CANCEL/CONFIRM is state-filtered — handlers.md §34 pattern; BOTH
+(every live CANCEL/CONFIRM is state-filtered — handlers-potential.md §34 pattern; BOTH
 steps drift-locked by `test_cancel_handlers_have_state_filter.py`).
 
 ONE behaviour now, two touch points:

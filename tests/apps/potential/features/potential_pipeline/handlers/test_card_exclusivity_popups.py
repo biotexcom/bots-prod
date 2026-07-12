@@ -244,7 +244,7 @@ async def test_card_fetcher_called_exactly_once_per_action(
     session: RedisPotentialSession,
     fsm: FSMContext,
 ) -> None:
-    """handlers.md §35 invariant: ONE fetch_card per click."""
+    """handlers-potential.md §32 invariant: ONE fetch_card per click."""
     fake_bot = AsyncMock()
     ca = AsyncMock()
     ca.text = None

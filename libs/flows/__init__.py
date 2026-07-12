@@ -6,7 +6,7 @@ StatesGroup + entry_filter + text-getter functions specify the concrete
 flow instance.
 
 S4b: SAVE / CANCEL / day-select / PICK handlers are registered by the
-CONSUMER via @inject (see .claude/rules/handlers.md §37). CLI normalization
+CONSUMER via @inject (see .claude/rules/handlers-potential.md §37). CLI normalization
 is a normalizer-only flow that lives in `potential/flows/text_input_cli.py`.
 """
 

@@ -38,7 +38,7 @@ def _flow_files() -> list[pathlib.Path]:
         "*_picker.py",
         "*_submit.py",
         # 1c: the brain-dialog adapter matches none of the legacy suffixes;
-        # its CANCEL/CONFIRM handlers carry StateFilter (handlers.md §34).
+        # its CANCEL/CONFIRM handlers carry StateFilter (handlers-potential.md §34).
         "producer_dialog.py",
     )
     seen: set[pathlib.Path] = set()

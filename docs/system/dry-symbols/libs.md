@@ -49,7 +49,7 @@
 ## confirm
 `confirm_label() -> str` · `libs/templates/flows.py:56`
 `confirm_question() -> str` · `libs/templates/flows.py:64`
-`confirm_turn(deps, tool_context, outcome_ok, on_success, log_extra) -> None` — ✅: state → committing FIRST (handlers.md §33), send one `CONFIRMED` · `libs/flows/brain_dialog.py:436`
+`confirm_turn(deps, tool_context, outcome_ok, on_success, log_extra) -> None` — ✅: state → committing FIRST (handlers-potential.md §33), send one `CONFIRMED` · `libs/flows/brain_dialog.py:436`
 
 ## create
 `create_ad_contact_on_conn(conn, name, age, source, assigned_to, has_uz_phone) -> int` · `libs/ad_intake/protocols.py:26`

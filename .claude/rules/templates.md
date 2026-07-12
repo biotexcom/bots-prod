@@ -20,7 +20,7 @@
 | `libs/templates/manager_access.py` | `ManagerAccessTemplates` | `ManagerAccessMiddleware` — `no_access`, `deactivated` |
 | `libs/templates/content_filter.py` | `ContentFilterTemplates` | `ContentFilterMiddleware` — `use_menu_buttons` (default_msg), `send_text` (per-state rule reply) |
 | `libs/templates/main_keyboard.py` | `build_tab_row`, `TabSwitch`, `tab_already_active_popup`, `*_LABELS` | inline-tab anchor row |
-| `libs/templates/flows.py` | `flow_prompt_text_input` | generic FALLBACK prompt; each flow normally supplies its own per-action text (see handlers.md §39) |
+| `libs/templates/flows.py` | `flow_prompt_text_input` | generic FALLBACK prompt; each flow normally supplies its own per-action text (see handlers-potential.md §39) |
 
 All bilingual via `libs.core.i18n._t(ru, uz)`. Features import from `libs.templates.<file>`; per-feature duplicates are FORBIDDEN. Default fallback for `ContentFilterMiddleware` is `use_menu_buttons` (softer UX).
 13. **`«short»` + `<blockquote expandable>` accordion.** Track-state lines (track-A / track-B / sub-treatment / sub-other / mode banners) embed `«{short_ru/uz}»` from the latest LLM event's `short_*` field. After every line with non-empty `full_ru/full_uz`, append `<blockquote expandable>{full_*}</blockquote>` with HTML-escape at the embedding boundary. `parse_mode="HTML"` is mandatory on every render that emits the accordion. Helper `format_full_text_block(full_ru, full_uz)` does cross-lang fallback + escape.

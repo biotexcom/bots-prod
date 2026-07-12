@@ -12,7 +12,7 @@ fetches FSM via a different name like `fsm_data`).
 Adding a new dispatcher (e.g. hypothetical `track_d/dispatcher.py`)
 requires adding it to the `_SCOPE` tuple here — auto-discovery would
 mask the maintenance signal. PR review enforces this. See
-`.claude/rules/handlers.md §38` for the full rule.
+`.claude/rules/handlers-potential.md §35` for the full rule.
 
 S14 Phase 6: `history.py` removed from _SCOPE — the per-card История
 feature was deleted (handler + sub-card + service + provider). FSM-read

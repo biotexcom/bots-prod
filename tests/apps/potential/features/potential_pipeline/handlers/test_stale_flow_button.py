@@ -1,6 +1,6 @@
 """Stale `fls:` catch-all — strip + session-expired notice (design §2.1).
 
-Direct handler invocation (handlers.md §28 pattern) — the include-order
+Direct handler invocation (handlers-obzvon.md §28 pattern) — the include-order
 drift-lock lives at the bottom of this same file.
 """
 

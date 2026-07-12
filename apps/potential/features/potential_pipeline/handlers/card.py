@@ -444,7 +444,7 @@ async def handle_transfer_screen(
     card_fetcher: CardFetcher,
     manager_repo: ManagerRoleReader,
 ) -> None:
-    # Extracted from the router closure (handlers.md §28) so the AGE_STOP
+    # Extracted from the router closure (handlers-obzvon.md §28) so the AGE_STOP
     # behavioural sweep covers TRANSFER too (fix-4 §4.6). Body unchanged.
     from apps.potential.features.potential_pipeline.handlers.transfer_flow import (
         show_transfer_screen,

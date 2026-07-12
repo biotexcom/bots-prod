@@ -113,7 +113,7 @@ async def test_doctor_reschedule_full_chain(  # type: ignore[no-untyped-def]
     await _drive_to_calendar(e2e_bot, cid)
 
     # Stage 1 (confirm) must have written ZERO events — partial-flow safety
-    # (handlers.md §37): abandoning here must leave no orphan ACTION_EXTENDED.
+    # (handlers-potential.md §37): abandoning here must leave no orphan ACTION_EXTENDED.
     events = await repo.get_for_contact(cid)
     assert not [e for e in events if e.event_type == EventType.ACTION_EXTENDED]
 

@@ -4,7 +4,7 @@ Tests cover:
 1. Entry renders calendar + sets FSM state.
 2. Day-select calls record_donor_verdict(verdict='ok', donor_expected_at) +
    re-renders main card.
-3. Cancel re-renders sub_donor_verdict (preserves FSM data per handlers.md §33).
+3. Cancel re-renders sub_donor_verdict (preserves FSM data per handlers-potential.md §33).
 """
 
 from __future__ import annotations

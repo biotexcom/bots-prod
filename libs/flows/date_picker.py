@@ -1,7 +1,7 @@
 """DatePickerFlow -- calendar entry via StyledCalendar.
 
 One FSM state `waiting_date`. CONSUMER registers the day-select AND cancel
-handlers via @inject on the parent router (see .claude/rules/handlers.md §37).
+handlers via @inject on the parent router (see .claude/rules/handlers-potential.md §37).
 
 Calendar handler split rule (CRITICAL): `CalendarCallback.filter()`
 matches BOTH month-nav AND day-select events. `StyledCalendar.process_selection`

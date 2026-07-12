@@ -441,7 +441,7 @@ async def confirm_turn(
     on_success: Callable[[], Awaitable[None]],  # adapter: collapse (seam 5) + toast
     log_extra: dict[str, Any],
 ) -> None:
-    """✅: state → committing FIRST (handlers.md §33), send one `CONFIRMED`
+    """✅: state → committing FIRST (handlers-potential.md §33), send one `CONFIRMED`
     turn, then verify the DB outcome; absent → logger.error + banner + back to
     in_dialog. On a transport error `outcome_ok()` still runs FIRST — a tool
     may have committed before the stream died (design §4.1: no false banner

@@ -2,7 +2,7 @@
 
 Trainee picks the date the 2nd doctor should respond by. SAVE writes
 analysis_donor_result(verdict='ok', donor_expected_at). No LLM, no text input.
-CANCEL re-renders sub_donor_verdict (preserves FSM data per handlers.md §33).
+CANCEL re-renders sub_donor_verdict (preserves FSM data per handlers-potential.md §33).
 
 Follows the analyses_picker.py pattern: manual FSM entry via
 `enter_donor_verdict_picker`, calendar router via `create_date_picker_router`,

@@ -471,7 +471,7 @@ async def handle_confirm_callback(
     data = await state.get_data()
     entity_id = int(data.get("contact_id", 0))
     if not entity_id:
-        # FSM data wiped mid-flow (handlers.md §35) — without this guard the
+        # FSM data wiped mid-flow (handlers-potential.md §35) — without this guard the
         # save would crash later on the contacts FK, deep inside the consumer.
         # ONE loud, attributable event + a reply (logging.md §5: the manager
         # pressed a button — silence here would be a dead screen). The card's
