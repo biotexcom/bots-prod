@@ -27,6 +27,7 @@ _VALUE_TYPE_BASES = frozenset(
     }
 )
 _EXCLUDED_BASES = frozenset({"StatesGroup", "CallbackData"})
+_EXCLUDED_METHOD_DECORATORS = frozenset({"field_validator", "model_validator"})
 
 
 class SymbolKind(StrEnum):
@@ -66,8 +67,30 @@ def _package_of(file: str) -> str:
     return file.split("/")[1]
 
 
+def has_scan_roots(repo_root: Path) -> bool:
+    """True when at least one symbol scan root exists under repo_root."""
+    return any((repo_root / top).is_dir() for top in _SCAN_ROOTS)
+
+
 def _base_tails(cls: griffe.Class) -> frozenset[str]:
     return frozenset(str(base).split(".")[-1] for base in cls.bases)
+
+
+def _decorator_tails(fn: griffe.Function) -> frozenset[str]:
+    """Final dotted segment of each decorator's callable path (alias-proof).
+
+    `@field_validator("x")`, `@pydantic.field_validator("x")` and an aliased
+    import all end in the same segment; when griffe cannot resolve the path
+    (exotic alias), fall back to the raw expression's tail — never raise.
+    """
+    tails: set[str] = set()
+    for dec in fn.decorators:
+        try:
+            path = dec.callable_path
+        except griffe.NameResolutionError:
+            path = str(dec.value).split("(")[0]
+        tails.add(path.split(".")[-1])
+    return frozenset(tails)
 
 
 def _first_doc_line(member: griffe.Object) -> str | None:
@@ -131,12 +154,12 @@ def _collect_class(cls: griffe.Class, file: str, out: list[Symbol]) -> None:
             value=None,
         )
     )
-    if kind is not SymbolKind.SERVICE_CLASS:
-        return
     for member in cls.members.values():
         if isinstance(member, griffe.Alias) or member.name.startswith("_"):
             continue
         if isinstance(member, griffe.Function):
+            if _decorator_tails(member) & _EXCLUDED_METHOD_DECORATORS:
+                continue
             out.append(
                 Symbol(
                     package=_package_of(file),
@@ -174,6 +197,10 @@ def _collect_member(member: griffe.Object, file: str, out: list[Symbol]) -> None
         )
         return
     if isinstance(member, griffe.Attribute) and member.name.isupper():
+        value = str(member.value) if member.value is not None else None
+        signature = (
+            f"{member.name} = {member.value}" if value is not None else member.name
+        )
         out.append(
             Symbol(
                 package=_package_of(file),
@@ -182,9 +209,9 @@ def _collect_member(member: griffe.Object, file: str, out: list[Symbol]) -> None
                 kind=SymbolKind.CONST,
                 file=file,
                 line=member.lineno or 0,
-                signature=f"{member.name} = {member.value}",
+                signature=signature,
                 docstring_first_line=_first_doc_line(member),
-                value=str(member.value),
+                value=value,
             )
         )
 
@@ -205,7 +232,7 @@ def _walk_module(mod: griffe.Module, repo_root: Path, out: list[Symbol]) -> None
 
 def collect_symbols(repo_root: Path) -> tuple[Symbol, ...]:
     """All in-scope public symbols under apps/ + libs/, sorted by ``symbol_id``."""
-    if not any((repo_root / top).is_dir() for top in _SCAN_ROOTS):
+    if not has_scan_roots(repo_root):
         # A root with NEITHER scan dir is a broken walk (renamed roots, wrong
         # --root), never "an empty repo" — a [] here once let --shrink heal the
         # whole W4 baseline in one green run.

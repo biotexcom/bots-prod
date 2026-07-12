@@ -57,3 +57,20 @@ def test_check_red_on_missing_shard(tmp_path: Path) -> None:
     write_shards(tree, out)
     next(out.glob("*.md")).unlink()
     assert check_shards(tree, out) == 1
+
+
+def test_committed_shards_match_code() -> None:
+    _ROOT = Path(__file__).resolve().parents[3]
+    rc = check_shards(_ROOT, _ROOT / "docs/system/dry-symbols")
+    assert rc == 0, (
+        "committed shards drifted from code — regenerate AND commit them:\n"
+        "  uv run python -m tooling.dry.symbols.build_symbols"
+    )
+
+
+def test_render_shard_covers_every_kind(tmp_path: Path) -> None:
+    symbols = collect_symbols(make_tree(tmp_path))
+    text = render_shard("demo", [s for s in symbols if s.package == "demo"], sha="x")
+    assert "render_prompt" in text  # METHOD of a dataclass — the №1 class
+    for section in ("## types", "## errors", "## services", "## constants"):
+        assert section in text

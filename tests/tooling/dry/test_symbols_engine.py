@@ -56,6 +56,28 @@ def test_output_sorted_and_deterministic(tmp_path: Path) -> None:
     assert first == collect_symbols(tree)
 
 
+def test_dataclass_and_protocol_methods_are_indexed(tmp_path: Path) -> None:
+    ids = {symbol_id(s): s for s in collect_symbols(make_tree(tmp_path))}
+    tpl = ids["apps/demo/templates.py::DemoTemplates.render_prompt"]
+    assert tpl.kind is SymbolKind.METHOD
+    assert tpl.docstring_first_line == "Renders the demo prompt."
+    port = ids["apps/demo/templates.py::DemoPort.fetch_thing"]
+    assert port.kind is SymbolKind.METHOD
+
+
+def test_pydantic_validator_methods_are_excluded(tmp_path: Path) -> None:
+    ids = {symbol_id(s) for s in collect_symbols(make_tree(tmp_path))}
+    assert "apps/demo/templates.py::DemoRequest" in ids
+    assert "apps/demo/templates.py::DemoRequest.validate_name" not in ids
+
+
+def test_annotation_only_const_renders_without_value(tmp_path: Path) -> None:
+    ids = {symbol_id(s): s for s in collect_symbols(make_tree(tmp_path))}
+    const = ids["apps/demo/templates.py::ANNOTATION_ONLY"]
+    assert const.value is None
+    assert const.signature == "ANNOTATION_ONLY"
+
+
 # --- live-repo drift-lock: a griffe major bump reds HERE, never silently (grill #2)
 
 

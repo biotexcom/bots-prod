@@ -74,13 +74,23 @@ def render_shard(package: str, symbols: Sequence[Symbol], sha: str) -> str:
         if s.kind in (SymbolKind.FUNC, SymbolKind.METHOD):
             by_verb.setdefault(_verb(s), []).append(s)
     singletons = [group[0] for group in by_verb.values() if len(group) == 1]
+    row_count = 0
     for verb in sorted(v for v, group in by_verb.items() if len(group) >= 2):
-        lines += ["", f"## {verb}", *_sorted_rows(by_verb[verb])]
+        rows = _sorted_rows(by_verb[verb])
+        row_count += len(rows)
+        lines += ["", f"## {verb}", *rows]
     if singletons:
-        lines += ["", "## other verbs", *_sorted_rows(singletons)]
+        singleton_rows = _sorted_rows(singletons)
+        row_count += len(singleton_rows)
+        lines += ["", "## other verbs", *singleton_rows]
     for title, kind in _FIXED_SECTIONS:
-        lines += ["", f"## {title}"]
-        lines += _sorted_rows([s for s in symbols if s.kind is kind])
+        rows = _sorted_rows([s for s in symbols if s.kind is kind])
+        row_count += len(rows)
+        lines += ["", f"## {title}", *rows]
+    assert row_count == len(symbols), (
+        f"render_shard rendered {row_count} of {len(symbols)} symbols — "
+        "a SymbolKind member is missing from the section map"
+    )
     return "\n".join(lines) + "\n"
 
 

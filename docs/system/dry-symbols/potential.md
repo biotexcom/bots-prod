@@ -1,21 +1,164 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 46f8618d · symbols 506 · documented 139 · undocumented 367 -->
+<!-- generated: 2b8427c9 · symbols 935 · documented 146 · undocumented 789 -->
+
+## action
+`action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
+`action_word(icon) -> str` · `apps/potential/services/report/templates/detail.py:64`
 
 ## active
 `active_circle(due, today) -> str` — Circle for an ACTIVE stage sub-card: 🟡 upcoming / 🟠 overdue. · `apps/potential/features/potential_pipeline/render/track_line.py:42`
 `active_labs() -> list[LabRow]` · `apps/potential/repositories/lab_partners_reader.py:29`
 
+## analyses
+`analyses_appointment_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:135`
+`analyses_collected(contact_id, send_id, collected_on, deviations) -> None` · `apps/potential/adapters/lab_sink.py:116`
+
 ## append
 `append(contact_id, event_type, payload, created_by) -> int` · `apps/potential/repositories/candidate_events_repo.py:80`
+`append(contact_id, event_type, payload, created_by) -> int` · `apps/potential/repositories/protocols.py:23`
 `append_many(events) -> list[int]` — Atomic batch insert. · `apps/potential/repositories/candidate_events_repo.py:196`
+`append_many(events) -> list[int]` · `apps/potential/repositories/protocols.py:52`
 `append_on_conn(conn, contact_id, event_type, payload, created_by) -> int` — Append an event using a caller-supplied connection. · `apps/potential/repositories/candidate_events_repo.py:113`
+`append_on_conn(conn, contact_id, event_type, payload, created_by) -> int` · `apps/potential/repositories/protocols.py:37`
 
 ## apply
 `apply(contact_id, surname, given_name, patronymic, dob, passport_no, doc_type, mrz, telegram_file_id, file_row_id, created_by) -> tuple[int, bool | None]` — INSERT passport row; UPDATE contacts SET name=«Фамилия Имя · `apps/potential/services/passport_service.py:33`
 `apply_donor_ok_program(contact_id, telegram_id) -> None` — B5 persisted side: a 🥼🥼 approval keeps a pure 'donor' a 'donor'; · `apps/potential/services/analysis_service.py:594`
+`apply_donor_ok_program(contact_id, telegram_id) -> None` — B5: a 🥼🥼 approval keeps a pure 'donor', else writes · `apps/potential/services/protocols.py:322`
+
+## archive
+`archive_contact(contact_id, telegram_id, reason_code, criteria_matched, original_lang, normalized_by_llm, full_ru, full_uz) -> int` — Atomically persist the `[🗑 В архив]` finalization. Returns event id. · `apps/potential/services/archive_service.py:74`
+`archive_contact(contact_id, telegram_id, reason_code, criteria_matched, original_lang, normalized_by_llm, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:499`
+`archive_custom_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:325`
+
+## body
+`body() -> str` · `apps/potential/features/potential_pipeline/templates/track_d.py:12`
+`body() -> str` · `apps/potential/features/potential_pipeline/templates/track_d.py:35`
+`body(day_month) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:515`
+
+## btn
+`btn_analyses() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:41`
+`btn_analyses() -> str` · `apps/potential/features/potential_pipeline/templates/track_b_menu.py:10`
+`btn_archive() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:73`
+`btn_back() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:548`
+`btn_back() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:534`
+`btn_back() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:115`
+`btn_back() -> str` · `apps/potential/features/potential_pipeline/templates/doctor_1st_templates.py:20`
+`btn_back() -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:41`
+`btn_back() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:131`
+`btn_back() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:282`
+`btn_back() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:69`
+`btn_back() -> str` · `apps/potential/features/potential_pipeline/templates/track_b_menu.py:26`
+`btn_back() -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:63`
+`btn_back() -> str` · `apps/potential/features/potential_pipeline/templates/track_d.py:28`
+`btn_back() -> str` · `apps/potential/features/potential_pipeline/templates/track_d.py:51`
+`btn_back() -> str` · `apps/potential/features/potential_pipeline/templates/transfer.py:8`
+`btn_back_from_submenu() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:245`
+`btn_back_to_list() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:148`
+`btn_back_to_list() -> str` · `apps/potential/features/potential_pipeline/templates/callback_flow.py:109`
+`btn_back_to_list() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:77`
+`btn_cancel() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:189`
+`btn_cancel() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:685`
+`btn_cancel() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:694`
+`btn_cancel() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:100`
+`btn_cancel() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:486`
+`btn_cancel() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:416`
+`btn_cancel() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:332`
+`btn_cancel() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:262`
+`btn_cancel() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:46`
+`btn_cancel() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:256`
+`btn_cancel() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:188`
+`btn_cancel() -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:244`
+`btn_cancel() -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:176`
+`btn_cancel() -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:59`
+`btn_cancel_label() -> str` · `apps/potential/features/potential_pipeline/templates/callback_flow.py:33`
+`btn_cancel_picker() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:420`
+`btn_cancel_picker() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:266`
+`btn_cancel_step() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:104`
+`btn_cancel_step() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:113`
+`btn_cancel_step() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:73`
+`btn_cancel_step() -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:67`
+`btn_coke() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:85`
+`btn_coke() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:278`
+`btn_confirm_no() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:119`
+`btn_confirm_no() -> str` · `apps/potential/features/potential_pipeline/templates/callback_flow.py:65`
+`btn_confirm_yes() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:115`
+`btn_confirm_yes() -> str` · `apps/potential/features/potential_pipeline/templates/callback_flow.py:61`
+`btn_dif() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:61`
+`btn_doctor_1st() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:45`
+`btn_doctor_1st() -> str` · `apps/potential/features/potential_pipeline/templates/track_b_menu.py:14`
+`btn_doctor_2nd() -> str` · `apps/potential/features/potential_pipeline/templates/track_b_menu.py:22`
+`btn_done() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:92`
+`btn_done() -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:51`
+`btn_donor_2nd() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:89`
+`btn_donor_ok() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:522`
+`btn_donor_rejected() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:526`
+`btn_donor_reschedule() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:530`
+`btn_edit() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:185`
+`btn_edit() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:482`
+`btn_edit() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:412`
+`btn_edit() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:328`
+`btn_edit() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:258`
+`btn_edit() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:133`
+`btn_edit() -> str` · `apps/potential/features/potential_pipeline/templates/callback_flow.py:82`
+`btn_edit() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:65`
+`btn_edit() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:252`
+`btn_edit() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:184`
+`btn_edit() -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:240`
+`btn_edit() -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:172`
+`btn_extend() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:109`
+`btn_filter() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:188`
+`btn_final() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:57`
+`btn_finish() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:101`
+`btn_first() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:168`
+`btn_flown() -> str` · `apps/potential/features/potential_pipeline/templates/track_d.py:39`
+`btn_injected() -> str` · `apps/potential/features/potential_pipeline/templates/track_d.py:16`
+`btn_last() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:180`
+`btn_next() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:176`
+`btn_not_flown() -> str` · `apps/potential/features/potential_pipeline/templates/track_d.py:43`
+`btn_ok() -> str` · `apps/potential/features/potential_pipeline/templates/doctor_1st_templates.py:12`
+`btn_other() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:53`
+`btn_page_counter(page, total_pages) -> str` · `apps/potential/features/potential_pipeline/templates/list.py:184`
+`btn_period() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:37`
+`btn_period() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:274`
+`btn_period_menu() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:270`
+`btn_period_started() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:54`
+`btn_prev() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:172`
+`btn_prolong() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:96`
+`btn_refresh() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:192`
+`btn_refusal() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:65`
+`btn_rejected() -> str` · `apps/potential/features/potential_pipeline/templates/doctor_1st_templates.py:24`
+`btn_reschedule() -> str` · `apps/potential/features/potential_pipeline/templates/doctor_1st_templates.py:28`
+`btn_reschedule() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:61`
+`btn_reschedule() -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:55`
+`btn_reschedule() -> str` · `apps/potential/features/potential_pipeline/templates/track_d.py:24`
+`btn_reschedule() -> str` · `apps/potential/features/potential_pipeline/templates/track_d.py:47`
+`btn_reset() -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:37`
+`btn_return_to_queue() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:69`
+`btn_save() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:181`
+`btn_save() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:478`
+`btn_save() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:408`
+`btn_save() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:324`
+`btn_save() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:254`
+`btn_save() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:129`
+`btn_save() -> str` · `apps/potential/features/potential_pipeline/templates/callback_flow.py:78`
+`btn_save() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:248`
+`btn_save() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:180`
+`btn_save() -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:236`
+`btn_save() -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:168`
+`btn_search() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:219`
+`btn_search_active(query) -> str` · `apps/potential/features/potential_pipeline/templates/list.py:223`
+`btn_search_reset() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:249`
+`btn_skipped() -> str` · `apps/potential/features/potential_pipeline/templates/track_d.py:20`
+`btn_stop() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:105`
+`btn_transfer() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:81`
+`btn_treatment() -> str` · `apps/potential/features/potential_pipeline/templates/doctor_1st_templates.py:16`
+`btn_treatment() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:49`
+`btn_treatment() -> str` · `apps/potential/features/potential_pipeline/templates/track_b_menu.py:18`
 
 ## build
+`build_advisor_context(contact_id, telegram_id) -> str` · `apps/potential/services/protocols.py:610`
 `build_advisor_context(contact_id, telegram_id, scope) -> str` · `apps/potential/services/advisor_context.py:413`
 `build_all_track_lines(card, today) -> list[TrackLine]` — S32 Bug 1 fix: build ALL track lines from ALL tracks. · `apps/potential/features/potential_pipeline/render/track_line.py:52`
 `build_analyses_active_line(a, today, circle) -> TrackLine | None` · `apps/potential/features/potential_pipeline/render/track_b_stage_view.py:49`
@@ -86,8 +229,18 @@
 
 ## cancel
 `cancel_other(contact_id, telegram_id, previous_event_id, original_lang, normalized_by_llm, cancel_date, full_ru, full_uz) -> int` · `apps/potential/services/other_service.py:125`
+`cancel_other(contact_id, telegram_id, previous_event_id, original_lang, normalized_by_llm, cancel_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:426`
 `cancel_treatment_not_treated(contact_id, telegram_id, previous_event_id, cancel_date, original_lang, normalized_by_llm, full_ru, full_uz) -> int` · `apps/potential/services/analysis_service.py:289`
+`cancel_treatment_not_treated(contact_id, telegram_id, previous_event_id, cancel_date, original_lang, normalized_by_llm, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:272`
 `cancel_waiting_period(contact_id, telegram_id, previous_event_id, original_lang, normalized_by_llm, cancel_date, full_ru, full_uz) -> int` · `apps/potential/services/period_service.py:144`
+`cancel_waiting_period(contact_id, telegram_id, previous_event_id, original_lang, normalized_by_llm, cancel_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:115`
+
+## coke
+`coke_extend_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:83`
+`coke_finish_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:79`
+`coke_start_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:75`
+`coke_stop_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:99`
+`coke_stop_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:92`
 
 ## compact
 `compact_counts(start, end) -> dict[str, ManagerCounts]` — Ready per-manager stage counts for the assistant (~300 tokens): the · `apps/potential/services/pipeline_report_service.py:274`
@@ -95,15 +248,20 @@
 
 ## complete
 `complete_and_schedule(contact_id, completed_event_type, completed_payload, scheduled_event_type, scheduled_payload, created_by) -> tuple[int, int]` · `apps/potential/repositories/candidate_events_repo.py:227`
+`complete_and_schedule(contact_id, completed_event_type, completed_payload, scheduled_event_type, scheduled_payload, created_by) -> tuple[int, int]` · `apps/potential/repositories/protocols.py:57`
 `complete_other(contact_id, telegram_id, previous_event_id, completion_date) -> int` · `apps/potential/services/other_service.py:68`
+`complete_other(contact_id, telegram_id, previous_event_id, completion_date) -> int` · `apps/potential/services/protocols.py:400`
 `complete_period_waiting(contact_id, telegram_id, previous_waiting_event_id, period_date) -> int` · `apps/potential/services/period_service.py:64`
+`complete_period_waiting(contact_id, telegram_id, previous_waiting_event_id, period_date) -> int` · `apps/potential/services/protocols.py:78`
 `complete_treatment(contact_id, telegram_id, completion_date) -> int` · `apps/potential/services/analysis_service.py:68`
+`complete_treatment(contact_id, telegram_id, completion_date) -> int` · `apps/potential/services/protocols.py:189`
 
 ## compute
 `compute_analyses(events, now) -> AnalysesState` · `apps/potential/services/track_state/compute_analyses.py:87`
 `compute_card_mode(events, tracks, final, block) -> CardMode` — One source of truth for the mode dispatcher (main-card.md). · `apps/potential/services/track_state/card_mode.py:25`
 `compute_coke(events, now) -> CokeState` — Pure fold for coke sub-track only. · `apps/potential/services/track_state/period.py:141`
 `compute_counts(telegram_id) -> dict[FilterCategory, int]` · `apps/potential/services/filter_counts_service.py:56`
+`compute_counts(telegram_id) -> dict[FilterCategory, int]` · `apps/potential/services/protocols.py:56`
 `compute_doctor_1st(events, now) -> Doctor1stState` · `apps/potential/services/track_state/compute_doctor_1st.py:24`
 `compute_doctor_2nd(events, now) -> Doctor2ndState` · `apps/potential/services/track_state/compute_doctor_2nd.py:27`
 `compute_effective_program(contact, events) -> str | None` · `apps/potential/features/potential_pipeline/render/program_line.py:27`
@@ -125,9 +283,49 @@
 `compute_treatment(events, now) -> TreatmentState` · `apps/potential/services/track_state/compute_treatment.py:28`
 `compute_unseen_lab_msgs(events, section) -> int` — Count LAB_MESSAGE(direction="lab") rows newer than the latest · `apps/potential/services/track_state/fold.py:86`
 
+## confirm
+`confirm(original, normalized) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:142`
+`confirm(original, normalized) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:439`
+`confirm(original, normalized) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:285`
+`confirm(original, normalized) -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:216`
+`confirm(original, normalized) -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:148`
+`confirm(original, normalized) -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:195`
+`confirm_addition(original, normalized) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:359`
+`confirm_card(archived_iso, reason) -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:139`
+`confirm_card_text(reason, available_from_iso, returned_at_iso) -> str` · `apps/potential/features/potential_pipeline/templates/callback_flow.py:88`
+`confirm_description(original, normalized) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:208`
+`confirm_text(telegram_id, entity_id, lang, original, normalized) -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:105`
+
+## confirmation
+`confirmation_prompt() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:108`
+`confirmation_prompt() -> str` · `apps/potential/features/potential_pipeline/templates/callback_flow.py:54`
+
 ## count
 `count_active(telegram_id) -> int` — Total active pipeline contacts for trainee (no filter). · `apps/potential/repositories/contact_potential_repo.py:81`
+`count_active(telegram_id) -> int` · `apps/potential/repositories/protocols.py:115`
 `count_active_actions(card) -> int` — Count active actions among the 5 tracks (period, coke, analyses, DIF, flight). · `apps/potential/features/potential_pipeline/render/main_card.py:190`
+
+## dif
+`dif_entry_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:254`
+`dif_ok_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:258`
+`dif_reschedule_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:269`
+`dif_reschedule_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:262`
+`dif_skip_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:280`
+`dif_skip_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:273`
+
+## doctor
+`doctor_1st_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:144`
+`doctor_1st_reschedule_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:185`
+`doctor_1st_reschedule_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:178`
+`doctor_2nd_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:191`
+`doctor_2nd_reschedule_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:217`
+`doctor_2nd_reschedule_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:210`
+
+## donor
+`donor_age_exceeds(age, limit) -> str` · `apps/potential/mcp_producer_messages.py:168`
+`donor_verdict_ok_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:198`
+`donor_verdict_rejected_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:206`
+`donor_verdict_rejected_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:202`
 
 ## drain
 `drain_pending_archive_confirm_renders() -> None` · `apps/potential/features/potential_pipeline/render/archive_confirm.py:129`
@@ -147,13 +345,32 @@
 `drain_pending_sub_track_b_menu_renders() -> None` · `apps/potential/features/potential_pipeline/render/sub_track_b_menu.py:188`
 `drain_pending_sub_treatment_renders() -> None` · `apps/potential/features/potential_pipeline/render/sub_treatment.py:154`
 
+## empty
+`empty_placeholder() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:74`
+`empty_search_results() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:101`
+`empty_state_for(category) -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:82`
+`empty_state_for(category) -> str` · `apps/potential/features/potential_pipeline/templates/list.py:93`
+
+## exit
+`exit_archive() -> str` · `apps/potential/services/report/templates/detail.py:118`
+`exit_label(col) -> str` · `apps/potential/services/report/templates/summary.py:134`
+`exit_reassigned() -> str` · `apps/potential/services/report/templates/detail.py:126`
+`exit_to_calling() -> str` · `apps/potential/services/report/templates/detail.py:122`
+
 ## extend
 `extend(event_id) -> None` · `apps/potential/services/track_state/analysis.py:31`
 `extend_coke(contact_id, telegram_id, previous_event_id, new_start_date, full_ru, full_uz) -> int` · `apps/potential/services/period_service.py:237`
+`extend_coke(contact_id, telegram_id, previous_event_id, new_start_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:157`
 
 ## fetch
 `fetch_card(contact_id, telegram_id) -> PotentialCardData` · `apps/potential/services/card_service.py:40`
+`fetch_card(contact_id, telegram_id) -> PotentialCardData` · `apps/potential/services/protocols.py:40`
 `fetch_page(telegram_id, filter_, page, search_query, sub_filter, counts) -> ListPageData` · `apps/potential/services/list_service.py:118`
+`fetch_page(telegram_id, filter_, page, search_query, sub_filter, counts) -> ListPageData` · `apps/potential/services/protocols.py:18`
+
+## finish
+`finish_coke(contact_id, telegram_id, previous_event_id, end_date) -> int` · `apps/potential/services/period_service.py:180`
+`finish_coke(contact_id, telegram_id, previous_event_id, end_date) -> int` · `apps/potential/services/protocols.py:131`
 
 ## fire
 `fire_and_forget_archive_confirm_render(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/archive_confirm.py:114`
@@ -175,6 +392,11 @@
 `fire_and_forget_sub_track_b_menu_render(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_track_b_menu.py:168`
 `fire_and_forget_sub_treatment_render(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_treatment.py:134`
 
+## flight
+`flight_entry_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:286`
+`flight_reschedule_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:301`
+`flight_reschedule_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:294`
+
 ## fold
 `fold_card_states(events, now, block) -> FoldedStates` — Fold all track states: 4 common tracks + 4 per-stage Track B boxes. · `apps/potential/services/track_state/fold.py:145`
 `fold_report_contact(contact, events, now) -> CandidateRow` · `apps/potential/services/report/contact_fold.py:15`
@@ -193,17 +415,30 @@
 `get(telegram_id) -> bool | None` — Cached flag. None = no key yet (cold cache → caller treats as unlocked). · `apps/potential/repositories/redis_obzvon_lock.py:28`
 `get(telegram_id) -> list[CandidateRow] | None` · `apps/potential/services/list_cache.py:44`
 `get_active_ids(telegram_id) -> dict[int, str | None]` · `apps/potential/repositories/contact_potential_repo.py:96`
+`get_active_ids(telegram_id) -> dict[int, str | None]` · `apps/potential/repositories/protocols.py:126`
+`get_active_manager_names() -> list[str]` · `apps/potential/repositories/protocols.py:92`
 `get_active_manager_names() -> list[str]` — Pseudonyms of every active pipeline operator (manager/trainee) — the · `apps/potential/repositories/report_repo.py:87`
 `get_batch_for_contacts(contact_ids) -> dict[int, list[CandidateEvent]]` · `apps/potential/repositories/candidate_events_repo.py:278`
+`get_batch_for_contacts(contact_ids) -> dict[int, list[CandidateEvent]]` · `apps/potential/repositories/protocols.py:76`
 `get_counts_by_category(telegram_id) -> dict[FilterCategory, int]` — S1b: all zeros (S7 wires real predicates so callers are consistent). · `apps/potential/repositories/candidate_events_repo.py:300`
+`get_counts_by_category(telegram_id) -> dict[FilterCategory, int]` · `apps/potential/repositories/protocols.py:81`
 `get_filter_counts(telegram_id) -> dict[FilterCategory, int]` — S2 stub: zero per category. S7 implements with COUNT(*) FILTER. · `apps/potential/repositories/contact_potential_repo.py:74`
+`get_filter_counts(telegram_id) -> dict[FilterCategory, int]` · `apps/potential/repositories/protocols.py:110`
 `get_for_contact(contact_id) -> list[CandidateEvent]` · `apps/potential/repositories/candidate_events_repo.py:263`
+`get_for_contact(contact_id) -> list[CandidateEvent]` · `apps/potential/repositories/protocols.py:71`
 `get_handler_state(tid) -> tuple[int | None, PotentialUIState]` — Read main_msg_id + UI state in one Redis round-trip (S22d §19). · `apps/potential/repositories/redis_potential_session.py:87`
 `get_missing_anketa_fields(contact, has_phones) -> list[str]` — S32: return list of missing required fields (8-field validation). · `apps/potential/features/potential_pipeline/render/main_card.py:162`
 `get_page(telegram_id, filter_, offset, limit) -> list[ContactRow]` — One SQL, partial index `idx_contacts_pipeline_active` picks rows. · `apps/potential/repositories/contact_potential_repo.py:35`
+`get_page(telegram_id, filter_, offset, limit) -> list[ContactRow]` · `apps/potential/repositories/protocols.py:101`
 `get_program_type(contact_id) -> str | None` — Current persisted program_type (NULL until the first choice). · `apps/potential/repositories/contact_potential_repo.py:126`
+`get_program_type(contact_id) -> str | None` · `apps/potential/repositories/protocols.py:142`
+`get_report_contacts(window_start, window_end) -> list[ReportContactRow]` · `apps/potential/repositories/protocols.py:88`
 `get_report_contacts(window_start, window_end) -> list[ReportContactRow]` · `apps/potential/repositories/report_repo.py:35`
 `get_ui_state(tid) -> PotentialUIState` · `apps/potential/repositories/redis_potential_session.py:81`
+
+## global
+`global_stop_on_doctor_rejection(contact_id, telegram_id, rejection_date, full_ru, full_uz, doctor_event_id, card) -> list[int]` · `apps/potential/services/analysis_service.py:444`
+`global_stop_on_doctor_rejection(contact_id, telegram_id, rejection_date, full_ru, full_uz, doctor_event_id, card) -> list[int]` · `apps/potential/services/protocols.py:367`
 
 ## handle
 `handle_confirm_callback(cb, state, bot, process_manager) -> CliSaveContext | None` · `apps/potential/flows/text_input_cli.py:461`
@@ -212,10 +447,25 @@
 ## has
 `has(events, etype) -> bool` · `apps/potential/services/report/event_query.py:64`
 `has_candidates_in_pipeline(telegram_id) -> bool` — True if the trainee has any active (hot/warm) pipeline contacts. · `apps/potential/repositories/contact_potential_repo.py:20`
+`has_candidates_in_pipeline(telegram_id) -> bool` · `apps/potential/repositories/protocols.py:99`
+
+## header
+`header(description, end_iso) -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:28`
+`header(end_iso, description) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:48`
+`header(expected_iso) -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:26`
+`header(start_iso) -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:87`
+`header(total, filter_label, matched) -> str` — Phase S11 header. Without filter: '📋 Потенциальные (N)' (legacy). · `apps/potential/features/potential_pipeline/templates/list.py:34`
+`header_date_phrase(today) -> str` · `apps/potential/features/potential_pipeline/render/weekday.py:37`
+`header_today(header_date, shown, total) -> str` · `apps/potential/features/potential_pipeline/templates/list.py:61`
+`header_with_extension(description, end_iso, count_word) -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:35`
+`header_with_extension(end_iso, description, count_word) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:55`
+`header_with_extension(expected_iso, count_word) -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:33`
+`header_with_filter(header_date, shown, total) -> str` · `apps/potential/features/potential_pipeline/templates/list.py:65`
 
 ## invalidate
 `invalidate(telegram_id) -> None` · `apps/potential/services/list_cache.py:56`
 `invalidate(telegram_id) -> None` — Drop this trainee's cached rows — forces a fresh fold + `now` refresh. · `apps/potential/services/list_service.py:110`
+`invalidate(telegram_id) -> None` — Drop this trainee's cached folded rows (force a fresh fold). · `apps/potential/services/protocols.py:29`
 
 ## is
 `is_a_active(period, coke) -> bool` · `apps/potential/services/track_state/priority.py:11`
@@ -231,21 +481,80 @@
 `lab_came(contact_id, send_id, came_on) -> None` · `apps/potential/adapters/lab_sink.py:98`
 `lab_message(contact_id, send_id, text_uz, text_ru, file_ids, reply_to_message_id, created_by) -> None` · `apps/potential/adapters/lab_sink.py:155`
 `lab_no_show(contact_id, send_id, on_date) -> None` · `apps/potential/adapters/lab_sink.py:106`
+`lab_no_show_fact() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:600`
+`lab_not_loaded(lab_id) -> str` · `apps/potential/mcp_producer_messages.py:58`
+`lab_unknown(lab_id) -> str` · `apps/potential/mcp_producer_messages.py:54`
+
+## label
+`label_age() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:34`
+`label_cesarean() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:38`
+`label_custom_reason() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:30`
+`label_custom_reason() -> str` · `apps/potential/features/potential_pipeline/templates/callback_flow.py:29`
+`label_no_children() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:42`
+`label_ready_reason() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:26`
+`label_ready_reason() -> str` · `apps/potential/features/potential_pipeline/templates/callback_flow.py:25`
 
 ## latest
 `latest_donor_verdict(events) -> str | None` · `apps/potential/services/track_state/effective_program.py:20`
 `latest_for_contact(contact_id) -> PassportRecord | None` · `apps/potential/repositories/passport_repo.py:126`
 
+## llm
+`llm_failed(original) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:159`
+`llm_failed(original) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:456`
+`llm_failed(original) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:376`
+`llm_failed(original) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:302`
+`llm_failed(original) -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:233`
+`llm_failed(original) -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:165`
+`llm_failed(original) -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:221`
+`llm_failed_description(original) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:225`
+`llm_failed_text(telegram_id, entity_id, lang, original, normalized) -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:138`
+
+## manual
+`manual_description() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:240`
+`manual_prompt() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:174`
+`manual_prompt() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:471`
+`manual_prompt() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:391`
+`manual_prompt() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:317`
+`manual_prompt() -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:212`
+`manual_prompt_text(telegram_id, entity_id, lang) -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:130`
+
 ## mark
 `mark_dif_injected(contact_id, telegram_id, dif_date, previous_coke_event_id) -> int` · `apps/potential/services/dif_service.py:159`
+`mark_dif_injected(contact_id, telegram_id, dif_date, previous_coke_event_id) -> int` · `apps/potential/services/protocols.py:518`
 `mark_dif_skipped(contact_id, telegram_id, original_lang, normalized_by_llm, skip_date, full_ru, full_uz) -> int` · `apps/potential/services/dif_service.py:37`
+`mark_dif_skipped(contact_id, telegram_id, original_lang, normalized_by_llm, skip_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:530`
 `mark_flown(contact_id, telegram_id, flight_date) -> int` · `apps/potential/services/dif_service.py:209`
+`mark_flown(contact_id, telegram_id, flight_date) -> int` · `apps/potential/services/protocols.py:558`
 `mark_joined_program(contact_id, telegram_id, previous_coke_event_id, previous_analysis_event_id, joined_date) -> int` — Atomically persist the `[✅ Попала в программу]` finalization. · `apps/potential/services/finale_service.py:77`
+`mark_joined_program(contact_id, telegram_id, previous_coke_event_id, previous_analysis_event_id, joined_date) -> int` · `apps/potential/services/protocols.py:452`
 `mark_not_flown(contact_id, telegram_id, original_lang, normalized_by_llm, not_flown_date, full_ru, full_uz) -> int` · `apps/potential/services/dif_service.py:98`
+`mark_not_flown(contact_id, telegram_id, original_lang, normalized_by_llm, not_flown_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:569`
 
 ## matches
 `matches_filter(category, row) -> bool` · `apps/potential/services/track_state/filter_predicates.py:30`
 `matches_sub_filter(sub, row) -> bool` · `apps/potential/services/track_state/filter_predicates.py:72`
+
+## no
+`no_candidates_yet() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:89`
+`no_deviations() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:608`
+`no_managers() -> str` · `apps/potential/features/potential_pipeline/templates/transfer.py:16`
+
+## not
+`not_flown_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:312`
+`not_flown_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:305`
+
+## other
+`other_cancel_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:55`
+`other_cancel_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:48`
+`other_complete_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:44`
+`other_describe_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:36`
+`other_reschedule_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:66`
+`other_reschedule_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:59`
+`other_until_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:40`
+
+## outcome
+`outcome(contact_id, snap) -> ConfirmOutcome` — The event arms, cheapest-first: a new SENT_TO_LAB / link / · `apps/potential/services/producer_outcome.py:60`
+`outcome_mismatch_banner() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:566`
 
 ## parse
 `parse_date(value) -> date | None` · `apps/potential/services/report/event_query.py:104`
@@ -253,11 +562,121 @@
 `parse_iso_date(raw) -> date` — Tolerant parser for payload date strings. · `apps/potential/services/track_state/analysis.py:44`
 `parse_sub_filter_or_default(raw) -> SubFilterKind | None` · `apps/potential/services/track_state/filter_migration.py:54`
 
+## pending
+`pending_identity_full(other_contact_id) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:631`
+`pending_identity_line() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:624`
+
+## period
+`period_cancel_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:118`
+`period_cancel_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:114`
+`period_reschedule_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:129`
+`period_reschedule_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:122`
+`period_started_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:110`
+`period_waiting_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:103`
+
+## picker
+`picker_title() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:678`
+`picker_title() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:94`
+`picker_title() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:40`
+`picker_title_end_date(description_preview) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:247`
+`picker_title_extend_with_preview(preview) -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:117`
+`picker_title_new_end(preview) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:398`
+`picker_title_prolong_end_date(description_preview) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:77`
+`picker_title_reschedule() -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:71`
+`picker_title_reschedule_with_preview(preview) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:108`
+`picker_title_reschedule_with_preview(preview) -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:77`
+`picker_title_reschedule_with_preview(preview) -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:78`
+`picker_title_retake() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:70`
+`picker_title_stop_with_preview(preview) -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:260`
+
+## popup
+`popup_active_tracks_block_action() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:132`
+`popup_age_normal() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:85`
+`popup_age_stop(age) -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:153`
+`popup_already_archived() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:154`
+`popup_already_first_page() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:196`
+`popup_already_last_page() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:200`
+`popup_archive_failed() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:161`
+`popup_archived() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:205`
+`popup_blocked_by_rejected() -> str` · `apps/potential/features/potential_pipeline/templates/callback_flow.py:115`
+`popup_cesarean_low() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:89`
+`popup_close_actions_for_other() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:146`
+`popup_close_other_first() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:139`
+`popup_contact_not_found() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:94`
+`popup_dif_blocked_donor() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:162`
+`popup_dif_blocked_surrogate_donor() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:170`
+`popup_doctor_rejected() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:178`
+`popup_donor_age_limit() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:652`
+`popup_donor_rejected_2nd() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:659`
+`popup_empty_in_category() -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:63`
+`popup_extend_limit() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:124`
+`popup_filter_reset() -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:70`
+`popup_flown() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:198`
+`popup_has_children() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:96`
+`popup_no_next_page() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:204`
+`popup_no_prev_page() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:208`
+`popup_no_ready_reason() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:78`
+`popup_no_ready_reason() -> str` · `apps/potential/features/potential_pipeline/templates/callback_flow.py:45`
+`popup_nothing_to_reset() -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:45`
+`popup_refreshed(time_str) -> str` · `apps/potential/features/potential_pipeline/templates/list.py:212`
+`popup_returned_to_queue() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:212`
+`popup_save_failed_retry() -> str` · `apps/potential/features/potential_pipeline/templates/callback_flow.py:122`
+`popup_save_failed_retry() -> str` — Shown when an infra error (`FinaleWriteError`) blocks the write. · `apps/potential/features/potential_pipeline/templates/main_card.py:124`
+`popup_search_nothing_to_reset() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:238`
+`popup_search_reset() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:227`
+`popup_search_too_long() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:231`
+`popup_session_expired() -> str` — FSM data evicted (Redis TTL / restart) while the trainee was mid-flow. · `apps/potential/features/potential_pipeline/templates/main_card.py:185`
+`popup_sub_already_active() -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:56`
+`popup_treatment_not_active() -> str` · `apps/potential/features/potential_pipeline/templates/track_b_menu.py:30`
+`popup_validation_required(missing) -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:101`
+
+## preconfirm
+`preconfirm_prompt() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:102`
+`preconfirm_prompt() -> str` · `apps/potential/features/potential_pipeline/templates/callback_flow.py:39`
+
+## program
+`program_label(col) -> str` · `apps/potential/services/report/templates/summary.py:139`
+`program_set(program) -> str` · `apps/potential/mcp_producer_messages.py:94`
+`program_token(program_type) -> str` · `apps/potential/services/report/templates/detail.py:24`
+
+## prolong
+`prolong_treatment(contact_id, telegram_id, previous_event_id, original_lang, normalized_by_llm, new_end_date, full_ru, full_uz) -> int` · `apps/potential/services/analysis_service.py:227`
+`prolong_treatment(contact_id, telegram_id, previous_event_id, original_lang, normalized_by_llm, new_end_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:242`
+
+## prompt
+`prompt() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:135`
+`prompt() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:432`
+`prompt() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:278`
+`prompt() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:209`
+`prompt() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:141`
+`prompt() -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:188`
+`prompt() -> str` · `apps/potential/features/potential_pipeline/templates/transfer.py:12`
+`prompt_addition(current_description) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:344`
+`prompt_description() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:201`
+`prompt_text(telegram_id, entity_id, lang) -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:93`
+`prompt_treatment_supplement() -> str` · `apps/potential/features/potential_pipeline/templates/doctor_1st_templates.py:32`
+
+## reason
+`reason_age_ru() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:52`
+`reason_age_uz() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:56`
+`reason_cesarean_ru() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:60`
+`reason_cesarean_uz() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:64`
+`reason_no_children_ru() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:68`
+`reason_no_children_uz() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:72`
+
+## reassign
+`reassign(contact_id, from_manager_id, to_manager_id) -> str` · `apps/potential/services/protocols.py:597`
+`reassign(contact_id, from_manager_id, to_manager_id) -> str` · `apps/potential/services/reassign_service.py:31`
+
 ## record
 `record_donor_verdict(contact_id, telegram_id, previous_event_id, verdict, donor_expected_at, original_lang, normalized_by_llm, full_ru, full_uz) -> int` · `apps/potential/services/analysis_service.py:323`
+`record_donor_verdict(contact_id, telegram_id, previous_event_id, verdict, donor_expected_at, original_lang, normalized_by_llm, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:291`
 `record_verdict_ok(contact_id, telegram_id, previous_event_id, verdict_date) -> int` · `apps/potential/services/analysis_service.py:93`
+`record_verdict_ok(contact_id, telegram_id, previous_event_id, verdict_date) -> int` · `apps/potential/services/protocols.py:205`
 `record_verdict_rejected(contact_id, telegram_id, previous_event_id, original_lang, normalized_by_llm, full_ru, full_uz) -> tuple[int, int]` · `apps/potential/services/analysis_service.py:175`
+`record_verdict_rejected(contact_id, telegram_id, previous_event_id, original_lang, normalized_by_llm, full_ru, full_uz) -> tuple[int, int]` · `apps/potential/services/protocols.py:227`
 `record_verdict_treatment(contact_id, telegram_id, previous_analysis_event_id, original_lang, normalized_by_llm, treatment_end_date, full_ru, full_uz) -> tuple[int, int]` · `apps/potential/services/analysis_service.py:121`
+`record_verdict_treatment(contact_id, telegram_id, previous_analysis_event_id, original_lang, normalized_by_llm, treatment_end_date, full_ru, full_uz) -> tuple[int, int]` · `apps/potential/services/protocols.py:214`
 
 ## register
 `register() -> None` · `apps/potential/mcp_producer_tools.py:1171`
@@ -290,80 +709,180 @@
 
 ## reschedule
 `reschedule_dif(contact_id, telegram_id, new_date, full_ru, full_uz) -> int` · `apps/potential/services/dif_service.py:70`
+`reschedule_dif(contact_id, telegram_id, new_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:545`
 `reschedule_doctor(contact_id, telegram_id, previous_event_id, new_scheduled_date, stage, full_ru, full_uz) -> int` · `apps/potential/services/analysis_service.py:411`
+`reschedule_doctor(contact_id, telegram_id, previous_event_id, new_scheduled_date, stage, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:174`
 `reschedule_flight(contact_id, telegram_id, new_date, full_ru, full_uz) -> int` · `apps/potential/services/dif_service.py:131`
+`reschedule_flight(contact_id, telegram_id, new_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:584`
 `reschedule_other(contact_id, telegram_id, previous_event_id, new_end_date, full_ru, full_uz) -> int` · `apps/potential/services/other_service.py:96`
+`reschedule_other(contact_id, telegram_id, previous_event_id, new_end_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:412`
+`reschedule_title() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:47`
 `reschedule_treatment(contact_id, telegram_id, previous_event_id, new_end_date, full_ru, full_uz) -> int` · `apps/potential/services/analysis_service.py:260`
+`reschedule_treatment(contact_id, telegram_id, previous_event_id, new_end_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:258`
 `reschedule_waiting(contact_id, telegram_id, previous_event_id, new_expected_date, full_ru, full_uz) -> int` · `apps/potential/services/period_service.py:115`
+`reschedule_waiting(contact_id, telegram_id, previous_event_id, new_expected_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:101`
+
+## rescheduled
+`rescheduled(new_send_id) -> str` · `apps/potential/mcp_producer_messages.py:114`
+`rescheduled_event_write_failed(new_send_id) -> str` · `apps/potential/mcp_producer_messages.py:118`
+
+## return
+`return_custom_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:318`
+`return_to_queue(contact_id, telegram_id, reason_code, original_lang, normalized_by_llm, previous_event_id, full_ru, full_uz) -> int` — Atomically persist the callback finalization. Returns event id. · `apps/potential/services/callback_service.py:77`
+`return_to_queue(contact_id, telegram_id, reason_code, original_lang, normalized_by_llm, previous_event_id, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:470`
 
 ## save
 `save_doctor_1st_appointment(contact_id, telegram_id, scheduled_date) -> int` · `apps/potential/services/analysis_service.py:363`
+`save_doctor_1st_appointment(contact_id, telegram_id, scheduled_date) -> int` · `apps/potential/services/protocols.py:337`
 `save_doctor_2nd_appointment(contact_id, telegram_id, scheduled_date) -> int` · `apps/potential/services/analysis_service.py:387`
+`save_doctor_2nd_appointment(contact_id, telegram_id, scheduled_date) -> int` · `apps/potential/services/protocols.py:350`
 `save_main_msg_id(tid, msg_id) -> None` — Write THE main message id into the trainee key shared by both tabs. · `apps/potential/repositories/redis_potential_session.py:101`
 `save_ui_state(tid, page, filter_key, opened_contact_id, search_query, sub_filter, current_screen) -> None` · `apps/potential/repositories/redis_potential_session.py:43`
 `save_waiting_other(contact_id, telegram_id, original_lang, normalized_by_llm, end_date, full_ru, full_uz) -> int` · `apps/potential/services/other_service.py:36`
+`save_waiting_other(contact_id, telegram_id, original_lang, normalized_by_llm, end_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:385`
 `save_waiting_period(contact_id, telegram_id, expected_date) -> int` · `apps/potential/services/period_service.py:40`
+`save_waiting_period(contact_id, telegram_id, expected_date) -> int` · `apps/potential/services/protocols.py:67`
+
+## sent
+`sent(send_id) -> str` · `apps/potential/mcp_producer_messages.py:65`
+`sent_event_not_found(send_id) -> str` · `apps/potential/mcp_producer_messages.py:106`
+`sent_event_write_failed(send_id) -> str` · `apps/potential/mcp_producer_messages.py:69`
 
 ## set
 `set(telegram_id, locked) -> None` · `apps/potential/repositories/redis_obzvon_lock.py:35`
 `set(telegram_id, rows) -> None` · `apps/potential/services/list_cache.py:51`
 `set_current_screen(tid, screen) -> None` · `apps/potential/repositories/redis_potential_session.py:120`
 `set_program_type(contact_id, program_type) -> bool` — Upsert — overwrites whenever the value differs (B7: latest choice · `apps/potential/repositories/contact_potential_repo.py:108`
+`set_program_type(contact_id, program_type) -> bool` · `apps/potential/repositories/protocols.py:136`
 `set_program_type(contact_id, telegram_id, program_type) -> bool` — Upsert program_type. Returns True if the column changed, False if · `apps/potential/services/analysis_service.py:568`
+`set_program_type(contact_id, telegram_id, program_type) -> bool` · `apps/potential/services/protocols.py:314`
+
+## source
+`source_col() -> str` · `apps/potential/services/report/templates/summary.py:113`
+`source_token(source, manually_added) -> str` · `apps/potential/services/report/templates/detail.py:36`
 
 ## start
 `start(event_id) -> None` · `apps/potential/services/track_state/analysis.py:28`
 `start_cli_normalization(msg, state, bot, process_manager, event_context, advisor, existing_text) -> None` · `apps/potential/flows/text_input_cli.py:145`
 `start_coke(contact_id, telegram_id, start_date) -> int` · `apps/potential/services/period_service.py:91`
+`start_coke(contact_id, telegram_id, start_date) -> int` · `apps/potential/services/protocols.py:90`
+
+## stop
+`stop_coke(contact_id, telegram_id, previous_event_id, stop_date, full_ru, full_uz) -> int` · `apps/potential/services/period_service.py:207`
+`stop_coke(contact_id, telegram_id, previous_event_id, stop_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:143`
+
+## subrow
+`subrow_came() -> str` · `apps/potential/services/report/templates/detail.py:109`
+`subrow_extension() -> str` · `apps/potential/services/report/templates/detail.py:105`
+`subrow_lab_message() -> str` · `apps/potential/services/report/templates/detail.py:114`
+`subrow_reschedule() -> str` · `apps/potential/services/report/templates/detail.py:101`
+
+## summary
+`summary_sheet_title() -> str` · `apps/potential/services/report/templates/summary.py:69`
+`summary_to_sheets(tables) -> list[SheetSpec]` — One sheet per summary table; the first is «📊 Сводка» (the headline · `apps/potential/services/report/summary_tables.py:133`
+
+## text
+`text_prompt() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:125`
+`text_prompt() -> str` · `apps/potential/features/potential_pipeline/templates/callback_flow.py:71`
 
 ## track
+`track_a_empty() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:13`
+`track_b_empty() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:20`
 `track_cleanup_msg_id(tid, msg_id) -> None` — Append a bot-sent message id to the /start batch-delete cleanup list. · `apps/potential/repositories/redis_potential_session.py:112`
 `track_days_to_event(row, track, today) -> int` — Days-to-event for one ACTIVE track (negative = overdue). · `apps/potential/services/track_state/sort_key.py:128`
+
+## treatment
+`treatment_cancel_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:245`
+`treatment_cancel_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:241`
+`treatment_describe_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:155`
+`treatment_done_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:223`
+`treatment_end_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:166`
+`treatment_prolong_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:237`
+`treatment_prolong_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:230`
+`treatment_supplement_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:159`
+
+## unknown
+`unknown_doc_type(doc_type) -> str` · `apps/potential/mcp_producer_messages.py:83`
+`unknown_program(program, programs) -> str` · `apps/potential/mcp_producer_messages.py:50`
+
+## verdict
+`verdict_ok_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:151`
+`verdict_rejected_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:174`
+`verdict_rejected_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:170`
 
 ## other verbs
 `accepts(previous_event_id) -> bool` · `apps/potential/services/track_state/analysis.py:34`
 `add_to_pipeline_on_conn(conn, contact_id, disposition, created_by) -> int` — Write `added_to_pipeline` inside the caller's transaction. · `apps/potential/repositories/candidate_events_repo.py:153`
-`analyses_collected(contact_id, send_id, collected_on, deviations) -> None` · `apps/potential/adapters/lab_sink.py:116`
-`archive_contact(contact_id, telegram_id, reason_code, criteria_matched, original_lang, normalized_by_llm, full_ru, full_uz) -> int` — Atomically persist the `[🗑 В архив]` finalization. Returns event id. · `apps/potential/services/archive_service.py:74`
+`auto_stop_reason(trigger) -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:198`
+`banner(rejection_date, reason_truncated) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:498`
+`calendar_title(description) -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:161`
 `cancelled(events, reason) -> bool` · `apps/potential/services/report/event_query.py:83`
+`category_label_for_header(category_value) -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:74`
+`column_headers() -> list[str]` · `apps/potential/services/report/templates/headers.py:20`
+`conv_col() -> str` · `apps/potential/services/report/templates/summary.py:101`
+`could_not_process() -> str` · `apps/potential/flows/normalizer_templates.py:10`
 `days_word(n) -> str` · `apps/potential/features/potential_pipeline/render/relative_date.py:8`
 `delete_cli_messages(bot, chat_id, cli_msg_ids) -> None` · `apps/potential/flows/text_input_cli.py:638`
+`delivered(message_id) -> str` · `apps/potential/mcp_producer_messages.py:139`
+`deviation_line(d) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:615`
 `disposition(events) -> str | None` · `apps/potential/services/report/event_query.py:97`
+`entered_col() -> str` · `apps/potential/services/report/templates/summary.py:93`
+`entry_token(disposition) -> str` · `apps/potential/services/report/templates/detail.py:46`
+`exits_sheet_title() -> str` · `apps/potential/services/report/templates/summary.py:77`
+`extension_count_suffix(n) -> str` — Plural-correct "(перенесено N раз)" suffix. · `apps/potential/features/potential_pipeline/templates/track_c.py:44`
+`failure_label(col) -> str` · `apps/potential/services/report/templates/summary.py:129`
+`failures_sheet_title() -> str` · `apps/potential/services/report/templates/summary.py:73`
 `find_last_negative_event(events) -> CandidateEvent | None` — Find the LATEST negative event, with CONTACT_REJECTED priority. · `apps/potential/services/history_suggestion.py:168`
-`finish_coke(contact_id, telegram_id, previous_event_id, end_date) -> int` · `apps/potential/services/period_service.py:180`
-`global_stop_on_doctor_rejection(contact_id, telegram_id, rejection_date, full_ru, full_uz, doctor_event_id, card) -> list[int]` · `apps/potential/services/analysis_service.py:444`
+`flew_col() -> str` · `apps/potential/services/report/templates/summary.py:109`
+`fly_ok_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:290`
+`funnel_label(col) -> str` · `apps/potential/services/report/templates/summary.py:124`
 `group_for_track(row, track_letter) -> PriorityGroup` · `apps/potential/services/track_state/priority.py:43`
-`header_date_phrase(today) -> str` · `apps/potential/features/potential_pipeline/render/weekday.py:37`
+`icon_label(category) -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:33`
+`idle_label() -> str` · `apps/potential/services/report/templates/summary.py:117`
 `in_window(events, window) -> list[CandidateEvent]` · `apps/potential/services/report/event_query.py:68`
 `insert(contact_id, surname, given_name, patronymic, dob, passport_no, doc_type, mrz, telegram_file_id, file_row_id, created_by, conn) -> int` — INSERT one passport row; `conn` lets PassportApplyService run this · `apps/potential/repositories/passport_repo.py:71`
+`left_col() -> str` · `apps/potential/services/report/templates/summary.py:97`
+`line_anketa_age_unconfirmed(age) -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:28`
 `list_visible_tracks(row) -> list[str]` · `apps/potential/services/track_state/priority.py:25`
 `make_flow_screen_builder(track_context) -> Callable[[int, int, Any], Awaitable[str]]` · `apps/potential/features/potential_pipeline/render/flow_screen.py:211`
+`manager_col() -> str` · `apps/potential/services/report/templates/summary.py:89`
+`marked_seen(up_to) -> str` · `apps/potential/mcp_producer_messages.py:146`
 `max_id_for_contact(contact_id) -> int` — C7 outcome snapshot: 0 when the contact has no passports. · `apps/potential/repositories/passport_repo.py:138`
 `min_open_action_days(row, today) -> int` — Smallest days-to-event across all ACTIVE tracks (negative = overdue). · `apps/potential/services/track_state/gate_verdict.py:24`
 `neighbour_icon(row) -> str | None` · `apps/potential/features/potential_pipeline/render/keyboard_parts.py:43`
 `now_bucket(item, folded) -> FunnelColumn | NowBucket | None` — Classify a girl into EXACTLY ONE current-state bucket for the `now` · `apps/potential/services/report/girl_sort.py:92`
-`outcome(contact_id, snap) -> ConfirmOutcome` — The event arms, cheapest-first: a new SENT_TO_LAB / link / · `apps/potential/services/producer_outcome.py:60`
-`prolong_treatment(contact_id, telegram_id, previous_event_id, original_lang, normalized_by_llm, new_end_date, full_ru, full_uz) -> int` · `apps/potential/services/analysis_service.py:227`
-`reassign(contact_id, from_manager_id, to_manager_id) -> str` · `apps/potential/services/reassign_service.py:31`
+`passport_unavailable(passport_id) -> str` · `apps/potential/mcp_producer_messages.py:110`
+`programs_sheet_title() -> str` · `apps/potential/services/report/templates/summary.py:85`
 `recompute(telegram_id) -> bool` — Fold the roster, refresh the cache, return the new flag. · `apps/potential/services/obzvon_gate_service.py:79`
+`reentry_tag() -> str` · `apps/potential/services/report/templates/detail.py:58`
 `relative_date_phrase(days_offset) -> str` · `apps/potential/features/potential_pipeline/render/relative_date.py:14`
 `remove_contact_from_all_batches(redis, contact_id) -> int` — Strip `contact_id` from every trainee's persisted batch. · `apps/potential/services/batch_cleanup.py:42`
+`report_ready_caption(period_phrase) -> str` · `apps/potential/services/report/templates/caption.py:15`
 `reset() -> None` · `apps/potential/services/track_state/analysis.py:40`
 `resolve_date(payload) -> date | None` · `apps/potential/services/report/event_query.py:113`
-`return_to_queue(contact_id, telegram_id, reason_code, original_lang, normalized_by_llm, previous_event_id, full_ru, full_uz) -> int` — Atomically persist the callback finalization. Returns event id. · `apps/potential/services/callback_service.py:77`
+`row(index, name, view, state_lines, is_new, program_icon) -> str` · `apps/potential/features/potential_pipeline/templates/list.py:108`
 `rows_to_cells(rows) -> list[list[object]]` · `apps/potential/services/report/detailed_rows.py:770`
 `safe_fetch_card(fetcher, contact_id, telegram_id) -> PotentialCardData | None` — Returns None if the contact was deleted between clicks (graceful no-op). · `apps/potential/services/safe_fetch.py:16`
 `scheduled(events, kind) -> bool` · `apps/potential/services/report/event_query.py:73`
 `search(passport_no, dob, phones, exclude_contact_id) -> list[IdentityCandidate]` · `apps/potential/services/identity_search.py:149`
+`send_passport_stale(read_date) -> str` · `apps/potential/mcp_producer_messages.py:43`
 `show_stage2_calendar(bot, ctx, cancel_label, card_fetcher, lang, track_context, full_ru_override, full_uz_override, telegram_id, entity_id, send_new, title_text) -> Message | None` · `apps/potential/features/potential_pipeline/render/flow_screen.py:151`
 `sort_report_items(items, now, folded) -> list[_Item]` · `apps/potential/services/report/girl_sort.py:183`
+`sources_sheet_title() -> str` · `apps/potential/services/report/templates/summary.py:81`
 `status_circle(expected, today, prev_close) -> str` · `apps/potential/features/potential_pipeline/render/track_line.py:32`
-`stop_coke(contact_id, telegram_id, previous_event_id, stop_date, full_ru, full_uz) -> int` · `apps/potential/services/period_service.py:207`
 `strip_confirm_line(text) -> str` — Safety net: the normalizer prompt no longer appends a confirmation line, · `apps/potential/flows/text_input_cli.py:90`
-`summary_to_sheets(tables) -> list[SheetSpec]` — One sheet per summary table; the first is «📊 Сводка» (the headline · `apps/potential/services/report/summary_tables.py:133`
+`sub_icon(sub) -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:52`
+`success(name) -> str` · `apps/potential/features/potential_pipeline/templates/transfer.py:30`
+`surrogate_age_blocked(age) -> str` · `apps/potential/mcp_producer_messages.py:164`
 `take_snapshot(contact_id) -> OutcomeSnapshot` · `apps/potential/services/producer_outcome.py:52`
+`taking_analyses() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:587`
+`total_row() -> str` · `apps/potential/services/report/templates/summary.py:105`
+`transfer_failed() -> str` · `apps/potential/features/potential_pipeline/templates/transfer.py:23`
+`truncation_hint() -> str` — Shown when treatment description has been truncated for display. · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:119`
 `try_rerender_potential_card(telegram_id, contact_id, card_fetcher, session, bot, webapp_url) -> None` · `apps/potential/services/webapp_card_rerender.py:27`
 `unlink(tid) -> None` — Full cleanup for deactivation procedure (architecture §18). · `apps/potential/repositories/redis_potential_session.py:123`
+`unread_hint() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:557`
+`waiting_results(days) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:593`
 `weekday_short(d) -> str` · `apps/potential/features/potential_pipeline/render/weekday.py:32`
 
 ## types

@@ -58,6 +58,45 @@ class FlowSG(StatesGroup):
 class ThingError(Exception):
     """Raised when the thing breaks."""
 ''',
+    "apps/demo/templates.py": '''
+"""Templates module."""
+
+from dataclasses import dataclass
+from typing import Protocol
+
+from pydantic import BaseModel, field_validator as fv
+
+
+@dataclass(frozen=True, slots=True)
+class DemoTemplates:
+    """Demo template texts."""
+
+    @staticmethod
+    def render_prompt(name: str) -> str:
+        """Renders the demo prompt."""
+        return name
+
+
+class DemoPort(Protocol):
+    """Demo DI port."""
+
+    def fetch_thing(self, key: str) -> str: ...
+
+
+class DemoRequest(BaseModel):
+    """Demo request model."""
+
+    name: str
+
+    @fv("name", mode="before")
+    @classmethod
+    def validate_name(cls, v: str) -> str:
+        """Pydantic plumbing — must be excluded from the index."""
+        return v
+
+
+ANNOTATION_ONLY: int
+''',
 }
 
 
