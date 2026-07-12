@@ -35,7 +35,7 @@ All before-call errors keep 📞 EXCEPT `wrong_phone` (which trashes the contact
 
 ## Unitalk API surface
 
-`POST phones/directCall` — params `sip`, `number`, `meta`. `POST api/history/get` — used by the refresh button as a webhook fallback (see `system/refresh.md`). Webhook events `CALL_END` / `CALL_ANSWER` (`api/routes/unitalk.py`). Full API notes live in `call_bot/.claude/rules/unitalk-api.md`.
+`POST phones/directCall` — params `sip`, `number`, `meta`. `POST api/history/get` — used by the refresh button as a webhook fallback (see `system/refresh.md`). Webhook events `CALL_END` / `CALL_ANSWER` (`api/routes/unitalk.py`). Full API notes live in `.claude/rules/unitalk-api.md`.
 
 ## Files
 

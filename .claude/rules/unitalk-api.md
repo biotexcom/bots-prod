@@ -1,3 +1,9 @@
+---
+paths:
+  - "apps/call_bot/**"
+  - "tests/apps/call_bot/**"
+---
+
 # Unitalk API
 ## Endpoints
 ### POST `phones/directCall`

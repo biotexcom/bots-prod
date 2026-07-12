@@ -21,4 +21,4 @@ Contact is processed once `result` is in Redis (flows А and Е). The webhook pa
 
 ## Files
 
-`features/trainee/handlers/card.py` (`on_refresh`), `services/call_service.py` (`refresh`), `features/trainee/render_card.py` (`build_card_keyboard`), `features/trainee/templates/contact_card.py` (`btn_refresh`, `refresh_too_early`, `refresh_still_calling`, `refresh_api_error`), `services/protocols.py` (`CallHistoryReader`), `providers/unitalk.py`. Cross-link `system/calling.md`, `system/telephony.md`, `call_bot/.claude/rules/unitalk-api.md` (history API details).
+`features/trainee/handlers/card.py` (`on_refresh`), `services/call_service.py` (`refresh`), `features/trainee/render_card.py` (`build_card_keyboard`), `features/trainee/templates/contact_card.py` (`btn_refresh`, `refresh_too_early`, `refresh_still_calling`, `refresh_api_error`), `services/protocols.py` (`CallHistoryReader`), `providers/unitalk.py`. Cross-link `system/calling.md`, `system/telephony.md`, `.claude/rules/unitalk-api.md` (history API details).
