@@ -160,6 +160,27 @@ def test_check_reds_on_a_dead_hatch(
     assert "--prune" in out
 
 
+def test_shrink_heals_and_never_grows(tmp_path: Path) -> None:
+    from tooling.dry.symbols.check_new_symbols import main
+
+    body = (
+        'def healed(x: int) -> int:\n    """Now documented."""\n    return x\n\n\n'
+        "def legacy(x: int) -> int:\n    return x\n"
+    )
+    tree = _tree(tmp_path, body)
+    baseline = tmp_path / "b.json"
+    ids = [f"{_PKG}/svc.py::healed", f"{_PKG}/svc.py::legacy", "bogus/hand.py::x"]
+    baseline.write_text(
+        json.dumps(
+            {"schema": 1, "undocumented": ids, "meta": {"hatches_previous": 0}}
+        ),
+        encoding="utf-8",
+    )
+    assert main(["--shrink", "--root", str(tree), "--baseline", str(baseline)]) == 0
+    kept = json.loads(baseline.read_text(encoding="utf-8"))["undocumented"]
+    assert kept == [f"{_PKG}/svc.py::legacy"]
+
+
 def test_snapshot_refuses_overwrite(tmp_path: Path) -> None:
     from tooling.dry.symbols.check_new_symbols import main
 

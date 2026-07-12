@@ -1,5 +1,6 @@
 """Clusters: pairs→families composition, area filter, version pin (dry-3 row 5)."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -35,8 +36,12 @@ def test_area_filter_marks_membership() -> None:
     assert sorted(f.in_area for f in fams) == [False, True]
 
 
-def test_jscpd_version_reads_the_real_pin() -> None:  # single-pin drift-lock (§4.4)
-    assert jscpd_version(_ROOT / "tooling/dry/check.sh") == "5.0.12"
+def test_jscpd_version_pin_is_semver_shaped() -> None:
+    # single-pin drift-lock (§4.4): the VALUE lives ONLY in check.sh (№28) —
+    # this asserts shape, never the number, so a bump touches one file.
+    assert re.fullmatch(
+        r"\d+\.\d+\.\d+", jscpd_version(_ROOT / "tooling/dry/check.sh")
+    )
 
 
 def test_run_radar_unavailable_without_npx(

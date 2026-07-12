@@ -83,6 +83,29 @@ def test_committed_shards_match_code() -> None:
     )
 
 
+def test_check_red_on_extra_shard(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tree = make_tree(tmp_path)
+    out = tree / "docs/system/dry-symbols"
+    write_shards(tree, out)
+    (out / "ghostpkg.md").write_text("# ghost shard\n", encoding="utf-8")
+    assert check_shards(tree, out) == 1
+    assert "ghostpkg: extra shard (package gone)" in capsys.readouterr().out
+
+
+def test_regen_deletes_stale_shard(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tree = make_tree(tmp_path)
+    out = tree / "docs/system/dry-symbols"
+    write_shards(tree, out)
+    (out / "ghostpkg.md").write_text("# ghost shard\n", encoding="utf-8")
+    write_shards(tree, out)
+    assert not (out / "ghostpkg.md").exists()
+    assert "ghostpkg: shard removed (package gone)" in capsys.readouterr().out
+
+
 def test_render_shard_covers_every_kind(tmp_path: Path) -> None:
     symbols = collect_symbols(make_tree(tmp_path))
     text = render_shard("demo", [s for s in symbols if s.package == "demo"], sha="x")

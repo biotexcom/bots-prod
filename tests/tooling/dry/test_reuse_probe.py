@@ -8,6 +8,8 @@ import pytest
 from tooling.dry.probe.reuse_probe import main, rank
 from tooling.dry.probe.sources import Candidate, ProbeSource
 from tooling.dry.probe.sources import features as features_source
+from tooling.dry.probe.sources import live_code as live_code_source
+from tooling.dry.probe.sources import registry as registry_source
 from tooling.dry.probe.sources import symbols as symbols_source
 
 _GLOSSARY_WITH_MIME = """\
@@ -71,7 +73,44 @@ def test_gibberish_query_empty_and_exit_zero(
     rc = main(["zzzqqqxxx", "--root", str(_tree(tmp_path)), "--no-radar"])
     out = capsys.readouterr().out
     assert rc == 0
-    assert "nothing found" in out
+    # №27 pin: BOTH halves render their header and their own empty verdict
+    assert "== similar symbols ==" in out
+    assert "== similar FEATURES ==" in out
+    assert out.count("nothing found") >= 2
+
+
+_REGISTRY_ROW = (
+    "| `libs.demo.media` | `libs/demo/media.py` | Maps kinds | 3 | libs | libs |\n"
+)
+
+
+def test_registry_source_finds_and_counts(tmp_path: Path) -> None:
+    tree = _tree(tmp_path)
+    reg = tree / "docs/system/dry-registry.md"
+    reg.parent.mkdir(parents=True, exist_ok=True)
+    reg.write_text(
+        "| component | path | description | consumers | projects | level |\n"
+        "|---|---|---|---|---|---|\n" + _REGISTRY_ROW,
+        encoding="utf-8",
+    )
+    cands = registry_source.find(frozenset({"maps"}), tree)
+    assert [c.key for c in cands] == ["libs.demo.media"]
+    assert registry_source.consumers_by_module(tree) == {"libs.demo.media": 3}
+
+
+def test_registry_source_real_file_drift_lock() -> None:
+    _ROOT = Path(__file__).resolve().parents[3]
+    consumers = registry_source.consumers_by_module(_ROOT)
+    assert "libs.core.timezone" in consumers   # 119-row registry parses
+
+
+def test_live_code_caps_at_50_and_dedupes(tmp_path: Path) -> None:
+    tree = _tree(tmp_path)
+    blob = "\n".join(f"mime_line_{i} = {i}" for i in range(80)) + "\n"
+    (tree / "libs/demo/bulk.py").write_text(blob, encoding="utf-8")
+    cands = live_code_source.find(frozenset({"mime"}), tree)
+    assert len(cands) == 50
+    assert len({(c.file, c.line) for c in cands}) == 50
 
 
 def test_truncation_line_is_honest(

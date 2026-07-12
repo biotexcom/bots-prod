@@ -71,6 +71,20 @@ def test_pydantic_validator_methods_are_excluded(tmp_path: Path) -> None:
     assert "apps/demo/templates.py::DemoRequest.validate_name" not in ids
 
 
+def test_whitespace_only_docstring_is_none(tmp_path: Path) -> None:
+    # №27 pin: `"""   """` must not count as documentation.
+    f = tmp_path / "libs/demo/ws.py"
+    f.parent.mkdir(parents=True)
+    for init in ("libs/__init__.py", "libs/demo/__init__.py"):
+        (tmp_path / init).write_text("", encoding="utf-8")
+    f.write_text(
+        '"""Mod."""\n\n\ndef woolly(x: int) -> int:\n    """   """\n    return x\n',
+        encoding="utf-8",
+    )
+    ids = {symbol_id(s): s for s in collect_symbols(tmp_path)}
+    assert ids["libs/demo/ws.py::woolly"].docstring_first_line is None
+
+
 def test_annotation_only_const_renders_without_value(tmp_path: Path) -> None:
     ids = {symbol_id(s): s for s in collect_symbols(make_tree(tmp_path))}
     const = ids["apps/demo/templates.py::ANNOTATION_ONLY"]

@@ -1,6 +1,7 @@
 """check.sh structural drift-lock: CWD pin, canary grep, pinned jscpd (dry-1 T10)."""
 
 import os
+import re
 from pathlib import Path
 
 _SH = Path(__file__).resolve().parents[3] / "tooling/dry/check.sh"
@@ -12,7 +13,8 @@ def test_check_sh_exists_executable_and_pinned() -> None:
     assert 'rev-parse --show-toplevel)"' in text  # CWD pin (script-anchored, C14)
     assert '"$(dirname "${BASH_SOURCE[0]}")"' in text  # …resolved from the script
     assert "set -euo pipefail" in text
-    assert 'JSCPD_VERSION="5.0.12"' in text  # the ONE version site
+    # shape only — the version VALUE lives ONLY in check.sh (№28)
+    assert re.search(r'^JSCPD_VERSION="\d+\.\d+\.\d+"', text, re.MULTILINE)
     assert text.count("jscpd@${JSCPD_VERSION}") == 2  # selftest + radar
     assert 'grep -q "dry-canary"' in text  # output-grep, never exit code
     assert "--skip-snapshot-tests" in text
