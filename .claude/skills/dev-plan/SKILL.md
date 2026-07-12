@@ -60,9 +60,9 @@ EXPLICITLY flagged, never a silent default. The §6 GROUND-TRUTH gate enforces t
   license? size-vs-use fit?). Security-sensitive work (crypto / auth / hashing) ALWAYS uses a
   vetted lib. Verify the chosen lib's CURRENT API via `context7` (not model memory — it lags
   releases).
-- **External-API verification ledger (MANDATORY per §2 LAW).** For EVERY named library / SDK / API /
-  external tool the plan touches, the plan MUST carry a filled ledger, each line PROVEN via
-  `context7` / web / the installed package (cite the source), NOT memory:
+- **External-API verification ledger (MANDATORY).** For EVERY named library / SDK / API /
+  external tool the plan touches, the plan carries a filled ledger — each line proven and cited
+  per the §2 LAW:
   - [ ] constructor / client + every config knob we actually set
   - [ ] the call — sync / async signature
   - [ ] errors module — the exception classes, and WHICH are retryable (codes / types)
@@ -74,8 +74,6 @@ EXPLICITLY flagged, never a silent default. The §6 GROUND-TRUTH gate enforces t
     (fixture tree / tmp_path / the real input kind), not only docs-reading or a live-repo run
     (proven dry-3: griffe resolved paths against CWD — invisible in docs and in a live-repo probe;
     surfaced red only at Execute)
-  Under-verifying here (checking only the happy path) is the recurring defect the GROUND-TRUTH gate
-  (§6) blocks. Defer a line to Execute ONLY if unverifiable at Plan, and flag it explicitly.
 - **Reuse our own code:** grep the repo (the concept / verb) before authoring — reuse > rewrite.
 - **Catalog check (MANDATORY):** read the `dry` skill cards + `docs/system/dry-registry.md` +
   the `docs/system/dry-symbols/` shard(s) for the touched packages; the plan carries a ledger
@@ -171,14 +169,12 @@ Re-read the finished plan with fresh eyes (main context — no subagent); create
   (`logger.error` → `TelegramErrorHandler`); a tool running OUTSIDE the bot process attaches the
   handler itself. No silent failure; a bilingual user-facing fallback where a user is waiting
   (`error-handling.md` §3 / `logging.md` §5).
-- GROUND-TRUTH: every external / volatile fact (library API, error classes, retry, schema limits,
-  CLI / config format, versions, pricing) is PROVEN against a CURRENT source (`context7` / web /
-  installed package) WITH the source cited — never memory; the §3 External-API ledger is filled for
-  EVERY named dep across the WHOLE surface (errors + retry + limits), not just happy-path; nothing is
-  deferred to Execute without an explicit "unverifiable-at-Plan" flag. Every internal-codebase fact
-  a task's correctness DEPENDS on (a key name, a signature, an existing behaviour) is read from the
-  code at Plan time and carries its file:line (proven: a plan asserted `data_key="manager"`; the
-  code said `"trainee"` — caught only at E2E).
+- GROUND-TRUTH: the §3 External-API ledger is filled for EVERY named dep, each line proven + cited
+  per the §2 LAW (whole surface, not happy-path); deferrals carry the explicit
+  "unverifiable-at-Plan" flag. Every internal-codebase fact a task's correctness DEPENDS on (a key
+  name, a signature, an existing behaviour) is read from the code at Plan time and carries its
+  file:line (proven: a plan asserted `data_key="manager"`; the code said `"trainee"` — caught only
+  at E2E).
 - CROSS-REFS: after the FINAL task numbering, grep the finished doc for EVERY internal
   pointer (`Task N`, `§N`, clarify-log ids) and verify each one points at the intended
   target. Renumbering tasks mid-writing leaves stale pointers that send the executor into
@@ -217,8 +213,8 @@ RED-FIXTURES / PATH-PIN / BLAST-GREP / REUSE-CATALOG) — the plan is incomplete
 block is complete AND that all eight are present).
 
 ## 7. Test scope
-Default to the fast per-project test subset (~15s); use the full `pytest tests/` when the
-change is cross-cutting.
+`pytest tests/` — the one canonical command (`testing.md` §1; the enumerated fast subset is
+retired).
 
 ## 8. Finish (FORBIDDEN until §6's PASS block exists in the plan)
 - Confirm the `## Self-verify (gate — Plan)` block is present in the plan with every item PASS or
