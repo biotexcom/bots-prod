@@ -34,9 +34,11 @@ W4-baseline merge (~+541 ids).
 
 ## SCOPE of next step
 Design session: read the seed in full → produce the buildable design (fix-or-reject each
-seed §2 finding with a reason; size the baseline merge by re-measuring; decide
-`functools.cache` safety, `tooling/dry/common/` composition, ratchet suite-tooth
-placement) → hand-off update → commit.
+seed §2 finding with a reason; size the baseline merge by re-measuring — the exact
+script is inline in seed §1; decide `functools.cache` safety, `tooling/dry/common/`
+composition, ratchet suite-tooth placement; weigh the seed's §Prior-art two consensus
+patterns — gate-has-no-write-path to the baseline + the dump/check verb split — against
+the shipped floors) → hand-off update → commit.
 
 ## READ-FIRST
 1. `docs/development/plans/2026-07-12-dry-3-fix-design.md` — the whole seed (findings

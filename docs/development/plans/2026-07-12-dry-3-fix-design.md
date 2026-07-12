@@ -34,6 +34,47 @@ for those methods; the shards misstate the public surface.
   need review or they pollute the catalog); (3) hybrid — merge now + a creeping
   "template docstrings" slice per phase, `remain` counter shows progress.
 
+**Re-measure before sizing the merge — the exact script (run from repo root):**
+```bash
+uv run python - <<'EOF'
+import ast, pathlib
+from tooling.dry.symbols.engine import collect_symbols, SymbolKind
+indexed = sum(
+    1 for s in collect_symbols(pathlib.Path(".")) if s.kind is SymbolKind.METHOD
+)
+classes = dropped = 0
+for p in [*pathlib.Path("apps").rglob("*.py"), *pathlib.Path("libs").rglob("*.py")]:
+    if "__pycache__" in p.parts or p.name.startswith("_"):
+        continue
+    try:
+        tree = ast.parse(p.read_text())
+    except SyntaxError:
+        continue
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ClassDef):
+            continue
+        decs = {ast.unparse(d).split("(")[0] for d in node.decorator_list}
+        if not any("dataclass" in d for d in decs):
+            continue
+        methods = [
+            n for n in node.body
+            if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef)
+            and not n.name.startswith("_")
+        ]
+        if methods:
+            classes += 1
+            dropped += len(methods)
+print(f"methods indexed: {indexed}")
+print(f"dataclass classes with public methods: {classes}; methods INVISIBLE: {dropped}")
+EOF
+```
+2026-07-12 output: `methods indexed: 333` · `63 classes; methods INVISIBLE: 541`.
+
+**Suggested priority (Design may re-cut, but do NOT silently drop the tail):**
+§1 core + the "Gate blindness" block are the phase's reason to exist; probe quality +
+type design + internal DRY are strongly wanted; docs/test blocks can trail as late
+tasks — but every finding gets an explicit fix-or-reject line in the design.
+
 ## 2. Deferred review findings (all verified against code at Post-work; fix or
 consciously reject each at Design — every rejection recorded)
 
@@ -141,6 +182,76 @@ consciously reject each at Design — every rejection recorded)
   `2026-07-09-dry-3-design.md` (seed §OWNER DECISIONS, binding). Delete BOTH at THIS
   phase's Post-work if no other row references them.
 
+## Prior art — web research 2026-07-12 (4 agents, all claims URL-verified)
+
+Ran at seed-hardening after the owner asked "how do others do this?". Two findings
+CHANGE the seed's §2 recommendations; the rest confirm or sharpen them.
+
+**A. Suppression/baseline consensus — our prune/shrink design is against ALL prior art
+(CHANGES §2).** PHPStan, ESLint bulk suppressions (v9.24+), mypy-baseline, basedmypy,
+Betterer: (1) NONE auto-rewrites SOURCE files — suppressions live in a separate
+committed file, and obsolete entries make the gate FAIL LOUDLY for a human to remove
+via an explicit command (PHPStan `reportUnmatchedIgnoredErrors: true` default; ESLint
+"unused suppressions" error + explicit local `--prune-suppressions`; mypy-baseline
+`filter` fails on fixed-but-baselined by default). (2) Baseline updates are explicit
+reviewed commits, NEVER a write inside the gate — the gate has NO write path to the
+baseline at all; that structure is their answer to our "blind scan heals the baseline"
+class (none documents an explicit 0-findings guard — the write path simply doesn't
+exist). Design implication: consider splitting our verbs — gate runs `--check` ONLY
+(reds on new debt AND on unmatched/healed baseline ids, like PHPStan); `--shrink` and
+`--prune` become explicit local commands whose output lands in a reviewed commit;
+`--prune` reports (or moves hatch bookkeeping out of source) instead of rewriting
+apps/libs files. The 83ac52cf floors stay as defence-in-depth either way.
+URLs: phpstan.org/user-guide/baseline · eslint.org/docs/latest/use/suppressions ·
+github.com/orsinium-labs/mypy-baseline ·
+phenomnomnominal.github.io/betterer/docs/results-file
+
+**B. Committed-snapshot consensus — the 7a-tautology fix is the two-verb split
+(CHANGES §2).** api-extractor (`--local` updates the committed api.md; CI production
+build FAILS on mismatch without writing), cargo-public-api (`UPDATE_SNAPSHOTS=yes` vs
+plain `cargo test`), Kotlin binary-compatibility-validator (`apiDump` vs `apiCheck`;
+check also FAILS on a missing snapshot). No tool's check mode writes the committed
+file. Design implication: shards get the same split — `build_symbols` (local update,
+staged in the working commit) vs `build_symbols --check` run BEFORE regen in the gate
+(or as a suite drift-lock on the committed shards) — never regen-then-compare.
+api-extractor also gates API-report diffs via CODEOWNERS review — matches our
+"owner-signed rebaseline" idea. URLs: api-extractor.com/pages/overview/demo_api_report
+· github.com/Kotlin/binary-compatibility-validator ·
+github.com/cargo-public-api/cargo-public-api
+
+**C. Independent canary is cheap and real (CONFIRMS + sharpens the blind-scan
+defence).** Ruff's D100–D107 (missing-docstring, pydocstyle) are STABLE rules;
+`ruff check --select D101,D102,D103,D106 --statistics` gives per-rule counts natively.
+Ruff has NO baseline mechanism (issue #1149 open) — so it can't replace the ratchet,
+but it is a perfect ORDER-OF-MAGNITUDE cross-check from an independent parser (Rust
+AST, walks files on disk — catches exactly a blind griffe package-walk): assert
+"ruff D1-count > 0 while baseline non-empty" and "griffe undocumented count within a
+band of ruff's". Semantics differ (underscore heuristic, D105/D107 separate, overloads
+flagged unless `lint.pydocstyle.ignore-decorators`) — band, not exact match. Prior art
+for the floor pattern itself: pytest exit code 5 "no tests collected" as a DISTINCT
+failure. URLs: docs.astral.sh/ruff/rules · github.com/astral-sh/ruff/issues/1149 ·
+docs.pytest.org/en/stable/reference/exit-codes.html
+
+**D. griffe facts (CONFIRMS §1; kills a residual doubt).** The dataclass blindness is
+PURELY our filter: griffe's visitor walks every class body regardless of decorators;
+labels ("dataclass" from a decorator→label map) never gate member walking; the
+built-in dataclasses extension only ADDS a synthesized `__init__`. Decorator-lineno is
+DELIBERATE griffe behaviour (visitor source: `lineno = node.decorator_list[0].lineno`)
+— our header-span fix is the right shape, not a workaround for a bug. Known quirk:
+a class INHERITING from a dataclass does NOT get the label (griffe#239) — one more
+argument for engine option (1) (walk all classes) over label tests. Pydantic noise
+check for option (1): WITHOUT griffe-pydantic, BaseModel subclasses stay clean except
+validator classmethods — exclude by decorator canonical path
+(`pydantic.field_validator` / `pydantic.model_validator`), mirroring griffe's own
+decorator→label mechanism. Adopt-note: `griffe dump` (stable JSON, published schema)
+could one day replace hand-rolled extraction for the shards; `griffe check` diffs two
+code versions (breakage only, no additions) — complements, does not replace, the
+committed-shard freshness gate. URLs:
+mkdocstrings.github.io/griffe/guide/users/navigating ·
+mkdocstrings.github.io/griffe/extensions/built-in/dataclasses ·
+mkdocstrings.github.io/griffe/guide/users/serializing ·
+mkdocstrings.github.io/griffe-pydantic · github.com/mkdocstrings/griffe/issues/239
+
 ## New components/concepts
 - Engine member-walk for all non-excluded classes (extends `collect_symbols`) — no new
   module.
@@ -159,7 +270,10 @@ existing in-tooling duplication listed above.
 ## Self-verify (seed genre — paths and claims, not a TDD plan)
 - [x] Every file:symbol named above exists at the cited location (verified while
   reproducing each finding at dry-3 Post-work, 2026-07-12).
-- [x] The 541/333 measurement is reproducible (ast + griffe scripts in the Post-work
-  session log; re-measure at Design before sizing the baseline merge).
+- [x] The 541/333 measurement is reproducible — the exact script is INLINE in §1
+  (was only in the session log; fixed at seed-hardening 2026-07-12).
 - [x] Fire patches are NOT re-listed as work (shipped in `83ac52cf`).
 - [x] Probe report pasted above is from a real run, not memory.
+- [x] Prior-art section: every claim carries an agent-verified URL (4 read-only web
+  research agents, 2026-07-12); items the agents could not verify were dropped or are
+  marked UNVERIFIED in their reports (session transcript), not asserted here.
