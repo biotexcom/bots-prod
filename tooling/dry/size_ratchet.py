@@ -16,10 +16,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from tooling.dry.common.paths import REPO_ROOT, python_files
+
 RATCHET_CODES: frozenset[str] = frozenset({"C901", "PLR0912", "PLR0913", "PLR0915"})
 # pylint C0302 default; ruff has no file-length rule (ruff#970).
 MAX_FILE_LINES = 1000
-_SCAN_ROOTS = ("apps", "libs")
 _NOQA_RE = re.compile(r"#\s*noqa:([A-Z0-9, ]+)")
 _DEFAULT_BASELINE = Path(__file__).resolve().parent / "size-baseline.json"
 
@@ -36,22 +37,10 @@ class SizeBaseline:
     file_length_allowlist: frozenset[str]
 
 
-def _scan_files(root: Path) -> list[Path]:
-    files: list[Path] = []
-    for top in _SCAN_ROOTS:
-        base = root / top
-        if not base.is_dir():  # unit tests build partial trees under tmp_path
-            continue
-        files.extend(
-            p for p in sorted(base.rglob("*.py")) if "__pycache__" not in p.parts
-        )
-    return files
-
-
 def count_noqas(root: Path) -> dict[str, int]:
     """Occurrences of each ratchet code inside ``# noqa:`` directives."""
     counts: dict[str, int] = dict.fromkeys(sorted(RATCHET_CODES), 0)
-    for path in _scan_files(root):
+    for path in python_files(root):
         for line in path.read_text().splitlines():
             match = _NOQA_RE.search(line)
             if match is None:
@@ -66,7 +55,7 @@ def overlong_files(root: Path) -> dict[str, int]:
     """Repo-relative path → line count, for files over ``MAX_FILE_LINES``."""
     return {
         path.relative_to(root).as_posix(): line_count
-        for path in _scan_files(root)
+        for path in python_files(root)
         if (line_count := len(path.read_text().splitlines())) > MAX_FILE_LINES
     }
 
@@ -149,7 +138,7 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--shrink", action="store_true")
     mode.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
-    root = Path(__file__).resolve().parents[2]
+    root = REPO_ROOT
     if args.snapshot:
         return _snapshot(root, args.baseline)
     if args.shrink:

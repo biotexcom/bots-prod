@@ -13,10 +13,10 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from tooling.dry.common.paths import REPO_ROOT
 from tooling.dry.registry.cards import Card, parse_cards
 
-_REPO_ROOT = Path(__file__).resolve().parents[2]
-_SKILL_DIR = _REPO_ROOT / ".claude/skills/dry"
+_SKILL_DIR = REPO_ROOT / ".claude/skills/dry"
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,7 +66,7 @@ def check_freshness(repo_root: Path, skill_dir: Path) -> FreshnessReport:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=_REPO_ROOT)
+    parser.add_argument("--root", type=Path, default=REPO_ROOT)
     parser.add_argument("--skill-dir", type=Path, default=_SKILL_DIR)
     args = parser.parse_args(argv)
     report = check_freshness(args.root, args.skill_dir)

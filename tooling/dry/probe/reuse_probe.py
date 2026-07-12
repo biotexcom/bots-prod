@@ -16,6 +16,7 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from tooling.dry.common.paths import REPO_ROOT
 from tooling.dry.probe import clusters, kpi
 from tooling.dry.probe.glossary import GlossaryRow, expand, parse_glossary
 from tooling.dry.probe.sources import Candidate, ProbeSource
@@ -35,8 +36,7 @@ _SOURCES: tuple[SourceFn, ...] = (
 _SYMBOL_HALF = frozenset(
     {ProbeSource.SYMBOLS, ProbeSource.REGISTRY, ProbeSource.LIVE_CODE}
 )
-_REPO_ROOT = Path(__file__).resolve().parents[3]
-_DEFAULT_GLOSSARY = _REPO_ROOT / ".claude/skills/dry/SKILL.md"
+_DEFAULT_GLOSSARY = REPO_ROOT / ".claude/skills/dry/SKILL.md"
 
 
 def _last_modified_unix(repo_root: Path, file: str) -> int:
@@ -110,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("query")
     parser.add_argument("--top", type=int, default=7)
     parser.add_argument("--area", action="append", default=[])
-    parser.add_argument("--root", type=Path, default=_REPO_ROOT)
+    parser.add_argument("--root", type=Path, default=REPO_ROOT)
     parser.add_argument("--glossary", type=Path, default=_DEFAULT_GLOSSARY)
     parser.add_argument("--no-radar", action="store_true")
     args = parser.parse_args(argv)

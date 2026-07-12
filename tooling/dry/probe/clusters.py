@@ -17,10 +17,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from tooling.dry.common.paths import REPO_ROOT
 from tooling.dry.jscpd.gate import CloneLocation, _Pair, clone_classes
 
 _VERSION_RE = re.compile(r'^JSCPD_VERSION="([^"]+)"', re.MULTILINE)
-_CHECK_SH = Path(__file__).resolve().parents[1] / "check.sh"
+_CHECK_SH = REPO_ROOT / "tooling/dry/check.sh"
 
 
 @dataclass(frozen=True, slots=True)

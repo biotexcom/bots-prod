@@ -3,9 +3,9 @@
 from pathlib import Path
 
 from tests.tooling.dry.symbols_fixtures import make_tree
+from tooling.dry.common.generated import comparable_lines
 from tooling.dry.symbols.build_symbols import (
     check_shards,
-    comparable_lines,
     render_shard,
     write_shards,
 )

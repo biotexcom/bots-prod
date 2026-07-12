@@ -16,6 +16,8 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from tooling.dry.common.generated import comparable_lines
+from tooling.dry.common.paths import REPO_ROOT
 from tooling.dry.symbols.engine import Symbol, SymbolKind, collect_symbols
 
 _ROW_RE = re.compile(r"^`(?P<sig>[^`]+)`(?: — .*)? · `(?P<loc>[^`]+)`$")
@@ -92,13 +94,6 @@ def render_shard(package: str, symbols: Sequence[Symbol], sha: str) -> str:
         "a SymbolKind member is missing from the section map"
     )
     return "\n".join(lines) + "\n"
-
-
-def comparable_lines(text: str) -> list[str]:
-    """Shard lines minus the volatile ``<!-- generated:`` header (C4)."""
-    return [
-        line for line in text.splitlines() if not line.startswith("<!-- generated:")
-    ]
 
 
 def _by_package(repo_root: Path) -> dict[str, list[Symbol]]:
@@ -200,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args(argv)
-    repo_root = Path(__file__).resolve().parents[3]
+    repo_root = REPO_ROOT
     out_dir: Path = (
         args.out if args.out is not None else repo_root / "docs/system/dry-symbols"
     )

@@ -17,6 +17,7 @@ from pathlib import Path
 
 import grimp
 
+from tooling.dry.common.paths import REPO_ROOT, path_for_module
 from tooling.dry.registry.cards import parse_cards
 from tooling.dry.registry.config import (
     MISSING_CARD_ALLOWLIST,
@@ -24,9 +25,8 @@ from tooling.dry.registry.config import (
     zone_modules,
 )
 
-_REPO_ROOT = Path(__file__).resolve().parents[3]
-_OUTPUT = _REPO_ROOT / "docs/system/dry-registry.md"
-_SKILL_DIR = _REPO_ROOT / ".claude/skills/dry"
+_OUTPUT = REPO_ROOT / "docs/system/dry-registry.md"
+_SKILL_DIR = REPO_ROOT / ".claude/skills/dry"
 _PROMOTE_MIN_IMPORTERS = 3
 
 
@@ -70,10 +70,6 @@ def _project_of(module: str) -> str:
     if module.startswith("apps."):
         return ".".join(module.split(".")[:2])
     return "libs"
-
-
-def _module_path(module: str) -> str:
-    return module.replace(".", "/") + ".py"
 
 
 def demote_candidates(rows: dict[str, set[str]]) -> tuple[str, ...]:
@@ -120,7 +116,7 @@ def build_rows(
             if key in graph.modules
             else set()
         )
-        path = _module_path(key)
+        path = path_for_module(key)
         source = root / path
         rows.append(
             RegistryRow(
@@ -182,12 +178,12 @@ def _render(
 def main() -> int:
     graph = grimp.build_graph("apps", "libs")
     carded = {card.key for card in parse_cards(_SKILL_DIR)}
-    zone = zone_modules(_REPO_ROOT)
+    zone = zone_modules(REPO_ROOT)
     keys = tuple(set(zone) | carded)
-    rows = build_rows(graph, _REPO_ROOT, keys)
+    rows = build_rows(graph, REPO_ROOT, keys)
     demote = demote_candidates(_consumer_projects(graph))
     promote = promote_candidates(graph)
-    public_libs = public_libs_modules(_REPO_ROOT)
+    public_libs = public_libs_modules(REPO_ROOT)
     libs_without_cards = tuple(m for m in public_libs if m not in carded)
     common_without_cards = tuple(
         m for m in zone if not m.startswith("libs.") and m not in carded

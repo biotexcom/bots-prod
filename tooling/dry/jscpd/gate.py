@@ -22,8 +22,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TypedDict
 
+from tooling.dry.common.paths import REPO_ROOT
+
 _WHITESPACE = b" \t\r\n\x0b\x0c"
-_DEFAULT_BASELINE = Path(__file__).resolve().parents[1] / "baseline.json"
+_DEFAULT_BASELINE = REPO_ROOT / "tooling/dry/baseline.json"
 _SCHEMA = 1
 
 
@@ -225,7 +227,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--baseline", type=Path, default=_DEFAULT_BASELINE)
     parser.add_argument("--snapshot", action="store_true")
     args = parser.parse_args(argv)
-    repo_root = Path(__file__).resolve().parents[3]
+    repo_root = REPO_ROOT
     report = json.loads(args.report.read_text())
     pairs: list[_Pair] = report["duplicates"]
     if args.snapshot:

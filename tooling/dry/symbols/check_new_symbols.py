@@ -22,13 +22,13 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
+from tooling.dry.common.paths import REPO_ROOT, python_files
 from tooling.dry.symbols.engine import SymbolKind, collect_symbols, symbol_id
 
 _DOC_MANDATE_KINDS = frozenset(SymbolKind) - {SymbolKind.CONST}
 _STUB_REASONS = frozenset({"temp", "todo", "wip", "later", "fixme", "fix me"})
 _MIN_REASON_LEN = 20
 _HATCH_RE = re.compile(r"^#\s*dry:\s*skip(?:\s*--\s*(?P<reason>.*\S))?\s*$")
-_SCAN_ROOTS = ("apps", "libs")
 _DEFAULT_BASELINE = Path(__file__).resolve().parent / "baseline.json"
 _SCHEMA = 1
 
@@ -69,17 +69,7 @@ def _write_baseline(
 
 
 def _python_files(repo_root: Path) -> list[str]:
-    files: list[str] = []
-    for top in _SCAN_ROOTS:
-        base = repo_root / top
-        if not base.is_dir():
-            continue
-        files += [
-            p.relative_to(repo_root).as_posix()
-            for p in sorted(base.rglob("*.py"))
-            if "__pycache__" not in p.parts
-        ]
-    return files
+    return [p.relative_to(repo_root).as_posix() for p in python_files(repo_root)]
 
 
 def find_hatches(repo_root: Path, files: Iterable[str]) -> dict[tuple[str, int], Hatch]:
@@ -304,9 +294,7 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--check", action="store_true")
     mode.add_argument("--prune", action="store_true")
     args = parser.parse_args(argv)
-    repo_root: Path = (
-        args.root if args.root is not None else Path(__file__).resolve().parents[3]
-    )
+    repo_root: Path = args.root if args.root is not None else REPO_ROOT
     if args.snapshot:
         return _snapshot(repo_root, args.baseline)
     if args.shrink:

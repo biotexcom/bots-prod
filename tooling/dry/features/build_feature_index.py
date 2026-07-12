@@ -16,7 +16,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-_REPO_ROOT = Path(__file__).resolve().parents[3]
+from tooling.dry.common.paths import REPO_ROOT
+
 _HEADER = (
     "# FEATURES — generated, do not edit\n"
     "<!-- regenerate: uv run python -m tooling.dry.features.build_feature_index -->"
@@ -134,7 +135,7 @@ def _short_sha(repo_root: Path) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=_REPO_ROOT)
+    parser.add_argument("--root", type=Path, default=REPO_ROOT)
     args = parser.parse_args(argv)
     repo_root: Path = args.root
     rows = collect_specs(repo_root)
