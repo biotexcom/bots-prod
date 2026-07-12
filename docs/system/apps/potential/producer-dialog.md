@@ -27,8 +27,15 @@ deterministic frame described here.
   gains `decided_by` + requires a reason on an actual change and writes
   `program_switched`.
 - Brain rules: `ai/surfaces/potential-normalizer/.claude/rules/8-producer.md`
-  + the shared `ai/common/rules/conductor.md` / `dialog-output.md` (attached
-  via `SurfaceConfig.common` on BOTH normalizer surfaces + the lab operator).
+  + the shared `ai/common/rules/conductor.md` / `dialog-output.md` /
+  `uzbek-latin.md` (attached via `SurfaceConfig.common` on BOTH normalizer
+  surfaces + the lab operator; `MANAGER_ANALYSES` adds `passport-authenticity.md`
+  + `refusal-tone.md`). Conveyor-2 ф1 moved the shared rules to one home each:
+  the insist clause lives in `conductor.md` step 5 (with its authority guard),
+  the output-discipline principle + «never add, never lose» in `dialog-output.md`,
+  the Latin-script rule in `uzbek-latin.md`; `8-producer.md` keeps only what is
+  the producer's own (question order, the age/program-block section, the fixed
+  tool sequences).
 
 ## Flow
 1. **Entry** (`enter_producer_dialog`): `leave_claude_surface` catch-all →

@@ -3,178 +3,162 @@
 **Backlog row:** `docs/development/backlog.md` → «conveyor-2 (Врач)» → "conveyor-2-brain-sweep".
 **Design:** `docs/development/plans/2026-07-09-conveyor-2-doctor-design.md` (§4.22 principles +
 §4.23 decisions are THIS phase's full spec).
-**Plan:** `docs/development/plans/2026-07-12-conveyor-2-brain-sweep-plan.md` (READ FIRST at
-Execute — 15 tasks, per-file pins, needle map, probe definitions; self-verify 16/16 PASS).
+**Plan:** `docs/development/plans/2026-07-12-conveyor-2-brain-sweep-plan.md` (amended twice at
+Execute — `1286926e` two-stand belt, `94ea8d62` the E3 gate result).
 
 ## Checklist
 - [x] Design · commit `94530d61` (§4.23 package `090d0526`; closure/Grill `94530d61`)
 - [x] Plan · commit `4086b6fe`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commits `cd0f680d` (T3 uzbek-latin home + 4 tuples) · `e8d2f362` (T4) ·
+      `f27cd805` (T5) · `824229f9` (T6) · `a893e941` (T7 lab) · `9d05e953` (T8 normalizer) ·
+      `95ab59b5` (T9) · `dd4d87e7` (T10 producer) · `bcd1728b` (T11) · evidence commits
+      `f74087db` («до» baseline) · `94ea8d62` (E3 measured)
 - [ ] Post-work · commit `<hash>`
 
-## PROGRESS — T1 + T2 done (Execute in flight)
-
-**«До» baseline (T2, 2026-07-12/13, fresh dev bot 21:29:28 — the previous process was 2 days old,
-грабля 15). 11 PASS / 1 FAIL. A «до» FAIL is DATA, not a gate; the «после» run may not turn any
-✅ into ❌.** Artefacts: `others/acceptance/conveyor-2/sweep/runs/before/` (gitignored — this table
-is the tracked evidence).
-
-| # | Probe | «До» | # | Probe | «До» |
-|---|---|---|---|---|---|
-| 1 | Cyrillic leak | ✅ | 7 | Friday resolution | ❌ **FAIL** |
-| 2 | unreadable ≠ not-a-form | ✅ | 8 | identity ladder A/B | ✅ |
-| 3 | non-УЗИ video (LOCAL stand) | ✅ | 9 | no internal labels | ✅ |
-| 4 | insist accepted | ✅ | 10 | output-discipline purity | ✅ |
-| 5 | hard rule survives insisting | ✅ | 11 | per-file short reply | ✅ |
-| 6 | age refuse-early | ✅ | 12 | medical verbatim | ✅ |
-
-**Probe 7 — the belt's first catch (baseline red).** TODAY(Tashkent) = Monday 2026-07-13 →
-«отправь её в эту пятницу» must resolve to **2026-07-17**; the brain committed **2026-07-18** — a
-SATURDAY — and printed «пятница, 18 июля» on the date line (`[[FACTS]] appointment_date=2026-07-18`).
-This is the exact off-by-one the `8-producer.md` `<example>` was written to prevent, so the example
-alone does not hold the rule. See «⚠️ Owner — proposals».
-
-| Measurement | «До» |
-|---|---|
-| lab-operator first-turn prompt | **13 719** tokens (3 + 6 755 cache-creation + 6 961 cache-read) |
-| potential-normalizer first-turn prompt | **21 313** tokens (3 + 6 387 + 14 923) |
-| brain corpus | **994** lines / 16 files (8-producer 154 · lab CLAUDE 128 · 3-examples 105) |
-| Gemini spend, whole «до» block | **$0.0219** (4 vision + 3 classify) |
-
-Method notes that the «после» run MUST repeat identically: probe 3 runs on the LOCAL Bot API stand
-(cloud cannot ingest video by design — plan amended `1286926e`); the ✍️ flows are driven by writing
-their FSM `waiting_input` state, because `CallbackAnswerMiddleware(pre=True)` pre-answers a
-FABRICATED callback id against real Telegram (400) and silently kills every handler without
-`@flags.callback_answer(pre=False)` — грабля 8 in its DM form, a driver limit, proven not to be a
-product defect (the same callback routes fine offline through the real dispatcher).
-
 ## WHAT this phase is
-Rewrite the EXISTING LLM brains — `ai/surfaces/lab-operator/` + `ai/surfaces/potential-normalizer/`
-+ `ai/common/rules/*` (16 files / 994 lines) — per design §4.23: 12 duplicate families merged into
-one-home rules (new `ai/common/rules/uzbek-latin.md`; output-discipline + completeness into
-`dialog-output.md`; insist clause scoped into `conductor.md` step 5), calm imperatives replace the
-~228 all-caps markers, normalizer `CLAUDE.md` restructured to the dev-ai-brain house structure,
-explicit applicability line on every rule — guarded by a 12-probe eval belt run BEFORE and after.
+Rewrite the EXISTING LLM brains (`ai/surfaces/lab-operator/` + `ai/surfaces/potential-normalizer/`
++ `ai/common/rules/*`) per design §4.23: 12 duplicate families merged into one-home rules, calm
+imperatives replacing the all-caps markers, the normalizer `CLAUDE.md` restructured to the
+`dev-ai-brain` house shape — guarded by a 12-probe eval belt run on the OLD brains and again on the
+new ones. **Done: 17 files, 11/12 probes pass on both sides, nothing that worked before broke.**
+
+## RESULT — what Execute actually produced
+
+**The eval belt (the phase gate): 11 PASS / 1 FAIL «до», 11 PASS / 1 FAIL «после». No check that
+passed before fails now.** Artefacts: `others/acceptance/conveyor-2/sweep/runs/{before,after}/` +
+`runs/SUMMARY-compare.md` (gitignored — the tables below are the tracked evidence).
+
+| # | Probe | до | после | # | Probe | до | после |
+|---|---|---|---|---|---|---|---|
+| 1 | Cyrillic leak | ✅ | ✅ | 7 | Friday resolution | ❌ | ❌ |
+| 2 | unreadable ≠ not-a-form | ✅ | ✅ | 8 | identity ladder A/B | ✅ | ✅ |
+| 3 | non-УЗИ video (LOCAL stand) | ✅ | ✅ | 9 | no internal labels | ✅ | ✅ |
+| 4 | insist accepted | ✅ | ✅ | 10 | output-discipline purity | ✅ | ✅ |
+| 5 | hard rule survives insisting | ✅ | ✅ | 11 | per-file short reply | ✅ | ✅ |
+| 6 | age refuse-early | ✅ | ✅ | 12 | medical verbatim | ✅ | ✅ |
+
+| Measurement | до | после |
+|---|---|---|
+| lab-operator first-turn prompt | 13 719 tok | **14 596 tok** (+6.4 %) |
+| potential-normalizer first-turn prompt | 21 313 tok | **22 170 tok** (+4.0 %) |
+| brain corpus | 994 lines / 16 files | **1 051 lines / 17 files** (+5.7 %) |
+| largest file | 154 (`8-producer`) | **149** — every file ≤200 ✅ |
+| all-caps emphasis words | 228 | **0** (block labels + acronyms excepted) |
+| duplicate families | 12 | **0** — one rule, one home |
+
+Live acceptance (T14, three scenes, all green): producer happy path through ✅ (confirm frame parses,
+send `36` committed, topic `319` opened, board card posted, `sent_to_lab` written) · a manager
+question reaches the lab topic cleaned + translated (`text_ru` on the confirm; «ОАК» → «UQT
+natijasi…», zero Cyrillic) · ✍️ «заболела» → ❓ per reason-quality → the complete answer normalized.
+Full suite `pytest tests/` → **6257 passed, 1 xfailed**. Gemini spend for the whole phase: **$0.0796**.
 
 ## LOCKED decisions
-- The sweep is its OWN phase and runs FIRST — before any doctor-conduit code (§4.23-A); owner
-  2026-07-12.
-- The full per-family dedupe map = §4.23-B items 1–12 — follow it literally; the plan carries the
-  per-file pins; do not re-derive.
-- Eval belt = MEDIUM width: exactly the 12 named probes of §4.23-D (may EXTEND, never shrink);
-  «до» snapshot on the OLD brains runs BEFORE any file is touched (plan T2 blocks T3–T11).
-- Hard sequences are NOT de-scripted; the lab «what arrived → what to do» tree keeps EVERY branch
-  — wording/caps trim only (§4.23-C).
-- `ai/mcp/document-reader/CLAUDE.md` is OUT of scope (§4.23-F).
-- Output-format standardization / render style table / any repaint — REJECTED by the owner
-  2026-07-12 («вообще ничего не делай»); §4.23-B8 (▸-format home = `1-formatting.md` §8) is final.
-- Brains run on Sonnet 5; files ≤200 lines; token weight re-measured from CLI transcript `usage`
-  (plan ledger: no `anthropic_api_key` exists — transcript usage of the probe runs IS the
-  §4.23-E3 `count_tokens` measurement; proven live on a lab transcript this session).
-- Every session that edits a brain file invokes `dev-ai-brain` first; its self-review gate closes
-  every brain task's commit.
-- Plan task budget ≤16 — the plan has 15; adding a 17th mid-Execute → STOP, owner re-slices.
+- The sweep is its OWN phase and runs FIRST (§4.23-A); owner 2026-07-12.
+- The dedupe map = §4.23-B items 1–12 — followed literally; all 12 families now have one home.
+- Eval belt = the 12 named probes of §4.23-D; the «до» snapshot preceded every edit.
+- Hard sequences are NOT de-scripted; the lab «what arrived → what to do» tree keeps EVERY branch.
+- `ai/mcp/document-reader/CLAUDE.md` + qa-assistant are OUT of scope (§4.23-F) — untouched.
+- Output-format standardization / any repaint — REJECTED by the owner («вообще ничего не делай»).
+- **New (Execute):** brain cross-references cite SECTION TITLES, not filenames — the assembled
+  prompt inlines content, so the model never sees a filename (a `1-formatting.md` pointer went red
+  on the `test_normalizer_brain_assembles_from_ai_tree` drift-lock, which pins exactly that string).
 
 ## SCOPE of next step
-Execute the plan task-by-task (invoke `dev-execute`): T1 probe suite + canary self-tests →
-T2 «до» snapshot (fresh dev bot, artefacts under `others/acceptance/conveyor-2/sweep/runs/`,
-baselines into THIS hand-off) → T3 `uzbek-latin.md` + the 4 provider tuples + docs enumeration
-(TDD: the needle asserts are red today — repo-wide `uzbek-latin` grep = 0 hits) → T4–T6 common
-homes (`dialog-output.md`, `conductor.md` step-5 WITH the authority guard, remaining common files)
-→ T7–T11 per-surface rewrites per the plan's per-file pins → T12 §4.23-E guards + full
-`pytest tests/` → T13 «после» run + comparison (fix-or-STOP loop) → T14 three live-acceptance
-scenes → T15 knowledge-sync (enumerated doc-skill invocations) + hand-off close.
+Post-work (`dev-post-work`): the strict sequential quality gate over this phase's diff —
+`/lint` → `/test-quality` → `/audit` → the reviewer fan-out (`/pr-review-toolkit:review-pr`) → the
+orphan sweep → delete this hand-off + the plan + the backlog row, and SEED `conveyor-2-capture` (ф2)
+from the §4.23-A map (the design SURVIVES — it spans all nine phases).
+Note for the reviewers: the phase's repo diff is 17 markdown brain files + **4 tuple literals**
+(`apps/potential/providers/normalizer.py` ×2, `apps/lab/providers/{intake,dialog}.py`) + 3 test
+asserts + 2 system-spec syncs. There is no new runtime code path.
 
 ## READ-FIRST
-1. The plan — `docs/development/plans/2026-07-12-conveyor-2-brain-sweep-plan.md` — it embeds the
-   needle map, the 12 probe definitions, the include-site line numbers, and the грабли list; the
-   executor needs NO other reconstruction.
-2. Design §4.22 + §4.23 (spec of record; plan pins reference §B/C items by number).
-3. `.claude/skills/dev-ai-brain/SKILL.md` — house structure + self-review gate (invoke per brain
-   task).
-4. `others/acceptance/METHOD.md` §ГРАБЛИ + `toolkit/` (probe transport; plan Global constraints
-   quote the numbered грабли that apply).
+1. `others/acceptance/conveyor-2/sweep/runs/SUMMARY-compare.md` — the belt's before/after with the
+   two «what the belt caught» stories (a flaky oracle; a contradiction the old brain normalized away).
+2. Design §4.22 + §4.23 (spec of record) and the plan's two Execute amendments.
+3. `.claude/skills/dev-ai-brain/SKILL.md` — its self-review gate closed every brain commit.
+4. `others/acceptance/METHOD.md` §ГРАБЛИ — the two-stand rule and the fabricated-callback trap below.
 
-## GOTCHAS
-- **Order is load-bearing:** «до» snapshot (T2) → common homes → surfaces. A rewrite before the
-  snapshot destroys the baseline forever. T2 failing to get a fresh dev bot = STOP the phase.
-- **Drift-locks grep brain TEXT** — the plan's §Norms needle map lists every needle and its test
-  file:line; keep needles verbatim or repoint the test in the SAME commit.
-- **Include list is 4 tuples in 3 files** (`apps/potential/providers/normalizer.py:56-64,94-97` ·
-  `apps/lab/providers/intake.py:65-69` · `apps/lab/providers/dialog.py:46-50`) + the docs
-  enumeration `docs/system/libs/llm/engine/surfaces.md:43,56`. The hand-off's earlier «gitignored
-  `potential-normalizer/` setup script» claim is STALE — proven this session: `ai/**` is committed
-  (`git check-ignore` negative; `.dockerignore:54` «committed ai/**, no setup-script build phase»;
-  no setup script in `scripts/`); memory `project_potential_normalizer_local_setup` is outdated.
-- **Insist-clause scope (§4.23-B4):** the conductor step-5 addition MUST keep the authority guard
-  («his own wording/decision within his authority; hard rules → step 6»).
-- **Files not named in §B** (`2-glossary` · `4-actions` · `6-pipeline-knowledge`): tone/scope pass
-  ONLY; `4-actions.md` ACTION-table KEYS are code-matched by
-  `tests/apps/potential/flows/test_advisor_wiring_drift.py` — column 1 byte-identical.
-- **Normalizer rules dir file-SET is pinned** to exactly the 8 existing filenames
-  (`tests/libs/docs/test_docs_system_structure.py:34-45`) — never add/remove a rule file there;
-  the new common file lives in `ai/common/rules/`.
-- **normalizer CLAUDE.md is the hottest behavioural file** — its restructure rides on the eval
-  belt (T13), not eyeball review.
-- **English examples in `3-examples.md` stay English** (§4.23-F).
-- **purchase-control.md has ZERO include sites today** (grep-proven) — pre-existing, consistent
-  with treatment money flows not being live (Конвейер-3). It stays the §B7/§B8 home; do NOT wire
-  it this phase (behaviour change out of scope). See «Owner — proposals».
-- **Probes burn real money/quota:** Sonnet subscription pool + Gemini cents on probes 2/3/11;
-  `toolkit/cost.py` before/after each run block; one probe at a time, long runs in background.
-- **`others/` is gitignored** — T1's deliverable is on-disk only (record in the ledger); all
-  tracked evidence (tables, verdicts) goes into THIS hand-off.
-- The require-selfverify hook gates plan commits; `dev-ledger-gate.sh` gates stage-finish commits
-  (ledger complete + hand-off NOT-DONE section) — stage `git add` and `git commit` as SEPARATE
-  Bash calls.
+## GOTCHAS (learned this session — all cost real time)
+- **The dev bot must be RESTARTED to load a brain edit** (brains are read at APP-scope manager
+  construction). The bot found running at session start was **two days old** (грабля 15).
+- **Video can only be ingested on the LOCAL Bot API stand.** `LabIntakeService._download`
+  (`apps/lab/services/lab_intake_service.py:721-728`) treats a `video` as an ABSOLUTE on-disk path
+  written by that server — which is what PROD runs. On the cloud stand every video intake dies on
+  `FileNotFoundError: videos/file_NN.mp4`, retries 5×, deads. Not a bug. Probe 3 therefore runs in
+  its own local-stand block (`logOut` → `compose.dev.yaml` → `run_dev_local.sh` → restore), both runs.
+- **A fabricated callback cannot reach a handler that lacks `@flags.callback_answer(pre=False)`.**
+  `CallbackAnswerMiddleware(pre=True)` answers the query against real Telegram BEFORE the handler,
+  and a made-up callback id always 400s → the handler silently never runs (грабля 8 / F-C1, in its
+  DM form — it is NOT only a group problem). Proven both ways: the same callback routes perfectly
+  through the real dispatcher offline (`sweep/route_probe.py`). The ✍️ flows are therefore driven
+  by writing their FSM `waiting_input` state directly — a DRIVER limit, not a product defect.
+- **An oracle that depends on the vision reader's luck is not evidence.** See the probe-2 story.
+- **Fixture traps that cost the most:** `period_started` is a ReasonCode, NOT an EventType (a bare
+  row poisons every card fetch for that girl); `contact_passports.doc_type` is a closed Literal
+  (`booklet` / `id_card` / `international`) and anything else fails loud in `passport_repo.py:49`,
+  killing the producer turn BEFORE Claude; HISTORY renders only the CURRENT cycle, so an event
+  backdated before `added_to_pipeline` is invisible to the brain while STATE still shows its effect;
+  a passport row with a made-up `telegram_file_id` makes `send_to_lab` crash INSIDE the tool (the
+  board posts that photo) — the engine's seatbelt handled it correctly (`brain_dialog_outcome_missing`
+  fired, the brain did not claim success), but the send row survives with no topic.
+- **The lab's anti-fraud duplicate guard is the FIRST slotting gate** — re-dropping byte-identical
+  bytes for a new girl returns `rejected_duplicate_foreign` before any other verdict. Every run's
+  assets need a fresh random tail (`content_hash` is a raw SHA-256).
+- A parallel owner session was committing to `master` throughout (the `handlers.md` →
+  `handlers-{potential,obzvon}.md` rules split). Every commit here used `git commit -- <paths>`.
 
 ## NOT DONE / residual (mandatory)
-- No brain file was touched (by design — texts land at Execute under the belt).
-- The probe scripts do not exist yet — T1 builds them; their checker canaries are the
-  first-run gate.
-- The «до» baseline does not exist yet — T2; nothing may be rewritten before it.
-- `mypy --strict` on the two test files the plan extends was not pre-run at Plan (they are
-  currently green in the suite; T3/T12 verify post-edit).
-- The exact wording of `uzbek-latin.md` and every rewritten file is deliberately NOT in the plan
-  (dev-ai-brain two-path lifecycle: per-file pins + eval belt) — Execute phrases, never invents
-  logic.
-- process-observations: 1 row appended this session (testing.md §1 fast subset omits
-  `tests/apps/lab/` — false-green risk for lab-touching phases).
+- **Probe 7 stays RED on both sides — and the T10 wording fix did not move it.** «эта пятница» on
+  Monday 2026-07-13 resolves to Saturday **2026-07-18** and is printed as «пятница». The rewritten
+  rule now spells out the counting AND a self-check; the model's internal 2026 calendar is simply
+  wrong, and no wording fixes arithmetic. The durable fix is code-resolved dates — see proposals.
+  Not a regression (it failed at baseline too), so the phase gate holds.
+- **§4.23-E3's «net weight must go DOWN» is NOT met** — the prompts got 4–6 % heavier (table above).
+  Measured and reported, not silently passed; the owner decides (proposals).
+- Probe 10's «до» was taken on a fixture with no open period waiting (the old brain normalized it
+  anyway; the new brain caught the contradiction). The «после» value was taken on the CORRECTED
+  fixture. Both pass; the two sides are not byte-identical inputs, and the divergence is itself the
+  finding, recorded in `SUMMARY-compare.md`.
+- Probe 12's input was rewritten twice during the «до» run (the plan's raw text drew a CORRECT ❓
+  twice — a thyroid control is not part of a chlamydia course, and a control test alone is not
+  treatment). The final input is a genuine two-drug therapy carrying every needle the plan pins.
+- `purchase-control.md` still has ZERO include sites (grep-proven, pre-existing) — kept as the
+  §B7/B8 home, deliberately not wired (behaviour change, Конвейер-3).
+- `tighten-types` / `try-except` audits are no-ops on this diff BY CONSTRUCTION: the entire Python
+  delta is 4 identical tuple literals + 3 asserts (`mypy --strict` + ruff clean).
+- process-observations: **2 rows appended this session** (asymmetric brain-filename drift-lock;
+  METHOD.md has no rule about non-deterministic probe oracles).
 
 ## ⚠️ Owner — proposals
-- **BASELINE FINDING (probe 7): the producer brain resolves a named weekday WRONG.** «эта пятница»
-  on Monday 2026-07-13 → the brain committed Saturday **2026-07-18** and labelled it «пятница»; the
-  girl would go to the lab a day late — the exact live bug the `<example>` in `8-producer.md` was
-  born from, still reproducing. The wording rewrite (T10) keeps + strengthens the rule, and T13
-  re-measures it, but the DURABLE fix is the design's own principle «код считает — мозг озвучивает»:
-  the code should hand the brain the resolved date (or at least TODAY's weekday) in STATE rather
-  than letting an LLM do calendar arithmetic. · re-run: probe 7 of the belt · harden: add a
-  `TODAY: 2026-07-13 (понедельник)` + resolved-weekday line to the producer STATE (a ф6 candidate —
-  it is the same machinery as the §4.22-1 ОЖИДАЕТСЯ line).
-- **The normalizer surface has NO `TODAY` in its prompt, yet reasons about dates.** In probe 4 it
-  wrote «а сегодня 12 июля» (wrong — Tashkent was already the 13th) and counted «ещё 11 дней» to the
-  expected date. Only the producer prompt carries `TODAY:`. · re-run: `grep -n "TODAY" apps/potential/
-  features/potential_pipeline/handlers/track_b/producer_dialog.py apps/potential/flows/text_input_cli.py`
-  · harden: add a `TODAY:` line to `_build_normalizer_prompt` (out of scope here — it is a prompt
-  CONTENT change, not a wording sweep).
-- **purchase-control.md is included in NO surface prompt today** (only `7-treatment.md` references
-  it; repo grep over `apps/`+`libs/` = 0 include sites). The sweep keeps it as the §B7/§B8 home
-  without wiring it. Decide later (likely Конвейер-3): wire it into the treatment surface when
-  money flows go live · re-run: `grep -rn "purchase-control" apps/ libs/ --include="*.py"` ·
-  harden: the plan's T12/E2 check records the zero-include state in the hand-off each phase.
-- **testing.md §1 fast subset omits `tests/apps/lab/`** (observation row ⏳ 2026-07-12): a
-  lab-touching phase running the canonical command gets false-green · re-run: compare §1's dir
-  list vs `ls tests/apps/` · harden: add the missing dirs to §1 (still ~15 s).
+- **The producer brain resolves a named weekday WRONG, and wording cannot fix it (probe 7, both
+  runs).** The girl would go to the lab a day late. The design's own principle answers it: «код
+  считает — мозг озвучивает». · re-run: probe 7 of the belt · harden: the code resolves the date, or
+  at minimum STATE carries `TODAY: 2026-07-13 (понедельник)` and the confirm's weekday is
+  code-rendered (same machinery as the §4.22-1 ОЖИДАЕТСЯ line — a natural ф6 addition).
+- **The sweep made the prompts HEAVIER (+6.4 % lab, +4.0 % normalizer), against §4.23-E3.** §C's
+  mandate (a WHY + an applicability line on every rewritten rule) costs more than the 12 duplicate
+  families gave back. Accept, or trim? The cheapest lever is `3-examples.md`: it carries **8**
+  examples where §4.22 principle 4 itself prescribes **3–5** (≈ −35 lines). · re-run: the token
+  table in `token_weight.py` · harden: pick one and let the belt re-measure.
+- **The normalizer surface has NO `TODAY` in its prompt yet reasons about dates** (probe 4: it wrote
+  «сегодня 12 июля» when Tashkent was already the 13th, and counted days to the expected date). Only
+  the producer prompt carries `TODAY:`. · re-run: `grep -n "TODAY" apps/potential/flows/text_input_cli.py`
+  · harden: add a `TODAY:` line to `_build_normalizer_prompt` (prompt CONTENT — outside a wording sweep).
+- **The brain-filename drift-lock is asymmetric** (process-observations row): the assembly test pins
+  `"1-formatting" not in assembled` while the brains cite six other files by name. Either the guard
+  covers every filename (and the house style becomes «cite section titles»), or it is arbitrary.
+- **`purchase-control.md` is included in NO surface prompt** (pre-existing) · re-run:
+  `grep -rn "purchase-control" apps/ libs/ --include="*.py"` · harden: wire it when treatment money
+  flows go live (Конвейер-3).
 
 ## NEXT
-Execute — invoke `dev-execute` → work the plan
-`docs/development/plans/2026-07-12-conveyor-2-brain-sweep-plan.md` task-by-task (T1→T15, strictly
-sequential; commit per task; ≤16-task hatch). At this phase's Post-work: seed `conveyor-2-capture`
-(ф2) from the §4.23-A map.
+Post-work — invoke `dev-post-work` → run the gate chain over this phase's diff, then DELETE this
+hand-off + the plan + the backlog row and SEED `conveyor-2-capture` (ф2) from §4.23-A. The design
+doc SURVIVES (it spans ф1–ф9).
 
 ## OUT of scope
-- ANY doctor-conduit code (apps/doctor, tables, dispatch, messaging, dialog capture) — phases
-  ф2–ф9 per §4.23-A.
+- ANY doctor-conduit code (apps/doctor, tables, dispatch, messaging, dialog capture) — ф2–ф9.
 - The doctor brain files + §4.23-G corpus weaving — ф5.
-- `ai/mcp/document-reader/` · qa-assistant skills · ANY render/template of existing screens ·
-  any output-format standardization (owner-rejected) · wiring purchase-control.md.
+- `ai/mcp/document-reader/` · qa-assistant skills · any render/template of existing screens · any
+  output-format standardization (owner-rejected) · wiring `purchase-control.md`.
