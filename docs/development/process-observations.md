@@ -89,6 +89,10 @@ in the applied commits; reports are deleted per lifecycle.)
   rules (handlers-obzvon.md / handlers-potential.md) — beats the sketch's specs-move: auto-load on
   matching files, canary-proven CLI 2.1.207; measurement precondition met (530-transcript mine,
   §29/§37/§39=0). Root 13.3→6.6KB byte-identical; 21 refs repointed (2 stale fixed); 6257✓ · P12–P13 pending.
+- 2026-07-12 · owner applied P11 rider (`ba732c98`): unitalk-api.md moved from the UNDOCUMENTED
+  `apps/call_bot/.claude/rules/` (auto-loaded into 0 of 530 sessions — effectively switched off)
+  to `.claude/rules/` with paths `apps/call_bot/**`+`tests/apps/call_bot/**`; byte-identical;
+  timezone.md citation repointed per its keep-in-sync clause; spec links repointed · P12–P13 pending.
 
 | St | Date | Context | Trigger | Observation → idea | Resolution |
 |---|---|---|---|---|---|
