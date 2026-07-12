@@ -68,15 +68,18 @@ print(f"methods indexed: {indexed}")
 print(f"dataclass classes with public methods: {classes}; methods INVISIBLE: {dropped}")
 EOF
 ```
-2026-07-12 output: `methods indexed: 333` · `63 classes; methods INVISIBLE: 541`.
+2026-07-12 output (re-verified verbatim at seed-review): `methods indexed: 333` ·
+`dataclass classes with public methods: 63; methods INVISIBLE: 541`.
 
 **Suggested priority (Design may re-cut, but do NOT silently drop the tail):**
 §1 core + the "Gate blindness" block are the phase's reason to exist; probe quality +
 type design + internal DRY are strongly wanted; docs/test blocks can trail as late
 tasks — but every finding gets an explicit fix-or-reject line in the design.
 
-## 2. Deferred review findings (all verified against code at Post-work; fix or
-consciously reject each at Design — every rejection recorded)
+## 2. Deferred review findings
+
+All verified against code at dry-3 Post-work. The Design session fixes or CONSCIOUSLY
+rejects each — every rejection gets a recorded reason; silent drops are a defect.
 
 ### Gate blindness / silent failure (silent-failure-hunter + code-reviewer)
 - check.sh 7a is a tautology: regen OVERWRITES shards, then `--check` compares against
@@ -211,11 +214,14 @@ phenomnomnominal.github.io/betterer/docs/results-file
 build FAILS on mismatch without writing), cargo-public-api (`UPDATE_SNAPSHOTS=yes` vs
 plain `cargo test`), Kotlin binary-compatibility-validator (`apiDump` vs `apiCheck`;
 check also FAILS on a missing snapshot). No tool's check mode writes the committed
-file. Design implication: shards get the same split — `build_symbols` (local update,
-staged in the working commit) vs `build_symbols --check` run BEFORE regen in the gate
-(or as a suite drift-lock on the committed shards) — never regen-then-compare.
-api-extractor also gates API-report diffs via CODEOWNERS review — matches our
-"owner-signed rebaseline" idea. URLs: api-extractor.com/pages/overview/demo_api_report
+file. Design implication, ADAPTED to our flow (check.sh is deliberately BOTH the local
+update and the gate): keep the gate as the "update" verb (regen + stage), and put the
+"verify" verb where it never regenerates — a SUITE drift-lock asserting the COMMITTED
+shards match the code (`check_shards(_ROOT, docs/system/dry-symbols) == 0`), exactly
+§2's first bullet. Running check-before-regen inside the same gate would red on every
+legit change (§2's note stands) — the two-verb consensus is satisfied by suite=verify,
+gate=update. api-extractor also gates API-report diffs via CODEOWNERS review — matches
+our "owner-signed rebaseline" idea. URLs: api-extractor.com/pages/overview/demo_api_report
 · github.com/Kotlin/binary-compatibility-validator ·
 github.com/cargo-public-api/cargo-public-api
 
