@@ -81,6 +81,10 @@ in the applied commits; reports are deleted per lifecycle.)
   English INCL. the backlog row (verbatim «…» quotes stay original); sync purges REVERSED decision
   text; self-check 6 extended. Evidence fixed: `12a586a7` touched backlog+design, not a hand-off.
   Rider: both Russian hand-offs translated (cost-tracking 30→0 Cyr lines, infra 40→2) · P10–P13 pending.
+- 2026-07-12 · owner applied 2026-07-11 P10 (`0143b4d7` + rider `dad15689`): dev-plan — verify-
+  don't-recall stated ONCE (§2 LAW; §3/§6 point to it; §6 keeps the P2 internal-fact half; honest
+  −4 lines — sketch's «~15» predated P2). Beyond sketch: §7 → `pytest tests/` (contradicted P8);
+  testing.md §19 «~15s»→«~30s». Owner DROPPED the ≤200 pin (official 500 = SKILL.md) · P11–P13 pending.
 
 | St | Date | Context | Trigger | Observation → idea | Resolution |
 |---|---|---|---|---|---|
