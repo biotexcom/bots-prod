@@ -2223,11 +2223,18 @@ Plan constraints). Language: English throughout with verbatim RU UI strings per 
 
 ## New components/concepts
 
-> ⚠️ **Catalog-staleness note (2026-07-12, owner-ordered re-check):** the probe below ran
-> BEFORE dry-3-fix closed — on a catalog blind to `@dataclass` methods (541/874 public methods
-> invisible). A dedicated session re-runs the SAME query on the matured catalog (1908 symbols)
-> and diffs against this report; design amendments only on the owner's «записывай». Each
-> phase's Plan additionally re-probes its own slices per `dev-plan` (standing rule).
+> ✅ **Catalog re-probe done (2026-07-12, owner-ordered dedicated session; recorded on the
+> owner's «применяй»):** the SAME query re-run on the matured post-dry-3-fix catalog (1908
+> symbols, `@dataclass` methods now visible). Diff vs the report below: raw symbol matches
+> 575 → 1011 · features 41 → 40 · duplicate families 34 → 34 (same set, instruction stands);
+> the top similar-symbols list is IDENTICAL. **All three «build new» verdicts STAND:**
+> `read_case_file` — only name-shape `*Reader` protocol matches (`libs/repositories/
+> protocols.py`), no functional twin; `brain_dialogs` — nearest is `LlmUsageRecorder.record`
+> (`libs/llm/usage.py:19`) which records usage/cost numbers at the engine seam, not dialog
+> content — wrong-abstraction to merge, but that SEAM is the placement precedent ф2's writer
+> mirrors; the deliveries map — neighbours are the already-reused `GroupSender` methods +
+> `MediaAttachment`, no conversation-registry twin. Each phase's Plan still re-probes its own
+> slices per `dev-plan` (standing rule).
 
 Reuse probe run 2026-07-12 — `uv run python -m tooling.dry.probe.reuse_probe "doctor case
 tables case snapshot, verdict kind button flow record_response, read_case_file stored file
@@ -2252,3 +2259,13 @@ closed action registry"`. Report (condensed; 575 raw symbol matches, 41 feature 
 Feed into the verdict: confirms §2 **`Reuse verdict:` EXTEND existing components** — no new
 frameworks; genuinely new narrow pieces only where the probe shows no neighbour
 (`read_case_file`, `brain_dialogs`, the deliveries map).
+
+**Reuse anchors surfaced by the matured catalog (re-probe 2026-07-12)** — `@dataclass` members
+the blind catalog could not see; the named phase's Plan cites them instead of building anew:
+- `ToolSignals` (`libs/llm/mcp/registry.py:37`) — the existing code-set delivery-truth
+  side-channel from a tool: ф5 verdict tools + ф7 `read_case_file` reuse it, no new channel.
+- `MediaAttachment` (`libs/llm/engine/claude_process_manager.py:65`) — the existing
+  file→model streaming-input envelope: ф7 `read_case_file` returns file content through it.
+- `FlowPrompts.brain_*` (`libs/templates/flows.py:79–110`) — the existing brain-dialog
+  banner/prompt set (entry prompt · could-not-process · saved-screen-stale): candidate for the
+  ф5/ф7 dialog fallbacks before any new template is written.
