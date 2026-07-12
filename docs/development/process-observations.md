@@ -54,6 +54,10 @@ in the applied commits; reports are deleted per lifecycle.)
   agent-facts-are-hypotheses + reproduce-the-disease spike rule + ledger re-verify slot; dev-plan
   gains consumer-shape probe checkbox (NEW surfaces only) + internal-fact file:line in GROUND-TRUTH.
   Sketch reshaped (external-fact citation line already existed — not duplicated) · P3–P13 pending.
+- 2026-07-12 · owner applied 2026-07-11 P3 STRENGTHENED (commit `6e15fafd`): dev-execute §6
+  INVOKE the three doc skills (never sync from memory) + §7 Step-6 ledger line names each
+  invocation (hook-backed slot, beyond the sketch); dev-plan §5 gains the mandatory
+  Knowledge-sync task template line · P4–P13 pending. Same day: worktree-baseref fix `46366a9a`.
 
 ## Log
 
