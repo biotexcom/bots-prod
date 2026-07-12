@@ -69,6 +69,10 @@ in the applied commits; reports are deleted per lifecycle.)
   never read a proving command through a pipe (masks the exit code; proven live `false|tail`→0).
   🚫 ruff-format half DECLINED by owner (Post-work /lint self-heals it; adjacent to the already-
   declined end-of-Execute lint gate) — do not re-propose without a recurrence pattern · P7–P13 pending.
+- 2026-07-12 · owner applied 2026-07-11 P7 (commit `1e767cb4`): error-handling.md §5 — Telegram
+  degradation catches transient-complete (`TelegramNetworkError`+`TelegramServerError`; RetryAfter
+  only sans GroupSender). Beyond sketch: carve-out for propagate-by-design class (`_edit_message`,
+  handlers.md §18). aiogram semantics verified: 3.29.1 source + docs.aiogram.dev · P8–P13 pending.
 
 ## Log
 
