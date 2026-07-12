@@ -1,7 +1,7 @@
 """The 4-source design-time reuse probe (dry-3 row 4).
 
 Pipeline: split the concept query → glossary-expand (RU→EN) → each source's
-``find`` → merge/dedupe → liveness-rank (C2) → print two halves (similar
+``find`` → merge/dedupe → liveness-rank → print two halves (similar
 symbols / similar FEATURES) with an honest truncation line → duplicate-family
 radar (unless ``--no-radar``) → bump the KPI runs counter. Exit 0 ALWAYS —
 'nothing found' printed is a valid report (the hook gates the SECTION being
@@ -126,6 +126,7 @@ def _print_sources_line(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """CLI: the 4-source design-time reuse probe."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("query")
     parser.add_argument("--top", type=int, default=7)

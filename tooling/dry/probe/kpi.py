@@ -1,9 +1,9 @@
-"""Probe KPI counters — machine-printed cumulative numbers (review m19).
+"""Probe KPI counters — machine-printed cumulative numbers.
 
 ``kpi.json`` rides the working commit: ``reuse_probe`` bumps ``runs`` on every
-invocation (accepted, grill #5); Post-work records the radar-vs-probe
+invocation (accepted lockfile behaviour); Post-work records the radar-vs-probe
 cross-check via ``record hit|miss`` (dev-post-work step 3). ``print`` never
-writes — a check must not mutate state (C8). The miss date comes from
+writes — a check must not mutate state. The miss date comes from
 ``git log -1 --format=%as HEAD`` — deterministic, never the wall clock.
 """
 
@@ -77,6 +77,7 @@ def _head_commit_date(repo_root: Path = REPO_ROOT) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """CLI: print or record the probe KPI counters."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["record", "print"])
     parser.add_argument("outcome", nargs="?", choices=list(_OUTCOMES))

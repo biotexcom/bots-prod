@@ -2,7 +2,7 @@
 
 Parses the lock-3-stable ``| `key` | `path` | description | consumers |``
 row format (header English after dry-3 Task 5). Also exposes
-``consumers_by_module`` — the liveness join for the probe's ranking (C2).
+``consumers_by_module`` — the liveness join for the probe's ranking.
 """
 
 import re
@@ -59,7 +59,7 @@ def find(terms: frozenset[str], repo_root: Path) -> list[Candidate]:
 
 
 def consumers_by_module(repo_root: Path) -> dict[str, int]:
-    """Registry consumer counts keyed by module — the ranking join (C2)."""
+    """Registry consumer counts keyed by module — the ranking join."""
     registry = _registry_path(repo_root)
     if not registry.exists():
         return {}

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# tooling/dry — THE Post-work gate entry point (design §4.10).
-# Sub-steps print one-line verdicts; the script's exit code is the gate.
+# tooling/dry — THE Post-work gate entry point (see tooling/dry/README.md
+# "Running the gate"). Sub-steps print one-line verdicts; the script's exit
+# code is the gate.
 set -euo pipefail
-# CWD pin — anchored on the SCRIPT's location (plan C14): callable from ANY
+# CWD pin — anchored on the SCRIPT's location: callable from ANY
 # directory, even outside the repo; ast-grep/jscpd globs resolve vs this CWD.
 cd "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 

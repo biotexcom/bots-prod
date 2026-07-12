@@ -3,10 +3,12 @@
 No off-the-shelf pairs→families tool exists (verified 2026-07-10) — this
 composes the in-house union-find from ``tooling/dry/jscpd/gate.py`` on
 purpose, never a second implementation. jscpd-server MCP NOT adopted — 4.2.5
-engine skew vs the pinned 5.x (review M2). The jscpd version has ONE pin:
-``JSCPD_VERSION=`` in check.sh, read at runtime by ``jscpd_version`` (§4.4).
-``run_radar`` stays a thin untested wrapper mirroring check.sh's proven
-invocation (C7) — the suite drives ``families`` with constructed pairs.
+engine skew vs the pinned 5.x. The jscpd version has ONE pin:
+``JSCPD_VERSION=`` in check.sh, read at runtime by ``jscpd_version``
+(shape-locked in tests/tooling/dry/test_probe_clusters.py). ``run_radar``
+mirrors check.sh's proven invocation; its unavailability path is suite-driven,
+the npx happy path is not — the suite drives ``families`` with constructed
+pairs.
 """
 
 import json

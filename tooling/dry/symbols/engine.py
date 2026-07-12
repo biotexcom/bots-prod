@@ -57,7 +57,7 @@ class Symbol:
 
 
 def symbol_id(symbol: Symbol) -> str:
-    """Stable identity — a file move reds the symbol as new (intended, grill #15)."""
+    """Stable identity — a file move reds the symbol as new (intended)."""
     return f"{symbol.file}::{symbol.qualname}"
 
 

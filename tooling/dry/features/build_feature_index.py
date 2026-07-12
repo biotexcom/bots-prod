@@ -3,10 +3,11 @@
 Row unit = spec FILE under docs/system/apps/** + docs/system/libs/** (m6);
 every field machine-derived: name from the H1, description from the first
 prose line after it (the dev-system-spec convention), date from git — an
-untracked spec renders "—", never the wall clock (C12). Description-less
-specs are counted as debt and flagged inline (grill #10: the counter flags,
-the convention fixes forward — ZERO hand-typed overrides). Regen-only,
-always exit 0 (lockfile behaviour, staged by check.sh step 7d).
+untracked spec renders "—", never the wall clock. Description-less
+specs are counted as debt and flagged inline (the counter flags,
+the convention fixes forward — ZERO hand-typed overrides). Regen mode
+writes and exits 0 unless the 0-row floor fires (lockfile behaviour,
+staged by check.sh step 7d); ``--check`` is the determinism tooth.
 """
 
 import argparse
@@ -45,7 +46,7 @@ def _spec_date(repo_root: Path, spec: Path) -> str | None:
         "--",
         spec.relative_to(repo_root).as_posix(),
     )
-    # git failure or untracked spec → None, never the wall clock (C12)
+    # git failure or untracked spec → None, never the wall clock
     return (out or "").strip() or None
 
 
@@ -130,6 +131,7 @@ def _short_sha(repo_root: Path) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """CLI: regen or --check docs/system/FEATURES.md."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=REPO_ROOT)
     parser.add_argument("--check", action="store_true")

@@ -78,6 +78,7 @@ def check_freshness(repo_root: Path, skill_dir: Path) -> FreshnessReport:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """CLI: card freshness report (report-only)."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=REPO_ROOT)
     parser.add_argument("--skill-dir", type=Path, default=_SKILL_DIR)

@@ -7,9 +7,10 @@ a trailing ``# dry: skip -- <reason>`` comment anywhere in the symbol's HEADER
 decorated symbol at its first decorator, while the comment physically sits on
 the ``def``/``class`` line) with a non-stub reason of >= 20 chars. Hatches are
 located via ``tokenize`` COMMENT tokens ONLY — a hatch-shaped string literal is
-data, not a hatch (§4.10 canary trap). Baseline lives at
-``tooling/dry/symbols/baseline.json`` (distinct from the jscpd
-``tooling/dry/baseline.json`` — review m13).
+data, not a hatch (string-literal trap, drift-locked in
+tests/tooling/dry/test_check_new_symbols.py). Baseline lives at
+``tooling/dry/symbols/baseline.json`` (a DIFFERENT file from the jscpd
+``tooling/dry/baseline.json``).
 """
 
 import argparse
@@ -358,6 +359,7 @@ def _prune(repo_root: Path) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """CLI: W4 ratchet — snapshot / shrink / check / prune."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=None)
     parser.add_argument("--baseline", type=Path, default=_DEFAULT_BASELINE)

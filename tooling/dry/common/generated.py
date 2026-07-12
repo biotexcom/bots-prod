@@ -9,7 +9,7 @@ def generated_line(sha: str, extra: str = "") -> str:
 
 
 def comparable_lines(text: str) -> list[str]:
-    """Text lines minus the volatile ``<!-- generated:`` header (C4)."""
+    """Text lines minus the volatile ``<!-- generated:`` header."""
     return [
         line for line in text.splitlines() if not line.startswith(GENERATED_MARKER)
     ]

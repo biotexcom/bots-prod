@@ -2,7 +2,7 @@
 
 Each ``sources/<name>.py`` exposes ``find(terms, repo_root) -> list[Candidate]``
 and ``health(repo_root) -> SourceStatus`` — a 5th source (semantic search,
-dry-4) pours into the same shape. Match rule (C3): a candidate matches when ANY
+dry-4) pours into the same shape. Match rule: a candidate matches when ANY
 expanded query term is a casefold substring of its searchable text.
 """
 

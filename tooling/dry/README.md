@@ -10,7 +10,7 @@ blocks on old debt. It is NOT imported by the bot, never ships in the prod image
 (`tooling` is in `.dockerignore`), and is exempt from structlog/error-topic rules —
 scripts print one-line verdicts to stdout; `tests/tooling/dry/` locks behaviour.
 
-## The parts (dry-1 shipped 1–4+6, dry-2 shipped 5, dry-3 shipped 7–12)
+## The parts (dry-1 shipped 1–4+6, dry-2 shipped 5 (extended by dry-3), dry-3 shipped 7–12)
 
 1. **ast-grep blacklist** (`ast-grep/`) — one YAML rule per "old → new"
    migration decision; an error-severity hit anywhere = red gate. A permanent
@@ -29,7 +29,8 @@ scripts print one-line verdicts to stdout; `tests/tooling/dry/` locks behaviour.
    repo-wide; the pre-existing violation wave is absorbed once via `--add-noqa`
    (one mechanical commit) and then ratcheted: `size_ratchet.py` locks noqa counts
    shrink-only and caps files at 1000 lines (allowlist for the pre-existing
-   violators, also shrink-only).
+   violators, also shrink-only); check.sh runs `--shrink` then `--check`
+   (growth reds the gate).
 5. **dev-* skill gates** (shipped in dry-2/dry-3) — the reuse gates wired into
    `dev-design`/`dev-plan`/`dev-execute`/`dev-post-work` + the
    `require-selfverify.sh` hook: a NEW design doc must carry a line-anchored
@@ -133,8 +134,15 @@ tooling/dry/
     └── build_feature_index.py  # spec index generator → docs/system/FEATURES.md
 ```
 
-Generated artifacts (committed, regen-only): `docs/system/dry-registry.md`,
-`docs/system/dry-symbols/*.md`, `docs/system/FEATURES.md`.
+Generated artifacts staged by the gate (committed, regen-only):
+`docs/system/dry-registry.md`, `docs/system/dry-symbols/*.md`,
+`docs/system/FEATURES.md`, `tooling/dry/baseline.json`,
+`tooling/dry/size-baseline.json`, `tooling/dry/symbols/baseline.json`,
+`tooling/dry/probe/kpi.json` (ride-along — the probe bumps it, the gate only
+stages it).
+
+`tooling/` itself is OUT of the index/ratchet scope (scan roots are `apps/`
+`libs/`) — its docstring discipline is convention, not a gate.
 
 ## Running the gate
 

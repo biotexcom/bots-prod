@@ -3,10 +3,10 @@
 Regen mode (no flags) prints the delta vs the last commit plus per-shard stats
 and always exits 0 (lockfile behaviour, staged by check.sh). ``--check``
 re-renders in memory and compares against the on-disk shards EXCLUDING the
-volatile ``<!-- generated:`` header line (C4) — exit 1 on any drift, missing
-or extra shard. Shards of vanished packages are deleted on regen (C9).
+volatile ``<!-- generated:`` header line — exit 1 on any drift, missing
+or extra shard. Shards of vanished packages are deleted on regen.
 Machine consumers never parse these shards — they call
-``engine.collect_symbols()`` live (grill #14).
+``engine.collect_symbols()`` live (the shards are display artifacts).
 """
 
 import argparse
@@ -40,7 +40,7 @@ def _display_signature(symbol: Symbol) -> str:
     if symbol.kind is not SymbolKind.CONST:
         return symbol.signature
     value = symbol.value or ""
-    if len(value) > _CONST_VALUE_MAX:  # display-only truncation (C11)
+    if len(value) > _CONST_VALUE_MAX:  # display-only truncation
         value = value[:_CONST_VALUE_MAX] + "…"
     return f"{symbol.qualname} = {value}"
 
@@ -147,7 +147,7 @@ def check_shards(repo_root: Path, out_dir: Path) -> int:
 
 
 def _row_keys(text: str) -> set[tuple[str, str]]:
-    """Delta keys per row: (signature, file) — line numbers excluded (C5)."""
+    """Delta keys per row: (signature, file) — line numbers excluded."""
     keys: set[tuple[str, str]] = set()
     for line in text.splitlines():
         match = _ROW_RE.match(line)
@@ -189,6 +189,7 @@ def print_delta(repo_root: Path, out_dir: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """CLI: regen the per-package symbol shards, or --check them."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--out", type=Path, default=None)

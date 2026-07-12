@@ -1,7 +1,7 @@
 """Probe source 1: the live symbol walk.
 
 Calls ``engine.collect_symbols()`` LIVE — parsing the generated markdown
-shards anywhere in ``probe/`` is a defect (grill #14).
+shards anywhere in ``probe/`` is a defect (the shards are display artifacts).
 """
 
 from pathlib import Path

@@ -1,4 +1,5 @@
-"""Registry zones + coverage config (design §4.4).
+"""Registry zones + coverage config (drift-locked in
+tests/tooling/dry/test_registry_drift.py).
 
 ``COUNTED_TOP_LEVEL`` are the import-graph roots; every other top-level Python
 home must appear in ``EXCLUDED_TOP_LEVEL`` (with its reason) or
@@ -11,7 +12,7 @@ from pathlib import Path
 
 COUNTED_TOP_LEVEL: frozenset[str] = frozenset({"apps", "libs"})
 
-# name → reason (verbatim design §4.4) — lock 4 coverage input.
+# name → reason — lock 4 coverage input (every top-level dir must be here).
 EXCLUDED_TOP_LEVEL: dict[str, str] = {
     "tests": "not product code",
     "webapp": "JS, no Python import graph",

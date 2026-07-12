@@ -3,7 +3,8 @@
 A card is a ``### <dotted.module.path>`` heading followed by a backtick-quoted
 repo-relative path line, optionally followed (directly) by a
 ``**Card scope:** paths `a.py`, `b.py` · verified `<short-sha>``` line — the
-freshness back wall (dry-3 §4.5). Cards live in ``.claude/skills/dry/SKILL.md``
+freshness back wall (``tooling/dry/cards_freshness.py`` consumes it). Cards
+live in ``.claude/skills/dry/SKILL.md``
 and any ``cards-*.md`` beside it. The registry generator unions card keys into
 its row set; drift-lock 1 asserts every card cites a real, matching module.
 """
