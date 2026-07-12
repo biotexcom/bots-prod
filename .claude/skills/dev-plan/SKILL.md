@@ -106,9 +106,13 @@ patch around it.
   (`dev-system-spec` · `dev-manager-skill` · `dev-ai-brain`).
 
 ## 5. Write the plan — `superpowers:writing-plans`
-Invoke `superpowers:writing-plans`; write to
+Invoke `superpowers:writing-plans` for its task structure, bite-sized TDD steps and
+No-Placeholders discipline ONLY. Overridden by THIS cycle: the save path is
 `docs/development/plans/<YYYY-MM-DD>-<feature>.md` (same `<feature>` slug as the design /
-hand-off). Plan for a ZERO-CONTEXT executor — every task names exact files, the test, the run
+hand-off — never `docs/superpowers/plans/`); no superpowers executor header (subagents are
+FORBIDDEN here — the executor is `dev-execute`); and NO end-of-plan "which approach?" question
+(the Plan stage asks the owner NOTHING — the hand-off sets `NEXT: Execute`).
+Plan for a ZERO-CONTEXT executor — every task names exact files, the test, the run
 command, the expected output. NO placeholders ("TBD" / "handle errors" / "etc."). Structure:
 - **Context briefing** — architecture + stack; links to design / rules to read FIRST; global
   constraints (exact limit values); the §2 skill audit trail (read / skip); out of scope.
