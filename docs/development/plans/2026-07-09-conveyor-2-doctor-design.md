@@ -1,6 +1,8 @@
 # Конвейер-2 · Врач (doctor conduit) — design
 
-> Date: 2026-07-09 · Status: **DRAFT — written item-by-item with the owner** (live discussion).
+> Date: 2026-07-09 · Status: **APPROVED — design CLOSED 2026-07-12** (written item-by-item with
+> the owner 2026-07-09..12, owner's «закрывай дизайн»; survives until the LAST implementation
+> phase's Post-work — multi-phase design, §4.23-A).
 > Foundation: `2026-07-02-conduit-0-foundation-design.md` (§2/§4/§6/§9/§9А/§17). Screen-level
 > prior art: archive `2026-06-18-lab-system-unified-design.md` §13 — each agreed item below
 > REPLACES its §13 slice. Every UI string is quoted verbatim in Russian (bilingual `_t(ru, uz)`
@@ -65,7 +67,11 @@ matrix exactly, computed — never stored; (e) on deploy day every existing girl
 exactly as the day before (zero migration, §4.11); (f) the phase passes the foundation-§16
 live acceptance on LAB against `others/acceptance/anylysis/`.
 
-## 2. Decision (PRELIMINARY — finalized at finish per dev-design §11)
+## 2. Decision (finalized 2026-07-12)
+
+**Implementation split (§4.23-A):** phase 1 = `conveyor-2-brain-sweep` (existing brains + common
+rules, own Plan → Execute → Post-work) → phase 2 = `conveyor-2-doctor` (everything else in this
+design; its Plan may propose further slicing to the owner).
 
 **Architecture & placement** (details in §4.10/§4.13): `apps/doctor/` mirrors `apps/lab/`
 (features/board + dialog · services · repositories · adapters · providers); the brain at
@@ -87,14 +93,11 @@ Conceptual items agreed with the owner on 2026-07-09. Status: ✅ agreed → §4
 **Discussion order (owner 2026-07-09): the whole COMMUNICATION block — items 5, 11, 12, 13
 (manager ↔ doctor ↔ lab messaging, incl. главврач + медсестра roles) — is discussed LAST.**
 Numbers stay stable — they are how the owner and the doc refer to items.
-**REMAINING ROAD (for the continuing session):** the COMMUNICATION BLOCK IS DONE
-(№5/№11/№12/№13/№17/№22 → §4.16–§4.19). №24 is DONE (2026-07-11: report =
-`others/harvest/data/analysis/REPORT.md`; findings folded into §4.5-4/§4.6/§4.17/§4.18/§4.21/§4.22
-with PER-ITEM owner approval in chat — the §4.21-8 «session does not edit» rule was lifted by
-the owner for that fold). №21 is DONE (2026-07-12: decisions = §4.23; the sweep becomes its
-OWN FIRST implementation phase — §4.23-A). Left: Grill (§5) → self-review (§6) → finalize
-§1/§2 → finish per `dev-design` §11 (ledger, hand-off, backlog — the backlog/§3 record the
-§4.23-A phase split — commit).
+**DESIGN CLOSED 2026-07-12** — all 24 items ✅ (№24 folded 2026-07-11 with per-item owner
+approval; №21 last → §4.23). Grill = §5 · self-review = §6 · §1/§2 finalized. Implementation
+phases seeded in the backlog: 1) `conveyor-2-brain-sweep` (hand-off exists, NEXT: Plan) →
+2) `conveyor-2-doctor` (waits for the sweep's Post-work). This file survives until the LAST
+phase's Post-work.
 Pending owner from §4.17 research: the digest board idea + response-deadline forms (neither adopted nor
 rejected).
 Every item: discuss with the owner → write ONLY on his «записывай» (see the header rule).
@@ -2101,11 +2104,60 @@ run dir there).
 
 ## 5. Grill results
 
-TBD (run before finish).
+Run 2026-07-12 (pre-mortem ≥5 causes · red-team · inversion · prerequisite feasibility).
+
+**Pre-mortem («3 months later it failed — why?») — causes + dispositions:**
+1. **Doctors don't feed the interrogation ladder** (write «Ок», voice, rants — corpus-proven
+   style) → verdicts unrecorded, girls pile at 🥼. Mitigations already designed: one-tap kind
+   buttons (§4.7-1), depth-scaled ladder (approve = one light ❓, §4.7-3), repeat-«можно» exempt
+   from motivation (§4.18-C3a), voice transcribed to text (§4.17-A10), free-text fallback,
+   главврач override (§4.16-B5), the stuck counter visible to the manager (§4.2). Residual
+   ACCEPTED + a mandatory live-acceptance scene «неразговорчивый врач» (METHOD.md).
+2. **Fragmented multi-message verdicts** (self-reply chains over minutes, 759305→759310) — the
+   brain interrogates after the first fragment, irritating the doctor. Mitigations: batching
+   (§4.18-A2), rebuild-before-send + stale-confirm retirement (§4.18-A4), a later verdict
+   supersedes (§4.16-B5). Residual ACCEPTED + acceptance scene with a real corpus chain.
+3. **File-number instability** (red-team catch) — if the STATE file list is a positional index,
+   a new file arriving mid-dialog shifts numbers and «файл 3» binds to the WRONG file across
+   `read_case_file` / `deliver file_no` / evidence recording. MITIGATED NOW — Plan constraint:
+   file numbers are per-case append-only ordinals FROZEN at capture; one numbering shared by the
+   STATE list and every tool; never re-sorted.
+4. **Restart eats a group burst** (red-team catch) — the §4.18-A2 debounce buffer + per-topic
+   FIFO must live in Redis (the repo state rule), never in process memory; an in-memory buffer
+   silently drops doctor messages on deploy. MITIGATED NOW — Plan constraint.
+5. **A delivery path forgets the deliveries map** (§4.17-A5) — swipe-reply resolution and
+   «document rides with the question» silently die; the corpus «не её анализы» error class
+   returns. MITIGATED NOW — Plan constraint: the map write lives INSIDE the single topic-post
+   seam (one choke point); a drift-lock enumerates every sender.
+6. **The 12 h sweep kills a live topic** when an open question was not marked open — bounded by
+   the 1:1 rebuild (§4.6-2); the typed open/answered status is written by CODE at ask delivery
+   (§4.17-A7), not by brain judgment. Residual ACCEPTED (rebuild heals, nothing is lost).
+7. **Calm-tone under-trigger in the brain sweep** — mitigated by the §4.23-D eval belt («до»
+   snapshot + 12 named probes) and by the sweep being an isolated FIRST phase (cheap rollback).
+8. **Deploy-day repaint of ~6 legacy cure-first girls** (§4.16-A) — ACCEPTED deviation from
+   §1(e), owner-approved 2026-07-11; colour+toast only.
+
+**Inversion — the failure-guaranteeing moves are all absent:** no pings to managers (the single
+owner-approved girl-less DM exception, §4.19-1); no stored gate/round state (everything
+fold-computed, §4.11/§4.12); no brain-attributed rights (actor id verified in code,
+§4.16-B3/§4.18-B1); no verdict without motivation+evidence (code invariant §4.16-B1).
+
+**Prerequisite feasibility — every load-bearing external bet was spiked DURING design:** PDF+mp4
+document-album live probe (§4.6-5) · topic icon sticker set fetched live (§4.6-4) · Bot API
+no-age-limit replies verified (§4.8-3) · voice transcription cost measured $0.037/8 files
+(§4.17-A10) · Gemini vision + GCS already in prod (Конвейер-1). Owner-side setup (two groups,
+registry rows, doctor onboarding) mirrors the proven lab rollout.
 
 ## 6. Self-review
 
-TBD (run before finish).
+Passed 2026-07-12: **contradictions** — №24-fold consistency pass (`716a34a4`) + §4.22↔§4.23
+cross-check (principles vs decisions — consistent); **duplication** — §4.23 references earlier
+sections, never restates them; **ambiguity** — §4.23 re-read as a zero-context session: 4 gaps
+found and fixed BEFORE its commit (B2 «one line» → short enumeration with per-type semantics;
+B8 third example site; blanket fate for `2-glossary`/`4-actions`/`6-pipeline-knowledge`; §D
+artefact location); **completeness** — every §3 item ✅ with its §4.x section; **scope** — split
+into implementation phases (§4.23-A); **unproven assumptions** — promoted to §5 (three became
+Plan constraints). Language: English throughout with verbatim RU UI strings per the header rule.
 
 ## 7. Out of scope
 
@@ -2113,3 +2165,32 @@ TBD (run before finish).
   are deleted from the lab panels (§4.6 item 7). It exists nowhere in the conveyor.
 - Treatment EXECUTION (purchase control, closing gate) — Конвейер-3; this phase only lays the
   attributed prescription records.
+- Output-format standardization beyond `dialog-output.md` (a unified render style table / any
+  repaint of existing screens) — REJECTED by the owner 2026-07-12 («вообще ничего не делай»);
+  do not re-propose. §4.23-B8 (▸-format home stays `1-formatting.md` §8) is the final word.
+
+## New components/concepts
+
+Reuse probe run 2026-07-12 — `uv run python -m tooling.dry.probe.reuse_probe "doctor case
+tables case snapshot, verdict kind button flow record_response, read_case_file stored file
+reader tool, deliver_to_topic file_no attachment, brain_dialogs dialog capture table,
+conversation registry deliveries map message envelope, girl-less shelf storage,
+doctor-operator brain surface builder, lab file triage glance classifier, smart buttons
+closed action registry"`. Report (condensed; 575 raw symbol matches, 41 feature matches,
+34 duplicate families):
+- **Similar symbols (top):** `styled_button` / `libs.telegram.colored_button` (the §4.7 green
+  verdict buttons — REUSED, not rebuilt) · `edit_message` / `edit_keyboard`
+  (`libs/telegram/edit_message.py` — the §4.7 keyboard-only state swaps — REUSED) ·
+  `LabBindingConfig` (`libs/core/config.py:33` — the env-config shape the §4.10 DB registry
+  deliberately REPLACES for doctors) · `FlowStepAction` (`libs/flows/` — manager-side only,
+  not a doctor-side neighbour).
+- **Similar features:** `docs/system/apps/lab/general-board.md` (the lab board twin — the §4.6
+  «Заключения» board is the SAME mechanism extended) · the logging-events registries (doctor
+  events extend the same registry pattern).
+- **Duplicate families in area:** 34 pre-existing families (potential handler/render bodies —
+  track_b/track_d flows, sub-card renders). None is created by this design; the doctor
+  handlers/renders at Plan MUST NOT add new instances to these families — re-run the probe at
+  Plan and route around the listed extraction moments.
+Feed into the verdict: confirms §2 **`Reuse verdict:` EXTEND existing components** — no new
+frameworks; genuinely new narrow pieces only where the probe shows no neighbour
+(`read_case_file`, `brain_dialogs`, the deliveries map).
