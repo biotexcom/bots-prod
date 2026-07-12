@@ -55,6 +55,21 @@ def test_grouped_by_project_and_links_keep_md(tmp_path: Path) -> None:
     assert "](/" not in text  # links never lead with /
 
 
+def test_check_mode_red_on_hand_edit_green_after_regen(tmp_path: Path) -> None:
+    from tooling.dry.features.build_feature_index import main
+
+    repo = _make_repo(tmp_path)
+    assert main(["--root", str(repo)]) == 0          # regen writes the index
+    assert main(["--root", str(repo), "--check"]) == 0
+    out = repo / "docs/system/FEATURES.md"
+    out.write_text(
+        out.read_text(encoding="utf-8").replace("media intake", "EDITED"),
+        encoding="utf-8",
+    )
+    assert main(["--root", str(repo), "--check"]) == 1
+    assert "EDITED" in out.read_text(encoding="utf-8")  # check never writes
+
+
 def test_untracked_spec_renders_dash_date(tmp_path: Path) -> None:
     repo = _make_repo(tmp_path)
     (repo / "docs/system/libs/fresh.md").write_text(

@@ -9,6 +9,7 @@ outside its feature package). Regen runs inside check.sh (lockfile behaviour) �
 this script always exits 0; drift-lock 3 checks structure, never freshness.
 """
 
+import argparse
 import sys
 from ast import get_docstring, parse
 from dataclasses import dataclass
@@ -17,6 +18,7 @@ from pathlib import Path
 
 import grimp
 
+from tooling.dry.common.generated import check_generated
 from tooling.dry.common.paths import REPO_ROOT, path_for_module
 from tooling.dry.registry.cards import parse_cards
 from tooling.dry.registry.config import (
@@ -175,7 +177,11 @@ def _render(
     return "\n".join(lines) + "\n"
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    # no --root: grimp walks the real repo by construction (importable packages)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args(argv)
     graph = grimp.build_graph("apps", "libs")
     carded = {card.key for card in parse_cards(_SKILL_DIR)}
     zone = zone_modules(REPO_ROOT)
@@ -188,9 +194,17 @@ def main() -> int:
     common_without_cards = tuple(
         m for m in zone if not m.startswith("libs.") and m not in carded
     )
-    _OUTPUT.write_text(
-        _render(rows, demote, promote, libs_without_cards, common_without_cards)
-    )
+    fresh = _render(rows, demote, promote, libs_without_cards, common_without_cards)
+    if args.check:
+        if not _OUTPUT.exists():
+            print(f"registry --check: RED — {_OUTPUT} missing")
+            return 1
+        if not check_generated(fresh, _OUTPUT.read_text()):
+            print("registry --check: RED — drifted (hand edit or stale regen)")
+            return 1
+        print("registry --check: OK")
+        return 0
+    _OUTPUT.write_text(fresh)
     stale_allowlist = MISSING_CARD_ALLOWLIST & carded
     if stale_allowlist:
         print(f"registry: WARNING stale allowlist entries: {sorted(stale_allowlist)}")

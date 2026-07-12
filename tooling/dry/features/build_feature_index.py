@@ -16,6 +16,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from tooling.dry.common.generated import check_generated
 from tooling.dry.common.paths import REPO_ROOT
 
 _HEADER = (
@@ -136,11 +137,22 @@ def _short_sha(repo_root: Path) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=REPO_ROOT)
+    parser.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
     repo_root: Path = args.root
     rows = collect_specs(repo_root)
     out = repo_root / "docs/system/FEATURES.md"
-    out.write_text(render_index(rows, _short_sha(repo_root)))
+    fresh = render_index(rows, _short_sha(repo_root))
+    if args.check:
+        if not out.exists():
+            print(f"feature index --check: RED — {out} missing")
+            return 1
+        if not check_generated(fresh, out.read_text()):
+            print("feature index --check: RED — drifted (hand edit or stale regen)")
+            return 1
+        print("feature index --check: OK")
+        return 0
+    out.write_text(fresh)
     debt = sum(1 for row in rows if row.description is None)
     print(f"feature index: {len(rows)} rows · {debt} without a description")
     return 0

@@ -46,8 +46,9 @@ npx -y "jscpd@${JSCPD_VERSION}" apps libs --absolute \
   --reporters json --silent --no-tips --output "$tmp"
 uv run python -m tooling.dry.jscpd.gate "$tmp/jscpd-report.json"
 
-# 6. registry regen (lockfile behaviour — staged below like uv.lock)
+# 6. registry regen (lockfile behaviour) + determinism/hand-edit tooth
 uv run python -m tooling.dry.registry.build_registry
+uv run python -m tooling.dry.registry.build_registry --check
 
 # 7. SIZE ratchet — shrink counts down (auto), then RED on any GROWTH. --shrink
 #    alone always exits 0; --check is what makes a new noqa or >1000-line file red
@@ -71,8 +72,9 @@ uv run python -m tooling.dry.symbols.check_new_symbols --shrink
 # 7c. cards freshness (report-only, never red)
 uv run python -m tooling.dry.cards_freshness
 
-# 7d. feature index regen
+# 7d. feature index regen + determinism tooth
 uv run python -m tooling.dry.features.build_feature_index
+uv run python -m tooling.dry.features.build_feature_index --check
 
 # 7e. probe KPI (report-only)
 uv run python -m tooling.dry.probe.kpi print

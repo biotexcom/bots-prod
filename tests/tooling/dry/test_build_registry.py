@@ -39,6 +39,16 @@ def test_demote_only_when_single_project_and_libs() -> None:
     assert demote_candidates(rows) == ("libs.a",)
 
 
+def test_registry_check_compare_is_volatile_line_free() -> None:
+    # grimp cannot walk fixture trees (importable real packages only) — the
+    # --check determinism compare is this pure function + the check.sh wiring.
+    from tooling.dry.common.generated import check_generated
+
+    a = "# DRY registry — generated\n| `k` | `p` | d | 1 | libs | libs |\n"
+    assert check_generated(a, a)
+    assert not check_generated(a, a.replace("| 1 |", "| 2 |"))
+
+
 def test_parse_cards_roundtrip(tmp_path: Path) -> None:
     (tmp_path / "SKILL.md").write_text(
         "---\nname: dry\n---\n\n### apps.lab.features.board.card_ops\n"
