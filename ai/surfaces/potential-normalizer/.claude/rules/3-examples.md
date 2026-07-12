@@ -20,7 +20,7 @@ Output:
 
 ---
 
-## One treatment with stages → prose, NOT a list
+## One treatment with stages → prose, not a list
 
 Input: "chlamydia. doxycycline 100 mg twice a day for 14 days, then control
 2 weeks after the course ends"
@@ -73,7 +73,7 @@ The period has not come yet — the earlier "started" record was a mistake.
 
 ---
 
-## Correction → rewrite in full, NO meta-comments
+## Correction → rewrite in full, no meta-comments
 
 First input: "chlamydia in the analyses, doctor prescribed doxycycline
 100 mg twice a day for 14 days"
@@ -84,16 +84,16 @@ course of 14 days.
 
 Correction: "remove the dosage"
 
-CORRECT output:
+Correct output:
 Chlamydia found in the analyses. Doxycycline prescribed, course of 14 days.
 
-WRONG output (NEVER do this):
+Wrong output — never open with an apology or a preamble:
 Sorry, here is the corrected version:
 Chlamydia found in the analyses. Doxycycline prescribed, course of 14 days.
 
 ---
 
-## ADDITION → one coherent prescription, not two glued blocks
+## An addition → one coherent prescription, not two glued blocks
 
 ACTION: treatment addition
 CURRENT TREATMENT: Euthyrox 50 mcg daily for 60 days, TSH control in

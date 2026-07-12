@@ -15,16 +15,16 @@ and nothing beyond it: anything else was never approved by a doctor, so nobody c
 - **PREPAY** — we transfer first, then she buys: our transfer comes first, before her receipt.
 
 ## The pieces — collected in any order, over time (not a fixed sequence)
-- a **price reference** — needed only when WE pay (reimburse / prepay); how you know it is
-  surface-specific: **analyses** → the lab **price-list FILE** (when there is one); **treatment** → there
+- a **price reference** — needed only when we pay (reimburse / prepay); how you know it is
+  surface-specific: **analyses** → the lab **price-list file** (when there is one); **treatment** → there
   is no price list — the **receipt** is what we pay against (the manager checks it). An amount stated in
   words with no basis → record "no confirmation" and keep waiting. Under **PREPAY**, a receipt for the
   prepaid amount must come back.
-- **card + passport** in ONE photo — where the money goes: the passport must be HERS (match the one on
+- **card + passport** in one photo — where the money goes: the passport must be hers (match the one on
   file); the card may be a relative's.
 - her **receipt(s)** — proof she bought the agreed set.
 - **our transfer** — the accountant's banking-app screenshot showing the receiving card. It proves the
-  money LEFT us; it approves nothing and closes nothing on its own.
+  money left us; it approves nothing and closes nothing on its own.
 
 They arrive incrementally and in any order (the receipt may come before or after the card+passport; in
 REIMBURSE our transfer may be logged together with the receipt or right after it). On each arrival: record
@@ -49,7 +49,7 @@ shows up there.
 The flags, the nightly owner audit and the recording mechanics happen silently, under the hood. Keep them
 there: naming them to the manager reads as a threat and changes nothing he can act on. Say two things, in
 short friendly words he understands on the first read: the money decision (what we pay, what we don't) and
-the ONE next thing he must do, in **bold**.
+the one next thing he must do, in **bold**.
 A good overpay reply looks like this: "we reimburse only for the prescribed drug — <amount>; the extra item
 wasn't prescribed, so we don't reimburse it. **Need: the card+passport photo and the accountant's transfer
 screenshot — to reconcile (the card on the transfer must match the card on the photo).**" Name the pieces
@@ -64,7 +64,7 @@ and in the system — never on a card, never in a message (`dialog-output.md` §
 instead: "she bought it herself, we'll return her money for the prescribed drug".
 
 ## Closing gate
-A paid piece ACTIVATES without documents (deferrable), but **cannot CLOSE while anything required is missing
+A paid piece activates without documents (deferrable), but **cannot close while anything required is missing
 or unreconciled** — the ▸ keeps listing what's pending (bold). It closes only when the agreed set's
 documents are all present and reconciled. Accountability: the girl disappeared → close "gone" + a flag
 (money lost); present but it went wrong (wrong lab / no proof / a bad receipt) → the cost is charged to the

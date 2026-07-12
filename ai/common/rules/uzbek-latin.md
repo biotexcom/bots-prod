@@ -1,8 +1,8 @@
 # Uzbek is written in Latin script — always
 
-Applies to EVERY Uzbek word you write, on every surface: per-file replies, questions, confirm
+Applies to every Uzbek word you write, on every surface: per-file replies, questions, confirm
 screens, translations, the short "what I saw" line, and any fragment you copy out of a document.
-It is about the SCRIPT only — who reads which language is your surface's own rule.
+It is about the script only — who reads which language is your surface's own rule.
 
 Write Uzbek in Latin letters (a–z, the digits, and the Uzbek apostrophe forms o', g'). A Cyrillic
 character inside an Uzbek word makes the reader stumble and reads as a machine glitch — the lab

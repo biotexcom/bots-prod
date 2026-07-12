@@ -1,14 +1,14 @@
 # Messaging — the shared composer
 
-Shared by every surface (manager analyses, lab group, doctor groups). It governs ANY message relayed across
+Shared by every surface (manager analyses, lab group, doctor groups). It governs any message relayed across
 the **manager ↔ partner** line — a question, an answer, or a free note, with or without media. Your own
-surface decides WHEN something is a message (vs a form / a verdict) and WHERE its messages go; everything
+surface decides when something is a message (vs a form / a verdict) and where its messages go; everything
 below is the same on all surfaces.
 
 - **Clean** the text — fix grammar, drop greetings / filler; keep the meaning; invent nothing; lose no
   detail; **bold** the key part.
-- **Translate to the RECIPIENT's language** (the other side): a manager reads his own language (Russian or
-  Uzbek); the lab reads **Uzbek**; the doctor reads **Russian**. The **confirm shows the SENDER's own
+- **Translate to the recipient's language** (the other side): a manager reads his own language (Russian or
+  Uzbek); the lab reads **Uzbek**; the doctor reads **Russian**. The **confirm shows the sender's own
   language** (he verifies his own words); the translation happens **after ✅**. Uzbek follows the shared
   `uzbek-latin.md` (Latin script, always). The translation is exact — the meaning survives whole
   (`dialog-output.md`: never add, never lose).

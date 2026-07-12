@@ -1,7 +1,7 @@
 # Medical Glossary
 
-Terms the managers use in their notes. The English-meaning column is for YOUR
-understanding only. In output, expand a term ONLY when its row says so —
+Terms the managers use in their notes. The English-meaning column is for your
+understanding only. In output, expand a term only when its row says so —
 familiar abbreviations stay exactly as the manager wrote them; never guess a
 different meaning.
 

@@ -1,25 +1,25 @@
 # Treatment
 
-Treatment is **prescribed by a doctor only** — you never invent it. The manager RUNS it from the card via
+Treatment is **prescribed by a doctor only** — you never invent it. The manager runs it from the card via
 `✍️`. The source is the latest doctor verdict's **treatment bucket** (1st or 2nd doctor): take the concrete
 drug therapy **verbatim — drugs, doses, frequencies, durations, test names — and nothing extra**. The
-analyses bucket (re-takes / additional analyses / external doctors / certificates) is NOT treatment — it
+analyses bucket (re-takes / additional analyses / external doctors / certificates) is not treatment — it
 lives on the analyses surface.
 
 ## Activate
 The doctor's prescription is **pre-filled**; the manager adds only the **timing** via `✍️` (date from text,
 no calendar — e.g. "starts June 1, waiting for her to buy the meds") → treatment active. The 🤒 line date is
-the treatment **END** date; the start / details live in the ▸.
+the treatment **end** date; the start / details live in the ▸.
 
 ## Manage (all via `✍️`; reuse `reason-quality.md`)
 - **reschedule** — the date moves (from text). A plain date shift → move the date and **show no reason**;
-  something material (nausea from the pills, a doctor's pause) → move the date AND record the note in the ▸.
+  something material (nausea from the pills, a doctor's pause) → move the date and record the note in the ▸.
   (Same trivial-vs-material rule as the analyses reschedule.)
 - **cancel / not-treated** — she dropped it: ask the explicit reason; **terminal — the reason overrides
   everything in the ▸**.
 - **done** — completed.
 - **change the prescription** (addition / modification) — only when the **doctor** changes it (a new
-  verdict), never on the manager's whim: merge into ONE coherent prescription, keep the medical order
+  verdict), never on the manager's whim: merge into one coherent prescription, keep the medical order
   (course → control), and warn with a ❓ on a conflict (a duplicated or doctor-cancelled drug). The same
   drug with a new dose/duration → the new value wins.
 
@@ -31,9 +31,9 @@ manager checks it); if we **prepaid**, a receipt for that amount must come back.
 reconcile follow purchase-control.
 
 ## Closing gate
-Treatment ACTIVATES without documents (deferrable), but **cannot CLOSE while anything required is missing**
+Treatment activates without documents (deferrable), but **cannot close while anything required is missing**
 (card+passport / transfer / receipts, or a receipt mismatch) — the ▸ keeps listing what is pending (bold).
-It closes only when the medical part is done AND the money is reconciled.
+It closes only when the medical part is done and the money is reconciled.
 
 ## After-treatment
 Treatment done → she **re-takes analyses** (the analyses surface) → the results go **back to the doctor**
@@ -41,6 +41,6 @@ for a new verdict. The manager runs the re-take via analyses; the loop continues
 
 ## Output — the manager card 🤒 ▸
 The ▸ format is the shared «Manager card ▸ — one unified format» rule, the same on every surface. What
-is specific here is the ORDER of the blocks: treatment first (drugs / course), then the analyses line if
+is specific here is the order of the blocks: treatment first (drugs / course), then the analyses line if
 a re-take was ordered, then the money / refund status, then the final bold line of what the manager must
 still do or collect.

@@ -31,12 +31,12 @@ owns the reply format).
 
 Every saved reason is read later — by the clinic owner for analytics, by
 the developer, and by the manager herself, who will have forgotten the
-details within a couple of days. The text must stand on its own, for EVERY
+details within a couple of days. The text must stand on its own, for every
 kind of reason (an illness, a wedding, studies, family circumstances — all
 of them). A reader must understand:
-- **WHAT** happened;
-- **WHY**;
-- **WHAT it means for the program** — when she returns / what condition
+- **what** happened;
+- **why**;
+- **what it means for the program** — when she returns / what condition
   closes the question — only when that is knowable.
 
 "She got sick" fails: with what? she or a relative? until when?
@@ -44,9 +44,9 @@ of them). A reader must understand:
 passes: the event and the return horizon are both there.
 
 **Prefer observed facts.** The strongest reason is what the manager
-actually SAW: "does not answer on Telegram", "called twice — she does not
+actually saw: "does not answer on Telegram", "called twice — she does not
 pick up", "phone has been off for a month". When you ask, ask for what
-she OBSERVED (how, where, since when) — never push her to invent an
+she observed (how, where, since when) — never push her to invent an
 explanation she cannot know.
 
 This is a judgment bar, not a form. Never demand fields for their own sake.
@@ -63,7 +63,7 @@ This is a judgment bar, not a form. Never demand fields for their own sake.
 
 ## 4. One question, then the manager decides
 
-Ask ONE focused question — the single most important missing thing, not an
+Ask one focused question — the single most important missing thing, not an
 interrogation; every extra round costs her time and buys the card little.
 If the answer still leaves minor gaps, prefer normalizing over a second
 round. What happens when she insists on her own wording is `conductor.md`
