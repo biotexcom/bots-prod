@@ -92,6 +92,31 @@ def test_truncation_line_is_honest(
     assert shown is not None and int(shown.group(1)) > 3
 
 
+def test_sources_line_reports_missing_registry(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rc = main(["mime", "--root", str(_tree(tmp_path)), "--no-radar"])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "SOURCES:" in out
+    assert "registry MISSING (docs/system/dry-registry.md)" in out
+    assert "symbols ok" in out
+
+
+def test_sources_drift_lock_every_enum_member_mapped() -> None:
+    from tooling.dry.probe.reuse_probe import _SOURCES
+
+    assert set(_SOURCES) == set(ProbeSource)
+
+
+def test_sentinel_business_today_is_findable() -> None:
+    # business_today is drift-locked by timezone.md's registry table — the most
+    # rename-proof anchor in the repo (design §4.5).
+    _ROOT = Path(__file__).resolve().parents[3]
+    hits = symbols_source.find(frozenset({"business_today"}), _ROOT)
+    assert any(c.file == "libs/core/timezone.py" for c in hits)
+
+
 def test_probe_prints_recency_unavailable_outside_a_repo(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

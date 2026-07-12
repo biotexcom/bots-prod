@@ -12,30 +12,30 @@ A 5th source (semantic search, dry-4) pours into ``_SOURCES``.
 
 import argparse
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from tooling.dry.common.git import run_git
 from tooling.dry.common.paths import REPO_ROOT
 from tooling.dry.probe import clusters, kpi
 from tooling.dry.probe.glossary import GlossaryRow, expand, parse_glossary
-from tooling.dry.probe.sources import Candidate, ProbeSource
+from tooling.dry.probe.sources import (
+    Candidate,
+    ProbeSource,
+    SourceModule,
+    SourceStatus,
+)
 from tooling.dry.probe.sources import features as features_source
 from tooling.dry.probe.sources import live_code as live_code_source
 from tooling.dry.probe.sources import registry as registry_source
 from tooling.dry.probe.sources import symbols as symbols_source
 
-SourceFn = Callable[[frozenset[str], Path], list[Candidate]]
-
-_SOURCES: tuple[SourceFn, ...] = (
-    symbols_source.find,
-    registry_source.find,
-    live_code_source.find,
-    features_source.find,
-)
-_SYMBOL_HALF = frozenset(
-    {ProbeSource.SYMBOLS, ProbeSource.REGISTRY, ProbeSource.LIVE_CODE}
-)
+_SOURCES: Mapping[ProbeSource, SourceModule] = {
+    ProbeSource.SYMBOLS: symbols_source,
+    ProbeSource.REGISTRY: registry_source,
+    ProbeSource.LIVE_CODE: live_code_source,
+    ProbeSource.FEATURES: features_source,
+}
 _DEFAULT_GLOSSARY = REPO_ROOT / ".claude/skills/dry/SKILL.md"
 
 
@@ -104,6 +104,24 @@ def _glossary_rows(path: Path) -> tuple[GlossaryRow, ...]:
     return parse_glossary(path) if path.exists() else ()
 
 
+def _print_sources_line(
+    statuses: Mapping[ProbeSource, SourceStatus],
+    glossary_rows: tuple[GlossaryRow, ...],
+    glossary_path: Path,
+) -> None:
+    """One status line per run — a degraded source shows in EVERY pasted report."""
+    segments = [
+        f"{source} ok" if status.ok else f"{source} {status.note}"
+        for source, status in statuses.items()
+    ]
+    glossary_segment = (
+        f"glossary {len(glossary_rows)} rows"
+        if glossary_rows
+        else f"glossary EMPTY ({glossary_path})"
+    )
+    print("SOURCES: " + " · ".join([*segments, glossary_segment]))
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("query")
@@ -114,16 +132,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-radar", action="store_true")
     args = parser.parse_args(argv)
     repo_root: Path = args.root
-    terms = expand(args.query.split(), _glossary_rows(args.glossary))
+    glossary_rows = _glossary_rows(args.glossary)
+    statuses = {
+        source: module.health(repo_root) for source, module in _SOURCES.items()
+    }
+    _print_sources_line(statuses, glossary_rows, args.glossary)
+    terms = expand(args.query.split(), glossary_rows)
     merged: dict[tuple[ProbeSource, str, str, int], Candidate] = {}
-    for source_find in _SOURCES:
-        for candidate in source_find(terms, repo_root):
+    for source, module in _SOURCES.items():
+        if not statuses[source].ok:  # a not-ok find() may raise — skip, stay exit-0
+            continue
+        for candidate in module.find(terms, repo_root):
             merged.setdefault(
                 (candidate.source, candidate.key, candidate.file, candidate.line),
                 candidate,
             )
     candidates = list(merged.values())
-    symbol_half = [c for c in candidates if c.source in _SYMBOL_HALF]
+    symbol_half = [c for c in candidates if c.source is not ProbeSource.FEATURES]
     features_half = sorted(
         (c for c in candidates if c.source is ProbeSource.FEATURES),
         key=lambda c: c.key,

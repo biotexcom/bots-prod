@@ -8,11 +8,26 @@ exists (C15) — no ordering dependency on the feature-index generator.
 import re
 from pathlib import Path
 
-from tooling.dry.probe.sources import Candidate, ProbeSource
+from tooling.dry.probe.sources import Candidate, ProbeSource, SourceStatus
+
+_SPEC_BASES = ("docs/system/apps", "docs/system/libs")
 
 _FEATURES_ROW_RE = re.compile(
     r"^\| \[(?P<name>[^\]]+)\]\((?P<link>[^)]+)\) \| (?P<desc>.*?) \|"
 )
+
+
+def health(repo_root: Path) -> SourceStatus:
+    """Degraded when no spec file exists under either spec base."""
+    for base in _SPEC_BASES:
+        root = repo_root / base
+        if root.is_dir() and next(root.rglob("*.md"), None) is not None:
+            return SourceStatus(source=ProbeSource.FEATURES, ok=True, note="ok")
+    return SourceStatus(
+        source=ProbeSource.FEATURES,
+        ok=False,
+        note="no spec files under docs/system/apps|libs",
+    )
 
 
 def _h1_name(h1: str) -> str:

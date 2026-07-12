@@ -8,7 +8,7 @@ row format (header English after dry-3 Task 5). Also exposes
 import re
 from pathlib import Path
 
-from tooling.dry.probe.sources import Candidate, ProbeSource
+from tooling.dry.probe.sources import Candidate, ProbeSource, SourceStatus
 
 _ROW_RE = re.compile(
     r"^\| `(?P<key>[^`]+)` \| `(?P<path>[^`]+)` \| (?P<desc>.*?)"
@@ -18,6 +18,19 @@ _ROW_RE = re.compile(
 
 def _registry_path(repo_root: Path) -> Path:
     return repo_root / "docs/system/dry-registry.md"
+
+
+def health(repo_root: Path) -> SourceStatus:
+    """Degraded when the registry file is missing or parses to zero rows."""
+    if not _registry_path(repo_root).exists():
+        return SourceStatus(
+            source=ProbeSource.REGISTRY,
+            ok=False,
+            note="MISSING (docs/system/dry-registry.md)",
+        )
+    if not consumers_by_module(repo_root):
+        return SourceStatus(source=ProbeSource.REGISTRY, ok=False, note="0 rows parsed")
+    return SourceStatus(source=ProbeSource.REGISTRY, ok=True, note="ok")
 
 
 def find(terms: frozenset[str], repo_root: Path) -> list[Candidate]:
