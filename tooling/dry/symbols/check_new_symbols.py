@@ -14,12 +14,12 @@ data, not a hatch (§4.10 canary trap). Baseline lives at
 
 import argparse
 import ast
-import json
 import re
 import sys
 import tokenize
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 from typing import cast
 
@@ -30,14 +30,37 @@ from tooling.dry.common.ratchet import (
     refuse_existing_snapshot,
     write_json_baseline,
 )
-from tooling.dry.symbols.engine import SymbolKind, collect_symbols, symbol_id
+from tooling.dry.symbols.engine import Symbol, SymbolKind, collect_symbols, symbol_id
 
 _DOC_MANDATE_KINDS = frozenset(SymbolKind) - {SymbolKind.CONST}
-_STUB_REASONS = frozenset({"temp", "todo", "wip", "later", "fixme", "fix me"})
 _MIN_REASON_LEN = 20
 _HATCH_RE = re.compile(r"^#\s*dry:\s*skip(?:\s*--\s*(?P<reason>.*\S))?\s*$")
 _DEFAULT_BASELINE = Path(__file__).resolve().parent / "baseline.json"
 _SCHEMA = 1
+
+
+class Defect(StrEnum):
+    """Ratchet violation flavour — tests assert members, prints read the table."""
+
+    MISSING_DOCSTRING = "missing_docstring"
+    BARE_HATCH = "bare_hatch"
+    STUB_REASON = "stub_reason"
+    DEAD_HATCH = "dead_hatch"
+
+
+_DEFECT_PROSE: Mapping[Defect, str] = {
+    Defect.MISSING_DOCSTRING: (
+        "missing docstring (add a first-line docstring or a reasoned hatch)"
+    ),
+    Defect.BARE_HATCH: "bare hatch — '# dry: skip' needs '-- <reason>'",
+    Defect.STUB_REASON: (
+        f"stub or short hatch reason (>= {_MIN_REASON_LEN} chars of real why)"
+    ),
+    Defect.DEAD_HATCH: (
+        "dead hatch {file}:{line} — no longer suppresses anything; run "
+        "'uv run python -m tooling.dry.symbols.check_new_symbols --prune' and commit"
+    ),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,24 +73,42 @@ class Hatch:
     col: int
 
 
-def load_baseline(path: Path) -> frozenset[str]:
-    """Baseline symbol ids; unknown schema raises, missing file propagates."""
+@dataclass(frozen=True, slots=True)
+class Violation:
+    """One undocumented in-scope symbol with its defect flavour."""
+
+    symbol: Symbol
+    defect: Defect
+
+
+@dataclass(frozen=True, slots=True)
+class BaselineFile:
+    """The parsed W4 baseline: legacy ids + the last green gate's hatch count."""
+
+    ids: frozenset[str]
+    hatches_previous: int
+
+
+def load_baseline(path: Path) -> BaselineFile:
+    """Typed baseline; unknown schema raises, missing file propagates."""
     data = load_json_baseline(path, schema=_SCHEMA)
-    return frozenset(cast("list[str]", data["undocumented"]))
-
-
-def _load_meta(path: Path) -> dict[str, int]:
-    data = json.loads(path.read_text())
-    meta: dict[str, int] = data.get("meta", {})
-    return meta
+    meta = cast("dict[str, int]", data.get("meta", {}))
+    return BaselineFile(
+        ids=frozenset(cast("list[str]", data["undocumented"])),
+        hatches_previous=meta.get("hatches_previous", 0),
+    )
 
 
 def _write_baseline(
-    path: Path, undocumented: Iterable[str], meta: dict[str, int]
+    path: Path, undocumented: Iterable[str], hatches_now: int
 ) -> None:
     write_json_baseline(
         path,
-        {"schema": _SCHEMA, "undocumented": sorted(undocumented), "meta": meta},
+        {
+            "schema": _SCHEMA,
+            "undocumented": sorted(undocumented),
+            "meta": {"hatches_previous": hatches_now},
+        },
     )
 
 
@@ -93,13 +134,13 @@ def find_hatches(repo_root: Path, files: Iterable[str]) -> dict[tuple[str, int],
     return out
 
 
-def _undocumented_mandate(repo_root: Path) -> list[tuple[str, int, str, str]]:
-    """(file, line, qualname, id) of in-scope symbols lacking a docstring."""
-    return [
-        (s.file, s.line, s.qualname, symbol_id(s))
-        for s in collect_symbols(repo_root)
+def _undocumented_mandate(symbols: tuple[Symbol, ...]) -> tuple[Symbol, ...]:
+    """In-scope symbols lacking a docstring (CONST exempt) — pure filter."""
+    return tuple(
+        s
+        for s in symbols
         if s.kind in _DOC_MANDATE_KINDS and s.docstring_first_line is None
-    ]
+    )
 
 
 def _header_spans(
@@ -136,66 +177,87 @@ def _hatch_in_span(
     return None
 
 
-def _hatch_defect(hatch: Hatch | None) -> str | None:
+def _hatch_defect(hatch: Hatch | None) -> Defect | None:
     """None = valid hatch; otherwise the violation flavour."""
     if hatch is None:
-        return "missing docstring (add a one-line EN docstring or a reasoned hatch)"
+        return Defect.MISSING_DOCSTRING
     if hatch.reason is None:
-        return "bare hatch — '# dry: skip' needs '-- <reason>'"
-    if (
-        len(hatch.reason) < _MIN_REASON_LEN
-        or hatch.reason.strip().lower() in _STUB_REASONS
-    ):
-        return f"stub or short hatch reason ({hatch.reason!r})"
+        return Defect.BARE_HATCH
+    if len(hatch.reason) < _MIN_REASON_LEN:
+        # subsumes the old stub-word list — every stub word was < 20 chars
+        return Defect.STUB_REASON
     return None
 
 
-def violations(repo_root: Path, baseline: frozenset[str]) -> list[str]:
-    """Human-readable ratchet violations for new undocumented in-scope symbols."""
+def render_violation(violation: Violation) -> str:
+    """One printable ratchet line: location, qualname, defect prose."""
+    s = violation.symbol
+    return f"{s.file}:{s.line} {s.qualname} — {_DEFECT_PROSE[violation.defect]}"
+
+
+def violations(
+    repo_root: Path,
+    baseline: frozenset[str],
+    *,
+    symbols: tuple[Symbol, ...] | None = None,
+) -> tuple[Violation, ...]:
+    """Ratchet violations for new undocumented in-scope symbols."""
+    if symbols is None:
+        symbols = collect_symbols(repo_root)
     candidates = [
-        row for row in _undocumented_mandate(repo_root) if row[3] not in baseline
+        s for s in _undocumented_mandate(symbols) if symbol_id(s) not in baseline
     ]
-    files = {file for file, _, _, _ in candidates}
+    files = {s.file for s in candidates}
     hatches = find_hatches(repo_root, files)
     spans = _header_spans(repo_root, files)
-    out: list[str] = []
-    for file, line, qualname, _ in candidates:
-        span = spans.get((file, line), (line, line))
-        defect = _hatch_defect(_hatch_in_span(hatches, file, span))
+    out: list[Violation] = []
+    for s in candidates:
+        span = spans.get((s.file, s.line), (s.line, s.line))
+        defect = _hatch_defect(_hatch_in_span(hatches, s.file, span))
         if defect is not None:
-            out.append(f"{file}:{line} {qualname} — {defect}")
-    return sorted(out)
+            out.append(Violation(symbol=s, defect=defect))
+    return tuple(sorted(out, key=lambda v: symbol_id(v.symbol)))
 
 
-def _live_hatch_keys(repo_root: Path) -> set[tuple[str, int]]:
+def _live_hatch_keys(
+    repo_root: Path, *, symbols: tuple[Symbol, ...] | None = None
+) -> set[tuple[str, int]]:
     """Keys of hatches currently suppressing an undocumented in-scope symbol."""
-    mandate = _undocumented_mandate(repo_root)
-    files = {file for file, _, _, _ in mandate}
+    if symbols is None:
+        symbols = collect_symbols(repo_root)
+    mandate = _undocumented_mandate(symbols)
+    files = {s.file for s in mandate}
     hatches = find_hatches(repo_root, _python_files(repo_root))
     spans = _header_spans(repo_root, files)
     live: set[tuple[str, int]] = set()
-    for file, line, _, _ in mandate:
-        span = spans.get((file, line), (line, line))
-        hatch = _hatch_in_span(hatches, file, span)
+    for s in mandate:
+        span = spans.get((s.file, s.line), (s.line, s.line))
+        hatch = _hatch_in_span(hatches, s.file, span)
         if hatch is not None:
             live.add((hatch.file, hatch.line))
     return live
 
 
-def live_hatch_count(repo_root: Path) -> int:
+def live_hatch_count(
+    repo_root: Path, *, symbols: tuple[Symbol, ...] | None = None
+) -> int:
     """Hatches currently suppressing an in-scope undocumented symbol."""
-    return len(_live_hatch_keys(repo_root))
+    return len(_live_hatch_keys(repo_root, symbols=symbols))
 
 
-def prune_dead_hatches(repo_root: Path) -> list[str]:
+def prune_dead_hatches(
+    repo_root: Path, *, symbols: tuple[Symbol, ...] | None = None
+) -> list[str]:
     """Delete hatch comments no longer covering an undocumented in-scope symbol."""
-    if not collect_symbols(repo_root):
+    if symbols is None:
+        symbols = collect_symbols(repo_root)
+    if not symbols:
         # Pruning decides "dead" by NOT finding a covered symbol — on a blind
         # scan that classifies EVERY hatch as dead and mass-rewrites source.
         raise RuntimeError(
             "symbols scan returned nothing — refusing to prune hatches on a blind scan"
         )
-    live = _live_hatch_keys(repo_root)
+    live = _live_hatch_keys(repo_root, symbols=symbols)
     dead_by_file: dict[str, list[Hatch]] = {}
     for key, hatch in find_hatches(repo_root, _python_files(repo_root)).items():
         if key not in live:
@@ -216,37 +278,39 @@ def prune_dead_hatches(repo_root: Path) -> list[str]:
 def _snapshot(repo_root: Path, baseline_path: Path) -> int:
     if refuse_existing_snapshot(baseline_path, "symbols ratchet"):
         return 1
-    ids = sorted(row[3] for row in _undocumented_mandate(repo_root))
+    symbols = collect_symbols(repo_root)
+    ids = sorted(symbol_id(s) for s in _undocumented_mandate(symbols))
     _write_baseline(
-        baseline_path, ids, {"hatches_previous": live_hatch_count(repo_root)}
+        baseline_path, ids, live_hatch_count(repo_root, symbols=symbols)
     )
     print(f"symbols ratchet: snapshot written — {len(ids)} undocumented ids")
     return 0
 
 
-def _blind_scan(repo_root: Path, baseline: frozenset[str]) -> bool:
+def _blind_scan(symbols: tuple[Symbol, ...], baseline_ids: frozenset[str]) -> bool:
     """0 undocumented symbols against a non-empty baseline = broken walk.
 
-    582 legacy ids do not all heal in one run; a genuine full heal is the
+    Legacy ids do not all heal in one run; a genuine full heal is the
     owner-reviewed rebaseline flow (delete the file, --snapshot). Mirrors the
     jscpd gate's 0-pairs floor — a scan that sees nothing is never "clean".
     """
-    return bool(baseline) and not _undocumented_mandate(repo_root)
+    return bool(baseline_ids) and not _undocumented_mandate(symbols)
 
 
 def _shrink(repo_root: Path, baseline_path: Path) -> int:
     baseline = load_baseline(baseline_path)
-    if _blind_scan(repo_root, baseline):
+    symbols = collect_symbols(repo_root)
+    if _blind_scan(symbols, baseline.ids):
         print(
             "symbols ratchet: RED — scan sees 0 undocumented symbols but the "
             "baseline holds ids; broken scan, baseline left untouched"
         )
         return 1
-    still_undocumented = {row[3] for row in _undocumented_mandate(repo_root)}
-    kept = baseline & still_undocumented
-    healed = len(baseline) - len(kept)
+    still_undocumented = {symbol_id(s) for s in _undocumented_mandate(symbols)}
+    kept = baseline.ids & still_undocumented
+    healed = len(baseline.ids) - len(kept)
     _write_baseline(
-        baseline_path, kept, {"hatches_previous": live_hatch_count(repo_root)}
+        baseline_path, kept, live_hatch_count(repo_root, symbols=symbols)
     )
     print(f"symbols ratchet: shrunk {healed} healed ids, {len(kept)} remain")
     return 0
@@ -254,19 +318,19 @@ def _shrink(repo_root: Path, baseline_path: Path) -> int:
 
 def _check(repo_root: Path, baseline_path: Path) -> int:
     baseline = load_baseline(baseline_path)
-    if _blind_scan(repo_root, baseline):
+    symbols = collect_symbols(repo_root)
+    if _blind_scan(symbols, baseline.ids):
         print(
             "symbols ratchet: RED — scan sees 0 undocumented symbols but the "
             "baseline holds ids; broken scan, not a clean repo"
         )
         return 1
-    out = violations(repo_root, baseline)
-    hatches_now = live_hatch_count(repo_root)
-    previous = _load_meta(baseline_path).get("hatches_previous", 0)
-    delta = hatches_now - previous
-    print(f"hatches: {hatches_now} (was {previous}, {delta:+d})")
-    for line in out:
-        print(f"  {line}")
+    out = violations(repo_root, baseline.ids, symbols=symbols)
+    hatches_now = live_hatch_count(repo_root, symbols=symbols)
+    delta = hatches_now - baseline.hatches_previous
+    print(f"hatches: {hatches_now} (was {baseline.hatches_previous}, {delta:+d})")
+    for violation in out:
+        print(f"  {render_violation(violation)}")
     print(f"symbols ratchet: {'RED' if out else 'OK'} ({len(out)} new undocumented)")
     return 1 if out else 0
 

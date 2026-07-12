@@ -3,7 +3,12 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from tooling.dry.symbols.check_new_symbols import (
+    BaselineFile,
+    Defect,
+    load_baseline,
     prune_dead_hatches,
     violations,
 )
@@ -23,7 +28,9 @@ def _tree(tmp_path: Path, body: str) -> Path:
 def test_new_undocumented_symbol_is_red(tmp_path: Path) -> None:
     tree = _tree(tmp_path, "def fresh_helper(x: int) -> int:\n    return x\n")
     out = violations(tree, baseline=frozenset())
-    assert len(out) == 1 and "fresh_helper" in out[0]
+    assert len(out) == 1
+    assert out[0].defect is Defect.MISSING_DOCSTRING
+    assert out[0].symbol.qualname == "fresh_helper"
 
 
 def test_documented_symbol_is_green(tmp_path: Path) -> None:
@@ -32,22 +39,27 @@ def test_documented_symbol_is_green(tmp_path: Path) -> None:
         'def fresh_helper(x: int) -> int:\n    """Doubles x for demo."""\n'
         "    return x\n",
     )
-    assert violations(tree, baseline=frozenset()) == []
+    assert violations(tree, baseline=frozenset()) == ()
 
 
 def test_baseline_symbol_is_green(tmp_path: Path) -> None:
     tree = _tree(tmp_path, "def old_helper(x: int) -> int:\n    return x\n")
     baseline = frozenset({f"{_PKG}/svc.py::old_helper"})
-    assert violations(tree, baseline=baseline) == []
+    assert violations(tree, baseline=baseline) == ()
 
 
-def test_bare_hatch_and_stub_reason_are_red(tmp_path: Path) -> None:
-    body = (
-        "def a(x: int) -> int:  # dry: skip\n    return x\n\n\n"
-        "def b(x: int) -> int:  # dry: skip -- todo\n    return x\n"
-    )
+def test_bare_hatch_is_flagged_as_bare(tmp_path: Path) -> None:
+    body = "def a(x: int) -> int:  # dry: skip\n    return x\n"
     out = violations(_tree(tmp_path, body), baseline=frozenset())
-    assert len(out) == 2
+    assert [v.defect for v in out] == [Defect.BARE_HATCH]
+
+
+def test_short_reason_is_flagged_as_stub(tmp_path: Path) -> None:
+    # every old _STUB_REASONS word is < 20 chars — the length floor subsumes
+    # the deleted stub-word list; "todo" pins that class.
+    body = "def b(x: int) -> int:  # dry: skip -- todo\n    return x\n"
+    out = violations(_tree(tmp_path, body), baseline=frozenset())
+    assert [v.defect for v in out] == [Defect.STUB_REASON]
 
 
 def test_reasoned_hatch_is_green(tmp_path: Path) -> None:
@@ -56,7 +68,30 @@ def test_reasoned_hatch_is_green(tmp_path: Path) -> None:
         "  # dry: skip -- generated stub, docs live in the proto file\n"
         "    return x\n"
     )
-    assert violations(_tree(tmp_path, body), baseline=frozenset()) == []
+    assert violations(_tree(tmp_path, body), baseline=frozenset()) == ()
+
+
+def test_load_baseline_returns_typed_file(tmp_path: Path) -> None:
+    p = tmp_path / "b.json"
+    p.write_text(
+        json.dumps(
+            {
+                "schema": 1,
+                "undocumented": ["apps/x/y.py::f"],
+                "meta": {"hatches_previous": 3},
+            }
+        )
+    )
+    assert load_baseline(p) == BaselineFile(
+        ids=frozenset({"apps/x/y.py::f"}), hatches_previous=3
+    )
+
+
+def test_load_baseline_rejects_unknown_schema(tmp_path: Path) -> None:
+    p = tmp_path / "b.json"
+    p.write_text(json.dumps({"schema": 2, "undocumented": [], "meta": {}}))
+    with pytest.raises(ValueError, match="schema"):
+        load_baseline(p)
 
 
 def test_hatch_inside_string_literal_is_not_a_hatch(tmp_path: Path) -> None:
@@ -67,6 +102,7 @@ def test_hatch_inside_string_literal_is_not_a_hatch(tmp_path: Path) -> None:
     )
     out = violations(_tree(tmp_path, body), baseline=frozenset())
     assert len(out) == 1  # still red — the "hatch" is data, not a comment
+    assert out[0].defect is Defect.MISSING_DOCSTRING
 
 
 def test_prune_removes_dead_hatch_keeps_live_and_strings(tmp_path: Path) -> None:
@@ -113,14 +149,14 @@ def test_hatch_on_a_decorated_def_is_honoured(tmp_path: Path) -> None:
         f"def gen(x: int) -> int:  # dry: skip -- {_REASON}\n"
         "    return x\n"
     )
-    assert violations(_tree(tmp_path, body), baseline=frozenset()) == []
+    assert violations(_tree(tmp_path, body), baseline=frozenset()) == ()
 
 
 def test_hatch_on_a_multiline_signature_is_honoured(tmp_path: Path) -> None:
     body = (
         f"def wide(\n    x: int,\n) -> int:  # dry: skip -- {_REASON}\n    return x\n"
     )
-    assert violations(_tree(tmp_path, body), baseline=frozenset()) == []
+    assert violations(_tree(tmp_path, body), baseline=frozenset()) == ()
 
 
 # --- blind-scan floors: a scan that sees nothing must NEVER be read as "all healed".

@@ -32,6 +32,8 @@ class _KpiData(TypedDict):
 
 def _load(path: Path) -> _KpiData:
     data: _KpiData = json.loads(path.read_text())
+    if data["schema"] != 1:
+        raise ValueError(f"unknown kpi schema: {data['schema']!r}")
     return data
 
 

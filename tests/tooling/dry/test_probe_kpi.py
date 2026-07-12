@@ -33,3 +33,10 @@ def test_summary_shows_never_before_first_miss(tmp_path: Path) -> None:
 def test_record_rejects_unknown_outcome(tmp_path: Path) -> None:
     with pytest.raises(ValueError):
         record(_kpi(tmp_path), "maybe", miss_date=None)  # type: ignore[arg-type]
+
+
+def test_load_rejects_unknown_schema(tmp_path: Path) -> None:
+    p = tmp_path / "kpi.json"
+    p.write_text(json.dumps({**_ZERO, "schema": 2}))
+    with pytest.raises(ValueError, match="schema"):
+        summary_line(p)
