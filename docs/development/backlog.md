@@ -12,6 +12,12 @@ Row format: title · Status (`NEXT: <step> · hand-off: …`) · Design · Plan.
 | Обзвон-2 — LLM-триаж «Другое» (Sonnet 5 + `libs/flows/brain_dialog` + snooze + таблица `contact_triage_events` + миграция (⚠️ номер 021 занят незадеплоенной — взять свободный) + кнопка `other` в Раскладке-1). Деплой ЧАСТИЧНЫЙ (cherry-pick в `main` — правила: seed §Деплой). | concept · seed §D (`2026-07-07-obzvon-disposition-redesign-archive.md`) | — |
 | Обзвон-3 — восстановление корзины (~3630 зря-в-трэше номеров; data-op, ПОСЛЕ деплоя Обзвон-1/2) | concept · seed §Z (`2026-07-07-obzvon-disposition-redesign-archive.md`) | — |
 
+### conveyor-2 (Врач — doctor conduit; ONE multi-phase design, survives until the LAST phase's Post-work)
+| Phase | Status | Design | Plan |
+|---|---|---|---|
+| conveyor-2-brain-sweep — rewrite existing brains (lab-operator + potential-normalizer + ai/common): 12 dedupe families → one-home (NEW `uzbek-latin.md` · dialog-output gains output-discipline/completeness · conductor step-5 insist clause with authority scope) · calm tone (~228 caps markers) · normalizer house-restructure · explicit scopes · 12-probe eval belt with «до» snapshot · §4.23-E guards (drift-lock inventory, prompt-build include list, count_tokens). FIRST implementation phase — the doctor brain is later born on the cleaned base. | **DESIGN done → NEXT Plan** · hand-off `docs/development/handoff/conveyor-2-brain-sweep.md` | `docs/development/plans/2026-07-09-conveyor-2-doctor-design.md` §4.22–§4.23 | — |
+| conveyor-2-doctor — the doctor conduit itself: `apps/doctor/` (2 groups, board+topics, verdict-kind flow, rounds/pins), doctor tables + case snapshot (§4.10), events (§4.11), ДИФ/Вылет gates + verdict invariants (§4.16), cross-party messaging + triage + smart buttons (§4.17), multi-party dialog + repeat-entry (§4.18), girl-less shelf (§4.19), `brain_dialogs` capture (§4.20), doctor brain + §4.23-G corpus weaving. Its Plan may propose further slicing to the owner. §5 Grill items 3–5 = hard Plan constraints (ordinal file numbers · Redis debounce buffer · deliveries-map single seam). | waits for conveyor-2-brain-sweep Post-work → then NEXT Plan (hand-off seeded at that Post-work) | `docs/development/plans/2026-07-09-conveyor-2-doctor-design.md` | — |
+
 ### potential
 | Phase | Status | Design | Plan |
 |---|---|---|---|
