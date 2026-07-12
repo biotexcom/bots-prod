@@ -1,44 +1,51 @@
-# Ledger — Конвейер-2 Врач · Design finish session (№21 + closure) · 2026-07-12
+# Ledger — dry-3-fix Design session (2026-07-12)
 
 ## Step ledger
-- [x] Step 1 (Triage): DONE — NON-TRIVIAL (multi-phase medical-conduit design, 24 agenda items)
-  → full chain. This session = the LAST design item (№21 brain sweep) + closure; items 1–20/22–24
-  were run in the prior design sessions of this same phase (git log `docs(conveyor-2)` trail).
-- [x] Step 2 (Appetite): DONE — №21 timeboxed to one session per the §4.22 entry protocol;
-  closure (Grill → finish) run in the same session on the owner's «закрывай дизайн».
-- [x] Step 3 (Discover): DONE — §4.22 entry protocol executed IN FULL: design header+§3 → §4.22
-  → passports §4.13/§4.15/§4.16–§4.20 → ALL 16 brain files read whole (994 lines; OWN audit:
-  228 all-caps markers, 12 duplicate families — prior counts not trusted) → corpus
-  `others/harvest/data/analysis/` REPORT.md §2–3 + `reason_themes.json` → `dev-ai-brain` skill.
-  External-dependency checks named: Sonnet 5 calm-prompting guidance (Anthropic official, cited
-  in §4.22 research basis — StateFlow arXiv 2403.11322 · Kakao arXiv 2505.23006 · IFScale arXiv
-  2507.11538); earlier-session live spikes stand (§4.6-5 album probe · §4.6-4 icon set fetch ·
-  §4.8-3 reply verification · §4.17-A10 voice cost $0.037). `Reuse verdict:` in §2 = EXTEND
-  existing components; reuse probe run 2026-07-12 → report pasted in the design's
-  `## New components/concepts` section.
-- [x] Step 4 (Define): DONE — §1 (drivers/success/out-of-scope), written in the phase's first
-  session and finalized this session (verbatim check at closure).
-- [x] Step 5 (Clarify): DONE — item-by-item with the owner: №21 = 18 findings each discussed with
-  problem/fix/weakness; 3 deep-dives on owner's ask (eval width, lab tree, Ukrainian input);
-  document-reader scope resolved (OUT); render-standardization proposal REJECTED by owner
-  (recorded in §7 Out of scope).
-- [x] Step 6 (Brainstorm): DONE (adapted per the phase's working rule) — options generated and
-  weighed live with the owner in chat (e.g., №21 phasing: rewrite-now vs at-Plan vs last-phase vs
-  own-first-phase → own-first-phase chosen with reasons); the standalone brainstorming skill was
-  not separately invoked — live co-design with the owner served its role, approval discipline
-  observed (write only on «записывай»).
-- [x] Step 7 (Decide): DONE — weighted matrix SKIPPED (no ≥3-option × ≥4-criteria fork; every
-  fork was a 2–3 option owner decision recorded per §4.x with its "why").
-- [x] Step 8 (Grill): DONE — `pre-mortem` skill invoked; §5 = 8 causes with dispositions,
-  3 red-team catches promoted to Plan constraints (file-number ordinals · Redis debounce buffer ·
-  deliveries-map single seam), inversion check, prerequisite-feasibility check (all external bets
-  spiked during design).
-- [x] Step 9 (Write the doc): DONE — `docs/development/plans/2026-07-09-conveyor-2-doctor-design.md`
-  (§0–§7 + `## New components/concepts`); §4.23 written on the owner's «записывай» 2026-07-12
-  (`090d0526`); phase split per §9's decompose mandate = §4.23-A / §2.
-- [x] Step 10 (Self-review): DONE — §6: zero-context re-read of §4.23 found 4 gaps, fixed BEFORE
-  its commit; contradictions/duplication/completeness checks recorded in §6.
-- [x] Step 11 (Finish): DONE — owner approval = «закрывай дизайн» (2026-07-12, after the №21
-  package + rejections were settled in chat); hand-off
-  `docs/development/handoff/conveyor-2-brain-sweep.md` created with NEXT: Plan; backlog rows
-  seeded (sweep first, doctor conduit after); committed this session (sha in the hand-off).
+- [x] Step 1 (Triage): DONE — NON-TRIVIAL (repair phase over ~35 verified findings + 4 open
+  forks) → full chain run.
+- [x] Step 2 (Appetite): DONE — one design session (~half a day); Discover capped to local
+  reading + live measurements, no new web research.
+- [x] Step 3 (Discover): DONE — LOCAL read in full, main context: the seed
+  `2026-07-12-dry-3-fix-design.md`, the dry-3 pair (`2026-07-09` OWNER DECISIONS +
+  `2026-07-11` buildable spec), `git show 83ac52cf`, `tooling/dry/README.md`, check.sh and
+  ALL 17 `tooling/dry/**/*.py`. Research plan shown to the owner (no agents: prior art
+  already URL-verified at seed-hardening 2026-07-12 — 4 agents, seed §Prior-art) and
+  accepted. External-dependency checks named: griffe member-walk/labels/decorator facts =
+  seed prior-art D (mkdocstrings.github.io/griffe, agent-URL-verified) + live engine
+  behaviour this session; ruff D1 rule stability = prior-art C (docs.astral.sh/ruff).
+  Spikes (live, this session): seed §1 script re-run verbatim → `333 indexed / 63 classes
+  / 541 invisible`; option-A engine simulation → `+672 methods (535 dataclass · 135
+  Protocol · 2 BaseModel-validators), 642 undocumented`; `live_hatch_count == 0`;
+  `tests/tooling/` = 108 tests / 8.4 s. Reuse gate: `dry` skill invoked (cards + ladder +
+  glossary) with `docs/system/dry-registry.md` context; reuse_probe run twice — reports
+  pasted in the design's `## New components/concepts`. **Reuse verdict: extend** the
+  shipped dry-3 mechanism in place + ONE new `tooling/dry/common/` package (rule of three
+  measured: 10 `parents[N]` · 7 git sites · 3 baseline shells · 3 generated headers).
+- [x] Step 4 (Define): DONE — design §1 (context, drivers, success criteria, out of scope).
+- [x] Step 5 (Clarify): DONE — 4 owner forks resolved in chat, one at a time (Q1 engine
+  scope = A; Q2 prune out of gate = A; Q3 `tests/tooling/` into the canonical command = A;
+  Q4 `common/` layout approved after a self-critique round the owner requested).
+- [skip] Step 6 (Brainstorm skill): SKIPPED — the option space was pre-enumerated by the
+  seed §1/§2 options + prior-art A–D and closed via the owner forks (Q1–Q4); invoking
+  superpowers:brainstorming would re-derive a settled space. Options + trade-offs recorded
+  per fork in design §2 (rejected alternatives named with reasons).
+- [x] Step 7 (Decide): DONE — weighted matrix not required (each fork is 2-option with a
+  dominant criterion, allowed by dev-design §7); reasons in §2.1–§2.5, rejections §4.15.
+- [x] Step 8 (Grill): DONE — `pre-mortem` skill invoked on the chosen design; report
+  folded into design §5 items 11–13 (its home — a root PRE-MORTEM.md would orphan):
+  2 design corrections (renderer coverage assert §4.3; registry/FEATURES committed-
+  freshness suite-locks DROPPED — gate determinism tooth only, §4.16) + 3 pins (decorator
+  final-segment matching §4.1; `collect_specs` two-consumer coupling §4.17; Cyrillic-gate
+  allowlist §5.5). Red-team / inversion / prerequisite feasibility = §5.8–5.10.
+- [x] Step 9 (Write doc): DONE —
+  `docs/development/plans/2026-07-12-dry-3-fix-design-v2.md`; the 32-row §3 overview was
+  presented to the owner BEFORE §4 detail (completeness gate), incl. an owner-requested
+  adversarial re-pass that added №30 (ruff band canary) + 3 interaction pins.
+- [x] Step 10 (Self-review): DONE — design §6 (duplication / contradiction check
+  §4.4↔§4.16 after the pre-mortem corrections / scope + cut line / edge-case floors /
+  every load-bearing number measured live this session).
+- [x] Step 11 (Finish): DONE — owner approved 2026-07-12 in chat (delegated finalization
+  «ты сам можешь решить и хорошее решение принять» + explicit skill procedure «правишь их
+  по дизайну, потом skill-creator и harden-skill»); skill edits №19/№20 + baseline merge
+  №2 authorized, recorded in the design header; this ledger + hand-off update + backlog
+  sync + commit (pre-authorized).
