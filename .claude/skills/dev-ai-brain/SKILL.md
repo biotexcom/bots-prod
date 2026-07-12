@@ -89,9 +89,20 @@ existing CAPS-heavy brains repo-wide is a separate owner decision.)
 - `@import` does NOT save context (loads at launch); only a rule-vs-skill split defers load.
 
 ## Lifecycle in the dev cycle
-The brain's logic IS the project's logic. In **Design** it is MANDATORY to (a) discuss the logic with
-the OWNER and (b) write the brain FULLY in the design — never improvised later in Execute. Caught
-something in Plan/Execute → append it and re-confirm.
+The brain's logic IS the project's logic — it is authored in **Design**, with the OWNER, in full:
+every rule's MEANING, its SCOPE and its home file, plus VERBATIM every string a human will see
+(toasts, fixed question wordings, button labels). Improvising LOGIC at Execute is forbidden, as
+it always was. For the verbatim FILE TEXT there are two allowed paths (owner 2026-07-12):
+- **Small brain (≲50 lines, e.g. document-reader)** → write the text fully in the design —
+  cheap, nothing to defer.
+- **Larger brain, or a sweep of EXISTING brains** → the text may be written at Execute ONLY
+  when BOTH hold: (a) the design pins the decisions PER FILE — what each rule says, its scope,
+  where it lives — so Execute has nothing to invent, only to phrase; (b) golden evals / live
+  acceptance guard the BEHAVIOUR (a rewrite of an existing brain additionally takes a «до»
+  snapshot on the OLD brain before any edit). Either condition missing → you are back to
+  write-fully-in-Design. Rationale: text written at Design goes stale by Execute (tool names,
+  STATE shapes land at Plan/Execute), while behaviour is guarded by evals, not by frozen words.
+Caught something in Plan/Execute → append it to the design and re-confirm with the owner.
 
 ## Self-review — the gate (before hand-off)
 Invoke `superpowers:verification-before-completion`, then:

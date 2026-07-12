@@ -94,10 +94,11 @@ tests/` · prompt-build include list for EVERY surface incl. the gitignored
   design-pins-logic practice).
 
 ## ⚠️ Owner — proposals
-- dev-ai-brain §Lifecycle says «write the brain FULLY in the design»; conveyor-2 practice
-  (owner-approved) pins the LOGIC in the design and writes texts at Execute under the eval belt.
-  Recorded as a process observation (2026-07-12) — reword the skill at the next retro · re-run:
-  n/a · harden: `/harden-skill dev-ai-brain`.
+- RESOLVED ✅ (owner's explicit chat go, 2026-07-12): dev-ai-brain §Lifecycle rewritten to the
+  two-path contract — small brain (≲50 lines) → text fully in design; larger brain / sweep of
+  existing brains → text at Execute ONLY with (a) per-file design pins and (b) eval belt +
+  «до» snapshot; logic improvisation at Execute stays forbidden. The sweep phase now runs
+  under a skill that matches its design. process-observations row closed as ✅ applied.
 
 ## NEXT
 Plan — invoke `dev-plan` → `docs/development/plans/2026-07-12-conveyor-2-brain-sweep-plan.md`
