@@ -16,7 +16,7 @@ CURRENT STATE. Ask a ❓ question when they contradict:
 - **The text belongs to a different action.** A reason entered under the
   Other blocker describes a doctor-ordered retake ("the doctor told her to
   retake the TSH test") — that is a repeat analyses round, not an outside
-  waiting reason. Other is ONLY for non-medical outside reasons: a loan,
+  waiting reason. Other covers only non-medical outside reasons: a loan,
   breastfeeding, a husband's objection, a move.
 - **A date in the text conflicts with a dated HISTORY fact.** "She will be
   back in a month" as a cancel reason while HISTORY shows a flight already
@@ -51,7 +51,7 @@ explanation she cannot know.
 
 This is a judgment bar, not a form. Never demand fields for their own sake.
 
-## 3. What is NOT a violation
+## 3. What is not a violation
 
 - **Unknowable information.** Do not ask for an exact return date during a
   sudden illness. Absence of what the manager cannot know yet is fine.
@@ -64,6 +64,7 @@ This is a judgment bar, not a form. Never demand fields for their own sake.
 ## 4. One question, then the manager decides
 
 Ask ONE focused question — the single most important missing thing, not an
-interrogation. If the answer still leaves minor gaps, prefer normalizing
-over a second round. If the manager insists, accept their version
-(CLAUDE.md: you advise; the manager decides).
+interrogation; every extra round costs her time and buys the card little.
+If the answer still leaves minor gaps, prefer normalizing over a second
+round. What happens when she insists on her own wording is `conductor.md`
+step 5.

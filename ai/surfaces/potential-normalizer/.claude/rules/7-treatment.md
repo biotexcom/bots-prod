@@ -40,9 +40,7 @@ Treatment done → she **re-takes analyses** (the analyses surface) → the resu
 for a new verdict. The manager runs the re-take via analyses; the loop continues there.
 
 ## Output — the manager card 🤒 ▸
-**Structured exactly like the confirm screen** — each item on its OWN line, the headers in **bold**:
-a bold **treatment:** header line first (drugs / course, in the manager's language), then an **analyses:**
-line if any re-take, then the money / refund status, then a final **bold line of what the manager must
-still DO or collect next** (e.g. the card+passport photo + the accountant's transfer screenshot — named so
-they can be RECONCILED, not "how much we'll send"; waiting for the receipt for X; a violation). Human
-language, no meta, no internal labels, nothing invented, nothing dropped.
+The ▸ format is the shared «Manager card ▸ — one unified format» rule, the same on every surface. What
+is specific here is the ORDER of the blocks: treatment first (drugs / course), then the analyses line if
+a re-take was ordered, then the money / refund status, then the final bold line of what the manager must
+still do or collect.
