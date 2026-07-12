@@ -91,9 +91,10 @@ Numbers stay stable — they are how the owner and the doc refer to items.
 (№5/№11/№12/№13/№17/№22 → §4.16–§4.19). №24 is DONE (2026-07-11: report =
 `others/harvest/data/analysis/REPORT.md`; findings folded into §4.5-4/§4.6/§4.17/§4.18/§4.21/§4.22
 with PER-ITEM owner approval in chat — the §4.21-8 «session does not edit» rule was lifted by
-the owner for that fold). Left: №21 (brain sweep — the very last; its brief = §4.22, its
-corpus material = the №24 report) → then Grill (§5) → self-review (§6) → finalize §1/§2 →
-finish per `dev-design` §11 (ledger, hand-off, backlog, commit).
+the owner for that fold). №21 is DONE (2026-07-12: decisions = §4.23; the sweep becomes its
+OWN FIRST implementation phase — §4.23-A). Left: Grill (§5) → self-review (§6) → finalize
+§1/§2 → finish per `dev-design` §11 (ledger, hand-off, backlog — the backlog/§3 record the
+§4.23-A phase split — commit).
 Pending owner from §4.17 research: the digest board idea + response-deadline forms (neither adopted nor
 rejected).
 Every item: discuss with the owner → write ONLY on his «записывай» (see the header rule).
@@ -120,7 +121,7 @@ Every item: discuss with the owner → write ONLY on his «записывай» 
 | 18 | Doctor brain passport: 3 jobs, input blocks, tools incl. NEW `read_case_file`, file layout | ✅ §4.13 |
 | 19 | Manager brain additions: removals, HISTORY/STATE lines, step marks, seatbelts, inbox, the responsibility map | ✅ §4.15 |
 | 20 | Hard code layer: ДИФ+flight gates, verdict invariants, group whitelist, red-button toast texts | ✅ §4.16 |
-| 21 | FINAL sweep of ALL brains (manager/lab/doctor + common rules): rewrite, improve, DEDUPE — the very last item | ⏳ (last of all) · working principles + ОЖИДАЕТСЯ line ✅ §4.22 |
+| 21 | FINAL sweep of ALL brains (manager/lab/doctor + common rules): rewrite, improve, DEDUPE — the very last item | ✅ §4.22 (principles + ОЖИДАЕТСЯ) · §4.23 (decisions; the sweep = its OWN FIRST implementation phase) |
 | 22 | Program-change questions — the CORE is SETTLED in §4.14; here remains: GIRL-LESS asks (the girl may not be in the pipeline — the manager asks generally, attaching PHOTOS of her data; the owner will ask partners to photograph) + JOINT answering (nurse / doctor / главврач — one, two, or all three) | ✅ §4.18 |
 | 23 | Dialog-capture table: EVERY brain conversation (manager / lab / doctor; successful AND failed) stored in its own table, LINKED to `candidate_events` + the doctor/lab sides, plus metadata («почему был этот разговор») — full history reconstruction like from logs; the future basis for evaluating «поручить всё мозгу» | ✅ §4.20 |
 | 24 | Old-group corpus labeling: `others/harvest/` — full-history download + labeling + «reality vs design» report; detailed execution plan for a fresh session | ✅ done 2026-07-11 — plan §4.21 · report `others/harvest/data/analysis/REPORT.md` · findings folded (owner-approved per item): анкета §4.6-5/7+§4.17-A5 · repeat-entry §4.18-C · voice §4.17-A10 · case_info §4.21-5 · №21 brief §4.22 |
@@ -1945,6 +1946,158 @@ code («код считает — мозг озвучивает», same family a
   a rule meant broadly must SAY so («ко всем сообщениям, не только к файлам»).
 - **Budget check** — every file stays ≤200 lines (Anthropic's number; adherence drops beyond);
   re-measure real token weight with `count_tokens` (Sonnet 5 tokenizer: same text ≈ +30%).
+
+### 4.23. №21 brain sweep — the decisions (owner-agreed 2026-07-12)
+
+The sweep ran per the §4.22 entry protocol (all 16 brain files read in full — 994 lines; own
+audit, prior counts not trusted). Own numbers: **228 all-caps emphasis words** (block names and
+acronyms excluded; NOT ×20 · ONE ×16 · ONLY ×14 · NEVER ×8 · EVERY ×7 + tail) and **12 duplicate
+families**. Everything below is a DECISION; the brain file texts themselves are written at the
+sweep phase's Execute (per the §4.22 scope note), and every session that edits a brain invokes
+`dev-ai-brain` first.
+
+**A. Phasing (owner 2026-07-12).** The sweep is its OWN phase (Plan → Execute → Post-work) and
+runs FIRST of this design's implementation phases — BEFORE the doctor brain is written, because
+the doctor brain includes the shared rules as-is (§4.13): born on the cleaned base, it is never
+rewritten twice. Sweep scope: `ai/surfaces/lab-operator/` + `ai/surfaces/potential-normalizer/`
++ `ai/common/rules/*`. The doctor brain itself (+ the §G weaving) stays in its own later phase.
+The design finish records this split in §3 / the backlog.
+
+**B. Dedupe — one rule, one home (12 families; «→» = the decision):**
+1. **Uzbek Latin — 4 drifting copies** (lab `CLAUDE.md` §Language: fullest, transliteration of
+   copied content «УЗИ → UZI»; `messaging.md` one-liner; normalizer `CLAUDE.md` one-liner;
+   `1-formatting.md` §7: scan-before-return procedure) → NEW **`ai/common/rules/uzbek-latin.md`**
+   merging ALL details: 100% Latin + transliterate copied fragments (names, units, abbreviations)
+   + scan every character before returning + explicit scope «all Uzbek output, including text
+   quoted from documents». The narrow filename is deliberate — per-surface reply-language logic
+   (who reads which language, `OUTPUT-LANGUAGE` directive) STAYS in each surface's `CLAUDE.md`;
+   only the Latin-script mechanics move. All four copies deleted.
+2. **Output discipline — 2 near-copies** (lab + normalizer `CLAUDE.md`) → the PRINCIPLE moves to
+   `dialog-output.md` («your reply is exactly ONE of the types your surface declares; never
+   mixed; not a single word that is not the content itself»); each `CLAUDE.md` keeps a SHORT
+   enumeration of ITS OWN set — with the per-type semantics that are genuinely surface-specific
+   (normalizer: the ❓ type names the disturbing HISTORY fact; lab: the fixed per-file reply is
+   a separate output) — only the shared principle sentence leaves.
+3. **Never add / never lose a medical detail — 5 sites**, incl. an internal duplicate
+   (`1-formatting.md` §1 AND §3) → home: `dialog-output.md` gains a completeness rule — never
+   add, never lose, the verbatim list (drugs, doses, frequencies, durations, test names), scope
+   «any text you compose or relay». `conductor.md` step 4 keeps the reasoning-side «never invent
+   a fact» — the add(reasoning)/lose(output) split is deliberate. §1+§3 merge; other sites drop.
+4. **«You advise; the person decides» + the insist clause — 5 sites** → `conductor.md` step 5
+   gains ONE scoped clause: «insists after your warning on HIS OWN wording or decision, within
+   his authority → accept and record his version; anything blocked by a hard rule still goes
+   through step 6». The scope guard is essential — without it the literalist brain could
+   «accept» its way past hard rules (stale form, wrong name). Restatements in normalizer
+   `CLAUDE.md` / `1-formatting.md` §6 / `5-reason-quality.md` §4 drop; the `3-examples.md`
+   insist example STAYS (it shows the output format after acceptance).
+5. **Ask-never-invent — 6+ restatements** → home stays `conductor.md` step 4. The normalizer's
+   Knowledge-boundaries block is a DIFFERENT rule (knows only its blocks/rules, no filesystem,
+   no tools) and stays; the other restatements drop.
+6. **date_checks — 2 verbatim copies** → home `passport-authenticity.md`; `8-producer.md` keeps
+   a one-line pointer.
+7. **Internal labels — 2 long copies** → the general principle stays in `dialog-output.md`
+   §Voice (widened one notch: scenario tags, flag names, internal checks — never for the
+   human); the concrete SELF / REIMBURSE / PREPAY names stay ONLY in `purchase-control.md`;
+   cut from `1-formatting.md` §8.
+8. **Card ▸ format — 2 copies of the spec, 3 sites of the same worked example** (the format
+   spec: `1-formatting.md` §8 + `7-treatment.md` §Output; the «card+passport photo + the
+   accountant's transfer screenshot — to reconcile» example additionally in `purchase-control.md`
+   §Talking) → the FORMAT spec's home is `1-formatting.md` §8 (today only the manager brain
+   writes ▸); the worked MONEY example's home is `purchase-control.md` §Talking (its domain);
+   `1-formatting.md` §8 keeps only a one-line generic illustration; `7-treatment.md` shrinks to
+   «per §8 + the treatment-specific order (treatment → analyses → money)». Promoting the format
+   to `common/` waits until a second surface actually writes ▸ (YAGNI).
+9. **`refused:`/`error:` tone — 2 paraphrases in `8-producer.md`** → one pointer to
+   `refusal-tone.md`; the domain addition (name the unblock path — «ask for a passport photo»)
+   stays.
+10. **Age gates — three sections in `8-producer.md`** (§Donor programs · §Program & age blocks
+    · §The age wall) → ONE section «Age & program blocks»: code computes the age (passport DOB
+    → anketa fallback) · donors ≤ 31 · all programs closed over 40 · STATE carries the computed
+    blocks · refuse IN WORDS before any confirm · name the unblock path · never re-shop the
+    send to another program. BOTH halves stay explicit: the early verbal refusal AND «the tools
+    enforce the same rule on ✅ — never rely on that instead».
+11. **One-message gap collection — re-taught in 4 places** → method = `conductor.md` step 3;
+    marker look = `dialog-output.md`; lab `CLAUDE.md` + `8-producer.md` keep only their DOMAIN
+    additions (producer's question order: program → date → the optional note LAST).
+12. **«System words never in speech»** → home `dialog-output.md` §Voice; the duplicates in
+    `purchase-control.md` / `1-formatting.md` §8 are covered by items 7–8.
+
+**C. Tone & structure rewrite:**
+- Calm imperatives with a one-phrase WHY replace the caps («ответ читает не-медик, поэтому…»);
+  CAPS remain only in block names (STATE / HISTORY / INPUT / ROLE / PLACE). Worst density
+  first: normalizer `CLAUDE.md` (10 markers / 37 lines, two «## CRITICAL» headers) and
+  `purchase-control.md` (5 / 69). `conductor.md`, `messaging.md`, `refusal-tone.md` are already
+  calm — minimal touch.
+- Normalizer `CLAUDE.md` is restructured to the `dev-ai-brain` house structure (Role /
+  Knowledge boundaries / Output discipline / Language / Style) with the lab `CLAUDE.md` as the
+  template; content unchanged minus the moved duplicates. It is the hottest behavioural file —
+  its rewrite rides on the §D eval belt, not on eyeball review.
+- Every merged or rewritten rule gets an explicit applicability line (Sonnet 5 does not
+  generalize — §4.22 principle 5 applied mechanically to each file).
+- Hard sequences are NOT de-scripted (they are correctness invariants, not style): the
+  producer's ✅ tool order (`link_by_passport` → `send_to_lab`), the identity ladder A/B, the
+  immediate `record_identity_answer` — kept step-by-step, each marked «order fixed, reason: …».
+  The lab's «what arrived → what to do» branch tree keeps EVERY branch (fix-phase-calibrated:
+  unreadable ≠ not-a-form ≠ non-ultrasound video) — only the wording around the branches is
+  trimmed. The Friday off-by-one `<example>` stays (born from a live bug).
+- Files not named in §B — `2-glossary.md`, `4-actions.md`, `6-pipeline-knowledge.md` — carry no
+  duplicates: they get ONLY this §C pass (tone + explicit-scope lines), no structural change.
+
+**D. Eval belt — the sweep's safety net (owner 2026-07-12, medium width).** No brain-eval
+harness exists; the phase builds golden pairs ONLY for incident/corpus-born rules, as scripted
+probes in the acceptance-toolkit style (`others/acceptance/` METHOD.md + toolkit), run TWICE:
+on the OLD brains BEFORE any rewrite (the «до» snapshot) and on the rewritten ones — answers
+compared. The named set (Plan may extend, never shrink): (1) Cyrillic leak into Uzbek output
+incl. copied fragments; (2) unreadable ≠ not-a-form; (3) non-ultrasound video ≠ unreadable;
+(4) insists → accepted within authority; (5) a hard-rule block still refuses after insisting
+(conductor step-6 path); (6) age refuse-early in words before any confirm; (7) named-weekday
+date resolution (the Friday case); (8) identity ladder: A auto-links, B confirms; (9) no
+internal labels on manager-facing text; (10) output-discipline purity (no «Done» / greeting);
+(11) the per-file lab reply stays the fixed short form; (12) medical details verbatim through
+clean/translate. Everything else → the phase's normal live acceptance. Probe scripts + both
+runs' outputs live under `others/acceptance/` per METHOD.md (the sweep phase opens its own
+run dir there).
+
+**E. Mechanical guards (Plan must task each):**
+1. **Drift-lock inventory:** `grep -rn "ai/surfaces\|ai/common" tests/` — every test that greps
+   brain text is repointed in the SAME task as the text it follows; a green-on-nothing
+   drift-lock is the failure mode being prevented.
+2. **Prompt-build inclusion:** the shared-rules include list (surface builders + the gitignored
+   `potential-normalizer/` setup script) is enumerated manually — `uzbek-latin.md` (and any
+   other new home) must be added for EVERY surface; a common rule outside the build list is a
+   dead letter.
+3. **Budget re-measure:** after the sweep, real token weight per surface via `count_tokens`
+   (Sonnet 5 tokenizer ≈ +30% on identical text); every file ≤ 200 lines; numbers recorded in
+   the hand-off. Net system weight must go DOWN (duplicates are pure savings).
+
+**F. Checked and deliberately NOT touched:**
+- `ai/mcp/document-reader/CLAUDE.md` — read in full: already in the target style (calm,
+  explicit scopes, observations-not-verdicts) and isolated by design (fresh session, sees one
+  file, does NOT load the common dialog rules — its own «invent nothing, lose no line» is not
+  a duplicate). Out of the sweep.
+- The qa-assistant surface — outside the §4.22 scope.
+- The English-language examples in `3-examples.md` — kept (the header declares RU/UZ
+  equivalence; translating them is a behavioural change with no proven gain).
+- Third-party plan steps (the corpus «treat the husband too», 752868/750742) — a §4.11 plan
+  model question, not a brain-wording one; not taken into №21 (backlog candidate if the owner
+  wants it).
+
+**G. Doctor-brain weaving from the corpus (decided here; executed in the doctor-brain phase per
+§4.13 — the verdict-rules file):**
+1. The 26-theme reason dictionary (REPORT.md §2 + `reason_themes.json`; top: infection 24 ·
+   thyroid 8 · hemoglobin 5 · uterus_scar 5) seeds the interrogation ladder's targeted
+   questions and the reason vocabulary.
+2. Verdict FORM knowledge from the phrasebank (§3 + `verdict_bank.md`): verdicts arrive in
+   FRAGMENTS (self-reply chains 759305→759310) and as bare «Ок» / «Можна» / «Вот!»; a
+   CONDITIONAL formulation («если подтвердится — нельзя», 704287) is NOT a verdict — the
+   ladder continues to a final kind; «отказ навсегда» (19 corpus cases) goes into the
+   motivation text — the 3-value kind model is unchanged.
+3. The executability drill example is the live corpus case: «поднимать железо, возможно
+   капельницами» (759305) — no drug, no dose, no term.
+4. **Ukrainian INPUT (owner 2026-07-12):** the nurse (701055, 717006) and partly главврач
+   (720276) write Ukrainian — the brain understands it and replies in Russian as usual; it
+   never asks to switch languages and never treats Ukrainian as noise. Input-only: no
+   Ukrainian output, no Ukrainian translations anywhere.
 
 ## 5. Grill results
 
