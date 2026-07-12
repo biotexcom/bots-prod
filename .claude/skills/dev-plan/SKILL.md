@@ -191,7 +191,14 @@ Re-read the finished plan with fresh eyes (main context — no subagent); create
 - BLAST-GREP: any task that adds a DI dependency or changes a container graph enumerates ALL
   construction sites found by grep (`make_async_container`, container test fixtures) — every
   site gets a task line (proven conduit-1b Execute discovery C3b: two un-enumerated container
-  test files raised `GraphMissingFactoryError`).
+  test files raised `GraphMissingFactoryError`). ALSO: (a) grep the hardcoded counts /
+  inventories the change invalidates (`applied ==`, `== <N>`, enumerated lists in drift-locks)
+  — a migration-adding plan MUST name the fresh-DB count test
+  (`tests/libs/test_migrate_fresh_db.py:77`, `applied == 36` as of 2026-07-12); (b) a migration
+  FK'ing a table from ANOTHER namespace carries an apply-order proof against a fresh DB
+  (namespace order is pinned in `db/migrate.py`); (c) any addition to a ban-/scope-list
+  (drift-lock `_SCOPE` tuples etc.) is cross-checked against the plan's OWN spec for that
+  file — a plan that bans what it mandates is a self-contradiction.
 - REUSE-CATALOG: the §3 catalog-check line exists and names the nearest components (or states
   the reuse).
 
