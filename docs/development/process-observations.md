@@ -77,8 +77,10 @@ in the applied commits; reports are deleted per lifecycle.)
   enumerated fast subset RETIRED (sketch said widen it): `pytest tests/` is the ONE command.
   Measured live: full−subset = 0.8s (25.7 vs 24.9s); old trio silently skipped 504 lab/qa/
   ad_telegram tests; «~15s» re-measured ~30s wall. ⏳ brain-sweep row closed by it · P9–P13 pending.
-
-## Log
+- 2026-07-12 · owner applied 2026-07-11 P9 (`f5f9a57e` + rider `51b2957a`): dev-hand-off — seeds
+  English INCL. the backlog row (verbatim «…» quotes stay original); sync purges REVERSED decision
+  text; self-check 6 extended. Evidence fixed: `12a586a7` touched backlog+design, not a hand-off.
+  Rider: both Russian hand-offs translated (cost-tracking 30→0 Cyr lines, infra 40→2) · P10–P13 pending.
 
 | St | Date | Context | Trigger | Observation → idea | Resolution |
 |---|---|---|---|---|---|
