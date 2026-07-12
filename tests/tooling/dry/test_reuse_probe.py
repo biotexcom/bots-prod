@@ -176,6 +176,22 @@ def test_features_source_matches_spec_h1(tmp_path: Path) -> None:
     assert match and match[0].source is ProbeSource.FEATURES
 
 
+def test_features_source_finds_by_description(tmp_path: Path) -> None:
+    cands = features_source.find(frozenset({"mime detection"}), _tree(tmp_path))
+    assert [c.key for c in cands] == ["media intake"]
+    assert cands[0].context == "Inbound media files: mime detection."
+
+
+def test_features_source_ignores_features_md(tmp_path: Path) -> None:
+    tree = _tree(tmp_path)
+    ghost = tree / "docs/system/FEATURES.md"
+    ghost.write_text(
+        "| [ghost row](apps/x/ghost.md) | only in the index | — |\n",
+        encoding="utf-8",
+    )
+    assert features_source.find(frozenset({"ghost"}), tree) == []
+
+
 def test_cli_smoke_two_halves(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

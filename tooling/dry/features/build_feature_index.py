@@ -82,7 +82,12 @@ def _row_for(repo_root: Path, spec: Path) -> SpecRow:
 
 
 def collect_specs(repo_root: Path) -> tuple[SpecRow, ...]:
-    """Every spec under docs/system/apps/** + docs/system/libs/**, sorted."""
+    """Every spec under docs/system/apps/** + docs/system/libs/**, sorted.
+
+    Two consumers: the FEATURES.md generator AND the probe's features source
+    (№17) — a parser change here can silently blind the probe; the probe
+    keeps its own fixture tests.
+    """
     rows: list[SpecRow] = []
     for base in (repo_root / "docs/system/apps", repo_root / "docs/system/libs"):
         if not base.is_dir():
