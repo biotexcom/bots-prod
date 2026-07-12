@@ -83,11 +83,17 @@ Open the EXISTING file (do not recreate it):
 - Commit hash = the stage's WORK commit. Commit the work FIRST, read its short hash, write it
   into the checklist, THEN commit the hand-off — never tick a hash you have not created yet.
 - Keep the hand-off and its backlog row in SYNC — update BOTH together; the row's Status = the
-  new `NEXT:`.
+  new `NEXT:` — AND purge/correct any decision text this stage REVERSED: a refuted step must not
+  survive in the row description, the seed, or the hand-off body (a dead «raise max_turns»
+  outlived its refutation `9cf06ffa` and was caught only at Plan).
 - These edits + their commits are PRE-AUTHORIZED — do them automatically, never ask.
 - SEED exception (at Post-work, creating the NEXT phase's hand-off): fill Links / WHAT / SCOPE /
   READ-FIRST / NEXT from that phase's DESIGN + backlog row, and tick NO stage. This is grounded
-  from existing docs — not invented progress.
+  from existing docs — not invented progress. The seed's CONTENT is English like every dev-cycle
+  artifact — INCLUDING the backlog row this session writes for the new phase (proven: the fix-4
+  seed's Russian lived in the backlog row + design append `12a586a7`, and the next session paid a
+  wholesale translation pass). Verbatim quotes — UI strings, owner wordings — stay in their
+  original language inside «…»; never translate a string somebody will grep for.
 
 ## Final self-check — run RIGHT BEFORE the hand-off commit (the skip-ledger)
 Walk this list; every item is either satisfied or gets an explicit line under `## NOT DONE /
@@ -97,7 +103,7 @@ residual` with the reason — an unexplained miss is a defect, a silent one is c
 3. `## NOT DONE / residual` refreshed (hook-enforced: the commit is BLOCKED without it).
 4. Every "done/clean/green/verified" claim in the file carries its evidence.
 5. process-observations count stated (honest zero allowed, stated).
-6. Backlog row Status = the new NEXT.
+6. Backlog row Status = the new NEXT; no reversed/refuted decision text survives in the row or seed.
 The hook (`dev-ledger-gate.sh`) deterministically enforces item 3 only; items 1–2 and 4–6 are
 this checklist's discipline — that is the honest ceiling.
 
