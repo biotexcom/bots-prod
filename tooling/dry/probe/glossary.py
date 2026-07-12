@@ -8,12 +8,16 @@ A drift-lock test parses the REAL SKILL.md — a reshaped table reds the suite,
 never silently blinds the probe (grill #4).
 """
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 _HEADER = "| concept | canonical term | synonyms | RU query aliases |"
 _SECTION_MARKER = "Naming is the search key"
+_STOPWORDS = frozenset({"for", "via"})
+_MIN_STEM = 3
+_STEM_SPLIT_RE = re.compile(r"[*<>_]+")
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,10 +34,20 @@ def _cells(line: str) -> list[str]:
     return [cell.strip() for cell in line.strip().strip("|").split("|")]
 
 
-def _canonical_tokens(canonical: str) -> tuple[str, ...]:
-    return tuple(
-        part.strip().strip("`") for part in canonical.split("/") if part.strip()
-    )
+def canonical_stems(canonical: str) -> tuple[str, ...]:
+    """Meaningful stems of a CANONICAL cell (№12).
+
+    Strips ``/``-splits, backticks and glob/placeholder syntax (``*``,
+    ``<...>``, ``_`` separators); drops stems shorter than 3 chars and the
+    {for, via} stopwords — raw globs never enter the expansion set.
+    """
+    stems: dict[str, None] = {}
+    for part in canonical.split("/"):
+        token = part.strip().strip("`")
+        for stem in _STEM_SPLIT_RE.split(token):
+            if len(stem) >= _MIN_STEM and stem not in _STOPWORDS:
+                stems[stem] = None
+    return tuple(stems)
 
 
 def parse_glossary(skill_md: Path) -> tuple[GlossaryRow, ...]:
@@ -73,7 +87,7 @@ def parse_glossary(skill_md: Path) -> tuple[GlossaryRow, ...]:
 def _row_tokens(row: GlossaryRow) -> tuple[str, ...]:
     return (
         row.concept,
-        *_canonical_tokens(row.canonical),
+        *canonical_stems(row.canonical),
         *row.synonyms,
         *row.ru_aliases,
     )
@@ -90,6 +104,6 @@ def expand(terms: Sequence[str], rows: Sequence[GlossaryRow]) -> frozenset[str]:
                 for token in _row_tokens(row)
             )
             if hit:
-                expanded.update(t.casefold() for t in _canonical_tokens(row.canonical))
+                expanded.update(t.casefold() for t in canonical_stems(row.canonical))
                 expanded.update(s.casefold() for s in row.synonyms)
     return frozenset(expanded)
