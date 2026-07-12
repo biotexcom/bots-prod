@@ -66,6 +66,55 @@ def _reset_lang() -> Iterator[None]:
     _lang_var.reset(token)
 
 
+# Every tool reaches the process-global `_REGISTRY` through an import side-effect
+# (`register()` at the module bottom), and an import never re-runs. So a test that
+# calls `clear_registry()` wipes tools NO later import can bring back — every later
+# test in that xdist worker then sees a registry missing them. Worksteal shuffles
+# which tests share a worker, so the damage surfaced as a random E2E red.
+_TOOL_MODULES = (
+    "libs.llm.mcp.tools.read_file",
+    "apps.potential.mcp_tools",
+    "apps.potential.mcp_producer_tools",
+    "apps.lab.mcp_tools",
+)
+
+
+def rebuild_tool_registry() -> None:
+    """Re-register the tools of every tool module imported in this process."""
+    import importlib
+    import sys
+
+    from libs.llm.mcp.registry import clear_registry
+
+    imported = [name for name in _TOOL_MODULES if name in sys.modules]
+    if not imported:
+        return
+    # Clear first: `read_file` registers via a bare module-level `register_tool()`
+    # (no idempotency guard), so reloading it with its tool still registered
+    # raises. The other three modules guard their own re-registration.
+    clear_registry()
+    for name in imported:
+        importlib.reload(sys.modules[name])
+
+
+def _registry_guard() -> Iterator[None]:
+    """Guard body as a plain generator so a test can drive it directly —
+    cross-test ordering can't lock it (worksteal ignores ordering markers,
+    and testing.md bars xdist_group)."""
+    from libs.llm.mcp.registry import all_tools
+
+    before = frozenset(tool.name for tool in all_tools())
+    yield
+    if frozenset(tool.name for tool in all_tools()) != before:
+        rebuild_tool_registry()
+
+
+@pytest.fixture(autouse=True)
+def _tool_registry_guard() -> Iterator[None]:
+    """Restore the tool registry after any test that changed it."""
+    yield from _registry_guard()
+
+
 @pytest.fixture
 def _real_stamina() -> Iterator[None]:
     """Re-enable stamina retries for tests that verify retry behavior."""

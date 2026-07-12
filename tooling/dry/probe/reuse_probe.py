@@ -73,12 +73,13 @@ def rank(
 
 
 def _line_for(candidate: Candidate) -> str:
-    location = candidate.file if candidate.line == 0 else (
-        f"{candidate.file}:{candidate.line}"
+    location = (
+        candidate.file
+        if candidate.line == 0
+        else (f"{candidate.file}:{candidate.line}")
     )
     return (
-        f"  [{candidate.source}] `{candidate.key}` — {candidate.context}"
-        f" · {location}"
+        f"  [{candidate.source}] `{candidate.key}` — {candidate.context} · {location}"
     )
 
 

@@ -31,8 +31,23 @@ def test_check_sh_dry3_chain_wired() -> None:
     assert "tooling.dry.cards_freshness" in text
     assert "tooling.dry.features.build_feature_index" in text
     assert "tooling.dry.probe.kpi print" in text
-    assert "docs/system/dry-symbols" in text          # staged
-    assert "docs/system/FEATURES.md" in text          # staged
+    assert "docs/system/dry-symbols" in text  # staged
+    assert "docs/system/FEATURES.md" in text  # staged
     assert "tooling/dry/symbols/baseline.json" in text  # staged (distinct path, m13)
-    assert "tooling/dry/probe/kpi.json" in text       # staged
+    assert "tooling/dry/probe/kpi.json" in text  # staged
     assert text.count("jscpd@${JSCPD_VERSION}") == 2  # clusters runs npx ITSELF
+
+
+def test_symbols_ratchet_order_check_before_shrink() -> None:
+    # --shrink re-stamps `hatches_previous` to the CURRENT count; if it ran before
+    # --check, the hatch-growth delta would compare a number against itself and
+    # print +0 forever (the dev-post-work owner-escalation trigger could never
+    # fire). Locked order: prune → check (vs the LAST green gate's stamp) → shrink.
+    lines = [ln for ln in _SH.read_text().splitlines() if "check_new_symbols" in ln]
+    order = [
+        flag
+        for ln in lines
+        for flag in ("--prune", "--check", "--shrink")
+        if flag in ln
+    ]
+    assert order == ["--prune", "--check", "--shrink"]

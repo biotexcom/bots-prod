@@ -71,7 +71,7 @@ def test_hatch_inside_string_literal_is_not_a_hatch(tmp_path: Path) -> None:
 
 def test_prune_removes_dead_hatch_keeps_live_and_strings(tmp_path: Path) -> None:
     body = (
-        'def done(x: int) -> int:  # dry: skip -- was undocumented, now it is not\n'
+        "def done(x: int) -> int:  # dry: skip -- was undocumented, now it is not\n"
         '    """Documented now — the hatch above is dead."""\n'
         "    return x\n\n\n"
         "def alive(x: int) -> int:  # dry: skip -- deliberate: internal scratch API\n"
@@ -97,3 +97,82 @@ def test_snapshot_refuses_overwrite(tmp_path: Path) -> None:
     tree = _tree(tmp_path, "X = 1\n")
     rc = main(["--snapshot", "--root", str(tree), "--baseline", str(baseline)])
     assert rc == 1
+
+
+# --- the hatch must work where symbols actually live: on decorated / multi-line defs.
+# griffe records a decorated symbol at its FIRST DECORATOR line, but the only place a
+# trailing comment can sit is the `def` line — so the hatch has to be accepted anywhere
+# in the header (decorators + signature), not just on griffe's line.
+_REASON = "generated shim, documented in the proto"
+
+
+def test_hatch_on_a_decorated_def_is_honoured(tmp_path: Path) -> None:
+    body = (
+        "import functools\n\n\n"
+        "@functools.cache\n"
+        f"def gen(x: int) -> int:  # dry: skip -- {_REASON}\n"
+        "    return x\n"
+    )
+    assert violations(_tree(tmp_path, body), baseline=frozenset()) == []
+
+
+def test_hatch_on_a_multiline_signature_is_honoured(tmp_path: Path) -> None:
+    body = (
+        f"def wide(\n    x: int,\n) -> int:  # dry: skip -- {_REASON}\n    return x\n"
+    )
+    assert violations(_tree(tmp_path, body), baseline=frozenset()) == []
+
+
+# --- blind-scan floors: a scan that sees nothing must NEVER be read as "all healed".
+# jscpd's gate reds on 0 pairs vs a non-empty baseline; the symbols ratchet needs the
+# same wall, or one broken walk wipes all legacy ids / prunes every hatch — greenly.
+
+
+def _nonempty_baseline(tmp_path: Path) -> Path:
+    baseline = tmp_path / "b.json"
+    baseline.write_text(
+        json.dumps({"schema": 1, "undocumented": ["apps/x/y.py::f"], "meta": {}})
+    )
+    return baseline
+
+
+def test_shrink_refuses_a_blind_scan(tmp_path: Path) -> None:
+    from tooling.dry.symbols.check_new_symbols import main
+
+    (tmp_path / "apps").mkdir()  # scan roots exist, the walk just sees nothing
+    baseline = _nonempty_baseline(tmp_path)
+    rc = main(["--shrink", "--root", str(tmp_path), "--baseline", str(baseline)])
+    assert rc == 1
+    assert json.loads(baseline.read_text())["undocumented"] == ["apps/x/y.py::f"]
+
+
+def test_check_refuses_a_blind_scan(tmp_path: Path) -> None:
+    from tooling.dry.symbols.check_new_symbols import main
+
+    (tmp_path / "apps").mkdir()
+    baseline = _nonempty_baseline(tmp_path)
+    rc = main(["--check", "--root", str(tmp_path), "--baseline", str(baseline)])
+    assert rc == 1
+
+
+def test_prune_refuses_a_blind_scan(tmp_path: Path) -> None:
+    from tooling.dry.symbols.check_new_symbols import main
+
+    (tmp_path / "apps").mkdir()
+    rc = main(["--prune", "--root", str(tmp_path)])
+    assert rc == 1
+
+
+def test_prune_keeps_a_live_hatch_on_a_decorated_def(tmp_path: Path) -> None:
+    # The gate REWRITES source files. Pruning a hatch that is still suppressing a
+    # symbol silently deletes the developer's comment AND leaves the gate red.
+    body = (
+        "import functools\n\n\n"
+        "@functools.cache\n"
+        f"def gen(x: int) -> int:  # dry: skip -- {_REASON}\n"
+        "    return x\n"
+    )
+    tree = _tree(tmp_path, body)
+    pruned = prune_dead_hatches(tree)
+    assert pruned == []
+    assert _REASON in (tree / _PKG / "svc.py").read_text()

@@ -2,12 +2,22 @@
 
 from pathlib import Path
 
+import pytest
+
 from tests.tooling.dry.symbols_fixtures import make_tree
 from tooling.dry.symbols.engine import (
     SymbolKind,
     collect_symbols,
     symbol_id,
 )
+
+
+def test_collect_raises_when_no_scan_root_exists(tmp_path: Path) -> None:
+    # A tree with NEITHER apps/ nor libs/ is a broken walk (renamed roots, wrong
+    # --root), never "an empty repo" — returning [] here is what let one blind
+    # run heal the whole W4 baseline.
+    with pytest.raises(RuntimeError):
+        collect_symbols(tmp_path)
 
 
 def test_scope_filter_and_kinds(tmp_path: Path) -> None:
@@ -59,5 +69,10 @@ def test_live_repo_walk_scope() -> None:
         s.kind is SymbolKind.FUNC and "/handlers/" in s.file for s in symbols
     )
     assert {s.package for s in symbols} == {
-        "libs", "call_bot", "potential", "lab", "qa", "ad_telegram",
+        "libs",
+        "call_bot",
+        "potential",
+        "lab",
+        "qa",
+        "ad_telegram",
     }

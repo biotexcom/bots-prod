@@ -105,17 +105,23 @@ def test_combined_add_commit_untracked_design_blocks(tmp_path: Path) -> None:
 
 def test_new_design_verdict_without_key_blocks(tmp_path: Path) -> None:
     repo = _make_repo(tmp_path)
-    _stage(repo, _NEW_DESIGN,
-           "# Foo\nReuse verdict: build new (ladder rung — none fit)\n"
-           "\n## New components/concepts\n\n- report\n")
+    _stage(
+        repo,
+        _NEW_DESIGN,
+        "# Foo\nReuse verdict: build new (ladder rung — none fit)\n"
+        "\n## New components/concepts\n\n- report\n",
+    )
     assert _run_hook(repo) == 2  # R4 floor: no backticked key, no honest hatch
 
 
 def test_new_design_backticked_key_and_section_allows(tmp_path: Path) -> None:
     repo = _make_repo(tmp_path)
-    _stage(repo, _NEW_DESIGN,
-           "# Foo\nReuse verdict: extend `libs.telegram.group_sender`\n"
-           "\n## New components/concepts\n\n- probe report pasted\n")
+    _stage(
+        repo,
+        _NEW_DESIGN,
+        "# Foo\nReuse verdict: extend `libs.telegram.group_sender`\n"
+        "\n## New components/concepts\n\n- probe report pasted\n",
+    )
     assert _run_hook(repo) == 0
 
 
@@ -128,18 +134,23 @@ def test_new_design_keyed_verdict_without_section_blocks(tmp_path: Path) -> None
 def test_verdict_only_inside_indented_code_line_blocks(tmp_path: Path) -> None:
     # the 2026-07-04 string-literal rake — regression fixture (design §4.6 ①)
     repo = _make_repo(tmp_path)
-    _stage(repo, _NEW_DESIGN,
-           "# Foo\n    Reuse verdict: extend `libs.x`\n"
-           "\n## New components/concepts\n\n- r\n")
+    _stage(
+        repo,
+        _NEW_DESIGN,
+        "# Foo\n    Reuse verdict: extend `libs.x`\n"
+        "\n## New components/concepts\n\n- r\n",
+    )
     assert _run_hook(repo) == 2
 
 
 def test_wrong_heading_level_section_blocks(tmp_path: Path) -> None:
     # grill #9 — '### New components/concepts' must NOT satisfy the awk gate
     repo = _make_repo(tmp_path)
-    _stage(repo, _NEW_DESIGN,
-           "# Foo\nReuse verdict: extend `libs.x`\n"
-           "\n### New components/concepts\n\n- r\n")
+    _stage(
+        repo,
+        _NEW_DESIGN,
+        "# Foo\nReuse verdict: extend `libs.x`\n\n### New components/concepts\n\n- r\n",
+    )
     assert _run_hook(repo) == 2
 
 

@@ -31,9 +31,7 @@ def _tree(tmp_path: Path) -> Path:
     )
     spec = tmp_path / "docs/system/apps/potential/media.md"
     spec.parent.mkdir(parents=True)
-    spec.write_text(
-        "# System — media intake\n\nInbound media files: mime detection.\n"
-    )
+    spec.write_text("# System — media intake\n\nInbound media files: mime detection.\n")
     return tmp_path
 
 
@@ -51,8 +49,16 @@ def test_probe_expands_query_via_glossary(
     glossary = tmp_path / "glossary.md"
     glossary.write_text(_GLOSSARY_WITH_MIME)
     rc = main(
-        ["маппинг", "--top", "3", "--root", str(tree),
-         "--glossary", str(glossary), "--no-radar"]
+        [
+            "маппинг",
+            "--top",
+            "3",
+            "--root",
+            str(tree),
+            "--glossary",
+            str(glossary),
+            "--no-radar",
+        ]
     )
     out = capsys.readouterr().out
     assert rc == 0
@@ -88,16 +94,26 @@ def test_truncation_line_is_honest(
 
 def test_rank_prefers_registry_consumers(tmp_path: Path) -> None:
     rich = Candidate(
-        key="libs.a.fn", file="libs/a.py", line=1, context="",
-        source=ProbeSource.SYMBOLS, module="libs.a",
+        key="libs.a.fn",
+        file="libs/a.py",
+        line=1,
+        context="",
+        source=ProbeSource.SYMBOLS,
+        module="libs.a",
     )
     poor = Candidate(
-        key="libs.b.fn", file="libs/b.py", line=1, context="",
-        source=ProbeSource.SYMBOLS, module="libs.b",
+        key="libs.b.fn",
+        file="libs/b.py",
+        line=1,
+        context="",
+        source=ProbeSource.SYMBOLS,
+        module="libs.b",
     )
     ranked = rank(
-        [poor, rich], consumers={"libs.a": 5, "libs.b": 0},
-        repo_root=tmp_path, top=2,
+        [poor, rich],
+        consumers={"libs.a": 5, "libs.b": 0},
+        repo_root=tmp_path,
+        top=2,
     )
     assert ranked[0] is rich
 

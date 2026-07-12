@@ -59,10 +59,14 @@ uv run python -m tooling.dry.size_ratchet --check
 uv run python -m tooling.dry.symbols.build_symbols
 uv run python -m tooling.dry.symbols.build_symbols --check
 
-# 7b. W4 docstring ratchet — prune dead hatches, shrink baseline, red on new debt
+# 7b. W4 docstring ratchet — prune dead hatches, CHECK against the stamp the last
+#     green gate wrote, then shrink/re-stamp for the next gate. --shrink rewrites
+#     `hatches_previous` to the current count, so it MUST run after --check — the
+#     other order makes the hatch-growth delta compare a number against itself
+#     (structurally +0, and the dev-post-work escalation trigger could never fire).
 uv run python -m tooling.dry.symbols.check_new_symbols --prune
-uv run python -m tooling.dry.symbols.check_new_symbols --shrink
 uv run python -m tooling.dry.symbols.check_new_symbols --check
+uv run python -m tooling.dry.symbols.check_new_symbols --shrink
 
 # 7c. cards freshness (report-only, never red)
 uv run python -m tooling.dry.cards_freshness

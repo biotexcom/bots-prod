@@ -65,9 +65,20 @@ def run_radar(repo_root: Path) -> list[_Pair]:
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(
             [
-                "npx", "-y", f"jscpd@{version}", "apps", "libs", "--absolute",
-                "--config", "tooling/dry/jscpd/config.json",
-                "--reporters", "json", "--silent", "--no-tips", "--output", tmp,
+                "npx",
+                "-y",
+                f"jscpd@{version}",
+                "apps",
+                "libs",
+                "--absolute",
+                "--config",
+                "tooling/dry/jscpd/config.json",
+                "--reporters",
+                "json",
+                "--silent",
+                "--no-tips",
+                "--output",
+                tmp,
             ],
             cwd=repo_root,
             check=False,  # jscpd exits nonzero on found clones — we want the report

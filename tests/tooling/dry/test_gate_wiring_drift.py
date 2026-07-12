@@ -41,12 +41,12 @@ def test_design_reuse_verdict_gate_in_hook() -> None:
     # only survives in a comment must NOT satisfy this (behaviour is locked in
     # test_reuse_verdict_gate_behaviour.py; this pins the mechanism cheaply).
     lines = _read(".claude/hooks/require-selfverify.sh").splitlines()
-    assert any(
-        "--diff-filter=A" in ln and "diff --cached" in ln for ln in lines
-    ), "reuse-verdict gate must select newly-added designs on a staged diff"
-    assert any(
-        "DIRTY_DESIGNS" in ln for ln in lines
-    ), "bypass guard must cover untracked design docs"
+    assert any("--diff-filter=A" in ln and "diff --cached" in ln for ln in lines), (
+        "reuse-verdict gate must select newly-added designs on a staged diff"
+    )
+    assert any("DIRTY_DESIGNS" in ln for ln in lines), (
+        "bypass guard must cover untracked design docs"
+    )
 
 
 def test_dev_design_ledger_names_reuse_verdict() -> None:

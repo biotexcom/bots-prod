@@ -87,9 +87,7 @@ def render_shard(package: str, symbols: Sequence[Symbol], sha: str) -> str:
 def comparable_lines(text: str) -> list[str]:
     """Shard lines minus the volatile ``<!-- generated:`` header (C4)."""
     return [
-        line
-        for line in text.splitlines()
-        if not line.startswith("<!-- generated:")
+        line for line in text.splitlines() if not line.startswith("<!-- generated:")
     ]
 
 

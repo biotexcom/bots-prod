@@ -37,7 +37,13 @@ class SpecRow:
 def _spec_date(repo_root: Path, spec: Path) -> str:
     proc = subprocess.run(
         [
-            "git", "-C", str(repo_root), "log", "-1", "--format=%as", "--",
+            "git",
+            "-C",
+            str(repo_root),
+            "log",
+            "-1",
+            "--format=%as",
+            "--",
             spec.relative_to(repo_root).as_posix(),
         ],
         capture_output=True,
@@ -57,9 +63,7 @@ def _name_of(h1: str, spec: Path) -> str:
 
 
 def _description_of(lines: list[str], h1_index: int) -> str | None:
-    first = next(
-        (line.strip() for line in lines[h1_index + 1 :] if line.strip()), ""
-    )
+    first = next((line.strip() for line in lines[h1_index + 1 :] if line.strip()), "")
     if not first or first.startswith(("#", "|")):
         return None
     return first
@@ -70,9 +74,7 @@ def _row_for(repo_root: Path, spec: Path) -> SpecRow:
     parts = rel.split("/")
     project = parts[1] if parts[0] == "apps" else "libs"
     lines = spec.read_text().splitlines()
-    h1_index = next(
-        (i for i, line in enumerate(lines) if line.startswith("# ")), -1
-    )
+    h1_index = next((i for i, line in enumerate(lines) if line.startswith("# ")), -1)
     h1 = lines[h1_index] if h1_index >= 0 else ""
     return SpecRow(
         project=project,

@@ -30,14 +30,18 @@ def _spec_candidates(terms: frozenset[str], repo_root: Path) -> list[Candidate]:
         for spec in sorted(base.rglob("*.md")):
             lines = spec.read_text().splitlines()
             h1 = next((line for line in lines if line.startswith("# ")), "")
-            description = next(
-                (
-                    line.strip()
-                    for line in lines[lines.index(h1) + 1 :]
-                    if line.strip()
-                ),
-                "",
-            ) if h1 else ""
+            description = (
+                next(
+                    (
+                        line.strip()
+                        for line in lines[lines.index(h1) + 1 :]
+                        if line.strip()
+                    ),
+                    "",
+                )
+                if h1
+                else ""
+            )
             if description.startswith(("#", "|")):
                 description = ""
             searchable = f"{h1} {description}".casefold()

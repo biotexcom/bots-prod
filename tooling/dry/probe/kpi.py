@@ -44,9 +44,7 @@ def bump_runs(path: Path) -> None:
     _write(path, data)
 
 
-def record(
-    path: Path, outcome: Literal["hit", "miss"], miss_date: str | None
-) -> None:
+def record(path: Path, outcome: Literal["hit", "miss"], miss_date: str | None) -> None:
     """Count one Post-work cross-check outcome; a miss stamps its date."""
     if outcome not in _OUTCOMES:
         raise ValueError(f"unknown KPI outcome: {outcome!r} (hit|miss)")

@@ -31,8 +31,14 @@ class FreshnessReport:
 def _is_stale(repo_root: Path, card: Card) -> bool:
     proc = subprocess.run(
         [
-            "git", "-C", str(repo_root), "log", "--oneline",
-            f"{card.verified_sha}..HEAD", "--", *card.scope_paths,
+            "git",
+            "-C",
+            str(repo_root),
+            "log",
+            "--oneline",
+            f"{card.verified_sha}..HEAD",
+            "--",
+            *card.scope_paths,
         ],
         capture_output=True,
         text=True,

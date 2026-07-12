@@ -77,9 +77,7 @@ def _first_doc_line(member: griffe.Object) -> str | None:
 
 
 def _signature(fn: griffe.Function) -> str:
-    params = ", ".join(
-        p.name for p in fn.parameters if p.name not in ("self", "cls")
-    )
+    params = ", ".join(p.name for p in fn.parameters if p.name not in ("self", "cls"))
     returns = str(fn.returns) if fn.returns is not None else "None"
     return f"{fn.name}({params}) -> {returns}"
 
@@ -97,7 +95,13 @@ def _class_kind(cls: griffe.Class) -> SymbolKind | None:
 
 
 def _module_in_scope(mod: griffe.Module) -> bool:
-    name = mod.relative_filepath.name
+    # mod.filepath, NEVER mod.relative_filepath — the latter resolves against the
+    # process CWD and raises on a tree outside it (same trap as in
+    # _repo_relative_file below; a namespace-package dir crashed the whole scan).
+    filepath = mod.filepath
+    if isinstance(filepath, list):  # namespace package — a dir, not a module file
+        return False
+    name = filepath.name
     return name != "__init__.py" and not name.startswith("_")
 
 
@@ -201,15 +205,20 @@ def _walk_module(mod: griffe.Module, repo_root: Path, out: list[Symbol]) -> None
 
 def collect_symbols(repo_root: Path) -> tuple[Symbol, ...]:
     """All in-scope public symbols under apps/ + libs/, sorted by ``symbol_id``."""
+    if not any((repo_root / top).is_dir() for top in _SCAN_ROOTS):
+        # A root with NEITHER scan dir is a broken walk (renamed roots, wrong
+        # --root), never "an empty repo" — a [] here once let --shrink heal the
+        # whole W4 baseline in one green run.
+        raise RuntimeError(
+            f"no symbol scan root ({'/'.join(_SCAN_ROOTS)}) under {repo_root}"
+        )
     out: list[Symbol] = []
     for top in _SCAN_ROOTS:
         if not (repo_root / top).is_dir():
             continue
         # try_relative_path=False: the default resolves "apps" against the process
         # CWD before search_paths — a fixture-tree walk would load the real repo.
-        loaded = griffe.load(
-            top, search_paths=[repo_root], try_relative_path=False
-        )
+        loaded = griffe.load(top, search_paths=[repo_root], try_relative_path=False)
         if isinstance(loaded, griffe.Module):
             _walk_module(loaded, repo_root, out)
     return tuple(sorted(out, key=symbol_id))

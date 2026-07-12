@@ -2,14 +2,18 @@
 
 A NEW in-scope public symbol (every kind except CONST) must carry a one-line
 docstring, be in the committed baseline (legacy debt), or carry a VALID hatch:
-a trailing ``# dry: skip -- <reason>`` comment on its own def/class line (C1)
-with a non-stub reason of >= 20 chars. Hatches are located via ``tokenize``
-COMMENT tokens ONLY — a hatch-shaped string literal is data, not a hatch
-(§4.10 canary trap). Baseline lives at ``tooling/dry/symbols/baseline.json``
-(distinct from the jscpd ``tooling/dry/baseline.json`` — review m13).
+a trailing ``# dry: skip -- <reason>`` comment anywhere in the symbol's HEADER
+(first decorator line through the signature's closing line — griffe records a
+decorated symbol at its first decorator, while the comment physically sits on
+the ``def``/``class`` line) with a non-stub reason of >= 20 chars. Hatches are
+located via ``tokenize`` COMMENT tokens ONLY — a hatch-shaped string literal is
+data, not a hatch (§4.10 canary trap). Baseline lives at
+``tooling/dry/symbols/baseline.json`` (distinct from the jscpd
+``tooling/dry/baseline.json`` — review m13).
 """
 
 import argparse
+import ast
 import json
 import re
 import sys
@@ -78,9 +82,7 @@ def _python_files(repo_root: Path) -> list[str]:
     return files
 
 
-def find_hatches(
-    repo_root: Path, files: Iterable[str]
-) -> dict[tuple[str, int], Hatch]:
+def find_hatches(repo_root: Path, files: Iterable[str]) -> dict[tuple[str, int], Hatch]:
     """Hatch comments via tokenize COMMENT tokens ONLY (string-literal safe)."""
     out: dict[tuple[str, int], Hatch] = {}
     for rel in sorted(set(files)):
@@ -107,6 +109,40 @@ def _undocumented_mandate(repo_root: Path) -> list[tuple[str, int, str, str]]:
     ]
 
 
+def _header_spans(
+    repo_root: Path, files: Iterable[str]
+) -> dict[tuple[str, int], tuple[int, int]]:
+    """(file, symbol line) -> (first, last) line of that def/class HEADER.
+
+    griffe records a decorated symbol at its first decorator line; the only line
+    a trailing hatch comment can physically sit on is the ``def``/``class`` (or
+    closing-signature) line — so a hatch is honoured anywhere in the span.
+    """
+    spans: dict[tuple[str, int], tuple[int, int]] = {}
+    for rel in sorted(set(files)):
+        try:
+            tree = ast.parse((repo_root / rel).read_text())
+        except SyntaxError:
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+                start = min([node.lineno, *(dec.lineno for dec in node.decorator_list)])
+                end = max(start, node.body[0].lineno - 1)
+                spans[(rel, start)] = (start, end)
+    return spans
+
+
+def _hatch_in_span(
+    hatches: dict[tuple[str, int], Hatch], file: str, span: tuple[int, int]
+) -> Hatch | None:
+    start, end = span
+    for line in range(start, end + 1):
+        hatch = hatches.get((file, line))
+        if hatch is not None:
+            return hatch
+    return None
+
+
 def _hatch_defect(hatch: Hatch | None) -> str | None:
     """None = valid hatch; otherwise the violation flavour."""
     if hatch is None:
@@ -126,32 +162,50 @@ def violations(repo_root: Path, baseline: frozenset[str]) -> list[str]:
     candidates = [
         row for row in _undocumented_mandate(repo_root) if row[3] not in baseline
     ]
-    hatches = find_hatches(repo_root, {file for file, _, _, _ in candidates})
+    files = {file for file, _, _, _ in candidates}
+    hatches = find_hatches(repo_root, files)
+    spans = _header_spans(repo_root, files)
     out: list[str] = []
     for file, line, qualname, _ in candidates:
-        defect = _hatch_defect(hatches.get((file, line)))
+        span = spans.get((file, line), (line, line))
+        defect = _hatch_defect(_hatch_in_span(hatches, file, span))
         if defect is not None:
             out.append(f"{file}:{line} {qualname} — {defect}")
     return sorted(out)
 
 
+def _live_hatch_keys(repo_root: Path) -> set[tuple[str, int]]:
+    """Keys of hatches currently suppressing an undocumented in-scope symbol."""
+    mandate = _undocumented_mandate(repo_root)
+    files = {file for file, _, _, _ in mandate}
+    hatches = find_hatches(repo_root, _python_files(repo_root))
+    spans = _header_spans(repo_root, files)
+    live: set[tuple[str, int]] = set()
+    for file, line, _, _ in mandate:
+        span = spans.get((file, line), (line, line))
+        hatch = _hatch_in_span(hatches, file, span)
+        if hatch is not None:
+            live.add((hatch.file, hatch.line))
+    return live
+
+
 def live_hatch_count(repo_root: Path) -> int:
     """Hatches currently suppressing an in-scope undocumented symbol."""
-    undocumented = {
-        (file, line) for file, line, _, _ in _undocumented_mandate(repo_root)
-    }
-    hatches = find_hatches(repo_root, _python_files(repo_root))
-    return sum(1 for key in hatches if key in undocumented)
+    return len(_live_hatch_keys(repo_root))
 
 
 def prune_dead_hatches(repo_root: Path) -> list[str]:
     """Delete hatch comments no longer covering an undocumented in-scope symbol."""
-    undocumented = {
-        (file, line) for file, line, _, _ in _undocumented_mandate(repo_root)
-    }
+    if not collect_symbols(repo_root):
+        # Pruning decides "dead" by NOT finding a covered symbol — on a blind
+        # scan that classifies EVERY hatch as dead and mass-rewrites source.
+        raise RuntimeError(
+            "symbols scan returned nothing — refusing to prune hatches on a blind scan"
+        )
+    live = _live_hatch_keys(repo_root)
     dead_by_file: dict[str, list[Hatch]] = {}
     for key, hatch in find_hatches(repo_root, _python_files(repo_root)).items():
-        if key not in undocumented:
+        if key not in live:
             dead_by_file.setdefault(hatch.file, []).append(hatch)
     pruned: list[str] = []
     for file, hatches in sorted(dead_by_file.items()):
@@ -181,8 +235,24 @@ def _snapshot(repo_root: Path, baseline_path: Path) -> int:
     return 0
 
 
+def _blind_scan(repo_root: Path, baseline: frozenset[str]) -> bool:
+    """0 undocumented symbols against a non-empty baseline = broken walk.
+
+    582 legacy ids do not all heal in one run; a genuine full heal is the
+    owner-reviewed rebaseline flow (delete the file, --snapshot). Mirrors the
+    jscpd gate's 0-pairs floor — a scan that sees nothing is never "clean".
+    """
+    return bool(baseline) and not _undocumented_mandate(repo_root)
+
+
 def _shrink(repo_root: Path, baseline_path: Path) -> int:
     baseline = load_baseline(baseline_path)
+    if _blind_scan(repo_root, baseline):
+        print(
+            "symbols ratchet: RED — scan sees 0 undocumented symbols but the "
+            "baseline holds ids; broken scan, baseline left untouched"
+        )
+        return 1
     still_undocumented = {row[3] for row in _undocumented_mandate(repo_root)}
     kept = baseline & still_undocumented
     healed = len(baseline) - len(kept)
@@ -194,7 +264,14 @@ def _shrink(repo_root: Path, baseline_path: Path) -> int:
 
 
 def _check(repo_root: Path, baseline_path: Path) -> int:
-    out = violations(repo_root, load_baseline(baseline_path))
+    baseline = load_baseline(baseline_path)
+    if _blind_scan(repo_root, baseline):
+        print(
+            "symbols ratchet: RED — scan sees 0 undocumented symbols but the "
+            "baseline holds ids; broken scan, not a clean repo"
+        )
+        return 1
+    out = violations(repo_root, baseline)
     hatches_now = live_hatch_count(repo_root)
     previous = _load_meta(baseline_path).get("hatches_previous", 0)
     delta = hatches_now - previous
@@ -206,7 +283,11 @@ def _check(repo_root: Path, baseline_path: Path) -> int:
 
 
 def _prune(repo_root: Path) -> int:
-    pruned = prune_dead_hatches(repo_root)
+    try:
+        pruned = prune_dead_hatches(repo_root)
+    except RuntimeError as exc:
+        print(f"symbols ratchet: RED — {exc}")
+        return 1
     for entry in pruned:
         print(f"  pruned dead hatch: {entry}")
     print(f"symbols ratchet: pruned {len(pruned)} dead hatches")

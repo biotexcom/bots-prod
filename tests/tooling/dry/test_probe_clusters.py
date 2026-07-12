@@ -11,10 +11,13 @@ _ROOT = Path(__file__).resolve().parents[3]
 def _pair(a: str, b: str) -> _Pair:
     def side(name: str) -> dict:  # type: ignore[type-arg]
         return {
-            "name": name, "start": 1, "end": 9,
+            "name": name,
+            "start": 1,
+            "end": 9,
             "startLoc": {"line": 1, "column": 1, "position": 0},
             "endLoc": {"line": 9, "column": 1, "position": 90},
         }
+
     return {"firstFile": side(a), "secondFile": side(b)}  # type: ignore[typeddict-item]
 
 

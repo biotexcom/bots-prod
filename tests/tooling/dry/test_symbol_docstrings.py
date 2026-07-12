@@ -10,5 +10,7 @@ _BASELINE = _ROOT / "tooling/dry/symbols/baseline.json"
 
 def test_no_new_undocumented_public_symbols() -> None:
     out = violations(_ROOT, baseline=load_baseline(_BASELINE))
-    assert not out, "new public symbols need a one-line docstring or a reasoned " \
+    assert not out, (
+        "new public symbols need a one-line docstring or a reasoned "
         "hatch (`# dry: skip -- <why, >=20 chars>`):\n" + "\n".join(out)
+    )
