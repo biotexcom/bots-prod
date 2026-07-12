@@ -4,6 +4,8 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from tooling.dry.common.generated import (
     check_generated,
@@ -65,9 +67,49 @@ def test_run_git_returns_stdout_or_none(tmp_path: Path) -> None:
     assert run_git(tmp_path, "rev-parse", "--is-inside-work-tree") == "true\n"
 
 
+_body_lines = st.lists(
+    st.text(alphabet=st.characters(exclude_characters="\n\r"), max_size=40).filter(
+        lambda s: not s.startswith("<!-- generated:")
+    ),
+    max_size=10,
+)
+
+
+@given(
+    body=_body_lines,
+    sha_a=st.text("0123456789abcdef", min_size=7, max_size=7),
+    sha_b=st.text("0123456789abcdef", min_size=7, max_size=7),
+)
+def test_check_generated_property_same_body_any_sha_matches(
+    body: list[str], sha_a: str, sha_b: str
+) -> None:
+    fresh = "\n".join([generated_line(sha_a), *body])
+    on_disk = "\n".join([generated_line(sha_b), *body])
+    assert check_generated(fresh, on_disk)  # volatile header never breaks compare
+    assert not check_generated(fresh, on_disk + "\nEDITED")  # any body drift reds
+
+
 def test_check_generated_ignores_volatile_line_only() -> None:
     fresh = "# t\n<!-- generated: aaa -->\nbody\n"
     assert comparable_lines(fresh) == ["# t", "body"]
     assert check_generated(fresh, "# t\n<!-- generated: bbb -->\nbody\n")
     assert not check_generated(fresh, "# t\n<!-- generated: aaa -->\nEDITED\n")
     assert generated_line("abc1234") == "<!-- generated: abc1234 -->"
+
+
+def test_report_check_three_verdicts(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from tooling.dry.common.generated import report_check
+
+    target = tmp_path / "gen.md"
+    fresh = "<!-- generated: aaa -->\nbody\n"
+    assert report_check("demo", target, fresh) == 1  # missing
+    target.write_text("<!-- generated: bbb -->\nEDITED\n", encoding="utf-8")
+    assert report_check("demo", target, fresh) == 1  # drifted
+    target.write_text("<!-- generated: bbb -->\nbody\n", encoding="utf-8")
+    assert report_check("demo", target, fresh) == 0  # OK (volatile line ignored)
+    out = capsys.readouterr().out
+    assert "demo --check: RED — gen.md missing" in out.replace(str(tmp_path) + "/", "")
+    assert "demo --check: RED — drifted (hand edit or stale regen)" in out
+    assert "demo --check: OK" in out

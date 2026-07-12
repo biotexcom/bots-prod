@@ -3,6 +3,8 @@
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from tooling.dry.features.build_feature_index import collect_specs, render_index
 
 
@@ -34,6 +36,7 @@ def test_conforming_spec_row(tmp_path: Path) -> None:
     assert media.name == "media intake"
     assert media.description == "Inbound media files: mime detection."
     assert media.project == "potential"
+    assert media.last_modified is not None
     assert media.last_modified.count("-") == 2  # committed → YYYY-MM-DD
 
 
@@ -58,7 +61,7 @@ def test_grouped_by_project_and_links_keep_md(tmp_path: Path) -> None:
 def test_zero_spec_rows_is_red_and_file_untouched(tmp_path: Path) -> None:
     from tooling.dry.features.build_feature_index import main
 
-    (tmp_path / "docs/system").mkdir(parents=True)   # no apps/, no libs/
+    (tmp_path / "docs/system").mkdir(parents=True)  # no apps/, no libs/
     out = tmp_path / "docs/system/FEATURES.md"
     out.write_text("previous content\n", encoding="utf-8")
     assert main(["--root", str(tmp_path)]) == 1
@@ -69,7 +72,7 @@ def test_check_mode_red_on_hand_edit_green_after_regen(tmp_path: Path) -> None:
     from tooling.dry.features.build_feature_index import main
 
     repo = _make_repo(tmp_path)
-    assert main(["--root", str(repo)]) == 0          # regen writes the index
+    assert main(["--root", str(repo)]) == 0  # regen writes the index
     assert main(["--root", str(repo), "--check"]) == 0
     out = repo / "docs/system/FEATURES.md"
     out.write_text(
@@ -90,3 +93,24 @@ def test_untracked_spec_renders_dash_date(tmp_path: Path) -> None:
     assert fresh.last_modified is None  # C12: never the wall clock
     text = render_index(rows, sha="abc1234")
     assert "| [fresh thing](libs/fresh.md) | Not committed yet. | — |" in text
+
+
+def test_git_unavailable_prints_warning_once(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Whole-run git failure must be announced (common/git contract) — without
+    # it a placeholder-filled FEATURES.md reads like a real measurement.
+    from tooling.dry.features.build_feature_index import main
+
+    tree = tmp_path / "not-a-repo"
+    (tree / "docs/system/apps/potential").mkdir(parents=True)
+    (tree / "docs/system/apps/potential/media.md").write_text(
+        "# System — media intake\n\nInbound media files.\n"
+    )
+    rc = main(["--root", str(tree)])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "WARNING — git unavailable" in out
+    assert "<!-- generated: 0000000 -->" in (
+        tree / "docs/system/FEATURES.md"
+    ).read_text(encoding="utf-8")

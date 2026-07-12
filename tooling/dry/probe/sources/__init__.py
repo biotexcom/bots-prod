@@ -48,7 +48,7 @@ class SourceModule(Protocol):
     METHOD members, not callable attributes: mypy's module-as-protocol
     support drops ``self`` when a module is assigned, while attribute
     members are invariant and reject named-param module functions
-    (plan T9 amendment, proven live 2026-07-12).
+    (proven live 2026-07-12, commit 6fa7185f).
     """
 
     def find(self, terms: frozenset[str], repo_root: Path) -> list[Candidate]: ...

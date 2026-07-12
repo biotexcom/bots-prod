@@ -8,9 +8,11 @@ from pathlib import Path
 import pytest
 
 from tooling.dry.symbols.check_new_symbols import (
+    _DEFECT_PROSE,
     BaselineFile,
     Defect,
     load_baseline,
+    main,
     prune_dead_hatches,
     violations,
 )
@@ -130,7 +132,6 @@ def test_prune_removes_dead_hatch_keeps_live_and_strings(tmp_path: Path) -> None
 def test_check_reds_on_a_dead_hatch(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from tooling.dry.symbols.check_new_symbols import main
 
     # `legacy` keeps the undocumented count nonzero so the blind-scan floor
     # stays silent; its id IS the baseline entry, so only the dead hatch reds.
@@ -161,7 +162,6 @@ def test_check_reds_on_a_dead_hatch(
 
 
 def test_shrink_heals_and_never_grows(tmp_path: Path) -> None:
-    from tooling.dry.symbols.check_new_symbols import main
 
     body = (
         'def healed(x: int) -> int:\n    """Now documented."""\n    return x\n\n\n'
@@ -171,9 +171,7 @@ def test_shrink_heals_and_never_grows(tmp_path: Path) -> None:
     baseline = tmp_path / "b.json"
     ids = [f"{_PKG}/svc.py::healed", f"{_PKG}/svc.py::legacy", "bogus/hand.py::x"]
     baseline.write_text(
-        json.dumps(
-            {"schema": 1, "undocumented": ids, "meta": {"hatches_previous": 0}}
-        ),
+        json.dumps({"schema": 1, "undocumented": ids, "meta": {"hatches_previous": 0}}),
         encoding="utf-8",
     )
     assert main(["--shrink", "--root", str(tree), "--baseline", str(baseline)]) == 0
@@ -182,7 +180,6 @@ def test_shrink_heals_and_never_grows(tmp_path: Path) -> None:
 
 
 def test_snapshot_refuses_overwrite(tmp_path: Path) -> None:
-    from tooling.dry.symbols.check_new_symbols import main
 
     baseline = tmp_path / "baseline.json"
     baseline.write_text(json.dumps({"schema": 1, "undocumented": [], "meta": {}}))
@@ -229,7 +226,6 @@ def _nonempty_baseline(tmp_path: Path) -> Path:
 
 
 def test_shrink_refuses_a_blind_scan(tmp_path: Path) -> None:
-    from tooling.dry.symbols.check_new_symbols import main
 
     (tmp_path / "apps").mkdir()  # scan roots exist, the walk just sees nothing
     baseline = _nonempty_baseline(tmp_path)
@@ -239,7 +235,6 @@ def test_shrink_refuses_a_blind_scan(tmp_path: Path) -> None:
 
 
 def test_check_refuses_a_blind_scan(tmp_path: Path) -> None:
-    from tooling.dry.symbols.check_new_symbols import main
 
     (tmp_path / "apps").mkdir()
     baseline = _nonempty_baseline(tmp_path)
@@ -248,7 +243,6 @@ def test_check_refuses_a_blind_scan(tmp_path: Path) -> None:
 
 
 def test_prune_refuses_a_blind_scan(tmp_path: Path) -> None:
-    from tooling.dry.symbols.check_new_symbols import main
 
     (tmp_path / "apps").mkdir()
     rc = main(["--prune", "--root", str(tmp_path)])
@@ -284,7 +278,7 @@ def test_hatch_scan_survives_c_locale(tmp_path: Path) -> None:
         text=True,
     )
     assert proc.returncode == 0, proc.stderr
-    assert proc.stdout.strip().splitlines()[-1] == "0"   # valid RU-reason hatch
+    assert proc.stdout.strip().splitlines()[-1] == "0"  # valid RU-reason hatch
 
 
 def test_prune_keeps_a_live_hatch_on_a_decorated_def(tmp_path: Path) -> None:
@@ -300,3 +294,39 @@ def test_prune_keeps_a_live_hatch_on_a_decorated_def(tmp_path: Path) -> None:
     pruned = prune_dead_hatches(tree)
     assert pruned == []
     assert _REASON in (tree / _PKG / "svc.py").read_text()
+
+
+def test_every_defect_member_has_prose() -> None:
+    # render_violation does _DEFECT_PROSE[defect] — a new Defect member
+    # without a prose row would be a runtime KeyError, invisible to mypy.
+    assert set(_DEFECT_PROSE) == set(Defect)
+
+
+def test_check_clean_tree_is_ok_rc_zero(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The gate's happy path: documented symbol + baselined legacy → rc 0.
+    # An inverted verdict here would permanently red (or green) check.sh.
+    body = (
+        "def fresh(x: int) -> int:\n"
+        '    """Documented from birth."""\n'
+        "    return x\n\n\n"
+        "def legacy(x: int) -> int:\n"
+        "    return x\n"
+    )
+    tree = _tree(tmp_path, body)
+    baseline = tmp_path / "b.json"
+    baseline.write_text(
+        json.dumps(
+            {
+                "schema": 1,
+                "undocumented": [f"{_PKG}/svc.py::legacy"],
+                "meta": {"hatches_previous": 0},
+            }
+        ),
+        encoding="utf-8",
+    )
+    rc = main(["--check", "--root", str(tree), "--baseline", str(baseline)])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "symbols ratchet: OK (0 new undocumented)" in out

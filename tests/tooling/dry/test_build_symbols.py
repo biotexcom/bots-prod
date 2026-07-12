@@ -65,7 +65,7 @@ def test_check_red_on_missing_shard(tmp_path: Path) -> None:
 def test_print_delta_honest_when_git_unavailable(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    tree = make_tree(tmp_path)          # NOT a git repo
+    tree = make_tree(tmp_path)  # NOT a git repo
     out = tree / "docs/system/dry-symbols"
     write_shards(tree, out)
     print_delta(tree, out)

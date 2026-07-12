@@ -64,7 +64,7 @@ class ThingError(Exception):
 from dataclasses import dataclass
 from typing import Protocol
 
-from pydantic import BaseModel, field_validator as fv
+from pydantic import BaseModel, field_validator as fv, model_validator
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,6 +93,11 @@ class DemoRequest(BaseModel):
     def validate_name(cls, v: str) -> str:
         """Pydantic plumbing — must be excluded from the index."""
         return v
+
+    @model_validator(mode="after")
+    def validate_whole(self) -> "DemoRequest":
+        """Pydantic plumbing — must be excluded from the index."""
+        return self
 
 
 ANNOTATION_ONLY: int

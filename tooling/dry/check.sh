@@ -7,7 +7,7 @@ set -euo pipefail
 # directory, even outside the repo; ast-grep/jscpd globs resolve vs this CWD.
 cd "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
 
-JSCPD_VERSION="5.0.12"                  # the ONE pinned version (design §2 decision 6)
+JSCPD_VERSION="5.0.12"   # the ONE pinned version — probe/clusters.py reads it at runtime; shape drift-locked in tests/tooling/dry/test_probe_clusters.py
 
 echo "== dry gate =="
 

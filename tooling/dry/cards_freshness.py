@@ -2,7 +2,9 @@
 
 A stamped card (``Card scope:`` line) is STALE when any of its scope paths
 changed after its verified sha (``git log <sha>..HEAD -- <paths>`` non-empty)
-— the card's claims were verified against code that has since moved. Cards
+— the card's claims were verified against code that has since moved — or when
+a scope path no longer exists on disk (git log against a deleted path stays
+empty forever, which would otherwise keep the card eternally "fresh"). Cards
 without the line are "unstamped" (no back wall). Report-only, ALWAYS exit 0 —
 the back wall informs restamping, never blocks (check.sh step 7c).
 """
@@ -61,9 +63,7 @@ def check_freshness(repo_root: Path, skill_dir: Path) -> FreshnessReport:
         # A vanished scope path makes `git log <sha>..HEAD -- <gone>` empty
         # FOREVER — without this floor a typo'd path keeps a card eternally
         # fresh (№8, the permanent-freshness hole).
-        gone = next(
-            (p for p in card.scope.paths if not (repo_root / p).exists()), None
-        )
+        gone = next((p for p in card.scope.paths if not (repo_root / p).exists()), None)
         if gone is not None:
             stale.append(StaleEntry(card=card, reason=f"path gone: {gone}"))
         elif _is_stale(repo_root, card.scope):
@@ -86,8 +86,7 @@ def main(argv: list[str] | None = None) -> int:
     report = check_freshness(args.root, args.skill_dir)
     if not (report.stale or report.fresh or report.unstamped):
         print(
-            "cards freshness: WARNING — 0 cards parsed "
-            "(parser or skill-dir breakage?)"
+            "cards freshness: WARNING — 0 cards parsed (parser or skill-dir breakage?)"
         )
     print(f"STALE (restamp after re-reading): {len(report.stale)}")
     for entry in report.stale:

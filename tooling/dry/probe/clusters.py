@@ -58,13 +58,10 @@ def _in_area(locations: Sequence[CloneLocation], areas: Sequence[str]) -> bool:
 
 def families(pairs: list[Pair], areas: Sequence[str]) -> tuple[Family, ...]:
     """Union-find clone classes (composed from gate.clone_classes), area-tagged."""
-    result = [
-        Family(
-            locations=tuple(sorted(members, key=lambda m: (m.file, m.start))),
-            in_area=_in_area(sorted(members, key=lambda m: (m.file, m.start)), areas),
-        )
-        for members in clone_classes(pairs)
-    ]
+    result = []
+    for members in clone_classes(pairs):
+        locations = tuple(sorted(members, key=lambda m: (m.file, m.start)))
+        result.append(Family(locations=locations, in_area=_in_area(locations, areas)))
     return tuple(
         sorted(result, key=lambda f: (f.locations[0].file, f.locations[0].start))
     )

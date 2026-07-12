@@ -137,9 +137,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     repo_root: Path = args.root
     glossary_rows = _glossary_rows(args.glossary)
-    statuses = {
-        source: module.health(repo_root) for source, module in _SOURCES.items()
-    }
+    statuses = {source: module.health(repo_root) for source, module in _SOURCES.items()}
     _print_sources_line(statuses, glossary_rows, args.glossary)
     terms = expand(args.query.split(), glossary_rows)
     merged: dict[tuple[ProbeSource, str, str, int], Candidate] = {}

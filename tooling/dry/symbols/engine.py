@@ -1,7 +1,8 @@
 """Symbol extraction engine — the ONLY griffe import site (thin adapter).
 
 Walks ``apps`` + ``libs`` with griffe and classifies every public symbol into
-the dry-3 index scope (design §2.1: MEDIUM minus noise). A griffe swap touches
+the index scope (every public func/method/class/const minus FSM/callback and
+provider noise). A griffe swap touches
 only this file (durability #6). Alias members are skipped FIRST — calling any
 other predicate on an alias raises ``AliasResolutionError`` (probe-proven).
 """
@@ -12,7 +13,8 @@ from pathlib import Path
 
 import griffe
 
-_SCAN_ROOTS = ("apps", "libs")
+from tooling.dry.common.paths import SCAN_ROOTS as _SCAN_ROOTS
+
 _VALUE_TYPE_BASES = frozenset(
     {
         "StrEnum",
@@ -31,7 +33,7 @@ _EXCLUDED_METHOD_DECORATORS = frozenset({"field_validator", "model_validator"})
 
 
 class SymbolKind(StrEnum):
-    """Index-scope kind of a collected symbol (design §2.1)."""
+    """Index-scope kind of a collected symbol."""
 
     FUNC = "func"
     METHOD = "method"
@@ -43,7 +45,11 @@ class SymbolKind(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class Symbol:
-    """One in-scope public symbol, as one generated-index row."""
+    """One in-scope public symbol, as one generated-index row.
+
+    ``value`` is populated ONLY for ``kind == CONST``; ``signature``'s shape
+    varies by kind — see the ``_collect_*`` construction sites below.
+    """
 
     package: str
     module: str

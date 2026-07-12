@@ -5,8 +5,10 @@ module (libs + apps/*/common) plus every module keyed by a `dry`-skill card,
 with consumer counts, consuming projects, and ladder level. Also lists ladder
 candidates: ⬇️ demote (libs module consumed by exactly one project — report-only)
 and ⬆️ promote-to-common (feature module imported by ≥3 same-project modules
-outside its feature package). Regen runs inside check.sh (lockfile behaviour) —
-this script always exits 0; drift-lock 3 checks structure, never freshness.
+outside its feature package). Regen runs inside check.sh (lockfile behaviour)
+and always exits 0; ``--check`` is the determinism tooth — it exits 1 when the
+on-disk file is missing or drifted from a fresh render (hand edit or stale
+regen). Drift-lock 3 checks structure, never freshness.
 """
 
 import argparse
@@ -18,7 +20,7 @@ from pathlib import Path
 
 import grimp
 
-from tooling.dry.common.generated import check_generated
+from tooling.dry.common.generated import report_check
 from tooling.dry.common.paths import REPO_ROOT, path_for_module
 from tooling.dry.registry.cards import parse_cards
 from tooling.dry.registry.config import (
@@ -196,14 +198,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     fresh = _render(rows, demote, promote, libs_without_cards, common_without_cards)
     if args.check:
-        if not _OUTPUT.exists():
-            print(f"registry --check: RED — {_OUTPUT} missing")
-            return 1
-        if not check_generated(fresh, _OUTPUT.read_text(encoding="utf-8")):
-            print("registry --check: RED — drifted (hand edit or stale regen)")
-            return 1
-        print("registry --check: OK")
-        return 0
+        return report_check("registry", _OUTPUT, fresh)
     _OUTPUT.write_text(fresh, encoding="utf-8")
     stale_allowlist = MISSING_CARD_ALLOWLIST & carded
     if stale_allowlist:

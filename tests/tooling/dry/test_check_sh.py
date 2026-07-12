@@ -31,7 +31,7 @@ def test_check_sh_dry3_chain_wired() -> None:
     assert "check_new_symbols --shrink" in text
     assert "check_new_symbols --check" in text
     assert "tooling.dry.cards_freshness" in text
-    assert text.count("tooling.dry.registry.build_registry") == 2   # regen + --check
+    assert text.count("tooling.dry.registry.build_registry") == 2  # regen + --check
     assert text.count("tooling.dry.features.build_feature_index") == 2
     assert "tooling.dry.probe.kpi print" in text
     assert "docs/system/dry-symbols" in text  # staged

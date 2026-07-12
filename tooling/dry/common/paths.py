@@ -13,9 +13,7 @@ def python_files(root: Path, tops: tuple[str, ...] = SCAN_ROOTS) -> list[Path]:
         base = root / top
         if not base.is_dir():
             continue
-        files += [
-            p for p in sorted(base.rglob("*.py")) if "__pycache__" not in p.parts
-        ]
+        files += [p for p in sorted(base.rglob("*.py")) if "__pycache__" not in p.parts]
     return files
 
 

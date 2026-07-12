@@ -5,7 +5,8 @@ docstring, be in the committed baseline (legacy debt), or carry a VALID hatch:
 a trailing ``# dry: skip -- <reason>`` comment anywhere in the symbol's HEADER
 (first decorator line through the signature's closing line — griffe records a
 decorated symbol at its first decorator, while the comment physically sits on
-the ``def``/``class`` line) with a non-stub reason of >= 20 chars. Hatches are
+the ``def``/``class`` line) with a reason of >= 20 chars (the length floor
+alone — every old stub-word denylist entry is shorter, so no denylist). Hatches are
 located via ``tokenize`` COMMENT tokens ONLY — a hatch-shaped string literal is
 data, not a hatch (string-literal trap, drift-locked in
 tests/tooling/dry/test_check_new_symbols.py). Baseline lives at
@@ -100,9 +101,7 @@ def load_baseline(path: Path) -> BaselineFile:
     )
 
 
-def _write_baseline(
-    path: Path, undocumented: Iterable[str], hatches_now: int
-) -> None:
+def _write_baseline(path: Path, undocumented: Iterable[str], hatches_now: int) -> None:
     write_json_baseline(
         path,
         {
@@ -223,14 +222,18 @@ def violations(
 
 
 def _live_hatch_keys(
-    repo_root: Path, *, symbols: tuple[Symbol, ...] | None = None
+    repo_root: Path,
+    *,
+    symbols: tuple[Symbol, ...] | None = None,
+    hatches: dict[tuple[str, int], Hatch] | None = None,
 ) -> set[tuple[str, int]]:
     """Keys of hatches currently suppressing an undocumented in-scope symbol."""
     if symbols is None:
         symbols = collect_symbols(repo_root)
+    if hatches is None:
+        hatches = find_hatches(repo_root, _python_files(repo_root))
     mandate = _undocumented_mandate(symbols)
     files = {s.file for s in mandate}
-    hatches = find_hatches(repo_root, _python_files(repo_root))
     spans = _header_spans(repo_root, files)
     live: set[tuple[str, int]] = set()
     for s in mandate:
@@ -283,9 +286,7 @@ def _snapshot(repo_root: Path, baseline_path: Path) -> int:
         return 1
     symbols = collect_symbols(repo_root)
     ids = sorted(symbol_id(s) for s in _undocumented_mandate(symbols))
-    _write_baseline(
-        baseline_path, ids, live_hatch_count(repo_root, symbols=symbols)
-    )
+    _write_baseline(baseline_path, ids, live_hatch_count(repo_root, symbols=symbols))
     print(f"symbols ratchet: snapshot written — {len(ids)} undocumented ids")
     return 0
 
@@ -312,9 +313,7 @@ def _shrink(repo_root: Path, baseline_path: Path) -> int:
     still_undocumented = {symbol_id(s) for s in _undocumented_mandate(symbols)}
     kept = baseline.ids & still_undocumented
     healed = len(baseline.ids) - len(kept)
-    _write_baseline(
-        baseline_path, kept, live_hatch_count(repo_root, symbols=symbols)
-    )
+    _write_baseline(baseline_path, kept, live_hatch_count(repo_root, symbols=symbols))
     print(f"symbols ratchet: shrunk {healed} healed ids, {len(kept)} remain")
     return 0
 
@@ -329,7 +328,11 @@ def _check(repo_root: Path, baseline_path: Path) -> int:
         )
         return 1
     out = violations(repo_root, baseline.ids, symbols=symbols)
-    hatches_now = live_hatch_count(repo_root, symbols=symbols)
+    # ONE full-tree tokenize scan feeds both the live count and the dead set
+    # (it used to run three times per --check).
+    all_hatches = find_hatches(repo_root, _python_files(repo_root))
+    live = _live_hatch_keys(repo_root, symbols=symbols, hatches=all_hatches)
+    hatches_now = len(live)
     delta = hatches_now - baseline.hatches_previous
     print(f"hatches: {hatches_now} (was {baseline.hatches_previous}, {delta:+d})")
     for violation in out:
@@ -337,8 +340,7 @@ def _check(repo_root: Path, baseline_path: Path) -> int:
     # A hatch with no undocumented symbol left under it is dead weight — red
     # with the remediation command; pruning is an explicit LOCAL command now
     # (№10): the gate never rewrites apps/ or libs/ source.
-    all_hatches = find_hatches(repo_root, _python_files(repo_root))
-    dead = set(all_hatches) - _live_hatch_keys(repo_root, symbols=symbols)
+    dead = set(all_hatches) - live
     for file, line in sorted(dead):
         print(f"  {_DEFECT_PROSE[Defect.DEAD_HATCH].format(file=file, line=line)}")
     verdict = "RED" if out or dead else "OK"

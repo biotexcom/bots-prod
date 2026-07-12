@@ -69,6 +69,7 @@ def test_pydantic_validator_methods_are_excluded(tmp_path: Path) -> None:
     ids = {symbol_id(s) for s in collect_symbols(make_tree(tmp_path))}
     assert "apps/demo/templates.py::DemoRequest" in ids
     assert "apps/demo/templates.py::DemoRequest.validate_name" not in ids
+    assert "apps/demo/templates.py::DemoRequest.validate_whole" not in ids
 
 
 def test_whitespace_only_docstring_is_none(tmp_path: Path) -> None:

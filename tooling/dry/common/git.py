@@ -16,3 +16,15 @@ def run_git(repo_root: Path, *args: str) -> str | None:
         text=True,
     )
     return proc.stdout if proc.returncode == 0 else None
+
+
+def short_sha(repo_root: Path) -> str:
+    """HEAD's short sha for generated headers; ``0000000`` when git fails.
+
+    The placeholder is safe ONLY because every caller announces git
+    unavailability separately (this module's docstring rule) — never let it
+    read as a real sha in a surface that has not printed the degradation.
+    """
+    return (run_git(repo_root, "rev-parse", "--short", "HEAD") or "").strip() or (
+        "0000000"
+    )

@@ -135,7 +135,7 @@ the header row intact.)
   `message_thread_id` accepts the General pseudo-id and translates it to the
   wire-correct `None` (`_general_to_none`, F-2A-1).
 - **NOT for / do not merge with:** demote VETOED — owner 2026-07-08: the doctor
-  project (врач, conduit) becomes its 2nd consuming project soon, so `libs/` is
+  project (conduit) becomes its 2nd consuming project soon, so `libs/` is
   the correct home per PLACE rule 2; the registry's machine ⬇️ candidate line
   for this module is expected and stays report-only — do NOT file a `### dry`
   backlog row for it.

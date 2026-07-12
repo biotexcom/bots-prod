@@ -39,9 +39,7 @@ def test_area_filter_marks_membership() -> None:
 def test_jscpd_version_pin_is_semver_shaped() -> None:
     # single-pin drift-lock (§4.4): the VALUE lives ONLY in check.sh (№28) —
     # this asserts shape, never the number, so a bump touches one file.
-    assert re.fullmatch(
-        r"\d+\.\d+\.\d+", jscpd_version(_ROOT / "tooling/dry/check.sh")
-    )
+    assert re.fullmatch(r"\d+\.\d+\.\d+", jscpd_version(_ROOT / "tooling/dry/check.sh"))
 
 
 def test_run_radar_unavailable_without_npx(
@@ -52,7 +50,7 @@ def test_run_radar_unavailable_without_npx(
     def _no_npx(*args: object, **kwargs: object) -> object:
         raise FileNotFoundError("npx")
 
-    monkeypatch.setattr(clusters.subprocess, "run", _no_npx)
+    monkeypatch.setattr("tooling.dry.probe.clusters.subprocess.run", _no_npx)
     result = clusters.run_radar(tmp_path)
     assert result.pairs is None
     assert "npx" in (result.note or "")

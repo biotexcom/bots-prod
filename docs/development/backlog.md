@@ -52,6 +52,11 @@ Row format: title · Status (`NEXT: <step> · hand-off: …`) · Design · Plan.
 | MCP5 — Advisor rules (deterministic next-step rules over the fold, collected from owner) + dynamic ❓-tab badge (`❓ Помощник · 2🟠 1🟡`) | concept | umbrella §Phase 5 | — |
 | MCP6 — Advisor quality (Claude critique of notes/sequences, BATCHED nightly — Agent SDK budget guard) | concept | umbrella §Phase 6 | — |
 
+### dry
+| Item | Status | Design | Plan |
+|---|---|---|---|
+| dry-3-fix Post-work residue (2026-07-12, do-or-drop by 2026-08-12): probe-source `health()` body dedupe when a 3rd scan-root source appears (rule of three) · `Pair`/`BaselineFile` runtime shape validation at the JSON boundaries (casts owner-pinned; add isinstance floors only) · `SourceStatus.note: str | None` instead of the hand-copied `"ok"` convention · tests for `run_radar`'s no-report/malformed-JSON branches, `build_registry.main(["--check"])` delegation (branches unit-tested via `report_check`; grimp stub deemed too heavy), engine `NameResolutionError` decorator fallback · `_header_spans` ast.parse SyntaxError silent skip gets a printed note (pre-existing) | deferred at Post-work review triage | — | — |
+
 ### infra
 | Phase | Status | Design | Plan |
 |---|---|---|---|

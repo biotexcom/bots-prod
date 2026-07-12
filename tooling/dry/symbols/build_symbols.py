@@ -16,7 +16,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from tooling.dry.common.generated import comparable_lines
-from tooling.dry.common.git import run_git
+from tooling.dry.common.git import run_git, short_sha
 from tooling.dry.common.paths import REPO_ROOT
 from tooling.dry.symbols.engine import Symbol, SymbolKind, collect_symbols
 
@@ -28,12 +28,6 @@ _FIXED_SECTIONS: tuple[tuple[str, SymbolKind], ...] = (
     ("services", SymbolKind.SERVICE_CLASS),
     ("constants", SymbolKind.CONST),
 )
-
-
-def _short_sha(repo_root: Path) -> str:
-    return (run_git(repo_root, "rev-parse", "--short", "HEAD") or "").strip() or (
-        "0000000"
-    )
 
 
 def _display_signature(symbol: Symbol) -> str:
@@ -100,7 +94,7 @@ def _by_package(repo_root: Path) -> dict[str, list[Symbol]]:
 
 
 def _render_all(repo_root: Path) -> dict[str, str]:
-    sha = _short_sha(repo_root)
+    sha = short_sha(repo_root)
     return {
         package: render_shard(package, group, sha)
         for package, group in _by_package(repo_root).items()
@@ -111,7 +105,7 @@ def write_shards(repo_root: Path, out_dir: Path) -> None:
     """Regen: write every package shard, delete shards of vanished packages."""
     out_dir.mkdir(parents=True, exist_ok=True)
     groups = _by_package(repo_root)
-    sha = _short_sha(repo_root)
+    sha = short_sha(repo_root)
     for existing in sorted(out_dir.glob("*.md")):
         if existing.stem not in groups:
             existing.unlink()

@@ -16,8 +16,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from tooling.dry.common.generated import check_generated
-from tooling.dry.common.git import run_git
+from tooling.dry.common.generated import report_check
+from tooling.dry.common.git import run_git, short_sha
 from tooling.dry.common.paths import REPO_ROOT
 
 _HEADER = (
@@ -124,12 +124,6 @@ def render_index(rows: Sequence[SpecRow], sha: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _short_sha(repo_root: Path) -> str:
-    return (run_git(repo_root, "rev-parse", "--short", "HEAD") or "").strip() or (
-        "0000000"
-    )
-
-
 def main(argv: list[str] | None = None) -> int:
     """CLI: regen or --check docs/system/FEATURES.md."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -137,18 +131,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args(argv)
     repo_root: Path = args.root
+    if run_git(repo_root, "rev-parse", "HEAD") is None:
+        # honest degradation ONCE (common/git contract): without this note
+        # the placeholder sha + "—" dates would read like real measurements
+        print("feature index: WARNING — git unavailable, dates/sha are placeholders")
     rows = collect_specs(repo_root)
     out = repo_root / "docs/system/FEATURES.md"
-    fresh = render_index(rows, _short_sha(repo_root))
+    fresh = render_index(rows, short_sha(repo_root))
     if args.check:
-        if not out.exists():
-            print(f"feature index --check: RED — {out} missing")
-            return 1
-        if not check_generated(fresh, out.read_text(encoding="utf-8")):
-            print("feature index --check: RED — drifted (hand edit or stale regen)")
-            return 1
-        print("feature index --check: OK")
-        return 0
+        return report_check("feature index", out, fresh)
     if not rows:
         # A 0-row regen would overwrite the committed index with an empty one
         # — red and leave the file alone (№7; check.sh `set -e` propagates).

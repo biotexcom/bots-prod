@@ -101,7 +101,7 @@ def test_registry_source_finds_and_counts(tmp_path: Path) -> None:
 def test_registry_source_real_file_drift_lock() -> None:
     _ROOT = Path(__file__).resolve().parents[3]
     consumers = registry_source.consumers_by_module(_ROOT)
-    assert "libs.core.timezone" in consumers   # 119-row registry parses
+    assert "libs.core.timezone" in consumers  # 119-row registry parses
 
 
 def test_live_code_caps_at_50_and_dedupes(tmp_path: Path) -> None:
@@ -150,7 +150,7 @@ def test_sources_drift_lock_every_enum_member_mapped() -> None:
 
 def test_sentinel_business_today_is_findable() -> None:
     # business_today is drift-locked by timezone.md's registry table — the most
-    # rename-proof anchor in the repo (design §4.5).
+    # rename-proof anchor in the repo.
     _ROOT = Path(__file__).resolve().parents[3]
     hits = symbols_source.find(frozenset({"business_today"}), _ROOT)
     assert any(c.file == "libs/core/timezone.py" for c in hits)
@@ -177,7 +177,7 @@ def test_probe_exit_zero_when_radar_unavailable(
         "run_radar",
         lambda root: clusters.RadarResult(pairs=None, note="npx not found"),
     )
-    rc = main(["mime", "--root", str(_tree(tmp_path))])   # radar NOT disabled
+    rc = main(["mime", "--root", str(_tree(tmp_path))])  # radar NOT disabled
     out = capsys.readouterr().out
     assert rc == 0
     assert "duplicate-families radar unavailable — npx not found" in out
@@ -240,3 +240,30 @@ def test_cli_smoke_two_halves(
     assert "== similar symbols ==" in out
     assert "== similar FEATURES ==" in out
     assert "media intake" in out
+
+
+def test_sources_line_reports_no_scan_roots_and_no_specs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A bare tree (no apps/, libs/, docs/system specs) must degrade ALL
+    # sources loudly — this whole mechanism exists so a broken source never
+    # returns empty results indistinguishable from "nothing matched".
+    (tmp_path / "empty").mkdir()
+    rc = main(["mime", "--root", str(tmp_path / "empty"), "--no-radar"])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "symbols no symbol scan root" in out
+    assert "live_code no symbol scan root" in out
+    assert "features no spec files" in out
+    assert "registry MISSING" in out
+
+
+def test_sources_line_reports_zero_row_registry(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tree = _tree(tmp_path)
+    (tree / "docs/system/dry-registry.md").write_text("# header only, no rows\n")
+    rc = main(["mime", "--root", str(tree), "--no-radar"])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "registry 0 rows parsed" in out

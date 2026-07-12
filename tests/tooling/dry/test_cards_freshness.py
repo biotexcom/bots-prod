@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from tooling.dry.cards_freshness import check_freshness
-from tooling.dry.registry.cards import parse_cards
+from tooling.dry.registry.cards import CardScope, parse_cards
 
 _CARD_WITH_SCOPE = """\
 ### libs.demo.x
@@ -123,7 +123,7 @@ def test_real_skill_dir_parses_stamped_cards() -> None:
     _ROOT = Path(__file__).resolve().parents[3]
     cards = parse_cards(_ROOT / ".claude/skills/dry")
     assert len(cards) >= 4, "0/few cards parsed — parser or skill-dir breakage"
-    assert sum(1 for c in cards if c.scope is not None) >= 4   # be9f6869 set
+    assert sum(1 for c in cards if c.scope is not None) >= 4  # be9f6869 set
 
 
 def test_missing_scope_line_reports_unstamped(tmp_path: Path) -> None:
@@ -131,3 +131,24 @@ def test_missing_scope_line_reports_unstamped(tmp_path: Path) -> None:
     report = check_freshness(repo, _skill_dir(tmp_path, _card(None)))
     assert [c.key for c in report.unstamped] == ["libs.demo.x"]
     assert not report.fresh and not report.stale
+
+
+def test_scope_line_without_backticked_paths_stays_unstamped(tmp_path: Path) -> None:
+    # `git log <sha>..HEAD --` with ZERO pathspecs is UNRESTRICTED log — a
+    # degenerate scope must never reach the git check as an empty CardScope.
+    card = (
+        "### libs.demo.x\n`libs/demo/x.py`\n"
+        "**Card scope:** paths none · verified `abc1234`\n"
+        "- **Use when:** testing.\n"
+    )
+    skill = tmp_path / "skill"
+    skill.mkdir()
+    (skill / "SKILL.md").write_text(card)
+    cards = parse_cards(skill)
+    assert len(cards) == 1
+    assert cards[0].scope is None
+
+
+def test_cardscope_rejects_empty_paths() -> None:
+    with pytest.raises(ValueError, match="empty paths"):
+        CardScope(paths=(), sha="abc1234")

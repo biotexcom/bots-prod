@@ -35,8 +35,18 @@ def test_independent_docstring_band() -> None:
     if not baseline.ids:
         pytest.skip("empty baseline — band undefined")
     proc = subprocess.run(
-        ["uv", "run", "ruff", "check", "apps", "libs",
-         "--select", "D1", "--statistics", "--exit-zero"],
+        [
+            "uv",
+            "run",
+            "ruff",
+            "check",
+            "apps",
+            "libs",
+            "--select",
+            "D1",
+            "--statistics",
+            "--exit-zero",
+        ],
         cwd=_ROOT,
         capture_output=True,
         text=True,

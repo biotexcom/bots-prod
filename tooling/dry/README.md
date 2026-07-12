@@ -155,10 +155,11 @@ One command, run from anywhere (it pins its own CWD to the repo root — ast-gre
 CWD; globs for files inside `tooling/dry/ast-grep/` itself are projectDir-relative
 — plan C13). It scans the
 blacklist, greps the canary, runs rule-tests, self-tests the jscpd harness, diffs
-the radar against `baseline.json`, regenerates the registry, shrinks the SIZE
+the radar against `baseline.json`, regenerates the registry (`--check` too),
+shrinks the SIZE
 ratchets, then runs the dry-3 chain — 7a symbols regen + `--check`, 7b docstring
 ratchet (`--check` → `--shrink`; a dead hatch reds `--check`), 7c cards
-freshness (report-only), 7d feature index regen, 7e probe KPI print — and
+freshness (report-only), 7d feature index regen (`--check` too), 7e probe KPI print — and
 stages the regenerated artifacts (lockfile behaviour). Exit 0 = green. jscpd's exact version is pinned
 in ONE place: `JSCPD_VERSION` in `check.sh` (`probe/clusters.py` reads it at
 runtime).

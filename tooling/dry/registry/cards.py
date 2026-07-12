@@ -26,11 +26,17 @@ class CardScope:
     """The freshness back-wall stamp: scope paths + the sha they were verified at.
 
     In-memory only — the on-disk Card-scope line format is untouched (№14);
-    paths-without-sha is unrepresentable by construction.
+    paths-without-sha AND empty paths are unrepresentable by construction —
+    ``git log <sha>..HEAD --`` with ZERO pathspecs is UNRESTRICTED log, so an
+    empty-paths scope would silently widen freshness to the whole repo.
     """
 
     paths: tuple[str, ...]
     sha: str
+
+    def __post_init__(self) -> None:
+        if not self.paths:
+            raise ValueError(f"CardScope with empty paths (sha {self.sha})")
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,13 +65,18 @@ def _parse_file(text: str) -> list[Card]:
         stripped = line.strip()
         if scope_target is not None:  # the line directly after a path line
             scope = _SCOPE_RE.match(stripped)
-            if scope is not None:
+            paths = (
+                tuple(_BACKTICKED_RE.findall(scope.group("paths")))
+                if scope is not None
+                else ()
+            )
+            # A scope line with zero backticked paths is NOT a valid stamp —
+            # the card stays unstamped (visible in the freshness report)
+            # instead of silently widening the git check to the whole repo.
+            if scope is not None and paths:
                 cards[scope_target] = replace(
                     cards[scope_target],
-                    scope=CardScope(
-                        paths=tuple(_BACKTICKED_RE.findall(scope.group("paths"))),
-                        sha=scope.group("sha"),
-                    ),
+                    scope=CardScope(paths=paths, sha=scope.group("sha")),
                 )
             scope_target = None
             continue
