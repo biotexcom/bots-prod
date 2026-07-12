@@ -58,6 +58,9 @@ in the applied commits; reports are deleted per lifecycle.)
   INVOKE the three doc skills (never sync from memory) + §7 Step-6 ledger line names each
   invocation (hook-backed slot, beyond the sketch); dev-plan §5 gains the mandatory
   Knowledge-sync task template line · P4–P13 pending. Same day: worktree-baseref fix `46366a9a`.
+- 2026-07-12 · owner applied 2026-07-11 P4 (commit `f08fd6cf`): BLAST-GREP gate extended with
+  (a) hardcoded counts/inventories (fresh-DB count test named by file:line), (b) cross-namespace
+  FK apply-order proof, (c) ban-/scope-list vs plan-spec self-check · P5–P13 pending.
 
 ## Log
 
