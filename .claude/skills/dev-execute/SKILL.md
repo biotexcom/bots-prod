@@ -43,6 +43,10 @@ postgres / async / fastapi / structured-logging …). Unfamiliar library / API �
 The completion GATE (distinct from the TDD loop's iterative runs):
 - Run the task's proving command FRESH + FULL; read output + exit code — claim done ONLY on that
   evidence, never "should pass". (TDD's RED step already proved the test catches the behaviour.)
+- NEVER read a proving command through a pipe (`| tail`, `| head`, `| grep`) — the pipe reports
+  ITS OWN exit code, not the command's (`false | tail` → 0; a broken state was committed behind
+  one, fixed forward `bb03c631`). Run it unpiped, or `set -o pipefail` and read the command's
+  own code.
 - Any failure / surprise → `superpowers:systematic-debugging` (root cause FIRST; NEVER edit the
   test to go green; never guess-patch).
 
