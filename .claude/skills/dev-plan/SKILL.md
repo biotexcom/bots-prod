@@ -118,6 +118,11 @@ command, the expected output. NO placeholders ("TBD" / "handle errors" / "etc.")
 - **Per task:** files (exact paths) · interfaces (consumes / produces, with signatures) ·
   TDD steps (failing test in full → run cmd → expect FAIL → minimal impl → run → expect PASS →
   commit cmd) · Definition of Done (observable, concrete example values) · risk / rollback.
+- **Knowledge-sync task** (MANDATORY when the phase creates/changes feature behaviour): its
+  steps ENUMERATE the doc-skill invocations — which skill (`dev-system-spec` ·
+  `dev-manager-skill` · `dev-ai-brain`) syncs which file. A bare "sync the docs" step is a
+  placeholder (proven fix-3 `3bce22c0`: the plan's sync task named no skills; the executor
+  synced from memory).
 - **Spec-coverage map** — requirement → task(s); no orphan requirement, no orphan task.
 
 Shift-left — bake quality into each task so Post-work only CONFIRMS (does not repair):
