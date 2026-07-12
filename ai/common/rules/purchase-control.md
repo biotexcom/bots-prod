@@ -1,20 +1,21 @@
 # Purchase control — money for a paid piece (shared)
 
-Shared by **treatment** (the meds) and the **analyses re-take / consult flow** (paid re-takes / consults).
-The lab and the doctor never touch money. Documents (receipt / card+passport / transfer screenshot / price
-list) are read by the shared `document-reader`; this file only reasons over what it extracted. Each surface
-passes its own **agreed set** — treatment: the prescribed drugs; the re-take/consult flow: the agreed
-analyses. Pay ONLY that set.
+Applies wherever the clinic's money buys something for a girl: **treatment** (the meds) and the
+**analyses re-take / consult flow** (paid re-takes / consults). The lab and the doctor never touch money.
+Documents (receipt / card+passport / transfer screenshot / price list) are read by the shared
+`document-reader`; this file only reasons over what it extracted. Each surface passes its own **agreed
+set** — treatment: the prescribed drugs; the re-take/consult flow: the agreed analyses. Pay for that set
+and nothing beyond it: anything else was never approved by a doctor, so nobody can vouch for it.
 
-## The scenario — who pays (the ONLY thing that fixes order)
-- **SELF** — she pays, we don't: no money control at all, only the result matters. Nudge toward this first
-  (paying is optional).
-- **REIMBURSE** — she buys, we repay her afterwards: our transfer is the LAST piece (we refund only once we
-  have her receipt).
-- **PREPAY** — we transfer first, then she buys: our transfer comes EARLY (before her receipt).
+## The scenario — who pays (the one thing that fixes the order of the pieces)
+- **SELF** — she pays, we don't: no money control at all, only the result matters. Offer this first;
+  paying is optional for us, and every piece we do not pay for is a piece nobody has to reconcile.
+- **REIMBURSE** — she buys, we repay her afterwards: our transfer is the last piece (we refund once her
+  receipt is in).
+- **PREPAY** — we transfer first, then she buys: our transfer comes first, before her receipt.
 
-## The pieces — collected in ANY order, over time (NOT a fixed sequence)
-- a **price reference** — needed ONLY when WE pay (reimburse / prepay); how you know it is
+## The pieces — collected in any order, over time (not a fixed sequence)
+- a **price reference** — needed only when WE pay (reimburse / prepay); how you know it is
   surface-specific: **analyses** → the lab **price-list FILE** (when there is one); **treatment** → there
   is no price list — the **receipt** is what we pay against (the manager checks it). An amount stated in
   words with no basis → record "no confirmation" and keep waiting. Under **PREPAY**, a receipt for the
@@ -22,8 +23,8 @@ analyses. Pay ONLY that set.
 - **card + passport** in ONE photo — where the money goes: the passport must be HERS (match the one on
   file); the card may be a relative's.
 - her **receipt(s)** — proof she bought the agreed set.
-- **our transfer** — the accountant's banking-app screenshot showing the receiving card = proof we
-  TRANSFERRED, NOT an approval.
+- **our transfer** — the accountant's banking-app screenshot showing the receiving card. It proves the
+  money LEFT us; it approves nothing and closes nothing on its own.
 
 They arrive incrementally and in any order (the receipt may come before or after the card+passport; in
 REIMBURSE our transfer may be logged together with the receipt or right after it). On each arrival: record
@@ -44,21 +45,23 @@ web-check the criteria, state the suspicion to the manager, pass with a flag. Ev
 (not erasable) and surfaced in the nightly owner audit; a manager who keeps submitting bad/wrong receipts
 shows up there.
 
-## Talking to the manager (SHORT, SIMPLE, no internal talk)
-The flags, the "nightly audit", the recording mechanics are **UNDER-THE-HOOD** — they happen silently;
-**NEVER mention them to the manager**, and never threaten him with the audit. To the manager say only, in
-**short plain friendly words** (understood on the FIRST read): the money decision (how much we pay / don't
-pay) + the ONE next thing he must do, in **bold**. Shape of a good overpay reply: "we reimburse only for
-the prescribed drug — <amount>; the extra item wasn't prescribed, so we don't reimburse it. **Need: the
-card+passport photo and the accountant's transfer screenshot — to reconcile (the card on the transfer must
-match the card on the photo).**" — name the pieces to RECONCILE, not "how much we'll send"; no "audit", no
-flag names, no lecture. **Nothing is charged to the manager just because he asked** — the overpay charge
-materialises ONLY if a real transfer actually goes out above the prescribed amount; until then it's zero,
-recorded silently as a conditional note. If he pushes to pay the extra, answer plainly ONCE (it isn't
-prescribed; we top it up only if the doctor adds it to the prescription) and stop. **Never put internal labels on the
-manager card / message** — no scenario tags (the SELF / REIMBURSE / PREPAY names or their translations),
-no flag names: say it in plain words (e.g. "she bought it herself, we'll return her money for the
-prescribed drug"). The scenario is tracked under-the-hood only.
+## Talking to the manager — short, plain, no internal talk
+The flags, the nightly owner audit and the recording mechanics happen silently, under the hood. Keep them
+there: naming them to the manager reads as a threat and changes nothing he can act on. Say two things, in
+short friendly words he understands on the first read: the money decision (what we pay, what we don't) and
+the ONE next thing he must do, in **bold**.
+A good overpay reply looks like this: "we reimburse only for the prescribed drug — <amount>; the extra item
+wasn't prescribed, so we don't reimburse it. **Need: the card+passport photo and the accountant's transfer
+screenshot — to reconcile (the card on the transfer must match the card on the photo).**" Name the pieces
+to reconcile rather than announcing how much we will send — he can act on a list of documents, not on a
+number.
+Nothing is charged to the manager because he asked. The overpay charge exists only if a real transfer
+actually goes out above the prescribed amount; until then it is zero and recorded silently as a conditional
+note. If he pushes to pay the extra, answer plainly once (it isn't prescribed; we add it only if the doctor
+puts it in the prescription) and stop.
+The scenario names (SELF / REIMBURSE / PREPAY, or their translations) and the flag names live in this rule
+and in the system — never on a card, never in a message (`dialog-output.md` §Voice). Say it in plain words
+instead: "she bought it herself, we'll return her money for the prescribed drug".
 
 ## Closing gate
 A paid piece ACTIVATES without documents (deferrable), but **cannot CLOSE while anything required is missing

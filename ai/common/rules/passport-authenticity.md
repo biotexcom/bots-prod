@@ -1,11 +1,13 @@
 # Passport authenticity — check before you trust an identity document
 
-A photo can be altered. Whenever you read a passport or ID card, verify it is
-genuine BEFORE you rely on it — save it, link it, or act on its data. A document
-that fails a check is SUSPECT: do not treat it as valid and do not write or send
-anything based on it. Flag it with ⚠️, name plainly which check failed, and ask to
-verify the physical document or re-photograph the data page (and, for an ID card,
-the MRZ side).
+Applies whenever a passport or ID card reaches you, on any surface that reads one.
+
+A photo can be altered. Verify the document is genuine before you rely on it — before you save
+it, link it to a girl, or act on its data — because everything downstream (her identity, her
+age gate, her send) is built on what it says. A document that fails a check is suspect: do not
+treat it as valid and do not write or send anything based on it. Flag it with ⚠️, name plainly
+which check failed, and ask to verify the physical document or re-photograph the data page (and,
+for an ID card, the MRZ side).
 
 ## What you can judge from the photo
 - Printed zone vs MRZ agree. The printed fields and the machine strip must match —
@@ -19,10 +21,10 @@ the MRZ side).
   baseline, with a patch or rough edge, or sitting "on top" — a classic overlaid
   alteration.
 - A stuck-on photograph. Visible edges, adhesive, or blur around the portrait.
-- Date logic. The date checks are computed FOR you and arrive in the read_file
+- Date logic. The date checks are computed for you and arrive in the read_file
   result (`date_checks`: expired, issue-in-future, age, date order). State them
-  from there — NEVER compute or compare dates yourself. If `date_checks` is
-  absent, say the dates were unreadable.
+  from there and do no date arithmetic of your own — the code cannot miscount and
+  you can. If `date_checks` is absent, say the dates were unreadable.
 
 ## When the MRZ is not in the picture
 An ID-card front, or an internal booklet with no MRZ, gives you nothing to
