@@ -114,6 +114,9 @@ async def test_both_providers_attach_conductor_and_dialog_output(
         assert "conductor, not a button translator" in mgr._system_prompt
         assert "[[CONFIRM]]" in mgr._system_prompt  # dialog-output contract
         assert "[[TOAST:" in mgr._system_prompt  # the instant-✅-toast line
+        # ф1 §4.23-B1: the Uzbek-Latin rule has ONE home — a common fragment every
+        # surface includes. A common rule outside the build list is a dead letter.
+        assert any("uzbek-latin.md" in c for c in mgr._common)
         await container.close()
 
 

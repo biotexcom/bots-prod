@@ -47,6 +47,7 @@ class LabDialogProvider(Provider):
                 str(settings.ai_root / "common/rules/messaging.md"),
                 str(settings.ai_root / "common/rules/conductor.md"),
                 str(settings.ai_root / "common/rules/dialog-output.md"),
+                str(settings.ai_root / "common/rules/uzbek-latin.md"),  # ф1 §4.23-B1
             ),
         )
         return LabDialogProcessManager(

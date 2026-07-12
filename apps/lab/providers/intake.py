@@ -66,6 +66,9 @@ class LabIntakeProvider(Provider):
                 str(settings.ai_root / "common/rules/messaging.md"),
                 str(settings.ai_root / "common/rules/conductor.md"),
                 str(settings.ai_root / "common/rules/dialog-output.md"),
+                # ф1 §4.23-B1: everything the lab group sees is Uzbek — the script
+                # rule (incl. transliterating text copied from a form) has ONE home.
+                str(settings.ai_root / "common/rules/uzbek-latin.md"),
             ),
         )
         if Surface.LAB_OPERATOR not in SURFACES:

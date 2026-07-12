@@ -119,6 +119,9 @@ async def test_lab_intake_service_wires_operator_brain(settings: Settings) -> No
         # 1c §4.11: the lab-operator also loads conductor + dialog-output.
         assert any("conductor.md" in c for c in svc._operator._common)
         assert any("dialog-output.md" in c for c in svc._operator._common)
+        # ф1 §4.23-B1: the Uzbek-Latin home is a common fragment — every surface
+        # that writes Uzbek includes it (the lab group is hard-UZ).
+        assert any("uzbek-latin.md" in c for c in svc._operator._common)
     finally:
         await container.close()
 
@@ -147,6 +150,7 @@ async def test_lab_dialog_manager_distinct_key_lab_namespace(
         assert mgr._pool is await container.get(LabOperatorPool)
         assert mgr._disallowed == DENY_ALL_FS
         assert any("dialog-output.md" in c for c in mgr._common)
+        assert any("uzbek-latin.md" in c for c in mgr._common)  # ф1 §4.23-B1
         svc = await container.get(LabIntakeService)
         assert svc._operator is not mgr  # distinct instances
         assert svc._operator.session_store is None  # intake stays memory-less

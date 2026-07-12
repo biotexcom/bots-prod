@@ -56,6 +56,9 @@ class NormalizerProvider(Provider):
             common=(
                 str(settings.ai_root / "common/rules/conductor.md"),
                 str(settings.ai_root / "common/rules/dialog-output.md"),
+                # ф1 §4.23-B1: the Uzbek-Latin script rule — ONE home, every surface
+                # that writes Uzbek includes it (the manager may work in Uzbek).
+                str(settings.ai_root / "common/rules/uzbek-latin.md"),
                 # passport forgery check — analyses surface reads passports; the
                 # treatment surface deliberately does NOT include it (no passports).
                 str(settings.ai_root / "common/rules/passport-authenticity.md"),
@@ -94,6 +97,7 @@ class TreatmentNormalizerProvider(Provider):
             common=(
                 str(settings.ai_root / "common/rules/conductor.md"),
                 str(settings.ai_root / "common/rules/dialog-output.md"),
+                str(settings.ai_root / "common/rules/uzbek-latin.md"),  # ф1 §4.23-B1
             ),
         )
         if cfg.surface not in SURFACES:

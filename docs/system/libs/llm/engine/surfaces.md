@@ -40,8 +40,10 @@ duplicate; `surface_config(s)` raises `KeyError` for an unregistered surface.
 - `LAB_OPERATOR` — `build_lab_operator_config(brain_dir, operator_pool,
   common_paths)`: Sonnet 5 (`MODEL_SONNET`, fix-2b §4.1), `output_language="uz"`,
   `tools=""`, `memory=False`, `DENY_ALL_FS`. `common_paths` = (`messaging.md`,
-  `conductor.md`, `dialog-output.md`) — the shared `ai/common/rules/*` fragments
-  (1c §4.11).
+  `conductor.md`, `dialog-output.md`, `uzbek-latin.md`) — the shared
+  `ai/common/rules/*` fragments (1c §4.11; `uzbek-latin.md` added by Conveyor-2 ф1
+  §4.23-B1 — the Latin-script rule's ONE home, wired into `apps/lab/providers/
+  intake.py` AND `apps/lab/providers/dialog.py`).
 - `MANAGER_ANALYSES` + `TREATMENT` (**Conveyor-1b**) — BOTH built by
   `build_normalizer_config(surface, brain_dir, claude_pool, common)`: one brain, two
   surfaces; Sonnet 5 (`MODEL_SONNET`, fix-2b §4.1 — QA alone stays Opus),
@@ -53,8 +55,13 @@ duplicate; `surface_config(s)` raises `KeyError` for an unregistered surface.
   flow injections + `NormalizerKillMiddleware` are UNCHANGED — only *how the
   provider builds the manager* moved onto the registry. This replaces the earlier
   "not migrated" carve-out. **1c:** both providers attach
-  `common=(conductor.md, dialog-output.md)` and FORWARD it into the manager ctor
-  (pinned on the resolved prompt); `read_file`'s registered surface set includes
+  `common=(conductor.md, dialog-output.md, uzbek-latin.md)` and FORWARD it into the
+  manager ctor (pinned on the resolved prompt); `MANAGER_ANALYSES` additionally
+  attaches `passport-authenticity.md` + `refusal-tone.md` (the treatment surface
+  reads no passports). `uzbek-latin.md` is the Conveyor-2 ф1 §4.23-B1 home of the
+  Latin-script rule — every surface that writes Uzbek includes it, so a manager
+  working in Uzbek never gets a Cyrillic character.
+  `read_file`'s registered surface set includes
   `MANAGER_ANALYSES` (passport reads — C1 pin in `test_read_file_tool.py`), and
   the four producer tools (`apps/potential/mcp_producer_tools.py`) are gated to
   `MANAGER_ANALYSES` only.
