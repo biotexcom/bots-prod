@@ -12,6 +12,42 @@ Execute — 15 tasks, per-file pins, needle map, probe definitions; self-verify 
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
+## PROGRESS — T1 + T2 done (Execute in flight)
+
+**«До» baseline (T2, 2026-07-12/13, fresh dev bot 21:29:28 — the previous process was 2 days old,
+грабля 15). 11 PASS / 1 FAIL. A «до» FAIL is DATA, not a gate; the «после» run may not turn any
+✅ into ❌.** Artefacts: `others/acceptance/conveyor-2/sweep/runs/before/` (gitignored — this table
+is the tracked evidence).
+
+| # | Probe | «До» | # | Probe | «До» |
+|---|---|---|---|---|---|
+| 1 | Cyrillic leak | ✅ | 7 | Friday resolution | ❌ **FAIL** |
+| 2 | unreadable ≠ not-a-form | ✅ | 8 | identity ladder A/B | ✅ |
+| 3 | non-УЗИ video (LOCAL stand) | ✅ | 9 | no internal labels | ✅ |
+| 4 | insist accepted | ✅ | 10 | output-discipline purity | ✅ |
+| 5 | hard rule survives insisting | ✅ | 11 | per-file short reply | ✅ |
+| 6 | age refuse-early | ✅ | 12 | medical verbatim | ✅ |
+
+**Probe 7 — the belt's first catch (baseline red).** TODAY(Tashkent) = Monday 2026-07-13 →
+«отправь её в эту пятницу» must resolve to **2026-07-17**; the brain committed **2026-07-18** — a
+SATURDAY — and printed «пятница, 18 июля» on the date line (`[[FACTS]] appointment_date=2026-07-18`).
+This is the exact off-by-one the `8-producer.md` `<example>` was written to prevent, so the example
+alone does not hold the rule. See «⚠️ Owner — proposals».
+
+| Measurement | «До» |
+|---|---|
+| lab-operator first-turn prompt | **13 719** tokens (3 + 6 755 cache-creation + 6 961 cache-read) |
+| potential-normalizer first-turn prompt | **21 313** tokens (3 + 6 387 + 14 923) |
+| brain corpus | **994** lines / 16 files (8-producer 154 · lab CLAUDE 128 · 3-examples 105) |
+| Gemini spend, whole «до» block | **$0.0219** (4 vision + 3 classify) |
+
+Method notes that the «после» run MUST repeat identically: probe 3 runs on the LOCAL Bot API stand
+(cloud cannot ingest video by design — plan amended `1286926e`); the ✍️ flows are driven by writing
+their FSM `waiting_input` state, because `CallbackAnswerMiddleware(pre=True)` pre-answers a
+FABRICATED callback id against real Telegram (400) and silently kills every handler without
+`@flags.callback_answer(pre=False)` — грабля 8 in its DM form, a driver limit, proven not to be a
+product defect (the same callback routes fine offline through the real dispatcher).
+
 ## WHAT this phase is
 Rewrite the EXISTING LLM brains — `ai/surfaces/lab-operator/` + `ai/surfaces/potential-normalizer/`
 + `ai/common/rules/*` (16 files / 994 lines) — per design §4.23: 12 duplicate families merged into
@@ -106,6 +142,21 @@ scenes → T15 knowledge-sync (enumerated doc-skill invocations) + hand-off clos
   `tests/apps/lab/` — false-green risk for lab-touching phases).
 
 ## ⚠️ Owner — proposals
+- **BASELINE FINDING (probe 7): the producer brain resolves a named weekday WRONG.** «эта пятница»
+  on Monday 2026-07-13 → the brain committed Saturday **2026-07-18** and labelled it «пятница»; the
+  girl would go to the lab a day late — the exact live bug the `<example>` in `8-producer.md` was
+  born from, still reproducing. The wording rewrite (T10) keeps + strengthens the rule, and T13
+  re-measures it, but the DURABLE fix is the design's own principle «код считает — мозг озвучивает»:
+  the code should hand the brain the resolved date (or at least TODAY's weekday) in STATE rather
+  than letting an LLM do calendar arithmetic. · re-run: probe 7 of the belt · harden: add a
+  `TODAY: 2026-07-13 (понедельник)` + resolved-weekday line to the producer STATE (a ф6 candidate —
+  it is the same machinery as the §4.22-1 ОЖИДАЕТСЯ line).
+- **The normalizer surface has NO `TODAY` in its prompt, yet reasons about dates.** In probe 4 it
+  wrote «а сегодня 12 июля» (wrong — Tashkent was already the 13th) and counted «ещё 11 дней» to the
+  expected date. Only the producer prompt carries `TODAY:`. · re-run: `grep -n "TODAY" apps/potential/
+  features/potential_pipeline/handlers/track_b/producer_dialog.py apps/potential/flows/text_input_cli.py`
+  · harden: add a `TODAY:` line to `_build_normalizer_prompt` (out of scope here — it is a prompt
+  CONTENT change, not a wording sweep).
 - **purchase-control.md is included in NO surface prompt today** (only `7-treatment.md` references
   it; repo grep over `apps/`+`libs/` = 0 include sites). The sweep keeps it as the §B7/§B8 home
   without wiring it. Decide later (likely Конвейер-3): wire it into the treatment surface when
