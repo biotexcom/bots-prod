@@ -1,55 +1,61 @@
-# Hand-off — cost-tracking (100% внешних трат в нашей БД)
+# Hand-off — cost-tracking (100% of external spend in our DB)
 
 **Backlog row:** `docs/development/backlog.md` → «### cost-tracking».
-**Design:** `docs/development/plans/2026-07-03-cost-tracking-design.md` (READ FIRST — полный спец).
-**Plan:** — не написан.
+**Design:** `docs/development/plans/2026-07-03-cost-tracking-design.md` (READ FIRST — the full spec).
+**Plan:** — not written yet.
 
-> Заложено 2026-07-03 по ходу конвейер-1а сессии (owner-directed). ОТДЕЛЬНАЯ фаза, НЕ часть конвейера,
-> НЕ блокирует и НЕ вытесняет конвейер-1а Plan. Запускается своим циклом, когда владелец скажет.
+> Seeded 2026-07-03 during the conveyor-1a session (owner-directed). A SEPARATE phase, NOT part of
+> the conveyor, does NOT block and does NOT displace the conveyor-1a Plan. Runs as its own cycle
+> when the owner says so.
 
 ## Checklist
-- [x] Design · commit (эта сессия)
+- [x] Design · commit (that session)
 - [ ] Plan · —
 - [ ] Execute · —
 - [ ] Post-work · —
 
 ## WHAT
-Владелец не хочет заходить в консоли провайдеров. Нужно: 100% трат на ВСЕ платные сторонние сервисы
-(Claude, Gemini/Vertex, GCS, Unitalk, будущие API) в нашей Postgres + сводка в Telegram.
+The owner does not want to log into provider consoles. Needed: 100% of spend on ALL paid
+third-party services (Claude, Gemini/Vertex, GCS, Unitalk, future APIs) in our Postgres +
+a Telegram summary.
 
 ## LOCKED decisions
-- Два слоя, оба в Postgres: (a) **`llm_usage`** per-call (строится в конвейер-1а — НЕ дублировать);
-  (b) **`cloud_cost_monthly`** — месячный pull инфра-трат.
-- Инфра-траты тянем через **GCP Billing → BigQuery export** (не Billing-API — тот не даёт факт-затраты),
-  месячным **APScheduler-job** → строка в БД → сводка владельцу в Telegram.
-- **CLAUDE.md — только 1–2 строки** (инвариант + ссылка на скилл); вся детализация — в скилле
-  `.claude/skills/cost-tracking/SKILL.md`. Оба owner-governed → точный текст утверждает владелец в Execute.
-- dev/prod раздельно (разные БД); ad-hoc dev-скрипты в БД не идут (но в GCP Billing они есть — один проект).
+- Two layers, both in Postgres: (a) **`llm_usage`** per-call (built in conveyor-1a — do NOT
+  duplicate); (b) **`cloud_cost_monthly`** — a monthly pull of infra spend.
+- Infra spend comes via **GCP Billing → BigQuery export** (NOT the Billing API — it does not give
+  actual costs), a monthly **APScheduler job** → row in the DB → Telegram summary to the owner.
+- **CLAUDE.md — 1–2 lines only** (the invariant + a pointer to the skill); all detail lives in the
+  `.claude/skills/cost-tracking/SKILL.md` skill. Both are owner-governed → the owner approves the
+  exact text at Execute.
+- dev/prod separate (different DBs); ad-hoc dev scripts do not go into the DB (but they DO appear
+  in GCP Billing — one project).
 
 ## SCOPE (Plan)
-Прочитать дизайн целиком. Проработать: schema `cloud_cost_monthly` + миграция (namespace `conduit`);
-BigQuery-ридер (`google-cloud-bigquery`, sync→`to_thread`) + точный запрос по `invoice.month`; APScheduler
-cron (2-е число месяца, Ташкент); формат Telegram-сводки; где живёт `libs/cost/` vs `libs/llm/usage.py`;
-точный текст CLAUDE.md-строки + скилла (черновик в дизайне §2).
+Read the design in full. Work out: the `cloud_cost_monthly` schema + migration (namespace
+`conduit`); the BigQuery reader (`google-cloud-bigquery`, sync→`to_thread`) + the exact query by
+`invoice.month`; the APScheduler cron (2nd of the month, Tashkent); the Telegram summary format;
+where `libs/cost/` lives vs `libs/llm/usage.py`; the exact CLAUDE.md line + skill text (draft in
+design §2).
 
 ## READ-FIRST
-1. `docs/development/plans/2026-07-03-cost-tracking-design.md` (весь).
-2. `.claude/rules/logging.md` (Claude budget-раздел) + `libs/scheduler/` (APScheduler).
-3. context7 FULL sweep: `google-cloud-bigquery` (query + billing-export schema) — не по памяти.
+1. `docs/development/plans/2026-07-03-cost-tracking-design.md` (all of it).
+2. `.claude/rules/logging.md` (the Claude-budget section) + `libs/scheduler/` (APScheduler).
+3. context7 FULL sweep: `google-cloud-bigquery` (query + billing-export schema) — not from memory.
 
 ## GOTCHAS
-- BigQuery-export данные за месяц дозаполняются ~сутки → job на 2-е число, НЕ 1-е.
-- Job-ошибка → error-топик (не молча); UPSERT идемпотентен (ре-ран добирает).
-- `google-cloud-bigquery` СИНХРОННЫЙ → `asyncio.to_thread` (как `google-cloud-storage`).
-- CLAUDE.md/скилл — owner-governed: НЕ писать без явного ок владельца на текст (CLAUDE.md «owner-governed»).
+- BigQuery-export data for a month keeps back-filling for ~a day → job on the 2nd, NOT the 1st.
+- Job failure → error topic (never silent); UPSERT is idempotent (a re-run catches up).
+- `google-cloud-bigquery` is SYNCHRONOUS → `asyncio.to_thread` (same as `google-cloud-storage`).
+- CLAUDE.md/skill are owner-governed: do NOT write them without the owner's explicit OK on the
+  text (CLAUDE.md «owner-governed»).
 
 ## NEXT
-Plan — invoke `dev-plan` → `docs/development/plans/2026-07-03-cost-tracking-plan.md`. Запускать, когда
-владелец скажет (не приоритетнее конвейер-1а Plan).
+Plan — invoke `dev-plan` → `docs/development/plans/2026-07-03-cost-tracking-plan.md`. Start when
+the owner says so (not higher-priority than the conveyor-1a Plan).
 
 ## OUT of scope
-Реалтайм-траты (Budget Pub/Sub); dev/prod-лейбл-сплит Billing; дашборд; авто-оптимизация. `llm_usage` —
-строится в конвейер-1а.
+Realtime spend (Budget Pub/Sub); dev/prod label split in Billing; a dashboard; auto-optimization.
+`llm_usage` — built in conveyor-1a.
 
 ## NOT DONE / residual (mandatory)
 - Design only — Plan / Execute / Post-work NOT started; phase PARKED until the owner triggers it
@@ -58,5 +64,3 @@ Plan — invoke `dev-plan` → `docs/development/plans/2026-07-03-cost-tracking-
   Execute; verify it shipped before Plan.
 - CLAUDE.md budget line + `.claude/skills/cost-tracking/SKILL.md` text are owner-governed → deferred
   to Execute with the owner's exact wording (not drafted here).
-- This hand-off is Russian while dev artifacts are English-only (accumulator 📌 «Russian hand-offs»,
-  seen:1) — translate on the next touch.

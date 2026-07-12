@@ -1,71 +1,77 @@
-# Hand-off — переезд прода в Швейцарию + VPN-узел для менеджеров
+# Hand-off — prod migration to Switzerland + VPN node for the managers
 
 **Backlog row:** `docs/development/backlog.md` → «### infra».
-**Design:** `docs/development/plans/2026-07-03-infra-ch-migration-vpn-design.md` (READ FIRST — полный спец).
-**Plan:** — не написан.
+**Design:** `docs/development/plans/2026-07-03-infra-ch-migration-vpn-design.md` (READ FIRST — the full spec).
+**Plan:** — not written yet.
 
-> Заложено 2026-07-03 по ходу сессии (owner-directed) как ответ на «защитить менеджеров в Узбекистане +
-> не слить данные». ОТДЕЛЬНАЯ инфра-фаза, независимая от конвейера/WhatsApp. Запускается своим циклом,
-> когда владелец скажет.
+> Seeded 2026-07-03 during a session (owner-directed) as the answer to «защитить менеджеров в
+> Узбекистане + не слить данные». A SEPARATE infra phase, independent of the conveyor/WhatsApp.
+> Runs as its own cycle when the owner says so.
 
 ## Checklist
-- [x] Design · commit (эта сессия)
+- [x] Design · commit (that session)
 - [ ] Plan · —
 - [ ] Execute · —
 - [ ] Post-work · —
 
 ## WHAT
-Менеджеры работают в Узбекистане, звонят через Unitalk. Задача: (1) их нельзя деанонимизировать/вычислить;
-(2) ПДн клиентов в сильной юрисдикции и не сливаются; (3) без регресса работы.
+The managers work in Uzbekistan and call through Unitalk. Goals: (1) they cannot be deanonymized /
+traced; (2) client PII sits in a strong jurisdiction and does not leak; (3) no regression in their
+workflow.
 
 ## LOCKED decisions
-- **Три изолированные сущности:** Прод (Швейцария) · Дев (Hetzner Финляндия, как есть) · VPN (отдельный
-  VPS). Компрометация одной не тянет остальные. VPN НЕ вешать на прод и НЕ на дев.
-- **Прод → Швейцария** (Infomaniak/Exoscale, FADP, вне ЕС). Обязательно **шифрование диска + бэкапов** —
-  это и есть защита от слива; юрисдикция защищает от запросов, шифрование от взлома.
-- **VPN → отдельный VPS, владелец выбрал Швейцарию** (Германия/Финляндия дешевле и тоже годятся — запасной
-  вариант). Протокол **AmneziaWG ОБЯЗАТЕЛЕН** — узбекский DPI режет обычный WireGuard независимо от страны;
-  обход даёт обфускация, НЕ близость. Пинг 90–140 мс для Telegram незаметен; звонок через сервер не идёт.
-- **НЕ Казахстан/Шымкент** для VPN — та же зона слежки СНГ + своя агрессивная слежка; «ближе» не нужно.
+- **Three isolated entities:** Prod (Switzerland) · Dev (Hetzner Finland, as is) · VPN (its own
+  VPS). Compromising one does not pull down the others. The VPN goes NEITHER on prod NOR on dev.
+- **Prod → Switzerland** (Infomaniak/Exoscale, FADP, outside the EU). **Disk + backup encryption is
+  MANDATORY** — that is the actual leak protection; jurisdiction protects against legal requests,
+  encryption against a break-in.
+- **VPN → a separate VPS; the owner chose Switzerland** (Germany/Finland are cheaper and also fine —
+  the fallback option). The protocol **AmneziaWG is MANDATORY** — Uzbek DPI cuts plain WireGuard
+  regardless of country; obfuscation is what gets through, NOT proximity. 90–140 ms ping is
+  invisible for Telegram; calls do not go through this server.
+- **NOT Kazakhstan/Shymkent** for the VPN — same CIS surveillance zone + its own aggressive
+  surveillance; «closer» is not needed.
 
 ## SCOPE (Plan)
-Прочитать дизайн целиком. Проработать: швейцарский провайдер + спека + цена (сопоставить с AWS $150);
-механизм шифрования тома; процедуру cutover (поднять параллельно → проверить → пере-регистрация вебхуков
-Telegram+Unitalk → погасить AWS); поведение Claude-CLI auth на CH-хосте (историческая боль); шифрование
-бэкапов PG; CI/CD deploy-таргет; отдельный VPN-VPS + AmneziaWG + раздача конфигов менеджерам (QR); runbook
-onboarding менеджеров.
+Read the design in full. Work out: the Swiss provider + spec + price (compare against AWS $150);
+the volume-encryption mechanism; the cutover procedure (bring up in parallel → verify →
+re-register the Telegram+Unitalk webhooks → shut down AWS); Claude-CLI auth behaviour on the CH
+host (a historical pain point); PG backup encryption; the CI/CD deploy target; the separate
+VPN VPS + AmneziaWG + config distribution to the managers (QR); the manager-onboarding runbook.
 
 ## READ-FIRST
-1. `docs/development/plans/2026-07-03-infra-ch-migration-vpn-design.md` (весь).
-2. `.claude/rules/main.md` (boot/lifespan) + `.claude/rules/dev-setup.md` (домен/Caddy/webhook) +
-   `.claude/rules/database.md` (PG/миграции).
-3. Память: `project_prod_claude_cli_auth` (auth-том+chown 1001+CLAUDE_CONFIG_DIR), `reference_deploy_server`
-   (CI/CD push→main→ghcr.io), `reference_clinic_bot_lab_server` (топология LAB/prod).
+1. `docs/development/plans/2026-07-03-infra-ch-migration-vpn-design.md` (all of it).
+2. `.claude/rules/main.md` (boot/lifespan) + `.claude/rules/dev-setup.md` (domain/Caddy/webhook) +
+   `.claude/rules/database.md` (PG/migrations).
+3. Memory: `project_prod_claude_cli_auth` (auth volume + chown 1001 + CLAUDE_CONFIG_DIR),
+   `reference_deploy_server` (CI/CD push→main→ghcr.io), `reference_clinic_bot_lab_server`
+   (LAB/prod topology).
 
 ## GOTCHAS
-- Claude-CLI auth на новом хосте исторически ломался — проверить ПЕРВЫМ (auth-том+chown+CLAUDE_CONFIG_DIR).
-- Обход DPI = обфускация (AmneziaWG), НЕ страна. Fallback: XRay VLESS+Reality / Proton Stealth.
-- Redis FSM эфемерен (TTL 7д) — переживёт cutover; Postgres — pg_dump/restore + шифрованный бэкап.
-- GCS-бакеты НЕ переносим (Варшава), читаем из CH — латентность ок.
-- Секреты пере-вводить на новом хосте, НЕ тащить с дева.
+- Claude-CLI auth on a new host has historically broken — verify it FIRST (auth volume + chown +
+  CLAUDE_CONFIG_DIR).
+- DPI evasion = obfuscation (AmneziaWG), NOT the country. Fallback: XRay VLESS+Reality / Proton
+  Stealth.
+- Redis FSM is ephemeral (TTL 7d) — survives the cutover; Postgres — pg_dump/restore + an
+  encrypted backup.
+- GCS buckets are NOT migrated (Warsaw); read them from CH — latency is fine.
+- Re-enter the secrets on the new host; do NOT carry them over from dev.
 
-## RELATED — НЕ в этой фазе (§4 дизайна, каждому свой цикл)
-- Локальный узбекский DID как Caller ID + dynamic masking (answer rate ↑ + анонимность) — телефонная фаза.
-- Ревизия ПДн в логах (крупнейшая поверхность утечки; `logging.md` §2 логирует имена/телефоны полностью) —
-  hardening; правки правил только с ок владельца.
-- Рабочий Telegram менеджера на непубличном номере — орг-мера.
+## RELATED — NOT in this phase (design §4, each gets its own cycle)
+- A local Uzbek DID as Caller ID + dynamic masking (answer rate ↑ + anonymity) — the telephony phase.
+- PII-in-logs audit (the largest leak surface; `logging.md` §2 logs names/phones in full) —
+  hardening; rule edits only with the owner's OK.
+- A manager's work Telegram on a non-public number — an organizational measure.
 
 ## NEXT
 Plan — invoke `dev-plan` → `docs/development/plans/2026-07-03-infra-ch-migration-vpn-plan.md`.
-Запускать, когда владелец скажет.
+Start when the owner says so.
 
 ## OUT of scope
-Телефонный DID/masking · ревизия ПДн-логов · перенос дева · мульти-регион/failover · owner-governed правки
-правил без согласия владельца.
+Telephony DID/masking · PII-in-logs audit · dev migration · multi-region/failover · owner-governed
+rule edits without the owner's consent.
 
 ## NOT DONE / residual (mandatory)
 - Design only — Plan onward NOT started; phase PARKED until the owner triggers it. Nothing built.
 - Owner-side unresolved: exact Swiss provider + VPN-VPS choice (design lists candidates, none picked);
   the Claude-CLI-auth-on-CH-host risk is UNVERIFIED (historically broke — prove it at Plan/Execute).
-- This hand-off is Russian while dev artifacts are English-only (accumulator 📌, seen:1) — translate
-  on the next touch.
