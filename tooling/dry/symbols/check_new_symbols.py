@@ -331,8 +331,16 @@ def _check(repo_root: Path, baseline_path: Path) -> int:
     print(f"hatches: {hatches_now} (was {baseline.hatches_previous}, {delta:+d})")
     for violation in out:
         print(f"  {render_violation(violation)}")
-    print(f"symbols ratchet: {'RED' if out else 'OK'} ({len(out)} new undocumented)")
-    return 1 if out else 0
+    # A hatch with no undocumented symbol left under it is dead weight — red
+    # with the remediation command; pruning is an explicit LOCAL command now
+    # (№10): the gate never rewrites apps/ or libs/ source.
+    all_hatches = find_hatches(repo_root, _python_files(repo_root))
+    dead = set(all_hatches) - _live_hatch_keys(repo_root, symbols=symbols)
+    for file, line in sorted(dead):
+        print(f"  {_DEFECT_PROSE[Defect.DEAD_HATCH].format(file=file, line=line)}")
+    verdict = "RED" if out or dead else "OK"
+    print(f"symbols ratchet: {verdict} ({len(out)} new undocumented)")
+    return 1 if out or dead else 0
 
 
 def _prune(repo_root: Path) -> int:

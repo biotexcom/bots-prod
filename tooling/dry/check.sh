@@ -60,12 +60,14 @@ uv run python -m tooling.dry.size_ratchet --check
 uv run python -m tooling.dry.symbols.build_symbols
 uv run python -m tooling.dry.symbols.build_symbols --check
 
-# 7b. W4 docstring ratchet — prune dead hatches, CHECK against the stamp the last
-#     green gate wrote, then shrink/re-stamp for the next gate. --shrink rewrites
+# 7b. W4 docstring ratchet — CHECK against the stamp the last green gate wrote,
+#     then shrink/re-stamp for the next gate. --shrink rewrites
 #     `hatches_previous` to the current count, so it MUST run after --check — the
 #     other order makes the hatch-growth delta compare a number against itself
 #     (structurally +0, and the dev-post-work escalation trigger could never fire).
-uv run python -m tooling.dry.symbols.check_new_symbols --prune
+#     Verb split (№10): a dead hatch reds --check; pruning is an explicit LOCAL
+#     command (`check_new_symbols` with the prune mode) — the gate never rewrites
+#     apps/ or libs/ source. See README "Running the gate".
 uv run python -m tooling.dry.symbols.check_new_symbols --check
 uv run python -m tooling.dry.symbols.check_new_symbols --shrink
 

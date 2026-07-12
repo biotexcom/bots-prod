@@ -125,6 +125,39 @@ def test_prune_removes_dead_hatch_keeps_live_and_strings(tmp_path: Path) -> None
     assert "in a string, never pruned" in text
 
 
+def test_check_reds_on_a_dead_hatch(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from tooling.dry.symbols.check_new_symbols import main
+
+    # `legacy` keeps the undocumented count nonzero so the blind-scan floor
+    # stays silent; its id IS the baseline entry, so only the dead hatch reds.
+    body = (
+        "def done(x: int) -> int:  # dry: skip -- was undocumented, now it is not\n"
+        '    """Documented now — the hatch above is dead."""\n'
+        "    return x\n\n\n"
+        "def legacy(x: int) -> int:\n"
+        "    return x\n"
+    )
+    tree = _tree(tmp_path, body)
+    baseline = tmp_path / "b.json"
+    baseline.write_text(
+        json.dumps(
+            {
+                "schema": 1,
+                "undocumented": [f"{_PKG}/svc.py::legacy"],
+                "meta": {"hatches_previous": 0},
+            }
+        ),
+        encoding="utf-8",
+    )
+    rc = main(["--check", "--root", str(tree), "--baseline", str(baseline)])
+    out = capsys.readouterr().out
+    assert rc == 1
+    assert "dead hatch" in out
+    assert "--prune" in out
+
+
 def test_snapshot_refuses_overwrite(tmp_path: Path) -> None:
     from tooling.dry.symbols.check_new_symbols import main
 

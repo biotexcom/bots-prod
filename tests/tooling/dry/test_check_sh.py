@@ -25,7 +25,7 @@ def test_check_sh_exists_executable_and_pinned() -> None:
 def test_check_sh_dry3_chain_wired() -> None:
     text = _SH.read_text()
     assert text.count("tooling.dry.symbols.build_symbols") == 2  # regen + --check
-    assert "check_new_symbols --prune" in text
+    assert "check_new_symbols --prune" not in text  # prune = explicit local command
     assert "check_new_symbols --shrink" in text
     assert "check_new_symbols --check" in text
     assert "tooling.dry.cards_freshness" in text
@@ -43,7 +43,9 @@ def test_symbols_ratchet_order_check_before_shrink() -> None:
     # --shrink re-stamps `hatches_previous` to the CURRENT count; if it ran before
     # --check, the hatch-growth delta would compare a number against itself and
     # print +0 forever (the dev-post-work owner-escalation trigger could never
-    # fire). Locked order: prune → check (vs the LAST green gate's stamp) → shrink.
+    # fire). Locked order: check (vs the LAST green gate's stamp) → shrink.
+    # --prune left the gate (dry-3-fix №10): a dead hatch reds --check with a
+    # remediation command; the gate never rewrites apps/ or libs/ source.
     lines = [ln for ln in _SH.read_text().splitlines() if "check_new_symbols" in ln]
     order = [
         flag
@@ -51,4 +53,4 @@ def test_symbols_ratchet_order_check_before_shrink() -> None:
         for flag in ("--prune", "--check", "--shrink")
         if flag in ln
     ]
-    assert order == ["--prune", "--check", "--shrink"]
+    assert order == ["--check", "--shrink"]

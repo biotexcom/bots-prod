@@ -59,7 +59,8 @@ scripts print one-line verdicts to stdout; `tests/tooling/dry/` locks behaviour.
    `# dry: skip -- <reason ≥20 chars, non-stub>` hatch on its def/class line.
    Legacy debt lives in the shrink-only baseline. Hatches are found via
    tokenize COMMENT tokens (a hatch-shaped string literal is data, not a
-   hatch); `--prune` deletes dead hatches; the suite drift-lock
+   hatch); a dead hatch reds `--check`; `--prune` (an explicit local command,
+   not a gate step) deletes dead hatches; the suite drift-lock
    `tests/tooling/dry/test_symbol_docstrings.py` is the second trigger.
 9. **Reuse probe** (`probe/reuse_probe.py` + `probe/sources/`) — the
    design-time search: 4 sources (live symbol walk · registry rows · raw code
@@ -144,9 +145,9 @@ CWD; globs for files inside `tooling/dry/ast-grep/` itself are projectDir-relati
 blacklist, greps the canary, runs rule-tests, self-tests the jscpd harness, diffs
 the radar against `baseline.json`, regenerates the registry, shrinks the SIZE
 ratchets, then runs the dry-3 chain — 7a symbols regen + `--check`, 7b docstring
-ratchet (`--prune` → `--shrink` → `--check`), 7c cards freshness (report-only),
-7d feature index regen, 7e probe KPI print — and stages the regenerated
-artifacts (lockfile behaviour). Exit 0 = green. jscpd's exact version is pinned
+ratchet (`--check` → `--shrink`; a dead hatch reds `--check`), 7c cards
+freshness (report-only), 7d feature index regen, 7e probe KPI print — and
+stages the regenerated artifacts (lockfile behaviour). Exit 0 = green. jscpd's exact version is pinned
 in ONE place: `JSCPD_VERSION` in `check.sh` (`probe/clusters.py` reads it at
 runtime).
 NEVER call bare `sg` — `/usr/bin/sg` is util-linux setgroups; always
@@ -167,6 +168,9 @@ NEVER call bare `sg` — `/usr/bin/sg` is util-linux setgroups; always
   (b) engine upgrade (or fingerprint-algorithm change — the `schema` field) →
   owner-reviewed one-commit rebaseline: DELETE the baseline file first, then
   `--snapshot` (snapshot refuses to overwrite an existing file).
+- **Dead hatches — explicit prune:** `--check` reporting a dead hatch → run
+  `uv run python -m tooling.dry.symbols.check_new_symbols --prune` locally and
+  commit the deletion — the gate never rewrites `apps/`/`libs/` source.
 - **Boy-scout burn-down:** touched a file → clear its snapshot findings / cheap
   noqas (that file only). Untouched corners keep their debt indefinitely — correct
   per Fowler. `git log` of the baselines is the burn-down chart for free.
