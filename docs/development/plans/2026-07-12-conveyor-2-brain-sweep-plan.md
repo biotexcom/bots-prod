@@ -244,6 +244,18 @@ T1 probe suite → T2 «до» snapshot → T3 uzbek-latin home+wiring → T4 di
 - [ ] 1. E1 drift-lock inventory: `grep -rn "ai/surfaces\|ai/common" tests/` — re-read EVERY hit (11 files inventoried at Plan) and confirm each test still pins LIVE text (no green-on-nothing: for each needle test, temporarily `grep` its needle in the brain file — present exactly once where order matters).
 - [ ] 2. E2 include check: for EVERY file in `ai/common/rules/` assert an include site exists — `grep -rn "common/rules/<name>" apps/ libs/` — expected: conductor/dialog-output/uzbek-latin in all 4 tuples; messaging in the 2 lab tuples; passport-authenticity + refusal-tone in MANAGER_ANALYSES; purchase-control = 0 sites (pre-existing, Clarify №2 — recorded in hand-off, NOT wired).
 - [ ] 3. E3 budget re-measure: `wc -l` all 17 brain files (16 + uzbek-latin) — every file ≤ 200; total vs the 994 baseline must go DOWN. Token weight re-measure happens with the «после» run (T13) — record BOTH tables in the hand-off.
+  **MEASURED AT EXECUTE — the «must go DOWN» half of this gate FAILS, and it is a DESIGN assumption that
+  proved false, not an execution slip.** Every file ≤ 200 ✅ (max 149, was 154). But the corpus went
+  **994 → 1051 lines (+5.7 %)** and the ASSEMBLED prompts grew: lab-operator 17 759 → 21 286 chars
+  (**+19.9 %**), potential-normalizer 42 370 → 46 022 (**+8.6 %**). Reason: §4.23-E3 assumed «duplicates are
+  pure savings», but §4.23-C mandates a one-phrase WHY on every calm imperative AND an explicit
+  applicability line on every rewritten rule — on Sonnet 5 those are the whole point of the sweep, and they
+  cost more words than the 12 duplicate families gave back (the lab surface is hit hardest: `dialog-output.md`
+  +24 lines is a large share of its small prompt). The two design clauses are in tension; only the owner can
+  resolve it. Recorded, NOT silently passed — see the hand-off's «⚠️ Owner — proposals» (the levers: trim
+  `3-examples.md` from 8 examples to the 3–5 that §4.22 principle 4 itself prescribes ≈ −35 lines, and/or
+  thin `6-pipeline-knowledge.md`; both are structural changes that need sign-off). The BEHAVIOURAL gate
+  (T13's belt) is unaffected and still binding.
 - [ ] 4. Full suite: `pytest tests/` (~full run; covers `tests/apps/lab/` which the canonical fast subset omits) → green. `/lint` on every touched `.py`.
 - [ ] 5. Commit any repoints found (same-commit rule was per task; this is the safety net that must find NOTHING).
 **DoD:** three E-guards evidenced in the hand-off (grep outputs + tables); full suite green.
