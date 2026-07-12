@@ -70,9 +70,10 @@ passes the foundation-§16 live acceptance on LAB against `others/acceptance/any
 
 ## 2. Decision (finalized 2026-07-12)
 
-**Implementation split (§4.23-A):** phase 1 = `conveyor-2-brain-sweep` (existing brains + common
-rules, own Plan → Execute → Post-work) → phase 2 = `conveyor-2-doctor` (everything else in this
-design; its Plan may propose further slicing to the owner).
+**Implementation split:** NINE phases per the §4.23-A map (sweep → capture → lab-enrich →
+core → verdict → plans-gates → messaging → triage-buttons → questions). One design, no
+per-phase design docs; each phase's Plan reads only its map slices and holds ≤16 tasks
+(exceeds → back to the owner for a re-slice, before Execute).
 
 **Architecture & placement** (details in §4.10/§4.13): `apps/doctor/` mirrors `apps/lab/`
 (features/board + dialog · services · repositories · adapters · providers); the brain at
@@ -95,9 +96,9 @@ Conceptual items agreed with the owner on 2026-07-09. Status: ✅ agreed → §4
 Numbers stay stable — they are how the owner and the doc refer to items.
 **DESIGN CLOSED 2026-07-12** — all 24 items ✅ (№24 folded 2026-07-11 with per-item owner
 approval; №21 last → §4.23). Grill = §5 · self-review = §6 · §1/§2 finalized. Implementation
-phases seeded in the backlog: 1) `conveyor-2-brain-sweep` (hand-off exists, NEXT: Plan) →
-2) `conveyor-2-doctor` (waits for the sweep's Post-work). This file survives until the LAST
-phase's Post-work.
+= the §4.23-A NINE-phase map (owner-approved 2026-07-12); the backlog holds all nine rows;
+only the CURRENT phase's hand-off exists (now: `conveyor-2-brain-sweep`, NEXT: Plan) — each
+Post-work seeds the next from the map. This file survives until the LAST phase's Post-work.
 **A fresh session continues via the CYCLE, not via this file:** open
 `docs/development/handoff/conveyor-2-brain-sweep.md`, follow its `NEXT:` (per
 `.claude/rules/process.md`). This design is the SPEC those phases read — not a to-do list;
@@ -1986,12 +1987,36 @@ same corpus, this wider one is the working number) and **12 duplicate families**
 sweep phase's Execute (per the §4.22 scope note), and every session that edits a brain invokes
 `dev-ai-brain` first.
 
-**A. Phasing (owner 2026-07-12).** The sweep is its OWN phase (Plan → Execute → Post-work) and
-runs FIRST of this design's implementation phases — BEFORE the doctor brain is written, because
-the doctor brain includes the shared rules as-is (§4.13): born on the cleaned base, it is never
-rewritten twice. Sweep scope: `ai/surfaces/lab-operator/` + `ai/surfaces/potential-normalizer/`
-+ `ai/common/rules/*`. The doctor brain itself (+ the §G weaving) stays in its own later phase.
-The design finish records this split in §3 / the backlog.
+**A. Phasing — the NINE-phase implementation map (owner 2026-07-12; supersedes the two-phase
+split first recorded at closure).** ONE design (this file) + nine phases, each a full
+Plan → Execute → Post-work cycle. NO per-phase design docs — §4.x is the single spec; a
+phase's Plan reads ONLY the slices named in its row. Operating rules:
+- **Task budget — hard hatch:** a phase's Plan holds ≤16 tasks. A Plan that exceeds 16 →
+  STOP before Execute, back to the owner for a re-slice. Mandatory, not advisory.
+- **Seeding chain:** each phase's Post-work seeds the NEXT phase's hand-off FROM THIS MAP
+  (standard cycle); at any moment only the current phase's hand-off exists.
+- **Dependencies point backward only.** Default order = the table. `capture` and `lab-enrich`
+  are mutually independent — their order may swap on the owner's word.
+- **Placement decisions baked into the map:** `read_case_file` + the `deliver_to_topic`
+  `file_no` extension land in ф7 (messaging), NOT with the brain in ф5 — the verdict phase
+  works from STATE deviations (§4.13: ~95% of evidence pointing); ф7 adds the tool plus one
+  ADDITIVE brain-rules line (eval-guarded per `dev-ai-brain`). §4.18-A group mechanics live in
+  ф5 — the doctor topic is multi-writer from day one, the brain cannot interrogate without
+  attribution/batching; §4.18-B3/B4 + §4.18-C stay in ф9. The sweep runs FIRST because the
+  doctor brain includes the shared rules as-is (§4.13) — born on the cleaned base, never
+  rewritten twice.
+
+| № | Phase | Goal (its acceptance story) | Design slices | Deps | Budget |
+|---|---|---|---|---|---|
+| ф1 | `conveyor-2-brain-sweep` | existing brains deduped + calm, eval-guarded | §4.22 (principles) · §4.23 B–F | — | ~12–14 |
+| ф2 | `conveyor-2-capture` | every brain conversation recorded from day one | §4.20 (brain_dialogs + the engine seam; `context.expected` stays empty until ф6) | ф1 | ~7–9 |
+| ф3 | `conveyor-2-lab-enrich` | lab stores УЗИ conclusions/findings; panels fixed | §4.6-6/7/8 · §4.11 `blood_type_verified` · the manager-card ⚠️ УЗИ line | ф1 | ~10–12 |
+| ф4 | `conveyor-2-core` | on «собрано» the girl REACHES the right doctor, fully delivered | §4.10 (all tables) · §4.5 · §4.16-C · §4.6-1..5/9/10 (incl. the 👑 replace) · §4.1-1..5 (+§4.15-5 close seatbelt) · §4.2 · §4.4-4 · §4.8-1 + the passport pin · §4.11 `sent_to_doctor` + the readers checklist · the blue 🥼 line | ф2, ф3 | ~15–16 |
+| ф5 | `conveyor-2-verdict` | the doctor pronounces; verdicts recorded with motivation + evidence | §4.13 brain (minus `read_case_file`) + §4.23-G · §4.18-A + B1/B2 · §4.7 · §4.16-B · §4.11 `doctor_verdict` (+§4.1-9 attributed prescriptions) · §4.3-A/B + the bare 🟢/🔴 line · the verdict pin | ф4 | ~15–16 |
+| ф6 | `conveyor-2-plans-gates` | the manager SEES verdicts/plans; gates arm; rounds loop | §4.3-C..H · §4.4-1/2/3 · §4.16-A/D · §4.12 (+§4.15-3/4) · §4.8-2..7 · §4.1-6..8 (switch + stop renders; the brain-side donor ask itself ships in ф5's verdict rules) · §4.11 gate mapping + legacy reads · §4.22-1 ОЖИДАЕТСЯ (composes from what exists; extends as later phases add inputs) | ф5 | ~15–17 — FIRST hatch candidate |
+| ф7 | `conveyor-2-messaging` | any party writes any party; unread = inbox items | §4.17-A (all 11) · §4.9 (incl. the lab per-item retrofit) · §4.11 `doctor_message` · §4.15-7 · `read_case_file` + `file_no` (§4.13 tools) | ф6 | ~14–16 |
+| ф8 | `conveyor-2-triage-buttons` | bare files triaged; girl-less conversations stored | §4.17-B/C · §4.19 | ф7 | ~11–13 |
+| ф9 | `conveyor-2-questions` | program questions + multi-party decisions + repeat entries | §4.14 · §4.18-B3/B4 + C · §4.15-6/8/9 | ф8 (the §4.18-C4 storage rides on the ф8 shelf) | ~13–15 |
 
 **B. Dedupe — one rule, one home (12 families; «→» = the decision):**
 1. **Uzbek Latin — 4 drifting copies** (lab `CLAUDE.md` §Language: fullest, transliteration of

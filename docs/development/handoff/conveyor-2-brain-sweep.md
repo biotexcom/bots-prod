@@ -102,10 +102,13 @@ tests/` · prompt-build include list for EVERY surface incl. the gitignored
 
 ## NEXT
 Plan — invoke `dev-plan` → `docs/development/plans/2026-07-12-conveyor-2-brain-sweep-plan.md`
-(date = the Plan session's date).
+(date = the Plan session's date). Plan budget: ≤16 tasks (§4.23-A hard hatch — exceed → back
+to the owner for a re-slice before Execute). At this phase's Post-work: seed
+`conveyor-2-capture` (ф2) from the §4.23-A map.
 
 ## OUT of scope
-- ANY doctor-conduit code (apps/doctor, tables, dispatch, messaging, dialog capture) — phase 2.
-- The doctor brain files + §4.23-G corpus weaving — phase 2 (born on the cleaned base).
+- ANY doctor-conduit code (apps/doctor, tables, dispatch, messaging, dialog capture) — later
+  phases ф2–ф9 per the design's §4.23-A NINE-phase map (owner-approved 2026-07-12).
+- The doctor brain files + §4.23-G corpus weaving — ф5 (born on the cleaned base).
 - `ai/mcp/document-reader/` · qa-assistant skills · ANY render/template of existing screens ·
   any output-format standardization (owner-rejected).
