@@ -1,5 +1,6 @@
 """tooling/dry/common helpers: repo root, tree walk, generated compare (№16)."""
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -54,6 +55,14 @@ def test_refuse_existing_snapshot_message(
     assert refuse_existing_snapshot(p, "symbols ratchet") is True
     out = capsys.readouterr().out
     assert "rebaseline is an owner-reviewed commit: delete the file first" in out
+
+
+def test_run_git_returns_stdout_or_none(tmp_path: Path) -> None:
+    from tooling.dry.common.git import run_git
+
+    assert run_git(tmp_path, "rev-parse", "HEAD") is None  # not a repo
+    subprocess.run(["git", "-C", str(tmp_path), "init", "-q"], check=True)
+    assert run_git(tmp_path, "rev-parse", "--is-inside-work-tree") == "true\n"
 
 
 def test_check_generated_ignores_volatile_line_only() -> None:

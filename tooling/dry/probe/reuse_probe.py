@@ -11,11 +11,11 @@ A 5th source (semantic search, dry-4) pours into ``_SOURCES``.
 """
 
 import argparse
-import subprocess
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from tooling.dry.common.git import run_git
 from tooling.dry.common.paths import REPO_ROOT
 from tooling.dry.probe import clusters, kpi
 from tooling.dry.probe.glossary import GlossaryRow, expand, parse_glossary
@@ -39,14 +39,9 @@ _SYMBOL_HALF = frozenset(
 _DEFAULT_GLOSSARY = REPO_ROOT / ".claude/skills/dry/SKILL.md"
 
 
-def _last_modified_unix(repo_root: Path, file: str) -> int:
-    proc = subprocess.run(
-        ["git", "-C", str(repo_root), "log", "-1", "--format=%at", "--", file],
-        capture_output=True,
-        text=True,
-    )
-    stamp = proc.stdout.strip()
-    return int(stamp) if proc.returncode == 0 and stamp.isdigit() else 0
+def _last_modified_unix(repo_root: Path, file: str) -> int | None:
+    stamp = (run_git(repo_root, "log", "-1", "--format=%at", "--", file) or "").strip()
+    return int(stamp) if stamp.isdigit() else None
 
 
 def rank(
@@ -54,6 +49,8 @@ def rank(
     consumers: dict[str, int],
     repo_root: Path,
     top: int,
+    *,
+    use_recency: bool = True,
 ) -> list[Candidate]:
     """C2 sort key: (-consumers, -last_modified_unix, key), recency for 3×top."""
 
@@ -61,8 +58,10 @@ def rank(
         return consumers.get(candidate.module or "", 0)
 
     by_consumers = sorted(cands, key=lambda c: (-consumer_count(c), c.key))
+    if not use_recency:  # git unavailable — caller printed the liveness line
+        return by_consumers[:top]
     recency = {
-        candidate: _last_modified_unix(repo_root, candidate.file)
+        candidate: _last_modified_unix(repo_root, candidate.file) or 0
         for candidate in by_consumers[: 3 * top]
     }
     ranked = sorted(
@@ -130,9 +129,12 @@ def main(argv: list[str] | None = None) -> int:
         key=lambda c: c.key,
     )
     consumers = registry_source.consumers_by_module(repo_root)
+    use_recency = run_git(repo_root, "rev-parse", "HEAD") is not None
+    if not use_recency:
+        print("liveness: git recency unavailable — ranking by consumers only")
     _print_half(
         "similar symbols",
-        rank(symbol_half, consumers, repo_root, args.top),
+        rank(symbol_half, consumers, repo_root, args.top, use_recency=use_recency),
         len(symbol_half),
     )
     _print_half("similar FEATURES", features_half[: args.top], len(features_half))

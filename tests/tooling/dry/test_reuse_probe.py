@@ -92,6 +92,15 @@ def test_truncation_line_is_honest(
     assert shown is not None and int(shown.group(1)) > 3
 
 
+def test_probe_prints_recency_unavailable_outside_a_repo(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rc = main(["mime", "--root", str(_tree(tmp_path)), "--no-radar"])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "liveness: git recency unavailable — ranking by consumers only" in out
+
+
 def test_rank_prefers_registry_consumers(tmp_path: Path) -> None:
     rich = Candidate(
         key="libs.a.fn",

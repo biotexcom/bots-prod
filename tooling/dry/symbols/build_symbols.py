@@ -11,12 +11,12 @@ Machine consumers never parse these shards — they call
 
 import argparse
 import re
-import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
 from tooling.dry.common.generated import comparable_lines
+from tooling.dry.common.git import run_git
 from tooling.dry.common.paths import REPO_ROOT
 from tooling.dry.symbols.engine import Symbol, SymbolKind, collect_symbols
 
@@ -31,13 +31,9 @@ _FIXED_SECTIONS: tuple[tuple[str, SymbolKind], ...] = (
 
 
 def _short_sha(repo_root: Path) -> str:
-    proc = subprocess.run(
-        ["git", "-C", str(repo_root), "rev-parse", "--short", "HEAD"],
-        capture_output=True,
-        text=True,
+    return (run_git(repo_root, "rev-parse", "--short", "HEAD") or "").strip() or (
+        "0000000"
     )
-    sha = proc.stdout.strip()
-    return sha if proc.returncode == 0 and sha else "0000000"
 
 
 def _display_signature(symbol: Symbol) -> str:
@@ -161,6 +157,11 @@ def _row_keys(text: str) -> set[tuple[str, str]]:
 
 def print_delta(repo_root: Path, out_dir: Path) -> None:
     """Fresh rows minus the git-HEAD shard rows; missing HEAD blob → all new."""
+    if run_git(repo_root, "rev-parse", "HEAD") is None:
+        # No repo / no HEAD: "every row is new" would be a plausible-looking
+        # lie — say the delta is unknown instead (№9).
+        print("delta unknown (git unavailable) — skipping")
+        return
     fresh = _render_all(repo_root)
     new: list[str] = []
     for package, text in sorted(fresh.items()):
@@ -174,13 +175,9 @@ def print_delta(repo_root: Path, out_dir: Path) -> None:
         )
         head_keys: set[tuple[str, str]] = set()
         if rel is not None:
-            proc = subprocess.run(
-                ["git", "-C", str(repo_root), "show", f"HEAD:{rel}"],
-                capture_output=True,
-                text=True,
-            )
-            if proc.returncode == 0:
-                head_keys = _row_keys(proc.stdout)
+            shown = run_git(repo_root, "show", f"HEAD:{rel}")
+            if shown is not None:
+                head_keys = _row_keys(shown)
         new += [
             f"{package}: `{sig}` · {file}"
             for sig, file in sorted(_row_keys(text) - head_keys)

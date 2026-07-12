@@ -10,13 +10,13 @@ always exit 0 (lockfile behaviour, staged by check.sh step 7d).
 """
 
 import argparse
-import subprocess
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from tooling.dry.common.generated import check_generated
+from tooling.dry.common.git import run_git
 from tooling.dry.common.paths import REPO_ROOT
 
 _HEADER = (
@@ -37,22 +37,16 @@ class SpecRow:
 
 
 def _spec_date(repo_root: Path, spec: Path) -> str:
-    proc = subprocess.run(
-        [
-            "git",
-            "-C",
-            str(repo_root),
-            "log",
-            "-1",
-            "--format=%as",
-            "--",
-            spec.relative_to(repo_root).as_posix(),
-        ],
-        capture_output=True,
-        text=True,
+    out = run_git(
+        repo_root,
+        "log",
+        "-1",
+        "--format=%as",
+        "--",
+        spec.relative_to(repo_root).as_posix(),
     )
-    date = proc.stdout.strip()
-    return date if proc.returncode == 0 and date else "—"
+    # git failure or untracked spec → "—", never the wall clock (C12)
+    return (out or "").strip() or "—"
 
 
 def _name_of(h1: str, spec: Path) -> str:
@@ -125,13 +119,9 @@ def render_index(rows: Sequence[SpecRow], sha: str) -> str:
 
 
 def _short_sha(repo_root: Path) -> str:
-    proc = subprocess.run(
-        ["git", "-C", str(repo_root), "rev-parse", "--short", "HEAD"],
-        capture_output=True,
-        text=True,
+    return (run_git(repo_root, "rev-parse", "--short", "HEAD") or "").strip() or (
+        "0000000"
     )
-    sha = proc.stdout.strip()
-    return sha if proc.returncode == 0 and sha else "0000000"
 
 
 def main(argv: list[str] | None = None) -> int:

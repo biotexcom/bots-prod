@@ -2,10 +2,13 @@
 
 from pathlib import Path
 
+import pytest
+
 from tests.tooling.dry.symbols_fixtures import make_tree
 from tooling.dry.common.generated import comparable_lines
 from tooling.dry.symbols.build_symbols import (
     check_shards,
+    print_delta,
     render_shard,
     write_shards,
 )
@@ -57,6 +60,18 @@ def test_check_red_on_missing_shard(tmp_path: Path) -> None:
     write_shards(tree, out)
     next(out.glob("*.md")).unlink()
     assert check_shards(tree, out) == 1
+
+
+def test_print_delta_honest_when_git_unavailable(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tree = make_tree(tmp_path)          # NOT a git repo
+    out = tree / "docs/system/dry-symbols"
+    write_shards(tree, out)
+    print_delta(tree, out)
+    text = capsys.readouterr().out
+    assert "delta unknown (git unavailable) — skipping" in text
+    assert "new symbols since last commit" not in text
 
 
 def test_committed_shards_match_code() -> None:

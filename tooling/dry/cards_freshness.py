@@ -8,11 +8,11 @@ the back wall informs restamping, never blocks (check.sh step 7c).
 """
 
 import argparse
-import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from tooling.dry.common.git import run_git
 from tooling.dry.common.paths import REPO_ROOT
 from tooling.dry.registry.cards import Card, parse_cards
 
@@ -29,22 +29,16 @@ class FreshnessReport:
 
 
 def _is_stale(repo_root: Path, card: Card) -> bool:
-    proc = subprocess.run(
-        [
-            "git",
-            "-C",
-            str(repo_root),
-            "log",
-            "--oneline",
-            f"{card.verified_sha}..HEAD",
-            "--",
-            *card.scope_paths,
-        ],
-        capture_output=True,
-        text=True,
+    out = run_git(
+        repo_root,
+        "log",
+        "--oneline",
+        f"{card.verified_sha}..HEAD",
+        "--",
+        *card.scope_paths,
     )
-    # unknown sha (rebased away / fixture) also needs a restamp → stale
-    return proc.returncode != 0 or bool(proc.stdout.strip())
+    # unknown sha (rebased away / fixture) or no repo also needs a restamp → stale
+    return out is None or bool(out.strip())
 
 
 def check_freshness(repo_root: Path, skill_dir: Path) -> FreshnessReport:

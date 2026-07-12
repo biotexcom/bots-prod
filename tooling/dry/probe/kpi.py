@@ -9,10 +9,12 @@ writes — a check must not mutate state (C8). The miss date comes from
 
 import argparse
 import json
-import subprocess
 import sys
 from pathlib import Path
 from typing import Literal, TypedDict
+
+from tooling.dry.common.git import run_git
+from tooling.dry.common.paths import REPO_ROOT
 
 _DEFAULT_KPI = Path(__file__).resolve().parent / "kpi.json"
 _OUTCOMES = ("hit", "miss")
@@ -67,13 +69,9 @@ def summary_line(path: Path) -> str:
     )
 
 
-def _head_commit_date() -> str:
-    proc = subprocess.run(
-        ["git", "log", "-1", "--format=%as", "HEAD"],
-        capture_output=True,
-        text=True,
-    )
-    return proc.stdout.strip() if proc.returncode == 0 else "unknown"
+def _head_commit_date(repo_root: Path = REPO_ROOT) -> str:
+    out = run_git(repo_root, "log", "-1", "--format=%as", "HEAD")
+    return out.strip() if out is not None else "unknown"
 
 
 def main(argv: list[str] | None = None) -> int:
