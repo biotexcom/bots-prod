@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from tooling.dry.common.generated import (
     check_generated,
     comparable_lines,
@@ -12,6 +14,10 @@ from tooling.dry.common.paths import (
     module_for_path,
     path_for_module,
     python_files,
+)
+from tooling.dry.common.ratchet import (
+    load_json_baseline,
+    refuse_existing_snapshot,
 )
 
 
@@ -30,6 +36,24 @@ def test_python_files_walks_and_excludes_pycache(tmp_path: Path) -> None:
 def test_module_path_roundtrip() -> None:
     assert module_for_path("apps/x/y.py") == "apps.x.y"
     assert path_for_module("apps.x.y") == "apps/x/y.py"
+
+
+def test_load_json_baseline_rejects_wrong_schema(tmp_path: Path) -> None:
+    p = tmp_path / "b.json"
+    p.write_text('{"schema": 99}', encoding="utf-8")
+    with pytest.raises(ValueError, match="schema"):
+        load_json_baseline(p, schema=1)
+
+
+def test_refuse_existing_snapshot_message(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    p = tmp_path / "b.json"
+    assert refuse_existing_snapshot(p, "symbols ratchet") is False
+    p.write_text("{}", encoding="utf-8")
+    assert refuse_existing_snapshot(p, "symbols ratchet") is True
+    out = capsys.readouterr().out
+    assert "rebaseline is an owner-reviewed commit: delete the file first" in out
 
 
 def test_check_generated_ignores_volatile_line_only() -> None:

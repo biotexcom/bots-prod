@@ -9,14 +9,20 @@ DOWN automatically; raising one is a hand edit, visible in the diff.
 """
 
 import argparse
-import json
 import re
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 from tooling.dry.common.paths import REPO_ROOT, python_files
+from tooling.dry.common.ratchet import (
+    add_ratchet_modes,
+    load_json_baseline,
+    refuse_existing_snapshot,
+    write_json_baseline,
+)
 
 RATCHET_CODES: frozenset[str] = frozenset({"C901", "PLR0912", "PLR0913", "PLR0915"})
 # pylint C0302 default; ruff has no file-length rule (ruff#970).
@@ -61,30 +67,28 @@ def overlong_files(root: Path) -> dict[str, int]:
 
 
 def load_baseline(path: Path) -> SizeBaseline:
-    data = json.loads(path.read_text())
-    if data.get("schema") != 1:
-        raise ValueError(f"unknown size-baseline schema: {data.get('schema')!r}")
+    data = load_json_baseline(path, schema=1)
     return SizeBaseline(
-        noqa=dict(data["noqa"]),
-        file_length_allowlist=frozenset(data["file_length_allowlist"]),
+        noqa=dict(cast("dict[str, int]", data["noqa"])),
+        file_length_allowlist=frozenset(
+            cast("list[str]", data["file_length_allowlist"])
+        ),
     )
 
 
 def _write(path: Path, noqa: dict[str, int], allowlist: frozenset[str]) -> None:
-    payload = {
-        "schema": 1,
-        "noqa": dict(sorted(noqa.items())),
-        "file_length_allowlist": sorted(allowlist),
-    }
-    path.write_text(json.dumps(payload, indent=2) + "\n")
+    write_json_baseline(
+        path,
+        {
+            "schema": 1,
+            "noqa": dict(sorted(noqa.items())),
+            "file_length_allowlist": sorted(allowlist),
+        },
+    )
 
 
 def _snapshot(root: Path, baseline_path: Path) -> int:
-    if baseline_path.exists():
-        print(
-            f"size ratchet: {baseline_path} exists — rebaseline is an "
-            "owner-reviewed commit: delete the file first"
-        )
+    if refuse_existing_snapshot(baseline_path, "size ratchet"):
         return 1
     _write(baseline_path, count_noqas(root), frozenset(overlong_files(root)))
     print(f"size ratchet: snapshot written to {baseline_path}")
@@ -133,10 +137,7 @@ def _check(root: Path, baseline_path: Path) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", type=Path, default=_DEFAULT_BASELINE)
-    mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--snapshot", action="store_true")
-    mode.add_argument("--shrink", action="store_true")
-    mode.add_argument("--check", action="store_true")
+    add_ratchet_modes(parser, "snapshot", "shrink", "check")
     args = parser.parse_args(argv)
     root = REPO_ROOT
     if args.snapshot:

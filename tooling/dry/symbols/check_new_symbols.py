@@ -21,8 +21,15 @@ import tokenize
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 from tooling.dry.common.paths import REPO_ROOT, python_files
+from tooling.dry.common.ratchet import (
+    add_ratchet_modes,
+    load_json_baseline,
+    refuse_existing_snapshot,
+    write_json_baseline,
+)
 from tooling.dry.symbols.engine import SymbolKind, collect_symbols, symbol_id
 
 _DOC_MANDATE_KINDS = frozenset(SymbolKind) - {SymbolKind.CONST}
@@ -45,10 +52,8 @@ class Hatch:
 
 def load_baseline(path: Path) -> frozenset[str]:
     """Baseline symbol ids; unknown schema raises, missing file propagates."""
-    data = json.loads(path.read_text())
-    if data.get("schema") != _SCHEMA:
-        raise ValueError(f"unknown symbols-baseline schema: {data.get('schema')!r}")
-    return frozenset(data["undocumented"])
+    data = load_json_baseline(path, schema=_SCHEMA)
+    return frozenset(cast("list[str]", data["undocumented"]))
 
 
 def _load_meta(path: Path) -> dict[str, int]:
@@ -60,12 +65,10 @@ def _load_meta(path: Path) -> dict[str, int]:
 def _write_baseline(
     path: Path, undocumented: Iterable[str], meta: dict[str, int]
 ) -> None:
-    payload = {
-        "schema": _SCHEMA,
-        "undocumented": sorted(undocumented),
-        "meta": meta,
-    }
-    path.write_text(json.dumps(payload, indent=2) + "\n")
+    write_json_baseline(
+        path,
+        {"schema": _SCHEMA, "undocumented": sorted(undocumented), "meta": meta},
+    )
 
 
 def _python_files(repo_root: Path) -> list[str]:
@@ -211,11 +214,7 @@ def prune_dead_hatches(repo_root: Path) -> list[str]:
 
 
 def _snapshot(repo_root: Path, baseline_path: Path) -> int:
-    if baseline_path.exists():
-        print(
-            f"symbols ratchet: {baseline_path} exists — rebaseline is an "
-            "owner-reviewed commit: delete the file first"
-        )
+    if refuse_existing_snapshot(baseline_path, "symbols ratchet"):
         return 1
     ids = sorted(row[3] for row in _undocumented_mandate(repo_root))
     _write_baseline(
@@ -288,11 +287,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=None)
     parser.add_argument("--baseline", type=Path, default=_DEFAULT_BASELINE)
-    mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--snapshot", action="store_true")
-    mode.add_argument("--shrink", action="store_true")
-    mode.add_argument("--check", action="store_true")
-    mode.add_argument("--prune", action="store_true")
+    add_ratchet_modes(parser, "snapshot", "shrink", "check", "prune")
     args = parser.parse_args(argv)
     repo_root: Path = args.root if args.root is not None else REPO_ROOT
     if args.snapshot:

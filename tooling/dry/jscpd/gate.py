@@ -20,9 +20,14 @@ import json
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TypedDict
+from typing import TypedDict, cast
 
 from tooling.dry.common.paths import REPO_ROOT
+from tooling.dry.common.ratchet import (
+    load_json_baseline,
+    refuse_existing_snapshot,
+    write_json_baseline,
+)
 
 _WHITESPACE = b" \t\r\n\x0b\x0c"
 _DEFAULT_BASELINE = REPO_ROOT / "tooling/dry/baseline.json"
@@ -143,16 +148,19 @@ def clone_classes(pairs: list[_Pair]) -> list[frozenset[CloneLocation]]:
 
 
 def _load_baseline(baseline_path: Path) -> dict[str, dict[str, str]] | None:
-    data = json.loads(baseline_path.read_text())
-    if data.get("schema") != _SCHEMA:
+    try:
+        data = load_json_baseline(baseline_path, schema=_SCHEMA)
+    except ValueError:  # unknown schema → RED rebaseline event at the caller
         return None
-    entries: dict[str, dict[str, str]] = data["entries"]
-    return entries
+    return cast("dict[str, dict[str, str]]", data["entries"])
 
 
 def _write_baseline(baseline_path: Path, entries: dict[str, dict[str, str]]) -> None:
-    payload = {"schema": _SCHEMA, "entries": dict(sorted(entries.items()))}
-    baseline_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
+    write_json_baseline(
+        baseline_path,
+        {"schema": _SCHEMA, "entries": dict(sorted(entries.items()))},
+        ensure_ascii=False,
+    )
 
 
 def _print_new(pairs: list[_Pair], fresh: set[str], repo_root: Path) -> None:
@@ -207,11 +215,7 @@ def apply_gate(pairs: list[_Pair], baseline_path: Path, repo_root: Path) -> int:
 
 
 def _snapshot(pairs: list[_Pair], baseline_path: Path, repo_root: Path) -> int:
-    if baseline_path.exists():
-        print(
-            f"jscpd gate: {baseline_path} exists — rebaseline is an "
-            "owner-reviewed commit: delete the file first"
-        )
+    if refuse_existing_snapshot(baseline_path, "jscpd gate"):
         return 1
     entries: dict[str, dict[str, str]] = {
         fingerprint(pair, repo_root): {} for pair in pairs
