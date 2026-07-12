@@ -65,3 +65,13 @@ container runs beside host uvicorn. The webhook is UNCHANGED (`DOMAIN` → Caddy
 - Worktrees with uncommitted changes survive session exit, and headless (`claude -p --worktree`)
   runs are never auto-cleaned: whenever `git worktree list` shows a stray entry, remove it —
   `git worktree remove <path>` (add `--force` if dirty), then `git worktree prune`.
+- **Cycle stages never run in parallel with each other** — the active stage (Design / Plan /
+  Execute / Post-work) owns the MAIN checkout on `master`. Worktrees are for AUXILIARY parallel
+  sessions only (research, experiments, ad-hoc fixes).
+- `settings.json` pins `worktree.baseRef = "head"` — worktrees branch from the local `master`
+  tip. The default (`origin/HEAD`) points at `main` = PROD, ~950+ commits behind: an unpinned
+  worktree session would silently work on month-old code (proven live 2026-07-12: a worktree
+  agent saw `6478d6c4` of 2026-06-19).
+- A worktree's `worktree-<name>` branch is a short-lived MECHANICAL exception to the no-branches
+  rule: when its work is accepted, merge it into `master` locally (fast-forward preferred) and
+  remove the worktree. Never push it.
