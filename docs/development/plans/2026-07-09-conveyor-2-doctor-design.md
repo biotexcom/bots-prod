@@ -2223,6 +2223,12 @@ Plan constraints). Language: English throughout with verbatim RU UI strings per 
 
 ## New components/concepts
 
+> ⚠️ **Catalog-staleness note (2026-07-12, owner-ordered re-check):** the probe below ran
+> BEFORE dry-3-fix closed — on a catalog blind to `@dataclass` methods (541/874 public methods
+> invisible). A dedicated session re-runs the SAME query on the matured catalog (1908 symbols)
+> and diffs against this report; design amendments only on the owner's «записывай». Each
+> phase's Plan additionally re-probes its own slices per `dev-plan` (standing rule).
+
 Reuse probe run 2026-07-12 — `uv run python -m tooling.dry.probe.reuse_probe "doctor case
 tables case snapshot, verdict kind button flow record_response, read_case_file stored file
 reader tool, deliver_to_topic file_no attachment, brain_dialogs dialog capture table,
