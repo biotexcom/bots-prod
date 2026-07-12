@@ -1098,11 +1098,16 @@ class SourceStatus:
     note: str
 
 class SourceModule(Protocol):
-    # Callable ATTRIBUTES (not methods) — the implementers are MODULES, and
-    # module-level functions have no self; this form typechecks under
-    # mypy --strict for module-as-protocol assignment.
-    find: Callable[[frozenset[str], Path], list[Candidate]]
-    health: Callable[[Path], SourceStatus]
+    # AMENDED at Execute (live mypy 2026-07-12): callable ATTRIBUTES do NOT
+    # typecheck — protocol attributes are mutable, hence INVARIANT, so mypy
+    # demands an exact positional-only Callable match and rejects named-param
+    # module functions. METHOD members are the form mypy's module-as-protocol
+    # support actually handles (self is dropped for module assignment; proven
+    # in a scratch probe, dict-literal context included). Plan pin superseded.
+    def find(
+        self, terms: frozenset[str], repo_root: Path
+    ) -> list[Candidate]: ...
+    def health(self, repo_root: Path) -> SourceStatus: ...
 
 # reuse_probe.py
 _SOURCES: Mapping[ProbeSource, SourceModule] = {
