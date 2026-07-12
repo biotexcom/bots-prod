@@ -4,11 +4,13 @@
 owner's explicit command. This file is self-contained: a fresh session with ZERO context must be
 able to run the whole research from here alone.
 **What this is:** the second half of a two-session research effort. Session 1 (DONE 2026-07-10)
-verified the dry-3 proposal; its report is `docs/development/plans/2026-07-10-dry-3-research-session1.md`
+verified the dry-3 proposal; its report was `docs/development/plans/2026-07-10-dry-3-research-session1.md`
+— DELETED at dry-3-fix Post-work (2026-07-12); recover any deleted doc named in this brief via
+`git log --diff-filter=D --oneline -- <path>` then `git show <sha>^:<path>`
 (raw findings with URLs: `others/research/dry3-session1-raw.md`, gitignored). Session 2 = THIS brief.
 **Output of session 2:** a cited research report that becomes the SEED for a future **dry-4**
-phase (write the seed doc AFTER the research, like `2026-07-09-dry-3-design.md` was written for
-dry-3), plus reference pages for the `dry` skill. Backlog row: «dry-4-research (сессия 2)» in
+phase (write the seed doc AFTER the research, like `2026-07-09-dry-3-design.md` — deleted, see
+§header recovery note — was written for dry-3), plus reference pages for the `dry` skill. Backlog row: «dry-4-research (сессия 2)» in
 `docs/development/backlog.md` §infra.
 
 ## 1. Context a fresh session needs (read this, then the pointed files)
@@ -201,15 +203,16 @@ things from shared parts" DIFFERENTLY)
 4. **Unknown-unknowns section** (off-list + ADJ harvest) + unreliable-source list.
 
 Then: write the **dry-4 seed doc** (`docs/development/plans/<date>-dry-4-design.md`, structured
-like `2026-07-09-dry-3-design.md`: 30-second RU summary, problem, the loop, what exists, open
+like the deleted `2026-07-09-dry-3-design.md` (recover per §header note): 30-second RU summary, problem, the loop, what exists, open
 forks for the owner, success criteria, non-goals) FROM the report — then STOP: owner discussion
 comes before any Design phase.
 
 ## 5. Hard rules for the executing session
 
-- Read FIRST: this brief in full → `docs/development/plans/2026-07-10-dry-3-research-session1.md`
-  (especially §5 off-list gold and §3 critic gaps) → `docs/development/plans/2026-07-09-dry-3-design.md`
-  (the sibling seed's shape) → `.claude/rules/process.md` (session protocol).
+- Read FIRST: this brief in full → the session-1 report `2026-07-10-dry-3-research-session1.md`
+  (especially §5 off-list gold and §3 critic gaps) → the dry-3 seed `2026-07-09-dry-3-design.md`
+  (the sibling seed's shape) — BOTH deleted at dry-3-fix Post-work, recover per the §header
+  note — → `.claude/rules/process.md` (session protocol).
 - This is RESEARCH, not a dev-cycle stage: no Design, no code, no rule/skill edits (the `dry`
   skill exception does NOT cover adding the map page before the owner approves the report).
 - Do not redo session-1 clusters (§1.4) — cite them.
@@ -227,10 +230,12 @@ comes before any Design phase.
   match `handlers.md` §6 + `dependency-injection.md` §6; the dry-1/2/3 ladder matches the
   session-1 report header and `.claude/skills/dry/`. External claims in §2 are RESEARCH TARGETS
   (to be verified by the session-2 agents with URLs), not asserted facts.
-- **CROSS-REFS** — backlog row dry-4-research (backlog.md:46) ↔ this brief ↔ session-1 report ↔
-  seed `2026-07-09-dry-3-design.md`: all links mutually consistent (grep-verified 2026-07-10);
+- **CROSS-REFS** — backlog row dry-4-research (§infra) ↔ this brief ↔ session-1 report ↔
+  seed `2026-07-09-dry-3-design.md` (both now git-history-only, see §header note): all links
+  mutually consistent (grep-verified 2026-07-10);
   §1.4's no-redo list mirrors the session-1 report's actual clusters C1/C2/C3.
-- **PATH-PIN** — every referenced path exists (`ls` 2026-07-10): session-1 report · seed · raw
+- **PATH-PIN** — every referenced path exists (`ls` 2026-07-10; session-1 report + seed since
+  deleted at dry-3-fix Post-work 2026-07-12 — git-history-only, see §header note): raw
   `others/research/dry3-session1-raw.md` · `tooling/dry/check.sh` ·
   `tooling/dry/registry/build_registry.py` · `.claude/skills/dry/SKILL.md` ·
   `docs/system/dry-registry.md` · `libs/llm/engine/claude_process_manager.py` · `libs/flows/`.
