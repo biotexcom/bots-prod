@@ -54,3 +54,14 @@ container runs beside host uvicorn. The webhook is UNCHANGED (`DOMAIN` → Caddy
 - Telegram: `https://{DOMAIN}/webhook/telegram`
 - Unitalk: `https://{DOMAIN}/webhook/unitalk` (dev = the `CALL_END_TEST` Unitalk webhook)
 - Mini App: `https://{DOMAIN}/webapp`
+## Parallel sessions — one worktree each (MANDATORY, retro P1 2026-07-12)
+- Two Claude sessions must NEVER share one working directory: a shared checkout has ONE git
+  index, so one session's commit sweeps the other's staged files, and its dirty plan docs
+  cross-trigger the plan gate (5 incidents in the 2026-07-11 retro window).
+- A second parallel session runs via `claude --worktree <name>` — own directory AND own index
+  under `.claude/worktrees/` (gitignored); commits/history stay shared, so nothing else changes.
+- `.worktreeinclude` (repo root) auto-copies `.env.test` into every new worktree — gitignored
+  files are not checked out otherwise, and without it the first test run fails on missing env.
+- Worktrees with uncommitted changes survive session exit, and headless (`claude -p --worktree`)
+  runs are never auto-cleaned: whenever `git worktree list` shows a stray entry, remove it —
+  `git worktree remove <path>` (add `--force` if dirty), then `git worktree prune`.

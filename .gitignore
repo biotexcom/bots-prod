@@ -35,3 +35,6 @@ others/
 
 .claude/scheduled_tasks.lock
 .idea/
+
+# parallel-session worktrees (claude --worktree) live inside the repo — never tracked
+.claude/worktrees/
