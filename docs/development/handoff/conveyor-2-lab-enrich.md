@@ -14,7 +14,7 @@ stage (refine the parent slice into a phase spec, as ф2 did with §4.20).
 ## Checklist
 - [x] Design · commit `33726c07`
 - [x] Plan · commit `34e8c597`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commits `89a7247f`→`8c1b93e3` (T1–T14) + gate-fix `33377f05`
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -30,12 +30,14 @@ INDEPENDENT of ф2 (both depend only on ф1, which is DONE); the owner may still
 - Each Plan ≤16 tasks (exceed → owner re-slices) — a hard conveyor-2 constraint.
 
 ## SCOPE of next step
-**Execute** (`dev-execute`) — implement `2026-07-13-conveyor-2-lab-enrich-plan.md` task-by-task
-(T1→T14) with TDD: write the failing test IN FULL → run → FAIL → minimal impl → run → PASS →
-`/lint` the touched files → commit each green task. The plan's §"Task graph" gives the order;
-T7/T10/T11/T12 are `[P]` (independent). Full-suite `pytest tests/` is the done-gate before the
-Execute hand-off. Do NOT re-plan — the design is frozen; if the plan is wrong mid-Execute, note it
-and fix minimally, don't redesign.
+**Post-work** (`dev-post-work`) — the strict sequential quality gate that finishes the phase. Run
+its chain over the Execute diff (the phase's commit range `89a7247f..HEAD`, NOT `main..HEAD` —
+`main` = prod, ~1000 commits behind): `/lint` → `/test-quality` → `/audit` (+ its sub-audits) →
+the `pr-review-toolkit:review-pr` reviewer fan-out (worktree-isolated; REMOVE every reviewer
+worktree before the step-7 verify — a leftover copy reds every `rglob` drift-lock, retro P-note
+2026-07-13). Fix every finding. Then delete this hand-off + the plan + the backlog row and SEED
+the next phase (ф4 conveyor-2-core) from the parent design's §4.23-A map row ф4. The parent design
+`2026-07-09-conveyor-2-doctor-design.md` SURVIVES (it lives until ф9's Post-work) — never delete it.
 
 ## Carry-in from ф2 Post-work — the Design MUST fold these in (owner decision 2026-07-13)
 Four capture (ф2) residuals from the ф2 Post-work reviewer fan-out (full context in the close
@@ -77,6 +79,8 @@ Design each into the plan (or explicitly reject with a reason):
    Relevant because ф3 may add/adjust lab write tools.
 
 ## READ-FIRST
+0. `docs/development/ledger.md` (Execute stage — the step-by-step record) + the plan's «Execute
+   micro-divergence» / «Execute divergence (carry-in 2)» notes — what changed vs the frozen plan.
 1. Parent design `2026-07-09-conveyor-2-doctor-design.md` — §4.23-A (the nine-phase map, row ф3),
    §4.6-6/7/8 (УЗИ slot fields + panel fixes), §4.11 (`blood_type_verified`, blood hook).
 2. The ф1 lab intake / slotting code the enrichment builds on: `apps/lab/services/slotting.py`
@@ -123,23 +127,49 @@ Design each into the plan (or explicitly reject with a reason):
 - **NO migration** — all changes additive JSONB / existing columns. `tests/libs/test_migrate_fresh_db.py:77`
   (`applied == 37`) MUST stay 37; a task adding a `db/migrations/**` file is WRONG.
 
+## GOTCHAS discovered in Execute (Post-work MUST read)
+- **Full-suite gate ≠ per-module runs.** The scoped `pytest <path>` per task was green, but the
+  FIRST full `pytest tests/` red 6 cross-task failures (noqa-count ratchet, `close_for` signature
+  in `test_brain_dialog`, a missing symbol docstring, stale dry symbol shards, manager-skill
+  Cyrillic). All fixed in `33377f05`. Lesson for any future edit here: run FULL `pytest tests/`,
+  not a subdir.
+- **The noqa-count ratchet is a hard gate.** `test_noqa_counts_do_not_grow` (baseline C901=52,
+  PLR0912=10, PLR0915=37) forbids ADDING any `# noqa`. Two spots forced a refactor instead of a
+  suppression: `apply_slotting` extracted `_fill_decisions(...)` (branches ≤12); `main.py`'s drain
+  is a BARE exception-safe `await drain_pending_streams()` (complexity-neutral, no wrapper). See
+  the plan's «Execute divergence (carry-in 2)» note.
+- **`main.py::lifespan` carries PRE-EXISTING C901+PLR0912+PLR0915** (latent on HEAD — no test
+  enforces ruff on it; `/lint` is git-diff-scoped). ф3's change is complexity-NEUTRAL, so
+  `ruff check main.py` shows the SAME 3 errors as HEAD — NOT a ф3 regression. Do NOT "fix" them
+  with a noqa (breaks the ratchet). Flagged to owner in process-observations.
+- **Regenerate dry shards after ANY public-symbol change:** `uv run python -m
+  tooling.dry.symbols.build_symbols` then commit `docs/system/dry-symbols/*` (the embedded sha
+  bumps all six shards; `check_shards` compares symbol content, not the sha).
+
 ## NOT DONE / residual (mandatory)
-- Plan DONE (14-task TDD plan written, self-verify gate PASS — see the plan's `## Self-verify
-  (gate — Plan)` block; ground-truth + RED-fixtures proven by `uv run python` probes this
-  session). Execute / Post-work NOT started — NO code written yet, NO tests run beyond the
-  Plan-time probes.
-- ф3 is NOT DEPLOYED (the whole conveyor-2 waits for the owner's big-bang; cherry-pick to prod is
+- **Execute DONE, verified:** `pytest tests/` → `6380 passed, 1 xfailed` (25.15s, `-n auto`), the
+  fresh full-suite done-gate. `/lint` clean on every touched Python file EXCEPT `main.py` (3
+  PRE-EXISTING latent complexity violations, unchanged from HEAD — see GOTCHAS). All 14 tasks +
+  the gate-fix committed (`89a7247f`→`8c1b93e3`, `33377f05`).
+- **Post-work NOT started** — the reviewer fan-out / `/audit` / `/test-quality` chain is the
+  remaining gate. The T12 drift-lock was mutation-verified this session but the broader
+  mutation/property pass (`/test-quality`) is Post-work's.
+- **ф3 is NOT DEPLOYED** (whole conveyor-2 waits for the owner's big-bang; cherry-pick to prod is
   blocked by the apps-move, per the Обзвон-1 deploy-blocker note). ф3 inherits this.
-- The 4 ф2-capture carry-ins are PLANNED (T11 = carry-ins 1+3; T12 = carry-ins 2+4). Still need
-  CODING in Execute.
-- Plan §-refs the executor must follow, NOT open questions: slot-id constants + drift-lock (T1 /
-  design §5.1); Variant A close-key reconciliation across the 7 sites (T11 / design §4.8, §5.4);
-  the SURROGATE_DONOR pelvic swap (T1 / clarify-log C2). All resolved in the plan.
-- process-observations: 0 lines appended this session (no rule/skill defect surfaced during Plan).
+- **Two plan micro-divergences** (both NOTED in the plan, both green): T6 folds the minimal
+  `record(blood_type=…)` param in (T8 adds the fire logic); carry-in 2's noqa resolution → bare
+  drain + `_fill_decisions` extraction (ratchet). No design change.
+- **Pre-existing lab-intake MANAGER-SKILL freshness drift** found but NOT fixed (out of ф3 scope):
+  §4/§5 say «week / 2 months», code is a 14-day threshold; `⛔ Старше 2 месяцев / 2 oydan eski` is
+  stale (code = `2 недель / 2 haftadan eski`); `ACCEPTED_STALE` shown as live but is legacy-read
+  only. Its own follow-up doc-sync — flagged to owner.
+- **process-observations: 2 lines appended this session** — (1) main.py latent-complexity gate
+  tension vs the noqa ratchet; (2) the pre-existing lab-intake skill freshness drift + the
+  rule-7 audit only firing when a phase touches the skill.
 
 ## NEXT
-Execute — invoke `dev-execute` → implement the plan T1→T14 (TDD, commit each green task);
-done-gate `pytest tests/` before the Execute hand-off.
+Post-work — invoke `dev-post-work` → run the quality-gate chain over `89a7247f..HEAD`, fix every
+finding, then delete this hand-off + plan + backlog row and seed ф4 conveyor-2-core.
 
 ## OUT of scope
 - ф4+ scope (core tables/groups/dispatch, verdict, plans-gates, messaging, triage, questions).
