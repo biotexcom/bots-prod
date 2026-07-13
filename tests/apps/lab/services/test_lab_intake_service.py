@@ -1198,3 +1198,33 @@ async def test_intake_file_captures_with_send_contact_id(
     )
     assert svc._capture.capture.await_count == 1
     assert svc._capture.capture.call_args.kwargs["contact_id"] == girl.id
+
+async def test_record_stores_latin_only_seen_description(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # §4.23-H item 8: the operator brain leaks a Cyrillic char into its Uzbek
+    # line ≈1/3 of runs (measured live) and prompt wording cannot stop it —
+    # record() is the ONE seam every verdict passes through, so the guard
+    # lives here (same CODE-overwrite pattern as lab_source/duplicate_of).
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    item = (await repo.read_snapshot(sid)).slots[0].panel_item
+    await svc.record(
+        send_id=sid,
+        inp=SlottingInput(
+            file_id="f-cyr",
+            name_match=True,
+            is_form=True,
+            in_panel=True,
+            form_date=None,
+            decisions=[
+                SlotDecision(panel_item=item, analysis_name="UQT", parameters=[])
+            ],
+            seen_description="UQT (ОАК) + ESR bланki — barcha ko'rsatkichlar me'yorda",
+        ),
+        operator_id=9,
+    )
+    trail = (await repo.read_snapshot(sid)).trail[-1]
+    assert (
+        trail.seen_description
+        == "UQT (OAK) + ESR blanki — barcha ko'rsatkichlar me'yorda"
+    )

@@ -46,6 +46,7 @@ Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_c
 | `vision_montage_started` | INFO | (conduit-1a) `tid` — ffmpeg montage begins in the Claude fallback reader (`libs/vision/claude_reader.py`; moved out of intake — Gemini now reads video gs:// natively) |
 | `vision_montage_completed` | INFO | (conduit-1a) `montage_bytes` (NEVER raw frames/bytes), `tid` |
 | `lab_analysis_recorded` | INFO | `send_id`, `verdict`, `filled`, `total` |
+| `uzbek_latin_guard_fired` | INFO | (ф1а §4.23-H item 8) `send_id`, `file_id`, `original`, `latinized` — the operator's Uzbek line carried a Cyrillic character (measured ≈1/3 of runs; prompt wording cannot stop it); `record()` transliterated it deterministically before the trail write, so zero Cyrillic is ever stored or rendered |
 | `lab_duplicate_foreign_detected` | INFO | (fix-2b §4.3) `send_id`, `contact_id`, `duplicate_of_contact_id`, `file_id` — the anti-fraud guard found this file's bytes already SLOTTED for ANOTHER girl → verdict `rejected_duplicate_foreign` |
 | `lab_duplicate_guard_skipped` | WARNING | (fix-2b §4.3) `reason` (`no_contact` — pre-1c send · `no_files_row` — capture bug signal), `file_id` — a missing prerequisite skips the guard LOUDLY; intake is never blocked, no error-topic page (business signal, owner F4) |
 | `lab_collected` | INFO | `send_id` — the AI «collected» approval landed (writes the `collected` lab_event) |

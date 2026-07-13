@@ -159,6 +159,15 @@ DIFFERENT girl (authority = `lab_events`, NEVER `files.contact_id` — fork 2). 
 `lab_duplicate_foreign_detected` INFO; a missing prerequisite (pre-1c send with
 `contact_id=None`, or no files row = capture-bug signal) → `lab_duplicate_guard_
 skipped` WARNING and intake proceeds (never blocked, no error-topic page — F4).
+Next the **Uzbek Latin-script guard** (ф1а §4.23-H item 8, `apps/lab/services/
+uzbek_latin.py::latinize_uzbek`): the operator brain slips a Cyrillic character
+into its Uzbek `seen_description` ≈1/3 of runs (measured live; prompt wording
+cannot stop it), so `record()` deterministically transliterates the line before
+the write — `dataclasses.replace(inp, seen_description=…)` + `uzbek_latin_guard_
+fired` INFO with `original`/`latinized`. Character-level and total (an unmapped
+Cyrillic codepoint is dropped): zero Cyrillic is ever stored in the trail or
+rendered on the board/reply. Pinned by `tests/apps/lab/services/test_uzbek_
+latin.py` + `test_record_stores_latin_only_seen_description`.
 Then `LabRepository.apply_to_snapshot` (ONE txn: `SELECT … FOR UPDATE` → read the
 CURRENT snapshot under that lock → `apply_slotting` (guard is the FIRST gate →
 `REJECTED_DUPLICATE_FOREIGN`, else `file_kind` forwarded into the УЗИ gate, §9b) →

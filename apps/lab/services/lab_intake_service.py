@@ -43,6 +43,7 @@ from apps.lab.models.enums import FileVerdict, LabEventType
 from apps.lab.models.snapshot import deviations as snapshot_deviations
 from apps.lab.services.intake_queue_poller import RETRY_TRANSIENT_S, retry_seconds
 from apps.lab.services.slotting import SlottingInput, apply_slotting, is_complete
+from apps.lab.services.uzbek_latin import contains_cyrillic, latinize_uzbek
 from libs.core.timezone import business_today, now_tashkent
 from libs.lab_link import CandidateLabSink
 from libs.llm.mcp.registry import ToolContext, ToolLadderStage
@@ -172,6 +173,20 @@ class LabIntakeService:
         # only writer of this field.
         foreign = await self._foreign_duplicate(send, inp.file_id)
         inp = dataclasses.replace(inp, duplicate_of=foreign)
+
+        # §4.23-H item 8: the brain slips a Cyrillic character into its Uzbek
+        # line ≈1/3 of runs and no prompt wording stops it — the Latin-script
+        # guarantee is CODE's. Every stored/rendered line passes through here.
+        if contains_cyrillic(inp.seen_description):
+            clean = latinize_uzbek(inp.seen_description)
+            logger.info(
+                "uzbek_latin_guard_fired",
+                send_id=send_id,
+                file_id=inp.file_id,
+                original=inp.seen_description,
+                latinized=clean,
+            )
+            inp = dataclasses.replace(inp, seen_description=clean)
 
         def mutate(snapshot: LabSnapshot) -> tuple[LabSnapshot, list[LabEventRow]]:
             new_snap, verdict = apply_slotting(
