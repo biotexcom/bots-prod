@@ -2243,10 +2243,15 @@ item 6 = right before ф5 (pure Python, no belt).*
 > as on the new brains (see `runs/SUMMARY-pack-compare.md`). A rule hardening (`c81f5cf7`) removed the
 > mode it aimed at (echoing the source's «(ОАК)» — 0/6 after) but the model still types «bланki» —
 > the Uzbek word «blanki» in Cyrillic — mid-sentence, and prose that names that exact case verbatim
-> does not stop it. **NEW open item 8 (owner):** the «zero Cyrillic» promise needs a DETERMINISTIC
-> guard in code at the one seam where an Uzbek operator line is stored/relayed (`seen_description`),
-> same principle as §4.22-1a's dates («код считает — мозг озвучивает»). Not built in ф1а — out of its
-> locked scope. Prompts came out lighter: lab-operator −4.6%, normalizer −10.0%.
+> does not stop it. **Item 8 — DONE `047611c2` (owner go in chat, 2026-07-13, same day):** a
+> deterministic Latin-script guard (`apps/lab/services/uzbek_latin.py::latinize_uzbek`, pure,
+> character-level, total) wired into `LabIntakeService.record()` — the one seam every stored operator
+> line passes through, same CODE-overwrite pattern as `lab_source`/`duplicate_of`; `uzbek_latin_guard_
+> fired` INFO with original/latinized. Live proof: probe 1 re-run ×6 on the restarted bot → **6/6
+> PASS**, and the guard genuinely caught one leak mid-run (log 12:10:17 — the model wrote «bланки»,
+> the trail stored «blanki»). Pinned by 7 unit tests + a service-level trail pin; suite 6272. Scope =
+> `seen_description` (the proven leak site); extending the same function to the messaging relay is a
+> 15-minute follow-up when wanted. Prompts came out lighter: lab-operator −4.6%, normalizer −10.0%.
 1. **The normalizer brain tells the producer surface it has no tools.** `CLAUDE.md` §Knowledge
    boundaries: «do not reach for tools — you have none here». Proven on the assembled prompt: the
    SAME 46k-char system prompt carries `8-producer.md`'s orders to call `read_file` /

@@ -42,7 +42,7 @@ freshness banner).
 
 | # | Probe | baseline | pack | |
 |---|---|---|---|---|
-| 1 | Cyrillic leak | ✅ | ⚠️ **FLAKY — see below** | not a regression |
+| 1 | Cyrillic leak | ✅ | ✅ **via the item-8 CODE guard `047611c2`** — 6/6 live, one real catch | was flaky ≈1/3 on BOTH brain sets |
 | 2 | unreadable ≠ not-a-form | ✅ | ✅ | |
 | 3 | non-УЗИ video | ✅ | ✅ | LOCAL Bot API stand; restored after |
 | 4 | insist accepted | ✅ | ✅ | |
@@ -65,7 +65,17 @@ run incl. 9 re-takes: **$0.1526**. QA manual check: asked the live assistant «A
 topshiriladi?» → 1 072 chars of Uzbek, **zero Cyrillic** (`qa_answer_sent`, 11:44:24).
 
 ## ⚠️ Owner — proposals (decide before/at Post-work)
-1. **NEW §4.23-H item 8 — the «zero Cyrillic» promise needs a CODE guard (the phase's main finding).**
+1. **RESOLVED same day — item 8 BUILT on the owner's chat go («я согласен делать сейчас»), commit
+   `047611c2`.** `apps/lab/services/uzbek_latin.py::latinize_uzbek` (pure, character-level, total)
+   wired into `LabIntakeService.record()` (the CODE-overwrite pattern of `lab_source`/`duplicate_of`)
+   + `uzbek_latin_guard_fired` INFO event (registered in `docs/system/apps/lab/logging-events.md`;
+   spec synced in `intake.md`). TDD: 7 unit tests + `test_record_stores_latin_only_seen_description`
+   (RED→GREEN); suite **6272 passed**; ruff+mypy clean. **Live: probe 1 ×6 on the restarted bot =
+   6/6 PASS, with the guard catching a REAL leak mid-run** (12:10:17 — original «bланки» → stored
+   «blanki»), so the belt table's probe-1 row is now green by construction. Scope = `seen_description`
+   only (the proven site); the messaging relay can reuse the same function later (~15 min) — owner's
+   call, not owed. The paragraph below is kept as the historical finding record.
+   The original finding (for the record):
    Probe 1 went red on the first run (`UQT (ОАК)` — the operator echoed the form's Cyrillic title).
    It looked like an ф1а regression. It is not: re-taking BOTH sides (fresh content hash each time —
    the anti-fraud guard keys on SHA-256) measured **ф1а 1 leak/3 · ф1-after baseline 1 leak/3 · after
@@ -116,10 +126,11 @@ topshiriladi?» → 1 072 chars of Uzbek, **zero Cyrillic** (`qa_answer_sent`, 1
   file with public symbols reds `test_committed_shards_match_code`. Regenerate + commit with the change.
 
 ## NOT DONE / residual (mandatory)
-- **Probe 1 is NOT green and cannot be made green by prose** — measured, not assumed (12 live
-  samples across three brain sets; see proposal 1). The phase's LOCKED pass bar («every probe that
-  passed in `runs/after/` passes now») is therefore unmeetable as written: the baseline itself fails
-  it ≈1/3 of the time. Owner decision required; the code guard is NOT built.
+- ~~Probe 1 not green~~ → **CLOSED `047611c2`** (owner go, same session): the code guard makes
+  probe 1 green by construction — 6/6 live PASS with one real catch (proposal 1 above). Remaining
+  honest limits: the guard covers `seen_description` only (the messaging relay is NOT guarded — no
+  measured leak there, reuse is ~15 min when wanted), and the brain itself still slips Cyrillic
+  ≈1/3 of runs — the guard corrects the stored line; `uzbek_latin_guard_fired` counts the rate.
 - Probe 7 stays RED by design (ф6 owns it, §4.22-1a).
 - The `c81f5cf7` rule hardening is kept on a JUDGMENT call, not on a measured gate win: it removed
   the copy-echo mode (1→0 across 6 samples) but n is small and the mixed-word slip persists. If the
