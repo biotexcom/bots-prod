@@ -97,10 +97,12 @@ Numbers stay stable — they are how the owner and the doc refer to items.
 **DESIGN CLOSED 2026-07-12** — all 24 items ✅ (№24 folded 2026-07-11 with per-item owner
 approval; №21 last → §4.23). Grill = §5 · self-review = §6 · §1/§2 finalized. Implementation
 = the §4.23-A NINE-phase map (owner-approved 2026-07-12); the backlog holds all nine rows;
-only the CURRENT phase's hand-off exists (now: `conveyor-2-brain-sweep`, NEXT: Plan) — each
-Post-work seeds the next from the map. This file survives until the LAST phase's Post-work.
+only the CURRENT phase's hand-off exists (now: `conveyor-2-capture` = ф2, NEXT: Design — ф1
+`conveyor-2-brain-sweep` CLOSED at its Post-work 2026-07-13, its plan + hand-off deleted, `git log`
+is the archive) — each Post-work seeds the next from the map. This file survives until the LAST
+phase's Post-work.
 **A fresh session continues via the CYCLE, not via this file:** open
-`docs/development/handoff/conveyor-2-brain-sweep.md`, follow its `NEXT:` (per
+`docs/development/handoff/conveyor-2-capture.md`, follow its `NEXT:` (per
 `.claude/rules/process.md`). This design is the SPEC those phases read — not a to-do list;
 nothing in §4.x is executed from here directly.
 Pending owner from §4.17 research: the digest board idea + response-deadline forms (neither adopted nor
@@ -2115,6 +2117,12 @@ phase's Plan reads ONLY the slices named in its row. Operating rules:
 12. **«System words never in speech»** → home `dialog-output.md` §Voice; the duplicates in
     `purchase-control.md` / `1-formatting.md` §8 are covered by items 7–8.
 
+> **Numbering note (ф1 Post-work 2026-07-13).** Items 7/8/12 above say `1-formatting.md` **§8**.
+> That was its number when the decisions were taken; the sweep then deleted the old §7 (Uzbek
+> output → `uzbek-latin.md`), so the ▸-format section shipped as **§7 «Manager card ▸ — one
+> unified format»**. The decisions stand as written — only the number moved. Cite it by TITLE
+> (which is what the brains now do, and what survives the next renumbering).
+
 **C. Tone & structure rewrite:**
 - Calm imperatives with a one-phrase WHY replace the caps («ответ читает не-медик, поэтому…»);
   CAPS remain only in block names (STATE / HISTORY / INPUT / ROLE / PLACE). Worst density
@@ -2206,6 +2214,48 @@ run dir there).
    (720276) write Ukrainian — the brain understands it and replies in Russian as usual; it
    never asks to switch languages and never treats Ukrainian as noise. Input-only: no
    Ukrainian output, no Ukrainian translations anywhere.
+
+**H. ф1 Post-work — what the quality gate found (2026-07-13; the six-reviewer fan-out over the
+sweep's diff). FIXED in `3663b1e4`; the rest is live and belongs to a later phase:**
+
+*Fixed at Post-work (no owner decision needed — code-truth restorations + the guard §4.23-E2
+already promised):* the «tone-only» pass had lowercased three literals that are CONTRACTS with the
+code (`OUTPUT-LANGUAGE:`, `TRANSLATE TO`, `"YYYY-MM-DD"`) plus a mangled `manager'S` — restored to
+what the bot emits. And the E2 guard was opt-in (`any("x.md" in c …)`), so five mutants survived the
+full suite: dropping `messaging.md`+`conductor.md` from the lab-dialog tuple · dropping
+`passport-authenticity.md` or `refusal-tone.md` from the analyses tuple · ADDING the passport rule to
+TREATMENT · gutting any wired fragment to 0 bytes. Now pinned by EQUALITY + a content needle + a
+dead-letter lock (`tests/libs/llm/engine/test_brain_corpus_integrity.py`).
+
+*Open — each needs the owner, and each is a BRAIN-behaviour edit, so it rides an eval-belt run:*
+1. **The normalizer brain tells the producer surface it has no tools.** `CLAUDE.md` §Knowledge
+   boundaries: «do not reach for tools — you have none here». Proven on the assembled prompt: the
+   SAME 46k-char system prompt carries `8-producer.md`'s orders to call `read_file` /
+   `search_identity` / `link_by_passport` / `send_to_lab`. `tools=""` means «no SDK built-ins»; the
+   MCP tools ARE gated to `MANAGER_ANALYSES`. Belt probe 8 + live T14 passed, so nothing is broken
+   today — the sentence is simply false, and it is the highest-priority file in the assembly.
+   Same family: the surface declares «exactly one of three things» and omits the CONFIRM, which the
+   producer flow requires on every dispatch.
+2. **QA-assistant writes Uzbek with no script rule** (out of ф1 scope by §4.23-F). It builds its
+   manager directly (`apps/qa/providers/qa_provider.py`), bypassing `SurfaceConfig`, so `common=()`
+   — the claim «every surface that writes Uzbek includes `uzbek-latin.md`» (repeated in the code
+   comment, the spec and a test comment) is false there.
+3. **`4-actions.md` routes three ACTIONs to `treatment.md` §1/§2/§3** — no such file, and
+   `7-treatment.md` has no numbered sections. Pre-existing; the sweep's own house style (cite
+   TITLES) is the fix.
+4. **A 13th duplicate family the §4.23-B map missed:** the ❓/⚠️/💬 semantics are defined in FULL in
+   both `conductor.md` step 3 and `dialog-output.md` §The question markers (which even points back
+   at conductor and then restates it). Smaller residues inside `dialog-output.md`: the label-bold
+   rule stated 3×, the never-mid-text law 2×, and the confirm's «write in the sender's language» vs
+   TOAST's «in the OUTPUT-LANGUAGE» — the same rule in two vocabularies.
+5. **`purchase-control.md` still reaches no model** (0 include sites, deliberate until Конвейер-3) —
+   but `7-treatment.md` §Money points AT it in a prompt that ships today, so the model is told to
+   follow money logic it was never shown. The two clauses T9 cut from the loaded files live in
+   `purchase-control.md` and return when it is wired; the dangling POINTER is what is live now.
+6. **Wiring hygiene (rejected as scope creep here, worth a phase's own decision):** the fragment
+   list is 4 hand-copied tuples of raw `str` paths; a `CommonRule` StrEnum + a builder that owns
+   the mandatory fragment would make the 5th surface (`DOCTOR_OPERATOR`, ф5) free. The
+   dead-letter/equality locks now make the current shape SAFE, so this is ergonomics, not risk.
 
 ## 5. Grill results
 
