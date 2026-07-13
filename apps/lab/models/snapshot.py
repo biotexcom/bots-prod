@@ -49,6 +49,13 @@ class Slot(BaseModel):
     parameters: list[Parameter] = Field(default_factory=list)
     filled_by: int | None = None
     filled_at: datetime | None = None
+    # ф3 §4.1 УЗИ storage — additive, old jsonb parses via defaults (database.md
+    # §20). `conclusion`/`recommendation` are the «Заключение:»/«Рекомендовано:»
+    # text verbatim; `has_finding` is the reader's judgment (names a pathology vs
+    # «не выявлено») — the deterministic switch every downstream render reads.
+    conclusion: str | None = None
+    recommendation: str | None = None
+    has_finding: bool = False
 
 
 class FileTrail(BaseModel):
