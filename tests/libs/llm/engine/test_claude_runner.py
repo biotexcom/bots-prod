@@ -405,6 +405,7 @@ async def test_leave_claude_surface_clears_manager_memory() -> None:
     from libs.llm.engine.claude_runner import leave_claude_surface
 
     pm = AsyncMock()
+    pm.recorder = None  # bare manager — capture off (ф2 close_for guard skips)
     await leave_claude_surface(7, (pm,))
     pm.clear_memory.assert_awaited_once_with(7)
 
@@ -458,3 +459,63 @@ async def test_run_once_placeholder_send_forbidden_returns_error() -> None:
     assert answer == ""
     assert err is not None and "placeholder send failed" in err
     bot.delete_message.assert_not_awaited()
+
+
+# ---- ф2 capture: leave_claude_surface closes the framed dialog (§4.7) ----------
+
+
+@pytest.mark.asyncio(loop_scope="session")
+async def test_leave_closes_capture_with_outcome(test_pool: Any) -> None:
+    from uuid import uuid4
+
+    from libs.llm.capture.model import DialogMeta, DialogOutcome
+    from libs.llm.capture.recorder import DialogRecorder
+    from libs.llm.capture.repo import BrainDialogsRepo
+    from libs.models.enums import Surface
+
+    recorder = DialogRecorder(BrainDialogsRepo(test_pool))
+
+    async def _outcome(frid: str) -> str | None:
+        row = await test_pool.fetchrow(
+            "SELECT outcome FROM call_bot.brain_dialogs WHERE flow_run_id = $1", frid
+        )
+        assert row is not None
+        return row["outcome"]
+
+    def _mgr(tid: int) -> Any:
+        m = MagicMock(clear_memory=AsyncMock())
+        m.recorder = recorder
+        m.surface = Surface.MANAGER_ANALYSES
+        return m
+
+    def _meta(frid: str, tid: int) -> DialogMeta:
+        return DialogMeta(
+            surface=Surface.MANAGER_ANALYSES,
+            party="manager",
+            flow_run_id=frid,
+            initiator_id=tid,
+            dialog_key=tid,
+        )
+
+    # explicit outcome
+    frid_c = f"f-{uuid4()}"
+    await recorder.open(_meta(frid_c, 88))
+    await claude_runner.leave_claude_surface(
+        88, (_mgr(88),), capture_outcome="confirmed"
+    )
+    await recorder.drain()
+    assert await _outcome(frid_c) == "confirmed"
+
+    # default outcome
+    frid_x = f"f-{uuid4()}"
+    await recorder.open(_meta(frid_x, 89))
+    await claude_runner.leave_claude_surface(89, (_mgr(89),))
+    await recorder.drain()
+    assert await _outcome(frid_x) == "cancelled"
+
+    # a recorder=None manager is untouched (no crash)
+    m_none = MagicMock(clear_memory=AsyncMock())
+    m_none.recorder = None
+    m_none.surface = None
+    await claude_runner.leave_claude_surface(999, (m_none,))
+    await recorder.drain()

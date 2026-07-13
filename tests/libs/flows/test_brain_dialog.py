@@ -9,7 +9,9 @@ import dataclasses
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
+from uuid import uuid4
 
+import asyncpg
 import pytest
 import structlog.testing
 from aiogram.fsm.context import FSMContext
@@ -27,9 +29,12 @@ from libs.flows.brain_dialog import (
     feed_input,
     split_confirm_sentinel,
 )
+from libs.llm.capture.model import DialogMeta, DialogOutcome, TurnActor, TurnKind
+from libs.llm.capture.recorder import DialogRecorder
+from libs.llm.capture.repo import BrainDialogsRepo
 from libs.llm.engine.claude_runner import drain_pending_streams
 from libs.llm.mcp.registry import ToolContext
-from libs.models.enums import ManagerRole
+from libs.models.enums import ManagerRole, Surface
 
 
 @pytest.fixture
@@ -782,3 +787,183 @@ def test_brain_pins_code_injected_directives() -> None:
     brain = brain_md.read_text(encoding="utf-8")
     assert "`OUTPUT-LANGUAGE: ru|uz`" in brain
     assert "`TRANSLATE TO <LANGUAGE>`" in brain
+
+
+# ---- ф2 capture: frame seam (§4.7) --------------------------------------------
+
+_CAP_LOOP = pytest.mark.asyncio(loop_scope="session")
+
+
+def _cap_recorder(pool: Any) -> DialogRecorder:
+    return DialogRecorder(BrainDialogsRepo(pool))
+
+
+def _cap_ctx() -> ToolContext:
+    return ToolContext(
+        telegram_id=1, role=ManagerRole.MANAGER, bot=AsyncMock(), container=MagicMock()
+    )
+
+
+def _cap_deps(
+    recorder: DialogRecorder,
+    flow_run_id: str,
+    *,
+    output_language: str | None = None,
+    dialog_key: int = 1,
+) -> BrainTurnDeps:
+    manager = AsyncMock()
+    manager.recorder = recorder
+    manager.surface = Surface.MANAGER_ANALYSES
+    meta = DialogMeta(
+        surface=Surface.MANAGER_ANALYSES,
+        party="manager",
+        flow_run_id=flow_run_id,
+        initiator_id=dialog_key,
+        dialog_key=dialog_key,
+    )
+    return BrainTurnDeps(
+        bot=AsyncMock(),
+        manager=manager,
+        state=FSMContext(
+            storage=MemoryStorage(),
+            key=StorageKey(bot_id=1, chat_id=dialog_key, user_id=dialog_key),
+        ),
+        target=DialogTarget(chat_id=dialog_key),
+        dialog_key=dialog_key,
+        output_language=output_language,
+        capture_meta=meta,
+    )
+
+
+async def _outcome(pool: asyncpg.Pool, flow_run_id: str) -> str | None:
+    row = await pool.fetchrow(
+        "SELECT outcome FROM call_bot.brain_dialogs WHERE flow_run_id = $1",
+        flow_run_id,
+    )
+    assert row is not None, "dialog row not opened"
+    return row["outcome"]
+
+
+@_CAP_LOOP
+async def test_feed_input_opens_dialog_row(test_pool: asyncpg.Pool) -> None:
+    recorder = _cap_recorder(test_pool)
+    frid = f"f-{uuid4()}"
+    deps = _cap_deps(recorder, frid)
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("готово", None)),
+    ):
+        await feed_input(deps, prompt="анализы", tool_context=_cap_ctx(), log_extra={})
+        await drain_pending_streams()
+    await recorder.drain()
+    assert await _outcome(test_pool, frid) is None  # opened, not closed
+
+
+@_CAP_LOOP
+async def test_confirm_turn_closes_confirmed(test_pool: asyncpg.Pool) -> None:
+    recorder = _cap_recorder(test_pool)
+    frid = f"f-{uuid4()}"
+    deps = _cap_deps(recorder, frid)
+    await deps.state.set_state(BrainDialogSG.in_dialog)
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("сделал", None)),
+    ):
+        await confirm_turn(
+            deps,
+            tool_context=_cap_ctx(),
+            outcome_ok=AsyncMock(return_value=True),
+            on_success=AsyncMock(),
+            log_extra={},
+        )
+    await recorder.drain()
+    assert await _outcome(test_pool, frid) == "confirmed"
+    # registry emptied: a second close_for is a no-op (outcome unchanged).
+    recorder.close_for(Surface.MANAGER_ANALYSES, 1, DialogOutcome.CANCELLED)
+    await recorder.drain()
+    assert await _outcome(test_pool, frid) == "confirmed"
+
+
+@_CAP_LOOP
+async def test_fatal_banner_closes_error_transient_keeps_open(
+    test_pool: asyncpg.Pool,
+) -> None:
+    recorder = _cap_recorder(test_pool)
+    fatal = f"f-{uuid4()}"
+    deps = _cap_deps(recorder, fatal, dialog_key=1)
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("", "credit limit reached, come back later")),
+    ):
+        await feed_input(deps, prompt="x", tool_context=_cap_ctx(), log_extra={})
+        await drain_pending_streams()
+    await recorder.drain()
+    assert await _outcome(test_pool, fatal) == "error"
+
+    transient = f"f-{uuid4()}"
+    deps2 = _cap_deps(recorder, transient, dialog_key=2)
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("", "timeout")),
+    ):
+        await feed_input(deps2, prompt="x", tool_context=_cap_ctx(), log_extra={})
+        await drain_pending_streams()
+    await recorder.drain()
+    assert await _outcome(test_pool, transient) is None  # dialog stays open
+
+
+@_CAP_LOOP
+async def test_uz_guard_amends_shown(test_pool: asyncpg.Pool) -> None:
+    recorder = _cap_recorder(test_pool)
+    # Cyrillic Uzbek reply → the guard latinizes what the human reads → shown.
+    cyrillic = f"f-{uuid4()}"
+    deps = _cap_deps(recorder, cyrillic, output_language="uz", dialog_key=1)
+    raw_cyr = "Салом"
+
+    async def _rec_cyr(
+        bot: Any, chat_id: int, mgr: Any, prompt: str, *, capture: Any = None, **kw: Any
+    ) -> tuple[str, None]:
+        # Mimic the engine contract: record the brain_reply the frame amends.
+        assert capture is not None
+        capture.record_turn(TurnActor.BRAIN, TurnKind.BRAIN_REPLY, {"text": raw_cyr})
+        return raw_cyr, None
+
+    with patch("libs.flows.brain_dialog.run_once", _rec_cyr):
+        await feed_input(deps, prompt="x", tool_context=_cap_ctx(), log_extra={})
+        await drain_pending_streams()
+    await recorder.drain()
+    row = await test_pool.fetchrow(
+        "SELECT t.payload FROM call_bot.brain_dialog_turns t"
+        " JOIN call_bot.brain_dialogs d ON d.id = t.dialog_id"
+        " WHERE d.flow_run_id = $1 AND t.kind = 'brain_reply'",
+        cyrillic,
+    )
+    assert row is not None
+    assert row["payload"]["text"] == raw_cyr  # raw Cyrillic kept verbatim
+    assert row["payload"]["shown"] and row["payload"]["shown"] != raw_cyr  # latinized
+
+    # Clean-Latin reply with a [[TOAST:]] line → marker strip alone must NOT
+    # trigger shown.
+    latin = f"f-{uuid4()}"
+    deps2 = _cap_deps(recorder, latin, output_language="uz", dialog_key=2)
+    raw_lat = "Salom dunyo\n[[TOAST: tayyor]]"
+
+    async def _rec_lat(
+        bot: Any, chat_id: int, mgr: Any, prompt: str, *, capture: Any = None, **kw: Any
+    ) -> tuple[str, None]:
+        assert capture is not None
+        capture.record_turn(TurnActor.BRAIN, TurnKind.BRAIN_REPLY, {"text": raw_lat})
+        return raw_lat, None
+
+    with patch("libs.flows.brain_dialog.run_once", _rec_lat):
+        await feed_input(deps2, prompt="x", tool_context=_cap_ctx(), log_extra={})
+        await drain_pending_streams()
+    await recorder.drain()
+    row2 = await test_pool.fetchrow(
+        "SELECT t.payload FROM call_bot.brain_dialog_turns t"
+        " JOIN call_bot.brain_dialogs d ON d.id = t.dialog_id"
+        " WHERE d.flow_run_id = $1 AND t.kind = 'brain_reply'",
+        latin,
+    )
+    assert row2 is not None
+    assert "shown" not in row2["payload"]

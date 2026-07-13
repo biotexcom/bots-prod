@@ -22,7 +22,7 @@ from __future__ import annotations
 import contextlib
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import structlog
 from aiogram import Bot
@@ -34,9 +34,13 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from libs.core.i18n import current_lang
 from libs.core.uzbek_latin import guard_uzbek_latin
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
+from libs.llm.capture.model import DialogMeta, DialogOutcome, TurnKind
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.llm.engine.claude_runner import fire_and_forget_stream, run_once
 from libs.llm.mcp.registry import ToolContext
+
+if TYPE_CHECKING:
+    from libs.llm.capture.recorder import DialogHandle
 from libs.middleware.dialog.content_filter import (
     ContentFilterMiddleware,
     ContentRule,
@@ -155,6 +159,27 @@ class BrainTurnDeps:
     target: DialogTarget
     dialog_key: int  # seam 2 (manager = telegram_id)
     output_language: str | None  # seam 3 (None = OUTPUT-LANGUAGE per UI lang)
+    # ф2 capture (§4.7): the adapter supplies the dialog's meta (surface, party,
+    # flow_run_id, contact_id, dialog_key). None → no capture (the recorder
+    # reaches every site via manager.recorder; both must be set — double guard).
+    capture_meta: DialogMeta | None = None
+
+
+async def _open_capture(deps: BrainTurnDeps) -> DialogHandle | None:
+    """Find-or-create this dialog's handle (the only awaited capture work on
+    the reply path; a same-flow re-open is pure memory). None when uncaptured."""
+    recorder = deps.manager.recorder
+    if recorder is None or deps.capture_meta is None:
+        return None
+    return await recorder.open(deps.capture_meta)
+
+
+def _close_capture(deps: BrainTurnDeps, outcome: DialogOutcome) -> None:
+    """Close the registered handle for this dialog (no-op when uncaptured or
+    already popped — over-callable, mirrors leave_claude_surface)."""
+    recorder = deps.manager.recorder
+    if recorder is not None and deps.capture_meta is not None:
+        recorder.close_for(deps.capture_meta.surface, deps.dialog_key, outcome)
 
 
 def register_content_rules(content_mw: ContentFilterMiddleware) -> None:
@@ -303,6 +328,9 @@ async def feed_input(
             )
     lang = deps.output_language or current_lang()
     full_prompt = f"OUTPUT-LANGUAGE: {lang}\n{prompt}"
+    # Open (find-or-create) the capture handle BEFORE the busy transition — the
+    # one awaited capture call; the engine records this turn's message/reply on it.
+    capture = await _open_capture(deps)
     await deps.state.set_state(BrainDialogSG.normalizing)
     fire_and_forget_stream(
         _turn_task(
@@ -311,6 +339,7 @@ async def feed_input(
             lang=lang,
             tool_context=tool_context,
             log_extra=log_extra,
+            capture=capture,
         ),
         tid=deps.dialog_key,
         name=f"brain-dialog-{deps.dialog_key}",
@@ -324,6 +353,7 @@ async def _turn_task(
     lang: str,
     tool_context: ToolContext,
     log_extra: dict[str, Any],
+    capture: DialogHandle | None = None,
 ) -> None:
     # Last-resort guard (logging.md §5 — no silent bot failure): an unexpected
     # raise would strand the manager in `normalizing` (content-blocked, no
@@ -335,6 +365,7 @@ async def _turn_task(
             lang=lang,
             tool_context=tool_context,
             log_extra=log_extra,
+            capture=capture,
         )
     except Exception:
         logger.exception("brain_dialog_turn_failed", **log_extra)
@@ -375,6 +406,7 @@ async def _turn_task_body(
     lang: str,
     tool_context: ToolContext,
     log_extra: dict[str, Any],
+    capture: DialogHandle | None = None,
 ) -> None:
     final_text, error_text = await run_once(
         deps.bot,
@@ -383,6 +415,7 @@ async def _turn_task_body(
         prompt,
         tool_context=tool_context,
         message_thread_id=deps.target.thread_id,
+        capture=capture,
     )
 
     current = await deps.state.get_state()
@@ -405,6 +438,12 @@ async def _turn_task_body(
             **log_extra,
         )
         banner = classified.banner_or(FlowPrompts.brain_could_not_process())
+        # ф2 (§4.7): a FATAL error ends the dialog (outcome error); a transient
+        # error (timeout / rate limit) leaves it OPEN so the retry continues the
+        # same dialog. The engine already recorded the error TURN (framed handles
+        # are never closed by the engine — the frame owns the close).
+        if classified.category in _FATAL_CATEGORIES:
+            _close_capture(deps, DialogOutcome.ERROR)
         # Banner + id-append happen while still content-blocked (review [9]);
         # a send failure is caught by _turn_task's guard which reopens input —
         # the manager is never stranded in the busy window.
@@ -424,7 +463,16 @@ async def _turn_task_body(
     body, is_confirm = split_confirm_sentinel(final_text)
     body, toast = split_toast_line(body)
     body, facts = split_facts_line(body)
+    raw_body, raw_toast = body, toast  # post-marker-strip, pre-latinize (O1)
     body, toast = _guard_uz_output(body, toast, lang=lang, log_extra=log_extra)
+    if capture is not None and (body, toast) != (raw_body, raw_toast):
+        # O1: the raw brain_reply text stays; `shown` records the human-visible
+        # (latinized) version ONLY when the guard rewrote it. Marker stripping
+        # alone (raw_* are already post-strip) never triggers this.
+        capture.amend_last(
+            TurnKind.BRAIN_REPLY,
+            {"shown": body, "shown_toast": toast},
+        )
     if is_confirm:
         # Stash the brain-composed ✅ toast + the [[FACTS:]] cross-check anchor
         # (None overwrites stale values from an earlier confirm on the same
@@ -506,6 +554,7 @@ async def _confirm_turn_body(
     on_success: Callable[[], Awaitable[None]],
     log_extra: dict[str, Any],
 ) -> None:
+    capture = await _open_capture(deps)  # reuses the same-flow handle (§4.7)
     final_text, error_text = await run_once(
         deps.bot,
         deps.target.chat_id,
@@ -513,11 +562,15 @@ async def _confirm_turn_body(
         "CONFIRMED",
         tool_context=tool_context,
         message_thread_id=deps.target.thread_id,
+        capture=capture,
     )
 
     # C7 (fix-4 §4.1): a committed DB trace OR a code-set post-success delivery
     # signal is the truth — the brain's reply text never is.
     if await outcome_ok():
+        # ф2: the dialog is confirmed — close it BEFORE on_success (the collapse
+        # may clear FSM; the close only needs the recorder + meta, both in deps).
+        _close_capture(deps, DialogOutcome.CONFIRMED)
         logger.info(
             "brain_dialog_confirmed",
             reply=final_text,

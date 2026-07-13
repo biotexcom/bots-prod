@@ -17,6 +17,7 @@ from aiogram.exceptions import (
     TelegramRetryAfter,
 )
 
+from libs.llm.capture.model import DialogOutcome
 from libs.templates.claude_banners import ClaudeBannerTemplates
 from libs.templates.waiting_phrases import (
     get_launch_phrase,
@@ -25,6 +26,7 @@ from libs.templates.waiting_phrases import (
 )
 
 if TYPE_CHECKING:
+    from libs.llm.capture.recorder import DialogHandle
     from libs.llm.engine.claude_process_manager import ClaudeProcessManager
     from libs.llm.mcp import ToolContext
 
@@ -120,6 +122,7 @@ async def run_once(  # noqa: C901
     remember: bool = True,
     tool_context: ToolContext | None = None,
     message_thread_id: int | None = None,
+    capture: DialogHandle | None = None,
 ) -> tuple[str, str | None]:
     """Run one fresh Claude process behind a placeholder + waiting animation.
 
@@ -127,7 +130,8 @@ async def run_once(  # noqa: C901
     tracks message ids; this helper owns ONLY the transient placeholder.
     `remember=False` runs a memory-less one-shot (the translate turn).
     `message_thread_id` places the placeholder in a group topic (edits/deletes
-    address it by message_id — no thread arg, Bot API).
+    address it by message_id — no thread arg, Bot API). `capture` (ф2) is the
+    brain dialog handle the engine records this turn's message/reply on.
     """
     started = asyncio.Event()
     try:
@@ -162,6 +166,7 @@ async def run_once(  # noqa: C901
                 remember=remember,
                 on_init=started.set,
                 tool_context=tool_context,
+                capture=capture,
             )
         ) as stream:
             async for event in stream:
@@ -219,17 +224,24 @@ async def leave_claude_surface(
     managers: tuple[ClaudeProcessManager, ...],
     *,
     after: Callable[[], Awaitable[Any]] | None = None,
+    capture_outcome: str = "cancelled",
 ) -> None:
     """Unified catch-all cleanup (design §4.1/§2.3): cancel the in-flight runner
     task, stop every given manager's process for this tid (free if none), delete
-    each manager's transcript+pointer memory, then run the surface-specific
-    state-reset (`after`). Safe to over-call: stop_background / clear_memory on
-    an absent process/memory are no-ops."""
+    each manager's transcript+pointer memory, close the framed brain dialog (ф2,
+    keyed `(surface, tid)`), then run the surface-specific state-reset (`after`).
+    Safe to over-call: stop_background / clear_memory / close_for on an absent
+    process/memory/dialog are no-ops. `capture_outcome` is the dialog's terminal
+    verdict — default `cancelled`; the lab confirm passes `confirmed`."""
     cancel_pending(tid)
     for manager in managers:
         manager.stop_background(tid)
     for manager in managers:
         await manager.clear_memory(tid)
+    for manager in managers:
+        recorder = manager.recorder
+        if recorder is not None and manager.surface is not None:
+            recorder.close_for(manager.surface, tid, DialogOutcome(capture_outcome))
     if after is not None:
         await after()
     logger.info("claude_surface_left", tid=tid)
