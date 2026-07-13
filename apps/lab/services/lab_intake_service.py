@@ -42,6 +42,7 @@ from apps.lab.features.board.render import force_uz, jump_url_for
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabEventType
 from apps.lab.models.snapshot import deviations as snapshot_deviations
+from apps.lab.models.snapshot import finding_entries
 from apps.lab.services.intake_queue_poller import RETRY_TRANSIENT_S, retry_seconds
 from apps.lab.services.slotting import SlottingInput, apply_slotting, is_complete
 from libs.core.timezone import business_today, now_tashkent
@@ -344,25 +345,28 @@ class LabIntakeService:
             send = await self._repo.get(send_id)
             if send is None or send.contact_id is None:
                 return  # pre-1c send — no linked girl to report to
+            numeric: list[dict[str, object]] = [
+                {
+                    "panel_item": panel_item,
+                    "name": p.name,
+                    "value": p.value,
+                    "unit": p.unit,
+                    "reference": p.reference,
+                    "flag": p.flag,
+                    # Task 17 §9А(в): provenance rides to the manager too.
+                    "ref_version": p.ref_version,
+                    "extraction_confidence": p.extraction_confidence,
+                    "needs_review": p.needs_review,
+                }
+                for panel_item, p in snapshot_deviations(snap)
+            ]
+            # ф3 §4.4: УЗИ findings ride the SAME deviations list, each stamped
+            # kind="finding" (the potential parser defaults numerics to "numeric").
             await self._sink.analyses_collected(
                 contact_id=send.contact_id,
                 send_id=send_id,
                 collected_on=business_today(),
-                deviations=[
-                    {
-                        "panel_item": panel_item,
-                        "name": p.name,
-                        "value": p.value,
-                        "unit": p.unit,
-                        "reference": p.reference,
-                        "flag": p.flag,
-                        # Task 17 §9А(в): provenance rides to the manager too.
-                        "ref_version": p.ref_version,
-                        "extraction_confidence": p.extraction_confidence,
-                        "needs_review": p.needs_review,
-                    }
-                    for panel_item, p in snapshot_deviations(snap)
-                ],
+                deviations=[*numeric, *finding_entries(snap)],
             )
         except (
             asyncpg.PostgresError,

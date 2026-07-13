@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 from datetime import date
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import asyncpg
@@ -203,6 +204,84 @@ async def test_blood_hook_swallows_infra_error(
         e["event"] == "lab_blood_sink_failed" and e["log_level"] == "error"
         for e in logs
     )
+
+
+def _svc_over(repo: LabRepository, sink: AsyncMock) -> LabIntakeService:
+    bot = AsyncMock(spec=Bot)
+    files = AsyncMock(spec=FilesRepository)
+    files.by_telegram_file_id.return_value = None
+    return LabIntakeService(
+        repo=repo,
+        operator=AsyncMock(spec=ClaudeProcessManager),
+        bot=bot,
+        redis=FakeRedis(server=FakeServer(), decode_responses=True),
+        container=AsyncMock(),
+        capture=AsyncMock(),
+        sender=GroupSender(bot, sleeper=_instant),
+        files=files,
+        operator_pool=LabOperatorPool("lab-op", asyncio.Semaphore(2)),
+        sink=sink,
+    )
+
+
+async def _collect_with_slots(
+    db_pool: asyncpg.Pool, sink: AsyncMock, contact_id: int, mutate_slot: Any
+) -> dict[str, Any]:
+    """Build a DONOR send whose EVERY slot is filled (so mark_collected fires),
+    applying `mutate_slot(slot)` to shape the finding/deviation payload, then
+    return the kwargs the sink's analyses_collected was called with."""
+    repo = LabRepository(db_pool)
+    send_id = await repo.create_send(
+        lab_id=1, program=LabProgram.DONOR, passport_file_id="p", contact_id=contact_id
+    )
+    snap = build_initial_snapshot(LabProgram.DONOR, "X")
+    slots = [mutate_slot(s.model_copy(update={"filled": True})) for s in snap.slots]
+    await repo.set_snapshot(send_id, snap.model_copy(update={"slots": slots}))
+    await _svc_over(repo, sink).mark_collected(send_id, operator_id=9)
+    return sink.analyses_collected.await_args.kwargs
+
+
+async def test_collected_payload_includes_findings(
+    db_pool: asyncpg.Pool,
+    cleanup_lab: None,
+    cleanup_pg: None,
+) -> None:
+    # ф3 §4.4: the collected payload carries BOTH the numeric deviation (existing
+    # shape) AND the УЗИ finding entry (kind="finding") in one deviations list.
+    contact = await create_test_contact_pg(db_pool, name="Finding Girl")
+    sink = AsyncMock()
+    deviant = Parameter(
+        name="ТТГ", value="9.1", unit="мкМЕ/мл", reference="0.4–4.0", flag="above"
+    )
+
+    def mutate(slot):  # type: ignore[no-untyped-def]
+        if slot.panel_item == "amh":
+            return slot.model_copy(update={"parameters": [deviant]})
+        if slot.panel_item == "us_pelvis_afc":
+            return slot.model_copy(
+                update={"has_finding": True, "conclusion": "аденомиоз матки"}
+            )
+        return slot
+
+    kwargs = await _collect_with_slots(db_pool, sink, contact.id, mutate)
+    devs = kwargs["deviations"]
+    assert any(d.get("name") == "ТТГ" and d.get("flag") == "above" for d in devs)
+    finding = next(d for d in devs if d.get("kind") == "finding")
+    assert finding["panel_item"] == "us_pelvis_afc"
+    assert finding["finding_text"] == "аденомиоз матки"
+    assert finding["label"] == "УЗИ малого таза + подсчёт антральных фолликулов"
+
+
+async def test_collected_payload_clean_panel_no_findings(
+    db_pool: asyncpg.Pool,
+    cleanup_lab: None,
+    cleanup_pg: None,
+) -> None:
+    contact = await create_test_contact_pg(db_pool, name="Clean Girl")
+    sink = AsyncMock()
+
+    kwargs = await _collect_with_slots(db_pool, sink, contact.id, lambda s: s)
+    assert kwargs["deviations"] == []
 
 
 async def test_mark_collected_passes_deviations(
