@@ -188,6 +188,7 @@ async def start_cli_normalization(
         await leave_claude_surface(
             tid,
             (process_manager,),
+            operator_id=tid,  # CLI normalizer: dialog_key == initiator == tid
             after=lambda: state.update_data(
                 last_normalized_text="", correction_count=0
             ),

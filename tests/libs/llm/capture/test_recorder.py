@@ -110,7 +110,51 @@ async def test_open_displaces_stale_handle(test_pool: asyncpg.Pool) -> None:
 
 async def test_close_for_absent_key_is_noop(test_pool: asyncpg.Pool) -> None:
     recorder = DialogRecorder(BrainDialogsRepo(test_pool))
-    recorder.close_for(Surface.QA, 999, DialogOutcome.CANCELLED)  # no raise
+    # ф3 Variant A: close_for now takes operator_id too.
+    recorder.close_for(Surface.QA, 999, 999, DialogOutcome.CANCELLED)  # no raise
+    await recorder.drain()
+
+
+async def test_two_operators_one_topic_distinct_dialogs(
+    test_pool: asyncpg.Pool,
+) -> None:
+    # ф3 carry-in 1 (Variant A): two lab operators typing in ONE topic (same
+    # dialog_key) open TWO distinct dialogs; operator A's ✅ closes ONLY A's row.
+    recorder = DialogRecorder(BrainDialogsRepo(test_pool))
+    a = _meta(
+        surface=Surface.LAB_OPERATOR, party="lab", dialog_key=500, initiator_id=11
+    )
+    b = _meta(
+        surface=Surface.LAB_OPERATOR, party="lab", dialog_key=500, initiator_id=22
+    )
+    ha = await recorder.open(a)
+    hb = await recorder.open(b)
+    assert ha.dialog_id != hb.dialog_id
+    assert a.registry_key != b.registry_key
+
+    recorder.close_for(Surface.LAB_OPERATOR, 500, 11, DialogOutcome.CONFIRMED)
+    await recorder.drain()
+
+    outcomes = {
+        r["id"]: r["outcome"]
+        for r in await test_pool.fetch(
+            "SELECT id, outcome FROM call_bot.brain_dialogs WHERE id = ANY($1)",
+            [ha.dialog_id, hb.dialog_id],
+        )
+    }
+    assert outcomes[ha.dialog_id] == "confirmed"
+    assert outcomes[hb.dialog_id] is None  # B's dialog is still open
+
+
+async def test_close_meta_matches_open_key(test_pool: asyncpg.Pool) -> None:
+    # ф3 carry-in 3: close_meta pops meta.registry_key — the SAME object open()
+    # registered under, so open-key and close-key can never drift.
+    recorder = DialogRecorder(BrainDialogsRepo(test_pool))
+    meta = _meta(dialog_key=77)
+    await recorder.open(meta)
+    assert meta.registry_key in recorder._open_by_key
+    recorder.close_meta(meta, DialogOutcome.ANSWERED)
+    assert meta.registry_key not in recorder._open_by_key
     await recorder.drain()
 
 

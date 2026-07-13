@@ -277,6 +277,7 @@ def create_lab_dialog_router() -> Router:  # noqa: C901, PLR0915
         await leave_claude_surface(
             (-cfg.lab_id if send_id is None else int(send_id)),
             (manager,),
+            operator_id=cb.from_user.id,  # ф3 Variant A: the operator who confirmed
             capture_outcome=DialogOutcome.CONFIRMED,  # ф2: ✅ closes lab dialog
         )
         logger.info(
@@ -319,7 +320,9 @@ def create_lab_dialog_router() -> Router:  # noqa: C901, PLR0915
         await delete_messages_chunked(cb.bot, cfg.group_id, draft_ids)
         await state.clear()
         await leave_claude_surface(
-            (-cfg.lab_id if send_id is None else int(send_id)), (manager,)
+            (-cfg.lab_id if send_id is None else int(send_id)),
+            (manager,),
+            operator_id=cb.from_user.id,  # ф3 Variant A: the operator who cancelled
         )
         logger.info(
             "lab_dialog_cancelled",

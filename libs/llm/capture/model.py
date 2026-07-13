@@ -77,8 +77,10 @@ class DialogMeta:
     """Everything the recorder needs to open (find-or-create) one dialog.
 
     `dialog_key` is the frame's per-dialog process key (None → initiator_id):
-    the lab dialog is keyed by its topic (send_id / -lab_id), NOT the operator
-    tid — the open-handle registry and close_for key on it (design defect 1)."""
+    the lab dialog is keyed by its topic (send_id / -lab_id). The open-handle
+    registry keys on `(surface, dialog_key, operator_id)` (ф3 Variant A) — the
+    operator id makes two operators in ONE topic distinct dialogs, so operator
+    A's ✅ can only ever close A's own dialog."""
 
     surface: Surface
     party: str
@@ -89,6 +91,6 @@ class DialogMeta:
     context: Mapping[str, Any] = field(default_factory=dict)
 
     @property
-    def registry_key(self) -> tuple[str, int]:
+    def registry_key(self) -> tuple[str, int, int]:
         key = self.dialog_key if self.dialog_key is not None else self.initiator_id
-        return (self.surface.value, key)
+        return (self.surface.value, key, self.initiator_id)

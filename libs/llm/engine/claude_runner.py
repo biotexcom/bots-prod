@@ -223,16 +223,21 @@ async def leave_claude_surface(
     tid: int,
     managers: tuple[ClaudeProcessManager, ...],
     *,
+    operator_id: int,
     after: Callable[[], Awaitable[Any]] | None = None,
     capture_outcome: DialogOutcome = DialogOutcome.CANCELLED,
 ) -> None:
     """Unified catch-all cleanup (design §4.1/§2.3): cancel the in-flight runner
     task, stop every given manager's process for this tid (free if none), delete
     each manager's transcript+pointer memory, close the framed brain dialog (ф2,
-    keyed `(surface, tid)`), then run the surface-specific state-reset (`after`).
-    Safe to over-call: stop_background / clear_memory / close_for on an absent
-    process/memory/dialog are no-ops. `capture_outcome` is the dialog's terminal
-    verdict — default `cancelled`; the lab confirm passes `confirmed`."""
+    keyed by the Variant-A triple `(surface, tid, operator_id)`), then run the
+    surface-specific state-reset (`after`). Safe to over-call: stop_background /
+    clear_memory / close_for on an absent process/memory/dialog are no-ops.
+    `tid` is the dialog_key (the topic for the lab surface); `operator_id` is the
+    initiator who opened the dialog (for manager surfaces they are equal —
+    dialog_key == initiator_id). The REQUIRED `operator_id` makes a missed close
+    site a type error, not a silent leak. `capture_outcome` is the dialog's
+    terminal verdict — default `cancelled`; the lab confirm passes `confirmed`."""
     cancel_pending(tid)
     for manager in managers:
         manager.stop_background(tid)
@@ -241,7 +246,7 @@ async def leave_claude_surface(
     for manager in managers:
         recorder = manager.recorder
         if recorder is not None and manager.surface is not None:
-            recorder.close_for(manager.surface, tid, capture_outcome)
+            recorder.close_for(manager.surface, tid, operator_id, capture_outcome)
     if after is not None:
         await after()
     logger.info("claude_surface_left", tid=tid)

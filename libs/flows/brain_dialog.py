@@ -178,10 +178,12 @@ async def _open_capture(deps: BrainTurnDeps) -> DialogHandle | None:
 
 def _close_capture(deps: BrainTurnDeps, outcome: DialogOutcome) -> None:
     """Close the registered handle for this dialog (no-op when uncaptured or
-    already popped — over-callable, mirrors leave_claude_surface)."""
+    already popped — over-callable, mirrors leave_claude_surface). ф3 carry-in 3:
+    close via `capture_meta` (the SAME object open() registered) so the open-key
+    and close-key can never drift, including under Variant A's operator-scoped key."""
     recorder = deps.manager.recorder
     if recorder is not None and deps.capture_meta is not None:
-        recorder.close_for(deps.capture_meta.surface, deps.dialog_key, outcome)
+        recorder.close_meta(deps.capture_meta, outcome)
 
 
 def _close_capture_on_fatal(

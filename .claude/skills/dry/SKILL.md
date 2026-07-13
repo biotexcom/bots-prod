@@ -186,6 +186,8 @@ the header row intact.)
   shared value types.
 - **Extension points:** a new surface/party/outcome/kind is a NEW enum member
   (stored as text, no db enum); reserved §4.20 kinds join `TurnKind` additively.
+  `registry_key` is the operator-scoped triple `(surface, dialog_key, operator_id)`
+  (ф3 Variant A — two operators in one topic get distinct dialogs).
 - **NOT for / do not merge with:** `libs.models.enums.Surface` (the brain axis,
   imported here); the LLM ACCOUNTING vocabulary (`libs.llm.usage` — per-call
   cost, a different concept).
@@ -214,9 +216,12 @@ the header row intact.)
   `DialogHandle`; on the reply path use `try_open()` (degrades to None on a DB
   failure — capture never breaks the answer). `record_turn` assigns seq
   synchronously and enqueues; every DB write is fire-and-forget and DROPPED on
-  failure. `close_for` / `drain` end dialogs.
+  failure. `close_for(surface, dialog_key, operator_id, outcome)` /
+  `close_meta(meta, outcome)` (single-source close from `meta.registry_key`) /
+  `drain` end dialogs.
 - **Extension points:** `open(register=False)` for self-owned handles (engine
-  automint, lab-intake per-file); the registry keys `(surface, dialog_key)`.
+  automint, lab-intake per-file); the registry keys on the operator-scoped triple
+  `(surface, dialog_key, operator_id)` (ф3 Variant A).
 - **NOT for / do not merge with:** `libs.llm.usage.LlmUsageRecorder` (accounting,
   not conversations — the swallow-failure PATTERN is shared, the home is not).
 - **Example:** `h = await recorder.open(meta); h.record_turn(TurnActor.BRAIN,

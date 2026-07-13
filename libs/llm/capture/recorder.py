@@ -135,7 +135,7 @@ class DialogRecorder:
 
     def __init__(self, repo: BrainDialogsRepo) -> None:
         self._repo = repo
-        self._open_by_key: dict[tuple[str, int], DialogHandle] = {}
+        self._open_by_key: dict[tuple[str, int, int], DialogHandle] = {}
         # Every live consumer task → its handle. Registered AND unregistered
         # (automint / lab-intake) handles are here, so drain() flushes them all.
         self._consumers: dict[asyncio.Task[None], DialogHandle] = {}
@@ -192,11 +192,25 @@ class DialogRecorder:
             return None
 
     def close_for(
-        self, surface: Surface, dialog_key: int, outcome: DialogOutcome
+        self,
+        surface: Surface,
+        dialog_key: int,
+        operator_id: int,
+        outcome: DialogOutcome,
     ) -> None:
-        """Pop + close a registered handle; no-op when absent (over-callable,
-        mirrors leave_claude_surface semantics)."""
-        handle = self._open_by_key.pop((surface.value, dialog_key), None)
+        """Pop + close a registered handle by its Variant-A triple key; no-op when
+        absent (over-callable, mirrors leave_claude_surface semantics). The
+        `operator_id` scopes the key so only the operator who opened the dialog can
+        close it (two operators in one topic never share a slot)."""
+        handle = self._open_by_key.pop((surface.value, dialog_key, operator_id), None)
+        if handle is not None:
+            handle.close(outcome)
+
+    def close_meta(self, meta: DialogMeta, outcome: DialogOutcome) -> None:
+        """Close via the SAME `meta.registry_key` open() registered under (ф3
+        carry-in 3: single source — open-key and close-key can never drift). No-op
+        when absent."""
+        handle = self._open_by_key.pop(meta.registry_key, None)
         if handle is not None:
             handle.close(outcome)
 

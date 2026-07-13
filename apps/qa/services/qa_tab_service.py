@@ -28,6 +28,7 @@ class QATabService:
         await leave_claude_surface(
             telegram_id,
             (self._process_manager,),
+            operator_id=telegram_id,  # QA: dialog_key == initiator == tid
             after=lambda: self._qa_session.clear(telegram_id),
         )
         return QaSurface(
@@ -39,6 +40,7 @@ class QATabService:
         await leave_claude_surface(
             telegram_id,
             (self._process_manager,),
+            operator_id=telegram_id,  # QA: dialog_key == initiator == tid
             after=lambda: self._qa_session.clear(telegram_id),
         )
         return msg_ids

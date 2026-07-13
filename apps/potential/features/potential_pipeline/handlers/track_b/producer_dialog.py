@@ -154,7 +154,7 @@ async def enter_producer_dialog(
     flow_run_id = str(uuid4())
     # Entry catch-all (same discipline as the normalizer): a fresh dialog
     # starts clean even if a previous one ended abnormally.
-    await leave_claude_surface(tid, (manager,))
+    await leave_claude_surface(tid, (manager,), operator_id=tid)
     await state.set_state(BrainDialogSG.in_dialog)
     await state.set_data(
         {
@@ -551,7 +551,7 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
         if to_delete:
             await delete_messages_chunked(cb.bot, tid, to_delete)
         await state.set_state(None)
-        await leave_claude_surface(tid, (process_manager,))
+        await leave_claude_surface(tid, (process_manager,), operator_id=tid)
         from apps.potential.services.safe_fetch import safe_fetch_card
 
         card = await safe_fetch_card(

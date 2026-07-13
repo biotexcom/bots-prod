@@ -225,7 +225,9 @@ async def test_leave_claude_surface_cancels_stops_and_runs_after() -> None:
     mgr_b = MagicMock(clear_memory=AsyncMock())
     after = AsyncMock()
 
-    await claude_runner.leave_claude_surface(77, (mgr_a, mgr_b), after=after)
+    await claude_runner.leave_claude_surface(
+        77, (mgr_a, mgr_b), operator_id=77, after=after
+    )
     await asyncio.gather(task, return_exceptions=True)
 
     assert task.cancelled()
@@ -239,7 +241,7 @@ async def test_leave_claude_surface_is_safe_with_nothing_pending() -> None:
     # Over-call safety: no runner task, no process — still runs `after`.
     mgr = MagicMock(clear_memory=AsyncMock())
     after = AsyncMock()
-    await claude_runner.leave_claude_surface(404, (mgr,), after=after)
+    await claude_runner.leave_claude_surface(404, (mgr,), operator_id=404, after=after)
     mgr.stop_background.assert_called_once_with(404)
     after.assert_awaited_once()
 
@@ -406,7 +408,7 @@ async def test_leave_claude_surface_clears_manager_memory() -> None:
 
     pm = AsyncMock()
     pm.recorder = None  # bare manager — capture off (ф2 close_for guard skips)
-    await leave_claude_surface(7, (pm,))
+    await leave_claude_surface(7, (pm,), operator_id=7)
     pm.clear_memory.assert_awaited_once_with(7)
 
 
@@ -502,7 +504,7 @@ async def test_leave_closes_capture_with_outcome(test_pool: Any) -> None:
     frid_c = f"f-{uuid4()}"
     await recorder.open(_meta(frid_c, 88))
     await claude_runner.leave_claude_surface(
-        88, (_mgr(88),), capture_outcome=DialogOutcome.CONFIRMED
+        88, (_mgr(88),), operator_id=88, capture_outcome=DialogOutcome.CONFIRMED
     )
     await recorder.drain()
     assert await _outcome(frid_c) == "confirmed"
@@ -510,7 +512,7 @@ async def test_leave_closes_capture_with_outcome(test_pool: Any) -> None:
     # default outcome
     frid_x = f"f-{uuid4()}"
     await recorder.open(_meta(frid_x, 89))
-    await claude_runner.leave_claude_surface(89, (_mgr(89),))
+    await claude_runner.leave_claude_surface(89, (_mgr(89),), operator_id=89)
     await recorder.drain()
     assert await _outcome(frid_x) == "cancelled"
 
@@ -518,5 +520,5 @@ async def test_leave_closes_capture_with_outcome(test_pool: Any) -> None:
     m_none = MagicMock(clear_memory=AsyncMock())
     m_none.recorder = None
     m_none.surface = None
-    await claude_runner.leave_claude_surface(999, (m_none,))
+    await claude_runner.leave_claude_surface(999, (m_none,), operator_id=999)
     await recorder.drain()
