@@ -1,13 +1,51 @@
-# Dev-cycle ledger — conveyor-2-brain-sweep · Post-work stage · 2026-07-13
+# Dev-cycle ledger — conveyor-2-brain-pack (ф1а) · Plan stage · 2026-07-13
 
 ## Step ledger
-- [x] Step 0 (verify-gate, `superpowers:verification-before-completion`): DONE — full `pytest tests/` → **6257 passed, 1 xfailed** (the phase's own baseline, re-measured fresh). Anti-reward-hacking read of the test diff (`git show cd0f680d -- tests/` — the only phase commit touching `tests/`): strictly ADDITIVE, 3 new asserts, zero weakened or deleted assertions.
-- [x] Step 1 (`/lint`): DONE — `ruff check` → «All checks passed!», `ruff format --check` → «5 files already formatted», `mypy` (project config) → «Success: no issues found in 5 source files», over the phase's full Python delta (`apps/lab/providers/{intake,dialog}.py`, `apps/potential/providers/normalizer.py`, the two test files).
-- [x] Step 2 (conditional gates): DONE — triggers evaluated against the phase's file list, none skipped silently. NOT triggered: `/db-audit` (0 migrations / repos / SQL — grep over all 9 commits), `/mock-sync` (0 `bot.*` calls, 0 aiogram update types added), `/e2e` (no feature flow added or changed — the entire prod delta is 4 include-tuple lines; the E2E suites ran green inside Step 0), `/perf` (no hot path — prompt assembly happens once at APP scope). TRIGGERED — doc artifacts: `dev-ai-brain` self-review gate run mechanically over the shipped brains (0 all-caps emphasis words; every file ≤200 lines, largest 149; 0 Cyrillic in the hard-UZ lab brain; tool scope set in the HARNESS via `DENY_ALL_FS`); `dev-system-spec` gate — every claim of `docs/system/libs/llm/engine/surfaces.md` re-grepped against the providers and matches 1:1 (lab = messaging·conductor·dialog-output·uzbek-latin; `MANAGER_ANALYSES` additionally passport-authenticity + refusal-tone; `TREATMENT` = three). `dev-manager-skill` N/A — no manager-facing string or skill changed (qa-assistant is out of scope by §4.23-F).
-- [x] Step 3 (dry gate): DONE — `bash tooling/dry/check.sh` → **«== dry gate: GREEN ==»**. delta read: **0 new symbols, 0 card candidates** (the phase adds no public symbol). jscpd: 86 pairs, **0 new**, 0 healed. hatches: **0 (was 0, +0)** → nothing for the owner block. registry/symbols/feature-index `--check`: OK. KPI recorded per the standing precedent (`probe runs 13 · hits 1 · misses 0`); the «0 new radar pairs» branch is still the OPEN `rule-unclear` observation of 2026-07-12 — two sessions resolved it oppositely and I did not invent a third reading. do-or-drop sweep of `### dry` backlog rows: one row exists (dry-3-fix residue, opened 2026-07-12, deadline 2026-08-12) — **not yet a month old, nothing to drop**.
-- [x] Step 4 (`/test-quality`): DONE — mutation analysis on the real delta. Round 1 (the 4 include tuples): all 4 «drop `uzbek-latin.md`» mutants KILLED. Round 2 (driven by the reviewer findings): **5 mutants that SURVIVED the full suite** — drop `messaging.md`+`conductor.md` from the lab-dialog tuple · drop `passport-authenticity.md` from `MANAGER_ANALYSES` · drop `refusal-tone.md` from `MANAGER_ANALYSES` · ADD the passport rule to `TREATMENT` · gut any wired fragment to 0 bytes. All five now go RED (fixed in `3663b1e4`; re-measured one by one).
-- [x] Step 5 (`/audit`): DONE — secret scan over the phase diff: **0 hits**. bandit on the changed providers: 2 findings, both `B101` (severity LOW) = the pre-existing `assert cfg.memory_namespace is not None` type-narrowing asserts (project convention, `handlers.md` §17) → recorded, not a defect. `pip-audit`: **1 vulnerability — `click` 8.3.1, CVE-2026-7246 / GHSA-47fr-3ffg-hgmw** (command injection in `click.edit()`, fixed in 8.3.3). Reachability checked, not assumed: our code never imports click (grep over `apps/ libs/ tooling/ scripts/ main.py db/` → 0), it is transitive via uvicorn + deepeval, and `click.edit()` is never called → **UNREACHABLE**; dependencies were untouched by this phase; recorded as an owner proposal rather than bumped inside a brain-sweep's post-work. `tighten-types` / `try-except`: no-ops BY CONSTRUCTION on this diff (4 tuple literals + 3 asserts; 0 new try/except).
-- [x] Step 6 (`/pr-review-toolkit:review-pr` + `superpowers:receiving-code-review`): DONE — six orthogonal reviewers dispatched on the PHASE's commit list (`cd0f680d…bcd1728b`), NOT `main..HEAD` (`main` = prod, ~950 commits behind — a process-observations row was filed for that skill defect). Findings triaged one by one, each verified against the code before acting. FIXED (`3663b1e4`): the T11 tone pass had lowercased three code-contract literals (`OUTPUT-LANGUAGE:`, `TRANSLATE TO`, `"YYYY-MM-DD"`) + a mangled `manager'S`; the §4.23-E2 guard was opt-in and let 5 mutants through. PUSHED BACK (verified false or overstated): «the phase created the ❓/💬 duplicate» — it is byte-identical pre-phase (`git show cd0f680d^`), a 13th family the §4.23-B map simply never listed; «the money rule is lost from every prompt» — the two clauses moved to `purchase-control.md`, which carries them verbatim and ships when it is wired at Конвейер-3, and no money ▸ block exists today; «a duplicated fragment doubles the prompt» — no tuple duplicates anything (checked). DEFERRED to the owner with evidence (all are brain-BEHAVIOUR edits that must ride an eval-belt run, or out-of-phase scope): written into the design as **§4.23-H** (6 items) + the ф2 seed's owner block.
-- [x] Step 7 (final verify): DONE — after every fix: full `pytest tests/` → **6260 passed, 1 xfailed** (+3 new tests, zero regressions); `ruff check` + `ruff format --check` + `mypy` on the changed files → clean; `tooling/dry/check.sh` re-run → GREEN.
-- [x] Step 8 (`/commit`): DONE — `3663b1e4` (the Post-work fixes: 3 brain files restored to the code's literals + 2 provider tests pinned by equality + the new `tests/libs/llm/engine/test_brain_corpus_integrity.py` + the dry-gate's staged regen of `FEATURES.md`/`dry-symbols`). Explicit pathspec, because a parallel owner session is committing to `master` in the same checkout.
-- [x] Step 9 (close the phase): DONE — `citation-sweep: docs/development/handoff/conveyor-2-brain-sweep.md + docs/development/plans/2026-07-12-conveyor-2-brain-sweep-plan.md → 4 hits repointed` — (1) the design's «current hand-off» pointer (`2026-07-09-conveyor-2-doctor-design.md` lines 100/103) now names `conveyor-2-capture`; (2) the backlog ф1 row DELETED; (3) the backlog ф2 row repointed to the new hand-off + `NEXT: Design`; (4) `ledger.md` line 1 (the Execute-stage header) — this file, overwritten. Non-hits (checked, deliberately NOT repointed): the three `process-observations.md` rows cite the phase NAME as a stage label, never a file path; the design's map row ф1 + §4.22 binding line are the historical record and stay as written. DELETED: the plan + the hand-off (`git log` is the archive). The DESIGN SURVIVES — it spans ф1–ф9. Orphan sweep: every file in `plans/` + `handoff/` is reachable from a backlog row → **0 orphans**. SEEDED: `docs/development/handoff/conveyor-2-capture.md` (ф2, `NEXT: Design`, no stage ticked). process-observations: **2 rows appended** this stage (`dev-ai-brain` has no «quoted code literals must match the code» gate item; `dev-post-work` §6's `main..HEAD` is the wrong range in this repo).
+- [x] Step 1 (read everything): DONE — hand-off `conveyor-2-brain-pack.md` in full; design
+  §4.22 + §4.23 (lines 1919–2273) incl. §4.23-H/-A/-B/-C/-E + the «New components» re-probe
+  record; `others/acceptance/METHOD.md` + `README.md` + `sweep/runs/SUMMARY-compare.md` +
+  `probes.py` docstring; ALL 12 target-corpus brain files (normalizer CLAUDE.md + its 8 rules,
+  conductor, dialog-output, messaging, uzbek-latin) + qa-assistant CLAUDE.md; source:
+  `apps/qa/providers/qa_provider.py`, `apps/potential/providers/normalizer.py`,
+  `claude_process_manager.py` ctor + `_read_brain` (:117–201), `normalizer_surface.py`,
+  `brain_dialog.py` seam (:303) + marker constants (:56–69), `config.py` `ai_root` (:130);
+  tests: `test_brain_corpus_integrity.py`, `test_brain_dialog.py` (:703–740),
+  `test_normalizer_brain.py`, `test_lab_providers.py` (:100–179),
+  `test_qa_provider_{brain,model}.py`, `e2e_harness.py` (:64, :147).
+- [x] Step 2 (skill audit): DONE — READ: `dev-ai-brain`, `python-idioms`,
+  `error-handling-patterns`, `structured-logging`, `python-testing-strategies`, `dry`
+  (probe + registry + qa shard), `superpowers:writing-plans`, `dev-hand-off`. SKIPPED with
+  one-line proof each (recorded in the plan's §Skill audit trail): layered-architecture,
+  design-patterns, async-python-patterns, telegram-features, mock-telegram-server,
+  postgres-patterns, redis-patterns, fastapi-patterns, test-quality, python-performance,
+  docker-patterns ×2, context7 (no external library surface newly exercised).
+- [x] Step 3 (best solution + reuse + ledger): DONE — External-API ledger: ALL in-repo deps
+  (`ClaudeProcessManager(common=)` `claude_process_manager.py:162-201` · `Settings.ai_root`
+  `config.py:130` · MagicMock consumer-shape proven by a LIVE probe: constructed
+  `QAProvider().process_manager(get_settings(), MagicMock())` → printed `common = ()`, Latin
+  needle absent). Reuse probe RE-RUN 2026-07-13 (`tooling.dry.probe.reuse_probe`, query «qa
+  provider common brain fragment include uzbek latin…») → no functional twin; mirror the 4
+  existing `common=` provider sites + the `test_lab_providers.py:122` equality-pin pattern.
+  Relocation path-grep: N/A — nothing moved/renamed.
+- [x] Step 4 (design re-review): DONE — the hand-off's one ⚠️ fork (sender's-language vs
+  `OUTPUT-LANGUAGE`) VERIFIED at the code seam before planning any edit
+  (`brain_dialog.py:303-304` + `messaging.md`) → two TRUE rules about two objects → Task 3
+  NAMES the objects, never unifies. The docstring-vs-builder fork closed docstring-only
+  (§4.23-H item 6 parks the refactor). Clarify log = 6 items, none open. No design defect →
+  no return to Design.
+- [x] Step 5 (write the plan): DONE — `superpowers:writing-plans` invoked; plan saved to
+  `docs/development/plans/2026-07-13-conveyor-2-brain-pack-plan.md` — 6 tasks (budget ~6–8,
+  hatch 16), draft wording for every brain edit + binding interface tokens and verified
+  «Title» citation targets, TDD RED→GREEN for the one code task, belt task with the LOCKED
+  pass bar (probe 7 red · probe 3 local · baseline `runs/after/`).
+- [x] Step 6 (self-verify gate): DONE — `## Self-verify (gate — Plan)` block complete, all 16
+  items PASS/N/A with proof; the fresh-eyes pass found and FIXED two plan defects (T5 Step 10
+  was a self-correcting step — rewritten declaratively; T4 Step 5 used ellipsis — made
+  explicit). Cross-ref grep (`Task [0-9]`, `Clarify #`) and placeholder grep
+  (`TBD|TODO|fill in|handle errors|appropriate`) → clean.
+- [x] Step 7 (test scope): DONE — canonical `pytest tests/` pinned in Global constraints and
+  in every task's full-suite step; subsets allowed only for the edit loop.
+- [x] Step 8 (finish): DONE — this ledger written and staged into the finish commit; hand-off
+  updated (Plan ticked with the work-commit hash, sections re-aimed at Execute,
+  `NEXT: Execute`); backlog ф1а row synced; pathspec commits, stage and commit as separate
+  calls. process-observations rows appended this session: 0 (stated in the hand-off).
