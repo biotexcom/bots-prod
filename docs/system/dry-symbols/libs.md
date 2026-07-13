@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: ef750929 · symbols 460 · documented 215 · undocumented 245 -->
+<!-- generated: 9870cd66 · symbols 460 · documented 215 · undocumented 245 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -11,7 +11,7 @@
 `add_to_pipeline_on_conn(conn, contact_id, disposition, created_by) -> int` · `libs/repositories/protocols.py:119`
 
 ## amend
-`amend_last(kind, extra) -> None` — Merge `extra` into the last turn of `kind` (O1 `shown`); warn if none. · `libs/llm/capture/recorder.py:89`
+`amend_last(kind, extra) -> None` — Merge `extra` into the last turn of `kind` (O1 `shown`); warn if none. · `libs/llm/capture/recorder.py:97`
 `amend_turn_payload(dialog_id, seq, extra) -> None` — The ONE write-once exception (O1 `shown`) — small human-text row. · `libs/llm/capture/repo.py:90`
 
 ## append
@@ -47,13 +47,13 @@
 ## clear
 `clear(telegram_id) -> None` — Boundary cleanup (design §2.3): pointer + every transcript key of the · `libs/llm/engine/redis_session_store.py:96`
 `clear_all(bot, chat_id) -> int` — Delete all tracked messages and clear the list. Returns count. · `libs/telegram/message_tracker.py:50`
-`clear_memory(telegram_id) -> None` — Boundary deletion (design §2.3): transcript keys + session pointer. · `libs/llm/engine/claude_process_manager.py:264`
+`clear_memory(telegram_id) -> None` — Boundary deletion (design §2.3): transcript keys + session pointer. · `libs/llm/engine/claude_process_manager.py:319`
 `clear_registry() -> None` — Test-only: reset the module-level registry between tests. · `libs/llm/mcp/registry.py:153`
 
 ## close
 `close(dialog_id, outcome) -> None` — Idempotent: first terminal verdict wins (outcome IS NULL guard). · `libs/llm/capture/repo.py:81`
-`close(outcome) -> None` — Enqueue the terminal close + shut the queue (idempotent per handle). · `libs/llm/capture/recorder.py:108`
-`close_for(surface, dialog_key, outcome) -> None` — Pop + close a registered handle; no-op when absent (over-callable, · `libs/llm/capture/recorder.py:179`
+`close(outcome) -> None` — Enqueue the terminal close + shut the queue (idempotent per handle). · `libs/llm/capture/recorder.py:116`
+`close_for(surface, dialog_key, outcome) -> None` — Pop + close a registered handle; no-op when absent (over-callable, · `libs/llm/capture/recorder.py:194`
 
 ## confirm
 `confirm_label() -> str` · `libs/templates/flows.py:56`
@@ -93,7 +93,7 @@
 `download(gs_uri, dest) -> None` · `libs/storage/gcs.py:73`
 
 ## drain
-`drain() -> None` — Await every pending write of every live handle, then stop the · `libs/llm/capture/recorder.py:188`
+`drain() -> None` — Await every pending write of every live handle, then stop the · `libs/llm/capture/recorder.py:203`
 `drain_pending_calendar_edits() -> None` · `libs/telegram/calendar.py:99`
 `drain_pending_classifications() -> None` — Test/shutdown helper (testing.md §21 drain discipline). · `libs/files/capture.py:72`
 `drain_pending_streams() -> None` · `libs/llm/engine/claude_runner.py:76`
@@ -187,7 +187,7 @@
 
 ## merge
 `merge_context(dialog_id, extra) -> None` — At most twice per dialog (TOAST discipline — design §2). · `libs/llm/capture/repo.py:72`
-`merge_context_once(extra) -> None` — Merge `extra` into the dialog context exactly once (TOAST discipline). · `libs/llm/capture/recorder.py:101`
+`merge_context_once(extra) -> None` — Merge `extra` into the dialog context exactly once (TOAST discipline). · `libs/llm/capture/recorder.py:109`
 
 ## no
 `no_access() -> str` · `libs/templates/manager_access.py:12`
@@ -234,7 +234,7 @@
 `replace_primary_phone_on_conn(conn, contact_id, phone) -> None` · `libs/ad_intake/repo.py:157`
 
 ## send
-`send(telegram_id, question, remember, on_init, tool_context, media, capture) -> AsyncGenerator[StreamEvent]` · `libs/llm/engine/claude_process_manager.py:377`
+`send(telegram_id, question, remember, on_init, tool_context, media, capture) -> AsyncGenerator[StreamEvent]` · `libs/llm/engine/claude_process_manager.py:463`
 `send_and_track(bot, chat_id, text, message_thread_id, kwargs) -> int` — Send a message and track its ID. Returns message_id. · `libs/telegram/message_tracker.py:34`
 `send_document(chat_id, document, message_thread_id, caption, parse_mode) -> Message` · `libs/telegram/group_sender.py:168`
 `send_document(chat_id, document, message_thread_id, caption, parse_mode) -> Message` · `libs/topics/topic_service.py:107`
@@ -277,9 +277,9 @@
 
 ## stop
 `stop() -> None` — Drain up to DRAIN_TIMEOUT_S, then cancel workers + leftover futures. · `libs/telegram/group_sender.py:355`
-`stop(telegram_id, reason) -> None` · `libs/llm/engine/claude_process_manager.py:269`
-`stop_all() -> None` · `libs/llm/engine/claude_process_manager.py:302`
-`stop_background(telegram_id, reason) -> None` · `libs/llm/engine/claude_process_manager.py:292`
+`stop(telegram_id, reason) -> None` · `libs/llm/engine/claude_process_manager.py:324`
+`stop_all() -> None` · `libs/llm/engine/claude_process_manager.py:357`
+`stop_background(telegram_id, reason) -> None` · `libs/llm/engine/claude_process_manager.py:347`
 
 ## sweep
 `sweep(source, now, on_deleted) -> int` — Delete every overdue + deletable topic; clear its thread cache. A · `libs/topics/topic_service.py:295`
@@ -344,7 +344,7 @@
 `md_to_telegram_html(text) -> str` — Escape `text`, then convert the **bold** / *italic* / `code` subset, · `libs/telegram/markdown_html.py:57`
 `move_to_trash_on_conn(conn, contact_id, reason, by) -> None` · `libs/repositories/protocols.py:85`
 `normalize_phone(raw) -> str` — Strip spaces, dashes and the leading ``+`` → digit-only storage/lookup form. · `libs/core/phone.py:42`
-`open(meta, register) -> DialogHandle` — Find-or-create the dialog + start its consumer; reuse a same-flow handle. · `libs/llm/capture/recorder.py:135`
+`open(meta, register) -> DialogHandle` — Find-or-create the dialog + start its consumer; reuse a same-flow handle. · `libs/llm/capture/recorder.py:143`
 `overdue(now) -> list[OverdueTopic]` · `libs/topics/topic_service.py:139`
 `owner_tab_unavailable_popup() -> str` · `libs/templates/main_keyboard.py:111`
 `party_for_surface(surface) -> str` — Default §4.20 party for an autominted dialog. A frame passes an · `libs/llm/capture/model.py:69`
@@ -376,7 +376,7 @@
 `to_bytes() -> bytes` · `libs/reporting/workbook.py:199`
 `topic_opened() -> str` · `libs/templates/topic_group.py:26`
 `translation_in_progress() -> str` · `libs/templates/content_filter.py:39`
-`try_open(meta, register) -> DialogHandle | None` — open() that DEGRADES to None on a DB failure — the answer path must · `libs/llm/capture/recorder.py:167`
+`try_open(meta, register) -> DialogHandle | None` — open() that DEGRADES to None on a DB failure — the answer path must · `libs/llm/capture/recorder.py:182`
 `unmapped_cyrillic(text) -> str` — The Cyrillic characters this guard would DROP rather than transliterate. · `libs/core/uzbek_latin.py:99`
 `unreadable(cause, raw) -> DocumentFacts` — The ONE unreadable constructor (owner proposal #4 — was 10 · `libs/llm/engine/document_reader.py:74`
 `unuploaded(older_than_minutes, limit) -> list[FileRecord]` — Rows whose GCS upload failed (gs_uri IS NULL) and are old enough · `libs/files/repo.py:94`
@@ -493,11 +493,11 @@
 `BehaviourLogMiddleware` — Central raw capture: button_pressed / message_received / popup_shown. · `libs/middleware/dispatcher/behaviour_log.py:44`
 `BrainDialogsRepo` — asyncpg writes for brain_dialogs (+turns); raises — the recorder swallows. · `libs/llm/capture/repo.py:29`
 `CachedManagerLookup` — Resolve a manager by telegram_id with a 60s positive+negative cache. · `libs/telegram/manager_lookup.py:22`
-`ClaudeProcessManager` · `libs/llm/engine/claude_process_manager.py:154`
+`ClaudeProcessManager` · `libs/llm/engine/claude_process_manager.py:209`
 `ClaudeVisionReader` · `libs/vision/claude_reader.py:81`
 `ContentFilterMiddleware` — Block message-events whose content type is not allowed for the current FSM state. · `libs/middleware/dialog/content_filter.py:38`
 `DialogHandle` — One open dialog: assigns seq synchronously and enqueues every DB write. · `libs/llm/capture/recorder.py:39`
-`DialogRecorder` — The ONE writer of brain_dialogs: opens handles + owns the drop-on-fail policy. · `libs/llm/capture/recorder.py:123`
+`DialogRecorder` — The ONE writer of brain_dialogs: opens handles + owns the drop-on-fail policy. · `libs/llm/capture/recorder.py:131`
 `DocumentReaderService` — The ONE shared vision service (unchanged external contract). Holds BOTH · `libs/llm/engine/document_reader.py:146`
 `FSMMessageTracker` — FSM-backed implementation of both bulk and named message tracking. · `libs/telegram/message_tracker.py:17`
 `FileCaptureService` · `libs/files/capture.py:78`

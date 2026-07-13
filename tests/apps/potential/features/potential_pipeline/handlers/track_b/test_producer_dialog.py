@@ -279,9 +279,7 @@ async def test_photo_captures_before_feeding(
 ) -> None:
     await _seed_entry(state, AsyncMock())
     order: list[str] = []
-    mocks.capture.capture.side_effect = lambda **kw: (
-        order.append("capture") or AsyncMock()()
-    )
+    mocks.capture.capture.side_effect = lambda **kw: order.append("capture")
 
     async def _feed(*a: Any, **kw: Any) -> None:
         order.append("feed")

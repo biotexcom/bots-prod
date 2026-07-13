@@ -468,7 +468,7 @@ async def test_run_once_placeholder_send_forbidden_returns_error() -> None:
 async def test_leave_closes_capture_with_outcome(test_pool: Any) -> None:
     from uuid import uuid4
 
-    from libs.llm.capture.model import DialogMeta
+    from libs.llm.capture.model import DialogMeta, DialogOutcome
     from libs.llm.capture.recorder import DialogRecorder
     from libs.llm.capture.repo import BrainDialogsRepo
     from libs.models.enums import Surface
@@ -502,7 +502,7 @@ async def test_leave_closes_capture_with_outcome(test_pool: Any) -> None:
     frid_c = f"f-{uuid4()}"
     await recorder.open(_meta(frid_c, 88))
     await claude_runner.leave_claude_surface(
-        88, (_mgr(88),), capture_outcome="confirmed"
+        88, (_mgr(88),), capture_outcome=DialogOutcome.CONFIRMED
     )
     await recorder.drain()
     assert await _outcome(frid_c) == "confirmed"

@@ -742,6 +742,59 @@ async def test_framed_send_records_message_and_reply(
 
 
 @_CAP_LOOP
+async def test_framed_error_records_turn_but_never_closes(
+    test_pool: asyncpg.Pool,
+) -> None:
+    # The mirror of the success test on the ERROR exit: a FRAMED handle records
+    # the error turn but the engine must NOT close it (only the frame/leave
+    # closes framed dialogs). Pins the `if automint:` guard on the error path.
+    recorder = _cap_recorder(test_pool)
+    handle = await recorder.open(_framed_meta(7))
+    fake, _cap = _fake_query([_result(is_error=True, result="boom")])
+    mgr = ClaudeProcessManager(
+        cwd="/x", recorder=recorder, surface=Surface.MANAGER_ANALYSES
+    )
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
+        events = await _collect(mgr, tid=7, q="q", capture=handle)
+    assert events[-1].kind == "error"
+    assert not handle.is_closed  # framed: engine records the error turn, never closes
+    handle.close(DialogOutcome.CANCELLED)
+    await recorder.drain()
+    rows = await test_pool.fetch(
+        "SELECT kind FROM call_bot.brain_dialog_turns"
+        " WHERE dialog_id = $1 ORDER BY seq",
+        handle.dialog_id,
+    )
+    assert rows[-1]["kind"] == "error"  # the error turn WAS recorded
+
+
+@_CAP_LOOP
+async def test_message_turn_actor_is_code_for_conveyor_tid_zero(
+    test_pool: asyncpg.Pool,
+) -> None:
+    # §4.20 "0 = code/conveyor": a send with tid=0 records the message turn as
+    # actor `code`, not the meta's party. Latent today (no tid=0 caller yet) but
+    # live, reachable code — pins it against a future conveyor surface.
+    recorder = _cap_recorder(test_pool)
+    handle = await recorder.open(_framed_meta(0))
+    fake, _cap = _fake_query([_result(result="ok")])
+    mgr = ClaudeProcessManager(
+        cwd="/x", recorder=recorder, surface=Surface.MANAGER_ANALYSES
+    )
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
+        await _collect(mgr, tid=0, q="conveyor question", capture=handle)
+    handle.close(DialogOutcome.CANCELLED)
+    await recorder.drain()
+    row = await test_pool.fetchrow(
+        "SELECT actor, actor_id FROM call_bot.brain_dialog_turns"
+        " WHERE dialog_id = $1 AND kind = 'message'",
+        handle.dialog_id,
+    )
+    assert row is not None and row["actor"] == "code"  # tid 0 → code, not party
+    assert row["actor_id"] is None  # actor_id = telegram_id or None
+
+
+@_CAP_LOOP
 async def test_automint_one_shot_answered(test_pool: asyncpg.Pool) -> None:
     recorder = _cap_recorder(test_pool)
     fake, _cap = _fake_query([_result(result="ok")])

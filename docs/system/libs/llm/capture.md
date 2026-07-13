@@ -42,8 +42,9 @@ Stored as plain text; in code they are `StrEnum`s so a typo is a type error.
   `doctor`, document_reader → `code`. A frame passes an explicit party instead (lab_1/lab_2
   arrive that way later).
 - `DialogMeta` (frozen slots): `surface`, `party`, `flow_run_id`, `initiator_id`,
-  `dialog_key`, `contact_id`, `context`. `registry_key` = `(surface.value, dialog_key or
-  initiator_id)`.
+  `dialog_key`, `contact_id`, `context`. `registry_key` = `(surface.value, dialog_key if
+  dialog_key is not None else initiator_id)` — `is not None`, so a valid falsy key (a
+  negative `-lab_id`, or 0) never falls back to `initiator_id`.
 - `TurnRow` (NamedTuple): the insert arg-bundle for `BrainDialogsRepo.insert_turn`.
 
 ## Components ↔ files

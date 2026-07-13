@@ -4,6 +4,7 @@ DB for the write-through cases; a MagicMock pool for the swallow-failure case.""
 
 from __future__ import annotations
 
+import asyncio
 from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
@@ -16,7 +17,9 @@ from libs.llm.capture.recorder import DialogRecorder
 from libs.llm.capture.repo import BrainDialogsRepo
 from libs.models.enums import Surface
 
-pytestmark = [pytest.mark.asyncio(loop_scope="session")]
+# timeout: a drain() join-before-cancel ordering regression HANGS rather than
+# fails red (pr-test-analyzer) — the marker turns a hang into a clean failure.
+pytestmark = [pytest.mark.asyncio(loop_scope="session"), pytest.mark.timeout(30)]
 
 
 def _meta(**over: object) -> DialogMeta:
@@ -28,6 +31,27 @@ def _meta(**over: object) -> DialogMeta:
     }
     base.update(over)
     return DialogMeta(**base)  # type: ignore[arg-type]
+
+
+class _GatedRepo(BrainDialogsRepo):
+    """find_or_create that parks the FIRST caller until the SECOND arrives, so
+    two concurrent opens are both past open()'s pre-check before either
+    registers — the exact interleaving of the TOCTOU race."""
+
+    __slots__ = ("_gate", "_seen")
+
+    def __init__(self, pool: asyncpg.Pool) -> None:
+        super().__init__(pool)
+        self._gate = asyncio.Event()
+        self._seen = 0
+
+    async def find_or_create(self, meta: DialogMeta) -> tuple[int, int]:
+        self._seen += 1
+        if self._seen == 1:
+            await self._gate.wait()
+        else:
+            self._gate.set()
+        return await super().find_or_create(meta)
 
 
 async def test_sync_seq_under_interleaved_enqueues(test_pool: asyncpg.Pool) -> None:
@@ -162,6 +186,74 @@ async def test_merge_context_once_enqueues_at_most_one(
         handle.dialog_id,
     )
     assert row is not None and row["context"]["model"] == "opus"  # first wins
+
+
+async def test_write_after_close_is_dropped_not_raised(
+    test_pool: asyncpg.Pool,
+) -> None:
+    recorder = DialogRecorder(BrainDialogsRepo(test_pool))
+    handle = await recorder.open(_meta())
+    handle.close(DialogOutcome.CANCELLED)  # shuts the queue
+    # A racing late write from an orphaned stream must be a silent DROP, never a
+    # QueueShutDown escaping onto the answer path.
+    handle.record_turn(TurnActor.BRAIN, TurnKind.BRAIN_REPLY, {"text": "late"})
+    handle.merge_context_once({"model": "x"})
+    handle.amend_last(TurnKind.BRAIN_REPLY, {"shown": "y"})
+    await recorder.drain()  # must not raise
+
+
+async def test_consumer_crash_evicts_handle_from_registry() -> None:
+    pool = MagicMock()
+    pool.fetchval = AsyncMock(side_effect=[7, 0])  # find_or_create: dialog_id, max_seq
+    # insert_turn raises a NON-_SWALLOWED error → the consumer task crashes.
+    pool.execute = AsyncMock(side_effect=ValueError("bug in _apply"))
+    recorder = DialogRecorder(BrainDialogsRepo(pool))
+    meta = _meta(dialog_key=1)
+    with structlog.testing.capture_logs() as logs:
+        handle = await recorder.open(meta)
+        assert recorder._open_by_key.get(meta.registry_key) is handle
+        [task] = list(recorder._consumers)
+        handle.record_turn(TurnActor.MANAGER, TurnKind.MESSAGE, {"p": "a"})
+        await asyncio.gather(task, return_exceptions=True)  # let the consumer crash
+        await asyncio.sleep(0)  # let the done-callback (call_soon) evict the handle
+    assert meta.registry_key not in recorder._open_by_key  # evicted, not left live
+    assert any(e["event"] == "dialog_capture_consumer_crashed" for e in logs)
+
+
+async def test_concurrent_open_same_key_displaces_loser_no_orphan(
+    test_pool: asyncpg.Pool,
+) -> None:
+    meta_a = _meta(dialog_key=99)  # same key…
+    meta_b = _meta(dialog_key=99)  # …different flow_run_id (uuid4 differs)
+    # Force BOTH opens past their pre-check before EITHER registers: caller #1
+    # parks inside find_or_create; caller #2 runs its pre-check (sees nothing),
+    # then releases #1. Whoever registers second must displace the first.
+    recorder = DialogRecorder(_GatedRepo(test_pool))
+    ha, hb = await asyncio.gather(recorder.open(meta_a), recorder.open(meta_b))
+    registered = recorder._open_by_key[meta_a.registry_key]
+    assert registered is ha or registered is hb  # exactly one wins the key
+    loser = hb if registered is ha else ha
+    await recorder.drain()
+    row = await test_pool.fetchrow(
+        "SELECT outcome FROM call_bot.brain_dialogs WHERE id = $1",
+        loser.dialog_id,
+    )
+    assert row is not None and row["outcome"] == "cancelled"  # displaced, not orphaned
+
+
+async def test_drain_flushes_and_reaps_abandoned_dialog(
+    test_pool: asyncpg.Pool,
+) -> None:
+    recorder = DialogRecorder(BrainDialogsRepo(test_pool))
+    handle = await recorder.open(_meta())
+    handle.record_turn(TurnActor.MANAGER, TurnKind.MESSAGE, {"p": "a"})  # never closed
+    await recorder.drain()  # flushes the queued write, then cancels the idle consumer
+    rows = await test_pool.fetch(
+        "SELECT seq FROM call_bot.brain_dialog_turns WHERE dialog_id = $1",
+        handle.dialog_id,
+    )
+    assert [r["seq"] for r in rows] == [1]  # the queued turn landed before cancel
+    assert not recorder._consumers  # consumer reaped
 
 
 async def test_amend_miss_warns(test_pool: asyncpg.Pool) -> None:

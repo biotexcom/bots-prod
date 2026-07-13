@@ -41,7 +41,7 @@ from libs.flows.brain_dialog import (
 )
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.lab_link import CandidateLabSink
-from libs.llm.capture.model import DialogMeta
+from libs.llm.capture.model import DialogMeta, DialogOutcome
 from libs.llm.engine.claude_runner import leave_claude_surface
 from libs.llm.mcp.registry import ToolContext
 from libs.models.enums import Surface
@@ -277,7 +277,7 @@ def create_lab_dialog_router() -> Router:  # noqa: C901, PLR0915
         await leave_claude_surface(
             (-cfg.lab_id if send_id is None else int(send_id)),
             (manager,),
-            capture_outcome="confirmed",  # ф2: the ✅ closes the lab dialog confirmed
+            capture_outcome=DialogOutcome.CONFIRMED,  # ф2: ✅ closes lab dialog
         )
         logger.info(
             "lab_dialog_completed",

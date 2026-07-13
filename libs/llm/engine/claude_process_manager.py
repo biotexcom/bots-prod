@@ -125,6 +125,61 @@ def _map_tools(tools: str) -> list[str] | ToolsPreset:
     return [t.strip() for t in tools.split(",")]
 
 
+def _capture_message_turn(
+    handle: DialogHandle | None,
+    telegram_id: int,
+    question: str,
+    *,
+    resumed: bool,
+) -> None:
+    """§4.5: record the turn ONCE, before the resume-retry loop — a silent
+    fresh retry must not duplicate it. No-op when uncaptured."""
+    if handle is None:
+        return
+    actor = TurnActor.CODE if telegram_id == 0 else TurnActor(handle.meta.party)
+    handle.record_turn(
+        actor,
+        TurnKind.MESSAGE,
+        {"prompt": question, "resumed": resumed},
+        actor_id=telegram_id or None,
+    )
+
+
+def _capture_error_turn(
+    handle: DialogHandle | None, *, automint: bool, error: str
+) -> None:
+    """Record the CODE error turn and, for an autominted dialog, close it.
+    Shared by every terminal error path in `send()` (idle timeout / a
+    resume-exhausted `ResultMessage` / a `ClaudeSDKError`) — same recording,
+    different trigger. No-op when uncaptured."""
+    if handle is None:
+        return
+    handle.record_turn(TurnActor.CODE, TurnKind.ERROR, {"error": error})
+    if automint:
+        handle.close(DialogOutcome.ERROR)
+
+
+def _capture_answered_turn(
+    handle: DialogHandle | None, *, automint: bool, text: str
+) -> None:
+    """Record the BRAIN reply turn and, for an autominted dialog, close it.
+    Shared by both success paths in `send()` (a successful `ResultMessage` /
+    the stream-closed-without-result fallback). No-op when uncaptured."""
+    if handle is None:
+        return
+    handle.record_turn(TurnActor.BRAIN, TurnKind.BRAIN_REPLY, {"text": text})
+    if automint:
+        handle.close(DialogOutcome.ANSWERED)
+
+
+def _close_automint_on_exit(handle: DialogHandle | None, *, automint: bool) -> None:
+    """Close a still-open automint on ANY early exit (GeneratorExit / cancel /
+    break — `send()`'s `finally`). Framed handles are NEVER closed here; their
+    frame/leave owns the close."""
+    if automint and handle is not None and not handle.is_closed:
+        handle.close(DialogOutcome.CANCELLED)
+
+
 def _read_brain(brain_dir: str, common: tuple[str, ...]) -> str:
     """Assemble a surface's brain into one system-prompt string: its
     `CLAUDE.md`, then each `sorted(.claude/rules/*.md)`, then each named common
@@ -374,6 +429,37 @@ class ClaudeProcessManager:
             max_buffer_size=_MAX_BUFFER_SIZE,
         )
 
+    async def _try_automint_open(self, telegram_id: int) -> DialogHandle | None:
+        """§4.5: mint a one-shot dialog for a caller with no frame (engine-
+        owned — register=False so a nested read_file send never reuses it).
+        try_open DEGRADES to None on a DB failure — a raised open() would
+        crash this reply (capture never breaks the answer path). Requires
+        self._recorder/self._surface — only called when both are set."""
+        assert self._recorder is not None
+        assert self._surface is not None  # ctor invariant
+        return await self._recorder.try_open(
+            DialogMeta(
+                surface=self._surface,
+                party=party_for_surface(self._surface),
+                flow_run_id=str(uuid4()),
+                initiator_id=telegram_id,
+                context={"automint": True},
+            ),
+            register=False,
+        )
+
+    def _wire_capture(
+        self, handle: DialogHandle | None, tool_context: ToolContext | None
+    ) -> None:
+        """Merge the once-per-dialog context + inject the handle into the
+        tool signals (§4.5/§4.6) — no-op when uncaptured."""
+        if handle is None:
+            return
+        handle.merge_context_once(self._merged_context())
+        if tool_context is not None:
+            tool_context.signals.dialog_id = handle.dialog_id
+            tool_context.signals.capture = handle
+
     async def send(  # noqa: C901, PLR0912, PLR0915
         self,
         telegram_id: int,
@@ -400,25 +486,9 @@ class ClaudeProcessManager:
         automint = False
         try:
             if handle is None and self._recorder is not None:
-                assert self._surface is not None  # ctor invariant
-                # try_open DEGRADES to None on a DB failure — a raised open()
-                # would crash this reply (capture never breaks the answer path).
-                handle = await self._recorder.try_open(
-                    DialogMeta(
-                        surface=self._surface,
-                        party=party_for_surface(self._surface),
-                        flow_run_id=str(uuid4()),
-                        initiator_id=telegram_id,
-                        context={"automint": True},
-                    ),
-                    register=False,
-                )
+                handle = await self._try_automint_open(telegram_id)
                 automint = handle is not None
-            if handle is not None:
-                handle.merge_context_once(self._merged_context())
-                if tool_context is not None:
-                    tool_context.signals.dialog_id = handle.dialog_id
-                    tool_context.signals.capture = handle
+            self._wire_capture(handle, tool_context)
             async with self._pool.slot():
                 resume_sid = (
                     await self._store.get_pointer(telegram_id)
@@ -436,20 +506,9 @@ class ClaudeProcessManager:
                     has_media=media is not None,
                 )
                 attempt_resume = resume_sid
-                if handle is not None:
-                    # ONCE, before the resume loop: a silent fresh retry must
-                    # not duplicate the message turn (§4.5).
-                    actor = (
-                        TurnActor.CODE
-                        if telegram_id == 0
-                        else TurnActor(handle.meta.party)
-                    )
-                    handle.record_turn(
-                        actor,
-                        TurnKind.MESSAGE,
-                        {"prompt": question, "resumed": resume_sid is not None},
-                        actor_id=telegram_id or None,
-                    )
+                _capture_message_turn(
+                    handle, telegram_id, question, resumed=resume_sid is not None
+                )
                 while True:  # at most 2 iterations: resumed attempt → fresh retry
                     answer = ""
                     retry_fresh_error: str | None = None
@@ -485,14 +544,9 @@ class ClaudeProcessManager:
                                     # no second (paid) attempt. The literal
                                     # "timeout" is load-bearing: classify_error
                                     # maps it to the timeout banner.
-                                    if handle is not None:
-                                        handle.record_turn(
-                                            TurnActor.CODE,
-                                            TurnKind.ERROR,
-                                            {"error": "timeout"},
-                                        )
-                                        if automint:
-                                            handle.close(DialogOutcome.ERROR)
+                                    _capture_error_turn(
+                                        handle, automint=automint, error="timeout"
+                                    )
                                     yield StreamEvent(kind="error", text="timeout")
                                     return
                                 if message is None:
@@ -538,14 +592,9 @@ class ClaudeProcessManager:
                                                 error=err,
                                                 api_error_status=result.api_error_status,
                                             )
-                                            if handle is not None:
-                                                handle.record_turn(
-                                                    TurnActor.CODE,
-                                                    TurnKind.ERROR,
-                                                    {"error": err},
-                                                )
-                                                if automint:
-                                                    handle.close(DialogOutcome.ERROR)
+                                            _capture_error_turn(
+                                                handle, automint=automint, error=err
+                                            )
                                             yield StreamEvent(kind="error", text=err)
                                             return
                                         if remember and self._store is not None:
@@ -565,14 +614,9 @@ class ClaudeProcessManager:
                                             tid=telegram_id,
                                             answer_len=len(final),
                                         )
-                                        if handle is not None:
-                                            handle.record_turn(
-                                                TurnActor.BRAIN,
-                                                TurnKind.BRAIN_REPLY,
-                                                {"text": final},
-                                            )
-                                            if automint:
-                                                handle.close(DialogOutcome.ANSWERED)
+                                        _capture_answered_turn(
+                                            handle, automint=automint, text=final
+                                        )
                                         yield StreamEvent(kind="end", text=final)
                                         return
                                     case _:
@@ -593,14 +637,7 @@ class ClaudeProcessManager:
                                 tid=telegram_id,
                                 error=str(e),
                             )
-                            if handle is not None:
-                                handle.record_turn(
-                                    TurnActor.CODE,
-                                    TurnKind.ERROR,
-                                    {"error": str(e)},
-                                )
-                                if automint:
-                                    handle.close(DialogOutcome.ERROR)
+                            _capture_error_turn(handle, automint=automint, error=str(e))
                             yield StreamEvent(kind="error", text=str(e))
                             return
                     if retry_fresh_error is None and attempt_resume is not None:
@@ -628,21 +665,10 @@ class ClaudeProcessManager:
                         tid=telegram_id,
                         answer_len=len(answer),
                     )
-                    if handle is not None:
-                        handle.record_turn(
-                            TurnActor.BRAIN,
-                            TurnKind.BRAIN_REPLY,
-                            {"text": answer},
-                        )
-                        if automint:
-                            handle.close(DialogOutcome.ANSWERED)
+                    _capture_answered_turn(handle, automint=automint, text=answer)
                     yield StreamEvent(kind="end", text=answer)
                     return
         finally:
             self._active.discard(telegram_id)
             logger.info("claude_process_finished", tid=telegram_id)
-            # Close a still-open automint on ANY early exit (clarify 10 —
-            # GeneratorExit / cancel / break). Framed handles are NEVER closed
-            # here; their frame/leave owns the close.
-            if automint and handle is not None and not handle.is_closed:
-                handle.close(DialogOutcome.CANCELLED)
+            _close_automint_on_exit(handle, automint=automint)

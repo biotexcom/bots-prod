@@ -892,16 +892,32 @@ class LabIntakeService:
             on_stage=on_stage,
         )
         error_text = ""
-        async with contextlib.aclosing(
-            self._operator.send(
-                operator_id, prompt, remember=False, tool_context=ctx, capture=handle
-            )
-        ) as stream:
-            async for ev in stream:
-                if ev.kind == "error":
-                    error_text = ev.text
-        if handle is not None:
-            handle.close(DialogOutcome.ERROR if error_text else DialogOutcome.ANSWERED)
+        try:
+            async with contextlib.aclosing(
+                self._operator.send(
+                    operator_id,
+                    prompt,
+                    remember=False,
+                    tool_context=ctx,
+                    capture=handle,
+                )
+            ) as stream:
+                async for ev in stream:
+                    if ev.kind == "error":
+                        error_text = ev.text
+            if handle is not None:
+                handle.close(
+                    DialogOutcome.ERROR if error_text else DialogOutcome.ANSWERED
+                )
+        finally:
+            # This per-file handle is UNREGISTERED (register=False), so the engine's
+            # automint safety net never covers it and close_for can't reach it — the
+            # ONLY closer is above. If the run is cancelled/errors before it (deploy
+            # mid-intake, upstream timeout), close CANCELLED here so the dialog never
+            # leaks open forever (code-review). close is idempotent → no-op on the
+            # happy path.
+            if handle is not None and not handle.is_closed:
+                handle.close(DialogOutcome.CANCELLED)
         return error_text
 
     async def _on_failure(

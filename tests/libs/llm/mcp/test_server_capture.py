@@ -132,6 +132,56 @@ async def test_result_over_cap_stored_by_reference(
     assert "text" not in payload
 
 
+async def test_result_at_cap_8000_stays_inline(
+    monkeypatch: pytest.MonkeyPatch, test_pool: asyncpg.Pool
+) -> None:
+    text = "x" * 8000  # EXACTLY the cap → inline (the boundary is `<=`)
+    recorder = DialogRecorder(BrainDialogsRepo(test_pool))
+    handle = await recorder.open(_lab_meta(80))
+    _register_tool(
+        AsyncMock(return_value={"content": [{"type": "text", "text": text}]})
+    )
+    handler = _grab_handler(monkeypatch, _lab_ctx(handle, with_capture=True))
+    await handler({})
+    handle.close(DialogOutcome.ANSWERED)
+    await recorder.drain()
+    row = await test_pool.fetchrow(
+        "SELECT payload FROM call_bot.brain_dialog_turns"
+        " WHERE dialog_id = $1 AND kind = 'tool_result'",
+        handle.dialog_id,
+    )
+    assert row is not None
+    payload = row["payload"]
+    assert payload["size"] == 8000
+    assert payload["text"] == text  # stored inline, NOT by reference
+    assert "by_reference" not in payload
+
+
+async def test_result_one_over_cap_8001_by_reference(
+    monkeypatch: pytest.MonkeyPatch, test_pool: asyncpg.Pool
+) -> None:
+    text = "x" * 8001  # one char over → flips to by_reference
+    recorder = DialogRecorder(BrainDialogsRepo(test_pool))
+    handle = await recorder.open(_lab_meta(81))
+    _register_tool(
+        AsyncMock(return_value={"content": [{"type": "text", "text": text}]})
+    )
+    handler = _grab_handler(monkeypatch, _lab_ctx(handle, with_capture=True))
+    await handler({})
+    handle.close(DialogOutcome.ANSWERED)
+    await recorder.drain()
+    row = await test_pool.fetchrow(
+        "SELECT payload FROM call_bot.brain_dialog_turns"
+        " WHERE dialog_id = $1 AND kind = 'tool_result'",
+        handle.dialog_id,
+    )
+    assert row is not None
+    payload = row["payload"]
+    assert payload["size"] == 8001
+    assert payload["by_reference"] is True
+    assert "text" not in payload
+
+
 async def test_no_capture_records_nothing(
     monkeypatch: pytest.MonkeyPatch, test_pool: asyncpg.Pool
 ) -> None:

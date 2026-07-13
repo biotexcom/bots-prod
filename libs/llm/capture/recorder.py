@@ -81,10 +81,18 @@ class DialogHandle:
         """Assign the next seq (synchronously) and enqueue the turn insert."""
         self._seq += 1
         self._last_seq_by_kind[kind] = self._seq
-        self._queue.put_nowait(
-            ("turn", self._seq, actor.value, actor_id, kind.value, payload)
-        )
+        self._enqueue(("turn", self._seq, actor.value, actor_id, kind.value, payload))
         return self._seq
+
+    def _enqueue(self, op: _Op) -> None:
+        """Enqueue one write, DROPPING it if this handle already closed (its
+        queue is shut). A close race — open() displacing a stale handle whose
+        orphaned fire-and-forget stream still writes — must be harmless, never
+        an exception escaping onto the answer path (silent-failure review)."""
+        try:
+            self._queue.put_nowait(op)
+        except asyncio.QueueShutDown:
+            logger.debug("dialog_capture_write_after_close", dialog_id=self._dialog_id)
 
     def amend_last(self, kind: TurnKind, extra: dict[str, Any]) -> None:
         """Merge `extra` into the last turn of `kind` (O1 `shown`); warn if none."""
@@ -96,14 +104,14 @@ class DialogHandle:
                 kind=kind.value,
             )
             return
-        self._queue.put_nowait(("amend", seq, extra))
+        self._enqueue(("amend", seq, extra))
 
     def merge_context_once(self, extra: dict[str, Any]) -> None:
         """Merge `extra` into the dialog context exactly once (TOAST discipline)."""
         if self._merged:
             return
         self._merged = True
-        self._queue.put_nowait(("merge", extra))
+        self._enqueue(("merge", extra))
 
     def close(self, outcome: DialogOutcome) -> None:
         """Enqueue the terminal close + shut the queue (idempotent per handle)."""
@@ -136,18 +144,25 @@ class DialogRecorder:
         """Find-or-create the dialog + start its consumer; reuse a same-flow handle."""
         if register:
             existing = self._open_by_key.get(meta.registry_key)
-            if existing is not None:
-                if existing.meta.flow_run_id == meta.flow_run_id:
-                    return existing  # same dialog, next turn — reuse
-                logger.warning(
-                    "dialog_capture_handle_overwritten",
-                    key=meta.registry_key,
-                    old_flow_run_id=existing.meta.flow_run_id,
-                )
-                existing.close(DialogOutcome.CANCELLED)
+            if existing is not None and existing.meta.flow_run_id == meta.flow_run_id:
+                return existing  # same dialog, next turn — reuse
         dialog_id, max_seq = await self._repo.find_or_create(meta)
         handle = DialogHandle(dialog_id, max_seq, meta)
         if register:
+            # Re-check AFTER the await: a concurrent open() for the same key can
+            # register a different-flow handle while find_or_create awaited (two
+            # lab operators in one topic — dialog_key is topic-scoped, but FSM
+            # isolation is per-operator). Close whichever handle we displace so it
+            # is never orphaned (a stale handle left open forever). Last writer
+            # wins the key; its late writes are dropped by _enqueue's shut guard.
+            prior = self._open_by_key.get(meta.registry_key)
+            if prior is not None and prior.meta.flow_run_id != meta.flow_run_id:
+                logger.warning(
+                    "dialog_capture_handle_overwritten",
+                    key=meta.registry_key,
+                    old_flow_run_id=prior.meta.flow_run_id,
+                )
+                prior.close(DialogOutcome.CANCELLED)
             self._open_by_key[meta.registry_key] = handle
         task = asyncio.create_task(
             self._consume(handle), name=f"dialog-capture-{dialog_id}"
@@ -228,12 +243,26 @@ class DialogRecorder:
                 await self._repo.merge_context(dialog_id, extra)
             case ("close", outcome):
                 await self._repo.close(dialog_id, outcome)
+            case _:  # unreachable in correct code — a producer enqueued a bad op
+                logger.error(
+                    "dialog_capture_unknown_op",
+                    dialog_id=dialog_id,
+                    op_tag=op[0] if op else None,
+                )
 
     def _on_consumer_done(self, task: asyncio.Task[None]) -> None:
-        self._consumers.pop(task, None)
+        handle = self._consumers.pop(task, None)
         if not task.cancelled() and task.exception() is not None:
             logger.error(
                 "dialog_capture_consumer_crashed",
                 task=task.get_name(),
                 exc_info=task.exception(),
             )
+            # A crashed consumer no longer drains its queue: evict the handle
+            # from the registry so a later open() re-attaches fresh instead of
+            # enqueuing into a queue nobody serves (silent-failure review). Only
+            # evict if it is STILL the registered handle — never a newer one.
+            if handle is not None:
+                key = handle.meta.registry_key
+                if self._open_by_key.get(key) is handle:
+                    del self._open_by_key[key]

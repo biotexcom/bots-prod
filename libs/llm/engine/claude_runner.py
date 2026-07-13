@@ -224,7 +224,7 @@ async def leave_claude_surface(
     managers: tuple[ClaudeProcessManager, ...],
     *,
     after: Callable[[], Awaitable[Any]] | None = None,
-    capture_outcome: str = "cancelled",
+    capture_outcome: DialogOutcome = DialogOutcome.CANCELLED,
 ) -> None:
     """Unified catch-all cleanup (design §4.1/§2.3): cancel the in-flight runner
     task, stop every given manager's process for this tid (free if none), delete
@@ -241,7 +241,7 @@ async def leave_claude_surface(
     for manager in managers:
         recorder = manager.recorder
         if recorder is not None and manager.surface is not None:
-            recorder.close_for(manager.surface, tid, DialogOutcome(capture_outcome))
+            recorder.close_for(manager.surface, tid, capture_outcome)
     if after is not None:
         await after()
     logger.info("claude_surface_left", tid=tid)
