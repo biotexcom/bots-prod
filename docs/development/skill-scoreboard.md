@@ -11,8 +11,11 @@ step-2 verification of changes applied in this window.
 
 ## Window 2026-06-27 → 2026-07-13 (seed row set, mined interactively at P12 apply)
 
-Stage medians (output-tokens per session): Design 426,405 (n=25) · Plan 318,191 (n=24) ·
-Execute 485,597 (n=24) · Post-work 506,671 (n=23) · other 8,989 (n=427).
+Stage medians per session, output / fresh-input (fresh-input = `input_tokens` +
+`cache_creation` — the context-weight axis where rules-diet effects show):
+Design 426,405 / 2,830,640 (n=25) · Plan 318,191 / 2,537,047 (n=24) ·
+Execute 485,597 / 4,260,098 (n=24) · Post-work 470,268 / 2,834,147 (n=24) ·
+other 9,004 / 89,362 (n=428). Window totals: output 67.98M · fresh-input 523.18M.
 
 | Skill / command | Runs | Last change | Did it help (next retro fills) |
 |---|---|---|---|

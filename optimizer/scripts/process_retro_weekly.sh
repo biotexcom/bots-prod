@@ -23,12 +23,21 @@ export PATH="/root/.local/bin:$PATH"
 cd "$REPO"
 mkdir -p "$REPORT_DIR" "$LOG_DIR"
 
+# Pre-mine transcript stats OUTSIDE the sandbox (retro-P12): the headless session
+# cannot read ~/.claude/projects itself, so this script mines the last-8-days
+# transcripts here and hands the numbers over as a repo file the session CAN read.
+STATS="$LOG_DIR/$DATE.stats.txt"
+find /root/.claude/projects/-root-clinic-bot -maxdepth 1 -name '*.jsonl' -mtime -8 -print0 \
+  | xargs -0 python3 "$REPO/others/retro_speed_mine.py" --stats > "$STATS" 2>&1 \
+  || echo "miner failed — tokens: n/a" > "$STATS"
+
 PROMPT="/process-retro UNATTENDED weekly run (no owner in the loop). Follow the command EXACTLY in its unattended mode:
 1. The APPLY path is DISABLED — do NOT edit CLAUDE.md, .claude/rules/*, .claude/skills/*, .claude/commands/*, .claude/hooks/*; proposals go to the report ONLY.
 2. Write the full ranked report to $REPORT — STRICTLY English, like every dev-cycle artifact. Top: a short owner summary (entry counts + one line per proposal), then the full proposals (dimension tag + exact file + before/after diff sketch + evidence + expected effect + how the next retro verifies it).
 3. Still do the accumulator bookkeeping in docs/development/process-observations.md.
 4. Inputs unavailable headless (e.g. claude-mem MCP) — skip them and note that in the report.
 5. Do NOT run git commit or git push. Leave all files uncommitted for the owner's normal flow.
+6. Pre-mined transcript stats for this window (token medians per stage + skill-run counts) are at $STATS — read that file for the step-8 token metric and the step-8b scoreboard; do NOT try to read ~/.claude/projects transcripts yourself (sandboxed).
 ultrathink"
 
 STATUS=ok
