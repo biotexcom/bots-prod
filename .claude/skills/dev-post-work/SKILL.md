@@ -109,6 +109,10 @@ task-by-task; this commits only what Post-work repaired.)
 - Orphan sweep (per `process.md`): any file in `docs/development/plans/` or `handoff/` with NO
   backlog row referencing it → DELETE (its phase finished). A design / plan still referenced by a
   pending row (incl. a multi-phase design) is NOT an orphan.
+- Worktree-branch sweep: `worktree-agent-*` branches fully MERGED into master
+  (`git branch --merged master`) → delete (the work already lives in master). UNMERGED ones →
+  a line in the hand-off's «⚠️ Owner — proposals» block — never silent-delete (the branch is the
+  only reference to that code; proven: three 2026-03 visa branches sat invisible for 3.5 months).
 - If a NEXT / continuation phase exists → SEED its hand-off (invoke `dev-hand-off`, `NEXT:` = its
   first undone stage) from its design + backlog row. If none → create nothing.
 - **Step ledger (BLOCKING) — write `docs/development/ledger.md`:** a `## Step ledger`, one line per step
