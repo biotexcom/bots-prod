@@ -1,0 +1,215 @@
+"""DialogRecorder + DialogHandle — the ONE writer of brain_dialogs (ф2 §4.4).
+
+Write path (D2): seq is assigned SYNCHRONOUSLY in memory; every DB write is
+enqueued onto the handle's FIFO queue and performed by one consumer task per
+handle (strong ref on the recorder, done-callback logs). Every repo call is
+wrapped narrow and DROPPED on failure — capture never retries and never
+touches the answer path. Restart (D7): the handle is memory-only; the next
+open() re-attaches by flow_run_id (UNIQUE) and continues from max(seq)."""
+
+from __future__ import annotations
+
+import asyncio
+from typing import TYPE_CHECKING, Any
+
+import asyncpg
+import structlog
+
+from libs.llm.capture.model import DialogMeta, DialogOutcome, TurnActor, TurnKind
+
+if TYPE_CHECKING:
+    from libs.llm.capture.repo import BrainDialogsRepo
+    from libs.models.enums import Surface
+
+logger = structlog.get_logger(__name__)
+
+_SWALLOWED = (asyncpg.PostgresError, asyncpg.InterfaceError, OSError)
+
+# Queue ops: ("turn", seq, actor, actor_id, kind, payload) |
+# ("amend", seq, extra) | ("merge", extra) | ("close", outcome)
+type _Op = tuple[Any, ...]
+
+
+class DialogHandle:
+    __slots__ = (
+        "_closed",
+        "_dialog_id",
+        "_last_seq_by_kind",
+        "_merged",
+        "_meta",
+        "_queue",
+        "_seq",
+    )
+
+    def __init__(self, dialog_id: int, max_seq: int, meta: DialogMeta) -> None:
+        self._dialog_id = dialog_id
+        self._seq = max_seq
+        self._meta = meta
+        self._queue: asyncio.Queue[_Op] = asyncio.Queue()
+        self._last_seq_by_kind: dict[TurnKind, int] = {}
+        self._merged = False
+        self._closed = False
+
+    @property
+    def dialog_id(self) -> int:
+        return self._dialog_id
+
+    @property
+    def meta(self) -> DialogMeta:
+        return self._meta
+
+    @property
+    def is_closed(self) -> bool:
+        return self._closed
+
+    def record_turn(
+        self,
+        actor: TurnActor,
+        kind: TurnKind,
+        payload: dict[str, Any],
+        *,
+        actor_id: int | None = None,
+    ) -> int:
+        self._seq += 1
+        self._last_seq_by_kind[kind] = self._seq
+        self._queue.put_nowait(
+            ("turn", self._seq, actor.value, actor_id, kind.value, payload)
+        )
+        return self._seq
+
+    def amend_last(self, kind: TurnKind, extra: dict[str, Any]) -> None:
+        seq = self._last_seq_by_kind.get(kind)
+        if seq is None:
+            logger.warning(
+                "dialog_capture_amend_miss",
+                dialog_id=self._dialog_id,
+                kind=kind.value,
+            )
+            return
+        self._queue.put_nowait(("amend", seq, extra))
+
+    def merge_context_once(self, extra: dict[str, Any]) -> None:
+        if self._merged:
+            return
+        self._merged = True
+        self._queue.put_nowait(("merge", extra))
+
+    def close(self, outcome: DialogOutcome) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        self._queue.put_nowait(("close", outcome.value))
+        self._queue.shutdown()  # consumer drains the queue, then exits
+        logger.info(
+            "dialog_capture_closed",
+            dialog_id=self._dialog_id,
+            outcome=outcome.value,
+            turns=self._seq,
+        )
+
+
+class DialogRecorder:
+    __slots__ = ("_consumers", "_open_by_key", "_repo")
+
+    def __init__(self, repo: BrainDialogsRepo) -> None:
+        self._repo = repo
+        self._open_by_key: dict[tuple[str, int], DialogHandle] = {}
+        # Every live consumer task → its handle. Registered AND unregistered
+        # (automint / lab-intake) handles are here, so drain() flushes them all.
+        self._consumers: dict[asyncio.Task[None], DialogHandle] = {}
+
+    async def open(
+        self, meta: DialogMeta, *, register: bool = True
+    ) -> DialogHandle:
+        if register:
+            existing = self._open_by_key.get(meta.registry_key)
+            if existing is not None:
+                if existing.meta.flow_run_id == meta.flow_run_id:
+                    return existing  # same dialog, next turn — reuse
+                logger.warning(
+                    "dialog_capture_handle_overwritten",
+                    key=meta.registry_key,
+                    old_flow_run_id=existing.meta.flow_run_id,
+                )
+                existing.close(DialogOutcome.CANCELLED)
+        dialog_id, max_seq = await self._repo.find_or_create(meta)
+        handle = DialogHandle(dialog_id, max_seq, meta)
+        if register:
+            self._open_by_key[meta.registry_key] = handle
+        task = asyncio.create_task(
+            self._consume(handle), name=f"dialog-capture-{dialog_id}"
+        )
+        self._consumers[task] = handle
+        task.add_done_callback(self._on_consumer_done)
+        logger.info(
+            "dialog_capture_opened",
+            dialog_id=dialog_id,
+            surface=meta.surface.value,
+            flow_run_id=meta.flow_run_id,
+            automint=bool(meta.context.get("automint")),
+            registered=register,
+        )
+        return handle
+
+    def close_for(
+        self, surface: Surface, dialog_key: int, outcome: DialogOutcome
+    ) -> None:
+        """Pop + close a registered handle; no-op when absent (over-callable,
+        mirrors leave_claude_surface semantics)."""
+        handle = self._open_by_key.pop((surface.value, dialog_key), None)
+        if handle is not None:
+            handle.close(outcome)
+
+    async def drain(self) -> None:
+        """Await every pending write of every live handle, then stop the
+        consumers. Called by the provider teardown so in-flight turns land
+        before the pool closes. Registered AND unregistered (automint /
+        lab-intake) handles are flushed — the cancel sweep only stops the idle
+        consumers of never-closed (abandoned) dialogs."""
+        queues = [h._queue for h in self._consumers.values()]  # noqa: SLF001
+        if queues:
+            await asyncio.gather(*(q.join() for q in queues))
+        for task in list(self._consumers):
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(*self._consumers, return_exceptions=True)
+
+    async def _consume(self, handle: DialogHandle) -> None:
+        while True:
+            try:
+                op = await handle._queue.get()  # noqa: SLF001
+            except asyncio.QueueShutDown:
+                return
+            try:
+                await self._apply(handle.dialog_id, op)
+            except _SWALLOWED:
+                logger.exception(
+                    "dialog_capture_write_failed",
+                    dialog_id=handle.dialog_id,
+                    op=op[0],
+                )
+            finally:
+                handle._queue.task_done()  # noqa: SLF001
+
+    async def _apply(self, dialog_id: int, op: _Op) -> None:
+        match op:
+            case ("turn", seq, actor, actor_id, kind, payload):
+                await self._repo.insert_turn(
+                    dialog_id, seq,
+                    actor=actor, actor_id=actor_id, kind=kind, payload=payload,
+                )
+            case ("amend", seq, extra):
+                await self._repo.amend_turn_payload(dialog_id, seq, extra)
+            case ("merge", extra):
+                await self._repo.merge_context(dialog_id, extra)
+            case ("close", outcome):
+                await self._repo.close(dialog_id, outcome)
+
+    def _on_consumer_done(self, task: asyncio.Task[None]) -> None:
+        self._consumers.pop(task, None)
+        if not task.cancelled() and task.exception() is not None:
+            logger.error(
+                "dialog_capture_consumer_crashed",
+                task=task.get_name(),
+                exc_info=task.exception(),
+            )

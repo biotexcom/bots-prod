@@ -1,6 +1,5 @@
 """Brain-dialog capture (conveyor-2 ф2, parent §4.20): the append-only store of
-every brain conversation across every surface. `DialogRecorder`/`DialogHandle`
-arrive in Task 3."""
+every brain conversation across every surface."""
 
 from libs.llm.capture.model import (
     DialogMeta,
@@ -9,12 +8,15 @@ from libs.llm.capture.model import (
     TurnKind,
     party_for_surface,
 )
+from libs.llm.capture.recorder import DialogHandle, DialogRecorder
 from libs.llm.capture.repo import BrainDialogsRepo
 
 __all__ = [
     "BrainDialogsRepo",
+    "DialogHandle",
     "DialogMeta",
     "DialogOutcome",
+    "DialogRecorder",
     "TurnActor",
     "TurnKind",
     "party_for_surface",
