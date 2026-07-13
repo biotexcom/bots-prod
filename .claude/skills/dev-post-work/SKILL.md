@@ -8,8 +8,12 @@ description: Run the Post-work stage — the strict sequential quality gate that
 Runs in ONE clean session AFTER `/clear` from Execute. Subagents are FORBIDDEN everywhere
 EXCEPT step 6.
 **HARD RULE — if you are EVER unsure, STOP and ASK the owner. NEVER invent or guess.** Ground
-every verdict in the actual command output + the `main..HEAD` diff + the relevant skill — never
+every verdict in the actual command output + the PHASE's own diff + the relevant skill — never
 model memory.
+**The phase's diff = its own commit range** (Execute's checkpoint commits — take the sha list from
+the hand-off / `git log`), NEVER `main..HEAD`: in this repo `main` is PROD, hundreds of commits
+behind `master` (measured 2026-07-13: ~950), so `main..HEAD` reviews months of unrelated work. A
+parallel session may be committing to `master` too — filter by the phase's shas, not by time.
 
 **MANDATORY — run EVERY step, in THIS order. Skipping, reordering, or parallelising any step is
 a defect; do NOT deliberate WHETHER to run a step — only act:**
@@ -19,7 +23,8 @@ Each step is **BLOCKING**: do not advance until it is green / every finding is r
 
 ## 0. Verify-gate (`superpowers:verification-before-completion`) — BLOCKING
 - Run the FULL suite `pytest tests/` → require 0 failures (drift-locks included). Red = STOP, fix first.
-- Anti-reward-hacking: read the test diff `git diff main..HEAD -- tests/`. New tests for new
+- Anti-reward-hacking: read the test diff of the PHASE's commit range (preamble; e.g.
+  `git show <sha> -- tests/` per Execute commit). New tests for new
   behaviour are expected; a WEAKENED or DELETED assertion that exists only to make code pass is a
   defect → STOP, fix the CODE, never the test.
 
@@ -63,7 +68,8 @@ complexity + dead code + bandit + `pip-audit` (dependency CVEs) + secret-scan + 
 critical CVE); complexity / dead-code / advisory CVEs → fix or record WITH a reason.
 
 ## 6. `/pr-review-toolkit:review-pr` — subagents REQUIRED (the ONLY step that allows them)
-Dispatch the orthogonal reviewers on the `main..HEAD` diff — code-reviewer · code-simplifier ·
+Dispatch the orthogonal reviewers on the PHASE's commit range (preamble — never `main..HEAD`; give
+each agent the explicit sha list) — code-reviewer · code-simplifier ·
 silent-failure-hunter · type-design-analyzer · comment-analyzer · pr-test-analyzer — each owns
 ONE dimension; do NOT average them into a vote. If subagents are UNAVAILABLE → SKIP this step and
 REPORT it; NEVER fall back to a single-context self-review (confirmation bias).

@@ -86,11 +86,12 @@ hand-off's Design tick.
   transitive (uvicorn / deepeval), our code never imports click, `click.edit()` is never called →
   UNREACHABLE. Not bumped: dependencies were untouched by this phase and a lock change rides its own
   verification. Owner's call.
-- process-observations: **2 rows appended at ф1's Post-work** (2026-07-13, both `⏳`) — `dev-ai-brain`
-  has no «quoted code literals must match what the code emits» gate item (the tone pass broke three
-  and the belt could not see it), and `dev-post-work` §6 still says the `main..HEAD` diff, which in
-  this repo is PROD ~950 commits back. ф1's Execute added 2 more (asymmetric brain-filename
-  drift-lock; METHOD.md has no rule about non-deterministic probe oracles) — both still open.
+- process-observations: 2 rows appended at ф1's Post-work; **3 of the 4 ф1 rows are now APPLIED
+  (owner chat go 2026-07-13, same session):** the `dev-ai-brain` «code-emitted literals intact»
+  gate item · `dev-post-work` reviews the PHASE's commit range, never `main..HEAD` · METHOD.md
+  gained the deterministic-oracle law. Still open (`⏳`): the asymmetric brain-filename drift-lock —
+  deferred deliberately, its honest fix rewrites ~6 brain citation sites → rides the next eval-belt
+  run, batched with the §4.23-H brain items.
 
 ## ⚠️ Owner — proposals (from ф1's Post-work; each: what · re-run · harden)
 - **The brain says it has no tools, and it does.** `ai/surfaces/potential-normalizer/CLAUDE.md`
@@ -111,12 +112,11 @@ hand-off's Design tick.
 - **`4-actions.md` routes three ACTIONs to `treatment.md` §1/§2/§3** — no such file, no such
   sections · re-run: `grep -n "treatment.md" ai/surfaces/potential-normalizer/.claude/rules/*.md` ·
   harden: cite the section TITLE, per the sweep's own house style.
-- **The brain-filename drift-lock is asymmetric** (process-observations row, ⏳):
-  `test_normalizer_brain_assembles_from_ai_tree` pins `"1-formatting" not in assembled` while the
-  brains cite six other files by name. Either the guard covers every filename (and the house style
-  becomes «cite section titles»), or it is arbitrary.
-- **METHOD.md has no rule about non-deterministic probe oracles** (process-observations row, ⏳) —
-  a probe whose verdict depends on the vision reader's luck cannot gate a phase.
+- **The brain-filename drift-lock is asymmetric** (process-observations row, ⏳ — the ONE ф1 row
+  still open): `test_normalizer_brain_assembles_from_ai_tree` pins `"1-formatting" not in assembled`
+  while the brains cite six other files by name. Honest fix = rewrite those ~6 citation sites to
+  section titles + make the guard cover every filename — brain-text edits, so it rides an eval-belt
+  run; owner agreed 2026-07-13 to batch it FIRST in the §4.23-H brain-cleanup pack.
 - **`purchase-control.md` reaches no model** (0 include sites, deliberate until Конвейер-3) while
   `7-treatment.md` §Money points AT it in a prompt that ships today · re-run:
   `grep -rn "purchase-control" apps/ libs/ --include="*.py"` → nothing · harden: wire it when the

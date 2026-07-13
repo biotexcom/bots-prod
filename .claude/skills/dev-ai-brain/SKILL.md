@@ -38,8 +38,12 @@ with evals.
 ## Prompt-engineering baseline (Anthropic — apply, don't re-teach)
 Right altitude: the smallest set of high-signal tokens (bloat lowers recall). Say what TO do, not
 lists of what NOT to do. State the WHY once, in normal prose — avoid CAPS "CRITICAL / MUST /
-FORBIDDEN" (current models over-trigger on them). Few-shot examples in `<example>` tags (3–5,
-diverse). Put long inputs above the query. Mark the static brain with prompt caching. (Restyling the
+FORBIDDEN" (current models over-trigger on them). Code-emitted tokens are NOT emphasis: a literal
+the brain quotes from the code (a block label, a directive like `OUTPUT-LANGUAGE:`, a marker key, a
+format placeholder like `"YYYY-MM-DD"`) keeps its exact case and spelling — a tone pass that
+lowercases it breaks the match the rule exists to teach (ф1 broke three this way, `3663b1e4`).
+Few-shot examples in `<example>` tags (3–5, diverse). Put long inputs above the query. Mark the
+static brain with prompt caching. (Restyling the
 existing CAPS-heavy brains repo-wide is a separate owner decision.)
 
 ## Procedure (build / edit)
@@ -113,6 +117,10 @@ Invoke `superpowers:verification-before-completion`, then:
 - [ ] rule-vs-skill choice correct; knowledge shared by 2+ brains extracted to `ai/common/rules/*`
 - [ ] golden-task eval — BOTH should-do and should-refuse; grade the outcome, not the tool sequence;
       code-check > LLM-judge > human
+- [ ] code-emitted literals intact: grep every backticked token the brain quotes against the code
+      that emits it — byte-identical, case included. An eval belt grades OUTCOMES and cannot see a
+      weakened token match, so this check is the only guard (ф1: `output-LANGUAGE` vs the code's
+      `OUTPUT-LANGUAGE:`, caught only at Post-work review)
 - [ ] a brand-new brain/surface is registered where the engine wires brains
 
 ## Related skills
