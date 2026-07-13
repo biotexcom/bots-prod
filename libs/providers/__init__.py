@@ -5,6 +5,7 @@ from dishka import Provider
 from libs.providers.ad_intake import AdIntakeProvider
 from libs.providers.classifier import ClassifierProvider
 from libs.providers.claude_pools import ClaudePoolProvider
+from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.files import FilesProvider
 from libs.providers.infra import InfraProvider
 from libs.providers.llm_usage import LlmUsageProvider
@@ -23,6 +24,7 @@ def get_libs_providers() -> list[Provider]:
         InfraProvider(),
         AdIntakeProvider(),
         ClaudePoolProvider(),
+        DialogCaptureProvider(),  # manual per DI §6 (ф2 capture recorder)
         BlobStorageProvider(),
         # FileCaptureService takes the FileClassifier (which holds the
         # LlmUsageRecorder internally); ClassifierProvider is the one that

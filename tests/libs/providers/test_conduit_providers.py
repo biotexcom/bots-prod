@@ -20,6 +20,7 @@ from libs.llm.engine.document_reader import DocumentReaderService
 from libs.llm.usage import LlmUsageRecorder
 from libs.providers.classifier import ClassifierProvider
 from libs.providers.claude_pools import ClaudePoolProvider
+from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.files import FilesProvider
 from libs.providers.llm_usage import LlmUsageProvider
 from libs.providers.storage import BlobStorageProvider
@@ -60,6 +61,7 @@ def _container(settings: Settings) -> AsyncContainer:
         ClassifierProvider(),  # 1d Task 18 — FileCaptureService's new dep
         FilesProvider(),
         LlmUsageProvider(),
+        DialogCaptureProvider(),  # ф2: VisionProvider gains a DialogRecorder dep (Task 9)
         VisionProvider(),
         context={Settings: settings, asyncpg.Pool: pool},
     )
