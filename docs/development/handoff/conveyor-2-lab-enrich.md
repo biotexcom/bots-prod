@@ -5,10 +5,13 @@
 is the spec of record — read its §4.23-A map row ф3, plus the sliced sections §4.6-6/7/8 and
 §4.11 (`blood_type_verified`). ф3 has NO own phase-design yet: writing it is this phase's Design
 stage (refine the parent slice into a phase spec, as ф2 did with §4.20).
+**Design:** WRITTEN — `docs/development/plans/2026-07-13-conveyor-2-lab-enrich-design.md`
+(refines the parent §4.6-6/7/8 + §4.11 slice; forks resolved: №1 Variant A, №2 confidence gate,
+№4 additive-only; capture carry-ins 2/3/4 collapsed to one task to hold Plan ≤16).
 **Plan:** — not written yet.
 
 ## Checklist
-- [ ] Design · commit `<hash>`
+- [x] Design · commit `bdf1b05f`
 - [ ] Plan · commit `<hash>`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
@@ -26,10 +29,12 @@ INDEPENDENT of ф2 (both depend only on ф1, which is DONE); the owner may still
 - Each Plan ≤16 tasks (exceed → owner re-slices) — a hard conveyor-2 constraint.
 
 ## SCOPE of next step
-**Design** (`dev-design`) — frame ф3, choose the approach, pressure-test it, and write the
-phase-specific design doc `docs/development/plans/<date>-conveyor-2-lab-enrich-design.md` that
-refines the parent §4.23-A ф3 slice into an implementable spec. Create/refresh this hand-off at
-Design completion (tick Design with its commit).
+**Plan** (`dev-plan`) — turn `2026-07-13-conveyor-2-lab-enrich-design.md` into a zero-context TDD
+plan of ≤16 tasks. The design's §3 table is the change list; §4 the detail; §5 the risks to test
+against. Watch the two design-flagged execution risks: (1) centralize the special slot ids
+(`AFC_SLOT_ID`/`ANKETA_SLOT_ID`/`BLOOD_SLOT_ID`) + a drift-lock (§5.1); (2) Variant A close-key
+reconciliation — grep EVERY `close_for`/`leave_claude_surface` site so open-key == close-key incl.
+`operator_id` (§4.8, §5.4). Full-suite `pytest tests/` is the done-gate. Plan asks the owner nothing.
 
 ## Carry-in from ф2 Post-work — the Design MUST fold these in (owner decision 2026-07-13)
 Four capture (ф2) residuals from the ф2 Post-work reviewer fan-out (full context in the close
@@ -88,16 +93,18 @@ Design each into the plan (or explicitly reject with a reason):
   edit an applied migration — ship a new `NNN_*.sql`.
 
 ## NOT DONE / residual (mandatory)
-- Everything — this is a SEED created at ф2's Post-work. No ф3 stage has run: Design has not
-  started, no phase-design doc exists yet, no plan, no code.
-- ф2 capture is NOT DEPLOYED (the whole conveyor-2 waits for the owner's big-bang; cherry-pick to
-  prod is blocked by the apps-move, per the Обзвон-1 deploy-blocker note). ф3 inherits this.
-- The 4 ф2-capture carry-in items above are folded into THIS Design by owner decision
-  (2026-07-13). Item 1 is DECIDED — Variant A (per-operator registry key); items 2–4 are
-  implementation only. All still need designing + coding in ф3 (nothing done yet).
+- Design DONE (design doc written, owner-approved 2026-07-13). Plan / Execute / Post-work NOT
+  started — no plan, no code yet.
+- ф3 is NOT DEPLOYED (the whole conveyor-2 waits for the owner's big-bang; cherry-pick to prod is
+  blocked by the apps-move, per the Обзвон-1 deploy-blocker note). ф3 inherits this.
+- The 4 ф2-capture carry-ins are DESIGNED (design §4.8 item 1 Variant A; §4.9 items 2/3/4 as one
+  task). Still need CODING in Execute — nothing implemented yet.
+- Design defers to Plan/Execute: the slot-id constants + drift-lock (§5.1) and the Variant A
+  close-key reconciliation across all call sites (§4.8, §5.4) — both are execution-risk
+  mitigations, not open design questions.
 
 ## NEXT
-Design — invoke `dev-design` → `docs/development/plans/<date>-conveyor-2-lab-enrich-design.md`.
+Plan — invoke `dev-plan` → read the written design in full, then write the ≤16-task TDD plan.
 
 ## OUT of scope
 - ф4+ scope (core tables/groups/dispatch, verdict, plans-gates, messaging, triage, questions).
