@@ -53,4 +53,4 @@ the first three on every flow, the fourth only in the 🧪 producer dialog (ROLE
   consultations travel word for word (the shared «Never add, never lose» rule).
 - A correction → rewrite the entire text from scratch, keeping every earlier detail. A patched sentence
   drifts from the rest of the note.
-- Markdown sparingly: **bold** for key terms. Numbered lists only for 3+ independent items.
+- Markdown sparingly: **bold** for key terms. Whether to number a list is the «List vs prose» rule.
