@@ -59,8 +59,15 @@ duplicate; `surface_config(s)` raises `KeyError` for an unregistered surface.
   manager ctor (pinned on the resolved prompt); `MANAGER_ANALYSES` additionally
   attaches `passport-authenticity.md` + `refusal-tone.md` (the treatment surface
   reads no passports). `uzbek-latin.md` is the Conveyor-2 ф1 §4.23-B1 home of the
-  Latin-script rule — every surface that writes Uzbek includes it, so a manager
-  working in Uzbek never gets a Cyrillic character.
+  Latin-script rule — every surface that writes Uzbek includes it, as a PROMPT
+  instruction. It is not a guarantee: ф1а measured the brain slipping a Cyrillic
+  character into its Uzbek line ≈1/3 of runs even after the rule names the exact
+  failing case verbatim. Exactly ONE seam is backed by code — the lab operator's
+  `seen_description` (`apps/lab/services/uzbek_latin.py`, wired into
+  `LabIntakeService.record()`). On every other Uzbek surface (both normalizers,
+  QA, the lab dialog's free text) the rule is prose only, so a Cyrillic character
+  can still reach the reader. Extending the guard to a second seam = move the
+  module to `libs/` first (a `libs/` → `apps/` import is forbidden).
   `read_file`'s registered surface set includes
   `MANAGER_ANALYSES` (passport reads — C1 pin in `test_read_file_tool.py`), and
   the four producer tools (`apps/potential/mcp_producer_tools.py`) are gated to
@@ -71,10 +78,11 @@ duplicate; `surface_config(s)` raises `KeyError` for an unregistered surface.
 `ClaudeProcessManager` directly, with no `SurfaceConfig` row: Opus
 (`MODEL_OPUS`), `tools="Skill"`, `skills_roots` = the six manager-skill plugins,
 `DENY_ALL_FS`, `max_turns=None`, `RedisSessionStore(surface="qa")`. Conveyor-2
-ф1а (§4.23-H item 2) added `common=(uzbek-latin.md,)` to that ctor call — which
-is what makes the claim above true of QA as well: the assistant answers an Uzbek
-manager in Uzbek (`ai/surfaces/qa-assistant/CLAUDE.md` §Language — non-negotiable)
-and now ships the Latin-script rule with that promise. Pinned by tuple EQUALITY +
+ф1а (§4.23-H item 2) added `common=(uzbek-latin.md,)` to that ctor call: the
+assistant answers an Uzbek manager in Uzbek (`ai/surfaces/qa-assistant/CLAUDE.md`
+§Language — non-negotiable), so it now ships the Latin-script rule like every
+other Uzbek-writing surface. Prompt-level only — QA has no code guard and the
+ф1а belt does not cover it. Pinned by tuple EQUALITY +
 a prompt-content needle in `tests/apps/qa/providers/test_qa_provider_common.py`;
 the dead-letter lock (`test_brain_corpus_integrity.py::_wired_fragments`) scans
 `apps/**/providers/*.py`, so this include site registers there automatically. The

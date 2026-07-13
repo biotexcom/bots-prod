@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import asyncpg
 import pytest
+import structlog.testing
 from aiogram.exceptions import TelegramNetworkError, TelegramRetryAfter
 
 from apps.lab.features.board.templates import BoardTemplates
@@ -1229,3 +1230,120 @@ async def test_record_stores_latin_only_seen_description(
         trail.seen_description
         == "UQT (OAK) + ESR blanki — barcha ko'rsatkichlar me'yorda"
     )
+
+
+async def test_record_guards_seen_description_on_a_REJECTED_file(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # A rejected file keeps a trail row too (`slotting.reject` stamps
+    # seen_description on it) and the board renders that row like any other —
+    # so the guard must hold on EVERY verdict, not just the accepted one.
+    # Post-work mutation probe: gating the guard on `inp.decisions` left all 50
+    # tests green, because only the accept path was pinned.
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    await svc.record(
+        send_id=sid,
+        inp=SlottingInput(
+            file_id="f-rejected",
+            name_match=True,
+            is_form=False,  # → NOT_A_FORM, the reject branch
+            in_panel=False,
+            form_date=None,
+            decisions=[],
+            seen_description="ОАК bланki — hujjat emas",
+        ),
+        operator_id=9,
+    )
+    trail = (await repo.read_snapshot(sid)).trail[-1]
+    assert trail.seen_description == "OAK blanki — hujjat emas"
+
+
+async def test_record_logs_the_guard_event_with_both_texts(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # `uzbek_latin_guard_fired` is the ONLY production signal of how often the
+    # brain still leaks Cyrillic (the ≈1/3 rate the design rests on). Deleting
+    # the log call left all 50 tests green — so the event is pinned here.
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    item = (await repo.read_snapshot(sid)).slots[0].panel_item
+    with structlog.testing.capture_logs() as logs:
+        await svc.record(
+            send_id=sid,
+            inp=SlottingInput(
+                file_id="f-log",
+                name_match=True,
+                is_form=True,
+                in_panel=True,
+                form_date=None,
+                decisions=[
+                    SlotDecision(panel_item=item, analysis_name="UQT", parameters=[])
+                ],
+                seen_description="bланki",
+            ),
+            operator_id=9,
+        )
+    fired = [e for e in logs if e["event"] == "uzbek_latin_guard_fired"]
+    assert len(fired) == 1
+    assert fired[0]["original"] == "bланki"
+    assert fired[0]["latinized"] == "blanki"
+    assert fired[0]["log_level"] == "info"
+
+
+async def test_record_keeps_quiet_when_the_line_is_already_latin(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # The event must mean «the brain leaked», not «record() ran». Firing the
+    # guard unconditionally also left all 50 tests green, and would turn the
+    # leak-rate metric into a per-call counter — so the silence is pinned too.
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    item = (await repo.read_snapshot(sid)).slots[0].panel_item
+    clean = "UQT — barcha ko'rsatkichlar me'yorda"
+    with structlog.testing.capture_logs() as logs:
+        await svc.record(
+            send_id=sid,
+            inp=SlottingInput(
+                file_id="f-clean",
+                name_match=True,
+                is_form=True,
+                in_panel=True,
+                form_date=None,
+                decisions=[
+                    SlotDecision(panel_item=item, analysis_name="UQT", parameters=[])
+                ],
+                seen_description=clean,
+            ),
+            operator_id=9,
+        )
+    assert not [e for e in logs if e["event"].startswith("uzbek_latin_guard")]
+    assert (await repo.read_snapshot(sid)).trail[-1].seen_description == clean
+
+
+async def test_record_shouts_when_the_guard_DROPS_a_character(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # Transliteration is lossless; dropping an unmapped codepoint is not. That
+    # one lossy path gets its own WARNING event, so a mangled word can never
+    # look like a clean fix in the log (silent-failure review, Post-work).
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    item = (await repo.read_snapshot(sid)).slots[0].panel_item
+    with structlog.testing.capture_logs() as logs:
+        await svc.record(
+            send_id=sid,
+            inp=SlottingInput(
+                file_id="f-drop",
+                name_match=True,
+                is_form=True,
+                in_panel=True,
+                form_date=None,
+                decisions=[
+                    SlotDecision(panel_item=item, analysis_name="UQT", parameters=[])
+                ],
+                seen_description="UQT ԁ blanki",  # U+0501 — Cyrillic, unmapped
+            ),
+            operator_id=9,
+        )
+    dropped = [e for e in logs if e["event"] == "uzbek_latin_guard_dropped_char"]
+    assert len(dropped) == 1
+    assert dropped[0]["dropped"] == "ԁ"
+    assert dropped[0]["log_level"] == "warning"
+    assert (await repo.read_snapshot(sid)).trail[-1].seen_description == "UQT  blanki"

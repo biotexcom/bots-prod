@@ -43,7 +43,11 @@ from apps.lab.models.enums import FileVerdict, LabEventType
 from apps.lab.models.snapshot import deviations as snapshot_deviations
 from apps.lab.services.intake_queue_poller import RETRY_TRANSIENT_S, retry_seconds
 from apps.lab.services.slotting import SlottingInput, apply_slotting, is_complete
-from apps.lab.services.uzbek_latin import contains_cyrillic, latinize_uzbek
+from apps.lab.services.uzbek_latin import (
+    contains_cyrillic,
+    latinize_uzbek,
+    unmapped_cyrillic,
+)
 from libs.core.timezone import business_today, now_tashkent
 from libs.lab_link import CandidateLabSink
 from libs.llm.mcp.registry import ToolContext, ToolLadderStage
@@ -163,8 +167,10 @@ class LabIntakeService:
         captured: dict[str, FileVerdict] = {}
         send = await self._repo.get(send_id)
         cfg = self._registry.get(send.lab_id) if send is not None else None
-        if cfg is not None and inp.lab_source is None:
-            # §9А(в): lab_source is CODE-supplied — never a model arg.
+        if cfg is not None:
+            # §9А(в): lab_source is CODE-supplied — never a model arg. Overwrite
+            # UNCONDITIONALLY, like duplicate_of below: an `is None` guard would
+            # let a future caller pre-set the field and have record() trust it.
             inp = dataclasses.replace(inp, lab_source=cfg.name)
 
         # §4.3: duplicate_of is CODE authority — always OVERWRITE (never
@@ -176,9 +182,24 @@ class LabIntakeService:
 
         # §4.23-H item 8: the brain slips a Cyrillic character into its Uzbek
         # line ≈1/3 of runs and no prompt wording stops it — the Latin-script
-        # guarantee is CODE's. Every stored/rendered line passes through here.
+        # guarantee is CODE's. Every stored/rendered line passes through here,
+        # on EVERY verdict: a rejected file keeps a trail row too, and the board
+        # renders its description just the same.
         if contains_cyrillic(inp.seen_description):
             clean = latinize_uzbek(inp.seen_description)
+            if dropped := unmapped_cyrillic(inp.seen_description):
+                # Transliteration is lossless; DELETING a character is not. It
+                # is the guard's one lossy path, so it gets its own loud event
+                # (as `lab_duplicate_guard_skipped` does) — otherwise a mangled
+                # word is indistinguishable from a clean fix in the log.
+                logger.warning(
+                    "uzbek_latin_guard_dropped_char",
+                    send_id=send_id,
+                    file_id=inp.file_id,
+                    dropped=dropped,
+                    original=inp.seen_description,
+                    latinized=clean,
+                )
             logger.info(
                 "uzbek_latin_guard_fired",
                 send_id=send_id,

@@ -11,10 +11,14 @@ operator line passes through. NO I/O, no model — same authority split as
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 # Uzbek Cyrillic → Uzbek Latin (1995 standard), lowercase; uppercase is derived.
 # Russian-only letters (ы, щ, ц…) are included because the leaks copy printed
 # Russian fragments («ОАК», «мМЕ/л») — the map must cover both alphabets.
-_MAP: dict[str, str] = {
+# `Mapping`, not `dict`: mypy then refuses a write to the one table the whole
+# guarantee rests on (a mutated entry would corrupt every stored line silently).
+_MAP: Mapping[str, str] = {
     "а": "a",
     "б": "b",
     "в": "v",
@@ -56,8 +60,9 @@ _MAP: dict[str, str] = {
 
 # Every codepoint Unicode calls Cyrillic — the six Cyrillic blocks plus four
 # strays (two phonetic letters, two combining titlo halves). The promise is
-# «zero Cyrillic», not «zero Cyrillic from the one block we thought of»:
-# U+0400–04FF alone leaks 161 of the 507 codepoints (Post-work property test).
+# «zero Cyrillic», not «zero Cyrillic from the one block we thought of»: of the
+# 507 Cyrillic codepoints, U+0400–04FF alone catches 256 and leaks the other
+# 251 (measured, Post-work property test — it generates from `unicodedata`).
 _CYRILLIC_RANGES: tuple[tuple[int, int], ...] = (
     (0x0400, 0x04FF),  # Cyrillic
     (0x0500, 0x052F),  # Cyrillic Supplement
@@ -79,6 +84,18 @@ def _is_cyrillic(ch: str) -> bool:
 def contains_cyrillic(text: str) -> bool:
     """True when any character belongs to the Cyrillic script."""
     return any(_is_cyrillic(ch) for ch in text)
+
+
+def unmapped_cyrillic(text: str) -> str:
+    """The Cyrillic characters this guard would DROP rather than transliterate.
+
+    `latinize_uzbek` is total: a Cyrillic codepoint outside both alphabets is
+    deleted so the result can carry zero Cyrillic. Deleting a character is the
+    one lossy thing the guard does, so the caller must be able to say it out
+    loud (`record()` logs it at WARNING) instead of it looking like a clean
+    transliteration. Empty string = nothing was lost.
+    """
+    return "".join(ch for ch in text if _is_cyrillic(ch) and ch.lower() not in _MAP)
 
 
 def _upper(latin: str, nxt: str) -> str:
@@ -105,7 +122,7 @@ def latinize_uzbek(text: str) -> str:
         if latin is None:
             continue  # outside both alphabets — drop, the contract is absolute
         if ch.isupper() and latin:
-            nxt = text[i + 1] if i + 1 < len(text) else " "
+            nxt = text[i + 1 : i + 2] or " "  # past the end → the slice is ""
             latin = _upper(latin, nxt)
         out.append(latin)
     return "".join(out)
