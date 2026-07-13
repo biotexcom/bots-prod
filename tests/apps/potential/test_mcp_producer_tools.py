@@ -253,7 +253,9 @@ async def test_send_to_lab_unknown_lab_refused(
 async def test_send_to_lab_happy_path(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
+    ctx = _ctx(container)
+    ctx.signals.dialog_id = 123  # ф2: the two-way link stamped by the engine
+    out = await tools["send_to_lab"].run(_send_args(), ctx)
     assert out["content"][0]["text"] == "sent: send_id=9"
     kwargs = mocks.dispatcher.create_send.await_args.kwargs
     assert kwargs["passport_file_id"] == "tg-passport-1"
@@ -263,6 +265,7 @@ async def test_send_to_lab_happy_path(
     assert ev["event_type"] == EventType.SENT_TO_LAB
     assert ev["created_by"] == 777
     assert ev["payload"] == {
+        "dialog_id": 123,  # ф2 two-way link
         "send_id": 9,
         "lab_id": 1,
         "program": "surrogate",
@@ -322,6 +325,8 @@ async def test_link_by_passport_happy_no_link_event(
 async def test_link_by_passport_writes_link_event(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
+    ctx = _ctx(container, file_id="tg-passport-1")
+    ctx.signals.dialog_id = 456  # ф2: two-way link stamped by the engine
     await tools["link_by_passport"].run(
         _link_args(
             linked_contact_id=55,
@@ -329,11 +334,12 @@ async def test_link_by_passport_writes_link_event(
             matched_on=["passport_no", "dob"],
             confidence="exact",
         ),
-        _ctx(container, file_id="tg-passport-1"),
+        ctx,
     )
     ev = mocks.events.append.await_args.kwargs
     assert ev["event_type"] == EventType.CONTACT_LINK_SUSPECTED
     assert ev["payload"] == {
+        "dialog_id": 456,  # ф2 two-way link
         "other_contact_id": 55,
         "matched_on": ["passport_no", "dob"],
         "confidence": "exact",
@@ -389,6 +395,7 @@ async def test_switch_writes_program_switched_event(
     kwargs = mocks.events.append.await_args.kwargs
     assert kwargs["event_type"] == EventType.PROGRAM_SWITCHED
     assert kwargs["payload"] == {
+        "dialog_id": None,  # ф2 two-way link (no capture in this unit ctx)
         "program": "surrogate_donor",
         "prev_program": "surrogate",
         "decided_by": "manager",
@@ -1184,7 +1191,11 @@ async def test_mark_seen_writes_max_unseen(
     assert "is_error" not in out, out
     kwargs = mocks.events.append.await_args.kwargs
     assert kwargs["event_type"] == EventType.PARTNER_MESSAGES_SEEN
-    assert kwargs["payload"] == {"section": "analyses", "up_to_event_id": 7}
+    assert kwargs["payload"] == {
+        "dialog_id": None,  # ф2 two-way link
+        "section": "analyses",
+        "up_to_event_id": 7,
+    }
 
 
 async def test_mark_seen_noop_when_clean(
@@ -1230,7 +1241,11 @@ async def test_record_identity_answer_refuted_writes_event(
     assert "recorded" in out["content"][0]["text"]
     kwargs = mocks.events.append.await_args.kwargs
     assert kwargs["event_type"] == EventType.IDENTITY_REFUTED
-    assert kwargs["payload"] == {"other_contact_id": 55, "matched_on": ["passport_no"]}
+    assert kwargs["payload"] == {
+        "dialog_id": None,  # ф2 two-way link
+        "other_contact_id": 55,
+        "matched_on": ["passport_no"],
+    }
 
 
 async def test_record_identity_answer_pending_writes_event(
@@ -1241,7 +1256,11 @@ async def test_record_identity_answer_pending_writes_event(
     )
     kwargs = mocks.events.append.await_args.kwargs
     assert kwargs["event_type"] == EventType.IDENTITY_CHECK_PENDING
-    assert kwargs["payload"] == {"other_contact_id": 55, "matched_on": []}
+    assert kwargs["payload"] == {
+        "dialog_id": None,  # ф2 two-way link
+        "other_contact_id": 55,
+        "matched_on": [],
+    }
 
 
 async def test_record_identity_answer_bad_answer_refuses(

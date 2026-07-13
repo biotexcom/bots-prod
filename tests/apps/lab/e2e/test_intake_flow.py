@@ -29,6 +29,8 @@ from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.timezone import now_tashkent
 from libs.files.repo import FilesRepository
+from libs.llm.capture.recorder import DialogRecorder
+from libs.llm.capture.repo import BrainDialogsRepo
 from libs.llm.engine.claude_pool import LabOperatorPool
 from libs.llm.engine.claude_process_manager import StreamEvent
 from libs.telegram.group_sender import GroupSender
@@ -57,20 +59,32 @@ class _StubOperator:
         self.mode = mode
 
     def send(
-        self, tid: int, prompt: str, *, remember: bool, tool_context: object
+        self,
+        tid: int,
+        prompt: str,
+        *,
+        remember: bool,
+        tool_context: object,
+        capture: object = None,  # ф2 mock parity — the stub drives the svc directly
     ) -> AsyncIterator[StreamEvent]:
-        return self._gen(tid, prompt, tool_context)
+        return self._gen(tid, prompt, tool_context, capture)
 
     async def _gen(
-        self, tid: int, prompt: str, ctx: object
+        self, tid: int, prompt: str, ctx: object, capture: object = None
     ) -> AsyncIterator[StreamEvent]:
         if self.mode == "error":
             yield StreamEvent(kind="error", text="credit_limit reached")
             return
+        # Mimic the real engine's signal injection + the tool's dialog_id pass so
+        # the two-way link is exercised faithfully when a recorder is wired.
+        if capture is not None:
+            ctx.signals.capture = capture  # type: ignore[attr-defined]
+            ctx.signals.dialog_id = capture.dialog_id  # type: ignore[attr-defined]
+        dialog_id = ctx.signals.dialog_id  # type: ignore[attr-defined]
         svc: LabIntakeService = await ctx.container.get(LabIntakeService)  # type: ignore[attr-defined]
         send_id = int(re.search(r"send_id=(\d+)", prompt).group(1))  # type: ignore[union-attr]
         if "FINAL completeness" in prompt:
-            await svc.mark_collected(send_id, operator_id=tid)
+            await svc.mark_collected(send_id, operator_id=tid, dialog_id=dialog_id)
             yield StreamEvent(kind="end", text="collected")
             return
         file_id = re.search(r"file_id=([\w-]+)", prompt).group(1)  # type: ignore[union-attr]
@@ -102,6 +116,7 @@ class _StubOperator:
             ),
             operator_id=tid,
             file_kind=ctx.file_kind,  # type: ignore[attr-defined]
+            dialog_id=dialog_id,
         )
         yield StreamEvent(kind="end", text="done")
 
@@ -114,12 +129,14 @@ class _IntakeProvider(Provider):
         operator: _StubOperator,
         bot: Bot,
         redis: object,
+        recorder: DialogRecorder | None = None,
     ) -> None:
         super().__init__()
         self._pool = pool
         self._operator = operator
         self._bot = bot
         self._redis = redis
+        self._recorder = recorder
 
     @provide(scope=Scope.APP)
     def intake(self, container: AsyncContainer) -> LabIntakeService:
@@ -139,11 +156,12 @@ class _IntakeProvider(Provider):
             sender=GroupSender(self._bot, sleeper=_instant),
             files=FilesRepository(self._pool),
             operator_pool=LabOperatorPool("lab-op", asyncio.Semaphore(2)),
+            recorder=self._recorder,
         )
 
 
 async def _harness(
-    db_pool: asyncpg.Pool, mode: str
+    db_pool: asyncpg.Pool, mode: str, *, recorder: DialogRecorder | None = None
 ) -> tuple[LabIntakeService, LabRepository, AsyncMock, _StubOperator, int]:
     from apps.lab.models.snapshot import build_initial_snapshot
 
@@ -168,6 +186,7 @@ async def _harness(
             operator=operator,
             bot=bot,
             redis=FakeRedis(server=FakeServer(), decode_responses=True),
+            recorder=recorder,
         )
     )
     svc = await container.get(LabIntakeService)
@@ -191,6 +210,41 @@ async def test_happy_path_slots_and_edits_reply(
     assert await repo.has_event(send_id, LabEventType.ANALYSIS_SLOTTED)
     edits = [c.kwargs.get("text", "") for c in bot.edit_message_text.await_args_list]
     assert any("🟢" in t for t in edits)  # accepted status line shown
+
+
+async def test_capture_records_lab_dialog_and_links_event(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    # ф2 (§4.8/§4.9): a wired recorder → _run_operator opens ONE lab_operator
+    # dialog (unregistered, per-file) closed 'answered', and the ANALYSIS_SLOTTED
+    # event payload carries dialog_id — the two-way link. recorder=None (every
+    # other test) proves the no-op path.
+    recorder = DialogRecorder(BrainDialogsRepo(db_pool))
+    svc, repo, _bot, _op, send_id = await _harness(db_pool, "accept", recorder=recorder)
+    await svc.intake_file(
+        send_id=send_id,
+        file_id="f1",
+        file_kind="photo",
+        group_id=GROUP_ID,
+        thread_id=THREAD_ID,
+        operator_id=9,
+    )
+    await recorder.drain()
+    row = await db_pool.fetchrow(
+        "SELECT id, outcome, context FROM call_bot.brain_dialogs"
+        " WHERE surface = 'lab_operator' AND initiator_id = 9 ORDER BY id DESC LIMIT 1"
+    )
+    assert row is not None
+    assert row["outcome"] == "answered"
+    assert row["context"]["send_id"] == send_id
+    ev = await db_pool.fetchrow(
+        "SELECT payload FROM call_bot.lab_events"
+        " WHERE send_id = $1 AND event_type = $2 ORDER BY id DESC LIMIT 1",
+        send_id,
+        LabEventType.ANALYSIS_SLOTTED.value,
+    )
+    assert ev is not None
+    assert ev["payload"]["dialog_id"] == row["id"]  # two-way link
 
 
 async def test_eager_topic_race_file_before_anchor(
@@ -393,7 +447,13 @@ async def test_two_files_parallel_independent_ladders(
 
     class _GatedOp:
         def send(
-            self, tid: int, prompt: str, *, remember: bool, tool_context: object
+            self,
+            tid: int,
+            prompt: str,
+            *,
+            remember: bool,
+            tool_context: object,
+            capture: object = None,  # ф2 mock parity
         ) -> AsyncIterator[StreamEvent]:
             return self._gen(tid, prompt, tool_context)
 

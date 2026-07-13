@@ -46,6 +46,7 @@ from apps.lab.services.slotting import SlottingInput, apply_slotting, is_complet
 from libs.core.timezone import business_today, now_tashkent
 from libs.core.uzbek_latin import guard_uzbek_latin
 from libs.lab_link import CandidateLabSink
+from libs.llm.capture.model import DialogMeta, DialogOutcome
 from libs.llm.mcp.registry import ToolContext, ToolLadderStage
 from libs.models.enums import FileSource, Surface
 from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
@@ -162,6 +163,7 @@ class LabIntakeService:
         inp: SlottingInput,
         operator_id: int,
         file_kind: str | None = None,
+        dialog_id: int | None = None,
     ) -> dict[str, Any]:
         """The tool's write path (CODE authority): atomically read the snapshot
         under the row lock → apply_slotting → persist (analysis_slotted per filled
@@ -209,6 +211,7 @@ class LabIntakeService:
                     (
                         LabEventType.ANALYSIS_SLOTTED,
                         {
+                            "dialog_id": dialog_id,  # ф2 two-way link
                             "file_id": inp.file_id,
                             "panel_item": slot.panel_item,
                             "verdict": verdict.value,
@@ -220,6 +223,7 @@ class LabIntakeService:
                 ]
             else:
                 payload: dict[str, Any] = {
+                    "dialog_id": dialog_id,  # ф2 two-way link
                     "file_id": inp.file_id,
                     "verdict": verdict.value,
                 }
@@ -244,7 +248,9 @@ class LabIntakeService:
             "total": len(new_snap.slots),
         }
 
-    async def mark_collected(self, send_id: int, *, operator_id: int) -> dict[str, Any]:
+    async def mark_collected(
+        self, send_id: int, *, operator_id: int, dialog_id: int | None = None
+    ) -> dict[str, Any]:
         """The final AI «collected» approval: verify completeness, write the
         `collected` event + flip the snapshot flag (idempotent). The check + flip run
         under the row lock so a concurrent record_analysis cannot race the gate."""
@@ -271,7 +277,9 @@ class LabIntakeService:
             )
             result.update(ok=True)
             captured.append(new_snap)
-            return new_snap, [(LabEventType.COLLECTED, {}, operator_id)]
+            return new_snap, [
+                (LabEventType.COLLECTED, {"dialog_id": dialog_id}, operator_id)
+            ]
 
         await self._repo.apply_to_snapshot(send_id, mutate)
         snap = captured[-1]
@@ -846,7 +854,29 @@ class LabIntakeService:
         on_stage: Callable[[ToolLadderStage], None] | None = None,
     ) -> str:
         snapshot = await self._repo.read_snapshot(send_id)
-        prompt = _build_prompt(await self._send(send_id), snapshot, file_kind, file_id)
+        send = await self._send(send_id)
+        prompt = _build_prompt(send, snapshot, file_kind, file_id)
+        # ф2 capture: a per-file lab_operator dialog, UNREGISTERED (register=False)
+        # so it never collides with the composer's topic-keyed dialog on
+        # (lab_operator, send_id). The engine injects its id/handle into the ctx
+        # signals, so the write tools stamp payload.dialog_id (two-way link).
+        handle = None
+        if self._recorder is not None:
+            handle = await self._recorder.open(
+                DialogMeta(
+                    surface=Surface.LAB_OPERATOR,
+                    party="lab",
+                    flow_run_id=str(uuid4()),
+                    initiator_id=operator_id,
+                    contact_id=send.contact_id,
+                    context={
+                        "send_id": send_id,
+                        "file_kind": file_kind,
+                        "file_id": file_id,
+                    },
+                ),
+                register=False,
+            )
         ctx = ToolContext(
             telegram_id=operator_id,
             role=None,
@@ -862,11 +892,17 @@ class LabIntakeService:
         )
         error_text = ""
         async with contextlib.aclosing(
-            self._operator.send(operator_id, prompt, remember=False, tool_context=ctx)
+            self._operator.send(
+                operator_id, prompt, remember=False, tool_context=ctx, capture=handle
+            )
         ) as stream:
             async for ev in stream:
                 if ev.kind == "error":
                     error_text = ev.text
+        if handle is not None:
+            handle.close(
+                DialogOutcome.ERROR if error_text else DialogOutcome.ANSWERED
+            )
         return error_text
 
     async def _on_failure(

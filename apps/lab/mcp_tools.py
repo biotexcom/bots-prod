@@ -209,6 +209,7 @@ async def _run_record(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         inp=inp,
         operator_id=ctx.telegram_id,
         file_kind=ctx.file_kind,
+        dialog_id=ctx.signals.dialog_id,  # ф2 two-way link
     )
     return _text(f"{out['verdict']}: {out['filled']}/{out['total']}")
 
@@ -216,7 +217,9 @@ async def _run_record(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
 async def _run_collected(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     service = await ctx.container.get(LabIntakeService)
     out = await service.mark_collected(
-        int(args["send_id"]), operator_id=ctx.telegram_id
+        int(args["send_id"]),
+        operator_id=ctx.telegram_id,
+        dialog_id=ctx.signals.dialog_id,  # ф2 two-way link
     )
     if out.get("ok"):
         return _text("collected")

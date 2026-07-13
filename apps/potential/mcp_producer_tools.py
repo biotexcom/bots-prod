@@ -446,6 +446,7 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
                 contact_id=contact_id,
                 event_type=EventType.SENT_TO_LAB,
                 payload={
+                    "dialog_id": ctx.signals.dialog_id,  # ф2 two-way link
                     "send_id": send_id,
                     "lab_id": lab_id,
                     "program": program,
@@ -487,6 +488,7 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
                         contact_id=contact_id,
                         event_type=EventType.PROGRAM_SWITCHED,
                         payload={
+                            "dialog_id": ctx.signals.dialog_id,  # ф2 two-way link
                             "program": program,
                             "prev_program": card.contact.program_type,
                             "decided_by": "manager",
@@ -599,6 +601,7 @@ async def _run_link_by_passport(args: dict[str, Any], ctx: ToolContext) -> ToolR
                 contact_id=contact_id,
                 event_type=EventType.CONTACT_LINK_SUSPECTED,
                 payload={
+                    "dialog_id": ctx.signals.dialog_id,  # ф2 two-way link
                     "other_contact_id": linked_id,
                     "matched_on": [str(k) for k in args.get("matched_on") or []],
                     "confidence": str(args.get("confidence", "partial")),
@@ -684,6 +687,7 @@ async def _run_set_switch_program(args: dict[str, Any], ctx: ToolContext) -> Too
                 contact_id=contact_id,
                 event_type=EventType.PROGRAM_SWITCHED,
                 payload={
+                    "dialog_id": ctx.signals.dialog_id,  # ф2 two-way link
                     "program": program,
                     "prev_program": prev_program,
                     "decided_by": decided_by,
@@ -802,6 +806,7 @@ async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolRe
                 contact_id=contact_id,
                 event_type=EventType.SENT_TO_LAB,
                 payload={
+                    "dialog_id": ctx.signals.dialog_id,  # ф2 two-way link
                     "send_id": new_send_id,
                     "lab_id": lab_id,
                     "program": program,
@@ -889,6 +894,7 @@ async def _run_close_send(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
             contact_id=contact_id,
             event_type=EventType.ACTION_CANCELLED,
             payload={
+                "dialog_id": ctx.signals.dialog_id,  # ф2 two-way link
                 "kind": "analysis",
                 "reason_code": "no_show",
                 "cancel_date": (close_date or business_today()).isoformat(),
@@ -997,6 +1003,7 @@ async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolR
                 contact_id=contact_id,
                 event_type=EventType.LAB_MESSAGE,
                 payload={
+                    "dialog_id": ctx.signals.dialog_id,  # ф2 two-way link
                     "direction": "manager",
                     "section": "analyses",
                     "send_id": send_id,
@@ -1047,7 +1054,11 @@ async def _run_mark_messages_seen(args: dict[str, Any], ctx: ToolContext) -> Too
         await writer.append(
             contact_id=contact_id,
             event_type=EventType.PARTNER_MESSAGES_SEEN,
-            payload={"section": section, "up_to_event_id": up_to},
+            payload={
+                "dialog_id": ctx.signals.dialog_id,  # ф2 two-way link
+                "section": section,
+                "up_to_event_id": up_to,
+            },
             created_by=ctx.telegram_id,
         )
     logger.info(
@@ -1149,6 +1160,7 @@ async def _run_record_identity_answer(
             contact_id=contact_id,
             event_type=event_type,
             payload={
+                "dialog_id": ctx.signals.dialog_id,  # ф2 two-way link
                 "other_contact_id": other_contact_id,
                 "matched_on": matched_on,
             },

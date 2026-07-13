@@ -48,7 +48,9 @@ from apps.qa.repositories.redis_qa_session import RedisQASession
 from apps.qa.services.qa_tab_service import QATabService
 from libs.core.config import Settings
 from libs.files.capture import FileCaptureService
+from libs.llm.capture.recorder import DialogRecorder
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
+from libs.models.enums import Surface
 from libs.providers import get_libs_providers
 from main import create_dp
 from tests.mock_server import MockTelegramBot
@@ -130,12 +132,23 @@ class E2ETestProvider(Provider):
         return self._unitalk_mock
 
     @provide(scope=Scope.APP)
-    def normalizer_pm(self) -> NormalizerProcessManager:
-        return AsyncMock(spec=NormalizerProcessManager)
+    def normalizer_pm(self, recorder: DialogRecorder) -> NormalizerProcessManager:
+        # ф2: a REAL recorder (over the test pool) so the frame opens/closes real
+        # brain_dialogs rows even though send() is mocked — the engine turns are
+        # absent BY DESIGN (mocked send); the frame-side row is what E2E pins.
+        pm = AsyncMock(spec=NormalizerProcessManager)
+        pm.recorder = recorder
+        pm.surface = Surface.MANAGER_ANALYSES
+        return pm
 
     @provide(scope=Scope.APP)
-    def treatment_normalizer_pm(self) -> TreatmentNormalizerProcessManager:
-        return AsyncMock(spec=TreatmentNormalizerProcessManager)
+    def treatment_normalizer_pm(
+        self, recorder: DialogRecorder
+    ) -> TreatmentNormalizerProcessManager:
+        pm = AsyncMock(spec=TreatmentNormalizerProcessManager)
+        pm.recorder = recorder
+        pm.surface = Surface.TREATMENT
+        return pm
 
     @provide(scope=Scope.APP)
     def file_capture(self) -> FileCaptureService:
@@ -144,12 +157,16 @@ class E2ETestProvider(Provider):
         return AsyncMock(spec=FileCaptureService)
 
     @provide(scope=Scope.APP)
-    def qa_process_manager(self) -> ClaudeProcessManager:
+    def qa_process_manager(self, recorder: DialogRecorder) -> ClaudeProcessManager:
         # Tests install a fake `send` stream; stop_background is sync in prod —
         # a plain MagicMock avoids un-awaited-coroutine warnings from
         # leave_claude_surface's entry/exit catch-alls.
         pm = AsyncMock(spec=ClaudeProcessManager)
         pm.stop_background = MagicMock()
+        # ф2: QA has no frame (no capture_meta) so the recorder is only touched by
+        # leave_claude_surface's close_for — a real one makes that a clean no-op.
+        pm.recorder = recorder
+        pm.surface = Surface.QA
         return pm
 
     @provide(scope=Scope.APP)

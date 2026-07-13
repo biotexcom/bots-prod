@@ -65,6 +65,7 @@ from libs.flows.brain_dialog import (
 )
 from libs.flows.dialog_collapse import CollapsePolicy, collapse_dialog
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
+from libs.llm.capture.model import DialogMeta
 from libs.llm.engine.claude_runner import leave_claude_surface
 from libs.llm.mcp.registry import ToolContext
 from libs.models.enums import FileSource, Surface
@@ -330,6 +331,14 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
             target=DialogTarget(chat_id=tid),
             dialog_key=tid,
             output_language=None,
+            capture_meta=DialogMeta(  # ф2: records this dialog under the flow_run_id
+                surface=Surface.MANAGER_ANALYSES,
+                party="manager",
+                flow_run_id=flow_run_id,
+                initiator_id=tid,
+                dialog_key=tid,
+                contact_id=contact_id or None,
+            ),
         )
         await feed_input(
             deps, prompt=prompt, tool_context=tool_context, log_extra=log_extra
@@ -498,6 +507,14 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
             target=DialogTarget(chat_id=tid),
             dialog_key=tid,
             output_language=None,
+            capture_meta=DialogMeta(  # ф2: reuses the same-flow handle (§4.7)
+                surface=Surface.MANAGER_ANALYSES,
+                party="manager",
+                flow_run_id=flow_run_id,
+                initiator_id=tid,
+                dialog_key=tid,
+                contact_id=contact_id or None,
+            ),
         )
         await confirm_turn(
             deps,

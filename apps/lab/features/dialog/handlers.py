@@ -41,6 +41,7 @@ from libs.flows.brain_dialog import (
 )
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.lab_link import CandidateLabSink
+from libs.llm.capture.model import DialogMeta
 from libs.llm.engine.claude_runner import leave_claude_surface
 from libs.llm.mcp.registry import ToolContext
 from libs.models.enums import Surface
@@ -168,6 +169,17 @@ def create_lab_dialog_router() -> Router:  # noqa: C901, PLR0915
             target=DialogTarget(chat_id=cfg.group_id, thread_id=thread_id),
             dialog_key=dialog_key,
             output_language="uz",
+            capture_meta=DialogMeta(  # ф2: topic-keyed lab dialog (dialog_key, C4)
+                surface=Surface.LAB_OPERATOR,
+                party="lab",
+                flow_run_id=flow_run_id,
+                initiator_id=msg.from_user.id,
+                dialog_key=dialog_key,
+                contact_id=(
+                    int(data["contact_id"]) if data.get("contact_id") else None
+                ),
+                context={"send_id": data.get("send_id"), "lab_id": cfg.lab_id},
+            ),
         )
         logger.info("lab_dialog_turn", input=input_text, **log_extra)
         await feed_input(
@@ -263,7 +275,9 @@ def create_lab_dialog_router() -> Router:  # noqa: C901, PLR0915
         await delete_messages_chunked(cb.bot, cfg.group_id, draft_ids)
         await state.clear()
         await leave_claude_surface(
-            (-cfg.lab_id if send_id is None else int(send_id)), (manager,)
+            (-cfg.lab_id if send_id is None else int(send_id)),
+            (manager,),
+            capture_outcome="confirmed",  # ф2: the ✅ closes the lab dialog confirmed
         )
         logger.info(
             "lab_dialog_completed",

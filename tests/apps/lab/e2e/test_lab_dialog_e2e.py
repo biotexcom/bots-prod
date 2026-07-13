@@ -42,6 +42,7 @@ class _Mocks:
     def __init__(self) -> None:
         self.repo = AsyncMock(spec=LabRepository)
         self.manager = AsyncMock(spec=LabDialogProcessManager)
+        self.manager.recorder = None  # ф2: capture off — this test is error-banner only
         self.sink = AsyncMock()
 
 
