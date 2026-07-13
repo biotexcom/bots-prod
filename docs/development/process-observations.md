@@ -93,6 +93,12 @@ in the applied commits; reports are deleted per lifecycle.)
   `apps/call_bot/.claude/rules/` (auto-loaded into 0 of 530 sessions — effectively switched off)
   to `.claude/rules/` with paths `apps/call_bot/**`+`tests/apps/call_bot/**`; byte-identical;
   timezone.md citation repointed per its keep-in-sync clause; spec links repointed · P12–P13 pending.
+- 2026-07-13 · owner applied 2026-07-11 P12 (`fbc77cac`): process-retro step 8 gains median
+  output-tokens per stage (miner `--stats` mode; `n/a (headless)` when sandboxed) + step 8b skill
+  scoreboard (`docs/development/skill-scoreboard.md`, retro-only writes, NON-loaded — grep-proven).
+  Seeded live: 534 transcripts → Design 426k / Plan 318k / Execute 486k / Post-work 507k · P13 pending.
+
+## Log
 
 | St | Date | Context | Trigger | Observation → idea | Resolution |
 |---|---|---|---|---|---|
