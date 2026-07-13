@@ -13,7 +13,7 @@ import structlog
 if TYPE_CHECKING:
     import asyncpg
 
-    from libs.llm.capture.model import DialogMeta
+    from libs.llm.capture.model import DialogMeta, TurnRow
 
 logger = structlog.get_logger(__name__)
 
@@ -27,6 +27,8 @@ RETURNING id
 
 
 class BrainDialogsRepo:
+    """asyncpg writes for brain_dialogs (+turns); raises — the recorder swallows."""
+
     __slots__ = ("_pool",)
 
     def __init__(self, pool: asyncpg.Pool) -> None:
@@ -53,21 +55,14 @@ class BrainDialogsRepo:
         )
         return int(dialog_id), int(max_seq)
 
-    async def insert_turn(  # noqa: PLR0913
-        self,
-        dialog_id: int,
-        seq: int,
-        *,
-        actor: str,
-        actor_id: int | None,
-        kind: str,
-        payload: dict[str, Any],
-    ) -> None:
+    async def insert_turn(self, turn: TurnRow) -> None:
+        """Append one turn row (INSERT-only; unique on (dialog_id, seq))."""
         await self._pool.execute(
             "INSERT INTO call_bot.brain_dialog_turns"
             " (dialog_id, seq, actor, actor_id, kind, payload)"
             " VALUES ($1, $2, $3, $4, $5, $6)",
-            dialog_id, seq, actor, actor_id, kind, payload,
+            turn.dialog_id, turn.seq, turn.actor, turn.actor_id, turn.kind,
+            turn.payload,
         )
 
     async def merge_context(self, dialog_id: int, extra: dict[str, Any]) -> None:

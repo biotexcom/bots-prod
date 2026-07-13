@@ -9,7 +9,7 @@ from uuid import uuid4
 import asyncpg
 import pytest
 
-from libs.llm.capture.model import DialogMeta
+from libs.llm.capture.model import DialogMeta, TurnRow
 from libs.llm.capture.repo import BrainDialogsRepo
 from libs.models.enums import Surface
 
@@ -43,8 +43,7 @@ async def test_find_or_create_continues_seq(test_pool: asyncpg.Pool) -> None:
     dialog_id, _ = await repo.find_or_create(meta)
     for seq in (1, 2, 3):
         await repo.insert_turn(
-            dialog_id, seq, actor="manager", actor_id=1, kind="message",
-            payload={"n": seq},
+            TurnRow(dialog_id, seq, "manager", 1, "message", {"n": seq})
         )
     _, max_seq = await repo.find_or_create(meta)
     assert max_seq == 3
@@ -53,14 +52,10 @@ async def test_find_or_create_continues_seq(test_pool: asyncpg.Pool) -> None:
 async def test_insert_turn_seq_unique(test_pool: asyncpg.Pool) -> None:
     repo = BrainDialogsRepo(test_pool)
     dialog_id, _ = await repo.find_or_create(_meta())
-    await repo.insert_turn(
-        dialog_id, 1, actor="brain", actor_id=None, kind="brain_reply",
-        payload={},
-    )
+    await repo.insert_turn(TurnRow(dialog_id, 1, "brain", None, "brain_reply", {}))
     with pytest.raises(asyncpg.UniqueViolationError):
         await repo.insert_turn(
-            dialog_id, 1, actor="brain", actor_id=None, kind="brain_reply",
-            payload={},
+            TurnRow(dialog_id, 1, "brain", None, "brain_reply", {})
         )
 
 
@@ -83,8 +78,7 @@ async def test_merge_context_and_amend(test_pool: asyncpg.Pool) -> None:
     dialog_id, _ = await repo.find_or_create(_meta())
     await repo.merge_context(dialog_id, {"brain_version": "abc"})
     await repo.insert_turn(
-        dialog_id, 1, actor="brain", actor_id=None, kind="brain_reply",
-        payload={"text": "salom"},
+        TurnRow(dialog_id, 1, "brain", None, "brain_reply", {"text": "salom"})
     )
     await repo.amend_turn_payload(dialog_id, 1, {"shown": "salom"})
     dialog = await test_pool.fetchrow(

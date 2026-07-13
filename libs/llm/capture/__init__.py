@@ -6,6 +6,7 @@ from libs.llm.capture.model import (
     DialogOutcome,
     TurnActor,
     TurnKind,
+    TurnRow,
     party_for_surface,
 )
 from libs.llm.capture.recorder import DialogHandle, DialogRecorder
@@ -19,5 +20,6 @@ __all__ = [
     "DialogRecorder",
     "TurnActor",
     "TurnKind",
+    "TurnRow",
     "party_for_surface",
 ]

@@ -15,7 +15,13 @@ from typing import TYPE_CHECKING, Any
 import asyncpg
 import structlog
 
-from libs.llm.capture.model import DialogMeta, DialogOutcome, TurnActor, TurnKind
+from libs.llm.capture.model import (
+    DialogMeta,
+    DialogOutcome,
+    TurnActor,
+    TurnKind,
+    TurnRow,
+)
 
 if TYPE_CHECKING:
     from libs.llm.capture.repo import BrainDialogsRepo
@@ -31,6 +37,8 @@ type _Op = tuple[Any, ...]
 
 
 class DialogHandle:
+    """One open dialog: assigns seq synchronously and enqueues every DB write."""
+
     __slots__ = (
         "_closed",
         "_dialog_id",
@@ -70,6 +78,7 @@ class DialogHandle:
         *,
         actor_id: int | None = None,
     ) -> int:
+        """Assign the next seq (synchronously) and enqueue the turn insert."""
         self._seq += 1
         self._last_seq_by_kind[kind] = self._seq
         self._queue.put_nowait(
@@ -78,6 +87,7 @@ class DialogHandle:
         return self._seq
 
     def amend_last(self, kind: TurnKind, extra: dict[str, Any]) -> None:
+        """Merge `extra` into the last turn of `kind` (O1 `shown`); warn if none."""
         seq = self._last_seq_by_kind.get(kind)
         if seq is None:
             logger.warning(
@@ -89,12 +99,14 @@ class DialogHandle:
         self._queue.put_nowait(("amend", seq, extra))
 
     def merge_context_once(self, extra: dict[str, Any]) -> None:
+        """Merge `extra` into the dialog context exactly once (TOAST discipline)."""
         if self._merged:
             return
         self._merged = True
         self._queue.put_nowait(("merge", extra))
 
     def close(self, outcome: DialogOutcome) -> None:
+        """Enqueue the terminal close + shut the queue (idempotent per handle)."""
         if self._closed:
             return
         self._closed = True
@@ -109,6 +121,8 @@ class DialogHandle:
 
 
 class DialogRecorder:
+    """The ONE writer of brain_dialogs: opens handles + owns the drop-on-fail policy."""
+
     __slots__ = ("_consumers", "_open_by_key", "_repo")
 
     def __init__(self, repo: BrainDialogsRepo) -> None:
@@ -121,6 +135,7 @@ class DialogRecorder:
     async def open(
         self, meta: DialogMeta, *, register: bool = True
     ) -> DialogHandle:
+        """Find-or-create the dialog + start its consumer; reuse a same-flow handle."""
         if register:
             existing = self._open_by_key.get(meta.registry_key)
             if existing is not None:
@@ -195,8 +210,7 @@ class DialogRecorder:
         match op:
             case ("turn", seq, actor, actor_id, kind, payload):
                 await self._repo.insert_turn(
-                    dialog_id, seq,
-                    actor=actor, actor_id=actor_id, kind=kind, payload=payload,
+                    TurnRow(dialog_id, seq, actor, actor_id, kind, payload)
                 )
             case ("amend", seq, extra):
                 await self._repo.amend_turn_payload(dialog_id, seq, extra)

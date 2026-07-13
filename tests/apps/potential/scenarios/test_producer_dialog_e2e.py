@@ -203,6 +203,21 @@ async def test_producer_happy_path_sends_to_lab(  # type: ignore[no-untyped-def]
     # the LAST visible bot message — the fresh anchor)
     last_bot = e2e_bot.get_bot_messages()[-1]
     assert "🧪" in (last_bot.text or ""), last_bot.text
+    # 5. ф2 (S2 frame half): the framed dialog left ONE confirmed brain_dialogs
+    # row. Engine turns are ABSENT here BY DESIGN — the manager is an AsyncMock,
+    # so only the frame open/close writes; the ≥4-turn proof lives in Task 8's
+    # real-engine integration test. Drain so the enqueued close UPDATE lands.
+    from libs.llm.capture.recorder import DialogRecorder
+
+    await (await container.get(DialogRecorder)).drain()
+    drow = await test_pool.fetchrow(
+        "SELECT surface, outcome, flow_run_id FROM call_bot.brain_dialogs"
+        " ORDER BY id DESC LIMIT 1"
+    )
+    assert drow is not None
+    assert drow["surface"] == "manager_analyses"
+    assert drow["outcome"] == "confirmed"
+    assert drow["flow_run_id"]  # the FSM-persisted uuid, non-empty
 
 
 async def test_producer_confirm_without_outcome_banners(  # type: ignore[no-untyped-def]

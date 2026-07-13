@@ -9,12 +9,25 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any
+from typing import Any, NamedTuple
 
 from libs.models.enums import Surface
 
 
+class TurnRow(NamedTuple):
+    """One turn's insertable columns — the repo arg-bundle for insert_turn."""
+
+    dialog_id: int
+    seq: int
+    actor: str
+    actor_id: int | None
+    kind: str
+    payload: dict[str, Any]
+
+
 class TurnKind(StrEnum):
+    """What one recorded turn is (§4.20 v1 kinds; reserved kinds arrive later)."""
+
     MESSAGE = "message"          # a prompt entering the model
     BRAIN_REPLY = "brain_reply"
     TOOL_CALL = "tool_call"
@@ -23,6 +36,8 @@ class TurnKind(StrEnum):
 
 
 class DialogOutcome(StrEnum):
+    """A dialog's terminal verdict (`abandoned` is DERIVED, never written)."""
+
     CONFIRMED = "confirmed"
     CANCELLED = "cancelled"
     ERROR = "error"
@@ -32,6 +47,8 @@ class DialogOutcome(StrEnum):
 
 
 class TurnActor(StrEnum):
+    """Who produced a turn: a human party, the brain, or code."""
+
     MANAGER = "manager"
     LAB = "lab"
     DOCTOR = "doctor"
