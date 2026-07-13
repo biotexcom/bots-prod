@@ -42,11 +42,15 @@ Design each into the plan (or explicitly reject with a reason):
    `(surface, dialog_key)` where the lab `dialog_key` is the TOPIC (`send_id` / `-lab_id`), not the
    operator. Two lab operators typing in ONE topic at once → last-writer-wins, so operator A's ✅
    (`leave_claude_surface` → `close_for`) can close operator B's `brain_dialogs` row instead.
-   DESIGN DECISION owed: either key on `(surface, dialog_key, operator_id)` — a per-operator dialog
-   per topic — OR serialise/block the second operator per topic. Touches `recorder.py`
-   (`open`/`close_for`), `libs/llm/capture/model.py` (`DialogMeta.registry_key`), and the lab dialog
-   handlers that build `capture_meta` + call `leave_claude_surface`. Reconcile with ф3's lab-side
-   changes since they share these files.
+   **DECIDED — Variant A (owner 2026-07-13):** key the open-handle registry on
+   `(surface, dialog_key, operator_id)` — each operator gets their OWN dialog per topic, so two
+   operators never share a slot and A's ✅ can only ever close A's own dialog. Touches:
+   `libs/llm/capture/model.py` (`DialogMeta.registry_key` → add the operator id to the tuple),
+   `recorder.py` (`open`/`close_for`), AND — CRITICAL, do not miss — every `close_for` /
+   `leave_claude_surface(surface, tid, …)` call site must now pass the operator id too, or the close
+   key won't match the open key and the dialog leaks open. Reconcile with ф3's lab-side edits
+   (shared files). Test: two operators, one topic, interleaved opens → two distinct `brain_dialogs`
+   rows, each closed by its OWN operator's terminal action.
 
 2. **Lost capture tail on graceful restart.** `libs/llm/engine/claude_runner.py::drain_pending_streams()`
    awaits every in-flight fire-and-forget stream, but `main.py`'s lifespan shutdown never calls it —
@@ -89,8 +93,8 @@ Design each into the plan (or explicitly reject with a reason):
 - ф2 capture is NOT DEPLOYED (the whole conveyor-2 waits for the owner's big-bang; cherry-pick to
   prod is blocked by the apps-move, per the Обзвон-1 deploy-blocker note). ф3 inherits this.
 - The 4 ф2-capture carry-in items above are folded into THIS Design by owner decision
-  (2026-07-13) — item 1 still needs the owner's design choice (per-operator key vs block second
-  operator) before its code can be planned.
+  (2026-07-13). Item 1 is DECIDED — Variant A (per-operator registry key); items 2–4 are
+  implementation only. All still need designing + coding in ф3 (nothing done yet).
 
 ## NEXT
 Design — invoke `dev-design` → `docs/development/plans/<date>-conveyor-2-lab-enrich-design.md`.
