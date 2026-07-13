@@ -1,6 +1,6 @@
 # dry symbols — qa — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 9870cd66 · symbols 18 · documented 2 · undocumented 16 -->
+<!-- generated: 7d6a87ea · symbols 18 · documented 2 · undocumented 16 -->
 
 ## clear
 `clear(telegram_id) -> None` · `apps/qa/repositories/redis_qa_session.py:53`
@@ -22,10 +22,10 @@
 `add_msg_id(telegram_id, msg_id) -> None` · `apps/qa/repositories/redis_qa_session.py:24`
 `build_home_keyboard() -> InlineKeyboardMarkup` — The assistant Home keyboard: one BLUE report button below the intro. · `apps/qa/features/qa_assistant/report_view.py:14`
 `building_report() -> str` · `apps/qa/features/qa_assistant/templates.py:47`
-`cleanup(telegram_id) -> list[int]` · `apps/qa/services/qa_tab_service.py:37`
+`cleanup(telegram_id) -> list[int]` · `apps/qa/services/qa_tab_service.py:38`
 `could_not_answer() -> str` · `apps/qa/features/qa_assistant/templates.py:65`
 `empty_report() -> str` · `apps/qa/features/qa_assistant/templates.py:51`
-`stop_all() -> None` · `apps/qa/services/qa_tab_service.py:46`
+`stop_all() -> None` · `apps/qa/services/qa_tab_service.py:48`
 
 ## types
 `QATemplates` · `apps/qa/features/qa_assistant/templates.py:8`

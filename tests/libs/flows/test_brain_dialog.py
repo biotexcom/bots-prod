@@ -880,7 +880,7 @@ async def test_confirm_turn_closes_confirmed(test_pool: asyncpg.Pool) -> None:
     await recorder.drain()
     assert await _outcome(test_pool, frid) == "confirmed"
     # registry emptied: a second close_for is a no-op (outcome unchanged).
-    recorder.close_for(Surface.MANAGER_ANALYSES, 1, DialogOutcome.CANCELLED)
+    recorder.close_for(Surface.MANAGER_ANALYSES, 1, 1, DialogOutcome.CANCELLED)
     await recorder.drain()
     assert await _outcome(test_pool, frid) == "confirmed"
 

@@ -187,7 +187,7 @@ the header row intact.)
 - **Extension points:** a new surface/party/outcome/kind is a NEW enum member
   (stored as text, no db enum); reserved §4.20 kinds join `TurnKind` additively.
   `registry_key` is the operator-scoped triple `(surface, dialog_key, operator_id)`
-  (ф3 Variant A — two operators in one topic get distinct dialogs).
+  (phase-3 Variant A — two operators in one topic get distinct dialogs).
 - **NOT for / do not merge with:** `libs.models.enums.Surface` (the brain axis,
   imported here); the LLM ACCOUNTING vocabulary (`libs.llm.usage` — per-call
   cost, a different concept).
@@ -221,7 +221,7 @@ the header row intact.)
   `drain` end dialogs.
 - **Extension points:** `open(register=False)` for self-owned handles (engine
   automint, lab-intake per-file); the registry keys on the operator-scoped triple
-  `(surface, dialog_key, operator_id)` (ф3 Variant A).
+  `(surface, dialog_key, operator_id)` (phase-3 Variant A).
 - **NOT for / do not merge with:** `libs.llm.usage.LlmUsageRecorder` (accounting,
   not conversations — the swallow-failure PATTERN is shared, the home is not).
 - **Example:** `h = await recorder.open(meta); h.record_turn(TurnActor.BRAIN,

@@ -152,6 +152,7 @@ class EventCandidateLabSink:
     async def blood_type_verified(
         self, *, contact_id: int, value: str, file_id: str
     ) -> None:
+        """Overwrite contacts.blood_type + write an idempotent audit event (ф3 §4.5)."""
         # The lab is the authority (parent §4.6-8): overwrite the card's group.
         await self._pool.execute(
             "UPDATE call_bot.contacts SET blood_type = $1 WHERE id = $2",

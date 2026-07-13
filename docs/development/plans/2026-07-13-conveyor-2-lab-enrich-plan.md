@@ -712,11 +712,16 @@ harmless (verified: automint uses `register=False`, `claude_process_manager.py:4
 
 **Execute divergence (2026-07-13, carry-in 2).** `main.py::lifespan` ALREADY trips C901 +
 PLR0912 + PLR0915 on HEAD (a long linear boot/shutdown orchestration); the project's
-git-diff-scoped `/lint` never re-flagged an unchanged file. The 1-line drain step re-surfaces
-these. Resolution: a documented `# noqa: C901, PLR0912, PLR0915` on `lifespan` (each shutdown
-step is an independently-wrapped linear statement, not branching logic — the same false-positive
-shape the plan sanctioned a noqa for on `apply_slotting`). No refactor of an unrelated function
-inside a capture-ordering task. Pre-existing debt; flag to owner for a later lifespan split.
+git-diff-scoped `/lint` never re-flagged an unchanged file, and these are LATENT (no test
+enforces them — the only size gate is the noqa-count ratchet `test_noqa_counts_do_not_grow`,
+which counts noqas, not violations). A `# noqa` would therefore BREAK the ratchet. Resolution:
+add the drain as a BARE `await drain_pending_streams()` (it is exception-safe by construction —
+`gather(return_exceptions=True)` — so it needs no wrapper), which is complexity-NEUTRAL (0 new
+branches, 0 new decision points). main.py's lint state is thus identical to HEAD (3 pre-existing
+latent errors, unchanged), no noqa added, ratchet stays green. Also: T5's `apply_slotting` PLR0912
+noqa was REVERTED and the per-decision loop extracted into `_fill_decisions(...)` (drops branches
+≤12) so no noqa is added there either. Flag to owner: a later lifespan split would clear the
+pre-existing debt.
 
 **Risk.** Low — carry-in 2 is ordering only (the store is Postgres/durable; D7 re-attaches on
 the next `open()`). If the drain hangs (a stuck stream), the existing `try/except` logs

@@ -229,9 +229,7 @@ async def _setup_webhook(
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:  # noqa: C901, PLR0912, PLR0915
-    # Linear boot/shutdown orchestration: each step is an independently-wrapped
-    # statement, not branching logic. Pre-existing complexity (owner: split later).
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Startup: migrations, bot info, Dispatcher, webhook. Shutdown: cleanup."""
     loop = asyncio.get_running_loop()
     loop.set_task_factory(asyncio.eager_task_factory)
@@ -368,13 +366,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:  # noqa: C901, PLR0912,
         await bot.session.close()
     except Exception:
         logger.exception("shutdown_error", step="bot_session_close")
-    try:
-        # ф3 carry-in 2: await in-flight fire-and-forget capture streams so they
-        # enqueue their final writes BEFORE the container teardown's recorder
-        # drain flushes them and the pool closes (else the last turns are lost).
-        await drain_pending_streams()
-    except Exception:
-        logger.exception("shutdown_error", step="drain_pending_streams")
+    # ф3 carry-in 2: await in-flight fire-and-forget capture streams so they enqueue
+    # their final writes BEFORE the container teardown's recorder drain flushes them
+    # and the pool closes (else the last turns are lost). This is self-contained and
+    # exception-safe (gather(return_exceptions=True)), so it needs no wrapper.
+    await drain_pending_streams()
     try:
         await container.close()
     except Exception:

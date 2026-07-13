@@ -90,6 +90,58 @@ def _document_slot_ids(snapshot: LabSnapshot) -> frozenset[str]:
     )
 
 
+def _fill_decisions(
+    snapshot: LabSnapshot,
+    inp: SlottingInput,
+    *,
+    operator_id: int,
+    now: datetime,
+) -> tuple[list[Slot], bool]:
+    """Apply every operator decision onto a COPY of the slots. Returns the new slot
+    list + whether any slot was filled this call (False → the caller rejects
+    DUPLICATE). Same-file re-run is idempotent (J2); a document-slot page repeats
+    (ф3 §4.2); a same-or-older dated fill is kept."""
+    doc_slot_ids = _document_slot_ids(snapshot)
+    slots = list(snapshot.slots)
+    by_item = {slot.panel_item: idx for idx, slot in enumerate(slots)}
+    filled_any = False
+    for decision in inp.decisions:
+        idx = by_item.get(decision.panel_item)
+        if idx is None:
+            continue  # operator named a slot not in this program — skip defensively
+        slot = slots[idx]
+        if slot.filled and slot.file_id == inp.file_id:
+            # §4.11б J2: a re-run of the file that made THIS fill is idempotent —
+            # count it filled, rewrite nothing. «Дубликат» means a DIFFERENT file
+            # (a poller re-run must never scare the operator with a false 🔁).
+            filled_any = True
+            continue
+        is_doc = decision.panel_item in doc_slot_ids
+        if slot.filled and not is_doc and not _is_newer(inp.form_date, slot.form_date):
+            continue  # same-or-older than the current fill → keep it (duplicate)
+        # ф3 §4.2 анкета multi-page: a DOCUMENT slot has no form_date and its pages
+        # legitimately repeat — a different-file_id page is accepted+appended, not
+        # date-deduped (the J2 same-file_id idempotency above still no-ops).
+        slots[idx] = slot.model_copy(
+            update={
+                "filled": True,
+                "lab_source": inp.lab_source,
+                "stale": False,  # fix-1 D4: the stale band is dead (field kept)
+                "file_id": inp.file_id,
+                "form_date": inp.form_date,
+                "analysis_name": decision.analysis_name,
+                "parameters": decision.parameters,
+                "conclusion": decision.conclusion,
+                "recommendation": decision.recommendation,
+                "has_finding": decision.has_finding,
+                "filled_by": operator_id,
+                "filled_at": now,
+            }
+        )
+        filled_any = True
+    return slots, filled_any
+
+
 def _with_trail(
     snapshot: LabSnapshot,
     *,
@@ -120,7 +172,7 @@ def _with_trail(
     return snapshot.model_copy(update=update)
 
 
-def apply_slotting(  # noqa: C901, PLR0912  (ф3: +AFC seatbelt +document-slot branch)
+def apply_slotting(  # noqa: C901
     snapshot: LabSnapshot,
     inp: SlottingInput,
     *,
@@ -200,45 +252,9 @@ def apply_slotting(  # noqa: C901, PLR0912  (ф3: +AFC seatbelt +document-slot b
     if any(d.panel_item == AFC_SLOT_ID and not d.afc_present for d in inp.decisions):
         return reject(FileVerdict.MISSING_FOLLICLE_COUNT)
 
-    doc_slot_ids = _document_slot_ids(snapshot)
-    slots = list(snapshot.slots)
-    by_item = {slot.panel_item: idx for idx, slot in enumerate(slots)}
-    filled_any = False
-    for decision in inp.decisions:
-        idx = by_item.get(decision.panel_item)
-        if idx is None:
-            continue  # operator named a slot not in this program — skip defensively
-        slot = slots[idx]
-        if slot.filled and slot.file_id == inp.file_id:
-            # §4.11б J2: a re-run of the file that made THIS fill is idempotent —
-            # count it filled, rewrite nothing. «Дубликат» means a DIFFERENT file
-            # (a poller re-run must never scare the operator with a false 🔁).
-            filled_any = True
-            continue
-        is_doc = decision.panel_item in doc_slot_ids
-        if slot.filled and not is_doc and not _is_newer(inp.form_date, slot.form_date):
-            continue  # same-or-older than the current fill → keep it (duplicate)
-        # ф3 §4.2 анкета multi-page: a DOCUMENT slot has no form_date and its pages
-        # legitimately repeat — a different-file_id page is accepted+appended, not
-        # date-deduped (the J2 same-file_id idempotency above still no-ops).
-        slots[idx] = slot.model_copy(
-            update={
-                "filled": True,
-                "lab_source": inp.lab_source,
-                "stale": False,  # fix-1 D4: the stale band is dead (field kept)
-                "file_id": inp.file_id,
-                "form_date": inp.form_date,
-                "analysis_name": decision.analysis_name,
-                "parameters": decision.parameters,
-                "conclusion": decision.conclusion,
-                "recommendation": decision.recommendation,
-                "has_finding": decision.has_finding,
-                "filled_by": operator_id,
-                "filled_at": now,
-            }
-        )
-        filled_any = True
-
+    slots, filled_any = _fill_decisions(
+        snapshot, inp, operator_id=operator_id, now=now
+    )
     if not filled_any:
         return reject(FileVerdict.DUPLICATE)
 
