@@ -97,6 +97,10 @@ in the applied commits; reports are deleted per lifecycle.)
   output-tokens per stage (miner `--stats` mode; `n/a (headless)` when sandboxed) + step 8b skill
   scoreboard (`docs/development/skill-scoreboard.md`, retro-only writes, NON-loaded — grep-proven).
   Seeded live: 534 transcripts → Design 426k / Plan 318k / Execute 486k / Post-work 507k · P13 pending.
+- 2026-07-13 · owner applied P12 refinement (`d95e9f10`): Saturday script pre-mines transcripts
+  OUTSIDE the sandbox → `others/retro/<date>.stats.txt` (headless «n/a» gap closed); `--stats`
+  gains the fresh-input axis (diets cut INPUT, not output — Execute median 4.26M in vs 486k out)
+  + window totals; scoreboard baseline extended · P13 pending.
 
 ## Log
 
