@@ -58,6 +58,9 @@ class CandidateLabSink(Protocol):
         # str | None | bool — the §9А provenance fields ride along
         deviations: list[dict[str, object]],
     ) -> None: ...
+    async def blood_type_verified(
+        self, *, contact_id: int, value: str, file_id: str
+    ) -> None: ...
     async def lab_message(
         self,
         *,

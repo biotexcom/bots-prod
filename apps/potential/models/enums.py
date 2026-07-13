@@ -42,6 +42,10 @@ class EventType(StrEnum):
     LAB_NO_SHOW = "lab_no_show"
     ANALYSES_COLLECTED = "analyses_collected"
     LAB_MESSAGE = "lab_message"
+    # ф3 §4.5: the lab-verified «группа крови + резус» — audit trail behind the
+    # contacts.blood_type overwrite (read by nobody in the fold today; a future
+    # AI-verdict corpus consumes it).
+    BLOOD_TYPE_VERIFIED = "blood_type_verified"
     PARTNER_MESSAGES_SEEN = "partner_messages_seen"
     IDENTITY_CHECK_PENDING = "identity_check_pending"
     # fix-3 §4.3: the manager's «нет, другая» answer — suppression key for

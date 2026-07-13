@@ -10,6 +10,11 @@ from apps.potential.models.enums import (
 )
 
 
+def test_blood_type_verified_event_exists() -> None:
+    # ф3 §4.5: the lab-verified blood group writes an audit-trail event.
+    assert EventType.BLOOD_TYPE_VERIFIED.value == "blood_type_verified"
+
+
 def test_track_state_kind_has_all_s4_s5_s6_members() -> None:
     """Phase S4: COKE_CLOSED removed. Phase S5: TREATMENT_ACTIVE added.
     Phase S15a: WAITING_DONOR_VERDICT added.

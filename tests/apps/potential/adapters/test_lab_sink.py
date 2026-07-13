@@ -33,6 +33,51 @@ async def _events_of(
     return [e for e in evs if e.event_type == event_type]
 
 
+async def _blood_type_of(pool: asyncpg.Pool, contact_id: int) -> str | None:
+    val: str | None = await pool.fetchval(
+        "SELECT blood_type FROM call_bot.contacts WHERE id = $1", contact_id
+    )
+    return val
+
+
+async def test_blood_type_verified_updates_contact_and_writes_event(
+    test_pool: asyncpg.Pool,
+    cleanup_pg: None,
+) -> None:
+    # ф3 §4.5: a confident read overwrites contacts.blood_type + writes an audit
+    # event carrying the value + the source file.
+    cid = await _seed_contact(test_pool)
+    sink = EventCandidateLabSink(test_pool)
+
+    await sink.blood_type_verified(contact_id=cid, value="III-", file_id="F")
+
+    assert await _blood_type_of(test_pool, cid) == "III-"
+    evs = await _events_of(test_pool, cid, EventType.BLOOD_TYPE_VERIFIED)
+    assert len(evs) == 1
+    assert evs[0].payload == {"value": "III-", "file_id": "F"}
+
+
+async def test_blood_type_verified_idempotent_same_value(
+    test_pool: asyncpg.Pool,
+    cleanup_pg: None,
+) -> None:
+    # Same value twice → contact updated, exactly ONE audit event (a poller replay
+    # must not spam the trail). A DIFFERENT value → re-update + a new event.
+    cid = await _seed_contact(test_pool)
+    sink = EventCandidateLabSink(test_pool)
+
+    await sink.blood_type_verified(contact_id=cid, value="III-", file_id="F1")
+    await sink.blood_type_verified(contact_id=cid, value="III-", file_id="F2")
+    evs = await _events_of(test_pool, cid, EventType.BLOOD_TYPE_VERIFIED)
+    assert len(evs) == 1  # same value → deduped
+    assert await _blood_type_of(test_pool, cid) == "III-"
+
+    await sink.blood_type_verified(contact_id=cid, value="IV+", file_id="F3")
+    evs2 = await _events_of(test_pool, cid, EventType.BLOOD_TYPE_VERIFIED)
+    assert len(evs2) == 2  # a genuine re-read is a real fact
+    assert await _blood_type_of(test_pool, cid) == "IV+"
+
+
 async def test_lab_came_writes_event(
     test_pool: asyncpg.Pool,
     cleanup_pg: None,

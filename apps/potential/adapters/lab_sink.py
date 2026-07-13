@@ -132,6 +132,48 @@ class EventCandidateLabSink:
             },
         )
 
+    async def _blood_event_exists(self, contact_id: int, value: str) -> bool:
+        # ф3 §4.5: idempotency keyed on the VALUE (not send_id) — a poller replay
+        # of the same group is skipped, but a genuine re-read to a DIFFERENT group
+        # is a real fact and writes a fresh audit row.
+        row = await self._pool.fetchval(
+            """
+            SELECT id FROM call_bot.candidate_events
+            WHERE contact_id = $1 AND event_type = $2
+              AND payload->>'value' = $3
+            LIMIT 1
+            """,
+            contact_id,
+            EventType.BLOOD_TYPE_VERIFIED.value,
+            value,
+        )
+        return row is not None
+
+    async def blood_type_verified(
+        self, *, contact_id: int, value: str, file_id: str
+    ) -> None:
+        # The lab is the authority (parent §4.6-8): overwrite the card's group.
+        await self._pool.execute(
+            "UPDATE call_bot.contacts SET blood_type = $1 WHERE id = $2",
+            value,
+            contact_id,
+        )
+        if await self._blood_event_exists(contact_id, value):
+            logger.info(
+                "lab_sink_skipped_duplicate",
+                contact_id=contact_id,
+                event_type=EventType.BLOOD_TYPE_VERIFIED.value,
+            )
+            return
+        await self._append(
+            contact_id=contact_id,
+            event_type=EventType.BLOOD_TYPE_VERIFIED,
+            payload={"value": value, "file_id": file_id},
+            created_by=0,
+            send_id=None,
+        )
+        logger.info("lab_sink_blood_written", contact_id=contact_id, value=value)
+
     async def _resolve_reply_event_id(
         self, contact_id: int, topic_message_id: int
     ) -> int | None:
