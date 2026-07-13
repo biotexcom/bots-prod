@@ -41,6 +41,7 @@ from libs.api.routes import health
 from libs.api.routes.telegram import router as telegram_router
 from libs.core.config import get_settings
 from libs.core.logging_config import setup_logging
+from libs.llm.engine.claude_runner import drain_pending_streams
 from libs.middleware import ContactResolver, get_global_middleware
 from libs.middleware.dispatcher.throttle import ThrottleMiddleware
 from libs.providers import get_libs_providers
@@ -228,7 +229,9 @@ async def _setup_webhook(
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:  # noqa: C901, PLR0912, PLR0915
+    # Linear boot/shutdown orchestration: each step is an independently-wrapped
+    # statement, not branching logic. Pre-existing complexity (owner: split later).
     """Startup: migrations, bot info, Dispatcher, webhook. Shutdown: cleanup."""
     loop = asyncio.get_running_loop()
     loop.set_task_factory(asyncio.eager_task_factory)
@@ -365,6 +368,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await bot.session.close()
     except Exception:
         logger.exception("shutdown_error", step="bot_session_close")
+    try:
+        # ф3 carry-in 2: await in-flight fire-and-forget capture streams so they
+        # enqueue their final writes BEFORE the container teardown's recorder
+        # drain flushes them and the pool closes (else the last turns are lost).
+        await drain_pending_streams()
+    except Exception:
+        logger.exception("shutdown_error", step="drain_pending_streams")
     try:
         await container.close()
     except Exception:

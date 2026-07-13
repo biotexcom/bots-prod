@@ -710,6 +710,14 @@ harmless (verified: automint uses `register=False`, `claude_process_manager.py:4
 6. **DoD:** `main.py` drains streams before closing the container; the drift-lock counts stamps
    per write tool. Commit: `fix(ф3 capture carry-in 2+4): drain streams before container close + per-tool dialog_id drift-lock`.
 
+**Execute divergence (2026-07-13, carry-in 2).** `main.py::lifespan` ALREADY trips C901 +
+PLR0912 + PLR0915 on HEAD (a long linear boot/shutdown orchestration); the project's
+git-diff-scoped `/lint` never re-flagged an unchanged file. The 1-line drain step re-surfaces
+these. Resolution: a documented `# noqa: C901, PLR0912, PLR0915` on `lifespan` (each shutdown
+step is an independently-wrapped linear statement, not branching logic — the same false-positive
+shape the plan sanctioned a noqa for on `apply_slotting`). No refactor of an unrelated function
+inside a capture-ordering task. Pre-existing debt; flag to owner for a later lifespan split.
+
 **Risk.** Low — carry-in 2 is ordering only (the store is Postgres/durable; D7 re-attaches on
 the next `open()`). If the drain hangs (a stuck stream), the existing `try/except` logs
 `shutdown_error` and shutdown proceeds (main.md: each step independent).
