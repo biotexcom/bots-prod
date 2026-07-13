@@ -106,6 +106,16 @@ async def test_write_failure_swallowed() -> None:
     )
 
 
+async def test_try_open_degrades_on_db_failure() -> None:
+    pool = MagicMock()
+    pool.fetchval = AsyncMock(side_effect=asyncpg.PostgresError("db down"))
+    recorder = DialogRecorder(BrainDialogsRepo(pool))
+    with structlog.testing.capture_logs() as logs:
+        handle = await recorder.try_open(_meta())  # must NOT raise
+    assert handle is None  # degraded — capture never breaks the answer path
+    assert any(e["event"] == "dialog_capture_open_failed" for e in logs)
+
+
 async def test_handle_reattach_continues_seq_after_restart(
     test_pool: asyncpg.Pool,
 ) -> None:

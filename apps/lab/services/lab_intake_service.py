@@ -861,7 +861,9 @@ class LabIntakeService:
         # signals, so the write tools stamp payload.dialog_id (two-way link).
         handle = None
         if self._recorder is not None:
-            handle = await self._recorder.open(
+            # try_open degrades to None on a DB failure — an intake run must not
+            # fail because capture could not open its per-file dialog.
+            handle = await self._recorder.try_open(
                 DialogMeta(
                     surface=Surface.LAB_OPERATOR,
                     party="lab",

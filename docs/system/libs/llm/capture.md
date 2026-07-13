@@ -135,11 +135,13 @@ Existing contextvars add `manager_id`/`contact_id`/`flow_run_id` to each. Captur
 enumerate it.
 
 ## Failure policy
-Capture cannot break the answer path: enqueued writes drop-on-failure (narrow catch → ERROR →
-error topic); the recorder RAISES nowhere new (the repo raises, the consumer swallows). A seq
-collision after a crash-race fails loud into `dialog_capture_write_failed` via
-`UniqueViolationError`. No user is ever waiting on capture (fire-and-forget), so no bilingual
-banner is owed.
+Capture cannot break the answer path. The one awaited call, `open()`, is reached on the reply
+path only via `DialogRecorder.try_open()`, which DEGRADES to None on a DB failure
+(`dialog_capture_open_failed` at ERROR) so the manager's reply still lands — a raised `open()`
+would crash it. Enqueued writes drop-on-failure (narrow catch → `dialog_capture_write_failed` →
+error topic); the repo raises, the consumer swallows. A seq collision after a crash-race fails
+loud into `dialog_capture_write_failed` via `UniqueViolationError`. No user is ever waiting on
+capture, so no bilingual banner is owed.
 
 ## Files
 - `libs/llm/capture/__init__.py`, `model.py`, `repo.py`, `recorder.py`

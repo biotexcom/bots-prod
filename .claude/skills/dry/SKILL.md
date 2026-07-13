@@ -211,9 +211,10 @@ the header row intact.)
 **Card scope:** paths `libs/llm/capture/recorder.py` · verified `341d0e16`
 - **Use when:** any surface must RECORD a brain conversation — `DialogRecorder`
   is the ONE writer. `open()` (find-or-create, awaited ≈1 ms) returns a
-  `DialogHandle`; `record_turn` assigns seq synchronously and enqueues; every DB
-  write is fire-and-forget and DROPPED on failure (the answer path never blocks
-  or breaks). `close_for` / `drain` end dialogs.
+  `DialogHandle`; on the reply path use `try_open()` (degrades to None on a DB
+  failure — capture never breaks the answer). `record_turn` assigns seq
+  synchronously and enqueues; every DB write is fire-and-forget and DROPPED on
+  failure. `close_for` / `drain` end dialogs.
 - **Extension points:** `open(register=False)` for self-owned handles (engine
   automint, lab-intake per-file); the registry keys `(surface, dialog_key)`.
 - **NOT for / do not merge with:** `libs.llm.usage.LlmUsageRecorder` (accounting,

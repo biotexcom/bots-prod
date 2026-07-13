@@ -171,7 +171,9 @@ async def _open_capture(deps: BrainTurnDeps) -> DialogHandle | None:
     recorder = deps.manager.recorder
     if recorder is None or deps.capture_meta is None:
         return None
-    return await recorder.open(deps.capture_meta)
+    # try_open degrades to None on a DB failure — feed_input must not raise
+    # into the aiogram handler because capture could not open (answer path).
+    return await recorder.try_open(deps.capture_meta)
 
 
 def _close_capture(deps: BrainTurnDeps, outcome: DialogOutcome) -> None:

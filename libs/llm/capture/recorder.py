@@ -164,6 +164,20 @@ class DialogRecorder:
         )
         return handle
 
+    async def try_open(
+        self, meta: DialogMeta, *, register: bool = True
+    ) -> DialogHandle | None:
+        """open() that DEGRADES to None on a DB failure — the answer path must
+        never break because capture could not open its dialog (D2). Callers on
+        the reply path (engine automint, frame feed_input) use THIS, not open()."""
+        try:
+            return await self.open(meta, register=register)
+        except _SWALLOWED:
+            logger.exception(
+                "dialog_capture_open_failed", flow_run_id=meta.flow_run_id
+            )
+            return None
+
     def close_for(
         self, surface: Surface, dialog_key: int, outcome: DialogOutcome
     ) -> None:

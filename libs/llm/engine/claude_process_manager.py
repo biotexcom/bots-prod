@@ -401,7 +401,9 @@ class ClaudeProcessManager:
         try:
             if handle is None and self._recorder is not None:
                 assert self._surface is not None  # ctor invariant
-                handle = await self._recorder.open(
+                # try_open DEGRADES to None on a DB failure — a raised open()
+                # would crash this reply (capture never breaks the answer path).
+                handle = await self._recorder.try_open(
                     DialogMeta(
                         surface=self._surface,
                         party=party_for_surface(self._surface),
@@ -411,7 +413,7 @@ class ClaudeProcessManager:
                     ),
                     register=False,
                 )
-                automint = True
+                automint = handle is not None
             if handle is not None:
                 handle.merge_context_once(self._merged_context())
                 if tool_context is not None:
