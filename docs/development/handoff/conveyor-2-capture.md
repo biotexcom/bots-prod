@@ -12,7 +12,7 @@ Execute — 12 TDD tasks, self-verify gate PASSED, all design ambiguities resolv
 ## Checklist
 - [x] Design · commit `49f5306a`
 - [x] Plan · commit `4d0e4374`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commit `24f44590` (13 work commits `d0c71083`…`24f44590`; full suite 6321✓)
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -51,9 +51,35 @@ by tools during a captured dialog carry `payload.dialog_id`.
   generator exit.
 
 ## SCOPE of next step
-**Execute** (`dev-execute`) — implement the plan task-by-task (12 tasks, TDD, one commit per
-green task, in graph order 1→2→3→{4,5}→6/7→8→9→10→11→12). The plan is zero-context: exact
-files, signatures, full test code for the primary cases, run commands, expected FAIL/PASS.
+**Post-work** (`dev-post-work`) — quality gates (`/lint` → `/test-quality` → `/audit`) +
+reviewer fan-out (`/pr-review-toolkit:review-pr`) over the 13-commit diff `6309a323..24f44590`,
+fix findings, then close: delete plan + hand-off + backlog row (parent design SURVIVES — it is
+multi-phase, lives until ф9), orphan sweep, seed the next phase's hand-off. NOT DEPLOYED (the
+whole conveyor-2 waits for the owner's big-bang; see the Обзвон-1 deploy-blocker note).
+
+## EXECUTE summary (what shipped)
+12 plan tasks + 1 self-audit fix, all TDD, full suite green (6321 passed / 1 xfailed, exit 0).
+- Migration 006 (`brain_dialogs` + `brain_dialog_turns`, UNIQUE flow_run_id) · `libs/llm/capture/`
+  (model/repo/recorder/`TurnRow`) · `DialogCaptureProvider` (manual libs registration).
+- Seams: engine `send(capture=…)` + automint floor + `try_open` degradation; MCP `_handler`
+  tool_call/tool_result (8k cap); frame `feed_input`/`confirm_turn` open+close, `shown` amend,
+  `leave_claude_surface(capture_outcome=…)`.
+- 6 prod managers wired (recorder+surface); adapters build `capture_meta`; two-way
+  `payload.dialog_id` (9 producer sites + lab record/collected) + drift-lock.
+- Knowledge: `docs/system/libs/llm/capture.md` + 4 dry cards + rebuilt shards. No manager skill /
+  AI brain (capture is invisible to both).
+
+## POST-WORK — review focus (what Execute could not fully prove)
+- **`try_open` self-audit fix (`24f44590`)** — the awaited `open()` on the reply path was
+  unwrapped; degrade-to-None is the fix. Confirm no reply-path `open()` (vs `try_open`) remains.
+- **`drain()` refinement** (`1875198f`) — flushes ALL live handles (registered + unregistered);
+  verify no automint/lab-intake write can be dropped by the cancel sweep.
+- **E2E mocked managers now carry a REAL recorder** (`e2e_harness.py`) — the producer E2E row
+  pin drains the DI recorder before asserting; check for any other mocked-manager E2E that now
+  writes real rows without a drain (races) — none found, but reviewer should confirm.
+- **Plan amendments** committed with code: Task 8 S2 turn-count 4→6; `drain()` all-handles.
+- **Blast wider than the plan enumerated:** several hand-built DI containers + lab
+  scenario/setup/sweep containers gained `DialogCaptureProvider()`; verify none missed.
 
 ## READ-FIRST
 1. The PLAN (path above) — in full: Global constraints → Clarify log → your current task.
@@ -104,28 +130,28 @@ files, signatures, full test code for the primary cases, run commands, expected 
   `contact_passports.doc_type` is a closed Literal · HISTORY renders only the CURRENT cycle.
 
 ## NOT DONE / residual (mandatory)
-- No code, no migration, no tests written — Plan produced the plan doc only (by process).
-- Task 9's vision wiring assert names the private attr chain
-  `DocumentReaderService._claude._manager` from `claude_reader.py:197` (`self._manager`) — the
-  `DocumentReaderService` attribute name itself was NOT read this session; the plan flags
-  "verify at Execute; adjust to the real names".
-- Task 9 notes the lab scenarios/wiring-smoke containers are auto-covered via
-  `get_libs_providers()` — their infra stubs were NOT opened to confirm a Pool stub exists; the
-  plan instructs to check at Execute and add a MagicMock pool only if resolution errors demand.
-- The Dishka `context={asyncpg.Pool: ...}` idiom is proven by an existing green test, not by
-  reading dishka docs — if Task 4's minimal container errors on context resolution, mirror
-  `test_conduit_providers.py` more closely (noted in the plan).
-- Full suite NOT run this session (no code changed; HEAD was green at ф1а close, 6281 tests,
-  observation 8539).
-- process-observations: **0 rows appended this session** (honest zero — every gate/hook/skill
-  behaved; the require-selfverify hook accepted the gate block on first commit).
-- Still open from ф1а (owner's call, NOT ф2 work): QA Uzbek prose-only guard; 2 ⏳
-  process-observation rows awaiting `/process-retro`.
+- **NOT DEPLOYED** — merged only to `master`; conveyor-2 waits for the owner's big-bang.
+- Task 9's vision wiring assert: the attr chain was verified at Execute (`DocumentReaderService.
+  _claude` → `ClaudeVisionReader._manager`, `claude_reader.py:85`); the assert needs a
+  `# type: ignore[attr-defined]` because `_claude` is typed as the `VisionReader` port — applied.
+- The lab scenario/setup/sweep + `test_lab_wiring_smoke` containers were NOT auto-covered as the
+  plan assumed (they hand-build provider lists, not `get_libs_providers()`); each gained an
+  explicit `DialogCaptureProvider()` (their `_Infra`/`_TestInfra` stubs already provide a Pool).
+- mypy on the changed TEST files still shows pre-existing Bot-mock typing errors
+  (`last_send_kwargs(Bot)` etc. — original lines, not this phase's); the project gates mypy on
+  SOURCE, which is clean. My own new test-mypy errors were fixed.
+- process-observations: **3 rows appended** this session (see
+  `docs/development/process-observations.md`): (1) the plan's `drain()` snippet under-joined
+  (dropped unregistered handles) — a plan-code correctness gap; (2) the plan's Global constraint
+  said "repo calls are wrapped" but the awaited `open()` was left unwrapped — the constraint and
+  the task steps disagreed; (3) the plan under-counted the S2 turns (4 vs the flow's real 6).
+- Still open from ф1а (owner's call, NOT ф2 work): QA Uzbek prose-only guard; process-observation
+  rows awaiting `/process-retro`.
 
 ## NEXT
-Execute — invoke `dev-execute` → implement
-`docs/development/plans/2026-07-13-conveyor-2-capture-plan.md` task-by-task; tick Execute here
-with the final work-commit hash, then hand off to Post-work.
+Post-work — invoke `dev-post-work` → run the quality gates + reviewer fan-out over
+`6309a323..24f44590`, fix findings, then close the phase (delete plan + hand-off + backlog row;
+KEEP the parent multi-phase design; orphan sweep; seed the next hand-off).
 
 ## OUT of scope
 - ANY doctor-conduit behaviour (ф4–ф9); the lab-enrich slice (ф3 — independent).
