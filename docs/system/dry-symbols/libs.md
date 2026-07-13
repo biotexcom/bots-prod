@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: f3ad8ea0 · symbols 434 · documented 189 · undocumented 245 -->
+<!-- generated: c6cc835d · symbols 434 · documented 189 · undocumented 245 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -25,13 +25,13 @@
 `build_assistant_server(ctx) -> tuple[McpSdkServerConfig | None, list[str]]` — Return (server config or None, allowed tool names) for `ctx`. None when · `libs/llm/mcp/server.py:30`
 `build_calendar(lang) -> StyledCalendar` — Build StyledCalendar with bilingual month/weekday names. · `libs/flows/date_picker.py:90`
 `build_date_context(cb, state, entity_id_key) -> tuple[int, int, int]` — Public helper: consumer's day-select / CANCEL handler reads context. · `libs/flows/date_picker.py:95`
-`build_document_reader_config(brain_dir, lab_pool) -> SurfaceConfig` — The one shared vision adapter's surface (design §3/§4): the read_file · `libs/llm/engine/normalizer_surface.py:73`
+`build_document_reader_config(brain_dir, lab_pool) -> SurfaceConfig` — The one shared vision adapter's surface (design §3/§4): the read_file · `libs/llm/engine/normalizer_surface.py:79`
 `build_failed() -> str` · `libs/templates/report.py:14`
 `build_ffmpeg_args(in_path, out_path, frames, max_width) -> list[str]` — The injection-safe ffmpeg arg list for ONE montage JPEG. Pure. · `libs/vision/frames.py:41`
 `build_file(start, end, kind) -> ReportFile | None` · `libs/reporting/builder.py:19`
 `build_gemini_client(settings) -> genai.Client` — Build a headless Vertex client (service-account ADC). Fail-fast with a · `libs/llm/gemini/client.py:35`
-`build_lab_operator_config(brain_dir, operator_pool, common_paths) -> SurfaceConfig` — The lab-operator surface (design §1.2). Sonnet 5 text-reasoning (fix-2b · `libs/llm/engine/normalizer_surface.py:91`
-`build_normalizer_config(surface, brain_dir, claude_pool, common) -> SurfaceConfig` — The manager's normalizer surface (foundation §4/§5). Sonnet 5 text · `libs/llm/engine/normalizer_surface.py:114`
+`build_lab_operator_config(brain_dir, operator_pool, common_paths) -> SurfaceConfig` — The lab-operator surface (design §1.2). Sonnet 5 text-reasoning (fix-2b · `libs/llm/engine/normalizer_surface.py:97`
+`build_normalizer_config(surface, brain_dir, claude_pool, common) -> SurfaceConfig` — The manager's normalizer surface (foundation §4/§5). Sonnet 5 text · `libs/llm/engine/normalizer_surface.py:120`
 `build_period_keyboard() -> InlineKeyboardMarkup` · `libs/templates/report_picker.py:53`
 `build_suggestion_context(cb, state, callback_data, entity_id_key) -> tuple[SaveContext, Suggestion] | None` — Public helper: consumer's PICK handler uses this to unpack suggestion. · `libs/flows/preconfirm.py:110`
 `build_tab_row(active_tab, blocked_tabs, potential_badge) -> list[InlineKeyboardButton]` — Three coloured buttons: [📞] [💎] [❓]. · `libs/templates/main_keyboard.py:56`
@@ -202,7 +202,7 @@
 `register(state, rule) -> None` — Register a content rule for an FSM state. · `libs/middleware/dialog/content_filter.py:57`
 `register_content_rules(content_mw) -> None` — Register the BrainDialogSG ContentRules (1d Task 15 / Gemini F4). · `libs/flows/brain_dialog.py:159`
 `register_redis_hook_globally(dp, storage) -> None` — Redis flush on startup/shutdown, preserving menu and session keys. · `libs/dev/redis_hooks.py:62`
-`register_surface(cfg) -> None` · `libs/llm/engine/normalizer_surface.py:63`
+`register_surface(cfg) -> None` · `libs/llm/engine/normalizer_surface.py:69`
 `register_text_step(router, step, anchor, on_done, on_anchor_lost) -> None` — Register the message handler for one `TextStep` on `router`. · `libs/flows/text_step.py:68`
 `register_tool(tool) -> None` · `libs/llm/mcp/registry.py:127`
 
@@ -344,7 +344,7 @@
 `static_prompt(getter) -> AsyncStrGetter` — Adapt a sync no-arg bilingual template method to `AsyncStrGetter`. · `libs/templates/flows.py:136`
 `styled_button(text, callback_data, url, style) -> InlineKeyboardButton` · `libs/telegram/colored_button.py:26`
 `submit(channel, telegram_id, name, age, phone_e164, has_ad) -> IntakeOutcome` — Create/refresh/keep/skip a contact for this phone in ONE transaction. · `libs/ad_intake/service.py:41`
-`surface_config(surface) -> SurfaceConfig` · `libs/llm/engine/normalizer_surface.py:69`
+`surface_config(surface) -> SurfaceConfig` · `libs/llm/engine/normalizer_surface.py:75`
 `telegram_webhook(request) -> Response` — Receive Telegram update via webhook, validate secret, feed to Dispatcher. · `libs/api/routes/telegram.py:15`
 `text_input() -> str` — Universal text-input prompt — `«Введите текст…»` / `«Matn kiriting…»`. · `libs/templates/flows.py:29`
 `to_bytes() -> bytes` · `libs/reporting/workbook.py:199`
@@ -432,7 +432,7 @@
 `StreamEvent` · `libs/llm/engine/claude_process_manager.py:59`
 `Suggestion` · `libs/flows/preconfirm.py:53`
 `Surface` — Which BRAIN is running. The MCP gate's second axis (design §5) and the · `libs/models/enums.py:15`
-`SurfaceConfig` · `libs/llm/engine/normalizer_surface.py:30`
+`SurfaceConfig` · `libs/llm/engine/normalizer_surface.py:36`
 `TextInputLLMConfig` — Phase S12 — slimmed-down config (no confirm/manual/manual_confirm). · `libs/flows/text_input_llm.py:99`
 `TextStep` — One validated text-input step. · `libs/flows/text_step.py:44`
 `ToolContext` — Per-request identity handed to a tool at call time. Carries everything a · `libs/llm/mcp/registry.py:58`
@@ -530,7 +530,7 @@
 `SERVICE_CONTENT_TYPES = frozenset({ContentType.FORUM_TOPIC_CREATED, ContentType.FORU…` · `libs/telegram/service_messages.py:10`
 `SUPPORTED_COUNTRIES = frozenset({'UZ', 'KZ', 'UA', 'MD', 'RU', 'TR', 'KG'})` · `libs/core/phone.py:12`
 `SUPPORTED_COUNTRY_FLAGS = '🇺🇿 🇰🇿 🇺🇦 🇲🇩 🇷🇺 🇹🇷 🇰🇬'` · `libs/core/phone.py:17`
-`SURFACES = {}` · `libs/llm/engine/normalizer_surface.py:60`
+`SURFACES = {}` · `libs/llm/engine/normalizer_surface.py:66`
 `TASHKENT = ZoneInfo('Asia/Tashkent')` · `libs/core/timezone.py:13`
 `TELEGRAM_AD = 'telegram_ad'` · `libs/core/ad_sources.py:12`
 `TELEGRAM_ICON = '📣'` · `libs/templates/channel_icons.py:11`

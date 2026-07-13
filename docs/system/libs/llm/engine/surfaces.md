@@ -66,6 +66,21 @@ duplicate; `surface_config(s)` raises `KeyError` for an unregistered surface.
   the four producer tools (`apps/potential/mcp_producer_tools.py`) are gated to
   `MANAGER_ANALYSES` only.
 
+## The QA assistant — the one surface outside the registry
+`apps/qa/providers/qa_provider.py::QAProvider.process_manager` builds its
+`ClaudeProcessManager` directly, with no `SurfaceConfig` row: Opus
+(`MODEL_OPUS`), `tools="Skill"`, `skills_roots` = the six manager-skill plugins,
+`DENY_ALL_FS`, `max_turns=None`, `RedisSessionStore(surface="qa")`. Conveyor-2
+ф1а (§4.23-H item 2) added `common=(uzbek-latin.md,)` to that ctor call — which
+is what makes the claim above true of QA as well: the assistant answers an Uzbek
+manager in Uzbek (`ai/surfaces/qa-assistant/CLAUDE.md` §Language — non-negotiable)
+and now ships the Latin-script rule with that promise. Pinned by tuple EQUALITY +
+a prompt-content needle in `tests/apps/qa/providers/test_qa_provider_common.py`;
+the dead-letter lock (`test_brain_corpus_integrity.py::_wired_fragments`) scans
+`apps/**/providers/*.py`, so this include site registers there automatically. The
+builder/StrEnum refactor that would fold QA into the registry is parked until
+right before ф5 (design §4.23-H item 6).
+
 ## setup_surface.sh
 `setup_surface.sh <surface>` clones the brain bundle (copies the brain markdown to
 `<dir>/CLAUDE.md`, writes a deny-Edit/Write/Bash `settings.json`). MED0 wires only
@@ -77,3 +92,6 @@ until the path goes live at LAB2.
 ## Tests
 `tests/libs/llm/engine/test_normalizer_surface.py` — config shape, registry
 resolve, unregistered-raises, `build_normalizer_config` shape + `memory_namespace`.
+`tests/apps/qa/providers/test_qa_provider_common.py` — the QA exception above:
+its `common` tuple equals `(uzbek-latin.md,)` and the rule's text is in the
+assembled `_system_prompt`.

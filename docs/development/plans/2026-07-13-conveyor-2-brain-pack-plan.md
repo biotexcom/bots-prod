@@ -267,6 +267,12 @@ behaviour gate; revert by commit if any probe regresses.
 - Modify: `apps/qa/providers/qa_provider.py` (ctor call, after line 42)
 - Modify: `libs/llm/engine/normalizer_surface.py` (module docstring, lines 1–12)
 - Modify: `docs/system/libs/llm/engine/surfaces.md` (spec sync — see Step 6)
+- Modify (AMENDED at Execute 2026-07-13): `docs/system/dry-symbols/*.md` — the 6 generated
+  shards. The docstring edit above adds 6 lines, so every symbol in `normalizer_surface.py`
+  shifts its recorded `file:line`; `test_committed_shards_match_code` goes RED until the shards
+  are regenerated (`uv run python -m tooling.dry.symbols.build_symbols`) and committed WITH the
+  change. The other five shards move only their `generated: <sha>` provenance stamp (symbol
+  counts unchanged: libs 434/189/245). Mechanical, no semantic content — it rides T4's commit.
 
 **Interfaces:** consumes `Settings.ai_root: Path` (`libs/core/config.py:130`) and
 `ClaudeProcessManager(common: tuple[str, ...])` (`claude_process_manager.py:172`). Produces: the

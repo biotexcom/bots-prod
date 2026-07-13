@@ -36,6 +36,10 @@ class QAProvider(Provider):
             brain_dir=brain_dir,
             skills_roots=skills_roots,
             disallowed_tools=DENY_ALL_FS,
+            # §4.23-H item 2: the assistant answers Uzbek managers in Uzbek —
+            # it carries the shared Latin-script rule like every Uzbek-writing
+            # surface (the belt does not cover QA; pinned by the equality test).
+            common=(str(settings.ai_root / "common/rules/uzbek-latin.md"),),
             max_turns=None,
             tools="Skill",
             model=MODEL_OPUS,

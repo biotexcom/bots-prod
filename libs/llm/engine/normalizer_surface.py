@@ -3,12 +3,18 @@ drives the engine (cwd/tools/pool/memory), the in-repo `ai/` brain dir,
 and (via Surface) the MCP gate. Adding a partner group later = one row + one
 brain file, not a new ClaudeProcessManager subclass.
 
-Every Claude surface is now registered here and built from its `SurfaceConfig`:
-`DOCUMENT_READER` (libs/providers/vision.py), `LAB_OPERATOR` + the lab dialog
-(apps/lab/providers/), and `MANAGER_ANALYSES` + `TREATMENT` (the two normalizer
-managers, apps/potential/providers/normalizer.py). A manager's model / pool /
+Every Claude surface except the QA assistant is registered here and built from
+its `SurfaceConfig`: `DOCUMENT_READER` (libs/providers/vision.py),
+`LAB_OPERATOR` + the lab dialog (apps/lab/providers/), and `MANAGER_ANALYSES` +
+`TREATMENT` (the two normalizer managers,
+apps/potential/providers/normalizer.py). A manager's model / pool /
 memory come from the builder below, NOT from the subclass — the class default is
 only a fallback, so read the builder to know what a surface actually runs.
+
+The QA assistant is the one exception: it builds its manager directly
+(apps/qa/providers/qa_provider.py) — its skills-plugin wiring has no
+SurfaceConfig row; the builder/StrEnum refactor that would absorb it is
+parked until right before ф5 (design §4.23-H item 6).
 """
 
 from __future__ import annotations
