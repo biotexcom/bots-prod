@@ -19,7 +19,7 @@ class TestGetLibsProviders:
     def test_returns_list(self) -> None:
         providers = get_libs_providers()
         assert isinstance(providers, list)
-        assert len(providers) == 10  # +Classifier (T18) +Unseen (T22) +DialogCapture (ф2)
+        assert len(providers) == 10  # +Classifier +Unseen +DialogCapture (F2)
 
     def test_all_are_provider_instances(self) -> None:
         providers = get_libs_providers()

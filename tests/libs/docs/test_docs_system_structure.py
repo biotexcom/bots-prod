@@ -79,6 +79,7 @@ def test_apps_projects_present_and_non_empty() -> None:
 
 def test_libs_mirror_files_present() -> None:
     for rel in (
+        "llm/capture.md",
         "llm/engine/pool.md",
         "llm/engine/surfaces.md",
         "llm/mcp/surface-gate.md",

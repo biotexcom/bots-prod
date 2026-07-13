@@ -59,8 +59,6 @@ if TYPE_CHECKING:
     from dishka import AsyncContainer
     from redis.asyncio import Redis
 
-    from libs.llm.capture.recorder import DialogRecorder
-
     from apps.lab.models.duplicate import ForeignDuplicate
     from apps.lab.models.send import LabSend
     from apps.lab.models.snapshot import FileTrail, LabSnapshot
@@ -72,6 +70,7 @@ if TYPE_CHECKING:
     )
     from libs.files.capture import FileCaptureService
     from libs.files.repo import FilesRepository
+    from libs.llm.capture.recorder import DialogRecorder
     from libs.llm.engine.claude_pool import LabOperatorPool
     from libs.llm.engine.claude_process_manager import ClaudeProcessManager
     from libs.telegram.group_sender import GroupSender
@@ -900,9 +899,7 @@ class LabIntakeService:
                 if ev.kind == "error":
                     error_text = ev.text
         if handle is not None:
-            handle.close(
-                DialogOutcome.ERROR if error_text else DialogOutcome.ANSWERED
-            )
+            handle.close(DialogOutcome.ERROR if error_text else DialogOutcome.ANSWERED)
         return error_text
 
     async def _on_failure(

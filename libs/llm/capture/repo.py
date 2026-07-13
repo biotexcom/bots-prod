@@ -61,7 +61,11 @@ class BrainDialogsRepo:
             "INSERT INTO call_bot.brain_dialog_turns"
             " (dialog_id, seq, actor, actor_id, kind, payload)"
             " VALUES ($1, $2, $3, $4, $5, $6)",
-            turn.dialog_id, turn.seq, turn.actor, turn.actor_id, turn.kind,
+            turn.dialog_id,
+            turn.seq,
+            turn.actor,
+            turn.actor_id,
+            turn.kind,
             turn.payload,
         )
 
@@ -70,7 +74,8 @@ class BrainDialogsRepo:
         await self._pool.execute(
             "UPDATE call_bot.brain_dialogs SET context = context || $2::jsonb"
             " WHERE id = $1",
-            dialog_id, extra,
+            dialog_id,
+            extra,
         )
 
     async def close(self, dialog_id: int, outcome: str) -> None:
@@ -78,7 +83,8 @@ class BrainDialogsRepo:
         await self._pool.execute(
             "UPDATE call_bot.brain_dialogs SET ended_at = now(), outcome = $2"
             " WHERE id = $1 AND outcome IS NULL",
-            dialog_id, outcome,
+            dialog_id,
+            outcome,
         )
 
     async def amend_turn_payload(
@@ -89,5 +95,7 @@ class BrainDialogsRepo:
             "UPDATE call_bot.brain_dialog_turns"
             " SET payload = payload || $3::jsonb"
             " WHERE dialog_id = $1 AND seq = $2",
-            dialog_id, seq, extra,
+            dialog_id,
+            seq,
+            extra,
         )

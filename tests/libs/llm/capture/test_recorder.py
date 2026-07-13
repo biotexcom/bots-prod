@@ -48,7 +48,9 @@ async def test_sync_seq_under_interleaved_enqueues(test_pool: asyncpg.Pool) -> N
         handle.dialog_id,
     )
     assert [(r["seq"], r["kind"]) for r in rows] == [
-        (1, "message"), (2, "brain_reply"), (3, "message"),
+        (1, "message"),
+        (2, "brain_reply"),
+        (3, "message"),
     ]
 
 
@@ -127,6 +129,6 @@ async def test_amend_miss_warns(test_pool: asyncpg.Pool) -> None:
     with structlog.testing.capture_logs() as logs:
         handle.amend_last(TurnKind.BRAIN_REPLY, {"shown": "x"})  # nothing yet
     assert any(e["event"] == "dialog_capture_amend_miss" for e in logs)
-    assert handle._queue.qsize() == 0  # noqa: SLF001 — nothing enqueued
+    assert handle._queue.qsize() == 0
     handle.close(DialogOutcome.CANCELLED)
     await recorder.drain()

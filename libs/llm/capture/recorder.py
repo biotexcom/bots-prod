@@ -132,9 +132,7 @@ class DialogRecorder:
         # (automint / lab-intake) handles are here, so drain() flushes them all.
         self._consumers: dict[asyncio.Task[None], DialogHandle] = {}
 
-    async def open(
-        self, meta: DialogMeta, *, register: bool = True
-    ) -> DialogHandle:
+    async def open(self, meta: DialogMeta, *, register: bool = True) -> DialogHandle:
         """Find-or-create the dialog + start its consumer; reuse a same-flow handle."""
         if register:
             existing = self._open_by_key.get(meta.registry_key)
@@ -181,7 +179,7 @@ class DialogRecorder:
         before the pool closes. Registered AND unregistered (automint /
         lab-intake) handles are flushed — the cancel sweep only stops the idle
         consumers of never-closed (abandoned) dialogs."""
-        queues = [h._queue for h in self._consumers.values()]  # noqa: SLF001
+        queues = [h._queue for h in self._consumers.values()]
         if queues:
             await asyncio.gather(*(q.join() for q in queues))
         for task in list(self._consumers):
@@ -192,7 +190,7 @@ class DialogRecorder:
     async def _consume(self, handle: DialogHandle) -> None:
         while True:
             try:
-                op = await handle._queue.get()  # noqa: SLF001
+                op = await handle._queue.get()
             except asyncio.QueueShutDown:
                 return
             try:
@@ -204,7 +202,7 @@ class DialogRecorder:
                     op=op[0],
                 )
             finally:
-                handle._queue.task_done()  # noqa: SLF001
+                handle._queue.task_done()
 
     async def _apply(self, dialog_id: int, op: _Op) -> None:
         match op:

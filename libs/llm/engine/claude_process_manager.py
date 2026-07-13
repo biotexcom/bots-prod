@@ -255,7 +255,7 @@ class ClaudeProcessManager:
     def _merged_context(self) -> dict[str, str]:
         """The context merged once per dialog (§4.5): model + brain fingerprint.
         A legacy brain_dir=None manager has no system prompt → model alone."""
-        ctx = {"model": self._model}
+        ctx: dict[str, str] = {"model": self._model}
         if self._system_prompt is not None:
             digest = hashlib.sha256(self._system_prompt.encode()).hexdigest()
             ctx["brain_version"] = digest[:12]

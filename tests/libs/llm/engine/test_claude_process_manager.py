@@ -786,10 +786,12 @@ async def test_automint_closed_cancelled_on_early_exit(
     test_pool: asyncpg.Pool,
 ) -> None:
     recorder = _cap_recorder(test_pool)
-    fake, _cap = _fake_query([
-        SystemMessage(subtype="api_retry", data={"attempt": 1, "max_retries": 3}),
-        _result(result="ok"),
-    ])
+    fake, _cap = _fake_query(
+        [
+            SystemMessage(subtype="api_retry", data={"attempt": 1, "max_retries": 3}),
+            _result(result="ok"),
+        ]
+    )
     mgr = ClaudeProcessManager(cwd="/x", recorder=recorder, surface=Surface.QA)
     with patch("libs.llm.engine.claude_process_manager.query", fake):
         gen = mgr.send(13, "x")

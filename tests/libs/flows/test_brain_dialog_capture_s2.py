@@ -103,7 +103,9 @@ async def test_s2_one_dialog_four_turns_confirmed(
     ):
         await feed_input(deps, prompt="INPUT: анализы", tool_context=ctx, log_extra={})
         await drain_pending_streams()
-        await feed_input(deps, prompt="INPUT: подтверди", tool_context=ctx, log_extra={})
+        await feed_input(
+            deps, prompt="INPUT: подтверди", tool_context=ctx, log_extra={}
+        )
         await drain_pending_streams()
         await confirm_turn(
             deps,

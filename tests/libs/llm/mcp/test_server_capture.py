@@ -114,9 +114,7 @@ async def test_result_over_cap_stored_by_reference(
     big = "x" * 9000
     recorder = DialogRecorder(BrainDialogsRepo(test_pool))
     handle = await recorder.open(_lab_meta(78))
-    _register_tool(
-        AsyncMock(return_value={"content": [{"type": "text", "text": big}]})
-    )
+    _register_tool(AsyncMock(return_value={"content": [{"type": "text", "text": big}]}))
     handler = _grab_handler(monkeypatch, _lab_ctx(handle, with_capture=True))
     await handler({})
     handle.close(DialogOutcome.ANSWERED)

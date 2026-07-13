@@ -28,7 +28,7 @@ class TurnRow(NamedTuple):
 class TurnKind(StrEnum):
     """What one recorded turn is (§4.20 v1 kinds; reserved kinds arrive later)."""
 
-    MESSAGE = "message"          # a prompt entering the model
+    MESSAGE = "message"  # a prompt entering the model
     BRAIN_REPLY = "brain_reply"
     TOOL_CALL = "tool_call"
     TOOL_RESULT = "tool_result"
@@ -41,7 +41,7 @@ class DialogOutcome(StrEnum):
     CONFIRMED = "confirmed"
     CANCELLED = "cancelled"
     ERROR = "error"
-    ANSWERED = "answered"        # automint one-shots
+    ANSWERED = "answered"  # automint one-shots
     # 'abandoned' is DERIVED (outcome IS NULL AND ended_at IS NULL), never
     # written — no sweep job by design (4.2).
 

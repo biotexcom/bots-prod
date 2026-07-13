@@ -182,6 +182,29 @@ def _close_capture(deps: BrainTurnDeps, outcome: DialogOutcome) -> None:
         recorder.close_for(deps.capture_meta.surface, deps.dialog_key, outcome)
 
 
+def _close_capture_on_fatal(
+    deps: BrainTurnDeps, category: ErrorCategory | None
+) -> None:
+    """§4.7: a FATAL error ends the dialog (outcome error); a transient one
+    leaves it OPEN so the retry continues the same dialog."""
+    if category in _FATAL_CATEGORIES:
+        _close_capture(deps, DialogOutcome.ERROR)
+
+
+def _amend_shown_if_rewritten(
+    capture: DialogHandle | None,
+    *,
+    body: str,
+    toast: str | None,
+    raw_body: str,
+    raw_toast: str | None,
+) -> None:
+    """O1: record `shown` on the brain_reply turn ONLY when the Latin guard
+    rewrote the human-visible text (marker stripping alone never triggers it)."""
+    if capture is not None and (body, toast) != (raw_body, raw_toast):
+        capture.amend_last(TurnKind.BRAIN_REPLY, {"shown": body, "shown_toast": toast})
+
+
 def register_content_rules(content_mw: ContentFilterMiddleware) -> None:
     """Register the BrainDialogSG ContentRules (1d Task 15 / Gemini F4).
 
@@ -438,12 +461,9 @@ async def _turn_task_body(
             **log_extra,
         )
         banner = classified.banner_or(FlowPrompts.brain_could_not_process())
-        # ф2 (§4.7): a FATAL error ends the dialog (outcome error); a transient
-        # error (timeout / rate limit) leaves it OPEN so the retry continues the
-        # same dialog. The engine already recorded the error TURN (framed handles
-        # are never closed by the engine — the frame owns the close).
-        if classified.category in _FATAL_CATEGORIES:
-            _close_capture(deps, DialogOutcome.ERROR)
+        # ф2: the engine already recorded the error TURN (framed handles are
+        # never closed by the engine — the frame owns the close).
+        _close_capture_on_fatal(deps, classified.category)
         # Banner + id-append happen while still content-blocked (review [9]);
         # a send failure is caught by _turn_task's guard which reopens input —
         # the manager is never stranded in the busy window.
@@ -465,14 +485,9 @@ async def _turn_task_body(
     body, facts = split_facts_line(body)
     raw_body, raw_toast = body, toast  # post-marker-strip, pre-latinize (O1)
     body, toast = _guard_uz_output(body, toast, lang=lang, log_extra=log_extra)
-    if capture is not None and (body, toast) != (raw_body, raw_toast):
-        # O1: the raw brain_reply text stays; `shown` records the human-visible
-        # (latinized) version ONLY when the guard rewrote it. Marker stripping
-        # alone (raw_* are already post-strip) never triggers this.
-        capture.amend_last(
-            TurnKind.BRAIN_REPLY,
-            {"shown": body, "shown_toast": toast},
-        )
+    _amend_shown_if_rewritten(
+        capture, body=body, toast=toast, raw_body=raw_body, raw_toast=raw_toast
+    )
     if is_confirm:
         # Stash the brain-composed ✅ toast + the [[FACTS:]] cross-check anchor
         # (None overwrites stale values from an earlier confirm on the same

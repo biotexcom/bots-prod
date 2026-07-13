@@ -31,7 +31,7 @@ def _meta(**over: object) -> DialogMeta:
 async def test_find_or_create_idempotent(test_pool: asyncpg.Pool) -> None:
     repo = BrainDialogsRepo(test_pool)
     meta = _meta()
-    id1, seq1 = await repo.find_or_create(meta)
+    id1, _ = await repo.find_or_create(meta)
     id2, seq2 = await repo.find_or_create(meta)
     assert id1 == id2
     assert seq2 == 0
@@ -54,9 +54,7 @@ async def test_insert_turn_seq_unique(test_pool: asyncpg.Pool) -> None:
     dialog_id, _ = await repo.find_or_create(_meta())
     await repo.insert_turn(TurnRow(dialog_id, 1, "brain", None, "brain_reply", {}))
     with pytest.raises(asyncpg.UniqueViolationError):
-        await repo.insert_turn(
-            TurnRow(dialog_id, 1, "brain", None, "brain_reply", {})
-        )
+        await repo.insert_turn(TurnRow(dialog_id, 1, "brain", None, "brain_reply", {}))
 
 
 async def test_close_first_outcome_wins(test_pool: asyncpg.Pool) -> None:

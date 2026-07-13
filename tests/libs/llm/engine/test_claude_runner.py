@@ -468,7 +468,7 @@ async def test_run_once_placeholder_send_forbidden_returns_error() -> None:
 async def test_leave_closes_capture_with_outcome(test_pool: Any) -> None:
     from uuid import uuid4
 
-    from libs.llm.capture.model import DialogMeta, DialogOutcome
+    from libs.llm.capture.model import DialogMeta
     from libs.llm.capture.recorder import DialogRecorder
     from libs.llm.capture.repo import BrainDialogsRepo
     from libs.models.enums import Surface
@@ -480,7 +480,8 @@ async def test_leave_closes_capture_with_outcome(test_pool: Any) -> None:
             "SELECT outcome FROM call_bot.brain_dialogs WHERE flow_run_id = $1", frid
         )
         assert row is not None
-        return row["outcome"]
+        outcome: str | None = row["outcome"]
+        return outcome
 
     def _mgr(tid: int) -> Any:
         m = MagicMock(clear_memory=AsyncMock())

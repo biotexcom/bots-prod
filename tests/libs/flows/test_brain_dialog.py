@@ -841,7 +841,8 @@ async def _outcome(pool: asyncpg.Pool, flow_run_id: str) -> str | None:
         flow_run_id,
     )
     assert row is not None, "dialog row not opened"
-    return row["outcome"]
+    outcome: str | None = row["outcome"]
+    return outcome
 
 
 @_CAP_LOOP

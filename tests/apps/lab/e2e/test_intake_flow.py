@@ -220,7 +220,9 @@ async def test_capture_records_lab_dialog_and_links_event(
     # event payload carries dialog_id — the two-way link. recorder=None (every
     # other test) proves the no-op path.
     recorder = DialogRecorder(BrainDialogsRepo(db_pool))
-    svc, repo, _bot, _op, send_id = await _harness(db_pool, "accept", recorder=recorder)
+    svc, _repo, _bot, _op, send_id = await _harness(
+        db_pool, "accept", recorder=recorder
+    )
     await svc.intake_file(
         send_id=send_id,
         file_id="f1",

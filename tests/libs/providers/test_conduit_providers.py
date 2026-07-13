@@ -61,7 +61,7 @@ def _container(settings: Settings) -> AsyncContainer:
         ClassifierProvider(),  # 1d Task 18 — FileCaptureService's new dep
         FilesProvider(),
         LlmUsageProvider(),
-        DialogCaptureProvider(),  # ф2: VisionProvider gains a DialogRecorder dep (Task 9)
+        DialogCaptureProvider(),  # F2: VisionProvider gains a DialogRecorder dep
         VisionProvider(),
         context={Settings: settings, asyncpg.Pool: pool},
     )
@@ -82,8 +82,9 @@ async def test_conduit_providers_resolve(
     # ф2 wiring drift-lock: the Claude eye's manager carries recorder + surface.
     from libs.models.enums import Surface
 
-    assert svc._claude._manager.recorder is not None
-    assert svc._claude._manager.surface is Surface.DOCUMENT_READER
+    manager = svc._claude._manager  # type: ignore[attr-defined]  # ClaudeVisionReader
+    assert manager.recorder is not None
+    assert manager.surface is Surface.DOCUMENT_READER
     await container.close()
 
 

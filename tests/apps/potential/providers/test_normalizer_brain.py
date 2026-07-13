@@ -148,10 +148,10 @@ async def test_both_providers_attach_conductor_and_dialog_output(
             ClaudePoolProvider(),
             provider,
             context={
-            Settings: settings,
-            redis.Redis: MagicMock(spec=redis.Redis),
-            DialogRecorder: MagicMock(spec=DialogRecorder),  # ф2 recorder dep
-        },
+                Settings: settings,
+                redis.Redis: MagicMock(spec=redis.Redis),
+                DialogRecorder: MagicMock(spec=DialogRecorder),  # ф2 recorder dep
+            },
         )
         mgr = await container.get(key)
         assert mgr._system_prompt is not None
