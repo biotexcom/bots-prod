@@ -17,81 +17,119 @@ from typing import Literal
 
 from apps.lab.models.enums import LabProgram
 
+# Special slot ids the ф3 enrichment logic keys on (design §5.1 — centralized so
+# the seatbelt / anketa / blood hook never string-drift against a panel edit).
+AFC_SLOT_ID = "us_pelvis_afc"  # donor pelvic УЗИ with antral-follicle count
+ANKETA_SLOT_ID = "anketa"  # регистратура paper questionnaire (multi-page document)
+BLOOD_SLOT_ID = "blood_group_rh"  # group + Rh — feeds contacts.blood_type
+
 
 @dataclass(frozen=True, slots=True)
 class PanelItem:
     id: str  # stable slot key (snapshot + completeness)
-    display: str  # rendered label (language-neutral medical term)
+    display: str  # rendered label (UZBEK LATIN — the lab group is hard-UZ)
     kind: Literal["analysis", "ultrasound"]
+    label_ru: (
+        str  # RU medical term — rides the sink payload (potential never imports panels)
+    )
+    is_document: bool = (
+        False  # a paper document (анкета): multi-page, no freshness dedup
+    )
 
 
-def _a(slot_id: str, display: str) -> PanelItem:
-    return PanelItem(id=slot_id, display=display, kind="analysis")
+def _a(slot_id: str, display: str, label_ru: str) -> PanelItem:
+    return PanelItem(id=slot_id, display=display, kind="analysis", label_ru=label_ru)
 
 
-def _us(slot_id: str, display: str) -> PanelItem:
-    return PanelItem(id=slot_id, display=display, kind="ultrasound")
+def _us(slot_id: str, display: str, label_ru: str) -> PanelItem:
+    return PanelItem(id=slot_id, display=display, kind="ultrasound", label_ru=label_ru)
 
+
+def _doc(slot_id: str, display: str, label_ru: str) -> PanelItem:
+    return PanelItem(
+        id=slot_id,
+        display=display,
+        kind="analysis",
+        label_ru=label_ru,
+        is_document=True,
+    )
+
+
+_ANKETA_ITEM = _doc(ANKETA_SLOT_ID, "Anketa", "Анкета")
+_AFC_PELVIS_ITEM = _us(
+    AFC_SLOT_ID,
+    "Kichik tos UZI + antral follikulalar soni",
+    "УЗИ малого таза + подсчёт антральных фолликулов",
+)
 
 _SURROGATE: tuple[PanelItem, ...] = (
-    _a("cbc_esr", "Umumiy qon tahlili + EChT"),
-    _a("urinalysis", "Umumiy siydik tahlili"),
-    _a("pap_smear", "Bachadon bo'yni sitologiyasi (PAP surtma)"),
-    _a("toxoplasma", "Toksoplazma IgG/IgM"),
-    _a("rubella", "Qizilcha (rubella) IgG"),
-    _a("cmv", "Sitomegalovirus IgG/IgM"),
-    _a("tsh", "TTG (tireotrop gormon)"),
-    _a("free_t4", "Erkin T4"),
-    _a("free_t3", "Erkin T3"),
-    _a("anti_tpo", "Anti-TPO"),
-    _a("prolactin", "Prolaktin"),
-    _a("coagulogram", "Koagulogramma"),
-    _a("blood_group_rh", "Qon guruhi + Rezus-omil"),
-    _a("fasting_glucose", "Och qoringa glyukoza"),
-    _a("hba1c", "HbA1c (glikirlangan gemoglobin)"),
-    _a("homa_ir", "HOMA-IR"),
-    _a("total_bilirubin", "Umumiy bilirubin"),
-    _a("alt", "ALT"),
-    _a("ast", "AST"),
-    _a("hiv", "OIV (HIV)"),
-    _a("hep_b", "Gepatit B"),
-    _a("hep_c", "Gepatit C"),
-    _a("syphilis", "Zaxm (sifilis)"),
-    _a("pcr_gonococcus", "PZR: gonokokk"),
-    _a("pcr_ureaplasma", "PZR: ureaplazma"),
-    _a("pcr_trichomonas", "PZR: trixomonada"),
-    _a("pcr_mycoplasma", "PZR: mikoplazma"),
-    _a("pcr_chlamydia", "PZR: xlamidiya"),
-    _us("us_pelvis", "Kichik tos UZI"),
-    _us("us_abdomen", "Qorin bo'shlig'i UZI"),
-    _us("us_kidneys_bladder", "Buyraklar va siydik pufagi UZI"),
-    _us("us_thyroid", "Qalqonsimon bez UZI"),
-    _us("us_breast", "Ko'krak bezlari UZI"),
+    _a("cbc_esr", "Umumiy qon tahlili + EChT", "Общий анализ крови + СОЭ"),
+    _a("urinalysis", "Umumiy siydik tahlili", "Общий анализ мочи"),
+    _a(
+        "pap_smear",
+        "Bachadon bo'yni sitologiyasi (PAP surtma)",
+        "Цитология шейки матки (ПАП-мазок)",
+    ),
+    _a("toxoplasma", "Toksoplazma IgG/IgM", "Токсоплазма IgG/IgM"),
+    _a("rubella", "Qizilcha (rubella) IgG", "Краснуха (rubella) IgG"),
+    _a("cmv", "Sitomegalovirus IgG/IgM", "Цитомегаловирус IgG/IgM"),
+    _a("tsh", "TTG (tireotrop gormon)", "ТТГ (тиреотропный гормон)"),
+    _a("free_t4", "Erkin T4", "Свободный Т4"),
+    _a("free_t3", "Erkin T3", "Свободный Т3"),
+    _a("anti_tpo", "Anti-TPO", "Анти-ТПО"),
+    _a("prolactin", "Prolaktin", "Пролактин"),
+    _a("coagulogram", "Koagulogramma", "Коагулограмма"),
+    _a("blood_group_rh", "Qon guruhi + Rezus-omil", "Группа крови + резус-фактор"),
+    _a("fasting_glucose", "Och qoringa glyukoza", "Глюкоза натощак"),
+    _a("hba1c", "HbA1c (glikirlangan gemoglobin)", "HbA1c (гликированный гемоглобин)"),
+    _a("homa_ir", "HOMA-IR", "HOMA-IR"),
+    _a("total_bilirubin", "Umumiy bilirubin", "Общий билирубин"),
+    _a("alt", "ALT", "АЛТ"),
+    _a("ast", "AST", "АСТ"),
+    _a("hiv", "OIV (HIV)", "ВИЧ (HIV)"),
+    _a("hep_b", "Gepatit B", "Гепатит B"),
+    _a("hep_c", "Gepatit C", "Гепатит C"),
+    _a("syphilis", "Zaxm (sifilis)", "Сифилис"),
+    _a("pcr_gonococcus", "PZR: gonokokk", "ПЦР: гонококк"),
+    _a("pcr_ureaplasma", "PZR: ureaplazma", "ПЦР: уреаплазма"),
+    _a("pcr_trichomonas", "PZR: trixomonada", "ПЦР: трихомонада"),
+    _a("pcr_mycoplasma", "PZR: mikoplazma", "ПЦР: микоплазма"),
+    _a("pcr_chlamydia", "PZR: xlamidiya", "ПЦР: хламидия"),
+    _us("us_pelvis", "Kichik tos UZI", "УЗИ малого таза"),
+    _us("us_abdomen", "Qorin bo'shlig'i UZI", "УЗИ брюшной полости"),
+    _us(
+        "us_kidneys_bladder",
+        "Buyraklar va siydik pufagi UZI",
+        "УЗИ почек и мочевого пузыря",
+    ),
+    _us("us_thyroid", "Qalqonsimon bez UZI", "УЗИ щитовидной железы"),
+    _us("us_breast", "Ko'krak bezlari UZI", "УЗИ молочных желёз"),
+    _ANKETA_ITEM,
 )
 
 _DONOR: tuple[PanelItem, ...] = (
-    _a("amh", "AMG (AMH)"),
-    _us("us_pelvis_afc", "Kichik tos UZI + antral follikulalar soni"),
-    _a("cbc", "Umumiy qon tahlili"),
-    _a("blood_group_rh", "Qon guruhi + Rezus-omil"),
-    _a("hiv", "OIV (HIV)"),
-    _a("hep_b", "Gepatit B"),
-    _a("hep_c", "Gepatit C"),
-    _a("syphilis", "Zaxm (sifilis)"),
-    _a("infection_smears", "Infeksiyalarga surtmalar"),
-    _us("us_breast", "Ko'krak bezlari UZI"),
-    _a("fluorography", "Flyuorografiya (tashqarida qilinadi)"),
+    _a("amh", "AMG (AMH)", "АМГ (AMH)"),
+    _AFC_PELVIS_ITEM,
+    _a("cbc", "Umumiy qon tahlili", "Общий анализ крови"),
+    _a("blood_group_rh", "Qon guruhi + Rezus-omil", "Группа крови + резус-фактор"),
+    _a("hiv", "OIV (HIV)", "ВИЧ (HIV)"),
+    _a("hep_b", "Gepatit B", "Гепатит B"),
+    _a("hep_c", "Gepatit C", "Гепатит C"),
+    _a("syphilis", "Zaxm (sifilis)", "Сифилис"),
+    _a("infection_smears", "Infeksiyalarga surtmalar", "Мазки на инфекции"),
+    _us("us_breast", "Ko'krak bezlari UZI", "УЗИ молочных желёз"),
+    _ANKETA_ITEM,
 )
 
 # Union: surrogate + the donor-only delta (panels.md "TRANSITION DELTAS"). The
-# shared items (CBC, blood group, HIV/hep/syphilis, ultrasounds) already sit in
-# the surrogate set; only AMH, the donor infection smears (≠ the STI PCR panel),
-# and the external fluorography are net-new.
+# shared items (CBC, blood group, HIV/hep/syphilis, ultrasounds, анкета) already
+# sit in the surrogate set; only AMH and the donor infection smears (≠ the STI
+# PCR panel) are net-new. The pelvic УЗИ is swapped to the antral-follicle-count
+# variant here (she donates eggs); fluorography is dropped (ф3 design §4.6).
 _SURROGATE_DONOR: tuple[PanelItem, ...] = (
-    *_SURROGATE,
-    _a("amh", "AMG (AMH)"),
-    _a("infection_smears", "Infeksiyalarga surtmalar"),
-    _a("fluorography", "Flyuorografiya (tashqarida qilinadi)"),
+    *(_AFC_PELVIS_ITEM if i.id == "us_pelvis" else i for i in _SURROGATE),
+    _a("amh", "AMG (AMH)", "АМГ (AMH)"),
+    _a("infection_smears", "Infeksiyalarga surtmalar", "Мазки на инфекции"),
 )
 
 PANEL_ITEMS: dict[LabProgram, tuple[PanelItem, ...]] = {

@@ -30,7 +30,7 @@ def test_panel_counts() -> None:
     # ultrasound battery into 5 specific УЗИ sub-slots (was one grouped line),
     # so surrogate +4 (29→33) and surrogate_donor +4 (32→36); donor's 2
     # ultrasounds were already separate lines (count unchanged).
-    assert len(panel_items(LabProgram.SURROGATE)) == 33
+    assert len(panel_items(LabProgram.SURROGATE)) == 34
     assert len(panel_items(LabProgram.SURROGATE_DONOR)) == 36
     assert len(panel_items(LabProgram.DONOR)) == 11
 

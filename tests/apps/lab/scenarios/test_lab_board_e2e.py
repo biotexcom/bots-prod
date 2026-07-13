@@ -221,7 +221,7 @@ async def test_access_denied_for_non_operator(
 @pytest.mark.parametrize(
     ("program", "expected"),
     [
-        (LabProgram.SURROGATE, 33),
+        (LabProgram.SURROGATE, 34),
         (LabProgram.SURROGATE_DONOR, 36),
         (LabProgram.DONOR, 11),
     ],
