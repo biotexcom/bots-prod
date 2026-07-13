@@ -5,13 +5,14 @@
 phase's whole spec** (items 1 · 2 · 4 · 7 + the belt), §4.23-A map row ф1а is its goal/budget.
 There is NO separate design doc — the map convention: §4.x is the spec, the Plan reads only its
 slices. (The design is MULTI-PHASE: it lives until ф9's Post-work. Do not delete it.)
-**Plan:** — not written yet.
+**Plan:** `docs/development/plans/2026-07-13-conveyor-2-brain-pack-plan.md` (READ FIRST at
+Execute — 6 tasks; draft wording per brain edit + binding tokens; TDD for the QA change).
 
 ## Checklist
 - [x] Design · commits `e9542ae5` (§4.23-H authored at ф1 Post-work) · `06d53095` (item 3 closed
       by Г-variant-A; item 7 added) · `f3ad8ea0` (scope measured) — owner approved the phase scope
       in chat 2026-07-13 («да сей»).
-- [ ] Plan · commit `<hash>`
+- [x] Plan · commit `20ee458b` (self-verify gate 16/16 PASS·N/A; ledger in the same commit)
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
@@ -54,13 +55,13 @@ re-litigate the decisions, only phrase and verify them.
    dialog-output.md: the label-bold format stated 3× (confirm frame · fact-sheet · Formatting
    vocabulary — the vocabulary section owns it); the never-mid-text law stated 2× (§The structural
    markers owns it, widened to all four markers).
-   - ⚠️ **NOT a duplicate — verify before touching:** «Write in the sender's language» (confirm
-     frame) vs «in the `OUTPUT-LANGUAGE` of this dialog» (TOAST). These may be two TRUE rules
-     about two DIFFERENT objects: on the lab composer the confirm deliberately shows the SENDER's
-     language (`messaging.md`: «The confirm shows the sender's own language»; translation happens
-     after ✅) while the toast is the ui-language. Check `messaging.md` + the
-     `libs/flows/brain_dialog.py` output_language seam FIRST; if both are true, the fix is to NAME
-     the object each rule governs — never to unify them (unifying would break the lab confirm).
+   - ⚠️ **NOT a duplicate — VERIFIED at Plan (2026-07-13):** «Write in the sender's language»
+     (confirm frame) vs «in the `OUTPUT-LANGUAGE` of this dialog» (TOAST) ARE two TRUE rules
+     about two DIFFERENT objects — `libs/flows/brain_dialog.py:303-304` prefixes the prompt with
+     the UI/config language (the toast's object) while `messaging.md` pins the confirm BODY to
+     the sender's own words (a manager can WRITE Uzbek under a Russian UI — they then differ).
+     The fix (plan Task 3 Step 5) NAMES the object each rule governs — never unify them
+     (unifying would break the lab confirm). Do not re-derive this; the seam is already checked.
 3. **List threshold** — `ai/surfaces/potential-normalizer/CLAUDE.md` §Style «Numbered lists only
    for 3+ independent items» contradicts `1-formatting.md` §2 «2+ → a numbered list». «2+» wins
    (LOCKED above): §Style drops its number and defers to the «List vs prose» rule (cite by Title —
@@ -117,8 +118,12 @@ re-litigate the decisions, only phrase and verify them.
    needle «conductor, not a button translator» lives in conductor.md; a rewording pass that kills
    it goes red, fix the PASS not the needle... unless the needle itself is the subject, then
    update test+text in the same commit with the reason).
-5. `.claude/skills/dev-plan/SKILL.md` (you are at Plan) — and the standing rule: Plan asks the
-   owner NOTHING; every decision is already in §4.23-H + LOCKED above.
+0. The PLAN `docs/development/plans/2026-07-13-conveyor-2-brain-pack-plan.md` — the task list
+   with per-edit draft wording, binding tokens, commands and pass bars. It quotes the current
+   file text next to every edit; items 1–4 below are its ground truth.
+5. `.claude/skills/dev-execute/SKILL.md` (you are at Execute) — TDD per task, commit each green
+   task, pathspec commits; the standing rule holds: every decision is already in §4.23-H +
+   LOCKED above + the plan's Clarify log — nothing to ask.
 
 ## GOTCHAS (ф1 + this week — all cost real time)
 - **The dev bot must be RESTARTED to load a brain edit** (APP-scope construction). A bot found
@@ -145,18 +150,35 @@ re-litigate the decisions, only phrase and verify them.
 - The full suite is the ONE canonical test command: `pytest tests/` (~30s). Green claim = full
   suite, never a subset.
 
+## Plan-session findings Execute must know (2026-07-13)
+- The QA pin test is PROVEN RED today: a live probe showed
+  `QAProvider().process_manager(get_settings(), MagicMock())._common == ()` and the
+  «Uzbek is written in Latin script» needle absent from `_system_prompt`. Plan Task 4 is a
+  clean RED→GREEN.
+- `others/` is gitignored — belt artifacts (`runs/pack/` + `runs/SUMMARY-pack-compare.md`) are
+  NOT committed; the hand-off's verdict table + paths are the durable evidence (plan T5 Step 10).
+- Verified «Title» citation targets for every planned citation are listed in the plan's
+  Clarify #5 — copy heading text verbatim (case + articles; the lock is case-sensitive).
+- The e2e harness EXCLUDES `QAProvider` (`tests/mock_server/e2e_harness.py:64`) — the QA change
+  has zero e2e blast radius; the dead-letter lock picks up the new include site automatically
+  (`_wired_fragments` scans `apps/**/providers/*.py`).
+
 ## NOT DONE / residual (mandatory)
-- Nothing of ф1а is started beyond Design (this file is created at Design-close; Plan next).
+- Execute not started — no brain file, no code, no belt run touched yet (Plan session wrote only
+  the plan + ledger + this hand-off + the backlog row).
 - The Г-A belt debt is OWNED by this phase (The Belt above) — until its run, the 2026-07-13
   citation rewrite is verified mechanically only.
 - Probe 7 stays RED through this phase by design (ф6).
 - `click` 8.3.1 CVE-2026-7246: transitive, unreachable (no click import anywhere; `click.edit()`
   never called), deps untouched — owner's call, carried from ф1.
+- process-observations rows appended this Plan session: 0 — honest zero (no broken/stale rule or
+  skill encountered; the gates and skills behaved as written).
 
 ## NEXT
-Plan — invoke `dev-plan` → `docs/development/plans/2026-07-13-conveyor-2-brain-pack-plan.md`.
-Read everything in READ-FIRST first, in full. Then Execute (edits → gate → belt) → Post-work
-(which deletes this hand-off + the plan + the backlog row and re-points ф2 to start).
+Execute — invoke `dev-execute` → work the plan
+`docs/development/plans/2026-07-13-conveyor-2-brain-pack-plan.md` task by task (T1→T2, T3/T4
+parallel-safe, T5 the belt strictly after ALL edits, T6 bookkeeping). Then Post-work (which
+deletes this hand-off + the plan + the backlog row and re-points ф2 to start).
 
 ## OUT of scope
 - Wiring `purchase-control.md` (Конвейер-3) · the `CommonRule` StrEnum + builder refactor (right
