@@ -108,10 +108,9 @@ hand-off's Design tick.
   if the owner wants it closed, it needs a seam of its own.
 - Probe 7 (a named weekday resolves to the wrong date) stays RED — by decision it is fixed in **ф6**
   as code-composed calendar dates (design §4.22-1a); ф1's probe 7 is its regression test.
-- `click` 8.3.1 carries CVE-2026-7246 (command injection in `click.edit()`, fixed in 8.3.3). It is
-  transitive (uvicorn / deepeval), our code never imports click, `click.edit()` is never called →
-  UNREACHABLE. Not bumped: dependencies were untouched by this phase and a lock change rides its own
-  verification. Owner's call.
+- `click` CVE-2026-7246 — **RESOLVED** (owner go, 2026-07-13, right after ф1а's close): bumped
+  8.3.1 → 8.3.3 via `uv lock --upgrade-package click` — exactly one package changed, `pip-audit`
+  clean, suite 6281 green. Not deployed (rides the next big-bang like everything on `master`).
 - process-observations: 2 rows appended at ф1's Post-work; **3 of the 4 ф1 rows are now APPLIED
   (owner chat go 2026-07-13, same session):** the `dev-ai-brain` «code-emitted literals intact»
   gate item · `dev-post-work` reviews the PHASE's commit range, never `main..HEAD` · METHOD.md
@@ -129,11 +128,6 @@ what is genuinely still open.
   Cyrillic (ф1а's manual check came back clean once — n=1, and the measured slip is ≈1/3) · harden:
   give the QA answer path the same `guard_uzbek_latin` seam, or accept prose and say so (it is
   said, in `surfaces.md`). Owner's call — it is new work, not owed by any phase.
-- **`click` 8.3.1 — CVE-2026-7246** (command injection in `click.edit()`, fixed in 8.3.3) ·
-  re-run: `uv run pip-audit` · reachability VERIFIED unreachable at ф1а's Post-work: transitive via
-  uvicorn/mcp/deepeval, our tree never imports click, `click.edit()` is never called · harden:
-  `uv lock --upgrade-package click` — a one-line lockfile bump, but it touches every deploy, so it
-  rides its own verification. Carried since ф1; third phase in a row. Owner's call.
 - **process-observations: 2 new rows from ф1а's Post-work** (`⏳`, awaiting `/process-retro`):
   (a) `dev-post-work`'s own reviewer WORKTREES red the step-7 verify — they are created at §6 but
   swept only at §9, and every repo-wide `rglob` drift-lock walks the leftover copies (3 phantom
