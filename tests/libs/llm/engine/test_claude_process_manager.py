@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import re
 from collections.abc import AsyncGenerator, Callable
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
+from uuid import uuid4
 
+import asyncpg
 import pytest
 import structlog.testing
 from claude_agent_sdk.types import (
@@ -19,6 +22,9 @@ from claude_agent_sdk.types import (
 )
 from fakeredis.aioredis import FakeRedis
 
+from libs.llm.capture.model import DialogMeta, DialogOutcome
+from libs.llm.capture.recorder import DialogRecorder
+from libs.llm.capture.repo import BrainDialogsRepo
 from libs.llm.engine.claude_process_manager import (
     MODEL_OPUS,
     ClaudeProcessManager,
@@ -26,6 +32,8 @@ from libs.llm.engine.claude_process_manager import (
     StreamEvent,
 )
 from libs.llm.engine.redis_session_store import RedisSessionStore
+from libs.llm.mcp import ToolContext
+from libs.models.enums import Surface
 
 # ---- fakes (build REAL SDK message types — the engine matches on them) ------
 
@@ -672,3 +680,214 @@ def test_manager_accepts_an_injected_pool() -> None:
     mgr = ClaudeProcessManager(cwd="/tmp", pool=lab)
     assert mgr._pool is lab
     assert mgr._pool is not DEFAULT_POOL
+
+
+# ---- ф2 capture seam (§4.5) ---------------------------------------------------
+
+_CAP_LOOP = pytest.mark.asyncio(loop_scope="session")
+
+
+def _cap_recorder(pool: Any) -> DialogRecorder:
+    return DialogRecorder(BrainDialogsRepo(pool))
+
+
+def _framed_meta(tid: int, surface: Surface = Surface.MANAGER_ANALYSES) -> DialogMeta:
+    return DialogMeta(
+        surface=surface,
+        party="manager",
+        flow_run_id=f"f-{uuid4()}",
+        initiator_id=tid,
+        dialog_key=tid,
+    )
+
+
+def test_recorder_without_surface_raises() -> None:
+    with pytest.raises(ValueError, match="surface"):
+        ClaudeProcessManager(cwd="/x", recorder=MagicMock())
+
+
+async def test_no_recorder_is_noop() -> None:
+    fake, _cap = _fake_query([_result(result="ok")])
+    mgr = ClaudeProcessManager(cwd="/x")  # bare — recorder None, clean no-op
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
+        events = await _collect(mgr, tid=1, q="hi")
+    assert events[-1].kind == "end"
+
+
+@_CAP_LOOP
+async def test_framed_send_records_message_and_reply(
+    test_pool: asyncpg.Pool,
+) -> None:
+    recorder = _cap_recorder(test_pool)
+    handle = await recorder.open(_framed_meta(5))
+    fake, _cap = _fake_query([_result(result="ответ")])
+    mgr = ClaudeProcessManager(
+        cwd="/x", recorder=recorder, surface=Surface.MANAGER_ANALYSES
+    )
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
+        events = await _collect(mgr, tid=5, q="вопрос", capture=handle)
+    assert events[-1].kind == "end"
+    assert not handle.is_closed  # framed: the engine NEVER closes it
+    handle.close(DialogOutcome.CANCELLED)
+    await recorder.drain()
+    rows = await test_pool.fetch(
+        "SELECT kind, actor, payload FROM call_bot.brain_dialog_turns"
+        " WHERE dialog_id = $1 ORDER BY seq",
+        handle.dialog_id,
+    )
+    assert [r["kind"] for r in rows] == ["message", "brain_reply"]
+    assert rows[0]["payload"]["prompt"] == "вопрос"
+    assert rows[0]["actor"] == "manager"
+    assert rows[1]["payload"]["text"] == "ответ"
+
+
+@_CAP_LOOP
+async def test_automint_one_shot_answered(test_pool: asyncpg.Pool) -> None:
+    recorder = _cap_recorder(test_pool)
+    fake, _cap = _fake_query([_result(result="ok")])
+    mgr = ClaudeProcessManager(cwd="/x", recorder=recorder, surface=Surface.QA)
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
+        await _collect(mgr, tid=9, q="how many?")  # NO capture kwarg — S1/O2
+    await recorder.drain()
+    row = await test_pool.fetchrow(
+        "SELECT * FROM call_bot.brain_dialogs WHERE surface = 'qa'"
+        " AND initiator_id = 9 ORDER BY id DESC LIMIT 1"
+    )
+    assert row is not None
+    assert row["outcome"] == "answered"
+    assert row["party"] == "manager"
+    assert row["context"]["automint"] is True
+    assert row["context"]["model"] == "sonnet"
+
+
+@_CAP_LOOP
+async def test_automint_error_closes_error(test_pool: asyncpg.Pool) -> None:
+    recorder = _cap_recorder(test_pool)
+    fake, _cap = _fake_query([_result(is_error=True, result="boom")])
+    mgr = ClaudeProcessManager(cwd="/x", recorder=recorder, surface=Surface.QA)
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
+        await _collect(mgr, tid=11, q="x")
+    await recorder.drain()
+    row = await test_pool.fetchrow(
+        "SELECT id, outcome FROM call_bot.brain_dialogs"
+        " WHERE surface = 'qa' AND initiator_id = 11 ORDER BY id DESC LIMIT 1"
+    )
+    assert row is not None and row["outcome"] == "error"
+    rows = await test_pool.fetch(
+        "SELECT kind FROM call_bot.brain_dialog_turns"
+        " WHERE dialog_id = $1 ORDER BY seq",
+        row["id"],
+    )
+    assert [r["kind"] for r in rows] == ["message", "error"]
+
+
+@_CAP_LOOP
+async def test_automint_closed_cancelled_on_early_exit(
+    test_pool: asyncpg.Pool,
+) -> None:
+    recorder = _cap_recorder(test_pool)
+    fake, _cap = _fake_query([
+        SystemMessage(subtype="api_retry", data={"attempt": 1, "max_retries": 3}),
+        _result(result="ok"),
+    ])
+    mgr = ClaudeProcessManager(cwd="/x", recorder=recorder, surface=Surface.QA)
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
+        gen = mgr.send(13, "x")
+        first = await anext(gen)
+        assert first.kind == "retry"
+        await gen.aclose()  # GeneratorExit → finally closes automint cancelled
+    await recorder.drain()
+    row = await test_pool.fetchrow(
+        "SELECT outcome FROM call_bot.brain_dialogs"
+        " WHERE surface = 'qa' AND initiator_id = 13 ORDER BY id DESC LIMIT 1"
+    )
+    assert row is not None and row["outcome"] == "cancelled"
+
+
+@_CAP_LOOP
+async def test_signals_injection(test_pool: asyncpg.Pool) -> None:
+    recorder = _cap_recorder(test_pool)
+    handle = await recorder.open(_framed_meta(5))
+    ctx = ToolContext(
+        telegram_id=5,
+        bot=MagicMock(),
+        container=MagicMock(),
+        surface=Surface.MANAGER_ANALYSES,
+    )
+    fake, _cap = _fake_query([_result(result="ok")])
+    mgr = ClaudeProcessManager(
+        cwd="/x", recorder=recorder, surface=Surface.MANAGER_ANALYSES
+    )
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
+        await _collect(mgr, tid=5, q="q", capture=handle, tool_context=ctx)
+    assert ctx.signals.dialog_id == handle.dialog_id
+    assert ctx.signals.capture is handle
+    handle.close(DialogOutcome.CANCELLED)
+    await recorder.drain()
+
+
+@_CAP_LOOP
+async def test_brain_version_merged_once(
+    tmp_path: Path, test_pool: asyncpg.Pool
+) -> None:
+    (tmp_path / "CLAUDE.md").write_text("ROLE BRAIN", encoding="utf-8")
+    recorder = _cap_recorder(test_pool)
+    handle = await recorder.open(_framed_meta(5))
+    mgr = ClaudeProcessManager(
+        cwd=str(tmp_path),
+        brain_dir=str(tmp_path),
+        recorder=recorder,
+        surface=Surface.MANAGER_ANALYSES,
+    )
+    assert mgr._system_prompt is not None
+    expected = hashlib.sha256(mgr._system_prompt.encode()).hexdigest()[:12]
+    fake, _cap = _fake_query([_result(result="a")])
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
+        await _collect(mgr, tid=5, q="q1", capture=handle)
+        await _collect(mgr, tid=5, q="q2", capture=handle)  # merge is once
+    handle.close(DialogOutcome.CANCELLED)
+    await recorder.drain()
+    row = await test_pool.fetchrow(
+        "SELECT context FROM call_bot.brain_dialogs WHERE id = $1",
+        handle.dialog_id,
+    )
+    assert row is not None
+    assert row["context"]["brain_version"] == expected
+
+
+@_CAP_LOOP
+async def test_resumed_retry_records_one_message_turn(
+    test_pool: asyncpg.Pool,
+) -> None:
+    store = _store()
+    await store.set_pointer(17, "stale-sid")
+    recorder = _cap_recorder(test_pool)
+    handle = await recorder.open(_framed_meta(17))
+    calls: list[Any] = []
+
+    async def fake(*, prompt: str, options: Any) -> AsyncGenerator[Any]:
+        calls.append(options)
+        if len(calls) == 1:
+            yield _result(is_error=True, result="resume boom")  # resumed fails
+        else:
+            yield _result(result="fresh ok")  # silent fresh retry succeeds
+
+    mgr = ClaudeProcessManager(
+        cwd="/x",
+        session_store=store,
+        recorder=recorder,
+        surface=Surface.MANAGER_ANALYSES,
+    )
+    with patch("libs.llm.engine.claude_process_manager.query", fake):
+        events = await _collect(mgr, tid=17, q="q", capture=handle)
+    assert events[-1].kind == "end" and events[-1].text == "fresh ok"
+    assert len(calls) == 2  # resumed attempt + fresh retry
+    handle.close(DialogOutcome.CANCELLED)
+    await recorder.drain()
+    rows = await test_pool.fetch(
+        "SELECT kind, payload FROM call_bot.brain_dialog_turns"
+        " WHERE dialog_id = $1 ORDER BY seq",
+        handle.dialog_id,
+    )
+    assert [r["kind"] for r in rows] == ["message", "brain_reply"]  # NO error turn
+    assert rows[0]["payload"]["resumed"] is True

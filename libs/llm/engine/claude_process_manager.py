@@ -3,10 +3,12 @@ from __future__ import annotations
 import asyncio
 import base64
 import contextlib
+import hashlib
 from collections.abc import AsyncGenerator, Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, cast
+from uuid import uuid4
 
 import structlog
 from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKError, query
@@ -19,6 +21,13 @@ from claude_agent_sdk.types import (
     ToolsPreset,
 )
 
+from libs.llm.capture.model import (
+    DialogMeta,
+    DialogOutcome,
+    TurnActor,
+    TurnKind,
+    party_for_surface,
+)
 from libs.llm.engine.claude_pool import DEFAULT_POOL, ClaudePool
 from libs.llm.engine.redis_session_store import RedisSessionStore
 from libs.llm.mcp import build_assistant_server
@@ -26,7 +35,9 @@ from libs.llm.mcp import build_assistant_server
 if TYPE_CHECKING:
     from claude_agent_sdk.types import SessionStore, SystemPromptPreset
 
+    from libs.llm.capture.recorder import DialogHandle, DialogRecorder
     from libs.llm.mcp import ToolContext
+    from libs.models.enums import Surface
 
 logger = structlog.get_logger(__name__)
 
@@ -152,8 +163,10 @@ class ClaudeProcessManager:
         "_model",
         "_pending_stops",
         "_pool",
+        "_recorder",
         "_skills_roots",
         "_store",
+        "_surface",
         "_system_prompt",
         "_system_prompt_mode",
         "_tools",
@@ -174,6 +187,8 @@ class ClaudeProcessManager:
         disallowed_tools: tuple[str, ...] = (),
         add_dirs: tuple[str, ...] = (),
         system_prompt_mode: Literal["replace", "append"] = "replace",
+        recorder: DialogRecorder | None = None,
+        surface: Surface | None = None,
     ) -> None:
         # `tools`: "" disables all tools (the eager-rules normalizer needs none),
         # "default" enables all, or a name list like "Skill". `max_turns=None`
@@ -191,6 +206,19 @@ class ClaudeProcessManager:
         # plugins, `disallowed_tools` reproduces each surface's deny list
         # programmatically (the per-surface `settings.json` files were removed in
         # the ai/ migration).
+        # ф2 capture (§4.5): the recorder writes every brain dialog of this
+        # surface. recorder REQUIRES surface — capture cannot attribute a
+        # dialog without knowing which brain runs (fail loud at construction,
+        # like claude_pools.py). recorder=None → capture is a clean no-op.
+        if recorder is not None and surface is None:
+            raise ValueError(
+                "ClaudeProcessManager: recorder requires surface — capture"
+                " cannot attribute dialogs without knowing which brain runs"
+            )
+        if recorder is None:
+            logger.debug("claude_capture_off", cwd=cwd)
+        self._recorder = recorder
+        self._surface = surface
         self._cwd = cwd
         self._max_turns = max_turns
         self._tools = tools
@@ -215,6 +243,23 @@ class ClaudeProcessManager:
     @property
     def session_store(self) -> RedisSessionStore | None:
         return self._store
+
+    @property
+    def recorder(self) -> DialogRecorder | None:
+        return self._recorder
+
+    @property
+    def surface(self) -> Surface | None:
+        return self._surface
+
+    def _merged_context(self) -> dict[str, str]:
+        """The context merged once per dialog (§4.5): model + brain fingerprint.
+        A legacy brain_dir=None manager has no system prompt → model alone."""
+        ctx = {"model": self._model}
+        if self._system_prompt is not None:
+            digest = hashlib.sha256(self._system_prompt.encode()).hexdigest()
+            ctx["brain_version"] = digest[:12]
+        return ctx
 
     async def clear_memory(self, telegram_id: int) -> None:
         """Boundary deletion (design §2.3): transcript keys + session pointer."""
@@ -338,6 +383,7 @@ class ClaudeProcessManager:
         on_init: Callable[[], None] | None = None,
         tool_context: ToolContext | None = None,
         media: MediaAttachment | None = None,
+        capture: DialogHandle | None = None,
     ) -> AsyncGenerator[StreamEvent]:
         # Process-per-question on the SDK (design §2.2): query() spawns ONE CLI
         # subprocess per call and reaps it. Memory (design §2.1): pointer →
@@ -346,7 +392,31 @@ class ClaudeProcessManager:
         # never a banner). `remember=False` (translate turn) = no store, no
         # resume, no pointer write — a self-contained one-shot.
         self._active.add(telegram_id)
+        # ф2 capture (§4.5): a framed caller passes its handle; a caller without
+        # a frame automints a one-shot dialog (register=False — engine-owned, so
+        # a nested read_file send never reuses it). Only open() is awaited on the
+        # reply path; every turn write is enqueue-only.
+        handle = capture
+        automint = False
         try:
+            if handle is None and self._recorder is not None:
+                assert self._surface is not None  # ctor invariant
+                handle = await self._recorder.open(
+                    DialogMeta(
+                        surface=self._surface,
+                        party=party_for_surface(self._surface),
+                        flow_run_id=str(uuid4()),
+                        initiator_id=telegram_id,
+                        context={"automint": True},
+                    ),
+                    register=False,
+                )
+                automint = True
+            if handle is not None:
+                handle.merge_context_once(self._merged_context())
+                if tool_context is not None:
+                    tool_context.signals.dialog_id = handle.dialog_id
+                    tool_context.signals.capture = handle
             async with self._pool.slot():
                 resume_sid = (
                     await self._store.get_pointer(telegram_id)
@@ -364,6 +434,20 @@ class ClaudeProcessManager:
                     has_media=media is not None,
                 )
                 attempt_resume = resume_sid
+                if handle is not None:
+                    # ONCE, before the resume loop: a silent fresh retry must
+                    # not duplicate the message turn (§4.5).
+                    actor = (
+                        TurnActor.CODE
+                        if telegram_id == 0
+                        else TurnActor(handle.meta.party)
+                    )
+                    handle.record_turn(
+                        actor,
+                        TurnKind.MESSAGE,
+                        {"prompt": question, "resumed": resume_sid is not None},
+                        actor_id=telegram_id or None,
+                    )
                 while True:  # at most 2 iterations: resumed attempt → fresh retry
                     answer = ""
                     retry_fresh_error: str | None = None
@@ -399,6 +483,14 @@ class ClaudeProcessManager:
                                     # no second (paid) attempt. The literal
                                     # "timeout" is load-bearing: classify_error
                                     # maps it to the timeout banner.
+                                    if handle is not None:
+                                        handle.record_turn(
+                                            TurnActor.CODE,
+                                            TurnKind.ERROR,
+                                            {"error": "timeout"},
+                                        )
+                                        if automint:
+                                            handle.close(DialogOutcome.ERROR)
                                     yield StreamEvent(kind="error", text="timeout")
                                     return
                                 if message is None:
@@ -444,6 +536,14 @@ class ClaudeProcessManager:
                                                 error=err,
                                                 api_error_status=result.api_error_status,
                                             )
+                                            if handle is not None:
+                                                handle.record_turn(
+                                                    TurnActor.CODE,
+                                                    TurnKind.ERROR,
+                                                    {"error": err},
+                                                )
+                                                if automint:
+                                                    handle.close(DialogOutcome.ERROR)
                                             yield StreamEvent(kind="error", text=err)
                                             return
                                         if remember and self._store is not None:
@@ -463,6 +563,14 @@ class ClaudeProcessManager:
                                             tid=telegram_id,
                                             answer_len=len(final),
                                         )
+                                        if handle is not None:
+                                            handle.record_turn(
+                                                TurnActor.BRAIN,
+                                                TurnKind.BRAIN_REPLY,
+                                                {"text": final},
+                                            )
+                                            if automint:
+                                                handle.close(DialogOutcome.ANSWERED)
                                         yield StreamEvent(kind="end", text=final)
                                         return
                                     case _:
@@ -483,6 +591,14 @@ class ClaudeProcessManager:
                                 tid=telegram_id,
                                 error=str(e),
                             )
+                            if handle is not None:
+                                handle.record_turn(
+                                    TurnActor.CODE,
+                                    TurnKind.ERROR,
+                                    {"error": str(e)},
+                                )
+                                if automint:
+                                    handle.close(DialogOutcome.ERROR)
                             yield StreamEvent(kind="error", text=str(e))
                             return
                     if retry_fresh_error is None and attempt_resume is not None:
@@ -510,8 +626,21 @@ class ClaudeProcessManager:
                         tid=telegram_id,
                         answer_len=len(answer),
                     )
+                    if handle is not None:
+                        handle.record_turn(
+                            TurnActor.BRAIN,
+                            TurnKind.BRAIN_REPLY,
+                            {"text": answer},
+                        )
+                        if automint:
+                            handle.close(DialogOutcome.ANSWERED)
                     yield StreamEvent(kind="end", text=answer)
                     return
         finally:
             self._active.discard(telegram_id)
             logger.info("claude_process_finished", tid=telegram_id)
+            # Close a still-open automint on ANY early exit (clarify 10 —
+            # GeneratorExit / cancel / break). Framed handles are NEVER closed
+            # here; their frame/leave owns the close.
+            if automint and handle is not None and not handle.is_closed:
+                handle.close(DialogOutcome.CANCELLED)

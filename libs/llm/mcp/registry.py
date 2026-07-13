@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from aiogram import Bot
     from dishka import AsyncContainer
 
+    from libs.llm.capture.recorder import DialogHandle
     from libs.models.enums import ManagerRole, Surface
 
 
@@ -53,6 +54,13 @@ class ToolSignals:
     # DB row. Per-confirm: ToolContext builds a fresh ToolSignals, so no
     # stale flag can leak across turns.
     deliver_committed: bool = False
+    # ф2 capture: the id of the brain dialog this turn belongs to — event
+    # writers embed it as an additive payload key (two-way link, D6). Plain
+    # int so this module needs no runtime capture import (import contract).
+    dialog_id: int | None = None
+    # The live capture handle for the MCP _handler's tool_call/tool_result
+    # turns. TYPE_CHECKING-typed: no runtime libs.llm.capture import here.
+    capture: DialogHandle | None = None
 
 
 @dataclass(frozen=True, slots=True)
