@@ -68,3 +68,7 @@ class FileVerdict(StrEnum):
     # fix-2b §4.3 anti-fraud: byte-identical file already SLOTTED for another
     # girl (authority = lab_events(analysis_slotted), never files.contact_id).
     REJECTED_DUPLICATE_FOREIGN = "rejected_duplicate_foreign"
+    # ф3 §4.2 donor AFC seatbelt: an otherwise-valid donor pelvic УЗИ бланк with
+    # no antral-follicle count — the slot is NOT closed; the reply asks the lab to
+    # have the sonographer add the count.
+    MISSING_FOLLICLE_COUNT = "missing_follicle_count"

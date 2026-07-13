@@ -88,6 +88,20 @@ def test_not_an_ultrasound_status_line_uz() -> None:
     assert "UZI" in line
 
 
+def test_status_line_missing_follicle_count() -> None:
+    # ф3 §4.2 donor AFC seatbelt: a donor pelvic бланк with no antral-follicle
+    # count does not close the slot; the reply asks to add the count (UZ Latin).
+    from apps.lab.models.enums import FileVerdict
+
+    token = _lang_var.set("uz")
+    try:
+        line = BoardTemplates.status_line(FileVerdict.MISSING_FOLLICLE_COUNT)
+    finally:
+        _lang_var.reset(token)
+    assert line
+    assert "follikul" in line.lower()
+
+
 def test_video_needs_local_server_removed() -> None:
     # LAB2c: the dev video gate is gone — the refusal string no longer exists.
     assert not hasattr(BoardTemplates, "video_needs_local_server")

@@ -239,4 +239,9 @@ _STATUS_LINES: dict[FileVerdict, Callable[[], str]] = {
     FileVerdict.REJECTED_DUPLICATE_FOREIGN: lambda: _t(
         ru="⛔ Файл другой девушки", uz="⛔ Boshqa qizning fayli"
     ),
+    # ф3 §4.2 donor AFC seatbelt: slot stays open — ask the lab to add the count.
+    FileVerdict.MISSING_FOLLICLE_COUNT: lambda: _t(
+        ru="⚠️ Нет подсчёта фолликулов",
+        uz="⚠️ Follikulalar soni yo'q — uzistdan qo'shishni so'rang",
+    ),
 }
