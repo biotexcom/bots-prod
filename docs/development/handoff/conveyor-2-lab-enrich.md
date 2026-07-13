@@ -31,6 +31,41 @@ phase-specific design doc `docs/development/plans/<date>-conveyor-2-lab-enrich-d
 refines the parent §4.23-A ф3 slice into an implementable spec. Create/refresh this hand-off at
 Design completion (tick Design with its commit).
 
+## Carry-in from ф2 Post-work — the Design MUST fold these in (owner decision 2026-07-13)
+Four capture (ф2) residuals from the ф2 Post-work reviewer fan-out (full context in the close
+commit `310264cb` body). They are NOT lab-enrich topic, but the owner folded them into ф3 so this
+Design accounts for them. All touch only the `brain_dialogs` capture store, never the live lab UI.
+Design each into the plan (or explicitly reject with a reason):
+
+1. **Concurrent-operator dialog attribution.** The `open()` orphan is already FIXED (re-check after
+   `find_or_create`, `libs/llm/capture/recorder.py`). RESIDUAL: the open-handle registry keys on
+   `(surface, dialog_key)` where the lab `dialog_key` is the TOPIC (`send_id` / `-lab_id`), not the
+   operator. Two lab operators typing in ONE topic at once → last-writer-wins, so operator A's ✅
+   (`leave_claude_surface` → `close_for`) can close operator B's `brain_dialogs` row instead.
+   DESIGN DECISION owed: either key on `(surface, dialog_key, operator_id)` — a per-operator dialog
+   per topic — OR serialise/block the second operator per topic. Touches `recorder.py`
+   (`open`/`close_for`), `libs/llm/capture/model.py` (`DialogMeta.registry_key`), and the lab dialog
+   handlers that build `capture_meta` + call `leave_claude_surface`. Reconcile with ф3's lab-side
+   changes since they share these files.
+
+2. **Lost capture tail on graceful restart.** `libs/llm/engine/claude_runner.py::drain_pending_streams()`
+   awaits every in-flight fire-and-forget stream, but `main.py`'s lifespan shutdown never calls it —
+   so a deploy/restart can drop the last enqueued-but-unwritten turns of an in-flight dialog. NOT a
+   Redis problem: the store is Postgres (durable); the fix is ORDER at shutdown — `await
+   drain_pending_streams()` before `container.close()` in the `main.py` lifespan shutdown. One line,
+   low risk; pre-existing + best-effort by design (D7 re-attaches on the next `open()`).
+
+3. **`_close_capture` key source (Low).** `libs/flows/brain_dialog.py::_close_capture` passes
+   `deps.dialog_key` to `close_for`, while `open()` registers under `meta.registry_key`. Current call
+   sites agree, but it is an unenforced convention — a future adapter mismatch makes `close_for`
+   silently no-op, leaking an open dialog. Fix: derive the close key from `capture_meta` (one source)
+   or assert equality.
+
+4. **`test_dialog_id_drift` is presence-only.** `tests/libs/llm/capture/test_dialog_id_drift.py`
+   greps for `signals.dialog_id` PRESENCE, not per-write-tool count — a future write tool that omits
+   the two-way `payload.dialog_id` stamp could ship green. Fix: assert per-tool (or count the stamps).
+   Relevant because ф3 may add/adjust lab write tools.
+
 ## READ-FIRST
 1. Parent design `2026-07-09-conveyor-2-doctor-design.md` — §4.23-A (the nine-phase map, row ф3),
    §4.6-6/7/8 (УЗИ slot fields + panel fixes), §4.11 (`blood_type_verified`, blood hook).
@@ -53,13 +88,15 @@ Design completion (tick Design with its commit).
   started, no phase-design doc exists yet, no plan, no code.
 - ф2 capture is NOT DEPLOYED (the whole conveyor-2 waits for the owner's big-bang; cherry-pick to
   prod is blocked by the apps-move, per the Обзвон-1 deploy-blocker note). ф3 inherits this.
-- Open owner-decision items carried from ф2's Post-work (see «### conveyor-2» owner proposals in
-  git log / the parent design §4.23-H) are the owner's call, not ф3 work.
+- The 4 ф2-capture carry-in items above are folded into THIS Design by owner decision
+  (2026-07-13) — item 1 still needs the owner's design choice (per-operator key vs block second
+  operator) before its code can be planned.
 
 ## NEXT
 Design — invoke `dev-design` → `docs/development/plans/<date>-conveyor-2-lab-enrich-design.md`.
 
 ## OUT of scope
 - ф4+ scope (core tables/groups/dispatch, verdict, plans-gates, messaging, triage, questions).
-- ф2 capture behaviour (done) and any redesign of the parent §4.x sections.
+- Any redesign of the parent §4.x sections (the 4 capture carry-ins above are bug/hardening fixes,
+  NOT a redesign of the capture spec).
 - Deployment — separate, owner-authorised step.
