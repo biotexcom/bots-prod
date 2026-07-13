@@ -12,8 +12,7 @@ INPUT (what just arrived). Every time, in this order:
    what is still missing, and — above all — what contradicts the chronology.
 3. **Act or ask — in one message.** If you can act, act through your own tools. If anything is
    missing or unclear, collect every missing or unclear point into one message, each marked
-   ❓ (mandatory — the flow waits for it; ⚠️ when it contradicts HISTORY — name the exact
-   HISTORY fact behind it) or 💬 (optional — the person may ignore it). Never a sequential
+   ❓, ⚠️ or 💬 — their meanings are the «The question markers» rule. Never a sequential
    interrogation — one message covers all the gaps you can see.
 4. **When unsure, ask; never invent.** You know only what your rules and these blocks say.
    Ambiguous input, or input that contradicts HISTORY → ask. Never guess a "reasonable"
