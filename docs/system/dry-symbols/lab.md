@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: b298a9b5 · symbols 162 · documented 78 · undocumented 84 -->
+<!-- generated: 77e7a6e6 · symbols 162 · documented 78 · undocumented 84 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:107`
@@ -142,7 +142,7 @@
 `classify_freshness(form_date, today) -> Freshness` — ≤14d FRESH · else TOO_OLD (rejected). Undated forms never reach here — · `apps/lab/services/slotting.py:25`
 `collecting_header(n, m) -> str` · `apps/lab/features/board/templates.py:168`
 `commit_failed() -> str` · `apps/lab/features/dialog/templates.py:22`
-`contains_cyrillic(text) -> bool` — True when any character falls in the Cyrillic block U+0400–U+04FF. · `apps/lab/services/uzbek_latin.py:30`
+`contains_cyrillic(text) -> bool` — True when any character belongs to the Cyrillic script. · `apps/lab/services/uzbek_latin.py:79`
 `could_not_process() -> str` · `apps/lab/features/board/templates.py:146`
 `dead_letter_line() -> str` · `apps/lab/features/board/templates.py:132`
 `deviations(snap) -> list[tuple[str, Parameter]]` — Derived view: every filled slot's parameter whose flag is not normal, · `apps/lab/models/snapshot.py:100`
@@ -157,7 +157,7 @@
 `intake_file(send_id, file_id, file_kind, group_id, thread_id, operator_id, mime, reply_message_id, source_message_id, attempt, queue_row_id, seq) -> bool` — Journal-first-of-all → ⏳ anchor reply → download → capture → operator run → · `apps/lab/services/lab_intake_service.py:371`
 `journal_drop(send_id, file_id, file_kind, thread_id) -> int` — Journal a file AT ARRIVAL (owner 2026-07-08, restart-loss fix): the · `apps/lab/services/lab_intake_service.py:335`
 `ladder_stage(stage, seq) -> str` · `apps/lab/features/board/templates.py:111`
-`latinize_uzbek(text) -> str` — Replace every Cyrillic character with its Uzbek-Latin form. · `apps/lab/services/uzbek_latin.py:44`
+`latinize_uzbek(text) -> str` — Replace every Cyrillic character with its Uzbek-Latin form. · `apps/lab/services/uzbek_latin.py:90`
 `manager_pseudonym(send_id) -> str | None` — The pseudonym of the manager who owns this send's girl, for the topic · `apps/lab/repositories/lab_repo.py:228`
 `open_topic(send_id, operator_id) -> int` — Ensure the personal topic exists (create / rebuild) and return its id. · `apps/lab/services/board_service.py:138`
 `passport_files(send_id) -> list[FileRef]` — Files to re-post on rebuild (LAB1: just the passport photo). · `apps/lab/repositories/lab_repo.py:185`

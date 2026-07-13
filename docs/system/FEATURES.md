@@ -1,6 +1,6 @@
 # FEATURES — generated, do not edit
 <!-- regenerate: uv run python -m tooling.dry.features.build_feature_index -->
-<!-- generated: f3ad8ea0 -->
+<!-- generated: 77e7a6e6 -->
 features: 78 · specs without a description: 15 ⚠️
 
 ## ad_telegram
@@ -35,9 +35,9 @@ features: 78 · specs without a description: 15 ⚠️
 | feature | description | last modified |
 |---|---|---|
 | [General board (system reference)](apps/lab/general-board.md) | Living technical twin of `ai/surfaces/qa-assistant/lab/skills/lab-general-board/SKILL.md`. The lab side of the medical | 2026-07-08 |
-| [Logging Event Registry](apps/lab/logging-events.md) | > `module=lab`. Analytics keys — renaming any `event` breaks dashboards; add, never rename. | 2026-07-08 |
+| [Logging Event Registry](apps/lab/logging-events.md) | > `module=lab`. Analytics keys — renaming any `event` breaks dashboards; add, never rename. | 2026-07-13 |
 | [Role](apps/lab/normalizer/doctor-operator.md) | You are the operator of a partner DOCTOR's Telegram group. The bot forwards each candidate's collected | 2026-06-30 |
-| [intake (photo/PDF) — SYSTEM spec](apps/lab/intake.md) | Technical twin of `ai/surfaces/qa-assistant/lab/skills/lab-intake/SKILL.md`. The living reference for the post-arrival | 2026-07-08 |
+| [intake (photo/PDF) — SYSTEM spec](apps/lab/intake.md) | Technical twin of `ai/surfaces/qa-assistant/lab/skills/lab-intake/SKILL.md`. The living reference for the post-arrival | 2026-07-13 |
 | [the DB registry + operator whitelist (1c §4.9)](apps/lab/lab-partners.md) | Lab identity left `.env` and the `laboratory` manager role: a lab is a ROW in | 2026-07-08 |
 
 ## libs
@@ -50,7 +50,7 @@ features: 78 · specs without a description: 15 ⚠️
 | [generic group-surface guard (MED0 D6)](libs/middleware/feature/group-guard.md) | System reference for the outer middleware that gates a forum-group surface (lab | 2026-06-30 |
 | [per-pool Claude concurrency (MED0 D1)](libs/llm/engine/pool.md) | System reference for the injected concurrency primitive that caps the Claude CLI | 2026-07-04 |
 | [role + surface (MED0 D4)](libs/llm/mcp/surface-gate.md) | System reference for the second visibility axis added to the assistant MCP | 2026-07-04 |
-| [surface = data (MED0 D2)](libs/llm/engine/surfaces.md) | System reference for the `Surface` enum + `SurfaceConfig` registry that lets a new | 2026-07-12 |
+| [surface = data (MED0 D2)](libs/llm/engine/surfaces.md) | System reference for the `Surface` enum + `SurfaceConfig` registry that lets a new | 2026-07-13 |
 | [the ONLY potential→lab seam (foundation §17)](libs/lab-link.md) | `apps/potential` may never import `apps.lab`; the producer dispatches a girl | 2026-07-05 |
 | [the one shared vision adapter (MED0 D3)](libs/llm/mcp/tools/read-file-service.md) | System reference for the single document-reading port every surface uses (manager | 2026-07-08 |
 | [vision + capture + storage (conduit-1a foundation)](libs/vision/vision-capture.md) | Technical twin of the conduit vision foundation. Source of truth: | 2026-07-09 |

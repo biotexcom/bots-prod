@@ -1199,6 +1199,7 @@ async def test_intake_file_captures_with_send_contact_id(
     assert svc._capture.capture.await_count == 1
     assert svc._capture.capture.call_args.kwargs["contact_id"] == girl.id
 
+
 async def test_record_stores_latin_only_seen_description(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
