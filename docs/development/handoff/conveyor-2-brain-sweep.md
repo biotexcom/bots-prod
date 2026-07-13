@@ -115,7 +115,8 @@ asserts + 2 system-spec syncs. There is no new runtime code path.
   wrong, and no wording fixes arithmetic. The durable fix is code-resolved dates — see proposals.
   Not a regression (it failed at baseline too), so the phase gate holds.
 - **§4.23-E3's «net weight must go DOWN» is NOT met** — the prompts got 4–6 % heavier (table above).
-  Measured and reported, not silently passed; the owner decides (proposals).
+  Measured, reported, and CLOSED by the owner 2026-07-13: accepted as the price of §4.23-C's
+  WHY + applicability lines; the clause is struck from the design in place. No residual work.
 - Probe 10's «до» was taken on a fixture with no open period waiting (the old brain normalized it
   anyway; the new brain caught the contradiction). The «после» value was taken on the CORRECTED
   fixture. Both pass; the two sides are not byte-identical inputs, and the divergence is itself the
@@ -140,11 +141,13 @@ asserts + 2 system-spec syncs. There is no new runtime code path.
   REJECTED (a round-trip the model may skip; the parsing stays in code either way). The ф6 row of
   the §4.23-A map carries the slice; **probe 7 of ф1's belt is its regression test — red today, it
   must go green in ф6.** Nothing to do in this phase.
-- **The sweep made the prompts HEAVIER (+6.4 % lab, +4.0 % normalizer), against §4.23-E3.** §C's
-  mandate (a WHY + an applicability line on every rewritten rule) costs more than the 12 duplicate
-  families gave back. Accept, or trim? The cheapest lever is `3-examples.md`: it carries **8**
-  examples where §4.22 principle 4 itself prescribes **3–5** (≈ −35 lines). · re-run: the token
-  table in `token_weight.py` · harden: pick one and let the belt re-measure.
+- ✅ **CLOSED by the owner 2026-07-13: the heavier prompt is ACCEPTED — it is what the sweep bought.**
+  §4.23-E3's «net weight must go DOWN» was an assumption and is now struck from the design (superseded
+  in place). The three things it was a proxy for were checked directly: money (≈ $0.003 per fresh
+  session at Sonnet cache rates — the brain is cached), latency (~900 prefill tokens, warm cache), and
+  ADHERENCE — the only one that could have hurt — which the belt measured at 11/12 before AND after,
+  zero regressions, one improvement. `3-examples.md` stays at 8 examples (the owner left it; a trim
+  would be a quality decision, not a budget one, and would re-run the belt). Nothing to do.
 - ✅ **FOLDED INTO §4.22-1a (same decision):** the normalizer prompt has NO `TODAY` at all yet reasons
   about dates (probe 4: «а сегодня 12 июля» when Tashkent was already the 13th). It gets the same
   calendar strip in ф6 — `text_input_cli.py::_build_normalizer_prompt`.

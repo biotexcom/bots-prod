@@ -2161,7 +2161,22 @@ run dir there).
    dead letter.
 3. **Budget re-measure:** after the sweep, real token weight per surface via `count_tokens`
    (Sonnet 5 tokenizer ≈ +30% on identical text); every file ≤ 200 lines; numbers recorded in
-   the hand-off. Net system weight must go DOWN (duplicates are pure savings).
+   the hand-off. ~~Net system weight must go DOWN (duplicates are pure savings).~~
+   **SUPERSEDED by the measurement — owner CLOSED it 2026-07-13.** «Duplicates are pure savings»
+   was an assumption, and it is false: §4.23-C of this same design mandates a one-phrase WHY and an
+   explicit applicability line on EVERY rewritten rule, and that costs more than the 12 duplicate
+   families gave back. Measured at ф1's Execute (both runs, live stand): lab-operator first-turn
+   prompt 13 719 → 14 596 tokens (+6.4 %), potential-normalizer 21 313 → 22 170 (+4.0 %), corpus
+   994 → 1 051 lines. The per-file limit that Anthropic actually publishes is HELD with room to
+   spare (max 149 ≤ 200). The three things the budget was a proxy for were checked directly and are
+   all fine: money (≈ $0.003 per fresh session at Sonnet cache rates — the brain is cached), latency
+   (~900 prefill tokens on a warm cache), and — the only one that could have hurt — ADHERENCE, which
+   the §D belt measured: 11/12 probes before, 11/12 after, zero regressions, plus one improvement
+   (probe 10: the rewritten brain catches a contradiction the old one normalized away). The weight is
+   what the sweep BOUGHT: explicit scope + a WHY on every rule, which is what makes Sonnet 5 follow
+   them. Do not re-open as a cost issue; a future trim is a QUALITY decision (e.g. `3-examples.md`
+   carries 8 examples where §4.22 principle 4 asks for 3–5 — owner left it at 8, 2026-07-13), and any
+   such trim re-runs the belt.
 
 **F. Checked and deliberately NOT touched:**
 - `ai/mcp/document-reader/CLAUDE.md` — read in full: already in the target style (calm,
