@@ -97,6 +97,12 @@ in the applied commits; reports are deleted per lifecycle.)
   output-tokens per stage (miner `--stats` mode; `n/a (headless)` when sandboxed) + step 8b skill
   scoreboard (`docs/development/skill-scoreboard.md`, retro-only writes, NON-loaded — grep-proven).
   Seeded live: 534 transcripts → Design 426k / Plan 318k / Execute 486k / Post-work 507k · P13 pending.
+- 2026-07-13 · owner applied 2026-07-11 P13 (`7a822810`): dev-post-work §6 — writing reviewers
+  (code-simplifier ADDED to the mutator class beyond the sketch; pr-test-analyzer/mutation probes)
+  get worktree isolation + `PG_TEST_NS` test-DB namespace (conftest hole the sketch missed: shared
+  `bots_test_gwN` names, DSN-probe GREEN, suite 6260✓); step-1..5 fixes committed pre-dispatch;
+  reviewers on `model:"sonnet"` (web-verified benchmarks, revert criterion baked in). **ALL 13
+  proposals of retro 2026-07-11 now decided → report DELETED per lifecycle (git log = archive).**
 - 2026-07-13 · owner applied P12 refinement (`d95e9f10`): Saturday script pre-mines transcripts
   OUTSIDE the sandbox → `others/retro/<date>.stats.txt` (headless «n/a» gap closed); `--stats`
   gains the fresh-input axis (diets cut INPUT, not output — Execute median 4.26M in vs 486k out)
