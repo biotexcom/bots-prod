@@ -1,51 +1,45 @@
-# Dev-cycle ledger — conveyor-2-capture (ф2) · Design stage · 2026-07-13
+# Dev-cycle ledger — conveyor-2-capture (ф2) · Plan stage · 2026-07-13
 
-Artifact: `docs/development/plans/2026-07-13-conveyor-2-capture-design.md` (this commit).
+Artifact: `docs/development/plans/2026-07-13-conveyor-2-capture-plan.md` (commit `4d0e4374`).
 
 ## Step ledger
-- [x] Step 1 (Triage): DONE — NON-TRIVIAL (new append-only store + engine-wide seam + async
-      write path + cross-flow `dialog_id` linkage) → full chain ran.
-- [x] Step 2 (Appetite): DONE — half a day; Discover capped at hand-read local code + ONE
-      external web agent (owner-confirmed cap).
-- [x] Step 3 (Discover): DONE —
-      **Local (read in full, main context):** `claude_process_manager.py` (517 ln),
-      `claude_runner.py`, `normalizer_surface.py`, `brain_dialog.py` (563 ln),
-      `qa_assistant/handlers/handler.py`, `lab_intake_service.py::_run_operator`,
-      `mcp/{registry,server}.py`, `llm/usage.py`, `conduit/002_llm_usage.sql`, `Surface` enum,
-      corpus-integrity locks (skim), `candidate_events` write sites (grep). Confirmed: all four
-      surfaces funnel through `send()`; tool calls have ONE choke point (`server._handler`);
-      `flow_run_id` exists at 3 of 4 surfaces.
-      **External-dependency checks (fact · authoritative source · opened by author):**
-      (1) TOAST ~2 KB threshold + UPDATE-of-TOASTed-value full-copy amplification ·
-      pganalyze "How Postgres stores large values" · WebFetch-confirmed 2026-07-13;
-      (2) LangSmith `run_type` {llm,chain,tool,retriever,embedding,prompt,parser} + `status`
-      {success,error,pending} + S3-externalized large payloads ·
-      docs.langchain.com/langsmith/run-data-format · WebFetch-confirmed 2026-07-13.
-      Research agent (Sonnet 5, 25 tool uses) supplied directional-only findings — marked
-      unverified in design §2 and nothing load-bearing rests on them.
-      **Spike:** none run — the design bets on NO external capability (local Postgres +
-      existing SDK stream, both already in production use); nothing to reproduce.
-      **Reuse verdict (design §2):** compose — extend `libs.llm.engine.claude_process_manager`
-      + `libs.llm.mcp` + `libs.flows.brain_dialog`; build new `libs/llm/capture/` (no catalog
-      neighbour — probe report pasted in design «New components/concepts»; nearest hits are
-      pattern precedents `libs.files.repo` / `libs.llm.usage`, not homes).
-- [x] Step 4 (Define): DONE — design §1 (drivers D1–D7, success S1–S5, out-of-scope §7).
-- [x] Step 5 (Clarify): DONE — two owner forks resolved in chat 2026-07-13: O1 raw+`shown`
-      («вариант 2»), O2 QA dialog = one question→answer («вариант 1»); O3 delegated to author
-      («offer the best option») → handle+automint+UNIQUE, recorded in design §1.
-- [x] Step 6 (Brainstorm): DONE — `superpowers:brainstorming` invoked for solution work; 3
-      approaches presented to owner (handle+automint / ContextVar / ToolContext extension).
-- [x] Step 7 (Decide): DONE — no matrix (dominant criterion: automatic floor + nested-send
-      correctness disqualifies ContextVar; altitude mixing disqualifies ToolContext) — design §2.
-- [x] Step 8 (Grill): DONE — `pre-mortem` in design-grill mode (I/O ritual skipped per
-      dev-design §8): 11 findings with mitigations in design §5, incl. red-team (nested send,
-      latency), inversion, prerequisite feasibility (none external).
-- [x] Step 9 (Write doc): DONE — English-only; §3 numbered overview presented to owner BEFORE
-      detail (completeness check ran; found + added the shutdown-drain hole); package layout
-      (`libs/llm/capture/` mirroring `libs/files/`) owner-approved with the overview;
-      `python-layered-architecture` + `python-design-patterns` read before boundaries.
-- [x] Step 10 (Self-review): DONE — 2 defects found + fixed inline (handle-registry key vs
-      `dialog_key`; `registry.py` import drift-lock vs typed capture field) — design §6.
-- [x] Step 11 (Finish): DONE — owner approved in chat («If you're confident, you can apply
-      it», 2026-07-13, after the calibrated-confidence answer); this ledger; hand-off ticked
-      Design + `NEXT: Plan`; backlog row updated; committed (pre-authorized).
+- [x] Step 1 (Read everything): DONE — hand-off + ф2 design (460 ln, in full) + parent §4.20/
+      §4.23-A + rules (process/DI/database/error-handling/logging/testing/handlers auto-loaded)
+      + source in full: `claude_process_manager.py` (517), `brain_dialog.py` (563),
+      `claude_runner.py` (235), `mcp/{registry,server}.py`, `lab_intake_service.py` (1074),
+      `producer_dialog.py` (558), `lab/features/dialog/handlers.py` (317),
+      `mcp_producer_tools.py` (1298), `apps/{potential,lab,qa}` + `libs` providers,
+      `libs/{files,llm/usage}.py` precedents, `002_llm_usage.sql`, `test_no_project_import.py`
+      + `boundary_helpers.py`, `e2e_harness.py`, engine/frame/server test harnesses.
+- [x] Step 2 (Skill audit): DONE — READ in full: python-idioms · error-handling-patterns ·
+      structured-logging · python-testing-strategies · python-layered-architecture ·
+      python-design-patterns · async-python-patterns · postgres-patterns · python-performance ·
+      test-quality · mock-telegram-server · dry (cards+ladder+glossary) ·
+      superpowers:writing-plans (invoked). SKIPPED with proof (in plan §Skill audit):
+      telegram-features / redis-patterns / fastapi-patterns / docker-* / context7 (no new
+      external surface). tighten-types/try-except = Execute-time.
+- [x] Step 3 (Best solution + reuse): DONE — External-API ledger in the plan: asyncpg (the one
+      new SQL surface — no-op-update upsert RETURNING, max(seq), first-wins close, `||` merge,
+      UniqueViolationError — proven by LIVE probe on the test PG :5433 scratch DB
+      `plan_probe_f2`, 2026-07-13, all six outputs as expected) · asyncio 3.13 Queue.shutdown
+      (skill+stdlib) · hashlib/uuid (stdlib, repo-exercised) · Dishka (repo patterns) ·
+      claude_agent_sdk (NO new surface). Catalog: dry cards + registry + libs shard checked;
+      nearest `libs.llm.usage`/`libs.files.repo`/`normalizer_surface` = precedents not homes
+      (design probe report cited); one Plan-added symbol `party_for_surface` named by glossary.
+      No new libraries; no relocations.
+- [x] Step 4 (Design re-review): DONE — three internal gaps found and closed as plan clarify
+      7/8/12 (per-turn open() reuse contract; composite (surface, dialog_key) registry key —
+      lab send_id vs telegram-id collision class; lab confirm closes via leave, not
+      confirm_turn) + clarify 10 (automint close on early generator exit). None contradicts a
+      LOCKED decision (O3 delegated seam mechanics); no return-to-Design needed.
+- [x] Step 5 (Write the plan): DONE — `superpowers:writing-plans` structure with cycle
+      overrides (path/no-header/no-question); 12 tasks (≤16 hatch), full TDD steps, context
+      briefing, norms, 18-item clarify log, spec-coverage map. Committed `4d0e4374`.
+- [x] Step 6 (Self-verify): DONE — all 15 gate items walked; findings fixed inline (Task 6
+      handler-access idiom replaced with the proven monkeypatch-capture idiom from
+      `test_server.py:68–90`); `## Self-verify (gate — Plan)` block appended, every item
+      PASS/N/A with proof.
+- [x] Step 7 (Test scope): DONE — plan pins `pytest tests/` as the canonical green command
+      (testing.md §1); per-task tight loops narrowed only for the edit cycle.
+- [x] Step 8 (Finish): DONE — this ledger; hand-off ticked Plan `4d0e4374` + re-aimed at
+      Execute; backlog row synced; committed (pre-authorized).
