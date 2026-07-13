@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 17995685 · symbols 460 · documented 215 · undocumented 245 -->
+<!-- generated: ef750929 · symbols 460 · documented 215 · undocumented 245 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -53,7 +53,7 @@
 ## close
 `close(dialog_id, outcome) -> None` — Idempotent: first terminal verdict wins (outcome IS NULL guard). · `libs/llm/capture/repo.py:81`
 `close(outcome) -> None` — Enqueue the terminal close + shut the queue (idempotent per handle). · `libs/llm/capture/recorder.py:108`
-`close_for(surface, dialog_key, outcome) -> None` — Pop + close a registered handle; no-op when absent (over-callable, · `libs/llm/capture/recorder.py:181`
+`close_for(surface, dialog_key, outcome) -> None` — Pop + close a registered handle; no-op when absent (over-callable, · `libs/llm/capture/recorder.py:179`
 
 ## confirm
 `confirm_label() -> str` · `libs/templates/flows.py:56`
@@ -93,7 +93,7 @@
 `download(gs_uri, dest) -> None` · `libs/storage/gcs.py:73`
 
 ## drain
-`drain() -> None` — Await every pending write of every live handle, then stop the · `libs/llm/capture/recorder.py:190`
+`drain() -> None` — Await every pending write of every live handle, then stop the · `libs/llm/capture/recorder.py:188`
 `drain_pending_calendar_edits() -> None` · `libs/telegram/calendar.py:99`
 `drain_pending_classifications() -> None` — Test/shutdown helper (testing.md §21 drain discipline). · `libs/files/capture.py:72`
 `drain_pending_streams() -> None` · `libs/llm/engine/claude_runner.py:76`

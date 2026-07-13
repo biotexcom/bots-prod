@@ -173,9 +173,7 @@ class DialogRecorder:
         try:
             return await self.open(meta, register=register)
         except _SWALLOWED:
-            logger.exception(
-                "dialog_capture_open_failed", flow_run_id=meta.flow_run_id
-            )
+            logger.exception("dialog_capture_open_failed", flow_run_id=meta.flow_run_id)
             return None
 
     def close_for(

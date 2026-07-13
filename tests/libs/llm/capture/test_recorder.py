@@ -133,6 +133,37 @@ async def test_handle_reattach_continues_seq_after_restart(
     await recorder2.drain()
 
 
+async def test_close_is_idempotent_per_handle(test_pool: asyncpg.Pool) -> None:
+    recorder = DialogRecorder(BrainDialogsRepo(test_pool))
+    handle = await recorder.open(_meta())
+    handle.close(DialogOutcome.CONFIRMED)
+    handle.close(DialogOutcome.CANCELLED)  # second close: no-op, must NOT raise
+    assert handle.is_closed
+    await recorder.drain()
+    row = await test_pool.fetchrow(
+        "SELECT outcome FROM call_bot.brain_dialogs WHERE id = $1",
+        handle.dialog_id,
+    )
+    assert row is not None and row["outcome"] == "confirmed"  # first verdict wins
+
+
+async def test_merge_context_once_enqueues_at_most_one(
+    test_pool: asyncpg.Pool,
+) -> None:
+    recorder = DialogRecorder(BrainDialogsRepo(test_pool))
+    handle = await recorder.open(_meta())
+    handle.merge_context_once({"model": "opus"})
+    handle.merge_context_once({"model": "sonnet"})  # ignored — already merged
+    assert handle._queue.qsize() == 1  # only the first merge was enqueued
+    handle.close(DialogOutcome.CANCELLED)
+    await recorder.drain()
+    row = await test_pool.fetchrow(
+        "SELECT context FROM call_bot.brain_dialogs WHERE id = $1",
+        handle.dialog_id,
+    )
+    assert row is not None and row["context"]["model"] == "opus"  # first wins
+
+
 async def test_amend_miss_warns(test_pool: asyncpg.Pool) -> None:
     recorder = DialogRecorder(BrainDialogsRepo(test_pool))
     handle = await recorder.open(_meta())

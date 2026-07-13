@@ -40,6 +40,9 @@
 | `libs.flows.preconfirm` | `libs/flows/preconfirm.py` | PreconfirmTextInputFlow -- step-0 suggestion chooser + nested TextInputWithLLMFlow. | 2 | apps.potential, libs | libs |
 | `libs.flows.text_input_llm` | `libs/flows/text_input_llm.py` | TextInputWithLLMFlow — entry transition + FSM setup (Phase S12/S50). | 44 | apps.lab, apps.potential, libs | libs |
 | `libs.flows.text_step` | `libs/flows/text_step.py` | Generic single-step validated text-input engine (AD1 §3). | 2 | apps.ad_telegram, libs | libs |
+| `libs.llm.capture.model` | `libs/llm/capture/model.py` | Vocabularies + per-dialog metadata for the brain-dialog capture store | 10 | apps.lab, apps.potential, libs | libs |
+| `libs.llm.capture.recorder` | `libs/llm/capture/recorder.py` | DialogRecorder + DialogHandle — the ONE writer of brain_dialogs (ф2 §4.4). | 12 | apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.llm.capture.repo` | `libs/llm/capture/repo.py` | BrainDialogsRepo — asyncpg writes for call_bot.brain_dialogs (+turns). | 3 | libs | libs |
 | `libs.llm.engine.claude_pool` | `libs/llm/engine/claude_pool.py` | Per-pool Claude concurrency (design §2 / reuse §1.2). | 8 | apps.lab, apps.potential, libs | libs |
 | `libs.llm.engine.claude_process_manager` | `libs/llm/engine/claude_process_manager.py` | (no docstring) | 14 | apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.llm.engine.claude_runner` | `libs/llm/engine/claude_runner.py` | Shared Claude runner: placeholder + waiting animation + run-once, fire-and-forget. | 8 | apps.call_bot, apps.lab, apps.potential, apps.qa, libs | libs |
@@ -64,13 +67,14 @@
 | `libs.models.age` | `libs/models/age.py` | display_age — the ONE age helper for BOTH projects' renders (1c §4.7). | 6 | apps.call_bot, apps.potential, libs | libs |
 | `libs.models.contact` | `libs/models/contact.py` | Contact model — represents a row in call_bot.contacts. | 8 | apps.call_bot, apps.potential, libs | libs |
 | `libs.models.contact_phone` | `libs/models/contact_phone.py` | ContactPhone model — represents a row in call_bot.contact_phones. | 7 | apps.call_bot, apps.potential, libs | libs |
-| `libs.models.enums` | `libs/models/enums.py` | Shared enums across all bots. | 37 | apps.call_bot, apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.models.enums` | `libs/models/enums.py` | Shared enums across all bots. | 42 | apps.call_bot, apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.models.manager` | `libs/models/manager.py` | Manager model — represents a row in call_bot.managers. | 8 | apps.call_bot, apps.potential, apps.qa, libs | libs |
 | `libs.models.qa_surface` | `libs/models/qa_surface.py` | QaSurface — the assistant Home surface (text + optional keyboard). | 2 | apps.call_bot, apps.qa | libs |
 | `libs.models.report_file` | `libs/models/report_file.py` | A built report file, ready to send as a Telegram document. Generic across | 2 | apps.potential, libs | libs |
 | `libs.providers.ad_intake` | `libs/providers/ad_intake.py` | Dishka wiring for the shared ad-intake core (APP scope, stateless). | 1 | libs | libs |
 | `libs.providers.classifier` | `libs/providers/classifier.py` | DI for the capture auto-classifier (1d §D-4.11). | 1 | libs | libs |
 | `libs.providers.claude_pools` | `libs/providers/claude_pools.py` | DI for per-pool Claude concurrency + the shared document-reader | 1 | libs | libs |
+| `libs.providers.dialog_capture` | `libs/providers/dialog_capture.py` | DI for the brain-dialog capture recorder (conveyor-2 ф2 §4.10). | 1 | libs | libs |
 | `libs.providers.files` | `libs/providers/files.py` | DI for the conduit total-capture layer (1a design §2.4/§2.6). | 1 | libs | libs |
 | `libs.providers.infra` | `libs/providers/infra.py` | Infrastructure DI provider — APP scope shared resources. | 1 | libs | libs |
 | `libs.providers.llm_usage` | `libs/providers/llm_usage.py` | DI for the 100 %-coverage LLM accounting recorder (1a design §2.5/§2.6). | 1 | libs | libs |

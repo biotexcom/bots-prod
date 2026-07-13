@@ -1,7 +1,7 @@
 # FEATURES — generated, do not edit
 <!-- regenerate: uv run python -m tooling.dry.features.build_feature_index -->
-<!-- generated: f3524c54 -->
-features: 78 · specs without a description: 15 ⚠️
+<!-- generated: ef750929 -->
+features: 79 · specs without a description: 15 ⚠️
 
 ## ad_telegram
 
@@ -46,6 +46,7 @@ features: 78 · specs without a description: 15 ⚠️
 |---|---|---|
 | [Logging events registry (analytics keys)](libs/middleware/dispatcher/logging-events.md) | Event names are analytics keys — renaming breaks dashboards. This file is the | 2026-07-08 |
 | [RETIRED (1c §4.9)](libs/models/laboratory-role.md) | `ManagerRole.LABORATORY` and `Manager.lab_id` are GONE. A lab operator is no | 2026-07-04 |
+| [brain-dialog capture (conveyor-2 ф2)](libs/llm/capture.md) | Technical twin of the append-only store that records every brain conversation of every | 2026-07-13 |
 | [forum-topic lifecycle engine (MED0 D6)](libs/topics/topic-service.md) | System reference for the ONE generic forum-topic engine (lab now, doctor later, | 2026-07-04 |
 | [generic group-surface guard (MED0 D6)](libs/middleware/feature/group-guard.md) | System reference for the outer middleware that gates a forum-group surface (lab | 2026-06-30 |
 | [per-pool Claude concurrency (MED0 D1)](libs/llm/engine/pool.md) | System reference for the injected concurrency primitive that caps the Claude CLI | 2026-07-04 |
