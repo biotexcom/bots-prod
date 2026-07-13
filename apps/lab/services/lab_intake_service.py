@@ -37,6 +37,7 @@ from structlog.contextvars import bound_contextvars
 from apps.lab.config import LabConfig
 from apps.lab.features.board.card_ops import edit_card_caption
 from apps.lab.features.board.intake_render import file_reply
+from apps.lab.features.board.panels import BLOOD_SLOT_ID
 from apps.lab.features.board.render import force_uz, jump_url_for
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabEventType
@@ -163,7 +164,8 @@ class LabIntakeService:
         operator_id: int,
         file_kind: str | None = None,
         dialog_id: int | None = None,
-        # ф3: a validated «группа крови» value — the sink hook fires in T8.
+        # ф3 §4.5: a tool-layer-validated «группа крови» value (None when the
+        # operator was unsure) — fires the blood hook when it closes the blood slot.
         blood_type: str | None = None,
     ) -> dict[str, Any]:
         """The tool's write path (CODE authority): atomically read the snapshot
@@ -243,11 +245,50 @@ class LabIntakeService:
             filled=filled,
             total=len(new_snap.slots),
         )
+        # ф3 §4.5 blood-group hook (post-commit, best-effort): a confidently-read
+        # «группа крови» that closed the blood slot THIS call overwrites the card's
+        # group. Deterministic: the value was enum-validated in the tool layer.
+        blood_filled_now = any(
+            slot.panel_item == BLOOD_SLOT_ID
+            and slot.filled
+            and slot.file_id == inp.file_id
+            for slot in new_snap.slots
+        )
+        if verdict in _ACCEPT_VERDICTS and blood_type is not None and blood_filled_now:
+            await self._report_blood(send_id, blood_type, inp.file_id)
         return {
             "verdict": verdict.value,
             "filled": filled,
             "total": len(new_snap.slots),
         }
+
+    async def _report_blood(self, send_id: int, value: str, file_id: str) -> None:
+        """Sink call AFTER the record transaction committed: overwrite the card's
+        blood group + write the `blood_type_verified` audit event. Mirrors
+        `_report_collected` — an INFRA failure is logged + swallowed (the lab UI is
+        never broken); a BUG propagates."""
+        if self._sink is None:
+            return
+        try:
+            send = await self._repo.get(send_id)
+            if send is None or send.contact_id is None:
+                return  # pre-1c send — no linked girl to report to
+            await self._sink.blood_type_verified(
+                contact_id=send.contact_id, value=value, file_id=file_id
+            )
+            logger.info(
+                "lab_blood_type_verified",
+                send_id=send_id,
+                contact_id=send.contact_id,
+            )
+        except (
+            asyncpg.PostgresError,
+            asyncpg.InterfaceError,
+            ConnectionError,
+            TimeoutError,
+        ):
+            logger.exception("lab_blood_sink_failed", send_id=send_id)
+            return
 
     async def mark_collected(
         self, send_id: int, *, operator_id: int, dialog_id: int | None = None

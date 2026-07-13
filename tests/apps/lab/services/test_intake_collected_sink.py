@@ -19,6 +19,7 @@ from apps.lab.models.enums import LabProgram
 from apps.lab.models.snapshot import Parameter, build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.lab_intake_service import LabIntakeService
+from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.files.repo import FilesRepository
 from libs.llm.engine.claude_pool import LabOperatorPool
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
@@ -80,6 +81,128 @@ async def _make_service(
         sink=sink,
     )
     return svc, repo, send_id
+
+
+async def _make_record_service(
+    db_pool: asyncpg.Pool, *, contact_id: int | None, sink: AsyncMock
+) -> tuple[LabIntakeService, int]:
+    """A service over a send with a FRESH (empty) DONOR snapshot, ready for
+    `record()` to fill a slot this call."""
+    repo = LabRepository(db_pool)
+    send_id = await repo.create_send(
+        lab_id=1,
+        program=LabProgram.DONOR,
+        passport_file_id="p",
+        contact_id=contact_id,
+    )
+    await repo.set_snapshot(send_id, build_initial_snapshot(LabProgram.DONOR, "X"))
+    bot = AsyncMock(spec=Bot)
+    files = AsyncMock(spec=FilesRepository)
+    files.by_telegram_file_id.return_value = None
+    svc = LabIntakeService(
+        repo=repo,
+        operator=AsyncMock(spec=ClaudeProcessManager),
+        bot=bot,
+        redis=FakeRedis(server=FakeServer(), decode_responses=True),
+        container=AsyncMock(),
+        capture=AsyncMock(),
+        sender=GroupSender(bot, sleeper=_instant),
+        files=files,
+        operator_pool=LabOperatorPool("lab-op", asyncio.Semaphore(2)),
+        sink=sink,
+    )
+    return svc, send_id
+
+
+def _blood_input(
+    *, panel_item: str = "blood_group_rh", file_id: str = "bf"
+) -> SlottingInput:
+    return SlottingInput(
+        file_id=file_id,
+        name_match=True,
+        is_form=True,
+        in_panel=True,
+        form_date=None,
+        decisions=[SlotDecision(panel_item=panel_item, analysis_name="Qon guruhi")],
+        seen_description="qon guruhi",
+        is_ultrasound=None,
+    )
+
+
+async def test_blood_hook_fires_on_blood_slot_fill(
+    db_pool: asyncpg.Pool,
+    cleanup_lab: None,
+    cleanup_pg: None,
+) -> None:
+    contact = await create_test_contact_pg(db_pool, name="Blood Girl")
+    sink = AsyncMock()
+    svc, send_id = await _make_record_service(db_pool, contact_id=contact.id, sink=sink)
+
+    out = await svc.record(
+        send_id=send_id, inp=_blood_input(), operator_id=9, blood_type="III+"
+    )
+
+    assert out["verdict"] == "accepted"
+    sink.blood_type_verified.assert_awaited_once_with(
+        contact_id=contact.id, value="III+", file_id="bf"
+    )
+
+
+async def test_blood_hook_silent_when_no_blood_type(
+    db_pool: asyncpg.Pool,
+    cleanup_lab: None,
+    cleanup_pg: None,
+) -> None:
+    contact = await create_test_contact_pg(db_pool, name="No Blood Girl")
+    sink = AsyncMock()
+    svc, send_id = await _make_record_service(db_pool, contact_id=contact.id, sink=sink)
+
+    await svc.record(send_id=send_id, inp=_blood_input(), operator_id=9)
+
+    sink.blood_type_verified.assert_not_awaited()
+
+
+async def test_blood_hook_silent_when_other_slot(
+    db_pool: asyncpg.Pool,
+    cleanup_lab: None,
+    cleanup_pg: None,
+) -> None:
+    # A non-blood slot filled this call with blood_type set → the hook is keyed on
+    # the BLOOD slot being filled, so the sink is NOT called.
+    contact = await create_test_contact_pg(db_pool, name="Other Slot Girl")
+    sink = AsyncMock()
+    svc, send_id = await _make_record_service(db_pool, contact_id=contact.id, sink=sink)
+
+    await svc.record(
+        send_id=send_id,
+        inp=_blood_input(panel_item="amh"),
+        operator_id=9,
+        blood_type="III+",
+    )
+
+    sink.blood_type_verified.assert_not_awaited()
+
+
+async def test_blood_hook_swallows_infra_error(
+    db_pool: asyncpg.Pool,
+    cleanup_lab: None,
+    cleanup_pg: None,
+) -> None:
+    contact = await create_test_contact_pg(db_pool, name="Blood Infra Girl")
+    sink = AsyncMock()
+    sink.blood_type_verified.side_effect = asyncpg.PostgresError("potential db down")
+    svc, send_id = await _make_record_service(db_pool, contact_id=contact.id, sink=sink)
+
+    with structlog.testing.capture_logs() as logs:
+        out = await svc.record(
+            send_id=send_id, inp=_blood_input(), operator_id=9, blood_type="III+"
+        )
+
+    assert out["verdict"] == "accepted"  # best-effort — the lab UI is never broken
+    assert any(
+        e["event"] == "lab_blood_sink_failed" and e["log_level"] == "error"
+        for e in logs
+    )
 
 
 async def test_mark_collected_passes_deviations(
