@@ -96,15 +96,16 @@ Conceptual items agreed with the owner on 2026-07-09. Status: ✅ agreed → §4
 Numbers stay stable — they are how the owner and the doc refer to items.
 **DESIGN CLOSED 2026-07-12** — all 24 items ✅ (№24 folded 2026-07-11 with per-item owner
 approval; №21 last → §4.23). Grill = §5 · self-review = §6 · §1/§2 finalized. Implementation
-= the §4.23-A NINE-phase map (owner-approved 2026-07-12); the backlog holds all nine rows;
-the CURRENT phase is **ф1а `conveyor-2-brain-pack`** (NEXT: Plan; hand-off
-`docs/development/handoff/conveyor-2-brain-pack.md`) — inserted by the owner 2026-07-13 as the ф1
-residue; ф2 `conveyor-2-capture` stays seeded and starts after it. ф1 `conveyor-2-brain-sweep`
-CLOSED at its Post-work 2026-07-13 (plan + hand-off deleted, `git log` is the archive) — each
-Post-work seeds/repoints the next from the map. This file survives until the LAST phase's
+= the §4.23-A NINE-phase map (owner-approved 2026-07-12); the backlog holds the remaining rows;
+the CURRENT phase is **ф2 `conveyor-2-capture`** (hand-off
+`docs/development/handoff/conveyor-2-capture.md`). ф1 `conveyor-2-brain-sweep` CLOSED at its
+Post-work 2026-07-13, and ф1а `conveyor-2-brain-pack` (the ф1 residue, inserted by the owner
+2026-07-13) CLOSED at its Post-work the same day — both plans + hand-offs deleted, `git log` is
+the archive (ф1а = `7ccca6e0`..`fcbcde3b`; its §4.23-H items 1·2·4·7·8 are dispositioned below).
+Each Post-work seeds/repoints the next from the map. This file survives until the LAST phase's
 Post-work.
 **A fresh session continues via the CYCLE, not via this file:** open
-`docs/development/handoff/conveyor-2-brain-pack.md`, follow its `NEXT:` (per
+`docs/development/handoff/conveyor-2-capture.md`, follow its `NEXT:` (per
 `.claude/rules/process.md`). This design is the SPEC those phases read — not a to-do list;
 nothing in §4.x is executed from here directly.
 Pending owner from §4.17 research: the digest board idea + response-deadline forms (neither adopted nor
@@ -2250,8 +2251,28 @@ item 6 = right before ф5 (pure Python, no belt).*
 > fired` INFO with original/latinized. Live proof: probe 1 re-run ×6 on the restarted bot → **6/6
 > PASS**, and the guard genuinely caught one leak mid-run (log 12:10:17 — the model wrote «bланки»,
 > the trail stored «blanki»). Pinned by 7 unit tests + a service-level trail pin; suite 6272. Scope =
-> `seen_description` (the proven leak site); extending the same function to the messaging relay is a
-> 15-minute follow-up when wanted. Prompts came out lighter: lab-operator −4.6%, normalizer −10.0%.
+> `seen_description` (the proven leak site). Prompts came out lighter: lab-operator −4.6%,
+> normalizer −10.0%.
+>
+> **ф1а CLOSED 2026-07-13 (Post-work) — the guard grew where it had to.** Fixes `08adecdf` ·
+> `f3524c54` · `fcbcde3b`; suite 6281; six-reviewer fan-out + `/lint` `/test-quality` `/audit` and
+> the dry gate all green. Three things the gate changed, each worth carrying into ф2+:
+> — **the guard did not keep its own absolute promise.** It scanned U+0400–04FF only: of Unicode's
+>   507 Cyrillic codepoints it caught 256 and LEAKED 251 (Supplement, Extended-A/B/C/D + 4 strays).
+>   The shipped tests could not see it because their oracle WAS `contains_cyrillic` — a check built
+>   from the subject's own notion of «Cyrillic» can only ever confirm its blind spot. A property test
+>   with an INDEPENDENT oracle (`unicodedata`) went red on «Ԁ» at once. Now 507/507.
+> — **the lossy path is now loud.** An unmapped codepoint is DELETED (mangling a word) yet logged
+>   exactly like a clean fix → new `uzbek_latin_guard_dropped_char` WARNING.
+> — **the second seam is closed (owner go in chat).** The module moved to `libs/core/uzbek_latin.py`
+>   (`libs/` → `apps/` is a forbidden import, so a shared home is the ONLY way to have one guard) and
+>   `libs/flows/brain_dialog.py` now guards the dialog's `body` + `[[TOAST:]]` whenever the turn's
+>   resolved OUTPUT-LANGUAGE is `uz` — the lab reads that text. `[[FACTS:]]` is deliberately NOT
+>   guarded (machine JSON, DB-cross-checked, carries the girl's Russian name), and a `ru` turn is
+>   never touched; both pinned by tests. Seam API = `guard_uzbek_latin(text, **log_fields)`, dry card
+>   `libs.core.uzbek_latin`. **Still prose-only: the QA assistant** (no `brain_dialog` seam) — named
+>   honestly in `surfaces.md` instead of the old «a manager working in Uzbek never gets a Cyrillic
+>   character», which was false everywhere except the one guarded field.
 1. **The normalizer brain tells the producer surface it has no tools.** `CLAUDE.md` §Knowledge
    boundaries: «do not reach for tools — you have none here». Proven on the assembled prompt: the
    SAME 46k-char system prompt carries `8-producer.md`'s orders to call `read_file` /

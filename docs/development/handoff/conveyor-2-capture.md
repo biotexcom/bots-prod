@@ -46,10 +46,19 @@ hand-off's Design tick.
 
 ## READ-FIRST
 1. Design **§4.20** (the spec of record) + the §4.23-A map row ф2 (goal, deps, budget).
-2. **§4.23-H — «ф1 Post-work — what the quality gate found»** (2026-07-13): its items are
-   handled by ф1а `conveyor-2-brain-pack`, which runs BEFORE this phase — by the time ф2 starts,
-   the brains should already tell the truth about their tools. If ф1а has NOT closed yet, stop
-   and run it first (stages never run in parallel).
+2. **§4.23-H is CLOSED — ф1а `conveyor-2-brain-pack` shipped and was Post-worked 2026-07-13**
+   (`7ccca6e0`..`fcbcde3b`; plan + hand-off deleted, `git log` is the archive). You inherit:
+   the brains now tell the truth about their tools (item 1), the ❓/⚠️/💬 markers and the list
+   threshold each have ONE home (items 4·7), the QA assistant carries `uzbek-latin.md` (item 2),
+   and the Uzbek Latin-script guarantee is CODE, not prose — `libs/core/uzbek_latin.py::
+   guard_uzbek_latin` at TWO seams (`LabIntakeService.record()` and `libs/flows/brain_dialog.py`,
+   body + `[[TOAST:]]`, when the turn's OUTPUT-LANGUAGE is `uz`; item 8). **What this means for
+   ф2:** `brain_dialog` now rewrites the Uzbek `body`/`toast` BEFORE they are sent — so when you
+   capture a turn, decide (and write into the design) whether the stored `payload` keeps what the
+   model WROTE or what the person SAW. They are not the same string ≈1/3 of Uzbek runs, and
+   `uzbek_latin_guard_fired` (INFO, with `original`+`latinized`) is where the difference lives
+   today. The dry card `libs.core.uzbek_latin` records the two seams and what must NEVER be
+   guarded (`[[FACTS:]]` — machine JSON, DB-cross-checked, carries the girl's Russian name).
 3. `libs/llm/engine/claude_process_manager.py` — `_read_brain` (prompt assembly) and the `send`
    path; `libs/llm/engine/normalizer_surface.py` (the `SurfaceConfig` registry: every surface is
    one row, and that is where a capture hook sees them all).
@@ -58,9 +67,22 @@ hand-off's Design tick.
 5. `tests/libs/llm/engine/test_brain_corpus_integrity.py` — the ф1 Post-work locks. If you add a
    surface or a common fragment, these are the tests that will speak to you.
 
-## GOTCHAS (carried from ф1 — they cost real time)
+## GOTCHAS (carried from ф1 + ф1а — they cost real time)
+- **A finished reviewer WORKTREE reds the suite.** `dev-post-work` §6 dispatches mutating reviewers
+  into `.claude/worktrees/`, and every repo-wide source-grep drift-lock (`Path(".").rglob("*.py")`)
+  then walks those COPIES of the repo: ф1а's step-7 verify went «3 failed» with nothing wrong in the
+  diff (`test_lab_registry_extinct`, 2× `test_drift_locks_s14`). Remove each worktree the moment its
+  agent returns — `git worktree remove --force <path>` + `git worktree prune` — BEFORE re-running
+  the suite, then delete the merged `worktree-agent-*` branches.
+- **`git add` + `git commit` must be SEPARATE Bash calls** — the `require-selfverify.sh` hook blocks
+  a combined stage+commit ("hides plan/design docs from this gate").
 - **The dev bot must be RESTARTED to load a brain edit** (brains are read at APP-scope manager
   construction). A bot found running at session start may be days old.
+- **A brain edit is not a guarantee.** ф1а measured it: the model slips a Cyrillic character into
+  its Uzbek line ≈1 run in 3 even when the rule names the exact failing case verbatim. If ф2 needs a
+  property to HOLD (not merely to be asked for), it belongs in code at a seam — and its test oracle
+  must come from somewhere other than the code under test (`unicodedata`, a table, a second
+  implementation), or it will only confirm its own blind spot.
 - **Video can only be ingested on the LOCAL Bot API stand** (`LabIntakeService._download` treats a
   video as an absolute on-disk path written by that server — which is what PROD runs). On the cloud
   stand every video intake dies on `FileNotFoundError` and retries 5×. Not a bug.
@@ -76,9 +98,14 @@ hand-off's Design tick.
 
 ## NOT DONE / residual (mandatory)
 - Nothing of ф2 is started — this is a SEED. No stage is ticked.
-- The §4.23-H items are DISPOSED (owner 2026-07-13): items 1/2/4/7 → **ф1а
-  `conveyor-2-brain-pack`** (runs BEFORE this phase); item 3 DONE (Г-variant-A); item 5 →
-  Конвейер-3; item 6 → right before ф5. None of them is ф2's job.
+- The §4.23-H items are CLOSED, not merely disposed: items 1/2/4/7/8 SHIPPED in **ф1а
+  `conveyor-2-brain-pack`** (Post-worked 2026-07-13, `7ccca6e0`..`fcbcde3b`); item 3 DONE
+  (Г-variant-A); item 5 → Конвейер-3; item 6 (the `CommonRule` StrEnum / folding QA into the
+  surface registry) → still right before ф5. None of them is ф2's job.
+- **Still prose-only, by design, after ф1а:** the QA assistant's Uzbek (it has no `brain_dialog`
+  seam to guard at) — the brain rule instructs, code does not enforce, and the measured slip is
+  ≈1/3 of runs. Named honestly in `docs/system/libs/llm/engine/surfaces.md`. Not a ф2 mandate;
+  if the owner wants it closed, it needs a seam of its own.
 - Probe 7 (a named weekday resolves to the wrong date) stays RED — by decision it is fixed in **ф6**
   as code-composed calendar dates (design §4.22-1a); ф1's probe 7 is its regression test.
 - `click` 8.3.1 carries CVE-2026-7246 (command injection in `click.edit()`, fixed in 8.3.3). It is
@@ -93,42 +120,26 @@ hand-off's Design tick.
   is OWNED by **ф1а `conveyor-2-brain-pack`** (seeded 2026-07-13, runs BEFORE this phase — its
   hand-off carries the belt mechanics; do not duplicate the run here).
 
-## ⚠️ Owner — proposals (from ф1's Post-work; each: what · re-run · harden)
-- **The brain says it has no tools, and it does.** `ai/surfaces/potential-normalizer/CLAUDE.md`
-  §Knowledge boundaries · re-run: assemble the prompt (`_read_brain` on the normalizer brain +
-  its 5 common fragments) and grep it for both «you have none here» and «Call `search_identity`» —
-  both are in the same 46k-char string · harden: state the truth («you have no filesystem and no
-  browsing; the tools you may call are the ones your surface's rules name») and re-run the belt.
-  Same file: the declared output set («exactly one of three things») omits the CONFIRM that the
-  producer flow requires.
-- **QA-assistant writes Uzbek with no script rule.** `apps/qa/providers/qa_provider.py` builds its
-  manager directly, bypassing `SurfaceConfig` → `common=()` · re-run:
-  `grep -rniE "latin|cyrillic" ai/surfaces/qa-assistant/CLAUDE.md` → nothing · harden: route QA
-  through a `build_qa_config` (which also makes the `normalizer_surface.py` docstring true) or pass
-  `uzbek-latin.md` into its ctor. It changes QA's prompt, hence its token draw — owner's call.
-- **A 13th duplicate family the §4.23-B map missed:** ❓/⚠️/💬 are fully defined in BOTH
-  `conductor.md` step 3 and `dialog-output.md` §The question markers · re-run: read the two
-  sections side by side · harden: one home (the markers file), the other keeps the METHOD only.
-- **`4-actions.md` routes three ACTIONs to `treatment.md` §1/§2/§3** — no such file, no such
-  sections · re-run: `grep -n "treatment.md" ai/surfaces/potential-normalizer/.claude/rules/*.md` ·
-  harden: cite the section TITLE, per the sweep's own house style.
-- **Brain-filename drift-lock — APPLIED, variant A (owner «делай вариант А» 2026-07-13):** all 39
-  citation sites in 12 brain files now cite «Titles»; two corpus locks in
-  `tests/libs/llm/engine/test_brain_corpus_integrity.py` (no `*.md` name anywhere in the corpus +
-  every cited «Title» resolves to a real heading — both mutation-proven; the title lock's first
-  live catch was the rewrite's own «Fact-sheet accordion» vs «The fact-sheet accordion» typo). The
-  old one-name pin removed from `test_normalizer_brain_assembles_from_ai_tree`. §4.23-H item 3
-  subsumed (the three treatment routes now point at §Activate / §Manage). Prompt weight
-  +0.39..0.45%. **⚠️ BELT DEBT: behaviour deliberately NOT re-verified today — the 12-probe belt
-  runs ONCE over the whole brain pack (this rewrite + the remaining §4.23-H items) when the owner
-  launches it. Until then the citation rewrite is mechanically guarded only.**
-- **List-threshold contradiction in the normalizer brain** (§4.23-H item 7, added 2026-07-13):
-  `CLAUDE.md` §Style «3+ items» vs `1-formatting.md` §2 «2+» · re-run: read the two lines side by
-  side · harden: one threshold, one home — rides the §4.23-H belt run.
-- **`purchase-control.md` reaches no model** (0 include sites, deliberate until Конвейер-3) while
-  `7-treatment.md` §Money points AT it in a prompt that ships today · re-run:
-  `grep -rn "purchase-control" apps/ libs/ --include="*.py"` → nothing · harden: wire it when the
-  treatment money flow goes live, or drop the pointer until then.
+## ⚠️ Owner — proposals (open after ф1а's Post-work; each: what · re-run · harden)
+Every ф1 proposal in this block is now SHIPPED (ф1а, `7ccca6e0`..`fcbcde3b`) — the list below is
+what is genuinely still open.
+- **QA's Uzbek is the last prose-only surface.** `apps/qa/providers/qa_provider.py` carries
+  `uzbek-latin.md`, but no code guard: the assistant has no `brain_dialog` seam, so nothing
+  rewrites what it sends · re-run: ask the live assistant an Uzbek question and grep the reply for
+  Cyrillic (ф1а's manual check came back clean once — n=1, and the measured slip is ≈1/3) · harden:
+  give the QA answer path the same `guard_uzbek_latin` seam, or accept prose and say so (it is
+  said, in `surfaces.md`). Owner's call — it is new work, not owed by any phase.
+- **`click` 8.3.1 — CVE-2026-7246** (command injection in `click.edit()`, fixed in 8.3.3) ·
+  re-run: `uv run pip-audit` · reachability VERIFIED unreachable at ф1а's Post-work: transitive via
+  uvicorn/mcp/deepeval, our tree never imports click, `click.edit()` is never called · harden:
+  `uv lock --upgrade-package click` — a one-line lockfile bump, but it touches every deploy, so it
+  rides its own verification. Carried since ф1; third phase in a row. Owner's call.
+- **process-observations: 2 new rows from ф1а's Post-work** (`⏳`, awaiting `/process-retro`):
+  (a) `dev-post-work`'s own reviewer WORKTREES red the step-7 verify — they are created at §6 but
+  swept only at §9, and every repo-wide `rglob` drift-lock walks the leftover copies (3 phantom
+  failures this session, ~10 min to diagnose); (b) a guard's test oracle must never be the guard's
+  own detector — item 8's oracle WAS `contains_cyrillic`, so it confirmed its own blind spot and
+  251 of 507 Cyrillic codepoints leaked through green tests.
 
 ## NEXT
 Design — invoke `dev-design` → `docs/development/plans/2026-07-13-conveyor-2-capture-design.md`
