@@ -159,8 +159,8 @@ DIFFERENT girl (authority = `lab_events`, NEVER `files.contact_id` — fork 2). 
 `lab_duplicate_foreign_detected` INFO; a missing prerequisite (pre-1c send with
 `contact_id=None`, or no files row = capture-bug signal) → `lab_duplicate_guard_
 skipped` WARNING and intake proceeds (never blocked, no error-topic page — F4).
-Next the **Uzbek Latin-script guard** (ф1а §4.23-H item 8, `apps/lab/services/
-uzbek_latin.py::latinize_uzbek`): the operator brain slips a Cyrillic character
+Next the **Uzbek Latin-script guard** (ф1а §4.23-H item 8, `libs/core/
+uzbek_latin.py::guard_uzbek_latin`): the operator brain slips a Cyrillic character
 into its Uzbek `seen_description` ≈1/3 of runs (measured live; prompt wording
 cannot stop it), so `record()` deterministically transliterates the line before
 the write — `dataclasses.replace(inp, seen_description=…)` + `uzbek_latin_guard_
@@ -169,10 +169,11 @@ Cyrillic codepoints — a mapped letter transliterates, an unmapped one is DROPP
 (the guard's one lossy path, so it also emits `uzbek_latin_guard_dropped_char` at
 WARNING; no Uzbek or Russian letter is unmapped). It runs on EVERY verdict — a
 rejected file keeps a trail row too — so zero Cyrillic is ever stored in the
-trail or rendered on the board/reply. **Scope: `seen_description` only.** The lab
-Q&A dialog's free text (`apps/lab/features/dialog/`, `output_language="uz"`) is
-NOT code-guarded — there the Latin-script rule is prose only, and the brain slips
-≈1/3 of runs. Pinned by `tests/apps/lab/services/test_uzbek_latin.py` (unit +
+trail or rendered on the board/reply. The lab Q&A dialog's free text
+(`apps/lab/features/dialog/`, `output_language="uz"`) passes the SAME guard at
+its own seam (`libs/flows/brain_dialog.py` — body + `[[TOAST:]]`; see
+`docs/system/libs/llm/engine/surfaces.md`), so both places a person reads the
+operator's Uzbek are code-backed. Pinned by `tests/libs/core/test_uzbek_latin.py` (unit +
 property, oracle = `unicodedata`, independent of the guard's own range table) and
 four `record()`-seam tests in `test_lab_intake_service.py` (accept · reject ·
 event fields · silence on clean input).

@@ -123,6 +123,28 @@ the header row intact.)
 - **Example** (from `open_topic`):
   `await self.post_topic_anchor(send, cfg, thread_id, snapshot, manager, restored=prior)`
 
+### libs.core.uzbek_latin
+`libs/core/uzbek_latin.py`
+**Card scope:** paths `libs/core/uzbek_latin.py` · verified `f3524c54`
+- **Use when:** Uzbek text written by a BRAIN is about to be stored or shown to a
+  person — call `guard_uzbek_latin(text, **log_fields)` at that seam. It returns
+  Latin-only text, is silent on clean input, logs `uzbek_latin_guard_fired` (INFO)
+  on a real correction and `uzbek_latin_guard_dropped_char` (WARNING) first if it
+  had to DELETE an unmapped codepoint. Measured: the brain leaks Cyrillic into its
+  Uzbek line ≈1/3 of runs and no prompt wording stops it, so a NEW Uzbek surface
+  must guard at its seam — the brain rule alone is not a guarantee.
+- **Extension points:** `latinize_uzbek` (pure, no logging) for a non-seam caller;
+  `contains_cyrillic` / `unmapped_cyrillic` for a check without a rewrite. The
+  `_CYRILLIC_RANGES` table covers all 507 Cyrillic codepoints (property-tested
+  against a `unicodedata` oracle — never re-derive it from a single block).
+- **NOT for / do not merge with:** machine payloads and Russian text. `[[FACTS:]]`
+  JSON is DB-cross-checked and carries the girl's own Russian name; medical
+  `Parameter` values are verbatim off a Russian form; a `ru` turn is legitimately
+  Cyrillic. Guard the human-visible Uzbek halves ONLY — the caller decides by the
+  turn's resolved OUTPUT-LANGUAGE, never by sniffing the text.
+- **Example** (from `brain_dialog._guard_uz_output`):
+  `guard_uzbek_latin(body, field="body", **log_extra)`
+
 ### libs.telegram.group_sender
 `libs/telegram/group_sender.py`
 **Card scope:** paths `libs/telegram/group_sender.py` · verified `be9f6869`

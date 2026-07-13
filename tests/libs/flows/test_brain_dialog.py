@@ -5,6 +5,7 @@ seatbelt with the success-despite-transport-error branch, libs-only imports."""
 from __future__ import annotations
 
 import ast
+import dataclasses
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -120,6 +121,49 @@ async def test_confirm_reply_gets_three_buttons(
     assert any("Исправить" in t for t in labels)
     assert any("Отмена" in t for t in labels)
     assert await engine_deps.state.get_state() == BrainDialogSG.in_dialog.state
+
+
+async def test_uz_turn_is_latinized_but_facts_stay_verbatim(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # ф1а Post-work: the brain slips Cyrillic into its Uzbek line ≈1/3 of runs,
+    # so what the lab READS is guaranteed by code, not by the prompt. `facts` is
+    # machine JSON cross-checked against the DB and carries the girl's own
+    # Russian name — it must survive byte-for-byte.
+    deps = dataclasses.replace(engine_deps, output_language="uz")
+    await deps.state.set_state(BrainDialogSG.in_dialog)
+    reply = (
+        "UQT (ОАК) bланki tayyor\n"
+        '[[FACTS: {"name": "Мария"}]]\n'
+        "[[TOAST: 🧪 Лабораторияga yubordim]]\n"
+        "[[CONFIRM]]"
+    )
+    with patch(
+        "libs.flows.brain_dialog.run_once", AsyncMock(return_value=(reply, None))
+    ):
+        await feed_input(deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+
+    assert last_send_kwargs(deps.bot)["text"] == "UQT (OAK) blanki tayyor"
+    data = await deps.state.get_data()
+    assert data["confirm_toast"] == "🧪 Laboratoriyaga yubordim"
+    assert data["confirm_facts"] == '{"name": "Мария"}'  # untouched, verbatim
+
+
+async def test_ru_turn_keeps_its_cyrillic(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # The guard fires on the OUTPUT-LANGUAGE the model was given, so a Russian
+    # reply is never transliterated — latinizing it would destroy the answer.
+    deps = dataclasses.replace(engine_deps, output_language="ru")
+    await deps.state.set_state(BrainDialogSG.in_dialog)
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("Анализы готовы", None)),
+    ):
+        await feed_input(deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    assert last_send_kwargs(deps.bot)["text"] == "Анализы готовы"
 
 
 async def test_plain_reply_gets_cancel_only(

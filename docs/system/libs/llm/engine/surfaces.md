@@ -60,14 +60,18 @@ duplicate; `surface_config(s)` raises `KeyError` for an unregistered surface.
   attaches `passport-authenticity.md` + `refusal-tone.md` (the treatment surface
   reads no passports). `uzbek-latin.md` is the Conveyor-2 ф1 §4.23-B1 home of the
   Latin-script rule — every surface that writes Uzbek includes it, as a PROMPT
-  instruction. It is not a guarantee: ф1а measured the brain slipping a Cyrillic
-  character into its Uzbek line ≈1/3 of runs even after the rule names the exact
-  failing case verbatim. Exactly ONE seam is backed by code — the lab operator's
-  `seen_description` (`apps/lab/services/uzbek_latin.py`, wired into
-  `LabIntakeService.record()`). On every other Uzbek surface (both normalizers,
-  QA, the lab dialog's free text) the rule is prose only, so a Cyrillic character
-  can still reach the reader. Extending the guard to a second seam = move the
-  module to `libs/` first (a `libs/` → `apps/` import is forbidden).
+  instruction. The prompt is not the guarantee: ф1а measured the brain slipping a
+  Cyrillic character into its Uzbek line ≈1/3 of runs even after the rule names
+  the exact failing case verbatim. The guarantee is CODE, at the two seams where
+  Uzbek text is stored or shown to a person — `libs/core/uzbek_latin.py::
+  guard_uzbek_latin`, wired into (a) `LabIntakeService.record()` for the
+  operator's stored `seen_description`, and (b) `libs/flows/brain_dialog.py`
+  for the dialog's `body` + `[[TOAST:]]` whenever the turn's resolved
+  OUTPUT-LANGUAGE is `uz`. `[[FACTS:]]` is deliberately NOT guarded — it is
+  machine JSON cross-checked against the DB and carries the girl's own Russian
+  name. What is still prose-only: the QA assistant (no dialog engine — it answers
+  through its own surface) and any normalizer text that reaches a manager outside
+  `brain_dialog`.
   `read_file`'s registered surface set includes
   `MANAGER_ANALYSES` (passport reads — C1 pin in `test_read_file_tool.py`), and
   the four producer tools (`apps/potential/mcp_producer_tools.py`) are gated to

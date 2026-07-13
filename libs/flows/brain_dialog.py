@@ -32,6 +32,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from libs.core.i18n import current_lang
+from libs.core.uzbek_latin import guard_uzbek_latin
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.llm.engine.claude_runner import fire_and_forget_stream, run_once
@@ -307,6 +308,7 @@ async def feed_input(
         _turn_task(
             deps,
             prompt=full_prompt,
+            lang=lang,
             tool_context=tool_context,
             log_extra=log_extra,
         ),
@@ -319,6 +321,7 @@ async def _turn_task(
     deps: BrainTurnDeps,
     *,
     prompt: str,
+    lang: str,
     tool_context: ToolContext,
     log_extra: dict[str, Any],
 ) -> None:
@@ -327,7 +330,11 @@ async def _turn_task(
     # buttons) in dead silence. Log once, reopen input, show the generic banner.
     try:
         await _turn_task_body(
-            deps, prompt=prompt, tool_context=tool_context, log_extra=log_extra
+            deps,
+            prompt=prompt,
+            lang=lang,
+            tool_context=tool_context,
+            log_extra=log_extra,
         )
     except Exception:
         logger.exception("brain_dialog_turn_failed", **log_extra)
@@ -337,10 +344,35 @@ async def _turn_task(
             await _send_banner(deps, FlowPrompts.brain_could_not_process(), None)
 
 
+def _guard_uz_output(
+    body: str,
+    toast: str | None,
+    *,
+    lang: str,
+    log_extra: dict[str, Any],
+) -> tuple[str, str | None]:
+    """Latinize what a person READS, when the turn speaks Uzbek.
+
+    ф1а Post-work: the brain slips a Cyrillic character into its Uzbek line
+    ≈1/3 of runs and no prompt wording stops it (the lab stops trusting a
+    message that looks like a machine glitch), so the guarantee is code's.
+    Only the human-visible halves — `[[FACTS:]]` is machine JSON cross-checked
+    against the DB and carries the girl's own Russian name, so latinizing it
+    would corrupt the check.
+    """
+    if lang != "uz":
+        return body, toast
+    return (
+        guard_uzbek_latin(body, field="body", **log_extra),
+        None if toast is None else guard_uzbek_latin(toast, field="toast", **log_extra),
+    )
+
+
 async def _turn_task_body(
     deps: BrainTurnDeps,
     *,
     prompt: str,
+    lang: str,
     tool_context: ToolContext,
     log_extra: dict[str, Any],
 ) -> None:
@@ -392,6 +424,7 @@ async def _turn_task_body(
     body, is_confirm = split_confirm_sentinel(final_text)
     body, toast = split_toast_line(body)
     body, facts = split_facts_line(body)
+    body, toast = _guard_uz_output(body, toast, lang=lang, log_extra=log_extra)
     if is_confirm:
         # Stash the brain-composed ✅ toast + the [[FACTS:]] cross-check anchor
         # (None overwrites stale values from an earlier confirm on the same

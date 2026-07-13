@@ -1,17 +1,27 @@
 """Deterministic Uzbek Latin-script guard (design §4.23-H item 8).
 
-The lab-operator brain writes its Uzbek line with a Cyrillic slip ≈1 run in 3
-(measured live on the ф1а belt — on the ф1-after baseline exactly as on the
-rewritten brains), and prompt wording that names the failing case verbatim
-does not stop it. The brain shapes what the model TRIES; the guarantee lives
-here: a pure character-level transliteration at the one seam every stored
-operator line passes through. NO I/O, no model — same authority split as
-`slotting.py`.
+A brain writes its Uzbek line with a Cyrillic slip ≈1 run in 3 (measured live
+on the ф1а belt — on the ф1-after baseline exactly as on the rewritten brains),
+and prompt wording that names the failing case verbatim does not stop it. The
+brain shapes what the model TRIES; the guarantee lives here: a pure
+character-level transliteration at the seams where Uzbek text is stored or
+shown to a person. NO I/O, no model — same authority split as `slotting.py`.
+
+In `libs/` because two projects hold such a seam (`apps/lab` stores the
+operator's `seen_description`; `libs/flows/brain_dialog` sends the dialog's
+Uzbek body/toast to the lab's screen) — a `libs/` → `apps/` import is
+forbidden, so the shared home is the only way to have one guard.
+`guard_uzbek_latin` is the seam callers use: it transliterates AND says so.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import Any
+
+import structlog
+
+logger = structlog.get_logger(__name__)
 
 # Uzbek Cyrillic → Uzbek Latin (1995 standard), lowercase; uppercase is derived.
 # Russian-only letters (ы, щ, ц…) are included because the leaks copy printed
@@ -126,3 +136,30 @@ def latinize_uzbek(text: str) -> str:
             latin = _upper(latin, nxt)
         out.append(latin)
     return "".join(out)
+
+
+def guard_uzbek_latin(text: str, **log_fields: Any) -> str:
+    """Latinize an Uzbek line on its way to storage or to a person, and SAY so.
+
+    The seam every caller wants: silent on clean input (so the event's rate is
+    the brain's leak rate, not a call counter), one INFO when it corrects a
+    real leak, and one WARNING first when it had to DELETE an unmapped codepoint
+    — the guard's only lossy path, which mangles a word and must never look like
+    a clean transliteration in the log.
+
+    Callers pass their own correlation fields (`send_id`/`file_id`, or the
+    dialog's `field`) as `log_fields`.
+    """
+    if not contains_cyrillic(text):
+        return text
+    clean = latinize_uzbek(text)
+    if dropped := unmapped_cyrillic(text):
+        logger.warning(
+            "uzbek_latin_guard_dropped_char",
+            dropped=dropped,
+            original=text,
+            latinized=clean,
+            **log_fields,
+        )
+    logger.info("uzbek_latin_guard_fired", original=text, latinized=clean, **log_fields)
+    return clean

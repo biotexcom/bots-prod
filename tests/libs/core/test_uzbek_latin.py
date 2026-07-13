@@ -12,7 +12,7 @@ import unicodedata
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from apps.lab.services.uzbek_latin import contains_cyrillic, latinize_uzbek
+from libs.core.uzbek_latin import contains_cyrillic, latinize_uzbek
 
 # Both the generator and the oracle come from `unicodedata`, never from the
 # module's own range table: an oracle built from the implementation's own
