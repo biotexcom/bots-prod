@@ -2256,6 +2256,11 @@ dead-letter lock (`tests/libs/llm/engine/test_brain_corpus_integrity.py`).
    list is 4 hand-copied tuples of raw `str` paths; a `CommonRule` StrEnum + a builder that owns
    the mandatory fragment would make the 5th surface (`DOCTOR_OPERATOR`, ф5) free. The
    dead-letter/equality locks now make the current shape SAFE, so this is ergonomics, not risk.
+7. **List-threshold contradiction inside the normalizer brain** (2026-07-13, found by 2 of 6
+   zero-context reviewers in the gate-wording micro-test): `CLAUDE.md` §Style «Numbered lists only
+   for 3+ independent items» vs `1-formatting.md` §2 «2+ independent actions … → a numbered list».
+   One threshold, one home (`1-formatting.md` §2 is the fuller rule); `CLAUDE.md` §Style drops its
+   number. Same belt run as the rest of this pack.
 
 ## 5. Grill results
 

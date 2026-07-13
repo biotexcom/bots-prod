@@ -11,9 +11,9 @@ EXCEPT step 6.
 every verdict in the actual command output + the PHASE's own diff + the relevant skill — never
 model memory.
 **The phase's diff = its own commit range** (Execute's checkpoint commits — take the sha list from
-the hand-off / `git log`), NEVER `main..HEAD`: in this repo `main` is PROD, hundreds of commits
-behind `master` (measured 2026-07-13: ~950), so `main..HEAD` reviews months of unrelated work. A
-parallel session may be committing to `master` too — filter by the phase's shas, not by time.
+the hand-off / `git log`), NEVER `main..HEAD`: `main` is PROD (CLAUDE.md §Git workflow) and moves
+only on deploy, so that range spans every undeployed phase — and `master` carries parallel
+sessions' commits, so filter by the phase's shas, not by branch distance or time.
 
 **MANDATORY — run EVERY step, in THIS order. Skipping, reordering, or parallelising any step is
 a defect; do NOT deliberate WHETHER to run a step — only act:**

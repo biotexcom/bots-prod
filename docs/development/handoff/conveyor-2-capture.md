@@ -117,6 +117,9 @@ hand-off's Design tick.
   while the brains cite six other files by name. Honest fix = rewrite those ~6 citation sites to
   section titles + make the guard cover every filename — brain-text edits, so it rides an eval-belt
   run; owner agreed 2026-07-13 to batch it FIRST in the §4.23-H brain-cleanup pack.
+- **List-threshold contradiction in the normalizer brain** (§4.23-H item 7, added 2026-07-13):
+  `CLAUDE.md` §Style «3+ items» vs `1-formatting.md` §2 «2+» · re-run: read the two lines side by
+  side · harden: one threshold, one home — rides the §4.23-H belt run.
 - **`purchase-control.md` reaches no model** (0 include sites, deliberate until Конвейер-3) while
   `7-treatment.md` §Money points AT it in a prompt that ships today · re-run:
   `grep -rn "purchase-control" apps/ libs/ --include="*.py"` → nothing · harden: wire it when the

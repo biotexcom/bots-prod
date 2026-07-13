@@ -718,3 +718,23 @@ def test_dialog_output_doc_pins_engine_markers() -> None:
     assert TOAST_PREFIX in doc
     assert FACTS_PREFIX in doc
     assert PHOTO_PREFIX in doc
+
+
+def test_brain_pins_code_injected_directives() -> None:
+    # Both sides source-grepped (testing.md §27): the directives the code
+    # prefixes onto prompts are quoted by the brain's Language rule, and the
+    # two must carry the SAME bytes — a tone/dedupe pass that lowercases one
+    # side silently breaks the match, and an eval belt grades outcomes, so it
+    # cannot see it. The emitters are inline f-strings (no constant to import).
+    from pathlib import Path
+
+    brain_dialog = Path("libs/flows/brain_dialog.py").read_text(encoding="utf-8")
+    assert 'f"OUTPUT-LANGUAGE: ' in brain_dialog, "emitter moved — repoint this pin"
+    cli = Path("apps/potential/flows/text_input_cli.py").read_text(encoding="utf-8")
+    assert 'f"OUTPUT-LANGUAGE: ' in cli, "emitter moved — repoint this pin"
+    assert 'f"TRANSLATE TO ' in cli, "emitter moved — repoint this pin"
+
+    brain_md = Path("ai/surfaces/potential-normalizer/CLAUDE.md")
+    brain = brain_md.read_text(encoding="utf-8")
+    assert "`OUTPUT-LANGUAGE: ru|uz`" in brain
+    assert "`TRANSLATE TO <LANGUAGE>`" in brain

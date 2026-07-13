@@ -87,8 +87,12 @@ Advisory: record findings, fix the real ones; don't hard-block on transitive low
 Requires `gitleaks` on `PATH` (a Go binary, NOT a pip dep — `brew install gitleaks` or grab a release binary). If it is missing, install it — do NOT skip this gate.
 
 ```bash
-# secrets introduced by the current branch (does NOT re-flag pre-existing history)
-gitleaks git --no-banner --redact --log-opts="main..HEAD"
+# secrets introduced by THIS change: scan the phase's own commit range (the sha
+# list from the hand-off / dev-post-work preamble; oldest phase commit FIRST).
+# NEVER main..HEAD — main is PROD (CLAUDE.md §Git workflow), it moves only on
+# deploy, so that range spans every undeployed phase, not this change.
+# Interleaved parallel-session commits ride along — for secrets, extra coverage is safe.
+gitleaks git --no-banner --redact --log-opts="<oldest-phase-sha>^..HEAD"
 ```
 
 BLOCKING: any leaked secret in the change always stops the gate. The deeper periodic sweep is the full-history scan `gitleaks git --no-banner --redact`; any known pre-existing history finding it reports is an owner-remediation item (rotate the key + decide on history rewrite), not a per-change blocker.
