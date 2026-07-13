@@ -13,7 +13,7 @@ stage (refine the parent slice into a phase spec, as ф2 did with §4.20).
 
 ## Checklist
 - [x] Design · commit `33726c07`
-- [x] Plan · commit `<hash>`
+- [x] Plan · commit `34e8c597`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
