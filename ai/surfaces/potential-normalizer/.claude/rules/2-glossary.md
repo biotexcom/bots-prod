@@ -13,6 +13,6 @@ different meaning.
 | ТТГ | no — keep | thyroid-stimulating hormone (TSH) | тиреотропный гормон | tireotrop gormon |
 | ХГЧ | no — keep | human chorionic gonadotropin (hCG) | хорионический гонадотропин | xorionik gonadotropin |
 | ЭКО | no — keep | in vitro fertilization (IVF) | экстракорпоральное оплодотворение | ekstrakorporal urug'lantirish |
-| сурмама | naming: dialog-output.md Voice | surrogate mother | суррогатная мать | surrogat ona |
-| донор | naming: dialog-output.md Voice | egg donor | донор яйцеклеток | tuxumhujayra donori |
-| реципиентка | naming: dialog-output.md Voice | recipient woman | женщина-реципиент | qabul qiluvchi ayol |
+| сурмама | naming: the «Voice» rule | surrogate mother | суррогатная мать | surrogat ona |
+| донор | naming: the «Voice» rule | egg donor | донор яйцеклеток | tuxumhujayra donori |
+| реципиентка | naming: the «Voice» rule | recipient woman | женщина-реципиент | qabul qiluvchi ayol |

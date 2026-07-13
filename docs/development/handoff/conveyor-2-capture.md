@@ -89,12 +89,11 @@ hand-off's Design tick.
 - process-observations: 2 rows appended at ф1's Post-work; **3 of the 4 ф1 rows are now APPLIED
   (owner chat go 2026-07-13, same session):** the `dev-ai-brain` «code-emitted literals intact»
   gate item · `dev-post-work` reviews the PHASE's commit range, never `main..HEAD` · METHOD.md
-  gained the deterministic-oracle law. Still open (`⏳`): the asymmetric brain-filename drift-lock —
-  deferred deliberately; scope MEASURED 2026-07-13 (not the earlier «~6 sites» guess): full ф1
-  house-style fix (no `*.md` name in any assembled prompt) = ~40 sites in 12 files (RED 11/27/27
-  per surface); minimal fix (only names whose content is absent from that prompt, or nonexistent)
-  = 11 sites in 5 normalizer rule files (LAB is already clean: RED 0). Owner picks the variant;
-  either way it rides the §4.23-H belt run.
+  gained the deterministic-oracle law. The brain-filename drift-lock: APPLIED as variant A
+  2026-07-13 (owner go) — all 4 ф1 observation rows are now closed. **⚠️ BELT DEBT carried by this
+  hand-off:** the citation rewrite touched 12 live brain files; behaviour is guarded today only
+  mechanically (corpus locks + interface-token pins + suite 6263). The 12-probe eval belt runs
+  ONCE over the whole brain pack — this rewrite + the §4.23-H items — when the owner launches it.
 
 ## ⚠️ Owner — proposals (from ф1's Post-work; each: what · re-run · harden)
 - **The brain says it has no tools, and it does.** `ai/surfaces/potential-normalizer/CLAUDE.md`
@@ -115,17 +114,16 @@ hand-off's Design tick.
 - **`4-actions.md` routes three ACTIONs to `treatment.md` §1/§2/§3** — no such file, no such
   sections · re-run: `grep -n "treatment.md" ai/surfaces/potential-normalizer/.claude/rules/*.md` ·
   harden: cite the section TITLE, per the sweep's own house style.
-- **The brain-filename drift-lock is asymmetric** (process-observations row, ⏳ — the ONE ф1 row
-  still open): `test_normalizer_brain_assembles_from_ai_tree` pins `"1-formatting" not in assembled`
-  (and assembles with `common=()`). Scope MEASURED 2026-07-13 — two variants, owner picks:
-  **A (full, the ф1-locked «cite section titles» style):** rewrite ~40 citation sites in 12 files;
-  lock = no `*.md` name in ANY assembled prompt (zero-maintenance, subsumes the 1-formatting pin);
-  RED today: LAB 11 · ANALYSES 27 · TREATMENT 27 occurrences. **B (minimal, fix only the LIES):**
-  11 sites in 5 normalizer rule files — `treatment.md §1/§2/§3` + `reason-quality.md` (files don't
-  exist; the ACTION routing table points at nothing), `purchase-control.md` (loaded nowhere),
-  `refusal-tone.md` (absent on TREATMENT); lock = per-surface «no name whose content is absent /
-  nonexistent»; LAB already clean (RED 0). §4.23-H item 3 is a subset of either variant. Both are
-  brain-text edits → the §4.23-H belt run, first in the pack.
+- **Brain-filename drift-lock — APPLIED, variant A (owner «делай вариант А» 2026-07-13):** all 39
+  citation sites in 12 brain files now cite «Titles»; two corpus locks in
+  `tests/libs/llm/engine/test_brain_corpus_integrity.py` (no `*.md` name anywhere in the corpus +
+  every cited «Title» resolves to a real heading — both mutation-proven; the title lock's first
+  live catch was the rewrite's own «Fact-sheet accordion» vs «The fact-sheet accordion» typo). The
+  old one-name pin removed from `test_normalizer_brain_assembles_from_ai_tree`. §4.23-H item 3
+  subsumed (the three treatment routes now point at §Activate / §Manage). Prompt weight
+  +0.39..0.45%. **⚠️ BELT DEBT: behaviour deliberately NOT re-verified today — the 12-probe belt
+  runs ONCE over the whole brain pack (this rewrite + the remaining §4.23-H items) when the owner
+  launches it. Until then the citation rewrite is mechanically guarded only.**
 - **List-threshold contradiction in the normalizer brain** (§4.23-H item 7, added 2026-07-13):
   `CLAUDE.md` §Style «3+ items» vs `1-formatting.md` §2 «2+» · re-run: read the two lines side by
   side · harden: one threshold, one home — rides the §4.23-H belt run.

@@ -2240,9 +2240,13 @@ dead-letter lock (`tests/libs/llm/engine/test_brain_corpus_integrity.py`).
    manager directly (`apps/qa/providers/qa_provider.py`), bypassing `SurfaceConfig`, so `common=()`
    — the claim «every surface that writes Uzbek includes `uzbek-latin.md`» (repeated in the code
    comment, the spec and a test comment) is false there.
-3. **`4-actions.md` routes three ACTIONs to `treatment.md` §1/§2/§3** — no such file, and
-   `7-treatment.md` has no numbered sections. Pre-existing; the sweep's own house style (cite
-   TITLES) is the fix.
+3. ~~**`4-actions.md` routes three ACTIONs to `treatment.md` §1/§2/§3**~~ — **DONE 2026-07-13 as
+   part of Г-variant-A** (owner «делай вариант А»): ALL 39 filename citations in 12 brain files
+   rewritten to «Title» form (§Activate / §Manage for the three treatment routes); two corpus
+   locks shipped in `tests/libs/llm/engine/test_brain_corpus_integrity.py` — no `*.md` name in any
+   loadable brain file (supersedes the one-name pin) + every cited «Title» resolves to a real
+   heading (mutation-proven; its first live catch was the rewrite's own typo). Prompt weight
+   +0.4%. ⚠️ Behaviour NOT re-verified — the belt runs once over THIS WHOLE PACK when launched.
 4. **A 13th duplicate family the §4.23-B map missed:** the ❓/⚠️/💬 semantics are defined in FULL in
    both `conductor.md` step 3 and `dialog-output.md` §The question markers (which even points back
    at conductor and then restates it). Smaller residues inside `dialog-output.md`: the label-bold

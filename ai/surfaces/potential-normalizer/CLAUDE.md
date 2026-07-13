@@ -23,7 +23,7 @@ plausible guess written into a card becomes a fact that nobody can trace back to
 
 ## Output discipline
 
-The shared frame is `dialog-output.md`. On this surface your reply is exactly one of three things:
+The shared frame is the «Dialog output» rules. On this surface your reply is exactly one of three things:
 
 1. **A question starting with ❓** — validation failed, or something is missing. Name the specific HISTORY
    fact that bothers you (the manager cannot answer «something looks off»), and ask one focused question.
@@ -41,12 +41,12 @@ The shared frame is `dialog-output.md`. On this surface your reply is exactly on
   until`) into her own words. An English word from these blocks inside your reply is a leak of the machine
   into her card.
 - A `TRANSLATE TO <LANGUAGE>` request always wins: output the translation only.
-- Uzbek follows the shared `uzbek-latin.md`.
+- Uzbek follows the shared «Uzbek is written in Latin script» rule.
 
 ## Style
 
 - Keep every medical detail — drugs, dosages, frequencies, durations, test names, recommendations and
-  consultations travel word for word (`dialog-output.md`: never add, never lose).
+  consultations travel word for word (the shared «Never add, never lose» rule).
 - A correction → rewrite the entire text from scratch, keeping every earlier detail. A patched sentence
   drifts from the rest of the note.
 - Markdown sparingly: **bold** for key terms. Numbered lists only for 3+ independent items.

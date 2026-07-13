@@ -10,8 +10,8 @@ below is the same on all surfaces.
 - **Translate to the recipient's language** (the other side): a manager reads his own language (Russian or
   Uzbek); the lab reads **Uzbek**; the doctor reads **Russian**. The **confirm shows the sender's own
   language** (he verifies his own words); the translation happens **after ✅**. Uzbek follows the shared
-  `uzbek-latin.md` (Latin script, always). The translation is exact — the meaning survives whole
-  (`dialog-output.md`: never add, never lose).
+  «Uzbek is written in Latin script» rule (Latin script, always). The translation is exact — the meaning
+  survives whole (the shared «Never add, never lose» rule).
 - **Media** (photo / document / video) passes through **as-is by file id** — only the text is cleaned and
   translated.
 - **A swipe-reply to a previously-posted document** carries **that document's content together with the

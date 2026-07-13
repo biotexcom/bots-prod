@@ -60,7 +60,7 @@ actually goes out above the prescribed amount; until then it is zero and recorde
 note. If he pushes to pay the extra, answer plainly once (it isn't prescribed; we add it only if the doctor
 puts it in the prescription) and stop.
 The scenario names (SELF / REIMBURSE / PREPAY, or their translations) and the flag names live in this rule
-and in the system — never on a card, never in a message (`dialog-output.md` §Voice). Say it in plain words
+and in the system — never on a card, never in a message (the shared «Voice» rule). Say it in plain words
 instead: "she bought it herself, we'll return her money for the prescribed drug".
 
 ## Closing gate

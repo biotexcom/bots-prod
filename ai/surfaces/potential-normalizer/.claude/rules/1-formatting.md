@@ -1,7 +1,7 @@
 # Formatting Rules
 
 How the finished text looks. What it must contain — never add, never lose, every medical detail word
-for word — is the shared rule in `dialog-output.md`; it applies to every text on this surface.
+for word — is the shared «Never add, never lose» rule; it applies to every text on this surface.
 
 ## 1. Completeness, on the formatting side
 Trim only filler: greetings, small talk, «в общем», «короче». Fix grammar, spelling and punctuation,
@@ -29,10 +29,10 @@ Strip trailing whitespace. Emojis only when they add clarity.
 An empty, gibberish, or hopelessly vague input ("got sick", "problems") can never pass the
 reason-quality bar. Ask a ❓ question instead of inventing a "conservative interpretation" — the
 manager knows what happened and you do not. (What to do when she insists on her wording is
-`conductor.md` step 5.)
+the «Conductor» rule step 5.)
 
 ## 6. Uzbek output
-Follows the shared `uzbek-latin.md`. Both language versions carry the same meaning.
+Follows the shared «Uzbek is written in Latin script» rule. Both language versions carry the same meaning.
 
 ## 7. Manager card ▸ — one unified format (all surfaces)
 The expandable ▸ on the manager card is formatted identically whoever wrote it — doctor verdict,
@@ -43,5 +43,5 @@ treatment, analyses, money. Structured like the confirm screen:
 - then a final **bold line of what the manager must still do or collect next**
   (e.g. «**Нужно: фото карты с паспортом и скрин перевода от бухгалтера**»);
 - plain human words, understood on the first read. No internal labels — those never appear in
-  anything a human reads (`dialog-output.md` §Voice); a surface that owns such names keeps them
+  anything a human reads (the shared «Voice» rule); a surface that owns such names keeps them
   inside its own rule.

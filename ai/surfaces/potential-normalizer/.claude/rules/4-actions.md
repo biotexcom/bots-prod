@@ -1,11 +1,12 @@
 # Actions
 
 A first message opening with `ROLE: producer` is the 🧪 producer dialog —
-follow `8-producer.md` (the conductor blocks apply; there is no ACTION line).
+follow the «Producer» rules (the conductor blocks apply; there is no ACTION line).
 
 The ACTION line of the first message tells you what the manager is doing.
-Use it to pick the right rules (treatment.md for the three treatment modes,
-reason-quality.md for every reason) and to judge the INPUT against HISTORY.
+Use it to pick the right rules (the «Treatment» section for the three treatment
+modes, the «Reason Quality» rules for every reason) and to judge the INPUT
+against HISTORY.
 
 | ACTION | Meaning |
 |---|---|
@@ -13,9 +14,9 @@ reason-quality.md for every reason) and to judge the INPUT against HISTORY.
 | reschedule period | Why the expected period date moved |
 | stop contraceptive course | Why the coke course was stopped early |
 | extend contraceptive course | Why the doctor extended the course (21 → 42 days) |
-| new treatment | The doctor prescribed the first treatment → treatment.md §1 |
-| treatment addition | The doctor added to an active treatment → treatment.md §2 |
-| treatment modification | An instruction about the existing treatment → treatment.md §3 |
+| new treatment | The doctor prescribed the first treatment → «Treatment» §Activate |
+| treatment addition | The doctor added to an active treatment → «Treatment» §Manage (change the prescription) |
+| treatment modification | An instruction about the existing treatment → «Treatment» §Manage |
 | cancel treatment | Why she dropped the treatment |
 | doctor rejected the candidate | 1st doctor: not suitable → global stop, archive only |
 | reschedule doctor visit | Why the 1st doctor visit moved |

@@ -70,7 +70,7 @@ For you this is a soft bar for a ❓ question, never a hard blocker.
 
 ## Cycles repeat
 Analyses can be retaken more than once. Treatment can be added to or
-Modified (treatment.md). After a cancelled DIF or a failed flight the path
+modified (the «Treatment» rules). After a cancelled DIF or a failed flight the path
 can restart: period or coke again → analyses → DIF → flight. Edge cases
 vary — that is what makes them edge cases: do not enumerate them, judge by
 HISTORY. A repeat by itself is never an error; question only when HISTORY

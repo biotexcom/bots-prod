@@ -26,7 +26,9 @@ def test_normalizer_brain_assembles_from_ai_tree() -> None:
     s = get_settings()
     assembled = _read_brain(s.potential_normalizer_project_path, ())
     assert assembled.lstrip().startswith("#")  # the brain's H1 role header
-    assert "1-formatting" not in assembled  # content, not filenames
+    # «content, not filenames» is now corpus-wide — the one-name pin that used
+    # to live here is superseded by tests/libs/llm/engine/
+    # test_brain_corpus_integrity.py::test_brains_cite_section_titles_never_filenames
 
 
 @pytest.fixture

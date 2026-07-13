@@ -11,7 +11,7 @@ The doctor's prescription is **pre-filled**; the manager adds only the **timing*
 no calendar — e.g. "starts June 1, waiting for her to buy the meds") → treatment active. The 🤒 line date is
 the treatment **end** date; the start / details live in the ▸.
 
-## Manage (all via `✍️`; reuse `reason-quality.md`)
+## Manage (all via `✍️`; reuse the «Reason Quality» rules)
 - **reschedule** — the date moves (from text). A plain date shift → move the date and **show no reason**;
   something material (nausea from the pills, a doctor's pause) → move the date and record the note in the ▸.
   (Same trivial-vs-material rule as the analyses reschedule.)
@@ -23,9 +23,9 @@ the treatment **end** date; the start / details live in the ▸.
   (course → control), and warn with a ❓ on a conflict (a duplicated or doctor-cancelled drug). The same
   drug with a new dose/duration → the new value wins.
 
-## Money (the meds) — shared `purchase-control.md`
+## Money (the meds) — the shared «Purchase control» rule
 Buying the meds needs money control (who pays · card+passport · our transfer · receipts). The logic is the
-shared `purchase-control.md` with the **agreed set = the prescribed drugs**; the documents are read by the
+shared «Purchase control» rule with the **agreed set = the prescribed drugs**; the documents are read by the
 shared `document-reader`. **There is no lab price-list for meds** — the **receipt** is the reference (the
 manager checks it); if we **prepaid**, a receipt for that amount must come back. Anti-fraud flags + the
 reconcile follow purchase-control.

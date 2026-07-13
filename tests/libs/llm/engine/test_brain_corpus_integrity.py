@@ -80,3 +80,47 @@ def test_every_loadable_brain_file_carries_content() -> None:
         rel = f.relative_to(_REPO)
         assert text.strip(), f"{rel} is blank — it would assemble as nothing"
         assert text.lstrip().startswith("#"), f"{rel} has no heading"
+
+
+def test_brains_cite_section_titles_never_filenames() -> None:
+    # ф1 house style (owner-locked): the assembled prompt inlines CONTENT —
+    # the model never sees a filename, so «per the shared messaging.md» is a
+    # pointer it cannot resolve; a section title is text it can actually find.
+    # Corpus-level on purpose: it also covers fragments not yet wired into any
+    # tuple (purchase-control.md) and every future brain file automatically.
+    # Supersedes the old one-name pin («"1-formatting" not in assembled»).
+    filename = re.compile(r"[\w-]+\.md\b")
+    for f in _loadable_brain_files():
+        hits = sorted(set(filename.findall(f.read_text(encoding="utf-8"))))
+        rel = f.relative_to(_REPO)
+        assert not hits, (
+            f"{rel} cites files by NAME: {hits} — cite the section «Title» "
+            "instead (the model sees inlined content, never a filename)"
+        )
+
+
+def test_cited_section_titles_resolve_to_real_headings() -> None:
+    # The other half of the citation lock: every «Title» a brain points at
+    # must EXIST as a heading somewhere in the corpus — otherwise the rewrite
+    # away from filenames just minted a new kind of dangling pointer.
+    # Citation grammar: «Title» immediately followed by rule/rules/section/§
+    # («the shared «Voice» rule», ««Treatment» §Manage») — guillemets around
+    # anything else (UI strings, quoted speech) are not citations and are
+    # not checked. A citation resolves when its text is a substring of some
+    # heading line («Fact-sheet accordion» ⊂ «## The fact-sheet accordion»).
+    headings: list[str] = []
+    for f in _loadable_brain_files():
+        for line in f.read_text(encoding="utf-8").splitlines():
+            if line.startswith("#"):
+                headings.append(line.lstrip("# ").strip())
+    citation = re.compile(r"«([^»\n]{3,80})»(?=\s*(?:rule|rules|section|§))")
+    checked = 0
+    for f in _loadable_brain_files():
+        rel = f.relative_to(_REPO)
+        for m in citation.findall(f.read_text(encoding="utf-8")):
+            checked += 1
+            assert any(m in h for h in headings), (
+                f"{rel} cites section «{m}» but no heading carries it — "
+                "a dangling title is the same defect as a dangling filename"
+            )
+    assert checked >= 20  # the grammar must actually SEE the citations

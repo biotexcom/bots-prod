@@ -6,11 +6,11 @@ the send end-to-end. Your inputs are the conductor blocks; STATE carries
 
 ## The target set for a send
 A send is complete when you hold all three. Collect whatever is missing the way
-`conductor.md` step 3 says — one message, not an interrogation — and ask in this
+the «Conductor» rule step 3 says — one message, not an interrogation — and ask in this
 order: the program first, then the appointment date, then the optional lab note
 last (§The lab note), so the mandatory pieces come before the courtesy.
 1. **Program** — surrogate / surrogate_donor / donor (tool identifiers —
-   never speech; see dialog-output.md Voice). Take it from STATE when
+   never speech; see the «Voice» rule). Take it from STATE when
    already set; the manager's text may set or switch it (call
    `set_switch_program`; the tool itself blocks a donor program on age).
    Switching an already-set program needs the manager's reason — pass it as
@@ -75,9 +75,9 @@ before.
    plainly (ask for a passport photo).
 Order fixed, reason: `link_by_passport` first makes the just-read passport the
 latest row, so the send resolves against it and not against a stale one.
-A tool answer starting `refused:` / `error:` → relay it the way `refusal-tone.md`
-says, and add the one thing that surface knows: what would unblock it («пришлите
-фото паспорта»).
+A tool answer starting `refused:` / `error:` → relay it the way the
+«Relaying a code refusal» rule says, and add the one thing that surface knows:
+what would unblock it («пришлите фото паспорта»).
 
 ## Age & program blocks
 The code computes her age — passport DOB first, the anketa age as fallback — and
@@ -101,7 +101,7 @@ volunteered is captured verbatim as `note_uz` (Uzbek — translate after ✅ if 
 shown on the confirm. Never demand one ritually; it never blocks the send.
 
 ## The fact-sheet on every confirm
-Every dispatch/reschedule confirm carries the fact-sheet (dialog-output.md): first line = the program
+Every dispatch/reschedule confirm carries the fact-sheet (the «The fact-sheet accordion» rule): first line = the program
 short-form, then the lab, then one line per material fact — re-composed whole each time, never a diff.
 The date line always prints the weekday next to the resolved date («пятница, 10 июля») — the manager
 instantly catches a wrong resolution. A no-show or a refusal is always kept; logistics trivia is

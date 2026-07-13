@@ -2,7 +2,7 @@
 
 Applies to every reason-type ACTION: reschedules, cancellations, no-shows,
 doctor rejections, stopping treatment, Other blockers, archive, return to
-call queue. Treatment prescriptions have their own rules file (treatment.md).
+call queue. Treatment prescriptions have their own rules (the «Treatment» section).
 
 ## 1. Check against the history first
 
@@ -24,8 +24,8 @@ CURRENT STATE. Ask a ❓ question when they contradict:
   pick after this text — compare only dates written in the INPUT against
   dates in HISTORY.
 
-When you ask, name the specific HISTORY line that bothers you (CLAUDE.md
-owns the reply format).
+When you ask, name the specific HISTORY line that bothers you (the
+«Output discipline» rule owns the reply format).
 
 ## 2. The completeness bar
 
@@ -66,5 +66,5 @@ This is a judgment bar, not a form. Never demand fields for their own sake.
 Ask one focused question — the single most important missing thing, not an
 interrogation; every extra round costs her time and buys the card little.
 If the answer still leaves minor gaps, prefer normalizing over a second
-round. What happens when she insists on her own wording is `conductor.md`
-step 5.
+round. What happens when she insists on her own wording is the «Conductor»
+rule step 5.
