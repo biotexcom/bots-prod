@@ -50,6 +50,55 @@ _DEVIATION = {
     "flag": "above",
 }
 
+_FINDING = {
+    "kind": "finding",
+    "panel_item": "us_pelvis_afc",
+    "label": "УЗИ малого таза",
+    "finding_text": "аденомиоз матки",
+}
+
+
+def _collected_with(deviations: list[dict[str, object]]) -> tuple[Deviation, ...]:
+    evs = [
+        _sent(ev_id=1),
+        _ev(
+            EventType.ANALYSES_COLLECTED,
+            {"send_id": 5, "collected_on": "2026-07-08", "deviations": deviations},
+            ev_id=2,
+        ),
+    ]
+    return compute_analyses(evs, now=_NOW).deviations
+
+
+def test_parse_deviations_finding_entry() -> None:
+    # ф3 §4.4 (§5.2): a finding entry is NOT dropped — it parses to a finding
+    # Deviation carrying its label + verbatim text.
+    devs = _collected_with([_FINDING])
+    assert len(devs) == 1
+    d = devs[0]
+    assert d.kind == "finding"
+    assert d.panel_item == "us_pelvis_afc"
+    assert d.label == "УЗИ малого таза"
+    assert d.finding_text == "аденомиоз матки"
+
+
+def test_parse_deviations_numeric_still_works() -> None:
+    devs = _collected_with([_DEVIATION])
+    assert len(devs) == 1
+    assert devs[0].kind == "numeric"
+    assert devs[0].name == "ТТГ"
+
+
+def test_parse_deviations_mixed_numeric_and_finding() -> None:
+    devs = _collected_with([_DEVIATION, _FINDING])
+    assert {d.kind for d in devs} == {"numeric", "finding"}
+
+
+def test_parse_deviations_malformed_finding_skipped() -> None:
+    # A finding entry missing `label` is skipped (tolerant), no crash.
+    bad = {"kind": "finding", "panel_item": "us_breast", "finding_text": "x"}
+    assert _collected_with([bad]) == ()
+
 
 def test_lab_came_sets_came_on() -> None:
     evs = [

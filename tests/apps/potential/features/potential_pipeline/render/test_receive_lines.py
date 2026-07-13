@@ -55,6 +55,44 @@ _DEVIATION = Deviation(
     flag="above",
 )
 
+_FINDING = Deviation(
+    panel_item="us_pelvis_afc",
+    name="",
+    value="",
+    unit="",
+    reference="",
+    flag=None,
+    kind="finding",
+    label="УЗИ малого таза",
+    finding_text="аденомиоз матки",
+)
+
+
+def test_deviation_line_finding_render() -> None:
+    # ф3 §4.4: a finding renders `⚠️ {label}: {finding_text}`, same string both
+    # langs (form-verbatim medical text).
+    expected = "⚠️ УЗИ малого таза: аденомиоз матки"
+    for lang in ("ru", "uz"):
+        t = _lang_var.set(lang)
+        try:
+            assert ReceiveTemplates.deviation_line(_FINDING) == expected
+        finally:
+            _lang_var.reset(t)
+
+
+def test_closed_success_accordion_mixes_numeric_and_finding() -> None:
+    state = AnalysesState(
+        kind=TrackBStageKind.CLOSED_SUCCESS,
+        closed_at=_TODAY,
+        send_id=5,
+        deviations=(_DEVIATION, _FINDING),
+    )
+    lines = build_analyses_lines(state, _TODAY)
+    assert len(lines) == 1
+    block = lines[0].full_ru
+    assert "ТТГ" in block  # the numeric line
+    assert "⚠️ УЗИ малого таза: аденомиоз матки" in block  # the finding line
+
 
 @pytest.fixture
 def uz() -> Iterator[None]:

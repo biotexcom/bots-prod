@@ -37,6 +37,22 @@ def _parse_deviations(raw: object) -> tuple[Deviation, ...]:
     parsed: list[Deviation] = []
     for entry in raw:
         try:
+            if str(entry.get("kind", "numeric")) == "finding":
+                # ф3 §4.4: a УЗИ finding needs only panel_item + label + text.
+                parsed.append(
+                    Deviation(
+                        panel_item=str(entry["panel_item"]),
+                        name="",
+                        value="",
+                        unit="",
+                        reference="",
+                        flag=None,
+                        kind="finding",
+                        label=str(entry["label"]),
+                        finding_text=str(entry["finding_text"]),
+                    )
+                )
+                continue
             flag = str(entry["flag"])
             if flag not in ("above", "below"):
                 raise ValueError(flag)
@@ -50,7 +66,7 @@ def _parse_deviations(raw: object) -> tuple[Deviation, ...]:
                     flag=flag,  # type: ignore[arg-type]  # validated above
                 )
             )
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, AttributeError):
             logger.warning("deviation_payload_malformed", entry=str(entry))
     return tuple(parsed)
 

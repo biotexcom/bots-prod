@@ -11,15 +11,22 @@ from apps.potential.models.enums import TrackBStageKind
 
 @dataclass(frozen=True, slots=True)
 class Deviation:
-    """One out-of-reference parameter from an ANALYSES_COLLECTED payload
-    (§D-4.2). Reference is AS PRINTED on the lab form (§9А(в))."""
+    """One entry in an ANALYSES_COLLECTED deviations payload (§D-4.2). A `numeric`
+    entry is an out-of-reference parameter (reference AS PRINTED on the lab form,
+    §9А(в)); a `finding` entry is a ф3 УЗИ verdict — `label` + `finding_text` carry
+    the region + the sonographer's words, and the numeric fields are unused."""
 
     panel_item: str
     name: str
     value: str
     unit: str
     reference: str
-    flag: Literal["above", "below"]
+    # ф3 §4.4: a finding has no numeric direction — `flag` is None for kind="finding".
+    flag: Literal["above", "below"] | None = None
+    # ф3 §4.4: "numeric" default → old payloads (no `kind`) read as numeric.
+    kind: Literal["numeric", "finding"] = "numeric"
+    finding_text: str | None = None
+    label: str | None = None  # RU region label for a finding
 
 
 @dataclass(frozen=True, slots=True)
