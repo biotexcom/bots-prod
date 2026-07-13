@@ -430,6 +430,13 @@ answering none of them slots exactly as today).
 **Note.** The two-way capture link `signals.dialog_id` at `mcp_tools.py:212` stays — Task 12's
 per-tool drift-lock asserts it. Do not remove.
 
+**Execute micro-divergence (2026-07-13).** T6's `_run_record` passes `blood_type=` into
+`service.record(...)`, but `record()` gains that param only in T8 — so T6 alone would leave
+`mcp_tools.py` mypy-dirty (call-arg). To keep every commit green, the MINIMAL
+`blood_type: str | None = None` param declaration on `record()` is folded into T6 (accept-only,
+7 args ≤ cap 8, ARG not in ruff select). T8 adds the actual fire logic using that param. No
+behaviour change to T6's scope; T8's scope is unchanged (hook + captured-filled-set).
+
 ---
 
 ## T7 [P] — Sink port + adapter `blood_type_verified` + `EventType` (changes 7-blood, 8-event)

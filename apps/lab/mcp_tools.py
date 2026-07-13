@@ -25,11 +25,16 @@ from libs.llm.mcp.registry import (
     all_tools,
     register_tool,
 )
-from libs.models.enums import Surface
+from libs.models.enums import BloodType, Surface
 
 logger = structlog.get_logger(__name__)
 
 _VALID_FLAGS = {"normal", "above", "below"}
+# ф3 §4.3: the real blood groups the hook may persist — UNKNOWN ("Не знаю") is
+# EXCLUDED so an unsure read never overwrites the card's group.
+_VALID_BLOOD_TYPES = frozenset(
+    bt.value for bt in BloodType if bt is not BloodType.UNKNOWN
+)
 
 _RECORD_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -70,6 +75,14 @@ _RECORD_SCHEMA: dict[str, Any] = {
                 "cropped, glare) — the reply asks to resend clearer."
             ),
         },
+        "blood_type": {
+            "type": "string",
+            "description": (
+                "For a «группа крови + резус» form: the group in canonical form "
+                "(I+, I-, II+, II-, III+, III-, IV+, IV-). OMIT if unclear — do "
+                "not guess (the card's group is left untouched)."
+            ),
+        },
         "slots": {
             "type": "array",
             "description": "the panel slot(s) this file fills",
@@ -108,6 +121,33 @@ _RECORD_SCHEMA: dict[str, Any] = {
                                 },
                             },
                         },
+                    },
+                    "conclusion": {
+                        "type": "string",
+                        "description": (
+                            "УЗИ: the «Заключение:» text verbatim (omit if none)"
+                        ),
+                    },
+                    "recommendation": {
+                        "type": "string",
+                        "description": (
+                            "УЗИ: the «Рекомендовано:» text verbatim (omit if none)"
+                        ),
+                    },
+                    "has_finding": {
+                        "type": "boolean",
+                        "description": (
+                            "УЗИ: true when the conclusion NAMES a pathology "
+                            "(аденомиоз, диффузные изменения…), false for «не выявлено»"
+                        ),
+                    },
+                    "afc_present": {
+                        "type": "boolean",
+                        "description": (
+                            "donor pelvic УЗИ (us_pelvis_afc): true ONLY when the "
+                            "antral-follicle count is on the form; false if missing "
+                            "(the slot stays open, the lab is asked to add it)"
+                        ),
                     },
                 },
                 "required": ["panel_item", "analysis_name"],
@@ -169,6 +209,12 @@ def _parameter(raw: dict[str, Any]) -> Parameter:
     )
 
 
+def _valid_blood_type(raw: object) -> str | None:
+    """ф3 §4.3: the schema type is ADVISORY — re-validate against `BloodType`;
+    unknown/garbage/UNKNOWN → None so a model typo never persists a bad group."""
+    return str(raw) if raw in _VALID_BLOOD_TYPES else None
+
+
 def _decisions(raw_slots: Any) -> list[SlotDecision]:
     decisions: list[SlotDecision] = []
     for slot in raw_slots or []:
@@ -177,11 +223,22 @@ def _decisions(raw_slots: Any) -> list[SlotDecision]:
         params = [
             _parameter(p) for p in slot.get("parameters", []) if isinstance(p, dict)
         ]
+        conclusion_raw = slot.get("conclusion")
+        recommendation_raw = slot.get("recommendation")
         decisions.append(
             SlotDecision(
                 panel_item=str(slot.get("panel_item", "")),
                 analysis_name=str(slot.get("analysis_name", "")),
                 parameters=params,
+                conclusion=str(conclusion_raw) if conclusion_raw else None,
+                recommendation=(
+                    str(recommendation_raw) if recommendation_raw else None
+                ),
+                has_finding=bool(slot.get("has_finding")),
+                # default True when absent so non-pelvic slots are unaffected
+                afc_present=(
+                    bool(slot["afc_present"]) if "afc_present" in slot else True
+                ),
             )
         )
     return decisions
@@ -210,6 +267,7 @@ async def _run_record(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         operator_id=ctx.telegram_id,
         file_kind=ctx.file_kind,
         dialog_id=ctx.signals.dialog_id,  # ф2 two-way link
+        blood_type=_valid_blood_type(args.get("blood_type")),  # ф3 blood hook
     )
     return _text(f"{out['verdict']}: {out['filled']}/{out['total']}")
 

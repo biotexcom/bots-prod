@@ -7,6 +7,61 @@ from libs.llm.mcp.registry import ToolContext, all_tools, clear_registry
 from libs.models.enums import Surface
 
 
+def test_decisions_thread_uzi_fields() -> None:
+    import apps.lab.mcp_tools
+
+    importlib.reload(apps.lab.mcp_tools)
+    decisions = apps.lab.mcp_tools._decisions(
+        [
+            {
+                "panel_item": "us_pelvis_afc",
+                "analysis_name": "УЗИ",
+                "conclusion": "аденомиоз",
+                "recommendation": "контроль",
+                "has_finding": True,
+                "afc_present": True,
+            }
+        ]
+    )
+    assert len(decisions) == 1
+    d = decisions[0]
+    assert d.conclusion == "аденомиоз"
+    assert d.recommendation == "контроль"
+    assert d.has_finding is True
+    assert d.afc_present is True
+
+
+def test_decisions_afc_present_defaults_true_when_absent() -> None:
+    import apps.lab.mcp_tools
+
+    importlib.reload(apps.lab.mcp_tools)
+    decisions = apps.lab.mcp_tools._decisions(
+        [{"panel_item": "amh", "analysis_name": "AMH"}]
+    )
+    assert decisions[0].afc_present is True
+    assert decisions[0].has_finding is False
+    assert decisions[0].conclusion is None
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("II+", "II+"),
+        ("I-", "I-"),
+        ("IV-", "IV-"),
+        ("XYZ", None),
+        ("", None),
+        ("Не знаю", None),  # UNKNOWN is excluded — the hook fires only on a real group
+        (None, None),
+    ],
+)
+def test_valid_blood_type(raw: object, expected: str | None) -> None:
+    import apps.lab.mcp_tools
+
+    importlib.reload(apps.lab.mcp_tools)
+    assert apps.lab.mcp_tools._valid_blood_type(raw) == expected
+
+
 def test_record_schema_requires_is_ultrasound() -> None:
     import apps.lab.mcp_tools
 
@@ -159,6 +214,7 @@ async def test_record_analysis_threads_is_ultrasound() -> None:
         operator_id: int,
         file_kind: str | None,
         dialog_id: int | None = None,  # ф2 two-way link
+        blood_type: str | None = None,  # ф3 blood hook
     ) -> dict[str, object]:
         captured["is_ultrasound"] = inp.is_ultrasound  # type: ignore[attr-defined]
         return {"verdict": "not_an_ultrasound", "filled": 0, "total": 5}
@@ -211,6 +267,7 @@ async def test_record_analysis_omitted_is_ultrasound_parsed_as_none() -> None:
         operator_id: int,
         file_kind: str | None,
         dialog_id: int | None = None,  # ф2 two-way link
+        blood_type: str | None = None,  # ф3 blood hook
     ) -> dict[str, object]:
         captured["is_ultrasound"] = inp.is_ultrasound  # type: ignore[attr-defined]
         return {"verdict": "not_an_ultrasound", "filled": 0, "total": 5}
@@ -244,6 +301,67 @@ async def test_record_analysis_omitted_is_ultrasound_parsed_as_none() -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("args_extra", "expected"),
+    [({"blood_type": "I-"}, "I-"), ({"blood_type": "XYZ"}, None), ({}, None)],
+)
+async def test_run_record_passes_blood_type_to_service(
+    args_extra: dict[str, object], expected: str | None
+) -> None:
+    # ф3 §4.3: the tool layer validates blood_type against BloodType (garbage →
+    # None) and threads the result into service.record.
+    clear_registry()
+    import apps.lab.mcp_tools
+
+    importlib.reload(apps.lab.mcp_tools)
+    tool = next(t for t in all_tools() if t.name == "record_analysis")
+
+    captured: dict[str, object] = {}
+
+    async def fake_record(
+        *,
+        send_id: int,
+        inp: object,
+        operator_id: int,
+        file_kind: str | None,
+        dialog_id: int | None = None,
+        blood_type: str | None = None,
+    ) -> dict[str, object]:
+        captured["blood_type"] = blood_type
+        return {"verdict": "accepted", "filled": 1, "total": 11}
+
+    svc = AsyncMock()
+    svc.record.side_effect = fake_record
+    container = AsyncMock()
+    container.get.return_value = svc
+    ctx = ToolContext(
+        telegram_id=5,
+        role=None,
+        bot=AsyncMock(),
+        container=container,
+        surface=Surface.LAB_OPERATOR,
+    )
+
+    await tool.run(
+        {
+            "send_id": 1,
+            "file_id": "f1",
+            "name_match": True,
+            "is_form": True,
+            "in_panel": True,
+            "is_ultrasound": False,
+            "seen_description": "qon guruhi",
+            "slots": [
+                {"panel_item": "blood_group_rh", "analysis_name": "Qon guruhi"}
+            ],
+            **args_extra,
+        },
+        ctx,
+    )
+    assert captured["blood_type"] == expected
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("kind", ["video", "photo", None])
 async def test_record_analysis_threads_file_kind_from_ctx(kind: str | None) -> None:
     # The CODE-supplied ctx.file_kind (not a hardcoded value) must reach record():
@@ -264,6 +382,7 @@ async def test_record_analysis_threads_file_kind_from_ctx(kind: str | None) -> N
         operator_id: int,
         file_kind: str | None,
         dialog_id: int | None = None,  # ф2 two-way link
+        blood_type: str | None = None,  # ф3 blood hook
     ) -> dict[str, object]:
         captured["file_kind"] = file_kind
         return {"verdict": "accepted", "filled": 1, "total": 5}

@@ -163,6 +163,8 @@ class LabIntakeService:
         operator_id: int,
         file_kind: str | None = None,
         dialog_id: int | None = None,
+        # ф3: a validated «группа крови» value — the sink hook fires in T8.
+        blood_type: str | None = None,
     ) -> dict[str, Any]:
         """The tool's write path (CODE authority): atomically read the snapshot
         under the row lock → apply_slotting → persist (analysis_slotted per filled
