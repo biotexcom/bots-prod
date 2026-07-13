@@ -99,7 +99,31 @@ async def test_both_providers_attach_conductor_and_dialog_output(
 ) -> None:
     """1c §4.11: BOTH manager surfaces load the shared conductor +
     dialog-output fragments — pinned on the RESOLVED manager (the 1b lesson:
-    a dropped ctor `common=` forward is invisible to config-level greps)."""
+    a dropped ctor `common=` forward is invisible to config-level greps).
+
+    ф1 Post-work: the fragment list is pinned by EQUALITY, not by
+    `any(... in ...)`. An opt-in per-fragment assert only guards the fragments
+    somebody remembered to name — dropping `passport-authenticity.md` or
+    `refusal-tone.md` from the analyses tuple used to leave the suite green
+    (measured). Equality also catches the reverse mistake: the passport rule
+    leaking into TREATMENT, which reads no passports.
+    """
+    from pathlib import Path
+
+    expected: dict[type, list[str]] = {
+        NormalizerProcessManager: [
+            "conductor.md",
+            "dialog-output.md",
+            "uzbek-latin.md",
+            "passport-authenticity.md",
+            "refusal-tone.md",
+        ],
+        TreatmentNormalizerProcessManager: [
+            "conductor.md",
+            "dialog-output.md",
+            "uzbek-latin.md",
+        ],
+    }
     for provider, key in (
         (NormalizerProvider(), NormalizerProcessManager),
         (TreatmentNormalizerProvider(), TreatmentNormalizerProcessManager),
@@ -114,9 +138,10 @@ async def test_both_providers_attach_conductor_and_dialog_output(
         assert "conductor, not a button translator" in mgr._system_prompt
         assert "[[CONFIRM]]" in mgr._system_prompt  # dialog-output contract
         assert "[[TOAST:" in mgr._system_prompt  # the instant-✅-toast line
-        # ф1 §4.23-B1: the Uzbek-Latin rule has ONE home — a common fragment every
-        # surface includes. A common rule outside the build list is a dead letter.
-        assert any("uzbek-latin.md" in c for c in mgr._common)
+        assert [Path(c).name for c in mgr._common] == expected[key]
+        # The rule's CONTENT reached the prompt, not merely its path: a gutted
+        # fragment is still a listed, readable file (ф1 §4.23-B1 needle).
+        assert "Uzbek is written in Latin script" in mgr._system_prompt
         await container.close()
 
 

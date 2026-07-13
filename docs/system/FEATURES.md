@@ -1,6 +1,6 @@
 # FEATURES — generated, do not edit
 <!-- regenerate: uv run python -m tooling.dry.features.build_feature_index -->
-<!-- generated: 45ea389f -->
+<!-- generated: cf8aafd3 -->
 features: 78 · specs without a description: 15 ⚠️
 
 ## ad_telegram
@@ -26,9 +26,9 @@ features: 78 · specs without a description: 15 ⚠️
 | [calling (contact card states, buttons, call flow)](apps/call/calling.md) | Technical twin of `ai/surfaces/qa-assistant/call/skills/call-calling/SKILL.md`. Source of truth: `call_bot/` code. | 2026-06-30 |
 | [db-schema (call_bot Postgres)](apps/call/db-schema.md) | Engine-only — no manager twin. Source of truth: `db/migrations/call_bot/*.sql` + `.claude/rules/database.md`. | 2026-06-30 |
 | [disposition (post-call buttons + contact fate)](apps/call/disposition.md) | Technical twin of `ai/surfaces/qa-assistant/call/skills/call-disposition/SKILL.md`. Source of truth: `call_bot/` code. | 2026-07-07 |
-| [refresh (🔄 history-API fallback)](apps/call/refresh.md) | Technical twin of `ai/surfaces/qa-assistant/call/skills/call-refresh/SKILL.md`. Source of truth: `call_bot/` code. | 2026-06-30 |
+| [refresh (🔄 history-API fallback)](apps/call/refresh.md) | Technical twin of `ai/surfaces/qa-assistant/call/skills/call-refresh/SKILL.md`. Source of truth: `call_bot/` code. | 2026-07-12 |
 | [tabs (anchor tab row + lock + popups)](apps/call/tabs.md) | Technical twin of `ai/surfaces/qa-assistant/call/skills/call-tabs/SKILL.md`. Source of truth: `call_bot/` code. | 2026-06-30 |
-| [telephony (Unitalk operator line, directCall, SIP errors)](apps/call/telephony.md) | Technical twin of `ai/surfaces/qa-assistant/call/skills/call-telephony/SKILL.md`. Source of truth: `call_bot/` code. | 2026-06-30 |
+| [telephony (Unitalk operator line, directCall, SIP errors)](apps/call/telephony.md) | Technical twin of `ai/surfaces/qa-assistant/call/skills/call-telephony/SKILL.md`. Source of truth: `call_bot/` code. | 2026-07-12 |
 
 ## lab
 
@@ -50,7 +50,7 @@ features: 78 · specs without a description: 15 ⚠️
 | [generic group-surface guard (MED0 D6)](libs/middleware/feature/group-guard.md) | System reference for the outer middleware that gates a forum-group surface (lab | 2026-06-30 |
 | [per-pool Claude concurrency (MED0 D1)](libs/llm/engine/pool.md) | System reference for the injected concurrency primitive that caps the Claude CLI | 2026-07-04 |
 | [role + surface (MED0 D4)](libs/llm/mcp/surface-gate.md) | System reference for the second visibility axis added to the assistant MCP | 2026-07-04 |
-| [surface = data (MED0 D2)](libs/llm/engine/surfaces.md) | System reference for the `Surface` enum + `SurfaceConfig` registry that lets a new | 2026-07-08 |
+| [surface = data (MED0 D2)](libs/llm/engine/surfaces.md) | System reference for the `Surface` enum + `SurfaceConfig` registry that lets a new | 2026-07-12 |
 | [the ONLY potential→lab seam (foundation §17)](libs/lab-link.md) | `apps/potential` may never import `apps.lab`; the producer dispatches a girl | 2026-07-05 |
 | [the one shared vision adapter (MED0 D3)](libs/llm/mcp/tools/read-file-service.md) | System reference for the single document-reading port every surface uses (manager | 2026-07-08 |
 | [vision + capture + storage (conduit-1a foundation)](libs/vision/vision-capture.md) | Technical twin of the conduit vision foundation. Source of truth: | 2026-07-09 |
@@ -77,8 +77,8 @@ features: 78 · specs without a description: 15 ⚠️
 | [potential candidate list](apps/potential/list.md) | Technical twin of the `potential-list`, `potential-list-sorting`, and | 2026-06-30 |
 | [required analyses per program](apps/potential/normalizer/program-panels.md) | Knowledge for `program.md`. The normalizer reads this to know what each program requires | 2026-06-30 |
 | [terminal flows (archive, return-to-queue, flight finale)](apps/potential/terminal.md) | Technical twin of the `potential-terminal` skill. Source of truth: `potential/` | 2026-06-30 |
-| [text normalization (reason notes)](apps/potential/llm-normalization.md) | Technical twin of `potential-llm-normalization`. Source of truth: `potential/` + | 2026-07-08 |
-| [the buttonless brain-conducted 🧪 surface (1c)](apps/potential/producer-dialog.md) | The manager sends a girl to a lab through a FREE-TEXT dialog with the | 2026-07-09 |
+| [text normalization (reason notes)](apps/potential/llm-normalization.md) | Technical twin of `potential-llm-normalization`. Source of truth: `potential/` + | 2026-07-12 |
+| [the buttonless brain-conducted 🧪 surface (1c)](apps/potential/producer-dialog.md) | The manager sends a girl to a lab through a FREE-TEXT dialog with the | 2026-07-12 |
 | [the candidate main card](apps/potential/main-card.md) | Technical twin of `potential-main-card`, `potential-main-card-buttons`, and | 2026-07-09 |
 | [transfer (Передать)](apps/potential/transfer.md) | Technical twin of `potential-transfer`. Source of truth: `potential/` code. | 2026-06-30 |
 

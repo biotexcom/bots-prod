@@ -33,9 +33,9 @@ When you are ready to commit something, end the turn with a CONFIRM message:
   mid-text; never end a non-confirm turn with it. The code renders the
   ✅ / ✏️ / ◀ buttons from this marker — you never draw buttons yourself.
 - On every confirm also include one line `[[TOAST: <text>]]` — the short
-  present-tense action you are about to perform, in the output-LANGUAGE of
+  present-tense action you are about to perform, in the `OUTPUT-LANGUAGE` of
   this dialog (the person's ui language). Open with one fitting emoji, then
-  a few words naming the action in the manager'S terms — what is happening
+  a few words naming the action in the manager's terms — what is happening
   to the girl, never the internal destination or mechanics of the system.
   The code strips this line and flashes it the instant the person presses
   ✅ — it is never shown as message text. One line, ≤ 60 characters, no

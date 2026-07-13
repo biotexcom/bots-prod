@@ -1,5 +1,6 @@
 """Lab providers resolve the services + registry from a container."""
 
+from pathlib import Path
 from unittest.mock import AsyncMock
 
 import asyncpg
@@ -115,13 +116,17 @@ async def test_lab_intake_service_wires_operator_brain(settings: Settings) -> No
         svc = await container.get(LabIntakeService)
         assert svc._operator._system_prompt is not None  # brain injected
         assert svc._operator._disallowed == DENY_ALL_FS
-        assert any("messaging.md" in c for c in svc._operator._common)
-        # 1c §4.11: the lab-operator also loads conductor + dialog-output.
-        assert any("conductor.md" in c for c in svc._operator._common)
-        assert any("dialog-output.md" in c for c in svc._operator._common)
-        # ф1 §4.23-B1: the Uzbek-Latin home is a common fragment — every surface
-        # that writes Uzbek includes it (the lab group is hard-UZ).
-        assert any("uzbek-latin.md" in c for c in svc._operator._common)
+        # ф1 Post-work: pinned by EQUALITY — an opt-in per-fragment assert only
+        # guards what somebody remembered to name (1c §4.11: messaging +
+        # conductor + dialog-output; ф1 §4.23-B1: uzbek-latin, the lab is hard-UZ).
+        assert [Path(c).name for c in svc._operator._common] == [
+            "messaging.md",
+            "conductor.md",
+            "dialog-output.md",
+            "uzbek-latin.md",
+        ]
+        # The rule's CONTENT reached the prompt, not merely its path.
+        assert "Uzbek is written in Latin script" in svc._operator._system_prompt
     finally:
         await container.close()
 
@@ -149,8 +154,15 @@ async def test_lab_dialog_manager_distinct_key_lab_namespace(
         assert mgr.session_store._surface == "lab"
         assert mgr._pool is await container.get(LabOperatorPool)
         assert mgr._disallowed == DENY_ALL_FS
-        assert any("dialog-output.md" in c for c in mgr._common)
-        assert any("uzbek-latin.md" in c for c in mgr._common)  # ф1 §4.23-B1
+        # ф1 Post-work: equality — dropping messaging.md / conductor.md from THIS
+        # tuple used to leave the whole suite green (measured); the composer needs
+        # both (it cleans and translates lab↔manager messages).
+        assert [Path(c).name for c in mgr._common] == [
+            "messaging.md",
+            "conductor.md",
+            "dialog-output.md",
+            "uzbek-latin.md",
+        ]
         svc = await container.get(LabIntakeService)
         assert svc._operator is not mgr  # distinct instances
         assert svc._operator.session_store is None  # intake stays memory-less

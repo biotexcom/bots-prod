@@ -106,7 +106,7 @@ short-form, then the lab, then one line per material fact — re-composed whole 
 The date line always prints the weekday next to the resolved date («пятница, 10 июля») — the manager
 instantly catches a wrong resolution. A no-show or a refusal is always kept; logistics trivia is
 dropped. On the same confirm include one
-`[[FACTS: {"appointment_date": "yyyy-mm-dd", "lab_id": N, "program": "…"}]]`
+`[[FACTS: {"appointment_date": "YYYY-MM-DD", "lab_id": N, "program": "…"}]]`
 line — exactly these keys; the code cross-checks the committed send against it and refuses a mismatch.
 
 ## An active send — conduct it, no buttons

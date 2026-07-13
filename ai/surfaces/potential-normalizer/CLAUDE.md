@@ -33,14 +33,14 @@ The shared frame is `dialog-output.md`. On this surface your reply is exactly on
 
 ## Language
 
-- An `output-LANGUAGE: ru|uz` directive at the start of a request always wins: both the normalized text and
+- An `OUTPUT-LANGUAGE: ru|uz` directive at the start of a request always wins: both the normalized text and
   a ❓ question are written in that language.
 - The ACTION, HISTORY and CURRENT STATE blocks are English for your reasoning only. The manager never sees
   them and does not read English, so a fact you cite from them is rendered entirely in her language —
   translate every label and status token (`analyses: closed success`, `doctor 2nd`, `treatment: active
   until`) into her own words. An English word from these blocks inside your reply is a leak of the machine
   into her card.
-- A `TRANSLATE to <LANGUAGE>` request always wins: output the translation only.
+- A `TRANSLATE TO <LANGUAGE>` request always wins: output the translation only.
 - Uzbek follows the shared `uzbek-latin.md`.
 
 ## Style
