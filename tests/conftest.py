@@ -183,7 +183,12 @@ async def worker_db_url(
         # DB) are MISCONFIG, not "down": let them propagate loudly so the dev
         # fixes .env.test instead of chasing a misleading "container down" skip.
         pytest.skip("test-PG :5433 is down — bring up deployment/dev/compose.test.yaml")
-    db = "bots_test" if worker_id == "master" else f"bots_test_{worker_id}"
+    # PG_TEST_NS namespaces DBs per concurrent pytest RUN (retro-P13): worktree
+    # review agents set it so two simultaneous suites never DROP each other's
+    # bots_test_gwN databases. Unset → names byte-identical to before.
+    ns = os.environ.get("PG_TEST_NS", "")
+    base = f"bots_test_{ns}" if ns else "bots_test"
+    db = base if worker_id == "master" else f"{base}_{worker_id}"
     try:
         await admin.execute("SELECT pg_advisory_lock($1)", _TEMPLATE_LOCK)
         try:

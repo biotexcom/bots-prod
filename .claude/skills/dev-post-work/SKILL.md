@@ -67,6 +67,20 @@ Dispatch the orthogonal reviewers on the `main..HEAD` diff — code-reviewer · 
 silent-failure-hunter · type-design-analyzer · comment-analyzer · pr-test-analyzer — each owns
 ONE dimension; do NOT average them into a vote. If subagents are UNAVAILABLE → SKIP this step and
 REPORT it; NEVER fall back to a single-context self-review (confirmation bias).
+Dispatch rules (retro-P13):
+- BEFORE dispatch, commit any uncommitted step-1..5 fixes (pre-authorized; no-op when clean) —
+  worktree agents branch from HEAD and would otherwise review stale files.
+- Reviewers that WRITE or MUTATE files (code-simplifier applies edits; pr-test-analyzer /
+  mutation probes break code to prove tests catch it) run with `isolation: "worktree"`, and any
+  pytest they run exports `PG_TEST_NS=<agent-name>` (per-run test-DB namespace,
+  `tests/conftest.py` — two concurrent suites otherwise DROP each other's `bots_test_gwN`
+  databases). Read-only reviewers stay in the shared tree; NOBODY mutates the tree others are
+  reading (proven: a mutating reviewer triggered a phantom «files are being rewritten» alarm and
+  burned a reviewer's budget). Isolation unavailable → two waves: read-only first, mutators after.
+- Dispatch every reviewer with `model: "sonnet"` (Sonnet 5 ≈ 93–96% of Opus-tier on coding
+  benchmarks at 40–60% less; diff review is terminal-workflow-shaped work where Sonnet leads).
+  REVERT criterion: a Post-work whose step-6 finding yield collapses vs the scoreboard baseline
+  (dry-3-fix: ~20 fixes from 6 agents) puts the bug-hunters back on the session model.
 Then process findings with `superpowers:receiving-code-review`: verify each against the codebase,
 triage (fix / reasoned push-back / defer), implement one at a time and test each. No performative
 agreement — push back with technical reasoning when a finding is wrong.
