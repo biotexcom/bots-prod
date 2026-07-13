@@ -1527,9 +1527,13 @@ def _close_capture(deps: BrainTurnDeps, outcome: DialogOutcome) -> None:
      - ONE `brain_dialogs` row for the flow_run_id; `outcome = 'confirmed'`;
        `ended_at IS NOT NULL`; `context` has `model` + `brain_version` (build
        the manager with a tmp_path brain dir so `_system_prompt` exists).
-     - turns in seq order: `message` ("INPUT: анализы" in prompt payload),
-       `brain_reply`, `message` (prompt == "CONFIRMED"), `brain_reply` — the
-       S2 "≥4 turns, CONFIRMED visible" criterion.
+     - turns in seq order — CORRECTED at Execute: the flow above is 2
+       `feed_input`s + 1 `confirm_turn` = 3 sends = SIX turns (`message`,
+       `brain_reply`) ×3, NOT four (the original 4-turn list under-counted the
+       2nd input's pair). Assert `message` ("INPUT: анализы" in prompt payload),
+       `brain_reply`, `message`, `brain_reply`, `message` (prompt ==
+       "CONFIRMED"), `brain_reply` — the S2 "≥4 turns, CONFIRMED visible"
+       criterion (6 ≥ 4).
 - [ ] **Step 2: run**
   `pytest tests/libs/flows/test_brain_dialog_capture_s2.py -v` — expect PASS
   (this is an integration pin, red only if Tasks 5/7 are wrong — its earlier
