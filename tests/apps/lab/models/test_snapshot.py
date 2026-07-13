@@ -6,6 +6,7 @@ from apps.lab.models.snapshot import (
     Slot,
     build_initial_snapshot,
     deviations,
+    finding_entries,
 )
 
 
@@ -43,6 +44,42 @@ def test_snapshot_roundtrips_through_jsonb_dict() -> None:
     snap = build_initial_snapshot(LabProgram.SURROGATE, passport_name=None)
     again = LabSnapshot.model_validate(snap.model_dump(mode="json"))
     assert again == snap
+
+
+def _donor_snapshot_with(*slots: Slot) -> LabSnapshot:
+    base = build_initial_snapshot(LabProgram.DONOR, passport_name=None)
+    by_item = {s.panel_item: s for s in slots}
+    merged = [by_item.get(s.panel_item, s) for s in base.slots]
+    return base.model_copy(update={"slots": merged})
+
+
+def test_finding_entries_emits_only_flagged_filled_slots() -> None:
+    snap = _donor_snapshot_with(
+        Slot(
+            panel_item="us_pelvis_afc",
+            filled=True,
+            has_finding=True,
+            conclusion="аденомиоз матки",
+        ),
+        Slot(panel_item="us_breast", filled=True, has_finding=False),
+        Slot(panel_item="amh", filled=False),
+    )
+    entries = finding_entries(snap)
+    assert entries == [
+        {
+            "kind": "finding",
+            "panel_item": "us_pelvis_afc",
+            "label": "УЗИ малого таза + подсчёт антральных фолликулов",
+            "finding_text": "аденомиоз матки",
+        }
+    ]
+
+
+def test_finding_entries_empty_when_no_findings() -> None:
+    snap = _donor_snapshot_with(
+        Slot(panel_item="us_pelvis_afc", filled=True, has_finding=False),
+    )
+    assert finding_entries(snap) == []
 
 
 def test_slot_uzi_fields_default_and_roundtrip() -> None:
