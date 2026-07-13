@@ -131,20 +131,23 @@ asserts + 2 system-spec syncs. There is no new runtime code path.
   METHOD.md has no rule about non-deterministic probe oracles).
 
 ## ⚠️ Owner — proposals
-- **The producer brain resolves a named weekday WRONG, and wording cannot fix it (probe 7, both
-  runs).** The girl would go to the lab a day late. The design's own principle answers it: «код
-  считает — мозг озвучивает». · re-run: probe 7 of the belt · harden: the code resolves the date, or
-  at minimum STATE carries `TODAY: 2026-07-13 (понедельник)` and the confirm's weekday is
-  code-rendered (same machinery as the §4.22-1 ОЖИДАЕТСЯ line — a natural ф6 addition).
+- ✅ **DECIDED + written into the design (owner 2026-07-13): the named-weekday bug goes to ф6.**
+  Probe 7 (red on BOTH runs — «эта пятница» on Monday 2026-07-13 → Saturday 2026-07-18, printed as
+  «пятница») is now design **§4.22-1a**: the code composes a CALENDAR strip into STATE (a named
+  weekday becomes a lookup, never arithmetic) on the producer AND the normalizer prompts, plus a
+  seatbelt at the existing `[[FACTS: appointment_date]]` choke point (a weekday word in the INPUT
+  whose date falls on another weekday → refuse, ask). An MCP `resolve_date` tool was considered and
+  REJECTED (a round-trip the model may skip; the parsing stays in code either way). The ф6 row of
+  the §4.23-A map carries the slice; **probe 7 of ф1's belt is its regression test — red today, it
+  must go green in ф6.** Nothing to do in this phase.
 - **The sweep made the prompts HEAVIER (+6.4 % lab, +4.0 % normalizer), against §4.23-E3.** §C's
   mandate (a WHY + an applicability line on every rewritten rule) costs more than the 12 duplicate
   families gave back. Accept, or trim? The cheapest lever is `3-examples.md`: it carries **8**
   examples where §4.22 principle 4 itself prescribes **3–5** (≈ −35 lines). · re-run: the token
   table in `token_weight.py` · harden: pick one and let the belt re-measure.
-- **The normalizer surface has NO `TODAY` in its prompt yet reasons about dates** (probe 4: it wrote
-  «сегодня 12 июля» when Tashkent was already the 13th, and counted days to the expected date). Only
-  the producer prompt carries `TODAY:`. · re-run: `grep -n "TODAY" apps/potential/flows/text_input_cli.py`
-  · harden: add a `TODAY:` line to `_build_normalizer_prompt` (prompt CONTENT — outside a wording sweep).
+- ✅ **FOLDED INTO §4.22-1a (same decision):** the normalizer prompt has NO `TODAY` at all yet reasons
+  about dates (probe 4: «а сегодня 12 июля» when Tashkent was already the 13th). It gets the same
+  calendar strip in ф6 — `text_input_cli.py::_build_normalizer_prompt`.
 - **The brain-filename drift-lock is asymmetric** (process-observations row): the assembly test pins
   `"1-formatting" not in assembled` while the brains cite six other files by name. Either the guard
   covers every filename (and the house style becomes «cite section titles»), or it is arbitrary.
