@@ -2233,6 +2233,20 @@ dead-letter lock (`tests/libs/llm/engine/test_brain_corpus_integrity.py`).
 *Dispositions (owner 2026-07-13): items 1 · 2 · 4 · 7 = the ф1а `conveyor-2-brain-pack` phase
 (hand-off seeded, NEXT: Plan); item 3 = DONE (Г-variant-A, `06d53095`); item 5 = Конвейер-3;
 item 6 = right before ф5 (pure Python, no belt).*
+
+> **ф1а SHIPPED 2026-07-13 (Execute).** Item 1 DONE `7ccca6e0` · item 7 DONE `c3dd49d1` · item 4
+> DONE `c6cc835d` · item 2 DONE `002304bd` (QA `common=(uzbek-latin.md,)`, equality-pinned; the
+> engine docstring + `surfaces.md` now name the QA exception). Item 3's ⚠️ belt debt is CLOSED by the
+> same run. **Belt (tag `pack`, vs the ф1-after baseline): 10 PASS · probe 7 red BY DESIGN (ф6) ·
+> probe 1 NOT green — and it never was.** Re-taking both sides proved probe 1 is a pre-existing flake:
+> the operator's Uzbek line carries a Cyrillic character in ≈1 of 3 runs on the ф1-after baseline just
+> as on the new brains (see `runs/SUMMARY-pack-compare.md`). A rule hardening (`c81f5cf7`) removed the
+> mode it aimed at (echoing the source's «(ОАК)» — 0/6 after) but the model still types «bланki» —
+> the Uzbek word «blanki» in Cyrillic — mid-sentence, and prose that names that exact case verbatim
+> does not stop it. **NEW open item 8 (owner):** the «zero Cyrillic» promise needs a DETERMINISTIC
+> guard in code at the one seam where an Uzbek operator line is stored/relayed (`seen_description`),
+> same principle as §4.22-1a's dates («код считает — мозг озвучивает»). Not built in ф1а — out of its
+> locked scope. Prompts came out lighter: lab-operator −4.6%, normalizer −10.0%.
 1. **The normalizer brain tells the producer surface it has no tools.** `CLAUDE.md` §Knowledge
    boundaries: «do not reach for tools — you have none here». Proven on the assembled prompt: the
    SAME 46k-char system prompt carries `8-producer.md`'s orders to call `read_file` /

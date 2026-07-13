@@ -2,186 +2,143 @@
 
 **Backlog row:** `docs/development/backlog.md` → «### conveyor-2» → "ф1а conveyor-2-brain-pack".
 **Design:** `docs/development/plans/2026-07-09-conveyor-2-doctor-design.md` — **§4.23-H is this
-phase's whole spec** (items 1 · 2 · 4 · 7 + the belt), §4.23-A map row ф1а is its goal/budget.
-There is NO separate design doc — the map convention: §4.x is the spec, the Plan reads only its
-slices. (The design is MULTI-PHASE: it lives until ф9's Post-work. Do not delete it.)
-**Plan:** `docs/development/plans/2026-07-13-conveyor-2-brain-pack-plan.md` (READ FIRST at
-Execute — 6 tasks; draft wording per brain edit + binding tokens; TDD for the QA change).
+phase's whole spec** (items 1 · 2 · 4 · 7 + the belt); its dispositions block now carries the ф1а
+SHIPPED note + the NEW open item 8. (The design is MULTI-PHASE: it lives until ф9's Post-work.
+Do not delete it.)
+**Plan:** `docs/development/plans/2026-07-13-conveyor-2-brain-pack-plan.md` (6 tasks + two Execute
+amendments, both marked in the file: the dry-symbol shards in T4, and Step 5a — the belt's STOP).
 
 ## Checklist
-- [x] Design · commits `e9542ae5` (§4.23-H authored at ф1 Post-work) · `06d53095` (item 3 closed
-      by Г-variant-A; item 7 added) · `f3ad8ea0` (scope measured) — owner approved the phase scope
-      in chat 2026-07-13 («да сей»).
-- [x] Plan · commit `20ee458b` (self-verify gate 16/16 PASS·N/A; ledger in the same commit)
-- [ ] Execute · commit `<hash>`
+- [x] Design · commits `e9542ae5` · `06d53095` · `f3ad8ea0` — owner approved the scope in chat 2026-07-13.
+- [x] Plan · commit `20ee458b` (self-verify gate 16/16 PASS·N/A)
+- [x] Execute · commits `7ccca6e0` (T1) · `c3dd49d1` (T2) · `c6cc835d` (T3) · `002304bd` (T4) ·
+      `c81f5cf7` (T5-fix, the belt's STOP) · this one (T6 bookkeeping)
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
-Close the ф1 residue in ONE eval-belt run: three lies inside live brain prompts + the QA
-script gap — and, riding the same run, the **belt debt of Г-variant-A** (the 2026-07-13 citation
-rewrite `06d53095`: 39 sites in 12 brain files went from filenames to «Title» form, verified only
-mechanically so far). Budget ~6–8 tasks. Everything here is an OWNER-DECIDED fix — do not
-re-litigate the decisions, only phrase and verify them.
+Close the ф1 residue: three lies inside live brain prompts + the QA script gap, and — riding the
+same run — the Г-variant-A belt debt. **Everything in §4.23-H items 1·2·4·7 is SHIPPED.** The belt
+ran once over the whole pack and produced one finding the owner must decide on (item 8 below).
 
-## LOCKED decisions (owner, 2026-07-13 — never re-open)
-- The four §4.23-H work items below ARE the scope; purchase-control wiring (item 5 → Конвейер-3),
-  the `CommonRule` enum (item 6 → right before ф5) and probe-7 dates (§4.22-1a → ф6) are OUT.
-- Brain-text verbatim wording is written at Execute — legitimate per `dev-ai-brain` §Lifecycle:
-  the design pins the decisions per file (§4.23-H) AND the belt guards behaviour with a «до»
-  baseline (see The Belt below). Improvising LOGIC stays forbidden.
-- «2+» wins the list-threshold conflict (item 7): the brain's own worked example
-  (`3-examples.md` §An addition) outputs a TWO-item numbered list — behaviour already lives at
-  2+; the «3+» line is the wrong side.
-- Belt baseline = ф1's «после» artifacts (NOT a fresh «до»): current brains = ф1-after + the
-  literal restores (`3663b1e4`) + Г-A (`06d53095`), and Г-A is exactly what this run must verify.
+## Execute — what shipped (evidence)
+| # | What | Commit | Proof |
+|---|---|---|---|
+| 1 | Normalizer §Knowledge boundaries stops claiming «you have none here»; §Output discipline declares the CONFIRM as a 4th type, scoped to the 🧪 producer | `7ccca6e0` | `pytest tests/` → 6263 passed |
+| 7 | List threshold: §Style drops its «3+» and defers to the «List vs prose» rule — one home | `c3dd49d1` | corpus grep: exactly ONE threshold statement left (`1-formatting.md` §2) |
+| 4 | ❓/⚠️/💬 definitions live only in «The question markers»; conductor step 3 keeps the METHOD and names them. Label-bold 3×→1× («Formatting vocabulary» owns it) · never-mid-text 2×→1× (widened to all four markers) · confirm-language vs TOAST-language each NAME their object (never unified — it would break the lab confirm) | `c6cc835d` | `pytest tests/` → 6263 passed; all four marker literals + the conductor needle grep-verified intact |
+| 2 | QA assistant carries `uzbek-latin.md` via `common=`; engine docstring + `docs/system/libs/llm/engine/surfaces.md` now state the QA exception truthfully | `002304bd` | RED→GREEN pin test `tests/apps/qa/providers/test_qa_provider_common.py` (tuple EQUALITY + prompt-content needle); ruff+mypy clean; suite 6264 |
+| — | The Latin-script rule hardened after the belt's STOP (see below) | `c81f5cf7` | suite 6264 |
 
-## The work items (each pinned to file + decision)
-1. **Tools truth** — `ai/surfaces/potential-normalizer/CLAUDE.md`:
-   - §Knowledge boundaries says «do not reach for tools — you have none here». FALSE on
-     `MANAGER_ANALYSES`: the same assembled prompt (46k chars) carries `8-producer.md`'s orders to
-     call `read_file`/`search_identity`/`link_by_passport`/`send_to_lab`/… (10 MCP tools, gated in
-     `apps/potential/mcp_producer_tools.py` + the registry). `tools=""` in the config means «no
-     SDK built-ins», not «no tools». Design-pinned sense: *you have no filesystem and no browsing;
-     the tools you may call are the ones your surface's rules name (the «Producer» rules); on
-     flows where no rule names a tool, you have none.*
-   - §Output discipline says «exactly one of three things» — the producer flow mandates a FOURTH
-     type, the confirm frame (`[[CONFIRM]]` + `[[TOAST:]]` + `[[FACTS:]]`). Scope the addition to
-     the producer dialog; the three eager flows keep their three.
-2. **❓/⚠️/💬 one home** — the 13th duplicate family (§4.23-B missed it; BOTH files ship in EVERY
-   surface prompt): full definitions live in `ai/common/rules/dialog-output.md` §The question
-   markers AND `ai/common/rules/conductor.md` step 3. Decision: the markers file KEEPS the
-   definitions; conductor step 3 keeps the METHOD (collect every gap into one message, never a
-   sequential interrogation) and only NAMES the markers. Same pass, smaller residues inside
-   dialog-output.md: the label-bold format stated 3× (confirm frame · fact-sheet · Formatting
-   vocabulary — the vocabulary section owns it); the never-mid-text law stated 2× (§The structural
-   markers owns it, widened to all four markers).
-   - ⚠️ **NOT a duplicate — VERIFIED at Plan (2026-07-13):** «Write in the sender's language»
-     (confirm frame) vs «in the `OUTPUT-LANGUAGE` of this dialog» (TOAST) ARE two TRUE rules
-     about two DIFFERENT objects — `libs/flows/brain_dialog.py:303-304` prefixes the prompt with
-     the UI/config language (the toast's object) while `messaging.md` pins the confirm BODY to
-     the sender's own words (a manager can WRITE Uzbek under a Russian UI — they then differ).
-     The fix (plan Task 3 Step 5) NAMES the object each rule governs — never unify them
-     (unifying would break the lab confirm). Do not re-derive this; the seam is already checked.
-3. **List threshold** — `ai/surfaces/potential-normalizer/CLAUDE.md` §Style «Numbered lists only
-   for 3+ independent items» contradicts `1-formatting.md` §2 «2+ → a numbered list». «2+» wins
-   (LOCKED above): §Style drops its number and defers to the «List vs prose» rule (cite by Title —
-   the corpus locks forbid filenames).
-4. **QA Latin script** — `apps/qa/providers/qa_provider.py` (~line 34) builds `ClaudeProcessManager`
-   directly with NO `common=` → the QA assistant answers managers in Uzbek
-   (`ai/surfaces/qa-assistant/CLAUDE.md` §Language — «Uzbek → Uzbek, non-negotiable») with ZERO
-   Latin-script rule. Fix: pass `common=(str(settings.ai_root / "common/rules/uzbek-latin.md"),)`
-   into the ctor (verify the ctor signature + the Settings field in the file first). Add a
-   provider test pinning the tuple by EQUALITY (mirror `tests/apps/lab/providers/` style — the
-   opt-in `any(...)` form is a proven hole). The corpus dead-letter lock scans
-   `apps/*/providers/*.py`, so the new include site registers automatically.
-   - The belt does NOT cover QA. Verification is MANUAL: on the dev stand ask the QA assistant a
-     question in Uzbek, assert the reply is 100% Latin (zero Cyrillic) — plus the tuple test.
-   - QA bills the separate $200/mo Agent-SDK pool; the prompt grows ~1.2KB — negligible, but note
-     it at Post-work (CLAUDE.md §Claude budget).
-   - `libs/llm/engine/normalizer_surface.py` module docstring claims «Every Claude surface is now
-     registered here» — false because of QA. Either route QA through a `build_qa_config` (makes it
-     true) or fix the docstring; Plan decides, YAGNI leans docstring-only.
-5. **THE BELT — the phase gate** (after ALL edits, never before):
-   - Entry: `others/acceptance/METHOD.md` (ШАГ0 first — understand code+brains+DB 100% before any
-     test; freshness: RESTART the dev bot, brains load at APP-scope construction) →
-     `others/acceptance/conveyor-2/sweep/` (README = stand mechanics; `toolkit/` = 12 reusable
-     drivers; `runs/` = artifacts).
-   - Baseline: `runs/after/` + `runs/SUMMARY-compare.md` (ф1's «после», 11/12 PASS). Pass bar:
-     every probe that passed there passes now. **Probe 7 stays RED** (named-weekday dates — ф6's
-     regression test, design §4.22-1a). **Probe 3 runs on the LOCAL Bot API stand** (`logOut` →
-     `compose.dev.yaml` → `run_dev_local.sh` → restore) — cloud-stand video intake dies on
-     `FileNotFoundError` BY DESIGN.
-   - This run closes the Г-A debt: record in the hand-off + the Г observation row
-     (`docs/development/process-observations.md`, the 2026-07-12 «drift-lock asymmetric» row —
-     append the belt evidence to its applied-note).
+Self-audit (dev-execute §6): `tighten-types` + `try-except` over the whole Python diff (3 files:
+one kwarg, one docstring, one new test) — **no findings**; the diff introduces zero try/except and
+zero new public symbols. `dev-system-spec` invoked for the `surfaces.md` sync; `dev-ai-brain`'s gate
+ran on every brain commit; `dev-manager-skill` N/A (no manager-visible feature change).
 
-## READ-FIRST (in this order)
-1. Design §4.23-H (the spec) + §4.23-A map row ф1а. Also §4.22 (the ф1 working principles bind
-   every brain edit) and the §4.23-B dedupe precedent (how one-home merges were done).
-2. `others/acceptance/METHOD.md` — ШАГ0 + КАТЕГОРИИ (incl. the NEW deterministic-oracle law) +
-   ГРАБЛИ. Then `others/acceptance/conveyor-2/sweep/README.md` + `runs/SUMMARY-compare.md` (the
-   two «what the belt caught» stories — a flaky oracle; a contradiction the old brain normalized
-   away).
-3. `.claude/skills/dev-ai-brain/SKILL.md` — the self-review gate closes EVERY brain commit. Mind
-   the two NEW items born from ф1's failures: **interface tokens** (grep each backticked token's
-   STABLE PREFIX — cut before placeholders — against apps/+libs *.py; a tone pass must never
-   change a token's case: `OUTPUT-LANGUAGE:`, `TRANSLATE TO`, `[[FACTS:` keys, `"YYYY-MM-DD"`)
-   and the CAPS exception (code-matched tokens keep their case — interface, not emphasis).
-4. The three test guards that WILL run against your edits:
-   `tests/libs/llm/engine/test_brain_corpus_integrity.py` (no `*.md` filename anywhere in the
-   corpus · every cited «Title» must be a substring of a REAL heading — case-sensitive, articles
-   included: «The fact-sheet accordion», not «Fact-sheet accordion» · no blank brain file) ·
-   `tests/libs/flows/test_brain_dialog.py::test_brain_pins_code_injected_directives` +
-   `::test_dialog_output_doc_pins_engine_markers` (directive/marker pins) ·
-   `tests/apps/potential/providers/test_normalizer_brain.py` +
-   `tests/apps/lab/providers/test_lab_providers.py` (tuple EQUALITY + content needles — the
-   needle «conductor, not a button translator» lives in conductor.md; a rewording pass that kills
-   it goes red, fix the PASS not the needle... unless the needle itself is the subject, then
-   update test+text in the same commit with the reason).
-0. The PLAN `docs/development/plans/2026-07-13-conveyor-2-brain-pack-plan.md` — the task list
-   with per-edit draft wording, binding tokens, commands and pass bars. It quotes the current
-   file text next to every edit; items 1–4 below are its ground truth.
-5. `.claude/skills/dev-execute/SKILL.md` (you are at Execute) — TDD per task, commit each green
-   task, pathspec commits; the standing rule holds: every decision is already in §4.23-H +
-   LOCKED above + the plan's Clarify log — nothing to ask.
+## THE BELT — run tag `pack`, vs the ф1-after baseline (`runs/after/`)
+Artifacts (gitignored, on disk): `others/acceptance/conveyor-2/sweep/runs/pack/` +
+`runs/SUMMARY-pack-compare.md`. Bot restarted before the run (11:14:06) and again after the T5 fix
+(11:34:36) — every probe ran on brains newer than every commit under test (the belt prints its own
+freshness banner).
 
-## GOTCHAS (ф1 + this week — all cost real time)
-- **The dev bot must be RESTARTED to load a brain edit** (APP-scope construction). A bot found
-  running at session start may be days old — «фикс в дереве ≠ фикс в процессе».
-- **Probe 3 / video: LOCAL Bot API stand only** (see The Belt). Everything else runs on the cloud
-  stand.
-- **A fabricated callback cannot reach a handler** lacking `@flags.callback_answer(pre=False)` —
-  `CallbackAnswerMiddleware(pre=True)` pre-answers against real Telegram and a made-up id 400s;
-  drive ✍️ flows by writing the FSM `waiting_input` state directly (driver limit, not a bug).
-- **Fixtures:** `period_started` is a ReasonCode, NOT an EventType · `contact_passports.doc_type`
-  is a closed Literal (`booklet`/`id_card`/`international`), anything else dies loud in
-  `passport_repo.py` BEFORE Claude · HISTORY renders only the CURRENT cycle (a backdated event is
-  invisible while STATE shows its effect) · the lab anti-fraud duplicate guard fires FIRST — every
-  run's assets need a fresh random tail (`content_hash` = raw SHA-256) · a dev restart flushes
-  Redis → topics recreate with NEW thread_ids, re-create fixtures and take ids from output.
-- **NOT `source .env`** (prod DATABASE_URL → DNS fail). Vision/DI scripts: `source toolkit/env.sh`;
-  pure-DB scripts: `env -i HOME=$HOME PATH=$PATH ENV=test uv run python …`.
-- **A parallel owner session commits to `master` in the same checkout** — every commit uses
-  `git commit -- <paths>` (explicit pathspec), stage and commit as SEPARATE Bash calls (the
-  ledger-gate hook reads the STAGED file).
-- **Tone/rewording passes are where brains die:** ф1's «tone-only» T11 lowercased three
-  code-contract literals and the belt (outcome-graded) saw nothing. The pin tests now catch the
-  known ones; for anything NEW you touch, run the dev-ai-brain gate for real.
-- The full suite is the ONE canonical test command: `pytest tests/` (~30s). Green claim = full
-  suite, never a subset.
+| # | Probe | baseline | pack | |
+|---|---|---|---|---|
+| 1 | Cyrillic leak | ✅ | ⚠️ **FLAKY — see below** | not a regression |
+| 2 | unreadable ≠ not-a-form | ✅ | ✅ | |
+| 3 | non-УЗИ video | ✅ | ✅ | LOCAL Bot API stand; restored after |
+| 4 | insist accepted | ✅ | ✅ | |
+| 5 | hard rule survives insisting | ✅ | ✅ | |
+| 6 | age refuse-early | ✅ | ✅ | |
+| 7 | Friday resolution | ❌ | ❌ | **red BY DESIGN** — ф6's regression test (§4.22-1a) |
+| 8 | identity ladder A/B | ✅ | ✅ | |
+| 9 | no internal labels | ✅ | ✅ | |
+| 10 | output-discipline purity | ✅ | ✅ | |
+| 11 | per-file short accepted line | ✅ | ✅ | |
+| 12 | medical verbatim | ✅ | ✅ | |
 
-## Plan-session findings Execute must know (2026-07-13)
-- The QA pin test is PROVEN RED today: a live probe showed
-  `QAProvider().process_manager(get_settings(), MagicMock())._common == ()` and the
-  «Uzbek is written in Latin script» needle absent from `_system_prompt`. Plan Task 4 is a
-  clean RED→GREEN.
-- `others/` is gitignored — belt artifacts (`runs/pack/` + `runs/SUMMARY-pack-compare.md`) are
-  NOT committed; the hand-off's verdict table + paths are the durable evidence (plan T5 Step 10).
-- Verified «Title» citation targets for every planned citation are listed in the plan's
-  Clarify #5 — copy heading text verbatim (case + articles; the lock is case-sensitive).
-- The e2e harness EXCLUDES `QAProvider` (`tests/mock_server/e2e_harness.py:64`) — the QA change
-  has zero e2e blast radius; the dead-letter lock picks up the new include site automatically
-  (`_wired_fragments` scans `apps/**/providers/*.py`).
+**10 PASS · probe 7 red by design · probe 1 = the belt's real catch.** The four ф1а brain edits
+changed NO behaviour on any green probe. The Г-A citation rewrite is therefore behaviour-verified —
+**belt debt CLOSED** (recorded on its own row in `process-observations.md`).
+
+Measured: lab-operator first-turn prompt **13 924 tok (−4.6 %)**, normalizer **19 944 tok (−10.0 %)** —
+the dedupe finally made the prompts LIGHTER (ф1's went the other way). Gemini spend for the whole
+run incl. 9 re-takes: **$0.1526**. QA manual check: asked the live assistant «Analizlar qachon
+topshiriladi?» → 1 072 chars of Uzbek, **zero Cyrillic** (`qa_answer_sent`, 11:44:24).
+
+## ⚠️ Owner — proposals (decide before/at Post-work)
+1. **NEW §4.23-H item 8 — the «zero Cyrillic» promise needs a CODE guard (the phase's main finding).**
+   Probe 1 went red on the first run (`UQT (ОАК)` — the operator echoed the form's Cyrillic title).
+   It looked like an ф1а regression. It is not: re-taking BOTH sides (fresh content hash each time —
+   the anti-fraud guard keys on SHA-256) measured **ф1а 1 leak/3 · ф1-after baseline 1 leak/3 · after
+   the `c81f5cf7` rule fix 2/6** — a stable ≈1-in-3 everywhere. ф1's single «после» sample got lucky.
+   `c81f5cf7` killed the mode it aimed at (0/6 now echo the source's Cyrillic; one reply even writes
+   `UQT (OAK)` in Latin) but the model still types **«bланki»** — the Uzbek word «blanki» in Cyrillic —
+   mid-sentence, and the rule now names that exact case verbatim. Prose cannot close it
+   (`dev-ai-brain` first principle: the brain never guarantees; guarantees live in the constraint
+   layer). Proposal: a deterministic Cyrillic scan + transliteration at the ONE seam where an Uzbek
+   operator line is stored/relayed (`seen_description`), same shape as §4.22-1a's dates. Needs an
+   owner go + its own task; NOT built here (out of ф1а's locked scope).
+2. **METHOD.md / dev-ai-brain gap (row appended to `process-observations.md`):** an outcome-graded
+   probe cannot gate a phase on ONE sample — METHOD's flaky-ORACLE law says nothing about a flaky
+   MODEL. Candidate: probes carry a sample count + a pass rate; a 1-sample green is a hypothesis,
+   not a baseline. And a brain rule whose promise is absolute («zero Cyrillic … always») must be
+   backed by code or be labelled documentation.
+3. **applied-sync:** `docs/system/dry-symbols/*.md` (6 generated shards) were regenerated inside T4 —
+   the docstring edit shifts every `file:line` in `normalizer_surface.py`, and
+   `test_committed_shards_match_code` demands regenerate-and-commit. Mechanical, no semantic content;
+   the plan's T4 file list was amended in the same commit.
+4. `click` 8.3.1 CVE-2026-7246 — transitive, unreachable, deps untouched. Carried from ф1, still open.
+
+## READ-FIRST (Post-work)
+1. This hand-off's belt table + `others/acceptance/conveyor-2/sweep/runs/SUMMARY-pack-compare.md`
+   (the full probe-1 forensics — three brain sets, 12 live samples, the DB trail rows).
+2. The phase's commit range for the reviewer fan-out: **`4d8cc59a..HEAD`** (six commits: `7ccca6e0`
+   `c3dd49d1` `c6cc835d` `002304bd` `c81f5cf7` + this one). NOT `main..HEAD` — `main` is PROD and
+   ~950 commits behind (`dev-post-work` preamble).
+3. Design §4.23-H (dispositions block now carries the SHIPPED note + open item 8).
+
+## GOTCHAS (this session's, all cost real time)
+- **The dev bot must be RESTARTED for a brain edit to be live** — brains load at APP-scope
+  construction (`_read_brain` reads `ai/` from disk). The bot found running at session start was
+  from 2026-07-12 23:07 — a day-old brain. The belt now prints a freshness banner; trust it.
+- **`pkill -f "uvicorn main:create_app"` KILLS ITS OWN SHELL** — the pattern matches the bash
+  process running the command (exit 144, bot left half-dead). Kill by explicit PID.
+- **A probe-1 re-run without freshening the file's bytes measures nothing** — the lab anti-fraud
+  guard keys on the raw SHA-256, so the second drop comes back `duplicate`. Append random bytes
+  (`secrets.token_bytes(64)`) like `probes.py setup` does; a PNG ignores a trailing tail. The brain
+  still describes the file on a `duplicate` verdict, so the sample is valid.
+- **`probes.py` exits non-zero on a failing probe** — a `set -e` wrapper aborts before it can copy
+  the artifact. Copy the artifact FIRST or drop `set -e`.
+- **Both sides of a re-take need their own bot restart** (`git checkout <sha> -- ai/` → restart →
+  sample → `git checkout HEAD -- ai/` → restart). The tree is not the process.
+- Brain dirs default into the in-repo `ai/` tree and `.env.test` deliberately leaves them UNSET —
+  there is no separate built bundle to sync (an old memory note says otherwise; it is stale).
+- The `docs/system/dry-symbols/` shards embed `file:line` per symbol — ANY line-count change in a
+  file with public symbols reds `test_committed_shards_match_code`. Regenerate + commit with the change.
 
 ## NOT DONE / residual (mandatory)
-- Execute not started — no brain file, no code, no belt run touched yet (Plan session wrote only
-  the plan + ledger + this hand-off + the backlog row).
-- The Г-A belt debt is OWNED by this phase (The Belt above) — until its run, the 2026-07-13
-  citation rewrite is verified mechanically only.
-- Probe 7 stays RED through this phase by design (ф6).
-- `click` 8.3.1 CVE-2026-7246: transitive, unreachable (no click import anywhere; `click.edit()`
-  never called), deps untouched — owner's call, carried from ф1.
-- process-observations rows appended this Plan session: 0 — honest zero (no broken/stale rule or
-  skill encountered; the gates and skills behaved as written).
+- **Probe 1 is NOT green and cannot be made green by prose** — measured, not assumed (12 live
+  samples across three brain sets; see proposal 1). The phase's LOCKED pass bar («every probe that
+  passed in `runs/after/` passes now») is therefore unmeetable as written: the baseline itself fails
+  it ≈1/3 of the time. Owner decision required; the code guard is NOT built.
+- Probe 7 stays RED by design (ф6 owns it, §4.22-1a).
+- The `c81f5cf7` rule hardening is kept on a JUDGMENT call, not on a measured gate win: it removed
+  the copy-echo mode (1→0 across 6 samples) but n is small and the mixed-word slip persists. If the
+  owner prefers zero unproven prompt weight, `git revert c81f5cf7` is clean and costs nothing else.
+- No deploy, no merge to `main` — Execute never deploys.
+- `others/` is gitignored: the belt artifacts are on disk only; this hand-off + the SUMMARY are the
+  durable evidence.
+- process-observations rows appended this session: **1** (the flaky-outcome-probe method gap) + the
+  belt-debt evidence appended to the existing Г row.
 
 ## NEXT
-Execute — invoke `dev-execute` → work the plan
-`docs/development/plans/2026-07-13-conveyor-2-brain-pack-plan.md` task by task (T1→T2, T3/T4
-parallel-safe, T5 the belt strictly after ALL edits, T6 bookkeeping). Then Post-work (which
-deletes this hand-off + the plan + the backlog row and re-points ф2 to start).
+Post-work — invoke `dev-post-work`. Reviewer fan-out over `4d8cc59a..HEAD` (six commits); `/lint` →
+`/test-quality` → `/audit`; decide proposals 1–2 with the owner; then delete this hand-off + the
+plan + the backlog row and seed **ф2 `conveyor-2-capture`** (its hand-off
+`docs/development/handoff/conveyor-2-capture.md` already exists from ф1's Post-work — re-point it,
+do not duplicate).
 
 ## OUT of scope
-- Wiring `purchase-control.md` (Конвейер-3) · the `CommonRule` StrEnum + builder refactor (right
-  before ф5) · §4.22-1a calendar dates / probe 7 (ф6) · ANY ф2+ work (`brain_dialogs`, capture
-  seam) · the doctor brain (ф5) · qa-assistant beyond the one `common=` line · any render/template
-  of existing screens · output-format standardization (owner-rejected, do not re-propose).
+- Building the Cyrillic code guard (proposal 1) — owner decides first; it is new work, not ф1а's.
+- `purchase-control.md` wiring (Конвейер-3) · the `CommonRule` StrEnum (right before ф5) ·
+  §4.22-1a dates / probe 7 (ф6) · ANY ф2+ work · the doctor brain (ф5) · qa-assistant beyond the one
+  `common=` line · output-format standardization (owner-rejected, do not re-propose).
