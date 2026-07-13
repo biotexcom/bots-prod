@@ -8,11 +8,12 @@ stage (refine the parent slice into a phase spec, as ф2 did with §4.20).
 **Design:** WRITTEN — `docs/development/plans/2026-07-13-conveyor-2-lab-enrich-design.md`
 (refines the parent §4.6-6/7/8 + §4.11 slice; forks resolved: №1 Variant A, №2 confidence gate,
 №4 additive-only; capture carry-ins 2/3/4 collapsed to one task to hold Plan ≤16).
-**Plan:** — not written yet.
+**Plan:** WRITTEN — `docs/development/plans/2026-07-13-conveyor-2-lab-enrich-plan.md`
+(14-task zero-context TDD plan; self-verify gate PASS; done-gate `pytest tests/`).
 
 ## Checklist
 - [x] Design · commit `33726c07`
-- [ ] Plan · commit `<hash>`
+- [x] Plan · commit `<hash>`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
@@ -29,12 +30,12 @@ INDEPENDENT of ф2 (both depend only on ф1, which is DONE); the owner may still
 - Each Plan ≤16 tasks (exceed → owner re-slices) — a hard conveyor-2 constraint.
 
 ## SCOPE of next step
-**Plan** (`dev-plan`) — turn `2026-07-13-conveyor-2-lab-enrich-design.md` into a zero-context TDD
-plan of ≤16 tasks. The design's §3 table is the change list; §4 the detail; §5 the risks to test
-against. Watch the two design-flagged execution risks: (1) centralize the special slot ids
-(`AFC_SLOT_ID`/`ANKETA_SLOT_ID`/`BLOOD_SLOT_ID`) + a drift-lock (§5.1); (2) Variant A close-key
-reconciliation — grep EVERY `close_for`/`leave_claude_surface` site so open-key == close-key incl.
-`operator_id` (§4.8, §5.4). Full-suite `pytest tests/` is the done-gate. Plan asks the owner nothing.
+**Execute** (`dev-execute`) — implement `2026-07-13-conveyor-2-lab-enrich-plan.md` task-by-task
+(T1→T14) with TDD: write the failing test IN FULL → run → FAIL → minimal impl → run → PASS →
+`/lint` the touched files → commit each green task. The plan's §"Task graph" gives the order;
+T7/T10/T11/T12 are `[P]` (independent). Full-suite `pytest tests/` is the done-gate before the
+Execute hand-off. Do NOT re-plan — the design is frozen; if the plan is wrong mid-Execute, note it
+and fix minimally, don't redesign.
 
 ## Carry-in from ф2 Post-work — the Design MUST fold these in (owner decision 2026-07-13)
 Four capture (ф2) residuals from the ф2 Post-work reviewer fan-out (full context in the close
@@ -84,27 +85,61 @@ Design each into the plan (or explicitly reject with a reason):
 3. The dry catalog (`.claude/skills/dry/SKILL.md`) BEFORE designing new slot/render helpers —
    the lab already has slotting + board-render machinery to reuse.
 
-## GOTCHAS
+## GOTCHAS (from Plan — read before Execute)
+- **SURROGATE_DONOR pelvic swap (T1, subtle).** `_SURROGATE_DONOR` is built by spreading
+  `*_SURROGATE`, which carries `us_pelvis` (NOT the AFC variant) — probe-confirmed
+  `SUR_DONOR pelvic ids == ['us_pelvis']`. The design wants the donor AFC pelvic there. So T1
+  rebuilds `_SURROGATE_DONOR` with a comprehension that swaps `us_pelvis` → `us_pelvis_afc` in
+  the spread; SURROGATE (non-donor) KEEPS `us_pelvis`. DONOR ALREADY has `us_pelvis_afc`.
+- **Panel counts (T1).** Post-change: SURROGATE 33→34 (+анкета), SURROGATE_DONOR 36→36
+  (−fluoro +анкета, pelvic swap net 0), DONOR 11→11 (−fluoro +анкета). Hardcoded count
+  assertions to update: `tests/apps/lab/features/board/test_render.py:33` (33→34) and `:34`
+  (stays 36); `tests/apps/lab/scenarios/test_lab_board_e2e.py:224` (SURROGATE 33→34). Анкета is
+  `kind="analysis"` (a DOCUMENT), so the ultrasound-count tests (SUR=5, DON=2) are UNAFFECTED.
+- **Blood validation lives in the TOOL layer (T6), not the service.** `_run_record` re-validates
+  `blood_type` against `BloodType` (UNKNOWN="Не знаю" EXCLUDED) → `None` on garbage, mirroring
+  the `_parameter` confidence re-validation (`mcp_tools.py:157`). `record()` receives an
+  already-valid `str | None`. The hook fires only when a `blood_group_rh` slot was filled THIS
+  call (`slot.filled and slot.file_id == inp.file_id`).
+- **Variant A close-key (T11) — the 7 sites + `operator_id`.** `leave_claude_surface` gains a
+  required `operator_id`; lab dialog passes `cb.from_user.id` (×2:
+  `apps/lab/features/dialog/handlers.py` ~277/~321), producer/qa/text_input_cli pass `tid`
+  (dialog_key == initiator_id == manager tid there): `producer_dialog.py` ~157/~554,
+  `text_input_cli.py` ~188, `qa_tab_service.py` ~28/~39. `registry_key` → 3-tuple
+  `(surface, key, initiator_id)`. `_close_capture` uses NEW `recorder.close_meta(capture_meta,…)`
+  (single source, carry-in 3) — drops `deps.dialog_key`. The required kwarg makes a missed site a
+  mypy/TypeError, not a silent leak. Automint handles (`register=False`) are unaffected.
+- **Carry-in 2 is ordering only (T12).** `recorder.drain()` is ALREADY wired at container
+  teardown (`libs/providers/dialog_capture.py:23`); the fix is `await drain_pending_streams()`
+  (the fire-and-forget STREAM tasks in `claude_runner._pending`) BEFORE `container.close()` in
+  `main.py` (~line 369), so producers finish enqueuing before the recorder drain flushes.
+- **DRY cards (T11).** The `libs.llm.capture.model` + `.recorder` cards document the registry key
+  `(surface, dialog_key)` — update both to the 3-tuple IN THE SAME COMMIT (CLAUDE.md standing
+  exception 3).
 - ф1 fixture traps that recur in lab tests: `period_started` is a ReasonCode (NOT an EventType);
   `contact_passports.doc_type` is a closed Literal; HISTORY renders only the CURRENT cycle.
 - Timezone: any manager-facing date/day arithmetic uses `business_today()` / `now_tashkent()`
   from `libs/core/timezone.py` — never a naive clock (see `.claude/rules/timezone.md`).
-- Migrations land in `db/migrations/{call_bot,potential,lab,conduit}/` namespaced dirs; never
-  edit an applied migration — ship a new `NNN_*.sql`.
+- **NO migration** — all changes additive JSONB / existing columns. `tests/libs/test_migrate_fresh_db.py:77`
+  (`applied == 37`) MUST stay 37; a task adding a `db/migrations/**` file is WRONG.
 
 ## NOT DONE / residual (mandatory)
-- Design DONE (design doc written, owner-approved 2026-07-13). Plan / Execute / Post-work NOT
-  started — no plan, no code yet.
+- Plan DONE (14-task TDD plan written, self-verify gate PASS — see the plan's `## Self-verify
+  (gate — Plan)` block; ground-truth + RED-fixtures proven by `uv run python` probes this
+  session). Execute / Post-work NOT started — NO code written yet, NO tests run beyond the
+  Plan-time probes.
 - ф3 is NOT DEPLOYED (the whole conveyor-2 waits for the owner's big-bang; cherry-pick to prod is
   blocked by the apps-move, per the Обзвон-1 deploy-blocker note). ф3 inherits this.
-- The 4 ф2-capture carry-ins are DESIGNED (design §4.8 item 1 Variant A; §4.9 items 2/3/4 as one
-  task). Still need CODING in Execute — nothing implemented yet.
-- Design defers to Plan/Execute: the slot-id constants + drift-lock (§5.1) and the Variant A
-  close-key reconciliation across all call sites (§4.8, §5.4) — both are execution-risk
-  mitigations, not open design questions.
+- The 4 ф2-capture carry-ins are PLANNED (T11 = carry-ins 1+3; T12 = carry-ins 2+4). Still need
+  CODING in Execute.
+- Plan §-refs the executor must follow, NOT open questions: slot-id constants + drift-lock (T1 /
+  design §5.1); Variant A close-key reconciliation across the 7 sites (T11 / design §4.8, §5.4);
+  the SURROGATE_DONOR pelvic swap (T1 / clarify-log C2). All resolved in the plan.
+- process-observations: 0 lines appended this session (no rule/skill defect surfaced during Plan).
 
 ## NEXT
-Plan — invoke `dev-plan` → read the written design in full, then write the ≤16-task TDD plan.
+Execute — invoke `dev-execute` → implement the plan T1→T14 (TDD, commit each green task);
+done-gate `pytest tests/` before the Execute hand-off.
 
 ## OUT of scope
 - ф4+ scope (core tables/groups/dispatch, verdict, plans-gates, messaging, triage, questions).
