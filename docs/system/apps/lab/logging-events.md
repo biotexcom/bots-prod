@@ -58,6 +58,8 @@ Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_c
 | `lab_intake_error` | ERROR | `category`, `error` — a Claude failure (now ALSO the `final_check` completeness turn — fix-2 H1), throttled ~1/h per category before the error topic |
 | `lab_intake_error_throttled` | WARNING | `category` — a Claude failure suppressed by the 1/h throttle |
 | `lab_sink_write_failed` | ERROR | `send_id` — (fix-2 H2) the collected sink write failed on an INFRA error; `collected_reported` stays False so the next `mark_collected` replays it (a BUG propagates, is NOT logged here) |
+| `lab_blood_type_verified` | INFO | (ф3 §4.5) `send_id`, `contact_id` — a `record()` closing the `blood_group_rh` slot with a valid `blood_type` fired the sink's `blood_type_verified` hook (overwrites `contacts.blood_type` + audit event) |
+| `lab_blood_sink_failed` | ERROR | (ф3 §4.5) `send_id` — the blood-group sink hook failed on an INFRA error; best-effort, swallowed (the lab UI is never broken); a BUG propagates |
 | `lab_intake_edit_failed` | WARNING | `error` — a per-file reply edit hit a stale message |
 
 Retired in fix-2: `lab_final_check_error` (H1 now routes through `lab_intake_error`), `lab_header_post_failed` / `lab_header_anim_failed` (the text N/M header + walking-dots animator are gone — the pinned unified card replaces them, §4.11B).
@@ -139,6 +141,7 @@ Retired in fix-2: `lab_final_check_error` (H1 now routes through `lab_intake_err
 |---|---|---|
 | `lab_sink_write_failed` | ERROR | `send_id`, `milestone` — the sink raised; isolated (`_report_milestone`), lab flow continues |
 | `lab_sink_event_written` / `lab_sink_skipped_duplicate` | INFO | (potential adapter `apps/potential/adapters/lab_sink.py`) `contact_id`, `send_id`, `event_type` — idempotency skip is loud |
+| `lab_sink_blood_written` | INFO | (ф3 §4.5, potential adapter) `contact_id`, `value` — the `blood_type_verified` hook wrote the audit event + overwrote `contacts.blood_type` (idempotency skip reuses `lab_sink_skipped_duplicate`) |
 | `lab_send_cancelled_started` / `_completed` | INFO | `send_id`, `reason` (`rescheduled` / `closed_by_manager`) |
 | `lab_send_cancel_noop` | INFO | `send_id` — already cancelled/terminal (idempotent) |
 | `lab_deliver_started` / `_completed` | INFO | `lab_id`, `send_id` — manager message posted into the girl/general topic |

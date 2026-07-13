@@ -99,7 +99,8 @@ milestone to the ACTIVE send.
 |---|---|---|
 | `lab_came` | `send_id`, `came_on` | analyses stays ACTIVE, `came_on` set → card 🔵 «сдаёт анализы» / «ждём результат N дн.» |
 | `lab_no_show` | `send_id`, `on_date` | analyses CLOSED_NEGATIVE `lab_no_show` (empty `full_*`) → 🔴 flag until a manager resolves it |
-| `analyses_collected` | `send_id`, `collected_on`, `deviations` (list of `{panel_item, name, value, unit, reference, flag, ref_version?, extraction_confidence?, needs_review?}`) | analyses CLOSED_SUCCESS, keeps `send_id` → 🟢 + deviations accordion |
+| `analyses_collected` | `send_id`, `collected_on`, `deviations` (list of `{panel_item, name, value, unit, reference, flag, ref_version?, extraction_confidence?, needs_review?}` numeric entries + ф3 `{kind:"finding", panel_item, label, finding_text}` УЗИ entries) | analyses CLOSED_SUCCESS, keeps `send_id` → 🟢 + deviations accordion (finding renders `⚠️ {label}: {finding_text}`) |
+| `blood_type_verified` | `value`, `file_id` | (ф3 §4.5, lab-written) audit trail behind the `contacts.blood_type` overwrite; read by nobody in the fold today (a future AI-verdict corpus consumes it); idempotent on `value` |
 | `lab_message` | `send_id?`, `direction` (`lab`/`manager`), `section=analyses`, `text_uz`, `text_ru`, `file_ids`, `reply_to_event_id?` | no fold state change; feeds the 💬 unseen counter + advisor HISTORY |
 | `partner_messages_seen` | `section=analyses`, `up_to_event_id` | clears 💬 for messages `id ≤ up_to_event_id` (never rendered) |
 | `identity_check_pending` | `other_contact_id`, `matched_on` | main-card ⏳ identity-check-pending line until a newer `contact_link_suspected` OR `identity_refuted` for the same pair resolves it (fix-3) |

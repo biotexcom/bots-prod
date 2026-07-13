@@ -148,8 +148,9 @@ leaves a claimable row and edits the operator-visible ladder. The order:
    `VideoExtractError` (or any error) falls through the existing `except Exception`
    catch-all → parked for retry (the video branch never raises into its caller).
 
-`record(*, send_id, inp: SlottingInput, operator_id, file_kind=None) -> dict` — the
-tool's CODE write-path. BEFORE the locked mutate it runs the **cross-contact
+`record(*, send_id, inp: SlottingInput, operator_id, file_kind=None,
+blood_type=None) -> dict` — the tool's CODE write-path (ф3 added the enum-validated
+`blood_type`). BEFORE the locked mutate it runs the **cross-contact
 duplicate guard** (fix-2b §4.3, `_foreign_duplicate(send, file_id)`): read-only —
 looks up the file's `content_hash` (via `FilesRepository.by_telegram_file_id`) and
 asks `LabRepository.foreign_slotted_contact(content_hash, exclude_contact_id=
@@ -217,17 +218,31 @@ unregistered) and `register_surface(build_lab_operator_config(...))`.
   `extraction_confidence` is the reader's own certainty, `needs_review` derived
   in `mcp_tools._parameter` when confidence is low) · `Slot{…, lab_source}`
   (the lab's name, filled by `record()` via `dataclasses.replace` from the
-  registry) ·
+  registry) · `Slot{…, conclusion?, recommendation?, has_finding}` (ф3 §4.1
+  ultrasound storage: the «Заключение:»/«Рекомендовано:» text verbatim +
+  the reader's has-pathology judgment; additive, old jsonb parses via the
+  `None`/`False` defaults, database.md §20) ·
   `FileTrail{file_id, verdict, form_date, seen_description, processed_at,
   duplicate_of_contact_id?, duplicate_of_name?}` (fix-2b §4.3: the last two are
   set only for `REJECTED_DUPLICATE_FOREIGN`; additive — old jsonb parses via the
   `None` defaults, database.md §20 — and the poller repaint renders the named
   warning idempotently).
   Deviations are a DERIVED view over filled slots (`flag != normal`) — never stored.
+  `finding_entries(snap)` (ф3 §4.4) is a second derived view: one `{kind:"finding",
+  panel_item, label, finding_text}` dict per filled slot with `has_finding` — the RU
+  `label` is read from `panels.py` on the LAB side and travels in the sink payload so
+  `potential` never imports `panels.py` (boundary-safe).
   Seeded at `create_send` (program + passport_name + one empty `Slot` per panel item).
-- **Panels** — `lab/features/board/panels.py`: `PanelItem{id, display, kind}`;
+- **Panels** — `lab/features/board/panels.py`: `PanelItem{id, display, kind, label_ru,
+  is_document}` (ф3 §4.6: `label_ru` = the RU medical term that rides the sink payload;
+  `is_document` marks a paper document — the анкета — that has no freshness dedup);
   ultrasound split into specific sub-slots (surrogate 5, donor 2). `id` is the slot
-  key; `display` the label. Counts: surrogate 33, surrogate+donor 36, donor 11.
+  key; `display` the UZ label. Module constants `AFC_SLOT_ID`/`ANKETA_SLOT_ID`/
+  `BLOOD_SLOT_ID` (ф3 §5.1) centralize the special slot ids the seatbelt / анкета /
+  blood hook key on; a drift-lock (`test_panel_special_slots_drift.py`) pins which
+  programs carry each. Counts: surrogate 34, surrogate+donor 36, donor 11 (ф3: анкета
+  added to all; `fluorography` dropped from donor/surrogate+donor; the donor +
+  surrogate+donor pelvic УЗИ is the antral-follicle-count variant `us_pelvis_afc`).
 - **Freshness** — `MAX_AGE_DAYS=14` (fix-1 D4, owner: «2 weeks covers holidays»).
   ≤14d ACCEPTED · >14d REJECTED_OLD (undated forms stay accepted). The 8-60-day
   «accepted-stale» band is DEAD; `FileVerdict.ACCEPTED_STALE` + `Freshness` were
@@ -250,7 +265,20 @@ unregistered) and `register_surface(build_lab_operator_config(...))`.
   kwargs: when the operator's FINAL `mark_collected` lands,
   `_report_collected` sends `analyses_collected` (deviations serialized WITH
   the §9А provenance fields) through the seam — the manager's card turns 🟢
-  (`docs/system/apps/potential/lab-receive.md`).
+  (`docs/system/apps/potential/lab-receive.md`). ф3 §4.4: the `deviations`
+  list now also carries `finding_entries(snap)` — each УЗИ finding stamped
+  `kind="finding"` with its RU `label` + verbatim `finding_text`; the potential
+  parser renders it `⚠️ {label}: {finding_text}` inside the SAME deviations
+  accordion under the 🟢 line.
+- **Blood-group hook (ф3 §4.5).** After a `record()` that ACCEPTED a fill closing
+  the `blood_group_rh` slot THIS call AND carried a valid `blood_type` (enum-
+  validated in the tool layer, UNKNOWN excluded), `_report_blood` fires the sink's
+  `blood_type_verified(contact_id, value, file_id)` — it overwrites
+  `contacts.blood_type` (the lab is the authority, parent §4.6-8) and writes an
+  idempotent `blood_type_verified` audit event (keyed on the value, so a poller
+  replay of the same group is skipped). Post-commit + best-effort: an INFRA failure
+  is `logger.exception("lab_blood_sink_failed")` + swallowed (the lab UI is never
+  broken); a bug propagates. Logs `lab_blood_type_verified` (INFO) when fired.
 - Every captured file is auto-classified at capture (`libs/files/capture.py`
   → `libs/vision/classifier.py::FileClassifier`, Gemini Flash): hash-dedup
   reuses an earlier verdict (`category_by_hash`), else a fire-and-forget task
@@ -378,6 +406,29 @@ reuses the operator's existing clarifying-question behaviour). Never a silent mi
 **Freshness.** УЗИ videos rarely carry a printed date → `form_date=None` is normal; a
 dateless first fill is ACCEPTED (the existing «missing date never replaces a dated fill»
 rule applies). No new freshness logic.
+
+### 9e. ф3 enrichment — УЗИ storage, donor AFC seatbelt, анкета multi-page, blood
+
+**`record_analysis` schema (`lab/mcp_tools.py`).** Each slot item gains optional
+`conclusion`/`recommendation` (strings), `has_finding` (bool), `afc_present` (bool,
+defaults True when absent). A top-level optional `blood_type` (string) is enum-validated
+by `_valid_blood_type` against `BloodType` (UNKNOWN/garbage → `None`, mirroring the
+`_parameter` confidence re-validation) and threaded into `record(..., blood_type=…)`. The
+schema `required` list is UNCHANGED — every new field is optional, so a blood-test document
+slots exactly as before. `_decisions` threads the four УЗИ fields into `SlotDecision`.
+**Donor-pelvic AFC seatbelt (`apply_slotting`, deterministic, code-only).** When a decision
+targets `AFC_SLOT_ID` (`us_pelvis_afc`) and `afc_present is False`, `apply_slotting` returns
+`FileVerdict.MISSING_FOLLICLE_COUNT` and the slot does NOT close (the file is kept in the
+trail). Placed AFTER the name/form/panel/freshness gates so a foreign/stale file still
+rejects first; fires only on a would-be-valid pelvic donor fill. The per-file reply is
+RU «⚠️ Нет подсчёта фолликулов» / UZ «⚠️ Follikulalar soni yo'q — uzistdan qo'shishni
+so'rang». `SURROGATE` (non-donor) keeps the plain `us_pelvis`.
+**Анкета multi-page (`apply_slotting`).** A DOCUMENT slot (`is_document`, via the
+`_document_slot_ids(snapshot)` helper) has no `form_date` and its pages legitimately repeat:
+a fill targeting an already-filled document slot with a DIFFERENT `file_id` is ACCEPTED and
+appended (the `_is_newer` date-replace branch is skipped for document slots); the J2 same-
+`file_id` idempotency still no-ops. The УЗИ `conclusion`/`recommendation`/`has_finding` are
+stored onto the filled slot at the existing `slot.model_copy(update=…)` site.
 
 ### 9c. Transport — the whole bot on a local Bot API server
 

@@ -19,13 +19,21 @@ so a potential-side outage never breaks the lab's own flow.
 |---|---|---|---|
 | `sent_to_lab` | ACTIVE, `send_id` set | 🟡/🟠 by date («ждём») | — |
 | `lab_came` | ACTIVE + `came_on` | 🔵 `taking_analyses()` on the day; then «ждём результат N дн.» (`waiting_results(days)`, Tashkent day arithmetic) | — |
-| `analyses_collected` | CLOSED_SUCCESS, keeps `send_id` + `deviations` | 🟢 + `<blockquote expandable>` of `deviation_line()`s (↑/↓ vs the printed reference) or `no_deviations()` | `💤 ✅ 🧪` |
+| `analyses_collected` | CLOSED_SUCCESS, keeps `send_id` + `deviations` | 🟢 + `<blockquote expandable>` of `deviation_line()`s (↑/↓ vs the printed reference) or `no_deviations()`; a ф3 УЗИ finding renders `⚠️ {label}: {finding_text}` in the SAME block | `💤 ✅ 🧪` |
+| `blood_type_verified` | (audit only — no fold state) | — (the card's `🏥 {blood_type}` line reads `contacts.blood_type`, which the lab hook overwrote) | — |
 | `lab_no_show` | CLOSED_NEGATIVE `lab_no_show`, empty `full_*` | 🔴 + `lab_no_show_fact()` — an unresolved FLAG, not a reasoned close | `💤 🔴 🧪` |
 | `close_send` after 🔴 | CLOSED_NEGATIVE `no_show` via `supersedes_send_id` | standard reasoned ❌ + accordion | `💤 ❌ 🧪` |
 | `reschedule_send` | new ACTIVE send (`supersedes_send_id` closes the old round) | back to 🟡/🟠 | — |
 
 `Deviation` is a frozen dataclass (`models/analyses_state.py`); parsing is
-tolerant (`_parse_deviations` drops malformed entries, never crashes a fold).
+tolerant (`_parse_deviations` drops malformed entries, never crashes a fold). ф3
+added a discriminated `kind: "numeric" | "finding"` (default `"numeric"` → old
+payloads read numeric) + `finding_text`/`label`; `flag` is `| None` (a finding has
+no direction). `_parse_deviations` branches on `kind` — a finding needs only
+`panel_item`/`label`/`finding_text`; `deviation_line` renders a finding
+`⚠️ {label}: {finding_text}` (form-verbatim, same string both languages). The
+lab-side `finding_entries(snap)` produces these entries; the RU `label` rides the
+sink payload so `potential` never imports the lab panels (boundary-safe).
 
 ## Manager conduct — through the brain only (D5b)
 The transitional waiting sub-card died in 1d: EVERY 🧪 tap (EMPTY, CLOSED and

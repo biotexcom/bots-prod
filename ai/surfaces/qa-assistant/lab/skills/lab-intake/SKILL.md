@@ -1,6 +1,6 @@
 ---
 name: lab-intake
-description: Use when the lab operator (or the owner) asks about uploading analysis RESULT FORMS or an ultrasound VIDEO into a woman's topic — what the short reply under each file means, the Uploading / Checking stages, why a form is accepted / accepted-as-old / rejected (different name, older than two months, not in her list) / duplicate / not-a-result, why a video is filed into the SPECIFIC ultrasound slot for the region it shows (or asked to be resent when the region is unclear) or rejected as not-an-ultrasound, the N/M progress counter, when the list turns green "Collected", and what happens when the reader is busy and the file waits.
+description: Use when the lab operator (or the owner) asks about uploading analysis RESULT FORMS or an ultrasound VIDEO into a woman's topic — what the short reply under each file means, the Uploading / Checking stages, why a form is accepted / accepted-as-old / rejected (different name, too old, not in her list) / duplicate / not-a-result, why a video is filed into the SPECIFIC ultrasound slot for the region it shows (or asked to be resent when the region is unclear) or rejected as not-an-ultrasound, why a donor's pelvic ultrasound with no antral-follicle count is not counted and asked to be re-sent, how the registration questionnaire is uploaded as several pages, how an ultrasound conclusion and a blood group reach the manager, the N/M progress counter, when the list turns green "Collected", and what happens when the reader is busy and the file waits.
 ---
 
 # Uploading analysis results (lab side)
@@ -54,6 +54,7 @@ The status is the bot's verdict on that one file:
 | Status (top line) | Meaning |
 |---|---|
 | 🟢 Accepted | A valid result for her list; filed (also an accepted ultrasound video) |
+| ⚠️ No follicle count | A donor's pelvic ultrasound with no antral-follicle count — the slot stays open, ask the узист to add the count and re-send (see §8a) |
 | ⚠️ Not an ultrasound video | A video that is not an ultrasound — nothing filed |
 | 🟢 Accepted, older than a week | Valid and filed, but the form is more than a week old (still counts) |
 | 🔁 Duplicate | The same slot already holds a newer form; this one is kept for history, not counted |
@@ -118,6 +119,16 @@ When every slot in her required list is filled, the bot does a **final check** t
 
 ---
 
+## 8a. Special forms — the donor ultrasound, the questionnaire, the ultrasound conclusion
+
+A few forms behave a little differently, so the operator knows what to expect:
+
+- **A donor's pelvic ultrasound** must state the **antral-follicle count** — that count is exactly what her donor list needs. If the form has it, the slot fills as usual; if the count is missing, the bot does **not** close the slot and replies **⚠️ No follicle count**. Ask the sonographer to write the count in and re-send the form. This guards against a pelvic ultrasound that looks complete but is missing the one number the donor programme requires.
+- **The registration questionnaire** — the paper form filled at the registration desk — is one required item on her list. It is often **several photographed pages**; send them all. Each page is accepted (they are not treated as duplicates of each other), and the item counts as done once at least one page is in.
+- **An ultrasound conclusion** (the sonographer's written verdict) and a **blood-group** form are read like any other form. The operator never sees the medical text or the group — as always, those go to the manager (a named ultrasound finding shows up on the manager's card, and a clearly-read blood group fills into her card automatically). The operator only sees the short status line.
+
+---
+
 ## 9. Who can do this
 
 Only the lab operator (and the owner) act in the group — the same access as the board. Managers who can see the group are read-only observers. Before a woman is marked 🟢 Came, dropping a file only gets the «🔴 She has not arrived yet» reply.
@@ -142,6 +153,7 @@ Every on-screen word lives here once. Body sections above refer to them by emoji
 | Meaning | RU | UZ |
 |---|---|---|
 | Accepted | `🟢 Принято` | `🟢 Qabul qilindi` |
+| No follicle count | `⚠️ Нет подсчёта фолликулов` | `⚠️ Follikulalar soni yo'q — uzistdan qo'shishni so'rang` |
 | Accepted, older than a week | `🟢 Принято, старше недели` | `🟢 Qabul qilindi, bir haftadan eski` |
 | Different name (rejected) | `⛔ Другое имя` | `⛔ Boshqa ism` |
 | Older than 2 months (rejected) | `⛔ Старше 2 месяцев` | `⛔ 2 oydan eski` |
