@@ -11,7 +11,7 @@ stage (refine the parent slice into a phase spec, as ф2 did with §4.20).
 **Plan:** — not written yet.
 
 ## Checklist
-- [x] Design · commit `bdf1b05f`
+- [x] Design · commit `33726c07`
 - [ ] Plan · commit `<hash>`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
