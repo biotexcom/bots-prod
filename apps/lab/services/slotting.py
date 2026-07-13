@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
+from apps.lab.features.board.panels import AFC_SLOT_ID, panel_items
 from apps.lab.models.duplicate import ForeignDuplicate
 from apps.lab.models.enums import FileVerdict, Freshness
 from apps.lab.models.snapshot import FileTrail, LabSnapshot, Parameter, Slot
@@ -39,6 +40,14 @@ class SlotDecision:
     panel_item: str
     analysis_name: str
     parameters: list[Parameter] = field(default_factory=list)
+    # ф3 §4.2 УЗИ storage — the sonographer's verdict text + the reader's judgment.
+    conclusion: str | None = None
+    recommendation: str | None = None
+    has_finding: bool = False
+    # ф3 §4.2 donor-pelvic AFC seatbelt: the operator sets this False only for a
+    # `us_pelvis_afc` бланк that omits the antral-follicle count. Defaults True so
+    # every other slot is unaffected.
+    afc_present: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +83,13 @@ def is_complete(snapshot: LabSnapshot) -> bool:
     return all(slot.filled for slot in snapshot.slots)
 
 
+def _document_slot_ids(snapshot: LabSnapshot) -> frozenset[str]:
+    """The panel's DOCUMENT slot ids (анкета) — multi-page, no freshness dedup."""
+    return frozenset(
+        item.id for item in panel_items(snapshot.program) if item.is_document
+    )
+
+
 def _with_trail(
     snapshot: LabSnapshot,
     *,
@@ -104,7 +120,7 @@ def _with_trail(
     return snapshot.model_copy(update=update)
 
 
-def apply_slotting(  # noqa: C901
+def apply_slotting(  # noqa: C901, PLR0912  (ф3: +AFC seatbelt +document-slot branch)
     snapshot: LabSnapshot,
     inp: SlottingInput,
     *,
@@ -177,6 +193,14 @@ def apply_slotting(  # noqa: C901
     if freshness is Freshness.TOO_OLD:
         return reject(FileVerdict.REJECTED_OLD)
 
+    # ф3 §4.2 donor-pelvic AFC seatbelt (deterministic, code-only): an otherwise-
+    # valid donor pelvic УЗИ бланк whose antral-follicle count is missing does NOT
+    # close its slot. Placed AFTER the name/form/panel/freshness gates so a
+    # foreign/stale file still rejects first; fires only on a would-be-valid fill.
+    if any(d.panel_item == AFC_SLOT_ID and not d.afc_present for d in inp.decisions):
+        return reject(FileVerdict.MISSING_FOLLICLE_COUNT)
+
+    doc_slot_ids = _document_slot_ids(snapshot)
     slots = list(snapshot.slots)
     by_item = {slot.panel_item: idx for idx, slot in enumerate(slots)}
     filled_any = False
@@ -191,8 +215,12 @@ def apply_slotting(  # noqa: C901
             # (a poller re-run must never scare the operator with a false 🔁).
             filled_any = True
             continue
-        if slot.filled and not _is_newer(inp.form_date, slot.form_date):
+        is_doc = decision.panel_item in doc_slot_ids
+        if slot.filled and not is_doc and not _is_newer(inp.form_date, slot.form_date):
             continue  # same-or-older than the current fill → keep it (duplicate)
+        # ф3 §4.2 анкета multi-page: a DOCUMENT slot has no form_date and its pages
+        # legitimately repeat — a different-file_id page is accepted+appended, not
+        # date-deduped (the J2 same-file_id idempotency above still no-ops).
         slots[idx] = slot.model_copy(
             update={
                 "filled": True,
@@ -202,6 +230,9 @@ def apply_slotting(  # noqa: C901
                 "form_date": inp.form_date,
                 "analysis_name": decision.analysis_name,
                 "parameters": decision.parameters,
+                "conclusion": decision.conclusion,
+                "recommendation": decision.recommendation,
+                "has_finding": decision.has_finding,
                 "filled_by": operator_id,
                 "filled_at": now,
             }

@@ -542,6 +542,124 @@ def test_old_trail_json_parses_without_duplicate_fields() -> None:
     assert entry.duplicate_of_name is None
 
 
+def test_afc_seatbelt_blocks_donor_pelvic_without_count() -> None:
+    # ф3 §4.2: a donor pelvic УЗИ бланк with no antral-follicle count does NOT
+    # close the slot — verdict MISSING_FOLLICLE_COUNT, slot stays open, the file
+    # is kept in the trail (never lost).
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(
+            seen_description="kichik tos UZI",
+            decisions=[
+                SlotDecision(
+                    panel_item="us_pelvis_afc",
+                    analysis_name="УЗИ малого таза",
+                    afc_present=False,
+                )
+            ],
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.MISSING_FOLLICLE_COUNT
+    slot = next(s for s in snap.slots if s.panel_item == "us_pelvis_afc")
+    assert slot.filled is False
+    assert len(snap.trail) == 1
+
+
+def test_afc_present_true_closes_slot() -> None:
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(
+            decisions=[
+                SlotDecision(
+                    panel_item="us_pelvis_afc",
+                    analysis_name="УЗИ малого таза",
+                    afc_present=True,
+                )
+            ],
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.ACCEPTED
+    slot = next(s for s in snap.slots if s.panel_item == "us_pelvis_afc")
+    assert slot.filled is True
+
+
+def test_uzi_fields_stored_on_filled_slot() -> None:
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(
+            decisions=[
+                SlotDecision(
+                    panel_item="us_breast",
+                    analysis_name="УЗИ молочных желёз",
+                    conclusion="аденомиоз",
+                    recommendation="контроль через 6 мес",
+                    has_finding=True,
+                )
+            ],
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.ACCEPTED
+    slot = next(s for s in snap.slots if s.panel_item == "us_breast")
+    assert slot.conclusion == "аденомиоз"
+    assert slot.recommendation == "контроль через 6 мес"
+    assert slot.has_finding is True
+
+
+def test_anketa_second_page_accepted_not_duplicate() -> None:
+    # ф3 §4.2: анкета is a DOCUMENT slot — a second (undated) page with a
+    # different file_id is ACCEPTED and appended, not flagged DUPLICATE.
+    d = [SlotDecision(panel_item="anketa", analysis_name="Анкета")]
+    snap1, v1 = apply_slotting(
+        _snap(),
+        _input(file_id="fA", form_date=None, decisions=d),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert v1 is FileVerdict.ACCEPTED
+    snap2, v2 = apply_slotting(
+        snap1,
+        _input(file_id="fB", form_date=None, decisions=d),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert v2 is FileVerdict.ACCEPTED
+    slot = next(s for s in snap2.slots if s.panel_item == "anketa")
+    assert slot.filled is True
+
+
+def test_afc_seatbelt_after_foreign_gate() -> None:
+    # The seatbelt must NOT shadow the earlier name gate: a foreign file targeting
+    # the AFC slot with afc_present=False still rejects as REJECTED_FOREIGN.
+    _, verdict = apply_slotting(
+        _snap(),
+        _input(
+            name_match=False,
+            decisions=[
+                SlotDecision(
+                    panel_item="us_pelvis_afc",
+                    analysis_name="УЗИ малого таза",
+                    afc_present=False,
+                )
+            ],
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.REJECTED_FOREIGN
+
+
 def test_only_the_duplicate_verdict_stamps_the_other_girl_on_the_trail() -> None:
     # `reject()` must stamp `duplicate_of` ONLY for REJECTED_DUPLICATE_FOREIGN.
     # Here the duplicate gate is BYPASSED (duplicate_of=None) while a *different*
