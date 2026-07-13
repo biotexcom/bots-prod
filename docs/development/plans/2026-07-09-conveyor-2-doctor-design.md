@@ -97,12 +97,14 @@ Numbers stay stable — they are how the owner and the doc refer to items.
 **DESIGN CLOSED 2026-07-12** — all 24 items ✅ (№24 folded 2026-07-11 with per-item owner
 approval; №21 last → §4.23). Grill = §5 · self-review = §6 · §1/§2 finalized. Implementation
 = the §4.23-A NINE-phase map (owner-approved 2026-07-12); the backlog holds all nine rows;
-only the CURRENT phase's hand-off exists (now: `conveyor-2-capture` = ф2, NEXT: Design — ф1
-`conveyor-2-brain-sweep` CLOSED at its Post-work 2026-07-13, its plan + hand-off deleted, `git log`
-is the archive) — each Post-work seeds the next from the map. This file survives until the LAST
-phase's Post-work.
+the CURRENT phase is **ф1а `conveyor-2-brain-pack`** (NEXT: Plan; hand-off
+`docs/development/handoff/conveyor-2-brain-pack.md`) — inserted by the owner 2026-07-13 as the ф1
+residue; ф2 `conveyor-2-capture` stays seeded and starts after it. ф1 `conveyor-2-brain-sweep`
+CLOSED at its Post-work 2026-07-13 (plan + hand-off deleted, `git log` is the archive) — each
+Post-work seeds/repoints the next from the map. This file survives until the LAST phase's
+Post-work.
 **A fresh session continues via the CYCLE, not via this file:** open
-`docs/development/handoff/conveyor-2-capture.md`, follow its `NEXT:` (per
+`docs/development/handoff/conveyor-2-brain-pack.md`, follow its `NEXT:` (per
 `.claude/rules/process.md`). This design is the SPEC those phases read — not a to-do list;
 nothing in §4.x is executed from here directly.
 Pending owner from §4.17 research: the digest board idea + response-deadline forms (neither adopted nor
@@ -2049,7 +2051,8 @@ phase's Plan reads ONLY the slices named in its row. Operating rules:
 | № | Phase | Goal (its acceptance story) | Design slices | Deps | Budget |
 |---|---|---|---|---|---|
 | ф1 | `conveyor-2-brain-sweep` | existing brains deduped + calm, eval-guarded | §4.22 (principles) · §4.23 B–F | — | ~12–14 |
-| ф2 | `conveyor-2-capture` | every brain conversation recorded from day one | §4.20 (brain_dialogs + the engine seam; `context.expected` stays empty until ф6) | ф1 | ~7–9 |
+| ф1а | `conveyor-2-brain-pack` (inserted by the owner 2026-07-13 — the ф1 residue) | brains stop lying; the Г-A belt debt closed | §4.23-H items 1·2·4·7 + ONE belt run vs ф1-after (baseline `runs/after/`) | ф1 | ~6–8 |
+| ф2 | `conveyor-2-capture` | every brain conversation recorded from day one | §4.20 (brain_dialogs + the engine seam; `context.expected` stays empty until ф6) | ф1 (starts after ф1а — stages never run in parallel) | ~7–9 |
 | ф3 | `conveyor-2-lab-enrich` | lab stores УЗИ conclusions/findings; panels fixed | §4.6-6/7/8 · §4.11 `blood_type_verified` · the manager-card ⚠️ УЗИ line | ф1 | ~10–12 |
 | ф4 | `conveyor-2-core` | on «собрано» the girl REACHES the right doctor, fully delivered | §4.10 (all tables) · §4.5 · §4.16-C · §4.6-1..5/9/10 (incl. the 👑 replace) · §4.1-1..5 (+§4.15-5 close seatbelt) · §4.2 · §4.4-4 · §4.8-1 + the passport pin · §4.11 `sent_to_doctor` + the readers checklist · the blue 🥼 line | ф2, ф3 | ~15–16 |
 | ф5 | `conveyor-2-verdict` | the doctor pronounces; verdicts recorded with motivation + evidence | §4.13 brain (minus `read_case_file`) + §4.23-G · §4.18-A + B1/B2 · §4.7 · §4.16-B · §4.11 `doctor_verdict` (+§4.1-9 attributed prescriptions) · §4.3-A/B + the bare 🟢/🔴 line · the verdict pin | ф4 | ~15–16 |
@@ -2227,7 +2230,9 @@ full suite: dropping `messaging.md`+`conductor.md` from the lab-dialog tuple · 
 TREATMENT · gutting any wired fragment to 0 bytes. Now pinned by EQUALITY + a content needle + a
 dead-letter lock (`tests/libs/llm/engine/test_brain_corpus_integrity.py`).
 
-*Open — each needs the owner, and each is a BRAIN-behaviour edit, so it rides an eval-belt run:*
+*Dispositions (owner 2026-07-13): items 1 · 2 · 4 · 7 = the ф1а `conveyor-2-brain-pack` phase
+(hand-off seeded, NEXT: Plan); item 3 = DONE (Г-variant-A, `06d53095`); item 5 = Конвейер-3;
+item 6 = right before ф5 (pure Python, no belt).*
 1. **The normalizer brain tells the producer surface it has no tools.** `CLAUDE.md` §Knowledge
    boundaries: «do not reach for tools — you have none here». Proven on the assembled prompt: the
    SAME 46k-char system prompt carries `8-producer.md`'s orders to call `read_file` /

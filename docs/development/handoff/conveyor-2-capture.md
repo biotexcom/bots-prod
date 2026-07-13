@@ -46,10 +46,10 @@ hand-off's Design tick.
 
 ## READ-FIRST
 1. Design **§4.20** (the spec of record) + the §4.23-A map row ф2 (goal, deps, budget).
-2. **§4.23-H — «ф1 Post-work — what the quality gate found»** (NEW, 2026-07-13): six items are
-   still OPEN and several touch the same brains ф2 will read. Item 1 (the normalizer brain claims
-   «you have none here» about tools, which is false on `MANAGER_ANALYSES`) is the one most likely
-   to surprise you.
+2. **§4.23-H — «ф1 Post-work — what the quality gate found»** (2026-07-13): its items are
+   handled by ф1а `conveyor-2-brain-pack`, which runs BEFORE this phase — by the time ф2 starts,
+   the brains should already tell the truth about their tools. If ф1а has NOT closed yet, stop
+   and run it first (stages never run in parallel).
 3. `libs/llm/engine/claude_process_manager.py` — `_read_brain` (prompt assembly) and the `send`
    path; `libs/llm/engine/normalizer_surface.py` (the `SurfaceConfig` registry: every surface is
    one row, and that is where a capture hook sees them all).
@@ -76,10 +76,9 @@ hand-off's Design tick.
 
 ## NOT DONE / residual (mandatory)
 - Nothing of ф2 is started — this is a SEED. No stage is ticked.
-- The six §4.23-H items are OPEN and were deliberately NOT fixed at ф1's Post-work: each is a
-  brain-BEHAVIOUR edit, and the design guards behaviour with the eval belt, not with review. They
-  need the owner's word (and, for the brain edits, a belt run). They are NOT ф2's job unless the
-  owner says so.
+- The §4.23-H items are DISPOSED (owner 2026-07-13): items 1/2/4/7 → **ф1а
+  `conveyor-2-brain-pack`** (runs BEFORE this phase); item 3 DONE (Г-variant-A); item 5 →
+  Конвейер-3; item 6 → right before ф5. None of them is ф2's job.
 - Probe 7 (a named weekday resolves to the wrong date) stays RED — by decision it is fixed in **ф6**
   as code-composed calendar dates (design §4.22-1a); ф1's probe 7 is its regression test.
 - `click` 8.3.1 carries CVE-2026-7246 (command injection in `click.edit()`, fixed in 8.3.3). It is
@@ -90,10 +89,9 @@ hand-off's Design tick.
   (owner chat go 2026-07-13, same session):** the `dev-ai-brain` «code-emitted literals intact»
   gate item · `dev-post-work` reviews the PHASE's commit range, never `main..HEAD` · METHOD.md
   gained the deterministic-oracle law. The brain-filename drift-lock: APPLIED as variant A
-  2026-07-13 (owner go) — all 4 ф1 observation rows are now closed. **⚠️ BELT DEBT carried by this
-  hand-off:** the citation rewrite touched 12 live brain files; behaviour is guarded today only
-  mechanically (corpus locks + interface-token pins + suite 6263). The 12-probe eval belt runs
-  ONCE over the whole brain pack — this rewrite + the §4.23-H items — when the owner launches it.
+  2026-07-13 (owner go) — all 4 ф1 observation rows are now closed. The belt debt of that rewrite
+  is OWNED by **ф1а `conveyor-2-brain-pack`** (seeded 2026-07-13, runs BEFORE this phase — its
+  hand-off carries the belt mechanics; do not duplicate the run here).
 
 ## ⚠️ Owner — proposals (from ф1's Post-work; each: what · re-run · harden)
 - **The brain says it has no tools, and it does.** `ai/surfaces/potential-normalizer/CLAUDE.md`
