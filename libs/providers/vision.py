@@ -19,6 +19,7 @@ from redis.asyncio import Redis
 
 from libs.core.config import Settings
 from libs.files.repo import FilesRepository
+from libs.llm.capture.recorder import DialogRecorder
 from libs.llm.engine.claude_pool import LabPool
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.llm.engine.document_reader import DocumentReaderService
@@ -60,6 +61,7 @@ class VisionProvider(Provider):
         blob: BlobStore,
         recorder: LlmUsageRecorder,
         redis: Redis,
+        dialog_recorder: DialogRecorder,
     ) -> DocumentReaderService:
         # The Gemini eye — native gs:// vision. build_gemini_client fail-fasts on
         # empty project / creds (DI §15).
@@ -91,6 +93,8 @@ class VisionProvider(Provider):
             session_store=None,  # memory-less one-shot (cfg.memory is False)
             pool=cfg.pool,
             add_dirs=vision_add_dirs(settings),
+            recorder=dialog_recorder,
+            surface=Surface.DOCUMENT_READER,
         )
         # The Claude eye does NOT record llm_usage — only Gemini is accounted
         # (owner decision 2026-07-03).

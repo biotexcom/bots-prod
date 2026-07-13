@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncGenerator
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from claude_agent_sdk.types import ResultMessage
@@ -10,6 +10,8 @@ from fakeredis.aioredis import FakeRedis
 
 from apps.qa.providers.qa_provider import QAProvider
 from libs.core.config import get_settings
+from libs.llm.capture.recorder import DialogRecorder
+from libs.llm.capture.repo import BrainDialogsRepo
 
 pytestmark = pytest.mark.asyncio
 
@@ -17,7 +19,15 @@ pytestmark = pytest.mark.asyncio
 async def test_qa_provider_injects_six_plugin_roots_and_skills() -> None:
     get_settings.cache_clear()
     settings = get_settings()
-    mgr = QAProvider().process_manager(settings, FakeRedis(decode_responses=True))
+    # send() automints a QA dialog → configure the mock pool so the awaited
+    # find_or_create returns ids; drain flushes the fire-and-forget writes.
+    pool = MagicMock()
+    pool.fetchval = AsyncMock(return_value=1)
+    pool.execute = AsyncMock()
+    recorder = DialogRecorder(BrainDialogsRepo(pool))
+    mgr = QAProvider().process_manager(
+        settings, FakeRedis(decode_responses=True), recorder
+    )
 
     captured: dict[str, Any] = {}
 
@@ -35,6 +45,7 @@ async def test_qa_provider_injects_six_plugin_roots_and_skills() -> None:
 
     with patch("libs.llm.engine.claude_process_manager.query", fake):
         _ = [ev async for ev in mgr.send(7, "q", remember=False)]
+    await recorder.drain()
 
     opts = captured["options"]
     plugin_paths = [p["path"] for p in opts.plugins]

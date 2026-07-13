@@ -6,6 +6,7 @@ import redis.asyncio as redis
 from dishka import Provider, Scope, provide
 
 from libs.core.config import Settings
+from libs.llm.capture.recorder import DialogRecorder
 from libs.llm.engine.claude_pool import ClaudePool
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.llm.engine.normalizer_surface import (
@@ -42,7 +43,11 @@ class NormalizerProvider(Provider):
 
     @provide
     async def normalizer_process_manager(
-        self, settings: Settings, r: redis.Redis, claude_pool: ClaudePool
+        self,
+        settings: Settings,
+        r: redis.Redis,
+        claude_pool: ClaudePool,
+        recorder: DialogRecorder,
     ) -> AsyncIterator[NormalizerProcessManager]:
         # Unified onto SurfaceConfig (conduit-1b): the manager brain now lives in
         # the SURFACES registry like lab-operator. Behaviour-identical — the
@@ -78,6 +83,8 @@ class NormalizerProvider(Provider):
             pool=cfg.pool,
             common=cfg.common,
             session_store=RedisSessionStore(r, surface=cfg.memory_namespace),
+            recorder=recorder,
+            surface=Surface.MANAGER_ANALYSES,
         )
         yield mgr
         await mgr.stop_all()
@@ -88,7 +95,11 @@ class TreatmentNormalizerProvider(Provider):
 
     @provide
     async def treatment_normalizer_process_manager(
-        self, settings: Settings, r: redis.Redis, claude_pool: ClaudePool
+        self,
+        settings: Settings,
+        r: redis.Redis,
+        claude_pool: ClaudePool,
+        recorder: DialogRecorder,
     ) -> AsyncIterator[TreatmentNormalizerProcessManager]:
         cfg = build_normalizer_config(
             surface=Surface.TREATMENT,
@@ -112,6 +123,8 @@ class TreatmentNormalizerProvider(Provider):
             pool=cfg.pool,
             common=cfg.common,
             session_store=RedisSessionStore(r, surface=cfg.memory_namespace),
+            recorder=recorder,
+            surface=Surface.TREATMENT,
         )
         yield mgr
         await mgr.stop_all()

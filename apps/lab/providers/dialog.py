@@ -13,10 +13,12 @@ from dishka import Provider, Scope, provide
 from redis.asyncio import Redis
 
 from libs.core.config import Settings
+from libs.llm.capture.recorder import DialogRecorder
 from libs.llm.engine.claude_pool import LabOperatorPool
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.llm.engine.normalizer_surface import build_lab_operator_config
 from libs.llm.engine.redis_session_store import RedisSessionStore
+from libs.models.enums import Surface
 
 
 class LabDialogProcessManager(ClaudeProcessManager):
@@ -31,6 +33,7 @@ class LabDialogProvider(Provider):
         settings: Settings,
         redis: Redis,
         operator_pool: LabOperatorPool,
+        recorder: DialogRecorder,
     ) -> LabDialogProcessManager:
         brain_dir = settings.lab_operator_project_path
         if not brain_dir:
@@ -59,4 +62,6 @@ class LabDialogProvider(Provider):
             model=cfg.model,
             session_store=RedisSessionStore(redis, surface="lab"),
             pool=cfg.pool,
+            recorder=recorder,
+            surface=Surface.LAB_OPERATOR,
         )

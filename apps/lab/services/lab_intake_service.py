@@ -58,6 +58,8 @@ if TYPE_CHECKING:
     from dishka import AsyncContainer
     from redis.asyncio import Redis
 
+    from libs.llm.capture.recorder import DialogRecorder
+
     from apps.lab.models.duplicate import ForeignDuplicate
     from apps.lab.models.send import LabSend
     from apps.lab.models.snapshot import FileTrail, LabSnapshot
@@ -108,6 +110,7 @@ class LabIntakeService:
         "_files",
         "_operator",
         "_operator_pool",
+        "_recorder",
         "_redis",
         "_registry",
         "_repo",
@@ -130,9 +133,13 @@ class LabIntakeService:
         operator_pool: LabOperatorPool,
         sink: CandidateLabSink | None = None,
         registry: dict[int, LabConfig] | None = None,
+        recorder: DialogRecorder | None = None,
     ) -> None:
         self._repo = repo
         self._operator = operator
+        # ф2 capture: opens a per-file lab_operator dialog in _run_operator
+        # (Task 10). None → capture off (tests that build the service directly).
+        self._recorder = recorder
         self._bot = bot
         self._redis = redis
         self._container = container

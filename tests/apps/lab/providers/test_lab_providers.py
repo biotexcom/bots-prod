@@ -18,7 +18,9 @@ from apps.potential.providers.lab_sink import LabSinkProvider
 from libs.core.config import Settings
 from libs.files.capture import FileCaptureService
 from libs.llm.engine.claude_process_manager import DENY_ALL_FS
+from libs.models.enums import Surface
 from libs.providers.claude_pools import ClaudePoolProvider
+from libs.providers.dialog_capture import DialogCaptureProvider
 
 
 class _TestInfra(Provider):
@@ -56,6 +58,7 @@ async def test_group_sender_resolves_at_app_scope(settings: Settings) -> None:
     container = make_async_container(
         _TestInfra(settings),
         ClaudePoolProvider(),
+        DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
         LabSinkProvider(),
         *get_all_providers(),
     )
@@ -70,6 +73,7 @@ async def test_container_resolves_lab_services(settings: Settings) -> None:
     container = make_async_container(
         _TestInfra(settings),
         ClaudePoolProvider(),
+        DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
         LabSinkProvider(),  # C-Exec-4
         *get_all_providers(),
     )
@@ -107,6 +111,7 @@ async def test_lab_intake_service_wires_operator_brain(settings: Settings) -> No
     container = make_async_container(
         _TestInfra(settings),
         ClaudePoolProvider(),
+        DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
         LabSinkProvider(),  # C-Exec-4
         *get_all_providers(),
     )
@@ -116,6 +121,10 @@ async def test_lab_intake_service_wires_operator_brain(settings: Settings) -> No
         svc = await container.get(LabIntakeService)
         assert svc._operator._system_prompt is not None  # brain injected
         assert svc._operator._disallowed == DENY_ALL_FS
+        # ф2 wiring drift-lock: the operator manager carries recorder + surface.
+        assert svc._operator.recorder is not None
+        assert svc._operator.surface is Surface.LAB_OPERATOR
+        assert svc._recorder is not None  # service also holds it (Task 10)
         # ф1 Post-work: pinned by EQUALITY — an opt-in per-fragment assert only
         # guards what somebody remembered to name (1c §4.11: messaging +
         # conductor + dialog-output; ф1 §4.23-B1: uzbek-latin, the lab is hard-UZ).
@@ -143,6 +152,7 @@ async def test_lab_dialog_manager_distinct_key_lab_namespace(
     container = make_async_container(
         _TestInfra(settings),
         ClaudePoolProvider(),
+        DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
         LabSinkProvider(),  # C-Exec-4
         *get_all_providers(),
     )
@@ -152,6 +162,8 @@ async def test_lab_dialog_manager_distinct_key_lab_namespace(
         mgr = await container.get(LabDialogProcessManager)
         assert mgr.session_store is not None
         assert mgr.session_store._surface == "lab"
+        assert mgr.recorder is not None  # ф2 wiring drift-lock
+        assert mgr.surface is Surface.LAB_OPERATOR
         assert mgr._pool is await container.get(LabOperatorPool)
         assert mgr._disallowed == DENY_ALL_FS
         # ф1 Post-work: equality — dropping messaging.md / conductor.md from THIS

@@ -79,6 +79,11 @@ async def test_conduit_providers_resolve(
     assert isinstance(await container.get(FileCaptureService), FileCaptureService)
     svc = await container.get(DocumentReaderService)
     assert isinstance(svc, DocumentReaderService)
+    # ф2 wiring drift-lock: the Claude eye's manager carries recorder + surface.
+    from libs.models.enums import Surface
+
+    assert svc._claude._manager.recorder is not None
+    assert svc._claude._manager.surface is Surface.DOCUMENT_READER
     await container.close()
 
 

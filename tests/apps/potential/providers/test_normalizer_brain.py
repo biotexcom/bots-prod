@@ -12,6 +12,7 @@ from apps.potential.providers.normalizer import (
     TreatmentNormalizerProvider,
 )
 from libs.core.config import Settings, get_settings
+from libs.llm.capture.recorder import DialogRecorder
 from libs.llm.engine.claude_pool import DEFAULT_POOL
 from libs.llm.engine.claude_process_manager import (
     DENY_ALL_FS,
@@ -53,7 +54,11 @@ async def test_normalizer_provider_injects_brain_and_deny_list(
     container = make_async_container(
         ClaudePoolProvider(),
         NormalizerProvider(),
-        context={Settings: settings, redis.Redis: MagicMock(spec=redis.Redis)},
+        context={
+            Settings: settings,
+            redis.Redis: MagicMock(spec=redis.Redis),
+            DialogRecorder: MagicMock(spec=DialogRecorder),  # ф2 recorder dep
+        },
     )
     mgr = await container.get(NormalizerProcessManager)
     assert mgr._system_prompt is not None  # brain injected, not legacy
@@ -69,6 +74,9 @@ async def test_normalizer_provider_injects_brain_and_deny_list(
     from libs.models.enums import Surface
 
     assert Surface.MANAGER_ANALYSES in SURFACES  # unification: registered on resolve
+    # ф2 wiring drift-lock: the provider forwards recorder + surface.
+    assert mgr.recorder is not None
+    assert mgr.surface is Surface.MANAGER_ANALYSES
     await container.close()
 
 
@@ -79,7 +87,11 @@ async def test_treatment_normalizer_provider_injects_brain_and_deny_list(
     container = make_async_container(
         ClaudePoolProvider(),
         TreatmentNormalizerProvider(),
-        context={Settings: settings, redis.Redis: MagicMock(spec=redis.Redis)},
+        context={
+            Settings: settings,
+            redis.Redis: MagicMock(spec=redis.Redis),
+            DialogRecorder: MagicMock(spec=DialogRecorder),  # ф2 recorder dep
+        },
     )
     mgr = await container.get(TreatmentNormalizerProcessManager)
     assert mgr._system_prompt is not None
@@ -92,6 +104,8 @@ async def test_treatment_normalizer_provider_injects_brain_and_deny_list(
     from libs.models.enums import Surface
 
     assert Surface.TREATMENT in SURFACES
+    assert mgr.recorder is not None  # ф2 wiring drift-lock
+    assert mgr.surface is Surface.TREATMENT
     await container.close()
 
 
@@ -133,7 +147,11 @@ async def test_both_providers_attach_conductor_and_dialog_output(
         container = make_async_container(
             ClaudePoolProvider(),
             provider,
-            context={Settings: settings, redis.Redis: MagicMock(spec=redis.Redis)},
+            context={
+            Settings: settings,
+            redis.Redis: MagicMock(spec=redis.Redis),
+            DialogRecorder: MagicMock(spec=DialogRecorder),  # ф2 recorder dep
+        },
         )
         mgr = await container.get(key)
         assert mgr._system_prompt is not None

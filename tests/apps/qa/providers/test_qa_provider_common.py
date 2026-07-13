@@ -5,6 +5,8 @@ from unittest.mock import MagicMock
 
 from apps.qa.providers.qa_provider import QAProvider
 from libs.core.config import get_settings
+from libs.llm.capture.recorder import DialogRecorder
+from libs.llm.capture.repo import BrainDialogsRepo
 
 
 def test_qa_provider_attaches_uzbek_latin_common() -> None:
@@ -14,7 +16,9 @@ def test_qa_provider_attaches_uzbek_latin_common() -> None:
     # by EQUALITY (ф1 lesson: an `any(...)` pin only guards the fragments
     # somebody remembered to name).
     get_settings.cache_clear()
-    mgr = QAProvider().process_manager(get_settings(), MagicMock())
+    mgr = QAProvider().process_manager(
+        get_settings(), MagicMock(), DialogRecorder(BrainDialogsRepo(MagicMock()))
+    )
     assert [Path(c).name for c in mgr._common] == ["uzbek-latin.md"]
     # The rule's CONTENT reached the prompt, not merely its path.
     assert mgr._system_prompt is not None

@@ -21,6 +21,7 @@ from apps.potential.services.protocols import (
 )
 from libs.core.config import Settings
 from libs.providers.claude_pools import ClaudePoolProvider
+from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.repositories.protocols import (
     ContactArchiveWriter,
     ContactByIdReader,
@@ -93,7 +94,12 @@ class _StubInfra(Provider):
 
 @pytest.fixture
 async def container() -> AsyncIterator[AsyncContainer]:
-    c = make_async_container(_StubInfra(), ClaudePoolProvider(), *get_all_providers())
+    c = make_async_container(
+        _StubInfra(),
+        ClaudePoolProvider(),
+        DialogCaptureProvider(),  # ф2 recorder dep (Pool from _StubInfra)
+        *get_all_providers(),
+    )
     yield c
     await c.close()
 

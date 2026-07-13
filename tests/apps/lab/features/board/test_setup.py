@@ -15,6 +15,7 @@ from libs.core.config import Settings
 from libs.files.capture import FileCaptureService
 from libs.middleware.feature.topic_group_guard import TopicGroupGuard
 from libs.providers.claude_pools import ClaudePoolProvider
+from libs.providers.dialog_capture import DialogCaptureProvider
 
 
 class _TestInfra(Provider):
@@ -47,6 +48,7 @@ def _container(settings: Settings) -> AsyncContainer:
     return make_async_container(
         _TestInfra(settings),
         ClaudePoolProvider(),
+        DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
         LabSinkProvider(),  # C-Exec-4
         *get_all_providers(),
     )

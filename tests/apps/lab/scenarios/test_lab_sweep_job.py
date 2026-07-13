@@ -19,6 +19,7 @@ from libs.core.config import Settings
 from libs.core.timezone import now_tashkent
 from libs.files.capture import FileCaptureService
 from libs.providers.claude_pools import ClaudePoolProvider
+from libs.providers.dialog_capture import DialogCaptureProvider
 from scheduled_jobs import _run_lab_topic_sweep_once
 
 pytestmark = [
@@ -114,6 +115,7 @@ async def test_sweep_deletes_idle_writes_back_skips_fresh_and_noshow(
     container = make_async_container(
         _Infra(settings, test_pool, bot),
         ClaudePoolProvider(),
+        DialogCaptureProvider(),  # ф2 recorder dep (Pool from _Infra)
         LabSinkProvider(),  # C-Exec-4
         *get_lab_providers(),
     )

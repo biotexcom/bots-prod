@@ -7,18 +7,20 @@ from apps.call_bot.services.protocols import QATabHandler
 from apps.qa.repositories.redis_qa_session import RedisQASession
 from apps.qa.services.qa_tab_service import QATabService
 from libs.core.config import Settings
+from libs.llm.capture.recorder import DialogRecorder
 from libs.llm.engine.claude_process_manager import (
     DENY_ALL_FS,
     MODEL_OPUS,
     ClaudeProcessManager,
 )
 from libs.llm.engine.redis_session_store import RedisSessionStore
+from libs.models.enums import Surface
 
 
 class QAProvider(Provider):
     @provide(scope=Scope.APP)
     def process_manager(
-        self, settings: Settings, r: redis.Redis
+        self, settings: Settings, r: redis.Redis, recorder: DialogRecorder
     ) -> ClaudeProcessManager:
         # Manager knowledge ships as Claude Code Skills, one LOCAL PLUGIN per
         # project (auto-namespaced <proj>:<feature>). The assistant brain is
@@ -44,6 +46,8 @@ class QAProvider(Provider):
             tools="Skill",
             model=MODEL_OPUS,
             session_store=RedisSessionStore(r, surface="qa"),
+            recorder=recorder,
+            surface=Surface.QA,
         )
 
     @provide(scope=Scope.APP)

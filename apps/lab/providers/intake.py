@@ -25,6 +25,7 @@ from libs.core.config import Settings
 from libs.files.capture import FileCaptureService
 from libs.files.repo import FilesRepository
 from libs.lab_link import CandidateLabSink
+from libs.llm.capture.recorder import DialogRecorder
 from libs.llm.engine.claude_pool import LabOperatorPool
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.llm.engine.normalizer_surface import (
@@ -50,6 +51,7 @@ class LabIntakeProvider(Provider):
         sender: GroupSender,
         sink: CandidateLabSink,
         registry: dict[int, LabConfig],
+        recorder: DialogRecorder,
     ) -> LabIntakeService:
         brain_dir = settings.lab_operator_project_path
         if not brain_dir:
@@ -82,6 +84,8 @@ class LabIntakeProvider(Provider):
             model=cfg.model,
             session_store=None,  # memory-less; STATE rebuilt from the DB snapshot
             pool=cfg.pool,
+            recorder=recorder,
+            surface=Surface.LAB_OPERATOR,
         )
         return LabIntakeService(
             repo=LabRepository(pool),
@@ -95,4 +99,5 @@ class LabIntakeProvider(Provider):
             operator_pool=operator_pool,
             sink=sink,
             registry=registry,
+            recorder=recorder,
         )
