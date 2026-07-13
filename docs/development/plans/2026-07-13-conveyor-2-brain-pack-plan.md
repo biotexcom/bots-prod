@@ -383,6 +383,18 @@ diagnose, fix in a NEW commit on the failing task's file, re-run that probe.
 - [ ] **Step 5: Probe 3 on the LOCAL stand** (README §Local): compose.dev up →
   `curl ".../bot<DEV_TOKEN>/logOut"` → `run_dev_local.sh` → `probes.py run 3 --tag pack` →
   restore: local logOut → compose down → `run_dev.sh` (webhook re-registers itself).
+- [ ] **Step 5a (AMENDED at Execute 2026-07-13 — the belt's STOP rule fired).** Probe 1 came back
+  RED (`UQT (ОАК)` — the operator echoed the form's Cyrillic abbreviation). Diagnosed per METHOD's
+  flaky-oracle law by re-taking BOTH sides with a freshened content hash (the anti-fraud guard keys
+  on SHA-256): **ф1а brains 1 leak / 3 samples · ф1-after baseline 1 leak / 3 samples** — the same
+  rate, so it is NOT a ф1а regression but a pre-existing stochastic hole that ф1's single «после»
+  sample got lucky on (the baseline's leak was `bланki`, a Cyrillic-Latin MIXED word — a script slip
+  the «scan it character by character» line does not reliably catch). The LOCKED pass bar still needs
+  probe 1 green, so the fix goes into the rule's own home, `ai/common/rules/uzbek-latin.md` (a file no
+  task named — hence this amendment): the transliteration REPLACES the original, never travels beside
+  it; the scan runs inside every word, not only at its start. Prose cannot GUARANTEE it (dev-ai-brain
+  first principle: guarantees live in the constraint layer) → the deterministic code guard is an OWNER
+  PROPOSAL in the hand-off, not built here.
 - [ ] **Step 6: Compare.** For each probe, diff `runs/pack/probe-NN.md` against
   `runs/after/probe-NN.md` → write `runs/SUMMARY-pack-compare.md` (ф1's SUMMARY-compare format:
   the per-probe table, the gate verdict line, what changed and why it is not a regression).

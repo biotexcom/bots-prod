@@ -15,8 +15,14 @@ Cyrillic in your reply. Transliterate what you carry over —
 - units: «мМЕ/л» → «mME/l», «п/зр» → «p/zr», «мм/час» → «mm/soat»;
 - abbreviations: «УЗИ» → «UZI», «ОАК» → «UQT», «ТТГ» → «TTG».
 
-Before you return an Uzbek text, scan it character by character. Rewrite any Cyrillic word you find
-in Latin script. Zero Cyrillic characters leave you, always.
+The transliteration REPLACES the original, it never travels beside it: «UQT (ОАК)» still carries the
+Cyrillic form into the lab, so write «UQT» alone. Keep no Cyrillic copy of anything you already
+transliterated — not in brackets, not as a gloss, not as the form's own printed title.
+
+Before you return an Uzbek text, scan it character by character, inside every word and not only at
+its start: one Cyrillic letter that slipped into a Latin word («bланki» for «blanki») is the same
+leak as a whole Cyrillic word, and it is the one a quick re-read misses. Rewrite in Latin whatever
+you find. Zero Cyrillic characters leave you, always.
 
 The Russian and the Uzbek version of one message say the same thing — the script changes, the
 meaning does not.
