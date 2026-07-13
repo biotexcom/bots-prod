@@ -90,8 +90,11 @@ hand-off's Design tick.
   (owner chat go 2026-07-13, same session):** the `dev-ai-brain` «code-emitted literals intact»
   gate item · `dev-post-work` reviews the PHASE's commit range, never `main..HEAD` · METHOD.md
   gained the deterministic-oracle law. Still open (`⏳`): the asymmetric brain-filename drift-lock —
-  deferred deliberately, its honest fix rewrites ~6 brain citation sites → rides the next eval-belt
-  run, batched with the §4.23-H brain items.
+  deferred deliberately; scope MEASURED 2026-07-13 (not the earlier «~6 sites» guess): full ф1
+  house-style fix (no `*.md` name in any assembled prompt) = ~40 sites in 12 files (RED 11/27/27
+  per surface); minimal fix (only names whose content is absent from that prompt, or nonexistent)
+  = 11 sites in 5 normalizer rule files (LAB is already clean: RED 0). Owner picks the variant;
+  either way it rides the §4.23-H belt run.
 
 ## ⚠️ Owner — proposals (from ф1's Post-work; each: what · re-run · harden)
 - **The brain says it has no tools, and it does.** `ai/surfaces/potential-normalizer/CLAUDE.md`
@@ -114,9 +117,15 @@ hand-off's Design tick.
   harden: cite the section TITLE, per the sweep's own house style.
 - **The brain-filename drift-lock is asymmetric** (process-observations row, ⏳ — the ONE ф1 row
   still open): `test_normalizer_brain_assembles_from_ai_tree` pins `"1-formatting" not in assembled`
-  while the brains cite six other files by name. Honest fix = rewrite those ~6 citation sites to
-  section titles + make the guard cover every filename — brain-text edits, so it rides an eval-belt
-  run; owner agreed 2026-07-13 to batch it FIRST in the §4.23-H brain-cleanup pack.
+  (and assembles with `common=()`). Scope MEASURED 2026-07-13 — two variants, owner picks:
+  **A (full, the ф1-locked «cite section titles» style):** rewrite ~40 citation sites in 12 files;
+  lock = no `*.md` name in ANY assembled prompt (zero-maintenance, subsumes the 1-formatting pin);
+  RED today: LAB 11 · ANALYSES 27 · TREATMENT 27 occurrences. **B (minimal, fix only the LIES):**
+  11 sites in 5 normalizer rule files — `treatment.md §1/§2/§3` + `reason-quality.md` (files don't
+  exist; the ACTION routing table points at nothing), `purchase-control.md` (loaded nowhere),
+  `refusal-tone.md` (absent on TREATMENT); lock = per-surface «no name whose content is absent /
+  nonexistent»; LAB already clean (RED 0). §4.23-H item 3 is a subset of either variant. Both are
+  brain-text edits → the §4.23-H belt run, first in the pack.
 - **List-threshold contradiction in the normalizer brain** (§4.23-H item 7, added 2026-07-13):
   `CLAUDE.md` §Style «3+ items» vs `1-formatting.md` §2 «2+» · re-run: read the two lines side by
   side · harden: one threshold, one home — rides the §4.23-H belt run.
