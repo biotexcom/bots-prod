@@ -47,6 +47,21 @@ doctor AND lab dialogs:
 Read the parent's §4.18 in full, then design the engine for BOTH surfaces (doctor + lab share
 `libs/flows/brain_dialog.py` — a change there hits the producer surface too; see GOTCHAS).
 
+**IN SCOPE for ф5а (owner 2026-07-14 — routed OUT of «⚠️ Owner — proposals»; APPLY them during
+this phase — Execute or Post-work — or write down why not; they may NOT be re-deferred into the
+next hand-off silently):**
+- **`main.py::lifespan` complexity refactor** — 3 LATENT violations at HEAD (measured:
+  C901 16>10 · PLR0912 15>12 · PLR0915 90>50 at `main.py:238`), enforced by no test (the noqa
+  ratchet counts literals, not violations; `/lint` is diff-scoped). It fits HERE naturally: ф5а's
+  FSM re-key touches the Dispatcher wiring in `main.py` anyway, and any 1-line touch of the file
+  otherwise forces a choice between a ratchet-breaking `# noqa` and an out-of-scope refactor
+  (raised at ф3, carried since). Extract the boot/shutdown steps until all three clear — NO noqa.
+- **Inline the dead ф4 plan-citation codes** — comments citing `T8`/`C1`/`Grill-N` became
+  unresolvable when the ф4 plan was deleted at its Post-work (e.g. `Grill-3`/`Grill-5` in
+  `apps/doctor/services/board_service.py`, `models/snapshot.py`, `features/board/render.py`).
+  Replace each code with the REASON in words at the comment site (design-§ citations to the
+  SURVIVING parent design stay as-is — they still resolve). Pure comment edits, zero behaviour.
+
 ## READ-FIRST
 1. Parent design `docs/development/plans/2026-07-09-conveyor-2-doctor-design.md` — §4.18 (the
    whole group-mechanics section) + map row §4.23-A ф5а. This is your spec.
@@ -141,8 +156,5 @@ Design — invoke `dev-design` → `docs/development/plans/<date>-conveyor-2-gro
 - Deployment (owner big-bang). Do not merge to `main`.
 
 ## ⚠️ Owner — proposals
-- **doc-debt (ф4, still open)**: plan-only citation codes (`T8`/`C1`/`Grill-N`) in ф4 code comments
-  became unresolvable when the ф4 plan was deleted; a follow-up could inline the reasons.
-- **`main.py::lifespan` carries 3 latent complexity violations** (C901+PLR0912+PLR0915) that no
-  test enforces; any phase touching it is forced to choose between a ratchet-breaking `# noqa` and
-  an out-of-scope refactor (raised at ф3, still open).
+(empty — the two former items here were routed INTO this phase's scope by the owner 2026-07-14;
+see «IN SCOPE for ф5а» under SCOPE.)
