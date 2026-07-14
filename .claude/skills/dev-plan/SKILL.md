@@ -75,10 +75,11 @@ EXPLICITLY flagged, never a silent default. The §6 GROUND-TRUTH gate enforces t
     (proven dry-3: griffe resolved paths against CWD — invisible in docs and in a live-repo probe;
     surfaced red only at Execute)
 - **Reuse our own code:** grep the repo (the concept / verb) before authoring — reuse > rewrite.
-- **Catalog check (MANDATORY):** read the `dry` skill cards + `docs/system/dry-registry.md` +
-  the `docs/system/dry-symbols/` shard(s) for the touched packages; the plan carries a ledger
-  line "catalog checked: nearest X, Y; why not reused" (or "reused: X"). A plan
-  without it fails the REUSE-CATALOG gate. RE-RUN the reuse probe
+- **Catalog check (MANDATORY):** read ALL the `dry` skill's card shards
+  (`.claude/skills/dry/cards-*.md`) + `docs/system/dry-registry.md` + the
+  `docs/system/dry-symbols/` shard(s) for the touched packages; the plan carries a ledger
+  line "catalog checked: cards read <the cards-*.md filenames>; nearest X, Y; why not
+  reused" (or "reused: X"). A plan without it fails the REUSE-CATALOG gate. RE-RUN the reuse probe
   (`uv run python -m tooling.dry.probe.reuse_probe "<concepts>"`) if Plan introduces ANY
   component/concept the design's probe report did not cover — the REUSE-CATALOG ledger line
   cites the design's probe report (or the re-run).
@@ -199,8 +200,8 @@ Re-read the finished plan with fresh eyes (main context — no subagent); create
   (namespace order is pinned in `db/migrate.py`); (c) any addition to a ban-/scope-list
   (drift-lock `_SCOPE` tuples etc.) is cross-checked against the plan's OWN spec for that
   file — a plan that bans what it mandates is a self-contradiction.
-- REUSE-CATALOG: the §3 catalog-check line exists and names the nearest components (or states
-  the reuse).
+- REUSE-CATALOG: the §3 catalog-check line exists, names the `cards-*.md` files read AND the
+  nearest components (or states the reuse).
 
 Fix every finding. Then append to the plan a `## Self-verify (gate — Plan)` block, one line per
 item (ALL of the above — including OBSERVABILITY, ERROR-SURFACING, GROUND-TRUTH, CROSS-REFS,
