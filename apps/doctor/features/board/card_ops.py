@@ -1,0 +1,67 @@
+"""Shared doctor-card post/edit helpers — the ONE place a doctor card is created
+or its keyboard repainted (D7 mirror of the lab card_ops; a distinct copy because
+the doctor card takes a precomposed caption + keyboard, not a send/snapshot).
+
+The caption is sent HTML (`_CARD_PARSE_MODE`) — the composer already HTML-escapes
+every embedded free field, so the only tags in a caption are the ones we emit.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import structlog
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNotFound,
+)
+
+if TYPE_CHECKING:
+    from aiogram.types import InlineKeyboardMarkup, Message
+
+    from libs.telegram.group_sender import GroupSender
+
+logger = structlog.get_logger(__name__)
+
+# A disposable card must not turn a committed post into error-topic noise
+# (handlers.md §18) — a stale/deleted card edit is suppressed + logged at WARNING.
+_EDIT_ERRORS = (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError)
+
+_CARD_PARSE_MODE = "HTML"
+
+
+async def post_card_photo(
+    sender: GroupSender,
+    *,
+    group_id: int,
+    thread_id: int,
+    photo: str,
+    caption: str,
+    kb: InlineKeyboardMarkup,
+) -> Message:
+    """Post the passport photo as the doctor board/topic card (caption + kb)."""
+    return await sender.send_photo(
+        group_id,
+        photo,
+        message_thread_id=thread_id,
+        caption=caption,
+        reply_markup=kb,
+        parse_mode=_CARD_PARSE_MODE,
+    )
+
+
+async def edit_card_keyboard(
+    sender: GroupSender,
+    group_id: int,
+    message_id: int,
+    kb: InlineKeyboardMarkup | None,
+) -> None:
+    """Repaint a live card's keyboard only (topic-appeared / list toggle). Suppress
+    + warn on _EDIT_ERRORS — a stale card must never noise the error topic."""
+    try:
+        await sender.edit_message_reply_markup(group_id, message_id, kb)
+    except _EDIT_ERRORS as exc:
+        logger.warning(
+            "doctor_board_edit_failed", message_id=message_id, error=exc.message
+        )
