@@ -222,10 +222,10 @@ proof line = the live call site read at Plan time:
 | 2 | Potential-side verdict sink adapter + provider | 1 |
 | 3 | Fold branches (`compute_doctor_1st/2nd`) + release + legacy-replay green | 1 |
 | 4 | Readers: advisor renderer + `_DOCTOR_EVENTS`, reports | 1 |
-| 5 | Surface wiring: pool, config builder, Settings, DI provider `[P]` | — |
+| 5 | Surface wiring: pool, config builder, Settings, DI provider | **12** |
 | 6 | Engine `[[SILENT:]]` marker `[P]` | — |
 | 7 | Brain context: history/facts adapter + STATE builder | 1 |
-| 8 | `record_response` MCP tool + invariants + rights service | 1, 2, 5 |
+| 8 | `record_response` MCP tool + invariants + rights service | 1, 2 |
 | 9 | Verdict-kind keyboard machine + tap handlers | 1 |
 | 10 | Doctor topic dialog feature (text turns, speaker prefix, cancel/edit) | 5, 6, 7 |
 | 11 | Commit flow: ✅ handler, on_success, tails/glyphs, rebuild re-post | 8, 9, 10 |
@@ -234,7 +234,23 @@ proof line = the live call site read at Plan time:
 | 14 | Brain eval probes under `others/acceptance/` | 12 |
 | 15 | Knowledge sync + stale-spec removal | all |
 
-`[P]` = Tasks 5 and 6 are independent of 1–4 and of each other.
+`[P]` = Task 6 is independent of 1–4.
+
+### Plan amendment — Execute 2026-07-14 (dependency correction, `dev-execute` §5)
+
+**Found in code, not at Plan:** `ClaudeProcessManager.__init__` reads the brain bundle EAGERLY
+(`_read_brain(brain_dir, common)`, `libs/llm/engine/claude_process_manager.py:292` — fail-loud by
+design), so `DoctorOperatorProvider` raises `FileNotFoundError: ai/surfaces/doctor-operator/
+CLAUDE.md` at container resolution while the brain files do not exist. Task 5 is therefore NOT
+`[P]`: **Task 5 depends on Task 12** (the brain bundle must be on disk).
+
+Symmetrically, Task 8 does NOT depend on Task 5: `apps/doctor/mcp_tools.py` needs only
+`Surface.DOCTOR_OPERATOR` (the enum, `libs/models/enums.py:24`), the MCP registry and the sink
+port — never the provider. The provider's `import apps.doctor.mcp_tools  # noqa: F401` line stays
+Task 5's (it ships when the provider file is committed).
+
+**Execution order (rest of the phase):** 6 → 8 → 12 → 5 → 7 → 9 → 10 → 11 → 13 → 14 → 15.
+Every other dependency edge in the table above is unchanged.
 
 ---
 
@@ -529,7 +545,7 @@ def _on_doctor_verdict(self, ev: _Ev, p: _P, created: date) -> None:
 
 ---
 
-### Task 5: Surface wiring — pool, builder, Settings, DI provider `[P]`
+### Task 5: Surface wiring — pool, builder, Settings, DI provider (runs AFTER Task 12)
 
 **Files:**
 - Modify: `libs/llm/engine/claude_pool.py` (class `DoctorOperatorPool(ClaudePool)` — mirror
@@ -608,8 +624,10 @@ class DoctorOperatorProvider(Provider):
         yield manager
         await manager.stop_all()
 ```
-NOTE (Task-8 coupling): the `import apps.doctor.mcp_tools` line ships in Task 8 together with the
-tool file; in THIS task write the provider without it and add the import in Task 8.
+NOTE (Task-8 coupling, AMENDED at Execute): Task 8 now runs BEFORE this task, so the
+`import apps.doctor.mcp_tools  # noqa: F401` line ships HERE, inside the provider, in one piece.
+The container-resolution test needs the brain bundle on disk — hence Task 12 first (see the
+amendment under the task graph).
 
 **BLAST list (graph construction sites that now include the new providers — each must stay
 green; enumerated by grep at Plan):**
