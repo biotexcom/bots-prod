@@ -10,15 +10,24 @@ green (`success`) URL jump-link once the personal topic exists.
 from __future__ import annotations
 
 import html
+from collections.abc import Callable
 from datetime import date
 from typing import Literal
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from apps.doctor.features.board.callbacks import DoctorCardAction, DoctorCardCb
+from apps.doctor.features.board.callbacks import (
+    DoctorCardAction,
+    DoctorCardCb,
+    DoctorVerdictAction,
+    DoctorVerdictCb,
+)
 from apps.doctor.features.board.templates import DoctorBoardTemplates
+from apps.doctor.models.enums import ChosenKind
+from apps.doctor.models.snapshot import CaseRound
 from libs.core.date_format import format_day_month
 from libs.core.i18n import _lang_var
+from libs.doctor_link import DoctorVerdictKind
 from libs.lab_link import CollectedSet
 
 # The closed set of doctor card surfaces: the board card in the General thread vs
@@ -139,3 +148,122 @@ def checklist_block(cs: CollectedSet) -> str:
     """The 📋 «loaded» checklist: one `✅ {label_ru}` line per slot with files."""
     force_ru()
     return "\n".join(f"✅ {slot.label_ru}" for slot in cs.slots if slot.files)
+
+
+# ── ф5: the verdict-kind machine on the girl's TOPIC card (§4.7) ─────────────
+
+# The 4 buttons collapse into the 3-valued event kind: «подходит» and «подходит
+# + лечение» are both `approved` — the plan is what distinguishes them.
+_CHOICE_TO_KIND: dict[ChosenKind, DoctorVerdictKind] = {
+    ChosenKind.APPROVED: DoctorVerdictKind.APPROVED,
+    ChosenKind.APPROVED_WITH_PLAN: DoctorVerdictKind.APPROVED,
+    ChosenKind.CURE_FIRST: DoctorVerdictKind.CURE_FIRST,
+    ChosenKind.REJECTED: DoctorVerdictKind.REJECTED,
+}
+
+_KIND_LABEL: dict[ChosenKind, Callable[[], str]] = {
+    ChosenKind.APPROVED: DoctorBoardTemplates.kind_fits,
+    ChosenKind.APPROVED_WITH_PLAN: DoctorBoardTemplates.kind_fits_plan,
+    ChosenKind.CURE_FIRST: DoctorBoardTemplates.kind_cure,
+    ChosenKind.REJECTED: DoctorBoardTemplates.kind_reject,
+}
+
+_CONFIRM_LABEL: dict[ChosenKind, Callable[[], str]] = {
+    ChosenKind.APPROVED: DoctorBoardTemplates.confirm_fits,
+    ChosenKind.APPROVED_WITH_PLAN: DoctorBoardTemplates.confirm_fits_plan,
+    ChosenKind.CURE_FIRST: DoctorBoardTemplates.confirm_cure,
+    ChosenKind.REJECTED: DoctorBoardTemplates.confirm_reject,
+}
+
+# The two «подходит» buttons are green; cure/reject stay blue (parent §4.7-1).
+_KIND_STYLE: dict[ChosenKind, str] = {
+    ChosenKind.APPROVED: "success",
+    ChosenKind.APPROVED_WITH_PLAN: "success",
+    ChosenKind.CURE_FIRST: "primary",
+    ChosenKind.REJECTED: "primary",
+}
+
+
+def kind_for_choice(choice: ChosenKind) -> DoctorVerdictKind:
+    """The event kind behind a tapped button (§4.7 merge — both approvals)."""
+    return _CHOICE_TO_KIND[choice]
+
+
+def _verdict_btn(
+    *, case_id: int, choice: ChosenKind, act: DoctorVerdictAction, label: str
+) -> InlineKeyboardButton:
+    from libs.telegram.colored_button import styled_button
+
+    return styled_button(
+        label,
+        DoctorVerdictCb(act=act, kind=choice, cid=case_id).pack(),
+        style=_KIND_STYLE[choice],  # type: ignore[arg-type]
+    )
+
+
+def ensure_verdict_keyboard(
+    *,
+    case_id: int,
+    rnd: CaseRound | None,
+    committed: bool,
+    pending_choice: ChosenKind | None = None,
+    expanded: bool = False,
+) -> InlineKeyboardMarkup:
+    """THE one topic-card keyboard derivation (G6) — used by the tap handlers,
+    the first anchor post AND the post-sweep rebuild, so a decided case can never
+    resurrect its kind buttons.
+
+    States (parent §4.7-1): committed → [📋] only (4) · a pending tap → [📋] +
+    the naming confirm row (2, transient — tap path only) · a chosen kind on the
+    round → [📋] (3) · otherwise → [📋] + the four kinds (1).
+    """
+    force_ru()
+    list_btn = _list_toggle_btn(case_id=case_id, expanded=expanded)
+    if committed or (pending_choice is None and rnd is not None and rnd.chosen_kind):
+        return InlineKeyboardMarkup(inline_keyboard=[[list_btn]])
+    if pending_choice is not None:
+        from libs.telegram.colored_button import styled_button
+
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [list_btn],
+                [
+                    _verdict_btn(
+                        case_id=case_id,
+                        choice=pending_choice,
+                        act=DoctorVerdictAction.CONFIRM,
+                        label=_CONFIRM_LABEL[pending_choice](),
+                    ),
+                    styled_button(
+                        DoctorBoardTemplates.confirm_no(),
+                        DoctorVerdictCb(
+                            act=DoctorVerdictAction.BACK,
+                            kind=pending_choice,
+                            cid=case_id,
+                        ).pack(),
+                        style="primary",
+                    ),
+                ],
+            ]
+        )
+    rows = [
+        [ChosenKind.APPROVED, ChosenKind.APPROVED_WITH_PLAN],
+        [ChosenKind.CURE_FIRST, ChosenKind.REJECTED],
+    ]
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [list_btn],
+            *[
+                [
+                    _verdict_btn(
+                        case_id=case_id,
+                        choice=choice,
+                        act=DoctorVerdictAction.CHOOSE,
+                        label=_KIND_LABEL[choice](),
+                    )
+                    for choice in row
+                ]
+                for row in rows
+            ],
+        ]
+    )

@@ -74,3 +74,52 @@ class DoctorBoardTemplates:
             ru="⚠️ Эндометрий в заключении не указан",
             uz="⚠️ Xulosada endometriy ko'rsatilmagan",
         )
+
+    # ── ф5 verdict-kind machine (parent §4.7-1, labels owner-LOCKED) ────────
+
+    @staticmethod
+    def kind_fits() -> str:
+        """State-1 button: she fits, nothing to treat."""
+        return _t(ru="🟢 Подходит", uz="🟢 Mos keladi")
+
+    @staticmethod
+    def kind_fits_plan() -> str:
+        """State-1 button: she fits AND gets treatment alongside."""
+        return _t(ru="🟢🤒 Подходит, лечение", uz="🟢🤒 Mos keladi, davolash")
+
+    @staticmethod
+    def kind_cure() -> str:
+        """State-1 button: treat first, decide after (cure-first)."""
+        return _t(ru="🤒 Лечение", uz="🤒 Davolash")
+
+    @staticmethod
+    def kind_reject() -> str:
+        """State-1 button: she does not fit."""
+        return _t(ru="🔴 Не подходит", uz="🔴 Mos kelmaydi")
+
+    @staticmethod
+    def confirm_fits() -> str:
+        """State-2 button: the «Да» NAMES the chosen kind (anti-mistap)."""
+        return _t(ru="✅ Да, подходит", uz="✅ Ha, mos keladi")
+
+    @staticmethod
+    def confirm_fits_plan() -> str:
+        """State-2 button naming «подходит + лечение»."""
+        return _t(
+            ru="✅ Да, подходит + лечение", uz="✅ Ha, mos keladi + davolash"
+        )
+
+    @staticmethod
+    def confirm_cure() -> str:
+        """State-2 button naming cure-first."""
+        return _t(ru="✅ Да, лечение", uz="✅ Ha, davolash")
+
+    @staticmethod
+    def confirm_reject() -> str:
+        """State-2 button naming the reject."""
+        return _t(ru="✅ Да, не подходит", uz="✅ Ha, mos kelmaydi")
+
+    @staticmethod
+    def confirm_no() -> str:
+        """State-2 button: back to the four kinds."""
+        return _t(ru="◀ Нет", uz="◀ Yo'q")

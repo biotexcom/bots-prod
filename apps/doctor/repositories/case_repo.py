@@ -174,6 +174,25 @@ class DoctorCaseRepository:
             for r in rows
         ]
 
+    async def has_verdict_committed(self, case_id: int, round_no: int) -> bool:
+        """True once a VERDICT_COMMITTED event exists for this round (ф5 G6) —
+        the tap handlers' re-check: a stale keyboard must never re-open choosing
+        on a case the doctor already decided."""
+        return bool(
+            await self._pool.fetchval(
+                """
+                SELECT EXISTS (
+                    SELECT 1 FROM call_bot.doctor_case_events
+                    WHERE case_id = $1 AND event_type = $2
+                      AND payload->>'round_no' = $3
+                )
+                """,
+                case_id,
+                DoctorCaseEventType.VERDICT_COMMITTED.value,
+                str(round_no),
+            )
+        )
+
     async def insert_event(
         self,
         case_id: int,

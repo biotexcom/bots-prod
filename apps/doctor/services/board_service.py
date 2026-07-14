@@ -28,6 +28,7 @@ from apps.doctor.features.board.render import (
     board_caption,
     card_keyboard,
     checklist_block,
+    ensure_verdict_keyboard,
     force_ru,
     jump_link,
     topic_title,
@@ -181,8 +182,14 @@ class DoctorBoardService:
         cfg: DoctorGroupConfig,
         thread_id: int,
         header: CaseHeader,
+        *,
+        rnd: CaseRound | None = None,
+        committed: bool = False,
     ) -> int:
-        """Post + pin the passport card as the topic anchor. Returns its id."""
+        """Post + pin the passport card as the topic anchor. Returns its id.
+        The keyboard comes from `ensure_verdict_keyboard` — the ONE derivation
+        the tap handlers use too (ф5 G6), so a rebuilt topic of a decided case
+        never resurrects the kind buttons."""
         msg = await post_card_photo(
             self._sender,
             group_id=cfg.tg_group_id,
@@ -193,8 +200,8 @@ class DoctorBoardService:
                 girl_name=header.girl_name,
                 dispatch_date=business_today(),
             ),
-            kb=card_keyboard(
-                case_id=case_id, place="topic", jump_url=None, expanded=False
+            kb=ensure_verdict_keyboard(
+                case_id=case_id, rnd=rnd, committed=committed
             ),
         )
         await self._sender.pin_chat_message(cfg.tg_group_id, msg.message_id)
@@ -234,7 +241,15 @@ class DoctorBoardService:
                 "doctor_topic_opened_completed", case_id=case_id, action="touch"
             )
             return thread_id
-        await self._post_anchor(case_id, cfg, thread_id, header)
+        latest = snapshot.rounds[-1] if snapshot.rounds else None
+        committed = (
+            await self._case_repo.has_verdict_committed(case_id, latest.no)
+            if latest is not None
+            else False
+        )
+        await self._post_anchor(
+            case_id, cfg, thread_id, header, rnd=latest, committed=committed
+        )
         for rnd in snapshot.rounds:
             for ref in rnd.file_refs:
                 await self._resend_file(cfg, thread_id, ref)
@@ -480,9 +495,19 @@ class DoctorBoardService:
         logger.info("doctor_board_keyboard_repainted", case_id=case_id)
 
     async def toggle_list(
-        self, case_id: int, *, show: bool, cs: CollectedSet | None
+        self,
+        case_id: int,
+        *,
+        show: bool,
+        cs: CollectedSet | None,
+        thread_id: int | None = None,
     ) -> tuple[str, InlineKeyboardMarkup]:
-        """Recompute the board caption + keyboard with the checklist toggled."""
+        """Recompute the card caption + keyboard with the checklist toggled.
+
+        `thread_id` = where the tapped card lives: the girl's own topic (ф5 —
+        the keyboard must stay the verdict machine, G6) or the General board
+        thread (the 📂/📋 board keyboard). None keeps the board behaviour.
+        """
         force_ru()
         case = await self._case_repo.get(case_id)
         if case is None:
@@ -507,6 +532,22 @@ class DoctorBoardService:
             )
             if block:
                 caption = f"{caption}\n{block}"
+        if thread_id is not None and thread_id == case.topic_thread_id:
+            latest = snapshot.rounds[-1] if snapshot.rounds else None
+            committed = (
+                await self._case_repo.has_verdict_committed(case_id, latest.no)
+                if latest is not None
+                else False
+            )
+            return (
+                caption,
+                ensure_verdict_keyboard(
+                    case_id=case_id,
+                    rnd=latest,
+                    committed=committed,
+                    expanded=show,
+                ),
+            )
         jump_url = (
             jump_link(cfg.tg_group_id, case.topic_thread_id)
             if case.topic_thread_id is not None

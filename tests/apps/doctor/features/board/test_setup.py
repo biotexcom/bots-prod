@@ -32,8 +32,14 @@ async def test_configured_group_is_matched() -> None:
     assert await f(_msg(-999)) is False
 
 
-async def test_board_router_registers_topic_and_list_handlers() -> None:
+async def test_board_router_registers_topic_list_and_verdict_handlers() -> None:
     router = create_board_router()
     assert router.name == "doctor_board"
-    # both callback handlers registered under the doctor_board router
-    assert len(router.callback_query.handlers) == 2
+    # ф4: 📂 topic + 📋 list toggle · ф5: the three verdict-kind taps (§4.7).
+    assert [h.callback.__name__ for h in router.callback_query.handlers] == [
+        "on_topic",
+        "on_list_toggle",
+        "on_verdict_choose",
+        "on_verdict_back",
+        "on_verdict_confirm",
+    ]
