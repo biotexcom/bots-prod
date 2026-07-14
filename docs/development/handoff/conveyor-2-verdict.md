@@ -1,15 +1,16 @@
 # Hand-off — conveyor-2-verdict (ф5)
 
 **Backlog row:** `docs/development/backlog.md` → «### conveyor-2» → "ф5 conveyor-2-verdict".
-**Design:** `docs/development/plans/2026-07-14-conveyor-2-verdict-design.md` (READ FIRST — the
-full ф5 spec; it DERIVES from the parent and cites the exact parent slices).
+**Design:** `docs/development/plans/2026-07-14-conveyor-2-verdict-design.md` (the full ф5 spec).
 Parent spec of record: `docs/development/plans/2026-07-09-conveyor-2-doctor-design.md`
 (survives until ф9's Post-work; map §4.23-A amended 2026-07-14 — ф5а inserted).
-**Plan:** — not written yet.
+**Plan:** `docs/development/plans/2026-07-14-conveyor-2-verdict-plan.md` (READ FIRST — the
+zero-context 15-task TDD plan; it embeds every signature, payload shape, label string and
+file:line ground truth the Execute session needs).
 
 ## Checklist
 - [x] Design · commit `85b9c978`
-- [ ] Plan · commit `<hash>`
+- [x] Plan · commit `9d4f830a`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
@@ -21,78 +22,78 @@ completeness flow, `record_response` with hard code invariants, the `doctor_verd
 the manager card's bare 🟢/🔴 close of the blue line.
 
 ## LOCKED decisions (never re-litigate)
-- **ф5а `conveyor-2-group-engine` inserted** (owner 2026-07-14): §4.18-A2/A3/A4 debounce
-  batching · per-topic FIFO/dialog-state re-key · rebuild-before-send + §4.18-B1/B2 are NOT ф5
-  work — ф5 ships only A1 speaker attribution + A5 silent pass. Do not sneak batching in.
-- **Supplement stays EMPTY until ф6** (supersedes the ф4-seed gotcha «ф5 fills the supplement»):
-  the doctor-1→doctor-2 forward is §4.1-6..8 = ф6 per the map, so no supplement writer in ф5.
-  ф5's slice of §4.1-6 is brain-rule-only: the donor question asked IN WORDS, answer to history,
-  no tool (design §4.2 rule 8).
-- **Owner is a WRITER in both doctor groups** (owner 2026-07-14, carried from ф4): ROLE resolves
-  him via the `managers` table as a named speaker (design §4.4); `doctor_message` storage = ф7.
-- Verdict kinds are 3-valued (`approved`/`cure_first`/`rejected`); the 4 buttons' first two
-  choices merge into `approved` at the event (parent §4.10 snapshot note; design §4.7).
-- Brain verbatim TEXT at Execute; its LOGIC is pinned per file in design §4.2 (`dev-ai-brain`
-  larger-brain path — do not improvise logic at Execute).
-- No DB migration in ф5 — JSONB/text rides existing columns (parent §4.10 extension principle).
+- **ф5а `conveyor-2-group-engine` inserted** (owner 2026-07-14): batching · per-topic FIFO/
+  dialog-state re-key · rebuild-before-send + §4.18-B1/B2 are NOT ф5 work — ф5 ships only A1
+  speaker attribution + A5 silent pass. Do not sneak batching in.
+- **Supplement stays EMPTY until ф6**: no supplement writer in ф5; the donor question after a
+  doctor-1 reject is brain-rule-only (design §4.2 rule 8) — no tool, answer to history.
+- **Owner is a WRITER in both doctor groups**: ROLE resolves him via `managers` as a named
+  speaker with role «менеджер» (plan Clarify 9); `doctor_message` storage = ф7.
+- Verdict kinds are 3-valued; the 4 buttons' first two merge into `approved` at the event.
+- Brain verbatim TEXT at Execute; LOGIC pinned per file in design §4.2 (`dev-ai-brain`
+  larger-brain path — do not improvise logic).
+- No DB migration in ф5 — JSONB/text rides existing columns.
+- FSM keying stays USER_IN_TOPIC (G1 ACCEPTED — document in code, do not "fix"; ф5а re-keys).
+- Plan-level seams (settled at Plan, grounded in code — see the plan's Clarify log): `duty`
+  rides in the `doctor_verdict` payload (fold discriminator) · `ToolContext.case_id` +
+  `ToolSignals.verdict_*` additive fields · rebuild truth = the `VERDICT_COMMITTED` case-event
+  payload (text/tail/glyphs) · `outcome_ok` = the code-set `verdict_committed` signal.
 
 ## SCOPE of next step
-**Plan** (`dev-plan`) — a zero-context TDD plan from design §3/§4 (11 changes → ~14 tasks,
-ceiling 16; exceed → STOP, back to the owner). Known task-shaping constraints:
-- `EventType.DOCTOR_VERDICT` lands in the same task as (or before) its first writer (the
-  coercion gotcha — ф4 T13→T14 precedent).
-- The mandated consumer grep: EVERY reader of `candidate_events` gets an explicit task
-  (design §4.9 checklist: folds · advisor renderer + `_DOCTOR_EVENTS` · reports · legacy-replay
-  drift-lock untouched-green).
-- Interface-token drift-locks ride the same task that introduces each token (`[[SILENT:`,
-  tool arg names — design §4.10).
-- `ensure_verdict_keyboard` is ONE pure derivation used by tap handlers AND rebuild (Grill G6).
-- Brain probes (9 named in design §4.10) are Execute-stage scripts under `others/acceptance/`.
-- Plan re-checks the gitignored `potential-normalizer/` setup-script parity + the §4.23-E2
-  brain-lock include list for the new surface (design §4.3).
+**Execute** (`dev-execute`) — implement the plan's 15 tasks IN ORDER (tasks 5/6 may run any time
+before their dependents). One commit per task, TDD steps as written. The plan is the single
+work source; the design + parent sections are the WHY behind it.
 
 ## READ-FIRST
-1. Design §3 + §4 (the task source) and §5 Grill dispositions — G1/G6/G10 are plan constraints.
-2. Parent §4.7 (button states + example dialog — verbatim strings), §4.16-B (invariants),
-   §4.13 (STATE blocks), §4.23-G (corpus weaving).
-3. `apps/lab/features/dialog/handlers.py` + `libs/flows/brain_dialog.py` — the dialog engine ф5
-   mirrors/extends (confirm/outcome_ok/on_success seams).
-4. `apps/potential/mcp_producer_tools.py` (`_not_confirmed`, surface gating, `deliver_committed`
-   flag pattern) — the `record_response` template.
-5. `apps/doctor/models/snapshot.py` (the `# ф5 fills` placeholders) + `apps/doctor/services/
-   board_service.py` (post/pin/repaint seams).
+1. The plan — in full, before any code (every task names exact files/signatures/tests).
+2. Design §4.2 (brain logic pins — Task 12 writes ONLY this) + §5 Grill dispositions.
+3. Parent §4.7 (verbatim button labels + example dialog) + §4.16-B (invariants) — only when a
+   plan task cites them; the plan already embeds the operative strings.
+4. `apps/lab/features/dialog/handlers.py` + `libs/flows/brain_dialog.py` — the mirrored engine
+   seams (feed_input / confirm_turn / marker family).
+5. `tests/apps/doctor/scenarios/test_doctor_dispatch_e2e.py` + `tests/apps/lab/e2e/
+   test_lab_dialog_e2e.py` — the two harness precedents Task 13 composes.
 
 ## GOTCHAS
-- **G1 (accepted for ф5):** FSM keying is per `(chat, user, thread)` — two writers in one topic
-  = two dialog states on ONE Claude session (`dialog_key=case_id`); only the FSM owner can ✅.
-  Document in code; ф5а re-keys. Do NOT "fix" it inside ф5.
-- **Uzbek leak:** every doctor-side render entrypoint calls `force_ru()` (ф4 Grill-1); the one
-  Uzbek output (`plan[].text_uz`) is guarded by `guard_uzbek_latin` at the `record_response`
-  seam (design §4.6-7).
-- **Commit is not atomic (G10):** the event is the commit point; on_success order is fixed in
-  design §4.8; UI heals passively; rebuild re-posts the verdict from the LATEST event when
-  `verdict_message_id` is null.
-- **Rebuild keyboards (G6):** a swept topic must NOT resurrect kind buttons on a decided case.
+- **Stage/commit hook:** `git add` and `git commit` must be SEPARATE Bash calls
+  (require-selfverify.sh blocks combined calls — hit live this session).
+- **Parallel-session dirty files** `docs/development/plans/2026-07-10-dry-4-research-brief.md` +
+  `tooling/dry/probe/kpi.json` are NOT ours — never stage them (pathspec commits only).
+- **EventType coercion gotcha:** Task 1 lands `DOCTOR_VERDICT` BEFORE any writer (ф4 T13→T14
+  precedent) — keep the task order.
+- **Registry poisoning:** MCP tool tests call `clear_registry()` between tests (xdist lesson);
+  the provider `register_surface` is guarded by `in SURFACES`.
+- **G6:** `ensure_verdict_keyboard` is the ONE derivation (tap handlers AND anchor post AND
+  rebuild); tap handlers re-check `has_verdict_committed` before acting.
+- **G10:** the candidate event is the commit point; `commit_verdict_surface` steps 2–4 degrade
+  on failure (log, continue), steps 5–6 propagate; rebuild re-posts from the latest
+  `VERDICT_COMMITTED` case event when `verdict_message_id` is null.
+- **Uzbek leak:** every doctor render entrypoint calls `force_ru()`; the one Uzbek output
+  (`plan[].text_uz`) passes `guard_uzbek_latin` inside `record_response` (invariant 7).
+- **Silent pass:** engine event name is `brain_dialog_silent_pass` (libs family — Clarify 11);
+  mixed marker+body → drop line + WARNING, deliver body.
+- **`by_thread` is group-scoped** (thread ids unique per group only) — always pass
+  `registry.doctor_ids(chat_id)`.
+- **Nurse repeat flag is a literal `False`** at both call sites (ф9 wires it) — deliberate.
 - **The probe found a stale spec:** `docs/system/apps/lab/normalizer/doctor-operator.md` is a
-  RETIRED normalizer-era sketch — do not treat as current; ф5's spec home is
-  `docs/system/apps/doctor/`.
+  RETIRED sketch — Task 15 deletes it (reference grep included); never treat as current.
 - **Dispatch idempotency is at-least-once, NOT concurrency-safe** (ф4 residual, owner-proposal
   below) — no ф5 write may assume single delivery.
-- Nurse verdict right exists only on the repeat flag — machinery lands in ф9, so in ф5 the flag
-  is ALWAYS absent → nurse politely refused (brain) / tool-refused (code). Deliberate.
+- **Task 14 probes hit the live model** (the only live steps) — run on the LAB stand; a red
+  probe fixes WORDING only; a logic defect → STOP, back to the owner.
 
 ## NOT DONE / residual (mandatory)
-- Plan / Execute / Post-work not started (this session = Design only).
-- Brain behaviour is UNVERIFIED by construction until Execute's probes + live acceptance — the
-  design carries this consciously (§6); 9 probes named in §4.10.
-- The parent grill's Plan constraints (ordinal file numbers · Redis debounce buffer · deliveries
-  map) — the first applies to ф5 (file_no ordinals, already ф4-shipped); the other two are
-  ф5а/ф7 scope, untouched here.
-- ф5 inherits NOT-DEPLOYED status (conveyor-2 waits for the owner's big-bang).
+- Execute / Post-work not started (this session = Plan only; zero production code written).
+- Brain behaviour remains UNVERIFIED by construction until Task 14 probes + live acceptance
+  (design §6 carries this consciously; 9 probes specified in plan Task 14).
+- The design's change-3 `.env`/`.env.test` row was NOT carried into the plan — superseded by
+  code reality (brain dirs default in-repo, `libs/core/config.py:85-100`; plan Clarify 1). The
+  Settings default IS the config; no env edits ship.
+- Full suite NOT run this session (only the targeted green baseline: legacy replay + doctor
+  suite → 75 passed, 2026-07-14); the plan gates the full `pytest tests/` at Task 13.
 - process-observations: this session appended 0 lines (honest zero — no rule/skill defect
-  noticed; the supplement-gotcha conflict was a phase-doc issue, fixed in the map).
-- Pre-existing dirty files `docs/development/plans/2026-07-10-dry-4-research-brief.md` +
-  `tooling/dry/probe/kpi.json` are parallel-session work — left unstaged, not mine.
+  noticed; the stale setup-script clause was phase-doc staleness, resolved in the plan).
+- Pre-existing dirty files (dry-4 brief + kpi.json) are parallel-session work — left unstaged.
 
 ## ⚠️ Owner — proposals (carried from ф4 Post-work — decide before/at ф6)
 - **DESIGN-LEVEL — double-dispatch concurrency window** (ф4 reviewers, CRITICAL/HIGH): the
@@ -112,8 +113,8 @@ ceiling 16; exceed → STOP, back to the owner). Known task-shaping constraints:
   unresolvable when the ф4 plan was deleted; a follow-up could inline the reasons.
 
 ## NEXT
-Plan — invoke `dev-plan` → `docs/development/plans/2026-07-14-conveyor-2-verdict-plan.md`
-(≤16 tasks; exceed → owner re-slice).
+Execute — invoke `dev-execute` → implement
+`docs/development/plans/2026-07-14-conveyor-2-verdict-plan.md` (15 tasks, one commit each).
 
 ## OUT of scope
 - ф5а: batching · FIFO/dialog-state re-key · rebuild-before-send · B1/B2 (seeded at ф5's
@@ -122,3 +123,6 @@ Plan — invoke `dev-plan` → `docs/development/plans/2026-07-14-conveyor-2-ver
   supplement writer · `doctor_message`/badges/inbox/`read_case_file` (ф7) · triage/shelf (ф8) ·
   program questions/assembled decisions/repeat machinery (ф9).
 - The dispatch mechanism (ф4 — consumed, not rebuilt); deployment (owner big-bang).
+- `.claude/rules/*`, `CLAUDE.md`, settings, hooks — read-only (one sanctioned exception ships
+  in Task 15: the `timezone.md` registry-row wording, the standing applied-sync exception —
+  list it in the Execute hand-off's owner block).
