@@ -1056,13 +1056,17 @@ exact-string asserts transcribed from parent §4.6-5.
 
 ---
 
-### T10 — `GroupSender.send_media_group` + mock parity + delivery sender
+### T10 — `GroupSender.send_media_group` mock parity + delivery sender
+
+> **Execute amendment (2026-07-14, T8→T10):** the `GroupSender.send_media_group`
+> METHOD moved to T8 — it is the post-seam's first consumer, so `board_service.py`
+> cannot type-check without it (the true dependency edge). T8 adds the additive
+> method + its `tests/libs/telegram/test_group_sender.py` unit test. T10 keeps the
+> mock-server route + mock-feature test + `/mock-sync` + the D6 delivery sender.
 
 **Files:**
-- Modify: `libs/telegram/group_sender.py` (one additive method after `send_video`)
 - Create: sender half in `apps/doctor/services/delivery.py` (`DoctorDeliveryService`)
 - Test: `tests/mock_server/tests/test_send_media_group_documents.py` (mock-feature test),
-  `tests/libs/telegram/test_group_sender.py` (extend),
   `tests/apps/doctor/services/test_delivery_sender.py`
 - Run `/mock-sync` after (testing.md Mock parity — same phase).
 
