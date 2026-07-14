@@ -146,6 +146,7 @@
 - `apps.call_bot.features.trainee.render_batch`
 - `apps.call_bot.features.trainee.render_card`
 - `apps.lab.features.board.card_ops`
+- `apps.lab.features.board.panels`
 - `apps.lab.features.board.render`
 - `apps.lab.features.board.templates`
 

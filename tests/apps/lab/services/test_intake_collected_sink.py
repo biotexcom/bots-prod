@@ -238,7 +238,8 @@ async def _collect_with_slots(
     slots = [mutate_slot(s.model_copy(update={"filled": True})) for s in snap.slots]
     await repo.set_snapshot(send_id, snap.model_copy(update={"slots": slots}))
     await _svc_over(repo, sink).mark_collected(send_id, operator_id=9)
-    return sink.analyses_collected.await_args.kwargs
+    kwargs: dict[str, Any] = sink.analyses_collected.await_args.kwargs
+    return kwargs
 
 
 async def test_collected_payload_includes_findings(

@@ -157,13 +157,22 @@ async def test_receive_happy_path_came_then_collected(  # type: ignore[no-untype
                 "unit": "г/л",
                 "reference": "120-140",
                 "flag": "below",
-            }
+            },
+            # ф3: a УЗИ finding entry rides the SAME collected payload — assert
+            # it survives the full production dispatcher onto the rendered card.
+            {
+                "kind": "finding",
+                "panel_item": "us_pelvis_afc",
+                "label": "УЗИ малого таза",
+                "finding_text": "аденомиоз матки",
+            },
         ],
     )
     list_text = await _back_to_list(e2e_bot, contact_id)
     card = await _open_card(e2e_bot, contact_id)
     assert "🟢" in card, card  # closed success
-    assert "Гемоглобин" in card, card  # the deviation rides the accordion
+    assert "Гемоглобин" in card, card  # the numeric deviation rides the accordion
+    assert "⚠️ УЗИ малого таза: аденомиоз матки" in card, card  # the finding line
     assert "💤" in list_text and "🧪" in list_text, list_text  # idle ✅ 🧪
 
 

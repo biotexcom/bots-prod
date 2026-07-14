@@ -41,7 +41,7 @@ def _sent(ev_id: int = 1, send_id: int = 5) -> CandidateEvent:
     )
 
 
-_DEVIATION = {
+_DEVIATION: dict[str, object] = {
     "panel_item": "tsh",
     "name": "ТТГ",
     "value": "9.1",
@@ -50,7 +50,7 @@ _DEVIATION = {
     "flag": "above",
 }
 
-_FINDING = {
+_FINDING: dict[str, object] = {
     "kind": "finding",
     "panel_item": "us_pelvis_afc",
     "label": "УЗИ малого таза",
@@ -96,7 +96,11 @@ def test_parse_deviations_mixed_numeric_and_finding() -> None:
 
 def test_parse_deviations_malformed_finding_skipped() -> None:
     # A finding entry missing `label` is skipped (tolerant), no crash.
-    bad = {"kind": "finding", "panel_item": "us_breast", "finding_text": "x"}
+    bad: dict[str, object] = {
+        "kind": "finding",
+        "panel_item": "us_breast",
+        "finding_text": "x",
+    }
     assert _collected_with([bad]) == ()
 
 

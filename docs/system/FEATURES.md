@@ -1,6 +1,6 @@
 # FEATURES — generated, do not edit
 <!-- regenerate: uv run python -m tooling.dry.features.build_feature_index -->
-<!-- generated: ef750929 -->
+<!-- generated: d35b2cb9 -->
 features: 79 · specs without a description: 15 ⚠️
 
 ## ad_telegram
@@ -68,11 +68,11 @@ features: 79 · specs without a description: 15 ⚠️
 | [Track B (analyses, doctor 1st, treatment, doctor 2nd)](apps/potential/track-b.md) | Technical twin of the `potential-track-b` skill. Source of truth: `potential/` | 2026-07-08 |
 | [Track C (Другое)](apps/potential/track-c.md) | Technical twin of `potential-track-c`. Source of truth: `potential/` code. | 2026-06-30 |
 | [Track D (DIF + flight)](apps/potential/track-d.md) | Technical twin of `potential-track-d`. Source of truth: `potential/` code. | 2026-06-30 |
-| [candidate_events catalog](apps/potential/events-catalog.md) | The single source for every `candidate_events.event_type` and its payload keys. | 2026-07-08 |
+| [candidate_events catalog](apps/potential/events-catalog.md) | The single source for every `candidate_events.event_type` and its payload keys. | 2026-07-13 |
 | [card modes](apps/potential/card-modes.md) | Technical reference for the four main-card modes. Source of truth: | 2026-07-09 |
 | [choosing a program & running the lab work](apps/potential/normalizer/analyses.md) | ONE text entry (the ✍️ write button) drives the whole analyses life of a girl: choosing her | 2026-06-30 |
 | [database schema (Потенциальные)](apps/potential/db-schema.md) | Technical reference for the tables, columns and event structures the Потенциальные | 2026-06-30 |
-| [lab receive loop (Conveyor-1d)](apps/potential/lab-receive.md) | What happens on the MANAGER's side after a girl was dispatched to a lab | 2026-07-09 |
+| [lab receive loop (Conveyor-1d)](apps/potential/lab-receive.md) | What happens on the MANAGER's side after a girl was dispatched to a lab | 2026-07-13 |
 | [obzvon-lock gate (potential → call_bot via libs Protocol)](apps/potential/obzvon-gate.md) | Engine-only — no manager twin (the manager-facing behaviour lives in `ai/surfaces/qa-assistant/call/skills/call-batch-list/SKILL.md` §8 + `ai/surfaces/qa-assistant/call/skills/call-tabs/SKILL.md`). Source of truth: `potential/` + `call_bot/` code. Feature 2 of the `trainee-batch-and-list-fixes` phase. | 2026-06-30 |
 | [pipeline overview (entry, re-entry, event fold)](apps/potential/pipeline-overview.md) | Cross-cutting technical reference for how a contact enters, moves through, and | 2026-06-30 |
 | [potential candidate list](apps/potential/list.md) | Technical twin of the `potential-list`, `potential-list-sorting`, and | 2026-06-30 |

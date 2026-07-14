@@ -179,7 +179,7 @@ the header row intact.)
 
 ### libs.llm.capture.model
 `libs/llm/capture/model.py`
-**Card scope:** paths `libs/llm/capture/model.py` · verified `341d0e16`
+**Card scope:** paths `libs/llm/capture/model.py` · verified `d35b2cb9`
 - **Use when:** you need the brain-dialog capture vocabularies (`TurnKind`,
   `DialogOutcome`, `TurnActor`), the per-dialog `DialogMeta`, the `TurnRow`
   insert bundle, or `party_for_surface(surface)` — the conveyor-2 phase-2 append-only store's
@@ -210,7 +210,7 @@ the header row intact.)
 
 ### libs.llm.capture.recorder
 `libs/llm/capture/recorder.py`
-**Card scope:** paths `libs/llm/capture/recorder.py` · verified `341d0e16`
+**Card scope:** paths `libs/llm/capture/recorder.py` · verified `d35b2cb9`
 - **Use when:** any surface must RECORD a brain conversation — `DialogRecorder`
   is the ONE writer. `open()` (find-or-create, awaited ≈1 ms) returns a
   `DialogHandle`; on the reply path use `try_open()` (degrades to None on a DB
