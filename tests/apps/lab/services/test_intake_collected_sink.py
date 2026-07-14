@@ -184,6 +184,37 @@ async def test_blood_hook_silent_when_other_slot(
     sink.blood_type_verified.assert_not_awaited()
 
 
+async def test_blood_hook_silent_when_blood_slot_closed_by_earlier_file(
+    db_pool: asyncpg.Pool,
+    cleanup_lab: None,
+    cleanup_pg: None,
+) -> None:
+    # The hook is gated on the blood slot being closed by THIS file. Once file A
+    # closed it, a LATER file B (targeting a different slot) that re-echoes the same
+    # blood_type must NOT re-fire the hook — only the file that actually closed the
+    # slot reports. Guards the `slot.file_id == inp.file_id` conjunct.
+    contact = await create_test_contact_pg(db_pool, name="Blood Twice Girl")
+    sink = AsyncMock()
+    svc, send_id = await _make_record_service(db_pool, contact_id=contact.id, sink=sink)
+
+    await svc.record(
+        send_id=send_id,
+        inp=_blood_input(file_id="A"),
+        operator_id=9,
+        blood_type="III+",
+    )
+    await svc.record(
+        send_id=send_id,
+        inp=_blood_input(panel_item="amh", file_id="B"),
+        operator_id=9,
+        blood_type="III+",
+    )
+
+    sink.blood_type_verified.assert_awaited_once_with(
+        contact_id=contact.id, value="III+", file_id="A"
+    )
+
+
 async def test_blood_hook_swallows_infra_error(
     db_pool: asyncpg.Pool,
     cleanup_lab: None,

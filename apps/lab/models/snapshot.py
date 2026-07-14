@@ -50,9 +50,11 @@ class Slot(BaseModel):
     filled_by: int | None = None
     filled_at: datetime | None = None
     # ф3 §4.1 УЗИ storage — additive, old jsonb parses via defaults (database.md
-    # §20). `conclusion`/`recommendation` are the «Заключение:»/«Рекомендовано:»
-    # text verbatim; `has_finding` is the reader's judgment (names a pathology vs
-    # «не выявлено») — the deterministic switch every downstream render reads.
+    # §20 principle; this is the lab-send `snapshot` jsonb, not candidate_events).
+    # `conclusion`/`recommendation` are the «Заключение:»/«Рекомендовано:» text
+    # verbatim; `has_finding` is the reader's judgment (names a pathology vs «не
+    # выявлено») — read once by `finding_entries()` to emit a `kind="finding"`
+    # deviation; renders read the derived `Deviation.kind`, not this flag.
     conclusion: str | None = None
     recommendation: str | None = None
     has_finding: bool = False
@@ -117,10 +119,12 @@ def deviations(snap: LabSnapshot) -> list[tuple[str, Parameter]]:
 
 
 def finding_entries(snap: LabSnapshot) -> list[dict[str, object]]:
-    """Derived view (ф3 §4.4): one ⚠️ УЗИ finding dict per filled slot flagged
-    `has_finding`. The RU `label` is read from `panels.py` on the LAB side so the
-    manager-facing term travels in the sink payload — `potential` never imports
-    `panels.py` (boundary-safe). Consumed by `_report_collected`."""
+    """Derived view (ф3 §4.4): one finding dict per filled slot flagged
+    `has_finding` (the lab-operator brain sets it only for a УЗИ conclusion that
+    names a pathology; the filter here is `has_finding` alone, not slot kind). The
+    RU `label` is read from `panels.py` on the LAB side so the manager-facing term
+    travels in the sink payload — `potential` never imports `panels.py`
+    (boundary-safe). Consumed by `_report_collected`."""
     labels = {item.id: item.label_ru for item in panel_items(snap.program)}
     return [
         {

@@ -616,7 +616,11 @@ class ReceiveTemplates:
     def deviation_line(d: Deviation) -> str:
         if d.kind == "finding":
             # ф3 §4.4: a УЗИ finding — form-verbatim medical text, same both langs.
-            line = f"⚠️ {d.label}: {d.finding_text}"
+            # An empty conclusion (has_finding=True but no text) renders the label
+            # alone, never a dangling `⚠️ {label}: `.
+            line = (
+                f"⚠️ {d.label}: {d.finding_text}" if d.finding_text else f"⚠️ {d.label}"
+            )
             return _t(ru=line, uz=line)
         # Direction as an arrow, never colour (owner is colour-blind).
         arrow = "↑" if d.flag == "above" else "↓"

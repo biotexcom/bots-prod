@@ -78,9 +78,9 @@ class DialogMeta:
 
     `dialog_key` is the frame's per-dialog process key (None → initiator_id):
     the lab dialog is keyed by its topic (send_id / -lab_id). The open-handle
-    registry keys on `(surface, dialog_key, operator_id)` (ф3 Variant A) — the
-    operator id makes two operators in ONE topic distinct dialogs, so operator
-    A's ✅ can only ever close A's own dialog."""
+    registry keys on `(surface, dialog_key, initiator_id)` (ф3 Variant A) — the
+    initiator id (the operator, on a lab topic) makes two operators in ONE topic
+    distinct dialogs, so operator A's ✅ can only ever close A's own dialog."""
 
     surface: Surface
     party: str

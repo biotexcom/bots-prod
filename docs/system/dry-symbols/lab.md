@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: d35b2cb9 · symbols 164 · documented 77 · undocumented 87 -->
+<!-- generated: dc9a748e · symbols 164 · documented 77 · undocumented 87 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:175`
@@ -94,8 +94,8 @@
 `overdue_topics(cutoff) -> list[OverdueTopicRow]` — Sends with a live topic, not no-show, idle since before `cutoff`. · `apps/lab/repositories/lab_repo.py:194`
 
 ## panel
-`panel_block(program) -> str` — Render the program's checklist as plain ⬜ lines (no marks in LAB1). · `apps/lab/features/board/panels.py:147`
-`panel_items(program) -> tuple[PanelItem, ...]` — The ordered panel items for a program (the slot keys + display labels). · `apps/lab/features/board/panels.py:142`
+`panel_block(program) -> str` — Render the program's checklist as plain ⬜ lines (no marks in LAB1). · `apps/lab/features/board/panels.py:150`
+`panel_items(program) -> tuple[PanelItem, ...]` — The ordered panel items for a program (the slot keys + display labels). · `apps/lab/features/board/panels.py:145`
 `panel_marks(snapshot) -> str` — The checklist block: ✅/⬜ + display per slot, in panel-item order. · `apps/lab/features/board/intake_render.py:78`
 
 ## post
@@ -134,7 +134,7 @@
 `arrived_waiting_results() -> str` · `apps/lab/features/board/templates.py:69`
 `back_no() -> str` · `apps/lab/features/board/templates.py:56`
 `base_caption(send) -> str` · `apps/lab/features/board/render.py:119`
-`build_initial_snapshot(program, passport_name) -> LabSnapshot` — One empty `Slot` per panel item — the first-intake STATE. · `apps/lab/models/snapshot.py:96`
+`build_initial_snapshot(program, passport_name) -> LabSnapshot` — One empty `Slot` per panel item — the first-intake STATE. · `apps/lab/models/snapshot.py:98`
 `bump_attempt(queue_id, next_attempt_at) -> None` · `apps/lab/repositories/lab_repo.py:426`
 `by_thread(thread_id) -> LabSend | None` — Reverse lookup a live send by its bound topic thread (the intake seam). · `apps/lab/repositories/lab_repo.py:279`
 `came() -> str` · `apps/lab/features/board/templates.py:31`
@@ -144,12 +144,12 @@
 `commit_failed() -> str` · `apps/lab/features/dialog/templates.py:22`
 `could_not_process() -> str` · `apps/lab/features/board/templates.py:146`
 `dead_letter_line() -> str` · `apps/lab/features/board/templates.py:132`
-`deviations(snap) -> list[tuple[str, Parameter]]` — Derived view: every filled slot's parameter whose flag is not normal, · `apps/lab/models/snapshot.py:107`
+`deviations(snap) -> list[tuple[str, Parameter]]` — Derived view: every filled slot's parameter whose flag is not normal, · `apps/lab/models/snapshot.py:109`
 `download_retrying() -> str` · `apps/lab/features/board/templates.py:125`
 `enqueue(send_id, file_id, file_kind, thread_id, reply_message_id, category, next_attempt_at, status) -> int` — Insert the file's queue-journal row (fix-2 §4.11б: created FIRST OF ALL, · `apps/lab/repositories/lab_repo.py:351`
 `file_reply(verdict, seen_description, duplicate_of_name) -> str` — Per-file reply = the code-set status line + the operator's UZ 'what I · `apps/lab/features/board/intake_render.py:30`
 `final_check(send_id, group_id, operator_id) -> str | None` — The «collected» approval: a second operator turn that may call · `apps/lab/services/lab_intake_service.py:715`
-`finding_entries(snap) -> list[dict[str, object]]` — Derived view (ф3 §4.4): one ⚠️ УЗИ finding dict per filled slot flagged · `apps/lab/models/snapshot.py:119`
+`finding_entries(snap) -> list[dict[str, object]]` — Derived view (ф3 §4.4): one finding dict per filled slot flagged · `apps/lab/models/snapshot.py:121`
 `force_uz() -> None` — The lab group surface renders in Uzbek for everyone. · `apps/lab/features/board/render.py:41`
 `foreign_slotted_contact(content_hash, exclude_contact_id) -> ForeignDuplicate | None` — fix-2b §4.3 anti-fraud authority: has a byte-identical file (same · `apps/lab/repositories/lab_repo.py:244`
 `get(send_id) -> LabSend | None` · `apps/lab/repositories/lab_repo.py:106`
@@ -178,7 +178,7 @@
 
 ## types
 `BoardTemplates` · `apps/lab/features/board/templates.py:20`
-`FileTrail` · `apps/lab/models/snapshot.py:61`
+`FileTrail` · `apps/lab/models/snapshot.py:63`
 `FileVerdict` — The per-file outcome the code authority assigns (drives the reply line + · `apps/lab/models/enums.py:53`
 `ForeignDuplicate` · `apps/lab/models/duplicate.py:11`
 `Freshness` — Form age vs today (fix-1 D4): single 14-day threshold. · `apps/lab/models/enums.py:46`
@@ -190,9 +190,9 @@
 `LabProgram` — The girl's program — selects which required-analyses panel the board · `apps/lab/models/enums.py:7`
 `LabSend` · `apps/lab/models/send.py:14`
 `LabSendStatus` — Lifecycle of one send (one row in lab_sends). · `apps/lab/models/enums.py:16`
-`LabSnapshot` · `apps/lab/models/snapshot.py:76`
+`LabSnapshot` · `apps/lab/models/snapshot.py:78`
 `OverdueTopicRow` — A send with a live topic that is idle past the cutoff — sweep candidate. · `apps/lab/repositories/lab_repo.py:32`
-`PanelItem` · `apps/lab/features/board/panels.py:27`
+`PanelItem` · `apps/lab/features/board/panels.py:30`
 `Parameter` · `apps/lab/models/snapshot.py:22`
 `QueueRow` — A claimed intake-queue row the poller re-runs (Tasks 8/16). · `apps/lab/repositories/lab_repo.py:49`
 `RepaintOutcome` — The result of a poller repaint (H1): whether the card was repainted from · `apps/lab/services/lab_intake_service.py:98`
@@ -213,16 +213,16 @@
 `SendServiceLabDispatcher` · `apps/lab/adapters/lab_link.py:17`
 
 ## constants
-`AFC_SLOT_ID = 'us_pelvis_afc'` · `apps/lab/features/board/panels.py:22`
-`ANKETA_SLOT_ID = 'anketa'` · `apps/lab/features/board/panels.py:23`
-`BLOOD_SLOT_ID = 'blood_group_rh'` · `apps/lab/features/board/panels.py:24`
+`AFC_SLOT_ID = 'us_pelvis_afc'` · `apps/lab/features/board/panels.py:25`
+`ANKETA_SLOT_ID = 'anketa'` · `apps/lab/features/board/panels.py:26`
+`BLOOD_SLOT_ID = 'blood_group_rh'` · `apps/lab/features/board/panels.py:27`
 `CAPTION_BUDGET = 1024 - 50` · `apps/lab/features/board/intake_render.py:27`
 `DOWNLOAD_RETRY_ATTEMPTS = 3` · `apps/lab/services/lab_intake_service.py:94`
 `DOWNLOAD_RETRY_TIMEOUT_S = 10.0` · `apps/lab/services/lab_intake_service.py:95`
 `MAX_AGE_DAYS = 14` · `apps/lab/services/slotting.py:23`
 `MAX_ATTEMPTS = 5` · `apps/lab/services/intake_queue_poller.py:38`
 `ORPHAN_AGE_S = 3600` · `apps/lab/services/lab_orphan_sweep.py:18`
-`PANEL_ITEMS = {LabProgram.SURROGATE: _SURROGATE, LabProgram.SURROGATE_DONO…` · `apps/lab/features/board/panels.py:135`
+`PANEL_ITEMS = {LabProgram.SURROGATE: _SURROGATE, LabProgram.SURROGATE_DONO…` · `apps/lab/features/board/panels.py:138`
 `POLL_BATCH = 5` · `apps/lab/services/intake_queue_poller.py:47`
 `PROCESSING_DEADLINE_S = 900` · `apps/lab/services/lab_intake_service.py:91`
 `PROGRAM_TOPIC_ICON = {LabProgram.SURROGATE: '5386609083400856174', LabProgram.SUR…` · `apps/lab/features/board/render.py:34`

@@ -18,7 +18,10 @@ from typing import Literal
 from apps.lab.models.enums import LabProgram
 
 # Special slot ids the ф3 enrichment logic keys on (design §5.1 — centralized so
-# the seatbelt / anketa / blood hook never string-drift against a panel edit).
+# the ids never string-drift). AFC_SLOT_ID (seatbelt) + BLOOD_SLOT_ID (blood hook)
+# are read by prod code; ANKETA_SLOT_ID is pinned only by the special-slot drift-lock
+# test — the анкета multi-page dedup keys on the generic PanelItem.is_document flag,
+# not on this id.
 AFC_SLOT_ID = "us_pelvis_afc"  # donor pelvic УЗИ with antral-follicle count
 ANKETA_SLOT_ID = "anketa"  # регистратура paper questionnaire (multi-page document)
 BLOOD_SLOT_ID = "blood_group_rh"  # group + Rh — feeds contacts.blood_type

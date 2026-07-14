@@ -80,6 +80,23 @@ def test_deviation_line_finding_render() -> None:
             _lang_var.reset(t)
 
 
+def test_deviation_line_finding_render_empty_text_no_dangling_colon() -> None:
+    # has_finding=True but no conclusion text (schema marks conclusion optional) →
+    # the label renders alone, never a bare `⚠️ {label}: ` with a dangling colon.
+    empty = Deviation(
+        panel_item="us_pelvis_afc",
+        name="",
+        value="",
+        unit="",
+        reference="",
+        flag=None,
+        kind="finding",
+        label="УЗИ малого таза",
+        finding_text="",
+    )
+    assert ReceiveTemplates.deviation_line(empty) == "⚠️ УЗИ малого таза"
+
+
 def test_closed_success_accordion_mixes_numeric_and_finding() -> None:
     state = AnalysesState(
         kind=TrackBStageKind.CLOSED_SUCCESS,

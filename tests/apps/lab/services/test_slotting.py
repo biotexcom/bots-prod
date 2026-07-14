@@ -660,6 +660,58 @@ def test_afc_seatbelt_after_foreign_gate() -> None:
     assert verdict is FileVerdict.REJECTED_FOREIGN
 
 
+def test_afc_seatbelt_after_freshness_gate() -> None:
+    # The seatbelt must NOT shadow the earlier freshness gate: a STALE donor pelvic
+    # file with afc_present=False still rejects as REJECTED_OLD (ask for a fresh
+    # form), NOT MISSING_FOLLICLE_COUNT (ask to add the count). Pins the documented
+    # gate order (freshness BEFORE seatbelt) so it can't silently invert.
+    _, verdict = apply_slotting(
+        _snap(),
+        _input(
+            form_date=T - timedelta(days=90),
+            decisions=[
+                SlotDecision(
+                    panel_item="us_pelvis_afc",
+                    analysis_name="УЗИ малого таза",
+                    afc_present=False,
+                )
+            ],
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.REJECTED_OLD
+
+
+def test_afc_seatbelt_drops_sibling_decision_in_same_file() -> None:
+    # The seatbelt rejects the WHOLE file: when one file carries an incomplete AFC
+    # decision AND an otherwise-valid sibling decision, NO decision is applied — the
+    # sibling slot must also stay open (file-level reject, not per-slot).
+    snap, verdict = apply_slotting(
+        _snap(),
+        _input(
+            decisions=[
+                SlotDecision(
+                    panel_item="us_pelvis_afc",
+                    analysis_name="УЗИ малого таза",
+                    afc_present=False,
+                ),
+                SlotDecision(
+                    panel_item="us_breast",
+                    analysis_name="УЗИ молочных желёз",
+                    afc_present=True,
+                ),
+            ],
+        ),
+        today=T,
+        operator_id=1,
+        now=NOW,
+    )
+    assert verdict is FileVerdict.MISSING_FOLLICLE_COUNT
+    assert next(s for s in snap.slots if s.panel_item == "us_breast").filled is False
+
+
 def test_only_the_duplicate_verdict_stamps_the_other_girl_on_the_trail() -> None:
     # `reject()` must stamp `duplicate_of` ONLY for REJECTED_DUPLICATE_FOREIGN.
     # Here the duplicate gate is BYPASSED (duplicate_of=None) while a *different*
