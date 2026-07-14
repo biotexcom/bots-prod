@@ -10,7 +10,7 @@ self-contained: 18 tasks, all signatures inline, clarify log C1–C17, coverage 
 ## Checklist
 - [x] Design · commit `e83d7786`
 - [x] Plan · commit `1245d126`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commits `6074f781`(T1)…`62faec33`(T18) — all 18 tasks TDD-green
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -42,9 +42,32 @@ seatbelt, the 👑 replace.
 - Cross-app imports FORBIDDEN — only `libs/lab_link` (read port) + new `libs/doctor_link`.
 
 ## SCOPE of next step
-**Execute** (`dev-execute`) — implement plan tasks T1→T18 in graph order, TDD per task, one
-commit per green task (pathspec — see GOTCHAS), full `pytest tests/` for any green claim.
-Baseline before T1: 6384 passed, 1 xfailed (2026-07-14, commit `1245d126`).
+**Post-work** (`dev-post-work`) — the sequential quality gate: `/lint` → `/test-quality` →
+`/audit` (+ the reviewer fan-out via `/pr-review-toolkit:review-pr`), fix every finding, then
+close the phase (delete plan + hand-off + backlog row, seed ф5). Execute is DONE: all 18 tasks
+green; full `pytest tests/` = 6506 passed / 1 xfailed, confirmed 3× flake-free.
+
+## EXECUTE RESULTS (for Post-work)
+- **Baseline→final:** 6384 → 6506 passed (+122 tests), 1 xfailed unchanged.
+- **3 plan amendments** (committed before code): `afde91ad` additive `CaseHeader` on the snapshot
+  (topic rebuild) · `adaa08bb` `GroupSender.send_media_group` method moved T10→T8 (its first
+  consumer) · `9e27a6e3` `CaseHeader.checklist` for the 📋 LIST toggle.
+- **DI blast radius wider than the plan's BLAST-GREP** (Execute discovery, not a defect): making
+  `LabSinkProvider` depend on `DoctorDispatchService` (+ `DoctorDispatchProvider`→`DoctorDispatcher`)
+  coupled the WHOLE potential provider graph to the doctor port. Every isolated container test that
+  wires the sink / potential providers now provides a mocked `DoctorDispatcher` or
+  `DoctorDispatchService` (touched: `tests/apps/{lab,potential,call_bot,doctor}/providers/…`,
+  `tests/apps/lab/scenarios/conftest.py` + 3 lab-sink scenario tests, `e2e_harness.py` overrides
+  the sink to dispatch-less). Verify the Post-work reviewer agrees this coupling is the intended
+  seam, not accidental.
+- **E2E flake fixed forward:** e2e_bot's real sink fired a doctor dispatch f&f on every
+  `analyses_collected` with no seeded registry → a rare cross-test race. `E2ETestProvider` now
+  overrides the sink to `EventCandidateLabSink(pool)` (dispatch-less); the doctor conveyor E2E lives
+  in `tests/apps/doctor/scenarios/` with its own container. 3× clean full-suite confirms.
+- **Docs synced (Step 6):** new `docs/system/apps/doctor/core.md`, new
+  `docs/system/apps/doctor/logging-events.md`, new manager skill `potential-track-b-conveyor`;
+  updated track-b / intake / general-board / events-catalog / potential logging-events / list /
+  qa-report. `dev-ai-brain` = N/A (no LLM surface).
 
 ## READ-FIRST
 1. The plan, in full — it is the working spec; §0 lists the per-task sources.
@@ -90,7 +113,7 @@ Baseline before T1: 6384 passed, 1 xfailed (2026-07-14, commit `1245d126`).
   test + `/mock-sync` in the SAME task (T10).
 
 ## NOT DONE / residual (mandatory)
-- Execute / Post-work — not started (this session = Plan only).
+- Post-work — not started (next session). Execute is DONE this session (all 18 tasks green).
 - Carry-forward item 3 (BloodType typed end-to-end) — stays DEFERRED (owner-proposals ledger).
 - ф4 ships NO doctor-group message handling/storage — phase map (brain ф5, `doctor_message`
   ф7); owner-attribution obligation recorded in LOCKED.
@@ -98,26 +121,31 @@ Baseline before T1: 6384 passed, 1 xfailed (2026-07-14, commit `1245d126`).
   C13); ф6 fills it.
 - Existing lab topics keep the old 🤰👶 icon after the 👑 replace (icons set at creation).
 - ф4 inherits NOT-DEPLOYED status (conveyor-2 waits for the owner's big-bang).
-- The T13 timezone.md registry row is an UPCOMING applied-sync (the rule's own sync clause
-  requires it in the same change) — Execute applies it and lists it under «⚠️ Owner —
-  proposals» as applied-sync for after-the-fact review.
-- process-observations: 0 lines appended this session (honest zero — no rule/skill friction
-  hit; the R4 line-scope observation was already filed at Design).
+- The T13 timezone.md registry row applied-sync is DONE (commit `5f91a43e`) — listed under
+  «⚠️ Owner — proposals» as applied-sync for after-the-fact review.
+- process-observations: 1 line appended this session (`2026-07-14 … Execute · plan-blindspot`
+  — the DI blast-grep gap; surfaced in «⚠️ Owner — proposals»).
 
 ## ⚠️ Owner — proposals
-- **applied-sync (upcoming at Execute T13):** one row appended to `.claude/rules/timezone.md`
-  reference map (doctor fold dispatch dates — Asia/Tashkent) — required by that rule's own
-  «keep in sync» clause; review after the fact.
+- **applied-sync (DONE at Execute T13, commit `5f91a43e`):** one row appended to
+  `.claude/rules/timezone.md` reference map (doctor fold dispatch dates — Asia/Tashkent) —
+  required by that rule's own «keep in sync» clause; review after the fact.
 - **proposal:** move the `TopicService` provide from `apps/lab/providers/lab.py` to
   `libs/providers/` (its own docstring records that intent «when the doctor conduit also
   needs it»). ф4 deliberately does NOT do it (C10 — zero functional need; doctor providers
   resolve it from the shared container). Re-run: trivial pure move + `get_libs_providers`
   line; harden: none.
+- **process-observation (DI blast-grep):** the Plan's BLAST-GREP self-verify counted the sink's
+  CONSTRUCTOR sites (C14) but not the PROVIDER-graph fan-out — a provider dep that couples one
+  app's graph to another's port ripples to EVERY container test, not just the constructor callers.
+  Consider a Plan-gate note: «a new cross-app provider DEPENDENCY → grep every `make_async_container`
+  that includes the depending provider, not just the class's constructor». Filed to
+  `docs/development/process-observations.md`. Re-run: n/a; harden: the dev-plan BLAST-GREP wording.
 
 ## NEXT
-Execute — invoke `dev-execute` → implement
-`docs/development/plans/2026-07-14-conveyor-2-core-plan.md` T1→T18, then refresh this hand-off
-with NEXT: Post-work.
+Post-work — invoke `dev-post-work` → run the sequential quality gate over the ф4 diff
+(`b3008db0..HEAD`), fix every finding, then close the phase + seed ф5 (capture is ф2; the doctor
+BRAIN + verdict mechanics are ф5 per the parent map).
 
 ## OUT of scope
 - ф5+ scope: verdicts/doctor brain/group-dialog mechanics (ф5), gates/plan hints/rounds 2+/
