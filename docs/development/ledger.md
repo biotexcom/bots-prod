@@ -1,57 +1,14 @@
-# Dev-cycle ledger — conveyor-2-core (ф4) · Post-work stage · 2026-07-14
-
-Phase diff = the ф4 commit range (Execute `6074f781`..`62faec33`, hand-off `f5476325`),
-NOT `main..HEAD`. Interleaved parallel-dry commits filtered out by ф4 sha / pathspec.
+# Ledger — conveyor-2-verdict (ф5) Design session 2026-07-14
 
 ## Step ledger
-- [x] Step 0 (verify-gate): DONE — full `pytest tests/` = 6506 passed / 1 xfailed (baseline,
-  matches hand-off). Anti-reward-hacking: read every ф4 test-diff removal — all legitimate
-  behaviour changes (👑 icon swap T6, migration count 37→39 T1, `_valid_blood_type` signature T4);
-  the `_general_to_none` drift-lock was STRENGTHENED 4→5, not weakened. No weakened/deleted
-  assertions.
-- [x] Step 1 (/lint): DONE — ruff+mypy on all 126 changed files. Fixed 19 strict-mypy test-typing
-  errors + 2 E501 + 1 RUF059; extracted the two doctor folds' verdict handlers to clear C901
-  (compute_doctor_1st) / PLR0912 (compute_doctor_2nd) by REDUCING complexity, not noqa (which
-  would grow the dry SIZE ratchet). `main.py::lifespan` C901/PLR left as pre-existing (15>10 at
-  base `b3008db0`; ф3 Post-work precedent obs 9027 = record, not refactor). Final ruff+mypy CLEAN.
-- [x] Step 2 (conditional gates): DONE — TRIGGERED + run: `/db-audit` (migrations FK-indexed,
-  correct types, partial indexes correct; repos UPSERT/FOR-UPDATE CAS/`$1`; collected_set
-  loop-queries index-backed, once-per-girl — no blocking finding), `/mock-sync` (only new surface
-  `send_media_group` fully mock-covered: routing + <2-item 400 + 2 feature tests; doctor uses only
-  callback_query; no direct bot.* — no fix), `/e2e` (new doctor-dispatch flow: happy + failure E2E
-  scenes, both green), doc re-verify (dev-system-spec: doctor spec has description + floor-list +
-  cited symbols exist; dev-manager-skill 51 lines; all doc drift-locks green in the Step-0 suite).
-  NOT triggered: `/perf` (dispatch = one girl/background, sweep tiny set — plan §1 SKIP proof).
-  `dev-ai-brain` N/A (no LLM surface in ф4).
-- [x] Step 3 (dry gate): DONE — `tooling/dry/check.sh` EXIT=0. Healed 1 NEW jscpd clone (the two
-  doctor blue-wait renderers → shared `build_doctor_wait_line`); SIZE ratchet restored to baseline
-  (C901 52/52, PLR0912 10/10) via the fold extractions; registry+symbols `--check: OK`, hatches
-  +0. Delta read: 1 new symbol (`build_doctor_wait_line`), 0 card candidates. Probe cross-check:
-  1 radar pair (doctor wait-line) NOT predicted by the Plan probe (sibling files born in Execute)
-  = a MISS, healed here; recorded as a process-observation, NOT written to dry-4's `kpi.json`.
-- [x] Step 4 (/test-quality): DONE — 3 manual mutations on changed services, all KILLED: fold
-  verdict-set (compute_doctor_1st, 3 tests), dispatch idempotency guard (8 tests incl. E2E),
-  composer album-max (test_eleven_clean_analyses_split). Reverts via edit-back (never git checkout).
-- [x] Step 5 (/audit): DONE — gitleaks (BLOCKING) no leaks (33 commits); bandit clean (no high/med).
-  Advisory-recorded: radon `compose_delivery` D21 / `_main_uzi_message` C20 (project's ruff C901
-  gate accepts them — intentional pure-composer branching T9); `setuptools` CVE PYSEC-2026-3447
-  (pre-existing build dep, ф4 added no deps, not runtime-reachable — owner bump). vulture
-  `method_name` = structlog processor-signature param (false positive). tighten-types: mypy strict
-  clean.
-- [x] Step 6 (review-pr + receiving-code-review): DONE — 6 reviewers on the phase range (sonnet;
-  2 mutators in worktrees). Fixed the actionable set (video-catch broadened for GoogleAPI/Auth
-  errors + test; 3 missing logs; docstring-honesty ×7; `_duty_for_program` match/assert_never;
-  cfg-None seatbelt test) — commit `5bfc88d2`. Deferred with reason → owner-proposals in the ф5
-  hand-off: the double-dispatch advisory-lock (collides with LOCKED at-least-once + needs
-  migration), the 5 code-simplifier refactors, type-design hardening, 2 test-boundary gaps.
-- [x] Step 7 (final verify): DONE — full `pytest tests/` = 6508 passed / 1 xfailed (+2 new tests);
-  ruff+mypy CLEAN on all changed files. (The 4 transient reds were 3 reviewer-worktree drift-lock
-  false-positives + a stale symbol shard — resolved by the worktree sweep + dry regen.)
-- [x] Step 8 (/commit): DONE — Post-work fixes in `14f7809b` (steps 1-5) + `5bfc88d2` (step 6).
-  Both pathspec-staged; dry-4's `kpi.json` + research brief kept out of every commit.
-- [x] Step 9 (close phase): DONE (this commit) — citation-sweep: the sole external ref to the
-  deleted ф4 docs (parent design status paragraph) repointed to the ф5 hand-off + ф4 marked
-  CLOSED; deleted the ф4 plan + hand-off + single-phase design + backlog row; orphan sweep clean;
-  worktree-branch sweep done (reviewer worktrees + branches removed; code-simplifier work was
-  uncommitted, captured in owner-proposals); seeded ф5 `conveyor-2-verdict.md` (NEXT=Design) from
-  parent §4.23-A ф5; 3 process-observations appended.
+- [x] Step 1 (Triage): DONE — NON-TRIVIAL (new LLM surface + verdict flow + event) → full chain run.
+- [x] Step 2 (Appetite): DONE — one session (~half a day); Discover capped to the parent design + shipped code, no web agents (a phase design deriving from an already-researched parent — parent §4.17/§4.18 carry the 2026-07-11 web-research basis).
+- [x] Step 3 (Discover): DONE — local angle read IN FULL by hand: parent §4.1–§4.18/§4.23 (the ф5-cited slices), `apps/doctor/` models + spec (`docs/system/apps/doctor/core.md`), `libs/flows/brain_dialog.py` (all 635 lines incl. `feed_input`/`confirm_turn`), `apps/lab/features/dialog/handlers.py`, `libs/llm/engine/normalizer_surface.py`, `ai/surfaces/lab-operator/CLAUDE.md`, `libs/lab_link/__init__.py`. External-dependency checks: NONE needed — zero new external services/APIs in ф5 (everything rides the shipped Claude-CLI engine + Telegram machinery); no spike run (no load-bearing external bet; the one risky bet — live brain behaviour — is guarded by the design §4.10 eval probes at Execute, the parent §4.23-D belt precedent). KEY facts re-verified at source: `HistoryScope.DOCTOR` + `_DOCTOR_EVENTS` exist (`apps/potential/services/advisor_context.py:31-64`) · FSM keying USER_IN_TOPIC (`main.py:138`) → per-user dialog state in a group topic (Grill G1) · MCP surface gating shape (`libs/llm/mcp/registry.py:129`, `apps/lab/mcp_tools.py:308`) · `party_for_surface` already maps DOCTOR_OPERATOR→"doctor" (`libs/llm/capture/model.py:64`) · the ф5 placeholders (`apps/doctor/models/snapshot.py:42-43`) · `CollectedSet` carries parameters+flags+conclusions (`libs/lab_link/__init__.py:86-137`). Reuse gate: `dry` skill invoked, both card shards read; reuse probe run and its report pasted into the design's `## New components/concepts`. Reuse verdict: extend `libs/flows/brain_dialog` + `libs.llm.engine.normalizer_surface` (`SurfaceConfig`) + `libs/doctor_link` seam + the `mcp_producer_tools` confirm-gated pattern + `apps.doctor.services.board_service` + `libs.telegram.group_sender` + `styled_button` + `compute_doctor_1st/2nd`; build new only the per-surface artifacts (brain files · `record_response` body · verdict keyboard machine).
+- [x] Step 4 (Define): DONE — design §1 (context · drivers a–e · success criteria · out-of-scope).
+- [x] Step 5 (Clarify): DONE — two ambiguities resolved WITH the owner before writing: §4.18-A depth (settled: ф5а inserted — owner «согласен») and the hand-off supplement gotcha vs the map (settled: map wins, supplement empty until ф6 — rode in the approved doc).
+- [x] Step 6 (Brainstorm): DONE — solution-options work only (the parent fixed the architecture): full-engine-in-ф5 · defer-batching-to-ф9 · new ф5а; presented as a prose decision fork, owner picked ф5а.
+- [skip] Step 7 (Decide/matrix): SKIPPED — one dominant criterion (the ≤16 budget + risk isolation) → reason stated in design §2; no matrix per `dev-design` §7.
+- [x] Step 8 (Grill): DONE — pre-mortem design-grill: 13 findings with dispositions in design §5 (G1–G10 + red-team R1 + inversion R2 + prerequisite P1); the G1 code fact verified live (`main.py:138`).
+- [x] Step 9 (Write the doc): DONE — `docs/development/plans/2026-07-14-conveyor-2-verdict-design.md` (§1–§7; numbered §3 presented to the owner BEFORE the §4 detail; placement = extend `apps/doctor` + `libs/doctor_link`, one new feature dir `apps/doctor/features/dialog/` — approved with the doc, «выноси»). Brain logic pinned per file (design §4.2) per `dev-ai-brain`'s larger-brain path — verbatim text at Execute, behaviour guarded by probes. Parent map amended (ф5а row + §4.18-A split note + ф6 dep repoint) with a decision-reversal grep over `docs/development/` — only the now-rewritten hand-off carried stale claims.
+- [x] Step 10 (Self-review): DONE — recorded in design §6 (scope ~14 ≤ 16; contradiction sweep; project-convention check).
+- [x] Step 11 (Finish): DONE — doc presented, owner approved («выноси»); this ledger; hand-off → `NEXT: Plan`; backlog synced (ф5 row → NEXT Plan · ф5а row inserted · ф6 dep → ф5а); commits per the hash rule.

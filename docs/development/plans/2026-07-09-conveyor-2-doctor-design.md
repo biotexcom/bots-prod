@@ -2055,9 +2055,11 @@ phase's Plan reads ONLY the slices named in its row. Operating rules:
 - **Placement decisions baked into the map:** `read_case_file` + the `deliver_to_topic`
   `file_no` extension land in ф7 (messaging), NOT with the brain in ф5 — the verdict phase
   works from STATE deviations (§4.13: ~95% of evidence pointing); ф7 adds the tool plus one
-  ADDITIVE brain-rules line (eval-guarded per `dev-ai-brain`). §4.18-A group mechanics live in
-  ф5 — the doctor topic is multi-writer from day one, the brain cannot interrogate without
-  attribution/batching; §4.18-B3/B4 + §4.18-C stay in ф9. The sweep runs FIRST because the
+  ADDITIVE brain-rules line (eval-guarded per `dev-ai-brain`). §4.18-A group mechanics —
+  SPLIT (owner 2026-07-14, ф5 Design; supersedes the original «all of A in ф5»): ф5 carries
+  only A1 speaker attribution + A5 silent pass (enough for the 1:1 verdict interrogation);
+  A2/A3/A4 batching·FIFO·rebuild + B1/B2 are the inserted ф5а `conveyor-2-group-engine`;
+  §4.18-B3/B4 + §4.18-C stay in ф9. The sweep runs FIRST because the
   doctor brain includes the shared rules as-is (§4.13) — born on the cleaned base, never
   rewritten twice.
 
@@ -2068,8 +2070,9 @@ phase's Plan reads ONLY the slices named in its row. Operating rules:
 | ф2 | `conveyor-2-capture` | every brain conversation recorded from day one | §4.20 (brain_dialogs + the engine seam; `context.expected` stays empty until ф6) | ф1 (starts after ф1а — stages never run in parallel) | ~7–9 |
 | ф3 | `conveyor-2-lab-enrich` | lab stores УЗИ conclusions/findings; panels fixed | §4.6-6/7/8 · §4.11 `blood_type_verified` · the manager-card ⚠️ УЗИ line | ф1 | ~10–12 |
 | ф4 | `conveyor-2-core` | on «собрано» the girl REACHES the right doctor, fully delivered | §4.10 (all tables) · §4.5 · §4.16-C · §4.6-1..5/9/10 (incl. the 👑 replace) · §4.1-1..5 (+§4.15-5 close seatbelt) · §4.2 · §4.4-4 · §4.8-1 + the passport pin · §4.11 `sent_to_doctor` + the readers checklist · the blue 🥼 line | ф2, ф3 | ~15–16 |
-| ф5 | `conveyor-2-verdict` | the doctor pronounces; verdicts recorded with motivation + evidence | §4.13 brain (minus `read_case_file`) + §4.23-G · §4.18-A + B1/B2 · §4.7 · §4.16-B · §4.11 `doctor_verdict` (+§4.1-9 attributed prescriptions) · §4.3-A/B + the bare 🟢/🔴 line · the verdict pin | ф4 | ~15–16 |
-| ф6 | `conveyor-2-plans-gates` | the manager SEES verdicts/plans; gates arm; rounds loop | §4.3-C..H · §4.4-1/2/3 · §4.16-A/D · §4.12 (+§4.15-3/4) · §4.8-2..7 · §4.1-6..8 (switch + stop renders; the brain-side donor ask itself ships in ф5's verdict rules) · §4.11 gate mapping + legacy reads · §4.22-1 ОЖИДАЕТСЯ (composes from what exists; extends as later phases add inputs) · **§4.22-1a CALENDAR strip — code-resolved dates on the producer AND normalizer prompts + the FACTS-weekday seatbelt; ф1's probe 7 is its regression test (red today, must go green here)** | ф5 | ~15–17 — FIRST hatch candidate |
+| ф5 | `conveyor-2-verdict` | the doctor pronounces; verdicts recorded with motivation + evidence | §4.13 brain (minus `read_case_file`) + §4.23-G · §4.18-A1+A5 only (speaker attribution + silent pass; the rest of A → ф5а) · §4.7 · §4.16-B · §4.11 `doctor_verdict` (+§4.1-9 attributed prescriptions) · §4.3-A/B + the bare 🟢/🔴 line · the verdict pin. Phase design: `2026-07-14-conveyor-2-verdict-design.md` | ф4 | ~14 |
+| ф5а | `conveyor-2-group-engine` (inserted by the owner 2026-07-14 — the §4.18-A engine is its own subsystem, too heavy for ф5, too foreign for ф9) | any partner topic handles many writers safely | §4.18-A2/A3/A4 (debounce batching · per-topic FIFO + dialog-state re-key off per-user FSM · rebuild-before-send) + §4.18-B1/B2 (message-id-verified decision recording) — retrofit on doctor AND lab dialogs | ф5 | ~6–7 |
+| ф6 | `conveyor-2-plans-gates` | the manager SEES verdicts/plans; gates arm; rounds loop | §4.3-C..H · §4.4-1/2/3 · §4.16-A/D · §4.12 (+§4.15-3/4) · §4.8-2..7 · §4.1-6..8 (switch + stop renders; the brain-side donor ask itself ships in ф5's verdict rules) · §4.11 gate mapping + legacy reads · §4.22-1 ОЖИДАЕТСЯ (composes from what exists; extends as later phases add inputs) · **§4.22-1a CALENDAR strip — code-resolved dates on the producer AND normalizer prompts + the FACTS-weekday seatbelt; ф1's probe 7 is its regression test (red today, must go green here)** | ф5а | ~15–17 — FIRST hatch candidate |
 | ф7 | `conveyor-2-messaging` | any party writes any party; unread = inbox items | §4.17-A (all 11; girl-less General messages follow A11 behaviour but stay DELIVER-ONLY — their §4.19 shelf lands in ф8, until then the Конвейер-1 C26 status quo holds) · §4.9 (incl. the lab per-item retrofit) · §4.11 `doctor_message` · §4.15-7 · `read_case_file` + `file_no` (§4.13 tools) | ф6 | ~14–16 |
 | ф8 | `conveyor-2-triage-buttons` | bare files triaged; girl-less conversations stored | §4.17-B/C · §4.19 | ф7 | ~11–13 |
 | ф9 | `conveyor-2-questions` | program questions + multi-party decisions + repeat entries | §4.14 · §4.18-B3/B4 + C · §4.15-6/8/9 | ф8 (the §4.18-C4 storage rides on the ф8 shelf) | ~13–15 |
