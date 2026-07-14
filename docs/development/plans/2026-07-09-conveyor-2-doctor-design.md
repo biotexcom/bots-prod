@@ -433,8 +433,14 @@ with doctor-1's (§4.6-5) — the real doctor cross-checks age/anamnesis against
 - **Writers** (doctor(s), nurse, главврач in group 1) — the whitelist is DERIVED, never stored
   (§4.10): people with an active `doctor_duties` row in this group + their nurses via
   `doctor_nurse`.
-- **Read-only**: the owner + **ALL managers** are added to BOTH groups as readers (they watch,
-  never write). This is a deliberate difference from the lab group (no managers there).
+- **Read-only**: **ALL managers** are added to BOTH groups as readers (they watch, never
+  write). This is a deliberate difference from the lab group (no managers there).
+  **AMENDED (owner 2026-07-14, ф4 Design):** the OWNER is a WRITER in both doctor groups —
+  the lab guard's active-OWNER bypass parity («в лаборатории и в группе врача владелец
+  может писать»), and his messages are stored with full attribution (id · when · context)
+  by the same machinery as everyone's: ф5's §4.18-A1 ROLE must resolve the owner as a
+  named speaker (from `managers`, not `doctor_partners`); ф7's `doctor_message` + the ф2
+  capture store his messages like a doctor's. Details: ф4 design §4.8.
 - Group/topic creation, adding people by telegram id, and assigning these rights are done by
   the **lab-access-mcp** tool — that design (`2026-07-06-conveyor-1-fix-design.md` §4.14,
   backlog row «lab-access-mcp») is EXTENDED with doctor groups; Конвейер-2 does not wait for
@@ -914,7 +920,8 @@ flip two duty rows, people untouched; a second gynecologist = a non-primary duty
 in both groups = two `verdict_override` rows; a new partner kind = a new duty word.
 
 **Derived, never stored:** writers of group X = doctor_partners with an active duty in X + their
-nurses via `doctor_nurse`; read-only members = `managers` (existing table) + the owner.
+nurses via `doctor_nurse`; read-only members = `managers` (existing table). The OWNER is a
+WRITER (amended, owner 2026-07-14 — see §4.5-5 amendment; the lab-guard bypass parity).
 
 **Work pair (NEW migration namespace `db/migrations/doctor/001_init.sql`, lab mirror):**
 
@@ -2036,7 +2043,8 @@ sweep phase's Execute (per the §4.22 scope note), and every session that edits 
 split first recorded at closure).** ONE design (this file) + nine phases, each a full
 Plan → Execute → Post-work cycle. NO per-phase design docs — §4.x is the single spec; a
 phase's Plan reads ONLY the slices named in its row. Operating rules:
-- **Task budget — hard hatch:** a phase's Plan holds ≤16 tasks. A Plan that exceeds 16 →
+- **Task budget — hard hatch:** a phase's Plan holds ≤16 tasks (ф4 EXCEPTION, owner
+  2026-07-14: up to 18 — «если будет 18 тоже сойдёт»; ф5+ keep 16). A Plan that exceeds the ceiling →
   STOP before Execute, back to the owner for a re-slice. Mandatory, not advisory.
 - **Seeding chain:** each phase's Post-work seeds the NEXT phase's hand-off FROM THIS MAP
   (standard cycle); at any moment only the current phase's hand-off exists.
