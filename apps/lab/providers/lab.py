@@ -12,6 +12,7 @@ import asyncpg
 from dishka import Provider, Scope, provide
 from redis.asyncio import Redis
 
+from apps.lab.adapters.collected_set import SnapshotCollectedSetReader
 from apps.lab.adapters.lab_link import SendServiceLabDispatcher
 from apps.lab.config import LabConfig, registry_from_partners
 from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
@@ -19,7 +20,7 @@ from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.send_service import SendService
 from apps.lab.services.topic_sweep_source import LabOverdueTopicSource
-from libs.lab_link import CandidateLabSink, LabDispatcher
+from libs.lab_link import CandidateLabSink, CollectedSetReader, LabDispatcher
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
 
@@ -54,6 +55,12 @@ class LabProvider(Provider):
     @provide(scope=Scope.REQUEST)
     def lab_repo(self, pool: asyncpg.Pool) -> LabRepository:
         return LabRepository(pool)
+
+    @provide(scope=Scope.APP)
+    def collected_set_reader(self, pool: asyncpg.Pool) -> CollectedSetReader:
+        # APP scope: the doctor dispatch reads it outside any request (sink f&f /
+        # sweep) — pool-only, the LabSinkProvider / DI §15 precedent.
+        return SnapshotCollectedSetReader(pool)
 
     @provide(scope=Scope.REQUEST)
     def send_service(

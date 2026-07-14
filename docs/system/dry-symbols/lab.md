@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 94eaa055 · symbols 164 · documented 77 · undocumented 87 -->
+<!-- generated: 0aa3570a · symbols 166 · documented 79 · undocumented 87 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:175`
@@ -29,6 +29,7 @@
 
 ## collected
 `collected_header(m) -> str` · `apps/lab/features/board/templates.py:172`
+`collected_set(send_id) -> CollectedSet` — Read + assemble the fully-collected lab set for `send_id`. · `apps/lab/adapters/collected_set.py:43`
 `collected_short(n) -> str` · `apps/lab/features/board/templates.py:176`
 
 ## confirm
@@ -166,7 +167,7 @@
 `read_snapshot(send_id) -> LabSnapshot` — Validate the typed snapshot off the jsonb column (DB = source of truth). · `apps/lab/repositories/lab_repo.py:305`
 `record(send_id, inp, operator_id, file_kind, dialog_id, blood_type) -> dict[str, Any]` — The tool's write path (CODE authority): atomically read the snapshot · `apps/lab/services/lab_intake_service.py:160`
 `redue(queue_id, next_attempt_at, category) -> None` — Re-arm the existing journal row after a failed run — flips a born- · `apps/lab/repositories/lab_repo.py:394`
-`register() -> None` · `apps/lab/mcp_tools.py:287`
+`register() -> None` · `apps/lab/mcp_tools.py:294`
 `registry_from_partners(rows) -> LabRegistry` — Map active `lab_partners` rows to the in-process registry · `apps/lab/config.py:34`
 `repaint_from_trail(send_id, file_id, group_id, thread_id, reply_id, operator_id) -> RepaintOutcome` — #12C: a queued row whose file ALREADY has a trail is a RENDER debt, not · `apps/lab/services/lab_intake_service.py:679`
 `retry_seconds(category) -> int` — The single source of truth for the re-due interval per retry category — · `apps/lab/services/intake_queue_poller.py:41`
@@ -211,6 +212,7 @@
 `LabRepository` · `apps/lab/repositories/lab_repo.py:65`
 `SendService` · `apps/lab/services/send_service.py:81`
 `SendServiceLabDispatcher` · `apps/lab/adapters/lab_link.py:17`
+`SnapshotCollectedSetReader` — Builds a CollectedSet from a send's snapshot + journal + files rows. · `apps/lab/adapters/collected_set.py:33`
 
 ## constants
 `AFC_SLOT_ID = 'us_pelvis_afc'` · `apps/lab/features/board/panels.py:25`

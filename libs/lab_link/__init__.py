@@ -3,6 +3,7 @@ stdlib/typing ONLY (drift-locked)."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date
 from typing import Literal, Protocol
 
@@ -72,3 +73,64 @@ class CandidateLabSink(Protocol):
         reply_to_message_id: int | None = None,
         created_by: int = 0,
     ) -> None: ...
+
+
+# --- ф4 read port: the doctor conduit reads a collected lab set ---------------
+# The doctor side (apps/doctor) reads one girl's fully-collected lab work over
+# this port — the ONLY lab→doctor crossing (apps/doctor never imports apps/lab).
+# Primitives + literals only; the selection rule (C2) is already applied on the
+# lab side so the doctor never touches panels or snapshots.
+
+
+@dataclass(frozen=True, slots=True)
+class CollectedParameter:
+    """One measured analysis parameter, flagged normal / above / below."""
+
+    name: str
+    value: str
+    unit: str
+    reference: str
+    flag: Literal["normal", "above", "below"]
+
+
+@dataclass(frozen=True, slots=True)
+class CollectedFile:
+    """One file of a collected slot, already resolved to kind + storage refs."""
+
+    file_id: str
+    file_kind: Literal["photo", "document", "video"]
+    size_bytes: int | None
+    gs_uri: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class CollectedSlot:
+    """One filled panel slot with its files + medical content, for delivery."""
+
+    slot_id: str  # PanelItem.id
+    label_ru: str  # rides the seam as text (potential never imports panels)
+    kind: Literal["analysis", "ultrasound"]
+    is_document: bool  # анкета pages
+    form_date: date | None
+    conclusion: str | None
+    recommendation: str | None
+    has_finding: bool
+    parameters: tuple[CollectedParameter, ...]
+    files: tuple[CollectedFile, ...]  # selection rule already applied (C2)
+
+
+@dataclass(frozen=True, slots=True)
+class CollectedSet:
+    """One girl's fully-collected lab work — the doctor delivery source."""
+
+    send_id: int
+    program: LabLinkProgram
+    passport_file_id: str
+    passport_name: str | None
+    slots: tuple[CollectedSlot, ...]
+
+
+class CollectedSetReader(Protocol):
+    """Read the collected lab set for a send (the doctor delivery source)."""
+
+    async def collected_set(self, send_id: int) -> CollectedSet: ...

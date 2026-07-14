@@ -82,6 +82,20 @@ def test_finding_entries_empty_when_no_findings() -> None:
     assert finding_entries(snap) == []
 
 
+def test_finding_entries_ignores_non_ultrasound_slot() -> None:
+    # ф4 carry-forward pin 4: a finding must be a УЗИ finding — an analysis slot
+    # flagged has_finding (e.g. blood group) is NOT a УЗИ conclusion.
+    snap = _donor_snapshot_with(
+        Slot(
+            panel_item="blood_group_rh",
+            filled=True,
+            has_finding=True,
+            conclusion="not an ultrasound finding",
+        ),
+    )
+    assert finding_entries(snap) == []
+
+
 def test_slot_uzi_fields_default_and_roundtrip() -> None:
     slot = Slot(panel_item="x")
     assert slot.conclusion is None

@@ -209,10 +209,15 @@ def _parameter(raw: dict[str, Any]) -> Parameter:
     )
 
 
-def _valid_blood_type(raw: object) -> str | None:
+def _valid_blood_type(raw: object, *, send_id: int) -> str | None:
     """ф3 §4.3: the schema type is ADVISORY — re-validate against `BloodType`;
-    unknown/garbage/UNKNOWN → None so a model typo never persists a bad group."""
-    return str(raw) if raw in _VALID_BLOOD_TYPES else None
+    unknown/garbage/UNKNOWN → None so a model typo never persists a bad group.
+    A genuinely garbage value (not None/empty) is logged loud (carry-forward 2)."""
+    if raw in _VALID_BLOOD_TYPES:
+        return str(raw)
+    if raw not in (None, ""):
+        logger.warning("lab_blood_type_rejected", send_id=send_id, raw=str(raw))
+    return None
 
 
 def _decisions(raw_slots: Any) -> list[SlotDecision]:
@@ -267,7 +272,9 @@ async def _run_record(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         operator_id=ctx.telegram_id,
         file_kind=ctx.file_kind,
         dialog_id=ctx.signals.dialog_id,  # ф2 two-way link
-        blood_type=_valid_blood_type(args.get("blood_type")),  # ф3 blood hook
+        blood_type=_valid_blood_type(  # ф3 blood hook
+            args.get("blood_type"), send_id=int(args["send_id"])
+        ),
     )
     return _text(f"{out['verdict']}: {out['filled']}/{out['total']}")
 

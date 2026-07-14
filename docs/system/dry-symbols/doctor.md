@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 94eaa055 · symbols 31 · documented 31 · undocumented 0 -->
+<!-- generated: 0aa3570a · symbols 31 · documented 31 · undocumented 0 -->
 
 ## get
 `get(case_id) -> DoctorCase | None` — The case row by id, or None. · `apps/doctor/repositories/case_repo.py:69`

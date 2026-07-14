@@ -120,19 +120,24 @@ def deviations(snap: LabSnapshot) -> list[tuple[str, Parameter]]:
 
 def finding_entries(snap: LabSnapshot) -> list[dict[str, object]]:
     """Derived view (ф3 §4.4): one finding dict per filled slot flagged
-    `has_finding` (the lab-operator brain sets it only for a УЗИ conclusion that
-    names a pathology; the filter here is `has_finding` alone, not slot kind). The
-    RU `label` is read from `panels.py` on the LAB side so the manager-facing term
-    travels in the sink payload — `potential` never imports `panels.py`
-    (boundary-safe). Consumed by `_report_collected`."""
-    labels = {item.id: item.label_ru for item in panel_items(snap.program)}
+    `has_finding` AND whose PANEL kind is `ultrasound` (ф4 carry-forward 4: a
+    finding is a УЗИ conclusion — an analysis slot flagged has_finding, e.g. blood
+    group, is not one). The RU `label` is read from `panels.py` on the LAB side so
+    the manager-facing term travels in the sink payload — `potential` never imports
+    `panels.py` (boundary-safe). Consumed by `_report_collected`."""
+    items = {item.id: item for item in panel_items(snap.program)}
     return [
         {
             "kind": "finding",
             "panel_item": slot.panel_item,
-            "label": labels.get(slot.panel_item, ""),
+            "label": items[slot.panel_item].label_ru
+            if slot.panel_item in items
+            else "",
             "finding_text": slot.conclusion or "",
         }
         for slot in snap.slots
-        if slot.filled and slot.has_finding
+        if slot.filled
+        and slot.has_finding
+        and slot.panel_item in items
+        and items[slot.panel_item].kind == "ultrasound"
     ]

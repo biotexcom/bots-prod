@@ -2,6 +2,7 @@ import importlib
 from unittest.mock import AsyncMock
 
 import pytest
+import structlog
 
 from libs.llm.mcp.registry import ToolContext, all_tools, clear_registry
 from libs.models.enums import Surface
@@ -59,7 +60,26 @@ def test_valid_blood_type(raw: object, expected: str | None) -> None:
     import apps.lab.mcp_tools
 
     importlib.reload(apps.lab.mcp_tools)
-    assert apps.lab.mcp_tools._valid_blood_type(raw) == expected
+    assert apps.lab.mcp_tools._valid_blood_type(raw, send_id=1) == expected
+
+
+def test_valid_blood_type_logs_rejection_on_garbage() -> None:
+    import apps.lab.mcp_tools
+
+    importlib.reload(apps.lab.mcp_tools)
+    with structlog.testing.capture_logs() as logs:
+        assert apps.lab.mcp_tools._valid_blood_type("garbage", send_id=7) is None
+    rejected = [e for e in logs if e["event"] == "lab_blood_type_rejected"]
+    assert rejected and rejected[0]["send_id"] == 7 and rejected[0]["raw"] == "garbage"
+
+
+def test_valid_blood_type_silent_on_none() -> None:
+    import apps.lab.mcp_tools
+
+    importlib.reload(apps.lab.mcp_tools)
+    with structlog.testing.capture_logs() as logs:
+        assert apps.lab.mcp_tools._valid_blood_type(None, send_id=7) is None
+    assert [e for e in logs if e["event"] == "lab_blood_type_rejected"] == []
 
 
 def test_record_schema_requires_is_ultrasound() -> None:
@@ -351,9 +371,7 @@ async def test_run_record_passes_blood_type_to_service(
             "in_panel": True,
             "is_ultrasound": False,
             "seen_description": "qon guruhi",
-            "slots": [
-                {"panel_item": "blood_group_rh", "analysis_name": "Qon guruhi"}
-            ],
+            "slots": [{"panel_item": "blood_group_rh", "analysis_name": "Qon guruhi"}],
             **args_extra,
         },
         ctx,

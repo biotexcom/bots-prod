@@ -7,7 +7,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-_ALLOWED_ROOTS = {"datetime", "typing", "collections", "__future__"}
+_ALLOWED_ROOTS = {"datetime", "typing", "collections", "dataclasses", "__future__"}
 
 
 def test_lab_link_imports_stdlib_only() -> None:
