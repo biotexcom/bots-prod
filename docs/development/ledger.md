@@ -1,32 +1,84 @@
-# Ledger — conveyor-2-verdict (ф5) POST-WORK session 2026-07-14
+# Ledger — conveyor-2-group-engine (ф5а) DESIGN session 2026-07-14
 
-Phase range reviewed: `bcd8bff8..aefb3248` (Execute) — never `main..HEAD` (`main` = PROD).
-Post-work commits: `d89e19ca` (gates 0-5) · `9520cf8c` (reviewer round) · `d8021ed2` (final verify).
+Deliverable: `docs/development/plans/2026-07-14-conveyor-2-group-engine-design.md`.
+Delegated session (owner: «you know better what to do in this design») — every autonomous decision
+is numbered D1–D6 in the doc's §2 so the owner can veto by number; deviations from seeded options
+are flagged in the hand-off's «⚠️ Owner — proposals».
 
 ## Step ledger
-- [x] Step 0 (verify-gate + anti-reward-hack): DONE — `pytest tests/` → **6637 passed, 1 xfailed** (fresh). Test-diff of the phase range read: only 3 pre-existing test files were modified and all 3 were STRENGTHENED (board-router `len(handlers)==2` → the exact 5 handler names; `conftest` gained `apps.doctor.mcp_tools` in the tool drift-lock; `libs/doctor_link`'s import lock widened by stdlib `enum` only — the no-cross-app-import guarantee holds). No weakened or deleted assertion.
-- [x] Step 1 (`/lint`): DONE — ruff+mypy over all 68 changed files. Prod was already clean (591 files, mypy strict). Found **12 ruff + 29 mypy errors, ALL in ф5's own new TEST files** (hidden because `/lint` is diff-scoped and `tests/` carries ~71 pre-existing mypy errors nobody runs). All 29 fixed (typed the `ToolResult` TypedDict helper, `AsyncMock` casts, `_await_kwargs` narrowing, `AgeSource` enum). `tests/conftest.py` PLR0913 left — pre-existing (blame `8939b7d8`, phase 77a).
-- [x] Step 2 (conditional gates — 5 triggered, 0 skipped silently): DONE.
-      · `/db-audit` (repo files changed): new event queries ride the existing `(case_id, created_at)` index; no GIN owed (payload is projected, never `@>`); no N+1; no SQL outside the repo layer. **Finding:** `doctor_cases.topic_thread_id` has NO index and `by_thread()` is the per-message entry point; `lab_sends` has the identical gap → routed to ф5а (ф5 was LOCKED "no migration").
-      · `/mock-sync` (a new `bot.edit_message_reply_markup` call): all 23 prod Telegram methods routed; mock suite 207 green. The rule's own "preferred enforcement" — a drift-lock — did NOT exist, so parity was a manual read-through every phase. Built it (`tests/mock_server/tests/test_api_parity_drift.py`), mutation-proven (drop ф5's own `editMessageReplyMarkup` route → RED). Its first draft false-positived on `call_bot.assign_batch(...)` in SQL strings (the DB schema is named `call_bot`) — anchored the receiver regex.
-      · `/e2e` (a feature flow landed): happy + refusal + rights journeys present (meets the rule). **Violation found:** `testing.md` §19's `pytest.mark.timeout(30)` was missing on BOTH doctor scenario modules (+6 more repo-wide, pre-existing) → the 2 doctor ones fixed.
-      · doc-artifacts: system spec / manager skill / brain re-verified against shipped code — every cited path + symbol resolves; the brain's markers (`[[CONFIRM]]`/`[[SILENT:]]`/`[[TOAST:]]`) and `record_response`'s arg names match the code's parsers exactly.
-      · `/perf` (advisory): folds are pure dict-dispatch (card render untouched); `_first_turn_prompt`'s 3 sequential awaits could gather, but an LLM turn follows immediately and dominates by 3 orders of magnitude → recorded, not fixed.
-- [x] Step 3 (dry gate `tooling/dry/check.sh`): DONE — **GREEN**. 0 new jscpd pairs · registry/SIZE/symbol ratchets OK · **hatches 0 (was 0, +0)** → no owner-proposal owed. Symbol DELTA read: `0 new symbols, 0 card candidates` at gate time (shards regenerated after the later refactors). Probe cross-check: **nothing to record** — 0 new radar pairs means no pair the probe could have hit or missed, and `kpi.json` is the parallel dry-4 session's dirty file (must not be staged). `### dry` do-or-drop sweep: 1 row, dated 2026-07-12 with a 2026-08-12 deadline → not yet due. 4 stale cards belong to ф1а/ф2/ф3/ф4 modules ф5 never touched → carried to the seed rather than fake-stamped.
-- [x] Step 4 (`/test-quality`): DONE — mutation run over the 8 verdict invariants: **7 KILLED, 1 SURVIVED.** The survivor: `latest_verdict_committed`'s `ORDER BY id DESC` → `ASC` broke nothing, i.e. a rebuilt topic could re-post a **SUPERSEDED** verdict. Root cause: the 3 ф5 repo methods had NO real-Postgres tests at all. Added them; they now kill that mutant + round-scope + group-scope mutants. Added hypothesis properties for the engine-wide `[[SILENT:]]` parser — one falsified immediately and exposed a real residual (a marker split across two lines is posted RAW and logged by nothing); the property was over-specified vs the whole-line contract, so the TEST was corrected and the residual carried to ф5а (the parser is shared by lab + producer).
-- [x] Step 5 (`/audit`): DONE — bandit `-ll` clean on the phase's prod files; secret-scan clean; complexity/dead-code (vulture) clean; mypy strict clean; try/except: the only new catches are the transient-complete `_DEGRADE_ERRORS`. `pip-audit`: 1 CVE (setuptools PYSEC-2026-3447) — **not reachable**: it is `pip-audit`'s own transitive dep, lives in the dev group, and the prod image installs `--no-dev` (verified in `deployment/prod/Dockerfile`). Pre-mortem: the verdict text is posted `parse_mode=None`, so free-form doctor prose cannot break the send or inject markup. The one new `# noqa` is `F401` on an import-for-side-effect (MCP registration) — the established pattern at 4 precedents, and not a SIZE-ratchet hatch.
-- [x] Step 5b (owner-routed ф4 debt — moved INTO scope at ф5's close): DONE.
-      · **5 refactors applied**: `itertools.batched` · 4 redundant function-local `styled_button` imports hoisted (the module already imported from that file at top level) · a dead `round_no` param removed from `open_case_surface` · `_send_by_kind` (the photo/video/document dispatch was duplicated) · the registry lookup deduped onto `DoctorRegistry.config_for_doctor`.
-      · **Type hardening**: `file_no` uniqueness validator · `CaseSurface` (a bare `tuple[int,int,int]` → a named type) · a duty-vocabulary drift-lock (app enum ↔ libs Literal ↔ migration comment, incl. the deliberate `verdict_override` exclusion). **REFUSED with reasons** (not silently dropped): `DispatchResult`→NamedTuple (it is a frozen slots dataclass — a NamedTuple is WEAKER: it leaks indexing, unpacking, tuple-equality) · `DoctorCaseNotFoundError` (all 6 sites handle `None` and each needs a different answer; `error-handling.md` §2 says expected paths are handled, not raised) · `gcs_ref` collapse (**no `gcs_ref` exists anywhere** — a stale item).
-      · **Test hardening**: `run_sweep_once` per-item exception isolation added + mutation-proven. `_IN_FLIGHT_WINDOW` was **STALE** — both sides have been covered since ф4's `f4361eb1`; only the exact 2-minute instant is untested, which is a no-op edge (recorded, not padded with a noise test).
-- [x] Step 6 (reviewer fan-out — the ONLY step allowing subagents): DONE — 6 reviewers on Sonnet over the phase's sha list; the 2 mutating ones (code-simplifier, pr-test-analyzer) in `isolation: worktree` with `PG_TEST_NS` set; step-1..5b fixes committed FIRST (`d89e19ca`) so the worktrees branched from fresh files. Findings processed via `receiving-code-review` (verified against the code, then fixed or pushed back):
-      · **CRITICAL, found independently by THREE reviewers** — `commit_verdict_surface` step 4 ran before steps 5-6, and the caption edits inside it go through `card_ops._EDIT_ERRORS`, which deliberately does not swallow transients. A network blip skipped the `VERDICT_COMMITTED` event: verdict posted + pinned, yet `has_verdict_committed` false FOREVER, kind buttons able to resurrect on a decided case, and `_heal_verdict` (which keys on that row) unable to repair it. Its own docstring promised "steps 2-4 degrade". Fixed at the call site (`_EDIT_ERRORS` keeps its fire-and-forget contract); `_heal_verdict` fixed the same way (worse there: the verdict is already re-posted, so the next rebuild would re-post it AGAIN every sweep). Mutation-proven.
-      · **HIGH** — an unknown verdict kind rendered as «Подходит»: `RecordedVerdict.kind` was `str` built from `signals.verdict_kind or ""`, and `verdict_tail`'s if/elif fell through to the fits-branch → a REJECTED girl displayed as accepted. Now the enum + `assert_never`-exhaustive renders.
-      · **Silent failures** — `doctor_topic_retitle_failed` and `doctor_{1st,2nd}_unknown_verdict_ignored` logged at WARNING, which never reaches the error topic (`error-handling.md` §3); the fold's own docstring said "ignored loudly". Both → ERROR.
-      · **4 more surviving mutants** (production correct, nothing pinned it): cross-group verdict rights · round-2 dispatch dedup · stale-verdict repost on the heal · the `file_no` validator I had just added WITHOUT a test. All 4 now covered.
-      · **Invariants that lived only in prose** → `DoctorVerdictRecord.__post_init__` (a second writer can no longer store a void verdict) · `_parse_plan` now REFUSES an unknown `step` instead of coercing it to "treatment" (it picks which manager flow runs) · `CaseSurface` NamedTuple → frozen dataclass (the reviewer caught me being inconsistent with my own `DispatchResult` argument).
-      · **Dedupes**: the nurse JOIN written out 3× → one `_nurse_row` · `rounds[-1] if …` inlined 8× → `latest_round()` · the duty-row scan in speakers+rights → `DoctorRegistry.duty_row_for`.
-      · **Pushed back**: extracting the `compute_doctor_1st/2nd` fold twins (S44 keeps the tracks textually independent on purpose) · a `to_link_duty` helper (the drift-lock already guards it).
-- [x] Step 7 (final verify, fresh): DONE — `pytest tests/` → **6661 passed, 1 xfailed**; `mypy apps/ libs/` → **591 files, 0 errors**; `mypy` over all 38 phase test files → clean; `ruff` clean on prod + every touched test. Reviewer worktrees REMOVED before this run (`git worktree remove --force` + `prune`) — a leftover worktree is a second checkout and every repo-wide `rglob` drift-lock scans it, producing a phantom RED (the ф1а retro's lesson, applied).
-- [x] Step 8 (`/commit`): DONE — 3 pathspec-scoped commits (`d89e19ca`, `9520cf8c`, `d8021ed2`). The parallel session's dirty files (`2026-07-10-dry-4-research-brief.md`, `tooling/dry/probe/kpi.json`) were NEVER staged.
-- [x] Step 9 (close + seed): DONE — citation-sweep: `2026-07-14-conveyor-2-verdict-plan.md` (cited only by the row + hand-off being deleted) · `handoff/conveyor-2-verdict.md` + `2026-07-14-conveyor-2-verdict-design.md` (cited by the SURVIVING parent design in 3 places: its "current phase" pointer ×2 → repointed to `conveyor-2-group-engine.md`, and its map row ф5 → repointed to `docs/system/apps/doctor/verdict.md` + git log) → all 3 files DELETED with **0 dangling citations** left (grep-verified). Orphan sweep: none. Worktree-branch sweep: none left. ф5 backlog row deleted; ф5а row flipped to NEXT=Design; `docs/development/handoff/conveyor-2-group-engine.md` SEEDED (carrying the 6 findings ф5 did not fix, incl. the owner-decision item). Spec + logging registry synced to the shipped log levels. process-observations: **4 rows** appended this session.
+- [x] Step 1 (Triage): DONE — NON-TRIVIAL (a concurrency subsystem retrofitted onto two live group
+  surfaces sharing one engine with a third DM surface) → full chain.
+- [x] Step 2 (Appetite): DONE — one working day; Discover held to it (no web fan-out needed, see
+  Step 3).
+- [x] Step 3 (Discover): DONE.
+  · Local reads IN FULL: parent §4.18/§4.5/§4.23-A + §5 grill · `docs/system/apps/doctor/verdict.md`
+    · `apps/doctor/features/dialog/handlers.py` · `libs/flows/brain_dialog.py` (676 lines)
+    · `apps/lab/features/dialog/handlers.py` · `apps/potential/services/doctor_dispatch.py`
+    · `apps/doctor/services/{dialog_service,speakers,verdict_rights}.py` · `apps/doctor/config.py`
+    · `main.py` · `libs/llm/engine/{claude_runner,claude_process_manager (209–368),
+    redis_session_store,normalizer_surface}.py` · `libs/llm/mcp/registry.py` ·
+    `libs/middleware/dialog/content_filter.py` · providers (doctor operator, lab dialog) ·
+    `apps/lab/features/board/handlers.py::on_premature_file` + `intake_batch.py` ·
+    `libs/api/routes/telegram.py` · `scheduled_jobs.py` cadences · migrations dirs.
+  · External-dependency checks (authoritative source = the INSTALLED aiogram package, never
+    memory): `FSMStrategy.CHAT_TOPIC` exists and maps `(chat, chat, thread)`; DM keys identical to
+    USER_IN_TOPIC because chat_id==user_id in private (`aiogram/fsm/strategy.py::apply_strategy`);
+    `events_isolation` locks on the strategy-derived key (`aiogram/fsm/middleware.py:41`);
+    `DEFAULT_REDIS_LOCK_KWARGS = {"timeout": 60}` (`aiogram/fsm/storage/redis.py:22`). No web/API
+    bet in this phase → no research agents launched and no `others/` spike owed (nothing external
+    is load-bearing beyond aiogram, which is verifiable at installed source; this line is the
+    mandated skip statement).
+  · KEY facts re-verified at file:line before entering the doc: content filter skips groups
+    (`content_filter.py:88`) · group text during `normalizing` silently drops (StateFilter shape
+    `handlers.py:141` + catch-all `:152`) · session key = `target.chat_id`
+    (`brain_dialog.py::_turn_task_body` → `claude_runner.py::run_once` → `send(telegram_id=…)` →
+    pointer keying in `redis_session_store.py`) · doctor `session_store=None`
+    (`apps/doctor/providers/operator.py`) · `_already_sent` unlocked SELECT
+    (`doctor_dispatch.py:213`) · manual `StorageKey` precedent
+    (`ad_telegram/features/intake/handlers.py:138`) · main.py violations measured live (`ruff
+    check main.py --select C901,PLR0912,PLR0915` → exactly the 3 seeded findings) · the 7 unmarked
+    scenario modules enumerated by grep at HEAD (the seed said 6 — count corrected with evidence).
+  · **Reuse verdict:** extend `libs.flows.brain_dialog` + compose `libs.telegram.group_sender` /
+    `libs.llm.engine.redis_session_store` / `libs.llm.engine.claude_runner` / `libs.llm.mcp.registry`;
+    build new `libs/flows/topic_turns.py` (no catalog neighbour — probe report pasted in the doc's
+    «New components/concepts»; `apps.lab.features.board.intake_batch` deliberately NOT merged —
+    wrong-abstraction tripwire + extraction floor, verdict recorded for the new card). Probe run:
+    `uv run python -m tooling.dry.probe.reuse_probe "topic turn queue, …" --area libs/flows …` →
+    772 generic raw matches, 0 duplicate families in area. All dry card shards + registry read.
+- [x] Step 4 (Define): DONE — doc §1 (context · drivers · success criteria · out-of-scope), MADR
+  shape.
+- [x] Step 5 (Clarify): DONE — resolved autonomously under the owner's delegation; every
+  resolution is a numbered decision (D1–D6) or a §4 literal (constants, formats, event names); the
+  two owner-visible deviations (D3 mechanism, D5 rights semantics) are flagged for veto in the
+  hand-off's proposals block instead of a blocking question.
+- [x] Step 6 (Brainstorm): DONE — `superpowers:brainstorming` invoked for the solution discipline;
+  3 options generated per core mechanism (re-key: global strategy / manual FSMContext / state out
+  of FSM · FIFO: Redis queue+conductor / events_isolation / DB journal · dispatch lock: asyncio /
+  advisory / claim row).
+- [x] Step 7 (Decide): DONE — two weighted matrices (doc §2 D1 + D3; weights set before scoring,
+  sensitivity stated); the remaining calls are single-dominant-criterion decisions with the reason
+  in D2/D4/D5/D6.
+- [x] Step 8 (Grill): DONE — `pre-mortem` invoked in design-grill mode (its AskUserQuestion/output
+  ritual skipped per dev-design §8); doc §5: 6 pre-mortem causes + 2 red-team items + inversion
+  sweep + prerequisite feasibility; the peek-then-commit durability contract and the rebuild-streak
+  cap were BORN in the grill and folded back into §4.2.
+- [x] Step 9 (Write the design doc): DONE —
+  `docs/development/plans/2026-07-14-conveyor-2-group-engine-design.md`: numbered §1–§7 + «New
+  components/concepts», 13-change §3 table, spec/brain sync plan (§4.13).
+- [x] Step 10 (Self-review): DONE — doc §6 (contradictions · duplication · ambiguity · scope ≤16
+  with the named cut line · outcome coverage of every carried finding · no unproven load-bearing
+  assumption).
+- [x] Step 11 (Finish): DONE — this ledger; hand-off updated (Design ticked with the work-commit
+  hash, re-aimed at Plan) + backlog row synced + «⚠️ Owner — proposals» carries the veto list;
+  owner review of the doc happens asynchronously (delegated session) — flagged under the
+  hand-off's NOT DONE, veto-by-number. Two rows appended to
+  `docs/development/process-observations.md` (stated in the hand-off). Commits pathspec-scoped IN
+  THE COMMIT COMMAND (the dry gate auto-stages its artifacts, so the index is not a reliable proxy
+  — ф5's own observation applied); the parallel session's dirty files (`tooling/dry/probe/kpi.json`,
+  `2026-07-10-dry-4-research-brief.md`) never named in any pathspec.
+
+## Live defects found during Discover (reported, fix designed — doc §1/§4.4)
+1. Group-dialog Claude session keyed by the GROUP chat id while cleanup clears `dialog_key` — lab
+   cross-topic session contamination + dead `clear_memory`/`stop`.
+2. Doctor surface memory-less + process-per-question ⇒ no multi-turn context through the real
+   wiring (invisible to E2E-with-mocked-manager and to direct brain probes).
