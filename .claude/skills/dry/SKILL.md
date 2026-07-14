@@ -106,8 +106,11 @@ Find a component by concept: `grep -il "<concept>" .claude/skills/dry/cards-*.md
 A new zone gets its own `cards-<zone>.md` beside this file — the card parser
 (`tooling/dry/registry/cards.py`, glob `cards-*.md`) picks it up automatically;
 the card format rules stay in §1.
-**Shard shape (drift-locked):** every shard opens with an H1 + a `## Contents`
-list naming each card key in backticks (the official ToC rule for reference
-files; the lock lives in `tests/tooling/dry/test_dry_skill.py`). When a zone
-outgrows one comfortable read (~300+ lines), split it into sub-zones
-(`cards-libs-llm.md`, `cards-libs-telegram.md`) — the same glob covers them.
+**Shard shape (drift-locked in `tests/tooling/dry/test_dry_skill.py`):** every
+shard opens with an H1 + a `## Contents` list naming each card key in
+backticks; every shard is ≤300 lines AND linked from this §4 by filename. At
+the cap, split the fat sub-zone out by PACKAGE — the new name joins the card
+key's leading segments with hyphens (`libs.llm.capture.*` → `cards-libs-llm.md`,
+`libs.telegram.*` → `cards-libs-telegram.md`): move the cards verbatim, keep
+the H1 + Contents shape, add the new link line here; the parser glob covers
+any `cards-*.md`.
