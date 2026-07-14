@@ -17,6 +17,8 @@ from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.doctor_1st_state import Doctor1stState
 from apps.potential.models.enums import EventType, TrackBStageKind
 from apps.potential.services.track_state.analysis import EventChain, parse_iso_date
+from apps.potential.services.track_state.doctor_dispatch_fold import send_id_int
+from libs.core.timezone import TASHKENT
 
 logger = structlog.get_logger(__name__)
 
@@ -110,5 +112,20 @@ def compute_doctor_1st(
                     contact_id=ev.contact_id,
                     verdict=verdict,
                 )
+
+        elif et == EventType.SENT_TO_DOCTOR:
+            # ф4: the conveyor dispatch to doctor 1 (сурмама + сурмама+донор).
+            if p.get("duty") != "surrogate_verdict":
+                continue
+            chain.reset()
+            state = Doctor1stState(
+                kind=TrackBStageKind.ACTIVE,
+                sent_on=ev.created_at.astimezone(TASHKENT).date(),
+                awaiting_conclusion=True,
+                send_id=send_id_int(p),
+            )
+            logger.debug(
+                "doctor_1st_dispatched", event_id=ev.id, contact_id=ev.contact_id
+            )
 
     return state

@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 9e27a6e3 · symbols 936 · documented 147 · undocumented 789 -->
+<!-- generated: 50b907c5 · symbols 937 · documented 148 · undocumented 789 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -262,8 +262,8 @@
 `compute_coke(events, now) -> CokeState` — Pure fold for coke sub-track only. · `apps/potential/services/track_state/period.py:141`
 `compute_counts(telegram_id) -> dict[FilterCategory, int]` · `apps/potential/services/filter_counts_service.py:56`
 `compute_counts(telegram_id) -> dict[FilterCategory, int]` · `apps/potential/services/protocols.py:56`
-`compute_doctor_1st(events, now) -> Doctor1stState` · `apps/potential/services/track_state/compute_doctor_1st.py:24`
-`compute_doctor_2nd(events, now) -> Doctor2ndState` · `apps/potential/services/track_state/compute_doctor_2nd.py:27`
+`compute_doctor_1st(events, now) -> Doctor1stState` · `apps/potential/services/track_state/compute_doctor_1st.py:26`
+`compute_doctor_2nd(events, now) -> Doctor2ndState` · `apps/potential/services/track_state/compute_doctor_2nd.py:29`
 `compute_effective_program(contact, events) -> str | None` · `apps/potential/features/potential_pipeline/render/program_line.py:27`
 `compute_effective_program(program_type, events) -> str | None` · `apps/potential/services/track_state/effective_program.py:35`
 `compute_filtered_sort_key(row, filter_, today) -> tuple[int, int, float, int]` — Filter-aware sort key: (sub_group, days_to_event, -pipeline_ts, -id). · `apps/potential/services/track_state/sort_key.py:145`
@@ -743,6 +743,10 @@
 `save_waiting_period(contact_id, telegram_id, expected_date) -> int` · `apps/potential/services/period_service.py:40`
 `save_waiting_period(contact_id, telegram_id, expected_date) -> int` · `apps/potential/services/protocols.py:67`
 
+## send
+`send_id_int(payload) -> int | None` — Parse `send_id` off a SENT_TO_DOCTOR payload; garbage/absent → None (never · `apps/potential/services/track_state/doctor_dispatch_fold.py:14`
+`send_passport_stale(read_date) -> str` · `apps/potential/mcp_producer_messages.py:43`
+
 ## sent
 `sent(send_id) -> str` · `apps/potential/mcp_producer_messages.py:65`
 `sent_event_not_found(send_id) -> str` · `apps/potential/mcp_producer_messages.py:106`
@@ -866,7 +870,6 @@
 `safe_fetch_card(fetcher, contact_id, telegram_id) -> PotentialCardData | None` — Returns None if the contact was deleted between clicks (graceful no-op). · `apps/potential/services/safe_fetch.py:16`
 `scheduled(events, kind) -> bool` · `apps/potential/services/report/event_query.py:73`
 `search(passport_no, dob, phones, exclude_contact_id) -> list[IdentityCandidate]` · `apps/potential/services/identity_search.py:149`
-`send_passport_stale(read_date) -> str` · `apps/potential/mcp_producer_messages.py:43`
 `show_stage2_calendar(bot, ctx, cancel_label, card_fetcher, lang, track_context, full_ru_override, full_uz_override, telegram_id, entity_id, send_new, title_text) -> Message | None` · `apps/potential/features/potential_pipeline/render/flow_screen.py:151`
 `sort_report_items(items, now, folded) -> list[_Item]` · `apps/potential/services/report/girl_sort.py:183`
 `sources_sheet_title() -> str` · `apps/potential/services/report/templates/summary.py:81`
@@ -904,7 +907,7 @@
 `CandidateRow` — Fully computed row for list rendering. · `apps/potential/models/list_page.py:37`
 `CardAction` · `apps/potential/features/potential_pipeline/callbacks.py:129`
 `CardFetcher` · `apps/potential/services/protocols.py:38`
-`CardMode` · `apps/potential/models/enums.py:142`
+`CardMode` · `apps/potential/models/enums.py:144`
 `CliSaveContext` · `apps/potential/flows/text_input_cli.py:133`
 `CokeActiveTemplates` · `apps/potential/features/potential_pipeline/templates/period_templates.py:85`
 `CokeExtender` · `apps/potential/services/protocols.py:155`
@@ -943,11 +946,11 @@
 `EventWriterOnConn` — Write a single event on a caller-supplied connection (transactional). · `apps/potential/repositories/protocols.py:33`
 `ExitColumn` · `apps/potential/services/report/enums.py:49`
 `FailureColumn` · `apps/potential/services/report/enums.py:37`
-`FilterCategory` — Values persisted in Redis pot:session:{tid}.filter. · `apps/potential/models/enums.py:99`
+`FilterCategory` — Values persisted in Redis pot:session:{tid}.filter. · `apps/potential/models/enums.py:101`
 `FilterCountsReader` — Service Protocol — implemented by FilterCountsService (Phase S7). · `apps/potential/services/protocols.py:47`
 `FilterMenuTemplates` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:31`
 `FinalState` · `apps/potential/services/track_state/finality.py:24`
-`FinalStatus` · `apps/potential/models/enums.py:135`
+`FinalStatus` · `apps/potential/models/enums.py:137`
 `FinalePreconditions` — Pure result; no behaviour, no I/O. · `apps/potential/models/finale.py:15`
 `FlightRescheduler` · `apps/potential/services/protocols.py:582`
 `FlownMarker` · `apps/potential/services/protocols.py:556`
@@ -989,22 +992,22 @@
 `PeriodWaitingCompleter` · `apps/potential/services/protocols.py:76`
 `PeriodWaitingSaver` · `apps/potential/services/protocols.py:65`
 `PeriodWaitingTemplates` · `apps/potential/features/potential_pipeline/templates/period_templates.py:24`
-`PotFilterAction` — Filter-menu meta actions (Phase S7). · `apps/potential/models/enums.py:116`
-`PotSearchAction` · `apps/potential/models/enums.py:129`
+`PotFilterAction` — Filter-menu meta actions (Phase S7). · `apps/potential/models/enums.py:118`
+`PotSearchAction` · `apps/potential/models/enums.py:131`
 `PotentialCardData` · `apps/potential/models/card_data.py:41`
 `PotentialUIState` · `apps/potential/repositories/redis_potential_session.py:24`
-`PriorityGroup` — List grouping order (NEW first, IDLE last). · `apps/potential/models/enums.py:191`
+`PriorityGroup` — List grouping order (NEW first, IDLE last). · `apps/potential/models/enums.py:193`
 `ProducerDialogTemplates` — 1c §4.4 — the buttonless brain-conducted 🧪 dialog frame. · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:544`
 `ProducerMsg` · `apps/potential/mcp_producer_messages.py:19`
 `ProgramAgeBlock` · `apps/potential/services/program_age_block.py:32`
 `ProgramChoiceTemplates` — 1c §4.4: the 2-button program screen is GONE (the brain sets the · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:653`
 `ProgramColumn` · `apps/potential/services/report/enums.py:56`
 `ProgramJoinedMarker` — FinaleService.mark_joined_program — atomic event + status='in_program' write. · `apps/potential/services/protocols.py:443`
-`ProgramType` · `apps/potential/models/enums.py:93`
+`ProgramType` · `apps/potential/models/enums.py:95`
 `ProgramTypeSetter` — Service surface for the program-choice handler. Upsert semantics — · `apps/potential/services/protocols.py:309`
 `ProgramTypeWriter` — Upsert contacts.program_type via the call_bot.set_program_type RPC. · `apps/potential/repositories/protocols.py:129`
 `QueueReturner` — ReturnToQueueService — atomic event + contact-fields write. · `apps/potential/services/protocols.py:466`
-`ReasonCode` — Persisted reason codes -- renaming requires data migration (PM-1). · `apps/potential/models/enums.py:152`
+`ReasonCode` — Persisted reason codes -- renaming requires data migration (PM-1). · `apps/potential/models/enums.py:154`
 `ReceiveTemplates` — 1d §D-4.3 — receive-side card lines (lab milestones + identity). · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:583`
 `RejectedBannerTemplates` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:496`
 `ReportCaptionTemplates` · `apps/potential/services/report/templates/caption.py:13`
@@ -1017,7 +1020,7 @@
 `SubDifTemplates` · `apps/potential/features/potential_pipeline/templates/track_d.py:10`
 `SubDoctor1stTemplates` · `apps/potential/features/potential_pipeline/templates/doctor_1st_templates.py:10`
 `SubDonorVerdictTemplates` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:513`
-`SubFilterKind` — Sub-filter within a multi-icon FilterCategory (S22d §14). · `apps/potential/models/enums.py:175`
+`SubFilterKind` — Sub-filter within a multi-icon FilterCategory (S22d §14). · `apps/potential/models/enums.py:177`
 `SubFinalNewTemplates` · `apps/potential/features/potential_pipeline/templates/track_d.py:33`
 `SubOtherTemplates` — Texts for the active "Другое" sub-card. · `apps/potential/features/potential_pipeline/templates/track_c.py:17`
 `SubTreatmentTemplates` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:46`
@@ -1025,13 +1028,13 @@
 `SummaryTemplates` · `apps/potential/services/report/templates/summary.py:67`
 `Table` · `apps/potential/services/report/summary_tables.py:39`
 `TrackBMenuTemplates` · `apps/potential/features/potential_pipeline/templates/track_b_menu.py:8`
-`TrackBStageKind` — S32: per-stage state for independent Track B stages. · `apps/potential/models/enums.py:84`
+`TrackBStageKind` — S32: per-stage state for independent Track B stages. · `apps/potential/models/enums.py:86`
 `TrackBSubAction` — Sub-card actions for Track B (Phase S5). · `apps/potential/features/potential_pipeline/callbacks.py:209`
 `TrackCSubAction` — Sub-card actions for Track C (Phase S6 Phase 4). · `apps/potential/features/potential_pipeline/callbacks.py:257`
 `TrackDSubAction` — Sub-card actions for Track D (Phase S16b). · `apps/potential/features/potential_pipeline/callbacks.py:284`
-`TrackKind` · `apps/potential/models/enums.py:63`
+`TrackKind` · `apps/potential/models/enums.py:65`
 `TrackLine` · `apps/potential/features/potential_pipeline/render/track_line.py:11`
-`TrackStateKind` · `apps/potential/models/enums.py:70`
+`TrackStateKind` · `apps/potential/models/enums.py:72`
 `TransferTemplates` · `apps/potential/features/potential_pipeline/templates/transfer.py:6`
 `TreatmentCancelTemplates` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:430`
 `TreatmentCanceller` · `apps/potential/services/protocols.py:270`

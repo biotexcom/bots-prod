@@ -41,6 +41,8 @@ class EventType(StrEnum):
     LAB_CAME = "lab_came"
     LAB_NO_SHOW = "lab_no_show"
     ANALYSES_COLLECTED = "analyses_collected"
+    # ф4 §4.5: the conveyor dispatch commit mark — the girl reached her doctor.
+    SENT_TO_DOCTOR = "sent_to_doctor"
     LAB_MESSAGE = "lab_message"
     # ф3 §4.5: the lab-verified «группа крови + резус» — audit trail behind the
     # contacts.blood_type overwrite (read by nobody in the fold today; a future

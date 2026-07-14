@@ -23,3 +23,7 @@ class Doctor2ndState:
     full_ru: str = ""
     full_uz: str = ""
     closed_event_id: int = 0
+    # ф4: the conveyor blue «ждём заключение» wait (SENT_TO_DOCTOR fold branch).
+    sent_on: date | None = None
+    awaiting_conclusion: bool = False
+    send_id: int | None = None

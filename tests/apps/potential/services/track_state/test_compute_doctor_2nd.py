@@ -469,3 +469,23 @@ class TestActionExtended:
         ]
         r = compute_doctor_2nd(events, now=_NOW)
         assert r.kind == TrackBStageKind.CLOSED_SUCCESS
+
+
+def test_sent_to_doctor_donor_activates_blue_wait() -> None:
+    ev = _ev(
+        EventType.SENT_TO_DOCTOR,
+        {"duty": "donor_verdict", "send_id": 7},
+        created_at=datetime(2026, 7, 14, 21, 30, tzinfo=UTC),
+    )
+    state = compute_doctor_2nd([ev], now=_NOW)
+    assert state.kind == TrackBStageKind.ACTIVE
+    assert state.awaiting_conclusion is True
+    assert state.sent_on == date(2026, 7, 15)
+    assert state.send_id == 7
+
+
+def test_sent_to_doctor_surrogate_ignored_by_doctor_2nd() -> None:
+    ev = _ev(EventType.SENT_TO_DOCTOR, {"duty": "surrogate_verdict", "send_id": 7})
+    state = compute_doctor_2nd([ev], now=_NOW)
+    assert state.kind == TrackBStageKind.EMPTY
+    assert state.awaiting_conclusion is False

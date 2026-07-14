@@ -517,3 +517,32 @@ class TestActionExtended:
         ]
         result = compute_doctor_1st(events, now=_NOW)
         assert result.kind == TrackBStageKind.CLOSED_SUCCESS
+
+
+def test_sent_to_doctor_surrogate_activates_blue_wait() -> None:
+    # ф4: SENT_TO_DOCTOR(surrogate_verdict) → the blue «ждём заключение» state,
+    # sent_on in Tashkent (a 21:30 UTC event is the NEXT business day in UZ).
+    ev = _ev(
+        EventType.SENT_TO_DOCTOR,
+        {"duty": "surrogate_verdict", "send_id": 42},
+        created_at=datetime(2026, 7, 14, 21, 30, tzinfo=UTC),
+    )
+    state = compute_doctor_1st([ev], now=_NOW)
+    assert state.kind == TrackBStageKind.ACTIVE
+    assert state.awaiting_conclusion is True
+    assert state.sent_on == date(2026, 7, 15)  # Tashkent +5 rolls the day
+    assert state.send_id == 42
+
+
+def test_sent_to_doctor_donor_ignored_by_doctor_1st() -> None:
+    ev = _ev(EventType.SENT_TO_DOCTOR, {"duty": "donor_verdict", "send_id": 42})
+    state = compute_doctor_1st([ev], now=_NOW)
+    assert state.kind == TrackBStageKind.EMPTY
+    assert state.awaiting_conclusion is False
+
+
+def test_sent_to_doctor_malformed_send_id_tolerant() -> None:
+    ev = _ev(EventType.SENT_TO_DOCTOR, {"duty": "surrogate_verdict", "send_id": "x"})
+    state = compute_doctor_1st([ev], now=_NOW)
+    assert state.awaiting_conclusion is True
+    assert state.send_id is None  # garbage → None, never a crash

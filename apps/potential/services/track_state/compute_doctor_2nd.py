@@ -20,6 +20,8 @@ from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.doctor_2nd_state import Doctor2ndState
 from apps.potential.models.enums import EventType, TrackBStageKind
 from apps.potential.services.track_state.analysis import EventChain, parse_iso_date
+from apps.potential.services.track_state.doctor_dispatch_fold import send_id_int
+from libs.core.timezone import TASHKENT
 
 logger = structlog.get_logger(__name__)
 
@@ -135,5 +137,20 @@ def compute_doctor_2nd(  # noqa: C901
                     event_id=ev.id,
                     contact_id=ev.contact_id,
                 )
+
+        elif et == EventType.SENT_TO_DOCTOR:
+            # ф4: the conveyor dispatch to doctor 2 (донорская часть).
+            if p.get("duty") != "donor_verdict":
+                continue
+            chain.reset()
+            state = Doctor2ndState(
+                kind=TrackBStageKind.ACTIVE,
+                sent_on=ev.created_at.astimezone(TASHKENT).date(),
+                awaiting_conclusion=True,
+                send_id=send_id_int(p),
+            )
+            logger.debug(
+                "doctor_2nd_dispatched", event_id=ev.id, contact_id=ev.contact_id
+            )
 
     return state
