@@ -73,6 +73,23 @@ class DoctorCaseRepository:
         )
         return _case_from_row(row) if row is not None else None
 
+    async def by_thread(
+        self, thread_id: int, doctor_ids: frozenset[int]
+    ) -> DoctorCase | None:
+        """The live case behind a topic — scoped to the GROUP's doctors (ф5).
+
+        A topic thread id is unique per group only, and there are two doctor
+        groups: without the scope, a thread id could resolve to the other
+        group's girl.
+        """
+        row = await self._pool.fetchrow(
+            "SELECT * FROM call_bot.doctor_cases "
+            "WHERE topic_thread_id = $1 AND doctor_id = ANY($2::bigint[])",
+            thread_id,
+            list(doctor_ids),
+        )
+        return _case_from_row(row) if row is not None else None
+
     async def read_snapshot(self, case_id: int) -> DoctorCaseSnapshot:
         """Validate the typed snapshot off the jsonb column (DB = source of truth)."""
         row = await self._pool.fetchrow(

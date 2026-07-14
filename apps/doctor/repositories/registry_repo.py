@@ -61,6 +61,26 @@ class DoctorRegistryRepository:
         )
         return DoctorRegistry(groups=groups, duties=duties)
 
+    async def nurse_name(
+        self, *, group_db_id: int, telegram_id: int
+    ) -> str | None:
+        """The active nurse's full name for speaker attribution (ф5 §4.18-A1);
+        None = this telegram_id is not a nurse of the group."""
+        name: str | None = await self._pool.fetchval(
+            """
+            SELECT n.full_name
+            FROM call_bot.nurses n
+            JOIN call_bot.doctor_nurse dn ON dn.nurse_id = n.id
+            JOIN call_bot.doctor_duties d ON d.doctor_id = dn.doctor_id
+            WHERE d.group_id = $1 AND d.is_active
+              AND n.is_active AND n.telegram_id = $2
+            LIMIT 1
+            """,
+            group_db_id,
+            telegram_id,
+        )
+        return name
+
     async def nurse_id_of_group(
         self, *, group_db_id: int, telegram_id: int
     ) -> int | None:
