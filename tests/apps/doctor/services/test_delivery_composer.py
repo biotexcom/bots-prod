@@ -1,0 +1,234 @@
+"""compose_delivery — the pure УЗИ/analyses/анкета packing (ф4 T9, §4.9).
+
+Controlled label_ru / parameters so the owner-approved caption shapes are pinned
+exactly. The composer never invents text — captions are code-composed from the
+stored slot data.
+"""
+
+from __future__ import annotations
+
+from apps.doctor.services.delivery import DeliveryMessage, compose_delivery
+from libs.lab_link import (
+    CollectedFile,
+    CollectedParameter,
+    CollectedSet,
+    CollectedSlot,
+)
+
+
+def _file(fid: str, kind: str = "document") -> CollectedFile:
+    return CollectedFile(file_id=fid, file_kind=kind, size_bytes=None, gs_uri=None)
+
+
+def _us(
+    slot_id: str,
+    label: str,
+    *,
+    files: list[CollectedFile],
+    has_finding: bool = False,
+    conclusion: str | None = None,
+    recommendation: str | None = None,
+    parameters: tuple[CollectedParameter, ...] = (),
+) -> CollectedSlot:
+    return CollectedSlot(
+        slot_id=slot_id,
+        label_ru=label,
+        kind="ultrasound",
+        is_document=False,
+        form_date=None,
+        conclusion=conclusion,
+        recommendation=recommendation,
+        has_finding=has_finding,
+        parameters=parameters,
+        files=tuple(files),
+    )
+
+
+def _analysis(
+    slot_id: str,
+    label: str,
+    *,
+    files: list[CollectedFile],
+    parameters: tuple[CollectedParameter, ...] = (),
+) -> CollectedSlot:
+    return CollectedSlot(
+        slot_id=slot_id,
+        label_ru=label,
+        kind="analysis",
+        is_document=False,
+        form_date=None,
+        conclusion=None,
+        recommendation=None,
+        has_finding=False,
+        parameters=parameters,
+        files=tuple(files),
+    )
+
+
+def _anketa(files: list[CollectedFile]) -> CollectedSlot:
+    return CollectedSlot(
+        slot_id="anketa",
+        label_ru="Анкета",
+        kind="analysis",
+        is_document=True,
+        form_date=None,
+        conclusion=None,
+        recommendation=None,
+        has_finding=False,
+        parameters=(),
+        files=tuple(files),
+    )
+
+
+def _set(*slots: CollectedSlot) -> CollectedSet:
+    return CollectedSet(
+        send_id=1,
+        program="surrogate",
+        passport_file_id="p",
+        passport_name=None,
+        slots=slots,
+    )
+
+
+def _norm(name: str) -> CollectedParameter:
+    return CollectedParameter(
+        name=name, value="ok", unit="", reference="", flag="normal"
+    )
+
+
+def _caps(msgs: tuple[DeliveryMessage, ...]) -> list[str]:
+    return [m.caption for m in msgs]
+
+
+def test_main_uzi_pack_clean_with_key_numbers() -> None:
+    endo = CollectedParameter(
+        name="Эндометрий", value="11", unit="мм", reference="", flag="normal"
+    )
+    foll = CollectedParameter(
+        name="Фолликулы справа", value="8–10", unit="", reference="", flag="normal"
+    )
+    slot = _us(
+        "us_pelvis",
+        "УЗИ малого таза",
+        files=[_file("v1", "video"), _file("b1")],
+        parameters=(endo, foll),
+    )
+    msgs = compose_delivery(_set(slot))
+    assert len(msgs) == 1
+    m = msgs[0]
+    assert m.carries_video is True
+    assert [i.file_id for i in m.items] == ["v1", "b1"]  # video first
+    assert m.caption == (
+        "<b>УЗИ:</b> УЗИ малого таза — без отклонений.\n"
+        "Эндометрий 11 мм. Фолликулы: 8–10."
+    )
+
+
+def test_finding_uzi_blank_is_its_own_message() -> None:
+    clean = _us(
+        "us_abdomen",
+        "УЗИ брюшной полости",
+        files=[_file("v1", "video"), _file("bclean")],
+    )
+    finding = _us(
+        "us_pelvis",
+        "УЗИ малого таза",
+        files=[_file("bfind")],
+        has_finding=True,
+        conclusion="Аденомиоз матки.",
+        recommendation="УЗИ в динамике.",
+    )
+    msgs = compose_delivery(_set(clean, finding))
+    # main pack (video + clean бланк), then the finding message
+    assert len(msgs) == 2
+    assert msgs[1].caption == (
+        "<b>УЗИ малого таза:</b>\n⚠️ Аденомиоз матки.\nРекомендовано: УЗИ в динамике."
+    )
+    assert [i.file_id for i in msgs[1].items] == ["bfind"]
+    assert msgs[1].carries_video is False
+
+
+def test_clean_analyses_pack_all_in_norm() -> None:
+    a1 = _analysis(
+        "cbc", "Общий анализ крови", files=[_file("a1")], parameters=(_norm("Hb"),)
+    )
+    a2 = _analysis("glu", "Глюкоза", files=[_file("a2")], parameters=(_norm("Glu"),))
+    msgs = compose_delivery(_set(a1, a2))
+    assert len(msgs) == 1
+    assert msgs[0].caption == (
+        "<b>Кровь:</b> Общий анализ крови, Глюкоза — всё в норме."
+    )
+    assert [i.file_id for i in msgs[0].items] == ["a1", "a2"]
+
+
+def test_deviation_analysis_is_its_own_message() -> None:
+    slot = _analysis(
+        "pcr",
+        "ПЦР",
+        files=[_file("p1")],
+        parameters=(
+            CollectedParameter(
+                name="Трихомониаз",
+                value="положительно",
+                unit="",
+                reference="",
+                flag="above",
+            ),
+            CollectedParameter(
+                name="Гонококк", value="отриц", unit="", reference="", flag="normal"
+            ),
+        ),
+    )
+    msgs = compose_delivery(_set(slot))
+    assert len(msgs) == 1
+    assert msgs[0].caption == (
+        "<b>ПЦР:</b>\n⚠️ Трихомониаз: положительно\nГонококк — в норме."
+    )
+
+
+def test_anketa_pack_always_last() -> None:
+    a = _analysis("cbc", "Кровь", files=[_file("a1")], parameters=(_norm("Hb"),))
+    anketa = _anketa([_file("pg1"), _file("pg2")])
+    msgs = compose_delivery(_set(a, anketa))
+    assert msgs[-1].caption == "<b>Анкета</b>"
+    assert [i.file_id for i in msgs[-1].items] == ["pg1", "pg2"]
+
+
+def test_video_without_blank_warns() -> None:
+    slot = _us("us_pelvis", "УЗИ малого таза", files=[_file("v1", "video")])
+    msgs = compose_delivery(_set(slot))
+    assert len(msgs) == 1
+    assert "⚠️ Заключение узиста не приложено" in msgs[0].caption
+
+
+def test_missing_endometrium_warns() -> None:
+    slot = _us(
+        "us_pelvis", "УЗИ малого таза", files=[_file("v1", "video"), _file("b1")]
+    )  # no эндометрий param
+    msgs = compose_delivery(_set(slot))
+    assert "⚠️ Эндометрий в заключении не указан" in msgs[0].caption
+
+
+def test_eleven_clean_analyses_split_into_two_packs() -> None:
+    slots = [
+        _analysis(
+            f"a{i}", f"Анализ {i}", files=[_file(f"f{i}")], parameters=(_norm("x"),)
+        )
+        for i in range(11)
+    ]
+    msgs = compose_delivery(_set(*slots))
+    assert len(msgs) == 2  # 10 + 1
+    assert len(msgs[0].items) == 10 and len(msgs[1].items) == 1
+    assert msgs[0].caption.startswith("<b>Кровь:</b>")  # caption on first pack
+    assert msgs[1].caption == ""  # trailing pack carries no caption
+
+
+def test_empty_set_produces_nothing() -> None:
+    assert compose_delivery(_set()) == ()
+
+
+def test_supplement_is_ignored_in_phase_four() -> None:
+    a = _analysis("cbc", "Кровь", files=[_file("a1")], parameters=(_norm("Hb"),))
+    with_supp = compose_delivery(_set(a), supplement="doctor 1 verdict")
+    without = compose_delivery(_set(a))
+    assert _caps(with_supp) == _caps(without)  # C13 — ф4 never appends it
