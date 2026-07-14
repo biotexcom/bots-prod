@@ -1,0 +1,175 @@
+"""BoardDoctorDispatcher.dispatch_case — routing, idempotency, mis-seed (real PG)."""
+
+from __future__ import annotations
+
+from unittest.mock import AsyncMock
+
+import asyncpg
+import pytest
+
+from apps.doctor.adapters.doctor_link import BoardDoctorDispatcher
+from apps.doctor.config import DoctorGroupConfig, DoctorRegistry, DutyRow
+from apps.doctor.models.enums import DoctorDutyKind, DoctorGroupLabel, RoundKind
+from apps.doctor.models.snapshot import CaseRound
+from apps.doctor.repositories.case_repo import DoctorCaseRepository
+from apps.doctor.services.board_service import PostedFile
+from libs.doctor_link import DoctorNotConfiguredError
+from libs.lab_link import CollectedSet, CollectedSlot
+
+pytestmark = [pytest.mark.asyncio(loop_scope="session")]
+
+
+def _registry(doctor_id: int, duty: str = "surrogate_verdict") -> DoctorRegistry:
+    return DoctorRegistry(
+        groups=(
+            DoctorGroupConfig(
+                group_db_id=1, tg_group_id=-100, label=DoctorGroupLabel.DOCTOR_1
+            ),
+        ),
+        duties=(
+            DutyRow(
+                duty_id=1,
+                doctor_id=doctor_id,
+                doctor_telegram_id=555,
+                doctor_full_name="Dr",
+                duty=DoctorDutyKind(duty),
+                group_db_id=1,
+                tg_group_id=-100,
+                is_primary=True,
+            ),
+        ),
+    )
+
+
+def _cs(send_id: int = 10) -> CollectedSet:
+    slot = CollectedSlot(
+        slot_id="blood",
+        label_ru="Кровь",
+        kind="analysis",
+        is_document=False,
+        form_date=None,
+        conclusion=None,
+        recommendation=None,
+        has_finding=False,
+        parameters=(),
+        files=(),
+    )
+    return CollectedSet(
+        send_id=send_id,
+        program="surrogate",
+        passport_file_id="p",
+        passport_name=None,
+        slots=(slot,),
+    )
+
+
+async def _seed(pool: asyncpg.Pool) -> tuple[int, int]:
+    contact_id = await pool.fetchval(
+        "INSERT INTO call_bot.contacts (name) VALUES ('Girl') RETURNING id"
+    )
+    doctor_id = await pool.fetchval(
+        "INSERT INTO call_bot.doctor_partners (full_name, medical_role, telegram_id) "
+        "VALUES ('Dr', 'gynecologist', 555) RETURNING id"
+    )
+    return contact_id, doctor_id
+
+
+def _dispatcher(pool: asyncpg.Pool, registry: DoctorRegistry):
+    reader = AsyncMock()
+    reader.collected_set.return_value = _cs()
+    board = AsyncMock()
+    board.open_case_surface.return_value = (100, 500, 200)
+    delivery = AsyncMock()
+    delivery.deliver.return_value = [
+        PostedFile(file_id="f", kind="document", caption="", message_id=1)
+    ]
+    disp = BoardDoctorDispatcher(
+        registry=registry,
+        reader=reader,
+        case_repo=DoctorCaseRepository(pool),
+        board=board,
+        delivery=delivery,
+    )
+    return disp, board
+
+
+async def test_surrogate_donor_routes_to_doctor_1(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    contact_id, doctor_id = await _seed(db_pool)
+    disp, board = _dispatcher(db_pool, _registry(doctor_id, "surrogate_verdict"))
+    result = await disp.dispatch_case(
+        contact_id=contact_id,
+        program="surrogate_donor",
+        send_id=10,
+        girl_name="Girl",
+        manager="A",
+    )
+    assert result.duty == "surrogate_verdict"
+    assert result.round_no == 1
+    assert result.slots == (("blood", "Кровь"),)
+    board.open_case_surface.assert_awaited_once()
+
+
+async def test_pure_donor_routes_to_donor_verdict(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    contact_id, doctor_id = await _seed(db_pool)
+    disp, _ = _dispatcher(db_pool, _registry(doctor_id, "donor_verdict"))
+    result = await disp.dispatch_case(
+        contact_id=contact_id,
+        program="donor",
+        send_id=10,
+        girl_name="Girl",
+        manager=None,
+    )
+    assert result.duty == "donor_verdict"
+
+
+async def test_empty_registry_raises_not_configured(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    contact_id, _ = await _seed(db_pool)
+    empty = DoctorRegistry(groups=(), duties=())
+    disp, board = _dispatcher(db_pool, empty)
+    with pytest.raises(DoctorNotConfiguredError):
+        await disp.dispatch_case(
+            contact_id=contact_id,
+            program="surrogate",
+            send_id=10,
+            girl_name="Girl",
+            manager=None,
+        )
+    board.open_case_surface.assert_not_called()
+
+
+async def test_repeat_send_id_returns_without_reposting(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    contact_id, doctor_id = await _seed(db_pool)
+    disp, board = _dispatcher(db_pool, _registry(doctor_id))
+    first = await disp.dispatch_case(
+        contact_id=contact_id,
+        program="surrogate",
+        send_id=10,
+        girl_name="Girl",
+        manager="A",
+    )
+    # the mocked board never persisted the round — simulate what the real
+    # record_round writes so the idempotency guard has something to find.
+    await DoctorCaseRepository(db_pool).apply_to_snapshot(
+        first.case_id,
+        lambda s: s.model_copy(
+            update={"rounds": [CaseRound(no=1, kind=RoundKind.PRIMARY, send_id=10)]}
+        ),
+    )
+    board.open_case_surface.reset_mock()
+    again = await disp.dispatch_case(
+        contact_id=contact_id,
+        program="surrogate",
+        send_id=10,
+        girl_name="Girl",
+        manager="A",
+    )
+    assert again.case_id == first.case_id and again.round_no == first.round_no
+    board.open_case_surface.assert_not_called()  # no re-post

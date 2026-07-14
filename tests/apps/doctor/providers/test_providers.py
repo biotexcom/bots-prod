@@ -1,0 +1,79 @@
+"""Doctor providers resolve the dispatcher + services from a container (ф4 T11).
+
+Guards GraphMissingFactoryError — the conduit-1b C3b lesson: a container that
+cannot build the DoctorDispatcher must red HERE, at build, not at first dispatch.
+"""
+
+from __future__ import annotations
+
+from unittest.mock import AsyncMock
+
+import asyncpg
+import pytest
+from aiogram import Bot
+from dishka import Provider, Scope, make_async_container, provide
+from fakeredis.aioredis import FakeRedis
+from redis.asyncio import Redis
+
+from apps.doctor.providers import get_all_providers as get_doctor_providers
+from apps.doctor.services.board_service import DoctorBoardService
+from apps.lab.providers import get_all_providers as get_lab_providers
+from apps.potential.providers.lab_sink import LabSinkProvider
+from libs.core.config import Settings
+from libs.doctor_link import DoctorDispatcher
+from libs.files.capture import FileCaptureService
+from libs.providers.claude_pools import ClaudePoolProvider
+from libs.providers.dialog_capture import DialogCaptureProvider
+from libs.storage.blob import BlobStore
+
+pytestmark = [pytest.mark.asyncio(loop_scope="session")]
+
+
+class _TestInfra(Provider):
+    def __init__(self, settings: Settings) -> None:
+        super().__init__()
+        self._settings = settings
+
+    @provide(scope=Scope.APP)
+    def settings(self) -> Settings:
+        return self._settings
+
+    @provide(scope=Scope.APP)
+    def bot(self) -> Bot:
+        return AsyncMock(spec=Bot)
+
+    @provide(scope=Scope.APP)
+    def redis(self) -> Redis:
+        return FakeRedis(decode_responses=True)
+
+    @provide(scope=Scope.APP)
+    def pool(self) -> asyncpg.Pool:
+        p = AsyncMock(spec=asyncpg.Pool)
+        p.fetch.return_value = []  # empty registry snapshot at boot
+        return p
+
+    @provide(scope=Scope.APP)
+    def blob(self) -> BlobStore:
+        return AsyncMock(spec=BlobStore)
+
+    @provide(scope=Scope.APP)
+    def capture(self) -> FileCaptureService:
+        return AsyncMock(spec=FileCaptureService)
+
+
+async def test_container_resolves_doctor_dispatcher(settings: Settings) -> None:
+    container = make_async_container(
+        _TestInfra(settings),
+        ClaudePoolProvider(),
+        DialogCaptureProvider(),
+        LabSinkProvider(),
+        *get_lab_providers(),
+        *get_doctor_providers(),
+    )
+    try:
+        dispatcher = await container.get(DoctorDispatcher)
+        assert dispatcher is not None
+        board = await container.get(DoctorBoardService)
+        assert isinstance(board, DoctorBoardService)
+    finally:
+        await container.close()
