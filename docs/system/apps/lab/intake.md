@@ -522,3 +522,13 @@ check the Usage "Agent SDK" line + `llm_usage` after the acceptance run AND depl
 **Do NOT deploy `master`→`main` this phase** (treatment.md / analyses.md brains are
 changed-but-unwired, reuse §8); the prod `logOut` transport migration is a separate,
 owner-gated step AFTER post-work (`scripts/migrate_to_local_bot_api.md`).
+
+## ф4 CollectedSetReader (doctor conduit)
+
+`apps/lab/adapters/collected_set.py::SnapshotCollectedSetReader` implements the
+`libs/lab_link.CollectedSetReader` read port (APP scope): it assembles one send's
+`CollectedSet` (per-slot file selection C2 — analysis=current file, ultrasound=
+current + journal videos, анкета=all journal pages). Carry-forward pins:
+`_valid_blood_type` logs `lab_blood_type_rejected` on garbage; `finding_entries`
+gates on PANEL kind `ultrasound` (a flagged analysis slot is not a УЗИ finding).
+Consumer: `system/apps/doctor/core.md`.

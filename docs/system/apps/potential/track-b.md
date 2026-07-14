@@ -83,3 +83,14 @@ The per-stage folds read events in `(created_at, id)` order, so swapping them wo
 - Doctor ACTIVE lines (`track_b_doctor_1st_line.py` / `track_b_doctor_2nd_line.py` / `track_b_stage_view.py` builders) carry `full_*` ONLY when `extension_count > 0` (analyses pattern) — main card AND list show the reschedule reason as the expandable quote after a reschedule.
 - Models: `Doctor1stState` += `extension_count` (its existing `full_*` pair is REUSED: ACTIVE = reschedule reason, CLOSED_NEGATIVE = rejection reason — never coexist); `Doctor2ndState` += `extension_count`, `full_ru`, `full_uz` (NEW pair for the ACTIVE reschedule reason; rejection keeps `donor_full_*`).
 - Doctor folds deliberately DIVERGE from analyses: they move `scheduled_event_id` to the chain head on extension (verdict writers depend on it); `compute_analyses` leaves `appointment_event_id` unset after an extension — do NOT "unify".
+
+## ф4 conveyor blue-wait (doctor conduit)
+
+`sent_to_doctor` (events-catalog) folds into `compute_doctor_1st/2nd` as an ACTIVE
+`awaiting_conclusion` state (`apps/potential/models/doctor_{1st,2nd}_state.py`):
+`sent_on` (Tashkent) + `send_id`. The card/list render the blue line
+`🔵 🥼 {дата} ждём заключение [N дн.]` (`render/track_b_doctor_1st_line.py`,
+`ReceiveTemplates.waiting_conclusion[_days]`). Close seatbelt:
+`pending_doctor_verdict` (`services/track_state/pending_verdict.py`) blocks
+`close_send` while a verdict is pending (`ProducerMsg.close_pending_verdict`, RU/UZ).
+The doctor-side machinery is in `system/apps/doctor/core.md`.

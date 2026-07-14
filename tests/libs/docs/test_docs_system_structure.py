@@ -71,7 +71,9 @@ def test_system_tree_exists() -> None:
 
 
 def test_apps_projects_present_and_non_empty() -> None:
-    for proj in ("ad_telegram", "call", "lab", "potential", "qa", "webapp", "visa"):
+    for proj in (
+        "ad_telegram", "call", "doctor", "lab", "potential", "qa", "webapp", "visa"
+    ):
         d = _APPS / proj
         assert d.is_dir(), f"missing docs/system/apps/{proj}/"
         assert list(d.rglob("*.md")), f"docs/system/apps/{proj}/ is empty"

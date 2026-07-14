@@ -72,7 +72,7 @@ Each girl's block starts with a **№** (her number on the sheet) and carries he
 | Source | where she came from (📞 Calling / 📣 Telegram ad / 💬 WhatsApp ad / blank) |
 | Entry | how she entered the pipeline (🟢 Wants the program / 💬 Thinking / ➕ Added manually / 🆕 No actions) |
 | Added | the date she entered the pipeline |
-| Program | 🤰 Surrogate / 🥚 Donor / 🤰🥚 Surrogate + donor / blank if not chosen — always blank for a 🗑 archived girl (her program is not kept after she is archived) |
+| Program | 🤰 Surrogate / 👶 Donor / 👑 Surrogate + donor / blank if not chosen — always blank for a 🗑 archived girl (her program is not kept after she is archived) |
 | Action | the step (icon + word) — no dates, no notes here; bold on a redo/change step |
 | Created | the date the manager created the step |
 | Start | the course start date (💊 COC only) |
@@ -126,7 +126,7 @@ Each cell = the number of DISTINCT girls who had that in the period (not an even
 2. **Step failures** — the negative closes per stage (🔖 cancelled · 🌙 refused · 💊 stopped · 🧪 no-show · 🤒 not treated · 🥼 reject · 🥼🥼 donor reject · 💉 skipped · ✈️ not flown). A failure is not an exit.
 3. **Exits → reason** — Manager · Left · 🗑 archive · ↩️ to calling · 🔄 reassigned. Left = archived OR returned to calling; reassignment is shown apart.
 4. **Source → conversion** — Source · Entered · 🛫 flew · Conv. for 📞 / 📣 / 💬 — which channel converts.
-5. **Programs** — Manager · 🤰 · 🥚 · 🤰🥚 · — not chosen — the program split.
+5. **Programs** — Manager · 🤰 · 👶 · 👑 · — not chosen — the program split.
 
 A 1st-doctor reject (🥼🔴) appears in BOTH "Step failures" and "Exits" (different tables, no double count). A 2nd-doctor (donor) reject (🥼🥼🔴) is in "Step failures" only — she stays a surrogate, so it is never an exit.
 
@@ -247,7 +247,7 @@ Complete verbatim reference of every on-screen string the report can show, in bo
 | `💬 Реклама WhatsApp` | `💬 Reklama WhatsApp` |
 | `🤰 Сурмама` | `🤰 Surma'ma` |
 | `🥚 Донор` | `🥚 Donor` |
-| `🤰🥚 Сурмама + донор` | `🤰🥚 Surma'ma + donor` |
+| `👑 Сурмама + донор` | `👑 Surma'ma + donor` |
 
 **Action labels** (icon + word; a "(repeat)" / "(supplement)" suffix is appended — the RU/UZ of those two words is in this table)
 

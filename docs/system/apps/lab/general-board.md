@@ -60,7 +60,7 @@ without manual encoding.
 + `render.card_keyboard`) — IDENTICAL on the board and pinned in the girl's topic (a
 photo caption; ≤ 1024 UTF-16 units, deterministic degrade to «✅ Yig'ildi N» +
 missing-⬜ lines if a long note overflows). The panel program glyph is per-program
-(🤰 / 🤰👶 / 👶 — fix-2: 👶 replaces 🥚 everywhere).
+(🤰 / 👑 (ф4) / 👶 — fix-2: 👶 replaces 🥚 everywhere).
 
 | Status | Card line | Keyboard (board) |
 |---|---|---|

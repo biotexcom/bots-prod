@@ -386,7 +386,10 @@ An approval gives `🎯 Surrogate + donor` — EXCEPT a pure Donor, who stays a 
 - All 4 can be active simultaneously
 - Closing one stage does NOT reset others
 
----
+## 7. The automatic conveyor blue 🥼 line
+When analyses are fully collected the bot AUTOMATICALLY sends the girl to her doctor,
+shows a blue 🥼 "waiting for the conclusion" line, and blocks closing until his verdict.
+Full explanation + strings: the `potential-track-b-conveyor` skill.
 
 ---
 
@@ -414,7 +417,7 @@ Complete bilingual reference — every on-screen string Track B can show, verbat
 | `🥼🥼 2-й врач` | `🥼🥼 2-shifokor` |
 | `◀ Назад` | `◀ Orqaga` |
 | `🤰 Сурмама` | `🤰 Surrogat ona` |
-| `🤰🥚 Сурмама + донор` | `🤰🥚 Surrogat ona + donor` |
+| `👑 Сурмама + донор` | `👑 Surma'ma + donor` |
 | `🥚 Донор` | `🥚 Donor` |
 | `❓ Другое` | `❓ Boshqa` |
 | `📅 Перенести` | `📅 Ko'chirish` |
@@ -493,3 +496,4 @@ Each step shows its own bold `«…»` line, not a generic «Enter text…» / �
 
 ### Card-line date formats
 The per-state card lines (with their dates) are tabled in §2.4 / §3.4 / §4.4 / §5.4. Building blocks: `через N дн.`/`N k. keyin` · `⚠️ N дн. назад`/`⚠️ N k. oldin` · `сегодня`/`bugun`; short months `мая`→`may`, `июн.`→`iyn.`, etc. (full forms `января … декабря`/`yanvar … dekabr` in status headers).
+

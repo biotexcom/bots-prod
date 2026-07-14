@@ -38,6 +38,7 @@ from apps.call_bot.services.unitalk_service import UnitalkService
 from apps.doctor.features import auto_discover as auto_discover_doctor
 from apps.doctor.providers import get_all_providers as get_doctor_providers
 from apps.lab.providers import get_all_providers as get_lab_providers
+from apps.potential.adapters.lab_sink import EventCandidateLabSink
 from apps.potential.features import auto_discover as auto_discover_potential
 from apps.potential.providers import get_all_providers as get_potential_providers
 from apps.potential.providers.normalizer import (
@@ -50,6 +51,7 @@ from apps.qa.repositories.redis_qa_session import RedisQASession
 from apps.qa.services.qa_tab_service import QATabService
 from libs.core.config import Settings
 from libs.files.capture import FileCaptureService
+from libs.lab_link import CandidateLabSink
 from libs.llm.capture.recorder import DialogRecorder
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.models.enums import Surface
@@ -66,6 +68,11 @@ _OVERRIDDEN_PROVIDER_CLASSES = frozenset(
         "NormalizerProvider",
         "TreatmentNormalizerProvider",
         "QAProvider",  # ClaudeProcessManager must never spawn a real `claude`
+        # ф4: the real sink fires a doctor dispatch f&f on every analyses_collected;
+        # no e2e_bot test seeds a doctor registry, so that background dispatch would
+        # fail + race. Override it to a dispatch-less sink (the doctor conveyor E2E
+        # lives in tests/apps/doctor/scenarios/ with its own container).
+        "LabSinkProvider",
     }
 )
 
@@ -126,6 +133,11 @@ class E2ETestProvider(Provider):
     @provide(scope=Scope.APP)
     def httpx_client(self) -> httpx.AsyncClient:
         return self._unitalk_mock
+
+    @provide(scope=Scope.APP)
+    def lab_sink(self, pool: asyncpg.Pool) -> CandidateLabSink:
+        # ф4: dispatch-less sink — e2e_bot never exercises the doctor conveyor.
+        return EventCandidateLabSink(pool)
 
     @provide(scope=Scope.APP)
     def unitalk_service(
