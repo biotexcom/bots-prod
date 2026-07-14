@@ -1,0 +1,362 @@
+"""DoctorBoardService — board/topic post seam, frozen file ordinals, self-heal.
+
+Real DoctorCaseRepository over test PG; GroupSender/TopicService are AsyncMock.
+The sender is spec-less so the T10-added `send_media_group` is callable here.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
+
+import asyncpg
+import pytest
+from aiogram.exceptions import TelegramBadRequest
+
+from apps.doctor.config import DoctorGroupConfig, DoctorRegistry, DutyRow
+from apps.doctor.models.enums import DoctorDutyKind, DoctorGroupLabel
+from apps.doctor.repositories.case_repo import DoctorCaseRepository
+from apps.doctor.services.board_service import DoctorBoardService, PostedFile
+from apps.doctor.services.delivery import DeliveryItem
+from libs.core.date_format import format_day_month
+from libs.lab_link import CollectedFile, CollectedSet, CollectedSlot
+
+pytestmark = [pytest.mark.asyncio(loop_scope="session")]
+
+_GROUP = -100
+
+
+def _msg(mid: int) -> SimpleNamespace:
+    return SimpleNamespace(message_id=mid)
+
+
+def _cfg() -> DoctorGroupConfig:
+    return DoctorGroupConfig(
+        group_db_id=1, tg_group_id=_GROUP, label=DoctorGroupLabel.DOCTOR_1
+    )
+
+
+def _registry(doctor_id: int) -> DoctorRegistry:
+    return DoctorRegistry(
+        groups=(_cfg(),),
+        duties=(
+            DutyRow(
+                duty_id=1,
+                doctor_id=doctor_id,
+                doctor_telegram_id=555,
+                doctor_full_name="Dr",
+                duty=DoctorDutyKind.SURROGATE_VERDICT,
+                group_db_id=1,
+                tg_group_id=_GROUP,
+                is_primary=True,
+            ),
+        ),
+    )
+
+
+def _sender() -> AsyncMock:
+    s = AsyncMock()
+    s.send_photo.return_value = _msg(101)
+    s.send_document.return_value = _msg(102)
+    s.send_video.return_value = _msg(103)
+    s.send_message.return_value = _msg(104)
+    s.send_media_group.side_effect = lambda chat_id, media, **kw: [
+        _msg(200 + i) for i in range(len(media))
+    ]
+    return s
+
+
+def _collected(send_id: int = 10) -> CollectedSet:
+    slot = CollectedSlot(
+        slot_id="blood",
+        label_ru="Кровь",
+        kind="analysis",
+        is_document=False,
+        form_date=None,
+        conclusion=None,
+        recommendation=None,
+        has_finding=False,
+        parameters=(),
+        files=(
+            CollectedFile(
+                file_id="f1", file_kind="document", size_bytes=None, gs_uri=None
+            ),
+        ),
+    )
+    return CollectedSet(
+        send_id=send_id,
+        program="surrogate",
+        passport_file_id="passport-x",
+        passport_name="IVANOVA",
+        slots=(slot,),
+    )
+
+
+def _posted(file_ids: list[str]) -> list[PostedFile]:
+    return [
+        PostedFile(file_id=f, kind="document", caption="", message_id=i)
+        for i, f in enumerate(file_ids, start=1)
+    ]
+
+
+async def _seed(pool: asyncpg.Pool):
+    contact_id = await pool.fetchval(
+        "INSERT INTO call_bot.contacts (name) VALUES ('Girl') RETURNING id"
+    )
+    doctor_id = await pool.fetchval(
+        "INSERT INTO call_bot.doctor_partners (full_name, medical_role, telegram_id) "
+        "VALUES ('Dr', 'gynecologist', 555) RETURNING id"
+    )
+    repo = DoctorCaseRepository(pool)
+    case = await repo.get_or_create(contact_id=contact_id, doctor_id=doctor_id)
+    return repo, case, doctor_id
+
+
+async def _service(pool: asyncpg.Pool, doctor_id: int, sender: AsyncMock):
+    topics = AsyncMock()
+    topics.ensure_personal_topic.return_value = 500
+    return DoctorBoardService(
+        case_repo=DoctorCaseRepository(pool),
+        topics=topics,
+        sender=sender,
+        registry=_registry(doctor_id),
+    )
+
+
+async def test_record_round_freezes_ordinals_across_rounds(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    repo, case, doctor_id = await _seed(db_pool)
+    svc = await _service(db_pool, doctor_id, _sender())
+
+    await svc.record_round(
+        case.id,
+        send_id=10,
+        round_no=1,
+        board_mid=1,
+        topic_mid=2,
+        posted=_posted(["a", "b", "c"]),
+    )
+    await svc.record_round(
+        case.id,
+        send_id=11,
+        round_no=2,
+        board_mid=4,
+        topic_mid=5,
+        posted=_posted(["d", "e"]),
+    )
+
+    snap = await repo.read_snapshot(case.id)
+    assert [r.file_no for r in snap.rounds[0].file_refs] == [1, 2, 3]
+    assert [r.file_no for r in snap.rounds[1].file_refs] == [4, 5]  # never re-sorted
+
+
+async def test_open_case_surface_is_idempotent_for_send_id(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    repo, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+
+    board_mid, thread_id, topic_mid = await svc.open_case_surface(
+        case=case,
+        cfg=_cfg(),
+        cs=_collected(),
+        girl_name="Girl",
+        manager="Alisa",
+        round_no=1,
+    )
+    await svc.record_round(
+        case.id,
+        send_id=10,
+        round_no=1,
+        board_mid=board_mid,
+        topic_mid=topic_mid,
+        posted=[],
+    )
+    posts_after_first = sender.send_photo.call_count
+
+    case2 = await repo.get(case.id)
+    again = await svc.open_case_surface(
+        case=case2,
+        cfg=_cfg(),
+        cs=_collected(),
+        girl_name="Girl",
+        manager="Alisa",
+        round_no=1,
+    )
+    assert again == (board_mid, thread_id, topic_mid)
+    assert sender.send_photo.call_count == posts_after_first  # no re-post
+
+
+async def test_post_to_topic_zero_items_sends_message(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    _, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+    posted = await svc.post_to_topic(
+        cfg=_cfg(), case_id=case.id, thread_id=500, items=(), caption="hi"
+    )
+    assert posted == []
+    sender.send_message.assert_awaited_once()
+
+
+async def test_post_to_topic_one_item_sends_single_document(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    _, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+    items = (DeliveryItem(file_id="d1", kind="document", size_bytes=None, gs_uri=None),)
+    posted = await svc.post_to_topic(
+        cfg=_cfg(), case_id=case.id, thread_id=500, items=items, caption="cap"
+    )
+    assert len(posted) == 1 and posted[0].file_id == "d1"
+    sender.send_document.assert_awaited_once()
+    sender.send_media_group.assert_not_called()
+
+
+async def test_post_to_topic_two_documents_use_media_group(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    _, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+    items = tuple(
+        DeliveryItem(file_id=f"d{i}", kind="document", size_bytes=None, gs_uri=None)
+        for i in range(2)
+    )
+    posted = await svc.post_to_topic(
+        cfg=_cfg(), case_id=case.id, thread_id=500, items=items, caption="cap"
+    )
+    assert len(posted) == 2
+    sender.send_media_group.assert_awaited_once()
+
+
+async def test_post_to_topic_eleven_items_chunk_into_group_plus_single(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    _, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+    items = tuple(
+        DeliveryItem(file_id=f"d{i}", kind="document", size_bytes=None, gs_uri=None)
+        for i in range(11)
+    )
+    posted = await svc.post_to_topic(
+        cfg=_cfg(), case_id=case.id, thread_id=500, items=items, caption="cap"
+    )
+    assert len(posted) == 11
+    assert sender.send_media_group.await_count == 1  # the 10-item chunk
+    assert sender.send_document.await_count == 1  # the trailing single
+
+
+async def test_post_to_topic_thread_gone_self_heals_once(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    repo, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+    # Give the case a header + a bound (stale) thread so the rebuild path works.
+    await svc.open_case_surface(
+        case=case,
+        cfg=_cfg(),
+        cs=_collected(),
+        girl_name="Girl",
+        manager="A",
+        round_no=1,
+    )
+    gone = TelegramBadRequest(
+        method=MagicMock(), message="Bad Request: message thread not found"
+    )
+    sender.send_document.side_effect = [gone, _msg(777)]
+    items = (DeliveryItem(file_id="d1", kind="document", size_bytes=None, gs_uri=None),)
+
+    posted = await svc.post_to_topic(
+        cfg=_cfg(), case_id=case.id, thread_id=999, items=items, caption="cap"
+    )
+    assert len(posted) == 1 and posted[0].message_id == 777
+    sender.forget = None
+    # a second thread-gone must propagate
+    sender.send_document.side_effect = [gone, gone]
+    with pytest.raises(TelegramBadRequest):
+        await svc.post_to_topic(
+            cfg=_cfg(), case_id=case.id, thread_id=999, items=items, caption="cap"
+        )
+
+
+async def test_toggle_list_show_includes_checklist(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    _, case, doctor_id = await _seed(db_pool)
+    svc = await _service(db_pool, doctor_id, _sender())
+    await svc.open_case_surface(
+        case=case,
+        cfg=_cfg(),
+        cs=_collected(),
+        girl_name="Girl",
+        manager="A",
+        round_no=1,
+    )
+    caption, _kb = await svc.toggle_list(case.id, show=True, cs=_collected())
+    assert "✅ Кровь" in caption
+    caption_hidden, _ = await svc.toggle_list(case.id, show=False, cs=_collected())
+    assert "✅ Кровь" not in caption_hidden
+
+
+async def test_board_caption_uses_frozen_business_today(
+    db_pool: asyncpg.Pool,
+    cleanup_doctor: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The board/topic caption date is the dispatch day (business_today, Tashkent).
+    frozen = date(2026, 7, 10)
+    monkeypatch.setattr(
+        "apps.doctor.services.board_service.business_today", lambda: frozen
+    )
+    _, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+    await svc.open_case_surface(
+        case=case,
+        cfg=_cfg(),
+        cs=_collected(),
+        girl_name="Girl",
+        manager="A",
+        round_no=1,
+    )
+    # the General-thread board card (message_thread_id == GENERAL_THREAD_ID == 1)
+    board_call = next(
+        c
+        for c in sender.send_photo.await_args_list
+        if c.kwargs["message_thread_id"] == 1
+    )
+    assert format_day_month(frozen) in board_call.kwargs["caption"]
+
+
+async def test_refresh_board_keyboard_edits_latest_board_card(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    _, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+    board_mid, _t, topic_mid = await svc.open_case_surface(
+        case=case,
+        cfg=_cfg(),
+        cs=_collected(),
+        girl_name="Girl",
+        manager="A",
+        round_no=1,
+    )
+    await svc.record_round(
+        case.id,
+        send_id=10,
+        round_no=1,
+        board_mid=board_mid,
+        topic_mid=topic_mid,
+        posted=[],
+    )
+    await svc.refresh_board_keyboard(case.id)
+    sender.edit_message_reply_markup.assert_awaited()

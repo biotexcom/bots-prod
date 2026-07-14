@@ -285,12 +285,27 @@ async def test_general_sentinel_1_goes_out_as_none(
     assert bot.send_photo.await_args.kwargs["message_thread_id"] == sent
 
 
+async def test_send_media_group_paces_and_translates_sentinel(
+    sender: GroupSender, bot: AsyncMock
+) -> None:
+    from aiogram.types import InputMediaDocument
+
+    bot.send_media_group.return_value = [
+        MagicMock(message_id=11),
+        MagicMock(message_id=12),
+    ]
+    media = [InputMediaDocument(media="a"), InputMediaDocument(media="b")]
+    msgs = await sender.send_media_group(-100, media, message_thread_id=1)
+    assert [m.message_id for m in msgs] == [11, 12]
+    assert bot.send_media_group.await_args.kwargs["message_thread_id"] is None
+
+
 def test_every_wire_send_translates_the_general_sentinel() -> None:
-    # Drift-lock: all four wire-send methods must route message_thread_id through
+    # Drift-lock: every wire-send method must route message_thread_id through
     # _general_to_none, or the General myth (thread 1) resurrects on that path.
     import inspect
 
     from libs.telegram import group_sender
 
     src = inspect.getsource(group_sender)
-    assert src.count("message_thread_id=self._general_to_none(message_thread_id)") == 4
+    assert src.count("message_thread_id=self._general_to_none(message_thread_id)") == 5

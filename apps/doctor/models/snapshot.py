@@ -42,12 +42,29 @@ class CaseRound(BaseModel):
     file_refs: list[FileRefEntry] = Field(default_factory=list)
 
 
+class CaseHeader(BaseModel):
+    """The case-surface constants a topic rebuild needs (photo, title, icon).
+
+    Persisted once at first-round open (ф4 T8 amendment) so `ensure_topic` can
+    re-post the pinned passport card + re-title the topic after a sweep, when the
+    handler holds only a `case_id`. Additive on the snapshot (database.md §20)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    passport_file_id: str
+    program: str  # LabLinkProgram literal (icon + caption emoji)
+    girl_name: str
+    passport_name: str | None = None
+    manager: str | None = None
+
+
 class DoctorCaseSnapshot(BaseModel):
     """The full delivery history of one case — the topic-rebuild source."""
 
     model_config = ConfigDict(frozen=True)
 
     version: int = 1
+    header: CaseHeader | None = None
     rounds: list[CaseRound] = Field(default_factory=list)
     pinned_message_ids: list[int] = Field(default_factory=list)
 

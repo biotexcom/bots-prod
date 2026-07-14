@@ -35,6 +35,7 @@ if TYPE_CHECKING:
     from aiogram.types import (
         ForumTopic,
         InlineKeyboardMarkup,
+        InputMediaDocument,
         Message,
         ReplyParameters,
     )
@@ -204,6 +205,27 @@ class GroupSender:
                 message_thread_id=self._general_to_none(message_thread_id),
                 caption=caption,
                 parse_mode=parse_mode,
+            ),
+        )
+
+    async def send_media_group(
+        self,
+        chat_id: int,
+        media: list[InputMediaDocument],
+        *,
+        message_thread_id: int,
+    ) -> list[Message]:
+        """Post a documents album (2–10 items) as one paced group send. The album
+        caption rides the first item; the General sentinel (1) translates to None."""
+        return await self._submit(
+            chat_id,
+            kind="send",
+            run=lambda: self._bot.send_media_group(
+                chat_id=chat_id,
+                # documents-only album (homogeneous by contract); list is
+                # invariant so the narrower element type needs the widening.
+                media=media,  # type: ignore[arg-type]
+                message_thread_id=self._general_to_none(message_thread_id),
             ),
         )
 

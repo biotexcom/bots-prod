@@ -1,0 +1,514 @@
+"""DoctorBoardService — board card, eager personal topic, the ONE post seam.
+
+Grill-5: EVERY doctor-topic message goes through `post_to_topic` (or the card
+helpers in card_ops). Grill-3: file ordinals (`file_no`) are assigned in exactly
+ONE place — `record_round` — append-only, frozen at capture. Every render
+entrypoint calls `force_ru()` (the dispatch runs in the lab operator's uz
+context). Sequential awaits — no fire-and-forget (C7).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Literal
+from uuid import uuid4
+
+import structlog
+from aiogram.exceptions import TelegramBadRequest
+from aiogram.types import InlineKeyboardMarkup, InputMediaDocument
+from structlog.contextvars import bound_contextvars
+
+from apps.doctor.features.board.card_ops import edit_card_keyboard, post_card_photo
+from apps.doctor.features.board.render import (
+    PROGRAM_TOPIC_ICON,
+    board_caption,
+    card_keyboard,
+    checklist_block,
+    force_ru,
+    jump_link,
+    topic_title,
+)
+from apps.doctor.models.enums import DoctorCaseEventType, RoundKind
+from apps.doctor.models.snapshot import (
+    CaseHeader,
+    CaseRound,
+    DoctorCaseSnapshot,
+    FileRefEntry,
+    next_file_no,
+    round_for_send,
+)
+from libs.core.timezone import business_today
+from libs.doctor_link import DoctorNotConfiguredError
+from libs.topics.topic_service import GENERAL_THREAD_ID, TopicService, is_thread_gone
+
+if TYPE_CHECKING:
+    from apps.doctor.config import DoctorGroupConfig, DoctorRegistry
+    from apps.doctor.models.case import DoctorCase
+    from apps.doctor.repositories.case_repo import DoctorCaseRepository
+    from apps.doctor.services.delivery import DeliveryItem
+    from libs.lab_link import CollectedSet
+    from libs.telegram.group_sender import GroupSender
+
+logger = structlog.get_logger(__name__)
+
+_ALBUM_MAX = 10  # sendMediaGroup hard limit
+
+
+@dataclass(frozen=True, slots=True)
+class PostedFile:
+    """One file actually posted into the topic — the record_round input."""
+
+    file_id: str
+    kind: Literal["photo", "document", "video"]
+    caption: str
+    message_id: int
+
+
+def _chunks[T](seq: tuple[T, ...], size: int) -> list[tuple[T, ...]]:
+    return [seq[i : i + size] for i in range(0, len(seq), size)]
+
+
+class DoctorBoardService:
+    """Posts + repaints the doctor board card and the girl's personal topic."""
+
+    __slots__ = ("_case_repo", "_registry", "_sender", "_topics")
+
+    def __init__(
+        self,
+        *,
+        case_repo: DoctorCaseRepository,
+        topics: TopicService,
+        sender: GroupSender,
+        registry: DoctorRegistry,
+    ) -> None:
+        self._case_repo = case_repo
+        self._topics = topics
+        self._sender = sender
+        self._registry = registry
+
+    async def open_case_surface(
+        self,
+        *,
+        case: DoctorCase,
+        cfg: DoctorGroupConfig,
+        cs: CollectedSet,
+        girl_name: str,
+        manager: str | None,
+        round_no: int,
+    ) -> tuple[int, int, int]:
+        """Board card + eager personal topic + pinned passport card.
+        Returns (board_message_id, thread_id, topic_card_message_id). Idempotent:
+        a re-dispatch whose round is already recorded returns the stored ids."""
+        force_ru()
+        snapshot = await self._case_repo.read_snapshot(case.id)
+        existing = round_for_send(snapshot, cs.send_id)
+        if (
+            existing is not None
+            and existing.board_card_message_id is not None
+            and existing.topic_card_message_id is not None
+            and case.topic_thread_id is not None
+        ):
+            return (
+                existing.board_card_message_id,
+                case.topic_thread_id,
+                existing.topic_card_message_id,
+            )
+        header = CaseHeader(
+            passport_file_id=cs.passport_file_id,
+            program=cs.program,
+            girl_name=girl_name,
+            passport_name=cs.passport_name,
+            manager=manager,
+        )
+        if snapshot.header is None:
+            await self._case_repo.apply_to_snapshot(
+                case.id, lambda s: s.model_copy(update={"header": header})
+            )
+        with bound_contextvars(flow_run_id=str(uuid4())):
+            logger.info("doctor_topic_opened_started", case_id=case.id)
+            thread_id = await self._topics.ensure_personal_topic(
+                group_id=cfg.tg_group_id,
+                key=f"case:{case.id}",
+                name=topic_title(
+                    passport_name=cs.passport_name,
+                    girl_name=girl_name,
+                    manager=manager,
+                ),
+                icon_custom_emoji_id=PROGRAM_TOPIC_ICON.get(cs.program),
+            )
+            topic_card_mid = await self._post_anchor(case.id, cfg, thread_id, header)
+            await self._case_repo.set_topic_thread(case.id, thread_id, created_by=0)
+            logger.info("doctor_topic_opened_completed", case_id=case.id)
+        board_mid = await self._post_board_card(case.id, cfg, cs, girl_name, thread_id)
+        return (board_mid, thread_id, topic_card_mid)
+
+    async def _post_board_card(
+        self,
+        case_id: int,
+        cfg: DoctorGroupConfig,
+        cs: CollectedSet,
+        girl_name: str,
+        thread_id: int,
+    ) -> int:
+        jump_url = jump_link(cfg.tg_group_id, thread_id)
+        msg = await post_card_photo(
+            self._sender,
+            group_id=cfg.tg_group_id,
+            thread_id=GENERAL_THREAD_ID,
+            photo=cs.passport_file_id,
+            caption=board_caption(
+                program=cs.program,
+                girl_name=girl_name,
+                dispatch_date=business_today(),
+            ),
+            kb=card_keyboard(
+                case_id=case_id, place="board", jump_url=jump_url, expanded=False
+            ),
+        )
+        logger.info(
+            "doctor_board_card_posted", case_id=case_id, message_id=msg.message_id
+        )
+        return msg.message_id
+
+    async def _post_anchor(
+        self,
+        case_id: int,
+        cfg: DoctorGroupConfig,
+        thread_id: int,
+        header: CaseHeader,
+    ) -> int:
+        """Post + pin the passport card as the topic anchor. Returns its id."""
+        msg = await post_card_photo(
+            self._sender,
+            group_id=cfg.tg_group_id,
+            thread_id=thread_id,
+            photo=header.passport_file_id,
+            caption=board_caption(
+                program=header.program,
+                girl_name=header.girl_name,
+                dispatch_date=business_today(),
+            ),
+            kb=card_keyboard(
+                case_id=case_id, place="topic", jump_url=None, expanded=False
+            ),
+        )
+        await self._sender.pin_chat_message(cfg.tg_group_id, msg.message_id)
+        logger.info(
+            "doctor_topic_card_pinned", case_id=case_id, message_id=msg.message_id
+        )
+        return msg.message_id
+
+    async def ensure_topic(self, case_id: int, *, operator_id: int) -> int:
+        """Ensure the personal topic exists (create / rebuild) and return its id.
+        A live+known topic is just touched; a swept one is rebuilt 1:1 from the
+        snapshot (fresh anchor + re-posted file_refs)."""
+        force_ru()
+        case = await self._case_repo.get(case_id)
+        if case is None:
+            msg = f"doctor_case {case_id} not found"
+            raise ValueError(msg)
+        snapshot = await self._case_repo.read_snapshot(case_id)
+        header = snapshot.header
+        if header is None:
+            msg = f"doctor_case {case_id} has no surface header"
+            raise ValueError(msg)
+        cfg = self._cfg_for_doctor(case.doctor_id)
+        thread_id = await self._topics.ensure_personal_topic(
+            group_id=cfg.tg_group_id,
+            key=f"case:{case_id}",
+            name=topic_title(
+                passport_name=header.passport_name,
+                girl_name=header.girl_name,
+                manager=header.manager,
+            ),
+            icon_custom_emoji_id=PROGRAM_TOPIC_ICON.get(header.program),
+        )
+        if case.topic_thread_id == thread_id:
+            await self._case_repo.touch_activity(case_id)
+            logger.info(
+                "doctor_topic_opened_completed", case_id=case_id, action="touch"
+            )
+            return thread_id
+        await self._post_anchor(case_id, cfg, thread_id, header)
+        for rnd in snapshot.rounds:
+            for ref in rnd.file_refs:
+                await self._resend_file(cfg, thread_id, ref)
+        await self._case_repo.set_topic_thread(
+            case_id, thread_id, created_by=operator_id
+        )
+        logger.info("doctor_topic_opened_completed", case_id=case_id, action="rebuild")
+        return thread_id
+
+    async def post_to_topic(
+        self,
+        *,
+        cfg: DoctorGroupConfig,
+        case_id: int,
+        thread_id: int,
+        items: tuple[DeliveryItem, ...],
+        caption: str,
+    ) -> list[PostedFile]:
+        """THE post choke point (Grill-5). Transport by shape; F-Z4a self-heal on
+        a gone thread (rebuild + retry ONCE, a second thread-gone propagates)."""
+        force_ru()
+        try:
+            return await self._post_items(cfg, thread_id, items, caption)
+        except TelegramBadRequest as exc:
+            if not is_thread_gone(exc):
+                raise
+            logger.warning(
+                "doctor_topic_thread_gone", case_id=case_id, thread_id=thread_id
+            )
+            await self._case_repo.mark_topic_swept(case_id)
+            await self._topics.forget_thread(
+                group_id=cfg.tg_group_id, key=f"case:{case_id}"
+            )
+            new_thread = await self.ensure_topic(case_id, operator_id=0)
+            return await self._post_items(cfg, new_thread, items, caption)
+
+    async def _post_items(
+        self,
+        cfg: DoctorGroupConfig,
+        thread_id: int,
+        items: tuple[DeliveryItem, ...],
+        caption: str,
+    ) -> list[PostedFile]:
+        if not items:
+            await self._sender.send_message(
+                cfg.tg_group_id,
+                message_thread_id=thread_id,
+                text=caption,
+                parse_mode="HTML",
+            )
+            return []
+        if len(items) == 1:
+            return [await self._post_single(cfg, thread_id, items[0], caption)]
+        posted: list[PostedFile] = []
+        first = True
+        for chunk in _chunks(items, _ALBUM_MAX):
+            chunk_caption = caption if first else ""
+            if len(chunk) == 1:
+                posted.append(
+                    await self._post_single(cfg, thread_id, chunk[0], chunk_caption)
+                )
+            else:
+                posted.extend(
+                    await self._post_album(cfg, thread_id, chunk, chunk_caption)
+                )
+            first = False
+        return posted
+
+    async def _post_album(
+        self,
+        cfg: DoctorGroupConfig,
+        thread_id: int,
+        chunk: tuple[DeliveryItem, ...],
+        caption: str,
+    ) -> list[PostedFile]:
+        media = [
+            InputMediaDocument(
+                media=it.file_id,
+                caption=caption if (caption and i == 0) else None,
+                parse_mode="HTML" if (caption and i == 0) else None,
+            )
+            for i, it in enumerate(chunk)
+        ]
+        msgs = await self._sender.send_media_group(
+            cfg.tg_group_id, media, message_thread_id=thread_id
+        )
+        return [
+            PostedFile(
+                file_id=it.file_id,
+                kind=it.kind,
+                caption=caption if i == 0 else "",
+                message_id=m.message_id,
+            )
+            for i, (it, m) in enumerate(zip(chunk, msgs, strict=True))
+        ]
+
+    async def _post_single(
+        self,
+        cfg: DoctorGroupConfig,
+        thread_id: int,
+        item: DeliveryItem,
+        caption: str,
+    ) -> PostedFile:
+        cap = caption or None
+        if item.kind == "photo":
+            msg = await self._sender.send_photo(
+                cfg.tg_group_id,
+                item.file_id,
+                message_thread_id=thread_id,
+                caption=cap,
+                parse_mode="HTML",
+            )
+        elif item.kind == "video":
+            msg = await self._sender.send_video(
+                cfg.tg_group_id,
+                item.file_id,
+                message_thread_id=thread_id,
+                caption=cap,
+                parse_mode="HTML",
+            )
+        else:
+            msg = await self._sender.send_document(
+                cfg.tg_group_id,
+                item.file_id,
+                message_thread_id=thread_id,
+                caption=cap,
+                parse_mode="HTML",
+            )
+        return PostedFile(
+            file_id=item.file_id,
+            kind=item.kind,
+            caption=caption,
+            message_id=msg.message_id,
+        )
+
+    async def _resend_file(
+        self, cfg: DoctorGroupConfig, thread_id: int, ref: FileRefEntry
+    ) -> None:
+        cap = ref.caption or None
+        if ref.kind == "photo":
+            await self._sender.send_photo(
+                cfg.tg_group_id,
+                ref.file_id,
+                message_thread_id=thread_id,
+                caption=cap,
+                parse_mode="HTML",
+            )
+        elif ref.kind == "video":
+            await self._sender.send_video(
+                cfg.tg_group_id,
+                ref.file_id,
+                message_thread_id=thread_id,
+                caption=cap,
+                parse_mode="HTML",
+            )
+        else:
+            await self._sender.send_document(
+                cfg.tg_group_id,
+                ref.file_id,
+                message_thread_id=thread_id,
+                caption=cap,
+                parse_mode="HTML",
+            )
+
+    async def record_round(
+        self,
+        case_id: int,
+        *,
+        send_id: int,
+        round_no: int,
+        board_mid: int,
+        topic_mid: int,
+        posted: list[PostedFile],
+    ) -> None:
+        """The ONE file_no assignment site (Grill-3): append the round with
+        append-only ordinals in posted order + pin id; emit CARD_POSTED."""
+
+        def mutate(snap: DoctorCaseSnapshot) -> DoctorCaseSnapshot:
+            start = next_file_no(snap)
+            refs = [
+                FileRefEntry(
+                    file_no=start + i,
+                    file_id=p.file_id,
+                    kind=p.kind,
+                    caption=p.caption,
+                )
+                for i, p in enumerate(posted)
+            ]
+            rounds = [
+                *snap.rounds,
+                CaseRound(
+                    no=round_no,
+                    kind=RoundKind.PRIMARY,
+                    send_id=send_id,
+                    board_card_message_id=board_mid,
+                    topic_card_message_id=topic_mid,
+                    file_refs=refs,
+                ),
+            ]
+            return snap.model_copy(
+                update={
+                    "rounds": rounds,
+                    "pinned_message_ids": [*snap.pinned_message_ids, topic_mid],
+                }
+            )
+
+        await self._case_repo.apply_to_snapshot(case_id, mutate)
+        await self._case_repo.insert_event(
+            case_id,
+            DoctorCaseEventType.CARD_POSTED,
+            {"send_id": send_id, "round_no": round_no, "files": len(posted)},
+            0,
+        )
+
+    async def refresh_board_keyboard(
+        self, case_id: int, *, force_no_topic: bool = False
+    ) -> None:
+        """Repaint the board card keyboard — the 📂 button flips 🟢↔🔵 as the topic
+        is (re)created or swept. `force_no_topic` forces the 🔵 recreate state."""
+        case = await self._case_repo.get(case_id)
+        if case is None:
+            return
+        snapshot = await self._case_repo.read_snapshot(case_id)
+        latest = snapshot.rounds[-1] if snapshot.rounds else None
+        if latest is None or latest.board_card_message_id is None:
+            logger.warning("doctor_board_card_missing_id", case_id=case_id)
+            return
+        cfg = self._cfg_for_doctor(case.doctor_id)
+        jump_url = (
+            None
+            if force_no_topic or case.topic_thread_id is None
+            else jump_link(cfg.tg_group_id, case.topic_thread_id)
+        )
+        await edit_card_keyboard(
+            self._sender,
+            cfg.tg_group_id,
+            latest.board_card_message_id,
+            card_keyboard(
+                case_id=case_id, place="board", jump_url=jump_url, expanded=False
+            ),
+        )
+        logger.info("doctor_board_keyboard_repainted", case_id=case_id)
+
+    async def toggle_list(
+        self, case_id: int, *, show: bool, cs: CollectedSet | None
+    ) -> tuple[str, InlineKeyboardMarkup]:
+        """Recompute the board card caption + keyboard with the checklist shown/hidden."""
+        force_ru()
+        case = await self._case_repo.get(case_id)
+        if case is None:
+            msg = f"doctor_case {case_id} not found"
+            raise ValueError(msg)
+        snapshot = await self._case_repo.read_snapshot(case_id)
+        header = snapshot.header
+        cfg = self._cfg_for_doctor(case.doctor_id)
+        girl_name = header.girl_name if header is not None else ""
+        program = header.program if header is not None else ""
+        caption = board_caption(
+            program=program, girl_name=girl_name, dispatch_date=business_today()
+        )
+        if show and cs is not None:
+            caption = f"{caption}\n{checklist_block(cs)}"
+        jump_url = (
+            jump_link(cfg.tg_group_id, case.topic_thread_id)
+            if case.topic_thread_id is not None
+            else None
+        )
+        return (
+            caption,
+            card_keyboard(
+                case_id=case_id, place="board", jump_url=jump_url, expanded=show
+            ),
+        )
+
+    def _cfg_for_doctor(self, doctor_id: int) -> DoctorGroupConfig:
+        for duty in self._registry.duties:
+            if duty.doctor_id == doctor_id:
+                cfg = self._registry.config_for(duty.tg_group_id)
+                if cfg is not None:
+                    return cfg
+        msg = f"no active group for doctor {doctor_id}"
+        raise DoctorNotConfiguredError(msg)

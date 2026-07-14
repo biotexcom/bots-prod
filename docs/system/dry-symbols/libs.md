@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 9eaf90a1 · symbols 461 · documented 216 · undocumented 245 -->
+<!-- generated: adaa08bb · symbols 462 · documented 217 · undocumented 245 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -65,7 +65,7 @@
 `create_ad_contact_on_conn(conn, name, age, source, assigned_to, has_uz_phone) -> int` · `libs/ad_intake/protocols.py:26`
 `create_ad_contact_on_conn(conn, name, age, source, assigned_to, has_uz_phone) -> int` · `libs/ad_intake/repo.py:124`
 `create_date_picker_router(config) -> Router` — Build the Router with the FSM entry handler ONLY. · `libs/flows/date_picker.py:115`
-`create_forum_topic(chat_id, name, icon_color, icon_custom_emoji_id) -> ForumTopic` · `libs/telegram/group_sender.py:290`
+`create_forum_topic(chat_id, name, icon_color, icon_custom_emoji_id) -> ForumTopic` · `libs/telegram/group_sender.py:312`
 `create_forum_topic(chat_id, name, icon_color, icon_custom_emoji_id) -> ForumTopic` · `libs/topics/topic_service.py:57`
 `create_preconfirm_router(config) -> Router` · `libs/flows/preconfirm.py:156`
 `create_scheduler() -> AsyncIOScheduler` · `libs/scheduler/scheduler.py:39`
@@ -73,7 +73,7 @@
 
 ## delete
 `delete(key) -> None` · `libs/llm/engine/redis_session_store.py:81`
-`delete_forum_topic(chat_id, message_thread_id) -> None` · `libs/telegram/group_sender.py:330`
+`delete_forum_topic(chat_id, message_thread_id) -> None` · `libs/telegram/group_sender.py:352`
 `delete_forum_topic(chat_id, message_thread_id) -> bool | None` · `libs/topics/topic_service.py:66`
 `delete_key(key, generation) -> bool` — Generation-guarded delete. False on 412 PreconditionFailed (the · `libs/storage/blob.py:24`
 `delete_key(key, generation) -> bool` · `libs/storage/gcs.py:59`
@@ -100,15 +100,15 @@
 `drain_pending_streams() -> None` · `libs/llm/engine/claude_runner.py:76`
 
 ## edit
-`edit_forum_topic(chat_id, message_thread_id, name, icon_custom_emoji_id) -> None` · `libs/telegram/group_sender.py:309`
-`edit_general_forum_topic(chat_id, name) -> None` · `libs/telegram/group_sender.py:347`
+`edit_forum_topic(chat_id, message_thread_id, name, icon_custom_emoji_id) -> None` · `libs/telegram/group_sender.py:331`
+`edit_general_forum_topic(chat_id, name) -> None` · `libs/telegram/group_sender.py:369`
 `edit_general_forum_topic(chat_id, name) -> bool | None` · `libs/topics/topic_service.py:72`
 `edit_keyboard(bot, chat_id, message_id, reply_markup) -> None` — Edit only the keyboard without touching message text. · `libs/telegram/edit_message.py:72`
 `edit_label() -> str` · `libs/templates/flows.py:60`
 `edit_message(bot, chat_id, message_id, text, reply_markup, parse_mode) -> None` — Edit an existing bot message. Log+return on recoverable errors. · `libs/telegram/edit_message.py:24`
-`edit_message_caption(chat_id, message_id, caption, parse_mode, reply_markup) -> None` · `libs/telegram/group_sender.py:234`
-`edit_message_reply_markup(chat_id, message_id, reply_markup) -> None` · `libs/telegram/group_sender.py:258`
-`edit_message_text(chat_id, message_id, text, parse_mode, reply_markup) -> None` · `libs/telegram/group_sender.py:210`
+`edit_message_caption(chat_id, message_id, caption, parse_mode, reply_markup) -> None` · `libs/telegram/group_sender.py:256`
+`edit_message_reply_markup(chat_id, message_id, reply_markup) -> None` · `libs/telegram/group_sender.py:280`
+`edit_message_text(chat_id, message_id, text, parse_mode, reply_markup) -> None` · `libs/telegram/group_sender.py:232`
 
 ## error
 `error_auth() -> str` · `libs/templates/claude_banners.py:89`
@@ -162,7 +162,7 @@
 `girls_with_unseen(manager_id) -> int` · `libs/repositories/unseen_lab_messages.py:45`
 
 ## hide
-`hide_general_forum_topic(chat_id) -> None` · `libs/telegram/group_sender.py:340`
+`hide_general_forum_topic(chat_id) -> None` · `libs/telegram/group_sender.py:362`
 `hide_general_forum_topic(chat_id) -> bool | None` · `libs/topics/topic_service.py:70`
 
 ## insert
@@ -237,16 +237,17 @@
 ## send
 `send(telegram_id, question, remember, on_init, tool_context, media, capture) -> AsyncGenerator[StreamEvent]` · `libs/llm/engine/claude_process_manager.py:463`
 `send_and_track(bot, chat_id, text, message_thread_id, kwargs) -> int` — Send a message and track its ID. Returns message_id. · `libs/telegram/message_tracker.py:34`
-`send_document(chat_id, document, message_thread_id, caption, parse_mode) -> Message` · `libs/telegram/group_sender.py:168`
+`send_document(chat_id, document, message_thread_id, caption, parse_mode) -> Message` · `libs/telegram/group_sender.py:169`
 `send_document(chat_id, document, message_thread_id, caption, parse_mode) -> Message` · `libs/topics/topic_service.py:107`
 `send_llm_text(bot, chat_id, text, reply_markup, message_thread_id) -> list[Message]` — Send `text` (LLM Markdown) as one or more HTML messages. Returns every · `libs/telegram/llm_message.py:106`
+`send_media_group(chat_id, media, message_thread_id) -> list[Message]` — Post a documents album (2–10 items) as one paced group send. The album · `libs/telegram/group_sender.py:211`
 `send_message(chat_id, message_thread_id, text, parse_mode, reply_markup) -> Message` · `libs/topics/topic_service.py:76`
-`send_message(chat_id, message_thread_id, text, parse_mode, reply_markup, reply_parameters) -> Message` · `libs/telegram/group_sender.py:122`
-`send_photo(chat_id, photo, message_thread_id, caption, parse_mode, reply_markup) -> Message` · `libs/telegram/group_sender.py:145`
+`send_message(chat_id, message_thread_id, text, parse_mode, reply_markup, reply_parameters) -> Message` · `libs/telegram/group_sender.py:123`
+`send_photo(chat_id, photo, message_thread_id, caption, parse_mode, reply_markup) -> Message` · `libs/telegram/group_sender.py:146`
 `send_photo(chat_id, photo, message_thread_id, caption, parse_mode, reply_markup) -> Message` · `libs/topics/topic_service.py:86`
 `send_text() -> str` · `libs/templates/content_filter.py:24`
 `send_text_formal() -> str` — Polite вы-form variant for PUBLIC text steps (ad intake). · `libs/templates/content_filter.py:31`
-`send_video(chat_id, video, message_thread_id, caption, parse_mode) -> Message` · `libs/telegram/group_sender.py:189`
+`send_video(chat_id, video, message_thread_id, caption, parse_mode) -> Message` · `libs/telegram/group_sender.py:190`
 `send_video(chat_id, video, message_thread_id, caption, parse_mode) -> Message` · `libs/topics/topic_service.py:97`
 
 ## set
@@ -277,7 +278,7 @@
 `state(name) -> State` · `libs/flows/text_input_llm.py:117`
 
 ## stop
-`stop() -> None` — Drain up to DRAIN_TIMEOUT_S, then cancel workers + leftover futures. · `libs/telegram/group_sender.py:355`
+`stop() -> None` — Drain up to DRAIN_TIMEOUT_S, then cancel workers + leftover futures. · `libs/telegram/group_sender.py:377`
 `stop(telegram_id, reason) -> None` · `libs/llm/engine/claude_process_manager.py:324`
 `stop_all() -> None` · `libs/llm/engine/claude_process_manager.py:357`
 `stop_background(telegram_id, reason) -> None` · `libs/llm/engine/claude_process_manager.py:347`
@@ -352,7 +353,7 @@
 `passport_date_checks(fields, today) -> PassportDateChecks | None` — Ready-made date facts for a passport read. MRZ dates win over printed · `libs/core/passport_dates.py:48`
 `period_picker_title() -> str` · `libs/templates/report_picker.py:24`
 `pick_least_recently_assigned(seats) -> ManagerSeat | None` — Pick the seat assigned an ad lead least recently. · `libs/ad_intake/round_robin.py:12`
-`pin_chat_message(chat_id, message_id, disable_notification) -> None` · `libs/telegram/group_sender.py:277`
+`pin_chat_message(chat_id, message_id, disable_notification) -> None` · `libs/telegram/group_sender.py:299`
 `primary_phone(phones) -> str` · `libs/models/contact_phone.py:25`
 `process_selection(query, data) -> tuple[bool, datetime | None]` · `libs/telegram/calendar.py:271`
 `qa_unavailable_popup() -> str` · `libs/templates/main_keyboard.py:107`
@@ -507,7 +508,7 @@
 `GcsReconciler` · `libs/files/reconcile.py:54`
 `GcsStore` · `libs/storage/gcs.py:28`
 `GeminiVisionReader` · `libs/vision/gemini_reader.py:88`
-`GroupSender` · `libs/telegram/group_sender.py:75`
+`GroupSender` · `libs/telegram/group_sender.py:76`
 `IntakeService` · `libs/ad_intake/service.py:30`
 `LangMiddleware` — Set i18n language ContextVar from user's Telegram language_code. · `libs/middleware/dispatcher/lang.py:15`
 `LlmUsageRecorder` · `libs/llm/usage.py:19`
@@ -533,37 +534,37 @@
 `ALL_TAB_LABELS = OBZVON_LABELS | POTENTIAL_LABELS | QA_LABELS` · `libs/templates/main_keyboard.py:38`
 `BATCH_SIZE = 10` · `libs/core/constants.py:7`
 `CONFIRM_SENTINEL = '[[CONFIRM]]'` · `libs/flows/brain_dialog.py:61`
-`DEDUP_CACHE_MAX = 512` · `libs/telegram/group_sender.py:59`
+`DEDUP_CACHE_MAX = 512` · `libs/telegram/group_sender.py:60`
 `DEFAULT_CONCURRENCY = 2` · `libs/llm/engine/claude_pool.py:19`
 `DEFAULT_POOL = ClaudePool('default', asyncio.Semaphore(DEFAULT_CONCURRENCY)…` · `libs/llm/engine/claude_pool.py:40`
 `DENY_ALL_FS = (*DENY_WRITE_EXEC, 'Read')` · `libs/llm/engine/claude_process_manager.py:67`
 `DENY_WRITE_EXEC = ('Edit', 'Write', 'Bash', 'NotebookEdit')` · `libs/llm/engine/claude_process_manager.py:66`
-`DRAIN_TIMEOUT_S = 5.0` · `libs/telegram/group_sender.py:53`
+`DRAIN_TIMEOUT_S = 5.0` · `libs/telegram/group_sender.py:54`
 `FACTS_PREFIX = '[[FACTS:'` · `libs/flows/brain_dialog.py:73`
 `FFMPEG_TIMEOUT_S = 60` · `libs/vision/frames.py:27`
 `FRAME_COUNT = 6` · `libs/vision/frames.py:22`
 `GEMINI_VISION_SEMAPHORE = asyncio.Semaphore(2)` · `libs/vision/gemini_reader.py:45`
 `GENERAL_THREAD_ID = 1` · `libs/topics/topic_service.py:41`
-`HALVED_DRAIN_WINDOW_S = 60.0` · `libs/telegram/group_sender.py:51`
+`HALVED_DRAIN_WINDOW_S = 60.0` · `libs/telegram/group_sender.py:52`
 `KYIV = ZoneInfo('Europe/Kyiv')` · `libs/core/timezone.py:12`
-`LARGE_RETRY_AFTER_S = 10` · `libs/telegram/group_sender.py:50`
+`LARGE_RETRY_AFTER_S = 10` · `libs/telegram/group_sender.py:51`
 `LOCKED_TABS = frozenset({'potential', 'qa'})` · `libs/templates/main_keyboard.py:42`
-`MAX_ACTIONS_PER_MINUTE = 18` · `libs/telegram/group_sender.py:45`
+`MAX_ACTIONS_PER_MINUTE = 18` · `libs/telegram/group_sender.py:46`
 `MAX_FRAME_WIDTH = 1024` · `libs/vision/frames.py:26`
 `MODEL_OPUS = 'opus'` · `libs/llm/engine/claude_process_manager.py:59`
 `MODEL_SONNET = 'sonnet'` · `libs/llm/engine/claude_process_manager.py:58`
 `NEUTRAL_VISION_PROMPT = 'You are a document-reading eye. Transcribe EXACTLY what is …` · `libs/vision/prompt.py:14`
 `OBZVON_LABELS = frozenset({_OBZVON_RU, _OBZVON_UZ})` · `libs/templates/main_keyboard.py:35`
-`PACING_WINDOW_S = 60.0` · `libs/telegram/group_sender.py:46`
+`PACING_WINDOW_S = 60.0` · `libs/telegram/group_sender.py:47`
 `PHOTO_PREFIX = '[[PHOTO:'` · `libs/flows/brain_dialog.py:74`
 `POOL_FLAG_SOURCES = MappingProxyType({'receives_ad_leads': frozenset({TELEGRAM_A…` · `libs/ad_intake/pool_flags.py:17`
 `POTENTIAL_LABELS = frozenset({_POTENTIAL_RU, _POTENTIAL_UZ})` · `libs/templates/main_keyboard.py:36`
 `PRICING = {'gemini-3.1-pro-preview': PriceRow(input=2.0, output=12.0, …` · `libs/llm/gemini/config.py:25`
 `QA_LABELS = frozenset({_QA_RU, _QA_UZ})` · `libs/templates/main_keyboard.py:37`
-`QUEUE_DEPTH_WARN = 20` · `libs/telegram/group_sender.py:52`
+`QUEUE_DEPTH_WARN = 20` · `libs/telegram/group_sender.py:53`
 `REPO_ROOT = Path(__file__).resolve().parents[2]` · `libs/core/config.py:15`
 `REVIEW_SEMAPHORE = asyncio.Semaphore(2)` · `libs/llm/gemini/client.py:23`
-`SAME_MESSAGE_EDIT_SPACING_S = 1.1` · `libs/telegram/group_sender.py:48`
+`SAME_MESSAGE_EDIT_SPACING_S = 1.1` · `libs/telegram/group_sender.py:49`
 `SERVICE_CONTENT_TYPES = frozenset({ContentType.FORUM_TOPIC_CREATED, ContentType.FORU…` · `libs/telegram/service_messages.py:10`
 `SUPPORTED_COUNTRIES = frozenset({'UZ', 'KZ', 'UA', 'MD', 'RU', 'TR', 'KG'})` · `libs/core/phone.py:12`
 `SUPPORTED_COUNTRY_FLAGS = '🇺🇿 🇰🇿 🇺🇦 🇲🇩 🇷🇺 🇹🇷 🇰🇬'` · `libs/core/phone.py:17`
