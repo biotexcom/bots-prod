@@ -1,0 +1,36 @@
+# dry cards — apps/lab zone
+
+## Contents
+- `apps.lab.features.board.card_ops` — the ONE lab checklist-card post/edit site
+- `apps.lab.services.board_service` — pinned passport-card topic anchor
+
+### apps.lab.features.board.card_ops
+`apps/lab/features/board/card_ops.py`
+**Card scope:** paths `apps/lab/features/board/card_ops.py` · verified `be9f6869`
+- **Use when:** posting or repainting a lab checklist card (board or topic) —
+  the ONE card post/edit site; every caption edit in `apps/lab` MUST route here
+  (ast-grep rule `use-card-ops-edit-card-caption`).
+- **Extension points:** `log_event` (per-caller warn event name);
+  `edit_card_caption_raw(sender, group_id, message_id, caption, kb)` for
+  precomputed caption+keyboard paths — `kb=None` strips the keyboard (tombstone
+  path); the single `_CARD_PARSE_MODE = "HTML"` constant.
+- **NOT for / do not merge with:** plain operator/verdict/ladder/dialog text —
+  those keep a None parse mode at their own sites (frozen by the parse-mode
+  boundary drift-lock `tests/apps/lab/features/board/test_card_parse_mode_boundary.py`).
+- **Example** (from `send_service._edit_board_card`):
+  `await edit_card_caption(self._sender, group_id=group_id, message_id=send.board_message_id, send=send, snapshot=snapshot, place="board", expanded=False, jump_url=jump_url, has_topic=has_topic, manager=manager)`
+
+### apps.lab.services.board_service
+`apps/lab/services/board_service.py`
+**Card scope:** paths `apps/lab/services/board_service.py` · verified `be9f6869`
+- **Use when:** a lab send needs its pinned passport-card anchor posted into a
+  personal topic — `post_topic_anchor(send, cfg, thread_id, snapshot, manager,
+  *, restored)` is THE reuse surface (shared by lazy open_topic
+  create/rebuild AND the eager create_send path). A method never gets its own
+  card key — it is documented here, inside its module's card.
+- **Extension points:** `restored=` flag switches the restored-header variant;
+  the anchor is persisted as the topic header (repo side) so callers never
+  hand-manage message ids.
+- **NOT for / do not merge with:** —
+- **Example** (from `open_topic`):
+  `await self.post_topic_anchor(send, cfg, thread_id, snapshot, manager, restored=prior)`

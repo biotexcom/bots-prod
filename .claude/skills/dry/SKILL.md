@@ -9,8 +9,8 @@ description: Catalog of this repo's reusable components (dry-mechanism cards) + 
 
 The curated half of the `tooling/dry/` code-reuse mechanism (machinery + gate:
 `tooling/dry/README.md`; generated consumer counts: `docs/system/dry-registry.md`).
-Cards below describe components that already exist so that new code is written
-INTO them, not beside them.
+The cards — in the `cards-*.md` shards beside this file — describe components
+that already exist so that new code is written INTO them, not beside them.
 
 - **Read the cards BEFORE proposing new code** at Design and Plan — a threshold
   hit inside the phase's own code becomes the plan's FIRST task (preparatory
@@ -90,152 +90,19 @@ the glossary below: if the concept has a canonical term, use its shape.
 term. `tooling/dry/probe/glossary.py` parses this exact 4-column table — keep
 the header row intact.)
 
-## 4. Cards
+## 4. Cards — read the shards beside this file
 
-### apps.lab.features.board.card_ops
-`apps/lab/features/board/card_ops.py`
-**Card scope:** paths `apps/lab/features/board/card_ops.py` · verified `be9f6869`
-- **Use when:** posting or repainting a lab checklist card (board or topic) —
-  the ONE card post/edit site; every caption edit in `apps/lab` MUST route here
-  (ast-grep rule `use-card-ops-edit-card-caption`).
-- **Extension points:** `log_event` (per-caller warn event name);
-  `edit_card_caption_raw(sender, group_id, message_id, caption, kb)` for
-  precomputed caption+keyboard paths — `kb=None` strips the keyboard (tombstone
-  path); the single `_CARD_PARSE_MODE = "HTML"` constant.
-- **NOT for / do not merge with:** plain operator/verdict/ladder/dialog text —
-  those keep a None parse mode at their own sites (frozen by the parse-mode
-  boundary drift-lock `tests/apps/lab/features/board/test_card_parse_mode_boundary.py`).
-- **Example** (from `send_service._edit_board_card`):
-  `await edit_card_caption(self._sender, group_id=group_id, message_id=send.board_message_id, send=send, snapshot=snapshot, place="board", expanded=False, jump_url=jump_url, has_topic=has_topic, manager=manager)`
+Before proposing ANY new component: Read every `cards-*.md` shard beside this
+skill (at Design/Plan — ALL of them; they are small). A concept that already
+has a card is extended or composed per its card — never re-invented.
 
-### apps.lab.services.board_service
-`apps/lab/services/board_service.py`
-**Card scope:** paths `apps/lab/services/board_service.py` · verified `be9f6869`
-- **Use when:** a lab send needs its pinned passport-card anchor posted into a
-  personal topic — `post_topic_anchor(send, cfg, thread_id, snapshot, manager,
-  *, restored)` is THE reuse surface (shared by lazy open_topic
-  create/rebuild AND the eager create_send path). A method never gets its own
-  card key — it is documented here, inside its module's card.
-- **Extension points:** `restored=` flag switches the restored-header variant;
-  the anchor is persisted as the topic header (repo side) so callers never
-  hand-manage message ids.
-- **NOT for / do not merge with:** —
-- **Example** (from `open_topic`):
-  `await self.post_topic_anchor(send, cfg, thread_id, snapshot, manager, restored=prior)`
+- [cards-lab.md](cards-lab.md) — `apps/lab` components: board card post/edit
+  (`card_ops`), pinned topic anchor (`board_service`).
+- [cards-libs.md](cards-libs.md) — `libs/` components: flood-aware forum-group
+  sender, Uzbek-Latin output guard, shared vision preamble, brain-dialog
+  capture stack (model · repo · recorder · DI provider).
 
-### libs.core.uzbek_latin
-`libs/core/uzbek_latin.py`
-**Card scope:** paths `libs/core/uzbek_latin.py` · verified `f3524c54`
-- **Use when:** Uzbek text written by a BRAIN is about to be stored or shown to a
-  person — call `guard_uzbek_latin(text, **log_fields)` at that seam. It returns
-  Latin-only text, is silent on clean input, logs `uzbek_latin_guard_fired` (INFO)
-  on a real correction and `uzbek_latin_guard_dropped_char` (WARNING) first if it
-  had to DELETE an unmapped codepoint. Measured: the brain leaks Cyrillic into its
-  Uzbek line ≈1/3 of runs and no prompt wording stops it, so a NEW Uzbek surface
-  must guard at its seam — the brain rule alone is not a guarantee.
-- **Extension points:** `latinize_uzbek` (pure, no logging) for a non-seam caller;
-  `contains_cyrillic` / `unmapped_cyrillic` for a check without a rewrite. The
-  `_CYRILLIC_RANGES` table covers all 507 Cyrillic codepoints (property-tested
-  against a `unicodedata` oracle — never re-derive it from a single block).
-- **NOT for / do not merge with:** machine payloads and Russian text. `[[FACTS:]]`
-  JSON is DB-cross-checked and carries the girl's own Russian name; medical
-  `Parameter` values are verbatim off a Russian form; a `ru` turn is legitimately
-  Cyrillic. Guard the human-visible Uzbek halves ONLY — the caller decides by the
-  turn's resolved OUTPUT-LANGUAGE, never by sniffing the text.
-- **Example** (from `brain_dialog._guard_uz_output`):
-  `guard_uzbek_latin(body, field="body", **log_extra)`
-
-### libs.telegram.group_sender
-`libs/telegram/group_sender.py`
-**Card scope:** paths `libs/telegram/group_sender.py` · verified `be9f6869`
-- **Use when:** ANY send/edit into a forum group — the ONE flood-aware gateway
-  (per-chat FIFO paced at ~20 actions/min, RetryAfter pauses the whole queue,
-  no-op edit suppression, same-message edit coalescing). Never call
-  `bot.send_*`/`bot.edit_*` directly for group traffic.
-- **Extension points:** `send_message/photo/document/video`,
-  `edit_message_text/caption/reply_markup`, `pin_chat_message`;
-  `message_thread_id` accepts the General pseudo-id and translates it to the
-  wire-correct `None` (`_general_to_none`, F-2A-1).
-- **NOT for / do not merge with:** demote VETOED — owner 2026-07-08: the doctor
-  project (conduit) becomes its 2nd consuming project soon, so `libs/` is
-  the correct home per PLACE rule 2; the registry's machine ⬇️ candidate line
-  for this module is expected and stays report-only — do NOT file a `### dry`
-  backlog row for it.
-- **Example** (from `card_ops.post_card_photo`):
-  `await sender.send_photo(group_id, photo, message_thread_id=thread_id, caption=..., reply_markup=..., parse_mode="HTML")`
-
-### libs.vision.prompt
-`libs/vision/prompt.py`
-**Card scope:** paths `libs/vision/prompt.py` · verified `be9f6869`
-- **Use when:** any vision eye (Gemini / Claude / a future third) needs the
-  JSON-extraction preamble — prepend `NEUTRAL_VISION_PROMPT` to the per-file
-  prompt. One constant, every eye imports it (fix-4 grill §5.3b parity).
-- **Extension points:** the doc_type vocabulary inside the constant —
-  drift-locked by `tests/libs/vision/test_doc_type_vocabulary.py`.
-- **NOT for / do not merge with:** per-surface BRAIN prompts (`ai/`), the
-  per-file caller `prompt` argument.
-- **Example** (from `gemini_reader.read`):
-  `f"{NEUTRAL_VISION_PROMPT}\n\n{prompt}"`
-
-### libs.llm.capture.model
-`libs/llm/capture/model.py`
-**Card scope:** paths `libs/llm/capture/model.py` · verified `d35b2cb9`
-- **Use when:** you need the brain-dialog capture vocabularies (`TurnKind`,
-  `DialogOutcome`, `TurnActor`), the per-dialog `DialogMeta`, the `TurnRow`
-  insert bundle, or `party_for_surface(surface)` — the conveyor-2 phase-2 append-only store's
-  shared value types.
-- **Extension points:** a new surface/party/outcome/kind is a NEW enum member
-  (stored as text, no db enum); reserved §4.20 kinds join `TurnKind` additively.
-  `registry_key` is the operator-scoped triple `(surface, dialog_key, operator_id)`
-  (phase-3 Variant A — two operators in one topic get distinct dialogs).
-- **NOT for / do not merge with:** `libs.models.enums.Surface` (the brain axis,
-  imported here); the LLM ACCOUNTING vocabulary (`libs.llm.usage` — per-call
-  cost, a different concept).
-- **Example:** `DialogMeta(surface=Surface.QA, party="manager", flow_run_id=fid,
-  initiator_id=tid).registry_key`.
-
-### libs.llm.capture.repo
-`libs/llm/capture/repo.py`
-**Card scope:** paths `libs/llm/capture/repo.py` · verified `341d0e16`
-- **Use when:** you need raw asyncpg writes for `call_bot.brain_dialogs`
-  (find-or-create, merge_context, idempotent close) + `brain_dialog_turns`
-  (insert_turn, amend_turn_payload) — the SQL layer under the recorder.
-- **Extension points:** `find_or_create` upserts on `flow_run_id`; `close` is
-  first-wins (`outcome IS NULL` guard); `amend_turn_payload` is the ONE
-  write-once payload merge (O1 `shown`).
-- **NOT for / do not merge with:** `libs.files.repo` (the files table),
-  `libs.llm.usage` (accounting). This repo RAISES; the recorder owns the
-  drop-on-failure policy — do not add catches here.
-- **Example:** `dialog_id, max_seq = await BrainDialogsRepo(pool).find_or_create(meta)`.
-
-### libs.llm.capture.recorder
-`libs/llm/capture/recorder.py`
-**Card scope:** paths `libs/llm/capture/recorder.py` · verified `d35b2cb9`
-- **Use when:** any surface must RECORD a brain conversation — `DialogRecorder`
-  is the ONE writer. `open()` (find-or-create, awaited ≈1 ms) returns a
-  `DialogHandle`; on the reply path use `try_open()` (degrades to None on a DB
-  failure — capture never breaks the answer). `record_turn` assigns seq
-  synchronously and enqueues; every DB write is fire-and-forget and DROPPED on
-  failure. `close_for(surface, dialog_key, operator_id, outcome)` /
-  `close_meta(meta, outcome)` (single-source close from `meta.registry_key`) /
-  `drain` end dialogs.
-- **Extension points:** `open(register=False)` for self-owned handles (engine
-  automint, lab-intake per-file); the registry keys on the operator-scoped triple
-  `(surface, dialog_key, operator_id)` (phase-3 Variant A).
-- **NOT for / do not merge with:** `libs.llm.usage.LlmUsageRecorder` (accounting,
-  not conversations — the swallow-failure PATTERN is shared, the home is not).
-- **Example:** `h = await recorder.open(meta); h.record_turn(TurnActor.BRAIN,
-  TurnKind.BRAIN_REPLY, {"text": ans}); h.close(DialogOutcome.ANSWERED)`.
-
-### libs.providers.dialog_capture
-`libs/providers/dialog_capture.py`
-**Card scope:** paths `libs/providers/dialog_capture.py` · verified `341d0e16`
-- **Use when:** the DI wiring for the conveyor-2 phase-2 recorder — `DialogCaptureProvider`
-  provides the APP-scope `DialogRecorder` and drains it on teardown. Manually
-  listed in `get_libs_providers()` (DI §6 — libs providers are NOT
-  auto-discovered).
-- **Extension points:** none — one `@provide` with `yield` + `drain()`.
-- **NOT for / do not merge with:** `libs.providers.llm_usage` (the accounting
-  recorder provider — a distinct APP singleton).
-- **Example:** `make_async_container(DialogCaptureProvider(),
-  context={asyncpg.Pool: pool})`.
+Find a component by concept: `grep -il "<concept>" .claude/skills/dry/cards-*.md`.
+A new zone gets its own `cards-<zone>.md` beside this file — the card parser
+(`tooling/dry/registry/cards.py`, glob `cards-*.md`) picks it up automatically;
+the card format rules stay in §1.

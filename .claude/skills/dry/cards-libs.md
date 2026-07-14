@@ -1,0 +1,127 @@
+# dry cards — libs zone
+
+## Contents
+- `libs.core.uzbek_latin` — Uzbek-Latin output guard at human-visible seams
+- `libs.telegram.group_sender` — the ONE flood-aware forum-group send/edit gateway
+- `libs.vision.prompt` — shared JSON-extraction preamble for every vision eye
+- `libs.llm.capture.model` — brain-dialog capture value types + vocabularies
+- `libs.llm.capture.repo` — raw asyncpg layer under the dialog recorder
+- `libs.llm.capture.recorder` — the ONE brain-conversation writer
+- `libs.providers.dialog_capture` — DI wiring for the dialog recorder
+
+### libs.core.uzbek_latin
+`libs/core/uzbek_latin.py`
+**Card scope:** paths `libs/core/uzbek_latin.py` · verified `f3524c54`
+- **Use when:** Uzbek text written by a BRAIN is about to be stored or shown to a
+  person — call `guard_uzbek_latin(text, **log_fields)` at that seam. It returns
+  Latin-only text, is silent on clean input, logs `uzbek_latin_guard_fired` (INFO)
+  on a real correction and `uzbek_latin_guard_dropped_char` (WARNING) first if it
+  had to DELETE an unmapped codepoint. Measured: the brain leaks Cyrillic into its
+  Uzbek line ≈1/3 of runs and no prompt wording stops it, so a NEW Uzbek surface
+  must guard at its seam — the brain rule alone is not a guarantee.
+- **Extension points:** `latinize_uzbek` (pure, no logging) for a non-seam caller;
+  `contains_cyrillic` / `unmapped_cyrillic` for a check without a rewrite. The
+  `_CYRILLIC_RANGES` table covers all 507 Cyrillic codepoints (property-tested
+  against a `unicodedata` oracle — never re-derive it from a single block).
+- **NOT for / do not merge with:** machine payloads and Russian text. `[[FACTS:]]`
+  JSON is DB-cross-checked and carries the girl's own Russian name; medical
+  `Parameter` values are verbatim off a Russian form; a `ru` turn is legitimately
+  Cyrillic. Guard the human-visible Uzbek halves ONLY — the caller decides by the
+  turn's resolved OUTPUT-LANGUAGE, never by sniffing the text.
+- **Example** (from `brain_dialog._guard_uz_output`):
+  `guard_uzbek_latin(body, field="body", **log_extra)`
+
+### libs.telegram.group_sender
+`libs/telegram/group_sender.py`
+**Card scope:** paths `libs/telegram/group_sender.py` · verified `be9f6869`
+- **Use when:** ANY send/edit into a forum group — the ONE flood-aware gateway
+  (per-chat FIFO paced at ~20 actions/min, RetryAfter pauses the whole queue,
+  no-op edit suppression, same-message edit coalescing). Never call
+  `bot.send_*`/`bot.edit_*` directly for group traffic.
+- **Extension points:** `send_message/photo/document/video`,
+  `edit_message_text/caption/reply_markup`, `pin_chat_message`;
+  `message_thread_id` accepts the General pseudo-id and translates it to the
+  wire-correct `None` (`_general_to_none`, F-2A-1).
+- **NOT for / do not merge with:** demote VETOED — owner 2026-07-08: the doctor
+  project (conduit) becomes its 2nd consuming project soon, so `libs/` is
+  the correct home per PLACE rule 2; the registry's machine ⬇️ candidate line
+  for this module is expected and stays report-only — do NOT file a `### dry`
+  backlog row for it.
+- **Example** (from `card_ops.post_card_photo`):
+  `await sender.send_photo(group_id, photo, message_thread_id=thread_id, caption=..., reply_markup=..., parse_mode="HTML")`
+
+### libs.vision.prompt
+`libs/vision/prompt.py`
+**Card scope:** paths `libs/vision/prompt.py` · verified `be9f6869`
+- **Use when:** any vision eye (Gemini / Claude / a future third) needs the
+  JSON-extraction preamble — prepend `NEUTRAL_VISION_PROMPT` to the per-file
+  prompt. One constant, every eye imports it (fix-4 grill §5.3b parity).
+- **Extension points:** the doc_type vocabulary inside the constant —
+  drift-locked by `tests/libs/vision/test_doc_type_vocabulary.py`.
+- **NOT for / do not merge with:** per-surface BRAIN prompts (`ai/`), the
+  per-file caller `prompt` argument.
+- **Example** (from `gemini_reader.read`):
+  `f"{NEUTRAL_VISION_PROMPT}\n\n{prompt}"`
+
+### libs.llm.capture.model
+`libs/llm/capture/model.py`
+**Card scope:** paths `libs/llm/capture/model.py` · verified `d35b2cb9`
+- **Use when:** you need the brain-dialog capture vocabularies (`TurnKind`,
+  `DialogOutcome`, `TurnActor`), the per-dialog `DialogMeta`, the `TurnRow`
+  insert bundle, or `party_for_surface(surface)` — the conveyor-2 phase-2 append-only store's
+  shared value types.
+- **Extension points:** a new surface/party/outcome/kind is a NEW enum member
+  (stored as text, no db enum); reserved §4.20 kinds join `TurnKind` additively.
+  `registry_key` is the operator-scoped triple `(surface, dialog_key, operator_id)`
+  (phase-3 Variant A — two operators in one topic get distinct dialogs).
+- **NOT for / do not merge with:** `libs.models.enums.Surface` (the brain axis,
+  imported here); the LLM ACCOUNTING vocabulary (`libs.llm.usage` — per-call
+  cost, a different concept).
+- **Example:** `DialogMeta(surface=Surface.QA, party="manager", flow_run_id=fid,
+  initiator_id=tid).registry_key`.
+
+### libs.llm.capture.repo
+`libs/llm/capture/repo.py`
+**Card scope:** paths `libs/llm/capture/repo.py` · verified `341d0e16`
+- **Use when:** you need raw asyncpg writes for `call_bot.brain_dialogs`
+  (find-or-create, merge_context, idempotent close) + `brain_dialog_turns`
+  (insert_turn, amend_turn_payload) — the SQL layer under the recorder.
+- **Extension points:** `find_or_create` upserts on `flow_run_id`; `close` is
+  first-wins (`outcome IS NULL` guard); `amend_turn_payload` is the ONE
+  write-once payload merge (O1 `shown`).
+- **NOT for / do not merge with:** `libs.files.repo` (the files table),
+  `libs.llm.usage` (accounting). This repo RAISES; the recorder owns the
+  drop-on-failure policy — do not add catches here.
+- **Example:** `dialog_id, max_seq = await BrainDialogsRepo(pool).find_or_create(meta)`.
+
+### libs.llm.capture.recorder
+`libs/llm/capture/recorder.py`
+**Card scope:** paths `libs/llm/capture/recorder.py` · verified `d35b2cb9`
+- **Use when:** any surface must RECORD a brain conversation — `DialogRecorder`
+  is the ONE writer. `open()` (find-or-create, awaited ≈1 ms) returns a
+  `DialogHandle`; on the reply path use `try_open()` (degrades to None on a DB
+  failure — capture never breaks the answer). `record_turn` assigns seq
+  synchronously and enqueues; every DB write is fire-and-forget and DROPPED on
+  failure. `close_for(surface, dialog_key, operator_id, outcome)` /
+  `close_meta(meta, outcome)` (single-source close from `meta.registry_key`) /
+  `drain` end dialogs.
+- **Extension points:** `open(register=False)` for self-owned handles (engine
+  automint, lab-intake per-file); the registry keys on the operator-scoped triple
+  `(surface, dialog_key, operator_id)` (phase-3 Variant A).
+- **NOT for / do not merge with:** `libs.llm.usage.LlmUsageRecorder` (accounting,
+  not conversations — the swallow-failure PATTERN is shared, the home is not).
+- **Example:** `h = await recorder.open(meta); h.record_turn(TurnActor.BRAIN,
+  TurnKind.BRAIN_REPLY, {"text": ans}); h.close(DialogOutcome.ANSWERED)`.
+
+### libs.providers.dialog_capture
+`libs/providers/dialog_capture.py`
+**Card scope:** paths `libs/providers/dialog_capture.py` · verified `341d0e16`
+- **Use when:** the DI wiring for the conveyor-2 phase-2 recorder — `DialogCaptureProvider`
+  provides the APP-scope `DialogRecorder` and drains it on teardown. Manually
+  listed in `get_libs_providers()` (DI §6 — libs providers are NOT
+  auto-discovered).
+- **Extension points:** none — one `@provide` with `yield` + `drain()`.
+- **NOT for / do not merge with:** `libs.providers.llm_usage` (the accounting
+  recorder provider — a distinct APP singleton).
+- **Example:** `make_async_container(DialogCaptureProvider(),
+  context={asyncpg.Pool: pool})`.
