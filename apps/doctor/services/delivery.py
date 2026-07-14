@@ -10,23 +10,40 @@ T10) fills in the rest of this module.
 
 from __future__ import annotations
 
+import tempfile
 from dataclasses import dataclass
-from typing import Literal
+from pathlib import Path
+from typing import TYPE_CHECKING, Literal
+
+import structlog
 
 from apps.doctor.features.board.templates import DoctorBoardTemplates
 from libs.lab_link import CollectedSet, CollectedSlot
 
+if TYPE_CHECKING:
+    from apps.doctor.config import DoctorGroupConfig
+    from apps.doctor.services.board_service import DoctorBoardService, PostedFile
+    from libs.storage.blob import BlobStore
+
+logger = structlog.get_logger(__name__)
+
 _ALBUM_MAX = 10  # sendMediaGroup hard limit — the composer splits clean packs ≤10
+_CLOUD_UPLOAD_CAP_BYTES = 50 * 1024 * 1024  # Bot API cloud upload cap
 
 
 @dataclass(frozen=True, slots=True)
 class DeliveryItem:
-    """One file to deliver into the doctor topic, resolved to kind + storage."""
+    """One file to deliver into the doctor topic, resolved to kind + storage.
+
+    `upload_path` is set only by the D6 sender for a video re-downloaded from GCS
+    that must ride INSIDE a documents album as a fresh upload (a video `file_id`
+    inside a documents album is rejected 400 MEDIA_INVALID)."""
 
     file_id: str
     kind: Literal["photo", "document", "video"]
     size_bytes: int | None
     gs_uri: str | None
+    upload_path: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,3 +203,112 @@ def compose_delivery(
             )
         )
     return tuple(messages)
+
+
+class DoctorDeliveryService:
+    """Posts the composed messages, resolving the D6 video decision per message.
+
+    A video `file_id` cannot ride inside a documents album (400 MEDIA_INVALID). If
+    the video is on GCS and within the cloud upload cap, it is re-downloaded and
+    rides as a fresh upload; otherwise it is posted alone as a video first and the
+    album ships without it. Either way delivery completes — the dispatch never
+    blocks on the video (D6)."""
+
+    __slots__ = ("_blob", "_board")
+
+    def __init__(self, *, board: DoctorBoardService, blob: BlobStore) -> None:
+        self._board = board
+        self._blob = blob
+
+    async def deliver(
+        self,
+        *,
+        cfg: DoctorGroupConfig,
+        case_id: int,
+        thread_id: int,
+        messages: tuple[DeliveryMessage, ...],
+    ) -> list[PostedFile]:
+        """Post every message in order; return every PostedFile (record_round input)."""
+        posted: list[PostedFile] = []
+        for msg in messages:
+            posted.extend(await self._deliver_one(cfg, case_id, thread_id, msg))
+        return posted
+
+    async def _deliver_one(
+        self,
+        cfg: DoctorGroupConfig,
+        case_id: int,
+        thread_id: int,
+        msg: DeliveryMessage,
+    ) -> list[PostedFile]:
+        if not msg.carries_video or len(msg.items) < 2:
+            return await self._board.post_to_topic(
+                cfg=cfg,
+                case_id=case_id,
+                thread_id=thread_id,
+                items=msg.items,
+                caption=msg.caption,
+            )
+        posted: list[PostedFile] = []
+        with tempfile.TemporaryDirectory() as tmp:
+            album: list[DeliveryItem] = []
+            for item in msg.items:
+                if item.kind != "video":
+                    album.append(item)
+                    continue
+                resolved = await self._resolve_video(item, Path(tmp))
+                if resolved is not None:
+                    album.append(resolved)  # rides inside the album as an upload
+                else:
+                    posted.extend(  # fallback: post the video alone, first
+                        await self._board.post_to_topic(
+                            cfg=cfg,
+                            case_id=case_id,
+                            thread_id=thread_id,
+                            items=(item,),
+                            caption="",
+                        )
+                    )
+            posted.extend(
+                await self._board.post_to_topic(
+                    cfg=cfg,
+                    case_id=case_id,
+                    thread_id=thread_id,
+                    items=tuple(album),
+                    caption=msg.caption,
+                )
+            )
+        return posted
+
+    async def _resolve_video(
+        self, item: DeliveryItem, tmp_dir: Path
+    ) -> DeliveryItem | None:
+        """Download an in-cap GCS video to `tmp_dir` for album upload, else None."""
+        if (
+            item.gs_uri is None
+            or item.size_bytes is None
+            or item.size_bytes > _CLOUD_UPLOAD_CAP_BYTES
+        ):
+            logger.warning(
+                "doctor_delivery_video_fallback",
+                file_id=item.file_id,
+                reason="no_gs_or_oversize",
+            )
+            return None
+        dest = tmp_dir / item.file_id
+        try:
+            await self._blob.download(item.gs_uri, dest)
+        except OSError:
+            logger.warning(
+                "doctor_delivery_video_fallback",
+                file_id=item.file_id,
+                reason="download_failed",
+            )
+            return None
+        return DeliveryItem(
+            file_id=item.file_id,
+            kind="document",
+            size_bytes=item.size_bytes,
+            gs_uri=item.gs_uri,
+            upload_path=str(dest),
+        )

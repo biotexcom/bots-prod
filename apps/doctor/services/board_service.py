@@ -15,7 +15,7 @@ from uuid import uuid4
 
 import structlog
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.types import InlineKeyboardMarkup, InputMediaDocument
+from aiogram.types import FSInputFile, InlineKeyboardMarkup, InputMediaDocument
 from structlog.contextvars import bound_contextvars
 
 from apps.doctor.features.board.card_ops import edit_card_keyboard, post_card_photo
@@ -307,7 +307,7 @@ class DoctorBoardService:
     ) -> list[PostedFile]:
         media = [
             InputMediaDocument(
-                media=it.file_id,
+                media=FSInputFile(it.upload_path) if it.upload_path else it.file_id,
                 caption=caption if (caption and i == 0) else None,
                 parse_mode="HTML" if (caption and i == 0) else None,
             )
