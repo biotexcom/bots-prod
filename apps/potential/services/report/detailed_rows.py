@@ -507,6 +507,24 @@ class _ChainBuilder:
                 status=StatusGlyph.OK,
             )
 
+    def _on_doctor_verdict(self, ev: _Ev, p: _P, created: date) -> None:
+        # ф5 §4.9: the conveyor verdict closes the doctor block opened by the
+        # dispatch (mirrors _on_analysis_result); motivation = the reject text.
+        icon = (
+            ActionIcon.DOCTOR_1ST
+            if p.get("duty") == "surrogate_verdict"
+            else ActionIcon.DOCTOR_2ND
+        )
+        if p.get("kind") == "rejected":
+            self._close(
+                icon,
+                closed=created,
+                status=StatusGlyph.REJECT,
+                full=str(p.get("motivation", "") or DASH),
+            )
+        else:
+            self._close(icon, closed=created, status=StatusGlyph.OK)
+
     def _on_donor_result(self, ev: _Ev, p: _P, created: date) -> None:
         if p.get("verdict") == "rejected":
             self._close(
@@ -577,6 +595,7 @@ class _ChainBuilder:
         EventType.ANALYSIS_RESULT: _on_analysis_result,
         EventType.ANALYSIS_DONOR_RESULT: _on_donor_result,
         EventType.SENT_TO_DOCTOR: _on_sent_to_doctor,
+        EventType.DOCTOR_VERDICT: _on_doctor_verdict,
         EventType.DIF_INJECTED: _on_dif_injected,
         EventType.DIF_SKIPPED: _on_dif_skipped,
         EventType.FLOWN: _on_flown,
