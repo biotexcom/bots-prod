@@ -130,11 +130,15 @@ differentiator.
 the `topic_thread_id` index; `lab_sends` gains its `topic_thread_id` index (both `by_thread`
 lookups are per-message hot paths with no serving index — carried findings 3+4).
 
-**D5 — B1 mechanics: the authorizing message id is a required tool argument; CODE resolves its
-author from a code-built map.** The brain never attributes — it CITES; `record_response` verifies
-the cited message's sender against the registry (`resolve_verdict_actor`). The ✅ presser stays
-`created_by` (audit) but the verdict's clinician is the cited author — after the re-key anyone in
-the room can physically press ✅, so the right must follow the WORDS, not the finger.
+**D5 — B1 mechanics: the ✅ press is rights-gated in code, AND the authorizing message id is a
+required tool argument (owner decision 2026-07-14: «кнопку может нажать только врач»).** After the
+re-key anyone in the room can physically REACH the button, so `on_doctor_confirm` runs
+`resolve_verdict_actor` on the PRESSER first — no verdict right → the existing no-access toast
+(`TopicGroupTemplates.no_access`), nothing else runs (the same gate the board kind-tap already
+carries). The brain still never attributes — it CITES: `record_response` verifies the cited
+message's sender against the registry, the verdict's clinician is the cited author, and the
+presser is recorded as `created_by`. Double lock: the finger AND the words must each belong to a
+rights holder.
 
 **D6 — doctor gets session memory (`"doctor"` namespace), and the session key becomes the dialog
 key for every surface.** This is not scope creep: §4.18-A3's "one FIFO run per topic over ONE
@@ -292,7 +296,10 @@ INPUT:
 `reply_quote` rides inline as ` (reply to: «…»)` (the single-line `REPLY-TO:` block does not scale
 to a batch).
 
-**Confirm** (`on_doctor_confirm`): flash the toast + retire the pressed keyboard immediately
+**Confirm** (`on_doctor_confirm`): FIRST the D5 rights gate — `resolve_verdict_actor` on the
+presser (`repeat_flag=False`, as everywhere in ф5); no right → `TopicGroupTemplates.no_access()`
+toast + `doctor_confirm_refused_no_rights` (INFO) and STOP (owner decision 2026-07-14: only a
+rights holder presses). Then flash the toast + retire the pressed keyboard immediately
 (existing `_flash_toast`), then `conductor.submit_exclusive(key, confirm_coro)`. False (run in
 flight) or a non-empty queue at execution start → log `topic_confirm_skipped_stale` (INFO) and end:
 the in-flight/queued lines rebuild and the brain re-presents a fresh confirm — nobody ever commits
@@ -320,9 +327,10 @@ stays as-is (groups never content-block — the rules keep guarding the DM produ
 the dialog's accumulated `speaker_map` at ToolContext build time — same never-a-model-arg contract
 as `contact_id`/`case_id`). `record_response` resolves the cited sender and runs
 `resolve_verdict_actor` on HIM — an unknown/uncited id refuses with the directive «cite the #id of
-the message that authorized the verdict»; the presser stays `created_by` (audit trail keeps both).
-The board kind-tap path is untouched (a tap IS the actor's own act). Rights semantics change
-deliberately: the right follows the cited WORDS, not the finger on ✅ (see D5).
+the message that authorized the verdict»; the presser stays `created_by` (audit trail keeps both),
+and the press ITSELF is rights-gated in the handler (D5, owner 2026-07-14 — only a rights holder
+presses; double lock: finger AND words). The board kind-tap path is untouched (a tap IS the
+actor's own act).
 
 **Brain rule additions** (Execute ships them via `dev-ai-brain` with eval probes; drafts):
 - doctor `1-verdict.md` (or CLAUDE.md INPUT protocol block): «INPUT может нести НЕСКОЛЬКО строк от
@@ -404,7 +412,7 @@ asserts the marker — closing the class, not the instances (carried finding 6).
 - `docs/system/apps/doctor/logging-events.md` + the lab events registry: `topic_line_enqueued`,
   `topic_batch_started` (size/waited_s/rebuild_streak), `brain_dialog_turn_rebuilt`,
   `brain_dialog_rebuild_streak_capped`, `topic_batch_dropped_no_case`, `topic_confirm_skipped_stale`,
-  `brain_dialog_marker_scrubbed`, `topic_queue_recovered`.
+  `brain_dialog_marker_scrubbed`, `topic_queue_recovered`, `doctor_confirm_refused_no_rights`.
 - dry: new card for `libs.flows.topic_turns` (records the intake_batch NOT-merged verdict); restamp
   any carded module this phase edits; the 4 stale cards from the hand-off are restamped ONLY if
   their modules are touched (report-only otherwise, as ф5 ruled).

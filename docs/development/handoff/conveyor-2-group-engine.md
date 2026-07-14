@@ -36,9 +36,12 @@ routing · E2E timeout markers). 13 numbered changes — design §3.
   insert → sweep re-sends) REMAINS by design.
 - **D4** — one migration wave: `doctor_cases.group_db_id` (+backfill) + `topic_thread_id` indexes
   on `doctor_cases` AND `lab_sends`.
-- **D5** — `record_response` requires `authorized_by_message_id`; rights verified on the CITED
-  author (code map `ToolContext.speakers`, never the model's word); the ✅ presser stays
-  `created_by` only.
+- **D5 (OWNER-DECIDED 2026-07-14, supersedes the design's first draft)** — the ✅ press itself is
+  rights-gated in code («кнопку может нажать только врач»): `on_doctor_confirm` runs
+  `resolve_verdict_actor` on the PRESSER, no right → no-access toast, stop. PLUS
+  `record_response` requires `authorized_by_message_id` and verifies the CITED author's right
+  (code map `ToolContext.speakers`, never the model's word). Double lock — finger AND words; the
+  presser is recorded as `created_by`.
 - **D6** — doctor gets `RedisSessionStore(surface="doctor")`; `run_once` gains `tid` (session key
   = `dialog_key` for every group dialog; DM callers untouched via the default).
 
@@ -115,10 +118,10 @@ WITH eval probes via `dev-ai-brain` (§4.7 drafts are in the design).
    corrected by grep — plus a class-closing drift-lock).
 
 ## NOT DONE / residual (mandatory)
-- **Owner review of the design is PENDING** — delegated session («you know better»); the doc was
-  written, self-reviewed and committed, but the owner has not read it. Decisions D1–D6 are
-  numbered for veto; the deviations are in «⚠️ Owner — proposals» below. Plan may start, but a D3
-  or D5 veto reshapes §4.5/§4.7/§4.8.
+- **Owner review of the design is PARTIAL** — delegated session («you know better»). The owner
+  reviewed the summary 2026-07-14 and DECIDED D5 (press rights-gated — applied same day); D1–D4 +
+  D6 remain unvetoed (numbered for veto in «⚠️ Owner — proposals»). Plan may start, but a D3 veto
+  reshapes §4.8.
 - **Nothing is implemented** — Design only; no Plan, no code, no migration.
 - **The verdict flow has still never run against a real Telegram group or doctor** (inherited from
   ф5); live acceptance stays owed after ф5а's Execute — and grill №5 adds the re-probe of the ф5
@@ -127,9 +130,10 @@ WITH eval probes via `dev-ai-brain` (§4.7 drafts are in the design).
 - **`donor_verdict_at` on `Doctor2ndState`** still unset by the conveyor branch (no live consumer —
   ф5 flag, unchanged).
 - **Duplicate `evidence_file_nos` tolerated** (ф5 ruling, unchanged).
-- process-observations: this session appended **2** rows (ф5's memory-less doctor invisible to
+- process-observations: this session appended **3** rows (ф5's memory-less doctor invisible to
   every gate → wiring-level continuity check candidate; a spec keying claim recorded unverified →
-  dev-system-spec evidence-bar candidate).
+  dev-system-spec evidence-bar candidate; owner-correction on D5 — the ✅ press is rights-gated,
+  the design's «rights follow the words alone» draft was rejected).
 
 ## NEXT
 Plan — invoke `dev-plan` → `docs/development/plans/2026-07-14-conveyor-2-group-engine-plan.md`
@@ -151,10 +155,9 @@ Plan — invoke `dev-plan` → `docs/development/plans/2026-07-14-conveyor-2-gro
   across Telegram I/O (database.md §10), the claim row adds a stuck-girl failure mode needing a
   reaper. A tripwire comment marks the single-process assumption. Say the word and Plan re-slices
   onto pg_try_advisory_lock.
-- **D5 semantics (veto point):** after the re-key ANY room member can physically press ✅, so the
-  verdict right now follows the CITED authorizing message's author (code-verified), not the
-  presser; the presser stays recorded as `created_by`. This is §4.18-B1 read literally — flagging
-  because it loosens «only the rights-holder can press» from ф5.
+- ~~D5 semantics~~ — RESOLVED by the owner 2026-07-14 (same day): the first draft's «anyone may
+  press, rights follow the cited words» was REJECTED — the press is rights-gated too. Design
+  §2-D5/§4.5/§4.7 updated; logged as an owner-correction in process-observations.
 - **main.md sync (owner-governed rule, not edited):** the lifespan gains one startup step —
   `conductor.flush_pending_on_startup()` (restart recovery of buffered topic lines). Proposed row
   for main.md's «Lifespan startup» list when convenient.
