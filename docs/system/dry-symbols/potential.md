@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: f4361eb1 · symbols 946 · documented 157 · undocumented 789 -->
+<!-- generated: 55f3aad3 · symbols 946 · documented 157 · undocumented 789 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -159,7 +159,7 @@
 
 ## build
 `build_advisor_context(contact_id, telegram_id) -> str` · `apps/potential/services/protocols.py:610`
-`build_advisor_context(contact_id, telegram_id, scope) -> str` · `apps/potential/services/advisor_context.py:413`
+`build_advisor_context(contact_id, telegram_id, scope) -> str` · `apps/potential/services/advisor_context.py:418`
 `build_all_track_lines(card, today) -> list[TrackLine]` — S32 Bug 1 fix: build ALL track lines from ALL tracks. · `apps/potential/features/potential_pipeline/render/track_line.py:52`
 `build_analyses_active_line(a, today, circle) -> TrackLine | None` · `apps/potential/features/potential_pipeline/render/track_b_stage_view.py:49`
 `build_analyses_lines(state, today) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_b_analyses_line.py:71`
@@ -172,7 +172,7 @@
 `build_card_selection_row(data) -> list[InlineKeyboardButton]` · `apps/potential/features/potential_pipeline/render/keyboard_parts.py:49`
 `build_coke_lines(coke, today) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_a_line.py:64`
 `build_coke_track_line(coke, today, prev_close) -> TrackLine | None` · `apps/potential/features/potential_pipeline/render/track_a_line.py:36`
-`build_detail_rows(contact, events, now, folded) -> list[RowOut]` · `apps/potential/services/report/detailed_rows.py:595`
+`build_detail_rows(contact, events, now, folded) -> list[RowOut]` · `apps/potential/services/report/detailed_rows.py:612`
 `build_dif_line(state, today) -> TrackLine | None` · `apps/potential/features/potential_pipeline/render/track_d_line.py:18`
 `build_doctor_1st_active_line(d, today, circle) -> TrackLine | None` · `apps/potential/features/potential_pipeline/render/track_b_stage_view.py:66`
 `build_doctor_1st_lines(state, treatment, today) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_b_doctor_1st_line.py:31`
@@ -215,7 +215,7 @@
 `build_sub_treatment_keyboard(contact_id) -> InlineKeyboardMarkup` · `apps/potential/features/potential_pipeline/render/sub_treatment.py:80`
 `build_sub_treatment_text(card, now) -> str` · `apps/potential/features/potential_pipeline/render/sub_treatment.py:46`
 `build_subcard_header(card, program_type) -> str` · `apps/potential/features/potential_pipeline/render/header.py:72`
-`build_summary_tables(grouped, window, folded) -> SummaryTables` · `apps/potential/services/report/summary_tables.py:156`
+`build_summary_tables(grouped, window, folded) -> SummaryTables` · `apps/potential/services/report/summary_tables.py:166`
 `build_track_a_lines(period, coke, today) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_a_line.py:170`
 `build_track_a_list_line(period, coke, today) -> TrackLine | None` · `apps/potential/features/potential_pipeline/render/track_a_list_line.py:19`
 `build_track_c_line(state) -> str` · `apps/potential/features/potential_pipeline/render/track_c_line.py:66`
@@ -786,7 +786,7 @@
 
 ## summary
 `summary_sheet_title() -> str` · `apps/potential/services/report/templates/summary.py:69`
-`summary_to_sheets(tables) -> list[SheetSpec]` — One sheet per summary table; the first is «📊 Сводка» (the headline · `apps/potential/services/report/summary_tables.py:133`
+`summary_to_sheets(tables) -> list[SheetSpec]` — One sheet per summary table; the first is «📊 Сводка» (the headline · `apps/potential/services/report/summary_tables.py:143`
 
 ## text
 `text_prompt() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:125`
@@ -876,7 +876,7 @@
 `reset() -> None` · `apps/potential/services/track_state/analysis.py:40`
 `resolve_date(payload) -> date | None` · `apps/potential/services/report/event_query.py:113`
 `row(index, name, view, state_lines, is_new, program_icon) -> str` · `apps/potential/features/potential_pipeline/templates/list.py:108`
-`rows_to_cells(rows) -> list[list[object]]` · `apps/potential/services/report/detailed_rows.py:770`
+`rows_to_cells(rows) -> list[list[object]]` · `apps/potential/services/report/detailed_rows.py:787`
 `run_sweep_once() -> int` — Re-dispatch every pending collected girl (ANALYSES_COLLECTED without a · `apps/potential/services/doctor_dispatch.py:178`
 `safe_fetch_card(fetcher, contact_id, telegram_id) -> PotentialCardData | None` — Returns None if the contact was deleted between clicks (graceful no-op). · `apps/potential/services/safe_fetch.py:16`
 `scheduled(events, kind) -> bool` · `apps/potential/services/report/event_query.py:73`
@@ -1069,7 +1069,7 @@
 `ReassignWriteError` — Reassign transaction (UPDATE contacts + INSERT contact_reassigned) failed — · `apps/potential/errors.py:101`
 
 ## services
-`AdvisorContextBuilder` · `apps/potential/services/advisor_context.py:404`
+`AdvisorContextBuilder` · `apps/potential/services/advisor_context.py:409`
 `AnalysisService` · `apps/potential/services/analysis_service.py:54`
 `ArchiveService` — Atomic archive finalization for the `[🗑 В архив]` flow (Phase S6.8). · `apps/potential/services/archive_service.py:52`
 `CallbackAlreadyReturned` — Return-to-queue blocked by partial UNIQUE index — already returned. · `apps/potential/errors.py:83`

@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: f4361eb1 · symbols 75 · documented 73 · undocumented 2 -->
+<!-- generated: 55f3aad3 · symbols 78 · documented 76 · undocumented 2 -->
 
 ## board
 `board_caption(program, girl_name, dispatch_date) -> str` — Board-card caption `{emoji} {girl} · {дата}` — the free field HTML-escaped · `apps/doctor/features/board/render.py:82`
@@ -23,6 +23,10 @@
 `no_endometrium_warn() -> str` — Warning when the endometrium measurement is missing from the бланк. · `apps/doctor/features/board/templates.py:70`
 `no_uzi_conclusion_warn() -> str` — Warning when a УЗИ video arrives without a sonographer's бланк. · `apps/doctor/features/board/templates.py:62`
 
+## overdue
+`overdue(now) -> list[OverdueTopic]` — Map every idle case with a live topic to a deletable OverdueTopic. · `apps/doctor/services/topic_sweep_source.py:39`
+`overdue_topics(cutoff) -> list[DoctorOverdueRow]` — Cases with a live topic, no pending question, idle since before cutoff. · `apps/doctor/repositories/case_repo.py:155`
+
 ## post
 `post_card_photo(sender, group_id, thread_id, photo, caption, kb) -> Message` — Post the passport photo as the doctor board/topic card (caption + kb). · `apps/doctor/features/board/card_ops.py:34`
 `post_to_topic(cfg, case_id, thread_id, items, caption) -> list[PostedFile]` — THE post choke point (Grill-5). Transport by shape; F-Z4a self-heal on · `apps/doctor/services/board_service.py:243`
@@ -36,6 +40,7 @@
 `apply_to_snapshot(case_id, mutate) -> DoctorCaseSnapshot` — Atomic read-modify-write in ONE txn under the row's `FOR UPDATE` lock. · `apps/doctor/repositories/case_repo.py:86`
 `blood_header() -> str` — The blood-analyses delivery-caption header. · `apps/doctor/features/board/templates.py:47`
 `card_keyboard(case_id, place, jump_url, expanded) -> InlineKeyboardMarkup` — The doctor card keyboard. `place="topic"` omits the 📂 Топик button (the · `apps/doctor/features/board/render.py:120`
+`case_id_from_key(key) -> int` — Inverse of the `case:{id}` topic key — used by the sweep writeback. · `apps/doctor/services/topic_sweep_source.py:23`
 `checklist_block(cs) -> str` — The 📋 «loaded» checklist: one `✅ {label_ru}` line per slot with files. · `apps/doctor/features/board/render.py:138`
 `compose_delivery(cs, supplement) -> tuple[DeliveryMessage, ...]` — Compose the ordered doctor delivery. Order: 1 main УЗИ pack → 2 finding · `apps/doctor/services/delivery.py:172`
 `config_for(tg_group_id) -> DoctorGroupConfig | None` — The group config for a Telegram group id, or None if unknown. · `apps/doctor/config.py:56`
@@ -53,7 +58,6 @@
 `mark_topic_swept(case_id) -> None` — NULL the thread + append TOPIC_SWEPT (the sweep write-port target). · `apps/doctor/repositories/case_repo.py:133`
 `next_file_no(snap) -> int` — The next append-only file ordinal: max(existing) + 1, or 1 when empty. · `apps/doctor/models/snapshot.py:81`
 `open_case_surface(case, cfg, cs, girl_name, manager, round_no) -> tuple[int, int, int]` — Board card + eager personal topic + pinned passport card. · `apps/doctor/services/board_service.py:89`
-`overdue_topics(cutoff) -> list[DoctorOverdueRow]` — Cases with a live topic, no pending question, idle since before cutoff. · `apps/doctor/repositories/case_repo.py:155`
 `primary_for(duty) -> DutyRow | None` — The single active primary duty holder, or None (registry mis-seed). · `apps/doctor/config.py:45`
 `program_emoji(program) -> str` — 🤰 surrogate · 👑 surrogate+donor · 👶 donor (unknown → 🩺). · `apps/doctor/features/board/render.py:47`
 `read_snapshot(case_id) -> DoctorCaseSnapshot` — Validate the typed snapshot off the jsonb column (DB = source of truth). · `apps/doctor/repositories/case_repo.py:76`
@@ -95,6 +99,7 @@
 `DoctorCaseRepository` — Pool-only access to one girl's case with one doctor + its event log. · `apps/doctor/repositories/case_repo.py:44`
 `DoctorDeliveryService` — Posts the composed messages, resolving the D6 video decision per message. · `apps/doctor/services/delivery.py:208`
 `DoctorGroupFilter` — True only for updates from a configured doctor group. · `apps/doctor/features/board/filters.py:13`
+`DoctorOverdueTopicSource` — Yields the doctor personal topics idle past the 12 h TTL. · `apps/doctor/services/topic_sweep_source.py:28`
 `DoctorRegistryRepository` — Pool-only reader for the doctor registry tables. · `apps/doctor/repositories/registry_repo.py:16`
 
 ## constants

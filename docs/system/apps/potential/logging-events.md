@@ -129,5 +129,13 @@
 Domain events written to `candidate_events`: `sent_to_lab`,
 `contact_link_suspected`, and the 1d receive set `lab_came` / `lab_no_show` /
 `analyses_collected` / `lab_message` / `partner_messages_seen` /
-`identity_check_pending` / `identity_refuted` / `program_switched`
-(payloads in `events-catalog.md`).
+`identity_check_pending` / `identity_refuted` / `program_switched` /
+`sent_to_doctor` (ф4 conveyor dispatch mark) (payloads in `events-catalog.md`).
+
+ф4 conveyor dispatch (potential side): `doctor_dispatch_started` /
+`doctor_dispatch_completed` / `doctor_dispatch_skipped_duplicate` (INFO) ·
+`doctor_dispatch_failed` (ERROR — error topic; `reason` = `no_contact` /
+`no_program` / `not_configured`) · `doctor_sweep_started` /
+`doctor_sweep_completed` (INFO) · `doctor_dispatch_stuck` (ERROR — a girl
+pending > 1 h) · `doctor_topic_sweep_started` / `doctor_topic_sweep_completed`
+(INFO). Doctor-side events live in `system/apps/doctor/logging-events.md`.

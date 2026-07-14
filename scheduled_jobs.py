@@ -128,6 +128,38 @@ async def _run_lab_topic_sweep_once(app: FastAPI) -> None:
     logger.info("lab_topic_sweep_completed", deleted=deleted)
 
 
+async def _run_doctor_topic_sweep_once(app: FastAPI) -> None:
+    """One pass of the 12 h-idle doctor personal-topic sweep (ф4 §4.12). Deletes
+    every overdue topic and, via `on_deleted`, repaints the board 📂 button blue
+    (force_no_topic) BEFORE NULLing the DB thread (C5, the lab F4 ordering)."""
+    from apps.doctor.config import DoctorRegistry
+    from apps.doctor.repositories.case_repo import DoctorCaseRepository
+    from apps.doctor.services.board_service import DoctorBoardService
+    from apps.doctor.services.topic_sweep_source import (
+        DoctorOverdueTopicSource,
+        case_id_from_key,
+    )
+    from libs.topics.topic_service import OverdueTopic, TopicService
+
+    logger.info("doctor_topic_sweep_started")
+    container = app.state.dishka_container
+    deleted = 0
+    async with container() as request:
+        topics = await request.get(TopicService)
+        board = await request.get(DoctorBoardService)
+        case_repo = await request.get(DoctorCaseRepository)
+        registry = await request.get(DoctorRegistry)
+        source = DoctorOverdueTopicSource(case_repo, registry)
+
+        async def on_deleted(item: OverdueTopic) -> None:
+            case_id = case_id_from_key(item.key)
+            await board.refresh_board_keyboard(case_id, force_no_topic=True)
+            await case_repo.mark_topic_swept(case_id)
+
+        deleted = await topics.sweep(source, now=now_tashkent(), on_deleted=on_deleted)
+    logger.info("doctor_topic_sweep_completed", deleted=deleted)
+
+
 async def _run_doctor_dispatch_sweep_once(app: FastAPI) -> None:
     """One pass of the ф4 doctor-dispatch retry sweep: re-dispatch every collected
     girl that never reached a doctor (registry mis-seed / transient failure). No
@@ -219,6 +251,12 @@ def all_jobs(app: FastAPI) -> list[ScheduledJob]:
             id="doctor-dispatch-sweep",
             func=_run_doctor_dispatch_sweep_once,
             trigger=CronTrigger(minute="*/5", timezone=TASHKENT),
+            args=(app,),
+        ),
+        ScheduledJob(
+            id="doctor-topic-sweep",
+            func=_run_doctor_topic_sweep_once,
+            trigger=CronTrigger(minute="*/15", timezone=TASHKENT),
             args=(app,),
         ),
         ScheduledJob(

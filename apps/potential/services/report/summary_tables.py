@@ -89,8 +89,18 @@ def _funnel_flags(
             e.event_type == EventType.ANALYSIS_RESULT
             and e.payload.get("verdict") in ("ok", "treatment_needed")
             for e in win
+        )
+        or any(  # ф4 C15: the conveyor girl reaches the stage at dispatch
+            e.event_type == EventType.SENT_TO_DOCTOR
+            and e.payload.get("duty") == "surrogate_verdict"
+            for e in win
         ),
-        FunnelColumn.DOCTOR_2: eq.scheduled(win, "doctor_2nd"),
+        FunnelColumn.DOCTOR_2: eq.scheduled(win, "doctor_2nd")
+        or any(
+            e.event_type == EventType.SENT_TO_DOCTOR
+            and e.payload.get("duty") == "donor_verdict"
+            for e in win
+        ),
         FunnelColumn.DIF: eq.has(win, EventType.DIF_INJECTED),
         FunnelColumn.FLIGHT_RESCHED: eq.has(win, EventType.FLIGHT_RESCHEDULED),
         FunnelColumn.FLOWN: eq.has(win, EventType.FLOWN)

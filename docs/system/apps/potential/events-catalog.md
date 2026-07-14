@@ -59,6 +59,7 @@ follow-up).
 | `action_extended` (doctor chain) | `previous_event_id`, `new_scheduled_date`, `full_*` | reschedule doctor 1st / 2nd (chain head moves; fold keys on `previous_event_id` — no stage in payload) |
 | `analysis_donor_result` (`verdict=ok`) | `previous_event_id`, `donor_expected_at` | donor CLOSED_SUCCESS |
 | `analysis_donor_result` (`verdict=rejected`) | `previous_event_id`, `donor_expected_at`, `full_*`/`donor_full_*` | donor CLOSED_NEGATIVE (does NOT global-stop) |
+| `sent_to_doctor` (ф4 conveyor) | `send_id`, `case_id`, `doctor_id`, `round_no`, `round_kind='primary'`, `duty` (`surrogate_verdict`\|`donor_verdict`), `slots[{slot_id,label_ru}]` | doctor 1st/2nd ACTIVE + `awaiting_conclusion` (blue 🥼 «ждём заключение»). Writer: `DoctorDispatchService`. Readers: folds (`compute_doctor_1st/2nd`), advisor HISTORY, detailed rows, funnel DOCTOR_1/2 |
 
 ## Track C — Другое
 

@@ -284,6 +284,22 @@ class _ChainBuilder:
             ev.id,
         )
 
+    def _on_sent_to_doctor(self, ev: _Ev, p: _P, created: date) -> None:
+        # ф4: a conveyor dispatch OPENS the doctor block (mirrors _sched_doctor_*);
+        # dispatched = due now (no scheduled date exists on the conveyor path).
+        is_first = p.get("duty") == "surrogate_verdict"
+        icon = ActionIcon.DOCTOR_1ST if is_first else ActionIcon.DOCTOR_2ND
+        if is_first:
+            label = action_label(icon, repeat=self._seen_doctor_1st)
+            self._seen_doctor_1st = True
+        else:
+            label = action_label(icon)  # _sched_doctor_2nd tracks no repeat flag
+        self._open(
+            icon,
+            _Line(action=label, created=_fmt(created), due=_fmt(created)),
+            ev.id,
+        )
+
     def _sched_other(self, ev: _Ev, p: _P, created: date) -> None:
         self._open(
             ActionIcon.OTHER,
@@ -560,6 +576,7 @@ class _ChainBuilder:
         EventType.ANALYSIS_SUBMITTED: _on_analysis_submitted,
         EventType.ANALYSIS_RESULT: _on_analysis_result,
         EventType.ANALYSIS_DONOR_RESULT: _on_donor_result,
+        EventType.SENT_TO_DOCTOR: _on_sent_to_doctor,
         EventType.DIF_INJECTED: _on_dif_injected,
         EventType.DIF_SKIPPED: _on_dif_skipped,
         EventType.FLOWN: _on_flown,

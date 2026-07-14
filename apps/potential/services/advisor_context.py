@@ -48,6 +48,7 @@ _DOCTOR_EVENTS: frozenset[EventType] = frozenset(
         EventType.ANALYSIS_RESULT,
         EventType.ANALYSIS_DONOR_RESULT,
         EventType.CONTACT_REJECTED,
+        EventType.SENT_TO_DOCTOR,  # ф4: the conveyor dispatch to the doctor
     }
 )
 _LAB_EVENTS: frozenset[EventType] = frozenset(
@@ -186,6 +187,10 @@ _EVENT_RENDERERS: dict[EventType, Callable[[CandidateEvent, dict[str, Any]], str
     ),
     EventType.ANALYSIS_DONOR_RESULT: lambda ev, p: (
         f"2nd doctor donor verdict: {p.get('verdict', '?')}{_q(p)}"
+    ),
+    EventType.SENT_TO_DOCTOR: lambda ev, p: (
+        f"sent to doctor {'1' if p.get('duty') == 'surrogate_verdict' else '2'} "
+        f"(round {p.get('round_no', '?')}, {len(p.get('slots') or [])} items)"
     ),
     EventType.CONTACT_REJECTED: lambda ev, p: (
         f"doctor rejected the candidate (global stop){_q(p)}"

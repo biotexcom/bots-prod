@@ -35,6 +35,14 @@ def test_doctor_dispatch_sweep_runs_every_5min_tashkent() -> None:
     assert str(sweep.trigger.timezone) == "Asia/Tashkent"
 
 
+def test_doctor_topic_sweep_runs_every_15min_tashkent() -> None:
+    jobs = all_jobs(app=cast(FastAPI, object()))
+    sweep = next(j for j in jobs if j.id == "doctor-topic-sweep")
+    fields = {f.name: str(f) for f in sweep.trigger.fields}
+    assert fields["minute"] == "*/15"
+    assert str(sweep.trigger.timezone) == "Asia/Tashkent"
+
+
 def test_lab_orphan_sweep_runs_every_30min_tashkent() -> None:
     jobs = all_jobs(app=cast(FastAPI, object()))
     sweep = next(j for j in jobs if j.id == "lab-orphan-sweep")
