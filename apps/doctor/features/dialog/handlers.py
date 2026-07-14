@@ -16,9 +16,10 @@ from __future__ import annotations
 
 import contextlib
 from typing import Any
+from uuid import uuid4
 
 import structlog
-from aiogram import F, Router, flags
+from aiogram import Bot, F, Router, flags
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
@@ -49,6 +50,7 @@ from libs.llm.engine.claude_runner import leave_claude_surface
 from libs.llm.mcp.registry import ToolContext
 from libs.models.enums import Surface
 from libs.telegram.delete_messages import delete_messages_chunked
+from libs.templates.flows import FlowPrompts
 
 logger = structlog.get_logger(__name__)
 
@@ -56,7 +58,7 @@ logger = structlog.get_logger(__name__)
 def _deps(
     topic: TopicCase,
     *,
-    bot: Any,
+    bot: Bot,
     manager: DoctorOperatorProcessManager,
     state: FSMContext,
     thread_id: int,
@@ -86,7 +88,7 @@ def _deps(
 
 def _tool_context(
     *,
-    bot: Any,
+    bot: Bot,
     container: AsyncContainer,
     telegram_id: int,
     contact_id: int,
@@ -109,8 +111,6 @@ def _tool_context(
 
 async def _enter_dialog(state: FSMContext, turn: DoctorTurn) -> dict[str, Any]:
     """Seed the FSM on the first line of a dialog and log its start."""
-    from uuid import uuid4
-
     data = await state.get_data()
     if await state.get_state() is not None:
         return data
@@ -367,8 +367,6 @@ async def _flash_toast(
     """The ✅ toast fires NOW — the brain pre-composed it on the confirm turn; the
     outcome arrives a model-turn later, past Telegram's answer window. The pressed
     keyboard dies with it so a dead ✅ cannot invite a second press."""
-    from libs.templates.flows import FlowPrompts
-
     toast = str(data.get("confirm_toast") or "") or FlowPrompts.brain_doing()
     with contextlib.suppress(TelegramBadRequest):
         await cb.answer(text=toast)

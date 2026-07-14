@@ -13,7 +13,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import structlog
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
 
 from apps.doctor.config import DoctorGroupConfig, DoctorRegistry, DutyRow
 from apps.doctor.models.case import DoctorCase
@@ -180,6 +180,24 @@ async def test_a_failed_pin_degrades_and_the_chain_continues() -> None:
     assert any(e["event"] == "doctor_verdict_pin_failed" for e in logs)
     repo.apply_to_snapshot.assert_awaited_once()  # the later steps still ran
     repo.insert_event.assert_awaited_once()
+
+
+async def test_a_transient_pin_failure_also_degrades() -> None:
+    # error-handling.md §5: the degrade catch must be transient-COMPLETE. A
+    # network blip on the pin must not undo a verdict the doctor already gave
+    # (BadRequest/Forbidden alone was the proven-too-narrow set).
+    repo = _case_repo()
+    sender = AsyncMock()
+    sender.send_message.return_value = MagicMock(message_id=777)
+    sender.pin_chat_message.side_effect = TelegramNetworkError(
+        method=MagicMock(), message="connection reset"
+    )
+
+    with structlog.testing.capture_logs() as logs:
+        await _commit(_service(case_repo=repo, sender=sender))
+
+    assert any(e["event"] == "doctor_verdict_pin_failed" for e in logs)
+    repo.insert_event.assert_awaited_once()  # the verdict still commits
 
 
 async def test_drafts_are_deleted_after_the_verdict_is_posted() -> None:

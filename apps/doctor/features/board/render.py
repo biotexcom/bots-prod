@@ -28,8 +28,8 @@ from apps.doctor.models.snapshot import CaseRound
 from libs.core.date_format import format_day_month
 from libs.core.i18n import _lang_var
 from libs.doctor_link import DoctorVerdictKind
-from libs.telegram.colored_button import ButtonStyle
 from libs.lab_link import CollectedSet
+from libs.telegram.colored_button import ButtonStyle
 
 # The closed set of doctor card surfaces: the board card in the General thread vs
 # the pinned passport card inside the girl's personal topic.

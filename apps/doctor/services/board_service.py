@@ -19,7 +19,12 @@ from uuid import uuid4
 
 import structlog
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNetworkError,
+    TelegramServerError,
+)
 from aiogram.types import FSInputFile, InlineKeyboardMarkup, InputMediaDocument
 from structlog.contextvars import bound_contextvars
 
@@ -65,6 +70,18 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 _ALBUM_MAX = 10  # sendMediaGroup hard limit
+
+# The «degrade, never fail» set for a surface repaint after a COMMITTED verdict
+# (error-handling.md §5 — transient-complete): BadRequest/Forbidden alone is the
+# proven-too-narrow set, and a transient network/server blip must never undo a
+# verdict the doctor already gave. TelegramRetryAfter is absorbed by GroupSender's
+# own queue, so it is deliberately not listed.
+_DEGRADE_ERRORS = (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNetworkError,
+    TelegramServerError,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -312,7 +329,7 @@ class DoctorBoardService:
         )
         try:
             await self._sender.pin_chat_message(cfg.tg_group_id, posted.message_id)
-        except (TelegramBadRequest, TelegramForbiddenError) as exc:
+        except _DEGRADE_ERRORS as exc:
             logger.error(
                 "doctor_verdict_pin_failed", case_id=case_id, error=str(exc)
             )
@@ -390,9 +407,11 @@ class DoctorBoardService:
 
         try:
             await self._sender.pin_chat_message(cfg.tg_group_id, verdict_mid)
-        except (TelegramBadRequest, TelegramForbiddenError) as exc:
+        except _DEGRADE_ERRORS as exc:
             # Degrade: the verdict IS recorded and posted; a missing pin is a
-            # cosmetic loss, and the rebuild pins it again.
+            # cosmetic loss, and the rebuild pins it again. The catch is
+            # transient-complete (error-handling.md §5) — a network blip must not
+            # kill a verdict the doctor already gave.
             logger.error(
                 "doctor_verdict_pin_failed",
                 case_id=case_id,
@@ -504,7 +523,7 @@ class DoctorBoardService:
                     glyphs=glyphs,
                 ),
             )
-        except (TelegramBadRequest, TelegramForbiddenError) as exc:
+        except _DEGRADE_ERRORS as exc:
             logger.warning(
                 "doctor_topic_retitle_failed", case_id=case_id, error=str(exc)
             )
