@@ -71,8 +71,9 @@ scripts print one-line verdicts to stdout; `tests/tooling/dry/` locks behaviour.
    design-time search: 4 sources (live symbol walk · registry rows · raw code
    lines · feature specs/FEATURES.md), glossary-expanded queries (RU→EN via
    the `dry` skill's naming table, `probe/glossary.py`), liveness ranking
-   (registry consumers + git recency), duplicate-family radar section, honest
-   truncation line, exit 0 always. KPI counters (`probe/kpi.py` +
+   (registry consumers + git recency), catalog-card pointers for carded hits
+   (`== catalog cards ==` → the `cards-*.md` shard to read), duplicate-family
+   radar section, honest truncation line, exit 0 always. KPI counters (`probe/kpi.py` +
    `probe/kpi.json`) count runs/hits/misses — `print` never writes.
 10. **Family clusters** (`probe/clusters.py`) — composes the jscpd gate's
     union-find into design-time families («family of K + your design adds the

@@ -37,6 +37,19 @@ def _tree(tmp_path: Path) -> Path:
     return tmp_path
 
 
+def test_report_points_at_card_shard_for_carded_hit(
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A shown hit whose module has a catalog card prints its shard pointer."""
+    monkeypatch.setattr(
+        "tooling.dry.probe.reuse_probe.kpi.bump_runs", lambda _path: None
+    )
+    main(["group sender flood", "--no-radar"])
+    out = capsys.readouterr().out
+    assert "== catalog cards ==" in out
+    assert "`libs.telegram.group_sender` → .claude/skills/dry/cards-libs.md" in out
+
+
 def test_symbols_source_finds_by_name(tmp_path: Path) -> None:
     cands = symbols_source.find(frozenset({"mime"}), _tree(tmp_path))
     match = [c for c in cands if c.key == "mime_for_kind"]

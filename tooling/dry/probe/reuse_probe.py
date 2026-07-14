@@ -2,8 +2,9 @@
 
 Pipeline: split the concept query → glossary-expand (RU→EN) → each source's
 ``find`` → merge/dedupe → liveness-rank → print two halves (similar
-symbols / similar FEATURES) with an honest truncation line → duplicate-family
-radar (unless ``--no-radar``) → bump the KPI runs counter. Exit 0 ALWAYS —
+symbols / similar FEATURES) with an honest truncation line → catalog-card
+pointers for carded hits → duplicate-family radar (unless ``--no-radar``) →
+bump the KPI runs counter. Exit 0 ALWAYS —
 'nothing found' printed is a valid report (the hook gates the SECTION being
 present in the design doc, not the probe's verdict).
 
@@ -29,6 +30,7 @@ from tooling.dry.probe.sources import features as features_source
 from tooling.dry.probe.sources import live_code as live_code_source
 from tooling.dry.probe.sources import registry as registry_source
 from tooling.dry.probe.sources import symbols as symbols_source
+from tooling.dry.registry.cards import parse_cards
 
 _SOURCES: Mapping[ProbeSource, SourceModule] = {
     ProbeSource.SYMBOLS: symbols_source,
@@ -91,6 +93,27 @@ def _print_half(title: str, shown: Sequence[Candidate], raw_total: int) -> None:
         print(_line_for(candidate))
     if raw_total > len(shown):
         print(f"  showing {len(shown)} of {raw_total} raw matches")
+
+
+def _print_cards(
+    shown: Sequence[Candidate], skill_dir: Path, repo_root: Path
+) -> None:
+    """Point at the card shard of every shown hit whose module has a card."""
+    matched: dict[str, str] = {}
+    for card in parse_cards(skill_dir):
+        for candidate in shown:
+            module = candidate.module or ""
+            if module == card.key or module.startswith(card.key + "."):
+                matched.setdefault(card.key, card.file)
+    if not matched:
+        return
+    try:
+        shard_dir = skill_dir.relative_to(repo_root)
+    except ValueError:
+        shard_dir = skill_dir
+    print("== catalog cards ==")
+    for key, filename in sorted(matched.items()):
+        print(f"  card `{key}` → {shard_dir / filename}")
 
 
 def _print_radar(repo_root: Path, areas: Sequence[str]) -> None:
@@ -159,12 +182,12 @@ def main(argv: list[str] | None = None) -> int:
     use_recency = run_git(repo_root, "rev-parse", "HEAD") is not None
     if not use_recency:
         print("liveness: git recency unavailable — ranking by consumers only")
-    _print_half(
-        "similar symbols",
-        rank(symbol_half, consumers, repo_root, args.top, use_recency=use_recency),
-        len(symbol_half),
+    shown_symbols = rank(
+        symbol_half, consumers, repo_root, args.top, use_recency=use_recency
     )
+    _print_half("similar symbols", shown_symbols, len(symbol_half))
     _print_half("similar FEATURES", features_half[: args.top], len(features_half))
+    _print_cards(shown_symbols, args.glossary.parent, repo_root)
     if not candidates:
         print("nothing found")
     if not args.no_radar:
