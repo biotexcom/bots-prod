@@ -1,0 +1,127 @@
+"""ф5 §4.3: the DOCTOR_OPERATOR surface — its own pool, its own manager key,
+and a registry row whose shape is EQUALITY-pinned (the §4.23-E2 lock family:
+a common fragment silently dropped from the tuple is a dead letter)."""
+
+from __future__ import annotations
+
+from unittest.mock import AsyncMock
+
+import asyncpg
+import pytest
+from aiogram import Bot
+from dishka import Provider, Scope, make_async_container, provide
+from fakeredis.aioredis import FakeRedis
+from redis.asyncio import Redis
+
+from apps.doctor.providers import get_all_providers as get_doctor_providers
+from apps.doctor.providers.operator import DoctorOperatorProcessManager
+from apps.lab.providers import get_all_providers as get_lab_providers
+from apps.potential.providers.doctor_dispatch import DoctorDispatchProvider
+from apps.potential.providers.lab_sink import LabSinkProvider
+from libs.core.config import Settings
+from libs.files.capture import FileCaptureService
+from libs.llm.engine.claude_pool import DoctorOperatorPool, LabOperatorPool
+from libs.llm.engine.claude_process_manager import DENY_ALL_FS, MODEL_SONNET
+from libs.llm.engine.normalizer_surface import SURFACES, surface_config
+from libs.models.enums import Surface
+from libs.providers.claude_pools import ClaudePoolProvider
+from libs.providers.dialog_capture import DialogCaptureProvider
+from libs.storage.blob import BlobStore
+
+pytestmark = [pytest.mark.asyncio(loop_scope="session")]
+
+
+class _TestInfra(Provider):
+    def __init__(self, settings: Settings) -> None:
+        super().__init__()
+        self._settings = settings
+
+    @provide(scope=Scope.APP)
+    def settings(self) -> Settings:
+        return self._settings
+
+    @provide(scope=Scope.APP)
+    def bot(self) -> Bot:
+        return AsyncMock(spec=Bot)
+
+    @provide(scope=Scope.APP)
+    def redis(self) -> Redis:
+        return FakeRedis(decode_responses=True)
+
+    @provide(scope=Scope.APP)
+    def pool(self) -> asyncpg.Pool:
+        p = AsyncMock(spec=asyncpg.Pool)
+        p.fetch.return_value = []  # empty registry snapshot at boot
+        return p
+
+    @provide(scope=Scope.APP)
+    def blob(self) -> BlobStore:
+        return AsyncMock(spec=BlobStore)
+
+    @provide(scope=Scope.APP)
+    def capture(self) -> FileCaptureService:
+        return AsyncMock(spec=FileCaptureService)
+
+
+async def test_container_resolves_the_doctor_operator_manager(
+    settings: Settings,
+) -> None:
+    container = make_async_container(
+        _TestInfra(settings),
+        ClaudePoolProvider(),
+        DialogCaptureProvider(),
+        LabSinkProvider(),
+        DoctorDispatchProvider(),
+        *get_lab_providers(),  # TopicService et al. — the ф4 graph precedent
+        *get_doctor_providers(),
+    )
+    try:
+        manager = await container.get(DoctorOperatorProcessManager)
+        assert isinstance(manager, DoctorOperatorProcessManager)
+        assert Surface.DOCTOR_OPERATOR in SURFACES
+    finally:
+        await container.close()
+
+
+async def test_surface_row_is_equality_pinned(settings: Settings) -> None:
+    container = make_async_container(
+        _TestInfra(settings),
+        ClaudePoolProvider(),
+        DialogCaptureProvider(),
+        LabSinkProvider(),
+        DoctorDispatchProvider(),
+        *get_lab_providers(),  # TopicService et al. — the ф4 graph precedent
+        *get_doctor_providers(),
+    )
+    try:
+        await container.get(DoctorOperatorProcessManager)
+        cfg = surface_config(Surface.DOCTOR_OPERATOR)
+        ai = settings.ai_root
+        # EQUALITY, not membership: a fragment dropped from the tuple must red.
+        # NO uzbek-latin.md — the doctor group is RU; the one Uzbek output
+        # (plan[].text_uz) is code-guarded inside record_response instead.
+        assert cfg.common == (
+            str(ai / "common/rules/messaging.md"),
+            str(ai / "common/rules/conductor.md"),
+            str(ai / "common/rules/dialog-output.md"),
+            str(ai / "common/rules/refusal-tone.md"),
+        )
+        assert cfg.output_language == "ru"
+        assert cfg.model == MODEL_SONNET
+        assert cfg.memory_namespace is None  # memory-less — STATE rebuilt per turn
+        assert cfg.disallowed_tools == DENY_ALL_FS
+        assert cfg.tools == ""
+    finally:
+        await container.close()
+
+
+async def test_doctor_pool_is_a_distinct_semaphore() -> None:
+    container = make_async_container(ClaudePoolProvider())
+    try:
+        doctor = await container.get(DoctorOperatorPool)
+        lab_operator = await container.get(LabOperatorPool)
+        # A doctor turn must never starve behind the lab's operator slots.
+        assert doctor.slot() is not lab_operator.slot()
+        assert doctor.name == "doctor_operator"
+    finally:
+        await container.close()

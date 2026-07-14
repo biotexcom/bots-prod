@@ -99,6 +99,9 @@ class Settings(BaseSettings):
     # Lab-operator surface — brain dir.
     lab_operator_project_path: str = str(REPO_ROOT / "ai/surfaces/lab-operator")
 
+    # Doctor-operator surface (ф5) — brain dir.
+    doctor_operator_project_path: str = str(REPO_ROOT / "ai/surfaces/doctor-operator")
+
     # Gemini vision (Vertex — service-account ADC). Empty creds/project by
     # default; the client builder fail-fasts if a real run leaves them unset
     # (see libs/llm/gemini/client.py). Do NOT reuse GEMINI_API_KEY (the

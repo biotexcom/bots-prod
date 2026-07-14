@@ -58,6 +58,7 @@ _SURFACE_PROVIDERS: dict[str, int] = {
     "apps/lab/providers/intake.py": 1,  # lab-operator
     "apps/lab/providers/dialog.py": 1,  # lab dialog
     "libs/providers/vision.py": 1,  # the Claude vision eye
+    "apps/doctor/providers/operator.py": 1,  # ф5 doctor-operator
 }
 
 

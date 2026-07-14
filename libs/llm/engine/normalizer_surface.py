@@ -117,6 +117,29 @@ def build_lab_operator_config(
     )
 
 
+def build_doctor_operator_config(
+    *,
+    brain_dir: str,
+    operator_pool: ClaudePool,
+    common_paths: tuple[str, ...] = (),
+) -> SurfaceConfig:
+    """The doctor-operator surface (ф5 §4.3): RU output (the doctor group is
+    Russian; Ukrainian input is understood and answered in RU), no SDK built-ins
+    (its hand is the MCP record_response), memory-less — STATE/HISTORY are
+    rebuilt from the DB per dialog and the live interrogation rides the process
+    itself. Sonnet 5, own pool."""
+    return SurfaceConfig(
+        surface=Surface.DOCTOR_OPERATOR,
+        brain_dir=brain_dir,
+        output_language="ru",
+        tools="",
+        pool=operator_pool,
+        model=MODEL_SONNET,
+        common=common_paths,
+        disallowed_tools=DENY_ALL_FS,
+    )
+
+
 def build_normalizer_config(
     *,
     surface: Surface,

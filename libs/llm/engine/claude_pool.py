@@ -49,3 +49,8 @@ class LabOperatorPool(ClaudePool):
     """The lab-operator pool (Sonnet 5). MUST be a different semaphore than LabPool:
     the operator calls read_file inside its agentic loop; one shared semaphore
     would deadlock when both operator slots are held."""
+
+
+class DoctorOperatorPool(ClaudePool):
+    """The doctor-operator pool (ф5). Own semaphore so a doctor's interrogation
+    turn never queues behind the lab's bulk reads or the manager normalizer."""
