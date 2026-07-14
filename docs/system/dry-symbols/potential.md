@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: f5476325 · symbols 947 · documented 158 · undocumented 789 -->
+<!-- generated: 14f7809b · symbols 947 · documented 158 · undocumented 789 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -332,7 +332,7 @@
 `drain_pending_archive_confirm_renders() -> None` · `apps/potential/features/potential_pipeline/render/archive_confirm.py:129`
 `drain_pending_callback_confirm_renders() -> None` · `apps/potential/features/potential_pipeline/render/callback_confirm.py:168`
 `drain_pending_card_renders() -> None` · `apps/potential/features/potential_pipeline/render/main_card.py:503`
-`drain_pending_dispatch_tasks() -> None` — Await the supervised f&f dispatch tasks (E2E teardown — testing.md §21). · `apps/potential/services/doctor_dispatch.py:84`
+`drain_pending_dispatch_tasks() -> None` — Await the supervised f&f dispatch tasks (E2E teardown — testing.md §21). · `apps/potential/services/doctor_dispatch.py:87`
 `drain_pending_filter_renders() -> None` · `apps/potential/features/potential_pipeline/render/filter_view.py:239`
 `drain_pending_list_renders() -> None` · `apps/potential/features/potential_pipeline/render/list_view.py:260`
 `drain_pending_search_renders() -> None` · `apps/potential/features/potential_pipeline/render/search_view.py:169`
@@ -393,7 +393,7 @@
 `fire_and_forget_sub_track_a_menu_render(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_track_a_menu.py:131`
 `fire_and_forget_sub_track_b_menu_render(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_track_b_menu.py:168`
 `fire_and_forget_sub_treatment_render(bot, telegram_id, card, msg_id) -> None` · `apps/potential/features/potential_pipeline/render/sub_treatment.py:134`
-`fire_dispatch(service, contact_id, send_id) -> None` — Supervised fire-and-forget dispatch — strong-ref set + done-callback that · `apps/potential/services/doctor_dispatch.py:70`
+`fire_dispatch(service, contact_id, send_id) -> None` — Supervised fire-and-forget dispatch — strong-ref set + done-callback that · `apps/potential/services/doctor_dispatch.py:73`
 
 ## flight
 `flight_entry_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:286`
@@ -840,7 +840,7 @@
 `delete_cli_messages(bot, chat_id, cli_msg_ids) -> None` · `apps/potential/flows/text_input_cli.py:639`
 `delivered(message_id) -> str` · `apps/potential/mcp_producer_messages.py:155`
 `deviation_line(d) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:628`
-`dispatch_one(contact_id, send_id) -> bool` — True = SENT_TO_DOCTOR now exists (dispatched or already there). · `apps/potential/services/doctor_dispatch.py:100`
+`dispatch_one(contact_id, send_id) -> bool` — True = SENT_TO_DOCTOR now exists (dispatched or already there). · `apps/potential/services/doctor_dispatch.py:103`
 `disposition(events) -> str | None` · `apps/potential/services/report/event_query.py:97`
 `entered_col() -> str` · `apps/potential/services/report/templates/summary.py:93`
 `entry_token(disposition) -> str` · `apps/potential/services/report/templates/detail.py:46`
@@ -878,7 +878,7 @@
 `resolve_date(payload) -> date | None` · `apps/potential/services/report/event_query.py:113`
 `row(index, name, view, state_lines, is_new, program_icon) -> str` · `apps/potential/features/potential_pipeline/templates/list.py:108`
 `rows_to_cells(rows) -> list[list[object]]` · `apps/potential/services/report/detailed_rows.py:787`
-`run_sweep_once() -> int` — Re-dispatch every pending collected girl (ANALYSES_COLLECTED without a · `apps/potential/services/doctor_dispatch.py:178`
+`run_sweep_once() -> int` — Re-dispatch every pending collected girl (ANALYSES_COLLECTED without a · `apps/potential/services/doctor_dispatch.py:181`
 `safe_fetch_card(fetcher, contact_id, telegram_id) -> PotentialCardData | None` — Returns None if the contact was deleted between clicks (graceful no-op). · `apps/potential/services/safe_fetch.py:16`
 `scheduled(events, kind) -> bool` · `apps/potential/services/report/event_query.py:73`
 `search(passport_no, dob, phones, exclude_contact_id) -> list[IdentityCandidate]` · `apps/potential/services/identity_search.py:149`
@@ -1077,7 +1077,7 @@
 `CandidateEventsRepository` · `apps/potential/repositories/candidate_events_repo.py:74`
 `ContactPotentialRepository` · `apps/potential/repositories/contact_potential_repo.py:14`
 `DifService` · `apps/potential/services/dif_service.py:23`
-`DoctorDispatchService` — Reads the girl, routes her to her doctor, writes the SENT_TO_DOCTOR mark. · `apps/potential/services/doctor_dispatch.py:90`
+`DoctorDispatchService` — Reads the girl, routes her to her doctor, writes the SENT_TO_DOCTOR mark. · `apps/potential/services/doctor_dispatch.py:93`
 `EventCandidateLabSink` · `apps/potential/adapters/lab_sink.py:29`
 `EventChain` — previous_event_id bookkeeping for one ACTION_SCHEDULED chain. · `apps/potential/services/track_state/analysis.py:14`
 `FilterCountsService` · `apps/potential/services/filter_counts_service.py:44`

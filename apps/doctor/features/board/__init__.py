@@ -56,8 +56,9 @@ async def _bootstrap_boards(
     container: AsyncContainer, registry: DoctorRegistry
 ) -> None:
     """Once per doctor group at startup: rename General → «Заключения» and re-post
-    the pinned board header. Idempotent; a misconfigured group is logged + skipped,
-    never breaking startup."""
+    the pinned board header. The rename is idempotent; the header is re-posted +
+    re-pinned each startup (a benign duplicate, matching the lab board precedent —
+    not deduped). A misconfigured group is logged + skipped, never breaking startup."""
     from apps.doctor.features.board.render import force_ru
     from apps.doctor.features.board.templates import DoctorBoardTemplates
     from libs.telegram.group_sender import GroupSender

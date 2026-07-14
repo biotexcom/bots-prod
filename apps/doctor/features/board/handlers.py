@@ -44,6 +44,11 @@ def create_board_router() -> Router:
         try:
             await board.ensure_topic(data.cid, operator_id=callback.from_user.id)
         except TelegramRetryAfter as exc:
+            logger.warning(
+                "doctor_topic_open_flood_wait",
+                case_id=data.cid,
+                retry_after=exc.retry_after,
+            )
             callback_answer.text = TopicGroupTemplates.flood_wait(exc.retry_after)
             return
         await board.refresh_board_keyboard(data.cid)  # 🔵 → 🟢

@@ -17,8 +17,9 @@ type DoctorLinkDuty = Literal["surrogate_verdict", "donor_verdict"]
 
 class DoctorNotConfiguredError(LookupError):
     """No active PRIMARY doctor_duties row for the routed duty — the trigger
-    logs, the sweep keeps retrying; after the owner seeds the registry the
-    pending girls dispatch themselves (§4.1-5)."""
+    logs, the sweep keeps retrying; after the owner seeds the registry AND
+    restarts the bot (the registry is an APP-scope boot snapshot — see
+    `DoctorRegistryProvider`) the pending girls dispatch themselves (§4.1-5)."""
 
 
 @dataclass(frozen=True, slots=True)

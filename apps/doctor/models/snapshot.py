@@ -3,8 +3,10 @@
 One `DoctorCaseSnapshot` per (girl, doctor) case. It records the delivery rounds
 already posted into the doctor's personal topic: each `CaseRound` pins the
 `send_id` that triggered it and the append-only `file_no` ordinals of every file
-posted, so a topic rebuilt after a sweep re-posts byte-identically. Frozen
-Pydantic; immutable updates via `model_copy` at the repo boundary.
+posted, so a topic rebuilt after a sweep re-posts every stored file with its
+caption, in order — as individual messages (content-identical; the original
+`sendMediaGroup` album grouping is not reconstructed). Frozen Pydantic;
+immutable updates via `model_copy` at the repo boundary.
 """
 
 from __future__ import annotations

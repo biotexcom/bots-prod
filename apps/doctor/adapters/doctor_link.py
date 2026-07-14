@@ -1,13 +1,18 @@
 """BoardDoctorDispatcher — the apps.doctor side of the libs.doctor_link port.
 
 Routes a collected girl to the right duty holder, opens her case surface, delivers
-her files, and records the round. Idempotent by `send_id`: a retried dispatch that
-already recorded its round returns the stored result without re-posting (§4.5).
+her files, and records the round. Dedups a SEQUENTIAL retry by `send_id`: a
+dispatch whose round already landed returns the stored result without re-posting
+(§4.5). NOTE this `round_for_send` check is a plain read, NOT under the
+`record_round` FOR UPDATE lock, and it precedes the Telegram posts — so it does
+NOT guard two CONCURRENT dispatches of the same send_id (that window is the
+accepted at-least-once trade-off; upstream `_already_sent` + the sweep's in-flight
+heuristic narrow it, they do not close it).
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, assert_never
 
 import structlog
 
@@ -29,11 +34,17 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger(__name__)
 
-_DUTY_FOR_PROGRAM: dict[str, DoctorLinkDuty] = {
-    "surrogate": "surrogate_verdict",
-    "surrogate_donor": "surrogate_verdict",  # doctor 1 is always first (§4.1-1)
-    "donor": "donor_verdict",
-}
+
+def _duty_for_program(program: LabLinkProgram) -> DoctorLinkDuty:
+    """Program → doctor duty. `match` + `assert_never` so a new `LabLinkProgram`
+    member fails mypy here instead of a runtime KeyError (§4.1-1)."""
+    match program:
+        case "surrogate" | "surrogate_donor":
+            return "surrogate_verdict"  # doctor 1 is always first
+        case "donor":
+            return "donor_verdict"
+        case _:  # pragma: no cover
+            assert_never(program)
 
 
 class BoardDoctorDispatcher:
@@ -67,7 +78,7 @@ class BoardDoctorDispatcher:
     ) -> DispatchResult:
         """Route + deliver one girl to her doctor. Raises DoctorNotConfiguredError
         when the registry has no active primary for the routed duty."""
-        duty = _DUTY_FOR_PROGRAM[program]
+        duty = _duty_for_program(program)
         holder = self._registry.primary_for(DoctorDutyKind(duty))
         if holder is None:
             msg = f"no active primary for {duty}"
@@ -94,7 +105,9 @@ class BoardDoctorDispatcher:
                 slots=slots,
             )
 
-        round_no = len(snapshot.rounds) + 1  # computed, never stored (§4.12-1)
+        # Derived by counting existing rounds, then persisted as the round
+        # record's `no` (snapshot) + the sent_to_doctor payload's round_no.
+        round_no = len(snapshot.rounds) + 1
         board_mid, thread_id, topic_mid = await self._board.open_case_surface(
             case=case,
             cfg=cfg,

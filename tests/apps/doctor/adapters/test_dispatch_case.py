@@ -145,6 +145,41 @@ async def test_empty_registry_raises_not_configured(
     board.open_case_surface.assert_not_called()
 
 
+async def test_duty_group_missing_raises_not_configured(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    # Registry drift: a primary duty points at a group that is not in `groups`
+    # (deactivated/removed while the duty row survives). `primary_for` finds the
+    # holder but `config_for` returns None — the second seatbelt must raise the
+    # clean DoctorNotConfiguredError, not crash later in open_case_surface.
+    contact_id, doctor_id = await _seed(db_pool)
+    drifted = DoctorRegistry(
+        groups=(),  # the duty's group is gone
+        duties=(
+            DutyRow(
+                duty_id=1,
+                doctor_id=doctor_id,
+                doctor_telegram_id=555,
+                doctor_full_name="Dr",
+                duty=DoctorDutyKind.SURROGATE_VERDICT,
+                group_db_id=1,
+                tg_group_id=-999,
+                is_primary=True,
+            ),
+        ),
+    )
+    disp, board = _dispatcher(db_pool, drifted)
+    with pytest.raises(DoctorNotConfiguredError, match="no active group"):
+        await disp.dispatch_case(
+            contact_id=contact_id,
+            program="surrogate",
+            send_id=10,
+            girl_name="Girl",
+            manager=None,
+        )
+    board.open_case_surface.assert_not_called()
+
+
 async def test_repeat_send_id_returns_without_reposting(
     db_pool: asyncpg.Pool, cleanup_doctor: None
 ) -> None:

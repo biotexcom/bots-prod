@@ -6,6 +6,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock
 
 import pytest
+from google.api_core.exceptions import GoogleAPIError
 
 from apps.doctor.config import DoctorGroupConfig
 from apps.doctor.models.enums import DoctorGroupLabel
@@ -99,6 +100,32 @@ async def test_in_cap_video_downloads_and_rides_in_album() -> None:
     video_item = next(i for i in items if i.file_id == "vid")
     assert video_item.upload_path is not None  # rides in album as an upload
     assert video_item.kind == "document"  # re-uploaded into a documents album
+
+
+async def test_video_download_failure_falls_back() -> None:
+    # D6: a GCS download failure must degrade to the file_id fallback, not abort
+    # the whole delivery (the video-catch must cover google errors, not just OSError).
+    board = _board()
+    blob = _FakeBlob()
+    blob.download = AsyncMock(  # type: ignore[method-assign]
+        side_effect=GoogleAPIError("gcs 503")
+    )
+    svc = DoctorDeliveryService(board=board, blob=blob)
+    msg = DeliveryMessage(
+        items=(_video(10, "gs://v"), _doc("b1")),
+        caption="УЗИ",
+        carries_video=True,
+    )
+    posted = await svc.deliver(cfg=_CFG, case_id=1, thread_id=5, messages=(msg,))
+
+    # delivery still completes (blood doc + the video posted alone as fallback)
+    assert "b1" in [p.file_id for p in posted]
+    video_call = next(
+        c
+        for c in board.post_to_topic.await_args_list
+        if c.kwargs["items"][0].kind == "video"
+    )
+    assert len(video_call.kwargs["items"]) == 1  # video posted alone, not uploaded
 
 
 async def test_video_without_gs_uri_falls_back() -> None:

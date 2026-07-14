@@ -3,7 +3,10 @@
 When a girl's lab work reads «собрано» the sink fires this (supervised f&f, D2 —
 the lab tool never waits on doctor Telegram I/O). It reads the girl + her
 effective program, dispatches through the `DoctorDispatcher` port, and writes the
-`SENT_TO_DOCTOR` commit mark (idempotent: SELECT-then-skip on `send_id`). A
+`SENT_TO_DOCTOR` commit mark. The `_already_sent` SELECT-then-skip suppresses
+duplicates under NORMAL sequencing (a completed dispatch is never redone); it is
+NOT atomic, so genuine retry-safety against concurrency is the accepted
+at-least-once trade-off (§4.5), narrowed by the sweep's `_IN_FLIGHT_WINDOW`. A
 registry mis-seed / missing program returns False without writing — the sweep
 (T15) retries + escalates so no girl is ever lost.
 """

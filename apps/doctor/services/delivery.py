@@ -16,6 +16,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
 import structlog
+from google.api_core.exceptions import GoogleAPIError
+from google.auth.exceptions import GoogleAuthError
 
 from apps.doctor.features.board.templates import DoctorBoardTemplates
 from libs.lab_link import CollectedSet, CollectedSlot
@@ -298,7 +300,12 @@ class DoctorDeliveryService:
         dest = tmp_dir / item.file_id
         try:
             await self._blob.download(item.gs_uri, dest)
-        except OSError:
+        except (OSError, GoogleAPIError, GoogleAuthError):
+            # A GCS download failure (local FS error OR the two DISJOINT google
+            # families — GoogleAuthError like RefreshError is NOT a GoogleAPIError)
+            # must NOT abort the whole delivery: D6 promises the dispatch never
+            # blocks on the video, so degrade to the file_id fallback (the vision
+            # reader's `libs/vision/claude_reader.py` download-catch precedent).
             logger.warning(
                 "doctor_delivery_video_fallback",
                 file_id=item.file_id,

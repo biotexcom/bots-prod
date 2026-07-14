@@ -1,10 +1,14 @@
 """DoctorBoardService — board card, eager personal topic, the ONE post seam.
 
-Grill-5: EVERY doctor-topic message goes through `post_to_topic` (or the card
-helpers in card_ops). Grill-3: file ordinals (`file_no`) are assigned in exactly
-ONE place — `record_round` — append-only, frozen at capture. Every render
-entrypoint calls `force_ru()` (the dispatch runs in the lab operator's uz
-context). Sequential awaits — no fire-and-forget (C7).
+Grill-5: every NEW delivery message goes through `post_to_topic` (or the card
+helpers in card_ops) — the one album/caption seam. The topic-REBUILD path
+(`_resend_file`, run from `ensure_topic` after a sweep deleted the thread) is the
+one deliberate exception: it re-sends each stored file individually (content-,
+not byte-identical — the original album grouping is not reconstructed). Grill-3:
+file ordinals (`file_no`) are assigned in exactly ONE place — `record_round` —
+append-only, frozen at capture. Every render entrypoint calls `force_ru()` (the
+dispatch runs in the lab operator's uz context). Sequential awaits — no
+fire-and-forget (C7).
 """
 
 from __future__ import annotations
@@ -452,6 +456,7 @@ class DoctorBoardService:
         is (re)created or swept. `force_no_topic` forces the 🔵 recreate state."""
         case = await self._case_repo.get(case_id)
         if case is None:
+            logger.warning("doctor_board_case_missing", case_id=case_id)
             return
         snapshot = await self._case_repo.read_snapshot(case_id)
         latest = snapshot.rounds[-1] if snapshot.rounds else None
