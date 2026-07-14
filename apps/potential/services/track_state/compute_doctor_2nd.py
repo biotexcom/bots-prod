@@ -64,6 +64,44 @@ def _apply_donor_result(
     return state
 
 
+def _apply_dispatch(ev: CandidateEvent, p: dict[str, Any]) -> Doctor2ndState:
+    """ф4: the conveyor dispatch — the blue «ждём заключение» wait opens."""
+    logger.debug("doctor_2nd_dispatched", event_id=ev.id, contact_id=ev.contact_id)
+    return Doctor2ndState(
+        kind=TrackBStageKind.ACTIVE,
+        sent_on=ev.created_at.astimezone(TASHKENT).date(),
+        awaiting_conclusion=True,
+        send_id=send_id_int(p),
+    )
+
+
+def _apply_doctor_verdict(
+    ev: CandidateEvent, p: dict[str, Any]
+) -> Doctor2ndState | None:
+    """ф5: the conveyor verdict closes the blue wait — latest-wins (§4.16-B5).
+    None = an unknown kind, ignored loudly (the wait stays)."""
+    kind_val = str(p.get("kind", ""))
+    if kind_val not in ("approved", "cure_first", "rejected"):
+        logger.warning(
+            "doctor_2nd_unknown_verdict_ignored",
+            event_id=ev.id,
+            contact_id=ev.contact_id,
+            verdict=kind_val,
+        )
+        return None
+    logger.debug("doctor_2nd_verdict", event_id=ev.id, contact_id=ev.contact_id)
+    return Doctor2ndState(
+        kind=(
+            TrackBStageKind.CLOSED_NEGATIVE
+            if kind_val == "rejected"
+            else TrackBStageKind.CLOSED_SUCCESS
+        ),
+        closed_at=ev.created_at.astimezone(TASHKENT).date(),
+        verdict=kind_val,
+        closed_event_id=ev.id,
+    )
+
+
 def compute_doctor_2nd(  # noqa: C901
     events: Iterable[CandidateEvent],
     *,
@@ -132,47 +170,14 @@ def compute_doctor_2nd(  # noqa: C901
                     contact_id=ev.contact_id,
                 )
 
-        elif et == EventType.SENT_TO_DOCTOR:
-            # ф4: the conveyor dispatch to doctor 2 (донорская часть).
-            if p.get("duty") != "donor_verdict":
-                continue
+        elif et == EventType.SENT_TO_DOCTOR and p.get("duty") == "donor_verdict":
             chain.reset()
-            state = Doctor2ndState(
-                kind=TrackBStageKind.ACTIVE,
-                sent_on=ev.created_at.astimezone(TASHKENT).date(),
-                awaiting_conclusion=True,
-                send_id=send_id_int(p),
-            )
-            logger.debug(
-                "doctor_2nd_dispatched", event_id=ev.id, contact_id=ev.contact_id
-            )
+            state = _apply_dispatch(ev, p)
 
-        elif et == EventType.DOCTOR_VERDICT:
-            # ф5: the conveyor verdict closes the blue wait; latest-wins (§4.16-B5).
-            if p.get("duty") != "donor_verdict":
-                continue
-            chain.reset()
-            kind_val = str(p.get("kind", ""))
-            if kind_val not in ("approved", "cure_first", "rejected"):
-                logger.warning(
-                    "doctor_2nd_unknown_verdict_ignored",
-                    event_id=ev.id,
-                    contact_id=ev.contact_id,
-                    verdict=kind_val,
-                )
-                continue
-            state = Doctor2ndState(
-                kind=(
-                    TrackBStageKind.CLOSED_NEGATIVE
-                    if kind_val == "rejected"
-                    else TrackBStageKind.CLOSED_SUCCESS
-                ),
-                closed_at=ev.created_at.astimezone(TASHKENT).date(),
-                verdict=kind_val,
-                closed_event_id=ev.id,
-            )
-            logger.debug(
-                "doctor_2nd_verdict", event_id=ev.id, contact_id=ev.contact_id
-            )
+        elif et == EventType.DOCTOR_VERDICT and p.get("duty") == "donor_verdict":
+            closed = _apply_doctor_verdict(ev, p)
+            if closed is not None:
+                chain.reset()
+                state = closed
 
     return state

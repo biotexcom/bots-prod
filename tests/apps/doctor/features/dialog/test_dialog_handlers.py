@@ -30,6 +30,7 @@ from apps.doctor.models.snapshot import (
 from apps.doctor.providers.operator import DoctorOperatorProcessManager
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
+from apps.doctor.services.dialog_service import DoctorDialogService
 from libs.doctor_link import CaseBrainFacts, CaseHistoryReader
 from libs.lab_link import CollectedSet, CollectedSetReader
 from libs.repositories.protocols import ManagerAuthChecker
@@ -97,33 +98,22 @@ def _snapshot() -> DoctorCaseSnapshot:
 
 
 class _Deps(Provider):
+    """The handler's two deps: the REAL composer over mocked repos + the manager."""
+
     def __init__(self, **mocks: Any) -> None:
         super().__init__()
         self._m = mocks
 
     @provide(scope=Scope.APP)
-    def registry(self) -> DoctorRegistry:
-        return _REGISTRY
-
-    @provide(scope=Scope.APP)
-    def case_repo(self) -> DoctorCaseRepository:
-        return self._m["case_repo"]
-
-    @provide(scope=Scope.APP)
-    def registry_repo(self) -> DoctorRegistryRepository:
-        return self._m["registry_repo"]
-
-    @provide(scope=Scope.APP)
-    def checker(self) -> ManagerAuthChecker:
-        return self._m["checker"]
-
-    @provide(scope=Scope.APP)
-    def history(self) -> CaseHistoryReader:
-        return self._m["history"]
-
-    @provide(scope=Scope.APP)
-    def collected(self) -> CollectedSetReader:
-        return self._m["collected"]
+    def dialog(self) -> DoctorDialogService:
+        return DoctorDialogService(
+            registry=_REGISTRY,
+            case_repo=self._m["case_repo"],
+            registry_repo=self._m["registry_repo"],
+            checker=self._m["checker"],
+            history=self._m["history"],
+            collected=self._m["collected"],
+        )
 
     @provide(scope=Scope.APP)
     def manager(self) -> DoctorOperatorProcessManager:

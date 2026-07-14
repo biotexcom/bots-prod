@@ -74,29 +74,38 @@ class VerdictPlanStep:
     duration: str | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class DoctorVerdictRecord:
+    """One pronounced verdict, as it crosses the seam into the girl's history.
+
+    `duty` is the fold discriminator (doctor-1 vs doctor-2); `evidence_file_nos`
+    are the numbers the doctor confirmed and `evidence_file_ids` the ids the CODE
+    resolved them to (the model never carries an id); `clinician_id` is the row id
+    in the table `clinician_kind` names.
+    """
+
+    contact_id: int
+    case_id: int
+    doctor_id: int
+    round_no: int
+    program: LabLinkProgram
+    duty: DoctorLinkDuty
+    kind: DoctorVerdictKind
+    motivation: str
+    reason_code: str
+    evidence_file_ids: list[str]
+    evidence_file_nos: list[int]
+    plan: list[VerdictPlanStep]
+    clinician_id: int
+    clinician_kind: ClinicianKind
+    created_by: int
+
+
 class CandidateDoctorSink(Protocol):
     """REVERSE port (mirror of CandidateLabSink): apps/doctor records the verdict
     into the girl's event history without importing apps/potential."""
 
-    async def doctor_verdict(
-        self,
-        *,
-        contact_id: int,
-        case_id: int,
-        doctor_id: int,
-        round_no: int,
-        program: LabLinkProgram,
-        duty: DoctorLinkDuty,
-        kind: DoctorVerdictKind,
-        motivation: str,
-        reason_code: str,
-        evidence_file_ids: list[str],
-        evidence_file_nos: list[int],
-        plan: list[VerdictPlanStep],
-        clinician_id: int,
-        clinician_kind: ClinicianKind,
-        created_by: int,
-    ) -> None: ...
+    async def doctor_verdict(self, record: DoctorVerdictRecord) -> None: ...
 
 
 @dataclass(frozen=True, slots=True)

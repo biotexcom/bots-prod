@@ -64,6 +64,70 @@ def _apply_analysis_result(
     return state
 
 
+def _apply_scheduled(ev: CandidateEvent, p: dict[str, Any]) -> Doctor1stState:
+    """The manual doctor-1st appointment (legacy path)."""
+    logger.debug("doctor_1st_scheduled", event_id=ev.id, contact_id=ev.contact_id)
+    return Doctor1stState(
+        kind=TrackBStageKind.ACTIVE,
+        scheduled_date=parse_iso_date(str(p["scheduled_date"])),
+        scheduled_event_id=ev.id,
+    )
+
+
+def _apply_extended(
+    ev: CandidateEvent, p: dict[str, Any], state: Doctor1stState
+) -> Doctor1stState:
+    """A reschedule on the chain — the head moves to the newest event so fresh
+    verdict flows chain to it."""
+    logger.debug("doctor_1st_rescheduled", event_id=ev.id, contact_id=ev.contact_id)
+    return Doctor1stState(
+        kind=TrackBStageKind.ACTIVE,
+        scheduled_date=parse_iso_date(str(p["new_scheduled_date"])),
+        scheduled_event_id=ev.id,
+        extension_count=state.extension_count + 1,
+        full_ru=str(p.get("full_ru", "")),
+        full_uz=str(p.get("full_uz", "")),
+    )
+
+
+def _apply_dispatch(ev: CandidateEvent, p: dict[str, Any]) -> Doctor1stState:
+    """ф4: the conveyor dispatch — the blue «ждём заключение» wait opens."""
+    logger.debug("doctor_1st_dispatched", event_id=ev.id, contact_id=ev.contact_id)
+    return Doctor1stState(
+        kind=TrackBStageKind.ACTIVE,
+        sent_on=ev.created_at.astimezone(TASHKENT).date(),
+        awaiting_conclusion=True,
+        send_id=send_id_int(p),
+    )
+
+
+def _apply_doctor_verdict(
+    ev: CandidateEvent, p: dict[str, Any]
+) -> Doctor1stState | None:
+    """ф5: the conveyor verdict closes the blue wait — latest-wins (§4.16-B5).
+    None = an unknown kind, ignored loudly (the wait stays)."""
+    kind_val = str(p.get("kind", ""))
+    if kind_val not in ("approved", "cure_first", "rejected"):
+        logger.warning(
+            "doctor_1st_unknown_verdict_ignored",
+            event_id=ev.id,
+            contact_id=ev.contact_id,
+            verdict=kind_val,
+        )
+        return None
+    logger.debug("doctor_1st_verdict", event_id=ev.id, contact_id=ev.contact_id)
+    return Doctor1stState(
+        kind=(
+            TrackBStageKind.CLOSED_NEGATIVE
+            if kind_val == "rejected"
+            else TrackBStageKind.CLOSED_SUCCESS
+        ),
+        closed_at=ev.created_at.astimezone(TASHKENT).date(),
+        verdict=kind_val,
+        closed_event_id=ev.id,
+    )
+
+
 def compute_doctor_1st(
     events: Iterable[CandidateEvent],
     *,
@@ -76,86 +140,29 @@ def compute_doctor_1st(
         et = ev.event_type
         p = ev.payload
 
-        if et == EventType.ACTION_SCHEDULED:
-            kind = p.get("kind")
-            if kind == "doctor_1st":
-                chain.start(ev.id)
-                state = Doctor1stState(
-                    kind=TrackBStageKind.ACTIVE,
-                    scheduled_date=parse_iso_date(str(p["scheduled_date"])),
-                    scheduled_event_id=ev.id,
-                )
-                logger.debug(
-                    "doctor_1st_scheduled",
-                    event_id=ev.id,
-                    contact_id=ev.contact_id,
-                )
+        if et == EventType.ACTION_SCHEDULED and p.get("kind") == "doctor_1st":
+            chain.start(ev.id)
+            state = _apply_scheduled(ev, p)
 
         elif et == EventType.ACTION_EXTENDED:
-            prev = p.get("previous_event_id")
-            if not chain.accepts(prev):
+            if not chain.accepts(p.get("previous_event_id")):
                 continue
             chain.extend(ev.id)
-            state = Doctor1stState(
-                kind=TrackBStageKind.ACTIVE,
-                scheduled_date=parse_iso_date(str(p["new_scheduled_date"])),
-                # Head moves so fresh verdict flows (which read
-                # card.doctor_1st.scheduled_event_id) chain to the newest event.
-                scheduled_event_id=ev.id,
-                extension_count=state.extension_count + 1,
-                full_ru=str(p.get("full_ru", "")),
-                full_uz=str(p.get("full_uz", "")),
-            )
-            logger.debug(
-                "doctor_1st_rescheduled", event_id=ev.id, contact_id=ev.contact_id
-            )
+            state = _apply_extended(ev, p, state)
 
         elif et == EventType.ANALYSIS_RESULT:
             if chain.accepts(p.get("previous_event_id")):
                 chain.reset()
                 state = _apply_analysis_result(ev, p, state)
 
-        elif et == EventType.SENT_TO_DOCTOR:
-            # ф4: the conveyor dispatch to doctor 1 (сурмама + сурмама+донор).
-            if p.get("duty") != "surrogate_verdict":
-                continue
+        elif et == EventType.SENT_TO_DOCTOR and p.get("duty") == "surrogate_verdict":
             chain.reset()
-            state = Doctor1stState(
-                kind=TrackBStageKind.ACTIVE,
-                sent_on=ev.created_at.astimezone(TASHKENT).date(),
-                awaiting_conclusion=True,
-                send_id=send_id_int(p),
-            )
-            logger.debug(
-                "doctor_1st_dispatched", event_id=ev.id, contact_id=ev.contact_id
-            )
+            state = _apply_dispatch(ev, p)
 
-        elif et == EventType.DOCTOR_VERDICT:
-            # ф5: the conveyor verdict closes the blue wait; latest-wins (§4.16-B5).
-            if p.get("duty") != "surrogate_verdict":
-                continue
-            chain.reset()
-            kind_val = str(p.get("kind", ""))
-            if kind_val not in ("approved", "cure_first", "rejected"):
-                logger.warning(
-                    "doctor_1st_unknown_verdict_ignored",
-                    event_id=ev.id,
-                    contact_id=ev.contact_id,
-                    verdict=kind_val,
-                )
-                continue
-            state = Doctor1stState(
-                kind=(
-                    TrackBStageKind.CLOSED_NEGATIVE
-                    if kind_val == "rejected"
-                    else TrackBStageKind.CLOSED_SUCCESS
-                ),
-                closed_at=ev.created_at.astimezone(TASHKENT).date(),
-                verdict=kind_val,
-                closed_event_id=ev.id,
-            )
-            logger.debug(
-                "doctor_1st_verdict", event_id=ev.id, contact_id=ev.contact_id
-            )
+        elif et == EventType.DOCTOR_VERDICT and p.get("duty") == "surrogate_verdict":
+            closed = _apply_doctor_verdict(ev, p)
+            if closed is not None:
+                chain.reset()
+                state = closed
 
     return state

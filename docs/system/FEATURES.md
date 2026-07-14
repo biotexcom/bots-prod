@@ -1,6 +1,6 @@
 # FEATURES — generated, do not edit
 <!-- regenerate: uv run python -m tooling.dry.features.build_feature_index -->
-<!-- generated: 14f7809b -->
+<!-- generated: ee95f02b -->
 features: 81 · specs without a description: 15 ⚠️
 
 ## ad_telegram
@@ -35,6 +35,7 @@ features: 81 · specs without a description: 15 ⚠️
 | feature | description | last modified |
 |---|---|---|
 | [doctor conduit (conveyor-2-core, ф4)](apps/doctor/core.md) | Technical twin of the doctor conveyor: when a girl's lab work reads «собрано», a deterministic path delivers her card + personal topic + full file set into the right doctor's Telegram group and turns the manager card blue. Source of truth: `apps/doctor/` + `apps/potential/services/doctor_dispatch.py`. | 2026-07-14 |
+| [doctor verdict (conveyor-2-verdict, ф5)](apps/doctor/verdict.md) | Technical twin of the verdict flow: the doctor pronounces in the girl's topic — kind buttons, a brain-led interrogation to completeness, `record_response` with the code invariants, the `doctor_verdict` event carrying motivation + evidence, the pinned normalized verdict, and the manager card closing its blue 🥼 line. Source of truth: `apps/doctor/` + `apps/potential/services/track_state/compute_doctor_{1st,2nd}.py`. | — |
 | [logging events (ф4 conveyor-2-core)](apps/doctor/logging-events.md) | The `module` tag for every doctor logger is `doctor` | 2026-07-14 |
 
 ## lab
@@ -43,7 +44,6 @@ features: 81 · specs without a description: 15 ⚠️
 |---|---|---|
 | [General board (system reference)](apps/lab/general-board.md) | Living technical twin of `ai/surfaces/qa-assistant/lab/skills/lab-general-board/SKILL.md`. The lab side of the medical | 2026-07-14 |
 | [Logging Event Registry](apps/lab/logging-events.md) | > `module=lab`. Analytics keys — renaming any `event` breaks dashboards; add, never rename. | 2026-07-13 |
-| [Role](apps/lab/normalizer/doctor-operator.md) | You are the operator of a partner DOCTOR's Telegram group. The bot forwards each candidate's collected | 2026-06-30 |
 | [intake (photo/PDF) — SYSTEM spec](apps/lab/intake.md) | Technical twin of `ai/surfaces/qa-assistant/lab/skills/lab-intake/SKILL.md`. The living reference for the post-arrival | 2026-07-14 |
 | [the DB registry + operator whitelist (1c §4.9)](apps/lab/lab-partners.md) | Lab identity left `.env` and the `laboratory` manager role: a lab is a ROW in | 2026-07-08 |
 

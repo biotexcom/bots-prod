@@ -27,6 +27,7 @@ from libs.core.uzbek_latin import guard_uzbek_latin
 from libs.doctor_link import (
     CandidateDoctorSink,
     DoctorVerdictKind,
+    DoctorVerdictRecord,
     VerdictPlanStep,
 )
 from libs.llm.mcp.registry import (
@@ -157,7 +158,9 @@ def _opt(raw: object) -> str | None:
     return str(raw) if raw else None
 
 
-def _latinize_plan(steps: list[VerdictPlanStep], *, case_id: int) -> list[VerdictPlanStep]:
+def _latinize_plan(
+    steps: list[VerdictPlanStep], *, case_id: int
+) -> list[VerdictPlanStep]:
     """Invariant 7: `text_uz` is the ONE Uzbek output of an otherwise-RU brain
     (a manager reads it later) — it passes the Latin guard on its way to storage."""
     return [
@@ -329,21 +332,23 @@ async def _run_record_response(args: dict[str, Any], ctx: ToolContext) -> ToolRe
     round_no = snapshot.rounds[-1].no
     sink = await ctx.container.get(CandidateDoctorSink)
     await sink.doctor_verdict(
-        contact_id=case.contact_id,
-        case_id=case.id,
-        doctor_id=case.doctor_id,
-        round_no=round_no,
-        program=snapshot.header.program,  # type: ignore[arg-type]
-        duty=duty.value,  # type: ignore[arg-type]
-        kind=kind,
-        motivation=str(args["motivation"]).strip(),
-        reason_code=str(args["reason_code"]),
-        evidence_file_ids=[by_no[n] for n in evidence_nos],
-        evidence_file_nos=evidence_nos,
-        plan=plan,
-        clinician_id=actor.clinician_id,
-        clinician_kind=actor.clinician_kind,
-        created_by=ctx.telegram_id,
+        DoctorVerdictRecord(
+            contact_id=case.contact_id,
+            case_id=case.id,
+            doctor_id=case.doctor_id,
+            round_no=round_no,
+            program=snapshot.header.program,  # type: ignore[arg-type]
+            duty=duty.value,  # type: ignore[arg-type]
+            kind=kind,
+            motivation=str(args["motivation"]).strip(),
+            reason_code=str(args["reason_code"]),
+            evidence_file_ids=[by_no[n] for n in evidence_nos],
+            evidence_file_nos=evidence_nos,
+            plan=plan,
+            clinician_id=actor.clinician_id,
+            clinician_kind=actor.clinician_kind,
+            created_by=ctx.telegram_id,
+        )
     )
 
     # The event is the commit point (G10) — set the code-side truth strictly

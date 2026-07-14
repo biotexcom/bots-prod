@@ -34,6 +34,8 @@ from libs.core.config import Settings
 from libs.files.capture import FileCaptureService
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
+from libs.doctor_link import CaseHistoryReader
+from libs.repositories.protocols import ManagerAuthChecker
 from libs.storage.blob import BlobStore
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
@@ -88,6 +90,16 @@ class _E2EInfra(Provider):
     @provide(scope=Scope.APP)
     def blob(self) -> BlobStore:
         return AsyncMock(spec=BlobStore)
+
+    @provide(scope=Scope.APP)
+    def checker(self) -> ManagerAuthChecker:
+        checker = AsyncMock(spec=ManagerAuthChecker)
+        checker.get_by_telegram_id.return_value = None
+        return checker
+
+    @provide(scope=Scope.APP)
+    def history(self) -> CaseHistoryReader:
+        return AsyncMock(spec=CaseHistoryReader)
 
 
 def _container(pool: asyncpg.Pool, settings: Settings) -> AsyncContainer:

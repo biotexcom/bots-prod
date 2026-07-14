@@ -69,9 +69,11 @@ Topic sweep: `DoctorOverdueTopicSource` (`apps/doctor/services/topic_sweep_sourc
 
 `sent_to_doctor` event → `compute_doctor_1st/2nd` add an ACTIVE + `awaiting_conclusion` state (`sent_on` in Tashkent) → the blue line `🔵 🥼 {дата} ждём заключение [N дн.]` (`render/track_b_doctor_1st_line.py`). Close seatbelt: `pending_doctor_verdict` blocks `close_send` until the verdict lands. Readers: advisor HISTORY, detailed report rows, funnel DOCTOR_1/DOCTOR_2 (C15).
 
-## Scope (ф4 only)
+## Scope (this spec = the dispatch half)
 
-Ships NO doctor-group message handling/storage (brain=ф5, `doctor_message`=ф7), NO verdict buttons/gates (ф5/ф6), the doctor-2 «Заключение 1-го врача» supplement is EMPTY (`supplement=None`, C13). At-least-once delivery: a retried dispatch may re-post files; `sent_to_doctor` is the commit mark. NOT deployed (conveyor-2 waits for the owner's big-bang).
+**ф5 has shipped: the topic now TALKS.** The doctor brain, the verdict-kind buttons, `record_response` with its code invariants, the `doctor_verdict` event and the manager card's 🟢/🔴 close all live in `system/apps/doctor/verdict.md` — this spec stays the DELIVERY half (registry, dispatch, board card, topic, files, the blue line).
+
+Still absent everywhere: `doctor_message` storage / 💬 badges / media routing in topics (ф7), the ДИФ/Вылет gates + plan hints + rounds 2+ + the reject branching/donor forward (ф6), and the doctor-2 «Заключение 1-го врача» supplement, which stays EMPTY (`supplement=None`, C13). At-least-once delivery: a retried dispatch may re-post files; `sent_to_doctor` is the commit mark. NOT deployed (conveyor-2 waits for the owner's big-bang).
 
 ## Files
 - `apps/doctor/` — `config.py`, `models/`, `repositories/`, `services/`, `adapters/`, `features/board/`, `providers/`.

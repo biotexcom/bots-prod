@@ -8,6 +8,8 @@ no arrival buttons (documents travel, not the girl). `CallbackAnswerMiddleware`
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import structlog
 from aiogram import F, Router, flags
 from aiogram.exceptions import TelegramRetryAfter
@@ -49,22 +51,7 @@ def create_board_router() -> Router:
         callback_answer: CallbackAnswer,
         board: FromDishka[DoctorBoardService],
     ) -> None:
-        # 🔵 press: (re)create the topic, repaint the 📂 button to 🟢, toast.
-        data = DoctorCardCb.unpack(_data(callback))
-        assert callback.from_user is not None
-        force_ru()
-        try:
-            await board.ensure_topic(data.cid, operator_id=callback.from_user.id)
-        except TelegramRetryAfter as exc:
-            logger.warning(
-                "doctor_topic_open_flood_wait",
-                case_id=data.cid,
-                retry_after=exc.retry_after,
-            )
-            callback_answer.text = TopicGroupTemplates.flood_wait(exc.retry_after)
-            return
-        await board.refresh_board_keyboard(data.cid)  # 🔵 → 🟢
-        callback_answer.text = TopicGroupTemplates.topic_opened()
+        await _open_topic(callback, callback_answer, board)
 
     @router.callback_query(
         DoctorCardCb.filter(
@@ -77,21 +64,7 @@ def create_board_router() -> Router:
         board: FromDishka[DoctorBoardService],
         sender: FromDishka[GroupSender],
     ) -> None:
-        data = DoctorCardCb.unpack(_data(callback))
-        message = callback.message
-        if not isinstance(message, Message):
-            return
-        caption, kb = await board.toggle_list(
-            data.cid,
-            show=data.act == DoctorCardAction.LIST_SHOW,
-            cs=None,
-            # ф5 G6: inside the girl's topic the 📋 toggle must keep the verdict
-            # keyboard — repainting it as a board card would drop the kind buttons.
-            thread_id=message.message_thread_id,
-        )
-        await edit_card_caption(
-            sender, message.chat.id, message.message_id, caption, kb
-        )
+        await _toggle_list(callback, board, sender)
 
     # ── ф5: the verdict-kind machine (§4.7). A tap IS pronouncing a verdict, so
     # every one of these re-checks the rights in CODE and re-checks whether the
@@ -114,18 +87,7 @@ def create_board_router() -> Router:
         if ctx is None:
             callback_answer.text = TopicGroupTemplates.no_access()
             return
-        case, snapshot, latest, committed = ctx
-        data = DoctorVerdictCb.unpack(_data(callback))
-        # Committed → repaint state 4 instead of re-opening the choice (G6).
-        pending = None if committed else data.kind
-        await _repaint(
-            sender,
-            callback,
-            case_id=case.id,
-            rnd=latest,
-            committed=committed,
-            pending_choice=pending,
-        )
+        await _paint_choice(callback, ctx, sender)
 
     @router.callback_query(DoctorVerdictCb.filter(F.act == DoctorVerdictAction.BACK))
     @flags.callback_answer(pre=False)
@@ -142,10 +104,13 @@ def create_board_router() -> Router:
         if ctx is None:
             callback_answer.text = TopicGroupTemplates.no_access()
             return
-        case, _snapshot, latest, committed = ctx
         # Pure re-derivation — state 1, 3 or 4, whatever the round now says.
         await _repaint(
-            sender, callback, case_id=case.id, rnd=latest, committed=committed
+            sender,
+            callback,
+            case_id=ctx.case.id,
+            rnd=ctx.latest,
+            committed=ctx.committed,
         )
 
     @router.callback_query(
@@ -165,47 +130,123 @@ def create_board_router() -> Router:
         if ctx is None:
             callback_answer.text = TopicGroupTemplates.no_access()
             return
-        case, _snapshot, latest, committed = ctx
-        data = DoctorVerdictCb.unpack(_data(callback))
-        assert callback.from_user is not None
-        if committed or latest is None:
-            await _repaint(
-                sender, callback, case_id=case.id, rnd=latest, committed=committed
-            )
-            return
-
-        round_no = latest.no
-
-        def _set_kind(snap: DoctorCaseSnapshot) -> DoctorCaseSnapshot:
-            # Idempotent latest-wins (G2): the tap only ever re-stamps the kind
-            # on the LAST round; the doctor's later words may still supersede it.
-            rounds = list(snap.rounds)
-            rounds[-1] = rounds[-1].model_copy(update={"chosen_kind": data.kind})
-            return snap.model_copy(update={"rounds": rounds})
-
-        new_snapshot = await case_repo.apply_to_snapshot(case.id, _set_kind)
-        await case_repo.insert_event(
-            case.id,
-            DoctorCaseEventType.KIND_CHOSEN,
-            {"round_no": round_no, "chosen_kind": data.kind.value},
-            callback.from_user.id,
-        )
-        logger.info(
-            "doctor_kind_chosen",
-            case_id=case.id,
-            round_no=round_no,
-            chosen_kind=data.kind.value,
-            manager_id=callback.from_user.id,
-        )
-        await _repaint(
-            sender,
-            callback,
-            case_id=case.id,
-            rnd=new_snapshot.rounds[-1] if new_snapshot.rounds else latest,
-            committed=False,
-        )
+        await _persist_kind(callback, ctx, case_repo, sender)
 
     return router
+
+
+async def _open_topic(
+    callback: CallbackQuery,
+    callback_answer: CallbackAnswer,
+    board: DoctorBoardService,
+) -> None:
+    """🔵 press: (re)create the topic, repaint the 📂 button to 🟢, toast."""
+    data = DoctorCardCb.unpack(_data(callback))
+    assert callback.from_user is not None
+    force_ru()
+    try:
+        await board.ensure_topic(data.cid, operator_id=callback.from_user.id)
+    except TelegramRetryAfter as exc:
+        logger.warning(
+            "doctor_topic_open_flood_wait",
+            case_id=data.cid,
+            retry_after=exc.retry_after,
+        )
+        callback_answer.text = TopicGroupTemplates.flood_wait(exc.retry_after)
+        return
+    await board.refresh_board_keyboard(data.cid)  # 🔵 → 🟢
+    callback_answer.text = TopicGroupTemplates.topic_opened()
+
+
+async def _toggle_list(
+    callback: CallbackQuery, board: DoctorBoardService, sender: GroupSender
+) -> None:
+    """📋 show/hide the collected checklist on the card that was tapped."""
+    data = DoctorCardCb.unpack(_data(callback))
+    message = callback.message
+    if not isinstance(message, Message):
+        return
+    caption, kb = await board.toggle_list(
+        data.cid,
+        show=data.act == DoctorCardAction.LIST_SHOW,
+        cs=None,
+        # ф5 G6: inside the girl's topic the 📋 toggle must keep the verdict
+        # keyboard — repainting it as a board card would drop the kind buttons.
+        thread_id=message.message_thread_id,
+    )
+    await edit_card_caption(sender, message.chat.id, message.message_id, caption, kb)
+
+
+async def _paint_choice(
+    callback: CallbackQuery, ctx: _VerdictCtx, sender: GroupSender
+) -> None:
+    """A kind tap → the naming confirm row; a decided round → state 4 (G6)."""
+    data = DoctorVerdictCb.unpack(_data(callback))
+    await _repaint(
+        sender,
+        callback,
+        case_id=ctx.case.id,
+        rnd=ctx.latest,
+        committed=ctx.committed,
+        pending_choice=None if ctx.committed else data.kind,
+    )
+
+
+async def _persist_kind(
+    callback: CallbackQuery,
+    ctx: _VerdictCtx,
+    case_repo: DoctorCaseRepository,
+    sender: GroupSender,
+) -> None:
+    """Write the tapped kind onto the latest round + the KIND_CHOSEN event, then
+    repaint. A round already decided is only repainted (G6) — the verdict stands."""
+    case, latest, committed = ctx.case, ctx.latest, ctx.committed
+    data = DoctorVerdictCb.unpack(_data(callback))
+    assert callback.from_user is not None
+    if committed or latest is None:
+        await _repaint(
+            sender, callback, case_id=case.id, rnd=latest, committed=committed
+        )
+        return
+
+    def _set_kind(snap: DoctorCaseSnapshot) -> DoctorCaseSnapshot:
+        # Idempotent latest-wins (G2): the tap only ever re-stamps the kind on the
+        # LAST round; the doctor's later words may still supersede it.
+        rounds = list(snap.rounds)
+        rounds[-1] = rounds[-1].model_copy(update={"chosen_kind": data.kind})
+        return snap.model_copy(update={"rounds": rounds})
+
+    new_snapshot = await case_repo.apply_to_snapshot(case.id, _set_kind)
+    await case_repo.insert_event(
+        case.id,
+        DoctorCaseEventType.KIND_CHOSEN,
+        {"round_no": latest.no, "chosen_kind": data.kind.value},
+        callback.from_user.id,
+    )
+    logger.info(
+        "doctor_kind_chosen",
+        case_id=case.id,
+        round_no=latest.no,
+        chosen_kind=data.kind.value,
+        manager_id=callback.from_user.id,
+    )
+    await _repaint(
+        sender,
+        callback,
+        case_id=case.id,
+        rnd=new_snapshot.rounds[-1] if new_snapshot.rounds else latest,
+        committed=False,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _VerdictCtx:
+    """A resolved tap: whose case it is, its latest round, and whether that round
+    is already decided (the G6 re-check every handler shares)."""
+
+    case: DoctorCase
+    latest: CaseRound | None
+    committed: bool
 
 
 async def _verdict_ctx(
@@ -213,7 +254,7 @@ async def _verdict_ctx(
     case_repo: DoctorCaseRepository,
     registry: DoctorRegistry,
     registry_repo: DoctorRegistryRepository,
-) -> tuple[DoctorCase, DoctorCaseSnapshot, CaseRound | None, bool] | None:
+) -> _VerdictCtx | None:
     """Resolve the case + the tapper's verdict rights. None = no right to act
     (the caller shows the plain no-access toast and touches nothing)."""
     force_ru()
@@ -258,7 +299,7 @@ async def _verdict_ctx(
         actor=actor.clinician_kind,
         manager_id=callback.from_user.id,
     )
-    return case, snapshot, latest, committed
+    return _VerdictCtx(case=case, latest=latest, committed=committed)
 
 
 async def _repaint(

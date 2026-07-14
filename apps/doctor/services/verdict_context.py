@@ -31,7 +31,9 @@ _ARROW = {"above": "↑", "below": "↓"}
 _NO_FILE = "—"
 
 
-def _file_no_of(slot: CollectedSlot, by_file_id: dict[str, int], *, case_id: int) -> str:
+def _file_no_of(
+    slot: CollectedSlot, by_file_id: dict[str, int], *, case_id: int
+) -> str:
     """The ordinal the doctor sees under this slot's first delivered file."""
     for f in slot.files:
         no = by_file_id.get(f.file_id)

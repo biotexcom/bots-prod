@@ -1,6 +1,6 @@
 ---
 name: potential-track-b-conveyor
-description: Use when the manager asks why a girl was "sent to the doctor" automatically, what the blue 🥼 "waiting for the conclusion" line on the card means, why she cannot be closed while waiting for the doctor, or how the collected analyses reach the doctor without a manual step.
+description: Use when the manager asks why a girl was "sent to the doctor" automatically, what the blue 🥼 "waiting for the conclusion" line on the card means, why she cannot be closed while waiting for the doctor, how the collected analyses reach the doctor without a manual step, what happens when the doctor gives his verdict, why the 🥼 line turned green 🟢 or red 🔴 by itself, or where the doctor's treatment plan is.
 ---
 
 # Track B — the automatic conveyor to the doctor (blue 🥼 waiting line)
@@ -35,6 +35,27 @@ can close her only after his verdict».
 
 **The why:** closing her now would erase a girl who is actively in front of the doctor. The
 answer waits for his real decision instead of throwing her away early.
+
+## When the doctor decides — the line closes itself
+
+The doctor gives his verdict inside his own group; the manager is not in that conversation
+and does not have to ask for anything. The moment he confirms it, the card updates on its
+own: the blue 🥼 line loses the waiting text and becomes a plain closed line with the date —
+```
+🟢 🥼 12 June
+```
+🟢 green means the doctor accepted her — either she fits as she is, or she fits and he
+prescribed treatment alongside, or he wants her treated first and re-checked. 🔴 red means
+he refused her. Nothing else appears on the line for now: no plan text, no reason text.
+The waiting is simply over, and the analyses stage can be closed again.
+
+**The why:** the manager's job is to know WHERE the girl stands, not to relay medicine. One
+glance at the colour says whether she is still in the program. The doctor's own words —
+his reason and his treatment plan — are recorded in full on his side and come to the card
+in a later step of the pipeline; nothing is lost in the meantime.
+
+If the doctor changes his mind later, his newest verdict wins and the line simply repaints
+itself — the manager never has to reconcile two answers.
 
 ## All strings (RU / UZ)
 

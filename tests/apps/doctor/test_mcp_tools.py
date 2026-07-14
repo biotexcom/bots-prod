@@ -209,21 +209,21 @@ async def test_records_the_verdict_with_resolved_evidence_and_duty() -> None:
 
     assert result.get("is_error") is not True
     sink.doctor_verdict.assert_awaited_once()
-    kwargs = sink.doctor_verdict.await_args.kwargs
-    assert kwargs["contact_id"] == _CONTACT_ID
-    assert kwargs["case_id"] == _CASE_ID
-    assert kwargs["doctor_id"] == 10
-    assert kwargs["round_no"] == 1
-    assert kwargs["program"] == "surrogate"
-    assert kwargs["duty"] == "surrogate_verdict"  # the fold discriminator (K-1)
-    assert kwargs["kind"].value == "cure_first"
-    assert kwargs["reason_code"] == "hemoglobin"
-    assert kwargs["evidence_file_nos"] == [3]
-    assert kwargs["evidence_file_ids"] == ["f-oak"]  # NUMBERS in, ids resolved
-    assert kwargs["clinician_id"] == 10
-    assert kwargs["clinician_kind"] == "doctor"
-    assert kwargs["created_by"] == _DOCTOR_TG
-    assert [s.closing for s in kwargs["plan"]] == [False, True]
+    kwargs = sink.doctor_verdict.await_args.args[0]
+    assert kwargs.contact_id == _CONTACT_ID
+    assert kwargs.case_id == _CASE_ID
+    assert kwargs.doctor_id == 10
+    assert kwargs.round_no == 1
+    assert kwargs.program == "surrogate"
+    assert kwargs.duty == "surrogate_verdict"  # the fold discriminator (K-1)
+    assert kwargs.kind.value == "cure_first"
+    assert kwargs.reason_code == "hemoglobin"
+    assert kwargs.evidence_file_nos == [3]
+    assert kwargs.evidence_file_ids == ["f-oak"]  # NUMBERS in, ids resolved
+    assert kwargs.clinician_id == 10
+    assert kwargs.clinician_kind == "doctor"
+    assert kwargs.created_by == _DOCTOR_TG
+    assert [s.closing for s in kwargs.plan] == [False, True]
     # the code-set outcome flag — as model-proof as a DB row (Clarify 4)
     assert ctx.signals.verdict_committed is True
     assert ctx.signals.verdict_kind == "cure_first"
@@ -250,7 +250,7 @@ async def test_uzbek_plan_text_is_latinized_at_the_seam() -> None:
     args = _args()
     args["plan"][0]["text_uz"] = "Ferrum Lek 1 tab, 1 ой"  # Cyrillic slipped in
     await _tool().run(args, _ctx(container))
-    stored = sink.doctor_verdict.await_args.kwargs["plan"][0].text_uz
+    stored = sink.doctor_verdict.await_args.args[0].plan[0].text_uz
     assert "ой" not in stored
     assert stored.endswith("oy")
 

@@ -23,6 +23,8 @@ from libs.llm.engine.claude_process_manager import DENY_ALL_FS
 from libs.models.enums import Surface
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
+from libs.doctor_link import CaseHistoryReader
+from libs.repositories.protocols import ManagerAuthChecker
 from libs.storage.blob import BlobStore
 
 
@@ -58,6 +60,19 @@ class _TestInfra(Provider):
     def blob(self) -> BlobStore:
         # ф4: the sink now depends on the doctor dispatch → delivery → BlobStore.
         return AsyncMock(spec=BlobStore)
+
+    @provide(scope=Scope.APP)
+    def checker(self) -> ManagerAuthChecker:
+        # ф5: the doctor providers (auto-discovered into this graph) compose a
+        # dialog service over the manager roster — the owner writes in the doctor
+        # groups as a named speaker.
+        checker = AsyncMock(spec=ManagerAuthChecker)
+        checker.get_by_telegram_id.return_value = None
+        return checker
+
+    @provide(scope=Scope.APP)
+    def history(self) -> CaseHistoryReader:
+        return AsyncMock(spec=CaseHistoryReader)
 
 
 async def test_group_sender_resolves_at_app_scope(settings: Settings) -> None:

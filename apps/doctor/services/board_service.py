@@ -40,7 +40,6 @@ from apps.doctor.features.board.render import (
     verdict_glyphs,
     verdict_tail,
 )
-from libs.telegram.delete_messages import delete_messages_chunked
 from apps.doctor.models.enums import DoctorCaseEventType, RoundKind
 from apps.doctor.models.snapshot import (
     CaseHeader,
@@ -52,6 +51,7 @@ from apps.doctor.models.snapshot import (
 )
 from libs.core.timezone import business_today
 from libs.doctor_link import DoctorNotConfiguredError
+from libs.telegram.delete_messages import delete_messages_chunked
 from libs.topics.topic_service import GENERAL_THREAD_ID, TopicService, is_thread_gone
 
 if TYPE_CHECKING:

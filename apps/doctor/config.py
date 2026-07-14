@@ -11,7 +11,6 @@ from dataclasses import dataclass
 
 from apps.doctor.models.enums import DoctorDutyKind, DoctorGroupLabel
 
-
 # The duties that ROUTE a girl to a doctor (a chief's override is not one).
 _VERDICT_DUTIES = frozenset(
     {DoctorDutyKind.SURROGATE_VERDICT, DoctorDutyKind.DONOR_VERDICT}

@@ -23,3 +23,36 @@ Every dispatch binds `flow_run_id` + carries `contact_id` + `send_id`
 (+ `case_id` / `round_no` once known). The potential-side dispatch/sweep events
 (`doctor_dispatch_*`, `doctor_sweep_*`) are catalogued in
 `system/apps/potential/logging-events.md`.
+
+## Verdict flow (ф5 — `system/apps/doctor/verdict.md`)
+
+| event | level | where | keys |
+|---|---|---|---|
+| `doctor_verdict_tap` | INFO | `features/board/handlers.py::_verdict_ctx` | `case_id`, `act`, `kind`, `actor`, `manager_id` |
+| `doctor_verdict_tap_refused` | INFO | same (no rights) | `case_id`, `manager_id`, `act` |
+| `doctor_verdict_case_missing` | WARNING | same | `case_id` |
+| `doctor_verdict_registry_mis_seed` | ERROR | same (case doctor holds no duty row) | `case_id` |
+| `doctor_kind_chosen` | INFO | `…::on_verdict_confirm` | `case_id`, `round_no`, `chosen_kind`, `manager_id` |
+| `doctor_dialog_started` | INFO | `features/dialog/handlers.py::on_doctor_dialog_text` | `case_id`, `contact_id`, `flow_run_id` |
+| `doctor_dialog_turn` | INFO | same (every line, speaker-prefixed) | `input`, `case_id`, `contact_id`, `flow_run_id` |
+| `doctor_dialog_speaker_unknown` | WARNING | same (guard defence in depth) | `case_id`, `manager_id` |
+| `doctor_dialog_media_ignored` | INFO | `…::on_doctor_dialog_media` (no media route until ф7) | `chat_id`, `thread_id`, `content_type` |
+| `doctor_dialog_confirmed` / `doctor_dialog_completed` | INFO | `…::on_doctor_confirm` (`on_success`) | `case_id`, `contact_id`, `flow_run_id` |
+| `doctor_dialog_cancelled` | INFO | `…::on_doctor_cancel` | `case_id`, `flow_run_id` |
+| `doctor_tool_record_response_refused` | INFO | `mcp_tools.py::_refuse` (every invariant) | `reason`, `case_id`, `manager_id` |
+| `doctor_tool_record_response_committed` | INFO | `mcp_tools.py::_run_record_response` | `case_id`, `round_no`, `kind`, `clinician_kind`, `steps` |
+| `doctor_tool_record_response_no_case` / `_case_gone` / `_no_duty` / `_no_header` | ERROR | same (seam/registry defects) | `case_id`, `manager_id` / `doctor_id` |
+| `doctor_sink_verdict_written` | INFO | `apps/potential/adapters/doctor_sink.py` | `contact_id`, `case_id`, `round_no`, `kind` |
+| `doctor_verdict_surface_committed` | INFO | `board_service.py::commit_verdict_surface` | `case_id`, `round_no`, `kind`, `message_id` |
+| `doctor_verdict_pin_failed` | ERROR | same + `_heal_verdict` (degrades, never raises) | `case_id`, `message_id`, `error` |
+| `doctor_topic_retitle_failed` | WARNING | `board_service.py::_repaint_decided` | `case_id`, `error` |
+| `doctor_verdict_reposted_on_rebuild` | INFO | `board_service.py::_heal_verdict` (G10 heal) | `case_id`, `round_no`, `message_id` |
+| `doctor_state_file_unmatched` | WARNING | `services/verdict_context.py::_file_no_of` | `case_id`, `slot_id` |
+| `doctor_brain_facts_built` | DEBUG | `apps/potential/adapters/doctor_history.py` | `contact_id`, `donor_age_gate_open` |
+| `doctor_1st_verdict` / `doctor_2nd_verdict` | DEBUG | the fold branches | `event_id`, `contact_id` |
+| `doctor_1st_unknown_verdict_ignored` / `doctor_2nd_…` | WARNING | the fold branches | `event_id`, `contact_id`, `verdict` |
+
+Engine-family events emitted by the shared dialog engine on this surface
+(`libs/flows/brain_dialog.py` — the names are libs-wide, not doctor-specific):
+`brain_dialog_silent_pass` (INFO, `reason` — the §4.18-A5 explicit silent pass) and
+`brain_dialog_silent_line_ignored` (WARNING — a marker mixed with a body).

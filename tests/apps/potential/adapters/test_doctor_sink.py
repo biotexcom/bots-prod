@@ -14,7 +14,11 @@ from apps.potential.repositories.candidate_events_repo import (
     CandidateEventsRepository,
 )
 from db.migrate import run_migrations
-from libs.doctor_link import DoctorVerdictKind, VerdictPlanStep
+from libs.doctor_link import (
+    DoctorVerdictKind,
+    DoctorVerdictRecord,
+    VerdictPlanStep,
+)
 from tests.conftest import create_test_contact_pg
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
@@ -35,6 +39,7 @@ async def _write_cure_first(
     sink: EventCandidateDoctorSink, contact_id: int
 ) -> None:
     await sink.doctor_verdict(
+        DoctorVerdictRecord(
         contact_id=contact_id,
         case_id=11,
         doctor_id=2,
@@ -68,6 +73,7 @@ async def _write_cure_first(
         clinician_id=555,
         clinician_kind="doctor",
         created_by=555,
+        )
     )
 
 

@@ -28,6 +28,7 @@ from apps.doctor.models.snapshot import CaseRound
 from libs.core.date_format import format_day_month
 from libs.core.i18n import _lang_var
 from libs.doctor_link import DoctorVerdictKind
+from libs.telegram.colored_button import ButtonStyle
 from libs.lab_link import CollectedSet
 
 # The closed set of doctor card surfaces: the board card in the General thread vs
@@ -182,7 +183,7 @@ _CONFIRM_LABEL: dict[ChosenKind, Callable[[], str]] = {
 }
 
 # The two «подходит» buttons are green; cure/reject stay blue (parent §4.7-1).
-_KIND_STYLE: dict[ChosenKind, str] = {
+_KIND_STYLE: dict[ChosenKind, ButtonStyle] = {
     ChosenKind.APPROVED: "success",
     ChosenKind.APPROVED_WITH_PLAN: "success",
     ChosenKind.CURE_FIRST: "primary",
@@ -233,7 +234,7 @@ def _verdict_btn(
     return styled_button(
         label,
         DoctorVerdictCb(act=act, kind=choice, cid=case_id).pack(),
-        style=_KIND_STYLE[choice],  # type: ignore[arg-type]
+        style=_KIND_STYLE[choice],
     )
 
 

@@ -436,6 +436,36 @@ def _guard_uz_output(
     )
 
 
+async def _persist_photo_whitelist(
+    deps: BrainTurnDeps, tool_context: ToolContext
+) -> None:
+    """Persist the turn's search_identity photo ids BEFORE the marker check — the
+    confrontation reply carries its `[[PHOTO:]]` in the SAME turn (C13), and only a
+    whitelisted id is ever posted."""
+    if not tool_context.signals.photo_file_ids:
+        return
+    data = await deps.state.get_data()
+    whitelist = [str(i) for i in data.get("identity_photo_ids", [])]
+    fresh = [i for i in tool_context.signals.photo_file_ids if i not in whitelist]
+    if fresh:
+        await deps.state.update_data(identity_photo_ids=whitelist + fresh)
+
+
+def _resolve_silent_pass(final_text: str, log_extra: dict[str, Any]) -> str | None:
+    """The `[[SILENT:]]` contract (ф5 §4.18-A5). None = a whole-reply silent pass
+    (post nothing, reopen input); otherwise the text to deliver — a marker mixed
+    with a body violates «one reply, one type», so the line is dropped, logged
+    and the body still reaches the person."""
+    body, reason = split_silent_line(final_text)
+    if reason is None:
+        return final_text
+    if not body.strip():
+        logger.info("brain_dialog_silent_pass", reason=reason, **log_extra)
+        return None
+    logger.warning("brain_dialog_silent_line_ignored", **log_extra)
+    return body
+
+
 async def _turn_task_body(
     deps: BrainTurnDeps,
     *,
@@ -485,28 +515,15 @@ async def _turn_task_body(
         await deps.state.set_state(BrainDialogSG.in_dialog)
         return
 
-    body_after_silent, silent_reason = split_silent_line(final_text)
-    if silent_reason is not None:
-        if not body_after_silent.strip():
-            # §4.18-A5: an explicit silent pass — post NOTHING; capture already
-            # recorded the turn (an auditable miss, G3); input stays open.
-            logger.info(
-                "brain_dialog_silent_pass", reason=silent_reason, **log_extra
-            )
-            await deps.state.set_state(BrainDialogSG.in_dialog)
-            return
-        # Marker + body violates «one reply, one type» — drop the line, deliver.
-        logger.warning("brain_dialog_silent_line_ignored", **log_extra)
-        final_text = body_after_silent
+    silenced = _resolve_silent_pass(final_text, log_extra)
+    if silenced is None:
+        # §4.18-A5: an explicit silent pass — post NOTHING; capture already
+        # recorded the turn (an auditable miss, G3); input stays open.
+        await deps.state.set_state(BrainDialogSG.in_dialog)
+        return
+    final_text = silenced
 
-    # Persist the turn's search_identity photo ids BEFORE the marker check —
-    # the confrontation reply carries its [[PHOTO:]] in the SAME turn (C13).
-    if tool_context.signals.photo_file_ids:
-        data = await deps.state.get_data()
-        whitelist = [str(i) for i in data.get("identity_photo_ids", [])]
-        fresh = [i for i in tool_context.signals.photo_file_ids if i not in whitelist]
-        if fresh:
-            await deps.state.update_data(identity_photo_ids=whitelist + fresh)
+    await _persist_photo_whitelist(deps, tool_context)
 
     body, is_confirm = split_confirm_sentinel(final_text)
     body, toast = split_toast_line(body)

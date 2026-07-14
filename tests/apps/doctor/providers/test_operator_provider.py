@@ -26,6 +26,8 @@ from libs.llm.engine.normalizer_surface import SURFACES, surface_config
 from libs.models.enums import Surface
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
+from libs.doctor_link import CaseHistoryReader
+from libs.repositories.protocols import ManagerAuthChecker
 from libs.storage.blob import BlobStore
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
@@ -61,6 +63,16 @@ class _TestInfra(Provider):
     @provide(scope=Scope.APP)
     def capture(self) -> FileCaptureService:
         return AsyncMock(spec=FileCaptureService)
+
+    @provide(scope=Scope.APP)
+    def checker(self) -> ManagerAuthChecker:
+        checker = AsyncMock(spec=ManagerAuthChecker)
+        checker.get_by_telegram_id.return_value = None
+        return checker
+
+    @provide(scope=Scope.APP)
+    def history(self) -> CaseHistoryReader:
+        return AsyncMock(spec=CaseHistoryReader)
 
 
 async def test_container_resolves_the_doctor_operator_manager(

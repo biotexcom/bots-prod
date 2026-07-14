@@ -25,6 +25,7 @@ from apps.doctor.models.enums import DoctorDutyKind, DoctorGroupLabel
 from apps.doctor.providers.operator import DoctorOperatorProcessManager
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.services.board_service import DoctorBoardService
+from apps.doctor.services.dialog_service import DoctorDialogService
 from libs.flows.brain_dialog import BrainDialogSG
 from libs.llm.mcp.registry import ToolContext
 
@@ -58,17 +59,22 @@ _REGISTRY = DoctorRegistry(
 
 
 class _Deps(Provider):
+    """The ✅ handler's three deps: the composer, the board service, the manager."""
+
     def __init__(self, **mocks: Any) -> None:
         super().__init__()
         self._m = mocks
 
     @provide(scope=Scope.APP)
-    def registry(self) -> DoctorRegistry:
-        return _REGISTRY
-
-    @provide(scope=Scope.APP)
-    def case_repo(self) -> DoctorCaseRepository:
-        return self._m["case_repo"]
+    def dialog(self) -> DoctorDialogService:
+        return DoctorDialogService(
+            registry=_REGISTRY,
+            case_repo=self._m["case_repo"],
+            registry_repo=AsyncMock(),
+            checker=AsyncMock(),
+            history=AsyncMock(),
+            collected=AsyncMock(),
+        )
 
     @provide(scope=Scope.APP)
     def board(self) -> DoctorBoardService:
