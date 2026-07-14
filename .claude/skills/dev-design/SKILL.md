@@ -53,12 +53,16 @@ decision (rename / typo / obvious one-liner) — and state why you skipped.
      `build new (no catalog neighbour — <why>)` — the hook's R4 floor blocks anything less.
 2. Show the OWNER the research plan (the questions + how many agents); get confirmation
    BEFORE launching.
-3. Launch one agent per angle (parallel / background); each MUST cite sources. For a
-   non-trivial EXTERNAL/web angle, PREFER the `deep-research` skill over a bare agent fan-out
-   — it adds source fetching + adversarial 3-vote verification + cited synthesis (scale to the
-   appetite; for a small question a single agent is fine). It covers web angles ONLY — the
-   "Our codebase (local)" angle is still read by hand. Keep step 2 first: show the owner the
-   angles before launching.
+3. Launch one agent per angle (parallel / background), every agent dispatched with
+   `model: "sonnet"` (Sonnet 5 — research is search-and-summarize work, and every
+   load-bearing fact is re-verified at source in main context anyway, so a bigger model
+   adds cost, not safety). Each agent's prompt is a PRECISE brief: the exact question it
+   answers, the angle it owns, the deliverable (facts + source URLs) — never a vague
+   "research X"; each MUST cite sources. Web/external angles ONLY — the "Our codebase
+   (local)" angle is still read by hand, never delegated. Keep step 2 first: show the
+   owner the angles before launching.
+   REVERT criterion: an angle whose findings come back visibly shallow or wrong is
+   re-dispatched on the session model.
 4. Synthesize: what exists, how close, reuse-or-build; capture constraints (hard=must /
    soft=nice); tag each scale pressure FOUNDATIONAL (build the seam now) or SPECULATIVE
    (defer — YAGNI).
