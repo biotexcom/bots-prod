@@ -51,7 +51,11 @@ from libs.scheduler.scheduler import create_scheduler, register
 from libs.telegram.bot_info import setup_bot_info
 from libs.telegram.telegram_error_handler import setup_telegram_error_handler
 from libs.templates.bot_description import BotDescriptionTemplates as t
-from scheduled_jobs import _run_lab_topic_sweep_once, all_jobs
+from scheduled_jobs import (
+    _run_doctor_dispatch_sweep_once,
+    _run_lab_topic_sweep_once,
+    all_jobs,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -330,6 +334,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             await _run_lab_topic_sweep_once(app)
         except Exception:
             logger.exception("lab_topic_sweep_startup_failed")
+
+        # One-shot catch-up: dispatch collected girls who never reached a doctor
+        # while the bot was down / before the registry was seeded (ф4).
+        try:
+            await _run_doctor_dispatch_sweep_once(app)
+        except Exception:
+            logger.exception("doctor_dispatch_sweep_startup_failed")
 
         # Timed jobs (nightly Tashkent-midnight obzvon-lock sweep + any future
         # ScheduledJob in scheduled_jobs.all_jobs). Started AFTER emit_startup so

@@ -128,6 +128,18 @@ async def _run_lab_topic_sweep_once(app: FastAPI) -> None:
     logger.info("lab_topic_sweep_completed", deleted=deleted)
 
 
+async def _run_doctor_dispatch_sweep_once(app: FastAPI) -> None:
+    """One pass of the ф4 doctor-dispatch retry sweep: re-dispatch every collected
+    girl that never reached a doctor (registry mis-seed / transient failure). No
+    girl is ever lost — a row stuck > 1 h escalates to the error topic."""
+    from apps.potential.services.doctor_dispatch import DoctorDispatchService
+
+    container = app.state.dishka_container
+    async with container() as request:
+        service = await request.get(DoctorDispatchService)
+        await service.run_sweep_once()
+
+
 async def _run_lab_intake_poller_once(app: FastAPI) -> None:
     """One pass of the LAB2 intake retry poller (Claude-down files → re-run)."""
     from apps.lab.services.intake_queue_poller import run_intake_poller_once
@@ -201,6 +213,12 @@ def all_jobs(app: FastAPI) -> list[ScheduledJob]:
             id="lab-topic-sweep",
             func=_run_lab_topic_sweep_once,
             trigger=CronTrigger(minute="*/15", timezone=TASHKENT),
+            args=(app,),
+        ),
+        ScheduledJob(
+            id="doctor-dispatch-sweep",
+            func=_run_doctor_dispatch_sweep_once,
+            trigger=CronTrigger(minute="*/5", timezone=TASHKENT),
             args=(app,),
         ),
         ScheduledJob(

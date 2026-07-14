@@ -105,3 +105,77 @@ async def test_dispatch_one_no_program_returns_false(
     dispatcher.dispatch_case.assert_not_awaited()
     failed = [e for e in logs if e["event"] == "doctor_dispatch_failed"]
     assert failed and failed[0]["reason"] == "no_program"
+
+
+# ---- T15: the retry sweep -------------------------------------------------
+
+
+async def _seed_collected(
+    pool: asyncpg.Pool, contact_id: int, send_id: int, minutes_ago: int
+) -> None:
+    from datetime import timedelta
+
+    from libs.core.timezone import now_tashkent
+
+    collected_at = now_tashkent() - timedelta(minutes=minutes_ago)
+    await pool.execute(
+        "INSERT INTO call_bot.candidate_events "
+        "(contact_id, event_type, payload, created_by, created_at) "
+        "VALUES ($1, 'analyses_collected', $2, 0, $3)",
+        contact_id,
+        {"send_id": send_id},
+        collected_at,
+    )
+
+
+async def test_sweep_dispatches_pending_past_the_window(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    contact_id = await _seed_contact(test_pool)
+    await _seed_collected(test_pool, contact_id, send_id=10, minutes_ago=3)
+    svc = DoctorDispatchService(test_pool, _dispatcher())
+
+    dispatched = await svc.run_sweep_once()
+    assert dispatched == 1
+    assert len(await _sent_rows(test_pool, contact_id)) == 1
+
+
+async def test_sweep_skips_rows_inside_the_in_flight_window(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    contact_id = await _seed_contact(test_pool)
+    await _seed_collected(test_pool, contact_id, send_id=10, minutes_ago=1)
+    dispatcher = _dispatcher()
+    svc = DoctorDispatchService(test_pool, dispatcher)
+
+    dispatched = await svc.run_sweep_once()
+    assert dispatched == 0  # < 2 min → the inline attempt owns it
+    dispatcher.dispatch_case.assert_not_awaited()
+
+
+async def test_sweep_escalates_stuck_row_then_recovers(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    contact_id = await _seed_contact(test_pool)
+    await _seed_collected(test_pool, contact_id, send_id=10, minutes_ago=130)
+    dispatcher = AsyncMock()
+    dispatcher.dispatch_case.side_effect = DoctorNotConfiguredError("no primary")
+    svc = DoctorDispatchService(test_pool, dispatcher)
+
+    with capture_logs() as logs:
+        assert await svc.run_sweep_once() == 0
+    stuck = [e for e in logs if e["event"] == "doctor_dispatch_stuck"]
+    assert stuck and stuck[0]["contact_id"] == contact_id
+    assert await _sent_rows(test_pool, contact_id) == []  # still pending
+
+    # the owner seeds the registry → the next sweep dispatches (never lost)
+    dispatcher.dispatch_case.side_effect = None
+    dispatcher.dispatch_case.return_value = DispatchResult(
+        case_id=1,
+        doctor_id=2,
+        round_no=1,
+        duty="surrogate_verdict",
+        slots=(("blood", "Кровь"),),
+    )
+    assert await svc.run_sweep_once() == 1
+    assert len(await _sent_rows(test_pool, contact_id)) == 1

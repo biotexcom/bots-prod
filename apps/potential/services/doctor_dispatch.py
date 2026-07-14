@@ -11,6 +11,7 @@ registry mis-seed / missing program returns False without writing — the sweep
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 from typing import cast
 from uuid import uuid4
 
@@ -25,12 +26,33 @@ from apps.potential.repositories.candidate_events_repo import (
 from apps.potential.services.track_state.effective_program import (
     compute_effective_program,
 )
+from libs.core.timezone import now_tashkent
 from libs.doctor_link import DoctorDispatcher, DoctorNotConfiguredError
 from libs.lab_link import LabLinkProgram
 
 logger = structlog.get_logger(__name__)
 
 _VALID_PROGRAMS = ("surrogate", "surrogate_donor", "donor")
+
+_IN_FLIGHT_WINDOW = timedelta(minutes=2)  # closes the race with the inline attempt
+_STALE_AFTER = timedelta(hours=1)  # error-topic escalation threshold
+
+# Pending = ANALYSES_COLLECTED with no SENT_TO_DOCTOR for the same send_id (C6: no
+# new index — the event_type index + the per-girl (contact_id, created_at) index).
+_PENDING_SQL = """
+SELECT ce.contact_id,
+       (ce.payload->>'send_id')::bigint AS send_id,
+       max(ce.created_at) AS collected_at
+FROM call_bot.candidate_events ce
+WHERE ce.event_type = 'analyses_collected'
+  AND NOT EXISTS (
+      SELECT 1 FROM call_bot.candidate_events s
+      WHERE s.contact_id = ce.contact_id
+        AND s.event_type = 'sent_to_doctor'
+        AND s.payload->>'send_id' = ce.payload->>'send_id')
+GROUP BY ce.contact_id, ce.payload->>'send_id'
+HAVING max(ce.created_at) < $1
+"""
 
 # Strong-ref set so the supervised f&f dispatch tasks aren't GC'd mid-flight
 # (async-python-patterns / error-handling.md §7).
@@ -154,8 +176,36 @@ class DoctorDispatchService:
             return True
 
     async def run_sweep_once(self) -> int:
-        """Re-dispatch every pending collected girl (the retry sweep — filled T15)."""
-        raise NotImplementedError
+        """Re-dispatch every pending collected girl (ANALYSES_COLLECTED without a
+        SENT_TO_DOCTOR). Skips rows younger than the in-flight window (the inline
+        attempt owns them); a row stuck past _STALE_AFTER escalates
+        `doctor_dispatch_stuck` at ERROR (error topic) — never a silent drop."""
+        now = now_tashkent()
+        logger.info("doctor_sweep_started")
+        rows = await self._pool.fetch(_PENDING_SQL, now - _IN_FLIGHT_WINDOW)
+        dispatched = 0
+        for row in rows:
+            contact_id = row["contact_id"]
+            send_id = row["send_id"]
+            collected_at = row["collected_at"]
+            try:
+                if await self.dispatch_one(contact_id=contact_id, send_id=send_id):
+                    dispatched += 1
+                elif now - collected_at > _STALE_AFTER:
+                    logger.error(
+                        "doctor_dispatch_stuck",
+                        contact_id=contact_id,
+                        send_id=send_id,
+                        pending_for_s=int((now - collected_at).total_seconds()),
+                    )
+            except Exception:
+                logger.exception(
+                    "doctor_sweep_item_failed",
+                    contact_id=contact_id,
+                    send_id=send_id,
+                )
+        logger.info("doctor_sweep_completed", dispatched=dispatched, pending=len(rows))
+        return dispatched
 
     async def _already_sent(self, contact_id: int, send_id: int) -> bool:
         row = await self._pool.fetchval(
