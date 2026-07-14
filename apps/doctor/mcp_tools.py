@@ -1,0 +1,372 @@
+"""The doctor-operator's write tool — `record_response` (ф5 §4.6/§4.16-B).
+
+The CODE floor under the verdict: the brain interrogates and proposes, but the
+EVENT is written only when every invariant holds — motivation AND evidence,
+a structural kind, the actor's rights, a closing step for cure-first, file
+NUMBERS resolved through the case snapshot (the model never carries internal
+ids), and the Latin guard on the one Uzbek field it produces.
+
+Each refusal is a brain-facing directive that NAMES the missing thing, so the
+ladder continues instead of looping (G5). Self-registering on import; surface-
+gated to DOCTOR_OPERATOR only.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import structlog
+
+from apps.doctor.config import DoctorRegistry
+from apps.doctor.models.enums import VERDICT_REASON_CODES
+from apps.doctor.models.snapshot import DoctorCaseSnapshot
+from apps.doctor.repositories.case_repo import DoctorCaseRepository
+from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
+from apps.doctor.services.verdict_rights import VerdictActor, resolve_verdict_actor
+from libs.core.uzbek_latin import guard_uzbek_latin
+from libs.doctor_link import (
+    CandidateDoctorSink,
+    DoctorVerdictKind,
+    VerdictPlanStep,
+)
+from libs.llm.mcp.registry import (
+    AssistantTool,
+    ToolContext,
+    ToolResult,
+    all_tools,
+    register_tool,
+)
+from libs.models.enums import Surface
+
+logger = structlog.get_logger(__name__)
+
+# ф9 wires the repeat-entry machinery; until then the nurse is always refused.
+_REPEAT_FLAG = False
+
+_KINDS = tuple(k.value for k in DoctorVerdictKind)
+_STEPS = ("treatment", "analyses")
+
+_RESPONSE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "kind": {
+            "type": "string",
+            "enum": list(_KINDS),
+            "description": (
+                "the doctor's verdict: approved (fits, with or without a plan) / "
+                "cure_first (treat, then decide) / rejected"
+            ),
+        },
+        "motivation": {
+            "type": "string",
+            "description": (
+                "the doctor's OWN reasoning, in his words — what the decision "
+                "rests on (never your summary of medicine he did not say)"
+            ),
+        },
+        "reason_code": {
+            "type": "string",
+            "description": "the closed reason code; use 'other' for anything else",
+        },
+        "evidence_file_nos": {
+            "type": "array",
+            "items": {"type": "integer"},
+            "description": (
+                "the file NUMBERS from your STATE list the decision rests on"
+            ),
+        },
+        "plan": {
+            "type": "array",
+            "description": "the executable plan steps (empty for a bare verdict)",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "order": {"type": "integer"},
+                    "step": {"type": "string", "enum": list(_STEPS)},
+                    "text_ru": {"type": "string"},
+                    "text_uz": {"type": "string"},
+                    "drug": {"type": "string"},
+                    "dose": {"type": "string"},
+                    "duration": {"type": "string"},
+                    "closing": {
+                        "type": "boolean",
+                        "description": (
+                            "true for the step that CONFIRMS recovery — a named "
+                            "re-take or an external doctor's clearance"
+                        ),
+                    },
+                },
+                "required": ["order", "step", "text_ru", "text_uz", "closing"],
+            },
+        },
+    },
+    "required": ["kind", "motivation", "reason_code", "evidence_file_nos", "plan"],
+}
+
+
+def _text(text: str) -> ToolResult:
+    return {"content": [{"type": "text", "text": text}]}
+
+
+def _error(text: str) -> ToolResult:
+    return {"content": [{"type": "text", "text": text}], "is_error": True}
+
+
+def _refuse(reason: str, text: str, ctx: ToolContext) -> ToolResult:
+    logger.info(
+        "doctor_tool_record_response_refused",
+        reason=reason,
+        case_id=ctx.case_id,
+        manager_id=ctx.telegram_id,
+    )
+    return _error(text)
+
+
+def _file_ids_by_no(snapshot: DoctorCaseSnapshot) -> dict[int, str]:
+    return {
+        ref.file_no: ref.file_id for rnd in snapshot.rounds for ref in rnd.file_refs
+    }
+
+
+def _parse_plan(raw: Any) -> list[VerdictPlanStep]:
+    steps: list[VerdictPlanStep] = []
+    for i, raw_step in enumerate(raw or [], start=1):
+        if not isinstance(raw_step, dict):
+            continue
+        # The schema enum is ADVISORY (never enforced server-side) — re-validate.
+        step_kind = str(raw_step.get("step", ""))
+        if step_kind not in _STEPS:
+            step_kind = "treatment"
+        order_raw = raw_step.get("order", i)
+        steps.append(
+            VerdictPlanStep(
+                order=int(order_raw) if str(order_raw).isdigit() else i,
+                step=step_kind,  # type: ignore[arg-type]
+                text_ru=str(raw_step.get("text_ru", "")),
+                text_uz=str(raw_step.get("text_uz", "")),
+                closing=bool(raw_step.get("closing")),
+                drug=_opt(raw_step.get("drug")),
+                dose=_opt(raw_step.get("dose")),
+                duration=_opt(raw_step.get("duration")),
+            )
+        )
+    return steps
+
+
+def _opt(raw: object) -> str | None:
+    return str(raw) if raw else None
+
+
+def _latinize_plan(steps: list[VerdictPlanStep], *, case_id: int) -> list[VerdictPlanStep]:
+    """Invariant 7: `text_uz` is the ONE Uzbek output of an otherwise-RU brain
+    (a manager reads it later) — it passes the Latin guard on its way to storage."""
+    return [
+        VerdictPlanStep(
+            order=s.order,
+            step=s.step,
+            text_ru=s.text_ru,
+            text_uz=guard_uzbek_latin(
+                s.text_uz, field="plan_text_uz", case_id=case_id
+            ),
+            closing=s.closing,
+            drug=s.drug,
+            dose=s.dose,
+            duration=s.duration,
+        )
+        for s in steps
+    ]
+
+
+async def _rights(
+    ctx: ToolContext, registry: DoctorRegistry, doctor_id: int
+) -> VerdictActor | None:
+    """The actor behind THIS call — resolved through the case's own group."""
+    row = registry.duty_row_for_doctor(doctor_id)
+    if row is None:
+        return None
+    repo = await ctx.container.get(DoctorRegistryRepository)
+    return await resolve_verdict_actor(
+        registry,
+        repo,
+        tg_group_id=row.tg_group_id,
+        group_db_id=row.group_db_id,
+        telegram_id=ctx.telegram_id,
+        repeat_flag=_REPEAT_FLAG,
+    )
+
+
+async def _run_record_response(  # noqa: C901, PLR0911, PLR0912
+    args: dict[str, Any], ctx: ToolContext
+) -> ToolResult:
+    if not ctx.confirmed:
+        return _refuse(
+            "not confirmed",
+            "error: not confirmed — call record_response only after the person "
+            "pressed ✅ on your confirm screen",
+            ctx,
+        )
+    if ctx.case_id is None:
+        logger.error(
+            "doctor_tool_record_response_no_case", manager_id=ctx.telegram_id
+        )
+        return _error(
+            "error: no doctor case in the dialog context — this tool works only "
+            "inside a girl's topic (developers notified)"
+        )
+
+    case_repo = await ctx.container.get(DoctorCaseRepository)
+    case = await case_repo.get(ctx.case_id)
+    if case is None:
+        logger.error("doctor_tool_record_response_case_gone", case_id=ctx.case_id)
+        return _error("error: the doctor case no longer exists (developers notified)")
+    snapshot = await case_repo.read_snapshot(ctx.case_id)
+    if not snapshot.rounds:
+        return _refuse(
+            "no round",
+            "refused: no delivered round yet — nothing was sent to the doctor, "
+            "so there is nothing to pronounce on",
+            ctx,
+        )
+
+    kind_raw = str(args.get("kind", ""))
+    if kind_raw not in _KINDS:
+        return _refuse(
+            "bad kind",
+            f"error: kind must be one of {', '.join(_KINDS)}",
+            ctx,
+        )
+    kind = DoctorVerdictKind(kind_raw)
+
+    registry = await ctx.container.get(DoctorRegistry)
+    actor = await _rights(ctx, registry, case.doctor_id)
+    if actor is None:
+        return _refuse(
+            "no rights",
+            "refused: only the duty doctor (or the главврач) of this group may "
+            "record a verdict; a nurse only for a repeat girl",
+            ctx,
+        )
+
+    motivation = str(args.get("motivation", "")).strip()
+    evidence_nos = [int(n) for n in args.get("evidence_file_nos", []) if _is_int(n)]
+    if not motivation:
+        return _refuse(
+            "empty motivation",
+            "refused: a verdict needs the doctor's motivation — ask him what the "
+            "decision rests on, in his own words",
+            ctx,
+        )
+    if not evidence_nos:
+        return _refuse(
+            "empty evidence",
+            "refused: a verdict needs evidence — point at the file NUMBERS from "
+            "your STATE list the decision rests on and let him confirm them",
+            ctx,
+        )
+
+    reason_code = str(args.get("reason_code", ""))
+    if reason_code not in VERDICT_REASON_CODES:
+        return _refuse(
+            "bad reason_code",
+            "error: reason_code must be one of: "
+            f"{', '.join(sorted(VERDICT_REASON_CODES))}",
+            ctx,
+        )
+
+    by_no = _file_ids_by_no(snapshot)
+    unknown = [n for n in evidence_nos if n not in by_no]
+    if unknown:
+        valid = f"1..{max(by_no)}" if by_no else "none"
+        return _refuse(
+            "unknown file_no",
+            f"error: file number(s) {unknown} do not exist — valid range: {valid}",
+            ctx,
+        )
+
+    plan = _parse_plan(args.get("plan"))
+    if kind is DoctorVerdictKind.CURE_FIRST and not any(s.closing for s in plan):
+        return _refuse(
+            "no closing step",
+            "refused: cure-first needs a closing step — a named re-take or an "
+            "external doctor's clearance. Ask what will confirm recovery.",
+            ctx,
+        )
+    plan = _latinize_plan(plan, case_id=ctx.case_id)
+
+    duty = registry.routing_duty_for_doctor(case.doctor_id)
+    if duty is None:
+        logger.error(
+            "doctor_tool_record_response_no_duty",
+            case_id=ctx.case_id,
+            doctor_id=case.doctor_id,
+        )
+        return _error(
+            "error: registry mis-seed — the case's doctor holds no verdict duty "
+            "(developers notified)"
+        )
+    if snapshot.header is None:
+        logger.error("doctor_tool_record_response_no_header", case_id=ctx.case_id)
+        return _error("error: the case has no header (developers notified)")
+
+    round_no = snapshot.rounds[-1].no
+    sink = await ctx.container.get(CandidateDoctorSink)
+    await sink.doctor_verdict(
+        contact_id=case.contact_id,
+        case_id=case.id,
+        doctor_id=case.doctor_id,
+        round_no=round_no,
+        program=snapshot.header.program,  # type: ignore[arg-type]
+        duty=duty.value,  # type: ignore[arg-type]
+        kind=kind,
+        motivation=motivation,
+        reason_code=reason_code,
+        evidence_file_ids=[by_no[n] for n in evidence_nos],
+        evidence_file_nos=evidence_nos,
+        plan=plan,
+        clinician_id=actor.clinician_id,
+        clinician_kind=actor.clinician_kind,
+        created_by=ctx.telegram_id,
+    )
+
+    # The event is the commit point (G10) — set the code-side truth strictly
+    # AFTER the insert returned, so a transport death cannot fake it (Clarify 4).
+    ctx.signals.verdict_committed = True
+    ctx.signals.verdict_kind = kind.value
+    ctx.signals.verdict_has_treatment = any(s.step == "treatment" for s in plan)
+    ctx.signals.verdict_has_analyses = any(s.step == "analyses" for s in plan)
+    logger.info(
+        "doctor_tool_record_response_committed",
+        case_id=case.id,
+        round_no=round_no,
+        kind=kind.value,
+        clinician_kind=actor.clinician_kind,
+        steps=len(plan),
+    )
+    return _text(f"recorded: {kind.value}")
+
+
+def _is_int(raw: object) -> bool:
+    return isinstance(raw, int) and not isinstance(raw, bool)
+
+
+def register() -> None:
+    if not any(t.name == "record_response" for t in all_tools()):
+        register_tool(
+            AssistantTool(
+                name="record_response",
+                description=(
+                    "Record the doctor's verdict for this girl: the kind, his own "
+                    "motivation, the reason code, the evidence file numbers and the "
+                    "executable plan. Call ONLY after he pressed ✅ on your confirm "
+                    "screen. The code refuses a verdict without motivation, evidence, "
+                    "rights, or (for cure_first) a closing step."
+                ),
+                input_schema=_RESPONSE_SCHEMA,
+                roles=frozenset(),
+                run=_run_record_response,
+                surfaces=frozenset({Surface.DOCTOR_OPERATOR}),
+            )
+        )
+
+
+register()

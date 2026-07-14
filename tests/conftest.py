@@ -76,6 +76,7 @@ _TOOL_MODULES = (
     "apps.potential.mcp_tools",
     "apps.potential.mcp_producer_tools",
     "apps.lab.mcp_tools",
+    "apps.doctor.mcp_tools",
 )
 
 

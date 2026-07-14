@@ -1,0 +1,344 @@
+"""ф5 §4.16-B: `record_response` — the CODE floor under the verdict.
+
+Every invariant is proven by its own refusal: the brain can say whatever it
+likes, but a verdict event without motivation, evidence, rights, a structural
+kind or (for cure-first) a closing step is NOT written. The refusals are
+brain-facing directives — they NAME the missing thing so the ladder can continue.
+"""
+
+from __future__ import annotations
+
+import importlib
+from datetime import UTC, datetime
+from typing import Any
+from unittest.mock import AsyncMock
+
+import pytest
+import structlog
+
+from apps.doctor.config import DoctorGroupConfig, DoctorRegistry, DutyRow
+from apps.doctor.models.case import DoctorCase
+from apps.doctor.models.enums import DoctorDutyKind, DoctorGroupLabel
+from apps.doctor.models.snapshot import (
+    CaseHeader,
+    CaseRound,
+    DoctorCaseSnapshot,
+    FileRefEntry,
+)
+from apps.doctor.repositories.case_repo import DoctorCaseRepository
+from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
+from libs.doctor_link import CandidateDoctorSink
+from libs.llm.mcp.registry import (
+    AssistantTool,
+    ToolContext,
+    all_tools,
+    clear_registry,
+)
+from libs.models.enums import Surface
+
+pytestmark = [pytest.mark.asyncio]
+
+_TG_GROUP = -100_1
+_GROUP_DB = 1
+_DOCTOR_TG = 500
+_CHIEF_TG = 700
+_NURSE_TG = 800
+_STRANGER_TG = 900
+_CASE_ID = 11
+_CONTACT_ID = 77
+
+
+def _registry() -> DoctorRegistry:
+    def _row(duty_id: int, doctor_id: int, duty: DoctorDutyKind, tg: int) -> DutyRow:
+        return DutyRow(
+            duty_id=duty_id,
+            doctor_id=doctor_id,
+            doctor_telegram_id=tg,
+            doctor_full_name="Иванова Наталья",
+            duty=duty,
+            group_db_id=_GROUP_DB,
+            tg_group_id=_TG_GROUP,
+            is_primary=True,
+        )
+
+    return DoctorRegistry(
+        groups=(
+            DoctorGroupConfig(
+                group_db_id=_GROUP_DB,
+                tg_group_id=_TG_GROUP,
+                label=DoctorGroupLabel.DOCTOR_1,
+            ),
+        ),
+        duties=(
+            _row(1, 10, DoctorDutyKind.SURROGATE_VERDICT, _DOCTOR_TG),
+            _row(2, 30, DoctorDutyKind.VERDICT_OVERRIDE, _CHIEF_TG),
+        ),
+    )
+
+
+def _snapshot() -> DoctorCaseSnapshot:
+    return DoctorCaseSnapshot(
+        header=CaseHeader(
+            passport_file_id="pp",
+            program="surrogate",
+            girl_name="Каримова Камила",
+            checklist=["ОАК", "ПЦР"],
+        ),
+        rounds=[
+            CaseRound(
+                no=1,
+                kind="primary",
+                send_id=5,
+                file_refs=[
+                    FileRefEntry(file_no=3, file_id="f-oak", kind="photo"),
+                    FileRefEntry(file_no=7, file_id="f-pcr", kind="document"),
+                ],
+            )
+        ],
+    )
+
+
+def _case() -> DoctorCase:
+    return DoctorCase(
+        id=_CASE_ID,
+        contact_id=_CONTACT_ID,
+        doctor_id=10,
+        topic_thread_id=42,
+        pending_question=False,
+        last_activity_at=datetime(2026, 7, 14, tzinfo=UTC),
+    )
+
+
+class _Container:
+    """Type-dispatching stub of the APP parent container (the MCP1 lesson)."""
+
+    def __init__(self, *, sink: AsyncMock, case_repo: AsyncMock, reg_repo: AsyncMock):
+        self._by_type: dict[Any, Any] = {
+            CandidateDoctorSink: sink,
+            DoctorCaseRepository: case_repo,
+            DoctorRegistryRepository: reg_repo,
+            DoctorRegistry: _registry(),
+        }
+
+    async def get(self, key: Any) -> Any:
+        return self._by_type[key]
+
+
+def _tool() -> AssistantTool:
+    clear_registry()  # xdist: the registry is process-global (ф1 lesson)
+    import apps.doctor.mcp_tools
+
+    importlib.reload(apps.doctor.mcp_tools)
+    return next(t for t in all_tools() if t.name == "record_response")
+
+
+def _ctx(
+    container: _Container,
+    *,
+    telegram_id: int = _DOCTOR_TG,
+    confirmed: bool = True,
+    case_id: int | None = _CASE_ID,
+) -> ToolContext:
+    return ToolContext(
+        telegram_id=telegram_id,
+        role=None,
+        bot=AsyncMock(),
+        container=container,  # type: ignore[arg-type]
+        surface=Surface.DOCTOR_OPERATOR,
+        contact_id=_CONTACT_ID,
+        case_id=case_id,
+        confirmed=confirmed,
+    )
+
+
+def _args(**over: Any) -> dict[str, Any]:
+    args: dict[str, Any] = {
+        "kind": "cure_first",
+        "motivation": "ОАК от 8 июня — гемоглобин 90, анемия",
+        "reason_code": "hemoglobin",
+        "evidence_file_nos": [3],
+        "plan": [
+            {
+                "order": 1,
+                "step": "treatment",
+                "text_ru": "Феррум Лек 1 таб × 2 р/день, 1 месяц",
+                "text_uz": "Ferrum Lek 1 tab × 2 marta kuniga, 1 oy",
+                "drug": "Феррум Лек",
+                "dose": "1 таб × 2 р/день",
+                "duration": "1 месяц",
+                "closing": False,
+            },
+            {
+                "order": 2,
+                "step": "analyses",
+                "text_ru": "ОАК повторно после курса",
+                "text_uz": "Kursdan keyin UQT qayta",
+                "closing": True,
+            },
+        ],
+    }
+    args.update(over)
+    return args
+
+
+def _stubs() -> tuple[AsyncMock, AsyncMock, AsyncMock, _Container]:
+    sink = AsyncMock(spec=CandidateDoctorSink)
+    case_repo = AsyncMock(spec=DoctorCaseRepository)
+    case_repo.get.return_value = _case()
+    case_repo.read_snapshot.return_value = _snapshot()
+    reg_repo = AsyncMock(spec=DoctorRegistryRepository)
+    reg_repo.nurse_id_of_group.return_value = None
+    return sink, case_repo, reg_repo, _Container(
+        sink=sink, case_repo=case_repo, reg_repo=reg_repo
+    )
+
+
+def _refused(result: dict[str, Any]) -> str:
+    assert result.get("is_error") is True
+    return str(result["content"][0]["text"])
+
+
+# ── the pass path ────────────────────────────────────────────────────────────
+
+
+async def test_records_the_verdict_with_resolved_evidence_and_duty() -> None:
+    sink, _repo, _reg, container = _stubs()
+    ctx = _ctx(container)
+    with structlog.testing.capture_logs() as logs:
+        result = await _tool().run(_args(), ctx)
+
+    assert result.get("is_error") is not True
+    sink.doctor_verdict.assert_awaited_once()
+    kwargs = sink.doctor_verdict.await_args.kwargs
+    assert kwargs["contact_id"] == _CONTACT_ID
+    assert kwargs["case_id"] == _CASE_ID
+    assert kwargs["doctor_id"] == 10
+    assert kwargs["round_no"] == 1
+    assert kwargs["program"] == "surrogate"
+    assert kwargs["duty"] == "surrogate_verdict"  # the fold discriminator (K-1)
+    assert kwargs["kind"].value == "cure_first"
+    assert kwargs["reason_code"] == "hemoglobin"
+    assert kwargs["evidence_file_nos"] == [3]
+    assert kwargs["evidence_file_ids"] == ["f-oak"]  # NUMBERS in, ids resolved
+    assert kwargs["clinician_id"] == 10
+    assert kwargs["clinician_kind"] == "doctor"
+    assert kwargs["created_by"] == _DOCTOR_TG
+    assert [s.closing for s in kwargs["plan"]] == [False, True]
+    # the code-set outcome flag — as model-proof as a DB row (Clarify 4)
+    assert ctx.signals.verdict_committed is True
+    assert ctx.signals.verdict_kind == "cure_first"
+    assert ctx.signals.verdict_has_treatment is True
+    assert ctx.signals.verdict_has_analyses is True
+    assert any(
+        e["event"] == "doctor_tool_record_response_committed" for e in logs
+    )
+
+
+async def test_supersede_is_allowed_append_only() -> None:
+    sink, _repo, _reg, container = _stubs()
+    tool = _tool()
+    await tool.run(_args(), _ctx(container))
+    result = await tool.run(_args(kind="rejected", plan=[]), _ctx(container))
+    assert result.get("is_error") is not True
+    assert sink.doctor_verdict.await_count == 2
+
+
+async def test_uzbek_plan_text_is_latinized_at_the_seam() -> None:
+    # Invariant 7: the one Uzbek output the doctor brain produces passes the
+    # Latin guard on its way to storage (the manager reads it later).
+    sink, _repo, _reg, container = _stubs()
+    args = _args()
+    args["plan"][0]["text_uz"] = "Ferrum Lek 1 tab, 1 ой"  # Cyrillic slipped in
+    await _tool().run(args, _ctx(container))
+    stored = sink.doctor_verdict.await_args.kwargs["plan"][0].text_uz
+    assert "ой" not in stored
+    assert stored.endswith("oy")
+
+
+# ── the refusal matrix (one test per invariant) ──────────────────────────────
+
+
+async def test_refuses_before_the_confirm_press() -> None:
+    _sink, _repo, _reg, container = _stubs()
+    text = _refused(await _tool().run(_args(), _ctx(container, confirmed=False)))
+    assert "✅" in text
+
+
+async def test_refuses_without_a_case_in_context() -> None:
+    _sink, _repo, _reg, container = _stubs()
+    with structlog.testing.capture_logs() as logs:
+        text = _refused(await _tool().run(_args(), _ctx(container, case_id=None)))
+    assert "case" in text.lower()
+    assert any(e["log_level"] == "error" for e in logs)  # the seam lost the case
+
+
+async def test_refuses_an_unknown_kind_naming_the_three() -> None:
+    _sink, _repo, _reg, container = _stubs()
+    text = _refused(await _tool().run(_args(kind="maybe"), _ctx(container)))
+    assert "approved" in text and "cure_first" in text and "rejected" in text
+
+
+async def test_refuses_a_writer_without_verdict_rights() -> None:
+    sink, _repo, _reg, container = _stubs()
+    text = _refused(
+        await _tool().run(_args(), _ctx(container, telegram_id=_STRANGER_TG))
+    )
+    assert "duty" in text or "nurse" in text
+    sink.doctor_verdict.assert_not_awaited()
+
+
+async def test_refuses_a_nurse_on_a_non_repeat_girl() -> None:
+    sink, _repo, reg_repo, container = _stubs()
+    reg_repo.nurse_id_of_group.return_value = 42  # she IS a nurse of this group
+    text = _refused(await _tool().run(_args(), _ctx(container, telegram_id=_NURSE_TG)))
+    assert "nurse" in text
+    sink.doctor_verdict.assert_not_awaited()
+
+
+async def test_refuses_an_empty_motivation() -> None:
+    _sink, _repo, _reg, container = _stubs()
+    text = _refused(await _tool().run(_args(motivation="  "), _ctx(container)))
+    assert "motivation" in text
+
+
+async def test_refuses_empty_evidence() -> None:
+    _sink, _repo, _reg, container = _stubs()
+    text = _refused(await _tool().run(_args(evidence_file_nos=[]), _ctx(container)))
+    assert "evidence" in text
+
+
+async def test_refuses_an_unknown_reason_code_listing_the_allowed() -> None:
+    _sink, _repo, _reg, container = _stubs()
+    text = _refused(await _tool().run(_args(reason_code="vibes"), _ctx(container)))
+    assert "hemoglobin" in text and "other" in text
+
+
+async def test_refuses_an_unknown_file_number_with_the_valid_range() -> None:
+    # G4 / F-Z8a: the model carries NUMBERS; the code resolves the ids and names
+    # the range instead of trusting an invented one.
+    _sink, _repo, _reg, container = _stubs()
+    text = _refused(await _tool().run(_args(evidence_file_nos=[9]), _ctx(container)))
+    assert "9" in text and "1..7" in text
+
+
+async def test_refuses_cure_first_without_a_closing_step() -> None:
+    _sink, _repo, _reg, container = _stubs()
+    args = _args()
+    args["plan"] = [args["plan"][0]]  # treatment only — nothing closes the loop
+    text = _refused(await _tool().run(args, _ctx(container)))
+    assert "closing" in text
+    # ...while `approved` + the same plan is exempt (a re-take is not always needed)
+    ok = await _tool().run(_args(kind="approved", plan=args["plan"]), _ctx(container))
+    assert ok.get("is_error") is not True
+
+
+async def test_refuses_when_no_round_was_delivered_yet() -> None:
+    sink, case_repo, _reg, container = _stubs()
+    case_repo.read_snapshot.return_value = DoctorCaseSnapshot()
+    text = _refused(await _tool().run(_args(), _ctx(container)))
+    assert "round" in text
+    sink.doctor_verdict.assert_not_awaited()
+
+
+async def test_tool_is_gated_to_the_doctor_surface_only() -> None:
+    assert _tool().surfaces == frozenset({Surface.DOCTOR_OPERATOR})

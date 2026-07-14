@@ -61,6 +61,14 @@ class ToolSignals:
     # The live capture handle for the MCP _handler's tool_call/tool_result
     # turns. TYPE_CHECKING-typed: no runtime libs.llm.capture import here.
     capture: DialogHandle | None = None
+    # ф5 §4.8: code-set truth for the doctor's verdict (the `deliver_committed`
+    # pattern). `record_response` sets these strictly AFTER the candidate event
+    # was written — the ✅ seatbelt reads `verdict_committed`, and the commit
+    # chain reads the kind/components to paint tails, glyphs and captions.
+    verdict_committed: bool = False
+    verdict_kind: str | None = None
+    verdict_has_treatment: bool = False
+    verdict_has_analyses: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,6 +106,10 @@ class ToolContext:
     # FK-crashed on 0 and could dispatch ANOTHER girl). Producer write tools
     # key on it; other surfaces leave it None.
     contact_id: int | None = None
+    # The CODE-supplied doctor-case id (ф5) — set by the doctor dialog at the
+    # seam, same never-a-model-arg contract as contact_id above.
+    # `record_response` refuses loudly when it is None (the seam lost the case).
+    case_id: int | None = None
     # №16a seatbelt: True ONLY on the ✅ (CONFIRMED) turn — the adapter sets it
     # there and nowhere else, so a write tool called mid-dialog (before the
     # manager confirmed) refuses in CODE, not just in the brain's text rules.

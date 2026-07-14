@@ -12,6 +12,12 @@ from dataclasses import dataclass
 from apps.doctor.models.enums import DoctorDutyKind, DoctorGroupLabel
 
 
+# The duties that ROUTE a girl to a doctor (a chief's override is not one).
+_VERDICT_DUTIES = frozenset(
+    {DoctorDutyKind.SURROGATE_VERDICT, DoctorDutyKind.DONOR_VERDICT}
+)
+
+
 @dataclass(frozen=True, slots=True)
 class DoctorGroupConfig:
     """One doctor Telegram group as the registry sees it."""
@@ -67,3 +73,26 @@ class DoctorRegistry:
             for row in self.duties
             if row.tg_group_id == tg_group_id
         )
+
+    def doctor_ids(self, tg_group_id: int) -> frozenset[int]:
+        """DB doctor ids serving this group — the case-lookup scope (ф5): a
+        topic thread id is unique per GROUP only, and there are two groups."""
+        return frozenset(
+            row.doctor_id for row in self.duties if row.tg_group_id == tg_group_id
+        )
+
+    def duty_row_for_doctor(self, doctor_id: int) -> DutyRow | None:
+        """The doctor's first duty row — carries his group ids (ф5 rights)."""
+        for row in self.duties:
+            if row.doctor_id == doctor_id:
+                return row
+        return None
+
+    def routing_duty_for_doctor(self, doctor_id: int) -> DoctorDutyKind | None:
+        """The case's routing duty = the doctor's VERDICT duty (ф5 fold
+        discriminator). `verdict_override` (главврач) is excluded: he holds no
+        cases of his own, so it can never route one."""
+        for row in self.duties:
+            if row.doctor_id == doctor_id and row.duty in _VERDICT_DUTIES:
+                return row.duty
+        return None

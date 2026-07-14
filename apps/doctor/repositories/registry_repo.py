@@ -61,6 +61,26 @@ class DoctorRegistryRepository:
         )
         return DoctorRegistry(groups=groups, duties=duties)
 
+    async def nurse_id_of_group(
+        self, *, group_db_id: int, telegram_id: int
+    ) -> int | None:
+        """The `nurses.id` of an active nurse of this group, or None (ф5 rights:
+        a recorded verdict is attributed to a row id, never to a telegram id)."""
+        nurse_id: int | None = await self._pool.fetchval(
+            """
+            SELECT n.id
+            FROM call_bot.nurses n
+            JOIN call_bot.doctor_nurse dn ON dn.nurse_id = n.id
+            JOIN call_bot.doctor_duties d ON d.doctor_id = dn.doctor_id
+            WHERE d.group_id = $1 AND d.is_active
+              AND n.is_active AND n.telegram_id = $2
+            LIMIT 1
+            """,
+            group_db_id,
+            telegram_id,
+        )
+        return nurse_id
+
     async def is_nurse_of_group(self, *, group_db_id: int, telegram_id: int) -> bool:
         """True if `telegram_id` is an active nurse of a doctor serving this group."""
         return bool(
