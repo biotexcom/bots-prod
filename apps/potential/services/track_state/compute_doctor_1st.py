@@ -130,4 +130,32 @@ def compute_doctor_1st(
                 "doctor_1st_dispatched", event_id=ev.id, contact_id=ev.contact_id
             )
 
+        elif et == EventType.DOCTOR_VERDICT:
+            # ф5: the conveyor verdict closes the blue wait; latest-wins (§4.16-B5).
+            if p.get("duty") != "surrogate_verdict":
+                continue
+            chain.reset()
+            kind_val = str(p.get("kind", ""))
+            if kind_val not in ("approved", "cure_first", "rejected"):
+                logger.warning(
+                    "doctor_1st_unknown_verdict_ignored",
+                    event_id=ev.id,
+                    contact_id=ev.contact_id,
+                    verdict=kind_val,
+                )
+                continue
+            state = Doctor1stState(
+                kind=(
+                    TrackBStageKind.CLOSED_NEGATIVE
+                    if kind_val == "rejected"
+                    else TrackBStageKind.CLOSED_SUCCESS
+                ),
+                closed_at=ev.created_at.astimezone(TASHKENT).date(),
+                verdict=kind_val,
+                closed_event_id=ev.id,
+            )
+            logger.debug(
+                "doctor_1st_verdict", event_id=ev.id, contact_id=ev.contact_id
+            )
+
     return state
