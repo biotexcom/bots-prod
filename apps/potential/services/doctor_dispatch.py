@@ -1,0 +1,180 @@
+"""DoctorDispatchService — the potential-side trigger of the doctor conveyor.
+
+When a girl's lab work reads «собрано» the sink fires this (supervised f&f, D2 —
+the lab tool never waits on doctor Telegram I/O). It reads the girl + her
+effective program, dispatches through the `DoctorDispatcher` port, and writes the
+`SENT_TO_DOCTOR` commit mark (idempotent: SELECT-then-skip on `send_id`). A
+registry mis-seed / missing program returns False without writing — the sweep
+(T15) retries + escalates so no girl is ever lost.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from typing import cast
+from uuid import uuid4
+
+import asyncpg
+import structlog
+from structlog.contextvars import bound_contextvars
+
+from apps.potential.models.enums import EventType
+from apps.potential.repositories.candidate_events_repo import (
+    CandidateEventsRepository,
+)
+from apps.potential.services.track_state.effective_program import (
+    compute_effective_program,
+)
+from libs.doctor_link import DoctorDispatcher, DoctorNotConfiguredError
+from libs.lab_link import LabLinkProgram
+
+logger = structlog.get_logger(__name__)
+
+_VALID_PROGRAMS = ("surrogate", "surrogate_donor", "donor")
+
+# Strong-ref set so the supervised f&f dispatch tasks aren't GC'd mid-flight
+# (async-python-patterns / error-handling.md §7).
+_DISPATCH_TASKS: set[asyncio.Task[bool]] = set()
+
+
+def _log_dispatch_task(task: asyncio.Task[bool]) -> None:
+    if task.cancelled():
+        return
+    exc = task.exception()
+    if exc is not None:
+        logger.error("doctor_dispatch_failed", error=str(exc), exc_info=exc)
+
+
+def fire_dispatch(
+    service: DoctorDispatchService, *, contact_id: int, send_id: int
+) -> None:
+    """Supervised fire-and-forget dispatch — strong-ref set + done-callback that
+    logs doctor_dispatch_failed at ERROR (error topic). The lab tool never waits
+    on doctor Telegram I/O (D2)."""
+    task = asyncio.create_task(
+        service.dispatch_one(contact_id=contact_id, send_id=send_id)
+    )
+    _DISPATCH_TASKS.add(task)
+    task.add_done_callback(_DISPATCH_TASKS.discard)
+    task.add_done_callback(_log_dispatch_task)
+
+
+async def drain_pending_dispatch_tasks() -> None:
+    """Await the supervised f&f dispatch tasks (E2E teardown — testing.md §21)."""
+    if _DISPATCH_TASKS:
+        await asyncio.gather(*_DISPATCH_TASKS, return_exceptions=True)
+
+
+class DoctorDispatchService:
+    """Reads the girl, routes her to her doctor, writes the SENT_TO_DOCTOR mark."""
+
+    __slots__ = ("_dispatcher", "_events", "_pool")
+
+    def __init__(self, pool: asyncpg.Pool, dispatcher: DoctorDispatcher) -> None:
+        self._pool = pool
+        self._dispatcher = dispatcher
+        self._events = CandidateEventsRepository(pool)
+
+    async def dispatch_one(self, *, contact_id: int, send_id: int) -> bool:
+        """True = SENT_TO_DOCTOR now exists (dispatched or already there)."""
+        with bound_contextvars(flow_run_id=str(uuid4())):
+            logger.info(
+                "doctor_dispatch_started", contact_id=contact_id, send_id=send_id
+            )
+            if await self._already_sent(contact_id, send_id):
+                logger.info(
+                    "doctor_dispatch_skipped_duplicate",
+                    contact_id=contact_id,
+                    send_id=send_id,
+                )
+                return True
+            row = await self._pool.fetchrow(
+                "SELECT name, program_type FROM call_bot.contacts WHERE id=$1",
+                contact_id,
+            )
+            if row is None:
+                logger.error(
+                    "doctor_dispatch_failed",
+                    contact_id=contact_id,
+                    send_id=send_id,
+                    reason="no_contact",
+                )
+                return False
+            events = await self._events.get_for_contact(contact_id)
+            program = compute_effective_program(row["program_type"], events)
+            if program not in _VALID_PROGRAMS:
+                logger.error(
+                    "doctor_dispatch_failed",
+                    contact_id=contact_id,
+                    send_id=send_id,
+                    reason="no_program",
+                )
+                return False
+            manager = await self._manager_pseudonym(contact_id)
+            try:
+                result = await self._dispatcher.dispatch_case(
+                    contact_id=contact_id,
+                    program=cast(LabLinkProgram, program),
+                    send_id=send_id,
+                    girl_name=row["name"] or "",
+                    manager=manager,
+                )
+            except DoctorNotConfiguredError:
+                logger.error(
+                    "doctor_dispatch_failed",
+                    contact_id=contact_id,
+                    send_id=send_id,
+                    reason="not_configured",
+                )
+                return False
+            await self._pool.execute(
+                "INSERT INTO call_bot.candidate_events "
+                "(contact_id, event_type, payload, created_by) VALUES ($1, $2, $3, 0)",
+                contact_id,
+                EventType.SENT_TO_DOCTOR.value,
+                {
+                    "send_id": send_id,
+                    "case_id": result.case_id,
+                    "doctor_id": result.doctor_id,
+                    "round_no": result.round_no,
+                    "round_kind": "primary",
+                    "duty": result.duty,
+                    "slots": [
+                        {"slot_id": sid, "label_ru": lbl} for sid, lbl in result.slots
+                    ],
+                },
+            )
+            logger.info(
+                "doctor_dispatch_completed",
+                contact_id=contact_id,
+                send_id=send_id,
+                case_id=result.case_id,
+                duty=result.duty,
+            )
+            return True
+
+    async def run_sweep_once(self) -> int:
+        """Re-dispatch every pending collected girl (the retry sweep — filled T15)."""
+        raise NotImplementedError
+
+    async def _already_sent(self, contact_id: int, send_id: int) -> bool:
+        row = await self._pool.fetchval(
+            "SELECT id FROM call_bot.candidate_events "
+            "WHERE contact_id=$1 AND event_type='sent_to_doctor' "
+            "AND payload->>'send_id' = $2 LIMIT 1",
+            contact_id,
+            str(send_id),
+        )
+        return row is not None
+
+    async def _manager_pseudonym(self, contact_id: int) -> str | None:
+        pseudonym: str | None = await self._pool.fetchval(
+            """
+            SELECT m.pseudonym
+            FROM call_bot.contacts c
+            JOIN call_bot.managers m ON m.telegram_id = c.assigned_to
+            WHERE c.id = $1
+            """,
+            contact_id,
+        )
+        return pseudonym

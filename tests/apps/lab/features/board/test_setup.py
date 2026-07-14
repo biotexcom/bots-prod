@@ -11,6 +11,7 @@ from redis.asyncio import Redis
 from apps.lab.features.board import setup
 from apps.lab.providers import get_all_providers
 from apps.potential.providers.lab_sink import LabSinkProvider
+from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from libs.core.config import Settings
 from libs.files.capture import FileCaptureService
 from libs.middleware.feature.topic_group_guard import TopicGroupGuard
@@ -26,6 +27,12 @@ class _TestInfra(Provider):
     @provide(scope=Scope.APP)
     def settings(self) -> Settings:
         return self._settings
+
+    @provide(scope=Scope.APP)
+    def doctor_dispatch(self) -> DoctorDispatchService:
+        # ф4: the sink depends on the dispatch trigger; this lab test does not
+        # exercise the doctor conduit — a mock keeps its graph lab-only.
+        return AsyncMock(spec=DoctorDispatchService)
 
     @provide(scope=Scope.APP)
     def bot(self) -> Bot:

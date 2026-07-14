@@ -9,11 +9,13 @@ from dishka import Provider, Scope, make_async_container, provide
 from fakeredis.aioredis import FakeRedis
 from redis.asyncio import Redis
 
+from apps.doctor.providers import get_all_providers as get_doctor_providers
 from apps.lab.config import LabConfig
 from apps.lab.providers import get_all_providers
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.send_service import SendService
+from apps.potential.providers.doctor_dispatch import DoctorDispatchProvider
 from apps.potential.providers.lab_sink import LabSinkProvider
 from libs.core.config import Settings
 from libs.files.capture import FileCaptureService
@@ -21,6 +23,7 @@ from libs.llm.engine.claude_process_manager import DENY_ALL_FS
 from libs.models.enums import Surface
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
+from libs.storage.blob import BlobStore
 
 
 class _TestInfra(Provider):
@@ -51,6 +54,11 @@ class _TestInfra(Provider):
         # exercised by tests/libs/providers/test_conduit_providers.py.
         return AsyncMock(spec=FileCaptureService)
 
+    @provide(scope=Scope.APP)
+    def blob(self) -> BlobStore:
+        # ф4: the sink now depends on the doctor dispatch → delivery → BlobStore.
+        return AsyncMock(spec=BlobStore)
+
 
 async def test_group_sender_resolves_at_app_scope(settings: Settings) -> None:
     from libs.telegram.group_sender import GroupSender
@@ -61,6 +69,8 @@ async def test_group_sender_resolves_at_app_scope(settings: Settings) -> None:
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
         LabSinkProvider(),
         *get_all_providers(),
+        DoctorDispatchProvider(),
+        *get_doctor_providers(),
     )
     try:
         sender = await container.get(GroupSender)
@@ -76,12 +86,14 @@ async def test_container_resolves_lab_services(settings: Settings) -> None:
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
         LabSinkProvider(),  # C-Exec-4
         *get_all_providers(),
+        DoctorDispatchProvider(),
+        *get_doctor_providers(),
     )
     try:
         # 1c §4.9: the registry is DB-backed — one lab_partners row via the
         # mocked pool becomes the LabConfig snapshot.
         pool = await container.get(asyncpg.Pool)
-        pool.fetch.return_value = [
+        lab_rows = [
             {
                 "id": 7,
                 "name": "Lab",
@@ -91,6 +103,13 @@ async def test_container_resolves_lab_services(settings: Settings) -> None:
                 "is_active": True,
             }
         ]
+
+        def _fetch(query: str, *_a: object, **_k: object) -> list[dict[str, object]]:
+            # ф4: SendService now transitively pulls the doctor registry (sink →
+            # dispatch → registry) — feed lab rows only to the lab_partners query.
+            return lab_rows if "lab_partners" in query else []
+
+        pool.fetch.side_effect = _fetch
         registry = await container.get(dict[int, LabConfig])
         assert set(registry) == {7}
         assert registry[7].group_id == -100123
@@ -114,6 +133,8 @@ async def test_lab_intake_service_wires_operator_brain(settings: Settings) -> No
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
         LabSinkProvider(),  # C-Exec-4
         *get_all_providers(),
+        DoctorDispatchProvider(),
+        *get_doctor_providers(),
     )
     try:
         pool = await container.get(asyncpg.Pool)
@@ -155,6 +176,8 @@ async def test_lab_dialog_manager_distinct_key_lab_namespace(
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
         LabSinkProvider(),  # C-Exec-4
         *get_all_providers(),
+        DoctorDispatchProvider(),
+        *get_doctor_providers(),
     )
     try:
         pool = await container.get(asyncpg.Pool)

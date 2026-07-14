@@ -1,6 +1,8 @@
 """Tests for provider auto-discovery and REQUEST scope providers."""
 
-from dishka import Provider, make_async_container
+from unittest.mock import AsyncMock
+
+from dishka import Provider, Scope, make_async_container, provide
 
 from apps.call_bot.providers import get_all_providers
 from apps.call_bot.repositories.contact_phone_repo import ContactPhoneRepository
@@ -17,12 +19,23 @@ from apps.call_bot.services.disposition_service import DispositionService
 from apps.call_bot.services.protocols import BatchFetcher, DispositionApplier
 from apps.potential.providers import get_all_providers as get_selection_providers
 from apps.qa.providers import get_all_providers as get_qa_providers
+from libs.doctor_link import DoctorDispatcher
 from libs.providers import get_libs_providers
 from libs.repositories.protocols import (
     ManagerAuthChecker,
     ManagerListReader,
     ManagerRoleReader,
 )
+
+
+class _MockDoctorDispatcher(Provider):
+    """ф4: the potential graph now includes DoctorDispatchProvider (needs the
+    DoctorDispatcher port) + LabSinkProvider (needs the dispatch service) — a
+    mocked port keeps this call_bot wiring test off the full doctor/lab graph."""
+
+    @provide(scope=Scope.APP)
+    def dispatcher(self) -> DoctorDispatcher:
+        return AsyncMock(spec=DoctorDispatcher)
 
 
 def _all_providers() -> tuple[Provider, ...]:
@@ -34,6 +47,7 @@ def _all_providers() -> tuple[Provider, ...]:
         *get_all_providers(),
         *get_selection_providers(),
         *get_qa_providers(),
+        _MockDoctorDispatcher(),
     )
 
 

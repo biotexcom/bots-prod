@@ -20,6 +20,7 @@ from apps.potential.services.protocols import (
     OtherSaver,
 )
 from libs.core.config import Settings
+from libs.doctor_link import DoctorDispatcher
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.repositories.protocols import (
@@ -42,6 +43,13 @@ class _StubInfra(Provider):
         from fakeredis.aioredis import FakeRedis
 
         return FakeRedis(decode_responses=True)
+
+    @provide(scope=Scope.APP)
+    def doctor_dispatcher(self) -> DoctorDispatcher:
+        # ф4: get_all_providers() now includes DoctorDispatchProvider (needs the
+        # DoctorDispatcher port) + LabSinkProvider (needs the dispatch service) —
+        # a mocked port keeps this potential-only wiring test decoupled.
+        return AsyncMock(spec=DoctorDispatcher)
 
     @provide(scope=Scope.APP)
     def pool(self) -> asyncpg.Pool:

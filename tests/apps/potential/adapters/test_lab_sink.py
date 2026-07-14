@@ -203,3 +203,49 @@ async def test_lab_message_no_reply_is_free_note(
     assert "reply_to_event_id" not in lab_msgs[0].payload
     assert lab_msgs[0].payload["file_ids"] == ["f-1"]
     assert lab_msgs[0].payload["send_id"] is None
+
+
+async def test_analyses_collected_fires_doctor_dispatch(
+    test_pool: asyncpg.Pool,
+    cleanup_pg: None,
+) -> None:
+    # ф4: a wired sink fires the supervised f&f conveyor dispatch after «собрано».
+    from unittest.mock import AsyncMock
+
+    from apps.potential.services.doctor_dispatch import (
+        DoctorDispatchService,
+        drain_pending_dispatch_tasks,
+    )
+
+    cid = await _seed_contact(test_pool)
+    await test_pool.execute(
+        "UPDATE call_bot.contacts SET program_type='surrogate' WHERE id=$1", cid
+    )
+    dispatcher = AsyncMock()
+    from libs.doctor_link import DispatchResult
+
+    dispatcher.dispatch_case.return_value = DispatchResult(
+        case_id=1, doctor_id=2, round_no=1, duty="surrogate_verdict", slots=()
+    )
+    svc = DoctorDispatchService(test_pool, dispatcher)
+    sink = EventCandidateLabSink(test_pool, doctor_dispatch=svc)
+
+    await sink.analyses_collected(
+        contact_id=cid, send_id=10, collected_on=date(2026, 7, 10), deviations=[]
+    )
+    await drain_pending_dispatch_tasks()
+    dispatcher.dispatch_case.assert_awaited_once()
+
+
+async def test_analyses_collected_without_dispatch_stays_inert(
+    test_pool: asyncpg.Pool,
+    cleanup_pg: None,
+) -> None:
+    # C14: a None-wired sink behaves exactly as before — no dispatch, no error.
+    cid = await _seed_contact(test_pool)
+    sink = EventCandidateLabSink(test_pool)
+    await sink.analyses_collected(
+        contact_id=cid, send_id=10, collected_on=date(2026, 7, 10), deviations=[]
+    )
+    evs = await _events_of(test_pool, cid, EventType.ANALYSES_COLLECTED)
+    assert len(evs) == 1

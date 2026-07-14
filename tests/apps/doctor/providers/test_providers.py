@@ -18,6 +18,7 @@ from redis.asyncio import Redis
 from apps.doctor.providers import get_all_providers as get_doctor_providers
 from apps.doctor.services.board_service import DoctorBoardService
 from apps.lab.providers import get_all_providers as get_lab_providers
+from apps.potential.providers.doctor_dispatch import DoctorDispatchProvider
 from apps.potential.providers.lab_sink import LabSinkProvider
 from libs.core.config import Settings
 from libs.doctor_link import DoctorDispatcher
@@ -67,6 +68,7 @@ async def test_container_resolves_doctor_dispatcher(settings: Settings) -> None:
         ClaudePoolProvider(),
         DialogCaptureProvider(),
         LabSinkProvider(),
+        DoctorDispatchProvider(),  # ф4: the sink's dispatch-service dep
         *get_lab_providers(),
         *get_doctor_providers(),
     )

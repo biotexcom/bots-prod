@@ -13,6 +13,7 @@ import asyncpg
 from dishka import Provider, Scope, provide
 
 from apps.potential.adapters.lab_sink import EventCandidateLabSink
+from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from libs.lab_link import CandidateLabSink
 
 
@@ -20,5 +21,8 @@ class LabSinkProvider(Provider):
     scope = Scope.APP
 
     @provide
-    def sink(self, pool: asyncpg.Pool) -> CandidateLabSink:
-        return EventCandidateLabSink(pool)
+    def sink(
+        self, pool: asyncpg.Pool, doctor_dispatch: DoctorDispatchService
+    ) -> CandidateLabSink:
+        # ф4: inject the conveyor dispatch trigger so «собрано» reaches the doctor.
+        return EventCandidateLabSink(pool, doctor_dispatch=doctor_dispatch)

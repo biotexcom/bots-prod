@@ -31,6 +31,7 @@ from apps.lab.features import auto_discover as discover_lab
 from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.potential.providers.lab_sink import LabSinkProvider
+from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from libs.core.config import Settings, get_settings
 from libs.providers import get_libs_providers
 from main import create_dp
@@ -87,6 +88,12 @@ class _LabInfra(Provider):
         # LAB_OPERATOR_PROJECT_PATH anyway).
         return AsyncMock(spec=LabDialogProcessManager)
 
+    @provide
+    def doctor_dispatch(self) -> DoctorDispatchService:
+        # ф4: the sink now depends on the dispatch trigger; the lab E2E does not
+        # exercise the doctor conduit — a mock keeps its graph lab-only.
+        return AsyncMock(spec=DoctorDispatchService)
+
 
 @pytest_asyncio.fixture(loop_scope="session")
 async def lab_e2e_bot(
@@ -141,7 +148,7 @@ async def lab_e2e_bot(
             *lab_providers,
             LabSinkProvider(),  # C-Exec-4: the sink dep of Send/Intake services
             ManagerProvider(),
-            infra,
+            infra,  # provides a mocked DoctorDispatchService (ф4)
         )
         try:
             storage: BaseStorage = await container.get(BaseStorage)

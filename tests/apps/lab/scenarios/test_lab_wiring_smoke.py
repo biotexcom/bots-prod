@@ -12,6 +12,7 @@ from apps.lab.features import auto_discover as discover_lab_features
 from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.lab.services.send_service import SendService
 from apps.potential.providers.lab_sink import LabSinkProvider
+from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from libs.core.config import LabBindingConfig, Settings
 from libs.files.capture import FileCaptureService
 from libs.providers import get_libs_providers
@@ -27,6 +28,12 @@ class _Infra(Provider):
     @provide(scope=Scope.APP)
     def settings(self) -> Settings:
         return self._settings
+
+    @provide(scope=Scope.APP)
+    def doctor_dispatch(self) -> DoctorDispatchService:
+        # ф4: the sink depends on the dispatch trigger; this lab test does not
+        # exercise the doctor conduit — a mock keeps its graph lab-only.
+        return AsyncMock(spec=DoctorDispatchService)
 
     @provide(scope=Scope.APP)
     def bot(self) -> Bot:

@@ -12,21 +12,33 @@ unique index is needed. Q&A pairing per C12: a lab reply resolves its
 from __future__ import annotations
 
 from datetime import date
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import asyncpg
 import structlog
 
 from apps.potential.models.enums import EventType
+from apps.potential.services.doctor_dispatch import fire_dispatch
+
+if TYPE_CHECKING:
+    from apps.potential.services.doctor_dispatch import DoctorDispatchService
 
 logger = structlog.get_logger(__name__)
 
 
 class EventCandidateLabSink:
-    __slots__ = ("_pool",)
+    __slots__ = ("_doctor_dispatch", "_pool")
 
-    def __init__(self, pool: asyncpg.Pool) -> None:
+    def __init__(
+        self,
+        pool: asyncpg.Pool,
+        *,
+        doctor_dispatch: DoctorDispatchService | None = None,
+    ) -> None:
+        # ф4: the conveyor dispatch trigger (C14 — default None keeps every
+        # existing construction site + unit test unchanged).
         self._pool = pool
+        self._doctor_dispatch = doctor_dispatch
 
     async def _milestone_exists(
         self, contact_id: int, event_type: EventType, send_id: int
@@ -131,6 +143,11 @@ class EventCandidateLabSink:
                 "deviations": deviations,
             },
         )
+        # ф4: fire the conveyor dispatch (supervised f&f, D2). Fires on the
+        # duplicate-skip path too — dispatch_one is idempotent and this doubles
+        # as the poller-replay retry (a cheap SELECT when already done).
+        if self._doctor_dispatch is not None:
+            fire_dispatch(self._doctor_dispatch, contact_id=contact_id, send_id=send_id)
 
     async def _blood_event_exists(self, contact_id: int, value: str) -> bool:
         # ф3 §4.5: idempotency keyed on the VALUE (not send_id) — a poller replay
