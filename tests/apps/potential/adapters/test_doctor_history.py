@@ -1,0 +1,67 @@
+"""ф5 §4.5: the doctor brain's FACTS come from the potential side — the
+DOCTOR-scope history plus the donor age-gate line (age math lives here; the
+doctor conduit never imports apps/potential)."""
+
+from __future__ import annotations
+
+from unittest.mock import AsyncMock
+
+from apps.potential.adapters.doctor_history import AdvisorCaseHistoryReader
+from apps.potential.services.program_age_block import ProgramAgeBlock
+
+_CTX = "HISTORY:\n2026-07-10 — analyses collected\nCURRENT STATE:\nanalyses: done"
+
+
+def _block(
+    *,
+    age: int | None = 24,
+    full_stop: bool = False,
+    donor_blocked_by: str | None = None,
+) -> ProgramAgeBlock:
+    return ProgramAgeBlock(
+        age=age,
+        source="passport",
+        full_stop=full_stop,
+        soft_age_warning=False,
+        donor_blocked_by=donor_blocked_by,  # type: ignore[arg-type]
+        dif_blocked_by_program=False,
+    )
+
+
+def _reader(block: ProgramAgeBlock | None) -> AdvisorCaseHistoryReader:
+    builder = AsyncMock()
+    builder.build_advisor_context.return_value = _CTX
+    fetcher = AsyncMock()
+    card = AsyncMock()
+    card.age_block = block
+    fetcher.fetch_card.return_value = card
+    return AdvisorCaseHistoryReader(builder, fetcher)
+
+
+async def test_history_is_the_advisor_blocks_history_half() -> None:
+    facts = await _reader(_block()).case_brain_facts(7)
+    assert facts.history == "HISTORY:\n2026-07-10 — analyses collected"
+
+
+async def test_open_donor_gate_line() -> None:
+    facts = await _reader(_block(age=24)).case_brain_facts(7)
+    assert facts.donor_age_gate_open is True
+    assert facts.age_line_ru == "донор по возрасту: открыт (24)"
+
+
+async def test_donor_blocked_by_age_closes_the_gate() -> None:
+    facts = await _reader(_block(age=33, donor_blocked_by="age")).case_brain_facts(7)
+    assert facts.donor_age_gate_open is False
+    assert facts.age_line_ru == "донор по возрасту: закрыт (33)"
+
+
+async def test_full_stop_closes_the_gate() -> None:
+    facts = await _reader(_block(age=41, full_stop=True)).case_brain_facts(7)
+    assert facts.donor_age_gate_open is False
+    assert facts.age_line_ru == "донор по возрасту: закрыт (41)"
+
+
+async def test_missing_age_block_is_a_closed_gate_with_an_honest_line() -> None:
+    facts = await _reader(None).case_brain_facts(7)
+    assert facts.donor_age_gate_open is False
+    assert facts.age_line_ru == "донор по возрасту: закрыт (возраст неизвестен)"
