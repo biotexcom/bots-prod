@@ -103,7 +103,8 @@ handler lock); Redis Streams/consumer groups (multi-consumer machinery for a sin
 a DB journal à la `intake_batch` (heavier than the transient dialogue needs; Grill 4 names Redis).
 
 **D3 — double-dispatch lock: per-key `asyncio.Lock` (chosen — deviates from the two options named
-in the hand-off; surfaced in «⚠️ Owner — proposals» for veto).** The window to close is two
+in the hand-off; OWNER-APPROVED 2026-07-14 same day, «тот что ты выбрал» — the veto point is
+closed).** The window to close is two
 concurrent triggers in ONE event loop (inline `fire_dispatch` + the */5 sweep + startup catch-up —
 all the same process; `main.md` pins single process/single worker as CRITICAL and CLAUDE.md locks
 the stack in-process). Matrix:

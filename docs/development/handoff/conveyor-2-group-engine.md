@@ -31,11 +31,11 @@ routing · E2E timeout markers). 13 numbered changes — design §3 → 16 plan 
 - **D2** — Redis LIST queue (parent Grill 4 hard constraint) + process-local conductor
   (timers/locks die with the process ON PURPOSE). **Peek-then-commit**: lines trimmed only after
   the turn posted; crash → re-run, never a lost line.
-- **D3** — dispatch lock = per-`(contact_id, send_id)` `asyncio.Lock` (single process is
-  architecture-LOCKED; deviation from the seeded pg-advisory/claim-row pair — still flagged below
-  for owner veto; a veto re-slices ONLY plan Task 11 onto `pg_try_advisory_lock`). The
-  at-least-once residue (crash between Telegram sends and the SENT_TO_DOCTOR insert → sweep
-  re-sends) REMAINS by design.
+- **D3 (OWNER-APPROVED 2026-07-14)** — dispatch lock = per-`(contact_id, send_id)` `asyncio.Lock`
+  (single process is architecture-LOCKED). The owner approved the deviation from the seeded
+  pg-advisory/claim-row pair the same day («тот что ты выбрал») — the veto point is CLOSED; plan
+  Task 11 ships as written. The at-least-once residue (crash between Telegram sends and the
+  SENT_TO_DOCTOR insert → sweep re-sends) REMAINS by design.
 - **D4** — one migration wave: `doctor_cases.group_db_id` (+backfill) + `topic_thread_id` indexes
   on `doctor_cases` AND `lab_sends` (fresh-DB count pin moves 39 → 41).
 - **D5 (OWNER-DECIDED 2026-07-14)** — the ✅ press itself is rights-gated in code («кнопку может
@@ -119,9 +119,9 @@ its failing test, run command, expected FAIL/PASS, and commit command. Task 13 i
 6. E2E timeout markers → Task 14 (7 modules + class-closing drift-lock).
 
 ## NOT DONE / residual (mandatory)
-- **Owner review of the design is PARTIAL** — D5 decided 2026-07-14; **D1–D4 + D6 remain
-  unvetoed** (veto-by-number via «⚠️ Owner — proposals»). Execute may start; a D3 veto re-slices
-  ONLY Task 11.
+- **Owner review of the design is PARTIAL** — D5 decided and D3 APPROVED 2026-07-14 (the two
+  flagged deviations are both closed); **D1/D2/D4/D6 remain formally unvetoed** (technical,
+  no-alternative decisions — no deviation was flagged on them). Execute may start.
 - **Nothing is implemented** — Plan only; no code, no migration, no test written.
 - **The verdict flow has still never run against a real Telegram group or doctor** (inherited);
   live acceptance stays owed after Execute — including the re-run of the ф5 9-probe suite over
@@ -151,10 +151,9 @@ checkpoint commits per task).
 - Deployment (owner big-bang). Do not merge to `main`.
 
 ## ⚠️ Owner — proposals
-- **D3 deviation (veto point, unchanged):** the double-dispatch mechanism is a per-key
-  `asyncio.Lock`, NOT the two options named at seeding (`pg_advisory_xact_lock` /
-  `DISPATCH_STARTED` row). Matrix in design §2; a tripwire comment marks the single-process
-  assumption. Say the word and Execute re-slices Task 11 onto `pg_try_advisory_lock`.
+- ~~D3 deviation~~ — RESOLVED by the owner 2026-07-14 (same day): the per-key `asyncio.Lock` is
+  APPROVED over the seeded pg-advisory/claim-row pair («тот что ты выбрал»); plan Task 11 ships
+  as written, the tripwire comment marks the single-process assumption.
 - **main.md sync (owner-governed rule, not edited):** the lifespan gains one startup step —
   `conductor.flush_pending_on_startup()` (restart recovery of buffered topic lines; plan Task 12).
   Proposed row for main.md's «Lifespan startup» list when convenient.
