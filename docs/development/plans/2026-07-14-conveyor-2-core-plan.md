@@ -900,6 +900,9 @@ UZ mirrors meaning (dormant — surface pins RU, bilingual rule still applies).
 > (`apps/doctor/models/snapshot.py`; database.md §20 — old rows parse via the
 > default). `open_case_surface` persists it once (first round); `ensure_topic`
 > reads it to rebuild 1:1. Purely additive — no migration, no reader breaks.
+> `CaseHeader` also carries `checklist: list[str]` (collected slot labels) so the
+> T12 📋 LIST toggle handler — which holds only a `case_id`, no `CollectedSet` —
+> renders the «loaded» checklist from stored state (`toggle_list(cs=None)`).
 
 **Files:**
 - Create: `apps/doctor/services/board_service.py`
