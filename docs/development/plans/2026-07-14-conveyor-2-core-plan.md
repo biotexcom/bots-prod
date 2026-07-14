@@ -890,8 +890,20 @@ UZ mirrors meaning (dormant — surface pins RU, bilingual rule still applies).
 
 ### T8 — `DoctorBoardService`
 
+> **Execute amendment (2026-07-14, T8):** `ensure_topic` (the 📂 rebuild path)
+> re-posts + re-pins the passport card and re-titles the topic, but the T2
+> `DoctorCaseSnapshot` stored none of the case-surface constants and the 📂
+> handler holds only `case_id` (the `CollectedSet` reader is lab-side and the
+> girl_name/manager never travel in `cs`). Resolution: add a frozen `CaseHeader`
+> (`passport_file_id · program · girl_name · passport_name · manager`) as an
+> additive `header: CaseHeader | None = None` field on `DoctorCaseSnapshot`
+> (`apps/doctor/models/snapshot.py`; database.md §20 — old rows parse via the
+> default). `open_case_surface` persists it once (first round); `ensure_topic`
+> reads it to rebuild 1:1. Purely additive — no migration, no reader breaks.
+
 **Files:**
 - Create: `apps/doctor/services/board_service.py`
+- Modify: `apps/doctor/models/snapshot.py` (additive `CaseHeader` + `header` field)
 - Test: `tests/apps/doctor/services/test_board_service.py` (AsyncMock GroupSender/TopicService,
   real repos over test PG — the lab board-service test layering),
   `tests/apps/doctor/test_topic_post_seam_drift.py`
