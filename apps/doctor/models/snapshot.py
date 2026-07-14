@@ -15,7 +15,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from apps.doctor.models.enums import RoundKind
+from apps.doctor.models.enums import ChosenKind, RoundKind
 
 
 class FileRefEntry(BaseModel):
@@ -40,7 +40,7 @@ class CaseRound(BaseModel):
     board_card_message_id: int | None = None
     topic_card_message_id: int | None = None
     verdict_message_id: int | None = None  # ф5 fills
-    chosen_kind: str | None = None  # ф5 fills
+    chosen_kind: ChosenKind | None = None  # ф5: the §4.7 tap hook
     file_refs: list[FileRefEntry] = Field(default_factory=list)
 
 

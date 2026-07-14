@@ -43,6 +43,9 @@ class EventType(StrEnum):
     ANALYSES_COLLECTED = "analyses_collected"
     # ф4 §4.5: the conveyor dispatch commit mark — the girl reached her doctor.
     SENT_TO_DOCTOR = "sent_to_doctor"
+    # ф5 §4.1: the doctor's pronounced verdict (kind + motivation + evidence) —
+    # written by the CandidateDoctorSink adapter, closes the blue 🥼 wait.
+    DOCTOR_VERDICT = "doctor_verdict"
     LAB_MESSAGE = "lab_message"
     # ф3 §4.5: the lab-verified «группа крови + резус» — audit trail behind the
     # contacts.blood_type overwrite (read by nobody in the fold today; a future

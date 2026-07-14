@@ -1,13 +1,14 @@
 """Drift-lock for the potential→doctor seam (ф4 design D3/§4.4):
-`libs/doctor_link` imports stdlib/typing/dataclasses + `libs.lab_link` ONLY —
-it is the ONLY crossing from `apps/potential` into the doctor conduit."""
+`libs/doctor_link` imports stdlib (enum/dataclasses/typing) + `libs.lab_link`
+ONLY — it is the ONLY crossing between `apps/potential` and the doctor conduit
+(ф5 added the reverse verdict port on the same module)."""
 
 from __future__ import annotations
 
 import ast
 from pathlib import Path
 
-_ALLOWED_ROOTS = {"typing", "dataclasses", "__future__"}
+_ALLOWED_ROOTS = {"typing", "dataclasses", "enum", "__future__"}
 
 
 def test_doctor_link_imports_stay_narrow() -> None:
