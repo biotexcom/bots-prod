@@ -97,16 +97,17 @@ Numbers stay stable — they are how the owner and the doc refer to items.
 **DESIGN CLOSED 2026-07-12** — all 24 items ✅ (№24 folded 2026-07-11 with per-item owner
 approval; №21 last → §4.23). Grill = §5 · self-review = §6 · §1/§2 finalized. Implementation
 = the §4.23-A NINE-phase map (owner-approved 2026-07-12); the backlog holds the remaining rows;
-the CURRENT phase is **ф3 `conveyor-2-lab-enrich`** (hand-off
-`docs/development/handoff/conveyor-2-lab-enrich.md`). ф1 `conveyor-2-brain-sweep` CLOSED at its
+the CURRENT phase is **ф4 `conveyor-2-core`** (hand-off
+`docs/development/handoff/conveyor-2-core.md`). ф1 `conveyor-2-brain-sweep` CLOSED at its
 Post-work 2026-07-13, ф1а `conveyor-2-brain-pack` (the ф1 residue, inserted by the owner
-2026-07-13) CLOSED at its Post-work the same day, and ф2 `conveyor-2-capture` CLOSED at its
-Post-work 2026-07-13 (`d0c71083`..`9dbe87f7`) — all plans + hand-offs deleted, `git log` is
+2026-07-13) CLOSED at its Post-work the same day, ф2 `conveyor-2-capture` CLOSED at its
+Post-work 2026-07-13 (`d0c71083`..`9dbe87f7`), and ф3 `conveyor-2-lab-enrich` CLOSED at its
+Post-work 2026-07-14 (`89a7247f`..`5542e6e2`) — all plans + hand-offs deleted, `git log` is
 the archive (ф1а = `7ccca6e0`..`fcbcde3b`; its §4.23-H items 1·2·4·7·8 are dispositioned below).
 Each Post-work seeds/repoints the next from the map. This file survives until the LAST phase's
 Post-work.
 **A fresh session continues via the CYCLE, not via this file:** open
-`docs/development/handoff/conveyor-2-lab-enrich.md`, follow its `NEXT:` (per
+`docs/development/handoff/conveyor-2-core.md`, follow its `NEXT:` (per
 `.claude/rules/process.md`). This design is the SPEC those phases read — not a to-do list;
 nothing in §4.x is executed from here directly.
 Pending owner from §4.17 research: the digest board idea + response-deadline forms (neither adopted nor
