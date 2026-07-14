@@ -102,9 +102,15 @@ close ф5 (delete its plan + hand-off + backlog row) and SEED ф5а `conveyor-2-
   today, but it is a shared surface now.
 - **`donor_verdict_at` on `Doctor2ndState` is not set by the conveyor branch** (no live consumer —
   grep-verified; the renders moved off it). Flagged, not fixed.
-- **process-observations: this session appended 0 lines** (honest zero — the two rule frictions I
-  hit, the eager brain read and the DI scope, are code facts recorded in the spec + this hand-off,
-  not rule/skill defects).
+- **process-observations: this session appended 2 lines** — and it appended them LATE (at close,
+  after the owner asked, not at the moment the trigger fired, which is what the file demands).
+  Both are `plan-blindspot`: (1) the provider-graph fan-out — the SECOND occurrence of the ф4 row,
+  this time from a provider born mid-phase, and `dependency-injection.md` §6's «zero edits
+  elsewhere» is the sentence that makes it feel safe (true for prod auto-discovery, false for
+  every hand-assembled test container); (2) a `[P]` task that was not parallel because
+  `ClaudeProcessManager.__init__` reads the brain from disk eagerly. The ⚠️ owner-proposals block
+  below stays where it is: those items are product/design debt, and the accumulator is explicitly
+  «NOT product bugs».
 - Pre-existing dirty files (dry-4 brief + kpi.json) are parallel-session work — left unstaged.
 
 ## NEXT
