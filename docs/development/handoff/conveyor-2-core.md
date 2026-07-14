@@ -1,16 +1,15 @@
 # Hand-off — conveyor-2-core (ф4)
 
 **Backlog row:** `docs/development/backlog.md` → «### conveyor-2» → "ф4 conveyor-2-core".
-**Design:** `docs/development/plans/2026-07-14-conveyor-2-core-design.md` (READ FIRST — the
-phase spec, self-contained). Parent spec of record:
-`docs/development/plans/2026-07-09-conveyor-2-doctor-design.md` §4.23-A row ф4 + the sliced
-§4.x it names — the phase design cites it; open the parent only where the phase design points.
-The parent SURVIVES until ф9's Post-work — never delete it here.
-**Plan:** — not written yet.
+**Design:** `docs/development/plans/2026-07-14-conveyor-2-core-design.md` (the phase spec).
+Parent spec of record: `docs/development/plans/2026-07-09-conveyor-2-doctor-design.md` — open
+ONLY where a plan task cites it. The parent SURVIVES until ф9's Post-work — never delete it here.
+**Plan:** `docs/development/plans/2026-07-14-conveyor-2-core-plan.md` (READ FIRST — fully
+self-contained: 18 tasks, all signatures inline, clarify log C1–C17, coverage map).
 
 ## Checklist
 - [x] Design · commit `e83d7786`
-- [ ] Plan · commit `<hash>`
+- [x] Plan · commit `1245d126`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
@@ -19,114 +18,113 @@ The CORE of the doctor conduit: when a girl's lab work reads «собрано»,
 doctor, fully delivered. Doctor-side tables + registry, the silent dispatch trigger on
 `ANALYSES_COLLECTED` with an always-leaves retry sweep, doctor board card + personal topic +
 full delivery composition, guard/whitelist, the manager-facing blue 🥼 line, the close
-seatbelt, the 👑 replace. Phase design §3 = the numbered 16-change map.
+seatbelt, the 👑 replace.
 
 ## LOCKED decisions
-- **Task ceiling for ф4 = 18** (owner 2026-07-14 in chat: «можно больше задач чем 16, если
-  будет 18 тоже сойдёт»; dated note at parent §4.23-A budget bullet). ф5+ keep ≤16. Plan
-  counts 19+ → STOP, back to the owner; natural ф4b cut = delivery composition (№9).
-- **The OWNER is a WRITER in both doctor groups** (owner 2026-07-14, supersedes the parent
-  §4.5-5 owner-half — amended there with a dated note): `is_allowed` = active duty holders +
-  their nurses + active OWNER (the lab-guard bypass parity). MANAGERS stay read-only (plain
-  «нет доступа», §4.16-C unchanged). Owner messages are stored WITH ATTRIBUTION by the same
-  machinery as everyone's — in ф4 there are NO message handlers at all (brain = ф5); the
-  obligation is scheduled: ф5 §4.18-A1 ROLE must resolve the owner as a named speaker (from
-  `managers`, not `doctor_partners`); ф7 `doctor_message` + ф2 capture then store his
-  messages like a doctor's. DO NOT drop this in ф5/ф7.
-- Design decisions D1–D7 (phase design §2) are SETTLED — do not re-litigate at Plan:
-  D1 `CollectedSetReader` read port (not a fat sink payload) · D2 trigger = potential sink
-  adapter post-commit, supervised f&f + DB-derived retry sweep (pending = collected without
-  `sent_to_doctor` per `send_id`) · D3 program→duty routing doctor-side · D4 `force_ru()` on
-  every doctor render · D5 guard whitelist above · D6 video re-upload with the file_id
-  single-message fallback (dispatch NEVER blocks on the video) · D7 doctor card ops mirror
-  the lab discipline, never merge with lab code (wrong-abstraction tripwire).
-- Grill-3/5 HARD constraints (parent §5.3/§5.5): per-case append-only `file_no` ordinals
-  FROZEN at dispatch capture, ONE assignment site; ONE `post_to_topic` choke point for every
-  doctor-topic message + a drift-lock enumerating senders. (Grill-4 Redis debounce is ф5 —
-  not ф4.)
-- At-least-once delivery: a retried dispatch may re-post files into the topic — accepted over
-  any chance of a lost girl; `SENT_TO_DOCTOR` is the commit mark (design §4.5, grill §5.4).
-- ≤16→18 aside, all parent-level locks stand: `apps/doctor` mirrors `apps/lab`; migrations
-  registry in `call_bot` namespace + cases in NEW `db/migrations/doctor/`; cross-app imports
-  FORBIDDEN — only `libs/lab_link` + new `libs/doctor_link` seams.
+- **Task ceiling ф4 = 18 and the plan holds EXACTLY 18** — if any task must split at Execute,
+  STOP and go back to the owner (§4.23-A hatch; natural ф4b cut = T9+T10 delivery).
+- **The OWNER is a WRITER in both doctor groups** (owner 2026-07-14) — plan T12 implements the
+  lab-guard bypass parity; MANAGERS stay read-only (plain «нет доступа»). The owner-message
+  ATTRIBUTION obligation is ф5 (§4.18-A1 ROLE from `managers`) + ф7 (`doctor_message` storage)
+  — recorded so those sessions cannot drop it.
+- Design decisions D1–D7 are SETTLED (design §2). Plan-level resolutions C1–C17 are SETTLED
+  too (plan §5) — notably: C1/C16 `DispatchResult` carries `duty` + `slots` and the
+  `sent_to_doctor` payload stores both (ADDITIVE keys, parent §4.10 extension principle);
+  C2 `CollectedSlot.files` is a tuple (multi-file slots); C7 NO eager-anchor f&f doctor-side
+  (dispatch is already background — sequential awaits); C10 `TopicService` provide STAYS in
+  `LabProvider` for ф4.
+- Grill-3/5 HARD constraints: per-case append-only `file_no` FROZEN at capture, ONE assignment
+  site (`record_round`, T8); ONE `post_to_topic` choke point + drift-lock (T8).
+- At-least-once delivery: retried dispatch may re-post files — accepted; `SENT_TO_DOCTOR` is
+  the commit mark (SELECT-then-skip on `send_id`).
+- Migrations: registry in `call_bot/023`, cases in NEW `db/migrations/doctor/001` — namespace
+  `doctor` LAST in `MIGRATION_NAMESPACES`; fresh-DB count 37 → 39.
+- Cross-app imports FORBIDDEN — only `libs/lab_link` (read port) + new `libs/doctor_link`.
 
 ## SCOPE of next step
-**Plan** (`dev-plan`) — turn the phase design's §3 (16 numbered changes) + §4 detail into a
-TDD task graph ≤18 tasks. The design's §4.16 clustering estimate (~15–16) says which changes
-merge; with the relaxed ceiling Plan may split №8 (board/topic) and №13 (fold+readers)
-instead of cramming. Every «Plan detail» named in the design has an owning change row —
-grep the design for "Plan" to collect them (SQL index shape for the pending query, GroupSender
-InputFile/`send_media_group` plumbing + mock parity, `ensure_personal_topic` key naming,
-sweep writeback mirror, E2E scenes).
+**Execute** (`dev-execute`) — implement plan tasks T1→T18 in graph order, TDD per task, one
+commit per green task (pathspec — see GOTCHAS), full `pytest tests/` for any green claim.
+Baseline before T1: 6384 passed, 1 xfailed (2026-07-14, commit `1245d126`).
 
 ## READ-FIRST
-1. `docs/development/plans/2026-07-14-conveyor-2-core-design.md` — the whole file (it is the
-   spec; §3 table = completeness gate, §4.16 = task budget).
-2. Parent §4.23-A row ф4 + §4.10 (DDL verbatim — copy, don't re-derive) + §4.6-1..5/9/10
-   (delivery renders with owner-approved verbatim RU captions) + §4.1-1..5.
-3. The mirror sources (Plan cites them per task): `apps/lab/services/send_service.py`
-   (create_send + eager topic), `board_service.py` (open_topic/rebuild/post seam),
-   `apps/lab/features/board/__init__.py` (guard wiring), `apps/lab/providers/lab.py`
-   (registry snapshot provider), `scheduled_jobs.py` (sweep job shape).
-4. The trigger/seam sources: `apps/potential/adapters/lab_sink.py` (analyses_collected —
-   the hook site), `libs/lab_link/__init__.py`, `apps/lab/services/lab_intake_service.py:203-237`
-   (ANALYSIS_SLOTTED journal), `libs/files/model.py` (FileRecord: mime/size/gs_uri).
-5. `.claude/skills/dry/SKILL.md` + `docs/system/dry-registry.md` — re-probe the phase's own
-   slices at Plan (standing rule); the design's probe report is in its §New components.
+1. The plan, in full — it is the working spec; §0 lists the per-task sources.
+2. Plan §5 Clarify log C1–C17 — the resolutions Execute must not re-derive.
+3. `others/acceptance/anylysis/` — open the 16 real files at T9 (composer ground truth).
+4. Design §4.16 + parent §4.23-A only if the 18-task budget comes under pressure.
 
 ## GOTCHAS
-- **Uzbek leak into doctor renders:** the dispatch runs inside the lab operator's update
-  context (`_lang_var` = uz) — every doctor render MUST `force_ru()` (design D4/grill-1);
-  test it under `_lang_var.set("uz")`.
-- **Multi-file slots are journal-resolved, not snapshot-resolved:** `Slot.file_id` = latest
-  only; per-slot files come from `lab_events(ANALYSIS_SLOTTED)` + kind/size/GCS from
-  `call_bot.files` (design §4.3 selection rule — analysis: current only; ultrasound: current
-  + video/*; анкета: all pages). Do not invent a second source.
-- **`get_libs_providers` is a MANUAL list** (DI §6) — `libs/doctor_link` needs no provider
-  (Protocols only), but any new libs-level provider must be hand-added; app-level doctor
-  providers auto-discover, `main.py` still needs the 3 composition-root lines (design §4.2).
-- **fresh-DB migration count moves 37→39** (`test_migrate_fresh_db.py`); `/db-audit` becomes
-  a triggered Post-work gate (ф3's «no migration» assumptions flip).
-- **`sendMediaGroup`:** mock server has the route (`tests/mock_server/methods/media.py`) but
-  `GroupSender` has NO `send_media_group` yet — new production surface → mock-parity rule
-  applies in the SAME phase (mock-feature test + `/mock-sync`).
+- **Uzbek leak:** dispatch runs in the lab operator's `uz` context — every doctor render calls
+  `force_ru()`; T7 has the `_lang_var.set("uz")` test. Doctor templates still `_t(ru, uz)`.
+- **Enum-before-writer:** `EventType(...)` coercion at the repo boundary
+  (`candidate_event.py:23`) crashes every reader on an unknown event_type string — T13 (enum +
+  folds) MUST land before T14 (writer). The graph enforces it; don't reorder.
+- **Stray dirty files:** `docs/development/plans/2026-07-10-dry-4-research-brief.md` and
+  `tooling/dry/probe/kpi.json` belong to the parallel dry-4 session — keep them OUT of every
+  ф4 commit (stage by explicit pathspec, never `git add -A`).
+- **Album rules:** `sendMediaGroup` = 2–10 items strictly (mock rejects <2 the same way);
+  a 1-item pack goes as a single send (C3); documents albums must be ALL
+  `InputMediaDocument`; a video `file_id` inside a documents album → 400 MEDIA_INVALID —
+  hence re-upload + D6 fallback (T10). Composer owns the ≤10 split (C17).
 - **Video ≥50 MB cannot upload via cloud Bot API** — D6 fallback is the designed path; the
   local Bot API server is a conveyor-wide deploy prerequisite, NOT a ф4 task.
-- **Double-dispatch race:** the sweep must skip rows younger than the in-flight window
-  (~2 min) — the inline attempt writes `sent_to_doctor` only after `dispatch_case` returns.
-- **Deploy-day zero-change:** fold branches are ADDITIVE in the same chronological walk —
-  add a fixture test replaying prod-shaped legacy doctor events (`ok`/`treatment_needed`/
-  `rejected`) asserting identical states before/after (grill-5 §5.5… design grill item 5).
-- **Registry mis-seed:** no active primary duty → `DoctorNotConfiguredError` → sweep keeps
-  retrying + 1 h stale escalation to the error topic; never a silent drop.
-- The two STRAY dirty files (`docs/development/plans/2026-07-10-dry-4-research-brief.md`,
-  `tooling/dry/probe/kpi.json`) belong to the separate dry-4 session — keep them OUT of every
-  ф4 commit (they were excluded from `e83d7786` by pathspec).
-- Hook friction: `require-selfverify.sh` R4 checks the literal `Reuse verdict:` LINE for a
-  backticked key — keep keys on that line (observation filed 2026-07-14).
+- **Double-dispatch race:** sweep skips rows younger than 2 min (`_IN_FLIGHT_WINDOW`); inline
+  attempt writes `SENT_TO_DOCTOR` only after `dispatch_case` returns; round keyed by
+  `send_id` in the snapshot (idempotent re-entry returns recorded ids).
+- **Deploy-day zero-change:** fold branches ADDITIVE; T13's legacy-replay fixture
+  (`ok`/`treatment_needed`/`rejected` prod shapes) asserts byte-identical states — it is a
+  drift-lock written green by construction, NOT a TDD red (marked so in the plan).
+- **Registry mis-seed:** no active primary duty → `DoctorNotConfiguredError` → sweep retries +
+  1 h `doctor_dispatch_stuck` at ERROR (error topic; dedup absorbs the repeat) — never a
+  silent drop. T18 failure scene proves recovery after seeding.
+- **`get_libs_providers` is a MANUAL list** — ф4 adds NO libs provider (doctor providers
+  auto-discover app-side; `main.py` needs the 3 composition-root lines + `e2e_harness.py` the
+  container line — both enumerated in T12).
+- **testing.md §21 drain:** the new f&f dispatch task set MUST register
+  `drain_pending_dispatch_tasks` in `tests/mock_server/client.py::_drain_all_renders` (T14) —
+  without it E2E dies with ServerDisconnectedError after teardown.
+- **detailed_rows:** `_seen_doctor_2nd` does NOT exist — the T17 handler code in the plan is
+  already pinned to the real API (`_open` + `_seen_doctor_1st` only); don't invent the field.
+- **Hook friction:** `require-selfverify.sh` R4 checks the literal `Reuse verdict:` LINE for a
+  backticked key — keep keys on that line in any design-doc edit.
+- **Mock parity:** `GroupSender.send_media_group` is new production surface → mock-feature
+  test + `/mock-sync` in the SAME task (T10).
 
 ## NOT DONE / residual (mandatory)
-- Plan / Execute / Post-work — not started (this session = Design only).
-- Carry-forward item 3 (BloodType typed end-to-end across the sink chain) — DEFERRED by
-  design (§4.3): type-hardening with no ф4 behaviour; stays an owner-proposal.
-- ф4 ships NO doctor-group message handling/storage — deliberate phase map (brain ф5,
-  `doctor_message` ф7); the owner-attribution obligation is recorded in LOCKED above.
-- Doctor-2 delivery's «Заключение 1-го врача» supplement slot ships EMPTY in ф4 (verdicts
-  don't exist until ф5); ф6 fills it — recorded in design §4.9 so ф6 doesn't re-design.
-- Existing lab topics keep the old 🤰👶 icon after the 👑 replace (icons set at creation,
-  no retro-edit — accepted, design §4.13).
-- ф4 inherits NOT-DEPLOYED status (whole conveyor-2 waits for the owner's big-bang).
-- process-observations: 1 line appended this session (R4 line-scope friction).
+- Execute / Post-work — not started (this session = Plan only).
+- Carry-forward item 3 (BloodType typed end-to-end) — stays DEFERRED (owner-proposals ledger).
+- ф4 ships NO doctor-group message handling/storage — phase map (brain ф5, `doctor_message`
+  ф7); owner-attribution obligation recorded in LOCKED.
+- Doctor-2 delivery's «Заключение 1-го врача» supplement slot ships EMPTY (`supplement=None`,
+  C13); ф6 fills it.
+- Existing lab topics keep the old 🤰👶 icon after the 👑 replace (icons set at creation).
+- ф4 inherits NOT-DEPLOYED status (conveyor-2 waits for the owner's big-bang).
+- The T13 timezone.md registry row is an UPCOMING applied-sync (the rule's own sync clause
+  requires it in the same change) — Execute applies it and lists it under «⚠️ Owner —
+  proposals» as applied-sync for after-the-fact review.
+- process-observations: 0 lines appended this session (honest zero — no rule/skill friction
+  hit; the R4 line-scope observation was already filed at Design).
+
+## ⚠️ Owner — proposals
+- **applied-sync (upcoming at Execute T13):** one row appended to `.claude/rules/timezone.md`
+  reference map (doctor fold dispatch dates — Asia/Tashkent) — required by that rule's own
+  «keep in sync» clause; review after the fact.
+- **proposal:** move the `TopicService` provide from `apps/lab/providers/lab.py` to
+  `libs/providers/` (its own docstring records that intent «when the doctor conduit also
+  needs it»). ф4 deliberately does NOT do it (C10 — zero functional need; doctor providers
+  resolve it from the shared container). Re-run: trivial pure move + `get_libs_providers`
+  line; harden: none.
 
 ## NEXT
-Plan — invoke `dev-plan` → `docs/development/plans/2026-07-14-conveyor-2-core-plan.md`
-(≤18 tasks), then refresh this hand-off with NEXT: Execute.
+Execute — invoke `dev-execute` → implement
+`docs/development/plans/2026-07-14-conveyor-2-core-plan.md` T1→T18, then refresh this hand-off
+with NEXT: Post-work.
 
 ## OUT of scope
 - ф5+ scope: verdicts/doctor brain/group-dialog mechanics (ф5), gates/plan hints/rounds 2+/
   reply chain/§4.1-6..8 branching (ф6), messaging/badges/inbox/`read_case_file`/deliveries
   map itself (ф7 — ф4 lays only the single post seam), triage/girl-less shelf (ф8),
   program questions (ф9).
-- Any redesign of parent §4.x — ф4 IMPLEMENTS its slice.
+- Any redesign of parent §4.x — ф4 IMPLEMENTS its slice; any redesign of the phase design —
+  the plan implements IT (a discovered design flaw → STOP, back to Design).
 - lab-access-mcp doctor-group management (groups seeded by hand for acceptance).
 - Deployment — separate, owner-authorised step.
