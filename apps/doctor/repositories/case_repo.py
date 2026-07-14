@@ -1,0 +1,210 @@
+"""DoctorCaseRepository — the doctor_cases / doctor_case_events work pair.
+
+The DB is the source of truth; the personal topic is a disposable rendering.
+`apply_to_snapshot` is the atomic read-modify-write choke point (row `FOR UPDATE`
+lock, read under the lock, mutate purely, persist) so two concurrent delivery
+rounds can never clobber one another's file ordinals. Events go through
+`insert_event`, kept separate from snapshot writes (the mutate is pure).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+import asyncpg
+
+from apps.doctor.models.case import DoctorCase
+from apps.doctor.models.enums import DoctorCaseEventType
+from apps.doctor.models.snapshot import DoctorCaseSnapshot
+
+
+@dataclass(frozen=True, slots=True)
+class DoctorOverdueRow:
+    """A case with a live topic idle past the cutoff — a sweep candidate."""
+
+    case_id: int
+    doctor_id: int
+    topic_thread_id: int
+
+
+def _case_from_row(row: asyncpg.Record) -> DoctorCase:
+    return DoctorCase(
+        id=row["id"],
+        contact_id=row["contact_id"],
+        doctor_id=row["doctor_id"],
+        topic_thread_id=row["topic_thread_id"],
+        pending_question=row["pending_question"],
+        last_activity_at=row["last_activity_at"],
+    )
+
+
+class DoctorCaseRepository:
+    """Pool-only access to one girl's case with one doctor + its event log."""
+
+    __slots__ = ("_pool",)
+
+    def __init__(self, pool: asyncpg.Pool) -> None:
+        self._pool = pool
+
+    async def get_or_create(self, *, contact_id: int, doctor_id: int) -> DoctorCase:
+        """Idempotent by the (contact_id, doctor_id) UNIQUE — one case per pair."""
+        async with self._pool.acquire() as conn, conn.transaction():
+            await conn.execute(
+                "INSERT INTO call_bot.doctor_cases (contact_id, doctor_id) "
+                "VALUES ($1, $2) ON CONFLICT (contact_id, doctor_id) DO NOTHING",
+                contact_id,
+                doctor_id,
+            )
+            row = await conn.fetchrow(
+                "SELECT * FROM call_bot.doctor_cases "
+                "WHERE contact_id=$1 AND doctor_id=$2",
+                contact_id,
+                doctor_id,
+            )
+        return _case_from_row(row)
+
+    async def get(self, case_id: int) -> DoctorCase | None:
+        """The case row by id, or None."""
+        row = await self._pool.fetchrow(
+            "SELECT * FROM call_bot.doctor_cases WHERE id=$1", case_id
+        )
+        return _case_from_row(row) if row is not None else None
+
+    async def read_snapshot(self, case_id: int) -> DoctorCaseSnapshot:
+        """Validate the typed snapshot off the jsonb column (DB = source of truth)."""
+        row = await self._pool.fetchrow(
+            "SELECT snapshot FROM call_bot.doctor_cases WHERE id=$1", case_id
+        )
+        if row is None:
+            msg = f"doctor_case {case_id} not found"
+            raise ValueError(msg)
+        return DoctorCaseSnapshot.model_validate(row["snapshot"])
+
+    async def apply_to_snapshot(
+        self,
+        case_id: int,
+        mutate: Callable[[DoctorCaseSnapshot], DoctorCaseSnapshot],
+    ) -> DoctorCaseSnapshot:
+        """Atomic read-modify-write in ONE txn under the row's `FOR UPDATE` lock.
+
+        Reading under the same lock that gates the write serializes concurrent
+        rounds on the same case — a stale read cannot clobber a fill another
+        round just made. `mutate` MUST be pure (it runs inside the open txn).
+        """
+        async with self._pool.acquire() as conn, conn.transaction():
+            row = await conn.fetchrow(
+                "SELECT snapshot FROM call_bot.doctor_cases WHERE id=$1 FOR UPDATE",
+                case_id,
+            )
+            if row is None:
+                msg = f"doctor_case {case_id} not found"
+                raise ValueError(msg)
+            new_snapshot = mutate(DoctorCaseSnapshot.model_validate(row["snapshot"]))
+            await conn.execute(
+                "UPDATE call_bot.doctor_cases "
+                "SET snapshot=$2, last_activity_at=now() WHERE id=$1",
+                case_id,
+                new_snapshot.model_dump(mode="json"),
+            )
+        return new_snapshot
+
+    async def set_topic_thread(
+        self, case_id: int, thread_id: int, *, created_by: int
+    ) -> None:
+        """Bind the personal topic thread + append a TOPIC_CREATED event."""
+        async with self._pool.acquire() as conn, conn.transaction():
+            await conn.execute(
+                "UPDATE call_bot.doctor_cases "
+                "SET topic_thread_id=$2, last_activity_at=now() WHERE id=$1",
+                case_id,
+                thread_id,
+            )
+            await self._insert_event(
+                conn,
+                case_id=case_id,
+                event_type=DoctorCaseEventType.TOPIC_CREATED,
+                payload={"thread_id": thread_id},
+                created_by=created_by,
+            )
+
+    async def mark_topic_swept(self, case_id: int) -> None:
+        """NULL the thread + append TOPIC_SWEPT (the sweep write-port target)."""
+        async with self._pool.acquire() as conn, conn.transaction():
+            await conn.execute(
+                "UPDATE call_bot.doctor_cases SET topic_thread_id=NULL WHERE id=$1",
+                case_id,
+            )
+            await self._insert_event(
+                conn,
+                case_id=case_id,
+                event_type=DoctorCaseEventType.TOPIC_SWEPT,
+                payload={},
+                created_by=0,
+            )
+
+    async def touch_activity(self, case_id: int) -> None:
+        """Bump last_activity_at (defers the idle sweep)."""
+        await self._pool.execute(
+            "UPDATE call_bot.doctor_cases SET last_activity_at=now() WHERE id=$1",
+            case_id,
+        )
+
+    async def overdue_topics(self, cutoff: datetime) -> list[DoctorOverdueRow]:
+        """Cases with a live topic, no pending question, idle since before cutoff."""
+        rows = await self._pool.fetch(
+            """
+            SELECT id, doctor_id, topic_thread_id
+            FROM call_bot.doctor_cases
+            WHERE topic_thread_id IS NOT NULL
+              AND NOT pending_question
+              AND last_activity_at < $1
+            ORDER BY id
+            """,
+            cutoff,
+        )
+        return [
+            DoctorOverdueRow(
+                case_id=r["id"],
+                doctor_id=r["doctor_id"],
+                topic_thread_id=r["topic_thread_id"],
+            )
+            for r in rows
+        ]
+
+    async def insert_event(
+        self,
+        case_id: int,
+        event_type: DoctorCaseEventType,
+        payload: dict[str, Any],
+        created_by: int,
+    ) -> None:
+        """Append one row to the case event log."""
+        async with self._pool.acquire() as conn:
+            await self._insert_event(
+                conn,
+                case_id=case_id,
+                event_type=event_type,
+                payload=payload,
+                created_by=created_by,
+            )
+
+    @staticmethod
+    async def _insert_event(
+        conn: asyncpg.Connection,
+        *,
+        case_id: int,
+        event_type: DoctorCaseEventType,
+        payload: dict[str, Any],
+        created_by: int,
+    ) -> None:
+        await conn.execute(
+            "INSERT INTO call_bot.doctor_case_events "
+            "(case_id, event_type, payload, created_by) VALUES ($1, $2, $3, $4)",
+            case_id,
+            event_type.value,
+            payload,
+            created_by,
+        )
