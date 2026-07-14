@@ -43,7 +43,25 @@ manager card's bare 🟢/🔴 close of the blue line. **All 15 tasks are shipped
 **Post-work** (`dev-post-work`) — the quality gate over the phase diff (`bcd8bff8..aefb3248`,
 36+ files): the reviewer fan-out, `/lint` → `/test-quality` → `/audit`, the orphan sweep, then
 close ф5 (delete its plan + hand-off + backlog row) and SEED ф5а `conveyor-2-group-engine`
-(hand-off + backlog row, English, from the parent map §4.23-A ф5а + §4.18-A2/A3/A4 + B1/B2).
+(hand-off + backlog row, English, from the parent map §4.23-A ф5а + §4.18-A2/A3/A4 + B1/B2 +
+the concurrency item below).
+
+**IN SCOPE for this Post-work (owner 2026-07-14 — moved OUT of «⚠️ Owner — proposals», where they
+had already survived one phase; APPLY them, or write down why not — they may not be re-deferred
+into the next hand-off silently):**
+- **The 5 code-simplifier refactors on `apps/doctor/`** (ф4 review, behaviour-preserving; re-runnable
+  via `/simplify`). Verified STILL OPEN in code at ф5's close: hand-rolled `_chunks`
+  (`board_service.py:109`, `itertools.batched` candidate) · function-local `styled_button` imports
+  (`features/board/render.py:109,123,232`) · the `round_no` param (`board_service.py:139,691`) ·
+  the `_send_by_kind` helper · registry-lookup dedup — and ф5 made the LAST one cheaper to fix:
+  `DoctorRegistry.duty_row_for_doctor` (`config.py:83`) now does almost exactly what
+  `DoctorBoardService._cfg_for_doctor` (`board_service.py:832`) loops for by hand.
+- **The type-design hardening list** (ф4): `file_no` monotonic validator · `gcs_ref` collapse ·
+  `DispatchResult` → NamedTuple · `DoctorCaseNotFoundError` · duty/enum drift-lock · registry
+  one-active-primary assertion. NOTE: ф5's `tighten-types` pass covered ONLY ф5's own new code
+  (`bot: Any` → `Bot`) — this ф4 list is untouched.
+- **The test-hardening list** (ф4): `_IN_FLIGHT_WINDOW` 2-min boundary untested; `run_sweep_once`
+  per-item exception isolation untested.
 
 ## READ-FIRST
 1. This hand-off, then `docs/system/apps/doctor/verdict.md` — the shipped spec (screens↔files,
@@ -129,13 +147,18 @@ seed ф5а `conveyor-2-group-engine`.
 - **applied-sync (CLAUDE.md standing exception 2)**: `.claude/rules/timezone.md` — the doctor-fold
   row now also covers the ф5 verdict `closed_at`, and a new row records the topic speaker prefix
   (`now_tashkent()` in `speakers.py`). Shipped inside `35f23454` for after-the-fact review.
-- **DESIGN-LEVEL — double-dispatch concurrency window** (carried from ф4, CRITICAL/HIGH): the
-  dispatch idempotency checks are unlocked pre-side-effect SELECTs; two concurrent triggers for the
-  same `(contact_id, send_id)` can double-post. LOCKED at-least-once trade-off (§4.5); the close is
-  a `pg_advisory_xact_lock(contact_id)` or a unique `DISPATCH_STARTED` row — a design decision +
-  migration if wanted.
-- **Carried from ф4, still open**: the 5 code-simplifier refactors (`/simplify` on `apps/doctor/`),
-  the type-design hardening list (`file_no` monotonic validator · `gcs_ref` collapse ·
-  `DispatchResult` → NamedTuple · `DoctorCaseNotFoundError` · duty/enum drift-lock · registry
-  one-active-primary assertion), the test-hardening list (`_IN_FLIGHT_WINDOW` boundary,
-  `run_sweep_once` per-item isolation), and the plan-only citation codes in ф4 code comments.
+- **doc-debt (ф4, still open)**: plan-only citation codes (`T8`/`C1`/`Grill-N`) in ф4 code comments
+  became unresolvable when the ф4 plan was deleted; a follow-up could inline the reasons.
+
+## Owner decisions taken at ф5's close (2026-07-14) — the ⚠️ block was EMPTIED into real scope
+The two carried-over ф4 items had already survived a whole phase inside a proposals block, which is
+how debt goes round a third time. The owner routed them:
+- **The 5 refactors + the type-hardening list + the test-hardening list → THIS Post-work's SCOPE**
+  (see above). They are no longer proposals; they are work, or a written refusal.
+- **The double-dispatch concurrency window → ф5а `conveyor-2-group-engine`.** It belongs there by
+  nature: ф5а IS the races phase (per-topic FIFO, debounce batching, rebuild-before-send), and a
+  double dispatch is the same family — two concurrent events corrupting one girl's surface. ф5а's
+  design decides the mechanism (an unlocked pre-side-effect SELECT today; the close is a
+  `pg_advisory_xact_lock(contact_id)` or a unique `DISPATCH_STARTED` row + migration). Until then
+  the LOCKED at-least-once trade-off (§4.5) stands and no ф5 write assumes single delivery.
+  **Post-work MUST carry this into the ф5а seed (hand-off + backlog row).**
