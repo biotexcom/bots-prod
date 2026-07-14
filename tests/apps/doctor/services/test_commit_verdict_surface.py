@@ -32,6 +32,7 @@ from apps.doctor.models.snapshot import (
 )
 from apps.doctor.repositories.case_repo import CommittedVerdict
 from apps.doctor.services.board_service import DoctorBoardService, RecordedVerdict
+from libs.doctor_link import DoctorVerdictKind
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
 
@@ -118,15 +119,13 @@ def _case_repo(**over: object) -> AsyncMock:
     return repo
 
 
-async def _commit(
-    service: DoctorBoardService, *, bot: AsyncMock | None = None
-) -> None:
+async def _commit(service: DoctorBoardService, *, bot: AsyncMock | None = None) -> None:
     await service.commit_verdict_surface(
         case_id=_CASE_ID,
         thread_id=_THREAD,
         verdict=RecordedVerdict(
             text="Вердикт: сначала лечение.",
-            kind="cure_first",
+            kind=DoctorVerdictKind.CURE_FIRST,
             has_treatment=True,
             has_analyses=True,
         ),
@@ -341,13 +340,10 @@ async def test_a_transient_caption_failure_does_not_cost_the_verdict_event() -> 
     assert any(e["event"] == "doctor_verdict_repaint_failed" for e in logs)
     repo.apply_to_snapshot.assert_awaited_once()  # step 5 still ran
     repo.insert_event.assert_awaited_once()  # step 6 — the rebuild's truth
-    assert (
-        repo.insert_event.await_args.args[1] is DoctorCaseEventType.VERDICT_COMMITTED
-    )
+    assert repo.insert_event.await_args.args[1] is DoctorCaseEventType.VERDICT_COMMITTED
 
 
-async def test_a_transient_caption_failure_on_the_heal_still_records_the_message_id(
-) -> None:
+async def test_a_transient_caption_failure_on_heal_still_records_the_id() -> None:
     """Same trap on the heal path, and worse: the verdict is ALREADY re-posted, so
     losing `verdict_message_id` makes the NEXT rebuild re-post it again — stacking
     a duplicate verdict into the topic on every sweep."""

@@ -68,6 +68,11 @@ def test_a_duplicate_file_no_inside_one_round_is_refused() -> None:
 
 def test_a_stored_snapshot_with_unique_ordinals_still_parses() -> None:
     snap = DoctorCaseSnapshot.model_validate(
-        {"rounds": [_round(1, 10, [1, 2]).model_dump(), _round(2, 11, [3]).model_dump()]}
+        {
+            "rounds": [
+                _round(1, 10, [1, 2]).model_dump(),
+                _round(2, 11, [3]).model_dump(),
+            ]
+        }
     )
     assert next_file_no(snap) == 4

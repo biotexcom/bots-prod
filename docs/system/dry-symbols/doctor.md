@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: d89e19ca · symbols 129 · documented 126 · undocumented 3 -->
+<!-- generated: 9520cf8c · symbols 129 · documented 126 · undocumented 3 -->
 
 ## board
 `board_caption(program, girl_name, dispatch_date) -> str` — Board-card caption `{emoji} {girl} · {дата}` — the free field HTML-escaped · `apps/doctor/features/board/render.py:98`
@@ -20,11 +20,11 @@
 `config_for_doctor(doctor_id) -> DoctorGroupConfig | None` — The doctor's group config — his first duty row whose group is known. · `apps/doctor/config.py:99`
 
 ## confirm
-`confirm_cure() -> str` — State-2 button naming cure-first. · `apps/doctor/features/board/templates.py:110`
+`confirm_cure() -> str` — State-2 button naming cure-first. · `apps/doctor/features/board/templates.py:112`
 `confirm_fits() -> str` — State-2 button: the «Да» NAMES the chosen kind (anti-mistap). · `apps/doctor/features/board/templates.py:100`
 `confirm_fits_plan() -> str` — State-2 button naming «подходит + лечение». · `apps/doctor/features/board/templates.py:105`
-`confirm_no() -> str` — State-2 button: back to the four kinds. · `apps/doctor/features/board/templates.py:120`
-`confirm_reject() -> str` — State-2 button naming the reject. · `apps/doctor/features/board/templates.py:115`
+`confirm_no() -> str` — State-2 button: back to the four kinds. · `apps/doctor/features/board/templates.py:122`
+`confirm_reject() -> str` — State-2 button naming the reject. · `apps/doctor/features/board/templates.py:117`
 
 ## create
 `create_board_router() -> Router` — Build the doctor board router (name='doctor_board'). · `apps/doctor/features/board/handlers.py:42`
@@ -84,10 +84,10 @@
 `resolve_verdict_actor(registry, repo, tg_group_id, group_db_id, telegram_id, repeat_flag) -> VerdictActor | None` — The actor behind a verdict in THIS group, or None when he has no right. · `apps/doctor/services/verdict_rights.py:32`
 
 ## tail
-`tail_cure() -> str` — Caption tail of a `cure_first` verdict. · `apps/doctor/features/board/templates.py:137`
-`tail_fits() -> str` — Caption tail of an `approved` verdict with no plan. · `apps/doctor/features/board/templates.py:127`
-`tail_fits_plan() -> str` — Caption tail of an `approved` verdict that carries treatment. · `apps/doctor/features/board/templates.py:132`
-`tail_reject() -> str` — Caption tail of a `rejected` verdict. · `apps/doctor/features/board/templates.py:142`
+`tail_cure() -> str` — Caption tail of a `cure_first` verdict. · `apps/doctor/features/board/templates.py:139`
+`tail_fits() -> str` — Caption tail of an `approved` verdict with no plan. · `apps/doctor/features/board/templates.py:129`
+`tail_fits_plan() -> str` — Caption tail of an `approved` verdict that carries treatment. · `apps/doctor/features/board/templates.py:134`
+`tail_reject() -> str` — Caption tail of a `rejected` verdict. · `apps/doctor/features/board/templates.py:144`
 
 ## topic
 `topic_btn() -> str` — The 📂 open-personal-topic button label. · `apps/doctor/features/board/templates.py:22`
