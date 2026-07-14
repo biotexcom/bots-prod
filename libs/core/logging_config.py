@@ -15,7 +15,7 @@ _DEFAULT_NOISY: tuple[str, ...] = ("httpx", "aiogram.event", "hpack")
 _SILENCED: tuple[str, ...] = ("aiogram.dispatcher",)
 
 
-type _ModuleTag = Literal["obzvon", "potential", "assistant", "ad_telegram"]
+type _ModuleTag = Literal["obzvon", "potential", "assistant", "ad_telegram", "doctor"]
 
 
 def _module_for(name: str) -> _ModuleTag | None:
@@ -37,6 +37,8 @@ def _module_for(name: str) -> _ModuleTag | None:
         return "obzvon"
     if name.startswith("potential"):
         return "potential"
+    if name.startswith("doctor"):
+        return "doctor"
     if name.startswith("ad_telegram"):
         return "ad_telegram"
     if name.startswith("qa") or "claude" in name:

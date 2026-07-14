@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: dc9a748e · symbols 461 · documented 216 · undocumented 245 -->
+<!-- generated: 6074f781 · symbols 461 · documented 216 · undocumented 245 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -258,7 +258,7 @@
 
 ## setup
 `setup_bot_info(bot, name, description_ru, description_uz, short_description_ru, short_description_uz) -> None` — Set bot name, descriptions per language at startup; remove command menu. · `libs/telegram/bot_info.py:10`
-`setup_logging(json_logs, noisy_loggers) -> None` — Configure structlog over stdlib logging. · `libs/core/logging_config.py:69`
+`setup_logging(json_logs, noisy_loggers) -> None` — Configure structlog over stdlib logging. · `libs/core/logging_config.py:71`
 `setup_telegram_error_handler(bot, chat_id, topic_id) -> None` — Attach TelegramErrorHandler to root logger. No-op if chat_id=0. · `libs/telegram/telegram_error_handler.py:83`
 
 ## short

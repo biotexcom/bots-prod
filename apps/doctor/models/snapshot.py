@@ -1,0 +1,66 @@
+"""Typed doctor-case snapshot (ф4 §4.10) — stored as `doctor_cases.snapshot jsonb`.
+
+One `DoctorCaseSnapshot` per (girl, doctor) case. It records the delivery rounds
+already posted into the doctor's personal topic: each `CaseRound` pins the
+`send_id` that triggered it and the append-only `file_no` ordinals of every file
+posted, so a topic rebuilt after a sweep re-posts byte-identically. Frozen
+Pydantic; immutable updates via `model_copy` at the repo boundary.
+"""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from apps.doctor.models.enums import RoundKind
+
+
+class FileRefEntry(BaseModel):
+    """One posted file with its frozen append-only ordinal, for topic rebuild."""
+
+    model_config = ConfigDict(frozen=True)
+
+    file_no: int
+    file_id: str
+    kind: Literal["photo", "document", "video"]
+    caption: str = ""
+
+
+class CaseRound(BaseModel):
+    """One delivery round posted for a `send_id` — its cards + file ordinals."""
+
+    model_config = ConfigDict(frozen=True)
+
+    no: int
+    kind: RoundKind
+    send_id: int
+    board_card_message_id: int | None = None
+    topic_card_message_id: int | None = None
+    verdict_message_id: int | None = None  # ф5 fills
+    chosen_kind: str | None = None  # ф5 fills
+    file_refs: list[FileRefEntry] = Field(default_factory=list)
+
+
+class DoctorCaseSnapshot(BaseModel):
+    """The full delivery history of one case — the topic-rebuild source."""
+
+    model_config = ConfigDict(frozen=True)
+
+    version: int = 1
+    rounds: list[CaseRound] = Field(default_factory=list)
+    pinned_message_ids: list[int] = Field(default_factory=list)
+
+
+def round_for_send(snap: DoctorCaseSnapshot, send_id: int) -> CaseRound | None:
+    """The round already recorded for `send_id`, or None (idempotent re-entry)."""
+    for rnd in snap.rounds:
+        if rnd.send_id == send_id:
+            return rnd
+    return None
+
+
+def next_file_no(snap: DoctorCaseSnapshot) -> int:
+    """The next append-only file ordinal: max(existing) + 1, or 1 when empty."""
+    existing = [ref.file_no for rnd in snap.rounds for ref in rnd.file_refs]
+    return max(existing, default=0) + 1

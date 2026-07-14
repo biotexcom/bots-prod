@@ -10,6 +10,11 @@ def test_ad_telegram_logger_tagged() -> None:
     assert _module_for("ad_telegram") == "ad_telegram"
 
 
+def test_doctor_logger_tagged() -> None:
+    assert _module_for("apps.doctor.services.board_service") == "doctor"
+    assert _module_for("doctor") == "doctor"
+
+
 def test_existing_tags_unchanged() -> None:
     assert _module_for("call_bot.x") == "obzvon"
     assert _module_for("potential.y") == "potential"

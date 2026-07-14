@@ -112,4 +112,5 @@ def test_live_repo_walk_scope() -> None:
         "lab",
         "qa",
         "ad_telegram",
+        "doctor",
     }
