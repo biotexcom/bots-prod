@@ -45,12 +45,13 @@ Every dispatch binds `flow_run_id` + carries `contact_id` + `send_id`
 | `doctor_sink_verdict_written` | INFO | `apps/potential/adapters/doctor_sink.py` | `contact_id`, `case_id`, `round_no`, `kind` |
 | `doctor_verdict_surface_committed` | INFO | `board_service.py::commit_verdict_surface` | `case_id`, `round_no`, `kind`, `message_id` |
 | `doctor_verdict_pin_failed` | ERROR | same + `_heal_verdict` (degrades, never raises) | `case_id`, `message_id`, `error` |
-| `doctor_topic_retitle_failed` | WARNING | `board_service.py::_repaint_decided` | `case_id`, `error` |
+| `doctor_topic_retitle_failed` | ERROR | `board_service.py::_repaint_decided` | `case_id`, `error` |
+| `doctor_verdict_repaint_failed` | ERROR | `board_service.py` — the whole step-4 repaint (commit + heal) degraded | `case_id`, `error` |
 | `doctor_verdict_reposted_on_rebuild` | INFO | `board_service.py::_heal_verdict` (G10 heal) | `case_id`, `round_no`, `message_id` |
 | `doctor_state_file_unmatched` | WARNING | `services/verdict_context.py::_file_no_of` | `case_id`, `slot_id` |
 | `doctor_brain_facts_built` | DEBUG | `apps/potential/adapters/doctor_history.py` | `contact_id`, `donor_age_gate_open` |
 | `doctor_1st_verdict` / `doctor_2nd_verdict` | DEBUG | the fold branches | `event_id`, `contact_id` |
-| `doctor_1st_unknown_verdict_ignored` / `doctor_2nd_…` | WARNING | the fold branches | `event_id`, `contact_id`, `verdict` |
+| `doctor_1st_unknown_verdict_ignored` / `doctor_2nd_…` | ERROR | the fold branches (the girl's wait never closes → it must reach the error topic) | `event_id`, `contact_id`, `verdict` |
 
 Engine-family events emitted by the shared dialog engine on this surface
 (`libs/flows/brain_dialog.py` — the names are libs-wide, not doctor-specific):

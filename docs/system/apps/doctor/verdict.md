@@ -69,17 +69,17 @@ The candidate event is the commit point; everything below is surface, and the or
 1. post the normalized verdict (the confirm body) into the topic;
 2. pin it — a failure logs `doctor_verdict_pin_failed` (ERROR) and DEGRADES;
 3. delete the interrogation drafts (`delete_messages_chunked`);
-4. repaint the topic + board captions with `verdict_tail(...)` and re-title the topic with `verdict_glyphs(...)` (`_repaint_decided`; a re-title failure logs `doctor_topic_retitle_failed` and degrades);
+4. repaint the topic + board captions with `verdict_tail(...)` and re-title the topic with `verdict_glyphs(...)` (`_repaint_decided`). The WHOLE step is wrapped in the `_DEGRADE_ERRORS` catch (`doctor_verdict_repaint_failed`, ERROR), and the re-title inside it logs `doctor_topic_retitle_failed` (ERROR). Post-work fix `9520cf8c`: the caption edits go through `card_ops._EDIT_ERRORS`, which deliberately does NOT swallow transients (that narrowness is the fire-and-forget contract, `error-handling.md` §5) — so a network blip used to propagate out and skip steps 5-6 entirely, leaving a verdict that was posted and pinned yet invisible to `has_verdict_committed` and to every rebuild, forever;
 5. snapshot: `verdict_message_id` + the pin id appended;
 6. append the `verdict_committed` case event.
 
-Steps 5–6 propagate on failure (losing them would blind the heal). The ✅ seatbelt is `ToolSignals.verdict_committed` (`libs/llm/mcp/registry.py`) — set by the tool strictly AFTER the sink insert returned; the brain's words are never the truth.
+Steps 2-4 degrade; steps 5-6 propagate on failure (losing them would blind the heal). `_heal_verdict` carries the same wrapper — there the verdict is ALREADY re-posted, so losing `verdict_message_id` would make the next rebuild re-post it again, stacking a duplicate on every sweep. The ✅ seatbelt is `ToolSignals.verdict_committed` (`libs/llm/mcp/registry.py`) — set by the tool strictly AFTER the sink insert returned; the brain's words are never the truth.
 
 **Passive heal (G10).** A crash between the event and the post leaves a decided case with no verdict in the topic. `ensure_topic` → `_heal_verdict` re-posts + re-pins it from the latest `verdict_committed` case event when the round's `verdict_message_id` is null, and the anchor keyboard comes from `ensure_verdict_keyboard(committed=…)` so a swept topic never resurrects the kind buttons.
 
 ## Manager side (the fold)
 
-`compute_doctor_1st` / `compute_doctor_2nd` gain a `DOCTOR_VERDICT` branch (filtering on `payload.duty`): `rejected` → `CLOSED_NEGATIVE`, `approved`/`cure_first` → `CLOSED_SUCCESS`; `closed_at` = the event's Tashkent date; `verdict` = the event kind verbatim; `awaiting_conclusion` returns to `False`, which releases the close seatbelt (`apps/potential/services/track_state/pending_verdict.py::pending_doctor_verdict`). Latest-wins: a supersede simply folds later. An unknown kind is ignored with `doctor_{1st,2nd}_unknown_verdict_ignored` (WARNING).
+`compute_doctor_1st` / `compute_doctor_2nd` gain a `DOCTOR_VERDICT` branch (filtering on `payload.duty`): `rejected` → `CLOSED_NEGATIVE`, `approved`/`cure_first` → `CLOSED_SUCCESS`; `closed_at` = the event's Tashkent date; `verdict` = the event kind verbatim; `awaiting_conclusion` returns to `False`, which releases the close seatbelt (`apps/potential/services/track_state/pending_verdict.py::pending_doctor_verdict`). Latest-wins: a supersede simply folds later. An unknown kind is ignored with `doctor_{1st,2nd}_unknown_verdict_ignored` (**ERROR** since `9520cf8c` — it means the girl's blue wait never closes, so the manager is left with a stuck card and WARNING never reaches the error topic).
 
 The line renders BARE in ф5 — `🟢 🥼 {дата}` / `🔴 🥼 {дата}` with an empty expandable (plan hints + reject reasons are ф6). The legacy hide-rule keys on the legacy `treatment_needed` value only, so a conveyor `cure_first` close never hides the line.
 
@@ -95,6 +95,9 @@ Readers swept (K-1): `apps/potential/services/advisor_context.py` (`_DOCTOR_EVEN
 - **No General (girl-less) dialog** — text in the General thread returns early (C26 status quo; ф8/ф9).
 - **No media route** in a doctor topic — logged `doctor_dialog_media_ignored` (INFO) and left unanswered until ф7.
 - **The nurse's verdict right never activates** — `repeat_flag=False` is a literal at both call sites until ф9 wires the repeat-entry machinery.
+- **A `[[SILENT:]]` marker split across two lines leaks RAW to the human** — `_split_marker_line` matches a whole line only, so `[[SILENT:` on one line and `]]` on the next is stripped by nothing and logged by nothing; the raw directive is posted into the topic. Found by a hypothesis property at ф5's Post-work (`tests/libs/flows/test_brain_dialog_silent.py` documents it and filters it out of the property). The parser is shared by the lab + producer surfaces, so closing it is an engine-wide decision → carried to ф5а.
+- **A doctor holding duties in TWO groups mis-routes** — `DoctorRegistry.duty_row_for_doctor` / `config_for_doctor` return his FIRST duty row and `DoctorCase` stores only `doctor_id`, never the group the case was routed under. The DB permits that shape (the one-primary unique index is per-duty, clinic-wide). Not reachable with today's one-group-per-doctor seed; the structural fix (route by the case's own group) belongs with ф5а's routing work.
+- **Duplicate `evidence_file_nos`** (`[3, 3]`) are tolerated — the verdict cites one file twice. Judged harmless: file IDENTITY is protected by the snapshot's `file_no` uniqueness validator.
 
 ## Files
 

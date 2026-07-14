@@ -97,19 +97,22 @@ Numbers stay stable — they are how the owner and the doc refer to items.
 **DESIGN CLOSED 2026-07-12** — all 24 items ✅ (№24 folded 2026-07-11 with per-item owner
 approval; №21 last → §4.23). Grill = §5 · self-review = §6 · §1/§2 finalized. Implementation
 = the §4.23-A NINE-phase map (owner-approved 2026-07-12); the backlog holds the remaining rows;
-the CURRENT phase is **ф5 `conveyor-2-verdict`** (hand-off
-`docs/development/handoff/conveyor-2-verdict.md`, seeded NEXT=Design). ф1
+the CURRENT phase is **ф5а `conveyor-2-group-engine`** (hand-off
+`docs/development/handoff/conveyor-2-group-engine.md`, seeded NEXT=Design). ф1
 `conveyor-2-brain-sweep` CLOSED at its Post-work 2026-07-13, ф1а `conveyor-2-brain-pack` (the ф1
 residue, inserted by the owner 2026-07-13) CLOSED at its Post-work the same day, ф2
 `conveyor-2-capture` CLOSED at its Post-work 2026-07-13 (`d0c71083`..`9dbe87f7`), ф3
 `conveyor-2-lab-enrich` CLOSED at its Post-work 2026-07-14 (`89a7247f`..`5542e6e2`), and ф4
 `conveyor-2-core` CLOSED at its Post-work 2026-07-14 (`e83d7786`..`5bfc88d2`; Execute
-`6074f781`..`62faec33`, Post-work `14f7809b`+`5bfc88d2`) — all plans + hand-offs deleted, `git log`
+`6074f781`..`62faec33`, Post-work `14f7809b`+`5bfc88d2`), and ф5 `conveyor-2-verdict` CLOSED at
+its Post-work 2026-07-14 (Execute `89fe5fe8`..`aefb3248`, Post-work `d89e19ca`+`9520cf8c`+
+`d8021ed2`) — the shipped ф5 behaviour lives in `docs/system/apps/doctor/verdict.md`
+— all plans + hand-offs deleted, `git log`
 is the archive (ф1а = `7ccca6e0`..`fcbcde3b`; its §4.23-H items 1·2·4·7·8 are dispositioned below).
 Each Post-work seeds/repoints the next from the map. This file survives until the LAST phase's
 Post-work.
 **A fresh session continues via the CYCLE, not via this file:** open
-`docs/development/handoff/conveyor-2-verdict.md`, follow its `NEXT:` (per
+`docs/development/handoff/conveyor-2-group-engine.md`, follow its `NEXT:` (per
 `.claude/rules/process.md`). This design is the SPEC those phases read — not a to-do list;
 nothing in §4.x is executed from here directly.
 Pending owner from §4.17 research: the digest board idea + response-deadline forms (neither adopted nor
@@ -2070,7 +2073,7 @@ phase's Plan reads ONLY the slices named in its row. Operating rules:
 | ф2 | `conveyor-2-capture` | every brain conversation recorded from day one | §4.20 (brain_dialogs + the engine seam; `context.expected` stays empty until ф6) | ф1 (starts after ф1а — stages never run in parallel) | ~7–9 |
 | ф3 | `conveyor-2-lab-enrich` | lab stores УЗИ conclusions/findings; panels fixed | §4.6-6/7/8 · §4.11 `blood_type_verified` · the manager-card ⚠️ УЗИ line | ф1 | ~10–12 |
 | ф4 | `conveyor-2-core` | on «собрано» the girl REACHES the right doctor, fully delivered | §4.10 (all tables) · §4.5 · §4.16-C · §4.6-1..5/9/10 (incl. the 👑 replace) · §4.1-1..5 (+§4.15-5 close seatbelt) · §4.2 · §4.4-4 · §4.8-1 + the passport pin · §4.11 `sent_to_doctor` + the readers checklist · the blue 🥼 line | ф2, ф3 | ~15–16 |
-| ф5 | `conveyor-2-verdict` | the doctor pronounces; verdicts recorded with motivation + evidence | §4.13 brain (minus `read_case_file`) + §4.23-G · §4.18-A1+A5 only (speaker attribution + silent pass; the rest of A → ф5а) · §4.7 · §4.16-B · §4.11 `doctor_verdict` (+§4.1-9 attributed prescriptions) · §4.3-A/B + the bare 🟢/🔴 line · the verdict pin. Phase design: `2026-07-14-conveyor-2-verdict-design.md` | ф4 | ~14 |
+| ф5 | `conveyor-2-verdict` | the doctor pronounces; verdicts recorded with motivation + evidence | §4.13 brain (minus `read_case_file`) + §4.23-G · §4.18-A1+A5 only (speaker attribution + silent pass; the rest of A → ф5а) · §4.7 · §4.16-B · §4.11 `doctor_verdict` (+§4.1-9 attributed prescriptions) · §4.3-A/B + the bare 🟢/🔴 line · the verdict pin. **SHIPPED 2026-07-14** — the phase design is deleted (its Post-work); what was built is `docs/system/apps/doctor/verdict.md`, and `git log` is the archive | ф4 | ~14 |
 | ф5а | `conveyor-2-group-engine` (inserted by the owner 2026-07-14 — the §4.18-A engine is its own subsystem, too heavy for ф5, too foreign for ф9) | any partner topic handles many writers safely | §4.18-A2/A3/A4 (debounce batching · per-topic FIFO + dialog-state re-key off per-user FSM · rebuild-before-send) + §4.18-B1/B2 (message-id-verified decision recording) — retrofit on doctor AND lab dialogs | ф5 | ~6–7 |
 | ф6 | `conveyor-2-plans-gates` | the manager SEES verdicts/plans; gates arm; rounds loop | §4.3-C..H · §4.4-1/2/3 · §4.16-A/D · §4.12 (+§4.15-3/4) · §4.8-2..7 · §4.1-6..8 (switch + stop renders; the brain-side donor ask itself ships in ф5's verdict rules) · §4.11 gate mapping + legacy reads · §4.22-1 ОЖИДАЕТСЯ (composes from what exists; extends as later phases add inputs) · **§4.22-1a CALENDAR strip — code-resolved dates on the producer AND normalizer prompts + the FACTS-weekday seatbelt; ф1's probe 7 is its regression test (red today, must go green here)** | ф5а | ~15–17 — FIRST hatch candidate |
 | ф7 | `conveyor-2-messaging` | any party writes any party; unread = inbox items | §4.17-A (all 11; girl-less General messages follow A11 behaviour but stay DELIVER-ONLY — their §4.19 shelf lands in ф8, until then the Конвейер-1 C26 status quo holds) · §4.9 (incl. the lab per-item retrofit) · §4.11 `doctor_message` · §4.15-7 · `read_case_file` + `file_no` (§4.13 tools) | ф6 | ~14–16 |
