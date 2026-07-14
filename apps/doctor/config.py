@@ -87,6 +87,15 @@ class DoctorRegistry:
                 return row
         return None
 
+    def duty_row_for(self, *, tg_group_id: int, telegram_id: int) -> DutyRow | None:
+        """The duty row for this exact (group, person) pair — the ONE home the
+        speaker attribution and the verdict rights both read from (each used to
+        loop `duties` itself, which is registry knowledge leaking into services)."""
+        for row in self.duties:
+            if row.tg_group_id == tg_group_id and row.doctor_telegram_id == telegram_id:
+                return row
+        return None
+
     def config_for_doctor(self, doctor_id: int) -> DoctorGroupConfig | None:
         """The doctor's group config — his first duty row whose group is known.
         The ONE home for «which group does this doctor work in» (a caller that

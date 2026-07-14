@@ -37,6 +37,7 @@ from apps.doctor.services.dialog_service import (
     DoctorTurn,
     TopicCase,
 )
+from libs.doctor_link import DoctorVerdictKind
 from libs.flows.brain_dialog import (
     BrainDialogSG,
     BrainTurnDeps,
@@ -213,12 +214,20 @@ def create_doctor_dialog_router() -> Router:
         async def _on_success() -> None:
             fresh = await state.get_data()
             signals = tool_context.signals
+            # `record_response` sets the kind in the same breath as
+            # `verdict_committed`, which is what gated us here — so it is present.
+            # Constructing the enum (rather than passing the raw string on) makes
+            # that FAIL LOUD if the two signals ever drift apart: an unrecognized
+            # kind used to render as «Подходит», i.e. a rejected girl shown as
+            # accepted. A loud error lands in the error topic and the next rebuild
+            # re-posts the verdict; a silent green does neither.
+            kind = DoctorVerdictKind(signals.verdict_kind or "")
             await board.commit_verdict_surface(
                 case_id=case.id,
                 thread_id=thread_id,
                 verdict=RecordedVerdict(
                     text=str(fresh.get("confirm_body") or ""),
-                    kind=signals.verdict_kind or "",
+                    kind=kind,
                     has_treatment=signals.verdict_has_treatment,
                     has_analyses=signals.verdict_has_analyses,
                 ),

@@ -28,7 +28,7 @@ from apps.doctor.features.board.card_ops import edit_card_caption, edit_card_key
 from apps.doctor.features.board.render import ensure_verdict_keyboard, force_ru
 from apps.doctor.models.case import DoctorCase
 from apps.doctor.models.enums import ChosenKind, DoctorCaseEventType
-from apps.doctor.models.snapshot import CaseRound, DoctorCaseSnapshot
+from apps.doctor.models.snapshot import CaseRound, DoctorCaseSnapshot, latest_round
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
 from apps.doctor.services.board_service import DoctorBoardService
@@ -70,9 +70,7 @@ def create_board_router() -> Router:
     # every one of these re-checks the rights in CODE and re-checks whether the
     # round is already committed — never trusting the keyboard a client shows.
 
-    @router.callback_query(
-        DoctorVerdictCb.filter(F.act == DoctorVerdictAction.CHOOSE)
-    )
+    @router.callback_query(DoctorVerdictCb.filter(F.act == DoctorVerdictAction.CHOOSE))
     @flags.callback_answer(pre=False)
     @inject
     async def on_verdict_choose(
@@ -113,9 +111,7 @@ def create_board_router() -> Router:
             committed=ctx.committed,
         )
 
-    @router.callback_query(
-        DoctorVerdictCb.filter(F.act == DoctorVerdictAction.CONFIRM)
-    )
+    @router.callback_query(DoctorVerdictCb.filter(F.act == DoctorVerdictAction.CONFIRM))
     @flags.callback_answer(pre=False)
     @inject
     async def on_verdict_confirm(
@@ -234,7 +230,7 @@ async def _persist_kind(
         sender,
         callback,
         case_id=case.id,
-        rnd=new_snapshot.rounds[-1] if new_snapshot.rounds else latest,
+        rnd=latest_round(new_snapshot) or latest,
         committed=False,
     )
 
@@ -285,7 +281,7 @@ async def _verdict_ctx(
         )
         return None
     snapshot = await case_repo.read_snapshot(case.id)
-    latest = snapshot.rounds[-1] if snapshot.rounds else None
+    latest = latest_round(snapshot)
     committed = (
         await case_repo.has_verdict_committed(case.id, latest.no)
         if latest is not None

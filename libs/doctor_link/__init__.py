@@ -82,6 +82,15 @@ class DoctorVerdictRecord:
     are the numbers the doctor confirmed and `evidence_file_ids` the ids the CODE
     resolved them to (the model never carries an id); `clinician_id` is the row id
     in the table `clinician_kind` names.
+
+    The invariants are enforced TWICE, on purpose. `record_response` checks them
+    first because only it can answer the brain with a directive that names what is
+    missing ("ask him what the decision rests on") — a type cannot do that. But
+    that leaves the record itself constructible with an empty motivation, no
+    evidence, or a cure-first plan that can never close, protected by nothing but
+    the discipline of its single caller. `__post_init__` is the backstop: it makes
+    a second writer physically unable to store a void verdict, instead of merely
+    unlikely to.
     """
 
     contact_id: int
@@ -99,6 +108,22 @@ class DoctorVerdictRecord:
     clinician_id: int
     clinician_kind: ClinicianKind
     created_by: int
+
+    def __post_init__(self) -> None:
+        if not self.motivation.strip():
+            msg = "a verdict without the doctor's motivation is not a verdict"
+            raise ValueError(msg)
+        if not self.evidence_file_nos:
+            msg = "a verdict must cite the evidence it rests on"
+            raise ValueError(msg)
+        if len(self.evidence_file_ids) != len(self.evidence_file_nos):
+            msg = "every evidence file_no must resolve to exactly one file_id"
+            raise ValueError(msg)
+        if self.kind is DoctorVerdictKind.CURE_FIRST and not any(
+            step.closing for step in self.plan
+        ):
+            msg = "cure_first without a closing step can never bring the girl back"
+            raise ValueError(msg)
 
 
 class CandidateDoctorSink(Protocol):

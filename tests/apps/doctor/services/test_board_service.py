@@ -164,7 +164,7 @@ async def test_open_case_surface_is_idempotent_for_send_id(
     sender = _sender()
     svc = await _service(db_pool, doctor_id, sender)
 
-    board_mid, thread_id, topic_mid = await svc.open_case_surface(
+    surface = await svc.open_case_surface(
         case=case,
         cfg=_cfg(),
         cs=_collected(),
@@ -175,8 +175,8 @@ async def test_open_case_surface_is_idempotent_for_send_id(
         case.id,
         send_id=10,
         round_no=1,
-        board_mid=board_mid,
-        topic_mid=topic_mid,
+        board_mid=surface.board_mid,
+        topic_mid=surface.topic_card_mid,
         posted=[],
     )
     posts_after_first = sender.send_photo.call_count
@@ -190,7 +190,7 @@ async def test_open_case_surface_is_idempotent_for_send_id(
         girl_name="Girl",
         manager="Alisa",
     )
-    assert again == (board_mid, thread_id, topic_mid)
+    assert again == surface  # the same three ids, not a re-post
     assert sender.send_photo.call_count == posts_after_first  # no re-post
 
 
@@ -343,7 +343,7 @@ async def test_refresh_board_keyboard_edits_latest_board_card(
     _, case, doctor_id = await _seed(db_pool)
     sender = _sender()
     svc = await _service(db_pool, doctor_id, sender)
-    board_mid, _t, topic_mid = await svc.open_case_surface(
+    surface = await svc.open_case_surface(
         case=case,
         cfg=_cfg(),
         cs=_collected(),
@@ -354,8 +354,8 @@ async def test_refresh_board_keyboard_edits_latest_board_card(
         case.id,
         send_id=10,
         round_no=1,
-        board_mid=board_mid,
-        topic_mid=topic_mid,
+        board_mid=surface.board_mid,
+        topic_mid=surface.topic_card_mid,
         posted=[],
     )
     await svc.refresh_board_keyboard(case.id)

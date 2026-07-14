@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from itertools import batched
-from typing import TYPE_CHECKING, Literal, NamedTuple
+from typing import TYPE_CHECKING, Literal
 from uuid import uuid4
 
 import structlog
@@ -57,11 +57,12 @@ from apps.doctor.models.snapshot import (
     CaseRound,
     DoctorCaseSnapshot,
     FileRefEntry,
+    latest_round,
     next_file_no,
     round_for_send,
 )
 from libs.core.timezone import business_today
-from libs.doctor_link import DoctorNotConfiguredError
+from libs.doctor_link import DoctorNotConfiguredError, DoctorVerdictKind
 from libs.telegram.delete_messages import delete_messages_chunked
 from libs.topics.topic_service import GENERAL_THREAD_ID, TopicService, is_thread_gone
 
@@ -97,7 +98,7 @@ class RecordedVerdict:
     kind, and which plan components came with it (they drive the tail + glyphs)."""
 
     text: str
-    kind: str
+    kind: DoctorVerdictKind
     has_treatment: bool
     has_analyses: bool
 
@@ -112,10 +113,13 @@ class PostedFile:
     message_id: int
 
 
-class CaseSurface(NamedTuple):
-    """The three ids `open_case_surface` opened. Named, because they are three
-    bare ints whose order nothing else would enforce — the caller feeds them
-    straight into `record_round`, where a swap is silent and permanent."""
+@dataclass(frozen=True, slots=True)
+class CaseSurface:
+    """The three ids `open_case_surface` opened. A frozen dataclass, NOT a
+    NamedTuple: these are three bare ints whose order nothing else enforces, and
+    the caller feeds them straight into `record_round`, where a swap is silent and
+    permanent. A NamedTuple would still allow `a, b, c = open_case_surface(...)` —
+    the very positional read this type exists to make impossible."""
 
     board_mid: int
     thread_id: int
@@ -288,7 +292,7 @@ class DoctorBoardService:
                 "doctor_topic_opened_completed", case_id=case_id, action="touch"
             )
             return thread_id
-        latest = snapshot.rounds[-1] if snapshot.rounds else None
+        latest = latest_round(snapshot)
         committed = (
             await self._case_repo.has_verdict_committed(case_id, latest.no)
             if latest is not None
@@ -341,15 +345,25 @@ class DoctorBoardService:
             await self._sender.pin_chat_message(cfg.tg_group_id, posted.message_id)
         except _DEGRADE_ERRORS as exc:
             logger.error("doctor_verdict_pin_failed", case_id=case_id, error=str(exc))
-        await self._repaint_decided(
-            case_id=case_id,
-            cfg=cfg,
-            thread_id=thread_id,
-            header=header,
-            rnd=latest,
-            tail=cv.tail,
-            glyphs=cv.glyphs,
-        )
+        try:
+            await self._repaint_decided(
+                case_id=case_id,
+                cfg=cfg,
+                thread_id=thread_id,
+                header=header,
+                rnd=latest,
+                tail=cv.tail,
+                glyphs=cv.glyphs,
+            )
+        except _DEGRADE_ERRORS as exc:
+            # Same trap as in `commit_verdict_surface`, and worse here: the
+            # verdict has ALREADY been re-posted above. If a transient repaint
+            # error escaped, `verdict_message_id` below would never be recorded —
+            # so the next rebuild would re-post the verdict AGAIN, and the next,
+            # stacking a duplicate into the topic on every sweep.
+            logger.error(
+                "doctor_verdict_repaint_failed", case_id=case_id, error=str(exc)
+            )
 
         def _record(snap: DoctorCaseSnapshot) -> DoctorCaseSnapshot:
             rounds = list(snap.rounds)
@@ -398,7 +412,7 @@ class DoctorBoardService:
             msg = f"doctor_case {case_id} not found"
             raise ValueError(msg)
         snapshot = await self._case_repo.read_snapshot(case_id)
-        latest = snapshot.rounds[-1] if snapshot.rounds else None
+        latest = latest_round(snapshot)
         if latest is None:
             msg = f"doctor_case {case_id} has no round to decide"
             raise ValueError(msg)
@@ -434,15 +448,30 @@ class DoctorBoardService:
             kind, has_treatment=has_treatment, has_analyses=has_analyses
         )
         if header is not None:
-            await self._repaint_decided(
-                case_id=case_id,
-                cfg=cfg,
-                thread_id=thread_id,
-                header=header,
-                rnd=latest,
-                tail=tail,
-                glyphs=glyphs,
-            )
+            try:
+                await self._repaint_decided(
+                    case_id=case_id,
+                    cfg=cfg,
+                    thread_id=thread_id,
+                    header=header,
+                    rnd=latest,
+                    tail=tail,
+                    glyphs=glyphs,
+                )
+            except _DEGRADE_ERRORS as exc:
+                # Step 4 is SURFACE — it must degrade like steps 2-3, or it takes
+                # steps 5-6 down with it. The caption edits inside run through
+                # `card_ops._EDIT_ERRORS`, which deliberately does NOT swallow
+                # transients (its narrowness is the fire-and-forget contract —
+                # error-handling.md §5), so a network blip propagated all the way
+                # out of `commit_verdict_surface` and the VERDICT_COMMITTED event
+                # was never written: `has_verdict_committed` stayed False forever
+                # and `_heal_verdict` — which keys on exactly that row — could
+                # never repair it. The verdict was posted and pinned, and yet
+                # invisible to every rebuild. Degrade here; the event still lands.
+                logger.error(
+                    "doctor_verdict_repaint_failed", case_id=case_id, error=str(exc)
+                )
 
         def _record(snap: DoctorCaseSnapshot) -> DoctorCaseSnapshot:
             rounds = list(snap.rounds)
@@ -532,9 +561,10 @@ class DoctorBoardService:
                 ),
             )
         except _DEGRADE_ERRORS as exc:
-            logger.warning(
-                "doctor_topic_retitle_failed", case_id=case_id, error=str(exc)
-            )
+            # ERROR, not WARNING (error-handling.md §3): nothing re-titles the
+            # topic later, so a failure here leaves it on 🔵 «waiting» forever —
+            # a developer who cannot see it in the error topic cannot fix it.
+            logger.error("doctor_topic_retitle_failed", case_id=case_id, error=str(exc))
 
     async def post_to_topic(
         self,
@@ -757,7 +787,7 @@ class DoctorBoardService:
             logger.warning("doctor_board_case_missing", case_id=case_id)
             return
         snapshot = await self._case_repo.read_snapshot(case_id)
-        latest = snapshot.rounds[-1] if snapshot.rounds else None
+        latest = latest_round(snapshot)
         if latest is None or latest.board_card_message_id is None:
             logger.warning("doctor_board_card_missing_id", case_id=case_id)
             return
@@ -816,7 +846,7 @@ class DoctorBoardService:
             if block:
                 caption = f"{caption}\n{block}"
         if thread_id is not None and thread_id == case.topic_thread_id:
-            latest = snapshot.rounds[-1] if snapshot.rounds else None
+            latest = latest_round(snapshot)
             committed = (
                 await self._case_repo.has_verdict_committed(case_id, latest.no)
                 if latest is not None

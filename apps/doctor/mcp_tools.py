@@ -129,7 +129,15 @@ def _file_ids_by_no(snapshot: DoctorCaseSnapshot) -> dict[int, str]:
     }
 
 
-def _parse_plan(raw: Any) -> list[VerdictPlanStep]:
+def _parse_plan(raw: Any) -> list[VerdictPlanStep] | None:
+    """The plan steps, or None when a step names something outside `_STEPS`.
+
+    REFUSED, not coerced. `step` decides WHICH manager flow executes the step
+    (🤒 лечение vs 🧪 анализы), so silently rewriting an unknown value to
+    "treatment" would file the doctor's prescription under the wrong workflow —
+    quietly, and forever. Every other bad field in this tool is refused with a
+    directive that names the problem; this one was the lone exception.
+    """
     steps: list[VerdictPlanStep] = []
     for i, raw_step in enumerate(raw or [], start=1):
         if not isinstance(raw_step, dict):
@@ -137,7 +145,7 @@ def _parse_plan(raw: Any) -> list[VerdictPlanStep]:
         # The schema enum is ADVISORY (never enforced server-side) — re-validate.
         step_kind = str(raw_step.get("step", ""))
         if step_kind not in _STEPS:
-            step_kind = "treatment"
+            return None
         order_raw = raw_step.get("order", i)
         steps.append(
             VerdictPlanStep(
@@ -168,9 +176,7 @@ def _latinize_plan(
             order=s.order,
             step=s.step,
             text_ru=s.text_ru,
-            text_uz=guard_uzbek_latin(
-                s.text_uz, field="plan_text_uz", case_id=case_id
-            ),
+            text_uz=guard_uzbek_latin(s.text_uz, field="plan_text_uz", case_id=case_id),
             closing=s.closing,
             drug=s.drug,
             dose=s.dose,
@@ -208,9 +214,7 @@ def _check_seam(ctx: ToolContext) -> ToolResult | None:
             ctx,
         )
     if ctx.case_id is None:
-        logger.error(
-            "doctor_tool_record_response_no_case", manager_id=ctx.telegram_id
-        )
+        logger.error("doctor_tool_record_response_no_case", manager_id=ctx.telegram_id)
         return _error(
             "error: no doctor case in the dialog context — this tool works only "
             "inside a girl's topic (developers notified)"
@@ -221,8 +225,10 @@ def _check_seam(ctx: ToolContext) -> ToolResult | None:
 def _check_substance(
     args: dict[str, Any], ctx: ToolContext, by_no: dict[int, str]
 ) -> ToolResult | None:
-    """Invariants 1, 2, 6, 7's inputs: a structural kind, a real motivation, real
-    evidence numbers, a known reason code. Each refusal NAMES what is missing."""
+    """Invariants 1, 2 and 6's inputs — a structural kind, a real motivation, real
+    evidence numbers — plus the reason-code check (unnumbered in the design's list).
+    Invariant 7 (the Latin guard on `text_uz`) is NOT here: it lives in
+    `_latinize_plan`. Each refusal NAMES what is missing."""
     if str(args.get("kind", "")) not in _KINDS:
         return _refuse(
             "bad kind", f"error: kind must be one of {', '.join(_KINDS)}", ctx
@@ -317,6 +323,13 @@ async def _run_record_response(args: dict[str, Any], ctx: ToolContext) -> ToolRe
 
     kind = DoctorVerdictKind(str(args["kind"]))
     plan = _parse_plan(args.get("plan"))
+    if plan is None:
+        return _refuse(
+            "bad plan step",
+            f"error: every plan step's `step` must be one of {', '.join(_STEPS)} — "
+            "it decides which flow the manager runs for that step",
+            ctx,
+        )
     if kind is DoctorVerdictKind.CURE_FIRST and not any(s.closing for s in plan):
         # Invariant 4: without a closing step nothing can ever bring her back —
         # the loop physically breaks (parent §4.16-B4).
@@ -337,7 +350,7 @@ async def _run_record_response(args: dict[str, Any], ctx: ToolContext) -> ToolRe
             case_id=case.id,
             doctor_id=case.doctor_id,
             round_no=round_no,
-            program=snapshot.header.program,  # type: ignore[arg-type]
+            program=snapshot.header.program,
             duty=duty.value,  # type: ignore[arg-type]
             kind=kind,
             motivation=str(args["motivation"]).strip(),

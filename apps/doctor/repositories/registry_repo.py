@@ -61,14 +61,16 @@ class DoctorRegistryRepository:
         )
         return DoctorRegistry(groups=groups, duties=duties)
 
-    async def nurse_name(
+    async def _nurse_row(
         self, *, group_db_id: int, telegram_id: int
-    ) -> str | None:
-        """The active nurse's full name for speaker attribution (ф5 §4.18-A1);
-        None = this telegram_id is not a nurse of the group."""
-        name: str | None = await self._pool.fetchval(
+    ) -> asyncpg.Record | None:
+        """The active-nurse row serving this group, or None — the ONE JOIN shape
+        every nurse question reads from. It was written out three times (name /
+        id / exists), so a new condition (a role filter, a soft-delete flag) had
+        to be remembered in three places or the three answers would disagree."""
+        return await self._pool.fetchrow(
             """
-            SELECT n.full_name
+            SELECT n.id, n.full_name
             FROM call_bot.nurses n
             JOIN call_bot.doctor_nurse dn ON dn.nurse_id = n.id
             JOIN call_bot.doctor_duties d ON d.doctor_id = dn.doctor_id
@@ -79,43 +81,22 @@ class DoctorRegistryRepository:
             group_db_id,
             telegram_id,
         )
-        return name
+
+    async def nurse_name(self, *, group_db_id: int, telegram_id: int) -> str | None:
+        """The active nurse's full name for speaker attribution (ф5 §4.18-A1);
+        None = this telegram_id is not a nurse of the group."""
+        row = await self._nurse_row(group_db_id=group_db_id, telegram_id=telegram_id)
+        return str(row["full_name"]) if row is not None else None
 
     async def nurse_id_of_group(
         self, *, group_db_id: int, telegram_id: int
     ) -> int | None:
         """The `nurses.id` of an active nurse of this group, or None (ф5 rights:
         a recorded verdict is attributed to a row id, never to a telegram id)."""
-        nurse_id: int | None = await self._pool.fetchval(
-            """
-            SELECT n.id
-            FROM call_bot.nurses n
-            JOIN call_bot.doctor_nurse dn ON dn.nurse_id = n.id
-            JOIN call_bot.doctor_duties d ON d.doctor_id = dn.doctor_id
-            WHERE d.group_id = $1 AND d.is_active
-              AND n.is_active AND n.telegram_id = $2
-            LIMIT 1
-            """,
-            group_db_id,
-            telegram_id,
-        )
-        return nurse_id
+        row = await self._nurse_row(group_db_id=group_db_id, telegram_id=telegram_id)
+        return int(row["id"]) if row is not None else None
 
     async def is_nurse_of_group(self, *, group_db_id: int, telegram_id: int) -> bool:
         """True if `telegram_id` is an active nurse of a doctor serving this group."""
-        return bool(
-            await self._pool.fetchval(
-                """
-                SELECT EXISTS (
-                    SELECT 1
-                    FROM call_bot.nurses n
-                    JOIN call_bot.doctor_nurse dn ON dn.nurse_id = n.id
-                    JOIN call_bot.doctor_duties d ON d.doctor_id = dn.doctor_id
-                    WHERE d.group_id = $1 AND d.is_active
-                      AND n.is_active AND n.telegram_id = $2
-                )
-                """,
-                group_db_id,
-                telegram_id,
-            )
-        )
+        row = await self._nurse_row(group_db_id=group_db_id, telegram_id=telegram_id)
+        return row is not None

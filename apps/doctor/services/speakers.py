@@ -43,17 +43,12 @@ async def resolve_speaker(
     (the owner writes in both doctor groups — a named writer, never a decider).
     None = a stranger; the group guard already blocked them, so this is defence
     in depth rather than a live path."""
-    for row in registry.duties:
-        if row.tg_group_id != tg_group_id or row.doctor_telegram_id != telegram_id:
-            continue
-        role = (
-            "главврач" if row.duty is DoctorDutyKind.VERDICT_OVERRIDE else "врач"
-        )
+    row = registry.duty_row_for(tg_group_id=tg_group_id, telegram_id=telegram_id)
+    if row is not None:
+        role = "главврач" if row.duty is DoctorDutyKind.VERDICT_OVERRIDE else "врач"
         return Speaker(name=row.doctor_full_name, role_ru=role)
 
-    nurse = await repo.nurse_name(
-        group_db_id=group_db_id, telegram_id=telegram_id
-    )
+    nurse = await repo.nurse_name(group_db_id=group_db_id, telegram_id=telegram_id)
     if nurse is not None:
         return Speaker(name=nurse, role_ru="медсестра")
 

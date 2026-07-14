@@ -95,3 +95,50 @@ async def test_nurse_may_pronounce_for_a_repeat_girl() -> None:
 async def test_stranger_and_manager_are_refused() -> None:
     assert await _resolve(_STRANGER_TG) is None
     assert await _resolve(_STRANGER_TG, repeat_flag=True, nurse_id=None) is None
+
+
+async def test_a_duty_in_the_OTHER_group_grants_no_rights_here() -> None:
+    """The registry is group-scoped: a person may hold duty rows in BOTH doctor
+    groups (a главврач is seeded per group). Matching on telegram_id alone would
+    let a duty from group B authorize — and mis-attribute — a verdict typed in
+    group A's topic. Every test until now used a one-group registry, so dropping
+    the `tg_group_id` half of the filter kept the whole suite green.
+    """
+    other_tg_group = -100_999
+    other_group_db = 99
+    registry = DoctorRegistry(
+        groups=(
+            DoctorGroupConfig(
+                group_db_id=_GROUP_DB,
+                tg_group_id=_TG_GROUP,
+                label=DoctorGroupLabel.DOCTOR_1,
+            ),
+            DoctorGroupConfig(
+                group_db_id=other_group_db,
+                tg_group_id=other_tg_group,
+                label=DoctorGroupLabel.DOCTOR_2,
+            ),
+        ),
+        duties=(
+            DutyRow(
+                duty_id=7,
+                doctor_id=70,
+                doctor_telegram_id=_DOCTOR_TG,
+                doctor_full_name="Иванова Наталья",
+                duty=DoctorDutyKind.SURROGATE_VERDICT,
+                group_db_id=other_group_db,  # ← her duty lives in the OTHER group
+                tg_group_id=other_tg_group,
+                is_primary=True,
+            ),
+        ),
+    )
+
+    actor = await resolve_verdict_actor(
+        registry,
+        _repo(),
+        tg_group_id=_TG_GROUP,  # ← but the case is in THIS one
+        group_db_id=_GROUP_DB,
+        telegram_id=_DOCTOR_TG,
+        repeat_flag=False,
+    )
+    assert actor is None

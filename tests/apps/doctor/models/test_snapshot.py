@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import pytest
+from pydantic import ValidationError
+
 from apps.doctor.models.enums import RoundKind
 from apps.doctor.models.snapshot import (
     CaseRound,
@@ -47,3 +50,24 @@ def test_round_for_send_finds_and_misses() -> None:
     found = round_for_send(snap, 11)
     assert found is not None and found.no == 2
     assert round_for_send(snap, 99) is None
+
+
+def test_a_duplicate_file_no_is_refused_across_rounds() -> None:
+    """Grill-3: the ordinal is the file's identity for the life of the case, and
+    the doctor cites it as verdict evidence (`evidence_file_nos`). A duplicate
+    would point his verdict at the wrong analysis, so the snapshot itself must
+    refuse to exist — a concurrent CAS merge is how it could otherwise happen."""
+    with pytest.raises(ValidationError, match="file_no must be unique"):
+        DoctorCaseSnapshot(rounds=[_round(1, 10, [1, 2]), _round(2, 11, [2, 3])])
+
+
+def test_a_duplicate_file_no_inside_one_round_is_refused() -> None:
+    with pytest.raises(ValidationError, match="file_no must be unique"):
+        DoctorCaseSnapshot(rounds=[_round(1, 10, [4, 4])])
+
+
+def test_a_stored_snapshot_with_unique_ordinals_still_parses() -> None:
+    snap = DoctorCaseSnapshot.model_validate(
+        {"rounds": [_round(1, 10, [1, 2]).model_dump(), _round(2, 11, [3]).model_dump()]}
+    )
+    assert next_file_no(snap) == 4

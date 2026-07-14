@@ -82,7 +82,11 @@ def _apply_doctor_verdict(
     None = an unknown kind, ignored loudly (the wait stays)."""
     kind_val = str(p.get("kind", ""))
     if kind_val not in ("approved", "cure_first", "rejected"):
-        logger.warning(
+        # ERROR, not WARNING: an unrecognized kind means the girl's blue «ждём
+        # заключение» wait NEVER closes — the manager stares at a stuck card and
+        # nobody is told. WARNING does not reach the error topic
+        # (error-handling.md §3), so «ignored loudly» was not loud at all.
+        logger.error(
             "doctor_2nd_unknown_verdict_ignored",
             event_id=ev.id,
             contact_id=ev.contact_id,

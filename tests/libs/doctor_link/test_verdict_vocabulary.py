@@ -4,7 +4,12 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from libs.doctor_link import CaseBrainFacts, DoctorVerdictKind, VerdictPlanStep
+from libs.doctor_link import (
+    CaseBrainFacts,
+    DoctorVerdictKind,
+    DoctorVerdictRecord,
+    VerdictPlanStep,
+)
 
 
 def test_doctor_verdict_kind_is_the_3_valued_event_vocabulary() -> None:
@@ -16,7 +21,10 @@ def test_doctor_verdict_kind_is_the_3_valued_event_vocabulary() -> None:
 
 def test_verdict_plan_step_is_frozen_with_slots() -> None:
     step = VerdictPlanStep(
-        order=1, step="treatment", text_ru="Феррум Лек", text_uz="Ferrum Lek",
+        order=1,
+        step="treatment",
+        text_ru="Феррум Лек",
+        text_uz="Ferrum Lek",
         closing=False,
     )
     with pytest.raises(FrozenInstanceError):
@@ -29,8 +37,59 @@ def test_verdict_plan_step_is_frozen_with_slots() -> None:
 
 def test_case_brain_facts_is_frozen() -> None:
     facts = CaseBrainFacts(
-        history="HISTORY:\n…", donor_age_gate_open=True,
+        history="HISTORY:\n…",
+        donor_age_gate_open=True,
         age_line_ru="донор по возрасту: открыт (24)",
     )
     with pytest.raises(FrozenInstanceError):
         facts.history = "x"  # type: ignore[misc]
+
+
+# ── the record refuses to exist in a void state (the backstop under the tool) ──
+
+
+def _record(**over: object) -> DoctorVerdictRecord:
+    base: dict[str, object] = {
+        "contact_id": 1,
+        "case_id": 2,
+        "doctor_id": 3,
+        "round_no": 1,
+        "program": "surrogate",
+        "duty": "surrogate_verdict",
+        "kind": DoctorVerdictKind.APPROVED,
+        "motivation": "гемоглобин в норме",
+        "reason_code": "other",
+        "evidence_file_ids": ["f-1"],
+        "evidence_file_nos": [1],
+        "plan": [],
+        "clinician_id": 10,
+        "clinician_kind": "doctor",
+        "created_by": 500,
+    }
+    return DoctorVerdictRecord(**{**base, **over})  # type: ignore[arg-type]
+
+
+def test_a_valid_record_constructs() -> None:
+    assert _record().motivation == "гемоглобин в норме"
+
+
+@pytest.mark.parametrize(
+    ("over", "match"),
+    [
+        ({"motivation": "   "}, "motivation"),
+        ({"evidence_file_nos": [], "evidence_file_ids": []}, "evidence"),
+        ({"evidence_file_ids": ["f-1", "f-2"]}, "exactly one file_id"),
+        (
+            {"kind": DoctorVerdictKind.CURE_FIRST, "plan": []},
+            "closing step",
+        ),
+    ],
+)
+def test_a_void_verdict_cannot_be_constructed(
+    over: dict[str, object], match: str
+) -> None:
+    """`record_response` refuses these first — but the RECORD is what crosses the
+    seam into the girl's permanent history, and a second writer must not be able
+    to store one the tool would have rejected."""
+    with pytest.raises(ValueError, match=match):
+        _record(**over)

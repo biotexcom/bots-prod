@@ -33,8 +33,8 @@ class DoctorVerdictAction(StrEnum):
 
 class DoctorVerdictCb(CallbackData, prefix="drv"):
     """Verdict-kind tap on a girl's topic card. Worst packed case
-    `drv:cf:approved_with_plan:<id>` ≈ 30 + len(id) bytes — inside the 64-byte
-    budget (handlers.md §15); the `drv` prefix is grep-verified unique."""
+    `drv:cf:approved_with_plan:<id>` = 26 + len(id) bytes (measured, not estimated)
+    — inside the 64-byte budget (handlers.md §15); `drv` is grep-verified unique."""
 
     act: DoctorVerdictAction
     kind: ChosenKind

@@ -39,9 +39,8 @@ async def resolve_verdict_actor(
     repeat_flag: bool,
 ) -> VerdictActor | None:
     """The actor behind a verdict in THIS group, or None when he has no right."""
-    for row in registry.duties:
-        if row.tg_group_id != tg_group_id or row.doctor_telegram_id != telegram_id:
-            continue
+    row = registry.duty_row_for(tg_group_id=tg_group_id, telegram_id=telegram_id)
+    if row is not None:
         kind: ClinicianKind = (
             "chief_doctor" if row.duty is DoctorDutyKind.VERDICT_OVERRIDE else "doctor"
         )

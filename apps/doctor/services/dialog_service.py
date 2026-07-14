@@ -15,6 +15,7 @@ import structlog
 
 from apps.doctor.config import DoctorGroupConfig, DoctorRegistry
 from apps.doctor.models.case import DoctorCase
+from apps.doctor.models.snapshot import latest_round
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
 from apps.doctor.services.speakers import Speaker, resolve_speaker, speaker_prefix
@@ -137,7 +138,7 @@ class DoctorDialogService:
         (K-6: re-injecting it every turn would re-anchor stale facts)."""
         snapshot = await self._case_repo.read_snapshot(case.id)
         header = snapshot.header
-        latest = snapshot.rounds[-1] if snapshot.rounds else None
+        latest = latest_round(snapshot)
         cs = await self._collected.collected_set(latest.send_id if latest else 0)
         facts = await self._history.case_brain_facts(case.contact_id)
         duty = self._registry.routing_duty_for_doctor(case.doctor_id)

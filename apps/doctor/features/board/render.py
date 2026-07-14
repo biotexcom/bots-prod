@@ -12,7 +12,7 @@ from __future__ import annotations
 import html
 from collections.abc import Callable
 from datetime import date
-from typing import Literal
+from typing import Literal, assert_never
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
@@ -192,29 +192,42 @@ def kind_for_choice(choice: ChosenKind) -> DoctorVerdictKind:
     return _CHOICE_TO_KIND[choice]
 
 
-def verdict_tail(kind: str, *, has_plan: bool) -> str:
+def verdict_tail(kind: DoctorVerdictKind, *, has_plan: bool) -> str:
     """The caption tail a decided card wears (§4.8-4): `· 🟢 Подходит` ·
     `· 🟢🤒 Подходит, лечение` · `· 🤒🧪 Лечение и анализы` · `· 🔴 Не подходит`.
-    Derived from the RECORDED kind + whether a plan came with it."""
+    Derived from the RECORDED kind + whether a plan came with it.
+
+    EXHAUSTIVE on purpose (`assert_never`): the old `if/elif` took `kind: str` and
+    fell through to «Подходит» for anything it did not recognize — an unknown kind
+    painted a REJECTED girl as accepted. A new verdict kind must now fail to
+    type-check here rather than default to «fits».
+    """
     force_ru()
-    if kind == DoctorVerdictKind.REJECTED:
-        text = DoctorBoardTemplates.tail_reject()
-    elif kind == DoctorVerdictKind.CURE_FIRST:
-        text = DoctorBoardTemplates.tail_cure()
-    elif has_plan:
-        text = DoctorBoardTemplates.tail_fits_plan()
-    else:
-        text = DoctorBoardTemplates.tail_fits()
+    match kind:
+        case DoctorVerdictKind.REJECTED:
+            text = DoctorBoardTemplates.tail_reject()
+        case DoctorVerdictKind.CURE_FIRST:
+            text = DoctorBoardTemplates.tail_cure()
+        case DoctorVerdictKind.APPROVED:
+            text = (
+                DoctorBoardTemplates.tail_fits_plan()
+                if has_plan
+                else DoctorBoardTemplates.tail_fits()
+            )
+        case _:
+            assert_never(kind)
     return f"· {text}"
 
 
-def verdict_glyphs(kind: str, *, has_treatment: bool, has_analyses: bool) -> str:
+def verdict_glyphs(
+    kind: DoctorVerdictKind, *, has_treatment: bool, has_analyses: bool
+) -> str:
     """The topic-title glyphs of a decided case (parent §4.6-3): `approved` wears
     the green circle plus what the plan asks for; `cure_first` wears the plan
     only — no circle until he actually approves her; `rejected` is the red one."""
-    if kind == DoctorVerdictKind.REJECTED:
+    if kind is DoctorVerdictKind.REJECTED:
         return "🔴"
-    parts = "🟢" if kind == DoctorVerdictKind.APPROVED else ""
+    parts = "🟢" if kind is DoctorVerdictKind.APPROVED else ""
     if has_treatment:
         parts += "🤒"
     if has_analyses:

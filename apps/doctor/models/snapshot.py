@@ -16,6 +16,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from apps.doctor.models.enums import ChosenKind, RoundKind
+from libs.lab_link import LabLinkProgram
 
 
 class FileRefEntry(BaseModel):
@@ -54,7 +55,7 @@ class CaseHeader(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     passport_file_id: str
-    program: str  # LabLinkProgram literal (icon + caption emoji)
+    program: LabLinkProgram  # validated here, so the seam needs no cast
     girl_name: str
     passport_name: str | None = None
     manager: str | None = None
@@ -93,6 +94,12 @@ def round_for_send(snap: DoctorCaseSnapshot, send_id: int) -> CaseRound | None:
         if rnd.send_id == send_id:
             return rnd
     return None
+
+
+def latest_round(snap: DoctorCaseSnapshot) -> CaseRound | None:
+    """The most recently appended round, or None for a case with no rounds yet —
+    «which round are we on» asked in ONE place (it was inlined at 8 call sites)."""
+    return snap.rounds[-1] if snap.rounds else None
 
 
 def next_file_no(snap: DoctorCaseSnapshot) -> int:

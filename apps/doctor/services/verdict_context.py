@@ -12,7 +12,7 @@ from __future__ import annotations
 import structlog
 
 from apps.doctor.models.case import DoctorCase
-from apps.doctor.models.snapshot import DoctorCaseSnapshot
+from apps.doctor.models.snapshot import DoctorCaseSnapshot, latest_round
 from libs.core.timezone import business_today
 from libs.doctor_link import CaseBrainFacts, DoctorLinkDuty
 from libs.lab_link import CollectedSet, CollectedSlot
@@ -39,9 +39,7 @@ def _file_no_of(
         no = by_file_id.get(f.file_id)
         if no is not None:
             return str(no)
-    logger.warning(
-        "doctor_state_file_unmatched", case_id=case_id, slot_id=slot.slot_id
-    )
+    logger.warning("doctor_state_file_unmatched", case_id=case_id, slot_id=slot.slot_id)
     return _NO_FILE
 
 
@@ -71,9 +69,7 @@ def _deviation_lines(
                 if slot.recommendation
                 else ""
             )
-            lines.append(
-                f"{slot.label_ru}: {slot.conclusion} — файл {file_no}{tail}"
-            )
+            lines.append(f"{slot.label_ru}: {slot.conclusion} — файл {file_no}{tail}")
     return lines
 
 
@@ -88,7 +84,7 @@ def build_verdict_state(
     """The STATE block: program · round · chosen kind · panel · deviations ·
     the numbered file list · the donor age gate · today · her manager."""
     header = snapshot.header
-    latest = snapshot.rounds[-1] if snapshot.rounds else None
+    latest = latest_round(snapshot)
     label_by_file_id = {
         f.file_id: slot.label_ru for slot in cs.slots for f in slot.files
     }

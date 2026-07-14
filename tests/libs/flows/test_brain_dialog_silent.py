@@ -155,9 +155,15 @@ def test_text_without_a_whole_marker_line_is_never_touched(body: str) -> None:
     assert split_silent_line(body) == (body, None)
 
 
-# A reason is a single LINE (the marker is whole-line by contract). A newline inside
-# it is not a marker at all — see the residual noted in the ф5 hand-off: such a
-# malformed line would be posted raw, and closing that is an engine-wide decision.
+# A reason is a single LINE — the marker is whole-line by contract, so a newline
+# inside it is not a marker at all and the parser leaves it alone.
+#
+# KNOWN GAP (open, not fixed here): that means a brain which emits `[[SILENT:` and
+# `]]` on two lines has its raw marker posted VERBATIM to the doctor — the one
+# `_split_marker_line` branch that neither strips nor logs. Closing it is an
+# engine-wide decision (lab + producer share this parser), so it is carried to the
+# ф5а seed rather than patched under a doctor phase. The filter below keeps this
+# property honest about what it does and does NOT prove.
 _REASON = st.text(min_size=1, max_size=40).filter(
     lambda r: "]]" not in r and "\n" not in r
 )

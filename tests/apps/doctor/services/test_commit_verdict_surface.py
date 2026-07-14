@@ -272,3 +272,107 @@ async def test_rebuild_does_not_repost_a_verdict_that_is_already_there() -> None
 
     posted = [c.kwargs.get("text") for c in sender.send_message.await_args_list]
     assert "Вердикт: подходит." not in posted
+
+
+async def test_rebuild_does_not_repost_round_ones_verdict_into_an_open_round_two() -> (
+    None
+):
+    """The heal is round-scoped. A repeat girl opens round 2 with no verdict yet;
+    if the topic is swept and rebuilt, re-posting round 1's committed verdict
+    would show the doctor a decision that was never given for the round he is
+    looking at. Both prior rebuild tests had a single round, so dropping the
+    `cv.round_no != latest.no` guard kept the suite green."""
+    repo = _case_repo()
+    decided = _snapshot(verdict_message_id=777).rounds[0]
+    open_round = CaseRound(
+        no=2,
+        kind=RoundKind.PRIMARY,
+        send_id=6,
+        board_card_message_id=101,
+        topic_card_message_id=201,
+        verdict_message_id=None,  # ← round 2 is still open
+    )
+    repo.read_snapshot.return_value = _snapshot(verdict_message_id=777).model_copy(
+        update={"rounds": [decided, open_round]}
+    )
+    repo.latest_verdict_committed.return_value = CommittedVerdict(
+        round_no=1,  # ← the OLD round's verdict
+        kind="rejected",
+        text="Вердикт: не подходит.",
+        tail="· 🔴 Не подходит",
+        glyphs="🔴",
+    )
+    repo.has_verdict_committed.return_value = False
+    sender = AsyncMock()
+    topics = AsyncMock()
+    topics.ensure_personal_topic.return_value = 99  # a NEW thread → rebuild path
+
+    await _service(case_repo=repo, sender=sender, topics=topics).ensure_topic(
+        _CASE_ID, operator_id=0
+    )
+
+    posted = [c.kwargs.get("text") for c in sender.send_message.await_args_list]
+    assert "Вердикт: не подходит." not in posted
+
+
+async def test_a_transient_caption_failure_does_not_cost_the_verdict_event() -> None:
+    """The repaint is SURFACE — it must degrade like the pin, or it takes the
+    persistence with it.
+
+    `_repaint_decided` edits the captions through `card_ops`, whose `_EDIT_ERRORS`
+    deliberately does NOT swallow transients (that narrowness is the fire-and-forget
+    contract — error-handling.md §5). So a network blip there used to propagate out
+    of `commit_verdict_surface` and skip steps 5-6: the VERDICT_COMMITTED event was
+    never written, `has_verdict_committed` stayed False forever, the kind buttons
+    could resurrect on a decided case, and `_heal_verdict` — which keys on exactly
+    that row — could never repair it. The verdict was posted and pinned, and yet
+    invisible to every rebuild.
+    """
+    repo = _case_repo()
+    sender = AsyncMock()
+    sender.send_message.return_value = MagicMock(message_id=777)
+    sender.edit_message_caption.side_effect = TelegramNetworkError(
+        method=MagicMock(), message="connection reset"
+    )
+
+    with structlog.testing.capture_logs() as logs:
+        await _commit(_service(case_repo=repo, sender=sender))
+
+    assert any(e["event"] == "doctor_verdict_repaint_failed" for e in logs)
+    repo.apply_to_snapshot.assert_awaited_once()  # step 5 still ran
+    repo.insert_event.assert_awaited_once()  # step 6 — the rebuild's truth
+    assert (
+        repo.insert_event.await_args.args[1] is DoctorCaseEventType.VERDICT_COMMITTED
+    )
+
+
+async def test_a_transient_caption_failure_on_the_heal_still_records_the_message_id(
+) -> None:
+    """Same trap on the heal path, and worse: the verdict is ALREADY re-posted, so
+    losing `verdict_message_id` makes the NEXT rebuild re-post it again — stacking
+    a duplicate verdict into the topic on every sweep."""
+    repo = _case_repo()
+    repo.read_snapshot.return_value = _snapshot(verdict_message_id=None)
+    repo.latest_verdict_committed.return_value = CommittedVerdict(
+        round_no=1,
+        kind="rejected",
+        text="Вердикт: не подходит.",
+        tail="· 🔴 Не подходит",
+        glyphs="🔴",
+    )
+    repo.has_verdict_committed.return_value = True
+    sender = AsyncMock()
+    sender.send_message.return_value = MagicMock(message_id=888)
+    sender.edit_message_caption.side_effect = TelegramNetworkError(
+        method=MagicMock(), message="connection reset"
+    )
+    topics = AsyncMock()
+    topics.ensure_personal_topic.return_value = 99  # a NEW thread → rebuild path
+
+    with structlog.testing.capture_logs() as logs:
+        await _service(case_repo=repo, sender=sender, topics=topics).ensure_topic(
+            _CASE_ID, operator_id=0
+        )
+
+    assert any(e["event"] == "doctor_verdict_repaint_failed" for e in logs)
+    repo.apply_to_snapshot.assert_awaited()  # the message id IS recorded

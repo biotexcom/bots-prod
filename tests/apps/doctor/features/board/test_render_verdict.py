@@ -7,40 +7,47 @@ from __future__ import annotations
 import pytest
 
 from apps.doctor.features.board.render import topic_title, verdict_glyphs, verdict_tail
+from libs.doctor_link import DoctorVerdictKind
 
 
 @pytest.mark.parametrize(
     ("kind", "has_plan", "expected"),
     [
-        ("approved", False, "· 🟢 Подходит"),
-        ("approved", True, "· 🟢🤒 Подходит, лечение"),
-        ("cure_first", True, "· 🤒🧪 Лечение и анализы"),
-        ("rejected", False, "· 🔴 Не подходит"),
+        (DoctorVerdictKind.APPROVED, False, "· 🟢 Подходит"),
+        (DoctorVerdictKind.APPROVED, True, "· 🟢🤒 Подходит, лечение"),
+        (DoctorVerdictKind.CURE_FIRST, True, "· 🤒🧪 Лечение и анализы"),
+        (DoctorVerdictKind.REJECTED, False, "· 🔴 Не подходит"),
     ],
 )
-def test_caption_tail_matrix(kind: str, has_plan: bool, expected: str) -> None:
+def test_caption_tail_matrix(
+    kind: DoctorVerdictKind, has_plan: bool, expected: str
+) -> None:
     assert verdict_tail(kind, has_plan=has_plan) == expected
 
 
 @pytest.mark.parametrize(
     ("kind", "treatment", "analyses", "expected"),
     [
-        ("approved", False, False, "🟢"),
-        ("approved", True, False, "🟢🤒"),
-        ("approved", False, True, "🟢🧪"),
-        ("approved", True, True, "🟢🤒🧪"),
-        ("cure_first", True, False, "🤒"),  # no circle until he approves her
-        ("cure_first", True, True, "🤒🧪"),
-        ("cure_first", False, True, "🧪"),
-        ("rejected", False, False, "🔴"),
+        (DoctorVerdictKind.APPROVED, False, False, "🟢"),
+        (DoctorVerdictKind.APPROVED, True, False, "🟢🤒"),
+        (DoctorVerdictKind.APPROVED, False, True, "🟢🧪"),
+        (DoctorVerdictKind.APPROVED, True, True, "🟢🤒🧪"),
+        (
+            DoctorVerdictKind.CURE_FIRST,
+            True,
+            False,
+            "🤒",
+        ),  # no circle until he approves her
+        (DoctorVerdictKind.CURE_FIRST, True, True, "🤒🧪"),
+        (DoctorVerdictKind.CURE_FIRST, False, True, "🧪"),
+        (DoctorVerdictKind.REJECTED, False, False, "🔴"),
     ],
 )
 def test_topic_title_glyph_matrix(
-    kind: str, treatment: bool, analyses: bool, expected: str
+    kind: DoctorVerdictKind, treatment: bool, analyses: bool, expected: str
 ) -> None:
     assert (
-        verdict_glyphs(kind, has_treatment=treatment, has_analyses=analyses)
-        == expected
+        verdict_glyphs(kind, has_treatment=treatment, has_analyses=analyses) == expected
     )
 
 

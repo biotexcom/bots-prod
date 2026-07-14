@@ -224,3 +224,26 @@ async def test_sweep_isolates_a_failing_item_and_keeps_going(
     assert await _sent_rows(test_pool, boom_id) == []
     failed = [e for e in logs if e["event"] == "doctor_sweep_item_failed"]
     assert failed and failed[0]["contact_id"] == boom_id
+
+
+async def test_a_second_round_is_dispatched_even_though_round_one_was_sent(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    """The dedup is per SEND, not per girl. A repeat girl gets a new `send_id`
+    for her second delivery round; if `_already_sent` matched on `contact_id`
+    alone she would be silently skipped — `dispatch_one` returning True without
+    ever calling the dispatcher, so the doctor never receives round 2 and no
+    error is raised. Every prior test used one send_id per contact, so dropping
+    the `payload->>'send_id'` filter kept the suite green."""
+    contact_id = await _seed_contact(test_pool)
+    dispatcher = _dispatcher()
+    svc = DoctorDispatchService(test_pool, dispatcher)
+
+    assert await svc.dispatch_one(contact_id=contact_id, send_id=10) is True
+    dispatcher.dispatch_case.reset_mock()
+
+    assert await svc.dispatch_one(contact_id=contact_id, send_id=20) is True
+    dispatcher.dispatch_case.assert_awaited_once()  # round 2 really went
+
+    rows = await _sent_rows(test_pool, contact_id)
+    assert sorted(r["payload"]["send_id"] for r in rows) == [10, 20]
