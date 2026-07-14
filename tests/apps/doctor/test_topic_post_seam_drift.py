@@ -14,6 +14,9 @@ _SEND_CALL = re.compile(r"\.send_(?:photo|document|video|message|media_group)\s*
 _ALLOWED = {
     "apps/doctor/services/board_service.py",
     "apps/doctor/features/board/card_ops.py",
+    # the one-time board-header bootstrap posts to the General thread (thread 1),
+    # NOT a personal topic — outside grill-5's per-case post choke point.
+    "apps/doctor/features/board/__init__.py",
 }
 
 

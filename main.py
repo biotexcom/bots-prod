@@ -30,6 +30,8 @@ from apps.call_bot.api.routes.webapp import router as webapp_router
 from apps.call_bot.api.routes.webapp.page import router as webapp_page_router
 from apps.call_bot.features import auto_discover as discover_call_features
 from apps.call_bot.providers import get_all_providers as get_call_providers
+from apps.doctor.features import auto_discover as discover_doctor_features
+from apps.doctor.providers import get_all_providers as get_doctor_providers
 from apps.lab.features import auto_discover as discover_lab_features
 from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.potential.features import auto_discover as discover_potential_features
@@ -276,6 +278,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         potential_routers = await discover_potential_features(container, content_mw)
         qa_routers = await discover_qa_features(container, content_mw)
         lab_routers = await discover_lab_features(container, content_mw)
+        doctor_routers = await discover_doctor_features(container, content_mw)
         logger.info(
             "features_discovered",
             ad=len(ad_routers),
@@ -283,6 +286,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             potential=len(potential_routers),
             qa=len(qa_routers),
             lab=len(lab_routers),
+            doctor=len(doctor_routers),
         )
         # qa BEFORE potential: the assistant is the UNIVERSAL surface (every
         # role uses it), so an owner's qa callbacks reach it before the
@@ -291,8 +295,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # /start ownership.
         # lab is group-filtered (LabGroupFilter) to its own supergroup, so it
         # never collides with the private-DM surfaces; placed last.
+        # doctor is group-filtered (DoctorGroupFilter) to its own supergroup(s),
+        # like lab — never collides with DM surfaces; placed last.
         for r in chain(
-            ad_routers, call_routers, qa_routers, potential_routers, lab_routers
+            ad_routers,
+            call_routers,
+            qa_routers,
+            potential_routers,
+            lab_routers,
+            doctor_routers,
         ):
             dp.include_router(r)
 
@@ -412,6 +423,7 @@ def create_app() -> FastAPI:
         *get_ad_providers(),
         *get_call_providers(),
         *get_lab_providers(),
+        *get_doctor_providers(),
         *get_potential_providers(),
         *get_qa_providers(),
         FastapiProvider(),

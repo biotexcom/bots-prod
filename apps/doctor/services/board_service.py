@@ -119,6 +119,7 @@ class DoctorBoardService:
             girl_name=girl_name,
             passport_name=cs.passport_name,
             manager=manager,
+            checklist=[s.label_ru for s in cs.slots if s.files],
         )
         if snapshot.header is None:
             await self._case_repo.apply_to_snapshot(
@@ -490,8 +491,17 @@ class DoctorBoardService:
         caption = board_caption(
             program=program, girl_name=girl_name, dispatch_date=business_today()
         )
-        if show and cs is not None:
-            caption = f"{caption}\n{checklist_block(cs)}"
+        if show:
+            block = (
+                checklist_block(cs)
+                if cs is not None
+                else "\n".join(
+                    f"✅ {label}"
+                    for label in (header.checklist if header is not None else [])
+                )
+            )
+            if block:
+                caption = f"{caption}\n{block}"
         jump_url = (
             jump_link(cfg.tg_group_id, case.topic_thread_id)
             if case.topic_thread_id is not None

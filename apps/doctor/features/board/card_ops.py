@@ -65,3 +65,26 @@ async def edit_card_keyboard(
         logger.warning(
             "doctor_board_edit_failed", message_id=message_id, error=exc.message
         )
+
+
+async def edit_card_caption(
+    sender: GroupSender,
+    group_id: int,
+    message_id: int,
+    caption: str,
+    kb: InlineKeyboardMarkup,
+) -> None:
+    """Repaint a live card's caption + keyboard in ONE edit (a caption-only edit
+    would strip the buttons). Suppress + warn on _EDIT_ERRORS."""
+    try:
+        await sender.edit_message_caption(
+            group_id,
+            message_id,
+            caption,
+            reply_markup=kb,
+            parse_mode=_CARD_PARSE_MODE,
+        )
+    except _EDIT_ERRORS as exc:
+        logger.warning(
+            "doctor_board_edit_failed", message_id=message_id, error=exc.message
+        )

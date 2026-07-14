@@ -56,6 +56,7 @@ class CaseHeader(BaseModel):
     girl_name: str
     passport_name: str | None = None
     manager: str | None = None
+    checklist: list[str] = Field(default_factory=list)  # collected slot labels
 
 
 class DoctorCaseSnapshot(BaseModel):

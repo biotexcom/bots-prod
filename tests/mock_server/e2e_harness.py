@@ -35,6 +35,8 @@ from apps.call_bot.services.protocols import (
     QATabHandler,
 )
 from apps.call_bot.services.unitalk_service import UnitalkService
+from apps.doctor.features import auto_discover as auto_discover_doctor
+from apps.doctor.providers import get_all_providers as get_doctor_providers
 from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.potential.features import auto_discover as auto_discover_potential
 from apps.potential.providers import get_all_providers as get_potential_providers
@@ -222,6 +224,7 @@ async def build_e2e_bot(
             # 1c: the producer's send_to_lab tool dispatches through the REAL
             # lab SendService (LabDispatcher adapter) — lab providers included.
             *_filter_providers(get_lab_providers()),
+            *_filter_providers(get_doctor_providers()),
             *_filter_providers(get_qa_providers()),
             provider,
         )
@@ -244,6 +247,10 @@ async def build_e2e_bot(
             ):
                 dp.include_router(r)
             for r in await auto_discover_potential(
+                container, content_mw=dp.get("content_filter_mw")
+            ):
+                dp.include_router(r)
+            for r in await auto_discover_doctor(
                 container, content_mw=dp.get("content_filter_mw")
             ):
                 dp.include_router(r)
