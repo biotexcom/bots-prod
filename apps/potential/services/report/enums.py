@@ -56,5 +56,5 @@ class ExitColumn(Enum):
 class ProgramColumn(Enum):
     SURROGATE = auto()  # 🤰 Сурмама
     DONOR = auto()  # 👶 Донор
-    SURROGATE_DONOR = auto()  # 🤰👶 Сурмама + донор
+    SURROGATE_DONOR = auto()  # 👑 Сурмама + донор
     NONE = auto()  # — не выбрана

@@ -121,8 +121,8 @@ def test_row_program_icon_glued_to_overdue() -> None:
     view = CandidateListView(
         main_line="🧪 22 мая через 2 дн.", is_overdue=True, expandables=[]
     )
-    result = ListTemplates.row(index=1, name="Name", view=view, program_icon="🤰👶")
-    assert result.startswith("1. ⚠️🤰👶 <b>Name</b>")
+    result = ListTemplates.row(index=1, name="Name", view=view, program_icon="👑")
+    assert result.startswith("1. ⚠️👑 <b>Name</b>")
 
 
 def test_row_program_icon_only_no_overdue() -> None:
@@ -143,7 +143,7 @@ def test_row_overdue_only_when_no_icon() -> None:
 
 
 def test_row_new_ignores_program_icon() -> None:
-    result = ListTemplates.row(index=1, name="Name", is_new=True, program_icon="🤰👶")
+    result = ListTemplates.row(index=1, name="Name", is_new=True, program_icon="👑")
     assert result == "1. <b>Name</b> 🆕"
 
 

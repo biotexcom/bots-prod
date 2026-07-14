@@ -60,7 +60,7 @@ logger = structlog.get_logger(__name__)
 # buttons.
 _PROGRAM_ICONS: dict[str, str] = {
     ProgramType.SURROGATE: "🤰",
-    ProgramType.SURROGATE_DONOR: "🤰👶",
+    ProgramType.SURROGATE_DONOR: "👑",
     ProgramType.DONOR: "👶",
 }
 

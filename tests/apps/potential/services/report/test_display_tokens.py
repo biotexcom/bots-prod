@@ -32,7 +32,7 @@ def test_column_headers_uz() -> None:
 def test_program_donor_token_ru() -> None:
     _lang_var.set("ru")
     assert program_token(ProgramType.DONOR) == "👶 Донор"
-    assert program_token(ProgramType.SURROGATE_DONOR) == "🤰👶 Сурмама + донор"
+    assert program_token(ProgramType.SURROGATE_DONOR) == "👑 Сурмама + донор"
     assert program_token(ProgramType.SURROGATE) == "🤰 Сурмама"
     assert program_token(None) == "—"
 

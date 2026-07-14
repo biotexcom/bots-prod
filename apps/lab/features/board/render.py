@@ -33,7 +33,7 @@ _SUPERGROUP_OFFSET = 10**12
 # topic creation, never changed by arrival status (design §4.12).
 PROGRAM_TOPIC_ICON: dict[LabProgram, str] = {
     LabProgram.SURROGATE: "5386609083400856174",
-    LabProgram.SURROGATE_DONOR: "5386609083400856174",
+    LabProgram.SURROGATE_DONOR: "5357107601584693888",  # 👑 (ф4, live-probed §4.6-4)
     LabProgram.DONOR: "5377675010259297233",
 }
 
@@ -104,10 +104,10 @@ def topic_title(
 
 
 def program_emoji(program: LabProgram) -> str:
-    # 🤰 carrying mother · 👶 donor · 🤰👶 both (owner 2026-07-06 baby-not-egg).
+    # 🤰 carrying mother · 👶 donor · 👑 both (ф4 — сурмама+донор = the crown).
     return {
         LabProgram.SURROGATE: "🤰",
-        LabProgram.SURROGATE_DONOR: "🤰👶",
+        LabProgram.SURROGATE_DONOR: "👑",
         LabProgram.DONOR: "👶",
     }[program]
 

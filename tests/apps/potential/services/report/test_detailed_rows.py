@@ -67,7 +67,7 @@ def test_donor_reject_is_red_not_global_stop(
     doc2 = next(r for r in rows if r.action.startswith("🥼🥼"))
     assert doc2.status == "🔴"
     # NOT a global stop: program column still shows the stored surrogate_donor
-    assert rows[0].program == "🤰👶 Сурмама + донор"
+    assert rows[0].program == "👑 Сурмама + донор"
     assert doc2.full_text != "—"  # donor_full_ru rendered (FIX #6)
 
 

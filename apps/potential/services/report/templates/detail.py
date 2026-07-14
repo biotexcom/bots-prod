@@ -27,7 +27,7 @@ class DetailTemplates:
             case ProgramType.SURROGATE:
                 return _t(ru="🤰 Сурмама", uz="🤰 Surma'ma")
             case ProgramType.SURROGATE_DONOR:
-                return _t(ru="🤰👶 Сурмама + донор", uz="🤰👶 Surma'ma + donor")
+                return _t(ru="👑 Сурмама + донор", uz="👑 Surma'ma + donor")
             case ProgramType.DONOR:
                 return _t(ru="👶 Донор", uz="👶 Donor")
             case None:

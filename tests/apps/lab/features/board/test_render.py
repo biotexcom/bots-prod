@@ -251,7 +251,7 @@ def test_topic_title_clamps_128_and_survives_missing_parts(
     ("program", "expected"),
     [
         (LabProgram.DONOR, "👶"),
-        (LabProgram.SURROGATE_DONOR, "🤰👶"),
+        (LabProgram.SURROGATE_DONOR, "👑"),
         (LabProgram.SURROGATE, "🤰"),
     ],
 )
