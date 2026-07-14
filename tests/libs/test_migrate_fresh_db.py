@@ -74,9 +74,10 @@ async def test_fresh_db_migrations_complete(fresh_db_pool: asyncpg.Pool) -> None
     applied = await fresh_db_pool.fetchval(
         "SELECT count(*) FROM call_bot.applied_migrations"
     )
-    assert applied == 37  # 21 call_bot + 3 potential + 7 lab + 6 conduit
+    assert applied == 39  # 22 call_bot + 3 potential + 7 lab + 6 conduit + 1 doctor
     # (fix-2b: +call_bot/022 drop-topic-cols, +lab/007 slotted-file-id index)
     # (ф2 capture: +conduit/006 brain_dialogs + brain_dialog_turns)
+    # (ф4 core: +call_bot/023 doctor registry, +doctor/001 doctor_cases pair)
 
     for table in (
         "contacts",
@@ -90,6 +91,11 @@ async def test_fresh_db_migrations_complete(fresh_db_pool: asyncpg.Pool) -> None
         "lab_intake_queue",
         "files",
         "llm_usage",
+        "doctor_groups",
+        "doctor_partners",
+        "nurses",
+        "doctor_cases",
+        "doctor_case_events",
     ):
         exists = await fresh_db_pool.fetchval(
             "SELECT EXISTS(SELECT 1 FROM information_schema.tables "

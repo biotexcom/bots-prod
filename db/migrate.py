@@ -24,6 +24,9 @@ MIGRATION_NAMESPACES: dict[str, Path] = {
     "lab": _ROOT / "lab",
     # After call_bot: files.contact_id FKs call_bot.contacts (must exist first).
     "conduit": _ROOT / "conduit",
+    # After call_bot (023 doctor_partners) + conduit: doctor_cases FKs contacts +
+    # doctor_partners.
+    "doctor": _ROOT / "doctor",
 }
 
 _CREATE_TRACKING_TABLE = """\
