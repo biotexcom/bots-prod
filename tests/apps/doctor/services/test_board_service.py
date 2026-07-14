@@ -170,7 +170,6 @@ async def test_open_case_surface_is_idempotent_for_send_id(
         cs=_collected(),
         girl_name="Girl",
         manager="Alisa",
-        round_no=1,
     )
     await svc.record_round(
         case.id,
@@ -190,7 +189,6 @@ async def test_open_case_surface_is_idempotent_for_send_id(
         cs=_collected(),
         girl_name="Girl",
         manager="Alisa",
-        round_no=1,
     )
     assert again == (board_mid, thread_id, topic_mid)
     assert sender.send_photo.call_count == posts_after_first  # no re-post
@@ -272,7 +270,6 @@ async def test_post_to_topic_thread_gone_self_heals_once(
         cs=_collected(),
         girl_name="Girl",
         manager="A",
-        round_no=1,
     )
     gone = TelegramBadRequest(
         method=MagicMock(), message="Bad Request: message thread not found"
@@ -304,7 +301,6 @@ async def test_toggle_list_show_includes_checklist(
         cs=_collected(),
         girl_name="Girl",
         manager="A",
-        round_no=1,
     )
     caption, _kb = await svc.toggle_list(case.id, show=True, cs=_collected())
     assert "✅ Кровь" in caption
@@ -331,7 +327,6 @@ async def test_board_caption_uses_frozen_business_today(
         cs=_collected(),
         girl_name="Girl",
         manager="A",
-        round_no=1,
     )
     # the General-thread board card (message_thread_id == GENERAL_THREAD_ID == 1)
     board_call = next(
@@ -354,7 +349,6 @@ async def test_refresh_board_keyboard_edits_latest_board_card(
         cs=_collected(),
         girl_name="Girl",
         manager="A",
-        round_no=1,
     )
     await svc.record_round(
         case.id,

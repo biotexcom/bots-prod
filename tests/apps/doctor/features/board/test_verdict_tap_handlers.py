@@ -60,11 +60,14 @@ def _handler(act: DoctorVerdictAction):  # type: ignore[no-untyped-def]
     """The registered callback handler for one verdict action."""
     router = create_board_router()
     for h in router.callback_query.handlers:
-        if h.callback.__name__ == {
-            DoctorVerdictAction.CHOOSE: "on_verdict_choose",
-            DoctorVerdictAction.BACK: "on_verdict_back",
-            DoctorVerdictAction.CONFIRM: "on_verdict_confirm",
-        }[act]:
+        if (
+            h.callback.__name__
+            == {
+                DoctorVerdictAction.CHOOSE: "on_verdict_choose",
+                DoctorVerdictAction.BACK: "on_verdict_back",
+                DoctorVerdictAction.CONFIRM: "on_verdict_confirm",
+            }[act]
+        ):
             return h.callback
     raise AssertionError(f"no handler registered for {act}")
 
@@ -96,7 +99,9 @@ def _snapshot(chosen: ChosenKind | None = None) -> DoctorCaseSnapshot:
     )
 
 
-def _case_repo(*, committed: bool = False, chosen: ChosenKind | None = None) -> AsyncMock:
+def _case_repo(
+    *, committed: bool = False, chosen: ChosenKind | None = None
+) -> AsyncMock:
     repo = AsyncMock()
     repo.get.return_value = DoctorCase(
         id=_CASE_ID,
@@ -215,9 +220,7 @@ async def test_confirm_persists_the_kind_and_logs_the_event() -> None:
     mutate = repo.apply_to_snapshot.await_args.args[1]
     assert mutate(_snapshot()).rounds[-1].chosen_kind is ChosenKind.CURE_FIRST
     repo.insert_event.assert_awaited_once()
-    assert (
-        repo.insert_event.await_args.args[1] is DoctorCaseEventType.KIND_CHOSEN
-    )
+    assert repo.insert_event.await_args.args[1] is DoctorCaseEventType.KIND_CHOSEN
     sender.edit_message_reply_markup.assert_awaited_once()
     assert any(e["event"] == "doctor_kind_chosen" for e in logs)
 

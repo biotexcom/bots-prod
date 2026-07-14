@@ -87,6 +87,17 @@ class DoctorRegistry:
                 return row
         return None
 
+    def config_for_doctor(self, doctor_id: int) -> DoctorGroupConfig | None:
+        """The doctor's group config — his first duty row whose group is known.
+        The ONE home for «which group does this doctor work in» (a caller that
+        loops `duties` itself is duplicating registry knowledge)."""
+        for row in self.duties:
+            if row.doctor_id == doctor_id:
+                cfg = self.config_for(row.tg_group_id)
+                if cfg is not None:
+                    return cfg
+        return None
+
     def routing_duty_for_doctor(self, doctor_id: int) -> DoctorDutyKind | None:
         """The case's routing duty = the doctor's VERDICT duty (ф5 fold
         discriminator). `verdict_override` (главврач) is excluded: he holds no

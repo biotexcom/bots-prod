@@ -7,7 +7,7 @@ The lab-dialog test harness (real FSMContext + a Dishka container of mocks +
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -117,7 +117,19 @@ class _Deps(Provider):
 
     @provide(scope=Scope.APP)
     def manager(self) -> DoctorOperatorProcessManager:
-        return self._m["manager"]
+        return cast(DoctorOperatorProcessManager, self._m["manager"])
+
+
+def _await_kwargs(feed: AsyncMock) -> dict[str, Any]:
+    """The kwargs of the single awaited `feed_input` call (asserted awaited)."""
+    assert feed.await_args is not None
+    return dict(feed.await_args.kwargs)
+
+
+def _await_args(feed: AsyncMock) -> tuple[Any, ...]:
+    """The positional args of the single awaited `feed_input` call."""
+    assert feed.await_args is not None
+    return feed.await_args.args
 
 
 def _mocks() -> dict[str, Any]:
@@ -187,9 +199,7 @@ async def _run_text(
     try:
         async with container() as request:
             with patch(f"{_MODULE}.feed_input", AsyncMock()) as feed:
-                await handler(
-                    msg, state=state or _state(), dishka_container=request
-                )
+                await handler(msg, state=state or _state(), dishka_container=request)
     finally:
         await container.close()
     return feed
@@ -201,19 +211,21 @@ async def test_first_turn_prompt_carries_place_history_state_and_the_speaker() -
         feed = await _run_text(_msg("Ок"), mocks)
 
     feed.assert_awaited_once()
-    prompt = feed.await_args.kwargs["prompt"]
-    assert prompt.startswith("PLACE: Каримова Камила · суррогатное материнство (сурмама)")
+    prompt = _await_kwargs(feed)["prompt"]
+    assert prompt.startswith(
+        "PLACE: Каримова Камила · суррогатное материнство (сурмама)"
+    )
     assert "HISTORY:\n2026-07-10 — analyses collected" in prompt
     assert "STATE:\nпрограмма: суррогатное материнство (сурмама)" in prompt
     # §4.18-A1: the input line is attributed — role from the registry, never text
     assert "(врач): Ок" in prompt
     assert "INPUT: [" in prompt
 
-    ctx = feed.await_args.kwargs["tool_context"]
+    ctx = _await_kwargs(feed)["tool_context"]
     assert ctx.case_id == _CASE_ID  # CODE-supplied — never a model arg
     assert ctx.contact_id == _CONTACT_ID
     assert ctx.telegram_id == _DOCTOR_TG
-    deps = feed.await_args.args[0]
+    deps = _await_args(feed)[0]
     assert deps.output_language == "ru"
     assert deps.dialog_key == _CASE_ID
     assert deps.target.thread_id == _THREAD
@@ -227,7 +239,7 @@ async def test_second_turn_sends_only_the_attributed_input() -> None:
     state = _state()
     await _run_text(_msg("Ок"), mocks, state)
     feed = await _run_text(_msg("феррум лек месяц"), mocks, state)
-    prompt = feed.await_args.kwargs["prompt"]
+    prompt = _await_kwargs(feed)["prompt"]
     assert "HISTORY:" not in prompt  # rebuilt once, on the first turn (K-6)
     assert prompt.startswith("INPUT: [")
     assert "(врач): феррум лек месяц" in prompt

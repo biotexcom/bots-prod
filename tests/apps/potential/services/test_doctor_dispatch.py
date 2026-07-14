@@ -185,3 +185,42 @@ async def test_sweep_escalates_stuck_row_then_recovers(
     )
     assert await svc.run_sweep_once() == 1
     assert len(await _sent_rows(test_pool, contact_id)) == 1
+
+
+async def test_sweep_isolates_a_failing_item_and_keeps_going(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    """One girl blowing up must not cost the others their dispatch: the sweep is
+    the ONLY thing standing between a stuck girl and silence, so its per-item
+    `except` has to be real. An unexpected error is logged (error topic) and the
+    loop moves on."""
+    boom_id = await _seed_contact(test_pool)
+    ok_id = await _seed_contact(test_pool)
+    await _seed_collected(test_pool, boom_id, send_id=10, minutes_ago=3)
+    await _seed_collected(test_pool, ok_id, send_id=11, minutes_ago=3)
+
+    dispatcher = _dispatcher()
+    calls: list[int] = []
+
+    async def _dispatch(**kwargs: object) -> DispatchResult:
+        send_id = kwargs["send_id"]
+        assert isinstance(send_id, int)
+        calls.append(send_id)
+        if send_id == 10:
+            raise RuntimeError("doctor group vanished")
+        return DispatchResult(
+            case_id=1, doctor_id=2, round_no=1, duty="surrogate_verdict", slots=()
+        )
+
+    dispatcher.dispatch_case.side_effect = _dispatch
+    svc = DoctorDispatchService(test_pool, dispatcher)
+
+    with capture_logs() as logs:
+        dispatched = await svc.run_sweep_once()
+
+    assert dispatched == 1  # the healthy girl still went
+    assert sorted(calls) == [10, 11]  # and the failure did not abort the loop
+    assert await _sent_rows(test_pool, ok_id) != []
+    assert await _sent_rows(test_pool, boom_id) == []
+    failed = [e for e in logs if e["event"] == "doctor_sweep_item_failed"]
+    assert failed and failed[0]["contact_id"] == boom_id

@@ -42,7 +42,9 @@ def test_state_2_asks_to_confirm_the_tapped_kind_by_name() -> None:
 
 
 def test_state_3_collapses_after_the_kind_is_chosen() -> None:
-    kb = ensure_verdict_keyboard(case_id=11, rnd=_round(ChosenKind.REJECTED), committed=False)
+    kb = ensure_verdict_keyboard(
+        case_id=11, rnd=_round(ChosenKind.REJECTED), committed=False
+    )
     assert _labels(kb) == [["📋 Список"]]
 
 

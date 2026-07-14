@@ -31,6 +31,7 @@ from libs.doctor_link import CandidateDoctorSink
 from libs.llm.mcp.registry import (
     AssistantTool,
     ToolContext,
+    ToolResult,
     all_tools,
     clear_registry,
 )
@@ -193,7 +194,7 @@ def _stubs() -> tuple[AsyncMock, AsyncMock, AsyncMock, _Container]:
     )
 
 
-def _refused(result: dict[str, Any]) -> str:
+def _refused(result: ToolResult) -> str:
     assert result.get("is_error") is True
     return str(result["content"][0]["text"])
 

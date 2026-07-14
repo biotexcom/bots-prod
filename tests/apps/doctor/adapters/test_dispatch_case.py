@@ -12,7 +12,7 @@ from apps.doctor.config import DoctorGroupConfig, DoctorRegistry, DutyRow
 from apps.doctor.models.enums import DoctorDutyKind, DoctorGroupLabel, RoundKind
 from apps.doctor.models.snapshot import CaseRound
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
-from apps.doctor.services.board_service import PostedFile
+from apps.doctor.services.board_service import CaseSurface, PostedFile
 from libs.doctor_link import DoctorNotConfiguredError
 from libs.lab_link import CollectedSet, CollectedSlot
 
@@ -80,7 +80,9 @@ def _dispatcher(
     reader = AsyncMock()
     reader.collected_set.return_value = _cs()
     board = AsyncMock()
-    board.open_case_surface.return_value = (100, 500, 200)
+    board.open_case_surface.return_value = CaseSurface(
+        board_mid=100, thread_id=500, topic_card_mid=200
+    )
     delivery = AsyncMock()
     delivery.deliver.return_value = [
         PostedFile(file_id="f", kind="document", caption="", message_id=1)

@@ -6,12 +6,12 @@ from __future__ import annotations
 from datetime import UTC, date, datetime
 from typing import Any
 
-from apps.potential.models.candidate_event import CandidateEvent
-from apps.potential.models.enums import EventType, TrackBStageKind
-from apps.potential.models.treatment_state import TreatmentState
 from apps.potential.features.potential_pipeline.render.track_b_doctor_1st_line import (
     build_doctor_1st_lines,
 )
+from apps.potential.models.candidate_event import CandidateEvent
+from apps.potential.models.enums import EventType, TrackBStageKind
+from apps.potential.models.treatment_state import TreatmentState
 from apps.potential.services.track_state.compute_doctor_1st import compute_doctor_1st
 from apps.potential.services.track_state.compute_doctor_2nd import compute_doctor_2nd
 

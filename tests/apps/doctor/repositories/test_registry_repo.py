@@ -107,3 +107,37 @@ async def test_is_nurse_of_group_true_and_false(
     repo = DoctorRegistryRepository(db_pool)
     assert await repo.is_nurse_of_group(group_db_id=gid, telegram_id=999) is True
     assert await repo.is_nurse_of_group(group_db_id=gid, telegram_id=111) is False
+
+
+async def test_db_refuses_a_second_active_primary_for_one_duty(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    """§4.10: exactly ONE active primary per duty — the registry's `primary_for`
+    returns the first match and would silently pick a coin-flip winner if the DB
+    ever allowed two. The partial unique index is that guarantee; this pins it."""
+    group_id: int = await db_pool.fetchval(
+        "INSERT INTO call_bot.doctor_groups (tg_group_id, label) "
+        "VALUES (-100777, 'doctor_1') RETURNING id"
+    )
+    first: int = await db_pool.fetchval(
+        "INSERT INTO call_bot.doctor_partners (full_name, medical_role, telegram_id) "
+        "VALUES ('Dr One', 'gynecologist', 901) RETURNING id"
+    )
+    second: int = await db_pool.fetchval(
+        "INSERT INTO call_bot.doctor_partners (full_name, medical_role, telegram_id) "
+        "VALUES ('Dr Two', 'gynecologist', 902) RETURNING id"
+    )
+    await db_pool.execute(
+        "INSERT INTO call_bot.doctor_duties (doctor_id, duty, group_id) "
+        "VALUES ($1, 'surrogate_verdict', $2)",
+        first,
+        group_id,
+    )
+
+    with pytest.raises(asyncpg.UniqueViolationError):
+        await db_pool.execute(
+            "INSERT INTO call_bot.doctor_duties (doctor_id, duty, group_id) "
+            "VALUES ($1, 'surrogate_verdict', $2)",
+            second,
+            group_id,
+        )

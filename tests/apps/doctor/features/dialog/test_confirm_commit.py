@@ -9,7 +9,7 @@ no tail, no cleared state — the doctor answers the missing question and presse
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -78,11 +78,11 @@ class _Deps(Provider):
 
     @provide(scope=Scope.APP)
     def board(self) -> DoctorBoardService:
-        return self._m["board"]
+        return cast(DoctorBoardService, self._m["board"])
 
     @provide(scope=Scope.APP)
     def manager(self) -> DoctorOperatorProcessManager:
-        return self._m["manager"]
+        return cast(DoctorOperatorProcessManager, self._m["manager"])
 
 
 def _mocks() -> dict[str, Any]:

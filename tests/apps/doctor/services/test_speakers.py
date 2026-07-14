@@ -29,7 +29,9 @@ _STRANGER_TG = 999
 
 
 def _registry() -> DoctorRegistry:
-    def _row(duty_id: int, doctor_id: int, duty: DoctorDutyKind, tg: int, name: str):
+    def _row(
+        duty_id: int, doctor_id: int, duty: DoctorDutyKind, tg: int, name: str
+    ) -> DutyRow:
         return DutyRow(
             duty_id=duty_id,
             doctor_id=doctor_id,
@@ -50,7 +52,9 @@ def _registry() -> DoctorRegistry:
             ),
         ),
         duties=(
-            _row(1, 10, DoctorDutyKind.SURROGATE_VERDICT, _DOCTOR_TG, "Иванова Наталья"),
+            _row(
+                1, 10, DoctorDutyKind.SURROGATE_VERDICT, _DOCTOR_TG, "Иванова Наталья"
+            ),
             _row(2, 30, DoctorDutyKind.VERDICT_OVERRIDE, _CHIEF_TG, "Петров Пётр"),
         ),
     )

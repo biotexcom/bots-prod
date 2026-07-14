@@ -8,6 +8,7 @@ violates «one reply, one type» — the line is dropped and the body delivered.
 
 from __future__ import annotations
 
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -15,6 +16,8 @@ import structlog.testing
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from libs.flows.brain_dialog import (
     BrainDialogSG,
@@ -26,6 +29,11 @@ from libs.flows.brain_dialog import (
 from libs.llm.engine.claude_runner import drain_pending_streams
 from libs.llm.mcp.registry import ToolContext
 from libs.models.enums import ManagerRole
+
+
+def _sent(deps: BrainTurnDeps) -> AsyncMock:
+    """`BrainTurnDeps.bot` is typed `Bot`; here it is always an AsyncMock."""
+    return cast(AsyncMock, deps.bot.send_message)
 
 
 @pytest.fixture
@@ -81,7 +89,7 @@ async def test_whole_silent_reply_posts_nothing(
         await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
 
-    engine_deps.bot.send_message.assert_not_awaited()
+    _sent(engine_deps).assert_not_awaited()
     assert await engine_deps.state.get_state() == BrainDialogSG.in_dialog.state
     silent = [e for e in logs if e["event"] == "brain_dialog_silent_pass"]
     assert silent and silent[0]["reason"] == "они говорят между собой"
@@ -101,7 +109,7 @@ async def test_mixed_marker_and_body_delivers_the_body_with_a_warning(
         await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
 
-    sent = engine_deps.bot.send_message.call_args_list[-1].kwargs
+    sent = _sent(engine_deps).call_args_list[-1].kwargs
     assert sent["text"] == "❓ На чём основано решение?"
     assert "[[SILENT:" not in sent["text"]  # the raw marker never reaches a human
     assert any(e["event"] == "brain_dialog_silent_line_ignored" for e in logs)
@@ -120,7 +128,47 @@ async def test_normal_reply_is_unchanged(
         await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
 
-    sent = engine_deps.bot.send_message.call_args_list[-1].kwargs
+    sent = _sent(engine_deps).call_args_list[-1].kwargs
     assert sent["text"] == "Вердикт: сначала лечение."
     data = await engine_deps.state.get_data()
     assert data["confirm_body"] == "Вердикт: сначала лечение."
+
+
+# ── properties (the marker is engine-wide: lab + producer parse the same line) ──
+
+_MARKER_FREE = st.text(max_size=120).filter(
+    lambda t: (
+        not any(
+            line.strip().startswith("[[SILENT:") and line.strip().endswith("]]")
+            for line in t.split("\n")
+        )
+    )
+)
+
+
+@given(_MARKER_FREE)
+@settings(max_examples=200, deadline=None)
+def test_text_without_a_whole_marker_line_is_never_touched(body: str) -> None:
+    """No false strip: only a WHOLE `[[SILENT: …]]` line is a marker. A reply that
+    merely mentions it (or looks close) must come back byte-identical — the other
+    brain-dialog surfaces share this parser."""
+    assert split_silent_line(body) == (body, None)
+
+
+# A reason is a single LINE (the marker is whole-line by contract). A newline inside
+# it is not a marker at all — see the residual noted in the ф5 hand-off: such a
+# malformed line would be posted raw, and closing that is an engine-wide decision.
+_REASON = st.text(min_size=1, max_size=40).filter(
+    lambda r: "]]" not in r and "\n" not in r
+)
+
+
+@given(_MARKER_FREE, _REASON)
+@settings(max_examples=200, deadline=None)
+def test_a_whole_marker_line_is_always_stripped_and_never_leaks(
+    body: str, reason: str
+) -> None:
+    """The raw marker must NEVER reach a human, whatever the body around it."""
+    rest, parsed = split_silent_line(f"{body}\n[[SILENT: {reason}]]")
+    assert "[[SILENT:" not in rest
+    assert parsed == (reason.strip() or None)

@@ -4,6 +4,7 @@ passes the DOCTOR scope filter — no reader may fall back to the generic line."
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Any
 from unittest.mock import AsyncMock
 
 from apps.call_bot.models.contact import Contact
@@ -40,7 +41,10 @@ def _contact() -> Contact:
 
 
 def _verdict_event(
-    id_: int, *, duty: str = "surrogate_verdict", plan: list | None = None
+    id_: int,
+    *,
+    duty: str = "surrogate_verdict",
+    plan: list[dict[str, Any]] | None = None,
 ) -> CandidateEvent:
     return CandidateEvent(
         id=id_,

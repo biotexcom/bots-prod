@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock
 
 from apps.doctor.config import DoctorGroupConfig, DoctorRegistry, DutyRow
 from apps.doctor.models.enums import DoctorDutyKind, DoctorGroupLabel
-from apps.doctor.services.verdict_rights import resolve_verdict_actor
+from apps.doctor.services.verdict_rights import VerdictActor, resolve_verdict_actor
 
 _TG_GROUP = -100_1
 _GROUP_DB = 1
@@ -52,7 +52,9 @@ def _repo(*, nurse_id: int | None = None) -> AsyncMock:
     return repo
 
 
-async def _resolve(telegram_id: int, *, repeat_flag: bool = False, nurse_id: int | None = None):
+async def _resolve(
+    telegram_id: int, *, repeat_flag: bool = False, nurse_id: int | None = None
+) -> VerdictActor | None:
     return await resolve_verdict_actor(
         _registry(),
         _repo(nurse_id=nurse_id),

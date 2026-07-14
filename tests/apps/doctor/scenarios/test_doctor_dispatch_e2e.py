@@ -31,14 +31,14 @@ from apps.potential.providers.doctor_dispatch import DoctorDispatchProvider
 from apps.potential.providers.lab_sink import LabSinkProvider
 from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from libs.core.config import Settings
+from libs.doctor_link import CaseHistoryReader
 from libs.files.capture import FileCaptureService
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
-from libs.doctor_link import CaseHistoryReader
 from libs.repositories.protocols import ManagerAuthChecker
 from libs.storage.blob import BlobStore
 
-pytestmark = [pytest.mark.asyncio(loop_scope="session")]
+pytestmark = [pytest.mark.asyncio(loop_scope="session"), pytest.mark.timeout(30)]
 
 _GROUP = -1009999
 _ids = itertools.count(1000)

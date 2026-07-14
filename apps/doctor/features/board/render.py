@@ -29,7 +29,7 @@ from libs.core.date_format import format_day_month
 from libs.core.i18n import _lang_var
 from libs.doctor_link import DoctorVerdictKind
 from libs.lab_link import CollectedSet
-from libs.telegram.colored_button import ButtonStyle
+from libs.telegram.colored_button import ButtonStyle, styled_button
 
 # The closed set of doctor card surfaces: the board card in the General thread vs
 # the pinned passport card inside the girl's personal topic.
@@ -106,8 +106,6 @@ def board_caption(*, program: str, girl_name: str, dispatch_date: date) -> str:
 
 
 def _list_toggle_btn(*, case_id: int, expanded: bool) -> InlineKeyboardButton:
-    from libs.telegram.colored_button import styled_button
-
     act = DoctorCardAction.LIST_HIDE if expanded else DoctorCardAction.LIST_SHOW
     label = (
         DoctorBoardTemplates.list_hide()
@@ -120,8 +118,6 @@ def _list_toggle_btn(*, case_id: int, expanded: bool) -> InlineKeyboardButton:
 
 
 def _topic_btn(*, case_id: int, jump_url: str | None) -> InlineKeyboardButton:
-    from libs.telegram.colored_button import styled_button
-
     if jump_url is not None:
         return styled_button(
             DoctorBoardTemplates.topic_btn(), url=jump_url, style="success"
@@ -229,8 +225,6 @@ def verdict_glyphs(kind: str, *, has_treatment: bool, has_analyses: bool) -> str
 def _verdict_btn(
     *, case_id: int, choice: ChosenKind, act: DoctorVerdictAction, label: str
 ) -> InlineKeyboardButton:
-    from libs.telegram.colored_button import styled_button
-
     return styled_button(
         label,
         DoctorVerdictCb(act=act, kind=choice, cid=case_id).pack(),
@@ -259,8 +253,6 @@ def ensure_verdict_keyboard(
     if committed or (pending_choice is None and rnd is not None and rnd.chosen_kind):
         return InlineKeyboardMarkup(inline_keyboard=[[list_btn]])
     if pending_choice is not None:
-        from libs.telegram.colored_button import styled_button
-
         return InlineKeyboardMarkup(
             inline_keyboard=[
                 [list_btn],

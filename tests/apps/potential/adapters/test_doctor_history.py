@@ -4,10 +4,11 @@ doctor conduit never imports apps/potential)."""
 
 from __future__ import annotations
 
+from typing import Literal
 from unittest.mock import AsyncMock
 
 from apps.potential.adapters.doctor_history import AdvisorCaseHistoryReader
-from apps.potential.services.program_age_block import ProgramAgeBlock
+from apps.potential.services.program_age_block import AgeSource, ProgramAgeBlock
 
 _CTX = "HISTORY:\n2026-07-10 — analyses collected\nCURRENT STATE:\nanalyses: done"
 
@@ -16,14 +17,14 @@ def _block(
     *,
     age: int | None = 24,
     full_stop: bool = False,
-    donor_blocked_by: str | None = None,
+    donor_blocked_by: Literal["age", "doctor"] | None = None,
 ) -> ProgramAgeBlock:
     return ProgramAgeBlock(
         age=age,
-        source="passport",
+        source=AgeSource.PASSPORT,
         full_stop=full_stop,
         soft_age_warning=False,
-        donor_blocked_by=donor_blocked_by,  # type: ignore[arg-type]
+        donor_blocked_by=donor_blocked_by,
         dif_blocked_by_program=False,
     )
 

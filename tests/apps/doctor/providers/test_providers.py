@@ -21,11 +21,10 @@ from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.potential.providers.doctor_dispatch import DoctorDispatchProvider
 from apps.potential.providers.lab_sink import LabSinkProvider
 from libs.core.config import Settings
-from libs.doctor_link import DoctorDispatcher
+from libs.doctor_link import CaseHistoryReader, DoctorDispatcher
 from libs.files.capture import FileCaptureService
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
-from libs.doctor_link import CaseHistoryReader
 from libs.repositories.protocols import ManagerAuthChecker
 from libs.storage.blob import BlobStore
 

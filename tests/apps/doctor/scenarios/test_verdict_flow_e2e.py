@@ -56,7 +56,7 @@ from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.repositories.protocols import ManagerAuthChecker
 from libs.storage.blob import BlobStore
 
-pytestmark = [pytest.mark.asyncio(loop_scope="session")]
+pytestmark = [pytest.mark.asyncio(loop_scope="session"), pytest.mark.timeout(30)]
 
 _GROUP = -1008888
 _THREAD = 777
@@ -132,7 +132,9 @@ class _E2EInfra(Provider):
         return checker
 
 
-def _container(pool: asyncpg.Pool, settings: Settings, bot: AsyncMock) -> AsyncContainer:
+def _container(
+    pool: asyncpg.Pool, settings: Settings, bot: AsyncMock
+) -> AsyncContainer:
     return make_async_container(
         _E2EInfra(pool, settings, bot),
         ClaudePoolProvider(),
@@ -269,8 +271,6 @@ def _cb(data: str, bot: AsyncMock, user_id: int = _DOCTOR_TG) -> MagicMock:
     cb.bot = bot
     cb.answer = AsyncMock()
     return cb
-
-
 
 
 async def _case_id(pool: asyncpg.Pool, contact_id: int) -> int:
@@ -437,7 +437,11 @@ async def test_happy_path_tap_interrogate_confirm_and_the_blue_line_closes(
         # 2. the interrogation — the brain drills, the doctor answers
         state = _state()
         await _say(
-            container, bot, state, "лечение", "❓ Что назначаете? (препарат, доза, срок)"
+            container,
+            bot,
+            state,
+            "лечение",
+            "❓ Что назначаете? (препарат, доза, срок)",
         )
         assert await state.get_state() == BrainDialogSG.in_dialog.state
         await _say(

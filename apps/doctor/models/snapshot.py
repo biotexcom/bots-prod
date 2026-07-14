@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from apps.doctor.models.enums import ChosenKind, RoundKind
 
@@ -70,6 +70,21 @@ class DoctorCaseSnapshot(BaseModel):
     header: CaseHeader | None = None
     rounds: list[CaseRound] = Field(default_factory=list)
     pinned_message_ids: list[int] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _file_nos_are_unique(self) -> DoctorCaseSnapshot:
+        """Grill-3: `file_no` is append-only and frozen at capture, so an ordinal
+        identifies ONE file for the life of the case. The doctor cites those
+        numbers as verdict evidence (`evidence_file_nos`), so a duplicate would
+        silently point his verdict at the wrong analysis. `next_file_no` can only
+        keep that promise if the snapshot it reads is itself sound — a concurrent
+        CAS merge is the way it could stop being. Fail at the boundary."""
+        nos = [ref.file_no for rnd in self.rounds for ref in rnd.file_refs]
+        if len(nos) != len(set(nos)):
+            dupes = sorted({n for n in nos if nos.count(n) > 1})
+            msg = f"file_no must be unique across the case — duplicated: {dupes}"
+            raise ValueError(msg)
+        return self
 
 
 def round_for_send(snap: DoctorCaseSnapshot, send_id: int) -> CaseRound | None:

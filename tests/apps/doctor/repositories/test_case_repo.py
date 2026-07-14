@@ -158,3 +158,92 @@ async def test_mark_topic_swept_nulls_thread_and_events(
         )
     ]
     assert types == [DoctorCaseEventType.TOPIC_CREATED, DoctorCaseEventType.TOPIC_SWEPT]
+
+
+# ── ф5 verdict reads (real PG) ────────────────────────────────────────────────
+# These three are the rebuild's and the tap-guard's source of truth. Mock-based
+# tests cannot see their SQL semantics: a Post-work mutation (`ORDER BY id DESC`
+# → `ASC`) survived the whole suite until these landed.
+
+
+async def _verdict_event(
+    repo: DoctorCaseRepository, case_id: int, *, round_no: int, kind: str, text: str
+) -> None:
+    await repo.insert_event(
+        case_id,
+        DoctorCaseEventType.VERDICT_COMMITTED,
+        {
+            "round_no": round_no,
+            "kind": kind,
+            "text": text,
+            "tail": "",
+            "glyphs": "🟢",
+        },
+        created_by=700,
+    )
+
+
+async def test_latest_verdict_committed_is_the_newest_not_the_first(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    """§4.8 latest-wins: the doctor may change his mind — a rebuilt topic must
+    re-post his NEWEST verdict, never the superseded one."""
+    contact_id = await _seed_contact(db_pool)
+    doctor_id = await _seed_doctor(db_pool)
+    repo = DoctorCaseRepository(db_pool)
+    case = await repo.get_or_create(contact_id=contact_id, doctor_id=doctor_id)
+
+    await _verdict_event(repo, case.id, round_no=1, kind="rejected", text="Отказ.")
+    await _verdict_event(repo, case.id, round_no=1, kind="approved", text="Годна.")
+
+    latest = await repo.latest_verdict_committed(case.id)
+    assert latest is not None
+    assert latest.kind == "approved"  # the SECOND one — not the first
+    assert latest.text == "Годна."
+
+
+async def test_latest_verdict_committed_is_none_before_any_verdict(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    contact_id = await _seed_contact(db_pool)
+    doctor_id = await _seed_doctor(db_pool)
+    repo = DoctorCaseRepository(db_pool)
+    case = await repo.get_or_create(contact_id=contact_id, doctor_id=doctor_id)
+
+    assert await repo.latest_verdict_committed(case.id) is None
+
+
+async def test_has_verdict_committed_is_scoped_to_the_round(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    """G6: the tap guard asks per ROUND — round 2 must still be open after
+    round 1 was decided, or a repeat girl could never be judged again."""
+    contact_id = await _seed_contact(db_pool)
+    doctor_id = await _seed_doctor(db_pool)
+    repo = DoctorCaseRepository(db_pool)
+    case = await repo.get_or_create(contact_id=contact_id, doctor_id=doctor_id)
+
+    await _verdict_event(repo, case.id, round_no=1, kind="approved", text="Годна.")
+
+    assert await repo.has_verdict_committed(case.id, 1) is True
+    assert await repo.has_verdict_committed(case.id, 2) is False
+
+
+async def test_by_thread_is_scoped_to_the_group_s_doctors(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    """A thread id is unique per GROUP only: the same number in the other doctor's
+    group must not resolve to this girl (hand-off GOTCHA — always pass the group's
+    doctor ids)."""
+    contact_id = await _seed_contact(db_pool)
+    mine = await _seed_doctor(db_pool, telegram_id=701)
+    other = await _seed_doctor(db_pool, telegram_id=702)
+    repo = DoctorCaseRepository(db_pool)
+    case = await repo.get_or_create(contact_id=contact_id, doctor_id=mine)
+    await repo.set_topic_thread(case.id, 4242, created_by=1)
+
+    found = await repo.by_thread(4242, frozenset({mine}))
+    assert found is not None and found.id == case.id
+
+    # the SAME thread number, asked for the other group's doctors → not her
+    assert await repo.by_thread(4242, frozenset({other})) is None

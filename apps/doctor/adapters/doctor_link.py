@@ -108,26 +108,25 @@ class BoardDoctorDispatcher:
         # Derived by counting existing rounds, then persisted as the round
         # record's `no` (snapshot) + the sent_to_doctor payload's round_no.
         round_no = len(snapshot.rounds) + 1
-        board_mid, thread_id, topic_mid = await self._board.open_case_surface(
+        surface = await self._board.open_case_surface(
             case=case,
             cfg=cfg,
             cs=cs,
             girl_name=girl_name,
             manager=manager,
-            round_no=round_no,
         )
         posted = await self._delivery.deliver(
             cfg=cfg,
             case_id=case.id,
-            thread_id=thread_id,
+            thread_id=surface.thread_id,
             messages=compose_delivery(cs),
         )
         await self._board.record_round(
             case.id,
             send_id=send_id,
             round_no=round_no,
-            board_mid=board_mid,
-            topic_mid=topic_mid,
+            board_mid=surface.board_mid,
+            topic_mid=surface.topic_card_mid,
             posted=posted,
         )
         await self._case_repo.insert_event(

@@ -20,8 +20,10 @@ def test_chosen_kind_has_the_4_topic_buttons() -> None:
 
 
 def test_case_event_type_gains_kind_chosen_and_verdict_committed() -> None:
-    assert DoctorCaseEventType.KIND_CHOSEN == "kind_chosen"
-    assert DoctorCaseEventType.VERDICT_COMMITTED == "verdict_committed"
+    # `.value` — the string that lands in `doctor_case_events.event_type`; it is
+    # the persisted contract, so it is what the drift-lock pins.
+    assert DoctorCaseEventType.KIND_CHOSEN.value == "kind_chosen"
+    assert DoctorCaseEventType.VERDICT_COMMITTED.value == "verdict_committed"
 
 
 def test_reason_codes_are_the_25_harvest_themes_plus_other() -> None:

@@ -14,7 +14,8 @@ fire-and-forget (C7).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal
+from itertools import batched
+from typing import TYPE_CHECKING, Literal, NamedTuple
 from uuid import uuid4
 
 import structlog
@@ -25,7 +26,12 @@ from aiogram.exceptions import (
     TelegramNetworkError,
     TelegramServerError,
 )
-from aiogram.types import FSInputFile, InlineKeyboardMarkup, InputMediaDocument
+from aiogram.types import (
+    FSInputFile,
+    InlineKeyboardMarkup,
+    InputMediaDocument,
+    Message,
+)
 from structlog.contextvars import bound_contextvars
 
 from apps.doctor.features.board.card_ops import (
@@ -106,8 +112,14 @@ class PostedFile:
     message_id: int
 
 
-def _chunks[T](seq: tuple[T, ...], size: int) -> list[tuple[T, ...]]:
-    return [seq[i : i + size] for i in range(0, len(seq), size)]
+class CaseSurface(NamedTuple):
+    """The three ids `open_case_surface` opened. Named, because they are three
+    bare ints whose order nothing else would enforce — the caller feeds them
+    straight into `record_round`, where a swap is silent and permanent."""
+
+    board_mid: int
+    thread_id: int
+    topic_card_mid: int
 
 
 class DoctorBoardService:
@@ -136,10 +148,8 @@ class DoctorBoardService:
         cs: CollectedSet,
         girl_name: str,
         manager: str | None,
-        round_no: int,
-    ) -> tuple[int, int, int]:
-        """Board card + eager personal topic + pinned passport card.
-        Returns (board_message_id, thread_id, topic_card_message_id). Idempotent:
+    ) -> CaseSurface:
+        """Board card + eager personal topic + pinned passport card. Idempotent:
         a re-dispatch whose round is already recorded returns the stored ids."""
         force_ru()
         snapshot = await self._case_repo.read_snapshot(case.id)
@@ -150,10 +160,10 @@ class DoctorBoardService:
             and existing.topic_card_message_id is not None
             and case.topic_thread_id is not None
         ):
-            return (
-                existing.board_card_message_id,
-                case.topic_thread_id,
-                existing.topic_card_message_id,
+            return CaseSurface(
+                board_mid=existing.board_card_message_id,
+                thread_id=case.topic_thread_id,
+                topic_card_mid=existing.topic_card_message_id,
             )
         header = CaseHeader(
             passport_file_id=cs.passport_file_id,
@@ -183,7 +193,9 @@ class DoctorBoardService:
             await self._case_repo.set_topic_thread(case.id, thread_id, created_by=0)
             logger.info("doctor_topic_opened_completed", case_id=case.id)
         board_mid = await self._post_board_card(case.id, cfg, cs, girl_name, thread_id)
-        return (board_mid, thread_id, topic_card_mid)
+        return CaseSurface(
+            board_mid=board_mid, thread_id=thread_id, topic_card_mid=topic_card_mid
+        )
 
     async def _post_board_card(
         self,
@@ -237,9 +249,7 @@ class DoctorBoardService:
                 girl_name=header.girl_name,
                 dispatch_date=business_today(),
             ),
-            kb=ensure_verdict_keyboard(
-                case_id=case_id, rnd=rnd, committed=committed
-            ),
+            kb=ensure_verdict_keyboard(case_id=case_id, rnd=rnd, committed=committed),
         )
         await self._sender.pin_chat_message(cfg.tg_group_id, msg.message_id)
         logger.info(
@@ -330,9 +340,7 @@ class DoctorBoardService:
         try:
             await self._sender.pin_chat_message(cfg.tg_group_id, posted.message_id)
         except _DEGRADE_ERRORS as exc:
-            logger.error(
-                "doctor_verdict_pin_failed", case_id=case_id, error=str(exc)
-            )
+            logger.error("doctor_verdict_pin_failed", case_id=case_id, error=str(exc))
         await self._repaint_decided(
             case_id=case_id,
             cfg=cfg,
@@ -574,7 +582,9 @@ class DoctorBoardService:
             return [await self._post_single(cfg, thread_id, items[0], caption)]
         posted: list[PostedFile] = []
         first = True
-        for chunk in _chunks(items, _ALBUM_MAX):
+        for chunk in batched(
+            items, _ALBUM_MAX, strict=False
+        ):  # short last album is normal
             chunk_caption = caption if first else ""
             if len(chunk) == 1:
                 posted.append(
@@ -615,6 +625,46 @@ class DoctorBoardService:
             for i, (it, m) in enumerate(zip(chunk, msgs, strict=True))
         ]
 
+    async def _send_by_kind(
+        self,
+        cfg: DoctorGroupConfig,
+        thread_id: int,
+        *,
+        kind: str,
+        file_id: str,
+        caption: str | None,
+    ) -> Message:
+        """The ONE kind→method dispatch for a single file. Anything that is not a
+        photo or a video goes as a document (a PDF blank is the common case).
+
+        The branch stays explicit rather than a dict of bound methods: aiogram
+        names the file parameter differently per method (photo / video / document),
+        so a dict collapses them to an untypable union.
+        """
+        if kind == "photo":
+            return await self._sender.send_photo(
+                cfg.tg_group_id,
+                file_id,
+                message_thread_id=thread_id,
+                caption=caption,
+                parse_mode="HTML",
+            )
+        if kind == "video":
+            return await self._sender.send_video(
+                cfg.tg_group_id,
+                file_id,
+                message_thread_id=thread_id,
+                caption=caption,
+                parse_mode="HTML",
+            )
+        return await self._sender.send_document(
+            cfg.tg_group_id,
+            file_id,
+            message_thread_id=thread_id,
+            caption=caption,
+            parse_mode="HTML",
+        )
+
     async def _post_single(
         self,
         cfg: DoctorGroupConfig,
@@ -622,31 +672,13 @@ class DoctorBoardService:
         item: DeliveryItem,
         caption: str,
     ) -> PostedFile:
-        cap = caption or None
-        if item.kind == "photo":
-            msg = await self._sender.send_photo(
-                cfg.tg_group_id,
-                item.file_id,
-                message_thread_id=thread_id,
-                caption=cap,
-                parse_mode="HTML",
-            )
-        elif item.kind == "video":
-            msg = await self._sender.send_video(
-                cfg.tg_group_id,
-                item.file_id,
-                message_thread_id=thread_id,
-                caption=cap,
-                parse_mode="HTML",
-            )
-        else:
-            msg = await self._sender.send_document(
-                cfg.tg_group_id,
-                item.file_id,
-                message_thread_id=thread_id,
-                caption=cap,
-                parse_mode="HTML",
-            )
+        msg = await self._send_by_kind(
+            cfg,
+            thread_id,
+            kind=item.kind,
+            file_id=item.file_id,
+            caption=caption or None,
+        )
         return PostedFile(
             file_id=item.file_id,
             kind=item.kind,
@@ -657,31 +689,13 @@ class DoctorBoardService:
     async def _resend_file(
         self, cfg: DoctorGroupConfig, thread_id: int, ref: FileRefEntry
     ) -> None:
-        cap = ref.caption or None
-        if ref.kind == "photo":
-            await self._sender.send_photo(
-                cfg.tg_group_id,
-                ref.file_id,
-                message_thread_id=thread_id,
-                caption=cap,
-                parse_mode="HTML",
-            )
-        elif ref.kind == "video":
-            await self._sender.send_video(
-                cfg.tg_group_id,
-                ref.file_id,
-                message_thread_id=thread_id,
-                caption=cap,
-                parse_mode="HTML",
-            )
-        else:
-            await self._sender.send_document(
-                cfg.tg_group_id,
-                ref.file_id,
-                message_thread_id=thread_id,
-                caption=cap,
-                parse_mode="HTML",
-            )
+        await self._send_by_kind(
+            cfg,
+            thread_id,
+            kind=ref.kind,
+            file_id=ref.file_id,
+            caption=ref.caption or None,
+        )
 
     async def record_round(
         self,
@@ -830,10 +844,8 @@ class DoctorBoardService:
         )
 
     def _cfg_for_doctor(self, doctor_id: int) -> DoctorGroupConfig:
-        for duty in self._registry.duties:
-            if duty.doctor_id == doctor_id:
-                cfg = self._registry.config_for(duty.tg_group_id)
-                if cfg is not None:
-                    return cfg
-        msg = f"no active group for doctor {doctor_id}"
-        raise DoctorNotConfiguredError(msg)
+        cfg = self._registry.config_for_doctor(doctor_id)
+        if cfg is None:
+            msg = f"no active group for doctor {doctor_id}"
+            raise DoctorNotConfiguredError(msg)
+        return cfg

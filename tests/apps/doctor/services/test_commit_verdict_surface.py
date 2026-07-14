@@ -8,7 +8,9 @@ by the rebuild (a committed case with no posted verdict re-posts it).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -139,16 +141,24 @@ async def test_commit_chain_runs_in_the_fixed_order() -> None:
     sender = AsyncMock()
     sender.send_message.return_value = MagicMock(message_id=777)
     calls: list[str] = []
-    sender.send_message.side_effect = lambda *a, **k: (
-        calls.append("post") or MagicMock(message_id=777)
+
+    def _records(step: str, result: Any = None) -> Callable[..., Any]:
+        """A side-effect that logs the step into `calls`, then returns `result`."""
+
+        def _side(*_a: Any, **_k: Any) -> Any:
+            calls.append(step)
+            return result
+
+        return _side
+
+    sender.send_message.side_effect = _records("post", MagicMock(message_id=777))
+    sender.pin_chat_message.side_effect = _records("pin")
+    sender.edit_message_caption.side_effect = _records("caption")
+    sender.edit_forum_topic.side_effect = _records("title")
+    repo.apply_to_snapshot.side_effect = _records(
+        "snapshot", _snapshot(verdict_message_id=777)
     )
-    sender.pin_chat_message.side_effect = lambda *a, **k: calls.append("pin")
-    sender.edit_message_caption.side_effect = lambda *a, **k: calls.append("caption")
-    sender.edit_forum_topic.side_effect = lambda *a, **k: calls.append("title")
-    repo.apply_to_snapshot.side_effect = lambda *a, **k: (
-        calls.append("snapshot") or _snapshot(verdict_message_id=777)
-    )
-    repo.insert_event.side_effect = lambda *a, **k: calls.append("event")
+    repo.insert_event.side_effect = _records("event")
 
     await _commit(_service(case_repo=repo, sender=sender))
 
