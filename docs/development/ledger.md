@@ -1,14 +1,59 @@
-# Dev-cycle ledger — conveyor-2-core (ф4) · Design stage · 2026-07-14
+# Dev-cycle ledger — conveyor-2-core (ф4) · Plan stage · 2026-07-14
 
 ## Step ledger
-- [x] Step 1 (Triage): DONE — NON-TRIVIAL (widest conveyor-2 slice, new app + migrations + seams); full chain run.
-- [x] Step 2 (Appetite): DONE — ~1 day timebox; Discover capped to the parent slice + the seam/machinery files it names.
-- [x] Step 3 (Discover): DONE — parent design read IN FULL (all 2430 lines: §4.23-A row ф4 + §4.10/§4.5/§4.16-C/§4.6/§4.1/§4.2/§4.4/§4.8/§4.11/§4.15-5 + §5 grill constraints 3–5). Local code read BY HAND, no agents: `libs/lab_link/__init__.py` · `apps/potential/adapters/lab_sink.py` · `apps/lab/services/lab_intake_service.py:255-389` (mark_collected + sink hooks) · `send_service.py` (full) · `board_service.py` (full) · `panels.py` (full) · `apps/lab/adapters/lab_link.py` (full) · `apps/lab/features/board/__init__.py` (full — guard wiring) · `apps/lab/providers/lab.py` (full — registry pattern) · `topic_sweep_source.py` + `scheduled_jobs.py` head · `libs/topics/topic_service.py` outline · `topic_group_guard.py` head · `snapshot.py` Slot/LabSnapshot fields · `compute_doctor_1st.py` (full) + `priority.py` mapping + `track_b_doctor_1st_line.py` (full) + `track_b_analyses_line.py` waiting branch · `advisor_context.py` HistoryScope block · `fold.py::compute_unseen_lab_msgs` · `mcp_producer_tools.py::_run_close_send` · EventType enum · `db/migrate.py` namespaces · 👑-sites repo grep. External-dependency checks: NO new external bet in ф4 — every load-bearing external fact was live-SPIKED in the parent design (PDF+mp4 documents-album probe §4.6-5 · 👑 topic-icon id fetched live via getForumTopicIconStickers §4.6-4 · Bot-API no-age-limit replies §4.8-3 · GCS capture live in Конвейер-1); the one transport limit the phase leans on (cloud Bot API ≤50 MB upload → local Bot API prerequisite for the 171 MB УЗИ video) comes from the repo's own LAB2b facts and is mitigated by design D6 (file_id fallback), not assumed away. No new spike required; mock-server `sendMediaGroup` support verified by grep (`tests/mock_server/methods/media.py`). KEY facts re-verified at source in main context (not from agents — none were used): sink/mark_collected flow at `lab_intake_service.py:294-389`; guard whitelist at `apps/lab/features/board/__init__.py:94-117`; PriorityGroup mapping at `priority.py:43-66`; 👑 sites via repo-wide grep 2026-07-14. Reuse gate: `dry` skill invoked (cards read) + `docs/system/dry-registry.md` opened (consumer counts for topic_service / group_sender / card_ops / board_service) + probe run `uv run python -m tooling.dry.probe.reuse_probe "doctor group registry duties table … close send seatbelt pending verdict refuse" --area apps/lab --area apps/potential --area libs` → report pasted in design §New components/concepts. `Reuse verdict:` extend existing components (`libs.topics.topic_service` · `libs.telegram.group_sender` · `libs/lab_link` · `TopicGroupGuard`; build new only where the probe shows no neighbour: §4.10 tables, `libs/doctor_link`, dispatch trigger/sweep, delivery composer).
-- [x] Step 4 (Define): DONE — design §1 (context · 5 drivers · success criteria a–g · out-of-scope).
-- [x] Step 5 (Clarify): DONE — the owner delegated the controversial calls explicitly in the kickoff («self-contained… I don't know the codebase better than you»); every formerly-open point resolved in-doc as D1–D7 and FLAGGED in the presentation. The owner returned TWO decisions on the flags (2026-07-14 chat): (1) the OWNER writes in lab AND doctor groups, messages stored with full attribution — D5 REVERSED to lab parity, §4.8 records the ф5/ф7 storage split, parent §4.5-5/§4.10 amended with dated notes; (2) the ф4 task ceiling is 18 («если будет 18 тоже сойдёт») — §1/§4.16 + parent §4.23-A budget bullet amended. Decision-reversal sweep run (`grep read-only/never write/владел` over parent + phase doc — every site updated).
-- [x] Step 6 (Brainstorm): DONE — options generated per decision point (D1 payload-vs-port · D2 hook placement inline-lab vs sink-adapter+sweep · D6 fallback · D7 merge-vs-mirror); rejected branches recorded with reasons in design §2/§4.3/§4.5.
-- [skip] Step 7 (Matrix): SKIPPED — every contested decision is a 2-option call with one dominant criterion (skill §7 hatch; reason stated per decision in §2/§4).
-- [x] Step 8 (Grill): DONE — pre-mortem 10 causes + red-team + inversion + prerequisite feasibility → design §5; 8 mitigated-now, 2 accepted with owner flags.
-- [x] Step 9 (Write doc): DONE — `docs/development/plans/2026-07-14-conveyor-2-core-design.md` (numbered §3 ×16 · §4 detail · package-layout proposal §4.2 · task-count feasibility §4.16 · probe report section).
-- [x] Step 10 (Self-review): DONE — design §6 (parent-slice cross-check item-by-item; the §4.6-9 supplement deferral named with its reason). SECOND pass after the owner's confidence challenge: the one soft spot (multi-file slot resolution) ELIMINATED by reading `slotting.py::apply_slotting/_is_newer` + `lab_intake_service.py::record` (ANALYSIS_SLOTTED journal, `lab_intake_service.py:213-227`) + `libs/files/model.py::FileRecord` (`mime`/`size_bytes`/`gs_uri`) — §4.3 now carries the deterministic per-slot selection rule with code citations; nothing load-bearing remains assumed.
-- [x] Step 11 (Finish): DONE — design presented to the owner with the three flags (D5 · D6 · budget); this ledger written; on approval the hand-off `conveyor-2-core.md` flips to NEXT: Plan + backlog row updated + commit (pre-authorized).
+- [x] Step 1 (Read everything): DONE — read in full: phase design (591 lines) · parent
+  slices §4.1/§4.4/§4.5/§4.6/§4.8/§4.10/§4.11/§4.15/§4.16/§4.23-A/§5 · mirror sources
+  (`send_service.py`, `board_service.py`, lab board `__init__.py`, `render.py`,
+  `card_ops.py`, `providers/lab.py`, `topic_sweep_source.py`, `scheduled_jobs.py`,
+  `main.py` wiring blocks) · trigger/seam sources (`lab_sink.py`, `libs/lab_link`,
+  `apps/lab/adapters/lab_link.py`, `lab_intake_service.py:190-249`, `libs/files/model.py`
+  + `repo.py`, `topic_service.py`, `group_sender.py`) · touched potential code
+  (`compute_doctor_1st/2nd` + state models, `track_b_*` renders, `analysis_templates.py`,
+  `advisor_context.py`, `detailed_rows.py`, `summary_tables.py`,
+  `mcp_producer_tools.py::_run_close_send`, `enums.py`, `candidate_event.py`,
+  `priority.py`, `full_text_block.py`) · `snapshot.py`/`panels.py`/`mcp_tools.py` ·
+  `topic_group_guard.py` · `db/migrate.py` · `test_migrate_fresh_db.py` · mock
+  `media.py` · `e2e_harness.py` · mock `client.py` drain.
+- [x] Step 2 (Skill checklist): DONE — READ in full: python-idioms ·
+  error-handling-patterns · structured-logging · python-testing-strategies ·
+  python-layered-architecture · python-design-patterns · async-python-patterns ·
+  telegram-features (+`references/messages.md` media groups) · postgres-patterns ·
+  mock-telegram-server · test-quality · dry (+ dry-registry + symbol shards). SKIPPED
+  with proof (plan §1 audit table): redis-patterns (D2 adds zero new Redis state) ·
+  fastapi-patterns (no api/ path touched) · python-performance (no hot path) ·
+  docker-patterns/docker-networking-images (no deploy change) · context7 (superseded by
+  the installed-package probe).
+- [x] Step 3 (Reuse + external APIs): DONE — External-API ledger deps verified:
+  **aiogram 3.29.1** probed on the INSTALLED package (`send_media_group` signature ·
+  `InputMediaDocument` fields · `BufferedInputFile`/`FSInputFile` · `send_video`
+  InputFileUnion — plan §2), errors/limits from the telegram-features skill + the
+  GroupSender source; mock `sendMediaGroup` route verified
+  (`tests/mock_server/methods/media.py:169`). No other new external surface (BlobStore
+  internal). Catalog checked + reuse probe RE-RUN 2026-07-14 → 0 duplicate families in
+  area, verdict = design's (plan §3). Blast-greps: sink constructors (2 test files, kept
+  valid via default arg C14) · container sites (`main.py:410`, `e2e_harness.py:218`) ·
+  fresh-db count (`test_migrate_fresh_db.py:77`) · 🤰👶 test sweep. Relocation grep N/A —
+  the phase moves/renames no file.
+- [x] Step 4 (Design re-review): DONE — every `candidate_events` consumer grepped and
+  mapped (folds / advisor / reports / unseen-skip / registries); gaps closed in the
+  Clarify log: C1 duty discriminator, C2 slot files tuple, C3 pack-of-1, C16 slots on
+  DispatchResult, C17 composer-owned ≤10; EventType-coercion ordering constraint recorded
+  (`candidate_event.py:23`). No design flaw found — no return to Design needed.
+- [x] Step 5 (Write plan): DONE — `docs/development/plans/2026-07-14-conveyor-2-core-plan.md`
+  per superpowers:writing-plans (dev-plan overrides applied: save path, no subagent
+  header, no end question): **18 tasks = the owner ceiling exactly**, context briefing,
+  norms, clarify log C1–C17, dependency graph, spec-coverage map (design §3 №1–16 + grill
+  constraints → tasks, no orphans), knowledge-sync task enumerating `dev-system-spec` ·
+  `dev-manager-skill` · `dev-ai-brain` (N/A, recorded).
+- [x] Step 6 (Self-verify gate): DONE — fresh-eyes pass; findings FIXED before ticking:
+  T14 payload-slots resolution rewritten (C16) · pack ≤10 moved to the composer (C17) ·
+  `detailed_rows` handler pinned to the real `_open`/`_seen_doctor_1st` API
+  (grep-proven: `_seen_doctor_2nd` does NOT exist) · stale cross-refs corrected.
+  RED fixtures PROVEN by running probes against live code: T4 finding-gate (a blood slot
+  with `has_finding` yields an entry today → True) · T16 header («Отклонения» absent
+  today → True). `## Self-verify (gate — Plan)` block appended — 16/16 PASS or N/A.
+- [x] Step 7 (Test scope): DONE — `pytest tests/` canonical; baseline run 2026-07-14:
+  **6384 passed, 1 xfailed, 26.03s**.
+- [x] Step 8 (Finish): DONE — this ledger; plan committed first (hash into the hand-off
+  checklist), hand-off re-aimed at NEXT: Execute, backlog row synced; commits by explicit
+  pathspec (stray dry-4 files `2026-07-10-dry-4-research-brief.md` + `kpi.json` excluded).
