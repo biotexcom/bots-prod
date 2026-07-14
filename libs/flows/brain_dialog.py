@@ -69,9 +69,14 @@ TOAST_SUFFIX = "]]"
 # 1d structural markers (dialog-output.md contracts, whole-line only):
 # [[FACTS: {json}]] on a dispatch confirm — the ✅ outcome cross-check anchor;
 # [[PHOTO: <file_id>]] — a code-whitelisted passport photo on the identity
-# confrontation screen.
+# confrontation screen;
+# [[SILENT: <reason>]] (ф5 §4.18-A5) — an explicit silent pass in a GROUP room:
+# the people are talking to each other, the brain deliberately stays out. The
+# turn posts nothing; the reason is logged (a miss must be auditable, not
+# invisible) and capture has already recorded the turn.
 FACTS_PREFIX = "[[FACTS:"
 PHOTO_PREFIX = "[[PHOTO:"
+SILENT_PREFIX = "[[SILENT:"
 
 # Telegram hard limit on a media caption (chars after entity parsing).
 _CAPTION_MAX = 1024
@@ -140,6 +145,11 @@ def split_facts_line(text: str) -> tuple[str, str | None]:
 def split_photo_line(text: str) -> tuple[str, str | None]:
     """Strip the FIRST whole `[[PHOTO: <file_id>]]` line; return (text, id)."""
     return _split_marker_line(text, PHOTO_PREFIX)
+
+
+def split_silent_line(text: str) -> tuple[str, str | None]:
+    """Strip the FIRST whole `[[SILENT: <reason>]]` line; return (text, reason)."""
+    return _split_marker_line(text, SILENT_PREFIX)
 
 
 @dataclass(frozen=True, slots=True)
@@ -474,6 +484,20 @@ async def _turn_task_body(
         await _send_banner(deps, banner, classified.category)
         await deps.state.set_state(BrainDialogSG.in_dialog)
         return
+
+    body_after_silent, silent_reason = split_silent_line(final_text)
+    if silent_reason is not None:
+        if not body_after_silent.strip():
+            # §4.18-A5: an explicit silent pass — post NOTHING; capture already
+            # recorded the turn (an auditable miss, G3); input stays open.
+            logger.info(
+                "brain_dialog_silent_pass", reason=silent_reason, **log_extra
+            )
+            await deps.state.set_state(BrainDialogSG.in_dialog)
+            return
+        # Marker + body violates «one reply, one type» — drop the line, deliver.
+        logger.warning("brain_dialog_silent_line_ignored", **log_extra)
+        final_text = body_after_silent
 
     # Persist the turn's search_identity photo ids BEFORE the marker check —
     # the confrontation reply carries its [[PHOTO:]] in the SAME turn (C13).
