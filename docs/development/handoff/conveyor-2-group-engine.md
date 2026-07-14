@@ -87,14 +87,13 @@ Read the parent's §4.18 in full, then design the engine for BOTH surfaces (doct
    `]]` on separate lines has its raw marker posted verbatim into the topic — the one branch that
    neither strips nor logs. Found by a hypothesis property (the test documents it honestly and
    filters it out). Engine-wide (all three surfaces share the parser) → it is ф5а's call.
-2. **A doctor who sends a PHOTO mid-dialog gets total silence.** The `ContentRule` for
-   `BrainDialogSG.in_dialog` allows `photo`/`document` through (the lab needs them), and the
-   doctor's catch-all handler logs at INFO and replies nothing (`handlers.py::
-   on_doctor_dialog_media`, "no media route until ф7"). `error-handling.md` §3 / `logging.md` §5
-   are explicit that dead silence toward the user is a rejected change. It cannot be fixed
-   per-surface today because the rule is registered engine-wide per STATE — which makes it a
-   group-engine problem. **Owner decision needed** on the wording (a new user-facing string), so
-   it is written down, not invented.
+2. **A doctor who sends a PHOTO mid-dialog gets total silence — RESOLVED by owner decision
+   (2026-07-14): NO interim stub, closes at ф7 by design.** The conveyor deploys big-bang and is
+   NOT on prod until every phase is done, so no live doctor ever sees this silence; ф7
+   (conveyor-2-messaging) gives media a real route and the gap disappears in substance. Do NOT
+   propose a temporary reply here or in any later phase — the «no silent bot failure» rule is
+   checked against the conveyor at DEPLOY time, not per intermediate phase. (Standing rule saved
+   to memory: no interim stubs anywhere in conveyor-2 for gaps a later mapped phase closes.)
 3. **A doctor holding duties in BOTH groups mis-routes.** `DoctorRegistry.duty_row_for_doctor` /
    `config_for_doctor` return the doctor's FIRST duty row, and `DoctorCase` stores only
    `doctor_id` — never the group the case was routed under. A doctor seeded for
@@ -142,9 +141,6 @@ Design — invoke `dev-design` → `docs/development/plans/<date>-conveyor-2-gro
 - Deployment (owner big-bang). Do not merge to `main`.
 
 ## ⚠️ Owner — proposals
-- **The doctor's media silence (carried finding 2) needs your call** — a doctor who attaches a
-  scan mid-interrogation currently gets NO reply at all, which the rules call a rejected change.
-  Fixing it means new user-facing copy, so I did not invent it.
 - **doc-debt (ф4, still open)**: plan-only citation codes (`T8`/`C1`/`Grill-N`) in ф4 code comments
   became unresolvable when the ф4 plan was deleted; a follow-up could inline the reasons.
 - **`main.py::lifespan` carries 3 latent complexity violations** (C901+PLR0912+PLR0915) that no
