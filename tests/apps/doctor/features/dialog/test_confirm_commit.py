@@ -180,10 +180,11 @@ async def test_confirm_commits_the_surface_and_closes_the_dialog() -> None:
     kwargs = mocks["board"].commit_verdict_surface.await_args.kwargs
     assert kwargs["case_id"] == _CASE_ID
     assert kwargs["thread_id"] == _THREAD
-    assert kwargs["verdict_text"] == "Вердикт: сначала лечение."
-    assert kwargs["kind"] == "cure_first"
-    assert kwargs["has_treatment"] is True
-    assert kwargs["has_analyses"] is True
+    verdict = kwargs["verdict"]
+    assert verdict.text == "Вердикт: сначала лечение."
+    assert verdict.kind == "cure_first"
+    assert verdict.has_treatment is True
+    assert verdict.has_analyses is True
     assert kwargs["draft_ids"] == [601, 602]
     assert kwargs["actor_id"] == _DOCTOR_TG
     assert await state.get_state() is None  # the dialog is over

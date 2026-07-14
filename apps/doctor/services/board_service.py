@@ -68,6 +68,18 @@ _ALBUM_MAX = 10  # sendMediaGroup hard limit
 
 
 @dataclass(frozen=True, slots=True)
+class RecordedVerdict:
+    """What `record_response` just committed — the surface paints from THIS, never
+    from the brain's words: the normalized text the doctor confirmed, the recorded
+    kind, and which plan components came with it (they drive the tail + glyphs)."""
+
+    text: str
+    kind: str
+    has_treatment: bool
+    has_analyses: bool
+
+
+@dataclass(frozen=True, slots=True)
 class PostedFile:
     """One file actually posted into the topic — the record_round input."""
 
@@ -329,15 +341,12 @@ class DoctorBoardService:
             message_id=posted.message_id,
         )
 
-    async def commit_verdict_surface(  # noqa: PLR0913
+    async def commit_verdict_surface(
         self,
         *,
         case_id: int,
         thread_id: int,
-        verdict_text: str,
-        kind: str,
-        has_treatment: bool,
-        has_analyses: bool,
+        verdict: RecordedVerdict,
         draft_ids: list[int],
         actor_id: int,
         bot: Bot,
@@ -355,6 +364,10 @@ class DoctorBoardService:
         refused). Steps 5–6 propagate — losing them would blind the heal path.
         """
         force_ru()
+        kind = verdict.kind
+        verdict_text = verdict.text
+        has_treatment = verdict.has_treatment
+        has_analyses = verdict.has_analyses
         case = await self._case_repo.get(case_id)
         if case is None:
             msg = f"doctor_case {case_id} not found"

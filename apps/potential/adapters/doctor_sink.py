@@ -48,6 +48,8 @@ class EventCandidateDoctorSink:
         clinician_kind: ClinicianKind,
         created_by: int,
     ) -> None:
+        """Append the girl's `doctor_verdict` event (append-only; a later verdict
+        on the same round is a legal supersede, and both rows stay in history)."""
         payload: dict[str, Any] = {
             "send_id": None,  # not send-scoped; case/round are the keys
             "case_id": case_id,

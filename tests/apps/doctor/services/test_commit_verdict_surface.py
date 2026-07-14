@@ -29,7 +29,7 @@ from apps.doctor.models.snapshot import (
     DoctorCaseSnapshot,
 )
 from apps.doctor.repositories.case_repo import CommittedVerdict
-from apps.doctor.services.board_service import DoctorBoardService
+from apps.doctor.services.board_service import DoctorBoardService, RecordedVerdict
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
 
@@ -122,10 +122,12 @@ async def _commit(
     await service.commit_verdict_surface(
         case_id=_CASE_ID,
         thread_id=_THREAD,
-        verdict_text="Вердикт: сначала лечение.",
-        kind="cure_first",
-        has_treatment=True,
-        has_analyses=True,
+        verdict=RecordedVerdict(
+            text="Вердикт: сначала лечение.",
+            kind="cure_first",
+            has_treatment=True,
+            has_analyses=True,
+        ),
         draft_ids=[601, 602],
         actor_id=500,
         bot=bot or AsyncMock(),

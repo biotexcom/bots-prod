@@ -40,7 +40,7 @@ from apps.doctor.models.case import DoctorCase
 from apps.doctor.providers.operator import DoctorOperatorProcessManager
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
-from apps.doctor.services.board_service import DoctorBoardService
+from apps.doctor.services.board_service import DoctorBoardService, RecordedVerdict
 from apps.doctor.services.speakers import resolve_speaker, speaker_prefix
 from apps.doctor.services.verdict_context import build_verdict_state
 from libs.doctor_link import CaseHistoryReader
@@ -72,6 +72,7 @@ _PROGRAM_RU: dict[str, str] = {
 
 
 def create_doctor_dialog_router() -> Router:
+    """Build the doctor topic-dialog router (name='doctor_dialog')."""
     router = Router(name="doctor_dialog")
 
     @router.message(F.text, StateFilter(None, BrainDialogSG.in_dialog))
@@ -287,10 +288,12 @@ def create_doctor_dialog_router() -> Router:
             await board.commit_verdict_surface(
                 case_id=case.id,
                 thread_id=thread_id,
-                verdict_text=str(fresh.get("confirm_body") or ""),
-                kind=signals.verdict_kind or "",
-                has_treatment=signals.verdict_has_treatment,
-                has_analyses=signals.verdict_has_analyses,
+                verdict=RecordedVerdict(
+                    text=str(fresh.get("confirm_body") or ""),
+                    kind=signals.verdict_kind or "",
+                    has_treatment=signals.verdict_has_treatment,
+                    has_analyses=signals.verdict_has_analyses,
+                ),
                 draft_ids=[int(i) for i in fresh.get("dialog_msg_ids", [])],
                 actor_id=cb.from_user.id,
                 bot=cb.bot,

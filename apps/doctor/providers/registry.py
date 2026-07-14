@@ -19,7 +19,11 @@ class DoctorRegistryProvider(Provider):
         # Boot snapshot — seed the tables + restart to refresh (§4.10).
         yield await DoctorRegistryRepository(pool).load()
 
-    @provide(scope=Scope.REQUEST)
+    @provide(scope=Scope.APP)
     def registry_repo(self, pool: asyncpg.Pool) -> DoctorRegistryRepository:
-        # The guard's live nurse lookup runs per callback (T12).
+        # The guard's live nurse lookup runs per callback (T12); ф5 also resolves
+        # this repo from the APP PARENT container inside `record_response` (an MCP
+        # tool never sees a request container — the MCP1 lesson), so the reader is
+        # APP-scoped. It is stateless and pool-only, so the wider scope is free —
+        # and a request container still resolves it from its parent.
         return DoctorRegistryRepository(pool)

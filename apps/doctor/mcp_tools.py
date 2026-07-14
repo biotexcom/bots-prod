@@ -195,9 +195,8 @@ async def _rights(
     )
 
 
-async def _run_record_response(  # noqa: C901, PLR0911, PLR0912
-    args: dict[str, Any], ctx: ToolContext
-) -> ToolResult:
+def _check_seam(ctx: ToolContext) -> ToolResult | None:
+    """The two CODE preconditions: the ✅ turn, and a case in the context."""
     if not ctx.confirmed:
         return _refuse(
             "not confirmed",
@@ -213,14 +212,74 @@ async def _run_record_response(  # noqa: C901, PLR0911, PLR0912
             "error: no doctor case in the dialog context — this tool works only "
             "inside a girl's topic (developers notified)"
         )
+    return None
+
+
+def _check_substance(
+    args: dict[str, Any], ctx: ToolContext, by_no: dict[int, str]
+) -> ToolResult | None:
+    """Invariants 1, 2, 6, 7's inputs: a structural kind, a real motivation, real
+    evidence numbers, a known reason code. Each refusal NAMES what is missing."""
+    if str(args.get("kind", "")) not in _KINDS:
+        return _refuse(
+            "bad kind", f"error: kind must be one of {', '.join(_KINDS)}", ctx
+        )
+    if not str(args.get("motivation", "")).strip():
+        return _refuse(
+            "empty motivation",
+            "refused: a verdict needs the doctor's motivation — ask him what the "
+            "decision rests on, in his own words",
+            ctx,
+        )
+    evidence_nos = _evidence_nos(args)
+    if not evidence_nos:
+        return _refuse(
+            "empty evidence",
+            "refused: a verdict needs evidence — point at the file NUMBERS from "
+            "your STATE list the decision rests on and let him confirm them",
+            ctx,
+        )
+    if str(args.get("reason_code", "")) not in VERDICT_REASON_CODES:
+        return _refuse(
+            "bad reason_code",
+            "error: reason_code must be one of: "
+            f"{', '.join(sorted(VERDICT_REASON_CODES))}",
+            ctx,
+        )
+    unknown = [n for n in evidence_nos if n not in by_no]
+    if unknown:
+        # G4 / F-Z8a: the model carries NUMBERS; naming the range keeps the
+        # ladder moving instead of inviting an invented id.
+        valid = f"1..{max(by_no)}" if by_no else "none"
+        return _refuse(
+            "unknown file_no",
+            f"error: file number(s) {unknown} do not exist — valid range: {valid}",
+            ctx,
+        )
+    return None
+
+
+def _evidence_nos(args: dict[str, Any]) -> list[int]:
+    return [
+        int(n)
+        for n in args.get("evidence_file_nos", [])
+        if isinstance(n, int) and not isinstance(n, bool)
+    ]
+
+
+async def _run_record_response(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
+    if (refusal := _check_seam(ctx)) is not None:
+        return refusal
+    assert ctx.case_id is not None  # narrowed by _check_seam
+    case_id = ctx.case_id
 
     case_repo = await ctx.container.get(DoctorCaseRepository)
-    case = await case_repo.get(ctx.case_id)
+    case = await case_repo.get(case_id)
     if case is None:
-        logger.error("doctor_tool_record_response_case_gone", case_id=ctx.case_id)
+        logger.error("doctor_tool_record_response_case_gone", case_id=case_id)
         return _error("error: the doctor case no longer exists (developers notified)")
-    snapshot = await case_repo.read_snapshot(ctx.case_id)
-    if not snapshot.rounds:
+    snapshot = await case_repo.read_snapshot(case_id)
+    if not snapshot.rounds or snapshot.header is None:
         return _refuse(
             "no round",
             "refused: no delivered round yet — nothing was sent to the doctor, "
@@ -228,14 +287,9 @@ async def _run_record_response(  # noqa: C901, PLR0911, PLR0912
             ctx,
         )
 
-    kind_raw = str(args.get("kind", ""))
-    if kind_raw not in _KINDS:
-        return _refuse(
-            "bad kind",
-            f"error: kind must be one of {', '.join(_KINDS)}",
-            ctx,
-        )
-    kind = DoctorVerdictKind(kind_raw)
+    by_no = _file_ids_by_no(snapshot)
+    if (refusal := _check_substance(args, ctx, by_no)) is not None:
+        return refusal
 
     registry = await ctx.container.get(DoctorRegistry)
     actor = await _rights(ctx, registry, case.doctor_id)
@@ -246,68 +300,32 @@ async def _run_record_response(  # noqa: C901, PLR0911, PLR0912
             "record a verdict; a nurse only for a repeat girl",
             ctx,
         )
-
-    motivation = str(args.get("motivation", "")).strip()
-    evidence_nos = [int(n) for n in args.get("evidence_file_nos", []) if _is_int(n)]
-    if not motivation:
-        return _refuse(
-            "empty motivation",
-            "refused: a verdict needs the doctor's motivation — ask him what the "
-            "decision rests on, in his own words",
-            ctx,
-        )
-    if not evidence_nos:
-        return _refuse(
-            "empty evidence",
-            "refused: a verdict needs evidence — point at the file NUMBERS from "
-            "your STATE list the decision rests on and let him confirm them",
-            ctx,
-        )
-
-    reason_code = str(args.get("reason_code", ""))
-    if reason_code not in VERDICT_REASON_CODES:
-        return _refuse(
-            "bad reason_code",
-            "error: reason_code must be one of: "
-            f"{', '.join(sorted(VERDICT_REASON_CODES))}",
-            ctx,
-        )
-
-    by_no = _file_ids_by_no(snapshot)
-    unknown = [n for n in evidence_nos if n not in by_no]
-    if unknown:
-        valid = f"1..{max(by_no)}" if by_no else "none"
-        return _refuse(
-            "unknown file_no",
-            f"error: file number(s) {unknown} do not exist — valid range: {valid}",
-            ctx,
-        )
-
-    plan = _parse_plan(args.get("plan"))
-    if kind is DoctorVerdictKind.CURE_FIRST and not any(s.closing for s in plan):
-        return _refuse(
-            "no closing step",
-            "refused: cure-first needs a closing step — a named re-take or an "
-            "external doctor's clearance. Ask what will confirm recovery.",
-            ctx,
-        )
-    plan = _latinize_plan(plan, case_id=ctx.case_id)
-
     duty = registry.routing_duty_for_doctor(case.doctor_id)
     if duty is None:
         logger.error(
             "doctor_tool_record_response_no_duty",
-            case_id=ctx.case_id,
+            case_id=case_id,
             doctor_id=case.doctor_id,
         )
         return _error(
             "error: registry mis-seed — the case's doctor holds no verdict duty "
             "(developers notified)"
         )
-    if snapshot.header is None:
-        logger.error("doctor_tool_record_response_no_header", case_id=ctx.case_id)
-        return _error("error: the case has no header (developers notified)")
 
+    kind = DoctorVerdictKind(str(args["kind"]))
+    plan = _parse_plan(args.get("plan"))
+    if kind is DoctorVerdictKind.CURE_FIRST and not any(s.closing for s in plan):
+        # Invariant 4: without a closing step nothing can ever bring her back —
+        # the loop physically breaks (parent §4.16-B4).
+        return _refuse(
+            "no closing step",
+            "refused: cure-first needs a closing step — a named re-take or an "
+            "external doctor's clearance. Ask what will confirm recovery.",
+            ctx,
+        )
+    plan = _latinize_plan(plan, case_id=case_id)
+
+    evidence_nos = _evidence_nos(args)
     round_no = snapshot.rounds[-1].no
     sink = await ctx.container.get(CandidateDoctorSink)
     await sink.doctor_verdict(
@@ -318,8 +336,8 @@ async def _run_record_response(  # noqa: C901, PLR0911, PLR0912
         program=snapshot.header.program,  # type: ignore[arg-type]
         duty=duty.value,  # type: ignore[arg-type]
         kind=kind,
-        motivation=motivation,
-        reason_code=reason_code,
+        motivation=str(args["motivation"]).strip(),
+        reason_code=str(args["reason_code"]),
         evidence_file_ids=[by_no[n] for n in evidence_nos],
         evidence_file_nos=evidence_nos,
         plan=plan,
@@ -345,11 +363,8 @@ async def _run_record_response(  # noqa: C901, PLR0911, PLR0912
     return _text(f"recorded: {kind.value}")
 
 
-def _is_int(raw: object) -> bool:
-    return isinstance(raw, int) and not isinstance(raw, bool)
-
-
 def register() -> None:
+    """Register `record_response` on import (idempotent — the registry is global)."""
     if not any(t.name == "record_response" for t in all_tools()):
         register_tool(
             AssistantTool(

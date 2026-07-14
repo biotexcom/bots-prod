@@ -32,6 +32,7 @@ class AdvisorCaseHistoryReader:
         self._fetcher = fetcher
 
     async def case_brain_facts(self, contact_id: int) -> CaseBrainFacts:
+        """The girl's DOCTOR-scope history + her donor age-gate line, as text."""
         ctx = await self._builder.build_advisor_context(
             contact_id=contact_id, telegram_id=0, scope=HistoryScope.DOCTOR
         )
