@@ -127,6 +127,10 @@ def _card(*, kind: TrackBStageKind, age: int | None = 24) -> MagicMock:
     card.contact.program_type = None
     card.events = []  # no donor-rejection in history by default
     card.phones = []  # MagicMock is not iterable — search_identity threads this
+    # ф4: no doctor verdict pending by default (a bare MagicMock flag is truthy —
+    # it would falsely trip the close seatbelt). Tests that need it set it True.
+    card.doctor_1st.awaiting_conclusion = False
+    card.doctor_2nd.awaiting_conclusion = False
     return card
 
 
@@ -1070,6 +1074,22 @@ async def test_close_refuses_when_nothing_to_close(
         {"full_ru": "x", "full_uz": "y"}, _ctx(container)
     )
     assert "refused" in out["content"][0]["text"]
+
+
+async def test_close_refuses_while_doctor_verdict_pending(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # ф4 seatbelt: a girl awaiting a doctor's conclusion cannot be closed — the
+    # refusal fires BEFORE any write (no ACTION_CANCELLED event).
+    card = _card(kind=TrackBStageKind.ACTIVE)
+    card.doctor_1st.awaiting_conclusion = True
+    mocks.fetcher.fetch_card.return_value = card
+    out = await tools["close_send"].run(
+        {"full_ru": "x", "full_uz": "y"}, _ctx(container)
+    )
+    text = out["content"][0]["text"]
+    assert "Ждём заключение 1-го врача" in text
+    mocks.events.append.assert_not_called()  # nothing written
 
 
 # ---- 1d Task 12: deliver_to_topic + mark_messages_seen ------------------------

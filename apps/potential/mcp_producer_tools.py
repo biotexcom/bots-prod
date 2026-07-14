@@ -36,6 +36,9 @@ from apps.potential.services.program_age_block import compute_program_age_block
 from apps.potential.services.protocols import CardFetcher, ProgramTypeSetter
 from apps.potential.services.track_state.effective_program import is_donor_rejected
 from apps.potential.services.track_state.fold import compute_unseen_lab_msgs
+from apps.potential.services.track_state.pending_verdict import (
+    pending_doctor_verdict,
+)
 from libs.core.timezone import TASHKENT, business_today
 from libs.files.repo import FilesRepository
 from libs.lab_link import LabDispatcher, LabLinkProgram, LabNotLoadedError
@@ -872,6 +875,16 @@ async def _run_close_send(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         card = await fetcher.fetch_card(
             contact_id=contact_id, telegram_id=ctx.telegram_id
         )
+        # ф4 close seatbelt (§4.12): a girl awaiting a doctor's conclusion cannot
+        # be closed until his verdict lands — refuse before ANY write.
+        if (blocking := pending_doctor_verdict(card)) is not None:
+            return _refuse(
+                ctx,
+                "close_send",
+                contact_id,
+                "doctor verdict pending",
+                reply=ProducerMsg.close_pending_verdict(blocking),
+            )
         state = card.analyses
         is_active = state.kind is TrackBStageKind.ACTIVE
         is_after_red = (

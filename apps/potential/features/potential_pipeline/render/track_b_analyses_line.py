@@ -52,7 +52,12 @@ def _active_line(state: AnalysesState, today: date) -> TrackLine:
 
 def _closed_success_accordion(state: AnalysesState) -> tuple[str, str]:
     if state.deviations:
-        block = "\n".join(ReceiveTemplates.deviation_line(d) for d in state.deviations)
+        bullets = "\n".join(
+            ReceiveTemplates.deviation_line(d) for d in state.deviations
+        )
+        # ф4 (C11): bold «Отклонения:» header — md_to_telegram_html renders the
+        # **bold** subset at the embedding boundary (never raw <b> in full_*).
+        block = f"**Отклонения:**\n{bullets}"
         return block, block
     if state.send_id is not None:
         # A lab-collected close with a clean panel (owner re-check ②: the

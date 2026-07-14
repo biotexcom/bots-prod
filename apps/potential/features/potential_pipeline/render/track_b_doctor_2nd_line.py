@@ -13,6 +13,9 @@ from apps.potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
     format_day_month_short,
 )
+from apps.potential.features.potential_pipeline.templates.analysis_templates import (
+    ReceiveTemplates,
+)
 from apps.potential.models.doctor_2nd_state import Doctor2ndState
 from apps.potential.models.enums import TrackBStageKind
 
@@ -20,6 +23,26 @@ from apps.potential.models.enums import TrackBStageKind
 def build_doctor_2nd_lines(state: Doctor2ndState, today: date) -> list[TrackLine]:
     if state.kind == TrackBStageKind.EMPTY:
         return []
+
+    if (
+        state.kind == TrackBStageKind.ACTIVE
+        and state.awaiting_conclusion
+        and state.sent_on is not None
+    ):
+        # ф4: the conveyor blue «ждём заключение» wait (SENT_TO_DOCTOR fold).
+        fmt = format_day_month_short(state.sent_on, today=today)
+        if state.sent_on >= today:
+            tail = ReceiveTemplates.waiting_conclusion()
+        else:
+            tail = ReceiveTemplates.waiting_conclusion_days(
+                (today - state.sent_on).days
+            )
+        return [
+            TrackLine(
+                sort_date=state.sent_on,
+                text=f"🔵 {ActionIcon.DOCTOR_2ND.value} {fmt} {tail}",
+            )
+        ]
 
     if state.kind == TrackBStageKind.ACTIVE and state.scheduled_date is not None:
         circle = status_circle(state.scheduled_date, today)

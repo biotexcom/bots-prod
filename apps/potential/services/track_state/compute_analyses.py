@@ -67,7 +67,14 @@ def _parse_deviations(raw: object) -> tuple[Deviation, ...]:
                 )
             )
         except (KeyError, TypeError, ValueError, AttributeError):
-            logger.warning("deviation_payload_malformed", entry=str(entry))
+            # ф4 carry-forward 1: a malformed FINDING entry is loud (ERROR → error
+            # topic) — a УЗИ finding the doctor must see cannot silently vanish; a
+            # malformed numeric row stays a WARNING (the render still won't crash).
+            claimed_finding = isinstance(entry, dict) and entry.get("kind") == "finding"
+            if claimed_finding:
+                logger.error("deviation_payload_malformed", entry=str(entry))
+            else:
+                logger.warning("deviation_payload_malformed", entry=str(entry))
     return tuple(parsed)
 
 

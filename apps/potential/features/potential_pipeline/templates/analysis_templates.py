@@ -598,6 +598,19 @@ class ReceiveTemplates:
         )
 
     @staticmethod
+    def waiting_conclusion() -> str:
+        """The conveyor blue 🥼 tail on dispatch day (no day counter yet)."""
+        return _t(ru="ждём заключение", uz="xulosani kutyapmiz")
+
+    @staticmethod
+    def waiting_conclusion_days(days: int) -> str:
+        """The conveyor blue 🥼 tail with the days-waiting counter."""
+        return _t(
+            ru=f"ждём заключение {days} дн.",
+            uz=f"xulosani kutyapmiz {days} kun",
+        )
+
+    @staticmethod
     def lab_no_show_fact() -> str:
         # The lab knows no reason — the bare fact only (LOCKED «auto-close»).
         return _t(

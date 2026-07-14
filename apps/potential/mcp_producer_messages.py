@@ -14,6 +14,10 @@ call blocked by a business gate; everything else = a success result line.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from apps.potential.services.track_state.pending_verdict import PendingDoctor
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,6 +134,18 @@ class ProducerMsg:
         "refused: no active analyses stage and no 🔴 no-show — nothing to close"
     )
     CLOSED_NO_SHOW = "closed: reasoned no-show recorded"
+
+    @staticmethod
+    def close_pending_verdict(which: PendingDoctor) -> str:
+        """The bilingual close-refusal shown while a doctor verdict is pending."""
+        # ф4 close seatbelt — a manager-facing bilingual `reply=` (RU/UZ), not an
+        # English brain signal: the girl cannot be closed until her doctor rules.
+        doc_ru = "1-го врача" if which == "doctor_1st" else "2-го врача"
+        doc_uz = "1-shifokor" if which == "doctor_1st" else "2-shifokor"
+        return (
+            f"⛔ Ждём заключение {doc_ru} — закрыть можно после его вердикта. / "
+            f"{doc_uz} xulosasini kutyapmiz — yopish undan keyin mumkin."
+        )
 
     # -- deliver_to_topic -----------------------------------------------------
     TEXT_UZ_REQUIRED = "error: text_uz is required — the message in Uzbek"
