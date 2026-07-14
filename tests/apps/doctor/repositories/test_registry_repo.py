@@ -12,22 +12,24 @@ pytestmark = [pytest.mark.asyncio(loop_scope="session")]
 
 
 async def _seed_group(pool: asyncpg.Pool, *, tg_group_id: int, label: str) -> int:
-    return await pool.fetchval(
+    group_id: int = await pool.fetchval(
         "INSERT INTO call_bot.doctor_groups (tg_group_id, label) "
         "VALUES ($1, $2) RETURNING id",
         tg_group_id,
         label,
     )
+    return group_id
 
 
 async def _seed_partner(pool: asyncpg.Pool, *, telegram_id: int, name: str) -> int:
-    return await pool.fetchval(
+    partner_id: int = await pool.fetchval(
         "INSERT INTO call_bot.doctor_partners "
         "(full_name, medical_role, telegram_id) VALUES ($1, 'gynecologist', $2) "
         "RETURNING id",
         name,
         telegram_id,
     )
+    return partner_id
 
 
 async def _seed_duty(
@@ -39,7 +41,7 @@ async def _seed_duty(
     is_primary: bool = True,
     is_active: bool = True,
 ) -> int:
-    return await pool.fetchval(
+    duty_id: int = await pool.fetchval(
         "INSERT INTO call_bot.doctor_duties "
         "(doctor_id, duty, group_id, is_primary, is_active) "
         "VALUES ($1, $2, $3, $4, $5) RETURNING id",
@@ -49,6 +51,7 @@ async def _seed_duty(
         is_primary,
         is_active,
     )
+    return duty_id
 
 
 async def test_load_maps_rows_and_primary_for(

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import date
+from typing import Any
 
 import structlog
 
@@ -21,6 +22,46 @@ from apps.potential.services.track_state.doctor_dispatch_fold import send_id_int
 from libs.core.timezone import TASHKENT
 
 logger = structlog.get_logger(__name__)
+
+
+def _apply_analysis_result(
+    ev: CandidateEvent, p: dict[str, Any], state: Doctor1stState
+) -> Doctor1stState:
+    """The ANALYSIS_RESULT verdict fold (chain already accepted + reset)."""
+    verdict = p.get("verdict")
+    closed_at = ev.created_at.date()
+    if verdict == "rejected":
+        logger.debug("doctor_1st_rejected", event_id=ev.id, contact_id=ev.contact_id)
+        return Doctor1stState(
+            kind=TrackBStageKind.CLOSED_NEGATIVE,
+            scheduled_date=state.scheduled_date,
+            closed_at=closed_at,
+            verdict="rejected",
+            full_ru=str(p.get("full_ru", "")),
+            full_uz=str(p.get("full_uz", "")),
+            closed_event_id=ev.id,
+        )
+    if verdict in ("ok", "treatment_needed"):
+        logger.debug(
+            "doctor_1st_verdict",
+            event_id=ev.id,
+            verdict=verdict,
+            contact_id=ev.contact_id,
+        )
+        return Doctor1stState(
+            kind=TrackBStageKind.CLOSED_SUCCESS,
+            scheduled_date=state.scheduled_date,
+            closed_at=closed_at,
+            verdict=verdict,
+            closed_event_id=ev.id,
+        )
+    logger.warning(
+        "doctor_1st_unknown_verdict_ignored",
+        event_id=ev.id,
+        contact_id=ev.contact_id,
+        verdict=verdict,
+    )
+    return state
 
 
 def compute_doctor_1st(
@@ -70,48 +111,9 @@ def compute_doctor_1st(
             )
 
         elif et == EventType.ANALYSIS_RESULT:
-            prev = p.get("previous_event_id")
-            if not chain.accepts(prev):
-                continue
-            verdict = p.get("verdict")
-            closed_at = ev.created_at.date()
-            chain.reset()
-            if verdict == "rejected":
-                state = Doctor1stState(
-                    kind=TrackBStageKind.CLOSED_NEGATIVE,
-                    scheduled_date=state.scheduled_date,
-                    closed_at=closed_at,
-                    verdict="rejected",
-                    full_ru=str(p.get("full_ru", "")),
-                    full_uz=str(p.get("full_uz", "")),
-                    closed_event_id=ev.id,
-                )
-                logger.debug(
-                    "doctor_1st_rejected",
-                    event_id=ev.id,
-                    contact_id=ev.contact_id,
-                )
-            elif verdict in ("ok", "treatment_needed"):
-                state = Doctor1stState(
-                    kind=TrackBStageKind.CLOSED_SUCCESS,
-                    scheduled_date=state.scheduled_date,
-                    closed_at=closed_at,
-                    verdict=verdict,
-                    closed_event_id=ev.id,
-                )
-                logger.debug(
-                    "doctor_1st_verdict",
-                    event_id=ev.id,
-                    verdict=verdict,
-                    contact_id=ev.contact_id,
-                )
-            else:
-                logger.warning(
-                    "doctor_1st_unknown_verdict_ignored",
-                    event_id=ev.id,
-                    contact_id=ev.contact_id,
-                    verdict=verdict,
-                )
+            if chain.accepts(p.get("previous_event_id")):
+                chain.reset()
+                state = _apply_analysis_result(ev, p, state)
 
         elif et == EventType.SENT_TO_DOCTOR:
             # ф4: the conveyor dispatch to doctor 1 (сурмама + сурмама+донор).

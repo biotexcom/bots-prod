@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from datetime import timedelta
 
 import asyncpg
@@ -17,18 +18,20 @@ pytestmark = [pytest.mark.asyncio(loop_scope="session")]
 
 
 async def _seed_contact(pool: asyncpg.Pool, name: str = "Girl") -> int:
-    return await pool.fetchval(
+    contact_id: int = await pool.fetchval(
         "INSERT INTO call_bot.contacts (name) VALUES ($1) RETURNING id", name
     )
+    return contact_id
 
 
 async def _seed_doctor(pool: asyncpg.Pool, telegram_id: int = 700) -> int:
-    return await pool.fetchval(
+    doctor_id: int = await pool.fetchval(
         "INSERT INTO call_bot.doctor_partners "
         "(full_name, medical_role, telegram_id) VALUES ('Dr', 'gynecologist', $1) "
         "RETURNING id",
         telegram_id,
     )
+    return doctor_id
 
 
 async def test_get_or_create_is_idempotent(
@@ -72,7 +75,9 @@ async def test_apply_to_snapshot_serializes_concurrent_writers(
     repo = DoctorCaseRepository(db_pool)
     case = await repo.get_or_create(contact_id=contact_id, doctor_id=doctor_id)
 
-    def append(send_id: int):
+    def append(
+        send_id: int,
+    ) -> Callable[[DoctorCaseSnapshot], DoctorCaseSnapshot]:
         def _mutate(snap: DoctorCaseSnapshot) -> DoctorCaseSnapshot:
             rounds = [
                 *snap.rounds,

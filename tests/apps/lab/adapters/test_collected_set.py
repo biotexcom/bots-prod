@@ -12,7 +12,12 @@ import pytest
 
 from apps.lab.adapters.collected_set import SnapshotCollectedSetReader
 from apps.lab.models.enums import LabProgram
-from apps.lab.models.snapshot import Parameter, Slot, build_initial_snapshot
+from apps.lab.models.snapshot import (
+    LabSnapshot,
+    Parameter,
+    Slot,
+    build_initial_snapshot,
+)
 from apps.lab.repositories.lab_repo import LabRepository
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
@@ -38,7 +43,7 @@ async def _seed_file(
     )
 
 
-def _snapshot_with(*slots: Slot):
+def _snapshot_with(*slots: Slot) -> LabSnapshot:
     base = build_initial_snapshot(LabProgram.SURROGATE, passport_name="IVANOVA")
     by_item = {s.panel_item: s for s in slots}
     merged = [by_item.get(s.panel_item, s) for s in base.slots]

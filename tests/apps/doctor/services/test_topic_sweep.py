@@ -38,8 +38,8 @@ async def test_overdue_maps_idle_case_to_topic(
     await repo.set_topic_thread(case.id, 321, created_by=1)
     # age the case past the 12 h idle TTL
     await db_pool.execute(
-        "UPDATE call_bot.doctor_cases SET last_activity_at = now() - interval '13 hours'"
-        " WHERE id=$1",
+        "UPDATE call_bot.doctor_cases"
+        " SET last_activity_at = now() - interval '13 hours' WHERE id=$1",
         case.id,
     )
     registry = DoctorRegistry(

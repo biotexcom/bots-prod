@@ -477,7 +477,7 @@ class DoctorBoardService:
     async def toggle_list(
         self, case_id: int, *, show: bool, cs: CollectedSet | None
     ) -> tuple[str, InlineKeyboardMarkup]:
-        """Recompute the board card caption + keyboard with the checklist shown/hidden."""
+        """Recompute the board caption + keyboard with the checklist toggled."""
         force_ru()
         case = await self._case_repo.get(case_id)
         if case is None:

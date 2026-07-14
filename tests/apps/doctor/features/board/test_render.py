@@ -85,6 +85,7 @@ def test_card_keyboard_board_has_topic_button() -> None:
     # the topic button with no URL is a TOPIC callback
     topic = next(b for b in flat if b.text == DoctorBoardTemplates.topic_btn())
     assert topic.url is None
+    assert topic.callback_data is not None
     assert DoctorCardCb.unpack(topic.callback_data).act is DoctorCardAction.TOPIC
 
 

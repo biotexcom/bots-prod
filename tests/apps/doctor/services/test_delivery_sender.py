@@ -31,9 +31,14 @@ class _FakeBlob:
         self.downloaded.append(gs_uri)
         dest.write_bytes(b"video-bytes")
 
-    async def put_file(self, path: Path, *, key: str, mime: str) -> str: ...
-    async def list_keys(self, *, prefix: str): ...
-    async def delete_key(self, key: str, *, generation: int) -> bool: ...
+    async def put_file(self, path: Path, *, key: str, mime: str) -> str:
+        raise NotImplementedError
+
+    async def list_keys(self, *, prefix: str) -> list[tuple[str, int]]:
+        raise NotImplementedError
+
+    async def delete_key(self, key: str, *, generation: int) -> bool:
+        raise NotImplementedError
 
 
 def _board() -> AsyncMock:

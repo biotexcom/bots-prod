@@ -9,20 +9,25 @@ import pytest
 from structlog.testing import capture_logs
 
 from apps.potential.services.doctor_dispatch import DoctorDispatchService
-from libs.doctor_link import DispatchResult, DoctorNotConfiguredError
+from libs.doctor_link import (
+    DispatchResult,
+    DoctorLinkDuty,
+    DoctorNotConfiguredError,
+)
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
 
 
 async def _seed_contact(pool: asyncpg.Pool, program: str | None = "surrogate") -> int:
-    return await pool.fetchval(
+    contact_id: int = await pool.fetchval(
         "INSERT INTO call_bot.contacts (name, program_type) VALUES ('Girl', $1) "
         "RETURNING id",
         program,
     )
+    return contact_id
 
 
-def _dispatcher(duty: str = "surrogate_verdict") -> AsyncMock:
+def _dispatcher(duty: DoctorLinkDuty = "surrogate_verdict") -> AsyncMock:
     d = AsyncMock()
     d.dispatch_case.return_value = DispatchResult(
         case_id=1,
@@ -35,11 +40,12 @@ def _dispatcher(duty: str = "surrogate_verdict") -> AsyncMock:
 
 
 async def _sent_rows(pool: asyncpg.Pool, contact_id: int) -> list[asyncpg.Record]:
-    return await pool.fetch(
+    rows: list[asyncpg.Record] = await pool.fetch(
         "SELECT payload FROM call_bot.candidate_events "
         "WHERE contact_id=$1 AND event_type='sent_to_doctor'",
         contact_id,
     )
+    return rows
 
 
 async def test_dispatch_one_writes_sent_to_doctor(

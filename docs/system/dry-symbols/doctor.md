@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 4511ee5f · symbols 78 · documented 76 · undocumented 2 -->
+<!-- generated: f5476325 · symbols 78 · documented 76 · undocumented 2 -->
 
 ## board
 `board_caption(program, girl_name, dispatch_date) -> str` — Board-card caption `{emoji} {girl} · {дата}` — the free field HTML-escaped · `apps/doctor/features/board/render.py:82`
@@ -67,7 +67,7 @@
 `round_for_send(snap, send_id) -> CaseRound | None` — The round already recorded for `send_id`, or None (idempotent re-entry). · `apps/doctor/models/snapshot.py:73`
 `set_topic_thread(case_id, thread_id, created_by) -> None` — Bind the personal topic thread + append a TOPIC_CREATED event. · `apps/doctor/repositories/case_repo.py:114`
 `short_name(full) -> str` — `Rahmonova Oygul Anvarovna` → `Rahmonova O.A.`; a single token is as-is. · `apps/doctor/features/board/render.py:60`
-`toggle_list(case_id, show, cs) -> tuple[str, InlineKeyboardMarkup]` — Recompute the board card caption + keyboard with the checklist shown/hidden. · `apps/doctor/services/board_service.py:477`
+`toggle_list(case_id, show, cs) -> tuple[str, InlineKeyboardMarkup]` — Recompute the board caption + keyboard with the checklist toggled. · `apps/doctor/services/board_service.py:477`
 `touch_activity(case_id) -> None` — Bump last_activity_at (defers the idle sweep). · `apps/doctor/repositories/case_repo.py:148`
 `uzi_header() -> str` — The УЗИ delivery-caption header (bold applied by the composer). · `apps/doctor/features/board/templates.py:42`
 

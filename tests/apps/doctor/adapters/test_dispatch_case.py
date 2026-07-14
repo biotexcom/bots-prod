@@ -74,7 +74,9 @@ async def _seed(pool: asyncpg.Pool) -> tuple[int, int]:
     return contact_id, doctor_id
 
 
-def _dispatcher(pool: asyncpg.Pool, registry: DoctorRegistry):
+def _dispatcher(
+    pool: asyncpg.Pool, registry: DoctorRegistry
+) -> tuple[BoardDoctorDispatcher, AsyncMock]:
     reader = AsyncMock()
     reader.collected_set.return_value = _cs()
     board = AsyncMock()

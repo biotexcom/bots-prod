@@ -7,6 +7,8 @@ stored slot data.
 
 from __future__ import annotations
 
+from typing import Literal
+
 from apps.doctor.services.delivery import DeliveryMessage, compose_delivery
 from libs.lab_link import (
     CollectedFile,
@@ -16,7 +18,9 @@ from libs.lab_link import (
 )
 
 
-def _file(fid: str, kind: str = "document") -> CollectedFile:
+def _file(
+    fid: str, kind: Literal["photo", "document", "video"] = "document"
+) -> CollectedFile:
     return CollectedFile(file_id=fid, file_kind=kind, size_bytes=None, gs_uri=None)
 
 

@@ -15,6 +15,7 @@ import pytest
 from aiogram.exceptions import TelegramBadRequest
 
 from apps.doctor.config import DoctorGroupConfig, DoctorRegistry, DutyRow
+from apps.doctor.models.case import DoctorCase
 from apps.doctor.models.enums import DoctorDutyKind, DoctorGroupLabel
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.services.board_service import DoctorBoardService, PostedFile
@@ -100,7 +101,9 @@ def _posted(file_ids: list[str]) -> list[PostedFile]:
     ]
 
 
-async def _seed(pool: asyncpg.Pool):
+async def _seed(
+    pool: asyncpg.Pool,
+) -> tuple[DoctorCaseRepository, DoctorCase, int]:
     contact_id = await pool.fetchval(
         "INSERT INTO call_bot.contacts (name) VALUES ('Girl') RETURNING id"
     )
@@ -113,7 +116,9 @@ async def _seed(pool: asyncpg.Pool):
     return repo, case, doctor_id
 
 
-async def _service(pool: asyncpg.Pool, doctor_id: int, sender: AsyncMock):
+async def _service(
+    pool: asyncpg.Pool, doctor_id: int, sender: AsyncMock
+) -> DoctorBoardService:
     topics = AsyncMock()
     topics.ensure_personal_topic.return_value = 500
     return DoctorBoardService(
@@ -178,6 +183,7 @@ async def test_open_case_surface_is_idempotent_for_send_id(
     posts_after_first = sender.send_photo.call_count
 
     case2 = await repo.get(case.id)
+    assert case2 is not None
     again = await svc.open_case_surface(
         case=case2,
         cfg=_cfg(),
@@ -256,7 +262,7 @@ async def test_post_to_topic_eleven_items_chunk_into_group_plus_single(
 async def test_post_to_topic_thread_gone_self_heals_once(
     db_pool: asyncpg.Pool, cleanup_doctor: None
 ) -> None:
-    repo, case, doctor_id = await _seed(db_pool)
+    _repo, case, doctor_id = await _seed(db_pool)
     sender = _sender()
     svc = await _service(db_pool, doctor_id, sender)
     # Give the case a header + a bound (stale) thread so the rebuild path works.

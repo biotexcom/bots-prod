@@ -4,6 +4,13 @@ from dataclasses import dataclass
 from datetime import date
 from typing import TYPE_CHECKING, Final
 
+from apps.potential.features.potential_pipeline.render.weekday import (
+    format_day_month_short,
+)
+from apps.potential.features.potential_pipeline.templates.analysis_templates import (
+    ReceiveTemplates,
+)
+
 if TYPE_CHECKING:
     from apps.potential.models.card_data import PotentialCardData
 
@@ -14,6 +21,19 @@ class TrackLine:
     text: str
     full_ru: str = ""
     full_uz: str = ""
+
+
+def build_doctor_wait_line(sent_on: date, icon: str, today: date) -> TrackLine:
+    """The ф4 conveyor blue «ждём заключение» wait line (SENT_TO_DOCTOR fold).
+
+    Shared by both doctor renderers — only the doctor icon differs.
+    """
+    fmt = format_day_month_short(sent_on, today=today)
+    if sent_on >= today:
+        tail = ReceiveTemplates.waiting_conclusion()
+    else:
+        tail = ReceiveTemplates.waiting_conclusion_days((today - sent_on).days)
+    return TrackLine(sort_date=sent_on, text=f"🔵 {icon} {fmt} {tail}")
 
 
 _SUCCESS_REASONS: Final[frozenset[str]] = frozenset(

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import pytest
 from aiogram.types import Chat, Message
 
@@ -13,7 +15,9 @@ pytestmark = [pytest.mark.asyncio(loop_scope="session")]
 
 def _msg(chat_id: int) -> Message:
     return Message.model_construct(
-        message_id=1, date=None, chat=Chat(id=chat_id, type="supergroup")
+        message_id=1,
+        date=datetime(2026, 1, 1, tzinfo=UTC),
+        chat=Chat(id=chat_id, type="supergroup"),
     )
 
 
