@@ -18,11 +18,16 @@ from typing import TYPE_CHECKING, Literal
 from uuid import uuid4
 
 import structlog
-from aiogram.exceptions import TelegramBadRequest
+from aiogram import Bot
+from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError
 from aiogram.types import FSInputFile, InlineKeyboardMarkup, InputMediaDocument
 from structlog.contextvars import bound_contextvars
 
-from apps.doctor.features.board.card_ops import edit_card_keyboard, post_card_photo
+from apps.doctor.features.board.card_ops import (
+    edit_card_caption,
+    edit_card_keyboard,
+    post_card_photo,
+)
 from apps.doctor.features.board.render import (
     PROGRAM_TOPIC_ICON,
     board_caption,
@@ -32,7 +37,10 @@ from apps.doctor.features.board.render import (
     force_ru,
     jump_link,
     topic_title,
+    verdict_glyphs,
+    verdict_tail,
 )
+from libs.telegram.delete_messages import delete_messages_chunked
 from apps.doctor.models.enums import DoctorCaseEventType, RoundKind
 from apps.doctor.models.snapshot import (
     CaseHeader,
@@ -253,11 +261,240 @@ class DoctorBoardService:
         for rnd in snapshot.rounds:
             for ref in rnd.file_refs:
                 await self._resend_file(cfg, thread_id, ref)
+        await self._heal_verdict(
+            case_id=case_id,
+            cfg=cfg,
+            thread_id=thread_id,
+            header=header,
+            latest=latest,
+        )
         await self._case_repo.set_topic_thread(
             case_id, thread_id, created_by=operator_id
         )
         logger.info("doctor_topic_opened_completed", case_id=case_id, action="rebuild")
         return thread_id
+
+    async def _heal_verdict(
+        self,
+        *,
+        case_id: int,
+        cfg: DoctorGroupConfig,
+        thread_id: int,
+        header: CaseHeader,
+        latest: CaseRound | None,
+    ) -> None:
+        """G10's heal: a decided case whose verdict never reached the topic (a
+        crash between the event and the post, or a sweep that deleted it) gets
+        the verdict re-posted from the latest VERDICT_COMMITTED event — the
+        doctor-side mirror of the committed truth."""
+        if latest is None or latest.verdict_message_id is not None:
+            return
+        cv = await self._case_repo.latest_verdict_committed(case_id)
+        if cv is None or cv.round_no != latest.no:
+            return
+        posted = await self._sender.send_message(
+            cfg.tg_group_id,
+            message_thread_id=thread_id,
+            text=cv.text,
+            parse_mode=None,
+        )
+        try:
+            await self._sender.pin_chat_message(cfg.tg_group_id, posted.message_id)
+        except (TelegramBadRequest, TelegramForbiddenError) as exc:
+            logger.error(
+                "doctor_verdict_pin_failed", case_id=case_id, error=str(exc)
+            )
+        await self._repaint_decided(
+            case_id=case_id,
+            cfg=cfg,
+            thread_id=thread_id,
+            header=header,
+            rnd=latest,
+            tail=cv.tail,
+            glyphs=cv.glyphs,
+        )
+
+        def _record(snap: DoctorCaseSnapshot) -> DoctorCaseSnapshot:
+            rounds = list(snap.rounds)
+            rounds[-1] = rounds[-1].model_copy(
+                update={"verdict_message_id": posted.message_id}
+            )
+            return snap.model_copy(update={"rounds": rounds})
+
+        await self._case_repo.apply_to_snapshot(case_id, _record)
+        logger.info(
+            "doctor_verdict_reposted_on_rebuild",
+            case_id=case_id,
+            round_no=cv.round_no,
+            message_id=posted.message_id,
+        )
+
+    async def commit_verdict_surface(  # noqa: PLR0913
+        self,
+        *,
+        case_id: int,
+        thread_id: int,
+        verdict_text: str,
+        kind: str,
+        has_treatment: bool,
+        has_analyses: bool,
+        draft_ids: list[int],
+        actor_id: int,
+        bot: Bot,
+    ) -> None:
+        """Everything the doctor SEES after ✅ (§4.8) — the verdict event is
+        already committed, so nothing here may undo it.
+
+        Order is fixed: (1) post the normalized verdict into the topic, (2) pin
+        it, (3) delete the interrogation drafts, (4) repaint both captions' tails
+        and the topic title, (5) record the posted message on the snapshot,
+        (6) append the VERDICT_COMMITTED case event (the rebuild's truth).
+
+        Steps 2–4 are pure surface: a failure logs and the chain continues (a
+        doctor who pronounced must not see his verdict "fail" because a pin was
+        refused). Steps 5–6 propagate — losing them would blind the heal path.
+        """
+        force_ru()
+        case = await self._case_repo.get(case_id)
+        if case is None:
+            msg = f"doctor_case {case_id} not found"
+            raise ValueError(msg)
+        snapshot = await self._case_repo.read_snapshot(case_id)
+        latest = snapshot.rounds[-1] if snapshot.rounds else None
+        if latest is None:
+            msg = f"doctor_case {case_id} has no round to decide"
+            raise ValueError(msg)
+        cfg = self._cfg_for_doctor(case.doctor_id)
+        header = snapshot.header
+
+        posted = await self._sender.send_message(
+            cfg.tg_group_id,
+            message_thread_id=thread_id,
+            text=verdict_text,
+            parse_mode=None,
+        )
+        verdict_mid = posted.message_id
+
+        try:
+            await self._sender.pin_chat_message(cfg.tg_group_id, verdict_mid)
+        except (TelegramBadRequest, TelegramForbiddenError) as exc:
+            # Degrade: the verdict IS recorded and posted; a missing pin is a
+            # cosmetic loss, and the rebuild pins it again.
+            logger.error(
+                "doctor_verdict_pin_failed",
+                case_id=case_id,
+                message_id=verdict_mid,
+                error=str(exc),
+            )
+
+        await delete_messages_chunked(bot, cfg.tg_group_id, draft_ids)
+
+        tail = verdict_tail(kind, has_plan=has_treatment or has_analyses)
+        glyphs = verdict_glyphs(
+            kind, has_treatment=has_treatment, has_analyses=has_analyses
+        )
+        if header is not None:
+            await self._repaint_decided(
+                case_id=case_id,
+                cfg=cfg,
+                thread_id=thread_id,
+                header=header,
+                rnd=latest,
+                tail=tail,
+                glyphs=glyphs,
+            )
+
+        def _record(snap: DoctorCaseSnapshot) -> DoctorCaseSnapshot:
+            rounds = list(snap.rounds)
+            rounds[-1] = rounds[-1].model_copy(
+                update={"verdict_message_id": verdict_mid}
+            )
+            return snap.model_copy(
+                update={
+                    "rounds": rounds,
+                    "pinned_message_ids": [*snap.pinned_message_ids, verdict_mid],
+                }
+            )
+
+        await self._case_repo.apply_to_snapshot(case_id, _record)
+        await self._case_repo.insert_event(
+            case_id,
+            DoctorCaseEventType.VERDICT_COMMITTED,
+            {
+                "round_no": latest.no,
+                "kind": kind,
+                "text": verdict_text,
+                "tail": tail,
+                "glyphs": glyphs,
+            },
+            actor_id,
+        )
+        logger.info(
+            "doctor_verdict_surface_committed",
+            case_id=case_id,
+            round_no=latest.no,
+            kind=kind,
+            message_id=verdict_mid,
+        )
+
+    async def _repaint_decided(
+        self,
+        *,
+        case_id: int,
+        cfg: DoctorGroupConfig,
+        thread_id: int,
+        header: CaseHeader,
+        rnd: CaseRound,
+        tail: str,
+        glyphs: str,
+    ) -> None:
+        """Tail both captions + re-title the topic. Pure surface — every failure
+        degrades (card_ops already suppresses stale-card edits)."""
+        caption = (
+            board_caption(
+                program=header.program,
+                girl_name=header.girl_name,
+                dispatch_date=business_today(),
+            )
+            + f" {tail}"
+        )
+        decided_kb = ensure_verdict_keyboard(case_id=case_id, rnd=rnd, committed=True)
+        if rnd.topic_card_message_id is not None:
+            await edit_card_caption(
+                self._sender,
+                cfg.tg_group_id,
+                rnd.topic_card_message_id,
+                caption,
+                decided_kb,
+            )
+        if rnd.board_card_message_id is not None:
+            await edit_card_caption(
+                self._sender,
+                cfg.tg_group_id,
+                rnd.board_card_message_id,
+                caption,
+                card_keyboard(
+                    case_id=case_id,
+                    place="board",
+                    jump_url=jump_link(cfg.tg_group_id, thread_id),
+                    expanded=False,
+                ),
+            )
+        try:
+            await self._sender.edit_forum_topic(
+                cfg.tg_group_id,
+                thread_id,
+                name=topic_title(
+                    passport_name=header.passport_name,
+                    girl_name=header.girl_name,
+                    manager=header.manager,
+                    glyphs=glyphs,
+                ),
+            )
+        except (TelegramBadRequest, TelegramForbiddenError) as exc:
+            logger.warning(
+                "doctor_topic_retitle_failed", case_id=case_id, error=str(exc)
+            )
 
     async def post_to_topic(
         self,

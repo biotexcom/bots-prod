@@ -123,3 +123,25 @@ class DoctorBoardTemplates:
     def confirm_no() -> str:
         """State-2 button: back to the four kinds."""
         return _t(ru="◀ Нет", uz="◀ Yo'q")
+
+    # ── ф5 caption tails after the verdict commits (§4.8-4) ─────────────────
+
+    @staticmethod
+    def tail_fits() -> str:
+        """Caption tail of an `approved` verdict with no plan."""
+        return _t(ru="🟢 Подходит", uz="🟢 Mos keladi")
+
+    @staticmethod
+    def tail_fits_plan() -> str:
+        """Caption tail of an `approved` verdict that carries treatment."""
+        return _t(ru="🟢🤒 Подходит, лечение", uz="🟢🤒 Mos keladi, davolash")
+
+    @staticmethod
+    def tail_cure() -> str:
+        """Caption tail of a `cure_first` verdict."""
+        return _t(ru="🤒🧪 Лечение и анализы", uz="🤒🧪 Davolash va tahlillar")
+
+    @staticmethod
+    def tail_reject() -> str:
+        """Caption tail of a `rejected` verdict."""
+        return _t(ru="🔴 Не подходит", uz="🔴 Mos kelmaydi")

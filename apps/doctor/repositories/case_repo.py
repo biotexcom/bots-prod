@@ -30,6 +30,19 @@ class DoctorOverdueRow:
     topic_thread_id: int
 
 
+@dataclass(frozen=True, slots=True)
+class CommittedVerdict:
+    """The doctor-side mirror of a recorded verdict (ф5) — what a rebuilt topic
+    re-posts. The candidate event lives across the app boundary, so the case
+    event carries everything the surface needs to heal itself."""
+
+    round_no: int
+    kind: str
+    text: str
+    tail: str
+    glyphs: str
+
+
 def _case_from_row(row: asyncpg.Record) -> DoctorCase:
     return DoctorCase(
         id=row["id"],
@@ -208,6 +221,29 @@ class DoctorCaseRepository:
                 DoctorCaseEventType.VERDICT_COMMITTED.value,
                 str(round_no),
             )
+        )
+
+    async def latest_verdict_committed(self, case_id: int) -> CommittedVerdict | None:
+        """The latest VERDICT_COMMITTED event — the rebuild's truth (ф5 §4.8).
+        A superseded verdict is simply an older row; latest wins, as in the fold."""
+        row = await self._pool.fetchrow(
+            """
+            SELECT payload FROM call_bot.doctor_case_events
+            WHERE case_id = $1 AND event_type = $2
+            ORDER BY id DESC LIMIT 1
+            """,
+            case_id,
+            DoctorCaseEventType.VERDICT_COMMITTED.value,
+        )
+        if row is None:
+            return None
+        p = row["payload"]
+        return CommittedVerdict(
+            round_no=int(p.get("round_no", 0)),
+            kind=str(p.get("kind", "")),
+            text=str(p.get("text", "")),
+            tail=str(p.get("tail", "")),
+            glyphs=str(p.get("glyphs", "")),
         )
 
     async def insert_event(

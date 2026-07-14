@@ -24,11 +24,12 @@ from typing import Any
 from uuid import uuid4
 
 import structlog
-from aiogram import F, Router
+from aiogram import F, Router, flags
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, InaccessibleMessage, Message
+from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import AsyncContainer
 from dishka.integrations.aiogram import FromDishka, inject
 
@@ -39,6 +40,7 @@ from apps.doctor.models.case import DoctorCase
 from apps.doctor.providers.operator import DoctorOperatorProcessManager
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
+from apps.doctor.services.board_service import DoctorBoardService
 from apps.doctor.services.speakers import resolve_speaker, speaker_prefix
 from apps.doctor.services.verdict_context import build_verdict_state
 from libs.doctor_link import CaseHistoryReader
@@ -46,16 +48,18 @@ from libs.flows.brain_dialog import (
     BrainDialogSG,
     BrainTurnDeps,
     DialogTarget,
+    confirm_turn,
     feed_input,
 )
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.lab_link import CollectedSetReader
-from libs.llm.capture.model import DialogMeta
+from libs.llm.capture.model import DialogMeta, DialogOutcome
 from libs.llm.engine.claude_runner import leave_claude_surface
 from libs.llm.mcp.registry import ToolContext
 from libs.models.enums import Surface
 from libs.repositories.protocols import ManagerAuthChecker
 from libs.telegram.delete_messages import delete_messages_chunked
+from libs.templates.flows import FlowPrompts
 from libs.topics.topic_service import GENERAL_THREAD_ID
 
 logger = structlog.get_logger(__name__)
@@ -207,6 +211,125 @@ def create_doctor_dialog_router() -> Router:
             chat_id=msg.chat.id,
             thread_id=msg.message_thread_id,
             content_type=msg.content_type,
+        )
+
+    @router.callback_query(
+        StateFilter(BrainDialogSG.in_dialog),
+        FlowStepCb.filter(F.step == FlowStepAction.CONFIRM),
+    )
+    @flags.callback_answer(pre=False)
+    @inject
+    async def on_doctor_confirm(
+        cb: CallbackQuery,
+        state: FSMContext,
+        callback_answer: CallbackAnswer,
+        dishka_container: AsyncContainer,
+        registry: FromDishka[DoctorRegistry],
+        case_repo: FromDishka[DoctorCaseRepository],
+        board: FromDishka[DoctorBoardService],
+        manager: FromDishka[DoctorOperatorProcessManager],
+    ) -> None:
+        assert cb.from_user is not None
+        assert cb.bot is not None
+        assert cb.message is not None
+        assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
+        cfg = registry.config_for(cb.message.chat.id)
+        thread_id = cb.message.message_thread_id
+        if cfg is None or thread_id is None:
+            return
+        case = await case_repo.by_thread(
+            thread_id, doctor_ids=registry.doctor_ids(cfg.tg_group_id)
+        )
+        if case is None:
+            return
+        force_ru()
+
+        data = await state.get_data()
+        flow_run_id = str(data.get("flow_run_id", ""))
+        log_extra: dict[str, Any] = {
+            "flow_run_id": flow_run_id,
+            "case_id": case.id,
+            "contact_id": case.contact_id,
+        }
+        # The ✅ toast fires NOW — the brain pre-composed it on the confirm turn;
+        # the outcome arrives a model-turn later, past Telegram's answer window.
+        toast = str(data.get("confirm_toast") or "") or FlowPrompts.brain_doing()
+        with contextlib.suppress(TelegramBadRequest):
+            await cb.answer(text=toast)
+        callback_answer.disable()
+        with contextlib.suppress(TelegramBadRequest):
+            await cb.bot.edit_message_reply_markup(
+                chat_id=cb.message.chat.id,
+                message_id=cb.message.message_id,
+                reply_markup=None,
+            )
+
+        app_container = dishka_container.parent_container or dishka_container
+        tool_context = ToolContext(
+            telegram_id=cb.from_user.id,
+            role=None,
+            bot=cb.bot,
+            container=app_container,
+            surface=Surface.DOCTOR_OPERATOR,
+            contact_id=case.contact_id,
+            case_id=case.id,
+            confirmed=True,  # ONLY the ✅ turn unlocks record_response
+        )
+
+        async def outcome_ok() -> bool:
+            # The tool sets this strictly AFTER the candidate event was written
+            # — the brain's words are never the truth (Clarify 4).
+            return tool_context.signals.verdict_committed
+
+        async def _on_success() -> None:
+            fresh = await state.get_data()
+            signals = tool_context.signals
+            await board.commit_verdict_surface(
+                case_id=case.id,
+                thread_id=thread_id,
+                verdict_text=str(fresh.get("confirm_body") or ""),
+                kind=signals.verdict_kind or "",
+                has_treatment=signals.verdict_has_treatment,
+                has_analyses=signals.verdict_has_analyses,
+                draft_ids=[int(i) for i in fresh.get("dialog_msg_ids", [])],
+                actor_id=cb.from_user.id,
+                bot=cb.bot,
+            )
+            await state.clear()
+            await leave_claude_surface(
+                case.id,
+                (manager,),
+                operator_id=cb.from_user.id,
+                capture_outcome=DialogOutcome.CONFIRMED,
+            )
+            logger.info("doctor_dialog_confirmed", **log_extra)
+            logger.info("doctor_dialog_completed", **log_extra)
+
+        deps = BrainTurnDeps(
+            bot=cb.bot,
+            manager=manager,
+            state=state,
+            target=DialogTarget(chat_id=cfg.tg_group_id, thread_id=thread_id),
+            dialog_key=case.id,
+            output_language="ru",
+            capture_meta=DialogMeta(
+                surface=Surface.DOCTOR_OPERATOR,
+                party="doctor",
+                flow_run_id=flow_run_id,
+                initiator_id=cb.from_user.id,
+                dialog_key=case.id,
+                contact_id=case.contact_id,
+                context={"case_id": case.id},
+            ),
+        )
+        # A missing outcome (the tool refused) → the engine posts the banner and
+        # reopens input; the interrogation continues where it stopped.
+        await confirm_turn(
+            deps,
+            tool_context=tool_context,
+            outcome_ok=outcome_ok,
+            on_success=_on_success,
+            log_extra=log_extra,
         )
 
     @router.callback_query(

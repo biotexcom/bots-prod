@@ -76,13 +76,19 @@ def short_name(full: str) -> str:
 
 
 def topic_title(
-    *, passport_name: str | None, girl_name: str, manager: str | None
+    *,
+    passport_name: str | None,
+    girl_name: str,
+    manager: str | None,
+    glyphs: str = "🔵",
 ) -> str:
-    """Personal-topic title `🔵 Фамилия И.О. (Manager)`, clamped to 128 chars.
-    ф4 knows ONLY the 🔵 glyph — ф5 adds the verdict glyphs."""
+    """Personal-topic title `{glyphs} Фамилия И.О. (Manager)`, clamped to 128
+    chars. 🔵 = still waiting for the verdict; after ✅ the title wears the
+    verdict glyphs (`verdict_glyphs`) so the doctor's topic list reads at a
+    glance."""
     force_ru()
     name = short_name(passport_name or girl_name)
-    title = f"🔵 {name}"
+    title = f"{glyphs} {name}"
     if manager:
         title = f"{title} ({manager})"
     return title[:TITLE_MAX]
@@ -187,6 +193,36 @@ _KIND_STYLE: dict[ChosenKind, str] = {
 def kind_for_choice(choice: ChosenKind) -> DoctorVerdictKind:
     """The event kind behind a tapped button (§4.7 merge — both approvals)."""
     return _CHOICE_TO_KIND[choice]
+
+
+def verdict_tail(kind: str, *, has_plan: bool) -> str:
+    """The caption tail a decided card wears (§4.8-4): `· 🟢 Подходит` ·
+    `· 🟢🤒 Подходит, лечение` · `· 🤒🧪 Лечение и анализы` · `· 🔴 Не подходит`.
+    Derived from the RECORDED kind + whether a plan came with it."""
+    force_ru()
+    if kind == DoctorVerdictKind.REJECTED:
+        text = DoctorBoardTemplates.tail_reject()
+    elif kind == DoctorVerdictKind.CURE_FIRST:
+        text = DoctorBoardTemplates.tail_cure()
+    elif has_plan:
+        text = DoctorBoardTemplates.tail_fits_plan()
+    else:
+        text = DoctorBoardTemplates.tail_fits()
+    return f"· {text}"
+
+
+def verdict_glyphs(kind: str, *, has_treatment: bool, has_analyses: bool) -> str:
+    """The topic-title glyphs of a decided case (parent §4.6-3): `approved` wears
+    the green circle plus what the plan asks for; `cure_first` wears the plan
+    only — no circle until he actually approves her; `rejected` is the red one."""
+    if kind == DoctorVerdictKind.REJECTED:
+        return "🔴"
+    parts = "🟢" if kind == DoctorVerdictKind.APPROVED else ""
+    if has_treatment:
+        parts += "🤒"
+    if has_analyses:
+        parts += "🧪"
+    return parts
 
 
 def _verdict_btn(
