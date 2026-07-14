@@ -1,0 +1,24 @@
+"""DoctorSinkProvider — the reverse-port adapter behind `CandidateDoctorSink`.
+
+APP scope is DELIBERATE (the LabSinkProvider precedent): the MCP tool resolves
+the sink from the APP parent container (the MCP1 lesson — tools never see a
+REQUEST container), and a pool-only stateless writer at APP scope is the
+established pattern. Auto-discovered via `get_all_providers()` — zero edits
+elsewhere.
+"""
+
+from __future__ import annotations
+
+import asyncpg
+from dishka import Provider, Scope, provide
+
+from apps.potential.adapters.doctor_sink import EventCandidateDoctorSink
+from libs.doctor_link import CandidateDoctorSink
+
+
+class DoctorSinkProvider(Provider):
+    scope = Scope.APP
+
+    @provide
+    def doctor_sink(self, pool: asyncpg.Pool) -> CandidateDoctorSink:
+        return EventCandidateDoctorSink(pool)
