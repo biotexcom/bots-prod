@@ -1264,6 +1264,13 @@ git commit -m "feat(ф5а T8): record_response requires authorized_by_message_id
 Risk: the brain not supplying the arg → Task 13's rule + probe; until then the refusal directive
 steers it. Rollback: schema key removal restores ф5 semantics.
 
+> **Execute amendment (T8):** `tests/apps/doctor/test_brain_contract.py` auto-parametrizes over
+> `_RESPONSE_SCHEMA["properties"]` and requires each arg to appear in the brain — so the
+> `authorized_by_message_id` schema key and its brain directive are ONE contract and must land
+> together. T8 therefore adds the single citation directive line to `1-verdict.md` (the plan's own
+> T13 draft). Task 13 keeps the rest of the brain work: the REBUILD block, the B2 disagreement block,
+> the CLAUDE.md `#id` ROLE update, the eval probes, and the full `dev-ai-brain` review.
+
 ---
 
 ### Task 9: Doctor confirm — D5 press gate + off-handler model turn
