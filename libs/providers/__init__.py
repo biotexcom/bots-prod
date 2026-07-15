@@ -10,6 +10,7 @@ from libs.providers.files import FilesProvider
 from libs.providers.infra import InfraProvider
 from libs.providers.llm_usage import LlmUsageProvider
 from libs.providers.storage import BlobStorageProvider
+from libs.providers.topic_turns import TopicTurnsProvider
 from libs.providers.unseen import UnseenProvider
 from libs.providers.vision import VisionProvider
 
@@ -35,4 +36,7 @@ def get_libs_providers() -> list[Provider]:
         FilesProvider(),
         VisionProvider(),
         UnseenProvider(),
+        # ф5а: APP-scope per-topic queue + conductor (manual, DI §6 — libs
+        # providers never auto-register).
+        TopicTurnsProvider(),
     ]

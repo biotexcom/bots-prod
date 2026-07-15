@@ -8,6 +8,7 @@
 - `libs.llm.capture.repo` — raw asyncpg layer under the dialog recorder
 - `libs.llm.capture.recorder` — the ONE brain-conversation writer
 - `libs.providers.dialog_capture` — DI wiring for the dialog recorder
+- `libs.flows.topic_turns` — per-topic Redis line queue + debounce/FIFO conductor
 
 ### libs.core.uzbek_latin
 `libs/core/uzbek_latin.py`
@@ -125,3 +126,28 @@
   recorder provider — a distinct APP singleton).
 - **Example:** `make_async_container(DialogCaptureProvider(),
   context={asyncpg.Pool: pool})`.
+
+### libs.flows.topic_turns
+`libs/flows/topic_turns.py`
+**Card scope:** paths `libs/flows/topic_turns.py` · verified `f50b80fd`
+- **Use when:** ANY group surface where MANY writers drive ONE brain dialog and
+  their lines must be batched (debounce) + FIFO-ordered + restart-safe. Push each
+  human line as a `TopicLine` via `conductor.submit(key, line, urgent=…)`; register
+  ONE `TopicBatchRunner` per `Surface` with `register_runner`. The conductor
+  debounces a burst into one runner call (`QUIET_WINDOW_S`/`MAX_BATCH_WAIT_S`/
+  `MAX_BATCH_LINES`), serializes per topic, and re-runs uncommitted batches on
+  restart via `flush_pending_on_startup`. The runner returns a `TurnOutcome`
+  (`POSTED`/`SILENT`/`REBUILD`/`DROPPED`); only non-REBUILD outcomes trim the queue
+  (peek-then-commit — a crash never loses a human line).
+- **Extension points:** `register_runner(surface, runner)` per surface;
+  `submit_exclusive(key, coro_factory)` runs confirm-class work under the topic
+  lock ONLY when no turn is in flight (returns False when held); `BatchInfo.force_post`
+  caps the rebuild loop. Timers/locks/workers are process-local BY DESIGN (D2) —
+  single process is architecture-LOCKED (`main.md`).
+- **NOT for / do not merge with:** `apps.lab.features.board.intake_batch` — a
+  per-SEND *file-pack* UX collector with DB-journal durability and per-consumer
+  anchor branching. Recorded wrong-abstraction verdict (design §2): different
+  durability substrate (DB vs Redis LIST), different unit (send vs topic),
+  per-consumer branching. Do NOT unify.
+- **Example** (doctor dialog `setup`):
+  `conductor.register_runner(Surface.DOCTOR_OPERATOR, build_doctor_batch_runner(container))`

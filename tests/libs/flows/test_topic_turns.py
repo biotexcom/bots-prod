@@ -1,0 +1,286 @@
+"""ф5а T2: the per-topic Redis line queue + debounce/FIFO conductor."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+
+import pytest
+from fakeredis import FakeServer
+from fakeredis.aioredis import FakeRedis
+from structlog.testing import capture_logs
+
+from libs.flows import topic_turns
+from libs.flows.topic_turns import (
+    BatchInfo,
+    TopicKey,
+    TopicLine,
+    TopicTurnConductor,
+    TopicTurnQueue,
+    TurnOutcome,
+    queue_key_for,
+)
+from libs.models.enums import Surface
+
+_KEY = TopicKey(chat_id=-100500, thread_id=7)
+
+
+def _line(mid: int, text: str = "x") -> TopicLine:
+    return TopicLine(
+        message_id=mid,
+        from_id=1000 + mid,
+        text=text,
+        surface=Surface.DOCTOR_OPERATOR.value,
+        ts="2026-07-14T10:00:00+05:00",
+    )
+
+
+@pytest.fixture
+def redis() -> FakeRedis:
+    return FakeRedis(server=FakeServer(), decode_responses=True)
+
+
+@pytest.fixture
+def fast_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(topic_turns, "QUIET_WINDOW_S", 0.01)
+    monkeypatch.setattr(topic_turns, "MAX_BATCH_WAIT_S", 0.05)
+
+
+async def _wait_for(cond: Callable[[], bool], timeout: float = 5.0) -> None:
+    async def _poll() -> None:
+        while not cond():
+            await asyncio.sleep(0.005)
+
+    await asyncio.wait_for(_poll(), timeout=timeout)
+
+
+# -- queue ----------------------------------------------------------------
+
+
+async def test_push_peek_commit_roundtrip_and_ttl(redis: FakeRedis) -> None:
+    queue = TopicTurnQueue(redis)
+    for mid in (1, 2, 3):
+        await queue.push(_KEY, _line(mid))
+
+    peeked = await queue.peek(_KEY, 20)
+    assert [ln.message_id for ln in peeked] == [1, 2, 3]
+    assert all(isinstance(ln, TopicLine) for ln in peeked)
+
+    await queue.commit(_KEY, 2)
+    remaining = await queue.peek(_KEY, 20)
+    assert [ln.message_id for ln in remaining] == [3]
+    assert await queue.size(_KEY) == 1
+    assert await redis.ttl(queue_key_for(_KEY)) > 0
+
+
+async def test_negative_chat_id_key_roundtrip_via_scan_pending(
+    redis: FakeRedis,
+) -> None:
+    queue = TopicTurnQueue(redis)
+    general = TopicKey(chat_id=-100777, thread_id=None)
+    await queue.push(_KEY, _line(1))
+    await queue.push(general, _line(2))
+
+    pending = await queue.scan_pending()
+    assert set(pending) == {_KEY, general}
+    # the General key round-trips to thread_id=None (slot 0), not 0.
+    assert next(k for k in pending if k.chat_id == -100777).thread_id is None
+
+
+async def test_restart_survival(redis: FakeRedis) -> None:
+    await TopicTurnQueue(redis).push(_KEY, _line(1))
+    # A NEW queue object over the SAME server still sees the buffered line.
+    reborn = TopicTurnQueue(redis)
+    assert [ln.message_id for ln in await reborn.peek(_KEY, 20)] == [1]
+
+
+# -- conductor ------------------------------------------------------------
+
+
+async def test_quiet_window_batches_a_burst_into_one_runner_call(
+    redis: FakeRedis, fast_windows: None
+) -> None:
+    calls: list[tuple[TopicLine, ...]] = []
+
+    async def runner(
+        key: TopicKey, lines: tuple[TopicLine, ...], info: BatchInfo
+    ) -> TurnOutcome:
+        calls.append(lines)
+        return TurnOutcome.POSTED
+
+    conductor = TopicTurnConductor(TopicTurnQueue(redis))
+    conductor.register_runner(Surface.DOCTOR_OPERATOR, runner)
+    for mid in (1, 2, 3):
+        await conductor.submit(_KEY, _line(mid))
+
+    await _wait_for(lambda: len(calls) == 1)
+    assert [ln.message_id for ln in calls[0]] == [1, 2, 3]
+    while await conductor.queue.size(_KEY) != 0:
+        await asyncio.sleep(0.005)
+    assert await conductor.queue.size(_KEY) == 0
+    await conductor.shutdown()
+
+
+async def test_urgent_flushes_immediately(
+    redis: FakeRedis, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Long window — only the urgent flag can flush this fast.
+    monkeypatch.setattr(topic_turns, "QUIET_WINDOW_S", 30.0)
+    done = asyncio.Event()
+
+    async def runner(
+        key: TopicKey, lines: tuple[TopicLine, ...], info: BatchInfo
+    ) -> TurnOutcome:
+        done.set()
+        return TurnOutcome.POSTED
+
+    conductor = TopicTurnConductor(TopicTurnQueue(redis))
+    conductor.register_runner(Surface.DOCTOR_OPERATOR, runner)
+    await conductor.submit(_KEY, _line(1), urgent=True)
+    await asyncio.wait_for(done.wait(), timeout=2)
+    await conductor.shutdown()
+
+
+async def test_line_landing_mid_run_is_never_dropped_and_runs_after(
+    redis: FakeRedis, fast_windows: None
+) -> None:
+    entries = 0
+    max_concurrent = 0
+    seen: list[list[int]] = []
+    first_running = asyncio.Event()
+    release = asyncio.Event()
+
+    async def runner(
+        key: TopicKey, lines: tuple[TopicLine, ...], info: BatchInfo
+    ) -> TurnOutcome:
+        nonlocal entries, max_concurrent
+        entries += 1
+        max_concurrent = max(max_concurrent, entries)
+        seen.append([ln.message_id for ln in lines])
+        if len(seen) == 1:
+            first_running.set()
+            await release.wait()  # hold the first turn open
+        entries -= 1
+        return TurnOutcome.POSTED
+
+    conductor = TopicTurnConductor(TopicTurnQueue(redis))
+    conductor.register_runner(Surface.DOCTOR_OPERATOR, runner)
+    await conductor.submit(_KEY, _line(1))
+    await asyncio.wait_for(first_running.wait(), timeout=2)
+    # A line lands WHILE the first turn is still executing.
+    await conductor.submit(_KEY, _line(2))
+    release.set()
+
+    await _wait_for(lambda: len(seen) == 2)
+    assert seen == [[1], [2]]  # FIFO, the late line ran after
+    assert max_concurrent == 1  # never two turns at once
+    await conductor.shutdown()
+
+
+async def test_rebuild_loops_with_old_plus_new_lines_then_caps(
+    redis: FakeRedis, fast_windows: None
+) -> None:
+    queue = TopicTurnQueue(redis)
+    conductor = TopicTurnConductor(queue)
+    force_posts: list[bool] = []
+    sizes: list[int] = []
+
+    async def runner(
+        key: TopicKey, lines: tuple[TopicLine, ...], info: BatchInfo
+    ) -> TurnOutcome:
+        sizes.append(len(lines))
+        force_posts.append(info.force_post)
+        if len(force_posts) == 1:
+            await queue.push(key, _line(2))  # a new line the rebuild must include
+        if len(force_posts) <= 3:
+            return TurnOutcome.REBUILD
+        return TurnOutcome.POSTED
+
+    conductor.register_runner(Surface.DOCTOR_OPERATOR, runner)
+    with capture_logs() as logs:
+        await conductor.submit(_KEY, _line(1), urgent=True)
+        await _wait_for(lambda: len(force_posts) == 4)
+        await _wait_for(lambda: True)
+
+    assert sizes[1] >= 2  # the 2nd call saw the old + the new line
+    assert force_posts == [False, False, False, True]  # cap flips force_post
+    capped = [
+        row for row in logs if row["event"] == "brain_dialog_rebuild_streak_capped"
+    ]
+    assert len(capped) == 1
+    await conductor.shutdown()
+
+
+async def test_submit_exclusive_returns_false_while_a_run_is_in_flight(
+    redis: FakeRedis, fast_windows: None
+) -> None:
+    running = asyncio.Event()
+    release = asyncio.Event()
+
+    async def runner(
+        key: TopicKey, lines: tuple[TopicLine, ...], info: BatchInfo
+    ) -> TurnOutcome:
+        running.set()
+        await release.wait()
+        return TurnOutcome.POSTED
+
+    conductor = TopicTurnConductor(TopicTurnQueue(redis))
+    conductor.register_runner(Surface.DOCTOR_OPERATOR, runner)
+    await conductor.submit(_KEY, _line(1), urgent=True)
+    await asyncio.wait_for(running.wait(), timeout=2)
+
+    ran = False
+
+    async def _exclusive() -> None:
+        nonlocal ran
+        ran = True
+
+    assert conductor.submit_exclusive(_KEY, _exclusive) is False
+    assert ran is False
+    release.set()
+    await conductor.shutdown()
+
+
+async def test_crash_before_commit_replays_the_batch_on_startup_flush(
+    redis: FakeRedis, fast_windows: None
+) -> None:
+    attempts = 0
+
+    async def runner(
+        key: TopicKey, lines: tuple[TopicLine, ...], info: BatchInfo
+    ) -> TurnOutcome:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise RuntimeError("boom before commit")
+        return TurnOutcome.POSTED
+
+    conductor = TopicTurnConductor(TopicTurnQueue(redis))
+    conductor.register_runner(Surface.DOCTOR_OPERATOR, runner)
+    await conductor.submit(_KEY, _line(1), urgent=True)
+    await _wait_for(lambda: attempts == 1)
+    # the raise left the line uncommitted — still in Redis.
+    assert await conductor.queue.size(_KEY) == 1
+
+    with capture_logs() as logs:
+        await conductor.flush_pending_on_startup()
+        await _wait_for(lambda: attempts == 2)
+        await _wait_for(lambda: True)
+
+    assert await conductor.queue.size(_KEY) == 0  # replayed and committed
+    assert any(row["event"] == "topic_queue_recovered" for row in logs)
+    await conductor.shutdown()
+
+
+async def test_runner_missing_logs_error_and_preserves_the_queue(
+    redis: FakeRedis, fast_windows: None
+) -> None:
+    conductor = TopicTurnConductor(TopicTurnQueue(redis))
+    # NO runner registered for the surface.
+    with capture_logs() as logs:
+        await conductor.submit(_KEY, _line(1), urgent=True)
+        await _wait_for(
+            lambda: any(r["event"] == "topic_runner_missing" for r in logs)
+        )
+    assert await conductor.queue.size(_KEY) == 1  # lines preserved
+    await conductor.shutdown()
