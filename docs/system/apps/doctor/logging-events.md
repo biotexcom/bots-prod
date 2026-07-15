@@ -42,6 +42,9 @@ Every dispatch binds `flow_run_id` + carries `contact_id` + `send_id`
 | `doctor_tool_record_response_refused` | INFO | `mcp_tools.py::_refuse` (every invariant) | `reason`, `case_id`, `manager_id` |
 | `doctor_tool_record_response_committed` | INFO | `mcp_tools.py::_run_record_response` | `case_id`, `round_no`, `kind`, `clinician_kind`, `steps` |
 | `doctor_tool_record_response_no_case` / `_case_gone` / `_no_duty` / `_no_header` | ERROR | same (seam/registry defects) | `case_id`, `manager_id` / `doctor_id` |
+| `doctor_tool_donor_answer_committed` | INFO | `mcp_tools_donor.py::_run_donor_answer` (ф6 T7 — the §4.1-6 `record_donor_answer` tool) | `case_id`, `answer` |
+| `doctor_tool_donor_answer_refused` | INFO | same (`answer` not `yes`/`no`) | `reason`, `case_id`, `manager_id` |
+| `doctor_tool_donor_answer_no_case` / `_case_gone` | ERROR | same (seam defects — no ctx case / row vanished) | `manager_id` / `case_id` |
 | `doctor_sink_verdict_written` | INFO | `apps/potential/adapters/doctor_sink.py` | `contact_id`, `case_id`, `round_no`, `kind` |
 | `doctor_verdict_surface_committed` | INFO | `board_service.py::commit_verdict_surface` | `case_id`, `round_no`, `kind`, `message_id` |
 | `doctor_verdict_pin_failed` | ERROR | same + `_heal_verdict` (degrades, never raises) | `case_id`, `message_id`, `error` |

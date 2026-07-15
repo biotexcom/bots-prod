@@ -142,3 +142,17 @@ Domain events written to `candidate_events`: `sent_to_lab`,
 `doctor_sweep_completed` (INFO) · `doctor_dispatch_stuck` (ERROR — a girl
 pending > 1 h) · `doctor_topic_sweep_started` / `doctor_topic_sweep_completed`
 (INFO). Doctor-side events live in `system/apps/doctor/logging-events.md`.
+
+ф6 conveyor forward + entry (potential side, `services/doctor_dispatch.py`
+unless noted): `doctor_forward_started` / `doctor_forward_completed` /
+`doctor_forward_skipped_duplicate` (INFO, `contact_id` + `send_id`) ·
+`doctor_forward_failed` (ERROR — error topic; `reason` = `no_primary_send`) ·
+`doctor_forward_stuck` (ERROR — a forward pending > 1 h) ·
+`doctor_forward_sweep_item_failed` (ERROR/exception) — the T8 donor-slice
+forward to doctor 2 · `doctor_donor_try_recorded` (INFO, `contact_id` +
+`case_id`) — `adapters/donor_try_sink.py::record_donor_try_yes` ·
+`producer_tool_plan_step_ignored` (INFO, `reason` = `no_verdict`) —
+`mcp_producer_tools.py` T11 plan-step stamp · `verdict_treatment_no_scheduled_event`
+(WARNING) — `handlers/track_b/verdict_treatment_flow.py` conveyor treatment
+entry (T12). Doctor-side donor-tool events live in
+`system/apps/doctor/logging-events.md`.

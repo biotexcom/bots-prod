@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from pathlib import Path
 
 import asyncpg
 import pytest
+import pytest_asyncio
 
 from db.migrate import run_migrations
 from tests.conftest import create_test_contact_pg
@@ -21,6 +23,31 @@ _MIGRATION_PATH = (
     / "potential"
     / "001_init.sql"
 )
+
+_MIGRATION_002_PATH = (
+    Path(__file__).resolve().parents[3]
+    / "db"
+    / "migrations"
+    / "potential"
+    / "002_program_type_donor.sql"
+)
+
+
+@pytest_asyncio.fixture(autouse=True, loop_scope="session")
+async def _restore_donor_aware_schema(
+    test_pool: asyncpg.Pool,
+) -> AsyncIterator[None]:
+    """Leave the SHARED per-worker DB donor-aware after every test here.
+
+    These tests re-apply ``001_init.sql`` directly (below), which
+    ``CREATE OR REPLACE``s ``call_bot.set_program_type`` back to its pre-donor
+    form. That schema mutation outlives ``cleanup_pg`` (a data-only TRUNCATE), so
+    a later donor-aware test landing on the same xdist worker would fail with
+    ``invalid program_type: donor``. Re-apply the idempotent 002 in teardown to
+    restore the shipped function + widened CHECK.
+    """
+    yield
+    await test_pool.execute(_MIGRATION_002_PATH.read_text(encoding="utf-8"))
 
 
 async def _set_disposition(
