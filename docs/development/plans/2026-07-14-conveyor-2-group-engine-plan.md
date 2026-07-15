@@ -1154,6 +1154,14 @@ async def run(key: TopicKey, lines: tuple[TopicLine, ...], info: BatchInfo) -> T
   `_speakers_of(m) -> dict[int, int]` key-cast helper — that one-line follow-up is listed in
   Task 8's files.)
 
+> **Execute amendment (T15 → T7/T10 fix):** the T15 E2E proved `queue.size(key) > 0` WRONG as the
+> rebuild probe — under peek-then-commit the batch's OWN uncommitted lines still sit in the queue
+> during the turn, so every batched turn rebuilt until the force_post cap (streak 1→2→3 with
+> identical lines, caught live by `test_rebuild_before_send_discards_the_stale_draft`). The probe
+> must compare against the CURRENT batch size: `newer_lines_pending = queue.size(key) > len(lines)`
+> — true only when lines beyond this batch arrived. Fixed in both runners (doctor + lab); the T2
+> conductor is untouched (its REBUILD loop re-peeks and grows the batch correctly).
+
 - [ ] **Step 1: failing tests** — `test_runner.py` (new; the `_Deps` container from
   `test_dialog_handlers.py` plus real fakeredis queue; `run_topic_turn` patched with an AsyncMock
   returning `TurnOutcome.POSTED`):
