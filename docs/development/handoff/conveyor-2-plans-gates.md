@@ -10,10 +10,10 @@ zero-context 16-task execution spec; its "Context briefing" lists everything els
 ## Checklist
 - [x] Design · commit `d5f9b1b6`
 - [x] Plan · commit `cdbd4cac`
-- [~] Execute · IN PROGRESS — 7/16 tasks done (T1–T6 + T8), all green + committed
+- [~] Execute · IN PROGRESS — 8/16 tasks done (T1–T8), all green + committed
 - [ ] Post-work · commit `<hash>`
 
-## Execute progress (partial — resume at T7)
+## Execute progress (partial — resume at T9)
 Done, each its own green pathspec commit (newest last):
 - T1 `c7491e91` — verdict_plan fold (+FoldedStates/CandidateRow/PotentialCardData field)
 - T2 `c77f4279` + fix `f85d63de` — card verdict lines; **fix**: plan-hint labels are MARKDOWN
@@ -28,17 +28,36 @@ Done, each its own green pathspec commit (newest last):
   sweep + sink fire + delivery supplement. Also carries the accumulated T1–T8 docstrings +
   regenerated dry-symbol shards (the W4 ratchet + `test_committed_shards_match_code` only fire
   on FULL runs — regen via `uv run python -m tooling.dry.symbols.build_symbols`).
+- T7 `31d28135` — record_donor_answer tool (mcp_tools_donor.py, self-registers via
+  operator.py) + DonorTrySink port + EventDonorTrySink adapter/provider + `1-verdict.md` brain
+  rewrite (STRICTLY English per owner — describe the RU question's MEANING, do NOT paste legacy
+  RU; the RU/UZ surface renders the reply at runtime). «yes» reuses the shipped `fire_forward`
+  with the reject payload. Also fixed 2 latent T8 mypy errors (redundant cast, no-any-return).
 
-**NEXT TASK = T7** (record_donor_answer tool + DonorTrySink adapter/provider + `1-verdict.md`
-brain rewrite). T7's «yes» reuses the SHIPPED `fire_forward` (doctor_dispatch.py) with a
-reject-verdict payload (motivation-only supplement — the `_build_supplement` plan-line loop is
-already empty-safe for rejects). Then T9→T16 in plan order. T13 needs the LIVE dev bot for
-probe 7 (real model calls). T16 is the full-gate closer (`pytest tests/` + `/lint` +
-`/mock-sync`) + knowledge sync.
+**OWNER CORRECTION during T7 (memory `feedback_brains_english_only_enums` reinforced):** brain
+instruction text is STRICTLY English — even a fixed question the surface asks a human is
+described in English, never pasted as legacy RU. Interface tokens (`[[CONFIRM]]`, `[[TOAST: …]]`,
+tool/arg names) stay byte-identical.
+
+**NEXT TASK = T9** (secondary rounds). Discrete foundation FIRST (plan gotcha, all proven
+absent): `GroupSender.send_photo` gains `reply_parameters` (`send_message` already has it,
+group_sender.py:131) → thread through `card_ops.post_card_photo` (the ONE caller of
+`sender.send_photo` on this surface) → mock parity (capture `reply_parameters.message_id` as
+`reply_to_message` in `tests/mock_server/methods/media.py` + `messages.py` + a mock-feature test
++ `/mock-sync` at T16). Then `doctor_dispatch.dispatch_one` reads `is_retake` (newest SENT_TO_LAB
+payload, `mcp_producer_tools.py:457`) → `round_kind`; adapter threads it to `open_case_surface`/
+`record_round`/`compose_delivery` (delivery ALREADY done in T8 — `compose_delivery(round_kind=)`
+skips анкета on secondary). Reply chain: board card replies to prev round's
+`board_card_message_id`, topic anchor to `prev.topic_card_message_id`, via
+`ReplyParameters(message_id=…, allow_sending_without_reply=True)`. `record_round` currently
+hardcodes `RoundKind.PRIMARY` (board_service.py:762) — thread the kind.
+Then T10→T16 in plan order. **T13 needs the LIVE dev bot for probe 7 (real model calls).** T16
+is the full-gate closer (`pytest tests/` + `/lint` + `/mock-sync`) + knowledge sync.
 
 **Verified-clean baseline for the resume:** `pytest tests/apps/potential tests/apps/doctor
-tests/apps/lab tests/tooling/dry` → 3916 passed, 1 xfailed (2026-07-15). Full `pytest tests/`
-NOT yet run this session — that is a T16 gate.
+tests/apps/lab tests/tooling/dry tests/test_conductor_wiring_drift.py` → green (3507, 2026-07-15).
+Full `pytest tests/` NOT yet run this session — that is a T16 gate. mypy/ruff clean on all
+touched files.
 
 ## WHAT this phase is
 The manager finally SEES the doctor conduit: verdict plans render live on card + list, the
