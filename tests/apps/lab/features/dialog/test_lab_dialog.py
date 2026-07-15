@@ -413,10 +413,12 @@ async def test_stale_lab_confirm_re_queues_the_press_and_strips_keyboard(
         try:
             async with container() as req:
                 await handler(cb, state=state, dishka_container=req)
+                # the keyboard-strip rides the GroupSender queue (off-handler)
+                await _wait(lambda: mocks.bot.edit_message_reply_markup.await_count > 0)
         finally:
             await container.close()
-    cb.bot.edit_message_reply_markup.assert_awaited_once()
-    assert cb.bot.edit_message_reply_markup.await_args.kwargs["reply_markup"] is None
+    # stripped through GroupSender (no direct group I/O — drift-locked)
+    assert mocks.bot.edit_message_reply_markup.await_args.kwargs["reply_markup"] is None
     queued = await mocks.conductor.queue.peek(key, 10)
     assert any(ln.text == SYNTHETIC_CONFIRM_PRESS for ln in queued)
     assert any(e["event"] == "synthetic_confirm_line_enqueued" for e in logs)

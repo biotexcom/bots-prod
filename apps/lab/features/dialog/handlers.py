@@ -144,8 +144,7 @@ def create_lab_dialog_router() -> Router:  # noqa: C901, PLR0915
         assert cb.bot is not None
         assert cb.message is not None
         assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
-        bot = cb.bot  # narrowed; the closures below keep the narrowing
-        message = cb.message
+        message = cb.message  # narrowed; the closures below keep the narrowing
         presser_id = cb.from_user.id
         cfg = _cfg_for_chat(registry, cb.message.chat.id)
         if cfg is None:
@@ -172,10 +171,8 @@ def create_lab_dialog_router() -> Router:  # noqa: C901, PLR0915
             with contextlib.suppress(TelegramBadRequest):
                 await cb.answer(text=LabDialogTemplates.confirm_stale())
             with contextlib.suppress(TelegramBadRequest):
-                await bot.edit_message_reply_markup(
-                    chat_id=message.chat.id,
-                    message_id=message.message_id,
-                    reply_markup=None,
+                await sender.edit_message_reply_markup(
+                    message.chat.id, message.message_id, None
                 )
             await conductor.submit(
                 key,

@@ -49,7 +49,7 @@ Every dispatch binds `flow_run_id` + carries `contact_id` + `send_id`
 | `doctor_verdict_repaint_failed` | ERROR | `board_service.py` — the whole step-4 repaint (commit + heal) degraded | `case_id`, `error` |
 | `doctor_verdict_reposted_on_rebuild` | INFO | `board_service.py::_heal_verdict` (G10 heal) | `case_id`, `round_no`, `message_id` |
 | `doctor_state_file_unmatched` | WARNING | `services/verdict_context.py::_file_no_of` | `case_id`, `slot_id` |
-| `doctor_brain_facts_built` | DEBUG | `apps/potential/adapters/doctor_history.py` | `contact_id`, `donor_age_gate_open` |
+| `doctor_brain_facts_built` | DEBUG | `apps/potential/adapters/doctor_history.py` | `contact_id`, `donor_age_gate_open`, `plan_remaining` (ф6 T14 — ОЖИДАЕТСЯ step count) |
 | `doctor_1st_verdict` / `doctor_2nd_verdict` | DEBUG | the fold branches | `event_id`, `contact_id` |
 | `doctor_1st_unknown_verdict_ignored` / `doctor_2nd_…` | ERROR | the fold branches (the girl's wait never closes → it must reach the error topic) | `event_id`, `contact_id`, `verdict` |
 
@@ -82,5 +82,7 @@ Doctor-flow rows:
 |---|---|---|---|
 | `topic_batch_dropped_no_case` | WARNING | `features/dialog/runner.py::build_doctor_batch_runner` — the topic died between enqueue and run; the line TEXTS ride the event (auditable) | `chat_id`, `thread_id`, `lines` |
 | `doctor_confirm_refused_no_rights` | INFO | `features/dialog/handlers.py::_run_doctor_confirm` — the D5 press gate | `case_id`, `manager_id` |
-| `topic_confirm_skipped_stale` | INFO | `_run_doctor_confirm` — buffered lines / a turn in flight; the rebuild re-presents ✅ | `case_id` |
+| `topic_confirm_skipped_stale` | INFO | `_run_doctor_confirm` (pre-check + submit fallback) / `_confirm_body` belt — buffered lines / a turn in flight | `case_id` / `flow_run_id`, `contact_id` |
+| `synthetic_confirm_line_enqueued` | INFO | `_run_doctor_confirm::_confirm_stale` (ф6 T15) — the stale ✅ re-queued as `SYNTHETIC_CONFIRM_PRESS` | `flow_run_id`, `case_id`, `contact_id` |
+| `synthetic_confirm_line_dropped` | INFO | `runner.py` drop-guard (ф6 T15) — the synthetic line dropped once the round's verdict is committed (no ghost re-confirm) | `case_id` |
 | `doctor_topic_swept_memory_cleared` | INFO | `scheduled_jobs.py::_run_doctor_topic_sweep_once` — the D6 session memory of a swept case is cleared | `case_id` |

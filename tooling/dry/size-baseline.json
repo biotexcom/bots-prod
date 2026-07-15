@@ -3,7 +3,7 @@
   "noqa": {
     "C901": 53,
     "PLR0912": 10,
-    "PLR0913": 46,
+    "PLR0913": 47,
     "PLR0915": 39
   },
   "file_length_allowlist": [

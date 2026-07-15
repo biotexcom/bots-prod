@@ -77,6 +77,7 @@ _TOOL_MODULES = (
     "apps.potential.mcp_producer_tools",
     "apps.lab.mcp_tools",
     "apps.doctor.mcp_tools",
+    "apps.doctor.mcp_tools_donor",
 )
 
 
@@ -261,7 +262,7 @@ async def cleanup_pg(test_pool: asyncpg.Pool):  # type: ignore[no-untyped-def]
 # =============================================================================
 
 
-async def create_test_contact_pg(
+async def create_test_contact_pg(  # noqa: PLR0913
     pool: asyncpg.Pool,
     name: str | None = "Ivanova Anna",
     city: str | None = "Ташкент",

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from unittest.mock import AsyncMock
 
 import asyncpg
@@ -41,8 +42,16 @@ async def _seed_d1_reject(pool: asyncpg.Pool, contact_id: int) -> None:
 
 
 async def test_preconditions_report_reject_and_open_gate(
-    test_pool: asyncpg.Pool, cleanup_pg: None
+    test_pool: asyncpg.Pool,
+    cleanup_pg: None,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # testing.md #16: preconditions compute the donor age gate off the business
+    # clock — freeze it so the age math is deterministic.
+    monkeypatch.setattr(
+        "apps.potential.adapters.donor_try_sink.business_today",
+        lambda: date(2026, 7, 15),
+    )
     cid = await _seed_contact(test_pool, "surrogate_donor")
     await _seed_d1_reject(test_pool, cid)
     sink = EventDonorTrySink(test_pool, AsyncMock(spec=DoctorDispatchService))

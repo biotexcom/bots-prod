@@ -9,7 +9,20 @@ from __future__ import annotations
 
 from datetime import date
 
+import pytest
+
 from apps.potential.common.calendar_strip import calendar_strip, weekday_mismatch
+
+
+def test_no_arg_strip_reads_the_frozen_business_clock(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # testing.md #16: the no-arg default reads business_today() — freeze it.
+    monkeypatch.setattr(
+        "apps.potential.common.calendar_strip.business_today",
+        lambda: date(2026, 7, 15),
+    )
+    assert calendar_strip().startswith("TODAY: 2026-07-15 (среда)\n")
 
 
 def test_strip_exact_for_a_monday() -> None:

@@ -108,6 +108,9 @@
 | `producer_tool_program_switched_write_failed` | ERROR | same | `manager_id`, `contact_id`, `send_id` — the implicit send-switch PROGRAM_SWITCHED write failed; send committed, success returned (fix-3) |
 | `dif_blocked_by_program` | INFO | `potential...handlers.card` | `telegram_id`, `contact_id` — a 💉 DIF click on a donor / surrogate+donor program (fix-3 §4.5D) |
 | `doctor_2nd_donor_blocked` | INFO | `potential...track_b.submenu_handler` | `telegram_id`, `contact_id`, `age`, `blocked_by` (`age`\|`doctor`) — fix-3 §4.5E (was `doctor_2nd_donor_age_blocked`) |
+| `treatment_conveyor_entered` | INFO | `potential...track_b.verdict_treatment_flow::enter_conveyor_treatment` | `telegram_id`, `contact_id`, `plan_step` — ф6 T12: 🤒 opened the pending conveyor cure step (GRILL-9) |
+| `analysis_conveyor_treatment_recorded` | INFO | `potential.services.analysis_service::record_conveyor_treatment` | `contact_id`, `telegram_id`, `scheduled_id`, `plan_step` — ф6 T12: ONE stamped ACTION_SCHEDULED (no legacy pair) |
+| `facts_weekday_refused` | INFO | `potential...track_b.producer_dialog::on_confirm` | `flow_run_id`, `contact_id`, `directive`, `appointment_date` — ф6 T13 seatbelt: the FACTS date clashed with a named weekday; SEATBELT fed back, no commit |
 | `passport_applied` | INFO | `potential.services.passport_service` | `contact_id`, `passport_id`, `passport_no`, `doc_type`, `name`, `dob`, `mrz_ok` |
 | `dialog_collapse_started` / `_completed` | INFO | `libs.flows.dialog_collapse` | `chat_id`, `dialog_len`; `_completed`: `mode` (`edited` \| `reposted`), `deleted` |
 | `analyses_sent_to_lab` | DEBUG | `potential.services.track_state.compute_analyses` | `event_id`, `contact_id` (fold accepted a SENT_TO_LAB) |

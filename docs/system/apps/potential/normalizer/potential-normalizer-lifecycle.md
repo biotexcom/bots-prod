@@ -35,6 +35,9 @@ two treatment flow files
 The QA assistant wires its own `ClaudeProcessManager` (default `sonnet`,
 `tools="Skill"`, surface `qa`) in `qa/providers/qa_provider.py`.
 
+**CALENDAR strip + weekday seatbelt (ф6 T13).** The first-input prompt of both
+producer surfaces carries a two-week `CALENDAR:` strip (`apps/potential/common/calendar_strip.py::calendar_strip`, clock = `business_today()`) so the model resolves a named weekday by LOOKUP on the grid, not arithmetic — wired into `producer_dialog._first_turn_prompt` (replacing the bare `TODAY:` line) and `text_input_cli._build_normalizer_prompt` (first-input branch only; corrections stay lean). Deterministic seatbelt: `producer_dialog.on_confirm` runs `weekday_mismatch(last_input_text, FACTS.appointment_date)` before committing — a named weekday clashing with the picked date refuses the ✅, feeds a `SEATBELT:` directive back, and re-presents the confirm (`facts_weekday_refused`; one extra confirm turn on the accepted G6 false positive).
+
 ## Process-per-question — no warm process, one explicit kill point
 
 `send()` drives SDK `query()`: ONE CLI subprocess per question, reaped in the
