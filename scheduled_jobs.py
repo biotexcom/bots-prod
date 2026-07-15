@@ -133,6 +133,7 @@ async def _run_doctor_topic_sweep_once(app: FastAPI) -> None:
     every overdue topic and, via `on_deleted`, repaints the board 📂 button blue
     (force_no_topic) BEFORE NULLing the DB thread (C5, the lab F4 ordering)."""
     from apps.doctor.config import DoctorRegistry
+    from apps.doctor.providers.operator import DoctorOperatorProcessManager
     from apps.doctor.repositories.case_repo import DoctorCaseRepository
     from apps.doctor.services.board_service import DoctorBoardService
     from apps.doctor.services.topic_sweep_source import (
@@ -149,12 +150,19 @@ async def _run_doctor_topic_sweep_once(app: FastAPI) -> None:
         board = await request.get(DoctorBoardService)
         case_repo = await request.get(DoctorCaseRepository)
         registry = await request.get(DoctorRegistry)
+        manager = await request.get(DoctorOperatorProcessManager)
         source = DoctorOverdueTopicSource(case_repo, registry)
 
         async def on_deleted(item: OverdueTopic) -> None:
             case_id = case_id_from_key(item.key)
             await board.refresh_board_keyboard(case_id, force_no_topic=True)
             await case_repo.mark_topic_swept(case_id)
+            # ф5а grill №6: the doctor holds session memory now — a swept topic
+            # must not leave a resumable interrogation behind (the next dialog
+            # on the same case would resume a stale session).
+            manager.stop_background(case_id)
+            await manager.clear_memory(case_id)
+            logger.info("doctor_topic_swept_memory_cleared", case_id=case_id)
 
         deleted = await topics.sweep(source, now=now_tashkent(), on_deleted=on_deleted)
     logger.info("doctor_topic_sweep_completed", deleted=deleted)

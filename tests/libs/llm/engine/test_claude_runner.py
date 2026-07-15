@@ -522,3 +522,48 @@ async def test_leave_closes_capture_with_outcome(test_pool: Any) -> None:
     m_none.surface = None
     await claude_runner.leave_claude_surface(999, (m_none,), operator_id=999)
     await recorder.drain()
+
+
+@pytest.mark.asyncio
+async def test_run_once_keys_the_session_by_tid_not_chat_id() -> None:
+    """ф5а §4.4 live-defect fix: for a group dialog the session pointer must be
+    keyed by the DIALOG (case/send id), never the group chat id — otherwise every
+    topic of one group shares one session and clear_memory clears a key that was
+    never written."""
+    bot = AsyncMock()
+    bot.send_message.return_value = MagicMock(message_id=1)
+    seen: list[int] = []
+
+    async def fake_send(tid: int, _prompt: str, **kwargs: Any) -> AsyncGenerator[Any]:
+        seen.append(tid)
+        on_init = kwargs.get("on_init")
+        if on_init is not None:
+            on_init()
+        yield _evt("end", "ok")
+
+    mgr = MagicMock()
+    mgr.send = fake_send
+    # Negative chat id (a group) — the tid keys the session, the chat routes UI.
+    await run_once(bot, -100500, cast(ClaudeProcessManager, mgr), "p", tid=42)
+    assert seen == [42]
+
+
+@pytest.mark.asyncio
+async def test_run_once_defaults_tid_to_chat_id() -> None:
+    """No tid → the session is keyed by chat_id (every existing DM caller stays
+    behaviour-identical)."""
+    bot = AsyncMock()
+    bot.send_message.return_value = MagicMock(message_id=1)
+    seen: list[int] = []
+
+    async def fake_send(tid: int, _prompt: str, **kwargs: Any) -> AsyncGenerator[Any]:
+        seen.append(tid)
+        on_init = kwargs.get("on_init")
+        if on_init is not None:
+            on_init()
+        yield _evt("end", "ok")
+
+    mgr = MagicMock()
+    mgr.send = fake_send
+    await run_once(bot, -777, cast(ClaudeProcessManager, mgr), "p")
+    assert seen == [-777]

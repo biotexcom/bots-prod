@@ -125,9 +125,11 @@ def build_doctor_operator_config(
 ) -> SurfaceConfig:
     """The doctor-operator surface (ф5 §4.3): RU output (the doctor group is
     Russian; Ukrainian input is understood and answered in RU), no SDK built-ins
-    (its hand is the MCP record_response), memory-less — STATE/HISTORY are
-    rebuilt from the DB per dialog and the live interrogation rides the process
-    itself. Sonnet 5, own pool."""
+    (its hand is the MCP record_response). STATE/HISTORY are rebuilt from the DB
+    at the first turn; the live interrogation resumes through the Redis session
+    store (namespace "doctor", keyed by the dialog's case id) — the engine is
+    process-per-question, so resume happens ONLY via a store (ф5а §4.4).
+    Sonnet 5, own pool."""
     return SurfaceConfig(
         surface=Surface.DOCTOR_OPERATOR,
         brain_dir=brain_dir,
@@ -137,6 +139,7 @@ def build_doctor_operator_config(
         model=MODEL_SONNET,
         common=common_paths,
         disallowed_tools=DENY_ALL_FS,
+        memory_namespace="doctor",  # ф5а D6: the doctor holds session memory now
     )
 
 

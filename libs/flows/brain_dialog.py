@@ -522,6 +522,7 @@ async def _turn_task_body(
         tool_context=tool_context,
         message_thread_id=deps.target.thread_id,
         capture=capture,
+        tid=deps.dialog_key,
     )
 
     current = await deps.state.get_state()
@@ -715,6 +716,7 @@ async def _confirm_turn_body(
         tool_context=tool_context,
         message_thread_id=deps.target.thread_id,
         capture=capture,
+        tid=deps.dialog_key,
     )
 
     # C7 (fix-4 §4.1): a committed DB trace OR a code-set post-success delivery

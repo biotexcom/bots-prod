@@ -91,6 +91,9 @@ async def test_container_resolves_the_doctor_operator_manager(
         manager = await container.get(DoctorOperatorProcessManager)
         assert isinstance(manager, DoctorOperatorProcessManager)
         assert Surface.DOCTOR_OPERATOR in SURFACES
+        store = manager.session_store
+        assert store is not None  # ф5а D6: the doctor holds memory now
+        assert store._surface == "doctor"  # the new namespace literal
     finally:
         await container.close()
 
@@ -120,7 +123,7 @@ async def test_surface_row_is_equality_pinned(settings: Settings) -> None:
         )
         assert cfg.output_language == "ru"
         assert cfg.model == MODEL_SONNET
-        assert cfg.memory_namespace is None  # memory-less — STATE rebuilt per turn
+        assert cfg.memory_namespace == "doctor"  # ф5а D6: keyed session memory
         assert cfg.disallowed_tools == DENY_ALL_FS
         assert cfg.tools == ""
     finally:

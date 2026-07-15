@@ -968,3 +968,16 @@ async def test_uz_guard_amends_shown(test_pool: asyncpg.Pool) -> None:
     )
     assert row2 is not None
     assert "shown" not in row2["payload"]
+
+
+async def test_feed_input_keys_run_once_by_dialog_key(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    """ф5а T4: the DM producer keys the session by dialog_key (== chat for a DM,
+    but the group runner passes the case/send id) — run_once must forward it."""
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    feed_run_once = AsyncMock(return_value=("Ответ", None))
+    with patch("libs.flows.brain_dialog.run_once", feed_run_once):
+        await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
+        await drain_pending_streams()
+    assert feed_run_once.await_args.kwargs["tid"] == engine_deps.dialog_key

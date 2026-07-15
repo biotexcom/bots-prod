@@ -113,7 +113,7 @@ async def _animate(
             return
 
 
-async def run_once(  # noqa: C901
+async def run_once(  # noqa: C901, PLR0913
     bot: Bot,
     chat_id: int,
     process_manager: ClaudeProcessManager,
@@ -123,6 +123,7 @@ async def run_once(  # noqa: C901
     tool_context: ToolContext | None = None,
     message_thread_id: int | None = None,
     capture: DialogHandle | None = None,
+    tid: int | None = None,
 ) -> tuple[str, str | None]:
     """Run one fresh Claude process behind a placeholder + waiting animation.
 
@@ -132,7 +133,13 @@ async def run_once(  # noqa: C901
     `message_thread_id` places the placeholder in a group topic (edits/deletes
     address it by message_id — no thread arg, Bot API). `capture` (ф2) is the
     brain dialog handle the engine records this turn's message/reply on.
+    `tid` keys the manager SESSION (`send()`'s first arg — the session pointer,
+    `_active`, `stop()`); None → `chat_id`. A group dialog keys by the DIALOG
+    (case/send id), never the shared group chat id — otherwise every topic of
+    one group would share one session (ф5а §4.4). The placeholder/animation/
+    deletes keep using `chat_id` — they address the CHAT.
     """
+    session_tid = tid if tid is not None else chat_id
     started = asyncio.Event()
     try:
         placeholder = await bot.send_message(
@@ -161,7 +168,7 @@ async def run_once(  # noqa: C901
         # aclosing → send()'s finally (process reap) runs even if WE are cancelled.
         async with contextlib.aclosing(
             process_manager.send(
-                chat_id,
+                session_tid,
                 prompt,
                 remember=remember,
                 on_init=started.set,

@@ -2,9 +2,11 @@
 
 The brain that runs inside a girl's topic in a doctor's group: it interrogates
 the doctor to a complete verdict and records it through `record_response`.
-Memory-less (STATE/HISTORY are rebuilt from the DB at the first turn — the live
-interrogation rides the process itself), RU output, own concurrency pool
-(DI §15). Auto-discovered — zero edits elsewhere.
+STATE/HISTORY are rebuilt from the DB at the first turn; the live interrogation
+resumes through the Redis session store (namespace "doctor", keyed by the
+dialog's case id) — the engine is process-per-question, so resume happens ONLY
+via a store (ф5а §4.4). RU output, own concurrency pool (DI §15).
+Auto-discovered — zero edits elsewhere.
 """
 
 from __future__ import annotations
@@ -12,6 +14,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 
 from dishka import Provider, Scope, provide
+from redis.asyncio import Redis
 
 from libs.core.config import Settings
 from libs.llm.capture.recorder import DialogRecorder
@@ -22,6 +25,7 @@ from libs.llm.engine.normalizer_surface import (
     build_doctor_operator_config,
     register_surface,
 )
+from libs.llm.engine.redis_session_store import RedisSessionStore
 from libs.models.enums import Surface
 
 
@@ -36,6 +40,7 @@ class DoctorOperatorProvider(Provider):
         settings: Settings,
         operator_pool: DoctorOperatorPool,
         recorder: DialogRecorder,
+        redis: Redis,
     ) -> AsyncIterator[DoctorOperatorProcessManager]:
         brain_dir = settings.doctor_operator_project_path
         if not brain_dir:
@@ -68,7 +73,10 @@ class DoctorOperatorProvider(Provider):
             disallowed_tools=cfg.disallowed_tools,
             tools=cfg.tools,
             model=cfg.model,
-            session_store=None,  # memory-less — design §4.3
+            # ф5а D6: the doctor holds session memory now (namespace "doctor",
+            # keyed by the dialog's case id) — resume across turns of one
+            # interrogation happens ONLY via the store (process-per-question).
+            session_store=RedisSessionStore(redis, surface="doctor"),
             pool=cfg.pool,
             recorder=recorder,
             surface=Surface.DOCTOR_OPERATOR,
