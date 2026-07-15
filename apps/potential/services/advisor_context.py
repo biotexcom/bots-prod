@@ -22,6 +22,7 @@ from apps.potential.repositories.passport_repo import (
     PassportRecord,
     PassportRepository,
 )
+from apps.potential.services.program_age_block import conduit_gates_for_card
 from apps.potential.services.track_state.effective_program import (
     compute_effective_program,
 )
@@ -352,9 +353,30 @@ def _blocks_part(card: PotentialCardData) -> str | None:
     if b.dif_blocked_by_program:
         program = compute_effective_program(card.contact.program_type, card.events)
         parts.append(f"DIF: blocked by program ({program})")
+    # ф6 §4.15-3: the computed ДИФ/Вылет gate line so the brain refuses a
+    # blocked ask BEFORE any confirm. English labels; emit only when blocked.
+    gates = conduit_gates_for_card(card)
+    if gates.dif_cause is not None or gates.flight_cause is not None:
+        dif = f"blocked ({gates.dif_cause})" if gates.dif_cause else "open"
+        flight = f"blocked ({gates.flight_cause})" if gates.flight_cause else "open"
+        parts.append(f"dif: {dif} · flight: {flight}")
     if not parts:
         return None
     return "age/program blocks: " + "; ".join(parts)
+
+
+def _doctor_plan_part(card: PotentialCardData) -> str | None:
+    """ф6 §4.15-3: the numbered doctor plan — remaining + started steps with
+    their ORIGINAL order numbers (done steps omitted, §4.1 no re-numbering)."""
+    shown = [s for s in card.verdict_plan.steps if not s.done]
+    if not shown:
+        return None
+    items: list[str] = []
+    for s in shown:
+        icon = "🤒" if s.step == "treatment" else "🧪"
+        started = " (started)" if s.started else ""
+        items.append(f"step {s.order} {icon} {s.text_ru}{started}")
+    return "doctor plan: " + " · ".join(items)
 
 
 def _render_current_state(
@@ -389,6 +411,9 @@ def _render_current_state(
     parts.append(_stage("doctor 1st", card.doctor_1st.kind, d1_detail))
     parts.append(_treatment_part(card))
     parts.append(_stage("doctor 2nd", card.doctor_2nd.kind))
+    plan_line = _doctor_plan_part(card)
+    if plan_line:
+        parts.append(plan_line)
     parts.append(_stage("Other blocker", card.track_c.kind))
     if card.track_d.dif_date:
         parts.append(f"DIF: {card.track_d.dif_date}")
