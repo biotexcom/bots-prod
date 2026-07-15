@@ -162,9 +162,7 @@ class TopicTurnQueue:
     async def scan_pending(self) -> list[TopicKey]:
         """Every topic key with a non-empty queue (startup recovery)."""
         keys: list[TopicKey] = []
-        async for name in self._redis.scan_iter(
-            match="brain_dialog:q:*", count=100
-        ):
+        async for name in self._redis.scan_iter(match="brain_dialog:q:*", count=100):
             # chat ids are NEGATIVE — rsplit on the last two ':' only.
             _, chat_s, slot_s = name.rsplit(":", 2)
             slot = int(slot_s)
@@ -308,9 +306,7 @@ class TopicTurnConductor:
                     break
                 await asyncio.sleep(deadline - now)
             arm = self._first_at.get(key)
-            waited = (
-                asyncio.get_running_loop().time() - arm if arm is not None else 0.0
-            )
+            waited = asyncio.get_running_loop().time() - arm if arm is not None else 0.0
             self._first_at.pop(key, None)
             self._deadline.pop(key, None)
             self._ensure_worker(key, waited_s=waited)

@@ -38,6 +38,7 @@ from libs.llm.capture.model import DialogOutcome
 from libs.llm.engine.claude_runner import leave_claude_surface
 from libs.models.enums import Surface
 from libs.telegram.delete_messages import delete_messages_chunked
+from libs.telegram.direct_address import is_direct_address
 from libs.templates.flows import FlowPrompts
 from libs.templates.topic_group import TopicGroupTemplates
 
@@ -55,25 +56,6 @@ async def _retire_live_keyboards(msg: Message, state: FSMContext) -> None:
             await msg.bot.edit_message_reply_markup(
                 chat_id=msg.chat.id, message_id=int(mid), reply_markup=None
             )
-
-
-async def _is_direct_address(msg: Message) -> bool:
-    """§4.18-A2 direct-address bypass: a reply to the BOT or the bot's @username
-    / name token in the text flushes the batch immediately."""
-    assert msg.bot is not None
-    reply = msg.reply_to_message
-    if (
-        reply is not None
-        and reply.from_user is not None
-        and reply.from_user.id == msg.bot.id
-    ):
-        return True
-    me = await msg.bot.me()  # cached by aiogram after the first call
-    text = (msg.text or "").casefold()
-    if me.username and f"@{me.username.casefold()}" in text:
-        return True
-    first = (me.first_name or "").casefold()
-    return bool(first) and first in text.split()
 
 
 def create_doctor_dialog_router() -> Router:
@@ -121,7 +103,7 @@ def create_doctor_dialog_router() -> Router:
         await conductor.submit(
             TopicKey(chat_id=msg.chat.id, thread_id=msg.message_thread_id),
             line,
-            urgent=await _is_direct_address(msg),
+            urgent=await is_direct_address(msg),
         )
 
     @router.message()
@@ -151,8 +133,14 @@ def create_doctor_dialog_router() -> Router:
         conductor: FromDishka[TopicTurnConductor],
     ) -> None:
         await _run_doctor_confirm(
-            cb, state, callback_answer, dishka_container, dialog, board,
-            manager, conductor,
+            cb,
+            state,
+            callback_answer,
+            dishka_container,
+            dialog,
+            board,
+            manager,
+            conductor,
         )
 
     @router.callback_query(

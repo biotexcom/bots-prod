@@ -180,9 +180,7 @@ async def test_general_text_enters_dialog_engine(
         seen.append({"prompt": args[3], "route": kwargs.get("route")})
         return ("Ertaga tayyor bo'ladi.", None)
 
-    with patch(
-        "libs.flows.brain_dialog.run_once", AsyncMock(side_effect=scripted)
-    ):
+    with patch("libs.flows.brain_dialog.run_once", AsyncMock(side_effect=scripted)):
         await lab_e2e_bot.dispatcher.feed_update(lab_e2e_bot.bot, update)
         # the batch turn runs in the conductor's worker — poll it home while
         # the model boundary is still patched.

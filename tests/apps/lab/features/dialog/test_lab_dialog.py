@@ -173,9 +173,7 @@ async def test_general_topic_text_is_enqueued_without_a_send_lookup(
     mocks.repo.by_thread.assert_not_awaited()
 
 
-async def test_dead_girl_topic_is_ignored(
-    mocks: _Mocks
-) -> None:
+async def test_dead_girl_topic_is_ignored(mocks: _Mocks) -> None:
     mocks.repo.by_thread.return_value = None
     conductor = await _run_text(mocks, _msg())
     conductor.submit.assert_not_awaited()
@@ -221,9 +219,7 @@ class _FakeContainer:
         return False
 
 
-def _runner_container(
-    mocks: _Mocks, storage: BaseStorage
-) -> _FakeContainer:
+def _runner_container(mocks: _Mocks, storage: BaseStorage) -> _FakeContainer:
     bot = MagicMock(spec=Bot)
     bot.id = 1  # matches topic_storage_key's default bot_id so state reads align
     return _FakeContainer(
@@ -279,6 +275,7 @@ async def test_first_batch_composes_role_place_and_raw_input(
         MemoryStorage(),
         (_line(600, "Ertaga keladi"), _line(601, "yana", reply="вопрос")),
     )
+    assert rtt.await_args is not None
     prompt = rtt.await_args.kwargs["prompt"]
     assert prompt.startswith("ROLE: lab-dialog")
     assert "PLACE:" in prompt
@@ -302,6 +299,7 @@ async def test_general_batch_keys_negative_lab_id(mocks: _Mocks) -> None:
             (_line(600, "Umumiy savol"),),
             BatchInfo(waited_s=0.0, rebuild_streak=0),
         )
+    assert rtt.await_args is not None
     assert rtt.await_args.args[0].dialog_key == -LAB_ID
     mocks.repo.by_thread.assert_not_awaited()
 
@@ -323,6 +321,7 @@ async def test_rebuild_prepends_and_reply_target_is_the_last_reply_line(
         (_line(600, "a", reply_id=111), _line(601, "b", reply_id=222)),
         rebuild=1,
     )
+    assert rtt.await_args is not None
     assert rtt.await_args.kwargs["prompt"].startswith("REBUILD:")
     data = await _state(storage).get_data()
     assert data["reply_target"] == 222  # the LAST reply-carrying line
@@ -389,8 +388,13 @@ async def test_confirm_commits_sink_and_posts_final_off_handler(mocks: _Mocks) -
     assert sent["chat_id"] == GROUP_ID
     assert sent["text"] == "Javob tayyor"
     mocks.sink.lab_message.assert_awaited_once_with(
-        contact_id=101, send_id=5, text_uz="Javob tayyor", text_ru="Ответ готов",
-        file_ids=[], reply_to_message_id=333, created_by=9001,
+        contact_id=101,
+        send_id=5,
+        text_uz="Javob tayyor",
+        text_ru="Ответ готов",
+        file_ids=[],
+        reply_to_message_id=333,
+        created_by=9001,
     )
     await mocks.conductor.shutdown()
 
@@ -403,8 +407,12 @@ async def test_confirm_with_queued_lines_is_skipped_stale(mocks: _Mocks) -> None
             mocks,
             MemoryStorage(),
             {
-                "send_id": 5, "contact_id": 101, "confirm_body": "Javob",
-                "confirm_facts": "{}", "dialog_msg_ids": [600], "initiator_id": 9001,
+                "send_id": 5,
+                "contact_id": 101,
+                "confirm_body": "Javob",
+                "confirm_facts": "{}",
+                "dialog_msg_ids": [600],
+                "initiator_id": 9001,
             },
         )
     mocks.sink.lab_message.assert_not_awaited()
@@ -420,8 +428,11 @@ async def test_confirm_sink_failure_keeps_dialog_open(mocks: _Mocks) -> None:
         mocks,
         storage,
         {
-            "send_id": 5, "contact_id": 101, "confirm_body": "Javob",
-            "confirm_facts": '{"text_ru": "Ответ"}', "dialog_msg_ids": [600],
+            "send_id": 5,
+            "contact_id": 101,
+            "confirm_body": "Javob",
+            "confirm_facts": '{"text_ru": "Ответ"}',
+            "dialog_msg_ids": [600],
             "initiator_id": 9001,
         },
     )

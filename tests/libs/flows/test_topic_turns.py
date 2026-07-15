@@ -121,6 +121,43 @@ async def test_quiet_window_batches_a_burst_into_one_runner_call(
     await conductor.shutdown()
 
 
+async def test_continuous_chatter_still_flushes_at_the_batch_wait_cap(
+    redis: FakeRedis, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ф5а post-work mutation gap: the deadline is `min(quiet, first + cap)` —
+    a topic that never goes quiet (each line re-arms the window) MUST still
+    flush at MAX_BATCH_WAIT_S, not wait for silence."""
+    monkeypatch.setattr(topic_turns, "QUIET_WINDOW_S", 0.05)
+    monkeypatch.setattr(topic_turns, "MAX_BATCH_WAIT_S", 0.15)
+    # Take the size-flush escape hatch away — ONLY the wait cap may fire here.
+    monkeypatch.setattr(topic_turns, "MAX_BATCH_LINES", 10_000)
+    fired = asyncio.Event()
+
+    async def runner(
+        key: TopicKey, lines: tuple[TopicLine, ...], info: BatchInfo
+    ) -> TurnOutcome:
+        fired.set()
+        return TurnOutcome.POSTED
+
+    conductor = TopicTurnConductor(TopicTurnQueue(redis))
+    conductor.register_runner(Surface.DOCTOR_OPERATOR, runner)
+
+    async def _chatter() -> None:
+        mid = 0
+        while not fired.is_set():
+            mid += 1
+            await conductor.submit(_KEY, _line(mid))
+            await asyncio.sleep(0.02)  # < QUIET_WINDOW_S — never a quiet gap
+
+    chatter = asyncio.create_task(_chatter())
+    try:
+        await asyncio.wait_for(fired.wait(), timeout=1.0)
+    finally:
+        chatter.cancel()
+        await asyncio.gather(chatter, return_exceptions=True)
+        await conductor.shutdown()
+
+
 async def test_urgent_flushes_immediately(
     redis: FakeRedis, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -279,8 +316,6 @@ async def test_runner_missing_logs_error_and_preserves_the_queue(
     # NO runner registered for the surface.
     with capture_logs() as logs:
         await conductor.submit(_KEY, _line(1), urgent=True)
-        await _wait_for(
-            lambda: any(r["event"] == "topic_runner_missing" for r in logs)
-        )
+        await _wait_for(lambda: any(r["event"] == "topic_runner_missing" for r in logs))
     assert await conductor.queue.size(_KEY) == 1  # lines preserved
     await conductor.shutdown()

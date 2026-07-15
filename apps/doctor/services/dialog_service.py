@@ -139,9 +139,7 @@ class DoctorDialogService:
             lines.append(prefixed)
         block = "\n".join(lines)
         if first_turn:
-            prompt = await self._first_turn_prompt(
-                case=topic.case, input_block=block
-            )
+            prompt = await self._first_turn_prompt(case=topic.case, input_block=block)
         else:
             prompt = f"INPUT:\n{block}"
         return f"{REBUILD_LINE}\n{prompt}" if rebuild else prompt

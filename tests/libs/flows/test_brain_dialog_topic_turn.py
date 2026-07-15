@@ -3,6 +3,7 @@ outcomes) and the engine-wide marker scrubber."""
 
 from __future__ import annotations
 
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -33,9 +34,7 @@ def deps() -> BrainTurnDeps:
         manager=AsyncMock(),
         state=FSMContext(
             storage=MemoryStorage(),
-            key=StorageKey(
-                bot_id=1, chat_id=_CHAT, user_id=_CHAT, thread_id=_THREAD
-            ),
+            key=StorageKey(bot_id=1, chat_id=_CHAT, user_id=_CHAT, thread_id=_THREAD),
         ),
         target=DialogTarget(chat_id=_CHAT, thread_id=_THREAD),
         dialog_key=99,
@@ -51,6 +50,15 @@ def ctx() -> ToolContext:
         bot=AsyncMock(),
         container=MagicMock(),
     )
+
+
+def _sent(deps: BrainTurnDeps) -> AsyncMock:
+    """`BrainTurnDeps.bot` is typed `Bot`; here it is always an AsyncMock."""
+    return cast(AsyncMock, deps.bot.send_message)
+
+
+def _photo(deps: BrainTurnDeps) -> AsyncMock:
+    return cast(AsyncMock, deps.bot.send_photo)
 
 
 async def _pending_true() -> bool:
@@ -78,13 +86,16 @@ async def test_rebuild_discards_the_draft_and_posts_nothing(
         structlog.testing.capture_logs() as logs,
     ):
         outcome = await run_topic_turn(
-            deps, prompt="INPUT: x", tool_context=ctx, log_extra={},
+            deps,
+            prompt="INPUT: x",
+            tool_context=ctx,
+            log_extra={},
             pending_input=_pending_true,
         )
 
     assert outcome is TurnOutcome.REBUILD
-    deps.bot.send_message.assert_not_called()
-    deps.bot.send_photo.assert_not_called()
+    _sent(deps).assert_not_called()
+    _photo(deps).assert_not_called()
     data = await deps.state.get_data()
     assert "confirm_toast" not in data  # stash untouched on a discarded draft
     assert any(r["event"] == "brain_dialog_turn_rebuilt" for r in logs)
@@ -97,7 +108,10 @@ async def test_pending_check_runs_before_confirm_stash(
     reply = "Подтвердите\n\n[[CONFIRM]]"
     with patch("libs.flows.brain_dialog.run_once", _run_once(reply)):
         await run_topic_turn(
-            deps, prompt="x", tool_context=ctx, log_extra={},
+            deps,
+            prompt="x",
+            tool_context=ctx,
+            log_extra={},
             pending_input=_pending_true,
         )
     data = await deps.state.get_data()
@@ -108,14 +122,17 @@ async def test_posted_turn_returns_posted_and_sends(
     deps: BrainTurnDeps, ctx: ToolContext
 ) -> None:
     await deps.state.set_state(BrainDialogSG.in_dialog)
-    deps.bot.send_message.return_value = MagicMock(message_id=101)
+    _sent(deps).return_value = MagicMock(message_id=101)
     with patch("libs.flows.brain_dialog.run_once", _run_once("❓ Какая программа?")):
         outcome = await run_topic_turn(
-            deps, prompt="x", tool_context=ctx, log_extra={},
+            deps,
+            prompt="x",
+            tool_context=ctx,
+            log_extra={},
             pending_input=_pending_false,
         )
     assert outcome is TurnOutcome.POSTED
-    deps.bot.send_message.assert_awaited_once()
+    _sent(deps).assert_awaited_once()
     data = await deps.state.get_data()
     assert 101 in data["dialog_msg_ids"]
     assert await deps.state.get_state() == BrainDialogSG.in_dialog.state
@@ -130,26 +147,30 @@ async def test_silent_pass_returns_silent(
         _run_once("[[SILENT: они говорят между собой]]"),
     ):
         outcome = await run_topic_turn(
-            deps, prompt="x", tool_context=ctx, log_extra={},
+            deps,
+            prompt="x",
+            tool_context=ctx,
+            log_extra={},
             pending_input=_pending_false,
         )
     assert outcome is TurnOutcome.SILENT
-    deps.bot.send_message.assert_not_called()
+    _sent(deps).assert_not_called()
 
 
 async def test_error_turn_posts_banner_and_returns_posted(
     deps: BrainTurnDeps, ctx: ToolContext
 ) -> None:
     await deps.state.set_state(BrainDialogSG.in_dialog)
-    with patch(
-        "libs.flows.brain_dialog.run_once", _run_once("", error="boom")
-    ):
+    with patch("libs.flows.brain_dialog.run_once", _run_once("", error="boom")):
         outcome = await run_topic_turn(
-            deps, prompt="x", tool_context=ctx, log_extra={},
+            deps,
+            prompt="x",
+            tool_context=ctx,
+            log_extra={},
             pending_input=_pending_false,
         )
     assert outcome is TurnOutcome.POSTED
-    deps.bot.send_message.assert_awaited()  # the banner
+    _sent(deps).assert_awaited()  # the banner
 
 
 async def test_stale_state_discard_returns_dropped(
@@ -158,11 +179,14 @@ async def test_stale_state_discard_returns_dropped(
     # No brain state set → the dialog was left (cancel/start race).
     with patch("libs.flows.brain_dialog.run_once", _run_once("любой ответ")):
         outcome = await run_topic_turn(
-            deps, prompt="x", tool_context=ctx, log_extra={},
+            deps,
+            prompt="x",
+            tool_context=ctx,
+            log_extra={},
             pending_input=_pending_false,
         )
     assert outcome is TurnOutcome.DROPPED
-    deps.bot.send_message.assert_not_called()
+    _sent(deps).assert_not_called()
 
 
 # -- scrubber -------------------------------------------------------------
@@ -173,12 +197,10 @@ async def test_stale_state_discard_returns_dropped(
     [
         ("[[SILENT: reason\n...continuation]]\nтело ответа", "[[SILENT:"),
         ("привет\n[[TOAST: готово]]\nмир", "[[TOAST:"),
-        ("[[FACTS: {\"name\": 1}\nхвост]]\nостаток", "[[FACTS:"),
+        ('[[FACTS: {"name": 1}\nхвост]]\nостаток', "[[FACTS:"),
     ],
 )
-def test_scrubber_drops_marker_fragments_and_warns(
-    text: str, must_absent: str
-) -> None:
+def test_scrubber_drops_marker_fragments_and_warns(text: str, must_absent: str) -> None:
     with structlog.testing.capture_logs() as logs:
         out = scrub_marker_fragments(text, {})
     assert must_absent not in out

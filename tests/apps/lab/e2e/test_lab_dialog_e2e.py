@@ -176,9 +176,7 @@ async def test_engine_error_banners_and_reopens_input(
             # lab surface speaks Uzbek — the fallback's UZ branch
             if "Qayta ishlab" in _text(c) or "⚠️" in _text(c)
         ]
-        assert banner_calls, [
-            _text(c) for c in mocks.bot.send_message.await_args_list
-        ]
+        assert banner_calls, [_text(c) for c in mocks.bot.send_message.await_args_list]
         assert all(
             c.kwargs.get("message_thread_id") == THREAD_ID for c in banner_calls
         ), banner_calls

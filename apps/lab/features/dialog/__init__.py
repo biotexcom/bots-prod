@@ -40,9 +40,7 @@ async def setup(
 
     # ф5а: the lab topic runner drives batched turns off the conductor.
     conductor = await container.get(TopicTurnConductor)
-    conductor.register_runner(
-        Surface.LAB_OPERATOR, build_lab_batch_runner(container)
-    )
+    conductor.register_runner(Surface.LAB_OPERATOR, build_lab_batch_runner(container))
 
     router = create_lab_dialog_router()  # name="lab_dialog"
 

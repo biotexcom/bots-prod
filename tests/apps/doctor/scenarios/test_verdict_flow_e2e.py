@@ -274,9 +274,7 @@ async def _topic_state(container: AsyncContainer) -> FSMContext:
     """The topic-shared FSM (CHAT_TOPIC key) over the container's storage —
     exactly the context the runner and the confirm handler read."""
     storage = await container.get(BaseStorage)
-    return FSMContext(
-        storage=storage, key=topic_storage_key(_GROUP, _THREAD, _BOT_ID)
-    )
+    return FSMContext(storage=storage, key=topic_storage_key(_GROUP, _THREAD, _BOT_ID))
 
 
 def _handler(router_event: Any, name: str) -> Any:
@@ -462,13 +460,17 @@ async def _dispatch_and_choose_cure_first(
     assert await svc.dispatch_one(contact_id=contact_id, send_id=send_id) is True
     case_id = await _case_id(test_pool, contact_id)
     await _tap(
-        container, bot,
-        act=DoctorVerdictAction.CHOOSE, kind=ChosenKind.CURE_FIRST,
+        container,
+        bot,
+        act=DoctorVerdictAction.CHOOSE,
+        kind=ChosenKind.CURE_FIRST,
         case_id=case_id,
     )
     await _tap(
-        container, bot,
-        act=DoctorVerdictAction.CONFIRM, kind=ChosenKind.CURE_FIRST,
+        container,
+        bot,
+        act=DoctorVerdictAction.CONFIRM,
+        kind=ChosenKind.CURE_FIRST,
         case_id=case_id,
     )
     snap = await test_pool.fetchval(
@@ -502,20 +504,15 @@ async def test_two_writers_one_dialog_citation_double_lock_and_fold_close(
         async def scripted(*args: Any, **kwargs: Any) -> tuple[str, str | None]:
             prompts.append(args[3])
             return (
-                "Вердикт: сначала лечение.\n"
-                "[[TOAST: Записываю вердикт…]]\n[[CONFIRM]]",
+                "Вердикт: сначала лечение.\n[[TOAST: Записываю вердикт…]]\n[[CONFIRM]]",
                 None,
             )
 
-        with patch(
-            "libs.flows.brain_dialog.run_once", AsyncMock(side_effect=scripted)
-        ):
+        with patch("libs.flows.brain_dialog.run_once", AsyncMock(side_effect=scripted)):
             doctor_mid = await _write(
                 container, bot, "феррум лек 1 таб 2 раза в день месяц, потом оак"
             )
-            nurse_mid = await _write(
-                container, bot, "карта чистая", user_id=_NURSE_TG
-            )
+            nurse_mid = await _write(container, bot, "карта чистая", user_id=_NURSE_TG)
             await _wait(lambda: len(prompts) == 1)
             await _wait(lambda: not conductor._lock(_KEY).locked())
 
@@ -539,7 +536,8 @@ async def test_two_writers_one_dialog_citation_double_lock_and_fold_close(
         # 4. the DOCTOR presses ✅ — the real tool verifies the CITED author
         file_no = snap["rounds"][-1]["file_refs"][0]["file_no"]
         await _press_confirm(
-            container, bot,
+            container,
+            bot,
             tool_args={
                 "kind": "cure_first",
                 "motivation": "ОАК — гемоглобин 90, анемия",
@@ -637,9 +635,7 @@ async def test_rebuild_before_send_discards_the_stale_draft(
         # the discarded draft posted NOTHING; the re-run sees the full picture
         assert "анемия" in prompts[1] and "ферритин" in prompts[1]
         assert prompts[1].count("INPUT:") == 1
-        sent_texts = [
-            c.kwargs.get("text", "") for c in bot.send_message.call_args_list
-        ]
+        sent_texts = [c.kwargs.get("text", "") for c in bot.send_message.call_args_list]
         assert sum("Понял, жду деталей." in t for t in sent_texts) == 1
         await conductor.shutdown()
     finally:
@@ -679,9 +675,7 @@ async def test_restart_recovery_replays_the_buffered_line(
             prompts.append(args[3])
             return ("❓ На чём основано решение?", None)
 
-        with patch(
-            "libs.flows.brain_dialog.run_once", AsyncMock(side_effect=scripted)
-        ):
+        with patch("libs.flows.brain_dialog.run_once", AsyncMock(side_effect=scripted)):
             await conductor.flush_pending_on_startup()
             await _wait(lambda: len(prompts) == 1)
 
@@ -715,16 +709,15 @@ async def test_a_tool_refusal_keeps_the_dialog_open_and_writes_nothing(
             prompts.append(args[3])
             return ("Вердикт: лечение.\n[[TOAST: Записываю…]]\n[[CONFIRM]]", None)
 
-        with patch(
-            "libs.flows.brain_dialog.run_once", AsyncMock(side_effect=scripted)
-        ):
+        with patch("libs.flows.brain_dialog.run_once", AsyncMock(side_effect=scripted)):
             doctor_mid = await _write(container, bot, "лечение")
             await _wait(lambda: len(prompts) == 1)
             await _wait(lambda: not conductor._lock(_KEY).locked())
 
         # the brain forgot the evidence — the CODE refuses (invariant 1)
         await _press_confirm(
-            container, bot,
+            container,
+            bot,
             tool_args={
                 "kind": "cure_first",
                 "motivation": "анемия",
@@ -765,9 +758,12 @@ async def test_a_nurse_may_not_tap_a_verdict_for_a_first_time_girl(
         case_id = await _case_id(test_pool, contact_id)
 
         answer = await _tap(
-            container, bot,
-            act=DoctorVerdictAction.CHOOSE, kind=ChosenKind.APPROVED,
-            case_id=case_id, user_id=_NURSE_TG,
+            container,
+            bot,
+            act=DoctorVerdictAction.CHOOSE,
+            kind=ChosenKind.APPROVED,
+            case_id=case_id,
+            user_id=_NURSE_TG,
         )
 
         assert answer.text  # the plain no-access toast

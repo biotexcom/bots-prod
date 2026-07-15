@@ -42,6 +42,7 @@ from libs.llm.capture.model import DialogOutcome
 from libs.llm.engine.claude_runner import leave_claude_surface
 from libs.models.enums import Surface
 from libs.telegram.delete_messages import delete_messages_chunked
+from libs.telegram.direct_address import is_direct_address
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import GENERAL_THREAD_ID
 
@@ -58,25 +59,6 @@ async def _retire_live_keyboards(
     for mid in data.get("dialog_msg_ids", []):
         with contextlib.suppress(TelegramBadRequest):
             await sender.edit_message_reply_markup(msg.chat.id, int(mid), None)
-
-
-async def _is_direct_address(msg: Message) -> bool:
-    """§4.18-A2 direct-address bypass: a reply to the BOT or the bot's @username
-    / name token in the text flushes the batch immediately."""
-    assert msg.bot is not None
-    reply = msg.reply_to_message
-    if (
-        reply is not None
-        and reply.from_user is not None
-        and reply.from_user.id == msg.bot.id
-    ):
-        return True
-    me = await msg.bot.me()  # cached by aiogram after the first call
-    text = (msg.text or "").casefold()
-    if me.username and f"@{me.username.casefold()}" in text:
-        return True
-    first = (me.first_name or "").casefold()
-    return bool(first) and first in text.split()
 
 
 def create_lab_dialog_router() -> Router:  # noqa: C901, PLR0915
@@ -128,7 +110,7 @@ def create_lab_dialog_router() -> Router:  # noqa: C901, PLR0915
         await conductor.submit(
             TopicKey(chat_id=msg.chat.id, thread_id=thread_id),
             line,
-            urgent=await _is_direct_address(msg),
+            urgent=await is_direct_address(msg),
         )
 
     @router.callback_query(
@@ -172,8 +154,13 @@ def create_lab_dialog_router() -> Router:  # noqa: C901, PLR0915
                 logger.info("topic_confirm_skipped_stale", send_id=data.get("send_id"))
                 return
             await _commit_lab_verdict(
-                cb=cb, cfg=cfg, state=state, data=data,
-                sink=sink, sender=sender, manager=manager,
+                cb=cb,
+                cfg=cfg,
+                state=state,
+                data=data,
+                sink=sink,
+                sender=sender,
+                manager=manager,
             )
 
         if not conductor.submit_exclusive(key, _confirm_body):

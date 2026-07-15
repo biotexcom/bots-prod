@@ -142,9 +142,9 @@ def test_prefix_carries_the_tashkent_time() -> None:
 
 @pytest.mark.parametrize("text", ["Ок", "многострочный\nответ"])
 def test_prefix_never_loses_the_text(text: str) -> None:
-    assert speaker_prefix(
-        Speaker(name="X", role=SpeakerRole.DOCTOR), text
-    ).endswith(text)
+    assert speaker_prefix(Speaker(name="X", role=SpeakerRole.DOCTOR), text).endswith(
+        text
+    )
 
 
 def test_prefix_carries_the_message_id_and_the_enqueue_stamp() -> None:

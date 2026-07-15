@@ -1,7 +1,7 @@
 # FEATURES — generated, do not edit
 <!-- regenerate: uv run python -m tooling.dry.features.build_feature_index -->
-<!-- generated: d89e19ca -->
-features: 81 · specs without a description: 15 ⚠️
+<!-- generated: b51b8506 -->
+features: 82 · specs without a description: 15 ⚠️
 
 ## ad_telegram
 
@@ -34,16 +34,16 @@ features: 81 · specs without a description: 15 ⚠️
 
 | feature | description | last modified |
 |---|---|---|
-| [doctor conduit (conveyor-2-core, ф4)](apps/doctor/core.md) | Technical twin of the doctor conveyor: when a girl's lab work reads «собрано», a deterministic path delivers her card + personal topic + full file set into the right doctor's Telegram group and turns the manager card blue. Source of truth: `apps/doctor/` + `apps/potential/services/doctor_dispatch.py`. | 2026-07-14 |
-| [doctor verdict (conveyor-2-verdict, ф5)](apps/doctor/verdict.md) | Technical twin of the verdict flow: the doctor pronounces in the girl's topic — kind buttons, a brain-led interrogation to completeness, `record_response` with the code invariants, the `doctor_verdict` event carrying motivation + evidence, the pinned normalized verdict, and the manager card closing its blue 🥼 line. Source of truth: `apps/doctor/` + `apps/potential/services/track_state/compute_doctor_{1st,2nd}.py`. | 2026-07-14 |
-| [logging events (ф4 conveyor-2-core)](apps/doctor/logging-events.md) | The `module` tag for every doctor logger is `doctor` | 2026-07-14 |
+| [doctor conduit (conveyor-2-core, ф4)](apps/doctor/core.md) | Technical twin of the doctor conveyor: when a girl's lab work reads «собрано», a deterministic path delivers her card + personal topic + full file set into the right doctor's Telegram group and turns the manager card blue. Source of truth: `apps/doctor/` + `apps/potential/services/doctor_dispatch.py`. | 2026-07-15 |
+| [doctor verdict (conveyor-2-verdict, ф5 + group engine, ф5а)](apps/doctor/verdict.md) | Technical twin of the verdict flow: the doctor pronounces in the girl's topic — kind buttons, a many-writers batched brain interrogation over the per-topic conductor, the D5 double-locked ✅ (rights-gated press + code-verified cited author), `record_response` with the code invariants, the `doctor_verdict` event carrying motivation + evidence, the pinned normalized verdict, and the manager card closing its blue 🥼 line. Source of truth: `apps/doctor/` + `apps/potential/services/track_state/compute_doctor_{1st,2nd}.py`. | 2026-07-15 |
+| [logging events (ф4 conveyor-2-core)](apps/doctor/logging-events.md) | The `module` tag for every doctor logger is `doctor` | 2026-07-15 |
 
 ## lab
 
 | feature | description | last modified |
 |---|---|---|
 | [General board (system reference)](apps/lab/general-board.md) | Living technical twin of `ai/surfaces/qa-assistant/lab/skills/lab-general-board/SKILL.md`. The lab side of the medical | 2026-07-14 |
-| [Logging Event Registry](apps/lab/logging-events.md) | > `module=lab`. Analytics keys — renaming any `event` breaks dashboards; add, never rename. | 2026-07-13 |
+| [Logging Event Registry](apps/lab/logging-events.md) | > `module=lab`. Analytics keys — renaming any `event` breaks dashboards; add, never rename. | 2026-07-15 |
 | [intake (photo/PDF) — SYSTEM spec](apps/lab/intake.md) | Technical twin of `ai/surfaces/qa-assistant/lab/skills/lab-intake/SKILL.md`. The living reference for the post-arrival | 2026-07-14 |
 | [the DB registry + operator whitelist (1c §4.9)](apps/lab/lab-partners.md) | Lab identity left `.env` and the `laboratory` manager role: a lab is a ROW in | 2026-07-08 |
 
@@ -56,6 +56,7 @@ features: 81 · specs without a description: 15 ⚠️
 | [brain-dialog capture (conveyor-2 ф2)](libs/llm/capture.md) | Technical twin of the append-only store that records every brain conversation of every | 2026-07-13 |
 | [forum-topic lifecycle engine (MED0 D6)](libs/topics/topic-service.md) | System reference for the ONE generic forum-topic engine (lab now, doctor later, | 2026-07-04 |
 | [generic group-surface guard (MED0 D6)](libs/middleware/feature/group-guard.md) | System reference for the outer middleware that gates a forum-group surface (lab | 2026-06-30 |
+| [libs/flows/topic_turns (per-topic queue + conductor)](libs/flows/topic-turns.md) | Shared many-writers engine for group brain dialogs (ф5а D2): a Redis LIST buffers every human line restart-safely; a process-local conductor debounces a burst into ONE batched runner call per topic, FIFO, with rebuild-before-send and startup recovery. Consumed by the doctor and lab dialog adapters. Source of truth: `libs/flows/topic_turns.py`. | 2026-07-15 |
 | [per-pool Claude concurrency (MED0 D1)](libs/llm/engine/pool.md) | System reference for the injected concurrency primitive that caps the Claude CLI | 2026-07-04 |
 | [role + surface (MED0 D4)](libs/llm/mcp/surface-gate.md) | System reference for the second visibility axis added to the assistant MCP | 2026-07-04 |
 | [surface = data (MED0 D2)](libs/llm/engine/surfaces.md) | System reference for the `Surface` enum + `SurfaceConfig` registry that lets a new | 2026-07-13 |

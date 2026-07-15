@@ -51,6 +51,7 @@ class DoctorOperatorProvider(Provider):
                 "DOCTOR_OPERATOR_PROJECT_PATH to the doctor-operator brain bundle"
             )
         import apps.doctor.mcp_tools  # noqa: F401 — registers record_response
+
         cfg = build_doctor_operator_config(
             brain_dir=brain_dir,
             operator_pool=operator_pool,

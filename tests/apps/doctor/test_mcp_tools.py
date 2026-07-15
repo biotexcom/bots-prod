@@ -195,8 +195,11 @@ def _stubs() -> tuple[AsyncMock, AsyncMock, AsyncMock, _Container]:
     case_repo.read_snapshot.return_value = _snapshot()
     reg_repo = AsyncMock(spec=DoctorRegistryRepository)
     reg_repo.nurse_id_of_group.return_value = None
-    return sink, case_repo, reg_repo, _Container(
-        sink=sink, case_repo=case_repo, reg_repo=reg_repo
+    return (
+        sink,
+        case_repo,
+        reg_repo,
+        _Container(sink=sink, case_repo=case_repo, reg_repo=reg_repo),
     )
 
 
@@ -236,9 +239,7 @@ async def test_records_the_verdict_with_resolved_evidence_and_duty() -> None:
     assert ctx.signals.verdict_kind == "cure_first"
     assert ctx.signals.verdict_has_treatment is True
     assert ctx.signals.verdict_has_analyses is True
-    assert any(
-        e["event"] == "doctor_tool_record_response_committed" for e in logs
-    )
+    assert any(e["event"] == "doctor_tool_record_response_committed" for e in logs)
 
 
 async def test_supersede_is_allowed_append_only() -> None:

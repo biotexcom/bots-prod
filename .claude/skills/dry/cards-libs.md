@@ -10,6 +10,7 @@
 - `libs.providers.dialog_capture` — DI wiring for the dialog recorder
 - `libs.flows.topic_turns` — per-topic Redis line queue + debounce/FIFO conductor
 - `libs.providers.topic_turns` — DI wiring for the per-topic queue + conductor
+- `libs.telegram.direct_address` — «is the bot being addressed» predicate for group dialogs
 
 ### libs.core.uzbek_latin
 `libs/core/uzbek_latin.py`
@@ -166,3 +167,20 @@
 - **NOT for / do not merge with:** `libs.providers.dialog_capture` (the
   conveyor-2 phase-2 recorder provider — a distinct APP singleton).
 - **Example:** `make_async_container(TopicTurnsProvider(), context={Redis: redis})`.
+
+### libs.telegram.direct_address
+`libs/telegram/direct_address.py`
+**Card scope:** paths `libs/telegram/direct_address.py` · verified `b51b8506`
+- **Use when:** a group-dialog handler must decide «is this human line addressed
+  to the BOT right now» — reply-to-bot, `@username`, or the bot's first-name
+  token (§4.18-A2). Conductor consumers pass the result as `submit(urgent=…)`
+  to flush the topic batch immediately instead of waiting out the debounce.
+- **Extension points:** none on purpose — one async predicate
+  `is_direct_address(msg: Message) -> bool`; a new address form (e.g. a slash
+  command) extends THIS function so doctor + lab never drift.
+- **NOT for / do not merge with:** DM surfaces (everything is addressed to the
+  bot there); `ContentFilterMiddleware` (type gating, not addressing);
+  aiogram's `F.reply_to_message` filters (those gate handlers — this feeds a
+  batching decision inside an already-matched handler).
+- **Example** (both dialog handlers):
+  `await conductor.submit(key, line, urgent=await is_direct_address(msg))`.

@@ -62,12 +62,33 @@ class ChosenKind(StrEnum):
 
 # The 25 named harvest themes (others/harvest/data/analysis/reason_themes.json)
 # + the honest "other" — a real reason outside the 25 must not block a verdict.
-VERDICT_REASON_CODES: frozenset[str] = frozenset({
-    "infection", "thyroid", "hemoglobin", "uterus_scar", "uterus_pathology",
-    "age", "cesarean_recent", "gallstones", "non_compliance",
-    "postpartum_too_recent", "benign_breast_tumor", "liver_pancreas_disorder",
-    "hepatomegaly", "organ_pathology", "miscarriage_recovery_period",
-    "hypertension", "pregnancy", "tubal_ligation", "incomplete_tests",
-    "internal_organs", "kidney_stone", "last_pregnancy_complication",
-    "multiple_pathologies", "diabetes", "pregnancy_complication_risk", "other",
-})
+VERDICT_REASON_CODES: frozenset[str] = frozenset(
+    {
+        "infection",
+        "thyroid",
+        "hemoglobin",
+        "uterus_scar",
+        "uterus_pathology",
+        "age",
+        "cesarean_recent",
+        "gallstones",
+        "non_compliance",
+        "postpartum_too_recent",
+        "benign_breast_tumor",
+        "liver_pancreas_disorder",
+        "hepatomegaly",
+        "organ_pathology",
+        "miscarriage_recovery_period",
+        "hypertension",
+        "pregnancy",
+        "tubal_ligation",
+        "incomplete_tests",
+        "internal_organs",
+        "kidney_stone",
+        "last_pregnancy_complication",
+        "multiple_pathologies",
+        "diabetes",
+        "pregnancy_complication_risk",
+        "other",
+    }
+)

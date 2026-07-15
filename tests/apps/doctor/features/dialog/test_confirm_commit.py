@@ -251,10 +251,16 @@ async def test_confirm_with_queued_lines_is_skipped_stale() -> None:
     storage = MemoryStorage()
     seen: list[ToolContext] = []
     # a line is already buffered — the off-handler confirm must skip stale.
-    await conductor.queue.push(_KEY, TopicLine(
-        message_id=700, from_id=_DOCTOR_TG, text="ещё вопрос",
-        surface="doctor_operator", ts="2026-07-14T10:40:00+05:00",
-    ))
+    await conductor.queue.push(
+        _KEY,
+        TopicLine(
+            message_id=700,
+            from_id=_DOCTOR_TG,
+            text="ещё вопрос",
+            surface="doctor_operator",
+            ts="2026-07-14T10:40:00+05:00",
+        ),
+    )
     with structlog.testing.capture_logs() as logs:
         await _drive(_cb(), mocks, conductor, storage, seen, commits=True)
     assert not seen  # confirm_turn never ran

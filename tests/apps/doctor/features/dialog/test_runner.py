@@ -213,6 +213,7 @@ async def _run(
 
 
 def _prompt(rtt: AsyncMock) -> str:
+    assert rtt.await_args is not None
     return str(rtt.await_args.kwargs["prompt"])
 
 
@@ -259,6 +260,7 @@ async def test_force_post_passes_no_pending_check() -> None:
     _outcome, rtt = await _run(
         container, (_line(601, _DOCTOR_TG, "Ок"),), _info(rebuild=3)
     )
+    assert rtt.await_args is not None
     assert rtt.await_args.kwargs["pending_input"] is None
 
 
@@ -266,10 +268,12 @@ async def test_initiator_id_rides_capture_meta_on_both_batches() -> None:
     storage = MemoryStorage()
     container, _bot = _container_with_bot(storage=storage)
     _o1, rtt1 = await _run(container, (_line(601, _DOCTOR_TG, "Ок"),), _info())
+    assert rtt1.await_args is not None
     deps1 = rtt1.await_args.args[0]
     assert deps1.capture_meta.initiator_id == _DOCTOR_TG
     # a DIFFERENT writer opens the second batch — the FIRST opener stays.
     _o2, rtt2 = await _run(container, (_line(602, _NURSE_TG, "можно"),), _info())
+    assert rtt2.await_args is not None
     deps2 = rtt2.await_args.args[0]
     assert deps2.capture_meta.initiator_id == _DOCTOR_TG
 

@@ -23,9 +23,7 @@ _VERDICT_RULE = _BRAIN_DIR / ".claude" / "rules" / "1-verdict.md"
 
 
 def _brain_text() -> str:
-    return "\n".join(
-        p.read_text(encoding="utf-8") for p in (_CLAUDE_MD, _VERDICT_RULE)
-    )
+    return "\n".join(p.read_text(encoding="utf-8") for p in (_CLAUDE_MD, _VERDICT_RULE))
 
 
 def test_the_brain_bundle_exists() -> None:
@@ -78,9 +76,9 @@ def test_rebuild_directive_matches_the_engine_preamble() -> None:
 def test_id_citation_tag_shape_is_pinned() -> None:
     # `speaker_prefix` emits the `[HH:MM #id]` tag; the brain names the #id it
     # must cite in `record_response` — pin both sides byte-identical.
-    speakers_src = (
-        _REPO / "apps" / "doctor" / "services" / "speakers.py"
-    ).read_text(encoding="utf-8")
+    speakers_src = (_REPO / "apps" / "doctor" / "services" / "speakers.py").read_text(
+        encoding="utf-8"
+    )
     assert "#{message_id}" in speakers_src
     assert "#id" in _brain_text()
 

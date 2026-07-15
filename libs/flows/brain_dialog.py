@@ -573,9 +573,7 @@ async def _turn_task_body(
     # the confirm stash untouched) and let the conductor re-run on the full
     # batch. Checked ONCE, after the silent resolution, BEFORE any FSM write.
     if pending_input is not None and await pending_input():
-        logger.info(
-            "brain_dialog_turn_rebuilt", reply_len=len(final_text), **log_extra
-        )
+        logger.info("brain_dialog_turn_rebuilt", reply_len=len(final_text), **log_extra)
         return TurnOutcome.REBUILD
 
     await _persist_photo_whitelist(deps, tool_context)
