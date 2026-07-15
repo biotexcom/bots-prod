@@ -5,7 +5,8 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from collections.abc import Awaitable, Callable, Coroutine
-from typing import TYPE_CHECKING, Any, NamedTuple
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 
 import structlog
 from aiogram import Bot
@@ -113,13 +114,16 @@ async def _animate(
             return
 
 
-class SessionRoute(NamedTuple):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SessionRoute:
     """The group-dialog routing a `run_once` turn needs beyond `chat_id` (ф5а).
     `thread_id` is the placeholder's group topic; `session_tid` keys the manager
     SESSION (`send()`'s first arg; None → chat_id). A group dialog keys the
     session by the DIALOG (case/send id), never the shared group chat id —
     otherwise every topic of one group would share one session (§4.4). DM callers
-    pass no route (thread None, session keyed by chat_id)."""
+    pass no route (thread None, session keyed by chat_id). kw_only: two
+    same-typed optional ints — a positional swap would misroute a session into
+    the wrong dialog's memory and type-check clean (post-work type review)."""
 
     thread_id: int | None = None
     session_tid: int | None = None

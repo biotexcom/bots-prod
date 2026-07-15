@@ -294,6 +294,55 @@ async def test_two_concurrent_triggers_deliver_exactly_once() -> None:
     pool.execute.assert_awaited_once()  # exactly ONE SENT_TO_DOCTOR
 
 
+async def test_lock_entry_survives_while_a_waiter_is_queued() -> None:
+    """ф5а post-work (reviewer TOCTOU): `release()` wakes a waiter via call_soon,
+    so the holder's `finally` runs while the waiter is still suspended. The entry
+    must NOT be pruned then — a third trigger in that gap would mint a SECOND
+    lock for the same key and reopen the double-dispatch window."""
+    pool = MagicMock()
+    t2_gate = asyncio.Event()
+    fetchval_answers = iter([None, None])  # T1: sent? · pseudonym
+
+    async def fetchval(*a: Any, **kw: Any) -> Any:
+        try:
+            return next(fetchval_answers)
+        except StopIteration:
+            await t2_gate.wait()  # T2's sent? probe — held so the test can look
+            return 991
+
+    pool.fetchval = fetchval
+    pool.fetchrow = AsyncMock(return_value={"name": "X", "program_type": "surrogate"})
+    pool.execute = AsyncMock()
+    gate = asyncio.Event()
+    calls: list[dict[str, Any]] = []
+
+    async def gated_dispatch(**kw: Any) -> Any:
+        calls.append(kw)
+        await gate.wait()
+        return MagicMock(
+            case_id=1, doctor_id=10, round_no=1, duty="surrogate_verdict", slots=()
+        )
+
+    dispatcher = MagicMock()
+    dispatcher.dispatch_case = gated_dispatch
+    with patch(f"{_MODULE}.CandidateEventsRepository") as repo:
+        repo.return_value.get_for_contact = AsyncMock(return_value=[])
+        svc = DoctorDispatchService(pool, dispatcher)
+        t1 = asyncio.create_task(svc.dispatch_one(contact_id=1, send_id=5))
+        while not calls:  # T1 is inside the dispatcher, holding the lock
+            await asyncio.sleep(0)
+        t2 = asyncio.create_task(svc.dispatch_one(contact_id=1, send_id=5))
+        await asyncio.sleep(0.01)  # T2 is now a queued waiter
+        gate.set()
+        await t1
+        # T1's finally ran with T2 still referenced — the entry must survive.
+        assert (1, 5) in _DISPATCH_LOCKS
+        t2_gate.set()
+        assert await t2 is True
+    assert (1, 5) not in _DISPATCH_LOCKS  # last reference gone → pruned
+    assert len(calls) == 1  # exactly ONE delivery
+
+
 async def test_lock_entry_is_pruned_after_release() -> None:
     pool = MagicMock()
     pool.fetchval = AsyncMock(side_effect=[None, None])

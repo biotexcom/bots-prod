@@ -60,6 +60,13 @@ class TurnOutcome(StrEnum):
     REBUILD = "rebuild"
     DROPPED = "dropped"
 
+    @property
+    def commits_batch(self) -> bool:
+        """Only a REBUILD keeps the lines queued — every other outcome trims
+        them (self-documenting so a 5th member can't silently skip the
+        commit-vs-not decision in `_worker`)."""
+        return self is not TurnOutcome.REBUILD
+
 
 @dataclass(frozen=True, slots=True)
 class TopicKey:
@@ -124,8 +131,17 @@ type TopicBatchRunner = Callable[
 
 
 def queue_key_for(key: TopicKey) -> str:
-    """The Redis LIST key holding a topic's buffered lines."""
+    """The Redis LIST key holding a topic's buffered lines. Paired with
+    `topic_key_from_queue_name` — change BOTH or `scan_pending` goes blind."""
     return f"brain_dialog:q:{key.chat_id}:{key.slot}"
+
+
+def topic_key_from_queue_name(name: str) -> TopicKey:
+    """Decode `queue_key_for`'s format (the pair of the encoder above).
+    Chat ids are NEGATIVE — rsplit on the last two ':' only; slot 0 = General."""
+    _, chat_s, slot_s = name.rsplit(":", 2)
+    slot = int(slot_s)
+    return TopicKey(chat_id=int(chat_s), thread_id=slot or None)
 
 
 class TopicTurnQueue:
@@ -159,14 +175,19 @@ class TopicTurnQueue:
         """How many lines are currently buffered for the topic."""
         return int(await self._redis.llen(queue_key_for(key)))  # type: ignore[misc]
 
+    async def has_newer_than(self, key: TopicKey, batch_size: int) -> bool:
+        """The rebuild-before-send probe (shared by every batch runner): lines
+        BEYOND `batch_size` arrived while the turn ran. Compared against the
+        batch size, not zero — under peek-then-commit the batch's own
+        uncommitted lines still sit in the queue during the turn (E2E-caught: a
+        `> 0` probe rebuilt every batched turn until the cap)."""
+        return await self.size(key) > batch_size
+
     async def scan_pending(self) -> list[TopicKey]:
         """Every topic key with a non-empty queue (startup recovery)."""
         keys: list[TopicKey] = []
         async for name in self._redis.scan_iter(match="brain_dialog:q:*", count=100):
-            # chat ids are NEGATIVE — rsplit on the last two ':' only.
-            _, chat_s, slot_s = name.rsplit(":", 2)
-            slot = int(slot_s)
-            keys.append(TopicKey(chat_id=int(chat_s), thread_id=slot or None))
+            keys.append(topic_key_from_queue_name(name))
         return keys
 
 
@@ -246,7 +267,8 @@ class TopicTurnConductor:
         self, key: TopicKey, coro_factory: Callable[[], Awaitable[None]]
     ) -> bool:
         """Try-acquire the topic: run `coro_factory` under the topic lock when
-        no worker holds it, else return False (a turn is in flight)."""
+        the lock is free, else return False (a worker batch or another
+        exclusive run is in flight)."""
         if self._lock(key).locked():
             return False
 
@@ -254,7 +276,7 @@ class TopicTurnConductor:
             async with self._lock(key):
                 await coro_factory()
 
-        self._spawn(_run())
+        self._spawn(_run(), key)
         return True
 
     async def flush_pending_on_startup(self) -> None:
@@ -293,7 +315,7 @@ class TopicTurnConductor:
     def _spawn_timer(self, key: TopicKey) -> None:
         task = asyncio.create_task(self._timer(key))
         self._timers[key] = task
-        self._track(task)
+        self._track(task, key)
 
     async def _timer(self, key: TopicKey) -> None:
         try:
@@ -320,43 +342,59 @@ class TopicTurnConductor:
             return
         task = asyncio.create_task(self._worker(key, waited_s=waited_s))
         self._workers[key] = task
-        self._track(task)
+        self._track(task, key)
 
     async def _worker(self, key: TopicKey, *, waited_s: float) -> None:
         first = True
         try:
             async with self._lock(key):
                 streak = 0
+                # The try covers peek/commit TOO, not just the runner call — a
+                # Redis hiccup or a stale-schema line raising in `TopicLine.load`
+                # must get the same context-rich log + keep-the-lines semantics
+                # as a runner crash, not escape to the context-free task
+                # supervisor (post-work silent-failure finding 1).
                 while True:
-                    self._pending[key] = False
-                    lines = await self._queue.peek(key, MAX_BATCH_LINES)
-                    if not lines:
-                        if self._pending.get(key):
-                            continue  # a line landed during the peek — re-drain
-                        break
-                    runner = self._runners.get(lines[0].surface)
-                    if runner is None:
-                        logger.error(
-                            "topic_runner_missing",
-                            surface=lines[0].surface,
+                    try:
+                        self._pending[key] = False
+                        lines = await self._queue.peek(key, MAX_BATCH_LINES)
+                        if not lines:
+                            if self._pending.get(key):
+                                continue  # a line landed mid-peek — re-drain
+                            break
+                        runner = self._runners.get(lines[0].surface)
+                        if runner is None:
+                            logger.error(
+                                "topic_runner_missing",
+                                surface=lines[0].surface,
+                                chat_id=key.chat_id,
+                                thread_id=key.thread_id,
+                            )
+                            break  # wiring bug — keep the lines for the fixed process
+                        info = BatchInfo(
+                            waited_s=waited_s if first else 0.0, rebuild_streak=streak
+                        )
+                        first = False
+                        logger.info(
+                            "topic_batch_started",
                             chat_id=key.chat_id,
                             thread_id=key.thread_id,
+                            size=len(lines),
+                            waited_s=info.waited_s,
+                            rebuild_streak=streak,
                         )
-                        break  # wiring bug — keep the lines for the fixed process
-                    info = BatchInfo(
-                        waited_s=waited_s if first else 0.0, rebuild_streak=streak
-                    )
-                    first = False
-                    logger.info(
-                        "topic_batch_started",
-                        chat_id=key.chat_id,
-                        thread_id=key.thread_id,
-                        size=len(lines),
-                        waited_s=info.waited_s,
-                        rebuild_streak=streak,
-                    )
-                    try:
                         outcome = await runner(key, lines, info)
+                        if not outcome.commits_batch:
+                            streak += 1
+                            if streak > MAX_REBUILD_STREAK:
+                                logger.warning(
+                                    "brain_dialog_rebuild_streak_capped",
+                                    chat_id=key.chat_id,
+                                    thread_id=key.thread_id,
+                                )
+                            continue  # peek returns old + new lines
+                        await self._queue.commit(key, len(lines))
+                        streak = 0
                     except Exception:
                         logger.exception(
                             "topic_batch_failed",
@@ -364,17 +402,6 @@ class TopicTurnConductor:
                             thread_id=key.thread_id,
                         )
                         break  # restart-safe retry — no commit
-                    if outcome is TurnOutcome.REBUILD:
-                        streak += 1
-                        if streak > MAX_REBUILD_STREAK:
-                            logger.warning(
-                                "brain_dialog_rebuild_streak_capped",
-                                chat_id=key.chat_id,
-                                thread_id=key.thread_id,
-                            )
-                        continue  # peek returns old + new lines
-                    await self._queue.commit(key, len(lines))
-                    streak = 0
         finally:
             self._prune_if_idle(key)
 
@@ -383,24 +410,37 @@ class TopicTurnConductor:
             del self._workers[key]
         lock = self._locks.get(key)
         if key not in self._timers and (lock is None or not lock.locked()):
-            self._locks.pop(key, None)
+            # The Lock entry itself is NEVER popped: `release()` wakes a queued
+            # waiter via call_soon, so `not locked()` can hold while a waiter is
+            # still suspended — popping here would let the next `_lock(key)` mint
+            # a SECOND Lock for the same topic and break the per-topic mutual
+            # exclusion (post-work reviewer finding, TOCTOU). Idle Lock objects
+            # are tiny and bounded by the number of ever-active topics.
             self._first_at.pop(key, None)
             self._deadline.pop(key, None)
             self._pending.pop(key, None)
 
-    def _spawn(self, coro: Awaitable[None]) -> None:
+    def _spawn(self, coro: Awaitable[None], key: TopicKey) -> None:
         task = asyncio.ensure_future(coro)
-        self._track(task)
+        self._track(task, key)
 
-    def _track(self, task: asyncio.Task[None]) -> None:
+    def _track(self, task: asyncio.Task[None], key: TopicKey) -> None:
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
-        task.add_done_callback(self._on_task_done)
+        task.add_done_callback(lambda t: self._on_task_done(t, key))
 
     @staticmethod
-    def _on_task_done(task: asyncio.Task[None]) -> None:
+    def _on_task_done(task: asyncio.Task[None], key: TopicKey) -> None:
         if task.cancelled():
             return
         exc = task.exception()
         if exc is not None:
-            logger.error("topic_turns_task_failed", exc_info=exc)
+            # The last-resort supervisor for timers / exclusive runs — carries
+            # the topic so an escaped failure is diagnosable without a traceback
+            # dig (post-work silent-failure finding 6).
+            logger.error(
+                "topic_turns_task_failed",
+                chat_id=key.chat_id,
+                thread_id=key.thread_id,
+                exc_info=exc,
+            )

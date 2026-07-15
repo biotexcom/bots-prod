@@ -149,15 +149,6 @@ def _tool_context(
     )
 
 
-async def _newer_lines_pending(
-    queue: TopicTurnQueue, key: TopicKey, batch_size: int
-) -> bool:
-    """The rebuild-before-send probe: lines BEYOND this batch arrived while the
-    turn ran (compared against the batch size — the batch's own uncommitted
-    lines still sit in the queue under peek-then-commit)."""
-    return await queue.size(key) > batch_size
-
-
 def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
     """Register-per-surface runner: the conductor calls this with one topic's
     buffered lines → ONE batched lab composer turn."""
@@ -174,6 +165,15 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
             queue = await request.get(TopicTurnQueue)
             cfg = _cfg_for_chat(registry, key.chat_id)
             if cfg is None:
+                # DROPPED commits (deletes) the lines — must page the error
+                # topic, never vanish silently (post-work finding; the enqueue
+                # gate accepted these lines under a config that has since gone).
+                logger.error(
+                    "topic_batch_dropped_no_config",
+                    chat_id=key.chat_id,
+                    thread_id=key.thread_id,
+                    lines=[ln.text for ln in lines],
+                )
                 return TurnOutcome.DROPPED
             thread_id = key.thread_id
             send: LabSend | None = None
@@ -183,7 +183,9 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
             else:
                 send = await repo.by_thread(thread_id)
                 if send is None:
-                    logger.warning(
+                    # error, not warning: DROPPED deletes a human's lines —
+                    # error-handling.md §3 requires the error-topic page.
+                    logger.error(
                         "topic_batch_dropped_no_case",
                         chat_id=key.chat_id,
                         thread_id=thread_id,
@@ -247,7 +249,7 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
             pending = (
                 None
                 if info.force_post
-                else (lambda: _newer_lines_pending(queue, key, len(lines)))
+                else (lambda: queue.has_newer_than(key, len(lines)))
             )
             return await run_topic_turn(
                 deps,

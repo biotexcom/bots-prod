@@ -329,4 +329,8 @@ async def test_speaker_map_and_dialog_ids_accumulate_and_cap() -> None:
     )
     data = await seed.get_data()
     assert len(data["speaker_map"]) == 500  # 499 + 2, capped at newest 500
+    # Direction matters (ф5а post-work coverage gap): keep the NEWEST 500, evict
+    # the OLDEST — else the B1 citation check can't resolve a fresh verdict line.
+    assert "601" in data["speaker_map"] and "602" in data["speaker_map"]
+    assert "0" not in data["speaker_map"]  # the oldest seeded entry fell off
     assert data["dialog_msg_ids"][-2:] == [601, 602]

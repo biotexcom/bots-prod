@@ -242,9 +242,7 @@ async def _setup_webhook(
         app.state.webhook_task = task
 
 
-async def _boot_infra(
-    app: FastAPI, container: AsyncContainer, settings: Settings
-) -> Bot:
+async def _boot_infra(container: AsyncContainer, settings: Settings) -> Bot:
     """Migrations → error handler → bot info. Returns the resolved Bot."""
     pool = await container.get(asyncpg.Pool)
     await run_migrations(pool)
@@ -264,9 +262,7 @@ async def _boot_infra(
     return bot
 
 
-async def _boot_dispatcher(
-    app: FastAPI, container: AsyncContainer, bot: Bot
-) -> Dispatcher:
+async def _boot_dispatcher(container: AsyncContainer, bot: Bot) -> Dispatcher:
     """Storage/Redis → create_dp → Dishka wiring. Returns the wired Dispatcher."""
     storage = await container.get(RedisStorage)
     open_contact_redis = await container.get(Redis)
@@ -411,8 +407,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     container = app.state.dishka_container
 
     try:
-        bot = await _boot_infra(app, container, settings)
-        dp = await _boot_dispatcher(app, container, bot)
+        bot = await _boot_infra(container, settings)
+        dp = await _boot_dispatcher(container, bot)
         await _discover_and_include_features(dp, container)
         app.state.dp = dp
         app.state.bot = bot

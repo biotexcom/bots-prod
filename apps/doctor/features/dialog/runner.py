@@ -132,16 +132,6 @@ async def _enter_dialog(
     return data
 
 
-async def _newer_lines_pending(
-    queue: TopicTurnQueue, key: TopicKey, batch_size: int
-) -> bool:
-    """The rebuild-before-send probe: lines BEYOND this batch arrived while the
-    turn ran. Compared against the batch size, not zero — under peek-then-commit
-    the batch's own uncommitted lines still sit in the queue during the turn
-    (E2E-caught: a `> 0` probe rebuilt every batched turn until the cap)."""
-    return await queue.size(key) > batch_size
-
-
 def _speakers_of(speaker_map: dict[str, Any]) -> dict[int, int]:
     """FSM stores message_id keys as strings (JSON); the B1 citation check reads
     them as ints (`ToolContext.speakers`)."""
@@ -165,7 +155,9 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 chat_id=key.chat_id, thread_id=key.thread_id
             )
             if topic is None:
-                logger.warning(
+                # error, not warning: DROPPED deletes a human's lines —
+                # error-handling.md §3 requires the error-topic page.
+                logger.error(
                     "topic_batch_dropped_no_case",
                     chat_id=key.chat_id,
                     thread_id=key.thread_id,
@@ -187,7 +179,8 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
             for line in lines:
                 speaker = await dialog.resolve_speaker_for(topic, line.from_id)
                 if speaker is None:  # defence in depth — the guard already blocks
-                    logger.warning(
+                    # error: this line is about to be committed away unanswered.
+                    logger.error(
                         "doctor_dialog_speaker_unknown",
                         case_id=topic.case.id,
                         manager_id=line.from_id,
@@ -236,7 +229,7 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
             pending = (
                 None
                 if info.force_post
-                else (lambda: _newer_lines_pending(queue, key, len(lines)))
+                else (lambda: queue.has_newer_than(key, len(lines)))
             )
             outcome = await run_topic_turn(
                 deps,

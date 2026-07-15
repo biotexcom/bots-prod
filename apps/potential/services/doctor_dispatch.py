@@ -68,7 +68,12 @@ _DISPATCH_TASKS: set[asyncio.Task[bool]] = set()
 # pg_try_advisory_lock — an asyncio.Lock cannot see another process.
 # The at-least-once residue (crash AFTER the Telegram sends, BEFORE the
 # SENT_TO_DOCTOR insert → the sweep re-sends) REMAINS by design (§4.5).
-_DISPATCH_LOCKS: dict[tuple[int, int], asyncio.Lock] = {}
+# Refcounted: the entry lives while ANY caller (holder or queued waiter)
+# references it — a `.locked()`-based prune could pop the entry between the
+# holder's release and a waiter's wake-up (release() resumes waiters via
+# call_soon), letting a third trigger mint a SECOND lock for the same key and
+# reopen the double-dispatch window (post-work reviewer finding, TOCTOU).
+_DISPATCH_LOCKS: dict[tuple[int, int], tuple[asyncio.Lock, int]] = {}
 
 
 def _log_dispatch_task(task: asyncio.Task[bool]) -> None:
@@ -119,17 +124,21 @@ class DoctorDispatchService:
         → `doctor_dispatch_skipped_duplicate`. `_IN_FLIGHT_WINDOW` stays (it spares
         the sweep useless work); the lock is the correctness."""
         key = (contact_id, send_id)
-        lock = _DISPATCH_LOCKS.setdefault(key, asyncio.Lock())
+        # No await between the read and the write-back — the single-threaded
+        # loop makes the refcount bump atomic.
+        lock, refs = _DISPATCH_LOCKS.get(key, (asyncio.Lock(), 0))
+        _DISPATCH_LOCKS[key] = (lock, refs + 1)
         try:
             async with lock:
                 return await self._dispatch_one_locked(
                     contact_id=contact_id, send_id=send_id
                 )
         finally:
-            # Prune when un-contended (single-threaded loop: no await between
-            # the check and the delete).
-            if not lock.locked():
+            lock, refs = _DISPATCH_LOCKS[key]
+            if refs <= 1:
                 _DISPATCH_LOCKS.pop(key, None)
+            else:
+                _DISPATCH_LOCKS[key] = (lock, refs - 1)
 
     async def _dispatch_one_locked(self, *, contact_id: int, send_id: int) -> bool:
         with bound_contextvars(flow_run_id=str(uuid4())):

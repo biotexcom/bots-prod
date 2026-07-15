@@ -7,7 +7,7 @@ the `[[CONFIRM]]` sentinel contract (C5) and the ✅ DB-outcome seatbelt (C7).
 
 Six lab-ready seams (C6 — ALL project specifics enter as callbacks/values):
 1. `DialogTarget` — where replies go (manager DM now; group+topic in 1d).
-2. `dialog_key` — the process/session key (manager telegram_id; topic in 1d).
+2. `dialog_key` — the process/session key (DM: telegram_id; group: case/send id).
 3. `output_language` — fixed, or None = the user's UI language.
 4. `outcome_ok` — the ✅ DB-outcome verifier (C7), adapter-supplied.
 5. `on_success` — the adapter's collapse+cleanup (see `dialog_collapse`).
@@ -209,7 +209,7 @@ class BrainTurnDeps:
     manager: ClaudeProcessManager
     state: FSMContext
     target: DialogTarget
-    dialog_key: int  # seam 2 (manager = telegram_id)
+    dialog_key: int  # seam 2 (DM = telegram_id; group = case/send id, ф5а T4)
     output_language: str | None  # seam 3 (None = OUTPUT-LANGUAGE per UI lang)
     # ф2 capture (§4.7): the adapter supplies the dialog's meta (surface, party,
     # flow_run_id, contact_id, dialog_key). None → no capture (the recorder
@@ -450,8 +450,11 @@ async def _turn_task(
         logger.exception("brain_dialog_turn_failed", **log_extra)
         if await deps.state.get_state() == BrainDialogSG.normalizing.state:
             await deps.state.set_state(BrainDialogSG.in_dialog)
-        with contextlib.suppress(Exception):
+        try:
             await _send_banner(deps, FlowPrompts.brain_could_not_process(), None)
+        except Exception:
+            # The human got NOTHING — distinguishable from a delivered fallback.
+            logger.error("brain_dialog_fallback_send_failed", **log_extra)
 
 
 def _guard_uz_output(
@@ -525,13 +528,21 @@ async def _turn_task_body(
         prompt,
         tool_context=tool_context,
         capture=capture,
-        route=SessionRoute(deps.target.thread_id, deps.dialog_key),
+        route=SessionRoute(
+            thread_id=deps.target.thread_id, session_tid=deps.dialog_key
+        ),
     )
 
     current = await deps.state.get_state()
     if current not in _BRAIN_STATES:
         # The manager left the dialog mid-answer (/start, cancel race): the
-        # computed answer is deliberately discarded — log the hole.
+        # computed answer is deliberately discarded — log the hole. The finished
+        # `run_once` has ALSO just re-written the session pointer that Cancel's
+        # `leave_claude_surface` cleared (its `cancel_pending` only reaches
+        # DM-registered tasks, never an awaited group turn) — clear it again or
+        # the NEXT dialog on this key silently resumes the cancelled
+        # conversation (post-work reviewer finding, CR1).
+        await deps.manager.clear_memory(deps.dialog_key)
         logger.info(
             "brain_dialog_answer_discarded_stale_state",
             state=current,
@@ -663,8 +674,11 @@ async def run_topic_turn(
         )
     except Exception:
         logger.exception("brain_dialog_turn_failed", **log_extra)
-        with contextlib.suppress(Exception):
+        try:
             await _send_banner(deps, FlowPrompts.brain_could_not_process(), None)
+        except Exception:
+            # The human got NOTHING — distinguishable from a delivered fallback.
+            logger.error("brain_dialog_fallback_send_failed", **log_extra)
         return TurnOutcome.POSTED
 
 
@@ -696,8 +710,11 @@ async def confirm_turn(
         logger.exception("brain_dialog_confirm_failed", **log_extra)
         if await deps.state.get_state() == BrainDialogSG.committing.state:
             await deps.state.set_state(BrainDialogSG.in_dialog)
-        with contextlib.suppress(Exception):
+        try:
             await _send_banner(deps, FlowPrompts.brain_could_not_process(), None)
+        except Exception:
+            # The human got NOTHING — distinguishable from a delivered fallback.
+            logger.error("brain_dialog_fallback_send_failed", **log_extra)
 
 
 async def _confirm_turn_body(
@@ -716,7 +733,9 @@ async def _confirm_turn_body(
         "CONFIRMED",
         tool_context=tool_context,
         capture=capture,
-        route=SessionRoute(deps.target.thread_id, deps.dialog_key),
+        route=SessionRoute(
+            thread_id=deps.target.thread_id, session_tid=deps.dialog_key
+        ),
     )
 
     # C7 (fix-4 §4.1): a committed DB trace OR a code-set post-success delivery
@@ -740,12 +759,15 @@ async def _confirm_turn_body(
             # dialog instead (silent-failure review: no false banner after a
             # real dispatch holds for render failures too, not just transport).
             logger.exception("brain_dialog_success_render_failed", **log_extra)
-            with contextlib.suppress(Exception):
+            try:
                 await deps.bot.send_message(
                     chat_id=deps.target.chat_id,
                     text=FlowPrompts.brain_saved_screen_stale(),
                     message_thread_id=deps.target.thread_id,
                 )
+            except Exception:
+                # The human got NOTHING after a REAL dispatch — must be visible.
+                logger.error("brain_dialog_fallback_send_failed", **log_extra)
             await deps.state.clear()
             return
         logger.info("brain_dialog_completed", **log_extra)

@@ -15,7 +15,11 @@ from typing import Any
 
 import structlog
 from aiogram import F, Router, flags
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramNetworkError,
+    TelegramServerError,
+)
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InaccessibleMessage, Message
@@ -51,8 +55,12 @@ async def _retire_live_keyboards(msg: Message, state: FSMContext) -> None:
     (already-stripped / user messages in the ledger)."""
     assert msg.bot is not None
     data = await state.get_data()
+    # Transient-complete per error-handling.md §5: a Telegram blip while
+    # stripping an OLD keyboard must never abort ingesting the NEW line.
     for mid in data.get("dialog_msg_ids", []):
-        with contextlib.suppress(TelegramBadRequest):
+        with contextlib.suppress(
+            TelegramBadRequest, TelegramNetworkError, TelegramServerError
+        ):
             await msg.bot.edit_message_reply_markup(
                 chat_id=msg.chat.id, message_id=int(mid), reply_markup=None
             )
@@ -206,6 +214,13 @@ async def _run_doctor_confirm(
         chat_id=cb.message.chat.id, thread_id=cb.message.message_thread_id
     )
     if topic is None:
+        # Case gone between dialog start and the press — rare race, never silent.
+        logger.info(
+            "doctor_confirm_dropped_no_case",
+            chat_id=cb.message.chat.id,
+            thread_id=cb.message.message_thread_id,
+            manager_id=cb.from_user.id,
+        )
         return
     case = topic.case
     thread_id = cb.message.message_thread_id or 0

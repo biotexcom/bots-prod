@@ -21,7 +21,11 @@ from typing import Any
 
 import structlog
 from aiogram import F, Router
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramNetworkError,
+    TelegramServerError,
+)
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InaccessibleMessage, Message
@@ -56,8 +60,12 @@ async def _retire_live_keyboards(
     GroupSender (every lab group edit rides it; drift-lock §5.10). 400s suppressed
     (already-stripped / user messages in the ledger)."""
     data = await state.get_data()
+    # Transient-complete per error-handling.md §5: a Telegram blip while
+    # stripping an OLD keyboard must never abort ingesting the NEW line.
     for mid in data.get("dialog_msg_ids", []):
-        with contextlib.suppress(TelegramBadRequest):
+        with contextlib.suppress(
+            TelegramBadRequest, TelegramNetworkError, TelegramServerError
+        ):
             await sender.edit_message_reply_markup(msg.chat.id, int(mid), None)
 
 
@@ -133,6 +141,8 @@ def create_lab_dialog_router() -> Router:  # noqa: C901, PLR0915
         assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
         cfg = _cfg_for_chat(registry, cb.message.chat.id)
         if cfg is None:
+            # Config gone between dialog start and the press — rare, never silent.
+            logger.info("lab_confirm_dropped_no_config", chat_id=cb.message.chat.id)
             return
         thread_id = cb.message.message_thread_id
         # The composer-confirm fires only inside a girl topic (general is
@@ -192,6 +202,7 @@ def create_lab_dialog_router() -> Router:  # noqa: C901, PLR0915
         assert cb.from_user is not None
         cfg = _cfg_for_chat(registry, cb.message.chat.id)
         if cfg is None:
+            logger.info("lab_cancel_dropped_no_config", chat_id=cb.message.chat.id)
             return
         data = await state.get_data()
         send_id = data.get("send_id")

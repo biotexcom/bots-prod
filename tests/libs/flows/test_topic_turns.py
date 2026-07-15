@@ -319,3 +319,95 @@ async def test_runner_missing_logs_error_and_preserves_the_queue(
         await _wait_for(lambda: any(r["event"] == "topic_runner_missing" for r in logs))
     assert await conductor.queue.size(_KEY) == 1  # lines preserved
     await conductor.shutdown()
+
+
+async def test_size_flush_fires_at_exactly_max_batch_lines(
+    redis: FakeRedis, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ф5а post-work coverage gap: the `length >= MAX_BATCH_LINES` boundary —
+    N-1 lines wait out the (long) debounce, the N-th flushes immediately."""
+    monkeypatch.setattr(topic_turns, "QUIET_WINDOW_S", 30.0)
+    monkeypatch.setattr(topic_turns, "MAX_BATCH_WAIT_S", 60.0)
+    monkeypatch.setattr(topic_turns, "MAX_BATCH_LINES", 3)
+    fired = asyncio.Event()
+
+    async def runner(
+        key: TopicKey, lines: tuple[TopicLine, ...], info: BatchInfo
+    ) -> TurnOutcome:
+        fired.set()
+        return TurnOutcome.POSTED
+
+    conductor = TopicTurnConductor(TopicTurnQueue(redis))
+    conductor.register_runner(Surface.DOCTOR_OPERATOR, runner)
+    await conductor.submit(_KEY, _line(1))
+    await conductor.submit(_KEY, _line(2))
+    await asyncio.sleep(0.05)
+    assert not fired.is_set()  # N-1 lines: still debouncing
+    await conductor.submit(_KEY, _line(3))  # the N-th — size flush
+    await asyncio.wait_for(fired.wait(), timeout=2)
+    await conductor.shutdown()
+
+
+async def test_shutdown_cancels_an_in_flight_worker(
+    redis: FakeRedis, fast_windows: None
+) -> None:
+    """ф5а post-work coverage gap: D2's «workers die with the process» — a
+    worker held mid-turn must be CANCELLED by shutdown(), not leaked."""
+    running = asyncio.Event()
+
+    async def runner(
+        key: TopicKey, lines: tuple[TopicLine, ...], info: BatchInfo
+    ) -> TurnOutcome:
+        running.set()
+        await asyncio.Event().wait()  # hold the turn open forever
+        return TurnOutcome.POSTED
+
+    conductor = TopicTurnConductor(TopicTurnQueue(redis))
+    conductor.register_runner(Surface.DOCTOR_OPERATOR, runner)
+    await conductor.submit(_KEY, _line(1), urgent=True)
+    await asyncio.wait_for(running.wait(), timeout=2)
+    worker = conductor._workers[_KEY]
+    await conductor.shutdown()
+    assert worker.cancelled()
+    assert await conductor.queue.size(_KEY) == 1  # the line survived in Redis
+
+
+async def test_line_landing_in_the_empty_peek_window_is_redrained(
+    redis: FakeRedis, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ф5а post-work coverage gap: the `_pending` wake flag — a line landing in
+    the worker's empty-peek→exit window is drained by the SAME worker run, not
+    stranded until the next unrelated submit."""
+    monkeypatch.setattr(topic_turns, "QUIET_WINDOW_S", 30.0)  # no timer rescue
+    handled = asyncio.Event()
+    conductor: TopicTurnConductor
+
+    class RacingQueue(TopicTurnQueue):
+        """First peek reports empty AFTER a line has landed + set `_pending` —
+        the exact empty-peek↔new-submit window the wake flag closes."""
+
+        __slots__ = ("_raced",)
+
+        def __init__(self, r: FakeRedis) -> None:
+            super().__init__(r)
+            self._raced = False
+
+        async def peek(self, key: TopicKey, limit: int) -> tuple[TopicLine, ...]:
+            if not self._raced:
+                self._raced = True
+                await conductor.submit(_KEY, _line(1))  # lands + sets _pending
+                return ()  # ...but this read reports empty
+            return await super().peek(key, limit)
+
+    conductor = TopicTurnConductor(RacingQueue(redis))
+
+    async def runner(
+        key: TopicKey, lines: tuple[TopicLine, ...], info: BatchInfo
+    ) -> TurnOutcome:
+        handled.set()
+        return TurnOutcome.POSTED
+
+    conductor.register_runner(Surface.DOCTOR_OPERATOR, runner)
+    conductor._ensure_worker(_KEY, waited_s=0.0)
+    await asyncio.wait_for(handled.wait(), timeout=2)
+    await conductor.shutdown()

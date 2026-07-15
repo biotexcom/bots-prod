@@ -189,6 +189,24 @@ async def test_stale_state_discard_returns_dropped(
     _sent(deps).assert_not_called()
 
 
+async def test_stale_state_discard_clears_the_session_pointer(
+    deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    """ф5а post-work (CR1): the finished turn re-wrote the session pointer AFTER
+    cancel's clear (cancel_pending never reaches an awaited group turn) — the
+    discard branch must clear it again, or the next dialog on this key silently
+    resumes the cancelled conversation."""
+    with patch("libs.flows.brain_dialog.run_once", _run_once("любой ответ")):
+        await run_topic_turn(
+            deps,
+            prompt="x",
+            tool_context=ctx,
+            log_extra={},
+            pending_input=_pending_false,
+        )
+    cast(AsyncMock, deps.manager).clear_memory.assert_awaited_once_with(deps.dialog_key)
+
+
 # -- scrubber -------------------------------------------------------------
 
 
