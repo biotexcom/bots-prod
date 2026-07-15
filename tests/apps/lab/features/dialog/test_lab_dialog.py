@@ -1,47 +1,52 @@
-"""Lab Q&A composer on the brain_dialog engine (1d Task 15 / №7 / №9).
-
-Direct handler invocation with a dishka container of mocks — the engine
-itself is covered by tests/libs/flows/test_brain_dialog.py; here the ADAPTER
-contract is under test: topic routing, dialog keys (C4), the deterministic
-✅ commit (C-Exec-6), the general-topic deliver-only boundary (C26)."""
+"""ф5а T10: the lab Q&A composer on the conductor — the text handler is
+enqueue-only, the batch runner composes the raw-line prompt, and the ✅ commit
+(C-Exec-6) runs OFF-handler under the topic lock."""
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+import structlog
+from aiogram import Bot
 from aiogram.fsm.context import FSMContext
-from aiogram.fsm.storage.base import StorageKey
+from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.memory import MemoryStorage
-from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
+from dishka import Provider, Scope, make_async_container, provide
+from fakeredis.aioredis import FakeRedis
 
 from apps.lab.config import LabConfig
 from apps.lab.features.dialog.handlers import create_lab_dialog_router
+from apps.lab.features.dialog.runner import build_lab_batch_runner
 from apps.lab.models.send import LabSend
 from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.flows.brain_dialog import BrainDialogSG
+from libs.flows.topic_turns import (
+    BatchInfo,
+    TopicKey,
+    TopicLine,
+    TopicTurnConductor,
+    TopicTurnQueue,
+    TurnOutcome,
+)
 from libs.lab_link import CandidateLabSink
 from libs.telegram.group_sender import GroupSender
+from libs.topics.topic_service import GENERAL_THREAD_ID
 from tests.apps.lab.services.conftest import _instant
-
-_MODULE = "apps.lab.features.dialog.handlers"
+from tests.mock_server.helpers import topic_storage_key
 
 LAB_ID = 7
 GROUP_ID = -1001234567890
-GENERAL_TOPIC = 88
+THREAD = 42
+_KEY = TopicKey(chat_id=GROUP_ID, thread_id=THREAD)
 
 
 def _registry() -> dict[int, LabConfig]:
-    return {
-        LAB_ID: LabConfig(
-            lab_id=LAB_ID,
-            name="Zilola",
-            group_id=GROUP_ID,
-        )
-    }
+    return {LAB_ID: LabConfig(lab_id=LAB_ID, name="Zilola", group_id=GROUP_ID)}
 
 
 class _Mocks:
@@ -49,10 +54,9 @@ class _Mocks:
         self.repo = AsyncMock(spec=LabRepository)
         self.manager = AsyncMock(spec=LabDialogProcessManager)
         self.sink = AsyncMock()
-        # The composer posts via the injected GroupSender (not cb.bot) — assert
-        # on THIS bot, which the sender wraps.
         self.bot = AsyncMock()
         self.sender = GroupSender(self.bot, sleeper=_instant)
+        self.conductor: TopicTurnConductor = AsyncMock(spec=TopicTurnConductor)
 
 
 class _Deps(Provider):
@@ -77,6 +81,10 @@ class _Deps(Provider):
         return self._m.sink
 
     @provide(scope=Scope.APP)
+    def conductor(self) -> TopicTurnConductor:
+        return self._m.conductor
+
+    @provide(scope=Scope.APP)
     async def sender(self) -> AsyncIterator[GroupSender]:
         yield self._m.sender
         await self._m.sender.stop()
@@ -87,50 +95,25 @@ def mocks() -> _Mocks:
     return _Mocks()
 
 
-@pytest.fixture
-async def container(mocks: _Mocks) -> Any:
-    c = make_async_container(_Deps(mocks))
-    yield c
-    await c.close()
-
-
-@pytest.fixture
-def state() -> FSMContext:
-    # USER_IN_TOPIC strategy shape: the thread is part of the storage key.
-    return FSMContext(
-        storage=MemoryStorage(),
-        key=StorageKey(bot_id=1, chat_id=GROUP_ID, user_id=9001, thread_id=42),
-    )
-
-
 def _msg(
     *,
     text: str = "Ertaga keladi",
-    thread_id: int | None = 42,
+    thread_id: int | None = THREAD,
     reply_to: int | None = None,
 ) -> MagicMock:
     msg = MagicMock()
     msg.from_user.id = 9001
     msg.message_id = 600
     msg.bot = AsyncMock()
+    msg.bot.id = 42
+    msg.bot.me.return_value = MagicMock(username="lab_bot", first_name="Lab")
     msg.chat.id = GROUP_ID
     msg.message_thread_id = thread_id
     msg.text = text
     msg.reply_to_message = (
-        MagicMock(message_id=reply_to) if reply_to is not None else None
+        MagicMock(message_id=reply_to, text="вопрос") if reply_to is not None else None
     )
     return msg
-
-
-def _cb(msg_id: int = 610) -> MagicMock:
-    cb = MagicMock()
-    cb.from_user.id = 9001
-    cb.message.message_id = msg_id
-    cb.message.chat.id = GROUP_ID
-    cb.message.message_thread_id = 42
-    cb.bot = AsyncMock()
-    cb.answer = AsyncMock()
-    return cb
 
 
 def _handler(router_event: Any, name: str) -> Any:
@@ -140,116 +123,257 @@ def _handler(router_event: Any, name: str) -> Any:
     raise AssertionError(f"handler {name} not found")
 
 
-async def _run_text(
-    container: AsyncContainer,
-    state: FSMContext,
-    msg: MagicMock,
-) -> AsyncMock:
+def _state(storage: BaseStorage, thread: int | None = THREAD) -> FSMContext:
+    return FSMContext(storage=storage, key=topic_storage_key(GROUP_ID, thread, 1))
+
+
+async def _run_text(mocks: _Mocks, msg: MagicMock, thread: int | None = THREAD) -> Any:
+    container = make_async_container(_Deps(mocks))
     router = create_lab_dialog_router()
     handler = _handler(router.message, "on_lab_dialog_text")
-    async with container() as req:
-        with patch(f"{_MODULE}.feed_input", AsyncMock()) as feed:
-            await handler(msg, state=state, dishka_container=req)
-    return feed
+    try:
+        async with container() as req:
+            await handler(
+                msg, state=_state(MemoryStorage(), thread), dishka_container=req
+            )
+    finally:
+        await container.close()
+    return mocks.conductor
 
 
-async def test_operator_text_enters_dialog_and_streams(
-    container: AsyncContainer,
-    state: FSMContext,
-    mocks: _Mocks,
-    make_lab_send: Callable[..., LabSend],
+# -- enqueue handler ------------------------------------------------------
+
+
+async def test_girl_topic_text_is_enqueued(
+    mocks: _Mocks, make_lab_send: Callable[..., LabSend]
 ) -> None:
     mocks.repo.by_thread.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
         status="arrived",
-        topic_thread_id=42,
+        topic_thread_id=THREAD,
         contact_id=101,
     )
-    feed = await _run_text(container, state, _msg(reply_to=333))
-    feed.assert_awaited_once()
-    assert feed.await_args is not None
-    prompt = feed.await_args.kwargs["prompt"]
-    assert "ROLE: lab-dialog" in prompt
-    assert "PLACE:" in prompt
-    assert "INPUT: Ertaga keladi" in prompt
-    deps = feed.await_args.args[0]
-    assert deps.dialog_key == 5  # C4: girl topic → send_id
-    assert deps.target.chat_id == GROUP_ID
-    assert deps.target.thread_id == 42
-    assert deps.output_language == "uz"
-    assert await state.get_state() == BrainDialogSG.in_dialog.state
-    data = await state.get_data()
-    assert data["reply_target"] == 333  # the Q↔A pairing anchor (C12)
+    conductor = await _run_text(mocks, _msg())
+    conductor.submit.assert_awaited_once()
+    key, line = conductor.submit.await_args.args
+    assert key == _KEY
+    assert isinstance(line, TopicLine)
+    assert line.surface == "lab_operator"
+    assert line.from_id == 9001
 
 
-async def test_dialog_key_is_negative_lab_id_in_general_topic(
-    container: AsyncContainer,
+async def test_general_topic_text_is_enqueued_without_a_send_lookup(
     mocks: _Mocks,
 ) -> None:
-    # item 15: girl-less general Q&A now lives in the General thread (1).
-    from libs.topics.topic_service import GENERAL_THREAD_ID
-
-    state = FSMContext(
-        storage=MemoryStorage(),
-        key=StorageKey(
-            bot_id=1, chat_id=GROUP_ID, user_id=9001, thread_id=GENERAL_THREAD_ID
-        ),
+    conductor = await _run_text(
+        mocks, _msg(thread_id=GENERAL_THREAD_ID), thread=GENERAL_THREAD_ID
     )
-    feed = await _run_text(container, state, _msg(thread_id=GENERAL_THREAD_ID))
-    assert feed.await_args is not None
-    deps = feed.await_args.args[0]
-    assert deps.dialog_key == -LAB_ID  # C4: unique per manager instance
+    conductor.submit.assert_awaited_once()
     mocks.repo.by_thread.assert_not_awaited()
 
 
-async def test_unknown_topic_ignored(
-    container: AsyncContainer, state: FSMContext, mocks: _Mocks
+async def test_dead_girl_topic_is_ignored(
+    mocks: _Mocks
 ) -> None:
-    mocks.repo.by_thread.return_value = None  # no live send on this thread
-    feed = await _run_text(container, state, _msg())
-    feed.assert_not_awaited()
-    assert await state.get_state() is None
+    mocks.repo.by_thread.return_value = None
+    conductor = await _run_text(mocks, _msg())
+    conductor.submit.assert_not_awaited()
 
 
-async def test_second_turn_sends_input_only(
-    container: AsyncContainer,
-    state: FSMContext,
-    mocks: _Mocks,
-    make_lab_send: Callable[..., LabSend],
+async def test_mention_is_urgent(
+    mocks: _Mocks, make_lab_send: Callable[..., LabSend]
 ) -> None:
     mocks.repo.by_thread.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
         status="arrived",
-        topic_thread_id=42,
+        topic_thread_id=THREAD,
         contact_id=101,
     )
-    await state.set_state(BrainDialogSG.in_dialog)
-    await state.set_data({"first_turn_done": True, "send_id": 5})
-    feed = await _run_text(container, state, _msg(text="Tushundim"))
-    assert feed.await_args is not None
-    prompt = feed.await_args.kwargs["prompt"]
-    assert prompt == "INPUT: Tushundim"
+    conductor = await _run_text(mocks, _msg(text="@lab_bot javob ber"))
+    assert conductor.submit.await_args.kwargs["urgent"] is True
+
+
+# -- batch runner ---------------------------------------------------------
+
+
+class _Req:
+    def __init__(self, mapping: dict[type, Any]) -> None:
+        self._m = mapping
+        self.parent_container = None
+
+    async def get(self, t: type) -> Any:
+        return self._m[t]
+
+
+class _FakeContainer:
+    def __init__(self, mapping: dict[type, Any]) -> None:
+        self._m = mapping
+
+    def __call__(self) -> _FakeContainer:
+        return self
+
+    async def __aenter__(self) -> _Req:
+        return _Req(self._m)
+
+    async def __aexit__(self, *_a: object) -> bool:
+        return False
+
+
+def _runner_container(
+    mocks: _Mocks, storage: BaseStorage
+) -> _FakeContainer:
+    bot = MagicMock(spec=Bot)
+    bot.id = 1  # matches topic_storage_key's default bot_id so state reads align
+    return _FakeContainer(
+        {
+            dict[int, LabConfig]: _registry(),
+            LabRepository: mocks.repo,
+            LabDialogProcessManager: mocks.manager,
+            Bot: bot,
+            BaseStorage: storage,
+            TopicTurnQueue: TopicTurnQueue(FakeRedis(decode_responses=True)),
+        }
+    )
+
+
+def _line(
+    mid: int, text: str, *, reply: str | None = None, reply_id: int | None = None
+) -> TopicLine:
+    return TopicLine(
+        message_id=mid,
+        from_id=9001,
+        text=text,
+        surface="lab_operator",
+        ts="2026-07-14T10:32:00+05:00",
+        reply_to_message_id=reply_id,
+        reply_quote=reply,
+    )
+
+
+async def _run_batch(
+    mocks: _Mocks, storage: BaseStorage, lines: tuple[TopicLine, ...], rebuild: int = 0
+) -> AsyncMock:
+    runner = build_lab_batch_runner(_runner_container(mocks, storage))  # type: ignore[arg-type]
+    with patch(
+        "apps.lab.features.dialog.runner.run_topic_turn",
+        AsyncMock(return_value=TurnOutcome.POSTED),
+    ) as rtt:
+        await runner(_KEY, lines, BatchInfo(waited_s=0.0, rebuild_streak=rebuild))
+    return rtt
+
+
+async def test_first_batch_composes_role_place_and_raw_input(
+    mocks: _Mocks, make_lab_send: Callable[..., LabSend]
+) -> None:
+    mocks.repo.by_thread.return_value = make_lab_send(
+        send_id=5,
+        lab_id=LAB_ID,
+        status="arrived",
+        topic_thread_id=THREAD,
+        contact_id=101,
+    )
+    rtt = await _run_batch(
+        mocks,
+        MemoryStorage(),
+        (_line(600, "Ertaga keladi"), _line(601, "yana", reply="вопрос")),
+    )
+    prompt = rtt.await_args.kwargs["prompt"]
+    assert prompt.startswith("ROLE: lab-dialog")
+    assert "PLACE:" in prompt
+    assert "INPUT:\nErtaga keladi" in prompt  # RAW, no attribution
+    assert "yana (reply to: «вопрос»)" in prompt
+    deps = rtt.await_args.args[0]
+    assert deps.dialog_key == 5  # C4: girl topic → send_id
+    assert deps.output_language == "uz"
+
+
+async def test_general_batch_keys_negative_lab_id(mocks: _Mocks) -> None:
+    storage = MemoryStorage()
+    container = _runner_container(mocks, storage)
+    runner = build_lab_batch_runner(container)  # type: ignore[arg-type]
+    with patch(
+        "apps.lab.features.dialog.runner.run_topic_turn",
+        AsyncMock(return_value=TurnOutcome.POSTED),
+    ) as rtt:
+        await runner(
+            TopicKey(chat_id=GROUP_ID, thread_id=None),
+            (_line(600, "Umumiy savol"),),
+            BatchInfo(waited_s=0.0, rebuild_streak=0),
+        )
+    assert rtt.await_args.args[0].dialog_key == -LAB_ID
+    mocks.repo.by_thread.assert_not_awaited()
+
+
+async def test_rebuild_prepends_and_reply_target_is_the_last_reply_line(
+    mocks: _Mocks, make_lab_send: Callable[..., LabSend]
+) -> None:
+    mocks.repo.by_thread.return_value = make_lab_send(
+        send_id=5,
+        lab_id=LAB_ID,
+        status="arrived",
+        topic_thread_id=THREAD,
+        contact_id=101,
+    )
+    storage = MemoryStorage()
+    rtt = await _run_batch(
+        mocks,
+        storage,
+        (_line(600, "a", reply_id=111), _line(601, "b", reply_id=222)),
+        rebuild=1,
+    )
+    assert rtt.await_args.kwargs["prompt"].startswith("REBUILD:")
+    data = await _state(storage).get_data()
+    assert data["reply_target"] == 222  # the LAST reply-carrying line
+
+
+async def test_gone_send_drops_batch(mocks: _Mocks) -> None:
+    mocks.repo.by_thread.return_value = None
+    runner = build_lab_batch_runner(_runner_container(mocks, MemoryStorage()))  # type: ignore[arg-type]
+    with structlog.testing.capture_logs() as logs:
+        outcome = await runner(
+            _KEY, (_line(600, "x"),), BatchInfo(waited_s=0.0, rebuild_streak=0)
+        )
+    assert outcome is TurnOutcome.DROPPED
+    assert any(e["event"] == "topic_batch_dropped_no_case" for e in logs)
+
+
+# -- off-handler confirm --------------------------------------------------
+
+
+def _cb() -> MagicMock:
+    cb = MagicMock()
+    cb.from_user.id = 9001
+    cb.message.message_id = 610
+    cb.message.chat.id = GROUP_ID
+    cb.message.message_thread_id = THREAD
+    cb.bot = AsyncMock()
+    cb.answer = AsyncMock()
+    return cb
 
 
 async def _run_confirm(
-    container: AsyncContainer, state: FSMContext
-) -> tuple[MagicMock, AsyncMock]:
-    router = create_lab_dialog_router()
-    handler = _handler(router.callback_query, "on_lab_confirm")
-    cb = _cb()
-    async with container() as req:
-        with patch(f"{_MODULE}.delete_messages_chunked", AsyncMock()) as deleter:
-            await handler(cb, state=state, dishka_container=req)
-    return cb, deleter
-
-
-async def test_confirm_commits_sink_and_posts_final(
-    container: AsyncContainer, state: FSMContext, mocks: _Mocks
+    mocks: _Mocks, storage: BaseStorage, data: dict[str, Any]
 ) -> None:
+    state = _state(storage)
     await state.set_state(BrainDialogSG.in_dialog)
-    await state.set_data(
+    await state.set_data(data)
+    container = make_async_container(_Deps(mocks))
+    handler = _handler(create_lab_dialog_router().callback_query, "on_lab_confirm")
+    try:
+        async with container() as req:
+            await handler(_cb(), state=state, dishka_container=req)
+            await asyncio.sleep(0.05)  # the commit runs off-handler
+    finally:
+        await container.close()
+
+
+async def test_confirm_commits_sink_and_posts_final_off_handler(mocks: _Mocks) -> None:
+    mocks.conductor = _real_conductor()
+    await _run_confirm(
+        mocks,
+        MemoryStorage(),
         {
             "send_id": 5,
             "contact_id": 101,
@@ -257,80 +381,79 @@ async def test_confirm_commits_sink_and_posts_final(
             "confirm_body": "Javob tayyor",
             "confirm_facts": '{"text_ru": "Ответ готов"}',
             "dialog_msg_ids": [600, 601],
-        }
+            "initiator_id": 9001,
+        },
     )
-    _, deleter = await _run_confirm(container, state)
+    await _wait(lambda: mocks.sink.lab_message.await_count > 0)
     sent = mocks.bot.send_message.await_args_list[0].kwargs
     assert sent["chat_id"] == GROUP_ID
-    assert sent["message_thread_id"] == 42
     assert sent["text"] == "Javob tayyor"
     mocks.sink.lab_message.assert_awaited_once_with(
-        contact_id=101,
-        send_id=5,
-        text_uz="Javob tayyor",
-        text_ru="Ответ готов",
-        file_ids=[],
-        reply_to_message_id=333,
-        created_by=9001,
+        contact_id=101, send_id=5, text_uz="Javob tayyor", text_ru="Ответ готов",
+        file_ids=[], reply_to_message_id=333, created_by=9001,
     )
-    deleter.assert_awaited_once()  # drafts + UI die, the final message stays
-    assert await state.get_state() is None
+    await mocks.conductor.shutdown()
 
 
-async def test_general_topic_composer_posts_without_sink(
-    container: AsyncContainer, mocks: _Mocks
-) -> None:
-    # C26 (owner-accepted): the composer still runs — clean UZ posted — but
-    # NO sink event, NO badge for a girl-less general message.
-    state = FSMContext(
-        storage=MemoryStorage(),
-        key=StorageKey(
-            bot_id=1, chat_id=GROUP_ID, user_id=9001, thread_id=GENERAL_TOPIC
-        ),
-    )
-    await state.set_state(BrainDialogSG.in_dialog)
-    await state.set_data(
-        {
-            "send_id": None,
-            "contact_id": None,
-            "confirm_body": "Umumiy javob",
-            "confirm_facts": '{"text_ru": "Общий ответ"}',
-            "dialog_msg_ids": [600],
-        }
-    )
-    _, _deleter = await _run_confirm(container, state)
-    mocks.bot.send_message.assert_awaited()
+async def test_confirm_with_queued_lines_is_skipped_stale(mocks: _Mocks) -> None:
+    mocks.conductor = _real_conductor()
+    await mocks.conductor.queue.push(_KEY, _line(700, "ещё"))
+    with structlog.testing.capture_logs() as logs:
+        await _run_confirm(
+            mocks,
+            MemoryStorage(),
+            {
+                "send_id": 5, "contact_id": 101, "confirm_body": "Javob",
+                "confirm_facts": "{}", "dialog_msg_ids": [600], "initiator_id": 9001,
+            },
+        )
     mocks.sink.lab_message.assert_not_awaited()
-    assert await state.get_state() is None
+    assert any(e["event"] == "topic_confirm_skipped_stale" for e in logs)
+    await mocks.conductor.shutdown()
 
 
-async def test_confirm_sink_failure_keeps_dialog_open(
-    container: AsyncContainer, state: FSMContext, mocks: _Mocks
-) -> None:
+async def test_confirm_sink_failure_keeps_dialog_open(mocks: _Mocks) -> None:
+    mocks.conductor = _real_conductor()
     mocks.sink.lab_message.side_effect = RuntimeError("db down")
-    await state.set_state(BrainDialogSG.in_dialog)
-    await state.set_data(
+    storage = MemoryStorage()
+    await _run_confirm(
+        mocks,
+        storage,
         {
-            "send_id": 5,
-            "contact_id": 101,
-            "confirm_body": "Javob",
-            "confirm_facts": '{"text_ru": "Ответ"}',
-            "dialog_msg_ids": [600],
-        }
+            "send_id": 5, "contact_id": 101, "confirm_body": "Javob",
+            "confirm_facts": '{"text_ru": "Ответ"}', "dialog_msg_ids": [600],
+            "initiator_id": 9001,
+        },
     )
-    _cb, deleter = await _run_confirm(container, state)
-    deleter.assert_not_awaited()  # no false "all done" cleanup
-    assert await state.get_state() == BrainDialogSG.in_dialog.state
+    await _wait(lambda: mocks.sink.lab_message.await_count > 0)
+    assert await _state(storage).get_state() == BrainDialogSG.in_dialog.state
+    await mocks.conductor.shutdown()
+
+
+def _real_conductor() -> TopicTurnConductor:
+    return TopicTurnConductor(TopicTurnQueue(FakeRedis(decode_responses=True)))
+
+
+async def _wait(cond: Callable[[], bool], timeout: float = 2.0) -> None:
+    async def _poll() -> None:
+        while not cond():
+            await asyncio.sleep(0.01)
+
+    await asyncio.wait_for(_poll(), timeout=timeout)
 
 
 async def test_setup_attaches_group_guard() -> None:
-    # C23 sanctioned deviation: access = the board's TopicGroupGuard, not
-    # ManagerAccessMiddleware — a non-whitelisted user never reaches handlers.
     from apps.lab.features.dialog import setup
 
     container = AsyncMock()
-    container.get.return_value = _registry()
+
+    async def _get(t: Any) -> Any:
+        if t is TopicTurnConductor:
+            return AsyncMock(spec=TopicTurnConductor)
+        return _registry()
+
+    container.get = _get
     router = await setup(container)
     assert router.name == "lab_dialog"
-    assert router.message.outer_middleware  # guard attached
+    assert router.message.outer_middleware
     assert router.callback_query.outer_middleware

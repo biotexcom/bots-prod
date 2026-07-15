@@ -43,6 +43,14 @@ MAX_REBUILD_STREAK = 2
 # 7 days, refreshed on every write — an abandoned topic queue ages out.
 QUEUE_TTL_S = 604_800
 
+# The REBUILD preamble (§4.18-A4): the previous draft was discarded because newer
+# lines arrived — the brain answers the full picture, not the reply nobody saw.
+# Shared verbatim by every batch runner (doctor + lab) so the two never drift.
+REBUILD_LINE = (
+    "REBUILD: your previous reply was NOT delivered — new lines arrived first; "
+    "answer on the full picture."
+)
+
 
 class TurnOutcome(StrEnum):
     """What one batch turn did — the runner's verdict to the conductor."""

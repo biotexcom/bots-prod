@@ -24,17 +24,9 @@ from apps.doctor.services.speakers import Speaker, resolve_speaker, speaker_pref
 from apps.doctor.services.verdict_context import build_verdict_state
 from apps.doctor.services.verdict_rights import VerdictActor, resolve_verdict_actor
 from libs.doctor_link import CaseHistoryReader
-from libs.flows.topic_turns import TopicLine
+from libs.flows.topic_turns import REBUILD_LINE, TopicLine
 from libs.lab_link import CollectedSetReader
 from libs.repositories.protocols import ManagerAuthChecker
-
-# The REBUILD preamble (ф5а §4.18-A4): the previous draft was discarded because
-# newer lines arrived — the brain must answer the full picture, not reference
-# the reply nobody saw. Shared verbatim by the doctor and lab runners.
-REBUILD_LINE = (
-    "REBUILD: your previous reply was NOT delivered — new lines arrived first; "
-    "answer on the full picture."
-)
 
 logger = structlog.get_logger(__name__)
 

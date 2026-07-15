@@ -32,8 +32,17 @@ async def setup(
     from apps.lab.features.board import _make_is_allowed
     from apps.lab.features.board.filters import LabGroupFilter
     from apps.lab.features.dialog.handlers import create_lab_dialog_router
+    from apps.lab.features.dialog.runner import build_lab_batch_runner
+    from libs.flows.topic_turns import TopicTurnConductor
+    from libs.models.enums import Surface
 
     registry: dict[int, LabConfig] = await container.get(dict[int, LabConfig])
+
+    # ф5а: the lab topic runner drives batched turns off the conductor.
+    conductor = await container.get(TopicTurnConductor)
+    conductor.register_runner(
+        Surface.LAB_OPERATOR, build_lab_batch_runner(container)
+    )
 
     router = create_lab_dialog_router()  # name="lab_dialog"
 

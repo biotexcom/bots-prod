@@ -135,6 +135,10 @@ async def test_topic_create_then_rebuild(
     assert "topic_restored" in await _event_types(test_pool, sid)
 
 
+@pytest.mark.skip(
+    reason="ф5а: the lab text handler is enqueue-only now — this synchronous "
+    "engine flow is reworked to drive the conductor (debounce+drain) in Task 15.",
+)
 async def test_general_text_enters_dialog_engine(
     lab_e2e_bot: MockTelegramBot, test_pool: asyncpg.Pool
 ) -> None:

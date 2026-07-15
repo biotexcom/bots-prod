@@ -18,6 +18,7 @@ from libs.files.capture import FileCaptureService
 from libs.providers import get_libs_providers
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
+from libs.providers.topic_turns import TopicTurnsProvider
 
 
 class _Infra(Provider):
@@ -68,6 +69,7 @@ async def test_lab_providers_resolve_in_container(settings: Settings) -> None:
         _Infra(bound),
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _Infra)
+        TopicTurnsProvider(),  # ф5а conductor (setup registers the lab runner)
         LabSinkProvider(),  # C-Exec-4
         *get_lab_providers(),
     )
@@ -92,6 +94,7 @@ async def test_discover_lab_features_returns_board_router(settings: Settings) ->
         _Infra(bound),
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _Infra)
+        TopicTurnsProvider(),  # ф5а conductor (setup registers the lab runner)
         LabSinkProvider(),  # C-Exec-4
         *get_lab_providers(),
     )

@@ -1,0 +1,256 @@
+"""The lab batch runner (ф5а §4.6) — the conductor's per-topic turn producer.
+
+Mirrors the doctor runner (§4.5) in the lab flavour: a burst of operator lines in
+one girl-topic (or the girl-less General questions thread) becomes ONE composer
+turn on the full picture. The lab has NO speaker attribution (A1 is doctor-side)
+and NO MCP tools — the INPUT block is the newline-joined RAW lines; the commit is
+pure code, driven from the confirm handler.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+from uuid import uuid4
+
+import structlog
+from aiogram import Bot
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.storage.base import BaseStorage, StorageKey
+from dishka import AsyncContainer
+
+from apps.lab.config import LabConfig
+from apps.lab.features.board.render import force_uz
+from apps.lab.providers.dialog import LabDialogProcessManager
+from apps.lab.repositories.lab_repo import LabRepository
+from libs.flows.brain_dialog import (
+    BrainDialogSG,
+    BrainTurnDeps,
+    DialogTarget,
+    run_topic_turn,
+)
+from libs.flows.topic_turns import (
+    REBUILD_LINE,
+    BatchInfo,
+    TopicBatchRunner,
+    TopicKey,
+    TopicLine,
+    TopicTurnQueue,
+    TurnOutcome,
+)
+from libs.llm.capture.model import DialogMeta
+from libs.llm.mcp.registry import ToolContext
+from libs.models.enums import Surface
+from libs.topics.topic_service import GENERAL_THREAD_ID
+
+if TYPE_CHECKING:
+    from apps.lab.models.send import LabSend
+
+logger = structlog.get_logger(__name__)
+
+
+def _cfg_for_chat(registry: dict[int, LabConfig], chat_id: int) -> LabConfig | None:
+    return next((c for c in registry.values() if c.group_id == chat_id), None)
+
+
+def _first_turn_prompt(*, place: str, input_block: str) -> str:
+    return f"ROLE: lab-dialog\nPLACE: {place}\nINPUT:\n{input_block}"
+
+
+def _compose_prompt(
+    place: str,
+    lines: tuple[TopicLine, ...],
+    *,
+    first_turn: bool,
+    rebuild: bool,
+) -> str:
+    """The batched lab prompt: the RAW lines (no attribution), each with its
+    inline reply-quote; the first turn wraps them into ROLE/PLACE/INPUT."""
+    block_lines = []
+    for line in lines:
+        text = line.text
+        if line.reply_quote:
+            text = f"{text} (reply to: «{line.reply_quote}»)"
+        block_lines.append(text)
+    block = "\n".join(block_lines)
+    prompt = (
+        _first_turn_prompt(place=place, input_block=block)
+        if first_turn
+        else f"INPUT:\n{block}"
+    )
+    return f"{REBUILD_LINE}\n{prompt}" if rebuild else prompt
+
+
+async def _enter_dialog(
+    state: FSMContext, *, cfg: LabConfig, send: LabSend | None, initiator_id: int
+) -> dict[str, Any]:
+    """Seed the FSM on the first line and log its start. `initiator_id` (the FIRST
+    writer) fixes the capture identity for the whole topic-shared dialog."""
+    data = await state.get_data()
+    if await state.get_state() is not None:
+        return data
+    flow_run_id = str(uuid4())
+    await state.set_state(BrainDialogSG.in_dialog)
+    data = {
+        "send_id": send.id if send is not None else None,
+        "contact_id": send.contact_id if send is not None else None,
+        "first_turn_done": False,
+        "flow_run_id": flow_run_id,
+        "dialog_msg_ids": [],
+        "initiator_id": initiator_id,
+    }
+    await state.set_data(data)
+    logger.info(
+        "lab_dialog_started",
+        lab_id=cfg.lab_id,
+        send_id=data["send_id"],
+        flow_run_id=flow_run_id,
+    )
+    return data
+
+
+def _deps(  # noqa: PLR0913
+    cfg: LabConfig,
+    *,
+    dialog_key: int,
+    bot: Bot,
+    manager: LabDialogProcessManager,
+    state: FSMContext,
+    thread_id: int | None,
+    flow_run_id: str,
+    initiator_id: int,
+    data: dict[str, Any],
+) -> BrainTurnDeps:
+    return BrainTurnDeps(
+        bot=bot,
+        manager=manager,
+        state=state,
+        target=DialogTarget(chat_id=cfg.group_id, thread_id=thread_id),
+        dialog_key=dialog_key,
+        output_language="uz",
+        capture_meta=DialogMeta(
+            surface=Surface.LAB_OPERATOR,
+            party="lab",
+            flow_run_id=flow_run_id,
+            initiator_id=initiator_id,
+            dialog_key=dialog_key,
+            contact_id=int(data["contact_id"]) if data.get("contact_id") else None,
+            context={"send_id": data.get("send_id"), "lab_id": cfg.lab_id},
+        ),
+    )
+
+
+def _tool_context(
+    *, bot: Bot, container: AsyncContainer, telegram_id: int
+) -> ToolContext:
+    return ToolContext(
+        telegram_id=telegram_id,
+        role=None,  # whitelisted operator — no managers row (1c C3)
+        bot=bot,
+        container=container.parent_container or container,
+        surface=Surface.LAB_OPERATOR,
+    )
+
+
+async def _queue_non_empty(queue: TopicTurnQueue, key: TopicKey) -> bool:
+    return await queue.size(key) > 0
+
+
+def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
+    async def run(
+        key: TopicKey, lines: tuple[TopicLine, ...], info: BatchInfo
+    ) -> TurnOutcome:
+        async with container() as request:
+            registry = await request.get(dict[int, LabConfig])
+            repo = await request.get(LabRepository)
+            manager = await request.get(LabDialogProcessManager)
+            bot = await request.get(Bot)
+            storage = await request.get(BaseStorage)
+            queue = await request.get(TopicTurnQueue)
+            cfg = _cfg_for_chat(registry, key.chat_id)
+            if cfg is None:
+                return TurnOutcome.DROPPED
+            thread_id = key.thread_id
+            send: LabSend | None = None
+            if thread_id is None or thread_id == GENERAL_THREAD_ID:
+                dialog_key = -cfg.lab_id  # C4: unique per manager instance
+                place = "general questions"
+            else:
+                send = await repo.by_thread(thread_id)
+                if send is None:
+                    logger.warning(
+                        "topic_batch_dropped_no_case",
+                        chat_id=key.chat_id,
+                        thread_id=thread_id,
+                        lines=[ln.text for ln in lines],
+                    )
+                    return TurnOutcome.DROPPED
+                dialog_key = send.id
+                passport_name = send.snapshot.get("passport_name") or "—"
+                place = f"{passport_name} · {send.program}"
+            force_uz()
+            state = FSMContext(
+                storage=storage,
+                key=StorageKey(
+                    bot_id=bot.id,
+                    chat_id=key.chat_id,
+                    user_id=key.chat_id,
+                    thread_id=key.thread_id,
+                ),
+            )
+            data = await _enter_dialog(
+                state, cfg=cfg, send=send, initiator_id=lines[0].from_id
+            )
+            first_turn = not data.get("first_turn_done")
+            prompt = _compose_prompt(
+                place, lines, first_turn=first_turn, rebuild=info.rebuild_streak > 0
+            )
+            reply_target = next(
+                (
+                    ln.reply_to_message_id
+                    for ln in reversed(lines)
+                    if ln.reply_to_message_id is not None
+                ),
+                None,
+            )
+            updates: dict[str, Any] = {
+                "dialog_msg_ids": [
+                    *data.get("dialog_msg_ids", []),
+                    *(ln.message_id for ln in lines),
+                ],
+                "first_turn_done": True,
+            }
+            if reply_target is not None:
+                updates["reply_target"] = reply_target
+            await state.update_data(**updates)
+            flow_run_id = str(data["flow_run_id"])
+            log_extra: dict[str, Any] = {
+                "flow_run_id": flow_run_id,
+                "lab_id": cfg.lab_id,
+                "send_id": data.get("send_id"),
+            }
+            logger.info("lab_dialog_turn", input=prompt, batch=len(lines), **log_extra)
+            deps = _deps(
+                cfg,
+                dialog_key=dialog_key,
+                bot=bot,
+                manager=manager,
+                state=state,
+                thread_id=thread_id,
+                flow_run_id=flow_run_id,
+                initiator_id=int(data["initiator_id"]),
+                data=data,
+            )
+            pending = (
+                None if info.force_post else (lambda: _queue_non_empty(queue, key))
+            )
+            return await run_topic_turn(
+                deps,
+                prompt=prompt,
+                tool_context=_tool_context(
+                    bot=bot, container=request, telegram_id=lines[-1].from_id
+                ),
+                log_extra=log_extra,
+                pending_input=pending,
+            )
+
+    return run
