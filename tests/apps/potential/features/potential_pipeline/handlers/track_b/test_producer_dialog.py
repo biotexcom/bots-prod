@@ -514,6 +514,76 @@ async def test_non_dispatch_confirm_skips_facts_check(
     assert not any(e["event"] == "brain_dialog_outcome_mismatch" for e in logs)
 
 
+# ---- Task 13: the weekday seatbelt on the confirm --------------------------
+
+
+async def test_weekday_seatbelt_refuses_mismatched_confirm(
+    state: FSMContext, app_container: AsyncContainer
+) -> None:
+    # FACTS puts the date on a Saturday, but the manager typed «в эту пятницу»:
+    # the belt refuses the commit and hands the brain a SEATBELT directive to
+    # re-resolve — confirm_turn never runs, the dialog stays open.
+    await _seed_entry(state, AsyncMock())
+    await state.update_data(
+        confirm_facts='{"appointment_date": "2026-07-18", "lab_id": 1,'
+        ' "program": "surrogate"}',
+        last_input_text="отправь её в эту пятницу",
+    )
+    router = create_producer_dialog_router()
+    handler = _handler(router.callback_query, "on_confirm")
+    cb = _cb(msg_id=610)
+    with (
+        patch(f"{_MODULE}.confirm_turn", AsyncMock()) as confirm,
+        patch(f"{_MODULE}.feed_input", AsyncMock()) as feed,
+        structlog.testing.capture_logs() as logs,
+    ):
+        async with app_container() as req:
+            await handler(
+                cb,
+                state=state,
+                callback_answer=MagicMock(),
+                trainee=_manager_row(),
+                dishka_container=req,
+            )
+    confirm.assert_not_awaited()
+    feed.assert_awaited_once()
+    assert feed.await_args.kwargs["prompt"].startswith("SEATBELT: ")
+    assert feed.await_args.kwargs["tool_context"].confirmed is False
+    cb.bot.edit_message_reply_markup.assert_awaited_once()  # the dead ✅ is pulled
+    assert await state.get_state() == BrainDialogSG.in_dialog.state
+    assert any(e["event"] == "facts_weekday_refused" for e in logs)
+
+
+async def test_weekday_seatbelt_passes_matching_confirm(
+    state: FSMContext, app_container: AsyncContainer
+) -> None:
+    # 2026-07-17 IS a Friday — the named weekday matches → the normal confirm
+    # runs, no seatbelt feed.
+    await _seed_entry(state, AsyncMock())
+    await state.update_data(
+        confirm_facts='{"appointment_date": "2026-07-17", "lab_id": 1,'
+        ' "program": "surrogate"}',
+        last_input_text="отправь её в эту пятницу",
+    )
+    router = create_producer_dialog_router()
+    handler = _handler(router.callback_query, "on_confirm")
+    cb = _cb(msg_id=610)
+    with (
+        patch(f"{_MODULE}.confirm_turn", AsyncMock()) as confirm,
+        patch(f"{_MODULE}.feed_input", AsyncMock()) as feed,
+    ):
+        async with app_container() as req:
+            await handler(
+                cb,
+                state=state,
+                callback_answer=MagicMock(),
+                trainee=_manager_row(),
+                dishka_container=req,
+            )
+    confirm.assert_awaited_once()
+    feed.assert_not_awaited()
+
+
 async def test_cancel_deletes_all_but_entry_and_rerenders_submenu(
     state: FSMContext, app_container: AsyncContainer, mocks: _Mocks
 ) -> None:

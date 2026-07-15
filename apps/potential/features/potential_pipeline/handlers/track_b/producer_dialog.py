@@ -26,6 +26,7 @@ from aiogram.utils.callback_answer import CallbackAnswer
 from dishka import AsyncContainer
 from dishka.integrations.aiogram import FromDishka, inject
 
+from apps.potential.common.calendar_strip import calendar_strip, weekday_mismatch
 from apps.potential.features.potential_pipeline.render.main_card import (
     build_main_card_keyboard,
     build_main_card_text,
@@ -53,7 +54,6 @@ from apps.potential.services.protocols import (
     CardFetcher,
 )
 from libs.core.config import Settings
-from libs.core.timezone import business_today
 from libs.files.capture import FileCaptureService
 from libs.flows.brain_dialog import (
     BrainDialogSG,
@@ -132,6 +132,35 @@ def _scratch_path(file_id: str) -> Path:
     return Path(tempfile.gettempdir()) / f"producer_dialog_{safe}.bin"
 
 
+def _brain_deps(
+    *,
+    bot: Bot,
+    manager: NormalizerProcessManager,
+    state: FSMContext,
+    tid: int,
+    flow_run_id: str,
+    contact_id: int,
+) -> BrainTurnDeps:
+    """The dialog turn deps — identical across the input, seatbelt and confirm
+    turns of one producer dialog (same flow_run_id, one MANAGER_ANALYSES capture)."""
+    return BrainTurnDeps(
+        bot=bot,
+        manager=manager,
+        state=state,
+        target=DialogTarget(chat_id=tid),
+        dialog_key=tid,
+        output_language=None,
+        capture_meta=DialogMeta(  # ф2: records this dialog under the flow_run_id
+            surface=Surface.MANAGER_ANALYSES,
+            party="manager",
+            flow_run_id=flow_run_id,
+            initiator_id=tid,
+            dialog_key=tid,
+            contact_id=contact_id or None,
+        ),
+    )
+
+
 async def enter_producer_dialog(
     cb: CallbackQuery,
     state: FSMContext,
@@ -197,7 +226,7 @@ def _first_turn_prompt(*, history: str, labs_lines: str, input_text: str) -> str
         f"{history}\n"
         "STATE:\n"
         f"LABS:\n{labs_lines}\n"
-        f"TODAY: {business_today().isoformat()}\n"
+        f"{calendar_strip()}\n"
         f"INPUT: {input_text}"
     )
 
@@ -277,6 +306,10 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
         else:
             input_text = msg.text or ""
 
+        # T13 seatbelt: keep the manager's latest typed text so on_confirm can
+        # cross-check a named weekday against the date the brain put on FACTS.
+        await state.update_data(last_input_text=msg.text)
+
         if not data.get("first_turn_done"):
             # The advisor block carries its own `HISTORY:` header; this bare
             # header is the degraded fallback so the labelled block survives
@@ -324,21 +357,13 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
             # tool refuses loudly instead of FK-crashing on 0.
             contact_id=contact_id or None,
         )
-        deps = BrainTurnDeps(
+        deps = _brain_deps(
             bot=msg.bot,
             manager=process_manager,
             state=state,
-            target=DialogTarget(chat_id=tid),
-            dialog_key=tid,
-            output_language=None,
-            capture_meta=DialogMeta(  # ф2: records this dialog under the flow_run_id
-                surface=Surface.MANAGER_ANALYSES,
-                party="manager",
-                flow_run_id=flow_run_id,
-                initiator_id=tid,
-                dialog_key=tid,
-                contact_id=contact_id or None,
-            ),
+            tid=tid,
+            flow_run_id=flow_run_id,
+            contact_id=contact_id,
         )
         await feed_input(
             deps, prompt=prompt, tool_context=tool_context, log_extra=log_extra
@@ -350,7 +375,7 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
     )
     @flags.callback_answer(pre=False)
     @inject
-    async def on_confirm(  # noqa: PLR0913
+    async def on_confirm(  # noqa: C901, PLR0913, PLR0915
         cb: CallbackQuery,
         state: FSMContext,
         callback_answer: CallbackAnswer,
@@ -370,6 +395,71 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
         contact_id = int(data.get("contact_id", 0))
         flow_run_id = str(data.get("flow_run_id", ""))
         log_extra = {"flow_run_id": flow_run_id, "contact_id": contact_id}
+
+        # T13 seatbelt (Clarify 5): if the manager named a weekday that clashes
+        # with the date on [[FACTS]], refuse this commit and hand the brain a
+        # SEATBELT directive to re-resolve — one extra confirm turn (G6). A
+        # missing / broken FACTS date skips the belt (the №16b cross-check owns
+        # the post-send truth).
+        iso_date = ""
+        facts_raw = data.get("confirm_facts")
+        if facts_raw:
+            try:
+                facts = json.loads(str(facts_raw))
+            except ValueError:
+                facts = None
+            if isinstance(facts, dict):
+                iso_date = str(facts.get("appointment_date") or "")
+        directive = (
+            weekday_mismatch(str(data.get("last_input_text") or ""), iso_date)
+            if iso_date
+            else None
+        )
+        if directive is not None:
+            logger.info(
+                "facts_weekday_refused",
+                directive=directive,
+                appointment_date=iso_date,
+                **log_extra,
+            )
+            with contextlib.suppress(TelegramBadRequest):
+                await cb.answer(text=FlowPrompts.brain_doing())
+            callback_answer.disable()
+            if cb.message is not None:
+                with contextlib.suppress(TelegramBadRequest):
+                    await bot.edit_message_reply_markup(
+                        chat_id=tid,
+                        message_id=cb.message.message_id,
+                        reply_markup=None,
+                    )
+            app_container = dishka_container.parent_container or dishka_container
+            seatbelt_context = ToolContext(
+                telegram_id=tid,
+                role=trainee.role,
+                bot=bot,
+                container=app_container,
+                surface=Surface.MANAGER_ANALYSES,
+                file_id=(
+                    str(data["last_file_id"]) if data.get("last_file_id") else None
+                ),
+                # NOT confirmed: the brain re-asks; no write tool unlocks.
+                contact_id=contact_id or None,
+            )
+            deps = _brain_deps(
+                bot=bot,
+                manager=process_manager,
+                state=state,
+                tid=tid,
+                flow_run_id=flow_run_id,
+                contact_id=contact_id,
+            )
+            await feed_input(
+                deps,
+                prompt=f"SEATBELT: {directive}",
+                tool_context=seatbelt_context,
+                log_extra=log_extra,
+            )
+            return
 
         # The ✅ toast fires NOW — the brain pre-composed it on the confirm
         # turn ([[TOAST: …]], owner decision 2026-07-04). Waiting for the
@@ -500,21 +590,13 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
             # turn (the instant [[TOAST: …]] above replaced it — owner
             # decision 2026-07-04); the fresh card IS the success signal.
 
-        deps = BrainTurnDeps(
+        deps = _brain_deps(
             bot=bot,
             manager=process_manager,
             state=state,
-            target=DialogTarget(chat_id=tid),
-            dialog_key=tid,
-            output_language=None,
-            capture_meta=DialogMeta(  # ф2: reuses the same-flow handle (§4.7)
-                surface=Surface.MANAGER_ANALYSES,
-                party="manager",
-                flow_run_id=flow_run_id,
-                initiator_id=tid,
-                dialog_key=tid,
-                contact_id=contact_id or None,
-            ),
+            tid=tid,
+            flow_run_id=flow_run_id,
+            contact_id=contact_id,
         )
         await confirm_turn(
             deps,

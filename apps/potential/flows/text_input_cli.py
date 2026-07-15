@@ -34,6 +34,7 @@ from aiogram.types import (
 )
 from redis.exceptions import RedisError
 
+from apps.potential.common.calendar_strip import calendar_strip
 from apps.potential.flows.normalizer_templates import NormalizerBannerTemplates
 from apps.potential.services.protocols import AdvisorContextSource
 from libs.core.i18n import current_lang
@@ -83,6 +84,7 @@ def _build_normalizer_prompt(
         lines.append(f"CURRENT TREATMENT: {existing_text}")
     if advisor_block:
         lines.append(advisor_block)
+    lines.append(calendar_strip())
     lines.append(f"INPUT: {raw_text}")
     return "\n".join(lines)
 

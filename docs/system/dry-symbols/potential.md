@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: fc5c4cd3 · symbols 975 · documented 186 · undocumented 789 -->
+<!-- generated: a8b3f56f · symbols 977 · documented 188 · undocumented 789 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -228,6 +228,10 @@
 `build_treatment_active_line(t, today, circle) -> TrackLine | None` · `apps/potential/features/potential_pipeline/render/track_b_stage_view.py:96`
 `build_treatment_lines(state, today) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_b_treatment_line.py:20`
 
+## calendar
+`calendar_strip(today) -> str` — The two-week strip for the brain's STATE. Opens on the Monday of TODAY's · `apps/potential/common/calendar_strip.py:60`
+`calendar_title(description) -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:161`
+
 ## cancel
 `cancel_other(contact_id, telegram_id, previous_event_id, original_lang, normalized_by_llm, cancel_date, full_ru, full_uz) -> int` · `apps/potential/services/other_service.py:125`
 `cancel_other(contact_id, telegram_id, previous_event_id, original_lang, normalized_by_llm, cancel_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:442`
@@ -450,8 +454,8 @@
 `global_stop_on_doctor_rejection(contact_id, telegram_id, rejection_date, full_ru, full_uz, doctor_event_id, card) -> list[int]` · `apps/potential/services/protocols.py:383`
 
 ## handle
-`handle_confirm_callback(cb, state, bot, process_manager) -> CliSaveContext | None` · `apps/potential/flows/text_input_cli.py:462`
-`handle_edit_callback(cb, state) -> None` · `apps/potential/flows/text_input_cli.py:427`
+`handle_confirm_callback(cb, state, bot, process_manager) -> CliSaveContext | None` · `apps/potential/flows/text_input_cli.py:464`
+`handle_edit_callback(cb, state) -> None` · `apps/potential/flows/text_input_cli.py:429`
 
 ## has
 `has(events, etype) -> bool` · `apps/potential/services/report/event_query.py:64`
@@ -791,7 +795,7 @@
 
 ## start
 `start(event_id) -> None` · `apps/potential/services/track_state/analysis.py:28`
-`start_cli_normalization(msg, state, bot, process_manager, event_context, advisor, existing_text) -> None` · `apps/potential/flows/text_input_cli.py:145`
+`start_cli_normalization(msg, state, bot, process_manager, event_context, advisor, existing_text) -> None` · `apps/potential/flows/text_input_cli.py:147`
 `start_coke(contact_id, telegram_id, start_date) -> int` · `apps/potential/services/period_service.py:91`
 `start_coke(contact_id, telegram_id, start_date) -> int` · `apps/potential/services/protocols.py:90`
 
@@ -843,13 +847,16 @@
 `waiting_conclusion_days(days) -> str` — The conveyor blue 🥼 tail with the days-waiting counter. · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:605`
 `waiting_results(days) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:593`
 
+## weekday
+`weekday_mismatch(input_text, iso_date) -> str | None` — Seatbelt: if the manager named a weekday that disagrees with `iso_date`, · `apps/potential/common/calendar_strip.py:73`
+`weekday_short(d) -> str` · `apps/potential/features/potential_pipeline/render/weekday.py:32`
+
 ## other verbs
 `accepts(previous_event_id) -> bool` · `apps/potential/services/track_state/analysis.py:34`
 `add_to_pipeline_on_conn(conn, contact_id, disposition, created_by) -> int` — Write `added_to_pipeline` inside the caller's transaction. · `apps/potential/repositories/candidate_events_repo.py:153`
 `auto_stop_reason(trigger) -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:198`
 `banner(rejection_date, reason_truncated) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:498`
 `blood_type_verified(contact_id, value, file_id) -> None` — Overwrite contacts.blood_type + write an idempotent audit event (ф3 §4.5). · `apps/potential/adapters/lab_sink.py:169`
-`calendar_title(description) -> str` · `apps/potential/features/potential_pipeline/templates/track_c.py:161`
 `cancelled(events, reason) -> bool` · `apps/potential/services/report/event_query.py:83`
 `case_brain_facts(contact_id) -> CaseBrainFacts` — The girl's DOCTOR-scope history + her donor age-gate line, as text. · `apps/potential/adapters/doctor_history.py:34`
 `category_label_for_header(category_value) -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:74`
@@ -859,7 +866,7 @@
 `conv_col() -> str` · `apps/potential/services/report/templates/summary.py:101`
 `could_not_process() -> str` · `apps/potential/flows/normalizer_templates.py:10`
 `days_word(n) -> str` · `apps/potential/features/potential_pipeline/render/relative_date.py:8`
-`delete_cli_messages(bot, chat_id, cli_msg_ids) -> None` · `apps/potential/flows/text_input_cli.py:639`
+`delete_cli_messages(bot, chat_id, cli_msg_ids) -> None` · `apps/potential/flows/text_input_cli.py:641`
 `delivered(message_id) -> str` · `apps/potential/mcp_producer_messages.py:155`
 `deviation_line(d) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:628`
 `dispatch_one(contact_id, send_id) -> bool` — True = SENT_TO_DOCTOR now exists (dispatched or already there). · `apps/potential/services/doctor_dispatch.py:172`
@@ -910,7 +917,7 @@
 `sort_report_items(items, now, folded) -> list[_Item]` · `apps/potential/services/report/girl_sort.py:183`
 `sources_sheet_title() -> str` · `apps/potential/services/report/templates/summary.py:81`
 `status_circle(expected, today, prev_close) -> str` · `apps/potential/features/potential_pipeline/render/track_line.py:52`
-`strip_confirm_line(text) -> str` — Safety net: the normalizer prompt no longer appends a confirmation line, · `apps/potential/flows/text_input_cli.py:90`
+`strip_confirm_line(text) -> str` — Safety net: the normalizer prompt no longer appends a confirmation line, · `apps/potential/flows/text_input_cli.py:92`
 `sub_icon(sub) -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:52`
 `success(name) -> str` · `apps/potential/features/potential_pipeline/templates/transfer.py:30`
 `surrogate_age_blocked(age) -> str` · `apps/potential/mcp_producer_messages.py:180`
@@ -922,7 +929,6 @@
 `try_rerender_potential_card(telegram_id, contact_id, card_fetcher, session, bot, webapp_url) -> None` · `apps/potential/services/webapp_card_rerender.py:27`
 `unlink(tid) -> None` — Full cleanup for deactivation procedure (architecture §18). · `apps/potential/repositories/redis_potential_session.py:123`
 `unread_hint() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:557`
-`weekday_short(d) -> str` · `apps/potential/features/potential_pipeline/render/weekday.py:32`
 
 ## types
 `ActionIcon` · `apps/potential/features/potential_pipeline/render/action_icon.py:13`
@@ -943,7 +949,7 @@
 `CardAction` · `apps/potential/features/potential_pipeline/callbacks.py:129`
 `CardFetcher` · `apps/potential/services/protocols.py:38`
 `CardMode` · `apps/potential/models/enums.py:147`
-`CliSaveContext` · `apps/potential/flows/text_input_cli.py:133`
+`CliSaveContext` · `apps/potential/flows/text_input_cli.py:135`
 `CokeActiveTemplates` · `apps/potential/features/potential_pipeline/templates/period_templates.py:85`
 `CokeExtender` · `apps/potential/services/protocols.py:155`
 `CokeFinisher` · `apps/potential/services/protocols.py:129`

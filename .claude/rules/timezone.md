@@ -13,6 +13,7 @@ Single source of truth for time zones across the monorepo. Read before touching 
 | Doctor fold dispatch + verdict dates (blue 🥼 line, then its 🟢/🔴 close) | **Asia/Tashkent** | `ev.created_at.astimezone(TASHKENT).date()` in `compute_doctor_1st/2nd` — the SENT_TO_DOCTOR branches (`sent_on`) and the ф5 DOCTOR_VERDICT branches (`closed_at`) | Manager-facing chronology — the advisor §_render_event precedent |
 | Doctor topic speaker prefix (`[HH:MM] Имя (роль):`) | **Asia/Tashkent** | `now_tashkent()` in `apps/doctor/services/speakers.py::speaker_prefix` | The doctor reads his own local clock on every line the brain shows him |
 | Calendar use site (`libs/flows/date_picker.py::build_calendar`) | **Asia/Tashkent** | `build_calendar(lang)` → `StyledCalendar(lang)` (relies on the `business_today()` default) | All ~25 date pickers — **only in Потенциальные** (`apps/potential/features/potential_pipeline/handlers/track_a..d/`); обзвон (`apps/call_bot/`) has NO calendar |
+| CALENDAR strip composer (`apps/potential/common/calendar_strip.py::calendar_strip`) | **Asia/Tashkent** | `business_today()` default (override param for tests) | The normalizer brain's STATE date grid — a named weekday is a lookup, not arithmetic (ф6 T13); wired into `producer_dialog`/`text_input_cli` prompts |
 | Server / Docker process clock | **UTC** | container default | Never rely on it for business decisions — see rules below |
 
 ## CRITICAL

@@ -1,7 +1,25 @@
 # tests/potential/flows/test_normalizer_prompt.py
 from __future__ import annotations
 
+from datetime import date
+
+import pytest
+
+from apps.potential.common.calendar_strip import calendar_strip
 from apps.potential.flows.text_input_cli import _build_normalizer_prompt
+
+
+@pytest.fixture(autouse=True)
+def _frozen_strip(monkeypatch: pytest.MonkeyPatch) -> None:
+    # T13: the first-input prompt now carries the CALENDAR strip (clock-driven);
+    # freeze the business clock so the exact-prompt assertions stay stable.
+    monkeypatch.setattr(
+        "apps.potential.common.calendar_strip.business_today",
+        lambda: date(2026, 7, 13),
+    )
+
+
+_STRIP = calendar_strip(date(2026, 7, 13))
 
 
 def test_first_input_action_and_input() -> None:
@@ -12,7 +30,7 @@ def test_first_input_action_and_input() -> None:
         raw_text="t",
         last_normalized="",
     )
-    assert p == "ACTION: reschedule analyses\nINPUT: t"
+    assert p == f"ACTION: reschedule analyses\n{_STRIP}\nINPUT: t"
 
 
 def test_first_input_with_advisor_block() -> None:
@@ -24,7 +42,8 @@ def test_first_input_with_advisor_block() -> None:
         last_normalized="",
     )
     assert p == (
-        "ACTION: reschedule analyses\nHISTORY:\nh\nCURRENT STATE:\ns\nINPUT: t"
+        f"ACTION: reschedule analyses\nHISTORY:\nh\nCURRENT STATE:\ns"
+        f"\n{_STRIP}\nINPUT: t"
     )
 
 
