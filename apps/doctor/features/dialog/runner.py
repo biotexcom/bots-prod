@@ -132,9 +132,14 @@ async def _enter_dialog(
     return data
 
 
-async def _queue_non_empty(queue: TopicTurnQueue, key: TopicKey) -> bool:
-    """The rebuild-before-send probe: newer lines are already buffered."""
-    return await queue.size(key) > 0
+async def _newer_lines_pending(
+    queue: TopicTurnQueue, key: TopicKey, batch_size: int
+) -> bool:
+    """The rebuild-before-send probe: lines BEYOND this batch arrived while the
+    turn ran. Compared against the batch size, not zero — under peek-then-commit
+    the batch's own uncommitted lines still sit in the queue during the turn
+    (E2E-caught: a `> 0` probe rebuilt every batched turn until the cap)."""
+    return await queue.size(key) > batch_size
 
 
 def _speakers_of(speaker_map: dict[str, Any]) -> dict[int, int]:
@@ -229,7 +234,9 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 initiator_id=int(data["initiator_id"]),
             )
             pending = (
-                None if info.force_post else (lambda: _queue_non_empty(queue, key))
+                None
+                if info.force_post
+                else (lambda: _newer_lines_pending(queue, key, len(lines)))
             )
             outcome = await run_topic_turn(
                 deps,

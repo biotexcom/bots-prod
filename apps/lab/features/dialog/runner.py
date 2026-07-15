@@ -149,8 +149,13 @@ def _tool_context(
     )
 
 
-async def _queue_non_empty(queue: TopicTurnQueue, key: TopicKey) -> bool:
-    return await queue.size(key) > 0
+async def _newer_lines_pending(
+    queue: TopicTurnQueue, key: TopicKey, batch_size: int
+) -> bool:
+    """The rebuild-before-send probe: lines BEYOND this batch arrived while the
+    turn ran (compared against the batch size — the batch's own uncommitted
+    lines still sit in the queue under peek-then-commit)."""
+    return await queue.size(key) > batch_size
 
 
 def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
@@ -240,7 +245,9 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 data=data,
             )
             pending = (
-                None if info.force_post else (lambda: _queue_non_empty(queue, key))
+                None
+                if info.force_post
+                else (lambda: _newer_lines_pending(queue, key, len(lines)))
             )
             return await run_topic_turn(
                 deps,

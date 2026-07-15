@@ -135,25 +135,34 @@ async def test_topic_create_then_rebuild(
     assert "topic_restored" in await _event_types(test_pool, sid)
 
 
-@pytest.mark.skip(
-    reason="ф5а: the lab text handler is enqueue-only now — this synchronous "
-    "engine flow is reworked to drive the conductor (debounce+drain) in Task 15.",
-)
 async def test_general_text_enters_dialog_engine(
-    lab_e2e_bot: MockTelegramBot, test_pool: asyncpg.Pool
+    lab_e2e_bot: MockTelegramBot,
+    test_pool: asyncpg.Pool,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """items 13+15 chain (C9): an operator TEXT on the General thread (1) passes
-    the TopicGroupGuard (text is NOT deleted), is not swallowed by the board
-    router (files only), and enters the GENERAL dialog keyed -lab_id — proven
-    end-to-end through the real dispatcher + real middleware."""
+    """items 13+15 chain (C9), ф5а shape: an operator TEXT on the General thread
+    (1) passes the TopicGroupGuard (text is NOT deleted), is not swallowed by the
+    board router (files only), is ENQUEUED on the conductor, and the batch runner
+    drives the GENERAL dialog keyed -lab_id — proven end-to-end through the real
+    dispatcher + real middleware + the real conductor."""
+    import asyncio
+    from typing import Any
     from unittest.mock import AsyncMock, patch
 
     from aiogram.types import Chat, Message, Update, User
 
-    from apps.lab.features.dialog import handlers as dialog_handlers
+    from libs.flows import topic_turns
     from libs.topics.topic_service import GENERAL_THREAD_ID
     from tests.apps.lab.scenarios.conftest import OPERATOR_ID
 
+    monkeypatch.setattr(topic_turns, "QUIET_WINDOW_S", 0.01)
+    # ф2 capture off for this scenario: the conftest manager is a mock whose
+    # `.recorder` attribute would not be awaitable; the real engine reads it now.
+    from apps.lab.providers.dialog import LabDialogProcessManager
+
+    container = lab_e2e_bot._lab_container  # type: ignore[attr-defined]
+    manager = await container.get(LabDialogProcessManager)
+    manager.recorder = None
     operator = User(id=OPERATOR_ID, is_bot=False, first_name="Operator")
     msg = Message(
         message_id=910_001,
@@ -165,14 +174,29 @@ async def test_general_text_enters_dialog_engine(
     ).as_(lab_e2e_bot.bot)
     update = Update(update_id=987_100, message=msg)
 
-    with patch.object(dialog_handlers, "feed_input", new=AsyncMock()) as feed:
-        await lab_e2e_bot.dispatcher.feed_update(lab_e2e_bot.bot, update)
+    seen: list[dict[str, Any]] = []
 
-    feed.assert_awaited_once()  # the guard passed the text + dialog picked it up
-    assert feed.await_args is not None
-    deps = feed.await_args.args[0]
-    assert deps.dialog_key == -7  # LAB_ID — the GENERAL dialog key (C4)
-    assert deps.target.thread_id == GENERAL_THREAD_ID
+    async def scripted(*args: Any, **kwargs: Any) -> tuple[str, str | None]:
+        seen.append({"prompt": args[3], "route": kwargs.get("route")})
+        return ("Ertaga tayyor bo'ladi.", None)
+
+    with patch(
+        "libs.flows.brain_dialog.run_once", AsyncMock(side_effect=scripted)
+    ):
+        await lab_e2e_bot.dispatcher.feed_update(lab_e2e_bot.bot, update)
+        # the batch turn runs in the conductor's worker — poll it home while
+        # the model boundary is still patched.
+        for _ in range(500):
+            if seen:
+                break
+            await asyncio.sleep(0.01)
+
+    assert seen, "the general line never reached a batch turn"
+    assert "Umumiy savol: natijalar qachon tayyor?" in seen[0]["prompt"]
+    route = seen[0]["route"]
+    assert route is not None
+    assert route.session_tid == -7  # LAB_ID — the GENERAL dialog key (C4)
+    assert route.thread_id == GENERAL_THREAD_ID
 
 
 async def test_access_denied_for_non_operator(

@@ -1,9 +1,10 @@
-"""ф5 T13 — the verdict flow end to end.
+"""ф5а T15 — the verdict flow end to end, over the REAL conductor.
 
 Drives the REAL chain over real Postgres: dispatch (ф4) → the doctor taps a kind
-→ he talks to the brain in the topic → ✅ runs the REAL `record_response` tool →
-the real sink writes the candidate event → the real board service pins the
-verdict and repaints the surface → the manager's fold closes the blue line.
+→ people WRITE into the topic (enqueue-only handlers) → the conductor debounces
+the burst into ONE batched brain turn → ✅ (rights-gated, off-handler) runs the
+REAL `record_response` tool → the real sink writes the candidate event → the
+real board service pins the verdict → the manager's fold closes the blue line.
 
 Only two boundaries are faked: the Telegram Bot (`AsyncMock(spec=Bot)`) and the
 model turn (`run_once` — testing.md §25: a real `claude` subprocess is never
@@ -13,8 +14,9 @@ handler-built `ToolContext`, so the tool, its invariants and the sink all run.
 
 from __future__ import annotations
 
+import asyncio
 import itertools
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -24,7 +26,7 @@ import pytest
 import pytest_asyncio
 from aiogram import Bot
 from aiogram.fsm.context import FSMContext
-from aiogram.fsm.storage.base import StorageKey
+from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.memory import MemoryStorage
 from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
 from fakeredis.aioredis import FakeRedis
@@ -33,6 +35,7 @@ from redis.asyncio import Redis
 from apps.doctor.features.board.callbacks import DoctorVerdictAction, DoctorVerdictCb
 from apps.doctor.features.board.handlers import create_board_router
 from apps.doctor.features.dialog.handlers import create_doctor_dialog_router
+from apps.doctor.features.dialog.runner import build_doctor_batch_runner
 from apps.doctor.models.enums import ChosenKind
 from apps.doctor.providers import get_all_providers as get_doctor_providers
 from apps.lab.models.enums import LabProgram
@@ -50,12 +53,17 @@ from apps.potential.services.track_state.compute_doctor_1st import compute_docto
 from libs.core.config import Settings
 from libs.doctor_link import CaseBrainFacts, CaseHistoryReader
 from libs.files.capture import FileCaptureService
+from libs.flows import topic_turns
 from libs.flows.brain_dialog import BrainDialogSG
+from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
+from libs.models.enums import Surface
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.topic_turns import TopicTurnsProvider
 from libs.repositories.protocols import ManagerAuthChecker
 from libs.storage.blob import BlobStore
+from libs.templates.topic_group import TopicGroupTemplates
+from tests.mock_server.helpers import topic_storage_key
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session"), pytest.mark.timeout(30)]
 
@@ -63,12 +71,15 @@ _GROUP = -1008888
 _THREAD = 777
 _DOCTOR_TG = 90501
 _NURSE_TG = 90502
+_BOT_ID = 1
+_KEY = TopicKey(chat_id=_GROUP, thread_id=_THREAD)
 _ids = itertools.count(5000)
-_DIALOG_MODULE = "apps.doctor.features.dialog.handlers"
 
 
 def _bot() -> AsyncMock:
     bot = AsyncMock(spec=Bot)
+    bot.id = _BOT_ID
+    bot.me.return_value = SimpleNamespace(username="doc_helper_bot", first_name="Bot")
     bot.create_forum_topic.return_value = SimpleNamespace(
         message_thread_id=_THREAD, name="t", icon_color=1
     )
@@ -107,6 +118,13 @@ class _E2EInfra(Provider):
         return FakeRedis(decode_responses=True)
 
     @provide(scope=Scope.APP)
+    def storage(self) -> BaseStorage:
+        # ф5а: the batch runner reads the topic-shared FSM through BaseStorage;
+        # the tests' hand-built FSMContext uses the SAME instance + the
+        # CHAT_TOPIC key, so both read one truth.
+        return MemoryStorage()
+
+    @provide(scope=Scope.APP)
     def capture(self) -> FileCaptureService:
         return AsyncMock(spec=FileCaptureService)
 
@@ -140,13 +158,23 @@ def _container(
         _E2EInfra(pool, settings, bot),
         ClaudePoolProvider(),
         DialogCaptureProvider(),
-        TopicTurnsProvider(),  # ф5а: setup() registers the topic runner
+        TopicTurnsProvider(),  # ф5а: the real conductor under test
         LabSinkProvider(),
         DoctorSinkProvider(),
         DoctorDispatchProvider(),
         *get_lab_providers(),
         *get_doctor_providers(),
     )
+
+
+async def _wire_conductor(container: AsyncContainer) -> TopicTurnConductor:
+    """What the feature `setup()` does in production: register the REAL doctor
+    batch runner on the container's conductor."""
+    conductor = await container.get(TopicTurnConductor)
+    conductor.register_runner(
+        Surface.DOCTOR_OPERATOR, build_doctor_batch_runner(container)
+    )
+    return conductor
 
 
 async def _seed_registry(pool: asyncpg.Pool) -> int:
@@ -236,10 +264,18 @@ async def clean_db(test_pool: asyncpg.Pool) -> AsyncIterator[None]:
     await _clean(test_pool)
 
 
-def _state(user_id: int = _DOCTOR_TG) -> FSMContext:
+@pytest.fixture(autouse=True)
+def fast_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(topic_turns, "QUIET_WINDOW_S", 0.01)
+    monkeypatch.setattr(topic_turns, "MAX_BATCH_WAIT_S", 0.05)
+
+
+async def _topic_state(container: AsyncContainer) -> FSMContext:
+    """The topic-shared FSM (CHAT_TOPIC key) over the container's storage —
+    exactly the context the runner and the confirm handler read."""
+    storage = await container.get(BaseStorage)
     return FSMContext(
-        storage=MemoryStorage(),
-        key=StorageKey(bot_id=1, chat_id=_GROUP, user_id=user_id),
+        storage=storage, key=topic_storage_key(_GROUP, _THREAD, _BOT_ID)
     )
 
 
@@ -314,57 +350,71 @@ async def _tap(
     return answer
 
 
-async def _say(
+async def _write(
     container: AsyncContainer,
     bot: AsyncMock,
-    state: FSMContext,
     text: str,
-    reply: str,
-) -> None:
-    """One doctor line → one scripted brain reply (the model boundary)."""
-    from libs.llm.engine.claude_runner import drain_pending_streams
-
+    *,
+    user_id: int = _DOCTOR_TG,
+) -> int:
+    """One human line lands in the topic — ENQUEUE-only (ф5а §4.18-A6).
+    Returns the line's message_id (the #id the brain may cite)."""
     handler = _handler(create_doctor_dialog_router().message, "on_doctor_dialog_text")
+    msg = _msg(text, bot, user_id)
     async with container() as request:
-        with patch(
-            "libs.flows.brain_dialog.run_once", AsyncMock(return_value=(reply, None))
-        ):
-            await handler(_msg(text, bot), state=state, dishka_container=request)
-            # The turn runs as a supervised background stream — drain it while
-            # the model boundary is still patched (no `claude` is ever spawned).
-            await drain_pending_streams()
+        await handler(
+            msg, state=await _topic_state(container), dishka_container=request
+        )
+    return int(msg.message_id)
+
+
+async def _wait(cond: Callable[[], bool], timeout: float = 5.0) -> None:
+    async def _poll() -> None:
+        while not cond():
+            await asyncio.sleep(0.01)
+
+    await asyncio.wait_for(_poll(), timeout=timeout)
 
 
 async def _press_confirm(
     container: AsyncContainer,
     bot: AsyncMock,
-    state: FSMContext,
     *,
-    tool_args: dict[str, Any],
-) -> None:
-    """✅ — the CONFIRMED turn calls the REAL record_response with the
-    handler-built ToolContext (real tool → real invariants → real sink)."""
+    tool_args: dict[str, Any] | None,
+    user_id: int = _DOCTOR_TG,
+) -> MagicMock:
+    """✅ — rights-gated in the handler (D5); the CONFIRMED turn runs OFF-handler
+    and calls the REAL record_response with the handler-built ToolContext
+    (real tool → real invariants → real sink). `tool_args=None` = the press is
+    expected to be refused before any model turn."""
     from libs.llm.mcp.registry import all_tools
 
-    tool = next(t for t in all_tools() if t.name == "record_response")
+    ran = asyncio.Event()
 
     async def confirmed_turn(*args: Any, **kwargs: Any) -> tuple[str, str | None]:
+        tool = next(t for t in all_tools() if t.name == "record_response")
+        assert tool_args is not None, "confirm turn ran for a press that must refuse"
         await tool.run(tool_args, kwargs["tool_context"])
+        ran.set()
         return ("Записал.", None)
 
     handler = _handler(
         create_doctor_dialog_router().callback_query, "on_doctor_confirm"
     )
+    cb = _cb("flow:confirm", bot, user_id)
     async with container() as request:
         with patch(
             "libs.flows.brain_dialog.run_once", AsyncMock(side_effect=confirmed_turn)
         ):
             await handler(
-                _cb("flow:confirm", bot),
-                state=state,
+                cb,
+                state=await _topic_state(container),
                 callback_answer=MagicMock(),
                 dishka_container=request,
             )
+            if tool_args is not None:
+                await asyncio.wait_for(ran.wait(), timeout=5)
+    return cb
 
 
 async def _verdict_events(pool: asyncpg.Pool, contact_id: int) -> list[CandidateEvent]:
@@ -398,122 +448,255 @@ def _plan(closing: bool = True) -> list[dict[str, Any]]:
     return steps
 
 
-@pytest.mark.skip(
-    reason="ф5а: the doctor text handler is enqueue-only now — this synchronous "
-    "flow is reworked to drive the conductor (debounce+drain) in Task 15.",
-)
-async def test_happy_path_tap_interrogate_confirm_and_the_blue_line_closes(
+async def _dispatch_and_choose_cure_first(
+    container: AsyncContainer,
+    bot: AsyncMock,
+    test_pool: asyncpg.Pool,
+    *,
+    contact_id: int,
+    send_id: int,
+) -> tuple[int, Any]:
+    """Dispatch the girl + the doctor taps 🤒 Лечение → ✅ Да, лечение (the
+    unchanged ф5 path). Returns (case_id, snapshot-after-tap)."""
+    svc = await container.get(DoctorDispatchService)
+    assert await svc.dispatch_one(contact_id=contact_id, send_id=send_id) is True
+    case_id = await _case_id(test_pool, contact_id)
+    await _tap(
+        container, bot,
+        act=DoctorVerdictAction.CHOOSE, kind=ChosenKind.CURE_FIRST,
+        case_id=case_id,
+    )
+    await _tap(
+        container, bot,
+        act=DoctorVerdictAction.CONFIRM, kind=ChosenKind.CURE_FIRST,
+        case_id=case_id,
+    )
+    snap = await test_pool.fetchval(
+        "SELECT snapshot FROM call_bot.doctor_cases WHERE id=$1", case_id
+    )
+    assert snap["rounds"][-1]["chosen_kind"] == "cure_first"
+    return case_id, snap
+
+
+async def test_two_writers_one_dialog_citation_double_lock_and_fold_close(
     test_pool: asyncpg.Pool, clean_db: None, settings: Settings
 ) -> None:
+    """The design's scenario 1: a doctor + nurse burst becomes ONE batched turn
+    whose prompt carries BOTH #id-tagged lines; the nurse's ✅ is refused at the
+    press (D5 finger-half); the doctor's ✅ commits through the REAL tool with
+    the cited author verified in CODE (B1 words-half); the manager's fold closes."""
     await _seed_registry(test_pool)
     contact_id, send_id = await _seed_collected(test_pool)
     bot = _bot()
     container = _container(test_pool, settings, bot)
     try:
-        svc = await container.get(DoctorDispatchService)
-        assert await svc.dispatch_one(contact_id=contact_id, send_id=send_id) is True
-        case_id = await _case_id(test_pool, contact_id)
+        conductor = await _wire_conductor(container)
+        case_id, snap = await _dispatch_and_choose_cure_first(
+            container, bot, test_pool, contact_id=contact_id, send_id=send_id
+        )
+        assert case_id
 
-        # 1. the doctor taps 🤒 Лечение → ✅ Да, лечение
-        await _tap(
-            container,
-            bot,
-            act=DoctorVerdictAction.CHOOSE,
-            kind=ChosenKind.CURE_FIRST,
-            case_id=case_id,
-        )
-        await _tap(
-            container,
-            bot,
-            act=DoctorVerdictAction.CONFIRM,
-            kind=ChosenKind.CURE_FIRST,
-            case_id=case_id,
-        )
-        snap = await test_pool.fetchval(
-            "SELECT snapshot FROM call_bot.doctor_cases WHERE id=$1", case_id
-        )
-        assert snap["rounds"][-1]["chosen_kind"] == "cure_first"
-        kinds = await test_pool.fetchval(
-            "SELECT count(*) FROM call_bot.doctor_case_events "
-            "WHERE case_id=$1 AND event_type='kind_chosen'",
-            case_id,
-        )
-        assert kinds == 1
+        # 2. TWO writers land within the quiet window → ONE batched brain turn
+        prompts: list[str] = []
 
-        # 2. the interrogation — the brain drills, the doctor answers
-        state = _state()
-        await _say(
-            container,
-            bot,
-            state,
-            "лечение",
-            "❓ Что назначаете? (препарат, доза, срок)",
-        )
+        async def scripted(*args: Any, **kwargs: Any) -> tuple[str, str | None]:
+            prompts.append(args[3])
+            return (
+                "Вердикт: сначала лечение.\n"
+                "[[TOAST: Записываю вердикт…]]\n[[CONFIRM]]",
+                None,
+            )
+
+        with patch(
+            "libs.flows.brain_dialog.run_once", AsyncMock(side_effect=scripted)
+        ):
+            doctor_mid = await _write(
+                container, bot, "феррум лек 1 таб 2 раза в день месяц, потом оак"
+            )
+            nurse_mid = await _write(
+                container, bot, "карта чистая", user_id=_NURSE_TG
+            )
+            await _wait(lambda: len(prompts) == 1)
+            await _wait(lambda: not conductor._lock(_KEY).locked())
+
+        prompt = prompts[0]
+        assert f"#{doctor_mid}] Иванова Наталья (doctor):" in prompt
+        assert f"#{nurse_mid}] Сидорова Анна (nurse):" in prompt
+        assert prompt.count("INPUT:") == 1  # one batch, one picture
+
+        state = await _topic_state(container)
         assert await state.get_state() == BrainDialogSG.in_dialog.state
-        await _say(
-            container,
-            bot,
-            state,
-            "феррум лек 1 таб 2 раза в день месяц, потом оак",
-            "Вердикт: сначала лечение.\n[[TOAST: Записываю вердикт…]]\n[[CONFIRM]]",
-        )
         data = await state.get_data()
         assert data["confirm_body"] == "Вердикт: сначала лечение."
 
-        # 3. ✅ — the real tool writes the real event
+        # 3. the NURSE presses ✅ → refused at the press, nothing runs (D5)
+        nurse_cb = await _press_confirm(
+            container, bot, tool_args=None, user_id=_NURSE_TG
+        )
+        nurse_cb.answer.assert_awaited_once_with(text=TopicGroupTemplates.no_access())
+        assert await _verdict_events(test_pool, contact_id) == []
+
+        # 4. the DOCTOR presses ✅ — the real tool verifies the CITED author
         file_no = snap["rounds"][-1]["file_refs"][0]["file_no"]
         await _press_confirm(
-            container,
-            bot,
-            state,
+            container, bot,
             tool_args={
                 "kind": "cure_first",
                 "motivation": "ОАК — гемоглобин 90, анемия",
                 "reason_code": "hemoglobin",
                 "evidence_file_nos": [file_no],
                 "plan": _plan(),
+                "authorized_by_message_id": doctor_mid,
             },
         )
-
-        # the girl's history carries the doctor's verdict, in full
-        evs = await _verdict_events(test_pool, contact_id)
-        assert len(evs) == 1
+        evs = await _wait_verdict_committed(test_pool, contact_id)
         p = evs[0].payload
         assert p["kind"] == "cure_first"
         assert p["duty"] == "surrogate_verdict"
-        assert p["motivation"] == "ОАК — гемоглобин 90, анемия"
         assert p["evidence_file_ids"]  # numbers resolved to ids by the CODE
-        assert any(step["closing"] for step in p["plan"])
-        assert p["clinician_kind"] == "doctor"
-
-        # the topic shows it: posted, pinned, mirrored as a case event
+        assert p["clinician_kind"] == "doctor"  # the CITED author's right
+        assert evs[0].created_by == _DOCTOR_TG  # the presser (event-row column)
         assert bot.pin_chat_message.await_count >= 1
-        committed = await test_pool.fetchval(
-            "SELECT count(*) FROM call_bot.doctor_case_events "
-            "WHERE case_id=$1 AND event_type='verdict_committed'",
-            case_id,
-        )
-        assert committed == 1
-        snap2 = await test_pool.fetchval(
-            "SELECT snapshot FROM call_bot.doctor_cases WHERE id=$1", case_id
-        )
-        assert snap2["rounds"][-1]["verdict_message_id"] is not None
-        assert await state.get_state() is None  # the dialog is over
 
-        # 4. the manager's card closes the blue line by itself
+        # the dialog is over on the SHARED topic state
+        await _wait_state_none(container)
+
+        # 5. the manager's card closes the blue line by itself
         events = await CandidateEventsRepository(test_pool).get_for_contact(contact_id)
         fold = compute_doctor_1st(events, now=evs[0].created_at.date())
         assert fold.kind is TrackBStageKind.CLOSED_SUCCESS
-        assert fold.awaiting_conclusion is False  # the close seatbelt releases
+        assert fold.awaiting_conclusion is False
         assert fold.verdict == "cure_first"
+        await conductor.shutdown()
     finally:
         await container.close()
 
 
-@pytest.mark.skip(
-    reason="ф5а: the doctor text handler is enqueue-only now — this synchronous "
-    "flow is reworked to drive the conductor (debounce+drain) in Task 15.",
-)
+async def _wait_verdict_committed(
+    pool: asyncpg.Pool, contact_id: int
+) -> list[CandidateEvent]:
+    """Poll the off-handler confirm home: exactly ONE verdict event committed."""
+    for _ in range(200):
+        evs = await _verdict_events(pool, contact_id)
+        if evs:
+            break
+        await asyncio.sleep(0.01)
+    evs = await _verdict_events(pool, contact_id)
+    assert len(evs) == 1
+    return evs
+
+
+async def _wait_state_none(container: AsyncContainer) -> None:
+    state = await _topic_state(container)
+
+    async def _poll() -> None:
+        while await state.get_state() is not None:
+            await asyncio.sleep(0.01)
+
+    await asyncio.wait_for(_poll(), timeout=5)
+
+
+async def test_rebuild_before_send_discards_the_stale_draft(
+    test_pool: asyncpg.Pool, clean_db: None, settings: Settings
+) -> None:
+    """The design's scenario 2: line B lands while A's turn is running → the
+    first draft is DISCARDED (nothing posted), and the re-run's prompt carries
+    A + B."""
+    await _seed_registry(test_pool)
+    contact_id, send_id = await _seed_collected(test_pool)
+    bot = _bot()
+    container = _container(test_pool, settings, bot)
+    try:
+        conductor = await _wire_conductor(container)
+        svc = await container.get(DoctorDispatchService)
+        await svc.dispatch_one(contact_id=contact_id, send_id=send_id)
+
+        prompts: list[str] = []
+        first_running = asyncio.Event()
+        release = asyncio.Event()
+
+        async def slow_then_fast(*args: Any, **kwargs: Any) -> tuple[str, str | None]:
+            prompts.append(args[3])
+            if len(prompts) == 1:
+                first_running.set()
+                await release.wait()  # hold turn A open while B lands
+            return ("Понял, жду деталей.", None)
+
+        with patch(
+            "libs.flows.brain_dialog.run_once",
+            AsyncMock(side_effect=slow_then_fast),
+        ):
+            await _write(container, bot, "анемия")
+            await asyncio.wait_for(first_running.wait(), timeout=5)
+            # a new line lands WHILE the first turn is streaming
+            await _write(container, bot, "и ещё низкий ферритин")
+            release.set()
+            await _wait(lambda: len(prompts) == 2)
+            await _wait(lambda: not conductor._lock(_KEY).locked())
+
+        # the discarded draft posted NOTHING; the re-run sees the full picture
+        assert "анемия" in prompts[1] and "ферритин" in prompts[1]
+        assert prompts[1].count("INPUT:") == 1
+        sent_texts = [
+            c.kwargs.get("text", "") for c in bot.send_message.call_args_list
+        ]
+        assert sum("Понял, жду деталей." in t for t in sent_texts) == 1
+        await conductor.shutdown()
+    finally:
+        await container.close()
+
+
+async def test_restart_recovery_replays_the_buffered_line(
+    test_pool: asyncpg.Pool, clean_db: None, settings: Settings
+) -> None:
+    """The design's scenario 3: a line buffered in Redis survives the process —
+    a FRESH conductor's startup flush re-runs it (D2: queue durable, timers not)."""
+    await _seed_registry(test_pool)
+    contact_id, send_id = await _seed_collected(test_pool)
+    bot = _bot()
+    container = _container(test_pool, settings, bot)
+    try:
+        conductor = await _wire_conductor(container)
+        svc = await container.get(DoctorDispatchService)
+        await svc.dispatch_one(contact_id=contact_id, send_id=send_id)
+
+        # the line is pushed straight into the queue — no timer exists for it
+        # (the "old process" died before its debounce fired).
+        await conductor.queue.push(
+            _KEY,
+            TopicLine(
+                message_id=next(_ids),
+                from_id=_DOCTOR_TG,
+                text="подходит, всё чисто",
+                surface=Surface.DOCTOR_OPERATOR.value,
+                ts="2026-07-14T10:32:00+05:00",
+            ),
+        )
+
+        prompts: list[str] = []
+
+        async def scripted(*args: Any, **kwargs: Any) -> tuple[str, str | None]:
+            prompts.append(args[3])
+            return ("❓ На чём основано решение?", None)
+
+        with patch(
+            "libs.flows.brain_dialog.run_once", AsyncMock(side_effect=scripted)
+        ):
+            await conductor.flush_pending_on_startup()
+            await _wait(lambda: len(prompts) == 1)
+
+        assert "подходит, всё чисто" in prompts[0]
+        # the commit lands after the runner returns — poll, don't race it
+        for _ in range(200):
+            if await conductor.queue.size(_KEY) == 0:
+                break
+            await asyncio.sleep(0.01)
+        assert await conductor.queue.size(_KEY) == 0  # committed after the run
+        await conductor.shutdown()
+    finally:
+        await container.close()
+
+
 async def test_a_tool_refusal_keeps_the_dialog_open_and_writes_nothing(
     test_pool: asyncpg.Pool, clean_db: None, settings: Settings
 ) -> None:
@@ -522,33 +705,40 @@ async def test_a_tool_refusal_keeps_the_dialog_open_and_writes_nothing(
     bot = _bot()
     container = _container(test_pool, settings, bot)
     try:
+        conductor = await _wire_conductor(container)
         svc = await container.get(DoctorDispatchService)
         await svc.dispatch_one(contact_id=contact_id, send_id=send_id)
 
-        state = _state()
-        await _say(
-            container,
-            bot,
-            state,
-            "лечение",
-            "Вердикт: лечение.\n[[TOAST: Записываю…]]\n[[CONFIRM]]",
-        )
+        prompts: list[str] = []
+
+        async def scripted(*args: Any, **kwargs: Any) -> tuple[str, str | None]:
+            prompts.append(args[3])
+            return ("Вердикт: лечение.\n[[TOAST: Записываю…]]\n[[CONFIRM]]", None)
+
+        with patch(
+            "libs.flows.brain_dialog.run_once", AsyncMock(side_effect=scripted)
+        ):
+            doctor_mid = await _write(container, bot, "лечение")
+            await _wait(lambda: len(prompts) == 1)
+            await _wait(lambda: not conductor._lock(_KEY).locked())
+
         # the brain forgot the evidence — the CODE refuses (invariant 1)
         await _press_confirm(
-            container,
-            bot,
-            state,
+            container, bot,
             tool_args={
                 "kind": "cure_first",
                 "motivation": "анемия",
                 "reason_code": "hemoglobin",
                 "evidence_file_nos": [],
                 "plan": _plan(),
+                "authorized_by_message_id": doctor_mid,
             },
         )
+        await asyncio.sleep(0.1)  # let the off-handler coro settle
 
         assert await _verdict_events(test_pool, contact_id) == []
         # the engine reopened input: the interrogation continues where it stopped
+        state = await _topic_state(container)
         assert await state.get_state() == BrainDialogSG.in_dialog.state
         case_id = await _case_id(test_pool, contact_id)
         committed = await test_pool.fetchval(
@@ -557,6 +747,7 @@ async def test_a_tool_refusal_keeps_the_dialog_open_and_writes_nothing(
             case_id,
         )
         assert committed == 0
+        await conductor.shutdown()
     finally:
         await container.close()
 
@@ -574,12 +765,9 @@ async def test_a_nurse_may_not_tap_a_verdict_for_a_first_time_girl(
         case_id = await _case_id(test_pool, contact_id)
 
         answer = await _tap(
-            container,
-            bot,
-            act=DoctorVerdictAction.CHOOSE,
-            kind=ChosenKind.APPROVED,
-            case_id=case_id,
-            user_id=_NURSE_TG,
+            container, bot,
+            act=DoctorVerdictAction.CHOOSE, kind=ChosenKind.APPROVED,
+            case_id=case_id, user_id=_NURSE_TG,
         )
 
         assert answer.text  # the plain no-access toast

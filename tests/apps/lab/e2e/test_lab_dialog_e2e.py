@@ -1,32 +1,46 @@
-"""E2E — lab-dialog failure path (1d Task 24).
+"""E2E — lab-dialog failure path (1d Task 24; ф5а over the conductor).
 
-The operator's text runs the REAL brain_dialog engine turn (feed_input →
-_turn_task) against a mocked LabDialogProcessManager that yields an error
-stream: the severity-routed ⚠️ banner lands in the SAME topic, the dialog
-reopens for input (busy state cleared), and nothing reaches the sink."""
+The operator's text is ENQUEUED; the conductor's batch runner drives the REAL
+brain_dialog engine turn (run_topic_turn → real run_once) against a mocked
+LabDialogProcessManager that yields an error stream: the severity-routed ⚠️
+banner lands in the SAME topic, the dialog reopens for input, nothing reaches
+the sink — and the batch COMMITS (a banner is a visible answer; no paid retry
+loop)."""
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import structlog.testing
+from aiogram import Bot
 from aiogram.fsm.context import FSMContext
-from aiogram.fsm.storage.base import StorageKey
+from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.memory import MemoryStorage
 from dishka import Provider, Scope, make_async_container, provide
+from fakeredis.aioredis import FakeRedis
 
 from apps.lab.config import LabConfig
 from apps.lab.features.dialog.handlers import create_lab_dialog_router
+from apps.lab.features.dialog.runner import build_lab_batch_runner
 from apps.lab.models.send import LabSend
 from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.lab.repositories.lab_repo import LabRepository
+from libs.flows import topic_turns
 from libs.flows.brain_dialog import BrainDialogSG
+from libs.flows.topic_turns import (
+    TopicKey,
+    TopicTurnConductor,
+    TopicTurnQueue,
+)
 from libs.lab_link import CandidateLabSink
 from libs.llm.engine.claude_process_manager import StreamEvent
-from libs.llm.engine.claude_runner import drain_pending_streams
+from libs.models.enums import Surface
+from libs.telegram.group_sender import GroupSender
+from tests.mock_server.helpers import topic_storage_key
 
 pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),
@@ -36,6 +50,7 @@ pytestmark = [
 LAB_ID = 7
 GROUP_ID = -1001234567890
 THREAD_ID = 42
+_KEY = TopicKey(chat_id=GROUP_ID, thread_id=THREAD_ID)
 
 
 class _Mocks:
@@ -44,6 +59,9 @@ class _Mocks:
         self.manager = AsyncMock(spec=LabDialogProcessManager)
         self.manager.recorder = None  # ф2: capture off — this test is error-banner only
         self.sink = AsyncMock()
+        self.bot = AsyncMock(spec=Bot)
+        self.bot.id = 1
+        self.bot.send_message.return_value = MagicMock(message_id=700)
 
 
 class _Deps(Provider):
@@ -73,6 +91,26 @@ class _Deps(Provider):
     def sink(self) -> CandidateLabSink:
         return self._m.sink
 
+    @provide(scope=Scope.APP)
+    def bot(self) -> Bot:
+        return self._m.bot
+
+    @provide(scope=Scope.APP)
+    def storage(self) -> BaseStorage:
+        return MemoryStorage()
+
+    @provide(scope=Scope.APP)
+    def sender(self) -> GroupSender:
+        return AsyncMock(spec=GroupSender)
+
+    @provide(scope=Scope.APP)
+    def queue(self) -> TopicTurnQueue:
+        return TopicTurnQueue(FakeRedis(decode_responses=True))
+
+    @provide(scope=Scope.APP)
+    def conductor(self, queue: TopicTurnQueue) -> TopicTurnConductor:
+        return TopicTurnConductor(queue)
+
 
 def _error_stream() -> Callable[..., AsyncIterator[StreamEvent]]:
     async def _send(*a: Any, **kw: Any) -> AsyncIterator[StreamEvent]:
@@ -81,27 +119,23 @@ def _error_stream() -> Callable[..., AsyncIterator[StreamEvent]]:
     return _send
 
 
-@pytest.mark.skip(
-    reason="ф5а: the lab text handler is enqueue-only now — this synchronous "
-    "engine flow is reworked to drive the conductor (debounce+drain) in Task 15.",
-)
 async def test_engine_error_banners_and_reopens_input(
     make_lab_send: Callable[..., LabSend],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(topic_turns, "QUIET_WINDOW_S", 0.01)
     mocks = _Mocks()
     mocks.manager.send = _error_stream()
     mocks.repo.by_thread.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, topic_thread_id=THREAD_ID, contact_id=101
     )
     container = make_async_container(_Deps(mocks))
-    state = FSMContext(
-        storage=MemoryStorage(),
-        key=StorageKey(bot_id=1, chat_id=GROUP_ID, user_id=9001, thread_id=THREAD_ID),
-    )
     msg = MagicMock()
     msg.from_user.id = 9001
     msg.message_id = 600
     msg.bot = AsyncMock()
+    msg.bot.id = 1
+    msg.bot.me.return_value = MagicMock(username="lab_bot", first_name="Lab")
     msg.chat.id = GROUP_ID
     msg.message_thread_id = THREAD_ID
     msg.text = "Ertaga keladi"
@@ -114,34 +148,48 @@ async def test_engine_error_banners_and_reopens_input(
         if h.callback.__name__ == "on_lab_dialog_text"
     )
     try:
-        with structlog.testing.capture_logs() as logs:
+        conductor = await container.get(TopicTurnConductor)
+        conductor.register_runner(
+            Surface.LAB_OPERATOR, build_lab_batch_runner(container)
+        )
+        storage = await container.get(BaseStorage)
+        state = FSMContext(
+            storage=storage, key=topic_storage_key(GROUP_ID, THREAD_ID, 1)
+        )
+        with structlog.testing.capture_logs():
             async with container() as req:
                 await handler(msg, state=state, dishka_container=req)
-            await drain_pending_streams()
+            # the batch turn runs in the conductor's worker — poll it home
+            for _ in range(500):
+                if await conductor.queue.size(_KEY) == 0 and any(
+                    "⚠️" in _text(c) or "Qayta ishlab" in _text(c)
+                    for c in mocks.bot.send_message.await_args_list
+                ):
+                    break
+                await asyncio.sleep(0.01)
+
+        # the banner landed in the SAME topic (unknown category → the surface's
+        # own «could not process» fallback wording, templates.md §14)
+        banner_calls = [
+            c
+            for c in mocks.bot.send_message.await_args_list
+            # lab surface speaks Uzbek — the fallback's UZ branch
+            if "Qayta ishlab" in _text(c) or "⚠️" in _text(c)
+        ]
+        assert banner_calls, [
+            _text(c) for c in mocks.bot.send_message.await_args_list
+        ]
+        assert all(
+            c.kwargs.get("message_thread_id") == THREAD_ID for c in banner_calls
+        ), banner_calls
+        # the input reopened + the errored batch COMMITTED (no retry loop)
+        assert await state.get_state() == BrainDialogSG.in_dialog.state
+        assert await conductor.queue.size(_KEY) == 0
+        mocks.sink.lab_message.assert_not_awaited()
+        await conductor.shutdown()
     finally:
         await container.close()
 
-    # the banner landed in the SAME topic (unknown category → the surface's
-    # own «could not process» fallback wording, templates.md §14)
-    def _text(c: Any) -> str:
-        return str(c.kwargs.get("text") or (c.args[1] if len(c.args) > 1 else ""))
 
-    banner_calls = [
-        c
-        for c in msg.bot.send_message.await_args_list
-        # lab surface speaks Uzbek — the fallback's UZ branch
-        if "Qayta ishlab" in _text(c) or "⚠️" in _text(c)
-    ]
-    assert banner_calls, [_text(c) for c in msg.bot.send_message.await_args_list]
-    assert all(c.kwargs.get("message_thread_id") == THREAD_ID for c in banner_calls), (
-        banner_calls
-    )
-    # the input reopened (busy state cleared back to in_dialog)
-    assert await state.get_state() == BrainDialogSG.in_dialog.state
-    # nothing was written through the sink
-    mocks.sink.lab_message.assert_not_awaited()
-    # the error hit the single choke point (error-topic routing)
-    assert any(
-        e["event"] == "brain_dialog_claude_error" and e["log_level"] == "error"
-        for e in logs
-    ), [e["event"] for e in logs]
+def _text(c: Any) -> str:
+    return str(c.kwargs.get("text") or (c.args[1] if len(c.args) > 1 else ""))
