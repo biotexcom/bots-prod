@@ -13,6 +13,11 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
+# testing.md §19: a hung await must not wedge the xdist worker.
+pytestmark = [pytest.mark.timeout(30)]
+
 # Repository handler dirs that contribute CANCEL handlers.
 _HANDLER_DIRS = (
     Path("apps/potential/features/potential_pipeline/handlers"),

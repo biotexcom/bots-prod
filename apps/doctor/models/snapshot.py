@@ -48,7 +48,7 @@ class CaseRound(BaseModel):
 class CaseHeader(BaseModel):
     """The case-surface constants a topic rebuild needs (photo, title, icon).
 
-    Persisted once at first-round open (ф4 T8 amendment) so `ensure_topic` can
+    Persisted once at first-round open so `ensure_topic` can
     re-post the pinned passport card + re-title the topic after a sweep, when the
     handler holds only a `case_id`. Additive on the snapshot (database.md §20)."""
 
@@ -74,7 +74,9 @@ class DoctorCaseSnapshot(BaseModel):
 
     @model_validator(mode="after")
     def _file_nos_are_unique(self) -> DoctorCaseSnapshot:
-        """Grill-3: `file_no` is append-only and frozen at capture, so an ordinal
+        """File numbers are per-case append-only ordinals frozen at capture
+        (parent design §5.3) — a positional index would re-bind evidence to
+        the wrong file, so an ordinal
         identifies ONE file for the life of the case. The doctor cites those
         numbers as verdict evidence (`evidence_file_nos`), so a duplicate would
         silently point his verdict at the wrong analysis. `next_file_no` can only

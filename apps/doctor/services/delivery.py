@@ -1,11 +1,12 @@
-"""Doctor delivery — the composer (pure, T9) and the sender (D6, T10).
+"""Doctor delivery — the pure composer and the sender service (with the
+video fallback rule).
 
 `compose_delivery` turns a `CollectedSet` into an ordered tuple of
 `DeliveryMessage`s per the owner-approved rule (§4.6-5 / §4.9): clean files ride
 in packs, EVERY file with a finding goes as its own ⚠️ message, the video always
 stays in the main УЗИ pack, the анкета pages ride last. Captions are code-composed
 from the stored slot data — never invented. The sender (`DoctorDeliveryService`,
-T10) fills in the rest of this module.
+the sender service) fills in the rest of this module.
 """
 
 from __future__ import annotations
@@ -176,7 +177,7 @@ def compose_delivery(
 ) -> tuple[DeliveryMessage, ...]:
     """Compose the ordered doctor delivery. Order: 1 main УЗИ pack → 2 finding
     бланки → 3 clean-analysis packs → 4 deviation analyses → 5 анкета pack.
-    `supplement` is C13 — ф4 always passes None (ф6 fills the doctor-2 slot)."""
+    `supplement` is the doctor-2 slot — always None until ф6 fills it."""
     ultrasound = [s for s in cs.slots if s.kind == "ultrasound"]
     analyses = [s for s in cs.slots if s.kind == "analysis" and not s.is_document]
     anketa = [s for s in cs.slots if s.is_document]

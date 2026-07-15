@@ -1,14 +1,15 @@
 """DoctorBoardService — board card, eager personal topic, the ONE post seam.
 
-Grill-5: every NEW delivery message goes through `post_to_topic` (or the card
+Every NEW delivery message goes through `post_to_topic` (or the card
 helpers in card_ops) — the one album/caption seam. The topic-REBUILD path
 (`_resend_file`, run from `ensure_topic` after a sweep deleted the thread) is the
 one deliberate exception: it re-sends each stored file individually (content-,
-not byte-identical — the original album grouping is not reconstructed). Grill-3:
-file ordinals (`file_no`) are assigned in exactly ONE place — `record_round` —
-append-only, frozen at capture. Every render entrypoint calls `force_ru()` (the
-dispatch runs in the lab operator's uz context). Sequential awaits — no
-fire-and-forget (C7).
+not byte-identical — the original album grouping is not reconstructed).
+File ordinals (`file_no`) are per-case append-only, frozen at capture (parent
+design §5.3) and assigned in exactly ONE place — `record_round`. Every render
+entrypoint calls `force_ru()` (the dispatch runs in the lab operator's uz
+context). Sequential awaits — no fire-and-forget: a render failure must
+surface, not vanish in a done-callback.
 """
 
 from __future__ import annotations
@@ -575,7 +576,9 @@ class DoctorBoardService:
         items: tuple[DeliveryItem, ...],
         caption: str,
     ) -> list[PostedFile]:
-        """THE post choke point (Grill-5). Transport by shape; F-Z4a self-heal on
+        """THE post choke point (parent design §5.5: every delivery message goes
+        through ONE album/caption seam so the deliveries map can never miss a
+        sender). Transport by shape; F-Z4a self-heal on
         a gone thread (rebuild + retry ONCE, a second thread-gone propagates)."""
         force_ru()
         try:
@@ -737,7 +740,8 @@ class DoctorBoardService:
         topic_mid: int,
         posted: list[PostedFile],
     ) -> None:
-        """The ONE file_no assignment site (Grill-3): append the round with
+        """The ONE file_no assignment site (per-case append-only ordinals frozen
+        at capture — parent design §5.3): append the round with
         append-only ordinals in posted order + pin id; emit CARD_POSTED."""
 
         def mutate(snap: DoctorCaseSnapshot) -> DoctorCaseSnapshot:

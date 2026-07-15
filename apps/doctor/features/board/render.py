@@ -1,7 +1,8 @@
 """The doctor board-card render — caption + keyboard + checklist block.
 
 The doctor group is hard-RU: every render entrypoint calls `force_ru()` so labels
-resolve to Russian regardless of the actor's Telegram language (Grill-1: the
+resolve to Russian regardless of the actor's Telegram language (parent design
+§5.1 family: the dispatch runs inside the lab operator's uz context — the
 dispatch runs inside the lab operator's `uz` context). Buttons are blue
 (`styled_button(style="primary")`) except the 📂 Топик button, which becomes a
 green (`success`) URL jump-link once the personal topic exists.

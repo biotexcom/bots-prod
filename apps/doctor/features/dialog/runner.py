@@ -106,7 +106,8 @@ async def _enter_dialog(
 ) -> dict[str, Any]:
     """Seed the FSM on the first line of a dialog and log its start. `initiator_id`
     (the FIRST writer) fixes the capture identity for the whole topic-shared
-    dialog (clarify 9); `speaker_map` accumulates message_id → author (T8 cites it)."""
+    dialog; `speaker_map` accumulates message_id → author (the B1 cited-author
+    check resolves the authorizing line through it)."""
     data = await state.get_data()
     if await state.get_state() is not None:
         return data

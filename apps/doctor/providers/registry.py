@@ -21,7 +21,7 @@ class DoctorRegistryProvider(Provider):
 
     @provide(scope=Scope.APP)
     def registry_repo(self, pool: asyncpg.Pool) -> DoctorRegistryRepository:
-        # The guard's live nurse lookup runs per callback (T12); ф5 also resolves
+        # The guard's live nurse lookup runs per callback; ф5 also resolves
         # this repo from the APP PARENT container inside `record_response` (an MCP
         # tool never sees a request container — the MCP1 lesson), so the reader is
         # APP-scoped. It is stateless and pool-only, so the wider scope is free —

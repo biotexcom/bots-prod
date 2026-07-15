@@ -32,6 +32,7 @@ from tests.conftest import create_test_contact_pg
 
 pytestmark = [
     pytest.mark.asyncio(loop_scope="session"),
+    pytest.mark.timeout(30),
 ]
 
 

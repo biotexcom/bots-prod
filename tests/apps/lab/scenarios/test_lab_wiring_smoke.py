@@ -3,6 +3,7 @@
 from unittest.mock import AsyncMock
 
 import asyncpg
+import pytest
 from aiogram import Bot
 from dishka import Provider, Scope, make_async_container, provide
 from fakeredis.aioredis import FakeRedis
@@ -19,6 +20,9 @@ from libs.providers import get_libs_providers
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.topic_turns import TopicTurnsProvider
+
+# testing.md §19: a hung await must not wedge the xdist worker.
+pytestmark = [pytest.mark.timeout(30)]
 
 
 class _Infra(Provider):

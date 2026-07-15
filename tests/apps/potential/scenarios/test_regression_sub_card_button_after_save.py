@@ -47,6 +47,9 @@ from apps.potential.models.track_state import (
     PeriodState,
 )
 
+# testing.md §19: a hung await must not wedge the xdist worker.
+pytestmark = [pytest.mark.timeout(30)]
+
 
 async def _empty_fsm() -> FSMContext:
     """FSM that mirrors a freshly-cleared state (post-SAVE)."""

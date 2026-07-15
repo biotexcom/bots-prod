@@ -208,7 +208,7 @@ async def _run_doctor_confirm(
     conductor: TopicTurnConductor,
 ) -> None:
     """✅ on the confirm screen — the D5 double lock (rights-gated press) then the
-    CONFIRMED turn OFF-handler under the topic lock (ф5а T9)."""
+    CONFIRMED turn OFF-handler under the topic lock (§4.18)."""
     assert cb.from_user is not None
     assert cb.bot is not None
     assert cb.message is not None
