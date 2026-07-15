@@ -11,6 +11,7 @@ from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.enums import EventType
 from apps.potential.services.track_state.effective_program import (
     compute_effective_program,
+    is_donor_rejected,
     latest_donor_verdict,
 )
 from libs.core.i18n import _lang_var
@@ -25,6 +26,31 @@ def _donor_verdict(verdict: str, *, id_: int = 1) -> CandidateEvent:
         created_at=datetime(2026, 5, 20, tzinfo=UTC),
         created_by=42,
     )
+
+
+def _conveyor_donor_verdict(kind: str, *, id_: int = 1) -> CandidateEvent:
+    return CandidateEvent(
+        id=id_,
+        contact_id=1,
+        event_type=EventType.DOCTOR_VERDICT,
+        payload={"duty": "donor_verdict", "kind": kind},
+        created_at=datetime(2026, 5, 20, tzinfo=UTC),
+        created_by=42,
+    )
+
+
+def test_conveyor_d2_reject_downgrades_effective_program() -> None:
+    # ф6 T4 (Clarify 2): the conveyor DOCTOR_VERDICT is the donor verdict too —
+    # a rejected donor_verdict downgrades surrogate_donor → surrogate.
+    ev = _conveyor_donor_verdict("rejected")
+    assert is_donor_rejected([ev]) is True
+    assert compute_effective_program("surrogate_donor", [ev]) == "surrogate"
+
+
+def test_conveyor_d2_approved_keeps_program() -> None:
+    ev = _conveyor_donor_verdict("approved")
+    assert is_donor_rejected([ev]) is False
+    assert compute_effective_program("surrogate_donor", [ev]) == "surrogate_donor"
 
 
 @pytest.mark.parametrize(

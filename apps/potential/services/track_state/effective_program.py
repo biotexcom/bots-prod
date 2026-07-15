@@ -23,6 +23,15 @@ def latest_donor_verdict(events: Iterable[CandidateEvent]) -> str | None:
         if ev.event_type == EventType.ANALYSIS_DONOR_RESULT:
             raw = ev.payload.get("verdict")
             verdict = None if raw is None else str(raw)
+        elif (
+            ev.event_type == EventType.DOCTOR_VERDICT
+            and ev.payload.get("duty") == "donor_verdict"
+        ):
+            # ф6 Clarify 2: the conveyor donor verdict IS the 🥼🥼 verdict — its
+            # kind (approved/cure_first/rejected) collapses the effective program
+            # exactly like the legacy ANALYSIS_DONOR_RESULT verdict did.
+            raw = ev.payload.get("kind")
+            verdict = None if raw is None else str(raw)
     return verdict
 
 

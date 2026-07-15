@@ -7,17 +7,28 @@ command. Flags only — each consumer keeps its own wording."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from apps.potential.common.constants import (
     DONOR_AGE_MAX_INCLUSIVE,
     SURROGATE_AGE_MAX_INCLUSIVE,
 )
+from apps.potential.models.candidate_event import CandidateEvent
+from apps.potential.models.doctor_1st_state import Doctor1stState
+from apps.potential.models.doctor_2nd_state import Doctor2ndState
+from apps.potential.models.enums import EventType, ProgramType, TrackBStageKind
+from apps.potential.services.track_state.effective_program import (
+    compute_effective_program,
+)
 from libs.core.timezone import business_today
 from libs.models.age import age_from_dob
+
+if TYPE_CHECKING:
+    from apps.potential.models.card_data import PotentialCardData
 
 # The effective programs whose DIF is not injected HERE (donor ДИФ is never
 # injected; сурмама+донор gets it later in Kyiv) — fix-3 §4.5D.
@@ -77,4 +88,180 @@ def compute_program_age_block(
         soft_age_warning=source is AgeSource.ANKETA and over_max,
         donor_blocked_by=donor_blocked_by,
         dif_blocked_by_program=effective_program in _DIF_BLOCKED_PROGRAMS,
+    )
+
+
+# ---------------------------------------------------------------------------
+# ф6 §4.4 — ConduitGates: the ONE computed ДИФ/Вылет gate.
+# Reads FOLDED states only (Doctor1stState/Doctor2ndState merge legacy +
+# conveyor branches); the ONE events-derived input is a boolean the caller
+# passes in (`donor_switch_after_reject`). §5-G7: never re-reads raw events.
+# ---------------------------------------------------------------------------
+
+type GateCause = Literal[
+    "donor_program",
+    "surrogate_donor_program",
+    "verdict_pending",
+    "cure_first",
+    "rejected_stop",
+    "doctor2_pending",
+    "both_doctors",
+]
+
+# Legacy verdict → conveyor bucket (§4.16-A mapping): ok≈approved,
+# treatment_needed≈cure_first, rejected≈rejected.
+_POSITIVE_VERDICTS: frozenset[str] = frozenset({"ok", "approved"})
+_CURE_FIRST_VERDICTS: frozenset[str] = frozenset({"treatment_needed", "cure_first"})
+
+
+@dataclass(frozen=True, slots=True)
+class ConduitGates:
+    dif_cause: GateCause | None  # None = open
+    flight_cause: GateCause | None
+    full_stop: bool  # §4.1-6 reject stop (replaces _is_doctor_rejected)
+
+
+def _doctor_stage(verdict: str | None, awaiting: bool) -> str | None:
+    """Bucket a doctor's folded state into the gate's vocabulary, or None when
+    the girl has NO doctor history (arming variant А keeps today's behaviour)."""
+    if verdict == "rejected":
+        return "rejected"
+    if verdict in _CURE_FIRST_VERDICTS:
+        return "cure_first"
+    if verdict in _POSITIVE_VERDICTS:
+        return "approved"
+    if awaiting:
+        return "pending"
+    return None
+
+
+def _surrogate_chain(d1_stage: str | None, *, full_stop: bool) -> GateCause | None:
+    """The pure-surrogate cause chain — ДИФ and Вылет share it (§4.3-G)."""
+    if full_stop:
+        return "rejected_stop"
+    if d1_stage == "cure_first":
+        return "cure_first"
+    if d1_stage == "pending":
+        return "verdict_pending"
+    return None
+
+
+def _donor_flight(d2_stage: str | None, *, full_stop: bool) -> GateCause | None:
+    """Pure-donor Вылет — red until doctor-2 «подходит» (§4.3-G)."""
+    if full_stop:
+        return "rejected_stop"
+    if d2_stage is None:  # arming: no d2 history → today's behaviour
+        return None
+    if d2_stage == "cure_first":
+        return "cure_first"
+    if d2_stage == "pending":
+        return "verdict_pending"
+    if d2_stage == "approved":
+        return None
+    return "doctor2_pending"  # rejected → closed (pure-donor reject, §4.1-7)
+
+
+def _both_doctors_flight(
+    doctor_1st: Doctor1stState,
+    doctor_2nd: Doctor2ndState,
+    d1_stage: str | None,
+    d2_stage: str | None,
+    *,
+    full_stop: bool,
+) -> GateCause | None:
+    """сурмама+донор Вылет — red until BOTH resolve positively (§4.4-1)."""
+    if full_stop:
+        return "rejected_stop"
+    if d1_stage is None and d2_stage is None:  # arming
+        return None
+    d1_approved = d1_stage == "approved"
+    d2_approved = d2_stage == "approved"
+    # §4.4-1 rare chain: d2 «лечение», then a LATER d1 «добро» opens the flight.
+    rare_chain = (
+        d1_approved
+        and d2_stage == "cure_first"
+        and doctor_1st.closed_event_id > doctor_2nd.closed_event_id
+    )
+    if d1_approved and (d2_approved or rare_chain):
+        return None
+    return "both_doctors"
+
+
+def compute_conduit_gates(
+    *,
+    age_block: ProgramAgeBlock | None,
+    effective_program: str | None,
+    doctor_1st: Doctor1stState,
+    doctor_2nd: Doctor2ndState,
+    program_switched_to_donor_after_reject: bool,
+) -> ConduitGates:
+    d1_stage = _doctor_stage(doctor_1st.verdict, doctor_1st.awaiting_conclusion)
+    d2_stage = _doctor_stage(doctor_2nd.verdict, doctor_2nd.awaiting_conclusion)
+
+    # full_stop (§4.4-4): latest d1 rejected AND NOT the donor try running/won.
+    d1_rejected = doctor_1st.kind is TrackBStageKind.CLOSED_NEGATIVE
+    donor_try_active = (
+        program_switched_to_donor_after_reject and doctor_2nd.verdict != "rejected"
+    )
+    full_stop = d1_rejected and not donor_try_active
+
+    # ДИФ (§4.4-2): program cause first (verdict-independent), then the d1 chain.
+    if age_block is not None and age_block.dif_blocked_by_program:
+        dif_cause: GateCause | None = (
+            "donor_program"
+            if effective_program == ProgramType.DONOR
+            else "surrogate_donor_program"
+        )
+    else:
+        dif_cause = _surrogate_chain(d1_stage, full_stop=full_stop)
+
+    # Вылет (§4.4-3): by effective program.
+    if effective_program == ProgramType.DONOR:
+        flight_cause = _donor_flight(d2_stage, full_stop=full_stop)
+    elif effective_program == ProgramType.SURROGATE_DONOR:
+        flight_cause = _both_doctors_flight(
+            doctor_1st, doctor_2nd, d1_stage, d2_stage, full_stop=full_stop
+        )
+    else:  # pure surrogate (or None) — the mirror of ДИФ minus program causes
+        flight_cause = _surrogate_chain(d1_stage, full_stop=full_stop)
+
+    return ConduitGates(
+        dif_cause=dif_cause, flight_cause=flight_cause, full_stop=full_stop
+    )
+
+
+def donor_switch_after_reject(events: Iterable[CandidateEvent]) -> bool:
+    """True iff a PROGRAM_SWITCHED{program:donor, decided_by:doctor} exists with
+    an id GREATER than the latest d1-rejecting event (§4.4-4 donor-try lift)."""
+    latest_reject_id = 0
+    switches: list[int] = []
+    for ev in events:
+        p = ev.payload
+        if (
+            ev.event_type == EventType.DOCTOR_VERDICT
+            and p.get("duty") == "surrogate_verdict"
+            and p.get("kind") == "rejected"
+        ):
+            latest_reject_id = ev.id
+        elif ev.event_type == EventType.ANALYSIS_RESULT and p.get("verdict") == "rejected":
+            latest_reject_id = ev.id
+        elif (
+            ev.event_type == EventType.PROGRAM_SWITCHED
+            and p.get("program") == "donor"
+            and p.get("decided_by") == "doctor"
+        ):
+            switches.append(ev.id)
+    return latest_reject_id > 0 and any(sid > latest_reject_id for sid in switches)
+
+
+def conduit_gates_for_card(card: PotentialCardData) -> ConduitGates:
+    """The card-scoped wire: fold-derived states + the one events-derived flag."""
+    return compute_conduit_gates(
+        age_block=card.age_block,
+        effective_program=compute_effective_program(
+            card.contact.program_type, card.events
+        ),
+        doctor_1st=card.doctor_1st,
+        doctor_2nd=card.doctor_2nd,
+        program_switched_to_donor_after_reject=donor_switch_after_reject(card.events),
     )

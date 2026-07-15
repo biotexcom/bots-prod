@@ -1,0 +1,230 @@
+"""ф6 T4 — ConduitGates: the ONE computed ДИФ/Вылет gate (§4.3-G, §4.4-1/4)."""
+
+from __future__ import annotations
+
+import inspect
+from datetime import UTC, date, datetime
+
+from apps.potential.models.candidate_event import CandidateEvent
+from apps.potential.models.doctor_1st_state import Doctor1stState
+from apps.potential.models.doctor_2nd_state import Doctor2ndState
+from apps.potential.models.enums import EventType, TrackBStageKind
+from apps.potential.services.program_age_block import (
+    AgeSource,
+    ProgramAgeBlock,
+    compute_conduit_gates,
+    conduit_gates_for_card,
+    donor_switch_after_reject,
+)
+
+_CN = TrackBStageKind.CLOSED_NEGATIVE
+_CS = TrackBStageKind.CLOSED_SUCCESS
+_ACT = TrackBStageKind.ACTIVE
+
+
+def _block(*, dif_blocked: bool) -> ProgramAgeBlock:
+    return ProgramAgeBlock(
+        age=30,
+        source=AgeSource.PASSPORT,
+        full_stop=False,
+        soft_age_warning=False,
+        donor_blocked_by=None,
+        dif_blocked_by_program=dif_blocked,
+    )
+
+
+def _d1(
+    *, kind: TrackBStageKind = TrackBStageKind.EMPTY, verdict: str | None = None,
+    awaiting: bool = False, closed_event_id: int = 0,
+) -> Doctor1stState:
+    return Doctor1stState(
+        kind=kind, verdict=verdict, awaiting_conclusion=awaiting,
+        closed_event_id=closed_event_id,
+    )
+
+
+def _d2(
+    *, kind: TrackBStageKind = TrackBStageKind.EMPTY, verdict: str | None = None,
+    awaiting: bool = False, closed_event_id: int = 0,
+) -> Doctor2ndState:
+    return Doctor2ndState(
+        kind=kind, verdict=verdict, awaiting_conclusion=awaiting,
+        closed_event_id=closed_event_id,
+    )
+
+
+def _gates(program, d1, d2, *, dif_blocked=False, switch=False):
+    return compute_conduit_gates(
+        age_block=_block(dif_blocked=dif_blocked),
+        effective_program=program,
+        doctor_1st=d1,
+        doctor_2nd=d2,
+        program_switched_to_donor_after_reject=switch,
+    )
+
+
+# ---- arming (variant А): no doctor history → today's behaviour (open) ----
+
+
+def test_no_doctor_history_pure_surrogate_both_open() -> None:
+    g = _gates("surrogate", _d1(), _d2())
+    assert g.dif_cause is None and g.flight_cause is None and g.full_stop is False
+
+
+# ---- pure surrogate: ДИФ == Вылет chain ----
+
+
+def test_pure_surrogate_verdict_pending() -> None:
+    g = _gates("surrogate", _d1(kind=_ACT, awaiting=True), _d2())
+    assert g.dif_cause == "verdict_pending" and g.flight_cause == "verdict_pending"
+
+
+def test_pure_surrogate_cure_first_conveyor() -> None:
+    g = _gates("surrogate", _d1(kind=_CS, verdict="cure_first"), _d2())
+    assert g.dif_cause == "cure_first" and g.flight_cause == "cure_first"
+
+
+def test_pure_surrogate_cure_first_legacy_treatment_needed() -> None:
+    g = _gates("surrogate", _d1(kind=_CS, verdict="treatment_needed"), _d2())
+    assert g.dif_cause == "cure_first" and g.flight_cause == "cure_first"
+
+
+def test_pure_surrogate_approved_opens() -> None:
+    g = _gates("surrogate", _d1(kind=_CS, verdict="approved"), _d2())
+    assert g.dif_cause is None and g.flight_cause is None
+
+
+def test_pure_surrogate_reject_full_stop() -> None:
+    g = _gates("surrogate", _d1(kind=_CN, verdict="rejected"), _d2())
+    assert g.full_stop is True
+    assert g.dif_cause == "rejected_stop" and g.flight_cause == "rejected_stop"
+
+
+# ---- pure donor: ДИФ program-red always; Вылет gated on d2 ----
+
+
+def test_pure_donor_dif_program_red_always() -> None:
+    g = _gates("donor", _d1(), _d2(), dif_blocked=True)
+    assert g.dif_cause == "donor_program"
+
+
+def test_pure_donor_flight_pending() -> None:
+    g = _gates("donor", _d1(), _d2(kind=_ACT, awaiting=True), dif_blocked=True)
+    assert g.flight_cause == "verdict_pending"
+
+
+def test_pure_donor_flight_opens_on_d2_approved() -> None:
+    g = _gates("donor", _d1(), _d2(kind=_CS, verdict="approved"), dif_blocked=True)
+    assert g.flight_cause is None
+
+
+def test_pure_donor_d2_reject_not_full_stop() -> None:
+    g = _gates("donor", _d1(), _d2(kind=_CN, verdict="rejected"), dif_blocked=True)
+    assert g.full_stop is False
+    assert g.flight_cause == "doctor2_pending"
+
+
+# ---- surrogate_donor: Вылет both_doctors ----
+
+
+def test_surrogate_donor_dif_program_red_always() -> None:
+    g = _gates("surrogate_donor", _d1(kind=_ACT, awaiting=True), _d2(), dif_blocked=True)
+    assert g.dif_cause == "surrogate_donor_program"
+
+
+def test_surrogate_donor_flight_both_doctors_until_both_approve() -> None:
+    g = _gates(
+        "surrogate_donor",
+        _d1(kind=_CS, verdict="approved", closed_event_id=5),
+        _d2(kind=_ACT, awaiting=True),
+        dif_blocked=True,
+    )
+    assert g.flight_cause == "both_doctors"
+
+
+def test_surrogate_donor_flight_opens_when_both_approve() -> None:
+    g = _gates(
+        "surrogate_donor",
+        _d1(kind=_CS, verdict="approved", closed_event_id=5),
+        _d2(kind=_CS, verdict="approved", closed_event_id=6),
+        dif_blocked=True,
+    )
+    assert g.flight_cause is None
+
+
+def test_surrogate_donor_rare_chain_d1_approved_after_d2_cure_first() -> None:
+    # §4.4-1: d2 cure_first, then a LATER d1 approved (higher closed id) opens.
+    g = _gates(
+        "surrogate_donor",
+        _d1(kind=_CS, verdict="approved", closed_event_id=9),
+        _d2(kind=_CS, verdict="cure_first", closed_event_id=6),
+        dif_blocked=True,
+    )
+    assert g.flight_cause is None
+
+
+def test_surrogate_donor_rare_chain_not_yet_when_d1_before_d2() -> None:
+    g = _gates(
+        "surrogate_donor",
+        _d1(kind=_CS, verdict="approved", closed_event_id=4),
+        _d2(kind=_CS, verdict="cure_first", closed_event_id=6),
+        dif_blocked=True,
+    )
+    assert g.flight_cause == "both_doctors"
+
+
+# ---- full_stop with / without the donor switch ----
+
+
+def test_full_stop_lifted_by_donor_switch() -> None:
+    g = _gates(
+        "donor",  # switched to donor
+        _d1(kind=_CN, verdict="rejected"),
+        _d2(kind=_ACT, awaiting=True),
+        dif_blocked=True,
+        switch=True,
+    )
+    assert g.full_stop is False
+
+
+def test_full_stop_returns_when_d2_rejects_on_branch() -> None:
+    g = _gates(
+        "surrogate",
+        _d1(kind=_CN, verdict="rejected"),
+        _d2(kind=_CN, verdict="rejected"),
+        switch=True,
+    )
+    assert g.full_stop is True
+
+
+# ---- helpers + invariants ----
+
+
+def _ev(eid: int, etype: str, payload: dict) -> CandidateEvent:
+    return CandidateEvent(
+        id=eid, contact_id=1, event_type=EventType(etype), payload=payload,
+        created_at=datetime(2026, 7, 15, tzinfo=UTC), created_by=None,
+    )
+
+
+def test_donor_switch_after_reject_true_when_switch_follows_reject() -> None:
+    events = [
+        _ev(1, "doctor_verdict", {"duty": "surrogate_verdict", "kind": "rejected"}),
+        _ev(2, "program_switched", {"program": "donor", "decided_by": "doctor"}),
+    ]
+    assert donor_switch_after_reject(events) is True
+
+
+def test_donor_switch_after_reject_false_when_switch_precedes_reject() -> None:
+    events = [
+        _ev(1, "program_switched", {"program": "donor", "decided_by": "doctor"}),
+        _ev(2, "doctor_verdict", {"duty": "surrogate_verdict", "kind": "rejected"}),
+    ]
+    assert donor_switch_after_reject(events) is False
+
+
+def test_gate_never_reads_raw_events() -> None:
+    # §5-G7: the pure gate takes folded states only — no event/EventType reads.
+    src = inspect.getsource(compute_conduit_gates)
+    assert "EventType" not in src
+    assert "candidate_events" not in src
