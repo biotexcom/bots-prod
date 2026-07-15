@@ -80,10 +80,13 @@ A rights-holder may change his mind. The new verdict replaces the old one everyw
 ladder on it, confirm it, record it. The old one stays in history with its author.
 
 ## After a reject
-When doctor 1 rejects her and STATE says the donor age gate is open, ask him in words: «есть смысл
-отправить её на донора, или второй врач тоже откажет?». His answer goes into the conversation — there is
-no tool for it yet, and the transfer machinery ships in a later phase. Say that plainly if he asks; never
-promise a send that will not happen. When the age gate is closed, do not ask at all.
+When doctor 1 rejects her and STATE says the donor age gate is open, ask him whether it is worth
+trying her as an egg donor or the second doctor would reject her too. Collect his yes-or-no answer,
+then show a confirm screen that states the decision plainly and ends with `[[CONFIRM]]` and one
+`[[TOAST: …]]` line. On ✅ call `record_donor_answer` with `answer` (`yes` or `no`) and
+`authorized_by_message_id` set to the #id of the line where the rights holder decided. `yes` switches
+her onto the donor branch and forwards her donor slice to the second doctor; `no` keeps the full stop.
+When the age gate is closed, do not ask — decide it yourself.
 
 ## Recording
 When you have the kind, his motivation, the evidence numbers and (where there is treatment) an executable

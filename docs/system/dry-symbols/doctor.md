@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 74d86cc0 · symbols 136 · documented 133 · undocumented 3 -->
+<!-- generated: 0280247b · symbols 137 · documented 134 · undocumented 3 -->
 
 ## board
 `board_caption(program, girl_name, dispatch_date) -> str` — Board-card caption `{emoji} {girl} · {дата}` — the free field HTML-escaped · `apps/doctor/features/board/render.py:98`
@@ -85,6 +85,10 @@
 `post_card_photo(sender, group_id, thread_id, photo, caption, kb) -> Message` — Post the passport photo as the doctor board/topic card (caption + kb). · `apps/doctor/features/board/card_ops.py:34`
 `post_to_topic(cfg, case_id, thread_id, items, caption) -> list[PostedFile]` — THE post choke point (parent design §5.5: every delivery message goes · `apps/doctor/services/board_service.py:570`
 
+## register
+`register() -> None` — Register `record_response` on import (idempotent — the registry is global). · `apps/doctor/mcp_tools.py:432`
+`register() -> None` — Register `record_donor_answer` on import (idempotent — registry global). · `apps/doctor/mcp_tools_donor.py:170`
+
 ## resolve
 `resolve_speaker(registry, repo, checker, tg_group_id, group_db_id, telegram_id) -> Speaker | None` — Registry first (duty rows), then the nurses table, then an active manager · `apps/doctor/services/speakers.py:36`
 `resolve_speaker_for(topic, telegram_id) -> Speaker | None` — The line's author as the brain reads it (name + role from the · `apps/doctor/services/dialog_service.py:106`
@@ -136,7 +140,6 @@
 `recommended_prefix() -> str` — The «Рекомендовано:» finding-recommendation prefix. · `apps/doctor/features/board/templates.py:57`
 `record_round(case_id, send_id, round_no, board_mid, topic_mid, posted) -> None` — The ONE file_no assignment site (per-case append-only ordinals frozen · `apps/doctor/services/board_service.py:733`
 `refresh_board_keyboard(case_id, force_no_topic) -> None` — Repaint the board card keyboard — the 📂 button flips 🟢↔🔵 as the topic · `apps/doctor/services/board_service.py:784`
-`register() -> None` — Register `record_response` on import (idempotent — the registry is global). · `apps/doctor/mcp_tools.py:432`
 `round_for_send(snap, send_id) -> CaseRound | None` — The round already recorded for `send_id`, or None (idempotent re-entry). · `apps/doctor/models/snapshot.py:93`
 `routing_duty_for_doctor(doctor_id) -> DoctorDutyKind | None` — The case's routing duty = the doctor's VERDICT duty (ф5 fold · `apps/doctor/config.py:125`
 `set_topic_thread(case_id, thread_id, created_by) -> None` — Bind the personal topic thread + append a TOPIC_CREATED event. · `apps/doctor/repositories/case_repo.py:153`

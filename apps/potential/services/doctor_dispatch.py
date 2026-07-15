@@ -408,7 +408,9 @@ class DoctorDispatchService:
             try:
                 result = await self._dispatcher.dispatch_case(
                     contact_id=contact_id,
-                    program=cast(LabLinkProgram, "surrogate_donor"),
+                    # the forward only fires for сурмама+донор; program is unused
+                    # for routing here (duty is passed explicitly below).
+                    program="surrogate_donor",
                     send_id=send_id,
                     girl_name=row["name"] or "",
                     manager=manager,
@@ -474,12 +476,13 @@ class DoctorDispatchService:
     async def _latest_d1_verdict_payload(
         self, contact_id: int
     ) -> dict[str, Any] | None:
-        return await self._pool.fetchval(
+        payload: dict[str, Any] | None = await self._pool.fetchval(
             "SELECT payload FROM call_bot.candidate_events "
             "WHERE contact_id=$1 AND event_type='doctor_verdict' "
             "AND payload->>'duty'='surrogate_verdict' ORDER BY id DESC LIMIT 1",
             contact_id,
         )
+        return payload
 
     async def _already_sent(
         self, contact_id: int, send_id: int, duty: str

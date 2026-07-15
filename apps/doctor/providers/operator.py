@@ -50,7 +50,8 @@ class DoctorOperatorProvider(Provider):
                 "doctor_operator_project_path is empty — set "
                 "DOCTOR_OPERATOR_PROJECT_PATH to the doctor-operator brain bundle"
             )
-        import apps.doctor.mcp_tools  # noqa: F401 — registers record_response
+        import apps.doctor.mcp_tools
+        import apps.doctor.mcp_tools_donor  # noqa: F401 — registers record_donor_answer
 
         cfg = build_doctor_operator_config(
             brain_dir=brain_dir,
