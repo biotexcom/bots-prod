@@ -12,21 +12,45 @@ Anyone else — a manager, a stranger — resolves to None.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import ClassVar
 
 from apps.doctor.config import DoctorRegistry
 from apps.doctor.models.enums import DoctorDutyKind
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
 from libs.doctor_link import ClinicianKind
 
+# The actor is a SUM TYPE (post-work type review): each variant pins WHICH
+# table its `clinician_id` row lives in as a ClassVar discriminator, so an
+# id/kind mismatch is unrepresentable — there is no constructor that takes a
+# free-floating kind. Consumers keep reading `.clinician_id`/`.clinician_kind`.
+
 
 @dataclass(frozen=True, slots=True)
-class VerdictActor:
-    """The clinician a verdict is attributed to. `clinician_id` is the row id in
-    the clinician's own table — `doctor_partners.id` for a doctor / главврач,
-    `nurses.id` for a nurse — and `clinician_kind` names which."""
+class DoctorActor:
+    """The group's duty doctor — `clinician_id` is a `doctor_partners.id` row."""
 
     clinician_id: int
-    clinician_kind: ClinicianKind
+    clinician_kind: ClassVar[ClinicianKind] = "doctor"
+
+
+@dataclass(frozen=True, slots=True)
+class ChiefDoctorActor:
+    """The главврач (`verdict_override` duty) — `clinician_id` is a
+    `doctor_partners.id` row."""
+
+    clinician_id: int
+    clinician_kind: ClassVar[ClinicianKind] = "chief_doctor"
+
+
+@dataclass(frozen=True, slots=True)
+class NurseActor:
+    """A nurse (repeat-girl right only) — `clinician_id` is a `nurses.id` row."""
+
+    clinician_id: int
+    clinician_kind: ClassVar[ClinicianKind] = "nurse"
+
+
+type VerdictActor = DoctorActor | ChiefDoctorActor | NurseActor
 
 
 async def resolve_verdict_actor(
@@ -41,10 +65,9 @@ async def resolve_verdict_actor(
     """The actor behind a verdict in THIS group, or None when he has no right."""
     row = registry.duty_row_for(tg_group_id=tg_group_id, telegram_id=telegram_id)
     if row is not None:
-        kind: ClinicianKind = (
-            "chief_doctor" if row.duty is DoctorDutyKind.VERDICT_OVERRIDE else "doctor"
-        )
-        return VerdictActor(clinician_id=row.doctor_id, clinician_kind=kind)
+        if row.duty is DoctorDutyKind.VERDICT_OVERRIDE:
+            return ChiefDoctorActor(clinician_id=row.doctor_id)
+        return DoctorActor(clinician_id=row.doctor_id)
 
     if not repeat_flag:
         # ф5: the nurse's right never activates (no repeat-entry flag exists yet).
@@ -54,4 +77,4 @@ async def resolve_verdict_actor(
     )
     if nurse_id is None:
         return None
-    return VerdictActor(clinician_id=nurse_id, clinician_kind="nurse")
+    return NurseActor(clinician_id=nurse_id)

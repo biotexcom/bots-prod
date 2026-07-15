@@ -39,7 +39,7 @@ from libs.flows.topic_turns import (
     TurnOutcome,
 )
 from libs.llm.capture.model import DialogMeta
-from libs.llm.mcp.registry import ToolContext
+from libs.llm.mcp.registry import MessageId, TelegramUserId, ToolContext
 from libs.models.enums import Surface
 
 logger = structlog.get_logger(__name__)
@@ -84,7 +84,7 @@ def _tool_context(
     contact_id: int,
     case_id: int,
     confirmed: bool,
-    speakers: Mapping[int, int] | None = None,
+    speakers: Mapping[MessageId, TelegramUserId] | None = None,
 ) -> ToolContext:
     """`case_id` + `contact_id` + `speakers` are CODE-supplied here and nowhere
     else (F-Z8a / B1); `confirmed` unlocks `record_response` ONLY on the ✅ turn."""
@@ -132,10 +132,13 @@ async def _enter_dialog(
     return data
 
 
-def _speakers_of(speaker_map: dict[str, Any]) -> dict[int, int]:
+def _speakers_of(speaker_map: dict[str, Any]) -> dict[MessageId, TelegramUserId]:
     """FSM stores message_id keys as strings (JSON); the B1 citation check reads
-    them as ints (`ToolContext.speakers`)."""
-    return {int(mid): int(uid) for mid, uid in speaker_map.items()}
+    them as branded ints (`ToolContext.speakers`)."""
+    return {
+        MessageId(int(mid)): TelegramUserId(int(uid))
+        for mid, uid in speaker_map.items()
+    }
 
 
 def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:

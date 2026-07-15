@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Literal, NotRequired, TypedDict
+from typing import TYPE_CHECKING, Any, Literal, NewType, NotRequired, TypedDict
 
 if TYPE_CHECKING:
     from aiogram import Bot
@@ -33,6 +33,13 @@ class ToolResult(TypedDict):
 # which adds the pre-tool "waiting" anchor stage) — libs cannot import apps, and
 # mypy enforces the subset direction at the on_stage → ladder_stage call site.
 type ToolLadderStage = Literal["reading", "crosscheck"]
+
+# Phantom int domains for the B1 citation seam (post-work type review): a
+# Telegram message id and a Telegram user id are BOTH bare ints — `speakers`
+# maps one to the other, and nothing but these brands stops a swapped
+# construction (`{user: message}`) from type-checking. Zero runtime cost.
+MessageId = NewType("MessageId", int)
+TelegramUserId = NewType("TelegramUserId", int)
 
 
 @dataclass(slots=True)
@@ -119,7 +126,7 @@ class ToolContext:
     # never-a-model-arg contract as contact_id/case_id above). `record_response`
     # resolves the CITED author's verdict right through this — the model may cite
     # a #id, but who that #id BELONGS TO is code's word, never the model's.
-    speakers: Mapping[int, int] | None = None
+    speakers: Mapping[MessageId, TelegramUserId] | None = None
     # Optional CODE-supplied progress seam (fix-2 §4.11A): a tool reports its
     # stage so the conduit orchestrator can paint the per-file reply ladder. None
     # (every non-conduit caller) = no-op. The stage set is a closed `Literal` (a

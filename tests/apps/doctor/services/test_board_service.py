@@ -112,7 +112,9 @@ async def _seed(
         "VALUES ('Dr', 'gynecologist', 555) RETURNING id"
     )
     repo = DoctorCaseRepository(pool)
-    case = await repo.get_or_create(contact_id=contact_id, doctor_id=doctor_id)
+    case = await repo.get_or_create(
+        contact_id=contact_id, doctor_id=doctor_id, group_db_id=None
+    )
     return repo, case, doctor_id
 
 

@@ -274,7 +274,7 @@ async def test_confirm_while_worker_holds_the_lock_is_skipped() -> None:
     conductor = _conductor()
     storage = MemoryStorage()
     seen: list[ToolContext] = []
-    lock = conductor._lock(_KEY)
+    lock = conductor._rt(_KEY).lock
     await lock.acquire()
     try:
         with structlog.testing.capture_logs() as logs:

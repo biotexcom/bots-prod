@@ -33,6 +33,7 @@ from libs.doctor_link import (
 )
 from libs.llm.mcp.registry import (
     AssistantTool,
+    MessageId,
     ToolContext,
     ToolResult,
     all_tools,
@@ -332,7 +333,7 @@ async def _run_record_response(args: dict[str, Any], ctx: ToolContext) -> ToolRe
     # `ctx.speakers`, never the model's — so a hallucinated author cannot commit.
     mid = args.get("authorized_by_message_id")
     author_id = (
-        ctx.speakers.get(mid)
+        ctx.speakers.get(MessageId(mid))
         if ctx.speakers is not None
         and isinstance(mid, int)
         and not isinstance(mid, bool)

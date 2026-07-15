@@ -34,7 +34,9 @@ async def test_overdue_maps_idle_case_to_topic(
         "VALUES ('Dr', 'gynecologist', 555) RETURNING id"
     )
     repo = DoctorCaseRepository(db_pool)
-    case = await repo.get_or_create(contact_id=contact_id, doctor_id=doctor_id)
+    case = await repo.get_or_create(
+        contact_id=contact_id, doctor_id=doctor_id, group_db_id=None
+    )
     await repo.set_topic_thread(case.id, 321, created_by=1)
     # age the case past the 12 h idle TTL
     await db_pool.execute(

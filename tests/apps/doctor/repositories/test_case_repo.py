@@ -41,8 +41,12 @@ async def test_get_or_create_is_idempotent(
     doctor_id = await _seed_doctor(db_pool)
     repo = DoctorCaseRepository(db_pool)
 
-    first = await repo.get_or_create(contact_id=contact_id, doctor_id=doctor_id)
-    second = await repo.get_or_create(contact_id=contact_id, doctor_id=doctor_id)
+    first = await repo.get_or_create(
+        contact_id=contact_id, doctor_id=doctor_id, group_db_id=None
+    )
+    second = await repo.get_or_create(
+        contact_id=contact_id, doctor_id=doctor_id, group_db_id=None
+    )
     assert first.id == second.id
     assert first.contact_id == contact_id
     assert first.topic_thread_id is None
@@ -54,7 +58,9 @@ async def test_apply_to_snapshot_persists_and_returns(
     contact_id = await _seed_contact(db_pool)
     doctor_id = await _seed_doctor(db_pool)
     repo = DoctorCaseRepository(db_pool)
-    case = await repo.get_or_create(contact_id=contact_id, doctor_id=doctor_id)
+    case = await repo.get_or_create(
+        contact_id=contact_id, doctor_id=doctor_id, group_db_id=None
+    )
 
     def mutate(snap: DoctorCaseSnapshot) -> DoctorCaseSnapshot:
         return snap.model_copy(
@@ -73,7 +79,9 @@ async def test_apply_to_snapshot_serializes_concurrent_writers(
     contact_id = await _seed_contact(db_pool)
     doctor_id = await _seed_doctor(db_pool)
     repo = DoctorCaseRepository(db_pool)
-    case = await repo.get_or_create(contact_id=contact_id, doctor_id=doctor_id)
+    case = await repo.get_or_create(
+        contact_id=contact_id, doctor_id=doctor_id, group_db_id=None
+    )
 
     def append(
         send_id: int,
@@ -103,7 +111,9 @@ async def test_set_topic_thread_writes_event(
     contact_id = await _seed_contact(db_pool)
     doctor_id = await _seed_doctor(db_pool)
     repo = DoctorCaseRepository(db_pool)
-    case = await repo.get_or_create(contact_id=contact_id, doctor_id=doctor_id)
+    case = await repo.get_or_create(
+        contact_id=contact_id, doctor_id=doctor_id, group_db_id=None
+    )
 
     await repo.set_topic_thread(case.id, 321, created_by=555)
     got = await repo.get(case.id)
@@ -120,11 +130,15 @@ async def test_overdue_topics_excludes_pending_question(
     contact_id = await _seed_contact(db_pool)
     doctor_id = await _seed_doctor(db_pool)
     repo = DoctorCaseRepository(db_pool)
-    live = await repo.get_or_create(contact_id=contact_id, doctor_id=doctor_id)
+    live = await repo.get_or_create(
+        contact_id=contact_id, doctor_id=doctor_id, group_db_id=None
+    )
     await repo.set_topic_thread(live.id, 100, created_by=1)
 
     contact2 = await _seed_contact(db_pool, "Girl2")
-    pending = await repo.get_or_create(contact_id=contact2, doctor_id=doctor_id)
+    pending = await repo.get_or_create(
+        contact_id=contact2, doctor_id=doctor_id, group_db_id=None
+    )
     await repo.set_topic_thread(pending.id, 200, created_by=1)
     await db_pool.execute(
         "UPDATE call_bot.doctor_cases SET pending_question=true WHERE id=$1", pending.id
@@ -143,7 +157,9 @@ async def test_mark_topic_swept_nulls_thread_and_events(
     contact_id = await _seed_contact(db_pool)
     doctor_id = await _seed_doctor(db_pool)
     repo = DoctorCaseRepository(db_pool)
-    case = await repo.get_or_create(contact_id=contact_id, doctor_id=doctor_id)
+    case = await repo.get_or_create(
+        contact_id=contact_id, doctor_id=doctor_id, group_db_id=None
+    )
     await repo.set_topic_thread(case.id, 321, created_by=1)
 
     await repo.mark_topic_swept(case.id)
@@ -191,7 +207,9 @@ async def test_latest_verdict_committed_is_the_newest_not_the_first(
     contact_id = await _seed_contact(db_pool)
     doctor_id = await _seed_doctor(db_pool)
     repo = DoctorCaseRepository(db_pool)
-    case = await repo.get_or_create(contact_id=contact_id, doctor_id=doctor_id)
+    case = await repo.get_or_create(
+        contact_id=contact_id, doctor_id=doctor_id, group_db_id=None
+    )
 
     await _verdict_event(repo, case.id, round_no=1, kind="rejected", text="Отказ.")
     await _verdict_event(repo, case.id, round_no=1, kind="approved", text="Годна.")
@@ -208,7 +226,9 @@ async def test_latest_verdict_committed_is_none_before_any_verdict(
     contact_id = await _seed_contact(db_pool)
     doctor_id = await _seed_doctor(db_pool)
     repo = DoctorCaseRepository(db_pool)
-    case = await repo.get_or_create(contact_id=contact_id, doctor_id=doctor_id)
+    case = await repo.get_or_create(
+        contact_id=contact_id, doctor_id=doctor_id, group_db_id=None
+    )
 
     assert await repo.latest_verdict_committed(case.id) is None
 
@@ -221,7 +241,9 @@ async def test_has_verdict_committed_is_scoped_to_the_round(
     contact_id = await _seed_contact(db_pool)
     doctor_id = await _seed_doctor(db_pool)
     repo = DoctorCaseRepository(db_pool)
-    case = await repo.get_or_create(contact_id=contact_id, doctor_id=doctor_id)
+    case = await repo.get_or_create(
+        contact_id=contact_id, doctor_id=doctor_id, group_db_id=None
+    )
 
     await _verdict_event(repo, case.id, round_no=1, kind="approved", text="Годна.")
 
@@ -239,7 +261,9 @@ async def test_by_thread_is_scoped_to_the_group_s_doctors(
     mine = await _seed_doctor(db_pool, telegram_id=701)
     other = await _seed_doctor(db_pool, telegram_id=702)
     repo = DoctorCaseRepository(db_pool)
-    case = await repo.get_or_create(contact_id=contact_id, doctor_id=mine)
+    case = await repo.get_or_create(
+        contact_id=contact_id, doctor_id=mine, group_db_id=None
+    )
     await repo.set_topic_thread(case.id, 4242, created_by=1)
 
     found = await repo.by_thread(4242, frozenset({mine}))

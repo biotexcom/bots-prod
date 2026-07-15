@@ -514,7 +514,7 @@ async def test_two_writers_one_dialog_citation_double_lock_and_fold_close(
             )
             nurse_mid = await _write(container, bot, "карта чистая", user_id=_NURSE_TG)
             await _wait(lambda: len(prompts) == 1)
-            await _wait(lambda: not conductor._lock(_KEY).locked())
+            await _wait(lambda: not conductor._rt(_KEY).lock.locked())
 
         prompt = prompts[0]
         assert f"#{doctor_mid}] Иванова Наталья (doctor):" in prompt
@@ -630,7 +630,7 @@ async def test_rebuild_before_send_discards_the_stale_draft(
             await _write(container, bot, "и ещё низкий ферритин")
             release.set()
             await _wait(lambda: len(prompts) == 2)
-            await _wait(lambda: not conductor._lock(_KEY).locked())
+            await _wait(lambda: not conductor._rt(_KEY).lock.locked())
 
         # the discarded draft posted NOTHING; the re-run sees the full picture
         assert "анемия" in prompts[1] and "ферритин" in prompts[1]
@@ -712,7 +712,7 @@ async def test_a_tool_refusal_keeps_the_dialog_open_and_writes_nothing(
         with patch("libs.flows.brain_dialog.run_once", AsyncMock(side_effect=scripted)):
             doctor_mid = await _write(container, bot, "лечение")
             await _wait(lambda: len(prompts) == 1)
-            await _wait(lambda: not conductor._lock(_KEY).locked())
+            await _wait(lambda: not conductor._rt(_KEY).lock.locked())
 
         # the brain forgot the evidence — the CODE refuses (invariant 1)
         await _press_confirm(

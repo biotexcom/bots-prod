@@ -105,9 +105,7 @@ class DoctorBoardTemplates:
     @staticmethod
     def confirm_fits_plan() -> str:
         """State-2 button naming «подходит + лечение»."""
-        return _t(
-            ru="✅ Да, подходит + лечение", uz="✅ Ha, mos keladi + davolash"
-        )
+        return _t(ru="✅ Да, подходит + лечение", uz="✅ Ha, mos keladi + davolash")
 
     @staticmethod
     def confirm_cure() -> str:

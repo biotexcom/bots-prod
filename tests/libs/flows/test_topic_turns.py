@@ -366,7 +366,8 @@ async def test_shutdown_cancels_an_in_flight_worker(
     conductor.register_runner(Surface.DOCTOR_OPERATOR, runner)
     await conductor.submit(_KEY, _line(1), urgent=True)
     await asyncio.wait_for(running.wait(), timeout=2)
-    worker = conductor._workers[_KEY]
+    worker = conductor._topics[_KEY].worker
+    assert worker is not None
     await conductor.shutdown()
     assert worker.cancelled()
     assert await conductor.queue.size(_KEY) == 1  # the line survived in Redis

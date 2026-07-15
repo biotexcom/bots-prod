@@ -22,7 +22,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
@@ -191,6 +191,26 @@ class TopicTurnQueue:
         return keys
 
 
+@dataclass(slots=True)
+class _TopicRuntime:
+    """ONE topic's transient conductor state, held together on purpose (the
+    post-work type review): lock / debounce / timer / worker / wake flag used
+    to live in six parallel `TopicKey`-keyed dicts that only procedural
+    discipline kept in sync — one entry makes the "must agree" invariant local.
+
+    `pending` is the producer→consumer wake flag: a line landing in the
+    worker's empty-peek→exit window sets it so the worker re-drains instead of
+    stranding the line until the next submit (closes the dedup race).
+    """
+
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    first_at: float | None = None
+    deadline: float | None = None
+    timer: asyncio.Task[None] | None = None
+    worker: asyncio.Task[None] | None = None
+    pending: bool = False
+
+
 class TopicTurnConductor:
     """Process-local debounce timers + per-topic FIFO workers over the queue.
 
@@ -198,30 +218,12 @@ class TopicTurnConductor:
     only durable state.
     """
 
-    __slots__ = (
-        "_deadline",
-        "_first_at",
-        "_locks",
-        "_pending",
-        "_queue",
-        "_runners",
-        "_tasks",
-        "_timers",
-        "_workers",
-    )
+    __slots__ = ("_queue", "_runners", "_tasks", "_topics")
 
     def __init__(self, queue: TopicTurnQueue) -> None:
         self._queue = queue
         self._runners: dict[str, TopicBatchRunner] = {}
-        self._locks: dict[TopicKey, asyncio.Lock] = {}
-        self._first_at: dict[TopicKey, float] = {}
-        self._deadline: dict[TopicKey, float] = {}
-        self._timers: dict[TopicKey, asyncio.Task[None]] = {}
-        self._workers: dict[TopicKey, asyncio.Task[None]] = {}
-        # Producer→consumer wake flag: a line landing in the worker's
-        # empty-peek→exit window sets this so the worker re-drains instead of
-        # stranding the line until the next submit (closes the dedup race).
-        self._pending: dict[TopicKey, bool] = {}
+        self._topics: dict[TopicKey, _TopicRuntime] = {}
         self._tasks: set[asyncio.Task[None]] = set()
 
     @property
@@ -237,7 +239,8 @@ class TopicTurnConductor:
     ) -> None:
         """Enqueue a line and (re)arm the topic's debounce; `urgent` flushes now."""
         length = await self._queue.push(key, line)
-        self._pending[key] = True
+        rt = self._rt(key)
+        rt.pending = True
         logger.info(
             "topic_line_enqueued",
             chat_id=key.chat_id,
@@ -250,17 +253,16 @@ class TopicTurnConductor:
         # Arm the debounce with NO await between the check and the set — the
         # single-threaded loop makes this atomic.
         now = asyncio.get_running_loop().time()
-        self._first_at.setdefault(key, now)
-        self._deadline[key] = min(
-            now + QUIET_WINDOW_S, self._first_at[key] + MAX_BATCH_WAIT_S
-        )
+        if rt.first_at is None:
+            rt.first_at = now
+        rt.deadline = min(now + QUIET_WINDOW_S, rt.first_at + MAX_BATCH_WAIT_S)
         if urgent or length >= MAX_BATCH_LINES:
-            waited = 0.0 if urgent else now - self._first_at[key]
-            self._cancel_timer(key)
-            self._first_at.pop(key, None)
-            self._deadline.pop(key, None)
+            waited = 0.0 if urgent else now - rt.first_at
+            self._cancel_timer(rt)
+            rt.first_at = None
+            rt.deadline = None
             self._ensure_worker(key, waited_s=waited)
-        elif key not in self._timers:
+        elif rt.timer is None:
             self._spawn_timer(key)
 
     def submit_exclusive(
@@ -269,11 +271,12 @@ class TopicTurnConductor:
         """Try-acquire the topic: run `coro_factory` under the topic lock when
         the lock is free, else return False (a worker batch or another
         exclusive run is in flight)."""
-        if self._lock(key).locked():
+        rt = self._rt(key)
+        if rt.lock.locked():
             return False
 
         async def _run() -> None:
-            async with self._lock(key):
+            async with rt.lock:
                 await coro_factory()
 
         self._spawn(_run(), key)
@@ -289,65 +292,75 @@ class TopicTurnConductor:
                 thread_id=key.thread_id,
                 size=size,
             )
-            self._pending[key] = True
+            self._rt(key).pending = True
             self._ensure_worker(key, waited_s=0.0)
 
     async def shutdown(self) -> None:
-        """Cancel every timer/worker task (queued lines survive in Redis, D2)."""
-        tasks = [*self._timers.values(), *self._workers.values(), *self._tasks]
+        """Cancel every timer/worker/exclusive task (queued lines survive in
+        Redis, D2). Every spawned task rides `_track` → `_tasks` holds them all."""
+        tasks = list(self._tasks)
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
 
     # -- internals ---------------------------------------------------------
 
-    def _lock(self, key: TopicKey) -> asyncio.Lock:
-        lock = self._locks.get(key)
-        if lock is None:
-            lock = self._locks[key] = asyncio.Lock()
-        return lock
+    def _rt(self, key: TopicKey) -> _TopicRuntime:
+        """Get-or-create the topic's runtime. Entries are NEVER popped:
+        `Lock.release()` wakes a queued waiter via call_soon, so an
+        "idle-looking" entry can still be referenced by a suspended waiter —
+        popping it would let the next `_rt(key)` mint a SECOND Lock for the
+        same topic and break the per-topic mutual exclusion (post-work reviewer
+        finding, TOCTOU). Idle runtimes are tiny and bounded by the number of
+        ever-active topics."""
+        rt = self._topics.get(key)
+        if rt is None:
+            rt = self._topics[key] = _TopicRuntime()
+        return rt
 
-    def _cancel_timer(self, key: TopicKey) -> None:
-        task = self._timers.pop(key, None)
-        if task is not None:
-            task.cancel()
+    def _cancel_timer(self, rt: _TopicRuntime) -> None:
+        if rt.timer is not None:
+            rt.timer.cancel()
+            rt.timer = None
 
     def _spawn_timer(self, key: TopicKey) -> None:
         task = asyncio.create_task(self._timer(key))
-        self._timers[key] = task
+        self._rt(key).timer = task
         self._track(task, key)
 
     async def _timer(self, key: TopicKey) -> None:
+        rt = self._rt(key)
         try:
             while True:
-                deadline = self._deadline.get(key)
+                deadline = rt.deadline
                 if deadline is None:
                     return
                 now = asyncio.get_running_loop().time()
                 if now >= deadline:
                     break
                 await asyncio.sleep(deadline - now)
-            arm = self._first_at.get(key)
+            arm = rt.first_at
             waited = asyncio.get_running_loop().time() - arm if arm is not None else 0.0
-            self._first_at.pop(key, None)
-            self._deadline.pop(key, None)
+            rt.first_at = None
+            rt.deadline = None
             self._ensure_worker(key, waited_s=waited)
         finally:
-            if self._timers.get(key) is asyncio.current_task():
-                del self._timers[key]
+            if rt.timer is asyncio.current_task():
+                rt.timer = None
 
     def _ensure_worker(self, key: TopicKey, *, waited_s: float) -> None:
-        existing = self._workers.get(key)
-        if existing is not None and not existing.done():
+        rt = self._rt(key)
+        if rt.worker is not None and not rt.worker.done():
             return
         task = asyncio.create_task(self._worker(key, waited_s=waited_s))
-        self._workers[key] = task
+        rt.worker = task
         self._track(task, key)
 
     async def _worker(self, key: TopicKey, *, waited_s: float) -> None:
+        rt = self._rt(key)
         first = True
         try:
-            async with self._lock(key):
+            async with rt.lock:
                 streak = 0
                 # The try covers peek/commit TOO, not just the runner call — a
                 # Redis hiccup or a stale-schema line raising in `TopicLine.load`
@@ -356,10 +369,10 @@ class TopicTurnConductor:
                 # supervisor (post-work silent-failure finding 1).
                 while True:
                     try:
-                        self._pending[key] = False
+                        rt.pending = False
                         lines = await self._queue.peek(key, MAX_BATCH_LINES)
                         if not lines:
-                            if self._pending.get(key):
+                            if rt.pending:
                                 continue  # a line landed mid-peek — re-drain
                             break
                         runner = self._runners.get(lines[0].surface)
@@ -406,19 +419,17 @@ class TopicTurnConductor:
             self._prune_if_idle(key)
 
     def _prune_if_idle(self, key: TopicKey) -> None:
-        if self._workers.get(key) is asyncio.current_task():
-            del self._workers[key]
-        lock = self._locks.get(key)
-        if key not in self._timers and (lock is None or not lock.locked()):
-            # The Lock entry itself is NEVER popped: `release()` wakes a queued
-            # waiter via call_soon, so `not locked()` can hold while a waiter is
-            # still suspended — popping here would let the next `_lock(key)` mint
-            # a SECOND Lock for the same topic and break the per-topic mutual
-            # exclusion (post-work reviewer finding, TOCTOU). Idle Lock objects
-            # are tiny and bounded by the number of ever-active topics.
-            self._first_at.pop(key, None)
-            self._deadline.pop(key, None)
-            self._pending.pop(key, None)
+        rt = self._topics.get(key)
+        if rt is None:  # pragma: no cover — a worker always has a runtime
+            return
+        if rt.worker is asyncio.current_task():
+            rt.worker = None
+        if rt.timer is None and not rt.lock.locked():
+            # The runtime entry itself is NEVER popped (see `_rt`) — only the
+            # debounce scalars reset; the Lock survives for any queued waiter.
+            rt.first_at = None
+            rt.deadline = None
+            rt.pending = False
 
     def _spawn(self, coro: Awaitable[None], key: TopicKey) -> None:
         task = asyncio.ensure_future(coro)

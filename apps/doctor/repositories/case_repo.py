@@ -64,11 +64,13 @@ class DoctorCaseRepository:
         self._pool = pool
 
     async def get_or_create(
-        self, *, contact_id: int, doctor_id: int, group_db_id: int | None = None
+        self, *, contact_id: int, doctor_id: int, group_db_id: int | None
     ) -> DoctorCase:
         """Idempotent by the (contact_id, doctor_id) UNIQUE — one case per pair.
         `group_db_id` is written on INSERT; an existing row keeps its value (the
-        migration backfill covers pre-existing rows; ф5а §4.9)."""
+        migration backfill covers pre-existing rows; ф5а §4.9). REQUIRED, no
+        default (post-work type review): a caller must STATE the routing group —
+        an explicit None is the legacy shape, a forgotten one is a type error."""
         async with self._pool.acquire() as conn, conn.transaction():
             await conn.execute(
                 "INSERT INTO call_bot.doctor_cases "
