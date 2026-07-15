@@ -1042,6 +1042,16 @@ git commit -m "feat(ф5а T6): doctor text handler is enqueue-only (A4 retiremen
 runner (one commit lifetime) still per-line — acceptable, replaced by Task 7 next. Rollback: revert
 handlers to `_run_text_turn` (git).
 
+> **Execute amendments (T6):**
+> 1. The bridge runner AWAITS `run_topic_turn` (shipped in T3) per line instead of fire-and-forget
+>    `feed_input` — a fire-and-forget turn inside the conductor's worker would return before the
+>    turn completes and release the per-topic lock mid-turn (defeating serialization). Same OLD
+>    per-line shape (`compose_turn` per line, `pending_input=None`), just awaited and returning a
+>    real `TurnOutcome`. T7 swaps per-line for the batched prompt.
+> 2. `_deps`/`_tool_context`/`_enter_dialog` move into `runner.py` in THIS task (the plan's T7
+>    end-state) rather than T7 — the confirm handler imports `_deps`/`_tool_context` from `.runner`.
+>    Avoids moving them twice; T7's handlers.py edit is then just the batched-runner swap.
+
 ---
 
 ### Task 7: DoctorBatchRunner — batched prompt, `#id` lines, REBUILD
