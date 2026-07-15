@@ -72,7 +72,7 @@ async def harness() -> AsyncIterator[MockTelegramBot]:
         content_mw = ContentFilterMiddleware(default_msg=lambda: "x")
         dp = Dispatcher(
             storage=await container.get(BaseStorage),
-            fsm_strategy=FSMStrategy.USER_IN_TOPIC,
+            fsm_strategy=FSMStrategy.CHAT_TOPIC,
         )
         dp.message.outer_middleware(content_mw)
         dp["dishka_container"] = container

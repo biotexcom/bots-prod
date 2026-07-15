@@ -121,3 +121,16 @@ class TestStorageDestiny:
         assert "Retry" in source
         assert "retry_on_timeout" in source
         assert "ExponentialBackoff" in source
+
+
+def test_create_dp_uses_chat_topic_strategy() -> None:
+    """ф5а D1: group dialog state is topic-shared. DM keys are byte-identical
+    (chat == user in private) — a 'helpful' revert to USER_IN_TOPIC would split
+    every group topic back into per-user dialog states."""
+    from aiogram.fsm.storage.memory import MemoryStorage
+    from aiogram.fsm.strategy import FSMStrategy
+
+    from main import create_dp
+
+    dp = create_dp(storage=MemoryStorage())
+    assert dp.fsm.strategy is FSMStrategy.CHAT_TOPIC

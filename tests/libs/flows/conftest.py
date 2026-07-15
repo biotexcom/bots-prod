@@ -30,7 +30,7 @@ def flow_states() -> type[FlowStates]:
 def dp() -> Dispatcher:
     # MemoryStorage -- fast path for all non-restart tests.
     storage = MemoryStorage()
-    return Dispatcher(storage=storage, fsm_strategy=FSMStrategy.USER_IN_TOPIC)
+    return Dispatcher(storage=storage, fsm_strategy=FSMStrategy.CHAT_TOPIC)
 
 
 @pytest.fixture

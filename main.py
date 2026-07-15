@@ -135,7 +135,14 @@ def create_dp(
 
     dp = Dispatcher(
         storage=storage,
-        fsm_strategy=FSMStrategy.USER_IN_TOPIC,
+        # ф5а D1: CHAT_TOPIC — in a private chat chat_id == user_id, so every DM
+        # surface keeps byte-identical storage keys; in a GROUP the dialog state
+        # is deliberately topic-shared (the only group StatesGroup is
+        # BrainDialogSG — many writers drive ONE dialog, §4.18-A3), and
+        # events_isolation serializes handlers per TOPIC on the same key. A
+        # future group surface needing per-user flows must build its own keyed
+        # FSMContext instead of reverting this strategy.
+        fsm_strategy=FSMStrategy.CHAT_TOPIC,
         events_isolation=isolation,
     )
 

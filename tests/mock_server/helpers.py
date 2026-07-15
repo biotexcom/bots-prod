@@ -227,6 +227,20 @@ async def seed_fsm_state(
         await redis.set(data_key, json.dumps(data))
 
 
+def topic_storage_key(
+    chat_id: int,
+    thread_id: int | None,
+    bot_id: int = _BOT_ID_FOR_TEST,
+) -> StorageKey:
+    """The CHAT_TOPIC storage key of a group topic (ф5а D1): the dispatcher
+    keys group dialog state by (chat, chat, thread) — user_id IS chat_id. A
+    group test that seeds/reads FSM state through a (chat, user) key would
+    silently address a context production no longer writes."""
+    return StorageKey(
+        bot_id=bot_id, chat_id=chat_id, user_id=chat_id, thread_id=thread_id
+    )
+
+
 async def simulate_legacy_s5b_session(
     redis: Any, telegram_id: int, *, anchor_msg_id: int
 ) -> None:

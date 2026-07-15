@@ -101,7 +101,7 @@ def _build_dp(
     The shared `holder` dict records anchor id and callback side effects.
     """
     holder: dict[str, Any] = {"anchor_id": None, "done": None, "lost": None}
-    dp = Dispatcher(storage=MemoryStorage(), fsm_strategy=FSMStrategy.USER_IN_TOPIC)
+    dp = Dispatcher(storage=MemoryStorage(), fsm_strategy=FSMStrategy.CHAT_TOPIC)
     router = Router()
 
     @router.message(Command("enter"))
