@@ -305,8 +305,13 @@ def test_create_dp_uses_chat_topic_strategy() -> None:
     from main import create_dp
 
     dp = create_dp(storage=MemoryStorage())
-    assert dp.fsm_strategy is FSMStrategy.CHAT_TOPIC
+    assert dp.fsm.strategy is FSMStrategy.CHAT_TOPIC
 ```
+
+> **Execute amendment (T1):** aiogram 3.29.1 exposes the strategy at
+> `dp.fsm.strategy` (on the `FSMContextMiddleware`), NOT `dp.fsm_strategy` —
+> verified via `dir(Dispatcher(...))` at the installed source this session. The
+> assertion above is corrected; behaviour/approach unchanged.
 
 - [ ] **Step 2:** `pytest tests/apps/call_bot/test_main.py -k chat_topic -q` → FAIL
   (`USER_IN_TOPIC is not CHAT_TOPIC`). (RED proven at Plan: `main.py:138` reads `USER_IN_TOPIC`.)
