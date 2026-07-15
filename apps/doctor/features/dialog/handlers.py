@@ -24,7 +24,7 @@ from dishka import AsyncContainer
 from dishka.integrations.aiogram import FromDishka, inject
 
 from apps.doctor.features.board.render import force_ru
-from apps.doctor.features.dialog.runner import _deps, _tool_context
+from apps.doctor.features.dialog.runner import _deps, _speakers_of, _tool_context
 from apps.doctor.features.dialog.templates import DoctorDialogTemplates
 from apps.doctor.providers.operator import DoctorOperatorProcessManager
 from apps.doctor.services.board_service import DoctorBoardService, RecordedVerdict
@@ -39,6 +39,7 @@ from libs.llm.engine.claude_runner import leave_claude_surface
 from libs.models.enums import Surface
 from libs.telegram.delete_messages import delete_messages_chunked
 from libs.templates.flows import FlowPrompts
+from libs.templates.topic_group import TopicGroupTemplates
 
 logger = structlog.get_logger(__name__)
 
@@ -75,7 +76,7 @@ async def _is_direct_address(msg: Message) -> bool:
     return bool(first) and first in text.split()
 
 
-def create_doctor_dialog_router() -> Router:  # noqa: PLR0915
+def create_doctor_dialog_router() -> Router:  # noqa: PLR0915, C901
     """Build the doctor topic-dialog router (name='doctor_dialog')."""
     router = Router(name="doctor_dialog")
 
@@ -147,6 +148,7 @@ def create_doctor_dialog_router() -> Router:  # noqa: PLR0915
         dialog: FromDishka[DoctorDialogService],
         board: FromDishka[DoctorBoardService],
         manager: FromDishka[DoctorOperatorProcessManager],
+        conductor: FromDishka[TopicTurnConductor],
     ) -> None:
         assert cb.from_user is not None
         assert cb.bot is not None
@@ -161,6 +163,23 @@ def create_doctor_dialog_router() -> Router:  # noqa: PLR0915
         case = topic.case
         thread_id = cb.message.message_thread_id or 0
         force_ru()
+
+        # D5 press gate (owner 2026-07-14 — «кнопку может нажать только врач»):
+        # only a rights holder's ✅ reaches the model turn. Anyone else → a
+        # self-dismissing no-access toast, nothing runs (middleware.md §5). The
+        # double lock: this gates the FINGER; the cited-author check (B1) gates
+        # the WORDS.
+        actor = await dialog.verdict_actor_for(topic, telegram_id=cb.from_user.id)
+        if actor is None:
+            logger.info(
+                "doctor_confirm_refused_no_rights",
+                case_id=case.id,
+                manager_id=cb.from_user.id,
+            )
+            with contextlib.suppress(TelegramBadRequest):
+                await cb.answer(text=TopicGroupTemplates.no_access())
+            callback_answer.disable()
+            return
 
         data = await state.get_data()
         flow_run_id = str(data.get("flow_run_id", ""))
@@ -178,6 +197,7 @@ def create_doctor_dialog_router() -> Router:  # noqa: PLR0915
             contact_id=case.contact_id,
             case_id=case.id,
             confirmed=True,  # ONLY the ✅ turn unlocks record_response
+            speakers=_speakers_of(data.get("speaker_map", {})),
         )
 
         async def outcome_ok() -> bool:
@@ -213,29 +233,42 @@ def create_doctor_dialog_router() -> Router:  # noqa: PLR0915
             await leave_claude_surface(
                 case.id,
                 (manager,),
-                operator_id=cb.from_user.id,
+                operator_id=int(fresh.get("initiator_id") or cb.from_user.id),
                 capture_outcome=DialogOutcome.CONFIRMED,
             )
             logger.info("doctor_dialog_confirmed", **log_extra)
             logger.info("doctor_dialog_completed", **log_extra)
 
-        # A missing outcome (the tool refused) → the engine posts the banner and
-        # reopens input; the interrogation continues where it stopped.
-        await confirm_turn(
-            _deps(
-                topic,
-                bot=cb.bot,
-                manager=manager,
-                state=state,
-                thread_id=thread_id,
-                flow_run_id=flow_run_id,
-                initiator_id=cb.from_user.id,
-            ),
-            tool_context=tool_context,
-            outcome_ok=outcome_ok,
-            on_success=_on_success,
-            log_extra=log_extra,
+        # The model turn runs OFF-handler under the topic lock (§4.18): the
+        # webhook returns at once (never holds the isolation lock across a model
+        # turn), and if lines are in flight the exclusive run is skipped stale —
+        # the rebuild re-presents a fresh confirm, nobody commits a stale intent.
+        key = TopicKey(
+            chat_id=cb.message.chat.id, thread_id=cb.message.message_thread_id
         )
+
+        async def _confirm_body() -> None:
+            if await conductor.queue.size(key) > 0:
+                logger.info("topic_confirm_skipped_stale", case_id=case.id)
+                return
+            await confirm_turn(
+                _deps(
+                    topic,
+                    bot=bot,
+                    manager=manager,
+                    state=state,
+                    thread_id=thread_id,
+                    flow_run_id=flow_run_id,
+                    initiator_id=int(data.get("initiator_id") or cb.from_user.id),
+                ),
+                tool_context=tool_context,
+                outcome_ok=outcome_ok,
+                on_success=_on_success,
+                log_extra=log_extra,
+            )
+
+        if not conductor.submit_exclusive(key, _confirm_body):
+            logger.info("topic_confirm_skipped_stale", case_id=case.id)
 
     @router.callback_query(
         StateFilter(BrainDialogSG.in_dialog),
@@ -265,7 +298,11 @@ def create_doctor_dialog_router() -> Router:  # noqa: PLR0915
         draft_ids = [int(i) for i in data.get("dialog_msg_ids", [])]
         await delete_messages_chunked(cb.bot, cb.message.chat.id, draft_ids)
         await state.clear()
-        await leave_claude_surface(case_id, (manager,), operator_id=cb.from_user.id)
+        await leave_claude_surface(
+            case_id,
+            (manager,),
+            operator_id=int(data.get("initiator_id") or cb.from_user.id),
+        )
         logger.info(
             "doctor_dialog_cancelled",
             case_id=case_id,

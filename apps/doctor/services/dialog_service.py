@@ -22,6 +22,7 @@ from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
 from apps.doctor.services.speakers import Speaker, resolve_speaker, speaker_prefix
 from apps.doctor.services.verdict_context import build_verdict_state
+from apps.doctor.services.verdict_rights import VerdictActor, resolve_verdict_actor
 from libs.doctor_link import CaseHistoryReader
 from libs.flows.topic_turns import TopicLine
 from libs.lab_link import CollectedSetReader
@@ -94,6 +95,21 @@ class DoctorDialogService:
             thread_id, doctor_ids=self._registry.doctor_ids(cfg.tg_group_id)
         )
         return None if case is None else TopicCase(case=case, cfg=cfg)
+
+    async def verdict_actor_for(
+        self, topic: TopicCase, *, telegram_id: int
+    ) -> VerdictActor | None:
+        """The verdict right of `telegram_id` in the topic's group (D5 press gate,
+        ф5а): only a rights holder's ✅ reaches the model turn. `repeat_flag=False`
+        as everywhere in ф5 (the nurse's right never activates yet)."""
+        return await resolve_verdict_actor(
+            self._registry,
+            self._registry_repo,
+            tg_group_id=topic.cfg.tg_group_id,
+            group_db_id=topic.cfg.group_db_id,
+            telegram_id=telegram_id,
+            repeat_flag=False,
+        )
 
     async def resolve_speaker_for(
         self, topic: TopicCase, telegram_id: int
