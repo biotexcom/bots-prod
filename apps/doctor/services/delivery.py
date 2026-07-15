@@ -21,6 +21,7 @@ from google.api_core.exceptions import GoogleAPIError
 from google.auth.exceptions import GoogleAuthError
 
 from apps.doctor.features.board.templates import DoctorBoardTemplates
+from libs.doctor_link import RoundKindLiteral
 from libs.lab_link import CollectedSet, CollectedSlot
 
 if TYPE_CHECKING:
@@ -173,11 +174,15 @@ def _deviation_analysis_message(slot: CollectedSlot) -> DeliveryMessage:
 
 
 def compose_delivery(
-    cs: CollectedSet, *, supplement: str | None = None
+    cs: CollectedSet,
+    *,
+    supplement: str | None = None,
+    round_kind: RoundKindLiteral = "primary",
 ) -> tuple[DeliveryMessage, ...]:
     """Compose the ordered doctor delivery. Order: 1 main УЗИ pack → 2 finding
-    бланки → 3 clean-analysis packs → 4 deviation analyses → 5 анкета pack.
-    `supplement` is the doctor-2 slot — always None until ф6 fills it."""
+    бланки → 3 clean-analysis packs → 4 deviation analyses → 5 анкета pack →
+    6 supplement (ф6 doctor-2 «Заключение 1-го врача», text-only). On a secondary
+    round the анкета pack is skipped (ф6 T9 §4.9 — the doctor already has it)."""
     ultrasound = [s for s in cs.slots if s.kind == "ultrasound"]
     analyses = [s for s in cs.slots if s.kind == "analysis" and not s.is_document]
     anketa = [s for s in cs.slots if s.is_document]
@@ -198,13 +203,16 @@ def compose_delivery(
     messages.extend(_deviation_analysis_message(s) for s in deviation_analyses)
 
     anketa_items = tuple(it for s in anketa for it in _items(s))
-    if anketa_items:
+    if anketa_items and round_kind != "secondary":
         messages.append(
             DeliveryMessage(
                 items=anketa_items,
                 caption=f"<b>{DoctorBoardTemplates.anketa_header()}</b>",
             )
         )
+    if supplement:
+        # ф6 §4.6-9: the doctor-1 conclusion rides last as a text-only message.
+        messages.append(DeliveryMessage(items=(), caption=supplement))
     return tuple(messages)
 
 

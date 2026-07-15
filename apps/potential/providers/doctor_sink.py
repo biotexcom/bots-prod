@@ -13,6 +13,7 @@ import asyncpg
 from dishka import Provider, Scope, provide
 
 from apps.potential.adapters.doctor_sink import EventCandidateDoctorSink
+from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from libs.doctor_link import CandidateDoctorSink
 
 
@@ -20,5 +21,9 @@ class DoctorSinkProvider(Provider):
     scope = Scope.APP
 
     @provide
-    def doctor_sink(self, pool: asyncpg.Pool) -> CandidateDoctorSink:
-        return EventCandidateDoctorSink(pool)
+    def doctor_sink(
+        self, pool: asyncpg.Pool, dispatch: DoctorDispatchService
+    ) -> CandidateDoctorSink:
+        # ф6: inject the dispatch service so a committed verdict forwards the
+        # donor slice to doctor 2 (supervised f&f).
+        return EventCandidateDoctorSink(pool, dispatch=dispatch)

@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: fc8e222d · symbols 136 · documented 133 · undocumented 3 -->
+<!-- generated: 74d86cc0 · symbols 136 · documented 133 · undocumented 3 -->
 
 ## board
 `board_caption(program, girl_name, dispatch_date) -> str` — Board-card caption `{emoji} {girl} · {дата}` — the free field HTML-escaped · `apps/doctor/features/board/render.py:98`
@@ -17,7 +17,7 @@
 
 ## compose
 `compose_batch(topic, entries, first_turn, rebuild) -> str` — The batched prompt (ф5а §4.5): every buffered line as a `#id`-tagged, · `apps/doctor/services/dialog_service.py:120`
-`compose_delivery(cs, supplement) -> tuple[DeliveryMessage, ...]` — Compose the ordered doctor delivery. Order: 1 main УЗИ pack → 2 finding · `apps/doctor/services/delivery.py:175`
+`compose_delivery(cs, supplement, round_kind) -> tuple[DeliveryMessage, ...]` — Compose the ordered doctor delivery. Order: 1 main УЗИ pack → 2 finding · `apps/doctor/services/delivery.py:176`
 
 ## config
 `config_for(tg_group_id) -> DoctorGroupConfig | None` — The group config for a Telegram group id, or None if unknown. · `apps/doctor/config.py:61`
@@ -117,8 +117,8 @@
 `card_keyboard(case_id, place, jump_url, expanded) -> InlineKeyboardMarkup` — The doctor card keyboard. `place="topic"` omits the 📂 Топик button (the · `apps/doctor/features/board/render.py:132`
 `checklist_block(cs) -> str` — The 📋 «loaded» checklist: one `✅ {label_ru}` line per slot with files. · `apps/doctor/features/board/render.py:150`
 `commit_verdict_surface(case_id, thread_id, verdict, draft_ids, actor_id, bot) -> None` — Everything the doctor SEES after ✅ (§4.8) — the verdict event is · `apps/doctor/services/board_service.py:384`
-`deliver(cfg, case_id, thread_id, messages) -> list[PostedFile]` — Post every message in order; return every PostedFile (record_round input). · `apps/doctor/services/delivery.py:226`
-`dispatch_case(contact_id, program, send_id, girl_name, manager) -> DispatchResult` — Route + deliver one girl to her doctor. Raises DoctorNotConfiguredError · `apps/doctor/adapters/doctor_link.py:70`
+`deliver(cfg, case_id, thread_id, messages) -> list[PostedFile]` — Post every message in order; return every PostedFile (record_round input). · `apps/doctor/services/delivery.py:234`
+`dispatch_case(contact_id, program, send_id, girl_name, manager, duty, supplement, round_kind) -> DispatchResult` — Route + deliver one girl to her doctor. Raises DoctorNotConfiguredError · `apps/doctor/adapters/doctor_link.py:71`
 `doctor_ids(tg_group_id) -> frozenset[int]` — DB doctor ids serving this group — the case-lookup scope (ф5): a · `apps/doctor/config.py:76`
 `force_ru() -> None` — The doctor group surface renders in Russian for everyone (D4). · `apps/doctor/features/board/render.py:52`
 `group_ids() -> frozenset[int]` — Every configured doctor Telegram group id. · `apps/doctor/config.py:57`
@@ -152,8 +152,8 @@
 `ChiefDoctorActor` — The главврач (`verdict_override` duty) — `clinician_id` is a · `apps/doctor/services/verdict_rights.py:36`
 `ChosenKind` — The 4 topic-card buttons; the event merges the first two into approved. · `apps/doctor/models/enums.py:54`
 `CommittedVerdict` — The doctor-side mirror of a recorded verdict (ф5) — what a rebuilt topic · `apps/doctor/repositories/case_repo.py:33`
-`DeliveryItem` — One file to deliver into the doctor topic, resolved to kind + storage. · `apps/doctor/services/delivery.py:37`
-`DeliveryMessage` — One outbound message: its files, its HTML caption, video-carry flag. · `apps/doctor/services/delivery.py:52`
+`DeliveryItem` — One file to deliver into the doctor topic, resolved to kind + storage. · `apps/doctor/services/delivery.py:38`
+`DeliveryMessage` — One outbound message: its files, its HTML caption, video-carry flag. · `apps/doctor/services/delivery.py:53`
 `DoctorActor` — The group's duty doctor — `clinician_id` is a `doctor_partners.id` row. · `apps/doctor/services/verdict_rights.py:28`
 `DoctorBoardTemplates` — Bilingual strings for the doctor board card + delivery captions. · `apps/doctor/features/board/templates.py:13`
 `DoctorCardAction` — Doctor board-card button actions. · `apps/doctor/features/board/callbacks.py:11`
@@ -180,10 +180,10 @@
 ## errors
 
 ## services
-`BoardDoctorDispatcher` — Delivers a collected girl into her doctor's group (the DoctorDispatcher). · `apps/doctor/adapters/doctor_link.py:50`
+`BoardDoctorDispatcher` — Delivers a collected girl into her doctor's group (the DoctorDispatcher). · `apps/doctor/adapters/doctor_link.py:51`
 `DoctorBoardService` — Posts + repaints the doctor board card and the girl's personal topic. · `apps/doctor/services/board_service.py:130`
 `DoctorCaseRepository` — Pool-only access to one girl's case with one doctor + its event log. · `apps/doctor/repositories/case_repo.py:58`
-`DoctorDeliveryService` — Posts the composed messages, resolving the D6 video decision per message. · `apps/doctor/services/delivery.py:211`
+`DoctorDeliveryService` — Posts the composed messages, resolving the D6 video decision per message. · `apps/doctor/services/delivery.py:219`
 `DoctorDialogService` — Compose a doctor's topic turn for the brain. · `apps/doctor/services/dialog_service.py:48`
 `DoctorGroupFilter` — True only for updates from a configured doctor group. · `apps/doctor/features/board/filters.py:13`
 `DoctorOverdueTopicSource` — Yields the doctor personal topics idle past the 12 h TTL. · `apps/doctor/services/topic_sweep_source.py:34`

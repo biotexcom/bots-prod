@@ -17,6 +17,7 @@ import asyncpg
 import structlog
 
 from apps.lab.features.board.panels import PanelItem, panel_items
+from apps.lab.models.enums import LabProgram
 from apps.lab.models.snapshot import Slot
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.files.repo import FilesRepository
@@ -39,6 +40,20 @@ class SnapshotCollectedSetReader:
         self._repo = LabRepository(pool)
         self._files = FilesRepository(pool)
         self._pool = pool
+
+    async def donor_slice(self, send_id: int) -> CollectedSet:
+        """ф6 §4.5-4: the DONOR-panel subset of the collected set — the doctor-2
+        forward source. Filters the full set to slots whose slot_id is a donor
+        panel item (АМГ, follicle count, infection smears, …, incl. анкета)."""
+        cs = await self.collected_set(send_id)
+        donor_ids = frozenset(item.id for item in panel_items(LabProgram.DONOR))
+        return CollectedSet(
+            send_id=cs.send_id,
+            program=cs.program,
+            passport_file_id=cs.passport_file_id,
+            passport_name=cs.passport_name,
+            slots=tuple(s for s in cs.slots if s.slot_id in donor_ids),
+        )
 
     async def collected_set(self, send_id: int) -> CollectedSet:
         """Read + assemble the fully-collected lab set for `send_id`."""

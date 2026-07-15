@@ -29,6 +29,7 @@ _LABEL_UZ: dict[PlanDoctor, str] = {"doctor_1st": "1-shifokor", "doctor_2nd": "2
 def plan_hint_texts(
     steps: tuple[PlanStep, ...], *, attributed: bool
 ) -> tuple[str, str]:
+    """Render remaining steps into (full_ru, full_uz) Markdown accordion text."""
     if not steps:
         return ("", "")
     return (

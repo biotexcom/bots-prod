@@ -116,6 +116,8 @@ _CURE_FIRST_VERDICTS: frozenset[str] = frozenset({"treatment_needed", "cure_firs
 
 @dataclass(frozen=True, slots=True)
 class ConduitGates:
+    """The computed ДИФ/Вылет gate: each cause (or None=open) + the reject stop."""
+
     dif_cause: GateCause | None  # None = open
     flight_cause: GateCause | None
     full_stop: bool  # §4.1-6 reject stop (replaces _is_doctor_rejected)
@@ -195,6 +197,7 @@ def compute_conduit_gates(
     doctor_2nd: Doctor2ndState,
     program_switched_to_donor_after_reject: bool,
 ) -> ConduitGates:
+    """Compute the ДИФ/Вылет gate from folded states + the donor-switch flag."""
     d1_stage = _doctor_stage(doctor_1st.verdict, doctor_1st.awaiting_conclusion)
     d2_stage = _doctor_stage(doctor_2nd.verdict, doctor_2nd.awaiting_conclusion)
 

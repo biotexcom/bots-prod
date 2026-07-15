@@ -8,7 +8,10 @@ import asyncpg
 import pytest
 from structlog.testing import capture_logs
 
+from unittest.mock import AsyncMock
+
 from apps.potential.adapters.doctor_sink import EventCandidateDoctorSink
+from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from apps.potential.models.enums import EventType
 from apps.potential.repositories.candidate_events_repo import (
     CandidateEventsRepository,
@@ -82,7 +85,9 @@ async def test_doctor_verdict_writes_the_exact_payload_shape(
     cleanup_pg: None,
 ) -> None:
     cid = await _seed_contact(test_pool)
-    sink = EventCandidateDoctorSink(test_pool)
+    sink = EventCandidateDoctorSink(
+        test_pool, dispatch=AsyncMock(spec=DoctorDispatchService)
+    )
 
     with capture_logs() as logs:
         await _write_cure_first(sink, cid)
@@ -136,7 +141,9 @@ async def test_second_verdict_on_same_round_appends(
     # NO dedup/skip: a second verdict on the same round is a legal SUPERSEDE
     # (latest-wins §4.16-B5) — append-only, both rows stay in history.
     cid = await _seed_contact(test_pool)
-    sink = EventCandidateDoctorSink(test_pool)
+    sink = EventCandidateDoctorSink(
+        test_pool, dispatch=AsyncMock(spec=DoctorDispatchService)
+    )
 
     await _write_cure_first(sink, cid)
     await _write_cure_first(sink, cid)

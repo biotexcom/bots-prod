@@ -23,6 +23,7 @@ from libs.doctor_link import (
     DispatchResult,
     DoctorLinkDuty,
     DoctorNotConfiguredError,
+    RoundKindLiteral,
 )
 
 if TYPE_CHECKING:
@@ -75,20 +76,29 @@ class BoardDoctorDispatcher:
         send_id: int,
         girl_name: str,
         manager: str | None,
+        duty: DoctorLinkDuty | None = None,
+        supplement: str | None = None,
+        round_kind: RoundKindLiteral = "primary",
     ) -> DispatchResult:
         """Route + deliver one girl to her doctor. Raises DoctorNotConfiguredError
-        when the registry has no active primary for the routed duty."""
-        duty = _duty_for_program(program)
-        holder = self._registry.primary_for(DoctorDutyKind(duty))
+        when the registry has no active primary for the routed duty. `duty` is
+        passed explicitly by the ф6 donor-slice forward (else routed by program);
+        that forward reads the DONOR slice + carries the doctor-1 supplement."""
+        resolved_duty = duty if duty is not None else _duty_for_program(program)
+        holder = self._registry.primary_for(DoctorDutyKind(resolved_duty))
         if holder is None:
-            msg = f"no active primary for {duty}"
+            msg = f"no active primary for {resolved_duty}"
             raise DoctorNotConfiguredError(msg)
         cfg = self._registry.config_for(holder.tg_group_id)
         if cfg is None:
-            msg = f"no active group for {duty}"
+            msg = f"no active group for {resolved_duty}"
             raise DoctorNotConfiguredError(msg)
 
-        cs = await self._reader.collected_set(send_id)
+        cs = await (
+            self._reader.donor_slice(send_id)
+            if duty == "donor_verdict"
+            else self._reader.collected_set(send_id)
+        )
         slots = tuple((s.slot_id, s.label_ru) for s in cs.slots)
         case = await self._case_repo.get_or_create(
             contact_id=contact_id,
@@ -103,7 +113,7 @@ class BoardDoctorDispatcher:
                 case_id=case.id,
                 doctor_id=holder.doctor_id,
                 round_no=existing.no,
-                duty=duty,
+                duty=resolved_duty,
                 slots=slots,
             )
 
@@ -121,7 +131,9 @@ class BoardDoctorDispatcher:
             cfg=cfg,
             case_id=case.id,
             thread_id=surface.thread_id,
-            messages=compose_delivery(cs),
+            messages=compose_delivery(
+                cs, supplement=supplement, round_kind=round_kind
+            ),
         )
         await self._board.record_round(
             case.id,
@@ -142,12 +154,12 @@ class BoardDoctorDispatcher:
             case_id=case.id,
             send_id=send_id,
             round_no=round_no,
-            duty=duty,
+            duty=resolved_duty,
         )
         return DispatchResult(
             case_id=case.id,
             doctor_id=holder.doctor_id,
             round_no=round_no,
-            duty=duty,
+            duty=resolved_duty,
             slots=slots,
         )

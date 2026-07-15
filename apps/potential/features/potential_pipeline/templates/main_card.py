@@ -190,6 +190,7 @@ class MainCardTemplates:
 
     @staticmethod
     def popup_dif_cure_first() -> str:
+        """§4.16-D: ДИФ closed until the doctor clears his cure-first plan."""
         return _t(
             ru="⚠️ Врач назначил лечение — ДИФ откроется после его «подходит»",
             uz="⚠️ Shifokor davolash tayinladi — DIF uning «to'g'ri keladi»sidan "
@@ -198,6 +199,7 @@ class MainCardTemplates:
 
     @staticmethod
     def popup_flight_cure_first() -> str:
+        """§4.16-D: Вылет closed until the doctor clears his cure-first plan."""
         return _t(
             ru="⚠️ Врач назначил лечение — вылет откроется после его «подходит»",
             uz="⚠️ Shifokor davolash tayinladi — uchish uning «to'g'ri keladi»sidan "
@@ -206,6 +208,7 @@ class MainCardTemplates:
 
     @staticmethod
     def popup_flight_doctor2_pending() -> str:
+        """§4.16-D: pure-donor Вылет closed until doctor 2 approves."""
         return _t(
             ru="⚠️ Вылет откроется после заключения 2-го врача",
             uz="⚠️ Uchish 2-shifokor xulosasidan keyin ochiladi",
@@ -213,6 +216,7 @@ class MainCardTemplates:
 
     @staticmethod
     def popup_flight_both_doctors() -> str:
+        """§4.16-D: сурмама+донор Вылет closed until both doctors approve."""
         return _t(
             ru="⚠️ Вылет откроется, когда решат оба врача",
             uz="⚠️ Uchish ikkala shifokor hal qilganda ochiladi",
@@ -220,6 +224,7 @@ class MainCardTemplates:
 
     @staticmethod
     def popup_dif_verdict_pending() -> str:
+        """§4.16-D: ДИФ closed while the doctor verdict is still pending."""
         return _t(
             ru="⚠️ Ждём заключение врача — ДИФ пока закрыт",
             uz="⚠️ Shifokor xulosasini kutyapmiz — DIF hozircha yopiq",
@@ -227,6 +232,7 @@ class MainCardTemplates:
 
     @staticmethod
     def popup_flight_verdict_pending() -> str:
+        """§4.16-D: Вылет closed while the doctor verdict is still pending."""
         return _t(
             ru="⚠️ Ждём заключение врача — вылет пока закрыт",
             uz="⚠️ Shifokor xulosasini kutyapmiz — uchish hozircha yopiq",

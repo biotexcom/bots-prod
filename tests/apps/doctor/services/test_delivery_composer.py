@@ -231,8 +231,20 @@ def test_empty_set_produces_nothing() -> None:
     assert compose_delivery(_set()) == ()
 
 
-def test_supplement_is_ignored_in_phase_four() -> None:
+def test_supplement_appends_a_text_only_message() -> None:
+    # ф6 T8: the C13 hole closes — the doctor-1 supplement rides last (text-only).
     a = _analysis("cbc", "Кровь", files=[_file("a1")], parameters=(_norm("Hb"),))
     with_supp = compose_delivery(_set(a), supplement="doctor 1 verdict")
     without = compose_delivery(_set(a))
-    assert _caps(with_supp) == _caps(without)  # C13 — ф4 never appends it
+    assert len(with_supp) == len(without) + 1
+    assert with_supp[-1].caption == "doctor 1 verdict"
+    assert with_supp[-1].items == ()
+
+
+def test_secondary_round_skips_anketa() -> None:
+    a = _analysis("cbc", "Кровь", files=[_file("a1")], parameters=(_norm("Hb"),))
+    anketa = _anketa([_file("an1")])
+    primary = compose_delivery(_set(a, anketa))
+    secondary = compose_delivery(_set(a, anketa), round_kind="secondary")
+    assert any("Анкета" in m.caption for m in primary)
+    assert not any("Анкета" in m.caption for m in secondary)

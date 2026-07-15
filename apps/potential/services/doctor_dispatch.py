@@ -14,8 +14,8 @@ registry mis-seed / missing program returns False without writing — the sweep
 from __future__ import annotations
 
 import asyncio
-from datetime import timedelta
-from typing import cast
+from datetime import datetime, timedelta
+from typing import Any, cast
 from uuid import uuid4
 
 import asyncpg
@@ -55,6 +55,29 @@ WHERE ce.event_type = 'analyses_collected'
         AND s.payload->>'send_id' = ce.payload->>'send_id')
 GROUP BY ce.contact_id, ce.payload->>'send_id'
 HAVING max(ce.created_at) < $1
+"""
+
+# ф6 T8 — the §4.1-5 forward guarantee: a surrogate_donor girl whose latest d1
+# verdict is a non-reject (approved/cure_first) but who has NO sent_to_doctor
+# (duty=donor_verdict) newer than that verdict. The reject→donor-try forward is
+# fired directly by record_donor_answer (T7); this sweep is the belt for the
+# automatic non-reject forward (same C6 no-new-index rule as _PENDING_SQL).
+_FORWARD_PENDING_SQL = """
+SELECT dv.contact_id,
+       max(dv.created_at) AS verdict_at
+FROM call_bot.candidate_events dv
+WHERE dv.event_type = 'doctor_verdict'
+  AND dv.payload->>'duty' = 'surrogate_verdict'
+  AND dv.payload->>'program' = 'surrogate_donor'
+  AND dv.payload->>'kind' IN ('approved', 'cure_first')
+  AND NOT EXISTS (
+      SELECT 1 FROM call_bot.candidate_events s
+      WHERE s.contact_id = dv.contact_id
+        AND s.event_type = 'sent_to_doctor'
+        AND s.payload->>'duty' = 'donor_verdict'
+        AND s.id > dv.id)
+GROUP BY dv.contact_id
+HAVING max(dv.created_at) < $1
 """
 
 # Strong-ref set so the supervised f&f dispatch tasks aren't GC'd mid-flight
@@ -98,10 +121,38 @@ def fire_dispatch(
     task.add_done_callback(_log_dispatch_task)
 
 
+_FORWARD_TASKS: set[asyncio.Task[bool]] = set()
+
+
+def _log_forward_task(task: asyncio.Task[bool]) -> None:
+    if task.cancelled():
+        return
+    exc = task.exception()
+    if exc is not None:
+        logger.error("doctor_forward_failed", error=str(exc), exc_info=exc)
+
+
+def fire_forward(
+    service: DoctorDispatchService, *, contact_id: int, verdict_payload: dict[str, Any]
+) -> None:
+    """ф6 T8: supervised f&f donor-slice forward — mirrors `fire_dispatch`. The
+    verdict sink never waits on doctor Telegram I/O; a failure logs
+    doctor_forward_failed at ERROR (error topic)."""
+    task = asyncio.create_task(
+        service.forward_donor_slice(
+            contact_id=contact_id, verdict_payload=verdict_payload
+        )
+    )
+    _FORWARD_TASKS.add(task)
+    task.add_done_callback(_FORWARD_TASKS.discard)
+    task.add_done_callback(_log_forward_task)
+
+
 async def drain_pending_dispatch_tasks() -> None:
-    """Await the supervised f&f dispatch tasks (E2E teardown — testing.md §21)."""
-    if _DISPATCH_TASKS:
-        await asyncio.gather(*_DISPATCH_TASKS, return_exceptions=True)
+    """Await the supervised f&f dispatch + forward tasks (E2E teardown §21)."""
+    pending = _DISPATCH_TASKS | _FORWARD_TASKS
+    if pending:
+        await asyncio.gather(*pending, return_exceptions=True)
 
 
 class DoctorDispatchService:
@@ -145,13 +196,10 @@ class DoctorDispatchService:
             logger.info(
                 "doctor_dispatch_started", contact_id=contact_id, send_id=send_id
             )
-            if await self._already_sent(contact_id, send_id):
-                logger.info(
-                    "doctor_dispatch_skipped_duplicate",
-                    contact_id=contact_id,
-                    send_id=send_id,
-                )
-                return True
+            # ф6 T8: the duplicate check is now duty-scoped, so it must know the
+            # PRIMARY duty (from the girl's effective program) before it fires —
+            # a donor-slice forward mark (duty=donor_verdict) must NOT suppress
+            # this primary dispatch, and vice versa (GRILL-2).
             row = await self._pool.fetchrow(
                 "SELECT name, program_type FROM call_bot.contacts WHERE id=$1",
                 contact_id,
@@ -174,6 +222,16 @@ class DoctorDispatchService:
                     reason="no_program",
                 )
                 return False
+            expected_duty = (
+                "donor_verdict" if program == "donor" else "surrogate_verdict"
+            )
+            if await self._already_sent(contact_id, send_id, expected_duty):
+                logger.info(
+                    "doctor_dispatch_skipped_duplicate",
+                    contact_id=contact_id,
+                    send_id=send_id,
+                )
+                return True
             manager = await self._manager_pseudonym(contact_id)
             try:
                 result = await self._dispatcher.dispatch_case(
@@ -246,16 +304,193 @@ class DoctorDispatchService:
                     contact_id=contact_id,
                     send_id=send_id,
                 )
-        logger.info("doctor_sweep_completed", dispatched=dispatched, pending=len(rows))
+        forwarded = await self._sweep_forwards(now)
+        logger.info(
+            "doctor_sweep_completed",
+            dispatched=dispatched,
+            forwarded=forwarded,
+            pending=len(rows),
+        )
         return dispatched
 
-    async def _already_sent(self, contact_id: int, send_id: int) -> bool:
+    async def _sweep_forwards(self, now: datetime) -> int:
+        """The §4.1-5 belt for the automatic non-reject donor forward: any
+        surrogate_donor girl with an approved/cure_first d1 verdict and no newer
+        donor_verdict dispatch. A row stuck past _STALE_AFTER escalates
+        doctor_forward_stuck at ERROR (error topic)."""
+        rows = await self._pool.fetch(_FORWARD_PENDING_SQL, now - _IN_FLIGHT_WINDOW)
+        forwarded = 0
+        for row in rows:
+            contact_id = row["contact_id"]
+            verdict_at = row["verdict_at"]
+            try:
+                payload = await self._latest_d1_verdict_payload(contact_id)
+                if payload is None:
+                    continue
+                if await self.forward_donor_slice(
+                    contact_id=contact_id, verdict_payload=payload
+                ):
+                    forwarded += 1
+                elif now - verdict_at > _STALE_AFTER:
+                    logger.error(
+                        "doctor_forward_stuck",
+                        contact_id=contact_id,
+                        pending_for_s=int((now - verdict_at).total_seconds()),
+                    )
+            except Exception:
+                logger.exception(
+                    "doctor_forward_sweep_item_failed", contact_id=contact_id
+                )
+        return forwarded
+
+    async def forward_donor_slice(
+        self, *, contact_id: int, verdict_payload: dict[str, Any]
+    ) -> bool:
+        """ф6 §4.7: forward the DONOR slice + the doctor-1 supplement to doctor 2.
+        Serialized on the same (contact_id, send_id) lock as the primary dispatch;
+        the donor-verdict mark is duty-scoped so it never collides with the
+        primary's surrogate-verdict mark (GRILL-2)."""
+        send_id = await self._pool.fetchval(
+            "SELECT (payload->>'send_id')::bigint FROM call_bot.candidate_events "
+            "WHERE contact_id=$1 AND event_type='sent_to_doctor' "
+            "AND payload->>'duty'='surrogate_verdict' ORDER BY id DESC LIMIT 1",
+            contact_id,
+        )
+        if send_id is None:
+            logger.error(
+                "doctor_forward_failed", contact_id=contact_id, reason="no_primary_send"
+            )
+            return False
+        key = (contact_id, send_id)
+        lock, refs = _DISPATCH_LOCKS.get(key, (asyncio.Lock(), 0))
+        _DISPATCH_LOCKS[key] = (lock, refs + 1)
+        try:
+            async with lock:
+                return await self._forward_locked(
+                    contact_id=contact_id,
+                    send_id=send_id,
+                    verdict_payload=verdict_payload,
+                )
+        finally:
+            lock, refs = _DISPATCH_LOCKS[key]
+            if refs <= 1:
+                _DISPATCH_LOCKS.pop(key, None)
+            else:
+                _DISPATCH_LOCKS[key] = (lock, refs - 1)
+
+    async def _forward_locked(
+        self, *, contact_id: int, send_id: int, verdict_payload: dict[str, Any]
+    ) -> bool:
+        with bound_contextvars(flow_run_id=str(uuid4())):
+            logger.info(
+                "doctor_forward_started", contact_id=contact_id, send_id=send_id
+            )
+            if await self._already_sent(contact_id, send_id, "donor_verdict"):
+                logger.info(
+                    "doctor_forward_skipped_duplicate",
+                    contact_id=contact_id,
+                    send_id=send_id,
+                )
+                return True
+            row = await self._pool.fetchrow(
+                "SELECT name FROM call_bot.contacts WHERE id=$1", contact_id
+            )
+            if row is None:
+                logger.error(
+                    "doctor_forward_failed",
+                    contact_id=contact_id,
+                    send_id=send_id,
+                    reason="no_contact",
+                )
+                return False
+            supplement = await self._build_supplement(verdict_payload)
+            manager = await self._manager_pseudonym(contact_id)
+            try:
+                result = await self._dispatcher.dispatch_case(
+                    contact_id=contact_id,
+                    program=cast(LabLinkProgram, "surrogate_donor"),
+                    send_id=send_id,
+                    girl_name=row["name"] or "",
+                    manager=manager,
+                    duty="donor_verdict",
+                    supplement=supplement,
+                    round_kind="primary",
+                )
+            except DoctorNotConfiguredError:
+                logger.error(
+                    "doctor_forward_failed",
+                    contact_id=contact_id,
+                    send_id=send_id,
+                    reason="not_configured",
+                )
+                return False
+            await self._pool.execute(
+                "INSERT INTO call_bot.candidate_events "
+                "(contact_id, event_type, payload, created_by) VALUES ($1, $2, $3, 0)",
+                contact_id,
+                EventType.SENT_TO_DOCTOR.value,
+                {
+                    "send_id": send_id,
+                    "case_id": result.case_id,
+                    "doctor_id": result.doctor_id,
+                    "round_no": result.round_no,
+                    "round_kind": "primary",
+                    "duty": "donor_verdict",
+                    "slots": [
+                        {"slot_id": sid, "label_ru": lbl} for sid, lbl in result.slots
+                    ],
+                },
+            )
+            logger.info(
+                "doctor_forward_completed",
+                contact_id=contact_id,
+                send_id=send_id,
+                case_id=result.case_id,
+            )
+            return True
+
+    async def _build_supplement(self, verdict_payload: dict[str, Any]) -> str:
+        """The doctor-2 «Заключение 1-го врача» text (§4.6-9) — the doctor's own
+        words: motivation + the plan step texts (empty for a reject)."""
+        doctor_id = verdict_payload.get("doctor_id")
+        name = ""
+        if doctor_id is not None:
+            name = (
+                await self._pool.fetchval(
+                    "SELECT full_name FROM call_bot.doctor_partners WHERE id=$1",
+                    doctor_id,
+                )
+                or ""
+            )
+        lines = [
+            f"<b>🥼 Заключение 1-го врача ({name}):</b>",
+            str(verdict_payload.get("motivation", "")),
+        ]
+        for step in verdict_payload.get("plan") or []:
+            if isinstance(step, dict) and str(step.get("text_ru", "")):
+                lines.append(str(step["text_ru"]))
+        return "\n".join(lines)
+
+    async def _latest_d1_verdict_payload(
+        self, contact_id: int
+    ) -> dict[str, Any] | None:
+        return await self._pool.fetchval(
+            "SELECT payload FROM call_bot.candidate_events "
+            "WHERE contact_id=$1 AND event_type='doctor_verdict' "
+            "AND payload->>'duty'='surrogate_verdict' ORDER BY id DESC LIMIT 1",
+            contact_id,
+        )
+
+    async def _already_sent(
+        self, contact_id: int, send_id: int, duty: str
+    ) -> bool:
         row = await self._pool.fetchval(
             "SELECT id FROM call_bot.candidate_events "
             "WHERE contact_id=$1 AND event_type='sent_to_doctor' "
-            "AND payload->>'send_id' = $2 LIMIT 1",
+            "AND payload->>'send_id' = $2 AND payload->>'duty' = $3 LIMIT 1",
             contact_id,
             str(send_id),
+            duty,
         )
         return row is not None
 

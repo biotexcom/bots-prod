@@ -19,6 +19,8 @@ type DoctorLinkDuty = Literal["surrogate_verdict", "donor_verdict"]
 
 type ClinicianKind = Literal["doctor", "nurse", "chief_doctor"]
 
+type RoundKindLiteral = Literal["primary", "secondary"]
+
 
 class DoctorVerdictKind(StrEnum):
     """The 3-valued verdict vocabulary recorded on the doctor_verdict event."""
@@ -57,6 +59,9 @@ class DoctorDispatcher(Protocol):
         send_id: int,
         girl_name: str,
         manager: str | None,
+        duty: DoctorLinkDuty | None = None,  # None = route by program (today)
+        supplement: str | None = None,  # ф6: the doctor-2 «Заключение 1-го врача»
+        round_kind: RoundKindLiteral = "primary",  # ф6 T9: secondary rounds
     ) -> DispatchResult: ...
 
 

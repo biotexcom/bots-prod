@@ -41,6 +41,8 @@ _DOCTOR_RANK: dict[PlanDoctor, int] = {"doctor_1st": 0, "doctor_2nd": 1}
 
 @dataclass(frozen=True, slots=True)
 class PlanStep:
+    """One executable plan step, doctor-attributed, with live started/done marks."""
+
     order: int
     step: PlanStepKind
     text_ru: str
@@ -53,6 +55,8 @@ class PlanStep:
 
 @dataclass(frozen=True, slots=True)
 class VerdictPlanState:
+    """Both doctors' latest plans folded into one attributed, mark-aware picture."""
+
     steps: tuple[PlanStep, ...] = ()
 
     def remaining(
@@ -143,6 +147,7 @@ def _read_mark(payload: dict[str, Any]) -> tuple[int, int] | None:
 
 
 def compute_verdict_plan(events: Iterable[CandidateEvent]) -> VerdictPlanState:
+    """Fold the girl's events into the live remaining-plan picture (§4.1)."""
     events = list(events)
     steps = _latest_plans(events)
     if not steps:

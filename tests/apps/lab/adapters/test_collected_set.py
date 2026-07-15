@@ -175,3 +175,42 @@ async def test_collected_set_ultrasound_degrades_when_journal_empty(
     cs = await SnapshotCollectedSetReader(db_pool).collected_set(send_id)
     by_slot = {s.slot_id: s for s in cs.slots}
     assert [f.file_id for f in by_slot["us_pelvis"].files] == ["lonely_blank"]
+
+
+async def test_donor_slice_keeps_only_donor_panel_slots(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ф6 T8 §4.5-4: donor_slice filters the collected set to donor-panel slots
+    (incl. анкета), dropping surrogate-only ones (thyroid УЗИ, fluorography)."""
+    from unittest.mock import AsyncMock
+
+    from libs.lab_link import CollectedSet, CollectedSlot
+
+    def _slot(sid: str, *, is_document: bool = False) -> CollectedSlot:
+        return CollectedSlot(
+            slot_id=sid, label_ru=sid, kind="analysis", is_document=is_document,
+            form_date=None, conclusion=None, recommendation=None, has_finding=False,
+            parameters=(), files=(),
+        )
+
+    full = CollectedSet(
+        send_id=1, program="surrogate_donor", passport_file_id="p", passport_name=None,
+        slots=(
+            _slot("amh"),
+            _slot("us_thyroid"),
+            _slot("anketa", is_document=True),
+            _slot("fluorography"),
+        ),
+    )
+
+    async def _fake_collected(self: object, send_id: int) -> CollectedSet:
+        return full
+
+    monkeypatch.setattr(SnapshotCollectedSetReader, "collected_set", _fake_collected)
+    reader = SnapshotCollectedSetReader(AsyncMock())
+    sliced = await reader.donor_slice(1)
+    ids = {s.slot_id for s in sliced.slots}
+    assert "amh" in ids
+    assert "anketa" in ids
+    assert "us_thyroid" not in ids
+    assert "fluorography" not in ids

@@ -15,7 +15,11 @@ import asyncpg
 import structlog
 
 from apps.potential.models.enums import EventType
-from libs.doctor_link import DoctorVerdictRecord
+from apps.potential.services.doctor_dispatch import (
+    DoctorDispatchService,
+    fire_forward,
+)
+from libs.doctor_link import DoctorVerdictKind, DoctorVerdictRecord
 
 logger = structlog.get_logger(__name__)
 
@@ -23,10 +27,11 @@ logger = structlog.get_logger(__name__)
 class EventCandidateDoctorSink:
     """Insert `doctor_verdict` rows into the girl's event history."""
 
-    __slots__ = ("_pool",)
+    __slots__ = ("_dispatch", "_pool")
 
-    def __init__(self, pool: asyncpg.Pool) -> None:
+    def __init__(self, pool: asyncpg.Pool, dispatch: DoctorDispatchService) -> None:
         self._pool = pool
+        self._dispatch = dispatch
 
     async def doctor_verdict(self, record: DoctorVerdictRecord) -> None:
         """Append the girl's `doctor_verdict` event (append-only; a later verdict
@@ -77,3 +82,14 @@ class EventCandidateDoctorSink:
             round_no=record.round_no,
             kind=record.kind.value,
         )
+        # ф6 §4.7: a committed non-reject d1 verdict on a сурмама+донор girl
+        # forwards the donor slice to doctor 2 — deterministic code, supervised
+        # f&f (the reject→donor-try forward is fired by record_donor_answer, T7).
+        if (
+            record.duty == "surrogate_verdict"
+            and record.program == "surrogate_donor"
+            and record.kind is not DoctorVerdictKind.REJECTED
+        ):
+            fire_forward(
+                self._dispatch, contact_id=record.contact_id, verdict_payload=payload
+            )
