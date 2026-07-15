@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: a8b3f56f · symbols 168 · documented 81 · undocumented 87 -->
+<!-- generated: db75aadd · symbols 170 · documented 82 · undocumented 88 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:175`
@@ -11,8 +11,9 @@
 `board_topic_title() -> str` · `apps/lab/features/board/templates.py:81`
 
 ## build
+`build_expected_line(empty_slot_labels, last_file_age_s) -> str` · `apps/lab/services/expected_line.py:19`
 `build_initial_snapshot(program, passport_name) -> LabSnapshot` — One empty `Slot` per panel item — the first-intake STATE. · `apps/lab/models/snapshot.py:98`
-`build_lab_batch_runner(container) -> TopicBatchRunner` — Register-per-surface runner: the conductor calls this with one topic's · `apps/lab/features/dialog/runner.py:152`
+`build_lab_batch_runner(container) -> TopicBatchRunner` — Register-per-surface runner: the conductor calls this with one topic's · `apps/lab/features/dialog/runner.py:164`
 
 ## cancel
 `cancel_send(send_id, reason) -> None` · `apps/lab/adapters/lab_link.py:52`
@@ -152,6 +153,7 @@
 `donor_slice(send_id) -> CollectedSet` — ф6 §4.5-4: the DONOR-panel subset of the collected set — the doctor-2 · `apps/lab/adapters/collected_set.py:44`
 `download_retrying() -> str` · `apps/lab/features/board/templates.py:125`
 `enqueue(send_id, file_id, file_kind, thread_id, reply_message_id, category, next_attempt_at, status) -> int` — Insert the file's queue-journal row (fix-2 §4.11б: created FIRST OF ALL, · `apps/lab/repositories/lab_repo.py:351`
+`expected_line_for_snapshot(snap, now) -> str` — Extract the composer's inputs from a send snapshot: the RU labels of the · `apps/lab/services/expected_line.py:38`
 `file_reply(verdict, seen_description, duplicate_of_name) -> str` — Per-file reply = the code-set status line + the operator's UZ 'what I · `apps/lab/features/board/intake_render.py:30`
 `final_check(send_id, group_id, operator_id) -> str | None` — The «collected» approval: a second operator turn that may call · `apps/lab/services/lab_intake_service.py:715`
 `finding_entries(snap) -> list[dict[str, object]]` — Derived view (ф3 §4.4): one finding dict per filled slot flagged · `apps/lab/models/snapshot.py:121`

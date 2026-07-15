@@ -146,6 +146,9 @@ class CaseBrainFacts:
     history: str  # the HISTORY block text (DOCTOR scope)
     donor_age_gate_open: bool
     age_line_ru: str  # ready STATE line, e.g. "донор по возрасту: открыт (24)"
+    # ф6 T14: the girl's not-yet-done doctor-plan steps (🧪/🤒 + text_ru), for
+    # the ОЖИДАЕТСЯ line. Additive + defaulted (older callers stay valid).
+    plan_remaining_ru: tuple[str, ...] = ()
 
 
 class CaseHistoryReader(Protocol):

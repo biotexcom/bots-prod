@@ -286,6 +286,26 @@ async def test_first_batch_composes_role_place_and_raw_input(
     assert deps.output_language == "uz"
 
 
+async def test_first_batch_captures_the_expected_line(
+    mocks: _Mocks, make_lab_send: Callable[..., LabSend]
+) -> None:
+    # ф6 T14: a fresh send (all panel slots empty) → the ОЖИДАЕТСЯ line rides
+    # the first-turn prompt AND lands in brain_dialogs.context.expected.
+    from apps.lab.models.snapshot import build_initial_snapshot
+
+    snap = build_initial_snapshot("surrogate", "Каримова").model_dump(mode="json")
+    mocks.repo.by_thread.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=THREAD,
+        contact_id=101, snapshot=snap,
+    )
+    rtt = await _run_batch(mocks, MemoryStorage(), (_line(600, "Ertaga keladi"),))
+    assert rtt.await_args is not None
+    prompt = rtt.await_args.kwargs["prompt"]
+    assert "ОЖИДАЕТСЯ: пусто ещё" in prompt  # rides the first-turn prompt
+    deps = rtt.await_args.args[0]
+    assert deps.capture_meta.context["expected"].startswith("ОЖИДАЕТСЯ: пусто ещё")
+
+
 async def test_general_batch_keys_negative_lab_id(mocks: _Mocks) -> None:
     storage = MemoryStorage()
     container = _runner_container(mocks, storage)

@@ -13,6 +13,7 @@ import structlog
 
 from apps.doctor.models.case import DoctorCase
 from apps.doctor.models.snapshot import DoctorCaseSnapshot, latest_round
+from apps.doctor.services.expected_line import build_expected_line
 from libs.core.timezone import business_today
 from libs.doctor_link import CaseBrainFacts, DoctorLinkDuty
 from libs.lab_link import CollectedSet, CollectedSlot
@@ -114,6 +115,11 @@ def build_verdict_state(
         )
 
     parts.append(facts.age_line_ru)
+    expected = build_expected_line(
+        snapshot=snapshot, plan_remaining_ru=facts.plan_remaining_ru
+    )
+    if expected:
+        parts.append(expected)
     parts.append(f"сегодня {business_today().isoformat()}")
     manager = header.manager if header is not None and header.manager else _NO_FILE
     parts.append(f"менеджер: {manager}")

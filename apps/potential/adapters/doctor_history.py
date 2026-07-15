@@ -49,11 +49,21 @@ class AdvisorCaseHistoryReader:
         age_line = (
             f"донор по возрасту: {'открыт' if gate_open else 'закрыт'} {age_text}"
         )
+        # ф6 T14: the girl's not-yet-done doctor-plan steps for the ОЖИДАЕТСЯ
+        # line (🤒 treatment / 🧪 analyses). The fold already lives on the card.
+        plan_remaining_ru = tuple(
+            f"{'🤒' if step.step == 'treatment' else '🧪'} {step.text_ru}"
+            for step in card.verdict_plan.remaining()
+        )
         logger.debug(
             "doctor_brain_facts_built",
             contact_id=contact_id,
             donor_age_gate_open=gate_open,
+            plan_remaining=len(plan_remaining_ru),
         )
         return CaseBrainFacts(
-            history=history, donor_age_gate_open=gate_open, age_line_ru=age_line
+            history=history,
+            donor_age_gate_open=gate_open,
+            age_line_ru=age_line,
+            plan_remaining_ru=plan_remaining_ru,
         )

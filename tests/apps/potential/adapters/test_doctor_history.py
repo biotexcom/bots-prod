@@ -9,6 +9,10 @@ from unittest.mock import AsyncMock
 
 from apps.potential.adapters.doctor_history import AdvisorCaseHistoryReader
 from apps.potential.services.program_age_block import AgeSource, ProgramAgeBlock
+from apps.potential.services.track_state.verdict_plan import (
+    PlanStep,
+    VerdictPlanState,
+)
 
 _CTX = "HISTORY:\n2026-07-10 — analyses collected\nCURRENT STATE:\nanalyses: done"
 
@@ -29,12 +33,17 @@ def _block(
     )
 
 
-def _reader(block: ProgramAgeBlock | None) -> AdvisorCaseHistoryReader:
+def _reader(
+    block: ProgramAgeBlock | None,
+    *,
+    plan: VerdictPlanState | None = None,
+) -> AdvisorCaseHistoryReader:
     builder = AsyncMock()
     builder.build_advisor_context.return_value = _CTX
     fetcher = AsyncMock()
     card = AsyncMock()
     card.age_block = block
+    card.verdict_plan = plan or VerdictPlanState()
     fetcher.fetch_card.return_value = card
     return AdvisorCaseHistoryReader(builder, fetcher)
 
@@ -48,6 +57,25 @@ async def test_open_donor_gate_line() -> None:
     facts = await _reader(_block(age=24)).case_brain_facts(7)
     assert facts.donor_age_gate_open is True
     assert facts.age_line_ru == "донор по возрасту: открыт (24)"
+    assert facts.plan_remaining_ru == ()  # no plan → empty
+
+
+async def test_remaining_plan_steps_cross_the_boundary() -> None:
+    # ф6 T14: the card's not-yet-done doctor-plan steps arrive tagged 🧪/🤒.
+    plan = VerdictPlanState(
+        steps=(
+            PlanStep(
+                order=1, step="analyses", text_ru="сдать кровь", text_uz="",
+                closing=False, doctor="doctor_1st", started=False, done=False,
+            ),
+            PlanStep(
+                order=2, step="treatment", text_ru="пропить железо", text_uz="",
+                closing=False, doctor="doctor_1st", started=False, done=False,
+            ),
+        )
+    )
+    facts = await _reader(_block(), plan=plan).case_brain_facts(7)
+    assert facts.plan_remaining_ru == ("🧪 сдать кровь", "🤒 пропить железо")
 
 
 async def test_donor_blocked_by_age_closes_the_gate() -> None:

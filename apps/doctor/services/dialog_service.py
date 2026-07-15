@@ -20,6 +20,7 @@ from apps.doctor.models.enums import DoctorDutyKind
 from apps.doctor.models.snapshot import latest_round
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
+from apps.doctor.services.expected_line import build_expected_line
 from apps.doctor.services.speakers import Speaker, resolve_speaker, speaker_prefix
 from apps.doctor.services.verdict_context import build_verdict_state
 from apps.doctor.services.verdict_rights import VerdictActor, resolve_verdict_actor
@@ -182,6 +183,16 @@ class DoctorDialogService:
             f"{facts.history}\n"
             f"STATE:\n{state_block}\n"
             f"INPUT:\n{input_block}"
+        )
+
+    async def expected_line_for(self, topic: TopicCase) -> str:
+        """ф6 T14: the ОЖИДАЕТСЯ line for the capture context — same snapshot +
+        facts the STATE is built from. Composed once at dialog open so the runner
+        can stash it into `brain_dialogs.context.expected`."""
+        snapshot = await self._case_repo.read_snapshot(topic.case.id)
+        facts = await self._history.case_brain_facts(topic.case.contact_id)
+        return build_expected_line(
+            snapshot=snapshot, plan_remaining_ru=facts.plan_remaining_ru
         )
 
     async def touch(self, case_id: int) -> None:

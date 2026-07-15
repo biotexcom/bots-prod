@@ -17,11 +17,15 @@ from aiogram import Bot
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import BaseStorage, StorageKey
 from dishka import AsyncContainer
+from pydantic import ValidationError
 
 from apps.lab.config import LabConfig
 from apps.lab.features.board.render import force_uz
+from apps.lab.models.snapshot import LabSnapshot
 from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.lab.repositories.lab_repo import LabRepository
+from apps.lab.services.expected_line import expected_line_for_snapshot
+from libs.core.timezone import now_tashkent
 from libs.flows.brain_dialog import (
     BrainDialogSG,
     BrainTurnDeps,
@@ -52,8 +56,11 @@ def _cfg_for_chat(registry: dict[int, LabConfig], chat_id: int) -> LabConfig | N
     return next((c for c in registry.values() if c.group_id == chat_id), None)
 
 
-def _first_turn_prompt(*, place: str, input_block: str) -> str:
-    return f"ROLE: lab-dialog\nPLACE: {place}\nINPUT:\n{input_block}"
+def _first_turn_prompt(*, place: str, input_block: str, expected: str = "") -> str:
+    head = f"ROLE: lab-dialog\nPLACE: {place}"
+    if expected:  # ф6 T14: the ОЖИДАЕТСЯ line rides the first-turn prompt
+        head = f"{head}\n{expected}"
+    return f"{head}\nINPUT:\n{input_block}"
 
 
 def _compose_prompt(
@@ -62,6 +69,7 @@ def _compose_prompt(
     *,
     first_turn: bool,
     rebuild: bool,
+    expected: str = "",
 ) -> str:
     """The batched lab prompt: the RAW lines (no attribution), each with its
     inline reply-quote; the first turn wraps them into ROLE/PLACE/INPUT."""
@@ -73,7 +81,7 @@ def _compose_prompt(
         block_lines.append(text)
     block = "\n".join(block_lines)
     prompt = (
-        _first_turn_prompt(place=place, input_block=block)
+        _first_turn_prompt(place=place, input_block=block, expected=expected)
         if first_turn
         else f"INPUT:\n{block}"
     )
@@ -117,7 +125,11 @@ def _deps(
     state: FSMContext,
     thread_id: int | None,
     data: dict[str, Any],
+    expected: str = "",
 ) -> BrainTurnDeps:
+    context: dict[str, Any] = {"send_id": data.get("send_id"), "lab_id": cfg.lab_id}
+    if expected:  # ф6 T14: ОЖИДАЕТСЯ into brain_dialogs.context
+        context["expected"] = expected
     return BrainTurnDeps(
         bot=bot,
         manager=manager,
@@ -132,7 +144,7 @@ def _deps(
             initiator_id=int(data["initiator_id"]),
             dialog_key=dialog_key,
             contact_id=int(data["contact_id"]) if data.get("contact_id") else None,
-            context={"send_id": data.get("send_id"), "lab_id": cfg.lab_id},
+            context=context,
         ),
     )
 
@@ -209,8 +221,32 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 state, cfg=cfg, send=send, initiator_id=lines[0].from_id
             )
             first_turn = not data.get("first_turn_done")
+            # ф6 T14: the ОЖИДАЕТСЯ line — composed once from the send snapshot
+            # (topic dialogs only), then carried on the FSM for later turns. It
+            # is an enhancement: a malformed snapshot degrades to no line, never
+            # a dead dialog turn.
+            if first_turn and send is not None:
+                try:
+                    expected = expected_line_for_snapshot(
+                        LabSnapshot.model_validate(send.snapshot), now=now_tashkent()
+                    )
+                except ValidationError:
+                    logger.warning(
+                        "lab_expected_line_skipped",
+                        thread_id=thread_id,
+                        send_id=send.id,
+                    )
+                    expected = ""
+            elif first_turn:
+                expected = ""
+            else:
+                expected = str(data.get("expected_line", ""))
             prompt = _compose_prompt(
-                place, lines, first_turn=first_turn, rebuild=info.rebuild_streak > 0
+                place,
+                lines,
+                first_turn=first_turn,
+                rebuild=info.rebuild_streak > 0,
+                expected=expected,
             )
             reply_target = next(
                 (
@@ -226,6 +262,7 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                     *(ln.message_id for ln in lines),
                 ],
                 "first_turn_done": True,
+                "expected_line": expected,
             }
             if reply_target is not None:
                 updates["reply_target"] = reply_target
@@ -245,6 +282,7 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 state=state,
                 thread_id=thread_id,
                 data=data,
+                expected=expected,
             )
             pending = (
                 None

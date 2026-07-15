@@ -54,9 +54,13 @@ def _deps(
     thread_id: int,
     flow_run_id: str,
     initiator_id: int,
+    expected: str = "",
 ) -> BrainTurnDeps:
     """The engine seams for one doctor turn (RU output, dialog keyed by case)."""
     case = topic.case
+    context: dict[str, Any] = {"case_id": case.id}
+    if expected:
+        context["expected"] = expected  # ф6 T14: ОЖИДАЕТСЯ into brain_dialogs
     return BrainTurnDeps(
         bot=bot,
         manager=manager,
@@ -71,7 +75,7 @@ def _deps(
             initiator_id=initiator_id,
             dialog_key=case.id,
             contact_id=case.contact_id,
-            context={"case_id": case.id},
+            context=context,
         ),
     )
 
@@ -192,11 +196,19 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 entries.append((speaker, line))
             if not entries:
                 return TurnOutcome.DROPPED
+            is_first = not data.get("first_turn_done")
             prompt = await dialog.compose_batch(
                 topic,
                 entries,
-                first_turn=not data.get("first_turn_done"),
+                first_turn=is_first,
                 rebuild=info.rebuild_streak > 0,
+            )
+            # ф6 T14: compose ОЖИДАЕТСЯ once (first turn), then ride the FSM copy
+            # so every captured turn of the dialog carries the same line.
+            expected = (
+                await dialog.expected_line_for(topic)
+                if is_first
+                else str(data.get("expected_line", ""))
             )
             speaker_map = dict(data.get("speaker_map", {}))
             speaker_map.update(
@@ -206,6 +218,7 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
             await state.update_data(
                 first_turn_done=True,
                 speaker_map=speaker_map,
+                expected_line=expected,
                 dialog_msg_ids=[
                     *data.get("dialog_msg_ids", []),
                     *(ln.message_id for _, ln in entries),
@@ -228,6 +241,7 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 thread_id=key.thread_id or 0,
                 flow_run_id=flow_run_id,
                 initiator_id=int(data["initiator_id"]),
+                expected=expected,
             )
             pending = (
                 None
