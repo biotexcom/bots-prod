@@ -3,145 +3,106 @@
 **Backlog row:** `docs/development/backlog.md` → «### conveyor-2» → "ф5а conveyor-2-group-engine".
 **Design:** `docs/development/plans/2026-07-14-conveyor-2-group-engine-design.md` (the phase spec;
 parent `2026-07-09-conveyor-2-doctor-design.md` §4.18 + map §4.23-A ф5а).
-**Plan:** `docs/development/plans/2026-07-14-conveyor-2-group-engine-plan.md` (READ FIRST — the
-complete 16-task TDD contract; its Clarify log 1–30 resolves every ambiguity, its Global
-constraints carry the literals).
+**Plan:** `docs/development/plans/2026-07-14-conveyor-2-group-engine-plan.md` (16 tasks + 5 Execute
+amendments appended as `> **Execute amendment**` blocks — read them; they are the reality deltas).
 
 ## Checklist
 - [x] Design · commit `316f4dac`
 - [x] Plan · commit `fa9e4fa0`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commit `d4f52694` (T16, the last of 18 work commits — full list in the ledger of
+  this session, `git show d4f52694^..d4f52694 -- docs/development/ledger.md` or the ledger at HEAD)
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
-Any partner topic must survive many writers. Retrofit onto the doctor AND lab dialogs: debounce
-batching (§4.18-A2), per-topic FIFO + dialog-state re-key (§4.18-A3), rebuild-before-send +
-stale-confirm retirement (§4.18-A4), message-id-verified decision recording (§4.18-B1/B2), the
-double-dispatch concurrency lock, plus the owner riders (main.py lifespan refactor · dead ф4
-citation inlining) and the ф5 carried findings (marker-split leak · thread indexes · two-group
-routing · E2E timeout markers). 13 numbered changes — design §3 → 16 plan tasks.
+Any partner topic must survive many writers. Shipped onto the doctor AND lab dialogs: debounce
+batching + per-topic FIFO on a Redis queue (`libs/flows/topic_turns.py` + APP provider), global
+`CHAT_TOPIC` re-key, rebuild-before-send, message-id-verified verdict recording (D5 double lock:
+rights-gated ✅ press + code-verified cited author), the per-(contact,send) dispatch lock, session
+keying by dialog (doctor gains Redis memory, sweep clears it), the migration wave
+(`doctor_cases.group_db_id` + thread indexes), the main.py lifespan refactor + startup queue flush,
+dead-citation inlining, E2E timeout markers + drift-lock, conductor-driven E2Es, and knowledge sync.
 
-## LOCKED decisions (never re-litigate; D-numbers = design §2, owner may veto by number)
-- **ф5's G1 was ACCEPTED, not fixed** — re-keying is ф5а's scope, not a bug report.
-- **ф5 shipped only §4.18-A1+A5.** §4.18-B3/B4 + §4.18-C stay in ф9. Do not pull them forward.
-- **No interim stubs anywhere in conveyor-2** for gaps a later mapped phase closes (owner
-  2026-07-14; the doctor-photo silence closes at ф7 by design).
-- **D1** — global `FSMStrategy.CHAT_TOPIC` (DM keys byte-identical, verified at aiogram 3.29.1
-  source; groups become topic-shared — the point).
-- **D2** — Redis LIST queue (parent Grill 4 hard constraint) + process-local conductor
-  (timers/locks die with the process ON PURPOSE). **Peek-then-commit**: lines trimmed only after
-  the turn posted; crash → re-run, never a lost line.
-- **D3 (OWNER-APPROVED 2026-07-14)** — dispatch lock = per-`(contact_id, send_id)` `asyncio.Lock`
-  (single process is architecture-LOCKED). The owner approved the deviation from the seeded
-  pg-advisory/claim-row pair the same day («тот что ты выбрал») — the veto point is CLOSED; plan
-  Task 11 ships as written. The at-least-once residue (crash between Telegram sends and the
-  SENT_TO_DOCTOR insert → sweep re-sends) REMAINS by design.
-- **D4** — one migration wave: `doctor_cases.group_db_id` (+backfill) + `topic_thread_id` indexes
-  on `doctor_cases` AND `lab_sends` (fresh-DB count pin moves 39 → 41).
-- **D5 (OWNER-DECIDED 2026-07-14)** — the ✅ press itself is rights-gated in code («кнопку может
-  нажать только врач»): `on_doctor_confirm` runs `resolve_verdict_actor` on the PRESSER, no right
-  → no-access toast, stop. PLUS `record_response` requires `authorized_by_message_id` and verifies
-  the CITED author's right (code map `ToolContext.speakers`, never the model's word). Double lock —
-  finger AND words; the presser is recorded as `created_by`. Plan: press gate = Task 9, citation =
-  Task 8.
-- **D6** — doctor gets `RedisSessionStore(surface="doctor")`; `run_once` gains `tid`
-  (session key = `dialog_key` for every group dialog; DM callers untouched via the default).
-- **Plan-level (clarify log, binding for Execute):** `TopicBatchRunner` returns `TurnOutcome`
-  (`POSTED|SILENT|REBUILD|DROPPED` — resolves the design §4.2 signature/prose contradiction);
-  error-banner turns COMMIT the batch; group turns never enter `normalizing`; keyboard retirement
-  moves to ENQUEUE time; FSM data gains `initiator_id` (capture identity + every
-  `leave_claude_surface(operator_id=…)` on group paths); the doctor 12 h sweep clears doctor
-  memory (grill №6), the LAB 24 h sweep deliberately does NOT; the confirm handler stays ≤5 DI
-  deps via `DoctorDialogService.verdict_actor_for`.
+## LOCKED decisions (never re-litigate)
+- All of D1–D6 as designed (design §2); D3+D5 owner-closed 2026-07-14.
+- **OWNER-DIRECTED at Execute (2026-07-15):** brain INSTRUCTION text is English-only (Russian
+  survives ONLY in human-read strings: fixed spoken phrases, document labels, `<example>` dialogs);
+  code↔brain vocabularies are imported enums — `SpeakerRole` (`apps/doctor/models/enums.py`,
+  English values `doctor`/`chief_doctor`/`nurse`/`manager`/`owner`); the OWNER has his OWN speaker
+  role (was falling through to `manager`). Commit `ac531983`; vocabulary pinned brain↔enum in
+  `test_brain_contract.py`.
+- **Rebuild probe semantics (E2E-proven):** `_newer_lines_pending` = `queue.size > len(batch)` —
+  a `> 0` probe rebuilds every batched turn under peek-then-commit (plan amendment `3b6ab283`).
+- The plan's clarify log 1–30 stands as executed; the 5 Execute amendments in the plan are part of
+  the record.
 
 ## SCOPE of next step
-**Execute** (`dev-execute`) → implement the plan task-by-task (16 tasks, TDD, one commit per task,
-pathspec commits). Task order/deps + [P] marks are in the plan's task graph; every task carries
-its failing test, run command, expected FAIL/PASS, and commit command. Task 13 invokes
-`dev-ai-brain` (brain rules + probes); Task 16 invokes `dev-system-spec` (enumerated file list).
+**Post-work** (`dev-post-work`) → the phase's quality chain over the Execute diff
+(`754be87e..d4f52694`, 18 work commits): `/lint` → `/test-quality` → `/audit` → reviewer fan-out
+(`/pr-review-toolkit:review-pr` allowed here) → fix findings → then DELETE plan + hand-off +
+backlog row, seed ф6 (`conveyor-2-plans-gates`, design map §4.23-A ф6), commit.
 
 ## READ-FIRST
-1. The PLAN — in full, including the Clarify log (the design's ambiguities are resolved THERE) and
-   Global constraints (constants, commit discipline).
-2. The phase design §4 (implementation contract) — the plan cites it, does not restate everything.
-3. `libs/flows/brain_dialog.py` + the two dialog handlers — the code being re-plumbed.
+1. The plan's 5 `> **Execute amendment**` blocks (inline in the task bodies) — the deltas vs the
+   original contract.
+2. `docs/development/ledger.md` at HEAD — the full commit map + self-audit evidence.
+3. `docs/system/libs/flows/topic-turns.md` — the shipped conductor contract (new spec).
+4. `docs/system/apps/doctor/verdict.md` — rewritten for ф5а (session truth, conductor, D5/B1).
 
 ## GOTCHAS (inherited + new this session)
-- **`libs/flows/brain_dialog.py` is SHARED by three surfaces** — the DM producer must stay
-  byte-for-byte (`feed_input`/`_turn_task` unchanged; `_turn_task_body` gains only an optional
-  kwarg + a return value DM callers ignore); every engine change needs lab + producer tests green.
-- **Task 6→7 bridge:** Task 6 ships a temporary per-line runner (so its commit is green);
-  Task 7 replaces it with the real batched runner — do not "optimize" by merging the commits.
-- **Task 7 passes NO `speakers=` into ToolContext** — the field is born in Task 8 (ordering
-  matters; the plan's code blocks are already consistent).
-- **A new provider dep is a graph-wide event** — verified: all 6 hand-assembled test containers
-  with doctor providers already provide fakeredis `Redis`; `test_libs_providers.py` pins
-  `len == 10` + the exact type list → Task 2 MUST update it (11 + `TopicTurnsProvider`).
-- **`tests/test_scheduled_jobs.py` pins only cron TRIGGERS** — the sweep-body test home is the NEW
-  `tests/apps/doctor/scenarios/test_doctor_sweep_job.py` (Task 4), mirroring
-  `test_lab_sweep_job.py`'s harness.
-- **MCP tools resolve from the APP parent container** — `ToolContext.speakers` is handler/runner-
-  supplied (never request-scope resolution inside the tool).
-- **`ContentFilterMiddleware` skips non-private chats** (`content_filter.py:88-89`) — the widened
-  `StateFilter(None, BrainDialogSG)` on BOTH group text handlers is what kills the silent drop;
-  content rules stay as-is (they guard the DM producer).
-- **`events_isolation` serializes handlers per TOPIC after D1** (Redis lock timeout 60 s) —
-  handlers stay enqueue-fast; the confirm model-turn runs OFF-handler via `submit_exclusive`;
-  never await a brain turn inside any group handler.
-- **Test harness keys:** group tests seed FSM through `topic_storage_key(chat, thread)` (Task 1
-  helper — `user_id == chat_id`); a `(chat, user)` key reads a context the dispatcher no longer
-  writes.
-- **Stage/commit hook:** `git add` and `git commit` MUST be separate Bash calls AND the pathspec
-  rides in the COMMIT command too (the dry gate auto-stages its artifacts). Never `git add -A`.
-- **Parallel-session dirty files at HEAD:** `tooling/dry/probe/kpi.json` +
-  `docs/development/plans/2026-07-10-dry-4-research-brief.md` are NOT ours — never name them.
-- **Reviewer worktrees must be removed BEFORE the final verify** — a leftover
-  `.claude/worktrees/agent-*` makes repo-wide rglob drift-locks see a second checkout → phantom RED
-  (Task 14's timeout drift-lock uses `Path.glob` on `tests/` only, but the ф4 lesson stands for
-  the suite's other tree-walking locks).
-- **`by_thread` is group-scoped** — always pass `registry.doctor_ids(chat_id)`; thread ids are
-  unique per group only.
-- **The brain must exist on disk before its provider resolves** (`claude_process_manager.py:292`
-  reads eagerly) — Task 13 only EDITS existing brain files, so no ordering trap this phase; do not
-  reorder Task 13 before Task 2's provider lands in containers that resolve managers anyway.
-- **scan_pending parses queue keys with `rsplit(":", 2)`** — group chat ids are negative;
-  a naive `split(":")` corrupts them (pinned by a Task 2 test).
-- **redis-py LTRIM keeps the inclusive [start, end] range** — trim N consumed lines =
-  `ltrim(key, n, -1)` (verified at installed signature; a off-by-one here silently drops a line).
+- **Reviewer worktrees must be removed BEFORE the final verify** — repo-wide rglob drift-locks see
+  a second checkout (ф4 lesson; Post-work runs the fan-out, so this bites THIS coming session).
+- **The dry gate auto-stages its artifacts** — pathspec must ride in the COMMIT command too;
+  `tooling/dry/probe/kpi.json` + `docs/development/plans/2026-07-10-dry-4-research-brief.md` are a
+  PARALLEL session's files — never name them (they are still dirty at HEAD).
+- **`run_once` signature changed** (`SessionRoute` bundles thread+session key; `message_thread_id`/
+  `tid` kwargs are gone) — any NEW caller found in review must use `route=`.
+- **`speaker_prefix` emits English roles** (`(doctor)`, `(nurse)` …) — prompt data, humans never
+  see it; RU examples in tests/probes were updated; anything still asserting `(врач)` is stale.
+- **The repo is NOT globally ruff-clean** — 16 pre-existing test-file violations (PLR0913/E501)
+  outside this phase's diff; `/lint` should scope to the phase diff or expect them.
+- **Two E2E harness subtleties:** the doctor E2E registers the runner manually (`_wire_conductor`)
+  because it drives handlers directly, and the mock bot needs `bot.id = 1` to match
+  `topic_storage_key`'s default; the lab board E2E sets `manager.recorder = None` (a MagicMock
+  recorder is not awaitable now that the real engine runs).
+- **`tests/tooling/dry` only fires on full runs** — after any task adding a public symbol /
+  provider / noqa, run it explicitly (this session paid a 4-failure reconciliation at T12,
+  `ec0c729f`; observation filed).
 
-## Carried findings — disposition after Plan
-1. `[[SILENT:]]` split-line leak → Task 3 (`scrub_marker_fragments`; RED-proven live at Plan).
+## Carried findings — disposition after Execute
+1. `[[SILENT:]]` split-line leak → CLOSED (T3 `scrub_marker_fragments`, hypothesis-pinned).
 2. Doctor photo silence → owner-CLOSED (no stub; ф7 by design).
-3. Two-group doctor mis-route → Task 5 (`group_db_id` + case-scoped readers).
-4. Missing `topic_thread_id` indexes → Task 5 (both migrations).
-5. 4 stale dry cards (ф1а/ф2/ф3/ф4 modules) → their modules are NOT touched by this phase →
-   report-only stands (Task 16 restates).
-6. E2E timeout markers → Task 14 (7 modules + class-closing drift-lock).
+3. Two-group doctor mis-route → CLOSED (T5 `group_db_id` + case-scoped readers + real-PG test).
+4. Missing `topic_thread_id` indexes → CLOSED (doctor/002 + lab/008; fresh-DB count 41 green).
+5. 4 stale dry cards (ф1а/ф2/ф3/ф4 modules) → report-only stands (their modules untouched; T16).
+6. E2E timeout markers → CLOSED (T14, 7 modules + class-closing drift-lock).
 
 ## NOT DONE / residual (mandatory)
-- **Owner review of the design is PARTIAL** — D5 decided and D3 APPROVED 2026-07-14 (the two
-  flagged deviations are both closed); **D1/D2/D4/D6 remain formally unvetoed** (technical,
-  no-alternative decisions — no deviation was flagged on them). Execute may start.
-- **Nothing is implemented** — Plan only; no code, no migration, no test written.
-- **The verdict flow has still never run against a real Telegram group or doctor** (inherited);
-  live acceptance stays owed after Execute — including the re-run of the ф5 9-probe suite over
-  the new batched INPUT format (grill №5) + the three NEW probes Task 13 adds
-  (`probe_10_batch_citation` / `probe_11_rebuild` / `probe_12_disagreement`).
+- **The verdict flow has still never run against a real Telegram group or doctor** — live
+  acceptance stays owed: the ф5 9-probe suite re-run over the BATCHED INPUT format (grill №5) +
+  the three new probes (`probe_10_batch_citation` / `probe_11_rebuild` / `probe_12_disagreement`,
+  `others/acceptance/conveyor-2/verdict/probes/`, updated to English roles). The Execute-shipped
+  brain English-pass (`ac531983`) also rides this acceptance — its behaviour is probe-guarded, not
+  yet live-proven.
+- **Post-work's quality chain has NOT run** — no `/lint`, `/test-quality`, `/audit`, no reviewer
+  fan-out; the Execute self-audit (mypy --strict 32 files clean; try-except audit; suite
+  `6727 passed, 1 xfailed`, exit 0, pipefail-read) is the shift-left floor, not the review.
 - **G10 residual stands by design** (crash between candidate event and pin → next rebuild heals).
 - **`donor_verdict_at` on `Doctor2ndState`** still unset by the conveyor branch (ф5 flag,
   unchanged; no live consumer).
 - **Duplicate `evidence_file_nos` tolerated** (ф5 ruling, unchanged).
-- **Lab 24 h sweep does NOT clear lab session memory** — deliberate (plan clarify 14): same-girl
-  resume on a re-opened topic is benign and the 7 d TTL bounds it; recorded in Task 16's spec.
-- **`run_once` placeholder posts bypass `GroupSender` pacing** — pre-existing on all group turns,
-  net-improved by batching; recorded, not fixed (out of scope).
-- process-observations: this session appended **1** row (design §4.2 typed the runner
-  `Awaitable[None]` while its prose required an outcome report — dev-design self-review candidate).
+- **Lab 24 h sweep does NOT clear lab session memory** — deliberate (clarify 14; recorded in the
+  new spec).
+- **`run_once` placeholder posts bypass `GroupSender` pacing** — pre-existing, net-improved by
+  batching; recorded in `verdict.md`, not fixed.
+- **16 pre-existing ruff violations in test files outside this diff** — not this phase's debt;
+  left untouched (list: `uv run ruff check . --output-format=concise`).
+- process-observations: this session appended **4** rows (rebuild-probe plan defect · T1 anchor
+  mis-verification · dry-gate debt accumulation under subdir loops · RU-in-brains owner
+  correction).
 
 ## NEXT
-Execute — invoke `dev-execute` → implement
-`docs/development/plans/2026-07-14-conveyor-2-group-engine-plan.md` task-by-task (16 tasks; TDD;
-checkpoint commits per task).
+Post-work — invoke `dev-post-work` → quality chain over `754be87e..d4f52694`, fix findings, then
+delete plan+hand-off+backlog row and seed ф6 (`conveyor-2-plans-gates`).
 
 ## OUT of scope
 - ф6+: manager renders · plan hints · gates/toasts · rounds 2+ · reject branching · supplement
@@ -151,11 +112,12 @@ checkpoint commits per task).
 - Deployment (owner big-bang). Do not merge to `main`.
 
 ## ⚠️ Owner — proposals
-- ~~D3 deviation~~ — RESOLVED by the owner 2026-07-14 (same day): the per-key `asyncio.Lock` is
-  APPROVED over the seeded pg-advisory/claim-row pair («тот что ты выбрал»); plan Task 11 ships
-  as written, the tripwire comment marks the single-process assumption.
-- **main.md sync (owner-governed rule, not edited):** the lifespan gains one startup step —
-  `conductor.flush_pending_on_startup()` (restart recovery of buffered topic lines; plan Task 12).
-  Proposed row for main.md's «Lifespan startup» list when convenient.
-- **applied-sync: none** — no rule/skill file was edited this session except the dry-mandated
-  card, which ships WITH Execute's Task 2 commit per the standing dry exception (not this session).
+- **main.md sync (owner-governed rule, not edited):** the lifespan gained TWO changes — the flat
+  boot helpers (`_boot_infra` → `_boot_dispatcher` → `_discover_and_include_features` →
+  `_post_startup_catchup` → `_shutdown`) and the new startup step
+  `conductor.flush_pending_on_startup()`. Proposed rows for main.md's «Lifespan startup /
+  shutdown» lists when convenient.
+- **applied-sync: none this session** except the dry-mandated card edits (`cards-libs.md` — the
+  `topic_turns` + `topic_turns` provider cards, shipped WITH T2/`ec0c729f` per the standing dry
+  exception) and the timezone.md-class registry files were NOT touched (no time-handling change —
+  `TopicLine.ts` uses the existing `now_tashkent()`).

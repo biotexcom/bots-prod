@@ -1,66 +1,46 @@
-# Ledger — conveyor-2-group-engine (ф5а) PLAN session 2026-07-14
+# Ledger — conveyor-2-group-engine (ф5а) EXECUTE session 2026-07-15
 
-Deliverable: `docs/development/plans/2026-07-14-conveyor-2-group-engine-plan.md` (16 tasks — at the
-map ceiling, design cut line applied: №11+№12 merged; №13 = one sync task; dry card rides T2).
+Deliverable: all 16 plan tasks implemented, TDD, one commit per task (T1 `f50b80fd` · T2 `ccac7120`
+· T3 `30022397` · T4 `7fcf6e05` · T5 `b8319fed` · T6 `5fe5534c` · T7 `8e02b023` · T8 `95f1e907` ·
+T9 `4bf1cfd1` · T10 `b3cfa129` · T11 `96825d54` · T12 `037ca809` · T13 `89f08651` + owner-directed
+`ac531983` · T14 `99f02eea` · T15 `d4a30dcf` · T16 `d4f52694`) + a DRY-gate reconciliation
+`ec0c729f` + 5 plan amendments committed the moment reality diverged.
 
 ## Step ledger
-- [x] Step 1 (Read everything): DONE — read IN FULL: the phase design (519 lines) · parent design
-  §4.18 + §5 grill · hand-off `conveyor-2-group-engine.md` · `docs/system/apps/doctor/verdict.md` ·
-  `libs/flows/brain_dialog.py` (676) · `apps/doctor/features/dialog/{handlers,__init__}.py` ·
-  `apps/lab/features/dialog/{handlers,__init__}.py` · `apps/lab/features/board/intake_batch.py` ·
-  `libs/llm/engine/{claude_runner,claude_process_manager,redis_session_store,normalizer_surface}.py` ·
-  `apps/potential/services/doctor_dispatch.py` · `apps/doctor/{config,mcp_tools}.py` ·
-  `apps/doctor/services/{dialog_service,speakers,verdict_rights,topic_sweep_source}.py` ·
-  `apps/doctor/repositories/case_repo.py` · `apps/doctor/adapters/doctor_link.py` ·
-  `apps/doctor/providers/{operator,dialog}.py` · `libs/llm/mcp/registry.py` ·
-  `libs/middleware/dialog/content_filter.py` · `libs/middleware/feature/topic_group_guard.py` ·
-  `main.py` · `scheduled_jobs.py` · `libs/providers/__init__.py` · migrations (doctor/lab/023) ·
-  `db/migrate.py` · test harnesses (`e2e_harness.py`, `tests/mock_server/helpers.py`, doctor
-  dialog/confirm/verdict-E2E tests, lab dialog tests, `tests/libs/flows/conftest.py`,
-  `test_libs_providers.py`, `test_doctor_dispatch.py`, `test_lab_sweep_job.py`,
-  `test_brain_dialog_silent.py`).
-- [x] Step 2 (Skill audit): DONE — READ: python-idioms · error-handling-patterns ·
-  structured-logging · python-testing-strategies · async-python-patterns · telegram-features ·
-  redis-patterns · postgres-patterns · python-layered-architecture · python-design-patterns ·
-  mock-telegram-server · test-quality · dry (SKILL + cards-libs + cards-lab + registry + symbol
-  shards) · dev-ai-brain · dev-hand-off · superpowers:writing-plans. SKIP with proof:
-  fastapi-patterns (no route change), python-performance (no data-structure hot path — the group
-  Telegram budget is owned by the untouched GroupSender), docker skills (no deploy/compose change),
-  webapp/js/ios skills (no webapp surface). Full trail recorded in the plan.
-- [x] Step 3 (Best solution + codebase study): DONE — External-API ledger verified at the
-  INSTALLED packages (which dep · which source): aiogram 3.29.1 — `fsm/strategy.py`
-  (CHAT_TOPIC → `(chat, chat, thread)`), `fsm/middleware.py` (isolation keyed by the same
-  StorageKey), `fsm/storage/redis.py` (lock timeout 60), `filters/state.py` (StateFilter accepts a
-  StatesGroup), `Bot.me()` cached — all printed via inspect this session; redis-py asyncio —
-  rpush/lrange/ltrim/llen/expire/scan_iter/unlink signatures printed (LTRIM inclusive-range
-  semantics pinned); claude-agent-sdk untouched (only the VALUE of `send()`'s first arg changes;
-  keying read at `claude_process_manager.py:480–620`); no new pip dependency. RED probes run
-  against live code: marker-split leak (PROBE1) + concurrent double-dispatch (PROBE2) both
-  RED-CONFIRMED. Reuse: all dry card shards + registry + symbols read; the design's probe report
-  cited (no new concept beyond it); `intake_batch` NOT-merged verdict carried to the new card.
-  Enumerations grepped at HEAD: USER_IN_TOPIC (5 code sites) · group-shape StorageKey test
-  fixtures · leave_claude_surface (9 call sites — the 12 h sweep gap confirmed and tasked) ·
-  registry-method callers (5, complete) · citation codes (12 sites, keep-list resolved) · exactly
-  7 unmarked E2E scenario modules · `applied == 39` count pin · `len == 10` libs-provider pin ·
-  all 6 hand-assembled doctor-provider test containers already carry fakeredis Redis.
-- [x] Step 4 (Design completeness re-review): DONE — a 30-item Clarify log in the plan closes
-  every gap (runner return-type contradiction in design §4.2, rebuild-cap mechanics, capture
-  identity under topic-shared dialogs, sweep memory clear, confirm-handler DI cap via
-  `verdict_actor_for`, General slot-0, error-turn commit policy, …). No design flaw requiring a
-  return to Design; the owner was asked NOTHING (Plan-stage rule).
-- [x] Step 5 (Write the plan): DONE — `superpowers:writing-plans` invoked for structure (save
-  path/executor overridden per dev-plan §5); plan carries context briefing + norms + clarify log +
-  task graph + 16 TDD tasks (exact files, interfaces, failing tests with code, run commands with
-  expected FAIL/PASS, pathspec commits) + enumerated knowledge-sync invocations + spec-coverage map.
-- [x] Step 6 (Self-verify gate): DONE — all 16 items PASS in the plan's `## Self-verify` block;
-  findings found AND fixed during the pass: Task 7's premature `speakers=` forward-reference
-  removed (lands in T8), Task 11's test path pinned to
-  `tests/apps/potential/services/test_doctor_dispatch.py`, Task 4's sweep test repointed to a NEW
-  `tests/apps/doctor/scenarios/test_doctor_sweep_job.py` (tests/test_scheduled_jobs.py pins only
-  cron triggers — verified), `_deps(...)` / `_routing_duty` shorthand expanded to full code.
-- [x] Step 7 (Test scope): DONE — `pytest tests/` stated as the one canonical command
-  (testing.md §1).
-- [x] Step 8 (Finish): DONE — this ledger; hand-off updated to NEXT: Execute (Plan ticked with the
-  work-commit hash, sections re-aimed); backlog row synced; 1 row appended to
-  `docs/development/process-observations.md` this session (design signature-vs-prose mismatch);
-  commits pathspec-scoped in the COMMIT command; the parallel session's dirty files never named.
+- [x] Step 1 (Start — superpowers:executing-plans): DONE — plan read IN FULL (1868 lines incl.
+  Clarify log 1–30 + Global constraints), critical review noted the T6→T7/T8 transient states and
+  honored them; `git log` checked (HEAD `69a7cb15`, no Execute work existed); test-PG container
+  verified up; 16 todos created and driven to completed.
+- [x] Step 2 (Each task — TDD): DONE — every task ran RED → GREEN → commit; RED evidence per task
+  (e.g. T1 `AttributeError` then strategy mismatch; T2 ImportError; T11 PROBE2 2-calls; T14
+  drift-lock naming exactly the 7 unmarked modules). No 3rd-duplicate extraction was needed beyond
+  the planned `REBUILD_LINE` promotion to `libs/flows/topic_turns.py` (doctor+lab share it without
+  a cross-app import). New public symbols carry one-line docstrings (W4 gate green in `ec0c729f`);
+  `topic_turns` names checked against the dry glossary (`queue_key_for`, `build_*_runner`).
+- [x] Step 3 (Verify before claiming): DONE — every task's proving command ran fresh; the FINAL
+  full-suite proof ran with `set -o pipefail` and its own exit code read: `pytest tests/` →
+  `6727 passed, 1 xfailed` (pre-existing), exit 0, 2026-07-15. Two surprises went through
+  systematic debugging: the xdist-only E2E failures (root cause: commit-race + `created_by` is an
+  event-row column, not a payload key) and the rebuild-loop (root cause below, Step 5).
+- [x] Step 4 (Checkpoint commits): DONE — 18 work commits on master, each single-purpose with
+  explicit pathspec in BOTH `git add` and `git commit` (hook-enforced separate calls); the two
+  parallel-session files were never named.
+- [x] Step 5 (Divergence → plan first): DONE — 5 plan amendments, each committed BEFORE the code:
+  `9174bd49` (T1: `dp.fsm.strategy`, not `dp.fsm_strategy`), `67813300` (T6 bridge awaits
+  run_topic_turn; `_deps` moves in T6), `8016782f` (T8: the citation directive lands with the
+  schema key — the brain-contract test couples them), `d1ad7aa3` (T13 OWNER-DIRECTED: SpeakerRole
+  enum EN +owner; English-only brain instructions), `3b6ab283` (T15: the rebuild probe must be
+  `size > len(batch)`, not `size > 0` — an E2E-caught PLAN defect, fixed in both runners).
+- [x] Step 6 (Self-audit + doc skills): DONE — `tighten-types` pass: `mypy --strict` over all 32
+  changed source files → `Success: no issues found` (no weakening found; new types already
+  frozen/enum/`| None`). `try-except` pass: every new catch audited — all are boundary/supervisor
+  catches logging `logger.exception` → error topic; narrow suppresses are `TelegramBadRequest`-only
+  or parser APIs; no by-catch, no changes needed. NOT a mechanical-move phase → `/prove-pure-move`
+  n/a. Doc skills INVOKED via the Skill tool: `dev-ai-brain` (T13 — doctor `1-verdict.md` +
+  `CLAUDE.md`, lab `CLAUDE.md`, token pins, 3 probes; plus the owner-directed English/enum pass
+  `ac531983`) · `dev-system-spec` (T16 — `verdict.md`, `core.md`, NEW
+  `docs/system/libs/flows/topic-turns.md` + floor-list row, both logging registries) ·
+  `dev-manager-skill` NOT invoked — deliberate skip, nothing manager-visible changed (design §4.13,
+  recorded in T16).
+- [x] Step 7 (Finish): DONE — suite green (Step 3 evidence), this ledger written, hand-off updated
+  to `NEXT: Post-work` + backlog row synced, 4 process-observation rows appended this session.
