@@ -10,8 +10,35 @@ zero-context 16-task execution spec; its "Context briefing" lists everything els
 ## Checklist
 - [x] Design · commit `d5f9b1b6`
 - [x] Plan · commit `cdbd4cac`
-- [ ] Execute · commit `<hash>`
+- [~] Execute · IN PROGRESS — 7/16 tasks done (T1–T6 + T8), all green + committed
 - [ ] Post-work · commit `<hash>`
+
+## Execute progress (partial — resume at T7)
+Done, each its own green pathspec commit (newest last):
+- T1 `c7491e91` — verdict_plan fold (+FoldedStates/CandidateRow/PotentialCardData field)
+- T2 `c77f4279` + fix `f85d63de` — card verdict lines; **fix**: plan-hint labels are MARKDOWN
+  `**…**`, NOT literal `<b>…</b>` (the accordion runs full_ru through `md_to_telegram_html`
+  which ESCAPES raw HTML — proven by probe; plan amended with a T2 «Execute amendment» note).
+- T3 `3d62a4b0` — list plan hint (`plan_hint_for_row` in formatting.py; idle arms in list_view).
+- T4 `3891fd17` — ConduitGates + conveyor-aware `latest_donor_verdict`.
+- T5 `3483de2e` — gate paint + cause toasts (owner §4.16-D verbatim; `popup_for_cause`;
+  `flight_gate_cause`). Updated 3 pre-existing tests (new verbatim + gate-aware fixtures).
+- T6 `74d86cc0` — advisor STATE gates line + `_doctor_plan_part`.
+- T8 `b409a03e` (built BEFORE T7 per the graph) — donor-slice forward + duty-scoped marks +
+  sweep + sink fire + delivery supplement. Also carries the accumulated T1–T8 docstrings +
+  regenerated dry-symbol shards (the W4 ratchet + `test_committed_shards_match_code` only fire
+  on FULL runs — regen via `uv run python -m tooling.dry.symbols.build_symbols`).
+
+**NEXT TASK = T7** (record_donor_answer tool + DonorTrySink adapter/provider + `1-verdict.md`
+brain rewrite). T7's «yes» reuses the SHIPPED `fire_forward` (doctor_dispatch.py) with a
+reject-verdict payload (motivation-only supplement — the `_build_supplement` plan-line loop is
+already empty-safe for rejects). Then T9→T16 in plan order. T13 needs the LIVE dev bot for
+probe 7 (real model calls). T16 is the full-gate closer (`pytest tests/` + `/lint` +
+`/mock-sync`) + knowledge sync.
+
+**Verified-clean baseline for the resume:** `pytest tests/apps/potential tests/apps/doctor
+tests/apps/lab tests/tooling/dry` → 3916 passed, 1 xfailed (2026-07-15). Full `pytest tests/`
+NOT yet run this session — that is a T16 gate.
 
 ## WHAT this phase is
 The manager finally SEES the doctor conduit: verdict plans render live on card + list, the
@@ -53,6 +80,26 @@ GREEN after is the phase's acceptance evidence). T16 is the knowledge-sync + ful
 2. The design §4.x for the task at hand (the plan cites the exact section per task) + parent
    §4.16-D for the VERBATIM toast texts and §4.3/§4.4 for the verbatim render formats.
 3. `dev-execute` (the stage skill) + `dev-ai-brain` BEFORE any brain-file edit (T7/T11/T13/T15).
+
+## GOTCHAS (discovered during Execute — READ before resuming)
+- **Plan-hint accordion is a MARKDOWN field.** Card/list `full_ru`/`full_uz` render through
+  `format_full_text_block` → `md_to_telegram_html`, which ESCAPES raw HTML and converts only
+  `**bold**`/`*italic*`/`code`. Emit `**1-й врач:**`, NEVER `<b>…</b>` (probe-proven). Same for
+  T14 ОЖИДАЕТСЯ if it ever rides an accordion.
+- **PARALLEL-SESSION COMMIT SWEEP is live.** An ad-hoc owner session shares this checkout's git
+  index and keeps re-staging its files (`backlog.md`, `call-eval-*`, `dry-4-*`, `kpi.json`,
+  `process-observations.md`). It ALREADY swept its files into `f85d63de` once. DEFENCE that
+  worked for T8: `git add <exact files>` then `git commit -m "…" -- <exact files>` (explicit
+  pathspec on the COMMIT restricts it to those paths even if the index gained others between).
+  The require-selfverify hook still forces add + commit as SEPARATE Bash calls (dirty plan docs
+  in the tree trip it). ALWAYS `git show --stat <sha>` after committing to confirm no sweep.
+- **`_already_sent` is now 3-arg (duty-scoped).** `doctor_dispatch._already_sent(contact_id,
+  send_id, duty)`. Any new caller passes the duty. `dispatch_one` computes program+expected_duty
+  BEFORE the duplicate check now (reordered).
+- **`EventCandidateDoctorSink` constructor gained `dispatch`** (2nd positional/kw) — the provider
+  + `test_doctor_sink.py` updated; any new construction needs a `DoctorDispatchService`.
+- **`dispatch_case` reads `donor_slice` iff `duty == "donor_verdict"` is EXPLICITLY passed** (the
+  forward). A pure-donor PRIMARY passes `duty=None` (routed by program) → full `collected_set`.
 
 ## GOTCHAS (inherited + new from Plan)
 - **CHAT_TOPIC re-key is global** (`main.py::create_dp`) — any new group FSM read mirrors it via
