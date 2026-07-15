@@ -187,5 +187,5 @@ def test_doctor_2nd_close_attributed_when_both_remaining() -> None:
         state, today=_TODAY, plan=plan, both_remaining=True
     )
     assert lines[0].full_ru == (
-        "🤒 <b>1-й врач:</b> железо.\n🧪 <b>2-й врач:</b> мазок."
+        "🤒 **1-й врач:** железо.\n🧪 **2-й врач:** мазок."
     )

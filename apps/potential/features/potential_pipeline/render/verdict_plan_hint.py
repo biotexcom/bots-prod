@@ -3,9 +3,13 @@
 Turns a tuple of remaining `PlanStep`s into `(full_ru, full_uz)` ready for
 `format_full_text_block`. One line per step; the step's `ActionIcon`
 (TREATMENT / ANALYSES) opens each CONSECUTIVE same-type group and following
-steps of that group omit it. `attributed=True` prefixes each line with
-`<b>1-й врач:</b>` / `<b>2-й врач:</b>` (UZ: `1-shifokor` / `2-shifokor`) for
-the merged two-doctor picture.
+steps of that group omit it. `attributed=True` prefixes each line with the
+Markdown bold label `**1-й врач:**` / `**2-й врач:**` (UZ: `1-shifokor` /
+`2-shifokor`) for the merged two-doctor picture.
+
+`full_ru`/`full_uz` are MARKDOWN — the accordion renders them through
+`format_full_text_block` → `md_to_telegram_html`, which escapes raw HTML and
+converts only `**bold**` to `<b>`. So labels are `**…**`, NOT literal `<b>…</b>`.
 """
 
 from __future__ import annotations
@@ -19,6 +23,7 @@ _ICON: dict[str, str] = {
 }
 _LABEL_RU: dict[PlanDoctor, str] = {"doctor_1st": "1-й врач", "doctor_2nd": "2-й врач"}
 _LABEL_UZ: dict[PlanDoctor, str] = {"doctor_1st": "1-shifokor", "doctor_2nd": "2-shifokor"}
+# Markdown bold — md_to_telegram_html converts **…** to <b>…</b> in the accordion.
 
 
 def plan_hint_texts(
@@ -44,7 +49,7 @@ def _render(
     for s in steps:
         icon = f"{_ICON[s.step]} " if s.step != prev_kind else ""
         prev_kind = s.step
-        label = f"<b>{labels[s.doctor]}:</b> " if attributed else ""
+        label = f"**{labels[s.doctor]}:** " if attributed else ""
         text = (s.text_uz or s.text_ru) if lang == "uz" else s.text_ru
         lines.append(f"{icon}{label}{text}")
     return "\n".join(lines)

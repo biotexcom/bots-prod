@@ -416,8 +416,16 @@ def plan_hint_texts(
 Rendering rules (parent §4.3-C/D + §4.4-2, verbatim formats): one line per step; an icon
 (`🧪`/`🤒`) opens each CONSECUTIVE same-type group, following steps of the group start without
 the icon; `attributed=True` prefixes each doctor's first line in a group with
-`<b>1-й врач:</b> ` / `<b>2-й врач:</b> ` (UZ: `<b>1-shifokor:</b>` / `<b>2-shifokor:</b>`).
+`**1-й врач:** ` / `**2-й врач:** ` (UZ: `**1-shifokor:** ` / `**2-shifokor:** `).
 Empty steps → `("", "")`.
+
+> **Execute amendment (2026-07-15, T2):** `full_ru`/`full_uz` are MARKDOWN fields —
+> the accordion renders them through `format_full_text_block` → `md_to_telegram_html`,
+> which ESCAPES raw HTML and converts only the `**bold**`/`*italic*`/`code` subset
+> (proven by probe: `<b>…</b>` → `&lt;b&gt;`; `**…**` → `<b>…</b>`). The design/parent
+> `<b>1-й врач:</b>` is the RENDERED form; the producer emits Markdown `**1-й врач:**`,
+> which `md_to_telegram_html` turns into `<b>…</b>` in the blockquote. Same for the
+> §4.3-E retake bold line `**Сдаёт: …**` (T3).
 
 Doctor-line changes (design §4.2):
 - `build_doctor_1st_lines(state, treatment, today, plan)` — CLOSED_SUCCESS **conveyor** close
@@ -439,8 +447,10 @@ Doctor-line changes (design §4.2):
 
 **TDD steps:**
 - [ ] 1. Failing tests: `plan_hint_texts` grouped-icon + attribution cases (assert exact
-  strings, e.g. `"🤒 <b>1-й врач:</b> препараты железа, курс 1 месяц.\n<b>2-й врач:</b> "
-  "антибиотик 10 дней.\n🧪 <b>2-й врач:</b> пересдать мазок после лечения."`);
+  strings, e.g. `"🤒 **1-й врач:** препараты железа, курс 1 месяц.\n**2-й врач:** "
+  "антибиотик 10 дней.\n🧪 **2-й врач:** пересдать мазок после лечения."` — Markdown per the
+  Execute amendment above; plus a render-through-`format_full_text_block` case asserting the
+  `<b>…</b>` rendered form);
   doctor-line tests: conveyor CLOSED_SUCCESS with remaining → accordion text; empty remaining →
   `full_ru == ""`; conveyor reject → `full_ru == "🔴 низкий АМГ"`; legacy `ok` close unchanged;
   cure_first never hides.
