@@ -277,7 +277,8 @@ async def test_two_concurrent_triggers_deliver_exactly_once() -> None:
     """ф5а №8: the unlocked pre-side-effect SELECT let two concurrent triggers
     (inline fire_dispatch + the */5 sweep) double-post one girl to her doctor."""
     pool = MagicMock()
-    pool.fetchval = AsyncMock(side_effect=[None, None, 991])  # sent?·pseud·sent?
+    # T1: sent?·pseud·is_retake · then T2: sent? (991 → already-sent skip)
+    pool.fetchval = AsyncMock(side_effect=[None, None, None, 991])
     pool.fetchrow = AsyncMock(return_value={"name": "X", "program_type": "surrogate"})
     pool.execute = AsyncMock()
     calls: list[dict[str, Any]] = []
@@ -301,7 +302,7 @@ async def test_lock_entry_survives_while_a_waiter_is_queued() -> None:
     lock for the same key and reopen the double-dispatch window."""
     pool = MagicMock()
     t2_gate = asyncio.Event()
-    fetchval_answers = iter([None, None])  # T1: sent? · pseudonym
+    fetchval_answers = iter([None, None, None])  # T1: sent? · pseudonym · is_retake
 
     async def fetchval(*a: Any, **kw: Any) -> Any:
         try:
@@ -345,7 +346,7 @@ async def test_lock_entry_survives_while_a_waiter_is_queued() -> None:
 
 async def test_lock_entry_is_pruned_after_release() -> None:
     pool = MagicMock()
-    pool.fetchval = AsyncMock(side_effect=[None, None])
+    pool.fetchval = AsyncMock(side_effect=[None, None, None])  # sent?·pseud·is_retake
     pool.fetchrow = AsyncMock(return_value={"name": "X", "program_type": "surrogate"})
     pool.execute = AsyncMock()
     with patch(f"{_MODULE}.CandidateEventsRepository") as repo:
