@@ -69,11 +69,13 @@ not lost when the ф5а hand-off is deleted)
   brain English-pass (`ac531983`) rides this acceptance too — probe-guarded, not yet live-proven.
   This is an OWNER-run activity (METHOD.md); ф6 will naturally add the manager-facing side that
   makes end-to-end acceptance possible.
-- **Reviewer findings recorded-not-fixed at ф5а post-work** (deliberate, see the ф5а post-work
-  commit `734cc632` + the owner-proposals block below): the optimistic-toast-before-`submit_exclusive`
-  race, and four type-design deferrals (conductor `_TopicRuntime` consolidation, `VerdictActor`
-  sum-type, `group_db_id` non-Optional tightening, `NewType` phantom ids). None are correctness
-  bugs; details in «⚠️ Owner — proposals».
+- **Reviewer findings recorded-not-fixed at ф5а post-work — RESOLVED 2026-07-15 by owner order
+  (`53db8b7a`)** except one: the four type-design deferrals are DONE (conductor `_TopicRuntime`
+  consolidation · `VerdictActor` sum type · `get_or_create(group_db_id=…)` required kwarg — the DB
+  column stays nullable + reader fallback per design §4.9 until the legacy fallback retires ·
+  `MessageId`/`TelegramUserId` NewTypes on the B1 seam), and setuptools is bumped (pip-audit
+  clean). STILL OPEN: only the optimistic-toast-before-`submit_exclusive` race — a ф6-Design UX
+  decision, see «⚠️ Owner — proposals».
 - **G10, `donor_verdict_at`, duplicate `evidence_file_nos`, the lab-sweep-keeps-memory, `run_once`
   placeholder posts bypass GroupSender** — all ф5-era by-design residuals, unchanged.
 
@@ -100,11 +102,7 @@ from the parent §4.23-A row ф6, then seed Plan.
   confirm-shaped — the operator believes they confirmed. RECORDED not fixed: it is a behaviour/UX
   decision tied to ф6's render layer (should a stale skip re-toast? escalate on the 2nd consecutive
   skip?). Decide during ф6 Design.
-- **Type-design deferrals (type-design-analyzer):** (a) consolidate the conductor's 6 parallel
-  `TopicKey`-keyed dicts into one `dict[TopicKey, _TopicRuntime]` — a contained internal refactor,
-  deferred out of post-work because it touches just-verified concurrency code; (b) `VerdictActor`
-  as a true sum type; (c) `DoctorCase.group_db_id` → non-Optional once the legacy-NULL fallback is
-  retired (a later phase); (d) `NewType` phantom ids (message_id vs telegram_id) — worth only a
-  repo-wide `tighten-types` pass, not a one-field change.
-- **`pip-audit`:** 1 transitive advisory — `setuptools 82.0.1` → PYSEC-2026-3447 (fix 83.0.0);
-  build-time dep, not runtime-reachable. Owner decides whether to bump.
+- ~~Type-design deferrals~~ + ~~pip-audit setuptools~~ — **DONE 2026-07-15 by owner order,
+  commit `53db8b7a`** (see NOT DONE/residual above for the one design-locked remainder: the
+  `group_db_id` DB column goes non-Optional only when the legacy-NULL reader fallback retires,
+  a later phase).
