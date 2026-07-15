@@ -120,6 +120,11 @@ def _apply_doctor_verdict(
         )
         return None
     logger.debug("doctor_1st_verdict", event_id=ev.id, contact_id=ev.contact_id)
+    # ф6 §4.2/Clarify-13: a conveyor reject carries the doctor's motivation into
+    # full_ru as `🔴 {motivation}` so the card's CLOSED_NEGATIVE expandable shows
+    # the reason (render is a pass-through; legacy ANALYSIS_RESULT rejects, whose
+    # full_ru has no 🔴, stay byte-identical). full_uz stays empty (doctor wrote RU).
+    motivation = str(p.get("motivation", ""))
     return Doctor1stState(
         kind=(
             TrackBStageKind.CLOSED_NEGATIVE
@@ -128,6 +133,7 @@ def _apply_doctor_verdict(
         ),
         closed_at=ev.created_at.astimezone(TASHKENT).date(),
         verdict=kind_val,
+        full_ru=f"🔴 {motivation}" if kind_val == "rejected" and motivation else "",
         closed_event_id=ev.id,
     )
 

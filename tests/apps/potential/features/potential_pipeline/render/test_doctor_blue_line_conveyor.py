@@ -10,13 +10,43 @@ from apps.potential.features.potential_pipeline.render.track_b_doctor_1st_line i
 from apps.potential.features.potential_pipeline.render.track_b_doctor_2nd_line import (
     build_doctor_2nd_lines,
 )
+from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.doctor_1st_state import Doctor1stState
 from apps.potential.models.doctor_2nd_state import Doctor2ndState
-from apps.potential.models.enums import TrackBStageKind
+from apps.potential.models.enums import EventType, TrackBStageKind
 from apps.potential.models.treatment_state import TreatmentState
+from apps.potential.services.track_state.compute_doctor_1st import compute_doctor_1st
+from apps.potential.services.track_state.compute_doctor_2nd import compute_doctor_2nd
+from apps.potential.services.track_state.verdict_plan import PlanStep, VerdictPlanState
 from libs.core.i18n import _lang_var
 
 _TODAY = date(2026, 7, 15)
+
+
+def _plan_step(order: int, step: str, doctor: str, text_ru: str) -> PlanStep:
+    return PlanStep(
+        order=order,
+        step=step,  # type: ignore[arg-type]
+        text_ru=text_ru,
+        text_uz="",
+        closing=False,
+        doctor=doctor,  # type: ignore[arg-type]
+        started=False,
+        done=False,
+    )
+
+
+def _verdict_ev(duty: str, kind: str, motivation: str) -> CandidateEvent:
+    from datetime import UTC, datetime
+
+    return CandidateEvent(
+        id=1,
+        contact_id=1,
+        event_type=EventType.DOCTOR_VERDICT,
+        payload={"duty": duty, "kind": kind, "motivation": motivation},
+        created_at=datetime(2026, 7, 15, tzinfo=UTC),
+        created_by=None,
+    )
 
 
 def _d1(sent_on: date) -> Doctor1stState:
@@ -70,3 +100,92 @@ def test_legacy_active_scheduled_line_unchanged() -> None:
     )
     lines = build_doctor_1st_lines(legacy, TreatmentState(), today=_TODAY)
     assert lines and "ждём заключение" not in lines[0].text
+
+
+# ---- ф6 T2: plan hint on conveyor closes + red reason on rejects ----
+
+
+def test_conveyor_cure_first_close_shows_remaining_plan() -> None:
+    state = Doctor1stState(
+        kind=TrackBStageKind.CLOSED_SUCCESS,
+        verdict="cure_first",
+        closed_at=date(2026, 7, 14),
+        closed_event_id=5,
+    )
+    plan = VerdictPlanState(
+        steps=(_plan_step(1, "analyses", "doctor_1st", "пересдать мазок."),)
+    )
+    lines = build_doctor_1st_lines(state, TreatmentState(), today=_TODAY, plan=plan)
+    assert lines[0].text.startswith("🟢 🥼")
+    assert lines[0].full_ru == "🧪 пересдать мазок."
+
+
+def test_conveyor_approved_close_empty_remaining_is_bare() -> None:
+    state = Doctor1stState(
+        kind=TrackBStageKind.CLOSED_SUCCESS,
+        verdict="approved",
+        closed_at=date(2026, 7, 14),
+    )
+    lines = build_doctor_1st_lines(
+        state, TreatmentState(), today=_TODAY, plan=VerdictPlanState()
+    )
+    assert lines[0].full_ru == ""
+
+
+def test_legacy_ok_close_never_shows_plan_hint() -> None:
+    state = Doctor1stState(
+        kind=TrackBStageKind.CLOSED_SUCCESS, verdict="ok", closed_at=date(2026, 7, 14)
+    )
+    plan = VerdictPlanState(
+        steps=(_plan_step(1, "analyses", "doctor_1st", "пересдать мазок."),)
+    )
+    lines = build_doctor_1st_lines(state, TreatmentState(), today=_TODAY, plan=plan)
+    assert lines[0].full_ru == ""
+
+
+def test_cure_first_line_not_hidden_under_active_treatment() -> None:
+    state = Doctor1stState(
+        kind=TrackBStageKind.CLOSED_SUCCESS,
+        verdict="cure_first",
+        closed_at=date(2026, 7, 14),
+    )
+    active = TreatmentState(
+        kind=TrackBStageKind.ACTIVE, treatment_end_date=date(2026, 8, 1)
+    )
+    lines = build_doctor_1st_lines(state, active, today=_TODAY, plan=VerdictPlanState())
+    assert lines  # conveyor cure_first NEVER hides (only legacy treatment_needed does)
+
+
+def test_conveyor_d1_reject_fold_bakes_red_reason() -> None:
+    state = compute_doctor_1st(
+        [_verdict_ev("surrogate_verdict", "rejected", "низкий АМГ")], now=_TODAY
+    )
+    assert state.full_ru == "🔴 низкий АМГ"
+
+
+def test_conveyor_d2_reject_fold_bakes_red_reason() -> None:
+    state = compute_doctor_2nd(
+        [_verdict_ev("donor_verdict", "rejected", "на донора не подходит")],
+        now=_TODAY,
+    )
+    assert state.donor_full_ru == "🔴 на донора не подходит"
+
+
+def test_doctor_2nd_close_attributed_when_both_remaining() -> None:
+    state = Doctor2ndState(
+        kind=TrackBStageKind.CLOSED_SUCCESS,
+        verdict="cure_first",
+        closed_at=date(2026, 7, 14),
+    )
+    plan = VerdictPlanState(
+        steps=(
+            _plan_step(1, "treatment", "doctor_1st", "железо."),
+            _plan_step(1, "analyses", "doctor_2nd", "мазок."),
+        )
+    )
+    lines = build_doctor_2nd_lines(
+        state, today=_TODAY, plan=plan, both_remaining=True
+    )
+    assert lines[0].full_ru == (
+        "🤒 <b>1-й врач:</b> железо.\n🧪 <b>2-й врач:</b> мазок."
+    )

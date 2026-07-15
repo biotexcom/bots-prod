@@ -94,6 +94,10 @@ def _apply_doctor_verdict(
         )
         return None
     logger.debug("doctor_2nd_verdict", event_id=ev.id, contact_id=ev.contact_id)
+    # ф6 §4.2/Clarify-13: a conveyor donor reject carries the motivation into
+    # donor_full_ru as `🔴 {motivation}` for the CLOSED_NEGATIVE expandable
+    # (render pass-through; legacy ANALYSIS_DONOR_RESULT rejects stay unchanged).
+    motivation = str(p.get("motivation", ""))
     return Doctor2ndState(
         kind=(
             TrackBStageKind.CLOSED_NEGATIVE
@@ -102,6 +106,9 @@ def _apply_doctor_verdict(
         ),
         closed_at=ev.created_at.astimezone(TASHKENT).date(),
         verdict=kind_val,
+        donor_full_ru=(
+            f"🔴 {motivation}" if kind_val == "rejected" and motivation else ""
+        ),
         closed_event_id=ev.id,
     )
 

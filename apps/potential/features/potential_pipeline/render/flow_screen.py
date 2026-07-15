@@ -122,13 +122,20 @@ def build_flow_screen_text(  # noqa: C901, PLR0912
             build_doctor_1st_lines,
         )
 
-        lines = build_doctor_1st_lines(card.doctor_1st, card.treatment, today)
+        lines = build_doctor_1st_lines(
+            card.doctor_1st, card.treatment, today, card.verdict_plan
+        )
     elif track_context == "doctor_2nd":
         from apps.potential.features.potential_pipeline.render.track_b_doctor_2nd_line import (  # noqa: E501
             build_doctor_2nd_lines,
         )
 
-        lines = build_doctor_2nd_lines(card.doctor_2nd, today)
+        both_remaining = bool(card.verdict_plan.remaining("doctor_1st")) and bool(
+            card.verdict_plan.remaining("doctor_2nd")
+        )
+        lines = build_doctor_2nd_lines(
+            card.doctor_2nd, today, card.verdict_plan, both_remaining=both_remaining
+        )
 
     if not lines:
         return (

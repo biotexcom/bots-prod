@@ -10,15 +10,27 @@ from apps.potential.features.potential_pipeline.render.track_line import (
     build_doctor_wait_line,
     status_circle,
 )
+from apps.potential.features.potential_pipeline.render.verdict_plan_hint import (
+    plan_hint_texts,
+)
 from apps.potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
     format_day_month_short,
 )
 from apps.potential.models.doctor_2nd_state import Doctor2ndState
 from apps.potential.models.enums import TrackBStageKind
+from apps.potential.services.track_state.verdict_plan import VerdictPlanState
+
+_CONVEYOR_SUCCESS: frozenset[str] = frozenset({"approved", "cure_first"})
 
 
-def build_doctor_2nd_lines(state: Doctor2ndState, today: date) -> list[TrackLine]:
+def build_doctor_2nd_lines(
+    state: Doctor2ndState,
+    today: date,
+    plan: VerdictPlanState = VerdictPlanState(),
+    *,
+    both_remaining: bool = False,
+) -> list[TrackLine]:
     if state.kind == TrackBStageKind.EMPTY:
         return []
 
@@ -52,7 +64,21 @@ def build_doctor_2nd_lines(state: Doctor2ndState, today: date) -> list[TrackLine
         if d is None:
             return []
         fmt = format_day_month_short(d, today=today)
-        return [TrackLine(sort_date=d, text=f"🟢 {ActionIcon.DOCTOR_2ND.value} {fmt}")]
+        # ф6 §4.2/§4.4-2: a conveyor close carries the plan. When BOTH doctors
+        # still have remaining steps, the DOCTOR_2ND line shows the ATTRIBUTED
+        # merge of everyone's plan; else only its own steps. Legacy 'ok' bare.
+        full_ru = full_uz = ""
+        if state.verdict in _CONVEYOR_SUCCESS:
+            steps = plan.remaining() if both_remaining else plan.remaining("doctor_2nd")
+            full_ru, full_uz = plan_hint_texts(steps, attributed=both_remaining)
+        return [
+            TrackLine(
+                sort_date=d,
+                text=f"🟢 {ActionIcon.DOCTOR_2ND.value} {fmt}",
+                full_ru=full_ru,
+                full_uz=full_uz,
+            )
+        ]
 
     if state.kind == TrackBStageKind.CLOSED_NEGATIVE:
         d = state.closed_at or state.scheduled_date

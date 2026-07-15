@@ -17,6 +17,9 @@ from apps.potential.features.potential_pipeline.render.track_line import (
     build_doctor_wait_line,
     status_circle,
 )
+from apps.potential.features.potential_pipeline.render.verdict_plan_hint import (
+    plan_hint_texts,
+)
 from apps.potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
     format_day_month_short,
@@ -24,12 +27,16 @@ from apps.potential.features.potential_pipeline.render.weekday import (
 from apps.potential.models.doctor_1st_state import Doctor1stState
 from apps.potential.models.enums import TrackBStageKind
 from apps.potential.models.treatment_state import TreatmentState
+from apps.potential.services.track_state.verdict_plan import VerdictPlanState
+
+_CONVEYOR_SUCCESS: frozenset[str] = frozenset({"approved", "cure_first"})
 
 
 def build_doctor_1st_lines(
     state: Doctor1stState,
     treatment: TreatmentState,
     today: date,
+    plan: VerdictPlanState = VerdictPlanState(),
 ) -> list[TrackLine]:
     if state.kind == TrackBStageKind.EMPTY:
         return []
@@ -69,7 +76,21 @@ def build_doctor_1st_lines(
         if d is None:
             return []
         fmt = format_day_month_short(d, today=today)
-        return [TrackLine(sort_date=d, text=f"🟢 {ActionIcon.DOCTOR_1ST.value} {fmt}")]
+        # ф6 §4.2: a conveyor close (approved/cure_first) carries THIS doctor's
+        # remaining plan in the expandable; legacy ok/treatment_needed stay bare.
+        full_ru = full_uz = ""
+        if state.verdict in _CONVEYOR_SUCCESS:
+            full_ru, full_uz = plan_hint_texts(
+                plan.remaining("doctor_1st"), attributed=False
+            )
+        return [
+            TrackLine(
+                sort_date=d,
+                text=f"🟢 {ActionIcon.DOCTOR_1ST.value} {fmt}",
+                full_ru=full_ru,
+                full_uz=full_uz,
+            )
+        ]
 
     if state.kind == TrackBStageKind.CLOSED_NEGATIVE:
         d = state.closed_at or state.scheduled_date
