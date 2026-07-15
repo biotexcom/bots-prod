@@ -1,19 +1,16 @@
-"""ф5 §4.4: the doctor's topic talks — a text line in a girl's topic enters the
-brain dialog with PLACE / HISTORY / STATE / INPUT, the input speaker-attributed.
-
-The lab-dialog test harness (real FSMContext + a Dishka container of mocks +
-`feed_input` patched to capture the prompt)."""
+"""ф5а T6 §4.18-A6: the doctor's text handler is ENQUEUE-ONLY — it resolves the
+case, retires live keyboards (A4), and submits the line to the per-topic
+conductor. Prompt composition + the brain turn move to the batch runner (T7)."""
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import Any, cast
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import structlog
 from aiogram.fsm.context import FSMContext
-from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
 from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
 
@@ -32,17 +29,20 @@ from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
 from apps.doctor.services.dialog_service import DoctorDialogService
 from libs.doctor_link import CaseBrainFacts, CaseHistoryReader
+from libs.flows.brain_dialog import BrainDialogSG
+from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
 from libs.lab_link import CollectedSet, CollectedSetReader
 from libs.repositories.protocols import ManagerAuthChecker
+from tests.mock_server.helpers import topic_storage_key
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
 
-_MODULE = "apps.doctor.features.dialog.handlers"
 _GROUP = -100_1
 _DOCTOR_TG = 500
 _THREAD = 42
 _CASE_ID = 11
 _CONTACT_ID = 77
+_BOT_ID = 999
 
 _REGISTRY = DoctorRegistry(
     groups=(
@@ -73,6 +73,7 @@ def _case() -> DoctorCase:
         topic_thread_id=_THREAD,
         pending_question=False,
         last_activity_at=datetime(2026, 7, 14, tzinfo=UTC),
+        group_db_id=1,
     )
 
 
@@ -98,7 +99,8 @@ def _snapshot() -> DoctorCaseSnapshot:
 
 
 class _Deps(Provider):
-    """The handler's two deps: the REAL composer over mocked repos + the manager."""
+    """The handler's two deps: the REAL composer over mocked repos + the mock
+    conductor (the handler only enqueues; it never runs the turn)."""
 
     def __init__(self, **mocks: Any) -> None:
         super().__init__()
@@ -116,20 +118,12 @@ class _Deps(Provider):
         )
 
     @provide(scope=Scope.APP)
+    def conductor(self) -> TopicTurnConductor:
+        return cast(TopicTurnConductor, self._m["conductor"])
+
+    @provide(scope=Scope.APP)
     def manager(self) -> DoctorOperatorProcessManager:
         return cast(DoctorOperatorProcessManager, self._m["manager"])
-
-
-def _await_kwargs(feed: AsyncMock) -> dict[str, Any]:
-    """The kwargs of the single awaited `feed_input` call (asserted awaited)."""
-    assert feed.await_args is not None
-    return dict(feed.await_args.kwargs)
-
-
-def _await_args(feed: AsyncMock) -> tuple[Any, ...]:
-    """The positional args of the single awaited `feed_input` call."""
-    assert feed.await_args is not None
-    return feed.await_args.args
 
 
 def _mocks() -> dict[str, Any]:
@@ -161,10 +155,16 @@ def _mocks() -> dict[str, Any]:
         "history": history,
         "collected": collected,
         "manager": AsyncMock(spec=DoctorOperatorProcessManager),
+        "conductor": AsyncMock(spec=TopicTurnConductor),
     }
 
 
-def _msg(text: str | None = "Ок", *, thread: int | None = _THREAD) -> MagicMock:
+def _msg(
+    text: str | None = "Ок",
+    *,
+    thread: int | None = _THREAD,
+    reply_from_id: int | None = None,
+) -> MagicMock:
     msg = MagicMock()
     msg.text = text
     msg.chat.id = _GROUP
@@ -172,14 +172,23 @@ def _msg(text: str | None = "Ок", *, thread: int | None = _THREAD) -> MagicMoc
     msg.message_thread_id = thread
     msg.from_user.id = _DOCTOR_TG
     msg.bot = AsyncMock()
-    msg.reply_to_message = None
+    msg.bot.id = _BOT_ID
+    msg.bot.me.return_value = MagicMock(
+        username="lab_helper_bot", first_name="Помощник"
+    )
+    if reply_from_id is None:
+        msg.reply_to_message = None
+    else:
+        msg.reply_to_message = MagicMock()
+        msg.reply_to_message.from_user.id = reply_from_id
+        msg.reply_to_message.message_id = 555
+        msg.reply_to_message.text = "предыдущее"
     return msg
 
 
 def _state() -> FSMContext:
     return FSMContext(
-        storage=MemoryStorage(),
-        key=StorageKey(bot_id=1, chat_id=_GROUP, user_id=_DOCTOR_TG),
+        storage=MemoryStorage(), key=topic_storage_key(_GROUP, _THREAD, 1)
     )
 
 
@@ -193,69 +202,80 @@ def _handler(router_event: Any, name: str) -> Any:
 async def _run_text(
     msg: MagicMock, mocks: dict[str, Any], state: FSMContext | None = None
 ) -> AsyncMock:
+    """Drive the enqueue handler; returns the conductor mock for assertions."""
     container: AsyncContainer = make_async_container(_Deps(**mocks))
     router = create_doctor_dialog_router()
     handler = _handler(router.message, "on_doctor_dialog_text")
     try:
         async with container() as request:
-            with patch(f"{_MODULE}.feed_input", AsyncMock()) as feed:
-                await handler(msg, state=state or _state(), dishka_container=request)
+            await handler(msg, state=state or _state(), dishka_container=request)
     finally:
         await container.close()
-    return feed
+    return cast(AsyncMock, mocks["conductor"])
 
 
-async def test_first_turn_prompt_carries_place_history_state_and_the_speaker() -> None:
+async def test_text_line_is_enqueued_not_run() -> None:
     mocks = _mocks()
-    with structlog.testing.capture_logs() as logs:
-        feed = await _run_text(_msg("Ок"), mocks)
-
-    feed.assert_awaited_once()
-    prompt = _await_kwargs(feed)["prompt"]
-    assert prompt.startswith(
-        "PLACE: Каримова Камила · суррогатное материнство (сурмама)"
-    )
-    assert "HISTORY:\n2026-07-10 — analyses collected" in prompt
-    assert "STATE:\nпрограмма: суррогатное материнство (сурмама)" in prompt
-    # §4.18-A1: the input line is attributed — role from the registry, never text
-    assert "(врач): Ок" in prompt
-    assert "INPUT: [" in prompt
-
-    ctx = _await_kwargs(feed)["tool_context"]
-    assert ctx.case_id == _CASE_ID  # CODE-supplied — never a model arg
-    assert ctx.contact_id == _CONTACT_ID
-    assert ctx.telegram_id == _DOCTOR_TG
-    deps = _await_args(feed)[0]
-    assert deps.output_language == "ru"
-    assert deps.dialog_key == _CASE_ID
-    assert deps.target.thread_id == _THREAD
-    assert any(e["event"] == "doctor_dialog_started" for e in logs)
-    assert any(e["event"] == "doctor_dialog_turn" for e in logs)
-    mocks["case_repo"].touch_activity.assert_awaited_once_with(_CASE_ID)
+    conductor = await _run_text(_msg("Ок"), mocks)
+    conductor.submit.assert_awaited_once()
+    key, line = conductor.submit.await_args.args
+    assert key == TopicKey(chat_id=_GROUP, thread_id=_THREAD)
+    assert isinstance(line, TopicLine)
+    assert line.message_id == 601
+    assert line.from_id == _DOCTOR_TG
+    assert line.surface == "doctor_operator"
 
 
-async def test_second_turn_sends_only_the_attributed_input() -> None:
+async def test_enqueue_retires_live_keyboards() -> None:
     mocks = _mocks()
     state = _state()
-    await _run_text(_msg("Ок"), mocks, state)
-    feed = await _run_text(_msg("феррум лек месяц"), mocks, state)
-    prompt = _await_kwargs(feed)["prompt"]
-    assert "HISTORY:" not in prompt  # rebuilt once, on the first turn (K-6)
-    assert prompt.startswith("INPUT: [")
-    assert "(врач): феррум лек месяц" in prompt
+    await state.update_data(dialog_msg_ids=[11, 12])
+    msg = _msg("Ок")
+    await _run_text(msg, mocks, state)
+    assert msg.bot.edit_message_reply_markup.await_count == 2
+    for call in msg.bot.edit_message_reply_markup.await_args_list:
+        assert call.kwargs["reply_markup"] is None
+
+
+async def test_line_during_normalizing_still_queues() -> None:
+    mocks = _mocks()
+    state = _state()
+    await state.set_state(BrainDialogSG.normalizing)
+    conductor = await _run_text(_msg("Ок"), mocks, state)
+    conductor.submit.assert_awaited_once()  # the §1 silent drop is dead
+
+
+async def test_reply_to_bot_is_urgent() -> None:
+    mocks = _mocks()
+    conductor = await _run_text(_msg("Ок", reply_from_id=_BOT_ID), mocks)
+    assert conductor.submit.await_args.kwargs["urgent"] is True
+
+
+async def test_mention_is_urgent() -> None:
+    mocks = _mocks()
+    conductor = await _run_text(_msg("@lab_helper_bot что скажешь"), mocks)
+    assert conductor.submit.await_args.kwargs["urgent"] is True
+
+
+async def test_plain_line_is_not_urgent() -> None:
+    mocks = _mocks()
+    conductor = await _run_text(_msg("Ок"), mocks)
+    assert conductor.submit.await_args.kwargs["urgent"] is False
 
 
 async def test_general_thread_text_is_ignored() -> None:
     # C26 status quo: no girl-less General dialog in ф5.
-    feed = await _run_text(_msg("привет", thread=None), _mocks())
-    feed.assert_not_awaited()
+    mocks = _mocks()
+    mocks["case_repo"].by_thread.return_value = None
+    conductor = await _run_text(_msg("привет", thread=None), mocks)
+    conductor.submit.assert_not_awaited()
 
 
 async def test_dead_topic_chatter_is_ignored() -> None:
     mocks = _mocks()
     mocks["case_repo"].by_thread.return_value = None
-    feed = await _run_text(_msg("что-то"), mocks)
-    feed.assert_not_awaited()
+    conductor = await _run_text(_msg("что-то"), mocks)
+    conductor.submit.assert_not_awaited()
 
 
 async def test_by_thread_is_scoped_to_the_groups_doctors() -> None:

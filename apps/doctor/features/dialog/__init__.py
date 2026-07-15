@@ -32,8 +32,17 @@ async def setup(
     from apps.doctor.features.board import _make_is_allowed
     from apps.doctor.features.board.filters import DoctorGroupFilter
     from apps.doctor.features.dialog.handlers import create_doctor_dialog_router
+    from apps.doctor.features.dialog.runner import build_doctor_batch_runner
+    from libs.flows.topic_turns import TopicTurnConductor
+    from libs.models.enums import Surface
 
     registry: DoctorRegistry = await container.get(DoctorRegistry)
+
+    # ф5а: the doctor topic runner drives batched turns off the conductor.
+    conductor = await container.get(TopicTurnConductor)
+    conductor.register_runner(
+        Surface.DOCTOR_OPERATOR, build_doctor_batch_runner(container)
+    )
 
     router = create_doctor_dialog_router()  # name="doctor_dialog"
 

@@ -1,25 +1,20 @@
 """The doctor's topic talks — the doctor-side `brain_dialog` adapter (ф5 §4.4).
 
 A text line in a girl's personal topic enters the dialog: the message IS the
-entry, there is no screen to open. `DoctorDialogService` composes the turn (the
-case, the speaker, the first-turn picture); these handlers only drive the engine.
-
-G1 (ACCEPTED for ф5, documented rather than "fixed"): the FSM key is
-`(chat, user, thread)` — USER_IN_TOPIC. Two people writing in the same topic hold
-two dialog states over ONE Claude session (`dialog_key=case_id`), and only the FSM
-owner can press ✅ on the screen his own turn produced. In practice the
-interrogation is 1:1; the per-topic re-key is ф5а's first work item. Do not
-re-key here.
+entry, there is no screen to open. Handlers are ENQUEUE-ONLY (§4.18-A6): resolve
+the case, retire live keyboards (A4 — new input kills a stale ✅), submit the line
+to the per-topic conductor. The batch runner (`runner.py`) composes prompts and
+drives the engine; FSM state is topic-shared (CHAT_TOPIC, D1), so many writers
+drive ONE dialog. The confirm/edit/cancel callbacks still run in-handler here.
 """
 
 from __future__ import annotations
 
 import contextlib
 from typing import Any
-from uuid import uuid4
 
 import structlog
-from aiogram import Bot, F, Router, flags
+from aiogram import F, Router, flags
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
@@ -29,26 +24,18 @@ from dishka import AsyncContainer
 from dishka.integrations.aiogram import FromDishka, inject
 
 from apps.doctor.features.board.render import force_ru
+from apps.doctor.features.dialog.runner import _deps, _tool_context
 from apps.doctor.features.dialog.templates import DoctorDialogTemplates
 from apps.doctor.providers.operator import DoctorOperatorProcessManager
 from apps.doctor.services.board_service import DoctorBoardService, RecordedVerdict
-from apps.doctor.services.dialog_service import (
-    DoctorDialogService,
-    DoctorTurn,
-    TopicCase,
-)
+from apps.doctor.services.dialog_service import DoctorDialogService
+from libs.core.timezone import now_tashkent
 from libs.doctor_link import DoctorVerdictKind
-from libs.flows.brain_dialog import (
-    BrainDialogSG,
-    BrainTurnDeps,
-    DialogTarget,
-    confirm_turn,
-    feed_input,
-)
+from libs.flows.brain_dialog import BrainDialogSG, confirm_turn
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
-from libs.llm.capture.model import DialogMeta, DialogOutcome
+from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
+from libs.llm.capture.model import DialogOutcome
 from libs.llm.engine.claude_runner import leave_claude_surface
-from libs.llm.mcp.registry import ToolContext
 from libs.models.enums import Surface
 from libs.telegram.delete_messages import delete_messages_chunked
 from libs.templates.flows import FlowPrompts
@@ -56,98 +43,85 @@ from libs.templates.flows import FlowPrompts
 logger = structlog.get_logger(__name__)
 
 
-def _deps(
-    topic: TopicCase,
-    *,
-    bot: Bot,
-    manager: DoctorOperatorProcessManager,
-    state: FSMContext,
-    thread_id: int,
-    flow_run_id: str,
-    initiator_id: int,
-) -> BrainTurnDeps:
-    """The engine seams for one doctor turn (RU output, dialog keyed by case)."""
-    case = topic.case
-    return BrainTurnDeps(
-        bot=bot,
-        manager=manager,
-        state=state,
-        target=DialogTarget(chat_id=topic.cfg.tg_group_id, thread_id=thread_id),
-        dialog_key=case.id,
-        output_language="ru",
-        capture_meta=DialogMeta(
-            surface=Surface.DOCTOR_OPERATOR,
-            party="doctor",
-            flow_run_id=flow_run_id,
-            initiator_id=initiator_id,
-            dialog_key=case.id,
-            contact_id=case.contact_id,
-            context={"case_id": case.id},
-        ),
-    )
-
-
-def _tool_context(
-    *,
-    bot: Bot,
-    container: AsyncContainer,
-    telegram_id: int,
-    contact_id: int,
-    case_id: int,
-    confirmed: bool,
-) -> ToolContext:
-    """`case_id` + `contact_id` are CODE-supplied here and nowhere else (F-Z8a);
-    `confirmed` unlocks `record_response` ONLY on the ✅ turn."""
-    return ToolContext(
-        telegram_id=telegram_id,
-        role=None,  # a doctor has no managers row
-        bot=bot,
-        container=container.parent_container or container,
-        surface=Surface.DOCTOR_OPERATOR,
-        contact_id=contact_id,
-        case_id=case_id,
-        confirmed=confirmed,
-    )
-
-
-async def _enter_dialog(state: FSMContext, turn: DoctorTurn) -> dict[str, Any]:
-    """Seed the FSM on the first line of a dialog and log its start."""
+async def _retire_live_keyboards(msg: Message, state: FSMContext) -> None:
+    """A4: new input retires every earlier keyboard the moment it lands —
+    pressing a stale ✅ later would confirm a stale intent. 400s suppressed
+    (already-stripped / user messages in the ledger)."""
+    assert msg.bot is not None
     data = await state.get_data()
-    if await state.get_state() is not None:
-        return data
-    flow_run_id = str(uuid4())
-    await state.set_state(BrainDialogSG.in_dialog)
-    data = {
-        "case_id": turn.case.id,
-        "contact_id": turn.case.contact_id,
-        "first_turn_done": False,
-        "flow_run_id": flow_run_id,
-        "dialog_msg_ids": [],
-    }
-    await state.set_data(data)
-    logger.info(
-        "doctor_dialog_started",
-        case_id=turn.case.id,
-        contact_id=turn.case.contact_id,
-        flow_run_id=flow_run_id,
-    )
-    return data
+    for mid in data.get("dialog_msg_ids", []):
+        with contextlib.suppress(TelegramBadRequest):
+            await msg.bot.edit_message_reply_markup(
+                chat_id=msg.chat.id, message_id=int(mid), reply_markup=None
+            )
 
 
-def create_doctor_dialog_router() -> Router:
+async def _is_direct_address(msg: Message) -> bool:
+    """§4.18-A2 direct-address bypass: a reply to the BOT or the bot's @username
+    / name token in the text flushes the batch immediately."""
+    assert msg.bot is not None
+    reply = msg.reply_to_message
+    if (
+        reply is not None
+        and reply.from_user is not None
+        and reply.from_user.id == msg.bot.id
+    ):
+        return True
+    me = await msg.bot.me()  # cached by aiogram after the first call
+    text = (msg.text or "").casefold()
+    if me.username and f"@{me.username.casefold()}" in text:
+        return True
+    first = (me.first_name or "").casefold()
+    return bool(first) and first in text.split()
+
+
+def create_doctor_dialog_router() -> Router:  # noqa: PLR0915
     """Build the doctor topic-dialog router (name='doctor_dialog')."""
     router = Router(name="doctor_dialog")
 
-    @router.message(F.text, StateFilter(None, BrainDialogSG.in_dialog))
+    @router.message(F.text, StateFilter(None, BrainDialogSG))
     @inject
     async def on_doctor_dialog_text(
         msg: Message,
         state: FSMContext,
-        dishka_container: AsyncContainer,
         dialog: FromDishka[DoctorDialogService],
-        manager: FromDishka[DoctorOperatorProcessManager],
+        conductor: FromDishka[TopicTurnConductor],
     ) -> None:
-        await _run_text_turn(msg, state, dishka_container, dialog, manager)
+        # Enqueue-only (§4.18-A6): the widened StateFilter (None + ALL brain
+        # states) means a line arriving during `normalizing` queues instead of
+        # falling through to the media catch-all (the §1 silent-drop, now dead).
+        assert msg.from_user is not None
+        assert msg.bot is not None
+        topic = await dialog.case_for_topic(
+            chat_id=msg.chat.id, thread_id=msg.message_thread_id
+        )
+        if topic is None:
+            # The General thread (C26) or plain chatter in a dead topic.
+            return
+        force_ru()
+        await _retire_live_keyboards(msg, state)
+        line = TopicLine(
+            message_id=msg.message_id,
+            from_id=msg.from_user.id,
+            text=msg.text or "",
+            surface=Surface.DOCTOR_OPERATOR.value,
+            ts=now_tashkent().isoformat(),
+            reply_to_message_id=(
+                msg.reply_to_message.message_id
+                if msg.reply_to_message is not None
+                else None
+            ),
+            reply_quote=(
+                msg.reply_to_message.text
+                if msg.reply_to_message is not None and msg.reply_to_message.text
+                else None
+            ),
+        )
+        await conductor.submit(
+            TopicKey(chat_id=msg.chat.id, thread_id=msg.message_thread_id),
+            line,
+            urgent=await _is_direct_address(msg),
+        )
 
     @router.message()
     async def on_doctor_dialog_media(msg: Message) -> None:
@@ -299,75 +273,6 @@ def create_doctor_dialog_router() -> Router:
         )
 
     return router
-
-
-async def _run_text_turn(
-    msg: Message,
-    state: FSMContext,
-    dishka_container: AsyncContainer,
-    dialog: DoctorDialogService,
-    manager: DoctorOperatorProcessManager,
-) -> None:
-    """One doctor line → one brain turn (the first one carries the whole picture)."""
-    assert msg.from_user is not None
-    assert msg.bot is not None
-    topic = await dialog.case_for_topic(
-        chat_id=msg.chat.id, thread_id=msg.message_thread_id
-    )
-    if topic is None:
-        # The General thread (no girl-less dialog in ф5 — C26) or plain chatter
-        # in a dead topic.
-        return
-    force_ru()
-
-    data = await state.get_data()
-    turn = await dialog.compose_turn(
-        topic=topic,
-        telegram_id=msg.from_user.id,
-        text=msg.text or "",
-        reply_quote=(
-            msg.reply_to_message.text
-            if msg.reply_to_message is not None and msg.reply_to_message.text
-            else None
-        ),
-        first_turn=not data.get("first_turn_done"),
-    )
-    if turn is None:
-        return
-    data = await _enter_dialog(state, turn)
-    flow_run_id = str(data.get("flow_run_id", ""))
-    log_extra: dict[str, Any] = {
-        "flow_run_id": flow_run_id,
-        "case_id": turn.case.id,
-        "contact_id": turn.case.contact_id,
-    }
-    await state.update_data(
-        dialog_msg_ids=[*data.get("dialog_msg_ids", []), msg.message_id],
-        first_turn_done=True,
-    )
-    logger.info("doctor_dialog_turn", input=turn.input_line, **log_extra)
-    await dialog.touch(turn.case.id)
-    await feed_input(
-        _deps(
-            topic,
-            bot=msg.bot,
-            manager=manager,
-            state=state,
-            thread_id=msg.message_thread_id or 0,
-            flow_run_id=flow_run_id,
-            initiator_id=msg.from_user.id,
-        ),
-        prompt=turn.prompt,
-        tool_context=_tool_context(
-            bot=msg.bot,
-            container=dishka_container,
-            telegram_id=msg.from_user.id,
-            contact_id=turn.case.contact_id,
-            case_id=turn.case.id,
-            confirmed=False,
-        ),
-        log_extra=log_extra,
-    )
 
 
 async def _flash_toast(
