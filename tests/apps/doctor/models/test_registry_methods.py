@@ -79,3 +79,21 @@ def test_duty_row_for_doctor_carries_the_group_ids() -> None:
     assert row is not None
     assert (row.tg_group_id, row.group_db_id) == (-100_1, 1)
     assert _registry().duty_row_for_doctor(999) is None
+
+
+def test_config_for_db_id_returns_the_group_by_its_db_id() -> None:
+    reg = _registry()
+    assert reg.config_for_db_id(1) is not None
+    assert reg.config_for_db_id(1).tg_group_id == -100_1
+    assert reg.config_for_db_id(2).tg_group_id == -100_2
+    assert reg.config_for_db_id(99) is None  # unknown group
+
+
+def test_duty_for_is_scoped_to_one_group() -> None:
+    reg = _registry()
+    # doctor 10 serves group 1; doctor 20 serves group 2.
+    assert reg.duty_for(10, 1) is not None
+    assert reg.duty_for(10, 1).duty is DoctorDutyKind.SURROGATE_VERDICT
+    assert reg.duty_for(20, 2).duty is DoctorDutyKind.DONOR_VERDICT
+    # doctor 10 holds NO duty in group 2 — the two-group landmine.
+    assert reg.duty_for(10, 2) is None

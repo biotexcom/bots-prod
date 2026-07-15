@@ -15,6 +15,7 @@ import structlog
 
 from apps.doctor.config import DoctorGroupConfig, DoctorRegistry
 from apps.doctor.models.case import DoctorCase
+from apps.doctor.models.enums import DoctorDutyKind
 from apps.doctor.models.snapshot import latest_round
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
@@ -133,6 +134,16 @@ class DoctorDialogService:
             case=case, cfg=cfg, speaker=speaker, prompt=prompt, input_line=prefixed
         )
 
+    def _routing_duty(self, case: DoctorCase) -> DoctorDutyKind | None:
+        """The case's own routed duty (ф5а §4.9): prefer the group the case was
+        created under; fall back to the doctor's first verdict duty for legacy
+        NULL rows (backwards-read, database.md §19)."""
+        if case.group_db_id is not None:
+            row = self._registry.duty_for(case.doctor_id, case.group_db_id)
+            if row is not None and row.duty is not DoctorDutyKind.VERDICT_OVERRIDE:
+                return row.duty
+        return self._registry.routing_duty_for_doctor(case.doctor_id)
+
     async def _first_turn_prompt(self, *, case: DoctorCase, prefixed: str) -> str:
         """PLACE / HISTORY / STATE / INPUT — rebuilt from the DB once per dialog
         (K-6: re-injecting it every turn would re-anchor stale facts)."""
@@ -141,7 +152,7 @@ class DoctorDialogService:
         latest = latest_round(snapshot)
         cs = await self._collected.collected_set(latest.send_id if latest else 0)
         facts = await self._history.case_brain_facts(case.contact_id)
-        duty = self._registry.routing_duty_for_doctor(case.doctor_id)
+        duty = self._routing_duty(case)
         program = header.program if header is not None else cs.program
         name = (
             (header.passport_name or header.girl_name)

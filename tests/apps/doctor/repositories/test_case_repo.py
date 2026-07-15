@@ -247,3 +247,40 @@ async def test_by_thread_is_scoped_to_the_group_s_doctors(
 
     # the SAME thread number, asked for the other group's doctors → not her
     assert await repo.by_thread(4242, frozenset({other})) is None
+
+
+async def _seed_group(pool: asyncpg.Pool, tg_group_id: int = -1001) -> int:
+    group_id: int = await pool.fetchval(
+        "INSERT INTO call_bot.doctor_groups (tg_group_id, label) "
+        "VALUES ($1, 'doctor_1') RETURNING id",
+        tg_group_id,
+    )
+    return group_id
+
+
+async def test_get_or_create_persists_group_db_id_and_by_thread_reads_it(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    """ф5а §4.9: the routed group is written on INSERT, survives re-entry, and
+    rides back through by_thread — the two-group routing truth."""
+    contact_id = await _seed_contact(db_pool)
+    doctor_id = await _seed_doctor(db_pool)
+    group_db_id = await _seed_group(db_pool)
+    repo = DoctorCaseRepository(db_pool)
+
+    case = await repo.get_or_create(
+        contact_id=contact_id, doctor_id=doctor_id, group_db_id=group_db_id
+    )
+    assert case.group_db_id == group_db_id
+    # re-entry keeps the value (ON CONFLICT DO NOTHING).
+    again = await repo.get_or_create(
+        contact_id=contact_id, doctor_id=doctor_id, group_db_id=None
+    )
+    assert again.id == case.id
+    assert again.group_db_id == group_db_id
+
+    await db_pool.execute(
+        "UPDATE call_bot.doctor_cases SET topic_thread_id=$2 WHERE id=$1", case.id, 77
+    )
+    by_thread = await repo.by_thread(77, frozenset({doctor_id}))
+    assert by_thread is not None and by_thread.group_db_id == group_db_id

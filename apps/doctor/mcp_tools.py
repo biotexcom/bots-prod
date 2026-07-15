@@ -18,6 +18,7 @@ from typing import Any
 import structlog
 
 from apps.doctor.config import DoctorRegistry
+from apps.doctor.models.case import DoctorCase
 from apps.doctor.models.enums import VERDICT_REASON_CODES
 from apps.doctor.models.snapshot import DoctorCaseSnapshot
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
@@ -187,10 +188,16 @@ def _latinize_plan(
 
 
 async def _rights(
-    ctx: ToolContext, registry: DoctorRegistry, doctor_id: int
+    ctx: ToolContext, registry: DoctorRegistry, case: DoctorCase
 ) -> VerdictActor | None:
-    """The actor behind THIS call — resolved through the case's own group."""
-    row = registry.duty_row_for_doctor(doctor_id)
+    """The actor behind THIS call — resolved through the case's OWN group (ф5а
+    §4.9): prefer the group the case was routed under (a doctor may serve two
+    groups), fall back to his first-duty row for legacy NULL rows."""
+    row = (
+        registry.duty_for(case.doctor_id, case.group_db_id)
+        if case.group_db_id is not None
+        else None
+    ) or registry.duty_row_for_doctor(case.doctor_id)
     if row is None:
         return None
     repo = await ctx.container.get(DoctorRegistryRepository)
@@ -301,7 +308,7 @@ async def _run_record_response(args: dict[str, Any], ctx: ToolContext) -> ToolRe
         return refusal
 
     registry = await ctx.container.get(DoctorRegistry)
-    actor = await _rights(ctx, registry, case.doctor_id)
+    actor = await _rights(ctx, registry, case)
     if actor is None:
         return _refuse(
             "no rights",

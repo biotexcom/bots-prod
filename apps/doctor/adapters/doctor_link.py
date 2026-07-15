@@ -91,7 +91,9 @@ class BoardDoctorDispatcher:
         cs = await self._reader.collected_set(send_id)
         slots = tuple((s.slot_id, s.label_ru) for s in cs.slots)
         case = await self._case_repo.get_or_create(
-            contact_id=contact_id, doctor_id=holder.doctor_id
+            contact_id=contact_id,
+            doctor_id=holder.doctor_id,
+            group_db_id=holder.group_db_id,
         )
         snapshot = await self._case_repo.read_snapshot(case.id)
         existing = round_for_send(snapshot, send_id)

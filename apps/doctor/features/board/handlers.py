@@ -260,7 +260,13 @@ async def _verdict_ctx(
     if case is None:
         logger.warning("doctor_verdict_case_missing", case_id=data.cid)
         return None
-    row = registry.duty_row_for_doctor(case.doctor_id)
+    # ф5а §4.9: resolve rights through the case's OWN group (a doctor may serve
+    # two groups); legacy NULL rows fall back to his first-duty row.
+    row = (
+        registry.duty_for(case.doctor_id, case.group_db_id)
+        if case.group_db_id is not None
+        else None
+    ) or registry.duty_row_for_doctor(case.doctor_id)
     if row is None:
         logger.error("doctor_verdict_registry_mis_seed", case_id=case.id)
         return None

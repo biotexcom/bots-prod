@@ -96,6 +96,21 @@ class DoctorRegistry:
                 return row
         return None
 
+    def config_for_db_id(self, group_db_id: int) -> DoctorGroupConfig | None:
+        """The group config by its DB id — the case-scoped routing read (ф5а)."""
+        for group in self.groups:
+            if group.group_db_id == group_db_id:
+                return group
+        return None
+
+    def duty_for(self, doctor_id: int, group_db_id: int) -> DutyRow | None:
+        """The doctor's duty row IN one group — prefer this over
+        duty_row_for_doctor whenever the case knows its own group (ф5а §4.9)."""
+        for row in self.duties:
+            if row.doctor_id == doctor_id and row.group_db_id == group_db_id:
+                return row
+        return None
+
     def config_for_doctor(self, doctor_id: int) -> DoctorGroupConfig | None:
         """The doctor's group config — his first duty row whose group is known.
         The ONE home for «which group does this doctor work in» (a caller that

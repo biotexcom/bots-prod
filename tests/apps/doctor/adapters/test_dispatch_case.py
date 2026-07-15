@@ -71,6 +71,13 @@ async def _seed(pool: asyncpg.Pool) -> tuple[int, int]:
         "INSERT INTO call_bot.doctor_partners (full_name, medical_role, telegram_id) "
         "VALUES ('Dr', 'gynecologist', 555) RETURNING id"
     )
+    # ф5а §4.9: dispatch_case now writes doctor_cases.group_db_id (FK) — the
+    # group the registry routes under (group_db_id=1) must exist.
+    await pool.execute(
+        "INSERT INTO call_bot.doctor_groups (id, tg_group_id, label) "
+        "OVERRIDING SYSTEM VALUE VALUES (1, -100, 'doctor_1') "
+        "ON CONFLICT DO NOTHING"
+    )
     return contact_id, doctor_id
 
 

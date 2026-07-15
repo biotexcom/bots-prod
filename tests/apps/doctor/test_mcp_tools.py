@@ -343,3 +343,59 @@ async def test_refuses_when_no_round_was_delivered_yet() -> None:
 
 async def test_tool_is_gated_to_the_doctor_surface_only() -> None:
     assert _tool().surfaces == frozenset({Surface.DOCTOR_OPERATOR})
+
+
+async def test_rights_are_scoped_to_the_cases_routed_group() -> None:
+    """ф5а §4.9: a case routed under group 2 resolves verdict rights against
+    GROUP 2 — a doctor holding a duty ONLY in group 1 is refused; the group-2
+    duty doctor commits. Closes the two-group mis-route landmine."""
+
+    def _row(
+        doctor_id: int, duty: DoctorDutyKind, tg: int, gid: int, tgg: int
+    ) -> DutyRow:
+        return DutyRow(
+            duty_id=doctor_id,
+            doctor_id=doctor_id,
+            doctor_telegram_id=tg,
+            doctor_full_name="Доктор",
+            duty=duty,
+            group_db_id=gid,
+            tg_group_id=tgg,
+            is_primary=True,
+        )
+
+    registry = DoctorRegistry(
+        groups=(
+            DoctorGroupConfig(
+                group_db_id=1, tg_group_id=-100_1, label=DoctorGroupLabel.DOCTOR_1
+            ),
+            DoctorGroupConfig(
+                group_db_id=2, tg_group_id=-100_2, label=DoctorGroupLabel.DOCTOR_2
+            ),
+        ),
+        duties=(
+            _row(10, DoctorDutyKind.SURROGATE_VERDICT, 500, 1, -100_1),
+            _row(20, DoctorDutyKind.DONOR_VERDICT, 600, 2, -100_2),
+        ),
+    )
+    case = DoctorCase(
+        id=_CASE_ID,
+        contact_id=_CONTACT_ID,
+        doctor_id=20,  # routed to the group-2 doctor
+        topic_thread_id=42,
+        pending_question=False,
+        last_activity_at=datetime(2026, 7, 14, tzinfo=UTC),
+        group_db_id=2,
+    )
+    _sink, case_repo, _reg_repo, container = _stubs()
+    case_repo.get.return_value = case
+    container._by_type[DoctorRegistry] = registry
+    tool = _tool()
+
+    # doctor A serves group 1 ONLY — refused against the case's group 2.
+    refused = await tool.run(_args(), _ctx(container, telegram_id=500))
+    assert refused.get("is_error") is True
+
+    # the group-2 duty doctor commits.
+    ok = await tool.run(_args(), _ctx(container, telegram_id=600))
+    assert ok.get("is_error") is not True

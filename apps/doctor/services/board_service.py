@@ -275,7 +275,7 @@ class DoctorBoardService:
         if header is None:
             msg = f"doctor_case {case_id} has no surface header"
             raise ValueError(msg)
-        cfg = self._cfg_for_doctor(case.doctor_id)
+        cfg = self._cfg_for_doctor(case)
         thread_id = await self._topics.ensure_personal_topic(
             group_id=cfg.tg_group_id,
             key=f"case:{case_id}",
@@ -416,7 +416,7 @@ class DoctorBoardService:
         if latest is None:
             msg = f"doctor_case {case_id} has no round to decide"
             raise ValueError(msg)
-        cfg = self._cfg_for_doctor(case.doctor_id)
+        cfg = self._cfg_for_doctor(case)
         header = snapshot.header
 
         posted = await self._sender.send_message(
@@ -791,7 +791,7 @@ class DoctorBoardService:
         if latest is None or latest.board_card_message_id is None:
             logger.warning("doctor_board_card_missing_id", case_id=case_id)
             return
-        cfg = self._cfg_for_doctor(case.doctor_id)
+        cfg = self._cfg_for_doctor(case)
         jump_url = (
             None
             if force_no_topic or case.topic_thread_id is None
@@ -828,7 +828,7 @@ class DoctorBoardService:
             raise ValueError(msg)
         snapshot = await self._case_repo.read_snapshot(case_id)
         header = snapshot.header
-        cfg = self._cfg_for_doctor(case.doctor_id)
+        cfg = self._cfg_for_doctor(case)
         girl_name = header.girl_name if header is not None else ""
         program = header.program if header is not None else ""
         caption = board_caption(
@@ -873,9 +873,16 @@ class DoctorBoardService:
             ),
         )
 
-    def _cfg_for_doctor(self, doctor_id: int) -> DoctorGroupConfig:
-        cfg = self._registry.config_for_doctor(doctor_id)
+    def _cfg_for_doctor(self, case: DoctorCase) -> DoctorGroupConfig:
+        # ф5а §4.9: prefer the group the case was ROUTED under (a doctor may
+        # hold duties in two groups); fall back to his first-duty group for
+        # legacy NULL rows (backwards-read).
+        cfg = (
+            self._registry.config_for_db_id(case.group_db_id)
+            if case.group_db_id is not None
+            else None
+        ) or self._registry.config_for_doctor(case.doctor_id)
         if cfg is None:
-            msg = f"no active group for doctor {doctor_id}"
+            msg = f"no active group for doctor {case.doctor_id}"
             raise DoctorNotConfiguredError(msg)
         return cfg

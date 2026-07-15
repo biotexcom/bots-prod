@@ -51,6 +51,7 @@ def _case_from_row(row: asyncpg.Record) -> DoctorCase:
         topic_thread_id=row["topic_thread_id"],
         pending_question=row["pending_question"],
         last_activity_at=row["last_activity_at"],
+        group_db_id=row["group_db_id"],
     )
 
 
@@ -62,14 +63,20 @@ class DoctorCaseRepository:
     def __init__(self, pool: asyncpg.Pool) -> None:
         self._pool = pool
 
-    async def get_or_create(self, *, contact_id: int, doctor_id: int) -> DoctorCase:
-        """Idempotent by the (contact_id, doctor_id) UNIQUE — one case per pair."""
+    async def get_or_create(
+        self, *, contact_id: int, doctor_id: int, group_db_id: int | None = None
+    ) -> DoctorCase:
+        """Idempotent by the (contact_id, doctor_id) UNIQUE — one case per pair.
+        `group_db_id` is written on INSERT; an existing row keeps its value (the
+        migration backfill covers pre-existing rows; ф5а §4.9)."""
         async with self._pool.acquire() as conn, conn.transaction():
             await conn.execute(
-                "INSERT INTO call_bot.doctor_cases (contact_id, doctor_id) "
-                "VALUES ($1, $2) ON CONFLICT (contact_id, doctor_id) DO NOTHING",
+                "INSERT INTO call_bot.doctor_cases "
+                "(contact_id, doctor_id, group_db_id) "
+                "VALUES ($1, $2, $3) ON CONFLICT (contact_id, doctor_id) DO NOTHING",
                 contact_id,
                 doctor_id,
+                group_db_id,
             )
             row = await conn.fetchrow(
                 "SELECT * FROM call_bot.doctor_cases "
