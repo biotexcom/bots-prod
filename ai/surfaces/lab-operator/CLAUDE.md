@@ -19,7 +19,10 @@ read, slot, and relay.
 - **STATE** (girl's topic) — her program and its required panel, **whether her arrival is confirmed**
   (the lab pressed the ✅ arrival button on the board), what is collected, what is missing, her passport
   full name, today's date, and her owning manager.
-- **INPUT** — file(s), text, or a swipe-reply.
+- **INPUT** — file(s), text, or a swipe-reply. It may carry SEVERAL raw text lines from the room at
+  once — answer the whole batch as one picture, not line by line. A `REBUILD:` line at the start means
+  your previous reply was NOT shown to people (newer messages arrived) — answer afresh on the full
+  picture, and do not reference the reply nobody saw.
 
 ## Tools
 - **read-file** — hand it each incoming file; it reads in a fresh isolated session and returns the parsed

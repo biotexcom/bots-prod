@@ -65,3 +65,21 @@ def test_the_three_verdict_kinds_are_named_exactly_as_the_event_stores_them() ->
     text = _brain_text()
     for kind in ("approved", "cure_first", "rejected"):
         assert kind in text, f"the brain never names the `{kind}` verdict kind"
+
+
+def test_rebuild_directive_matches_the_engine_preamble() -> None:
+    # ф5а: the brain's REBUILD instruction ↔ the engine's REBUILD_LINE preamble.
+    from libs.flows.topic_turns import REBUILD_LINE
+
+    assert REBUILD_LINE.startswith("REBUILD:")
+    assert "REBUILD:" in _brain_text()
+
+
+def test_id_citation_tag_shape_is_pinned() -> None:
+    # `speaker_prefix` emits the `[HH:MM #id]` tag; the brain names the #id it
+    # must cite in `record_response` — pin both sides byte-identical.
+    speakers_src = (
+        _REPO / "apps" / "doctor" / "services" / "speakers.py"
+    ).read_text(encoding="utf-8")
+    assert "#{message_id}" in speakers_src
+    assert "#id" in _brain_text()
