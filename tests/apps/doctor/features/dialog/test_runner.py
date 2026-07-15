@@ -1,0 +1,328 @@
+"""ф5а T7: the doctor batch runner — a burst of lines from many writers becomes
+ONE brain turn with `#id`-tagged, speaker-attributed INPUT; REBUILD prepends its
+preamble; speaker_map + dialog_msg_ids accumulate and cap; a gone case drops."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+import structlog
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.storage.base import BaseStorage
+from aiogram.fsm.storage.memory import MemoryStorage
+from fakeredis.aioredis import FakeRedis
+
+from apps.doctor.config import DoctorGroupConfig, DoctorRegistry, DutyRow
+from apps.doctor.features.dialog.runner import build_doctor_batch_runner
+from apps.doctor.models.case import DoctorCase
+from apps.doctor.models.enums import DoctorDutyKind, DoctorGroupLabel, RoundKind
+from apps.doctor.models.snapshot import (
+    CaseHeader,
+    CaseRound,
+    DoctorCaseSnapshot,
+    FileRefEntry,
+)
+from apps.doctor.providers.operator import DoctorOperatorProcessManager
+from apps.doctor.repositories.case_repo import DoctorCaseRepository
+from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
+from apps.doctor.services.dialog_service import DoctorDialogService
+from libs.doctor_link import CaseBrainFacts, CaseHistoryReader
+from libs.flows.topic_turns import (
+    BatchInfo,
+    TopicKey,
+    TopicLine,
+    TopicTurnQueue,
+    TurnOutcome,
+)
+from libs.lab_link import CollectedSet, CollectedSetReader
+from libs.repositories.protocols import ManagerAuthChecker
+from tests.mock_server.helpers import topic_storage_key
+
+pytestmark = [pytest.mark.asyncio(loop_scope="session")]
+
+_GROUP = -100_1
+_DOCTOR_TG = 500
+_NURSE_TG = 600
+_THREAD = 42
+_CASE_ID = 11
+_CONTACT_ID = 77
+_KEY = TopicKey(chat_id=_GROUP, thread_id=_THREAD)
+
+_REGISTRY = DoctorRegistry(
+    groups=(
+        DoctorGroupConfig(
+            group_db_id=1, tg_group_id=_GROUP, label=DoctorGroupLabel.DOCTOR_1
+        ),
+    ),
+    duties=(
+        DutyRow(
+            duty_id=1,
+            doctor_id=10,
+            doctor_telegram_id=_DOCTOR_TG,
+            doctor_full_name="Иванова Наталья",
+            duty=DoctorDutyKind.SURROGATE_VERDICT,
+            group_db_id=1,
+            tg_group_id=_GROUP,
+            is_primary=True,
+        ),
+    ),
+)
+
+
+def _case() -> DoctorCase:
+    return DoctorCase(
+        id=_CASE_ID,
+        contact_id=_CONTACT_ID,
+        doctor_id=10,
+        topic_thread_id=_THREAD,
+        pending_question=False,
+        last_activity_at=datetime(2026, 7, 14, tzinfo=UTC),
+        group_db_id=1,
+    )
+
+
+def _snapshot() -> DoctorCaseSnapshot:
+    return DoctorCaseSnapshot(
+        header=CaseHeader(
+            passport_file_id="pp",
+            program="surrogate",
+            girl_name="Каримова Камила",
+            passport_name="Каримова Камила",
+            manager="Айнура",
+            checklist=["ОАК"],
+        ),
+        rounds=[
+            CaseRound(
+                no=1,
+                kind=RoundKind.PRIMARY,
+                send_id=5,
+                file_refs=[FileRefEntry(file_no=3, file_id="f-oak", kind="photo")],
+            )
+        ],
+    )
+
+
+def _line(mid: int, from_id: int, text: str, *, reply: str | None = None) -> TopicLine:
+    minute = 32 + (mid % 10)
+    return TopicLine(
+        message_id=mid,
+        from_id=from_id,
+        text=text,
+        surface="doctor_operator",
+        ts=f"2026-07-14T10:{minute:02d}:00+05:00",
+        reply_quote=reply,
+    )
+
+
+def _dialog() -> DoctorDialogService:
+    case_repo = AsyncMock(spec=DoctorCaseRepository)
+    case_repo.by_thread.return_value = _case()
+    case_repo.read_snapshot.return_value = _snapshot()
+    registry_repo = AsyncMock(spec=DoctorRegistryRepository)
+
+    async def _nurse_name(*, group_db_id: int, telegram_id: int) -> str | None:
+        return "Сидорова Анна" if telegram_id == _NURSE_TG else None
+
+    registry_repo.nurse_name.side_effect = _nurse_name
+    checker = AsyncMock(spec=ManagerAuthChecker)
+    checker.get_by_telegram_id.return_value = None
+    history = AsyncMock(spec=CaseHistoryReader)
+    history.case_brain_facts.return_value = CaseBrainFacts(
+        history="HISTORY:\n2026-07-10 — analyses collected",
+        donor_age_gate_open=True,
+        age_line_ru="донор по возрасту: открыт (24)",
+    )
+    collected = AsyncMock(spec=CollectedSetReader)
+    collected.collected_set.return_value = CollectedSet(
+        send_id=5,
+        program="surrogate",
+        passport_file_id="pp",
+        passport_name="Каримова Камила",
+        slots=(),
+    )
+    return DoctorDialogService(
+        registry=_REGISTRY,
+        case_repo=case_repo,
+        registry_repo=registry_repo,
+        checker=checker,
+        history=history,
+        collected=collected,
+    )
+
+
+class _Req:
+    def __init__(self, mapping: dict[type, Any]) -> None:
+        self._m = mapping
+        self.parent_container = None
+
+    async def get(self, t: type) -> Any:
+        return self._m[t]
+
+
+class _FakeContainer:
+    def __init__(self, mapping: dict[type, Any]) -> None:
+        self._m = mapping
+
+    def __call__(self) -> _FakeContainer:
+        return self
+
+    async def __aenter__(self) -> _Req:
+        return _Req(self._m)
+
+    async def __aexit__(self, *_a: object) -> bool:
+        return False
+
+
+def _container_with_bot(
+    *, storage: BaseStorage, dialog: DoctorDialogService | None = None
+) -> tuple[_FakeContainer, Any]:
+    from aiogram import Bot
+
+    bot = MagicMock(spec=Bot)
+    bot.id = 1
+    queue = TopicTurnQueue(FakeRedis(decode_responses=True))
+    mapping: dict[type, Any] = {
+        DoctorDialogService: dialog or _dialog(),
+        DoctorOperatorProcessManager: AsyncMock(spec=DoctorOperatorProcessManager),
+        Bot: bot,
+        BaseStorage: storage,
+        TopicTurnQueue: queue,
+    }
+    return _FakeContainer(mapping), bot
+
+
+def _info(rebuild: int = 0) -> BatchInfo:
+    return BatchInfo(waited_s=0.0, rebuild_streak=rebuild)
+
+
+async def _run(
+    container: _FakeContainer,
+    lines: tuple[TopicLine, ...],
+    info: BatchInfo,
+) -> tuple[TurnOutcome, AsyncMock]:
+    runner = build_doctor_batch_runner(container)  # type: ignore[arg-type]
+    with patch(
+        "apps.doctor.features.dialog.runner.run_topic_turn",
+        AsyncMock(return_value=TurnOutcome.POSTED),
+    ) as rtt:
+        outcome = await runner(_KEY, lines, info)
+    return outcome, rtt
+
+
+def _prompt(rtt: AsyncMock) -> str:
+    return str(rtt.await_args.kwargs["prompt"])
+
+
+async def test_first_batch_composes_place_history_state_and_tagged_input() -> None:
+    storage = MemoryStorage()
+    container, _bot = _container_with_bot(storage=storage)
+    lines = (
+        _line(601, _DOCTOR_TG, "Ок"),
+        _line(602, _NURSE_TG, "можно", reply="Ок"),
+    )
+    _outcome, rtt = await _run(container, lines, _info())
+    prompt = _prompt(rtt)
+    assert prompt.startswith("PLACE: Каримова Камила")
+    assert "HISTORY:\n2026-07-10 — analyses collected" in prompt
+    assert "STATE:\n" in prompt
+    assert "INPUT:\n[" in prompt
+    assert " #601] Иванова Наталья (врач): Ок" in prompt
+    assert "#602] Сидорова Анна (медсестра): можно (reply to: «Ок»)" in prompt
+
+
+async def test_second_batch_is_input_only() -> None:
+    storage = MemoryStorage()
+    container, _bot = _container_with_bot(storage=storage)
+    await _run(container, (_line(601, _DOCTOR_TG, "Ок"),), _info())
+    _outcome, rtt = await _run(container, (_line(603, _DOCTOR_TG, "ещё"),), _info())
+    prompt = _prompt(rtt)
+    assert prompt.startswith("INPUT:\n[")
+    assert "PLACE:" not in prompt
+    assert "HISTORY:" not in prompt
+
+
+async def test_rebuild_prepends_the_rebuild_line() -> None:
+    storage = MemoryStorage()
+    container, _bot = _container_with_bot(storage=storage)
+    _outcome, rtt = await _run(
+        container, (_line(601, _DOCTOR_TG, "Ок"),), _info(rebuild=1)
+    )
+    assert _prompt(rtt).startswith("REBUILD: your previous reply was NOT delivered")
+
+
+async def test_force_post_passes_no_pending_check() -> None:
+    storage = MemoryStorage()
+    container, _bot = _container_with_bot(storage=storage)
+    _outcome, rtt = await _run(
+        container, (_line(601, _DOCTOR_TG, "Ок"),), _info(rebuild=3)
+    )
+    assert rtt.await_args.kwargs["pending_input"] is None
+
+
+async def test_initiator_id_rides_capture_meta_on_both_batches() -> None:
+    storage = MemoryStorage()
+    container, _bot = _container_with_bot(storage=storage)
+    _o1, rtt1 = await _run(container, (_line(601, _DOCTOR_TG, "Ок"),), _info())
+    deps1 = rtt1.await_args.args[0]
+    assert deps1.capture_meta.initiator_id == _DOCTOR_TG
+    # a DIFFERENT writer opens the second batch — the FIRST opener stays.
+    _o2, rtt2 = await _run(container, (_line(602, _NURSE_TG, "можно"),), _info())
+    deps2 = rtt2.await_args.args[0]
+    assert deps2.capture_meta.initiator_id == _DOCTOR_TG
+
+
+async def test_unknown_speaker_line_is_skipped_with_warning() -> None:
+    storage = MemoryStorage()
+    container, _bot = _container_with_bot(storage=storage)
+    lines = (
+        _line(601, _DOCTOR_TG, "Ок"),
+        _line(602, 99999, "я никто"),  # stranger — not in registry/nurses/managers
+    )
+    with structlog.testing.capture_logs() as logs:
+        _outcome, rtt = await _run(container, lines, _info())
+    assert "99999" not in _prompt(rtt) and "я никто" not in _prompt(rtt)
+    assert any(e["event"] == "doctor_dialog_speaker_unknown" for e in logs)
+
+
+async def test_gone_case_drops_batch_with_audit_warning() -> None:
+    storage = MemoryStorage()
+    dialog = _dialog()
+    dialog._case_repo.by_thread.return_value = None  # type: ignore[attr-defined]
+    container, _bot = _container_with_bot(storage=storage, dialog=dialog)
+    with structlog.testing.capture_logs() as logs:
+        outcome, _rtt = await _run(container, (_line(601, _DOCTOR_TG, "Ок"),), _info())
+    assert outcome is TurnOutcome.DROPPED
+    dropped = [e for e in logs if e["event"] == "topic_batch_dropped_no_case"]
+    assert dropped and dropped[0]["lines"] == ["Ок"]
+
+
+async def test_speaker_map_and_dialog_ids_accumulate_and_cap() -> None:
+    storage = MemoryStorage()
+    container, _bot = _container_with_bot(storage=storage)
+    # Pre-seed an entered dialog with 499 speaker_map entries.
+    seed = FSMContext(storage=storage, key=topic_storage_key(_GROUP, _THREAD, 1))
+    from libs.flows.brain_dialog import BrainDialogSG
+
+    await seed.set_state(BrainDialogSG.in_dialog)
+    await seed.set_data(
+        {
+            "case_id": _CASE_ID,
+            "contact_id": _CONTACT_ID,
+            "first_turn_done": True,
+            "flow_run_id": "fid",
+            "dialog_msg_ids": list(range(499)),
+            "initiator_id": _DOCTOR_TG,
+            "speaker_map": {str(i): _DOCTOR_TG for i in range(499)},
+        }
+    )
+    await _run(
+        container,
+        (_line(601, _DOCTOR_TG, "Ок"), _line(602, _NURSE_TG, "можно")),
+        _info(),
+    )
+    data = await seed.get_data()
+    assert len(data["speaker_map"]) == 500  # 499 + 2, capped at newest 500
+    assert data["dialog_msg_ids"][-2:] == [601, 602]

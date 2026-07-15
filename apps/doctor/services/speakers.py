@@ -14,6 +14,7 @@ still cannot decide anything.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 
 from apps.doctor.config import DoctorRegistry
 from apps.doctor.models.enums import DoctorDutyKind
@@ -58,7 +59,19 @@ async def resolve_speaker(
     return None
 
 
-def speaker_prefix(speaker: Speaker, text: str) -> str:
-    """`[HH:MM] Имя (роль): текст` — the time is the doctor's own (Tashkent)."""
-    stamp = now_tashkent().strftime("%H:%M")
-    return f"[{stamp}] {speaker.name} ({speaker.role_ru}): {text}"
+def speaker_prefix(
+    speaker: Speaker,
+    text: str,
+    *,
+    message_id: int | None = None,
+    stamp: str | None = None,
+) -> str:
+    """`[HH:MM #id] Имя (роль): текст` when `message_id` is given (the batched
+    group format — the #id lets the brain cite the authorizing line), the ф5
+    `[HH:MM] …` shape otherwise. `stamp` (a `TopicLine.ts` ISO string) overrides
+    the live clock — a batch may run seconds after its lines were enqueued, so
+    the time shown is each line's OWN enqueue time (Tashkent)."""
+    when = datetime.fromisoformat(stamp) if stamp else now_tashkent()
+    hhmm = when.strftime("%H:%M")
+    tag = f"[{hhmm} #{message_id}]" if message_id is not None else f"[{hhmm}]"
+    return f"{tag} {speaker.name} ({speaker.role_ru}): {text}"

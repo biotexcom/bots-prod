@@ -9,6 +9,7 @@ speaker from the registry, and — on the first turn — composes the whole pict
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import structlog
@@ -22,8 +23,17 @@ from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
 from apps.doctor.services.speakers import Speaker, resolve_speaker, speaker_prefix
 from apps.doctor.services.verdict_context import build_verdict_state
 from libs.doctor_link import CaseHistoryReader
+from libs.flows.topic_turns import TopicLine
 from libs.lab_link import CollectedSetReader
 from libs.repositories.protocols import ManagerAuthChecker
+
+# The REBUILD preamble (ф5а §4.18-A4): the previous draft was discarded because
+# newer lines arrived — the brain must answer the full picture, not reference
+# the reply nobody saw. Shared verbatim by the doctor and lab runners.
+REBUILD_LINE = (
+    "REBUILD: your previous reply was NOT delivered — new lines arrived first; "
+    "answer on the full picture."
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -40,17 +50,6 @@ class TopicCase:
 
     case: DoctorCase
     cfg: DoctorGroupConfig
-
-
-@dataclass(frozen=True, slots=True)
-class DoctorTurn:
-    """One ready turn: who spoke, about whom, and the prompt the brain reads."""
-
-    case: DoctorCase
-    cfg: DoctorGroupConfig
-    speaker: Speaker
-    prompt: str
-    input_line: str  # the speaker-prefixed line (logged as the behavioural capture)
 
 
 class DoctorDialogService:
@@ -96,43 +95,48 @@ class DoctorDialogService:
         )
         return None if case is None else TopicCase(case=case, cfg=cfg)
 
-    async def compose_turn(
-        self,
-        *,
-        topic: TopicCase,
-        telegram_id: int,
-        text: str,
-        reply_quote: str | None,
-        first_turn: bool,
-    ) -> DoctorTurn | None:
-        """The prompt for one line. None = the writer is nobody the registry knows
-        (the group guard already blocked strangers — this is defence in depth)."""
-        case, cfg = topic.case, topic.cfg
-        speaker = await resolve_speaker(
+    async def resolve_speaker_for(
+        self, topic: TopicCase, telegram_id: int
+    ) -> Speaker | None:
+        """The line's author as the brain reads it (name + role from the
+        registry). None = a stranger (the group guard already blocked them)."""
+        return await resolve_speaker(
             self._registry,
             self._registry_repo,
             self._checker,
-            tg_group_id=cfg.tg_group_id,
-            group_db_id=cfg.group_db_id,
+            tg_group_id=topic.cfg.tg_group_id,
+            group_db_id=topic.cfg.group_db_id,
             telegram_id=telegram_id,
         )
-        if speaker is None:
-            logger.warning(
-                "doctor_dialog_speaker_unknown",
-                case_id=case.id,
-                manager_id=telegram_id,
+
+    async def compose_batch(
+        self,
+        topic: TopicCase,
+        entries: Sequence[tuple[Speaker, TopicLine]],
+        *,
+        first_turn: bool,
+        rebuild: bool,
+    ) -> str:
+        """The batched prompt (ф5а §4.5): every buffered line as a `#id`-tagged,
+        speaker-attributed INPUT line; the first turn wraps them into the whole
+        PLACE / HISTORY / STATE picture; a REBUILD preamble when the last draft
+        was discarded."""
+        lines = []
+        for speaker, line in entries:
+            prefixed = speaker_prefix(
+                speaker, line.text, message_id=line.message_id, stamp=line.ts
             )
-            return None
-        prefixed = speaker_prefix(speaker, text)
+            if line.reply_quote:
+                prefixed = f"{prefixed} (reply to: «{line.reply_quote}»)"
+            lines.append(prefixed)
+        block = "\n".join(lines)
         if first_turn:
-            prompt = await self._first_turn_prompt(case=case, prefixed=prefixed)
-        elif reply_quote:
-            prompt = f"INPUT: {prefixed}\nREPLY-TO: {reply_quote}"
+            prompt = await self._first_turn_prompt(
+                case=topic.case, input_block=block
+            )
         else:
-            prompt = f"INPUT: {prefixed}"
-        return DoctorTurn(
-            case=case, cfg=cfg, speaker=speaker, prompt=prompt, input_line=prefixed
-        )
+            prompt = f"INPUT:\n{block}"
+        return f"{REBUILD_LINE}\n{prompt}" if rebuild else prompt
 
     def _routing_duty(self, case: DoctorCase) -> DoctorDutyKind | None:
         """The case's own routed duty (ф5а §4.9): prefer the group the case was
@@ -144,9 +148,10 @@ class DoctorDialogService:
                 return row.duty
         return self._registry.routing_duty_for_doctor(case.doctor_id)
 
-    async def _first_turn_prompt(self, *, case: DoctorCase, prefixed: str) -> str:
+    async def _first_turn_prompt(self, *, case: DoctorCase, input_block: str) -> str:
         """PLACE / HISTORY / STATE / INPUT — rebuilt from the DB once per dialog
-        (K-6: re-injecting it every turn would re-anchor stale facts)."""
+        (K-6: re-injecting it every turn would re-anchor stale facts). The INPUT
+        carries the whole batch's `#id`-tagged lines (ф5а §4.5)."""
         snapshot = await self._case_repo.read_snapshot(case.id)
         header = snapshot.header
         latest = latest_round(snapshot)
@@ -170,7 +175,7 @@ class DoctorDialogService:
             f"PLACE: {name} · {_PROGRAM_RU.get(program, program)}\n"
             f"{facts.history}\n"
             f"STATE:\n{state_block}\n"
-            f"INPUT: {prefixed}"
+            f"INPUT:\n{input_block}"
         )
 
     async def touch(self, case_id: int) -> None:

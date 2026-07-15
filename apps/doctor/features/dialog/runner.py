@@ -1,9 +1,11 @@
 """The doctor batch runner (ф5а §4.5) — the conductor's per-topic turn producer.
 
-T6 bridge: this runs the buffered lines ONE-BY-ONE through the OLD per-line
-`compose_turn` shape, awaiting `run_topic_turn` per line (so the conductor's
-per-topic lock actually serializes the turns). Task 7 replaces the per-line loop
-with a single batched prompt (`compose_batch`) + REBUILD handling.
+The conductor hands one topic's buffered lines here. A burst of N lines from any
+number of writers becomes ONE brain turn on the full picture: each line is
+`#id`-tagged and speaker-attributed, the first turn wraps them into the whole
+PLACE / HISTORY / STATE picture, and a REBUILD outcome (newer lines landed while
+the turn ran) re-runs on the grown batch. The doctor holds context across turns
+via the Task-4 Redis session store.
 """
 
 from __future__ import annotations
@@ -19,11 +21,8 @@ from dishka import AsyncContainer
 
 from apps.doctor.features.board.render import force_ru
 from apps.doctor.providers.operator import DoctorOperatorProcessManager
-from apps.doctor.services.dialog_service import (
-    DoctorDialogService,
-    DoctorTurn,
-    TopicCase,
-)
+from apps.doctor.services.dialog_service import DoctorDialogService, TopicCase
+from apps.doctor.services.speakers import Speaker
 from libs.flows.brain_dialog import (
     BrainDialogSG,
     BrainTurnDeps,
@@ -35,6 +34,7 @@ from libs.flows.topic_turns import (
     TopicBatchRunner,
     TopicKey,
     TopicLine,
+    TopicTurnQueue,
     TurnOutcome,
 )
 from libs.llm.capture.model import DialogMeta
@@ -98,33 +98,44 @@ def _tool_context(
     )
 
 
-async def _enter_dialog(state: FSMContext, turn: DoctorTurn) -> dict[str, Any]:
-    """Seed the FSM on the first line of a dialog and log its start."""
+async def _enter_dialog(
+    state: FSMContext, topic: TopicCase, *, initiator_id: int
+) -> dict[str, Any]:
+    """Seed the FSM on the first line of a dialog and log its start. `initiator_id`
+    (the FIRST writer) fixes the capture identity for the whole topic-shared
+    dialog (clarify 9); `speaker_map` accumulates message_id → author (T8 cites it)."""
     data = await state.get_data()
     if await state.get_state() is not None:
         return data
     flow_run_id = str(uuid4())
     await state.set_state(BrainDialogSG.in_dialog)
     data = {
-        "case_id": turn.case.id,
-        "contact_id": turn.case.contact_id,
+        "case_id": topic.case.id,
+        "contact_id": topic.case.contact_id,
         "first_turn_done": False,
         "flow_run_id": flow_run_id,
         "dialog_msg_ids": [],
+        "initiator_id": initiator_id,
+        "speaker_map": {},
     }
     await state.set_data(data)
     logger.info(
         "doctor_dialog_started",
-        case_id=turn.case.id,
-        contact_id=turn.case.contact_id,
+        case_id=topic.case.id,
+        contact_id=topic.case.contact_id,
         flow_run_id=flow_run_id,
     )
     return data
 
 
+async def _queue_non_empty(queue: TopicTurnQueue, key: TopicKey) -> bool:
+    """The rebuild-before-send probe: newer lines are already buffered."""
+    return await queue.size(key) > 0
+
+
 def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
     """Register-per-surface runner: the conductor calls this with one topic's
-    buffered lines. T6 bridge — per-line, awaited (Task 7 batches the prompt)."""
+    buffered lines → ONE batched brain turn."""
 
     async def run(
         key: TopicKey, lines: tuple[TopicLine, ...], info: BatchInfo
@@ -134,6 +145,7 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
             manager = await request.get(DoctorOperatorProcessManager)
             bot = await request.get(Bot)
             storage = await request.get(BaseStorage)
+            queue = await request.get(TopicTurnQueue)
             topic = await dialog.case_for_topic(
                 chat_id=key.chat_id, thread_id=key.thread_id
             )
@@ -155,77 +167,75 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                     thread_id=key.thread_id,
                 ),
             )
-            outcome = TurnOutcome.POSTED
+            data = await _enter_dialog(state, topic, initiator_id=lines[0].from_id)
+            entries: list[tuple[Speaker, TopicLine]] = []
             for line in lines:
-                outcome = await _run_line_turn(
-                    line,
-                    key,
-                    state=state,
-                    request=request,
-                    dialog=dialog,
-                    manager=manager,
+                speaker = await dialog.resolve_speaker_for(topic, line.from_id)
+                if speaker is None:  # defence in depth — the guard already blocks
+                    logger.warning(
+                        "doctor_dialog_speaker_unknown",
+                        case_id=topic.case.id,
+                        manager_id=line.from_id,
+                    )
+                    continue
+                entries.append((speaker, line))
+            if not entries:
+                return TurnOutcome.DROPPED
+            prompt = await dialog.compose_batch(
+                topic,
+                entries,
+                first_turn=not data.get("first_turn_done"),
+                rebuild=info.rebuild_streak > 0,
+            )
+            speaker_map = dict(data.get("speaker_map", {}))
+            speaker_map.update(
+                {str(line.message_id): line.from_id for _, line in entries}
+            )
+            speaker_map = dict(list(speaker_map.items())[-500:])  # cap: newest 500
+            await state.update_data(
+                first_turn_done=True,
+                speaker_map=speaker_map,
+                dialog_msg_ids=[
+                    *data.get("dialog_msg_ids", []),
+                    *(ln.message_id for _, ln in entries),
+                ],
+            )
+            flow_run_id = str(data["flow_run_id"])
+            log_extra: dict[str, Any] = {
+                "flow_run_id": flow_run_id,
+                "case_id": topic.case.id,
+                "contact_id": topic.case.contact_id,
+            }
+            logger.info(
+                "doctor_dialog_turn", input=prompt, batch=len(entries), **log_extra
+            )
+            deps = _deps(
+                topic,
+                bot=bot,
+                manager=manager,
+                state=state,
+                thread_id=key.thread_id or 0,
+                flow_run_id=flow_run_id,
+                initiator_id=int(data["initiator_id"]),
+            )
+            pending = (
+                None if info.force_post else (lambda: _queue_non_empty(queue, key))
+            )
+            outcome = await run_topic_turn(
+                deps,
+                prompt=prompt,
+                tool_context=_tool_context(
                     bot=bot,
-                    topic=topic,
-                )
+                    container=request,
+                    telegram_id=entries[-1][1].from_id,
+                    contact_id=topic.case.contact_id,
+                    case_id=topic.case.id,
+                    confirmed=False,
+                ),
+                log_extra=log_extra,
+                pending_input=pending,
+            )
+            await dialog.touch(topic.case.id)
             return outcome
 
     return run
-
-
-async def _run_line_turn(
-    line: TopicLine,
-    key: TopicKey,
-    *,
-    state: FSMContext,
-    request: AsyncContainer,
-    dialog: DoctorDialogService,
-    manager: DoctorOperatorProcessManager,
-    bot: Bot,
-    topic: TopicCase,
-) -> TurnOutcome:
-    """One buffered line → one brain turn (the first one carries the whole picture)."""
-    data = await state.get_data()
-    turn = await dialog.compose_turn(
-        topic=topic,
-        telegram_id=line.from_id,
-        text=line.text,
-        reply_quote=line.reply_quote,
-        first_turn=not data.get("first_turn_done"),
-    )
-    if turn is None:
-        return TurnOutcome.DROPPED
-    data = await _enter_dialog(state, turn)
-    flow_run_id = str(data.get("flow_run_id", ""))
-    log_extra: dict[str, Any] = {
-        "flow_run_id": flow_run_id,
-        "case_id": turn.case.id,
-        "contact_id": turn.case.contact_id,
-    }
-    await state.update_data(
-        dialog_msg_ids=[*data.get("dialog_msg_ids", []), line.message_id],
-        first_turn_done=True,
-    )
-    logger.info("doctor_dialog_turn", input=turn.input_line, **log_extra)
-    await dialog.touch(turn.case.id)
-    return await run_topic_turn(
-        _deps(
-            topic,
-            bot=bot,
-            manager=manager,
-            state=state,
-            thread_id=key.thread_id or 0,
-            flow_run_id=flow_run_id,
-            initiator_id=line.from_id,
-        ),
-        prompt=turn.prompt,
-        tool_context=_tool_context(
-            bot=bot,
-            container=request,
-            telegram_id=line.from_id,
-            contact_id=turn.case.contact_id,
-            case_id=turn.case.id,
-            confirmed=False,
-        ),
-        log_extra=log_extra,
-        pending_input=None,
-    )

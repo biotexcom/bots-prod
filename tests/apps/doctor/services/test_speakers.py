@@ -126,3 +126,24 @@ def test_prefix_carries_the_tashkent_time() -> None:
 @pytest.mark.parametrize("text", ["Ок", "многострочный\nответ"])
 def test_prefix_never_loses_the_text(text: str) -> None:
     assert speaker_prefix(Speaker(name="X", role_ru="врач"), text).endswith(text)
+
+
+def test_prefix_carries_the_message_id_and_the_enqueue_stamp() -> None:
+    # ф5а §4.5: the batched form tags the #id (so the brain can cite the
+    # authorizing line) and stamps each line's OWN enqueue time, not run time.
+    line = speaker_prefix(
+        Speaker(name="Иванова Наталья", role_ru="врач"),
+        "текст",
+        message_id=12345,
+        stamp="2026-07-14T10:32:00+05:00",
+    )
+    assert line == "[10:32 #12345] Иванова Наталья (врач): текст"
+
+
+def test_prefix_without_a_message_id_keeps_the_f5_shape() -> None:
+    with patch(
+        "apps.doctor.services.speakers.now_tashkent",
+        return_value=datetime(2026, 7, 14, 14, 5, tzinfo=TASHKENT),
+    ):
+        line = speaker_prefix(Speaker(name="X", role_ru="врач"), "Ок")
+    assert line == "[14:05] X (врач): Ок"
