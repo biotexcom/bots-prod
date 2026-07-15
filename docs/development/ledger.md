@@ -1,46 +1,52 @@
-# Ledger — conveyor-2-group-engine (ф5а) EXECUTE session 2026-07-15
+# Ledger — conveyor-2-group-engine (ф5а) POST-WORK session 2026-07-15
 
-Deliverable: all 16 plan tasks implemented, TDD, one commit per task (T1 `f50b80fd` · T2 `ccac7120`
-· T3 `30022397` · T4 `7fcf6e05` · T5 `b8319fed` · T6 `5fe5534c` · T7 `8e02b023` · T8 `95f1e907` ·
-T9 `4bf1cfd1` · T10 `b3cfa129` · T11 `96825d54` · T12 `037ca809` · T13 `89f08651` + owner-directed
-`ac531983` · T14 `99f02eea` · T15 `d4a30dcf` · T16 `d4f52694`) + a DRY-gate reconciliation
-`ec0c729f` + 5 plan amendments committed the moment reality diverged.
+Quality chain over the Execute diff `754be87e..d4f52694` (18 work commits). Fixes committed in two
+tranches: `177b5216` (steps 1–5) + `734cc632` (step 6 reviewer round). Phase CLOSED at this commit.
 
 ## Step ledger
-- [x] Step 1 (Start — superpowers:executing-plans): DONE — plan read IN FULL (1868 lines incl.
-  Clarify log 1–30 + Global constraints), critical review noted the T6→T7/T8 transient states and
-  honored them; `git log` checked (HEAD `69a7cb15`, no Execute work existed); test-PG container
-  verified up; 16 todos created and driven to completed.
-- [x] Step 2 (Each task — TDD): DONE — every task ran RED → GREEN → commit; RED evidence per task
-  (e.g. T1 `AttributeError` then strategy mismatch; T2 ImportError; T11 PROBE2 2-calls; T14
-  drift-lock naming exactly the 7 unmarked modules). No 3rd-duplicate extraction was needed beyond
-  the planned `REBUILD_LINE` promotion to `libs/flows/topic_turns.py` (doctor+lab share it without
-  a cross-app import). New public symbols carry one-line docstrings (W4 gate green in `ec0c729f`);
-  `topic_turns` names checked against the dry glossary (`queue_key_for`, `build_*_runner`).
-- [x] Step 3 (Verify before claiming): DONE — every task's proving command ran fresh; the FINAL
-  full-suite proof ran with `set -o pipefail` and its own exit code read: `pytest tests/` →
-  `6727 passed, 1 xfailed` (pre-existing), exit 0, 2026-07-15. Two surprises went through
-  systematic debugging: the xdist-only E2E failures (root cause: commit-race + `created_by` is an
-  event-row column, not a payload key) and the rebuild-loop (root cause below, Step 5).
-- [x] Step 4 (Checkpoint commits): DONE — 18 work commits on master, each single-purpose with
-  explicit pathspec in BOTH `git add` and `git commit` (hook-enforced separate calls); the two
-  parallel-session files were never named.
-- [x] Step 5 (Divergence → plan first): DONE — 5 plan amendments, each committed BEFORE the code:
-  `9174bd49` (T1: `dp.fsm.strategy`, not `dp.fsm_strategy`), `67813300` (T6 bridge awaits
-  run_topic_turn; `_deps` moves in T6), `8016782f` (T8: the citation directive lands with the
-  schema key — the brain-contract test couples them), `d1ad7aa3` (T13 OWNER-DIRECTED: SpeakerRole
-  enum EN +owner; English-only brain instructions), `3b6ab283` (T15: the rebuild probe must be
-  `size > len(batch)`, not `size > 0` — an E2E-caught PLAN defect, fixed in both runners).
-- [x] Step 6 (Self-audit + doc skills): DONE — `tighten-types` pass: `mypy --strict` over all 32
-  changed source files → `Success: no issues found` (no weakening found; new types already
-  frozen/enum/`| None`). `try-except` pass: every new catch audited — all are boundary/supervisor
-  catches logging `logger.exception` → error topic; narrow suppresses are `TelegramBadRequest`-only
-  or parser APIs; no by-catch, no changes needed. NOT a mechanical-move phase → `/prove-pure-move`
-  n/a. Doc skills INVOKED via the Skill tool: `dev-ai-brain` (T13 — doctor `1-verdict.md` +
-  `CLAUDE.md`, lab `CLAUDE.md`, token pins, 3 probes; plus the owner-directed English/enum pass
-  `ac531983`) · `dev-system-spec` (T16 — `verdict.md`, `core.md`, NEW
-  `docs/system/libs/flows/topic-turns.md` + floor-list row, both logging registries) ·
-  `dev-manager-skill` NOT invoked — deliberate skip, nothing manager-visible changed (design §4.13,
-  recorded in T16).
-- [x] Step 7 (Finish): DONE — suite green (Step 3 evidence), this ledger written, hand-off updated
-  to `NEXT: Post-work` + backlog row synced, 4 process-observation rows appended this session.
+- [x] Step 0: DONE — full suite `pytest tests/` → `6727 passed, 1 xfailed` (pipefail-read);
+  anti-reward-hacking test-diff read over the range: the removed prompt asserts moved to
+  `test_runner.py`, the confirm tests were REPLACED by stronger D5/skip tests — no weakened
+  assertion to make code pass.
+- [x] Step 1: DONE — `/lint`: 22 phase-authored mypy-strict errors fixed across 6 test files
+  (None-guards before `.await_args`, `cast(AsyncMock, …)` helpers, Optional locals);
+  `test_claude_runner.py:58` left (pre-existing, non-phase). ruff-format applied to 19 drifted
+  phase files. mypy/ruff clean on the 69-file phase set.
+- [x] Step 2: DONE — conditional gates. `/db-audit` TRIGGERED (migrations/repo) → added
+  `db/migrations/doctor/003_group_db_id_index.sql` (FK index, database.md §1); fresh-DB count
+  41→42 green. `/mock-sync` NOT needed (`edit_message_reply_markup` already served). `/e2e`
+  coverage confirmed (doctor+lab dialog E2Es present). `/perf` clean. Doc gates: spec + brains
+  re-verified against shipped code (topic-turns.md, verdict.md).
+- [x] Step 3: DONE — `tooling/dry/check.sh` GREEN. The 1 NEW jscpd pair (identical
+  `_is_direct_address` in both dialog handlers) extracted → `libs/telegram/direct_address.py` + dry
+  card; symbol-index delta read (libs 495→497 new symbols) regen staged; probe cross-check recorded
+  a MISS (`tooling/dry/probe/kpi.json`) + a process-observations row. do-or-drop sweep: the one
+  `### dry` row (dry-3-fix residue, deadline 2026-08-12) not yet due.
+- [x] Step 4: DONE — `/test-quality`. 2 hypothesis property tests (TopicLine JSON roundtrip,
+  queue-key scan-parse roundtrip). Manual mutation 6/6 killed; the one survivor
+  (`MAX_BATCH_WAIT_S` cap unpinned) closed by
+  `test_continuous_chatter_still_flushes_at_the_batch_wait_cap`, kill re-verified.
+- [x] Step 5: DONE — `/audit`. bandit 0 · gitleaks clean (32 commits, `754be87e^..HEAD`) ·
+  radon avg A · vulture 1 false-positive (`supplement` is a live kwarg) · pip-audit 1 transitive
+  advisory (setuptools PYSEC-2026-3447, owner note). TopicLine schema-evolution constraint recorded
+  in topic-turns.md.
+- [x] Step 6: DONE — 6 orthogonal reviewers (sonnet) over `754be87e..177b5216`; read-only in the
+  shared tree, code-simplifier + pr-test-analyzer in worktrees (removed before final verify).
+  Findings verified + processed via receiving-code-review: 2 concurrency bugs fixed (CR1 pointer
+  resurrection on Cancel; CR2 lock-prune TOCTOU in conductor + dispatch), silent-failure hardening
+  (worker peek/commit guard, error-level drop logs, fallback-send logs, widened keyboard-retire
+  catch, confirm early-return logs), `SessionRoute` → kw_only dataclass, `TurnOutcome.commits_batch`,
+  key codec pairing, 6 coverage-gap tests (incl. 2 wiring drift-locks — mutation-proven RED when
+  the registration/flush is deleted), simplifier's 2 changes ported, 2 comment fixes. Committed
+  `734cc632`. Deferred findings recorded in the ф6 hand-off «⚠️ Owner — proposals» (not fixed by
+  design — no correctness bugs).
+- [x] Step 7: DONE — final verify: `pytest tests/` → `6737 passed, 1 xfailed` (fresh, post-format);
+  ruff+mypy clean on all 14 post-work-changed files.
+- [x] Step 8: DONE — post-work fixes committed in two tranches `177b5216` + `734cc632` (pathspec'd;
+  the parallel session's `dry-4-research-brief.md` never staged).
+- [x] Step 9: DONE — citation-sweep: `2026-07-14-conveyor-2-group-engine-{plan,design}.md` +
+  `handoff/conveyor-2-group-engine.md` → the only surviving external hit (the parent design's
+  «current phase» pointer, `2026-07-09-conveyor-2-doctor-design.md`) repointed to the ф6 hand-off;
+  the rest were self-references inside the deleted set. Deleted plan + phase-design + hand-off + ф5а
+  backlog row; seeded ф6 `conveyor-2-plans-gates` hand-off (NEXT=Design) + backlog row from the
+  §4.23-A map. Orphan sweep clean. No `worktree-agent-*` branches remain (both merged/removed).
