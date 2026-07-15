@@ -1,50 +1,47 @@
-# Ledger — conveyor-2-plans-gates (ф6) · Plan session 2026-07-15
+# Ledger — conveyor-2-plans-gates (ф6) · Execute session 2026-07-15 (evening resume)
+
+Resume session: T1–T11 were committed by the prior Execute session (which died mid
+regression-run at 17:48). This session executed T12–T16 + a T9 regression fix.
 
 ## Step ledger
-- [x] Step 1 (Read everything): DONE — read IN FULL: the ф6 design (531 lines), parent design
-  §4.1/§4.3–§4.8/§4.10–§4.12/§4.15/§4.16/§4.22 (the hand-off's READ-FIRST list), `verdict.md` +
-  `core.md` + `topic-turns.md`, probe 7 (`others/acceptance/conveyor-2/sweep/probes.py:505`),
-  and ~35 source files across `apps/potential`, `apps/doctor`, `apps/lab`, `libs/flows`,
-  `libs/telegram`, `libs/doctor_link`, `libs/lab_link` (every file the 16 changes touch — the
-  plan's "Source anchors" list is the inventory, each with file:line pins).
-- [x] Step 2 (Skill checklist): DONE — READ: python-idioms · error-handling-patterns ·
-  structured-logging · python-testing-strategies · telegram-features (+messages ref) ·
-  python-layered-architecture · python-design-patterns · async-python-patterns ·
-  postgres-patterns · redis-patterns · python-performance · mock-telegram-server ·
-  test-quality · dry (all shards). SKIPPED with proof: fastapi-patterns (no api/ file touched),
-  docker-* (no deployment change), webapp-family (no webapp file touched). tighten-types /
-  try-except = Execute-time audits. Full audit trail with per-skill reasons is in the plan.
-- [x] Step 3 (Best solution + reuse): DONE — no new library (aiogram/redis/asyncpg surfaces
-  only). External-API ledger deps verified: aiogram 3.29.1 against the INSTALLED package
-  (signature probes: `reply_parameters` on send_photo/send_media_group/send_message;
-  pin_chat_message params) + context7 `/aiogram/aiogram` (ReplyParameters current; the
-  reply_to_message_id/allow_sending_without_reply kwargs are deprecated fields). Catalog: dry
-  SKILL.md + cards-lab + cards-libs + `docs/system/dry-registry.md` + doctor symbols shard
-  (full) + targeted potential/libs/lab scans; reuse probe RE-RUN on the Plan's own slices
-  2026-07-15 (similar symbols: generic only; duplicate families in area: 0). Relocation
-  path-grep: N/A — the phase moves/renames no file.
-- [x] Step 4 (Design re-review): DONE — two real gaps found and tasked: (1) conveyor d2 reject
-  invisible to `latest_donor_verdict`/`compute_effective_program` (proven RED by a runnable
-  probe: `is_donor_rejected == False`, program stays `surrogate_donor`) → T4; (2) the shipped
-  rebuild posts ONE anchor, not per-round cards (`board_service.py:296-314`) → T10 (the design
-  flagged "confirm + extend"). No design §2 option call reversed; zero owner questions — all
-  14 ambiguities closed in the plan's Clarify log from code facts.
-- [x] Step 5 (Write the plan): DONE —
-  `docs/development/plans/2026-07-15-conveyor-2-plans-gates-plan.md` (~1380 lines): context
-  briefing + skill audit trail + external-API ledger + catalog line + norms + 14-item Clarify
-  log + 16-task graph (== the ≤16 cap — the owner's re-slice hatch NOT triggered) with
-  per-task files/interfaces/TDD/DoD/risk + the knowledge-sync task (T16 enumerates
-  `dev-system-spec` · `dev-manager-skill` · `dev-ai-brain` invocations per file) +
-  spec-coverage map (no orphans either way). `superpowers:writing-plans` invoked with the
-  dev-cycle overrides.
-- [x] Step 6 (Self-verify gate): DONE — all 16 gates PASS/N/A in the plan's
-  `## Self-verify (gate — Plan)` block; findings fixed BEFORE the block was appended
-  (missed 2nd line-builder caller `render/flow_screen.py` added to T2; `card_ops.py` added to
-  T9; every wildcard test path pinned to a real file or marked created; the T14
-  `CaseBrainFacts.plan_remaining_ru` seam made explicit). RED fixtures proven by RUNNING
-  probes against live code 2026-07-15 (six probes, results quoted in the gate block).
-- [x] Step 7 (Test scope): DONE — the one canonical command `pytest tests/` named in T16 as
-  the phase gate; per-task targeted runs named inside each task.
-- [x] Step 8 (Finish): DONE — this ledger; hand-off re-aimed to NEXT: Execute; backlog row
-  synced; pathspec-only commits (parallel session's dirty `tooling/dry/*` +
-  `dry-4-research-brief.md` never staged) — hashes in the hand-off checklist.
+- [x] Step 1 (Start — executing-plans): DONE — loaded the plan + hand-off; `git log`
+  confirmed T1–T11 committed (`fc5c4cd3` = T11); reviewed critically; resumed at T12 without
+  redoing done work. `superpowers:executing-plans` invoked (worktree/subagent sub-steps skipped
+  per house rules).
+- [x] Step 2 (Each task TDD): DONE — T12–T16 each RED→GREEN with its own pathspec commit:
+  T12 `a8b3f56f` (conveyor treatment entry), T13 `380b14b5` (calendar strip + weekday seatbelt),
+  T14 `2ea28f60` (ОЖИДАЕТСЯ composers), T15 `2ef923df` (honest stale-✅), T16 `b0d47b06`
+  (knowledge sync + readers-checklist). Failing test written first each time (confirmed RED for
+  the right reason on new modules); minimal GREEN; strict-typed / narrow-except / logged as-went.
+- [x] Step 3 (Verify before done): DONE — every completion gate ran the proving command FRESH +
+  unpiped (`set -o pipefail`, read exit code). LIVE acceptance for T13: ф1 probe 7 GREEN on the
+  live dev bot (`runs/t13-after/probe-07.md` — CALENDAR strip reached the brain, «эта пятница» →
+  2026-07-17, confirm printed «пятница»; bot started 18:33 > code, грабля-15 satisfied).
+- [x] Step 4 (Checkpoint commits): DONE — one small pathspec commit per task; `git show --stat`
+  after each confirmed no parallel-session sweep (the ad-hoc session's `dry-4-research-brief.md` +
+  `process-observations.md` + `kpi.json` stayed dirty, never staged).
+- [x] Step 5 (Divergence/scope): DONE — one real divergence surfaced + fixed: a **T9 regression**
+  (`_round_kind_for_send` added a `pool.fetchval` the 3 mock-based lock tests never fed →
+  `StopAsyncIteration`; the dead session never caught it). Fixed forward `db75aadd`. The full-gate
+  (T16) surfaced 3 more uncaught debts (T7 `_TOOL_MODULES` gap + donor-clock test; T10
+  `board_service.py` > 1000 lines; a T13-induced clock-user drop) — all resolved in T16. `others/
+  acceptance/snap.py` fixed (missing doctor providers; gitignored tooling).
+- [x] Step 6 (Pre-hand-off self-audit + doc skills): DONE — ruff + mypy clean on every changed
+  file; strict types + narrow excepts written as-went (mypy zero-issue on all touched prod files).
+  Doc-skill sync (read each file before editing, never from memory):
+  **dev-ai-brain** — followed for the T13 (`8-producer.md` CALENDAR-lookup rule) + T15
+  (`doctor-operator/1-verdict.md` + `lab-operator/CLAUDE.md` synthetic-line rule) brain edits;
+  bracketed interface token `[нажал ✅ …]` kept byte-identical to `SYNTHETIC_CONFIRM_PRESS` (dry
+  drift-lock green). **dev-system-spec** — synced (read-then-edit): `topic-turns.md`,
+  `doctor/verdict.md`, `doctor/core.md`, `potential/track-b.md`, `normalizer-lifecycle.md`, and
+  the doctor/potential/lab `logging-events.md` registries to match shipped T9/T12/T13/T14/T15
+  code. **dev-manager-skill** — the two QA skills (`potential-track-b-conveyor`,
+  `potential-track-d`) already carry the gate/plan-hint wording from their own tasks (T1–T6); the
+  T12–T15 changes are internal (no manager-facing gate/plan-hint wording change), so no edit was
+  owed; `track-d.md` ConduitGates present from T4.
+- [x] Step 7 (Finish): DONE — full canonical gate `pytest tests/` → **6892 passed, 1 xfailed**
+  (one pre-existing parallel-load flake, `test_donor_try_sink.py::test_record_yes…`, passes
+  deterministically in isolation + file scope); `/lint` clean on changed files; readers-checklist
+  (`test_f6_readers_checklist.py`) proves the report + summary readers ignore the new
+  `verdict_event_id`/`plan_step` keys (zero new event types). This ledger written; hand-off →
+  NEXT: Post-work; backlog synced; commits pathspec-only.

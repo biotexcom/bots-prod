@@ -10,8 +10,27 @@ zero-context 16-task execution spec; its "Context briefing" lists everything els
 ## Checklist
 - [x] Design · commit `d5f9b1b6`
 - [x] Plan · commit `cdbd4cac`
-- [~] Execute · IN PROGRESS — 14/16 tasks done (T1–T14), all green + committed
+- [x] Execute · DONE — 16/16 tasks (T1–T16) + a T9 regression fix, all green + committed.
+  Full gate `pytest tests/` → 6892 passed, 1 xfailed (T16 `b0d47b06`). Ledger complete.
 - [ ] Post-work · commit `<hash>`
+
+## NEXT: Post-work
+Execute is complete. The Post-work chain (`dev-post-work`) owns: `/lint` → `/test-quality` →
+`/audit` reviewer fan-out over the whole diff, then the merge decision (owner big-bang — do NOT
+merge to `main`). Watch items for Post-work:
+- **One parallel-load test flake:** `tests/apps/potential/adapters/test_donor_try_sink.py::
+  test_record_yes_switches_program_writes_event_and_forwards` failed once under the full `-n auto`
+  suite, passes deterministically in isolation + file scope (real-PG forward timing). Not a T-task
+  regression; triage for a stabilization (it joins the doctor_dispatch lock tests as timing-flaky
+  under load).
+- **Pre-existing repo-wide lint debt (NOT ф6, NOT in `/lint` scope):** a full `ruff check apps/
+  tests/ libs/` reports ~41 E501/B008/F401 across older files (incl. call_bot `*_hypothesis.py`,
+  test-factory defaults). `/lint` is changed-files-scoped so it never surfaced; flagged for a
+  separate cleanup, not this phase.
+- **Accepted debt (allowlisted in `tooling/dry/size-baseline.json`):** `board_service.py` at 1013
+  lines (crossed the 1000 cap in T10) — a split is out of ф6 scope.
+- **Owner — proposals** (carried below, unchanged) + applied-sync `timezone.md` row (T13) and
+  `main.md` boot helpers.
 
 ## Execute progress (partial — RESUME AT T15)
 **T12–T14 + a T9-regression fix landed 2026-07-15 (evening resume session).**
@@ -212,10 +231,10 @@ GREEN after is the phase's acceptance evidence). T16 is the knowledge-sync + ful
 - process-observations appended this session: 0 (honest zero — no rule/skill defect noticed).
 
 ## NEXT
-Execute — invoke `dev-execute` → RESUME at **T15** (T1–T14 done, `git log`), then T16 (the full
-`pytest tests/` + `/lint` + `/mock-sync` + knowledge-sync closer). Plan:
-`docs/development/plans/2026-07-15-conveyor-2-plans-gates-plan.md`. T15/T16 are fully specced.
-A DROPPED `others/acceptance/logs/bot.log` is from this session's live probe-7 run (dev bot was
+Post-work — invoke `dev-post-work` (see «NEXT: Post-work» at the top for the reviewer chain +
+watch items). Execute is COMPLETE: T1–T16 + the T9 fix, all committed, full gate green
+(`b0d47b06`; ledger `docs/development/ledger.md`). Do NOT merge to `main` (owner big-bang).
+A DROPPED `others/acceptance/logs/bot.log` is from this session's live probe-7 run (dev bot
 stopped after); restart the dev bot before any further live probe (грабля 15).
 
 ## OUT of scope
