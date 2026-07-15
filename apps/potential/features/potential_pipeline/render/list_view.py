@@ -28,6 +28,10 @@ from apps.potential.features.potential_pipeline.callbacks import (
 )
 from apps.potential.features.potential_pipeline.render.formatting import (
     format_candidate_view,
+    plan_hint_for_row,
+)
+from apps.potential.features.potential_pipeline.render.full_text_block import (
+    format_full_text_block,
 )
 from apps.potential.features.potential_pipeline.render.idle_line import build_idle_line
 from apps.potential.features.potential_pipeline.render.keyboard_parts import (
@@ -48,7 +52,7 @@ from apps.potential.models.enums import (
     PriorityGroup,
     ProgramType,
 )
-from apps.potential.models.list_page import ListPageData
+from apps.potential.models.list_page import CandidateRow, ListPageData
 from libs.core.timezone import business_today
 from libs.telegram.colored_button import ButtonStyle, styled_button
 from libs.telegram.edit_message import edit_message
@@ -63,6 +67,15 @@ _PROGRAM_ICONS: dict[str, str] = {
     ProgramType.SURROGATE_DONOR: "👑",
     ProgramType.DONOR: "👶",
 }
+
+
+def _append_idle_plan_hint(state_lines: list[str], row: CandidateRow) -> None:
+    """ф6 §4.3-E: append the remaining-plan hint blockquote to an idle row's
+    state lines (no-op when nothing remains)."""
+    hint_ru, hint_uz = plan_hint_for_row(row)
+    block = format_full_text_block(full_ru=hint_ru, full_uz=hint_uz)
+    if block:
+        state_lines.append(block)
 
 
 def _with_unseen_badge(display_name: str, unseen: int) -> str:
@@ -116,6 +129,7 @@ def build_list_text(data: ListPageData, *, today: date | None = None) -> str:  #
             sl = [idle_line]
             if idle_full:
                 sl.append(idle_full)
+            _append_idle_plan_hint(sl, row)
             lines.append(
                 ListTemplates.row(
                     index=i, name=display_name, state_lines=sl, program_icon=icon
@@ -130,6 +144,7 @@ def build_list_text(data: ListPageData, *, today: date | None = None) -> str:  #
                 sl = [idle_line]
                 if idle_full:
                     sl.append(idle_full)
+                _append_idle_plan_hint(sl, row)
                 lines.append(
                     ListTemplates.row(
                         index=i, name=display_name, state_lines=sl, program_icon=icon

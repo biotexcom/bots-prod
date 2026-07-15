@@ -23,6 +23,9 @@ from apps.potential.features.potential_pipeline.render.track_d_list_line import 
     build_track_d_list_line,
 )
 from apps.potential.features.potential_pipeline.render.track_line import TrackLine
+from apps.potential.features.potential_pipeline.render.verdict_plan_hint import (
+    plan_hint_texts,
+)
 from apps.potential.models.enums import (
     FilterCategory,
     PriorityGroup,
@@ -110,6 +113,24 @@ def _count_overdue_tracks(row: CandidateRow, today: date) -> int:
     return count
 
 
+def plan_hint_for_row(row: CandidateRow) -> tuple[str, str]:
+    """ф6 §4.3-E: the row's remaining-plan hint as (full_ru, full_uz) Markdown,
+    ('', '') when nothing remains. When a partial re-take is ACTIVE, the hint
+    LEADS with the bold «Сдаёт: {labels}.» line (omitted when its text is empty,
+    Clarify 1); attributed when BOTH doctors still have remaining steps."""
+    both = bool(row.verdict_plan.remaining("doctor_1st")) and bool(
+        row.verdict_plan.remaining("doctor_2nd")
+    )
+    hint_ru, hint_uz = plan_hint_texts(row.verdict_plan.remaining(), attributed=both)
+    a = row.analyses
+    if a.kind is TrackBStageKind.ACTIVE and a.is_retake and a.full_ru:
+        bold_ru = f"**Сдаёт: {a.full_ru}.**"
+        bold_uz = f"**Topshiradi: {a.full_uz or a.full_ru}.**"
+        hint_ru = f"{bold_ru}\n{hint_ru}" if hint_ru else bold_ru
+        hint_uz = f"{bold_uz}\n{hint_uz}" if hint_uz else bold_uz
+    return hint_ru, hint_uz
+
+
 def format_candidate_view(  # noqa: C901, PLR0912
     row: CandidateRow,
     today: date | None = None,
@@ -173,6 +194,12 @@ def format_candidate_view(  # noqa: C901, PLR0912
         expandables.append(
             ListExpandable(icon="", full_ru=main_tl.full_ru, full_uz=main_tl.full_uz)
         )
+
+    # ф6 §4.3-E: the live remaining-plan hint under EVERY main line (started
+    # steps already left `remaining()`, so a live line is never duplicated).
+    hint_ru, hint_uz = plan_hint_for_row(row)
+    if hint_ru or hint_uz:
+        expandables.append(ListExpandable(icon="", full_ru=hint_ru, full_uz=hint_uz))
 
     if treatment_tl and (treatment_tl.full_ru or treatment_tl.full_uz):
         expandables.append(
