@@ -10,10 +10,49 @@ zero-context 16-task execution spec; its "Context briefing" lists everything els
 ## Checklist
 - [x] Design · commit `d5f9b1b6`
 - [x] Plan · commit `cdbd4cac`
-- [~] Execute · IN PROGRESS — 8/16 tasks done (T1–T8), all green + committed
+- [~] Execute · IN PROGRESS — 14/16 tasks done (T1–T14), all green + committed
 - [ ] Post-work · commit `<hash>`
 
-## Execute progress (partial — resume at T9)
+## Execute progress (partial — RESUME AT T15)
+**T12–T14 + a T9-regression fix landed 2026-07-15 (evening resume session).**
+- T12 `a8b3f56f` — conveyor treatment entry (GRILL-9): `on_treatment_stage` opens the pending
+  🤒 step into the SAME `VerdictTreatmentSG` flow with `conveyor_mode`; stage-2 records ONE
+  stamped `ACTION_SCHEDULED` (no legacy pair). Tests: `test_conveyor_treatment.py` (+ service).
+- **T9 follow-up fix `db75aadd`** — T9's `_round_kind_for_send` added an extra `pool.fetchval`
+  (is_retake) to `dispatch_one`, but the 3 mock-based lock unit-tests in `test_doctor_dispatch.py`
+  had fixed-length `side_effect`s → `StopAsyncIteration`. The interrupted session died mid
+  regression-run (17:48) and never caught it. Fed the extra value; real-DB round_kind test was
+  already green. **Watch for more T9–T11 fallout the dead session never verified.**
+- T13 `380b14b5` — CALENDAR strip + weekday seatbelt. `apps/potential/common/calendar_strip.py`
+  (`calendar_strip` + `weekday_mismatch`); wired into `producer_dialog._first_turn_prompt` +
+  `text_input_cli` first-input branch; seatbelt in `on_confirm` (refuses a FACTS date that
+  clashes with a named weekday → feeds `SEATBELT:` back, one extra confirm turn). Brain rule
+  `8-producer.md` rewritten to a CALENDAR lookup; `timezone.md` registry row added (applied-sync).
+  **LIVE probe 7 GREEN** (`others/acceptance/conveyor-2/sweep/runs/t13-after/probe-07.md`): the
+  strip reached the brain (`пт 17`), «эта пятница» → 2026-07-17, confirm printed «пятница». Bot
+  started 18:33 > code — freshness OK. Also fixed `others/acceptance/snap.py` (was missing the
+  doctor providers → GraphMissingFactoryError; gitignored throwaway tooling).
+- T14 `<this-commit's parent>` (`feat(ф6 T14)`) — ОЖИДАЕТСЯ composers. Pure
+  `apps/doctor/services/expected_line.py` + `apps/lab/services/expected_line.py`
+  (+ `expected_line_for_snapshot`); `CaseBrainFacts.plan_remaining_ru` (defaulted) filled from
+  `card.verdict_plan.remaining()` in the adapter; doctor line appended in `build_verdict_state`
+  + rides `context.expected` via the runner (`expected_line_for` + FSM `expected_line`); lab line
+  joins the first-turn prompt + `context.expected`, guarded by a `ValidationError` degrade (a
+  malformed snapshot → no line, never a dead turn). Golden STATE test updated.
+
+**NEXT = T15** (stale-✅ honesty). NOT started. `try_begin_exclusive` is a clean read-only
+pre-check to add to `TopicTurnConductor` (lock free AND `queue.size == 0`); `submit_exclusive`
+stays unchanged (its `rt.lock.locked()` check is the TOCTOU belt). Then T16 (full gate +
+`/mock-sync` + knowledge sync). See the plan T15/T16 sections — fully specced.
+
+**Still-dirty tree (parallel ad-hoc session, NEVER commit with the phase):**
+`docs/development/plans/2026-07-10-dry-4-research-brief.md`,
+`docs/development/process-observations.md`, `tooling/dry/probe/kpi.json`. Every phase commit
+this session used explicit pathspec + `git show --stat` to confirm no sweep.
+
+---
+
+## Earlier progress (T1–T8, from the pre-resume session)
 Done, each its own green pathspec commit (newest last):
 - T1 `c7491e91` — verdict_plan fold (+FoldedStates/CandidateRow/PotentialCardData field)
 - T2 `c77f4279` + fix `f85d63de` — card verdict lines; **fix**: plan-hint labels are MARKDOWN
@@ -39,8 +78,10 @@ instruction text is STRICTLY English — even a fixed question the surface asks 
 described in English, never pasted as legacy RU. Interface tokens (`[[CONFIRM]]`, `[[TOAST: …]]`,
 tool/arg names) stay byte-identical.
 
-**NEXT TASK = T9** (secondary rounds). Discrete foundation FIRST (plan gotcha, all proven
-absent): `GroupSender.send_photo` gains `reply_parameters` (`send_message` already has it,
+**[HISTORICAL — T9 is DONE, `a474e26a`. Kept for the mock-parity/`/mock-sync` reminder at
+T16: `GroupSender.send_photo`'s `reply_parameters` still needs mock capture + a mock-feature
+test in T16.]** NEXT TASK = T9 (secondary rounds). Discrete foundation FIRST (plan gotcha, all
+proven absent): `GroupSender.send_photo` gains `reply_parameters` (`send_message` already has it,
 group_sender.py:131) → thread through `card_ops.post_card_photo` (the ONE caller of
 `sender.send_photo` on this surface) → mock parity (capture `reply_parameters.message_id` as
 `reply_to_message` in `tests/mock_server/methods/media.py` + `messages.py` + a mock-feature test
@@ -171,9 +212,11 @@ GREEN after is the phase's acceptance evidence). T16 is the knowledge-sync + ful
 - process-observations appended this session: 0 (honest zero — no rule/skill defect noticed).
 
 ## NEXT
-Execute — invoke `dev-execute` → implement
-`docs/development/plans/2026-07-15-conveyor-2-plans-gates-plan.md` task-by-task (16 commits +
-the T16 full gate).
+Execute — invoke `dev-execute` → RESUME at **T15** (T1–T14 done, `git log`), then T16 (the full
+`pytest tests/` + `/lint` + `/mock-sync` + knowledge-sync closer). Plan:
+`docs/development/plans/2026-07-15-conveyor-2-plans-gates-plan.md`. T15/T16 are fully specced.
+A DROPPED `others/acceptance/logs/bot.log` is from this session's live probe-7 run (dev bot was
+stopped after); restart the dev bot before any further live probe (грабля 15).
 
 ## OUT of scope
 - ф7+ (messaging/inbox/voice/`read_case_file`/deliveries map), ф8 (triage/shelf), ф9 (program
