@@ -27,7 +27,7 @@ Fresh-DB migration count: 39 (`tests/libs/test_migrate_fresh_db.py`).
 
 Trigger: `EventCandidateLabSink.analyses_collected` (`apps/potential/adapters/lab_sink.py`) fires `fire_dispatch` (supervised f&f, D2) after the `analyses_collected` milestone. Also fires on the duplicate-skip path (idempotent retry).
 
-`DoctorDispatchService.dispatch_one` (`apps/potential/services/doctor_dispatch.py`):
+`DoctorDispatchService.dispatch_one` (`apps/potential/services/doctor_dispatch.py`) — the whole check→dispatch→insert body is serialized per `(contact_id, send_id)` by an in-process `asyncio.Lock` (`_DISPATCH_LOCKS`, ф5а D3): two concurrent triggers (the inline fire + the `*/5` sweep) can no longer both pass the pre-side-effect SELECT and double-post one girl; the second waits, then hits step 1. TRIPWIRE: this holds ONLY because the bot is single-process/single-worker (architecture-LOCKED); workers > 1 would need `pg_try_advisory_lock`. The at-least-once residue REMAINS by design (§4.5): a crash AFTER the Telegram sends but BEFORE the `sent_to_doctor` insert → the sweep re-sends.
 1. SELECT-then-skip on `sent_to_doctor` per `send_id` → return True early (`doctor_dispatch_skipped_duplicate`).
 2. contact `name` + effective program (`compute_effective_program`); an invalid program → False, `doctor_dispatch_failed` reason=`no_program`.
 3. `DoctorDispatcher.dispatch_case` (port `libs/doctor_link`); `DoctorNotConfiguredError` → False, reason=`not_configured` (the sweep retries).
@@ -39,9 +39,9 @@ Retry sweep: `DoctorDispatchService.run_sweep_once` — `analyses_collected` wit
 
 ## Board card + personal topic (`apps/doctor/services/board_service.py`)
 
-`DoctorBoardService` — every render entrypoint calls `force_ru()` (Grill-1: dispatch runs in the lab operator's `uz` context). Sequential awaits, no f&f (C7).
+`DoctorBoardService` — every render entrypoint calls `force_ru()` (parent design §5.1 family: dispatch runs in the lab operator's `uz` context). Sequential awaits, no f&f (a render failure must surface).
 - `open_case_surface` — board card (General thread) + eager personal topic + pinned passport card; returns `(board_mid, thread_id, topic_card_mid)`; idempotent on a recorded round.
-- `post_to_topic` — THE post choke point (Grill-5): 0 items → `send_message`; 1 → `send_document/photo/video`; 2–10 documents → `send_media_group`; >10 → ≤10 chunks. F-Z4a self-heal: thread-gone → `mark_topic_swept` + `forget_thread` + `ensure_topic` + retry ONCE.
+- `post_to_topic` — THE post choke point (parent design §5.5): 0 items → `send_message`; 1 → `send_document/photo/video`; 2–10 documents → `send_media_group`; >10 → ≤10 chunks. F-Z4a self-heal: thread-gone → `mark_topic_swept` + `forget_thread` + `ensure_topic` + retry ONCE.
 - `ensure_topic` — 📂 create/rebuild: `ensure_personal_topic(key=f"case:{id}")` + post+pin passport card; a rebuild re-posts `snapshot.rounds[].file_refs` 1:1.
 - `record_round` — the ONE `file_no` assignment site (Grill-3): append the round with append-only ordinals + `card_posted` event.
 - `refresh_board_keyboard` (📂 blue↔green) · `toggle_list` (📋 checklist from `header.checklist`).

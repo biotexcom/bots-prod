@@ -152,3 +152,18 @@ Retired in fix-2: `lab_final_check_error` (H1 now routes through `lab_intake_err
 | `gcs_reupload_started` / `_completed` / `gcs_reupload_row_failed` / `gcs_reupload_file_gone` | INFO/ERROR/WARNING | (`libs.files.reconcile`) `file_row_id`, `count` |
 | `gcs_orphan_sweep_started` / `_completed` | INFO | (`libs.files.reconcile`) `env`, `listed`, `deleted` |
 | `vision_infra_error` / `vision_error_throttled` / `document_read_dead_letter` | ERROR/WARNING/WARNING | (`libs.vision.escalation` / `libs.llm.engine.document_reader`) `source`, `cause`, `detail` |
+
+## ф5а — the per-topic conductor (lab surface)
+
+The lab dialog rides the shared conductor + engine; the conductor/engine rows
+(`topic_line_enqueued` · `topic_batch_started` · `topic_batch_failed` ·
+`topic_runner_missing` · `topic_queue_recovered` · `topic_turns_task_failed` ·
+`brain_dialog_rebuild_streak_capped` · `brain_dialog_turn_rebuilt` ·
+`brain_dialog_marker_scrubbed`) are catalogued with their keys in
+`system/apps/doctor/logging-events.md` (shared engine — same names, both
+surfaces). Lab-flow rows:
+
+| event | level | where |
+|---|---|---|
+| `topic_batch_dropped_no_case` | WARNING | `apps/lab/features/dialog/runner.py::build_lab_batch_runner` — the girl topic died between enqueue and run; the line texts ride the event |
+| `topic_confirm_skipped_stale` | INFO | `apps/lab/features/dialog/handlers.py::on_lab_confirm` — buffered lines / a turn in flight; the ✅ commit is skipped, the rebuild re-presents it |

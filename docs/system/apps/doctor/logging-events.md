@@ -57,3 +57,30 @@ Engine-family events emitted by the shared dialog engine on this surface
 (`libs/flows/brain_dialog.py` — the names are libs-wide, not doctor-specific):
 `brain_dialog_silent_pass` (INFO, `reason` — the §4.18-A5 explicit silent pass) and
 `brain_dialog_silent_line_ignored` (WARNING — a marker mixed with a body).
+
+## ф5а — the per-topic conductor + the D5/B1 confirm
+
+Conductor/engine rows (shared engine — the same names fire on the lab surface;
+also catalogued in `system/apps/lab/logging-events.md`):
+
+| event | level | where | keys |
+|---|---|---|---|
+| `topic_line_enqueued` | INFO | `libs/flows/topic_turns.py::TopicTurnConductor.submit` | `chat_id`, `thread_id`, `message_id`, `surface`, `urgent`, `queue_len` |
+| `topic_batch_started` | INFO | `…::_worker` | `chat_id`, `thread_id`, `size`, `waited_s`, `rebuild_streak` |
+| `topic_batch_failed` | ERROR (exception) | `…::_worker` — runner raised; NO commit (restart-safe retry) | `chat_id`, `thread_id` |
+| `topic_runner_missing` | ERROR | `…::_worker` — wiring bug; lines preserved | `surface`, `chat_id`, `thread_id` |
+| `topic_queue_recovered` | INFO | `…::flush_pending_on_startup` | `chat_id`, `thread_id`, `size` |
+| `topic_turns_task_failed` | ERROR | the conductor's supervised-task done-callback | exc_info |
+| `topic_queue_flush_startup_failed` | ERROR (exception) | `main.py::_post_startup_catchup` | — |
+| `brain_dialog_rebuild_streak_capped` | WARNING | `…::_worker` — force_post from the next run | `chat_id`, `thread_id` |
+| `brain_dialog_turn_rebuilt` | INFO | `libs/flows/brain_dialog.py::_turn_task_body` — draft discarded, nothing posted | `reply_len` + log_extra |
+| `brain_dialog_marker_scrubbed` | WARNING | `…::scrub_marker_fragments` — a stray `[[…` fragment dropped | log_extra |
+
+Doctor-flow rows:
+
+| event | level | where | keys |
+|---|---|---|---|
+| `topic_batch_dropped_no_case` | WARNING | `features/dialog/runner.py::build_doctor_batch_runner` — the topic died between enqueue and run; the line TEXTS ride the event (auditable) | `chat_id`, `thread_id`, `lines` |
+| `doctor_confirm_refused_no_rights` | INFO | `features/dialog/handlers.py::_run_doctor_confirm` — the D5 press gate | `case_id`, `manager_id` |
+| `topic_confirm_skipped_stale` | INFO | `_run_doctor_confirm` — buffered lines / a turn in flight; the rebuild re-presents ✅ | `case_id` |
+| `doctor_topic_swept_memory_cleared` | INFO | `scheduled_jobs.py::_run_doctor_topic_sweep_once` — the D6 session memory of a swept case is cleared | `case_id` |
