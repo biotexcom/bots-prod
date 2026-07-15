@@ -156,14 +156,13 @@ def test_text_without_a_whole_marker_line_is_never_touched(body: str) -> None:
 
 
 # A reason is a single LINE — the marker is whole-line by contract, so a newline
-# inside it is not a marker at all and the parser leaves it alone.
+# inside it is not a marker at all and `split_silent_line` leaves it alone.
 #
-# KNOWN GAP (open, not fixed here): that means a brain which emits `[[SILENT:` and
-# `]]` on two lines has its raw marker posted VERBATIM to the doctor — the one
-# `_split_marker_line` branch that neither strips nor logs. Closing it is an
-# engine-wide decision (lab + producer share this parser), so it is carried to the
-# ф5а seed rather than patched under a doctor phase. The filter below keeps this
-# property honest about what it does and does NOT prove.
+# The split-marker case (a brain emitting `[[SILENT:` and `]]` on two lines) is no
+# longer a gap: ф5а's engine-wide `scrub_marker_fragments` runs in the shared turn
+# body AFTER the whole-line splits and removes any surviving fragment on ANY
+# surface — the property below pins that closure. `split_silent_line` itself stays
+# whole-line-only (this filter keeps that property honest about what IT proves).
 _REASON = st.text(min_size=1, max_size=40).filter(
     lambda r: "]]" not in r and "\n" not in r
 )
@@ -178,3 +177,16 @@ def test_a_whole_marker_line_is_always_stripped_and_never_leaks(
     rest, parsed = split_silent_line(f"{body}\n[[SILENT: {reason}]]")
     assert "[[SILENT:" not in rest
     assert parsed == (reason.strip() or None)
+
+
+@given(_MARKER_FREE, st.text(min_size=1, max_size=40).filter(lambda r: "]]" not in r))
+@settings(max_examples=200, deadline=None)
+def test_a_split_marker_never_reaches_a_human(body: str, reason: str) -> None:
+    """ф5а carried finding 1: an UNTERMINATED `[[SILENT:` start (e.g. the reason
+    wrapped onto a second line) is scrubbed by the engine-wide pass — the raw
+    marker can no longer reach a person on ANY surface."""
+    from libs.flows.brain_dialog import scrub_marker_fragments
+
+    leaked = f"[[SILENT: {reason}\n...continuation]]\n{body}"
+    out = scrub_marker_fragments(leaked, {})
+    assert "[[SILENT:" not in out

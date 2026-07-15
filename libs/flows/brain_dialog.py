@@ -34,6 +34,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from libs.core.i18n import current_lang
 from libs.core.uzbek_latin import guard_uzbek_latin
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
+from libs.flows.topic_turns import TurnOutcome
 from libs.llm.capture.model import DialogMeta, DialogOutcome, TurnKind
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.llm.engine.claude_runner import fire_and_forget_stream, run_once
@@ -150,6 +151,43 @@ def split_photo_line(text: str) -> tuple[str, str | None]:
 def split_silent_line(text: str) -> tuple[str, str | None]:
     """Strip the FIRST whole `[[SILENT: <reason>]]` line; return (text, reason)."""
     return _split_marker_line(text, SILENT_PREFIX)
+
+
+# The four value-carrying markers whose stray fragments must never reach a
+# person. `[[CONFIRM]]` is deliberately absent — it keeps its structural
+# contract (`split_confirm_sentinel`) and never leaks a value.
+_SCRUB_PREFIXES = (SILENT_PREFIX, TOAST_PREFIX, FACTS_PREFIX, PHOTO_PREFIX)
+
+
+def scrub_marker_fragments(text: str, log_extra: dict[str, Any]) -> str:
+    """Engine-wide safety net (ф5а carried finding 1): after the well-formed
+    whole-line marker splits have run, drop any SURVIVING marker fragment so a
+    raw `[[…` can never reach a person on ANY surface. A line whose stripped form
+    starts with a marker prefix is dropped; if it does NOT close with `]]` (the
+    reason wrapped onto the next line — the split-marker leak, PROBE1), every
+    following line through the first that ends with `]]` is dropped too. Pure but
+    for one WARNING (`brain_dialog_marker_scrubbed`) logged once when it drops."""
+    lines = text.split("\n")
+    kept: list[str] = []
+    dropped = False
+    i = 0
+    while i < len(lines):
+        stripped = lines[i].strip()
+        if stripped.startswith(_SCRUB_PREFIXES):
+            dropped = True
+            if stripped.endswith(TOAST_SUFFIX):
+                i += 1
+                continue
+            i += 1  # unterminated — consume through the line that closes it
+            while i < len(lines) and not lines[i].strip().endswith(TOAST_SUFFIX):
+                i += 1
+            i += 1  # include the closing line
+            continue
+        kept.append(lines[i])
+        i += 1
+    if dropped:
+        logger.warning("brain_dialog_marker_scrubbed", **log_extra)
+    return "\n".join(kept)
 
 
 @dataclass(frozen=True, slots=True)
@@ -474,7 +512,8 @@ async def _turn_task_body(
     tool_context: ToolContext,
     log_extra: dict[str, Any],
     capture: DialogHandle | None = None,
-) -> None:
+    pending_input: Callable[[], Awaitable[bool]] | None = None,
+) -> TurnOutcome:
     final_text, error_text = await run_once(
         deps.bot,
         deps.target.chat_id,
@@ -494,7 +533,7 @@ async def _turn_task_body(
             state=current,
             **log_extra,
         )
-        return
+        return TurnOutcome.DROPPED
 
     if error_text or not final_text:
         classified = ClaudeBannerTemplates.classify_error(error_text or "")
@@ -513,15 +552,27 @@ async def _turn_task_body(
         # the manager is never stranded in the busy window.
         await _send_banner(deps, banner, classified.category)
         await deps.state.set_state(BrainDialogSG.in_dialog)
-        return
+        # An error banner IS a visible answer — commit the batch (a group turn
+        # must not spin on a paid retry loop, grill №2).
+        return TurnOutcome.POSTED
 
     silenced = _resolve_silent_pass(final_text, log_extra)
     if silenced is None:
         # §4.18-A5: an explicit silent pass — post NOTHING; capture already
         # recorded the turn (an auditable miss, G3); input stays open.
         await deps.state.set_state(BrainDialogSG.in_dialog)
-        return
+        return TurnOutcome.SILENT
     final_text = silenced
+
+    # ф5а rebuild-before-send (§4.18-A4): if newer lines landed while this turn
+    # ran, this draft answered a stale picture — discard it (post NOTHING, leave
+    # the confirm stash untouched) and let the conductor re-run on the full
+    # batch. Checked ONCE, after the silent resolution, BEFORE any FSM write.
+    if pending_input is not None and await pending_input():
+        logger.info(
+            "brain_dialog_turn_rebuilt", reply_len=len(final_text), **log_extra
+        )
+        return TurnOutcome.REBUILD
 
     await _persist_photo_whitelist(deps, tool_context)
 
@@ -547,6 +598,10 @@ async def _turn_task_body(
             # fall back to plain text.
             logger.warning("brain_dialog_photo_rejected", file_id=photo_id, **log_extra)
             photo_id = None
+    # ф5а carried finding 1: the five well-formed splits above have run; scrub any
+    # SURVIVING marker fragment (a second whole marker, or a split/unterminated
+    # one) so no raw `[[…` reaches a person on any surface.
+    body = scrub_marker_fragments(body, log_extra)
     if not body.strip():
         # A marker-only reply (review [7]): an empty message would 400 —
         # fall back to the bare confirm question.
@@ -572,6 +627,43 @@ async def _turn_task_body(
         is_confirm=is_confirm,
         **log_extra,
     )
+    return TurnOutcome.POSTED
+
+
+async def run_topic_turn(
+    deps: BrainTurnDeps,
+    *,
+    prompt: str,
+    tool_context: ToolContext,
+    log_extra: dict[str, Any],
+    pending_input: Callable[[], Awaitable[bool]] | None,
+) -> TurnOutcome:
+    """The AWAITED group-dialog seam (ф5а §4.2): the batch runner drives ONE
+    brain turn and gets its `TurnOutcome` back. Unlike `feed_input` (the DM
+    fire-and-forget producer) this never touches the busy states — a group
+    dialog never content-blocks humans (§4.18-A6), the state stays `in_dialog`
+    the whole run — and it never calls `fire_and_forget_stream`: the conductor's
+    worker task IS the supervision. The last-resort guard mirrors `_turn_task`'s
+    (no silent bot failure, logging.md §5) but posts the generic banner and
+    reports POSTED so the batch commits (a raise must not replay forever)."""
+    lang = deps.output_language or current_lang()
+    full_prompt = f"OUTPUT-LANGUAGE: {lang}\n{prompt}"
+    capture = await _open_capture(deps)
+    try:
+        return await _turn_task_body(
+            deps,
+            prompt=full_prompt,
+            lang=lang,
+            tool_context=tool_context,
+            log_extra=log_extra,
+            capture=capture,
+            pending_input=pending_input,
+        )
+    except Exception:
+        logger.exception("brain_dialog_turn_failed", **log_extra)
+        with contextlib.suppress(Exception):
+            await _send_banner(deps, FlowPrompts.brain_could_not_process(), None)
+        return TurnOutcome.POSTED
 
 
 async def confirm_turn(
