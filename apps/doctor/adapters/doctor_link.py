@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, assert_never
 
 import structlog
 
-from apps.doctor.models.enums import DoctorCaseEventType, DoctorDutyKind
+from apps.doctor.models.enums import DoctorCaseEventType, DoctorDutyKind, RoundKind
 from apps.doctor.models.snapshot import round_for_send
 from apps.doctor.services.delivery import compose_delivery
 from libs.doctor_link import (
@@ -126,6 +126,7 @@ class BoardDoctorDispatcher:
             cs=cs,
             girl_name=girl_name,
             manager=manager,
+            round_kind=round_kind,
         )
         posted = await self._delivery.deliver(
             cfg=cfg,
@@ -142,6 +143,7 @@ class BoardDoctorDispatcher:
             board_mid=surface.board_mid,
             topic_mid=surface.topic_card_mid,
             posted=posted,
+            kind=RoundKind(round_kind),
         )
         await self._case_repo.insert_event(
             case.id,

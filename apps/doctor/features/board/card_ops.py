@@ -18,7 +18,7 @@ from aiogram.exceptions import (
 )
 
 if TYPE_CHECKING:
-    from aiogram.types import InlineKeyboardMarkup, Message
+    from aiogram.types import InlineKeyboardMarkup, Message, ReplyParameters
 
     from libs.telegram.group_sender import GroupSender
 
@@ -39,8 +39,11 @@ async def post_card_photo(
     photo: str,
     caption: str,
     kb: InlineKeyboardMarkup,
+    reply_parameters: ReplyParameters | None = None,
 ) -> Message:
-    """Post the passport photo as the doctor board/topic card (caption + kb)."""
+    """Post the passport photo as the doctor board/topic card (caption + kb).
+    `reply_parameters` chains a secondary round's card to the previous round's
+    (ф6 §4.8-3)."""
     return await sender.send_photo(
         group_id,
         photo,
@@ -48,6 +51,7 @@ async def post_card_photo(
         caption=caption,
         reply_markup=kb,
         parse_mode=_CARD_PARSE_MODE,
+        reply_parameters=reply_parameters,
     )
 
 

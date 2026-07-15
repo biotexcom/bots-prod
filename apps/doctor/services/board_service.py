@@ -32,6 +32,7 @@ from aiogram.types import (
     InlineKeyboardMarkup,
     InputMediaDocument,
     Message,
+    ReplyParameters,
 )
 from structlog.contextvars import bound_contextvars
 
@@ -63,7 +64,11 @@ from apps.doctor.models.snapshot import (
     round_for_send,
 )
 from libs.core.timezone import business_today
-from libs.doctor_link import DoctorNotConfiguredError, DoctorVerdictKind
+from libs.doctor_link import (
+    DoctorNotConfiguredError,
+    DoctorVerdictKind,
+    RoundKindLiteral,
+)
 from libs.telegram.delete_messages import delete_messages_chunked
 from libs.topics.topic_service import GENERAL_THREAD_ID, TopicService, is_thread_gone
 
@@ -127,6 +132,14 @@ class CaseSurface:
     topic_card_mid: int
 
 
+def _reply_to(message_id: int | None) -> ReplyParameters | None:
+    """ф6 §4.8-3: a round's card replies to the previous round's card. Absent
+    prev id → no reply; `allow_sending_without_reply` survives a deleted parent."""
+    if message_id is None:
+        return None
+    return ReplyParameters(message_id=message_id, allow_sending_without_reply=True)
+
+
 class DoctorBoardService:
     """Posts + repaints the doctor board card and the girl's personal topic."""
 
@@ -153,9 +166,12 @@ class DoctorBoardService:
         cs: CollectedSet,
         girl_name: str,
         manager: str | None,
+        round_kind: RoundKindLiteral = "primary",
     ) -> CaseSurface:
         """Board card + eager personal topic + pinned passport card. Idempotent:
-        a re-dispatch whose round is already recorded returns the stored ids."""
+        a re-dispatch whose round is already recorded returns the stored ids. A
+        round ≥2 replies to the previous round's cards; a `secondary` round also
+        appends the previous verdict tail to the caption (ф6 §4.8-2/3)."""
         force_ru()
         snapshot = await self._case_repo.read_snapshot(case.id)
         existing = round_for_send(snapshot, cs.send_id)
@@ -182,6 +198,20 @@ class DoctorBoardService:
             await self._case_repo.apply_to_snapshot(
                 case.id, lambda s: s.model_copy(update={"header": header})
             )
+        # ф6 §4.8-3: chain every round ≥2 to the previous round's cards; a
+        # secondary (re-take) round also carries the previous verdict tail.
+        prev = latest_round(snapshot)
+        tail = ""
+        if round_kind == "secondary":
+            cv = await self._case_repo.latest_verdict_committed(case.id)
+            if cv is not None:
+                tail = f" {cv.tail}"
+        topic_reply = (
+            _reply_to(prev.topic_card_message_id) if prev is not None else None
+        )
+        board_reply = (
+            _reply_to(prev.board_card_message_id) if prev is not None else None
+        )
         with bound_contextvars(flow_run_id=str(uuid4())):
             logger.info("doctor_topic_opened_started", case_id=case.id)
             thread_id = await self._topics.ensure_personal_topic(
@@ -194,10 +224,14 @@ class DoctorBoardService:
                 ),
                 icon_custom_emoji_id=PROGRAM_TOPIC_ICON.get(cs.program),
             )
-            topic_card_mid = await self._post_anchor(case.id, cfg, thread_id, header)
+            topic_card_mid = await self._post_anchor(
+                case.id, cfg, thread_id, header, tail=tail, reply=topic_reply
+            )
             await self._case_repo.set_topic_thread(case.id, thread_id, created_by=0)
             logger.info("doctor_topic_opened_completed", case_id=case.id)
-        board_mid = await self._post_board_card(case.id, cfg, cs, girl_name, thread_id)
+        board_mid = await self._post_board_card(
+            case.id, cfg, cs, girl_name, thread_id, tail=tail, reply=board_reply
+        )
         return CaseSurface(
             board_mid=board_mid, thread_id=thread_id, topic_card_mid=topic_card_mid
         )
@@ -209,6 +243,9 @@ class DoctorBoardService:
         cs: CollectedSet,
         girl_name: str,
         thread_id: int,
+        *,
+        tail: str = "",
+        reply: ReplyParameters | None = None,
     ) -> int:
         jump_url = jump_link(cfg.tg_group_id, thread_id)
         msg = await post_card_photo(
@@ -220,10 +257,12 @@ class DoctorBoardService:
                 program=cs.program,
                 girl_name=girl_name,
                 dispatch_date=business_today(),
-            ),
+            )
+            + tail,
             kb=card_keyboard(
                 case_id=case_id, place="board", jump_url=jump_url, expanded=False
             ),
+            reply_parameters=reply,
         )
         logger.info(
             "doctor_board_card_posted", case_id=case_id, message_id=msg.message_id
@@ -239,6 +278,8 @@ class DoctorBoardService:
         *,
         rnd: CaseRound | None = None,
         committed: bool = False,
+        tail: str = "",
+        reply: ReplyParameters | None = None,
     ) -> int:
         """Post + pin the passport card as the topic anchor. Returns its id.
         The keyboard comes from `ensure_verdict_keyboard` — the ONE derivation
@@ -253,8 +294,10 @@ class DoctorBoardService:
                 program=header.program,
                 girl_name=header.girl_name,
                 dispatch_date=business_today(),
-            ),
+            )
+            + tail,
             kb=ensure_verdict_keyboard(case_id=case_id, rnd=rnd, committed=committed),
+            reply_parameters=reply,
         )
         await self._sender.pin_chat_message(cfg.tg_group_id, msg.message_id)
         logger.info(
@@ -739,6 +782,7 @@ class DoctorBoardService:
         board_mid: int,
         topic_mid: int,
         posted: list[PostedFile],
+        kind: RoundKind = RoundKind.PRIMARY,
     ) -> None:
         """The ONE file_no assignment site (per-case append-only ordinals frozen
         at capture — parent design §5.3): append the round with
@@ -759,7 +803,7 @@ class DoctorBoardService:
                 *snap.rounds,
                 CaseRound(
                     no=round_no,
-                    kind=RoundKind.PRIMARY,
+                    kind=kind,
                     send_id=send_id,
                     board_card_message_id=board_mid,
                     topic_card_message_id=topic_mid,

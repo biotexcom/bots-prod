@@ -16,7 +16,12 @@ from aiogram.exceptions import TelegramBadRequest
 
 from apps.doctor.config import DoctorGroupConfig, DoctorRegistry, DutyRow
 from apps.doctor.models.case import DoctorCase
-from apps.doctor.models.enums import DoctorDutyKind, DoctorGroupLabel
+from apps.doctor.models.enums import (
+    DoctorCaseEventType,
+    DoctorDutyKind,
+    DoctorGroupLabel,
+    RoundKind,
+)
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.services.board_service import DoctorBoardService, PostedFile
 from apps.doctor.services.delivery import DeliveryItem
@@ -362,3 +367,50 @@ async def test_refresh_board_keyboard_edits_latest_board_card(
     )
     await svc.refresh_board_keyboard(case.id)
     sender.edit_message_reply_markup.assert_awaited()
+
+
+async def test_secondary_round_replies_to_prev_and_carries_tail(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    """ф6 T9: a secondary round's cards reply to round 1's cards and the caption
+    carries the previous verdict tail."""
+    repo, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+    await svc.record_round(
+        case.id, send_id=10, round_no=1, board_mid=1, topic_mid=2, posted=[]
+    )
+    await repo.insert_event(
+        case.id,
+        DoctorCaseEventType.VERDICT_COMMITTED,
+        {"round_no": 1, "kind": "approved", "text": "ok", "tail": "🟢 подходит",
+         "glyphs": ""},
+        0,
+    )
+    case2 = await repo.get(case.id)
+    assert case2 is not None
+    await svc.open_case_surface(
+        case=case2, cfg=_cfg(), cs=_collected(send_id=11), girl_name="Камила",
+        manager=None, round_kind="secondary",
+    )
+    calls = sender.send_photo.call_args_list
+    reply_ids = {
+        c.kwargs["reply_parameters"].message_id
+        for c in calls
+        if c.kwargs.get("reply_parameters") is not None
+    }
+    assert reply_ids == {1, 2}  # board card → 1, topic anchor → 2
+    assert any("🟢 подходит" in (c.kwargs.get("caption") or "") for c in calls)
+
+
+async def test_record_round_persists_secondary_kind(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    repo, case, doctor_id = await _seed(db_pool)
+    svc = await _service(db_pool, doctor_id, _sender())
+    await svc.record_round(
+        case.id, send_id=11, round_no=1, board_mid=1, topic_mid=2, posted=[],
+        kind=RoundKind.SECONDARY,
+    )
+    snap = await repo.read_snapshot(case.id)
+    assert snap.rounds[0].kind == RoundKind.SECONDARY

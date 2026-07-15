@@ -152,6 +152,7 @@ class GroupSender:
         caption: str | None = None,
         parse_mode: str | None = None,
         reply_markup: InlineKeyboardMarkup | None = None,
+        reply_parameters: ReplyParameters | None = None,
     ) -> Message:
         return await self._submit(
             chat_id,
@@ -163,6 +164,7 @@ class GroupSender:
                 caption=caption,
                 parse_mode=parse_mode,
                 reply_markup=reply_markup,
+                reply_parameters=reply_parameters,
             ),
         )
 

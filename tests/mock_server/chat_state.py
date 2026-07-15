@@ -31,6 +31,8 @@ class StoredMessage:
     animation: dict[str, Any] | None = None
     document: dict[str, Any] | None = None
     message_thread_id: int | None = None
+    # ф6 T9: the parent message id from reply_parameters (secondary-round chain).
+    reply_to_message: int | None = None
     is_pinned: bool = False
     created_at: float = field(default_factory=time.time)
     edited_at: float | None = None
@@ -148,7 +150,7 @@ class ChatState:
         if chat_id not in self._chats:
             self._chats[chat_id] = {}
 
-    def add_message(
+    def add_message(  # noqa: PLR0913 — a mock message carries many optional fields
         self,
         chat_id: int,
         from_user_id: int,
@@ -163,6 +165,7 @@ class ChatState:
         document: dict[str, Any] | None = None,
         message_id: int | None = None,
         message_thread_id: int | None = None,
+        reply_to_message: int | None = None,
     ) -> StoredMessage:
         """Add a new message to the chat."""
         self._ensure_chat_exists(chat_id)
@@ -190,6 +193,7 @@ class ChatState:
             animation=animation,
             document=document,
             message_thread_id=message_thread_id,
+            reply_to_message=reply_to_message,
         )
 
         self._chats[chat_id][message_id] = message

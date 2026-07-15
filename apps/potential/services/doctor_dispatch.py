@@ -30,7 +30,11 @@ from apps.potential.services.track_state.effective_program import (
     compute_effective_program,
 )
 from libs.core.timezone import now_tashkent
-from libs.doctor_link import DoctorDispatcher, DoctorNotConfiguredError
+from libs.doctor_link import (
+    DoctorDispatcher,
+    DoctorNotConfiguredError,
+    RoundKindLiteral,
+)
 from libs.lab_link import LabLinkProgram
 
 logger = structlog.get_logger(__name__)
@@ -233,6 +237,10 @@ class DoctorDispatchService:
                 )
                 return True
             manager = await self._manager_pseudonym(contact_id)
+            # ф6 T9: a re-take send dispatches a SECONDARY round (imprint card,
+            # reply chain, subset delivery). is_retake is written at send creation
+            # (mcp_producer_tools.py) and survives reschedules.
+            round_kind = await self._round_kind_for_send(contact_id, send_id)
             try:
                 result = await self._dispatcher.dispatch_case(
                     contact_id=contact_id,
@@ -240,6 +248,7 @@ class DoctorDispatchService:
                     send_id=send_id,
                     girl_name=row["name"] or "",
                     manager=manager,
+                    round_kind=round_kind,
                 )
             except DoctorNotConfiguredError:
                 logger.error(
@@ -259,7 +268,7 @@ class DoctorDispatchService:
                     "case_id": result.case_id,
                     "doctor_id": result.doctor_id,
                     "round_no": result.round_no,
-                    "round_kind": "primary",
+                    "round_kind": round_kind,
                     "duty": result.duty,
                     "slots": [
                         {"slot_id": sid, "label_ru": lbl} for sid, lbl in result.slots
@@ -483,6 +492,20 @@ class DoctorDispatchService:
             contact_id,
         )
         return payload
+
+    async def _round_kind_for_send(
+        self, contact_id: int, send_id: int
+    ) -> RoundKindLiteral:
+        """A re-take SENT_TO_LAB (is_retake written at creation) → a secondary
+        round; else primary (ф6 T9)."""
+        is_retake = await self._pool.fetchval(
+            "SELECT (payload->>'is_retake')::bool FROM call_bot.candidate_events "
+            "WHERE contact_id=$1 AND event_type='sent_to_lab' "
+            "AND payload->>'send_id'=$2 ORDER BY id DESC LIMIT 1",
+            contact_id,
+            str(send_id),
+        )
+        return "secondary" if is_retake else "primary"
 
     async def _already_sent(
         self, contact_id: int, send_id: int, duty: str

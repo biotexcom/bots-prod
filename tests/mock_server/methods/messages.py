@@ -9,6 +9,7 @@ import logging
 from typing import Any
 
 from tests.mock_server.chat_state import ChatState
+from tests.mock_server.methods.media import _reply_to_message_id
 from tests.mock_server.responses import (
     make_error_response,
     make_message_response,
@@ -38,6 +39,7 @@ def handle_send_message(
     text = data.get("text")
     reply_markup = data.get("reply_markup")
     message_thread_id = _safe_int(data.get("message_thread_id"))
+    reply_to = _reply_to_message_id(data)
 
     if chat_id is None:
         return make_error_response("Bad Request: chat_id is required")
@@ -49,6 +51,7 @@ def handle_send_message(
         text=text,
         reply_markup=reply_markup,
         message_thread_id=message_thread_id,
+        reply_to_message=reply_to,
     )
 
     logger.debug(

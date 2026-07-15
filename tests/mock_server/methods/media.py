@@ -26,6 +26,19 @@ def _safe_int(value: Any) -> int | None:
         return None
 
 
+def _reply_to_message_id(data: dict[str, Any]) -> int | None:
+    """ф6 T9: the parent message id from a `reply_parameters` payload, or None."""
+    params = data.get("reply_parameters")
+    if isinstance(params, str):
+        try:
+            params = json.loads(params)
+        except json.JSONDecodeError:
+            return None
+    if isinstance(params, dict):
+        return _safe_int(params.get("message_id"))
+    return None
+
+
 def _make_photo_sizes(file_id: str) -> list[dict[str, Any]]:
     """Create fake photo sizes array."""
     return [
@@ -136,6 +149,7 @@ def handle_send_photo(
     caption = data.get("caption")
     reply_markup = data.get("reply_markup")
     message_thread_id = _safe_int(data.get("message_thread_id"))
+    reply_to = _reply_to_message_id(data)
 
     if chat_id is None:
         return make_error_response("Bad Request: chat_id is required")
@@ -151,6 +165,7 @@ def handle_send_photo(
         reply_markup=reply_markup,
         photo=photo_sizes,
         message_thread_id=message_thread_id,
+        reply_to_message=reply_to,
     )
 
     message = _build_media_message(

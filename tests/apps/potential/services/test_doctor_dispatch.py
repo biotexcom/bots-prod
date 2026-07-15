@@ -382,3 +382,21 @@ async def test_different_keys_do_not_serialize() -> None:
         )
     # both dispatches were in flight at the same time (no serialization).
     assert max(entered) < min(exited)
+
+
+async def test_dispatch_one_retake_writes_secondary_round_kind(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    """ф6 T9: a re-take SENT_TO_LAB (is_retake) dispatches a secondary round."""
+    contact_id = await _seed_contact(test_pool)
+    await test_pool.execute(
+        "INSERT INTO call_bot.candidate_events "
+        "(contact_id, event_type, payload, created_by) "
+        "VALUES ($1,'sent_to_lab',$2,0)",
+        contact_id,
+        {"send_id": 10, "is_retake": True},
+    )
+    svc = DoctorDispatchService(test_pool, _dispatcher())
+    await svc.dispatch_one(contact_id=contact_id, send_id=10)
+    rows = await _sent_rows(test_pool, contact_id)
+    assert rows[0]["payload"]["round_kind"] == "secondary"
