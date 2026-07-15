@@ -101,8 +101,22 @@ _RESPONSE_SCHEMA: dict[str, Any] = {
                 "required": ["order", "step", "text_ru", "text_uz", "closing"],
             },
         },
+        "authorized_by_message_id": {
+            "type": "integer",
+            "description": (
+                "the #id tag of the INPUT line where the rights holder pronounced "
+                "the final decision — never invent it"
+            ),
+        },
     },
-    "required": ["kind", "motivation", "reason_code", "evidence_file_nos", "plan"],
+    "required": [
+        "kind",
+        "motivation",
+        "reason_code",
+        "evidence_file_nos",
+        "plan",
+        "authorized_by_message_id",
+    ],
 }
 
 
@@ -188,11 +202,16 @@ def _latinize_plan(
 
 
 async def _rights(
-    ctx: ToolContext, registry: DoctorRegistry, case: DoctorCase
+    ctx: ToolContext,
+    registry: DoctorRegistry,
+    case: DoctorCase,
+    *,
+    telegram_id: int,
 ) -> VerdictActor | None:
-    """The actor behind THIS call — resolved through the case's OWN group (ф5а
-    §4.9): prefer the group the case was routed under (a doctor may serve two
-    groups), fall back to his first-duty row for legacy NULL rows."""
+    """The verdict right of `telegram_id` in the case's OWN group (ф5а §4.9):
+    prefer the group the case was routed under (a doctor may serve two groups),
+    fall back to his first-duty row for legacy NULL rows. The B1 caller passes
+    the CITED author's id — never the presser's (that gate is the handler's)."""
     row = (
         registry.duty_for(case.doctor_id, case.group_db_id)
         if case.group_db_id is not None
@@ -206,7 +225,7 @@ async def _rights(
         repo,
         tg_group_id=row.tg_group_id,
         group_db_id=row.group_db_id,
-        telegram_id=ctx.telegram_id,
+        telegram_id=telegram_id,
         repeat_flag=_REPEAT_FLAG,
     )
 
@@ -307,13 +326,34 @@ async def _run_record_response(args: dict[str, Any], ctx: ToolContext) -> ToolRe
     if (refusal := _check_substance(args, ctx, by_no)) is not None:
         return refusal
 
+    # B1 (ф5а §4.18-B1): the verdict is authorized by the CITED line's author, not
+    # by whoever pressed ✅ (the press is rights-gated in the handler — double lock,
+    # D5). The model cites a #id; who that #id belongs to is CODE's word via
+    # `ctx.speakers`, never the model's — so a hallucinated author cannot commit.
+    mid = args.get("authorized_by_message_id")
+    author_id = (
+        ctx.speakers.get(mid)
+        if ctx.speakers is not None
+        and isinstance(mid, int)
+        and not isinstance(mid, bool)
+        else None
+    )
+    if author_id is None:
+        return _refuse(
+            "uncited author",
+            "refused: cite the #id of the message that authorized the verdict — "
+            "the [HH:MM #id] tag of the line where the rights holder pronounced "
+            "the final decision",
+            ctx,
+        )
     registry = await ctx.container.get(DoctorRegistry)
-    actor = await _rights(ctx, registry, case)
+    actor = await _rights(ctx, registry, case, telegram_id=author_id)
     if actor is None:
         return _refuse(
-            "no rights",
-            "refused: only the duty doctor (or the главврач) of this group may "
-            "record a verdict; a nurse only for a repeat girl",
+            "cited author has no rights",
+            "refused: the cited message's author holds no verdict right in this "
+            "group — only the duty doctor (or the главврач) may authorize; cite "
+            "HIS message",
             ctx,
         )
     duty = registry.routing_duty_for_doctor(case.doctor_id)

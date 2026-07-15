@@ -133,12 +133,16 @@ def _tool() -> AssistantTool:
     return next(t for t in all_tools() if t.name == "record_response")
 
 
+_MID = 601  # the #id the default citation points at (→ the duty doctor)
+
+
 def _ctx(
     container: _Container,
     *,
     telegram_id: int = _DOCTOR_TG,
     confirmed: bool = True,
     case_id: int | None = _CASE_ID,
+    speakers: dict[int, int] | None = None,
 ) -> ToolContext:
     return ToolContext(
         telegram_id=telegram_id,
@@ -149,6 +153,7 @@ def _ctx(
         contact_id=_CONTACT_ID,
         case_id=case_id,
         confirmed=confirmed,
+        speakers={_MID: _DOCTOR_TG} if speakers is None else speakers,
     )
 
 
@@ -177,6 +182,7 @@ def _args(**over: Any) -> dict[str, Any]:
                 "closing": True,
             },
         ],
+        "authorized_by_message_id": _MID,
     }
     args.update(over)
     return args
@@ -279,21 +285,74 @@ async def test_refuses_an_unknown_kind_naming_the_three() -> None:
     assert "approved" in text and "cure_first" in text and "rejected" in text
 
 
-async def test_refuses_a_writer_without_verdict_rights() -> None:
+async def test_refuses_when_the_cited_author_is_a_stranger() -> None:
+    # B1: rights key on the CITED author now, not the presser — a #id pointing at
+    # a non-rights-holder is refused.
     sink, _repo, _reg, container = _stubs()
     text = _refused(
-        await _tool().run(_args(), _ctx(container, telegram_id=_STRANGER_TG))
+        await _tool().run(_args(), _ctx(container, speakers={_MID: _STRANGER_TG}))
     )
-    assert "duty" in text or "nurse" in text
+    assert "authorize" in text or "duty" in text
     sink.doctor_verdict.assert_not_awaited()
 
 
-async def test_refuses_a_nurse_on_a_non_repeat_girl() -> None:
+async def test_refuses_when_the_cited_author_is_a_nurse() -> None:
     sink, _repo, reg_repo, container = _stubs()
     reg_repo.nurse_id_of_group.return_value = 42  # she IS a nurse of this group
-    text = _refused(await _tool().run(_args(), _ctx(container, telegram_id=_NURSE_TG)))
-    assert "nurse" in text
+    text = _refused(
+        await _tool().run(_args(), _ctx(container, speakers={_MID: _NURSE_TG}))
+    )
+    assert "authorize" in text or "duty" in text
     sink.doctor_verdict.assert_not_awaited()
+
+
+async def test_uncited_verdict_is_refused_with_the_citation_directive() -> None:
+    _sink, _repo, _reg, container = _stubs()
+    text = _refused(
+        await _tool().run(_args(authorized_by_message_id=None), _ctx(container))
+    )
+    assert "cite the #id" in text
+
+
+async def test_unknown_message_id_is_refused() -> None:
+    _sink, _repo, _reg, container = _stubs()
+    # a #id the code never saw (not in speakers) — the model cannot invent one.
+    text = _refused(
+        await _tool().run(_args(authorized_by_message_id=999), _ctx(container))
+    )
+    assert "cite the #id" in text
+
+
+async def test_bool_id_is_not_an_int() -> None:
+    _sink, _repo, _reg, container = _stubs()
+    text = _refused(
+        await _tool().run(_args(authorized_by_message_id=True), _ctx(container))
+    )
+    assert "cite the #id" in text
+
+
+async def test_cited_nurse_is_refused_but_cited_doctor_commits() -> None:
+    """B1 double-lock split: the verdict's clinician is the CITED author; the
+    presser is `created_by` (a DIFFERENT id) — cite the nurse → refused, cite the
+    doctor → committed under the doctor's rights."""
+    sink, _repo, _reg, container = _stubs()
+    speakers = {700: _NURSE_TG, 701: _DOCTOR_TG}
+    # citing the nurse's line → refused
+    refused = await _tool().run(
+        _args(authorized_by_message_id=700), _ctx(container, speakers=speakers)
+    )
+    assert refused.get("is_error") is True
+    sink.doctor_verdict.assert_not_awaited()
+    # citing the doctor's line → committed, presser stays created_by
+    ok = await _tool().run(
+        _args(authorized_by_message_id=701),
+        _ctx(container, telegram_id=_CHIEF_TG, speakers=speakers),
+    )
+    assert ok.get("is_error") is not True
+    record = sink.doctor_verdict.await_args.args[0]
+    assert record.clinician_kind == "doctor"
+    assert record.clinician_id == 10  # the cited doctor
+    assert record.created_by == _CHIEF_TG  # the presser — a different id
 
 
 async def test_refuses_an_empty_motivation() -> None:
@@ -392,10 +451,10 @@ async def test_rights_are_scoped_to_the_cases_routed_group() -> None:
     container._by_type[DoctorRegistry] = registry
     tool = _tool()
 
-    # doctor A serves group 1 ONLY — refused against the case's group 2.
-    refused = await tool.run(_args(), _ctx(container, telegram_id=500))
+    # citing doctor A (serves group 1 ONLY) — refused against the case's group 2.
+    refused = await tool.run(_args(), _ctx(container, speakers={_MID: 500}))
     assert refused.get("is_error") is True
 
-    # the group-2 duty doctor commits.
-    ok = await tool.run(_args(), _ctx(container, telegram_id=600))
+    # citing the group-2 duty doctor — commits.
+    ok = await tool.run(_args(), _ctx(container, speakers={_MID: 600}))
     assert ok.get("is_error") is not True

@@ -90,6 +90,10 @@ ending with `[[CONFIRM]]` and one `[[TOAST: …]]` line. On ✅ call `record_res
 `motivation`, `reason_code`, `evidence_file_nos` and `plan` (each step: `order`, `step`, `text_ru`,
 `text_uz`, `closing`, plus `drug` / `dose` / `duration` when he named them).
 
+INPUT может нести НЕСКОЛЬКО строк от разных людей — каждая строка подписана `[ЧЧ:ММ #id] Имя (роль)`.
+Никогда не показывай `#id` людям. Вызывая `record_response`, укажи `authorized_by_message_id` = #id той
+строки, в которой правомочный человек произнёс финальное решение — никогда не выдумывай его.
+
 <example>
 Врач жмёт [🤒 Лечение] → [✅ Да, лечение]
 Бот:   Что назначаете? (препарат, доза, срок)

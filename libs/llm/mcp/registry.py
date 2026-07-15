@@ -7,7 +7,7 @@ in tests/libs/llm/mcp/test_no_project_import.py)."""
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal, NotRequired, TypedDict
 
@@ -114,6 +114,12 @@ class ToolContext:
     # there and nowhere else, so a write tool called mid-dialog (before the
     # manager confirmed) refuses in CODE, not just in the brain's text rules.
     confirmed: bool = False
+    # ф5а B1: message_id → the sender's telegram id, CODE-supplied from the
+    # dialog's accumulated `speaker_map` at ToolContext build time (same
+    # never-a-model-arg contract as contact_id/case_id above). `record_response`
+    # resolves the CITED author's verdict right through this — the model may cite
+    # a #id, but who that #id BELONGS TO is code's word, never the model's.
+    speakers: Mapping[int, int] | None = None
     # Optional CODE-supplied progress seam (fix-2 §4.11A): a tool reports its
     # stage so the conduit orchestrator can paint the per-file reply ladder. None
     # (every non-conduit caller) = no-op. The stage set is a closed `Literal` (a

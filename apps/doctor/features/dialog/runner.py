@@ -10,6 +10,7 @@ via the Task-4 Redis session store.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 from uuid import uuid4
 
@@ -83,9 +84,10 @@ def _tool_context(
     contact_id: int,
     case_id: int,
     confirmed: bool,
+    speakers: Mapping[int, int] | None = None,
 ) -> ToolContext:
-    """`case_id` + `contact_id` are CODE-supplied here and nowhere else (F-Z8a);
-    `confirmed` unlocks `record_response` ONLY on the ✅ turn."""
+    """`case_id` + `contact_id` + `speakers` are CODE-supplied here and nowhere
+    else (F-Z8a / B1); `confirmed` unlocks `record_response` ONLY on the ✅ turn."""
     return ToolContext(
         telegram_id=telegram_id,
         role=None,  # a doctor has no managers row
@@ -95,6 +97,7 @@ def _tool_context(
         contact_id=contact_id,
         case_id=case_id,
         confirmed=confirmed,
+        speakers=speakers,
     )
 
 
@@ -131,6 +134,12 @@ async def _enter_dialog(
 async def _queue_non_empty(queue: TopicTurnQueue, key: TopicKey) -> bool:
     """The rebuild-before-send probe: newer lines are already buffered."""
     return await queue.size(key) > 0
+
+
+def _speakers_of(speaker_map: dict[str, Any]) -> dict[int, int]:
+    """FSM stores message_id keys as strings (JSON); the B1 citation check reads
+    them as ints (`ToolContext.speakers`)."""
+    return {int(mid): int(uid) for mid, uid in speaker_map.items()}
 
 
 def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
@@ -231,6 +240,7 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                     contact_id=topic.case.contact_id,
                     case_id=topic.case.id,
                     confirmed=False,
+                    speakers=_speakers_of(speaker_map),
                 ),
                 log_extra=log_extra,
                 pending_input=pending,
