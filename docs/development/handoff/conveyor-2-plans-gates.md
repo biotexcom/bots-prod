@@ -1,108 +1,118 @@
 # Hand-off — conveyor-2-plans-gates (ф6)
 
 **Backlog row:** `docs/development/backlog.md` → «### conveyor-2» → "ф6 conveyor-2-plans-gates".
-**Design:** not written yet — the SPEC is the parent `docs/development/plans/2026-07-09-conveyor-2-doctor-design.md`
-(§4.23-A map row ф6 + the cited sections below). Design stage carves the phase-specific design
-doc out of it, exactly as ф5а did.
+**Design:** `docs/development/plans/2026-07-15-conveyor-2-plans-gates-design.md` (READ FIRST — the
+phase spec, carved 2026-07-15 and owner-approved; the parent
+`2026-07-09-conveyor-2-doctor-design.md` §4.23-A row ф6 + its §4.x slices stay the deeper source).
 **Plan:** — not written yet.
 
 ## Checklist
-- [ ] Design · commit `<hash>`
+- [x] Design · commit `d5f9b1b6`
 - [ ] Plan · commit `<hash>`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
-The manager finally SEES the doctor conduit: verdicts and treatment plans render on the
-manager-facing card, the ДИФ/Вылет gates arm with their toasts, rounds 2+ loop, step-linkage and
-reject-branching renders land, and ОЖИДАЕТСЯ composes from whatever inputs exist so far. Per the
-§4.23-A map this is the FIRST hatch candidate (budget ~15–17 tasks — may split).
+The manager finally SEES the doctor conduit: verdict plans render live on card + list, the
+ДИФ/Вылет gates arm computed from verdict kind + program (with the owner-approved toasts),
+doctor-1 rejects branch (donor try / full stop), rounds 2+ loop with SECONDARY cards, plan-step
+linkage marks launched flows, ОЖИДАЕТСЯ joins the doctor + lab STATE, and the CALENDAR strip +
+FACTS-weekday seatbelt turn ф1's probe 7 green. Budget ~15–17 tasks — FIRST hatch candidate
+(Plan >16 tasks → back to the owner for a re-slice, before Execute).
 
-## SCOPE of next step (Design)
-Read the parent design's §4.23-A row ф6 and carve a phase design covering: §4.3-C..H · §4.4-1/2/3 ·
-§4.16-A/D · §4.12 (+§4.15-3/4) · §4.8-2..7 · §4.1-6..8 (switch + stop renders; the brain-side donor
-ask itself already shipped in ф5's verdict rules) · §4.11 gate mapping + legacy reads · §4.22-1
-ОЖИДАЕТСЯ (composes from what exists; extends as later phases add inputs) · **§4.22-1a CALENDAR
-strip** — code-resolved dates on the producer AND normalizer prompts + the FACTS-weekday seatbelt;
-**ф1's probe 7 is its regression test (RED today, must go GREEN here)**.
+## LOCKED decisions (never re-litigate)
+- Big-bang: not on prod until fully ready; later-phase gaps are «closes at фN by design», never
+  stubbed (`feedback_conveyor_no_interim_stubs`).
+- Brain INSTRUCTION text English-only; code↔brain vocabularies are imported enums.
+- The ф5а conductor is the substrate (CHAT_TOPIC keying, `libs/flows/topic_turns.py`, D5 double
+  lock) — build ON it. Specs: `topic-turns.md`, `doctor/verdict.md`.
+- **Stale-✅ = variant А** (owner 2026-07-15): pre-check before the toast (honest toast), stale
+  press becomes a batch context line, runner drops it when the round is already committed
+  (design §4.13).
+- **Design §2 option calls** (gate shape as `ConduitGates` beside `ProgramAgeBlock` · SECONDARY =
+  creation-time retake flag · plan_step channels (tool arg for 🧪, code-stamped for the ф6 🤒 UI
+  flow) · donor-try «нет» writes no new event · per-app ОЖИДАЕТСЯ composers · strip in
+  `apps/potential/common/` · zero new candidate_events types) — settled with the grill's forcing
+  facts; a Plan that wants to reverse one must show a NEW code fact.
 
-## LOCKED decisions (inherited, never re-litigate)
-- The whole conveyor is BIG-BANG: not on prod until fully ready; a gap a later phase closes by
-  design is «closes at фN by design», never a stub (`feedback_conveyor_no_interim_stubs`).
-- Brain INSTRUCTION text is English-only; code↔brain vocabularies are imported enums
-  (`SpeakerRole`, EN values, +owner role). Never mimic legacy RU brain text.
-- The ф5а conductor is the substrate ф6 renders on top of: group topics are CHAT_TOPIC-keyed,
-  many-writer batched via `libs/flows/topic_turns.py`, verdict recording is D5 double-locked
-  (rights-gated ✅ + B1 code-cited author). Do NOT re-open these — see `docs/system/libs/flows/topic-turns.md`
-  and `docs/system/apps/doctor/verdict.md`.
+## SCOPE of next step (Plan)
+Turn the design's §3 (16 changes) + §4 detail into ≤16 ordered tasks with verify steps. Hard Plan
+constraints inherited from the parent §5 grill: ordinal file numbers stay frozen · any new buffer
+is Redis-backed · deliveries-map single seam (ф7 matter — do not pre-build). Design §4.7's
+duty-scoped `_already_sent` + forward sweep and §4.10's conveyor treatment entry are load-bearing
+— task them explicitly. Re-run the reuse probe on the Plan's own slices (standing `dev-plan`
+rule); context7 full API sweep at Plan (`feedback_context7_full_api_sweep_at_plan`).
 
 ## READ-FIRST
-1. `docs/development/plans/2026-07-09-conveyor-2-doctor-design.md` — §4.23-A map (ф6 row) + every
-   §4.x section listed under SCOPE; this is the full spec.
-2. `docs/system/apps/doctor/verdict.md` + `docs/system/apps/doctor/core.md` — the shipped doctor
-   behaviour ф6 renders to the manager.
-3. `docs/system/libs/flows/topic-turns.md` — the conductor contract ф6 builds on.
-4. ф1's **probe 7** (the CALENDAR/weekday regression, RED today) — locate it before Design; §4.22-1a
-   must turn it GREEN.
+1. `docs/development/plans/2026-07-15-conveyor-2-plans-gates-design.md` — the phase spec (all 16
+   changes; §5 grill = the traps already found).
+2. Parent design §4.3, §4.4, §4.8, §4.12, §4.16, §4.22-1/1a — the verbatim owner renders/texts
+   the design cites but does not restate (UI strings are quoted THERE).
+3. `docs/system/apps/doctor/verdict.md` + `core.md` + `docs/system/libs/flows/topic-turns.md` —
+   the shipped substrate contracts (commit chain, conductor API, dispatch flow).
+4. ф1's probe 7: `others/acceptance/conveyor-2/sweep/probes.py:505` + `checks_selftest.py` — the
+   regression harness; RED today, ф6 Execute must show it GREEN (re-run before and after, live
+   stand).
 
-## GOTCHAS (inherited from ф5а — carry into Design)
-- **CHAT_TOPIC re-key is global** (`main.py::create_dp`) — every group `StorageKey` uses
-  `user_id=chat_id`; any new group FSM read must mirror it (via `topic_storage_key`).
-- **Reviewer worktrees must be removed BEFORE any repo-wide rglob drift-lock runs** — a second
-  checkout under `.claude/worktrees/` is seen by `tests/test_conductor_wiring_drift.py`-style greps
-  and `tests/tooling/dry`. (This bit ф4 and was watched-for in ф5а.)
-- **`tests/tooling/dry` + the wiring drift-locks only fire on FULL runs** — after any task adding a
-  public symbol / provider / a conductor-registration / a lifespan step, run `pytest tests/tooling/dry
-  tests/test_conductor_wiring_drift.py` explicitly, not just the subdir.
-- **`SessionRoute` is now a frozen kw_only dataclass** (ф5а post-work) — construct it with keywords
-  (`SessionRoute(thread_id=…, session_tid=…)`), never positionally.
-- **DROPPED commits (LTRIM-deletes) the human's lines** — any new drop path in a batch runner must
-  `logger.error` (error-topic), never `warning`; a DROP that should answer the human needs a
-  bilingual note (see the ф5а residual below — an owner-open UX question).
+## GOTCHAS (inherited ф5а + new from Design)
+- **CHAT_TOPIC re-key is global** (`main.py::create_dp`) — any new group FSM read mirrors it via
+  `topic_storage_key`.
+- **Reviewer worktrees must be removed BEFORE any repo-wide rglob drift-lock runs** (bit ф4).
+- **`tests/tooling/dry` + wiring drift-locks fire only on FULL runs** — after any task adding a
+  public symbol / provider / conductor registration / lifespan step, run `pytest tests/tooling/dry
+  tests/test_conductor_wiring_drift.py` explicitly.
+- **`SessionRoute` is frozen kw_only** — construct with keywords.
+- **DROPPED commits (LTRIM) delete human lines** — any new drop path in a batch runner logs
+  `logger.error`; a DROP that should answer the human needs a bilingual note.
+- **NEW (Design): the treatment flow is legacy-chained** — `verdict_treatment_flow` SAVE aborts on
+  `scheduled_event_id is None` AND writes a legacy `ANALYSIS_RESULT` pair; the conveyor entry must
+  NOT reuse that SAVE as-is (design §4.10 / GRILL-9).
+- **NEW (Design): `_already_sent` is send_id-only** — the d2 forward is invisible to it AND to the
+  `_PENDING_SQL` sweep until both become duty-aware (design §4.7 / GRILL-2); shipping the forward
+  without them silently never forwards.
+- **NEW (Design): `text_input_cli` has NO `[[FACTS]]` channel** — plan_step for the 🤒 UI flow is
+  code-stamped; do not «add FACTS» to that flow.
+- **NEW (Design): the gates read FOLDED states only** — `Doctor1stState/2ndState` already merge
+  legacy + conveyor branches; a gate that re-reads raw events will diverge on legacy girls
+  (§5-G7).
+- A parallel session has uncommitted `tooling/dry/*` + `dry-4-research-brief.md` changes in the
+  tree — pathspec every commit, never `git add -A`.
 
-## NOT DONE / residual (inherited — these are ф5а's owed items, NOT ф6 work; surfaced so they are
-not lost when the ф5а hand-off is deleted)
-- **LIVE ACCEPTANCE of the doctor verdict flow is still OWED** — the flow has never run against a
-  real Telegram group or a real doctor. Owed: the ф5 9-probe suite re-run over the BATCHED INPUT
-  format (grill №5) + the three new probes (`probe_10_batch_citation` / `probe_11_rebuild` /
-  `probe_12_disagreement`, `others/acceptance/conveyor-2/verdict/probes/`). The Execute-shipped
-  brain English-pass (`ac531983`) rides this acceptance too — probe-guarded, not yet live-proven.
-  This is an OWNER-run activity (METHOD.md); ф6 will naturally add the manager-facing side that
-  makes end-to-end acceptance possible.
-- **Reviewer findings recorded-not-fixed at ф5а post-work — RESOLVED 2026-07-15 by owner order
-  (`53db8b7a`)** except one: the four type-design deferrals are DONE (conductor `_TopicRuntime`
-  consolidation · `VerdictActor` sum type · `get_or_create(group_db_id=…)` required kwarg — the DB
-  column stays nullable + reader fallback per design §4.9 until the legacy fallback retires ·
-  `MessageId`/`TelegramUserId` NewTypes on the B1 seam), and setuptools is bumped (pip-audit
-  clean). STILL OPEN: only the optimistic-toast-before-`submit_exclusive` race — a ф6-Design UX
-  decision, see «⚠️ Owner — proposals».
-- **G10, `donor_verdict_at`, duplicate `evidence_file_nos`, the lab-sweep-keeps-memory, `run_once`
-  placeholder posts bypass GroupSender** — all ф5-era by-design residuals, unchanged.
+## NOT DONE / residual
+- **LIVE ACCEPTANCE of the doctor verdict flow still OWED** (owner-run, METHOD.md): the ф5
+  9-probe suite over the batched INPUT format + `probe_10/11/12`
+  (`others/acceptance/conveyor-2/verdict/probes/`). ф6 adds the manager-facing half that makes
+  end-to-end acceptance possible; it does NOT perform it.
+- **ф5-era by-design residuals unchanged:** G10 heal-on-rebuild, `donor_verdict_at` legacy field,
+  duplicate `evidence_file_nos` tolerated, lab-sweep-keeps-memory, `run_once` placeholder posts
+  bypass GroupSender.
+- **Design-accepted grill residuals** (watch at acceptance, design §5): unmarked launches leave a
+  hint step until the next verdict (G1); weekday-seatbelt false-positive class costs one extra
+  confirm turn (G6); ОЖИДАЕТСЯ shares STATE's first-turn staleness (G8, K-6 family); microsecond
+  optimistic-toast window (G4).
+- Plan not written; no code touched this session (Design produces only docs).
+- process-observations appended this session: 0 (honest zero — no rule/skill defect noticed).
 
 ## NEXT
-Design — invoke `dev-design` → carve `docs/development/plans/<date>-conveyor-2-plans-gates-design.md`
-from the parent §4.23-A row ф6, then seed Plan.
+Plan — invoke `dev-plan` → `docs/development/plans/2026-07-15-conveyor-2-plans-gates-plan.md`
+(≤16 tasks or owner re-slice).
 
 ## OUT of scope
-- ф7+ (messaging/inbox/voice/`read_case_file`), ф8 (triage/shelf), ф9 (program questions /
-  multi-party decisions / repeat entries + §4.18-B3/B4 + §4.18-C).
-- The ф5a conductor / verdict recording internals (shipped + specced — build ON them, don't reopen).
+- ф7+ (messaging/inbox/voice/`read_case_file`/deliveries map), ф8 (triage/shelf), ф9 (program
+  questions §4.14 — incl. the §4.1-7 pure-donor surrogacy ask — multi-party decisions, repeat
+  entries).
+- Конвейер-3 treatment execution (pre-filled prescription UX, purchase control).
+- The ф5а conductor / verdict-recording internals (shipped + specced).
 - Deployment (owner big-bang). Do NOT merge to `main`.
 
-## ⚠️ Owner — proposals (carried from ф5а post-work — owner decides; never self-applied)
+## ⚠️ Owner — proposals (carried; owner decides — never self-applied)
 - **main.md sync (owner-governed rule):** the lifespan gained the flat boot helpers
-  (`_boot_infra` → `_boot_dispatcher` → `_discover_and_include_features` → `_post_startup_catchup`
-  → `_shutdown`) and the startup step `conductor.flush_pending_on_startup()`. Proposed rows for
-  main.md's «Lifespan startup / shutdown» lists when convenient. (`_boot_infra`/`_boot_dispatcher`
-  lost their unused `app` param in ф5а post-work.)
-- **Optimistic-toast vs stale-skip (silent-failure review #8):** the ✅ handler flashes «Отправляю…»
-  BEFORE `submit_exclusive`; if the topic lock is held the confirm is skipped stale
-  (`topic_confirm_skipped_stale`, INFO) and the design's mitigation is «the rebuild re-presents a
-  fresh confirm». That mitigation is not guaranteed if the in-flight turn's next reply is not
-  confirm-shaped — the operator believes they confirmed. RECORDED not fixed: it is a behaviour/UX
-  decision tied to ф6's render layer (should a stale skip re-toast? escalate on the 2nd consecutive
-  skip?). Decide during ф6 Design.
-- ~~Type-design deferrals~~ + ~~pip-audit setuptools~~ — **DONE 2026-07-15 by owner order,
-  commit `53db8b7a`** (see NOT DONE/residual above for the one design-locked remainder: the
-  `group_db_id` DB column goes non-Optional only when the legacy-NULL reader fallback retires,
-  a later phase).
+  (`_boot_infra` → `_boot_dispatcher` → `_discover_and_include_features` →
+  `_post_startup_catchup` → `_shutdown`) and the startup step
+  `conductor.flush_pending_on_startup()`. Proposed rows for main.md's «Lifespan startup /
+  shutdown» lists when convenient.
+- ~~Optimistic-toast vs stale-skip~~ — **RESOLVED 2026-07-15 by the owner: variant А** (design
+  §4.13); ships as ф6 work, no longer an open question.
+- **applied-sync (planned at Execute, listed now for visibility):** `timezone.md` gains a
+  registry-table row for the CALENDAR strip composer (the rule's own «keep in sync» clause —
+  standing narrow exception 2).
