@@ -34,6 +34,7 @@ from apps.potential.models.card_data import PotentialCardData
 from apps.potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from apps.potential.models.period_enums import CokeKind, PeriodKind
 from apps.potential.models.track_state import OtherTrackState
+from apps.potential.services.program_age_block import conduit_gates_for_card
 from libs.core.timezone import business_today
 from libs.telegram.colored_button import ButtonStyle, styled_button
 from libs.telegram.edit_message import edit_message
@@ -108,7 +109,9 @@ def _btn(text: str, action: CardAction) -> InlineKeyboardButton:
 
 
 def _is_doctor_rejected(card: PotentialCardData) -> bool:
-    return card.doctor_1st.kind == TrackBStageKind.CLOSED_NEGATIVE
+    # ф6 §4.4-4: the stop truth is now ConduitGates.full_stop — a d1 reject that
+    # a donor-try is running/won no longer stops the card (was: bare CLOSED_NEGATIVE).
+    return conduit_gates_for_card(card).full_stop
 
 
 def _styled_track_btn(
@@ -404,21 +407,18 @@ def build_main_card_keyboard(
         anketa_incomplete=anketa_incomplete,
     )
     style_c = _compute_other_style(card, active_count)
+    # ф6 §4.4-5: ONE gate computed once; ДИФ + Вылет both paint by their cause.
+    gates = conduit_gates_for_card(card)
     dif_active = card.track_d.dif_phase == "rescheduled"
     style_dif = _action_btn_style(card, is_active=dif_active)
-    if (
-        card.age_block is not None
-        and card.age_block.dif_blocked_by_program
-        and not dif_active
-    ):
-        # fix-3 §4.5D: red BY PROGRAM; an in-flight DIF keeps its success so
-        # the manager can still manage it (mirrors the dispatch-guard
-        # exemption).
+    if gates.dif_cause is not None and not dif_active:
+        # red by program OR by verdict cause; an in-flight DIF keeps its success
+        # so the manager can still manage it (fix-3 §4.5D exemption preserved).
         style_dif = "danger"
-    style_flight = _action_btn_style(
-        card,
-        is_active=card.track_d.flight_phase == "rescheduled",
-    )
+    flight_active = card.track_d.flight_phase == "rescheduled"
+    style_flight = _action_btn_style(card, is_active=flight_active)
+    if gates.flight_cause is not None and not flight_active:
+        style_flight = "danger"
 
     rows: list[list[InlineKeyboardButton]] = [
         _row(

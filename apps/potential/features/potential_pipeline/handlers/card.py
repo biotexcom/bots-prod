@@ -33,19 +33,21 @@ from apps.potential.features.potential_pipeline.templates.callback_flow import (
 )
 from apps.potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
+    popup_for_cause,
 )
 from apps.potential.models.card_data import PotentialCardData
 from apps.potential.models.enums import CardMode, TrackStateKind
 from apps.potential.models.period_enums import CokeKind as _CK
 from apps.potential.repositories.redis_potential_session import RedisPotentialSession
+from apps.potential.services.program_age_block import (
+    GateCause,
+    conduit_gates_for_card,
+)
 from apps.potential.services.protocols import (
     CardFetcher,
     ListPageFetcher,
 )
 from apps.potential.services.safe_fetch import safe_fetch_card
-from apps.potential.services.track_state.effective_program import (
-    compute_effective_program,
-)
 from libs.core.config import Settings
 from libs.models.age import display_age
 from libs.repositories.protocols import ManagerRoleReader
@@ -83,17 +85,24 @@ def _blocking_popup(card: PotentialCardData, action: CardAction) -> str | None:
 
 
 def dif_program_popup(card: PotentialCardData) -> str | None:
-    """fix-3 §4.5D: guard ONLY the schedule-a-NEW-DIF path — an already-active
-    DIF sub-card stays reachable (cancel/complete of a DIF scheduled before a
-    program switch must remain possible)."""
-    if card.age_block is None or not card.age_block.dif_blocked_by_program:
-        return None
+    """ф6 §4.4-5 / Clarify 12: the ДИФ gate popup — program AND verdict causes
+    now flow from ConduitGates. The in-flight manage-exemption stays here: an
+    already-active DIF sub-card (cancel/complete of a DIF scheduled before a
+    program switch) stays reachable (fix-3 §4.5D)."""
     if card.track_d.dif_phase == "rescheduled":
         return None
-    program = compute_effective_program(card.contact.program_type, card.events)
-    if program == "donor":
-        return MainCardTemplates.popup_dif_blocked_donor()
-    return MainCardTemplates.popup_dif_blocked_surrogate_donor()
+    cause = conduit_gates_for_card(card).dif_cause
+    if cause is None:
+        return None
+    return popup_for_cause(cause, gate="dif")
+
+
+def flight_gate_cause(card: PotentialCardData) -> GateCause | None:
+    """ф6 §4.4-5: the Вылет gate cause, or None when the flight is open. The
+    in-flight flight (`flight_phase == "rescheduled"`) stays manageable."""
+    if card.track_d.flight_phase == "rescheduled":
+        return None
+    return conduit_gates_for_card(card).flight_cause
 
 
 async def handle_pot_card_back_to_list(
@@ -218,6 +227,17 @@ async def handle_pot_card_action(  # noqa: C901, PLR0912, PLR0915
             return
 
         if action == CardAction.FLIGHT:
+            cause = flight_gate_cause(card)
+            if cause is not None:
+                logger.info(
+                    "action_blocked_popup",
+                    telegram_id=telegram_id,
+                    contact_id=contact_id,
+                    action=action.value,
+                    cause=cause,
+                )
+                callback_answer.text = popup_for_cause(cause, gate="flight")
+                return
             msg_id = callback.message.message_id if callback.message else None
             if msg_id is None:
                 logger.warning(

@@ -83,14 +83,15 @@ def test_donor_program_pops() -> None:
     assert "Донорам ДИФ не колется" in popup  # fix-4 §4.10 owner wording
 
 
-def test_surrogate_donor_pops_kyiv() -> None:
+def test_surrogate_donor_pops_clinic() -> None:
+    # ф6 §4.16-D: the fix-4 «Киеве» wording is REPLACED by the owner verbatim.
     card = _card(
         age_block=_blk(effective_program="surrogate_donor"),
         program_type="surrogate_donor",
     )
     popup = dif_program_popup(card)
     assert popup is not None
-    assert "Киеве" in popup
+    assert "ДИФ не назначаем" in popup and "позже в клинике" in popup
 
 
 def test_active_dif_stays_reachable() -> None:

@@ -23,6 +23,8 @@ from apps.potential.features.potential_pipeline.handlers.track_d.dif_ok_picker i
 from apps.potential.features.potential_pipeline.handlers.track_d.fly_ok_picker import (
     enter_fly_ok_picker,
 )
+from apps.potential.models.doctor_1st_state import Doctor1stState
+from apps.potential.models.doctor_2nd_state import Doctor2ndState
 from apps.potential.models.enums import CardMode, TrackStateKind
 from apps.potential.models.track_state import (
     CokeState,
@@ -81,6 +83,11 @@ def _mk_card(
     card.track_d = DifTrackState(dif_phase=dif_phase, flight_phase=flight_phase)
     card.events = []
     card.age_block = None  # fix-3: no program/age block → DIF dispatch proceeds
+    # ф6: the ДИФ/Вылет gate reads real folded doctor states — a plain surrogate
+    # with no doctor history keeps both gates open (arming variant А).
+    card.contact.program_type = "surrogate"
+    card.doctor_1st = Doctor1stState()
+    card.doctor_2nd = Doctor2ndState()
     return card
 
 

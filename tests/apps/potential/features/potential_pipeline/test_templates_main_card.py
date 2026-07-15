@@ -102,9 +102,10 @@ def test_popup_age_stop_texts() -> None:
 
 
 def test_popup_dif_blocked_bilingual() -> None:
+    # ф6 §4.16-D: surrogate_donor ДИФ wording replaced (owner verbatim).
     _lang_var.set("ru")
     assert MainCardTemplates.popup_dif_blocked_donor() == "⚠️ Донорам ДИФ не колется"
-    assert "Киеве" in MainCardTemplates.popup_dif_blocked_surrogate_donor()
+    assert "клинике" in MainCardTemplates.popup_dif_blocked_surrogate_donor()
     _lang_var.set("uz")
     assert MainCardTemplates.popup_dif_blocked_donor() == "⚠️ Donorlarga DIF qilinmaydi"
-    assert "Kiyev" in MainCardTemplates.popup_dif_blocked_surrogate_donor()
+    assert "klinikada" in MainCardTemplates.popup_dif_blocked_surrogate_donor()

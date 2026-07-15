@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, Literal
 
 from libs.core.i18n import _t
+
+if TYPE_CHECKING:
+    from apps.potential.services.program_age_block import GateCause
 
 
 @dataclass(frozen=True, slots=True)
@@ -169,17 +173,63 @@ class MainCardTemplates:
 
     @staticmethod
     def popup_dif_blocked_surrogate_donor() -> str:
+        # ф6 §4.16-D (owner verbatim RU).
         return _t(
-            ru="⚠️ ДИФ при «сурмама и донор» колют позже в Киеве — здесь не назначаем",
-            uz="⚠️ «Surma'ma + donor» dasturida DIF keyinroq Kiyevda qilinadi — "
-            "bu yerda belgilamaymiz",
+            ru="⚠️ При «сурмама и донор» ДИФ не назначаем — его сделают позже в клинике",
+            uz="⚠️ «Surma'ma va donor» dasturida DIF belgilanmaydi — "
+            "uni keyinroq klinikada qiladi",
         )
 
     @staticmethod
     def popup_doctor_rejected() -> str:
+        # ф6 §4.16-D (owner verbatim RU) — the §4.1-6 global stop.
         return _t(
-            ru="⚠️ Врач отказал — действия заблокированы",
-            uz="⚠️ Shifokor rad etdi — harakatlar bloklangan",
+            ru="🔴 Врач отказал — девушку можно только в архив",
+            uz="🔴 Shifokor rad etdi — qizni faqat arxivga",
+        )
+
+    @staticmethod
+    def popup_dif_cure_first() -> str:
+        return _t(
+            ru="⚠️ Врач назначил лечение — ДИФ откроется после его «подходит»",
+            uz="⚠️ Shifokor davolash tayinladi — DIF uning «to'g'ri keladi»sidan "
+            "keyin ochiladi",
+        )
+
+    @staticmethod
+    def popup_flight_cure_first() -> str:
+        return _t(
+            ru="⚠️ Врач назначил лечение — вылет откроется после его «подходит»",
+            uz="⚠️ Shifokor davolash tayinladi — uchish uning «to'g'ri keladi»sidan "
+            "keyin ochiladi",
+        )
+
+    @staticmethod
+    def popup_flight_doctor2_pending() -> str:
+        return _t(
+            ru="⚠️ Вылет откроется после заключения 2-го врача",
+            uz="⚠️ Uchish 2-shifokor xulosasidan keyin ochiladi",
+        )
+
+    @staticmethod
+    def popup_flight_both_doctors() -> str:
+        return _t(
+            ru="⚠️ Вылет откроется, когда решат оба врача",
+            uz="⚠️ Uchish ikkala shifokor hal qilganda ochiladi",
+        )
+
+    @staticmethod
+    def popup_dif_verdict_pending() -> str:
+        return _t(
+            ru="⚠️ Ждём заключение врача — ДИФ пока закрыт",
+            uz="⚠️ Shifokor xulosasini kutyapmiz — DIF hozircha yopiq",
+        )
+
+    @staticmethod
+    def popup_flight_verdict_pending() -> str:
+        return _t(
+            ru="⚠️ Ждём заключение врача — вылет пока закрыт",
+            uz="⚠️ Shifokor xulosasini kutyapmiz — uchish hozircha yopiq",
         )
 
     @staticmethod
@@ -215,3 +265,27 @@ class MainCardTemplates:
             ru="↩️ Возвращена в обзвон",
             uz="↩️ Qo'ng'iroqqa qaytarildi",
         )
+
+
+# ф6 §4.5: the ONE cause → toast selector (many consumers, one mapping).
+_DIF_CAUSE_POPUPS = {
+    "donor_program": MainCardTemplates.popup_dif_blocked_donor,
+    "surrogate_donor_program": MainCardTemplates.popup_dif_blocked_surrogate_donor,
+    "cure_first": MainCardTemplates.popup_dif_cure_first,
+    "verdict_pending": MainCardTemplates.popup_dif_verdict_pending,
+}
+_FLIGHT_CAUSE_POPUPS = {
+    "cure_first": MainCardTemplates.popup_flight_cure_first,
+    "verdict_pending": MainCardTemplates.popup_flight_verdict_pending,
+    "doctor2_pending": MainCardTemplates.popup_flight_doctor2_pending,
+    "both_doctors": MainCardTemplates.popup_flight_both_doctors,
+}
+
+
+def popup_for_cause(cause: GateCause, *, gate: Literal["dif", "flight"]) -> str:
+    """Map a ConduitGates cause to its owner-approved toast (§4.16-D). The global
+    reject stop shares one text across both gates."""
+    if cause == "rejected_stop":
+        return MainCardTemplates.popup_doctor_rejected()
+    table = _DIF_CAUSE_POPUPS if gate == "dif" else _FLIGHT_CAUSE_POPUPS
+    return table[cause]()
