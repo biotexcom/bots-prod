@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: db75aadd · symbols 140 · documented 136 · undocumented 4 -->
+<!-- generated: 846871a9 · symbols 141 · documented 138 · undocumented 3 -->
 
 ## board
 `board_caption(program, girl_name, dispatch_date) -> str` — Board-card caption `{emoji} {girl} · {дата}` — the free field HTML-escaped · `apps/doctor/features/board/render.py:98`
@@ -8,8 +8,8 @@
 `board_topic_title() -> str` — The renamed General-topic title for the doctor board. · `apps/doctor/features/board/templates.py:17`
 
 ## build
-`build_doctor_batch_runner(container) -> TopicBatchRunner` — Register-per-surface runner: the conductor calls this with one topic's · `apps/doctor/features/dialog/runner.py:148`
-`build_expected_line(snapshot, plan_remaining_ru) -> str` · `apps/doctor/services/expected_line.py:11`
+`build_doctor_batch_runner(container) -> TopicBatchRunner` — Register-per-surface runner: the conductor calls this with one topic's · `apps/doctor/features/dialog/runner.py:151`
+`build_expected_line(snapshot, plan_remaining_ru) -> str` — Compose the doctor ОЖИДАЕТСЯ line from the round/kind, a tapped-but- · `apps/doctor/services/expected_line.py:11`
 `build_verdict_state(case, snapshot, cs, facts, duty) -> str` — The STATE block: program · round · chosen kind · panel · deviations · · `apps/doctor/services/verdict_context.py:77`
 
 ## case
@@ -31,10 +31,11 @@
 `confirm_fits_plan() -> str` — State-2 button naming «подходит + лечение». · `apps/doctor/features/board/templates.py:105`
 `confirm_no() -> str` — State-2 button: back to the four kinds. · `apps/doctor/features/board/templates.py:120`
 `confirm_reject() -> str` — State-2 button naming the reject. · `apps/doctor/features/board/templates.py:115`
+`confirm_stale() -> str` — ф6 T15: the ✅ landed after new lines arrived — no ghost commit; the · `apps/doctor/features/dialog/templates.py:24`
 
 ## create
 `create_board_router() -> Router` — Build the doctor board router (name='doctor_board'). · `apps/doctor/features/board/handlers.py:42`
-`create_doctor_dialog_router() -> Router` — Build the doctor topic-dialog router (name='doctor_dialog'). · `apps/doctor/features/dialog/handlers.py:69`
+`create_doctor_dialog_router() -> Router` — Build the doctor topic-dialog router (name='doctor_dialog'). · `apps/doctor/features/dialog/handlers.py:74`
 
 ## duty
 `duty_for(doctor_id, group_db_id) -> DutyRow | None` — The doctor's duty row IN one group — prefer this over · `apps/doctor/config.py:106`

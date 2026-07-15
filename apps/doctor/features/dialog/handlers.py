@@ -37,7 +37,12 @@ from libs.core.timezone import now_tashkent
 from libs.doctor_link import DoctorVerdictKind
 from libs.flows.brain_dialog import BrainDialogSG, confirm_turn
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
-from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
+from libs.flows.topic_turns import (
+    SYNTHETIC_CONFIRM_PRESS,
+    TopicKey,
+    TopicLine,
+    TopicTurnConductor,
+)
 from libs.llm.capture.model import DialogOutcome
 from libs.llm.engine.claude_runner import leave_claude_surface
 from libs.models.enums import Surface
@@ -193,7 +198,7 @@ def create_doctor_dialog_router() -> Router:
     return router
 
 
-async def _run_doctor_confirm(
+async def _run_doctor_confirm(  # noqa: PLR0915
     cb: CallbackQuery,
     state: FSMContext,
     callback_answer: CallbackAnswer,
@@ -210,6 +215,8 @@ async def _run_doctor_confirm(
     assert cb.message is not None
     assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
     bot = cb.bot  # narrowed once — the closures below capture it
+    message = cb.message  # narrowed; the closures keep the narrowing
+    presser_id = cb.from_user.id
     topic = await dialog.case_for_topic(
         chat_id=cb.message.chat.id, thread_id=cb.message.message_thread_id
     )
@@ -249,6 +256,41 @@ async def _run_doctor_confirm(
         "case_id": case.id,
         "contact_id": case.contact_id,
     }
+    key = TopicKey(chat_id=cb.message.chat.id, thread_id=cb.message.message_thread_id)
+
+    async def _confirm_stale() -> None:
+        # ф6 T15 (§4.13): the ✅ arrived after new lines — never a ghost commit.
+        # Honest toast, pull the pressed keyboard, and re-queue the press as an
+        # INPUT line so the person's intent survives; the runner folds the newer
+        # lines in and RE-PRESENTS a fresh confirm.
+        with contextlib.suppress(TelegramBadRequest):
+            await cb.answer(text=DoctorDialogTemplates.confirm_stale())
+        callback_answer.disable()
+        with contextlib.suppress(TelegramBadRequest):
+            await bot.edit_message_reply_markup(
+                chat_id=message.chat.id,
+                message_id=message.message_id,
+                reply_markup=None,
+            )
+        await conductor.submit(
+            key,
+            TopicLine(
+                message_id=message.message_id,
+                from_id=presser_id,
+                text=SYNTHETIC_CONFIRM_PRESS,
+                surface=Surface.DOCTOR_OPERATOR.value,
+                ts=now_tashkent().isoformat(),
+            ),
+        )
+        logger.info("topic_confirm_skipped_stale", **log_extra)
+        logger.info("synthetic_confirm_line_enqueued", **log_extra)
+
+    # Pre-check FIRST, before any toast (§4.13): only a clean press (lock free +
+    # empty queue) runs the optimistic-toast path.
+    if not await conductor.try_begin_exclusive(key):
+        await _confirm_stale()
+        return
+
     await _flash_toast(cb, callback_answer, data)
 
     tool_context = _tool_context(
@@ -301,11 +343,9 @@ async def _run_doctor_confirm(
         logger.info("doctor_dialog_completed", **log_extra)
 
     # The model turn runs OFF-handler under the topic lock (§4.18): the webhook
-    # returns at once (never holds the isolation lock across a model turn), and if
-    # lines are in flight the exclusive run is skipped stale — the rebuild
-    # re-presents a fresh confirm, nobody commits a stale intent.
-    key = TopicKey(chat_id=cb.message.chat.id, thread_id=cb.message.message_thread_id)
-
+    # returns at once (never holds the isolation lock across a model turn). The
+    # internal queue.size check is the TOCTOU belt for a line landing between the
+    # pre-check and this submit — it then skips stale like the exit below.
     async def _confirm_body() -> None:
         if await conductor.queue.size(key) > 0:
             logger.info("topic_confirm_skipped_stale", case_id=case.id)
@@ -327,7 +367,7 @@ async def _run_doctor_confirm(
         )
 
     if not conductor.submit_exclusive(key, _confirm_body):
-        logger.info("topic_confirm_skipped_stale", case_id=case.id)
+        await _confirm_stale()
 
 
 async def _flash_toast(

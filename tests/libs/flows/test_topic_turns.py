@@ -278,6 +278,44 @@ async def test_submit_exclusive_returns_false_while_a_run_is_in_flight(
     await conductor.shutdown()
 
 
+async def test_try_begin_exclusive_true_when_lock_free_and_queue_empty(
+    redis: FakeRedis,
+) -> None:
+    conductor = TopicTurnConductor(TopicTurnQueue(redis))
+    assert await conductor.try_begin_exclusive(_KEY) is True
+
+
+async def test_try_begin_exclusive_false_when_the_queue_has_buffered_lines(
+    redis: FakeRedis,
+) -> None:
+    conductor = TopicTurnConductor(TopicTurnQueue(redis))
+    await conductor.queue.push(_KEY, _line(1))  # a line waiting, no run yet
+    assert await conductor.try_begin_exclusive(_KEY) is False
+
+
+async def test_try_begin_exclusive_false_while_a_run_is_in_flight(
+    redis: FakeRedis, fast_windows: None
+) -> None:
+    running = asyncio.Event()
+    release = asyncio.Event()
+
+    async def runner(
+        key: TopicKey, lines: tuple[TopicLine, ...], info: BatchInfo
+    ) -> TurnOutcome:
+        running.set()
+        await release.wait()
+        return TurnOutcome.POSTED
+
+    conductor = TopicTurnConductor(TopicTurnQueue(redis))
+    conductor.register_runner(Surface.DOCTOR_OPERATOR, runner)
+    await conductor.submit(_KEY, _line(1), urgent=True)
+    await asyncio.wait_for(running.wait(), timeout=2)
+
+    assert await conductor.try_begin_exclusive(_KEY) is False
+    release.set()
+    await conductor.shutdown()
+
+
 async def test_crash_before_commit_replays_the_batch_on_startup_flush(
     redis: FakeRedis, fast_windows: None
 ) -> None:

@@ -13,6 +13,8 @@ def build_expected_line(
     snapshot: DoctorCaseSnapshot,
     plan_remaining_ru: tuple[str, ...] = (),
 ) -> str:
+    """Compose the doctor ОЖИДАЕТСЯ line from the round/kind, a tapped-but-
+    unconfirmed verdict type, and the remaining plan steps (else «ждём вердикт»)."""
     latest = latest_round(snapshot)
     parts: list[str] = []
     if latest is not None:

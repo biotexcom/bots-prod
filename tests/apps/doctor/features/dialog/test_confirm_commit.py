@@ -31,6 +31,7 @@ from apps.doctor.services.board_service import DoctorBoardService
 from apps.doctor.services.dialog_service import DoctorDialogService
 from libs.flows.brain_dialog import BrainDialogSG
 from libs.flows.topic_turns import (
+    SYNTHETIC_CONFIRM_PRESS,
     TopicKey,
     TopicLine,
     TopicTurnConductor,
@@ -266,6 +267,33 @@ async def test_confirm_with_queued_lines_is_skipped_stale() -> None:
     assert not seen  # confirm_turn never ran
     mocks["board"].commit_verdict_surface.assert_not_awaited()
     assert any(e["event"] == "topic_confirm_skipped_stale" for e in logs)
+    await conductor.shutdown()
+
+
+async def test_stale_confirm_re_queues_the_press_and_strips_the_keyboard() -> None:
+    # ф6 T15: a ✅ that lands with lines already buffered gets the honest toast,
+    # the pressed keyboard pulled, and the press re-queued as an INPUT line so the
+    # brain re-presents a fresh confirm — never a ghost commit.
+    mocks = _mocks()
+    conductor = _conductor()
+    storage = MemoryStorage()
+    seen: list[ToolContext] = []
+    cb = _cb()
+    await conductor.queue.push(
+        _KEY,
+        TopicLine(
+            message_id=700, from_id=_DOCTOR_TG, text="ещё вопрос",
+            surface="doctor_operator", ts="2026-07-14T10:40:00+05:00",
+        ),
+    )
+    with structlog.testing.capture_logs() as logs:
+        await _drive(cb, mocks, conductor, storage, seen, commits=True)
+    assert not seen  # confirm_turn never ran
+    cb.bot.edit_message_reply_markup.assert_awaited_once()  # keyboard pulled
+    assert cb.bot.edit_message_reply_markup.await_args.kwargs["reply_markup"] is None
+    queued = await conductor.queue.peek(_KEY, 10)
+    assert any(ln.text == SYNTHETIC_CONFIRM_PRESS for ln in queued)
+    assert any(e["event"] == "synthetic_confirm_line_enqueued" for e in logs)
     await conductor.shutdown()
 
 

@@ -26,6 +26,7 @@ from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.flows.brain_dialog import BrainDialogSG
 from libs.flows.topic_turns import (
+    SYNTHETIC_CONFIRM_PRESS,
     BatchInfo,
     TopicKey,
     TopicLine,
@@ -386,6 +387,40 @@ async def _run_confirm(
             await asyncio.sleep(0.05)  # the commit runs off-handler
     finally:
         await container.close()
+
+
+async def test_stale_lab_confirm_re_queues_the_press_and_strips_keyboard(
+    mocks: _Mocks,
+) -> None:
+    # ф6 T15: a ✅ that lands with lines buffered → honest toast, keyboard pulled,
+    # and the press re-queued as an INPUT line; the commit never runs.
+    mocks.conductor = _real_conductor()
+    key = TopicKey(chat_id=GROUP_ID, thread_id=THREAD)
+    await mocks.conductor.queue.push(
+        key,
+        TopicLine(
+            message_id=700, from_id=9001, text="yana savol",
+            surface="lab_operator", ts="2026-07-14T10:40:00+05:00",
+        ),
+    )
+    state = _state(MemoryStorage())
+    await state.set_state(BrainDialogSG.in_dialog)
+    await state.set_data({"send_id": 5, "confirm_body": "Javob", "initiator_id": 9001})
+    cb = _cb()
+    container = make_async_container(_Deps(mocks))
+    handler = _handler(create_lab_dialog_router().callback_query, "on_lab_confirm")
+    with structlog.testing.capture_logs() as logs:
+        try:
+            async with container() as req:
+                await handler(cb, state=state, dishka_container=req)
+        finally:
+            await container.close()
+    cb.bot.edit_message_reply_markup.assert_awaited_once()
+    assert cb.bot.edit_message_reply_markup.await_args.kwargs["reply_markup"] is None
+    queued = await mocks.conductor.queue.peek(key, 10)
+    assert any(ln.text == SYNTHETIC_CONFIRM_PRESS for ln in queued)
+    assert any(e["event"] == "synthetic_confirm_line_enqueued" for e in logs)
+    mocks.sink.lab_message.assert_not_awaited()  # never committed
 
 
 async def test_confirm_commits_sink_and_posts_final_off_handler(mocks: _Mocks) -> None:

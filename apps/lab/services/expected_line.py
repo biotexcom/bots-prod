@@ -21,6 +21,8 @@ def build_expected_line(
     empty_slot_labels: tuple[str, ...] = (),
     last_file_age_s: int | None = None,
 ) -> str:
+    """Compose the lab ОЖИДАЕТСЯ line from the still-empty panel slots and the
+    «идёт пачка» freshness heuristic on the last file."""
     parts: list[str] = []
     if empty_slot_labels:
         n = len(empty_slot_labels)

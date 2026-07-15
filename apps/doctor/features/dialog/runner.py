@@ -21,7 +21,9 @@ from aiogram.fsm.storage.base import BaseStorage, StorageKey
 from dishka import AsyncContainer
 
 from apps.doctor.features.board.render import force_ru
+from apps.doctor.models.snapshot import latest_round
 from apps.doctor.providers.operator import DoctorOperatorProcessManager
+from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.services.dialog_service import DoctorDialogService, TopicCase
 from apps.doctor.services.speakers import Speaker
 from libs.flows.brain_dialog import (
@@ -31,6 +33,7 @@ from libs.flows.brain_dialog import (
     run_topic_turn,
 )
 from libs.flows.topic_turns import (
+    SYNTHETIC_CONFIRM_PRESS,
     BatchInfo,
     TopicBatchRunner,
     TopicKey,
@@ -196,6 +199,24 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 entries.append((speaker, line))
             if not entries:
                 return TurnOutcome.DROPPED
+            # ф6 T15 drop-guard: once the latest round's verdict is committed, a
+            # re-queued synthetic ✅ line (code-made, never a human's) must NOT
+            # trigger a ghost re-confirm — drop it. A human line always survives.
+            if any(ln.text == SYNTHETIC_CONFIRM_PRESS for _, ln in entries):
+                case_repo = await request.get(DoctorCaseRepository)
+                snapshot = await case_repo.read_snapshot(topic.case.id)
+                latest = latest_round(snapshot)
+                if latest is not None and await case_repo.has_verdict_committed(
+                    topic.case.id, latest.no
+                ):
+                    entries = [
+                        e for e in entries if e[1].text != SYNTHETIC_CONFIRM_PRESS
+                    ]
+                    logger.info(
+                        "synthetic_confirm_line_dropped", case_id=topic.case.id
+                    )
+                    if not entries:
+                        return TurnOutcome.DROPPED
             is_first = not data.get("first_turn_done")
             prompt = await dialog.compose_batch(
                 topic,

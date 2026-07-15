@@ -143,9 +143,12 @@
   (peek-then-commit — a crash never loses a human line).
 - **Extension points:** `register_runner(surface, runner)` per surface;
   `submit_exclusive(key, coro_factory)` runs confirm-class work under the topic
-  lock ONLY when no turn is in flight (returns False when held); `BatchInfo.force_post`
-  caps the rebuild loop. Timers/locks/workers are process-local BY DESIGN (D2) —
-  single process is architecture-LOCKED (`main.md`).
+  lock ONLY when no turn is in flight (returns False when held);
+  `try_begin_exclusive(key)` is the read-only pre-check (True iff lock free AND
+  queue empty) a ✅ handler runs BEFORE any toast — stale → re-queue the press as
+  the `SYNTHETIC_CONFIRM_PRESS` INPUT line so intent survives (f6 T15);
+  `BatchInfo.force_post` caps the rebuild loop. Timers/locks/workers are
+  process-local BY DESIGN (D2) — single process is architecture-LOCKED (`main.md`).
 - **NOT for / do not merge with:** `apps.lab.features.board.intake_batch` — a
   per-SEND *file-pack* UX collector with DB-journal durability and per-consumer
   anchor branching. Recorded wrong-abstraction verdict (design §2): different

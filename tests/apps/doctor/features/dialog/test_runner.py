@@ -31,6 +31,7 @@ from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
 from apps.doctor.services.dialog_service import DoctorDialogService
 from libs.doctor_link import CaseBrainFacts, CaseHistoryReader
 from libs.flows.topic_turns import (
+    SYNTHETIC_CONFIRM_PRESS,
     BatchInfo,
     TopicKey,
     TopicLine,
@@ -177,16 +178,24 @@ class _FakeContainer:
 
 
 def _container_with_bot(
-    *, storage: BaseStorage, dialog: DoctorDialogService | None = None
+    *,
+    storage: BaseStorage,
+    dialog: DoctorDialogService | None = None,
+    case_repo: Any = None,
 ) -> tuple[_FakeContainer, Any]:
     from aiogram import Bot
 
     bot = MagicMock(spec=Bot)
     bot.id = 1
     queue = TopicTurnQueue(FakeRedis(decode_responses=True))
+    if case_repo is None:
+        case_repo = AsyncMock(spec=DoctorCaseRepository)
+        case_repo.read_snapshot.return_value = _snapshot()
+        case_repo.has_verdict_committed.return_value = False
     mapping: dict[type, Any] = {
         DoctorDialogService: dialog or _dialog(),
         DoctorOperatorProcessManager: AsyncMock(spec=DoctorOperatorProcessManager),
+        DoctorCaseRepository: case_repo,
         Bot: bot,
         BaseStorage: storage,
         TopicTurnQueue: queue,
@@ -215,6 +224,33 @@ async def _run(
 def _prompt(rtt: AsyncMock) -> str:
     assert rtt.await_args is not None
     return str(rtt.await_args.kwargs["prompt"])
+
+
+async def test_synthetic_line_dropped_once_verdict_committed() -> None:
+    # ф6 T15 drop-guard: post-commit the re-queued ✅ line is code-made, not a
+    # human's — dropping it is safe, and a synthetic-only batch is DROPPED with
+    # no model turn (no ghost re-confirm).
+    storage = MemoryStorage()
+    case_repo = AsyncMock(spec=DoctorCaseRepository)
+    case_repo.read_snapshot.return_value = _snapshot()
+    case_repo.has_verdict_committed.return_value = True
+    container, _bot = _container_with_bot(storage=storage, case_repo=case_repo)
+    lines = (_line(700, _DOCTOR_TG, SYNTHETIC_CONFIRM_PRESS),)
+    with structlog.testing.capture_logs() as logs:
+        outcome, rtt = await _run(container, lines, _info())
+    assert outcome is TurnOutcome.DROPPED
+    rtt.assert_not_awaited()
+    assert any(e["event"] == "synthetic_confirm_line_dropped" for e in logs)
+
+
+async def test_synthetic_line_survives_before_verdict_committed() -> None:
+    # Pre-commit the press must reach the brain so it re-presents the confirm.
+    storage = MemoryStorage()  # default container: has_verdict_committed = False
+    container, _bot = _container_with_bot(storage=storage)
+    lines = (_line(700, _DOCTOR_TG, SYNTHETIC_CONFIRM_PRESS),)
+    _outcome, rtt = await _run(container, lines, _info())
+    rtt.assert_awaited_once()
+    assert SYNTHETIC_CONFIRM_PRESS in _prompt(rtt)
 
 
 async def test_first_batch_composes_place_history_state_and_tagged_input() -> None:

@@ -40,7 +40,12 @@ from apps.lab.repositories.lab_repo import LabRepository
 from libs.core.timezone import now_tashkent
 from libs.flows.brain_dialog import BrainDialogSG
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
-from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
+from libs.flows.topic_turns import (
+    SYNTHETIC_CONFIRM_PRESS,
+    TopicKey,
+    TopicLine,
+    TopicTurnConductor,
+)
 from libs.lab_link import CandidateLabSink
 from libs.llm.capture.model import DialogOutcome
 from libs.llm.engine.claude_runner import leave_claude_surface
@@ -139,6 +144,9 @@ def create_lab_dialog_router() -> Router:  # noqa: C901, PLR0915
         assert cb.bot is not None
         assert cb.message is not None
         assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
+        bot = cb.bot  # narrowed; the closures below keep the narrowing
+        message = cb.message
+        presser_id = cb.from_user.id
         cfg = _cfg_for_chat(registry, cb.message.chat.id)
         if cfg is None:
             # Config gone between dialog start and the press — rare, never silent.
@@ -157,9 +165,42 @@ def create_lab_dialog_router() -> Router:  # noqa: C901, PLR0915
         force_uz()
         key = TopicKey(chat_id=cb.message.chat.id, thread_id=thread_id)
 
+        async def _confirm_stale() -> None:
+            # ф6 T15 (§4.13): the ✅ arrived after new lines — honest toast, pull
+            # the pressed keyboard, and re-queue the press as an INPUT line so the
+            # brain re-presents a fresh confirm instead of a ghost commit.
+            with contextlib.suppress(TelegramBadRequest):
+                await cb.answer(text=LabDialogTemplates.confirm_stale())
+            with contextlib.suppress(TelegramBadRequest):
+                await bot.edit_message_reply_markup(
+                    chat_id=message.chat.id,
+                    message_id=message.message_id,
+                    reply_markup=None,
+                )
+            await conductor.submit(
+                key,
+                TopicLine(
+                    message_id=message.message_id,
+                    from_id=presser_id,
+                    text=SYNTHETIC_CONFIRM_PRESS,
+                    surface=Surface.LAB_OPERATOR.value,
+                    ts=now_tashkent().isoformat(),
+                ),
+            )
+            logger.info("topic_confirm_skipped_stale", send_id=data.get("send_id"))
+            logger.info(
+                "synthetic_confirm_line_enqueued", send_id=data.get("send_id")
+            )
+
+        # Pre-check FIRST, before any toast (§4.13).
+        if not await conductor.try_begin_exclusive(key):
+            await _confirm_stale()
+            return
+
         async def _confirm_body() -> None:
-            # The commit runs OFF-handler under the topic lock (§4.18). If lines
-            # are in flight the rebuild re-presents a fresh ✅ — skip stale.
+            # The commit runs OFF-handler under the topic lock (§4.18). The
+            # internal size check is the TOCTOU belt for a line landing between
+            # the pre-check and this submit — skip stale like the exit below.
             if await conductor.queue.size(key) > 0:
                 logger.info("topic_confirm_skipped_stale", send_id=data.get("send_id"))
                 return
@@ -174,7 +215,7 @@ def create_lab_dialog_router() -> Router:  # noqa: C901, PLR0915
             )
 
         if not conductor.submit_exclusive(key, _confirm_body):
-            logger.info("topic_confirm_skipped_stale", send_id=data.get("send_id"))
+            await _confirm_stale()
 
     @router.callback_query(
         StateFilter(BrainDialogSG.in_dialog),

@@ -25,3 +25,12 @@ class LabDialogTemplates:
             ru="⚠️ Не получилось сохранить ответ — попробуйте ✅ ещё раз",
             uz="⚠️ Javobni saqlab bo'lmadi — ✅ ni yana bosing",
         )
+
+    @staticmethod
+    def confirm_stale() -> str:
+        """ф6 T15: the ✅ landed after new lines arrived — no ghost commit; the
+        brain re-presents an updated confirm."""
+        return _t(
+            ru="Пришли новые сообщения — покажу обновлённое подтверждение",
+            uz="Yangi xabarlar keldi — yangilangan tasdiqni ko'rsataman",
+        )
