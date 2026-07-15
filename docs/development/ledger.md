@@ -1,47 +1,13 @@
-# Ledger — conveyor-2-plans-gates (ф6) · Execute session 2026-07-15 (evening resume)
-
-Resume session: T1–T11 were committed by the prior Execute session (which died mid
-regression-run at 17:48). This session executed T12–T16 + a T9 regression fix.
+# Step ledger — ф6 conveyor-2-plans-gates · Post-work (2026-07-15)
 
 ## Step ledger
-- [x] Step 1 (Start — executing-plans): DONE — loaded the plan + hand-off; `git log`
-  confirmed T1–T11 committed (`fc5c4cd3` = T11); reviewed critically; resumed at T12 without
-  redoing done work. `superpowers:executing-plans` invoked (worktree/subagent sub-steps skipped
-  per house rules).
-- [x] Step 2 (Each task TDD): DONE — T12–T16 each RED→GREEN with its own pathspec commit:
-  T12 `a8b3f56f` (conveyor treatment entry), T13 `380b14b5` (calendar strip + weekday seatbelt),
-  T14 `2ea28f60` (ОЖИДАЕТСЯ composers), T15 `2ef923df` (honest stale-✅), T16 `b0d47b06`
-  (knowledge sync + readers-checklist). Failing test written first each time (confirmed RED for
-  the right reason on new modules); minimal GREEN; strict-typed / narrow-except / logged as-went.
-- [x] Step 3 (Verify before done): DONE — every completion gate ran the proving command FRESH +
-  unpiped (`set -o pipefail`, read exit code). LIVE acceptance for T13: ф1 probe 7 GREEN on the
-  live dev bot (`runs/t13-after/probe-07.md` — CALENDAR strip reached the brain, «эта пятница» →
-  2026-07-17, confirm printed «пятница»; bot started 18:33 > code, грабля-15 satisfied).
-- [x] Step 4 (Checkpoint commits): DONE — one small pathspec commit per task; `git show --stat`
-  after each confirmed no parallel-session sweep (the ad-hoc session's `dry-4-research-brief.md` +
-  `process-observations.md` + `kpi.json` stayed dirty, never staged).
-- [x] Step 5 (Divergence/scope): DONE — one real divergence surfaced + fixed: a **T9 regression**
-  (`_round_kind_for_send` added a `pool.fetchval` the 3 mock-based lock tests never fed →
-  `StopAsyncIteration`; the dead session never caught it). Fixed forward `db75aadd`. The full-gate
-  (T16) surfaced 3 more uncaught debts (T7 `_TOOL_MODULES` gap + donor-clock test; T10
-  `board_service.py` > 1000 lines; a T13-induced clock-user drop) — all resolved in T16. `others/
-  acceptance/snap.py` fixed (missing doctor providers; gitignored tooling).
-- [x] Step 6 (Pre-hand-off self-audit + doc skills): DONE — ruff + mypy clean on every changed
-  file; strict types + narrow excepts written as-went (mypy zero-issue on all touched prod files).
-  Doc-skill sync (read each file before editing, never from memory):
-  **dev-ai-brain** — followed for the T13 (`8-producer.md` CALENDAR-lookup rule) + T15
-  (`doctor-operator/1-verdict.md` + `lab-operator/CLAUDE.md` synthetic-line rule) brain edits;
-  bracketed interface token `[нажал ✅ …]` kept byte-identical to `SYNTHETIC_CONFIRM_PRESS` (dry
-  drift-lock green). **dev-system-spec** — synced (read-then-edit): `topic-turns.md`,
-  `doctor/verdict.md`, `doctor/core.md`, `potential/track-b.md`, `normalizer-lifecycle.md`, and
-  the doctor/potential/lab `logging-events.md` registries to match shipped T9/T12/T13/T14/T15
-  code. **dev-manager-skill** — the two QA skills (`potential-track-b-conveyor`,
-  `potential-track-d`) already carry the gate/plan-hint wording from their own tasks (T1–T6); the
-  T12–T15 changes are internal (no manager-facing gate/plan-hint wording change), so no edit was
-  owed; `track-d.md` ConduitGates present from T4.
-- [x] Step 7 (Finish): DONE — full canonical gate `pytest tests/` → **6892 passed, 1 xfailed**
-  (one pre-existing parallel-load flake, `test_donor_try_sink.py::test_record_yes…`, passes
-  deterministically in isolation + file scope); `/lint` clean on changed files; readers-checklist
-  (`test_f6_readers_checklist.py`) proves the report + summary readers ignore the new
-  `verdict_event_id`/`plan_step` keys (zero new event types). This ledger written; hand-off →
-  NEXT: Post-work; backlog synced; commits pathspec-only.
+- [x] Step 0: DONE — verify-gate. The pre-flagged "flake" was a deterministic shared-schema leak (`test_data_migration.py` re-runs `001_init.sql` on the shared per-worker DB, reverting `set_program_type` to pre-donor; `cleanup_pg` never restores it) → an autouse teardown re-applies the idempotent 002. Full `pytest tests/` → 6895 passed / 1 xfailed, stable 3×. Anti-reward-hacking: every test deletion in `43d84e2a..6dbb68a3` is an intended behaviour change with an equal-or-stronger replacement (C13 supplement, §4.16-D toast wording, CALENDAR-strip prompt).
+- [x] Step 1: DONE — /lint. ruff + mypy clean on changed files (fixed one fixture return annotation).
+- [x] Step 2: DONE — conditional gates. /db-audit (no issues; new `verdicts_committed` is parameterized + index-backed on `idx_doctor_case_events_case`; no new migrations). /mock-sync (send_photo `reply_parameters` mock parity verified; 211 mock tests green). /e2e (scenario+dialog suites 91 green; full doctor-verdict LIVE acceptance is owner-owed by design). /perf (3 advisory PERF401 on cold/bounded paths — recorded, not fixed). Doc re-verify: brain interface tokens byte-identical (`record_donor_answer`, `[[CONFIRM]]`, `[[TOAST:`, `TODAY:`/`CALENDAR:`/`LABS:`, `SYNTHETIC_CONFIRM_PRESS`); registered 13 ф6-born log events T16 missed (`doctor_forward_*`, `doctor_donor_try_recorded`, `doctor_tool_donor_answer_*`, `producer_tool_plan_step_ignored`, `verdict_treatment_no_scheduled_event`).
+- [x] Step 3: DONE — dry gate GREEN (`tooling/dry/check.sh`): 0 new jscpd pairs, hatches +0. delta read: 0 new symbols, 0 card candidates. Probe cross-check: skipped — 0 new jscpd pairs and ф6's "probe 7" is a live-bot probe, not a jscpd radar pair. do-or-drop: no `### dry` backlog row older than 1 month. Regen (shard stamps, dry-registry calendar_strip row, baseline/size-baseline ratchet shrink) committed.
+- [x] Step 4: DONE — /test-quality. 3 manual mutations on the riskiest new pure logic — `calendar_strip.weekday_mismatch` (invert), `conduit_gates.full_stop` (drop `not`), `verdict_plan.remaining` (invert `started`) — ALL killed by existing tests. No survived mutants.
+- [x] Step 5: DONE — /audit. bandit (No issues), gitleaks (no leaks, 22 commits), pip-audit (No known vulnerabilities). Complexity within the GREEN dry SIZE ratchet; vulture hits all false-positives (Protocol signatures + one `# noqa: F401` side-effect import).
+- [x] Step 6: DONE — /pr-review-toolkit reviewers: 6 subagents (model sonnet; code-simplifier + pr-test-analyzer in worktree isolation). Processed via receiving-code-review (verified each in code). FIXED 3: donor-forward None-payload silent skip → ERROR log + `forwarded` field (`donor_try_sink.py`); lab `ValidationError` degrade `warning`→`exception` (`lab/.../runner.py`); doctor-1 plan double-render suppressed when `both_remaining` (`track_b_doctor_1st_line.py` + `track_line.py`) — each with a new test. DEFERRED (reasoned pushback, HARD RULE) to the ф7 hand-off owner-proposals: [HIGH] verdict_event_id duty-blind stamp (design-entangled — 🧪 needs STATE step attribution), [MED] T15 internal TOCTOU (off-handler callback subtlety), [LOW] pure-donor full_stop (test-locked product decision); + simplifier refactors + 13 coverage gaps + comment rot notes.
+- [x] Step 7: DONE — final verify. Full `pytest tests/` → 6895 passed / 1 xfailed. ruff + mypy clean on all changed files (fixed a pre-existing no-any-return + B008 surfaced in the touched files).
+- [x] Step 8: DONE — commits `716cf91d` (steps 0–5: flake fix + log-event registries + dry regen) and `a7db7375` (step-6 fixes + tests). Both explicit-pathspec, `git show --stat` confirmed no parallel-session sweep (`dry-4-research-brief.md`, `process-observations.md`, `kpi.json` stay dirty, uncommitted).
+- [x] Step 9: DONE — citation-sweep: `2026-07-15-conveyor-2-plans-gates-{design,plan}.md` + `handoff/conveyor-2-plans-gates.md` cited only in the ephemeral cycle docs + parent design → repointed the parent `2026-07-09-conveyor-2-doctor-design.md` current-phase pointer ф6→ф7 (lines 100/118 + closed-list) and replaced the backlog ф6 row with an advanced ф7 row. Deleted ф6 plan + hand-off + single-phase design (parent survives to ф9). Seeded `handoff/conveyor-2-messaging.md` (NEXT: Design) carrying the ф6 review findings. Worktree branch `worktree-agent-a659188c21b5008fa` deleted (merged, no unique commits). NOT deployed (owner big-bang); NOT merged to `main`.

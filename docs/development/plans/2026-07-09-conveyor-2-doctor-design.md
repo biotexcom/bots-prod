@@ -97,8 +97,8 @@ Numbers stay stable — they are how the owner and the doc refer to items.
 **DESIGN CLOSED 2026-07-12** — all 24 items ✅ (№24 folded 2026-07-11 with per-item owner
 approval; №21 last → §4.23). Grill = §5 · self-review = §6 · §1/§2 finalized. Implementation
 = the §4.23-A NINE-phase map (owner-approved 2026-07-12); the backlog holds the remaining rows;
-the CURRENT phase is **ф6 `conveyor-2-plans-gates`** (hand-off
-`docs/development/handoff/conveyor-2-plans-gates.md`, seeded NEXT=Design). ф1
+the CURRENT phase is **ф7 `conveyor-2-messaging`** (hand-off
+`docs/development/handoff/conveyor-2-messaging.md`, seeded NEXT=Design). ф1
 `conveyor-2-brain-sweep` CLOSED at its Post-work 2026-07-13, ф1а `conveyor-2-brain-pack` (the ф1
 residue, inserted by the owner 2026-07-13) CLOSED at its Post-work the same day, ф2
 `conveyor-2-capture` CLOSED at its Post-work 2026-07-13 (`d0c71083`..`9dbe87f7`), ф3
@@ -109,13 +109,17 @@ its Post-work 2026-07-14 (Execute `89fe5fe8`..`aefb3248`, Post-work `d89e19ca`+`
 `d8021ed2`) — the shipped ф5 behaviour lives in `docs/system/apps/doctor/verdict.md` — and ф5а
 `conveyor-2-group-engine` CLOSED at its Post-work 2026-07-15 (Execute `f50b80fd`..`d4f52694`,
 Post-work `177b5216`+`734cc632`) — the shipped conductor lives in
-`docs/system/libs/flows/topic-turns.md` + the rewritten `verdict.md`
+`docs/system/libs/flows/topic-turns.md` + the rewritten `verdict.md` — and ф6
+`conveyor-2-plans-gates` CLOSED at its Post-work 2026-07-15 (Execute
+`c7491e91`..`6dbb68a3`, Post-work `716cf91d`+`a7db7375`; manager renders + plan
+hints + ДИФ/Вылет gates + reject/donor-try branch + secondary rounds + ОЖИДАЕТСЯ
++ CALENDAR strip shipped, ф1 probe 7 GREEN; §4.23-A ф6 map row done)
 — all plans + hand-offs deleted, `git log`
 is the archive (ф1а = `7ccca6e0`..`fcbcde3b`; its §4.23-H items 1·2·4·7·8 are dispositioned below).
 Each Post-work seeds/repoints the next from the map. This file survives until the LAST phase's
 Post-work.
 **A fresh session continues via the CYCLE, not via this file:** open
-`docs/development/handoff/conveyor-2-plans-gates.md`, follow its `NEXT:` (per
+`docs/development/handoff/conveyor-2-messaging.md`, follow its `NEXT:` (per
 `.claude/rules/process.md`). This design is the SPEC those phases read — not a to-do list;
 nothing in §4.x is executed from here directly.
 Pending owner from §4.17 research: the digest board idea + response-deadline forms (neither adopted nor
