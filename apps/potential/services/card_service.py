@@ -100,4 +100,5 @@ class TraineeCardService:
             unseen_lab_msgs=f.unseen_lab_msgs,
             pending_identity=f.pending_identity,
             age_block=block,
+            verdict_plan=f.verdict_plan,
         )

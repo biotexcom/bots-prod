@@ -20,6 +20,7 @@ from apps.potential.models.track_state import (
 )
 from apps.potential.models.treatment_state import TreatmentState
 from apps.potential.services.track_state.finality import FinalState
+from apps.potential.services.track_state.verdict_plan import VerdictPlanState
 from libs.models.contact import Contact
 from libs.models.contact_phone import ContactPhone
 
@@ -65,3 +66,5 @@ class PotentialCardData:
     # fix-3 §4.5: the ONE age/program rule, computed per fetch — renders/handlers
     # derive colors + guards from it on EVERY render.
     age_block: ProgramAgeBlock | None = None
+    # ф6 §4.1: the live doctor-plan picture — plan hints + advisor STATE read it.
+    verdict_plan: VerdictPlanState = field(default_factory=VerdictPlanState)

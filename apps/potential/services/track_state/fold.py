@@ -53,6 +53,10 @@ from apps.potential.services.track_state.finality import FinalState
 from apps.potential.services.track_state.fresh_cycle import compute_is_fresh_cycle
 from apps.potential.services.track_state.priority import compute_priority_group
 from apps.potential.services.track_state.sort_key import compute_sort_key
+from apps.potential.services.track_state.verdict_plan import (
+    VerdictPlanState,
+    compute_verdict_plan,
+)
 
 if TYPE_CHECKING:
     from apps.potential.services.program_age_block import ProgramAgeBlock
@@ -81,6 +85,9 @@ class FoldedStates:
     # unread-from-lab count and the ⚠️ same-girl-question-pending flag.
     unseen_lab_msgs: int = 0
     pending_identity: PendingIdentity | None = None
+    # ф6 §4.1: the live doctor-plan picture — the ONE source for every plan hint
+    # (card + list + advisor STATE), started/done-aware, both doctors attributed.
+    verdict_plan: VerdictPlanState = VerdictPlanState()
 
 
 def compute_unseen_lab_msgs(
@@ -177,6 +184,7 @@ def fold_card_states(
         treatment=treatment,
         unseen_lab_msgs=compute_unseen_lab_msgs(events),
         pending_identity=compute_pending_identity(events),
+        verdict_plan=compute_verdict_plan(events),
     )
 
 
@@ -210,6 +218,7 @@ def build_candidate_row(
         treatment=f.treatment,
         effective_program=compute_effective_program(contact.program_type, events),
         unseen_lab_msgs=f.unseen_lab_msgs,
+        verdict_plan=f.verdict_plan,
     )
     group = compute_priority_group(base)
     with_group = copy.replace(base, priority_group=group)

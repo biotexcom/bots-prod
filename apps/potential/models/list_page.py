@@ -22,6 +22,7 @@ from apps.potential.models.track_state import (
 )
 from apps.potential.models.treatment_state import TreatmentState
 from apps.potential.services.track_state.finality import FinalState
+from apps.potential.services.track_state.verdict_plan import VerdictPlanState
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +70,8 @@ class CandidateRow:
     treatment: TreatmentState = field(default_factory=TreatmentState)
     # 1d §D-4.8: unread lab messages (💬 suffix on the list row) — fold-derived.
     unseen_lab_msgs: int = 0
+    # ф6 §4.1: the live doctor-plan hint under the main line — fold-derived.
+    verdict_plan: VerdictPlanState = field(default_factory=VerdictPlanState)
 
 
 @dataclass(frozen=True, slots=True)
