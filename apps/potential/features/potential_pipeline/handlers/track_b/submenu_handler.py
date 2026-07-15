@@ -35,9 +35,18 @@ from apps.potential.models.enums import TrackBStageKind
 from apps.potential.providers.normalizer import NormalizerProcessManager
 from apps.potential.repositories.redis_potential_session import RedisPotentialSession
 from apps.potential.services.protocols import CardFetcher
+from apps.potential.services.track_state.verdict_plan import PlanStep, VerdictPlanState
 from libs.core.config import Settings
 
 logger = structlog.get_logger(__name__)
+
+def _first_pending_treatment_step(plan: VerdictPlanState) -> PlanStep | None:
+    """ф6 GRILL-9: the first not-yet-started 🤒 step of the doctor plan, if any."""
+    for s in plan.remaining():
+        if s.step == "treatment":
+            return s
+    return None
+
 
 _ENTRY_KINDS: frozenset[TrackBStageKind] = frozenset(
     {
@@ -238,6 +247,7 @@ def create_analyses_menu_router() -> Router:  # noqa: C901, PLR0915
     async def on_treatment_stage(
         cb: CallbackQuery,
         callback_answer: CallbackAnswer,
+        state: FSMContext,
         card_fetcher: FromDishka[CardFetcher],
         session: FromDishka[RedisPotentialSession],
     ) -> None:
@@ -277,6 +287,17 @@ def create_analyses_menu_router() -> Router:  # noqa: C901, PLR0915
             return
 
         if card.treatment.kind in _ENTRY_KINDS:
+            step = _first_pending_treatment_step(card.verdict_plan)
+            if step is not None:
+                # ф6 GRILL-9: a conveyor cure-first girl opens her pending 🤒 step.
+                from apps.potential.features.potential_pipeline.handlers.track_b.verdict_treatment_flow import (  # noqa: E501
+                    enter_conveyor_treatment,
+                )
+
+                await enter_conveyor_treatment(
+                    cb, state, contact_id, card=card, step=step
+                )
+                return
             from apps.potential.features.potential_pipeline.templates.track_b_menu import (  # noqa: E501
                 TrackBMenuTemplates,
             )

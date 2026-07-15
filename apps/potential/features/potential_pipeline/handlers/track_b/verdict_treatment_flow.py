@@ -7,7 +7,7 @@ Phase S50 — interactive CLI normalization: manager writes → Claude normalize
 from __future__ import annotations
 
 import contextlib
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import structlog
 from aiogram import Bot, F, Router
@@ -24,6 +24,7 @@ from apps.potential.features.potential_pipeline.callbacks import (
     TrackBSubAction,
 )
 from apps.potential.features.potential_pipeline.render.flow_screen import (
+    build_flow_screen_text,
     make_flow_screen_builder,
     show_stage2_calendar,
 )
@@ -40,7 +41,8 @@ from apps.potential.flows.text_input_cli import (
     handle_confirm_callback,
     start_cli_normalization,
 )
-from apps.potential.models.enums import TrackBStageKind
+from apps.potential.models.card_data import PotentialCardData
+from apps.potential.models.enums import EventType, TrackBStageKind
 from apps.potential.providers.normalizer import TreatmentNormalizerProcessManager
 from apps.potential.repositories.redis_potential_session import RedisPotentialSession
 from apps.potential.services.protocols import (
@@ -55,10 +57,15 @@ from libs.flows.text_input_llm import (
     FlowStepAction,
     FlowStepCb,
     TextInputLLMConfig,
+    _kb_cancel_only,
     create_text_input_llm_router,
 )
 from libs.telegram.calendar import CalendarCallback
+from libs.telegram.edit_message import edit_message
 from libs.templates.flows import FlowPrompts, static_prompt
+
+if TYPE_CHECKING:
+    from apps.potential.services.track_state.verdict_plan import PlanStep
 
 logger = structlog.get_logger(__name__)
 
@@ -86,6 +93,55 @@ async def _treatment_dynamic_prompt(
     if card.treatment.kind == TrackBStageKind.ACTIVE:
         return ActionPrompts.treatment_supplement_text()
     return ActionPrompts.treatment_describe_text()
+
+
+async def enter_conveyor_treatment(
+    cb: CallbackQuery,
+    state: FSMContext,
+    contact_id: int,
+    *,
+    card: PotentialCardData,
+    step: PlanStep,
+) -> None:
+    """GRILL-9: the 🤒 Лечение entry for a conveyor cure-first girl. Seeds the
+    SAME VerdictTreatmentSG flow (mirrors the generic text-input entry) with
+    `conveyor_mode` + the code-resolved verdict id and plan step, so stage 2
+    records ONE ACTION_SCHEDULED instead of the legacy pair that dead-ends on a
+    girl with no scheduled_event_id."""
+    assert cb.bot is not None
+    assert cb.from_user is not None
+    assert isinstance(cb.message, Message)
+    vid = max(
+        (ev.id for ev in card.events if ev.event_type == EventType.DOCTOR_VERDICT),
+        default=0,
+    )
+    header = build_flow_screen_text(card=card, track_context="doctor_1st")
+    text = f"{header}\n\n{ActionPrompts.treatment_describe_text()}"
+    await state.update_data(
+        contact_id=contact_id,
+        entry_thread_id=cb.message.message_thread_id or 0,
+        entry_msg_id=cb.message.message_id,
+        last_normalized_text="",
+        correction_count=0,
+        cli_msg_ids=[],
+        conveyor_mode=True,
+        conveyor_verdict_event_id=vid,
+        conveyor_plan_step=step.order,
+    )
+    await state.set_state(VerdictTreatmentSG.waiting_input)
+    await edit_message(
+        cb.bot,
+        chat_id=cb.from_user.id,
+        message_id=cb.message.message_id,
+        text=text,
+        reply_markup=_kb_cancel_only(FlowPrompts.flow_cancel_label()),
+    )
+    logger.info(
+        "treatment_conveyor_entered",
+        telegram_id=cb.from_user.id,
+        contact_id=contact_id,
+        plan_step=step.order,
+    )
 
 
 class VerdictTreatmentSG(StatesGroup):
@@ -262,30 +318,49 @@ def create_verdict_treatment_flow_router() -> Router:  # noqa: C901, PLR0915
         )
         description_normalized = bool(data.get("description_normalized", False))
 
+        conveyor_mode = bool(data.get("conveyor_mode", False))
+        conveyor_vid = int(data.get("conveyor_verdict_event_id", 0))
+        conveyor_step = int(data.get("conveyor_plan_step", 0))
         card = await card_fetcher.fetch_card(
             contact_id=entity_id,
             telegram_id=telegram_id,
         )
-        prev = card.doctor_1st.scheduled_event_id
-        if prev is None:
-            logger.warning(
-                "verdict_treatment_no_scheduled_event",
-                telegram_id=telegram_id,
-                contact_id=entity_id,
-            )
+        if conveyor_mode:
+            # ф6 GRILL-9: a conveyor cure-first girl has no scheduled_event_id —
+            # record ONE ACTION_SCHEDULED stamped to the doctor's plan step.
             await state.clear()
-            return
-        await state.clear()
-        await recorder.record_verdict_treatment(
-            contact_id=entity_id,
-            telegram_id=telegram_id,
-            previous_analysis_event_id=prev,
-            original_lang=description_lang,
-            normalized_by_llm=description_normalized,
-            treatment_end_date=chosen.date(),
-            full_ru=full_ru,
-            full_uz=full_uz,
-        )
+            await recorder.record_conveyor_treatment(
+                contact_id=entity_id,
+                telegram_id=telegram_id,
+                verdict_event_id=conveyor_vid,
+                plan_step=conveyor_step,
+                original_lang=description_lang,
+                normalized_by_llm=description_normalized,
+                treatment_end_date=chosen.date(),
+                full_ru=full_ru,
+                full_uz=full_uz,
+            )
+        else:
+            prev = card.doctor_1st.scheduled_event_id
+            if prev is None:
+                logger.warning(
+                    "verdict_treatment_no_scheduled_event",
+                    telegram_id=telegram_id,
+                    contact_id=entity_id,
+                )
+                await state.clear()
+                return
+            await state.clear()
+            await recorder.record_verdict_treatment(
+                contact_id=entity_id,
+                telegram_id=telegram_id,
+                previous_analysis_event_id=prev,
+                original_lang=description_lang,
+                normalized_by_llm=description_normalized,
+                treatment_end_date=chosen.date(),
+                full_ru=full_ru,
+                full_uz=full_uz,
+            )
         card2 = await card_fetcher.fetch_card(
             contact_id=entity_id,
             telegram_id=telegram_id,

@@ -307,3 +307,41 @@ async def test_reschedule_doctor_writes_action_extended(
         },
         created_by=9,
     )
+
+
+async def test_record_conveyor_treatment_writes_single_stamped_event(
+    service: AnalysisService,
+    bulk: AsyncMock,
+) -> None:
+    """ф6 GRILL-9: ONE ACTION_SCHEDULED stamped to the plan step — no legacy pair."""
+    eid = await service.record_conveyor_treatment(
+        contact_id=1,
+        telegram_id=100,
+        verdict_event_id=5,
+        plan_step=2,
+        original_lang="ru",
+        normalized_by_llm=True,
+        treatment_end_date=date(2026, 5, 2),
+        full_ru="железо",
+        full_uz="temir",
+    )
+    assert eid == 42
+    bulk.append_many.assert_awaited_once_with(
+        [
+            {
+                "contact_id": 1,
+                "event_type": EventType.ACTION_SCHEDULED.value,
+                "payload": {
+                    "kind": "treatment",
+                    "full_ru": "железо",
+                    "full_uz": "temir",
+                    "end_date": "2026-05-02",
+                    "original_lang": "ru",
+                    "normalized_by_llm": True,
+                    "verdict_event_id": 5,
+                    "plan_step": 2,
+                },
+                "created_by": 100,
+            },
+        ],
+    )

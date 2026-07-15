@@ -224,6 +224,22 @@ class AnalysisVerdictRecorder(Protocol):
         full_uz: str = "",
     ) -> tuple[int, int]: ...
 
+    async def record_conveyor_treatment(  # noqa: PLR0913
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        verdict_event_id: int,
+        plan_step: int,
+        original_lang: Literal["ru", "uz"],
+        normalized_by_llm: bool,
+        treatment_end_date: date,
+        full_ru: str = "",
+        full_uz: str = "",
+    ) -> int:
+        """ф6: record a conveyor cure-first treatment (one ACTION_SCHEDULED)."""
+        ...
+
     async def record_verdict_rejected(
         self,
         *,

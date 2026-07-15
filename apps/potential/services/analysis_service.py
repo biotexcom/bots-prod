@@ -172,6 +172,51 @@ class AnalysisService:
         )
         return ids[0], ids[1]
 
+    async def record_conveyor_treatment(  # noqa: PLR0913
+        self,
+        *,
+        contact_id: int,
+        telegram_id: int,
+        verdict_event_id: int,
+        plan_step: int,
+        original_lang: str,
+        normalized_by_llm: bool,
+        treatment_end_date: date,
+        full_ru: str = "",
+        full_uz: str = "",
+    ) -> int:
+        """ф6 GRILL-9: a conveyor cure-first treatment — ONE ACTION_SCHEDULED
+        (NO legacy ANALYSIS_RESULT pair, which would dead-end on a girl with no
+        scheduled_event_id). The {verdict_event_id, plan_step} stamp marks the
+        doctor's plan step started (T1 fold)."""
+        ids = await self._bulk.append_many(
+            [
+                {
+                    "contact_id": contact_id,
+                    "event_type": EventType.ACTION_SCHEDULED.value,
+                    "payload": {
+                        "kind": "treatment",
+                        "full_ru": full_ru,
+                        "full_uz": full_uz,
+                        "end_date": treatment_end_date.isoformat(),
+                        "original_lang": original_lang,
+                        "normalized_by_llm": normalized_by_llm,
+                        "verdict_event_id": verdict_event_id,
+                        "plan_step": plan_step,
+                    },
+                    "created_by": telegram_id,
+                },
+            ],
+        )
+        logger.info(
+            "analysis_conveyor_treatment_recorded",
+            contact_id=contact_id,
+            telegram_id=telegram_id,
+            scheduled_id=ids[0],
+            plan_step=plan_step,
+        )
+        return ids[0]
+
     async def record_verdict_rejected(
         self,
         *,
