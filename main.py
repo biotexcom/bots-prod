@@ -14,7 +14,7 @@ from aiogram.fsm.storage.memory import SimpleEventIsolation
 from aiogram.fsm.storage.redis import RedisStorage
 from aiogram.fsm.strategy import FSMStrategy
 from aiogram.utils.callback_answer import CallbackAnswerMiddleware
-from dishka import make_async_container
+from dishka import AsyncContainer, make_async_container
 from dishka.integrations.aiogram import setup_dishka as setup_dishka_aiogram
 from dishka.integrations.fastapi import FastapiProvider, setup_dishka
 from fastapi import FastAPI, Request
@@ -41,8 +41,9 @@ from apps.qa.providers import get_all_providers as get_qa_providers
 from db.migrate import run_migrations
 from libs.api.routes import health
 from libs.api.routes.telegram import router as telegram_router
-from libs.core.config import get_settings
+from libs.core.config import Settings, get_settings
 from libs.core.logging_config import setup_logging
+from libs.flows.topic_turns import TopicTurnConductor
 from libs.llm.engine.claude_runner import drain_pending_streams
 from libs.middleware import ContactResolver, get_global_middleware
 from libs.middleware.dispatcher.throttle import ThrottleMiddleware
@@ -241,132 +242,124 @@ async def _setup_webhook(
         app.state.webhook_task = task
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Startup: migrations, bot info, Dispatcher, webhook. Shutdown: cleanup."""
-    loop = asyncio.get_running_loop()
-    loop.set_task_factory(asyncio.eager_task_factory)
-    logger.info("app_starting")
+async def _boot_infra(
+    app: FastAPI, container: AsyncContainer, settings: Settings
+) -> Bot:
+    """Migrations → error handler → bot info. Returns the resolved Bot."""
+    pool = await container.get(asyncpg.Pool)
+    await run_migrations(pool)
 
-    settings = app.state.settings
-    container = app.state.dishka_container
+    bot = await container.get(Bot)
+    setup_telegram_error_handler(
+        bot, settings.error_topic_group_id, settings.error_topic_id
+    )
+    await setup_bot_info(
+        bot,
+        name=t.bot_name(),
+        description_ru=t.description_ru(),
+        description_uz=t.description_uz(),
+        short_description_ru=t.short_description_ru(),
+        short_description_uz=t.short_description_uz(),
+    )
+    return bot
 
+
+async def _boot_dispatcher(
+    app: FastAPI, container: AsyncContainer, bot: Bot
+) -> Dispatcher:
+    """Storage/Redis → create_dp → Dishka wiring. Returns the wired Dispatcher."""
+    storage = await container.get(RedisStorage)
+    open_contact_redis = await container.get(Redis)
+    dp = create_dp(storage=storage, open_contact_redis=open_contact_redis)
+    dp["dishka_container"] = container
+    setup_dishka_aiogram(container=container, router=dp, auto_inject=True)
+    return dp
+
+
+async def _discover_and_include_features(
+    dp: Dispatcher, container: AsyncContainer
+) -> None:
+    # Feature routers — resolved via async auto_discover. Must happen AFTER
+    # setup_dishka_aiogram so @inject handlers resolve correctly. Sequential
+    # discovery is deliberate: parallel TaskGroup shaves <50 ms off startup
+    # but trades deterministic failure diagnostics (S4b skill.6 review).
+    # Phase S9: pass the global ContentFilterMiddleware so features can
+    # register their <state, ContentRule> pairs during startup.
+    content_mw = dp["content_filter_mw"]
+    # ad_telegram is the PUBLIC surface — discovered + included FIRST so its
+    # NotManagerFilter gate pre-empts the manager `/start` for unknown users.
+    ad_routers = await discover_ad_features(container, content_mw)
+    call_routers = await discover_call_features(container, content_mw)
+    potential_routers = await discover_potential_features(container, content_mw)
+    qa_routers = await discover_qa_features(container, content_mw)
+    lab_routers = await discover_lab_features(container, content_mw)
+    doctor_routers = await discover_doctor_features(container, content_mw)
+    logger.info(
+        "features_discovered",
+        ad=len(ad_routers),
+        call=len(call_routers),
+        potential=len(potential_routers),
+        qa=len(qa_routers),
+        lab=len(lab_routers),
+        doctor=len(doctor_routers),
+    )
+    # qa BEFORE potential: the assistant is the UNIVERSAL surface (every
+    # role uses it), so an owner's qa callbacks reach it before the
+    # trainee-only potential router denies-and-swallows them (the owner is
+    # not a trainee). ad stays first (public NotManager gate), call keeps
+    # /start ownership.
+    # lab is group-filtered (LabGroupFilter) to its own supergroup, so it
+    # never collides with the private-DM surfaces; placed last.
+    # doctor is group-filtered (DoctorGroupFilter) to its own supergroup(s),
+    # like lab — never collides with DM surfaces; placed last.
+    for r in chain(
+        ad_routers,
+        call_routers,
+        qa_routers,
+        potential_routers,
+        lab_routers,
+        doctor_routers,
+    ):
+        dp.include_router(r)
+
+
+async def _post_startup_catchup(app: FastAPI, container: AsyncContainer) -> None:
+    # One-shot catch-up: clean lab topics that came due while the bot was down
+    # (the */15 cron handles steady state). Wrapped so a sweep failure logs
+    # but never crashes startup.
     try:
-        pool = await container.get(asyncpg.Pool)
-        await run_migrations(pool)
-
-        bot = await container.get(Bot)
-        setup_telegram_error_handler(
-            bot, settings.error_topic_group_id, settings.error_topic_id
-        )
-
-        await setup_bot_info(
-            bot,
-            name=t.bot_name(),
-            description_ru=t.description_ru(),
-            description_uz=t.description_uz(),
-            short_description_ru=t.short_description_ru(),
-            short_description_uz=t.short_description_uz(),
-        )
-
-        storage = await container.get(RedisStorage)
-        open_contact_redis = await container.get(Redis)
-        dp = create_dp(storage=storage, open_contact_redis=open_contact_redis)
-        dp["dishka_container"] = container
-        setup_dishka_aiogram(container=container, router=dp, auto_inject=True)
-
-        # Feature routers — resolved via async auto_discover. Must happen AFTER
-        # setup_dishka_aiogram so @inject handlers resolve correctly. Sequential
-        # discovery is deliberate: parallel TaskGroup shaves <50 ms off startup
-        # but trades deterministic failure diagnostics (S4b skill.6 review).
-        # Phase S9: pass the global ContentFilterMiddleware so features can
-        # register their <state, ContentRule> pairs during startup.
-        content_mw = dp["content_filter_mw"]
-        # ad_telegram is the PUBLIC surface — discovered + included FIRST so its
-        # NotManagerFilter gate pre-empts the manager `/start` for unknown users.
-        ad_routers = await discover_ad_features(container, content_mw)
-        call_routers = await discover_call_features(container, content_mw)
-        potential_routers = await discover_potential_features(container, content_mw)
-        qa_routers = await discover_qa_features(container, content_mw)
-        lab_routers = await discover_lab_features(container, content_mw)
-        doctor_routers = await discover_doctor_features(container, content_mw)
-        logger.info(
-            "features_discovered",
-            ad=len(ad_routers),
-            call=len(call_routers),
-            potential=len(potential_routers),
-            qa=len(qa_routers),
-            lab=len(lab_routers),
-            doctor=len(doctor_routers),
-        )
-        # qa BEFORE potential: the assistant is the UNIVERSAL surface (every
-        # role uses it), so an owner's qa callbacks reach it before the
-        # trainee-only potential router denies-and-swallows them (the owner is
-        # not a trainee). ad stays first (public NotManager gate), call keeps
-        # /start ownership.
-        # lab is group-filtered (LabGroupFilter) to its own supergroup, so it
-        # never collides with the private-DM surfaces; placed last.
-        # doctor is group-filtered (DoctorGroupFilter) to its own supergroup(s),
-        # like lab — never collides with DM surfaces; placed last.
-        for r in chain(
-            ad_routers,
-            call_routers,
-            qa_routers,
-            potential_routers,
-            lab_routers,
-            doctor_routers,
-        ):
-            dp.include_router(r)
-
-        app.state.dp = dp
-        app.state.bot = bot
-
-        if settings.debug:
-            from libs.dev.redis_hooks import register_redis_hook_globally
-
-            register_redis_hook_globally(dp, storage)
-
-        webhook_url = f"https://{settings.domain}/webhook/telegram"
-        webhook_ip = _resolve_webhook_ip(settings)
-        await _setup_webhook(
-            app, bot, webhook_url, settings.telegram_webhook_secret, ip=webhook_ip
-        )
-
-        await dp.emit_startup(bot=bot, dispatcher=dp)
-
-        # One-shot catch-up: clean lab topics that came due while the bot was down
-        # (the */15 cron handles steady state). Wrapped so a sweep failure logs
-        # but never crashes startup.
-        try:
-            await _run_lab_topic_sweep_once(app)
-        except Exception:
-            logger.exception("lab_topic_sweep_startup_failed")
-
-        # One-shot catch-up: dispatch collected girls who never reached a doctor
-        # while the bot was down / before the registry was seeded (ф4).
-        try:
-            await _run_doctor_dispatch_sweep_once(app)
-        except Exception:
-            logger.exception("doctor_dispatch_sweep_startup_failed")
-
-        # Timed jobs (nightly Tashkent-midnight obzvon-lock sweep + any future
-        # ScheduledJob in scheduled_jobs.all_jobs). Started AFTER emit_startup so
-        # the container + bot + routers are ready when a job opens a request scope.
-        scheduler = create_scheduler()
-        register(scheduler, all_jobs(app))
-        scheduler.start()
-        app.state.scheduler = scheduler
+        await _run_lab_topic_sweep_once(app)
     except Exception:
-        logger.exception("startup_failed")
-        try:
-            await container.close()
-        except Exception:
-            logger.exception("startup_cleanup_failed")
-        raise
+        logger.exception("lab_topic_sweep_startup_failed")
 
-    yield
+    # One-shot catch-up: dispatch collected girls who never reached a doctor
+    # while the bot was down / before the registry was seeded (ф4).
+    try:
+        await _run_doctor_dispatch_sweep_once(app)
+    except Exception:
+        logger.exception("doctor_dispatch_sweep_startup_failed")
 
-    # Shutdown — each step in own try/except to ensure all run
+    # ф5а: buffered topic lines survive a restart in Redis — re-run their
+    # batches now (timers died with the old process BY DESIGN, D2).
+    try:
+        conductor = await container.get(TopicTurnConductor)
+        await conductor.flush_pending_on_startup()
+    except Exception:
+        logger.exception("topic_queue_flush_startup_failed")
+
+    # Timed jobs (nightly Tashkent-midnight obzvon-lock sweep + any future
+    # ScheduledJob in scheduled_jobs.all_jobs). Started AFTER emit_startup so
+    # the container + bot + routers are ready when a job opens a request scope.
+    scheduler = create_scheduler()
+    register(scheduler, all_jobs(app))
+    scheduler.start()
+    app.state.scheduler = scheduler
+
+
+async def _shutdown(
+    app: FastAPI, bot: Bot, dp: Dispatcher, container: AsyncContainer
+) -> None:
+    # Each step in own try/except to ensure all run.
     try:
         await dp.emit_shutdown(bot=bot, dispatcher=dp)
     except Exception:
@@ -405,6 +398,50 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     except Exception:
         logger.exception("shutdown_error", step="container_close")
     logger.info("app_stopped")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Startup: migrations, bot info, Dispatcher, webhook. Shutdown: cleanup."""
+    loop = asyncio.get_running_loop()
+    loop.set_task_factory(asyncio.eager_task_factory)
+    logger.info("app_starting")
+
+    settings = app.state.settings
+    container = app.state.dishka_container
+
+    try:
+        bot = await _boot_infra(app, container, settings)
+        dp = await _boot_dispatcher(app, container, bot)
+        await _discover_and_include_features(dp, container)
+        app.state.dp = dp
+        app.state.bot = bot
+
+        if settings.debug:
+            from libs.dev.redis_hooks import register_redis_hook_globally
+
+            storage = await container.get(RedisStorage)
+            register_redis_hook_globally(dp, storage)
+
+        webhook_url = f"https://{settings.domain}/webhook/telegram"
+        webhook_ip = _resolve_webhook_ip(settings)
+        await _setup_webhook(
+            app, bot, webhook_url, settings.telegram_webhook_secret, ip=webhook_ip
+        )
+
+        await dp.emit_startup(bot=bot, dispatcher=dp)
+        await _post_startup_catchup(app, container)
+    except Exception:
+        logger.exception("startup_failed")
+        try:
+            await container.close()
+        except Exception:
+            logger.exception("startup_cleanup_failed")
+        raise
+
+    yield
+
+    await _shutdown(app, bot, dp, container)
 
 
 def create_app() -> FastAPI:
