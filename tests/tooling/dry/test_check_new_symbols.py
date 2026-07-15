@@ -98,6 +98,45 @@ def test_load_baseline_rejects_unknown_schema(tmp_path: Path) -> None:
         load_baseline(p)
 
 
+def test_load_baseline_rejects_non_list_undocumented(tmp_path: Path) -> None:
+    # Without the floor, frozenset("apps/x.py::f") would silently explode a
+    # string into characters — a corrupt baseline must fail LOUD at the boundary.
+    p = tmp_path / "b.json"
+    p.write_text(json.dumps({"schema": 1, "undocumented": "apps/x.py::f"}))
+    with pytest.raises(ValueError, match="undocumented"):
+        load_baseline(p)
+
+
+def test_load_baseline_rejects_non_string_ids(tmp_path: Path) -> None:
+    p = tmp_path / "b.json"
+    p.write_text(json.dumps({"schema": 1, "undocumented": ["apps/x.py::f", 7]}))
+    with pytest.raises(ValueError, match="undocumented"):
+        load_baseline(p)
+
+
+def test_load_baseline_rejects_non_dict_meta(tmp_path: Path) -> None:
+    p = tmp_path / "b.json"
+    p.write_text(json.dumps({"schema": 1, "undocumented": [], "meta": [3]}))
+    with pytest.raises(ValueError, match="meta"):
+        load_baseline(p)
+
+
+def test_header_spans_prints_note_on_syntax_error_skip(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A file ast.parse cannot read is skipped — but never SILENTLY: the skip
+    # prints a note so an ignored file is visible in the gate output.
+    from tooling.dry.symbols.check_new_symbols import _header_spans
+
+    (tmp_path / "broken.py").write_text("def broken(:\n")
+    (tmp_path / "fine.py").write_text("def fine(x: int) -> int:\n    return x\n")
+    spans = _header_spans(tmp_path, ["broken.py", "fine.py"])
+    out = capsys.readouterr().out
+    assert ("fine.py", 1) in spans  # the healthy file still parses
+    assert "broken.py" in out
+    assert "syntax error" in out
+
+
 def test_hatch_inside_string_literal_is_not_a_hatch(tmp_path: Path) -> None:
     body = (
         "def f(x: int) -> int:\n"

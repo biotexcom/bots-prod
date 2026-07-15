@@ -6,19 +6,18 @@ shards anywhere in ``probe/`` is a defect (the shards are display artifacts).
 
 from pathlib import Path
 
-from tooling.dry.probe.sources import Candidate, ProbeSource, SourceStatus
-from tooling.dry.symbols.engine import collect_symbols, has_scan_roots
+from tooling.dry.probe.sources import (
+    Candidate,
+    ProbeSource,
+    SourceStatus,
+    scan_root_health,
+)
+from tooling.dry.symbols.engine import collect_symbols
 
 
 def health(repo_root: Path) -> SourceStatus:
     """Degraded when neither scan root exists — the engine walk would raise."""
-    if has_scan_roots(repo_root):
-        return SourceStatus(source=ProbeSource.SYMBOLS, ok=True, note="ok")
-    return SourceStatus(
-        source=ProbeSource.SYMBOLS,
-        ok=False,
-        note=f"no symbol scan root (apps/libs) under {repo_root}",
-    )
+    return scan_root_health(ProbeSource.SYMBOLS, repo_root)
 
 
 def find(terms: frozenset[str], repo_root: Path) -> list[Candidate]:

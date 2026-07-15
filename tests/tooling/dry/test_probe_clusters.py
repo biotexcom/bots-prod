@@ -56,6 +56,79 @@ def test_run_radar_unavailable_without_npx(
     assert "npx" in (result.note or "")
 
 
+class _FakeProc:
+    def __init__(self, returncode: int, stderr: str) -> None:
+        self.returncode = returncode
+        self.stderr = stderr
+
+
+def test_run_radar_degrades_when_no_report_with_stderr(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # jscpd ran but produced no report — the first stderr line becomes the note.
+    from tooling.dry.probe import clusters
+
+    def _fake_run(cmd: list[str], **kwargs: object) -> _FakeProc:
+        return _FakeProc(returncode=2, stderr="ENOSPC: no space left\nmore")
+
+    monkeypatch.setattr("tooling.dry.probe.clusters.subprocess.run", _fake_run)
+    result = clusters.run_radar(tmp_path)
+    assert result.pairs is None
+    assert result.note == "ENOSPC: no space left"
+
+
+def test_run_radar_degrades_when_no_report_and_silent_stderr(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # No report AND nothing on stderr — the note still names the exit code.
+    from tooling.dry.probe import clusters
+
+    def _fake_run(cmd: list[str], **kwargs: object) -> _FakeProc:
+        return _FakeProc(returncode=3, stderr="")
+
+    monkeypatch.setattr("tooling.dry.probe.clusters.subprocess.run", _fake_run)
+    result = clusters.run_radar(tmp_path)
+    assert result.pairs is None
+    assert result.note == "jscpd exited 3 with no report"
+
+
+def test_run_radar_degrades_on_malformed_report_json(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from tooling.dry.probe import clusters
+
+    def _fake_run(cmd: list[str], **kwargs: object) -> _FakeProc:
+        (Path(cmd[-1]) / "jscpd-report.json").write_text("{not json")
+        return _FakeProc(returncode=0, stderr="")
+
+    monkeypatch.setattr("tooling.dry.probe.clusters.subprocess.run", _fake_run)
+    result = clusters.run_radar(tmp_path)
+    assert result.pairs is None
+    assert result.note  # the JSONDecodeError text, degradation stays exit-0
+
+
+def test_run_radar_degrades_on_non_list_duplicates(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # A parseable report whose "duplicates" is not a list must degrade like any
+    # other malformed report — never leak a non-list into families().
+    from tooling.dry.probe import clusters
+
+    def _fake_run(cmd: list[str], **kwargs: object) -> object:
+        (Path(cmd[-1]) / "jscpd-report.json").write_text('{"duplicates": "nope"}')
+
+        class _Proc:
+            returncode = 0
+            stderr = ""
+
+        return _Proc()
+
+    monkeypatch.setattr("tooling.dry.probe.clusters.subprocess.run", _fake_run)
+    result = clusters.run_radar(tmp_path)
+    assert result.pairs is None
+    assert "duplicates" in (result.note or "")
+
+
 def test_render_report_repo_wide_title_without_area() -> None:
     pairs = [_pair("apps/x/a.py", "apps/x/b.py")]
     fams = families(pairs, areas=())

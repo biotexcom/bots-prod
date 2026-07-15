@@ -109,7 +109,14 @@ def run_radar(repo_root: Path) -> RadarResult:
                 )
                 return RadarResult(pairs=None, note=note)
             report = json.loads(report_path.read_text(encoding="utf-8"))
-            pairs: list[Pair] = report["duplicates"]
+            duplicates = report.get("duplicates") if isinstance(report, dict) else None
+            if not isinstance(duplicates, list):
+                # Shape floor: a parseable report without a 'duplicates' list
+                # degrades like any other malformed report (№6).
+                return RadarResult(
+                    pairs=None, note="malformed report: no 'duplicates' list"
+                )
+            pairs: list[Pair] = duplicates
     except (OSError, json.JSONDecodeError, KeyError) as exc:
         # OSError covers the missing-npx FileNotFoundError
         return RadarResult(pairs=None, note=str(exc))

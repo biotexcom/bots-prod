@@ -233,7 +233,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     repo_root = REPO_ROOT
     report = json.loads(args.report.read_text(encoding="utf-8"))
-    pairs: list[Pair] = report["duplicates"]
+    duplicates = report.get("duplicates") if isinstance(report, dict) else None
+    if not isinstance(duplicates, list):
+        # Shape floor at the trust boundary (casts owner-pinned): a report
+        # without a 'duplicates' list must RED here, never crash deeper in.
+        print("jscpd gate: RED — malformed report (no 'duplicates' list)")
+        return 1
+    pairs: list[Pair] = duplicates
     if args.snapshot:
         return _snapshot(pairs, args.baseline, repo_root)
     return apply_gate(pairs, args.baseline, repo_root)

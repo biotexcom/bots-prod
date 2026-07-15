@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+import pytest
+
 from tooling.dry.registry.build_registry import (
     LadderLevel,
     demote_candidates,
@@ -37,6 +39,39 @@ def test_demote_only_when_single_project_and_libs() -> None:
         "apps.lab.common.x": {"apps.lab"},  # not libs level
     }
     assert demote_candidates(rows) == ("libs.a",)
+
+
+def test_main_check_delegates_to_report_check(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # --check's verdict IS report_check's verdict — main must hand it the
+    # canonical output path, the "registry" label, and a fresh render, and
+    # return its exit code untouched. grimp is stubbed (fixture trees are
+    # unwalkable — see the note in test_registry_check_compare above).
+    import tooling.dry.registry.build_registry as br
+
+    class _FakeGraph:
+        modules: frozenset[str] = frozenset()
+
+        def find_modules_that_directly_import(self, module: str) -> set[str]:
+            return set()
+
+    seen: dict[str, object] = {}
+
+    def _fake_report_check(name: str, output: Path, fresh: str) -> int:
+        seen["name"], seen["output"], seen["fresh"] = name, output, fresh
+        return 7  # sentinel — main must return it untouched
+
+    monkeypatch.setattr(
+        "tooling.dry.registry.build_registry.grimp.build_graph",
+        lambda *a, **k: _FakeGraph(),
+    )
+    monkeypatch.setattr(br, "report_check", _fake_report_check)
+    assert br.main(["--check"]) == 7
+    assert seen["name"] == "registry"
+    assert seen["output"] == br._OUTPUT
+    assert isinstance(seen["fresh"], str)
+    assert str(seen["fresh"]).startswith("# DRY registry — generated")
 
 
 def test_registry_check_compare_is_volatile_line_free() -> None:

@@ -7,21 +7,19 @@ Capped at 50 candidates, deduped by (file, line).
 from pathlib import Path
 
 from tooling.dry.common.paths import module_for_path, python_files
-from tooling.dry.probe.sources import Candidate, ProbeSource, SourceStatus
-from tooling.dry.symbols.engine import has_scan_roots
+from tooling.dry.probe.sources import (
+    Candidate,
+    ProbeSource,
+    SourceStatus,
+    scan_root_health,
+)
 
 _MAX_CANDIDATES = 50
 
 
 def health(repo_root: Path) -> SourceStatus:
     """Degraded when neither scan root exists — the line scan would see nothing."""
-    if has_scan_roots(repo_root):
-        return SourceStatus(source=ProbeSource.LIVE_CODE, ok=True, note="ok")
-    return SourceStatus(
-        source=ProbeSource.LIVE_CODE,
-        ok=False,
-        note=f"no symbol scan root (apps/libs) under {repo_root}",
-    )
+    return scan_root_health(ProbeSource.LIVE_CODE, repo_root)
 
 
 def find(terms: frozenset[str], repo_root: Path) -> list[Candidate]:

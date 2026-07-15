@@ -30,7 +30,7 @@ def health(repo_root: Path) -> SourceStatus:
         )
     if not consumers_by_module(repo_root):
         return SourceStatus(source=ProbeSource.REGISTRY, ok=False, note="0 rows parsed")
-    return SourceStatus(source=ProbeSource.REGISTRY, ok=True, note="ok")
+    return SourceStatus(source=ProbeSource.REGISTRY, ok=True)
 
 
 def find(terms: frozenset[str], repo_root: Path) -> list[Candidate]:

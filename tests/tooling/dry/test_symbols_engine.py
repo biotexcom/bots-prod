@@ -93,6 +93,31 @@ def test_annotation_only_const_renders_without_value(tmp_path: Path) -> None:
     assert const.signature == "ANNOTATION_ONLY"
 
 
+def test_decorator_tails_fall_back_when_griffe_cannot_resolve() -> None:
+    # An exotic alias makes griffe raise NameResolutionError on callable_path —
+    # the fallback takes the raw expression's tail, never raises.
+    import griffe
+
+    from tooling.dry.symbols.engine import _decorator_tails
+
+    class _UnresolvableDecorator:
+        value = "aliased.field_validator('x')"
+
+        @property
+        def callable_path(self) -> str:
+            raise griffe.NameResolutionError("aliased")
+
+    class _ResolvableDecorator:
+        value = "app.route('/x')"
+        callable_path = "flask.app.Flask.route"
+
+    class _FakeFunction:
+        decorators = (_UnresolvableDecorator(), _ResolvableDecorator())
+
+    tails = _decorator_tails(_FakeFunction())  # type: ignore[arg-type]
+    assert tails == frozenset({"field_validator", "route"})
+
+
 # --- live-repo drift-lock: a griffe major bump reds HERE, never silently (grill #2)
 
 

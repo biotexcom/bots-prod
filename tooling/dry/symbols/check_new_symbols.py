@@ -92,11 +92,21 @@ class BaselineFile:
 
 
 def load_baseline(path: Path) -> BaselineFile:
-    """Typed baseline; unknown schema raises, missing file propagates."""
+    """Typed baseline; unknown schema or shape raises, missing file propagates."""
     data = load_json_baseline(path, schema=_SCHEMA)
-    meta = cast("dict[str, int]", data.get("meta", {}))
+    undocumented = data.get("undocumented")
+    if not isinstance(undocumented, list) or not all(
+        isinstance(entry, str) for entry in undocumented
+    ):
+        # Shape floor (casts owner-pinned): frozenset() over a corrupt string
+        # would silently explode it into characters — fail loud instead.
+        raise ValueError(f"baseline 'undocumented' must be a list of strings: {path}")
+    meta_raw = data.get("meta", {})
+    if not isinstance(meta_raw, dict):
+        raise ValueError(f"baseline 'meta' must be an object: {path}")
+    meta = cast("dict[str, int]", meta_raw)
     return BaselineFile(
-        ids=frozenset(cast("list[str]", data["undocumented"])),
+        ids=frozenset(cast("list[str]", undocumented)),
         hatches_previous=meta.get("hatches_previous", 0),
     )
 
@@ -159,6 +169,8 @@ def _header_spans(
         try:
             tree = ast.parse((repo_root / rel).read_text(encoding="utf-8"))
         except SyntaxError:
+            # Skip, but never silently — an ignored file must show in the output.
+            print(f"symbols ratchet: NOTE — skipped {rel} (syntax error)")
             continue
         for node in ast.walk(tree):
             if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):

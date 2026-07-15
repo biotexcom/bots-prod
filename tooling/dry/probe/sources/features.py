@@ -19,7 +19,7 @@ def health(repo_root: Path) -> SourceStatus:
     for base in _SPEC_BASES:
         root = repo_root / base
         if root.is_dir() and next(root.rglob("*.md"), None) is not None:
-            return SourceStatus(source=ProbeSource.FEATURES, ok=True, note="ok")
+            return SourceStatus(source=ProbeSource.FEATURES, ok=True)
     return SourceStatus(
         source=ProbeSource.FEATURES,
         ok=False,

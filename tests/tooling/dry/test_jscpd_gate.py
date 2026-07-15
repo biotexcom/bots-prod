@@ -141,6 +141,33 @@ def test_fingerprint_digest_is_whitespace_insensitive(tmp_path: Path) -> None:
     assert digest("tight.py") != digest("changed.py")  # token change (+ → -) flips
 
 
+@pytest.mark.parametrize(
+    "report_payload",
+    [
+        {"duplicates": 42},  # wrong type
+        {"statistics": {}},  # key missing entirely
+        ["not", "an", "object"],  # report not an object
+    ],
+)
+def test_main_reds_on_malformed_report_shape(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    report_payload: object,
+) -> None:
+    # The report is parsed-then-trusted (casts owner-pinned) — a shape floor at
+    # the boundary must RED with a clear message, never crash deeper in.
+    from tooling.dry.jscpd.gate import main
+
+    report = tmp_path / "jscpd-report.json"
+    report.write_text(json.dumps(report_payload))
+    baseline = tmp_path / "baseline.json"
+    baseline.write_text(json.dumps({"schema": 1, "entries": {}}))
+    rc = main([str(report), "--baseline", str(baseline)])
+    out = capsys.readouterr().out
+    assert rc == 1
+    assert "malformed report" in out
+
+
 def test_gate_reds_without_wiping_when_scan_collapses_to_zero(tmp_path: Path) -> None:
     # 0 pairs against a non-empty baseline = broken radar (config/version/path drift),
     # NOT a mass heal: the gate must RED and leave the baseline intact, never silently
