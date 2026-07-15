@@ -74,6 +74,13 @@ _SEND_SCHEMA: dict[str, Any] = {
         },
         "full_ru": {"type": "string"},
         "full_uz": {"type": "string"},
+        "plan_step": {
+            "type": "integer",
+            "description": (
+                "the doctor-plan step NUMBER from your STATE list this send "
+                "executes — pass it when launching from the plan; never an id"
+            ),
+        },
     },
     "required": [
         "lab_id",
@@ -347,6 +354,35 @@ def _program_gate(
     return None
 
 
+def _resolve_plan_stamp(
+    args: dict[str, Any], events: object, *, contact_id: int, telegram_id: int
+) -> dict[str, int]:
+    """ф6 §4.10: a brain-passed `plan_step` becomes a code-stamped
+    {verdict_event_id, plan_step} on the send — the id is resolved HERE from the
+    latest DOCTOR_VERDICT (F-Z8a: the brain carries the NUMBER, never an id). No
+    verdict on file → ignore the arg (the send itself stays valid, never refused)."""
+    raw = args.get("plan_step")
+    try:
+        step = int(raw)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return {}
+    if step <= 0:
+        return {}
+    vid = max(
+        (ev.id for ev in events if ev.event_type == EventType.DOCTOR_VERDICT),  # type: ignore[attr-defined]
+        default=0,
+    )
+    if vid == 0:
+        logger.info(
+            "producer_tool_plan_step_ignored",
+            contact_id=contact_id,
+            manager_id=telegram_id,
+            reason="no_verdict",
+        )
+        return {}
+    return {"verdict_event_id": vid, "plan_step": step}
+
+
 async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult:  # noqa: C901, PLR0912
     logger.info(
         "producer_tool_send_to_lab_started",
@@ -459,6 +495,13 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
                     "full_ru": str(args.get("full_ru", "") or ""),
                     "full_uz": str(args.get("full_uz", "") or ""),
                     "note_uz": note_uz,
+                    # ф6 T11: link this send to the doctor plan step it executes.
+                    **_resolve_plan_stamp(
+                        args,
+                        card.events,
+                        contact_id=contact_id,
+                        telegram_id=ctx.telegram_id,
+                    ),
                 },
                 created_by=ctx.telegram_id,
             )

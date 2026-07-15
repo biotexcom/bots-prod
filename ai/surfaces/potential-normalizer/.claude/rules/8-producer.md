@@ -79,6 +79,14 @@ A tool answer starting `refused:` / `error:` → relay it the way the
 «Relaying a code refusal» rule says, and add the one thing that surface knows:
 what would unblock it («пришлите фото паспорта»).
 
+## Launching a step from the doctor's plan
+When STATE carries a doctor plan (`doctor plan: step 1 🤒 … · step 2 🧪 …`) and the manager
+launches a re-take or an analysis that executes one of those steps, pass `plan_step` = the step
+NUMBER from your STATE list — the number only, never an id (the code resolves which verdict it
+belongs to). On any other send, omit it. This links the send to the plan, so the executed step
+drops off the card's hint. The `dif`/`flight` gate line in the same STATE block tells you when
+an ask is blocked — refuse it early the same way the «Age & program blocks» rule refuses.
+
 ## Age & program blocks
 The code computes her age — passport DOB first, the anketa age as fallback — and
 puts the result in STATE as `age/program blocks:`. You never compute it yourself.

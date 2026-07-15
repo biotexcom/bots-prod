@@ -1414,3 +1414,34 @@ async def test_stray_args_contact_id_is_ignored(
     )
     assert "sent" in out["content"][0]["text"]
     assert mocks.dispatcher.create_send.await_args.kwargs["contact_id"] == 101
+
+
+async def test_send_to_lab_stamps_plan_step_with_code_resolved_verdict_id(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """ф6 T11: plan_step becomes a code-stamped {verdict_event_id, plan_step}."""
+    from types import SimpleNamespace
+
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.events = [
+        SimpleNamespace(id=3, event_type=EventType.ACTION_SCHEDULED),
+        SimpleNamespace(id=5, event_type=EventType.DOCTOR_VERDICT),
+    ]
+    mocks.fetcher.fetch_card.return_value = card
+    await tools["send_to_lab"].run(_send_args(plan_step=2), _ctx(container))
+    ev = _sent_call(mocks)
+    assert ev["payload"]["verdict_event_id"] == 5
+    assert ev["payload"]["plan_step"] == 2
+
+
+async def test_send_to_lab_plan_step_ignored_without_verdict(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.events = []  # no verdict on file → the arg is ignored, never refused
+    mocks.fetcher.fetch_card.return_value = card
+    out = await tools["send_to_lab"].run(_send_args(plan_step=2), _ctx(container))
+    assert "is_error" not in out
+    ev = _sent_call(mocks)
+    assert "verdict_event_id" not in ev["payload"]
+    assert "plan_step" not in ev["payload"]
