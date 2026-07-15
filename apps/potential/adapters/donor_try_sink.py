@@ -59,9 +59,7 @@ class EventDonorTrySink:
         self._dispatch = dispatch
         self._events = CandidateEventsRepository(pool)
 
-    async def donor_try_preconditions(
-        self, contact_id: int
-    ) -> DonorTryPreconditions:
+    async def donor_try_preconditions(self, contact_id: int) -> DonorTryPreconditions:
         """The code-checked facts the donor-try tool re-verifies (§4.1-6)."""
         row = await self._pool.fetchrow(
             "SELECT date_of_birth, age, program_type "
@@ -125,16 +123,26 @@ class EventDonorTrySink:
         # becomes the supplement doctor 2 reads (§4.6-9 donor-try form).
         payload = await self._latest_d1_reject_payload(contact_id)
         if payload is not None:
-            fire_forward(
-                self._dispatch, contact_id=contact_id, verdict_payload=payload
+            fire_forward(self._dispatch, contact_id=contact_id, verdict_payload=payload)
+        else:
+            # The program is ALREADY switched to donor, but with no d1 reject on
+            # file the forward to doctor 2 cannot fire — and this path has no
+            # sweep belt (doctor_dispatch._sweep_forwards covers only the
+            # automatic non-reject forward). Surface it at ERROR so the girl is
+            # never silently stuck off the doctor-2 board (logging.md §5).
+            logger.error(
+                "doctor_donor_try_forward_missing_payload",
+                contact_id=contact_id,
+                case_id=case_id,
             )
         logger.info(
-            "doctor_donor_try_recorded", contact_id=contact_id, case_id=case_id
+            "doctor_donor_try_recorded",
+            contact_id=contact_id,
+            case_id=case_id,
+            forwarded=payload is not None,
         )
 
-    async def _latest_d1_reject_payload(
-        self, contact_id: int
-    ) -> dict[str, Any] | None:
+    async def _latest_d1_reject_payload(self, contact_id: int) -> dict[str, Any] | None:
         payload: dict[str, Any] | None = await self._pool.fetchval(
             "SELECT payload FROM call_bot.candidate_events "
             "WHERE contact_id=$1 AND event_type='doctor_verdict' "

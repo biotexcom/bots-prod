@@ -106,7 +106,11 @@ def build_all_track_lines(card: PotentialCardData, today: date) -> list[TrackLin
     )
     lines.extend(
         build_doctor_1st_lines(
-            card.doctor_1st, card.treatment, today, card.verdict_plan
+            card.doctor_1st,
+            card.treatment,
+            today,
+            card.verdict_plan,
+            both_remaining=both_remaining,
         )
     )
     lines.extend(

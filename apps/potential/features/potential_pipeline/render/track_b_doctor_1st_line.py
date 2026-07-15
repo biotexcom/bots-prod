@@ -30,13 +30,17 @@ from apps.potential.models.treatment_state import TreatmentState
 from apps.potential.services.track_state.verdict_plan import VerdictPlanState
 
 _CONVEYOR_SUCCESS: frozenset[str] = frozenset({"approved", "cure_first"})
+# Module-level immutable default (B008: no dataclass call in an arg default).
+_EMPTY_PLAN: VerdictPlanState = VerdictPlanState()
 
 
 def build_doctor_1st_lines(
     state: Doctor1stState,
     treatment: TreatmentState,
     today: date,
-    plan: VerdictPlanState = VerdictPlanState(),
+    plan: VerdictPlanState = _EMPTY_PLAN,
+    *,
+    both_remaining: bool = False,
 ) -> list[TrackLine]:
     if state.kind == TrackBStageKind.EMPTY:
         return []
@@ -78,8 +82,11 @@ def build_doctor_1st_lines(
         fmt = format_day_month_short(d, today=today)
         # ф6 §4.2: a conveyor close (approved/cure_first) carries THIS doctor's
         # remaining plan in the expandable; legacy ok/treatment_needed stay bare.
+        # When BOTH doctors have remaining steps the merged, attributed plan
+        # rides the DOCTOR_2ND line instead (§4.4-2) — suppress it here so a
+        # doctor-1 step is never printed twice (plain here + attributed there).
         full_ru = full_uz = ""
-        if state.verdict in _CONVEYOR_SUCCESS:
+        if state.verdict in _CONVEYOR_SUCCESS and not both_remaining:
             full_ru, full_uz = plan_hint_texts(
                 plan.remaining("doctor_1st"), attributed=False
             )

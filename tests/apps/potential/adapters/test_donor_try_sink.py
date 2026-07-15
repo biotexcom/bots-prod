@@ -18,11 +18,12 @@ pytestmark = [pytest.mark.asyncio(loop_scope="session")]
 
 
 async def _seed_contact(pool: asyncpg.Pool, program: str) -> int:
-    return await pool.fetchval(
+    contact_id: int = await pool.fetchval(
         "INSERT INTO call_bot.contacts (name, program_type) VALUES ('Girl', $1) "
         "RETURNING id",
         program,
     )
+    return contact_id
 
 
 async def _seed_d1_reject(pool: asyncpg.Pool, contact_id: int) -> None:
@@ -98,3 +99,26 @@ async def test_record_yes_switches_program_writes_event_and_forwards(
     assert switched["payload"]["prev_program"] == "surrogate_donor"
 
     dispatch.forward_donor_slice.assert_awaited_once()
+
+
+async def test_record_yes_without_reject_payload_switches_but_skips_forward(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    # Post-work (silent-failure): the program still switches to donor, but with
+    # no d1 reject on file the beltless forward must NOT fire — and it must not
+    # blow up. (record_donor_try_yes is normally reached only after the tool
+    # verified a reject; this guards the "shouldn't happen" race.)
+    cid = await _seed_contact(test_pool, "surrogate_donor")  # NO reject seeded
+    dispatch = AsyncMock(spec=DoctorDispatchService)
+    sink = EventDonorTrySink(test_pool, dispatch)
+
+    await sink.record_donor_try_yes(
+        contact_id=cid, case_id=1, dialog_id=99, created_by=555
+    )
+    await drain_pending_dispatch_tasks()
+
+    program = await test_pool.fetchval(
+        "SELECT program_type FROM call_bot.contacts WHERE id=$1", cid
+    )
+    assert program == "donor"
+    dispatch.forward_donor_slice.assert_not_awaited()

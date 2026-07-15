@@ -120,6 +120,26 @@ def test_conveyor_cure_first_close_shows_remaining_plan() -> None:
     assert lines[0].full_ru == "🧪 пересдать мазок."
 
 
+def test_conveyor_cure_first_plan_suppressed_when_both_remaining() -> None:
+    # Post-work (double-render): when BOTH doctors have remaining steps the
+    # merged attributed plan rides the DOCTOR_2ND line — the DOCTOR_1ST line must
+    # NOT also print its own steps (else a step shows twice).
+    state = Doctor1stState(
+        kind=TrackBStageKind.CLOSED_SUCCESS,
+        verdict="cure_first",
+        closed_at=date(2026, 7, 14),
+        closed_event_id=5,
+    )
+    plan = VerdictPlanState(
+        steps=(_plan_step(1, "analyses", "doctor_1st", "пересдать мазок."),)
+    )
+    lines = build_doctor_1st_lines(
+        state, TreatmentState(), today=_TODAY, plan=plan, both_remaining=True
+    )
+    assert lines[0].text.startswith("🟢 🥼")
+    assert lines[0].full_ru == ""
+
+
 def test_conveyor_approved_close_empty_remaining_is_bare() -> None:
     state = Doctor1stState(
         kind=TrackBStageKind.CLOSED_SUCCESS,
@@ -183,9 +203,5 @@ def test_doctor_2nd_close_attributed_when_both_remaining() -> None:
             _plan_step(1, "analyses", "doctor_2nd", "мазок."),
         )
     )
-    lines = build_doctor_2nd_lines(
-        state, today=_TODAY, plan=plan, both_remaining=True
-    )
-    assert lines[0].full_ru == (
-        "🤒 **1-й врач:** железо.\n🧪 **2-й врач:** мазок."
-    )
+    lines = build_doctor_2nd_lines(state, today=_TODAY, plan=plan, both_remaining=True)
+    assert lines[0].full_ru == ("🤒 **1-й врач:** железо.\n🧪 **2-й врач:** мазок.")

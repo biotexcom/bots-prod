@@ -231,7 +231,12 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                         LabSnapshot.model_validate(send.snapshot), now=now_tashkent()
                     )
                 except ValidationError:
-                    logger.warning(
+                    # A malformed snapshot degrades to no line (never a dead
+                    # turn) — but a snapshot that fails validation is a real data
+                    # defect, so log at ERROR with the traceback so it reaches
+                    # the error topic (error-handling.md §3); duplicate
+                    # suppression keeps a systemic break from spamming it.
+                    logger.exception(
                         "lab_expected_line_skipped",
                         thread_id=thread_id,
                         send_id=send.id,

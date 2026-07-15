@@ -149,8 +149,10 @@ unless noted): `doctor_forward_started` / `doctor_forward_completed` /
 `doctor_forward_failed` (ERROR — error topic; `reason` = `no_primary_send`) ·
 `doctor_forward_stuck` (ERROR — a forward pending > 1 h) ·
 `doctor_forward_sweep_item_failed` (ERROR/exception) — the T8 donor-slice
-forward to doctor 2 · `doctor_donor_try_recorded` (INFO, `contact_id` +
-`case_id`) — `adapters/donor_try_sink.py::record_donor_try_yes` ·
+forward to doctor 2 · `doctor_donor_try_recorded` (INFO, `contact_id` + `case_id` + `forwarded`) —
+`adapters/donor_try_sink.py::record_donor_try_yes` ·
+`doctor_donor_try_forward_missing_payload` (ERROR — program switched to donor
+but no d1 reject on file, so the beltless forward cannot fire; post-work) ·
 `producer_tool_plan_step_ignored` (INFO, `reason` = `no_verdict`) —
 `mcp_producer_tools.py` T11 plan-step stamp · `verdict_treatment_no_scheduled_event`
 (WARNING) — `handlers/track_b/verdict_treatment_flow.py` conveyor treatment
