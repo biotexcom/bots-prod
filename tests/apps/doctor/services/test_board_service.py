@@ -414,3 +414,52 @@ async def test_record_round_persists_secondary_kind(
     )
     snap = await repo.read_snapshot(case.id)
     assert snap.rounds[0].kind == RoundKind.SECONDARY
+
+
+async def test_rebuild_reposts_all_rounds_verdicts_and_pins(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    """ф6 T10: a swept 2-round decided case rebuilds the FULL history — both
+    round cards (reply-chained), their files, both verdicts, re-pinned."""
+    repo, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+    topics = svc._topics  # type: ignore[attr-defined]
+
+    surface = await svc.open_case_surface(
+        case=case, cfg=_cfg(), cs=_collected(10), girl_name="Камила", manager=None
+    )
+    await svc.record_round(
+        case.id, send_id=10, round_no=1, board_mid=surface.board_mid,
+        topic_mid=surface.topic_card_mid, posted=_posted(["a"]),
+    )
+    case2 = await repo.get(case.id)
+    assert case2 is not None
+    surface2 = await svc.open_case_surface(
+        case=case2, cfg=_cfg(), cs=_collected(11), girl_name="Камила",
+        manager=None, round_kind="secondary",
+    )
+    await svc.record_round(
+        case.id, send_id=11, round_no=2, board_mid=surface2.board_mid,
+        topic_mid=surface2.topic_card_mid, posted=_posted(["b"]),
+        kind=RoundKind.SECONDARY,
+    )
+    for rn in (1, 2):
+        await repo.insert_event(
+            case.id,
+            DoctorCaseEventType.VERDICT_COMMITTED,
+            {"round_no": rn, "kind": "approved", "text": f"verdict {rn}",
+             "tail": f"🟢 r{rn}", "glyphs": ""},
+            0,
+        )
+
+    # a swept topic → ensure_personal_topic returns a NEW thread id → rebuild arm
+    topics.ensure_personal_topic.return_value = 999
+    sender.reset_mock()
+    await svc.ensure_topic(case.id, operator_id=1)
+
+    assert sender.send_photo.call_count == 2  # both round cards re-posted
+    texts = [c.kwargs.get("text") for c in sender.send_message.call_args_list]
+    assert "verdict 1" in texts
+    assert "verdict 2" in texts
+    assert sender.pin_chat_message.call_count >= 2  # anchors + verdicts pinned

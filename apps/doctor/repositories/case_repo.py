@@ -255,6 +255,31 @@ class DoctorCaseRepository:
             glyphs=str(p.get("glyphs", "")),
         )
 
+    async def verdicts_committed(self, case_id: int) -> list[CommittedVerdict]:
+        """Every round's latest committed verdict, ordered by round (ф6 T10
+        rebuild). A superseded verdict is an older row → latest-per-round wins."""
+        rows = await self._pool.fetch(
+            """
+            SELECT payload FROM call_bot.doctor_case_events
+            WHERE case_id = $1 AND event_type = $2
+            ORDER BY id
+            """,
+            case_id,
+            DoctorCaseEventType.VERDICT_COMMITTED.value,
+        )
+        by_round: dict[int, CommittedVerdict] = {}
+        for row in rows:
+            p = row["payload"]
+            cv = CommittedVerdict(
+                round_no=int(p.get("round_no", 0)),
+                kind=str(p.get("kind", "")),
+                text=str(p.get("text", "")),
+                tail=str(p.get("tail", "")),
+                glyphs=str(p.get("glyphs", "")),
+            )
+            by_round[cv.round_no] = cv
+        return [by_round[n] for n in sorted(by_round)]
+
     async def insert_event(
         self,
         case_id: int,

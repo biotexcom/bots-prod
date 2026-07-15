@@ -75,7 +75,10 @@ from libs.topics.topic_service import GENERAL_THREAD_ID, TopicService, is_thread
 if TYPE_CHECKING:
     from apps.doctor.config import DoctorGroupConfig, DoctorRegistry
     from apps.doctor.models.case import DoctorCase
-    from apps.doctor.repositories.case_repo import DoctorCaseRepository
+    from apps.doctor.repositories.case_repo import (
+        CommittedVerdict,
+        DoctorCaseRepository,
+    )
     from apps.doctor.services.delivery import DeliveryItem
     from libs.lab_link import CollectedSet
     from libs.telegram.group_sender import GroupSender
@@ -336,30 +339,104 @@ class DoctorBoardService:
                 "doctor_topic_opened_completed", case_id=case_id, action="touch"
             )
             return thread_id
-        latest = latest_round(snapshot)
-        committed = (
-            await self._case_repo.has_verdict_committed(case_id, latest.no)
-            if latest is not None
-            else False
-        )
-        await self._post_anchor(
-            case_id, cfg, thread_id, header, rnd=latest, committed=committed
-        )
-        for rnd in snapshot.rounds:
-            for ref in rnd.file_refs:
-                await self._resend_file(cfg, thread_id, ref)
+        await self._rebuild_rounds(case_id, cfg, thread_id, header, snapshot)
+        fresh = await self._case_repo.read_snapshot(case_id)
         await self._heal_verdict(
             case_id=case_id,
             cfg=cfg,
             thread_id=thread_id,
             header=header,
-            latest=latest,
+            latest=latest_round(fresh),
         )
         await self._case_repo.set_topic_thread(
             case_id, thread_id, created_by=operator_id
         )
         logger.info("doctor_topic_opened_completed", case_id=case_id, action="rebuild")
         return thread_id
+
+    async def _rebuild_rounds(
+        self,
+        case_id: int,
+        cfg: DoctorGroupConfig,
+        thread_id: int,
+        header: CaseHeader,
+        snapshot: DoctorCaseSnapshot,
+    ) -> None:
+        """ф6 §4.8-7: re-post the FULL history — each round's card (reply-chained
+        in walk order), its files, and its committed verdict (re-pinned). Earlier
+        rounds pass committed=True so their kind buttons never resurrect; only the
+        LATEST round keeps its live keyboard, and only its verdict_message_id is
+        recorded on the snapshot (the _heal_verdict belt then no-ops)."""
+        verdicts = {
+            cv.round_no: cv
+            for cv in await self._case_repo.verdicts_committed(case_id)
+        }
+        latest = latest_round(snapshot)
+        prev_topic_mid: int | None = None
+        prev_tail = ""
+        for rnd in snapshot.rounds:
+            is_latest = latest is not None and rnd.no == latest.no
+            committed = (
+                await self._case_repo.has_verdict_committed(case_id, rnd.no)
+                if is_latest
+                else True
+            )
+            tail = (
+                f" {prev_tail}"
+                if rnd.kind == RoundKind.SECONDARY and prev_tail
+                else ""
+            )
+            topic_mid = await self._post_anchor(
+                case_id,
+                cfg,
+                thread_id,
+                header,
+                rnd=rnd,
+                committed=committed,
+                tail=tail,
+                reply=_reply_to(prev_topic_mid),
+            )
+            for ref in rnd.file_refs:
+                await self._resend_file(cfg, thread_id, ref)
+            cv = verdicts.get(rnd.no)
+            if cv is not None:
+                await self._repost_round_verdict(
+                    case_id, cfg, thread_id, cv, is_latest=is_latest
+                )
+            prev_topic_mid = topic_mid
+            prev_tail = cv.tail if cv is not None else ""
+
+    async def _repost_round_verdict(
+        self,
+        case_id: int,
+        cfg: DoctorGroupConfig,
+        thread_id: int,
+        cv: CommittedVerdict,
+        *,
+        is_latest: bool,
+    ) -> None:
+        """Re-post + re-pin one round's committed verdict (rebuild). Only the
+        latest round's message id is recorded on the snapshot."""
+        posted = await self._sender.send_message(
+            cfg.tg_group_id,
+            message_thread_id=thread_id,
+            text=cv.text,
+            parse_mode=None,
+        )
+        try:
+            await self._sender.pin_chat_message(cfg.tg_group_id, posted.message_id)
+        except _DEGRADE_ERRORS as exc:
+            logger.error("doctor_verdict_pin_failed", case_id=case_id, error=str(exc))
+        if is_latest:
+
+            def _record(snap: DoctorCaseSnapshot) -> DoctorCaseSnapshot:
+                rounds = list(snap.rounds)
+                rounds[-1] = rounds[-1].model_copy(
+                    update={"verdict_message_id": posted.message_id}
+                )
+                return snap.model_copy(update={"rounds": rounds})
+
+            await self._case_repo.apply_to_snapshot(case_id, _record)
 
     async def _heal_verdict(
         self,
