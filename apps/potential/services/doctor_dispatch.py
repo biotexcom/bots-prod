@@ -61,6 +61,15 @@ HAVING max(ce.created_at) < $1
 # (async-python-patterns / error-handling.md §7).
 _DISPATCH_TASKS: set[asyncio.Task[bool]] = set()
 
+# Per-(contact_id, send_id) in-process serialization of the whole
+# check→dispatch→insert body. TRIPWIRE: this closes the double-dispatch window
+# ONLY because the bot is single-process/single-worker (main.md CRITICAL,
+# architecture-LOCKED). If workers > 1 ever ship, replace with
+# pg_try_advisory_lock — an asyncio.Lock cannot see another process.
+# The at-least-once residue (crash AFTER the Telegram sends, BEFORE the
+# SENT_TO_DOCTOR insert → the sweep re-sends) REMAINS by design (§4.5).
+_DISPATCH_LOCKS: dict[tuple[int, int], asyncio.Lock] = {}
+
 
 def _log_dispatch_task(task: asyncio.Task[bool]) -> None:
     if task.cancelled():
@@ -101,7 +110,28 @@ class DoctorDispatchService:
         self._events = CandidateEventsRepository(pool)
 
     async def dispatch_one(self, *, contact_id: int, send_id: int) -> bool:
-        """True = SENT_TO_DOCTOR now exists (dispatched or already there)."""
+        """True = SENT_TO_DOCTOR now exists (dispatched or already there).
+
+        ф5а: the whole check→dispatch→insert body is serialized per
+        (contact_id, send_id) so two concurrent triggers (the inline fire and the
+        */5 sweep) can never both pass the pre-side-effect SELECT and double-post
+        one girl to her doctor. The second trigger waits, then hits `_already_sent`
+        → `doctor_dispatch_skipped_duplicate`. `_IN_FLIGHT_WINDOW` stays (it spares
+        the sweep useless work); the lock is the correctness."""
+        key = (contact_id, send_id)
+        lock = _DISPATCH_LOCKS.setdefault(key, asyncio.Lock())
+        try:
+            async with lock:
+                return await self._dispatch_one_locked(
+                    contact_id=contact_id, send_id=send_id
+                )
+        finally:
+            # Prune when un-contended (single-threaded loop: no await between
+            # the check and the delete).
+            if not lock.locked():
+                _DISPATCH_LOCKS.pop(key, None)
+
+    async def _dispatch_one_locked(self, *, contact_id: int, send_id: int) -> bool:
         with bound_contextvars(flow_run_id=str(uuid4())):
             logger.info(
                 "doctor_dispatch_started", contact_id=contact_id, send_id=send_id

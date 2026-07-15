@@ -247,3 +247,89 @@ async def test_a_second_round_is_dispatched_even_though_round_one_was_sent(
 
     rows = await _sent_rows(test_pool, contact_id)
     assert sorted(r["payload"]["send_id"] for r in rows) == [10, 20]
+
+
+# ── ф5а T11: the per-(contact,send) dispatch lock (pure-unit, mock pool) ──────
+
+import asyncio  # noqa: E402
+from typing import Any  # noqa: E402
+from unittest.mock import MagicMock, patch  # noqa: E402
+
+from apps.potential.services.doctor_dispatch import _DISPATCH_LOCKS  # noqa: E402
+
+_MODULE = "apps.potential.services.doctor_dispatch"
+
+
+def _slow_dispatcher(calls: list[dict[str, Any]], *, delay: float = 0.05) -> MagicMock:
+    async def slow_dispatch(**kw: Any) -> Any:
+        calls.append(kw)
+        await asyncio.sleep(delay)
+        return MagicMock(
+            case_id=1, doctor_id=10, round_no=1, duty="surrogate_verdict", slots=()
+        )
+
+    dispatcher = MagicMock()
+    dispatcher.dispatch_case = slow_dispatch
+    return dispatcher
+
+
+async def test_two_concurrent_triggers_deliver_exactly_once() -> None:
+    """ф5а №8: the unlocked pre-side-effect SELECT let two concurrent triggers
+    (inline fire_dispatch + the */5 sweep) double-post one girl to her doctor."""
+    pool = MagicMock()
+    pool.fetchval = AsyncMock(side_effect=[None, None, 991])  # sent?·pseud·sent?
+    pool.fetchrow = AsyncMock(return_value={"name": "X", "program_type": "surrogate"})
+    pool.execute = AsyncMock()
+    calls: list[dict[str, Any]] = []
+    dispatcher = _slow_dispatcher(calls)
+    with patch(f"{_MODULE}.CandidateEventsRepository") as repo:
+        repo.return_value.get_for_contact = AsyncMock(return_value=[])
+        svc = DoctorDispatchService(pool, dispatcher)
+        first, second = await asyncio.gather(
+            svc.dispatch_one(contact_id=1, send_id=5),
+            svc.dispatch_one(contact_id=1, send_id=5),
+        )
+    assert (first, second) == (True, True)
+    assert len(calls) == 1  # exactly ONE delivery
+    pool.execute.assert_awaited_once()  # exactly ONE SENT_TO_DOCTOR
+
+
+async def test_lock_entry_is_pruned_after_release() -> None:
+    pool = MagicMock()
+    pool.fetchval = AsyncMock(side_effect=[None, None])
+    pool.fetchrow = AsyncMock(return_value={"name": "X", "program_type": "surrogate"})
+    pool.execute = AsyncMock()
+    with patch(f"{_MODULE}.CandidateEventsRepository") as repo:
+        repo.return_value.get_for_contact = AsyncMock(return_value=[])
+        svc = DoctorDispatchService(pool, _slow_dispatcher([], delay=0))
+        await svc.dispatch_one(contact_id=42, send_id=7)
+    assert (42, 7) not in _DISPATCH_LOCKS  # un-contended → pruned
+
+
+async def test_different_keys_do_not_serialize() -> None:
+    entered: list[float] = []
+    exited: list[float] = []
+
+    async def timed_dispatch(**kw: Any) -> Any:
+        entered.append(asyncio.get_running_loop().time())
+        await asyncio.sleep(0.05)
+        exited.append(asyncio.get_running_loop().time())
+        return MagicMock(
+            case_id=1, doctor_id=10, round_no=1, duty="surrogate_verdict", slots=()
+        )
+
+    dispatcher = MagicMock()
+    dispatcher.dispatch_case = timed_dispatch
+    pool = MagicMock()
+    pool.fetchval = AsyncMock(return_value=None)
+    pool.fetchrow = AsyncMock(return_value={"name": "X", "program_type": "surrogate"})
+    pool.execute = AsyncMock()
+    with patch(f"{_MODULE}.CandidateEventsRepository") as repo:
+        repo.return_value.get_for_contact = AsyncMock(return_value=[])
+        svc = DoctorDispatchService(pool, dispatcher)
+        await asyncio.gather(
+            svc.dispatch_one(contact_id=1, send_id=5),
+            svc.dispatch_one(contact_id=2, send_id=6),  # DIFFERENT key
+        )
+    # both dispatches were in flight at the same time (no serialization).
+    assert max(entered) < min(exited)
