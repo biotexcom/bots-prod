@@ -1639,6 +1639,16 @@ acceptance (which also re-runs the ф5 9-probe suite over the new INPUT format �
 Risk: behaviour bet on the brain — guarded by probes + the Task 8 code refusals. Rollback: revert
 the rule blocks.
 
+> **Execute amendment (T13, OWNER-DIRECTED 2026-07-15):** the owner rejected Russian in the brain
+> files mid-Execute («всё на английском») and directed: (a) speaker roles become an imported
+> English `SpeakerRole` StrEnum (`doctor`/`chief_doctor`/`nurse`/`manager`/`owner`), never string
+> literals in code — and the OWNER gets his OWN role (today `resolve_speaker` falls through to
+> `менеджер` for him); (b) all brain INSTRUCTION text (doctor-operator + lab-operator) is rewritten
+> in English per dev-ai-brain Hard rule 1 — Russian remains ONLY in strings a human reads: the
+> fixed phrases the brain speaks to the doctor and the RU dialog lines inside `<example>` blocks.
+> Behaviour is guarded by the probes + live acceptance (the brain rewrite rides the same owed
+> acceptance run).
+
 ---
 
 ### Task 14: Hygiene — dead-citation inlining + E2E timeout markers  [P]
