@@ -86,6 +86,7 @@ class TopicLine:
     reply_quote: str | None = None
 
     def dump(self) -> str:
+        """Serialize to the JSON string stored in the Redis LIST."""
         return json.dumps(
             {
                 "message_id": self.message_id,
@@ -100,6 +101,7 @@ class TopicLine:
 
     @classmethod
     def load(cls, raw: str) -> TopicLine:
+        """Rebuild a line from its stored JSON string."""
         return cls(**json.loads(raw))
 
 
@@ -122,6 +124,7 @@ type TopicBatchRunner = Callable[
 
 
 def queue_key_for(key: TopicKey) -> str:
+    """The Redis LIST key holding a topic's buffered lines."""
     return f"brain_dialog:q:{key.chat_id}:{key.slot}"
 
 
@@ -134,25 +137,30 @@ class TopicTurnQueue:
         self._redis = redis
 
     async def push(self, key: TopicKey, line: TopicLine) -> int:
+        """Append a line (RPUSH), refresh the TTL, return the new queue length."""
         name = queue_key_for(key)
         length = int(await self._redis.rpush(name, line.dump()))  # type: ignore[misc]
         await self._redis.expire(name, QUEUE_TTL_S)
         return length
 
     async def peek(self, key: TopicKey, limit: int) -> tuple[TopicLine, ...]:
+        """The first `limit` buffered lines, oldest first — WITHOUT removing them."""
         raw: list[str] = await self._redis.lrange(  # type: ignore[misc]
             queue_key_for(key), 0, limit - 1
         )
         return tuple(TopicLine.load(item) for item in raw)
 
     async def commit(self, key: TopicKey, n: int) -> None:
+        """Drop the first `n` consumed lines (peek-then-commit durability)."""
         # LTRIM keeps the inclusive [n, -1] range → drops the first n consumed.
         await self._redis.ltrim(queue_key_for(key), n, -1)  # type: ignore[misc]
 
     async def size(self, key: TopicKey) -> int:
+        """How many lines are currently buffered for the topic."""
         return int(await self._redis.llen(queue_key_for(key)))  # type: ignore[misc]
 
     async def scan_pending(self) -> list[TopicKey]:
+        """Every topic key with a non-empty queue (startup recovery)."""
         keys: list[TopicKey] = []
         async for name in self._redis.scan_iter(
             match="brain_dialog:q:*", count=100
@@ -202,11 +210,13 @@ class TopicTurnConductor:
         return self._queue
 
     def register_runner(self, surface: Surface, runner: TopicBatchRunner) -> None:
+        """Bind a surface's batch runner — the conductor calls it per topic."""
         self._runners[surface.value] = runner
 
     async def submit(
         self, key: TopicKey, line: TopicLine, *, urgent: bool = False
     ) -> None:
+        """Enqueue a line and (re)arm the topic's debounce; `urgent` flushes now."""
         length = await self._queue.push(key, line)
         self._pending[key] = True
         logger.info(
@@ -250,6 +260,7 @@ class TopicTurnConductor:
         return True
 
     async def flush_pending_on_startup(self) -> None:
+        """Re-run every topic that still has buffered lines after a restart (D2)."""
         for key in await self._queue.scan_pending():
             size = await self._queue.size(key)
             logger.info(
@@ -262,6 +273,7 @@ class TopicTurnConductor:
             self._ensure_worker(key, waited_s=0.0)
 
     async def shutdown(self) -> None:
+        """Cancel every timer/worker task (queued lines survive in Redis, D2)."""
         tasks = [*self._timers.values(), *self._workers.values(), *self._tasks]
         for task in tasks:
             task.cancel()

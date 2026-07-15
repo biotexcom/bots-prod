@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from collections.abc import Awaitable, Callable, Coroutine
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 import structlog
 from aiogram import Bot
@@ -113,7 +113,19 @@ async def _animate(
             return
 
 
-async def run_once(  # noqa: C901, PLR0913
+class SessionRoute(NamedTuple):
+    """The group-dialog routing a `run_once` turn needs beyond `chat_id` (ф5а).
+    `thread_id` is the placeholder's group topic; `session_tid` keys the manager
+    SESSION (`send()`'s first arg; None → chat_id). A group dialog keys the
+    session by the DIALOG (case/send id), never the shared group chat id —
+    otherwise every topic of one group would share one session (§4.4). DM callers
+    pass no route (thread None, session keyed by chat_id)."""
+
+    thread_id: int | None = None
+    session_tid: int | None = None
+
+
+async def run_once(  # noqa: C901
     bot: Bot,
     chat_id: int,
     process_manager: ClaudeProcessManager,
@@ -121,25 +133,24 @@ async def run_once(  # noqa: C901, PLR0913
     *,
     remember: bool = True,
     tool_context: ToolContext | None = None,
-    message_thread_id: int | None = None,
     capture: DialogHandle | None = None,
-    tid: int | None = None,
+    route: SessionRoute | None = None,
 ) -> tuple[str, str | None]:
     """Run one fresh Claude process behind a placeholder + waiting animation.
 
     Returns (final_text, error). The caller renders the final answer/banner and
     tracks message ids; this helper owns ONLY the transient placeholder.
-    `remember=False` runs a memory-less one-shot (the translate turn).
-    `message_thread_id` places the placeholder in a group topic (edits/deletes
-    address it by message_id — no thread arg, Bot API). `capture` (ф2) is the
-    brain dialog handle the engine records this turn's message/reply on.
-    `tid` keys the manager SESSION (`send()`'s first arg — the session pointer,
-    `_active`, `stop()`); None → `chat_id`. A group dialog keys by the DIALOG
-    (case/send id), never the shared group chat id — otherwise every topic of
-    one group would share one session (ф5а §4.4). The placeholder/animation/
-    deletes keep using `chat_id` — they address the CHAT.
+    `remember=False` runs a memory-less one-shot (the translate turn). `capture`
+    (ф2) is the brain dialog handle the engine records this turn on. `route`
+    (ф5а) carries a group dialog's topic thread + session key; DM callers omit
+    it. The placeholder/animation/deletes always address `chat_id` (the CHAT).
     """
-    session_tid = tid if tid is not None else chat_id
+    message_thread_id = route.thread_id if route is not None else None
+    session_tid = (
+        route.session_tid
+        if route is not None and route.session_tid is not None
+        else chat_id
+    )
     started = asyncio.Event()
     try:
         placeholder = await bot.send_message(

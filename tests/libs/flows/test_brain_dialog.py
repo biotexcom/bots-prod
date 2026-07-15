@@ -706,7 +706,7 @@ async def test_run_once_receives_thread_id(ctx: ToolContext) -> None:
     with patch("libs.flows.brain_dialog.run_once", run):
         await feed_input(deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
-    assert run.await_args.kwargs["message_thread_id"] == 777
+    assert run.await_args.kwargs["route"].thread_id == 777
 
 
 async def test_manager_dm_path_thread_stays_none(
@@ -980,4 +980,4 @@ async def test_feed_input_keys_run_once_by_dialog_key(
     with patch("libs.flows.brain_dialog.run_once", feed_run_once):
         await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
-    assert feed_run_once.await_args.kwargs["tid"] == engine_deps.dialog_key
+    assert feed_run_once.await_args.kwargs["route"].session_tid == engine_deps.dialog_key

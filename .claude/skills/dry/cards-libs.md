@@ -9,6 +9,7 @@
 - `libs.llm.capture.recorder` — the ONE brain-conversation writer
 - `libs.providers.dialog_capture` — DI wiring for the dialog recorder
 - `libs.flows.topic_turns` — per-topic Redis line queue + debounce/FIFO conductor
+- `libs.providers.topic_turns` — DI wiring for the per-topic queue + conductor
 
 ### libs.core.uzbek_latin
 `libs/core/uzbek_latin.py`
@@ -151,3 +152,17 @@
   per-consumer branching. Do NOT unify.
 - **Example** (doctor dialog `setup`):
   `conductor.register_runner(Surface.DOCTOR_OPERATOR, build_doctor_batch_runner(container))`
+
+### libs.providers.topic_turns
+`libs/providers/topic_turns.py`
+**Card scope:** paths `libs/providers/topic_turns.py` · verified `96825d54`
+- **Use when:** the DI wiring for the conveyor-2 phase-5a per-topic engine —
+  `TopicTurnsProvider` provides the APP-scope `TopicTurnQueue` +
+  `TopicTurnConductor` and shuts the conductor down on teardown (queued lines
+  survive in Redis, D2). Manually listed in `get_libs_providers()` (DI §6 — libs
+  providers are NOT auto-discovered).
+- **Extension points:** none — two `@provide`s (queue by-value, conductor with
+  `yield` + `shutdown()`).
+- **NOT for / do not merge with:** `libs.providers.dialog_capture` (the
+  conveyor-2 phase-2 recorder provider — a distinct APP singleton).
+- **Example:** `make_async_container(TopicTurnsProvider(), context={Redis: redis})`.

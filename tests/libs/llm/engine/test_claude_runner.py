@@ -13,6 +13,7 @@ from aiogram.exceptions import TelegramForbiddenError, TelegramNetworkError
 from libs.llm.engine import claude_runner
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
 from libs.llm.engine.claude_runner import (
+    SessionRoute,
     cancel_pending,
     drain_pending_streams,
     fire_and_forget_stream,
@@ -72,7 +73,7 @@ async def test_run_once_group_placeholder_is_static(
                 chat_id=chat_id,
                 process_manager=cast(ClaudeProcessManager, _Mgr()),
                 prompt="P",
-                message_thread_id=55,
+                route=SessionRoute(thread_id=55),
             )
         )
         for _ in range(10):  # give the animator turns to tick, if it exists
@@ -121,7 +122,7 @@ async def test_run_once_placeholder_in_thread() -> None:
         chat_id=1,
         process_manager=_as_mgr(mgr),
         prompt="hi",
-        message_thread_id=777,
+        route=SessionRoute(thread_id=777),
     )
 
     assert bot.send_message.await_args.kwargs["message_thread_id"] == 777
@@ -543,8 +544,14 @@ async def test_run_once_keys_the_session_by_tid_not_chat_id() -> None:
 
     mgr = MagicMock()
     mgr.send = fake_send
-    # Negative chat id (a group) — the tid keys the session, the chat routes UI.
-    await run_once(bot, -100500, cast(ClaudeProcessManager, mgr), "p", tid=42)
+    # Negative chat id (a group) — the route keys the session, the chat routes UI.
+    await run_once(
+        bot,
+        -100500,
+        cast(ClaudeProcessManager, mgr),
+        "p",
+        route=SessionRoute(session_tid=42),
+    )
     assert seen == [42]
 
 

@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 9520cf8c · symbols 166 · documented 79 · undocumented 87 -->
+<!-- generated: 96825d54 · symbols 167 · documented 80 · undocumented 87 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:175`
@@ -9,6 +9,10 @@
 ## board
 `board_header() -> str` · `apps/lab/features/board/templates.py:87`
 `board_topic_title() -> str` · `apps/lab/features/board/templates.py:81`
+
+## build
+`build_initial_snapshot(program, passport_name) -> LabSnapshot` — One empty `Slot` per panel item — the first-intake STATE. · `apps/lab/models/snapshot.py:98`
+`build_lab_batch_runner(container) -> TopicBatchRunner` — Register-per-surface runner: the conductor calls this with one topic's · `apps/lab/features/dialog/runner.py:156`
 
 ## cancel
 `cancel_send(send_id, reason) -> None` · `apps/lab/adapters/lab_link.py:52`
@@ -39,7 +43,7 @@
 
 ## create
 `create_board_router() -> Router` · `apps/lab/features/board/handlers.py:63`
-`create_lab_dialog_router() -> Router` · `apps/lab/features/dialog/handlers.py:69`
+`create_lab_dialog_router() -> Router` · `apps/lab/features/dialog/handlers.py:82`
 `create_send(contact_id, lab_id, program, passport_file_id, passport_name, appointment_date, note_uz) -> int` · `apps/lab/adapters/lab_link.py:31`
 `create_send(lab_id, program, passport_file_id, contact_id, appointment_date, note_uz) -> int` — INSERT a send (status announced) + its `announced` event, atomically. · `apps/lab/repositories/lab_repo.py:71`
 `create_send(lab_id, program, passport_file_id, passport_name, contact_id, appointment_date, note_uz) -> int` — Insert a send and post its state-1 card into the lab board topic. Seeds · `apps/lab/services/send_service.py:112`
@@ -135,7 +139,6 @@
 `arrived_waiting_results() -> str` · `apps/lab/features/board/templates.py:69`
 `back_no() -> str` · `apps/lab/features/board/templates.py:56`
 `base_caption(send) -> str` · `apps/lab/features/board/render.py:119`
-`build_initial_snapshot(program, passport_name) -> LabSnapshot` — One empty `Slot` per panel item — the first-intake STATE. · `apps/lab/models/snapshot.py:98`
 `bump_attempt(queue_id, next_attempt_at) -> None` · `apps/lab/repositories/lab_repo.py:426`
 `by_thread(thread_id) -> LabSend | None` — Reverse lookup a live send by its bound topic thread (the intake seam). · `apps/lab/repositories/lab_repo.py:279`
 `came() -> str` · `apps/lab/features/board/templates.py:31`

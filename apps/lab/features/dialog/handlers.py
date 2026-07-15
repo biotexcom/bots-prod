@@ -149,7 +149,6 @@ def create_lab_dialog_router() -> Router:  # noqa: C901, PLR0915
         assert cb.bot is not None
         assert cb.message is not None
         assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
-        bot = cb.bot
         cfg = _cfg_for_chat(registry, cb.message.chat.id)
         if cfg is None:
             return
@@ -173,16 +172,8 @@ def create_lab_dialog_router() -> Router:  # noqa: C901, PLR0915
                 logger.info("topic_confirm_skipped_stale", send_id=data.get("send_id"))
                 return
             await _commit_lab_verdict(
-                cb=cb,
-                bot=bot,
-                cfg=cfg,
-                thread_id=thread_id,
-                state=state,
-                data=data,
-                body=body,
-                sink=sink,
-                sender=sender,
-                manager=manager,
+                cb=cb, cfg=cfg, state=state, data=data,
+                sink=sink, sender=sender, manager=manager,
             )
 
         if not conductor.submit_exclusive(key, _confirm_body):
@@ -235,15 +226,12 @@ def create_lab_dialog_router() -> Router:  # noqa: C901, PLR0915
     return router
 
 
-async def _commit_lab_verdict(  # noqa: PLR0913
+async def _commit_lab_verdict(
     *,
     cb: CallbackQuery,
-    bot: Any,
     cfg: LabConfig,
-    thread_id: int,
     state: FSMContext,
     data: dict[str, Any],
-    body: str,
     sink: CandidateLabSink,
     sender: GroupSender,
     manager: LabDialogProcessManager,
@@ -251,6 +239,15 @@ async def _commit_lab_verdict(  # noqa: PLR0913
     """C-Exec-6 pure-code commit: post the final text, write the sink event (girl
     topics only), delete drafts, end the dialog."""
     assert cb.from_user is not None
+    assert cb.bot is not None
+    assert cb.message is not None
+    assert not isinstance(cb.message, InaccessibleMessage)
+    bot = cb.bot
+    thread_id = cb.message.message_thread_id
+    # The composer-confirm fires only inside a girl topic (general is deliver-only,
+    # C26), so the message always carries a thread id.
+    assert thread_id is not None
+    body = str(data.get("confirm_body") or "")
     text_ru = ""
     with contextlib.suppress(ValueError, TypeError):
         facts = json.loads(str(data.get("confirm_facts") or "{}"))

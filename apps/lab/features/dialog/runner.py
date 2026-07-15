@@ -108,7 +108,7 @@ async def _enter_dialog(
     return data
 
 
-def _deps(  # noqa: PLR0913
+def _deps(
     cfg: LabConfig,
     *,
     dialog_key: int,
@@ -116,8 +116,6 @@ def _deps(  # noqa: PLR0913
     manager: LabDialogProcessManager,
     state: FSMContext,
     thread_id: int | None,
-    flow_run_id: str,
-    initiator_id: int,
     data: dict[str, Any],
 ) -> BrainTurnDeps:
     return BrainTurnDeps(
@@ -130,8 +128,8 @@ def _deps(  # noqa: PLR0913
         capture_meta=DialogMeta(
             surface=Surface.LAB_OPERATOR,
             party="lab",
-            flow_run_id=flow_run_id,
-            initiator_id=initiator_id,
+            flow_run_id=str(data["flow_run_id"]),
+            initiator_id=int(data["initiator_id"]),
             dialog_key=dialog_key,
             contact_id=int(data["contact_id"]) if data.get("contact_id") else None,
             context={"send_id": data.get("send_id"), "lab_id": cfg.lab_id},
@@ -156,6 +154,9 @@ async def _queue_non_empty(queue: TopicTurnQueue, key: TopicKey) -> bool:
 
 
 def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
+    """Register-per-surface runner: the conductor calls this with one topic's
+    buffered lines → ONE batched lab composer turn."""
+
     async def run(
         key: TopicKey, lines: tuple[TopicLine, ...], info: BatchInfo
     ) -> TurnOutcome:
@@ -236,8 +237,6 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 manager=manager,
                 state=state,
                 thread_id=thread_id,
-                flow_run_id=flow_run_id,
-                initiator_id=int(data["initiator_id"]),
                 data=data,
             )
             pending = (

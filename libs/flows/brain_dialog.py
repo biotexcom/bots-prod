@@ -37,7 +37,11 @@ from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.flows.topic_turns import TurnOutcome
 from libs.llm.capture.model import DialogMeta, DialogOutcome, TurnKind
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager
-from libs.llm.engine.claude_runner import fire_and_forget_stream, run_once
+from libs.llm.engine.claude_runner import (
+    SessionRoute,
+    fire_and_forget_stream,
+    run_once,
+)
 from libs.llm.mcp.registry import ToolContext
 
 if TYPE_CHECKING:
@@ -520,9 +524,8 @@ async def _turn_task_body(
         deps.manager,
         prompt,
         tool_context=tool_context,
-        message_thread_id=deps.target.thread_id,
         capture=capture,
-        tid=deps.dialog_key,
+        route=SessionRoute(deps.target.thread_id, deps.dialog_key),
     )
 
     current = await deps.state.get_state()
@@ -714,9 +717,8 @@ async def _confirm_turn_body(
         deps.manager,
         "CONFIRMED",
         tool_context=tool_context,
-        message_thread_id=deps.target.thread_id,
         capture=capture,
-        tid=deps.dialog_key,
+        route=SessionRoute(deps.target.thread_id, deps.dialog_key),
     )
 
     # C7 (fix-4 §4.1): a committed DB trace OR a code-set post-success delivery

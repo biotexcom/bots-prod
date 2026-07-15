@@ -76,7 +76,7 @@ async def _is_direct_address(msg: Message) -> bool:
     return bool(first) and first in text.split()
 
 
-def create_doctor_dialog_router() -> Router:  # noqa: PLR0915, C901
+def create_doctor_dialog_router() -> Router:
     """Build the doctor topic-dialog router (name='doctor_dialog')."""
     router = Router(name="doctor_dialog")
 
@@ -150,125 +150,10 @@ def create_doctor_dialog_router() -> Router:  # noqa: PLR0915, C901
         manager: FromDishka[DoctorOperatorProcessManager],
         conductor: FromDishka[TopicTurnConductor],
     ) -> None:
-        assert cb.from_user is not None
-        assert cb.bot is not None
-        assert cb.message is not None
-        assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
-        bot = cb.bot  # narrowed once — the closures below capture it
-        topic = await dialog.case_for_topic(
-            chat_id=cb.message.chat.id, thread_id=cb.message.message_thread_id
+        await _run_doctor_confirm(
+            cb, state, callback_answer, dishka_container, dialog, board,
+            manager, conductor,
         )
-        if topic is None:
-            return
-        case = topic.case
-        thread_id = cb.message.message_thread_id or 0
-        force_ru()
-
-        # D5 press gate (owner 2026-07-14 — «кнопку может нажать только врач»):
-        # only a rights holder's ✅ reaches the model turn. Anyone else → a
-        # self-dismissing no-access toast, nothing runs (middleware.md §5). The
-        # double lock: this gates the FINGER; the cited-author check (B1) gates
-        # the WORDS.
-        actor = await dialog.verdict_actor_for(topic, telegram_id=cb.from_user.id)
-        if actor is None:
-            logger.info(
-                "doctor_confirm_refused_no_rights",
-                case_id=case.id,
-                manager_id=cb.from_user.id,
-            )
-            with contextlib.suppress(TelegramBadRequest):
-                await cb.answer(text=TopicGroupTemplates.no_access())
-            callback_answer.disable()
-            return
-
-        data = await state.get_data()
-        flow_run_id = str(data.get("flow_run_id", ""))
-        log_extra: dict[str, Any] = {
-            "flow_run_id": flow_run_id,
-            "case_id": case.id,
-            "contact_id": case.contact_id,
-        }
-        await _flash_toast(cb, callback_answer, data)
-
-        tool_context = _tool_context(
-            bot=cb.bot,
-            container=dishka_container,
-            telegram_id=cb.from_user.id,
-            contact_id=case.contact_id,
-            case_id=case.id,
-            confirmed=True,  # ONLY the ✅ turn unlocks record_response
-            speakers=_speakers_of(data.get("speaker_map", {})),
-        )
-
-        async def outcome_ok() -> bool:
-            # The tool sets this strictly AFTER the candidate event was written —
-            # the brain's words are never the truth (Clarify 4).
-            return tool_context.signals.verdict_committed
-
-        async def _on_success() -> None:
-            fresh = await state.get_data()
-            signals = tool_context.signals
-            # `record_response` sets the kind in the same breath as
-            # `verdict_committed`, which is what gated us here — so it is present.
-            # Constructing the enum (rather than passing the raw string on) makes
-            # that FAIL LOUD if the two signals ever drift apart: an unrecognized
-            # kind used to render as «Подходит», i.e. a rejected girl shown as
-            # accepted. A loud error lands in the error topic and the next rebuild
-            # re-posts the verdict; a silent green does neither.
-            kind = DoctorVerdictKind(signals.verdict_kind or "")
-            await board.commit_verdict_surface(
-                case_id=case.id,
-                thread_id=thread_id,
-                verdict=RecordedVerdict(
-                    text=str(fresh.get("confirm_body") or ""),
-                    kind=kind,
-                    has_treatment=signals.verdict_has_treatment,
-                    has_analyses=signals.verdict_has_analyses,
-                ),
-                draft_ids=[int(i) for i in fresh.get("dialog_msg_ids", [])],
-                actor_id=cb.from_user.id,
-                bot=bot,
-            )
-            await state.clear()
-            await leave_claude_surface(
-                case.id,
-                (manager,),
-                operator_id=int(fresh.get("initiator_id") or cb.from_user.id),
-                capture_outcome=DialogOutcome.CONFIRMED,
-            )
-            logger.info("doctor_dialog_confirmed", **log_extra)
-            logger.info("doctor_dialog_completed", **log_extra)
-
-        # The model turn runs OFF-handler under the topic lock (§4.18): the
-        # webhook returns at once (never holds the isolation lock across a model
-        # turn), and if lines are in flight the exclusive run is skipped stale —
-        # the rebuild re-presents a fresh confirm, nobody commits a stale intent.
-        key = TopicKey(
-            chat_id=cb.message.chat.id, thread_id=cb.message.message_thread_id
-        )
-
-        async def _confirm_body() -> None:
-            if await conductor.queue.size(key) > 0:
-                logger.info("topic_confirm_skipped_stale", case_id=case.id)
-                return
-            await confirm_turn(
-                _deps(
-                    topic,
-                    bot=bot,
-                    manager=manager,
-                    state=state,
-                    thread_id=thread_id,
-                    flow_run_id=flow_run_id,
-                    initiator_id=int(data.get("initiator_id") or cb.from_user.id),
-                ),
-                tool_context=tool_context,
-                outcome_ok=outcome_ok,
-                on_success=_on_success,
-                log_extra=log_extra,
-            )
-
-        if not conductor.submit_exclusive(key, _confirm_body):
-            logger.info("topic_confirm_skipped_stale", case_id=case.id)
 
     @router.callback_query(
         StateFilter(BrainDialogSG.in_dialog),
@@ -310,6 +195,136 @@ def create_doctor_dialog_router() -> Router:  # noqa: PLR0915, C901
         )
 
     return router
+
+
+async def _run_doctor_confirm(
+    cb: CallbackQuery,
+    state: FSMContext,
+    callback_answer: CallbackAnswer,
+    dishka_container: AsyncContainer,
+    dialog: DoctorDialogService,
+    board: DoctorBoardService,
+    manager: DoctorOperatorProcessManager,
+    conductor: TopicTurnConductor,
+) -> None:
+    """✅ on the confirm screen — the D5 double lock (rights-gated press) then the
+    CONFIRMED turn OFF-handler under the topic lock (ф5а T9)."""
+    assert cb.from_user is not None
+    assert cb.bot is not None
+    assert cb.message is not None
+    assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
+    bot = cb.bot  # narrowed once — the closures below capture it
+    topic = await dialog.case_for_topic(
+        chat_id=cb.message.chat.id, thread_id=cb.message.message_thread_id
+    )
+    if topic is None:
+        return
+    case = topic.case
+    thread_id = cb.message.message_thread_id or 0
+    force_ru()
+
+    # D5 press gate (owner 2026-07-14 — «кнопку может нажать только врач»): only a
+    # rights holder's ✅ reaches the model turn. Anyone else → a self-dismissing
+    # no-access toast, nothing runs (middleware.md §5). The double lock: this
+    # gates the FINGER; the cited-author check (B1) gates the WORDS.
+    actor = await dialog.verdict_actor_for(topic, telegram_id=cb.from_user.id)
+    if actor is None:
+        logger.info(
+            "doctor_confirm_refused_no_rights",
+            case_id=case.id,
+            manager_id=cb.from_user.id,
+        )
+        with contextlib.suppress(TelegramBadRequest):
+            await cb.answer(text=TopicGroupTemplates.no_access())
+        callback_answer.disable()
+        return
+
+    data = await state.get_data()
+    flow_run_id = str(data.get("flow_run_id", ""))
+    log_extra: dict[str, Any] = {
+        "flow_run_id": flow_run_id,
+        "case_id": case.id,
+        "contact_id": case.contact_id,
+    }
+    await _flash_toast(cb, callback_answer, data)
+
+    tool_context = _tool_context(
+        bot=cb.bot,
+        container=dishka_container,
+        telegram_id=cb.from_user.id,
+        contact_id=case.contact_id,
+        case_id=case.id,
+        confirmed=True,  # ONLY the ✅ turn unlocks record_response
+        speakers=_speakers_of(data.get("speaker_map", {})),
+    )
+
+    async def outcome_ok() -> bool:
+        # The tool sets this strictly AFTER the candidate event was written —
+        # the brain's words are never the truth (Clarify 4).
+        return tool_context.signals.verdict_committed
+
+    async def _on_success() -> None:
+        fresh = await state.get_data()
+        signals = tool_context.signals
+        # `record_response` sets the kind in the same breath as
+        # `verdict_committed`, which is what gated us here — so it is present.
+        # Constructing the enum (rather than passing the raw string on) makes
+        # that FAIL LOUD if the two signals ever drift apart: an unrecognized
+        # kind used to render as «Подходит», i.e. a rejected girl shown as
+        # accepted. A loud error lands in the error topic and the next rebuild
+        # re-posts the verdict; a silent green does neither.
+        kind = DoctorVerdictKind(signals.verdict_kind or "")
+        await board.commit_verdict_surface(
+            case_id=case.id,
+            thread_id=thread_id,
+            verdict=RecordedVerdict(
+                text=str(fresh.get("confirm_body") or ""),
+                kind=kind,
+                has_treatment=signals.verdict_has_treatment,
+                has_analyses=signals.verdict_has_analyses,
+            ),
+            draft_ids=[int(i) for i in fresh.get("dialog_msg_ids", [])],
+            actor_id=cb.from_user.id,
+            bot=bot,
+        )
+        await state.clear()
+        await leave_claude_surface(
+            case.id,
+            (manager,),
+            operator_id=int(fresh.get("initiator_id") or cb.from_user.id),
+            capture_outcome=DialogOutcome.CONFIRMED,
+        )
+        logger.info("doctor_dialog_confirmed", **log_extra)
+        logger.info("doctor_dialog_completed", **log_extra)
+
+    # The model turn runs OFF-handler under the topic lock (§4.18): the webhook
+    # returns at once (never holds the isolation lock across a model turn), and if
+    # lines are in flight the exclusive run is skipped stale — the rebuild
+    # re-presents a fresh confirm, nobody commits a stale intent.
+    key = TopicKey(chat_id=cb.message.chat.id, thread_id=cb.message.message_thread_id)
+
+    async def _confirm_body() -> None:
+        if await conductor.queue.size(key) > 0:
+            logger.info("topic_confirm_skipped_stale", case_id=case.id)
+            return
+        await confirm_turn(
+            _deps(
+                topic,
+                bot=bot,
+                manager=manager,
+                state=state,
+                thread_id=thread_id,
+                flow_run_id=flow_run_id,
+                initiator_id=int(data.get("initiator_id") or cb.from_user.id),
+            ),
+            tool_context=tool_context,
+            outcome_ok=outcome_ok,
+            on_success=_on_success,
+            log_extra=log_extra,
+        )
+
+    if not conductor.submit_exclusive(key, _confirm_body):
+        logger.info("topic_confirm_skipped_stale", case_id=case.id)
 
 
 async def _flash_toast(
