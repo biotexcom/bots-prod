@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 96825d54 · symbols 133 · documented 130 · undocumented 3 -->
+<!-- generated: d1ad7aa3 · symbols 134 · documented 131 · undocumented 3 -->
 
 ## board
 `board_caption(program, girl_name, dispatch_date) -> str` — Board-card caption `{emoji} {girl} · {дата}` — the free field HTML-escaped · `apps/doctor/features/board/render.py:98`
@@ -86,7 +86,7 @@
 `post_to_topic(cfg, case_id, thread_id, items, caption) -> list[PostedFile]` — THE post choke point (Grill-5). Transport by shape; F-Z4a self-heal on · `apps/doctor/services/board_service.py:569`
 
 ## resolve
-`resolve_speaker(registry, repo, checker, tg_group_id, group_db_id, telegram_id) -> Speaker | None` — Registry first (duty rows), then the nurses table, then an active manager · `apps/doctor/services/speakers.py:34`
+`resolve_speaker(registry, repo, checker, tg_group_id, group_db_id, telegram_id) -> Speaker | None` — Registry first (duty rows), then the nurses table, then an active manager · `apps/doctor/services/speakers.py:36`
 `resolve_speaker_for(topic, telegram_id) -> Speaker | None` — The line's author as the brain reads it (name + role from the · `apps/doctor/services/dialog_service.py:106`
 `resolve_verdict_actor(registry, repo, tg_group_id, group_db_id, telegram_id, repeat_flag) -> VerdictActor | None` — The actor behind a verdict in THIS group, or None when he has no right. · `apps/doctor/services/verdict_rights.py:32`
 
@@ -141,7 +141,7 @@
 `routing_duty_for_doctor(doctor_id) -> DoctorDutyKind | None` — The case's routing duty = the doctor's VERDICT duty (ф5 fold · `apps/doctor/config.py:125`
 `set_topic_thread(case_id, thread_id, created_by) -> None` — Bind the personal topic thread + append a TOPIC_CREATED event. · `apps/doctor/repositories/case_repo.py:151`
 `short_name(full) -> str` — `Rahmonova Oygul Anvarovna` → `Rahmonova O.A.`; a single token is as-is. · `apps/doctor/features/board/render.py:70`
-`speaker_prefix(speaker, text, message_id, stamp) -> str` — `[HH:MM #id] Имя (роль): текст` when `message_id` is given (the batched · `apps/doctor/services/speakers.py:62`
+`speaker_prefix(speaker, text, message_id, stamp) -> str` — `[HH:MM #id] Name (role): text` when `message_id` is given (the batched · `apps/doctor/services/speakers.py:73`
 `toggle_list(case_id, show, cs, thread_id) -> tuple[str, InlineKeyboardMarkup]` — Recompute the card caption + keyboard with the checklist toggled. · `apps/doctor/services/board_service.py:810`
 `uzi_header() -> str` — The УЗИ delivery-caption header (bold applied by the composer). · `apps/doctor/features/board/templates.py:42`
 
@@ -149,14 +149,14 @@
 `CaseHeader` — The case-surface constants a topic rebuild needs (photo, title, icon). · `apps/doctor/models/snapshot.py:48`
 `CaseRound` — One delivery round posted for a `send_id` — its cards + file ordinals. · `apps/doctor/models/snapshot.py:33`
 `CaseSurface` — The three ids `open_case_surface` opened. A frozen dataclass, NOT a · `apps/doctor/services/board_service.py:116`
-`ChosenKind` — The 4 topic-card buttons; the event merges the first two into approved. · `apps/doctor/models/enums.py:41`
+`ChosenKind` — The 4 topic-card buttons; the event merges the first two into approved. · `apps/doctor/models/enums.py:54`
 `CommittedVerdict` — The doctor-side mirror of a recorded verdict (ф5) — what a rebuilt topic · `apps/doctor/repositories/case_repo.py:33`
 `DeliveryItem` — One file to deliver into the doctor topic, resolved to kind + storage. · `apps/doctor/services/delivery.py:36`
 `DeliveryMessage` — One outbound message: its files, its HTML caption, video-carry flag. · `apps/doctor/services/delivery.py:51`
 `DoctorBoardTemplates` — Bilingual strings for the doctor board card + delivery captions. · `apps/doctor/features/board/templates.py:13`
 `DoctorCardAction` — Doctor board-card button actions. · `apps/doctor/features/board/callbacks.py:11`
 `DoctorCase` — A `doctor_cases` row: one girl's case with one doctor. · `apps/doctor/models/case.py:9`
-`DoctorCaseEventType` — Append-only event kinds written to `doctor_case_events`. · `apps/doctor/models/enums.py:30`
+`DoctorCaseEventType` — Append-only event kinds written to `doctor_case_events`. · `apps/doctor/models/enums.py:43`
 `DoctorCaseSnapshot` — The full delivery history of one case — the topic-rebuild source. · `apps/doctor/models/snapshot.py:65`
 `DoctorDialogTemplates` — Bilingual strings for the doctor topic dialog. · `apps/doctor/features/dialog/templates.py:12`
 `DoctorDutyKind` — The verdict duty a doctor holds — routes a girl to the right group. · `apps/doctor/models/enums.py:15`
@@ -169,8 +169,9 @@
 `FileRefEntry` — One posted file with its frozen append-only ordinal, for topic rebuild. · `apps/doctor/models/snapshot.py:22`
 `PostedFile` — One file actually posted into the topic — the record_round input. · `apps/doctor/services/board_service.py:106`
 `RecordedVerdict` — What `record_response` just committed — the surface paints from THIS, never · `apps/doctor/services/board_service.py:94`
-`RoundKind` — A delivery round is the first (primary) or a later (secondary) pass. · `apps/doctor/models/enums.py:23`
-`Speaker` — Who wrote a line, as the brain will read it. · `apps/doctor/services/speakers.py:26`
+`RoundKind` — A delivery round is the first (primary) or a later (secondary) pass. · `apps/doctor/models/enums.py:36`
+`Speaker` — Who wrote a line, as the brain will read it. · `apps/doctor/services/speakers.py:28`
+`SpeakerRole` — Who wrote a line in a doctor group, as the BRAIN reads it in the · `apps/doctor/models/enums.py:23`
 `TopicCase` — The girl behind a topic, plus the group she is being decided in. · `apps/doctor/services/dialog_service.py:40`
 `VerdictActor` — The clinician a verdict is attributed to. `clinician_id` is the row id in · `apps/doctor/services/verdict_rights.py:22`
 
@@ -189,4 +190,4 @@
 ## constants
 `PROGRAM_TOPIC_ICON = {'surrogate': '5386609083400856174', 'surrogate_donor': '535…` · `apps/doctor/features/board/render.py:45`
 `TITLE_MAX = 128` · `apps/doctor/features/board/render.py:41`
-`VERDICT_REASON_CODES = frozenset({'infection', 'thyroid', 'hemoglobin', 'uterus_sca…` · `apps/doctor/models/enums.py:52`
+`VERDICT_REASON_CODES = frozenset({'infection', 'thyroid', 'hemoglobin', 'uterus_sca…` · `apps/doctor/models/enums.py:65`

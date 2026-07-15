@@ -83,3 +83,14 @@ def test_id_citation_tag_shape_is_pinned() -> None:
     ).read_text(encoding="utf-8")
     assert "#{message_id}" in speakers_src
     assert "#id" in _brain_text()
+
+
+def test_speaker_role_vocabulary_is_pinned_to_the_enum() -> None:
+    # ф5а (owner 2026-07-15): the ROLE-prefix vocabulary is the SpeakerRole enum
+    # (English values) — the brain must name every role byte-identically, or it
+    # would mis-read who is speaking.
+    from apps.doctor.models.enums import SpeakerRole
+
+    text = _brain_text()
+    for role in SpeakerRole:
+        assert f"`{role.value}`" in text, f"brain never names the `{role.value}` role"

@@ -122,7 +122,7 @@ read («эхопатология не выявлена»). You relay the sonogra
 
 **Donor pelvic follicle count.** A donor girl's pelvic ultrasound is the antral-follicle-count slot
 (`us_pelvis_afc`). Set `afc_present=true` only when the form gives the antral-follicle count; when it is
-missing set `afc_present=false` — the code keeps the slot open and the lab is asked to have the узист add
+missing set `afc_present=false` — the code keeps the slot open and the lab is asked to have the sonographer add
 the count. Put the count itself into `parameters` (right / left).
 
 **Blood group.** For a «группа крови + резус» form, pass `blood_type` in canonical form (I+, I-, II+, II-,

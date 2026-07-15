@@ -229,8 +229,8 @@ async def test_first_batch_composes_place_history_state_and_tagged_input() -> No
     assert "HISTORY:\n2026-07-10 — analyses collected" in prompt
     assert "STATE:\n" in prompt
     assert "INPUT:\n[" in prompt
-    assert " #601] Иванова Наталья (врач): Ок" in prompt
-    assert "#602] Сидорова Анна (медсестра): можно (reply to: «Ок»)" in prompt
+    assert " #601] Иванова Наталья (doctor): Ок" in prompt
+    assert "#602] Сидорова Анна (nurse): можно (reply to: «Ок»)" in prompt
 
 
 async def test_second_batch_is_input_only() -> None:

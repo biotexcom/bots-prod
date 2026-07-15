@@ -13,7 +13,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from apps.doctor.config import DoctorGroupConfig, DoctorRegistry, DutyRow
-from apps.doctor.models.enums import DoctorDutyKind, DoctorGroupLabel
+from apps.doctor.models.enums import DoctorDutyKind, DoctorGroupLabel, SpeakerRole
 from apps.doctor.services.speakers import Speaker, resolve_speaker, speaker_prefix
 from libs.core.timezone import TASHKENT
 from libs.models.enums import ManagerRole
@@ -60,12 +60,14 @@ def _registry() -> DoctorRegistry:
     )
 
 
-def _manager(pseudonym: str = "Айнура") -> Manager:
+def _manager(
+    pseudonym: str = "Айнура", role: ManagerRole = ManagerRole.MANAGER
+) -> Manager:
     return Manager(
         id=1,
         telegram_id=_OWNER_TG,
         pseudonym=pseudonym,
-        role=ManagerRole.MANAGER,
+        role=role,
         is_active=True,
         created_at=datetime(2026, 1, 1, tzinfo=UTC),
     )
@@ -88,24 +90,37 @@ async def _resolve(
     )
 
 
-async def test_duty_doctor_is_vrach() -> None:
-    assert await _resolve(_DOCTOR_TG) == Speaker(name="Иванова Наталья", role_ru="врач")
+async def test_duty_doctor_is_doctor() -> None:
+    assert await _resolve(_DOCTOR_TG) == Speaker(
+        name="Иванова Наталья", role=SpeakerRole.DOCTOR
+    )
 
 
-async def test_override_duty_is_glavvrach() -> None:
-    assert await _resolve(_CHIEF_TG) == Speaker(name="Петров Пётр", role_ru="главврач")
+async def test_override_duty_is_chief_doctor() -> None:
+    assert await _resolve(_CHIEF_TG) == Speaker(
+        name="Петров Пётр", role=SpeakerRole.CHIEF_DOCTOR
+    )
 
 
-async def test_nurse_is_medsestra() -> None:
+async def test_nurse_is_nurse() -> None:
     speaker = await _resolve(_NURSE_TG, nurse_name="Сидорова Анна")
-    assert speaker == Speaker(name="Сидорова Анна", role_ru="медсестра")
+    assert speaker == Speaker(name="Сидорова Анна", role=SpeakerRole.NURSE)
 
 
 async def test_active_manager_is_a_named_writer() -> None:
-    # The owner writes in both doctor groups (LOCKED): he is a legal speaker with
-    # the «менеджер» label — the rights layer still refuses him a verdict.
+    # A manager is a legal speaker — the rights layer still refuses him a verdict.
     speaker = await _resolve(_OWNER_TG, manager=_manager())
-    assert speaker == Speaker(name="Айнура", role_ru="менеджер")
+    assert speaker == Speaker(name="Айнура", role=SpeakerRole.MANAGER)
+
+
+async def test_owner_gets_his_own_role() -> None:
+    # ф5а (owner 2026-07-15): the OWNER writes in both doctor groups and the
+    # brain must see him as the owner, not a generic manager. Still no verdict
+    # right — attribution and rights are separate layers.
+    speaker = await _resolve(
+        _OWNER_TG, manager=_manager(pseudonym="Руслан", role=ManagerRole.OWNER)
+    )
+    assert speaker == Speaker(name="Руслан", role=SpeakerRole.OWNER)
 
 
 async def test_stranger_resolves_to_nobody() -> None:
@@ -119,25 +134,29 @@ def test_prefix_carries_the_tashkent_time() -> None:
         "apps.doctor.services.speakers.now_tashkent",
         return_value=datetime(2026, 7, 14, 14, 5, tzinfo=TASHKENT),
     ):
-        line = speaker_prefix(Speaker(name="Иванова Наталья", role_ru="врач"), "Ок")
-    assert line == "[14:05] Иванова Наталья (врач): Ок"
+        line = speaker_prefix(
+            Speaker(name="Иванова Наталья", role=SpeakerRole.DOCTOR), "Ок"
+        )
+    assert line == "[14:05] Иванова Наталья (doctor): Ок"
 
 
 @pytest.mark.parametrize("text", ["Ок", "многострочный\nответ"])
 def test_prefix_never_loses_the_text(text: str) -> None:
-    assert speaker_prefix(Speaker(name="X", role_ru="врач"), text).endswith(text)
+    assert speaker_prefix(
+        Speaker(name="X", role=SpeakerRole.DOCTOR), text
+    ).endswith(text)
 
 
 def test_prefix_carries_the_message_id_and_the_enqueue_stamp() -> None:
     # ф5а §4.5: the batched form tags the #id (so the brain can cite the
     # authorizing line) and stamps each line's OWN enqueue time, not run time.
     line = speaker_prefix(
-        Speaker(name="Иванова Наталья", role_ru="врач"),
+        Speaker(name="Иванова Наталья", role=SpeakerRole.DOCTOR),
         "текст",
         message_id=12345,
         stamp="2026-07-14T10:32:00+05:00",
     )
-    assert line == "[10:32 #12345] Иванова Наталья (врач): текст"
+    assert line == "[10:32 #12345] Иванова Наталья (doctor): текст"
 
 
 def test_prefix_without_a_message_id_keeps_the_f5_shape() -> None:
@@ -145,5 +164,5 @@ def test_prefix_without_a_message_id_keeps_the_f5_shape() -> None:
         "apps.doctor.services.speakers.now_tashkent",
         return_value=datetime(2026, 7, 14, 14, 5, tzinfo=TASHKENT),
     ):
-        line = speaker_prefix(Speaker(name="X", role_ru="врач"), "Ок")
-    assert line == "[14:05] X (врач): Ок"
+        line = speaker_prefix(Speaker(name="X", role=SpeakerRole.DOCTOR), "Ок")
+    assert line == "[14:05] X (doctor): Ок"
