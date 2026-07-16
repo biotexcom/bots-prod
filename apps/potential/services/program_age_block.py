@@ -244,9 +244,7 @@ def donor_switch_after_reject(events: Iterable[CandidateEvent]) -> bool:
             ev.event_type == EventType.DOCTOR_VERDICT
             and p.get("duty") == "surrogate_verdict"
             and p.get("kind") == "rejected"
-        ):
-            latest_reject_id = ev.id
-        elif ev.event_type == EventType.ANALYSIS_RESULT and p.get("verdict") == "rejected":
+        ) or (ev.event_type == EventType.ANALYSIS_RESULT and p.get("verdict") == "rejected"):
             latest_reject_id = ev.id
         elif (
             ev.event_type == EventType.PROGRAM_SWITCHED

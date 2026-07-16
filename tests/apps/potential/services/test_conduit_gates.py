@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import inspect
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 
 from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.doctor_1st_state import Doctor1stState
@@ -13,7 +13,6 @@ from apps.potential.services.program_age_block import (
     AgeSource,
     ProgramAgeBlock,
     compute_conduit_gates,
-    conduit_gates_for_card,
     donor_switch_after_reject,
 )
 

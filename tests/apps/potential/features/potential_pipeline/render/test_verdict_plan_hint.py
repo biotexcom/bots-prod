@@ -8,7 +8,7 @@ from apps.potential.features.potential_pipeline.render.full_text_block import (
 from apps.potential.features.potential_pipeline.render.verdict_plan_hint import (
     plan_hint_texts,
 )
-from apps.potential.services.track_state.verdict_plan import PlanDoctor, PlanStep
+from apps.potential.services.track_state.verdict_plan import PlanStep
 
 
 def _s(order: int, step: str, doctor: str, text_ru: str, text_uz: str = "") -> PlanStep:

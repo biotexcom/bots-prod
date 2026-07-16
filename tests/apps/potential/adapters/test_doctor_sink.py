@@ -4,18 +4,18 @@ append-only supersede (latest-wins is the FOLD's job, not the writer's)."""
 
 from __future__ import annotations
 
+from unittest.mock import AsyncMock
+
 import asyncpg
 import pytest
 from structlog.testing import capture_logs
 
-from unittest.mock import AsyncMock
-
 from apps.potential.adapters.doctor_sink import EventCandidateDoctorSink
-from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from apps.potential.models.enums import EventType
 from apps.potential.repositories.candidate_events_repo import (
     CandidateEventsRepository,
 )
+from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from db.migrate import run_migrations
 from libs.doctor_link import (
     DoctorVerdictKind,

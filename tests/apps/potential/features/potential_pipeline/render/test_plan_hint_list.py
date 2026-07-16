@@ -10,7 +10,12 @@ from apps.potential.features.potential_pipeline.render.formatting import (
 from apps.potential.features.potential_pipeline.render.list_view import build_list_text
 from apps.potential.models.analyses_state import AnalysesState
 from apps.potential.models.doctor_1st_state import Doctor1stState
-from apps.potential.models.enums import CardMode, PriorityGroup, TrackBStageKind, TrackStateKind
+from apps.potential.models.enums import (
+    CardMode,
+    PriorityGroup,
+    TrackBStageKind,
+    TrackStateKind,
+)
 from apps.potential.models.list_page import CandidateRow, ListPageData
 from apps.potential.models.track_state import CokeState, OtherTrackState, PeriodState
 from apps.potential.services.track_state.verdict_plan import PlanStep, VerdictPlanState

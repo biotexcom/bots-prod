@@ -51,8 +51,8 @@ class DoctorOperatorProvider(Provider):
                 "DOCTOR_OPERATOR_PROJECT_PATH to the doctor-operator brain bundle"
             )
         import apps.doctor.mcp_tools
-        import apps.doctor.mcp_tools_donor  # noqa: F401 — registers record_donor_answer
-        import apps.doctor.mcp_tools_decision  # noqa: F401 — registers record_decision (f7)
+        import apps.doctor.mcp_tools_decision
+        import apps.doctor.mcp_tools_donor
         import apps.doctor.mcp_tools_observer  # noqa: F401 — registers propose_relay + read_case_file (f7)
 
         cfg = build_doctor_operator_config(
