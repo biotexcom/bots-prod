@@ -53,15 +53,15 @@ def _repo(*, nurse_id: int | None = None) -> AsyncMock:
 
 
 async def _resolve(
-    telegram_id: int, *, repeat_flag: bool = False, nurse_id: int | None = None
+    telegram_id: int, *, nurse_id: int | None = None
 ) -> VerdictActor | None:
     return await resolve_verdict_actor(
         _registry(),
         _repo(nurse_id=nurse_id),
+        duty="surrogate_verdict",
         tg_group_id=_TG_GROUP,
         group_db_id=_GROUP_DB,
         telegram_id=telegram_id,
-        repeat_flag=repeat_flag,
     )
 
 
@@ -79,22 +79,15 @@ async def test_chief_doctor_may_pronounce() -> None:
     assert actor.clinician_id == 30
 
 
-async def test_nurse_is_refused_without_the_repeat_flag() -> None:
-    # ф5 always passes repeat_flag=False — the nurse is ALWAYS refused here.
-    assert await _resolve(_NURSE_TG, repeat_flag=False, nurse_id=42) is None
-
-
-async def test_nurse_may_pronounce_for_a_repeat_girl() -> None:
-    # The ф9 path (no caller passes True yet) — the service already answers it.
-    actor = await _resolve(_NURSE_TG, repeat_flag=True, nurse_id=42)
-    assert actor is not None
-    assert actor.clinician_kind == "nurse"
-    assert actor.clinician_id == 42  # nurses.id
+async def test_nurse_is_refused_for_a_verdict() -> None:
+    # f7 matrix: the nurse's right is repeat_entry ONLY — never the verdict
+    # slice (her repeat right lives in resolve_decision_actor).
+    assert await _resolve(_NURSE_TG, nurse_id=42) is None
 
 
 async def test_stranger_and_manager_are_refused() -> None:
     assert await _resolve(_STRANGER_TG) is None
-    assert await _resolve(_STRANGER_TG, repeat_flag=True, nurse_id=None) is None
+    assert await _resolve(_STRANGER_TG, nurse_id=None) is None
 
 
 async def test_a_duty_in_the_OTHER_group_grants_no_rights_here() -> None:
@@ -136,9 +129,9 @@ async def test_a_duty_in_the_OTHER_group_grants_no_rights_here() -> None:
     actor = await resolve_verdict_actor(
         registry,
         _repo(),
+        duty="surrogate_verdict",
         tg_group_id=_TG_GROUP,  # ← but the case is in THIS one
         group_db_id=_GROUP_DB,
         telegram_id=_DOCTOR_TG,
-        repeat_flag=False,
     )
     assert actor is None

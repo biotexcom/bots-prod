@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 16ef377e · symbols 141 · documented 138 · undocumented 3 -->
+<!-- generated: 7747ca5f · symbols 143 · documented 140 · undocumented 3 -->
 
 ## board
 `board_caption(program, girl_name, dispatch_date) -> str` — Board-card caption `{emoji} {girl} · {дата}` — the free field HTML-escaped · `apps/doctor/features/board/render.py:98`
@@ -17,7 +17,7 @@
 `case_id_from_key(key) -> int` — Inverse of the `case:{id}` topic key — used by the sweep writeback. · `apps/doctor/services/topic_sweep_source.py:29`
 
 ## compose
-`compose_batch(topic, entries, first_turn, rebuild, thread_id) -> str` — The batched prompt (ф5а §4.5): every buffered line as a `#id`-tagged, · `apps/doctor/services/dialog_service.py:128`
+`compose_batch(topic, entries, first_turn, rebuild, thread_id) -> str` — The batched prompt (ф5а §4.5): every buffered line as a `#id`-tagged, · `apps/doctor/services/dialog_service.py:130`
 `compose_delivery(cs, supplement, round_kind) -> tuple[DeliveryMessage, ...]` — Compose the ordered doctor delivery. Order: 1 main УЗИ pack → 2 finding · `apps/doctor/services/delivery.py:176`
 
 ## config
@@ -88,13 +88,14 @@
 `post_to_topic(cfg, case_id, thread_id, items, caption) -> list[PostedFile]` — THE post choke point (parent design §5.5: every delivery message goes · `apps/doctor/services/board_service.py:690`
 
 ## register
-`register() -> None` — Register `record_response` on import (idempotent — the registry is global). · `apps/doctor/mcp_tools.py:432`
+`register() -> None` — Register `record_response` on import (idempotent — the registry is global). · `apps/doctor/mcp_tools.py:431`
 `register() -> None` — Register `record_donor_answer` on import (idempotent — registry global). · `apps/doctor/mcp_tools_donor.py:170`
 
 ## resolve
+`resolve_decision_actor(registry, repo, kind, duty, tg_group_id, group_db_id, telegram_id) -> VerdictActor | None` — The actor behind a decision of `kind` in THIS group, or None (no right). · `apps/doctor/services/decision_rights.py:39`
 `resolve_speaker(registry, repo, checker, tg_group_id, group_db_id, telegram_id) -> Speaker | None` — Registry first (duty rows), then the nurses table, then an active manager · `apps/doctor/services/speakers.py:36`
-`resolve_speaker_for(topic, telegram_id) -> Speaker | None` — The line's author as the brain reads it (name + role from the · `apps/doctor/services/dialog_service.py:114`
-`resolve_verdict_actor(registry, repo, tg_group_id, group_db_id, telegram_id, repeat_flag) -> VerdictActor | None` — The actor behind a verdict in THIS group, or None when he has no right. · `apps/doctor/services/verdict_rights.py:56`
+`resolve_speaker_for(topic, telegram_id) -> Speaker | None` — The line's author as the brain reads it (name + role from the · `apps/doctor/services/dialog_service.py:116`
+`resolve_verdict_actor(registry, repo, duty, tg_group_id, group_db_id, telegram_id) -> VerdictActor | None` — The actor behind a VERDICT in THIS group, or None when he has no right — · `apps/doctor/services/verdict_rights.py:58`
 
 ## tail
 `tail_cure() -> str` — Caption tail of a `cure_first` verdict. · `apps/doctor/features/board/templates.py:137`
@@ -107,7 +108,7 @@
 `topic_title(passport_name, girl_name, manager, glyphs) -> str` — Personal-topic title `{glyphs} Фамилия И.О. (Manager)`, clamped to 128 · `apps/doctor/features/board/render.py:79`
 
 ## touch
-`touch(case_id) -> None` — Keep the 12h idle sweep off a live interrogation. · `apps/doctor/services/dialog_service.py:222`
+`touch(case_id) -> None` — Keep the 12h idle sweep off a live interrogation. · `apps/doctor/services/dialog_service.py:224`
 `touch_activity(case_id) -> None` — Bump last_activity_at (defers the idle sweep). · `apps/doctor/repositories/case_repo.py:187`
 
 ## verdict
@@ -126,7 +127,7 @@
 `deliver(cfg, case_id, thread_id, messages) -> list[PostedFile]` — Post every message in order; return every PostedFile (record_round input). · `apps/doctor/services/delivery.py:234`
 `dispatch_case(contact_id, program, send_id, girl_name, manager, duty, supplement, round_kind) -> DispatchResult` — Route + deliver one girl to her doctor. Raises DoctorNotConfiguredError · `apps/doctor/adapters/doctor_link.py:71`
 `doctor_ids(tg_group_id) -> frozenset[int]` — DB doctor ids serving this group — the case-lookup scope (ф5): a · `apps/doctor/config.py:76`
-`expected_line_for(topic) -> str` — ф6 T14: the ОЖИДАЕТСЯ line for the capture context — same snapshot + · `apps/doctor/services/dialog_service.py:212`
+`expected_line_for(topic) -> str` — ф6 T14: the ОЖИДАЕТСЯ line for the capture context — same snapshot + · `apps/doctor/services/dialog_service.py:214`
 `force_ru() -> None` — The doctor group surface renders in Russian for everyone (D4). · `apps/doctor/features/board/render.py:52`
 `group_ids() -> frozenset[int]` — Every configured doctor Telegram group id. · `apps/doctor/config.py:57`
 `has_verdict_committed(case_id, round_no) -> bool` — True once a VERDICT_COMMITTED event exists for this round (ф5 G6) — · `apps/doctor/repositories/case_repo.py:216`
@@ -156,12 +157,13 @@
 `CaseHeader` — The case-surface constants a topic rebuild needs (photo, title, icon). · `apps/doctor/models/snapshot.py:48`
 `CaseRound` — One delivery round posted for a `send_id` — its cards + file ordinals. · `apps/doctor/models/snapshot.py:33`
 `CaseSurface` — The three ids `open_case_surface` opened. A frozen dataclass, NOT a · `apps/doctor/services/board_service.py:125`
-`ChiefDoctorActor` — The главврач (`verdict_override` duty) — `clinician_id` is a · `apps/doctor/services/verdict_rights.py:36`
+`ChiefDoctorActor` — The главврач (`verdict_override` duty) — `clinician_id` is a · `apps/doctor/services/verdict_rights.py:38`
 `ChosenKind` — The 4 topic-card buttons; the event merges the first two into approved. · `apps/doctor/models/enums.py:54`
 `CommittedVerdict` — The doctor-side mirror of a recorded verdict (ф5) — what a rebuilt topic · `apps/doctor/repositories/case_repo.py:33`
+`DecisionKind` — The three decision kinds the matrix gates (f7 §4.5). · `apps/doctor/services/decision_rights.py:31`
 `DeliveryItem` — One file to deliver into the doctor topic, resolved to kind + storage. · `apps/doctor/services/delivery.py:38`
 `DeliveryMessage` — One outbound message: its files, its HTML caption, video-carry flag. · `apps/doctor/services/delivery.py:53`
-`DoctorActor` — The group's duty doctor — `clinician_id` is a `doctor_partners.id` row. · `apps/doctor/services/verdict_rights.py:28`
+`DoctorActor` — The group's duty doctor — `clinician_id` is a `doctor_partners.id` row. · `apps/doctor/services/verdict_rights.py:30`
 `DoctorBoardTemplates` — Bilingual strings for the doctor board card + delivery captions. · `apps/doctor/features/board/templates.py:13`
 `DoctorCardAction` — Doctor board-card button actions. · `apps/doctor/features/board/callbacks.py:11`
 `DoctorCase` — A `doctor_cases` row: one girl's case with one doctor. · `apps/doctor/models/case.py:9`
@@ -176,7 +178,7 @@
 `DoctorVerdictAction` — The topic card's verdict-kind machine (ф5 §4.7). · `apps/doctor/features/board/callbacks.py:26`
 `DutyRow` — A doctor's verdict duty plus the group it is served in. · `apps/doctor/config.py:29`
 `FileRefEntry` — One posted file with its frozen append-only ordinal, for topic rebuild. · `apps/doctor/models/snapshot.py:22`
-`NurseActor` — A nurse (repeat-girl right only) — `clinician_id` is a `nurses.id` row. · `apps/doctor/services/verdict_rights.py:45`
+`NurseActor` — A nurse (repeat-girl right only) — `clinician_id` is a `nurses.id` row. · `apps/doctor/services/verdict_rights.py:47`
 `PostedFile` — One file actually posted into the topic — the record_round input. · `apps/doctor/services/board_service.py:115`
 `RecordedVerdict` — What `record_response` just committed — the surface paints from THIS, never · `apps/doctor/services/board_service.py:103`
 `RoundKind` — A delivery round is the first (primary) or a later (secondary) pass. · `apps/doctor/models/enums.py:36`

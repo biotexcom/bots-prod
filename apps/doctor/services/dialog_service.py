@@ -100,15 +100,17 @@ class DoctorDialogService:
         self, topic: TopicCase, *, telegram_id: int
     ) -> VerdictActor | None:
         """The verdict right of `telegram_id` in the topic's group (D5 press gate,
-        ф5а): only a rights holder's ✅ reaches the model turn. `repeat_flag=False`
-        as everywhere in ф5 (the nurse's right never activates yet)."""
+        ф5а): only a rights holder's ✅ reaches the model turn. f7: routed
+        through the decision matrix's verdict slice — the case's own duty names
+        the group (the `_first_turn_prompt` fallback precedent)."""
+        duty = self._routing_duty(topic.case)
         return await resolve_verdict_actor(
             self._registry,
             self._registry_repo,
+            duty=duty.value if duty is not None else "surrogate_verdict",  # type: ignore[arg-type]
             tg_group_id=topic.cfg.tg_group_id,
             group_db_id=topic.cfg.group_db_id,
             telegram_id=telegram_id,
-            repeat_flag=False,
         )
 
     async def resolve_speaker_for(

@@ -43,9 +43,6 @@ from libs.models.enums import Surface
 
 logger = structlog.get_logger(__name__)
 
-# ф9 wires the repeat-entry machinery; until then the nurse is always refused.
-_REPEAT_FLAG = False
-
 _KINDS = tuple(k.value for k in DoctorVerdictKind)
 _STEPS = ("treatment", "analyses")
 
@@ -224,10 +221,12 @@ async def _rights(
     return await resolve_verdict_actor(
         registry,
         repo,
+        # The case doctor's row IS the routed duty (never verdict_override —
+        # chiefs are not case doctors), so it names the group for the matrix.
+        duty=row.duty.value,  # type: ignore[arg-type]
         tg_group_id=row.tg_group_id,
         group_db_id=row.group_db_id,
         telegram_id=telegram_id,
-        repeat_flag=_REPEAT_FLAG,
     )
 
 

@@ -273,10 +273,10 @@ async def _verdict_ctx(
     actor = await resolve_verdict_actor(
         registry,
         registry_repo,
+        duty=row.duty.value,  # type: ignore[arg-type]  # the case doctor's routed duty
         tg_group_id=row.tg_group_id,
         group_db_id=row.group_db_id,
         telegram_id=callback.from_user.id,
-        repeat_flag=False,  # ф9 wires the repeat-entry machinery
     )
     if actor is None:
         logger.info(
