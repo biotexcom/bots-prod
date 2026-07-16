@@ -87,6 +87,9 @@ from apps.potential.features.potential_pipeline.handlers.track_b.donor_verdict_r
     DonorVerdictRejectedSG,
     create_donor_verdict_rejected_flow_router,
 )
+from apps.potential.features.potential_pipeline.handlers.track_b.inbox import (
+    create_inbox_router,
+)
 from apps.potential.features.potential_pipeline.handlers.track_b.producer_dialog import (  # noqa: E501
     create_producer_dialog_router,
 )
@@ -314,6 +317,7 @@ def register_all(  # noqa: PLR0915
     parent.include_router(create_transfer_router())
     parent.include_router(create_card_router())
     parent.include_router(create_filter_menu_router())
+    parent.include_router(create_inbox_router())  # f7 §4.9 inbox items
     parent.include_router(create_search_router())
 
     # Track A

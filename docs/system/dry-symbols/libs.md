@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 07c358cd · symbols 532 · documented 277 · undocumented 255 -->
+<!-- generated: 321539dd · symbols 532 · documented 277 · undocumented 255 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -165,8 +165,8 @@
 `get_settings() -> Settings` — Cached settings singleton. Call get_settings.cache_clear() in tests. · `libs/core/config.py:154`
 
 ## girls
-`girls_with_unseen(manager_id) -> int` · `libs/repositories/unseen_lab_messages.py:54`
-`girls_with_unseen(manager_id) -> int` · `libs/repositories/unseen_lab_messages.py:45`
+`girls_with_unseen(manager_id) -> int` · `libs/repositories/unseen_lab_messages.py:79`
+`girls_with_unseen(manager_id) -> int` · `libs/repositories/unseen_lab_messages.py:70`
 
 ## has
 `has_newer_than(key, batch_size) -> bool` — The rebuild-before-send probe (shared by every batch runner): lines · `libs/flows/topic_turns.py:177`
@@ -547,7 +547,7 @@
 `TurnKind` — What one recorded turn is (§4.20 v1 kinds; reserved kinds arrive later). · `libs/llm/capture/model.py:28`
 `TurnOutcome` — What one batch turn did — the runner's verdict to the conductor. · `libs/flows/topic_turns.py:54`
 `TurnRow` — One turn's insertable columns — the repo arg-bundle for insert_turn. · `libs/llm/capture/model.py:17`
-`UnseenLabCounts` · `libs/repositories/unseen_lab_messages.py:43`
+`UnseenLabCounts` · `libs/repositories/unseen_lab_messages.py:68`
 `VisionErrorSource` — WHICH eye/stage failed — the throttle-key namespace (`vision:err:{source}:…`). · `libs/vision/errors.py:13`
 `VisionReader` — Reads one file into `DocumentFacts`. Adapters: Gemini (primary) / Claude · `libs/vision/reader.py:41`
 `VisionRoute` · `libs/vision/route.py:66`
@@ -589,7 +589,7 @@
 `ManagerAccessMiddleware` — Private chat access guard with one-time denial reply. · `libs/middleware/feature/manager_access.py:34`
 `NotManagerFilter` — Pass ONLY for users who are NOT registered managers (public surface). · `libs/telegram/filters.py:35`
 `ObserverProposalsRepo` — asyncpg persistence for proposal fates; raises — callers own degrade. · `libs/flows/observer_proposals.py:142`
-`PgUnseenLabCounts` · `libs/repositories/unseen_lab_messages.py:48`
+`PgUnseenLabCounts` · `libs/repositories/unseen_lab_messages.py:73`
 `PrivateChatFilter` — Pass events only when they originate from a 1-on-1 private chat. · `libs/telegram/filters.py:15`
 `RedisSessionStore` · `libs/llm/engine/redis_session_store.py:35`
 `ReportWorkbook` · `libs/reporting/workbook.py:107`

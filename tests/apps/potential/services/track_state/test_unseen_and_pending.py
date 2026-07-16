@@ -12,6 +12,7 @@ from apps.potential.models.pending_identity import PendingIdentity
 from apps.potential.services.track_state.fold import (
     build_candidate_row,
     compute_pending_identity,
+    compute_unseen_doctor_msgs,
     compute_unseen_lab_msgs,
 )
 
@@ -145,3 +146,75 @@ def test_candidate_row_carries_unseen() -> None:
     )
     row = build_candidate_row(contact, [_lab_msg(1)], now=_NOW)
     assert row.unseen_lab_msgs == 1
+
+
+# -- f7: the doctor section + per-item seen (Clarify 1) ----------------------
+
+
+def _doctor_msg(ev_id: int, group_key: int | None = None) -> CandidateEvent:
+    return _ev(
+        EventType.DOCTOR_MESSAGE,
+        {
+            "direction": "doctor",
+            "section": "doctor",
+            "text_ru": "x",
+            "group_key": group_key if group_key is not None else ev_id,
+        },
+        ev_id=ev_id,
+    )
+
+
+def test_unseen_subtracts_per_item_seen_ids() -> None:
+    events = [
+        _doctor_msg(10),
+        _doctor_msg(11),
+        _ev(
+            EventType.PARTNER_MESSAGES_SEEN,
+            {"section": "doctor", "seen_event_ids": [11]},
+            ev_id=12,
+        ),
+    ]
+    assert compute_unseen_doctor_msgs(events) == 1  # 10 unread, 11 item-seen
+
+
+def test_watermark_still_honored_with_items() -> None:
+    events = [
+        _doctor_msg(10),
+        _doctor_msg(11),
+        _doctor_msg(13),
+        _ev(
+            EventType.PARTNER_MESSAGES_SEEN,
+            {"section": "doctor", "up_to_event_id": 10},
+            ev_id=12,
+        ),
+        _ev(
+            EventType.PARTNER_MESSAGES_SEEN,
+            {"section": "doctor", "seen_event_ids": [13]},
+            ev_id=14,
+        ),
+    ]
+    assert compute_unseen_doctor_msgs(events) == 1  # only 11 remains unread
+
+
+def test_lab_section_gains_item_seen() -> None:
+    events = [
+        _lab_msg(20),
+        _lab_msg(21),
+        _ev(
+            EventType.PARTNER_MESSAGES_SEEN,
+            {"section": "analyses", "seen_event_ids": [20]},
+            ev_id=22,
+        ),
+    ]
+    assert compute_unseen_lab_msgs(events) == 1
+
+
+def test_candidate_row_carries_unseen_doctor() -> None:
+    contact = ContactRow(
+        id=100,
+        name="Girl",
+        pipeline_added_at=datetime(2026, 7, 5, tzinfo=UTC),
+        program_type=None,
+    )
+    row = build_candidate_row(contact, [_doctor_msg(10)], now=_NOW)
+    assert row.unseen_doctor_msgs == 1

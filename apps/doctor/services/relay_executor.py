@@ -102,6 +102,7 @@ class RelayExecutor:
             doctor_id=topic.case.doctor_id,
             text_ru=str(payload.get("text_ru", "")),
             text_uz=str(payload.get("text", "")) if recipient == "lab" else "",
+            sender_name=doctor_name,
             file_ids=[str(f) for f in payload.get("file_ids", [])],
             topic_message_id=row.proposal_msg_id or 0,
             group_key=row.id,

@@ -98,6 +98,7 @@ class TraineeCardService:
             mode=f.mode,
             finale_preconditions=finale_preconditions,
             unseen_lab_msgs=f.unseen_lab_msgs,
+            unseen_doctor_msgs=f.unseen_doctor_msgs,
             pending_identity=f.pending_identity,
             age_block=block,
             verdict_plan=f.verdict_plan,

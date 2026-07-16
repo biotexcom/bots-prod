@@ -118,7 +118,8 @@ def build_list_text(data: ListPageData, *, today: date | None = None) -> str:  #
     offset = (data.page - 1) * PAGE_SIZE
     for i, row in enumerate(data.rows, start=offset + 1):
         display_name = _with_unseen_badge(
-            format_list_name(row.name), row.unseen_lab_msgs
+            format_list_name(row.name),
+            row.unseen_lab_msgs + row.unseen_doctor_msgs,
         )
         group = row.priority_group
         icon = _PROGRAM_ICONS.get(row.effective_program or "", "")

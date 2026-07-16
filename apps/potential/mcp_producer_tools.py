@@ -990,6 +990,56 @@ async def _run_close_send(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     return _text(ProducerMsg.CLOSED_NO_SHOW)
 
 
+async def _close_answered_inbox_item(
+    req: Any,
+    ctx: ToolContext,
+    *,
+    contact_id: int,
+    anchor: int,
+    answer_msg_id: int,
+) -> None:
+    """The inbox reply's bookkeeping: per-item seen for the answered cluster +
+    `record_relay_answered` on its proposal row (doctor-born items carry the
+    proposal row id as their group_key). Failures log — the delivery already
+    happened; the badge simply stays lit for a manual mark-read."""
+    from libs.flows.observer_proposals import ObserverProposalsRepo
+
+    try:
+        fetcher = await req.get(CardFetcher)
+        card = await fetcher.fetch_card(
+            contact_id=contact_id, telegram_id=ctx.telegram_id
+        )
+        answered = [
+            ev
+            for ev in card.events
+            if ev.event_type == EventType.DOCTOR_MESSAGE
+            and ev.payload.get("direction") == "doctor"
+            and ev.payload.get("topic_message_id") == anchor
+        ]
+        if not answered:
+            return
+        group_key = answered[0].payload.get("group_key")
+        events = await req.get(EventWriter)
+        await events.append(
+            contact_id=contact_id,
+            event_type=EventType.PARTNER_MESSAGES_SEEN,
+            payload={
+                "section": "doctor",
+                "seen_event_ids": [ev.id for ev in answered],
+            },
+            created_by=ctx.telegram_id,
+        )
+        if group_key is not None:
+            proposals = await ctx.container.get(ObserverProposalsRepo)
+            await proposals.record_relay_answered(int(group_key), answer_msg_id)
+    except Exception:
+        logger.exception(
+            "inbox_answered_bookkeeping_failed",
+            contact_id=contact_id,
+            anchor=anchor,
+        )
+
+
 async def _run_deliver_to_doctor(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     """f7 §4.11: post the manager's message into the girl's DOCTOR topic —
     confirm-gated like deliver_to_topic; the girl + the captured file + the
@@ -1039,6 +1089,7 @@ async def _run_deliver_to_doctor(args: dict[str, Any], ctx: ToolContext) -> Tool
             )
         # fix-4 §4.1: committed the moment the Telegram call returns.
         ctx.signals.deliver_committed = True
+        ctx.signals.delivered_message_id = posted
         events = await req.get(EventWriter)
         await events.append(
             contact_id=contact_id,
@@ -1047,6 +1098,7 @@ async def _run_deliver_to_doctor(args: dict[str, Any], ctx: ToolContext) -> Tool
                 "direction": "manager",
                 "section": "doctor",
                 "text_ru": text_ru,
+                "sender_name": name,
                 "file_ids": [ctx.file_id] if ctx.file_id else [],
                 "topic_message_id": posted,
                 "group_key": posted,
@@ -1055,6 +1107,17 @@ async def _run_deliver_to_doctor(args: dict[str, Any], ctx: ToolContext) -> Tool
             },
             created_by=ctx.telegram_id,
         )
+        if ctx.reply_to_message_id is not None:
+            # f7 §4.9-4: answered counts as seen — close the inbox item this
+            # reply answers, and stamp the relay row when the item was born of
+            # a doctor relay (its group_key IS the proposal row id).
+            await _close_answered_inbox_item(
+                req,
+                ctx,
+                contact_id=contact_id,
+                anchor=ctx.reply_to_message_id,
+                answer_msg_id=posted,
+            )
     logger.info(
         "producer_tool_deliver_doctor_completed",
         manager_id=ctx.telegram_id,

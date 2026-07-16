@@ -91,3 +91,51 @@ async def test_other_managers_girls_not_counted(
 
     reader = PgUnseenLabCounts(test_pool)
     assert await reader.girls_with_unseen(_MANAGER) == 0
+
+
+async def _doctor_msg(pool: asyncpg.Pool, contact_id: int) -> int:
+    return await pool.fetchval(
+        """
+        INSERT INTO call_bot.candidate_events
+            (contact_id, event_type, payload, created_by)
+        VALUES ($1, 'doctor_message', $2, 0)
+        RETURNING id
+        """,
+        contact_id,
+        {"direction": "doctor", "section": "doctor", "text_ru": "x"},
+    )
+
+
+async def test_doctor_section_counts_and_item_seen_subtracts(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    """f7: a doctor-section message lights the badge; a per-item seen row
+    (Clarify 1) clears exactly its item while the watermark stays legacy."""
+    await run_migrations(test_pool)
+    girl = await _girl(test_pool, "D")
+    m1 = await _doctor_msg(test_pool, girl)
+    m2 = await _doctor_msg(test_pool, girl)
+    reader = PgUnseenLabCounts(test_pool)
+    assert await reader.girls_with_unseen(_MANAGER) == 1
+    # item-seen one of the two → still unread (the other item remains)
+    await test_pool.execute(
+        """
+        INSERT INTO call_bot.candidate_events
+            (contact_id, event_type, payload, created_by)
+        VALUES ($1, 'partner_messages_seen', $2, 77)
+        """,
+        girl,
+        {"section": "doctor", "seen_event_ids": [m2]},
+    )
+    assert await reader.girls_with_unseen(_MANAGER) == 1
+    # item-seen the remaining one → the girl clears
+    await test_pool.execute(
+        """
+        INSERT INTO call_bot.candidate_events
+            (contact_id, event_type, payload, created_by)
+        VALUES ($1, 'partner_messages_seen', $2, 77)
+        """,
+        girl,
+        {"section": "doctor", "seen_event_ids": [m1]},
+    )
+    assert await reader.girls_with_unseen(_MANAGER) == 0

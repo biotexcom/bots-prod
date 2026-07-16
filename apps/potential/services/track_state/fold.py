@@ -14,6 +14,7 @@ function.
 
 from __future__ import annotations
 
+import contextlib
 import copy
 from dataclasses import dataclass
 from datetime import date
@@ -84,35 +85,75 @@ class FoldedStates:
     # 1d read-models (§D-4.8/§D-4.3) — pure folds, restart-proof: the 💬
     # unread-from-lab count and the ⚠️ same-girl-question-pending flag.
     unseen_lab_msgs: int = 0
+    # f7 §4.10: the doctor-section sibling (DOCTOR_MESSAGE direction='doctor').
+    unseen_doctor_msgs: int = 0
     pending_identity: PendingIdentity | None = None
     # ф6 §4.1: the live doctor-plan picture — the ONE source for every plan hint
     # (card + list + advisor STATE), started/done-aware, both doctors attributed.
     verdict_plan: VerdictPlanState = VerdictPlanState()
 
 
-def compute_unseen_lab_msgs(
-    events: list[CandidateEvent], *, section: str = "analyses"
-) -> int:
-    """Count LAB_MESSAGE(direction="lab") rows newer than the latest
-    PARTNER_MESSAGES_SEEN marker (§D-4.8). `section` keys both sides so
-    Conveyor-2 (doctor) reuses the model with its own slice."""
+def unread_partner_message_events(
+    events: list[CandidateEvent],
+    *,
+    event_type: EventType,
+    direction: str,
+    section: str,
+) -> list[CandidateEvent]:
+    """The generalized unseen fold (§D-4.8 + f7 Clarify 1): one pass collects
+    the watermark AND the union of per-item `seen_event_ids`; unseen = rows
+    with `id > watermark` and `id NOT IN` that union. Legacy watermark-only
+    rows keep their exact old semantics."""
     seen_up_to = 0
+    item_seen: set[int] = set()
     for ev in events:
         if (
             ev.event_type == EventType.PARTNER_MESSAGES_SEEN
             and ev.payload.get("section") == section
         ):
-            try:
-                seen_up_to = max(seen_up_to, int(ev.payload["up_to_event_id"]))
-            except (KeyError, TypeError, ValueError):
-                continue
-    return sum(
-        1
+            raw_up_to = ev.payload.get("up_to_event_id")
+            if raw_up_to is not None:
+                with contextlib.suppress(TypeError, ValueError):
+                    seen_up_to = max(seen_up_to, int(raw_up_to))
+            for raw_id in ev.payload.get("seen_event_ids") or []:
+                try:
+                    item_seen.add(int(raw_id))
+                except (TypeError, ValueError):
+                    continue
+    return [
+        ev
         for ev in events
-        if ev.event_type == EventType.LAB_MESSAGE
-        and ev.payload.get("direction") == "lab"
+        if ev.event_type == event_type
+        and ev.payload.get("direction") == direction
         and ev.payload.get("section") == section
         and ev.id > seen_up_to
+        and ev.id not in item_seen
+    ]
+
+
+def compute_unseen_lab_msgs(
+    events: list[CandidateEvent], *, section: str = "analyses"
+) -> int:
+    """Count LAB_MESSAGE(direction="lab") rows the manager has not seen."""
+    return len(
+        unread_partner_message_events(
+            events,
+            event_type=EventType.LAB_MESSAGE,
+            direction="lab",
+            section=section,
+        )
+    )
+
+
+def compute_unseen_doctor_msgs(events: list[CandidateEvent]) -> int:
+    """f7 §4.10: the doctor-section unseen count (relays + answers)."""
+    return len(
+        unread_partner_message_events(
+            events,
+            event_type=EventType.DOCTOR_MESSAGE,
+            direction="doctor",
+            section="doctor",
+        )
     )
 
 
@@ -183,6 +224,7 @@ def fold_card_states(
         doctor_2nd=doctor_2nd,
         treatment=treatment,
         unseen_lab_msgs=compute_unseen_lab_msgs(events),
+        unseen_doctor_msgs=compute_unseen_doctor_msgs(events),
         pending_identity=compute_pending_identity(events),
         verdict_plan=compute_verdict_plan(events),
     )
@@ -218,6 +260,7 @@ def build_candidate_row(
         treatment=f.treatment,
         effective_program=compute_effective_program(contact.program_type, events),
         unseen_lab_msgs=f.unseen_lab_msgs,
+        unseen_doctor_msgs=f.unseen_doctor_msgs,
         verdict_plan=f.verdict_plan,
     )
     group = compute_priority_group(base)

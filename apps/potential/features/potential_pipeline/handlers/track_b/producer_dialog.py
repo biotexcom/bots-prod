@@ -161,7 +161,7 @@ def _brain_deps(
     )
 
 
-async def enter_producer_dialog(
+async def enter_producer_dialog(  # noqa: PLR0913 — f7: +the inbox reply seed
     cb: CallbackQuery,
     state: FSMContext,
     contact_id: int,
@@ -169,6 +169,9 @@ async def enter_producer_dialog(
     card: PotentialCardData,
     bot: Bot,
     manager: NormalizerProcessManager,
+    reply_to_message_id: int | None = None,
+    answering_group_key: int | None = None,
+    seed_question: str | None = None,
 ) -> None:
     """Entry (design §4.1): catch-all cleanup → FSM scratch → edit the card
     message into header + the bold invitation + single [◀ Назад]."""
@@ -193,10 +196,17 @@ async def enter_producer_dialog(
             "last_file_id": None,
             "first_turn_done": False,
             "flow_run_id": flow_run_id,
+            # f7 Clarify 4: the inbox reply seed — copied into the ToolContext
+            # at both turn sites (code-supplied, never a model arg).
+            "reply_to_message_id": reply_to_message_id,
+            "answering_group_key": answering_group_key,
         }
     )
     header = build_subcard_header(card, program_type=card.contact.program_type)
     body = FlowPrompts.brain_entry_prompt()
+    if seed_question:
+        # f7 section 4.9-4: the answered question rides the invitation.
+        body = seed_question + "\n\n" + body
     if card.unseen_lab_msgs > 0:
         # 1d §D-4.8: the unread hint above the invitation — the reading itself
         # goes THROUGH the brain (mark_messages_seen clears the badge).
@@ -352,6 +362,11 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
             container=app_container,
             surface=Surface.MANAGER_ANALYSES,
             file_id=str(last_file_id) if last_file_id else None,
+            reply_to_message_id=(
+                int(data["reply_to_message_id"])
+                if data.get("reply_to_message_id")
+                else None
+            ),
             # CODE-supplied girl id (finding #1): tools key on it, the brain
             # never passes it. 0 = the FSM scratch is gone — pass None so the
             # tool refuses loudly instead of FK-crashing on 0.
@@ -491,6 +506,11 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
             container=app_container,
             surface=Surface.MANAGER_ANALYSES,
             file_id=(str(data["last_file_id"]) if data.get("last_file_id") else None),
+            reply_to_message_id=(
+                int(data["reply_to_message_id"])
+                if data.get("reply_to_message_id")
+                else None
+            ),
             # №16a: ONLY the ✅ turn unlocks the write tools.
             confirmed=True,
             # CODE-supplied girl id (finding #1): tools key on it, the brain

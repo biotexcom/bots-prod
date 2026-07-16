@@ -106,8 +106,12 @@ def build_sub_track_b_menu_keyboard(
         AnalysesMenuSub(action=AnalysesMenuAction.ANALYSES).pack(),
         style=_stage_btn_style(card.analyses.kind),
     )
+    doctor_1st_label = TrackBMenuTemplates.btn_doctor_1st()
+    if card.unseen_doctor_msgs > 0:
+        # f7 §4.9-1: unread doctor messages ride the doctor stage button.
+        doctor_1st_label = f"{doctor_1st_label} 💬{card.unseen_doctor_msgs}"
     doctor_1st_btn = styled_button(
-        TrackBMenuTemplates.btn_doctor_1st(),
+        doctor_1st_label,
         AnalysesMenuSub(action=AnalysesMenuAction.DOCTOR_1ST).pack(),
         style=_stage_btn_style(card.doctor_1st.kind),
     )

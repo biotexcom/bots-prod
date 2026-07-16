@@ -201,6 +201,7 @@ class CandidateDoctorSink(Protocol):
         doctor_id: int,
         text_ru: str,
         text_uz: str,
+        sender_name: str,
         file_ids: list[str],
         topic_message_id: int,
         group_key: int,

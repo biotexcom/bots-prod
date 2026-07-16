@@ -70,6 +70,7 @@ class CandidateRow:
     treatment: TreatmentState = field(default_factory=TreatmentState)
     # 1d §D-4.8: unread lab messages (💬 suffix on the list row) — fold-derived.
     unseen_lab_msgs: int = 0
+    unseen_doctor_msgs: int = 0  # f7 §4.10 — the doctor-section sibling
     # ф6 §4.1: the live doctor-plan hint under the main line — fold-derived.
     verdict_plan: VerdictPlanState = field(default_factory=VerdictPlanState)
 
