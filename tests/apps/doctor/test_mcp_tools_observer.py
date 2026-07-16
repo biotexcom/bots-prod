@@ -32,6 +32,7 @@ from libs.llm.engine.document_reader import DocumentReaderService
 from libs.llm.mcp.registry import (
     AssistantTool,
     ToolContext,
+    ToolResult,
     all_tools,
     clear_registry,
 )
@@ -176,7 +177,7 @@ def _relay_args(**over: Any) -> dict[str, Any]:
     return args
 
 
-def _texts(result: dict[str, Any]) -> str:
+def _texts(result: ToolResult) -> str:
     return str(result["content"][0]["text"])
 
 

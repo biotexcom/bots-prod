@@ -21,7 +21,10 @@ from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
 from libs.doctor_link import CandidateDoctorSink
 from libs.llm.mcp.registry import (
     AssistantTool,
+    MessageId,
+    TelegramUserId,
     ToolContext,
+    ToolResult,
     all_tools,
     clear_registry,
 )
@@ -131,11 +134,14 @@ def _ctx(container: _Container, *, confirmed: bool = True) -> ToolContext:
         contact_id=_CONTACT_ID,
         case_id=_CASE_ID,
         confirmed=confirmed,
-        speakers={_DOCTOR_MID: _DOCTOR_TG, _NURSE_MID: _NURSE_TG},
+        speakers={
+            MessageId(_DOCTOR_MID): TelegramUserId(_DOCTOR_TG),
+            MessageId(_NURSE_MID): TelegramUserId(_NURSE_TG),
+        },
     )
 
 
-def _texts(result: dict[str, Any]) -> str:
+def _texts(result: ToolResult) -> str:
     return str(result["content"][0]["text"])
 
 

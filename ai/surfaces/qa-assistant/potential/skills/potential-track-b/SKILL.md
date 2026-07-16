@@ -1,6 +1,6 @@
 ---
 name: potential-track-b
-description: Use when the manager asks about the medical stages — 🧪 analyses, 🥼 first doctor, 🤒 treatment, and 🥼🥼 second doctor — how each is opened, its sub-card, the verdicts, the treatment course, the donor path, and what blocks each one.
+description: Use when the manager asks about the medical stages — 🧪 analyses, 🥼 first doctor, 🤒 treatment, and 🥼🥼 second doctor — how each is opened, its sub-card, the verdicts, the treatment course, the donor path, what blocks each one, and the 💬 messages from the lab or the doctor — the unread badge, the inbox items under the sub-card, replying to the doctor or asking him a question.
 ---
 
 # Track B — 🧪 Analyses + 🥼 Doctor 1st + 🤒 Treatment + 🥼🥼 Doctor 2nd

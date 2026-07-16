@@ -81,9 +81,11 @@ def test_treatment_stamp_starts_then_chain_close_finishes() -> None:
 
     extended = [*base, _ev(3, "action_extended",
                            {"previous_event_id": 2, "new_end_date": "2026-08-10"})]
-    closed = compute_verdict_plan(
-        [*extended, _ev(4, "action_cancelled",
-                        {"previous_event_id": 3, "reason_code": "treatment_completed"})])
+    closed = compute_verdict_plan([
+        *extended,
+        _ev(4, "action_cancelled",
+            {"previous_event_id": 3, "reason_code": "treatment_completed"}),
+    ])
     assert closed.steps[0].done
     assert closed.remaining() == ()
 
@@ -106,7 +108,8 @@ def test_mark_citing_superseded_verdict_is_ignored() -> None:
 def test_legacy_events_produce_empty_state() -> None:
     events = [
         _ev(1, "analysis_result", {"verdict": "treatment_needed", "full_ru": "..."}),
-        _ev(2, "action_scheduled", {"kind": "analysis", "appointment_date": "2026-07-18"}),
+        _ev(2, "action_scheduled",
+            {"kind": "analysis", "appointment_date": "2026-07-18"}),
     ]
     assert compute_verdict_plan(events).steps == ()
 

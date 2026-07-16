@@ -56,7 +56,10 @@ def test_unattributed_single_doctor() -> None:
 
 
 def test_uz_branch_uses_uz_text_and_labels() -> None:
-    steps = (_s(1, "analyses", "doctor_2nd", "пересдать мазок.", "mazokni qayta topshirish."),)
+    steps = (
+        _s(1, "analyses", "doctor_2nd", "пересдать мазок.",
+           "mazokni qayta topshirish."),
+    )
     _ru, uz = plan_hint_texts(steps, attributed=True)
     assert uz == "🧪 **2-shifokor:** mazokni qayta topshirish."
 

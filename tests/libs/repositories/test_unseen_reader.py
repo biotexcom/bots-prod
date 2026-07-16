@@ -26,7 +26,7 @@ async def _girl(pool: asyncpg.Pool, name: str) -> int:
 
 
 async def _lab_msg(pool: asyncpg.Pool, contact_id: int) -> int:
-    return await pool.fetchval(
+    return int(await pool.fetchval(
         """
         INSERT INTO call_bot.candidate_events
             (contact_id, event_type, payload, created_by)
@@ -35,7 +35,7 @@ async def _lab_msg(pool: asyncpg.Pool, contact_id: int) -> int:
         """,
         contact_id,
         {"direction": "lab", "section": "analyses", "text_uz": "x"},
-    )
+    ))
 
 
 async def _seen(pool: asyncpg.Pool, contact_id: int, up_to: int) -> None:
@@ -94,7 +94,7 @@ async def test_other_managers_girls_not_counted(
 
 
 async def _doctor_msg(pool: asyncpg.Pool, contact_id: int) -> int:
-    return await pool.fetchval(
+    return int(await pool.fetchval(
         """
         INSERT INTO call_bot.candidate_events
             (contact_id, event_type, payload, created_by)
@@ -103,7 +103,7 @@ async def _doctor_msg(pool: asyncpg.Pool, contact_id: int) -> int:
         """,
         contact_id,
         {"direction": "doctor", "section": "doctor", "text_ru": "x"},
-    )
+    ))
 
 
 async def test_doctor_section_counts_and_item_seen_subtracts(

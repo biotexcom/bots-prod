@@ -107,6 +107,17 @@ class TestUpdateBuilderMedia:
         assert update.message.video_note.file_id == "vnote_123"
         assert update.message.video_note.duration == 10
 
+    def test_make_voice_update(self) -> None:
+        """Create voice message update (f7 doctor voice-transcription branch)."""
+        builder = UpdateBuilder(user_id=111, chat_id=111)
+        update = builder.make_voice_update(file_id="voice_123", duration=7)
+
+        assert update.message is not None
+        assert update.message.voice is not None
+        assert update.message.voice.file_id == "voice_123"
+        assert update.message.voice.duration == 7
+        assert update.message.voice.mime_type == "audio/ogg"
+
     def test_make_photo_update(self) -> None:
         """Create photo message update."""
         builder = UpdateBuilder(user_id=111, chat_id=111)

@@ -28,10 +28,6 @@ Every dispatch binds `flow_run_id` + carries `contact_id` + `send_id`
 
 | event | level | where | keys |
 |---|---|---|---|
-| `doctor_verdict_tap` | INFO | `features/board/handlers.py::_verdict_ctx` | `case_id`, `act`, `kind`, `actor`, `manager_id` |
-| `doctor_verdict_tap_refused` | INFO | same (no rights) | `case_id`, `manager_id`, `act` |
-| `doctor_verdict_case_missing` | WARNING | same | `case_id` |
-| `doctor_verdict_registry_mis_seed` | ERROR | same (case doctor holds no duty row) | `case_id` |
 | `doctor_dialog_started` | INFO | `features/dialog/handlers.py::on_doctor_dialog_text` | `case_id`, `contact_id`, `flow_run_id` |
 | `doctor_dialog_turn` | INFO | same (every line, speaker-prefixed) | `input`, `case_id`, `contact_id`, `flow_run_id` |
 | `doctor_dialog_speaker_unknown` | WARNING | same (guard defence in depth) | `case_id`, `manager_id` |

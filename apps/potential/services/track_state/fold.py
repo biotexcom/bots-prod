@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import contextlib
 import copy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import TYPE_CHECKING
 
@@ -90,7 +90,7 @@ class FoldedStates:
     pending_identity: PendingIdentity | None = None
     # ф6 §4.1: the live doctor-plan picture — the ONE source for every plan hint
     # (card + list + advisor STATE), started/done-aware, both doctors attributed.
-    verdict_plan: VerdictPlanState = VerdictPlanState()
+    verdict_plan: VerdictPlanState = field(default_factory=VerdictPlanState)
 
 
 def unread_partner_message_events(

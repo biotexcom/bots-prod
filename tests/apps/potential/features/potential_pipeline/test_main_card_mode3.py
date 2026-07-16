@@ -28,7 +28,7 @@ from apps.potential.models.track_state import (
 from apps.potential.models.treatment_state import TreatmentState
 
 
-def _card(
+def _card(  # noqa: PLR0913 — a stub card carries one optional slot per track state
     mode: CardMode,
     *,
     contact_id: int = 42,

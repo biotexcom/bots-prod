@@ -4,10 +4,13 @@ doctor conduit never imports apps/potential)."""
 
 from __future__ import annotations
 
-from typing import Literal
+from datetime import UTC, datetime
+from typing import Any, Literal
 from unittest.mock import AsyncMock
 
 from apps.potential.adapters.doctor_history import AdvisorCaseHistoryReader
+from apps.potential.models.candidate_event import CandidateEvent
+from apps.potential.models.enums import EventType
 from apps.potential.services.program_age_block import AgeSource, ProgramAgeBlock
 from apps.potential.services.track_state.verdict_plan import (
     PlanStep,
@@ -100,13 +103,12 @@ async def test_missing_age_block_is_a_closed_gate_with_an_honest_line() -> None:
     assert facts.age_line_ru == "донор по возрасту: закрыт (возраст неизвестен)"
 
 
-def _dm_event(ev_id: int, direction: str, payload_extra: dict | None = None):
-    from datetime import UTC, datetime
-
-    from apps.potential.models.candidate_event import CandidateEvent
-    from apps.potential.models.enums import EventType
-
-    payload = {"direction": direction, "section": "doctor", "text_ru": "Вопрос?"}
+def _dm_event(
+    ev_id: int, direction: str, payload_extra: dict[str, Any] | None = None
+) -> CandidateEvent:
+    payload: dict[str, Any] = {
+        "direction": direction, "section": "doctor", "text_ru": "Вопрос?",
+    }
     payload.update(payload_extra or {})
     return CandidateEvent(
         id=ev_id,

@@ -5,6 +5,7 @@ doctor ONLY, for all three kinds."""
 
 from __future__ import annotations
 
+from typing import Literal
 from unittest.mock import AsyncMock
 
 import pytest
@@ -77,7 +78,9 @@ async def _resolve(
     g: int = 1,
     nurse_id: int | None = None,
 ) -> VerdictActor | None:
-    duty = "surrogate_verdict" if g == 1 else "donor_verdict"
+    duty: Literal["surrogate_verdict", "donor_verdict"] = (
+        "surrogate_verdict" if g == 1 else "donor_verdict"
+    )
     return await resolve_decision_actor(
         _registry(),
         _repo(nurse_id=nurse_id),
@@ -98,7 +101,7 @@ async def _resolve(
     ],
 )
 async def test_group1_nurse_matrix(
-    kind: DecisionKind, expected: type | None
+    kind: DecisionKind, expected: type[NurseActor] | None
 ) -> None:
     actor = await _resolve(_NURSE_TG, kind, g=1, nurse_id=42)
     if expected is None:

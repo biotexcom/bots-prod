@@ -32,7 +32,9 @@ def _contact(program_type: str) -> Contact:
     )
 
 
-def _step(order: int, step: str, text_ru: str, *, started: bool = False, done: bool = False) -> PlanStep:
+def _step(
+    order: int, step: str, text_ru: str, *, started: bool = False, done: bool = False
+) -> PlanStep:
     return PlanStep(
         order=order, step=step, text_ru=text_ru, text_uz="", closing=False,  # type: ignore[arg-type]
         doctor="doctor_1st", verdict_event_id=3, started=started, done=done,
@@ -43,7 +45,7 @@ def _card(
     *,
     program_type: str = "surrogate",
     doctor_1st: Doctor1stState | None = None,
-    verdict_plan: VerdictPlanState = VerdictPlanState(),
+    verdict_plan: VerdictPlanState | None = None,
 ) -> PotentialCardData:
     block = compute_program_age_block(
         dob=None, anketa_age=30, effective_program=program_type,
@@ -57,7 +59,7 @@ def _card(
         coke=CokeState(),
         track_c=OtherTrackState(),
         doctor_1st=doctor_1st or Doctor1stState(),
-        verdict_plan=verdict_plan,
+        verdict_plan=verdict_plan or VerdictPlanState(),
         age_block=block,
     )
 
@@ -65,7 +67,9 @@ def _card(
 def test_cure_first_state_has_gates_and_plan() -> None:
     plan = VerdictPlanState(steps=(_step(1, "treatment", "антибиотик"),))
     card = _card(
-        doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_SUCCESS, verdict="cure_first"),
+        doctor_1st=Doctor1stState(
+            kind=TrackBStageKind.CLOSED_SUCCESS, verdict="cure_first"
+        ),
         verdict_plan=plan,
     )
     state = _render_current_state(card, None)
@@ -81,7 +85,9 @@ def test_started_step_marked_done_omitted() -> None:
         )
     )
     card = _card(
-        doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_SUCCESS, verdict="cure_first"),
+        doctor_1st=Doctor1stState(
+            kind=TrackBStageKind.CLOSED_SUCCESS, verdict="cure_first"
+        ),
         verdict_plan=plan,
     )
     state = _render_current_state(card, None)
@@ -98,7 +104,8 @@ def test_no_history_state_has_no_gates_or_plan() -> None:
 def test_history_renders_program_switch_decided_by_doctor() -> None:
     ev = CandidateEvent(
         id=1, contact_id=1, event_type=EventType.PROGRAM_SWITCHED,
-        payload={"prev_program": "surrogate", "program": "donor", "decided_by": "doctor"},
+        payload={"prev_program": "surrogate", "program": "donor",
+                 "decided_by": "doctor"},
         created_at=_NOW, created_by=None,
     )
     assert "(decided by doctor)" in _render_event(ev)

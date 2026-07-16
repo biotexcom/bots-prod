@@ -18,6 +18,7 @@ from aiogram.types import (
     User,
     Video,
     VideoNote,
+    Voice,
 )
 
 
@@ -246,6 +247,34 @@ class UpdateBuilder:
             chat=self._make_chat(),
             from_user=self._make_user(),
             video_note=video_note,
+            message_thread_id=self.message_thread_id,
+        )
+
+        return Update(
+            update_id=self._get_next_update_id(),
+            message=message,
+        )
+
+    def make_voice_update(
+        self,
+        file_id: str = "test_voice_id",
+        duration: int = 12,
+        mime_type: str = "audio/ogg",
+    ) -> Update:
+        """Create Update with a voice message (f7 doctor voice branch)."""
+        voice = Voice(
+            file_id=file_id,
+            file_unique_id=f"unique_{file_id}",
+            duration=duration,
+            mime_type=mime_type,
+        )
+
+        message = Message(
+            message_id=self._get_next_message_id(),
+            date=datetime.now(),
+            chat=self._make_chat(),
+            from_user=self._make_user(),
+            voice=voice,
             message_thread_id=self.message_thread_id,
         )
 

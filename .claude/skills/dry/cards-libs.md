@@ -16,7 +16,7 @@
 
 ### libs.core.uzbek_latin
 `libs/core/uzbek_latin.py`
-**Card scope:** paths `libs/core/uzbek_latin.py` · verified `f3524c54`
+**Card scope:** paths `libs/core/uzbek_latin.py` · verified `fcbcde3b`
 - **Use when:** Uzbek text written by a BRAIN is about to be stored or shown to a
   person — call `guard_uzbek_latin(text, **log_fields)` at that seam. It returns
   Latin-only text, is silent on clean input, logs `uzbek_latin_guard_fired` (INFO)
@@ -38,13 +38,15 @@
 
 ### libs.telegram.group_sender
 `libs/telegram/group_sender.py`
-**Card scope:** paths `libs/telegram/group_sender.py` · verified `be9f6869`
+**Card scope:** paths `libs/telegram/group_sender.py` · verified `a474e26a`
 - **Use when:** ANY send/edit into a forum group — the ONE flood-aware gateway
   (per-chat FIFO paced at ~20 actions/min, RetryAfter pauses the whole queue,
   no-op edit suppression, same-message edit coalescing). Never call
   `bot.send_*`/`bot.edit_*` directly for group traffic.
 - **Extension points:** `send_message/photo/document/video`,
-  `edit_message_text/caption/reply_markup`, `pin_chat_message`;
+  `send_media_group` (2–10 documents album, caption on the first item, one
+  paced group action), `edit_message_text/caption/reply_markup` (native
+  `reply_parameters` quoting on sends), `pin_chat_message`;
   `message_thread_id` accepts the General pseudo-id and translates it to the
   wire-correct `None` (`_general_to_none`, F-2A-1).
 - **NOT for / do not merge with:** demote VETOED — owner 2026-07-08: the doctor
@@ -70,14 +72,14 @@
 
 ### libs.llm.capture.model
 `libs/llm/capture/model.py`
-**Card scope:** paths `libs/llm/capture/model.py` · verified `d35b2cb9`
+**Card scope:** paths `libs/llm/capture/model.py` · verified `5542e6e2`
 - **Use when:** you need the brain-dialog capture vocabularies (`TurnKind`,
   `DialogOutcome`, `TurnActor`), the per-dialog `DialogMeta`, the `TurnRow`
   insert bundle, or `party_for_surface(surface)` — the conveyor-2 phase-2 append-only store's
   shared value types.
 - **Extension points:** a new surface/party/outcome/kind is a NEW enum member
   (stored as text, no db enum); reserved §4.20 kinds join `TurnKind` additively.
-  `registry_key` is the operator-scoped triple `(surface, dialog_key, operator_id)`
+  `registry_key` is the operator-scoped triple `(surface, dialog_key, initiator_id)`
   (phase-3 Variant A — two operators in one topic get distinct dialogs).
 - **NOT for / do not merge with:** `libs.models.enums.Surface` (the brain axis,
   imported here); the LLM ACCOUNTING vocabulary (`libs.llm.usage` — per-call
@@ -87,7 +89,7 @@
 
 ### libs.llm.capture.repo
 `libs/llm/capture/repo.py`
-**Card scope:** paths `libs/llm/capture/repo.py` · verified `341d0e16`
+**Card scope:** paths `libs/llm/capture/repo.py` · verified `17995685`
 - **Use when:** you need raw asyncpg writes for `call_bot.brain_dialogs`
   (find-or-create, merge_context, idempotent close) + `brain_dialog_turns`
   (insert_turn, amend_turn_payload) — the SQL layer under the recorder.
@@ -107,12 +109,12 @@
   `DialogHandle`; on the reply path use `try_open()` (degrades to None on a DB
   failure — capture never breaks the answer). `record_turn` assigns seq
   synchronously and enqueues; every DB write is fire-and-forget and DROPPED on
-  failure. `close_for(surface, dialog_key, operator_id, outcome)` /
+  failure. `close_for(surface, dialog_key, initiator_id, outcome)` /
   `close_meta(meta, outcome)` (single-source close from `meta.registry_key`) /
   `drain` end dialogs.
 - **Extension points:** `open(register=False)` for self-owned handles (engine
   automint, lab-intake per-file); the registry keys on the operator-scoped triple
-  `(surface, dialog_key, operator_id)` (phase-3 Variant A).
+  `(surface, dialog_key, initiator_id)` (phase-3 Variant A).
 - **NOT for / do not merge with:** `libs.llm.usage.LlmUsageRecorder` (accounting,
   not conversations — the swallow-failure PATTERN is shared, the home is not).
 - **Example:** `h = await recorder.open(meta); h.record_turn(TurnActor.BRAIN,
@@ -133,24 +135,26 @@
 
 ### libs.flows.topic_turns
 `libs/flows/topic_turns.py`
-**Card scope:** paths `libs/flows/topic_turns.py` · verified `f50b80fd`
+**Card scope:** paths `libs/flows/topic_turns.py` · verified `21408c5a`
 - **Use when:** ANY group surface where MANY writers drive ONE brain dialog and
   their lines must be batched (debounce) + FIFO-ordered + restart-safe. Push each
-  human line as a `TopicLine` via `conductor.submit(key, line, urgent=…)`; register
-  ONE `TopicBatchRunner` per `Surface` with `register_runner`. The conductor
-  debounces a burst into one runner call (`QUIET_WINDOW_S`/`MAX_BATCH_WAIT_S`/
-  `MAX_BATCH_LINES`), serializes per topic, and re-runs uncommitted batches on
-  restart via `flush_pending_on_startup`. The runner returns a `TurnOutcome`
+  human line as a `TopicLine` via `conductor.submit(key, line, urgent=…)` (f7:
+  a line may carry additive `file_id`/`file_kind` — captioned media; old queued
+  lines still load, add-with-default); register ONE `TopicBatchRunner` per
+  `Surface` with `register_runner`. The conductor debounces a burst into one
+  runner call (`QUIET_WINDOW_S`/`MAX_BATCH_WAIT_S`/`MAX_BATCH_LINES`),
+  serializes per topic, and re-runs uncommitted batches on restart via
+  `flush_pending_on_startup`. The runner returns a `TurnOutcome`
   (`POSTED`/`SILENT`/`REBUILD`/`DROPPED`); only non-REBUILD outcomes trim the queue
   (peek-then-commit — a crash never loses a human line).
 - **Extension points:** `register_runner(surface, runner)` per surface;
-  `submit_exclusive(key, coro_factory)` runs confirm-class work under the topic
-  lock ONLY when no turn is in flight (returns False when held);
-  `try_begin_exclusive(key)` is the read-only pre-check (True iff lock free AND
-  queue empty) a ✅ handler runs BEFORE any toast — stale → re-queue the press as
-  the `SYNTHETIC_CONFIRM_PRESS` INPUT line so intent survives (f6 T15);
-  `BatchInfo.force_post` caps the rebuild loop. Timers/locks/workers are
-  process-local BY DESIGN (D2) — single process is architecture-LOCKED (`main.md`).
+  `run_exclusive(key, coro_factory)` spawns a supervised task that AWAITS the
+  topic lock (f7 press path — never a try-acquire): an in-flight turn finishes
+  first, then the press executes — a racing line neither blocks nor voids the
+  press (the old `submit_exclusive`/`try_begin_exclusive`/`SYNTHETIC_CONFIRM_PRESS`
+  trio died with it, f7 T4); `BatchInfo.force_post` caps the rebuild loop.
+  Timers/locks/workers are process-local BY DESIGN (D2) — single process is
+  architecture-LOCKED (`main.md`).
 - **NOT for / do not merge with:** `apps.lab.features.board.intake_batch` — a
   per-SEND *file-pack* UX collector with DB-journal durability and per-consumer
   anchor branching. Recorded wrong-abstraction verdict (design §2): different
@@ -175,7 +179,7 @@
 
 ### libs.telegram.direct_address
 `libs/telegram/direct_address.py`
-**Card scope:** paths `libs/telegram/direct_address.py` · verified `b51b8506`
+**Card scope:** paths `libs/telegram/direct_address.py` · verified `177b5216`
 - **Use when:** a group-dialog handler must decide «is this human line addressed
   to the BOT right now» — reply-to-bot, `@username`, or the bot's first-name
   token (§4.18-A2). Conductor consumers pass the result as `submit(urgent=…)`
@@ -218,7 +222,7 @@
 
 ### libs.providers.observer_proposals
 `libs/providers/observer_proposals.py`
-**Card scope:** paths `libs/providers/observer_proposals.py` · verified `882207d2`
+**Card scope:** paths `libs/providers/observer_proposals.py` · verified `16ef377e`
 - **Use when:** the DI wiring for the f7 proposal fate repo —
   `ObserverProposalsProvider` provides the APP-scope `ObserverProposalsRepo`
   over the shared Pool, with `brain_version_at_boot(REPO_ROOT)` computed ONCE

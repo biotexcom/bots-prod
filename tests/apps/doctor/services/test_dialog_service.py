@@ -3,7 +3,7 @@ STATE block when proposal rows exist and vanish when none do (design §4.2)."""
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -163,7 +163,7 @@ async def test_incoming_open_questions_join_the_state_lines() -> None:
     svc, topic = _service(proposals)
     facts = MagicMock(history="HISTORY:\nh")
     facts.open_questions_ru = ("[m44] Когда роды были?",)
-    svc._history.case_brain_facts.return_value = facts
+    cast(AsyncMock, svc._history).case_brain_facts.return_value = facts
 
     prompt = await svc.compose_batch(
         topic, _entries(), first_turn=True, rebuild=False, thread_id=7

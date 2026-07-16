@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import inspect
 from datetime import UTC, datetime
+from typing import Any
 
 from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.doctor_1st_state import Doctor1stState
@@ -11,6 +12,7 @@ from apps.potential.models.doctor_2nd_state import Doctor2ndState
 from apps.potential.models.enums import EventType, TrackBStageKind
 from apps.potential.services.program_age_block import (
     AgeSource,
+    ConduitGates,
     ProgramAgeBlock,
     compute_conduit_gates,
     donor_switch_after_reject,
@@ -52,7 +54,14 @@ def _d2(
     )
 
 
-def _gates(program, d1, d2, *, dif_blocked=False, switch=False):
+def _gates(
+    program: str,
+    d1: Doctor1stState,
+    d2: Doctor2ndState,
+    *,
+    dif_blocked: bool = False,
+    switch: bool = False,
+) -> ConduitGates:
     return compute_conduit_gates(
         age_block=_block(dif_blocked=dif_blocked),
         effective_program=program,
@@ -129,7 +138,8 @@ def test_pure_donor_d2_reject_not_full_stop() -> None:
 
 
 def test_surrogate_donor_dif_program_red_always() -> None:
-    g = _gates("surrogate_donor", _d1(kind=_ACT, awaiting=True), _d2(), dif_blocked=True)
+    g = _gates("surrogate_donor", _d1(kind=_ACT, awaiting=True), _d2(),
+               dif_blocked=True)
     assert g.dif_cause == "surrogate_donor_program"
 
 
@@ -201,7 +211,7 @@ def test_full_stop_returns_when_d2_rejects_on_branch() -> None:
 # ---- helpers + invariants ----
 
 
-def _ev(eid: int, etype: str, payload: dict) -> CandidateEvent:
+def _ev(eid: int, etype: str, payload: dict[str, Any]) -> CandidateEvent:
     return CandidateEvent(
         id=eid, contact_id=1, event_type=EventType(etype), payload=payload,
         created_at=datetime(2026, 7, 15, tzinfo=UTC), created_by=None,

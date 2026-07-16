@@ -12,6 +12,7 @@ taught).
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -33,7 +34,7 @@ _BRAIN_DIR = _REPO / "ai" / "surfaces" / "doctor-operator"
 _CLAUDE_MD = _BRAIN_DIR / "CLAUDE.md"
 _OBSERVER_RULE = _BRAIN_DIR / ".claude" / "rules" / "1-observer.md"
 
-_NEW_TOOLS: dict[str, dict] = {
+_NEW_TOOLS: dict[str, dict[str, Any]] = {
     "propose_relay": _PROPOSE_RELAY_SCHEMA,
     "read_case_file": _READ_CASE_FILE_SCHEMA,
     "record_decision": _DECISION_SCHEMA,

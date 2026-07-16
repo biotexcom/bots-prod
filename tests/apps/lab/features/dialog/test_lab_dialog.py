@@ -316,9 +316,12 @@ async def test_first_batch_captures_the_expected_line(
 ) -> None:
     # ф6 T14: a fresh send (all panel slots empty) → the ОЖИДАЕТСЯ line rides
     # the first-turn prompt AND lands in brain_dialogs.context.expected.
+    from apps.lab.models.enums import LabProgram
     from apps.lab.models.snapshot import build_initial_snapshot
 
-    snap = build_initial_snapshot("surrogate", "Каримова").model_dump(mode="json")
+    snap = build_initial_snapshot(
+        LabProgram.SURROGATE, "Каримова"
+    ).model_dump(mode="json")
     mocks.repo.by_thread.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=THREAD,
         contact_id=101, snapshot=snap,

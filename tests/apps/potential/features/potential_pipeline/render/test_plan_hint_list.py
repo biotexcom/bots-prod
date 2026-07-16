@@ -23,7 +23,9 @@ from apps.potential.services.track_state.verdict_plan import PlanStep, VerdictPl
 _TODAY = date(2026, 7, 15)
 
 
-def _step(order: int, kind: str, doctor: str, text_ru: str, *, started: bool = False) -> PlanStep:
+def _step(
+    order: int, kind: str, doctor: str, text_ru: str, *, started: bool = False
+) -> PlanStep:
     return PlanStep(
         order=order,
         step=kind,  # type: ignore[arg-type]
@@ -40,7 +42,7 @@ def _step(order: int, kind: str, doctor: str, text_ru: str, *, started: bool = F
 def _row(
     *,
     analyses: AnalysesState | None = None,
-    verdict_plan: VerdictPlanState = VerdictPlanState(),
+    verdict_plan: VerdictPlanState | None = None,
     priority_group: PriorityGroup = PriorityGroup.ANALYSES,
     doctor_1st: Doctor1stState | None = None,
 ) -> CandidateRow:
@@ -57,7 +59,7 @@ def _row(
         sort_key=(1, 0, 0.0, 1),
         analyses=analyses or AnalysesState(),
         doctor_1st=doctor_1st or Doctor1stState(),
-        verdict_plan=verdict_plan,
+        verdict_plan=verdict_plan or VerdictPlanState(),
     )
 
 
@@ -101,7 +103,9 @@ def test_all_steps_started_no_hint_entry() -> None:
             kind=TrackBStageKind.ACTIVE, appointment_date=date(2026, 7, 20), send_id=1
         ),
         verdict_plan=VerdictPlanState(
-            steps=(_step(1, "analyses", "doctor_1st", "пересдать мазок.", started=True),)
+            steps=(
+                _step(1, "analyses", "doctor_1st", "пересдать мазок.", started=True),
+            )
         ),
     )
     view = format_candidate_view(row, _TODAY)

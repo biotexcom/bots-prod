@@ -6,6 +6,7 @@ covered by tests/libs/flows/test_brain_dialog.py)."""
 
 from __future__ import annotations
 
+from collections.abc import MutableMapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -77,39 +78,39 @@ class _Deps(Provider):
 
     @provide(scope=Scope.REQUEST)
     def pm(self) -> NormalizerProcessManager:
-        return self._m.process_manager  # type: ignore[no-any-return]
+        return self._m.process_manager
 
     @provide(scope=Scope.REQUEST)
     def advisor(self) -> AdvisorContextSource:
-        return self._m.advisor  # type: ignore[no-any-return]
+        return self._m.advisor
 
     @provide(scope=Scope.REQUEST)
     def labs(self) -> LabPartnersReader:
-        return self._m.labs  # type: ignore[no-any-return]
+        return self._m.labs
 
     @provide(scope=Scope.REQUEST)
     def capture(self) -> FileCaptureService:
-        return self._m.capture  # type: ignore[no-any-return]
+        return self._m.capture
 
     @provide(scope=Scope.REQUEST)
     def events(self) -> EventReader:
-        return self._m.events  # type: ignore[no-any-return]
+        return self._m.events
 
     @provide(scope=Scope.REQUEST)
     def passports(self) -> PassportRepository:
-        return self._m.passports  # type: ignore[no-any-return]
+        return self._m.passports
 
     @provide(scope=Scope.REQUEST)
     def program(self) -> ProgramTypeWriter:
-        return self._m.program  # type: ignore[no-any-return]
+        return self._m.program
 
     @provide(scope=Scope.REQUEST)
     def fetcher(self) -> CardFetcher:
-        return self._m.fetcher  # type: ignore[no-any-return]
+        return self._m.fetcher
 
     @provide(scope=Scope.REQUEST)
     def session(self) -> RedisPotentialSession:
-        return self._m.session  # type: ignore[no-any-return]
+        return self._m.session
 
     @provide(scope=Scope.REQUEST)
     def settings_(self) -> Settings:
@@ -246,6 +247,7 @@ async def test_first_text_turn_builds_c16_blocks(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
+    assert feed.await_args is not None
     prompt = feed.await_args.kwargs["prompt"]
     for block in ("ROLE:", "HISTORY:", "STATE:", "LABS:", "TODAY:", "INPUT:"):
         assert block in prompt, block
@@ -271,6 +273,7 @@ async def test_second_turn_sends_input_only(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
+    assert feed.await_args is not None
     prompt = feed.await_args.kwargs["prompt"]
     assert prompt == "INPUT: лучше в четверг"
 
@@ -340,6 +343,7 @@ async def test_confirm_snapshots_then_calls_confirm_turn(
                 dishka_container=req,
             )
     confirm.assert_awaited_once()
+    assert confirm.await_args is not None
     outcome_ok = confirm.await_args.kwargs["outcome_ok"]
     # snapshot taken with no events → outcome absent
     assert await outcome_ok() is False
@@ -375,6 +379,7 @@ async def test_on_confirm_toolcontext_confirmed(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
+    assert confirm.await_args is not None
     assert confirm.await_args.kwargs["tool_context"].confirmed is True
 
 
@@ -392,6 +397,7 @@ async def test_feed_input_toolcontext_not_confirmed(
                 trainee=_manager_row(),
                 dishka_container=req,
             )
+    assert feed.await_args is not None
     assert feed.await_args.kwargs["tool_context"].confirmed is False
 
 
@@ -424,7 +430,7 @@ async def _fake_confirm_turn(deps: Any, **kwargs: Any) -> None:
 
 async def _run_confirm(
     state: FSMContext, app_container: AsyncContainer
-) -> tuple[MagicMock, AsyncMock, list[dict[str, Any]]]:
+) -> tuple[MagicMock, AsyncMock, list[MutableMapping[str, Any]]]:
     router = create_producer_dialog_router()
     handler = _handler(router.callback_query, "on_confirm")
     cb = _cb(msg_id=610)
@@ -548,6 +554,7 @@ async def test_weekday_seatbelt_refuses_mismatched_confirm(
             )
     confirm.assert_not_awaited()
     feed.assert_awaited_once()
+    assert feed.await_args is not None
     assert feed.await_args.kwargs["prompt"].startswith("SEATBELT: ")
     assert feed.await_args.kwargs["tool_context"].confirmed is False
     cb.bot.edit_message_reply_markup.assert_awaited_once()  # the dead ✅ is pulled
@@ -697,6 +704,7 @@ async def test_advisor_context_failure_degrades_not_dead_ends(
                 dishka_container=req,
             )
     feed.assert_awaited_once()
+    assert feed.await_args is not None
     prompt = feed.await_args.kwargs["prompt"]
     assert "HISTORY:\n\n" in prompt  # empty history block, turn still fed
     assert any(e["event"] == "producer_advisor_context_failed" for e in logs)
@@ -728,6 +736,7 @@ async def test_document_input_captures_with_document_mime(
     capture_kwargs = mocks.capture.capture.await_args.kwargs
     assert capture_kwargs["mime"] == "application/pdf"
     assert capture_kwargs["file_id"] == "pdf-file-1"
+    assert feed.await_args is not None
     prompt = feed.await_args.kwargs["prompt"]
     assert "[файл получен: document] паспорт Азизы" in prompt
     assert feed.await_args.kwargs["tool_context"].file_id == "pdf-file-1"

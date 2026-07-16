@@ -236,7 +236,7 @@ class ObserverProposalsRepo:
         """Merge the answer facts into the relay jsonb (closes the open question)."""
         await self._pool.execute(
             "UPDATE call_bot.observer_proposals"
-            " SET relay = relay || jsonb_build_object("
+            " SET relay = coalesce(relay, '{}'::jsonb) || jsonb_build_object("
             "     'answered_at', now()::text, 'answer_msg_id', $2::bigint)"
             " WHERE id = $1",
             pid,

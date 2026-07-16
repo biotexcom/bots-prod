@@ -9,8 +9,9 @@ brain-facing directives — they NAME the missing thing so the ladder can contin
 from __future__ import annotations
 
 import importlib
+from collections.abc import Mapping
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock
 
 import pytest
@@ -30,6 +31,8 @@ from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
 from libs.doctor_link import CandidateDoctorSink
 from libs.llm.mcp.registry import (
     AssistantTool,
+    MessageId,
+    TelegramUserId,
     ToolContext,
     ToolResult,
     all_tools,
@@ -153,7 +156,10 @@ def _ctx(
         contact_id=_CONTACT_ID,
         case_id=case_id,
         confirmed=confirmed,
-        speakers={_MID: _DOCTOR_TG} if speakers is None else speakers,
+        speakers=cast(
+            Mapping[MessageId, TelegramUserId],
+            {_MID: _DOCTOR_TG} if speakers is None else speakers,
+        ),
     )
 
 

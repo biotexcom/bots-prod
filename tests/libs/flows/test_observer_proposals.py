@@ -131,6 +131,21 @@ async def test_open_relays_requires_null_answered_at(test_pool: asyncpg.Pool) ->
 
 
 @_db_test
+async def test_relay_answered_before_sent_stamp_still_persists(
+    test_pool: asyncpg.Pool,
+) -> None:
+    # relay is NULL until record_relay_sent; SQL `NULL || jsonb` is NULL, so
+    # without the COALESCE the answer facts would vanish silently (db-audit f7).
+    repo = _repo(test_pool)
+    chat = next(_chat_ids)
+    pid = await _raise(repo, chat)
+    await repo.record_relay_answered(pid, 777)
+    row = await repo.get(pid)
+    assert row is not None and row.relay is not None
+    assert row.relay["answer_msg_id"] == 777 and row.relay["answered_at"]
+
+
+@_db_test
 async def test_expire_pending_marks_only_this_topic(test_pool: asyncpg.Pool) -> None:
     repo = _repo(test_pool)
     chat = next(_chat_ids)

@@ -148,6 +148,7 @@ async def test_reply_button_hides_items_and_seeds_dialog() -> None:
                 state=state,
                 dishka_container=req,
             )
+        assert entered.await_args is not None
         kw = entered.await_args.kwargs
     # every item message hidden (the pressed one + the sibling)
     deleted = {c.kwargs["message_id"] for c in cb.bot.delete_message.await_args_list}
