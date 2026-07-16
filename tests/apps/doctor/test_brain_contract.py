@@ -1,10 +1,12 @@
-"""ф5 G9: the doctor brain ↔ code interface tokens cannot drift apart.
+"""ф5 G9 / f7 T13: the doctor brain ↔ code interface tokens cannot drift apart.
 
 Source-greps (testing.md §27), not model runs: every token the brain shares with
-the code — the tool name, its argument spellings, the parsed markers and the
-injected directive label — must appear in the brain files byte-identical to the
-constant the code parses. A silent rename on either side is what this test exists
-to catch (the brain would keep calling a tool that no longer exists).
+the code — tool names, argument spellings, parsed markers, injected directive
+labels, the STATE line labels and the decision vocabulary — must appear in the
+brain files byte-identical to the constant the code parses or emits. A silent
+rename on either side is what this test exists to catch (the brain would keep
+calling a tool that no longer exists, or mis-read a STATE line it was never
+taught).
 """
 
 from __future__ import annotations
@@ -14,21 +16,39 @@ from pathlib import Path
 import pytest
 
 from apps.doctor.mcp_tools import _RESPONSE_SCHEMA
+from apps.doctor.mcp_tools_decision import _DECISION_SCHEMA
+from apps.doctor.mcp_tools_observer import (
+    _PROPOSE_RELAY_SCHEMA,
+    _READ_CASE_FILE_SCHEMA,
+)
 from libs.flows.brain_dialog import CONFIRM_SENTINEL, SILENT_PREFIX, TOAST_PREFIX
+from libs.flows.observer_proposals import (
+    STATE_LABEL_OPEN_QUESTIONS,
+    STATE_LABEL_PENDING,
+    STATE_LABEL_RECENT_RELAYS,
+)
 
 _REPO = Path(__file__).resolve().parents[3]
 _BRAIN_DIR = _REPO / "ai" / "surfaces" / "doctor-operator"
 _CLAUDE_MD = _BRAIN_DIR / "CLAUDE.md"
-_VERDICT_RULE = _BRAIN_DIR / ".claude" / "rules" / "1-verdict.md"
+_OBSERVER_RULE = _BRAIN_DIR / ".claude" / "rules" / "1-observer.md"
+
+_NEW_TOOLS: dict[str, dict] = {
+    "propose_relay": _PROPOSE_RELAY_SCHEMA,
+    "read_case_file": _READ_CASE_FILE_SCHEMA,
+    "record_decision": _DECISION_SCHEMA,
+}
 
 
 def _brain_text() -> str:
-    return "\n".join(p.read_text(encoding="utf-8") for p in (_CLAUDE_MD, _VERDICT_RULE))
+    return "\n".join(
+        p.read_text(encoding="utf-8") for p in (_CLAUDE_MD, _OBSERVER_RULE)
+    )
 
 
 def test_the_brain_bundle_exists() -> None:
     assert _CLAUDE_MD.is_file(), "the doctor-operator brain has no CLAUDE.md"
-    assert _VERDICT_RULE.is_file(), "the verdict-discipline rule file is missing"
+    assert _OBSERVER_RULE.is_file(), "the observer-discipline rule file is missing"
 
 
 def test_tool_name_matches_the_registered_tool() -> None:
@@ -40,6 +60,64 @@ def test_every_tool_argument_is_spelled_as_the_schema_spells_it(arg: str) -> Non
     # The brain names the args it must fill; a rename in the schema without a
     # rename in the brain would have the model send a key the tool drops.
     assert arg in _brain_text(), f"the brain never names the `{arg}` argument"
+
+
+@pytest.mark.parametrize(
+    ("tool", "arg"),
+    sorted(
+        (tool, arg)
+        for tool, schema in _NEW_TOOLS.items()
+        for arg in schema["properties"]
+    ),
+)
+def test_new_tool_names_and_args_are_spelled(tool: str, arg: str) -> None:
+    # f7: the three observer tools + EVERY property of their input schemas.
+    text = _brain_text()
+    assert tool in text, f"the brain never names the `{tool}` tool"
+    assert arg in text, f"the brain never names `{tool}`'s `{arg}` argument"
+
+
+def test_decision_kind_vocabulary_pinned() -> None:
+    # f7 §4.5: the matrix vocabulary is the DecisionKind enum (English values).
+    from apps.doctor.services.decision_rights import DecisionKind
+
+    text = _brain_text()
+    for k in DecisionKind:
+        assert f"`{k.value}`" in text, f"brain never names the `{k.value}` kind"
+
+
+def test_state_line_labels_pinned() -> None:
+    # f7 §4.2: the three code-composed STATE lines — byte-identical to the
+    # labels `build_observer_state_lines` emits (module constants, not re-typed).
+    text = _brain_text()
+    for label in (
+        STATE_LABEL_PENDING,
+        STATE_LABEL_OPEN_QUESTIONS,
+        STATE_LABEL_RECENT_RELAYS,
+    ):
+        assert label in text, f"the brain never names the `{label}` STATE line"
+
+
+def test_answers_ref_token_shape_pinned() -> None:
+    # f7 locked rule 7: answering an open question copies the token VERBATIM —
+    # the brain must name the arg and both token prefix chars.
+    text = _brain_text()
+    assert "answers_ref" in text
+    assert "[p" in text, "the brain never shows the [p<id>] token prefix"
+    assert "[m" in text, "the brain never shows the [m<id>] token prefix"
+
+
+def test_voice_prefix_pinned() -> None:
+    # f7 §4.13: a transcribed voice line arrives prefixed — the brain must know
+    # the prefix byte-identical to the constant the media handler prepends.
+    from libs.vision.transcribe import VOICE_TRANSCRIPT_PREFIX
+
+    assert VOICE_TRANSCRIPT_PREFIX in _brain_text()
+
+
+def test_silent_reason_is_mandatory_default() -> None:
+    # f7 §4.1: [[SILENT: <reason>]] is the DEFAULT reply type — kept pinned.
+    assert SILENT_PREFIX in _brain_text()
 
 
 def test_markers_match_the_engine_constants() -> None:
@@ -92,3 +170,24 @@ def test_speaker_role_vocabulary_is_pinned_to_the_enum() -> None:
     text = _brain_text()
     for role in SpeakerRole:
         assert f"`{role.value}`" in text, f"brain never names the `{role.value}` role"
+
+
+def test_operator_brains_are_pure_english() -> None:
+    # Owner 2026-07-16 (tightened live at f7 T13): zero Cyrillic in the
+    # operator brain bundles — instructions, examples and fixed wordings alike.
+    # Bilingual manager skills and the shared `ai/common/rules/*` fragments are
+    # outside this pin (owner-governed separately).
+    import re
+
+    cyrillic = re.compile(r"[\u0400-\u04FF]")
+    for surface in ("doctor-operator", "lab-operator"):
+        bundle = _REPO / "ai" / "surfaces" / surface
+        for path in sorted(bundle.rglob("*.md")):
+            hits = [
+                (n, line)
+                for n, line in enumerate(
+                    path.read_text(encoding="utf-8").splitlines(), start=1
+                )
+                if cyrillic.search(line)
+            ]
+            assert not hits, f"Cyrillic in {path}: {hits[:3]}"
