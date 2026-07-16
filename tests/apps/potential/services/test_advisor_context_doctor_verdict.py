@@ -108,3 +108,39 @@ async def test_doctor_scope_includes_the_verdict_event() -> None:
         contact_id=1, telegram_id=0, scope=HistoryScope.DOCTOR
     )
     assert "doctor 1 verdict: cure_first" in ctx
+
+
+def test_renders_approved_verdict_without_dangling_quotes() -> None:
+    # f7 policy B: approved may carry NO motivation — no empty «» in HISTORY.
+    ev = _verdict_event(3)
+    ev = CandidateEvent(
+        id=3,
+        contact_id=1,
+        event_type=EventType.DOCTOR_VERDICT,
+        payload={"duty": "surrogate_verdict", "kind": "approved", "motivation": ""},
+        created_at=_NOW,
+        created_by=555,
+    )
+    body = _render_body(ev)
+    assert body == "doctor 1 verdict: approved"
+    assert "«" not in body
+
+
+def test_renders_repeat_entry_decision() -> None:
+    ev = CandidateEvent(
+        id=4,
+        contact_id=1,
+        event_type=EventType.REPEAT_ENTRY_DECISION,
+        payload={
+            "answer": "when",
+            "when_date": "2026-09-01",
+            "note": "не раньше сентября",
+            "clinician_kind": "nurse",
+        },
+        created_at=_NOW,
+        created_by=555,
+    )
+    body = _render_body(ev)
+    assert body == (
+        "repeat-entry ruling (nurse): when from 2026-09-01 — «не раньше сентября»"
+    )

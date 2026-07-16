@@ -665,16 +665,17 @@ async def test_a_tool_refusal_keeps_the_dialog_open_and_writes_nothing(
             await _wait(lambda: len(prompts) == 1)
             await _wait(lambda: not conductor._rt(_KEY).lock.locked())
 
-        # the brain forgot the evidence — the CODE refuses (invariant 1)
+        # the brain forgot the evidence on a REJECT — the CODE refuses
+        # (policy B: motivation+evidence stay mandatory on rejected).
         await _press_confirm(
             container,
             bot,
             tool_args={
-                "kind": "cure_first",
+                "kind": "rejected",
                 "motivation": "анемия",
                 "reason_code": "hemoglobin",
                 "evidence_file_nos": [],
-                "plan": _plan(),
+                "plan": [],
                 "authorized_by_message_id": doctor_mid,
             },
         )

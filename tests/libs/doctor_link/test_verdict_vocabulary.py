@@ -73,11 +73,29 @@ def test_a_valid_record_constructs() -> None:
     assert _record().motivation == "гемоглобин в норме"
 
 
+def test_approved_constructs_with_empty_motivation_and_evidence() -> None:
+    # Policy B (f7): approved/cure_first record as voiced — both may be empty.
+    record = _record(
+        motivation="", evidence_file_nos=[], evidence_file_ids=[]
+    )
+    assert record.motivation == ""
+
+
 @pytest.mark.parametrize(
     ("over", "match"),
     [
-        ({"motivation": "   "}, "motivation"),
-        ({"evidence_file_nos": [], "evidence_file_ids": []}, "evidence"),
+        # Policy B (f7, owner Q3): motivation/evidence are mandatory ONLY on
+        # a rejected verdict.
+        ({"kind": DoctorVerdictKind.REJECTED, "motivation": "   "}, "motivation"),
+        (
+            {
+                "kind": DoctorVerdictKind.REJECTED,
+                "evidence_file_nos": [],
+                "evidence_file_ids": [],
+            },
+            "evidence",
+        ),
+        # The ids↔nos match is enforced whenever non-empty, on EVERY kind.
         ({"evidence_file_ids": ["f-1", "f-2"]}, "exactly one file_id"),
         (
             {"kind": DoctorVerdictKind.CURE_FIRST, "plan": []},

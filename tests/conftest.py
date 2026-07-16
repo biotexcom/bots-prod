@@ -79,6 +79,7 @@ _TOOL_MODULES = (
     "apps.doctor.mcp_tools",
     "apps.doctor.mcp_tools_donor",
     "apps.doctor.mcp_tools_observer",
+    "apps.doctor.mcp_tools_decision",
 )
 
 

@@ -63,6 +63,7 @@ class EventType(StrEnum):
     # fix-3 §4.5F (5a): who switched the program and why — history, not fold
     # input; the program COLUMN stays authoritative.
     PROGRAM_SWITCHED = "program_switched"
+    REPEAT_ENTRY_DECISION = "repeat_entry_decision"  # f7 §4.6 (card render: f9)
 
 
 class TrackKind(StrEnum):

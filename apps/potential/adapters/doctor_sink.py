@@ -15,6 +15,9 @@ import asyncpg
 import structlog
 
 from apps.potential.models.enums import EventType
+from apps.potential.repositories.contact_potential_repo import (
+    ContactPotentialRepository,
+)
 from apps.potential.services.doctor_dispatch import (
     DoctorDispatchService,
     fire_forward,
@@ -93,3 +96,95 @@ class EventCandidateDoctorSink:
             fire_forward(
                 self._dispatch, contact_id=record.contact_id, verdict_payload=payload
             )
+
+    async def repeat_entry_decision(  # noqa: PLR0913 — plan-pinned seam signature
+        self,
+        *,
+        contact_id: int,
+        case_id: int,
+        round_no: int,
+        answer: str,
+        when_date: str | None,
+        note: str | None,
+        clinician_id: int,
+        clinician_kind: str,
+        created_by: int,
+        dialog_id: int | None,
+    ) -> int:
+        """f7 §4.6: append the girl's repeat-entry ruling. Readers registered
+        MINIMALLY this phase (advisor HISTORY only); the manager-CARD render
+        is f9; folds deliberately no-op on it."""
+        event_id: int = await self._pool.fetchval(
+            """
+            INSERT INTO call_bot.candidate_events
+                (contact_id, event_type, payload, created_by)
+            VALUES ($1, $2, $3, $4)
+            RETURNING id
+            """,
+            contact_id,
+            EventType.REPEAT_ENTRY_DECISION.value,
+            {
+                "answer": answer,
+                "when_date": when_date,
+                "note": note,
+                "case_id": case_id,
+                "round_no": round_no,
+                "clinician_id": clinician_id,
+                "clinician_kind": clinician_kind,
+                "dialog_id": dialog_id,
+            },
+            created_by,
+        )
+        logger.info(
+            "doctor_sink_repeat_entry_written",
+            contact_id=contact_id,
+            case_id=case_id,
+            answer=answer,
+            clinician_kind=clinician_kind,
+        )
+        return event_id
+
+    async def program_switched_by_doctor(
+        self,
+        *,
+        contact_id: int,
+        program: str,
+        prev_program: str | None,
+        motivation: str,
+        created_by: int,
+        dialog_id: int | None,
+    ) -> int:
+        """f7 §4.6: the doctor-decided program switch — flips the contact's
+        program (the donor_try_sink precedent) and writes the EXISTING
+        `program_switched` event with decided_by='doctor' + the additive
+        `motivation` key (database.md §20)."""
+        await ContactPotentialRepository(self._pool).set_program_type(
+            contact_id, program
+        )
+        event_id: int = await self._pool.fetchval(
+            """
+            INSERT INTO call_bot.candidate_events
+                (contact_id, event_type, payload, created_by)
+            VALUES ($1, $2, $3, $4)
+            RETURNING id
+            """,
+            contact_id,
+            EventType.PROGRAM_SWITCHED.value,
+            {
+                "program": program,
+                "prev_program": prev_program,
+                "decided_by": "doctor",
+                "motivation": motivation,
+                "dialog_id": dialog_id,
+                "full_ru": "",
+                "full_uz": "",
+            },
+            created_by,
+        )
+        logger.info(
+            "doctor_sink_program_switch_written",
+            contact_id=contact_id,
+            program=program,
+            prev_program=prev_program,
+        )
+        return event_id

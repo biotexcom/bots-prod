@@ -356,16 +356,35 @@ async def test_cited_nurse_is_refused_but_cited_doctor_commits() -> None:
     assert record.created_by == _CHIEF_TG  # the presser — a different id
 
 
-async def test_refuses_an_empty_motivation() -> None:
+async def test_rejected_requires_motivation_and_evidence() -> None:
+    # Policy B (owner Q3): motivation + evidence are mandatory ONLY on rejected.
     _sink, _repo, _reg, container = _stubs()
-    text = _refused(await _tool().run(_args(motivation="  "), _ctx(container)))
+    text = _refused(
+        await _tool().run(
+            _args(kind="rejected", motivation="  ", plan=[]), _ctx(container)
+        )
+    )
     assert "motivation" in text
-
-
-async def test_refuses_empty_evidence() -> None:
-    _sink, _repo, _reg, container = _stubs()
-    text = _refused(await _tool().run(_args(evidence_file_nos=[]), _ctx(container)))
+    text = _refused(
+        await _tool().run(
+            _args(kind="rejected", evidence_file_nos=[], plan=[]), _ctx(container)
+        )
+    )
     assert "evidence" in text
+
+
+async def test_approved_allows_empty_motivation_and_evidence() -> None:
+    # Policy B: approved records as voiced — empty motivation/evidence are valid.
+    sink, _repo, _reg, container = _stubs()
+    result = await _tool().run(
+        _args(kind="approved", motivation="", evidence_file_nos=[], plan=[]),
+        _ctx(container),
+    )
+    assert not result.get("is_error"), result
+    record = sink.doctor_verdict.await_args.args[0]
+    assert record.kind.value == "approved"
+    assert record.motivation == ""
+    assert record.evidence_file_nos == []
 
 
 async def test_refuses_an_unknown_reason_code_listing_the_allowed() -> None:

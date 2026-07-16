@@ -76,6 +76,12 @@ class ToolSignals:
     verdict_kind: str | None = None
     verdict_has_treatment: bool = False
     verdict_has_analyses: bool = False
+    # f7 §4.6: code-set truth for a NON-verdict decision (repeat-entry /
+    # program-switch) — `record_decision` sets these strictly AFTER the
+    # candidate event was written; the press flow reads them as outcome_ok
+    # and stamps `decision_event_id` on the proposal fate row.
+    decision_committed: bool = False
+    decision_event_id: int | None = None
 
 
 @dataclass(frozen=True, slots=True)

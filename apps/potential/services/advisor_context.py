@@ -51,6 +51,7 @@ _DOCTOR_EVENTS: frozenset[EventType] = frozenset(
         EventType.CONTACT_REJECTED,
         EventType.SENT_TO_DOCTOR,  # ф4: the conveyor dispatch to the doctor
         EventType.DOCTOR_VERDICT,  # ф5: the doctor's own pronounced verdict
+        EventType.REPEAT_ENTRY_DECISION,  # f7 §4.6: the repeat-entry ruling
     }
 )
 _LAB_EVENTS: frozenset[EventType] = frozenset(
@@ -195,10 +196,19 @@ _EVENT_RENDERERS: dict[EventType, Callable[[CandidateEvent, dict[str, Any]], str
         f"(round {p.get('round_no', '?')}, {len(p.get('slots') or [])} items)"
     ),
     # ф5 §4.9: the conveyor verdict — kind + motivation (+ plan size when any).
+    # f7 policy B: an approved verdict may carry NO motivation — no dangling «».
     EventType.DOCTOR_VERDICT: lambda ev, p: (
         f"doctor {'1' if p.get('duty') == 'surrogate_verdict' else '2'} verdict: "
-        f"{p.get('kind', '?')} — «{p.get('motivation', '')}»"
+        f"{p.get('kind', '?')}"
+        + (f" — «{p.get('motivation', '')}»" if p.get("motivation") else "")
         + (f" (plan: {len(p.get('plan') or [])} steps)" if p.get("plan") else "")
+    ),
+    # f7 §4.6: the repeat-entry ruling (card render lands in f9).
+    EventType.REPEAT_ENTRY_DECISION: lambda ev, p: (
+        f"repeat-entry ruling ({p.get('clinician_kind', '?')}): "
+        f"{p.get('answer', '?')}"
+        + (f" from {p.get('when_date')}" if p.get("when_date") else "")
+        + (f" — «{p.get('note', '')}»" if p.get("note") else "")
     ),
     EventType.CONTACT_REJECTED: lambda ev, p: (
         f"doctor rejected the candidate (global stop){_q(p)}"

@@ -259,19 +259,23 @@ def _check_substance(
         return _refuse(
             "bad kind", f"error: kind must be one of {', '.join(_KINDS)}", ctx
         )
-    if not str(args.get("motivation", "")).strip():
+    # Policy B (f7, owner Q3): motivation + evidence are mandatory ONLY on
+    # `rejected`; other kinds record as voiced (provided values still validate).
+    rejected = str(args.get("kind", "")) == DoctorVerdictKind.REJECTED.value
+    if rejected and not str(args.get("motivation", "")).strip():
         return _refuse(
             "empty motivation",
-            "refused: a verdict needs the doctor's motivation — ask him what the "
-            "decision rests on, in his own words",
+            "refused: a rejected verdict needs the doctor's motivation — ask him "
+            "what the decision rests on, in his own words",
             ctx,
         )
     evidence_nos = _evidence_nos(args)
-    if not evidence_nos:
+    if rejected and not evidence_nos:
         return _refuse(
             "empty evidence",
-            "refused: a verdict needs evidence — point at the file NUMBERS from "
-            "your STATE list the decision rests on and let him confirm them",
+            "refused: a rejected verdict needs evidence — point at the file "
+            "NUMBERS from your STATE list the decision rests on and let him "
+            "confirm them",
             ctx,
         )
     if str(args.get("reason_code", "")) not in VERDICT_REASON_CODES:

@@ -115,11 +115,13 @@ class DoctorVerdictRecord:
     created_by: int
 
     def __post_init__(self) -> None:
-        if not self.motivation.strip():
-            msg = "a verdict without the doctor's motivation is not a verdict"
+        # Policy B (f7, owner Q3): motivation + evidence are mandatory ONLY on
+        # `rejected`; other kinds record as voiced (empty is valid).
+        if self.kind is DoctorVerdictKind.REJECTED and not self.motivation.strip():
+            msg = "a rejected verdict without the doctor's motivation is not a verdict"
             raise ValueError(msg)
-        if not self.evidence_file_nos:
-            msg = "a verdict must cite the evidence it rests on"
+        if self.kind is DoctorVerdictKind.REJECTED and not self.evidence_file_nos:
+            msg = "a rejected verdict must cite the evidence it rests on"
             raise ValueError(msg)
         if len(self.evidence_file_ids) != len(self.evidence_file_nos):
             msg = "every evidence file_no must resolve to exactly one file_id"
@@ -136,6 +138,39 @@ class CandidateDoctorSink(Protocol):
     into the girl's event history without importing apps/potential."""
 
     async def doctor_verdict(self, record: DoctorVerdictRecord) -> None: ...
+
+    async def repeat_entry_decision(  # noqa: PLR0913 — plan-pinned seam signature
+        self,
+        *,
+        contact_id: int,
+        case_id: int,
+        round_no: int,
+        answer: str,
+        when_date: str | None,
+        note: str | None,
+        clinician_id: int,
+        clinician_kind: str,
+        created_by: int,
+        dialog_id: int | None,
+    ) -> int:
+        """f7 §4.6: record a repeat-entry ruling; returns the candidate_events
+        row id (the fate row's effect_event_id)."""
+        ...
+
+    async def program_switched_by_doctor(
+        self,
+        *,
+        contact_id: int,
+        program: str,
+        prev_program: str | None,
+        motivation: str,
+        created_by: int,
+        dialog_id: int | None,
+    ) -> int:
+        """f7 §4.6: the doctor-decided program switch — the EXISTING
+        `program_switched` event with decided_by='doctor' + the additive
+        `motivation` payload key; returns the candidate_events row id."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)
