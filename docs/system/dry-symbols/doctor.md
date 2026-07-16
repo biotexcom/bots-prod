@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 85449da4 · symbols 137 · documented 134 · undocumented 3 -->
+<!-- generated: 6d51a915 · symbols 137 · documented 134 · undocumented 3 -->
 
 ## board
 `board_caption(program, girl_name, dispatch_date) -> str` — Board-card caption `{emoji} {girl} · {дата}` — the free field HTML-escaped · `apps/doctor/features/board/render.py:91`
@@ -8,7 +8,7 @@
 `board_topic_title() -> str` — The renamed General-topic title for the doctor board. · `apps/doctor/features/board/templates.py:17`
 
 ## build
-`build_doctor_batch_runner(container) -> TopicBatchRunner` — Register-per-surface runner: the conductor calls this with one topic's · `apps/doctor/features/dialog/runner.py:160`
+`build_doctor_batch_runner(container) -> TopicBatchRunner` — Register-per-surface runner: the conductor calls this with one topic's · `apps/doctor/features/dialog/runner.py:163`
 `build_expected_line(snapshot, plan_remaining_ru) -> str` — Compose the doctor ОЖИДАЕТСЯ line from the round/kind, a tapped-but- · `apps/doctor/services/expected_line.py:11`
 `build_verdict_state(case, snapshot, cs, facts, duty) -> str` — The STATE block: program · round · chosen kind · panel · deviations · · `apps/doctor/services/verdict_context.py:77`
 
@@ -31,7 +31,7 @@
 
 ## create
 `create_board_router() -> Router` — Build the doctor board router (name='doctor_board'). · `apps/doctor/features/board/handlers.py:28`
-`create_doctor_dialog_router() -> Router` — Build the doctor topic-dialog router (name='doctor_dialog'). · `apps/doctor/features/dialog/handlers.py:95`
+`create_doctor_dialog_router() -> Router` — Build the doctor topic-dialog router (name='doctor_dialog'). · `apps/doctor/features/dialog/handlers.py:96`
 
 ## deliver
 `deliver(cfg, case_id, thread_id, messages) -> list[PostedFile]` — Post every message in order; return every PostedFile (record_round input). · `apps/doctor/services/delivery.py:234`
@@ -81,7 +81,7 @@
 
 ## register
 `register() -> None` — Register `record_response` on import (idempotent — the registry is global). · `apps/doctor/mcp_tools.py:435`
-`register() -> None` — Register `record_decision` on import (idempotent — global registry). · `apps/doctor/mcp_tools_decision.py:276`
+`register() -> None` — Register `record_decision` on import (idempotent — global registry). · `apps/doctor/mcp_tools_decision.py:284`
 `register() -> None` — Register `record_donor_answer` on import (idempotent — registry global). · `apps/doctor/mcp_tools_donor.py:170`
 `register() -> None` — Register both observer tools on import (idempotent — global registry). · `apps/doctor/mcp_tools_observer.py:361`
 
@@ -120,7 +120,7 @@
 `decision_actor_for(topic, kind, telegram_id) -> VerdictActor | None` — The decision right of `telegram_id` for THIS kind in the topic's · `apps/doctor/services/dialog_service.py:117`
 `dispatch_case(contact_id, program, send_id, girl_name, manager, duty, supplement, round_kind) -> DispatchResult` — Route + deliver one girl to her doctor. Raises DoctorNotConfiguredError · `apps/doctor/adapters/doctor_link.py:84`
 `doctor_ids(tg_group_id) -> frozenset[int]` — DB doctor ids serving this group — the case-lookup scope (ф5): a · `apps/doctor/config.py:76`
-`execute(row, presser_id, topic) -> bool` — Deliver the relay; True = delivered (fate written), False = kept · `apps/doctor/services/relay_executor.py:82`
+`execute(row, presser_id, topic) -> bool` — Deliver the relay; True = delivered (fate written), False = kept · `apps/doctor/services/relay_executor.py:99`
 `expected_line_for(topic) -> str` — ф6 T14: the ОЖИДАЕТСЯ line for the capture context — same snapshot + · `apps/doctor/services/dialog_service.py:237`
 `force_ru() -> None` — The doctor group surface renders in Russian for everyone (D4). · `apps/doctor/features/board/render.py:45`
 `group_ids() -> frozenset[int]` — Every configured doctor Telegram group id. · `apps/doctor/config.py:57`
@@ -190,7 +190,7 @@
 `DoctorGroupFilter` — True only for updates from a configured doctor group. · `apps/doctor/features/board/filters.py:13`
 `DoctorOverdueTopicSource` — Yields the doctor personal topics idle past the 12 h TTL. · `apps/doctor/services/topic_sweep_source.py:34`
 `DoctorRegistryRepository` — Pool-only reader for the doctor registry tables. · `apps/doctor/repositories/registry_repo.py:16`
-`RelayExecutor` — One press = one deterministic delivery from the proposal row. · `apps/doctor/services/relay_executor.py:44`
+`RelayExecutor` — One press = one deterministic delivery from the proposal row. · `apps/doctor/services/relay_executor.py:61`
 
 ## constants
 `PROGRAM_TOPIC_ICON = {'surrogate': '5386609083400856174', 'surrogate_donor': '535…` · `apps/doctor/features/board/render.py:38`

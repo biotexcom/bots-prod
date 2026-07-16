@@ -8,7 +8,7 @@ duplicates under NORMAL sequencing (a completed dispatch is never redone); it is
 NOT atomic, so genuine retry-safety against concurrency is the accepted
 at-least-once trade-off (§4.5), narrowed by the sweep's `_IN_FLIGHT_WINDOW`. A
 registry mis-seed / missing program returns False without writing — the sweep
-(T15) retries + escalates so no girl is ever lost.
+(ф4 T15) retries + escalates so no girl is ever lost.
 """
 
 from __future__ import annotations

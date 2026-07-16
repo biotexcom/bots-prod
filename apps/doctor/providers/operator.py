@@ -1,7 +1,9 @@
 """Doctor-operator DI (ф5 §4.3) — a DISTINCT `ClaudeProcessManager` key.
 
-The brain that runs inside a girl's topic in a doctor's group: it interrogates
-the doctor to a complete verdict and records it through `record_response`.
+The silent-observer brain that runs inside a girl's topic in a doctor's group
+(f7): it recognizes final decisions, relays manager↔doctor content and answers
+direct asks — recording through `record_response`/`record_decision`, raising
+relays through `propose_relay`, deep-reading stored files via `read_case_file`.
 STATE/HISTORY are rebuilt from the DB at the first turn; the live interrogation
 resumes through the Redis session store (namespace "doctor", keyed by the
 dialog's case id) — the engine is process-per-question, so resume happens ONLY

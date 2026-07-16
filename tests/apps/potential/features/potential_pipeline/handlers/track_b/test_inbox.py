@@ -204,3 +204,22 @@ def test_badge_sites_render_counts() -> None:
     assert _with_unseen_badge("Girl", 0) == "Girl"
     assert _with_unseen_badge("Girl", 1) == "Girl 💬"
     assert _with_unseen_badge("Girl", 3) == "Girl 💬3"  # 2 lab + 1 doctor
+
+
+async def test_read_button_on_gone_item_is_a_graceful_noop() -> None:
+    # Post-work CR gap 6: a `gk` that no longer appears among the card's inbox
+    # items (already handled on another device / concurrent press) writes NO
+    # seen event but still removes the stale item message — never a crash.
+    m = _Mocks([_dm(10, 10)])
+    container = make_async_container(_Deps(m))
+    handler = _handler("on_inbox_read")
+    cb = _cb()
+    async with container() as req:
+        await handler(
+            cb,
+            callback_data=InboxCb(act="k", gk=99, sec="d"),  # not present
+            dishka_container=req,
+        )
+    m.events.append.assert_not_awaited()
+    cb.bot.delete_message.assert_awaited_once_with(chat_id=777, message_id=900)
+    await container.close()

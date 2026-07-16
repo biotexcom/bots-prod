@@ -48,6 +48,7 @@ from libs.flows.observer_proposals import (
     ObserverProposalsRepo,
     ProposalFate,
     ProposalRow,
+    resolve_pending_row,
 )
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
@@ -206,7 +207,7 @@ def create_doctor_dialog_router() -> Router:
         assert cb.from_user is not None
         data = await state.get_data()
         case_id = int(data.get("case_id") or 0)
-        row = await _resolve_row(
+        row = await resolve_pending_row(
             proposals,
             data,
             chat_id=cb.message.chat.id,
@@ -239,27 +240,6 @@ def create_doctor_dialog_router() -> Router:
     return router
 
 
-async def _resolve_row(
-    proposals: ObserverProposalsRepo,
-    data: dict[str, Any],
-    *,
-    chat_id: int,
-    thread_id: int | None,
-) -> ProposalRow | None:
-    """f7 §4.5 step 1: the FSM stash first, the topic's latest pending row as
-    the fallback (a tool-raised proposal never stashes — Task 6). Returns None
-    when nothing PENDING exists (stale keyboard)."""
-    row: ProposalRow | None = None
-    pid = data.get("pending_proposal_id")
-    if pid:
-        row = await proposals.get(int(pid))
-    if row is None or row.fate is not None:
-        row = await proposals.latest_pending(chat_id, thread_id)
-    if row is None or row.fate is not None:
-        return None
-    return row
-
-
 async def _press_gate(
     cb: CallbackQuery,
     callback_answer: CallbackAnswer,
@@ -278,7 +258,7 @@ async def _press_gate(
     assert cb.bot is not None
     assert cb.message is not None
     assert not isinstance(cb.message, InaccessibleMessage)
-    row = await _resolve_row(
+    row = await resolve_pending_row(
         proposals,
         data,
         chat_id=cb.message.chat.id,
@@ -321,7 +301,92 @@ async def _press_gate(
     return row, actor, decision_kind
 
 
-async def _run_doctor_confirm(  # noqa: PLR0913, PLR0915 — the press seam bundle
+async def _write_decision_fate(
+    proposals: ObserverProposalsRepo,
+    row: ProposalRow,
+    *,
+    actor_role: str | None,
+    presser_id: int,
+    effect_id: int | None,
+) -> None:
+    """Clarify 14: committed == chain head → confirmed; differing →
+    edited_confirmed with the {first, final} diff."""
+    first = await proposals.chain_first_payload(row.id)
+    if first == row.payload:
+        await proposals.set_fate(
+            row.id,
+            ProposalFate.CONFIRMED,
+            actor_id=presser_id,
+            actor_role=actor_role,
+            effect_event_id=effect_id,
+        )
+    else:
+        await proposals.set_fate(
+            row.id,
+            ProposalFate.EDITED_CONFIRMED,
+            actor_id=presser_id,
+            actor_role=actor_role,
+            edit_diff={"first": first, "final": row.payload},
+            effect_event_id=effect_id,
+        )
+    logger.info(
+        "observer_proposal_confirmed",
+        pid=row.id,
+        kind=row.kind.value,
+        edited=first != row.payload,
+        manager_id=presser_id,
+    )
+
+
+async def _pending_or_drop(
+    proposals: ObserverProposalsRepo,
+    row_id: int,
+    *,
+    presser_id: int,
+    log_extra: dict[str, Any],
+) -> ProposalRow | None:
+    """Post-work CR: re-resolve UNDER the topic lock — two presses can both
+    pass the gate before either body runs (run_exclusive only serializes the
+    bodies), and the first body is what writes the fate. None = already
+    resolved; the caller drops instead of re-sending / re-committing."""
+    fresh = await proposals.get(row_id)
+    if fresh is None or fresh.fate is not None:
+        logger.info(
+            "observer_press_already_resolved",
+            manager_id=presser_id,
+            **log_extra,
+        )
+        return None
+    return fresh
+
+
+async def _execute_relay(
+    dishka_container: AsyncContainer,
+    *,
+    row: ProposalRow,
+    presser_id: int,
+    topic: TopicCase,
+    log_extra: dict[str, Any],
+) -> None:
+    """Task 8: the deterministic send from the row payload (fork B-ii).
+    Resolved from the REQUEST container — a 6th FromDishka would break the
+    handlers.md §2 cap; the press seam already carries it. Post-work CR: a
+    failure AFTER the DM/lab post already landed must never die as a generic
+    task error — page the error topic with the relay identity; buttons stay
+    for the G7 retry (the executor skips an already-delivered leg via the
+    relay stamp)."""
+    executor = await dishka_container.get(RelayExecutor)
+    try:
+        await executor.execute(row=row, presser_id=presser_id, topic=topic)
+    except Exception:
+        logger.exception(
+            "observer_relay_execute_failed",
+            manager_id=presser_id,
+            **log_extra,
+        )
+
+
+async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
     cb: CallbackQuery,
     state: FSMContext,
     callback_answer: CallbackAnswer,
@@ -406,39 +471,14 @@ async def _run_doctor_confirm(  # noqa: PLR0913, PLR0915 — the press seam bund
             getattr(signals, "decision_committed", False)
         )
 
-    async def _write_decision_fate() -> None:
-        # Clarify 14: committed == chain head → confirmed; differing →
-        # edited_confirmed with the {first, final} diff.
-        first = await proposals.chain_first_payload(row.id)
-        effect_id = getattr(tool_context.signals, "decision_event_id", None)
-        role = actor.clinician_kind if actor is not None else None
-        if first == row.payload:
-            await proposals.set_fate(
-                row.id,
-                ProposalFate.CONFIRMED,
-                actor_id=presser_id,
-                actor_role=role,
-                effect_event_id=effect_id,
-            )
-        else:
-            await proposals.set_fate(
-                row.id,
-                ProposalFate.EDITED_CONFIRMED,
-                actor_id=presser_id,
-                actor_role=role,
-                edit_diff={"first": first, "final": row.payload},
-                effect_event_id=effect_id,
-            )
-        logger.info(
-            "observer_proposal_confirmed",
-            pid=row.id,
-            kind=row.kind.value,
-            edited=first != row.payload,
-            manager_id=presser_id,
-        )
-
     async def _on_success() -> None:
-        await _write_decision_fate()
+        await _write_decision_fate(
+            proposals,
+            row,
+            actor_role=actor.clinician_kind if actor is not None else None,
+            presser_id=presser_id,
+            effect_id=getattr(tool_context.signals, "decision_event_id", None),
+        )
         fresh = await state.get_data()
         signals = tool_context.signals
         if signals.verdict_committed:
@@ -482,12 +522,19 @@ async def _run_doctor_confirm(  # noqa: PLR0913, PLR0915 — the press seam bund
     # re-queue). Branch by row kind: a relay is a deterministic send from the
     # row payload; a decision keeps the f5 confirm_turn invariant chain.
     async def _confirm_body() -> None:
+        fresh_row = await _pending_or_drop(
+            proposals, row.id, presser_id=presser_id, log_extra=log_extra
+        )
+        if fresh_row is None:
+            return
         if row.kind is ObserverProposalKind.RELAY_OUT:
-            # Task 8: the deterministic send from the row payload (fork B-ii).
-            # Resolved from the REQUEST container here — a 6th FromDishka would
-            # break the handlers.md §2 cap; the press seam already carries it.
-            executor = await dishka_container.get(RelayExecutor)
-            await executor.execute(row=row, presser_id=presser_id, topic=topic)
+            await _execute_relay(
+                dishka_container,
+                row=fresh_row,
+                presser_id=presser_id,
+                topic=topic,
+                log_extra=log_extra,
+            )
             return
         await confirm_turn(
             _deps(

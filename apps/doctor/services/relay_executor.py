@@ -6,8 +6,10 @@ re-resolve `assigned_to` at send time (edge 5 — a changed manager wins; none �
 a visible failure note on the proposal, buttons kept, G7 retry) and deliver a
 named DM (plain `bot.*` — DMs are not the 20/min group budget). Lab relays ride
 `LabDispatcher.deliver` into the girl's lab topic, the UZ half Latin-guarded at
-the seam, natively quoting the p-anchor. On success, in order: candidate event
-→ `record_relay_sent` → fate CONFIRMED/EDITED_CONFIRMED → sent-stamp + strip.
+the seam, natively quoting the p-anchor. On success, in order: delivery →
+`record_relay_sent` (immediately — the stamp is the retry-safety marker) →
+candidate event → fate CONFIRMED/EDITED_CONFIRMED → sent-stamp + strip; a retry
+press on a stamped row resumes the bookkeeping instead of re-sending.
 """
 
 from __future__ import annotations
@@ -15,7 +17,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 import structlog
-from aiogram.types import InputMediaDocument, InputMediaPhoto, MediaUnion
+from aiogram.types import (
+    InputMediaDocument,
+    InputMediaPhoto,
+    InputMediaVideo,
+    MediaUnion,
+)
 
 from libs.core.timezone import now_tashkent
 from libs.core.uzbek_latin import guard_uzbek_latin
@@ -25,6 +32,7 @@ from libs.templates.observer import ObserverTemplates
 
 if TYPE_CHECKING:
     from aiogram import Bot
+    from aiogram.types import Message
 
     from apps.doctor.config import DoctorRegistry
     from apps.doctor.models.case import DoctorCase
@@ -39,6 +47,15 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 _CAPTION_MAX = 1024
+
+
+def _input_media(kind: str, fid: str, caption: str | None) -> MediaUnion:
+    """One album item by its snapshot kind (photo/video/document 3-way)."""
+    if kind == "photo":
+        return InputMediaPhoto(media=fid, caption=caption)
+    if kind == "video":
+        return InputMediaVideo(media=fid, caption=caption)
+    return InputMediaDocument(media=fid, caption=caption)
 
 
 class RelayExecutor:
@@ -87,14 +104,31 @@ class RelayExecutor:
         payload = row.payload
         recipient = str(payload.get("recipient", ""))
         doctor_name = self._doctor_name(topic.case)
-        if recipient == "manager":
-            sent_ids = await self._deliver_manager(row, topic, doctor_name)
-            if sent_ids is None:
+        if row.relay is not None:
+            # Post-work CR: a prior press already DELIVERED but died in the
+            # bookkeeping below (the relay stamp is written right after the
+            # send) — never re-send; resume with the recorded message ids.
+            sent_ids = [int(i) for i in row.relay.get("sent_msg_ids", [])]
+            logger.warning(
+                "observer_relay_resumed_after_partial_failure",
+                pid=row.id,
+                case_id=topic.case.id,
+                sent_msg_ids=sent_ids,
+            )
+        elif recipient == "manager":
+            delivered = await self._deliver_manager(row, topic, doctor_name)
+            if delivered is None:
                 return False
-            recipient_name = await self._manager_name(topic.case)
+            sent_ids = delivered
+            await self._record_sent(row.id, recipient, sent_ids)
         else:
             sent_ids = [await self._deliver_lab(row, topic, doctor_name)]
-            recipient_name = ObserverTemplates.recipient_lab_name()
+            await self._record_sent(row.id, recipient, sent_ids)
+        recipient_name = (
+            await self._manager_name(topic.case)
+            if recipient == "manager"
+            else ObserverTemplates.recipient_lab_name()
+        )
         event_id = await self._sink.doctor_message(
             contact_id=topic.case.contact_id,
             recipient=recipient,
@@ -109,14 +143,6 @@ class RelayExecutor:
             answers_event_id=self._m_anchor(payload),
             dialog_id=None,
             created_by=presser_id,
-        )
-        await self._proposals.record_relay_sent(
-            row.id,
-            {
-                "recipient": recipient,
-                "sent_msg_ids": sent_ids,
-                "sent_at": now_tashkent().isoformat(),
-            },
         )
         first = await self._proposals.chain_first_payload(row.id)
         if first == row.payload:
@@ -153,6 +179,20 @@ class RelayExecutor:
         )
         return True
 
+    async def _record_sent(
+        self, pid: int, recipient: str, sent_ids: list[int]
+    ) -> None:
+        """Stamp the relay right AFTER the send (post-work CR): the stamp is
+        what lets a retry press resume the bookkeeping instead of re-sending."""
+        await self._proposals.record_relay_sent(
+            pid,
+            {
+                "recipient": recipient,
+                "sent_msg_ids": sent_ids,
+                "sent_at": now_tashkent().isoformat(),
+            },
+        )
+
     # -- delivery halves ----------------------------------------------------
 
     async def _deliver_manager(
@@ -172,14 +212,7 @@ class RelayExecutor:
             return None
         payload = row.payload
         text = f"{doctor_name}:\n{payload.get('text_ru', '')}"
-        files = list(
-            zip(
-                [str(f) for f in payload.get("file_ids", [])],
-                [str(k) for k in payload.get("file_kinds", [])],
-                strict=False,
-            )
-        )
-        return await self._compose_dm(assigned, text, files)
+        return await self._compose_dm(assigned, text, self._files(payload))
 
     async def _deliver_lab(
         self, row: ProposalRow, topic: TopicCase, doctor_name: str
@@ -201,17 +234,23 @@ class RelayExecutor:
         return await self._lab.deliver(
             send_id=send_id,
             text_uz=f"{doctor_name}:\n{guarded}",
-            files=list(
-                zip(
-                    [str(f) for f in payload.get("file_ids", [])],
-                    [str(k) for k in payload.get("file_kinds", [])],
-                    strict=False,
-                )
-            ),
+            files=self._files(payload),
             reply_to_message_id=reply_to,
         )
 
     # -- helpers --------------------------------------------------------------
+
+    @staticmethod
+    def _files(payload: dict[str, Any]) -> list[tuple[str, str]]:
+        """The row's `(file_id, kind)` pairs, both delivery halves' shared
+        shape for `_compose_dm` / `LabDispatcher.deliver`."""
+        return list(
+            zip(
+                [str(f) for f in payload.get("file_ids", [])],
+                [str(k) for k in payload.get("file_kinds", [])],
+                strict=False,
+            )
+        )
 
     async def _compose_dm(
         self, chat_id: int, text: str, files: list[tuple[str, str]]
@@ -219,7 +258,8 @@ class RelayExecutor:
         """Locked rule 8: text + 1 file → one captioned send; text + N same-kind
         files → one album with the caption on the first item; a caption over
         `_CAPTION_MAX` (or mixed kinds) → the text message first, then bare
-        files. DMs ride plain `bot.*` (not the group budget)."""
+        files. Kinds are the snapshot 3-way (photo/video/document). DMs ride
+        plain `bot.*` (not the group budget)."""
         ids: list[int] = []
         caption_fits = len(text) <= _CAPTION_MAX
         kinds = {k for _, k in files}
@@ -228,24 +268,14 @@ class RelayExecutor:
             return [msg.message_id]
         if len(files) == 1 and caption_fits:
             fid, kind = files[0]
-            sent = (
-                await self._bot.send_photo(chat_id=chat_id, photo=fid, caption=text)
-                if kind == "photo"
-                else await self._bot.send_document(
-                    chat_id=chat_id, document=fid, caption=text
-                )
-            )
+            sent = await self._send_one(chat_id, fid, kind, caption=text)
             return [sent.message_id]
         if len(kinds) == 1 and len(files) > 1:
             media_kind = next(iter(kinds))
             media: list[MediaUnion] = []
             for i, (fid, _kind) in enumerate(files):
                 cap = text if (i == 0 and caption_fits) else None
-                media.append(
-                    InputMediaPhoto(media=fid, caption=cap)
-                    if media_kind == "photo"
-                    else InputMediaDocument(media=fid, caption=cap)
-                )
+                media.append(_input_media(media_kind, fid, cap))
             if not caption_fits:
                 msg = await self._bot.send_message(chat_id=chat_id, text=text)
                 ids.append(msg.message_id)
@@ -256,13 +286,27 @@ class RelayExecutor:
         msg = await self._bot.send_message(chat_id=chat_id, text=text)
         ids.append(msg.message_id)
         for fid, kind in files:
-            sent = (
-                await self._bot.send_photo(chat_id=chat_id, photo=fid)
-                if kind == "photo"
-                else await self._bot.send_document(chat_id=chat_id, document=fid)
-            )
+            sent = await self._send_one(chat_id, fid, kind, caption=None)
             ids.append(sent.message_id)
         return ids
+
+    async def _send_one(
+        self, chat_id: int, fid: str, kind: str, *, caption: str | None
+    ) -> Message:
+        """One file by its snapshot kind (post-work CR: `video` keeps native
+        playback — the snapshot registry is a photo/document/video 3-way,
+        УЗИ videos are real relay content)."""
+        if kind == "photo":
+            return await self._bot.send_photo(
+                chat_id=chat_id, photo=fid, caption=caption
+            )
+        if kind == "video":
+            return await self._bot.send_video(
+                chat_id=chat_id, video=fid, caption=caption
+            )
+        return await self._bot.send_document(
+            chat_id=chat_id, document=fid, caption=caption
+        )
 
     async def _append_failure_note(self, row: ProposalRow) -> None:
         """G7: append the visible failure note, KEEP the buttons for a retry."""

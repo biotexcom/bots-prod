@@ -45,6 +45,7 @@ from libs.flows.observer_proposals import (
     ProposalFate,
     ProposalRow,
     append_sent_stamp,
+    resolve_pending_row,
 )
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
@@ -168,6 +169,17 @@ def create_lab_dialog_router() -> Router:  # noqa: C901
             # Commit-what-is-on-screen (f7 locked rule 5): the press body runs
             # OFF-handler under the topic lock; run_exclusive AWAITS an
             # in-flight turn — no queue pre-checks, no stale re-queue.
+            # Post-work CR: re-check UNDER the lock — a second press queued
+            # behind an in-flight commit would re-post the same message; the
+            # first commit clears the FSM state at its end, so the second body
+            # drops here (a FAILED commit keeps the state → retry still works).
+            if await state.get_state() != BrainDialogSG.in_dialog.state:
+                logger.info(
+                    "lab_confirm_already_committed",
+                    lab_id=cfg.lab_id,
+                    manager_id=presser_id,
+                )
+                return
             final_msg_id = await _commit_lab_verdict(
                 cb=cb,
                 cfg=cfg,
@@ -246,27 +258,6 @@ def create_lab_dialog_router() -> Router:  # noqa: C901
     return router
 
 
-async def _resolve_row(
-    proposals: ObserverProposalsRepo,
-    data: dict[str, Any],
-    *,
-    chat_id: int,
-    thread_id: int | None,
-) -> ProposalRow | None:
-    """f7 §4.5 step 1 (lab flavour): the FSM stash first, the topic's latest
-    pending row as the fallback. None = nothing pending (stale keyboard) — the
-    commit still runs, only the fate write is skipped."""
-    row: ProposalRow | None = None
-    pid = data.get("pending_proposal_id")
-    if pid:
-        row = await proposals.get(int(pid))
-    if row is None or row.fate is not None:
-        row = await proposals.latest_pending(chat_id, thread_id)
-    if row is None or row.fate is not None:
-        return None
-    return row
-
-
 def _confirm_gate(
     cb: CallbackQuery, registry: dict[int, LabConfig]
 ) -> tuple[LabConfig, int, int] | None:
@@ -296,7 +287,9 @@ async def _press_row(
     """Press-time resolve: the repo (6th dep, via the container) + the pending
     row — BEFORE the lock wait, so the fate targets what was on screen."""
     proposals = await container.get(ObserverProposalsRepo)
-    row = await _resolve_row(proposals, data, chat_id=chat_id, thread_id=thread_id)
+    row = await resolve_pending_row(
+        proposals, data, chat_id=chat_id, thread_id=thread_id
+    )
     return proposals, row
 
 
@@ -309,7 +302,9 @@ async def _write_cancel_fate(
     actor_id: int,
 ) -> None:
     """◀ writes the pending row's CANCELLED fate (f7 §4.14); no row → no-op."""
-    row = await _resolve_row(proposals, data, chat_id=chat_id, thread_id=thread_id)
+    row = await resolve_pending_row(
+        proposals, data, chat_id=chat_id, thread_id=thread_id
+    )
     if row is not None:
         await proposals.set_fate(row.id, ProposalFate.CANCELLED, actor_id=actor_id)
         logger.info(

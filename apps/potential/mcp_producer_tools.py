@@ -45,6 +45,7 @@ from apps.potential.services.track_state.verdict_plan import compute_verdict_pla
 from libs.core.timezone import TASHKENT, business_today
 from libs.doctor_link import DoctorCaseNotFoundError, DoctorDispatcher
 from libs.files.repo import FilesRepository
+from libs.flows.observer_proposals import ObserverProposalsRepo
 from libs.lab_link import LabDispatcher, LabLinkProgram, LabNotLoadedError
 from libs.llm.mcp.registry import (
     AssistantTool,
@@ -1017,8 +1018,6 @@ async def _close_answered_inbox_item(
     `record_relay_answered` on its proposal row (doctor-born items carry the
     proposal row id as their group_key). Failures log — the delivery already
     happened; the badge simply stays lit for a manual mark-read."""
-    from libs.flows.observer_proposals import ObserverProposalsRepo
-
     try:
         fetcher = await req.get(CardFetcher)
         card = await fetcher.fetch_card(

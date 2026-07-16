@@ -95,6 +95,11 @@ Doctor-flow rows:
 | `observer_fate_write_failed` | ERROR | the fate hook / press bookkeeping — the reply/commit stands, the row write broke | `chat_id`, `thread_id`, `surface` |
 | `observer_sent_stamp_edit_failed` | WARNING | `libs/flows/observer_proposals.py::append_sent_stamp` (G9 tolerated) | `chat_id`, `message_id`, `error` |
 | `observer_relay_no_manager` | ERROR | `services/relay_executor.py::_deliver_manager` — the girl has no assigned manager | `pid`, `case_id`, `contact_id` |
+| `observer_press_already_resolved` | INFO | `features/dialog/handlers.py::_pending_or_drop` — the under-lock re-check drops a press whose row another press already resolved (post-work CR) | `pid`, `case_id`, `contact_id`, `manager_id`, `flow_run_id` |
+| `observer_relay_execute_failed` | ERROR | `features/dialog/handlers.py::_execute_relay` — the executor died mid-flight; buttons stay for the G7 retry | `pid`, `case_id`, `contact_id`, `manager_id`, `flow_run_id` |
+| `observer_relay_resumed_after_partial_failure` | WARNING | `services/relay_executor.py::execute` — a retry press found the relay stamp and resumed the bookkeeping instead of re-sending | `pid`, `case_id`, `sent_msg_ids` |
+| `observer_decision_contact_missing` | WARNING | `mcp_tools_decision.py::_commit_program_switch` — the code-supplied contact_id resolves to no row (wiring anomaly, not a business state) | `contact_id`, `tool` |
+| `lab_confirm_already_committed` | INFO | `apps/lab/features/dialog/handlers.py` press body — the under-lock state re-check drops a duplicate ✅ (post-work CR) | `lab_id`, `manager_id` |
 | `observer_tool_refused` | INFO | `mcp_tools_observer.py` / `mcp_tools_decision.py` — every validation refusal | `tool`, `reason`, `case_id`, `manager_id` |
 | `observer_tool_no_case` / `_case_gone` / `_no_duty` | ERROR | same (seam/registry defects) | `case_id`, `manager_id` |
 

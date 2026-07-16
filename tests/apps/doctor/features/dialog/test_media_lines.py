@@ -5,6 +5,7 @@ line + an error-topic page."""
 from __future__ import annotations
 
 import asyncio
+import contextlib
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
@@ -111,3 +112,37 @@ async def test_bare_file_still_ignored() -> None:
         await _handle_media(msg, AsyncMock(), dialog, conductor, transcriber)
     conductor.submit.assert_not_awaited()
     assert any(e["event"] == "doctor_dialog_media_ignored" for e in logs)
+
+
+async def test_voice_download_exception_degrades_to_unavailable_line() -> None:
+    # Post-work CR gap 5: the broad except around get_file/download/transcribe
+    # was never exercised by an actual EXCEPTION (only a None transcript) —
+    # the line must still land as the honest unavailable marker, never a lost
+    # turn, and the failure must page the error topic.
+    dialog, conductor, transcriber = _deps("unused")
+    voice = MagicMock()
+    voice.file_id = "v-broken"
+    msg = _msg(voice=voice)
+    msg.bot.get_file.side_effect = RuntimeError("network down")
+    with structlog.testing.capture_logs() as logs:
+        await _handle_media(msg, AsyncMock(), dialog, conductor, transcriber)
+        await _settle(conductor)
+    line = conductor.submit.await_args.args[1]
+    assert line.text == VOICE_TRANSCRIPT_UNAVAILABLE
+    assert any(e["event"] == "voice_transcribe_failed" for e in logs)
+
+
+async def test_voice_task_supervisor_logs_escaped_exception() -> None:
+    # Post-work CR gap 5b: the done-callback pages the error topic when the
+    # spawned voice task itself dies outside the inner catch.
+    from apps.doctor.features.dialog.handlers import _log_voice_task_failure
+
+    async def _boom() -> None:
+        raise RuntimeError("escaped")
+
+    task = asyncio.get_running_loop().create_task(_boom())
+    with contextlib.suppress(RuntimeError):
+        await task
+    with structlog.testing.capture_logs() as logs:
+        _log_voice_task_failure(task)
+    assert any(e["event"] == "voice_transcribe_task_failed" for e in logs)

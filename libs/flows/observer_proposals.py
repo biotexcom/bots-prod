@@ -475,6 +475,30 @@ def build_reply_fate_hook(
     return hook
 
 
+async def resolve_pending_row(
+    proposals: ObserverProposalsRepo,
+    data: dict[str, Any],
+    *,
+    chat_id: int,
+    thread_id: int | None,
+) -> ProposalRow | None:
+    """f7 §4.5 step 1: the FSM stash first, the topic's latest pending row as
+    the fallback (a tool-raised proposal never stashes — Task 6). Returns None
+    when nothing PENDING exists (stale keyboard). Shared by both group ✅/◀
+    press handlers (doctor + lab) — the resolve rule is identical either way,
+    only what a missing row means to the CALLER differs (gate refusal vs
+    skip-the-fate-write)."""
+    row: ProposalRow | None = None
+    pid = data.get("pending_proposal_id")
+    if pid:
+        row = await proposals.get(int(pid))
+    if row is None or row.fate is not None:
+        row = await proposals.latest_pending(chat_id, thread_id)
+    if row is None or row.fate is not None:
+        return None
+    return row
+
+
 async def append_sent_stamp(
     sender: GroupSender,
     *,

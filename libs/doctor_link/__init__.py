@@ -169,7 +169,7 @@ class CandidateDoctorSink(Protocol):
         when_date: str | None,
         note: str | None,
         clinician_id: int,
-        clinician_kind: str,
+        clinician_kind: ClinicianKind,
         created_by: int,
         dialog_id: int | None,
     ) -> int:

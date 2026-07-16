@@ -204,8 +204,12 @@
   pending/open/recent readers, sweep `expire_pending_for_topic`); plus the pure
   STATE composer `build_observer_state_lines` (the three English-labelled brain
   lines — labels are pinned interface tokens), the tolerant `append_sent_stamp`
-  (edit failure = WARNING, the DB row is the truth — G9) and
-  `brain_version_at_boot` (git sha of `ai/`, fallback `unknown`).
+  (edit failure = WARNING, the DB row is the truth — G9),
+  `brain_version_at_boot` (git sha of `ai/`, fallback `unknown`), and
+  `resolve_pending_row` (the ✅/◀ PRESS-side row resolve: FSM stash first, the
+  topic's latest pending row as the fallback, None on a stale keyboard) — the
+  doctor and lab dialog handlers each had a byte-identical private copy of this
+  until the simplification pass unified them here (post-f7).
 - **Extension points:** new fate = new `ProposalFate` member + text value (no db
   enum); new proposal kind = `ObserverProposalKind` member; the analytics
   derivatives (inbox / scorecard / misses / latencies) stay SQL QUERIES over the

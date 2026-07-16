@@ -264,3 +264,67 @@ async def test_append_sent_stamp_tolerates_edit_failure() -> None:
             sender, chat_id=-100, message_id=5, body="b", recipient_name="Alla"
         )  # must not raise — G9: the DB row is the truth
     assert any(r["event"] == "observer_sent_stamp_edit_failed" for r in logs)
+
+
+# ---- non-DB: the fate hook + the shared press-side row resolve --------------
+
+
+def _mock_row(rid: int, *, fate: ProposalFate | None = None) -> Any:
+    from types import SimpleNamespace
+
+    return SimpleNamespace(id=rid, fate=fate)
+
+
+async def test_fate_hook_supersedes_previous_pending_of_same_kind() -> None:
+    # Post-work CR gap 1: a second raise of the SAME kind must mark the
+    # previous pending row superseded and stash the NEW id (never tested
+    # through the hook before — only via the repo method directly).
+    from libs.flows.brain_dialog import ReplyPosted
+    from libs.flows.observer_proposals import build_reply_fate_hook
+
+    repo = AsyncMock(spec=ObserverProposalsRepo)
+    repo.pending_of_kind.return_value = _mock_row(5)
+    repo.insert_raise.return_value = 6
+    state = AsyncMock()
+    hook = build_reply_fate_hook(
+        proposals=repo,
+        state=state,
+        surface="doctor_1st",
+        contact_id=1,
+        chat_id=-100,
+        thread_id=7,
+        model="m",
+        trigger_span={},
+    )
+    await hook(
+        ReplyPosted(
+            body="Вердикт: годна.",
+            is_confirm=True,
+            facts_raw='{"kind": "verdict"}',
+            msg_ids=(11,),
+        )
+    )
+    repo.mark_superseded.assert_awaited_once_with(5, 6)
+    state.update_data.assert_awaited_once_with(pending_proposal_id=6)
+
+
+async def test_resolve_pending_row_stash_fallback_and_stale() -> None:
+    # Post-work CR gap 4: the shared press-side resolve — a fated stash falls
+    # back to the topic's latest pending; nothing pending resolves to None.
+    from libs.flows.observer_proposals import resolve_pending_row
+
+    repo = AsyncMock(spec=ObserverProposalsRepo)
+    repo.get.return_value = _mock_row(3, fate=ProposalFate.SUPERSEDED)
+    repo.latest_pending.return_value = _mock_row(9)
+    row = await resolve_pending_row(
+        repo, {"pending_proposal_id": 3}, chat_id=-100, thread_id=7
+    )
+    assert row is not None and row.id == 9
+
+    repo.latest_pending.return_value = None
+    assert (
+        await resolve_pending_row(
+            repo, {"pending_proposal_id": 3}, chat_id=-100, thread_id=7
+        )
+        is None
+    )

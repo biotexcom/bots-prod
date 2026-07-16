@@ -5,7 +5,10 @@ number of writers becomes ONE brain turn on the full picture: each line is
 `#id`-tagged and speaker-attributed, the first turn wraps them into the whole
 PLACE / HISTORY / STATE picture, and a REBUILD outcome (newer lines landed while
 the turn ran) re-runs on the grown batch. The doctor holds context across turns
-via the Task-4 Redis session store.
+via the Task-4 Redis session store. f7: this runner is also the observer's
+write path — it builds the `on_reply_posted` fate hook (every posted raise
+persists an `observer_proposals` row) and prepends the observer STATE lines
+(pending / open questions / recent relays) on the first turn.
 """
 
 from __future__ import annotations

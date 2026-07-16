@@ -7,6 +7,7 @@ an unassigned manager keeps the buttons (G7)."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
@@ -287,3 +288,52 @@ async def test_answering_relay_writes_answers_topic_message_id() -> None:
     assert ok is True
     ev = d.sink.doctor_message.await_args.kwargs
     assert ev["answers_event_id"] == 345  # the adapter resolves its topic msg id
+
+
+async def test_telegram_failure_before_stamp_writes_nothing() -> None:
+    # Post-work CR gap 2: the send died → the exception surfaces to the press
+    # seam (which pages the error topic) and NO false bookkeeping is written —
+    # no relay stamp, no candidate event, no fate.
+    d = _Deps()
+    d.bot.send_photo.side_effect = RuntimeError("telegram down")
+    with pytest.raises(RuntimeError):
+        await d.executor().execute(row=_row(), presser_id=500, topic=_topic())
+    d.proposals.record_relay_sent.assert_not_awaited()
+    d.sink.doctor_message.assert_not_awaited()
+    d.proposals.set_fate.assert_not_awaited()
+
+
+async def test_stamped_row_resumes_bookkeeping_without_resending() -> None:
+    # Post-work CR: a retry press on a row whose relay stamp exists (delivery
+    # landed, bookkeeping died) must NOT re-send — it resumes: event → fate →
+    # sent-stamp, reusing the recorded message ids.
+    d = _Deps()
+    row = _row()
+    stamped = replace(
+        row,
+        relay={
+            "recipient": "manager",
+            "sent_msg_ids": [702],
+            "sent_at": "2026-07-16T12:00:00+05:00",
+        },
+    )
+    ok = await d.executor().execute(row=stamped, presser_id=500, topic=_topic())
+    assert ok is True
+    d.bot.send_photo.assert_not_awaited()  # no duplicate DM
+    d.bot.send_message.assert_not_awaited()
+    d.proposals.record_relay_sent.assert_not_awaited()  # stamp already there
+    d.sink.doctor_message.assert_awaited_once()  # the bookkeeping completes
+    d.proposals.set_fate.assert_awaited_once()
+
+
+async def test_video_relay_keeps_native_playback() -> None:
+    # Post-work CR (type review #7): a relayed УЗИ video rides send_video /
+    # InputMediaVideo — never send_document (playback would be lost).
+    d = _Deps()
+    d.bot.send_video = AsyncMock(return_value=MagicMock(message_id=706))
+    row = _row({"file_ids": ["f-vid"], "file_kinds": ["video"]})
+    d.proposals.chain_first_payload.return_value = dict(row.payload)
+    ok = await d.executor().execute(row=row, presser_id=500, topic=_topic())
+    assert ok is True
+    d.bot.send_video.assert_awaited_once()
+    d.bot.send_document.assert_not_awaited()

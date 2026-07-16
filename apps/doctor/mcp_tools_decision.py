@@ -217,6 +217,14 @@ async def _commit_program_switch(
     try:
         contact = await contacts.get_by_id(ctx.contact_id or 0)
     except ContactNotFoundError:
+        # contact_id is CODE-supplied (the topic's own case link) — a missing
+        # row is a wiring/deletion anomaly, not a business state; the event's
+        # prev_program=None must stay distinguishable in the logs (§5).
+        logger.warning(
+            "observer_decision_contact_missing",
+            contact_id=ctx.contact_id,
+            tool="record_decision",
+        )
         contact = None
     sink = await ctx.container.get(CandidateDoctorSink)
     event_id: int = await sink.program_switched_by_doctor(

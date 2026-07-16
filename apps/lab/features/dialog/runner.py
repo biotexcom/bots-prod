@@ -4,7 +4,10 @@ Mirrors the doctor runner (§4.5) in the lab flavour: a burst of operator lines 
 one girl-topic (or the girl-less General questions thread) becomes ONE composer
 turn on the full picture. The lab has NO speaker attribution (A1 is doctor-side)
 and NO MCP tools — the INPUT block is the newline-joined RAW lines; the commit is
-pure code, driven from the confirm handler.
+pure code, driven from the confirm handler. f7: girl-topic turns also carry the
+observer machinery — the first turn rides the observer STATE lines and every
+posted reply passes the `on_reply_posted` fate hook (General stays hook-free,
+C26 deliver-only).
 """
 
 from __future__ import annotations

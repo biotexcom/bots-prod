@@ -465,6 +465,44 @@ async def test_confirm_sink_failure_keeps_dialog_open(mocks: _Mocks) -> None:
     )
     await _wait(lambda: mocks.sink.lab_message.await_count > 0)
     assert await _state(storage).get_state() == BrainDialogSG.in_dialog.state
+    # post-work CR gap 3: a failed commit writes NO fate and NO sent-stamp —
+    # the row stays pending for the retry press.
+    mocks.proposals.set_fate.assert_not_awaited()
+    await mocks.conductor.shutdown()
+
+
+async def test_second_press_after_commit_cleared_state_never_reposts(
+    mocks: _Mocks,
+) -> None:
+    # Post-work CR: the first press's commit clears the FSM state at its end;
+    # a second press queued behind it must drop inside the locked body — the
+    # guard reads the state UNDER the lock, so the duplicate never posts.
+    mocks.conductor = _real_conductor()
+    storage = MemoryStorage()
+    state = _state(storage)
+    await state.set_data(
+        {
+            "send_id": 5,
+            "contact_id": 101,
+            "confirm_body": "Javob",
+            "confirm_facts": '{"text_ru": "Ответ"}',
+            "dialog_msg_ids": [600],
+            "initiator_id": 9001,
+        }
+    )
+    await state.set_state(None)  # the first commit already ended the dialog
+    container = make_async_container(_Deps(mocks))
+    handler = _handler(create_lab_dialog_router().callback_query, "on_lab_confirm")
+    try:
+        async with container() as req:
+            with structlog.testing.capture_logs() as logs:
+                await handler(_cb(), state=state, dishka_container=req)
+                await asyncio.sleep(0.05)
+    finally:
+        await container.close()
+    mocks.sink.lab_message.assert_not_awaited()  # never re-posted
+    mocks.bot.send_message.assert_not_awaited()
+    assert any(e["event"] == "lab_confirm_already_committed" for e in logs)
     await mocks.conductor.shutdown()
 
 

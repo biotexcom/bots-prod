@@ -139,3 +139,14 @@ async def test_stranger_is_none() -> None:
     for kind in DecisionKind:
         assert await _resolve(_STRANGER_TG, kind, g=1) is None
         assert await _resolve(_STRANGER_TG, kind, g=2) is None
+
+
+def test_decision_kind_values_are_valid_observer_proposal_kinds() -> None:
+    # Post-work drift-lock (type review #8): the brain writes DecisionKind
+    # values into [[FACTS:]] and _classify_reply parses them as
+    # ObserverProposalKind — two enums that libs/apps boundaries keep apart.
+    # A renamed value on either side would silently fall to the VERDICT
+    # fallback; this pin turns that drift into a red test.
+    from libs.flows.observer_proposals import ObserverProposalKind
+
+    assert {k.value for k in DecisionKind} <= {k.value for k in ObserverProposalKind}

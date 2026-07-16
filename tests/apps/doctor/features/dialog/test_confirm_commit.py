@@ -287,7 +287,9 @@ async def test_press_resolves_pending_row_and_runs_confirm_under_lock() -> None:
     seen: list[ToolContext] = []
     state = await _drive(_cb(), mocks, conductor, MemoryStorage(), seen, commits=True)
     await _wait(lambda: mocks["board"].commit_verdict_surface.await_count > 0)
-    mocks["proposals"].get.assert_awaited_once_with(_PID)
+    # gate resolve + the under-lock re-check (post-work CR) = two reads
+    assert mocks["proposals"].get.await_count == 2
+    mocks["proposals"].get.assert_awaited_with(_PID)
     kwargs = mocks["board"].commit_verdict_surface.await_args.kwargs
     assert kwargs["case_id"] == _CASE_ID
     assert kwargs["verdict"].text == "Вердикт: сначала лечение."
@@ -310,6 +312,55 @@ async def test_press_on_missing_or_fated_row_strips_and_logs_stale() -> None:
     cb.bot.edit_message_reply_markup.assert_awaited_once()  # keyboard stripped
     assert cb.bot.edit_message_reply_markup.await_args.kwargs["reply_markup"] is None
     assert any(e["event"] == "observer_confirm_stale_row" for e in logs)
+    await conductor.shutdown()
+
+
+async def test_body_recheck_drops_row_resolved_between_gate_and_lock() -> None:
+    # Post-work CR: two presses can both pass the gate before either body runs;
+    # the body must re-resolve UNDER the lock and drop when the fate is set.
+    row = _row(kind=ObserverProposalKind.RELAY_OUT)
+    mocks = _mocks(row=row)
+    mocks["proposals"].get.side_effect = [
+        row,  # the gate resolve — still pending
+        _row(kind=ObserverProposalKind.RELAY_OUT, fate=ProposalFate.CONFIRMED),
+    ]
+    conductor = _conductor()
+    seen: list[ToolContext] = []
+    with structlog.testing.capture_logs() as logs:
+        await _drive(_cb(), mocks, conductor, MemoryStorage(), seen, commits=False)
+    mocks["relay_executor"].execute.assert_not_awaited()  # never re-sent
+    assert any(e["event"] == "observer_press_already_resolved" for e in logs)
+    await conductor.shutdown()
+
+
+async def test_body_recheck_drops_decision_resolved_between_gate_and_lock() -> None:
+    row = _row(kind=ObserverProposalKind.VERDICT)
+    mocks = _mocks(row=row)
+    mocks["proposals"].get.side_effect = [
+        row,
+        _row(kind=ObserverProposalKind.VERDICT, fate=ProposalFate.CONFIRMED),
+    ]
+    conductor = _conductor()
+    seen: list[ToolContext] = []
+    await _drive(_cb(), mocks, conductor, MemoryStorage(), seen, commits=True)
+    assert not seen  # confirm_turn never ran a second commit turn
+    mocks["board"].commit_verdict_surface.assert_not_awaited()
+    await conductor.shutdown()
+
+
+async def test_relay_executor_failure_is_paged_not_swallowed() -> None:
+    # Post-work CR: a mid-flight executor failure pages the error topic with
+    # the relay identity instead of dying as a generic task error; the press
+    # body must not crash the conductor task.
+    row = _row(kind=ObserverProposalKind.RELAY_OUT)
+    mocks = _mocks(row=row)
+    mocks["relay_executor"].execute.side_effect = RuntimeError("db blip")
+    conductor = _conductor()
+    seen: list[ToolContext] = []
+    with structlog.testing.capture_logs() as logs:
+        await _drive(_cb(), mocks, conductor, MemoryStorage(), seen, commits=False)
+    assert any(e["event"] == "observer_relay_execute_failed" for e in logs)
+    assert not any(e["event"] == "topic_turns_task_failed" for e in logs)
     await conductor.shutdown()
 
 
