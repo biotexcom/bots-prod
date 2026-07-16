@@ -1,9 +1,8 @@
-"""ф5а T9: ✅ on the confirm screen — the D5 double lock (only a rights holder's
-press reaches the model turn), and the CONFIRMED turn runs OFF-handler under the
-topic lock (the webhook never holds the isolation lock across a model turn).
-
-A refusal (the tool said no) must leave the dialog exactly where it was; a press
-while lines are in flight is skipped stale (the rebuild re-presents a fresh ✅)."""
+"""f7 §4.5: ✅ on a proposal — commit-what-is-on-screen. The press resolves the
+pending proposal ROW (FSM stash → latest-pending fallback), gates DECISION kinds
+by the rights matrix (relays are not gated — Clarify 6), then runs the press
+body under the topic lock via `run_exclusive` (a racing line waits, never
+voids). Every outcome writes its fate; a stale row strips and logs."""
 
 from __future__ import annotations
 
@@ -30,9 +29,14 @@ from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.services.board_service import DoctorBoardService
 from apps.doctor.services.dialog_service import DoctorDialogService
 from libs.flows.brain_dialog import BrainDialogSG
-from libs.flows.observer_proposals import ObserverProposalsRepo
+from libs.flows.observer_proposals import (
+    ObserverProposalKind,
+    ObserverProposalsRepo,
+    ProposalConfidence,
+    ProposalFate,
+    ProposalRow,
+)
 from libs.flows.topic_turns import (
-    SYNTHETIC_CONFIRM_PRESS,
     TopicKey,
     TopicLine,
     TopicTurnConductor,
@@ -48,6 +52,7 @@ _MODULE = "apps.doctor.features.dialog.handlers"
 _GROUP = -100_1
 _THREAD = 42
 _CASE_ID = 11
+_PID = 900
 _DOCTOR_TG = 500
 _NURSE_TG = 600
 _KEY = TopicKey(chat_id=_GROUP, thread_id=_THREAD)
@@ -73,6 +78,40 @@ _REGISTRY = DoctorRegistry(
 )
 
 
+def _row(
+    pid: int = _PID,
+    *,
+    kind: ObserverProposalKind = ObserverProposalKind.VERDICT,
+    fate: ProposalFate | None = None,
+    payload: dict[str, Any] | None = None,
+) -> ProposalRow:
+    return ProposalRow(
+        id=pid,
+        contact_id=77,
+        surface="doctor_1st",
+        chat_id=_GROUP,
+        thread_id=_THREAD,
+        kind=kind,
+        confidence=ProposalConfidence.CONFIDENT,
+        summary="s",
+        payload=payload if payload is not None else {"body": "Вердикт"},
+        trigger_span={},
+        brain_version="abc",
+        model="sonnet",
+        proposal_msg_id=610,
+        fate=fate,
+        fate_at=None,
+        fate_actor_id=None,
+        fate_actor_role=None,
+        edit_diff=None,
+        superseded_by=None,
+        wrong_role_presses=0,
+        effect_event_id=None,
+        relay=None,
+        created_at=None,
+    )
+
+
 class _Deps(Provider):
     def __init__(self, *, conductor: TopicTurnConductor, **mocks: Any) -> None:
         super().__init__()
@@ -81,18 +120,20 @@ class _Deps(Provider):
 
     @provide(scope=Scope.APP)
     def dialog(self) -> DoctorDialogService:
-        proposals = AsyncMock(spec=ObserverProposalsRepo)
-        proposals.pending_for_topic.return_value = []
-        proposals.open_relays.return_value = []
-        proposals.recent_confirmed_relays.return_value = []
+        registry_repo = AsyncMock()
+        registry_repo.nurse_id_of_group.return_value = None
+        obs = AsyncMock(spec=ObserverProposalsRepo)
+        obs.pending_for_topic.return_value = []
+        obs.open_relays.return_value = []
+        obs.recent_confirmed_relays.return_value = []
         return DoctorDialogService(
             registry=_REGISTRY,
             case_repo=self._m["case_repo"],
-            registry_repo=AsyncMock(),
+            registry_repo=registry_repo,
             checker=AsyncMock(),
             history=AsyncMock(),
             collected=AsyncMock(),
-            proposals=proposals,
+            proposals=obs,
         )
 
     @provide(scope=Scope.APP)
@@ -107,12 +148,16 @@ class _Deps(Provider):
     def conductor(self) -> TopicTurnConductor:
         return self._conductor
 
+    @provide(scope=Scope.APP)
+    def proposals(self) -> ObserverProposalsRepo:
+        return cast(ObserverProposalsRepo, self._m["proposals"])
+
 
 def _conductor() -> TopicTurnConductor:
     return TopicTurnConductor(TopicTurnQueue(FakeRedis(decode_responses=True)))
 
 
-def _mocks() -> dict[str, Any]:
+def _mocks(*, row: ProposalRow | None = None) -> dict[str, Any]:
     case_repo = AsyncMock(spec=DoctorCaseRepository)
     case_repo.by_thread.return_value = DoctorCase(
         id=_CASE_ID,
@@ -123,10 +168,16 @@ def _mocks() -> dict[str, Any]:
         last_activity_at=datetime(2026, 7, 14, tzinfo=UTC),
         group_db_id=1,
     )
+    proposals = AsyncMock(spec=ObserverProposalsRepo)
+    resolved = row if row is not None else _row()
+    proposals.get.return_value = resolved
+    proposals.latest_pending.return_value = resolved
+    proposals.chain_first_payload.return_value = dict(resolved.payload)
     return {
         "case_repo": case_repo,
         "board": AsyncMock(spec=DoctorBoardService),
         "manager": AsyncMock(spec=DoctorOperatorProcessManager),
+        "proposals": proposals,
     }
 
 
@@ -154,6 +205,7 @@ async def _state(storage: BaseStorage) -> FSMContext:
             "confirm_toast": "Записываю вердикт…",
             "initiator_id": _DOCTOR_TG,
             "speaker_map": {"601": _DOCTOR_TG},
+            "pending_proposal_id": _PID,
         }
     )
     return state
@@ -216,48 +268,95 @@ async def _drive(
                 callback_answer=MagicMock(),
                 dishka_container=request,
             )
-            # the confirm runs OFF-handler — let the spawned task settle.
+            # the press body runs OFF-handler — let the spawned task settle.
             await asyncio.sleep(0.05)
     return state
 
 
-async def test_doctor_press_runs_the_confirm_off_handler() -> None:
+async def test_press_resolves_pending_row_and_runs_confirm_under_lock() -> None:
     mocks = _mocks()
     conductor = _conductor()
-    storage = MemoryStorage()
     seen: list[ToolContext] = []
-    state = await _drive(_cb(), mocks, conductor, storage, seen, commits=True)
+    state = await _drive(_cb(), mocks, conductor, MemoryStorage(), seen, commits=True)
     await _wait(lambda: mocks["board"].commit_verdict_surface.await_count > 0)
+    mocks["proposals"].get.assert_awaited_once_with(_PID)
     kwargs = mocks["board"].commit_verdict_surface.await_args.kwargs
     assert kwargs["case_id"] == _CASE_ID
     assert kwargs["verdict"].text == "Вердикт: сначала лечение."
     assert kwargs["draft_ids"] == [601, 602]
+    assert seen and seen[0].confirmed is True
     assert await state.get_state() is None  # the dialog is over
     await conductor.shutdown()
 
 
-async def test_nurse_press_is_refused_with_no_access_toast() -> None:
-    mocks = _mocks()
+async def test_press_on_missing_or_fated_row_strips_and_logs_stale() -> None:
+    mocks = _mocks(row=_row(fate=ProposalFate.SUPERSEDED))
+    mocks["proposals"].latest_pending.return_value = None
     conductor = _conductor()
-    storage = MemoryStorage()
     seen: list[ToolContext] = []
-    cb = _cb(from_id=_NURSE_TG)
+    cb = _cb()
     with structlog.testing.capture_logs() as logs:
-        await _drive(cb, mocks, conductor, storage, seen, commits=True)
-    cb.answer.assert_awaited_once_with(text=TopicGroupTemplates.no_access())
+        await _drive(cb, mocks, conductor, MemoryStorage(), seen, commits=True)
     assert not seen  # confirm_turn never ran
     mocks["board"].commit_verdict_surface.assert_not_awaited()
-    cb.bot.edit_message_reply_markup.assert_not_awaited()  # keyboard NOT retired
-    assert any(e["event"] == "doctor_confirm_refused_no_rights" for e in logs)
+    cb.bot.edit_message_reply_markup.assert_awaited_once()  # keyboard stripped
+    assert cb.bot.edit_message_reply_markup.await_args.kwargs["reply_markup"] is None
+    assert any(e["event"] == "observer_confirm_stale_row" for e in logs)
     await conductor.shutdown()
 
 
-async def test_confirm_with_queued_lines_is_skipped_stale() -> None:
+async def test_press_rights_gate_by_row_kind() -> None:
+    # A REPEAT_ENTRY row pressed by someone the matrix refuses (a stranger).
+    mocks = _mocks(row=_row(kind=ObserverProposalKind.REPEAT_ENTRY))
+    conductor = _conductor()
+    seen: list[ToolContext] = []
+    cb = _cb(from_id=999_999)
+    with structlog.testing.capture_logs() as logs:
+        await _drive(cb, mocks, conductor, MemoryStorage(), seen, commits=True)
+    cb.answer.assert_awaited_once_with(text=TopicGroupTemplates.no_access())
+    mocks["proposals"].bump_wrong_role.assert_awaited_once_with(_PID)
+    assert not seen
+    mocks["board"].commit_verdict_surface.assert_not_awaited()
+    assert any(e["event"] == "observer_confirm_refused_no_rights" for e in logs)
+    await conductor.shutdown()
+
+
+async def test_nurse_press_is_refused_with_no_access_toast() -> None:
+    # The nurse holds NO verdict right (matrix row N) — the VERDICT press dies.
     mocks = _mocks()
     conductor = _conductor()
-    storage = MemoryStorage()
     seen: list[ToolContext] = []
-    # a line is already buffered — the off-handler confirm must skip stale.
+    cb = _cb(from_id=_NURSE_TG)
+    with structlog.testing.capture_logs() as logs:
+        await _drive(cb, mocks, conductor, MemoryStorage(), seen, commits=True)
+    cb.answer.assert_awaited_once_with(text=TopicGroupTemplates.no_access())
+    assert not seen
+    mocks["board"].commit_verdict_surface.assert_not_awaited()
+    assert any(e["event"] == "observer_confirm_refused_no_rights" for e in logs)
+    await conductor.shutdown()
+
+
+async def test_relay_row_press_is_not_rights_gated() -> None:
+    # Clarify 6: a relay preview is the doctor's own outbound text — any admitted
+    # member may press it. Until Task 8 the executor is a LOGGED no-op seam.
+    mocks = _mocks(row=_row(kind=ObserverProposalKind.RELAY_OUT))
+    conductor = _conductor()
+    seen: list[ToolContext] = []
+    cb = _cb(from_id=_NURSE_TG)
+    with structlog.testing.capture_logs() as logs:
+        await _drive(cb, mocks, conductor, MemoryStorage(), seen, commits=True)
+    assert not seen  # a relay never runs the model confirm turn
+    mocks["proposals"].bump_wrong_role.assert_not_awaited()
+    assert any(e["event"] == "observer_relay_executor_missing" for e in logs)
+    await conductor.shutdown()
+
+
+async def test_press_with_buffered_lines_still_commits() -> None:
+    # Locked rule 5: no queue pre-checks — a racing line waits for the lock, the
+    # press commits what is on screen; the observer supersedes later.
+    mocks = _mocks()
+    conductor = _conductor()
+    seen: list[ToolContext] = []
     await conductor.queue.push(
         _KEY,
         TopicLine(
@@ -268,64 +367,73 @@ async def test_confirm_with_queued_lines_is_skipped_stale() -> None:
             ts="2026-07-14T10:40:00+05:00",
         ),
     )
-    with structlog.testing.capture_logs() as logs:
-        await _drive(_cb(), mocks, conductor, storage, seen, commits=True)
-    assert not seen  # confirm_turn never ran
-    mocks["board"].commit_verdict_surface.assert_not_awaited()
-    assert any(e["event"] == "topic_confirm_skipped_stale" for e in logs)
+    await _drive(_cb(), mocks, conductor, MemoryStorage(), seen, commits=True)
+    await _wait(lambda: mocks["board"].commit_verdict_surface.await_count > 0)
+    assert seen and seen[0].confirmed is True
     await conductor.shutdown()
 
 
-async def test_stale_confirm_re_queues_the_press_and_strips_the_keyboard() -> None:
-    # ф6 T15: a ✅ that lands with lines already buffered gets the honest toast,
-    # the pressed keyboard pulled, and the press re-queued as an INPUT line so the
-    # brain re-presents a fresh confirm — never a ghost commit.
+async def test_decision_success_writes_confirmed_fate() -> None:
+    mocks = _mocks()  # chain-first payload == the row payload
+    conductor = _conductor()
+    seen: list[ToolContext] = []
+    await _drive(_cb(), mocks, conductor, MemoryStorage(), seen, commits=True)
+    await _wait(lambda: mocks["proposals"].set_fate.await_count > 0)
+    args = mocks["proposals"].set_fate.await_args
+    assert args.args == (_PID, ProposalFate.CONFIRMED)
+    assert args.kwargs["actor_id"] == _DOCTOR_TG
+    assert args.kwargs["actor_role"] == "doctor"
+    await conductor.shutdown()
+
+
+async def test_decision_success_writes_edited_confirmed_with_diff() -> None:
+    # Clarify 14: the committed payload differs from the chain head → the fate
+    # is edited_confirmed and edit_diff carries {first, final}.
+    mocks = _mocks()
+    mocks["proposals"].chain_first_payload.return_value = {"body": "Первый вариант"}
+    conductor = _conductor()
+    seen: list[ToolContext] = []
+    await _drive(_cb(), mocks, conductor, MemoryStorage(), seen, commits=True)
+    await _wait(lambda: mocks["proposals"].set_fate.await_count > 0)
+    args = mocks["proposals"].set_fate.await_args
+    assert args.args == (_PID, ProposalFate.EDITED_CONFIRMED)
+    assert args.kwargs["edit_diff"] == {
+        "first": {"body": "Первый вариант"},
+        "final": {"body": "Вердикт"},
+    }
+    await conductor.shutdown()
+
+
+async def test_cancel_writes_cancelled_fate() -> None:
     mocks = _mocks()
     conductor = _conductor()
-    storage = MemoryStorage()
-    seen: list[ToolContext] = []
+    state = await _state(MemoryStorage())
+    container = make_async_container(_Deps(conductor=conductor, **mocks))
+    handler = _handler("on_doctor_cancel")
     cb = _cb()
-    await conductor.queue.push(
-        _KEY,
-        TopicLine(
-            message_id=700, from_id=_DOCTOR_TG, text="ещё вопрос",
-            surface="doctor_operator", ts="2026-07-14T10:40:00+05:00",
-        ),
-    )
-    with structlog.testing.capture_logs() as logs:
-        await _drive(cb, mocks, conductor, storage, seen, commits=True)
-    assert not seen  # confirm_turn never ran
-    cb.bot.edit_message_reply_markup.assert_awaited_once()  # keyboard pulled
-    assert cb.bot.edit_message_reply_markup.await_args.kwargs["reply_markup"] is None
-    queued = await conductor.queue.peek(_KEY, 10)
-    assert any(ln.text == SYNTHETIC_CONFIRM_PRESS for ln in queued)
-    assert any(e["event"] == "synthetic_confirm_line_enqueued" for e in logs)
+    async with container() as request:
+        await handler(cb, state=state, dishka_container=request)
+    mocks["proposals"].set_fate.assert_awaited_once()
+    args = mocks["proposals"].set_fate.await_args
+    assert args.args == (_PID, ProposalFate.CANCELLED)
+    assert args.kwargs["actor_id"] == _DOCTOR_TG
     await conductor.shutdown()
 
 
-async def test_confirm_while_worker_holds_the_lock_is_skipped() -> None:
-    mocks = _mocks()
-    conductor = _conductor()
-    storage = MemoryStorage()
-    seen: list[ToolContext] = []
-    lock = conductor._rt(_KEY).lock
-    await lock.acquire()
-    try:
-        with structlog.testing.capture_logs() as logs:
-            await _drive(_cb(), mocks, conductor, storage, seen, commits=True)
-        assert not seen
-        assert any(e["event"] == "topic_confirm_skipped_stale" for e in logs)
-    finally:
-        lock.release()
-    await conductor.shutdown()
+async def test_edit_button_answers_silently() -> None:
+    # ✏️ toast is REMOVED (locked rule 11) — the middleware auto-answers; the
+    # handler must not call cb.answer with any text.
+    handler = _handler("on_doctor_edit")
+    cb = _cb()
+    await handler(cb)
+    cb.answer.assert_not_awaited()
 
 
 async def test_tool_context_carries_the_speaker_map() -> None:
     mocks = _mocks()
     conductor = _conductor()
-    storage = MemoryStorage()
     seen: list[ToolContext] = []
-    await _drive(_cb(), mocks, conductor, storage, seen, commits=True)
+    await _drive(_cb(), mocks, conductor, MemoryStorage(), seen, commits=True)
     await _wait(lambda: bool(seen))
     assert seen[0].speakers == {601: _DOCTOR_TG}
     assert seen[0].confirmed is True
@@ -335,11 +443,11 @@ async def test_tool_context_carries_the_speaker_map() -> None:
 async def test_a_tool_refusal_changes_nothing_and_keeps_the_dialog_open() -> None:
     mocks = _mocks()
     conductor = _conductor()
-    storage = MemoryStorage()
     seen: list[ToolContext] = []
-    state = await _drive(_cb(), mocks, conductor, storage, seen, commits=False)
+    state = await _drive(_cb(), mocks, conductor, MemoryStorage(), seen, commits=False)
     await _wait(lambda: bool(seen))
     mocks["board"].commit_verdict_surface.assert_not_awaited()
+    mocks["proposals"].set_fate.assert_not_awaited()  # no fate on a refusal
     assert await state.get_state() == BrainDialogSG.in_dialog.state
     data = await state.get_data()
     assert data["confirm_body"]  # the screen's payload survives for the retry

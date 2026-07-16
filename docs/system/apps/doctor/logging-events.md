@@ -85,7 +85,4 @@ Doctor-flow rows:
 |---|---|---|---|
 | `topic_batch_dropped_no_case` | WARNING | `features/dialog/runner.py::build_doctor_batch_runner` — the topic died between enqueue and run; the line TEXTS ride the event (auditable) | `chat_id`, `thread_id`, `lines` |
 | `doctor_confirm_refused_no_rights` | INFO | `features/dialog/handlers.py::_run_doctor_confirm` — the D5 press gate | `case_id`, `manager_id` |
-| `topic_confirm_skipped_stale` | INFO | `_run_doctor_confirm` (pre-check + submit fallback) / `_confirm_body` belt — buffered lines / a turn in flight | `case_id` / `flow_run_id`, `contact_id` |
-| `synthetic_confirm_line_enqueued` | INFO | `_run_doctor_confirm::_confirm_stale` (ф6 T15) — the stale ✅ re-queued as `SYNTHETIC_CONFIRM_PRESS` | `flow_run_id`, `case_id`, `contact_id` |
-| `synthetic_confirm_line_dropped` | INFO | `runner.py` drop-guard (ф6 T15) — the synthetic line dropped once the round's verdict is committed (no ghost re-confirm) | `case_id` |
 | `doctor_topic_swept_memory_cleared` | INFO | `scheduled_jobs.py::_run_doctor_topic_sweep_once` — the D6 session memory of a swept case is cleared | `case_id` |

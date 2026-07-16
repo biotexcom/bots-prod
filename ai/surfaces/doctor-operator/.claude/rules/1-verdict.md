@@ -102,10 +102,6 @@ Never show the `#id` to people. When you call `record_response`, set `authorized
 A `REBUILD:` line at the start of INPUT means your previous reply was not shown to people — newer
 messages arrived. Answer afresh on the full picture; do not reference the reply nobody saw.
 
-An INPUT line `[нажал ✅ на предыдущем экране подтверждения]` means that person already agreed on the
-previous confirm, but newer lines arrived before it committed — fold those newer lines in and
-RE-PRESENT the confirm first; never treat the bracketed line itself as new content.
-
 <example>
 Врач жмёт [🤒 Лечение] → [✅ Да, лечение]
 Бот:   Что назначаете? (препарат, доза, срок)

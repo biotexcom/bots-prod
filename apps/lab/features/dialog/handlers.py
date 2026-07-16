@@ -40,12 +40,7 @@ from apps.lab.repositories.lab_repo import LabRepository
 from libs.core.timezone import now_tashkent
 from libs.flows.brain_dialog import BrainDialogSG
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
-from libs.flows.topic_turns import (
-    SYNTHETIC_CONFIRM_PRESS,
-    TopicKey,
-    TopicLine,
-    TopicTurnConductor,
-)
+from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
 from libs.lab_link import CandidateLabSink
 from libs.llm.capture.model import DialogOutcome
 from libs.llm.engine.claude_runner import leave_claude_surface
@@ -74,7 +69,7 @@ async def _retire_live_keyboards(
             await sender.edit_message_reply_markup(msg.chat.id, int(mid), None)
 
 
-def create_lab_dialog_router() -> Router:  # noqa: C901, PLR0915
+def create_lab_dialog_router() -> Router:  # noqa: C901
     router = Router(name="lab_dialog")
 
     @router.message(F.text, StateFilter(None, BrainDialogSG))
@@ -158,49 +153,19 @@ def create_lab_dialog_router() -> Router:  # noqa: C901, PLR0915
         data = await state.get_data()
         body = str(data.get("confirm_body") or "")
         if not body.strip():
-            with contextlib.suppress(TelegramBadRequest):
-                await cb.answer(text=LabDialogTemplates.edit_hint())
+            # Nothing to commit — the middleware auto-answers silently (f7
+            # locked rule 11: the old hint toast is dead).
             return
         force_uz()
         key = TopicKey(chat_id=cb.message.chat.id, thread_id=thread_id)
-
-        async def _confirm_stale() -> None:
-            # ф6 T15 (§4.13): the ✅ arrived after new lines — honest toast, pull
-            # the pressed keyboard, and re-queue the press as an INPUT line so the
-            # brain re-presents a fresh confirm instead of a ghost commit.
-            with contextlib.suppress(TelegramBadRequest):
-                await cb.answer(text=LabDialogTemplates.confirm_stale())
-            with contextlib.suppress(TelegramBadRequest):
-                await sender.edit_message_reply_markup(
-                    message.chat.id, message.message_id, None
-                )
-            await conductor.submit(
-                key,
-                TopicLine(
-                    message_id=message.message_id,
-                    from_id=presser_id,
-                    text=SYNTHETIC_CONFIRM_PRESS,
-                    surface=Surface.LAB_OPERATOR.value,
-                    ts=now_tashkent().isoformat(),
-                ),
-            )
-            logger.info("topic_confirm_skipped_stale", send_id=data.get("send_id"))
-            logger.info(
-                "synthetic_confirm_line_enqueued", send_id=data.get("send_id")
-            )
-
-        # Pre-check FIRST, before any toast (§4.13).
-        if not await conductor.try_begin_exclusive(key):
-            await _confirm_stale()
-            return
+        # Explicitly unused after the f7 rewrite (kept in the closure signature
+        # story for Task 12's fate/stamp work): the press narrowing vars.
+        _ = (message, presser_id)
 
         async def _confirm_body() -> None:
-            # The commit runs OFF-handler under the topic lock (§4.18). The
-            # internal size check is the TOCTOU belt for a line landing between
-            # the pre-check and this submit — skip stale like the exit below.
-            if await conductor.queue.size(key) > 0:
-                logger.info("topic_confirm_skipped_stale", send_id=data.get("send_id"))
-                return
+            # Commit-what-is-on-screen (f7 locked rule 5): the press body runs
+            # OFF-handler under the topic lock; run_exclusive AWAITS an
+            # in-flight turn — no queue pre-checks, no stale re-queue.
             await _commit_lab_verdict(
                 cb=cb,
                 cfg=cfg,
@@ -211,18 +176,16 @@ def create_lab_dialog_router() -> Router:  # noqa: C901, PLR0915
                 manager=manager,
             )
 
-        if not conductor.submit_exclusive(key, _confirm_body):
-            await _confirm_stale()
+        conductor.run_exclusive(key, _confirm_body)
 
     @router.callback_query(
         StateFilter(BrainDialogSG.in_dialog),
         FlowStepCb.filter(F.step == FlowStepAction.EDIT),
     )
     async def on_lab_edit(cb: CallbackQuery, state: FSMContext) -> None:
-        # Buttonless composer: a typed correction IS the edit.
+        # ✏️ toast REMOVED (f7 locked rule 11): the middleware auto-answers
+        # silently; a typed correction remains the edit.
         force_uz()
-        with contextlib.suppress(TelegramBadRequest):
-            await cb.answer(text=LabDialogTemplates.edit_hint())
 
     @router.callback_query(
         StateFilter(BrainDialogSG.in_dialog),

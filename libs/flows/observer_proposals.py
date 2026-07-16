@@ -11,8 +11,10 @@ libs only (the `brain_dialog` drift-locked pattern).
 
 from __future__ import annotations
 
+import json
 import subprocess
 from collections.abc import Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
@@ -27,7 +29,9 @@ if TYPE_CHECKING:
     from pathlib import Path
 
     import asyncpg
+    from aiogram.fsm.context import FSMContext
 
+    from libs.flows.brain_dialog import OnReplyPosted, ReplyPosted
     from libs.telegram.group_sender import GroupSender
 
 logger = structlog.get_logger(__name__)
@@ -375,6 +379,83 @@ def build_observer_state_lines(
         body = " | ".join(f"[p{r.id}] {r.summary}" for r in recent)
         lines.append(f"{STATE_LABEL_RECENT_RELAYS} {body}")
     return lines
+
+
+def _classify_reply(
+    posted: ReplyPosted,
+) -> tuple[ObserverProposalKind, ProposalConfidence]:
+    """A confirm carries its decision kind in `[[FACTS:]]` (VERDICT when the
+    kind is absent/unknown — the brain contract pins the vocabulary); a plain
+    raise is an unsure CLARIFY."""
+    if not posted.is_confirm:
+        return ObserverProposalKind.CLARIFY, ProposalConfidence.UNSURE
+    kind_raw = ""
+    if posted.facts_raw:
+        with suppress(ValueError, TypeError):
+            facts = json.loads(posted.facts_raw)
+            if isinstance(facts, dict):
+                kind_raw = str(facts.get("kind", ""))
+    try:
+        return ObserverProposalKind(kind_raw), ProposalConfidence.CONFIDENT
+    except ValueError:
+        return ObserverProposalKind.VERDICT, ProposalConfidence.CONFIDENT
+
+
+def build_reply_fate_hook(
+    *,
+    proposals: ObserverProposalsRepo,
+    state: FSMContext,
+    surface: str,
+    contact_id: int | None,
+    chat_id: int,
+    thread_id: int | None,
+    model: str,
+    trigger_span: dict[str, Any],
+) -> OnReplyPosted:
+    """The runner-owned `on_reply_posted` impl BOTH group runners share (f7
+    Task 4): classify the posted reply → insert the fate row → back-fill its
+    msg id → supersede the previous pending row of the same kind (row only —
+    the keyboard strip is the HANDLER's job on press) → stash
+    `pending_proposal_id` in the topic FSM. Owns its errors (Clarify 8; G4:
+    the reply is already posted — human first)."""
+
+    async def hook(posted: ReplyPosted) -> None:
+        try:
+            kind, confidence = _classify_reply(posted)
+            prev = await proposals.pending_of_kind(chat_id, thread_id, kind)
+            body = posted.body.strip()
+            summary = body.splitlines()[0][:200] if body else kind.value
+            payload: dict[str, Any] = {"body": posted.body}
+            if posted.facts_raw:
+                with suppress(ValueError, TypeError):
+                    facts = json.loads(posted.facts_raw)
+                    if isinstance(facts, dict):
+                        payload["facts"] = facts
+            pid = await proposals.insert_raise(
+                contact_id=contact_id,
+                surface=surface,
+                chat_id=chat_id,
+                thread_id=thread_id,
+                kind=kind,
+                confidence=confidence,
+                summary=summary,
+                payload=payload,
+                trigger_span=trigger_span,
+                model=model,
+            )
+            await proposals.set_msg_id(pid, posted.msg_ids[-1])
+            if prev is not None:
+                await proposals.mark_superseded(prev.id, pid)
+            await state.update_data(pending_proposal_id=pid)
+        except Exception:
+            logger.exception(
+                "observer_fate_write_failed",
+                chat_id=chat_id,
+                thread_id=thread_id,
+                surface=surface,
+            )
+
+    return hook
 
 
 async def append_sent_stamp(

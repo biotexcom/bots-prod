@@ -20,6 +20,7 @@ from apps.doctor.models.enums import DoctorDutyKind
 from apps.doctor.models.snapshot import latest_round
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
+from apps.doctor.services.decision_rights import DecisionKind, resolve_decision_actor
 from apps.doctor.services.expected_line import build_expected_line
 from apps.doctor.services.speakers import Speaker, resolve_speaker, speaker_prefix
 from apps.doctor.services.verdict_context import build_verdict_state
@@ -112,6 +113,28 @@ class DoctorDialogService:
             group_db_id=topic.cfg.group_db_id,
             telegram_id=telegram_id,
         )
+
+    async def decision_actor_for(
+        self, topic: TopicCase, *, kind: DecisionKind, telegram_id: int
+    ) -> VerdictActor | None:
+        """The decision right of `telegram_id` for THIS kind in the topic's
+        group (f7 §4.5 press gate — the full matrix, not just the verdict
+        slice)."""
+        duty = self._routing_duty(topic.case)
+        return await resolve_decision_actor(
+            self._registry,
+            self._registry_repo,
+            kind=kind,
+            duty=duty.value if duty is not None else "surrogate_verdict",  # type: ignore[arg-type]
+            tg_group_id=topic.cfg.tg_group_id,
+            group_db_id=topic.cfg.group_db_id,
+            telegram_id=telegram_id,
+        )
+
+    def observer_surface(self, topic: TopicCase) -> str:
+        """The fate-table surface tag of this topic's case (f7 §4.8)."""
+        duty = self._routing_duty(topic.case)
+        return "doctor_2nd" if duty is DoctorDutyKind.DONOR_VERDICT else "doctor_1st"
 
     async def resolve_speaker_for(
         self, topic: TopicCase, telegram_id: int

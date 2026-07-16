@@ -31,6 +31,7 @@ from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.flows import topic_turns
 from libs.flows.brain_dialog import BrainDialogSG
+from libs.flows.observer_proposals import ObserverProposalsRepo
 from libs.flows.topic_turns import (
     TopicKey,
     TopicTurnConductor,
@@ -110,6 +111,15 @@ class _Deps(Provider):
     @provide(scope=Scope.APP)
     def conductor(self, queue: TopicTurnQueue) -> TopicTurnConductor:
         return TopicTurnConductor(queue)
+
+    @provide(scope=Scope.APP)
+    def proposals(self) -> ObserverProposalsRepo:
+        # f7: the runner builds the fate hook per batch — a stub suffices
+        # (this test exercises the error-banner path, not fate rows).
+        obs = AsyncMock(spec=ObserverProposalsRepo)
+        obs.pending_of_kind.return_value = None
+        obs.insert_raise.return_value = 1
+        return obs
 
 
 def _error_stream() -> Callable[..., AsyncIterator[StreamEvent]]:

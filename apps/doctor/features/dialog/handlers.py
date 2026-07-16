@@ -1,11 +1,15 @@
-"""The doctor's topic talks — the doctor-side `brain_dialog` adapter (ф5 §4.4).
+"""The doctor's topic talks — the doctor-side `brain_dialog` adapter (ф5 §4.4;
+f7 observer §4.5).
 
 A text line in a girl's personal topic enters the dialog: the message IS the
 entry, there is no screen to open. Handlers are ENQUEUE-ONLY (§4.18-A6): resolve
 the case, retire live keyboards (A4 — new input kills a stale ✅), submit the line
 to the per-topic conductor. The batch runner (`runner.py`) composes prompts and
 drives the engine; FSM state is topic-shared (CHAT_TOPIC, D1), so many writers
-drive ONE dialog. The confirm/edit/cancel callbacks still run in-handler here.
+drive ONE dialog. The ✅ press is commit-what-is-on-screen (f7 locked rule 5):
+resolve the pending proposal ROW, gate decision kinds by the rights matrix, run
+the press body under the topic lock via `run_exclusive` — a racing line waits,
+never voids; the observer supersedes later.
 """
 
 from __future__ import annotations
@@ -29,20 +33,21 @@ from dishka.integrations.aiogram import FromDishka, inject
 
 from apps.doctor.features.board.render import force_ru
 from apps.doctor.features.dialog.runner import _deps, _speakers_of, _tool_context
-from apps.doctor.features.dialog.templates import DoctorDialogTemplates
 from apps.doctor.providers.operator import DoctorOperatorProcessManager
 from apps.doctor.services.board_service import DoctorBoardService, RecordedVerdict
-from apps.doctor.services.dialog_service import DoctorDialogService
+from apps.doctor.services.decision_rights import DecisionKind
+from apps.doctor.services.dialog_service import DoctorDialogService, TopicCase
 from libs.core.timezone import now_tashkent
 from libs.doctor_link import DoctorVerdictKind
 from libs.flows.brain_dialog import BrainDialogSG, confirm_turn
-from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
-from libs.flows.topic_turns import (
-    SYNTHETIC_CONFIRM_PRESS,
-    TopicKey,
-    TopicLine,
-    TopicTurnConductor,
+from libs.flows.observer_proposals import (
+    ObserverProposalKind,
+    ObserverProposalsRepo,
+    ProposalFate,
+    ProposalRow,
 )
+from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
+from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
 from libs.llm.capture.model import DialogOutcome
 from libs.llm.engine.claude_runner import leave_claude_surface
 from libs.models.enums import Surface
@@ -52,6 +57,14 @@ from libs.templates.flows import FlowPrompts
 from libs.templates.topic_group import TopicGroupTemplates
 
 logger = structlog.get_logger(__name__)
+
+# Only DECISION kinds are matrix-gated on ✅ (Clarify 6): a relay preview is the
+# doctor's own outbound text, not a medical decision; a clarify raise has no ✅.
+_DECISION_KINDS: dict[ObserverProposalKind, DecisionKind] = {
+    ObserverProposalKind.VERDICT: DecisionKind.VERDICT,
+    ObserverProposalKind.REPEAT_ENTRY: DecisionKind.REPEAT_ENTRY,
+    ObserverProposalKind.PROGRAM_SWITCH: DecisionKind.PROGRAM_SWITCH,
+}
 
 
 async def _retire_live_keyboards(msg: Message, state: FSMContext) -> None:
@@ -69,6 +82,23 @@ async def _retire_live_keyboards(msg: Message, state: FSMContext) -> None:
             await msg.bot.edit_message_reply_markup(
                 chat_id=msg.chat.id, message_id=int(mid), reply_markup=None
             )
+
+
+async def _execute_relay(
+    *, row: ProposalRow, presser_id: int, topic: TopicCase
+) -> bool:
+    """The RELAY_OUT press seam — Task 8 replaces this body with the real
+    `RelayExecutor`. Until then a confirmed relay press logs LOUD (error topic)
+    and keeps the buttons (G7 retry); the probe suite, not prod, is the only
+    live caller before Task 8."""
+    logger.error(
+        "observer_relay_executor_missing",
+        pid=row.id,
+        kind=row.kind.value,
+        case_id=topic.case.id,
+        manager_id=presser_id,
+    )
+    return False
 
 
 def create_doctor_dialog_router() -> Router:
@@ -121,7 +151,7 @@ def create_doctor_dialog_router() -> Router:
 
     @router.message()
     async def on_doctor_dialog_media(msg: Message) -> None:
-        # No media route into a doctor topic until ф7 — never crash, never reply.
+        # No media route into a doctor topic until Task 11 — never crash.
         logger.info(
             "doctor_dialog_media_ignored",
             chat_id=msg.chat.id,
@@ -135,7 +165,7 @@ def create_doctor_dialog_router() -> Router:
     )
     @flags.callback_answer(pre=False)
     @inject
-    async def on_doctor_confirm(
+    async def on_doctor_confirm(  # noqa: PLR0913 — 5 DI deps (handlers.md cap) + press ctx
         cb: CallbackQuery,
         state: FSMContext,
         callback_answer: CallbackAnswer,
@@ -144,6 +174,7 @@ def create_doctor_dialog_router() -> Router:
         board: FromDishka[DoctorBoardService],
         manager: FromDishka[DoctorOperatorProcessManager],
         conductor: FromDishka[TopicTurnConductor],
+        proposals: FromDishka[ObserverProposalsRepo],
     ) -> None:
         await _run_doctor_confirm(
             cb,
@@ -154,6 +185,7 @@ def create_doctor_dialog_router() -> Router:
             board,
             manager,
             conductor,
+            proposals,
         )
 
     @router.callback_query(
@@ -161,10 +193,9 @@ def create_doctor_dialog_router() -> Router:
         FlowStepCb.filter(F.step == FlowStepAction.EDIT),
     )
     async def on_doctor_edit(cb: CallbackQuery) -> None:
-        # Buttonless composer: a typed correction IS the edit.
+        # ✏️ toast REMOVED (f7 locked rule 11): the middleware auto-answers
+        # silently; a typed correction remains the edit (A4 unchanged).
         force_ru()
-        with contextlib.suppress(TelegramBadRequest):
-            await cb.answer(text=DoctorDialogTemplates.edit_hint())
 
     @router.callback_query(
         StateFilter(BrainDialogSG.in_dialog),
@@ -175,12 +206,24 @@ def create_doctor_dialog_router() -> Router:
         cb: CallbackQuery,
         state: FSMContext,
         manager: FromDishka[DoctorOperatorProcessManager],
+        proposals: FromDishka[ObserverProposalsRepo],
     ) -> None:
         assert cb.bot is not None
         assert cb.message is not None
+        assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
         assert cb.from_user is not None
         data = await state.get_data()
         case_id = int(data.get("case_id") or 0)
+        row = await _resolve_row(
+            proposals,
+            data,
+            chat_id=cb.message.chat.id,
+            thread_id=cb.message.message_thread_id,
+        )
+        if row is not None:
+            await proposals.set_fate(
+                row.id, ProposalFate.CANCELLED, actor_id=cb.from_user.id
+            )
         draft_ids = [int(i) for i in data.get("dialog_msg_ids", [])]
         await delete_messages_chunked(cb.bot, cb.message.chat.id, draft_ids)
         await state.clear()
@@ -198,7 +241,89 @@ def create_doctor_dialog_router() -> Router:
     return router
 
 
-async def _run_doctor_confirm(  # noqa: PLR0915
+async def _resolve_row(
+    proposals: ObserverProposalsRepo,
+    data: dict[str, Any],
+    *,
+    chat_id: int,
+    thread_id: int | None,
+) -> ProposalRow | None:
+    """f7 §4.5 step 1: the FSM stash first, the topic's latest pending row as
+    the fallback (a tool-raised proposal never stashes — Task 6). Returns None
+    when nothing PENDING exists (stale keyboard)."""
+    row: ProposalRow | None = None
+    pid = data.get("pending_proposal_id")
+    if pid:
+        row = await proposals.get(int(pid))
+    if row is None or row.fate is not None:
+        row = await proposals.latest_pending(chat_id, thread_id)
+    if row is None or row.fate is not None:
+        return None
+    return row
+
+
+async def _press_gate(
+    cb: CallbackQuery,
+    callback_answer: CallbackAnswer,
+    *,
+    dialog: DoctorDialogService,
+    proposals: ObserverProposalsRepo,
+    topic: TopicCase,
+    data: dict[str, Any],
+    presser_id: int,
+) -> tuple[ProposalRow, Any, DecisionKind | None] | None:
+    """§4.5 steps 1-2. Resolve the pending proposal row — missing/fated = a
+    stale keyboard (superseded race): strip it, log, nothing commits. Then the
+    rights gate for DECISION kinds only (Clarify 6; the matrix is per person
+    per group, owner 2026-07-16) — refused → toast + counter. Returns
+    (row, actor, decision_kind) or None when the press must not run."""
+    assert cb.bot is not None
+    assert cb.message is not None
+    assert not isinstance(cb.message, InaccessibleMessage)
+    row = await _resolve_row(
+        proposals,
+        data,
+        chat_id=cb.message.chat.id,
+        thread_id=cb.message.message_thread_id,
+    )
+    if row is None:
+        with contextlib.suppress(TelegramBadRequest):
+            await cb.bot.edit_message_reply_markup(
+                chat_id=cb.message.chat.id,
+                message_id=cb.message.message_id,
+                reply_markup=None,
+            )
+        logger.info(
+            "observer_confirm_stale_row",
+            case_id=topic.case.id,
+            manager_id=presser_id,
+            chat_id=cb.message.chat.id,
+            thread_id=cb.message.message_thread_id,
+        )
+        return None
+    decision_kind = _DECISION_KINDS.get(row.kind)
+    actor = None
+    if decision_kind is not None:
+        actor = await dialog.decision_actor_for(
+            topic, kind=decision_kind, telegram_id=presser_id
+        )
+        if actor is None:
+            logger.info(
+                "observer_confirm_refused_no_rights",
+                case_id=topic.case.id,
+                manager_id=presser_id,
+                kind=row.kind.value,
+                pid=row.id,
+            )
+            await proposals.bump_wrong_role(row.id)
+            with contextlib.suppress(TelegramBadRequest):
+                await cb.answer(text=TopicGroupTemplates.no_access())
+            callback_answer.disable()
+            return None
+    return row, actor, decision_kind
+
+
+async def _run_doctor_confirm(  # noqa: PLR0913, PLR0915 — the press seam bundle
     cb: CallbackQuery,
     state: FSMContext,
     callback_answer: CallbackAnswer,
@@ -207,9 +332,11 @@ async def _run_doctor_confirm(  # noqa: PLR0915
     board: DoctorBoardService,
     manager: DoctorOperatorProcessManager,
     conductor: TopicTurnConductor,
+    proposals: ObserverProposalsRepo,
 ) -> None:
-    """✅ on the confirm screen — the D5 double lock (rights-gated press) then the
-    CONFIRMED turn OFF-handler under the topic lock (§4.18)."""
+    """✅ — commit-what-is-on-screen (f7 §4.5 steps 1-6): resolve the ROW, gate
+    decision kinds by the matrix, flash the toast, then run the press body
+    under the topic lock (`run_exclusive` awaits an in-flight turn)."""
     assert cb.from_user is not None
     assert cb.bot is not None
     assert cb.message is not None
@@ -233,65 +360,35 @@ async def _run_doctor_confirm(  # noqa: PLR0915
     thread_id = cb.message.message_thread_id or 0
     force_ru()
 
-    # D5 press gate (owner 2026-07-14 — «кнопку может нажать только врач»): only a
-    # rights holder's ✅ reaches the model turn. Anyone else → a self-dismissing
-    # no-access toast, nothing runs (middleware.md §5). The double lock: this
-    # gates the FINGER; the cited-author check (B1) gates the WORDS.
-    actor = await dialog.verdict_actor_for(topic, telegram_id=cb.from_user.id)
-    if actor is None:
-        logger.info(
-            "doctor_confirm_refused_no_rights",
-            case_id=case.id,
-            manager_id=cb.from_user.id,
-        )
-        with contextlib.suppress(TelegramBadRequest):
-            await cb.answer(text=TopicGroupTemplates.no_access())
-        callback_answer.disable()
-        return
-
     data = await state.get_data()
+
+    # Steps 1-2 of §4.5: resolve the pending row + gate decision kinds.
+    gate = await _press_gate(
+        cb,
+        callback_answer,
+        dialog=dialog,
+        proposals=proposals,
+        topic=topic,
+        data=data,
+        presser_id=presser_id,
+    )
+    if gate is None:
+        return
+    row, actor, decision_kind = gate
+
     flow_run_id = str(data.get("flow_run_id", ""))
     log_extra: dict[str, Any] = {
         "flow_run_id": flow_run_id,
         "case_id": case.id,
         "contact_id": case.contact_id,
+        "pid": row.id,
     }
     key = TopicKey(chat_id=cb.message.chat.id, thread_id=cb.message.message_thread_id)
 
-    async def _confirm_stale() -> None:
-        # ф6 T15 (§4.13): the ✅ arrived after new lines — never a ghost commit.
-        # Honest toast, pull the pressed keyboard, and re-queue the press as an
-        # INPUT line so the person's intent survives; the runner folds the newer
-        # lines in and RE-PRESENTS a fresh confirm.
-        with contextlib.suppress(TelegramBadRequest):
-            await cb.answer(text=DoctorDialogTemplates.confirm_stale())
-        callback_answer.disable()
-        with contextlib.suppress(TelegramBadRequest):
-            await bot.edit_message_reply_markup(
-                chat_id=message.chat.id,
-                message_id=message.message_id,
-                reply_markup=None,
-            )
-        await conductor.submit(
-            key,
-            TopicLine(
-                message_id=message.message_id,
-                from_id=presser_id,
-                text=SYNTHETIC_CONFIRM_PRESS,
-                surface=Surface.DOCTOR_OPERATOR.value,
-                ts=now_tashkent().isoformat(),
-            ),
-        )
-        logger.info("topic_confirm_skipped_stale", **log_extra)
-        logger.info("synthetic_confirm_line_enqueued", **log_extra)
-
-    # Pre-check FIRST, before any toast (§4.13): only a clean press (lock free +
-    # empty queue) runs the optimistic-toast path.
-    if not await conductor.try_begin_exclusive(key):
-        await _confirm_stale()
-        return
-
-    await _flash_toast(cb, callback_answer, data)
+    # 3. Flash the brain-precomposed toast. Strip-on-success (G7): decisions
+    # strip with the flash (the confirm turn re-presents on failure); a relay
+    # keeps its buttons until the send succeeds (Task 8 strips there).
+    await _flash_toast(cb, callback_answer, data, strip=decision_kind is not None)
 
     tool_context = _tool_context(
         bot=cb.bot,
@@ -299,39 +396,72 @@ async def _run_doctor_confirm(  # noqa: PLR0915
         telegram_id=cb.from_user.id,
         contact_id=case.contact_id,
         case_id=case.id,
-        confirmed=True,  # ONLY the ✅ turn unlocks record_response
+        confirmed=True,  # ONLY the ✅ turn unlocks the record tools
         speakers=_speakers_of(data.get("speaker_map", {})),
     )
 
     async def outcome_ok() -> bool:
-        # The tool sets this strictly AFTER the candidate event was written —
-        # the brain's words are never the truth (Clarify 4).
-        return tool_context.signals.verdict_committed
+        # The tool sets its signal strictly AFTER the candidate event was
+        # written — the brain's words are never the truth (Clarify 4).
+        signals = tool_context.signals
+        return signals.verdict_committed or bool(
+            getattr(signals, "decision_committed", False)
+        )
+
+    async def _write_decision_fate() -> None:
+        # Clarify 14: committed == chain head → confirmed; differing →
+        # edited_confirmed with the {first, final} diff.
+        first = await proposals.chain_first_payload(row.id)
+        effect_id = getattr(tool_context.signals, "decision_event_id", None)
+        role = actor.clinician_kind if actor is not None else None
+        if first == row.payload:
+            await proposals.set_fate(
+                row.id,
+                ProposalFate.CONFIRMED,
+                actor_id=presser_id,
+                actor_role=role,
+                effect_event_id=effect_id,
+            )
+        else:
+            await proposals.set_fate(
+                row.id,
+                ProposalFate.EDITED_CONFIRMED,
+                actor_id=presser_id,
+                actor_role=role,
+                edit_diff={"first": first, "final": row.payload},
+                effect_event_id=effect_id,
+            )
 
     async def _on_success() -> None:
+        await _write_decision_fate()
         fresh = await state.get_data()
         signals = tool_context.signals
-        # `record_response` sets the kind in the same breath as
-        # `verdict_committed`, which is what gated us here — so it is present.
-        # Constructing the enum (rather than passing the raw string on) makes
-        # that FAIL LOUD if the two signals ever drift apart: an unrecognized
-        # kind used to render as «Подходит», i.e. a rejected girl shown as
-        # accepted. A loud error lands in the error topic and the next rebuild
-        # re-posts the verdict; a silent green does neither.
-        kind = DoctorVerdictKind(signals.verdict_kind or "")
-        await board.commit_verdict_surface(
-            case_id=case.id,
-            thread_id=thread_id,
-            verdict=RecordedVerdict(
-                text=str(fresh.get("confirm_body") or ""),
-                kind=kind,
-                has_treatment=signals.verdict_has_treatment,
-                has_analyses=signals.verdict_has_analyses,
-            ),
-            draft_ids=[int(i) for i in fresh.get("dialog_msg_ids", [])],
-            actor_id=cb.from_user.id,
-            bot=bot,
-        )
+        if signals.verdict_committed:
+            # `record_response` sets the kind in the same breath as
+            # `verdict_committed` — constructing the enum FAILS LOUD if the two
+            # signals ever drift (a rejected girl once rendered as accepted).
+            kind = DoctorVerdictKind(signals.verdict_kind or "")
+            await board.commit_verdict_surface(
+                case_id=case.id,
+                thread_id=thread_id,
+                verdict=RecordedVerdict(
+                    text=str(fresh.get("confirm_body") or ""),
+                    kind=kind,
+                    has_treatment=signals.verdict_has_treatment,
+                    has_analyses=signals.verdict_has_analyses,
+                ),
+                draft_ids=[int(i) for i in fresh.get("dialog_msg_ids", [])],
+                actor_id=cb.from_user.id,
+                bot=bot,
+            )
+        else:
+            # A non-verdict decision (repeat-entry / program-switch, Task 7):
+            # no pin chain — just the drafts cleanup.
+            await delete_messages_chunked(
+                bot,
+                message.chat.id,
+                [int(i) for i in fresh.get("dialog_msg_ids", [])],
+            )
         await state.clear()
         await leave_claude_surface(
             case.id,
@@ -342,13 +472,13 @@ async def _run_doctor_confirm(  # noqa: PLR0915
         logger.info("doctor_dialog_confirmed", **log_extra)
         logger.info("doctor_dialog_completed", **log_extra)
 
-    # The model turn runs OFF-handler under the topic lock (§4.18): the webhook
-    # returns at once (never holds the isolation lock across a model turn). The
-    # internal queue.size check is the TOCTOU belt for a line landing between the
-    # pre-check and this submit — it then skips stale like the exit below.
+    # 4-5. The press body runs OFF-handler under the topic lock: run_exclusive
+    # AWAITS an in-flight turn (locked rule 5 — no queue pre-checks, no stale
+    # re-queue). Branch by row kind: a relay is a deterministic send from the
+    # row payload; a decision keeps the f5 confirm_turn invariant chain.
     async def _confirm_body() -> None:
-        if await conductor.queue.size(key) > 0:
-            logger.info("topic_confirm_skipped_stale", case_id=case.id)
+        if row.kind is ObserverProposalKind.RELAY_OUT:
+            await _execute_relay(row=row, presser_id=presser_id, topic=topic)
             return
         await confirm_turn(
             _deps(
@@ -366,21 +496,25 @@ async def _run_doctor_confirm(  # noqa: PLR0915
             log_extra=log_extra,
         )
 
-    if not conductor.submit_exclusive(key, _confirm_body):
-        await _confirm_stale()
+    conductor.run_exclusive(key, _confirm_body)
 
 
 async def _flash_toast(
-    cb: CallbackQuery, callback_answer: CallbackAnswer, data: dict[str, Any]
+    cb: CallbackQuery,
+    callback_answer: CallbackAnswer,
+    data: dict[str, Any],
+    *,
+    strip: bool,
 ) -> None:
     """The ✅ toast fires NOW — the brain pre-composed it on the confirm turn; the
-    outcome arrives a model-turn later, past Telegram's answer window. The pressed
-    keyboard dies with it so a dead ✅ cannot invite a second press."""
+    outcome arrives a model-turn later, past Telegram's answer window. `strip`
+    pulls the pressed keyboard with the flash (decisions); a relay keeps its
+    buttons until the send succeeds (G7 strip-on-success)."""
     toast = str(data.get("confirm_toast") or "") or FlowPrompts.brain_doing()
     with contextlib.suppress(TelegramBadRequest):
         await cb.answer(text=toast)
     callback_answer.disable()
-    if cb.bot is not None and cb.message is not None:
+    if strip and cb.bot is not None and cb.message is not None:
         with contextlib.suppress(TelegramBadRequest):
             await cb.bot.edit_message_reply_markup(
                 chat_id=cb.message.chat.id,

@@ -22,10 +22,7 @@ read, slot, and relay.
 - **INPUT** — file(s), text, or a swipe-reply. It may carry SEVERAL raw text lines from the room at
   once — answer the whole batch as one picture, not line by line. A `REBUILD:` line at the start means
   your previous reply was NOT shown to people (newer messages arrived) — answer afresh on the full
-  picture, and do not reference the reply nobody saw. An INPUT line
-  `[нажал ✅ на предыдущем экране подтверждения]` means that person already agreed on the previous
-  confirm, but newer lines arrived before it committed — fold those in and RE-PRESENT the confirm
-  first; never treat the bracketed line itself as new content.
+  picture, and do not reference the reply nobody saw.
 
 ## Tools
 - **read-file** — hand it each incoming file; it reads in a fresh isolated session and returns the parsed

@@ -21,19 +21,21 @@ from aiogram.fsm.storage.base import BaseStorage, StorageKey
 from dishka import AsyncContainer
 
 from apps.doctor.features.board.render import force_ru
-from apps.doctor.models.snapshot import latest_round
 from apps.doctor.providers.operator import DoctorOperatorProcessManager
-from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.services.dialog_service import DoctorDialogService, TopicCase
 from apps.doctor.services.speakers import Speaker
 from libs.flows.brain_dialog import (
     BrainDialogSG,
     BrainTurnDeps,
     DialogTarget,
+    OnReplyPosted,
     run_topic_turn,
 )
+from libs.flows.observer_proposals import (
+    ObserverProposalsRepo,
+    build_reply_fate_hook,
+)
 from libs.flows.topic_turns import (
-    SYNTHETIC_CONFIRM_PRESS,
     BatchInfo,
     TopicBatchRunner,
     TopicKey,
@@ -42,13 +44,14 @@ from libs.flows.topic_turns import (
     TurnOutcome,
 )
 from libs.llm.capture.model import DialogMeta
+from libs.llm.engine.claude_process_manager import MODEL_SONNET
 from libs.llm.mcp.registry import MessageId, TelegramUserId, ToolContext
 from libs.models.enums import Surface
 
 logger = structlog.get_logger(__name__)
 
 
-def _deps(
+def _deps(  # noqa: PLR0913 — one seam bundle per engine turn (f7 +2 observer args)
     topic: TopicCase,
     *,
     bot: Bot,
@@ -58,8 +61,12 @@ def _deps(
     flow_run_id: str,
     initiator_id: int,
     expected: str = "",
+    observer: bool = False,
+    on_reply_posted: OnReplyPosted | None = None,
 ) -> BrainTurnDeps:
-    """The engine seams for one doctor turn (RU output, dialog keyed by case)."""
+    """The engine seams for one doctor turn (RU output, dialog keyed by case).
+    The batch runner passes `observer=True` + the fate hook (f7 §4.2); the ✅
+    confirm path keeps the defaults (its replies are the commit chain's)."""
     case = topic.case
     context: dict[str, Any] = {"case_id": case.id}
     if expected:
@@ -80,6 +87,8 @@ def _deps(
             contact_id=case.contact_id,
             context=context,
         ),
+        observer=observer,
+        on_reply_posted=on_reply_posted,
     )
 
 
@@ -199,24 +208,6 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 entries.append((speaker, line))
             if not entries:
                 return TurnOutcome.DROPPED
-            # ф6 T15 drop-guard: once the latest round's verdict is committed, a
-            # re-queued synthetic ✅ line (code-made, never a human's) must NOT
-            # trigger a ghost re-confirm — drop it. A human line always survives.
-            if any(ln.text == SYNTHETIC_CONFIRM_PRESS for _, ln in entries):
-                case_repo = await request.get(DoctorCaseRepository)
-                snapshot = await case_repo.read_snapshot(topic.case.id)
-                latest = latest_round(snapshot)
-                if latest is not None and await case_repo.has_verdict_committed(
-                    topic.case.id, latest.no
-                ):
-                    entries = [
-                        e for e in entries if e[1].text != SYNTHETIC_CONFIRM_PRESS
-                    ]
-                    logger.info(
-                        "synthetic_confirm_line_dropped", case_id=topic.case.id
-                    )
-                    if not entries:
-                        return TurnOutcome.DROPPED
             is_first = not data.get("first_turn_done")
             prompt = await dialog.compose_batch(
                 topic,
@@ -255,6 +246,7 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
             logger.info(
                 "doctor_dialog_turn", input=prompt, batch=len(entries), **log_extra
             )
+            proposals = await request.get(ObserverProposalsRepo)
             deps = _deps(
                 topic,
                 bot=bot,
@@ -264,6 +256,20 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 flow_run_id=flow_run_id,
                 initiator_id=int(data["initiator_id"]),
                 expected=expected,
+                observer=True,
+                on_reply_posted=build_reply_fate_hook(
+                    proposals=proposals,
+                    state=state,
+                    surface=dialog.observer_surface(topic),
+                    contact_id=topic.case.contact_id,
+                    chat_id=key.chat_id,
+                    thread_id=key.thread_id,
+                    model=MODEL_SONNET,
+                    trigger_span={
+                        "from_message_id": entries[0][1].message_id,
+                        "to_message_id": entries[-1][1].message_id,
+                    },
+                ),
             )
             pending = (
                 None

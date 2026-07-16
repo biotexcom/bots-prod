@@ -17,7 +17,6 @@ Cross-links: `system/apps/doctor/core.md`, `system/apps/doctor/logging-events.md
 | No-access toast on a tap without rights | `libs/templates/topic_group.py::TopicGroupTemplates.no_access` (no new wording) |
 | A text line in the topic → ENQUEUE on the conductor (ф5а) | `apps/doctor/features/dialog/handlers.py::on_doctor_dialog_text` |
 | The batched brain turn (one per burst) | `apps/doctor/features/dialog/runner.py::build_doctor_batch_runner` |
-| ✏️ hint toast (a typed correction IS the edit) | `apps/doctor/features/dialog/templates.py::DoctorDialogTemplates.edit_hint` |
 | ✅ on the brain's confirm screen | `apps/doctor/features/dialog/handlers.py::on_doctor_confirm` |
 | ◀ cancel — drafts deleted, dialog closed | `…::on_doctor_cancel` |
 | The posted + pinned normalized verdict | `apps/doctor/services/board_service.py::commit_verdict_surface` |
@@ -45,7 +44,7 @@ Handlers are enqueue-only (§4.18-A6): `on_doctor_dialog_text` resolves the case
 
 The runner (`build_doctor_batch_runner`) opens ONE request scope per batch, re-resolves the case (gone → `topic_batch_dropped_no_case`, batch dropped), resolves each line's speaker, accumulates `speaker_map` (message_id → sender, newest 500) + `dialog_msg_ids` + `initiator_id` (the FIRST writer — the capture identity for the whole topic-shared dialog) in the topic-shared FSM (CHAT_TOPIC key `(chat, chat, thread)` — D1, `main.py::create_dp`), and AWAITS `libs/flows/brain_dialog.py::run_topic_turn`. Rebuild-before-send: `pending_input` = `_newer_lines_pending` (queue size > the CURRENT batch size — the batch's own uncommitted lines still sit in the queue under peek-then-commit); a `REBUILD` outcome discards the draft and the conductor re-runs on the grown batch, capped at `MAX_REBUILD_STREAK` (then `force_post`).
 
-**Honest stale-✅ (ф6 T15, variant А).** `_run_doctor_confirm` runs `conductor.try_begin_exclusive(key)` BEFORE any toast (after the D5 rights gate): a clean press (lock free + empty queue) takes today's optimistic-toast path; a stale press (buffered lines / a turn in flight, or `submit_exclusive` later returns False) gets the honest toast `Пришли новые сообщения — покажу обновлённое подтверждение`, the pressed keyboard is stripped, and the press is re-queued as the `SYNTHETIC_CONFIRM_PRESS` INPUT line (`synthetic_confirm_line_enqueued`) so the brain re-presents a fresh confirm on the fuller picture — never a ghost commit. The runner's drop-guard filters that synthetic line once the round's verdict is committed (`has_verdict_committed` → `synthetic_confirm_line_dropped`; a synthetic-only batch is `DROPPED`), so a post-commit re-confirm is impossible; a human line is never dropped. The microsecond optimistic-toast TOCTOU window is the accepted §5-G4 residual.
+**Press = commit-what-is-on-screen (f7 locked rule 5).** The ф6 T15 stale-✅ machinery (the lock/queue pre-check, the synthetic press re-queue, the runner drop-guard and the two hint toasts) is REMOVED: the press resolves the pending `observer_proposals` row, decision kinds pass the rights matrix, and the press body runs under the topic lock via `conductor.run_exclusive` — a racing line waits, the observer supersedes later. A missing/fated row strips the keyboard (`observer_confirm_stale_row`).
 
 ## State + events
 
@@ -74,7 +73,7 @@ The tool is surface-gated to `DOCTOR_OPERATOR`; it resolves `CandidateDoctorSink
 
 Each refusal is a brain-facing directive naming the missing thing (never a user popup) and logs `doctor_tool_record_response_refused`.
 
-**The D5 double lock (owner 2026-07-14).** The finger-half lives in the handler (`apps/doctor/features/dialog/handlers.py::_run_doctor_confirm`): the ✅ PRESS itself is rights-gated — `DoctorDialogService.verdict_actor_for(topic, telegram_id=presser)`; no right → a self-dismissing no-access toast (`doctor_confirm_refused_no_rights`), nothing runs, the keyboard survives. The words-half is invariant 3 above. The model turn then runs OFF-handler via `conductor.submit_exclusive` (the webhook never holds the per-topic isolation lock across a model turn); if buffered lines exist or a worker holds the topic lock, the press is skipped stale (`topic_confirm_skipped_stale`) — the rebuild re-presents a fresh confirm, nobody commits a stale intent.
+**The D5 double lock (owner 2026-07-14).** The finger-half lives in the handler (`apps/doctor/features/dialog/handlers.py::_run_doctor_confirm`): the ✅ PRESS itself is rights-gated — `DoctorDialogService.verdict_actor_for(topic, telegram_id=presser)`; no right → a self-dismissing no-access toast (`doctor_confirm_refused_no_rights`), nothing runs, the keyboard survives. The words-half is invariant 3 above. The model turn then runs OFF-handler via `conductor.run_exclusive` (the webhook never holds the per-topic isolation lock across a model turn); an in-flight turn finishes first, then the press body executes (f7).
 
 ## Commit chain (§4.8) — `board_service.py::commit_verdict_surface`
 

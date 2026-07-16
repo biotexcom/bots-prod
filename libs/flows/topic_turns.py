@@ -51,13 +51,6 @@ REBUILD_LINE = (
     "answer on the full picture."
 )
 
-# ф6 T15: a stale ✅ (buffered lines arrived under the confirm) is re-queued as
-# this INPUT line so the person's intent survives — the brain re-presents the
-# confirm on the fuller picture instead of a ghost commit. Interface token: the
-# doctor/lab brains match this exact bracketed text (dev-ai-brain drift-lock).
-SYNTHETIC_CONFIRM_PRESS = "[нажал ✅ на предыдущем экране подтверждения]"
-
-
 class TurnOutcome(StrEnum):
     """What one batch turn did — the runner's verdict to the conductor."""
 
@@ -271,39 +264,13 @@ class TopicTurnConductor:
         elif rt.timer is None:
             self._spawn_timer(key)
 
-    async def try_begin_exclusive(self, key: TopicKey) -> bool:
-        """True = the topic lock is free AND its queue is empty — a ✅ press may
-        run clean; False = stale (buffered lines or a turn in flight). Read-only:
-        it does NOT acquire; `submit_exclusive` re-checks the lock as the TOCTOU
-        belt (ф6 T15)."""
-        if self._rt(key).lock.locked():
-            return False
-        return await self._queue.size(key) == 0
-
-    def submit_exclusive(
-        self, key: TopicKey, coro_factory: Callable[[], Awaitable[None]]
-    ) -> bool:
-        """Try-acquire the topic: run `coro_factory` under the topic lock when
-        the lock is free, else return False (a worker batch or another
-        exclusive run is in flight)."""
-        rt = self._rt(key)
-        if rt.lock.locked():
-            return False
-
-        async def _run() -> None:
-            async with rt.lock:
-                await coro_factory()
-
-        self._spawn(_run(), key)
-        return True
-
     def run_exclusive(
         self, key: TopicKey, coro_factory: Callable[[], Awaitable[None]]
     ) -> None:
-        """Spawn a supervised task that AWAITS the topic lock (unlike
-        `submit_exclusive`'s try-acquire), then runs `coro_factory` under it
-        (f7 §4.5 step 4): an in-flight turn finishes first, then the press
-        executes — a racing line neither blocks nor voids the press."""
+        """Spawn a supervised task that AWAITS the topic lock (f7 §4.5 step 4 —
+        never a try-acquire), then runs `coro_factory` under it: an in-flight
+        turn finishes first, then the press executes — a racing line neither
+        blocks nor voids the press (the observer supersedes later)."""
         rt = self._rt(key)
 
         async def _run() -> None:
