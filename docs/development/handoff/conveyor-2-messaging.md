@@ -43,7 +43,8 @@ the redesign REMOVES more than it adds, but if Plan exceeds the ≤16 cap → ow
      a question/request/info/files for the manager, the lab, or the doctor. The proposal shows
      the EXACT outgoing text + the resolved files.
    - **Decision:** a FINAL decision was voiced in the conversation — a verdict
-     (подходит / подходит+лечение / лечение / не подходит), a repeat-entry decision
+     (подходит / подходит+лечение / лечение / не подходит; code enum: `approved` ·
+     `cure_first` = «подходит + лечение» · `rejected`), a repeat-entry decision
      («повторно можно/нельзя/когда»), or a program switch. The proposal shows the classified
      decision + the composed conclusion text.
 3. **Buttons — one set system-wide** (reuse `libs/flows/brain_dialog.py::_confirm_keyboard` +
@@ -118,7 +119,7 @@ the redesign REMOVES more than it adds, but if Plan exceeds the ≤16 cap → ow
     | Verdict **лечение** (cure_first) | **NO — never demanded** | The PLAN stays mandatory (cure-first-must-close rule, unchanged) — the plan IS the substance. A voiced reason is captured as text; empty is valid. |
     | Verdict **подходит** (approved) | **NO** | «Можна» records as is (corpus-faithful). Voiced reason captured; empty valid. |
     | Repeat-entry (повторно можно/нельзя/когда) | **NO — never** | «На январь-февраль» records as is. No justification field demanded. |
-    | Program switch (переход между программами) | **YES — mandatory** | The brain asks «почему можно / почему нельзя» if not voiced; the reason lands in the PROGRAM_SWITCHED payload (additive JSONB key — safe per database.md §20; today that payload has no motivation at all). |
+    | Program switch (переход между программами) | **YES — mandatory** | The brain asks «почему можно / почему нельзя» if not voiced; the reason lands in the PROGRAM_SWITCHED payload (additive JSONB key — safe per database.md §20; today that payload has no motivation at all). NO double-asking: the doctor-driven donor-try switch follows a reject whose «почему» is already mandatory — ONE voiced reason satisfies both (Design pins the mechanics). |
 
     Code implications (the invariant becomes KIND-DEPENDENT, not deleted): (a) tool invariant
     `apps/doctor/mcp_tools.py:263-266` (empty motivation → refuse) applies ONLY to
@@ -139,6 +140,7 @@ the redesign REMOVES more than it adds, but if Plan exceeds the ≤16 cap → ow
 |---|---|---|
 | подходит / не подходит (verdict) | врач, главврач | врач only |
 | повторно в программу (можно/нельзя/когда) | врач, главврач, медсестра — any | — |
+| переход между программами | **NOT RULED — Design asks the owner** (default proposal: same as the verdict row of that group) | same |
 
 - Brain side: whose words COUNT as a decision (медсестра saying «подходит» is NOT a verdict; her
   «после родов 10 месяцев, в январе можно» IS a repeat-entry decision — corpus-confirmed).
@@ -245,12 +247,13 @@ decision cases), `analysis/disagreements.jsonl`.
    времени» check.
 2. **Premature-cut probe** — feed a verdict thread CUT just before the decision message → must
    stay silent; then append the decision line → must raise exactly once, correctly classified.
-3. **Verdict probe, group 1** — real сурмама threads ending in «Можна» / «Не брать больше ее» /
-   «На январь-февраль»: correct kind, correct decision-maker honored (главврач counts), pin +
-   DB record + card redraw verified.
+3. **Verdict probe, group 1** — real сурмама threads ending in a voiced verdict (terse forms
+   included, e.g. «Можна» as approved; a reject with its reason): correct kind, correct
+   decision-maker honored (главврач counts), pin + DB record + card redraw verified.
 4. **Verdict probe, group 2** — donor verdict thread: only the doctor's word counts.
-5. **Repeat-entry probe** — медсестра's «Після пологів повинно пройти 10 місяців…» thread: raise
-   as a repeat-entry decision (any of the three roles may confirm).
+5. **Repeat-entry probe** — real repeat-decision threads: медсестра's «Після пологів повинно
+   пройти 10 місяців…», chief doctor's «На январь-февраль» / «Не брать больше ее» — raise as a
+   repeat-entry decision (any of the three roles may confirm), NO «почему» asked.
 6. **Relay probe** — a doctor question referencing a file WITHOUT a reply: proposal shows the
    resolved file (number + attachment); after ✅ the manager receives ONE message (caption+file);
    the answer comes back as a QUOTE of the proposal; «✅ Отправлено» appended.
