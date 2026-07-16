@@ -1,0 +1,208 @@
+# Hand-off — conveyor-2-triage-buttons (f8)
+
+**Backlog row:** `docs/development/backlog.md` → conveyor-2 section → "ф8 conveyor-2-triage-buttons".
+**Design:** `docs/development/plans/2026-07-09-conveyor-2-doctor-design.md` §4.23-A ф8 row +
+§4.17-B (bare-file glance triage) · §4.17-C (smart buttons) · §4.19 (girl-less shelf) — the
+parent design is the spec; a PHASE design is written at this phase's Design stage. The f7
+phase docs are deleted — `git log 882207d2..8b283c1b` is the f7 archive.
+**Plan:** — not written yet
+
+## Checklist
+- [ ] Design · commit `<hash>`
+- [ ] Plan · commit `<hash>`
+- [ ] Execute · commit `<hash>`
+- [ ] Post-work · commit `<hash>`
+
+## WHAT this phase is
+Two owner-decided work fronts on top of the shipped f7 observer:
+1. **The map row** (§4.23-A ф8, ~11–13 tasks): bare files triaged at a glance (§4.17-B),
+   smart buttons (§4.17-C), girl-less General conversations stored on a shelf (§4.19 —
+   General threads stop being deliver-only C26).
+2. **The RIGHTS & PRESS PROTOCOL (owner-decided 2026-07-16 evening, probe-belt review dialog)**
+   — supersedes the f7 morning matrix that is SHIPPED and suite-pinned today; full text in
+   LOCKED below. Plus the owner-agreed brain-tuning findings (LOCKED) — `1-observer.md` text
+   changes under the T13 pins, verified by the probe-belt re-run.
+
+## LOCKED decisions (owner — never re-litigate)
+- **f8 RIGHTS & PRESS PROTOCOL (owner-DECIDED 2026-07-16 evening; supersedes the f7 morning
+  matrix — do not implement the old matrix anywhere new):**
+  1. *The duty doctor is the only deciding finger.* Every decision — verdict, repeat entry,
+     program switch, AND any medical instruction (additional analyses / retest requests),
+     whoever voiced it — is confirmed ONLY by the duty doctor of that group (group 2: its own
+     duty doctor). The CHIEF doctor presses NOTHING — he is the judge from above: he contests
+     in WORDS; the brain folds his objection into the proposal; the button stays the
+     doctor's. A chief's post-confirmation addition ("also have her do X") is a NEW proposal
+     — again the doctor's press only. The NURSE is an advisor on medicine — never presses
+     decisions. Accepted cost (owner: honest price): a chief-authored repeat-entry ruling
+     waits for the doctor's press (corpus: most repeat rulings are chief-authored — threads
+     706757 / 709311).
+  2. *Q&A relays belong to their author.* Question/answer traffic with the manager or the
+     lab: each clinic member (doctor, chief, nurse) writes their own and presses their own
+     relay's buttons; NOBODY presses somebody else's relay. Corpus support: authorship
+     unambiguous for 97% of relay-worthy clinic messages (±3 min window); nurse-authored
+     relay traffic is real (~14/year). The brain therefore classifies every outgoing relay as
+     *plain message/Q&A* (author presses) vs *medical instruction* (doctor presses) — a model
+     judgment call the owner accepts, with the smart toast as the safety net.
+  3. *Smart toast on ALL THREE buttons* (✅, ✏️ and ◀): a wrong press answers with ONE
+     template naming the required presser — the duty doctor's name on decisions, the relay
+     author's name on relays (draft wording «Подтвердить может: {имя}» — NOT owner-fixed
+     yet, approve at f8). The named variant shows ONLY to registry clinic members
+     (doctor/chief/nurse); everyone else gets the standard no-access toast. The
+     "who-can-press" header idea is DROPPED (the named toast carries the same information).
+     ✏️ otherwise stays a no-op (a typed correction is the edit).
+  4. *Cancel under the same lock:* ◀ may be pressed only by whoever could press ✅ on that
+     proposal; wrong presses bump `wrong_role_presses` exactly like ✅.
+  5. *Owner and managers cannot write in the doctor group.* `TopicGroupGuard` ALREADY deletes
+     non-allowed members' messages and blocks their buttons — managers are already outside
+     the allow-list; the f8 change is ONE line: remove the OWNER from the doctor-group
+     allow-list (`apps/doctor/features/board/_make_is_allowed` — today: duty holders + nurses
+     + owner). Their one legitimate channel is assistant → `deliver_to_doctor`. Prerequisite
+     already satisfied: the bot is a group admin with delete rights.
+  6. *Lab group:* ALL THREE buttons only for the whitelisted lab operator; everyone else the
+     standard toast (today lab presses are ungated — group membership was the only fence).
+  7. *Track the chooser in the DB (the improvement loop):* every proposal row records WHO the
+     system designated as the required presser (id + role + name), by WHICH criterion
+     (author-relay | doctor-decision) and the brain's one-line classification rationale.
+     Joined with fate / edit_diff / wrong_role_presses / brain_version this shows where the
+     brain designated the wrong presser and which brain version errs.
+  8. *Typing indicator — considered and DECLINED by the owner (2026-07-16):* no "typing…"
+     chat action on observer turns (most turns end silent by design). Do not re-propose.
+  8a. *Translator role:* NOT added to the registry — the bot itself is now the translator;
+     the corpus translator's function (~30 msgs/year) dies with the observer rollout.
+  9. *Probe-belt impact:* probes 4, 5 and 7 pin the f7 MORNING matrix (chief rights in G1,
+     nurse repeat-entry press) — re-point their checks to this protocol BEFORE the f8 re-run:
+     chief → None for all kinds in BOTH groups; nurse decision-press → None (her own-relay
+     press allowed); relay ✅/◀ → author-only. Code/doc homes:
+     `apps/doctor/services/decision_rights.py`, the press gate + smart toasts,
+     `docs/system/apps/doctor/observer.md` + `verdict.md`, the brain rights table in
+     `ai/surfaces/doctor-operator/.claude/rules/1-observer.md` (under the T13 pins).
+- **Brain-tuning findings (owner-agreed 2026-07-16 → f8; each is a `1-observer.md` text change
+  under the T13 pins). Verification: re-run the belt —
+  `cd others/acceptance/conveyor-2/observer/probes && ENV=test uv run python run_all.py` —
+  expected 10/10 PASS; findings 1+2 CHANGE probe 2's expected behaviour (turn 1 must then
+  raise `[[CONFIRM]]` with `kind=verdict / decision=cure_first` instead of "no confirm") —
+  re-point its checks FIRST, per `others/acceptance/conveyor-2/observer/PLAYBOOK.md`
+  §Fresh-session re-run:**
+  1. *Propose-first on clear content*: a concrete executable option voiced by the duty doctor
+     (WHAT and WHERE clear) → raise the proposal directly; the confirm screen IS the question.
+     Clarify questions are reserved for unclear CONTENT. Evidence: probe 2 turn 1 asked a
+     clarify on «передать УЗИ у другого доктора» — content was clear.
+  2. *"Do X, decide after" = a cure_first verdict proposal, not a relay*: "redo the ultrasound
+     elsewhere, we decide on the result" maps onto `cure_first` with a one-step plan (named
+     investigation, `closing=true`) — a verdict plugs the girl into the conveyor cycle, a
+     relay is an untracked letter. Code already supports it (policy B, closing step present).
+  3. *Follow-up relay after a decision*: keep one-press-one-action, but after a confirmed
+     verdict the brain may immediately raise the companion relay proposal when the doctor
+     asked in words to tell the manager something; different kinds pending side by side is
+     already supported by the fate table.
+- Single-tier Sonnet 5 observer (owner Q1); fate table = the tier-revisit data BY NUMBERS.
+- Big-bang: not on prod until fully ready; never merge to `main`
+  (`feedback_conveyor_no_interim_stubs`).
+- Brain instruction text English-only; ZERO Cyrillic in the operator bundles
+  (pin `test_operator_brains_are_pure_english`); code↔brain vocabularies are imported ENGLISH
+  enums; interface tokens byte-identical (drift-lock pins in `test_brain_contract.py`).
+- NO nightly cleanup of abandoned drafts (owner 2026-07-16).
+- The f5a conductor + the f7 observer substrate are the base — build ON them.
+- The manager's potential-pipeline form-flows and cards UX stay untouched.
+
+## SCOPE of next step (Design)
+Frame the f8 phase design: the §4.23-A ф8 map row (§4.17-B/C + §4.19) PLUS the rights & press
+protocol above (decision_rights rewrite, press gate + smart toasts on all three buttons,
+owner-allow-list one-liner, lab button gating, designated-presser columns on
+`observer_proposals`, probe re-pointing) PLUS the three brain-tuning `1-observer.md` changes.
+Weigh whether one phase holds it (plan cap = 16 tasks; the map row alone was sized ~11–13) —
+an owner re-slice question if it does not fit.
+
+## READ-FIRST
+1. `docs/development/plans/2026-07-09-conveyor-2-doctor-design.md` §4.23-A (map) + §4.17-B/C
+   + §4.19 — the phase's design inputs.
+2. `docs/system/apps/doctor/observer.md` — the SHIPPED f7 observer (fate table, press flow,
+   edge rulings); `verdict.md` for the press/commit chain; `topic-turns.md` for the conductor.
+3. `git log --oneline 882207d2..8b283c1b` — the f7 narrative (18 Execute + 3 Post-work
+   commits; each message carries what/why/evidence).
+4. `others/acceptance/conveyor-2/observer/PLAYBOOK.md` §Fresh-session re-run + the probe
+   report `runs/2026-07-16/report.md` — the belt, its harness traps, what needs re-pointing.
+5. `.claude/rules/process.md` + `dev-design` (stage skill).
+
+## GOTCHAS
+- **The f7 morning rights matrix is SHIPPED and suite-pinned** (`test_decision_rights.py`,
+  `test_confirm_commit.py`, probes 4/5/7): the f8 protocol change starts by re-pointing those
+  pins — expect a large deliberate RED wave, never weaken piecemeal.
+- **PARALLEL-SESSION COMMIT SWEEP risk is standing**: pathspec EVERY commit + `git show
+  --stat` after; stage and commit in SEPARATE Bash calls (the selfverify hook enforces it).
+- Post-work hardened the f7 press path (commit `8b283c1b`): the press body re-resolves the
+  row UNDER the topic lock (`_pending_or_drop` doctor / FSM-state re-check lab) and
+  `RelayExecutor` is resumable (relay stamp written right after delivery; a stamped row
+  skips re-delivery). The f8 press-gate rewrite must keep BOTH properties.
+- `expire_pending_for_topic` is wired into BOTH topic sweeps — do not re-add an expirer.
+- The lab confirm's fate row classifies as `verdict` when `[[FACTS:]]` has no `kind` key —
+  deliberate (`_classify_reply` fallback, now mutation-pinned).
+- Voice lines enqueue when transcription finishes (may follow a later text line) — accepted,
+  ~1% of doctor traffic; do not «fix» with blocking calls.
+- Probe-belt harness traps live in the PLAYBOOK §Harness notes (fixture-girl match, JSONB
+  codec on scratch pools, RedisSessionStore for multi-turn).
+- Reviewer worktrees must be removed before repo-wide rglob drift-locks run.
+- Edited/deleted human messages after the brain read them: ACCEPTED (`observer.md` §Edge
+  rulings, owner ruling 9).
+
+## NOT DONE / residual (mandatory)
+- **LIVE acceptance of f7 on the real Telegram dev bot still OWED, owner-run** (as for
+  ф5а/ф6): the probe belt proves brain judgment + fate plumbing with Telegram mocked; the
+  aiogram press/keyboard glue is pytest-proven, not group-live-proven.
+- **Voice transcription never exercised against a real Telegram voice file** (needs the live
+  bot; unit + fixture proven, `tests/libs/vision/test_transcribe.py`).
+- **Per-turn LATENCY instrumentation in the probe harness NEVER exercised live** (owner
+  stopped the run — real usage cost). The FIRST fresh-session `run_all.py` sweep must prove
+  it: every `runs/<date>/probe_*.md` must carry the `--- timing … ---` block (wiring is 8
+  lines in the gitignored `probes/probe_lib.py`, grep `_TURN_TIMES`). Owner requirement:
+  report per-turn wall seconds on every sweep + name the conductor's 3 s debounce (max 15 s)
+  when quoting production numbers.
+- **RelayExecutor residual (post-work CR2, documented):** a failure exactly between the sink
+  write and the fate write can still duplicate the `doctor_message` candidate event on a
+  retry press (delivery itself is duplicate-safe via the relay stamp) — narrow window,
+  analytics-only dup; fix would need an event-id marker inside the relay stamp.
+- The probe scratch DB `observer_probe_f7` persists on the test PG (:5433) as evidence —
+  tmpfs, auto-clears on container restart.
+- process-observations appended this session: 2 (f7 Post-work — mypy-on-tests debt
+  accumulation; dry-card same-commit mandate has no gate).
+
+## NEXT
+Design — invoke `dev-design` → `docs/development/plans/<date>-conveyor-2-triage-buttons-design.md`.
+
+## OUT of scope
+- f9 (program questions §4.14, assembled decisions/repeat-entry §4.18-B3/B4+C, the
+  repeat-entry CARD render — the EVENT shipped in f7).
+- Conveyor-3 treatment execution.
+- The manager's potential-pipeline flows/cards UX.
+- Deployment (owner big-bang). Do NOT merge to `main`.
+
+## ⚠️ Owner — proposals (carried from f7 Post-work; owner decides)
+- **Non-owner-fixed display wordings shipped in f7 (approve or reword):**
+  `ObserverTemplates.relay_preview_to_manager()` / `.relay_preview_to_lab()`,
+  `.relay_no_manager()`, `.recipient_lab_name()` («лаборатория»/«laboratoriya»),
+  `.recipient_manager_name()` («менеджер»/«menejer»). Plus the f8 smart-toast draft
+  «Подтвердить может: {имя}» (protocol item 3) — approve at f8 Design.
+- **Cyrillic sweep beyond the operator bundles?** Remaining homes: `ai/common/rules/`
+  (5 RU lines in `dialog-output.md`), the normalizer glossary rules, the bilingual
+  qa-assistant skills. Say the word and a follow-up sweeps them.
+- **Type-design deferrals from the f7 post-work review (worth an f8/f9 task if the fate
+  table grows consumers):** typed per-kind payload models for `observer_proposals.payload`
+  (the `RELAY_OUT` shape is consumed via bare `.get()` chains; an unknown `recipient`
+  silently routes to lab), a `TriggerSpan` value type instead of the 2-key dict convention,
+  narrow Protocol slices for `ObserverProposalsRepo` (DI rule 14 — today every consumer
+  takes all 15 methods), merging `BrainTurnDeps.observer` + `on_reply_posted` into one
+  field (they must always agree), a `GateCause` ↔ popup-table exhaustiveness check.
+  Note: protocol item 7 (designated-presser columns) touches the same rows — bundle.
+- **`propose_relay` attachment msg ids are not stored in the payload** — the sent-stamp
+  anchors on the proposal message only; fine today, listed for completeness.
+- **`sender_name` additive payload key** on relay events — additive per database.md §20,
+  an interface addition beyond the f7 design's explicit key list.
+- **pr-test-analyzer coverage gaps that survive f7 (pre-existing areas):** pure-donor /
+  dual-program `flight_cause` arming defaults; `doctor_forward_stuck` / `no_primary_send`
+  escalation paths; `expected_line_for_snapshot` real-snapshot extraction;
+  `record_donor_answer` `case is None` refusals; `_rebuild_rounds` with a still-open latest
+  round; `verdict_plan_hint` `text_uz or text_ru` UZ-fallback.
+- **Pre-existing debt (NOT blockers):** `action_blocked_popup` unregistered in
+  logging-events; repo-wide ~41 E501/B008/F401 in older files.
+- **applied-sync (f6, after-the-fact review):** `timezone.md` CALENDAR-strip row; `main.md`
+  lifespan boot-helper rows proposal.

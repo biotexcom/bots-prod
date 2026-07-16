@@ -273,6 +273,8 @@ class DoctorCaseRepository:
         """Every round's latest committed verdict, ordered by round (ф6 T10
         rebuild). A superseded verdict is an older row → latest-per-round wins."""
         rows = await self._pool.fetch(
+            # ORDER BY id is LOAD-BEARING: the by_round dict below keeps the
+            # LAST row per round, so ascending insert order = latest wins.
             """
             SELECT payload FROM call_bot.doctor_case_events
             WHERE case_id = $1 AND event_type = $2
