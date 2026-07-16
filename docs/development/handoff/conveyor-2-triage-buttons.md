@@ -112,22 +112,32 @@ Two owner-decided work fronts on top of the shipped f7 observer:
      delivered file must resolve to THAT file (wire the reply→file-number mapping explicitly;
      today the brain only sees the reply quote text). Live threads: 695591, 698152, 698153,
      698180, 698190, 698191, 698198, 699001, 699311.
-  2. *Bare file from a clinic member → WAIT, then ASK (owner rule).* 46/year the doctor drops
-     a file and writes the text a minute+ later — so: no reaction to a bare file for MORE
-     than a minute (longer than the 3 s debounce); if the follow-up text arrives, normal flow
-     on file+text; if nothing arrives, the bot asks the doctor what to do with it, with the
-     SMALL choice as buttons (the §4.17-C smart-buttons surface): send to the manager with a
-     note / a question to the lab / (nothing — dismiss). Live pairs: 700673→700674,
-     706530→706531, 709513→709514, 710644..6→710650.
+  2. *Bare file from a clinic member → the SAME 3-second mechanism as text (owner REVISED
+     his own earlier >1-minute rule later the same evening — this supersedes it).* One
+     conductor queue + one debounce for files and messages alike: at 3 s of quiet the turn
+     runs while the doctor is still in context and answers immediately. Late follow-up text
+     (46/year pairs: 700673→700674, 706530→706531, 709513→709514, 710644..6→710650) is
+     covered by the EXISTING machinery — text landing mid-turn discards the draft (rebuild),
+     text landing after the ask supersedes it next turn. The ask itself is ONE COMBINED
+     question so a single doctor reply suffices: recipient AND the outgoing words at once
+     («Это менеджеру или лаборатории — и что передать?»); the answer becomes the proposal
+     directly. Prerequisite: wire the platform's quick vision-classify layer to INCOMING
+     doctor-topic files (today they are not looked at), so the ask is concrete — "I see a
+     CBC dated 12.07" — not "what is this file?".
   3. *No-reply contextual reference — 41/year.* The doctor names an analysis with no reply
      («Гемоглобин 97! Препарат железа…», «Так где Узи почек?») — the brain resolves the file
      from the STATE deviation/file list. Live threads: 699074, 699075, 699093, 699101.
   4. *Whole-pack / several files — rare but real (~5/year).* «Нужно все анализы», «пересдала
      гемоглобин? и повторить инфекции…» — the brain picks the needed SUBSET, not everything.
      Live threads: 698206, 716539, 717009, 719352, 729882.
-  5. *Wrong-reply contradiction = a PROTECTIVE brain rule, not a corpus fact* (unverifiable
-     from the export — file contents unavailable): when the reply target and the words name
-     DIFFERENT analyses, ask one focused question instead of trusting the reply blindly.
+  5. *Wrong-reply contradiction → a CORRECTED proposal, not a question (owner's final
+     shape).* When the reply target and the words name DIFFERENT analyses and the words are
+     UNAMBIGUOUS (they name exactly one file from the STATE list): raise the proposal
+     immediately with the RIGHT file substituted, an explicit substitution line in the body
+     («вы ответили не на тот файл — подставил правильный»), the substituted file attached
+     and visible before ✅. Only when the words are ambiguous (fit 2+ files) — one focused
+     question. A protective rule, not a corpus fact (unverifiable from the export — file
+     contents unavailable).
   6. *The proposal header names the manager*: «📨 Менеджеру {имя}:» instead of the bare
      header — the manager is already resolved at raise time; the reassignment window between
      raise and press is accepted (delivery re-resolves; the stamp always shows the actual
