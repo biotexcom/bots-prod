@@ -189,7 +189,11 @@ Post-work — invoke `dev-post-work` → reviewer fan-out over `fc2c45e7..d86395
      rationale. Joined with the existing fate / edit_diff / wrong_role_presses /
      brain_version columns this shows where the brain designated the wrong presser and which
      brain version errs.
-  8. *Translator role:* NOT added to the registry — the bot itself is now the translator
+  8. *Typing indicator — considered and DECLINED by the owner (2026-07-16):* no
+     "typing…" chat action on observer turns. Most turns end silent by design; a flashing
+     indicator after every message burst would teach the room to expect replies where none
+     is coming. Do not re-propose.
+  8a. *Translator role:* NOT added to the registry — the bot itself is now the translator
      (Russian to the doctor, Uzbek to non-Russian-speaking managers); the corpus translator's
      function (~30 msgs/year) dies with the observer rollout.
   9. *Probe-belt impact:* probes 4, 5 and 7 pin the MORNING matrix (chief rights in G1,
