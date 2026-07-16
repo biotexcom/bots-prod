@@ -1,9 +1,13 @@
-# Hand-off — conveyor-2-messaging (ф7)
+# Hand-off — conveyor-2-messaging (ф7) — OWNER REDESIGN: the observer model
 
 **Backlog row:** `docs/development/backlog.md` → «### conveyor-2» → "ф7 conveyor-2-messaging".
 **Design:** parent `docs/development/plans/2026-07-09-conveyor-2-doctor-design.md` §4.23-A row ф7
-(map line ~2086) + §4.17-A / §4.9 / §4.11 / §4.15-7 / §4.13 — the deeper spec. NO phase design yet;
-Design is this phase's first stage and writes it (carved from the parent, like ф6 was).
+(map line ~2086) + §4.17-A / §4.9 / §4.11 / §4.15-7 / §4.13 — the deeper spec, **BUT read the
+«Observer model» section below FIRST: on 2026-07-16 the owner re-designed the interaction model
+of the doctor/lab group surfaces in a long working session. The decisions below are OWNER-LOCKED
+verbatim; the ф7 phase design must be built on them and must record a design AMENDMENT to the
+parent (§4.13 dialog-composer flow and parts of §4.17-A are superseded).** NO phase design yet —
+Design is this phase's first stage and writes it.
 **Plan:** — not written yet.
 
 ## Checklist
@@ -13,115 +17,267 @@ Design is this phase's first stage and writes it (carved from the parent, like �
 - [ ] Post-work · commit `<hash>`
 
 ## NEXT: Design
-This is a fresh, seeded phase. Open the parent design §4.23-A ф7 map row + the cited §-sections,
-then invoke `dev-design` and carve the ф7 phase design (scope, grill, self-review) exactly as ф6
-was carved from the parent.
+Invoke `dev-design`. Inputs, in order: (1) this file top-to-bottom, (2) the parent §4.23-A ф7 row
++ §4.17-A/§4.9/§4.11/§4.13, (3) the shipped ф5/ф5а/ф6 behaviour specs (`docs/system/apps/doctor/
+verdict.md`, `docs/system/libs/flows/topic-turns.md`, `docs/system/apps/potential/track-b.md`).
+The design = the observer model below, refined into a full phase design (grill + edge cases +
+task map), carving what dies / what is built / what is reused.
 
 ## WHAT this phase is
-Messaging + inbox for the doctor conduit: any party writes any party, unread items surface as an
-inbox. Map row ф7: §4.17-A (all 11 message standards/storage; girl-less «General» messages follow
-A11 but stay DELIVER-ONLY — their §4.19 shelf lands in ф8, until then the Конвейер-1 C26 status
-quo holds) · §4.9 inbox (incl. the lab per-item retrofit) · §4.11 `doctor_message` · §4.15-7 ·
-`read_case_file` + `file_no` (§4.13 tools). Owner est. ~14–16 tasks.
+The doctor/lab group surfaces flip from «bot-led dialog» to **silent observer**: the team writes
+in the girl's topic exactly as they always did in the real clinic group; the brain never replies
+per-message, posts no prompts/stubs, and raises ONLY with a business proposal carrying the
+standard three buttons. Messaging between parties (the original ф7 core — doctor↔manager↔lab
+relays + inbox) is delivered THROUGH that same proposal mechanism. Plus two carried ф6 bugs
+(№1 duty-scoped plan stamp, №3 pure-donor reject toast). Owner est.: old ф7 scope ~14–16 tasks;
+the redesign REMOVES more than it adds, but if Plan exceeds the ≤16 cap → owner re-slices
+(ф7а/ф7б, like ф5/ф5а).
+
+## The observer model — owner decisions 2026-07-16 (LOCKED, never re-litigate)
+1. **Silent observer.** The brain reads every batch in the girl's topic (the ф5а conductor stays
+   as the listening substrate: FIFO + debounce + one turn per topic) but stays SILENT unless a
+   raise-trigger fires. No per-message replies, no prompt/stub messages, no bot-led dialog turns.
+   Everything is captured (ф2 DialogRecorder — already built, keeps working).
+2. **Two raise-triggers, one shape — a PROPOSAL message:**
+   - **Relay (any direction):** something in the conversation should reach another party —
+     a question/request/info/files for the manager, the lab, or the doctor. The proposal shows
+     the EXACT outgoing text + the resolved files.
+   - **Decision:** a FINAL decision was voiced in the conversation — a verdict
+     (подходит / подходит+лечение / лечение / не подходит), a repeat-entry decision
+     («повторно можно/нельзя/когда»), or a program switch. The proposal shows the classified
+     decision + the composed conclusion text.
+3. **Buttons — one set system-wide** (reuse `libs/flows/brain_dialog.py::_confirm_keyboard` +
+   `libs/templates/flows.py` labels): confident proposal → **[✅ Подтверждаю] [✏️ Исправить]
+   [Отмена]**; unsure / a question from the brain → **[✏️ Исправить] [Отмена] only — NO ✅**
+   (a low-confidence guess must be physically unconfirmable; the human answers in words).
+4. **On ✅:** execute (send / record), strip the buttons, and append to the proposal text:
+   relay → «✅ Отправлено <имя>» (e.g. «✅ Отправлено Айнуре»); the proposal message STAYS in the
+   topic as the team-visible trace (nobody asks twice). Decision → record to DB, PIN the
+   conclusion in the topic, and the Потенциальные card redraws exactly as today (renders/gates/
+   plans are verdict-driven, not button-driven — untouched).
+5. **✅ always commits what is on screen** (the owner's resolution of ф6 bug №2, now a model
+   rule): a message landing in the same second does NOT block or void the press; the brain reads
+   it on the NEXT observation turn and, if it materially affects a recorded conclusion, raises an
+   AMENDED proposal; the new record supersedes (latest-per-round already built). When the late
+   word comes from the chief doctor but the conclusion belongs to the doctor — the merged text
+   goes to the DOCTOR for the confirming ✅ (the conclusion is hers).
+6. **Toast text is pre-composed by the brain** (`[[TOAST: …]]` — shipped mechanism, owner
+   2026-07-04; code fallback when the brain skips it). Keep as is.
+7. **Incoming relays need no buttons** — the brain just delivers. A reply to an earlier outgoing
+   question is posted as a Telegram REPLY (quote) to that very proposal message
+   (`reply_parameters` — shipped in ф6 T9): «💬 Ответ Айнуры: …» + files. A party-initiated
+   question (nothing to quote) is a standalone labeled message: «💬 Вопрос от менеджера Айнуры: …».
+8. **Message composition for relays:** text + 1 file = ONE message (file with caption);
+   text + N files = one album (media group) with the caption; caption > 1024 chars → text message
+   + the album immediately after. The proposal in the topic previews exactly what will be sent.
+9. **File references resolve by the case file registry:** every case file already carries a
+   unique ordinal (`DoctorCaseSnapshot.file_no`, uniqueness enforced — `apps/doctor/models/
+   snapshot.py`) and a Telegram `file_id` in the DB (lab intake tables) → the bot re-sends by
+   file_id, no downloads. The doctor may reference a file WITHOUT a reply («отправь ей тот анализ
+   крови») — the brain resolves to a file_no and the proposal SHOWS the resolved file (number +
+   attachment), so ✏️/Отмена catch a wrong guess. The parent's planned `read_case_file` +
+   `file_no` tools (§4.13) serve exactly this — build them here.
+10. **All directions:** doctor → manager, doctor → lab, manager → doctor, lab → doctor — one
+    mechanism. Only OUTGOING is confirmed; incoming is delivered. The manager's side stays his
+    existing bot chat/card surfaces (his normalizer form-flows are NOT touched by this redesign).
+11. **REMOVED from the doctor surface:** the verdict-kind buttons (подходит/лечение/…) on the
+    board card; the bot-led dialog turns + all prompt/stub messages; the ✏️ hint-toast (the whole
+    dialog-composer screen dies with the model — the earlier standalone question «remove the
+    toast?» is DISSOLVED, do not re-ask); the ф6 T15 stale-✅ machinery (pre-check +
+    `SYNTHETIC_CONFIRM_PRESS` re-queue + drop-guard) — superseded by rule 5. Design lists the
+    exact dead code to sweep.
+12. **Lab under the same comb:** silent slotting stays (already near-observer: files → vision →
+    checklist card). The brain raises with the SAME buttons when unsure («файл 4 не распознал —
+    что это?» [✏️][Отмена]) or when relaying/confirming an outgoing text (today's lab dialog ✅ =
+    `_commit_lab_verdict`, `apps/lab/features/dialog/handlers.py` — Design re-shapes it into the
+    proposal template). The lab board's OPERATIONAL buttons (`Пришла / Не пришла / Список /
+    Топик` — `apps/lab/features/board/callbacks.py::LabCardAction`) are about visit facts, NOT
+    dialog — they STAY. Lab surface language = UZ (existing `_t` i18n; icons identical).
+13. **NO nightly cleanup of abandoned drafts** — owner explicitly rejected (2026-07-16); with no
+    bot-led dialogs there are almost no bot drafts to abandon anyway.
+14. **Speed matters** («желательно быстро»): the observer turn should be fast. Design may propose
+    a two-tier turn (cheap fast model for the «raise or stay silent?» classification, Opus only
+    to compose proposals) — this changes the locked «all surfaces on Opus» (§2.7), so it needs an
+    explicit owner sign-off at Design; do not assume it.
+
+## Decision-rights matrix (owner 2026-07-16 — both a BRAIN rule and a CODE lock on ✅)
+| Decision | Group 1 (гинеколог + главврач + медсестра) | Group 2 (второй врач) |
+|---|---|---|
+| подходит / не подходит (verdict) | врач, главврач | врач only |
+| повторно в программу (можно/нельзя/когда) | врач, главврач, медсестра — any | — |
+
+- Brain side: whose words COUNT as a decision (медсестра saying «подходит» is NOT a verdict; her
+  «после родов 10 месяцев, в январе можно» IS a repeat-entry decision — corpus-confirmed).
+- Code side: the ✅ press-gate extends the shipped D5 rights check (`verdict_rights.py`) to a
+  matrix (decision kind × role × group). Wrong role presses → self-dismissing toast, press
+  ignored (existing middleware.md §5 pattern). Roles come from the speakers registry
+  (`apps/doctor/services/speakers.py::SpeakerRole` — doctor/chief_doctor/nurse/manager/owner).
+
+## Carried ф6 bugs — in scope
+1. **Bug №1 [HIGH] — duty-scoped plan-step stamp.** `PlanStep` drops `verdict_event_id` (the fold's
+   `_Working` carries it — `apps/potential/services/track_state/verdict_plan.py`); both stamp
+   sites re-derive it as the GLOBAL max DOCTOR_VERDICT id: `verdict_treatment_flow.py:114` (🤒)
+   and `mcp_producer_tools.py::_resolve_plan_stamp` (🧪). A сурмама+донор girl with a doctor-1
+   cure_first step under a later doctor-2 verdict gets the wrong stamp → the step never marks
+   started/done (pending forever) or mis-marks doctor-2's same-order step. Fix: put
+   `verdict_event_id` on `PlanStep`; 🤒 uses `step.verdict_event_id`; for 🧪 the advisor STATE
+   plan line numbers steps CONTINUOUSLY across both doctors (same deterministic order as
+   `compute_verdict_plan`) so the brain-passed number is unambiguous; code maps number →
+   (verdict_event_id, order). Re-point `test_conveyor_treatment.py:157-181` (currently locks the
+   global-max behaviour). Bundle the 5 reverted code-simplifier refactors (same files; listed in
+   proposals below).
+2. **Bug №3 [LOW] — honest toast for a rejected pure donor.** `program_age_block.py::_donor_flight`
+   has no `d2_stage == "rejected"` branch → falls to «ждём 2-го врача»; the toast
+   «Вылет откроется после заключения 2-го врача» lies once doctor 2 already rejected. Add a
+   `doctor2_rejected` GateCause + bilingual popup; `full_stop` semantics unchanged. VERBATIM
+   toast wording = ask the owner at Design (his agreed default candidate: «⚠️ 2-й врач отказал»).
+   Re-point `test_conduit_gates.py::test_pure_donor_d2_reject_not_full_stop` + UZ-branch test.
+3. **Bug №2 — DISSOLVED by the model** (rule 5 above). Document in the design; do not build the
+   old fix.
+
+## Edge cases Design MUST resolve (each gets a design decision, not an improvisation)
+1. **Premature raise / missed decision** — the two failure modes of the observer. When is a
+   discussion FINAL? (Corpus verdicts are terse: «Можна», «На январь-февраль», «Не брать больше
+   ее».) The real-dialog test below measures both; the brain rule needs an explicit «wait for the
+   decision-maker's word per the matrix» trigger.
+2. **Conflicting decisions** (doctor says X, chief doctor later says Y): rule 5 — amended
+   proposal, confirming ✅ goes to the conclusion's owner (the doctor).
+3. **Stale proposals**: a proposal nobody pressed while the conversation moved on → the next
+   proposal on the same subject SUPERSEDES it (strip old buttons — the A4 analog). Define the
+   subject-identity rule.
+4. **Ambiguous file reference** → low-confidence proposal WITHOUT ✅ (rule 3).
+5. **Recipient resolution**: «менеджеру» = the girl's CURRENT assigned manager (`assigned_to`)
+   at SEND time; define behaviour when unassigned/changed.
+6. **Voice messages** (original ф7 scope): transcribe (Gemini — the №24 corpus finding), then
+   observe as text.
+7. **Albums** (media_group_id): the conductor batches by debounce — verify an album lands as ONE
+   observation unit.
+8. **Self-echo**: the brain must not observe its own posts / proposals (verify the conductor's
+   line source filter).
+9. **Edited/deleted human messages** after the brain read them — capture is append-only; the
+   proposal reflects what was read; a human corrects with words. Accept + document.
+10. **General (girl-less) topic** — stays deliver-only (C26) until ф8. No observer raises there.
+11. **Repeat-entry decision recording**: which event/render carries «повторно можно с января» to
+    the Потенциальные card — define minimally here, or explicitly defer the render to ф9 (the
+    ф9 map row keeps repeat entries; do not silently duplicate).
+12. **Dedup of relays**: the «✅ Отправлено» trace on the proposal is the guard against asking
+    the same thing twice — the brain checks the topic before proposing a repeat relay.
+13. **Latency budget**: debounce window + model turn; the two-tier model lever needs owner
+    sign-off (LOCKED list, item 14).
+
+## End-of-phase REAL-DIALOG test — owner mandate (2026-07-16), runs as the LAST Execute task
+The owner requires a live proof on REAL dialogs before the phase closes. Method =
+`others/acceptance/METHOD.md` (ШАГ0 «понять код+мозги+БД до тестов», categories, oracles,
+freshness грабля 15: restart the bot AFTER the final brain/code edit — a fix in the tree ≠ a fix
+in the running process). Artifacts land in `others/acceptance/conveyor-2/observer/` (sibling of
+the existing `sweep/`, `verdict/`); reusable instruments in `others/acceptance/toolkit/`
+(`brain_fixture.py`, `k_prompt_probe.py`, `cost.py`, …).
+**Corpus** (verified present): `others/harvest/data/messages.jsonl` (4352 real group messages,
+roles in `roles.json`), `med_threads.jsonl` (319 threaded medical mini-dialogs with roles +
+reply links — the prime replay source), `analysis/chief_doctor_cases.md` (all 32 chief-doctor
+decision cases), `analysis/disagreements.jsonl`.
+**Probes (minimum):**
+1. **Silence probe** — replay ordinary threads (manager questions, nurse birth reports, banter):
+   the brain must raise ZERO proposals. This is the owner's explicit «мозг не реагирует раньше
+   времени» check.
+2. **Premature-cut probe** — feed a verdict thread CUT just before the decision message → must
+   stay silent; then append the decision line → must raise exactly once, correctly classified.
+3. **Verdict probe, group 1** — real сурмама threads ending in «Можна» / «Не брать больше ее» /
+   «На январь-февраль»: correct kind, correct decision-maker honored (главврач counts), pin +
+   DB record + card redraw verified.
+4. **Verdict probe, group 2** — donor verdict thread: only the doctor's word counts.
+5. **Repeat-entry probe** — медсестра's «Після пологів повинно пройти 10 місяців…» thread: raise
+   as a repeat-entry decision (any of the three roles may confirm).
+6. **Relay probe** — a doctor question referencing a file WITHOUT a reply: proposal shows the
+   resolved file (number + attachment); after ✅ the manager receives ONE message (caption+file);
+   the answer comes back as a QUOTE of the proposal; «✅ Отправлено» appended.
+7. **Rights probe** — wrong role presses ✅ on each proposal type → toast, ignored.
+8. **Lab probe** — a file batch with one non-analysis item: silent slotting + one low-confidence
+   raise ([✏️][Отмена], no ✅) for the junk file; lab board operational buttons untouched.
+9. **Race probe** — press ✅ while a new line lands: commits what was shown; the next turn raises
+   the amendment (rule 5).
+Bulk replay of the full corpus runs OFFLINE through the brain fixture (cost-capped, `cost.py`);
+the LIVE bot run (dev bot on LAB, both doctor groups + the lab group) covers the probe subset —
+real model calls cost real money, keep the live set tight (the ф6 T13 precedent: live-probe only
+what the belt can't prove).
+**WHEN:** this test is the LAST EXECUTE task (red→green, like ф6 T13's probe-7), NOT Post-work:
+Execute may fix what the test finds in the same session; Post-work starts only from «Execute
+complete, gate green» and runs the quality gates on an already-proven phase. The OWNER's own live
+acceptance (METHOD.md, his hands) happens AFTER Post-work as always — this phase's test is the
+developer-run rehearsal that makes his acceptance boring.
 
 ## LOCKED decisions (inherited — never re-litigate)
 - Big-bang: not on prod until fully ready; later-phase gaps are «closes at фN by design», never
   stubbed (`feedback_conveyor_no_interim_stubs`).
 - Brain INSTRUCTION text English-only; code↔brain vocabularies are imported enums; interface
-  tokens (`[[CONFIRM]]`, `[[TOAST:]]`, `SYNTHETIC_CONFIRM_PRESS`, STATE labels, tool/arg names)
-  stay byte-identical (drift-lock pins in `testing.md` §27).
-- The ф5а conductor (`libs/flows/topic_turns.py`, CHAT_TOPIC keying, D5 double lock) is the
-  substrate — build ON it. Specs: `topic-turns.md`, `doctor/verdict.md`.
+  tokens (`[[CONFIRM]]`, `[[TOAST:]]`, tool/arg names, STATE labels) stay byte-identical
+  (drift-lock pins, testing.md §27). NOTE: `SYNTHETIC_CONFIRM_PRESS` dies with the T15 machinery
+  (LOCKED list item 11) — remove its pin together with its code, in the same change.
+- The ф5а conductor (`libs/flows/topic_turns.py`, CHAT_TOPIC keying) is the substrate — the
+  observer builds ON it (its D5 press-gate generalizes to the rights matrix).
+- The manager's Потенциальные form-flows and cards are OUT of this redesign (unchanged UX).
 
 ## READ-FIRST
-1. Parent design §4.23-A ф7 map row + §4.17-A / §4.9 / §4.11 / §4.13 (the spec the phase reads).
-2. The shipped ф6 behaviour: `docs/system/apps/potential/track-b.md`, `docs/system/apps/doctor/`
-   (core.md, verdict.md), `docs/system/libs/flows/topic-turns.md`.
-3. `dev-design` (the stage skill).
+1. This file, top to bottom — the observer model IS the phase.
+2. Parent design §4.23-A ф7 row + §4.17-A / §4.9 / §4.11 / §4.13 (what of it survives: storage/
+   inbox needs, message standards, the tools; what dies: composer-led dialog UX).
+3. `docs/system/apps/doctor/verdict.md` + `docs/system/libs/flows/topic-turns.md` +
+   `docs/system/apps/lab/` (what exists that the observer reuses/removes).
+4. `others/acceptance/METHOD.md` + `others/harvest/data/analysis/REPORT.md` (реальность vs
+   дизайн) + `chief_doctor_cases.md` — the reality the observer must match.
+5. `dev-design` (stage skill) + `dev-ai-brain` before any brain-rule drafting.
 
 ## GOTCHAS
 - **PARALLEL-SESSION COMMIT SWEEP is live.** An ad-hoc owner session shares this checkout's git
-  index and keeps re-staging its files (`dry-4-research-brief.md`, `process-observations.md`,
-  `tooling/dry/probe/kpi.json` were dirty through all of ф6 Post-work). Pathspec EVERY commit
-  (`git add <exact files>` then `git commit -- <exact files>`), then `git show --stat <sha>` to
-  confirm no sweep. Never `git add -A`.
+  index (`dry-4-research-brief.md`, `process-observations.md`, `tooling/dry/probe/kpi.json` are
+  dirty). Pathspec EVERY commit (`git add <exact files>` + `git commit -- <exact files>`), then
+  `git show --stat <sha>`. Never `git add -A`.
 - The `dry` gate auto-stages regen artifacts INCLUDING `tooling/dry/probe/kpi.json` — unstage it
-  (it belongs to the parallel dry-4 session) before any phase commit.
+  before any phase commit.
+- Corpus facts to trust (measured 2026-07-16 over 7 months of real history): главврач 32 msgs,
+  медсестра 27, гинеколог 668; med-role pairs within 60s: 7, ALL ordinary Q&A; «chief interjects
+  during a verdict confirm»: ZERO occurrences. The race machinery must stay proportionate to
+  this reality — rule 5 is enough, do not re-grow variant-А complexity.
+- Live probes cost real model calls — probe subset live, bulk offline (ф6 T13 precedent).
+- Reviewer worktrees must be removed before repo-wide rglob drift-locks run (bit ф4).
 
 ## NOT DONE / residual (mandatory)
-- **ф7 not started** — this is only the seed. Design writes the phase design.
-- **LIVE ACCEPTANCE of the doctor verdict flow still OWED** (owner-run, METHOD.md): the ф5 9-probe
-  suite over the batched INPUT format + `probe_10/11/12`. ф6 unblocked end-to-end but did not run
-  it. The ф6 review findings below (esp. A) are exactly the paths that acceptance exercises.
-- process-observations appended during ф6 Post-work: 0 (honest zero — no rule/skill defect noticed).
+- **ф7 not started** — this hand-off is the seed + the owner's redesign protocol; Design writes
+  the phase design.
+- **LIVE ACCEPTANCE of the doctor verdict flow (ф5 9-probe suite + probe_10/11/12) still OWED,
+  owner-run** — and it must now WAIT for this phase (the verdict UX it would test is being
+  redesigned; testing the old composer would be wasted).
+- The ф6-era deferred reviewer items live in the proposals block below — those touching the
+  dialog composer die with it; those on verdict_plan/doctor_dispatch/gates survive.
+- process-observations appended this session: 0 (honest zero — no rule/skill defect noticed).
 
-## ⚠️ Owner — proposals (ф6 Post-work review findings — owner decides; NOT fixed this session)
-The ф6 Post-work reviewer fan-out (6 agents) confirmed 3 correctness findings that were DEFERRED
-rather than fixed, because their correct fix needs a design decision or is concurrency-subtle
-(HARD RULE: do not guess). All three are exactly what the owner's owed LIVE ACCEPTANCE will hit:
+## NEXT
+Design — invoke `dev-design` → `docs/development/plans/<date>-conveyor-2-messaging-design.md`
+(the observer phase design + the parent amendment note).
 
-1. **[HIGH] verdict_event_id plan-step stamp is duty-blind — mis-attributes steps across doctors.**
-   Two reviewers (code-reviewer #1 + type-design #1), verified in code. `PlanStep`
-   (`apps/potential/services/track_state/verdict_plan.py`) drops the per-step `verdict_event_id`
-   that its `_Working` accumulator carries, so both stamp call sites re-derive it as the GLOBAL max
-   `DOCTOR_VERDICT` id:
-   - `apps/potential/features/potential_pipeline/handlers/track_b/verdict_treatment_flow.py:114`
-     (🤒 T12) and `apps/potential/mcp_producer_tools.py:_resolve_plan_stamp` (🧪 T11).
-   For a сурмама+донор girl with a doctor-1 `cure_first` step under a LATER doctor-2 verdict, the
-   `ACTION_SCHEDULED`/`SENT_TO_LAB` is stamped with doctor-2's id + doctor-1's step order →
-   `compute_verdict_plan`'s `by_key=(verdict_event_id, order)` never matches (step shows pending
-   forever) or mis-marks doctor-2's same-order step. Recommended fix: put `verdict_event_id` back
-   on `PlanStep` (T12 uses `step.verdict_event_id`); for T11 the brain passes an UNattributed
-   plan_step NUMBER (the advisor STATE `_doctor_plan_part` shows steps with no doctor label), so
-   the 🧪 path additionally needs the STATE line to attribute steps by doctor — a DESIGN decision,
-   which is why this was not patched blind. Test `test_conveyor_treatment.py:157-181` currently
-   locks the global-max behaviour (`conveyor_verdict_event_id == 7 # the LATEST`) — it must be
-   re-pointed when this is fixed.
-2. **[MED] T15 internal TOCTOU exit skips the honest-stale treatment.** In both
-   `apps/doctor/features/dialog/handlers.py:349-352` and the lab mirror, `_confirm_body`'s internal
-   `if queue.size(key) > 0` belt only `logger.info("topic_confirm_skipped_stale")` + returns — its
-   own comment says it "skips stale like the exit below", but unlike the two `_confirm_stale()`
-   exits it does NOT pull the keyboard / re-queue `SYNTHETIC_CONFIRM_PRESS`, so a line landing
-   between `try_begin_exclusive` and the body run loses the press with no user feedback. The
-   clean-looking fix (route through `_confirm_stale()`) has off-handler callback-lifecycle
-   subtlety (`cb.answer`/`callback_answer.disable` after the webhook already returned) — needs the
-   owner's call on the correct off-handler treatment.
-3. **[LOW] pure-donor reject never `full_stop`; the Вылет toast still says «после заключения 2-го
-   врача» after doctor-2 already rejected.** `program_age_block.py:_donor_flight` has no
-   `d2_stage=="rejected"` branch; `popup_flight_doctor2_pending()` then reads wrong. This is
-   TEST-LOCKED (`test_conduit_gates.py::test_pure_donor_d2_reject_not_full_stop`) = a deliberate
-   product decision — owner confirms whether pure-donor rejects should distinguish
-   «rejected» from «pending».
-
-Also from the ф6 reviewers (lower priority, owner may fold into ф7 or a cleanup):
-- **code-simplifier (5 verified-green refactors, reverted with its worktree — re-derive from
-  here):** extract a shared `_dispatch_lock()` async-CM for the duplicated refcounted lock in
-  `doctor_dispatch.py` (`dispatch_one`/`forward_donor_slice`); split `compute_verdict_plan`'s
-  C901 loop into `_apply_started_mark`/`_apply_done_mark`; add a `VerdictPlanState.both_doctors_remaining`
-  property (dedupes the boolean in `formatting.py` + `track_line.py`); type `_resolve_plan_stamp`'s
-  `events: Iterable[CandidateEvent]` (drop `type: ignore`); PEP8 blank line in `submenu_handler.py`.
-  All touch the finding-1 files → best applied together with the finding-1 fix.
-- **pr-test-analyzer coverage gaps (13):** highest-value untested — pure-donor / сурмама+донор
-  `flight_cause` arming defaults (only pure-surrogate asserted); the `doctor_forward_stuck` /
-  `no_primary_send` escalation paths; `expected_line_for_snapshot` real-snapshot extraction; the
-  doctor `context["expected"]` runner wiring; `record_donor_answer`'s `case is None` refusals;
-  `_rebuild_rounds` with a still-open latest round; `verdict_plan_hint`'s `text_uz or text_ru`
-  UZ-fallback (templates.md §11).
-- **comment-analyzer rot notes (LOW):** `case_repo.py::verdicts_committed` relies on an implicit
-  `ORDER BY id` ascending + dict-overwrite «latest-per-round wins» with no comment/test — add a
-  one-line guard or a test; `doctor_dispatch.py:1-11` module docstring's pre-existing «T15» (ф5а
-  T11 blame) now sits ambiguously among ф6 T8/T9 labels — prefix «ф5а» to disambiguate.
-- **Pre-existing (NOT ф6) debt, unchanged:** `action_blocked_popup` (`card.py`, born pre-ф6) is
-  emitted but unregistered in any logging-events registry; a full `ruff check apps/ tests/ libs/`
-  reports ~41 E501/B008/F401 across older files (`/lint` is changed-files-scoped so it never
-  surfaces them). Both are separate-cleanup items, not ф7 blockers.
-- **applied-sync (ф6, for after-the-fact review):** `timezone.md` gained a CALENDAR-strip registry
-  row (T13); `main.md` gained the lifespan boot helpers (`_boot_infra`/`_boot_dispatcher`/
-  `_discover_and_include_features`/`_post_startup_catchup`/`_shutdown` + `flush_pending_on_startup`)
-  — a proposed rows-for-main.md note carried from ф6, owner-governed, applied only if convenient.
-
-## OUT of scope (ф7 Design will refine)
-- ф8 (triage/shelf/§4.19), ф9 (program questions §4.14 incl. §4.1-7 pure-donor surrogacy ask,
-  multi-party decisions, repeat entries).
+## OUT of scope
+- ф8 (triage §4.17-B + smart buttons §4.17-C + girl-less shelf §4.19 — NOTE for its Design: the
+  observer model likely shrinks §4.17-C), ф9 (program questions §4.14 — repeat-entry RENDER may
+  be deferred there, see edge case 11).
 - Конвейер-3 treatment execution.
+- The manager's Потенциальные flows/cards UX.
 - Deployment (owner big-bang). Do NOT merge to `main`.
+
+## ⚠️ Owner — proposals (carried from ф6 Post-work; owner decides)
+- **code-simplifier refactors (5, verified-green then reverted with its worktree):** shared
+  `_dispatch_lock()` async-CM in `doctor_dispatch.py`; split `compute_verdict_plan`'s C901 loop
+  (`_apply_started_mark`/`_apply_done_mark`); `VerdictPlanState.both_doctors_remaining` property;
+  type `_resolve_plan_stamp` events param (`Iterable[CandidateEvent]`, drop `type: ignore`); PEP8
+  blank line in `submenu_handler.py`. All touch bug-№1 files → apply together with it.
+- **pr-test-analyzer coverage gaps that SURVIVE the redesign:** pure-donor / сурмама+донор
+  `flight_cause` arming defaults; `doctor_forward_stuck` / `no_primary_send` escalation paths;
+  `expected_line_for_snapshot` real-snapshot extraction; `record_donor_answer` `case is None`
+  refusals; `_rebuild_rounds` with a still-open latest round; `verdict_plan_hint` `text_uz or
+  text_ru` UZ-fallback. (The dialog-runner/confirm gaps die with the composer.)
+- **comment-analyzer rot notes:** `case_repo.py::verdicts_committed` implicit `ORDER BY id`
+  latest-wins — add a guard comment/test; `doctor_dispatch.py:1-11` docstring's pre-existing
+  «T15» (ф5а-era) now ambiguous — prefix «ф5а».
+- **Pre-existing debt (NOT ф6/ф7 blockers):** `action_blocked_popup` unregistered in
+  logging-events; repo-wide ~41 E501/B008/F401 in older files.
+- **applied-sync (ф6, after-the-fact review):** `timezone.md` CALENDAR-strip row; `main.md`
+  lifespan boot-helper rows proposal.
