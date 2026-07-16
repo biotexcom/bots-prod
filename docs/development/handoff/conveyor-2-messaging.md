@@ -29,10 +29,11 @@ real-dialog test as the LAST Execute task. Design §3 = the approved 16-item cha
   directions, removal inventory, lab under the same comb, fate table, justification policy B).
 - **Single-tier Sonnet 5 observer** (owner Q1, 2026-07-16): no Haiku classifier, no
   Fable-decides split; the fate table supplies the data to revisit tiers later BY NUMBERS.
-- **Decision-rights matrix, per person (owner, re-confirmed 2026-07-16):** group 1 — chief
-  doctor: verdict ✅ / repeat-entry ✅ / program-switch ✅; doctor: ✅/✅/✅; nurse: ❌/✅/❌.
-  Group 2 — the doctor only for ALL three kinds. Brain layer (whose words count) + code layer
-  (press gate + B1 cited author), one shared enum.
+- **Decision-rights matrix — SUPERSEDED by the owner on 2026-07-16 EVENING** (probe-belt
+  review dialog). The morning matrix (chief Y/Y/Y, nurse repeat-entry press) is what f7
+  SHIPPED and what the suite pins today; the owner's NEW press protocol is specified in full
+  in the proposals block below («f8 rights & press protocol») and lands at f8. Do not
+  implement the old matrix anywhere new, and do not patch f7's shipped behaviour before f8.
 - **Evidence mirrors policy B** (owner Q3): `evidence_file_nos` mandatory ONLY on `rejected`;
   voiced-else-empty otherwise. Motivation likewise (policy B); `reason_code` stays required.
 - **Template verbatims approved** (owner Q4/Q5) — design §4.15 registry: the sent-stamp line
@@ -143,6 +144,61 @@ Post-work — invoke `dev-post-work` → reviewer fan-out over `fc2c45e7..d86395
 - Deployment (owner big-bang). Do NOT merge to `main`.
 
 ## ⚠️ Owner — proposals (f7 Execute additions + carried from f6; owner decides)
+- **f8 RIGHTS & PRESS PROTOCOL — owner-DECIDED 2026-07-16 evening (probe-belt review dialog);
+  SUPERSEDES the morning decision matrix. Carry into the f8 seed as a first-class work item.**
+  1. *The duty doctor is the only deciding finger.* Every decision — verdict, repeat entry,
+     program switch, AND any medical instruction (additional analyses / retest requests),
+     whoever voiced it — is confirmed ONLY by the duty doctor of that group (group 2: its own
+     duty doctor). The CHIEF doctor presses NOTHING — he is the judge from above: he contests
+     in WORDS; the brain folds his objection into the proposal; the button stays the
+     doctor's. A chief's post-confirmation addition ("also have her do X") is a NEW proposal
+     — again the doctor's press only. The NURSE is an advisor on medicine — never presses
+     decisions. Accepted cost (owner: honest price): a chief-authored repeat-entry ruling
+     waits for the doctor's press (corpus: most repeat rulings are chief-authored — threads
+     706757 / 709311).
+  2. *Q&A relays belong to their author.* Question/answer traffic with the manager or the
+     lab: each clinic member (doctor, chief, nurse) writes their own and presses their own
+     relay's buttons; NOBODY presses somebody else's relay — the doctor cannot press the
+     nurse's relay and vice versa. Corpus support: authorship unambiguous for 97% of
+     relay-worthy clinic messages (±3 min window); nurse-authored relay traffic is real
+     (~14/year). The brain therefore classifies every outgoing relay as *plain message/Q&A*
+     (author presses) vs *medical instruction* (doctor presses) — a model judgment call the
+     owner accepts, with the smart toast as the safety net.
+  3. *Smart toast on ALL THREE buttons* (✅, ✏️ and ◀): a wrong press answers with ONE
+     template naming the required presser — the duty doctor's name on decisions, the relay
+     author's name on relays (draft wording «Подтвердить может: {имя}» — NOT owner-fixed
+     yet, approve at f8). The named variant shows ONLY to registry clinic members
+     (doctor/chief/nurse); everyone else gets the standard no-access toast. The
+     "who-can-press" header idea is DROPPED (the named toast carries the same information).
+     ✏️ otherwise stays a no-op (a typed correction is the edit).
+  4. *Cancel under the same lock:* ◀ may be pressed only by whoever could press ✅ on that
+     proposal; wrong presses bump `wrong_role_presses` exactly like ✅.
+  5. *Owner and managers cannot write in the doctor group.* The existing `TopicGroupGuard`
+     ALREADY deletes non-allowed members' messages with the self-deleting no-access hint and
+     already blocks their buttons — managers are already outside the allow-list; the f8
+     change is ONE line: remove the OWNER from the doctor-group allow-list
+     (`apps/doctor/features/board/_make_is_allowed` — today: duty holders + nurses + owner).
+     Their one legitimate channel is assistant → `deliver_to_doctor` (the bot's named
+     message). Prerequisite already satisfied: the bot is a group admin with delete rights
+     (the guard depends on it today).
+  6. *Lab group:* ALL THREE buttons only for the whitelisted lab operator; everyone else the
+     standard toast (today lab presses are ungated — group membership was the only fence).
+  7. *Track the chooser in the DB (the improvement loop the owner asked for):* every proposal
+     row records WHO the system designated as the required presser (id + role + name), by
+     WHICH criterion (author-relay | doctor-decision) and the brain's one-line classification
+     rationale. Joined with the existing fate / edit_diff / wrong_role_presses /
+     brain_version columns this shows where the brain designated the wrong presser and which
+     brain version errs.
+  8. *Translator role:* NOT added to the registry — the bot itself is now the translator
+     (Russian to the doctor, Uzbek to non-Russian-speaking managers); the corpus translator's
+     function (~30 msgs/year) dies with the observer rollout.
+  9. *Probe-belt impact:* probes 4, 5 and 7 pin the MORNING matrix (chief rights in G1,
+     nurse repeat-entry press) — re-point their checks to this protocol BEFORE the f8 re-run:
+     chief → None for all kinds in BOTH groups; nurse decision-press → None (her own-relay
+     press allowed); relay ✅/◀ → author-only. Follow-up doc/code homes at f8:
+     `apps/doctor/services/decision_rights.py`, the press gate + smart toasts,
+     `docs/system/apps/doctor/observer.md` + `verdict.md`, the brain rights table in
+     `ai/surfaces/doctor-operator/.claude/rules/1-observer.md` (under the T13 pins).
 - **Brain-tuning findings from the probe-belt review with the owner (2026-07-16, owner-agreed
   → f8, carry into the f8 seed; each is a `1-observer.md` text change under the T13 pins).
   Verification for the implementing session: re-run the belt —
