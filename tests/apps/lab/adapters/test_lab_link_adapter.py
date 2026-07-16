@@ -75,5 +75,9 @@ async def test_adapter_deliver_forwards_to_board() -> None:
     )
     assert msg_id == 901
     board.deliver_message.assert_awaited_once_with(
-        lab_id=7, send_id=5, text_uz="Savol?", files=[("f", "photo")]
+        lab_id=7,
+        send_id=5,
+        text_uz="Savol?",
+        files=[("f", "photo")],
+        reply_to_message_id=None,
     )

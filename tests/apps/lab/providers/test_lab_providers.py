@@ -18,14 +18,15 @@ from apps.lab.services.send_service import SendService
 from apps.potential.providers.doctor_dispatch import DoctorDispatchProvider
 from apps.potential.providers.lab_sink import LabSinkProvider
 from libs.core.config import Settings
-from libs.doctor_link import CaseHistoryReader
+from libs.doctor_link import CandidateDoctorSink, CaseHistoryReader
 from libs.files.capture import FileCaptureService
+from libs.lab_link import LabDispatcher
 from libs.llm.engine.claude_process_manager import DENY_ALL_FS
 from libs.models.enums import Surface
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
-from libs.repositories.protocols import ManagerAuthChecker
+from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.storage.blob import BlobStore
 
 
@@ -76,6 +77,25 @@ class _TestInfra(Provider):
         return AsyncMock(spec=CaseHistoryReader)
 
 
+
+class _RelaySeamsStub(Provider):
+    """f7: DoctorDialogProvider.relay_executor adds graph edges (sink, lab
+    dispatcher, contact reader) this container does not exercise — stubs keep
+    dishka's whole-graph validation green."""
+
+    @provide(scope=Scope.APP)
+    def doctor_sink(self) -> CandidateDoctorSink:
+        return AsyncMock(spec=CandidateDoctorSink)
+
+    @provide(scope=Scope.APP)
+    def lab_dispatcher(self) -> LabDispatcher:
+        return AsyncMock(spec=LabDispatcher)
+
+    @provide(scope=Scope.APP)
+    def contact_reader(self) -> ContactByIdReader:
+        return AsyncMock(spec=ContactByIdReader)
+
+
 async def test_group_sender_resolves_at_app_scope(settings: Settings) -> None:
     from libs.telegram.group_sender import GroupSender
 
@@ -87,6 +107,7 @@ async def test_group_sender_resolves_at_app_scope(settings: Settings) -> None:
         *get_all_providers(),
         DoctorDispatchProvider(),
         ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
+        _RelaySeamsStub(),
         *get_doctor_providers(),
     )
     try:
@@ -105,6 +126,7 @@ async def test_container_resolves_lab_services(settings: Settings) -> None:
         *get_all_providers(),
         DoctorDispatchProvider(),
         ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
+        _RelaySeamsStub(),
         *get_doctor_providers(),
     )
     try:
@@ -153,6 +175,7 @@ async def test_lab_intake_service_wires_operator_brain(settings: Settings) -> No
         *get_all_providers(),
         DoctorDispatchProvider(),
         ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
+        _RelaySeamsStub(),
         *get_doctor_providers(),
     )
     try:
@@ -197,6 +220,7 @@ async def test_lab_dialog_manager_distinct_key_lab_namespace(
         *get_all_providers(),
         DoctorDispatchProvider(),
         ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
+        _RelaySeamsStub(),
         *get_doctor_providers(),
     )
     try:

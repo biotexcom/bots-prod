@@ -172,6 +172,30 @@ class CandidateDoctorSink(Protocol):
         `motivation` payload key; returns the candidate_events row id."""
         ...
 
+    async def doctor_message(  # noqa: PLR0913 — plan-pinned seam signature
+        self,
+        *,
+        contact_id: int,
+        recipient: str,  # "manager" → DOCTOR_MESSAGE | "lab" → LAB_MESSAGE
+        case_id: int,
+        doctor_id: int,
+        text_ru: str,
+        text_uz: str,
+        file_ids: list[str],
+        topic_message_id: int,
+        group_key: int,
+        answers_event_id: int | None,
+        dialog_id: int | None,
+        created_by: int,
+    ) -> int:
+        """f7 §4.10/§4.12: one delivered relay = one event. `recipient` picks
+        the event type: manager → DOCTOR_MESSAGE(direction='doctor'), lab →
+        LAB_MESSAGE(direction='doctor'). `answers_event_id` names the answered
+        question's candidate event (the m-anchor); the adapter resolves its
+        `topic_message_id` into `answers_topic_message_id` (Clarify 2).
+        Returns the candidate_events row id."""
+        ...
+
 
 @dataclass(frozen=True, slots=True)
 class CaseBrainFacts:

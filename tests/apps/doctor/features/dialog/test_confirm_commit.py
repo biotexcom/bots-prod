@@ -28,6 +28,7 @@ from apps.doctor.providers.operator import DoctorOperatorProcessManager
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.services.board_service import DoctorBoardService
 from apps.doctor.services.dialog_service import DoctorDialogService
+from apps.doctor.services.relay_executor import RelayExecutor
 from libs.flows.brain_dialog import BrainDialogSG
 from libs.flows.observer_proposals import (
     ObserverProposalKind,
@@ -152,6 +153,10 @@ class _Deps(Provider):
     def proposals(self) -> ObserverProposalsRepo:
         return cast(ObserverProposalsRepo, self._m["proposals"])
 
+    @provide(scope=Scope.APP)
+    def relay_executor(self) -> RelayExecutor:
+        return cast(RelayExecutor, self._m["relay_executor"])
+
 
 def _conductor() -> TopicTurnConductor:
     return TopicTurnConductor(TopicTurnQueue(FakeRedis(decode_responses=True)))
@@ -173,11 +178,14 @@ def _mocks(*, row: ProposalRow | None = None) -> dict[str, Any]:
     proposals.get.return_value = resolved
     proposals.latest_pending.return_value = resolved
     proposals.chain_first_payload.return_value = dict(resolved.payload)
+    relay_executor = AsyncMock(spec=RelayExecutor)
+    relay_executor.execute.return_value = True
     return {
         "case_repo": case_repo,
         "board": AsyncMock(spec=DoctorBoardService),
         "manager": AsyncMock(spec=DoctorOperatorProcessManager),
         "proposals": proposals,
+        "relay_executor": relay_executor,
     }
 
 
@@ -338,16 +346,18 @@ async def test_nurse_press_is_refused_with_no_access_toast() -> None:
 
 async def test_relay_row_press_is_not_rights_gated() -> None:
     # Clarify 6: a relay preview is the doctor's own outbound text — any admitted
-    # member may press it. Until Task 8 the executor is a LOGGED no-op seam.
-    mocks = _mocks(row=_row(kind=ObserverProposalKind.RELAY_OUT))
+    # member may press it; the press invokes the RelayExecutor (Task 8).
+    row = _row(kind=ObserverProposalKind.RELAY_OUT)
+    mocks = _mocks(row=row)
     conductor = _conductor()
     seen: list[ToolContext] = []
     cb = _cb(from_id=_NURSE_TG)
-    with structlog.testing.capture_logs() as logs:
-        await _drive(cb, mocks, conductor, MemoryStorage(), seen, commits=True)
+    await _drive(cb, mocks, conductor, MemoryStorage(), seen, commits=True)
+    await _wait(lambda: mocks["relay_executor"].execute.await_count > 0)
     assert not seen  # a relay never runs the model confirm turn
     mocks["proposals"].bump_wrong_role.assert_not_awaited()
-    assert any(e["event"] == "observer_relay_executor_missing" for e in logs)
+    kw = mocks["relay_executor"].execute.await_args.kwargs
+    assert kw["row"] is row and kw["presser_id"] == _NURSE_TG
     await conductor.shutdown()
 
 

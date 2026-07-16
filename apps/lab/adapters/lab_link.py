@@ -55,12 +55,17 @@ class SendServiceLabDispatcher:
     async def deliver(
         self,
         *,
-        lab_id: int,
+        lab_id: int | None = None,
         send_id: int | None,
         text_uz: str,
         files: list[tuple[str, str]],
+        reply_to_message_id: int | None = None,
     ) -> int:
         assert self._board_service is not None, "deliver needs board_service"
         return await self._board_service.deliver_message(
-            lab_id=lab_id, send_id=send_id, text_uz=text_uz, files=files
+            lab_id=lab_id,
+            send_id=send_id,
+            text_uz=text_uz,
+            files=files,
+            reply_to_message_id=reply_to_message_id,
         )

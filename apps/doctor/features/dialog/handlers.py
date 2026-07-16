@@ -37,6 +37,7 @@ from apps.doctor.providers.operator import DoctorOperatorProcessManager
 from apps.doctor.services.board_service import DoctorBoardService, RecordedVerdict
 from apps.doctor.services.decision_rights import DecisionKind
 from apps.doctor.services.dialog_service import DoctorDialogService, TopicCase
+from apps.doctor.services.relay_executor import RelayExecutor
 from libs.core.timezone import now_tashkent
 from libs.doctor_link import DoctorVerdictKind
 from libs.flows.brain_dialog import BrainDialogSG, confirm_turn
@@ -82,23 +83,6 @@ async def _retire_live_keyboards(msg: Message, state: FSMContext) -> None:
             await msg.bot.edit_message_reply_markup(
                 chat_id=msg.chat.id, message_id=int(mid), reply_markup=None
             )
-
-
-async def _execute_relay(
-    *, row: ProposalRow, presser_id: int, topic: TopicCase
-) -> bool:
-    """The RELAY_OUT press seam — Task 8 replaces this body with the real
-    `RelayExecutor`. Until then a confirmed relay press logs LOUD (error topic)
-    and keeps the buttons (G7 retry); the probe suite, not prod, is the only
-    live caller before Task 8."""
-    logger.error(
-        "observer_relay_executor_missing",
-        pid=row.id,
-        kind=row.kind.value,
-        case_id=topic.case.id,
-        manager_id=presser_id,
-    )
-    return False
 
 
 def create_doctor_dialog_router() -> Router:
@@ -478,7 +462,11 @@ async def _run_doctor_confirm(  # noqa: PLR0913, PLR0915 — the press seam bund
     # row payload; a decision keeps the f5 confirm_turn invariant chain.
     async def _confirm_body() -> None:
         if row.kind is ObserverProposalKind.RELAY_OUT:
-            await _execute_relay(row=row, presser_id=presser_id, topic=topic)
+            # Task 8: the deterministic send from the row payload (fork B-ii).
+            # Resolved from the REQUEST container here — a 6th FromDishka would
+            # break the handlers.md §2 cap; the press seam already carries it.
+            executor = await dishka_container.get(RelayExecutor)
+            await executor.execute(row=row, presser_id=presser_id, topic=topic)
             return
         await confirm_turn(
             _deps(

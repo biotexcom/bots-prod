@@ -58,7 +58,7 @@ from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.providers.topic_turns import TopicTurnsProvider
-from libs.repositories.protocols import ManagerAuthChecker
+from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.storage.blob import BlobStore
 from libs.templates.topic_group import TopicGroupTemplates
 from tests.mock_server.helpers import topic_storage_key
@@ -162,6 +162,7 @@ def _container(
         DoctorDispatchProvider(),
         *get_lab_providers(),
         ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
+        _RelaySeamsStub(),
         *get_doctor_providers(),
     )
 
@@ -254,6 +255,17 @@ async def _clean(pool: asyncpg.Pool) -> None:
         "doctor_groups",
     ):
         await pool.execute(f"DELETE FROM call_bot.{table}")
+
+
+
+class _RelaySeamsStub(Provider):
+    """f7: DoctorDialogProvider.relay_executor adds graph edges this container
+    does not exercise — the REAL sink + lab dispatcher are already provided;
+    only the contact reader is stubbed for dishka's whole-graph validation."""
+
+    @provide(scope=Scope.APP)
+    def contact_reader(self) -> ContactByIdReader:
+        return AsyncMock(spec=ContactByIdReader)
 
 
 @pytest_asyncio.fixture(loop_scope="session")

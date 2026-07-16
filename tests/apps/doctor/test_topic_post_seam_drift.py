@@ -20,6 +20,9 @@ _ALLOWED = {
     # f7 §4.3: the relay-proposal raise is its own deliberate post site — the
     # tool previews the outgoing text + files in the case topic via GroupSender.
     "apps/doctor/mcp_tools_observer.py",
+    # f7 §4.10: the relay executor's sends are manager DMs (plain bot.*) plus
+    # the LabDispatcher seam — not doctor-group traffic.
+    "apps/doctor/services/relay_executor.py",
 }
 
 

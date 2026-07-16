@@ -144,6 +144,72 @@ class EventCandidateDoctorSink:
         )
         return event_id
 
+    async def doctor_message(  # noqa: PLR0913 — plan-pinned seam signature
+        self,
+        *,
+        contact_id: int,
+        recipient: str,
+        case_id: int,
+        doctor_id: int,
+        text_ru: str,
+        text_uz: str,
+        file_ids: list[str],
+        topic_message_id: int,
+        group_key: int,
+        answers_event_id: int | None,
+        dialog_id: int | None,
+        created_by: int,
+    ) -> int:
+        """f7 §4.10/§4.12: one delivered relay = one event. The m-anchor
+        (`answers_event_id`) resolves to the answered question's
+        `topic_message_id` HERE — the adapter owns the events table
+        (Clarify 2)."""
+        answers_topic_message_id: int | None = None
+        if answers_event_id is not None:
+            row = await self._pool.fetchrow(
+                "SELECT payload FROM call_bot.candidate_events WHERE id=$1",
+                answers_event_id,
+            )
+            if row is not None:
+                raw = row["payload"].get("topic_message_id")
+                answers_topic_message_id = int(raw) if raw is not None else None
+        event_type = (
+            EventType.DOCTOR_MESSAGE if recipient == "manager" else EventType.LAB_MESSAGE
+        )
+        payload: dict[str, Any] = {
+            "direction": "doctor",
+            "section": "doctor" if recipient == "manager" else "analyses",
+            "case_id": case_id,
+            "doctor_id": doctor_id,
+            "text_ru": text_ru,
+            "text_uz": text_uz,
+            "file_ids": file_ids,
+            "topic_message_id": topic_message_id,
+            "group_key": group_key,
+            "answers_topic_message_id": answers_topic_message_id,
+            "dialog_id": dialog_id,
+        }
+        event_id: int = await self._pool.fetchval(
+            """
+            INSERT INTO call_bot.candidate_events
+                (contact_id, event_type, payload, created_by)
+            VALUES ($1, $2, $3, $4)
+            RETURNING id
+            """,
+            contact_id,
+            event_type.value,
+            payload,
+            created_by,
+        )
+        logger.info(
+            "doctor_sink_message_written",
+            contact_id=contact_id,
+            case_id=case_id,
+            recipient=recipient,
+            group_key=group_key,
+        )
+        return event_id
+
     async def program_switched_by_doctor(
         self,
         *,

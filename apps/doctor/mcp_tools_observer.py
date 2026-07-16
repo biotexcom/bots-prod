@@ -249,13 +249,26 @@ async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResu
 
     registry = await ctx.container.get(DoctorRegistry)
     proposals = await ctx.container.get(ObserverProposalsRepo)
+    kind_by_id = {
+        ref.file_id: ref.kind for rnd in snapshot.rounds for ref in rnd.file_refs
+    }
+    header = (
+        ObserverTemplates.relay_preview_to_manager()
+        if valid.recipient == "manager"
+        else ObserverTemplates.relay_preview_to_lab()
+    )
+    body = f"{header}\n{valid.text_ru}"
+    if valid.recipient == "lab" and valid.text != valid.text_ru:
+        body = f"{body}\n\n{valid.text}"
     payload: dict[str, Any] = {
         "recipient": valid.recipient,
         "text": valid.text,
         "text_ru": valid.text_ru,
         "file_nos": valid.file_nos,
         "file_ids": valid.file_ids,
+        "file_kinds": [kind_by_id.get(fid, "document") for fid in valid.file_ids],
         "answers_ref": valid.answers_ref,
+        "body": body,
     }
     pid: int | None = None
     try:
@@ -281,23 +294,12 @@ async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResu
     sender = await ctx.container.get(GroupSender)
     chat_id = _group_id(registry, case)
     thread_id = case.topic_thread_id or 0
-    header = (
-        ObserverTemplates.relay_preview_to_manager()
-        if valid.recipient == "manager"
-        else ObserverTemplates.relay_preview_to_lab()
-    )
-    body = f"{header}\n{valid.text_ru}"
-    if valid.recipient == "lab" and valid.text != valid.text_ru:
-        body = f"{body}\n\n{valid.text}"
     posted = await sender.send_message(
         chat_id,
         message_thread_id=thread_id,
         text=body,
         reply_markup=confirm_keyboard(),
     )
-    kind_by_id = {
-        ref.file_id: ref.kind for rnd in snapshot.rounds for ref in rnd.file_refs
-    }
     for fid in valid.file_ids:
         if kind_by_id.get(fid) == "photo":
             await sender.send_photo(chat_id, fid, message_thread_id=thread_id)

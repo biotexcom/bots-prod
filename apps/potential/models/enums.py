@@ -64,6 +64,7 @@ class EventType(StrEnum):
     # input; the program COLUMN stays authoritative.
     PROGRAM_SWITCHED = "program_switched"
     REPEAT_ENTRY_DECISION = "repeat_entry_decision"  # f7 §4.6 (card render: f9)
+    DOCTOR_MESSAGE = "doctor_message"  # f7 §4.10/§4.11 (relays + inbox)
 
 
 class TrackKind(StrEnum):

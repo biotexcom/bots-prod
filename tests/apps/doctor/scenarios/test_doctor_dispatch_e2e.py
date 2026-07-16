@@ -31,12 +31,13 @@ from apps.potential.providers.doctor_dispatch import DoctorDispatchProvider
 from apps.potential.providers.lab_sink import LabSinkProvider
 from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from libs.core.config import Settings
-from libs.doctor_link import CaseHistoryReader
+from libs.doctor_link import CandidateDoctorSink, CaseHistoryReader
 from libs.files.capture import FileCaptureService
+from libs.lab_link import LabDispatcher
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
-from libs.repositories.protocols import ManagerAuthChecker
+from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.storage.blob import BlobStore
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session"), pytest.mark.timeout(30)]
@@ -112,6 +113,7 @@ def _container(pool: asyncpg.Pool, settings: Settings) -> AsyncContainer:
         DoctorDispatchProvider(),
         *get_lab_providers(),
         ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
+        _RelaySeamsStub(),
         *get_doctor_providers(),
     )
 
@@ -194,6 +196,25 @@ async def _clean(pool: asyncpg.Pool) -> None:
         "doctor_groups",
     ):
         await pool.execute(f"DELETE FROM call_bot.{table}")
+
+
+
+class _RelaySeamsStub(Provider):
+    """f7: DoctorDialogProvider.relay_executor adds graph edges (sink, lab
+    dispatcher, contact reader) this container does not exercise — stubs keep
+    dishka's whole-graph validation green."""
+
+    @provide(scope=Scope.APP)
+    def doctor_sink(self) -> CandidateDoctorSink:
+        return AsyncMock(spec=CandidateDoctorSink)
+
+    @provide(scope=Scope.APP)
+    def lab_dispatcher(self) -> LabDispatcher:
+        return AsyncMock(spec=LabDispatcher)
+
+    @provide(scope=Scope.APP)
+    def contact_reader(self) -> ContactByIdReader:
+        return AsyncMock(spec=ContactByIdReader)
 
 
 @pytest_asyncio.fixture(loop_scope="session")

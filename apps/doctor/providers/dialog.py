@@ -7,16 +7,19 @@ Auto-discovered — zero edits elsewhere.
 
 from __future__ import annotations
 
+from aiogram import Bot
 from dishka import Provider, Scope, provide
 
 from apps.doctor.config import DoctorRegistry
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
 from apps.doctor.services.dialog_service import DoctorDialogService
-from libs.doctor_link import CaseHistoryReader
+from apps.doctor.services.relay_executor import RelayExecutor
+from libs.doctor_link import CandidateDoctorSink, CaseHistoryReader
 from libs.flows.observer_proposals import ObserverProposalsRepo
-from libs.lab_link import CollectedSetReader
-from libs.repositories.protocols import ManagerAuthChecker
+from libs.lab_link import CollectedSetReader, LabDispatcher
+from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
+from libs.telegram.group_sender import GroupSender
 
 
 class DoctorDialogProvider(Provider):
@@ -39,4 +42,29 @@ class DoctorDialogProvider(Provider):
             history=history,
             collected=collected,
             proposals=proposals,
+        )
+
+    @provide(scope=Scope.REQUEST)
+    def relay_executor(  # noqa: PLR0913 — the executor bundles every delivery seam
+        self,
+        bot: Bot,
+        registry: DoctorRegistry,
+        proposals: ObserverProposalsRepo,
+        sink: CandidateDoctorSink,
+        contacts: ContactByIdReader,
+        checker: ManagerAuthChecker,
+        lab_dispatcher: LabDispatcher,
+        sender: GroupSender,
+        case_repo: DoctorCaseRepository,
+    ) -> RelayExecutor:
+        return RelayExecutor(
+            bot=bot,
+            registry=registry,
+            proposals=proposals,
+            sink=sink,
+            contacts=contacts,
+            checker=checker,
+            lab_dispatcher=lab_dispatcher,
+            sender=sender,
+            case_repo=case_repo,
         )

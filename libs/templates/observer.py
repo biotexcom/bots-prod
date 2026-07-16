@@ -27,3 +27,18 @@ class ObserverTemplates:
     def relay_preview_to_lab() -> str:
         """The lab-bound relay preview header (RU mirror above the UZ text)."""
         return _t(ru="📨 В лабораторию:", uz="📨 Laboratoriyaga:")
+
+    @staticmethod
+    def relay_no_manager() -> str:
+        """Appended to the proposal when the girl has no assigned manager at ✅
+        (G7 — the buttons survive for a retry after assignment). Wording NOT
+        owner-fixed — flagged in the phase hand-off."""
+        return _t(
+            ru="⚠️ Менеджер не назначен — отправить некому",
+            uz="⚠️ Menejer tayinlanmagan — yuborib bo'lmadi",
+        )
+
+    @staticmethod
+    def recipient_lab_name() -> str:
+        """The sent-stamp's recipient word for a lab-bound relay."""
+        return _t(ru="лаборатория", uz="laboratoriya")

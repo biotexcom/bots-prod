@@ -914,7 +914,14 @@ unreachable until the brain stops collecting motivation on approvals (Task 13).
 - Modify: `libs/lab_link/__init__.py::LabDispatcher.deliver` — additive
   `reply_to_message_id: int | None = None` param; implement in
   `apps/lab/adapters/lab_link.py::SendServiceLabDispatcher` (the one impl) —
-  native reply via `ReplyParameters` through its `GroupSender` call
+  native reply via `ReplyParameters` through its `GroupSender` call.
+  (EXECUTE AMENDMENT 2026-07-16: `lab_id` also becomes `int | None = None` —
+  the doctor side knows only the round's `send_id`; the lab impl resolves
+  `lab_id` from the send row when None. Existing callers keep passing it.
+  Also: `CandidateDoctorSink.doctor_message` gains a `recipient` param so ONE
+  seam method writes DOCTOR_MESSAGE (manager) or LAB_MESSAGE direction='doctor'
+  (lab); and Task 6's payload gains the posted proposal `body` key so the
+  no-manager failure note can recompose the message (Clarify 9).)
 - Modify: `apps/potential/models/enums.py` consumers — none for LAB_MESSAGE
   `direction='doctor'` (additive payload value; the lab-side unseen fold filters
   `direction == "lab"` already, verified `fold.py:109-116`)

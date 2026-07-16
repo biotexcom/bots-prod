@@ -14,7 +14,7 @@ from uuid import uuid4
 
 import structlog
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.types import InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardMarkup, ReplyParameters
 from structlog.contextvars import bound_contextvars
 
 if TYPE_CHECKING:
@@ -63,26 +63,37 @@ class BoardService:
     async def deliver_message(
         self,
         *,
-        lab_id: int,
+        lab_id: int | None = None,
         send_id: int | None,
         text_uz: str,
         files: list[tuple[str, str]],
+        reply_to_message_id: int | None = None,
     ) -> int:
         """1d №6b: post a manager message (already name-prefixed by the
         caller) into the girl's topic (`send_id` set) or the General «Анализы»
         board thread (`send_id` None — item 15). Media ride by their captured
         KIND — a photo file_id cannot ride sendDocument. Returns the TEXT
         message id (the C12 Q↔A pairing anchor)."""
+        if lab_id is None:
+            # f7: the doctor side knows only the round's send — resolve here.
+            assert send_id is not None, "deliver needs lab_id or send_id"
+            send = await self._repo.get(send_id)
+            assert send is not None, f"send {send_id} gone"
+            lab_id = send.lab_id
         logger.info("lab_deliver_started", lab_id=lab_id, send_id=send_id)
         cfg = self._registry[lab_id]
         if send_id is None:
             # item 15: girl-less questions land in the General «Анализы» thread (1),
             # alongside the board — it cannot be deleted, so no rebuild path here.
-            msg_id = await self._post(cfg, GENERAL_THREAD_ID, text_uz, files)
+            msg_id = await self._post(
+                cfg, GENERAL_THREAD_ID, text_uz, files, reply_to=reply_to_message_id
+            )
         else:
             thread_id = await self.open_topic(send_id, operator_id=0)
             try:
-                msg_id = await self._post(cfg, thread_id, text_uz, files)
+                msg_id = await self._post(
+                    cfg, thread_id, text_uz, files, reply_to=reply_to_message_id
+                )
             except TelegramBadRequest as exc:
                 if not is_thread_gone(exc):
                     raise
@@ -101,6 +112,7 @@ class BoardService:
                     group_id=cfg.group_id, key=f"send:{send_id}"
                 )
                 thread_id = await self.open_topic(send_id, operator_id=0)
+                # the rebuilt topic lost the anchor message — no native reply
                 msg_id = await self._post(cfg, thread_id, text_uz, files)
         # One completion event on every path (logging.md §13 — no per-branch drift).
         logger.info(
@@ -117,6 +129,8 @@ class BoardService:
         thread_id: int,
         text_uz: str,
         files: list[tuple[str, str]],
+        *,
+        reply_to: int | None = None,
     ) -> int:
         for file_id, kind in files:
             if kind == "photo":
@@ -132,6 +146,9 @@ class BoardService:
             message_thread_id=thread_id,
             text=text_uz,
             parse_mode=None,
+            reply_parameters=(
+                ReplyParameters(message_id=reply_to) if reply_to is not None else None
+            ),
         )
         return int(msg.message_id)
 

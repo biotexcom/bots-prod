@@ -32,10 +32,11 @@ class LabDispatcher(Protocol):
     async def deliver(
         self,
         *,
-        lab_id: int,
+        lab_id: int | None = None,  # f7: None → resolved from the send row
         send_id: int | None,
         text_uz: str,
         files: list[tuple[str, str]],  # (file_id, "photo" | "document")
+        reply_to_message_id: int | None = None,  # f7: native quote anchor
     ) -> int: ...  # the posted topic message_id — the C12 Q↔A anchor
 
 

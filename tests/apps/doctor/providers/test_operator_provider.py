@@ -19,8 +19,9 @@ from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.potential.providers.doctor_dispatch import DoctorDispatchProvider
 from apps.potential.providers.lab_sink import LabSinkProvider
 from libs.core.config import Settings
-from libs.doctor_link import CaseHistoryReader
+from libs.doctor_link import CandidateDoctorSink, CaseHistoryReader
 from libs.files.capture import FileCaptureService
+from libs.lab_link import LabDispatcher
 from libs.llm.engine.claude_pool import DoctorOperatorPool, LabOperatorPool
 from libs.llm.engine.claude_process_manager import DENY_ALL_FS, MODEL_SONNET
 from libs.llm.engine.normalizer_surface import SURFACES, surface_config
@@ -28,7 +29,7 @@ from libs.models.enums import Surface
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
-from libs.repositories.protocols import ManagerAuthChecker
+from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.storage.blob import BlobStore
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
@@ -76,6 +77,25 @@ class _TestInfra(Provider):
         return AsyncMock(spec=CaseHistoryReader)
 
 
+
+class _RelaySeamsStub(Provider):
+    """f7: DoctorDialogProvider.relay_executor adds graph edges (sink, lab
+    dispatcher, contact reader) this container does not exercise — stubs keep
+    dishka's whole-graph validation green."""
+
+    @provide(scope=Scope.APP)
+    def doctor_sink(self) -> CandidateDoctorSink:
+        return AsyncMock(spec=CandidateDoctorSink)
+
+    @provide(scope=Scope.APP)
+    def lab_dispatcher(self) -> LabDispatcher:
+        return AsyncMock(spec=LabDispatcher)
+
+    @provide(scope=Scope.APP)
+    def contact_reader(self) -> ContactByIdReader:
+        return AsyncMock(spec=ContactByIdReader)
+
+
 async def test_container_resolves_the_doctor_operator_manager(
     settings: Settings,
 ) -> None:
@@ -87,6 +107,7 @@ async def test_container_resolves_the_doctor_operator_manager(
         DoctorDispatchProvider(),
         *get_lab_providers(),  # TopicService et al. — the ф4 graph precedent
         ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
+        _RelaySeamsStub(),
         *get_doctor_providers(),
     )
     try:
@@ -109,6 +130,7 @@ async def test_surface_row_is_equality_pinned(settings: Settings) -> None:
         DoctorDispatchProvider(),
         *get_lab_providers(),  # TopicService et al. — the ф4 graph precedent
         ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
+        _RelaySeamsStub(),
         *get_doctor_providers(),
     )
     try:

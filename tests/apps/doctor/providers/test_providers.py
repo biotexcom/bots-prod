@@ -21,12 +21,13 @@ from apps.lab.providers import get_all_providers as get_lab_providers
 from apps.potential.providers.doctor_dispatch import DoctorDispatchProvider
 from apps.potential.providers.lab_sink import LabSinkProvider
 from libs.core.config import Settings
-from libs.doctor_link import CaseHistoryReader, DoctorDispatcher
+from libs.doctor_link import CandidateDoctorSink, CaseHistoryReader, DoctorDispatcher
 from libs.files.capture import FileCaptureService
+from libs.lab_link import LabDispatcher
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
-from libs.repositories.protocols import ManagerAuthChecker
+from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.storage.blob import BlobStore
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
@@ -74,6 +75,25 @@ class _TestInfra(Provider):
         return AsyncMock(spec=CaseHistoryReader)
 
 
+
+class _RelaySeamsStub(Provider):
+    """f7: DoctorDialogProvider.relay_executor adds graph edges (sink, lab
+    dispatcher, contact reader) this container does not exercise — stubs keep
+    dishka's whole-graph validation green."""
+
+    @provide(scope=Scope.APP)
+    def doctor_sink(self) -> CandidateDoctorSink:
+        return AsyncMock(spec=CandidateDoctorSink)
+
+    @provide(scope=Scope.APP)
+    def lab_dispatcher(self) -> LabDispatcher:
+        return AsyncMock(spec=LabDispatcher)
+
+    @provide(scope=Scope.APP)
+    def contact_reader(self) -> ContactByIdReader:
+        return AsyncMock(spec=ContactByIdReader)
+
+
 async def test_container_resolves_doctor_dispatcher(settings: Settings) -> None:
     container = make_async_container(
         _TestInfra(settings),
@@ -83,6 +103,7 @@ async def test_container_resolves_doctor_dispatcher(settings: Settings) -> None:
         DoctorDispatchProvider(),  # ф4: the sink's dispatch-service dep
         *get_lab_providers(),
         ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
+        _RelaySeamsStub(),
         *get_doctor_providers(),
     )
     try:
