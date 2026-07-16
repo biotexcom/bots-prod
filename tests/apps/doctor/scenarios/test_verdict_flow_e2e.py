@@ -32,11 +32,8 @@ from dishka import AsyncContainer, Provider, Scope, make_async_container, provid
 from fakeredis.aioredis import FakeRedis
 from redis.asyncio import Redis
 
-from apps.doctor.features.board.callbacks import DoctorVerdictAction, DoctorVerdictCb
-from apps.doctor.features.board.handlers import create_board_router
 from apps.doctor.features.dialog.handlers import create_doctor_dialog_router
 from apps.doctor.features.dialog.runner import build_doctor_batch_runner
-from apps.doctor.models.enums import ChosenKind
 from apps.doctor.providers import get_all_providers as get_doctor_providers
 from apps.lab.models.enums import LabProgram
 from apps.lab.models.snapshot import Parameter, Slot, build_initial_snapshot
@@ -318,38 +315,6 @@ async def _case_id(pool: asyncpg.Pool, contact_id: int) -> int:
     return cid
 
 
-async def _tap(
-    container: AsyncContainer,
-    bot: AsyncMock,
-    *,
-    act: DoctorVerdictAction,
-    kind: ChosenKind,
-    case_id: int,
-    user_id: int = _DOCTOR_TG,
-) -> MagicMock:
-    handler = _handler(
-        create_board_router().callback_query,
-        {
-            DoctorVerdictAction.CHOOSE: "on_verdict_choose",
-            DoctorVerdictAction.CONFIRM: "on_verdict_confirm",
-            DoctorVerdictAction.BACK: "on_verdict_back",
-        }[act],
-    )
-    answer = MagicMock()
-    answer.text = None
-    async with container() as request:
-        await handler(
-            _cb(
-                DoctorVerdictCb(act=act, kind=kind, cid=case_id).pack(),
-                bot,
-                user_id,
-            ),
-            callback_answer=answer,
-            dishka_container=request,
-        )
-    return answer
-
-
 async def _write(
     container: AsyncContainer,
     bot: AsyncMock,
@@ -448,37 +413,21 @@ def _plan(closing: bool = True) -> list[dict[str, Any]]:
     return steps
 
 
-async def _dispatch_and_choose_cure_first(
+async def _dispatch_girl(
     container: AsyncContainer,
-    bot: AsyncMock,
     test_pool: asyncpg.Pool,
     *,
     contact_id: int,
     send_id: int,
 ) -> tuple[int, Any]:
-    """Dispatch the girl + the doctor taps 🤒 Лечение → ✅ Да, лечение (the
-    unchanged ф5 path). Returns (case_id, snapshot-after-tap)."""
+    """Dispatch the girl to her doctor (f7: no kind taps exist — the kind is
+    classified from words). Returns (case_id, snapshot)."""
     svc = await container.get(DoctorDispatchService)
     assert await svc.dispatch_one(contact_id=contact_id, send_id=send_id) is True
     case_id = await _case_id(test_pool, contact_id)
-    await _tap(
-        container,
-        bot,
-        act=DoctorVerdictAction.CHOOSE,
-        kind=ChosenKind.CURE_FIRST,
-        case_id=case_id,
-    )
-    await _tap(
-        container,
-        bot,
-        act=DoctorVerdictAction.CONFIRM,
-        kind=ChosenKind.CURE_FIRST,
-        case_id=case_id,
-    )
     snap = await test_pool.fetchval(
         "SELECT snapshot FROM call_bot.doctor_cases WHERE id=$1", case_id
     )
-    assert snap["rounds"][-1]["chosen_kind"] == "cure_first"
     return case_id, snap
 
 
@@ -495,8 +444,8 @@ async def test_two_writers_one_dialog_citation_double_lock_and_fold_close(
     container = _container(test_pool, settings, bot)
     try:
         conductor = await _wire_conductor(container)
-        case_id, snap = await _dispatch_and_choose_cure_first(
-            container, bot, test_pool, contact_id=contact_id, send_id=send_id
+        case_id, snap = await _dispatch_girl(
+            container, test_pool, contact_id=contact_id, send_id=send_id
         )
         assert case_id
 
@@ -743,37 +692,5 @@ async def test_a_tool_refusal_keeps_the_dialog_open_and_writes_nothing(
         )
         assert committed == 0
         await conductor.shutdown()
-    finally:
-        await container.close()
-
-
-async def test_a_nurse_may_not_tap_a_verdict_for_a_first_time_girl(
-    test_pool: asyncpg.Pool, clean_db: None, settings: Settings
-) -> None:
-    await _seed_registry(test_pool)
-    contact_id, send_id = await _seed_collected(test_pool)
-    bot = _bot()
-    container = _container(test_pool, settings, bot)
-    try:
-        svc = await container.get(DoctorDispatchService)
-        await svc.dispatch_one(contact_id=contact_id, send_id=send_id)
-        case_id = await _case_id(test_pool, contact_id)
-
-        answer = await _tap(
-            container,
-            bot,
-            act=DoctorVerdictAction.CHOOSE,
-            kind=ChosenKind.APPROVED,
-            case_id=case_id,
-            user_id=_NURSE_TG,
-        )
-
-        assert answer.text  # the plain no-access toast
-        kinds = await test_pool.fetchval(
-            "SELECT count(*) FROM call_bot.doctor_case_events "
-            "WHERE case_id=$1 AND event_type='kind_chosen'",
-            case_id,
-        )
-        assert kinds == 0
     finally:
         await container.close()

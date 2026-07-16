@@ -154,7 +154,6 @@ def test_golden_state_block() -> None:
     assert _build(_snapshot()) == (
         "программа: суррогатное материнство (сурмама)\n"
         "раунд 1 (primary)\n"
-        "выбранный тип: —\n"
         "панель: ОАК, УЗИ малого таза\n"
         "отклонения:\n"
         "ОАК от 2026-06-08: Гемоглобин 90 г/л ↓ (норма 120–150) — файл 3\n"
@@ -169,9 +168,10 @@ def test_golden_state_block() -> None:
     )
 
 
-def test_chosen_kind_rides_into_state() -> None:
+def test_legacy_chosen_kind_no_longer_rides_into_state() -> None:
+    # f7 §4.9: the buttons died — a persisted chosen_kind renders NO state line.
     state = _build(_snapshot(ChosenKind.CURE_FIRST))
-    assert "выбранный тип: cure_first" in state
+    assert "выбранный тип" not in state
 
 
 def test_a_file_never_delivered_renders_a_dash_and_warns() -> None:

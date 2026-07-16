@@ -1,9 +1,9 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 94840534 · symbols 142 · documented 139 · undocumented 3 -->
+<!-- generated: e0eaa31b · symbols 131 · documented 128 · undocumented 3 -->
 
 ## board
-`board_caption(program, girl_name, dispatch_date) -> str` — Board-card caption `{emoji} {girl} · {дата}` — the free field HTML-escaped · `apps/doctor/features/board/render.py:98`
+`board_caption(program, girl_name, dispatch_date) -> str` — Board-card caption `{emoji} {girl} · {дата}` — the free field HTML-escaped · `apps/doctor/features/board/render.py:91`
 `board_header() -> str` — The one-line pinned board header. · `apps/doctor/features/board/templates.py:37`
 `board_topic_title() -> str` — The renamed General-topic title for the doctor board. · `apps/doctor/features/board/templates.py:17`
 
@@ -25,15 +25,8 @@
 `config_for_db_id(group_db_id) -> DoctorGroupConfig | None` — The group config by its DB id — the case-scoped routing read (ф5а). · `apps/doctor/config.py:99`
 `config_for_doctor(doctor_id) -> DoctorGroupConfig | None` — The doctor's group config — his first duty row whose group is known. · `apps/doctor/config.py:114`
 
-## confirm
-`confirm_cure() -> str` — State-2 button naming cure-first. · `apps/doctor/features/board/templates.py:110`
-`confirm_fits() -> str` — State-2 button: the «Да» NAMES the chosen kind (anti-mistap). · `apps/doctor/features/board/templates.py:100`
-`confirm_fits_plan() -> str` — State-2 button naming «подходит + лечение». · `apps/doctor/features/board/templates.py:105`
-`confirm_no() -> str` — State-2 button: back to the four kinds. · `apps/doctor/features/board/templates.py:120`
-`confirm_reject() -> str` — State-2 button naming the reject. · `apps/doctor/features/board/templates.py:115`
-
 ## create
-`create_board_router() -> Router` — Build the doctor board router (name='doctor_board'). · `apps/doctor/features/board/handlers.py:42`
+`create_board_router() -> Router` — Build the doctor board router (name='doctor_board'). · `apps/doctor/features/board/handlers.py:28`
 `create_doctor_dialog_router() -> Router` — Build the doctor topic-dialog router (name='doctor_dialog'). · `apps/doctor/features/dialog/handlers.py:104`
 
 ## duty
@@ -48,21 +41,14 @@
 
 ## ensure
 `ensure_topic(case_id, operator_id) -> int` — Ensure the personal topic exists (create / rebuild) and return its id. · `apps/doctor/services/board_service.py:311`
-`ensure_verdict_keyboard(case_id, rnd, committed, pending_choice, expanded) -> InlineKeyboardMarkup` — THE one topic-card keyboard derivation (G6) — used by the tap handlers, · `apps/doctor/features/board/render.py:248`
+`ensure_verdict_keyboard(case_id, rnd, committed, expanded) -> InlineKeyboardMarkup` — THE one topic-card keyboard derivation (G6) — the first anchor post AND · `apps/doctor/features/board/render.py:198`
 
 ## get
 `get(case_id) -> DoctorCase | None` — The case row by id, or None. · `apps/doctor/repositories/case_repo.py:91`
 `get_or_create(contact_id, doctor_id, group_db_id) -> DoctorCase` — Idempotent by the (contact_id, doctor_id) UNIQUE — one case per pair. · `apps/doctor/repositories/case_repo.py:66`
 
-## kind
-`kind_cure() -> str` — State-1 button: treat first, decide after (cure-first). · `apps/doctor/features/board/templates.py:90`
-`kind_fits() -> str` — State-1 button: she fits, nothing to treat. · `apps/doctor/features/board/templates.py:80`
-`kind_fits_plan() -> str` — State-1 button: she fits AND gets treatment alongside. · `apps/doctor/features/board/templates.py:85`
-`kind_for_choice(choice) -> DoctorVerdictKind` — The event kind behind a tapped button (§4.7 merge — both approvals). · `apps/doctor/features/board/render.py:190`
-`kind_reject() -> str` — State-1 button: she does not fit. · `apps/doctor/features/board/templates.py:95`
-
 ## latest
-`latest_round(snap) -> CaseRound | None` — The most recently appended round, or None for a case with no rounds yet — · `apps/doctor/models/snapshot.py:101`
+`latest_round(snap) -> CaseRound | None` — The most recently appended round, or None for a case with no rounds yet — · `apps/doctor/models/snapshot.py:102`
 `latest_verdict_committed(case_id) -> CommittedVerdict | None` — The latest VERDICT_COMMITTED event — the rebuild's truth (ф5 §4.8). · `apps/doctor/repositories/case_repo.py:235`
 
 ## list
@@ -96,14 +82,14 @@
 `resolve_verdict_actor(registry, repo, duty, tg_group_id, group_db_id, telegram_id) -> VerdictActor | None` — The actor behind a VERDICT in THIS group, or None when he has no right — · `apps/doctor/services/verdict_rights.py:58`
 
 ## tail
-`tail_cure() -> str` — Caption tail of a `cure_first` verdict. · `apps/doctor/features/board/templates.py:137`
-`tail_fits() -> str` — Caption tail of an `approved` verdict with no plan. · `apps/doctor/features/board/templates.py:127`
-`tail_fits_plan() -> str` — Caption tail of an `approved` verdict that carries treatment. · `apps/doctor/features/board/templates.py:132`
-`tail_reject() -> str` — Caption tail of a `rejected` verdict. · `apps/doctor/features/board/templates.py:142`
+`tail_cure() -> str` — Caption tail of a `cure_first` verdict. · `apps/doctor/features/board/templates.py:90`
+`tail_fits() -> str` — Caption tail of an `approved` verdict with no plan. · `apps/doctor/features/board/templates.py:80`
+`tail_fits_plan() -> str` — Caption tail of an `approved` verdict that carries treatment. · `apps/doctor/features/board/templates.py:85`
+`tail_reject() -> str` — Caption tail of a `rejected` verdict. · `apps/doctor/features/board/templates.py:95`
 
 ## topic
 `topic_btn() -> str` — The 📂 open-personal-topic button label. · `apps/doctor/features/board/templates.py:22`
-`topic_title(passport_name, girl_name, manager, glyphs) -> str` — Personal-topic title `{glyphs} Фамилия И.О. (Manager)`, clamped to 128 · `apps/doctor/features/board/render.py:79`
+`topic_title(passport_name, girl_name, manager, glyphs) -> str` — Personal-topic title `{glyphs} Фамилия И.О. (Manager)`, clamped to 128 · `apps/doctor/features/board/render.py:72`
 
 ## touch
 `touch(case_id) -> None` — Keep the 12h idle sweep off a live interrogation. · `apps/doctor/services/dialog_service.py:247`
@@ -111,70 +97,69 @@
 
 ## verdict
 `verdict_actor_for(topic, telegram_id) -> VerdictActor | None` — The verdict right of `telegram_id` in the topic's group (D5 press gate, · `apps/doctor/services/dialog_service.py:100`
-`verdict_glyphs(kind, has_treatment, has_analyses) -> str` — The topic-title glyphs of a decided case (parent §4.6-3): `approved` wears · `apps/doctor/features/board/render.py:222`
-`verdict_tail(kind, has_plan) -> str` — The caption tail a decided card wears (§4.8-4): `· 🟢 Подходит` · · `apps/doctor/features/board/render.py:195`
+`verdict_glyphs(kind, has_treatment, has_analyses) -> str` — The topic-title glyphs of a decided case (parent §4.6-3): `approved` wears · `apps/doctor/features/board/render.py:182`
+`verdict_tail(kind, has_plan) -> str` — The caption tail a decided card wears (§4.8-4): `· 🟢 Подходит` · · `apps/doctor/features/board/render.py:155`
 
 ## other verbs
 `anketa_header() -> str` — The анкета delivery-caption header. · `apps/doctor/features/board/templates.py:52`
 `apply_to_snapshot(case_id, mutate) -> DoctorCaseSnapshot` — Atomic read-modify-write in ONE txn under the row's `FOR UPDATE` lock. · `apps/doctor/repositories/case_repo.py:125`
 `blood_header() -> str` — The blood-analyses delivery-caption header. · `apps/doctor/features/board/templates.py:47`
 `by_thread(thread_id, doctor_ids) -> DoctorCase | None` — The live case behind a topic — scoped to the GROUP's doctors (ф5). · `apps/doctor/repositories/case_repo.py:98`
-`card_keyboard(case_id, place, jump_url, expanded) -> InlineKeyboardMarkup` — The doctor card keyboard. `place="topic"` omits the 📂 Топик button (the · `apps/doctor/features/board/render.py:132`
-`checklist_block(cs) -> str` — The 📋 «loaded» checklist: one `✅ {label_ru}` line per slot with files. · `apps/doctor/features/board/render.py:150`
+`card_keyboard(case_id, place, jump_url, expanded) -> InlineKeyboardMarkup` — The doctor card keyboard. `place="topic"` omits the 📂 Топик button (the · `apps/doctor/features/board/render.py:125`
+`checklist_block(cs) -> str` — The 📋 «loaded» checklist: one `✅ {label_ru}` line per slot with files. · `apps/doctor/features/board/render.py:143`
 `commit_verdict_surface(case_id, thread_id, verdict, draft_ids, actor_id, bot) -> None` — Everything the doctor SEES after ✅ (§4.8) — the verdict event is · `apps/doctor/services/board_service.py:504`
 `decision_actor_for(topic, kind, telegram_id) -> VerdictActor | None` — The decision right of `telegram_id` for THIS kind in the topic's · `apps/doctor/services/dialog_service.py:117`
 `deliver(cfg, case_id, thread_id, messages) -> list[PostedFile]` — Post every message in order; return every PostedFile (record_round input). · `apps/doctor/services/delivery.py:234`
 `dispatch_case(contact_id, program, send_id, girl_name, manager, duty, supplement, round_kind) -> DispatchResult` — Route + deliver one girl to her doctor. Raises DoctorNotConfiguredError · `apps/doctor/adapters/doctor_link.py:71`
 `doctor_ids(tg_group_id) -> frozenset[int]` — DB doctor ids serving this group — the case-lookup scope (ф5): a · `apps/doctor/config.py:76`
 `expected_line_for(topic) -> str` — ф6 T14: the ОЖИДАЕТСЯ line for the capture context — same snapshot + · `apps/doctor/services/dialog_service.py:237`
-`force_ru() -> None` — The doctor group surface renders in Russian for everyone (D4). · `apps/doctor/features/board/render.py:52`
+`force_ru() -> None` — The doctor group surface renders in Russian for everyone (D4). · `apps/doctor/features/board/render.py:45`
 `group_ids() -> frozenset[int]` — Every configured doctor Telegram group id. · `apps/doctor/config.py:57`
 `has_verdict_committed(case_id, round_no) -> bool` — True once a VERDICT_COMMITTED event exists for this round (ф5 G6) — · `apps/doctor/repositories/case_repo.py:216`
 `insert_event(case_id, event_type, payload, created_by) -> None` — Append one row to the case event log. · `apps/doctor/repositories/case_repo.py:283`
 `is_nurse_of_group(group_db_id, telegram_id) -> bool` — True if `telegram_id` is an active nurse of a doctor serving this group. · `apps/doctor/repositories/registry_repo.py:99`
-`jump_link(group_id, thread_id) -> str` — Deep link into a private-supergroup topic (members only). · `apps/doctor/features/board/render.py:64`
+`jump_link(group_id, thread_id) -> str` — Deep link into a private-supergroup topic (members only). · `apps/doctor/features/board/render.py:57`
 `load() -> DoctorRegistry` — Snapshot every active group + active-doctor duty into a DoctorRegistry. · `apps/doctor/repositories/registry_repo.py:24`
 `mark_topic_swept(case_id) -> None` — NULL the thread + append TOPIC_SWEPT (the sweep write-port target). · `apps/doctor/repositories/case_repo.py:172`
-`next_file_no(snap) -> int` — The next append-only file ordinal: max(existing) + 1, or 1 when empty. · `apps/doctor/models/snapshot.py:107`
+`next_file_no(snap) -> int` — The next append-only file ordinal: max(existing) + 1, or 1 when empty. · `apps/doctor/models/snapshot.py:108`
 `observer_surface(topic) -> str` — The fate-table surface tag of this topic's case (f7 §4.8). · `apps/doctor/services/dialog_service.py:134`
 `open_case_surface(case, cfg, cs, girl_name, manager, round_kind) -> CaseSurface` — Board card + eager personal topic + pinned passport card. Idempotent: · `apps/doctor/services/board_service.py:164`
 `primary_for(duty) -> DutyRow | None` — The single active primary duty holder, or None (registry mis-seed). · `apps/doctor/config.py:50`
-`program_emoji(program) -> str` — 🤰 surrogate · 👑 surrogate+donor · 👶 donor (unknown → 🩺). · `apps/doctor/features/board/render.py:57`
+`program_emoji(program) -> str` — 🤰 surrogate · 👑 surrogate+donor · 👶 donor (unknown → 🩺). · `apps/doctor/features/board/render.py:50`
 `read_snapshot(case_id) -> DoctorCaseSnapshot` — Validate the typed snapshot off the jsonb column (DB = source of truth). · `apps/doctor/repositories/case_repo.py:115`
 `recommended_prefix() -> str` — The «Рекомендовано:» finding-recommendation prefix. · `apps/doctor/features/board/templates.py:57`
 `record_round(case_id, send_id, round_no, board_mid, topic_mid, posted, kind) -> None` — The ONE file_no assignment site (per-case append-only ordinals frozen · `apps/doctor/services/board_service.py:853`
 `refresh_board_keyboard(case_id, force_no_topic) -> None` — Repaint the board card keyboard — the 📂 button flips 🟢↔🔵 as the topic · `apps/doctor/services/board_service.py:905`
-`round_for_send(snap, send_id) -> CaseRound | None` — The round already recorded for `send_id`, or None (idempotent re-entry). · `apps/doctor/models/snapshot.py:93`
+`round_for_send(snap, send_id) -> CaseRound | None` — The round already recorded for `send_id`, or None (idempotent re-entry). · `apps/doctor/models/snapshot.py:94`
 `routing_duty_for_doctor(doctor_id) -> DoctorDutyKind | None` — The case's routing duty = the doctor's VERDICT duty (ф5 fold · `apps/doctor/config.py:125`
 `set_topic_thread(case_id, thread_id, created_by) -> None` — Bind the personal topic thread + append a TOPIC_CREATED event. · `apps/doctor/repositories/case_repo.py:153`
-`short_name(full) -> str` — `Rahmonova Oygul Anvarovna` → `Rahmonova O.A.`; a single token is as-is. · `apps/doctor/features/board/render.py:70`
+`short_name(full) -> str` — `Rahmonova Oygul Anvarovna` → `Rahmonova O.A.`; a single token is as-is. · `apps/doctor/features/board/render.py:63`
 `speaker_prefix(speaker, text, message_id, stamp) -> str` — `[HH:MM #id] Name (role): text` when `message_id` is given (the batched · `apps/doctor/services/speakers.py:73`
 `toggle_list(case_id, show, cs, thread_id) -> tuple[str, InlineKeyboardMarkup]` — Recompute the card caption + keyboard with the checklist toggled. · `apps/doctor/services/board_service.py:935`
 `uzi_header() -> str` — The УЗИ delivery-caption header (bold applied by the composer). · `apps/doctor/features/board/templates.py:42`
 `verdicts_committed(case_id) -> list[CommittedVerdict]` — Every round's latest committed verdict, ordered by round (ф6 T10 · `apps/doctor/repositories/case_repo.py:258`
 
 ## types
-`CaseHeader` — The case-surface constants a topic rebuild needs (photo, title, icon). · `apps/doctor/models/snapshot.py:48`
+`CaseHeader` — The case-surface constants a topic rebuild needs (photo, title, icon). · `apps/doctor/models/snapshot.py:49`
 `CaseRound` — One delivery round posted for a `send_id` — its cards + file ordinals. · `apps/doctor/models/snapshot.py:33`
 `CaseSurface` — The three ids `open_case_surface` opened. A frozen dataclass, NOT a · `apps/doctor/services/board_service.py:125`
 `ChiefDoctorActor` — The главврач (`verdict_override` duty) — `clinician_id` is a · `apps/doctor/services/verdict_rights.py:38`
-`ChosenKind` — The 4 topic-card buttons; the event merges the first two into approved. · `apps/doctor/models/enums.py:54`
+`ChosenKind` — The 4 topic-card buttons; the event merges the first two into approved. · `apps/doctor/models/enums.py:56`
 `CommittedVerdict` — The doctor-side mirror of a recorded verdict (ф5) — what a rebuilt topic · `apps/doctor/repositories/case_repo.py:33`
 `DecisionKind` — The three decision kinds the matrix gates (f7 §4.5). · `apps/doctor/services/decision_rights.py:31`
 `DeliveryItem` — One file to deliver into the doctor topic, resolved to kind + storage. · `apps/doctor/services/delivery.py:38`
 `DeliveryMessage` — One outbound message: its files, its HTML caption, video-carry flag. · `apps/doctor/services/delivery.py:53`
 `DoctorActor` — The group's duty doctor — `clinician_id` is a `doctor_partners.id` row. · `apps/doctor/services/verdict_rights.py:30`
 `DoctorBoardTemplates` — Bilingual strings for the doctor board card + delivery captions. · `apps/doctor/features/board/templates.py:13`
-`DoctorCardAction` — Doctor board-card button actions. · `apps/doctor/features/board/callbacks.py:11`
+`DoctorCardAction` — Doctor board-card button actions. · `apps/doctor/features/board/callbacks.py:9`
 `DoctorCase` — A `doctor_cases` row: one girl's case with one doctor. · `apps/doctor/models/case.py:9`
 `DoctorCaseEventType` — Append-only event kinds written to `doctor_case_events`. · `apps/doctor/models/enums.py:43`
-`DoctorCaseSnapshot` — The full delivery history of one case — the topic-rebuild source. · `apps/doctor/models/snapshot.py:65`
+`DoctorCaseSnapshot` — The full delivery history of one case — the topic-rebuild source. · `apps/doctor/models/snapshot.py:66`
 `DoctorDutyKind` — The verdict duty a doctor holds — routes a girl to the right group. · `apps/doctor/models/enums.py:15`
 `DoctorGroupConfig` — One doctor Telegram group as the registry sees it. · `apps/doctor/config.py:20`
 `DoctorGroupLabel` — Which doctor group a Telegram chat is (doctor 1 vs doctor 2). · `apps/doctor/models/enums.py:8`
 `DoctorOverdueRow` — A case with a live topic idle past the cutoff — a sweep candidate. · `apps/doctor/repositories/case_repo.py:24`
 `DoctorRegistry` — The boot snapshot of who receives which duty in which group. · `apps/doctor/config.py:43`
-`DoctorVerdictAction` — The topic card's verdict-kind machine (ф5 §4.7). · `apps/doctor/features/board/callbacks.py:26`
 `DutyRow` — A doctor's verdict duty plus the group it is served in. · `apps/doctor/config.py:29`
 `FileRefEntry` — One posted file with its frozen append-only ordinal, for topic rebuild. · `apps/doctor/models/snapshot.py:22`
 `NurseActor` — A nurse (repeat-girl right only) — `clinician_id` is a `nurses.id` row. · `apps/doctor/services/verdict_rights.py:47`
@@ -198,6 +183,6 @@
 `DoctorRegistryRepository` — Pool-only reader for the doctor registry tables. · `apps/doctor/repositories/registry_repo.py:16`
 
 ## constants
-`PROGRAM_TOPIC_ICON = {'surrogate': '5386609083400856174', 'surrogate_donor': '535…` · `apps/doctor/features/board/render.py:45`
-`TITLE_MAX = 128` · `apps/doctor/features/board/render.py:41`
-`VERDICT_REASON_CODES = frozenset({'infection', 'thyroid', 'hemoglobin', 'uterus_sca…` · `apps/doctor/models/enums.py:65`
+`PROGRAM_TOPIC_ICON = {'surrogate': '5386609083400856174', 'surrogate_donor': '535…` · `apps/doctor/features/board/render.py:38`
+`TITLE_MAX = 128` · `apps/doctor/features/board/render.py:34`
+`VERDICT_REASON_CODES = frozenset({'infection', 'thyroid', 'hemoglobin', 'uterus_sca…` · `apps/doctor/models/enums.py:67`

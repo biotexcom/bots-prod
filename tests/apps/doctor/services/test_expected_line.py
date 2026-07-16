@@ -1,6 +1,6 @@
 """ф6 T14 — the doctor ОЖИДАЕТСЯ composer: a one-line «what we're waiting for»
-summary from the round/kind, the tapped-but-unconfirmed verdict type, and the
-girl's remaining doctor-plan steps."""
+summary from the round/kind and the girl's remaining doctor-plan steps (the f7
+observer killed the tapped-pending branch with the buttons)."""
 
 from __future__ import annotations
 
@@ -13,7 +13,9 @@ def _snap(*rounds: CaseRound) -> DoctorCaseSnapshot:
     return DoctorCaseSnapshot(rounds=list(rounds))
 
 
-def test_secondary_round_with_a_chosen_kind() -> None:
+def test_legacy_chosen_kind_falls_to_the_default_waiting_line() -> None:
+    # f7 §4.9: the tapped-pending branch died with the buttons — a persisted
+    # chosen_kind no longer changes the line.
     snap = _snap(
         CaseRound(no=1, kind=RoundKind.PRIMARY, send_id=10),
         CaseRound(
@@ -22,8 +24,7 @@ def test_secondary_round_with_a_chosen_kind() -> None:
         ),
     )
     assert build_expected_line(snapshot=snap, plan_remaining_ru=()) == (
-        "ОЖИДАЕТСЯ: раунд 2 (secondary) · "
-        "выбран тип — ждём подтверждения основания"
+        "ОЖИДАЕТСЯ: раунд 2 (secondary) · ждём вердикт"
     )
 
 

@@ -21,8 +21,6 @@ def build_expected_line(
         parts.append(f"раунд {latest.no} ({latest.kind.value})")
 
     pending: list[str] = []
-    if latest is not None and latest.chosen_kind is not None:
-        pending.append("выбран тип — ждём подтверждения основания")
     if plan_remaining_ru:
         pending.append("по плану ещё: " + " · ".join(plan_remaining_ru))
     if not pending and latest is not None:

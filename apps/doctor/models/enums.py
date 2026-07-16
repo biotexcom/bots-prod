@@ -47,10 +47,12 @@ class DoctorCaseEventType(StrEnum):
     CARD_POSTED = "card_posted"
     DELIVERY_POSTED = "delivery_posted"
     TOPIC_SWEPT = "topic_swept"
-    KIND_CHOSEN = "kind_chosen"
+    KIND_CHOSEN = "kind_chosen"  # written until f7; kept for persisted rows
     VERDICT_COMMITTED = "verdict_committed"
 
 
+# Written until f7 (the §4.7 buttons died); kept for persisted snapshots —
+# read-both, database.md §19.
 class ChosenKind(StrEnum):
     """The 4 topic-card buttons; the event merges the first two into approved."""
 

@@ -96,8 +96,6 @@ def build_verdict_state(
     parts: list[str] = [f"программа: {_PROGRAM_RU.get(program, program)}"]
     if latest is not None:
         parts.append(f"раунд {latest.no} ({latest.kind.value})")
-        chosen = latest.chosen_kind.value if latest.chosen_kind else "—"
-        parts.append(f"выбранный тип: {chosen}")
     if header is not None and header.checklist:
         parts.append(f"панель: {', '.join(header.checklist)}")
 

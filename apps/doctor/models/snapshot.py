@@ -41,7 +41,8 @@ class CaseRound(BaseModel):
     board_card_message_id: int | None = None
     topic_card_message_id: int | None = None
     verdict_message_id: int | None = None  # ф5 fills
-    chosen_kind: ChosenKind | None = None  # ф5: the §4.7 tap hook
+    # Written until f7; kept for persisted snapshots (read-both, db §19).
+    chosen_kind: ChosenKind | None = None
     file_refs: list[FileRefEntry] = Field(default_factory=list)
 
 
