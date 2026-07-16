@@ -99,7 +99,7 @@ its own edits.
 
 ## NOT DONE / residual (mandatory)
 - **LIVE acceptance on the real Telegram dev bot still OWED, owner-run** (as it already was
-  for ф5а/ф6): the probe belt proves brain judgment + the real fate plumbing (SQL oracles on
+  for f5a/f6): the probe belt proves brain judgment + the real fate plumbing (SQL oracles on
   the scratch PG) with Telegram mocked; the aiogram press/keyboard glue is pytest-proven, not
   group-live-proven. The plan's «live subset on the LAB dev bot» was NOT run this session —
   deliberate: the bot is not running, the fixture doctor group is the owner's live-acceptance
@@ -113,6 +113,19 @@ its own edits.
   thread 699914 is genuinely relay-worthy — recorded as positive evidence, not hidden).
 - The probe scratch DB `observer_probe_f7` persists on the test PG (:5433) as evidence — safe
   (tmpfs, auto-clears on container restart); drop manually if unwanted.
+- **Per-turn LATENCY instrumentation added to the probe harness but NEVER exercised live**
+  (owner stopped the verification run — model calls cost real usage). What was changed
+  (all in the gitignored `others/acceptance/conveyor-2/observer/probes/probe_lib.py`):
+  `ask()` and `ask_lab()` now wrap every model turn in `time.monotonic()` and append the
+  duration to a module-level `_TURN_TIMES` list; `report()` drains that list into a
+  `--- timing (message sent → model reply ready) ---` block — one `turn N: X.Xs` line per
+  turn — printed AND persisted into each `runs/<date>/probe_*.md` artifact. The FIRST
+  fresh-session `run_all.py` sweep will prove it; if the timing block is missing from the
+  new artifacts, debug `probe_lib.py` (the wiring is 8 lines, grep `_TURN_TIMES`). The
+  owner explicitly wants this number tracked on every future sweep: wall seconds from
+  "prompt handed to the model" to "reply ready", per turn. Production adds the conductor's
+  3 s quiet-window debounce (max 15 s) on top of it — state both numbers when reporting
+  timings to the owner.
 - process-observations appended this session: 0 (honest zero — the two process learnings are
   encoded in the PLAYBOOK §Harness notes + this hand-off, both phase artifacts, not
   rule/skill defects).
@@ -131,8 +144,14 @@ Post-work — invoke `dev-post-work` → reviewer fan-out over `fc2c45e7..d86395
 
 ## ⚠️ Owner — proposals (f7 Execute additions + carried from f6; owner decides)
 - **Brain-tuning findings from the probe-belt review with the owner (2026-07-16, owner-agreed
-  → f8, carry into the f8 seed; each is a `1-observer.md` text change under the T13 pins +
-  a probe re-run):**
+  → f8, carry into the f8 seed; each is a `1-observer.md` text change under the T13 pins).
+  Verification for the implementing session: re-run the belt —
+  `cd others/acceptance/conveyor-2/observer/probes && ENV=test uv run python run_all.py` —
+  expected 10/10 PASS; findings 1+2 CHANGE probe 2's expected behaviour (turn 1 must then
+  raise `[[CONFIRM]]` with `kind=verdict / decision=cure_first` instead of "no confirm") —
+  re-point its checks FIRST, per `others/acceptance/conveyor-2/observer/PLAYBOOK.md`
+  §Fresh-session re-run; every report now records per-turn latency (message sent → reply
+  ready):**
   1. *Propose-first on clear content*: a concrete executable option voiced by the duty doctor
      (WHAT to do and WHERE is clear) → raise the proposal directly; the confirm screen IS the
      question (one ◀ press is cheaper than a clarify round-trip). Clarify questions are
