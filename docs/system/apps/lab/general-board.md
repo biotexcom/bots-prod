@@ -207,20 +207,30 @@ manager message into the girl's topic, or — `send_id=None` — into the Genera
 retired). Producer tool `deliver_to_topic(general=true)` keeps its contract; only
 its resolved target thread changed.
 
-## Lab dialog (Q&A composer, 1d Task 15)
+## Lab dialog (Q&A composer, 1d Task 15 · conductor ф5а · observer f7)
 
 `apps/lab/features/dialog/` — operator TEXT in a girl's topic (or the General
-«Анализы» thread, `GENERAL_THREAD_ID` — fix-2a item 15) runs the `brain_dialog`
-engine (`LabDialogProcessManager`,
+«Анализы» thread, `GENERAL_THREAD_ID` — fix-2a item 15) is ENQUEUE-ONLY on the
+per-topic conductor (`system/libs/flows/topic-turns.md`); the batch runner
+(`runner.py::build_lab_batch_runner`) composes ONE turn per burst on the
+`brain_dialog` engine (`LabDialogProcessManager`,
 `RedisSessionStore(surface="lab")`, `LabOperatorPool`; provider
 `apps/lab/providers/dialog.py`). `dialog_key` = `send.id` (girl topic) or
-`-lab_id` (general). First-turn prompt: `ROLE: lab-dialog` + PLACE + INPUT +
-REPLY-TO. The confirm is pure-code committed on ✅ (the brain has no tools on
-this surface): the UZ body posts into the topic, `[[FACTS: {"text_ru": …}]]`
-rides to the sink as `lab_message` — girl topics only; the general topic is
-deliver-only (no event, no badge). Files keep the intake path (the board
-router wins first-match; the dialog handles TEXT only). Router priority:
-`lab_board=0`, `lab_dialog=1`.
+`-lab_id` (general). First-turn prompt: `ROLE: lab-dialog` + PLACE + the
+observer STATE lines for THIS topic (f7 — `runner.py::_with_observer_head`;
+see `system/apps/doctor/observer.md`) + ОЖИДАЕТСЯ + INPUT (raw lines with
+inline reply quotes). Observer semantics (f7): `observer=True` deps (an unsure
+raise gets `[✏️][◀]`), the posted reply writes a fate row (surface `lab`;
+the girl-less General thread passes no hook — proposal-free, C26). The confirm
+is pure-code committed on ✅ under the topic lock (`run_exclusive` — no queue
+pre-checks, commit-what-is-on-screen): the UZ body posts into the topic,
+`[[FACTS: {"text_ru": …}]]` rides to the sink as `lab_message` — girl topics
+only; then the proposal row closes `confirmed`/`edited_confirmed` and the UZ
+sent-stamp «✅ Yuborildi — menejer» lands on the FINAL posted message
+(`handlers.py::_write_fate_and_stamp`); ◀ writes `cancelled`; ✏️ is silent
+(the old hint toast is dead, f7 locked rule 11). Files keep the intake path
+(the board router wins first-match; the dialog handles TEXT only). Router
+priority: `lab_board=0`, `lab_dialog=1`.
 
 ## Logging
 

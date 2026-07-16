@@ -36,15 +36,14 @@ Full header + ALL track lines. Only stage buttons + `[◀ Back]`.
 - 🤒 Treatment: ACTIVE → green, **not active → red (danger)** — visual warning that treatment can only be started by doctor
 - 🥼🥼 Doctor 2nd: ACTIVE → green; not active + **donor closed for her → red (danger)**; otherwise blue
 
-🤒 is always red when not active. 🥼🥼 is red when not active AND donor is closed for her — either she is over 31, or the 2nd doctor has already rejected her (donor is impossible either way). Pressing red 🥼🥼 → the popup matching the cause: the over-31 donor-block popup, or the "doctor declined — cannot be a donor" popup (exact texts in the strings table). The why: the button warns EARLY, before a pointless visit gets scheduled — and after a real doctor's "no" the answer stays honest about the reason instead of blaming her age.
+🤒 is always red when not active. 🥼🥼 is red when not active AND donor is closed for her — over 31, or the 2nd doctor already rejected her. Pressing red 🥼🥼 → the popup matching the cause (over-31, or "doctor declined — cannot be a donor"; exact texts in the strings table). The why: warn EARLY, before a pointless visit is scheduled, and stay honest about the real reason instead of blaming her age.
 
 ### 1.1. Anketa gate (8 required fields)
 Before opening the submenu, the bot checks 8 fields: name, age, city, phone, height, weight, cesarean count, children count. Blood type NOT required.
 
-Missing fields → a "fill in: <list>" popup (exact text in the strings table). The `[🧪🥼🤒]` button on the main card is red while the anketa is incomplete.
-When the manager fills the missing fields through the form (✏️) and saves → the card refreshes by itself → `[🧪🥼🤒]` turns blue once all 8 fields are present.
+Missing fields → a "fill in: <list>" popup (exact text in the strings table); `[🧪🥼🤒]` stays red while the anketa is incomplete, and turns blue by itself once the form (✏️) is saved with all 8 fields present.
 
-**Why the medical track is gated on a complete anketa:** the doctor needs the girl's full data (age, height, weight, caesareans, children) to judge suitability, and the program choice that follows depends on her age. Letting analyses start with a half-empty card would send the doctor incomplete information, so the bot blocks the whole medical track until the anketa is complete and shows the red button as an early warning before the popup.
+**Why the medical track is gated on a complete anketa:** the doctor needs the girl's full data to judge suitability, and the program choice depends on her age — a half-empty card would send the doctor incomplete information, so the whole medical track stays blocked (red button = the early warning) until the anketa is complete.
 
 ### 1.2. Producer dialog — sending to the lab (no buttons)
 The program-choice screen and the analyses calendar are GONE. Entering 🧪 from
@@ -53,56 +52,47 @@ manager writes what to do in her own words; the assistant asks for whatever is
 missing and sends the girl to the lab itself.
 
 **Entry screen** — the card message is edited in place: the girl's header,
-then the bold invitation line (strings table below), then a single back
-button (the standard ◀ back — see "All strings").
+the bold invitation line (strings table below), a single standard ◀ back.
 
 **What the manager can send:** text, or a passport photo/scan. Anything else
-is rejected with the "send text or a passport photo" reply (strings table);
-both her message and the reply disappear after a few seconds.
+gets the "send text or a passport photo" reply (strings table); both her
+message and the reply disappear after a few seconds.
 
 **What the assistant collects** (in ONE message, never an interrogation):
-- the **program** — surrogate / donor / surrogate+donor, stated in text; the
-  latest statement wins. Donor programs are blocked by age (over 31 — the
-  assistant explains; the block is enforced by the system);
-- the **passport** — a photo/scan; the assistant reads every field and shows
-  them for checking. A passport read less than ~2 months ago is REUSED — the
-  assistant asks only for the date;
-- the **appointment date** — when she goes to the lab (a relative day works —
-  the assistant resolves it against today);
+- the **program** — surrogate / donor / surrogate+donor, in text; the latest
+  statement wins. Donor programs are blocked by age (over 31 — the assistant
+  explains; the system enforces);
+- the **passport** — a photo/scan; every field is read back for checking. A
+  passport read less than ~2 months ago is REUSED — only the date is asked;
+- the **appointment date** — when she goes to the lab (a relative day works);
 - the lab, when several are active (asks by name).
 Marks in its questions: `❓` = must answer (the flow waits), `💬` = optional
 (may ignore), `⚠️` = it contradicts the girl's history.
 
 **Same person found:** after reading a passport the assistant searches for an
-existing girl with the same passport №, birth date or phone (including the
-archive). An exact match links automatically and is mentioned on the confirm;
-a partial match becomes a "same girl?" question and links only after a "yes".
+existing girl with the same passport №, birth date or phone (archive
+included). An exact match links automatically (mentioned on the confirm); a
+partial match becomes a "same girl?" question and links only after a "yes".
 
 **The confirm:** everything it is about to do, each fact on its own line, with
-the standard confirm / edit / cancel buttons (see "All strings"). Edit just
-reopens typing
-(the manager writes the correction); cancel closes the dialog back to the
-submenu. On confirm the assistant saves the passport, dispatches to the lab
-(her card appears on the lab board) and the whole dialog collapses into a
-fresh main card. The grey flash (toast) appears the moment ✅ is pressed and
-says what the assistant is DOING — the assistant words it itself to match the
-action (sending to the lab / saving the passport / moving the date); the
-refreshed card is the sign that everything completed.
+the standard confirm / edit / cancel buttons (see "All strings"). Edit reopens
+typing (the manager writes the correction); cancel closes the dialog back to
+the submenu. On confirm the assistant saves the passport, dispatches to the
+lab (her card appears on the lab board) and the whole dialog collapses into a
+fresh main card. The grey flash (toast) on ✅ says what the assistant is
+DOING, in its own words; the refreshed card is the sign everything completed.
 
-**A note for the lab:** optional. The assistant may OFFER a single 💬 line the
-manager can answer or ignore; it never blocks the send and comes last after the
-required pieces. If the manager writes one, the assistant includes it and the lab
-sees it on the girl's card as a 📝 line.
+**A note for the lab:** optional — a single 💬 offer the manager may answer
+or ignore; it never blocks the send. If she writes one, the lab sees it on the
+girl's card as a 📝 line.
 
 **If something goes wrong** (the model fails, or the confirm did not actually
-dispatch): the manager sees the "could not process" banner (strings table)
-with edit + cancel — typing again continues the same dialog; developers are
-notified automatically.
+dispatch): the "could not process" banner (strings table) with edit + cancel —
+typing again continues the same dialog; developers are notified automatically.
 
 **Age > 31 — donor blocked** and **2nd-doctor rejection — donor blocked**
 still hold: the system refuses a donor program and the assistant explains why
-(the old red-button popups now arrive as the assistant's words; the 🥼🥼
-rejection block is judged by the assistant from the girl's history).
+(the old red-button popups now arrive as the assistant's words).
 
 ### 1.3. Producer dialog strings
 | What | RU | UZ |
@@ -138,18 +128,30 @@ at her age (the card turns to the age-stop mode).
 | results collected | `🟢 🧪 25 мая` + expandable block with every deviation (`↑`/`↓` vs the printed norm) or «✅ Отклонений не обнаружено — все показатели в норме» / «✅ Og'ishlar topilmadi — barcha ko'rsatkichlar normada» | `💤 ✅ 🧪` |
 | she did not come | `🔴 🧪` + «Лаборатория: девушка не пришла» / «Laboratoriya: qiz kelmadi» — an unresolved flag | `💤 🔴 🧪` |
 
-A 🔴 no-show stays red until the manager resolves it in the dialog (reschedule
-→ the round continues; close with a reason → a standard ❌ with the accordion).
+A 🔴 no-show stays red until the manager resolves it in the dialog
+(reschedule → the round continues; close with a reason → a standard ❌).
 
-### 2.3. 💬 Lab messages
-When the lab writes about a girl, a 💬 badge appears: on the 💎 tab
-(`💎 💬N` — N girls with unread), after her name in the list, on the card's
-`🧪🥼🤒 💬n` button and the submenu 🧪 button. Opening the dialog shows the
-unread hint; the assistant relays the message and the badge clears.
+### 2.3. 💬 Messages from the lab and the doctor
+When the lab or the doctor writes about a girl, a 💬 badge appears: after her
+name in the list and on the card's `🧪🥼🤒 💬n` button (lab + doctor unread
+combined); in the submenu the 🧪 button shows 💬 for lab unread, the 🥼
+1st-doctor button `💬n` for doctor unread — a partner's question must never
+sit invisible, so the badge follows the girl until someone reads it. Opening
+the doctor stage (or analyses) also shows the unread messages as INBOX items
+under the sub-card — sender's name, the message, and (when it answers the
+manager's own question) that question quoted back. Two buttons per item:
+`Reply` opens the dialog seeded with that question — the confirmed answer
+lands in the doctor's group quoting his message; `Read` marks just that item
+as seen and removes it (the manager decides per item what needs an answer).
+She can also ASK the doctor from the same dialog — the assistant confirms the
+text and delivers it signed with her name; the doctor may likewise send her a
+personal message signed with his name (a normal Telegram DM).
 
 | RU | UZ |
 |---|---|
 | `💬 есть ответ лаборатории — спроси меня` | `💬 laboratoriya javobi bor — mendan so'rang` |
+| `Ответить` | `Javob berish` |
+| `Прочитано` | `O'qildi` |
 
 ### 2.4. Identity check
 When a dispatched passport matches another card, the assistant confronts the
@@ -220,10 +222,10 @@ Main card after: the 🤒 treatment line is now active (its format is in §4.4) 
 
 If a treatment is already active when the manager presses `[🤒 Treatment]` from 🥼 → the new text is MERGED with the existing treatment description into one note.
 
-**Why this is the only automatic chain:** elsewhere every step is a separate manual click (the bot never decides the next action for the manager). The one exception is a doctor prescribing treatment: medically, "needs treatment" and "treatment started" are the same moment, so the bot records both at once instead of making the manager re-open the card to start treatment.
+**Why this is the only automatic chain:** elsewhere every step is a separate manual click. Medically, "needs treatment" and "treatment started" are the same moment, so the bot records both at once instead of making the manager re-open the card.
 
 **📅 Reschedule** — compound 2-stage, exactly like every other reschedule.
-LLM text (why the visit moved) → calendar (new date) → main card. Works any number of times; each reschedule replaces the previous reason. After a reschedule the 🥼 line — on the card AND in the list — shows the reason in the expandable quote; before the first reschedule there is no quote. Available only while the visit is still waiting for a verdict.
+LLM text (why the visit moved) → calendar (new date) → main card. Works any number of times; each reschedule replaces the previous reason, and the 🥼 line — card AND list — shows it in the expandable quote. Available only while the visit still waits for a verdict.
 
 **🔴 Not suitable** — compound 2-stage → **GLOBAL STOP.**
 LLM text (reason) → calendar (rejection date) → the doctor visit closes as a rejection AND the candidate is marked rejected.
@@ -496,4 +498,3 @@ Each step shows its own bold `«…»` line, not a generic «Enter text…» / �
 
 ### Card-line date formats
 The per-state card lines (with their dates) are tabled in §2.4 / §3.4 / §4.4 / §5.4. Building blocks: `через N дн.`/`N k. keyin` · `⚠️ N дн. назад`/`⚠️ N k. oldin` · `сегодня`/`bugun`; short months `мая`→`may`, `июн.`→`iyn.`, etc. (full forms `января … декабря`/`yanvar … dekabr` in status headers).
-

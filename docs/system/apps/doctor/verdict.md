@@ -1,35 +1,26 @@
-# System — doctor verdict (conveyor-2-verdict, ф5 + group engine, ф5а)
-Technical twin of the verdict flow: the doctor pronounces in the girl's topic — kind buttons, a many-writers batched brain interrogation over the per-topic conductor, the D5 double-locked ✅ (rights-gated press + code-verified cited author), `record_response` with the code invariants, the `doctor_verdict` event carrying motivation + evidence, the pinned normalized verdict, and the manager card closing its blue 🥼 line. Source of truth: `apps/doctor/` + `apps/potential/services/track_state/compute_doctor_{1st,2nd}.py`.
-Cross-links: `system/apps/doctor/core.md`, `system/apps/doctor/logging-events.md`, `system/libs/flows/topic-turns.md`, `system/apps/potential/track-b.md`, `system/apps/potential/events-catalog.md`.
+# System — doctor verdict (conveyor-2-verdict, ф5 + group engine ф5а + observer f7)
+Technical twin of the verdict flow: the doctor pronounces IN WORDS in the girl's topic — the silent-observer brain classifies the batch (no kind buttons since f7), raises a confirm proposal, the ✅ press is matrix-gated per decision kind + code-verified cited author, `record_response` enforces the kind-dependent invariants (policy B), the `doctor_verdict` event carries motivation + evidence, the pinned normalized verdict posts, and the manager card closes its blue line. Source of truth: `apps/doctor/` + `apps/potential/services/track_state/compute_doctor_{1st,2nd}.py`.
+Cross-links: `system/apps/doctor/core.md`, `system/apps/doctor/observer.md` (the f7 proposal lifecycle), `system/apps/doctor/logging-events.md`, `system/libs/flows/topic-turns.md`, `system/apps/potential/track-b.md`, `system/apps/potential/events-catalog.md`.
 
 ## Screens ↔ files
 
 | Surface | File · symbol |
 |---|---|
-| Topic card, state 1 — the four kind buttons | `apps/doctor/features/board/render.py::ensure_verdict_keyboard` |
-| Topic card, state 2 — the naming confirm row (`✅ Да, лечение` / `◀ Нет`) | same, `pending_choice` branch |
-| Topic card, state 3 — collapsed after the kind is chosen | same, `rnd.chosen_kind` branch |
-| Topic card, state 4 — collapsed forever after the verdict commits | same, `committed=True` branch |
-| Button labels | `apps/doctor/features/board/templates.py::DoctorBoardTemplates.kind_*` / `.confirm_*` |
-| Kind tap → confirm row | `apps/doctor/features/board/handlers.py::on_verdict_choose` |
-| `◀ Нет` → back to the four kinds | `…::on_verdict_back` |
-| `✅ Да, <kind>` → persist the choice | `…::on_verdict_confirm` |
-| No-access toast on a tap without rights | `libs/templates/topic_group.py::TopicGroupTemplates.no_access` (no new wording) |
+| Topic-card anchor keyboard — since f7 ALWAYS the single 📋 toggle (no kind buttons; the kind is classified from words) | `apps/doctor/features/board/render.py::ensure_verdict_keyboard` |
+| No-access toast on a ✅ press without rights | `libs/templates/topic_group.py::TopicGroupTemplates.no_access` (no new wording) |
 | A text line in the topic → ENQUEUE on the conductor (ф5а) | `apps/doctor/features/dialog/handlers.py::on_doctor_dialog_text` |
+| Voice / video-note → transcribed into a `[voice transcript]` line; captioned media → a file-carrying line; bare media ignored (f7) | `…::_handle_media` (see `system/apps/doctor/observer.md`) |
 | The batched brain turn (one per burst) | `apps/doctor/features/dialog/runner.py::build_doctor_batch_runner` |
-| ✅ on the brain's confirm screen | `apps/doctor/features/dialog/handlers.py::on_doctor_confirm` |
-| ◀ cancel — drafts deleted, dialog closed | `…::on_doctor_cancel` |
+| ✅ on a proposal — resolve row → matrix gate → commit under the topic lock | `apps/doctor/features/dialog/handlers.py::on_doctor_confirm` |
+| ◀ cancel — drafts deleted, dialog closed, fate `cancelled` | `…::on_doctor_cancel` |
 | The posted + pinned normalized verdict | `apps/doctor/services/board_service.py::commit_verdict_surface` |
 | Caption tail (`· 🟢 Подходит` …) | `apps/doctor/features/board/render.py::verdict_tail` |
 | Topic-title glyphs (`🟢🤒🧪` / `🔴`) | `…::verdict_glyphs` + `…::topic_title(glyphs=…)` |
 | Manager card — the bare close of the blue line | `apps/potential/features/potential_pipeline/render/track_b_doctor_1st_line.py::build_doctor_1st_lines` |
 
-Verbatim on-screen strings (kept as full language pairs — `templates.md` §11; the doctor group renders hard-RU via `force_ru()`, the UZ mirror is dormant):
-RU «🟢 Подходит» / UZ «🟢 Mos keladi» · RU «🟢🤒 Подходит, лечение» / UZ «🟢🤒 Mos keladi, davolash» · RU «🤒 Лечение» / UZ «🤒 Davolash» · RU «🔴 Не подходит» / UZ «🔴 Mos kelmaydi» · RU «◀ Нет» / UZ «◀ Yo'q».
-
 ## The LLM surface
 
-`Surface.DOCTOR_OPERATOR` — registered from `apps/doctor/providers/operator.py::DoctorOperatorProvider` via `libs/llm/engine/normalizer_surface.py::build_doctor_operator_config`: `output_language="ru"`, `tools=""`, `model=MODEL_SONNET`, `memory_namespace="doctor"` (ф5а D6: `RedisSessionStore(surface="doctor")` — the interrogation RESUMES across turns; STATE/HISTORY are still rebuilt only on the FIRST turn), `disallowed_tools=DENY_ALL_FS`, own `DoctorOperatorPool` (`libs/llm/engine/claude_pool.py`). Brain bundle: `ai/surfaces/doctor-operator/CLAUDE.md` + `.claude/rules/1-verdict.md` + the shared fragments (messaging · conductor · dialog-output · refusal-tone; deliberately NO `uzbek-latin.md` — the one Uzbek field is code-guarded, see invariant 7). Brain dir: `Settings.doctor_operator_project_path` (`libs/core/config.py`, defaults in-repo).
+`Surface.DOCTOR_OPERATOR` — registered from `apps/doctor/providers/operator.py::DoctorOperatorProvider` via `libs/llm/engine/normalizer_surface.py::build_doctor_operator_config`: `output_language="ru"`, `tools=""` (the MCP tools register via the side-effect imports in the provider: `mcp_tools` · `mcp_tools_donor` · `mcp_tools_decision` · `mcp_tools_observer`), `model=MODEL_SONNET`, `memory_namespace="doctor"` (ф5а D6: `RedisSessionStore(surface="doctor")` — the interrogation RESUMES across turns; STATE/HISTORY are still rebuilt only on the FIRST turn), `disallowed_tools=DENY_ALL_FS`, own `DoctorOperatorPool` (`libs/llm/engine/claude_pool.py`). Brain bundle: `ai/surfaces/doctor-operator/CLAUDE.md` + `.claude/rules/1-observer.md` + the shared fragments (messaging · conductor · dialog-output · refusal-tone; deliberately NO `uzbek-latin.md` — the one Uzbek field is code-guarded, see invariant 7). Brain dir: `Settings.doctor_operator_project_path` (`libs/core/config.py`, defaults in-repo).
 
 **Session keying (ф5а §4.4).** The Claude session is keyed by the DIALOG, not the chat: `libs/llm/engine/claude_runner.py::run_once` takes a `SessionRoute(thread_id, session_tid)`; the engine passes `session_tid=deps.dialog_key` (= `case_id` here), so the pointer `claude:sid:doctor:{case_id}`, `_active` and `stop()` all key per case. Without it every topic of one group shared one session. The 12 h idle sweep clears that memory: `scheduled_jobs.py::_run_doctor_topic_sweep_once` → `stop_background(case_id)` + `clear_memory(case_id)` (`doctor_topic_swept_memory_cleared`). The lab 24 h sweep deliberately does NOT clear lab session memory — a re-opened lab topic resumes the SAME girl's context (benign; the 7 d Redis TTL bounds it).
 
@@ -49,22 +40,20 @@ The runner (`build_doctor_batch_runner`) opens ONE request scope per batch, re-r
 ## State + events
 
 `doctor_case_events` (doctor side, append-only — `apps/doctor/models/enums.py::DoctorCaseEventType`):
-- `kind_chosen` — payload `{round_no, chosen_kind}`; written by `on_verdict_confirm`.
+- `kind_chosen` — written until f7 (the kind buttons died with the observer rewrite); the enum member + the snapshot's `chosen_kind` field survive ONLY for persisted rows — no live writer (grep: the enum member and its "written until f7" comments are the only hits).
 - `verdict_committed` — payload `{round_no, kind, text, tail, glyphs}`; written by `commit_verdict_surface` and read back by `DoctorCaseRepository.latest_verdict_committed` (the rebuild's truth).
 
 `candidate_events` (the girl's history — `apps/potential/models/enums.py::EventType.DOCTOR_VERDICT`, written by `apps/potential/adapters/doctor_sink.py::EventCandidateDoctorSink.doctor_verdict`). Payload keys: `send_id` (always `None` — case/round are the keys) · `case_id` · `doctor_id` · `round_no` · `program` · `duty` (`surrogate_verdict`/`donor_verdict` — the fold discriminator) · `kind` (`approved`/`cure_first`/`rejected`) · `motivation` · `reason_code` · `evidence_file_ids` · `evidence_file_nos` · `plan[]` (`order`, `step` ∈ {`treatment`,`analyses`}, `text_ru`, `text_uz`, `drug`, `dose`, `duration`, `closing`) · `clinician_id` · `clinician_kind` (`doctor`/`nurse`/`chief_doctor`). `created_by` = the acting human's telegram id. Append-only: a second verdict on the same round is a legal supersede, and both rows stay.
 
-Snapshot fields filled here (`apps/doctor/models/snapshot.py::CaseRound`): `chosen_kind: ChosenKind | None` (the tap hook) and `verdict_message_id: int | None` (the posted verdict).
-
-The 4 buttons collapse into the 3-valued event kind — `apps/doctor/features/board/render.py::kind_for_choice`: `approved` and `approved_with_plan` both record `approved` (the plan is what distinguishes them).
+Snapshot fields filled here (`apps/doctor/models/snapshot.py::CaseRound`): `chosen_kind: ChosenKind | None` (dormant since f7 — persisted rows only) and `verdict_message_id: int | None` (the posted verdict).
 
 ## Code invariants — `record_response` refuses (apps/doctor/mcp_tools.py)
 
 The tool is surface-gated to `DOCTOR_OPERATOR`; it resolves `CandidateDoctorSink`, `DoctorCaseRepository`, `DoctorRegistry` and `DoctorRegistryRepository` from the APP parent container (an MCP tool never sees a request container — hence `DoctorRegistryRepository` is APP-scoped in `apps/doctor/providers/registry.py`).
 
-1. **Substance** — `motivation` non-empty AND `evidence_file_nos` non-empty (`_check_substance`).
+1. **Substance — policy B (owner Q3, f7)** — `motivation` non-empty AND `evidence_file_nos` non-empty are required IFF `kind == rejected` (`_check_substance`); `approved`/`cure_first` record as voiced, empty both valid. Provided values are still validated (unknown file_no refusal unchanged); `reason_code` stays required on all kinds. `libs/doctor_link/__init__.py::DoctorVerdictRecord.__post_init__` mirrors the same conditioning.
 2. **Structural kind** — one of the three literals; never re-parsed from text.
-3. **Rights of the CITED author, by id (B1, ф5а)** — the schema REQUIRES `authorized_by_message_id` (the `#id` of the INPUT line where the rights holder pronounced the decision). The tool resolves the author through `ToolContext.speakers` (CODE-supplied from the dialog's `speaker_map` — never the model's word; a bool id, an unknown id or a missing map is refused with the citation directive), then `_rights(…, telegram_id=author_id)` → `apps/doctor/services/verdict_rights.py::resolve_verdict_actor` in the case's OWN group (`case.group_db_id` → `DoctorRegistry.duty_for`; legacy NULL rows fall back to `duty_row_for_doctor`): the duty holder → `doctor`; a `verdict_override` holder → `chief_doctor`; a nurse ONLY with the repeat flag (ф5 passes `repeat_flag=False` everywhere — she is always refused); anyone else → refusal. The verdict's `clinician_id/kind` is the CITED author; the event row's `created_by` is the PRESSER.
+3. **Rights of the CITED author, by id (B1, ф5а)** — the schema REQUIRES `authorized_by_message_id` (the `#id` of the INPUT line where the rights holder pronounced the decision). The tool resolves the author through `ToolContext.speakers` (CODE-supplied from the dialog's `speaker_map` — never the model's word; a bool id, an unknown id or a missing map is refused with the citation directive), then `_rights(…, telegram_id=author_id)` → `apps/doctor/services/verdict_rights.py::resolve_verdict_actor` — since f7 the `kind=verdict` slice of the decision-rights matrix (`apps/doctor/services/decision_rights.py::resolve_decision_actor`; `repeat_flag` is deleted): in group 1 the duty `doctor` and the `chief_doctor` hold the verdict right, the nurse never does (her right is `repeat_entry` only); in group 2 (the `donor_verdict` duty) only the duty doctor; anyone else → refusal. The verdict's `clinician_id/kind` is the CITED author; the event row's `created_by` is the PRESSER.
 4. **Cure-first needs a closing step** — `kind=cure_first` is refused unless ≥1 plan step has `closing=true`.
 5. **Supersede is allowed** — same rights check, append-only (latest-wins in the fold).
 6. **Numbers, not ids** — `evidence_file_nos` are resolved to `file_ids` through the snapshot's `file_refs`; an unknown number is refused with the valid range.
@@ -73,7 +62,7 @@ The tool is surface-gated to `DOCTOR_OPERATOR`; it resolves `CandidateDoctorSink
 
 Each refusal is a brain-facing directive naming the missing thing (never a user popup) and logs `doctor_tool_record_response_refused`.
 
-**The D5 double lock (owner 2026-07-14).** The finger-half lives in the handler (`apps/doctor/features/dialog/handlers.py::_run_doctor_confirm`): the ✅ PRESS itself is rights-gated — `DoctorDialogService.verdict_actor_for(topic, telegram_id=presser)`; no right → a self-dismissing no-access toast (`doctor_confirm_refused_no_rights`), nothing runs, the keyboard survives. The words-half is invariant 3 above. The model turn then runs OFF-handler via `conductor.run_exclusive` (the webhook never holds the per-topic isolation lock across a model turn); an in-flight turn finishes first, then the press body executes (f7).
+**The D5 double lock (owner 2026-07-14; f7 shape).** The finger-half lives in the handler (`apps/doctor/features/dialog/handlers.py::_press_gate` → `_run_doctor_confirm`): the press first resolves the pending `observer_proposals` row (`_resolve_row`: FSM `pending_proposal_id`, fallback the topic's latest pending; missing/fated → keyboard stripped, `observer_confirm_stale_row`), then gates the PRESSER by the row's decision kind through the matrix (`DoctorDialogService.decision_actor_for`); no right → a self-dismissing no-access toast (`observer_confirm_refused_no_rights`) + a `wrong_role_presses` increment on the row, nothing runs, the keyboard survives. The words-half is invariant 3 above. The model turn then runs OFF-handler via `conductor.run_exclusive` (the webhook never holds the per-topic isolation lock across a model turn); an in-flight turn finishes first, then the press body executes; on success the fate row closes `confirmed`/`edited_confirmed` (see `system/apps/doctor/observer.md`).
 
 ## Commit chain (§4.8) — `board_service.py::commit_verdict_surface`
 
@@ -105,10 +94,10 @@ Readers swept (K-1): `apps/potential/services/advisor_context.py` (`_DOCTOR_EVEN
 
 ## Known residuals
 
-- **The flow has still never run against a real Telegram group or doctor** — live acceptance stays owed, including the re-run of the ф5 9-probe suite over the batched INPUT format + the three ф5а probes (`probe_10_batch_citation` / `probe_11_rebuild` / `probe_12_disagreement`, `others/acceptance/conveyor-2/verdict/probes/`).
+- **The flow has still never run against a real Telegram group or doctor** — live acceptance stays owed, including the f7 10-probe observer suite (`others/acceptance/conveyor-2/observer/`) and the earlier ф5/ф5а probes.
 - **No General (girl-less) dialog** — text in the General thread returns early (C26 status quo; ф8/ф9).
-- **No media route** in a doctor topic — logged `doctor_dialog_media_ignored` (INFO) and left unanswered until ф7 (owner-locked: no interim stub).
-- **The nurse's verdict right never activates** — `repeat_flag=False` is a literal at both call sites until ф9 wires the repeat-entry machinery.
+- **Bare (caption-less) media** in a doctor topic stays log-and-ignore (`doctor_dialog_media_ignored`, INFO) until f8; voice/video-note transcription and captioned media ARE routed since f7 (`_handle_media`, spec: `system/apps/doctor/observer.md`).
+- **The nurse's verdict right never activates by design** — the f7 matrix gives her `repeat_entry` only (recorded via `record_decision`); `repeat_flag` is deleted.
 - **Duplicate `evidence_file_nos`** (`[3, 3]`) are tolerated — the verdict cites one file twice. Judged harmless: file IDENTITY is protected by the snapshot's `file_no` uniqueness validator.
 - **G10 residual stands by design** — a crash between the candidate event and the pin is healed by the next rebuild (`_heal_verdict`).
 - **`run_once` placeholder posts bypass `GroupSender` pacing** on group turns — pre-existing, net-improved by batching (one placeholder per BATCH, not per line); recorded, not fixed.
@@ -117,4 +106,4 @@ Closed by ф5а (were ф5 residuals): the `USER_IN_TOPIC` split-dialog keying (�
 
 ## Files
 
-`apps/doctor/mcp_tools.py` · `apps/doctor/services/{verdict_rights,verdict_context,speakers,dialog_service,board_service}.py` · `apps/doctor/features/board/{callbacks,templates,render,handlers}.py` · `apps/doctor/features/dialog/{__init__,handlers,runner,templates}.py` · `apps/doctor/providers/operator.py` · `apps/doctor/repositories/{case_repo,registry_repo}.py` · `apps/doctor/models/{enums,snapshot}.py` · `apps/doctor/config.py` · `db/migrations/doctor/002_case_group_and_thread_index.sql` · `db/migrations/lab/008_thread_index.sql` · `apps/potential/adapters/{doctor_sink,doctor_history}.py` · `apps/potential/providers/{doctor_sink,doctor_history}.py` · `apps/potential/services/track_state/compute_doctor_{1st,2nd}.py` · `apps/potential/services/advisor_context.py` · `apps/potential/services/report/detailed_rows.py` · `libs/doctor_link/__init__.py` · `libs/flows/{brain_dialog,topic_turns}.py` · `libs/providers/topic_turns.py` · `libs/llm/mcp/registry.py` · `libs/llm/engine/{claude_pool,claude_runner,redis_session_store,normalizer_surface}.py` · `libs/providers/claude_pools.py` · `scheduled_jobs.py` · `ai/surfaces/doctor-operator/`.
+`apps/doctor/mcp_tools.py` · `apps/doctor/mcp_tools_{donor,decision,observer}.py` · `apps/doctor/services/{verdict_rights,decision_rights,verdict_context,speakers,dialog_service,board_service,relay_executor}.py` · `apps/doctor/features/board/{callbacks,templates,render,handlers}.py` · `apps/doctor/features/dialog/{__init__,handlers,runner}.py` · `apps/doctor/providers/operator.py` · `apps/doctor/repositories/{case_repo,registry_repo}.py` · `apps/doctor/models/{enums,snapshot}.py` · `apps/doctor/config.py` · `db/migrations/doctor/002_case_group_and_thread_index.sql` · `db/migrations/lab/008_thread_index.sql` · `apps/potential/adapters/{doctor_sink,doctor_history}.py` · `apps/potential/providers/{doctor_sink,doctor_history}.py` · `apps/potential/services/track_state/compute_doctor_{1st,2nd}.py` · `apps/potential/services/advisor_context.py` · `apps/potential/services/report/detailed_rows.py` · `libs/doctor_link/__init__.py` · `libs/flows/{brain_dialog,topic_turns}.py` · `libs/providers/topic_turns.py` · `libs/llm/mcp/registry.py` · `libs/llm/engine/{claude_pool,claude_runner,redis_session_store,normalizer_surface}.py` · `libs/providers/claude_pools.py` · `scheduled_jobs.py` · `ai/surfaces/doctor-operator/`.

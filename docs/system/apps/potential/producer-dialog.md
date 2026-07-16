@@ -15,10 +15,10 @@ deterministic frame described here.
   transitional waiting sub-card and its manual 🟢/📅/❌ flows are DELETED;
   reschedule/close/question run through the tools below).
 - Tools: `apps/potential/mcp_producer_tools.py` (`search_identity`,
-  `link_by_passport`, `send_to_lab`, `set_switch_program`, and since 1d
+  `link_by_passport`, `send_to_lab`, `set_switch_program`, since 1d
   `reschedule_send`, `close_send`, `deliver_to_topic`, `mark_messages_seen`,
-  `record_identity_answer`) — registered by the `ProducerProvider` import;
-  surface-gated to `MANAGER_ANALYSES`. **fix-3:** `search_identity` no longer
+  `record_identity_answer`, and since f7 `deliver_to_doctor`) — registered by
+  the `ProducerProvider` import; surface-gated to `MANAGER_ANALYSES`. **fix-3:** `search_identity` no longer
   takes a `phone` arg (the code threads the card's numbers); `send_to_lab` no
   longer takes `passport_id` (it resolves the latest passport itself + a 60-day
   staleness belt); `record_identity_answer` (which supersedes the earlier
@@ -43,6 +43,11 @@ deterministic frame described here.
    first_turn_done=False, flow_run_id}` → state `BrainDialogSG.in_dialog` →
    the card message is edited into `build_subcard_header` + bold
    «Напиши, что сделать, или задай мне вопрос» + single `[◀ Назад]`.
+   f7 (the inbox reply seed — `handlers/track_b/inbox.py::on_inbox_reply`):
+   optional `reply_to_message_id` (the answered doctor-topic message id, the
+   native-quote anchor), `answering_group_key` (the answered inbox item) and
+   `seed_question` land in the FSM; both `ToolContext` build sites thread
+   `reply_to_message_id` so `deliver_to_doctor` can quote the question.
 2. **Turn** (`on_dialog_input`, states `in_dialog`): the manager's message id
    joins `dialog_msg_ids` FIRST. Photo/document → C20 capture (download →
    `FileCaptureService.capture(source=MANAGER)`), `last_file_id` updated,
@@ -207,6 +212,24 @@ passport row carries a DOB, so `contact_passports.dob` (the age gate) and
   after a successful dispatch, read by `outcome_ok` for the event-less general
   deliver). A committed DB trace OR this code-set signal is the truth for
   commits — never the brain's reply text.
+
+## `deliver_to_doctor` (f7 §4.11)
+
+Confirm-gated. The manager's confirmed message to the girl's doctor rides
+`libs/doctor_link/__init__.py::DoctorDispatcher.deliver_manager_message`
+(implemented by `apps/doctor/adapters/doctor_link.py` — case resolve via
+`by_contact_and_doctor`, topic heal via `ensure_topic`, a NAMED message
+through the `GroupSender` with `ReplyParameters` when answering). Args:
+`text_ru` (required — `ProducerMsg.TEXT_RU_REQUIRED` refusal otherwise),
+`doctor` (`1`/`2` → the case duty; bad value → `ProducerMsg.DOCTOR_BAD_ARG`).
+No reachable case → `ProducerMsg.DOCTOR_NOT_REACHED` as a TEXT directive
+(NOT `is_error` — the brain relays it). Success writes the `doctor_message`
+event (`direction='manager'`) — it folds into the doctor STATE
+`open questions:` line as an `[m<event_id>]` token; when the dialog was
+seeded from an inbox item, `_close_answered_inbox_item` writes the per-item
+seen event and `record_relay_answered` on the p-anchor. Routing rule:
+`ai/surfaces/potential-normalizer/.claude/rules/8-producer.md` (pin test
+extended with `deliver_to_doctor` + `text_ru` + `doctor`).
 
 ## The ✅ toast (owner 2026-07-04)
 The brain pre-composes the toast ON the confirm turn: one `[[TOAST: <text>]]`

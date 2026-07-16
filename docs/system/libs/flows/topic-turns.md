@@ -1,13 +1,13 @@
 # System — libs/flows/topic_turns (per-topic queue + conductor)
 Shared many-writers engine for group brain dialogs (ф5а D2): a Redis LIST buffers every human line restart-safely; a process-local conductor debounces a burst into ONE batched runner call per topic, FIFO, with rebuild-before-send and startup recovery. Consumed by the doctor and lab dialog adapters. Source of truth: `libs/flows/topic_turns.py`.
-Cross-links: `system/apps/doctor/verdict.md`, `system/apps/doctor/core.md`, `system/apps/lab/qa-composer.md` (lab dialog).
+Cross-links: `system/apps/doctor/verdict.md`, `system/apps/doctor/core.md`, `system/apps/doctor/observer.md`, `system/apps/lab/general-board.md` (§Lab dialog).
 
 ## Value types + constants (`libs/flows/topic_turns.py`)
 
 | Symbol | Meaning |
 |---|---|
 | `TopicKey(chat_id, thread_id)` | one group topic; `slot` = `thread_id or 0` (the General thread keys slot 0) |
-| `TopicLine` | one buffered human line: `message_id`, `from_id`, `text`, `surface`, `ts` (Tashkent ISO at enqueue), `reply_to_message_id`, `reply_quote`; JSON round-trip via `dump`/`load` |
+| `TopicLine` | one buffered human line: `message_id`, `from_id`, `text`, `surface`, `ts` (Tashkent ISO at enqueue), `reply_to_message_id`, `reply_quote`, and (f7, additive with `None` defaults — old queued lines still load) `file_id`/`file_kind` for captioned media; JSON round-trip via `dump`/`load` |
 | `BatchInfo(waited_s, rebuild_streak)` | per-batch context; `force_post` = `rebuild_streak > MAX_REBUILD_STREAK` |
 | `TurnOutcome` | the runner's verdict: `POSTED` / `SILENT` / `REBUILD` / `DROPPED` |
 | `TopicBatchRunner` | `Callable[[TopicKey, tuple[TopicLine, ...], BatchInfo], Awaitable[TurnOutcome]]` |

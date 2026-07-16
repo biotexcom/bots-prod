@@ -123,6 +123,10 @@
 | `producer_tool_close_send_started` / `_completed` / `_refused` | INFO | same | `manager_id`, `contact_id`, `send_id` |
 | `producer_tool_deliver_started` / `_completed` / `_refused` | INFO | same | `manager_id`, `contact_id`/`lab_id`, `send_id` |
 | `producer_tool_mark_seen_completed` | INFO | same | `manager_id`, `contact_id`, `up_to_event_id` |
+| `producer_tool_deliver_doctor_started` / `_completed` / `_refused` | INFO | same (f7 `deliver_to_doctor`) | `manager_id`, `contact_id`; `_completed`: `event_id`, `delivered_message_id` |
+| `inbox_item_marked_read` / `inbox_item_reply_started` | INFO | `potential...track_b.inbox` (f7 inbox items) | `manager_id`, `contact_id`, `group_key`, `section` |
+| `inbox_read_no_contact` / `inbox_reply_no_contact` | WARNING | same — an item press with no opened card | `telegram_id` |
+| `inbox_answered_bookkeeping_failed` | ERROR | `mcp_producer_tools.py::_close_answered_inbox_item` — the answer delivered, the seen/answered bookkeeping broke | `contact_id`, `manager_id` |
 | `producer_tool_record_identity_answer_started` / `_completed` | INFO | same | `manager_id`, `contact_id`, `other_contact_id`, `answer` (`refuted`\|`pending`) — NOT confirm-gated (fix-3 §4.3) |
 | `producer_tool_send_event_write_failed` (reused by reschedule) | ERROR | same | the NEW send is committed but the superseding SENT_TO_LAB write failed — success returned, reconcile by hand |
 | `brain_dialog_outcome_mismatch` | ERROR | `potential...track_b.producer_dialog` | `flow_run_id`, `facts`, `payload` — the ✅ outcome contradicts the confirm's `[[FACTS:]]` |
@@ -130,10 +134,11 @@
 | `unseen_badge_failed` | WARNING | `call_bot.services.main_message_service` | `telegram_id` — the 💎 badge query blipped; anchor rendered without it |
 
 Domain events written to `candidate_events`: `sent_to_lab`,
-`contact_link_suspected`, and the 1d receive set `lab_came` / `lab_no_show` /
+`contact_link_suspected`, the 1d receive set `lab_came` / `lab_no_show` /
 `analyses_collected` / `lab_message` / `partner_messages_seen` /
 `identity_check_pending` / `identity_refuted` / `program_switched` /
-`sent_to_doctor` (ф4 conveyor dispatch mark) (payloads in `events-catalog.md`).
+`sent_to_doctor` (ф4 conveyor dispatch mark), and the f7 set `doctor_message`
+/ `repeat_entry_decision` (payloads in `events-catalog.md`).
 
 ф4 conveyor dispatch (potential side): `doctor_dispatch_started` /
 `doctor_dispatch_completed` / `doctor_dispatch_skipped_duplicate` (INFO) ·
@@ -153,7 +158,7 @@ forward to doctor 2 · `doctor_donor_try_recorded` (INFO, `contact_id` + `case_i
 `adapters/donor_try_sink.py::record_donor_try_yes` ·
 `doctor_donor_try_forward_missing_payload` (ERROR — program switched to donor
 but no d1 reject on file, so the beltless forward cannot fire; post-work) ·
-`producer_tool_plan_step_ignored` (INFO, `reason` = `no_verdict`) —
+`producer_tool_plan_step_ignored` (INFO, `reason` = `no_verdict` / f7 `out_of_range`) —
 `mcp_producer_tools.py` T11 plan-step stamp · `verdict_treatment_no_scheduled_event`
 (WARNING) — `handlers/track_b/verdict_treatment_flow.py` conveyor treatment
 entry (T12). Doctor-side donor-tool events live in

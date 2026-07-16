@@ -32,11 +32,10 @@ Every dispatch binds `flow_run_id` + carries `contact_id` + `send_id`
 | `doctor_verdict_tap_refused` | INFO | same (no rights) | `case_id`, `manager_id`, `act` |
 | `doctor_verdict_case_missing` | WARNING | same | `case_id` |
 | `doctor_verdict_registry_mis_seed` | ERROR | same (case doctor holds no duty row) | `case_id` |
-| `doctor_kind_chosen` | INFO | `…::on_verdict_confirm` | `case_id`, `round_no`, `chosen_kind`, `manager_id` |
 | `doctor_dialog_started` | INFO | `features/dialog/handlers.py::on_doctor_dialog_text` | `case_id`, `contact_id`, `flow_run_id` |
 | `doctor_dialog_turn` | INFO | same (every line, speaker-prefixed) | `input`, `case_id`, `contact_id`, `flow_run_id` |
 | `doctor_dialog_speaker_unknown` | WARNING | same (guard defence in depth) | `case_id`, `manager_id` |
-| `doctor_dialog_media_ignored` | INFO | `…::on_doctor_dialog_media` (no media route until ф7) | `chat_id`, `thread_id`, `content_type` |
+| `doctor_dialog_media_ignored` | INFO | `…::_handle_media` (bare caption-less media only — f8 owns the rest) | `chat_id`, `thread_id`, `content_type` |
 | `doctor_dialog_confirmed` / `doctor_dialog_completed` | INFO | `…::on_doctor_confirm` (`on_success`) | `case_id`, `contact_id`, `flow_run_id` |
 | `doctor_dialog_cancelled` | INFO | `…::on_doctor_cancel` | `case_id`, `flow_run_id` |
 | `doctor_tool_record_response_refused` | INFO | `mcp_tools.py::_refuse` (every invariant) | `reason`, `case_id`, `manager_id` |
@@ -84,5 +83,29 @@ Doctor-flow rows:
 | event | level | where | keys |
 |---|---|---|---|
 | `topic_batch_dropped_no_case` | WARNING | `features/dialog/runner.py::build_doctor_batch_runner` — the topic died between enqueue and run; the line TEXTS ride the event (auditable) | `chat_id`, `thread_id`, `lines` |
-| `doctor_confirm_refused_no_rights` | INFO | `features/dialog/handlers.py::_run_doctor_confirm` — the D5 press gate | `case_id`, `manager_id` |
 | `doctor_topic_swept_memory_cleared` | INFO | `scheduled_jobs.py::_run_doctor_topic_sweep_once` — the D6 session memory of a swept case is cleared | `case_id` |
+
+## Observer proposals (f7 — `system/apps/doctor/observer.md`; shared vocabulary with the lab surface)
+
+| event | level | where | keys |
+|---|---|---|---|
+| `observer_proposal_raised` | INFO | `libs/flows/observer_proposals.py::build_reply_fate_hook` (both group runners) + `mcp_tools_observer.py::propose_relay` | `pid`, `kind`, `confidence`/`recipient`, `surface`, `contact_id`, `chat_id`, `thread_id` |
+| `observer_proposal_superseded` | INFO | the fate hook — a newer raise of the same (topic, kind) | `pid`, `superseded_by`, `kind`, `surface` |
+| `observer_proposal_confirmed` | INFO | `services/relay_executor.py::execute` (relays) · `features/dialog/handlers.py::_write_decision_fate` (decisions) · `apps/lab/features/dialog/handlers.py::_write_fate_and_stamp` (lab) | `pid`, `kind`, `manager_id` (+`recipient`/`edited`) |
+| `observer_proposal_cancelled` | INFO | `features/dialog/handlers.py::on_doctor_cancel` · `apps/lab/…::_write_cancel_fate` | `pid`, `kind`, `manager_id` |
+| `observer_proposal_expired` | INFO | `scheduled_jobs.py::_run_{doctor,lab}_topic_sweep_once` — a swept topic's pending rows | `count`, `chat_id`/`group_id`, `thread_id` |
+| `observer_confirm_refused_no_rights` | INFO | `features/dialog/handlers.py::_press_gate` — the matrix gate (replaces `doctor_confirm_refused_no_rights`) | `case_id`, `pid`, `kind`, `manager_id` |
+| `observer_confirm_stale_row` | INFO | same — no pending row behind the pressed keyboard | `chat_id`, `thread_id`, `manager_id` |
+| `observer_fate_write_failed` | ERROR | the fate hook / press bookkeeping — the reply/commit stands, the row write broke | `chat_id`, `thread_id`, `surface` |
+| `observer_sent_stamp_edit_failed` | WARNING | `libs/flows/observer_proposals.py::append_sent_stamp` (G9 tolerated) | `chat_id`, `message_id`, `error` |
+| `observer_relay_no_manager` | ERROR | `services/relay_executor.py::_deliver_manager` — the girl has no assigned manager | `pid`, `case_id`, `contact_id` |
+| `observer_tool_refused` | INFO | `mcp_tools_observer.py` / `mcp_tools_decision.py` — every validation refusal | `tool`, `reason`, `case_id`, `manager_id` |
+| `observer_tool_no_case` / `_case_gone` / `_no_duty` | ERROR | same (seam/registry defects) | `case_id`, `manager_id` |
+
+## Voice transcription (f7 — `libs/vision/transcribe.py`)
+
+| event | level | where | keys |
+|---|---|---|---|
+| `voice_transcribed` | INFO | `transcribe_audio` | `contact_id`, `duration_s`, `chars`, `cost_usd` |
+| `voice_transcribe_failed` | ERROR | same (API error / blocked / empty → the honest unavailable line) | `contact_id`, `reason` |
+| `voice_transcribe_task_failed` | ERROR | `features/dialog/handlers.py::_spawn_voice_task` done-callback | exception |

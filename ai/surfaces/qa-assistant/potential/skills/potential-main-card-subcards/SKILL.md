@@ -112,6 +112,10 @@ Every on-screen string a sub-card can show, taken verbatim from the rendering co
 
 ### Track-B submenu (🧪/🥼/🤒/🥼🥼)
 
+With unread partner messages the 🧪 button carries a 💬 suffix (lab unread)
+and the 🥼 1st-doctor button a `💬n` suffix (doctor unread) — details and the
+inbox items in potential-track-b.
+
 | RU | UZ |
 |---|---|
 | `🧪 Анализы` | `🧪 Tahlillar` |

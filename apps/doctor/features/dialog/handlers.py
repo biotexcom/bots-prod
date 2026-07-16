@@ -216,6 +216,12 @@ def create_doctor_dialog_router() -> Router:
             await proposals.set_fate(
                 row.id, ProposalFate.CANCELLED, actor_id=cb.from_user.id
             )
+            logger.info(
+                "observer_proposal_cancelled",
+                pid=row.id,
+                kind=row.kind.value,
+                manager_id=cb.from_user.id,
+            )
         draft_ids = [int(i) for i in data.get("dialog_msg_ids", [])]
         await delete_messages_chunked(cb.bot, cb.message.chat.id, draft_ids)
         await state.clear()
@@ -423,6 +429,13 @@ async def _run_doctor_confirm(  # noqa: PLR0913, PLR0915 — the press seam bund
                 edit_diff={"first": first, "final": row.payload},
                 effect_event_id=effect_id,
             )
+        logger.info(
+            "observer_proposal_confirmed",
+            pid=row.id,
+            kind=row.kind.value,
+            edited=first != row.payload,
+            manager_id=presser_id,
+        )
 
     async def _on_success() -> None:
         await _write_decision_fate()

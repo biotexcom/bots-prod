@@ -148,6 +148,7 @@ Retired in fix-2: `lab_final_check_error` (H1 now routes through `lab_intake_err
 | `lab_deliver_thread_gone` | WARNING | `lab_id`, `send_id`, `thread_id` — the girl's topic was swept/hand-deleted; the deliver path aligns DB truth, drops the Redis cache, rebuilds the topic 1:1 and redelivers ONCE (fix-3 §4.6). A 2nd thread-gone propagates to the crash choke point |
 | `lab_dialog_started` / `lab_dialog_turn` / `lab_dialog_confirmed` / `lab_dialog_completed` / `lab_dialog_cancelled` | INFO | `lab_id`, `send_id`, `flow_run_id` |
 | `lab_dialog_sink_failed` | ERROR | `lab_id`, `send_id` — the ✅ commit's sink write broke; hint shown, dialog reopens |
+| `observer_proposal_raised` / `_superseded` / `_confirmed` / `_cancelled` / `_expired` + `observer_fate_write_failed` / `observer_sent_stamp_edit_failed` | INFO/ERROR/WARNING | f7 — the lab surface shares the observer vocabulary; full rows in `system/apps/doctor/logging-events.md` (§Observer proposals) |
 | `file_classify_failed` | WARNING | (`libs.vision.classifier`) `file_row_id` — classification degraded to `unclassified` |
 | `gcs_reupload_started` / `_completed` / `gcs_reupload_row_failed` / `gcs_reupload_file_gone` | INFO/ERROR/WARNING | (`libs.files.reconcile`) `file_row_id`, `count` |
 | `gcs_orphan_sweep_started` / `_completed` | INFO | (`libs.files.reconcile`) `env`, `listed`, `deleted` |

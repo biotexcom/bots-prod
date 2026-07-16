@@ -312,6 +312,12 @@ async def _write_cancel_fate(
     row = await _resolve_row(proposals, data, chat_id=chat_id, thread_id=thread_id)
     if row is not None:
         await proposals.set_fate(row.id, ProposalFate.CANCELLED, actor_id=actor_id)
+        logger.info(
+            "observer_proposal_cancelled",
+            pid=row.id,
+            kind=row.kind.value,
+            manager_id=actor_id,
+        )
 
 
 async def _write_fate_and_stamp(
@@ -340,6 +346,13 @@ async def _write_fate_and_stamp(
                 actor_id=presser_id,
                 edit_diff={"first": first, "final": row.payload},
             )
+        logger.info(
+            "observer_proposal_confirmed",
+            pid=row.id,
+            kind=row.kind.value,
+            edited=first != row.payload,
+            manager_id=presser_id,
+        )
     await append_sent_stamp(
         sender,
         chat_id=group_id,

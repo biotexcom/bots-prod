@@ -24,7 +24,7 @@ For the card's text and lines see **potential-main-card**; for the sub-cards and
 All text-button labels are in the §"All strings" tables below; `🌙💊` and `🧪🥼🤒` are emoji-only.
 
 - `[🌙💊]` opens the Track A submenu (🌙 Period / 💊 Coke) — see §6.
-- `[🧪🥼🤒]` opens the Track B submenu (🧪 / 🥼 / 🤒 / 🥼🥼) — see §5.
+- `[🧪🥼🤒]` opens the Track B submenu (🧪 / 🥼 / 🤒 / 🥼🥼) — see §5. With unread partner messages the label carries a `💬n` suffix (lab + doctor combined — see potential-track-b).
 - `[🔖 Other]`, `[💉 DIF]`, `[✈️ Flight]` are the other action buttons.
 - `[✏️ Edit]` opens the candidate form (the Mini App) to edit her data.
 - `[↩️ Return to calling]`, `[🗑 Archive]` — leaving the pipeline (see potential-terminal).

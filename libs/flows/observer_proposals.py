@@ -444,8 +444,25 @@ def build_reply_fate_hook(
                 model=model,
             )
             await proposals.set_msg_id(pid, posted.msg_ids[-1])
+            logger.info(
+                "observer_proposal_raised",
+                pid=pid,
+                kind=kind.value,
+                confidence=confidence.value,
+                surface=surface,
+                contact_id=contact_id,
+                chat_id=chat_id,
+                thread_id=thread_id,
+            )
             if prev is not None:
                 await proposals.mark_superseded(prev.id, pid)
+                logger.info(
+                    "observer_proposal_superseded",
+                    pid=prev.id,
+                    superseded_by=pid,
+                    kind=kind.value,
+                    surface=surface,
+                )
             await state.update_data(pending_proposal_id=pid)
         except Exception:
             logger.exception(
