@@ -12,7 +12,7 @@ plan — the Execute session's script; its Context briefing lists everything to 
 ## Checklist
 - [x] Design · commit `91ae2bbe`
 - [x] Plan · commit `3221e600`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commits `882207d2..d86395d0` (18 pathspec commits, one per task/amendment/audit; T1 `16ef377e` → T15 `3b62c9fb`, audit `d86395d0`)
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -48,73 +48,78 @@ real-dialog test as the LAST Execute task. Design §3 = the approved 16-item cha
 - Bug №2 (f6) is DISSOLVED by locked rule 5 — documented in the design AMENDMENT; do not build
   the old fix.
 
-## SCOPE of next step (Execute)
-Implement the plan's 16 tasks IN ORDER (Task 4 waits for 1+2+3; Task 9 before Task 10; the
-10-probe suite is Task 16, LAST). Per task: failing test → RED run → minimal impl → GREEN →
-full `pytest tests/` → pathspec commit. The plan is at the owner's 16-task cap — the f7/f7a
-re-slice was NOT triggered. Task 4 Step 1 (the baseline snapshot on the OLD brains) MUST run
-before ANY brain-file edit — Tasks 4 and 13 both check it. The plan's Clarify log (15
-entries) is binding — it closes every mechanism the design delegated (per-item seen =
-`seen_event_ids` additive key; `answers_ref` tokens; ToolContext additive field; the
-`DoctorDispatcher.deliver_manager_message` seam; relays are NOT rights-gated on press).
+## SCOPE of next step (Post-work)
+All 16 plan tasks are implemented, committed and gated (final suite `7009 passed, 1 xfailed`,
+exit 0 — the `d86395d0` gate; the 10-probe belt 10/10 PASS,
+`others/acceptance/conveyor-2/observer/runs/2026-07-16/report.md`). Post-work owns: the
+reviewer fan-out over the whole phase diff (`fc2c45e7..d86395d0`, ~7.4k insertions / 138
+files), `/lint` → `/test-quality` → `/audit`, fixes, then the phase teardown (delete
+plan+hand-off+backlog row, seed f8) per `dev-post-work`. Repo-wide pre-existing lint debt
+(~24 E501/B008/RUF009/PLR0913 findings in `tests/apps/potential/` + `fold.py`, all present
+at `fc2c45e7`) is Post-work `/lint` territory — this phase fixed only the ones adjacent to
+its own edits.
 
 ## READ-FIRST
-1. The PLAN `2026-07-16-conveyor-2-messaging-plan.md`, top to bottom — the Execute script
-   (its Context briefing + Clarify log + per-task Interfaces are binding).
-2. The phase design `2026-07-16-conveyor-2-messaging-design.md` — the spec behind every task
-   (§N references in the plan point here).
-3. `docs/system/libs/flows/topic-turns.md` + `docs/system/apps/doctor/verdict.md` — the
-   substrate contracts being edited.
-4. `others/acceptance/METHOD.md` + `others/harvest/data/analysis/REPORT.md` — for Task 4
-   Step 1 (baseline snapshot) and Task 16 (the probe suite).
-5. `dev-execute` (stage skill); `dev-ai-brain` before Task 13's brain phrasing; project
-   memory `project-conveyor2-f7-observer-verbatims` for every display string.
+1. `git log --oneline fc2c45e7..d86395d0` — the 18 Execute commits ARE the change narrative
+   (each message carries its task's what/why/evidence).
+2. NEW spec `docs/system/apps/doctor/observer.md` — the shipped observer in one file
+   (fate table, lifecycle, edge rulings); `verdict.md` for the press/commit chain.
+3. The probe report `others/acceptance/conveyor-2/observer/runs/2026-07-16/report.md` +
+   `others/acceptance/conveyor-2/observer/PLAYBOOK.md` — what the belt proved and what it
+   deliberately does not cover.
+4. The plan `2026-07-16-conveyor-2-messaging-plan.md` §Spec-coverage map — for the reviewer
+   fan-out's per-task anchors.
+5. `dev-post-work` (stage skill).
 
 ## GOTCHAS
 - **PARALLEL-SESSION COMMIT SWEEP is live.** `dry-4-research-brief.md`,
   `process-observations.md`, `tooling/dry/probe/kpi.json` are dirty in the shared checkout.
-  Pathspec EVERY commit + `git show --stat` after (this session's `91ae2bbe` verified clean).
-- The `dry` gate auto-stages regen artifacts INCLUDING `tooling/dry/probe/kpi.json` — unstage it
-  before any phase commit.
-- Corpus facts to trust (measured 2026-07-16): chief doctor 32 msgs / nurse 27 / gynecologist
-  668; «chief interjects during confirm» = ZERO in 7 months — keep the race machinery at design
-  §4.5's level, do not re-grow variant-A complexity.
-- Live probes cost real model calls — probe subset live, bulk offline (f6 T13 precedent).
-- Edited/deleted human messages after the brain read them: capture is append-only, the proposal
-  reflects what was read, a human corrects with words — ACCEPTED behaviour, document in the spec
-  (owner edge-case ruling 9, 2026-07-16).
+  Pathspec EVERY commit + `git show --stat` after (all 18 Execute commits verified clean).
+- **Owner directive tightened LIVE at T13 (2026-07-16): ZERO Cyrillic in the operator brain
+  bundles** — including examples and fixed wordings (memory
+  `feedback-brains-english-only-enums` updated; pin `test_operator_brains_are_pure_english`).
+  OUT of that pin's scope by the same ruling: bilingual qa-assistant manager skills,
+  `ai/common/rules/*` (5 RU lines in `dialog-output.md`), the normalizer RU/UZ glossary —
+  the owner decides those separately (proposals block).
+- The lab confirm's fate row classifies as `verdict` when the `[[FACTS:]]` json has no `kind`
+  key (`_classify_reply`'s fallback) — deliberate; the lab surface tag distinguishes it.
+- The fate hook fires only for POSTED replies — a `[[SILENT:]]` turn can never leave a row.
+- `expire_pending_for_topic` IS wired into BOTH topic sweeps (`scheduled_jobs.py`) — do not
+  re-add an expirer.
+- Probe-belt harness traps (documented in the PLAYBOOK §Harness notes): corpus-girl vs
+  fixture-girl mismatch reads as an honest silent; a scratch asyncpg pool needs
+  `libs/providers/infra.py::_init_connection` (JSONB codec) or hook inserts die inside the
+  hook's own catch; multi-turn probes need the bot's `RedisSessionStore` or turn-2 answers
+  read as fragments.
+- Edited/deleted human messages after the brain read them: ACCEPTED behaviour, documented in
+  `observer.md` §Edge rulings (owner ruling 9, 2026-07-16).
 - Reviewer worktrees must be removed before repo-wide rglob drift-locks run (bit f4).
-- The engine keyboard variant defaults OFF (`observer=False`) — the DM-keyboard-unchanged
-  drift-lock is plan Task 2 (design G5).
-- Plan Task 4 is the phase's one MEGA-task (atomic by the §4.9 same-change rule); its
-  RELAY_OUT branch lands as a logged no-op seam that Task 8 replaces — do not "fix" the seam
-  early, and never leave it as `NotImplementedError`.
 - Voice lines enqueue when transcription finishes (may follow a later text line) — accepted,
   rare (~1% of doctor traffic); do not «fix» the ordering with blocking calls in the handler.
 
 ## NOT DONE / residual (mandatory)
-- No code changed this stage (Plan-only commit `3221e600`); the suite was not run (no code
-  to verify — the Plan-time probes ran read-only python one-liners).
-- The baseline (before) brain snapshot is NOT taken yet — it is Task 4 Step 1 at Execute
-  (deliberately: it burns model calls and must run right before the edits it guards).
-- Two executor-side greps deferred by design (expected results stated in the plan): the
-  doctor tool-module registration import site (Task 6) and the lab dialog spec section
-  (Task 15).
-- The §4.10 per-item seen mechanics is now DECIDED (plan Clarify 1) — no longer open.
-- process-observations appended this session: 0 (honest zero — nothing new noticed; the
-  AskUserQuestion item was recorded by the Design session).
-- LIVE ACCEPTANCE of the doctor verdict flow (f5 9-probe suite + probe_10/11/12) still OWED,
-  owner-run — WAITS for this phase by owner decision (the composer UX it would test is
-  superseded).
-- The f6-era deferred reviewer items live in the proposals block below — the 5 code-simplifier
-  refactors are absorbed into design §4.16 bug №1; the rest still await owner decisions.
-- process-observations appended this session: 1 (AskUserQuestion swallows preceding assistant
-  text — dev-design Clarify candidate).
+- **LIVE acceptance on the real Telegram dev bot still OWED, owner-run** (as it already was
+  for ф5а/ф6): the probe belt proves brain judgment + the real fate plumbing (SQL oracles on
+  the scratch PG) with Telegram mocked; the aiogram press/keyboard glue is pytest-proven, not
+  group-live-proven. The plan's «live subset on the LAB dev bot» was NOT run this session —
+  deliberate: the bot is not running, the fixture doctor group is the owner's live-acceptance
+  stand, and the belt's SQL oracles already satisfy the DoD's fate-row evidence.
+- Voice transcription proven by unit tests + fixture (`tests/libs/vision/test_transcribe.py`),
+  NOT against a real Telegram voice file (needs the live bot).
+- Post-work's reviewer fan-out + `/lint`/`/test-quality`/`/audit` not run (they are Post-work
+  by definition). Known pre-existing repo-wide lint debt: ~24 findings in
+  `tests/apps/potential/` + `fold.py` RUF009, all present at `fc2c45e7` (verified by stash-diff).
+- `probe_01`'s corpus chatter thread was swapped for fabricated neutral chatter (the corpus
+  thread 699914 is genuinely relay-worthy — recorded as positive evidence, not hidden).
+- The probe scratch DB `observer_probe_f7` persists on the test PG (:5433) as evidence — safe
+  (tmpfs, auto-clears on container restart); drop manually if unwanted.
+- process-observations appended this session: 0 (honest zero — the two process learnings are
+  encoded in the PLAYBOOK §Harness notes + this hand-off, both phase artifacts, not
+  rule/skill defects).
 
 ## NEXT
-Execute — invoke `dev-execute` → implement
-`docs/development/plans/2026-07-16-conveyor-2-messaging-plan.md` task-by-task (16 tasks,
-probe suite last).
+Post-work — invoke `dev-post-work` → reviewer fan-out over `fc2c45e7..d86395d0` +
+`/lint` → `/test-quality` → `/audit` → fixes → phase teardown + f8 seed.
 
 ## OUT of scope
 - f8 (bare-file triage §4.17-B + smart buttons §4.17-C + girl-less shelf §4.19; General threads
@@ -124,7 +129,24 @@ probe suite last).
 - The manager's potential-pipeline flows/cards UX.
 - Deployment (owner big-bang). Do NOT merge to `main`.
 
-## ⚠️ Owner — proposals (carried from f6 Post-work; owner decides)
+## ⚠️ Owner — proposals (f7 Execute additions + carried from f6; owner decides)
+- **Non-owner-fixed display wordings shipped this phase (approve or reword):**
+  `ObserverTemplates.relay_preview_to_manager()` / `.relay_preview_to_lab()` (the proposal
+  preview headers), `.relay_no_manager()` (the G7 failure note),
+  `.recipient_lab_name()` («лаборатория»/«laboratoriya») and `.recipient_manager_name()`
+  («менеджер»/«menejer») in the sent-stamp. Only the stamp line itself + the doctor2_rejected
+  popup were owner-verbatim (Q4/Q5).
+- **Cyrillic sweep beyond the operator bundles?** The T13 directive was applied to
+  `doctor-operator` + `lab-operator` (pinned). Remaining Cyrillic homes: `ai/common/rules/`
+  (5 lines in `dialog-output.md` — design said «shared fragments unchanged»), the normalizer
+  glossary rules, the bilingual qa-assistant skills (bilingual BY your own earlier decision).
+  Say the word and a follow-up sweeps them.
+- **`propose_relay` attachment msg ids are not stored in the payload** (the repo interface is
+  plan-pinned); the sent-stamp anchors on the proposal message only — fine today, listed for
+  completeness.
+- **`sender_name` additive payload key** on relay events (doctor's display name inside
+  `doctor_message`/`lab_message`) — additive per database.md §20, flagged as an interface
+  addition beyond the design's explicit key list.
 - **pr-test-analyzer coverage gaps that SURVIVE the redesign:** pure-donor / dual-program
   `flight_cause` arming defaults; `doctor_forward_stuck` / `no_primary_send` escalation paths;
   `expected_line_for_snapshot` real-snapshot extraction; `record_donor_answer` `case is None`
