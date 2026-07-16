@@ -1,0 +1,258 @@
+"""f7 §4.3/§4.4: the observer's relay + deep-read hands.
+
+`propose_relay` is NOT confirm-gated (it CREATES the confirm surface): it
+resolves file numbers through the snapshot, resolves the manager NOW (none →
+a clarify directive, G7), inserts the fate row BEFORE posting (G4), posts the
+preview with the attached files + the 3-button keyboard, and answers
+`proposed: id=N`. `read_case_file` resolves a STORED file by NUMBER and routes
+it through the existing vision read."""
+
+from __future__ import annotations
+
+import importlib
+from datetime import UTC, datetime
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+import structlog
+
+from apps.doctor.config import DoctorGroupConfig, DoctorRegistry, DutyRow
+from apps.doctor.models.case import DoctorCase
+from apps.doctor.models.enums import DoctorDutyKind, DoctorGroupLabel
+from apps.doctor.models.snapshot import (
+    CaseHeader,
+    CaseRound,
+    DoctorCaseSnapshot,
+    FileRefEntry,
+)
+from apps.doctor.repositories.case_repo import DoctorCaseRepository
+from libs.flows.observer_proposals import ObserverProposalKind, ObserverProposalsRepo
+from libs.llm.engine.document_reader import DocumentReaderService
+from libs.llm.mcp.registry import (
+    AssistantTool,
+    ToolContext,
+    all_tools,
+    clear_registry,
+)
+from libs.models.enums import Surface
+from libs.repositories.protocols import ContactByIdReader
+from libs.telegram.group_sender import GroupSender
+
+pytestmark = [pytest.mark.asyncio]
+
+_TG_GROUP = -100_1
+_GROUP_DB = 1
+_DOCTOR_TG = 500
+_CASE_ID = 11
+_CONTACT_ID = 77
+_MANAGER_TG = 4001
+
+
+def _registry() -> DoctorRegistry:
+    return DoctorRegistry(
+        groups=(
+            DoctorGroupConfig(
+                group_db_id=_GROUP_DB,
+                tg_group_id=_TG_GROUP,
+                label=DoctorGroupLabel.DOCTOR_1,
+            ),
+        ),
+        duties=(
+            DutyRow(
+                duty_id=1,
+                doctor_id=10,
+                doctor_telegram_id=_DOCTOR_TG,
+                doctor_full_name="Иванова Наталья",
+                duty=DoctorDutyKind.SURROGATE_VERDICT,
+                group_db_id=_GROUP_DB,
+                tg_group_id=_TG_GROUP,
+                is_primary=True,
+            ),
+        ),
+    )
+
+
+def _snapshot() -> DoctorCaseSnapshot:
+    return DoctorCaseSnapshot(
+        header=CaseHeader(
+            passport_file_id="pp",
+            program="surrogate",
+            girl_name="Каримова Камила",
+            checklist=["ОАК"],
+        ),
+        rounds=[
+            CaseRound(
+                no=1,
+                kind="primary",
+                send_id=5,
+                file_refs=[
+                    FileRefEntry(file_no=3, file_id="f-oak", kind="photo"),
+                    FileRefEntry(file_no=7, file_id="f-pcr", kind="document"),
+                ],
+            )
+        ],
+    )
+
+
+def _case() -> DoctorCase:
+    return DoctorCase(
+        id=_CASE_ID,
+        contact_id=_CONTACT_ID,
+        doctor_id=10,
+        topic_thread_id=42,
+        pending_question=False,
+        last_activity_at=datetime(2026, 7, 14, tzinfo=UTC),
+        group_db_id=_GROUP_DB,
+    )
+
+
+class _Mocks:
+    def __init__(self) -> None:
+        self.case_repo = AsyncMock(spec=DoctorCaseRepository)
+        self.case_repo.get.return_value = _case()
+        self.case_repo.read_snapshot.return_value = _snapshot()
+        self.proposals = AsyncMock(spec=ObserverProposalsRepo)
+        self.proposals.insert_raise.return_value = 900
+        self.sender = AsyncMock(spec=GroupSender)
+        self.sender.send_message.return_value = MagicMock(message_id=610)
+        self.sender.send_photo.return_value = MagicMock(message_id=611)
+        self.sender.send_document.return_value = MagicMock(message_id=612)
+        self.contacts = AsyncMock(spec=ContactByIdReader)
+        self.contacts.get_by_id.return_value = MagicMock(assigned_to=_MANAGER_TG)
+        self.reader = AsyncMock(spec=DocumentReaderService)
+        facts = MagicMock(doc_type="analysis_form", parse_ok=True)
+        facts.fields = {}
+        facts.structured = {}
+        self.reader.read.return_value = facts
+
+
+class _Container:
+    """Type-dispatching stub of the APP parent container (the MCP1 lesson)."""
+
+    def __init__(self, m: _Mocks) -> None:
+        self._by_type: dict[Any, Any] = {
+            DoctorCaseRepository: m.case_repo,
+            DoctorRegistry: _registry(),
+            ObserverProposalsRepo: m.proposals,
+            GroupSender: m.sender,
+            ContactByIdReader: m.contacts,
+            DocumentReaderService: m.reader,
+        }
+
+    async def get(self, key: Any) -> Any:
+        return self._by_type[key]
+
+
+def _tool(name: str) -> AssistantTool:
+    clear_registry()  # xdist: the registry is process-global (ф1 lesson)
+    import apps.doctor.mcp_tools_observer
+
+    importlib.reload(apps.doctor.mcp_tools_observer)
+    return next(t for t in all_tools() if t.name == name)
+
+
+def _ctx(container: _Container, *, case_id: int | None = _CASE_ID) -> ToolContext:
+    return ToolContext(
+        telegram_id=_DOCTOR_TG,
+        role=None,
+        bot=AsyncMock(),
+        container=container,  # type: ignore[arg-type]
+        surface=Surface.DOCTOR_OPERATOR,
+        contact_id=_CONTACT_ID,
+        case_id=case_id,
+        confirmed=False,
+    )
+
+
+def _relay_args(**over: Any) -> dict[str, Any]:
+    args: dict[str, Any] = {
+        "recipient": "manager",
+        "text": "Пусть уточнит дату последних родов",
+        "text_ru": "Пусть уточнит дату последних родов",
+        "file_nos": [3, 7],
+    }
+    args.update(over)
+    return args
+
+
+def _texts(result: dict[str, Any]) -> str:
+    return str(result["content"][0]["text"])
+
+
+async def test_propose_relay_resolves_file_nos_and_posts_proposal() -> None:
+    m = _Mocks()
+    tool = _tool("propose_relay")
+    result = await tool.run(_relay_args(), _ctx(_Container(m)))
+    assert not result.get("is_error")
+    assert _texts(result) == "proposed: id=900"
+    kw = m.proposals.insert_raise.await_args.kwargs
+    assert kw["kind"] is ObserverProposalKind.RELAY_OUT
+    assert kw["surface"] == "doctor_1st"
+    assert kw["payload"]["recipient"] == "manager"
+    assert kw["payload"]["file_nos"] == [3, 7]
+    assert kw["payload"]["file_ids"] == ["f-oak", "f-pcr"]
+    m.proposals.set_msg_id.assert_awaited_once_with(900, 610)
+    # the proposal message wears the 3-button confirm keyboard
+    send_kw = m.sender.send_message.await_args.kwargs
+    assert send_kw["reply_markup"] is not None
+    # the resolved files ride along (photo by kind, document by kind)
+    m.sender.send_photo.assert_awaited_once()
+    m.sender.send_document.assert_awaited_once()
+
+
+async def test_propose_relay_unknown_file_no_refuses_with_range() -> None:
+    m = _Mocks()
+    tool = _tool("propose_relay")
+    result = await tool.run(_relay_args(file_nos=[99]), _ctx(_Container(m)))
+    assert result.get("is_error")
+    assert "99" in _texts(result) and "3" in _texts(result) and "7" in _texts(result)
+    m.proposals.insert_raise.assert_not_awaited()
+    m.sender.send_message.assert_not_awaited()
+
+
+async def test_propose_relay_manager_recipient_without_assigned_manager_refuses() -> (
+    None
+):
+    m = _Mocks()
+    m.contacts.get_by_id.return_value = MagicMock(assigned_to=None)
+    tool = _tool("propose_relay")
+    with structlog.testing.capture_logs() as logs:
+        result = await tool.run(_relay_args(), _ctx(_Container(m)))
+    assert result.get("is_error")
+    assert "clarify" in _texts(result)  # G7: raise a clarify instead
+    assert any(e["event"] == "observer_tool_refused" for e in logs)
+    m.sender.send_message.assert_not_awaited()
+
+
+async def test_propose_relay_bad_answers_ref_refuses() -> None:
+    m = _Mocks()
+    tool = _tool("propose_relay")
+    result = await tool.run(
+        _relay_args(answers_ref="x123"), _ctx(_Container(m))
+    )
+    assert result.get("is_error")
+    m.proposals.insert_raise.assert_not_awaited()
+
+
+async def test_read_case_file_resolves_no_and_calls_vision() -> None:
+    m = _Mocks()
+    tool = _tool("read_case_file")
+    result = await tool.run(
+        {"file_no": 7, "prompt": "what does the conclusion say"},
+        _ctx(_Container(m)),
+    )
+    assert not result.get("is_error")
+    kw = m.reader.read.await_args.kwargs
+    assert kw["file_id"] == "f-pcr"
+    assert kw["prompt"] == "what does the conclusion say"
+    assert kw["surface"] is Surface.DOCTOR_OPERATOR
+
+
+async def test_read_case_file_unknown_no_names_range() -> None:
+    m = _Mocks()
+    tool = _tool("read_case_file")
+    result = await tool.run({"file_no": 5, "prompt": "x"}, _ctx(_Container(m)))
+    assert result.get("is_error")
+    assert "3" in _texts(result) and "7" in _texts(result)
+    m.reader.read.assert_not_awaited()

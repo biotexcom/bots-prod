@@ -52,6 +52,7 @@ class DoctorOperatorProvider(Provider):
             )
         import apps.doctor.mcp_tools
         import apps.doctor.mcp_tools_donor  # noqa: F401 — registers record_donor_answer
+        import apps.doctor.mcp_tools_observer  # noqa: F401 — registers propose_relay + read_case_file (f7)
 
         cfg = build_doctor_operator_config(
             brain_dir=brain_dir,

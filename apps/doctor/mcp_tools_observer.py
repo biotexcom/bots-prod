@@ -1,0 +1,395 @@
+"""The observer's relay + deep-read hands (f7 §4.3/§4.4) — own file, the
+`mcp_tools_donor.py` size-gate precedent; self-registers on import.
+
+`propose_relay` is NOT confirm-gated: it CREATES the confirm surface — the
+fate row is inserted BEFORE the post (G4: an insert failure logs to the error
+topic and the proposal STILL posts, human first), the preview carries the
+EXACT outgoing text with the resolved files attached (locked rule 9 — a wrong
+guess is visible before ✅) and the engine's 3-button keyboard. The brain then
+replies `[[SILENT: proposal posted]]` — a silent pass never reaches the fate
+hook, so no duplicate row is inserted; the press handler finds a tool-raised
+proposal through its `latest_pending` fallback.
+
+`read_case_file` is the deep read for the unforeseen (STATE deviations stay
+the 95% path): a stored case file by NUMBER through the existing vision route.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
+
+import structlog
+
+from apps.doctor.config import DoctorRegistry
+from apps.doctor.mcp_tools import _error, _file_ids_by_no, _text
+from apps.doctor.models.enums import DoctorDutyKind
+from apps.doctor.repositories.case_repo import DoctorCaseRepository
+from libs.core.errors import ContactNotFoundError
+from libs.flows.brain_dialog import confirm_keyboard
+from libs.flows.observer_proposals import (
+    ObserverProposalKind,
+    ObserverProposalsRepo,
+    ProposalConfidence,
+)
+from libs.llm.engine.claude_process_manager import MODEL_SONNET
+from libs.llm.engine.document_reader import DocumentReaderService
+from libs.llm.mcp.registry import (
+    AssistantTool,
+    ToolContext,
+    ToolResult,
+    all_tools,
+    register_tool,
+)
+from libs.models.enums import Surface
+from libs.repositories.protocols import ContactByIdReader
+from libs.telegram.group_sender import GroupSender
+from libs.templates.observer import ObserverTemplates
+
+if TYPE_CHECKING:
+    from apps.doctor.models.case import DoctorCase
+    from apps.doctor.models.snapshot import DoctorCaseSnapshot
+
+logger = structlog.get_logger(__name__)
+
+_ANSWERS_REF_RE = re.compile(r"^[pm]\d+$")
+
+_PROPOSE_RELAY_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "recipient": {
+            "type": "string",
+            "enum": ["manager", "lab"],
+            "description": "who the message must reach",
+        },
+        "text": {
+            "type": "string",
+            "description": (
+                "the outgoing text in the RECIPIENT's language (Uzbek Latin "
+                "for the lab; Russian for the manager)"
+            ),
+        },
+        "text_ru": {
+            "type": "string",
+            "description": (
+                "the Russian mirror shown in the doctor-topic preview "
+                "(equals `text` when recipient='manager')"
+            ),
+        },
+        "file_nos": {
+            "type": "array",
+            "items": {"type": "integer"},
+            "description": "case file NUMBERS to attach (may be empty)",
+        },
+        "answers_ref": {
+            "type": "string",
+            "description": (
+                "when answering an open question: the [p<id>]/[m<id>] token "
+                "copied VERBATIM from the STATE `open questions:` line"
+            ),
+        },
+    },
+    "required": ["recipient", "text", "text_ru", "file_nos"],
+}
+
+_READ_CASE_FILE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "file_no": {
+            "type": "integer",
+            "description": "the case file NUMBER to read (never a file id)",
+        },
+        "prompt": {"type": "string", "description": "what to look for in it"},
+    },
+    "required": ["file_no", "prompt"],
+}
+
+
+def _refuse(tool: str, reason: str, text: str, ctx: ToolContext) -> ToolResult:
+    logger.info(
+        "observer_tool_refused",
+        tool=tool,
+        reason=reason,
+        case_id=ctx.case_id,
+        manager_id=ctx.telegram_id,
+    )
+    return _error(text)
+
+
+async def _case_and_snapshot(
+    ctx: ToolContext, tool: str
+) -> tuple[DoctorCase, DoctorCaseSnapshot] | ToolResult:
+    if ctx.case_id is None:
+        logger.error("observer_tool_no_case", tool=tool, manager_id=ctx.telegram_id)
+        return _error(
+            "error: no doctor case in the dialog context — this tool works "
+            "only inside a girl's topic (developers notified)"
+        )
+    case_repo = await ctx.container.get(DoctorCaseRepository)
+    case = await case_repo.get(ctx.case_id)
+    if case is None:
+        logger.error("observer_tool_case_gone", tool=tool, case_id=ctx.case_id)
+        return _error("error: the doctor case no longer exists (developers notified)")
+    snapshot = await case_repo.read_snapshot(ctx.case_id)
+    return case, snapshot
+
+
+def _unknown_no_text(no: int, by_no: dict[int, str]) -> str:
+    valid = ", ".join(str(n) for n in sorted(by_no)) or "none delivered yet"
+    return (
+        f"refused: unknown file number {no} — the files the doctor sees are "
+        f"numbered: {valid}"
+    )
+
+
+def _observer_surface(registry: DoctorRegistry, case: DoctorCase) -> str:
+    """The fate-table surface tag (doctor_1st/doctor_2nd) from the case's own
+    routed duty — the `_rights` resolution shape."""
+    row = (
+        registry.duty_for(case.doctor_id, case.group_db_id)
+        if case.group_db_id is not None
+        else None
+    ) or registry.duty_row_for_doctor(case.doctor_id)
+    if row is not None and row.duty is DoctorDutyKind.DONOR_VERDICT:
+        return "doctor_2nd"
+    return "doctor_1st"
+
+
+@dataclass(frozen=True, slots=True)
+class _RelayArgs:
+    """The validated propose_relay input (the refusal branches live in
+    `_validate_relay` so the raise seam below stays flat)."""
+
+    recipient: str
+    text: str
+    text_ru: str
+    file_nos: list[int]
+    file_ids: list[str]
+    answers_ref: str | None
+
+
+def _validate_relay(
+    args: dict[str, Any], ctx: ToolContext, by_no: dict[int, str]
+) -> _RelayArgs | ToolResult:
+    recipient = str(args.get("recipient", ""))
+    if recipient not in ("manager", "lab"):
+        return _refuse(
+            "propose_relay",
+            "bad recipient",
+            "refused: recipient must be 'manager' or 'lab'",
+            ctx,
+        )
+    answers_ref = args.get("answers_ref")
+    if answers_ref is not None and not _ANSWERS_REF_RE.match(str(answers_ref)):
+        return _refuse(
+            "propose_relay",
+            "bad answers_ref",
+            "refused: answers_ref must be the [p<id>]/[m<id>] token copied "
+            "verbatim from the STATE `open questions:` line, e.g. p12 or m345",
+            ctx,
+        )
+    file_nos = [
+        n for n in args.get("file_nos", []) if isinstance(n, int) and n is not True
+    ]
+    for no in file_nos:
+        if no not in by_no:
+            return _refuse(
+                "propose_relay", "unknown file_no", _unknown_no_text(no, by_no), ctx
+            )
+    text = str(args.get("text", "")).strip()
+    if not text:
+        return _refuse(
+            "propose_relay", "empty text", "refused: the outgoing text is empty", ctx
+        )
+    return _RelayArgs(
+        recipient=recipient,
+        text=text,
+        text_ru=str(args.get("text_ru", "")).strip() or text,
+        file_nos=file_nos,
+        file_ids=[by_no[n] for n in file_nos],
+        answers_ref=str(answers_ref) if answers_ref is not None else None,
+    )
+
+
+async def _require_assigned_manager(
+    ctx: ToolContext, case: DoctorCase
+) -> ToolResult | None:
+    """G7: resolve the girl's manager NOW — none → the brain must ask in words
+    instead of raising a dead relay. None = she has one, carry on."""
+    contacts = await ctx.container.get(ContactByIdReader)
+    try:
+        contact = await contacts.get_by_id(case.contact_id)
+    except ContactNotFoundError:
+        contact = None
+    if contact is None or contact.assigned_to is None:
+        return _refuse(
+            "propose_relay",
+            "no assigned manager",
+            "refused: this girl has no assigned manager — raise a clarify "
+            "question in the topic instead of a relay",
+            ctx,
+        )
+    return None
+
+
+async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
+    resolved = await _case_and_snapshot(ctx, "propose_relay")
+    if not isinstance(resolved, tuple):
+        return resolved
+    case, snapshot = resolved
+    valid = _validate_relay(args, ctx, _file_ids_by_no(snapshot))
+    if not isinstance(valid, _RelayArgs):
+        return valid
+    if valid.recipient == "manager":
+        refusal = await _require_assigned_manager(ctx, case)
+        if refusal is not None:
+            return refusal
+
+    registry = await ctx.container.get(DoctorRegistry)
+    proposals = await ctx.container.get(ObserverProposalsRepo)
+    payload: dict[str, Any] = {
+        "recipient": valid.recipient,
+        "text": valid.text,
+        "text_ru": valid.text_ru,
+        "file_nos": valid.file_nos,
+        "file_ids": valid.file_ids,
+        "answers_ref": valid.answers_ref,
+    }
+    pid: int | None = None
+    try:
+        # G4 insert-before-post; a failed insert still posts (human first) —
+        # that raise's fate is the documented unrecordable residual.
+        pid = await proposals.insert_raise(
+            contact_id=case.contact_id,
+            surface=_observer_surface(registry, case),
+            chat_id=_group_id(registry, case),
+            thread_id=case.topic_thread_id,
+            kind=ObserverProposalKind.RELAY_OUT,
+            confidence=ProposalConfidence.CONFIDENT,
+            summary=valid.text_ru.splitlines()[0][:200],
+            payload=payload,
+            trigger_span={},
+            model=MODEL_SONNET,
+        )
+    except Exception:
+        logger.exception(
+            "observer_fate_write_failed", case_id=case.id, tool="propose_relay"
+        )
+
+    sender = await ctx.container.get(GroupSender)
+    chat_id = _group_id(registry, case)
+    thread_id = case.topic_thread_id or 0
+    header = (
+        ObserverTemplates.relay_preview_to_manager()
+        if valid.recipient == "manager"
+        else ObserverTemplates.relay_preview_to_lab()
+    )
+    body = f"{header}\n{valid.text_ru}"
+    if valid.recipient == "lab" and valid.text != valid.text_ru:
+        body = f"{body}\n\n{valid.text}"
+    posted = await sender.send_message(
+        chat_id,
+        message_thread_id=thread_id,
+        text=body,
+        reply_markup=confirm_keyboard(),
+    )
+    kind_by_id = {
+        ref.file_id: ref.kind for rnd in snapshot.rounds for ref in rnd.file_refs
+    }
+    for fid in valid.file_ids:
+        if kind_by_id.get(fid) == "photo":
+            await sender.send_photo(chat_id, fid, message_thread_id=thread_id)
+        else:
+            await sender.send_document(chat_id, fid, message_thread_id=thread_id)
+    if pid is not None:
+        await proposals.set_msg_id(pid, posted.message_id)
+    logger.info(
+        "observer_proposal_raised",
+        pid=pid,
+        kind=ObserverProposalKind.RELAY_OUT.value,
+        case_id=case.id,
+        contact_id=case.contact_id,
+        recipient=valid.recipient,
+        files=len(valid.file_ids),
+    )
+    return _text(f"proposed: id={pid if pid is not None else 'unrecorded'}")
+
+
+def _group_id(registry: DoctorRegistry, case: DoctorCase) -> int:
+    row = (
+        registry.duty_for(case.doctor_id, case.group_db_id)
+        if case.group_db_id is not None
+        else None
+    ) or registry.duty_row_for_doctor(case.doctor_id)
+    return row.tg_group_id if row is not None else 0
+
+
+async def _run_read_case_file(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
+    resolved = await _case_and_snapshot(ctx, "read_case_file")
+    if not isinstance(resolved, tuple):
+        return resolved
+    _case_row, snapshot = resolved
+    by_no = _file_ids_by_no(snapshot)
+    raw_no = args.get("file_no")
+    no = raw_no if isinstance(raw_no, int) and raw_no is not True else -1
+    if no not in by_no:
+        return _refuse(
+            "read_case_file", "unknown file_no", _unknown_no_text(no, by_no), ctx
+        )
+    if ctx.on_stage is not None:
+        ctx.on_stage("reading")
+    service = await ctx.container.get(DocumentReaderService)
+    facts = await service.read(
+        telegram_id=ctx.telegram_id,
+        prompt=str(args.get("prompt", "")),
+        file_id=by_no[no],
+        surface=ctx.surface or Surface.DOCTOR_OPERATOR,
+    )
+    payload: dict[str, Any] = {
+        "doc_type": facts.doc_type,
+        "fields": facts.fields,
+        "structured": facts.structured,
+        "parse_ok": facts.parse_ok,
+    }
+    return _text(json.dumps(payload, ensure_ascii=False))
+
+
+def register() -> None:
+    """Register both observer tools on import (idempotent — global registry)."""
+    if not any(t.name == "propose_relay" for t in all_tools()):
+        register_tool(
+            AssistantTool(
+                name="propose_relay",
+                description=(
+                    "Raise a RELAY proposal in the doctor topic: the exact "
+                    "outgoing text for the manager or the lab, with case files "
+                    "attached by NUMBER. Not confirm-gated — this call CREATES "
+                    "the confirm surface; after it answers, reply "
+                    "[[SILENT: proposal posted]]."
+                ),
+                input_schema=_PROPOSE_RELAY_SCHEMA,
+                roles=frozenset(),
+                run=_run_propose_relay,
+                surfaces=frozenset({Surface.DOCTOR_OPERATOR}),
+            )
+        )
+    if not any(t.name == "read_case_file" for t in all_tools()):
+        register_tool(
+            AssistantTool(
+                name="read_case_file",
+                description=(
+                    "Deep-read a STORED case file by its NUMBER (the ordinal "
+                    "the doctor sees under it) — for the unforeseen; the STATE "
+                    "deviations already cover the common reads."
+                ),
+                input_schema=_READ_CASE_FILE_SCHEMA,
+                roles=frozenset(),
+                run=_run_read_case_file,
+                surfaces=frozenset({Surface.DOCTOR_OPERATOR}),
+            )
+        )
+
+
+register()

@@ -337,6 +337,13 @@ def _edit_cancel_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[_edit_btn()], [_cancel_btn()]])
 
 
+def confirm_keyboard() -> InlineKeyboardMarkup:
+    """Public alias of the engine's confirm keyboard (f7 §4.3): a tool-raised
+    relay proposal wears the SAME [✅ ✏️][◀] rows an engine confirm does, so
+    the press handlers never see two button vocabularies."""
+    return _confirm_keyboard()
+
+
 def _reply_keyboard(deps: BrainTurnDeps, *, is_confirm: bool) -> InlineKeyboardMarkup:
     """Confirm screens keep the 3-button row everywhere; a plain reply is
     cancel-only on DM surfaces and edit+cancel under the observer (f7 §4.2)."""

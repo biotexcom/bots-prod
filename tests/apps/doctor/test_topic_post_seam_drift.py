@@ -17,6 +17,9 @@ _ALLOWED = {
     # the one-time board-header bootstrap posts to the General thread (thread 1),
     # NOT a personal topic — outside grill-5's per-case post choke point.
     "apps/doctor/features/board/__init__.py",
+    # f7 §4.3: the relay-proposal raise is its own deliberate post site — the
+    # tool previews the outgoing text + files in the case topic via GroupSender.
+    "apps/doctor/mcp_tools_observer.py",
 }
 
 

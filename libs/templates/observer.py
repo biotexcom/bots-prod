@@ -16,3 +16,14 @@ class ObserverTemplates:
         """Appended by edit after ✅ delivers a relay — the visible trace; the
         fate row stays the truth (G9)."""
         return _t(ru=f"✅ Отправлено — {name}", uz=f"✅ Yuborildi — {name}")
+
+    @staticmethod
+    def relay_preview_to_manager() -> str:
+        """The relay-proposal preview header (recipient line, design §4.3).
+        Wording NOT owner-fixed — flagged in the phase hand-off for review."""
+        return _t(ru="📨 Менеджеру:", uz="📨 Menejerga:")
+
+    @staticmethod
+    def relay_preview_to_lab() -> str:
+        """The lab-bound relay preview header (RU mirror above the UZ text)."""
+        return _t(ru="📨 В лабораторию:", uz="📨 Laboratoriyaga:")
