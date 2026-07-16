@@ -1,12 +1,15 @@
-# conveyor-2-messaging (ф7) — design: the silent observer
+# conveyor-2-messaging (f7) — design: the silent observer
 
-> Phase design for ф7 of the Конвейер-2 map (parent: `2026-07-09-conveyor-2-doctor-design.md`
-> §4.23-A row ф7). Built on the OWNER-LOCKED observer protocol in the phase hand-off
+> Phase design for f7 of the Conveyor-2 map (parent: `2026-07-09-conveyor-2-doctor-design.md`
+> §4.23-A row f7). Built on the OWNER-LOCKED observer protocol in the phase hand-off
 > (`docs/development/handoff/conveyor-2-messaging.md`, seeded 2026-07-16) — those decisions are
 > restated here only where the design adds mechanics; they are never re-litigated.
-> **LANGUAGE GUARD** (owner 2026-07-16): this doc is English-only; display strings appear ONLY as
-> template values in §4.15's registry table (never in enums, payload keys, or brain rules); corpus
-> quotes are referenced by message id.
+> **LANGUAGE GUARD** (owner 2026-07-16, tightened same day): this doc is 100% English — ZERO
+> Cyrillic. Display strings are referenced by template SYMBOL only (§4.15); their exact RU/UZ
+> verbatims live in project memory `project-conveyor2-f7-observer-verbatims`; corpus quotes are
+> referenced by message id; verdict/decision kinds by code enum. The Plan and Execute keep this
+> discipline — never copy a display string into a plan step, an enum, a payload key, or a brain
+> rule.
 
 ## Parent-design AMENDMENT (recorded per hand-off instruction)
 
@@ -20,9 +23,9 @@ The owner's 2026-07-16 redesign supersedes parts of the parent design:
 - **§4.17-A1/A2** — the sender-side `[✅ ✏️ ◀]` confirm of a typed relay is replaced by the
   proposal mechanism (same three buttons, but raised by the observer, not by a bot-led dialog);
   answer detection (A2) survives as an observer duty.
-- **ф6 T15 stale-confirm machinery** (pre-check + `SYNTHETIC_CONFIRM_PRESS` re-queue + drop-guard)
+- **f6 T15 stale-confirm machinery** (pre-check + `SYNTHETIC_CONFIRM_PRESS` re-queue + drop-guard)
   — superseded by locked rule 5 («confirm always commits what is on screen»).
-- Note for ф8's Design (already in the hand-off): the observer model likely shrinks §4.17-C.
+- Note for f8's Design (already in the hand-off): the observer model likely shrinks §4.17-C.
 
 ## 1. Problem
 
@@ -31,11 +34,11 @@ messages, presents confirm screens, and the doctor chooses a verdict kind with b
 re-designed the interaction (2026-07-16): the team writes in the girl's topic exactly as in the
 real clinic group; the brain reads everything, stays silent, and raises ONLY business proposals
 carrying the standard three buttons. Cross-party messaging (doctor↔manager↔lab relays + the
-manager inbox — the original ф7 core) is delivered through that same proposal mechanism. Every
+manager inbox — the original f7 core) is delivered through that same proposal mechanism. Every
 raise persists its fate for analytics and the brain-improvement loop.
 
 **Decision drivers.** (1) Zero behaviour change for the humans' own writing habits — the group
-reads like the old clinic group; (2) reuse of the shipped ф5/ф5а/ф6 substrate (conductor, engine,
+reads like the old clinic group; (2) reuse of the shipped f5/f5a/f6 substrate (conductor, engine,
 D5 locks, commit chain); (3) speed — debounce + ONE Sonnet 5 turn per burst (owner decision Q1,
 2026-07-16); (4) auditability — every raise has a fate row; (5) ≤16 Plan tasks or an owner
 re-slice.
@@ -49,7 +52,7 @@ row lands correctly.
 
 ## 2. Decision
 
-**Fork A — how the observer rides the machinery.** (a) Reuse the ф5а conductor + `brain_dialog`
+**Fork A — how the observer rides the machinery.** (a) Reuse the f5a conductor + `brain_dialog`
 engine with observer semantics mapped onto the EXISTING whole-line markers; (b) build a separate
 observer engine. **Chosen: (a)** — dominant criterion: the conductor (queue, debounce, FIFO,
 rebuild, capture) is exactly the listening substrate the protocol names, and the marker family
@@ -58,7 +61,7 @@ already expresses the three observer outcomes: `[[SILENT: …]]` = stay silent (
 (edit+cancel, physically unconfirmable). One new engine seam and one keyboard variant close the
 gap (§4.2). (b) would duplicate a reviewed, mutation-proven subsystem.
 
-**Fork B — what happens on ✅.** (i) Keep the ф5 shape for DECISIONS — a `CONFIRMED` model turn
+**Fork B — what happens on ✅.** (i) Keep the f5 shape for DECISIONS — a `CONFIRMED` model turn
 that calls the write tool (all code invariants + the B1 cited-author check run inside the tool);
 (ii) pure-code execution from a stashed payload. **Chosen: split by kind** — decisions keep (i)
 (reuses the entire proven invariant chain; a decision is rare, so the extra model turn is cheap);
@@ -115,7 +118,7 @@ New components this phase introduces:
 
 | № | What changes | Where (primary files) |
 |---|---|---|
-| 1 | Doctor brain → silent observer (rules rewrite; kind classification WITHOUT buttons; justification policy Б) | `ai/surfaces/doctor-operator/CLAUDE.md`, `.claude/rules/1-verdict.md` → `1-observer.md` |
+| 1 | Doctor brain → silent observer (rules rewrite; kind classification WITHOUT buttons; justification policy B) | `ai/surfaces/doctor-operator/CLAUDE.md`, `.claude/rules/1-verdict.md` → `1-observer.md` |
 | 2 | Engine: observer keyboard variant + `on_reply_posted` seam + sent-stamp + supersede | `libs/flows/brain_dialog.py`, `libs/flows/observer_proposals.py` |
 | 3 | `propose_relay` MCP tool (relay proposal with file_no-resolved attachments) | `apps/doctor/mcp_tools.py` |
 | 4 | `read_case_file` MCP tool (deep read of a stored case file) | `apps/doctor/mcp_tools.py`, `libs/vision/*` |
@@ -133,7 +136,7 @@ New components this phase introduces:
 | 16 | End-of-phase REAL-DIALOG test (10 probes) — LAST Execute task | `others/acceptance/conveyor-2/observer/` |
 
 Task-budget note (owner-acknowledged): if Plan exceeds the ≤16 cap, the natural re-slice seam is
-ф7 = items 1–9+15 (observer + decisions + fate + bugs), ф7а = items 10–14 (relays + inbox +
+f7 = items 1–9+15 (observer + decisions + fate + bugs), f7a = items 10–14 (relays + inbox +
 voice). The owner decides at Plan.
 
 ## 4. Detail
@@ -141,7 +144,7 @@ voice). The owner decides at Plan.
 ### 4.1. The observer brain (doctor surface)
 
 Follows `dev-ai-brain` path 2 (larger-brain rewrite): this section pins the decisions PER FILE;
-verbatim prose is phrased at Execute under the eval guard (§4.16 probes + a «до» snapshot run on
+verbatim prose is phrased at Execute under the eval guard (§4.16 probes + a baseline (before) snapshot run on
 the OLD brain before any edit). Single-tier **Sonnet 5** (owner decision Q1, 2026-07-16 — the
 two-tier idea was examined and rejected; `build_doctor_operator_config` keeps `MODEL_SONNET`).
 
@@ -170,12 +173,12 @@ two-tier idea was examined and rejected; `build_doctor_operator_config` keeps `M
   fixed clarify question (existing wording contract in `1-verdict.md`, kept). The «never stay
   silent on a duty-holder's message while the girl awaits a verdict and the message plausibly
   bears on her» rule survives, re-anchored on words instead of the button hook.
-- *Justification policy Б (owner FINAL 2026-07-16)* — ask «why» exactly once and only for
+- *Justification policy B (owner FINAL 2026-07-16)* — ask «why» exactly once and only for
   `rejected` and program-switch; `approved`/`cure_first`/repeat-entry record as voiced, empty
   motivation valid; the plan remains mandatory for `cure_first` (closing-step rule unchanged); a
   doctor-driven donor-try switch after a `rejected` verdict NEVER re-asks — the verdict's
   motivation satisfies both (§4.6).
-- *Evidence mirror Б (owner 2026-07-16)* — evidence file numbers are demanded only on
+- *Evidence mirror B (owner 2026-07-16)* — evidence file numbers are demanded only on
   `rejected`; on other kinds they are recorded when voiced/confirmed, else empty.
 - *Language* — unchanged (RU replies, Ukrainian understood, `text_uz` Latin-guarded).
 
@@ -286,10 +289,10 @@ None for every kind. `verdict_rights.resolve_verdict_actor` becomes the `kind=ve
    the press; the observer reads it next turn and raises an AMENDED proposal that supersedes
    (locked rule 5). Corpus proportionality: chief-doctor interjections during confirm = 0
    occurrences in 7 months — no further machinery.
-5. Execute by kind: **relay** → pure code from the row payload (§4.3); **decision** → the ф5
+5. Execute by kind: **relay** → pure code from the row payload (§4.3); **decision** → the f5
    `confirm_turn` shape: a `CONFIRMED` model turn with `ToolContext(confirmed=True,
    speakers=…)`; the tool (`record_response`/`record_decision`/`record_donor_answer`) enforces
-   invariants + B1 cited-author; `outcome_ok` = the tool's committed signal; on success the ф5
+   invariants + B1 cited-author; `outcome_ok` = the tool's committed signal; on success the f5
    commit chain runs unchanged (post+pin the conclusion, drafts cleanup, repaint, snapshot,
    case event) plus fate `confirmed`/`edited_confirmed` (+`edit_diff` when the committed payload
    differs from the FIRST proposal of that subject — computed from the superseded chain), stamp
@@ -311,7 +314,7 @@ knows WHAT was proposed even if never confirmed.
 Schema: `kind` (`'repeat_entry'`|`'program_switch'`), `authorized_by_message_id` (B1 citation),
 per kind: repeat_entry → `answer` (`'yes'`|`'no'`|`'when'`), `when_date` (ISO, required iff
 `answer='when'`), `note` (optional verbatim); program_switch → `program` (the existing program
-enum), `motivation` (REQUIRED — policy Б).
+enum), `motivation` (REQUIRED — policy B).
 
 Rights: the cited author resolved via `resolve_decision_actor(kind=…)`. Writes through
 `CandidateDoctorSink` extensions (the reverse port gains two methods; `apps/potential/adapters/
@@ -320,25 +323,25 @@ doctor_sink.py` implements):
   case_id, round_no, clinician_id, clinician_kind}`. Readers checklist (§4.11 K-1 rule),
   registered MINIMALLY this phase: advisor HISTORY renderer line + `_DOCTOR_EVENTS` scope;
   `detailed_rows`/`summary_tables` explicitly ignore it; folds no-op. The manager-CARD render of
-  repeat entries is DEFERRED to ф9 (its map row keeps repeat entries; hand-off edge 11 allows
-  exactly this split — recorded so ф9 does not duplicate the event).
+  repeat entries is DEFERRED to f9 (its map row keeps repeat entries; hand-off edge 11 allows
+  exactly this split — recorded so f9 does not duplicate the event).
 - `program_switch` → the existing `EventType.PROGRAM_SWITCHED` with `decided_by='doctor'` and a
   NEW additive `motivation` payload key (safe per database.md §20; today the payload has none).
   `donor_switch_after_reject` and every existing reader keep working unchanged.
 - The doctor-driven donor-try after a reject KEEPS its dedicated `record_donor_answer` tool and
-  flow (ф6) — the observer proposes it as before; NO double-ask of «why»: the brain rule (§4.1)
+  flow (f6) — the observer proposes it as before; NO double-ask of «why»: the brain rule (§4.1)
   reuses the rejected verdict's mandatory motivation; `record_decision(kind='program_switch')` is
   for switches OUTSIDE that flow (e.g. voiced without a prior reject in the same round).
 
 ### 4.7. Kind-dependent invariants (locked item 16 + owner Q3)
 
 - `apps/doctor/mcp_tools.py::_check_substance`: `motivation` required iff `kind == rejected`;
-  `evidence_file_nos` non-empty required iff `kind == rejected` (owner Q3: mirror Б). Provided
+  `evidence_file_nos` non-empty required iff `kind == rejected` (owner Q3: mirror B). Provided
   values are still validated (unknown file_no refusal unchanged). `reason_code` stays required on
   all kinds (closed dict, analytics key — unchanged).
 - `libs/doctor_link/__init__.py::DoctorVerdictRecord.__post_init__`: same conditioning; the
   ids↔nos length match still enforced whenever non-empty.
-- Consumers tolerate empty motivation/evidence on `approved`/`cure_first`: the ф6 fold reason
+- Consumers tolerate empty motivation/evidence on `approved`/`cure_first`: the f6 fold reason
   line and advisor HISTORY render no reason line when empty; `_build_supplement` is fed by the
   `rejected` verdict whose motivation stays mandatory — content preserved.
 - Brain rules rewritten to the policy table (§4.1). Probe 10 (§4.16) is the behavioural gate.
@@ -431,11 +434,11 @@ decisions in `candidate_events` with no matching proposal; the three latencies f
   is already section-parameterized). Render sites (§4.9-1): list row, submenu aggregate, the 🥼
   stage button, the tab total — each adds the doctor-section count.
 - Inbox items (§4.9-2/4/5): tapping the badge-carrying 🥼 button renders the sub-card +
-  one message per unread `group_key` cluster with blue `[Ответить][Прочитано]` buttons
-  (labels via templates, §4.15). `[Прочитано]` → delete the item message + write
+  one message per unread `group_key` cluster with the two blue item buttons — reply and
+  mark-read (label pair per parent §4.9; verbatims in project memory, §4.15). Mark-read → delete the item message + write
   `PARTNER_MESSAGES_SEEN(section='doctor', up_to)` (per-item semantics: up_to = that item's max
   event id ONLY when it is the oldest unread; otherwise per-item seen ids — Plan picks the
-  minimal correct mechanism, the LAB per-item retrofit follows the same choice). `[Ответить]` →
+  minimal correct mechanism, the LAB per-item retrofit follows the same choice). Reply →
   the existing manager reply dialog (his normalizer ✍️ flow) seeded with the question context;
   the confirmed answer is delivered into the doctor topic as a native REPLY to
   `topic_message_id` and recorded on the proposal row (`relay.answered_at`, answer msg id).
@@ -493,7 +496,7 @@ decisions in `candidate_events` with no matching proposal; the three latencies f
     the safe direction, `topic-turns.md` constraint). The observer may propose relaying the file
     onward (its `file_no` is NOT in the case registry — doctors' own files are not case files,
     parent D3; the relay payload carries the raw `file_id`).
-  - **bare files** stay log-and-ignore until ф8 (`§4.17-D4` smart buttons — closes at its
+  - **bare files** stay log-and-ignore until f8 (`§4.17-D4` smart buttons — closes at its
     designed phase, no interim stub; `feedback_conveyor_no_interim_stubs`).
 - Albums (edge 7): media-group items arrive as separate updates within milliseconds — the 3 s
   debounce lands them in ONE batch by construction; verified by a unit test in Plan.
@@ -510,28 +513,30 @@ decisions in `candidate_events` with no matching proposal; the three latencies f
   `edit_hint` calls removed (§4.9). Lab brain (`ai/surfaces/lab-operator` bundle): a small
   eval-guarded edit adding the silent-observer default for chatter + the raise framing —
   decisions per file pinned here, phrased at Execute (dev-ai-brain path 2).
-- The girl-less General thread stays deliver-only (C26) — no observer raises there (ф8).
+- The girl-less General thread stays deliver-only (C26) — no observer raises there (f8).
 
-### 4.15. Template registry — owner-approved verbatims (display strings live ONLY here)
+### 4.15. Template registry — owner-approved display strings (referenced by SYMBOL only)
 
-| Symbol (new, in `libs/templates/` or feature templates) | RU | UZ |
-|---|---|---|
-| `ObserverTemplates.proposal_sent_stamp(name)` | `✅ Отправлено — {name}` | `✅ Yuborildi — {name}` |
-| `MainCardTemplates.popup_flight_doctor2_rejected()` | `🔴 2-й врач отказал — вылет закрыт` | `🔴 2-shifokor rad etdi — uchish yopiq` |
+This doc is 100% English (owner directive 2026-07-16): the exact RU/UZ verbatims live in project
+memory `project-conveyor2-f7-observer-verbatims` — Execute copies them from there into `_t(ru,
+uz)` templates, never re-invents them.
 
-(Owner approved both 2026-07-16, questions 4–5. The stamp is appended at the BOTTOM of the
-proposal message by edit. Inbox button labels reuse the existing §4.9 wording pair
-`[Ответить]/[Прочитано]` — their template symbols are created at Plan with `_t` pairs; named-
-message prefixes are code-composed from registry names, not templates.)
+| Symbol (new, in `libs/templates/` or feature templates) | Content (described) |
+|---|---|
+| `ObserverTemplates.proposal_sent_stamp(name)` | check-mark + "sent" wording + em-dash + recipient name; UZ mirror uses `Yuborildi`; appended at the BOTTOM of the proposal message by edit (owner Q4) |
+| `MainCardTemplates.popup_flight_doctor2_rejected()` | red-circle + "the 2nd doctor rejected — the flight button is closed" wording, style of the sibling `popup_doctor_rejected` (owner Q5) |
+| Manager inbox item buttons (reply / mark-read) | the parent §4.9 wording pair; template symbols created at Plan with `_t` pairs |
 
-### 4.16. Bugs №1 and №3 (carried from ф6) + the real-dialog test
+Named-message prefixes are code-composed from registry names, not templates.
+
+### 4.16. Bugs №1 and №3 (carried from f6) + the real-dialog test
 
 - **Bug №1 (HIGH):** add `verdict_event_id` to `PlanStep` (the fold's `_Working` already carries
   it); `enter_conveyor_treatment` uses `step.verdict_event_id` instead of the global-max derive
   (`verdict_treatment_flow.py:114`); the advisor STATE plan line numbers steps CONTINUOUSLY
   across both doctors (same deterministic order as `compute_verdict_plan`) and
   `_resolve_plan_stamp` maps the brain-passed number → `(verdict_event_id, order)`; re-point
-  `test_conveyor_treatment.py:157-181`. Bundle the 5 verified-green ф6 code-simplifier refactors
+  `test_conveyor_treatment.py:157-181`. Bundle the 5 verified-green f6 code-simplifier refactors
   (same files): `_dispatch_lock()` CM, `compute_verdict_plan` C901 split, `both_doctors_remaining`
   property, typed `_resolve_plan_stamp` events param, PEP8 blank line.
 - **Bug №3 (LOW):** new `GateCause` literal `doctor2_rejected`; `_donor_flight` returns it on
@@ -541,10 +546,10 @@ message prefixes are code-composed from registry names, not templates.)
 - **Real-dialog test** — the LAST Execute task (red→green), per the hand-off's 10-probe list
   verbatim (silence · premature-cut · verdict G1 (incl. terse id 709307) · verdict G2 ·
   repeat-entry (ids 706757/709311 + the nurse 2025-11-28 thread) · relay with file resolution ·
-  rights · lab · race · justification-policy Б). Bulk corpus replay OFFLINE via
+  rights · lab · race · justification-policy B). Bulk corpus replay OFFLINE via
   `others/acceptance/toolkit/brain_fixture.py` (cost-capped, `cost.py`); the LIVE subset on the
   LAB dev bot. Artifacts → `others/acceptance/conveyor-2/observer/`. Each probe asserts its fate
-  row. The brain rewrite takes a «до» snapshot on the OLD brains before any edit (dev-ai-brain).
+  row. The brain rewrite takes a baseline (before) snapshot on the OLD brains before any edit (dev-ai-brain).
 - **Knowledge-sync (drafted here, finalized per stage):** system spec `docs/system/apps/doctor/
   verdict.md` update + new `docs/system/apps/doctor/observer.md` + `topic-turns.md` rows +
   `docs/system/apps/potential/events-catalog.md` (new event types) + manager skill
@@ -556,7 +561,7 @@ message prefixes are code-composed from registry names, not templates.)
 
 | # | Failure imagined (3 months later) | Mitigation (in this design) |
 |---|---|---|
-| G1 | Missed decisions: without kind buttons the brain misses terse «Ок»-style verdicts (fragility: judgment replaces a hard hook) | Kind classification rules re-anchored on words + the fixed clarify question; probes 2–4 gate the phase; fate-table «misses» query keeps it measurable in production; offline replay loop for rule fixes |
+| G1 | Missed decisions: without kind buttons the brain misses terse one-word approvals (corpus id 709307) (fragility: judgment replaces a hard hook) | Kind classification rules re-anchored on words + the fixed clarify question; probes 2–4 gate the phase; fate-table «misses» query keeps it measurable in production; offline replay loop for rule fixes |
 | G2 | Proposal spam / churn on chatter | Silence-by-default discipline + `[[SILENT:]]` audit trail + supersede-per-(topic,kind) + probe 1 (zero raises on ordinary threads) |
 | G3 | Confirm-vs-turn interleaving after T15 removal (non-atomic check-then-act) | `run_exclusive` awaits the topic lock (no try-acquire skip); commit uses the ROW payload (deterministic, screen==row); a press racing a supersede is caught by the row-fate check (step 1) and logged, never half-commits |
 | G4 | Fate rows drift from reality (insert fails, msg posted) | insert-before-post with back-fill; insert failure pages the error topic and the proposal still posts (human first); accepted residual documented |
@@ -566,7 +571,7 @@ message prefixes are code-composed from registry names, not templates.)
 | G8 | Voice transcription blocks or breaks the webhook path | fire-and-forget supervised task; failure degrades to an honest `[voice transcript unavailable]` line; capability proven by the №24 spike (2026-07-11) |
 | G9 | Sent-stamp edit fails → double-asking returns | Dedup reads the STATE `recent relays:` line from the DB, never the pixel; edit failure logs WARNING only |
 | G10 | Budget creep (observer on every batch) | Single-tier Sonnet (owner Q1); silent turns are short; `llm_usage` + fate latencies give the measurement; the CLAUDE.md budget check applies post-deploy |
-| Inversion | Guaranteed failure would be: rewriting both brains from scratch (→ eval-guarded per-file edits + «до» snapshot); skipping drift-lock repoints (→ §4.9 same-change rule); touching manager card flows (→ locked out of scope) | — |
+| Inversion | Guaranteed failure would be: rewriting both brains from scratch (→ eval-guarded per-file edits + baseline snapshot); skipping drift-lock repoints (→ §4.9 same-change rule); touching manager card flows (→ locked out of scope) | — |
 | Feasibility | No owner-side setup needed: no new cloud resources; Gemini/Vertex + GCS + Bot API already live; corpus + toolkit present (verified in Discover) | — |
 
 ## 6. Self-review
@@ -575,7 +580,7 @@ Performed 2026-07-16 (author, main context): duplication — the §4.10 inbox it
 shared with the lab retrofit (one renderer, two sections); bottleneck — the per-topic lock
 serializes confirm+turn by design (single-process architecture, locked); contradictions — checked
 §4.5 vs locked rule 5 (commit-what-is-on-screen holds: the row payload IS the screen),
-§4.6 vs ф6 donor-try (no overlap: `record_donor_answer` keeps its flow); scope — 16 items with an
+§4.6 vs f6 donor-try (no overlap: `record_donor_answer` keeps its flow); scope — 16 items with an
 owner-acknowledged re-slice seam; ambiguity — per-item seen mechanics (§4.10) intentionally
 delegated to Plan with the constraint stated; unproven assumptions — voice transcription (spike
 2026-07-11), album batching (unit test tasked), bot-own-messages-not-delivered (Telegram Bot API
@@ -584,9 +589,9 @@ display strings confined to §4.15.
 
 ## 7. Out of scope
 
-- ф8: bare-file triage + smart buttons (§4.17-B/C) + girl-less shelf (§4.19); General threads
+- f8: bare-file triage + smart buttons (§4.17-B/C) + girl-less shelf (§4.19); General threads
   stay deliver-only (C26).
-- ф9: program questions (§4.14), §4.18-B3/B4 + C, the repeat-entry manager-CARD render
+- f9: program questions (§4.14), §4.18-B3/B4 + C, the repeat-entry manager-CARD render
   (event recorded here, §4.6), §4.15-6/8/9.
 - The manager's potential-pipeline form-flows and cards UX (locked untouched).
 - Conveyor-3 treatment execution. Deployment (big-bang; never merge to `main`).
