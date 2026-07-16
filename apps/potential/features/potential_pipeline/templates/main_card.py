@@ -215,6 +215,14 @@ class MainCardTemplates:
         )
 
     @staticmethod
+    def popup_flight_doctor2_rejected() -> str:
+        """f7 T14 bug #3 (owner Q5): pure-donor Вылет closed by d2's reject."""
+        return _t(
+            ru="🔴 2-й врач отказал — вылет закрыт",
+            uz="🔴 2-shifokor rad etdi — uchish yopiq",
+        )
+
+    @staticmethod
     def popup_flight_both_doctors() -> str:
         """§4.16-D: сурмама+донор Вылет closed until both doctors approve."""
         return _t(
@@ -284,6 +292,7 @@ _FLIGHT_CAUSE_POPUPS = {
     "cure_first": MainCardTemplates.popup_flight_cure_first,
     "verdict_pending": MainCardTemplates.popup_flight_verdict_pending,
     "doctor2_pending": MainCardTemplates.popup_flight_doctor2_pending,
+    "doctor2_rejected": MainCardTemplates.popup_flight_doctor2_rejected,
     "both_doctors": MainCardTemplates.popup_flight_both_doctors,
 }
 

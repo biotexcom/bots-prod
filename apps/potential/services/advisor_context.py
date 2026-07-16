@@ -376,16 +376,18 @@ def _blocks_part(card: PotentialCardData) -> str | None:
 
 
 def _doctor_plan_part(card: PotentialCardData) -> str | None:
-    """ф6 §4.15-3: the numbered doctor plan — remaining + started steps with
-    their ORIGINAL order numbers (done steps omitted, §4.1 no re-numbering)."""
+    """ф6 §4.15-3 / f7 T14: the numbered doctor plan — remaining + started
+    steps, numbered CONTINUOUSLY 1..n over the shown list (done steps omitted).
+    `_resolve_plan_stamp` maps the brain-passed number back over the SAME
+    shown order, so display and stamp always agree."""
     shown = [s for s in card.verdict_plan.steps if not s.done]
     if not shown:
         return None
     items: list[str] = []
-    for s in shown:
+    for idx, s in enumerate(shown, start=1):
         icon = "🤒" if s.step == "treatment" else "🧪"
         started = " (started)" if s.started else ""
-        items.append(f"step {s.order} {icon} {s.text_ru}{started}")
+        items.append(f"step {idx} {icon} {s.text_ru}{started}")
     return "doctor plan: " + " · ".join(items)
 
 

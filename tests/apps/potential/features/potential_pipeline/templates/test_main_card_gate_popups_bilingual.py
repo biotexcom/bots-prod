@@ -55,6 +55,14 @@ def test_flight_doctor2_pending_verbatim() -> None:
     )
 
 
+def test_flight_doctor2_rejected_verbatim() -> None:
+    # f7 T14 bug #3 (owner Q5 verbatim).
+    assert (
+        MainCardTemplates.popup_flight_doctor2_rejected()
+        == "🔴 2-й врач отказал — вылет закрыт"
+    )
+
+
 def test_flight_both_doctors_verbatim() -> None:
     assert (
         MainCardTemplates.popup_flight_both_doctors()
@@ -91,6 +99,11 @@ def test_verdict_pending_flight_verbatim() -> None:
         ("verdict_pending", "dif", MainCardTemplates.popup_dif_verdict_pending()),
         ("verdict_pending", "flight", MainCardTemplates.popup_flight_verdict_pending()),
         ("doctor2_pending", "flight", MainCardTemplates.popup_flight_doctor2_pending()),
+        (
+            "doctor2_rejected",
+            "flight",
+            MainCardTemplates.popup_flight_doctor2_rejected(),
+        ),
         ("both_doctors", "flight", MainCardTemplates.popup_flight_both_doctors()),
     ],
 )
@@ -102,3 +115,7 @@ def test_uz_branch_differs_for_new_popups(_uz: None) -> None:
     # UZ mirror is a faithful translation — non-empty and NOT the RU text.
     assert MainCardTemplates.popup_dif_cure_first()
     assert "лечение" not in MainCardTemplates.popup_flight_both_doctors()
+    assert (
+        MainCardTemplates.popup_flight_doctor2_rejected()
+        == "🔴 2-shifokor rad etdi — uchish yopiq"
+    )

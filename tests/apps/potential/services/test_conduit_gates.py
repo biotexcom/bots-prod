@@ -118,9 +118,11 @@ def test_pure_donor_flight_opens_on_d2_approved() -> None:
 
 
 def test_pure_donor_d2_reject_not_full_stop() -> None:
+    # f7 T14 bug #3: a pure-donor d2 reject closes the flight with the HONEST
+    # cause — "doctor2_pending" was a lie the popup repeated.
     g = _gates("donor", _d1(), _d2(kind=_CN, verdict="rejected"), dif_blocked=True)
     assert g.full_stop is False
-    assert g.flight_cause == "doctor2_pending"
+    assert g.flight_cause == "doctor2_rejected"
 
 
 # ---- surrogate_donor: Вылет both_doctors ----

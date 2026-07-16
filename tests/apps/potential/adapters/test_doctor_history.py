@@ -68,11 +68,13 @@ async def test_remaining_plan_steps_cross_the_boundary() -> None:
         steps=(
             PlanStep(
                 order=1, step="analyses", text_ru="сдать кровь", text_uz="",
-                closing=False, doctor="doctor_1st", started=False, done=False,
+                closing=False, doctor="doctor_1st", verdict_event_id=3,
+                started=False, done=False,
             ),
             PlanStep(
                 order=2, step="treatment", text_ru="пропить железо", text_uz="",
-                closing=False, doctor="doctor_1st", started=False, done=False,
+                closing=False, doctor="doctor_1st", verdict_event_id=3,
+                started=False, done=False,
             ),
         )
     )

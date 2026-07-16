@@ -105,6 +105,7 @@ type GateCause = Literal[
     "cure_first",
     "rejected_stop",
     "doctor2_pending",
+    "doctor2_rejected",
     "both_doctors",
 ]
 
@@ -160,7 +161,10 @@ def _donor_flight(d2_stage: str | None, *, full_stop: bool) -> GateCause | None:
         return "verdict_pending"
     if d2_stage == "approved":
         return None
-    return "doctor2_pending"  # rejected → closed (pure-donor reject, §4.1-7)
+    # rejected → closed for good (pure-donor reject, §4.1-7). f7 T14 bug #3:
+    # the honest cause — "doctor2_pending" here made the popup promise a
+    # verdict that already landed.
+    return "doctor2_rejected"
 
 
 def _both_doctors_flight(
@@ -244,7 +248,10 @@ def donor_switch_after_reject(events: Iterable[CandidateEvent]) -> bool:
             ev.event_type == EventType.DOCTOR_VERDICT
             and p.get("duty") == "surrogate_verdict"
             and p.get("kind") == "rejected"
-        ) or (ev.event_type == EventType.ANALYSIS_RESULT and p.get("verdict") == "rejected"):
+        ) or (
+            ev.event_type == EventType.ANALYSIS_RESULT
+            and p.get("verdict") == "rejected"
+        ):
             latest_reject_id = ev.id
         elif (
             ev.event_type == EventType.PROGRAM_SWITCHED

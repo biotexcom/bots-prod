@@ -22,7 +22,10 @@ _ICON: dict[str, str] = {
     "analyses": ActionIcon.ANALYSES.value,
 }
 _LABEL_RU: dict[PlanDoctor, str] = {"doctor_1st": "1-й врач", "doctor_2nd": "2-й врач"}
-_LABEL_UZ: dict[PlanDoctor, str] = {"doctor_1st": "1-shifokor", "doctor_2nd": "2-shifokor"}
+_LABEL_UZ: dict[PlanDoctor, str] = {
+    "doctor_1st": "1-shifokor",
+    "doctor_2nd": "2-shifokor",
+}
 # Markdown bold — md_to_telegram_html converts **…** to <b>…</b> in the accordion.
 
 

@@ -31,6 +31,7 @@ def _plan_step(order: int, step: str, doctor: str, text_ru: str) -> PlanStep:
         text_uz="",
         closing=False,
         doctor=doctor,  # type: ignore[arg-type]
+        verdict_event_id=3,
         started=False,
         done=False,
     )

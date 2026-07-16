@@ -1426,14 +1426,11 @@ async def test_stray_args_contact_id_is_ignored(
 async def test_send_to_lab_stamps_plan_step_with_code_resolved_verdict_id(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    """ф6 T11: plan_step becomes a code-stamped {verdict_event_id, plan_step}."""
-    from types import SimpleNamespace
-
+    """ф6 T11 / f7 T14: the brain-passed number is the CONTINUOUS shown index —
+    resolved through compute_verdict_plan to the step's OWN verdict id + its
+    ORIGINAL order."""
     card = _card(kind=TrackBStageKind.EMPTY)
-    card.events = [
-        SimpleNamespace(id=3, event_type=EventType.ACTION_SCHEDULED),
-        SimpleNamespace(id=5, event_type=EventType.DOCTOR_VERDICT),
-    ]
+    card.events = [_plan_ev(5, "surrogate_verdict", steps=2)]
     mocks.fetcher.fetch_card.return_value = card
     await tools["send_to_lab"].run(_send_args(plan_step=2), _ctx(container))
     ev = _sent_call(mocks)
@@ -1452,6 +1449,52 @@ async def test_send_to_lab_plan_step_ignored_without_verdict(
     ev = _sent_call(mocks)
     assert "verdict_event_id" not in ev["payload"]
     assert "plan_step" not in ev["payload"]
+
+
+def _plan_ev(eid: int, duty: str, *, steps: int) -> Any:
+    from datetime import UTC as _UTC
+
+    from apps.potential.models.candidate_event import CandidateEvent
+
+    return CandidateEvent(
+        id=eid,
+        contact_id=101,
+        event_type=EventType.DOCTOR_VERDICT,
+        payload={
+            "duty": duty,
+            "kind": "cure_first",
+            "plan": [
+                {"order": n, "step": "analyses", "text_ru": f"step {n}",
+                 "text_uz": "", "closing": False}
+                for n in range(1, steps + 1)
+            ],
+        },
+        created_at=datetime(2026, 7, 16, tzinfo=_UTC),
+        created_by=1,
+    )
+
+
+def test_resolve_plan_stamp_maps_continuous_index_across_doctors() -> None:
+    # f7 T14 bug #1: d1 has 2 shown steps, d2 has 1 — the continuous index 3 is
+    # d2's step: ITS verdict id (7) + its ORIGINAL order (1), not the global max.
+    from apps.potential.mcp_producer_tools import _resolve_plan_stamp
+
+    events = [_plan_ev(5, "surrogate_verdict", steps=2),
+              _plan_ev(7, "donor_verdict", steps=1)]
+    stamp = _resolve_plan_stamp(
+        {"plan_step": 3}, events, contact_id=101, telegram_id=1
+    )
+    assert stamp == {"verdict_event_id": 7, "plan_step": 1}
+
+
+def test_resolve_plan_stamp_out_of_range_is_ignored() -> None:
+    from apps.potential.mcp_producer_tools import _resolve_plan_stamp
+
+    events = [_plan_ev(5, "surrogate_verdict", steps=2)]
+    assert (
+        _resolve_plan_stamp({"plan_step": 9}, events, contact_id=101, telegram_id=1)
+        == {}
+    )
 
 
 # -- deliver_to_doctor (f7 §4.11) --------------------------------------------

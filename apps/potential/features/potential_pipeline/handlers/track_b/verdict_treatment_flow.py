@@ -42,7 +42,7 @@ from apps.potential.flows.text_input_cli import (
     start_cli_normalization,
 )
 from apps.potential.models.card_data import PotentialCardData
-from apps.potential.models.enums import EventType, TrackBStageKind
+from apps.potential.models.enums import TrackBStageKind
 from apps.potential.providers.normalizer import TreatmentNormalizerProcessManager
 from apps.potential.repositories.redis_potential_session import RedisPotentialSession
 from apps.potential.services.protocols import (
@@ -111,10 +111,7 @@ async def enter_conveyor_treatment(
     assert cb.bot is not None
     assert cb.from_user is not None
     assert isinstance(cb.message, Message)
-    vid = max(
-        (ev.id for ev in card.events if ev.event_type == EventType.DOCTOR_VERDICT),
-        default=0,
-    )
+    vid = step.verdict_event_id
     header = build_flow_screen_text(card=card, track_context="doctor_1st")
     text = f"{header}\n\n{ActionPrompts.treatment_describe_text()}"
     await state.update_data(

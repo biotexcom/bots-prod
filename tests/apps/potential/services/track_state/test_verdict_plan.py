@@ -142,3 +142,30 @@ def test_unknown_verdict_kind_produces_no_plan() -> None:
             "plan": [_step(1, "analyses", closing=True)]}),
     ]
     assert compute_verdict_plan(events).steps == ()
+
+
+def test_plan_step_carries_verdict_event_id() -> None:
+    # f7 T14 bug #1: each step carries ITS OWN verdict's event id — the d2 step
+    # must not inherit the global-max id (that was d1's launch bug).
+    events = [
+        _ev(3, "doctor_verdict", {"duty": "surrogate_verdict", "kind": "cure_first",
+            "plan": [_step(1, "treatment", closing=False)]}),
+        _ev(7, "doctor_verdict", {"duty": "donor_verdict", "kind": "cure_first",
+            "plan": [_step(1, "analyses", closing=True)]}),
+    ]
+    state = compute_verdict_plan(events)
+    assert [s.verdict_event_id for s in state.steps] == [3, 7]
+
+
+def test_both_doctors_remaining_property() -> None:
+    # f7 T14 bundled refactor: True only when BOTH doctors still have steps.
+    events = [
+        _ev(3, "doctor_verdict", {"duty": "surrogate_verdict", "kind": "cure_first",
+            "plan": [_step(1, "treatment", closing=False)]}),
+        _ev(7, "doctor_verdict", {"duty": "donor_verdict", "kind": "cure_first",
+            "plan": [_step(1, "analyses", closing=True)]}),
+    ]
+    state = compute_verdict_plan(events)
+    assert state.both_doctors_remaining is True
+    one = compute_verdict_plan(events[:1])
+    assert one.both_doctors_remaining is False

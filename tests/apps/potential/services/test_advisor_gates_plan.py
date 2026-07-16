@@ -35,7 +35,7 @@ def _contact(program_type: str) -> Contact:
 def _step(order: int, step: str, text_ru: str, *, started: bool = False, done: bool = False) -> PlanStep:
     return PlanStep(
         order=order, step=step, text_ru=text_ru, text_uz="", closing=False,  # type: ignore[arg-type]
-        doctor="doctor_1st", started=started, done=done,
+        doctor="doctor_1st", verdict_event_id=3, started=started, done=done,
     )
 
 
@@ -102,3 +102,24 @@ def test_history_renders_program_switch_decided_by_doctor() -> None:
         created_at=_NOW, created_by=None,
     )
     assert "(decided by doctor)" in _render_event(ev)
+
+
+def test_plan_numbering_is_continuous_over_shown_steps() -> None:
+    # f7 T14 bug #1: the advisor numbers the SHOWN (not-done) steps 1..n — the
+    # same index _resolve_plan_stamp maps back, so the brain's number and the
+    # stamp always agree even when an original order is done and omitted.
+    plan = VerdictPlanState(
+        steps=(
+            _step(1, "treatment", "антибиотик", done=True),
+            _step(2, "analyses", "мазок"),
+        )
+    )
+    card = _card(
+        doctor_1st=Doctor1stState(
+            kind=TrackBStageKind.CLOSED_SUCCESS, verdict="cure_first"
+        ),
+        verdict_plan=plan,
+    )
+    state = _render_current_state(card, None)
+    assert "step 1 🧪 мазок" in state
+    assert "step 2" not in state

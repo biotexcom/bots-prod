@@ -19,6 +19,7 @@ def _s(order: int, step: str, doctor: str, text_ru: str, text_uz: str = "") -> P
         text_uz=text_uz,
         closing=False,
         doctor=doctor,  # type: ignore[arg-type]
+        verdict_event_id=3,
         started=False,
         done=False,
     )

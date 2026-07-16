@@ -31,6 +31,7 @@ def _step(order: int, kind: str, doctor: str, text_ru: str, *, started: bool = F
         text_uz="",
         closing=False,
         doctor=doctor,  # type: ignore[arg-type]
+        verdict_event_id=3,
         started=started,
         done=False,
     )

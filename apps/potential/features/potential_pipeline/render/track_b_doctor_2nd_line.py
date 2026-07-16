@@ -21,13 +21,14 @@ from apps.potential.models.doctor_2nd_state import Doctor2ndState
 from apps.potential.models.enums import TrackBStageKind
 from apps.potential.services.track_state.verdict_plan import VerdictPlanState
 
+_EMPTY_PLAN = VerdictPlanState()  # module singleton — B008-safe default
 _CONVEYOR_SUCCESS: frozenset[str] = frozenset({"approved", "cure_first"})
 
 
 def build_doctor_2nd_lines(
     state: Doctor2ndState,
     today: date,
-    plan: VerdictPlanState = VerdictPlanState(),
+    plan: VerdictPlanState = _EMPTY_PLAN,
     *,
     both_remaining: bool = False,
 ) -> list[TrackLine]:

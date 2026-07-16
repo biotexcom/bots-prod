@@ -14,6 +14,7 @@ brain's pre-composed [[TOAST: …]], flashed on press."""
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import asdict
 from datetime import date
 from typing import Any, get_args
@@ -26,6 +27,7 @@ from apps.potential.common.constants import (
 )
 from apps.potential.errors import PassportDobMissingError
 from apps.potential.mcp_producer_messages import ProducerMsg
+from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.enums import EventType, TrackBStageKind
 from apps.potential.repositories.lab_partners_reader import LabPartnersReader
 from apps.potential.repositories.passport_repo import DOC_TYPES, PassportRepository
@@ -39,6 +41,7 @@ from apps.potential.services.track_state.fold import compute_unseen_lab_msgs
 from apps.potential.services.track_state.pending_verdict import (
     pending_doctor_verdict,
 )
+from apps.potential.services.track_state.verdict_plan import compute_verdict_plan
 from libs.core.timezone import TASHKENT, business_today
 from libs.doctor_link import DoctorCaseNotFoundError, DoctorDispatcher
 from libs.files.repo import FilesRepository
@@ -374,12 +377,18 @@ def _program_gate(
 
 
 def _resolve_plan_stamp(
-    args: dict[str, Any], events: object, *, contact_id: int, telegram_id: int
+    args: dict[str, Any],
+    events: Sequence[CandidateEvent],
+    *,
+    contact_id: int,
+    telegram_id: int,
 ) -> dict[str, int]:
-    """ф6 §4.10: a brain-passed `plan_step` becomes a code-stamped
-    {verdict_event_id, plan_step} on the send — the id is resolved HERE from the
-    latest DOCTOR_VERDICT (F-Z8a: the brain carries the NUMBER, never an id). No
-    verdict on file → ignore the arg (the send itself stays valid, never refused)."""
+    """ф6 §4.10 / f7 T14: the brain-passed `plan_step` is the CONTINUOUS index
+    over the SHOWN (not-done) plan steps — the same list, in the same order, the
+    advisor numbers 1..n. It resolves to that step's OWN verdict event id + its
+    ORIGINAL order (F-Z8a: the brain carries the NUMBER, never an id). No plan
+    on file / out of range → ignore the arg (the send stays valid, never
+    refused)."""
     raw = args.get("plan_step")
     try:
         step = int(raw)  # type: ignore[arg-type]
@@ -387,11 +396,8 @@ def _resolve_plan_stamp(
         return {}
     if step <= 0:
         return {}
-    vid = max(
-        (ev.id for ev in events if ev.event_type == EventType.DOCTOR_VERDICT),  # type: ignore[attr-defined]
-        default=0,
-    )
-    if vid == 0:
+    shown = [s for s in compute_verdict_plan(events).steps if not s.done]
+    if not shown:
         logger.info(
             "producer_tool_plan_step_ignored",
             contact_id=contact_id,
@@ -399,7 +405,16 @@ def _resolve_plan_stamp(
             reason="no_verdict",
         )
         return {}
-    return {"verdict_event_id": vid, "plan_step": step}
+    if step > len(shown):
+        logger.info(
+            "producer_tool_plan_step_ignored",
+            contact_id=contact_id,
+            manager_id=telegram_id,
+            reason="out_of_range",
+        )
+        return {}
+    target = shown[step - 1]
+    return {"verdict_event_id": target.verdict_event_id, "plan_step": target.order}
 
 
 async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult:  # noqa: C901, PLR0912

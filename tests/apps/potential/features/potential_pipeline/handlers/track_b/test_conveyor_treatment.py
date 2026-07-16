@@ -36,10 +36,11 @@ _FLOW_MODULE = "apps.potential.features.potential_pipeline.handlers.track_b.verd
 _TODAY = date(2026, 7, 15)
 
 
-def _step(order: int, kind: str) -> PlanStep:
+def _step(order: int, kind: str, *, vid: int = 3) -> PlanStep:
     return PlanStep(
         order=order, step=kind, text_ru=f"шаг {order}", text_uz="",  # type: ignore[arg-type]
-        closing=False, doctor="doctor_1st", started=False, done=False,
+        closing=False, doctor="doctor_1st", verdict_event_id=vid,
+        started=False, done=False,
     )
 
 
@@ -179,7 +180,8 @@ async def test_enter_conveyor_treatment_seeds_fsm(
     assert await state.get_state() == VerdictTreatmentSG.waiting_input.state
     data = await state.get_data()
     assert data["conveyor_mode"] is True
-    assert data["conveyor_verdict_event_id"] == 7  # the LATEST verdict event
+    # f7 T14 bug #1: the STEP's own verdict id (3) — never the global max (7).
+    assert data["conveyor_verdict_event_id"] == 3
     assert data["conveyor_plan_step"] == 2
     mock_edit.assert_awaited_once()
 

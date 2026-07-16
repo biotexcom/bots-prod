@@ -14,6 +14,8 @@ registry mis-seed / missing program returns False without writing — the sweep
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from typing import Any, cast
 from uuid import uuid4
@@ -103,6 +105,25 @@ _DISPATCH_TASKS: set[asyncio.Task[bool]] = set()
 _DISPATCH_LOCKS: dict[tuple[int, int], tuple[asyncio.Lock, int]] = {}
 
 
+@asynccontextmanager
+async def _dispatch_lock(key: tuple[int, int]) -> AsyncIterator[None]:
+    """Hold the per-(contact_id, send_id) refcounted lock (f7 T14 refactor —
+    the one home for the acquire/release dance both dispatch and forward used
+    to copy). No await between the read and the write-back — the
+    single-threaded loop makes the refcount bump atomic."""
+    lock, refs = _DISPATCH_LOCKS.get(key, (asyncio.Lock(), 0))
+    _DISPATCH_LOCKS[key] = (lock, refs + 1)
+    try:
+        async with lock:
+            yield
+    finally:
+        lock, refs = _DISPATCH_LOCKS[key]
+        if refs <= 1:
+            _DISPATCH_LOCKS.pop(key, None)
+        else:
+            _DISPATCH_LOCKS[key] = (lock, refs - 1)
+
+
 def _log_dispatch_task(task: asyncio.Task[bool]) -> None:
     if task.cancelled():
         return
@@ -178,22 +199,10 @@ class DoctorDispatchService:
         one girl to her doctor. The second trigger waits, then hits `_already_sent`
         → `doctor_dispatch_skipped_duplicate`. `_IN_FLIGHT_WINDOW` stays (it spares
         the sweep useless work); the lock is the correctness."""
-        key = (contact_id, send_id)
-        # No await between the read and the write-back — the single-threaded
-        # loop makes the refcount bump atomic.
-        lock, refs = _DISPATCH_LOCKS.get(key, (asyncio.Lock(), 0))
-        _DISPATCH_LOCKS[key] = (lock, refs + 1)
-        try:
-            async with lock:
-                return await self._dispatch_one_locked(
-                    contact_id=contact_id, send_id=send_id
-                )
-        finally:
-            lock, refs = _DISPATCH_LOCKS[key]
-            if refs <= 1:
-                _DISPATCH_LOCKS.pop(key, None)
-            else:
-                _DISPATCH_LOCKS[key] = (lock, refs - 1)
+        async with _dispatch_lock((contact_id, send_id)):
+            return await self._dispatch_one_locked(
+                contact_id=contact_id, send_id=send_id
+            )
 
     async def _dispatch_one_locked(self, *, contact_id: int, send_id: int) -> bool:
         with bound_contextvars(flow_run_id=str(uuid4())):
@@ -370,22 +379,12 @@ class DoctorDispatchService:
                 "doctor_forward_failed", contact_id=contact_id, reason="no_primary_send"
             )
             return False
-        key = (contact_id, send_id)
-        lock, refs = _DISPATCH_LOCKS.get(key, (asyncio.Lock(), 0))
-        _DISPATCH_LOCKS[key] = (lock, refs + 1)
-        try:
-            async with lock:
-                return await self._forward_locked(
-                    contact_id=contact_id,
-                    send_id=send_id,
-                    verdict_payload=verdict_payload,
-                )
-        finally:
-            lock, refs = _DISPATCH_LOCKS[key]
-            if refs <= 1:
-                _DISPATCH_LOCKS.pop(key, None)
-            else:
-                _DISPATCH_LOCKS[key] = (lock, refs - 1)
+        async with _dispatch_lock((contact_id, send_id)):
+            return await self._forward_locked(
+                contact_id=contact_id,
+                send_id=send_id,
+                verdict_payload=verdict_payload,
+            )
 
     async def _forward_locked(
         self, *, contact_id: int, send_id: int, verdict_payload: dict[str, Any]

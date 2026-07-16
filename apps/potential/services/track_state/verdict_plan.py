@@ -49,6 +49,7 @@ class PlanStep:
     text_uz: str
     closing: bool
     doctor: PlanDoctor
+    verdict_event_id: int
     started: bool
     done: bool
 
@@ -69,6 +70,14 @@ class VerdictPlanState:
             if not s.started
             and not s.done
             and (doctor is None or s.doctor == doctor)
+        )
+
+    @property
+    def both_doctors_remaining(self) -> bool:
+        """True only when BOTH doctors still have remaining steps (the render
+        sites' shared both-attributed check, f7 T14 refactor)."""
+        return bool(self.remaining("doctor_1st")) and bool(
+            self.remaining("doctor_2nd")
         )
 
 
@@ -146,18 +155,14 @@ def _read_mark(payload: dict[str, Any]) -> tuple[int, int] | None:
         return None
 
 
-def compute_verdict_plan(events: Iterable[CandidateEvent]) -> VerdictPlanState:
-    """Fold the girl's events into the live remaining-plan picture (§4.1)."""
-    events = list(events)
-    steps = _latest_plans(events)
-    if not steps:
-        return VerdictPlanState()
-
+def _apply_marks(events: list[CandidateEvent], steps: list[_Working]) -> None:
+    """The mark-walk, pass 1: a launch stamp sets `started` and registers the
+    launched flow (🧪 the send id, 🤒 the ACTION_SCHEDULED chain seed); pass 2
+    (`_close_marks`) walks the closes. A close always follows its launch in the
+    event order, so the two passes see exactly what the one loop saw."""
     by_key: dict[tuple[int, int], _Working] = {
         (s.verdict_event_id, s.order): s for s in steps
     }
-    # 🧪 done: a started SENT_TO_LAB's send_id → its step; 🤒 done: a started
-    # ACTION_SCHEDULED(treatment) id seeds a chain extended by ACTION_EXTENDED.
     send_to_step: dict[int, _Working] = {}
     chain_to_step: dict[int, _Working] = {}
 
@@ -165,20 +170,34 @@ def compute_verdict_plan(events: Iterable[CandidateEvent]) -> VerdictPlanState:
         p = ev.payload
         mark = _read_mark(p)
         step = by_key.get(mark) if mark is not None else None
-        if step is not None:
-            step.started = True
-            logger.debug(
-                "verdict_plan_step_started",
-                event_id=ev.id,
-                contact_id=ev.contact_id,
-                verdict_event_id=step.verdict_event_id,
-                plan_step=step.order,
-            )
-            if ev.event_type is EventType.SENT_TO_LAB and p.get("send_id") is not None:
-                send_to_step[int(p["send_id"])] = step
-            elif ev.event_type is EventType.ACTION_SCHEDULED:
-                chain_to_step[ev.id] = step
+        if step is None:
+            continue
+        step.started = True
+        logger.debug(
+            "verdict_plan_step_started",
+            event_id=ev.id,
+            contact_id=ev.contact_id,
+            verdict_event_id=step.verdict_event_id,
+            plan_step=step.order,
+        )
+        if ev.event_type is EventType.SENT_TO_LAB and p.get("send_id") is not None:
+            send_to_step[int(p["send_id"])] = step
+        elif ev.event_type is EventType.ACTION_SCHEDULED:
+            chain_to_step[ev.id] = step
 
+    _close_marks(events, send_to_step, chain_to_step)
+
+
+def _close_marks(
+    events: list[CandidateEvent],
+    send_to_step: dict[int, _Working],
+    chain_to_step: dict[int, _Working],
+) -> None:
+    """The mark-walk, pass 2: 🧪 done via the send's ANALYSES_COLLECTED; 🤒
+    done via the ACTION_SCHEDULED chain (ACTION_EXTENDED links) reaching an
+    ACTION_COMPLETED / ACTION_CANCELLED."""
+    for ev in events:
+        p = ev.payload
         if ev.event_type is EventType.ANALYSES_COLLECTED:
             sid = p.get("send_id")
             done_step = send_to_step.get(int(sid)) if sid is not None else None
@@ -193,6 +212,14 @@ def compute_verdict_plan(events: Iterable[CandidateEvent]) -> VerdictPlanState:
             if isinstance(prev, int) and prev in chain_to_step:
                 chain_to_step[prev].done = True
 
+
+def compute_verdict_plan(events: Iterable[CandidateEvent]) -> VerdictPlanState:
+    """Fold the girl's events into the live remaining-plan picture (§4.1)."""
+    events = list(events)
+    steps = _latest_plans(events)
+    if not steps:
+        return VerdictPlanState()
+    _apply_marks(events, steps)
     return VerdictPlanState(
         steps=tuple(
             PlanStep(
@@ -202,6 +229,7 @@ def compute_verdict_plan(events: Iterable[CandidateEvent]) -> VerdictPlanState:
                 text_uz=s.text_uz,
                 closing=s.closing,
                 doctor=s.doctor,
+                verdict_event_id=s.verdict_event_id,
                 started=s.started,
                 done=s.done,
             )

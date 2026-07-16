@@ -118,9 +118,7 @@ def plan_hint_for_row(row: CandidateRow) -> tuple[str, str]:
     ('', '') when nothing remains. When a partial re-take is ACTIVE, the hint
     LEADS with the bold «Сдаёт: {labels}.» line (omitted when its text is empty,
     Clarify 1); attributed when BOTH doctors still have remaining steps."""
-    both = bool(row.verdict_plan.remaining("doctor_1st")) and bool(
-        row.verdict_plan.remaining("doctor_2nd")
-    )
+    both = row.verdict_plan.both_doctors_remaining
     hint_ru, hint_uz = plan_hint_texts(row.verdict_plan.remaining(), attributed=both)
     a = row.analyses
     if a.kind is TrackBStageKind.ACTIVE and a.is_retake and a.full_ru:
