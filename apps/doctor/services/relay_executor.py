@@ -15,7 +15,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 import structlog
-from aiogram.types import InputMediaDocument, InputMediaPhoto
+from aiogram.types import InputMediaDocument, InputMediaPhoto, MediaUnion
 
 from libs.core.timezone import now_tashkent
 from libs.core.uzbek_latin import guard_uzbek_latin
@@ -238,7 +238,7 @@ class RelayExecutor:
             return [sent.message_id]
         if len(kinds) == 1 and len(files) > 1:
             media_kind = next(iter(kinds))
-            media: list[Any] = []
+            media: list[MediaUnion] = []
             for i, (fid, _kind) in enumerate(files):
                 cap = text if (i == 0 and caption_fits) else None
                 media.append(
