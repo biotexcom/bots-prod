@@ -130,6 +130,26 @@ Post-work — invoke `dev-post-work` → reviewer fan-out over `fc2c45e7..d86395
 - Deployment (owner big-bang). Do NOT merge to `main`.
 
 ## ⚠️ Owner — proposals (f7 Execute additions + carried from f6; owner decides)
+- **Brain-tuning findings from the probe-belt review with the owner (2026-07-16, owner-agreed
+  → f8, carry into the f8 seed; each is a `1-observer.md` text change under the T13 pins +
+  a probe re-run):**
+  1. *Propose-first on clear content*: a concrete executable option voiced by the duty doctor
+     (WHAT to do and WHERE is clear) → raise the proposal directly; the confirm screen IS the
+     question (one ◀ press is cheaper than a clarify round-trip). Clarify questions are
+     reserved for unclear CONTENT ("redo what exactly?"). Evidence: probe 2 turn 1 asked a
+     clarify on «передать УЗИ у другого доктора» — content was clear.
+  2. *"Do X, decide after" = a cure_first verdict proposal, not a relay* (owner ruling): a
+     doctor's "redo the ultrasound elsewhere, we decide on the result" maps onto
+     `cure_first` with a one-step plan (named investigation, `closing=true`) — recording it
+     as a verdict plugs the girl into the conveyor cycle (plan step on the manager card, 🧪
+     launch, automatic return to the doctor), while a relay is an untracked letter. The
+     premature-cut rule still holds for the conditional REJECT half — cure_first expresses
+     it honestly. Code already supports it (policy B: no motivation needed, closing step
+     present).
+  3. *Follow-up relay after a decision*: keep one-press-one-action (no combined proposals),
+     but after a confirmed verdict the brain may immediately raise the companion relay
+     proposal when the doctor asked in words to tell the manager something beyond the
+     verdict; different kinds pending side by side is already supported by the fate table.
 - **Non-owner-fixed display wordings shipped this phase (approve or reword):**
   `ObserverTemplates.relay_preview_to_manager()` / `.relay_preview_to_lab()` (the proposal
   preview headers), `.relay_no_manager()` (the G7 failure note),
