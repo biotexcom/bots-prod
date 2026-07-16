@@ -450,3 +450,54 @@ async def test_line_landing_in_the_empty_peek_window_is_redrained(
     conductor._ensure_worker(_KEY, waited_s=0.0)
     await asyncio.wait_for(handled.wait(), timeout=2)
     await conductor.shutdown()
+
+
+# -- run_exclusive (f7 Task 2) ---------------------------------------------
+
+
+async def test_run_exclusive_waits_for_inflight_turn_then_runs(
+    redis: FakeRedis, fast_windows: None
+) -> None:
+    """Unlike submit_exclusive's try-acquire, run_exclusive AWAITS the topic
+    lock: an in-flight turn finishes first, then the press body executes."""
+    running = asyncio.Event()
+    release = asyncio.Event()
+
+    async def runner(
+        key: TopicKey, lines: tuple[TopicLine, ...], info: BatchInfo
+    ) -> TurnOutcome:
+        running.set()
+        await release.wait()
+        return TurnOutcome.POSTED
+
+    conductor = TopicTurnConductor(TopicTurnQueue(redis))
+    conductor.register_runner(Surface.DOCTOR_OPERATOR, runner)
+    await conductor.submit(_KEY, _line(1), urgent=True)
+    await asyncio.wait_for(running.wait(), timeout=2)
+
+    ran = asyncio.Event()
+
+    async def factory() -> None:
+        ran.set()
+
+    conductor.run_exclusive(_KEY, factory)
+    await asyncio.sleep(0.05)
+    assert not ran.is_set()  # strictly AFTER the in-flight batch releases
+    release.set()
+    await asyncio.wait_for(ran.wait(), timeout=2)
+    await conductor.shutdown()
+
+
+async def test_run_exclusive_failure_is_supervised(redis: FakeRedis) -> None:
+    conductor = TopicTurnConductor(TopicTurnQueue(redis))
+
+    async def factory() -> None:
+        msg = "boom"
+        raise RuntimeError(msg)
+
+    with capture_logs() as logs:
+        conductor.run_exclusive(_KEY, factory)
+        await _wait_for(
+            lambda: any(r["event"] == "topic_turns_task_failed" for r in logs)
+        )
+    await conductor.shutdown()

@@ -1,0 +1,143 @@
+"""f7 Task 2: the engine's observer seams — the edit+cancel keyboard variant
+(design §4.2, locked rule 3) and the `on_reply_posted` fate hook."""
+
+from __future__ import annotations
+
+from typing import cast
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.storage.base import StorageKey
+from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.types import InlineKeyboardMarkup
+
+from libs.flows.brain_dialog import (
+    BrainDialogSG,
+    BrainTurnDeps,
+    DialogTarget,
+    ReplyPosted,
+    _cancel_keyboard,
+    run_topic_turn,
+)
+from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
+from libs.llm.mcp.registry import ToolContext
+from libs.models.enums import ManagerRole
+
+_CHAT = -100500
+_THREAD = 7
+
+
+def _deps(**over: object) -> BrainTurnDeps:
+    base: dict[str, object] = {
+        "bot": AsyncMock(),
+        "manager": AsyncMock(),
+        "state": FSMContext(
+            storage=MemoryStorage(),
+            key=StorageKey(bot_id=1, chat_id=_CHAT, user_id=_CHAT, thread_id=_THREAD),
+        ),
+        "target": DialogTarget(chat_id=_CHAT, thread_id=_THREAD),
+        "dialog_key": 99,
+        "output_language": "ru",
+    }
+    base.update(over)
+    return BrainTurnDeps(**base)  # type: ignore[arg-type]
+
+
+@pytest.fixture
+def ctx() -> ToolContext:
+    return ToolContext(
+        telegram_id=1,
+        role=ManagerRole.MANAGER,
+        bot=AsyncMock(),
+        container=MagicMock(),
+    )
+
+
+def _run_once(reply: str, error: str | None = None) -> AsyncMock:
+    return AsyncMock(return_value=(reply, error))
+
+
+async def _run(deps: BrainTurnDeps, ctx: ToolContext, reply: str) -> None:
+    await deps.state.set_state(BrainDialogSG.in_dialog)
+    cast(AsyncMock, deps.bot.send_message).return_value = MagicMock(message_id=101)
+    with patch("libs.flows.brain_dialog.run_once", _run_once(reply)):
+        await run_topic_turn(
+            deps, prompt="x", tool_context=ctx, log_extra={}, pending_input=None
+        )
+
+
+def _sent_keyboard(deps: BrainTurnDeps) -> InlineKeyboardMarkup:
+    call = cast(AsyncMock, deps.bot.send_message).await_args
+    assert call is not None
+    return cast(InlineKeyboardMarkup, call.kwargs["reply_markup"])
+
+
+def _actions(kb: InlineKeyboardMarkup) -> list[list[str]]:
+    return [
+        [str(FlowStepCb.unpack(b.callback_data or "").step) for b in row]
+        for row in kb.inline_keyboard
+    ]
+
+
+async def test_observer_non_confirm_reply_gets_edit_and_cancel_keyboard(
+    ctx: ToolContext,
+) -> None:
+    deps = _deps(observer=True)
+    await _run(deps, ctx, "❓ Какой программе она подходит?")
+    assert _actions(_sent_keyboard(deps)) == [
+        [FlowStepAction.EDIT],
+        [FlowStepAction.CANCEL],
+    ]
+
+
+async def test_observer_confirm_reply_keeps_confirm_keyboard(
+    ctx: ToolContext,
+) -> None:
+    deps = _deps(observer=True)
+    await _run(deps, ctx, "Записываю вердикт\n[[CONFIRM]]")
+    assert _actions(_sent_keyboard(deps)) == [
+        [FlowStepAction.CONFIRM, FlowStepAction.EDIT],
+        [FlowStepAction.CANCEL],
+    ]
+
+
+async def test_on_reply_posted_called_with_body_confirm_flag_facts_and_ids(
+    ctx: ToolContext,
+) -> None:
+    seen: list[ReplyPosted] = []
+
+    async def hook(posted: ReplyPosted) -> None:
+        seen.append(posted)
+
+    deps = _deps(observer=True, on_reply_posted=hook)
+    await _run(
+        deps,
+        ctx,
+        'Записываю вердикт\n[[FACTS: {"kind": "verdict"}]]\n[[CONFIRM]]',
+    )
+    assert len(seen) == 1
+    posted = seen[0]
+    assert posted.is_confirm is True
+    assert posted.facts_raw == '{"kind": "verdict"}'
+    assert posted.msg_ids == (101,)
+    assert "Записываю вердикт" in posted.body
+
+
+async def test_on_reply_posted_not_called_on_silent_pass(ctx: ToolContext) -> None:
+    seen: list[ReplyPosted] = []
+
+    async def hook(posted: ReplyPosted) -> None:
+        seen.append(posted)
+
+    deps = _deps(observer=True, on_reply_posted=hook)
+    await _run(deps, ctx, "[[SILENT: staff chatter]]")
+    assert seen == []
+    cast(AsyncMock, deps.bot.send_message).assert_not_called()
+
+
+async def test_dm_default_keyboard_unchanged(ctx: ToolContext) -> None:
+    """G5: `observer` omitted → the DM cancel-only keyboard, byte-identical."""
+    deps = _deps()
+    await _run(deps, ctx, "❓ Какая программа?")
+    assert _sent_keyboard(deps) == _cancel_keyboard()

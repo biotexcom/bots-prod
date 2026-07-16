@@ -297,6 +297,21 @@ class TopicTurnConductor:
         self._spawn(_run(), key)
         return True
 
+    def run_exclusive(
+        self, key: TopicKey, coro_factory: Callable[[], Awaitable[None]]
+    ) -> None:
+        """Spawn a supervised task that AWAITS the topic lock (unlike
+        `submit_exclusive`'s try-acquire), then runs `coro_factory` under it
+        (f7 §4.5 step 4): an in-flight turn finishes first, then the press
+        executes — a racing line neither blocks nor voids the press."""
+        rt = self._rt(key)
+
+        async def _run() -> None:
+            async with rt.lock:
+                await coro_factory()
+
+        self._spawn(_run(), key)
+
     async def flush_pending_on_startup(self) -> None:
         """Re-run every topic that still has buffered lines after a restart (D2)."""
         for key in await self._queue.scan_pending():

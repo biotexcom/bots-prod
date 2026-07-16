@@ -204,6 +204,20 @@ class DialogTarget:  # seam 1
 
 
 @dataclass(frozen=True, slots=True)
+class ReplyPosted:
+    """What one posted brain reply looked like — handed to `on_reply_posted`
+    (f7 §4.2): the runners insert the proposal fate row from it."""
+
+    body: str
+    is_confirm: bool
+    facts_raw: str | None
+    msg_ids: tuple[int, ...]
+
+
+type OnReplyPosted = Callable[[ReplyPosted], Awaitable[None]]
+
+
+@dataclass(frozen=True, slots=True)
 class BrainTurnDeps:
     bot: Bot
     manager: ClaudeProcessManager
@@ -215,6 +229,14 @@ class BrainTurnDeps:
     # flow_run_id, contact_id, dialog_key). None → no capture (the recorder
     # reaches every site via manager.recorder; both must be set — double guard).
     capture_meta: DialogMeta | None = None
+    # f7 observer seams (§4.2). Defaults keep every DM surface byte-identical
+    # (G5 drift-lock): only the two GROUP runners pass observer=True. When
+    # observer, a non-confirm reply gets edit+cancel instead of cancel-only.
+    observer: bool = False
+    # Invoked after a posted reply (never on silent/rebuild/drop). The CALLBACK
+    # owns its errors (Clarify 8) — the engine does not wrap it: a fate-write
+    # failure must never un-post the already-visible reply (G4 human-first).
+    on_reply_posted: OnReplyPosted | None = None
 
 
 async def _open_capture(deps: BrainTurnDeps) -> DialogHandle | None:
@@ -307,6 +329,40 @@ def _confirm_keyboard() -> InlineKeyboardMarkup:
 
 def _cancel_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[_cancel_btn()]])
+
+
+def _edit_cancel_keyboard() -> InlineKeyboardMarkup:
+    """f7 observer (locked rule 3): an unsure raise is physically unconfirmable
+    — edit + cancel, no confirm button."""
+    return InlineKeyboardMarkup(inline_keyboard=[[_edit_btn()], [_cancel_btn()]])
+
+
+def _reply_keyboard(deps: BrainTurnDeps, *, is_confirm: bool) -> InlineKeyboardMarkup:
+    """Confirm screens keep the 3-button row everywhere; a plain reply is
+    cancel-only on DM surfaces and edit+cancel under the observer (f7 §4.2)."""
+    if is_confirm:
+        return _confirm_keyboard()
+    return _edit_cancel_keyboard() if deps.observer else _cancel_keyboard()
+
+
+async def _notify_reply_posted(
+    deps: BrainTurnDeps,
+    *,
+    body: str,
+    is_confirm: bool,
+    facts: str | None,
+    msg_ids: list[int],
+) -> None:
+    """Fire the f7 fate hook after a posted reply. The callback owns its errors
+    (Clarify 8) — no engine wrap: a fate-write failure never un-posts the
+    already-visible reply (G4 human-first)."""
+    if deps.on_reply_posted is None:
+        return
+    await deps.on_reply_posted(
+        ReplyPosted(
+            body=body, is_confirm=is_confirm, facts_raw=facts, msg_ids=tuple(msg_ids)
+        )
+    )
 
 
 def _banner_keyboard(category: ErrorCategory | None) -> InlineKeyboardMarkup:
@@ -624,7 +680,7 @@ async def _turn_task_body(
         # (the lab composer posts it verbatim on ✅) — stashed alongside the
         # toast/facts, same stale-overwrite semantics.
         await deps.state.update_data(confirm_body=body)
-    keyboard = _confirm_keyboard() if is_confirm else _cancel_keyboard()
+    keyboard = _reply_keyboard(deps, is_confirm=is_confirm)
     # Send + record ids BEFORE reopening input (review [9]): while the state is
     # still `normalizing` the manager is content-blocked, so the id append
     # cannot race a new-message handler's own read-modify-write. A send failure
@@ -632,6 +688,9 @@ async def _turn_task_body(
     # the never-stranded invariant that transition-before-send used to carry.
     msg_ids = await _send_reply(deps, body, keyboard, photo_id)
     await append_dialog_msgs(deps.state, msg_ids)
+    await _notify_reply_posted(
+        deps, body=body, is_confirm=is_confirm, facts=facts, msg_ids=msg_ids
+    )
     await deps.state.set_state(BrainDialogSG.in_dialog)
     logger.info(
         "brain_dialog_turn",
