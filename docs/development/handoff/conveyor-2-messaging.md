@@ -6,11 +6,12 @@ full phase spec; it absorbs the owner's 2026-07-16 observer protocol AND his fiv
 decisions, and records the parent-design AMENDMENT). Parent:
 `docs/development/plans/2026-07-09-conveyor-2-doctor-design.md` §4.23-A f7 row (deeper background
 only — where the phase design and the parent disagree, the phase design + its AMENDMENT note win).
-**Plan:** — not written yet.
+**Plan:** `docs/development/plans/2026-07-16-conveyor-2-messaging-plan.md` (the 16-task TDD
+plan — the Execute session's script; its Context briefing lists everything to read first).
 
 ## Checklist
 - [x] Design · commit `91ae2bbe`
-- [ ] Plan · commit `<hash>`
+- [x] Plan · commit `3221e600`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
@@ -47,24 +48,27 @@ real-dialog test as the LAST Execute task. Design §3 = the approved 16-item cha
 - Bug №2 (f6) is DISSOLVED by locked rule 5 — documented in the design AMENDMENT; do not build
   the old fix.
 
-## SCOPE of next step (Plan)
-Turn design §3/§4 into a ≤16-task TDD plan. Hard constraints: the real-dialog test is the LAST
-Execute task (red→green); the brain rewrite takes a baseline (before) snapshot on the OLD brains BEFORE any
-edit (dev-ai-brain path 2); every deleted symbol in §4.9 gets a repo-wide `grep -rn` and every
-reference site (tests, drift-locks, specs) is tasked in the SAME task as the deletion; §4.10's
-per-item seen mechanics is Plan's one open mechanism choice (constraint stated in the design).
-**If the plan exceeds 16 tasks → STOP before Execute, owner re-slices; the owner-acknowledged
-seam is f7 = §3 items 1–9+15, f7a = items 10–14.**
+## SCOPE of next step (Execute)
+Implement the plan's 16 tasks IN ORDER (Task 4 waits for 1+2+3; Task 9 before Task 10; the
+10-probe suite is Task 16, LAST). Per task: failing test → RED run → minimal impl → GREEN →
+full `pytest tests/` → pathspec commit. The plan is at the owner's 16-task cap — the f7/f7a
+re-slice was NOT triggered. Task 4 Step 1 (the baseline snapshot on the OLD brains) MUST run
+before ANY brain-file edit — Tasks 4 and 13 both check it. The plan's Clarify log (15
+entries) is binding — it closes every mechanism the design delegated (per-item seen =
+`seen_event_ids` additive key; `answers_ref` tokens; ToolContext additive field; the
+`DoctorDispatcher.deliver_manager_message` seam; relays are NOT rights-gated on press).
 
 ## READ-FIRST
-1. The phase design `2026-07-16-conveyor-2-messaging-design.md`, top to bottom — the spec.
-2. `docs/system/libs/flows/topic-turns.md` + `docs/system/apps/doctor/verdict.md` — the substrate
-   contracts the plan edits (conductor methods, D5/B1, commit chain, marker family).
-3. `.claude/skills/dry/cards-libs.md` (`topic_turns`, `brain_dialog`-adjacent cards,
-   `group_sender`, capture stack) — extension points the tasks must use, not re-invent.
-4. `others/acceptance/METHOD.md` + `others/harvest/data/analysis/REPORT.md` — for the T-last
-   probe task's shape (offline bulk via `brain_fixture.py`, live subset only).
-5. `dev-plan` (stage skill); `dev-ai-brain` before wording any brain task.
+1. The PLAN `2026-07-16-conveyor-2-messaging-plan.md`, top to bottom — the Execute script
+   (its Context briefing + Clarify log + per-task Interfaces are binding).
+2. The phase design `2026-07-16-conveyor-2-messaging-design.md` — the spec behind every task
+   (§N references in the plan point here).
+3. `docs/system/libs/flows/topic-turns.md` + `docs/system/apps/doctor/verdict.md` — the
+   substrate contracts being edited.
+4. `others/acceptance/METHOD.md` + `others/harvest/data/analysis/REPORT.md` — for Task 4
+   Step 1 (baseline snapshot) and Task 16 (the probe suite).
+5. `dev-execute` (stage skill); `dev-ai-brain` before Task 13's brain phrasing; project
+   memory `project-conveyor2-f7-observer-verbatims` for every display string.
 
 ## GOTCHAS
 - **PARALLEL-SESSION COMMIT SWEEP is live.** `dry-4-research-brief.md`,
@@ -80,14 +84,25 @@ seam is f7 = §3 items 1–9+15, f7a = items 10–14.**
   reflects what was read, a human corrects with words — ACCEPTED behaviour, document in the spec
   (owner edge-case ruling 9, 2026-07-16).
 - Reviewer worktrees must be removed before repo-wide rglob drift-locks run (bit f4).
-- The engine keyboard variant defaults OFF (`observer=False`) — a Plan task must include the
-  DM-keyboard-unchanged drift-lock (design G5).
+- The engine keyboard variant defaults OFF (`observer=False`) — the DM-keyboard-unchanged
+  drift-lock is plan Task 2 (design G5).
+- Plan Task 4 is the phase's one MEGA-task (atomic by the §4.9 same-change rule); its
+  RELAY_OUT branch lands as a logged no-op seam that Task 8 replaces — do not "fix" the seam
+  early, and never leave it as `NotImplementedError`.
 - Voice lines enqueue when transcription finishes (may follow a later text line) — accepted,
   rare (~1% of doctor traffic); do not «fix» the ordering with blocking calls in the handler.
 
 ## NOT DONE / residual (mandatory)
-- Plan not written; no code changed this stage (design-only commits `91ae2bbe`).
-- The §4.10 per-item seen mechanics deliberately delegated to Plan (constraint stated in design).
+- No code changed this stage (Plan-only commit `3221e600`); the suite was not run (no code
+  to verify — the Plan-time probes ran read-only python one-liners).
+- The baseline (before) brain snapshot is NOT taken yet — it is Task 4 Step 1 at Execute
+  (deliberately: it burns model calls and must run right before the edits it guards).
+- Two executor-side greps deferred by design (expected results stated in the plan): the
+  doctor tool-module registration import site (Task 6) and the lab dialog spec section
+  (Task 15).
+- The §4.10 per-item seen mechanics is now DECIDED (plan Clarify 1) — no longer open.
+- process-observations appended this session: 0 (honest zero — nothing new noticed; the
+  AskUserQuestion item was recorded by the Design session).
 - LIVE ACCEPTANCE of the doctor verdict flow (f5 9-probe suite + probe_10/11/12) still OWED,
   owner-run — WAITS for this phase by owner decision (the composer UX it would test is
   superseded).
@@ -97,7 +112,9 @@ seam is f7 = §3 items 1–9+15, f7a = items 10–14.**
   text — dev-design Clarify candidate).
 
 ## NEXT
-Plan — invoke `dev-plan` → `docs/development/plans/2026-07-16-conveyor-2-messaging-plan.md`.
+Execute — invoke `dev-execute` → implement
+`docs/development/plans/2026-07-16-conveyor-2-messaging-plan.md` task-by-task (16 tasks,
+probe suite last).
 
 ## OUT of scope
 - f8 (bare-file triage §4.17-B + smart buttons §4.17-C + girl-less shelf §4.19; General threads

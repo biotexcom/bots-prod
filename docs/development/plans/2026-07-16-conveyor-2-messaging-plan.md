@@ -904,8 +904,8 @@ unreachable until the brain stops collecting motivation on approvals (Task 13).
 - Modify: `libs/doctor_link/__init__.py` — `CandidateDoctorSink` gains
   `doctor_message(...) -> int`; `apps/potential/adapters/doctor_sink.py` implements
 - Modify: `libs/lab_link/__init__.py::LabDispatcher.deliver` — additive
-  `reply_to_message_id: int | None = None` param; implement in the lab-side adapter
-  (grep `class .*LabDispatcher` impl under `apps/lab/adapters/` for the exact file) —
+  `reply_to_message_id: int | None = None` param; implement in
+  `apps/lab/adapters/lab_link.py::SendServiceLabDispatcher` (the one impl) —
   native reply via `ReplyParameters` through its `GroupSender` call
 - Modify: `apps/potential/models/enums.py` consumers — none for LAB_MESSAGE
   `direction='doctor'` (additive payload value; the lab-side unseen fold filters
