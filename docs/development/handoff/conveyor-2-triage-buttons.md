@@ -180,6 +180,47 @@ Two owner-decided work fronts on top of the shipped f7 observer:
      (Telegram redelivers stored updates, the toast may expire — accepted); systemd
      auto-restart + item 6 are the net.
 
+- **DELETION & TOPIC-APPEARANCE PROTOCOL (owner-DECIDED 2026-07-16 night; SUPERSEDES the
+  shipped f7 behaviour AND the owner's own morning Q4 sent-stamp decision — both were made
+  before the live probe review). Plain-language spec for a zero-context reader:**
+  1. *The one rule:* after a human presses ✅ on a bot CONFIRMATION message (a relay: the
+     doctor's answer to the manager, a question to the manager or to the lab, a file
+     forward — including every case of the FILE-REFERENCE protocol above) and the delivery
+     SUCCEEDS, the bot DELETES its own confirmation message from the topic. Reason: its
+     content was composed FROM messages the humans already wrote right there — keeping the
+     bot's copy duplicates the conversation. Applies to BOTH group surfaces identically —
+     the doctor group and the lab group (the lab employee's own words also stand in her
+     topic; the only real difference between the two groups is that the lab has files
+     UPLOADED into intake while the doctor group has files DELIVERED to it — irrelevant to
+     this rule; the lab intake's own per-file receipt replies are a separate mechanism,
+     untouched).
+  2. *The ONLY bot messages that stay forever are DECISION records*, posted+pinned on ✅:
+     a verdict of ANY of its kinds — «подходит» / «подходит + лечение» / «сначала лечение» /
+     «не подходит» — a program switch, and a repeat-entry ruling. One pinned message = the
+     outcome; everything else bot-authored is transient.
+  3. *Sent-stamps are RETIRED on both surfaces.* The shipped f7 code appends
+     «✅ Отправлено — {имя}» (doctor group) and «✅ Yuborildi — menejer» (lab) and keeps the
+     stamped message — f8 REMOVES this: no stamped messages remain anywhere.
+     `ObserverTemplates.proposal_sent_stamp` / `recipient_*_name` become dead at f8 (and the
+     open approve-the-wording item for them in the proposals block below becomes MOOT).
+     `docs/system/apps/doctor/observer.md` + `verdict.md` + lab `general-board.md` document
+     the stamp as shipped — re-aim them at f8.
+  4. *How people see that a send actually went out, without a stamp:* the confirmation
+     message DISAPPEARING is the success signal. On failure the presser gets the classified
+     error TOAST (see the FAILURE-HANDLING protocol above), the message STAYS with live
+     buttons, and a later re-press is safe; developers are paged in parallel. No reaction
+     marks (👌 etc.) — the owner explicitly declined them.
+  5. *Never deleted, ever:* everything humans typed themselves (doctor, chief, nurse, lab
+     staff) and every NAMED bot message that carries another person's words INTO a group —
+     the manager's question posted into the doctor topic, her answer delivered as a native
+     reply onto the doctor's question, a lab answer delivered to a topic. That is real
+     correspondence; only the bot's own service artifacts (confirmations after ✅ and
+     superseded drafts, which die at the nearest ✅ cleanup) are removed.
+  6. *Telegram edge:* bots cannot delete messages older than 48 hours — a confirmation that
+     hung longer stays as text; the nightly topic sweep handles leftovers.
+  7. *Probe-belt impact:* probes 6 and 8 currently PIN the stamp texts («Отправлено» /
+     «Yuborildi — menejer») — re-point them to the deletion behaviour before the f8 re-run.
+
 ## SCOPE of next step (Design)
 Frame the f8 phase design: the §4.23-A ф8 map row (§4.17-B/C + §4.19) PLUS the rights & press
 protocol above (decision_rights rewrite, press gate + smart toasts on all three buttons,
