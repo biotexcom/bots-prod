@@ -29,6 +29,7 @@ from aiogram.exceptions import (
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, InaccessibleMessage, Message
+from dishka import AsyncContainer
 from dishka.integrations.aiogram import FromDishka, inject
 
 from apps.lab.config import LabConfig
@@ -39,6 +40,12 @@ from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.core.timezone import now_tashkent
 from libs.flows.brain_dialog import BrainDialogSG
+from libs.flows.observer_proposals import (
+    ObserverProposalsRepo,
+    ProposalFate,
+    ProposalRow,
+    append_sent_stamp,
+)
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
 from libs.lab_link import CandidateLabSink
@@ -48,6 +55,7 @@ from libs.models.enums import Surface
 from libs.telegram.delete_messages import delete_messages_chunked
 from libs.telegram.direct_address import is_direct_address
 from libs.telegram.group_sender import GroupSender
+from libs.templates.observer import ObserverTemplates
 from libs.topics.topic_service import GENERAL_THREAD_ID
 
 logger = structlog.get_logger(__name__)
@@ -134,22 +142,14 @@ def create_lab_dialog_router() -> Router:  # noqa: C901
         manager: FromDishka[LabDialogProcessManager],
         sender: FromDishka[GroupSender],
         conductor: FromDishka[TopicTurnConductor],
+        dishka_container: AsyncContainer,
     ) -> None:
-        assert cb.from_user is not None
-        assert cb.bot is not None
-        assert cb.message is not None
-        assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
-        message = cb.message  # narrowed; the closures below keep the narrowing
-        presser_id = cb.from_user.id
-        cfg = _cfg_for_chat(registry, cb.message.chat.id)
-        if cfg is None:
-            # Config gone between dialog start and the press — rare, never silent.
-            logger.info("lab_confirm_dropped_no_config", chat_id=cb.message.chat.id)
+        gate = _confirm_gate(cb, registry)
+        if gate is None:
             return
-        thread_id = cb.message.message_thread_id
-        # The composer-confirm fires only inside a girl topic (general is
-        # deliver-only, C26), so the message always carries a thread id.
-        assert thread_id is not None
+        cfg, thread_id, presser_id = gate
+        assert cb.message is not None
+        message = cb.message  # narrowed; the closures below keep the narrowing
         data = await state.get_data()
         body = str(data.get("confirm_body") or "")
         if not body.strip():
@@ -158,15 +158,17 @@ def create_lab_dialog_router() -> Router:  # noqa: C901
             return
         force_uz()
         key = TopicKey(chat_id=cb.message.chat.id, thread_id=thread_id)
-        # Explicitly unused after the f7 rewrite (kept in the closure signature
-        # story for Task 12's fate/stamp work): the press narrowing vars.
-        _ = (message, presser_id)
+        # Resolved in-handler (6th dep — over the 5-FromDishka cap): the fate
+        # row write rides the commit closure below.
+        proposals, row = await _press_row(
+            dishka_container, data, chat_id=message.chat.id, thread_id=thread_id
+        )
 
         async def _confirm_body() -> None:
             # Commit-what-is-on-screen (f7 locked rule 5): the press body runs
             # OFF-handler under the topic lock; run_exclusive AWAITS an
             # in-flight turn — no queue pre-checks, no stale re-queue.
-            await _commit_lab_verdict(
+            final_msg_id = await _commit_lab_verdict(
                 cb=cb,
                 cfg=cfg,
                 state=state,
@@ -175,6 +177,16 @@ def create_lab_dialog_router() -> Router:  # noqa: C901
                 sender=sender,
                 manager=manager,
             )
+            if final_msg_id is not None:
+                await _write_fate_and_stamp(
+                    proposals,
+                    row,
+                    sender=sender,
+                    group_id=cfg.group_id,
+                    body=body,
+                    final_msg_id=final_msg_id,
+                    presser_id=presser_id,
+                )
 
         conductor.run_exclusive(key, _confirm_body)
 
@@ -197,15 +209,24 @@ def create_lab_dialog_router() -> Router:  # noqa: C901
         state: FSMContext,
         registry: FromDishka[dict[int, LabConfig]],
         manager: FromDishka[LabDialogProcessManager],
+        dishka_container: AsyncContainer,
     ) -> None:
         assert cb.bot is not None
         assert cb.message is not None
+        assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
         assert cb.from_user is not None
         cfg = _cfg_for_chat(registry, cb.message.chat.id)
         if cfg is None:
             logger.info("lab_cancel_dropped_no_config", chat_id=cb.message.chat.id)
             return
         data = await state.get_data()
+        await _write_cancel_fate(
+            await dishka_container.get(ObserverProposalsRepo),
+            data,
+            chat_id=cb.message.chat.id,
+            thread_id=cb.message.message_thread_id,
+            actor_id=cb.from_user.id,
+        )
         send_id = data.get("send_id")
         draft_ids = [int(i) for i in data.get("dialog_msg_ids", [])]
         await delete_messages_chunked(cb.bot, cfg.group_id, draft_ids)
@@ -225,6 +246,109 @@ def create_lab_dialog_router() -> Router:  # noqa: C901
     return router
 
 
+async def _resolve_row(
+    proposals: ObserverProposalsRepo,
+    data: dict[str, Any],
+    *,
+    chat_id: int,
+    thread_id: int | None,
+) -> ProposalRow | None:
+    """f7 §4.5 step 1 (lab flavour): the FSM stash first, the topic's latest
+    pending row as the fallback. None = nothing pending (stale keyboard) — the
+    commit still runs, only the fate write is skipped."""
+    row: ProposalRow | None = None
+    pid = data.get("pending_proposal_id")
+    if pid:
+        row = await proposals.get(int(pid))
+    if row is None or row.fate is not None:
+        row = await proposals.latest_pending(chat_id, thread_id)
+    if row is None or row.fate is not None:
+        return None
+    return row
+
+
+def _confirm_gate(
+    cb: CallbackQuery, registry: dict[int, LabConfig]
+) -> tuple[LabConfig, int, int] | None:
+    """The ✅ press preconditions: a live config and a girl-topic thread id
+    (general is deliver-only, C26 — the confirm never fires there). None =
+    config gone between dialog start and the press (rare, never silent)."""
+    assert cb.from_user is not None
+    assert cb.bot is not None
+    assert cb.message is not None
+    assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
+    cfg = _cfg_for_chat(registry, cb.message.chat.id)
+    if cfg is None:
+        logger.info("lab_confirm_dropped_no_config", chat_id=cb.message.chat.id)
+        return None
+    thread_id = cb.message.message_thread_id
+    assert thread_id is not None
+    return cfg, thread_id, cb.from_user.id
+
+
+async def _press_row(
+    container: AsyncContainer,
+    data: dict[str, Any],
+    *,
+    chat_id: int,
+    thread_id: int | None,
+) -> tuple[ObserverProposalsRepo, ProposalRow | None]:
+    """Press-time resolve: the repo (6th dep, via the container) + the pending
+    row — BEFORE the lock wait, so the fate targets what was on screen."""
+    proposals = await container.get(ObserverProposalsRepo)
+    row = await _resolve_row(proposals, data, chat_id=chat_id, thread_id=thread_id)
+    return proposals, row
+
+
+async def _write_cancel_fate(
+    proposals: ObserverProposalsRepo,
+    data: dict[str, Any],
+    *,
+    chat_id: int,
+    thread_id: int | None,
+    actor_id: int,
+) -> None:
+    """◀ writes the pending row's CANCELLED fate (f7 §4.14); no row → no-op."""
+    row = await _resolve_row(proposals, data, chat_id=chat_id, thread_id=thread_id)
+    if row is not None:
+        await proposals.set_fate(row.id, ProposalFate.CANCELLED, actor_id=actor_id)
+
+
+async def _write_fate_and_stamp(
+    proposals: ObserverProposalsRepo,
+    row: ProposalRow | None,
+    *,
+    sender: GroupSender,
+    group_id: int,
+    body: str,
+    final_msg_id: int,
+    presser_id: int,
+) -> None:
+    """f7 §4.14: the row's CONFIRMED / EDITED_CONFIRMED fate (skipped when
+    nothing is pending — a stale keyboard press) + the UZ sent-stamp appended
+    to the FINAL posted message (G9 — a failed edit is tolerated)."""
+    if row is not None:
+        first = await proposals.chain_first_payload(row.id)
+        if first == row.payload:
+            await proposals.set_fate(
+                row.id, ProposalFate.CONFIRMED, actor_id=presser_id
+            )
+        else:
+            await proposals.set_fate(
+                row.id,
+                ProposalFate.EDITED_CONFIRMED,
+                actor_id=presser_id,
+                edit_diff={"first": first, "final": row.payload},
+            )
+    await append_sent_stamp(
+        sender,
+        chat_id=group_id,
+        message_id=final_msg_id,
+        body=body,
+        recipient_name=ObserverTemplates.recipient_manager_name(),
+    )
+
+
 async def _commit_lab_verdict(
     *,
     cb: CallbackQuery,
@@ -234,9 +358,11 @@ async def _commit_lab_verdict(
     sink: CandidateLabSink,
     sender: GroupSender,
     manager: LabDialogProcessManager,
-) -> None:
-    """C-Exec-6 pure-code commit: post the final text, write the sink event (girl
-    topics only), delete drafts, end the dialog."""
+) -> int | None:
+    """C-Exec-6 pure-code commit: post the final text, write the sink event
+    (girl topics only), delete drafts, end the dialog. Returns the final posted
+    message id (the caller's fate + sent-stamp anchor), or None when the sink
+    write failed and the dialog stays open."""
     assert cb.from_user is not None
     assert cb.bot is not None
     assert cb.message is not None
@@ -285,7 +411,7 @@ async def _commit_lab_verdict(
                 await cb.answer(
                     text=LabDialogTemplates.commit_failed(), show_alert=True
                 )
-            return
+            return None
     logger.info(
         "lab_dialog_confirmed",
         flow_run_id=flow_run_id,
@@ -308,3 +434,4 @@ async def _commit_lab_verdict(
         lab_id=cfg.lab_id,
         send_id=send_id,
     )
+    return final.message_id

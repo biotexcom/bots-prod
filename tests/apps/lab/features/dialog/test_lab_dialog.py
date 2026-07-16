@@ -25,7 +25,13 @@ from apps.lab.models.send import LabSend
 from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.flows.brain_dialog import BrainDialogSG
-from libs.flows.observer_proposals import ObserverProposalsRepo
+from libs.flows.observer_proposals import (
+    ObserverProposalKind,
+    ObserverProposalsRepo,
+    ProposalConfidence,
+    ProposalFate,
+    ProposalRow,
+)
 from libs.flows.topic_turns import (
     BatchInfo,
     TopicKey,
@@ -50,6 +56,18 @@ def _registry() -> dict[int, LabConfig]:
     return {LAB_ID: LabConfig(lab_id=LAB_ID, name="Zilola", group_id=GROUP_ID)}
 
 
+def _proposals_stub() -> AsyncMock:
+    obs = AsyncMock(spec=ObserverProposalsRepo)
+    obs.pending_of_kind.return_value = None
+    obs.insert_raise.return_value = 1
+    obs.get.return_value = None
+    obs.latest_pending.return_value = None
+    obs.pending_for_topic.return_value = []
+    obs.open_relays.return_value = []
+    obs.recent_confirmed_relays.return_value = []
+    return obs
+
+
 class _Mocks:
     def __init__(self) -> None:
         self.repo = AsyncMock(spec=LabRepository)
@@ -58,6 +76,7 @@ class _Mocks:
         self.bot = AsyncMock()
         self.sender = GroupSender(self.bot, sleeper=_instant)
         self.conductor: TopicTurnConductor = AsyncMock(spec=TopicTurnConductor)
+        self.proposals = _proposals_stub()
 
 
 class _Deps(Provider):
@@ -89,6 +108,10 @@ class _Deps(Provider):
     async def sender(self) -> AsyncIterator[GroupSender]:
         yield self._m.sender
         await self._m.sender.stop()
+
+    @provide(scope=Scope.REQUEST)
+    def proposals(self) -> ObserverProposalsRepo:
+        return self._m.proposals
 
 
 @pytest.fixture
@@ -197,13 +220,6 @@ async def test_mention_is_urgent(
 # -- batch runner ---------------------------------------------------------
 
 
-def _proposals_stub() -> AsyncMock:
-    obs = AsyncMock(spec=ObserverProposalsRepo)
-    obs.pending_of_kind.return_value = None
-    obs.insert_raise.return_value = 1
-    return obs
-
-
 class _Req:
     def __init__(self, mapping: dict[type, Any]) -> None:
         self._m = mapping
@@ -238,7 +254,7 @@ def _runner_container(mocks: _Mocks, storage: BaseStorage) -> _FakeContainer:
             Bot: bot,
             BaseStorage: storage,
             TopicTurnQueue: TopicTurnQueue(FakeRedis(decode_responses=True)),
-            ObserverProposalsRepo: _proposals_stub(),
+            ObserverProposalsRepo: mocks.proposals,
         }
     )
 
@@ -533,3 +549,142 @@ async def test_lab_empty_body_press_returns_without_toast(mocks: _Mocks) -> None
         await container.close()
     cb.answer.assert_not_awaited()
     mocks.sink.lab_message.assert_not_awaited()
+
+
+# -- f7 Task 12: the lab under the same comb --------------------------------
+
+
+def _prow(pid: int, **over: Any) -> ProposalRow:
+    base: dict[str, Any] = {
+        "id": pid,
+        "contact_id": 101,
+        "surface": "lab",
+        "chat_id": GROUP_ID,
+        "thread_id": THREAD,
+        "kind": ObserverProposalKind.VERDICT,
+        "confidence": ProposalConfidence.CONFIDENT,
+        "summary": f"summary {pid}",
+        "payload": {"body": "Javob tayyor"},
+        "trigger_span": {},
+        "brain_version": "abc1234",
+        "model": "sonnet-5",
+        "proposal_msg_id": 610,
+        "fate": None,
+        "fate_at": None,
+        "fate_actor_id": None,
+        "fate_actor_role": None,
+        "edit_diff": None,
+        "superseded_by": None,
+        "wrong_role_presses": 0,
+        "effect_event_id": None,
+        "relay": None,
+        "created_at": None,
+    }
+    base.update(over)
+    return ProposalRow(**base)
+
+
+async def test_lab_unsure_raise_gets_edit_cancel_keyboard(
+    mocks: _Mocks, make_lab_send: Callable[..., LabSend]
+) -> None:
+    # Girl topic: observer mode ON + the fate hook wired (an unsure raise gets
+    # the ✏️/◀ keyboard from the engine). General thread: no hook — the
+    # girl-less thread stays proposal-free (C26).
+    mocks.repo.by_thread.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=THREAD,
+        contact_id=101,
+    )
+    rtt = await _run_batch(mocks, MemoryStorage(), (_line(600, "Ertaga keladi"),))
+    assert rtt.await_args is not None
+    deps = rtt.await_args.args[0]
+    assert deps.observer is True
+    assert deps.on_reply_posted is not None
+    # the General thread
+    runner = build_lab_batch_runner(_runner_container(mocks, MemoryStorage()))  # type: ignore[arg-type]
+    with patch(
+        "apps.lab.features.dialog.runner.run_topic_turn",
+        AsyncMock(return_value=TurnOutcome.POSTED),
+    ) as rtt_gen:
+        await runner(
+            TopicKey(chat_id=GROUP_ID, thread_id=None),
+            (_line(601, "Umumiy savol"),),
+            BatchInfo(waited_s=0.0, rebuild_streak=0),
+        )
+    assert rtt_gen.await_args is not None
+    assert rtt_gen.await_args.args[0].on_reply_posted is None
+
+
+async def test_lab_state_lines_ride_first_turn_prompt(
+    mocks: _Mocks, make_lab_send: Callable[..., LabSend]
+) -> None:
+    # Clarify 15: the observer STATE lines land in the PLACE head on the first
+    # turn only, fetched for THIS topic (chat_id, thread_id).
+    mocks.repo.by_thread.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=THREAD,
+        contact_id=101,
+    )
+    mocks.proposals.pending_for_topic.return_value = [_prow(3)]
+    rtt = await _run_batch(mocks, MemoryStorage(), (_line(600, "Ertaga keladi"),))
+    assert rtt.await_args is not None
+    prompt = rtt.await_args.kwargs["prompt"]
+    assert "pending proposal: " in prompt
+    assert "[p3]" in prompt
+    mocks.proposals.pending_for_topic.assert_awaited_once_with(GROUP_ID, THREAD)
+
+
+async def test_lab_confirm_writes_fate_and_uz_stamp(mocks: _Mocks) -> None:
+    # §4.14: ✅ posts the final text, then writes the row's CONFIRMED fate and
+    # appends the UZ sent-stamp to the FINAL posted message.
+    mocks.conductor = _real_conductor()
+    mocks.proposals.get.return_value = _prow(3)
+    mocks.proposals.chain_first_payload.return_value = {"body": "Javob tayyor"}
+    final_msg = MagicMock(message_id=888)
+    mocks.bot.send_message.return_value = final_msg
+    await _run_confirm(
+        mocks,
+        MemoryStorage(),
+        {
+            "send_id": 5,
+            "contact_id": 101,
+            "confirm_body": "Javob tayyor",
+            "confirm_facts": '{"text_ru": "Ответ готов"}',
+            "dialog_msg_ids": [600],
+            "initiator_id": 9001,
+            "pending_proposal_id": 3,
+        },
+    )
+    await _wait(lambda: mocks.proposals.set_fate.await_count > 0)
+    fate_call = mocks.proposals.set_fate.await_args
+    assert fate_call.args[0] == 3
+    assert fate_call.args[1] is ProposalFate.CONFIRMED
+    assert fate_call.kwargs["actor_id"] == 9001
+    await _wait(lambda: mocks.bot.edit_message_text.await_count > 0)
+    edited = mocks.bot.edit_message_text.await_args.kwargs
+    assert edited["message_id"] == 888
+    assert "✅ Yuborildi — menejer" in edited["text"]
+    await mocks.conductor.shutdown()
+
+
+async def test_lab_cancel_writes_cancelled_fate(mocks: _Mocks) -> None:
+    mocks.proposals.get.return_value = _prow(4)
+    state = _state(MemoryStorage())
+    await state.set_state(BrainDialogSG.in_dialog)
+    await state.set_data(
+        {
+            "send_id": 5,
+            "dialog_msg_ids": [600],
+            "initiator_id": 9001,
+            "pending_proposal_id": 4,
+        }
+    )
+    container = make_async_container(_Deps(mocks))
+    handler = _handler(create_lab_dialog_router().callback_query, "on_lab_cancel")
+    try:
+        async with container() as req:
+            await handler(_cb(), state=state, dishka_container=req)
+    finally:
+        await container.close()
+    fate_call = mocks.proposals.set_fate.await_args
+    assert fate_call is not None
+    assert fate_call.args[0] == 4
+    assert fate_call.args[1] is ProposalFate.CANCELLED

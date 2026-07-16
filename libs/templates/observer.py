@@ -42,3 +42,8 @@ class ObserverTemplates:
     def recipient_lab_name() -> str:
         """The sent-stamp's recipient word for a lab-bound relay."""
         return _t(ru="лаборатория", uz="laboratoriya")
+
+    @staticmethod
+    def recipient_manager_name() -> str:
+        """The sent-stamp's recipient word on the lab confirm (§4.14)."""
+        return _t(ru="менеджер", uz="menejer")

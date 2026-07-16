@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 8afdfee0 · symbols 537 · documented 280 · undocumented 257 -->
+<!-- generated: 21408c5a · symbols 538 · documented 281 · undocumented 257 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -239,6 +239,10 @@
 `read(ref, prompt, telegram_id, contact_id, surface) -> DocumentFacts` · `libs/vision/reader.py:46`
 `read(telegram_id, prompt, file_id, surface) -> DocumentFacts` · `libs/llm/engine/document_reader.py:177`
 
+## recipient
+`recipient_lab_name() -> str` — The sent-stamp's recipient word for a lab-bound relay. · `libs/templates/observer.py:41`
+`recipient_manager_name() -> str` — The sent-stamp's recipient word on the lab confirm (§4.14). · `libs/templates/observer.py:46`
+
 ## record
 `record(provider, surface, contact_id, tokens_in, tokens_out, cost_usd, purpose) -> None` · `libs/llm/usage.py:25`
 `record_relay_answered(pid, answer_msg_id) -> None` — Merge the answer facts into the relay jsonb (closes the open question). · `libs/flows/observer_proposals.py:235`
@@ -421,7 +425,6 @@
 `queue_key_for(key) -> str` — The Redis LIST key holding a topic's buffered lines. Paired with · `libs/flows/topic_turns.py:138`
 `rebuild_from_files(group_id, thread_id, files) -> None` — Re-post each file by `file_id`. A stale id → a · `libs/topics/topic_service.py:264`
 `recent_confirmed_relays(chat_id, thread_id, limit) -> list[ProposalRow]` — The last N delivered relays — the brain's dedup source (G9: STATE, · `libs/flows/observer_proposals.py:311`
-`recipient_lab_name() -> str` — The sent-stamp's recipient word for a lab-bound relay. · `libs/templates/observer.py:41`
 `recompute(telegram_id) -> bool` · `libs/repositories/protocols.py:140`
 `reply_and_autodelete(message, text, delay) -> None` — Reply with `text`, then schedule deletion of BOTH the reply and the · `libs/telegram/autodelete.py:20`
 `report_window(kind) -> tuple[date, date]` — Inclusive (start, end) for a fixed window, in Tashkent business time. · `libs/reporting/report_window.py:30`

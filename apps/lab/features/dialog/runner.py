@@ -35,6 +35,7 @@ from libs.flows.brain_dialog import (
 )
 from libs.flows.observer_proposals import (
     ObserverProposalsRepo,
+    build_observer_state_lines,
     build_reply_fate_hook,
 )
 from libs.flows.topic_turns import (
@@ -171,6 +172,21 @@ def _tool_context(
     )
 
 
+async def _with_observer_head(
+    place: str, proposals: ObserverProposalsRepo, key: TopicKey
+) -> str:
+    """f7 Clarify 15: append the observer STATE lines to the place head on the
+    FIRST turn only (the K-6 staleness contract)."""
+    lines = build_observer_state_lines(
+        pending=await proposals.pending_for_topic(key.chat_id, key.thread_id),
+        open_relays=await proposals.open_relays(key.chat_id, key.thread_id),
+        recent=await proposals.recent_confirmed_relays(key.chat_id, key.thread_id),
+    )
+    if not lines:
+        return place
+    return place + "\n" + "\n".join(lines)
+
+
 def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
     """Register-per-surface runner: the conductor calls this with one topic's
     buffered lines → ONE batched lab composer turn."""
@@ -236,6 +252,9 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
             # is an enhancement: a malformed snapshot degrades to no line, never
             # a dead dialog turn.
             if first_turn and send is not None:
+                place = await _with_observer_head(
+                    place, await request.get(ObserverProposalsRepo), key
+                )
                 try:
                     expected = expected_line_for_snapshot(
                         LabSnapshot.model_validate(send.snapshot), now=now_tashkent()
@@ -289,7 +308,6 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 "send_id": data.get("send_id"),
             }
             logger.info("lab_dialog_turn", input=prompt, batch=len(lines), **log_extra)
-            proposals = await request.get(ObserverProposalsRepo)
             deps = _deps(
                 cfg,
                 dialog_key=dialog_key,
@@ -300,20 +318,26 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 data=data,
                 expected=expected,
                 observer=True,
-                on_reply_posted=build_reply_fate_hook(
-                    proposals=proposals,
-                    state=state,
-                    surface="lab",
-                    contact_id=(
-                        int(data["contact_id"]) if data.get("contact_id") else None
-                    ),
-                    chat_id=key.chat_id,
-                    thread_id=key.thread_id,
-                    model=MODEL_SONNET,
-                    trigger_span={
-                        "from_message_id": lines[0].message_id,
-                        "to_message_id": lines[-1].message_id,
-                    },
+                # C26: the girl-less General thread stays proposal-free (f8) —
+                # no fate hook there.
+                on_reply_posted=(
+                    build_reply_fate_hook(
+                        proposals=await request.get(ObserverProposalsRepo),
+                        state=state,
+                        surface="lab",
+                        contact_id=(
+                            int(data["contact_id"]) if data.get("contact_id") else None
+                        ),
+                        chat_id=key.chat_id,
+                        thread_id=key.thread_id,
+                        model=MODEL_SONNET,
+                        trigger_span={
+                            "from_message_id": lines[0].message_id,
+                            "to_message_id": lines[-1].message_id,
+                        },
+                    )
+                    if send is not None
+                    else None
                 ),
             )
             pending = (
