@@ -275,6 +275,12 @@ fixture red); `BrainTurnDeps.observer` / `TopicTurnConductor.run_exclusive` /
 - Create: `db/migrations/conduit/007_observer_proposals.sql`
 - Create: `libs/flows/observer_proposals.py`
 - Create: `libs/providers/observer_proposals.py`
+- Create: `libs/templates/observer.py` (EXECUTE AMENDMENT 2026-07-16: moved here from
+  Task 6 — this task's `append_sent_stamp` composes its stamp line from
+  `ObserverTemplates.proposal_sent_stamp`, so the template must exist by Task 1;
+  verbatims from project memory `project-conveyor2-f7-observer-verbatims`; Task 6
+  now only consumes it) + `tests/libs/templates/test_observer_templates.py`
+  (UZ-branch test)
 - Modify: `libs/providers/__init__.py` (append to the MANUAL `get_libs_providers()` list — DI §6)
 - Modify: `scheduled_jobs.py::_run_doctor_topic_sweep_once` (:131) + `_run_lab_topic_sweep_once` (:96) — expire pending rows of swept topics
 - Modify: `apps/doctor/services/dialog_service.py` + `apps/doctor/providers/dialog.py` — doctor STATE lines wiring
@@ -385,7 +391,11 @@ async def test_insert_raise_then_set_fate_roundtrip(test_pool) -> None:
   `test_bump_wrong_role_increments`; `test_chain_first_payload_walks_to_head`;
   `test_build_observer_state_lines_shapes` (pure — pending/open/recent/empty variants,
   `[p<id>]` tokens present); `test_brain_version_at_boot_falls_back_to_unknown`
-  (tmp_path without git → `"unknown"`).
+  (tmp_path without git → `"unknown"`); `test_append_sent_stamp_appends_line_and_
+  strips_keyboard` (GroupSender stub sees `body + "\n\n" + stamp`, `reply_markup=None`)
+  + `test_append_sent_stamp_tolerates_edit_failure` (stub raises TelegramBadRequest →
+  no raise, `observer_sent_stamp_edit_failed` logged — G9). (EXECUTE AMENDMENT
+  2026-07-16: these two + the template UZ test move here with the template file.)
 - [ ] **Step 3: RED run** — `pytest tests/libs/flows/test_observer_proposals.py -n 0` →
   ImportError (module absent).
 - [ ] **Step 4: implement** `libs/flows/observer_proposals.py` per the Interfaces block.
@@ -742,11 +752,9 @@ change; heal/rebuild keep working through the same `ensure_verdict_keyboard` nam
 - Modify: `apps/doctor/providers/operator.py` or the module that imports doctor tool
   modules for registration side-effects — grep `import apps.doctor.mcp_tools` to find the
   exact site and add the new module beside it
-- Create: `libs/templates/observer.py` (`ObserverTemplates.proposal_sent_stamp(name)` —
-  verbatims from project memory `project-conveyor2-f7-observer-verbatims`; UZ mirror uses
-  the `Yuborildi` word per the design registry) + UZ-branch test
-- Test: `tests/apps/doctor/test_mcp_tools_observer.py` (new),
-  `tests/libs/templates/test_observer_templates.py` (new)
+- Consume (EXECUTE AMENDMENT 2026-07-16 — created in Task 1, see there):
+  `libs/templates/observer.py` (`ObserverTemplates.proposal_sent_stamp(name)`)
+- Test: `tests/apps/doctor/test_mcp_tools_observer.py` (new)
 
 **Interfaces (consumed):** Task 1 repo. **Interfaces (produced):**
 ```python
