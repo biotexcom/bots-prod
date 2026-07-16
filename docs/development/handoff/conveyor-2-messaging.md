@@ -85,7 +85,13 @@ the redesign REMOVES more than it adds, but if Plan exceeds the ≤16 cap → ow
     dialog-composer screen dies with the model — the earlier standalone question «remove the
     toast?» is DISSOLVED, do not re-ask); the ф6 T15 stale-✅ machinery (pre-check +
     `SYNTHETIC_CONFIRM_PRESS` re-queue + drop-guard) — superseded by rule 5. Design lists the
-    exact dead code to sweep.
+    exact dead code to sweep. **Named toast inventory to remove on BOTH surfaces** (owner
+    re-check 2026-07-16): doctor `edit_hint` (`apps/doctor/features/dialog/templates.py:17`,
+    call site `handlers.py:167`) + doctor `confirm_stale` (same templates file); lab `edit_hint`
+    (`apps/lab/features/dialog/templates.py:14`, TWO call sites `handlers.py:162` + `:225`) +
+    lab `confirm_stale`. What SURVIVES: the brain-composed `[[TOAST:]]` on ✅ (rule 6), the
+    rights-refusal toast (matrix), the manager-card gate popups (ф6 — manager surface,
+    untouched).
 12. **Lab under the same comb:** silent slotting stays (already near-observer: files → vision →
     checklist card). The brain raises with the SAME buttons when unsure («файл 4 не распознал —
     что это?» [✏️][Отмена]) or when relaying/confirming an outgoing text (today's lab dialog ✅ =
@@ -103,6 +109,25 @@ the redesign REMOVES more than it adds, but if Plan exceeds the ≤16 cap → ow
     `observer_proposals` table with its full life recorded — what rose, from which messages, what
     was proposed, and how it ended (confirmed / corrected / cancelled / superseded / expired) —
     for analytics AND the brain-improvement loop. Full spec in «The fate table» section below.
+16. **NO mandatory medical justification** (owner 2026-07-16): the brain must NOT ask the doctor
+    «почему» / «на чём основано решение» — it records the conclusion AS VOICED. If a reason was
+    voiced in the conversation, it is captured as before (it is just text); an EMPTY motivation
+    is now valid. The requirement lives in THREE layers — remove in all three, in one change:
+    (a) brain rules: `ai/surfaces/doctor-operator/.claude/rules/1-verdict.md` (the gather-list
+    lines ~17–95: kind + motivation + evidence) and `ai/surfaces/doctor-operator/CLAUDE.md:36`
+    («the code refuses a verdict without motivation»); (b) the tool invariant:
+    `apps/doctor/mcp_tools.py:263-266` — empty motivation → refuse «ask him what the decision
+    rests on» (this refusal directive IS the «спрашивает обоснование» behaviour — delete the
+    invariant); (c) the type lock: `libs/doctor_link/__init__.py::DoctorVerdictRecord.
+    __post_init__` (line ~118 «a verdict without the doctor's motivation is not a verdict» —
+    drop that check). Consumers must tolerate an empty motivation: the fold's red reason
+    («🔴 {motivation}» in `compute_doctor_1st/2nd`), the donor-try supplement
+    (`_build_supplement`), advisor HISTORY, card renders — render without the reason line when
+    empty. ⚠️ ADJACENT lock, owner call needed at Design: the SAME `__post_init__` +
+    tool invariant also REQUIRE cited evidence file numbers (`evidence_file_nos` — «a verdict
+    must cite the evidence») — under the observer it would equally force the brain to ask
+    «по каким файлам?»; the owner has ruled only on motivation, ask him about evidence with ONE
+    question at Design.
 
 ## Decision-rights matrix (owner 2026-07-16 — both a BRAIN rule and a CODE lock on ✅)
 | Decision | Group 1 (гинеколог + главврач + медсестра) | Group 2 (второй врач) |
