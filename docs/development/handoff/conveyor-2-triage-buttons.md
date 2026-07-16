@@ -105,6 +105,36 @@ Two owner-decided work fronts on top of the shipped f7 observer:
 - The f5a conductor + the f7 observer substrate are the base — build ON them.
 - The manager's potential-pipeline form-flows and cards UX stay untouched.
 
+- **FILE-REFERENCE & BARE-FILE PROTOCOL (owner-DECIDED 2026-07-16 late evening; corpus-verified
+  over the year of `others/harvest` threads — counts + live thread ids below are the probe
+  fixtures):**
+  1. *Reply-onto-a-file is THE doctor's main pattern — 164/year.* A clinic text-reply on a
+     delivered file must resolve to THAT file (wire the reply→file-number mapping explicitly;
+     today the brain only sees the reply quote text). Live threads: 695591, 698152, 698153,
+     698180, 698190, 698191, 698198, 699001, 699311.
+  2. *Bare file from a clinic member → WAIT, then ASK (owner rule).* 46/year the doctor drops
+     a file and writes the text a minute+ later — so: no reaction to a bare file for MORE
+     than a minute (longer than the 3 s debounce); if the follow-up text arrives, normal flow
+     on file+text; if nothing arrives, the bot asks the doctor what to do with it, with the
+     SMALL choice as buttons (the §4.17-C smart-buttons surface): send to the manager with a
+     note / a question to the lab / (nothing — dismiss). Live pairs: 700673→700674,
+     706530→706531, 709513→709514, 710644..6→710650.
+  3. *No-reply contextual reference — 41/year.* The doctor names an analysis with no reply
+     («Гемоглобин 97! Препарат железа…», «Так где Узи почек?») — the brain resolves the file
+     from the STATE deviation/file list. Live threads: 699074, 699075, 699093, 699101.
+  4. *Whole-pack / several files — rare but real (~5/year).* «Нужно все анализы», «пересдала
+     гемоглобин? и повторить инфекции…» — the brain picks the needed SUBSET, not everything.
+     Live threads: 698206, 716539, 717009, 719352, 729882.
+  5. *Wrong-reply contradiction = a PROTECTIVE brain rule, not a corpus fact* (unverifiable
+     from the export — file contents unavailable): when the reply target and the words name
+     DIFFERENT analyses, ask one focused question instead of trusting the reply blindly.
+  6. *The proposal header names the manager*: «📨 Менеджеру {имя}:» instead of the bare
+     header — the manager is already resolved at raise time; the reassignment window between
+     raise and press is accepted (delivery re-resolves; the stamp always shows the actual
+     recipient).
+  7. *Probe-belt additions:* one probe per case 1–4 on the live thread ids above + the case-5
+     wait behaviour; wire per-turn latency (already instrumented) into their reports.
+
 ## SCOPE of next step (Design)
 Frame the f8 phase design: the §4.23-A ф8 map row (§4.17-B/C + §4.19) PLUS the rights & press
 protocol above (decision_rights rewrite, press gate + smart toasts on all three buttons,
