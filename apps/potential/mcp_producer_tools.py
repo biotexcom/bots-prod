@@ -40,6 +40,7 @@ from apps.potential.services.track_state.pending_verdict import (
     pending_doctor_verdict,
 )
 from libs.core.timezone import TASHKENT, business_today
+from libs.doctor_link import DoctorCaseNotFoundError, DoctorDispatcher
 from libs.files.repo import FilesRepository
 from libs.lab_link import LabDispatcher, LabLinkProgram, LabNotLoadedError
 from libs.llm.mcp.registry import (
@@ -167,6 +168,24 @@ _CLOSE_SCHEMA: dict[str, Any] = {
         "full_uz": {"type": "string", "description": "the reason, Uzbek"},
     },
     "required": ["full_ru", "full_uz"],
+}
+
+_DELIVER_DOCTOR_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "text_ru": {
+            "type": "string",
+            "description": "the manager's message/question in Russian",
+        },
+        "doctor": {
+            "type": "integer",
+            "enum": [1, 2],
+            "description": (
+                "1 = the treatment/surrogacy doctor, 2 = the donor doctor"
+            ),
+        },
+    },
+    "required": ["text_ru", "doctor"],
 }
 
 _DELIVER_SCHEMA: dict[str, Any] = {
@@ -971,6 +990,81 @@ async def _run_close_send(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     return _text(ProducerMsg.CLOSED_NO_SHOW)
 
 
+async def _run_deliver_to_doctor(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
+    """f7 §4.11: post the manager's message into the girl's DOCTOR topic —
+    confirm-gated like deliver_to_topic; the girl + the captured file + the
+    inbox reply anchor are CODE-supplied (ctx), never model args."""
+    logger.info(
+        "producer_tool_deliver_doctor_started",
+        manager_id=ctx.telegram_id,
+        contact_id=ctx.contact_id,
+        args=args,
+    )
+    if (refusal := _not_confirmed(ctx, "deliver_to_doctor")) is not None:
+        return refusal
+    contact_id = ctx.contact_id
+    if contact_id is None:
+        return _error(ProducerMsg.NO_CONTACT_IN_CONTEXT)
+    text_ru = str(args.get("text_ru", "") or "").strip()
+    if not text_ru:
+        return _error(ProducerMsg.TEXT_RU_REQUIRED)
+    doctor_raw = args.get("doctor")
+    if doctor_raw not in (1, 2):
+        return _error(ProducerMsg.DOCTOR_BAD_ARG)
+    duty = "surrogate_verdict" if doctor_raw == 1 else "donor_verdict"
+    async with ctx.container() as req:
+        managers = await req.get(ManagerAuthChecker)
+        manager = await managers.get_by_telegram_id(ctx.telegram_id)
+        name = manager.pseudonym if manager is not None else str(ctx.telegram_id)
+        file: tuple[str, str] | None = None
+        if ctx.file_id is not None:
+            file = (ctx.file_id, "photo" if ctx.file_kind == "photo" else "document")
+        dispatcher = await req.get(DoctorDispatcher)
+        try:
+            posted = await dispatcher.deliver_manager_message(
+                contact_id=contact_id,
+                duty=duty,
+                text_ru=text_ru,
+                sender_name=name,
+                file=file,
+                reply_to_message_id=ctx.reply_to_message_id,
+            )
+        except DoctorCaseNotFoundError:
+            return _refuse(
+                ctx,
+                "deliver_doctor",
+                contact_id,
+                "no case for duty",
+                reply=ProducerMsg.DOCTOR_NOT_REACHED,
+            )
+        # fix-4 §4.1: committed the moment the Telegram call returns.
+        ctx.signals.deliver_committed = True
+        events = await req.get(EventWriter)
+        await events.append(
+            contact_id=contact_id,
+            event_type=EventType.DOCTOR_MESSAGE,
+            payload={
+                "direction": "manager",
+                "section": "doctor",
+                "text_ru": text_ru,
+                "file_ids": [ctx.file_id] if ctx.file_id else [],
+                "topic_message_id": posted,
+                "group_key": posted,
+                "answers_topic_message_id": None,
+                "dialog_id": ctx.signals.dialog_id,
+            },
+            created_by=ctx.telegram_id,
+        )
+    logger.info(
+        "producer_tool_deliver_doctor_completed",
+        manager_id=ctx.telegram_id,
+        contact_id=contact_id,
+        duty=duty,
+        topic_message_id=posted,
+    )
+    return _text(ProducerMsg.delivered(posted))
+
+
 def _latest_send_target(card: Any) -> tuple[int | None, int | None]:
     """(send_id, lab_id) — the ACTIVE send first, else the newest SENT_TO_LAB
     payload (a question may follow a closed round)."""
@@ -1317,6 +1411,19 @@ def register() -> None:
             input_schema=_CLOSE_SCHEMA,
             roles=frozenset(),
             run=_run_close_send,
+            surfaces=manager_surface,
+        ),
+        AssistantTool(
+            name="deliver_to_doctor",
+            description=(
+                "Post the manager's message/question into the girl's DOCTOR "
+                "topic as a named message: doctor=1 for treatment/surrogacy "
+                "themes, doctor=2 for donor/follicles. Use after the ✅ "
+                "confirm. The last dropped file rides along automatically."
+            ),
+            input_schema=_DELIVER_DOCTOR_SCHEMA,
+            roles=frozenset(),
+            run=_run_deliver_to_doctor,
             surfaces=manager_surface,
         ),
         AssistantTool(

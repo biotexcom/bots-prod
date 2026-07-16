@@ -151,3 +151,21 @@ async def test_later_turns_never_query_proposals() -> None:
 
     assert prompt.startswith("INPUT:")
     proposals.pending_for_topic.assert_not_awaited()
+
+
+async def test_incoming_open_questions_join_the_state_lines() -> None:
+    # f7 Task 9: the manager's unanswered questions arrive pre-tokenized from
+    # CaseBrainFacts and ride the `open questions:` STATE line.
+    proposals = AsyncMock()
+    proposals.pending_for_topic.return_value = []
+    proposals.open_relays.return_value = []
+    proposals.recent_confirmed_relays.return_value = []
+    svc, topic = _service(proposals)
+    facts = MagicMock(history="HISTORY:\nh")
+    facts.open_questions_ru = ("[m44] Когда роды были?",)
+    svc._history.case_brain_facts.return_value = facts
+
+    prompt = await svc.compose_batch(
+        topic, _entries(), first_turn=True, rebuild=False, thread_id=7
+    )
+    assert "open questions: [m44] Когда роды были?" in prompt

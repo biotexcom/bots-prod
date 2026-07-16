@@ -223,7 +223,7 @@ class DoctorDialogService:
             pending=await self._proposals.pending_for_topic(chat_id, thread_id),
             open_relays=await self._proposals.open_relays(chat_id, thread_id),
             recent=await self._proposals.recent_confirmed_relays(chat_id, thread_id),
-            # incoming manager questions join in Task 9 (CaseBrainFacts).
+            incoming_open=facts.open_questions_ru,
         )
         if observer_lines:
             state_block = "\n".join([state_block, *observer_lines])

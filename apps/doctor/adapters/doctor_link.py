@@ -21,17 +21,21 @@ from apps.doctor.models.snapshot import round_for_send
 from apps.doctor.services.delivery import compose_delivery
 from libs.doctor_link import (
     DispatchResult,
+    DoctorCaseNotFoundError,
     DoctorLinkDuty,
     DoctorNotConfiguredError,
     RoundKindLiteral,
 )
 
 if TYPE_CHECKING:
+    from aiogram.types import ReplyParameters as _ReplyParameters  # noqa: F401
+
     from apps.doctor.config import DoctorRegistry
     from apps.doctor.repositories.case_repo import DoctorCaseRepository
     from apps.doctor.services.board_service import DoctorBoardService
     from apps.doctor.services.delivery import DoctorDeliveryService
     from libs.lab_link import CollectedSetReader, LabLinkProgram
+    from libs.telegram.group_sender import GroupSender
 
 logger = structlog.get_logger(__name__)
 
@@ -51,7 +55,14 @@ def _duty_for_program(program: LabLinkProgram) -> DoctorLinkDuty:
 class BoardDoctorDispatcher:
     """Delivers a collected girl into her doctor's group (the DoctorDispatcher)."""
 
-    __slots__ = ("_board", "_case_repo", "_delivery", "_reader", "_registry")
+    __slots__ = (
+        "_board",
+        "_case_repo",
+        "_delivery",
+        "_reader",
+        "_registry",
+        "_sender",
+    )
 
     def __init__(
         self,
@@ -61,12 +72,14 @@ class BoardDoctorDispatcher:
         case_repo: DoctorCaseRepository,
         board: DoctorBoardService,
         delivery: DoctorDeliveryService,
+        sender: GroupSender,
     ) -> None:
         self._registry = registry
         self._reader = reader
         self._case_repo = case_repo
         self._board = board
         self._delivery = delivery
+        self._sender = sender
 
     async def dispatch_case(
         self,
@@ -165,3 +178,65 @@ class BoardDoctorDispatcher:
             duty=resolved_duty,
             slots=slots,
         )
+
+
+    async def deliver_manager_message(
+        self,
+        *,
+        contact_id: int,
+        duty: DoctorLinkDuty,
+        text_ru: str,
+        sender_name: str,
+        file: tuple[str, str] | None = None,
+        reply_to_message_id: int | None = None,
+    ) -> int:
+        """f7 §4.11: the manager's named message into the girl's case topic for
+        `duty` — the exact seam `dispatch_case` already crosses. A swept topic
+        is re-opened through the board heal (`ensure_topic`)."""
+        from aiogram.types import ReplyParameters
+
+        holder = self._registry.primary_for(DoctorDutyKind(duty))
+        if holder is None:
+            msg = f"no active primary for {duty}"
+            raise DoctorCaseNotFoundError(msg)
+        cfg = self._registry.config_for(holder.tg_group_id)
+        case = (
+            await self._case_repo.by_contact_and_doctor(contact_id, holder.doctor_id)
+            if cfg is not None
+            else None
+        )
+        if cfg is None or case is None:
+            msg = f"contact {contact_id} has no case for {duty}"
+            raise DoctorCaseNotFoundError(msg)
+        thread_id = case.topic_thread_id
+        if thread_id is None:
+            # the 12h sweep closed the topic — the heal re-opens it (G10 path)
+            thread_id = await self._board.ensure_topic(case.id, operator_id=0)
+        if file is not None:
+            file_id, kind = file
+            if kind == "photo":
+                await self._sender.send_photo(
+                    cfg.tg_group_id, file_id, message_thread_id=thread_id
+                )
+            else:
+                await self._sender.send_document(
+                    cfg.tg_group_id, file_id, message_thread_id=thread_id
+                )
+        posted = await self._sender.send_message(
+            cfg.tg_group_id,
+            message_thread_id=thread_id,
+            text=f"{sender_name}:\n{text_ru}",
+            reply_parameters=(
+                ReplyParameters(message_id=reply_to_message_id)
+                if reply_to_message_id is not None
+                else None
+            ),
+        )
+        logger.info(
+            "doctor_manager_message_delivered",
+            case_id=case.id,
+            contact_id=contact_id,
+            duty=duty,
+            message_id=posted.message_id,
+        )
+        return int(posted.message_id)

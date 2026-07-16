@@ -10,8 +10,11 @@ the seam as plain text/booleans.
 
 from __future__ import annotations
 
+from typing import Any
+
 import structlog
 
+from apps.potential.models.enums import EventType
 from apps.potential.services.advisor_context import AdvisorContextBuilder, HistoryScope
 from apps.potential.services.protocols import CardFetcher
 from libs.doctor_link import CaseBrainFacts
@@ -55,6 +58,7 @@ class AdvisorCaseHistoryReader:
             f"{'🤒' if step.step == 'treatment' else '🧪'} {step.text_ru}"
             for step in card.verdict_plan.remaining()
         )
+        open_questions_ru = _open_questions(card.events)
         logger.debug(
             "doctor_brain_facts_built",
             contact_id=contact_id,
@@ -62,8 +66,33 @@ class AdvisorCaseHistoryReader:
             plan_remaining=len(plan_remaining_ru),
         )
         return CaseBrainFacts(
+            open_questions_ru=open_questions_ru,
             history=history,
             donor_age_gate_open=gate_open,
             age_line_ru=age_line,
             plan_remaining_ru=plan_remaining_ru,
         )
+
+
+def _open_questions(events: list[Any]) -> tuple[str, ...]:
+    """f7 Clarify 2: a DOCTOR_MESSAGE(direction='manager') is OPEN while no
+    later DOCTOR_MESSAGE carries answers_topic_message_id == its
+    topic_message_id. Entries are pre-tokenized `[m<event_id>] <text_ru>` —
+    the brain copies the token verbatim into `answers_ref`."""
+    answered: set[int] = set()
+    questions: list[tuple[int, int | None, str]] = []
+    for ev in events:
+        if ev.event_type is not EventType.DOCTOR_MESSAGE:
+            continue
+        p = ev.payload
+        if p.get("direction") == "manager":
+            tmid = p.get("topic_message_id")
+            text = str(p.get("text_ru", ""))
+            questions.append((ev.id, int(tmid) if tmid is not None else None, text))
+        elif p.get("answers_topic_message_id") is not None:
+            answered.add(int(p["answers_topic_message_id"]))
+    return tuple(
+        f"[m{ev_id}] {text}"
+        for ev_id, tmid, text in questions
+        if tmid is None or tmid not in answered
+    )

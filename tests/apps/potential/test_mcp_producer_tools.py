@@ -28,6 +28,7 @@ from apps.potential.services.identity_search import (
 from apps.potential.services.passport_service import PassportApplyService
 from apps.potential.services.protocols import CardFetcher, ProgramTypeSetter
 from libs.core.timezone import TASHKENT
+from libs.doctor_link import DoctorCaseNotFoundError, DoctorDispatcher
 from libs.files.repo import FilesRepository
 from libs.lab_link import LabDispatcher, LabNotLoadedError
 from libs.llm.mcp.registry import ToolContext, all_tools, clear_registry
@@ -47,6 +48,8 @@ class _Mocks:
         self.event_reader = AsyncMock()
         self.setter = AsyncMock()
         self.dispatcher = AsyncMock()
+        self.doctor_dispatcher = AsyncMock()
+        self.doctor_dispatcher.deliver_manager_message.return_value = 909
         self.files = AsyncMock(spec=FilesRepository)
         self.managers = AsyncMock()
 
@@ -87,6 +90,10 @@ class _Deps(Provider):
     @provide(scope=Scope.REQUEST)
     def dispatcher(self) -> LabDispatcher:
         return self._m.dispatcher
+
+    @provide(scope=Scope.REQUEST)
+    def doctor_dispatcher(self) -> DoctorDispatcher:
+        return self._m.doctor_dispatcher
 
     @provide(scope=Scope.REQUEST)
     def files(self) -> FilesRepository:
@@ -1445,3 +1452,50 @@ async def test_send_to_lab_plan_step_ignored_without_verdict(
     ev = _sent_call(mocks)
     assert "verdict_event_id" not in ev["payload"]
     assert "plan_step" not in ev["payload"]
+
+
+# -- deliver_to_doctor (f7 §4.11) --------------------------------------------
+
+
+async def test_deliver_to_doctor_routes_duty_and_writes_event(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    out = await tools["deliver_to_doctor"].run(
+        {"text_ru": "Когда ей можно повторно?", "doctor": 2},
+        _ctx(container),
+    )
+    assert "is_error" not in out, out
+    kw = mocks.doctor_dispatcher.deliver_manager_message.await_args.kwargs
+    assert kw["duty"] == "donor_verdict"
+    assert kw["contact_id"] == 101
+    assert kw["text_ru"] == "Когда ей можно повторно?"
+    payload = mocks.events.append.await_args.kwargs["payload"]
+    assert payload["direction"] == "manager"
+    assert payload["section"] == "doctor"
+    assert payload["topic_message_id"] == 909
+    assert payload["group_key"] == 909
+    assert payload["answers_topic_message_id"] is None
+
+
+async def test_deliver_to_doctor_no_case_refuses(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.doctor_dispatcher.deliver_manager_message.side_effect = (
+        DoctorCaseNotFoundError("no case")
+    )
+    out = await tools["deliver_to_doctor"].run(
+        {"text_ru": "Вопрос", "doctor": 1}, _ctx(container)
+    )
+    # the module convention: refusals are brain-facing TEXT directives
+    assert ProducerMsg.DOCTOR_NOT_REACHED in str(out["content"][0]["text"])
+    mocks.events.append.assert_not_awaited()
+
+
+async def test_deliver_to_doctor_not_confirmed_refuses(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    out = await tools["deliver_to_doctor"].run(
+        {"text_ru": "Вопрос", "doctor": 1}, _ctx(container, confirmed=False)
+    )
+    assert out.get("is_error")
+    mocks.doctor_dispatcher.deliver_manager_message.assert_not_awaited()

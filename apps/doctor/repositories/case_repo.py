@@ -95,6 +95,20 @@ class DoctorCaseRepository:
         )
         return _case_from_row(row) if row is not None else None
 
+    async def by_contact_and_doctor(
+        self, contact_id: int, doctor_id: int
+    ) -> DoctorCase | None:
+        """The girl's case with THIS doctor (f7 §4.11 — the manager-question
+        route resolves duty → primary doctor → case; None = never reached)."""
+        row = await self._pool.fetchrow(
+            "SELECT * FROM call_bot.doctor_cases"
+            " WHERE contact_id = $1 AND doctor_id = $2"
+            " ORDER BY id DESC LIMIT 1",
+            contact_id,
+            doctor_id,
+        )
+        return None if row is None else _case_from_row(row)
+
     async def by_thread(
         self, thread_id: int, doctor_ids: frozenset[int]
     ) -> DoctorCase | None:

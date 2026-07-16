@@ -23,6 +23,9 @@ _ALLOWED = {
     # f7 §4.10: the relay executor's sends are manager DMs (plain bot.*) plus
     # the LabDispatcher seam — not doctor-group traffic.
     "apps/doctor/services/relay_executor.py",
+    # f7 §4.11: deliver_manager_message posts the manager's named question into
+    # the case topic through the GroupSender — a deliberate post seam.
+    "apps/doctor/adapters/doctor_link.py",
 }
 
 

@@ -11,6 +11,7 @@ from apps.doctor.services.board_service import DoctorBoardService
 from apps.doctor.services.delivery import DoctorDeliveryService
 from libs.doctor_link import DoctorDispatcher
 from libs.lab_link import CollectedSetReader
+from libs.telegram.group_sender import GroupSender
 
 
 class DoctorDispatchProvider(Provider):
@@ -24,6 +25,7 @@ class DoctorDispatchProvider(Provider):
         case_repo: DoctorCaseRepository,
         board: DoctorBoardService,
         delivery: DoctorDeliveryService,
+        sender: GroupSender,
     ) -> DoctorDispatcher:
         return BoardDoctorDispatcher(
             registry=registry,
@@ -31,4 +33,5 @@ class DoctorDispatchProvider(Provider):
             case_repo=case_repo,
             board=board,
             delivery=delivery,
+            sender=sender,
         )

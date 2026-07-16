@@ -100,6 +100,7 @@ def _dispatcher(
         case_repo=DoctorCaseRepository(pool),
         board=board,
         delivery=delivery,
+        sender=AsyncMock(),
     )
     return disp, board
 
@@ -219,3 +220,56 @@ async def test_repeat_send_id_returns_without_reposting(
     )
     assert again.case_id == first.case_id and again.round_no == first.round_no
     board.open_case_surface.assert_not_called()  # no re-post
+
+
+async def test_dispatcher_posts_named_reply() -> None:
+    """f7 Clarify 5: deliver_manager_message posts the named message into the
+    girl's case topic via the GroupSender, natively quoting the anchor."""
+    from unittest.mock import AsyncMock, MagicMock
+
+    from apps.doctor.adapters.doctor_link import BoardDoctorDispatcher
+    from libs.doctor_link import DoctorCaseNotFoundError
+
+    registry = MagicMock()
+    holder = MagicMock(doctor_id=10, group_db_id=1, tg_group_id=-100_1)
+    registry.primary_for.return_value = holder
+    cfg = MagicMock(tg_group_id=-100_1)
+    registry.config_for.return_value = cfg
+    case_repo = AsyncMock()
+    case = MagicMock(id=11, topic_thread_id=42)
+    case_repo.by_contact_and_doctor.return_value = case
+    board = AsyncMock()
+    sender = AsyncMock()
+    sender.send_message.return_value = MagicMock(message_id=909)
+    dispatcher = BoardDoctorDispatcher(
+        registry=registry,
+        reader=AsyncMock(),
+        case_repo=case_repo,
+        board=board,
+        delivery=AsyncMock(),
+        sender=sender,
+    )
+    posted = await dispatcher.deliver_manager_message(
+        contact_id=101,
+        duty="surrogate_verdict",
+        text_ru="Когда роды были?",
+        sender_name="Дана",
+        reply_to_message_id=777,
+    )
+    assert posted == 909
+    kw = sender.send_message.await_args.kwargs
+    assert kw["text"] == "Дана:\nКогда роды были?"
+    assert kw["reply_parameters"].message_id == 777
+    assert kw["message_thread_id"] == 42
+
+    # no case for the duty → the lookup error the tool maps to a refusal
+    case_repo.by_contact_and_doctor.return_value = None
+    import pytest as _pytest
+
+    with _pytest.raises(DoctorCaseNotFoundError):
+        await dispatcher.deliver_manager_message(
+            contact_id=101,
+            duty="surrogate_verdict",
+            text_ru="x",
+            sender_name="Дана",
+        )

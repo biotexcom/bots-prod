@@ -156,6 +156,15 @@ class ProducerMsg:
     def delivered(message_id: object) -> str:
         return f"delivered: message_id={message_id}"
 
+    # -- deliver_to_doctor (f7 §4.11) ------------------------------------------
+    TEXT_RU_REQUIRED = "error: text_ru is required — the message in Russian"
+    DOCTOR_BAD_ARG = "error: doctor must be 1 (treatment/surrogacy) or 2 (donor)"
+    DOCTOR_NOT_REACHED = (
+        "refused: she has not reached that doctor yet — there is no case to "
+        "post into; tell the manager the question can be asked once the girl "
+        "is dispatched to the doctor"
+    )
+
     # -- mark_messages_seen ---------------------------------------------------
     NO_UNREAD = "no unread messages"
 

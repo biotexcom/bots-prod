@@ -37,6 +37,7 @@ def _reader(
     block: ProgramAgeBlock | None,
     *,
     plan: VerdictPlanState | None = None,
+    events: list[object] | None = None,
 ) -> AdvisorCaseHistoryReader:
     builder = AsyncMock()
     builder.build_advisor_context.return_value = _CTX
@@ -44,6 +45,7 @@ def _reader(
     card = AsyncMock()
     card.age_block = block
     card.verdict_plan = plan or VerdictPlanState()
+    card.events = list(events or [])
     fetcher.fetch_card.return_value = card
     return AdvisorCaseHistoryReader(builder, fetcher)
 
@@ -94,3 +96,38 @@ async def test_missing_age_block_is_a_closed_gate_with_an_honest_line() -> None:
     facts = await _reader(None).case_brain_facts(7)
     assert facts.donor_age_gate_open is False
     assert facts.age_line_ru == "донор по возрасту: закрыт (возраст неизвестен)"
+
+
+def _dm_event(ev_id: int, direction: str, payload_extra: dict | None = None):
+    from datetime import UTC, datetime
+
+    from apps.potential.models.candidate_event import CandidateEvent
+    from apps.potential.models.enums import EventType
+
+    payload = {"direction": direction, "section": "doctor", "text_ru": "Вопрос?"}
+    payload.update(payload_extra or {})
+    return CandidateEvent(
+        id=ev_id,
+        contact_id=7,
+        event_type=EventType.DOCTOR_MESSAGE,
+        payload=payload,
+        created_at=datetime(2026, 7, 16, tzinfo=UTC),
+        created_by=1,
+    )
+
+
+async def test_case_brain_facts_open_questions_pairing() -> None:
+    # f7 Clarify 2: a delivered manager question is OPEN until a later doctor
+    # message carries answers_topic_message_id == its topic_message_id.
+    open_q = _dm_event(10, "manager", {"topic_message_id": 500})
+    answered_q = _dm_event(11, "manager", {"topic_message_id": 501})
+    answer = _dm_event(12, "doctor", {"answers_topic_message_id": 501})
+    facts = await _reader(
+        _block(), events=[open_q, answered_q, answer]
+    ).case_brain_facts(7)
+    assert facts.open_questions_ru == ("[m10] Вопрос?",)
+
+
+async def test_open_questions_empty_without_manager_messages() -> None:
+    facts = await _reader(_block()).case_brain_facts(7)
+    assert facts.open_questions_ru == ()

@@ -30,6 +30,11 @@ class DoctorVerdictKind(StrEnum):
     REJECTED = "rejected"
 
 
+class DoctorCaseNotFoundError(LookupError):
+    """f7 §4.11: the girl has no case for the asked duty — she has not reached
+    that doctor; `deliver_to_doctor` maps this to a manager-facing refusal."""
+
+
 class DoctorNotConfiguredError(LookupError):
     """No active PRIMARY doctor_duties row for the routed duty — the trigger
     logs, the sweep keeps retrying; after the owner seeds the registry AND
@@ -63,6 +68,21 @@ class DoctorDispatcher(Protocol):
         supplement: str | None = None,  # ф6: the doctor-2 «Заключение 1-го врача»
         round_kind: RoundKindLiteral = "primary",  # ф6 T9: secondary rounds
     ) -> DispatchResult: ...
+
+    async def deliver_manager_message(
+        self,
+        *,
+        contact_id: int,
+        duty: DoctorLinkDuty,
+        text_ru: str,
+        sender_name: str,
+        file: tuple[str, str] | None = None,  # (file_id, "photo"|"document")
+        reply_to_message_id: int | None = None,
+    ) -> int:
+        """f7 §4.11 (Clarify 5): post the manager's named message into the
+        girl's case topic for `duty`; returns the posted topic message id.
+        Raises `DoctorCaseNotFoundError` when she has no case for that duty."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -208,6 +228,10 @@ class CaseBrainFacts:
     # ф6 T14: the girl's not-yet-done doctor-plan steps (🧪/🤒 + text_ru), for
     # the ОЖИДАЕТСЯ line. Additive + defaulted (older callers stay valid).
     plan_remaining_ru: tuple[str, ...] = ()
+    # f7 §4.11 (Clarify 2): the manager's still-unanswered questions, each
+    # pre-tokenized `[m<event_id>] <text_ru>` for the STATE `open questions:`
+    # line — the brain copies the token verbatim into `answers_ref`.
+    open_questions_ru: tuple[str, ...] = ()
 
 
 class CaseHistoryReader(Protocol):

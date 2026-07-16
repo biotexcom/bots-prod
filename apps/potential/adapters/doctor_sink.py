@@ -174,7 +174,9 @@ class EventCandidateDoctorSink:
                 raw = row["payload"].get("topic_message_id")
                 answers_topic_message_id = int(raw) if raw is not None else None
         event_type = (
-            EventType.DOCTOR_MESSAGE if recipient == "manager" else EventType.LAB_MESSAGE
+            EventType.DOCTOR_MESSAGE
+            if recipient == "manager"
+            else EventType.LAB_MESSAGE
         )
         payload: dict[str, Any] = {
             "direction": "doctor",

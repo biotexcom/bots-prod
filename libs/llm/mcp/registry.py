@@ -113,6 +113,9 @@ class ToolContext:
     # seam — deterministic, never a model arg. `read_file` resolves the FileRef
     # (the files-row lookup, 1a §4.1/D1) by it; other surfaces leave it None.
     file_id: str | None = None
+    # f7 Clarify 4: the inbox reply's native-quote anchor — CODE-supplied
+    # from the manager's FSM stash, never a model arg (the file_id contract).
+    reply_to_message_id: int | None = None
     # The CODE-supplied id of the girl whose card the dialog runs on — set by
     # the producer dialog at the seam, deterministic, NEVER a model arg (same
     # contract as file_id above; live-acceptance finding #1: a brain-guessed id
