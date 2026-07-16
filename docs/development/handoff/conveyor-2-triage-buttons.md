@@ -145,6 +145,41 @@ Two owner-decided work fronts on top of the shipped f7 observer:
   7. *Probe-belt additions:* one probe per case 1–4 on the live thread ids above + the case-5
      wait behaviour; wire per-turn latency (already instrumented) into their reports.
 
+- **FAILURE-HANDLING & AUTO-RECOVERY PROTOCOL (owner-DECIDED 2026-07-16 night; supersedes
+  the shipped banner-in-group behaviour):**
+  1. *Groups stay SILENT on background failures.* When a turn fails (Claude down / rate
+     limit / credit limit / our code crash), the bot posts NOTHING into the doctor/lab
+     topic — no ⚠️ banner messages in groups at all. The failed batch is NOT consumed: it
+     stays in the topic queue for auto-retry. (Today's shipped behaviour posts a banner and
+     consumes the batch — change it.) The banner TEXTS survive only as button toasts (next
+     item) and in the manager's own DM dialogs, which keep their current banners.
+  2. *Button presses answer with an error TOAST* from the existing classified set
+     (`claude_banners.py`: server-down / timeout / rate-limit / credit-limit / auth), the
+     buttons stay, a later press is safe (double-commit is code-blocked). Standard for ALL
+     THREE buttons on both group surfaces.
+  3. *The retry alarm (one mechanism for every failure kind):* a background loop re-drains
+     every topic queue with unprocessed lines on an escalating schedule — 1 → 5 → 15 → 30
+     minutes → hourly cap. Covers Claude outages AND our own mid-turn crashes (today a
+     crashed batch waits for the NEXT human message — the alarm removes that dependency).
+     Errors page the developers' error topic on the FIRST failure only (retries do not
+     re-page; recovery may log INFO).
+  4. *A deploy is an automatic trigger* — the existing startup catch-up
+     (`flush_pending_on_startup`) already replays all queued lines after a restart; keep it
+     the recovery path for code fixes.
+  5. *Ordering guarantee (already shipped, owner-confirmed as required):* per-topic FIFO —
+     within one girl's topic everything replays in arrival order and the worker self-drains
+     the queue (finish one batch → re-peek → next) with no external trigger; different
+     girls' topics recover in parallel. One replayed batch may raise SEVERAL items
+     (relays + answers + a decision proposal) — that is the normal multi-tool turn.
+  6. *The quiet-death WATCHMAN:* an alert to the developers when the observer completes
+     ZERO turns over N working hours while queues are non-empty (the silent-observer mode
+     makes a dead bot look identical to a healthy silent one from inside the group — the
+     detection duty is OURS, never the doctor's). Ties into the planned night-watchman
+     (SELFOPT) work.
+  7. *Full-bot death:* group sees silence; pressed buttons execute late after the restart
+     (Telegram redelivers stored updates, the toast may expire — accepted); systemd
+     auto-restart + item 6 are the net.
+
 ## SCOPE of next step (Design)
 Frame the f8 phase design: the §4.23-A ф8 map row (§4.17-B/C + §4.19) PLUS the rights & press
 protocol above (decision_rights rewrite, press gate + smart toasts on all three buttons,
