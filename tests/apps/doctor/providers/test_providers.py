@@ -25,6 +25,7 @@ from libs.doctor_link import CaseHistoryReader, DoctorDispatcher
 from libs.files.capture import FileCaptureService
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
+from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.repositories.protocols import ManagerAuthChecker
 from libs.storage.blob import BlobStore
 
@@ -81,6 +82,7 @@ async def test_container_resolves_doctor_dispatcher(settings: Settings) -> None:
         LabSinkProvider(),
         DoctorDispatchProvider(),  # ф4: the sink's dispatch-service dep
         *get_lab_providers(),
+        ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
         *get_doctor_providers(),
     )
     try:

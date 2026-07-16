@@ -1,0 +1,418 @@
+"""Observer proposal fate persistence + STATE lines (f7 design §4.8/§4.2).
+
+The silent observer raises ONLY business proposals; every raise persists one
+row here and every press outcome writes its fate — the analytics substrate the
+brain-improvement loop reads (scorecard/misses/latencies stay QUERIES, never
+code). Shared by `apps/doctor` and `apps/lab` from birth → `libs/` (PLACE rule
+2). The repo raises on failure (the `libs.llm.capture.repo` pattern — callers
+own the degrade policy); no `@stamina.retry` (the Pool reconnects). Imports
+libs only (the `brain_dialog` drift-locked pattern).
+"""
+
+from __future__ import annotations
+
+import subprocess
+from collections.abc import Sequence
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import TYPE_CHECKING, Any
+
+import structlog
+from aiogram.exceptions import TelegramAPIError
+
+from libs.templates.observer import ObserverTemplates
+
+if TYPE_CHECKING:
+    from datetime import datetime
+    from pathlib import Path
+
+    import asyncpg
+
+    from libs.telegram.group_sender import GroupSender
+
+logger = structlog.get_logger(__name__)
+
+# STATE line labels — brain-facing interface tokens, pinned byte-identical in
+# `tests/apps/doctor/test_brain_contract.py` (Task 13). Change = brain change.
+STATE_LABEL_PENDING = "pending proposal:"
+STATE_LABEL_OPEN_QUESTIONS = "open questions:"
+STATE_LABEL_RECENT_RELAYS = "recent relays:"
+
+
+class ObserverProposalKind(StrEnum):
+    """What the observer proposed — the fate table's analytics key."""
+
+    RELAY_OUT = "relay_out"
+    VERDICT = "verdict"
+    REPEAT_ENTRY = "repeat_entry"
+    PROGRAM_SWITCH = "program_switch"
+    CLARIFY = "clarify"
+
+
+class ProposalConfidence(StrEnum):
+    """Confident raise (3 buttons) vs unsure raise (edit+cancel only)."""
+
+    CONFIDENT = "confident"
+    UNSURE = "unsure"
+
+
+class ProposalFate(StrEnum):
+    """Terminal outcomes; NULL in the DB = still pending."""
+
+    CONFIRMED = "confirmed"
+    EDITED_CONFIRMED = "edited_confirmed"
+    CANCELLED = "cancelled"
+    SUPERSEDED = "superseded"
+    EXPIRED = "expired"
+
+
+@dataclass(frozen=True, slots=True)
+class ProposalRow:
+    """One observer_proposals row (jsonb fields already decoded by the codec)."""
+
+    id: int
+    contact_id: int | None
+    surface: str
+    chat_id: int
+    thread_id: int | None
+    kind: ObserverProposalKind
+    confidence: ProposalConfidence
+    summary: str
+    payload: dict[str, Any]
+    trigger_span: dict[str, Any]
+    brain_version: str
+    model: str
+    proposal_msg_id: int | None
+    fate: ProposalFate | None
+    fate_at: datetime | None
+    fate_actor_id: int | None
+    fate_actor_role: str | None
+    edit_diff: dict[str, Any] | None
+    superseded_by: int | None
+    wrong_role_presses: int
+    effect_event_id: int | None
+    relay: dict[str, Any] | None
+    created_at: datetime | None
+
+
+def _row_from(rec: asyncpg.Record) -> ProposalRow:
+    return ProposalRow(
+        id=rec["id"],
+        contact_id=rec["contact_id"],
+        surface=rec["surface"],
+        chat_id=rec["chat_id"],
+        thread_id=rec["thread_id"],
+        kind=ObserverProposalKind(rec["kind"]),
+        confidence=ProposalConfidence(rec["confidence"]),
+        summary=rec["summary"],
+        payload=rec["payload"],
+        trigger_span=rec["trigger_span"],
+        brain_version=rec["brain_version"],
+        model=rec["model"],
+        proposal_msg_id=rec["proposal_msg_id"],
+        fate=ProposalFate(rec["fate"]) if rec["fate"] is not None else None,
+        fate_at=rec["fate_at"],
+        fate_actor_id=rec["fate_actor_id"],
+        fate_actor_role=rec["fate_actor_role"],
+        edit_diff=rec["edit_diff"],
+        superseded_by=rec["superseded_by"],
+        wrong_role_presses=rec["wrong_role_presses"],
+        effect_event_id=rec["effect_event_id"],
+        relay=rec["relay"],
+        created_at=rec["created_at"],
+    )
+
+
+_INSERT = """
+INSERT INTO call_bot.observer_proposals
+    (contact_id, surface, chat_id, thread_id, kind, confidence, summary,
+     payload, trigger_span, brain_version, model)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+RETURNING id
+"""
+
+# `thread_id IS NOT DISTINCT FROM $2` — NULL-safe topic match (General = NULL).
+_TOPIC_WHERE = "chat_id = $1 AND thread_id IS NOT DISTINCT FROM $2"
+
+
+class ObserverProposalsRepo:
+    """asyncpg persistence for proposal fates; raises — callers own degrade."""
+
+    __slots__ = ("_brain_version", "_pool")
+
+    def __init__(self, pool: asyncpg.Pool, *, brain_version: str) -> None:
+        self._pool = pool
+        self._brain_version = brain_version
+
+    async def insert_raise(  # noqa: PLR0913 — the plan-pinned raise signature
+        self,
+        *,
+        contact_id: int | None,
+        surface: str,
+        chat_id: int,
+        thread_id: int | None,
+        kind: ObserverProposalKind,
+        confidence: ProposalConfidence,
+        summary: str,
+        payload: dict[str, Any],
+        trigger_span: dict[str, Any],
+        model: str,
+    ) -> int:
+        """Insert-before-post (G4): the row exists before the proposal message."""
+        pid = await self._pool.fetchval(
+            _INSERT,
+            contact_id,
+            surface,
+            chat_id,
+            thread_id,
+            kind.value,
+            confidence.value,
+            summary,
+            payload,
+            trigger_span,
+            self._brain_version,
+            model,
+        )
+        assert pid is not None  # INSERT..RETURNING always yields
+        return int(pid)
+
+    async def set_msg_id(self, pid: int, msg_id: int) -> None:
+        """Back-fill the posted proposal message id after the post succeeds."""
+        await self._pool.execute(
+            "UPDATE call_bot.observer_proposals SET proposal_msg_id = $2"
+            " WHERE id = $1",
+            pid,
+            msg_id,
+        )
+
+    async def set_fate(
+        self,
+        pid: int,
+        fate: ProposalFate,
+        *,
+        actor_id: int | None = None,
+        actor_role: str | None = None,
+        edit_diff: dict[str, Any] | None = None,
+        effect_event_id: int | None = None,
+    ) -> None:
+        """Idempotent: the first terminal fate wins (fate IS NULL guard)."""
+        await self._pool.execute(
+            "UPDATE call_bot.observer_proposals"
+            " SET fate = $2, fate_at = now(), fate_actor_id = $3,"
+            "     fate_actor_role = $4, edit_diff = $5, effect_event_id = $6"
+            " WHERE id = $1 AND fate IS NULL",
+            pid,
+            fate.value,
+            actor_id,
+            actor_role,
+            edit_diff,
+            effect_event_id,
+        )
+
+    async def mark_superseded(self, old_id: int, new_id: int) -> None:
+        """A newer raise of the same (topic, kind) replaces the pending one."""
+        await self._pool.execute(
+            "UPDATE call_bot.observer_proposals"
+            " SET fate = $3, fate_at = now(), superseded_by = $2"
+            " WHERE id = $1 AND fate IS NULL",
+            old_id,
+            new_id,
+            ProposalFate.SUPERSEDED.value,
+        )
+
+    async def record_relay_sent(self, pid: int, relay: dict[str, Any]) -> None:
+        """Stamp the delivered relay's send facts (msg ids, recipient, sent_at)."""
+        await self._pool.execute(
+            "UPDATE call_bot.observer_proposals SET relay = $2 WHERE id = $1",
+            pid,
+            relay,
+        )
+
+    async def record_relay_answered(self, pid: int, answer_msg_id: int) -> None:
+        """Merge the answer facts into the relay jsonb (closes the open question)."""
+        await self._pool.execute(
+            "UPDATE call_bot.observer_proposals"
+            " SET relay = relay || jsonb_build_object("
+            "     'answered_at', now()::text, 'answer_msg_id', $2::bigint)"
+            " WHERE id = $1",
+            pid,
+            answer_msg_id,
+        )
+
+    async def bump_wrong_role(self, pid: int) -> None:
+        """Count a rights-refused ✅ press on this proposal (analytics)."""
+        await self._pool.execute(
+            "UPDATE call_bot.observer_proposals"
+            " SET wrong_role_presses = wrong_role_presses + 1 WHERE id = $1",
+            pid,
+        )
+
+    async def get(self, pid: int) -> ProposalRow | None:
+        """One proposal by id, or None (the press handler's row resolve)."""
+        rec = await self._pool.fetchrow(
+            "SELECT * FROM call_bot.observer_proposals WHERE id = $1", pid
+        )
+        return None if rec is None else _row_from(rec)
+
+    async def latest_pending(
+        self, chat_id: int, thread_id: int | None
+    ) -> ProposalRow | None:
+        """The newest undecided proposal of the topic (press-handler fallback)."""
+        rec = await self._pool.fetchrow(
+            f"SELECT * FROM call_bot.observer_proposals WHERE {_TOPIC_WHERE}"
+            " AND fate IS NULL ORDER BY id DESC LIMIT 1",
+            chat_id,
+            thread_id,
+        )
+        return None if rec is None else _row_from(rec)
+
+    async def pending_of_kind(
+        self, chat_id: int, thread_id: int | None, kind: ObserverProposalKind
+    ) -> ProposalRow | None:
+        """The topic's pending proposal of one kind (the supersede subject)."""
+        rec = await self._pool.fetchrow(
+            f"SELECT * FROM call_bot.observer_proposals WHERE {_TOPIC_WHERE}"
+            " AND fate IS NULL AND kind = $3 ORDER BY id DESC LIMIT 1",
+            chat_id,
+            thread_id,
+            kind.value,
+        )
+        return None if rec is None else _row_from(rec)
+
+    async def pending_for_topic(
+        self, chat_id: int, thread_id: int | None
+    ) -> list[ProposalRow]:
+        """Every undecided proposal of the topic (the STATE `pending` line)."""
+        recs = await self._pool.fetch(
+            f"SELECT * FROM call_bot.observer_proposals WHERE {_TOPIC_WHERE}"
+            " AND fate IS NULL ORDER BY id",
+            chat_id,
+            thread_id,
+        )
+        return [_row_from(r) for r in recs]
+
+    async def open_relays(
+        self, chat_id: int, thread_id: int | None
+    ) -> list[ProposalRow]:
+        """Delivered relays still awaiting an answer (STATE `open questions`)."""
+        recs = await self._pool.fetch(
+            f"SELECT * FROM call_bot.observer_proposals WHERE {_TOPIC_WHERE}"
+            " AND relay IS NOT NULL AND relay->>'answered_at' IS NULL"
+            " ORDER BY id",
+            chat_id,
+            thread_id,
+        )
+        return [_row_from(r) for r in recs]
+
+    async def recent_confirmed_relays(
+        self, chat_id: int, thread_id: int | None, *, limit: int = 5
+    ) -> list[ProposalRow]:
+        """The last N delivered relays — the brain's dedup source (G9: STATE,
+        never the pixel)."""
+        recs = await self._pool.fetch(
+            f"SELECT * FROM call_bot.observer_proposals WHERE {_TOPIC_WHERE}"
+            " AND relay IS NOT NULL"
+            " AND fate IN ($3, $4) ORDER BY id DESC LIMIT $5",
+            chat_id,
+            thread_id,
+            ProposalFate.CONFIRMED.value,
+            ProposalFate.EDITED_CONFIRMED.value,
+            limit,
+        )
+        return [_row_from(r) for r in recs]
+
+    async def chain_first_payload(self, pid: int) -> dict[str, Any]:
+        """The FIRST proposal payload of `pid`'s supersede chain (edit_diff base,
+        Clarify 14). `superseded_by` points old → new, so walk backwards."""
+        payload = await self._pool.fetchval(
+            """
+            WITH RECURSIVE chain AS (
+                SELECT id, payload FROM call_bot.observer_proposals WHERE id = $1
+                UNION ALL
+                SELECT p.id, p.payload FROM call_bot.observer_proposals p
+                JOIN chain c ON p.superseded_by = c.id
+            )
+            SELECT payload FROM chain ORDER BY id ASC LIMIT 1
+            """,
+            pid,
+        )
+        assert payload is not None  # the row itself is always in the chain
+        return dict(payload)
+
+    async def expire_pending_for_topic(
+        self, chat_id: int, thread_id: int | None
+    ) -> int:
+        """Mark the swept topic's pending rows expired; returns the count."""
+        tag = await self._pool.execute(
+            f"UPDATE call_bot.observer_proposals SET fate = $3, fate_at = now()"
+            f" WHERE {_TOPIC_WHERE} AND fate IS NULL",
+            chat_id,
+            thread_id,
+            ProposalFate.EXPIRED.value,
+        )
+        return int(tag.rsplit(" ", 1)[-1])
+
+
+def build_observer_state_lines(
+    *,
+    pending: Sequence[ProposalRow],
+    open_relays: Sequence[ProposalRow],
+    recent: Sequence[ProposalRow],
+    incoming_open: Sequence[str] = (),
+) -> list[str]:
+    """Up to three English-labelled STATE lines (design §4.2). `incoming_open`
+    entries arrive pre-tokenized (`[m<event_id>] …` — the manager-question side,
+    Task 9); empty inputs emit no line."""
+    lines: list[str] = []
+    if pending:
+        body = " | ".join(f"[p{r.id}] {r.kind.value}: {r.summary}" for r in pending)
+        lines.append(f"{STATE_LABEL_PENDING} {body}")
+    open_entries = [f"[p{r.id}] {r.summary}" for r in open_relays]
+    open_entries.extend(incoming_open)
+    if open_entries:
+        lines.append(f"{STATE_LABEL_OPEN_QUESTIONS} " + " | ".join(open_entries))
+    if recent:
+        body = " | ".join(f"[p{r.id}] {r.summary}" for r in recent)
+        lines.append(f"{STATE_LABEL_RECENT_RELAYS} {body}")
+    return lines
+
+
+async def append_sent_stamp(
+    sender: GroupSender,
+    *,
+    chat_id: int,
+    message_id: int,
+    body: str,
+    recipient_name: str,
+) -> None:
+    """Append the sent-stamp line at the BOTTOM of the proposal message and strip
+    its keyboard (owner Q4). Edit failures are tolerated at WARNING (G9): the
+    fate row is the truth, the brain's dedup reads STATE — never the pixel."""
+    text = f"{body}\n\n{ObserverTemplates.proposal_sent_stamp(recipient_name)}"
+    try:
+        await sender.edit_message_text(chat_id, message_id, text, reply_markup=None)
+    except TelegramAPIError as exc:
+        logger.warning(
+            "observer_sent_stamp_edit_failed",
+            chat_id=chat_id,
+            message_id=message_id,
+            error=str(exc),
+        )
+
+
+def brain_version_at_boot(repo_root: Path) -> str:
+    """The git sha of the brain rules (`ai/`) at boot — stamped on every raise
+    for the per-version scorecard. Any failure (no git in the prod container,
+    not a repo) → the literal "unknown" (design §4.8). Sync ON PURPOSE: runs
+    once at APP-provider boot, never per request."""
+    try:
+        proc = subprocess.run(  # fixed argv, no user input
+            ["git", "-C", str(repo_root), "log", "-1", "--format=%h", "--", "ai/"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return "unknown"
+    return proc.stdout.strip() or "unknown"

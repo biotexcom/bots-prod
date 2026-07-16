@@ -223,6 +223,7 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 entries,
                 first_turn=is_first,
                 rebuild=info.rebuild_streak > 0,
+                thread_id=key.thread_id,
             )
             # ф6 T14: compose ОЖИДАЕТСЯ once (first turn), then ride the FSM copy
             # so every captured turn of the dialog carries the same line.

@@ -14,6 +14,7 @@ from apps.doctor.config import DoctorRegistry
 from apps.doctor.providers.operator import DoctorOperatorProcessManager
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.services.board_service import DoctorBoardService
+from libs.flows.observer_proposals import ObserverProposalsRepo
 from libs.topics.topic_service import OverdueTopic, TopicService
 from scheduled_jobs import _run_doctor_topic_sweep_once
 
@@ -45,12 +46,11 @@ class _FakeContainer:
         return False
 
 
-async def test_doctor_sweep_clears_session_memory_for_the_swept_case() -> None:
+def _sweep_fixtures() -> tuple[dict[type, Any], AsyncMock]:
+    """The fake request-scope mapping one swept topic (case 11, thread 7) runs
+    against; returns (mapping, proposals stub)."""
     manager = AsyncMock(spec=DoctorOperatorProcessManager)
     manager.stop_background = MagicMock()  # stop_background is sync
-    board = AsyncMock(spec=DoctorBoardService)
-    case_repo = AsyncMock(spec=DoctorCaseRepository)
-    registry = MagicMock(spec=DoctorRegistry)
     topics = AsyncMock(spec=TopicService)
 
     async def fake_sweep(_source: Any, *, now: Any, on_deleted: Any) -> int:
@@ -62,18 +62,27 @@ async def test_doctor_sweep_clears_session_memory_for_the_swept_case() -> None:
         return 1
 
     topics.sweep.side_effect = fake_sweep
-
-    container = _FakeContainer(
+    proposals = AsyncMock(spec=ObserverProposalsRepo)
+    proposals.expire_pending_for_topic.return_value = 0
+    return (
         {
             TopicService: topics,
-            DoctorBoardService: board,
-            DoctorCaseRepository: case_repo,
-            DoctorRegistry: registry,
+            DoctorBoardService: AsyncMock(spec=DoctorBoardService),
+            DoctorCaseRepository: AsyncMock(spec=DoctorCaseRepository),
+            DoctorRegistry: MagicMock(spec=DoctorRegistry),
             DoctorOperatorProcessManager: manager,
-        }
+            ObserverProposalsRepo: proposals,
+        },
+        proposals,
     )
+
+
+async def test_doctor_sweep_clears_session_memory_for_the_swept_case() -> None:
+    mapping, _ = _sweep_fixtures()
+    manager = mapping[DoctorOperatorProcessManager]
+    case_repo = mapping[DoctorCaseRepository]
     app = MagicMock()
-    app.state.dishka_container = container
+    app.state.dishka_container = _FakeContainer(mapping)
 
     with structlog.testing.capture_logs() as logs:
         await _run_doctor_topic_sweep_once(app)
@@ -82,3 +91,18 @@ async def test_doctor_sweep_clears_session_memory_for_the_swept_case() -> None:
     manager.clear_memory.assert_awaited_once_with(11)
     case_repo.mark_topic_swept.assert_awaited_once_with(11)
     assert any(r["event"] == "doctor_topic_swept_memory_cleared" for r in logs)
+
+
+async def test_doctor_sweep_expires_pending_observer_proposals() -> None:
+    """f7: a swept topic's undecided proposals are marked expired (design §4.8)."""
+    mapping, proposals = _sweep_fixtures()
+    proposals.expire_pending_for_topic.return_value = 2
+    app = MagicMock()
+    app.state.dishka_container = _FakeContainer(mapping)
+
+    with structlog.testing.capture_logs() as logs:
+        await _run_doctor_topic_sweep_once(app)
+
+    proposals.expire_pending_for_topic.assert_awaited_once_with(-100500, 7)
+    expired = [r for r in logs if r["event"] == "observer_proposal_expired"]
+    assert len(expired) == 1 and expired[0]["count"] == 2

@@ -137,6 +137,7 @@ MISSING_CARD_ALLOWLIST: frozenset[str] = frozenset(
         "libs.templates.flows",
         "libs.templates.main_keyboard",
         "libs.templates.manager_access",
+        "libs.templates.observer",
         "libs.templates.phone_block",
         "libs.templates.report",
         "libs.templates.report_picker",

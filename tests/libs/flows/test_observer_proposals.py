@@ -1,0 +1,251 @@
+"""ObserverProposalsRepo against a real worker DB (migration conduit/007) plus
+the module's pure helpers (STATE lines, boot brain version, sent stamp).
+
+observer_proposals is NOT in the cleanup TRUNCATE list (the brain_dialogs
+precedent — analytics rows are append-forever), so every test uses its own
+unique chat_id from the module counter and never collides."""
+
+from __future__ import annotations
+
+import itertools
+from pathlib import Path
+from typing import Any
+from unittest.mock import AsyncMock
+
+import asyncpg
+import pytest
+import structlog.testing
+from aiogram.exceptions import TelegramBadRequest
+
+from libs.flows.observer_proposals import (
+    ObserverProposalKind,
+    ObserverProposalsRepo,
+    ProposalConfidence,
+    ProposalFate,
+    ProposalRow,
+    append_sent_stamp,
+    brain_version_at_boot,
+    build_observer_state_lines,
+)
+from libs.templates.observer import ObserverTemplates
+
+# The DB tests share the session-scoped test_pool → session loop scope; the
+# pure-helper tests below stay sync (no module-wide asyncio mark on purpose).
+_db_test = pytest.mark.asyncio(loop_scope="session")
+
+# Unique per test — rows persist across tests in the worker's session DB.
+_chat_ids = itertools.count(-1_007_000_001, -1)
+
+
+def _repo(pool: asyncpg.Pool) -> ObserverProposalsRepo:
+    return ObserverProposalsRepo(pool, brain_version="abc1234")
+
+
+async def _raise(
+    repo: ObserverProposalsRepo,
+    chat_id: int,
+    *,
+    thread_id: int | None = 7,
+    kind: ObserverProposalKind = ObserverProposalKind.RELAY_OUT,
+    summary: str = "relay to manager",
+    payload: dict[str, Any] | None = None,
+) -> int:
+    return await repo.insert_raise(
+        contact_id=None,
+        surface="doctor_1st",
+        chat_id=chat_id,
+        thread_id=thread_id,
+        kind=kind,
+        confidence=ProposalConfidence.CONFIDENT,
+        summary=summary,
+        payload=payload if payload is not None else {"text": "hi"},
+        trigger_span={"from": 1, "to": 3},
+        model="sonnet-5",
+    )
+
+
+@_db_test
+async def test_insert_raise_then_set_fate_roundtrip(test_pool: asyncpg.Pool) -> None:
+    repo = _repo(test_pool)
+    chat = next(_chat_ids)
+    pid = await _raise(repo, chat)
+    await repo.set_msg_id(pid, 555)
+    row = await repo.get(pid)
+    assert row is not None and row.fate is None and row.proposal_msg_id == 555
+    assert row.kind is ObserverProposalKind.RELAY_OUT
+    assert row.payload == {"text": "hi"}
+    await repo.set_fate(pid, ProposalFate.CONFIRMED, actor_id=9, actor_role="doctor")
+    await repo.set_fate(pid, ProposalFate.CANCELLED)  # second write must NO-OP
+    row2 = await repo.get(pid)
+    assert row2 is not None
+    assert row2.fate is ProposalFate.CONFIRMED  # first terminal fate wins
+    assert row2.fate_actor_id == 9 and row2.fate_actor_role == "doctor"
+    assert row2.fate_at is not None
+
+
+@_db_test
+async def test_mark_superseded_sets_fate_and_pointer(test_pool: asyncpg.Pool) -> None:
+    repo = _repo(test_pool)
+    chat = next(_chat_ids)
+    old = await _raise(repo, chat)
+    new = await _raise(repo, chat)
+    await repo.mark_superseded(old, new)
+    row = await repo.get(old)
+    assert row is not None
+    assert row.fate is ProposalFate.SUPERSEDED
+    assert row.superseded_by == new
+
+
+@_db_test
+async def test_pending_of_kind_ignores_fated_rows(test_pool: asyncpg.Pool) -> None:
+    repo = _repo(test_pool)
+    chat = next(_chat_ids)
+    fated = await _raise(repo, chat, kind=ObserverProposalKind.VERDICT)
+    await repo.set_fate(fated, ProposalFate.CANCELLED)
+    live = await _raise(repo, chat, kind=ObserverProposalKind.VERDICT)
+    other_kind = await _raise(repo, chat, kind=ObserverProposalKind.CLARIFY)
+    found = await repo.pending_of_kind(chat, 7, ObserverProposalKind.VERDICT)
+    assert found is not None and found.id == live
+    latest = await repo.latest_pending(chat, 7)
+    assert latest is not None and latest.id == other_kind  # newest pending wins
+    all_pending = await repo.pending_for_topic(chat, 7)
+    assert [r.id for r in all_pending] == [live, other_kind]
+
+
+@_db_test
+async def test_open_relays_requires_null_answered_at(test_pool: asyncpg.Pool) -> None:
+    repo = _repo(test_pool)
+    chat = next(_chat_ids)
+    pid = await _raise(repo, chat)
+    await repo.set_fate(pid, ProposalFate.CONFIRMED, actor_id=9, actor_role="doctor")
+    await repo.record_relay_sent(pid, {"recipient": "manager", "sent_msg_ids": [1]})
+    assert [r.id for r in await repo.open_relays(chat, 7)] == [pid]
+    assert [r.id for r in await repo.recent_confirmed_relays(chat, 7)] == [pid]
+    await repo.record_relay_answered(pid, 777)
+    assert await repo.open_relays(chat, 7) == []
+    row = await repo.get(pid)
+    assert row is not None and row.relay is not None
+    assert row.relay["answer_msg_id"] == 777 and row.relay["answered_at"]
+    # answered relays stay in the recent list (the dedup source)
+    assert [r.id for r in await repo.recent_confirmed_relays(chat, 7)] == [pid]
+
+
+@_db_test
+async def test_expire_pending_marks_only_this_topic(test_pool: asyncpg.Pool) -> None:
+    repo = _repo(test_pool)
+    chat = next(_chat_ids)
+    here = await _raise(repo, chat, thread_id=7)
+    other_thread = await _raise(repo, chat, thread_id=8)
+    count = await repo.expire_pending_for_topic(chat, 7)
+    assert count == 1
+    swept = await repo.get(here)
+    survivor = await repo.get(other_thread)
+    assert swept is not None and swept.fate is ProposalFate.EXPIRED
+    assert survivor is not None and survivor.fate is None
+
+
+@_db_test
+async def test_bump_wrong_role_increments(test_pool: asyncpg.Pool) -> None:
+    repo = _repo(test_pool)
+    pid = await _raise(repo, next(_chat_ids))
+    await repo.bump_wrong_role(pid)
+    await repo.bump_wrong_role(pid)
+    row = await repo.get(pid)
+    assert row is not None and row.wrong_role_presses == 2
+
+
+@_db_test
+async def test_chain_first_payload_walks_to_head(test_pool: asyncpg.Pool) -> None:
+    repo = _repo(test_pool)
+    chat = next(_chat_ids)
+    first = await _raise(repo, chat, payload={"text": "v1"})
+    second = await _raise(repo, chat, payload={"text": "v2"})
+    third = await _raise(repo, chat, payload={"text": "v3"})
+    await repo.mark_superseded(first, second)
+    await repo.mark_superseded(second, third)
+    assert await repo.chain_first_payload(third) == {"text": "v1"}
+    assert await repo.chain_first_payload(first) == {"text": "v1"}
+
+
+# -- pure helpers -----------------------------------------------------------
+
+
+def _row(pid: int, **over: Any) -> ProposalRow:
+    base: dict[str, Any] = {
+        "id": pid,
+        "contact_id": None,
+        "surface": "doctor_1st",
+        "chat_id": -100,
+        "thread_id": 7,
+        "kind": ObserverProposalKind.RELAY_OUT,
+        "confidence": ProposalConfidence.CONFIDENT,
+        "summary": f"summary {pid}",
+        "payload": {},
+        "trigger_span": {},
+        "brain_version": "abc1234",
+        "model": "sonnet-5",
+        "proposal_msg_id": None,
+        "fate": None,
+        "fate_at": None,
+        "fate_actor_id": None,
+        "fate_actor_role": None,
+        "edit_diff": None,
+        "superseded_by": None,
+        "wrong_role_presses": 0,
+        "effect_event_id": None,
+        "relay": None,
+        "created_at": None,
+    }
+    base.update(over)
+    return ProposalRow(**base)
+
+
+def test_build_observer_state_lines_shapes() -> None:
+    lines = build_observer_state_lines(
+        pending=[_row(1, kind=ObserverProposalKind.VERDICT)],
+        open_relays=[_row(2)],
+        recent=[_row(3)],
+        incoming_open=("[m44] question from the manager",),
+    )
+    assert len(lines) == 3
+    assert lines[0].startswith("pending proposal: ") and "[p1]" in lines[0]
+    assert "verdict" in lines[0]
+    assert lines[1].startswith("open questions: ")
+    assert "[p2]" in lines[1] and "[m44]" in lines[1]
+    assert lines[2].startswith("recent relays: ") and "[p3]" in lines[2]
+
+
+def test_build_observer_state_lines_empty_inputs_emit_no_line() -> None:
+    assert build_observer_state_lines(pending=[], open_relays=[], recent=[]) == []
+    only_incoming = build_observer_state_lines(
+        pending=[], open_relays=[], recent=[], incoming_open=("[m1] q",)
+    )
+    assert len(only_incoming) == 1 and only_incoming[0].startswith("open questions: ")
+
+
+def test_brain_version_at_boot_falls_back_to_unknown(tmp_path: Path) -> None:
+    assert brain_version_at_boot(tmp_path) == "unknown"
+
+
+async def test_append_sent_stamp_appends_line_and_strips_keyboard() -> None:
+    sender = AsyncMock()
+    await append_sent_stamp(
+        sender, chat_id=-100, message_id=5, body="proposal body", recipient_name="Alla"
+    )
+    stamp = ObserverTemplates.proposal_sent_stamp("Alla")
+    sender.edit_message_text.assert_awaited_once_with(
+        -100, 5, f"proposal body\n\n{stamp}", reply_markup=None
+    )
+
+
+async def test_append_sent_stamp_tolerates_edit_failure() -> None:
+    sender = AsyncMock()
+    sender.edit_message_text.side_effect = TelegramBadRequest(
+        method=None,  # type: ignore[arg-type]
+        message="Bad Request: message to edit not found",
+    )
+    with structlog.testing.capture_logs() as logs:
+        await append_sent_stamp(
+            sender, chat_id=-100, message_id=5, body="b", recipient_name="Alla"
+        )  # must not raise — G9: the DB row is the truth
+    assert any(r["event"] == "observer_sent_stamp_edit_failed" for r in logs)

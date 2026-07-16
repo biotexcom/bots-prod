@@ -18,12 +18,12 @@
 | `libs.api.routes.health` | `libs/api/routes/health.py` | Health check endpoint. | 0 | — | libs |
 | `libs.api.routes.telegram` | `libs/api/routes/telegram.py` | Telegram webhook endpoint. | 0 | — | libs |
 | `libs.core.ad_sources` | `libs/core/ad_sources.py` | Single extensible registry of contact origins that count as an "ad lead". | 4 | apps.ad_telegram, apps.call_bot, libs | libs |
-| `libs.core.config` | `libs/core/config.py` | Application settings — shared + per-domain nested config. | 67 | apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.core.config` | `libs/core/config.py` | Application settings — shared + per-domain nested config. | 68 | apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.core.constants` | `libs/core/constants.py` | (no docstring) | 2 | apps.call_bot, libs | libs |
 | `libs.core.date_format` | `libs/core/date_format.py` | Bilingual day-month date formatting (RU / UZ), shared across projects. | 4 | apps.doctor, apps.lab, apps.potential | libs |
 | `libs.core.discovery` | `libs/core/discovery.py` | Auto-discovery utilities for routers and Dishka providers. | 12 | apps.ad_telegram, apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa | libs |
 | `libs.core.errors` | `libs/core/errors.py` | Base error hierarchy for all bots in the monorepo. | 9 | apps.call_bot, apps.potential, apps.qa | libs |
-| `libs.core.i18n` | `libs/core/i18n.py` | Bilingual i18n helpers with per-request language via ContextVar. | 98 | apps.ad_telegram, apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.core.i18n` | `libs/core/i18n.py` | Bilingual i18n helpers with per-request language via ContextVar. | 99 | apps.ad_telegram, apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.core.logging_config` | `libs/core/logging_config.py` | structlog configuration — shared across all bots. | 0 | — | libs |
 | `libs.core.mrz` | `libs/core/mrz.py` | ICAO 9303 MRZ check digits — TD3 (passport booklet) + TD1 (ID card). | 1 | apps.potential | libs |
 | `libs.core.passport_dates` | `libs/core/passport_dates.py` | Passport date facts computed by CODE (fix-1 #2, dev-ai-brain Hard rule 4: | 1 | libs | libs |
@@ -38,6 +38,7 @@
 | `libs.flows.brain_dialog` | `libs/flows/brain_dialog.py` | brain_dialog — the buttonless conductor engine (1c §4.1, foundation §3). | 8 | apps.doctor, apps.lab, apps.potential | libs |
 | `libs.flows.date_picker` | `libs/flows/date_picker.py` | DatePickerFlow -- calendar entry via StyledCalendar. | 32 | apps.potential, libs | libs |
 | `libs.flows.dialog_collapse` | `libs/flows/dialog_collapse.py` | Dialog-collapse — the standing shared ending of EVERY brain dialog | 1 | apps.potential | libs |
+| `libs.flows.observer_proposals` | `libs/flows/observer_proposals.py` | Observer proposal fate persistence + STATE lines (f7 design §4.8/§4.2). | 3 | apps.doctor, libs | libs |
 | `libs.flows.preconfirm` | `libs/flows/preconfirm.py` | PreconfirmTextInputFlow -- step-0 suggestion chooser + nested TextInputWithLLMFlow. | 2 | apps.potential, libs | libs |
 | `libs.flows.text_input_llm` | `libs/flows/text_input_llm.py` | TextInputWithLLMFlow — entry transition + FSM setup (Phase S12/S50). | 45 | apps.doctor, apps.lab, apps.potential, libs | libs |
 | `libs.flows.text_step` | `libs/flows/text_step.py` | Generic single-step validated text-input engine (AD1 §3). | 2 | apps.ad_telegram, libs | libs |
@@ -80,6 +81,7 @@
 | `libs.providers.files` | `libs/providers/files.py` | DI for the conduit total-capture layer (1a design §2.4/§2.6). | 1 | libs | libs |
 | `libs.providers.infra` | `libs/providers/infra.py` | Infrastructure DI provider — APP scope shared resources. | 1 | libs | libs |
 | `libs.providers.llm_usage` | `libs/providers/llm_usage.py` | DI for the 100 %-coverage LLM accounting recorder (1a design §2.5/§2.6). | 1 | libs | libs |
+| `libs.providers.observer_proposals` | `libs/providers/observer_proposals.py` | DI for the observer-proposals fate repo (f7 §4.8). APP scope: one repo over | 1 | libs | libs |
 | `libs.providers.storage` | `libs/providers/storage.py` | DI for the conduit blob storage (1a design §2.3/§2.6). | 1 | libs | libs |
 | `libs.providers.topic_turns` | `libs/providers/topic_turns.py` | TopicTurnsProvider — APP-scope conductor + queue (ф5а §4.2). | 1 | libs | libs |
 | `libs.providers.unseen` | `libs/providers/unseen.py` | DI for the 💎 tab badge reader (1d Task 22 / C7). Manual-list provider | 1 | libs | libs |
@@ -100,7 +102,7 @@
 | `libs.telegram.direct_address` | `libs/telegram/direct_address.py` | Direct-address detection for group topic dialogs (ф5а §4.18-A2). | 2 | apps.doctor, apps.lab | libs |
 | `libs.telegram.edit_message` | `libs/telegram/edit_message.py` | Edit-only message update with safe error swallowing. | 47 | apps.ad_telegram, apps.call_bot, apps.potential, apps.qa, libs | libs |
 | `libs.telegram.filters` | `libs/telegram/filters.py` | Generic aiogram filters shared across features. | 4 | apps.ad_telegram, apps.call_bot, apps.potential, apps.qa | libs |
-| `libs.telegram.group_sender` | `libs/telegram/group_sender.py` | GroupSender — the ONE flood-aware gateway for forum-group sends/edits | 16 | apps.doctor, apps.lab | libs |
+| `libs.telegram.group_sender` | `libs/telegram/group_sender.py` | GroupSender — the ONE flood-aware gateway for forum-group sends/edits | 17 | apps.doctor, apps.lab, libs | libs |
 | `libs.telegram.llm_message` | `libs/telegram/llm_message.py` | Send free-form LLM/assistant text under the global HTML parse_mode. | 4 | apps.potential, apps.qa, libs | libs |
 | `libs.telegram.manager_lookup` | `libs/telegram/manager_lookup.py` | Cached membership lookup shared by the access middleware and NotManager filter. | 2 | libs | libs |
 | `libs.telegram.markdown_html` | `libs/telegram/markdown_html.py` | Convert a locked Markdown subset to Telegram HTML, safely. | 5 | apps.lab, apps.potential, libs | libs |
@@ -116,6 +118,7 @@
 | `libs.templates.flows` | `libs/templates/flows.py` | Universal prompts for `libs/flows/` consumers. | 38 | apps.doctor, apps.potential, libs | libs |
 | `libs.templates.main_keyboard` | `libs/templates/main_keyboard.py` | Inline-tab anchor keyboard for the single-chat tab UX (Phase S5c). | 5 | apps.call_bot | libs |
 | `libs.templates.manager_access` | `libs/templates/manager_access.py` | Manager access middleware templates (shared across features). | 3 | apps.call_bot, apps.potential, apps.qa | libs |
+| `libs.templates.observer` | `libs/templates/observer.py` | Bilingual texts for the f7 observer proposal surfaces — the sent-stamp line | 1 | libs | libs |
 | `libs.templates.phone_block` | `libs/templates/phone_block.py` | Shared phone-block formatter for contact cards (Обзвон + Потенциальные). | 2 | apps.potential, libs | libs |
 | `libs.templates.report` | `libs/templates/report.py` | Shared report-surface strings. Lives in libs/ because both the qa button | 2 | apps.potential, apps.qa | libs |
 | `libs.templates.report_picker` | `libs/templates/report_picker.py` | Shared period-picker for report tools (Потенциальные now, Обзвон in MCP2). | 1 | apps.qa | libs |
@@ -253,6 +256,7 @@
 - `libs.templates.flows`
 - `libs.templates.main_keyboard`
 - `libs.templates.manager_access`
+- `libs.templates.observer`
 - `libs.templates.phone_block`
 - `libs.templates.report`
 - `libs.templates.report_picker`

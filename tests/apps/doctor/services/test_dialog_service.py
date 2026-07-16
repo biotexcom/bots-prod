@@ -1,0 +1,153 @@
+"""DoctorDialogService first-turn prompt — the f7 observer STATE lines ride the
+STATE block when proposal rows exist and vanish when none do (design §4.2)."""
+
+from __future__ import annotations
+
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from apps.doctor.models.enums import SpeakerRole
+from apps.doctor.services.dialog_service import DoctorDialogService, TopicCase
+from apps.doctor.services.speakers import Speaker
+from libs.flows.observer_proposals import (
+    ObserverProposalKind,
+    ProposalConfidence,
+    ProposalRow,
+)
+from libs.flows.topic_turns import TopicLine
+
+
+def _proposal_row(pid: int, **over: Any) -> ProposalRow:
+    base: dict[str, Any] = {
+        "id": pid,
+        "contact_id": None,
+        "surface": "doctor_1st",
+        "chat_id": -100,
+        "thread_id": 7,
+        "kind": ObserverProposalKind.RELAY_OUT,
+        "confidence": ProposalConfidence.CONFIDENT,
+        "summary": f"summary {pid}",
+        "payload": {},
+        "trigger_span": {},
+        "brain_version": "abc1234",
+        "model": "sonnet-5",
+        "proposal_msg_id": None,
+        "fate": None,
+        "fate_at": None,
+        "fate_actor_id": None,
+        "fate_actor_role": None,
+        "edit_diff": None,
+        "superseded_by": None,
+        "wrong_role_presses": 0,
+        "effect_event_id": None,
+        "relay": None,
+        "created_at": None,
+    }
+    base.update(over)
+    return ProposalRow(**base)
+
+
+def _service(proposals: AsyncMock) -> tuple[DoctorDialogService, TopicCase]:
+    registry = MagicMock()
+    registry.routing_duty_for_doctor.return_value = None
+    case_repo = AsyncMock()
+    snapshot = MagicMock()
+    snapshot.header.passport_name = "Girl"
+    snapshot.header.girl_name = "Girl"
+    snapshot.header.program = "donor"
+    case_repo.read_snapshot.return_value = snapshot
+    history = AsyncMock()
+    history.case_brain_facts.return_value = MagicMock(history="HISTORY:\nh")
+    svc = DoctorDialogService(
+        registry=registry,
+        case_repo=case_repo,
+        registry_repo=AsyncMock(),
+        checker=AsyncMock(),
+        history=history,
+        collected=AsyncMock(),
+        proposals=proposals,
+    )
+    case = MagicMock()
+    case.id = 11
+    case.contact_id = 22
+    case.group_db_id = None
+    case.doctor_id = 5
+    cfg = MagicMock()
+    cfg.tg_group_id = -100500
+    return svc, TopicCase(case=case, cfg=cfg)
+
+
+def _entries() -> list[tuple[Speaker, TopicLine]]:
+    line = TopicLine(
+        message_id=10,
+        from_id=5,
+        text="hello",
+        surface="doctor_1st",
+        ts="2026-07-16T10:00:00+05:00",
+    )
+    return [(Speaker(name="Doc", role=SpeakerRole.DOCTOR), line)]
+
+
+@pytest.fixture(autouse=True)
+def _patch_state_builders(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "apps.doctor.services.dialog_service.build_verdict_state",
+        lambda **_kw: "state-line-1",
+    )
+    monkeypatch.setattr(
+        "apps.doctor.services.dialog_service.latest_round", lambda _s: None
+    )
+
+
+async def test_first_turn_prompt_carries_observer_state_lines() -> None:
+    proposals = AsyncMock()
+    proposals.pending_for_topic.return_value = [
+        _proposal_row(1, kind=ObserverProposalKind.VERDICT)
+    ]
+    proposals.open_relays.return_value = [_proposal_row(2)]
+    proposals.recent_confirmed_relays.return_value = [_proposal_row(3)]
+    svc, topic = _service(proposals)
+
+    prompt = await svc.compose_batch(
+        topic, _entries(), first_turn=True, rebuild=False, thread_id=7
+    )
+
+    assert "pending proposal: [p1]" in prompt
+    assert "open questions: [p2]" in prompt
+    assert "recent relays: [p3]" in prompt
+    # the lines live INSIDE the STATE block (before INPUT)
+    assert prompt.index("pending proposal:") < prompt.index("INPUT:")
+    proposals.pending_for_topic.assert_awaited_once_with(-100500, 7)
+    proposals.open_relays.assert_awaited_once_with(-100500, 7)
+    proposals.recent_confirmed_relays.assert_awaited_once_with(-100500, 7)
+
+
+async def test_first_turn_prompt_without_rows_adds_no_observer_lines() -> None:
+    proposals = AsyncMock()
+    proposals.pending_for_topic.return_value = []
+    proposals.open_relays.return_value = []
+    proposals.recent_confirmed_relays.return_value = []
+    svc, topic = _service(proposals)
+
+    prompt = await svc.compose_batch(
+        topic, _entries(), first_turn=True, rebuild=False, thread_id=7
+    )
+
+    assert "pending proposal:" not in prompt
+    assert "open questions:" not in prompt
+    assert "recent relays:" not in prompt
+    assert "STATE:\nstate-line-1" in prompt
+
+
+async def test_later_turns_never_query_proposals() -> None:
+    proposals = AsyncMock()
+    svc, topic = _service(proposals)
+
+    prompt = await svc.compose_batch(
+        topic, _entries(), first_turn=False, rebuild=False, thread_id=7
+    )
+
+    assert prompt.startswith("INPUT:")
+    proposals.pending_for_topic.assert_not_awaited()

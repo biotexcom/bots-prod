@@ -10,6 +10,7 @@ from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.files import FilesProvider
 from libs.providers.infra import InfraProvider
 from libs.providers.llm_usage import LlmUsageProvider
+from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.providers.storage import BlobStorageProvider
 from libs.providers.topic_turns import TopicTurnsProvider
 from libs.providers.unseen import UnseenProvider
@@ -20,7 +21,7 @@ class TestGetLibsProviders:
     def test_returns_list(self) -> None:
         providers = get_libs_providers()
         assert isinstance(providers, list)
-        assert len(providers) == 11  # +TopicTurns (ф5а)
+        assert len(providers) == 12  # +TopicTurns (ф5а) +ObserverProposals (f7)
 
     def test_all_are_provider_instances(self) -> None:
         providers = get_libs_providers()
@@ -42,6 +43,7 @@ class TestGetLibsProviders:
             VisionProvider,
             UnseenProvider,  # 1d Task 22 — the 💎 tab badge reader
             TopicTurnsProvider,  # ф5а — per-topic queue + conductor
+            ObserverProposalsProvider,  # f7 — proposal fate repo (manual, DI §6)
         ]
 
     def test_returns_fresh_instances(self) -> None:

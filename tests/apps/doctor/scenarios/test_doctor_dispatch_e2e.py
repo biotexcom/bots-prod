@@ -35,6 +35,7 @@ from libs.doctor_link import CaseHistoryReader
 from libs.files.capture import FileCaptureService
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
+from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.repositories.protocols import ManagerAuthChecker
 from libs.storage.blob import BlobStore
 
@@ -110,6 +111,7 @@ def _container(pool: asyncpg.Pool, settings: Settings) -> AsyncContainer:
         LabSinkProvider(),
         DoctorDispatchProvider(),
         *get_lab_providers(),
+        ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
         *get_doctor_providers(),
     )
 

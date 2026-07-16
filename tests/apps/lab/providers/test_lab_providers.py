@@ -24,6 +24,7 @@ from libs.llm.engine.claude_process_manager import DENY_ALL_FS
 from libs.models.enums import Surface
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
+from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.repositories.protocols import ManagerAuthChecker
 from libs.storage.blob import BlobStore
 
@@ -85,6 +86,7 @@ async def test_group_sender_resolves_at_app_scope(settings: Settings) -> None:
         LabSinkProvider(),
         *get_all_providers(),
         DoctorDispatchProvider(),
+        ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
         *get_doctor_providers(),
     )
     try:
@@ -102,6 +104,7 @@ async def test_container_resolves_lab_services(settings: Settings) -> None:
         LabSinkProvider(),  # C-Exec-4
         *get_all_providers(),
         DoctorDispatchProvider(),
+        ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
         *get_doctor_providers(),
     )
     try:
@@ -149,6 +152,7 @@ async def test_lab_intake_service_wires_operator_brain(settings: Settings) -> No
         LabSinkProvider(),  # C-Exec-4
         *get_all_providers(),
         DoctorDispatchProvider(),
+        ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
         *get_doctor_providers(),
     )
     try:
@@ -192,6 +196,7 @@ async def test_lab_dialog_manager_distinct_key_lab_namespace(
         LabSinkProvider(),  # C-Exec-4
         *get_all_providers(),
         DoctorDispatchProvider(),
+        ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
         *get_doctor_providers(),
     )
     try:

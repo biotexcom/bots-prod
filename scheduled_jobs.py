@@ -104,6 +104,7 @@ async def _run_lab_topic_sweep_once(app: FastAPI) -> None:
         LabOverdueTopicSource,
         send_id_from_key,
     )
+    from libs.flows.observer_proposals import ObserverProposalsRepo
     from libs.topics.topic_service import OverdueTopic, TopicService
 
     logger.info("lab_topic_sweep_started")
@@ -114,8 +115,22 @@ async def _run_lab_topic_sweep_once(app: FastAPI) -> None:
         repo = await request.get(LabRepository)
         board = await request.get(BoardService)
         source = await request.get(LabOverdueTopicSource)
+        proposals = await request.get(ObserverProposalsRepo)
 
         async def on_deleted(item: OverdueTopic) -> None:
+            # f7: a dead topic's undecided proposals expire with it (design
+            # §4.8) — first, so a repaint failure never leaves them pending
+            # forever (the retrying sweep re-runs this idempotently, count 0).
+            expired = await proposals.expire_pending_for_topic(
+                item.group_id, item.thread_id
+            )
+            if expired:
+                logger.info(
+                    "observer_proposal_expired",
+                    count=expired,
+                    group_id=item.group_id,
+                    thread_id=item.thread_id,
+                )
             # Repaint the board card 🟢 → 🔵 BEFORE NULLing the thread (F4): if the
             # repaint fails, mark_topic_swept never runs, the topic stays re-findable,
             # and the next sweep retries (delete_topic is idempotent-True on an
@@ -140,6 +155,7 @@ async def _run_doctor_topic_sweep_once(app: FastAPI) -> None:
         DoctorOverdueTopicSource,
         case_id_from_key,
     )
+    from libs.flows.observer_proposals import ObserverProposalsRepo
     from libs.topics.topic_service import OverdueTopic, TopicService
 
     logger.info("doctor_topic_sweep_started")
@@ -151,9 +167,21 @@ async def _run_doctor_topic_sweep_once(app: FastAPI) -> None:
         case_repo = await request.get(DoctorCaseRepository)
         registry = await request.get(DoctorRegistry)
         manager = await request.get(DoctorOperatorProcessManager)
+        proposals = await request.get(ObserverProposalsRepo)
         source = DoctorOverdueTopicSource(case_repo, registry)
 
         async def on_deleted(item: OverdueTopic) -> None:
+            # f7: a dead topic's undecided proposals expire with it (§4.8).
+            expired = await proposals.expire_pending_for_topic(
+                item.group_id, item.thread_id
+            )
+            if expired:
+                logger.info(
+                    "observer_proposal_expired",
+                    count=expired,
+                    group_id=item.group_id,
+                    thread_id=item.thread_id,
+                )
             case_id = case_id_from_key(item.key)
             await board.refresh_board_keyboard(case_id, force_no_topic=True)
             await case_repo.mark_topic_swept(case_id)

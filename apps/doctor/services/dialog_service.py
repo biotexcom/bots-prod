@@ -25,6 +25,10 @@ from apps.doctor.services.speakers import Speaker, resolve_speaker, speaker_pref
 from apps.doctor.services.verdict_context import build_verdict_state
 from apps.doctor.services.verdict_rights import VerdictActor, resolve_verdict_actor
 from libs.doctor_link import CaseHistoryReader
+from libs.flows.observer_proposals import (
+    ObserverProposalsRepo,
+    build_observer_state_lines,
+)
 from libs.flows.topic_turns import REBUILD_LINE, TopicLine
 from libs.lab_link import CollectedSetReader
 from libs.repositories.protocols import ManagerAuthChecker
@@ -54,6 +58,7 @@ class DoctorDialogService:
         "_checker",
         "_collected",
         "_history",
+        "_proposals",
         "_registry",
         "_registry_repo",
     )
@@ -67,6 +72,7 @@ class DoctorDialogService:
         checker: ManagerAuthChecker,
         history: CaseHistoryReader,
         collected: CollectedSetReader,
+        proposals: ObserverProposalsRepo,
     ) -> None:
         self._registry = registry
         self._case_repo = case_repo
@@ -74,6 +80,7 @@ class DoctorDialogService:
         self._checker = checker
         self._history = history
         self._collected = collected
+        self._proposals = proposals
 
     async def case_for_topic(
         self, *, chat_id: int, thread_id: int | None
@@ -125,6 +132,7 @@ class DoctorDialogService:
         *,
         first_turn: bool,
         rebuild: bool,
+        thread_id: int | None,
     ) -> str:
         """The batched prompt (ф5а §4.5): every buffered line as a `#id`-tagged,
         speaker-attributed INPUT line; the first turn wraps them into the whole
@@ -140,7 +148,9 @@ class DoctorDialogService:
             lines.append(prefixed)
         block = "\n".join(lines)
         if first_turn:
-            prompt = await self._first_turn_prompt(case=topic.case, input_block=block)
+            prompt = await self._first_turn_prompt(
+                topic=topic, input_block=block, thread_id=thread_id
+            )
         else:
             prompt = f"INPUT:\n{block}"
         return f"{REBUILD_LINE}\n{prompt}" if rebuild else prompt
@@ -155,10 +165,15 @@ class DoctorDialogService:
                 return row.duty
         return self._registry.routing_duty_for_doctor(case.doctor_id)
 
-    async def _first_turn_prompt(self, *, case: DoctorCase, input_block: str) -> str:
+    async def _first_turn_prompt(
+        self, *, topic: TopicCase, input_block: str, thread_id: int | None
+    ) -> str:
         """PLACE / HISTORY / STATE / INPUT — rebuilt from the DB once per dialog
         (K-6: re-injecting it every turn would re-anchor stale facts). The INPUT
-        carries the whole batch's `#id`-tagged lines (ф5а §4.5)."""
+        carries the whole batch's `#id`-tagged lines (ф5а §4.5). f7: the STATE
+        block ends with the observer lines (pending proposal / open questions /
+        recent relays — the brain's dedup source, design §4.2)."""
+        case = topic.case
         snapshot = await self._case_repo.read_snapshot(case.id)
         header = snapshot.header
         latest = latest_round(snapshot)
@@ -178,6 +193,15 @@ class DoctorDialogService:
             facts=facts,
             duty=duty.value if duty is not None else "surrogate_verdict",  # type: ignore[arg-type]
         )
+        chat_id = topic.cfg.tg_group_id
+        observer_lines = build_observer_state_lines(
+            pending=await self._proposals.pending_for_topic(chat_id, thread_id),
+            open_relays=await self._proposals.open_relays(chat_id, thread_id),
+            recent=await self._proposals.recent_confirmed_relays(chat_id, thread_id),
+            # incoming manager questions join in Task 9 (CaseBrainFacts).
+        )
+        if observer_lines:
+            state_block = "\n".join([state_block, *observer_lines])
         return (
             f"PLACE: {name} · {_PROGRAM_RU.get(program, program)}\n"
             f"{facts.history}\n"

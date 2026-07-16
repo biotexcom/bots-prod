@@ -30,6 +30,7 @@ from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
 from apps.doctor.services.dialog_service import DoctorDialogService
 from libs.doctor_link import CaseBrainFacts, CaseHistoryReader
 from libs.flows.brain_dialog import BrainDialogSG
+from libs.flows.observer_proposals import ObserverProposalsRepo
 from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
 from libs.lab_link import CollectedSet, CollectedSetReader
 from libs.repositories.protocols import ManagerAuthChecker
@@ -108,6 +109,10 @@ class _Deps(Provider):
 
     @provide(scope=Scope.APP)
     def dialog(self) -> DoctorDialogService:
+        proposals = AsyncMock(spec=ObserverProposalsRepo)
+        proposals.pending_for_topic.return_value = []
+        proposals.open_relays.return_value = []
+        proposals.recent_confirmed_relays.return_value = []
         return DoctorDialogService(
             registry=_REGISTRY,
             case_repo=self._m["case_repo"],
@@ -115,6 +120,7 @@ class _Deps(Provider):
             checker=self._m["checker"],
             history=self._m["history"],
             collected=self._m["collected"],
+            proposals=proposals,
         )
 
     @provide(scope=Scope.APP)

@@ -11,6 +11,8 @@
 - `libs.flows.topic_turns` — per-topic Redis line queue + debounce/FIFO conductor
 - `libs.providers.topic_turns` — DI wiring for the per-topic queue + conductor
 - `libs.telegram.direct_address` — «is the bot being addressed» predicate for group dialogs
+- `libs.flows.observer_proposals` — observer proposal fate persistence + STATE lines
+- `libs.providers.observer_proposals` — DI wiring for the proposal fate repo
 
 ### libs.core.uzbek_latin
 `libs/core/uzbek_latin.py`
@@ -187,3 +189,43 @@
   batching decision inside an already-matched handler).
 - **Example** (both dialog handlers):
   `await conductor.submit(key, line, urgent=await is_direct_address(msg))`.
+
+### libs.flows.observer_proposals
+`libs/flows/observer_proposals.py`
+**Card scope:** paths `libs/flows/observer_proposals.py` · verified `882207d2`
+- **Use when:** a group brain surface raises a PROPOSAL (decision / clarify /
+  relay) and its fate must persist for analytics + the brain-improvement loop —
+  `ObserverProposalsRepo` (insert-before-post `insert_raise`, first-terminal-wins
+  `set_fate`, `mark_superseded`, relay sent/answered stamps, `bump_wrong_role`,
+  pending/open/recent readers, sweep `expire_pending_for_topic`); plus the pure
+  STATE composer `build_observer_state_lines` (the three English-labelled brain
+  lines — labels are pinned interface tokens), the tolerant `append_sent_stamp`
+  (edit failure = WARNING, the DB row is the truth — G9) and
+  `brain_version_at_boot` (git sha of `ai/`, fallback `unknown`).
+- **Extension points:** new fate = new `ProposalFate` member + text value (no db
+  enum); new proposal kind = `ObserverProposalKind` member; the analytics
+  derivatives (inbox / scorecard / misses / latencies) stay SQL QUERIES over the
+  table — never new code; `build_reply_fate_hook` (the runners' shared
+  `on_reply_posted` impl) lands here in f7 Task 4.
+- **NOT for / do not merge with:** `libs.llm.capture.*` (conversations, not
+  proposals — capture records what was SAID, this records what was PROPOSED and
+  what became of it); `libs.flows.preconfirm` (manager-side DM confirm flow).
+  The repo RAISES; callers own the degrade policy (capture.repo pattern).
+- **Example:** `pid = await repo.insert_raise(contact_id=…, surface="doctor_1st",
+  chat_id=…, thread_id=…, kind=ObserverProposalKind.RELAY_OUT,
+  confidence=ProposalConfidence.CONFIDENT, summary=…, payload=…,
+  trigger_span=…, model=…)`.
+
+### libs.providers.observer_proposals
+`libs/providers/observer_proposals.py`
+**Card scope:** paths `libs/providers/observer_proposals.py` · verified `882207d2`
+- **Use when:** the DI wiring for the f7 proposal fate repo —
+  `ObserverProposalsProvider` provides the APP-scope `ObserverProposalsRepo`
+  over the shared Pool, with `brain_version_at_boot(REPO_ROOT)` computed ONCE
+  at boot (Clarify 7). Manually listed in `get_libs_providers()` (DI §6 — libs
+  providers are NOT auto-discovered).
+- **Extension points:** none — one `@provide` with `yield`.
+- **NOT for / do not merge with:** `libs.providers.dialog_capture` (the
+  capture recorder — a distinct APP singleton over the same Pool).
+- **Example:** `make_async_container(ObserverProposalsProvider(),
+  context={asyncpg.Pool: pool})`.

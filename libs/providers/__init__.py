@@ -9,6 +9,7 @@ from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.files import FilesProvider
 from libs.providers.infra import InfraProvider
 from libs.providers.llm_usage import LlmUsageProvider
+from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.providers.storage import BlobStorageProvider
 from libs.providers.topic_turns import TopicTurnsProvider
 from libs.providers.unseen import UnseenProvider
@@ -39,4 +40,6 @@ def get_libs_providers() -> list[Provider]:
         # ф5а: APP-scope per-topic queue + conductor (manual, DI §6 — libs
         # providers never auto-register).
         TopicTurnsProvider(),
+        # f7: observer proposal fates (manual per DI §6).
+        ObserverProposalsProvider(),
     ]

@@ -19,8 +19,15 @@ from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from libs.core.config import Settings
 from libs.core.timezone import now_tashkent
 from libs.files.capture import FileCaptureService
+from libs.flows.observer_proposals import (
+    ObserverProposalKind,
+    ObserverProposalsRepo,
+    ProposalConfidence,
+    ProposalFate,
+)
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
+from libs.providers.observer_proposals import ObserverProposalsProvider
 from scheduled_jobs import _run_lab_topic_sweep_once
 
 pytestmark = [
@@ -118,11 +125,27 @@ async def test_sweep_deletes_idle_writes_back_skips_fresh_and_noshow(
         LAB_ID,
         GROUP_ID,
     )
+    # f7: a pending observer proposal on the idle topic must expire with it.
+    proposals = ObserverProposalsRepo(test_pool, brain_version="test")
+    pending_pid = await proposals.insert_raise(
+        contact_id=None,
+        surface="lab",
+        chat_id=GROUP_ID,
+        thread_id=55,
+        kind=ObserverProposalKind.CLARIFY,
+        confidence=ProposalConfidence.UNSURE,
+        summary="pending on the idle topic",
+        payload={},
+        trigger_span={},
+        model="sonnet-5",
+    )
+
     bot = AsyncMock(spec=Bot)
     container = make_async_container(
         _Infra(settings, test_pool, bot),
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _Infra)
+        ObserverProposalsProvider(),  # f7 sweep expiry dep (Pool from _Infra)
         LabSinkProvider(),  # C-Exec-4
         *get_lab_providers(),
     )
@@ -147,3 +170,6 @@ async def test_sweep_deletes_idle_writes_back_skips_fresh_and_noshow(
     # fresh untouched; no-show never had its (excluded) topic touched
     fresh_send = await repo.get(fresh)
     assert fresh_send is not None and fresh_send.topic_thread_id == 56
+    # f7: the swept topic's pending proposal was marked expired
+    expired_row = await proposals.get(pending_pid)
+    assert expired_row is not None and expired_row.fate is ProposalFate.EXPIRED

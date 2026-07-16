@@ -30,6 +30,7 @@ from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
 from apps.doctor.services.dialog_service import DoctorDialogService
 from libs.doctor_link import CaseBrainFacts, CaseHistoryReader
+from libs.flows.observer_proposals import ObserverProposalsRepo
 from libs.flows.topic_turns import (
     SYNTHETIC_CONFIRM_PRESS,
     BatchInfo,
@@ -144,6 +145,10 @@ def _dialog() -> DoctorDialogService:
         passport_name="Каримова Камила",
         slots=(),
     )
+    proposals = AsyncMock(spec=ObserverProposalsRepo)
+    proposals.pending_for_topic.return_value = []
+    proposals.open_relays.return_value = []
+    proposals.recent_confirmed_relays.return_value = []
     return DoctorDialogService(
         registry=_REGISTRY,
         case_repo=case_repo,
@@ -151,6 +156,7 @@ def _dialog() -> DoctorDialogService:
         checker=checker,
         history=history,
         collected=collected,
+        proposals=proposals,
     )
 
 

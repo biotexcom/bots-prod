@@ -14,6 +14,7 @@ from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
 from apps.doctor.services.dialog_service import DoctorDialogService
 from libs.doctor_link import CaseHistoryReader
+from libs.flows.observer_proposals import ObserverProposalsRepo
 from libs.lab_link import CollectedSetReader
 from libs.repositories.protocols import ManagerAuthChecker
 
@@ -28,6 +29,7 @@ class DoctorDialogProvider(Provider):
         checker: ManagerAuthChecker,
         history: CaseHistoryReader,
         collected: CollectedSetReader,
+        proposals: ObserverProposalsRepo,
     ) -> DoctorDialogService:
         return DoctorDialogService(
             registry=registry,
@@ -36,4 +38,5 @@ class DoctorDialogProvider(Provider):
             checker=checker,
             history=history,
             collected=collected,
+            proposals=proposals,
         )
