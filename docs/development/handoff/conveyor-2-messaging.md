@@ -109,25 +109,30 @@ the redesign REMOVES more than it adds, but if Plan exceeds the ≤16 cap → ow
     `observer_proposals` table with its full life recorded — what rose, from which messages, what
     was proposed, and how it ended (confirmed / corrected / cancelled / superseded / expired) —
     for analytics AND the brain-improvement loop. Full spec in «The fate table» section below.
-16. **NO mandatory medical justification** (owner 2026-07-16): the brain must NOT ask the doctor
-    «почему» / «на чём основано решение» — it records the conclusion AS VOICED. If a reason was
-    voiced in the conversation, it is captured as before (it is just text); an EMPTY motivation
-    is now valid. The requirement lives in THREE layers — remove in all three, in one change:
-    (a) brain rules: `ai/surfaces/doctor-operator/.claude/rules/1-verdict.md` (the gather-list
-    lines ~17–95: kind + motivation + evidence) and `ai/surfaces/doctor-operator/CLAUDE.md:36`
-    («the code refuses a verdict without motivation»); (b) the tool invariant:
-    `apps/doctor/mcp_tools.py:263-266` — empty motivation → refuse «ask him what the decision
-    rests on» (this refusal directive IS the «спрашивает обоснование» behaviour — delete the
-    invariant); (c) the type lock: `libs/doctor_link/__init__.py::DoctorVerdictRecord.
-    __post_init__` (line ~118 «a verdict without the doctor's motivation is not a verdict» —
-    drop that check). Consumers must tolerate an empty motivation: the fold's red reason
-    («🔴 {motivation}» in `compute_doctor_1st/2nd`), the donor-try supplement
-    (`_build_supplement`), advisor HISTORY, card renders — render without the reason line when
-    empty. ⚠️ ADJACENT lock, owner call needed at Design: the SAME `__post_init__` +
-    tool invariant also REQUIRE cited evidence file numbers (`evidence_file_nos` — «a verdict
-    must cite the evidence») — under the observer it would equally force the brain to ask
-    «по каким файлам?»; the owner has ruled only on motivation, ask him about evidence with ONE
-    question at Design.
+16. **Justification («почему») policy — owner FINAL, variant Б (2026-07-16).** Who gets asked
+    «почему», per decision level and verdict kind:
+
+    | Decision | Ask «почему»? | Notes |
+    |---|---|---|
+    | Verdict **не подходит** (rejected) | **YES — mandatory, as today** | The reason feeds the manager card («🔴 …»), the girl's explanation, and the doctor-2 supplement on a donor-try switch. Brain asks ONCE if not voiced (a clarify raise, no ✅), then proposes. |
+    | Verdict **лечение** (cure_first) | **NO — never demanded** | The PLAN stays mandatory (cure-first-must-close rule, unchanged) — the plan IS the substance. A voiced reason is captured as text; empty is valid. |
+    | Verdict **подходит** (approved) | **NO** | «Можна» records as is (corpus-faithful). Voiced reason captured; empty valid. |
+    | Repeat-entry (повторно можно/нельзя/когда) | **NO — never** | «На январь-февраль» records as is. No justification field demanded. |
+    | Program switch (переход между программами) | **YES — mandatory** | The brain asks «почему можно / почему нельзя» if not voiced; the reason lands in the PROGRAM_SWITCHED payload (additive JSONB key — safe per database.md §20; today that payload has no motivation at all). |
+
+    Code implications (the invariant becomes KIND-DEPENDENT, not deleted): (a) tool invariant
+    `apps/doctor/mcp_tools.py:263-266` (empty motivation → refuse) applies ONLY to
+    `kind=rejected`; approved/cure_first accept empty motivation; (b) type lock
+    `libs/doctor_link/__init__.py::DoctorVerdictRecord.__post_init__` (~line 118) — same
+    kind-dependence; (c) brain rules `ai/surfaces/doctor-operator/.claude/rules/1-verdict.md`
+    (gather-list ~17–95) + `CLAUDE.md:36` rewritten to the table above; (d) consumers tolerate
+    empty motivation on approved/cure_first: the fold's reason line (`compute_doctor_1st/2nd`),
+    advisor HISTORY, card renders — no reason line when empty; the donor-try supplement
+    (`_build_supplement`) is fed by the REJECT verdict, whose motivation stays mandatory — so it
+    keeps its content. ⚠️ ONE open sub-question for Design (owner writes the design himself —
+    rule there): the SAME locks also require cited evidence (`evidence_file_nos`, «a verdict must
+    cite the evidence») uniformly; recommendation — MIRROR this table (mandatory on `rejected`,
+    optional otherwise), but that is a proposal, not a decision.
 
 ## Decision-rights matrix (owner 2026-07-16 — both a BRAIN rule and a CODE lock on ✅)
 | Decision | Group 1 (гинеколог + главврач + медсестра) | Group 2 (второй врач) |
@@ -254,6 +259,10 @@ decision cases), `analysis/disagreements.jsonl`.
    raise ([✏️][Отмена], no ✅) for the junk file; lab board operational buttons untouched.
 9. **Race probe** — press ✅ while a new line lands: commits what was shown; the next turn raises
    the amendment (rule 5).
+10. **Justification-policy probe (item 16, variant Б)** — a reject voiced WITHOUT a reason → the
+    brain asks «почему» exactly once, then proposes; «подходит»/«лечение» voiced without a reason
+    → NO почему-question, records as is (plan still required for лечение); a program switch →
+    the brain asks «почему можно/нельзя» when not voiced.
 Bulk replay of the full corpus runs OFFLINE through the brain fixture (cost-capped, `cost.py`);
 the LIVE bot run (dev bot on LAB, both doctor groups + the lab group) covers the probe subset —
 real model calls cost real money, keep the live set tight (the ф6 T13 precedent: live-probe only
