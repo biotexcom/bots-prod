@@ -433,3 +433,64 @@ async def test_run_exclusive_failure_is_supervised(redis: FakeRedis) -> None:
             lambda: any(r["event"] == "topic_turns_task_failed" for r in logs)
         )
     await conductor.shutdown()
+
+
+# -- f7 Task 11: TopicLine schema evolution + the album-debounce pin ----------
+
+
+def test_topic_line_roundtrips_file_fields_and_loads_old_json() -> None:
+    line = TopicLine(
+        message_id=1,
+        from_id=2,
+        text="c",
+        surface="doctor_operator",
+        ts="2026-07-16T10:00:00+05:00",
+        file_id="f-1",
+        file_kind="photo",
+    )
+    again = TopicLine.load(line.dump())
+    assert again.file_id == "f-1" and again.file_kind == "photo"
+    # backwards-read: a line queued by the OLD process (no new keys) loads.
+    import json as _json
+
+    old = _json.dumps(
+        {
+            "message_id": 1,
+            "from_id": 2,
+            "text": "c",
+            "surface": "doctor_operator",
+            "ts": "2026-07-16T10:00:00+05:00",
+            "reply_to_message_id": None,
+            "reply_quote": None,
+        }
+    )
+    loaded = TopicLine.load(old)
+    assert loaded.file_id is None and loaded.file_kind is None
+
+
+async def test_album_lands_in_one_batch(
+    redis: FakeRedis, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Clarify 11: media-group items arrive within milliseconds — the debounce
+    lands them in ONE batch by construction (two submits 50 ms apart → one
+    runner call)."""
+    monkeypatch.setattr(topic_turns, "QUIET_WINDOW_S", 0.2)
+    monkeypatch.setattr(topic_turns, "MAX_BATCH_WAIT_S", 1.0)
+    calls: list[tuple[TopicLine, ...]] = []
+
+    async def runner(
+        key: TopicKey, lines: tuple[TopicLine, ...], info: BatchInfo
+    ) -> TurnOutcome:
+        calls.append(lines)
+        return TurnOutcome.POSTED
+
+    conductor = TopicTurnConductor(TopicTurnQueue(redis))
+    conductor.register_runner(Surface.DOCTOR_OPERATOR, runner)
+    await conductor.submit(_KEY, _line(1))
+    await asyncio.sleep(0.05)
+    await conductor.submit(_KEY, _line(2))
+    await _wait_for(lambda: len(calls) >= 1)
+    await asyncio.sleep(0.3)  # no second batch may fire
+    assert len(calls) == 1
+    assert [ln.message_id for ln in calls[0]] == [1, 2]
+    await conductor.shutdown()

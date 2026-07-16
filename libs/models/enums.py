@@ -40,6 +40,8 @@ class LlmPurpose(StrEnum):
     # 1d §D-4.11: the Gemini-Flash per-file label at capture — the analytics
     # discriminator for the classifier's llm_usage slice.
     CLASSIFY = "classify"
+    # f7 §4.13: doctor-topic voice/video_note → text (the observer's ears).
+    TRANSCRIBE = "transcribe"
 
 
 class FileSource(StrEnum):

@@ -90,6 +90,10 @@ class TopicLine:
     ts: str
     reply_to_message_id: int | None = None
     reply_quote: str | None = None
+    # f7 §4.13 — a captioned media line carries its file (add-with-default is
+    # the SAFE schema direction; never remove/rename — `topic-turns.md`).
+    file_id: str | None = None
+    file_kind: str | None = None
 
     def dump(self) -> str:
         """Serialize to the JSON string stored in the Redis LIST."""
@@ -102,6 +106,8 @@ class TopicLine:
                 "ts": self.ts,
                 "reply_to_message_id": self.reply_to_message_id,
                 "reply_quote": self.reply_quote,
+                "file_id": self.file_id,
+                "file_kind": self.file_kind,
             }
         )
 

@@ -34,6 +34,7 @@ from libs.flows.observer_proposals import ObserverProposalsRepo
 from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
 from libs.lab_link import CollectedSet, CollectedSetReader
 from libs.repositories.protocols import ManagerAuthChecker
+from libs.vision.transcribe import AudioTranscriber
 from tests.mock_server.helpers import topic_storage_key
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
@@ -126,6 +127,10 @@ class _Deps(Provider):
     @provide(scope=Scope.APP)
     def conductor(self) -> TopicTurnConductor:
         return cast(TopicTurnConductor, self._m["conductor"])
+
+    @provide(scope=Scope.APP)
+    def transcriber(self) -> AudioTranscriber:
+        return cast(AudioTranscriber, AsyncMock(spec=AudioTranscriber))
 
     @provide(scope=Scope.APP)
     def manager(self) -> DoctorOperatorProcessManager:
@@ -294,14 +299,22 @@ async def test_by_thread_is_scoped_to_the_groups_doctors() -> None:
 
 
 async def test_media_is_logged_and_left_unanswered() -> None:
+    # f7: a BARE file (no caption, not voice) stays log-and-ignore until f8.
     container = make_async_container(_Deps(**_mocks()))
     router = create_doctor_dialog_router()
     handler = _handler(router.message, "on_doctor_dialog_media")
     msg = _msg(text=None)
+    msg.voice = None
+    msg.video_note = None
+    msg.photo = None
+    msg.document = None
+    msg.video = None
+    msg.caption = None
+    state = AsyncMock()
     try:
-        async with container():
+        async with container() as req:
             with structlog.testing.capture_logs() as logs:
-                await handler(msg)
+                await handler(msg, state=state, dishka_container=req)
     finally:
         await container.close()
     msg.answer.assert_not_called()

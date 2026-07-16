@@ -14,11 +14,13 @@ never voids; the observer supersedes later.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
+from collections.abc import Coroutine
 from typing import Any
 
 import structlog
-from aiogram import F, Router, flags
+from aiogram import Bot, F, Router, flags
 from aiogram.exceptions import (
     TelegramBadRequest,
     TelegramNetworkError,
@@ -56,6 +58,11 @@ from libs.telegram.delete_messages import delete_messages_chunked
 from libs.telegram.direct_address import is_direct_address
 from libs.templates.flows import FlowPrompts
 from libs.templates.topic_group import TopicGroupTemplates
+from libs.vision.transcribe import (
+    VOICE_TRANSCRIPT_PREFIX,
+    VOICE_TRANSCRIPT_UNAVAILABLE,
+    AudioTranscriber,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -134,14 +141,15 @@ def create_doctor_dialog_router() -> Router:
         )
 
     @router.message()
-    async def on_doctor_dialog_media(msg: Message) -> None:
-        # No media route into a doctor topic until Task 11 — never crash.
-        logger.info(
-            "doctor_dialog_media_ignored",
-            chat_id=msg.chat.id,
-            thread_id=msg.message_thread_id,
-            content_type=msg.content_type,
-        )
+    @inject
+    async def on_doctor_dialog_media(
+        msg: Message,
+        state: FSMContext,
+        dialog: FromDishka[DoctorDialogService],
+        conductor: FromDishka[TopicTurnConductor],
+        transcriber: FromDishka[AudioTranscriber],
+    ) -> None:
+        await _handle_media(msg, state, dialog, conductor, transcriber)
 
     @router.callback_query(
         StateFilter(BrainDialogSG.in_dialog),
@@ -509,3 +517,163 @@ async def _flash_toast(
                 message_id=cb.message.message_id,
                 reply_markup=None,
             )
+
+# f7 §4.13: the voice tasks are supervised fire-and-forget (>500 ms rule) —
+# strong-ref set + a done-callback so an escaped failure pages the error topic.
+_VOICE_TASKS: set[asyncio.Task[None]] = set()
+
+
+def _spawn_voice_task(coro: Coroutine[Any, Any, None]) -> None:
+    task = asyncio.create_task(coro)
+    _VOICE_TASKS.add(task)
+    task.add_done_callback(_VOICE_TASKS.discard)
+    task.add_done_callback(_log_voice_task_failure)
+
+
+def _log_voice_task_failure(task: asyncio.Task[None]) -> None:
+    if task.cancelled():
+        return
+    exc = task.exception()
+    if exc is not None:
+        logger.error("voice_transcribe_task_failed", exc_info=exc)
+
+
+def _captioned_media_of(msg: Message) -> tuple[str, str] | None:
+    """(file_id, kind) of a captioned photo/document/video, else None."""
+    if msg.photo:
+        return msg.photo[-1].file_id, "photo"
+    if msg.document is not None:
+        return msg.document.file_id, "document"
+    if msg.video is not None:
+        return msg.video.file_id, "video"
+    return None
+
+
+async def _transcribe_and_submit(  # noqa: PLR0913 — the one voice seam
+    bot: Bot,
+    transcriber: AudioTranscriber,
+    conductor: TopicTurnConductor,
+    *,
+    key: TopicKey,
+    message_id: int,
+    from_id: int,
+    file_id: str,
+    mime: str,
+    contact_id: int,
+    ts: str,
+) -> None:
+    """Download → transcribe → submit the line. Failure degrades to the honest
+    `[voice transcript unavailable]` line + an error-topic page — the humans'
+    thread stays observed either way (f7 §4.13)."""
+    transcript: str | None = None
+    size = 0
+    try:
+        file = await bot.get_file(file_id)
+        buf = await bot.download(file)
+        data = buf.read() if buf is not None else b""
+        size = len(data)
+        if data:
+            transcript = await transcriber.transcribe(
+                data=data,
+                mime=mime,
+                contact_id=contact_id,
+                surface=Surface.DOCTOR_OPERATOR,
+            )
+    except Exception:
+        logger.exception(
+            "voice_transcribe_failed",
+            chat_id=key.chat_id,
+            thread_id=key.thread_id,
+            contact_id=contact_id,
+        )
+    if transcript:
+        text = f"{VOICE_TRANSCRIPT_PREFIX} {transcript}"
+        logger.info(
+            "voice_transcribed",
+            contact_id=contact_id,
+            size=size,
+            chars=len(transcript),
+        )
+    else:
+        text = VOICE_TRANSCRIPT_UNAVAILABLE
+        logger.error(
+            "voice_transcribe_failed",
+            chat_id=key.chat_id,
+            thread_id=key.thread_id,
+            contact_id=contact_id,
+        )
+    await conductor.submit(
+        key,
+        TopicLine(
+            message_id=message_id,
+            from_id=from_id,
+            text=text,
+            surface=Surface.DOCTOR_OPERATOR.value,
+            ts=ts,
+        ),
+    )
+
+async def _handle_media(
+    msg: Message,
+    state: FSMContext,
+    dialog: DoctorDialogService,
+    conductor: TopicTurnConductor,
+    transcriber: AudioTranscriber,
+) -> None:
+    """f7 §4.13: two live branches — voice/video_note become transcript lines
+    (fire-and-forget, >500 ms rule); captioned media become lines carrying
+    their file. Bare files stay log-and-ignore until f8
+    (feedback_conveyor_no_interim_stubs)."""
+    assert msg.from_user is not None
+    assert msg.bot is not None
+    topic = await dialog.case_for_topic(
+        chat_id=msg.chat.id, thread_id=msg.message_thread_id
+    )
+    if topic is None:
+        return
+    key = TopicKey(chat_id=msg.chat.id, thread_id=msg.message_thread_id)
+    if msg.voice is not None or msg.video_note is not None:
+        file_id = msg.voice.file_id if msg.voice else msg.video_note.file_id  # type: ignore[union-attr]
+        mime = "audio/ogg" if msg.voice else "video/mp4"
+        _spawn_voice_task(
+            _transcribe_and_submit(
+                msg.bot,
+                transcriber,
+                conductor,
+                key=key,
+                message_id=msg.message_id,
+                from_id=msg.from_user.id,
+                file_id=file_id,
+                mime=mime,
+                contact_id=topic.case.contact_id,
+                ts=now_tashkent().isoformat(),
+            )
+        )
+        return
+    caption = (msg.caption or "").strip()
+    media = _captioned_media_of(msg)
+    if caption and media is not None:
+        force_ru()
+        await _retire_live_keyboards(msg, state)
+        file_id, file_kind = media
+        await conductor.submit(
+            key,
+            TopicLine(
+                message_id=msg.message_id,
+                from_id=msg.from_user.id,
+                text=caption,
+                surface=Surface.DOCTOR_OPERATOR.value,
+                ts=now_tashkent().isoformat(),
+                file_id=file_id,
+                file_kind=file_kind,
+            ),
+            urgent=await is_direct_address(msg),
+        )
+        return
+    logger.info(
+        "doctor_dialog_media_ignored",
+        chat_id=msg.chat.id,
+        thread_id=msg.message_thread_id,
+        content_type=msg.content_type,
+    )
+

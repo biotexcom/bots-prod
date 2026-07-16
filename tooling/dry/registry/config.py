@@ -149,6 +149,7 @@ MISSING_CARD_ALLOWLIST: frozenset[str] = frozenset(
         "libs.vision.errors",
         "libs.vision.escalation",
         "libs.vision.frames",
+        "libs.vision.transcribe",
         "libs.vision.gemini_reader",
         "libs.vision.reader",
         "libs.vision.route",

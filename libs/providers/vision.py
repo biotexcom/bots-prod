@@ -35,6 +35,7 @@ from libs.storage.blob import BlobStore
 from libs.vision.claude_reader import ClaudeVisionReader
 from libs.vision.escalation import VisionEscalator
 from libs.vision.gemini_reader import GeminiVisionReader
+from libs.vision.transcribe import AudioTranscriber
 
 
 def vision_add_dirs(settings: Settings) -> tuple[str, ...]:
@@ -107,4 +108,15 @@ class VisionProvider(Provider):
             # 1d Task 19 (C21): kill-switch + throttled topic pager.
             redis=redis,
             escalator=VisionEscalator(redis),
+        )
+
+    @provide(scope=Scope.APP)
+    def transcriber(
+        self, settings: Settings, recorder: LlmUsageRecorder
+    ) -> AudioTranscriber:
+        """f7 §4.13: the observer's ears — voice → text on the flash model."""
+        return AudioTranscriber(
+            client=build_gemini_client(settings),
+            model=settings.gemini_flash_model,
+            recorder=recorder,
         )

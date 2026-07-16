@@ -22,23 +22,23 @@
 | `libs.core.constants` | `libs/core/constants.py` | (no docstring) | 2 | apps.call_bot, libs | libs |
 | `libs.core.date_format` | `libs/core/date_format.py` | Bilingual day-month date formatting (RU / UZ), shared across projects. | 4 | apps.doctor, apps.lab, apps.potential | libs |
 | `libs.core.discovery` | `libs/core/discovery.py` | Auto-discovery utilities for routers and Dishka providers. | 12 | apps.ad_telegram, apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa | libs |
-| `libs.core.errors` | `libs/core/errors.py` | Base error hierarchy for all bots in the monorepo. | 9 | apps.call_bot, apps.potential, apps.qa | libs |
+| `libs.core.errors` | `libs/core/errors.py` | Base error hierarchy for all bots in the monorepo. | 11 | apps.call_bot, apps.doctor, apps.potential, apps.qa | libs |
 | `libs.core.i18n` | `libs/core/i18n.py` | Bilingual i18n helpers with per-request language via ContextVar. | 99 | apps.ad_telegram, apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.core.logging_config` | `libs/core/logging_config.py` | structlog configuration — shared across all bots. | 0 | — | libs |
 | `libs.core.mrz` | `libs/core/mrz.py` | ICAO 9303 MRZ check digits — TD3 (passport booklet) + TD1 (ID card). | 1 | apps.potential | libs |
 | `libs.core.passport_dates` | `libs/core/passport_dates.py` | Passport date facts computed by CODE (fix-1 #2, dev-ai-brain Hard rule 4: | 1 | libs | libs |
 | `libs.core.phone` | `libs/core/phone.py` | Phone helpers shared across projects (DRY — see AD1 design §2a/§2). | 6 | apps.ad_telegram, apps.call_bot, apps.potential, libs | libs |
-| `libs.core.timezone` | `libs/core/timezone.py` | Timezone helpers — the single source of truth for clocks in the monorepo. | 52 | apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
-| `libs.core.uzbek_latin` | `libs/core/uzbek_latin.py` | Deterministic Uzbek Latin-script guard (design §4.23-H item 8). | 3 | apps.doctor, apps.lab, libs | libs |
+| `libs.core.timezone` | `libs/core/timezone.py` | Timezone helpers — the single source of truth for clocks in the monorepo. | 53 | apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.core.uzbek_latin` | `libs/core/uzbek_latin.py` | Deterministic Uzbek Latin-script guard (design §4.23-H item 8). | 4 | apps.doctor, apps.lab, libs | libs |
 | `libs.dev.redis_hooks` | `libs/dev/redis_hooks.py` | Dev Redis lifecycle hooks — flush on startup/shutdown, preserve session keys. | 0 | — | libs |
 | `libs.files.capture` | `libs/files/capture.py` | FileCaptureService — the code-driven total-capture seam (foundation §10 / | 4 | apps.lab, apps.potential, libs | libs |
 | `libs.files.model` | `libs/files/model.py` | The `call_bot.files` row (1a design §4.4). NOT the vision handle — that is | 2 | libs | libs |
 | `libs.files.reconcile` | `libs/files/reconcile.py` | GcsReconciler — the GCS self-healing pair (1d Task 20 / §D-4.15). | 0 | — | libs |
 | `libs.files.repo` | `libs/files/repo.py` | FilesRepository — asyncpg CRUD for call_bot.files. | 9 | apps.lab, apps.potential, libs | libs |
-| `libs.flows.brain_dialog` | `libs/flows/brain_dialog.py` | brain_dialog — the buttonless conductor engine (1c §4.1, foundation §3). | 8 | apps.doctor, apps.lab, apps.potential | libs |
+| `libs.flows.brain_dialog` | `libs/flows/brain_dialog.py` | brain_dialog — the buttonless conductor engine (1c §4.1, foundation §3). | 11 | apps.doctor, apps.lab, apps.potential, libs | libs |
 | `libs.flows.date_picker` | `libs/flows/date_picker.py` | DatePickerFlow -- calendar entry via StyledCalendar. | 32 | apps.potential, libs | libs |
 | `libs.flows.dialog_collapse` | `libs/flows/dialog_collapse.py` | Dialog-collapse — the standing shared ending of EVERY brain dialog | 1 | apps.potential | libs |
-| `libs.flows.observer_proposals` | `libs/flows/observer_proposals.py` | Observer proposal fate persistence + STATE lines (f7 design §4.8/§4.2). | 3 | apps.doctor, libs | libs |
+| `libs.flows.observer_proposals` | `libs/flows/observer_proposals.py` | Observer proposal fate persistence + STATE lines (f7 design §4.8/§4.2). | 9 | apps.doctor, apps.lab, apps.potential, libs | libs |
 | `libs.flows.preconfirm` | `libs/flows/preconfirm.py` | PreconfirmTextInputFlow -- step-0 suggestion chooser + nested TextInputWithLLMFlow. | 2 | apps.potential, libs | libs |
 | `libs.flows.text_input_llm` | `libs/flows/text_input_llm.py` | TextInputWithLLMFlow — entry transition + FSM setup (Phase S12/S50). | 45 | apps.doctor, apps.lab, apps.potential, libs | libs |
 | `libs.flows.text_step` | `libs/flows/text_step.py` | Generic single-step validated text-input engine (AD1 §3). | 2 | apps.ad_telegram, libs | libs |
@@ -47,18 +47,18 @@
 | `libs.llm.capture.recorder` | `libs/llm/capture/recorder.py` | DialogRecorder + DialogHandle — the ONE writer of brain_dialogs (ф2 §4.4). | 13 | apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.llm.capture.repo` | `libs/llm/capture/repo.py` | BrainDialogsRepo — asyncpg writes for call_bot.brain_dialogs (+turns). | 3 | libs | libs |
 | `libs.llm.engine.claude_pool` | `libs/llm/engine/claude_pool.py` | Per-pool Claude concurrency (design §2 / reuse §1.2). | 9 | apps.doctor, apps.lab, apps.potential, libs | libs |
-| `libs.llm.engine.claude_process_manager` | `libs/llm/engine/claude_process_manager.py` | (no docstring) | 15 | apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.llm.engine.claude_process_manager` | `libs/llm/engine/claude_process_manager.py` | (no docstring) | 18 | apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.llm.engine.claude_runner` | `libs/llm/engine/claude_runner.py` | Shared Claude runner: placeholder + waiting animation + run-once, fire-and-forget. | 9 | apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
-| `libs.llm.engine.document_reader` | `libs/llm/engine/document_reader.py` | The ONE shared vision service — the caller of the `VisionReader` port (ports & | 5 | libs | libs |
+| `libs.llm.engine.document_reader` | `libs/llm/engine/document_reader.py` | The ONE shared vision service — the caller of the `VisionReader` port (ports & | 6 | apps.doctor, libs | libs |
 | `libs.llm.engine.normalizer_surface` | `libs/llm/engine/normalizer_surface.py` | Surface = DATA (design §3 / reuse §1.3). A surface is one registry row that | 5 | apps.doctor, apps.lab, apps.potential, libs | libs |
 | `libs.llm.engine.redis_session_store` | `libs/llm/engine/redis_session_store.py` | Redis adapter for the Agent SDK SessionStore + per-surface session pointer. | 6 | apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.llm.gemini.client` | `libs/llm/gemini/client.py` | Vertex google-genai client builder + a bare concurrency cap. First true | 2 | libs | libs |
 | `libs.llm.gemini.config` | `libs/llm/gemini/config.py` | Gemini reviewer knobs (primitives only — translated to the SDK config in | 1 | libs | libs |
-| `libs.llm.gemini.cost` | `libs/llm/gemini/cost.py` | Compute per-response USD from Gemini usage_metadata (vision cost tracking). | 2 | libs | libs |
-| `libs.llm.mcp.registry` | `libs/llm/mcp/registry.py` | The MCP foundation: a tiny registry of role-gated assistant tools. | 13 | apps.doctor, apps.lab, apps.potential, libs | libs |
+| `libs.llm.gemini.cost` | `libs/llm/gemini/cost.py` | Compute per-response USD from Gemini usage_metadata (vision cost tracking). | 3 | libs | libs |
+| `libs.llm.mcp.registry` | `libs/llm/mcp/registry.py` | The MCP foundation: a tiny registry of role-gated assistant tools. | 15 | apps.doctor, apps.lab, apps.potential, libs | libs |
 | `libs.llm.mcp.server` | `libs/llm/mcp/server.py` | Assemble the in-process SDK MCP server for ONE requester. Role gate is | 1 | libs | libs |
 | `libs.llm.mcp.tools.read_file` | `libs/llm/mcp/tools/read_file.py` | The `read_file` MCP tool — the operators' hands for reading documents | 1 | apps.lab | libs |
-| `libs.llm.usage` | `libs/llm/usage.py` | LlmUsageRecorder — one call_bot.llm_usage row per LLM call, 100 % coverage | 5 | libs | libs |
+| `libs.llm.usage` | `libs/llm/usage.py` | LlmUsageRecorder — one call_bot.llm_usage row per LLM call, 100 % coverage | 6 | libs | libs |
 | `libs.middleware.dialog.content_filter` | `libs/middleware/dialog/content_filter.py` | ContentFilterMiddleware — single global instance with feature-registered rules. | 8 | apps.ad_telegram, apps.potential, apps.qa, libs | libs |
 | `libs.middleware.dispatcher.behaviour_log` | `libs/middleware/dispatcher/behaviour_log.py` | BehaviourLogMiddleware — the single source of 100% behavioural capture. | 1 | libs | libs |
 | `libs.middleware.dispatcher.error_handler` | `libs/middleware/dispatcher/error_handler.py` | Telegram error handling middleware — global error catch. | 1 | libs | libs |
@@ -70,7 +70,7 @@
 | `libs.models.age` | `libs/models/age.py` | display_age — the ONE age helper for BOTH projects' renders (1c §4.7). | 6 | apps.call_bot, apps.potential, libs | libs |
 | `libs.models.contact` | `libs/models/contact.py` | Contact model — represents a row in call_bot.contacts. | 8 | apps.call_bot, apps.potential, libs | libs |
 | `libs.models.contact_phone` | `libs/models/contact_phone.py` | ContactPhone model — represents a row in call_bot.contact_phones. | 7 | apps.call_bot, apps.potential, libs | libs |
-| `libs.models.enums` | `libs/models/enums.py` | Shared enums across all bots. | 53 | apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.models.enums` | `libs/models/enums.py` | Shared enums across all bots. | 56 | apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.models.manager` | `libs/models/manager.py` | Manager model — represents a row in call_bot.managers. | 8 | apps.call_bot, apps.potential, apps.qa, libs | libs |
 | `libs.models.qa_surface` | `libs/models/qa_surface.py` | QaSurface — the assistant Home surface (text + optional keyboard). | 2 | apps.call_bot, apps.qa | libs |
 | `libs.models.report_file` | `libs/models/report_file.py` | A built report file, ready to send as a Telegram document. Generic across | 2 | apps.potential, libs | libs |
@@ -89,20 +89,20 @@
 | `libs.reporting.builder` | `libs/reporting/builder.py` | The report-builder boundary: a libs Protocol so a consumer (the qa assistant | 2 | apps.potential, apps.qa | libs |
 | `libs.reporting.report_window` | `libs/reporting/report_window.py` | Fixed report windows in Asia/Tashkent. Shared by every report tool | 3 | apps.potential, apps.qa, libs | libs |
 | `libs.reporting.workbook` | `libs/reporting/workbook.py` | Generic .xlsx scaffolding shared by every report (Потенциальные now, Обзвон | 2 | apps.potential | libs |
-| `libs.repositories.protocols` | `libs/repositories/protocols.py` | Repository protocols — ISP-split by consumer use-case. | 43 | apps.call_bot, apps.doctor, apps.lab, apps.potential, libs | libs |
-| `libs.repositories.unseen_lab_messages` | `libs/repositories/unseen_lab_messages.py` | UnseenLabCounts — the 💎 tab badge source (1d Task 22 / §D-4.8, C7). | 3 | apps.call_bot, libs | libs |
+| `libs.repositories.protocols` | `libs/repositories/protocols.py` | Repository protocols — ISP-split by consumer use-case. | 46 | apps.call_bot, apps.doctor, apps.lab, apps.potential, libs | libs |
+| `libs.repositories.unseen_lab_messages` | `libs/repositories/unseen_lab_messages.py` | UnseenLabCounts — the 💎 tab badge source (1d Task 22 / §D-4.8, C7; f7 +doctor). | 3 | apps.call_bot, libs | libs |
 | `libs.scheduler.scheduler` | `libs/scheduler/scheduler.py` | Project-agnostic APScheduler engine (no feature-project imports). | 0 | — | libs |
 | `libs.storage.blob` | `libs/storage/blob.py` | The BlobStore port (hexagonal, 1a design §2.3). | 8 | apps.doctor, libs | libs |
 | `libs.storage.gcs` | `libs/storage/gcs.py` | GcsStore — the BlobStore adapter over google-cloud-storage. | 1 | libs | libs |
 | `libs.telegram.autodelete` | `libs/telegram/autodelete.py` | Awaited self-deleting error reply (AD1 §1). | 2 | apps.ad_telegram, libs | libs |
 | `libs.telegram.bot_info` | `libs/telegram/bot_info.py` | Shared bot profile setup — parameterized for multi-domain monorepo. | 0 | — | libs |
 | `libs.telegram.calendar` | `libs/telegram/calendar.py` | Custom calendar renderer with colored buttons. | 31 | apps.potential, libs | libs |
-| `libs.telegram.colored_button` | `libs/telegram/colored_button.py` | Coloured inline button helper (Bot API 9.4+, aiogram 3.25+). | 50 | apps.ad_telegram, apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.telegram.colored_button` | `libs/telegram/colored_button.py` | Coloured inline button helper (Bot API 9.4+, aiogram 3.25+). | 51 | apps.ad_telegram, apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.telegram.delete_messages` | `libs/telegram/delete_messages.py` | Chunked deletion of bot messages with safe error swallowing. | 7 | apps.call_bot, apps.doctor, apps.lab, apps.potential, libs | libs |
 | `libs.telegram.direct_address` | `libs/telegram/direct_address.py` | Direct-address detection for group topic dialogs (ф5а §4.18-A2). | 2 | apps.doctor, apps.lab | libs |
 | `libs.telegram.edit_message` | `libs/telegram/edit_message.py` | Edit-only message update with safe error swallowing. | 47 | apps.ad_telegram, apps.call_bot, apps.potential, apps.qa, libs | libs |
 | `libs.telegram.filters` | `libs/telegram/filters.py` | Generic aiogram filters shared across features. | 4 | apps.ad_telegram, apps.call_bot, apps.potential, apps.qa | libs |
-| `libs.telegram.group_sender` | `libs/telegram/group_sender.py` | GroupSender — the ONE flood-aware gateway for forum-group sends/edits | 17 | apps.doctor, apps.lab, libs | libs |
+| `libs.telegram.group_sender` | `libs/telegram/group_sender.py` | GroupSender — the ONE flood-aware gateway for forum-group sends/edits | 22 | apps.doctor, apps.lab, libs | libs |
 | `libs.telegram.llm_message` | `libs/telegram/llm_message.py` | Send free-form LLM/assistant text under the global HTML parse_mode. | 4 | apps.potential, apps.qa, libs | libs |
 | `libs.telegram.manager_lookup` | `libs/telegram/manager_lookup.py` | Cached membership lookup shared by the access middleware and NotManager filter. | 2 | libs | libs |
 | `libs.telegram.markdown_html` | `libs/telegram/markdown_html.py` | Convert a locked Markdown subset to Telegram HTML, safely. | 5 | apps.lab, apps.potential, libs | libs |
@@ -118,7 +118,7 @@
 | `libs.templates.flows` | `libs/templates/flows.py` | Universal prompts for `libs/flows/` consumers. | 38 | apps.doctor, apps.potential, libs | libs |
 | `libs.templates.main_keyboard` | `libs/templates/main_keyboard.py` | Inline-tab anchor keyboard for the single-chat tab UX (Phase S5c). | 5 | apps.call_bot | libs |
 | `libs.templates.manager_access` | `libs/templates/manager_access.py` | Manager access middleware templates (shared across features). | 3 | apps.call_bot, apps.potential, apps.qa | libs |
-| `libs.templates.observer` | `libs/templates/observer.py` | Bilingual texts for the f7 observer proposal surfaces — the sent-stamp line | 1 | libs | libs |
+| `libs.templates.observer` | `libs/templates/observer.py` | Bilingual texts for the f7 observer proposal surfaces — the sent-stamp line | 3 | apps.doctor, libs | libs |
 | `libs.templates.phone_block` | `libs/templates/phone_block.py` | Shared phone-block formatter for contact cards (Обзвон + Потенциальные). | 2 | apps.potential, libs | libs |
 | `libs.templates.report` | `libs/templates/report.py` | Shared report-surface strings. Lives in libs/ because both the qa button | 2 | apps.potential, apps.qa | libs |
 | `libs.templates.report_picker` | `libs/templates/report_picker.py` | Shared period-picker for report tools (Потенциальные now, Обзвон in MCP2). | 1 | apps.qa | libs |
@@ -134,6 +134,7 @@
 | `libs.vision.prompt` | `libs/vision/prompt.py` | The shared vision-extraction preamble (fix-4 §4.5а / §3.5 PLACE rule 1). | 2 | libs | libs |
 | `libs.vision.reader` | `libs/vision/reader.py` | The VisionReader port (hexagonal, 1a design §2.1/§4.1). | 4 | libs | libs |
 | `libs.vision.route` | `libs/vision/route.py` | Per-read vision routing (fix-2b §4.2) — a pure precedence table. | 1 | libs | libs |
+| `libs.vision.transcribe` | `libs/vision/transcribe.py` | Audio transcription on the existing Vertex client (f7 §4.13). | 2 | apps.doctor, libs | libs |
 
 ## Ladder candidates
 
@@ -271,6 +272,7 @@
 - `libs.vision.gemini_reader`
 - `libs.vision.reader`
 - `libs.vision.route`
+- `libs.vision.transcribe`
 
 ### apps/*/common (report-only)
 - `apps.call_bot.common.constants`
