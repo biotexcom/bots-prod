@@ -99,6 +99,10 @@ the redesign REMOVES more than it adds, but if Plan exceeds the ≤16 cap → ow
     a two-tier turn (cheap fast model for the «raise or stay silent?» classification, Opus only
     to compose proposals) — this changes the locked «all surfaces on Opus» (§2.7), so it needs an
     explicit owner sign-off at Design; do not assume it.
+15. **Every raise persists its FATE** (owner 2026-07-16): each proposal is one row in the new
+    `observer_proposals` table with its full life recorded — what rose, from which messages, what
+    was proposed, and how it ended (confirmed / corrected / cancelled / superseded / expired) —
+    for analytics AND the brain-improvement loop. Full spec in «The fate table» section below.
 
 ## Decision-rights matrix (owner 2026-07-16 — both a BRAIN rule and a CODE lock on ✅)
 | Decision | Group 1 (гинеколог + главврач + медсестра) | Group 2 (второй врач) |
@@ -112,6 +116,35 @@ the redesign REMOVES more than it adds, but if Plan exceeds the ≤16 cap → ow
   matrix (decision kind × role × group). Wrong role presses → self-dismissing toast, press
   ignored (existing middleware.md §5 pattern). Roles come from the speakers registry
   (`apps/doctor/services/speakers.py::SpeakerRole` — doctor/chief_doctor/nurse/manager/owner).
+
+## The fate table (`observer_proposals`) — owner 2026-07-16
+Storage: the ONE production PostgreSQL (schema `call_bot`), a NEW table — NOT rows in
+`candidate_events` (that is the girl's business history; folds iterate it — ops/analytics data
+follows the `llm_usage` precedent). Migration folder: `db/migrations/doctor/` recommended
+(the conduit's home) — Design finalizes. One row = one RAISE:
+- **who/where:** `contact_id` FK · `surface` (`doctor_1st`|`doctor_2nd`|`lab`) · chat_id+thread_id.
+- **what:** `kind` (`relay_out`|`verdict`|`repeat_entry`|`program_switch`|`clarify`) ·
+  `confidence` (`confident`|`unsure` — drove the ✅ presence) · `summary` text (human-readable
+  one-liner composed AT propose time — HITL best practice: approvers never parse JSON) ·
+  `payload` jsonb (outgoing text, file_nos, recipient, classified decision) · `proposal_msg_id`.
+- **from what:** `trigger_span` jsonb — the observed message-id window it rose from (enables
+  exact replay through `brain_fixture`).
+- **versioning:** `brain_version` (git sha of the brain rules) + `model` — without these,
+  before/after comparison of brain edits is impossible (the Langfuse dataset-regression idea).
+- **FATE:** `fate` (`confirmed` | `edited_confirmed` (+`edit_diff` jsonb before/after) |
+  `cancelled` | `superseded` (+self-FK `superseded_by`) | `expired`; NULL = pending) · `fate_at` ·
+  fate actor (id+role) · `wrong_role_presses` counter. Vocabulary mirrors the industry HITL set
+  (approve/edit/reject/respond — LangChain HITL, HumanLayer).
+- **effect:** `effect_event_id` (the produced `candidate_events` row for decisions) OR `relay`
+  jsonb (sent msg ids, recipient, `sent_at`, `answered_at`, answer msg id).
+- **Indexes:** (contact_id, created_at DESC) · (fate) · (kind, fate) · (brain_version).
+Free derivatives (queries, not new machinery): **inbox** = relays with `answered_at IS NULL`;
+**brain scorecard** = fate counts per brain_version; **misses** = decisions in candidate_events
+with no matching proposal (silent turns are already in the ф2 capture); **three latencies** =
+trigger→proposal (brain speed), proposal→fate (team speed), sent→answered (manager speed).
+Improvement loop (in-house Langfuse-style): pull `cancelled`/`expired` + misses → tune rules →
+replay the same `trigger_span`s via `brain_fixture` → compare fates before/after → ship.
+The real-dialog test (below) asserts every probe's fate row lands correctly.
 
 ## Carried ф6 bugs — in scope
 1. **Bug №1 [HIGH] — duty-scoped plan-step stamp.** `PlanStep` drops `verdict_event_id` (the fold's
