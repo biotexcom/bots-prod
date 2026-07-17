@@ -229,7 +229,7 @@ async def _state(storage: BaseStorage) -> FSMContext:
             "case_id": _CASE_ID,
             "contact_id": 77,
             "flow_run_id": "f-1",
-            "dialog_msg_ids": [601, 602],
+            "dialog_msg_ids": [601, 610],
             "confirm_body": "Вердикт: сначала лечение.",
             "confirm_toast": "Записываю вердикт…",
             "initiator_id": _DOCTOR_TG,
@@ -277,6 +277,26 @@ def _fake_confirm(seen: list[ToolContext], *, commits: bool) -> Any:
     return fake_confirm_turn
 
 
+def _fake_confirm_decision(seen: list[ToolContext]) -> Any:
+    """A confirm-turn stub that commits a NON-verdict decision (repeat-entry /
+    program-switch) — sets `decision_committed`, never `verdict_committed`."""
+
+    async def fake(
+        deps: Any,
+        *,
+        tool_context: ToolContext,
+        outcome_ok: Any,
+        on_success: Any,
+        log_extra: Any,
+    ) -> None:
+        seen.append(tool_context)
+        tool_context.signals.decision_committed = True
+        if await outcome_ok():
+            await on_success()
+
+    return fake
+
+
 async def _drive(
     cb: MagicMock,
     mocks: dict[str, Any],
@@ -315,9 +335,37 @@ async def test_press_resolves_pending_row_and_runs_confirm_under_lock() -> None:
     kwargs = mocks["board"].commit_verdict_surface.await_args.kwargs
     assert kwargs["case_id"] == _CASE_ID
     assert kwargs["verdict"].text == "Вердикт: сначала лечение."
-    assert kwargs["draft_ids"] == [601, 602]
+    # f8a §4.3: the pressed confirm (610) is the record; 601 is the drafts.
+    assert kwargs["record_msg_id"] == 610
+    assert kwargs["draft_ids"] == [601]
     assert seen and seen[0].confirmed is True
     assert await state.get_state() is None  # the dialog is over
+    await conductor.shutdown()
+
+
+async def test_repeat_entry_success_deletes_all_including_pressed_confirm() -> None:
+    # f8a §4.3 (R3): a non-verdict decision leaves NOTHING bot-authored — the
+    # pressed confirm (610) is deleted TOO, unlike a verdict (edited-in-place).
+    mocks = _mocks(row=_row(kind=ObserverProposalKind.REPEAT_ENTRY))
+    conductor = _conductor()
+    seen: list[ToolContext] = []
+    state = await _state(MemoryStorage())  # dialog_msg_ids [601, 610]
+    container = make_async_container(_Deps(conductor=conductor, **mocks))
+    handler = _handler("on_doctor_confirm")
+    cb = _cb()
+    with structlog.testing.capture_logs() as logs:
+        async with container() as request:
+            with patch(f"{_MODULE}.confirm_turn", _fake_confirm_decision(seen)):
+                await handler(
+                    cb,
+                    state=state,
+                    callback_answer=MagicMock(),
+                    dishka_container=request,
+                )
+                await asyncio.sleep(0.05)
+    mocks["board"].commit_verdict_surface.assert_not_awaited()
+    assert cb.bot.delete_messages.await_args.args == (_GROUP, [601, 610])
+    assert any(e["event"] == "observer_confirmation_deleted" for e in logs)
     await conductor.shutdown()
 
 

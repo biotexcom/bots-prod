@@ -507,6 +507,7 @@ class DoctorBoardService:
         case_id: int,
         thread_id: int,
         verdict: RecordedVerdict,
+        record_msg_id: int,
         draft_ids: list[int],
         actor_id: int,
         bot: Bot,
@@ -514,10 +515,13 @@ class DoctorBoardService:
         """Everything the doctor SEES after ✅ (§4.8) — the verdict event is
         already committed, so nothing here may undo it.
 
-        Order is fixed: (1) post the normalized verdict into the topic, (2) pin
-        it, (3) delete the interrogation drafts, (4) repaint both captions' tails
-        and the topic title, (5) record the posted message on the snapshot,
-        (6) append the VERDICT_COMMITTED case event (the rebuild's truth).
+        Order is fixed: (1) EDIT the pressed confirm (`record_msg_id`) IN PLACE
+        into the verdict record (f8a §4.3 — no fresh post; a failed edit degrades
+        to a fresh post so the record always exists), (2) pin it, (3) delete the
+        earlier interrogation drafts (`draft_ids`, EXCLUDING the record), (4)
+        repaint both captions' tails and the topic title, (5) record the message
+        on the snapshot, (6) append the VERDICT_COMMITTED case event (the
+        rebuild's truth).
 
         Steps 2–4 are pure surface: a failure logs and the chain continues (a
         doctor who pronounced must not see his verdict "fail" because a pin was
@@ -540,13 +544,33 @@ class DoctorBoardService:
         cfg = self._cfg_for_doctor(case)
         header = snapshot.header
 
-        posted = await self._sender.send_message(
-            cfg.tg_group_id,
-            message_thread_id=thread_id,
-            text=verdict_text,
-            parse_mode=None,
-        )
-        verdict_mid = posted.message_id
+        try:
+            await self._sender.edit_message_text(
+                cfg.tg_group_id, record_msg_id, verdict_text, reply_markup=None
+            )
+            verdict_mid = record_msg_id
+            logger.info(
+                "doctor_verdict_record_edited",
+                case_id=case_id,
+                message_id=verdict_mid,
+            )
+        except _DEGRADE_ERRORS as exc:
+            # The pressed confirm could not be edited (deleted / too old / blip);
+            # the record MUST exist, so fall back to posting a fresh message
+            # exactly like f7. Paged — the doctor's verdict still lands.
+            logger.error(
+                "doctor_verdict_record_edit_failed",
+                case_id=case_id,
+                message_id=record_msg_id,
+                error=str(exc),
+            )
+            posted = await self._sender.send_message(
+                cfg.tg_group_id,
+                message_thread_id=thread_id,
+                text=verdict_text,
+                parse_mode=None,
+            )
+            verdict_mid = posted.message_id
 
         try:
             await self._sender.pin_chat_message(cfg.tg_group_id, verdict_mid)

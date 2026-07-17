@@ -119,7 +119,9 @@ def _case_repo(**over: object) -> AsyncMock:
     return repo
 
 
-async def _commit(service: DoctorBoardService, *, bot: AsyncMock | None = None) -> None:
+async def _commit(
+    service: DoctorBoardService, *, bot: AsyncMock | None = None, record_msg_id: int = 610
+) -> None:
     await service.commit_verdict_surface(
         case_id=_CASE_ID,
         thread_id=_THREAD,
@@ -129,6 +131,7 @@ async def _commit(service: DoctorBoardService, *, bot: AsyncMock | None = None) 
             has_treatment=True,
             has_analyses=True,
         ),
+        record_msg_id=record_msg_id,
         draft_ids=[601, 602],
         actor_id=500,
         bot=bot or AsyncMock(),
@@ -150,22 +153,24 @@ async def test_commit_chain_runs_in_the_fixed_order() -> None:
 
         return _side
 
-    sender.send_message.side_effect = _records("post", MagicMock(message_id=777))
+    sender.edit_message_text.side_effect = _records("edit")
     sender.pin_chat_message.side_effect = _records("pin")
     sender.edit_message_caption.side_effect = _records("caption")
     sender.edit_forum_topic.side_effect = _records("title")
     repo.apply_to_snapshot.side_effect = _records(
-        "snapshot", _snapshot(verdict_message_id=777)
+        "snapshot", _snapshot(verdict_message_id=610)
     )
     repo.insert_event.side_effect = _records("event")
 
     await _commit(_service(case_repo=repo, sender=sender))
 
-    assert calls[0] == "post"
+    # f8a §4.3: step 1 EDITS the pressed confirm in place (no fresh post).
+    assert calls[0] == "edit"
     assert calls[1] == "pin"
     assert calls.index("snapshot") < calls.index("event")  # event last (G10)
     assert calls.index("caption") < calls.index("snapshot")
     assert "title" in calls
+    sender.send_message.assert_not_awaited()  # the record is the edited confirm
     assert repo.insert_event.await_args.args[1] is DoctorCaseEventType.VERDICT_COMMITTED
     payload = repo.insert_event.await_args.args[2]
     assert payload["round_no"] == 1
@@ -173,6 +178,24 @@ async def test_commit_chain_runs_in_the_fixed_order() -> None:
     assert payload["text"] == "Вердикт: сначала лечение."
     assert payload["tail"] == "· 🤒🧪 Лечение и анализы"
     assert payload["glyphs"] == "🤒🧪"
+
+
+async def test_edit_failure_degrades_to_fresh_post() -> None:
+    # f8a §4.3: if the pressed confirm can't be edited (deleted / too old), the
+    # record MUST exist — fall back to posting a fresh message; pin + event still
+    # land, and the failure is paged.
+    repo = _case_repo()
+    sender = AsyncMock()
+    sender.edit_message_text.side_effect = TelegramBadRequest(
+        method=MagicMock(), message="message to edit not found"
+    )
+    sender.send_message.return_value = MagicMock(message_id=999)
+    with structlog.testing.capture_logs() as logs:
+        await _commit(_service(case_repo=repo, sender=sender))
+    assert any(e["event"] == "doctor_verdict_record_edit_failed" for e in logs)
+    sender.send_message.assert_awaited_once()  # the fallback fresh post
+    sender.pin_chat_message.assert_awaited_once_with(_GROUP, 999)
+    repo.insert_event.assert_awaited_once()  # the verdict still commits
 
 
 async def test_a_failed_pin_degrades_and_the_chain_continues() -> None:

@@ -599,6 +599,14 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
             # `verdict_committed` — constructing the enum FAILS LOUD if the two
             # signals ever drift (a rejected girl once rendered as accepted).
             kind = DoctorVerdictKind(signals.verdict_kind or "")
+            # f8a §4.3: the pressed confirm BECOMES the pinned verdict record
+            # (edited in place); the earlier bot replies are the drafts to delete.
+            record_msg_id = message.message_id
+            draft_ids = [
+                int(i)
+                for i in fresh.get("dialog_msg_ids", [])
+                if int(i) != record_msg_id
+            ]
             await board.commit_verdict_surface(
                 case_id=case.id,
                 thread_id=thread_id,
@@ -608,17 +616,22 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
                     has_treatment=signals.verdict_has_treatment,
                     has_analyses=signals.verdict_has_analyses,
                 ),
-                draft_ids=[int(i) for i in fresh.get("dialog_msg_ids", [])],
+                record_msg_id=record_msg_id,
+                draft_ids=draft_ids,
                 actor_id=cb.from_user.id,
                 bot=bot,
             )
         else:
-            # A non-verdict decision (repeat-entry / program-switch, Task 7):
-            # no pin chain — just the drafts cleanup.
-            await delete_messages_chunked(
-                bot,
-                message.chat.id,
-                [int(i) for i in fresh.get("dialog_msg_ids", [])],
+            # A non-verdict decision (repeat-entry / program-switch): R3 deletes
+            # ALL bot ids INCLUDING the pressed confirm (the recolor + card +
+            # journal are the record — nothing to keep in the topic).
+            deleted = [int(i) for i in fresh.get("dialog_msg_ids", [])]
+            await delete_messages_chunked(bot, message.chat.id, deleted)
+            logger.info(
+                "observer_confirmation_deleted",
+                pid=row.id,
+                kind=row.kind.value,
+                count=len(deleted),
             )
         await state.clear()
         await leave_claude_surface(
