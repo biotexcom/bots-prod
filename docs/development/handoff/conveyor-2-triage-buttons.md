@@ -246,7 +246,38 @@ Two owner-decided work fronts on top of the shipped f7 observer:
       by construction — the lab collects the ОЖИДАЕТСЯ panel and dispatch happens only
       when COLLECTED; if a gap ever reaches the doctor it is OUR pipeline bug → page the
       developers' error topic, NEVER ask the manager to fetch the analysis.
-  11. *LIVE PROBE ANCHOR — the Дусбаева Дилшода case (the live «Первичка» group,
+  11. *The LAB GENERAL thread GETS the observer (owner, 2026-07-17 midday — PARTIALLY
+      revises the same morning's "both Generals untouched" ruling; the §4.19 shelf itself
+      stays deferred).* Terminology first (owner): what code calls "General" is the
+      forum's renamed General thread — «Анализы» in the lab group, «Заключения» in the
+      doctor group; the f8 Design MUST verify the exact thread topology in code. The LAB
+      general thread (where managers/the doctor talk to the lab about girl-less matters —
+      «до скольки работаете», «привезу двоих») runs the SAME observer as girl topics
+      MINUS the girl-bound tools: silent default, no-button questions, relay proposals
+      with ✅ (operator ↔ manager/doctor), fates recorded, the deletion rules identical;
+      no verdicts, no card writes — nothing to write to. Today that thread is deliver-only
+      (C26) — f8 flips it. The DOCTOR group needs nothing: general discussion does not
+      exist there by design — «Заключения» is the board (bot cards only), ALL doctor-group
+      conversation lives in per-girl topics.
+  12. *FILES in the lab general thread ride the standard intake look:* DB known-file
+      check (hash / telegram id) → vision glance → full read only if needed → then the
+      non-analysis fork (item 5: ask / relay with the file attached). Same pipeline, no
+      special case.
+  13. *ONE CARD CORE in `libs/` — an f8 task (owner, 2026-07-17: "они просто идентичны").*
+      Code-verified this session: the two board renders (`apps/lab/features/board/
+      render.py` vs `apps/doctor/features/board/render.py`) are structural twins — the
+      SAME function set (`jump_link` / `short_name` / `topic_title` / `program_emoji` /
+      `card_keyboard` / `_list_toggle_btn`), the same [Список][Топик] button pair, the
+      same blue-primary buttons with the Топик button turning into a GREEN success
+      URL jump-link once the topic exists (both files say it in nearly identical
+      comments). Surface-specific is only the FILLING: language (UZ/RU), status vs
+      verdict glyphs, checklist content, callback/template classes. f8 Design/Plan MUST
+      verify the identity line-by-line (popups, repaint mechanics, pinned anchor, rebuild
+      after sweep) and extract the shared card core into `libs/` with per-surface
+      flavors — f8 is the cheapest moment (the rights protocol reworks both groups'
+      keyboards anyway). The potential pipeline's manager cards are the rule-of-three
+      third relative — NOT to be migrated in f8, only kept in mind for the core's shape.
+  14. *LIVE PROBE ANCHOR — the Дусбаева Дилшода case (the live «Первичка» group,
       2026-07-16 08:29 → 2026-07-17 13:19; owner screenshots reviewed this session).*
       One real case exercising most of the new rules at once — add it to the Execute-end
       probe list: (turn 1) the doctor replies to the manager's morning ask onto 3 PDFs:
