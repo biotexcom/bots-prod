@@ -400,6 +400,17 @@ owner-allow-list one-liner, lab button gating, designated-presser columns on
 `observer_proposals`, probe re-pointing) PLUS the three brain-tuning `1-observer.md` changes.
 Weigh whether one phase holds it (plan cap = 16 tasks; the map row alone was sized ~11–13) —
 an owner re-slice question if it does not fit.
+Owner-ORDERED f8 additions (2026-07-17): (a) the RelayExecutor analytics-dup window MUST
+close (atomic decision+fate write — see the residual below) and (b) the type-design fixes
+in the proposals block MUST land — both are firm phase tasks now, not options.
+**Execute-end acceptance duty (owner, 2026-07-17):** extend the probe belt with one probe
+per protocol NEWLY decided in this hand-off — file-always-shown (incl. a verdict basis),
+immediate keyboard-strip on a superseded message + the «⬇️ Устарело — новое предложение
+ниже» toast, deletion-after-✅ (no stamps), silent-group failure handling + error toasts,
+named rights toasts on all three buttons — EACH anchored on a REAL `others/harvest`
+situation. The owner's standing rule: every case has a live corpus example — take it,
+never stage a synthetic dialog where a real one exists (thread-id anchors like the
+FILE-REFERENCE item-1..4 lists).
 
 ## READ-FIRST
 1. `docs/development/plans/2026-07-09-conveyor-2-doctor-design.md` §4.23-A (map) + §4.17-B/C
@@ -445,10 +456,12 @@ an owner re-slice question if it does not fit.
   lines in the gitignored `probes/probe_lib.py`, grep `_TURN_TIMES`). Owner requirement:
   report per-turn wall seconds on every sweep + name the conductor's 3 s debounce (max 15 s)
   when quoting production numbers.
-- **RelayExecutor residual (post-work CR2, documented):** a failure exactly between the sink
-  write and the fate write can still duplicate the `doctor_message` candidate event on a
-  retry press (delivery itself is duplicate-safe via the relay stamp) — narrow window,
-  analytics-only dup; fix would need an event-id marker inside the relay stamp.
+- **RelayExecutor residual (post-work CR2) — owner-ORDERED f8 fix (2026-07-17, no longer
+  informational):** a failure exactly between the sink write and the fate write can still
+  duplicate the `doctor_message` candidate event on a retry press (delivery itself is
+  duplicate-safe via the relay stamp) — narrow window, analytics-only dup. f8 MUST make the
+  pair atomic/idempotent (e.g. an event-id marker inside the relay stamp) so no retry press
+  can ever duplicate the event row.
 - The probe scratch DB `observer_probe_f7` persists on the test PG (:5433) as evidence —
   tmpfs, auto-clears on container restart.
 - process-observations appended this session: 2 (f7 Post-work — mypy-on-tests debt
@@ -465,16 +478,16 @@ Design — invoke `dev-design` → `docs/development/plans/<date>-conveyor-2-tri
 - Deployment (owner big-bang). Do NOT merge to `main`.
 
 ## ⚠️ Owner — proposals (carried from f7 Post-work; owner decides)
-- **Non-owner-fixed display wordings shipped in f7 (approve or reword):**
-  `ObserverTemplates.relay_preview_to_manager()` / `.relay_preview_to_lab()`,
-  `.relay_no_manager()`, `.recipient_lab_name()` («лаборатория»/«laboratoriya»),
-  `.recipient_manager_name()` («менеджер»/«menejer»). Plus the f8 smart-toast draft
-  «Подтвердить может: {имя}» (protocol item 3) — approve at f8 Design.
-- **Cyrillic sweep beyond the operator bundles?** Remaining homes: `ai/common/rules/`
-  (5 RU lines in `dialog-output.md`), the normalizer glossary rules, the bilingual
-  qa-assistant skills. Say the word and a follow-up sweeps them.
-- **Type-design deferrals from the f7 post-work review (worth an f8/f9 task if the fate
-  table grows consumers):** typed per-kind payload models for `observer_proposals.payload`
+- **Non-owner-fixed display wordings still needing approval at f8 Design (only these two):**
+  `ObserverTemplates.relay_preview_to_manager()` / `.relay_preview_to_lab()` (the header
+  gains the manager's NAME per FILE-REFERENCE item 6 — approve the final form) and the f8
+  smart-toast draft «Подтвердить может: {имя}» (rights protocol item 3). CLOSED by the
+  owner 2026-07-17, do NOT re-ask: `.relay_no_manager()` — the no-manager situation cannot
+  occur in this business (every girl in потенциальные has her manager by construction; the
+  code guard stays as a dead safety net, its wording needs no approval);
+  `.recipient_*_name()` stamp words — stamps retired by the DELETION protocol, MOOT.
+- **Type-design fixes — owner-ORDERED f8 tasks (2026-07-17; no longer optional
+  deferrals):** typed per-kind payload models for `observer_proposals.payload`
   (the `RELAY_OUT` shape is consumed via bare `.get()` chains; an unknown `recipient`
   silently routes to lab), a `TriggerSpan` value type instead of the 2-key dict convention,
   narrow Protocol slices for `ObserverProposalsRepo` (DI rule 14 — today every consumer
