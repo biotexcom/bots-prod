@@ -2093,6 +2093,14 @@ phase's Plan reads ONLY the slices named in its row. Operating rules:
 | ф8 | `conveyor-2-triage-buttons` | bare files triaged; girl-less conversations stored | §4.17-B/C · §4.19 | ф7 | ~11–13 |
 | ф9 | `conveyor-2-questions` | program questions + multi-party decisions + repeat entries | §4.14 · §4.18-B3/B4 + C · §4.15-6/8/9 | ф8 (the §4.18-C4 storage rides on the ф8 shelf) | ~13–15 |
 
+> **ф8 re-slice note (owner-approved 2026-07-17, f8 Design).** The ф8 row above is
+> executed as THREE phases — ф8а `conveyor-2-press-protocol` → ф8б `conveyor-2-file-triage`
+> → ф8в `conveyor-2-lab-parity` — per the owner-approved f8 design
+> (`2026-07-17-conveyor-2-triage-buttons-design.md`, §3/§3.1 R1), which is the ф8 phase
+> spec; its §2 supersession record also retires this design's §4.17-C smart-buttons
+> framework and §4.17-B's ladder/buttoned-question details (LAB PARITY protocol,
+> owner 2026-07-17). ф9's dependency reads «ф8» = ф8в complete.
+
 **B. Dedupe — one rule, one home (12 families; «→» = the decision):**
 1. **Uzbek Latin — 4 drifting copies** (lab `CLAUDE.md` §Language: fullest, transliteration of
    copied content «УЗИ → UZI»; `messaging.md` one-liner; normalizer `CLAUDE.md` one-liner;
