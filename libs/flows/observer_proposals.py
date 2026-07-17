@@ -70,6 +70,33 @@ class ProposalFate(StrEnum):
     EXPIRED = "expired"
 
 
+class PressClass(StrEnum):
+    """A relay's press class (f8a §4.1): a plain Q&A the AUTHOR confirms travels
+    vs a medical INSTRUCTION the duty doctor confirms. Brain-facing vocabulary,
+    pinned byte-identical in `tests/apps/doctor/test_brain_contract.py`."""
+
+    QA = "qa"
+    INSTRUCTION = "instruction"
+
+
+class PresserCriterion(StrEnum):
+    """Why a row's designated presser was chosen — the analytics key for the
+    press-rights split (f8a §4.1). Brain-facing; contract-pinned."""
+
+    AUTHOR_RELAY = "author_relay"
+    DOCTOR_DECISION = "doctor_decision"
+
+
+@dataclass(frozen=True, slots=True)
+class DesignatedPresser:
+    """The single finger a proposal's buttons wait for (f8a §4.1): the case duty
+    doctor for a decision, the citing author for a qa relay."""
+
+    telegram_id: int
+    role: str  # SpeakerRole value: doctor|chief_doctor|nurse
+    name: str
+
+
 @dataclass(frozen=True, slots=True)
 class ProposalRow:
     """One observer_proposals row (jsonb fields already decoded by the codec)."""
@@ -97,6 +124,14 @@ class ProposalRow:
     effect_event_id: int | None
     relay: dict[str, Any] | None
     created_at: datetime | None
+    # f8a designated-presser columns (mig conduit/009) — defaulted so every
+    # existing constructor still builds.
+    designated_presser_id: int | None = None
+    designated_presser_role: str | None = None
+    designated_presser_name: str | None = None
+    presser_criterion: str | None = None
+    presser_rationale: str | None = None
+    last_press_error: str | None = None
 
 
 def _row_from(rec: asyncpg.Record) -> ProposalRow:
@@ -124,14 +159,22 @@ def _row_from(rec: asyncpg.Record) -> ProposalRow:
         effect_event_id=rec["effect_event_id"],
         relay=rec["relay"],
         created_at=rec["created_at"],
+        designated_presser_id=rec["designated_presser_id"],
+        designated_presser_role=rec["designated_presser_role"],
+        designated_presser_name=rec["designated_presser_name"],
+        presser_criterion=rec["presser_criterion"],
+        presser_rationale=rec["presser_rationale"],
+        last_press_error=rec["last_press_error"],
     )
 
 
 _INSERT = """
 INSERT INTO call_bot.observer_proposals
     (contact_id, surface, chat_id, thread_id, kind, confidence, summary,
-     payload, trigger_span, brain_version, model)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+     payload, trigger_span, brain_version, model,
+     designated_presser_id, designated_presser_role, designated_presser_name,
+     presser_criterion, presser_rationale)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
 RETURNING id
 """
 
@@ -161,8 +204,13 @@ class ObserverProposalsRepo:
         payload: dict[str, Any],
         trigger_span: dict[str, Any],
         model: str,
+        designated_presser: DesignatedPresser | None = None,
+        presser_criterion: PresserCriterion | None = None,
+        presser_rationale: str | None = None,
     ) -> int:
-        """Insert-before-post (G4): the row exists before the proposal message."""
+        """Insert-before-post (G4): the row exists before the proposal message.
+        The designated-presser triple (f8a) is stamped here when the raiser
+        knows the finger the buttons wait for; NULL falls back to the gate."""
         pid = await self._pool.fetchval(
             _INSERT,
             contact_id,
@@ -176,6 +224,11 @@ class ObserverProposalsRepo:
             trigger_span,
             self._brain_version,
             model,
+            designated_presser.telegram_id if designated_presser else None,
+            designated_presser.role if designated_presser else None,
+            designated_presser.name if designated_presser else None,
+            presser_criterion.value if presser_criterion else None,
+            presser_rationale,
         )
         assert pid is not None  # INSERT..RETURNING always yields
         return int(pid)
@@ -243,6 +296,29 @@ class ObserverProposalsRepo:
             answer_msg_id,
         )
 
+    async def set_press_error(self, pid: int, category: str) -> None:
+        """Stash the classified category of the last FAILED press (f8a §4.5) so
+        the next press on the same row can re-toast it and retry."""
+        await self._pool.execute(
+            "UPDATE call_bot.observer_proposals SET last_press_error = $2"
+            " WHERE id = $1",
+            pid,
+            category,
+        )
+
+    async def record_relay_event_id(self, pid: int, event_id: int) -> None:
+        """Stamp the produced doctor_message event id into the relay jsonb the
+        moment the sink insert returns (f8a §4.6) — a killed-then-resumed press
+        reads it and never re-inserts."""
+        await self._pool.execute(
+            "UPDATE call_bot.observer_proposals"
+            " SET relay = coalesce(relay, '{}'::jsonb) || jsonb_build_object("
+            "     'event_id', $2::bigint)"
+            " WHERE id = $1",
+            pid,
+            event_id,
+        )
+
     async def bump_wrong_role(self, pid: int) -> None:
         """Count a rights-refused ✅ press on this proposal (analytics)."""
         await self._pool.execute(
@@ -280,6 +356,25 @@ class ObserverProposalsRepo:
             chat_id,
             thread_id,
             kind.value,
+        )
+        return None if rec is None else _row_from(rec)
+
+    async def pending_by_msg_id(
+        self, chat_id: int, thread_id: int | None, msg_id: int
+    ) -> ProposalRow | None:
+        """The pending proposal whose keyboard-carrier message is `msg_id` — the
+        press-side "which proposal does THIS pressed message belong to" resolve
+        (f8a §4.1, Amendment 1). Supersede is PER-KIND, so a pending VERDICT and
+        a pending RELAY_OUT legally coexist; resolving by stash/latest alone
+        would mis-target the press and mis-fire the outdated toast on the second
+        one. `set_msg_id` stores `msg_ids[-1]` (the keyboard carrier), so a
+        multi-part confirm resolves by its last part."""
+        rec = await self._pool.fetchrow(
+            f"SELECT * FROM call_bot.observer_proposals WHERE {_TOPIC_WHERE}"
+            " AND proposal_msg_id = $3 AND fate IS NULL",
+            chat_id,
+            thread_id,
+            msg_id,
         )
         return None if rec is None else _row_from(rec)
 

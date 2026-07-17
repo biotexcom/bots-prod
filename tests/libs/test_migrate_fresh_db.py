@@ -74,13 +74,14 @@ async def test_fresh_db_migrations_complete(fresh_db_pool: asyncpg.Pool) -> None
     applied = await fresh_db_pool.fetchval(
         "SELECT count(*) FROM call_bot.applied_migrations"
     )
-    assert applied == 44  # 22 call_bot + 3 potential + 8 lab + 8 conduit + 3 doctor
+    assert applied == 45  # 22 call_bot + 3 potential + 8 lab + 9 conduit + 3 doctor
     # (fix-2b: +call_bot/022 drop-topic-cols, +lab/007 slotted-file-id index)
     # (ф2 capture: +conduit/006 brain_dialogs + brain_dialog_turns)
     # (ф4 core: +call_bot/023 doctor registry, +doctor/001 doctor_cases pair)
     # (ф5а: +doctor/002 group_db_id + thread index, +lab/008 thread index)
     # (ф5а post-work: +doctor/003 group_db_id FK index — database.md §1)
     # (f7 observer: +conduit/007 observer_proposals fate table)
+    # (f8a: +conduit/009 designated-presser columns)
 
     for table in (
         "contacts",

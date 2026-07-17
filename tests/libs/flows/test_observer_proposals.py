@@ -18,8 +18,10 @@ import structlog.testing
 from aiogram.exceptions import TelegramBadRequest
 
 from libs.flows.observer_proposals import (
+    DesignatedPresser,
     ObserverProposalKind,
     ObserverProposalsRepo,
+    PresserCriterion,
     ProposalConfidence,
     ProposalFate,
     ProposalRow,
@@ -180,6 +182,67 @@ async def test_chain_first_payload_walks_to_head(test_pool: asyncpg.Pool) -> Non
     await repo.mark_superseded(second, third)
     assert await repo.chain_first_payload(third) == {"text": "v1"}
     assert await repo.chain_first_payload(first) == {"text": "v1"}
+
+
+@_db_test
+async def test_insert_raise_stores_designated_presser(test_pool: asyncpg.Pool) -> None:
+    repo = _repo(test_pool)
+    chat = next(_chat_ids)
+    pid = await repo.insert_raise(
+        contact_id=None,
+        surface="doctor_1st",
+        chat_id=chat,
+        thread_id=7,
+        kind=ObserverProposalKind.VERDICT,
+        confidence=ProposalConfidence.CONFIDENT,
+        summary="s",
+        payload={},
+        trigger_span={},
+        model="sonnet-5",
+        designated_presser=DesignatedPresser(
+            telegram_id=500, role="doctor", name="Duty Doctor"
+        ),
+        presser_criterion=PresserCriterion.DOCTOR_DECISION,
+        presser_rationale="case duty",
+    )
+    row = await repo.get(pid)
+    assert row is not None
+    assert row.designated_presser_id == 500
+    assert row.designated_presser_role == "doctor"
+    assert row.designated_presser_name == "Duty Doctor"
+    assert row.presser_criterion == "doctor_decision"
+    assert row.presser_rationale == "case duty"
+    assert row.last_press_error is None
+
+
+@_db_test
+async def test_set_press_error_and_relay_event_id(test_pool: asyncpg.Pool) -> None:
+    repo = _repo(test_pool)
+    chat = next(_chat_ids)
+    pid = await _raise(repo, chat, kind=ObserverProposalKind.RELAY_OUT)
+    await repo.set_press_error(pid, "timeout")
+    await repo.record_relay_event_id(pid, 7100)
+    row = await repo.get(pid)
+    assert row is not None
+    assert row.last_press_error == "timeout"
+    assert row.relay == {"event_id": 7100}
+
+
+@_db_test
+async def test_pending_by_msg_id_resolves_across_kinds(test_pool: asyncpg.Pool) -> None:
+    repo = _repo(test_pool)
+    chat = next(_chat_ids)
+    pid_v = await _raise(repo, chat, kind=ObserverProposalKind.VERDICT)
+    pid_r = await _raise(repo, chat, kind=ObserverProposalKind.RELAY_OUT)
+    await repo.set_msg_id(pid_v, 601)
+    await repo.set_msg_id(pid_r, 602)
+    found_r = await repo.pending_by_msg_id(chat, 7, 602)
+    found_v = await repo.pending_by_msg_id(chat, 7, 601)
+    assert found_r is not None and found_r.id == pid_r
+    assert found_v is not None and found_v.id == pid_v
+    assert await repo.pending_by_msg_id(chat, 7, 603) is None
+    await repo.set_fate(pid_r, ProposalFate.CANCELLED, actor_id=1)
+    assert await repo.pending_by_msg_id(chat, 7, 602) is None  # fated
 
 
 # -- pure helpers -----------------------------------------------------------
