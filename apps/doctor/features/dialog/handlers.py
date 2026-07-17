@@ -44,6 +44,7 @@ from libs.core.timezone import now_tashkent
 from libs.doctor_link import DoctorVerdictKind
 from libs.flows.brain_dialog import BrainDialogSG, confirm_turn
 from libs.flows.observer_proposals import (
+    DesignatedPresser,
     ObserverProposalKind,
     ObserverProposalsRepo,
     ProposalFate,
@@ -58,6 +59,7 @@ from libs.models.enums import Surface
 from libs.telegram.delete_messages import delete_messages_chunked
 from libs.telegram.direct_address import is_direct_address
 from libs.templates.flows import FlowPrompts
+from libs.templates.observer import ObserverTemplates
 from libs.templates.topic_group import TopicGroupTemplates
 from libs.vision.transcribe import (
     VOICE_TRANSCRIPT_PREFIX,
@@ -185,59 +187,143 @@ def create_doctor_dialog_router() -> Router:
         StateFilter(BrainDialogSG.in_dialog),
         FlowStepCb.filter(F.step == FlowStepAction.EDIT),
     )
-    async def on_doctor_edit(cb: CallbackQuery) -> None:
-        # ✏️ toast REMOVED (f7 locked rule 11): the middleware auto-answers
-        # silently; a typed correction remains the edit (A4 unchanged).
-        force_ru()
+    @flags.callback_answer(pre=False)
+    @inject
+    async def on_doctor_edit(
+        cb: CallbackQuery,
+        state: FSMContext,
+        callback_answer: CallbackAnswer,
+        dialog: FromDishka[DoctorDialogService],
+        proposals: FromDishka[ObserverProposalsRepo],
+    ) -> None:
+        await _run_doctor_edit(cb, state, callback_answer, dialog, proposals)
 
     @router.callback_query(
         StateFilter(BrainDialogSG.in_dialog),
         FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
     )
+    @flags.callback_answer(pre=False)
     @inject
     async def on_doctor_cancel(
         cb: CallbackQuery,
         state: FSMContext,
+        callback_answer: CallbackAnswer,
+        dialog: FromDishka[DoctorDialogService],
         manager: FromDishka[DoctorOperatorProcessManager],
         proposals: FromDishka[ObserverProposalsRepo],
     ) -> None:
-        assert cb.bot is not None
-        assert cb.message is not None
-        assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
-        assert cb.from_user is not None
-        data = await state.get_data()
-        case_id = int(data.get("case_id") or 0)
+        await _run_doctor_cancel(cb, state, callback_answer, dialog, manager, proposals)
+
+    return router
+
+
+async def _run_doctor_edit(
+    cb: CallbackQuery,
+    state: FSMContext,
+    callback_answer: CallbackAnswer,
+    dialog: DoctorDialogService,
+    proposals: ObserverProposalsRepo,
+) -> None:
+    """✏️ under the SAME lock as ✅ (f8a §4.1): a wrong presser is refused with a
+    toast; a legal presser's ✏️ stays a silent no-op (the typed correction
+    remains the edit, A4 unchanged; the middleware auto-answers)."""
+    force_ru()
+    assert cb.message is not None
+    assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
+    assert cb.from_user is not None
+    topic = await dialog.case_for_topic(
+        chat_id=cb.message.chat.id, thread_id=cb.message.message_thread_id
+    )
+    if topic is None:
+        return  # topic gone mid-dialog: ungated silent no-op (as today)
+    data = await state.get_data()
+    await _press_gate(
+        cb,
+        callback_answer,
+        dialog=dialog,
+        proposals=proposals,
+        topic=topic,
+        data=data,
+        presser_id=cb.from_user.id,
+    )
+
+
+async def _run_doctor_cancel(
+    cb: CallbackQuery,
+    state: FSMContext,
+    callback_answer: CallbackAnswer,
+    dialog: DoctorDialogService,
+    manager: DoctorOperatorProcessManager,
+    proposals: ObserverProposalsRepo,
+) -> None:
+    """◀ under the SAME lock as ✅ (f8a §4.1): a wrong presser is refused; else
+    the pending row is cancelled and the drafts cleaned up."""
+    assert cb.bot is not None
+    assert cb.message is not None
+    assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
+    assert cb.from_user is not None
+    data = await state.get_data()
+    case_id = int(data.get("case_id") or 0)
+    topic = await dialog.case_for_topic(
+        chat_id=cb.message.chat.id, thread_id=cb.message.message_thread_id
+    )
+    if topic is not None:
+        gate = await _press_gate(
+            cb,
+            callback_answer,
+            dialog=dialog,
+            proposals=proposals,
+            topic=topic,
+            data=data,
+            presser_id=cb.from_user.id,
+        )
+        if gate is None:
+            return  # refused / stale / outdated — nothing cancelled
+        row: ProposalRow | None = gate[0]
+    else:
+        # topic gone mid-dialog: proceed UNGATED exactly as today.
         row = await resolve_pending_row(
             proposals,
             data,
             chat_id=cb.message.chat.id,
             thread_id=cb.message.message_thread_id,
         )
-        if row is not None:
-            await proposals.set_fate(
-                row.id, ProposalFate.CANCELLED, actor_id=cb.from_user.id
-            )
-            logger.info(
-                "observer_proposal_cancelled",
-                pid=row.id,
-                kind=row.kind.value,
-                manager_id=cb.from_user.id,
-            )
-        draft_ids = [int(i) for i in data.get("dialog_msg_ids", [])]
-        await delete_messages_chunked(cb.bot, cb.message.chat.id, draft_ids)
-        await state.clear()
-        await leave_claude_surface(
-            case_id,
-            (manager,),
-            operator_id=int(data.get("initiator_id") or cb.from_user.id),
+    if row is not None:
+        await proposals.set_fate(
+            row.id, ProposalFate.CANCELLED, actor_id=cb.from_user.id
         )
         logger.info(
-            "doctor_dialog_cancelled",
-            case_id=case_id,
-            flow_run_id=str(data.get("flow_run_id", "")),
+            "observer_proposal_cancelled",
+            pid=row.id,
+            kind=row.kind.value,
+            manager_id=cb.from_user.id,
         )
+    draft_ids = [int(i) for i in data.get("dialog_msg_ids", [])]
+    await delete_messages_chunked(cb.bot, cb.message.chat.id, draft_ids)
+    await state.clear()
+    await leave_claude_surface(
+        case_id,
+        (manager,),
+        operator_id=int(data.get("initiator_id") or cb.from_user.id),
+    )
+    logger.info(
+        "doctor_dialog_cancelled",
+        case_id=case_id,
+        flow_run_id=str(data.get("flow_run_id", "")),
+    )
 
-    return router
+
+def _required_presser(row: ProposalRow) -> DesignatedPresser | None:
+    """The finger a proposal's buttons wait for, from its stamped columns (f8a
+    §4.1). NULL columns → None (a legacy row / clarify — the caller decides the
+    fallback: a decision falls back to the case duty doctor, a relay stays open)."""
+    if row.designated_presser_id is None:
+        return None
+    return DesignatedPresser(
+        telegram_id=row.designated_presser_id,
+        role=row.designated_presser_role or "doctor",
+        name=row.designated_presser_name or "",
+    )
 
 
 async def _press_gate(
@@ -249,43 +335,73 @@ async def _press_gate(
     topic: TopicCase,
     data: dict[str, Any],
     presser_id: int,
-) -> tuple[ProposalRow, Any, DecisionKind | None] | None:
-    """§4.5 steps 1-2. Resolve the pending proposal row — missing/fated = a
-    stale keyboard (superseded race): strip it, log, nothing commits. Then the
-    rights gate for DECISION kinds only (Clarify 6; the matrix is per person
-    per group, owner 2026-07-16) — refused → toast + counter. Returns
-    (row, actor, decision_kind) or None when the press must not run."""
+) -> tuple[ProposalRow, DesignatedPresser | None, DecisionKind | None] | None:
+    """f8a §4.1 press gate for ✅/✏️/◀. Resolve the pressed proposal by its OWN
+    message id FIRST (side-by-side pending kinds are legal — Amendment 1); an
+    outdated press (a DIFFERENT proposal is pending) strips the pressed keyboard
+    + toasts «⬇️ Устарело …»; nothing pending is a silent stale strip. Then the
+    FINGER gate: the designated presser must match — a wrong CLINIC member gets
+    the NAMED toast, anyone else the no-access toast, either way a wrong-role
+    bump; the keyboard survives. Returns (row, required_presser, decision_kind)
+    or None when nothing may run."""
     assert cb.bot is not None
     assert cb.message is not None
     assert not isinstance(cb.message, InaccessibleMessage)
-    row = await resolve_pending_row(
-        proposals,
-        data,
-        chat_id=cb.message.chat.id,
-        thread_id=cb.message.message_thread_id,
-    )
+    chat_id = cb.message.chat.id
+    thread_id = cb.message.message_thread_id
+    pressed_msg_id = cb.message.message_id
+    row = await proposals.pending_by_msg_id(chat_id, thread_id, pressed_msg_id)
     if row is None:
+        fallback = await resolve_pending_row(
+            proposals, data, chat_id=chat_id, thread_id=thread_id
+        )
         with contextlib.suppress(TelegramBadRequest):
             await cb.bot.edit_message_reply_markup(
-                chat_id=cb.message.chat.id,
-                message_id=cb.message.message_id,
-                reply_markup=None,
+                chat_id=chat_id, message_id=pressed_msg_id, reply_markup=None
             )
-        logger.info(
-            "observer_confirm_stale_row",
-            case_id=topic.case.id,
-            manager_id=presser_id,
-            chat_id=cb.message.chat.id,
-            thread_id=cb.message.message_thread_id,
-        )
+        if fallback is not None:
+            with contextlib.suppress(TelegramBadRequest):
+                await cb.answer(text=ObserverTemplates.outdated_toast())
+            callback_answer.disable()
+            logger.info(
+                "observer_outdated_press",
+                case_id=topic.case.id,
+                manager_id=presser_id,
+                pid=fallback.id,
+                pressed_msg_id=pressed_msg_id,
+            )
+        else:
+            logger.info(
+                "observer_confirm_stale_row",
+                case_id=topic.case.id,
+                manager_id=presser_id,
+                chat_id=chat_id,
+                thread_id=thread_id,
+            )
         return None
     decision_kind = _DECISION_KINDS.get(row.kind)
-    actor = None
-    if decision_kind is not None:
-        actor = await dialog.decision_actor_for(
-            topic, kind=decision_kind, telegram_id=presser_id
-        )
-        if actor is None:
+    required = _required_presser(row)
+    if required is None and decision_kind is not None:
+        # A legacy decision row (NULL columns) falls back to the case duty doctor.
+        required = await dialog.designated_presser_for(topic)
+    if required is not None and required.telegram_id != presser_id:
+        await proposals.bump_wrong_role(row.id)
+        if await dialog.is_clinic_member(topic, telegram_id=presser_id):
+            with contextlib.suppress(TelegramBadRequest):
+                await cb.answer(
+                    text=ObserverTemplates.press_owner_toast(required.name)
+                )
+            logger.info(
+                "observer_press_owner_refused",
+                case_id=topic.case.id,
+                manager_id=presser_id,
+                pid=row.id,
+                kind=row.kind.value,
+                required_id=required.telegram_id,
+            )
+        else:
+            with contextlib.suppress(TelegramBadRequest):
+                await cb.answer(text=TopicGroupTemplates.no_access())
             logger.info(
                 "observer_confirm_refused_no_rights",
                 case_id=topic.case.id,
@@ -293,12 +409,9 @@ async def _press_gate(
                 kind=row.kind.value,
                 pid=row.id,
             )
-            await proposals.bump_wrong_role(row.id)
-            with contextlib.suppress(TelegramBadRequest):
-                await cb.answer(text=TopicGroupTemplates.no_access())
-            callback_answer.disable()
-            return None
-    return row, actor, decision_kind
+        callback_answer.disable()
+        return None
+    return row, required, decision_kind
 
 
 async def _write_decision_fate(
@@ -437,7 +550,7 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
     )
     if gate is None:
         return
-    row, actor, decision_kind = gate
+    row, required, _decision_kind = gate
 
     flow_run_id = str(data.get("flow_run_id", ""))
     log_extra: dict[str, Any] = {
@@ -448,10 +561,10 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
     }
     key = TopicKey(chat_id=cb.message.chat.id, thread_id=cb.message.message_thread_id)
 
-    # 3. Flash the brain-precomposed toast. Strip-on-success (G7): decisions
-    # strip with the flash (the confirm turn re-presents on failure); a relay
-    # keeps its buttons until the send succeeds (Task 8 strips there).
-    await _flash_toast(cb, callback_answer, data, strip=decision_kind is not None)
+    # 3. Flash the brain-precomposed toast. NO strip here (f8a §4.5): a failed
+    # press must keep live buttons — strip-on-SUCCESS lands with the deletion
+    # tasks (verdict edit-in-place T9, relay delete T7).
+    await _flash_toast(cb, callback_answer, data)
 
     tool_context = _tool_context(
         bot=cb.bot,
@@ -475,7 +588,7 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
         await _write_decision_fate(
             proposals,
             row,
-            actor_role=actor.clinician_kind if actor is not None else None,
+            actor_role=required.role if required is not None else None,
             presser_id=presser_id,
             effect_id=getattr(tool_context.signals, "decision_event_id", None),
         )
@@ -559,24 +672,15 @@ async def _flash_toast(
     cb: CallbackQuery,
     callback_answer: CallbackAnswer,
     data: dict[str, Any],
-    *,
-    strip: bool,
 ) -> None:
     """The ✅ toast fires NOW — the brain pre-composed it on the confirm turn; the
-    outcome arrives a model-turn later, past Telegram's answer window. `strip`
-    pulls the pressed keyboard with the flash (decisions); a relay keeps its
-    buttons until the send succeeds (G7 strip-on-success)."""
+    outcome arrives a model-turn later, past Telegram's answer window. No strip
+    (f8a §4.5): the keyboard survives a failed press; strip-on-SUCCESS lands with
+    the deletion tasks (verdict edit-in-place T9, relay delete T7)."""
     toast = str(data.get("confirm_toast") or "") or FlowPrompts.brain_doing()
     with contextlib.suppress(TelegramBadRequest):
         await cb.answer(text=toast)
     callback_answer.disable()
-    if strip and cb.bot is not None and cb.message is not None:
-        with contextlib.suppress(TelegramBadRequest):
-            await cb.bot.edit_message_reply_markup(
-                chat_id=cb.message.chat.id,
-                message_id=cb.message.message_id,
-                reply_markup=None,
-            )
 
 # f7 §4.13: the voice tasks are supervised fire-and-forget (>500 ms rule) —
 # strong-ref set + a done-callback so an escaped failure pages the error topic.

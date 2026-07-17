@@ -18,6 +18,24 @@ class ObserverTemplates:
         return _t(ru=f"✅ Отправлено — {name}", uz=f"✅ Yuborildi — {name}")
 
     @staticmethod
+    def press_owner_toast(name: str) -> str:
+        """Wrong-presser toast on ✅/✏️/◀ (f8a §4.1 R2) — shown ONLY to registry
+        clinic members (everyone else gets the standard no-access toast). RU
+        owner-fixed; the doctor group is force-RU so the UZ half is the formal
+        mirror (proposed at Execute — lab reuse lands at f8c)."""
+        return _t(ru=f"Подтвердить может: {name}", uz=f"Tasdiqlashi mumkin: {name}")
+
+    @staticmethod
+    def outdated_toast() -> str:
+        """Any press on a SUPERSEDED message (f8a §4.4) — owner's exact wording
+        incl. the icon. The doctor group is force-RU; the lab needs the UZ half
+        (proposed at Execute, used from f8c)."""
+        return _t(
+            ru="⬇️ Устарело — новое предложение ниже",
+            uz="⬇️ Eskirdi — yangi taklif quyida",
+        )
+
+    @staticmethod
     def relay_preview_to_manager() -> str:
         """The relay-proposal preview header (recipient line, design §4.3).
         Wording NOT owner-fixed — flagged in the phase hand-off for review."""

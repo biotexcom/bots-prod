@@ -1,10 +1,10 @@
 """Doctor board feature — `setup(container)` builds the group-scoped router.
 
 The router is filtered to the configured doctor group(s) and guarded by
-`TopicGroupGuard`. WRITERS in a doctor group (D5, owner 2026-07-14): the duty
-holders, their nurses, and an active OWNER. Managers stay READ-ONLY — they fail
-all three checks and get the plain «нет доступа». An unbound bot (empty registry)
-builds a router that matches no chats.
+`TopicGroupGuard`. WRITERS in a doctor group (f8a §4.1, owner 2026-07-17): the
+duty holders and their nurses. Managers AND the owner stay READ-ONLY — the owner
+is off the doctor allow-list; non-writers get the plain «нет доступа». An unbound
+bot (empty registry) builds a router that matches no chats.
 """
 
 from __future__ import annotations
@@ -18,8 +18,6 @@ from aiogram import Router
 from apps.doctor.config import DoctorRegistry
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
 from libs.middleware.feature.topic_group_guard import TopicGroupGuard
-from libs.models.enums import ManagerRole
-from libs.repositories.protocols import ManagerAuthChecker
 from libs.topics.topic_service import GENERAL_THREAD_ID
 
 if TYPE_CHECKING:
@@ -93,18 +91,12 @@ def _make_is_allowed(
             return False
         if user_id in registry.duty_holder_ids(chat_id):  # duty holders write
             return True
+        # f8a §4.1: the owner is OFF the doctor allow-list — only duty holders
+        # and their nurses write; managers and the owner stay read-only.
         async with container() as request_container:
             repo = await request_container.get(DoctorRegistryRepository)
-            if await repo.is_nurse_of_group(
+            return await repo.is_nurse_of_group(
                 group_db_id=cfg.group_db_id, telegram_id=user_id
-            ):
-                return True  # their nurses write
-            checker = await request_container.get(ManagerAuthChecker)
-            manager = await checker.get_by_telegram_id(user_id)
-        return (  # an active OWNER writes (D5); managers stay read-only
-            manager is not None
-            and manager.is_active
-            and manager.role is ManagerRole.OWNER
-        )
+            )
 
     return is_allowed

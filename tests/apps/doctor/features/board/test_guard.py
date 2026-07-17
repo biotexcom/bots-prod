@@ -1,5 +1,5 @@
-"""Doctor group guard (D5, owner 2026-07-14): duty holders + nurses + active
-OWNER write; managers stay read-only."""
+"""Doctor group guard (f8a §4.1, owner 2026-07-17): duty holders + nurses write;
+managers AND the owner stay read-only (the owner is off the doctor allow-list)."""
 
 from __future__ import annotations
 
@@ -94,19 +94,14 @@ async def test_nurse_allowed() -> None:
     assert await _gate(user_id=999, is_nurse=True) is True
 
 
-async def test_active_owner_allowed() -> None:
-    assert await _gate(user_id=7, manager=_manager(ManagerRole.OWNER)) is True
+async def test_active_owner_denied() -> None:
+    # f8a §4.1: the owner is off the doctor allow-list — even an active OWNER is
+    # now read-only in the doctor group (D5 owner-write is superseded).
+    assert await _gate(user_id=7, manager=_manager(ManagerRole.OWNER)) is False
 
 
 async def test_plain_manager_denied() -> None:
     assert await _gate(user_id=7, manager=_manager(ManagerRole.MANAGER)) is False
-
-
-async def test_inactive_owner_denied() -> None:
-    assert (
-        await _gate(user_id=7, manager=_manager(ManagerRole.OWNER, is_active=False))
-        is False
-    )
 
 
 async def test_stranger_denied() -> None:

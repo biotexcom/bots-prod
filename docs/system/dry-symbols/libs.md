@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: e0a0faee · symbols 545 · documented 288 · undocumented 257 -->
+<!-- generated: 08af4b61 · symbols 547 · documented 290 · undocumented 257 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -241,8 +241,8 @@
 `read(telegram_id, prompt, file_id, surface) -> DocumentFacts` · `libs/llm/engine/document_reader.py:177`
 
 ## recipient
-`recipient_lab_name() -> str` — The sent-stamp's recipient word for a lab-bound relay. · `libs/templates/observer.py:41`
-`recipient_manager_name() -> str` — The sent-stamp's recipient word on the lab confirm (§4.14). · `libs/templates/observer.py:46`
+`recipient_lab_name() -> str` — The sent-stamp's recipient word for a lab-bound relay. · `libs/templates/observer.py:59`
+`recipient_manager_name() -> str` — The sent-stamp's recipient word on the lab confirm (§4.14). · `libs/templates/observer.py:64`
 
 ## record
 `record(provider, surface, contact_id, tokens_in, tokens_out, cost_usd, purpose) -> None` · `libs/llm/usage.py:25`
@@ -266,9 +266,9 @@
 `register_tool(tool) -> None` · `libs/llm/mcp/registry.py:169`
 
 ## relay
-`relay_no_manager() -> str` — Appended to the proposal when the girl has no assigned manager at ✅ · `libs/templates/observer.py:31`
-`relay_preview_to_lab() -> str` — The lab-bound relay preview header (RU mirror above the UZ text). · `libs/templates/observer.py:26`
-`relay_preview_to_manager() -> str` — The relay-proposal preview header (recipient line, design §4.3). · `libs/templates/observer.py:20`
+`relay_no_manager() -> str` — Appended to the proposal when the girl has no assigned manager at ✅ · `libs/templates/observer.py:49`
+`relay_preview_to_lab() -> str` — The lab-bound relay preview header (RU mirror above the UZ text). · `libs/templates/observer.py:44`
+`relay_preview_to_manager() -> str` — The relay-proposal preview header (recipient line, design §4.3). · `libs/templates/observer.py:38`
 
 ## replace
 `replace_primary_phone_on_conn(conn, contact_id, phone) -> None` · `libs/ad_intake/protocols.py:37`
@@ -412,6 +412,7 @@
 `md_to_telegram_html(text) -> str` — Escape `text`, then convert the **bold** / *italic* / `code` subset, · `libs/telegram/markdown_html.py:57`
 `move_to_trash_on_conn(conn, contact_id, reason, by) -> None` · `libs/repositories/protocols.py:85`
 `normalize_phone(raw) -> str` — Strip spaces, dashes and the leading ``+`` → digit-only storage/lookup form. · `libs/core/phone.py:42`
+`outdated_toast() -> str` — Any press on a SUPERSEDED message (f8a §4.4) — owner's exact wording · `libs/templates/observer.py:28`
 `overdue(now) -> list[OverdueTopic]` · `libs/topics/topic_service.py:139`
 `owner_tab_unavailable_popup() -> str` · `libs/templates/main_keyboard.py:111`
 `party_for_surface(surface) -> str` — Default §4.20 party for an autominted dialog. A frame passes an · `libs/llm/capture/model.py:69`
@@ -420,6 +421,7 @@
 `period_picker_title() -> str` · `libs/templates/report_picker.py:24`
 `pick_least_recently_assigned(seats) -> ManagerSeat | None` — Pick the seat assigned an ad lead least recently. · `libs/ad_intake/round_robin.py:12`
 `pin_chat_message(chat_id, message_id, disable_notification) -> None` · `libs/telegram/group_sender.py:301`
+`press_owner_toast(name) -> str` — Wrong-presser toast on ✅/✏️/◀ (f8a §4.1 R2) — shown ONLY to registry · `libs/templates/observer.py:20`
 `primary_phone(phones) -> str` · `libs/models/contact_phone.py:25`
 `process_selection(query, data) -> tuple[bool, datetime | None]` · `libs/telegram/calendar.py:271`
 `proposal_sent_stamp(name) -> str` — Appended by edit after ✅ delivers a relay — the visible trace; the · `libs/templates/observer.py:14`

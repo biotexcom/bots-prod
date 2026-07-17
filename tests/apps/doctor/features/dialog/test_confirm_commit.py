@@ -44,6 +44,7 @@ from libs.flows.topic_turns import (
     TopicTurnQueue,
 )
 from libs.llm.mcp.registry import ToolContext
+from libs.templates.observer import ObserverTemplates
 from libs.templates.topic_group import TopicGroupTemplates
 from tests.mock_server.helpers import topic_storage_key
 
@@ -121,8 +122,6 @@ class _Deps(Provider):
 
     @provide(scope=Scope.APP)
     def dialog(self) -> DoctorDialogService:
-        registry_repo = AsyncMock()
-        registry_repo.nurse_id_of_group.return_value = None
         obs = AsyncMock(spec=ObserverProposalsRepo)
         obs.pending_for_topic.return_value = []
         obs.open_relays.return_value = []
@@ -130,7 +129,7 @@ class _Deps(Provider):
         return DoctorDialogService(
             registry=_REGISTRY,
             case_repo=self._m["case_repo"],
-            registry_repo=registry_repo,
+            registry_repo=self._m["registry_repo"],
             checker=AsyncMock(),
             history=AsyncMock(),
             collected=AsyncMock(),
@@ -162,6 +161,19 @@ def _conductor() -> TopicTurnConductor:
     return TopicTurnConductor(TopicTurnQueue(FakeRedis(decode_responses=True)))
 
 
+def _designated_row(**kw: Any) -> ProposalRow:
+    """A decision row already stamped with the duty-doctor designated presser."""
+    from dataclasses import replace
+
+    return replace(
+        _row(**kw),
+        designated_presser_id=_DOCTOR_TG,
+        designated_presser_role="doctor",
+        designated_presser_name="Иванова Наталья",
+        presser_criterion="doctor_decision",
+    )
+
+
 def _mocks(*, row: ProposalRow | None = None) -> dict[str, Any]:
     case_repo = AsyncMock(spec=DoctorCaseRepository)
     case_repo.by_thread.return_value = DoctorCase(
@@ -176,16 +188,25 @@ def _mocks(*, row: ProposalRow | None = None) -> dict[str, Any]:
     proposals = AsyncMock(spec=ObserverProposalsRepo)
     resolved = row if row is not None else _row()
     proposals.get.return_value = resolved
+    proposals.pending_by_msg_id.return_value = resolved
     proposals.latest_pending.return_value = resolved
     proposals.chain_first_payload.return_value = dict(resolved.payload)
     relay_executor = AsyncMock(spec=RelayExecutor)
     relay_executor.execute.return_value = True
+    registry_repo = AsyncMock()
+    registry_repo.nurse_id_of_group.return_value = None
+
+    async def _is_nurse(*, group_db_id: int, telegram_id: int) -> bool:
+        return telegram_id == _NURSE_TG
+
+    registry_repo.is_nurse_of_group.side_effect = _is_nurse
     return {
         "case_repo": case_repo,
         "board": AsyncMock(spec=DoctorBoardService),
         "manager": AsyncMock(spec=DoctorOperatorProcessManager),
         "proposals": proposals,
         "relay_executor": relay_executor,
+        "registry_repo": registry_repo,
     }
 
 
@@ -287,8 +308,9 @@ async def test_press_resolves_pending_row_and_runs_confirm_under_lock() -> None:
     seen: list[ToolContext] = []
     state = await _drive(_cb(), mocks, conductor, MemoryStorage(), seen, commits=True)
     await _wait(lambda: mocks["board"].commit_verdict_surface.await_count > 0)
-    # gate resolve + the under-lock re-check (post-work CR) = two reads
-    assert mocks["proposals"].get.await_count == 2
+    # gate resolves by the PRESSED message id; the under-lock re-check uses get()
+    mocks["proposals"].pending_by_msg_id.assert_awaited_once_with(_GROUP, _THREAD, 610)
+    assert mocks["proposals"].get.await_count == 1
     mocks["proposals"].get.assert_awaited_with(_PID)
     kwargs = mocks["board"].commit_verdict_surface.await_args.kwargs
     assert kwargs["case_id"] == _CASE_ID
@@ -301,6 +323,7 @@ async def test_press_resolves_pending_row_and_runs_confirm_under_lock() -> None:
 
 async def test_press_on_missing_or_fated_row_strips_and_logs_stale() -> None:
     mocks = _mocks(row=_row(fate=ProposalFate.SUPERSEDED))
+    mocks["proposals"].pending_by_msg_id.return_value = None
     mocks["proposals"].latest_pending.return_value = None
     conductor = _conductor()
     seen: list[ToolContext] = []
@@ -320,10 +343,11 @@ async def test_body_recheck_drops_row_resolved_between_gate_and_lock() -> None:
     # the body must re-resolve UNDER the lock and drop when the fate is set.
     row = _row(kind=ObserverProposalKind.RELAY_OUT)
     mocks = _mocks(row=row)
-    mocks["proposals"].get.side_effect = [
-        row,  # the gate resolve — still pending
-        _row(kind=ObserverProposalKind.RELAY_OUT, fate=ProposalFate.CONFIRMED),
-    ]
+    # gate resolves the pending row by message id; the under-lock re-check (get)
+    # then finds it already fated → the body drops, never re-sends.
+    mocks["proposals"].get.return_value = _row(
+        kind=ObserverProposalKind.RELAY_OUT, fate=ProposalFate.CONFIRMED
+    )
     conductor = _conductor()
     seen: list[ToolContext] = []
     with structlog.testing.capture_logs() as logs:
@@ -336,10 +360,10 @@ async def test_body_recheck_drops_row_resolved_between_gate_and_lock() -> None:
 async def test_body_recheck_drops_decision_resolved_between_gate_and_lock() -> None:
     row = _row(kind=ObserverProposalKind.VERDICT)
     mocks = _mocks(row=row)
-    mocks["proposals"].get.side_effect = [
-        row,
-        _row(kind=ObserverProposalKind.VERDICT, fate=ProposalFate.CONFIRMED),
-    ]
+    # the under-lock re-check (get) finds the row already fated → body drops.
+    mocks["proposals"].get.return_value = _row(
+        kind=ObserverProposalKind.VERDICT, fate=ProposalFate.CONFIRMED
+    )
     conductor = _conductor()
     seen: list[ToolContext] = []
     await _drive(_cb(), mocks, conductor, MemoryStorage(), seen, commits=True)
@@ -364,9 +388,29 @@ async def test_relay_executor_failure_is_paged_not_swallowed() -> None:
     await conductor.shutdown()
 
 
-async def test_press_rights_gate_by_row_kind() -> None:
-    # A REPEAT_ENTRY row pressed by someone the matrix refuses (a stranger).
-    mocks = _mocks(row=_row(kind=ObserverProposalKind.REPEAT_ENTRY))
+async def test_wrong_clinic_presser_gets_named_toast() -> None:
+    # f8a §4.1: the nurse is a clinic member but not the designated presser — a
+    # VERDICT press by her gets the NAMED «who may press» toast + a wrong-role bump.
+    mocks = _mocks(row=_designated_row())
+    conductor = _conductor()
+    seen: list[ToolContext] = []
+    cb = _cb(from_id=_NURSE_TG)
+    with structlog.testing.capture_logs() as logs:
+        await _drive(cb, mocks, conductor, MemoryStorage(), seen, commits=True)
+    cb.answer.assert_awaited_once_with(
+        text=ObserverTemplates.press_owner_toast("Иванова Наталья")
+    )
+    mocks["proposals"].bump_wrong_role.assert_awaited_once_with(_PID)
+    assert not seen
+    mocks["board"].commit_verdict_surface.assert_not_awaited()
+    assert any(e["event"] == "observer_press_owner_refused" for e in logs)
+    await conductor.shutdown()
+
+
+async def test_stranger_still_gets_no_access_toast() -> None:
+    # A non-member (manager/stranger) gets the standard no-access toast, never
+    # the named one (which would leak the duty doctor's name).
+    mocks = _mocks(row=_designated_row())
     conductor = _conductor()
     seen: list[ToolContext] = []
     cb = _cb(from_id=999_999)
@@ -375,29 +419,84 @@ async def test_press_rights_gate_by_row_kind() -> None:
     cb.answer.assert_awaited_once_with(text=TopicGroupTemplates.no_access())
     mocks["proposals"].bump_wrong_role.assert_awaited_once_with(_PID)
     assert not seen
-    mocks["board"].commit_verdict_surface.assert_not_awaited()
     assert any(e["event"] == "observer_confirm_refused_no_rights" for e in logs)
     await conductor.shutdown()
 
 
-async def test_nurse_press_is_refused_with_no_access_toast() -> None:
-    # The nurse holds NO verdict right (matrix row N) — the VERDICT press dies.
-    mocks = _mocks()
+async def test_legacy_null_presser_decision_falls_back_to_duty_doctor() -> None:
+    # A legacy decision row with NULL presser columns falls back to the case duty
+    # doctor — she presses and it commits.
+    mocks = _mocks()  # plain VERDICT row, no designated columns
     conductor = _conductor()
     seen: list[ToolContext] = []
-    cb = _cb(from_id=_NURSE_TG)
-    with structlog.testing.capture_logs() as logs:
-        await _drive(cb, mocks, conductor, MemoryStorage(), seen, commits=True)
-    cb.answer.assert_awaited_once_with(text=TopicGroupTemplates.no_access())
-    assert not seen
-    mocks["board"].commit_verdict_surface.assert_not_awaited()
-    assert any(e["event"] == "observer_confirm_refused_no_rights" for e in logs)
+    await _drive(_cb(), mocks, conductor, MemoryStorage(), seen, commits=True)
+    await _wait(lambda: mocks["board"].commit_verdict_surface.await_count > 0)
+    assert seen and seen[0].confirmed is True
     await conductor.shutdown()
 
 
-async def test_relay_row_press_is_not_rights_gated() -> None:
-    # Clarify 6: a relay preview is the doctor's own outbound text — any admitted
-    # member may press it; the press invokes the RelayExecutor (Task 8).
+async def test_outdated_message_press_toasts_and_strips() -> None:
+    # A press on a superseded message (its keyboard was never stripped) while a
+    # DIFFERENT proposal is pending: strip the pressed keyboard + outdated toast.
+    mocks = _mocks()
+    mocks["proposals"].pending_by_msg_id.return_value = None  # 555 is no proposal
+    conductor = _conductor()
+    seen: list[ToolContext] = []
+    cb = _cb()
+    cb.message.message_id = 555
+    with structlog.testing.capture_logs() as logs:
+        await _drive(cb, mocks, conductor, MemoryStorage(), seen, commits=True)
+    cb.answer.assert_awaited_once_with(text=ObserverTemplates.outdated_toast())
+    cb.bot.edit_message_reply_markup.assert_awaited_once()
+    assert not seen
+    assert any(e["event"] == "observer_outdated_press" for e in logs)
+    await conductor.shutdown()
+
+
+async def test_side_by_side_pending_press_resolves_by_message_id() -> None:
+    # Amendment 1: a pending VERDICT and a pending RELAY_OUT coexist; pressing the
+    # relay's message resolves the RELAY row (no outdated toast, executor runs).
+    relay = _row(kind=ObserverProposalKind.RELAY_OUT)
+    mocks = _mocks(row=relay)
+    conductor = _conductor()
+    seen: list[ToolContext] = []
+    cb = _cb()
+    cb.message.message_id = 611  # the relay proposal's own message
+    await _drive(cb, mocks, conductor, MemoryStorage(), seen, commits=True)
+    await _wait(lambda: mocks["relay_executor"].execute.await_count > 0)
+    assert not seen  # never the verdict confirm turn
+    cb.answer.assert_awaited()  # the flash toast, NOT the outdated one
+    assert cb.answer.await_args.kwargs.get("text") != ObserverTemplates.outdated_toast()
+    await conductor.shutdown()
+
+
+async def test_relay_row_press_gated_by_author() -> None:
+    # f8a §4.1: a RELAY_OUT row stamped with author 800 refuses a press by the
+    # duty doctor (500) — she is a clinic member, so the named toast.
+    from dataclasses import replace
+
+    row = replace(
+        _row(kind=ObserverProposalKind.RELAY_OUT),
+        designated_presser_id=800,
+        designated_presser_role="manager",
+        designated_presser_name="Айнура",
+    )
+    mocks = _mocks(row=row)
+    conductor = _conductor()
+    seen: list[ToolContext] = []
+    cb = _cb()  # the duty doctor (500), a clinic member but not the author
+    await _drive(cb, mocks, conductor, MemoryStorage(), seen, commits=True)
+    cb.answer.assert_awaited_once_with(
+        text=ObserverTemplates.press_owner_toast("Айнура")
+    )
+    mocks["relay_executor"].execute.assert_not_awaited()
+    mocks["proposals"].bump_wrong_role.assert_awaited_once()
+    await conductor.shutdown()
+
+
+async def test_legacy_null_presser_relay_stays_ungated() -> None:
+    # A RELAY_OUT row with NULL presser columns (pre-f8a) stays ungated — any
+    # admitted member's press runs the executor.
     row = _row(kind=ObserverProposalKind.RELAY_OUT)
     mocks = _mocks(row=row)
     conductor = _conductor()
@@ -405,7 +504,7 @@ async def test_relay_row_press_is_not_rights_gated() -> None:
     cb = _cb(from_id=_NURSE_TG)
     await _drive(cb, mocks, conductor, MemoryStorage(), seen, commits=True)
     await _wait(lambda: mocks["relay_executor"].execute.await_count > 0)
-    assert not seen  # a relay never runs the model confirm turn
+    assert not seen
     mocks["proposals"].bump_wrong_role.assert_not_awaited()
     kw = mocks["relay_executor"].execute.await_args.kwargs
     assert kw["row"] is row and kw["presser_id"] == _NURSE_TG
@@ -473,7 +572,9 @@ async def test_cancel_writes_cancelled_fate() -> None:
     handler = _handler("on_doctor_cancel")
     cb = _cb()
     async with container() as request:
-        await handler(cb, state=state, dishka_container=request)
+        await handler(
+            cb, state=state, callback_answer=MagicMock(), dishka_container=request
+        )
     mocks["proposals"].set_fate.assert_awaited_once()
     args = mocks["proposals"].set_fate.await_args
     assert args.args == (_PID, ProposalFate.CANCELLED)
@@ -481,13 +582,60 @@ async def test_cancel_writes_cancelled_fate() -> None:
     await conductor.shutdown()
 
 
-async def test_edit_button_answers_silently() -> None:
-    # ✏️ toast is REMOVED (locked rule 11) — the middleware auto-answers; the
-    # handler must not call cb.answer with any text.
+async def test_cancel_by_wrong_presser_refused_dialog_intact() -> None:
+    # f8a §4.1: ◀ is under the same lock as ✅ — a wrong presser's cancel is
+    # refused, nothing is fated, the dialog stays open.
+    mocks = _mocks(row=_designated_row())
+    conductor = _conductor()
+    state = await _state(MemoryStorage())
+    container = make_async_container(_Deps(conductor=conductor, **mocks))
+    handler = _handler("on_doctor_cancel")
+    cb = _cb(from_id=_NURSE_TG)
+    async with container() as request:
+        await handler(
+            cb, state=state, callback_answer=MagicMock(), dishka_container=request
+        )
+    mocks["proposals"].set_fate.assert_not_awaited()
+    mocks["proposals"].bump_wrong_role.assert_awaited_once_with(_PID)
+    assert await state.get_state() == BrainDialogSG.in_dialog.state
+    await conductor.shutdown()
+
+
+async def test_edit_by_legal_presser_is_silent() -> None:
+    # ✏️ toast is REMOVED (locked rule 11) — a legal presser's edit is a silent
+    # no-op; the middleware auto-answers.
+    mocks = _mocks()
+    conductor = _conductor()
+    state = await _state(MemoryStorage())
+    container = make_async_container(_Deps(conductor=conductor, **mocks))
     handler = _handler("on_doctor_edit")
     cb = _cb()
-    await handler(cb)
+    async with container() as request:
+        await handler(
+            cb, state=state, callback_answer=MagicMock(), dishka_container=request
+        )
     cb.answer.assert_not_awaited()
+    mocks["proposals"].bump_wrong_role.assert_not_awaited()
+    await conductor.shutdown()
+
+
+async def test_edit_by_wrong_presser_toasts() -> None:
+    # ✏️ is under the same lock as ✅ — a wrong presser's edit gets the named toast.
+    mocks = _mocks(row=_designated_row())
+    conductor = _conductor()
+    state = await _state(MemoryStorage())
+    container = make_async_container(_Deps(conductor=conductor, **mocks))
+    handler = _handler("on_doctor_edit")
+    cb = _cb(from_id=_NURSE_TG)
+    async with container() as request:
+        await handler(
+            cb, state=state, callback_answer=MagicMock(), dishka_container=request
+        )
+    cb.answer.assert_awaited_once_with(
+        text=ObserverTemplates.press_owner_toast("Иванова Наталья")
+    )
+    mocks["proposals"].bump_wrong_role.assert_awaited_once_with(_PID)
+    await conductor.shutdown()
 
 
 async def test_tool_context_carries_the_speaker_map() -> None:

@@ -20,15 +20,11 @@ from apps.doctor.models.enums import DoctorDutyKind
 from apps.doctor.models.snapshot import latest_round
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
-from apps.doctor.services.decision_rights import (
-    DecisionKind,
-    resolve_press_actor,
-    resolve_voiced_actor,
-)
+from apps.doctor.services.decision_rights import resolve_press_actor
 from apps.doctor.services.expected_line import build_expected_line
 from apps.doctor.services.speakers import Speaker, resolve_speaker, speaker_prefix
 from apps.doctor.services.verdict_context import build_verdict_state
-from apps.doctor.services.verdict_rights import DoctorActor, VerdictActor
+from apps.doctor.services.verdict_rights import DoctorActor
 from libs.doctor_link import CaseHistoryReader
 from libs.flows.observer_proposals import (
     DesignatedPresser,
@@ -146,22 +142,6 @@ class DoctorDialogService:
             return True
         return await self._registry_repo.is_nurse_of_group(
             group_db_id=topic.cfg.group_db_id, telegram_id=telegram_id
-        )
-
-    async def decision_actor_for(  # f8a T4 removes (handlers.py:285 still calls)
-        self, topic: TopicCase, *, kind: DecisionKind, telegram_id: int
-    ) -> VerdictActor | None:
-        """Shim over the VOICED matrix keeping the f7 press gate compiling until
-        T4 rewrites the handler; delegates to `resolve_voiced_actor`."""
-        duty = self._routing_duty(topic.case)
-        return await resolve_voiced_actor(
-            self._registry,
-            self._registry_repo,
-            kind=kind,
-            duty=duty.value if duty is not None else "surrogate_verdict",  # type: ignore[arg-type]
-            tg_group_id=topic.cfg.tg_group_id,
-            group_db_id=topic.cfg.group_db_id,
-            telegram_id=telegram_id,
         )
 
     def observer_surface(self, topic: TopicCase) -> str:

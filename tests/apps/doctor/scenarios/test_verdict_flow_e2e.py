@@ -60,7 +60,7 @@ from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.providers.topic_turns import TopicTurnsProvider
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.storage.blob import BlobStore
-from libs.templates.topic_group import TopicGroupTemplates
+from libs.templates.observer import ObserverTemplates
 from tests.mock_server.helpers import topic_storage_key
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session"), pytest.mark.timeout(30)]
@@ -379,6 +379,16 @@ async def _press_confirm(
         create_doctor_dialog_router().callback_query, "on_doctor_confirm"
     )
     cb = _cb("flow:confirm", bot, user_id)
+    # f8a: the press gate resolves by the PRESSED message id — press the REAL
+    # proposal message (its keyboard carrier), not a fresh id.
+    from libs.flows.observer_proposals import ObserverProposalsRepo
+
+    async with container() as probe:
+        pending = await (await probe.get(ObserverProposalsRepo)).latest_pending(
+            _GROUP, _THREAD
+        )
+    if pending is not None and pending.proposal_msg_id is not None:
+        cb.message.message_id = pending.proposal_msg_id
     async with container() as request:
         with patch(
             "libs.flows.brain_dialog.run_once", AsyncMock(side_effect=confirmed_turn)
@@ -489,11 +499,14 @@ async def test_two_writers_one_dialog_citation_double_lock_and_fold_close(
         data = await state.get_data()
         assert data["confirm_body"] == "Вердикт: сначала лечение."
 
-        # 3. the NURSE presses ✅ → refused at the press, nothing runs (D5)
+        # 3. the NURSE presses ✅ → refused (f8a §4.1: she is a clinic member but
+        # not the designated presser, so the NAMED «who may press» toast).
         nurse_cb = await _press_confirm(
             container, bot, tool_args=None, user_id=_NURSE_TG
         )
-        nurse_cb.answer.assert_awaited_once_with(text=TopicGroupTemplates.no_access())
+        nurse_cb.answer.assert_awaited_once_with(
+            text=ObserverTemplates.press_owner_toast("Иванова Наталья")
+        )
         assert await _verdict_events(test_pool, contact_id) == []
 
         # 4. the DOCTOR presses ✅ — the real tool verifies the CITED author
