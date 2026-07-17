@@ -169,3 +169,96 @@ async def test_incoming_open_questions_join_the_state_lines() -> None:
         topic, _entries(), first_turn=True, rebuild=False, thread_id=7
     )
     assert "open questions: [m44] Когда роды были?" in prompt
+
+
+# -- f8a press-side service methods (real registry) --------------------------
+
+_G1_TG, _G1_DB = -100_1, 1
+_DOCTOR1_TG = 500  # group-1 duty doctor (doctor_partners.id 10)
+_CHIEF_TG = 700  # verdict_override (id 30)
+_NURSE_TG = 800
+_STRANGER_TG = 900
+
+
+def _press_service(*, is_nurse: bool = False) -> tuple[DoctorDialogService, TopicCase]:
+    from apps.doctor.config import DoctorGroupConfig, DoctorRegistry, DutyRow
+    from apps.doctor.models.enums import DoctorDutyKind, DoctorGroupLabel
+
+    registry = DoctorRegistry(
+        groups=(
+            DoctorGroupConfig(
+                group_db_id=_G1_DB, tg_group_id=_G1_TG, label=DoctorGroupLabel.DOCTOR_1
+            ),
+        ),
+        duties=(
+            DutyRow(
+                duty_id=1,
+                doctor_id=10,
+                doctor_telegram_id=_DOCTOR1_TG,
+                doctor_full_name="Иванова Наталья",
+                duty=DoctorDutyKind.SURROGATE_VERDICT,
+                group_db_id=_G1_DB,
+                tg_group_id=_G1_TG,
+                is_primary=True,
+            ),
+            DutyRow(
+                duty_id=2,
+                doctor_id=30,
+                doctor_telegram_id=_CHIEF_TG,
+                doctor_full_name="Главврач",
+                duty=DoctorDutyKind.VERDICT_OVERRIDE,
+                group_db_id=_G1_DB,
+                tg_group_id=_G1_TG,
+                is_primary=True,
+            ),
+        ),
+    )
+    registry_repo = AsyncMock()
+    registry_repo.is_nurse_of_group.return_value = is_nurse
+    svc = DoctorDialogService(
+        registry=registry,
+        case_repo=AsyncMock(),
+        registry_repo=registry_repo,
+        checker=AsyncMock(),
+        history=AsyncMock(),
+        collected=AsyncMock(),
+        proposals=AsyncMock(),
+    )
+    case = MagicMock()
+    case.id = 11
+    case.doctor_id = 10
+    case.group_db_id = _G1_DB
+    cfg = MagicMock()
+    cfg.tg_group_id = _G1_TG
+    cfg.group_db_id = _G1_DB
+    return svc, TopicCase(case=case, cfg=cfg)
+
+
+def test_press_actor_for_duty_doctor_only() -> None:
+    svc, topic = _press_service()
+    from apps.doctor.services.verdict_rights import DoctorActor
+
+    duty = svc.press_actor_for(topic, telegram_id=_DOCTOR1_TG)
+    assert isinstance(duty, DoctorActor) and duty.clinician_id == 10
+    assert svc.press_actor_for(topic, telegram_id=_CHIEF_TG) is None
+    assert svc.press_actor_for(topic, telegram_id=_STRANGER_TG) is None
+
+
+async def test_designated_presser_for_is_case_duty_doctor() -> None:
+    from libs.flows.observer_proposals import DesignatedPresser
+
+    svc, topic = _press_service()
+    presser = await svc.designated_presser_for(topic)
+    assert presser == DesignatedPresser(
+        telegram_id=_DOCTOR1_TG, role="doctor", name="Иванова Наталья"
+    )
+
+
+async def test_is_clinic_member_duty_holder_and_nurse_true_stranger_false() -> None:
+    svc, topic = _press_service()
+    assert await svc.is_clinic_member(topic, telegram_id=_DOCTOR1_TG) is True
+    assert await svc.is_clinic_member(topic, telegram_id=_CHIEF_TG) is True  # chief
+    assert await svc.is_clinic_member(topic, telegram_id=_STRANGER_TG) is False
+
+    svc_nurse, topic_nurse = _press_service(is_nurse=True)
+    assert await svc_nurse.is_clinic_member(topic_nurse, telegram_id=_NURSE_TG) is True

@@ -81,7 +81,7 @@ async def test_chief_doctor_may_pronounce() -> None:
 
 async def test_nurse_is_refused_for_a_verdict() -> None:
     # f7 matrix: the nurse's right is repeat_entry ONLY — never the verdict
-    # slice (her repeat right lives in resolve_decision_actor).
+    # slice (her repeat right lives in resolve_voiced_actor).
     assert await _resolve(_NURSE_TG, nurse_id=42) is None
 
 

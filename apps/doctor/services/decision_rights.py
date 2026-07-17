@@ -36,7 +36,22 @@ class DecisionKind(StrEnum):
     PROGRAM_SWITCH = "program_switch"
 
 
-async def resolve_decision_actor(
+def resolve_press_actor(
+    registry: DoctorRegistry, *, tg_group_id: int, telegram_id: int
+) -> DoctorActor | None:
+    """WHO MAY PRESS the buttons of a decision proposal (f8a §4.1): the group's
+    duty doctor ONLY, in BOTH groups, for all kinds. Chief / nurse / manager /
+    owner / stranger -> None. This is the FINGER gate — distinct from the VOICED
+    matrix (`resolve_voiced_actor`) that decides whose WORDS carry a decision: a
+    chief-authored ruling stays recordable, it just waits for the duty doctor's
+    press. Pure registry lookup — no repo call, so sync."""
+    row = registry.duty_row_for(tg_group_id=tg_group_id, telegram_id=telegram_id)
+    if row is None or row.duty is DoctorDutyKind.VERDICT_OVERRIDE:
+        return None
+    return DoctorActor(clinician_id=row.doctor_id)
+
+
+async def resolve_voiced_actor(
     registry: DoctorRegistry,
     repo: DoctorRegistryRepository,
     *,

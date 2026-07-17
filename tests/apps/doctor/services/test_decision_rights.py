@@ -12,7 +12,11 @@ import pytest
 
 from apps.doctor.config import DoctorGroupConfig, DoctorRegistry, DutyRow
 from apps.doctor.models.enums import DoctorDutyKind, DoctorGroupLabel
-from apps.doctor.services.decision_rights import DecisionKind, resolve_decision_actor
+from apps.doctor.services.decision_rights import (
+    DecisionKind,
+    resolve_press_actor,
+    resolve_voiced_actor,
+)
 from apps.doctor.services.verdict_rights import (
     ChiefDoctorActor,
     DoctorActor,
@@ -81,7 +85,7 @@ async def _resolve(
     duty: Literal["surrogate_verdict", "donor_verdict"] = (
         "surrogate_verdict" if g == 1 else "donor_verdict"
     )
-    return await resolve_decision_actor(
+    return await resolve_voiced_actor(
         _registry(),
         _repo(nurse_id=nurse_id),
         kind=kind,
@@ -90,6 +94,31 @@ async def _resolve(
         group_db_id=_G1_DB if g == 1 else _G2_DB,
         telegram_id=telegram_id,
     )
+
+
+# -- press matrix (f8a §4.1): only the group's duty doctor may PRESS ----------
+
+
+def _press(telegram_id: int, *, g: int = 1) -> DoctorActor | None:
+    return resolve_press_actor(
+        _registry(),
+        tg_group_id=_G1_TG if g == 1 else _G2_TG,
+        telegram_id=telegram_id,
+    )
+
+
+def test_press_duty_doctor_only_in_both_groups() -> None:
+    d1 = _press(_DOCTOR1_TG, g=1)
+    d2 = _press(_DOCTOR2_TG, g=2)
+    assert isinstance(d1, DoctorActor) and d1.clinician_id == 10
+    assert isinstance(d2, DoctorActor) and d2.clinician_id == 20
+
+
+def test_press_chief_nurse_stranger_all_refused() -> None:
+    for g in (1, 2):
+        assert _press(_CHIEF_TG, g=g) is None
+        assert _press(_NURSE_TG, g=g) is None
+        assert _press(_STRANGER_TG, g=g) is None
 
 
 @pytest.mark.parametrize(

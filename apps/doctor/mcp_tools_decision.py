@@ -21,7 +21,7 @@ from apps.doctor.mcp_tools import _check_seam, _error, _text
 from apps.doctor.models.enums import DoctorDutyKind
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
-from apps.doctor.services.decision_rights import DecisionKind, resolve_decision_actor
+from apps.doctor.services.decision_rights import DecisionKind, resolve_voiced_actor
 from libs.core.errors import ContactNotFoundError
 from libs.doctor_link import CandidateDoctorSink
 from libs.lab_link import LabLinkProgram
@@ -137,7 +137,7 @@ async def _cited_actor(
         if row.duty is not DoctorDutyKind.VERDICT_OVERRIDE
         else "surrogate_verdict"
     )
-    actor = await resolve_decision_actor(
+    actor = await resolve_voiced_actor(
         registry,
         reg_repo,
         kind=kind,

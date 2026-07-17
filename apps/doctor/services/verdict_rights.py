@@ -3,7 +3,7 @@
 The rights live in CODE, not in the brain and not in the keyboard: a tap IS
 pronouncing, so the same resolution runs on every button press AND inside
 `record_response`. Since f7 the full per-kind table lives in
-`decision_rights.resolve_decision_actor` (the owner matrix, 2026-07-16);
+`decision_rights.resolve_voiced_actor` (the owner matrix, 2026-07-16);
 `resolve_verdict_actor` delegates as the `kind=verdict` slice — a nurse is
 always refused HERE (her repeat-entry right is a different matrix row).
 Anyone else — a manager, a stranger — resolves to None.
@@ -70,10 +70,10 @@ async def resolve_verdict_actor(
     # module — the delegation must not close an import cycle.
     from apps.doctor.services.decision_rights import (
         DecisionKind,
-        resolve_decision_actor,
+        resolve_voiced_actor,
     )
 
-    return await resolve_decision_actor(
+    return await resolve_voiced_actor(
         registry,
         repo,
         kind=DecisionKind.VERDICT,

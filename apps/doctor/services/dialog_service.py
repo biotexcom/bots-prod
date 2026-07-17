@@ -20,13 +20,18 @@ from apps.doctor.models.enums import DoctorDutyKind
 from apps.doctor.models.snapshot import latest_round
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
-from apps.doctor.services.decision_rights import DecisionKind, resolve_decision_actor
+from apps.doctor.services.decision_rights import (
+    DecisionKind,
+    resolve_press_actor,
+    resolve_voiced_actor,
+)
 from apps.doctor.services.expected_line import build_expected_line
 from apps.doctor.services.speakers import Speaker, resolve_speaker, speaker_prefix
 from apps.doctor.services.verdict_context import build_verdict_state
-from apps.doctor.services.verdict_rights import VerdictActor, resolve_verdict_actor
+from apps.doctor.services.verdict_rights import DoctorActor, VerdictActor
 from libs.doctor_link import CaseHistoryReader
 from libs.flows.observer_proposals import (
+    DesignatedPresser,
     ObserverProposalsRepo,
     build_observer_state_lines,
 )
@@ -97,31 +102,59 @@ class DoctorDialogService:
         )
         return None if case is None else TopicCase(case=case, cfg=cfg)
 
-    async def verdict_actor_for(
+    def press_actor_for(
         self, topic: TopicCase, *, telegram_id: int
-    ) -> VerdictActor | None:
-        """The verdict right of `telegram_id` in the topic's group (D5 press gate,
-        ф5а): only a rights holder's ✅ reaches the model turn. f7: routed
-        through the decision matrix's verdict slice — the case's own duty names
-        the group (the `_first_turn_prompt` fallback precedent)."""
-        duty = self._routing_duty(topic.case)
-        return await resolve_verdict_actor(
+    ) -> DoctorActor | None:
+        """WHO MAY PRESS this topic's decision buttons (f8a §4.1): the group's
+        duty doctor only — the FINGER gate, distinct from the VOICED matrix."""
+        return resolve_press_actor(
             self._registry,
-            self._registry_repo,
-            duty=duty.value if duty is not None else "surrogate_verdict",  # type: ignore[arg-type]
             tg_group_id=topic.cfg.tg_group_id,
-            group_db_id=topic.cfg.group_db_id,
             telegram_id=telegram_id,
         )
 
-    async def decision_actor_for(
+    async def designated_presser_for(
+        self, topic: TopicCase
+    ) -> DesignatedPresser | None:
+        """The case DUTY doctor as the row-stamped designated presser (f8a) —
+        the single finger a decision proposal's buttons wait for."""
+        case = topic.case
+        row = (
+            self._registry.duty_for(case.doctor_id, case.group_db_id)
+            if case.group_db_id is not None
+            else None
+        ) or self._registry.duty_row_for_doctor(case.doctor_id)
+        if row is None:
+            return None
+        return DesignatedPresser(
+            telegram_id=row.doctor_telegram_id,
+            role="doctor",
+            name=row.doctor_full_name,
+        )
+
+    async def is_clinic_member(self, topic: TopicCase, *, telegram_id: int) -> bool:
+        """True for a registry duty holder (incl. the chief) OR a nurse of this
+        group — the named-toast audience (f8a §4.1 R2). A named «who may press»
+        toast shows only to clinic members; managers / owner / strangers get the
+        standard no-access toast, so they resolve to False here."""
+        if (
+            self._registry.duty_row_for(
+                tg_group_id=topic.cfg.tg_group_id, telegram_id=telegram_id
+            )
+            is not None
+        ):
+            return True
+        return await self._registry_repo.is_nurse_of_group(
+            group_db_id=topic.cfg.group_db_id, telegram_id=telegram_id
+        )
+
+    async def decision_actor_for(  # f8a T4 removes (handlers.py:285 still calls)
         self, topic: TopicCase, *, kind: DecisionKind, telegram_id: int
     ) -> VerdictActor | None:
-        """The decision right of `telegram_id` for THIS kind in the topic's
-        group (f7 §4.5 press gate — the full matrix, not just the verdict
-        slice)."""
+        """Shim over the VOICED matrix keeping the f7 press gate compiling until
+        T4 rewrites the handler; delegates to `resolve_voiced_actor`."""
         duty = self._routing_duty(topic.case)
-        return await resolve_decision_actor(
+        return await resolve_voiced_actor(
             self._registry,
             self._registry_repo,
             kind=kind,
