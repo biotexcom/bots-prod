@@ -103,13 +103,19 @@ the f9 QUESTIONS block forward. NO merge to `main` (owner big-bang).
   ManagerAuthChecker is APP-scoped; it is REQUEST-scoped (`ManagerProvider.scope`),
   so T3's qa-relay presser opens a request scope (`board/__init__.py:96` pattern).
   Post-work reviewers: this is correct as shipped, not a defect.
-- **Two live belt FINDINGS (recorded in the PLAYBOOK, NOT bugs):** (1) corpus
-  704287 «есть возможность передать УЗИ» correctly draws a CLARIFY, not a
-  cure_first proposal — a floated option is not a directive; probe_02 re-pointed to
-  a genuine directive. (2) the persistent scratch DB leaked stale rows across
-  probes sharing thread 42 → fixed with a `TRUNCATE` in `probe_pool`, and the f8a
-  `author_message_id` gate needed `ctx.speakers` + a request-scope-capable
-  `fake_container` wired into the belt.
+- **Belt findings (PLAYBOOK carries the full record):** (1) REFUTED-then-FIXED —
+  the first pass wrongly blessed the brain's clarify on corpus 704287; the owner
+  refuted it (the step IS named → the conclusion must enter the record as a
+  cure_first plan step the conveyor will later execute). Root cause: the f7
+  «conditional is not final — ask» rule in `1-observer.md` beat the T15 cure_first
+  paragraph. Brain rule split on named-vs-unnamed step + probe_02 back on the real
+  704287 line (oracle cure_first + stepless-conditional canary) — 6/6 PASS live.
+  (2) the persistent scratch DB leaked stale rows across probes sharing thread 42
+  → `TRUNCATE` in `probe_pool`; the f8a `author_message_id` gate needed
+  `ctx.speakers` + a request-scope-capable `fake_container`. (3) session-resume
+  harness bug: the fixed `_TID` base made re-runs RESUME prior Claude sessions, so
+  brain edits never reached the model — fixed with an epoch-seconds tid base;
+  belt results from before that fix are not valid brain-edit evidence.
 - **PARALLEL-SESSION COMMIT SWEEP risk STILL STANDING**: commit WITH the pathspec
   (not just stage), `git show --stat` after; stage and commit in SEPARATE Bash
   calls (selfverify hook). The parallel session's dirty file
