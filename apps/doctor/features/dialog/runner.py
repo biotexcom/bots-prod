@@ -35,8 +35,10 @@ from libs.flows.brain_dialog import (
     run_topic_turn,
 )
 from libs.flows.observer_proposals import (
+    FateHookSeams,
     ObserverProposalsRepo,
     build_reply_fate_hook,
+    build_strip_keyboard_cb,
 )
 from libs.flows.topic_turns import (
     BatchInfo,
@@ -50,6 +52,7 @@ from libs.llm.capture.model import DialogMeta
 from libs.llm.engine.claude_process_manager import MODEL_SONNET
 from libs.llm.mcp.registry import MessageId, TelegramUserId, ToolContext
 from libs.models.enums import Surface
+from libs.telegram.group_sender import GroupSender
 
 logger = structlog.get_logger(__name__)
 
@@ -250,6 +253,7 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 "doctor_dialog_turn", input=prompt, batch=len(entries), **log_extra
             )
             proposals = await request.get(ObserverProposalsRepo)
+            sender = await request.get(GroupSender)
             # f8a: the case duty doctor is the finger every decision confirm
             # waits for — stamped on the raise so the press gate reads it.
             decision_presser = await dialog.designated_presser_for(topic)
@@ -274,7 +278,10 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                         "from_message_id": entries[0][1].message_id,
                         "to_message_id": entries[-1][1].message_id,
                     },
-                    decision_presser=decision_presser,
+                    seams=FateHookSeams(
+                        decision_presser=decision_presser,
+                        strip_keyboard=build_strip_keyboard_cb(sender, key.chat_id),
+                    ),
                 ),
             )
             pending = (

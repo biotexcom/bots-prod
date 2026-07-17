@@ -17,6 +17,7 @@ import pytest
 
 from libs.flows.observer_proposals import (
     DesignatedPresser,
+    FateHookSeams,
     ObserverProposalKind,
     ObserverProposalsRepo,
     PresserCriterion,
@@ -304,10 +305,12 @@ def test_brain_version_at_boot_falls_back_to_unknown(tmp_path: Path) -> None:
 # ---- non-DB: the fate hook + the shared press-side row resolve --------------
 
 
-def _mock_row(rid: int, *, fate: ProposalFate | None = None) -> Any:
+def _mock_row(
+    rid: int, *, fate: ProposalFate | None = None, proposal_msg_id: int | None = None
+) -> Any:
     from types import SimpleNamespace
 
-    return SimpleNamespace(id=rid, fate=fate)
+    return SimpleNamespace(id=rid, fate=fate, proposal_msg_id=proposal_msg_id)
 
 
 async def test_fate_hook_supersedes_previous_pending_of_same_kind() -> None:
@@ -342,6 +345,60 @@ async def test_fate_hook_supersedes_previous_pending_of_same_kind() -> None:
     state.update_data.assert_awaited_once_with(pending_proposal_id=6)
 
 
+async def test_fate_hook_strips_the_superseded_keyboard() -> None:
+    # f8a §4.4: a second raise of the same kind strips the OLD proposal's
+    # keyboard immediately, via the seams' strip_keyboard callback.
+    from libs.flows.brain_dialog import ReplyPosted
+    from libs.flows.observer_proposals import build_reply_fate_hook
+
+    repo = AsyncMock(spec=ObserverProposalsRepo)
+    repo.pending_of_kind.return_value = _mock_row(5, proposal_msg_id=610)
+    repo.insert_raise.return_value = 6
+    stripped: list[int] = []
+
+    async def _strip(mid: int) -> None:
+        stripped.append(mid)
+
+    hook = build_reply_fate_hook(
+        proposals=repo,
+        state=AsyncMock(),
+        surface="doctor_1st",
+        contact_id=1,
+        topic=(-100, 7),
+        model="m",
+        trigger_span={},
+        seams=FateHookSeams(strip_keyboard=_strip),
+    )
+    await hook(
+        ReplyPosted(
+            body="v", is_confirm=True, facts_raw='{"kind": "verdict"}', msg_ids=(11,)
+        )
+    )
+    repo.mark_superseded.assert_awaited_once_with(5, 6)
+    assert stripped == [610]  # the OLD proposal's keyboard carrier
+
+
+async def test_build_strip_keyboard_cb_tolerates_a_telegram_error() -> None:
+    # f8a §4.4: the strip callback owns its own Telegram errors — a failed strip
+    # is a WARNING, never an exception (the fate row is the truth).
+    import structlog.testing
+    from aiogram.exceptions import TelegramBadRequest
+
+    from libs.flows.observer_proposals import build_strip_keyboard_cb
+
+    sender = AsyncMock()
+    sender.edit_message_reply_markup.side_effect = TelegramBadRequest(
+        method=None,  # type: ignore[arg-type]
+        message="message to edit not found",
+    )
+    strip = build_strip_keyboard_cb(sender, -100)
+    with structlog.testing.capture_logs() as logs:
+        await strip(610)  # must not raise
+    assert any(
+        e["event"] == "observer_superseded_keyboard_strip_failed" for e in logs
+    )
+
+
 async def test_hook_stamps_decision_presser_on_decision_kinds() -> None:
     # f8a T3: a decision confirm (verdict/repeat_entry/program_switch) stamps
     # the designated duty-doctor presser + DOCTOR_DECISION criterion; the
@@ -360,7 +417,9 @@ async def test_hook_stamps_decision_presser_on_decision_kinds() -> None:
         topic=(-100, 7),
         model="m",
         trigger_span={},
-        decision_presser=DesignatedPresser(500, "doctor", "Duty"),
+        seams=FateHookSeams(
+            decision_presser=DesignatedPresser(500, "doctor", "Duty")
+        ),
     )
     await hook(
         ReplyPosted(
@@ -392,7 +451,9 @@ async def test_hook_leaves_clarify_unstamped() -> None:
         topic=(-100, 7),
         model="m",
         trigger_span={},
-        decision_presser=DesignatedPresser(500, "doctor", "Duty"),
+        seams=FateHookSeams(
+            decision_presser=DesignatedPresser(500, "doctor", "Duty")
+        ),
     )
     await hook(
         ReplyPosted(body="hmm?", is_confirm=False, facts_raw=None, msg_ids=(12,))

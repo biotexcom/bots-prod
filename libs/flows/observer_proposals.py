@@ -13,13 +13,14 @@ from __future__ import annotations
 
 import json
 import subprocess
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
 import structlog
+from aiogram.exceptions import TelegramAPIError
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -29,6 +30,7 @@ if TYPE_CHECKING:
     from aiogram.fsm.context import FSMContext
 
     from libs.flows.brain_dialog import OnReplyPosted, ReplyPosted
+    from libs.telegram.group_sender import GroupSender
 
 logger = structlog.get_logger(__name__)
 
@@ -91,6 +93,21 @@ class DesignatedPresser:
     telegram_id: int
     role: str  # SpeakerRole value: doctor|chief_doctor|nurse
     name: str
+
+
+@dataclass(frozen=True, slots=True)
+class FateHookSeams:
+    """The runner's per-raise customization of the shared fate hook (f8a): the
+    decision presser stamped on a decision raise, and the strip-keyboard callback
+    that pulls a SUPERSEDED proposal's buttons the moment the newer raise lands
+    (§4.4). Both default off (the lab passes no presser)."""
+
+    decision_presser: DesignatedPresser | None = None
+    strip_keyboard: Callable[[int], Awaitable[None]] | None = None
+
+
+# The default no-op seams (frozen singleton — B008: no call in an arg default).
+_NO_SEAMS = FateHookSeams()
 
 
 @dataclass(frozen=True, slots=True)
@@ -503,6 +520,28 @@ def _classify_reply(
         return ObserverProposalKind.VERDICT, ProposalConfidence.CONFIDENT
 
 
+def build_strip_keyboard_cb(
+    sender: GroupSender, chat_id: int
+) -> Callable[[int], Awaitable[None]]:
+    """The `FateHookSeams.strip_keyboard` callback both group runners share (f8a
+    §4.4): pull a SUPERSEDED proposal's keyboard via the paced GroupSender. A
+    failed strip is tolerated at WARNING — the fate row is the truth and the
+    press-side outdated toast is the safety net."""
+
+    async def _strip(mid: int) -> None:
+        try:
+            await sender.edit_message_reply_markup(chat_id, mid, None)
+        except TelegramAPIError as exc:
+            logger.warning(
+                "observer_superseded_keyboard_strip_failed",
+                chat_id=chat_id,
+                message_id=mid,
+                error=str(exc),
+            )
+
+    return _strip
+
+
 def build_reply_fate_hook(
     *,
     proposals: ObserverProposalsRepo,
@@ -512,17 +551,18 @@ def build_reply_fate_hook(
     topic: tuple[int, int | None],  # (chat_id, thread_id) — the raise's topic
     model: str,
     trigger_span: dict[str, Any],
-    decision_presser: DesignatedPresser | None = None,
+    seams: FateHookSeams = _NO_SEAMS,
 ) -> OnReplyPosted:
     """The runner-owned `on_reply_posted` impl BOTH group runners share (f7
     Task 4): classify the posted reply → insert the fate row → back-fill its
-    msg id → supersede the previous pending row of the same kind (row only —
-    the keyboard strip is the HANDLER's job on press) → stash
+    msg id → supersede the previous pending row of the same kind (row + f8a
+    §4.4: strip its keyboard immediately via `seams.strip_keyboard`) → stash
     `pending_proposal_id` in the topic FSM. Owns its errors (Clarify 8; G4:
     the reply is already posted — human first). f8a: a decision confirm
-    (verdict/repeat_entry/program_switch) stamps `decision_presser` — the case
-    duty doctor — as the single finger its buttons wait for."""
+    (verdict/repeat_entry/program_switch) stamps `seams.decision_presser` — the
+    case duty doctor — as the single finger its buttons wait for."""
     chat_id, thread_id = topic
+    decision_presser = seams.decision_presser
 
     async def hook(posted: ReplyPosted) -> None:
         try:
@@ -571,6 +611,14 @@ def build_reply_fate_hook(
             )
             if prev is not None:
                 await proposals.mark_superseded(prev.id, pid)
+                # f8a §4.4: strip the superseded proposal's keyboard the moment
+                # the newer raise lands — the callback owns its own Telegram
+                # errors (the hook does not fail on a strip miss).
+                if (
+                    seams.strip_keyboard is not None
+                    and prev.proposal_msg_id is not None
+                ):
+                    await seams.strip_keyboard(prev.proposal_msg_id)
                 logger.info(
                     "observer_proposal_superseded",
                     pid=prev.id,

@@ -122,6 +122,7 @@ class _Mocks:
         self.case_repo.read_snapshot.return_value = _snapshot()
         self.proposals = AsyncMock(spec=ObserverProposalsRepo)
         self.proposals.insert_raise.return_value = 900
+        self.proposals.pending_of_kind.return_value = None  # no prior pending relay
         self.sender = AsyncMock(spec=GroupSender)
         self.sender.send_message.return_value = MagicMock(message_id=610)
         self.sender.send_photo.return_value = MagicMock(message_id=611)
@@ -234,6 +235,22 @@ async def test_propose_relay_resolves_file_nos_and_posts_proposal() -> None:
     # the resolved files ride along (photo by kind, document by kind)
     m.sender.send_photo.assert_awaited_once()
     m.sender.send_document.assert_awaited_once()
+
+
+async def test_propose_relay_supersedes_and_strips_the_previous_pending() -> None:
+    # f8a §4.4: a newer relay proposal supersedes the topic's pending one and
+    # strips its keyboard the moment this one posts.
+    from types import SimpleNamespace
+
+    m = _Mocks()
+    m.proposals.pending_of_kind.return_value = SimpleNamespace(
+        id=800, proposal_msg_id=555
+    )
+    tool = _tool("propose_relay")
+    result = await tool.run(_relay_args(), _ctx(_Container(m)))
+    assert not result.get("is_error")
+    m.proposals.mark_superseded.assert_awaited_once_with(800, 900)
+    m.sender.edit_message_reply_markup.assert_awaited_once_with(_TG_GROUP, 555, None)
 
 
 async def test_propose_relay_unknown_file_no_refuses_with_range() -> None:

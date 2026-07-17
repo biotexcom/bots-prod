@@ -37,9 +37,11 @@ from libs.flows.brain_dialog import (
     run_topic_turn,
 )
 from libs.flows.observer_proposals import (
+    FateHookSeams,
     ObserverProposalsRepo,
     build_observer_state_lines,
     build_reply_fate_hook,
+    build_strip_keyboard_cb,
 )
 from libs.flows.topic_turns import (
     REBUILD_LINE,
@@ -54,6 +56,7 @@ from libs.llm.capture.model import DialogMeta
 from libs.llm.engine.claude_process_manager import MODEL_SONNET
 from libs.llm.mcp.registry import ToolContext
 from libs.models.enums import Surface
+from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import GENERAL_THREAD_ID
 
 if TYPE_CHECKING:
@@ -336,6 +339,11 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                             "from_message_id": lines[0].message_id,
                             "to_message_id": lines[-1].message_id,
                         },
+                        seams=FateHookSeams(
+                            strip_keyboard=build_strip_keyboard_cb(
+                                await request.get(GroupSender), key.chat_id
+                            )
+                        ),
                     )
                     if send is not None
                     else None

@@ -37,6 +37,7 @@ from libs.flows.observer_proposals import (
     ObserverProposalsRepo,
     PresserCriterion,
     ProposalConfidence,
+    build_strip_keyboard_cb,
 )
 from libs.llm.engine.claude_process_manager import MODEL_SONNET
 from libs.llm.engine.document_reader import DocumentReaderService
@@ -346,6 +347,44 @@ async def _relay_presser(
     return presser, PresserCriterion.AUTHOR_RELAY
 
 
+async def _send_relay_files(
+    sender: GroupSender,
+    chat_id: int,
+    thread_id: int,
+    file_ids: list[str],
+    kind_by_id: dict[str, str],
+) -> None:
+    """Attach the relay's resolved files under the proposal (photo by kind)."""
+    for fid in file_ids:
+        if kind_by_id.get(fid) == "photo":
+            await sender.send_photo(chat_id, fid, message_thread_id=thread_id)
+        else:
+            await sender.send_document(chat_id, fid, message_thread_id=thread_id)
+
+
+async def _supersede_prev_relay(
+    proposals: ObserverProposalsRepo,
+    prev: Any,
+    pid: int,
+    *,
+    sender: GroupSender,
+    chat_id: int,
+    surface: str,
+) -> None:
+    """f8a §4.4: mark the previous pending relay superseded and strip its
+    keyboard immediately (the paced GroupSender; a failed strip is tolerated)."""
+    await proposals.mark_superseded(prev.id, pid)
+    if prev.proposal_msg_id is not None:
+        await build_strip_keyboard_cb(sender, chat_id)(prev.proposal_msg_id)
+    logger.info(
+        "observer_proposal_superseded",
+        pid=prev.id,
+        superseded_by=pid,
+        kind=ObserverProposalKind.RELAY_OUT.value,
+        surface=surface,
+    )
+
+
 async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     resolved = await _case_and_snapshot(ctx, "propose_relay")
     if not isinstance(resolved, tuple):
@@ -387,14 +426,21 @@ async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResu
         "press_class": valid.press_class,
         "body": body,
     }
+    chat_id = _group_id(registry, case)
+    surface = _observer_surface(registry, case)
+    # f8a §4.4: a newer relay proposal supersedes the topic's pending one — its
+    # keyboard is stripped the moment this one posts (resolve BEFORE the insert).
+    prev = await proposals.pending_of_kind(
+        chat_id, case.topic_thread_id, ObserverProposalKind.RELAY_OUT
+    )
     pid: int | None = None
     try:
         # G4 insert-before-post; a failed insert still posts (human first) —
         # that raise's fate is the documented unrecordable residual.
         pid = await proposals.insert_raise(
             contact_id=case.contact_id,
-            surface=_observer_surface(registry, case),
-            chat_id=_group_id(registry, case),
+            surface=surface,
+            chat_id=chat_id,
             thread_id=case.topic_thread_id,
             kind=ObserverProposalKind.RELAY_OUT,
             confidence=ProposalConfidence.CONFIDENT,
@@ -412,7 +458,6 @@ async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResu
         )
 
     sender = await ctx.container.get(GroupSender)
-    chat_id = _group_id(registry, case)
     thread_id = case.topic_thread_id or 0
     posted = await sender.send_message(
         chat_id,
@@ -420,13 +465,15 @@ async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResu
         text=body,
         reply_markup=confirm_keyboard(),
     )
-    for fid in valid.file_ids:
-        if kind_by_id.get(fid) == "photo":
-            await sender.send_photo(chat_id, fid, message_thread_id=thread_id)
-        else:
-            await sender.send_document(chat_id, fid, message_thread_id=thread_id)
+    await _send_relay_files(
+        sender, chat_id, thread_id, valid.file_ids, kind_by_id
+    )
     if pid is not None:
         await proposals.set_msg_id(pid, posted.message_id)
+        if prev is not None:
+            await _supersede_prev_relay(
+                proposals, prev, pid, sender=sender, chat_id=chat_id, surface=surface
+            )
     logger.info(
         "observer_proposal_raised",
         pid=pid,

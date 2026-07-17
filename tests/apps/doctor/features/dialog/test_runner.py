@@ -200,6 +200,8 @@ def _container_with_bot(
     proposals = AsyncMock(spec=ObserverProposalsRepo)
     proposals.pending_of_kind.return_value = None
     proposals.insert_raise.return_value = 1
+    from libs.telegram.group_sender import GroupSender
+
     mapping: dict[type, Any] = {
         DoctorDialogService: dialog or _dialog(),
         DoctorOperatorProcessManager: AsyncMock(spec=DoctorOperatorProcessManager),
@@ -208,6 +210,7 @@ def _container_with_bot(
         BaseStorage: storage,
         TopicTurnQueue: queue,
         ObserverProposalsRepo: proposals,
+        GroupSender: AsyncMock(spec=GroupSender),
     }
     return _FakeContainer(mapping), bot
 
@@ -268,10 +271,11 @@ async def test_batch_stamps_the_designated_presser_on_the_fate_hook() -> None:
     ):
         runner = build_doctor_batch_runner(container)  # type: ignore[arg-type]
         await runner(_KEY, (_line(601, _DOCTOR_TG, "Ок"),), _info())
-    presser = build_hook.call_args.kwargs["decision_presser"]
-    assert presser == DesignatedPresser(
+    seams = build_hook.call_args.kwargs["seams"]
+    assert seams.decision_presser == DesignatedPresser(
         telegram_id=_DOCTOR_TG, role="doctor", name="Иванова Наталья"
     )
+    assert seams.strip_keyboard is not None  # the supersede-strip is wired
 
 
 async def test_second_batch_is_input_only() -> None:

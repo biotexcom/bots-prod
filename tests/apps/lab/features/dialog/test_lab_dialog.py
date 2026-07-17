@@ -264,6 +264,7 @@ def _runner_container(mocks: _Mocks, storage: BaseStorage) -> _FakeContainer:
             BaseStorage: storage,
             TopicTurnQueue: TopicTurnQueue(FakeRedis(decode_responses=True)),
             ObserverProposalsRepo: mocks.proposals,
+            GroupSender: mocks.sender,
         }
     )
 
