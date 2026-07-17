@@ -193,6 +193,23 @@ class EventCandidateDoctorSink:
             "answers_topic_message_id": answers_topic_message_id,
             "dialog_id": dialog_id,
         }
+        # f8a §4.6 belt-and-braces: one relay = one event even if a retry slips
+        # past the executor's marker (a killed press between the insert and the
+        # marker write). The (event_type, group_key) pair is the natural key.
+        existing = await self._pool.fetchval(
+            "SELECT id FROM call_bot.candidate_events"
+            " WHERE event_type = $1 AND payload->>'group_key' = $2",
+            event_type.value,
+            str(group_key),
+        )
+        if existing is not None:
+            logger.warning(
+                "doctor_sink_message_duplicate_skipped",
+                contact_id=contact_id,
+                group_key=group_key,
+                event_id=existing,
+            )
+            return int(existing)
         event_id: int = await self._pool.fetchval(
             """
             INSERT INTO call_bot.candidate_events

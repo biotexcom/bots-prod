@@ -330,6 +330,49 @@ async def test_stamped_row_resumes_bookkeeping_without_resending() -> None:
     d.bot.delete_messages.assert_awaited_once()  # confirmation deleted on resume too
 
 
+async def test_resume_with_event_marker_skips_sink_insert() -> None:
+    # f8a §4.6: a retry press on a row whose relay already carries the event_id
+    # marker reuses it — the sink is NOT re-inserted; the fate reuses the id.
+    d = _Deps()
+    stamped = replace(
+        _row(),
+        relay={
+            "recipient": "manager",
+            "sent_msg_ids": [702],
+            "sent_at": "2026-07-16T12:00:00+05:00",
+            "event_id": 555,
+        },
+    )
+    ok = await d.executor().execute(row=stamped, presser_id=500, topic=_topic())
+    assert ok is True
+    d.sink.doctor_message.assert_not_awaited()  # no duplicate event
+    d.proposals.record_relay_event_id.assert_not_awaited()  # already recorded
+    assert d.proposals.set_fate.await_args.kwargs["effect_event_id"] == 555
+
+
+async def test_marker_written_right_after_sink_insert() -> None:
+    # f8a §4.6: on a fresh relay the marker is recorded immediately after the
+    # sink insert, before the fate — a crash between them resumes cleanly.
+    d = _Deps()
+    order: list[str] = []
+
+    async def _sink(**_k: object) -> int:
+        order.append("sink")
+        return 888
+
+    async def _record(*_a: object, **_k: object) -> None:
+        order.append("record")
+
+    async def _fate(*_a: object, **_k: object) -> None:
+        order.append("fate")
+
+    d.sink.doctor_message.side_effect = _sink
+    d.proposals.record_relay_event_id.side_effect = _record
+    d.proposals.set_fate.side_effect = _fate
+    await d.executor().execute(row=_row(), presser_id=500, topic=_topic())
+    assert order[:3] == ["sink", "record", "fate"]
+
+
 async def test_video_relay_keeps_native_playback() -> None:
     # Post-work CR (type review #7): a relayed УЗИ video rides send_video /
     # InputMediaVideo — never send_document (playback would be lost).

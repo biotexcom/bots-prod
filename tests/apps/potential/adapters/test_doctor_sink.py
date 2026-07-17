@@ -80,6 +80,45 @@ async def _write_cure_first(
     )
 
 
+async def test_doctor_message_second_insert_with_same_group_key_returns_first_id(
+    test_pool: asyncpg.Pool,
+    cleanup_pg: None,
+) -> None:
+    # f8a §4.6: the (event_type, group_key) existence check makes doctor_message
+    # idempotent — a second call with the same group_key returns the first id and
+    # writes no duplicate row.
+    cid = await _seed_contact(test_pool)
+    sink = EventCandidateDoctorSink(
+        test_pool, dispatch=AsyncMock(spec=DoctorDispatchService)
+    )
+    kw: dict = {  # type: ignore[type-arg]
+        "contact_id": cid,
+        "recipient": "manager",
+        "case_id": 11,
+        "doctor_id": 2,
+        "text_ru": "Пусть уточнит",
+        "text_uz": "",
+        "sender_name": "Иванова",
+        "file_ids": [],
+        "topic_message_id": 610,
+        "group_key": 900,
+        "answers_event_id": None,
+        "dialog_id": None,
+        "created_by": 555,
+    }
+    first = await sink.doctor_message(**kw)
+    with capture_logs() as logs:
+        second = await sink.doctor_message(**kw)
+    assert second == first  # the first event id, not a new one
+    assert any(e["event"] == "doctor_sink_message_duplicate_skipped" for e in logs)
+    rows = await test_pool.fetch(
+        "SELECT id FROM call_bot.candidate_events"
+        " WHERE contact_id=$1 AND payload->>'group_key'='900'",
+        cid,
+    )
+    assert len(rows) == 1  # exactly one event
+
+
 async def test_doctor_verdict_writes_the_exact_payload_shape(
     test_pool: asyncpg.Pool,
     cleanup_pg: None,

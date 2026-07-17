@@ -106,6 +106,7 @@ class RelayExecutor:
         payload = row.payload
         recipient = str(payload.get("recipient", ""))
         doctor_name = self._doctor_name(topic.case)
+        resumed_event_id: int | None = None
         if row.relay is not None:
             # Post-work CR: a prior press already DELIVERED but died in the
             # bookkeeping below (the relay stamp is written right after the
@@ -117,6 +118,8 @@ class RelayExecutor:
                 case_id=topic.case.id,
                 sent_msg_ids=sent_ids,
             )
+            raw_ev = row.relay.get("event_id")
+            resumed_event_id = int(raw_ev) if raw_ev is not None else None
         elif recipient == "manager":
             delivered = await self._deliver_manager(row, topic, doctor_name)
             if delivered is None:
@@ -126,21 +129,28 @@ class RelayExecutor:
         else:
             sent_ids = [await self._deliver_lab(row, topic, doctor_name)]
             await self._record_sent(row.id, recipient, sent_ids)
-        event_id = await self._sink.doctor_message(
-            contact_id=topic.case.contact_id,
-            recipient=recipient,
-            case_id=topic.case.id,
-            doctor_id=topic.case.doctor_id,
-            text_ru=str(payload.get("text_ru", "")),
-            text_uz=str(payload.get("text", "")) if recipient == "lab" else "",
-            sender_name=doctor_name,
-            file_ids=[str(f) for f in payload.get("file_ids", [])],
-            topic_message_id=row.proposal_msg_id or 0,
-            group_key=row.id,
-            answers_event_id=self._m_anchor(payload),
-            dialog_id=None,
-            created_by=presser_id,
-        )
+        # f8a §4.6: the doctor_message event is written ONCE — a killed-then-
+        # resumed press reuses the recorded event id (the marker is stamped the
+        # moment the sink insert returns) instead of duplicating the event.
+        if resumed_event_id is not None:
+            event_id = resumed_event_id
+        else:
+            event_id = await self._sink.doctor_message(
+                contact_id=topic.case.contact_id,
+                recipient=recipient,
+                case_id=topic.case.id,
+                doctor_id=topic.case.doctor_id,
+                text_ru=str(payload.get("text_ru", "")),
+                text_uz=str(payload.get("text", "")) if recipient == "lab" else "",
+                sender_name=doctor_name,
+                file_ids=[str(f) for f in payload.get("file_ids", [])],
+                topic_message_id=row.proposal_msg_id or 0,
+                group_key=row.id,
+                answers_event_id=self._m_anchor(payload),
+                dialog_id=None,
+                created_by=presser_id,
+            )
+            await self._proposals.record_relay_event_id(row.id, int(event_id))
         first = await self._proposals.chain_first_payload(row.id)
         if first == row.payload:
             await self._proposals.set_fate(
