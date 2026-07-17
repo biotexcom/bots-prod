@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -352,7 +353,7 @@ async def _send_relay_files(
     chat_id: int,
     thread_id: int,
     file_ids: list[str],
-    kind_by_id: dict[str, str],
+    kind_by_id: Mapping[str, str],
 ) -> None:
     """Attach the relay's resolved files under the proposal (photo by kind)."""
     for fid in file_ids:

@@ -1,14 +1,14 @@
 {
+  "schema": 1,
+  "noqa": {
+    "C901": 52,
+    "PLR0912": 10,
+    "PLR0913": 59,
+    "PLR0915": 37
+  },
   "file_length_allowlist": [
     "apps/doctor/services/board_service.py",
     "apps/lab/services/lab_intake_service.py",
     "apps/potential/mcp_producer_tools.py"
-  ],
-  "noqa": {
-    "C901": 53,
-    "PLR0912": 10,
-    "PLR0913": 59,
-    "PLR0915": 38
-  },
-  "schema": 1
+  ]
 }

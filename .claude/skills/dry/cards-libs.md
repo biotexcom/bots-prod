@@ -135,7 +135,7 @@
 
 ### libs.flows.topic_turns
 `libs/flows/topic_turns.py`
-**Card scope:** paths `libs/flows/topic_turns.py` · verified `21408c5a`
+**Card scope:** paths `libs/flows/topic_turns.py` · verified `284724ad`
 - **Use when:** ANY group surface where MANY writers drive ONE brain dialog and
   their lines must be batched (debounce) + FIFO-ordered + restart-safe. Push each
   human line as a `TopicLine` via `conductor.submit(key, line, urgent=…)` (f7:
@@ -145,8 +145,11 @@
   runner call (`QUIET_WINDOW_S`/`MAX_BATCH_WAIT_S`/`MAX_BATCH_LINES`),
   serializes per topic, and re-runs uncommitted batches on restart via
   `flush_pending_on_startup`. The runner returns a `TurnOutcome`
-  (`POSTED`/`SILENT`/`REBUILD`/`DROPPED`); only non-REBUILD outcomes trim the queue
-  (peek-then-commit — a crash never loses a human line).
+  (`POSTED`/`SILENT`/`REBUILD`/`DROPPED`/`FAILED`); the self-documenting
+  `TurnOutcome.commits_batch` decides the trim — `REBUILD` (newer lines landed)
+  and `FAILED` (f8a §4.5 engine error, retry pending) KEEP the lines queued,
+  every other outcome trims them (peek-then-commit — a crash never loses a human
+  line).
 - **Extension points:** `register_runner(surface, runner)` per surface;
   `run_exclusive(key, coro_factory)` spawns a supervised task that AWAITS the
   topic lock (f7 press path — never a try-acquire): an in-flight turn finishes
@@ -154,7 +157,11 @@
   press (the old `submit_exclusive`/`try_begin_exclusive`/`SYNTHETIC_CONFIRM_PRESS`
   trio died with it, f7 T4); `BatchInfo.force_post` caps the rebuild loop.
   Timers/locks/workers are process-local BY DESIGN (D2) — single process is
-  architecture-LOCKED (`main.md`).
+  architecture-LOCKED (`main.md`). f8a failure surface: a `FAILED` turn arms an
+  escalating retry in the conductor and records the `observer:last_turn_done`
+  heartbeat on success; `working_hours_elapsed(since, now)` (09:00–21:00 Tashkent,
+  `WORKING_DAY`) is the watchman's staleness clock — a night stall does not age
+  until the working day resumes.
 - **NOT for / do not merge with:** `apps.lab.features.board.intake_batch` — a
   per-SEND *file-pack* UX collector with DB-journal durability and per-consumer
   anchor branching. Recorded wrong-abstraction verdict (design §2): different
@@ -196,7 +203,7 @@
 
 ### libs.flows.observer_proposals
 `libs/flows/observer_proposals.py`
-**Card scope:** paths `libs/flows/observer_proposals.py` · verified `8b283c1b`
+**Card scope:** paths `libs/flows/observer_proposals.py` · verified `deab9917`
 - **Use when:** a group brain surface raises a PROPOSAL (decision / clarify /
   relay) and its fate must persist for analytics + the brain-improvement loop —
   `ObserverProposalsRepo` (insert-before-post `insert_raise`, first-terminal-wins
@@ -208,12 +215,19 @@
   `resolve_pending_row` (the ✅/◀ PRESS-side row resolve: FSM stash first, the
   topic's latest pending row as the fallback, None on a stale keyboard) — the
   doctor and lab dialog handlers each had a byte-identical private copy of this
-  until the simplification pass unified them here (post-f7).
+  until the simplification pass unified them here (post-f7). f8a press protocol:
+  `DesignatedPresser` (+ `PresserCriterion`) is the who-may-press snapshot stamped
+  at raise (duty doctor for decisions, author for a `qa` relay — `PressClass`);
+  `pending_by_msg_id` resolves the pressed row under the topic lock;
+  `build_strip_keyboard_cb` strips a superseded proposal's keyboard;
+  `set_press_error` stashes the classified press-failure category so the NEXT
+  press re-toasts it; `record_relay_event_id` makes the RelayExecutor resume
+  idempotent; `FateHookSeams` bundles the hook's injectable side-effects.
 - **Extension points:** new fate = new `ProposalFate` member + text value (no db
   enum); new proposal kind = `ObserverProposalKind` member; the analytics
   derivatives (inbox / scorecard / misses / latencies) stay SQL QUERIES over the
   table — never new code; `build_reply_fate_hook` (the runners' shared
-  `on_reply_posted` impl) lands here in f7 Task 4.
+  `on_reply_posted` impl, now `FateHookSeams`-parameterised) lands here in f7 Task 4.
 - **NOT for / do not merge with:** `libs.llm.capture.*` (conversations, not
   proposals — capture records what was SAID, this records what was PROPOSED and
   what became of it); `libs.flows.preconfirm` (manager-side DM confirm flow).

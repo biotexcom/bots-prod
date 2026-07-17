@@ -120,7 +120,10 @@ def _case_repo(**over: object) -> AsyncMock:
 
 
 async def _commit(
-    service: DoctorBoardService, *, bot: AsyncMock | None = None, record_msg_id: int = 610
+    service: DoctorBoardService,
+    *,
+    bot: AsyncMock | None = None,
+    record_msg_id: int = 610,
 ) -> None:
     await service.commit_verdict_surface(
         case_id=_CASE_ID,
