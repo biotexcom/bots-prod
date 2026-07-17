@@ -15,9 +15,11 @@ phase docs are deleted — `git log 882207d2..8b283c1b` is the f7 archive.
 
 ## WHAT this phase is
 Two owner-decided work fronts on top of the shipped f7 observer:
-1. **The map row** (§4.23-A ф8, ~11–13 tasks): bare files triaged at a glance (§4.17-B),
-   smart buttons (§4.17-C), girl-less General conversations stored on a shelf (§4.19 —
-   General threads stop being deliver-only C26).
+1. **The map row** (§4.23-A ф8): bare files triaged at a glance (§4.17-B) and smart
+   buttons (§4.17-C). The girl-less General shelf (§4.19) is DEFERRED by the owner
+   (2026-07-17): the General threads of BOTH groups (doctor «Заключения» and lab
+   «Анализы») stay exactly as shipped (deliver-only C26) — do not touch them in f8;
+   §4.19 returns as its own later work when the owner calls it.
 2. **The RIGHTS & PRESS PROTOCOL (owner-decided 2026-07-16 evening, probe-belt review dialog)**
    — supersedes the f7 morning matrix that is SHIPPED and suite-pinned today; full text in
    LOCKED below. Plus the owner-agreed brain-tuning findings (LOCKED) — `1-observer.md` text
@@ -153,6 +155,78 @@ Two owner-decided work fronts on top of the shipped f7 observer:
      file message vs re-attaching a copy; multi-file basis) is an f8-design choice — the
      requirement itself is LOCKED.
 
+- **LAB PARITY & FILE-INTAKE SIMPLIFICATION PROTOCOL (owner-DECIDED 2026-07-17 morning
+  review; code-verified against `intake_batch.py` / `lab_intake_service.py` /
+  `intake_render.py` / `brain_dialog.py` and corpus-verified on `others/harvest`):**
+  1. *One standard for BOTH group surfaces.* The doctor and lab groups share the engine
+     (conductor, brain dialog, observer — already shared in `libs/`); the ONLY differences
+     are the toolset and the file итог: the lab has the slot-write tool (save analysis →
+     card checklist), the doctor does NOT get a save-analysis tool — corpus-proven
+     unnecessary (ALL 120 doctor-uploaded files of the year are screenshots/fragments of
+     ALREADY-KNOWN materials used to argue a point — threads 700671, 710643–46, 721539;
+     zero cases of a genuinely new analysis arriving via the doctor). Doctor file итог =
+     relay or decision material; lab file итог = save-as-analysis or relay.
+  2. *ONE quiet window everywhere: 3 seconds.* The lab pack collector moves from 1.5 s to
+     the doctor conductor's 3 s — one debounce constant for messages AND files on both
+     surfaces (the collector mechanics in `intake_batch.py` stay: Telegram albums and
+     rapid ungrouped runs are indistinguishable; a lone file is a pack of one).
+  3. *SILENT reading — the intermediate ladder dies (supersedes the 4-state ladder idea
+     discussed the same morning; never shipped).* While working the bot shows NOTHING —
+     no ⏳ anchors, no «читаю/сверяю» stages; the 3 stage template pools in
+     `templates.py::_LADDER_POOLS` become dead. Per file exactly ONE bot reply appears:
+     - LAB, analysis file: the ИТОГ only — the CODED `FileVerdict` status line (all 12
+       stay code: they are machine statuses driving slots/checklist) + the model's own
+       explanation (as today's `seen_description`);
+     - LAB, non-analysis file: the ask/confirm instead of the итог (item 5);
+     - DOCTOR: silent read feeding the observer turn (item 6).
+     Mid-flight speech ONLY on a real event the human must know: download failure/retry
+     («не смог загрузить — пришлите ещё раз» family stays).
+  4. *KNOWN-FILE reuse — the glance's FIRST step is a DB lookup, not vision.*
+     `call_bot.files` already stores per occurrence: `content_hash` (sha256, indexed),
+     `telegram_file_id` (indexed), mime, size, contact, source, date. Hash/id hit → reuse
+     the stored extraction, NO paid vision. Doctor replies onto BOT-DELIVERED files =
+     zero vision by construction. Screenshots of known materials (different bytes) are
+     recognized by the vision glance instead. The lab's duplicate machinery (byte-match →
+     REJECTED_DUPLICATE/…) turns from reject-only into recognize-and-reuse where the
+     situation is legitimate (re-send to manager, repeat upload).
+  5. *Non-analysis file → the combined ask, mirroring the doctor bare-file protocol.*
+     Recipient guessed from content (lab recipients: manager | doctor); missing BOTH
+     halves → one combined question (recipient + what to write); missing one half → ask
+     ONLY it; caption/reply already carries everything → straight to the confirm proposal
+     (file attached — the probe-9 rule). While the ask hangs, later operator text folds in
+     via the standard supersede machinery.
+  6. *GUESS-THE-OUTCOME-FIRST (the core brain principle, both surfaces).* Before asking
+     ANYTHING the brain pulls what it already has — the file content, the анкета, the
+     card, the topic history — and tries to derive the outcome so the human presses ONE ✅
+     instead of answering questions. Corpus anchors: 700671 («нужна консультация
+     эндокринолога, с таким ТТГ не забеременеет» → a cure_first proposal with the
+     endocrinologist-conclusion closing step — that formula recurs across the doctor's
+     year); 710643–46 (caption IS the treatment decision → straight confirm, zero
+     questions); 721539 (анкета screenshot + «кто умер?» → a manager-relay proposal with
+     the screenshot attached, author presses). At most ONE question, phrased so a single
+     answer suffices to act (e.g. name the specific gap: «в анкете два ребёнка, а родов
+     три — что с третьим?»); interrogation is forbidden.
+  7. *QUESTIONS carry NO buttons — the bot is a dialogue participant.* A brain question
+     (to the doctor, the chief, the nurse, the lab operator) is a PLAIN reply — no ✅/✏️/◀
+     at all; the human answers in words; the question message stays in the group FOREVER
+     (real correspondence). This KILLS the f7 unsure-proposal keyboard
+     (`brain_dialog.py::_edit_cancel_keyboard`, the [✏️][◀] pair) — an unsure raise IS a
+     question now. When the conclusion draws on MANY messages by several people (chief +
+     doctor + nurse), the question posts as a plain NO-REPLY message: short synthesis +
+     the one question. Buttons exist ONLY on action proposals (send something out / commit
+     a decision).
+  8. *Free bot text = plain human style.* No forced icons, no ❓ prefixes — the model
+     writes like a colleague; icons live only in the coded итог line and existing
+     card/board glyphs. Brains get PRINCIPLES ONLY — zero canned phrases or example
+     sentences (the drawn wordings in this hand-off are illustrations, NEVER brain text);
+     examples in brains are allowed solely as data shapes (JSON in/out).
+  9. *TIMING-PATTERNS — a future post-prod phase, ZERO f8 code.* Adaptive per-person
+     timing (burst habits, typical answer windows, when-to-ask) becomes its own phase
+     AFTER the conveyor has lived on prod and data accumulated. Nothing to collect now —
+     every needed timestamp is already captured (message times; proposal `created_at` →
+     `fate_at`). Patterns must stay ADVISORY hints to the brain, never hard gates.
+     Backlog row added under conveyor-2 (outside the §4.23-A map).
+
 - **FAILURE-HANDLING & AUTO-RECOVERY PROTOCOL (owner-DECIDED 2026-07-16 night; supersedes
   the shipped banner-in-group behaviour):**
   1. *Groups stay SILENT on background failures.* When a turn fails (Claude down / rate
@@ -202,10 +276,13 @@ Two owner-decided work fronts on top of the shipped f7 observer:
      UPLOADED into intake while the doctor group has files DELIVERED to it — irrelevant to
      this rule; the lab intake's own per-file receipt replies are a separate mechanism,
      untouched).
-  2. *The ONLY bot messages that stay forever are DECISION records*, posted+pinned on ✅:
-     a verdict of ANY of its kinds — «подходит» / «подходит + лечение» / «сначала лечение» /
-     «не подходит» — a program switch, and a repeat-entry ruling. One pinned message = the
-     outcome; everything else bot-authored is transient.
+  2. *The ONLY bot messages that stay forever are DECISION records* — a verdict of ANY of
+     its kinds («подходит» / «подходит + лечение» / «сначала лечение» / «не подходит»), a
+     program switch, and a repeat-entry ruling. OWNER REVISION 2026-07-17: the record is
+     NOT a new message — on ✅ the confirmation message ITSELF is EDITED into the final
+     record (buttons stripped, clean final wording, cited files stay attached) and PINNED
+     in place. No delete-then-repost. One pinned message = the outcome; everything else
+     bot-authored is transient.
   3. *Sent-stamps are RETIRED on both surfaces.* The shipped f7 code appends
      «✅ Отправлено — {имя}» (doctor group) and «✅ Yuborildi — menejer» (lab) and keeps the
      stamped message — f8 REMOVES this: no stamped messages remain anywhere.
@@ -394,10 +471,13 @@ Two owner-decided work fronts on top of the shipped f7 observer:
       badge suffice).
 
 ## SCOPE of next step (Design)
-Frame the f8 phase design: the §4.23-A ф8 map row (§4.17-B/C + §4.19) PLUS the rights & press
-protocol above (decision_rights rewrite, press gate + smart toasts on all three buttons,
+Frame the f8 phase design: the §4.23-A ф8 map row (§4.17-B/C — §4.19 DEFERRED by the owner
+2026-07-17, General threads untouched) PLUS the rights & press protocol above
+(decision_rights rewrite, press gate + smart toasts on all three buttons,
 owner-allow-list one-liner, lab button gating, designated-presser columns on
-`observer_proposals`, probe re-pointing) PLUS the three brain-tuning `1-observer.md` changes.
+`observer_proposals`, probe re-pointing) PLUS the LAB PARITY & FILE-INTAKE SIMPLIFICATION
+protocol (silent reading, known-file reuse, guess-first, no-button questions, 3 s window)
+PLUS the three brain-tuning `1-observer.md` changes.
 Weigh whether one phase holds it (plan cap = 16 tasks; the map row alone was sized ~11–13) —
 an owner re-slice question if it does not fit.
 Owner-ORDERED f8 additions (2026-07-17): (a) the RelayExecutor analytics-dup window MUST
