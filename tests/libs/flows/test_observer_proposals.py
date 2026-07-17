@@ -1,5 +1,5 @@
 """ObserverProposalsRepo against a real worker DB (migration conduit/007) plus
-the module's pure helpers (STATE lines, boot brain version, sent stamp).
+the module's pure helpers (STATE lines, boot brain version).
 
 observer_proposals is NOT in the cleanup TRUNCATE list (the brain_dialogs
 precedent — analytics rows are append-forever), so every test uses its own
@@ -14,8 +14,6 @@ from unittest.mock import AsyncMock
 
 import asyncpg
 import pytest
-import structlog.testing
-from aiogram.exceptions import TelegramBadRequest
 
 from libs.flows.observer_proposals import (
     DesignatedPresser,
@@ -25,11 +23,9 @@ from libs.flows.observer_proposals import (
     ProposalConfidence,
     ProposalFate,
     ProposalRow,
-    append_sent_stamp,
     brain_version_at_boot,
     build_observer_state_lines,
 )
-from libs.templates.observer import ObserverTemplates
 
 # The DB tests share the session-scoped test_pool → session loop scope; the
 # pure-helper tests below stay sync (no module-wide asyncio mark on purpose).
@@ -305,30 +301,6 @@ def test_brain_version_at_boot_falls_back_to_unknown(tmp_path: Path) -> None:
     assert brain_version_at_boot(tmp_path) == "unknown"
 
 
-async def test_append_sent_stamp_appends_line_and_strips_keyboard() -> None:
-    sender = AsyncMock()
-    await append_sent_stamp(
-        sender, chat_id=-100, message_id=5, body="proposal body", recipient_name="Alla"
-    )
-    stamp = ObserverTemplates.proposal_sent_stamp("Alla")
-    sender.edit_message_text.assert_awaited_once_with(
-        -100, 5, f"proposal body\n\n{stamp}", reply_markup=None
-    )
-
-
-async def test_append_sent_stamp_tolerates_edit_failure() -> None:
-    sender = AsyncMock()
-    sender.edit_message_text.side_effect = TelegramBadRequest(
-        method=None,  # type: ignore[arg-type]
-        message="Bad Request: message to edit not found",
-    )
-    with structlog.testing.capture_logs() as logs:
-        await append_sent_stamp(
-            sender, chat_id=-100, message_id=5, body="b", recipient_name="Alla"
-        )  # must not raise — G9: the DB row is the truth
-    assert any(r["event"] == "observer_sent_stamp_edit_failed" for r in logs)
-
-
 # ---- non-DB: the fate hook + the shared press-side row resolve --------------
 
 
@@ -354,8 +326,7 @@ async def test_fate_hook_supersedes_previous_pending_of_same_kind() -> None:
         state=state,
         surface="doctor_1st",
         contact_id=1,
-        chat_id=-100,
-        thread_id=7,
+        topic=(-100, 7),
         model="m",
         trigger_span={},
     )
@@ -386,8 +357,7 @@ async def test_hook_stamps_decision_presser_on_decision_kinds() -> None:
         state=AsyncMock(),
         surface="doctor_1st",
         contact_id=1,
-        chat_id=-100,
-        thread_id=7,
+        topic=(-100, 7),
         model="m",
         trigger_span={},
         decision_presser=DesignatedPresser(500, "doctor", "Duty"),
@@ -419,13 +389,14 @@ async def test_hook_leaves_clarify_unstamped() -> None:
         state=AsyncMock(),
         surface="doctor_1st",
         contact_id=1,
-        chat_id=-100,
-        thread_id=7,
+        topic=(-100, 7),
         model="m",
         trigger_span={},
         decision_presser=DesignatedPresser(500, "doctor", "Duty"),
     )
-    await hook(ReplyPosted(body="hmm?", is_confirm=False, facts_raw=None, msg_ids=(12,)))
+    await hook(
+        ReplyPosted(body="hmm?", is_confirm=False, facts_raw=None, msg_ids=(12,))
+    )
     kw = repo.insert_raise.await_args.kwargs
     assert kw["designated_presser"] is None
     assert kw["presser_criterion"] is None

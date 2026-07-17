@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 08af4b61 · symbols 139 · documented 136 · undocumented 3 -->
+<!-- generated: 97b9350c · symbols 139 · documented 136 · undocumented 3 -->
 
 ## board
 `board_caption(program, girl_name, dispatch_date) -> str` — Board-card caption `{emoji} {girl} · {дата}` — the free field HTML-escaped · `apps/doctor/features/board/render.py:91`
@@ -124,7 +124,7 @@
 `designated_presser_for(topic) -> DesignatedPresser | None` — The case DUTY doctor as the row-stamped designated presser (f8a) — · `apps/doctor/services/dialog_service.py:112`
 `dispatch_case(contact_id, program, send_id, girl_name, manager, duty, supplement, round_kind) -> DispatchResult` — Route + deliver one girl to her doctor. Raises DoctorNotConfiguredError · `apps/doctor/adapters/doctor_link.py:84`
 `doctor_ids(tg_group_id) -> frozenset[int]` — DB doctor ids serving this group — the case-lookup scope (ф5): a · `apps/doctor/config.py:76`
-`execute(row, presser_id, topic) -> bool` — Deliver the relay; True = delivered (fate written), False = kept · `apps/doctor/services/relay_executor.py:99`
+`execute(row, presser_id, topic) -> bool` — Deliver the relay; True = delivered (fate written), False = kept · `apps/doctor/services/relay_executor.py:101`
 `expected_line_for(topic) -> str` — ф6 T14: the ОЖИДАЕТСЯ line for the capture context — same snapshot + · `apps/doctor/services/dialog_service.py:250`
 `force_ru() -> None` — The doctor group surface renders in Russian for everyone (D4). · `apps/doctor/features/board/render.py:45`
 `group_ids() -> frozenset[int]` — Every configured doctor Telegram group id. · `apps/doctor/config.py:57`
@@ -194,7 +194,7 @@
 `DoctorGroupFilter` — True only for updates from a configured doctor group. · `apps/doctor/features/board/filters.py:13`
 `DoctorOverdueTopicSource` — Yields the doctor personal topics idle past the 12 h TTL. · `apps/doctor/services/topic_sweep_source.py:34`
 `DoctorRegistryRepository` — Pool-only reader for the doctor registry tables. · `apps/doctor/repositories/registry_repo.py:16`
-`RelayExecutor` — One press = one deterministic delivery from the proposal row. · `apps/doctor/services/relay_executor.py:61`
+`RelayExecutor` — One press = one deterministic delivery from the proposal row. · `apps/doctor/services/relay_executor.py:63`
 
 ## constants
 `PROGRAM_TOPIC_ICON = {'surrogate': '5386609083400856174', 'surrogate_donor': '535…` · `apps/doctor/features/board/render.py:38`

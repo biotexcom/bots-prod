@@ -4,11 +4,6 @@ from libs.core.i18n import _lang_var
 from libs.templates.observer import ObserverTemplates
 
 
-def test_ru_branch() -> None:
-    _lang_var.set("ru")
-    assert ObserverTemplates.proposal_sent_stamp("Алла") == "✅ Отправлено — Алла"
-
-
 def test_relay_preview_headers() -> None:
     _lang_var.set("ru")
     assert ObserverTemplates.relay_preview_to_manager() == "📨 Менеджеру:"
@@ -25,7 +20,6 @@ def test_press_owner_and_outdated_ru() -> None:
 
 def test_uz_branch() -> None:
     _lang_var.set("uz")
-    assert ObserverTemplates.proposal_sent_stamp("Alla") == "✅ Yuborildi — Alla"
     assert ObserverTemplates.relay_preview_to_manager() == "📨 Menejerga:"
     assert ObserverTemplates.relay_preview_to_lab() == "📨 Laboratoriyaga:"
     assert ObserverTemplates.press_owner_toast("Alla") == "Tasdiqlashi mumkin: Alla"

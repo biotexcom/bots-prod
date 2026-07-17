@@ -268,8 +268,7 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                     state=state,
                     surface=dialog.observer_surface(topic),
                     contact_id=topic.case.contact_id,
-                    chat_id=key.chat_id,
-                    thread_id=key.thread_id,
+                    topic=(key.chat_id, key.thread_id),
                     model=MODEL_SONNET,
                     trigger_span={
                         "from_message_id": entries[0][1].message_id,

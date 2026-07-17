@@ -203,8 +203,7 @@
   `set_fate`, `mark_superseded`, relay sent/answered stamps, `bump_wrong_role`,
   pending/open/recent readers, sweep `expire_pending_for_topic`); plus the pure
   STATE composer `build_observer_state_lines` (the three English-labelled brain
-  lines — labels are pinned interface tokens), the tolerant `append_sent_stamp`
-  (edit failure = WARNING, the DB row is the truth — G9),
+  lines — labels are pinned interface tokens),
   `brain_version_at_boot` (git sha of `ai/`, fallback `unknown`), and
   `resolve_pending_row` (the ✅/◀ PRESS-side row resolve: FSM stash first, the
   topic's latest pending row as the fallback, None on a stale keyboard) — the

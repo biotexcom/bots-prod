@@ -8,8 +8,9 @@ named DM (plain `bot.*` — DMs are not the 20/min group budget). Lab relays rid
 `LabDispatcher.deliver` into the girl's lab topic, the UZ half Latin-guarded at
 the seam, natively quoting the p-anchor. On success, in order: delivery →
 `record_relay_sent` (immediately — the stamp is the retry-safety marker) →
-candidate event → fate CONFIRMED/EDITED_CONFIRMED → sent-stamp + strip; a retry
-press on a stamped row resumes the bookkeeping instead of re-sending.
+candidate event → fate CONFIRMED/EDITED_CONFIRMED → DELETE the confirmation
+(f8a §4.3: sent-stamps retired — the fate row + journal event are the record); a
+retry press on a stamped row resumes the bookkeeping instead of re-sending.
 """
 
 from __future__ import annotations
@@ -27,7 +28,8 @@ from aiogram.types import (
 from libs.core.timezone import now_tashkent
 from libs.core.uzbek_latin import guard_uzbek_latin
 from libs.flows.brain_dialog import confirm_keyboard
-from libs.flows.observer_proposals import ProposalFate, append_sent_stamp
+from libs.flows.observer_proposals import ProposalFate
+from libs.telegram.delete_messages import delete_messages_chunked
 from libs.templates.observer import ObserverTemplates
 
 if TYPE_CHECKING:
@@ -124,11 +126,6 @@ class RelayExecutor:
         else:
             sent_ids = [await self._deliver_lab(row, topic, doctor_name)]
             await self._record_sent(row.id, recipient, sent_ids)
-        recipient_name = (
-            await self._manager_name(topic.case)
-            if recipient == "manager"
-            else ObserverTemplates.recipient_lab_name()
-        )
         event_id = await self._sink.doctor_message(
             contact_id=topic.case.contact_id,
             recipient=recipient,
@@ -161,12 +158,17 @@ class RelayExecutor:
                 effect_event_id=event_id,
             )
         if row.proposal_msg_id is not None:
-            await append_sent_stamp(
-                self._sender,
-                chat_id=row.chat_id,
-                message_id=row.proposal_msg_id,
-                body=str(payload.get("body") or payload.get("text_ru", "")),
-                recipient_name=recipient_name,
+            # f8a §4.3: the confirmation LEAVES the group after ✅ — the fate row
+            # + journal event are the record (sent-stamps retired). The resume
+            # path lands here too, so a retried relay also deletes.
+            await delete_messages_chunked(
+                self._bot, row.chat_id, [row.proposal_msg_id]
+            )
+            logger.info(
+                "observer_confirmation_deleted",
+                pid=row.id,
+                kind=row.kind.value,
+                msg_id=row.proposal_msg_id,
             )
         logger.info(
             "observer_proposal_confirmed",

@@ -45,7 +45,6 @@ from libs.flows.observer_proposals import (
     ObserverProposalsRepo,
     ProposalFate,
     ProposalRow,
-    append_sent_stamp,
     resolve_pending_row,
 )
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
@@ -411,8 +410,10 @@ async def _write_fate_and_stamp(
     presser_id: int,
 ) -> None:
     """f7 §4.14: the row's CONFIRMED / EDITED_CONFIRMED fate (skipped when
-    nothing is pending — a stale keyboard press) + the UZ sent-stamp appended
-    to the FINAL posted message (G9 — a failed edit is tolerated)."""
+    nothing is pending — a stale keyboard press). f8a T7: the UZ sent-stamp is
+    RETIRED — the fate row is the record; the full sink-first, no-final-post,
+    delete-the-confirm rework lands in T8 (`sender`/`group_id`/`body`/
+    `final_msg_id` stay unused until then)."""
     if row is not None:
         first = await proposals.chain_first_payload(row.id)
         if first == row.payload:
@@ -433,13 +434,6 @@ async def _write_fate_and_stamp(
             edited=first != row.payload,
             manager_id=presser_id,
         )
-    await append_sent_stamp(
-        sender,
-        chat_id=group_id,
-        message_id=final_msg_id,
-        body=body,
-        recipient_name=ObserverTemplates.recipient_manager_name(),
-    )
 
 
 async def _commit_lab_verdict(

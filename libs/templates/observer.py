@@ -12,12 +12,6 @@ class ObserverTemplates:
     """Observer proposal display strings (RU/UZ pairs)."""
 
     @staticmethod
-    def proposal_sent_stamp(name: str) -> str:
-        """Appended by edit after ✅ delivers a relay — the visible trace; the
-        fate row stays the truth (G9)."""
-        return _t(ru=f"✅ Отправлено — {name}", uz=f"✅ Yuborildi — {name}")
-
-    @staticmethod
     def press_owner_toast(name: str) -> str:
         """Wrong-presser toast on ✅/✏️/◀ (f8a §4.1 R2) — shown ONLY to registry
         clinic members (everyone else gets the standard no-access toast). RU
@@ -55,13 +49,3 @@ class ObserverTemplates:
             ru="⚠️ Менеджер не назначен — отправить некому",
             uz="⚠️ Menejer tayinlanmagan — yuborib bo'lmadi",
         )
-
-    @staticmethod
-    def recipient_lab_name() -> str:
-        """The sent-stamp's recipient word for a lab-bound relay."""
-        return _t(ru="лаборатория", uz="laboratoriya")
-
-    @staticmethod
-    def recipient_manager_name() -> str:
-        """The sent-stamp's recipient word on the lab confirm (§4.14)."""
-        return _t(ru="менеджер", uz="menejer")

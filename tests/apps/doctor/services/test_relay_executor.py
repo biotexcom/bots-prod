@@ -183,7 +183,7 @@ async def test_manager_relay_delivers_named_dm_and_writes_event(
     assert ev["recipient"] == "manager"
     assert ev["group_key"] == _PID
     assert ev["topic_message_id"] == 610  # the proposal msg — the quote anchor
-    # order: event → relay stamp → fate → sent-stamp
+    # order: event → relay stamp → fate → DELETE the confirmation (f8a T7)
     d.proposals.record_relay_sent.assert_awaited_once()
     relay = d.proposals.record_relay_sent.await_args.args[1]
     assert relay["recipient"] == "manager" and relay["sent_msg_ids"]
@@ -191,7 +191,10 @@ async def test_manager_relay_delivers_named_dm_and_writes_event(
     fate_args = d.proposals.set_fate.await_args
     assert fate_args.args == (_PID, ProposalFate.CONFIRMED)
     assert fate_args.kwargs["effect_event_id"] == 888
-    d.sender.edit_message_text.assert_awaited_once()  # the sent stamp + strip
+    # f8a T7: the proposal message is DELETED after ✅ (sent-stamps retired).
+    d.bot.delete_messages.assert_awaited_once()
+    assert d.bot.delete_messages.await_args.args == (_TG_GROUP, [610])
+    d.sender.edit_message_text.assert_not_awaited()  # no stamp edit anymore
 
 
 async def test_manager_relay_unassigned_appends_note_keeps_buttons() -> None:
@@ -324,6 +327,7 @@ async def test_stamped_row_resumes_bookkeeping_without_resending() -> None:
     d.proposals.record_relay_sent.assert_not_awaited()  # stamp already there
     d.sink.doctor_message.assert_awaited_once()  # the bookkeeping completes
     d.proposals.set_fate.assert_awaited_once()
+    d.bot.delete_messages.assert_awaited_once()  # confirmation deleted on resume too
 
 
 async def test_video_relay_keeps_native_playback() -> None:

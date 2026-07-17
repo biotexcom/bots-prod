@@ -330,8 +330,7 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                         contact_id=(
                             int(data["contact_id"]) if data.get("contact_id") else None
                         ),
-                        chat_id=key.chat_id,
-                        thread_id=key.thread_id,
+                        topic=(key.chat_id, key.thread_id),
                         model=MODEL_SONNET,
                         trigger_span={
                             "from_message_id": lines[0].message_id,

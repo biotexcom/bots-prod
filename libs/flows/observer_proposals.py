@@ -20,9 +20,6 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
 import structlog
-from aiogram.exceptions import TelegramAPIError
-
-from libs.templates.observer import ObserverTemplates
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -32,7 +29,6 @@ if TYPE_CHECKING:
     from aiogram.fsm.context import FSMContext
 
     from libs.flows.brain_dialog import OnReplyPosted, ReplyPosted
-    from libs.telegram.group_sender import GroupSender
 
 logger = structlog.get_logger(__name__)
 
@@ -513,8 +509,7 @@ def build_reply_fate_hook(
     state: FSMContext,
     surface: str,
     contact_id: int | None,
-    chat_id: int,
-    thread_id: int | None,
+    topic: tuple[int, int | None],  # (chat_id, thread_id) — the raise's topic
     model: str,
     trigger_span: dict[str, Any],
     decision_presser: DesignatedPresser | None = None,
@@ -527,6 +522,7 @@ def build_reply_fate_hook(
     the reply is already posted — human first). f8a: a decision confirm
     (verdict/repeat_entry/program_switch) stamps `decision_presser` — the case
     duty doctor — as the single finger its buttons wait for."""
+    chat_id, thread_id = topic
 
     async def hook(posted: ReplyPosted) -> None:
         try:
@@ -616,29 +612,6 @@ async def resolve_pending_row(
     if row is None or row.fate is not None:
         return None
     return row
-
-
-async def append_sent_stamp(
-    sender: GroupSender,
-    *,
-    chat_id: int,
-    message_id: int,
-    body: str,
-    recipient_name: str,
-) -> None:
-    """Append the sent-stamp line at the BOTTOM of the proposal message and strip
-    its keyboard (owner Q4). Edit failures are tolerated at WARNING (G9): the
-    fate row is the truth, the brain's dedup reads STATE — never the pixel."""
-    text = f"{body}\n\n{ObserverTemplates.proposal_sent_stamp(recipient_name)}"
-    try:
-        await sender.edit_message_text(chat_id, message_id, text, reply_markup=None)
-    except TelegramAPIError as exc:
-        logger.warning(
-            "observer_sent_stamp_edit_failed",
-            chat_id=chat_id,
-            message_id=message_id,
-            error=str(exc),
-        )
 
 
 def brain_version_at_boot(repo_root: Path) -> str:

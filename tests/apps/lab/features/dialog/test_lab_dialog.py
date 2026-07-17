@@ -806,10 +806,10 @@ async def test_lab_confirm_writes_fate_and_uz_stamp(mocks: _Mocks) -> None:
     assert fate_call.args[0] == 3
     assert fate_call.args[1] is ProposalFate.CONFIRMED
     assert fate_call.kwargs["actor_id"] == 9001
-    await _wait(lambda: mocks.bot.edit_message_text.await_count > 0)
-    edited = mocks.bot.edit_message_text.await_args.kwargs
-    assert edited["message_id"] == 888
-    assert "✅ Yuborildi — menejer" in edited["text"]
+    # f8a T7: sent-stamps retired — no stamp edit any more. The final post still
+    # happens here (the full sink-first, no-final-post rework lands in T8).
+    mocks.bot.edit_message_text.assert_not_awaited()
+    mocks.bot.send_message.assert_awaited()
     await mocks.conductor.shutdown()
 
 
