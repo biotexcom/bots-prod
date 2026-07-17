@@ -10,6 +10,7 @@ from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
 from structlog.testing import capture_logs
 
+from libs.core.timezone import TASHKENT
 from libs.flows import topic_turns
 from libs.flows.topic_turns import (
     BatchInfo,
@@ -19,6 +20,7 @@ from libs.flows.topic_turns import (
     TopicTurnQueue,
     TurnOutcome,
     queue_key_for,
+    working_hours_elapsed,
 )
 from libs.models.enums import Surface
 
@@ -494,3 +496,113 @@ async def test_album_lands_in_one_batch(
     assert len(calls) == 1
     assert [ln.message_id for ln in calls[0]] == [1, 2]
     await conductor.shutdown()
+
+
+# -- f8a §4.5: FAILED outcome + retry alarm + heartbeat + working hours --------
+
+
+async def test_failed_outcome_keeps_lines_and_arms_backoff(
+    redis: FakeRedis, fast_windows: None
+) -> None:
+    conductor = TopicTurnConductor(TopicTurnQueue(redis))
+
+    async def runner(key: TopicKey, lines: object, info: BatchInfo) -> TurnOutcome:
+        return TurnOutcome.FAILED
+
+    conductor.register_runner(Surface.DOCTOR_OPERATOR, runner)
+    with capture_logs() as logs:
+        await conductor.submit(_KEY, _line(1))
+        await _wait_for(
+            lambda: any(e["event"] == "topic_retry_armed" for e in logs)
+        )
+    # a FAILED turn does NOT consume the batch — the line stays queued
+    assert await conductor.queue.size(_KEY) == 1
+    rt = conductor._rt(_KEY)
+    assert rt.failure_streak == 1
+    assert rt.next_retry_at is not None
+    armed = next(e for e in logs if e["event"] == "topic_retry_armed")
+    assert armed["delay_s"] == 60.0  # backoff position 1
+    await conductor.shutdown()
+
+
+async def test_retry_pending_respects_backoff_then_spawns(redis: FakeRedis) -> None:
+    conductor = TopicTurnConductor(TopicTurnQueue(redis))
+    calls: list[int] = []
+
+    async def runner(key: TopicKey, lines: object, info: BatchInfo) -> TurnOutcome:
+        calls.append(1)
+        return TurnOutcome.POSTED
+
+    conductor.register_runner(Surface.DOCTOR_OPERATOR, runner)
+    await conductor.queue.push(_KEY, _line(1))
+    rt = conductor._rt(_KEY)
+    rt.failure_streak = 1
+    rt.next_retry_at = asyncio.get_running_loop().time() + 1000  # not elapsed
+    await conductor.retry_pending()
+    assert calls == []  # backoff not elapsed — no worker
+    rt.next_retry_at = asyncio.get_running_loop().time() - 1  # elapsed
+    with capture_logs() as logs:
+        await conductor.retry_pending()
+        await _wait_for(lambda: len(calls) == 1)
+    assert any(e["event"] == "topic_retry_attempt" for e in logs)
+    await conductor.shutdown()
+
+
+async def test_recovery_resets_streak_and_touches_heartbeat(redis: FakeRedis) -> None:
+    queue = TopicTurnQueue(redis)
+    conductor = TopicTurnConductor(queue)
+
+    async def runner(key: TopicKey, lines: object, info: BatchInfo) -> TurnOutcome:
+        return TurnOutcome.POSTED
+
+    conductor.register_runner(Surface.DOCTOR_OPERATOR, runner)
+    rt = conductor._rt(_KEY)
+    rt.failure_streak = 3  # a prior outage
+    await queue.push(_KEY, _line(1))
+    with capture_logs() as logs:
+        conductor._ensure_worker(_KEY, waited_s=0.0)
+        await _wait_for(lambda: rt.failure_streak == 0)
+    assert any(e["event"] == "topic_retry_recovered" for e in logs)
+    assert await queue.heartbeat_at() is not None
+    await conductor.shutdown()
+
+
+async def test_heartbeat_roundtrip_iso_tashkent(
+    redis: FakeRedis, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from datetime import datetime
+
+    frozen = datetime(2026, 7, 17, 10, 0, tzinfo=TASHKENT)
+    monkeypatch.setattr(topic_turns, "now_tashkent", lambda: frozen)
+    queue = TopicTurnQueue(redis)
+    assert await queue.heartbeat_at() is None
+    await queue.touch_heartbeat()
+    hb = await queue.heartbeat_at()
+    assert hb == frozen  # tz-aware Tashkent ISO round-trips exactly
+
+
+@pytest.mark.parametrize(
+    ("since", "now", "hours"),
+    [
+        # same day, wholly inside the window
+        ((7, 17, 10, 0), (7, 17, 12, 0), 2.0),
+        # before the window opens — nothing counts
+        ((7, 17, 7, 0), (7, 17, 8, 0), 0.0),
+        # spans the 09:00 open — only 09:00→10:00 counts
+        ((7, 17, 8, 0), (7, 17, 10, 0), 1.0),
+        # overnight: 20:00→21:00 (1h) + 09:00→10:00 next day (1h)
+        ((7, 17, 20, 0), (7, 18, 10, 0), 2.0),
+        # multi-day: 20:00 d1 (1h) + full d2 (12h) + full d3 (12h)
+        ((7, 17, 20, 0), (7, 19, 21, 0), 25.0),
+    ],
+)
+def test_working_hours_elapsed(
+    since: tuple[int, int, int, int],
+    now: tuple[int, int, int, int],
+    hours: float,
+) -> None:
+    from datetime import datetime
+
+    s = datetime(2026, since[0], since[1], since[2], since[3], tzinfo=TASHKENT)
+    n = datetime(2026, now[0], now[1], now[2], now[3], tzinfo=TASHKENT)
+    assert working_hours_elapsed(s, n).total_seconds() == pytest.approx(hours * 3600)

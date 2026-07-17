@@ -23,11 +23,13 @@ import asyncio
 import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
 import structlog
 
+from libs.core.timezone import TASHKENT, now_tashkent
 from libs.models.enums import Surface
 
 if TYPE_CHECKING:
@@ -42,6 +44,38 @@ MAX_BATCH_LINES = 20
 MAX_REBUILD_STREAK = 2
 # 7 days, refreshed on every write — an abandoned topic queue ages out.
 QUEUE_TTL_S = 604_800
+
+# f8a §4.5: a group turn that FAILED (engine error) is retried on an escalating
+# backoff — 1min → 5 → 15 → 30 → 60, then capped. The conductor arms the delay;
+# a cron (`retry_pending`) + startup flush wake the topic when it elapses.
+_RETRY_BACKOFF_S: tuple[float, ...] = (60.0, 300.0, 900.0, 1800.0, 3600.0)
+# The Redis heartbeat the watchman reads — refreshed after every committed turn.
+TURN_HEARTBEAT_KEY = "observer:last_turn_done"
+# The clinic's working window (Tashkent) — the watchman only pages inside it.
+WORKING_DAY = (9, 21)
+
+
+def working_hours_elapsed(since: datetime, now: datetime) -> timedelta:
+    """The wall time between `since` and `now` that fell inside the daily
+    09:00–21:00 Tashkent working window (f8a §4.5 watchman). A stall that spans a
+    night counts only the working hours — a queue that went quiet at 20:00 is not
+    "2 working hours stale" until 10:00 the next day."""
+    if now <= since:
+        return timedelta()
+    lo, hi = WORKING_DAY
+    total = timedelta()
+    since_t = since.astimezone(TASHKENT)
+    now_t = now.astimezone(TASHKENT)
+    day = since_t.replace(hour=0, minute=0, second=0, microsecond=0)
+    while day <= now_t:
+        window_start = day.replace(hour=lo)
+        window_end = day.replace(hour=hi)
+        lap_start = max(window_start, since_t)
+        lap_end = min(window_end, now_t)
+        if lap_end > lap_start:
+            total += lap_end - lap_start
+        day += timedelta(days=1)
+    return total
 
 # The REBUILD preamble (§4.18-A4): the previous draft was discarded because newer
 # lines arrived — the brain answers the full picture, not the reply nobody saw.
@@ -58,13 +92,15 @@ class TurnOutcome(StrEnum):
     SILENT = "silent"
     REBUILD = "rebuild"
     DROPPED = "dropped"
+    FAILED = "failed"  # f8a §4.5: an engine error on a GROUP turn — retried
 
     @property
     def commits_batch(self) -> bool:
-        """Only a REBUILD keeps the lines queued — every other outcome trims
-        them (self-documenting so a 5th member can't silently skip the
+        """A REBUILD (newer lines landed) and a FAILED (engine error, retry
+        pending) keep the lines queued; every other outcome trims them
+        (self-documenting so a new member can't silently skip the
         commit-vs-not decision in `_worker`)."""
-        return self is not TurnOutcome.REBUILD
+        return self not in (TurnOutcome.REBUILD, TurnOutcome.FAILED)
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,6 +159,7 @@ class BatchInfo:
 
     waited_s: float
     rebuild_streak: int
+    failure_streak: int = 0  # f8a §4.5: consecutive FAILED turns before this one
 
     @property
     def force_post(self) -> bool:
@@ -150,12 +187,23 @@ def topic_key_from_queue_name(name: str) -> TopicKey:
 
 
 class TopicTurnQueue:
-    """Redis LIST ops ONLY — the durable, restart-safe line buffer."""
+    """Redis ops for the topic engine — the durable, restart-safe line buffer
+    (LIST) plus the observer heartbeat the watchman reads (f8a §4.5)."""
 
     __slots__ = ("_redis",)
 
     def __init__(self, redis: Redis) -> None:
         self._redis = redis
+
+    async def touch_heartbeat(self) -> None:
+        """Stamp the last-committed-turn heartbeat (Tashkent ISO) — the watchman
+        reads it to tell a quiet-but-alive engine from a dead one."""
+        await self._redis.set(TURN_HEARTBEAT_KEY, now_tashkent().isoformat())
+
+    async def heartbeat_at(self) -> datetime | None:
+        """The last committed-turn time, or None (never a turn / key aged out)."""
+        raw = await self._redis.get(TURN_HEARTBEAT_KEY)
+        return datetime.fromisoformat(raw) if raw else None
 
     async def push(self, key: TopicKey, line: TopicLine) -> int:
         """Append a line (RPUSH), refresh the TTL, return the new queue length."""
@@ -214,6 +262,10 @@ class _TopicRuntime:
     timer: asyncio.Task[None] | None = None
     worker: asyncio.Task[None] | None = None
     pending: bool = False
+    # f8a §4.5: the FAILED-turn retry state — consecutive failures and the loop
+    # time the next retry may fire (survives `_prune_if_idle` — a retry is due).
+    failure_streak: int = 0
+    next_retry_at: float | None = None
 
 
 class TopicTurnConductor:
@@ -388,7 +440,9 @@ class TopicTurnConductor:
                             )
                             break  # wiring bug — keep the lines for the fixed process
                         info = BatchInfo(
-                            waited_s=waited_s if first else 0.0, rebuild_streak=streak
+                            waited_s=waited_s if first else 0.0,
+                            rebuild_streak=streak,
+                            failure_streak=rt.failure_streak,
                         )
                         first = False
                         logger.info(
@@ -400,7 +454,13 @@ class TopicTurnConductor:
                             rebuild_streak=streak,
                         )
                         outcome = await runner(key, lines, info)
-                        if not outcome.commits_batch:
+                        if outcome is TurnOutcome.FAILED:
+                            # f8a §4.5: the engine already logged (paged on the
+                            # first failure, INFO on retries) — silent to the
+                            # group, batch NOT consumed. Arm the backoff + break.
+                            self._arm_retry(rt, key)
+                            break
+                        if not outcome.commits_batch:  # REBUILD
                             streak += 1
                             if streak > MAX_REBUILD_STREAK:
                                 logger.warning(
@@ -411,15 +471,80 @@ class TopicTurnConductor:
                             continue  # peek returns old + new lines
                         await self._queue.commit(key, len(lines))
                         streak = 0
+                        await self._on_commit(rt, key)
                     except Exception:
-                        logger.exception(
-                            "topic_batch_failed",
-                            chat_id=key.chat_id,
-                            thread_id=key.thread_id,
-                        )
+                        # A RUNNER CRASH (peek/commit/runner code raised) — page on
+                        # the 0→1 transition, INFO after; arm the same backoff.
+                        self._arm_retry(rt, key)
+                        self._log_runner_crash(rt, key)
                         break  # restart-safe retry — no commit
         finally:
             self._prune_if_idle(key)
+
+    async def _on_commit(self, rt: _TopicRuntime, key: TopicKey) -> None:
+        """After a committed turn (f8a §4.5): clear any failure streak (log the
+        recovery) and refresh the watchman heartbeat."""
+        if rt.failure_streak > 0:
+            logger.info(
+                "topic_retry_recovered",
+                chat_id=key.chat_id,
+                thread_id=key.thread_id,
+                streak=rt.failure_streak,
+            )
+            rt.failure_streak = 0
+            rt.next_retry_at = None
+        await self._queue.touch_heartbeat()
+
+    def _log_runner_crash(self, rt: _TopicRuntime, key: TopicKey) -> None:
+        """Page the error topic on the 0→1 failure transition, INFO after (called
+        inside the except block so `logger.exception`/`exc_info` see the crash)."""
+        if rt.failure_streak == 1:
+            logger.exception(
+                "topic_batch_failed", chat_id=key.chat_id, thread_id=key.thread_id
+            )
+        else:
+            logger.info(
+                "topic_batch_failed",
+                chat_id=key.chat_id,
+                thread_id=key.thread_id,
+                streak=rt.failure_streak,
+                exc_info=True,
+            )
+
+    def _arm_retry(self, rt: _TopicRuntime, key: TopicKey) -> None:
+        """f8a §4.5: a FAILED turn bumps the streak and schedules the next retry
+        on the escalating backoff (60→300→900→1800→3600 s, capped)."""
+        rt.failure_streak += 1
+        delay = _RETRY_BACKOFF_S[min(rt.failure_streak, len(_RETRY_BACKOFF_S)) - 1]
+        rt.next_retry_at = asyncio.get_running_loop().time() + delay
+        logger.info(
+            "topic_retry_armed",
+            chat_id=key.chat_id,
+            thread_id=key.thread_id,
+            streak=rt.failure_streak,
+            delay_s=delay,
+        )
+
+    async def retry_pending(self) -> None:
+        """f8a §4.5 retry alarm (a 1/min cron drives this): wake every queued
+        topic whose backoff has elapsed and has no live worker/timer. A topic
+        with lines but no armed retry (a stranded startup queue) spawns at once."""
+        now = asyncio.get_running_loop().time()
+        for key in await self._queue.scan_pending():
+            rt = self._rt(key)
+            if rt.worker is not None and not rt.worker.done():
+                continue  # a live worker owns it
+            if rt.timer is not None:
+                continue  # a debounce timer will spawn it
+            if rt.next_retry_at is not None and now < rt.next_retry_at:
+                continue  # backoff not elapsed yet
+            logger.info(
+                "topic_retry_attempt",
+                chat_id=key.chat_id,
+                thread_id=key.thread_id,
+                streak=rt.failure_streak,
+            )
+            self._ensure_worker(key, waited_s=0.0)
 
     def _prune_if_idle(self, key: TopicKey) -> None:
         rt = self._topics.get(key)

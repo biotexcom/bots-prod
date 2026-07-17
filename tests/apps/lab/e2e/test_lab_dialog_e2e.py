@@ -166,33 +166,26 @@ async def test_engine_error_banners_and_reopens_input(
         state = FSMContext(
             storage=storage, key=topic_storage_key(GROUP_ID, THREAD_ID, 1)
         )
-        with structlog.testing.capture_logs():
+        with structlog.testing.capture_logs() as logs:
             async with container() as req:
                 await handler(msg, state=state, dishka_container=req)
-            # the batch turn runs in the conductor's worker — poll it home
+            # the batch turn runs in the conductor's worker — poll for the arm
             for _ in range(500):
-                if await conductor.queue.size(_KEY) == 0 and any(
-                    "⚠️" in _text(c) or "Qayta ishlab" in _text(c)
-                    for c in mocks.bot.send_message.await_args_list
-                ):
+                if any(e["event"] == "topic_retry_armed" for e in logs):
                     break
                 await asyncio.sleep(0.01)
 
-        # the banner landed in the SAME topic (unknown category → the surface's
-        # own «could not process» fallback wording, templates.md §14)
+        # f8a §4.5: a GROUP turn is SILENT on failure — NO banner is posted, the
+        # batch is NOT consumed (queued for the retry), the retry is armed.
         banner_calls = [
             c
             for c in mocks.bot.send_message.await_args_list
-            # lab surface speaks Uzbek — the fallback's UZ branch
             if "Qayta ishlab" in _text(c) or "⚠️" in _text(c)
         ]
-        assert banner_calls, [_text(c) for c in mocks.bot.send_message.await_args_list]
-        assert all(
-            c.kwargs.get("message_thread_id") == THREAD_ID for c in banner_calls
-        ), banner_calls
-        # the input reopened + the errored batch COMMITTED (no retry loop)
+        assert not banner_calls, [_text(c) for c in banner_calls]
+        assert any(e["event"] == "topic_retry_armed" for e in logs)
         assert await state.get_state() == BrainDialogSG.in_dialog.state
-        assert await conductor.queue.size(_KEY) == 0
+        assert await conductor.queue.size(_KEY) == 1  # kept for the retry
         mocks.sink.lab_message.assert_not_awaited()
         await conductor.shutdown()
     finally:

@@ -574,6 +574,54 @@ def _resolve_silent_pass(final_text: str, log_extra: dict[str, Any]) -> str | No
     return body
 
 
+async def _handle_turn_error(
+    deps: BrainTurnDeps,
+    *,
+    error_text: str | None,
+    log_extra: dict[str, Any],
+    silent_failures: bool,
+    failure_streak: int,
+) -> TurnOutcome:
+    """The engine-error / empty-reply branch. A DM surface pages + posts a
+    banner + commits (POSTED). f8a §4.5: a GROUP surface stays SILENT — NO
+    banner, state left in_dialog, batch NOT consumed (FAILED); it pages on the
+    FIRST failure and logs INFO on the retries."""
+    classified = ClaudeBannerTemplates.classify_error(error_text or "")
+    # ф2: the engine already recorded the error TURN (framed handles are never
+    # closed by the engine — the frame owns the close).
+    _close_capture_on_fatal(deps, classified.category)
+    if silent_failures:
+        if failure_streak == 0:
+            log_claude_error(
+                classified,
+                "brain_dialog_claude_error",
+                error=error_text or "empty_response",
+                **log_extra,
+            )
+        else:
+            logger.info(
+                "brain_dialog_claude_error_retry",
+                category=classified.category,
+                **log_extra,
+            )
+        return TurnOutcome.FAILED
+    log_claude_error(
+        classified,
+        "brain_dialog_claude_error",
+        error=error_text or "empty_response",
+        **log_extra,
+    )
+    banner = classified.banner_or(FlowPrompts.brain_could_not_process())
+    # Banner + id-append happen while still content-blocked (review [9]); a send
+    # failure is caught by _turn_task's guard which reopens input — the manager
+    # is never stranded in the busy window.
+    await _send_banner(deps, banner, classified.category)
+    await deps.state.set_state(BrainDialogSG.in_dialog)
+    # An error banner IS a visible answer — commit the batch (a group turn must
+    # not spin on a paid retry loop, grill №2).
+    return TurnOutcome.POSTED
+
+
 async def _turn_task_body(
     deps: BrainTurnDeps,
     *,
@@ -583,7 +631,11 @@ async def _turn_task_body(
     log_extra: dict[str, Any],
     capture: DialogHandle | None = None,
     pending_input: Callable[[], Awaitable[bool]] | None = None,
+    group_failure_streak: int | None = None,
 ) -> TurnOutcome:
+    # f8a §4.5: None = DM mode (a failure posts a banner + commits); an int = a
+    # GROUP turn that stays SILENT on failure, carrying its retry streak.
+    silent_failures = group_failure_streak is not None
     final_text, error_text = await run_once(
         deps.bot,
         deps.target.chat_id,
@@ -614,25 +666,13 @@ async def _turn_task_body(
         return TurnOutcome.DROPPED
 
     if error_text or not final_text:
-        classified = ClaudeBannerTemplates.classify_error(error_text or "")
-        log_claude_error(
-            classified,
-            "brain_dialog_claude_error",
-            error=error_text or "empty_response",
-            **log_extra,
+        return await _handle_turn_error(
+            deps,
+            error_text=error_text,
+            log_extra=log_extra,
+            silent_failures=silent_failures,
+            failure_streak=group_failure_streak or 0,
         )
-        banner = classified.banner_or(FlowPrompts.brain_could_not_process())
-        # ф2: the engine already recorded the error TURN (framed handles are
-        # never closed by the engine — the frame owns the close).
-        _close_capture_on_fatal(deps, classified.category)
-        # Banner + id-append happen while still content-blocked (review [9]);
-        # a send failure is caught by _turn_task's guard which reopens input —
-        # the manager is never stranded in the busy window.
-        await _send_banner(deps, banner, classified.category)
-        await deps.state.set_state(BrainDialogSG.in_dialog)
-        # An error banner IS a visible answer — commit the batch (a group turn
-        # must not spin on a paid retry loop, grill №2).
-        return TurnOutcome.POSTED
 
     silenced = _resolve_silent_pass(final_text, log_extra)
     if silenced is None:
@@ -716,15 +756,16 @@ async def run_topic_turn(
     tool_context: ToolContext,
     log_extra: dict[str, Any],
     pending_input: Callable[[], Awaitable[bool]] | None,
+    failure_streak: int = 0,
 ) -> TurnOutcome:
     """The AWAITED group-dialog seam (ф5а §4.2): the batch runner drives ONE
     brain turn and gets its `TurnOutcome` back. Unlike `feed_input` (the DM
     fire-and-forget producer) this never touches the busy states — a group
     dialog never content-blocks humans (§4.18-A6), the state stays `in_dialog`
     the whole run — and it never calls `fire_and_forget_stream`: the conductor's
-    worker task IS the supervision. The last-resort guard mirrors `_turn_task`'s
-    (no silent bot failure, logging.md §5) but posts the generic banner and
-    reports POSTED so the batch commits (a raise must not replay forever)."""
+    worker task IS the supervision. f8a §4.5: a group turn is SILENT on failure
+    — the last-resort guard posts NO banner and returns FAILED (the conductor
+    retries on a backoff); it pages on the FIRST failure, INFO on the retries."""
     lang = deps.output_language or current_lang()
     full_prompt = f"OUTPUT-LANGUAGE: {lang}\n{prompt}"
     capture = await _open_capture(deps)
@@ -737,15 +778,16 @@ async def run_topic_turn(
             log_extra=log_extra,
             capture=capture,
             pending_input=pending_input,
+            group_failure_streak=failure_streak,
         )
     except Exception:
-        logger.exception("brain_dialog_turn_failed", **log_extra)
-        try:
-            await _send_banner(deps, FlowPrompts.brain_could_not_process(), None)
-        except Exception:
-            # The human got NOTHING — distinguishable from a delivered fallback.
-            logger.error("brain_dialog_fallback_send_failed", **log_extra)
-        return TurnOutcome.POSTED
+        # f8a §4.5: NO banner into the group; page on the first failure, INFO on
+        # retries; the batch is NOT consumed (FAILED) so the conductor retries.
+        if failure_streak == 0:
+            logger.exception("brain_dialog_turn_failed", **log_extra)
+        else:
+            logger.info("brain_dialog_turn_failed", exc_info=True, **log_extra)
+        return TurnOutcome.FAILED
 
 
 async def confirm_turn(

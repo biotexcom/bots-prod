@@ -157,11 +157,13 @@ async def test_silent_pass_returns_silent(
     _sent(deps).assert_not_called()
 
 
-async def test_error_turn_posts_banner_and_returns_posted(
+async def test_group_engine_error_is_silent_failed(
     deps: BrainTurnDeps, ctx: ToolContext
 ) -> None:
+    # f8a §4.5: a GROUP turn stays SILENT on an engine error — NO banner, the
+    # state stays in_dialog, the outcome is FAILED (the conductor retries).
     await deps.state.set_state(BrainDialogSG.in_dialog)
-    with patch("libs.flows.brain_dialog.run_once", _run_once("", error="boom")):
+    with patch("libs.flows.brain_dialog.run_once", _run_once("", error="boom 503")):
         outcome = await run_topic_turn(
             deps,
             prompt="x",
@@ -169,8 +171,58 @@ async def test_error_turn_posts_banner_and_returns_posted(
             log_extra={},
             pending_input=_pending_false,
         )
-    assert outcome is TurnOutcome.POSTED
-    _sent(deps).assert_awaited()  # the banner
+    assert outcome is TurnOutcome.FAILED
+    _sent(deps).assert_not_awaited()  # NO banner into the group
+    assert await deps.state.get_state() == BrainDialogSG.in_dialog.state
+
+
+async def test_first_failure_pages_then_retries_log_info(
+    deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # failure_streak=0 pages (ERROR); failure_streak>0 logs INFO retry, no page.
+    await deps.state.set_state(BrainDialogSG.in_dialog)
+    with patch("libs.flows.brain_dialog.run_once", _run_once("", error="boom")):
+        with structlog.testing.capture_logs() as logs0:
+            await run_topic_turn(
+                deps,
+                prompt="x",
+                tool_context=ctx,
+                log_extra={},
+                pending_input=_pending_false,
+                failure_streak=0,
+            )
+        with structlog.testing.capture_logs() as logs1:
+            await run_topic_turn(
+                deps,
+                prompt="x",
+                tool_context=ctx,
+                log_extra={},
+                pending_input=_pending_false,
+                failure_streak=1,
+            )
+    assert any(e["event"] == "brain_dialog_claude_error" for e in logs0)
+    assert any(e["event"] == "brain_dialog_claude_error_retry" for e in logs1)
+    assert not any(e["event"] == "brain_dialog_claude_error" for e in logs1)
+
+
+async def test_group_crash_is_silent_failed(
+    deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # run_once RAISES → the last-resort guard returns FAILED with no banner.
+    async def _boom(*_a: object, **_k: object) -> tuple[str, str | None]:
+        raise RuntimeError("kaboom")
+
+    await deps.state.set_state(BrainDialogSG.in_dialog)
+    with patch("libs.flows.brain_dialog.run_once", _boom):
+        outcome = await run_topic_turn(
+            deps,
+            prompt="x",
+            tool_context=ctx,
+            log_extra={},
+            pending_input=_pending_false,
+        )
+    assert outcome is TurnOutcome.FAILED
+    _sent(deps).assert_not_awaited()
 
 
 async def test_stale_state_discard_returns_dropped(

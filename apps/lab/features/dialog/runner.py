@@ -362,6 +362,7 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 ),
                 log_extra=log_extra,
                 pending_input=pending,
+                failure_streak=info.failure_streak,
             )
 
     return run
