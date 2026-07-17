@@ -56,6 +56,7 @@ from libs.models.enums import Surface
 from libs.telegram.delete_messages import delete_messages_chunked
 from libs.telegram.direct_address import is_direct_address
 from libs.telegram.group_sender import GroupSender
+from libs.templates.claude_banners import ClaudeBannerTemplates
 from libs.templates.observer import ObserverTemplates
 from libs.templates.topic_group import TopicGroupTemplates
 from libs.topics.topic_service import GENERAL_THREAD_ID
@@ -267,7 +268,14 @@ async def _run_lab_confirm(
         # clears the FSM (f8a §4.3).
         draft_ids = [int(i) for i in data.get("dialog_msg_ids", [])]
         committed = await _commit_lab_verdict(
-            cb=cb, cfg=cfg, state=state, data=data, sink=sink, manager=manager
+            cb=cb,
+            cfg=cfg,
+            state=state,
+            data=data,
+            sink=sink,
+            manager=manager,
+            proposals=proposals,
+            row=row,
         )
         if committed:
             await _write_fate_and_delete(
@@ -443,6 +451,8 @@ async def _commit_lab_verdict(
     data: dict[str, Any],
     sink: CandidateLabSink,
     manager: LabDialogProcessManager,
+    proposals: ObserverProposalsRepo,
+    row: ProposalRow | None,
 ) -> bool:
     """C-Exec-6 pure-code commit (f8a §4.3, clarify #6): SINK FIRST — the sink
     event lights the manager's badge; the operator's own words already stand in
@@ -475,7 +485,7 @@ async def _commit_lab_verdict(
                 ),
                 created_by=cb.from_user.id,
             )
-        except Exception:
+        except Exception as exc:
             # The manager's badge did NOT light — keep the dialog open so ✅ can
             # be retried; nothing visible changed. Page the topic (logging.md §5).
             logger.exception(
@@ -484,6 +494,11 @@ async def _commit_lab_verdict(
                 lab_id=cfg.lab_id,
                 send_id=send_id,
             )
+            # f8a §4.5: stash the failure category on the pending row (if any).
+            if row is not None:
+                category = ClaudeBannerTemplates.classify_error(str(exc)).category
+                with contextlib.suppress(Exception):
+                    await proposals.set_press_error(row.id, category)
             with contextlib.suppress(TelegramBadRequest):
                 await cb.answer(
                     text=LabDialogTemplates.commit_failed(), show_alert=True

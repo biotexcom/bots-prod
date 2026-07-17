@@ -264,6 +264,8 @@ def _fake_confirm(seen: list[ToolContext], *, commits: bool) -> Any:
         outcome_ok: Any,
         on_success: Any,
         log_extra: Any,
+        silent_failure: bool = False,
+        on_failure: Any = None,
     ) -> None:
         seen.append(tool_context)
         if commits:
@@ -273,6 +275,8 @@ def _fake_confirm(seen: list[ToolContext], *, commits: bool) -> Any:
             tool_context.signals.verdict_has_analyses = True
         if await outcome_ok():
             await on_success()
+        elif on_failure is not None:
+            await on_failure("timeout")  # f8a: a failed press stashes its category
 
     return fake_confirm_turn
 
@@ -288,6 +292,8 @@ def _fake_confirm_decision(seen: list[ToolContext]) -> Any:
         outcome_ok: Any,
         on_success: Any,
         log_extra: Any,
+        silent_failure: bool = False,
+        on_failure: Any = None,
     ) -> None:
         seen.append(tool_context)
         tool_context.signals.decision_committed = True
@@ -366,6 +372,67 @@ async def test_repeat_entry_success_deletes_all_including_pressed_confirm() -> N
     mocks["board"].commit_verdict_surface.assert_not_awaited()
     assert cb.bot.delete_messages.await_args.args == (_GROUP, [601, 610])
     assert any(e["event"] == "observer_confirmation_deleted" for e in logs)
+    await conductor.shutdown()
+
+
+async def test_confirm_failure_stashes_category_and_keeps_buttons() -> None:
+    # f8a §4.5: a failed decision press stashes its category + keeps live buttons
+    # (no banner, no fate, dialog stays open).
+    mocks = _mocks()
+    conductor = _conductor()
+    seen: list[ToolContext] = []
+    state = await _drive(_cb(), mocks, conductor, MemoryStorage(), seen, commits=False)
+    await _wait(lambda: mocks["proposals"].set_press_error.await_count > 0)
+    mocks["proposals"].set_press_error.assert_awaited_once_with(_PID, "timeout")
+    mocks["board"].commit_verdict_surface.assert_not_awaited()
+    assert await state.get_state() == BrainDialogSG.in_dialog.state
+    await conductor.shutdown()
+
+
+async def test_relay_failure_stashes_category() -> None:
+    row = _row(kind=ObserverProposalKind.RELAY_OUT)
+    mocks = _mocks(row=row)
+    mocks["relay_executor"].execute.side_effect = RuntimeError("timed out")
+    conductor = _conductor()
+    seen: list[ToolContext] = []
+    await _drive(_cb(), mocks, conductor, MemoryStorage(), seen, commits=False)
+    await _wait(lambda: mocks["proposals"].set_press_error.await_count > 0)
+    mocks["proposals"].set_press_error.assert_awaited_once()
+    await conductor.shutdown()
+
+
+async def test_next_press_flashes_stashed_banner_and_retries() -> None:
+    from dataclasses import replace
+
+    from libs.templates.claude_banners import ClassifiedError
+    from libs.templates.flows import FlowPrompts
+
+    row = replace(_row(kind=ObserverProposalKind.RELAY_OUT), last_press_error="timeout")
+    mocks = _mocks(row=row)
+    conductor = _conductor()
+    seen: list[ToolContext] = []
+    cb = _cb()
+    await _drive(cb, mocks, conductor, MemoryStorage(), seen, commits=True)
+    expected = ClassifiedError(category="timeout").banner_or(
+        FlowPrompts.brain_could_not_process()
+    )
+    cb.answer.assert_awaited_once_with(text=expected)  # the flash IS the stash
+    await _wait(lambda: mocks["relay_executor"].execute.await_count > 0)  # retried
+    await conductor.shutdown()
+
+
+async def test_unknown_stashed_category_falls_back_to_generic() -> None:
+    from dataclasses import replace
+
+    from libs.templates.flows import FlowPrompts
+
+    row = replace(_row(kind=ObserverProposalKind.RELAY_OUT), last_press_error="garbage")
+    mocks = _mocks(row=row)
+    conductor = _conductor()
+    seen: list[ToolContext] = []
+    cb = _cb()
+    await _drive(cb, mocks, conductor, MemoryStorage(), seen, commits=True)
+    cb.answer.assert_awaited_once_with(text=FlowPrompts.brain_could_not_process())
     await conductor.shutdown()
 
 

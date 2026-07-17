@@ -250,6 +250,33 @@ async def test_confirm_turn_outcome_missing_banners_and_reopens(
     assert errors, "outcome-missing must be an ERROR (→ error topic)"
 
 
+async def test_confirm_turn_silent_failure_posts_no_banner_and_calls_on_failure(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    # f8a §4.5: a GROUP press (silent_failure=True) posts NO banner on a failure
+    # and hands the classified category to on_failure (the stash).
+    from unittest.mock import AsyncMock as _AsyncMock
+
+    on_failure = _AsyncMock()
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("", "boom 503")),
+    ):
+        await confirm_turn(
+            engine_deps,
+            tool_context=ctx,
+            outcome_ok=AsyncMock(return_value=False),
+            on_success=AsyncMock(),
+            log_extra={},
+            silent_failure=True,
+            on_failure=on_failure,
+        )
+    engine_deps.bot.send_message.assert_not_awaited()  # NO banner into the group
+    on_failure.assert_awaited_once()
+    assert await engine_deps.state.get_state() == BrainDialogSG.in_dialog.state
+
+
 async def test_confirm_turn_success_calls_on_success(
     engine_deps: BrainTurnDeps, ctx: ToolContext
 ) -> None:

@@ -477,6 +477,30 @@ async def test_confirm_commits_sink_first_no_final_post(mocks: _Mocks) -> None:
     await mocks.conductor.shutdown()
 
 
+async def test_lab_sink_failure_stashes_category(mocks: _Mocks) -> None:
+    # f8a §4.5: a lab sink failure stashes the error category on the pending row.
+    mocks.conductor = _real_conductor()
+    mocks.sink.lab_message.side_effect = RuntimeError("db down")
+    mocks.proposals.get.return_value = _prow(3)
+    mocks.proposals.pending_by_msg_id.return_value = _prow(3)
+    await _run_confirm(
+        mocks,
+        MemoryStorage(),
+        {
+            "send_id": 5,
+            "contact_id": 101,
+            "confirm_body": "Javob",
+            "confirm_facts": '{"text_ru": "Ответ"}',
+            "dialog_msg_ids": [600],
+            "initiator_id": 9001,
+            "pending_proposal_id": 3,
+        },
+    )
+    await _wait(lambda: mocks.proposals.set_press_error.await_count > 0)
+    mocks.proposals.set_press_error.assert_awaited_once()
+    await mocks.conductor.shutdown()
+
+
 async def test_confirm_sink_failure_keeps_dialog_open(mocks: _Mocks) -> None:
     mocks.conductor = _real_conductor()
     mocks.sink.lab_message.side_effect = RuntimeError("db down")

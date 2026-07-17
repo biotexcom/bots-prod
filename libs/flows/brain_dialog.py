@@ -797,12 +797,15 @@ async def confirm_turn(
     outcome_ok: Callable[[], Awaitable[bool]],  # C7 — DB-outcome seatbelt (seam 4)
     on_success: Callable[[], Awaitable[None]],  # adapter: collapse (seam 5) + toast
     log_extra: dict[str, Any],
+    silent_failure: bool = False,
+    on_failure: Callable[[str | None], Awaitable[None]] | None = None,
 ) -> None:
     """✅: state → committing FIRST (handlers-potential.md §33), send one `CONFIRMED`
     turn, then verify the DB outcome; absent → logger.error + banner + back to
     in_dialog. On a transport error `outcome_ok()` still runs FIRST — a tool
     may have committed before the stream died (design §4.1: no false banner
-    after a real dispatch)."""
+    after a real dispatch). f8a §4.5: a GROUP press passes `silent_failure=True`
+    + an `on_failure` stash — no banner, the live buttons are the retry."""
     await deps.state.set_state(BrainDialogSG.committing)
     try:
         await _confirm_turn_body(
@@ -811,6 +814,8 @@ async def confirm_turn(
             outcome_ok=outcome_ok,
             on_success=on_success,
             log_extra=log_extra,
+            silent_failure=silent_failure,
+            on_failure=on_failure,
         )
     except Exception:
         # Mirror of _turn_task's guard: never leave the manager stuck in the
@@ -818,6 +823,10 @@ async def confirm_turn(
         logger.exception("brain_dialog_confirm_failed", **log_extra)
         if await deps.state.get_state() == BrainDialogSG.committing.state:
             await deps.state.set_state(BrainDialogSG.in_dialog)
+        if on_failure is not None:
+            await on_failure(None)  # an outer crash has no classified category
+        if silent_failure:
+            return  # no banner into the group — the buttons stay live
         try:
             await _send_banner(deps, FlowPrompts.brain_could_not_process(), None)
         except Exception:
@@ -832,6 +841,8 @@ async def _confirm_turn_body(
     outcome_ok: Callable[[], Awaitable[bool]],
     on_success: Callable[[], Awaitable[None]],
     log_extra: dict[str, Any],
+    silent_failure: bool = False,
+    on_failure: Callable[[str | None], Awaitable[None]] | None = None,
 ) -> None:
     capture = await _open_capture(deps)  # reuses the same-flow handle (§4.7)
     final_text, error_text = await run_once(
@@ -897,4 +908,11 @@ async def _confirm_turn_body(
         category = None
 
     await deps.state.set_state(BrainDialogSG.in_dialog)
-    await _send_banner(deps, banner, category)
+    if on_failure is not None:
+        # f8a §4.5: stash the classified category on the pending row — the NEXT
+        # press re-toasts it and retries (category=None for outcome_missing).
+        await on_failure(category)
+    if not silent_failure:
+        # A GROUP press (silent_failure=True) posts NO banner — the live buttons
+        # ARE the retry affordance (T4 already stopped the strip-on-flash).
+        await _send_banner(deps, banner, category)

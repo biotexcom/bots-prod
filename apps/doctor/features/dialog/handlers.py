@@ -16,8 +16,8 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-from collections.abc import Coroutine
-from typing import Any
+from collections.abc import Awaitable, Callable, Coroutine
+from typing import Any, cast, get_args
 
 import structlog
 from aiogram import Bot, F, Router, flags
@@ -58,6 +58,11 @@ from libs.llm.engine.claude_runner import leave_claude_surface
 from libs.models.enums import Surface
 from libs.telegram.delete_messages import delete_messages_chunked
 from libs.telegram.direct_address import is_direct_address
+from libs.templates.claude_banners import (
+    ClassifiedError,
+    ClaudeBannerTemplates,
+    ErrorCategory,
+)
 from libs.templates.flows import FlowPrompts
 from libs.templates.observer import ObserverTemplates
 from libs.templates.topic_group import TopicGroupTemplates
@@ -76,6 +81,49 @@ _DECISION_KINDS: dict[ObserverProposalKind, DecisionKind] = {
     ObserverProposalKind.REPEAT_ENTRY: DecisionKind.REPEAT_ENTRY,
     ObserverProposalKind.PROGRAM_SWITCH: DecisionKind.PROGRAM_SWITCH,
 }
+
+# The valid ErrorCategory strings — a stashed press error outside this set (or
+# the literal "unknown") falls back to the generic banner (f8a §4.5).
+_ERROR_CATEGORIES: frozenset[str] = frozenset(get_args(ErrorCategory.__value__))
+
+
+def _stashed_error_banner(cat_str: str) -> str:
+    """The banner for a row's stashed `last_press_error` category — the next
+    press flashes it instead of the brain toast, then retries (f8a §4.5)."""
+    cat: ErrorCategory = (
+        cast(ErrorCategory, cat_str) if cat_str in _ERROR_CATEGORIES else "unknown"
+    )
+    return ClassifiedError(category=cat).banner_or(
+        FlowPrompts.brain_could_not_process()
+    )
+
+
+def _make_outcome_ok(
+    tool_context: Any,
+) -> Callable[[], Awaitable[bool]]:
+    """The C7 DB-outcome seatbelt: a committed verdict OR decision signal is the
+    truth — the brain's words never are (Clarify 4)."""
+
+    async def outcome_ok() -> bool:
+        signals = tool_context.signals
+        return signals.verdict_committed or bool(
+            getattr(signals, "decision_committed", False)
+        )
+
+    return outcome_ok
+
+
+def _make_stash_cb(
+    proposals: ObserverProposalsRepo, row_id: int
+) -> Callable[[str | None], Awaitable[None]]:
+    """The confirm_turn `on_failure` seam (f8a §4.5): stash the failed press's
+    category on the row so the NEXT press re-toasts it and retries."""
+
+    async def _stash(category: str | None) -> None:
+        await proposals.set_press_error(row_id, category or "unknown")
+        logger.info("observer_press_error_stashed", pid=row_id, category=category)
+
+    return _stash
 
 
 async def _retire_live_keyboards(msg: Message, state: FSMContext) -> None:
@@ -479,6 +527,7 @@ async def _execute_relay(
     row: ProposalRow,
     presser_id: int,
     topic: TopicCase,
+    proposals: ObserverProposalsRepo,
     log_extra: dict[str, Any],
 ) -> None:
     """Task 8: the deterministic send from the row payload (fork B-ii).
@@ -487,16 +536,20 @@ async def _execute_relay(
     failure AFTER the DM/lab post already landed must never die as a generic
     task error — page the error topic with the relay identity; buttons stay
     for the G7 retry (the executor skips an already-delivered leg via the
-    relay stamp)."""
+    relay stamp). f8a §4.5: stash the failure's category so the NEXT press
+    re-toasts it."""
     executor = await dishka_container.get(RelayExecutor)
     try:
         await executor.execute(row=row, presser_id=presser_id, topic=topic)
-    except Exception:
+    except Exception as exc:
         logger.exception(
             "observer_relay_execute_failed",
             manager_id=presser_id,
             **log_extra,
         )
+        category = ClaudeBannerTemplates.classify_error(str(exc)).category
+        with contextlib.suppress(Exception):
+            await proposals.set_press_error(row.id, category)
 
 
 async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
@@ -561,10 +614,15 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
     }
     key = TopicKey(chat_id=cb.message.chat.id, thread_id=cb.message.message_thread_id)
 
-    # 3. Flash the brain-precomposed toast. NO strip here (f8a §4.5): a failed
-    # press must keep live buttons — strip-on-SUCCESS lands with the deletion
-    # tasks (verdict edit-in-place T9, relay delete T7).
-    await _flash_toast(cb, callback_answer, data)
+    # 3. Flash the toast. NO strip here (f8a §4.5): a failed press keeps live
+    # buttons. A row carrying a stashed press error (a previous failed press)
+    # flashes THAT banner instead of the brain toast, then retries.
+    override = (
+        _stashed_error_banner(row.last_press_error)
+        if row.last_press_error
+        else None
+    )
+    await _flash_toast(cb, callback_answer, data, toast_override=override)
 
     tool_context = _tool_context(
         bot=cb.bot,
@@ -576,13 +634,7 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
         speakers=_speakers_of(data.get("speaker_map", {})),
     )
 
-    async def outcome_ok() -> bool:
-        # The tool sets its signal strictly AFTER the candidate event was
-        # written — the brain's words are never the truth (Clarify 4).
-        signals = tool_context.signals
-        return signals.verdict_committed or bool(
-            getattr(signals, "decision_committed", False)
-        )
+    outcome_ok = _make_outcome_ok(tool_context)
 
     async def _on_success() -> None:
         await _write_decision_fate(
@@ -659,6 +711,7 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
                 row=fresh_row,
                 presser_id=presser_id,
                 topic=topic,
+                proposals=proposals,
                 log_extra=log_extra,
             )
             return
@@ -676,6 +729,8 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
             outcome_ok=outcome_ok,
             on_success=_on_success,
             log_extra=log_extra,
+            silent_failure=True,
+            on_failure=_make_stash_cb(proposals, row.id),
         )
 
     conductor.run_exclusive(key, _confirm_body)
@@ -685,12 +740,20 @@ async def _flash_toast(
     cb: CallbackQuery,
     callback_answer: CallbackAnswer,
     data: dict[str, Any],
+    *,
+    toast_override: str | None = None,
 ) -> None:
     """The ✅ toast fires NOW — the brain pre-composed it on the confirm turn; the
     outcome arrives a model-turn later, past Telegram's answer window. No strip
     (f8a §4.5): the keyboard survives a failed press; strip-on-SUCCESS lands with
-    the deletion tasks (verdict edit-in-place T9, relay delete T7)."""
-    toast = str(data.get("confirm_toast") or "") or FlowPrompts.brain_doing()
+    the deletion tasks (verdict edit-in-place T9, relay delete T7). A
+    `toast_override` (a stashed press-error banner) replaces the brain toast on a
+    retry press."""
+    toast = (
+        toast_override
+        or str(data.get("confirm_toast") or "")
+        or FlowPrompts.brain_doing()
+    )
     with contextlib.suppress(TelegramBadRequest):
         await cb.answer(text=toast)
     callback_answer.disable()
