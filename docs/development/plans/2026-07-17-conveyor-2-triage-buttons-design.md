@@ -2,20 +2,24 @@
 
 **Status:** APPROVED by the owner 2026-07-17 (chat review): R1 three-phase slice ·
 R2 both wordings fixed · R3 delete · R4 origin-routing — resolutions recorded in §3.1.
-**Parent:** `docs/development/plans/2026-07-09-conveyor-2-doctor-design.md` §4.23-A ф8 row +
+**Parent:** `docs/development/plans/2026-07-09-conveyor-2-doctor-design.md` §4.23-A f8 row +
 §4.17-B/C (superseded parts marked below) · §4.19 (shelf DEFERRED; only the lab-General
 observer lands, LAB PARITY item 11).
-**Hand-off (protocol source):** `docs/development/handoff/conveyor-2-triage-buttons.md` —
-its LOCKED blocks are owner decisions and are NORMATIVE; this design maps them onto code
-and records the remaining design-level choices. Where this doc and the hand-off state the
-same rule, the rule is repeated here so the design stays self-contained after the hand-off
-is rewritten per phase (hand-offs are ephemeral; this design lives until the last f8
-phase's Post-work).
+**Normativity:** THIS design is the single f8 spec — the owner protocol packs (decided
+2026-07-16/17, originally recorded in the pre-Design f8 hand-off) are incorporated here
+in full, so the design stays self-contained while the per-phase hand-offs are rewritten
+and deleted (hand-offs are ephemeral; this design lives until the last f8 phase's
+Post-work). The current phase briefing is
+`docs/development/handoff/conveyor-2-press-protocol.md` — it POINTS here.
+**Phase tags:** this doc writes the three phases as f8a / f8b / f8c
+(= `conveyor-2-press-protocol` / `conveyor-2-file-triage` / `conveyor-2-lab-parity`);
+the parent map's §4.23-A blockquote spells the same phases in its own Cyrillic tag
+convention.
 
 ## 1. Problem
 
 The f7 silent observer is shipped and suite-pinned, but four owner protocol packs
-(2026-07-16/17) change how it looks and who presses it, and the §4.23-A ф8 map row (bare
+(2026-07-16/17) change how it looks and who presses it, and the §4.23-A f8 map row (bare
 files + triage) is still unbuilt:
 
 1. **RIGHTS & PRESS PROTOCOL** — the shipped f7 morning matrix (chief presses in G1, nurse
@@ -26,7 +30,7 @@ files + triage) is still unbuilt:
 2. **FILE-REFERENCE & BARE-FILE + LAB PARITY & FILE-INTAKE SIMPLIFICATION** — reply-onto-file
    is the doctor's main pattern (164/yr) and today the brain sees only the reply quote
    text; bare files are log-and-ignore; the lab intake speaks through a 3-stage ladder the
-   owner has killed (silent reading, one итог per file); known files are re-read with paid
+   owner has killed (silent reading, one outcome reply per file); known files are re-read with paid
    vision; questions carry buttons they must not have; the lab General thread is
    deliver-only (C26) and now gets the observer.
 3. **FAILURE-HANDLING & AUTO-RECOVERY** — a failed turn today posts a ⚠️ banner into the
@@ -48,7 +52,7 @@ phrases · every per-user state restart-safe · plan cap 16 tasks per phase → 
 be sliced · Execute-end probe duty: one corpus-anchored probe per new protocol.
 
 **Success criteria:** probe belt green after re-pointing (10/10 + the new probes, incl.
-the Дусбаева anchor, LAB PARITY item 14) · full `pytest tests/` green · every LOCKED
+the Dusbaeva live-case anchor, LAB PARITY item 14) · full `pytest tests/` green · every LOCKED
 protocol item traceable to a §4 change · specs re-aimed at the new behaviour.
 
 **Out of scope:** §4.19 girl-less SHELF storage + DM items + broadcast announcements ·
@@ -96,11 +100,11 @@ MUST) · build new (no catalog neighbour — `delivered_refs`, shape fixed by pa
 
 **Supersession record (decision-reversal sweep).** The LAB PARITY protocol (owner
 2026-07-17) SUPERSEDES parts of the parent design's §4.17-B/C:
-- §4.17-C smart buttons (brain-composed labels, closed action registry, `[Другое]`,
+- §4.17-C smart buttons (brain-composed labels, closed action registry, the free-text "other" button,
   dynamic layout) are DEAD — replaced by GUESS-THE-OUTCOME-FIRST confirm proposals (one
   ✅) and no-button plain questions (LAB PARITY items 5–7). Buttons exist ONLY on action
   proposals; the engine's `[✅ ✏️][◀]` is the single keyboard vocabulary.
-- §4.17-B's ladder reuse note (item 10, «👀 читаю → 🧾 сверяю») is DEAD — silent reading
+- §4.17-B's ladder reuse note (item 10, the reading/crosscheck stage lines) is DEAD — silent reading
   (LAB PARITY item 3). §4.17-B's glance survives as the vision-classify fork (§4.11).
 - §4.17-B item 2's per-file bot QUESTION with buttons → the no-button combined ask.
 The parent design file is NOT edited (it is the frozen agreed record; §4.23-A row text
@@ -108,72 +112,74 @@ stays) — this block is the authoritative override, and the f8 phase hand-offs 
 
 ## 3. Changes — overview
 
-Phases: the scope does not fit one plan (cap 16); proposed slice = THREE phases run as
-standard cycles, dependencies pointing backward only. **The split is review item R1
-(§3.1) — owner decides.**
+Phases: the scope does not fit one plan (cap 16); the slice = THREE phases run as
+standard cycles, dependencies pointing backward only (owner-APPROVED — §3.1 R1).
 
 | № | Change | Phase | Files (primary) |
 |---|---|---|---|
-| 1 | Press matrix: duty doctor = only deciding finger (both groups); voice/press split | ф8а | `apps/doctor/services/decision_rights.py`, `verdict_rights.py` |
-| 2 | Press gate on ✅/✏️/◀ + named toast to clinic members, standard toast otherwise | ф8а | `apps/doctor/features/dialog/handlers.py`, `libs/templates/observer.py`, `libs/templates/topic_group.py` |
-| 3 | ◀ under the same lock; wrong ◀/✏️ bumps `wrong_role_presses` | ф8а | same as 2 |
-| 4 | Owner OUT of the doctor-group allow-list (one line) | ф8а | `apps/doctor/features/board/__init__.py::_make_is_allowed` |
-| 5 | Lab: all three buttons operator-only (handler-level gate) | ф8а | `apps/lab/features/dialog/handlers.py` |
-| 6 | Designated-presser columns + resolution at raise (id/role/name/criterion/rationale) | ф8а | `libs/flows/observer_proposals.py`, mig `conduit/009`, `apps/doctor/mcp_tools_observer.py` |
-| 7 | DELETION protocol: relay confirmations deleted after ✅; verdict edited-in-place + pinned; repeat-entry + program-switch deleted; stamps retired | ф8а | `apps/doctor/services/{relay_executor,board_service}.py`, `apps/lab/features/dialog/handlers.py`, `libs/flows/observer_proposals.py`, `libs/templates/observer.py` |
-| 8 | Superseded message: immediate keyboard strip + «⬇️ Устарело…» toast on late presses | ф8а | `libs/flows/observer_proposals.py` (hook seam), both runners, both press handlers |
-| 9 | FAILURE handling: silent groups (`TurnOutcome.FAILED`, batch not consumed), press-error toasts, strip-on-success unification | ф8а | `libs/flows/brain_dialog.py`, `libs/flows/topic_turns.py`, both press handlers |
-| 10 | Retry alarm (escalating re-drain 1→5→15→30→60 min) + deploy catch-up kept | ф8а | `libs/flows/topic_turns.py`, `scheduled_jobs.py` |
-| 11 | Quiet-death watchman (zero completed turns + non-empty queues → page) | ф8а | `libs/flows/topic_turns.py`, `scheduled_jobs.py` |
-| 12 | RelayExecutor: idempotent `doctor_message` event on retry press (owner-ORDERED) | ф8а | `apps/doctor/services/relay_executor.py`, `apps/potential/adapters/doctor_sink.py` |
-| 13 | Brain tuning: propose-first · «do X, decide after» = cure_first · companion relay; voice/press split table | ф8а | `ai/surfaces/doctor-operator/.claude/rules/1-observer.md` (via `dev-ai-brain`) |
-| 14 | Probe re-points (2/4/5/6/7/8) + belt re-run with per-turn latency proof | ф8а | `others/acceptance/conveyor-2/observer/` |
-| 15 | Type-design bundle: typed per-kind payloads, `TriggerSpan`, narrow repo Protocols, `BrainTurnDeps` observer-seam merge, `GateCause`↔popup drift-lock | ф8б | `libs/flows/{observer_proposals,brain_dialog}.py`, both runners, `apps/potential/.../main_card.py` test |
-| 16 | Deliveries map `call_bot.delivered_refs` + writers (doctor dispatch, manager delivery, relay executor, lab deliver) | ф8б | NEW `libs/flows/delivered_refs.py`, mig `conduit/010`, `libs/providers/delivered_refs.py` |
-| 17 | Reply→file resolution into INPUT lines (doctor + lab girl topics) | ф8б | both dialog handlers/runners, `apps/doctor/services/dialog_service.py` |
-| 18 | Doctor bare files: capture + glance + conductor line + combined-ask protocol (brain) | ф8б | `apps/doctor/features/dialog/handlers.py::_handle_media`, `libs/files/*`, brain |
-| 19 | Brain file-reference rules: no-reply contextual ref · whole-pack subset · wrong-reply corrected proposal | ф8б | `1-observer.md` |
-| 20 | ALWAYS SHOW THE FILE: `[[FACTS:]]` gains `evidence_file_nos`; album under every file-grounded proposal + pinned record; preview album gains video | ф8б | `libs/flows/observer_proposals.py` (hook), both runners, `apps/doctor/mcp_tools_observer.py` |
-| 21 | Relay preview header names the manager («📨 Менеджеру {имя}:») | ф8б | `libs/templates/observer.py`, `apps/doctor/mcp_tools_observer.py` |
-| 22 | No-button questions: observer non-confirm keyboard → NONE; questions permanent (never deleted) | ф8б | `libs/flows/brain_dialog.py`, both press/cancel handlers |
-| 23 | GUESS-THE-OUTCOME-FIRST + plain human style + at-most-one-question (both group brains) | ф8б | `1-observer.md`, `ai/surfaces/lab-operator/CLAUDE.md` |
-| 24 | Lab silent intake: ladder dead, ONE итог reply per file, QUEUED silent, dead-letter/download lines stay | ф8в | `apps/lab/features/board/{intake_batch,templates}.py`, `apps/lab/services/lab_intake_service.py` |
-| 25 | ONE quiet window: lab collector 1.5 s → the conductor's `QUIET_WINDOW_S` (3 s) | ф8в | `apps/lab/features/board/intake_batch.py` |
-| 26 | KNOWN-FILE reuse: hash/file-id hit → reuse stored extraction, no paid vision; duplicate machinery recognize-vs-reject split | ф8в | `apps/lab/services/lab_intake_service.py`, `libs/files/repo.py` |
-| 27 | Non-analysis fork: glance → no-button combined ask / straight confirm (caption rules); glance-vs-human eval pair logged | ф8в | intake service, lab brain, logging registry |
-| 28 | MATERIAL-QUALITY COMPLAINT rule + panel-gap invariant (brain) + multi-kind probe | ф8в | `1-observer.md`, probes |
-| 29 | LAB GENERAL observer: fate hook ON for the girl-less thread; operator presses; manager-recipient resolution; relay execution; deletion rules identical | ф8в | `apps/lab/features/dialog/{runner,handlers}.py` |
-| 30 | Files in the lab General thread: guard passes operator files → known-check → glance → ask/relay | ф8в | `libs/middleware/feature/topic_group_guard.py`, lab board/intake |
-| 31 | ONE CARD CORE: twin board renders extracted to `libs/` (line-by-line identity check at Plan) | ф8в | NEW `libs/telegram/board_card.py`, both `features/board/render.py` |
-| 32 | Probe-belt extensions: one probe per new protocol, corpus-anchored (incl. Дусбаева, LAB PARITY item 14) | per phase | `others/acceptance/conveyor-2/observer/` |
+| 1 | Press matrix: duty doctor = only deciding finger (both groups); voice/press split | f8a | `apps/doctor/services/decision_rights.py`, `verdict_rights.py` |
+| 2 | Press gate on ✅/✏️/◀ + named toast to clinic members, standard toast otherwise | f8a | `apps/doctor/features/dialog/handlers.py`, `libs/templates/observer.py`, `libs/templates/topic_group.py` |
+| 3 | ◀ under the same lock; wrong ◀/✏️ bumps `wrong_role_presses` | f8a | same as 2 |
+| 4 | Owner OUT of the doctor-group allow-list (one line) | f8a | `apps/doctor/features/board/__init__.py::_make_is_allowed` |
+| 5 | Lab: all three buttons operator-only (handler-level gate) | f8a | `apps/lab/features/dialog/handlers.py` |
+| 6 | Designated-presser columns + resolution at raise (id/role/name/criterion/rationale) | f8a | `libs/flows/observer_proposals.py`, mig `conduit/009`, `apps/doctor/mcp_tools_observer.py` |
+| 7 | DELETION protocol: relay confirmations deleted after ✅; verdict edited-in-place + pinned; repeat-entry + program-switch deleted; stamps retired | f8a | `apps/doctor/services/{relay_executor,board_service}.py`, `apps/lab/features/dialog/handlers.py`, `libs/flows/observer_proposals.py`, `libs/templates/observer.py` |
+| 8 | Superseded message: immediate keyboard strip + `outdated_toast` on late presses | f8a | `libs/flows/observer_proposals.py` (hook seam), both runners, both press handlers |
+| 9 | FAILURE handling: silent groups (`TurnOutcome.FAILED`, batch not consumed), press-error toasts, strip-on-success unification | f8a | `libs/flows/brain_dialog.py`, `libs/flows/topic_turns.py`, both press handlers |
+| 10 | Retry alarm (escalating re-drain 1→5→15→30→60 min) + deploy catch-up kept | f8a | `libs/flows/topic_turns.py`, `scheduled_jobs.py` |
+| 11 | Quiet-death watchman (zero completed turns + non-empty queues → page) | f8a | `libs/flows/topic_turns.py`, `scheduled_jobs.py` |
+| 12 | RelayExecutor: idempotent `doctor_message` event on retry press (owner-ORDERED) | f8a | `apps/doctor/services/relay_executor.py`, `apps/potential/adapters/doctor_sink.py` |
+| 13 | Brain tuning: propose-first · «do X, decide after» = cure_first · companion relay; voice/press split table | f8a | `ai/surfaces/doctor-operator/.claude/rules/1-observer.md` (via `dev-ai-brain`) |
+| 14 | Probe re-points (2/4/5/6/7/8) + belt re-run with per-turn latency proof | f8a | `others/acceptance/conveyor-2/observer/` |
+| 15 | Type-design bundle: typed per-kind payloads, `TriggerSpan`, narrow repo Protocols, `BrainTurnDeps` observer-seam merge, `GateCause`↔popup drift-lock | f8b | `libs/flows/{observer_proposals,brain_dialog}.py`, both runners, `apps/potential/.../main_card.py` test |
+| 16 | Deliveries map `call_bot.delivered_refs` + writers (doctor dispatch, manager delivery, relay executor, lab deliver) | f8b | NEW `libs/flows/delivered_refs.py`, mig `conduit/010`, `libs/providers/delivered_refs.py` |
+| 17 | Reply→file resolution into INPUT lines (doctor + lab girl topics) | f8b | both dialog handlers/runners, `apps/doctor/services/dialog_service.py` |
+| 18 | Doctor bare files: capture + glance + conductor line + combined-ask protocol (brain) | f8b | `apps/doctor/features/dialog/handlers.py::_handle_media`, `libs/files/*`, brain |
+| 19 | Brain file-reference rules: no-reply contextual ref · whole-pack subset · wrong-reply corrected proposal | f8b | `1-observer.md` |
+| 20 | ALWAYS SHOW THE FILE: `[[FACTS:]]` gains `evidence_file_nos`; album under every file-grounded proposal + pinned record; preview album gains video | f8b | `libs/flows/observer_proposals.py` (hook), both runners, `apps/doctor/mcp_tools_observer.py` |
+| 21 | Relay preview header names the manager (`relay_preview_to_manager(name)`) | f8b | `libs/templates/observer.py`, `apps/doctor/mcp_tools_observer.py` |
+| 22 | No-button questions: observer non-confirm keyboard → NONE; questions permanent (never deleted) | f8b | `libs/flows/brain_dialog.py`, both press/cancel handlers |
+| 23 | GUESS-THE-OUTCOME-FIRST + plain human style + at-most-one-question (both group brains) | f8b | `1-observer.md`, `ai/surfaces/lab-operator/CLAUDE.md` |
+| 24 | Lab silent intake: ladder dead, ONE outcome reply per file, QUEUED silent, dead-letter/download lines stay | f8c | `apps/lab/features/board/{intake_batch,templates}.py`, `apps/lab/services/lab_intake_service.py` |
+| 25 | ONE quiet window: lab collector 1.5 s → the conductor's `QUIET_WINDOW_S` (3 s) | f8c | `apps/lab/features/board/intake_batch.py` |
+| 26 | KNOWN-FILE reuse: hash/file-id hit → reuse stored extraction, no paid vision; duplicate machinery recognize-vs-reject split | f8c | `apps/lab/services/lab_intake_service.py`, `libs/files/repo.py` |
+| 27 | Non-analysis fork: glance → no-button combined ask / straight confirm (caption rules); glance-vs-human eval pair logged | f8c | intake service, lab brain, logging registry |
+| 28 | MATERIAL-QUALITY COMPLAINT rule + panel-gap invariant (brain) + multi-kind probe | f8c | `1-observer.md`, probes |
+| 29 | LAB GENERAL observer: fate hook ON for the girl-less thread; operator presses; manager-recipient resolution; relay execution; deletion rules identical | f8c | `apps/lab/features/dialog/{runner,handlers}.py` |
+| 30 | Files in the lab General thread: guard passes operator files → known-check → glance → ask/relay | f8c | `libs/middleware/feature/topic_group_guard.py`, lab board/intake |
+| 31 | ONE CARD CORE: twin board renders extracted to `libs/` (line-by-line identity check at Plan) | f8c | NEW `libs/telegram/board_card.py`, both `features/board/render.py` |
+| 32 | Probe-belt extensions: one probe per new protocol, corpus-anchored (incl. the Dusbaeva live case, LAB PARITY item 14) | per phase | `others/acceptance/conveyor-2/observer/` |
 | 33 | Knowledge-sync: `observer.md` · `verdict.md` · `general-board.md` · `topic-turns.md` · logging registries · manager skill; brains via `dev-ai-brain` | per phase | `docs/system/…`, `ai/…` |
 
-Phase budgets: ф8а ≈ 15–16 (rows 1–14) · ф8б ≈ 13–15 (rows 15–23) · ф8в ≈ 14–16 (rows
+Phase budgets: f8a ≈ 15–16 (rows 1–14) · f8b ≈ 13–15 (rows 15–23) · f8c ≈ 14–16 (rows
 24–31). Rows 32–33 distribute into each phase's Execute-end + knowledge-sync gate.
-Dependencies: ф8б needs ф8а's press/keyboard rework (row 22 touches the same handlers);
-ф8в needs ф8б's deliveries map (row 29 resolves the asking manager through row 16).
+Dependencies: f8b needs f8a's press/keyboard rework (row 22 touches the same handlers);
+f8c needs f8b's deliveries map (row 29 resolves the asking manager through row 16).
 
 ### 3.1 Review items — owner RESOLUTIONS (chat, 2026-07-17)
 
-- **R1 — the slice: APPROVED.** Three phases: `conveyor-2-press-protocol` (ф8а) →
-  `conveyor-2-file-triage` (ф8б) → `conveyor-2-lab-parity` (ф8в), each a standard
+- **R1 — the slice: APPROVED.** Three phases: `conveyor-2-press-protocol` (f8a) →
+  `conveyor-2-file-triage` (f8b) → `conveyor-2-lab-parity` (f8c), each a standard
   Plan → Execute → Post-work cycle reading its §3 rows; this design is the single spec
-  and lives until ф8в's Post-work.
+  and lives until f8c's Post-work.
 - **R2 — wordings: APPROVED, now owner-FIXED verbatims** — the named press toast
-  «Подтвердить может: {имя}» (`ObserverTemplates.press_owner_toast`) and the named relay
-  header «📨 Менеджеру {имя}:» (`ObserverTemplates.relay_preview_to_manager(name)`).
+  `ObserverTemplates.press_owner_toast(name)` and the named relay header
+  `ObserverTemplates.relay_preview_to_manager(name)` — the RU verbatims are stored in the
+  conveyor-2 verbatims memory (`project_conveyor2_f7_observer_verbatims.md`, the single
+  home of display strings) and land in code at Execute; cycle docs reference them by
+  symbol only.
 - **R3 — program-switch confirmation: DELETE after ✅ (APPROVED).** The owner restated
   the general rule while approving: after ✅ EVERY bot confirmation message leaves the
   group, on BOTH surfaces (lab and doctor). The verdict is not an exception — its
   confirmation does not survive as a confirmation: it is EDITED into the pinned decision
   record (§4.3), which is the one message class that remains.
 - **R4 — lab-General doctor-bound relays: ALLOWED, routed by the question's ORIGIN
-  (owner REVISION of the draft refusal rule).** «Можно врачу пересылать в общий
-  Заключения если вопрос был оттуда, если от девушки — значит туда»: a doctor-bound
-  relay from the lab General thread delivers to WHERE the doctor's question came from —
-  girl-bound → her doctor topic (the existing named-delivery seams); girl-less or asked
-  from the doctor board thread → a named message into the doctor group's «Заключения»
-  (General) thread, which hereby becomes a legal DELIVERY TARGET for lab answers.
+  (owner REVISION of the draft refusal rule).** The owner's ruling (chat, paraphrased):
+  deliver a doctor-bound relay to WHERE the doctor's question came from. A doctor-bound
+  relay from the lab General thread therefore routes: girl-bound → her doctor topic (the
+  existing named-delivery seams); girl-less or asked from the doctor board thread → a
+  named message into the doctor group's board/General thread, which hereby becomes a
+  legal DELIVERY TARGET for lab answers.
   Accepted residual (flagged at review): at f8 nothing OBSERVES the doctor General
   thread (the standing «doctor group needs no general machinery» ruling) — a doctor's
   SPOKEN reply there is not captured; if that traffic materializes, flipping the same
@@ -182,7 +188,7 @@ Dependencies: ф8б needs ф8а's press/keyboard rework (row 22 touches the same
 
 ## 4. Detail
 
-### 4.1 Rights & press protocol (ф8а — rows 1–6)
+### 4.1 Rights & press protocol (f8a — rows 1–6)
 
 **Voice/press split — the one non-obvious consequence of the protocol.** The owner's rule
 gates the FINGER, not the WORDS: a chief-authored repeat-entry ruling is still a
@@ -230,8 +236,8 @@ acceptable: nothing is on prod (big-bang), and the gate falls back to
 **The press gate (all three buttons, doctor group).** `_press_gate` grows: resolve row →
 resolve the required presser (columns, with the fallback above) → presser mismatch:
 - presser IS a registry clinic member of this group (duty holder, chief via
-  `duty_row_for`, nurse via `is_nurse_of_group`) → toast
-  `ObserverTemplates.press_owner_toast(name)` — named variant (R2);
+  `duty_row_for`, nurse via `is_nurse_of_group`) → the named-variant toast
+  `ObserverTemplates.press_owner_toast(name)` (R2; RU verbatim in the verbatims memory);
 - anyone else → the standard `TopicGroupTemplates.no_access()` toast;
 - either way `bump_wrong_role(row.id)`, nothing runs, keyboard survives.
 The SAME gate wraps ◀ (`on_doctor_cancel` — today ungated) and ✏️ (`on_doctor_edit` —
@@ -250,7 +256,7 @@ any presser failing `LabPartnersRepository.is_operator(user_id, lab_id)` with th
 standard toast + `bump_wrong_role`. (Today group membership was the only fence; the
 owner bypass in the guard let the owner press — closed.)
 
-### 4.2 Brain tuning (ф8а — row 13)
+### 4.2 Brain tuning (f8a — row 13)
 
 Three owner-agreed text changes in `1-observer.md` (each under the T13 pins, applied via
 `dev-ai-brain`, eval-guarded by the belt):
@@ -269,7 +275,7 @@ Verification: probe 2's checks re-pointed FIRST (turn 1 now expects `[[CONFIRM]]
 10/10 expected, every report carrying the `--- timing … ---` block (the never-exercised
 latency wiring must be proven on this first sweep — hand-off NOT-DONE).
 
-### 4.3 Deletion & topic appearance (ф8а — row 7)
+### 4.3 Deletion & topic appearance (f8a — row 7)
 
 The owner principle: **DELETE WHEREVER IT IS A DUPLICATE** — a bot message dies after ✅
 when its content is visible elsewhere (the humans' own words, a recolored title/card, the
@@ -284,7 +290,10 @@ journal); it stays (pinned) only when it has no other visible home.
   confirmation message in place into the final record (buttons stripped, clean wording),
   PINS it, keeps the evidence album beneath it, deletes only superseded drafts. Degrade
   semantics keep the f7 shape (pin/repaint degrade loud; snapshot + case event
-  propagate); `_heal_verdict` re-posts on rebuild exactly as today.
+  propagate); `_heal_verdict` re-posts on rebuild exactly as today. Edge decided now: a
+  confirm body that split across several messages (`send_llm_text` splits over the 4096
+  limit) edits its LAST message (the one carrying the keyboard) into the record and
+  deletes the earlier parts — the record is one pinned message, never a fragment chain.
 - **Repeat-entry and program-switch ✅ (R3):** confirmation DELETED after the journal
   event commits (the words + journal + manager card are the record; the f9 card/recolor
   adds more homes later).
@@ -298,7 +307,7 @@ journal); it stays (pinned) only when it has no other visible home.
 - Spec re-aims: `observer.md` (stamp rows → deletion), `verdict.md` (commit chain),
   lab `general-board.md` (stamp sentence) — knowledge-sync gate, per phase.
 
-### 4.4 Superseded-message keyboards (ф8а — row 8)
+### 4.4 Superseded-message keyboards (f8a — row 8)
 
 The moment a NEW raise supersedes a hanging proposal, the OLD message's keyboard is
 stripped IMMEDIATELY (today: lazy strip on next press, `_press_gate`). Seam:
@@ -307,13 +316,13 @@ stripped IMMEDIATELY (today: lazy strip on next press, `_press_gate`). Seam:
 edit-failure tolerated at WARNING) called right after `mark_superseded`; `propose_relay`
 does the same for a tool-raised supersede. The accepted race gap (Telegram processing the
 strip / a failed strip): a press on ANY button of an outdated message answers with the
-toast «⬇️ Устарело — новое предложение ниже» (owner's exact wording+icon;
-`ObserverTemplates.outdated_toast`) — shown when the topic holds a NEWER proposal row
+toast `ObserverTemplates.outdated_toast` (owner's exact RU wording incl. the icon —
+stored in the verbatims memory) — shown when the topic holds a NEWER proposal row
 than the resolved-stale one; a stale press with nothing newer keeps today's silent strip.
 Covers both keyboard kinds until §4.10 removes the unsure pair — then the confident
 keyboard alone.
 
-### 4.5 Failure handling & auto-recovery (ф8а — rows 9–11)
+### 4.5 Failure handling & auto-recovery (f8a — rows 9–11)
 
 - **Silent groups.** `run_topic_turn` (group seam) on an engine error: NO banner post,
   return NEW `TurnOutcome.FAILED`. The conductor treats FAILED as no-commit (lines stay
@@ -345,7 +354,7 @@ keyboard alone.
   immediately. Double-commit stays code-blocked (`_pending_or_drop` + relay stamp + lab
   FSM re-check — all preserved).
 
-### 4.6 RelayExecutor idempotent event (ф8а — row 12, owner-ORDERED)
+### 4.6 RelayExecutor idempotent event (f8a — row 12, owner-ORDERED)
 
 The residual window: crash between the `doctor_message` sink insert and the fate write →
 a retry press re-runs bookkeeping and re-inserts the event (analytics dup). Fix:
@@ -357,7 +366,7 @@ event_type='doctor_message' AND payload->>'group_key' = $pid` — `group_key` is
 the proposal id) so even a crash between insert and marker cannot duplicate. Both halves
 RED-proven at Plan (kill the marker → the existence check still holds).
 
-### 4.7 Type-design bundle (ф8б — row 15, owner-ORDERED)
+### 4.7 Type-design bundle (f8b — row 15, owner-ORDERED)
 
 - **Typed per-kind payloads** for `observer_proposals.payload`: frozen models
   (`RelayOutPayload` with `recipient: Literal["manager","lab"]`, texts, file refs,
@@ -377,7 +386,7 @@ RED-proven at Plan (kill the marker → the existence check still holds).
   member resolves in `_FLIGHT_CAUSE_POPUPS`/`_DIF_CAUSE_POPUPS`
   (`apps/potential/…/templates/main_card.py`).
 
-### 4.8 Deliveries map (ф8б — row 16)
+### 4.8 Deliveries map (f8b — row 16)
 
 `call_bot.delivered_refs` (mig `conduit/010`): `chat_id bigint`, `message_id bigint`,
 `kind text` (`file` | `manager_msg` | `lab_answer`), `ref jsonb` (per kind: `file`:
@@ -392,7 +401,7 @@ call at its existing post site): doctor dispatch file posts, `deliver_manager_me
 AND General). Rows for swept topics go stale harmlessly (rebuilds re-write). Restart-safe
 by construction (DB).
 
-### 4.9 Doctor file-reference pack (ф8б — rows 17–21)
+### 4.9 Doctor file-reference pack (f8b — rows 17–21)
 
 - **Reply→file resolution (164/yr):** when an incoming line replies to a message found in
   `delivered_refs` with `kind=file`, the composed INPUT line carries the resolved
@@ -413,7 +422,7 @@ by construction (DB).
   `read_case_file`-equivalent on the captured file (extend the tool to resolve a
   captured-but-unslotted doctor file by its files-row id).
 - **No save-analysis tool for the doctor** (corpus: all 120 doctor uploads are argument
-  screenshots of known materials) — doctor file итог = relay or decision material only.
+  screenshots of known materials) — a doctor file's outcome = relay or decision material only.
 - **Brain rules (row 19):** no-reply contextual reference resolves against the STATE
   deviation/file list (41/yr); whole-pack requests pick the needed SUBSET (~5/yr);
   wrong-reply contradiction with unambiguous words → CORRECTED proposal immediately (the
@@ -428,11 +437,12 @@ by construction (DB).
   documents); album message ids stored on the proposal row (`payload.album_msg_ids`) so
   ✅-cleanup / supersede-cleanup delete them with the proposal, while the verdict record
   KEEPS its album (evidence stays).
-- **Named relay header (row 21, R2):** `relay_preview_to_manager(name)` — the manager is
+- **Named relay header (row 21, R2):** `relay_preview_to_manager(name)` (RU verbatim in
+  the verbatims memory) — the manager is
   already resolved at raise (`_require_assigned_manager`); reassignment window accepted
   (delivery re-resolves at press; no stamp exists anymore).
 
-### 4.10 No-button questions + guess-first (ф8б — rows 22–23)
+### 4.10 No-button questions + guess-first (f8b — rows 22–23)
 
 - A brain question is a PLAIN reply: `_reply_keyboard` for observer surfaces returns NO
   keyboard on non-confirm replies (`_edit_cancel_keyboard` dies with its `[✏️][◀]` pair;
@@ -443,14 +453,14 @@ by construction (DB).
   confirm proposals + their albums are tracked for cleanup. Multi-person synthesis
   questions post as plain NO-REPLY messages (short synthesis + the one question).
 - **GUESS-THE-OUTCOME-FIRST (both group brains):** before asking anything, pull what is
-  already there (file content, анкета, card, topic history) and derive the outcome so the
+  already there (file content, the anketa, the card, topic history) and derive the outcome so the
   human presses ONE ✅ instead of answering questions; at most ONE question, phrased so a
   single answer suffices; interrogation forbidden. Free bot text is plain human style —
-  no forced icons, no ❓ prefixes (icons live only in the coded итог line and existing
+  no forced icons, no ❓ prefixes (icons live only in the coded outcome line and existing
   glyphs). Brains get PRINCIPLES ONLY — zero canned phrases; examples only as data
   shapes. (Corpus anchors 700671 / 710643–46 / 721539 go into probes.)
 
-### 4.11 Lab intake simplification (ф8в — rows 24–28)
+### 4.11 Lab intake simplification (f8c — rows 24–28)
 
 - **Silent reading (row 24):** `intake_batch` stops posting ⏳ anchors;
   `_LADDER_POOLS` + `ladder_stage` + the `on_stage` painting die (the `ToolContext.on_stage`
@@ -458,10 +468,10 @@ by construction (DB).
   reply, posted onto the file when processing completes: analysis → the coded
   `FileVerdict` status line + the model's `seen_description` (the existing `file_reply`
   render — all 12 status lines stay CODE); non-analysis → the ask/confirm (row 27);
-  doctor-bound silence never applies here (lab files always get their итог). The QUEUED
+  doctor-bound silence never applies here (lab files always get their outcome reply). The QUEUED
   intermediate line goes SILENT (park without speech; the retrying poller repaints
   nothing until terminal); `download_retrying` and `dead_letter_line` STAY (human-action
-  events). The poller's repaint path posts the итог reply when a trail exists and the
+  events). The poller's repaint path posts the outcome reply when a trail exists and the
   dead-letter line when attempts exhaust.
 - **ONE quiet window (row 25):** `_QUIET_WINDOW_S` in `intake_batch` = import
   `QUIET_WINDOW_S` from `libs/flows/topic_turns.py` (3.0 s) — one debounce constant for
@@ -479,15 +489,17 @@ by construction (DB).
   bytes) are caught by the glance, not the hash.
 - **Non-analysis fork (row 27):** capture-time classify (existing `FileClassifier` +
   `category_by_hash` reuse) forks: `analysis_form` / `ultrasound_video` → the full
-  pipeline exactly as today; anything else → the no-button combined ask mirroring §4.9
-  (recipient guessed from content — lab recipients: manager | doctor; missing both
-  halves → one combined question; one half → ask only it; caption/reply complete →
-  straight confirm proposal, file attached). While the ask hangs, later operator text
-  folds in via the standard supersede machinery. Every glance verdict + the human's
+  per-file operator pipeline exactly as today; anything else LEAVES the per-file operator
+  run and rides the DIALOG path — a file-marker `TopicLine` (the §4.9 shape) submitted to
+  the topic conductor, so the OBSERVER raises the no-button combined ask or the straight
+  confirm (recipient guessed from content — lab recipients: manager | doctor; missing
+  both halves → one combined question; one half → ask only it; caption/reply complete →
+  straight confirm proposal, file attached). Riding the dialog is what makes the
+  standard supersede machinery fold later operator text into the hanging ask. Every glance verdict + the human's
   eventual outcome is logged as an eval pair (`lab_glance_evaluated` — registry row) —
   live accuracy for the improvement loop (§4.17-B item 5 survives).
 - **Material-quality complaint + panel-gap invariant (row 28, brain):** quality
-  criticism of delivered material («доктор очень некачественно делает УЗИ» family) is a
+  criticism of delivered material (the live Dusbaeva-case complaint family) is a
   SIGNAL TO THE LAB → the doctor brain raises a lab-bound complaint relay
   (what is wrong + what is needed) WITH confirm, ALONGSIDE whatever else the message
   yields (typically the verdict) — multi-kind side-by-side is shipped; per-kind fates
@@ -495,11 +507,12 @@ by construction (DB).
   COLLECTED); the brain rule: NEVER ask the manager to fetch an analysis — a perceived
   gap is OUR bug → say so and the error topic is paged by the humans' report path.
 
-### 4.12 Lab General observer (ф8в — rows 29–30)
+### 4.12 Lab General observer (f8c — rows 29–30)
 
-Terminology (code-verified): «General» = the forum's renamed General thread
+Terminology (code-verified): "General" = the forum's renamed General thread
 (`GENERAL_THREAD_ID = 1`; real updates arrive with `message_thread_id=None`, F-2A-1) —
-«Анализы» in the lab group, «Заключения» in the doctor group. The DOCTOR group needs
+titled by `BoardTemplates.board_topic_title()` in the lab group and
+`DoctorBoardTemplates.board_topic_title()` in the doctor group. The DOCTOR group needs
 NOTHING (no general discussion exists there by design). The LAB General thread flips
 from deliver-only (C26) to the full observer MINUS girl-bound tools:
 
@@ -512,6 +525,10 @@ from deliver-only (C26) to the full observer MINUS girl-bound tools:
 - **Presses:** the §4.1 lab operator gate covers General presses automatically (the
   confirm handler's girl-topic-only assertion is lifted; General confirms commit the
   relay path, not the sink-event path).
+- **Recipient declaration (the lab surface has NO MCP tools):** a lab General relay
+  confirm declares its recipient inside `[[FACTS:]]` (`recipient: "manager" | "doctor"`,
+  validated through the §4.7 typed payload — an unknown value is a loud refusal, never a
+  silent default); the press commit routes by it.
 - **Relay execution (R4, owner-revised):** recipient=manager — a named DM to the ASKING
   manager, resolved from `delivered_refs` (`manager_msg` rows in this thread; the reply
   target first, else the latest sender); unresolvable → the raise-side check refuses
@@ -519,7 +536,7 @@ from deliver-only (C26) to the full observer MINUS girl-bound tools:
   the QUESTION'S ORIGIN: girl-bound (the answered ask arrived from a girl's doctor
   topic, resolved via `delivered_refs`) → a named message into HER doctor topic through
   the existing named-delivery seams; girl-less → a named message into the doctor
-  group's «Заключения» (General) thread — now a legal delivery target (§3.1 R4; the
+  group's board/General thread — now a legal delivery target (§3.1 R4; the
   guard already ignores bot-authored messages there, and the board bootstrap pin is
   untouched). Accepted residual: the doctor General thread is delivery-only — nothing
   observes a spoken reply there (§3.1 R4).
@@ -531,13 +548,13 @@ from deliver-only (C26) to the full observer MINUS girl-bound tools:
   into, and §4.17-A11 says a General file can never be an analysis). Non-operator files
   stay deleted.
 
-### 4.13 ONE CARD CORE (ф8в — row 31)
+### 4.13 ONE CARD CORE (f8c — row 31)
 
 Code-verified this session: `apps/lab/features/board/render.py` and
 `apps/doctor/features/board/render.py` are structural twins — same function set
 (`jump_link` · `short_name` · `topic_title` · `program_emoji` · `card_keyboard` ·
 `_list_toggle_btn` · topic-button 🔵-callback→🟢-URL flip · `_SUPERGROUP_OFFSET` ·
-`TITLE_MAX` · `PROGRAM_TOPIC_ICON`), same [Список][Топик] pair, same blue→green
+`TITLE_MAX` · `PROGRAM_TOPIC_ICON`), same list-toggle + topic-jump button pair, same blue→green
 semantics. Extract the shared core to NEW `libs/telegram/board_card.py` (beside
 `colored_button` / `group_sender`): the pure geometry — deep-link builder, short-name,
 title clamp/composition, the two-button keyboard assembly parameterized by
@@ -552,26 +569,26 @@ shape. Extraction proven by `/prove-pure-move` where the move is mechanical.
 
 ### 4.14 Probe-belt extensions + re-points (row 32 — each phase's Execute-end)
 
-Re-points (ф8а): probes 4/5/7 (press matrix — chief → None for all kinds in BOTH groups;
+Re-points (f8a): probes 4/5/7 (press matrix — chief → None for all kinds in BOTH groups;
 nurse decision-press → None; relay ✅/◀ author-only), probe 2 (brain tuning), probes 6/8
 (stamps → deletion-after-✅). New probes, EACH anchored on a real `others/harvest` or
 live-group situation (owner's standing rule — never stage a synthetic dialog where a
 real one exists):
-- named rights toasts on all three buttons (ф8а);
-- silent-group failure + retry alarm + press-error toast (ф8а; harness kills the engine);
-- deletion-after-✅ / verdict edit-in-place+pin (ф8а);
-- immediate keyboard-strip on supersede + the «⬇️ Устарело…» toast (ф8а; thread 709513
+- named rights toasts on all three buttons (f8a);
+- silent-group failure + retry alarm + press-error toast (f8a; harness kills the engine);
+- deletion-after-✅ / verdict edit-in-place+pin (f8a);
+- immediate keyboard-strip on supersede + the `outdated_toast` (f8a; thread 709513
   family);
 - reply-onto-file cases 1–4 on the live thread ids (695591 / 698152-99001 family ·
   699074-699101 · 698206/716539/717009/719352/729882) + the case-5 corrected proposal
-  (ф8б);
-- file-always-shown incl. a verdict basis album (ф8б);
-- bare-file combined ask (700673→700674 pair family) (ф8б);
-- LAB PARITY: silent-reading итог · known-file reuse · guess-first · no-button questions
-  · the quality-complaint + verdict pair · the lab-General observer (ф8в);
-- **the Дусбаева Дилшода live anchor** (LAB PARITY item 14; 3 turns, 17 h state-carry,
+  (f8b);
+- file-always-shown incl. a verdict basis album (f8b);
+- bare-file combined ask (700673→700674 pair family) (f8b);
+- LAB PARITY: silent-reading outcome reply · known-file reuse · guess-first · no-button questions
+  · the quality-complaint + verdict pair · the lab-General observer (f8c);
+- **the Dusbaeva Dilshoda live anchor** (LAB PARITY item 14; 3 turns, 17 h state-carry,
   verdict+complaint side-by-side, silent known-file delivery, screenshot-of-known-file
-  recognition, amend/supersede) (ф8в).
+  recognition, amend/supersede) (f8c).
 Every sweep reports per-turn wall seconds + names the conductor's 3 s debounce when
 quoting production numbers (owner requirement).
 
@@ -590,9 +607,28 @@ quoting production numbers (owner requirement).
   `observer_press_owner_refused`, `lab_glance_evaluated`, deletion events, watchman).
 - Manager skill (`potential-track-b`) — only if manager-visible behaviour changes (the
   named DM relays and inbox are unchanged; expected: no touch — verify at each phase).
-- Brains: `1-observer.md` + lab `CLAUDE.md` via `dev-ai-brain` (Execute), belt-verified.
+- Brains: `1-observer.md` + lab `CLAUDE.md` — per the §4.16 brain-authoring rule
+  (English-only content; Plan drafts in English; Execute invokes `dev-ai-brain` first),
+  belt-verified.
 - `.claude/rules/timezone.md` — one row for the watchman's working-hours window (its
   keep-in-sync clause requires it; applied-sync exception).
+
+### 4.16 Brain-authoring rule (ALL three phases — owner directive 2026-07-17)
+
+Applies to EVERY task in any f8 phase that creates or edits brain content
+(`ai/surfaces/doctor-operator/**`, `ai/surfaces/lab-operator/**`, shared
+`ai/common/rules/**`) — rows 13, 19, 23, 28 and any brain touch that emerges later:
+1. **The brain and its rules are ENGLISH-ONLY — zero Cyrillic** anywhere in the operator
+   bundles: rule prose, examples, comments (pinned by
+   `test_operator_brains_are_pure_english`). Display strings the brain must emit
+   verbatim are never inlined as Russian text in a brain file — they are referenced as
+   code enums / template symbols (the `SpeakerRole` pin pattern), and the code emits
+   them.
+2. **The PLAN drafts its brain-rule content in English only.** A plan (or a plan task
+   body) carrying Russian brain text is a defect — reject at the plan self-verify.
+3. **EXECUTE invokes the `dev-ai-brain` skill BEFORE editing any brain file** — every
+   brain-touching task's DoD names the invocation, and the probe-belt re-run is the
+   eval guard for the change.
 
 ## 5. Grill results (pre-mortem, design-grill mode)
 
@@ -618,7 +654,7 @@ quoting production numbers (owner requirement).
    close the fate row; nothing blocks the topic (group dialogs never content-block).
 5. **Known-file reuse resurrects a WRONG stored extraction** (the first read was bad).
    Mitigated: reuse is scoped to the SAME girl's byte-identical re-sends and the reply
-   still shows the stored итог — a wrong итог is as visible as it was the first time;
+   still shows the stored outcome reply — a wrong one is as visible as it was the first time;
    the operator's typed correction path is unchanged.
 6. **The card-core extraction quietly changes a pixel** (the twins were not 100%
    identical). Mitigated: Plan-stage line-by-line identity verification is a hard gate
@@ -651,7 +687,7 @@ invisible invariants · non-atomic compounds):
    basis probe pins the album's presence, and the fate hook logs a WARNING when a
    decision confirm carries no nos while STATE deviations exist.
 
-**Red team:** the biggest structural risk is ф8а's RED wave (suite-pinned f7 behaviour):
+**Red team:** the biggest structural risk is f8a's RED wave (suite-pinned f7 behaviour):
 mitigated by the hand-off gotcha rule — re-point pins deliberately in the same tasks as
 the behaviour change, never weaken piecemeal. **Inversion:** guaranteed failure =
 implementing the old §4.17-C smart buttons from the parent design — prevented by the §2
@@ -671,11 +707,22 @@ migrations, drift-lock re-points named). Fixed during review: the QUEUED-line si
 was initially left ambiguous (now explicit in §4.11); the lab owner-bypass scope
 (messages stay, buttons refused) stated in §4.1.
 
+Second review pass (owner-requested, 2026-07-17 evening): the doc was swept to ZERO
+Cyrillic (`grep -c` = 0 — owner-fixed display verbatims moved to the conveyor-2 verbatims
+memory and referenced by template symbol; phase tags latinized to f8a/f8b/f8c); the
+stale normativity header (it still pointed at the pre-rename hand-off as the protocol
+source) was inverted to "this design is the spec"; §4.16 added (brain content
+English-only · Plan drafts in English · Execute invokes `dev-ai-brain`); three gaps
+closed — the lab-side `[[FACTS:]]` recipient declaration for General relays (§4.12), the
+non-analysis fork riding the DIALOG conductor rather than the per-file operator run
+(§4.11 — this is what makes supersede work on hanging asks), and the multi-message
+confirm-body edge for the edit-in-place record (§4.3).
+
 ## 7. Out of scope
 
 See §1 «Out of scope» + the §2 supersession record. Additionally: no nightly
 draft-cleanup (owner declined), no typing indicator (owner declined — do not re-propose),
-no reaction marks, no lab-access-mcp (queued after Конвейер-4), no changes to the DM
+no reaction marks, no lab-access-mcp (queued after conveyor-4), no changes to the DM
 producer/normalizer surfaces beyond the shared-engine seams named here.
 
 ## New components/concepts

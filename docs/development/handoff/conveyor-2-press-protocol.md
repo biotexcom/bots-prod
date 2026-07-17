@@ -1,8 +1,8 @@
-# Hand-off — conveyor-2-press-protocol (ф8а)
+# Hand-off — conveyor-2-press-protocol (f8a)
 
-**Backlog row:** `docs/development/backlog.md` → conveyor-2 section → "ф8а conveyor-2-press-protocol".
+**Backlog row:** `docs/development/backlog.md` → conveyor-2 section → "f8a conveyor-2-press-protocol".
 **Design:** `docs/development/plans/2026-07-17-conveyor-2-triage-buttons-design.md` (READ
-FIRST — the owner-APPROVED spec for ALL THREE f8 phases; ф8а = §3 rows 1–14, detail
+FIRST — the owner-APPROVED spec for ALL THREE f8 phases; f8a = §3 rows 1–14, detail
 §4.1–§4.6 + §4.14/§4.15 slices; §3.1 records the owner resolutions R1–R4; §2 carries the
 Reuse verdict + the supersession record over parent §4.17-B/C). The parent design's
 §4.23-A now carries the re-slice blockquote. This hand-off is a BRIEFING with pointers —
@@ -24,7 +24,7 @@ edited-in-place + pinned; stamps retired), the superseded-keyboard immediate str
 «⬇️ Устарело — новое предложение ниже» toast, the FAILURE-HANDLING & AUTO-RECOVERY
 protocol (silent groups, `TurnOutcome.FAILED`, escalating retry alarm, watchman,
 press-error toasts), the RelayExecutor idempotent-event fix (owner-ORDERED), the three
-brain-tuning findings, and the probe-belt re-points (2/4/5/6/7/8) + new ф8а probes.
+brain-tuning findings, and the probe-belt re-points (2/4/5/6/7/8) + new f8a probes.
 
 ## LOCKED decisions (owner — never re-litigate)
 - Design §4.1–§4.6 + §3.1 are the LOCKED protocol content for this phase. Highlights the
@@ -37,7 +37,7 @@ brain-tuning findings, and the probe-belt re-points (2/4/5/6/7/8) + new ф8а pr
     doctor presses.
   - Owner-FIXED wordings (R2): «Подтвердить может: {имя}» (named toast, shown ONLY to
     registry clinic members; everyone else the standard no-access toast) and
-    «📨 Менеджеру {имя}:» (relay preview header — lands at ф8б, the template ships when
+    «📨 Менеджеру {имя}:» (relay preview header — lands at f8b, the template ships when
     its consumer does).
   - ◀ and ✏️ under the same lock as ✅; wrong presses bump `wrong_role_presses`.
   - DELETION (§4.3 + R3): after ✅ EVERY confirmation leaves the group (relay → deleted
@@ -61,8 +61,8 @@ brain-tuning findings, and the probe-belt re-points (2/4/5/6/7/8) + new ф8а pr
   enums; interface tokens byte-identical (`test_brain_contract.py`).
 - NO nightly cleanup of abandoned drafts; typing indicator DECLINED — do not re-propose.
 - The f5a conductor + f7 observer substrate are the base — build ON them.
-- ф8б (`conveyor-2-file-triage`, design rows 15–23) and ф8в (`conveyor-2-lab-parity`,
-  rows 24–31) are QUEUED phases — do NOT pull their rows into ф8а. Each Post-work seeds
+- f8b (`conveyor-2-file-triage`, design rows 15–23) and f8c (`conveyor-2-lab-parity`,
+  rows 24–31) are QUEUED phases — do NOT pull their rows into f8a. Each Post-work seeds
   the next phase's hand-off from the design §3 table.
 
 ## SCOPE of next step (Plan)
@@ -112,7 +112,7 @@ logging registries, timezone.md watchman row — applied-sync).
 - The lab confirm's fate row classifies as `verdict` when `[[FACTS:]]` has no `kind` —
   deliberate, mutation-pinned (`_classify_reply` fallback).
 - Lab General updates arrive with `message_thread_id=None`, never 1 (F-2A-1) — the lab
-  press gate must not assume a thread id (General presses stay out of scope until ф8в,
+  press gate must not assume a thread id (General presses stay out of scope until f8c,
   but the gate lands now and must not crash there; `_confirm_gate` currently asserts
   `thread_id is not None`).
 - Lab owner-bypass scope: the guard KEEPS the owner's message bypass; ONLY the three
@@ -136,10 +136,10 @@ logging registries, timezone.md watchman row — applied-sync).
 - **Voice transcription never exercised against a real Telegram voice file** (unit +
   fixture proven only).
 - **Per-turn LATENCY instrumentation never exercised live** — the FIRST fresh-session
-  `run_all.py` sweep (ф8а Execute-end) must prove it: every `runs/<date>/probe_*.md`
+  `run_all.py` sweep (f8a Execute-end) must prove it: every `runs/<date>/probe_*.md`
   carries the `--- timing … ---` block; report per-turn wall seconds + name the 3 s
   debounce when quoting production numbers (owner requirement).
-- **RelayExecutor analytics-dup window** — now ф8а row 12 (owner-ORDERED), not fixed yet.
+- **RelayExecutor analytics-dup window** — now f8a row 12 (owner-ORDERED), not fixed yet.
 - Design stage wrote NO code — suite last known green at f7 close (`8b283c1b`,
   `7028 passed / 1 xfailed`); not re-run this session (docs-only changes).
 - The probe scratch DB `observer_probe_f7` persists on the test PG (:5433) — tmpfs,
@@ -151,10 +151,10 @@ logging registries, timezone.md watchman row — applied-sync).
 Plan — invoke `dev-plan` → `docs/development/plans/<date>-conveyor-2-press-protocol-plan.md`.
 
 ## OUT of scope
-- ф8б `conveyor-2-file-triage` (design rows 15–23) + ф8в `conveyor-2-lab-parity` (rows
+- f8b `conveyor-2-file-triage` (design rows 15–23) + f8c `conveyor-2-lab-parity` (rows
   24–31) — queued, seeded at the respective Post-works.
 - f9 (the QUESTIONS block below is RECORD-KEEPING ONLY — carry it forward in each f8
-  hand-off; it moves to the f9 seed at ф8в Post-work).
+  hand-off; it moves to the f9 seed at f8c Post-work).
 - Conveyor-3 treatment execution; the manager's potential-pipeline flows/cards UX.
 - Deployment (owner big-bang). Do NOT merge to `main`.
 
@@ -162,11 +162,11 @@ Plan — invoke `dev-plan` → `docs/development/plans/<date>-conveyor-2-press-p
 - CLOSED at f8 Design (2026-07-17, do NOT re-ask): the two display wordings (R2 —
   approved verbatim); `relay_no_manager()` (situation cannot occur; dead safety net);
   `recipient_*_name()` stamp words (stamps retired — MOOT); the `propose_relay`
-  attachment-msg-ids note (stamps retired; ф8б's album-id tracking replaces it —
+  attachment-msg-ids note (stamps retired; f8b's album-id tracking replaces it —
   design grill №10).
-- Type-design fixes — owner-ORDERED, scheduled as ф8б row 15 (typed payloads ·
+- Type-design fixes — owner-ORDERED, scheduled as f8b row 15 (typed payloads ·
   `TriggerSpan` · narrow repo Protocols · `BrainTurnDeps` observer-seam merge ·
-  `GateCause`↔popup drift-lock). Designated-presser columns land HERE (ф8а row 6) —
+  `GateCause`↔popup drift-lock). Designated-presser columns land HERE (f8a row 6) —
   the same-rows bundle note is honored across the two phases.
 - **`sender_name` additive payload key** on relay events — additive per database.md §20;
   an interface addition beyond the f7 design's explicit key list (unchanged, informational).
@@ -182,7 +182,7 @@ Plan — invoke `dev-plan` → `docs/development/plans/<date>-conveyor-2-press-p
 
 ## f9 QUESTIONS PROTOCOL — owner decisions from the 2026-07-16/17 night review (STATUS:
 discussion ONGOING — the owner will add more items; record-keeping home until the f9
-hand-off exists; carry this whole block into the f9 seed at ф8в Post-work). Written for a
+hand-off exists; carry this whole block into the f9 seed at f8c Post-work). Written for a
 zero-context reader; every "exists" claim below was code-verified 2026-07-17.
 1. *Scope & trigger.* The manager can ask the doctor a question about a girl BEFORE any
    lab workup. Two kinds are foreseen — a REPEAT-entry ask («can she enter the program
