@@ -263,6 +263,47 @@ async def _run_gcs_orphan_sweep_once(app: FastAPI) -> None:
     await reconciler.sweep_orphans_once()
 
 
+async def _run_observer_retry_once(app: FastAPI) -> None:
+    """f8a §4.5 retry alarm (every minute): wake every FAILED-and-queued observer
+    topic whose backoff has elapsed. Idempotent no-op when nothing is pending."""
+    from libs.flows.topic_turns import TopicTurnConductor
+
+    container = app.state.dishka_container
+    async with container() as request:
+        conductor = await request.get(TopicTurnConductor)
+        await conductor.retry_pending()
+
+
+async def _run_observer_watchman_once(app: FastAPI) -> None:
+    """f8a §4.5 quiet-death watchman (every 30 min): page the error topic when
+    the observer engine has queued work AND its heartbeat is ≥2 WORKING hours old
+    — inside the clinic's 09:00–21:00 Tashkent day only (a night stall is not
+    stale until the morning). A quiet-but-alive engine never pages."""
+    from libs.flows.topic_turns import (
+        WORKING_DAY,
+        TopicTurnQueue,
+        working_hours_elapsed,
+    )
+
+    container = app.state.dishka_container
+    async with container() as request:
+        queue = await request.get(TopicTurnQueue)
+        pending = await queue.scan_pending()
+        if not pending:
+            return
+        now = now_tashkent()
+        if not (WORKING_DAY[0] <= now.hour < WORKING_DAY[1]):
+            return  # outside the working day — a quiet night is expected
+        hb = await queue.heartbeat_at()
+    stalled = hb is None or working_hours_elapsed(hb, now) >= timedelta(hours=2)
+    if stalled:
+        logger.error(
+            "observer_watchman_stalled",
+            pending_topics=len(pending),
+            heartbeat=hb.isoformat() if hb else None,
+        )
+
+
 def all_jobs(app: FastAPI) -> list[ScheduledJob]:
     return [
         ScheduledJob(
@@ -317,6 +358,18 @@ def all_jobs(app: FastAPI) -> list[ScheduledJob]:
             id="gcs-orphan-sweep",
             func=_run_gcs_orphan_sweep_once,
             trigger=CronTrigger(hour=4, minute=17, timezone=TASHKENT),
+            args=(app,),
+        ),
+        ScheduledJob(
+            id="observer-retry-alarm",
+            func=_run_observer_retry_once,
+            trigger=CronTrigger(minute="*", timezone=TASHKENT),
+            args=(app,),
+        ),
+        ScheduledJob(
+            id="observer-watchman",
+            func=_run_observer_watchman_once,
+            trigger=CronTrigger(minute="*/30", timezone=TASHKENT),
             args=(app,),
         ),
     ]

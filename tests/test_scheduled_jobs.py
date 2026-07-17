@@ -2,11 +2,49 @@
 
 from __future__ import annotations
 
-from typing import cast
+from datetime import datetime
+from typing import Any, cast
+from unittest.mock import AsyncMock, MagicMock
 
+import pytest
 from fastapi import FastAPI
+from structlog.testing import capture_logs
 
-from scheduled_jobs import all_jobs
+from libs.core.timezone import TASHKENT
+from libs.flows.topic_turns import TopicKey, TopicTurnConductor, TopicTurnQueue
+from scheduled_jobs import (
+    _run_observer_retry_once,
+    _run_observer_watchman_once,
+    all_jobs,
+)
+
+_KEY = TopicKey(chat_id=-100500, thread_id=7)
+
+
+class _FakeContainer:
+    """A stub of the APP container: callable → an async-CM request that resolves
+    the observer deps from a type→mock map."""
+
+    def __init__(self, mapping: dict[type, Any]) -> None:
+        self._m = mapping
+
+    def __call__(self) -> _FakeContainer:
+        return self
+
+    async def __aenter__(self) -> _FakeContainer:
+        return self
+
+    async def __aexit__(self, *_a: object) -> bool:
+        return False
+
+    async def get(self, t: type) -> Any:
+        return self._m[t]
+
+
+def _app(mapping: dict[type, Any]) -> FastAPI:
+    app = MagicMock()
+    app.state.dishka_container = _FakeContainer(mapping)
+    return cast(FastAPI, app)
 
 
 def test_obzvon_lock_sweep_runs_at_0001_tashkent() -> None:
@@ -49,3 +87,77 @@ def test_lab_orphan_sweep_runs_every_30min_tashkent() -> None:
     fields = {f.name: str(f) for f in sweep.trigger.fields}
     assert fields["minute"] == "*/30"
     assert str(sweep.trigger.timezone) == "Asia/Tashkent"
+
+
+# -- f8a §4.5: observer retry alarm + quiet-death watchman ---------------------
+
+
+def test_observer_jobs_registered_with_their_cadence() -> None:
+    jobs = {j.id: j for j in all_jobs(app=cast(FastAPI, object()))}
+    assert {"observer-retry-alarm", "observer-watchman"} <= set(jobs)
+    retry = {f.name: str(f) for f in jobs["observer-retry-alarm"].trigger.fields}
+    assert retry["minute"] == "*"
+    assert str(jobs["observer-retry-alarm"].trigger.timezone) == "Asia/Tashkent"
+    watch = {f.name: str(f) for f in jobs["observer-watchman"].trigger.fields}
+    assert watch["minute"] == "*/30"
+    assert str(jobs["observer-watchman"].trigger.timezone) == "Asia/Tashkent"
+
+
+async def test_retry_job_drives_conductor() -> None:
+    conductor = AsyncMock()
+    await _run_observer_retry_once(_app({TopicTurnConductor: conductor}))
+    conductor.retry_pending.assert_awaited_once()
+
+
+async def test_watchman_quiet_when_no_queues() -> None:
+    queue = AsyncMock()
+    queue.scan_pending.return_value = []
+    with capture_logs() as logs:
+        await _run_observer_watchman_once(_app({TopicTurnQueue: queue}))
+    queue.heartbeat_at.assert_not_awaited()
+    assert not any(e["event"] == "observer_watchman_stalled" for e in logs)
+
+
+async def test_watchman_quiet_outside_working_window(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    queue = AsyncMock()
+    queue.scan_pending.return_value = [_KEY]
+    monkeypatch.setattr(
+        "scheduled_jobs.now_tashkent",
+        lambda: datetime(2026, 7, 17, 3, 0, tzinfo=TASHKENT),  # 03:00 — night
+    )
+    with capture_logs() as logs:
+        await _run_observer_watchman_once(_app({TopicTurnQueue: queue}))
+    queue.heartbeat_at.assert_not_awaited()  # returned before reading the heartbeat
+    assert not any(e["event"] == "observer_watchman_stalled" for e in logs)
+
+
+async def test_watchman_pages_on_stale_heartbeat(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    queue = AsyncMock()
+    queue.scan_pending.return_value = [_KEY]
+    queue.heartbeat_at.return_value = datetime(2026, 7, 17, 10, 0, tzinfo=TASHKENT)
+    monkeypatch.setattr(
+        "scheduled_jobs.now_tashkent",
+        lambda: datetime(2026, 7, 17, 15, 0, tzinfo=TASHKENT),  # 5 working hrs later
+    )
+    with capture_logs() as logs:
+        await _run_observer_watchman_once(_app({TopicTurnQueue: queue}))
+    assert any(e["event"] == "observer_watchman_stalled" for e in logs)
+
+
+async def test_watchman_pages_when_heartbeat_never_written(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    queue = AsyncMock()
+    queue.scan_pending.return_value = [_KEY]
+    queue.heartbeat_at.return_value = None
+    monkeypatch.setattr(
+        "scheduled_jobs.now_tashkent",
+        lambda: datetime(2026, 7, 17, 15, 0, tzinfo=TASHKENT),
+    )
+    with capture_logs() as logs:
+        await _run_observer_watchman_once(_app({TopicTurnQueue: queue}))
+    assert any(e["event"] == "observer_watchman_stalled" for e in logs)

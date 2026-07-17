@@ -14,6 +14,7 @@ Single source of truth for time zones across the monorepo. Read before touching 
 | Doctor topic speaker prefix (`[HH:MM] Имя (роль):`) | **Asia/Tashkent** | `now_tashkent()` in `apps/doctor/services/speakers.py::speaker_prefix` | The doctor reads his own local clock on every line the brain shows him |
 | Calendar use site (`libs/flows/date_picker.py::build_calendar`) | **Asia/Tashkent** | `build_calendar(lang)` → `StyledCalendar(lang)` (relies on the `business_today()` default) | All ~25 date pickers — **only in Потенциальные** (`apps/potential/features/potential_pipeline/handlers/track_a..d/`); обзвон (`apps/call_bot/`) has NO calendar |
 | CALENDAR strip composer (`apps/potential/common/calendar_strip.py::calendar_strip`) | **Asia/Tashkent** | `business_today()` default (override param for tests) | The normalizer brain's STATE date grid — a named weekday is a lookup, not arithmetic (ф6 T13); wired into `producer_dialog`/`text_input_cli` prompts |
+| Observer quiet-death watchman working-hours window (`libs/flows/topic_turns.py::working_hours_elapsed` + `scheduled_jobs.py::_run_observer_watchman_once`) | **Asia/Tashkent** | `now_tashkent()` / `TASHKENT`; `WORKING_DAY = (9, 21)` | The watchman pages only inside the clinic's 09:00–21:00 day and counts staleness in WORKING hours — a night stall is not "2 hours stale" until the morning (f8a §4.5) |
 | Server / Docker process clock | **UTC** | container default | Never rely on it for business decisions — see rules below |
 
 ## CRITICAL
