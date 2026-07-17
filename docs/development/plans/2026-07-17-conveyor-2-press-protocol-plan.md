@@ -554,11 +554,18 @@ if author_id is None:
         "you actually saw — copy it verbatim", ctx)
 ```
   Role/name for a qa author: `resolve_speaker(registry, registry_repo, checker,
-  tg_group_id=..., group_db_id=..., telegram_id=int(author_id))` (all three deps
-  resolve from `ctx.container` — `DoctorRegistryRepository` and
-  `ManagerAuthChecker` are APP-scoped, the `record_response` precedent);
-  a None speaker → the same citation refusal. Managers/owner CAN author a relayed
-  Q&A line (they are legal speakers); their role rides the row as resolved.
+  tg_group_id=..., group_db_id=..., telegram_id=int(author_id))`. **Amendment 2
+  (Execute-time correction): `ManagerAuthChecker` is REQUEST-scoped
+  (`ManagerProvider.scope = Scope.REQUEST`), NOT APP — the plan's earlier
+  "APP-scoped" claim was wrong. `ctx.container` is the APP parent, so the checker
+  is resolved by opening a request scope, the shipped `board/__init__.py:96`
+  precedent: `async with ctx.container() as request: checker = await
+  request.get(ManagerAuthChecker)` (`DoctorRegistryRepository` is APP-scoped and
+  can be got from either).** `registry` is `await ctx.container.get(DoctorRegistry)`
+  (APP). A None speaker → the same citation refusal. Managers/owner CAN author a
+  relayed Q&A line (they are legal speakers); their role rides the row as resolved.
+  The test `_Container` gains `__call__`/`__aenter__`/`__aexit__` returning itself
+  so the request-scope open works against the stub.
   NOTE: propose_relay's tool_context is built with `confirmed=False` on batch
   turns and carries `speakers` (doctor runner `_tool_context(speakers=...)`) —
   already wired, `runner.py:292`.
