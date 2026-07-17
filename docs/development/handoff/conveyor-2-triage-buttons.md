@@ -221,6 +221,112 @@ Two owner-decided work fronts on top of the shipped f7 observer:
   7. *Probe-belt impact:* probes 6 and 8 currently PIN the stamp texts («Отправлено» /
      «Yuborildi — menejer») — re-point them to the deletion behaviour before the f8 re-run.
 
+- **f9 QUESTIONS PROTOCOL — owner decisions from the 2026-07-16/17 night review (STATUS:
+  discussion ONGOING — the owner will add more items; record-keeping home until the f9
+  hand-off exists; carry this whole block into the f9 seed at f8 Post-work). Written for a
+  zero-context reader; every "exists" claim below was code-verified this session.**
+  1. *Scope & trigger.* The manager can ask the doctor a question about a girl BEFORE any
+     lab workup. Two kinds are foreseen — a REPEAT-entry ask («can she enter the program
+     again?») and a PRE-ENTRY health ask («she has kidney-related hypertension — can she
+     join at all?») — but the MECHANISM keys on "any doctor-bound question about a girl",
+     so unforeseen kinds still flow; the kind only decides WHAT gets recorded (a structured
+     decision vs plain Q&A).
+  2. *Gate: the girl MUST exist in потенциальные.* Questions about girls not in the system
+     are refused by the assistant («add her to потенциальные first» — manual add exists).
+     Rationale: a ruling needs a card to land on. This kills the "write to the board topic
+     for unknown girls" idea entirely — ONE path only.
+  3. *What the manager must provide:* exact surname+name ONLY (the assistant confirms the
+     spelling against the card BEFORE sending; a mismatch → fix the card). Age is taken
+     from the card; missing → the assistant asks for the exact age. Birth/caesarean details
+     are NOT required (corpus: the clinic looks the girl up itself — nurse: «Знайду карту —
+     напишу», «Напишіть прізвище як по паспорту»). Which program the ask concerns — one
+     clarify if unclear.
+  4. *Code-side age belts run BEFORE the doctor is bothered* (both shipped:
+     `apps/potential/common/constants.py` — `DONOR_AGE_MAX_INCLUSIVE = 31`,
+     `SURROGATE_AGE_MAX_INCLUSIVE = 40`; the producer tools already refuse over-age
+     programs). Donor asked & she is >31 → instant refusal, no doctor round-trip.
+  5. *Routing: EVERYTHING to doctor 1* (owner: simpler; mirrors the existing
+     reject→donor-try flow which also runs through doctor 1). Doctor 2 keeps only the
+     formal donor verdict after a real workup.
+  6. *Topic birth (the ONE genuinely new mechanism).* Today a girl's doctor topic is born
+     only at dispatch-after-analyses; `deliver_manager_message`
+     (`apps/doctor/adapters/doctor_link.py:183`) raises `DoctorCaseNotFoundError` without a
+     case. f9: the FIRST doctor-bound question about the girl CREATES her case+topic as the
+     case's FIRST STAGE, WITHOUT a photo (no passport yet). Everything downstream reuses
+     shipped machinery verbatim:
+     - topic ICON: the existing per-program custom-emoji map `PROGRAM_TOPIC_ICON`
+       (`apps/doctor/features/board/render.py` — 🤰 surrogate / 👶 donor / 👑 both), keyed
+       by the ASKED program;
+     - topic TITLE: the existing glyph machinery `topic_title()` —
+       `{glyph} Фамилия И.О. (Менеджер)`; NEW glyph ❓ while the question is open, → 🟢 on
+       an allow, 🔴 on a deny; if she later enters real workup the SAME topic continues
+       under the standard glyph rules (one girl = one topic forever);
+     - the question posts EXACTLY like today's shipped manager messages
+       (`{sender_name}:\n{text}` — the manager's pseudonym), delivered by the same seam;
+     - the question message is PINNED, ALWAYS, and the pin is NEVER removed (owner: the
+       doctor walks the girl's history by clicking through the pin bar — anchor card,
+       questions, verdicts already pin forever). Persist the pin id in the EXISTING
+       `DoctorCaseSnapshot.pinned_message_ids` (`apps/doctor/models/snapshot.py:74`) — the
+       post-sweep rebuild already re-posts and re-pins from that list, so no new storage;
+     - the topic lives under the standard 12h-idle sweep + self-heal (the deliver seam
+       already heals a swept topic — verified in code).
+  7. *The board («Заключения») card — first stage, photo-less.* Reuse `_post_board_card` /
+     `board_caption` (real caption shape verified: «🤰 Каримова Камила · 17 июля») with a
+     ❓ glyph prefix and NO photo; keyboard = ONLY the existing jump button «📂 Топик»
+     (green, direct topic link — already shipped). The «📋 Список» button NEVER appears on
+     pre-entry cards — not even on a second question (there are no files to list). EVERY
+     new question = a NEW board card posted as a REPLY to the previous one
+     (`_post_board_card` already accepts a reply parameter — verified) — a visible chain.
+     After the ruling, the card's glyph recolors ❓ → 🟢/🔴 via the existing caption-tail
+     repaint mechanism.
+  8. *The ruling and its recording.* The doctor answers in WORDS in the topic; the f7
+     observer raises the decision proposal; the DUTY DOCTOR presses ✅ (the f8 rights
+     protocol); the confirmation message is DELETED after success (the f8 deletion
+     protocol; NOT pinned — unlike verdicts). Recorded as a NEW journal event carrying the
+     manager's question text + the doctor's answer + the outcome, so any brain reading the
+     girl's history sees the full decision chain automatically (the assistant's HISTORY
+     block is built from the same journal — no extra wiring). Decision vocabulary = the
+     repeat-entry shape: yes / no / with-a-date / with-a-condition; counter-questions from
+     the doctor are a normal round (the open-questions machinery already handles them).
+     An allow is PROVISIONAL («на этот момент по анамнезу подходит») — the real verdict
+     still comes after analyses; an allow only opens the road.
+  9. *Consequence matrix (what a deny does to the card):*
+     - «сурмаму нельзя», donor age gate open (≤31): the 💉 DIF button goes RED (DIF is a
+       surrogate-only step; new gate cause + popup wording to approve at design); the 🧪
+       analyses stay ALIVE (donor workup possible) — the analyses-dialog brain gets one
+       STATE line («surrogate closed by the doctor pre-entry; donor available») and the
+       send-to-lab code belt refuses surrogate programs (extend the existing
+       `_program_gate` — the same mechanism that refuses donor programs after a d2
+       reject). The assistant HINTS: «сурмама закрыта, по возрасту донор возможен —
+       спросить врача про донора?» — the manager decides, never auto-asked (the standing
+       no-auto-chaining rule); the follow-up ask rides the same topic.
+     - «донора нельзя» (pre-entry, from doctor 1): feed the EXISTING donor-closed
+       machinery — the 🥼🥼 submenu button goes red with the SAME shipped popups
+       («⚠️ Врач отказал — не может быть донором» / «⚠️ Девушка старше 31, не может быть
+       донором»); the surrogate flow is untouched.
+     - BOTH programs closed (by rulings, age, or any mix — incl. the doctor explicitly
+       closing both): FULL STOP, same family as the shipped doctor-reject stop (popup
+       «🔴 Врач отказал — девушку можно только в архив» — wording variant for the
+       pre-entry cause to approve at design). OWNER CHANGE to the full-stop card: it keeps
+       EXACTLY THREE live buttons — ✏️ анкета (webapp edit), 🗑 Архив, ◀ к списку (blue) —
+       everything else REMOVED (today's shipped behaviour keeps all buttons red; change it
+       for the existing reject-stop too so both stops look identical).
+     - Nothing is ever invented on the card header — no extra text lines (owner explicit).
+  10. *Corpus evidence (others/harvest, the year of real chat):* ~35 pre-screening asks
+      overall; 7 clean FIRST-TIME condition asks with no analyses — live thread ids
+      721740, 737747, 737992, 741721, 743018, 743764, 753403; real answer shapes: terse
+      «Да»/«Нет», reasoned deny («гипертоническая болезнь — противопоказание…»),
+      provisional allow («на этот момент по анамнезу подходит»), counter-questions
+      («Сколько ей лет? Родов 2?»), date terms («Не раньше мая 2026»). The doctor HERSELF
+      complains managers do not pre-ask («Почему не спросили сначала можно ли её брать? А
+      уже набрали анализы?») — the feature has clinic-side demand.
+  11. *New vs reuse:* NEW = (a) topic birth from a question (light first-stage case, no
+      photo), (b) the pre-entry decision event + its gate feed, (c) the ❓ glyph + board
+      question-card variant + always-pin rule. EVERYTHING else — topic service, icons,
+      titles, named delivery, observer/proposals/presses, board repaint, pins storage,
+      sweeps/heal, age belts, donor-closed reddening, full-stop mode — is shipped code
+      reused as is.
+
 ## SCOPE of next step (Design)
 Frame the f8 phase design: the §4.23-A ф8 map row (§4.17-B/C + §4.19) PLUS the rights & press
 protocol above (decision_rights rewrite, press gate + smart toasts on all three buttons,
