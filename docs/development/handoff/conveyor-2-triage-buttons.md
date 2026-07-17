@@ -225,7 +225,42 @@ Two owner-decided work fronts on top of the shipped f7 observer:
      AFTER the conveyor has lived on prod and data accumulated. Nothing to collect now —
      every needed timestamp is already captured (message times; proposal `created_at` →
      `fate_at`). Patterns must stay ADVISORY hints to the brain, never hard gates.
-     Backlog row added under conveyor-2 (outside the §4.23-A map).
+     Roadmap file `docs/development/plans/2026-07-17-behavior-patterns-roadmap.md`;
+     backlog row in the medtrack section next to the other roadmaps. (Its sibling
+     `2026-07-17-action-precedents-roadmap.md` — RAG over observer actions — is likewise
+     future-only, ZERO f8 code; f8's sole contribution to both is the improvement-loop
+     data it already records.)
+  10. *MATERIAL-QUALITY COMPLAINT → a lab-bound proposal (owner, 2026-07-17, from the
+      live Дусбаева case).* When a clinic member criticizes the QUALITY of delivered
+      material — «доктор очень некачественно делает УЗИ», «в анализе нет данных» — that
+      is a SIGNAL TO THE LAB, not just verdict motivation, and must not drown in the
+      doctor topic: the brain raises a lab-bound complaint proposal (what is wrong, what
+      is needed — reshoot / different sonographer) WITH confirm buttons, ALONGSIDE
+      whatever else the same message yields (typically the verdict proposal). Multi-kind
+      mechanics (all shipped): one turn raises BOTH; they hang side by side, each with
+      its own buttons, confirmed INDEPENDENTLY in any order; the supersede rule applies
+      per kind only. Per-kind fates on ✅: the verdict is edited-in-place into the pinned
+      record and STAYS; the complaint is a relay — delivered to the lab group, then its
+      confirmation is DELETED (the doctor's own words remain in the topic, as always).
+      Related invariant: a doctor-visible panel GAP («нет анализов на ПЦР») CANNOT occur
+      by construction — the lab collects the ОЖИДАЕТСЯ panel and dispatch happens only
+      when COLLECTED; if a gap ever reaches the doctor it is OUR pipeline bug → page the
+      developers' error topic, NEVER ask the manager to fetch the analysis.
+  11. *LIVE PROBE ANCHOR — the Дусбаева Дилшода case (the live «Первичка» group,
+      2026-07-16 08:29 → 2026-07-17 13:19; owner screenshots reviewed this session).*
+      One real case exercising most of the new rules at once — add it to the Execute-end
+      probe list: (turn 1) the doctor replies to the manager's morning ask onto 3 PDFs:
+      reject-leaning assessment («выраженный аденомиоз… по видео этого УЗИ пациентку
+      нельзя брать») + the УЗИ-quality complaint + a missing-ПЦР note → expected: a
+      verdict proposal AND the lab complaint proposal side by side (files attached); the
+      missing-ПЦР part must NOT become a manager ask (item 10 invariant — in our world
+      the pack arrives complete); (turn 2) the ПЦР file arrives → silent known-file
+      delivery, the open item closes; (turn 3, next day) the doctor replies ONTO the ПЦР
+      with a circled SCREENSHOT + «Из 5 инфекций 4 позитивные! Точно не подходит!» →
+      reply→file resolution + screenshot-of-known-file recognition + the final reject
+      proposal (amend/supersede if the turn-1 verdict still hangs; a fresh ruling on top
+      if it was confirmed), ПЦР file attached, ✅ → edited-in-place + pinned. The 17-hour
+      gap between turns is the state-carry test.
 
 - **FAILURE-HANDLING & AUTO-RECOVERY PROTOCOL (owner-DECIDED 2026-07-16 night; supersedes
   the shipped banner-in-group behaviour):**
