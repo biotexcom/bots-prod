@@ -16,14 +16,21 @@ phase docs are deleted — `git log 882207d2..8b283c1b` is the f7 archive.
 ## WHAT this phase is
 Two owner-decided work fronts on top of the shipped f7 observer:
 1. **The map row** (§4.23-A ф8): bare files triaged at a glance (§4.17-B) and smart
-   buttons (§4.17-C). The girl-less General shelf (§4.19) is DEFERRED by the owner
-   (2026-07-17): the General threads of BOTH groups (doctor «Заключения» and lab
-   «Анализы») stay exactly as shipped (deliver-only C26) — do not touch them in f8;
-   §4.19 returns as its own later work when the owner calls it.
+   buttons (§4.17-C). General-thread rulings moved twice on 2026-07-17 — the FINAL state:
+   the §4.19 girl-less SHELF (stored memory of girl-less conversations) is DEFERRED, but
+   the LAB general thread DOES get the observer at f8 (LAB PARITY item 11 below —
+   relays/questions/fates, no shelf); the DOCTOR group needs nothing («Заключения» is the
+   bot-cards board, general discussion does not exist there by design).
 2. **The RIGHTS & PRESS PROTOCOL (owner-decided 2026-07-16 evening, probe-belt review dialog)**
    — supersedes the f7 morning matrix that is SHIPPED and suite-pinned today; full text in
    LOCKED below. Plus the owner-agreed brain-tuning findings (LOCKED) — `1-observer.md` text
    changes under the T13 pins, verified by the probe-belt re-run.
+3. **The 2026-07-16/17 protocol pack** (all LOCKED below, born from the owner's probe-by-probe
+   review): FILE-REFERENCE & BARE-FILE · LAB PARITY & FILE-INTAKE SIMPLIFICATION ·
+   FAILURE-HANDLING & AUTO-RECOVERY · DELETION & TOPIC-APPEARANCE — plus the owner-ORDERED
+   analytics-dup + type fixes and the Execute-end corpus-anchored probe duty (both in
+   SCOPE). The f9 QUESTIONS PROTOCOL block rides in this file as RECORD-KEEPING ONLY — it
+   is f9 work, moved to the f9 seed at f8 Post-work; do NOT design it into f8.
 
 ## LOCKED decisions (owner — never re-litigate)
 - **f8 RIGHTS & PRESS PROTOCOL (owner-DECIDED 2026-07-16 evening; supersedes the f7 morning
@@ -142,8 +149,8 @@ Two owner-decided work fronts on top of the shipped f7 observer:
      contents unavailable).
   6. *The proposal header names the manager*: «📨 Менеджеру {имя}:» instead of the bare
      header — the manager is already resolved at raise time; the reassignment window between
-     raise and press is accepted (delivery re-resolves; the stamp always shows the actual
-     recipient).
+     raise and press is accepted (delivery re-resolves the recipient at press time; there is
+     no stamp to worry about — stamps are retired, DELETION item 3).
   7. *Probe-belt additions:* one probe per case 1–4 on the live thread ids above + the case-5
      wait behaviour; wire per-turn latency (already instrumented) into their reports.
   8. *ALWAYS SHOW THE FILE — no bare number references (owner, 2026-07-17, probe-9 review).*
@@ -193,8 +200,8 @@ Two owner-decided work fronts on top of the shipped f7 observer:
      Recipient guessed from content (lab recipients: manager | doctor); missing BOTH
      halves → one combined question (recipient + what to write); missing one half → ask
      ONLY it; caption/reply already carries everything → straight to the confirm proposal
-     (file attached — the probe-9 rule). While the ask hangs, later operator text folds in
-     via the standard supersede machinery.
+     (file attached — FILE-REFERENCE item 8). While the ask hangs, later operator text folds
+     in via the standard supersede machinery.
   6. *GUESS-THE-OUTCOME-FIRST (the core brain principle, both surfaces).* Before asking
      ANYTHING the brain pulls what it already has — the file content, the анкета, the
      card, the topic history — and tries to derive the outcome so the human presses ONE ✅
@@ -356,8 +363,9 @@ Two owner-decided work fronts on top of the shipped f7 observer:
      open approve-the-wording item for them in the proposals block below becomes MOOT).
      `docs/system/apps/doctor/observer.md` + `verdict.md` + lab `general-board.md` document
      the stamp as shipped — re-aim them at f8.
-  4. *How people see that a send actually went out, without a stamp:* the confirmation
-     message DISAPPEARING is the success signal. On failure the presser gets the classified
+  4. *How people see that a send actually went out, without a stamp:* for a RELAY the
+     confirmation message DISAPPEARING is the success signal; for a DECISION the signal is
+     the same message TURNING INTO the pinned record (item 2). On failure the presser gets the classified
      error TOAST (see the FAILURE-HANDLING protocol above), the message STAYS with live
      buttons, and a later re-press is safe; developers are paged in parallel. No reaction
      marks (👌 etc.) — the owner explicitly declined them.
@@ -384,7 +392,9 @@ Two owner-decided work fronts on top of the shipped f7 observer:
      of an outdated message answers with the toast «⬇️ Устарело — новое предложение ниже»
      (owner's exact wording+icon; today that press is answered with SILENT stripping and
      no text — the toast is NEW). The old message itself is still deleted later by the
-     item-1 ✅ cleanup, unchanged.
+     item-1 ✅ cleanup, unchanged. (Reconciliation with LAB PARITY item 7: that item
+     REMOVES the unsure `[✏️][◀]` keyboard entirely at f8 — once shipped, only the
+     confident keyboard exists and this rule applies to it alone.)
 
 - **f9 QUESTIONS PROTOCOL — owner decisions from the 2026-07-16/17 night review (STATUS:
   discussion ONGOING — the owner will add more items; record-keeping home until the f9
@@ -537,8 +547,9 @@ Two owner-decided work fronts on top of the shipped f7 observer:
       badge suffice).
 
 ## SCOPE of next step (Design)
-Frame the f8 phase design: the §4.23-A ф8 map row (§4.17-B/C — §4.19 DEFERRED by the owner
-2026-07-17, General threads untouched) PLUS the rights & press protocol above
+Frame the f8 phase design: the §4.23-A ф8 map row (§4.17-B/C; the §4.19 SHELF deferred —
+but the LAB general thread gets the observer, LAB PARITY item 11) PLUS the rights & press
+protocol above
 (decision_rights rewrite, press gate + smart toasts on all three buttons,
 owner-allow-list one-liner, lab button gating, designated-presser columns on
 `observer_proposals`, probe re-pointing) PLUS the LAB PARITY & FILE-INTAKE SIMPLIFICATION
@@ -553,14 +564,16 @@ in the proposals block MUST land — both are firm phase tasks now, not options.
 per protocol NEWLY decided in this hand-off — file-always-shown (incl. a verdict basis),
 immediate keyboard-strip on a superseded message + the «⬇️ Устарело — новое предложение
 ниже» toast, deletion-after-✅ (no stamps), silent-group failure handling + error toasts,
-named rights toasts on all three buttons — EACH anchored on a REAL `others/harvest`
-situation. The owner's standing rule: every case has a live corpus example — take it,
+named rights toasts on all three buttons, the LAB PARITY behaviours (silent-reading итог ·
+known-file reuse · guess-first · no-button questions · the lab quality-complaint + verdict
+pair — anchor: the Дусбаева case, LAB PARITY item 14 · the lab-General observer) — EACH
+anchored on a REAL `others/harvest` (or live-group) situation. The owner's standing rule: every case has a live corpus example — take it,
 never stage a synthetic dialog where a real one exists (thread-id anchors like the
 FILE-REFERENCE item-1..4 lists).
 
 ## READ-FIRST
 1. `docs/development/plans/2026-07-09-conveyor-2-doctor-design.md` §4.23-A (map) + §4.17-B/C
-   + §4.19 — the phase's design inputs.
+   — the phase's design inputs (§4.19 = context only; the shelf is deferred, see WHAT).
 2. `docs/system/apps/doctor/observer.md` — the SHIPPED f7 observer (fate table, press flow,
    edge rulings); `verdict.md` for the press/commit chain; `topic-turns.md` for the conductor.
 3. `git log --oneline 882207d2..8b283c1b` — the f7 narrative (18 Execute + 3 Post-work
@@ -640,8 +653,8 @@ Design — invoke `dev-design` → `docs/development/plans/<date>-conveyor-2-tri
   takes all 15 methods), merging `BrainTurnDeps.observer` + `on_reply_posted` into one
   field (they must always agree), a `GateCause` ↔ popup-table exhaustiveness check.
   Note: protocol item 7 (designated-presser columns) touches the same rows — bundle.
-- **`propose_relay` attachment msg ids are not stored in the payload** — the sent-stamp
-  anchors on the proposal message only; fine today, listed for completeness.
+- **`propose_relay` attachment msg ids are not stored in the payload** — (describes the f7
+  code state; stamps retire at f8) fine today, listed for completeness.
 - **`sender_name` additive payload key** on relay events — additive per database.md §20,
   an interface addition beyond the f7 design's explicit key list.
 - **pr-test-analyzer coverage gaps that survive f7 (pre-existing areas):** pure-donor /
