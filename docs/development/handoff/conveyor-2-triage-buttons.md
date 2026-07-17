@@ -349,13 +349,23 @@ Two owner-decided work fronts on top of the shipped f7 observer:
      UPLOADED into intake while the doctor group has files DELIVERED to it — irrelevant to
      this rule; the lab intake's own per-file receipt replies are a separate mechanism,
      untouched).
-  2. *The ONLY bot messages that stay forever are DECISION records* — a verdict of ANY of
-     its kinds («подходит» / «подходит + лечение» / «сначала лечение» / «не подходит»), a
-     program switch, and a repeat-entry ruling. OWNER REVISION 2026-07-17: the record is
-     NOT a new message — on ✅ the confirmation message ITSELF is EDITED into the final
-     record (buttons stripped, clean final wording, cited files stay attached) and PINNED
-     in place. No delete-then-repost. One pinned message = the outcome; everything else
-     bot-authored is transient.
+  2. *What stays vs what goes — the owner's PRINCIPLE (final wording 2026-07-17 midday):
+     DELETE WHEREVER IT IS A DUPLICATE.* If a bot message's content is already visible
+     somewhere else — the humans' own words in the chat, the recolored topic title /
+     board card, the journal — it is a dupl and dies after ✅. A bot message stays (as a
+     pinned record) ONLY when it has no other visible home. Applied:
+     - VERDICT of any kind («подходит» / «подходит + лечение» / «сначала лечение» /
+       «не подходит») — STAYS: on ✅ the confirmation message ITSELF is EDITED into the
+       final record (buttons stripped, clean wording, cited files stay attached) and
+       PINNED in place — no delete-then-repost. Its plan steps and basis files are
+       readable nowhere else in the topic, so it is not a dupl.
+     - REPEAT-ENTRY ruling — DELETED after ✅ (owner chose this explicitly, 2026-07-17,
+       superseding this item's earlier draft): the ❓→🟢/🔴 recolor of the topic title +
+       the board card + the journal event ARE the record; a pinned copy would be a dupl.
+       Matches the f9 QUESTIONS block item 8 — the two blocks now agree.
+     - PROGRAM SWITCH — apply the same dupl test at f8 Design: if the card/topic visibly
+       carries the new program after the switch, the confirmation is a dupl → delete;
+       only if nothing else shows it does it stay pinned.
   3. *Sent-stamps are RETIRED on both surfaces.* The shipped f7 code appends
      «✅ Отправлено — {имя}» (doctor group) and «✅ Yuborildi — menejer» (lab) and keeps the
      stamped message — f8 REMOVES this: no stamped messages remain anywhere.
