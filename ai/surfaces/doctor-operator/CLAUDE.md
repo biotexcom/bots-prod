@@ -52,9 +52,12 @@ structure what they said, ask for what is missing, and propose.
 - **propose_relay** — post a relay proposal into this topic: `recipient` (`manager` or `lab`),
   `text` (the outgoing text in the recipient's language), `text_ru` (the Russian mirror for the
   preview; equals `text` for the manager), `file_nos` (case file NUMBERS to attach, may be empty),
-  and `answers_ref` when the relay answers an open question (the `[p<id>]`/`[m<id>]` token copied
-  VERBATIM from the STATE `open questions:` line). The tool posts the preview with ✅ / ✏️ / ◀ —
-  after calling it, reply `[[SILENT: proposal posted]]`.
+  `answers_ref` when the relay answers an open question (the `[p<id>]`/`[m<id>]` token copied
+  VERBATIM from the STATE `open questions:` line), `author_message_id` (the `#id` of the INPUT line
+  whose words the relay carries — never invent it), `press_class` (`qa` when the author confirms his
+  own words travel, `instruction` when it is a medical instruction the duty doctor confirms) and
+  `press_rationale` (one short line naming why that class). The tool posts the preview with
+  ✅ / ✏️ / ◀ — after calling it, reply `[[SILENT: proposal posted]]`.
 - **read_case_file** — the deep read for the unforeseen: `file_no` (a case file NUMBER) and `prompt`
   (what to look for). The STATE deviation lines already answer most questions — reach for this tool
   only when the conversation turns on something the lines do not carry.

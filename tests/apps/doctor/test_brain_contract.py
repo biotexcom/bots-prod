@@ -40,33 +40,15 @@ _NEW_TOOLS: dict[str, dict[str, Any]] = {
     "record_decision": _DECISION_SCHEMA,
 }
 
-# f8a T3 adds three propose_relay args whose brain text lands only in T15; pin
-# them as strict-xfail here and REMOVE this set in T15 (design §4.16 sequence).
-_T15_PENDING_ARGS: frozenset[tuple[str, str]] = frozenset(
-    {
-        ("propose_relay", "author_message_id"),
-        ("propose_relay", "press_class"),
-        ("propose_relay", "press_rationale"),
-    }
-)
-
-
 def _new_tool_arg_params() -> list[Any]:
+    # f8a T15 landed the brain text for the three propose_relay args, so the
+    # strict-xfail pins are gone — every arg must now be spelled in the brain.
     pairs = sorted(
         (tool, arg)
         for tool, schema in _NEW_TOOLS.items()
         for arg in schema["properties"]
     )
-    return [
-        pytest.param(
-            tool,
-            arg,
-            marks=pytest.mark.xfail(strict=True, reason="f8a T15 brain text")
-            if (tool, arg) in _T15_PENDING_ARGS
-            else (),
-        )
-        for tool, arg in pairs
-    ]
+    return [pytest.param(tool, arg) for tool, arg in pairs]
 
 
 def _brain_text() -> str:
@@ -99,10 +81,9 @@ def test_new_tool_names_and_args_are_spelled(tool: str, arg: str) -> None:
     assert arg in text, f"the brain never names `{tool}`'s `{arg}` argument"
 
 
-@pytest.mark.xfail(strict=True, reason="f8a T15 brain text")
 def test_press_class_vocabulary_pinned() -> None:
     # f8a §4.1: the relay press-class vocabulary is the PressClass enum
-    # (English values) — the brain names each byte-identically. Un-xfailed in T15.
+    # (English values) — the brain names each byte-identically.
     from libs.flows.observer_proposals import PressClass
 
     text = _brain_text()
