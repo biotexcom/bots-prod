@@ -432,15 +432,20 @@ async def _run_confirm(
     await state.set_data(data)
     container = make_async_container(_Deps(mocks))
     handler = _handler(create_lab_dialog_router().callback_query, "on_lab_confirm")
+    cb = _cb()
+    cb.bot = mocks.bot  # the confirm-delete rides cb.bot — make it inspectable
     try:
         async with container() as req:
-            await handler(_cb(), state=state, dishka_container=req)
+            await handler(cb, state=state, dishka_container=req)
             await asyncio.sleep(0.05)  # the commit runs off-handler
     finally:
         await container.close()
 
 
-async def test_confirm_commits_sink_and_posts_final_off_handler(mocks: _Mocks) -> None:
+async def test_confirm_commits_sink_first_no_final_post(mocks: _Mocks) -> None:
+    # f8a §4.3 (clarify #6): ✅ writes the sink FIRST (lights the manager's
+    # badge), reposts NO final message (the operator's own words remain), and
+    # deletes the confirm screen + bot replies.
     mocks.conductor = _real_conductor()
     await _run_confirm(
         mocks,
@@ -456,9 +461,7 @@ async def test_confirm_commits_sink_and_posts_final_off_handler(mocks: _Mocks) -
         },
     )
     await _wait(lambda: mocks.sink.lab_message.await_count > 0)
-    sent = mocks.bot.send_message.await_args_list[0].kwargs
-    assert sent["chat_id"] == GROUP_ID
-    assert sent["text"] == "Javob tayyor"
+    mocks.bot.send_message.assert_not_awaited()  # no reposted final body
     mocks.sink.lab_message.assert_awaited_once_with(
         contact_id=101,
         send_id=5,
@@ -468,6 +471,8 @@ async def test_confirm_commits_sink_and_posts_final_off_handler(mocks: _Mocks) -
         reply_to_message_id=333,
         created_by=9001,
     )
+    await _wait(lambda: mocks.bot.delete_messages.await_count > 0)
+    mocks.bot.delete_messages.assert_awaited()  # confirm screen + bot replies gone
     await mocks.conductor.shutdown()
 
 
@@ -489,9 +494,11 @@ async def test_confirm_sink_failure_keeps_dialog_open(mocks: _Mocks) -> None:
     )
     await _wait(lambda: mocks.sink.lab_message.await_count > 0)
     assert await _state(storage).get_state() == BrainDialogSG.in_dialog.state
-    # post-work CR gap 3: a failed commit writes NO fate and NO sent-stamp —
-    # the row stays pending for the retry press.
+    # f8a T8 (clarify #6): a failed sink writes NO fate, deletes NOTHING, and
+    # posts NOTHING — the dialog stays open for the retry press.
     mocks.proposals.set_fate.assert_not_awaited()
+    mocks.bot.send_message.assert_not_awaited()
+    mocks.bot.delete_messages.assert_not_awaited()
     await mocks.conductor.shutdown()
 
 
@@ -779,15 +786,15 @@ async def test_lab_state_lines_ride_first_turn_prompt(
     mocks.proposals.pending_for_topic.assert_awaited_once_with(GROUP_ID, THREAD)
 
 
-async def test_lab_confirm_writes_fate_and_uz_stamp(mocks: _Mocks) -> None:
-    # §4.14: ✅ posts the final text, then writes the row's CONFIRMED fate and
-    # appends the UZ sent-stamp to the FINAL posted message.
+async def test_lab_confirm_writes_fate_and_deletes_confirm_screen(
+    mocks: _Mocks,
+) -> None:
+    # f8a §4.3 (clarify #6): ✅ writes the row's CONFIRMED fate, then DELETES the
+    # confirm screen + bot replies (draft_ids). No final post, no sent-stamp.
     mocks.conductor = _real_conductor()
     mocks.proposals.get.return_value = _prow(3)
     mocks.proposals.pending_by_msg_id.return_value = _prow(3)  # pressed msg is it
     mocks.proposals.chain_first_payload.return_value = {"body": "Javob tayyor"}
-    final_msg = MagicMock(message_id=888)
-    mocks.bot.send_message.return_value = final_msg
     await _run_confirm(
         mocks,
         MemoryStorage(),
@@ -796,7 +803,7 @@ async def test_lab_confirm_writes_fate_and_uz_stamp(mocks: _Mocks) -> None:
             "contact_id": 101,
             "confirm_body": "Javob tayyor",
             "confirm_facts": '{"text_ru": "Ответ готов"}',
-            "dialog_msg_ids": [600],
+            "dialog_msg_ids": [600, 601],
             "initiator_id": 9001,
             "pending_proposal_id": 3,
         },
@@ -806,10 +813,11 @@ async def test_lab_confirm_writes_fate_and_uz_stamp(mocks: _Mocks) -> None:
     assert fate_call.args[0] == 3
     assert fate_call.args[1] is ProposalFate.CONFIRMED
     assert fate_call.kwargs["actor_id"] == 9001
-    # f8a T7: sent-stamps retired — no stamp edit any more. The final post still
-    # happens here (the full sink-first, no-final-post rework lands in T8).
-    mocks.bot.edit_message_text.assert_not_awaited()
-    mocks.bot.send_message.assert_awaited()
+    mocks.bot.edit_message_text.assert_not_awaited()  # no stamp edit
+    mocks.bot.send_message.assert_not_awaited()  # no reposted final body
+    await _wait(lambda: mocks.bot.delete_messages.await_count > 0)
+    # the drafts (confirm screen + earlier bot replies) are deleted
+    assert mocks.bot.delete_messages.await_args.args == (GROUP_ID, [600, 601])
     await mocks.conductor.shutdown()
 
 

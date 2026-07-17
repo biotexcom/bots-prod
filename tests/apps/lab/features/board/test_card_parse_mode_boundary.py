@@ -41,8 +41,9 @@ def test_plain_sites_stay_none() -> None:
         "apps/lab/features/board/handlers.py": 1,
         # board/intake_batch — the ⏳ anchor reply under each file of a pack
         "apps/lab/features/board/intake_batch.py": 1,
-        # dialog/handlers — the delivered dialog body
-        "apps/lab/features/dialog/handlers.py": 1,
+        # dialog/handlers — 0 since f8a T8: the delivered-dialog-body repost is
+        # gone (sink-first, no final post; the operator's own words remain)
+        "apps/lab/features/dialog/handlers.py": 0,
         # lab_intake_service — _ensure_reply ladder + _park_unexpected + _edit
         "apps/lab/services/lab_intake_service.py": 3,
     }

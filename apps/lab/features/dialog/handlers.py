@@ -20,7 +20,7 @@ import json
 from typing import Any
 
 import structlog
-from aiogram import F, Router
+from aiogram import Bot, F, Router
 from aiogram.exceptions import (
     TelegramBadRequest,
     TelegramNetworkError,
@@ -142,12 +142,11 @@ def create_lab_dialog_router() -> Router:
         registry: FromDishka[dict[int, LabConfig]],
         sink: FromDishka[CandidateLabSink],
         manager: FromDishka[LabDialogProcessManager],
-        sender: FromDishka[GroupSender],
         conductor: FromDishka[TopicTurnConductor],
         dishka_container: AsyncContainer,
     ) -> None:
         await _run_lab_confirm(
-            cb, state, registry, sink, manager, sender, conductor, dishka_container
+            cb, state, registry, sink, manager, conductor, dishka_container
         )
 
     @router.callback_query(
@@ -229,7 +228,6 @@ async def _run_lab_confirm(
     registry: dict[int, LabConfig],
     sink: CandidateLabSink,
     manager: LabDialogProcessManager,
-    sender: GroupSender,
     conductor: TopicTurnConductor,
     dishka_container: AsyncContainer,
 ) -> None:
@@ -237,7 +235,9 @@ async def _run_lab_confirm(
     commit body OFF-handler under the topic lock (run_exclusive awaits an
     in-flight turn)."""
     assert cb.message is not None
+    assert cb.bot is not None
     assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
+    bot = cb.bot
     data = await state.get_data()
     gate = await _confirm_gate(cb, registry, dishka_container, data)
     if gate is None:
@@ -263,23 +263,19 @@ async def _run_lab_confirm(
                 manager_id=presser_id,
             )
             return
-        final_msg_id = await _commit_lab_verdict(
-            cb=cb,
-            cfg=cfg,
-            state=state,
-            data=data,
-            sink=sink,
-            sender=sender,
-            manager=manager,
+        # Capture the drafts (confirm screen + bot replies) BEFORE the commit
+        # clears the FSM (f8a §4.3).
+        draft_ids = [int(i) for i in data.get("dialog_msg_ids", [])]
+        committed = await _commit_lab_verdict(
+            cb=cb, cfg=cfg, state=state, data=data, sink=sink, manager=manager
         )
-        if final_msg_id is not None:
-            await _write_fate_and_stamp(
+        if committed:
+            await _write_fate_and_delete(
                 proposals,
                 row,
-                sender=sender,
+                bot=bot,
                 group_id=cfg.group_id,
-                body=body,
-                final_msg_id=final_msg_id,
+                draft_ids=draft_ids,
                 presser_id=presser_id,
             )
 
@@ -399,21 +395,20 @@ async def _write_cancel_fate(
         )
 
 
-async def _write_fate_and_stamp(
+async def _write_fate_and_delete(
     proposals: ObserverProposalsRepo,
     row: ProposalRow | None,
     *,
-    sender: GroupSender,
+    bot: Bot,
     group_id: int,
-    body: str,
-    final_msg_id: int,
+    draft_ids: list[int],
     presser_id: int,
 ) -> None:
-    """f7 §4.14: the row's CONFIRMED / EDITED_CONFIRMED fate (skipped when
-    nothing is pending — a stale keyboard press). f8a T7: the UZ sent-stamp is
-    RETIRED — the fate row is the record; the full sink-first, no-final-post,
-    delete-the-confirm rework lands in T8 (`sender`/`group_id`/`body`/
-    `final_msg_id` stay unused until then)."""
+    """f8a §4.3 (clarify #6): the row's CONFIRMED / EDITED_CONFIRMED fate
+    (skipped when nothing is pending — a stale keyboard press), then DELETE the
+    confirm screen + every earlier bot reply (`draft_ids`). The operator's own
+    words remain (they are human messages, never in `draft_ids`); the manager's
+    badge already lit via the sink event. Sent-stamps retired."""
     if row is not None:
         first = await proposals.chain_first_payload(row.id)
         if first == row.payload:
@@ -434,6 +429,10 @@ async def _write_fate_and_stamp(
             edited=first != row.payload,
             manager_id=presser_id,
         )
+    await delete_messages_chunked(bot, group_id, draft_ids)
+    logger.info(
+        "observer_confirmation_deleted", group_id=group_id, count=len(draft_ids)
+    )
 
 
 async def _commit_lab_verdict(
@@ -443,22 +442,17 @@ async def _commit_lab_verdict(
     state: FSMContext,
     data: dict[str, Any],
     sink: CandidateLabSink,
-    sender: GroupSender,
     manager: LabDialogProcessManager,
-) -> int | None:
-    """C-Exec-6 pure-code commit: post the final text, write the sink event
-    (girl topics only), delete drafts, end the dialog. Returns the final posted
-    message id (the caller's fate + sent-stamp anchor), or None when the sink
-    write failed and the dialog stays open."""
+) -> bool:
+    """C-Exec-6 pure-code commit (f8a §4.3, clarify #6): SINK FIRST — the sink
+    event lights the manager's badge; the operator's own words already stand in
+    the topic, so NO final message is reposted (a paced group send is saved and
+    the visible outcome is identical to post-then-delete). A sink failure keeps
+    the dialog open for the retry press (nothing visible changed). Returns True
+    when the sink landed (the caller then writes the fate + deletes the drafts)."""
     assert cb.from_user is not None
-    assert cb.bot is not None
     assert cb.message is not None
     assert not isinstance(cb.message, InaccessibleMessage)
-    bot = cb.bot
-    thread_id = cb.message.message_thread_id
-    # The composer-confirm fires only inside a girl topic (general is deliver-only,
-    # C26), so the message always carries a thread id.
-    assert thread_id is not None
     body = str(data.get("confirm_body") or "")
     text_ru = ""
     with contextlib.suppress(ValueError, TypeError):
@@ -468,9 +462,6 @@ async def _commit_lab_verdict(
     send_id = data.get("send_id")
     contact_id = data.get("contact_id")
     flow_run_id = str(data.get("flow_run_id", ""))
-    final = await sender.send_message(
-        cfg.group_id, message_thread_id=thread_id, text=body, parse_mode=None
-    )
     if contact_id is not None and send_id is not None:
         try:
             await sink.lab_message(
@@ -485,9 +476,8 @@ async def _commit_lab_verdict(
                 created_by=cb.from_user.id,
             )
         except Exception:
-            # The posted answer stays visible; the manager's badge did NOT light —
-            # keep the dialog open so ✅ can be retried, and page the topic
-            # (logging.md §5 — never silent).
+            # The manager's badge did NOT light — keep the dialog open so ✅ can
+            # be retried; nothing visible changed. Page the topic (logging.md §5).
             logger.exception(
                 "lab_dialog_sink_failed",
                 flow_run_id=flow_run_id,
@@ -498,16 +488,13 @@ async def _commit_lab_verdict(
                 await cb.answer(
                     text=LabDialogTemplates.commit_failed(), show_alert=True
                 )
-            return None
+            return False
     logger.info(
         "lab_dialog_confirmed",
         flow_run_id=flow_run_id,
         lab_id=cfg.lab_id,
         send_id=send_id,
-        message_id=final.message_id,
     )
-    draft_ids = [int(i) for i in data.get("dialog_msg_ids", [])]
-    await delete_messages_chunked(bot, cfg.group_id, draft_ids)
     await state.clear()
     await leave_claude_surface(
         (-cfg.lab_id if send_id is None else int(send_id)),
@@ -521,4 +508,4 @@ async def _commit_lab_verdict(
         lab_id=cfg.lab_id,
         send_id=send_id,
     )
-    return final.message_id
+    return True
