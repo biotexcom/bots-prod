@@ -37,6 +37,7 @@ from apps.lab.features.board.render import force_uz
 from apps.lab.features.dialog.runner import _cfg_for_chat
 from apps.lab.features.dialog.templates import LabDialogTemplates
 from apps.lab.providers.dialog import LabDialogProcessManager
+from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.core.timezone import now_tashkent
 from libs.flows.brain_dialog import BrainDialogSG
@@ -57,6 +58,7 @@ from libs.telegram.delete_messages import delete_messages_chunked
 from libs.telegram.direct_address import is_direct_address
 from libs.telegram.group_sender import GroupSender
 from libs.templates.observer import ObserverTemplates
+from libs.templates.topic_group import TopicGroupTemplates
 from libs.topics.topic_service import GENERAL_THREAD_ID
 
 logger = structlog.get_logger(__name__)
@@ -78,7 +80,7 @@ async def _retire_live_keyboards(
             await sender.edit_message_reply_markup(msg.chat.id, int(mid), None)
 
 
-def create_lab_dialog_router() -> Router:  # noqa: C901
+def create_lab_dialog_router() -> Router:
     router = Router(name="lab_dialog")
 
     @router.message(F.text, StateFilter(None, BrainDialogSG))
@@ -145,71 +147,31 @@ def create_lab_dialog_router() -> Router:  # noqa: C901
         conductor: FromDishka[TopicTurnConductor],
         dishka_container: AsyncContainer,
     ) -> None:
-        gate = _confirm_gate(cb, registry)
-        if gate is None:
-            return
-        cfg, thread_id, presser_id = gate
-        assert cb.message is not None
-        message = cb.message  # narrowed; the closures below keep the narrowing
-        data = await state.get_data()
-        body = str(data.get("confirm_body") or "")
-        if not body.strip():
-            # Nothing to commit — the middleware auto-answers silently (f7
-            # locked rule 11: the old hint toast is dead).
-            return
-        force_uz()
-        key = TopicKey(chat_id=cb.message.chat.id, thread_id=thread_id)
-        # Resolved in-handler (6th dep — over the 5-FromDishka cap): the fate
-        # row write rides the commit closure below.
-        proposals, row = await _press_row(
-            dishka_container, data, chat_id=message.chat.id, thread_id=thread_id
+        await _run_lab_confirm(
+            cb, state, registry, sink, manager, sender, conductor, dishka_container
         )
-
-        async def _confirm_body() -> None:
-            # Commit-what-is-on-screen (f7 locked rule 5): the press body runs
-            # OFF-handler under the topic lock; run_exclusive AWAITS an
-            # in-flight turn — no queue pre-checks, no stale re-queue.
-            # Post-work CR: re-check UNDER the lock — a second press queued
-            # behind an in-flight commit would re-post the same message; the
-            # first commit clears the FSM state at its end, so the second body
-            # drops here (a FAILED commit keeps the state → retry still works).
-            if await state.get_state() != BrainDialogSG.in_dialog.state:
-                logger.info(
-                    "lab_confirm_already_committed",
-                    lab_id=cfg.lab_id,
-                    manager_id=presser_id,
-                )
-                return
-            final_msg_id = await _commit_lab_verdict(
-                cb=cb,
-                cfg=cfg,
-                state=state,
-                data=data,
-                sink=sink,
-                sender=sender,
-                manager=manager,
-            )
-            if final_msg_id is not None:
-                await _write_fate_and_stamp(
-                    proposals,
-                    row,
-                    sender=sender,
-                    group_id=cfg.group_id,
-                    body=body,
-                    final_msg_id=final_msg_id,
-                    presser_id=presser_id,
-                )
-
-        conductor.run_exclusive(key, _confirm_body)
 
     @router.callback_query(
         StateFilter(BrainDialogSG.in_dialog),
         FlowStepCb.filter(F.step == FlowStepAction.EDIT),
     )
-    async def on_lab_edit(cb: CallbackQuery, state: FSMContext) -> None:
-        # ✏️ toast REMOVED (f7 locked rule 11): the middleware auto-answers
-        # silently; a typed correction remains the edit.
+    @inject
+    async def on_lab_edit(
+        cb: CallbackQuery,
+        state: FSMContext,
+        registry: FromDishka[dict[int, LabConfig]],
+        dishka_container: AsyncContainer,
+    ) -> None:
+        # ✏️ operator-only (f8a §4.1): a non-operator's edit is refused with the
+        # no-access toast; a legal operator's ✏️ stays a silent no-op (the typed
+        # correction remains the edit; the middleware auto-answers).
         force_uz()
+        assert cb.message is not None
+        assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
+        cfg = _cfg_for_chat(registry, cb.message.chat.id)
+        if cfg is None:
+            return
+        await _require_lab_operator(cb, cfg, dishka_container)
 
     @router.callback_query(
         StateFilter(BrainDialogSG.in_dialog),
@@ -230,6 +192,10 @@ def create_lab_dialog_router() -> Router:  # noqa: C901
         cfg = _cfg_for_chat(registry, cb.message.chat.id)
         if cfg is None:
             logger.info("lab_cancel_dropped_no_config", chat_id=cb.message.chat.id)
+            return
+        # ◀ operator-only (f8a §4.1): a non-operator's cancel is refused BEFORE
+        # any fate write / draft delete.
+        if not await _require_lab_operator(cb, cfg, dishka_container):
             return
         data = await state.get_data()
         await _write_cancel_fate(
@@ -258,12 +224,102 @@ def create_lab_dialog_router() -> Router:  # noqa: C901
     return router
 
 
-def _confirm_gate(
-    cb: CallbackQuery, registry: dict[int, LabConfig]
-) -> tuple[LabConfig, int, int] | None:
-    """The ✅ press preconditions: a live config and a girl-topic thread id
-    (general is deliver-only, C26 — the confirm never fires there). None =
-    config gone between dialog start and the press (rare, never silent)."""
+async def _run_lab_confirm(
+    cb: CallbackQuery,
+    state: FSMContext,
+    registry: dict[int, LabConfig],
+    sink: CandidateLabSink,
+    manager: LabDialogProcessManager,
+    sender: GroupSender,
+    conductor: TopicTurnConductor,
+    dishka_container: AsyncContainer,
+) -> None:
+    """✅ — commit-what-is-on-screen (f7 §4.5): gate the press, then run the
+    commit body OFF-handler under the topic lock (run_exclusive awaits an
+    in-flight turn)."""
+    assert cb.message is not None
+    assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
+    data = await state.get_data()
+    gate = await _confirm_gate(cb, registry, dishka_container, data)
+    if gate is None:
+        return
+    cfg, thread_id, presser_id, proposals, row = gate
+    body = str(data.get("confirm_body") or "")
+    if not body.strip():
+        # Nothing to commit — the middleware auto-answers silently (f7 locked
+        # rule 11: the old hint toast is dead).
+        return
+    force_uz()
+    key = TopicKey(chat_id=cb.message.chat.id, thread_id=thread_id)
+
+    async def _confirm_body() -> None:
+        # Post-work CR: re-check UNDER the lock — a second press queued behind an
+        # in-flight commit would re-post the same message; the first commit
+        # clears the FSM state at its end, so the second body drops here (a
+        # FAILED commit keeps the state → retry still works).
+        if await state.get_state() != BrainDialogSG.in_dialog.state:
+            logger.info(
+                "lab_confirm_already_committed",
+                lab_id=cfg.lab_id,
+                manager_id=presser_id,
+            )
+            return
+        final_msg_id = await _commit_lab_verdict(
+            cb=cb,
+            cfg=cfg,
+            state=state,
+            data=data,
+            sink=sink,
+            sender=sender,
+            manager=manager,
+        )
+        if final_msg_id is not None:
+            await _write_fate_and_stamp(
+                proposals,
+                row,
+                sender=sender,
+                group_id=cfg.group_id,
+                body=body,
+                final_msg_id=final_msg_id,
+                presser_id=presser_id,
+            )
+
+    conductor.run_exclusive(key, _confirm_body)
+
+
+async def _require_lab_operator(
+    cb: CallbackQuery, cfg: LabConfig, container: AsyncContainer
+) -> bool:
+    """f8a §4.1: the three lab buttons are operator-only. A non-operator press is
+    refused with the no-access toast + a log, and the press does nothing (the
+    owner MESSAGE bypass in the group guard is untouched — only the BUTTONS
+    refuse). Returns True when the presser may act."""
+    assert cb.from_user is not None
+    repo = await container.get(LabPartnersRepository)
+    if await repo.is_operator(cb.from_user.id, cfg.lab_id):
+        return True
+    with contextlib.suppress(TelegramBadRequest):
+        await cb.answer(text=TopicGroupTemplates.no_access())
+    logger.info(
+        "lab_press_refused_not_operator",
+        lab_id=cfg.lab_id,
+        manager_id=cb.from_user.id,
+    )
+    return False
+
+
+async def _confirm_gate(
+    cb: CallbackQuery,
+    registry: dict[int, LabConfig],
+    container: AsyncContainer,
+    data: dict[str, Any],
+) -> tuple[LabConfig, int, int, ObserverProposalsRepo, ProposalRow | None] | None:
+    """The ✅ press gate (f8a §4.1 + §4.4): a live config; operator-only buttons;
+    the General thread (F-2A-1: thread_id=None) is a logged drop, not a crash;
+    an outdated press (a DIFFERENT proposal is pending than the pressed message)
+    strips + toasts «⬇️ Устарело …». Resolves the pending row by the PRESSED
+    message first (Amendment 1). Returns (cfg, thread_id, presser_id, proposals,
+    row) or None when nothing may commit."""
     assert cb.from_user is not None
     assert cb.bot is not None
     assert cb.message is not None
@@ -272,25 +328,54 @@ def _confirm_gate(
     if cfg is None:
         logger.info("lab_confirm_dropped_no_config", chat_id=cb.message.chat.id)
         return None
+    presser_id = cb.from_user.id
     thread_id = cb.message.message_thread_id
-    assert thread_id is not None
-    return cfg, thread_id, cb.from_user.id
-
-
-async def _press_row(
-    container: AsyncContainer,
-    data: dict[str, Any],
-    *,
-    chat_id: int,
-    thread_id: int | None,
-) -> tuple[ObserverProposalsRepo, ProposalRow | None]:
-    """Press-time resolve: the repo (6th dep, via the container) + the pending
-    row — BEFORE the lock wait, so the fate targets what was on screen."""
+    chat_id = cb.message.chat.id
+    pressed_msg_id = cb.message.message_id
     proposals = await container.get(ObserverProposalsRepo)
-    row = await resolve_pending_row(
-        proposals, data, chat_id=chat_id, thread_id=thread_id
+    row = await proposals.pending_by_msg_id(chat_id, thread_id, pressed_msg_id)
+    fallback = (
+        None
+        if row is not None
+        else await resolve_pending_row(
+            proposals, data, chat_id=chat_id, thread_id=thread_id
+        )
     )
-    return proposals, row
+    # 1. operator-only buttons (bump a wrong press when a row resolves).
+    repo = await container.get(LabPartnersRepository)
+    if not await repo.is_operator(presser_id, cfg.lab_id):
+        bump_row = row or fallback
+        if bump_row is not None:
+            await proposals.bump_wrong_role(bump_row.id)
+        with contextlib.suppress(TelegramBadRequest):
+            await cb.answer(text=TopicGroupTemplates.no_access())
+        logger.info(
+            "lab_press_refused_not_operator", lab_id=cfg.lab_id, manager_id=presser_id
+        )
+        return None
+    # 2. General thread (F-2A-1): thread_id None must NOT crash — logged drop.
+    if thread_id is None:
+        logger.info(
+            "lab_confirm_general_ignored", lab_id=cfg.lab_id, manager_id=presser_id
+        )
+        return None
+    # 3. OUTDATED: a DIFFERENT proposal is pending than the pressed message.
+    if row is None and fallback is not None:
+        # Every lab group edit rides the GroupSender (drift-lock §5.10).
+        sender = await container.get(GroupSender)
+        with contextlib.suppress(TelegramBadRequest):
+            await sender.edit_message_reply_markup(chat_id, pressed_msg_id, None)
+        with contextlib.suppress(TelegramBadRequest):
+            await cb.answer(text=ObserverTemplates.outdated_toast())
+        logger.info(
+            "observer_outdated_press",
+            lab_id=cfg.lab_id,
+            manager_id=presser_id,
+            pid=fallback.id,
+            pressed_msg_id=pressed_msg_id,
+        )
+        return None
+    return cfg, thread_id, presser_id, proposals, row
 
 
 async def _write_cancel_fate(

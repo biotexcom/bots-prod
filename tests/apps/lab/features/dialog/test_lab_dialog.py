@@ -23,6 +23,7 @@ from apps.lab.features.dialog.handlers import create_lab_dialog_router
 from apps.lab.features.dialog.runner import build_lab_batch_runner
 from apps.lab.models.send import LabSend
 from apps.lab.providers.dialog import LabDialogProcessManager
+from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.flows.brain_dialog import BrainDialogSG
 from libs.flows.observer_proposals import (
@@ -42,6 +43,7 @@ from libs.flows.topic_turns import (
 )
 from libs.lab_link import CandidateLabSink
 from libs.telegram.group_sender import GroupSender
+from libs.templates.topic_group import TopicGroupTemplates
 from libs.topics.topic_service import GENERAL_THREAD_ID
 from tests.apps.lab.services.conftest import _instant
 from tests.mock_server.helpers import topic_storage_key
@@ -62,6 +64,7 @@ def _proposals_stub() -> AsyncMock:
     obs.insert_raise.return_value = 1
     obs.get.return_value = None
     obs.latest_pending.return_value = None
+    obs.pending_by_msg_id.return_value = None
     obs.pending_for_topic.return_value = []
     obs.open_relays.return_value = []
     obs.recent_confirmed_relays.return_value = []
@@ -77,6 +80,8 @@ class _Mocks:
         self.sender = GroupSender(self.bot, sleeper=_instant)
         self.conductor: TopicTurnConductor = AsyncMock(spec=TopicTurnConductor)
         self.proposals = _proposals_stub()
+        self.lab_partners = AsyncMock(spec=LabPartnersRepository)
+        self.lab_partners.is_operator.return_value = True
 
 
 class _Deps(Provider):
@@ -112,6 +117,10 @@ class _Deps(Provider):
     @provide(scope=Scope.REQUEST)
     def proposals(self) -> ObserverProposalsRepo:
         return self._m.proposals
+
+    @provide(scope=Scope.REQUEST)
+    def lab_partners(self) -> LabPartnersRepository:
+        return self._m.lab_partners
 
 
 @pytest.fixture
@@ -567,12 +576,94 @@ async def test_lab_press_with_buffered_lines_still_commits(mocks: _Mocks) -> Non
     assert all("нажал" not in ln.text for ln in queued)  # nothing re-queued
 
 
-async def test_lab_edit_button_answers_silently() -> None:
-    # ✏️ toast REMOVED (f7 locked rule 11) — the middleware auto-answers.
+async def test_lab_edit_button_answers_silently(mocks: _Mocks) -> None:
+    # ✏️ toast REMOVED (f7 locked rule 11) — a legal OPERATOR's edit is silent.
+    container = make_async_container(_Deps(mocks))
     handler = _handler(create_lab_dialog_router().callback_query, "on_lab_edit")
     cb = _cb()
-    await handler(cb, state=MagicMock())
+    try:
+        async with container() as req:
+            await handler(cb, state=_state(MemoryStorage()), dishka_container=req)
+    finally:
+        await container.close()
     cb.answer.assert_not_awaited()
+
+
+async def test_lab_confirm_refused_for_non_operator(mocks: _Mocks) -> None:
+    # f8a §4.1: the three lab buttons are operator-only — a non-operator ✅ gets
+    # the no-access toast and commits nothing.
+    mocks.lab_partners.is_operator.return_value = False
+    with structlog.testing.capture_logs() as logs:
+        await _run_confirm(
+            mocks,
+            MemoryStorage(),
+            {
+                "send_id": 5,
+                "contact_id": 101,
+                "confirm_body": "Javob",
+                "confirm_facts": '{"text_ru": "Ответ"}',
+                "dialog_msg_ids": [600],
+                "initiator_id": 9001,
+            },
+        )
+    mocks.sink.lab_message.assert_not_awaited()  # nothing committed
+    assert any(e["event"] == "lab_press_refused_not_operator" for e in logs)
+
+
+async def test_lab_cancel_refused_for_non_operator(mocks: _Mocks) -> None:
+    mocks.lab_partners.is_operator.return_value = False
+    state = _state(MemoryStorage())
+    await state.set_state(BrainDialogSG.in_dialog)
+    await state.set_data(
+        {"send_id": 5, "dialog_msg_ids": [600], "initiator_id": 9001}
+    )
+    container = make_async_container(_Deps(mocks))
+    handler = _handler(create_lab_dialog_router().callback_query, "on_lab_cancel")
+    cb = _cb()
+    try:
+        async with container() as req:
+            await handler(cb, state=state, dishka_container=req)
+    finally:
+        await container.close()
+    cb.answer.assert_awaited_once_with(text=TopicGroupTemplates.no_access())
+    mocks.proposals.set_fate.assert_not_awaited()  # nothing cancelled
+    mocks.bot.delete_messages.assert_not_awaited()  # drafts untouched
+
+
+async def test_lab_edit_refused_for_non_operator(mocks: _Mocks) -> None:
+    mocks.lab_partners.is_operator.return_value = False
+    container = make_async_container(_Deps(mocks))
+    handler = _handler(create_lab_dialog_router().callback_query, "on_lab_edit")
+    cb = _cb()
+    try:
+        async with container() as req:
+            await handler(cb, state=_state(MemoryStorage()), dishka_container=req)
+    finally:
+        await container.close()
+    cb.answer.assert_awaited_once_with(text=TopicGroupTemplates.no_access())
+
+
+async def test_lab_confirm_on_general_thread_logs_and_drops(mocks: _Mocks) -> None:
+    # F-2A-1: a confirm keyboard in the General thread (thread_id=None) must not
+    # crash — the assert is gone; it logs and drops.
+    state = _state(MemoryStorage(), thread=None)
+    await state.set_state(BrainDialogSG.in_dialog)
+    await state.set_data(
+        {"send_id": 5, "confirm_body": "Javob", "initiator_id": 9001}
+    )
+    container = make_async_container(_Deps(mocks))
+    handler = _handler(create_lab_dialog_router().callback_query, "on_lab_confirm")
+    cb = _cb()
+    cb.message.message_thread_id = None
+    with structlog.testing.capture_logs() as logs:
+        try:
+            async with container() as req:
+                await handler(cb, state=state, dishka_container=req)
+                await asyncio.sleep(0.05)
+        finally:
+            await container.close()
+    mocks.sink.lab_message.assert_not_awaited()
+    assert any(e["event"] == "lab_confirm_general_ignored" for e in logs)
 
 
 async def test_lab_empty_body_press_returns_without_toast(mocks: _Mocks) -> None:
@@ -678,6 +769,7 @@ async def test_lab_confirm_writes_fate_and_uz_stamp(mocks: _Mocks) -> None:
     # appends the UZ sent-stamp to the FINAL posted message.
     mocks.conductor = _real_conductor()
     mocks.proposals.get.return_value = _prow(3)
+    mocks.proposals.pending_by_msg_id.return_value = _prow(3)  # pressed msg is it
     mocks.proposals.chain_first_payload.return_value = {"body": "Javob tayyor"}
     final_msg = MagicMock(message_id=888)
     mocks.bot.send_message.return_value = final_msg
