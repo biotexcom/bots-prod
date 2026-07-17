@@ -144,6 +144,14 @@ Two owner-decided work fronts on top of the shipped f7 observer:
      recipient).
   7. *Probe-belt additions:* one probe per case 1–4 on the live thread ids above + the case-5
      wait behaviour; wire per-turn latency (already instrumented) into their reports.
+  8. *ALWAYS SHOW THE FILE — no bare number references (owner, 2026-07-17, probe-9 review).*
+     ANY bot message that rests on a file must carry the file ITSELF, visible in the
+     message — never a bare «(файл 7)» the doctor has to hunt for by name. Applies to every
+     proposal kind including a VERDICT's basis line, both BEFORE ✅ (the presser sees
+     exactly which file grounds the decision) and in the pinned decision record AFTER ✅
+     (the record keeps its evidence). Exact Telegram shape (native reply onto the delivered
+     file message vs re-attaching a copy; multi-file basis) is an f8-design choice — the
+     requirement itself is LOCKED.
 
 - **FAILURE-HANDLING & AUTO-RECOVERY PROTOCOL (owner-DECIDED 2026-07-16 night; supersedes
   the shipped banner-in-group behaviour):**
@@ -220,6 +228,20 @@ Two owner-decided work fronts on top of the shipped f7 observer:
      hung longer stays as text; the nightly topic sweep handles leftovers.
   7. *Probe-belt impact:* probes 6 and 8 currently PIN the stamp texts («Отправлено» /
      «Yuborildi — menejer») — re-point them to the deletion behaviour before the f8 re-run.
+  8. *SUPERSEDED-MESSAGE BUTTONS (owner, 2026-07-17, probe-9 review — changes shipped f7
+     behaviour).* The moment the brain posts a NEW message that replaces a hanging one (an
+     amended proposal after a late doctor line, or a reply that resolves a hanging ask),
+     the bot IMMEDIATELY strips the keyboard off the OLD message — the shipped f7 code
+     marks only the DB row and strips the keyboard lazily on the next press
+     (`_press_gate`, `apps/doctor/features/dialog/handlers.py:267`), leaving a
+     dead-but-alive-looking window; f8 removes that window. The rule covers BOTH keyboard
+     kinds — the confident `[✅ ✏️][◀]` and the unsure/ask `[✏️][◀]`
+     (`libs/flows/brain_dialog.py:323-337`). The thin race gap stays accepted (the second
+     or two while Telegram processes the strip, or a failed strip): a press on ANY button
+     of an outdated message answers with the toast «⬇️ Устарело — новое предложение ниже»
+     (owner's exact wording+icon; today that press is answered with SILENT stripping and
+     no text — the toast is NEW). The old message itself is still deleted later by the
+     item-1 ✅ cleanup, unchanged.
 
 - **f9 QUESTIONS PROTOCOL — owner decisions from the 2026-07-16/17 night review (STATUS:
   discussion ONGOING — the owner will add more items; record-keeping home until the f9
