@@ -42,7 +42,10 @@ Every dispatch binds `flow_run_id` + carries `contact_id` + `send_id`
 | `doctor_tool_donor_answer_no_case` / `_case_gone` | ERROR | same (seam defects — no ctx case / row vanished) | `manager_id` / `case_id` |
 | `doctor_sink_verdict_written` | INFO | `apps/potential/adapters/doctor_sink.py` | `contact_id`, `case_id`, `round_no`, `kind` |
 | `doctor_verdict_surface_committed` | INFO | `board_service.py::commit_verdict_surface` | `case_id`, `round_no`, `kind`, `message_id` |
+| `doctor_verdict_record_edited` | INFO | `board_service.py::commit_verdict_surface` (f8a §4.3) — the pressed confirm was EDITED IN PLACE into the verdict record (no fresh post) | `case_id`, `message_id` |
+| `doctor_verdict_record_edit_failed` | WARNING | same — the pressed confirm could not be edited (deleted / too old); degrades to a fresh post so the record still lands | `case_id`, `message_id`, `error` |
 | `doctor_verdict_pin_failed` | ERROR | same + `_heal_verdict` (degrades, never raises) | `case_id`, `message_id`, `error` |
+| `doctor_sink_message_duplicate_skipped` | INFO | `apps/potential/adapters/doctor_sink.py::doctor_message` (f8a §4.6) — a resumed relay press found the doctor_message event already written for this `group_key`; returns the first id, writes no duplicate | `contact_id`, `group_key`, `event_id` |
 | `doctor_topic_retitle_failed` | ERROR | `board_service.py::_repaint_decided` | `case_id`, `error` |
 | `doctor_verdict_repaint_failed` | ERROR | `board_service.py` — the whole step-4 repaint (commit + heal) degraded | `case_id`, `error` |
 | `doctor_verdict_reposted_on_rebuild` | INFO | `board_service.py::_heal_verdict` (G10 heal) | `case_id`, `round_no`, `message_id` |
@@ -73,6 +76,11 @@ also catalogued in `system/apps/lab/logging-events.md`):
 | `brain_dialog_rebuild_streak_capped` | WARNING | `…::_worker` — force_post from the next run | `chat_id`, `thread_id` |
 | `brain_dialog_turn_rebuilt` | INFO | `libs/flows/brain_dialog.py::_turn_task_body` — draft discarded, nothing posted | `reply_len` + log_extra |
 | `brain_dialog_marker_scrubbed` | WARNING | `…::scrub_marker_fragments` — a stray `[[…` fragment dropped | log_extra |
+| `brain_dialog_claude_error_retry` | INFO | `libs/flows/brain_dialog.py::_handle_turn_error` (f8a §4.5) — a GROUP turn hit an engine error and stays SILENT for the conductor retry (no banner) | `category` + log_extra |
+| `topic_retry_armed` | INFO | `…::TopicTurnConductor._arm_retry` (f8a §4.5) — a FAILED turn bumped the streak + scheduled the next retry on the escalating backoff | `chat_id`, `thread_id`, `streak`, `delay_s` |
+| `topic_retry_attempt` | INFO | `…::retry_pending` — the per-minute cron woke a topic whose backoff elapsed | `chat_id`, `thread_id`, `streak` |
+| `topic_retry_recovered` | INFO | `…::_on_commit` — a healthy turn committed after a failure run; the streak reset + the heartbeat touched | `chat_id`, `thread_id`, `streak` |
+| `observer_watchman_stalled` | ERROR | `scheduled_jobs.py::_run_observer_watchman_once` (f8a §4.5, every 30 min) — queued work AND the heartbeat ≥2 WORKING hours old → page the error topic | `heartbeat`, `pending_topics` |
 
 Doctor-flow rows:
 
@@ -87,13 +95,17 @@ Doctor-flow rows:
 |---|---|---|---|
 | `observer_proposal_raised` | INFO | `libs/flows/observer_proposals.py::build_reply_fate_hook` (both group runners) + `mcp_tools_observer.py::propose_relay` | `pid`, `kind`, `confidence`/`recipient`, `surface`, `contact_id`, `chat_id`, `thread_id` |
 | `observer_proposal_superseded` | INFO | the fate hook — a newer raise of the same (topic, kind) | `pid`, `superseded_by`, `kind`, `surface` |
-| `observer_proposal_confirmed` | INFO | `services/relay_executor.py::execute` (relays) · `features/dialog/handlers.py::_write_decision_fate` (decisions) · `apps/lab/features/dialog/handlers.py::_write_fate_and_stamp` (lab) | `pid`, `kind`, `manager_id` (+`recipient`/`edited`) |
+| `observer_proposal_confirmed` | INFO | `services/relay_executor.py::execute` (relays) · `features/dialog/handlers.py::_write_decision_fate` (decisions) · `apps/lab/features/dialog/handlers.py::_write_fate_and_delete` (lab) | `pid`, `kind`, `manager_id` (+`recipient`/`edited`) |
 | `observer_proposal_cancelled` | INFO | `features/dialog/handlers.py::on_doctor_cancel` · `apps/lab/…::_write_cancel_fate` | `pid`, `kind`, `manager_id` |
 | `observer_proposal_expired` | INFO | `scheduled_jobs.py::_run_{doctor,lab}_topic_sweep_once` — a swept topic's pending rows | `count`, `chat_id`/`group_id`, `thread_id` |
-| `observer_confirm_refused_no_rights` | INFO | `features/dialog/handlers.py::_press_gate` — the matrix gate (replaces `doctor_confirm_refused_no_rights`) | `case_id`, `pid`, `kind`, `manager_id` |
-| `observer_confirm_stale_row` | INFO | same — no pending row behind the pressed keyboard | `chat_id`, `thread_id`, `manager_id` |
+| `observer_confirm_refused_no_rights` | INFO | `features/dialog/handlers.py::_press_gate` — a stranger/manager press: the finger gate resolved no rights | `case_id`, `pid`, `kind`, `manager_id` |
+| `observer_press_owner_refused` | INFO | `features/dialog/handlers.py::_press_gate` (f8a §4.1) — a CLINIC member (nurse/chief) pressed but is not the designated presser; the named toast shows | `case_id`, `pid`, `kind`, `manager_id`, `required_id` |
+| `observer_outdated_press` | INFO | `features/dialog/handlers.py::_press_gate` (f8a §4.4) — the pressed keyboard's row is gone but a NEWER proposal is pending; the pressed keyboard is stripped + the «⬇️ Устарело» toast shows | `case_id`, `pid` (the newer), `manager_id`, `pressed_msg_id` |
+| `observer_confirm_stale_row` | INFO | same — nothing pending behind the pressed keyboard (a silent stale strip) | `chat_id`, `thread_id`, `manager_id` |
+| `observer_confirmation_deleted` | INFO | `services/relay_executor.py::execute` (relay) · `features/dialog/handlers.py` (decision) · `apps/lab/…::_write_fate_and_delete` (lab) — the confirm screen LEAVES the group after ✅ (f8a §4.3, sent-stamps retired) | `pid`, `kind`, `msg_id` / `count` |
+| `observer_press_error_stashed` | INFO | `features/dialog/handlers.py` (f8a §4.5) — a silent-failed press body stashed its error category for the next-press toast; buttons stay | `pid`, `category` |
+| `observer_superseded_keyboard_strip_failed` | WARNING | `libs/flows/observer_proposals.py::build_strip_keyboard_cb` (f8a §4.4, G9 tolerated) — the superseded proposal's keyboard could not be pulled | `chat_id`, `message_id`, `error` |
 | `observer_fate_write_failed` | ERROR | the fate hook / press bookkeeping — the reply/commit stands, the row write broke | `chat_id`, `thread_id`, `surface` |
-| `observer_sent_stamp_edit_failed` | WARNING | `libs/flows/observer_proposals.py::append_sent_stamp` (G9 tolerated) | `chat_id`, `message_id`, `error` |
 | `observer_relay_no_manager` | ERROR | `services/relay_executor.py::_deliver_manager` — the girl has no assigned manager | `pid`, `case_id`, `contact_id` |
 | `observer_press_already_resolved` | INFO | `features/dialog/handlers.py::_pending_or_drop` — the under-lock re-check drops a press whose row another press already resolved (post-work CR) | `pid`, `case_id`, `contact_id`, `manager_id`, `flow_run_id` |
 | `observer_relay_execute_failed` | ERROR | `features/dialog/handlers.py::_execute_relay` — the executor died mid-flight; buttons stay for the G7 retry | `pid`, `case_id`, `contact_id`, `manager_id`, `flow_run_id` |

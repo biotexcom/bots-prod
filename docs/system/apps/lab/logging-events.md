@@ -148,7 +148,9 @@ Retired in fix-2: `lab_final_check_error` (H1 now routes through `lab_intake_err
 | `lab_deliver_thread_gone` | WARNING | `lab_id`, `send_id`, `thread_id` — the girl's topic was swept/hand-deleted; the deliver path aligns DB truth, drops the Redis cache, rebuilds the topic 1:1 and redelivers ONCE (fix-3 §4.6). A 2nd thread-gone propagates to the crash choke point |
 | `lab_dialog_started` / `lab_dialog_turn` / `lab_dialog_confirmed` / `lab_dialog_completed` / `lab_dialog_cancelled` | INFO | `lab_id`, `send_id`, `flow_run_id` |
 | `lab_dialog_sink_failed` | ERROR | `lab_id`, `send_id` — the ✅ commit's sink write broke; hint shown, dialog reopens |
-| `observer_proposal_raised` / `_superseded` / `_confirmed` / `_cancelled` / `_expired` + `observer_fate_write_failed` / `observer_sent_stamp_edit_failed` | INFO/ERROR/WARNING | f7 — the lab surface shares the observer vocabulary; full rows in `system/apps/doctor/logging-events.md` (§Observer proposals) |
+| `observer_proposal_raised` / `_superseded` / `_confirmed` / `_cancelled` / `_expired` + `observer_confirmation_deleted` / `observer_outdated_press` / `observer_superseded_keyboard_strip_failed` / `observer_fate_write_failed` | INFO/ERROR/WARNING | f7/f8a — the lab surface shares the observer vocabulary; full rows in `system/apps/doctor/logging-events.md` (§Observer proposals). f8a retired `observer_sent_stamp_edit_failed` (sent-stamps gone; `_write_fate_and_delete` deletes the confirm screen instead) |
+| `lab_press_refused_not_operator` | INFO | `apps/lab/features/dialog/handlers.py::_require_lab_operator` (f8a §4.1 R5) — a non-operator pressed ✅/✏️/◀; the buttons are the lab operator's only | `lab_id`, `manager_id` |
+| `lab_confirm_general_ignored` | INFO | `apps/lab/features/dialog/handlers.py::_confirm_gate` (f8a §3 row 5) — a press landed in the General thread (`thread_id=None`), which owns no proposal; dropped, logged | `lab_id`, `manager_id` |
 | `file_classify_failed` | WARNING | (`libs.vision.classifier`) `file_row_id` — classification degraded to `unclassified` |
 | `gcs_reupload_started` / `_completed` / `gcs_reupload_row_failed` / `gcs_reupload_file_gone` | INFO/ERROR/WARNING | (`libs.files.reconcile`) `file_row_id`, `count` |
 | `gcs_orphan_sweep_started` / `_completed` | INFO | (`libs.files.reconcile`) `env`, `listed`, `deleted` |
@@ -160,9 +162,11 @@ The lab dialog rides the shared conductor + engine; the conductor/engine rows
 (`topic_line_enqueued` · `topic_batch_started` · `topic_batch_failed` ·
 `topic_runner_missing` · `topic_queue_recovered` · `topic_turns_task_failed` ·
 `brain_dialog_rebuild_streak_capped` · `brain_dialog_turn_rebuilt` ·
-`brain_dialog_marker_scrubbed`) are catalogued with their keys in
-`system/apps/doctor/logging-events.md` (shared engine — same names, both
-surfaces). Lab-flow rows:
+`brain_dialog_marker_scrubbed` · the f8a FAILED-turn retry family
+`brain_dialog_claude_error_retry` · `topic_retry_armed` · `topic_retry_attempt` ·
+`topic_retry_recovered` · `observer_watchman_stalled`) are catalogued with their
+keys in `system/apps/doctor/logging-events.md` (shared engine — same names, both
+surfaces; a lab group turn FAILS and retries the same way). Lab-flow rows:
 
 | event | level | where |
 |---|---|---|

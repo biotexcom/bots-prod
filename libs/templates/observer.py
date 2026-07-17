@@ -1,6 +1,7 @@
-"""Bilingual texts for the f7 observer proposal surfaces — the sent-stamp line
-appended at the bottom of a confirmed relay proposal (owner Q4, 2026-07-16).
-RU/UZ pairs are the canonical source; the lab surface is UZ."""
+"""Bilingual toasts for the observer proposal surfaces — the wrong-presser
+«who may press» toast and the outdated-supersede toast (f8a §4.1/§4.4; the f7
+sent-stamp line is retired, confirmations now leave the group). RU/UZ pairs are
+the canonical source; the lab surface is UZ."""
 
 from dataclasses import dataclass
 

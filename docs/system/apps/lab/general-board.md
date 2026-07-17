@@ -221,13 +221,21 @@ observer STATE lines for THIS topic (f7 — `runner.py::_with_observer_head`;
 see `system/apps/doctor/observer.md`) + ОЖИДАЕТСЯ + INPUT (raw lines with
 inline reply quotes). Observer semantics (f7): `observer=True` deps (an unsure
 raise gets `[✏️][◀]`), the posted reply writes a fate row (surface `lab`;
-the girl-less General thread passes no hook — proposal-free, C26). The confirm
-is pure-code committed on ✅ under the topic lock (`run_exclusive` — no queue
-pre-checks, commit-what-is-on-screen): the UZ body posts into the topic,
-`[[FACTS: {"text_ru": …}]]` rides to the sink as `lab_message` — girl topics
-only; then the proposal row closes `confirmed`/`edited_confirmed` and the UZ
-sent-stamp «✅ Yuborildi — menejer» lands on the FINAL posted message
-(`handlers.py::_write_fate_and_stamp`); ◀ writes `cancelled`; ✏️ is silent
+the girl-less General thread passes no hook — proposal-free, C26). The buttons
+are the LAB OPERATOR's only (f8a §4.1 R5): `_require_lab_operator` gates
+✅/✏️/◀, a non-operator press → `lab_press_refused_not_operator` + a no-access
+toast, buttons survive. `_confirm_gate` resolves the pressed row by its OWN
+message id (`pending_by_msg_id`); a superseded press with a newer pending row →
+outdated toast + strip (`observer_outdated_press`); a press in the General
+thread (`thread_id=None`, which owns no proposal) is dropped + logged
+(`lab_confirm_general_ignored`) — no crash. The confirm is pure-code committed
+on ✅ under the topic lock (`run_exclusive` — commit-what-is-on-screen): f8a §4.3
+SINK-FIRST — `[[FACTS: {"text_ru": …}]]` writes to the sink as `lab_message`
+(girl topics only) BEFORE any group edit, so the manager's badge lights first;
+then `_write_fate_and_delete` closes the row (`confirmed`/`edited_confirmed`) and
+DELETES the confirm screen + every earlier bot draft. NO final Uzbek body is
+reposted and NO sent-stamp is appended (retired) — the sink event is the record,
+the operator's own human messages stay. ◀ writes `cancelled`; ✏️ is silent
 (the old hint toast is dead, f7 locked rule 11). Files keep the intake path
 (the board router wins first-match; the dialog handles TEXT only). Router
 priority: `lab_board=0`, `lab_dialog=1`.
