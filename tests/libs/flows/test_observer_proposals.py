@@ -371,6 +371,66 @@ async def test_fate_hook_supersedes_previous_pending_of_same_kind() -> None:
     state.update_data.assert_awaited_once_with(pending_proposal_id=6)
 
 
+async def test_hook_stamps_decision_presser_on_decision_kinds() -> None:
+    # f8a T3: a decision confirm (verdict/repeat_entry/program_switch) stamps
+    # the designated duty-doctor presser + DOCTOR_DECISION criterion; the
+    # press_rationale rides from the [[FACTS:]] block.
+    from libs.flows.brain_dialog import ReplyPosted
+    from libs.flows.observer_proposals import build_reply_fate_hook
+
+    repo = AsyncMock(spec=ObserverProposalsRepo)
+    repo.pending_of_kind.return_value = None
+    repo.insert_raise.return_value = 7
+    hook = build_reply_fate_hook(
+        proposals=repo,
+        state=AsyncMock(),
+        surface="doctor_1st",
+        contact_id=1,
+        chat_id=-100,
+        thread_id=7,
+        model="m",
+        trigger_span={},
+        decision_presser=DesignatedPresser(500, "doctor", "Duty"),
+    )
+    await hook(
+        ReplyPosted(
+            body="ruling",
+            is_confirm=True,
+            facts_raw='{"kind": "repeat_entry", "press_rationale": "duty rules"}',
+            msg_ids=(11,),
+        )
+    )
+    kw = repo.insert_raise.await_args.kwargs
+    assert kw["designated_presser"] == DesignatedPresser(500, "doctor", "Duty")
+    assert kw["presser_criterion"] is PresserCriterion.DOCTOR_DECISION
+    assert kw["presser_rationale"] == "duty rules"
+
+
+async def test_hook_leaves_clarify_unstamped() -> None:
+    # A plain (unsure) raise is a CLARIFY — no designated presser is stamped.
+    from libs.flows.brain_dialog import ReplyPosted
+    from libs.flows.observer_proposals import build_reply_fate_hook
+
+    repo = AsyncMock(spec=ObserverProposalsRepo)
+    repo.pending_of_kind.return_value = None
+    repo.insert_raise.return_value = 8
+    hook = build_reply_fate_hook(
+        proposals=repo,
+        state=AsyncMock(),
+        surface="doctor_1st",
+        contact_id=1,
+        chat_id=-100,
+        thread_id=7,
+        model="m",
+        trigger_span={},
+        decision_presser=DesignatedPresser(500, "doctor", "Duty"),
+    )
+    await hook(ReplyPosted(body="hmm?", is_confirm=False, facts_raw=None, msg_ids=(12,)))
+    kw = repo.insert_raise.await_args.kwargs
+    assert kw["designated_presser"] is None
+    assert kw["presser_criterion"] is None
+
+
 async def test_resolve_pending_row_stash_fallback_and_stale() -> None:
     # Post-work CR gap 4: the shared press-side resolve — a fated stash falls
     # back to the topic's latest pending; nothing pending resolves to None.

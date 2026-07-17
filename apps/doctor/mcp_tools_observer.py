@@ -27,24 +27,29 @@ from apps.doctor.config import DoctorRegistry
 from apps.doctor.mcp_tools import _error, _file_ids_by_no, _text
 from apps.doctor.models.enums import DoctorDutyKind
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
+from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
+from apps.doctor.services.speakers import resolve_speaker
 from libs.core.errors import ContactNotFoundError
 from libs.flows.brain_dialog import confirm_keyboard
 from libs.flows.observer_proposals import (
+    DesignatedPresser,
     ObserverProposalKind,
     ObserverProposalsRepo,
+    PresserCriterion,
     ProposalConfidence,
 )
 from libs.llm.engine.claude_process_manager import MODEL_SONNET
 from libs.llm.engine.document_reader import DocumentReaderService
 from libs.llm.mcp.registry import (
     AssistantTool,
+    MessageId,
     ToolContext,
     ToolResult,
     all_tools,
     register_tool,
 )
 from libs.models.enums import Surface
-from libs.repositories.protocols import ContactByIdReader
+from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.telegram.group_sender import GroupSender
 from libs.templates.observer import ObserverTemplates
 
@@ -90,8 +95,34 @@ _PROPOSE_RELAY_SCHEMA: dict[str, Any] = {
                 "copied VERBATIM from the STATE `open questions:` line"
             ),
         },
+        "author_message_id": {
+            "type": "integer",
+            "description": (
+                "the #id of the INPUT line whose words this relay carries — "
+                "copy it verbatim, never invent it"
+            ),
+        },
+        "press_class": {
+            "type": "string",
+            "enum": ["qa", "instruction"],
+            "description": (
+                "qa: the author confirms his own words travel; instruction: a "
+                "medical instruction the duty doctor confirms"
+            ),
+        },
+        "press_rationale": {
+            "type": "string",
+            "description": "one short line naming why that press_class",
+        },
     },
-    "required": ["recipient", "text", "text_ru", "file_nos"],
+    "required": [
+        "recipient",
+        "text",
+        "text_ru",
+        "file_nos",
+        "author_message_id",
+        "press_class",
+    ],
 }
 
 _READ_CASE_FILE_SCHEMA: dict[str, Any] = {
@@ -168,6 +199,9 @@ class _RelayArgs:
     file_nos: list[int]
     file_ids: list[str]
     answers_ref: str | None
+    author_id: int  # the cited author's telegram id (resolved from ctx.speakers)
+    press_class: str  # 'qa' | 'instruction' (f8a §4.1)
+    press_rationale: str | None
 
 
 def _validate_relay(
@@ -203,6 +237,30 @@ def _validate_relay(
         return _refuse(
             "propose_relay", "empty text", "refused: the outgoing text is empty", ctx
         )
+    press_class = str(args.get("press_class", ""))
+    if press_class not in ("qa", "instruction"):
+        return _refuse(
+            "propose_relay",
+            "bad press_class",
+            "refused: press_class must be 'qa' (the author confirms his own "
+            "words travel) or 'instruction' (the duty doctor confirms)",
+            ctx,
+        )
+    author_raw = args.get("author_message_id")
+    author_id = (
+        (ctx.speakers or {}).get(MessageId(author_raw))
+        if isinstance(author_raw, int) and not isinstance(author_raw, bool)
+        else None
+    )
+    if author_id is None:
+        return _refuse(
+            "propose_relay",
+            "unknown author_message_id",
+            "refused: author_message_id must be the #id of an INPUT line you "
+            "actually saw — copy it verbatim",
+            ctx,
+        )
+    rationale = args.get("press_rationale")
     return _RelayArgs(
         recipient=recipient,
         text=text,
@@ -210,6 +268,9 @@ def _validate_relay(
         file_nos=file_nos,
         file_ids=[by_no[n] for n in file_nos],
         answers_ref=str(answers_ref) if answers_ref is not None else None,
+        author_id=int(author_id),
+        press_class=press_class,
+        press_rationale=str(rationale) if isinstance(rationale, str) else None,
     )
 
 
@@ -234,6 +295,57 @@ async def _require_assigned_manager(
     return None
 
 
+async def _relay_presser(
+    ctx: ToolContext, registry: DoctorRegistry, case: DoctorCase, valid: _RelayArgs
+) -> tuple[DesignatedPresser, PresserCriterion] | ToolResult:
+    """WHO the relay's buttons wait for (f8a §4.1): an `instruction` relay is
+    pressed by the case duty doctor; a `qa` relay by its cited AUTHOR (resolved
+    to a name+role via `resolve_speaker` — a manager/owner is a legal author)."""
+    if valid.press_class == "instruction":
+        row = (
+            registry.duty_for(case.doctor_id, case.group_db_id)
+            if case.group_db_id is not None
+            else None
+        ) or registry.duty_row_for_doctor(case.doctor_id)
+        if row is None:
+            return _refuse(
+                "propose_relay",
+                "no duty",
+                "refused: registry mis-seed — the case doctor holds no duty "
+                "(developers notified)",
+                ctx,
+            )
+        presser = DesignatedPresser(
+            telegram_id=row.doctor_telegram_id, role="doctor", name=row.doctor_full_name
+        )
+        return presser, PresserCriterion.DOCTOR_DECISION
+    # qa: the cited author confirms his own words travel. ManagerAuthChecker is
+    # REQUEST-scoped, so open a request scope (board/__init__.py:96 precedent).
+    async with ctx.container() as request:
+        reg_repo = await request.get(DoctorRegistryRepository)
+        checker = await request.get(ManagerAuthChecker)
+        speaker = await resolve_speaker(
+            registry,
+            reg_repo,
+            checker,
+            tg_group_id=_group_id(registry, case),
+            group_db_id=case.group_db_id or 0,
+            telegram_id=valid.author_id,
+        )
+    if speaker is None:
+        return _refuse(
+            "propose_relay",
+            "author not resolvable",
+            "refused: author_message_id must be the #id of an INPUT line you "
+            "actually saw — copy it verbatim",
+            ctx,
+        )
+    presser = DesignatedPresser(
+        telegram_id=valid.author_id, role=speaker.role.value, name=speaker.name
+    )
+    return presser, PresserCriterion.AUTHOR_RELAY
+
+
 async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     resolved = await _case_and_snapshot(ctx, "propose_relay")
     if not isinstance(resolved, tuple):
@@ -248,6 +360,10 @@ async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResu
             return refusal
 
     registry = await ctx.container.get(DoctorRegistry)
+    presser_result = await _relay_presser(ctx, registry, case, valid)
+    if not isinstance(presser_result, tuple):
+        return presser_result
+    presser, criterion = presser_result
     proposals = await ctx.container.get(ObserverProposalsRepo)
     kind_by_id = {
         ref.file_id: ref.kind for rnd in snapshot.rounds for ref in rnd.file_refs
@@ -268,6 +384,7 @@ async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResu
         "file_ids": valid.file_ids,
         "file_kinds": [kind_by_id.get(fid, "document") for fid in valid.file_ids],
         "answers_ref": valid.answers_ref,
+        "press_class": valid.press_class,
         "body": body,
     }
     pid: int | None = None
@@ -285,6 +402,9 @@ async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResu
             payload=payload,
             trigger_span={},
             model=MODEL_SONNET,
+            designated_presser=presser,
+            presser_criterion=criterion,
+            presser_rationale=valid.press_rationale,
         )
     except Exception:
         logger.exception(

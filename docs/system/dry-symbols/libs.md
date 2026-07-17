@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: fe539278 · symbols 545 · documented 288 · undocumented 257 -->
+<!-- generated: e0a0faee · symbols 545 · documented 288 · undocumented 257 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -17,7 +17,7 @@
 ## append
 `append(key, entries) -> None` · `libs/llm/engine/redis_session_store.py:52`
 `append_dialog_msgs(state, msg_ids) -> None` — Track BOT messages for the eventual collapse; the LAST bot message is · `libs/flows/brain_dialog.py:381`
-`append_sent_stamp(sender, chat_id, message_id, body, recipient_name) -> None` — Append the sent-stamp line at the BOTTOM of the proposal message and strip · `libs/flows/observer_proposals.py:597`
+`append_sent_stamp(sender, chat_id, message_id, body, recipient_name) -> None` — Append the sent-stamp line at the BOTTOM of the proposal message and strip · `libs/flows/observer_proposals.py:621`
 
 ## brain
 `brain_could_not_process() -> str` — Brain-dialog generic failure banner (engine last-resort + unknown). · `libs/templates/flows.py:88`
@@ -25,7 +25,7 @@
 `brain_entry_prompt() -> str` — Brain-dialog entry line (1c §4.4) — the «»-quoted bold invitation; · `libs/templates/flows.py:79`
 `brain_saved_screen_stale() -> str` — ✅ outcome IS committed but the success render (collapse / fresh · `libs/templates/flows.py:110`
 `brain_send_file_or_text() -> str` — Content-rule reply for a disallowed type in a brain dialog (C8). · `libs/templates/flows.py:96`
-`brain_version_at_boot(repo_root) -> str` — The git sha of the brain rules (`ai/`) at boot — stamped on every raise · `libs/flows/observer_proposals.py:620`
+`brain_version_at_boot(repo_root) -> str` — The git sha of the brain rules (`ai/`) at boot — stamped on every raise · `libs/flows/observer_proposals.py:644`
 
 ## build
 `build_assistant_server(ctx) -> tuple[McpSdkServerConfig | None, list[str]]` — Return (server config or None, allowed tool names) for `ctx`. None when · `libs/llm/mcp/server.py:57`
@@ -41,7 +41,7 @@
 `build_normalizer_config(surface, brain_dir, claude_pool, common) -> SurfaceConfig` — The manager's normalizer surface (foundation §4/§5). Sonnet 5 text · `libs/llm/engine/normalizer_surface.py:146`
 `build_observer_state_lines(pending, open_relays, recent, incoming_open) -> list[str]` — Up to three English-labelled STATE lines (design §4.2). `incoming_open` · `libs/flows/observer_proposals.py:455`
 `build_period_keyboard() -> InlineKeyboardMarkup` · `libs/templates/report_picker.py:53`
-`build_reply_fate_hook(proposals, state, surface, contact_id, chat_id, thread_id, model, trigger_span) -> OnReplyPosted` — The runner-owned `on_reply_posted` impl BOTH group runners share (f7 · `libs/flows/observer_proposals.py:499`
+`build_reply_fate_hook(proposals, state, surface, contact_id, chat_id, thread_id, model, trigger_span, decision_presser) -> OnReplyPosted` — The runner-owned `on_reply_posted` impl BOTH group runners share (f7 · `libs/flows/observer_proposals.py:510`
 `build_suggestion_context(cb, state, callback_data, entity_id_key) -> tuple[SaveContext, Suggestion] | None` — Public helper: consumer's PICK handler uses this to unpack suggestion. · `libs/flows/preconfirm.py:110`
 `build_tab_row(active_tab, blocked_tabs, potential_badge) -> list[InlineKeyboardButton]` — Three coloured buttons: [📞] [💎] [❓]. · `libs/templates/main_keyboard.py:56`
 
@@ -431,7 +431,7 @@
 `recompute(telegram_id) -> bool` · `libs/repositories/protocols.py:140`
 `reply_and_autodelete(message, text, delay) -> None` — Reply with `text`, then schedule deletion of BOTH the reply and the · `libs/telegram/autodelete.py:20`
 `report_window(kind) -> tuple[date, date]` — Inclusive (start, end) for a fixed window, in Tashkent business time. · `libs/reporting/report_window.py:30`
-`resolve_pending_row(proposals, data, chat_id, thread_id) -> ProposalRow | None` — f7 §4.5 step 1: the FSM stash first, the topic's latest pending row as · `libs/flows/observer_proposals.py:573`
+`resolve_pending_row(proposals, data, chat_id, thread_id) -> ProposalRow | None` — f7 §4.5 step 1: the FSM stash first, the topic's latest pending row as · `libs/flows/observer_proposals.py:597`
 `retry_message(attempt_info) -> str` · `libs/templates/claude_banners.py:115`
 `return_to_queue_fields_on_conn(conn, contact_id, status, available_from) -> None` · `libs/repositories/protocols.py:99`
 `reupload_once(limit) -> int` · `libs/files/reconcile.py:70`

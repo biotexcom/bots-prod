@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: b7a320b4 · symbols 140 · documented 137 · undocumented 3 -->
+<!-- generated: e0a0faee · symbols 140 · documented 137 · undocumented 3 -->
 
 ## board
 `board_caption(program, girl_name, dispatch_date) -> str` — Board-card caption `{emoji} {girl} · {дата}` — the free field HTML-escaped · `apps/doctor/features/board/render.py:91`
@@ -87,7 +87,7 @@
 `register() -> None` — Register `record_response` on import (idempotent — the registry is global). · `apps/doctor/mcp_tools.py:435`
 `register() -> None` — Register `record_decision` on import (idempotent — global registry). · `apps/doctor/mcp_tools_decision.py:284`
 `register() -> None` — Register `record_donor_answer` on import (idempotent — registry global). · `apps/doctor/mcp_tools_donor.py:170`
-`register() -> None` — Register both observer tools on import (idempotent — global registry). · `apps/doctor/mcp_tools_observer.py:361`
+`register() -> None` — Register both observer tools on import (idempotent — global registry). · `apps/doctor/mcp_tools_observer.py:481`
 
 ## resolve
 `resolve_press_actor(registry, tg_group_id, telegram_id) -> DoctorActor | None` — WHO MAY PRESS the buttons of a decision proposal (f8a §4.1): the group's · `apps/doctor/services/decision_rights.py:39`

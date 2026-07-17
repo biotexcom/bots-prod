@@ -250,6 +250,9 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 "doctor_dialog_turn", input=prompt, batch=len(entries), **log_extra
             )
             proposals = await request.get(ObserverProposalsRepo)
+            # f8a: the case duty doctor is the finger every decision confirm
+            # waits for — stamped on the raise so the press gate reads it.
+            decision_presser = await dialog.designated_presser_for(topic)
             deps = _deps(
                 topic,
                 bot=bot,
@@ -272,6 +275,7 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                         "from_message_id": entries[0][1].message_id,
                         "to_message_id": entries[-1][1].message_id,
                     },
+                    decision_presser=decision_presser,
                 ),
             )
             pending = (

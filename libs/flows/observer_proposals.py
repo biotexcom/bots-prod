@@ -476,6 +476,17 @@ def build_observer_state_lines(
     return lines
 
 
+# The three decision kinds whose confirm the DUTY DOCTOR presses (f8a §4.1) —
+# a CLARIFY / RELAY_OUT raise never carries a hook-stamped decision presser.
+_DECISION_HOOK_KINDS: frozenset[ObserverProposalKind] = frozenset(
+    {
+        ObserverProposalKind.VERDICT,
+        ObserverProposalKind.REPEAT_ENTRY,
+        ObserverProposalKind.PROGRAM_SWITCH,
+    }
+)
+
+
 def _classify_reply(
     posted: ReplyPosted,
 ) -> tuple[ObserverProposalKind, ProposalConfidence]:
@@ -506,13 +517,16 @@ def build_reply_fate_hook(
     thread_id: int | None,
     model: str,
     trigger_span: dict[str, Any],
+    decision_presser: DesignatedPresser | None = None,
 ) -> OnReplyPosted:
     """The runner-owned `on_reply_posted` impl BOTH group runners share (f7
     Task 4): classify the posted reply → insert the fate row → back-fill its
     msg id → supersede the previous pending row of the same kind (row only —
     the keyboard strip is the HANDLER's job on press) → stash
     `pending_proposal_id` in the topic FSM. Owns its errors (Clarify 8; G4:
-    the reply is already posted — human first)."""
+    the reply is already posted — human first). f8a: a decision confirm
+    (verdict/repeat_entry/program_switch) stamps `decision_presser` — the case
+    duty doctor — as the single finger its buttons wait for."""
 
     async def hook(posted: ReplyPosted) -> None:
         try:
@@ -520,12 +534,17 @@ def build_reply_fate_hook(
             prev = await proposals.pending_of_kind(chat_id, thread_id, kind)
             body = posted.body.strip()
             summary = body.splitlines()[0][:200] if body else kind.value
-            payload: dict[str, Any] = {"body": posted.body}
+            facts: dict[str, Any] = {}
             if posted.facts_raw:
                 with suppress(ValueError, TypeError):
-                    facts = json.loads(posted.facts_raw)
-                    if isinstance(facts, dict):
-                        payload["facts"] = facts
+                    parsed = json.loads(posted.facts_raw)
+                    if isinstance(parsed, dict):
+                        facts = parsed
+            payload: dict[str, Any] = {"body": posted.body}
+            if facts:
+                payload["facts"] = facts
+            is_decision = kind in _DECISION_HOOK_KINDS
+            rationale = facts.get("press_rationale") if is_decision else None
             pid = await proposals.insert_raise(
                 contact_id=contact_id,
                 surface=surface,
@@ -537,6 +556,11 @@ def build_reply_fate_hook(
                 payload=payload,
                 trigger_span=trigger_span,
                 model=model,
+                designated_presser=decision_presser if is_decision else None,
+                presser_criterion=(
+                    PresserCriterion.DOCTOR_DECISION if is_decision else None
+                ),
+                presser_rationale=rationale if isinstance(rationale, str) else None,
             )
             await proposals.set_msg_id(pid, posted.msg_ids[-1])
             logger.info(

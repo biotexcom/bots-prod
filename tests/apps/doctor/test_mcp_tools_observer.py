@@ -27,17 +27,24 @@ from apps.doctor.models.snapshot import (
     FileRefEntry,
 )
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
-from libs.flows.observer_proposals import ObserverProposalKind, ObserverProposalsRepo
+from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
+from libs.flows.observer_proposals import (
+    ObserverProposalKind,
+    ObserverProposalsRepo,
+    PresserCriterion,
+)
 from libs.llm.engine.document_reader import DocumentReaderService
 from libs.llm.mcp.registry import (
     AssistantTool,
+    MessageId,
+    TelegramUserId,
     ToolContext,
     ToolResult,
     all_tools,
     clear_registry,
 )
 from libs.models.enums import Surface
-from libs.repositories.protocols import ContactByIdReader
+from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.telegram.group_sender import GroupSender
 
 pytestmark = [pytest.mark.asyncio]
@@ -126,10 +133,16 @@ class _Mocks:
         facts.fields = {}
         facts.structured = {}
         self.reader.read.return_value = facts
+        self.reg_repo = AsyncMock(spec=DoctorRegistryRepository)
+        self.reg_repo.nurse_name.return_value = None
+        self.checker = AsyncMock(spec=ManagerAuthChecker)
+        self.checker.get_by_telegram_id.return_value = None
 
 
 class _Container:
-    """Type-dispatching stub of the APP parent container (the MCP1 lesson)."""
+    """Type-dispatching stub of the APP parent container (the MCP1 lesson).
+    Callable as an async context manager so the qa-author path's request-scope
+    open (`async with ctx.container() as request`) resolves against the stub."""
 
     def __init__(self, m: _Mocks) -> None:
         self._by_type: dict[Any, Any] = {
@@ -139,10 +152,21 @@ class _Container:
             GroupSender: m.sender,
             ContactByIdReader: m.contacts,
             DocumentReaderService: m.reader,
+            DoctorRegistryRepository: m.reg_repo,
+            ManagerAuthChecker: m.checker,
         }
 
     async def get(self, key: Any) -> Any:
         return self._by_type[key]
+
+    def __call__(self) -> _Container:
+        return self
+
+    async def __aenter__(self) -> _Container:
+        return self
+
+    async def __aexit__(self, *_exc: Any) -> bool:
+        return False
 
 
 def _tool(name: str) -> AssistantTool:
@@ -153,7 +177,12 @@ def _tool(name: str) -> AssistantTool:
     return next(t for t in all_tools() if t.name == name)
 
 
-def _ctx(container: _Container, *, case_id: int | None = _CASE_ID) -> ToolContext:
+def _ctx(
+    container: _Container,
+    *,
+    case_id: int | None = _CASE_ID,
+    speakers: dict[MessageId, TelegramUserId] | None = None,
+) -> ToolContext:
     return ToolContext(
         telegram_id=_DOCTOR_TG,
         role=None,
@@ -163,6 +192,9 @@ def _ctx(container: _Container, *, case_id: int | None = _CASE_ID) -> ToolContex
         contact_id=_CONTACT_ID,
         case_id=case_id,
         confirmed=False,
+        speakers=speakers
+        if speakers is not None
+        else {MessageId(1): TelegramUserId(_DOCTOR_TG)},
     )
 
 
@@ -172,6 +204,8 @@ def _relay_args(**over: Any) -> dict[str, Any]:
         "text": "Пусть уточнит дату последних родов",
         "text_ru": "Пусть уточнит дату последних родов",
         "file_nos": [3, 7],
+        "author_message_id": 1,
+        "press_class": "qa",
     }
     args.update(over)
     return args
@@ -224,6 +258,55 @@ async def test_propose_relay_manager_recipient_without_assigned_manager_refuses(
     assert "clarify" in _texts(result)  # G7: raise a clarify instead
     assert any(e["event"] == "observer_tool_refused" for e in logs)
     m.sender.send_message.assert_not_awaited()
+
+
+async def test_propose_relay_missing_author_message_id_refuses() -> None:
+    m = _Mocks()
+    tool = _tool("propose_relay")
+    args = _relay_args()
+    del args["author_message_id"]
+    result = await tool.run(args, _ctx(_Container(m)))
+    assert result.get("is_error")
+    assert "author_message_id" in _texts(result)
+    m.proposals.insert_raise.assert_not_awaited()
+
+
+async def test_propose_relay_qa_stamps_author_as_designated_presser() -> None:
+    m = _Mocks()
+    tool = _tool("propose_relay")
+    result = await tool.run(_relay_args(press_class="qa"), _ctx(_Container(m)))
+    assert not result.get("is_error")
+    kw = m.proposals.insert_raise.await_args.kwargs
+    presser = kw["designated_presser"]
+    assert presser.telegram_id == _DOCTOR_TG  # the cited author
+    assert presser.role == "doctor"
+    assert kw["presser_criterion"] is PresserCriterion.AUTHOR_RELAY
+    assert kw["payload"]["press_class"] == "qa"
+
+
+async def test_propose_relay_instruction_stamps_duty_doctor() -> None:
+    m = _Mocks()
+    tool = _tool("propose_relay")
+    result = await tool.run(_relay_args(press_class="instruction"), _ctx(_Container(m)))
+    assert not result.get("is_error")
+    kw = m.proposals.insert_raise.await_args.kwargs
+    presser = kw["designated_presser"]
+    assert presser.telegram_id == _DOCTOR_TG  # the case duty doctor
+    assert presser.role == "doctor"
+    assert kw["presser_criterion"] is PresserCriterion.DOCTOR_DECISION
+    assert kw["payload"]["press_class"] == "instruction"
+
+
+async def test_propose_relay_unknown_author_message_id_refuses() -> None:
+    m = _Mocks()
+    tool = _tool("propose_relay")
+    result = await tool.run(
+        _relay_args(author_message_id=99),
+        _ctx(_Container(m), speakers={MessageId(1): TelegramUserId(_DOCTOR_TG)}),
+    )
+    assert result.get("is_error")
+    assert "author_message_id" in _texts(result)
+    m.proposals.insert_raise.assert_not_awaited()
 
 
 async def test_propose_relay_bad_answers_ref_refuses() -> None:

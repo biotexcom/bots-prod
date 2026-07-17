@@ -40,6 +40,34 @@ _NEW_TOOLS: dict[str, dict[str, Any]] = {
     "record_decision": _DECISION_SCHEMA,
 }
 
+# f8a T3 adds three propose_relay args whose brain text lands only in T15; pin
+# them as strict-xfail here and REMOVE this set in T15 (design §4.16 sequence).
+_T15_PENDING_ARGS: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("propose_relay", "author_message_id"),
+        ("propose_relay", "press_class"),
+        ("propose_relay", "press_rationale"),
+    }
+)
+
+
+def _new_tool_arg_params() -> list[Any]:
+    pairs = sorted(
+        (tool, arg)
+        for tool, schema in _NEW_TOOLS.items()
+        for arg in schema["properties"]
+    )
+    return [
+        pytest.param(
+            tool,
+            arg,
+            marks=pytest.mark.xfail(strict=True, reason="f8a T15 brain text")
+            if (tool, arg) in _T15_PENDING_ARGS
+            else (),
+        )
+        for tool, arg in pairs
+    ]
+
 
 def _brain_text() -> str:
     return "\n".join(
@@ -63,19 +91,23 @@ def test_every_tool_argument_is_spelled_as_the_schema_spells_it(arg: str) -> Non
     assert arg in _brain_text(), f"the brain never names the `{arg}` argument"
 
 
-@pytest.mark.parametrize(
-    ("tool", "arg"),
-    sorted(
-        (tool, arg)
-        for tool, schema in _NEW_TOOLS.items()
-        for arg in schema["properties"]
-    ),
-)
+@pytest.mark.parametrize(("tool", "arg"), _new_tool_arg_params())
 def test_new_tool_names_and_args_are_spelled(tool: str, arg: str) -> None:
     # f7: the three observer tools + EVERY property of their input schemas.
     text = _brain_text()
     assert tool in text, f"the brain never names the `{tool}` tool"
     assert arg in text, f"the brain never names `{tool}`'s `{arg}` argument"
+
+
+@pytest.mark.xfail(strict=True, reason="f8a T15 brain text")
+def test_press_class_vocabulary_pinned() -> None:
+    # f8a §4.1: the relay press-class vocabulary is the PressClass enum
+    # (English values) — the brain names each byte-identically. Un-xfailed in T15.
+    from libs.flows.observer_proposals import PressClass
+
+    text = _brain_text()
+    for m in PressClass:
+        assert f"`{m.value}`" in text, f"brain never names the `{m.value}` class"
 
 
 def test_decision_kind_vocabulary_pinned() -> None:

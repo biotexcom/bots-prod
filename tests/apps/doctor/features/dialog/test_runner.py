@@ -252,6 +252,28 @@ async def test_first_batch_composes_place_history_state_and_tagged_input() -> No
     assert "#602] Сидорова Анна (nurse): можно (reply to: «Ок»)" in prompt
 
 
+async def test_batch_stamps_the_designated_presser_on_the_fate_hook() -> None:
+    # f8a T3: the runner resolves the case duty doctor and hands it to the fate
+    # hook as the finger every decision confirm waits for.
+    from libs.flows.observer_proposals import DesignatedPresser
+
+    storage = MemoryStorage()
+    container, _bot = _container_with_bot(storage=storage)
+    with (
+        patch("apps.doctor.features.dialog.runner.build_reply_fate_hook") as build_hook,
+        patch(
+            "apps.doctor.features.dialog.runner.run_topic_turn",
+            AsyncMock(return_value=TurnOutcome.POSTED),
+        ),
+    ):
+        runner = build_doctor_batch_runner(container)  # type: ignore[arg-type]
+        await runner(_KEY, (_line(601, _DOCTOR_TG, "Ок"),), _info())
+    presser = build_hook.call_args.kwargs["decision_presser"]
+    assert presser == DesignatedPresser(
+        telegram_id=_DOCTOR_TG, role="doctor", name="Иванова Наталья"
+    )
+
+
 async def test_second_batch_is_input_only() -> None:
     storage = MemoryStorage()
     container, _bot = _container_with_bot(storage=storage)
