@@ -14,7 +14,7 @@ bind Execute).
 ## Checklist
 - [x] Design · commit `575ddf4c`
 - [x] Plan · commit `8a96da4f`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commits `b7a320b4..ed22e5be` (16 tasks T1–T16 + Amendment 2 `e0a0faee` + baseline `0931b828`)
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -67,114 +67,88 @@ brain-tuning findings, and the probe-belt re-points (2/4/5/6/7/8) + new f8a prob
   rows 24–31) are QUEUED phases — do NOT pull their rows into f8a. Each Post-work seeds
   the next phase's hand-off from the design §3 table.
 
-## SCOPE of next step (Execute)
-Implement the plan task-by-task, T1→T16, TDD, one commit per green task
-(`dev-execute`). The plan is self-contained: exact files, signatures, failing
-tests, run commands, commit pathspecs. Task order/deps: T1→T2→T3→T4; T5[P after
-T1]; T6→T7→T8→T9; T10; T11→T12; T13[P after T1+T4]; T14[P after T1]; T15 (brain
-via `dev-ai-brain` FIRST, then belt re-point + full re-run, expected 14/14 with
-timing blocks); T16 knowledge-sync. RU/UZ display strings are copied at Execute
-from the verbatims memory (`project_conveyor2_f7_observer_verbatims.md`, f8
-table) — never invented.
+## SCOPE of next step (Post-work)
+Execute is DONE — all 16 tasks green, full suite `7087 passed / 1 xfailed`
+(`ed22e5be`), belt 14/14 PASS with timing blocks. Post-work runs the code-quality
+chain over the Execute diff (`dev-post-work`): `/lint` → `/test-quality` →
+`/audit` + the pr-review-toolkit reviewer fan-out over `b7a320b4..ed22e5be`; fix
+every finding; run the owner's LIVE-acceptance duties (below, owner-run); then
+delete this hand-off + the plan + the backlog row and SEED the f8b hand-off
+(`conveyor-2-file-triage`, design §3 rows 15–23) from the design table — carrying
+the f9 QUESTIONS block forward. NO merge to `main` (owner big-bang).
 
 ## READ-FIRST
-1. The plan (path above) — IN FULL, including Global constraints + Clarify log
-   (12 resolved ambiguities; #5 human-ids deletion trap and #6 lab never-post
-   refinement change shipped behaviour deliberately).
-2. Design §4.1–§4.6 + §4.14–§4.16 + §3.1 (LOCKED protocol content; §4.16
-   brain-authoring rule: `dev-ai-brain` BEFORE any brain edit, English-only).
-3. The press path at source (same list as before): doctor + lab dialog
-   `handlers.py`, `decision_rights.py`, `relay_executor.py`,
-   `libs/flows/{observer_proposals,brain_dialog,topic_turns}.py`,
-   `board_service.py::commit_verdict_surface`, `scheduled_jobs.py`.
-4. `others/acceptance/conveyor-2/observer/PLAYBOOK.md` §Fresh-session re-run +
-   §Harness notes (fixture-girl match, JSONB codec, RedisSessionStore) — before
-   T15.
-5. `.claude/rules/process.md` + `dev-execute`.
+1. `docs/development/ledger.md` — the Execute step ledger (§1–§7, what ran + its
+   proof) — then `dev-post-work` for the exact chain + seed rules.
+2. The design (path above) §4.1–§4.6 (LOCKED protocol — the reviewer measures the
+   diff against it) + §3 rows 15–23 (the f8b slice this Post-work SEEDS).
+3. The Execute diff at source: `git show b7a320b4..ed22e5be --stat` — the press
+   path (doctor + lab `handlers.py`, `decision_rights.py`, `relay_executor.py`,
+   `board_service.py`), the conductor (`libs/flows/{observer_proposals,brain_dialog,topic_turns}.py`),
+   `scheduled_jobs.py`, migration `conduit/009`.
+4. `others/acceptance/conveyor-2/observer/PLAYBOOK.md` §Harness notes + the two
+   f8a FINDINGS recorded there (probe-2 corpus-704287 clarify, belt-hygiene
+   TRUNCATE + author-id wiring) — the belt is gitignored evidence, not committed.
+5. `.claude/rules/process.md` + `dev-post-work`.
 
-## GOTCHAS
-- **The f7 morning matrix is suite-pinned** (`test_decision_rights.py`,
-  `test_confirm_commit.py`, probes 4/5/7): expect a large deliberate RED wave — re-point
-  pins in the SAME tasks as the behaviour change, never weaken piecemeal.
-- **The voice/press split is the subtle half** — collapsing the two resolvers back into
-  one matrix makes chief-authored rulings unrecordable (grill №1). `record_response` /
-  `record_decision` keep the VOICED matrix; only the finger gate changes.
-- The press path MUST keep both post-work properties: `_pending_or_drop` re-resolve
-  UNDER the topic lock, and RelayExecutor resumability via the relay stamp.
-- Decisions currently strip the keyboard on the toast flash (`_flash_toast(strip=…)`) —
-  §4.5 moves them to strip-on-success; the old «confirm turn re-presents on failure»
-  path dies WITH the banners (a failed confirm now keeps live buttons + silence).
-- `expire_pending_for_topic` is wired into BOTH topic sweeps — do not re-add an expirer;
-  sweeps also close the fate rows of deleted-topic proposals (questions have no buttons
-  but CLARIFY rows still expire there).
-- The lab confirm's fate row classifies as `verdict` when `[[FACTS:]]` has no `kind` —
-  deliberate, mutation-pinned (`_classify_reply` fallback).
-- Lab General updates arrive with `message_thread_id=None`, never 1 (F-2A-1) — the lab
-  press gate must not assume a thread id (General presses stay out of scope until f8c,
-  but the gate lands now and must not crash there; `_confirm_gate` currently asserts
-  `thread_id is not None`).
-- Lab owner-bypass scope: the guard KEEPS the owner's message bypass; ONLY the three
-  buttons refuse non-operators (design §4.1 last paragraph).
-- Voice lines enqueue when transcription finishes (may follow a later text line) —
-  accepted ~1%; do not «fix» with blocking calls.
-- **PARALLEL-SESSION COMMIT SWEEP risk standing**: commit WITH the pathspec (not just
-  stage), `git show --stat` after; stage and commit in SEPARATE Bash calls (selfverify
-  hook). A parallel session's dirty files live in the tree right now
-  (`2026-07-10-dry-4-research-brief.md`).
-- Probe-belt harness traps: PLAYBOOK §Harness notes (fixture-girl match, JSONB codec on
-  scratch pools, RedisSessionStore for multi-turn).
+## GOTCHAS (Execute outcomes + standing traps for Post-work)
+- **All 16 tasks SHIPPED as planned.** The RED wave (matrix pins, e2e press
+  suites) was re-pointed in-task; the voice/press split landed as two resolvers
+  (`resolve_voiced_actor` VOICED, `resolve_press_actor` FINGER — the shim
+  `decision_actor_for` deleted at T4); `dialog_msg_ids` is bot-only (T6, before
+  the deletion tasks); the lab General assert became a logged drop (T5); supersede
+  strips via the hook seam (T10); the press gate resolves `pending_by_msg_id`
+  first on BOTH surfaces (Amendment 1).
+- **Plan Amendment 2 (`e0a0faee`) was needed mid-Execute** — the plan claimed
+  ManagerAuthChecker is APP-scoped; it is REQUEST-scoped (`ManagerProvider.scope`),
+  so T3's qa-relay presser opens a request scope (`board/__init__.py:96` pattern).
+  Post-work reviewers: this is correct as shipped, not a defect.
+- **Two live belt FINDINGS (recorded in the PLAYBOOK, NOT bugs):** (1) corpus
+  704287 «есть возможность передать УЗИ» correctly draws a CLARIFY, not a
+  cure_first proposal — a floated option is not a directive; probe_02 re-pointed to
+  a genuine directive. (2) the persistent scratch DB leaked stale rows across
+  probes sharing thread 42 → fixed with a `TRUNCATE` in `probe_pool`, and the f8a
+  `author_message_id` gate needed `ctx.speakers` + a request-scope-capable
+  `fake_container` wired into the belt.
+- **PARALLEL-SESSION COMMIT SWEEP risk STILL STANDING**: commit WITH the pathspec
+  (not just stage), `git show --stat` after; stage and commit in SEPARATE Bash
+  calls (selfverify hook). The parallel session's dirty file
+  `docs/development/plans/2026-07-10-dry-4-research-brief.md` is STILL in the tree
+  right now — never stage it.
+- **The belt is gitignored** (`others/acceptance/conveyor-2/observer/`): the 14/14
+  result + timing blocks are verification EVIDENCE, not committed code. Only the
+  brain (`338b1154`) + brain-contract test are the tracked T15 deliverable.
 - Reviewer worktrees must be removed before repo-wide rglob drift-locks run.
-- Edited/deleted human messages after the brain read them: ACCEPTED (`observer.md`
-  §Edge rulings).
-- NEW at Plan — **both runners feed HUMAN line ids into `dialog_msg_ids`**
-  (doctor `runner.py:238-241`, lab `runner.py:296-303`), so today ✅/◀ cleanup
-  DELETES what humans typed; plan T6 fixes it at source BEFORE the deletion tasks
-  — do T6 before T7/T8/T9, never patch per-site.
-- NEW at Plan — `delete_messages_chunked` calls `bot.delete_messages(chat_id,
-  list(chunk))` POSITIONALLY; mock asserts must use `.await_args.args`.
-- NEW at Plan — T2 leaves a one-line `decision_actor_for` shim (marked
-  `# f8a T4 removes`) so T2 lands green; T4 MUST delete it.
-- NEW at Plan — T3 adds two strict-xfail brain-contract pins that T15 un-marks;
-  do not "fix" them early (the brain text lands only in T15, via `dev-ai-brain`).
-- NEW at Plan — the lab General ✅ today CRASHES on `assert thread_id is not None`
-  (`_confirm_gate`) when a confirm keyboard appears in the General thread; T5
-  replaces the assert with a logged drop.
-- NEW at Plan — the belt grows to 14 probes (4 new: press-toasts, silent-failure
-  retry, deletion protocol, supersede strip); the T15 sweep is the FIRST fresh
-  `run_all.py` that must prove the latency `--- timing ---` blocks (owed duty).
-- NEW at Plan (Amendment 1) — **supersede is PER-KIND, so two pending proposals
-  (verdict + relay) legally coexist**: the press resolve goes BY THE PRESSED
-  MESSAGE ID first (`pending_by_msg_id`, plan T1) on BOTH surfaces; only the
-  fallback classifies outdated-vs-stale. Do NOT implement the outdated check as
-  a bare stash-vs-pressed-id comparison — it mis-toasts the second pending kind.
-- NEW at Plan (Amendment 1) — e2e press suites join the RED wave:
-  `tests/apps/lab/e2e/test_lab_dialog_e2e.py` presses as user 9001 (seed it into
-  `lab_partner_operators` after T5's gate) and
-  `tests/apps/doctor/scenarios/test_verdict_flow_e2e.py` must press as the duty
-  doctor after T4.
+- The baseline chore `0931b828` regenerated the doctor dry-shard (pre-existing
+  Jul-16 drift) — not part of the feature; a reviewer diffing the range will see it.
+- Standing invariants the reviewer must confirm survived: `_pending_or_drop`
+  re-resolve UNDER the topic lock; RelayExecutor resumability (now via the recorded
+  `relay.event_id`, T14); `expire_pending_for_topic` in BOTH sweeps (not re-added);
+  the `_classify_reply` `verdict` fallback (mutation-pinned).
 
 ## NOT DONE / residual (mandatory)
-- **LIVE acceptance of f7 on the real Telegram dev bot still OWED, owner-run** — the
-  belt proves brain judgment + fate plumbing with Telegram mocked; the aiogram
-  press/keyboard glue is pytest-proven, not group-live-proven.
+- **LIVE acceptance of f7+f8a on the real Telegram dev bot still OWED, owner-run** —
+  the belt proves brain judgment + fate plumbing with Telegram MOCKED; the aiogram
+  press/keyboard glue over a real group is pytest-proven (E2E press suites green),
+  not group-live-proven. Restart the dev bot AFTER any merge (METHOD trap 1).
 - **Voice transcription never exercised against a real Telegram voice file** (unit +
-  fixture proven only).
-- **Per-turn LATENCY instrumentation never exercised live** — the FIRST fresh-session
-  `run_all.py` sweep (f8a Execute-end) must prove it: every `runs/<date>/probe_*.md`
-  carries the `--- timing … ---` block; report per-turn wall seconds + name the 3 s
-  debounce when quoting production numbers (owner requirement).
-- **RelayExecutor analytics-dup window** — plan T14 (owner-ORDERED), not fixed yet.
-- Plan stage wrote NO code — suite last known green at f7 close (`8b283c1b`,
-  `7028 passed / 1 xfailed`); not re-run this session (docs-only changes; the
-  RED-probe sweep ran read-only imports, evidence in the plan's Self-verify).
+  fixture proven only) — unchanged, carried.
+- **RESOLVED this session (evidence):** the per-turn LATENCY proof — belt 14/14 with
+  `--- timing ---` blocks (model turns 2.7–16.2 s; production adds the conductor's
+  3 s quiet-window debounce); the RelayExecutor analytics-dup window (T14 `6f98f0f3`,
+  the idempotent `doctor_message` event + the potential-side existence guard).
+- Full suite re-run FRESH at Execute end: `ENV=test uv run pytest tests/` →
+  `7087 passed, 1 xfailed` (the 1 xfail is a pre-existing non-f8a pin).
 - The probe scratch DB `observer_probe_f7` persists on the test PG (:5433) — tmpfs,
-  clears on container restart.
+  clears on container restart; the belt `TRUNCATE`s it per probe now.
 - process-observations appended this session: 0 (stated honestly — no rule/skill
-  defect surfaced at Plan).
+  defect surfaced at Execute; every drift-lock and skill behaved as documented).
 
 ## NEXT
-Execute — invoke `dev-execute` → implement
-`docs/development/plans/2026-07-17-conveyor-2-press-protocol-plan.md` T1→T16.
+Post-work — invoke `dev-post-work` → run the code-quality chain + reviewer fan-out
+over `b7a320b4..ed22e5be`, fix findings, run the owner LIVE-acceptance duties, then
+DELETE this hand-off + the plan + the backlog row and SEED the f8b hand-off
+(`conveyor-2-file-triage`, design §3 rows 15–23), carrying the f9 block forward.
 
 ## OUT of scope
 - f8b `conveyor-2-file-triage` (design rows 15–23) + f8c `conveyor-2-lab-parity` (rows
@@ -205,8 +179,9 @@ Execute — invoke `dev-execute` → implement
   logging-events; repo-wide ~41 E501/B008/F401 in older files.
 - **applied-sync (f6, after-the-fact review):** `timezone.md` CALENDAR-strip row;
   `main.md` lifespan boot-helper rows proposal.
-- **Upcoming applied-sync (f8a Execute T12):** `timezone.md` gains the watchman
-  working-hours row (its own keep-in-sync clause requires the same-change edit).
+- **applied-sync (f8a Execute T12, `1bbea41d`, after-the-fact review):** `timezone.md`
+  gained the watchman working-hours row (its own keep-in-sync clause required the
+  same-change edit — `working_hours_elapsed`, 09:00–21:00 Tashkent).
 - **Informational (plan Clarify #6, no question):** the lab ✅ commit stops
   POSTING the body message instead of post-then-delete — the visible outcome of
   design §4.3/R3 is identical (confirm screen disappears, operator words remain,
