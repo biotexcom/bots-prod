@@ -263,22 +263,29 @@ Two owner-decided work fronts on top of the shipped f7 observer:
        under the standard glyph rules (one girl = one topic forever);
      - the question posts EXACTLY like today's shipped manager messages
        (`{sender_name}:\n{text}` — the manager's pseudonym), delivered by the same seam;
-     - the question message is PINNED, ALWAYS, and the pin is NEVER removed (owner: the
-       doctor walks the girl's history by clicking through the pin bar — anchor card,
-       questions, verdicts already pin forever). Persist the pin id in the EXISTING
-       `DoctorCaseSnapshot.pinned_message_ids` (`apps/doctor/models/snapshot.py:74`) — the
-       post-sweep rebuild already re-posts and re-pins from that list, so no new storage;
+     - the first-stage case card (photo-less, button-less) is ALSO posted INSIDE the topic
+       and PINNED — the pre-entry twin of the shipped anchor-card pattern;
+     - PIN RULE (owner REVISION 2026-07-17, replaces the earlier "pin every question"):
+       questions are NEVER pinned. ONLY milestone cards pin — the first-stage case card,
+       later the full anchor (photo), and verdicts — and a pin is NEVER removed, so the pin
+       bar reads as the girl's milestone history. Persist the first-stage card's pin id in
+       the EXISTING `DoctorCaseSnapshot.pinned_message_ids`
+       (`apps/doctor/models/snapshot.py:74`) — the post-sweep rebuild already re-posts and
+       re-pins from that list, so no new storage;
      - the topic lives under the standard 12h-idle sweep + self-heal (the deliver seam
        already heals a swept topic — verified in code).
   7. *The board («Заключения») card — first stage, photo-less.* Reuse `_post_board_card` /
      `board_caption` (real caption shape verified: «🤰 Каримова Камила · 17 июля») with a
      ❓ glyph prefix and NO photo; keyboard = ONLY the existing jump button «📂 Топик»
      (green, direct topic link — already shipped). The «📋 Список» button NEVER appears on
-     pre-entry cards — not even on a second question (there are no files to list). EVERY
-     new question = a NEW board card posted as a REPLY to the previous one
-     (`_post_board_card` already accepts a reply parameter — verified) — a visible chain.
-     After the ruling, the card's glyph recolors ❓ → 🟢/🔴 via the existing caption-tail
-     repaint mechanism.
+     pre-entry cards — not even on a second question (there are no files to list).
+     BOARD-CARD RULE (owner REVISION 2026-07-17, replaces the earlier "new card per
+     question"): the board card is posted EXACTLY ONCE — at topic birth. Follow-up
+     questions NEVER touch the board (they go into the topic only — see item 12). The
+     shipped reply-chain (`_post_board_card` reply parameter, round ≥2 replies to the
+     previous round's cards) stays reserved for REAL rounds — dispatch-after-analyses and
+     the conveyor 3–4 retakes / new-doctor conclusions. After the ruling, the card's glyph
+     recolors ❓ → 🟢/🔴 via the existing caption-tail repaint mechanism.
   8. *The ruling and its recording.* The doctor answers in WORDS in the topic; the f7
      observer raises the decision proposal; the DUTY DOCTOR presses ✅ (the f8 rights
      protocol); the confirmation message is DELETED after success (the f8 deletion
@@ -322,10 +329,47 @@ Two owner-decided work fronts on top of the shipped f7 observer:
       уже набрали анализы?») — the feature has clinic-side demand.
   11. *New vs reuse:* NEW = (a) topic birth from a question (light first-stage case, no
       photo), (b) the pre-entry decision event + its gate feed, (c) the ❓ glyph + board
-      question-card variant + always-pin rule. EVERYTHING else — topic service, icons,
-      titles, named delivery, observer/proposals/presses, board repaint, pins storage,
-      sweeps/heal, age belts, donor-closed reddening, full-stop mode — is shipped code
-      reused as is.
+      question-card variant + the milestone-pin rule. EVERYTHING else — topic service,
+      icons, titles, named delivery, observer/proposals/presses, board repaint, pins
+      storage, sweeps/heal, age belts, donor-closed reddening, full-stop mode — is shipped
+      code reused as is.
+  12. *THE TWO-SCENES STANDARD (owner, 2026-07-17 morning) — the whole feature is exactly
+      two visual scenes, for ANY question kind (health pre-ask, repeat entry,
+      program-switch-after-reject, any future kind). The kind changes ONLY the question
+      wording and what gets journaled/gated — never the pictures.*
+      - SCENE 1 — no topic exists in THIS doctor's group: topic is born (item 6) + the
+        board card is born (item 7). Topic content: the pinned photo-less first-stage card
+        (no buttons) + the question as a PLAIN UNPINNED message `{sender_name}:\n{text}`.
+      - SCENE 2 — the topic already exists: the question posts into the topic as a plain
+        unpinned message. The board is NOT touched; nothing else changes.
+  13. *Kind → scene mapping (all four known cases):*
+      - rejected as DONOR by doctor 2 → manager asks doctor 1 about SURROGATE = SCENE 1 in
+        doctor 1's group (her doctor-2 topic stays where it is, untouched; the question
+        text carries the reject context — «doctor 2 rejected her as a donor; can she join
+        the surrogacy program?»);
+      - rejected for SURROGATE by doctor 1 → ask about DONOR = SCENE 2 (her doctor-1 topic
+        already exists — the reject happened there);
+      - REPEAT entry: topic existed in a past round = SCENE 2 (a swept topic self-heals via
+        the shipped deliver seam); girl never had a topic (pre-bot history) = SCENE 1;
+      - health PRE-ASK: new girl = SCENE 1; topic exists = SCENE 2.
+  14. *Title status lifecycle + the scene-2 rule (owner chose variant A).* The title's
+      FIRST CHARACTER always shows the girl's STAGE — never an "unread question" flag:
+      ❓ question open → 🟢 allowed / 🔴 denied → 🔵 in workup (shipped) → verdict glyphs
+      🟢 / 🟢🤒 / 🤒 / 🔴 (shipped). Example full path: ❓ → 🟢 → 🔵 → 🟢🤒. A SCENE-2
+      question NEVER changes the title (no temporary ❓ prefix): question visibility is the
+      topic's unread badge + the no-sweep-while-unanswered rule (item 16). The topic ICON
+      (program custom emoji) never changes after creation.
+  15. *Program is REQUIRED before topic creation* — it fixes the icon AND feeds the
+      downstream gates (a pre-entry donor deny must redden the donor path in analyses).
+      Extraction order: (a) the question text itself (corpus: managers usually name the
+      program), (b) the girl's card, (c) the brain's history; if NONE has it, the assistant
+      asks the manager ONE clarify («which program — surrogate, donor, or both?») BEFORE
+      creating anything (extends item 3's required-minimum rule).
+  16. *Sweep & reminders (owner, 2026-07-17).* The question topic obeys the standard
+      12h-idle sweep, but the clock counts FROM THE DOCTOR'S ANSWER; while a question is
+      UNANSWERED the topic is NOT swept — it hangs in the topic list as its own reminder.
+      NO reminder pings — the owner explicitly declined them (the hanging topic + unread
+      badge suffice).
 
 ## SCOPE of next step (Design)
 Frame the f8 phase design: the §4.23-A ф8 map row (§4.17-B/C + §4.19) PLUS the rights & press
