@@ -1,56 +1,54 @@
-# Ledger — conveyor-2-triage-buttons (f8) Design session, 2026-07-17
+# Ledger — conveyor-2-press-protocol (f8a) Plan session, 2026-07-17
 
 ## Step ledger
-- [x] Step 1 (Triage): DONE — NON-TRIVIAL (four owner protocol packs + map row + ordered
-  fixes); full chain run.
-- [x] Step 2 (Appetite): DONE — one working day; Discover capped to local code + protocol
-  mapping (no open solution space to research wide).
-- [x] Step 3 (Discover): DONE — web agents SKIPPED (0 launched; stated reason: every WHAT
-  is owner-LOCKED in the hand-off protocol blocks; the only external surface is the
-  Telegram Bot API). External-dependency checks at authoritative source: bot delete
-  limits — own group messages deletable at ANY age, the 48 h cap binds user messages
-  only (`telegram-features/references/messages.md` permission matrix, opened + quoted;
-  corrected the hand-off's DELETION item 6 claim — process-observation appended);
-  `ReplyParameters`/media-group semantics (same skill). No paid/cloud dependency added;
-  no spike needed (no unproven external capability — vision classify + hash dedup are
-  shipped in-repo code, read at source). Local code read IN FULL: parent design
-  §0/§4.17/§4.19/§4.23 · `observer.md` · `verdict.md` · `topic-turns.md` ·
-  `general-board.md` · f7 git narrative `882207d2..8b283c1b` · `decision_rights.py` ·
-  doctor+lab dialog handlers/runners · `brain_dialog.py` · `topic_turns.py` ·
-  `observer_proposals.py` · `relay_executor.py` · `mcp_tools_observer.py` · both board
-  `render.py` + `__init__.py` · `topic_group_guard.py` · `intake_batch.py` ·
-  `lab_intake_service.py` · `intake_render.py` · lab `templates.py` + board
-  `handlers.py` · `claude_banners.py` · `observer.py` templates · `1-observer.md` +
-  doctor-operator `CLAUDE.md` · `files/repo.py` · `vision/classifier.py` · PLAYBOOK
-  §Fresh-session re-run · `scheduled_jobs.py` job map · poller retry constants.
-  Reuse gate: `dry` skill + both card shards + `docs/system/dry-registry.md` read;
-  `tooling.dry.probe.reuse_probe` run scoped to `apps/doctor`/`apps/lab`/`libs`
-  (report pasted in design §New components/concepts; 0 duplicate families in-area).
-  Reuse verdict (design §2): extend `libs.flows.observer_proposals` +
-  `libs.flows.topic_turns` + `libs.telegram.group_sender`; compose
-  `libs.vision.classifier` + `libs.files.repo`; extract the twin board renders to
-  `libs/` (PLACE rule 2); build new `delivered_refs` (no catalog neighbour — shape
-  fixed by parent §4.17-A5).
-- [x] Step 4 (Define): DONE — design §1 (context · drivers · success · out-of-scope).
-- [x] Step 5 (Clarify): DONE — four open points (R1 slice · R2 wordings · R3
-  program-switch fate · R4 General relay recipients) presented to the owner in chat and
-  ALL resolved 2026-07-17 (design §3.1 records the resolutions; R4 = owner revision of
-  the draft rule).
-- [skip] Step 6 (Brainstorm): SKIPPED — no open solution space: the WHAT is owner-LOCKED;
-  only three 2-option HOW choices remained, each decided with stated reason in design §2
-  (`superpowers:brainstorming` therefore not invoked).
-- [x] Step 7 (Decide): DONE — weighted matrix not applicable (no ≥3-option decision);
-  the three 2-option calls carry their reasons in design §2.
-- [x] Step 8 (Grill): DONE — `pre-mortem` skill invoked in design-grill mode (ritual
-  skipped per dev-design §8); design §5: 8 failure causes + red-team + inversion +
-  prerequisite feasibility, then a second catalogue pass added items 9–11
-  (string-vocabulary drift · dual cleanup homes · FACTS-evidence best-effort).
-- [x] Step 9 (Write the doc): DONE —
-  `docs/development/plans/2026-07-17-conveyor-2-triage-buttons-design.md` (§1–§7 + §New
-  components/concepts; 33 numbered changes; three-phase map; supersession record;
-  placement decisions follow drift-locked precedents cited in-doc).
-- [x] Step 10 (Self-review): DONE — design §6 (fixes recorded: QUEUED-line ambiguity,
-  lab owner-bypass scope).
-- [x] Step 11 (Finish): DONE — owner APPROVED in chat 2026-07-17 (R1–R4); this ledger;
-  hand-off rewritten for ф8а `conveyor-2-press-protocol` with `NEXT: Plan`; backlog
-  rows re-sliced; commits pathspec-scoped.
+- [x] Step 1: DONE — read IN FULL: the f8 design (`2026-07-17-conveyor-2-triage-buttons-design.md`),
+  the hand-off, both dialog handlers + runners + `__init__`s, decision/verdict rights,
+  relay_executor, board_service, dialog_service, observer_proposals, brain_dialog,
+  topic_turns, mcp_tools_observer, doctor_sink, scheduled_jobs + scheduler, doctor board
+  `__init__`, templates (observer/topic_group/claude_banners), lab_partners_repo,
+  mig conduit/007, tests (test_decision_rights, test_confirm_commit,
+  test_brain_contract, the migrate count pin), specs (observer.md, verdict.md,
+  topic-turns.md, doctor logging-events.md), the brain bundle (CLAUDE.md +
+  1-observer.md), PLAYBOOK + probes 02/04/05/06/07/08, the verbatims memory, backlog.
+- [x] Step 2: DONE — READ: python-idioms, error-handling-patterns, structured-logging,
+  python-testing-strategies, telegram-features (+`references/messages.md` delete
+  matrix, `references/callback-queries.md` 200-char toast limit), postgres-patterns,
+  redis-patterns, async-python-patterns. SKIPPED with one-line proof each in the
+  plan's audit trail: python-layered-architecture (no new module),
+  python-design-patterns (no new hierarchy), python-performance (no hot path),
+  fastapi-patterns (no routes), test-quality (thin gates; parametrized units
+  instead), mock-telegram-server (no new Telegram API method), docker-* (no
+  deployment change).
+- [x] Step 3: DONE — External-API ledger deps verified: aiogram/Bot API (delete
+  permission matrix — bot-own group messages any age; toast ≤200 chars — both from
+  the telegram-features references), APScheduler (`libs/scheduler/scheduler.py`
+  ScheduledJob + live cron rows as the exact shape), redis-py (SET/GET +
+  the shipped `scan_iter` queue code + redis-patterns), asyncpg (additive ALTER +
+  `payload->>` existence check per postgres-patterns + mig 007 precedent). No new
+  pip dependency → no consumer-shape probe owed. Reuse: cards-libs.md +
+  cards-lab.md + dry-registry + the naming glossary read; verdict
+  extend-not-invent; the design's in-doc probe report covers every f8a concept
+  (no re-run).
+- [x] Step 4: DONE — design completeness re-review closed 12 ambiguities in the
+  plan's Clarify log (press-actor shape · voiced rename · NULL-column fallbacks ·
+  clarify-row ◀ · human ids inside `dialog_msg_ids` · lab commit shape · heartbeat
+  home · first-failure page routing · outdated-press detection · attachment
+  residual · press-error classification · dead `verdict_actor_for`); no owner
+  question needed (Plan asks nothing).
+- [x] Step 5: DONE — plan written:
+  `docs/development/plans/2026-07-17-conveyor-2-press-protocol-plan.md` — 16 tasks
+  (the design cap), superpowers:writing-plans structure under the dev-plan
+  overrides, zero Cyrillic (`grep -c -P '[Cyrillic]'` = 0).
+- [x] Step 6: DONE — self-verify gate run in main context; RED probes executed
+  against live code (one `uv run python` sweep — every planned new
+  symbol/branch asserted ABSENT, output "ALL RED PROBES CONFIRMED"); findings
+  fixed before the gate block was written (2 stale T14→T15 cross-refs, the
+  positional `delete_messages` call shape, 2 test-home hedges turned into facts,
+  the `is_clinic_member` service seam); `## Self-verify (gate — Plan)` appended —
+  all 16 items PASS, none N/A-abused.
+- [x] Step 7: DONE — test scope = `pytest tests/` (the one canonical command) in
+  the plan's Global constraints; per-task tight-loop commands named per task.
+- [x] Step 8: DONE — this ledger; hand-off ticked with the plan work commit and
+  re-aimed at Execute; backlog row synced to NEXT: Execute; stage and commit run
+  as SEPARATE Bash calls with explicit pathspecs (parallel-session sweep guard) +
+  `git show --stat` verification.

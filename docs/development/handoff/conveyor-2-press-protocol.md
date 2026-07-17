@@ -7,11 +7,13 @@ FIRST — the owner-APPROVED spec for ALL THREE f8 phases; f8a = §3 rows 1–14
 Reuse verdict + the supersession record over parent §4.17-B/C). The parent design's
 §4.23-A now carries the re-slice blockquote. This hand-off is a BRIEFING with pointers —
 the design is normative; do not re-derive protocol content from older docs.
-**Plan:** — not written yet
+**Plan:** `docs/development/plans/2026-07-17-conveyor-2-press-protocol-plan.md`
+(READ SECOND — 16 tasks, zero-context TDD; its Clarify log + Global constraints
+bind Execute).
 
 ## Checklist
 - [x] Design · commit `575ddf4c`
-- [ ] Plan · commit `<hash>`
+- [x] Plan · commit `8a96da4f`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
@@ -65,34 +67,30 @@ brain-tuning findings, and the probe-belt re-points (2/4/5/6/7/8) + new f8a prob
   rows 24–31) are QUEUED phases — do NOT pull their rows into f8a. Each Post-work seeds
   the next phase's hand-off from the design §3 table.
 
-## SCOPE of next step (Plan)
-Task design §3 rows 1–14 into ≤16 tasks (hard hatch — exceed → owner re-slice):
-`decision_rights.py` split + test/probe re-points · press gate + toasts on all three
-buttons (doctor) · lab operator gate · owner allow-list one-liner · migration
-`conduit/009` (designated-presser columns + `last_press_error`) + raise-side resolution ·
-deletion protocol at all four sites (RelayExecutor delete, `commit_verdict_surface`
-edit-in-place, decision-delete, lab `_write_fate_and_delete`) + stamp retirement ·
-supersede strip seam + «Устарело» toast · `TurnOutcome.FAILED` + conductor retry alarm +
-watchman + press-error stash · RelayExecutor idempotent event (marker + existence-check,
-both RED-proven) · brain tuning ×3 via `dev-ai-brain` · belt re-point + re-run (10/10 +
-latency blocks) · knowledge-sync slice (§4.15: observer.md, verdict.md, topic-turns.md,
-logging registries, timezone.md watchman row — applied-sync).
+## SCOPE of next step (Execute)
+Implement the plan task-by-task, T1→T16, TDD, one commit per green task
+(`dev-execute`). The plan is self-contained: exact files, signatures, failing
+tests, run commands, commit pathspecs. Task order/deps: T1→T2→T3→T4; T5[P after
+T1]; T6→T7→T8→T9; T10; T11→T12; T13[P after T1+T4]; T14[P after T1]; T15 (brain
+via `dev-ai-brain` FIRST, then belt re-point + full re-run, expected 14/14 with
+timing blocks); T16 knowledge-sync. RU/UZ display strings are copied at Execute
+from the verbatims memory (`project_conveyor2_f7_observer_verbatims.md`, f8
+table) — never invented.
 
 ## READ-FIRST
-1. Design §4.1–§4.6 + §4.14/§4.15 + §3.1 + §5 (grill mitigations 9–11 constrain Plan:
-   Literal/StrEnum vocabularies pinned in the brain contract; ONE cleanup helper owns
-   both message-id homes; FACTS-evidence WARNING).
-2. `docs/system/apps/doctor/observer.md` + `verdict.md` — the SHIPPED f7 behaviour being
-   changed (press flow §4.5/D5, relay success order, stamp sites).
-3. The exact press path at source: `apps/doctor/features/dialog/handlers.py`
-   (`_press_gate` / `_run_doctor_confirm` / `_flash_toast` / `on_doctor_cancel`),
-   `apps/lab/features/dialog/handlers.py` (`_confirm_gate` / `_press_row` /
-   `_write_fate_and_stamp` / `_commit_lab_verdict`),
-   `apps/doctor/services/{decision_rights,relay_executor}.py`,
-   `libs/flows/{observer_proposals,brain_dialog,topic_turns}.py`.
-4. `others/acceptance/conveyor-2/observer/PLAYBOOK.md` §Fresh-session re-run + §Harness
-   notes + probes 4/5/7 (they PIN the f7 matrix — re-point before the re-run).
-5. `.claude/rules/process.md` + `dev-plan`.
+1. The plan (path above) — IN FULL, including Global constraints + Clarify log
+   (12 resolved ambiguities; #5 human-ids deletion trap and #6 lab never-post
+   refinement change shipped behaviour deliberately).
+2. Design §4.1–§4.6 + §4.14–§4.16 + §3.1 (LOCKED protocol content; §4.16
+   brain-authoring rule: `dev-ai-brain` BEFORE any brain edit, English-only).
+3. The press path at source (same list as before): doctor + lab dialog
+   `handlers.py`, `decision_rights.py`, `relay_executor.py`,
+   `libs/flows/{observer_proposals,brain_dialog,topic_turns}.py`,
+   `board_service.py::commit_verdict_surface`, `scheduled_jobs.py`.
+4. `others/acceptance/conveyor-2/observer/PLAYBOOK.md` §Fresh-session re-run +
+   §Harness notes (fixture-girl match, JSONB codec, RedisSessionStore) — before
+   T15.
+5. `.claude/rules/process.md` + `dev-execute`.
 
 ## GOTCHAS
 - **The f7 morning matrix is suite-pinned** (`test_decision_rights.py`,
@@ -128,6 +126,22 @@ logging registries, timezone.md watchman row — applied-sync).
 - Reviewer worktrees must be removed before repo-wide rglob drift-locks run.
 - Edited/deleted human messages after the brain read them: ACCEPTED (`observer.md`
   §Edge rulings).
+- NEW at Plan — **both runners feed HUMAN line ids into `dialog_msg_ids`**
+  (doctor `runner.py:238-241`, lab `runner.py:296-303`), so today ✅/◀ cleanup
+  DELETES what humans typed; plan T6 fixes it at source BEFORE the deletion tasks
+  — do T6 before T7/T8/T9, never patch per-site.
+- NEW at Plan — `delete_messages_chunked` calls `bot.delete_messages(chat_id,
+  list(chunk))` POSITIONALLY; mock asserts must use `.await_args.args`.
+- NEW at Plan — T2 leaves a one-line `decision_actor_for` shim (marked
+  `# f8a T4 removes`) so T2 lands green; T4 MUST delete it.
+- NEW at Plan — T3 adds two strict-xfail brain-contract pins that T15 un-marks;
+  do not "fix" them early (the brain text lands only in T15, via `dev-ai-brain`).
+- NEW at Plan — the lab General ✅ today CRASHES on `assert thread_id is not None`
+  (`_confirm_gate`) when a confirm keyboard appears in the General thread; T5
+  replaces the assert with a logged drop.
+- NEW at Plan — the belt grows to 14 probes (4 new: press-toasts, silent-failure
+  retry, deletion protocol, supersede strip); the T15 sweep is the FIRST fresh
+  `run_all.py` that must prove the latency `--- timing ---` blocks (owed duty).
 
 ## NOT DONE / residual (mandatory)
 - **LIVE acceptance of f7 on the real Telegram dev bot still OWED, owner-run** — the
@@ -139,16 +153,18 @@ logging registries, timezone.md watchman row — applied-sync).
   `run_all.py` sweep (f8a Execute-end) must prove it: every `runs/<date>/probe_*.md`
   carries the `--- timing … ---` block; report per-turn wall seconds + name the 3 s
   debounce when quoting production numbers (owner requirement).
-- **RelayExecutor analytics-dup window** — now f8a row 12 (owner-ORDERED), not fixed yet.
-- Design stage wrote NO code — suite last known green at f7 close (`8b283c1b`,
-  `7028 passed / 1 xfailed`); not re-run this session (docs-only changes).
+- **RelayExecutor analytics-dup window** — plan T14 (owner-ORDERED), not fixed yet.
+- Plan stage wrote NO code — suite last known green at f7 close (`8b283c1b`,
+  `7028 passed / 1 xfailed`); not re-run this session (docs-only changes; the
+  RED-probe sweep ran read-only imports, evidence in the plan's Self-verify).
 - The probe scratch DB `observer_probe_f7` persists on the test PG (:5433) — tmpfs,
   clears on container restart.
-- process-observations appended this session: 1 (LOCKED blocks carried an unverified
-  external-API claim — the 48 h delete limit; verified false for bot-own messages).
+- process-observations appended this session: 0 (stated honestly — no rule/skill
+  defect surfaced at Plan).
 
 ## NEXT
-Plan — invoke `dev-plan` → `docs/development/plans/<date>-conveyor-2-press-protocol-plan.md`.
+Execute — invoke `dev-execute` → implement
+`docs/development/plans/2026-07-17-conveyor-2-press-protocol-plan.md` T1→T16.
 
 ## OUT of scope
 - f8b `conveyor-2-file-triage` (design rows 15–23) + f8c `conveyor-2-lab-parity` (rows
@@ -179,6 +195,12 @@ Plan — invoke `dev-plan` → `docs/development/plans/<date>-conveyor-2-press-p
   logging-events; repo-wide ~41 E501/B008/F401 in older files.
 - **applied-sync (f6, after-the-fact review):** `timezone.md` CALENDAR-strip row;
   `main.md` lifespan boot-helper rows proposal.
+- **Upcoming applied-sync (f8a Execute T12):** `timezone.md` gains the watchman
+  working-hours row (its own keep-in-sync clause requires the same-change edit).
+- **Informational (plan Clarify #6, no question):** the lab ✅ commit stops
+  POSTING the body message instead of post-then-delete — the visible outcome of
+  design §4.3/R3 is identical (confirm screen disappears, operator words remain,
+  manager badge lights via the sink event) and a paced group send is saved.
 
 ## f9 QUESTIONS PROTOCOL — owner decisions from the 2026-07-16/17 night review (STATUS:
 discussion ONGOING — the owner will add more items; record-keeping home until the f9
