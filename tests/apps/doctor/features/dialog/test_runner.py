@@ -373,4 +373,20 @@ async def test_speaker_map_and_dialog_ids_accumulate_and_cap() -> None:
     # the OLDEST — else the B1 citation check can't resolve a fresh verdict line.
     assert "601" in data["speaker_map"] and "602" in data["speaker_map"]
     assert "0" not in data["speaker_map"]  # the oldest seeded entry fell off
-    assert data["dialog_msg_ids"][-2:] == [601, 602]
+    # f8a T6 (clarify #5): human line ids are NOT tracked for cleanup — only bot
+    # messages are (via append_dialog_msgs); the seed carries forward unchanged.
+    assert 601 not in data["dialog_msg_ids"] and 602 not in data["dialog_msg_ids"]
+    assert data["dialog_msg_ids"] == list(range(499))
+
+
+async def test_runner_tracks_only_bot_messages_for_cleanup() -> None:
+    # f8a T6 (clarify #5, design §4.3): ✅/◀ cleanup must never delete what humans
+    # typed — a human line id stays ONLY in speaker_map (citation), never in
+    # dialog_msg_ids (the delete list).
+    storage = MemoryStorage()
+    container, _bot = _container_with_bot(storage=storage)
+    state = FSMContext(storage=storage, key=topic_storage_key(_GROUP, _THREAD, 1))
+    await _run(container, (_line(601, _DOCTOR_TG, "Ок"),), _info())
+    data = await state.get_data()
+    assert 601 not in data["dialog_msg_ids"]
+    assert "601" in data["speaker_map"]

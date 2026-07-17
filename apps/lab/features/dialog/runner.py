@@ -293,11 +293,10 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 ),
                 None,
             )
+            # f8a T6 (clarify #5, design §4.3): dialog_msg_ids tracks BOT messages
+            # ONLY (via append_dialog_msgs) so ✅/◀ cleanup never deletes what the
+            # operator typed.
             updates: dict[str, Any] = {
-                "dialog_msg_ids": [
-                    *data.get("dialog_msg_ids", []),
-                    *(ln.message_id for ln in lines),
-                ],
                 "first_turn_done": True,
                 "expected_line": expected,
             }

@@ -384,6 +384,21 @@ async def test_rebuild_prepends_and_reply_target_is_the_last_reply_line(
     assert data["reply_target"] == 222  # the LAST reply-carrying line
 
 
+async def test_lab_runner_tracks_only_bot_messages_for_cleanup(
+    mocks: _Mocks, make_lab_send: Callable[..., LabSend]
+) -> None:
+    # f8a T6 (clarify #5, design §4.3): the lab runner never tracks a human line
+    # id for cleanup — only bot messages are deleted on ✅/◀.
+    mocks.repo.by_thread.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=THREAD,
+        contact_id=101,
+    )
+    storage = MemoryStorage()
+    await _run_batch(mocks, storage, (_line(600, "a"),))
+    data = await _state(storage).get_data()
+    assert 600 not in data.get("dialog_msg_ids", [])
+
+
 async def test_gone_send_drops_batch(mocks: _Mocks) -> None:
     mocks.repo.by_thread.return_value = None
     runner = build_lab_batch_runner(_runner_container(mocks, MemoryStorage()))  # type: ignore[arg-type]

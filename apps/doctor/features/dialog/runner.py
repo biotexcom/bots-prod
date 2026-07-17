@@ -231,14 +231,14 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 {str(line.message_id): line.from_id for _, line in entries}
             )
             speaker_map = dict(list(speaker_map.items())[-500:])  # cap: newest 500
+            # f8a T6 (clarify #5, design §4.3): dialog_msg_ids tracks BOT messages
+            # ONLY (appended via append_dialog_msgs during the turn) so ✅/◀
+            # cleanup never deletes what humans typed. The human ids stay in
+            # speaker_map — the B1 citation check still resolves them.
             await state.update_data(
                 first_turn_done=True,
                 speaker_map=speaker_map,
                 expected_line=expected,
-                dialog_msg_ids=[
-                    *data.get("dialog_msg_ids", []),
-                    *(ln.message_id for _, ln in entries),
-                ],
             )
             flow_run_id = str(data["flow_run_id"])
             log_extra: dict[str, Any] = {
