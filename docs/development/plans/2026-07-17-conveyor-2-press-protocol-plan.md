@@ -206,6 +206,14 @@ card mentions `append_sent_stamp` — T7 updates the card in the SAME commit
     `FlowPrompts.brain_could_not_process()`.
 12. **`verdict_actor_for`** (`dialog_service.py:100`) has zero callers (grep) —
     T2 deletes it with its tests, replacing the press seam with `press_actor_for`.
+13. **Side-by-side pending proposals (Amendment 1).** Supersede is PER-KIND
+    (`pending_of_kind`, `observer_proposals.py:273/:425`), so a pending VERDICT
+    and a pending RELAY_OUT legally coexist — and the T15 companion-relay tuning
+    makes that MORE common. Therefore the press-side resolve goes BY THE PRESSED
+    MESSAGE ID first (`pending_by_msg_id`, T1) on BOTH surfaces; the
+    stash/latest fallback only classifies outdated-vs-stale. This also closes a
+    latent f7 ambiguity where a press could commit a different pending row than
+    the one on the pressed screen.
 
 ## Task graph
 
@@ -255,6 +263,14 @@ class DesignatedPresser:
 # New repo methods:
 async def set_press_error(self, pid: int, category: str) -> None: ...
 async def record_relay_event_id(self, pid: int, event_id: int) -> None: ...
+async def pending_by_msg_id(
+    self, chat_id: int, thread_id: int | None, msg_id: int
+) -> ProposalRow | None: ...
+    # SELECT * WHERE {_TOPIC_WHERE} AND proposal_msg_id = $3 AND fate IS NULL
+    # — the press-side "which proposal does THIS message belong to" resolve.
+    # Amendment-1 rationale: supersede is PER-KIND, so a pending VERDICT and a
+    # pending RELAY_OUT legally coexist; resolving by stash/latest alone would
+    # mis-target the press and mis-fire the outdated toast on the second one.
 ```
 
 - [ ] **Step 1: failing tests** — extend `tests/libs/flows/test_observer_proposals.py`
@@ -289,6 +305,17 @@ async def test_set_press_error_and_relay_event_id(repo, topic) -> None:
     row = await repo.get(pid)
     assert row.last_press_error == "timeout"
     assert row.relay == {"event_id": 7100}
+
+async def test_pending_by_msg_id_resolves_across_kinds(repo, topic) -> None:
+    pid_v = await repo.insert_raise(**topic, kind=ObserverProposalKind.VERDICT, ...)
+    pid_r = await repo.insert_raise(**topic, kind=ObserverProposalKind.RELAY_OUT, ...)
+    await repo.set_msg_id(pid_v, 601)
+    await repo.set_msg_id(pid_r, 602)
+    assert (await repo.pending_by_msg_id(chat, thread, 602)).id == pid_r
+    assert (await repo.pending_by_msg_id(chat, thread, 601)).id == pid_v
+    assert await repo.pending_by_msg_id(chat, thread, 603) is None
+    await repo.set_fate(pid_r, ProposalFate.CANCELLED, actor_id=1)
+    assert await repo.pending_by_msg_id(chat, thread, 602) is None  # fated
 ```
   (Adapt the `topic`/`repo` fixture spelling to the file's existing helpers —
   it builds kwargs dicts for `insert_raise` already.)
@@ -573,11 +600,16 @@ async def _press_gate(cb, callback_answer, *, dialog, proposals, topic, data,
                                            DecisionKind | None] | None
 ```
 
-Gate order (design §4.1 + clarify #9):
-1. resolve row (`resolve_pending_row`) — None → silent strip + `observer_confirm_stale_row` (unchanged);
-2. OUTDATED check: `row.proposal_msg_id` set and ≠ `cb.message.message_id` →
-   strip the PRESSED message's keyboard, toast `ObserverTemplates.outdated_toast()`,
-   log `observer_outdated_press` (INFO, pid + pressed_msg_id), return None;
+Gate order (design §4.1 + clarify #9, amended — resolve by the PRESSED message
+FIRST, because side-by-side pending kinds are legal):
+1. `row = await proposals.pending_by_msg_id(chat, thread, cb.message.message_id)`
+   — found → THIS is the pressed proposal (commit-what-is-on-screen, exact);
+2. not found → `resolve_pending_row` (stash → latest fallback):
+   a. a pending row exists → the pressed message is NOT any pending proposal's
+      message → OUTDATED: strip the PRESSED message's keyboard, toast
+      `ObserverTemplates.outdated_toast()`, log `observer_outdated_press`
+      (INFO, resolved pid + pressed_msg_id), return None;
+   b. nothing pending → silent strip + `observer_confirm_stale_row` (unchanged);
 3. required presser: columns triple if `designated_presser_id` present; else
    decision kind → `dialog.designated_presser_for(topic)` fallback; else (legacy
    relay / clarify) → None = ungated;
@@ -593,7 +625,12 @@ The SAME gate wraps ✏️ (`on_doctor_edit` — becomes `@inject` with
 `@flags.callback_answer(pre=False)`; decorator order `@router → @flags → @inject`,
 handlers.md §12; a legal-presser ✏️ stays a silent no-op) and ◀
 (`on_doctor_cancel` — gate BEFORE any fate write/cleanup; refused press leaves the
-dialog untouched).
+dialog untouched). BOTH need the case for the member/presser checks: add
+`dialog: FromDishka[DoctorDialogService]` (edit: cb+callback_answer+state+dialog+
+proposals = within the 5-dep cap; cancel likewise) and resolve
+`topic = await dialog.case_for_topic(...)`; **topic None (case gone mid-dialog)
+→ proceed UNGATED exactly as today** (nothing to gate against; the rare-race
+log lines already exist). Clarify rows and topic-less presses stay member-open.
 
 - [ ] **Step 1: failing tests** — in `test_confirm_commit.py` (reuse `_row()`
   by adding designated fields where needed):
@@ -621,6 +658,10 @@ async def test_edit_by_wrong_presser_toasts() -> None: ...
 async def test_relay_row_press_gated_by_author() -> None:
     # RELAY_OUT row designated to author 800; press by 500 -> named toast
 async def test_legacy_null_presser_relay_stays_ungated() -> None: ...
+async def test_side_by_side_pending_press_resolves_by_message_id() -> None:
+    # pending VERDICT (msg 610, stashed pid) AND pending RELAY_OUT (msg 611);
+    # press on 611 -> pending_by_msg_id resolves the RELAY row, NO outdated
+    # toast, RelayExecutor invoked — never the verdict confirm_turn
 ```
   In `test_guard.py`: flip `test_active_owner_allowed` →
   `test_active_owner_denied` (D5 is superseded by f8a row 4); inactive-owner test
@@ -644,8 +685,14 @@ async def test_legacy_null_presser_relay_stays_ungated() -> None: ...
 - [ ] **Step 4: run** `pytest tests/apps/doctor -q` — expect PASS.
 - [ ] **Step 5: commit** — `feat(f8a-T4): duty-doctor press gate, named+outdated toasts, owner off doctor allow-list`.
 
+RED-wave note: `tests/apps/doctor/scenarios/test_verdict_flow_e2e.py` drives
+`on_doctor_confirm` end-to-end — its presser must be the DUTY DOCTOR of its
+fixture registry (and its rows carry no designated columns → decision fallback
+path). Expect re-points there; run it explicitly in Step 4.
+
 **DoD:** all three buttons gated; named toast only for clinic members; outdated
-press toasts + strips; owner writes no longer pass the doctor-group guard; probes
+press toasts + strips; a side-by-side second pending proposal presses correctly
+by its own message id; owner writes no longer pass the doctor-group guard; probes
 untouched (T15 re-points). Risk: over-gating clarifies — covered by
 `test_legacy_null_presser_relay_stays_ungated` + a clarify-cancel test.
 
@@ -669,6 +716,15 @@ untouched (T15 re-points). Risk: over-gating clarifies — covered by
   presses stay out of scope until f8c but must not crash.
 - The owner MESSAGE bypass in the lab guard is untouched (design §4.1 last
   paragraph — only the BUTTONS refuse non-operators).
+- OUTDATED presses (design §3 row 8 covers BOTH press handlers): `_press_row`
+  resolves `pending_by_msg_id(chat, thread, cb.message.message_id)` FIRST, then
+  the stash/latest fallback; fallback-resolved + pending-exists → strip the
+  pressed keyboard + `ObserverTemplates.outdated_toast()` (UZ half per the
+  verbatims memory) + `observer_outdated_press`, nothing commits.
+- RED-wave note: `tests/apps/lab/e2e/test_lab_dialog_e2e.py` presses with
+  `from_user.id = 9001` — seed 9001 into `lab_partner_operators` in that
+  fixture (or the gate refuses and the e2e goes red); run the e2e explicitly in
+  Step 4.
 
 - [ ] **Step 1: failing tests** (`test_lab_dialog.py` — its `_Mocks` harness):
   `test_lab_confirm_refused_for_non_operator`, `test_lab_cancel_refused_for_non_operator`,
@@ -730,7 +786,10 @@ surfaces it; re-point in the same task.
 **Files:**
 - Modify: `apps/doctor/services/relay_executor.py` (delete instead of stamp),
   `apps/lab/features/dialog/handlers.py` (drop the stamp import/use — full rework
-  lands in T8; this task only removes `append_sent_stamp`),
+  lands in T8; this task only removes `append_sent_stamp`) **+ the MINIMAL lab
+  test re-point in the SAME task: `test_lab_confirm_writes_fate_and_uz_stamp`
+  drops its stamp-text assert (keeps fate + final-post asserts until T8) — else
+  this task's full-suite run is red**,
   `libs/flows/observer_proposals.py` (DELETE `append_sent_stamp`),
   `libs/templates/observer.py` (DELETE `proposal_sent_stamp`,
   `recipient_lab_name`, `recipient_manager_name`; keep `relay_preview_to_lab`,
@@ -1378,6 +1437,26 @@ Every task maps back to a row; no orphan tasks.
   note). Add "applied-sync: timezone.md watchman row (T12)" and the clarify #6
   note (lab commit never posts the final body — mechanical refinement of §4.3
   post-then-delete, same visible outcome) for after-the-fact owner review.
+
+## Amendment 1 (2026-07-17, same session — adversarial re-review)
+
+A deliberate second attack pass after the gate found five defects; all fixed
+inline above (the Self-verify block below was re-validated after the fixes):
+1. **Side-by-side pendings mis-fired the outdated toast** — the gate resolved by
+   stash/latest and compared message ids; with per-kind supersede two pending
+   rows coexist. FIX: `pending_by_msg_id` resolve-first on BOTH surfaces
+   (T1/T4/T5, clarify #13) + a dedicated test.
+2. **Lab outdated toast was missing entirely** (design §3 row 8 names BOTH press
+   handlers). FIX: T5.
+3. **T7 broke the green chain** — it deleted the stamp the lab test still
+   asserted, with the re-point deferred to T8. FIX: minimal same-task re-point.
+4. **`on_doctor_cancel`/`on_doctor_edit` gating was under-specified** — both
+   need `DoctorDialogService` for the case + the topic-None ungated edge. FIX: T4.
+5. **e2e press suites were not enumerated in the RED wave** —
+   `tests/apps/lab/e2e/test_lab_dialog_e2e.py` presses as user 9001 (must be a
+   seeded operator after T5); `tests/apps/doctor/scenarios/test_verdict_flow_e2e.py`
+   drives `on_doctor_confirm` (presser must be the duty doctor after T4). FIX:
+   RED-wave notes + explicit Step-4 runs in T4/T5.
 
 ## Self-verify (gate — Plan)
 

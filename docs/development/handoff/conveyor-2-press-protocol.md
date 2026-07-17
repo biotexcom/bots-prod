@@ -142,6 +142,16 @@ table) — never invented.
 - NEW at Plan — the belt grows to 14 probes (4 new: press-toasts, silent-failure
   retry, deletion protocol, supersede strip); the T15 sweep is the FIRST fresh
   `run_all.py` that must prove the latency `--- timing ---` blocks (owed duty).
+- NEW at Plan (Amendment 1) — **supersede is PER-KIND, so two pending proposals
+  (verdict + relay) legally coexist**: the press resolve goes BY THE PRESSED
+  MESSAGE ID first (`pending_by_msg_id`, plan T1) on BOTH surfaces; only the
+  fallback classifies outdated-vs-stale. Do NOT implement the outdated check as
+  a bare stash-vs-pressed-id comparison — it mis-toasts the second pending kind.
+- NEW at Plan (Amendment 1) — e2e press suites join the RED wave:
+  `tests/apps/lab/e2e/test_lab_dialog_e2e.py` presses as user 9001 (seed it into
+  `lab_partner_operators` after T5's gate) and
+  `tests/apps/doctor/scenarios/test_verdict_flow_e2e.py` must press as the duty
+  doctor after T4.
 
 ## NOT DONE / residual (mandatory)
 - **LIVE acceptance of f7 on the real Telegram dev bot still OWED, owner-run** — the
