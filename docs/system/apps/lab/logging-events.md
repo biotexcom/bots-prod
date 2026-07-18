@@ -177,4 +177,4 @@ surfaces; a lab group turn FAILS and retries the same way). Lab-flow rows:
 
 | event | level | where |
 |---|---|---|
-| `delivered_ref_record_failed` | WARNING | `libs/flows/delivered_refs.py::record_delivered_ref` — `apps/lab/services/board_service.py::deliver_message` writes one `manager_msg` ref (+ a `file` ref per file) for every delivery; a write failure only costs the reply-resolution fallback, never the delivery (C15). General deliveries store `thread_id=NULL` (C4). |
+| `delivered_ref_record_failed` | ERROR | `libs/flows/delivered_refs.py::record_delivered_ref` — `apps/lab/services/board_service.py::deliver_message` writes one `manager_msg` ref (+ a `file` ref per file) for every delivery; a write failure only costs the reply-resolution fallback, never the delivery (C15) — but it PAGES (post-work: an outage at WARNING was invisible). General deliveries store `thread_id=NULL` (C4). |
