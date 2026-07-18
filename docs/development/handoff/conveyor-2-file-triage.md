@@ -6,11 +6,13 @@ FIRST — the owner-APPROVED spec for ALL THREE f8 phases; f8b = §3 rows 15–2
 §4.7–§4.10; §3.1 records the owner resolutions R1–R4; the §4.3 blockquote records the
 OWNER REVISION 2026-07-18 — delete-at-press — which is now SHIPPED substrate this phase
 builds ON). This hand-off is a BRIEFING with pointers — the design is normative.
-**Plan:** none yet — Plan creates `docs/development/plans/<date>-conveyor-2-file-triage-plan.md`.
+**Plan:** `docs/development/plans/2026-07-18-conveyor-2-file-triage-plan.md`
+(READ SECOND — 14 tasks, zero-context TDD; its Clarify log C1–C16 and Norms
+block are binding on Execute).
 
 ## Checklist
 - [x] Design · commit `575ddf4c` (shared f8 design; f8b slice = rows 15–23)
-- [ ] Plan · commit `<hash>`
+- [x] Plan · commit `a024713c` (plan + ledger; self-verify 16/16 PASS in-doc)
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
@@ -49,14 +51,32 @@ in both group brains (row 23).
 - f8c (`conveyor-2-lab-parity`, design rows 24–31) is QUEUED — do NOT pull its rows in.
   The f8c Post-work seeds ф9 and moves the f9 QUESTIONS block below into that seed.
 
-## SCOPE of next step (Plan)
-Invoke `dev-plan`: read the design §4.7–§4.10 + rows 15–23 IN FULL, study the shipped
-f8a/f7 substrate at source (`apps/doctor/features/dialog/handlers.py`,
-`apps/lab/features/dialog/handlers.py`, `libs/flows/{observer_proposals,brain_dialog,topic_turns}.py`,
-`apps/doctor/mcp_tools_observer.py`, `apps/doctor/services/{relay_executor,board_service}.py`),
-run the dry reuse probe, and write the zero-context TDD plan (≤16 tasks) + self-verify.
+## SCOPE of next step (Execute)
+Invoke `dev-execute`: implement the plan's 14 tasks IN ORDER (task graph in the
+plan; [P] marks true independence), TDD per task, commit per task with the
+plan's pathspecs. Brain tasks T11/T12 invoke `dev-ai-brain` BEFORE editing;
+T13 runs the probe belt; T14 is the knowledge-sync + full-suite gate. The
+plan's Interfaces blocks are the source of truth for names/signatures — do not
+re-derive them.
 
-## GOTCHAS (standing traps + f8a Post-work outcomes)
+## GOTCHAS (standing traps + f8a Post-work outcomes + PLAN-session findings)
+- **PLAN 2026-07-18 discoveries (full detail = the plan's Clarify log C1–C16):**
+  `FileSource.DOCTOR` already EXISTS (`libs/models/enums.py:53`) — the design's
+  "new member" claim is stale, do not re-add. · `write_confirmed_fate`'s
+  payload compare MUST strip `album_msg_ids` (C8) or every superseded chain
+  reads `edited_confirmed`. · `delivered_refs` gains a `thread_id` column
+  beyond the design's four (C4 — the f8c senders query needs it); General is
+  stored `thread_id=NULL`. · The bare-file marker carries the files-row id
+  (`[file f{id}] {category}`, C2) — the deep-read-by-row-id mandate requires
+  it. · Media-group homogeneity: photos+videos mix, documents do NOT
+  (`telegram-features/references/messages.md:234`) — `partition_for_albums`
+  encodes it. · `capture_and_classify` must NOT double-classify (C12 — skip
+  the fire-and-forget spawn on that path). · Deliberate RED wave at T1–T3:
+  the `insert_raise`/`BrainTurnDeps`/keyboard test re-points are enumerated in
+  the plan — re-point them in the same task, never weaken piecemeal.
+- Mock parity pre-verified: `sendMediaGroup`/`deleteMessages`/`pinChatMessage`
+  routed (`tests/mock_server/server.py:166,176,191`) — no new Telegram method
+  in this phase, `/mock-sync` should be a no-finding pass at Post-work.
 - **The f8a Post-work REVISED the phase's own shipped behaviour** (owner decision
   2026-07-18, after a reviewer fan-out found a cancel/confirm race): see the LOCKED
   block above. The revision commit `8576fadc` carries the full proof chain (7092
@@ -83,6 +103,11 @@ run the dry reuse probe, and write the zero-context TDD plan (≤16 tasks) + sel
   short-circuits in `_worker` before `commits_batch` is consulted).
 
 ## NOT DONE / residual (mandatory)
+- Plan session wrote NO code — every f8b behaviour change is still pending
+  Execute; the plan's RED probes prove current behaviour, not new.
+- process-observations appended this session: 0 (honest zero — no rule/skill
+  defect surfaced; the stale design claim C1 is design content, handled in the
+  plan's Clarify log).
 - **LIVE acceptance of f7+f8a (incl. the delete-at-press revision) on the real
   Telegram dev bot still OWED, owner-run** — the aiogram press/keyboard glue over a
   real group is pytest-proven, not group-live-proven. Restart the dev bot AFTER any
@@ -272,8 +297,9 @@ zero-context reader; every "exists" claim below was code-verified 2026-07-17.
 
 
 ## NEXT
-Plan — invoke `dev-plan` → read the design §4.7–§4.10 (rows 15–23) + the shipped f8a
-substrate at source, then write the zero-context TDD plan and self-verify it.
+Execute — invoke `dev-execute` → implement
+`docs/development/plans/2026-07-18-conveyor-2-file-triage-plan.md` task-by-task
+(14 tasks, TDD, commit per task).
 
 ## OUT of scope
 - f8c `conveyor-2-lab-parity` (design rows 24–31) — queued, seeded at its Post-work.
