@@ -14,7 +14,6 @@ from unittest.mock import AsyncMock
 
 import asyncpg
 import pytest
-
 from pydantic import ValidationError
 
 from libs.flows.observer_proposals import (
@@ -24,8 +23,8 @@ from libs.flows.observer_proposals import (
     FateHookSeams,
     ObserverProposalKind,
     ObserverProposalsRepo,
-    PresserCriterion,
     PressClass,
+    PresserCriterion,
     ProposalConfidence,
     ProposalFate,
     ProposalRow,
@@ -288,10 +287,13 @@ async def test_write_confirmed_fate_edited_chain_records_diff(
     assert after is not None
     assert after.fate is ProposalFate.EDITED_CONFIRMED
     assert after.edit_diff is not None
-    assert after.edit_diff["first"] == _relay_payload().model_dump(mode="json")
-    assert after.edit_diff["final"] == DecisionPayload(body="final").model_dump(
-        mode="json"
-    )
+    # C8: album_msg_ids is stripped from the stored diff on both sides.
+    first_cmp = _relay_payload().model_dump(mode="json")
+    first_cmp.pop("album_msg_ids", None)
+    final_cmp = DecisionPayload(body="final").model_dump(mode="json")
+    final_cmp.pop("album_msg_ids", None)
+    assert after.edit_diff["first"] == first_cmp
+    assert after.edit_diff["final"] == final_cmp
 
 
 @_db_test
@@ -580,3 +582,141 @@ def test_trigger_span_roundtrip_and_empty() -> None:
     span = TriggerSpan(from_message_id=1, to_message_id=9)
     assert TriggerSpan.parse(span.dump()) == span
     assert TriggerSpan.parse({}) is None
+
+
+# ---- f8b T8: evidence albums + album-aware cleanup --------------------------
+
+
+@_db_test
+async def test_record_album_msg_ids_and_album_ids_for_topic(
+    test_pool: asyncpg.Pool,
+) -> None:
+    # A superseded row's album ids surface for cleanup; a confirmed row's drop.
+    repo = _repo(test_pool)
+    chat = next(_chat_ids)
+    pending = await _raise(repo, chat, kind=ObserverProposalKind.VERDICT)
+    await repo.record_album_msg_ids(pending, [901, 902])
+    superseded = await _raise(repo, chat, kind=ObserverProposalKind.VERDICT)
+    await repo.record_album_msg_ids(superseded, [903])
+    await repo.mark_superseded(superseded, pending)  # superseded fate
+    confirmed = await _raise(repo, chat, kind=ObserverProposalKind.RELAY_OUT)
+    await repo.record_album_msg_ids(confirmed, [999])
+    await repo.set_fate(confirmed, ProposalFate.CONFIRMED, actor_id=1)
+
+    ids = await repo.album_ids_for_topic(chat, 7)
+    assert set(ids) == {901, 902, 903}  # pending (NULL) + superseded, NOT confirmed
+
+
+def test_collect_dialog_screen_ids_merges_and_dedupes() -> None:
+    from libs.flows.observer_proposals import collect_dialog_screen_ids
+
+    ids = collect_dialog_screen_ids(
+        {"dialog_msg_ids": [10, 11, 20]},
+        pressed_msg_id=20,
+        proposal_msg_id=11,
+        album_ids=[11, 30, 30],
+    )
+    assert ids == [10, 11, 20, 30]  # deduped + sorted, all sources merged
+
+
+async def test_hook_posts_evidence_album_and_records_ids() -> None:
+    from libs.flows.brain_dialog import ReplyPosted
+    from libs.flows.observer_proposals import build_reply_fate_hook
+
+    repo = AsyncMock(spec=ObserverProposalsRepo)
+    repo.pending_of_kind.return_value = None
+    repo.insert_raise.return_value = 6
+    posted: list[list[int]] = []
+
+    async def _post_album(nos: list[int]) -> list[int]:
+        posted.append(nos)
+        return [701, 702]
+
+    hook = build_reply_fate_hook(
+        proposals=repo,
+        state=AsyncMock(),
+        surface="doctor_1st",
+        contact_id=1,
+        topic=(-100, 7),
+        model="m",
+        trigger_span=None,
+        seams=FateHookSeams(post_evidence_album=_post_album),
+    )
+    await hook(
+        ReplyPosted(
+            body="Вердикт: не годна.",
+            is_confirm=True,
+            facts_raw='{"kind": "verdict", "evidence_file_nos": [3, 5]}',
+            msg_ids=(11,),
+        )
+    )
+    assert posted == [[3, 5]]
+    repo.record_album_msg_ids.assert_awaited_once_with(6, [701, 702])
+
+
+async def test_hook_warns_on_confident_decision_without_evidence() -> None:
+    import structlog.testing
+
+    from libs.flows.brain_dialog import ReplyPosted
+    from libs.flows.observer_proposals import build_reply_fate_hook
+
+    repo = AsyncMock(spec=ObserverProposalsRepo)
+    repo.pending_of_kind.return_value = None
+    repo.insert_raise.return_value = 6
+
+    async def _post_album(nos: list[int]) -> list[int]:
+        raise AssertionError("must not post an album with no evidence")
+
+    hook = build_reply_fate_hook(
+        proposals=repo,
+        state=AsyncMock(),
+        surface="doctor_1st",
+        contact_id=1,
+        topic=(-100, 7),
+        model="m",
+        trigger_span=None,
+        seams=FateHookSeams(post_evidence_album=_post_album),
+    )
+    with structlog.testing.capture_logs() as logs:
+        await hook(
+            ReplyPosted(
+                body="Вердикт: годна.",
+                is_confirm=True,
+                facts_raw='{"kind": "verdict"}',
+                msg_ids=(11,),
+            )
+        )
+    assert any(e["event"] == "observer_confirm_no_evidence" for e in logs)
+    repo.record_album_msg_ids.assert_not_awaited()
+
+
+@_db_test
+async def test_write_confirmed_fate_ignores_album_ids_in_compare(
+    test_pool: asyncpg.Pool,
+) -> None:
+    # C8: album_msg_ids differing along the chain must NOT read as an edit.
+    repo = _repo(test_pool)
+    chat = next(_chat_ids)
+    first = await _raise(
+        repo, chat, kind=ObserverProposalKind.VERDICT, payload=DecisionPayload(body="v")
+    )
+    second = await repo.insert_raise(
+        contact_id=None,
+        surface="doctor_1st",
+        chat_id=chat,
+        thread_id=7,
+        kind=ObserverProposalKind.VERDICT,
+        confidence=ProposalConfidence.CONFIDENT,
+        summary="v",
+        payload=DecisionPayload(body="v"),  # SAME body, album ids will differ
+        trigger_span=None,
+        model="sonnet-5",
+    )
+    await repo.mark_superseded(first, second)
+    await repo.record_album_msg_ids(second, [55, 56])  # only the pressed row
+    row = await repo.get(second)
+    assert row is not None
+    edited = await write_confirmed_fate(repo, row, presser_id=1)
+    assert edited is False  # album-id-only difference is NOT an edit
+    after = await repo.get(second)
+    assert after is not None and after.fate is ProposalFate.CONFIRMED

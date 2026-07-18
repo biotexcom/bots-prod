@@ -15,7 +15,7 @@ never voids; the observer supersedes later.
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
 import structlog
@@ -52,6 +52,7 @@ from libs.flows.observer_proposals import (
     ObserverProposalsRepo,
     ProposalFate,
     ProposalRow,
+    collect_dialog_screen_ids,
     resolve_pending_row,
     write_confirmed_fate,
 )
@@ -305,13 +306,18 @@ async def _run_doctor_cancel(
             chat_id=chat_id,
             thread_id=cb.message.message_thread_id,
         )
-    # Delete-at-press (owner revision): every bot dialog message goes NOW.
+    # Delete-at-press (owner revision): every bot dialog message goes NOW,
+    # including the topic's tracked evidence-album ids (f8b §4.9).
+    album_ids = await proposals.album_ids_for_topic(
+        chat_id, cb.message.message_thread_id
+    )
     await _delete_dialog_screen(
         bot,
         chat_id,
         data,
         pressed_msg_id=cb.message.message_id,
         proposal_msg_id=row.proposal_msg_id if row is not None else None,
+        album_ids=album_ids,
     )
     key = TopicKey(chat_id=chat_id, thread_id=cb.message.message_thread_id)
     flow_run_id = str(data.get("flow_run_id", ""))
@@ -504,15 +510,19 @@ async def _delete_dialog_screen(
     *,
     pressed_msg_id: int,
     proposal_msg_id: int | None,
+    album_ids: Sequence[int] = (),
 ) -> int:
     """Owner revision 2026-07-18 (delete-at-press): every bot dialog message —
-    the pressed confirm, the drafts, a relay's tool-posted proposal — leaves the
-    group the moment a press passes the gate. Returns how many were deleted."""
-    ids = {int(i) for i in data.get("dialog_msg_ids", [])}
-    ids.add(pressed_msg_id)
-    if proposal_msg_id is not None:
-        ids.add(proposal_msg_id)
-    await delete_messages_chunked(bot, chat_id, sorted(ids))
+    the pressed confirm, the drafts, a relay's tool-posted proposal, and its
+    evidence album (f8b §4.9) — leaves the group the moment a press passes the
+    gate. Returns how many were deleted."""
+    ids = collect_dialog_screen_ids(
+        data,
+        pressed_msg_id=pressed_msg_id,
+        proposal_msg_id=proposal_msg_id,
+        album_ids=album_ids,
+    )
+    await delete_messages_chunked(bot, chat_id, ids)
     return len(ids)
 
 
@@ -632,12 +642,16 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
     # the presser never learns about it; a background failure pages the error
     # topic and is repaired by a manual owner operation.
     await _flash_toast(cb, callback_answer, data)
+    album_ids = await proposals.album_ids_for_topic(
+        message.chat.id, message.message_thread_id
+    )
     deleted = await _delete_dialog_screen(
         bot,
         message.chat.id,
         data,
         pressed_msg_id=message.message_id,
         proposal_msg_id=row.proposal_msg_id,
+        album_ids=album_ids,
     )
     logger.info(
         "observer_confirmation_deleted",

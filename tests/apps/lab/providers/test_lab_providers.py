@@ -24,8 +24,8 @@ from libs.lab_link import LabDispatcher
 from libs.llm.engine.claude_process_manager import DENY_ALL_FS
 from libs.models.enums import Surface
 from libs.providers.claude_pools import ClaudePoolProvider
-from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
+from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.storage.blob import BlobStore

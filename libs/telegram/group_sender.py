@@ -31,11 +31,13 @@ import structlog
 from aiogram.exceptions import TelegramRetryAfter
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from aiogram import Bot
     from aiogram.types import (
         ForumTopic,
         InlineKeyboardMarkup,
-        InputMediaDocument,
+        MediaUnion,
         Message,
         ReplyParameters,
     )
@@ -213,20 +215,20 @@ class GroupSender:
     async def send_media_group(
         self,
         chat_id: int,
-        media: list[InputMediaDocument],
+        media: Sequence[MediaUnion],
         *,
         message_thread_id: int,
     ) -> list[Message]:
-        """Post a documents album (2–10 items) as one paced group send. The album
-        caption rides the first item; the General sentinel (1) translates to None."""
+        """Post an album (2–10 items) as one paced group send. Telegram album
+        homogeneity: photos+videos may share one album, documents must be a
+        document-only album (the caller partitions). The album caption rides the
+        first item; the General sentinel (1) translates to None."""
         return await self._submit(
             chat_id,
             kind="send",
             run=lambda: self._bot.send_media_group(
                 chat_id=chat_id,
-                # documents-only album (homogeneous by contract); list is
-                # invariant so the narrower element type needs the widening.
-                media=media,  # type: ignore[arg-type]
+                media=list(media),
                 message_thread_id=self._general_to_none(message_thread_id),
             ),
         )

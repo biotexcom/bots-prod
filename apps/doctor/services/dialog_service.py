@@ -279,6 +279,31 @@ class DoctorDialogService:
             snapshot=snapshot, plan_remaining_ru=facts.plan_remaining_ru
         )
 
+    async def evidence_pairs(
+        self, topic: TopicCase, file_nos: Sequence[int]
+    ) -> list[tuple[str, str]]:
+        """Resolve decision-basis file NUMBERS to `(file_id, kind)` pairs from
+        the case snapshot (f8b §4.9 ALWAYS-SHOW-THE-FILE); an unknown number is
+        skipped with a WARNING (a stale basis never blocks the album post)."""
+        snapshot = await self._case_repo.read_snapshot(topic.case.id)
+        by_no = {
+            ref.file_no: (ref.file_id, ref.kind)
+            for rnd in snapshot.rounds
+            for ref in rnd.file_refs
+        }
+        pairs: list[tuple[str, str]] = []
+        for no in file_nos:
+            pair = by_no.get(no)
+            if pair is None:
+                logger.warning(
+                    "observer_evidence_file_no_unknown",
+                    case_id=topic.case.id,
+                    file_no=no,
+                )
+                continue
+            pairs.append(pair)
+        return pairs
+
     async def touch(self, case_id: int) -> None:
         """Keep the 12h idle sweep off a live interrogation."""
         await self._case_repo.touch_activity(case_id)

@@ -57,6 +57,7 @@ from libs.llm.mcp.registry import (
 from libs.models.enums import Surface
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.telegram.group_sender import GroupSender
+from libs.telegram.media_albums import post_file_albums
 from libs.templates.observer import ObserverTemplates
 
 if TYPE_CHECKING:
@@ -369,13 +370,42 @@ async def _send_relay_files(
     thread_id: int,
     file_ids: list[str],
     kind_by_id: Mapping[str, str],
+) -> list[int]:
+    """Attach the relay's resolved files under the proposal as native albums
+    (f8b §4.9: photos+videos in one album, documents in their own, videos ride
+    natively — closing the old preview's documents-only gap). Returns every
+    posted album message id."""
+    pairs = [(fid, kind_by_id.get(fid, "document")) for fid in file_ids]
+    return await post_file_albums(sender, chat_id, thread_id, pairs)
+
+
+async def _stamp_posted_relay(  # noqa: PLR0913 — the post-side bookkeeping bundle
+    proposals: ObserverProposalsRepo,
+    sender: GroupSender,
+    *,
+    pid: int | None,
+    prev: ProposalRow | None,
+    posted_msg_id: int,
+    chat_id: int,
+    thread_id: int,
+    file_ids: list[str],
+    kind_by_id: Mapping[str, str],
+    surface: str,
 ) -> None:
-    """Attach the relay's resolved files under the proposal (photo by kind)."""
-    for fid in file_ids:
-        if kind_by_id.get(fid) == "photo":
-            await sender.send_photo(chat_id, fid, message_thread_id=thread_id)
-        else:
-            await sender.send_document(chat_id, fid, message_thread_id=thread_id)
+    """Post the relay's files as albums, then (when the fate row exists) stamp
+    the proposal msg id + album ids and supersede the previous pending relay."""
+    album_ids = await _send_relay_files(
+        sender, chat_id, thread_id, file_ids, kind_by_id
+    )
+    if pid is None:
+        return
+    await proposals.set_msg_id(pid, posted_msg_id)
+    if album_ids:
+        await proposals.record_album_msg_ids(pid, album_ids)
+    if prev is not None:
+        await _supersede_prev_relay(
+            proposals, prev, pid, sender=sender, chat_id=chat_id, surface=surface
+        )
 
 
 async def _supersede_prev_relay(
@@ -483,15 +513,18 @@ async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResu
         text=body,
         reply_markup=confirm_keyboard(),
     )
-    await _send_relay_files(
-        sender, chat_id, thread_id, valid.file_ids, kind_by_id
+    await _stamp_posted_relay(
+        proposals,
+        sender,
+        pid=pid,
+        prev=prev,
+        posted_msg_id=posted.message_id,
+        chat_id=chat_id,
+        thread_id=thread_id,
+        file_ids=valid.file_ids,
+        kind_by_id=kind_by_id,
+        surface=surface,
     )
-    if pid is not None:
-        await proposals.set_msg_id(pid, posted.message_id)
-        if prev is not None:
-            await _supersede_prev_relay(
-                proposals, prev, pid, sender=sender, chat_id=chat_id, surface=surface
-            )
     logger.info(
         "observer_proposal_raised",
         pid=pid,

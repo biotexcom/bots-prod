@@ -13,12 +13,13 @@ persists an `observer_proposals` row) and prepends the observer STATE lines
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 from uuid import uuid4
 
 import structlog
 from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import BaseStorage, StorageKey
 from dishka import AsyncContainer
@@ -54,8 +55,38 @@ from libs.llm.engine.claude_process_manager import MODEL_SONNET
 from libs.llm.mcp.registry import MessageId, TelegramUserId, ToolContext
 from libs.models.enums import Surface
 from libs.telegram.group_sender import GroupSender
+from libs.telegram.media_albums import post_file_albums
 
 logger = structlog.get_logger(__name__)
+
+
+def _build_evidence_album_cb(
+    dialog: DoctorDialogService,
+    sender: GroupSender,
+    topic: TopicCase,
+    chat_id: int,
+    thread_id: int,
+) -> Callable[[list[int]], Awaitable[list[int]]]:
+    """The `FateHookSeams.post_evidence_album` impl (f8b §4.9): resolve the
+    confirm's file NUMBERS to (file_id, kind) via the case snapshot, then post
+    them as one album under the just-posted proposal. A Telegram failure is
+    tolerated — return [] and let the proposal stand (human-first)."""
+
+    async def _post(nos: list[int]) -> list[int]:
+        pairs = await dialog.evidence_pairs(topic, nos)
+        if not pairs:
+            return []
+        try:
+            return await post_file_albums(sender, chat_id, thread_id, pairs)
+        except TelegramAPIError as exc:
+            logger.warning(
+                "observer_evidence_album_failed",
+                case_id=topic.case.id,
+                error=str(exc),
+            )
+            return []
+
+    return _post
 
 
 def _deps(  # noqa: PLR0913 — one seam bundle per engine turn (f7 +2 observer args)
@@ -274,6 +305,13 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 seams=FateHookSeams(
                     decision_presser=decision_presser,
                     strip_keyboard=strip_cb,
+                    # f8b §4.9: resolve the confirm's evidence file numbers to
+                    # (file_id, kind) via the snapshot and post them as an album
+                    # under the just-posted proposal; a Telegram failure is
+                    # tolerated (the proposal stands, human-first).
+                    post_evidence_album=_build_evidence_album_cb(
+                        dialog, sender, topic, key.chat_id, key.thread_id or 0
+                    ),
                 ),
             )
             deps = _deps(

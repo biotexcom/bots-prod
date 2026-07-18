@@ -146,7 +146,7 @@ async def test_record_round_writes_delivered_file_refs(
 ) -> None:
     # f8b row 16 writer 1: every dispatched round file lands one FILE ref in
     # the deliveries map, keyed by its posted message id.
-    repo, case, doctor_id = await _seed(db_pool)
+    _repo, case, doctor_id = await _seed(db_pool)
     delivered = AsyncMock(spec=DeliveredRefsRepo)
     svc = await _service(db_pool, doctor_id, _sender(), delivered=delivered)
     await svc.record_round(

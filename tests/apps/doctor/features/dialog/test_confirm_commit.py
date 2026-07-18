@@ -352,6 +352,27 @@ async def test_press_resolves_pending_row_and_runs_confirm_under_lock() -> None:
     await conductor.shutdown()
 
 
+async def test_press_delete_includes_evidence_album_ids() -> None:
+    # f8b §4.9 (grill 10): the topic's tracked evidence-album ids (incl. a
+    # superseded draft's) are deleted WITH the screen — one cleanup home.
+    mocks = _mocks(row=_row(kind=ObserverProposalKind.REPEAT_ENTRY))
+    mocks["proposals"].album_ids_for_topic.return_value = [701, 702]
+    conductor = _conductor()
+    seen: list[ToolContext] = []
+    state = await _state(MemoryStorage())  # dialog_msg_ids [601, 610]
+    container = make_async_container(_Deps(conductor=conductor, **mocks))
+    handler = _handler("on_doctor_confirm")
+    cb = _cb()
+    async with container() as request:
+        with patch(f"{_MODULE}.confirm_turn", _fake_confirm_decision(seen)):
+            await handler(
+                cb, state=state, callback_answer=MagicMock(), dishka_container=request
+            )
+            await asyncio.sleep(0.05)
+    assert cb.bot.delete_messages.await_args.args == (_GROUP, [601, 610, 701, 702])
+    await conductor.shutdown()
+
+
 async def test_repeat_entry_success_deletes_all_including_pressed_confirm() -> None:
     # f8a §4.3 (R3): a non-verdict decision leaves NOTHING bot-authored — the
     # pressed confirm (610) is deleted TOO, unlike a verdict (edited-in-place).

@@ -27,8 +27,8 @@ from libs.flows.observer_proposals import (
     ProposalFate,
 )
 from libs.providers.claude_pools import ClaudePoolProvider
-from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
+from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
 from scheduled_jobs import _run_lab_topic_sweep_once
 

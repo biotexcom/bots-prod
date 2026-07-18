@@ -25,6 +25,7 @@ from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.services.dialog_service import TopicCase
 from apps.doctor.services.relay_executor import RelayExecutor
 from libs.doctor_link import CandidateDoctorSink
+from libs.flows.delivered_refs import DeliveredKind, DeliveredRefsRepo
 from libs.flows.observer_proposals import (
     ObserverProposalKind,
     ObserverProposalsRepo,
@@ -32,7 +33,6 @@ from libs.flows.observer_proposals import (
     ProposalFate,
     ProposalRow,
 )
-from libs.flows.delivered_refs import DeliveredKind, DeliveredRefsRepo
 from libs.lab_link import LabDispatcher
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.telegram.group_sender import GroupSender

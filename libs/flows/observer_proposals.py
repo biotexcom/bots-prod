@@ -186,13 +186,19 @@ class DesignatedPresser:
 
 @dataclass(frozen=True, slots=True)
 class FateHookSeams:
-    """The runner's per-raise customization of the shared fate hook (f8a): the
-    decision presser stamped on a decision raise, and the strip-keyboard callback
-    that pulls a SUPERSEDED proposal's buttons the moment the newer raise lands
-    (§4.4). Both default off (the lab passes no presser)."""
+    """The runner's per-raise customization of the shared fate hook (f8a/f8b):
+    the decision presser stamped on a decision raise, the strip-keyboard
+    callback that pulls a SUPERSEDED proposal's buttons the moment the newer
+    raise lands (§4.4), and the evidence-album callback that posts a confident
+    decision's `evidence_file_nos` as a media group under the just-posted
+    proposal (§4.9 ALWAYS-SHOW-THE-FILE). All default off (the lab passes
+    neither presser nor album seam)."""
 
     decision_presser: DesignatedPresser | None = None
     strip_keyboard: Callable[[int], Awaitable[None]] | None = None
+    # nos -> posted album message ids ([] on a tolerated Telegram failure — the
+    # seam impl logs it; the raise still stands, human-first).
+    post_evidence_album: Callable[[list[int]], Awaitable[list[int]]] | None = None
 
 
 # The default no-op seams (frozen singleton — B008: no call in an arg default).
@@ -413,6 +419,40 @@ class ObserverProposalsRepo:
             pid,
             event_id,
         )
+
+    async def record_album_msg_ids(self, pid: int, ids: list[int]) -> None:
+        """Stamp the evidence-album message ids on the proposal row (f8b §4.9)
+        so ✅/◀/supersede cleanup can delete them with the screen."""
+        await self._pool.execute(
+            "UPDATE call_bot.observer_proposals"
+            " SET payload = payload || jsonb_build_object('album_msg_ids', $2::jsonb)"
+            " WHERE id = $1",
+            pid,
+            ids,  # the jsonb codec encodes the list; `::jsonb` keeps it an array
+        )
+
+    async def album_ids_for_topic(
+        self, chat_id: int, thread_id: int | None
+    ) -> list[int]:
+        """Every tracked album message id of the topic whose proposal is still
+        deletable — fate NULL (pending) or SUPERSEDED (a discarded draft); rows
+        with a terminal confirmed/cancelled/expired fate drop out (C7). The
+        verdict record's album is untracked, so it is never returned here."""
+        recs = await self._pool.fetch(
+            f"SELECT payload -> 'album_msg_ids' AS ids"
+            f" FROM call_bot.observer_proposals WHERE {_TOPIC_WHERE}"
+            " AND payload ? 'album_msg_ids'"
+            " AND (fate IS NULL OR fate = $3)",
+            chat_id,
+            thread_id,
+            ProposalFate.SUPERSEDED.value,
+        )
+        ids: list[int] = []
+        for rec in recs:
+            raw = rec["ids"]
+            if isinstance(raw, list):
+                ids.extend(int(i) for i in raw)
+        return ids
 
     async def bump_wrong_role(self, pid: int) -> None:
         """Count a rights-refused ✅ press on this proposal (analytics)."""
@@ -696,6 +736,11 @@ def build_reply_fate_hook(
                 chat_id=chat_id,
                 thread_id=thread_id,
             )
+            # f8b §4.9 ALWAYS-SHOW-THE-FILE: a CONFIDENT decision confirm carries
+            # its basis file NUMBERS in `evidence_file_nos` — the seam resolves
+            # them to files and posts the album under the just-posted proposal.
+            if is_decision and confidence is ProposalConfidence.CONFIDENT:
+                await _post_evidence_album(proposals, seams, pid, facts)
             if prev is not None:
                 await proposals.mark_superseded(prev.id, pid)
                 # f8a §4.4: strip the superseded proposal's keyboard the moment
@@ -723,6 +768,52 @@ def build_reply_fate_hook(
             )
 
     return hook
+
+
+def _without_album_ids(payload: dict[str, Any]) -> dict[str, Any]:
+    """The payload minus its `album_msg_ids` bookkeeping key (C8 compare)."""
+    return {k: v for k, v in payload.items() if k != "album_msg_ids"}
+
+
+def collect_dialog_screen_ids(
+    data: dict[str, Any],
+    *,
+    pressed_msg_id: int,
+    proposal_msg_id: int | None,
+    album_ids: Sequence[int],
+) -> list[int]:
+    """The ONE ✅/◀ screen-cleanup collector (f8b grill 10): the FSM
+    `dialog_msg_ids` + the pressed message + the proposal message + every
+    tracked evidence-album id — deduped and sorted, so a delete removes the
+    whole screen INCLUDING albums (which live on the row, not the FSM)."""
+    ids: set[int] = {int(m) for m in data.get("dialog_msg_ids", [])}
+    ids.add(pressed_msg_id)
+    if proposal_msg_id is not None:
+        ids.add(proposal_msg_id)
+    ids.update(int(i) for i in album_ids)
+    return sorted(ids)
+
+
+async def _post_evidence_album(
+    proposals: ObserverProposalsRepo,
+    seams: FateHookSeams,
+    pid: int,
+    facts: dict[str, Any],
+) -> None:
+    """Post a confident decision's evidence album under the just-posted
+    proposal and stamp its ids on the row (f8b §4.9). An empty
+    `evidence_file_nos` on a confident decision is a WARNING (C11 — the
+    always-show-the-file guarantee is analytics-visible, not enforced here)."""
+    nos = [n for n in facts.get("evidence_file_nos", []) if isinstance(n, int)]
+    if not nos:
+        logger.warning("observer_confirm_no_evidence", pid=pid)
+        return
+    if seams.post_evidence_album is None:
+        return
+    ids = await seams.post_evidence_album(nos)
+    if ids:
+        await proposals.record_album_msg_ids(pid, ids)
+        logger.info("observer_evidence_album_posted", pid=pid, count=len(ids))
 
 
 async def resolve_pending_row(
@@ -765,14 +856,19 @@ async def write_confirmed_fate(
     `observer_proposal_confirmed` log lines — the field sets differ per surface
     (stable analytics keys, logging.md §8)."""
     first = await proposals.chain_first_payload(row.id)
-    edited = first != row.payload
+    # C8: album_msg_ids is per-row bookkeeping (the pressed row has it, the
+    # chain head does not) — strip it from BOTH sides so a superseded chain
+    # never reads as an edit purely because its album ids differ.
+    first_cmp = _without_album_ids(first)
+    final_cmp = _without_album_ids(row.payload)
+    edited = first_cmp != final_cmp
     if edited:
         await proposals.set_fate(
             row.id,
             ProposalFate.EDITED_CONFIRMED,
             actor_id=presser_id,
             actor_role=actor_role,
-            edit_diff={"first": first, "final": row.payload},
+            edit_diff={"first": first_cmp, "final": final_cmp},
             effect_event_id=effect_event_id,
         )
     else:

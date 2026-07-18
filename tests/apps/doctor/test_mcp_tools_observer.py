@@ -236,9 +236,40 @@ async def test_propose_relay_resolves_file_nos_and_posts_proposal() -> None:
     # the proposal message wears the 3-button confirm keyboard
     send_kw = m.sender.send_message.await_args.kwargs
     assert send_kw["reply_markup"] is not None
-    # the resolved files ride along (photo by kind, document by kind)
+    # the resolved files ride along (photo by kind, document by kind — each a
+    # single-file partition) and their ids are recorded on the row (f8b §4.9)
     m.sender.send_photo.assert_awaited_once()
     m.sender.send_document.assert_awaited_once()
+    m.proposals.record_album_msg_ids.assert_awaited_once_with(900, [611, 612])
+
+
+async def test_propose_relay_posts_media_group_and_records_album() -> None:
+    # f8b §4.9: two same-kind files ride as ONE media group (video included),
+    # not a per-file loop — the previous documents-only preview gap.
+    m = _Mocks()
+    m.case_repo.read_snapshot.return_value = DoctorCaseSnapshot(
+        header=CaseHeader(passport_file_id="pp", program="surrogate", girl_name="К"),
+        rounds=[
+            CaseRound(
+                no=1,
+                kind="primary",
+                send_id=5,
+                file_refs=[
+                    FileRefEntry(file_no=3, file_id="f-a", kind="photo"),
+                    FileRefEntry(file_no=4, file_id="f-b", kind="video"),
+                ],
+            )
+        ],
+    )
+    m.sender.send_media_group.return_value = [
+        MagicMock(message_id=701),
+        MagicMock(message_id=702),
+    ]
+    tool = _tool("propose_relay")
+    result = await tool.run(_relay_args(file_nos=[3, 4]), _ctx(_Container(m)))
+    assert not result.get("is_error")
+    m.sender.send_media_group.assert_awaited_once()
+    m.proposals.record_album_msg_ids.assert_awaited_once_with(900, [701, 702])
 
 
 async def test_propose_relay_supersedes_and_strips_the_previous_pending() -> None:

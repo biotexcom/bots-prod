@@ -35,8 +35,8 @@ from libs.doctor_link import CandidateDoctorSink, CaseHistoryReader
 from libs.files.capture import FileCaptureService
 from libs.lab_link import LabDispatcher
 from libs.providers.claude_pools import ClaudePoolProvider
-from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
+from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.storage.blob import BlobStore

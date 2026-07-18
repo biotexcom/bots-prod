@@ -6,14 +6,13 @@
 - `libs.vision.prompt` — shared JSON-extraction preamble for every vision eye
 - `libs.llm.capture.*` — brain-dialog capture stack → `cards-libs-llm.md`
 - `libs.providers.dialog_capture` — DI wiring for the dialog recorder
-- `libs.flows.topic_turns` — per-topic Redis line queue + debounce/FIFO conductor
 - `libs.providers.topic_turns` — DI wiring for the per-topic queue + conductor
 - `libs.telegram.direct_address` — «is the bot being addressed» predicate for group dialogs
-- `libs.flows.observer_proposals` — observer proposal fate persistence + STATE lines
 - `libs.providers.observer_proposals` — DI wiring for the proposal fate repo
-- `libs.flows.delivered_refs` — deliveries map: (chat, message) → what the bot delivered
+- `libs.flows.*` — observer proposals · deliveries map · topic-turn queue → `cards-libs-flows.md`
 - `libs.providers.delivered_refs` — DI wiring for the deliveries-map repo
 - `libs.files.markers` — brain-facing glance marker for a captured bare file
+- `libs.telegram.media_albums` — file→album build/partition/post over GroupSender
 
 ### libs.core.uzbek_latin
 `libs/core/uzbek_latin.py`
@@ -45,8 +44,10 @@
   no-op edit suppression, same-message edit coalescing). Never call
   `bot.send_*`/`bot.edit_*` directly for group traffic.
 - **Extension points:** `send_message/photo/document/video`,
-  `send_media_group` (2–10 documents album, caption on the first item, one
-  paced group action), `edit_message_text/caption/reply_markup` (native
+  `send_media_group` (2–10 items — a `Sequence[MediaUnion]`, caption on the
+  first item, one paced group action; the CALLER partitions for Telegram
+  homogeneity — see `libs.telegram.media_albums`),
+  `edit_message_text/caption/reply_markup` (native
   `reply_parameters` quoting on sends), `pin_chat_message`;
   `message_thread_id` accepts the General pseudo-id and translates it to the
   wire-correct `None` (`_general_to_none`, F-2A-1).
@@ -84,43 +85,6 @@
 - **Example:** `make_async_container(DialogCaptureProvider(),
   context={asyncpg.Pool: pool})`.
 
-### libs.flows.topic_turns
-`libs/flows/topic_turns.py`
-**Card scope:** paths `libs/flows/topic_turns.py` · verified `284724ad`
-- **Use when:** ANY group surface where MANY writers drive ONE brain dialog and
-  their lines must be batched (debounce) + FIFO-ordered + restart-safe. Push each
-  human line as a `TopicLine` via `conductor.submit(key, line, urgent=…)` (f7:
-  a line may carry additive `file_id`/`file_kind` — captioned media; old queued
-  lines still load, add-with-default); register ONE `TopicBatchRunner` per
-  `Surface` with `register_runner`. The conductor debounces a burst into one
-  runner call (`QUIET_WINDOW_S`/`MAX_BATCH_WAIT_S`/`MAX_BATCH_LINES`),
-  serializes per topic, and re-runs uncommitted batches on restart via
-  `flush_pending_on_startup`. The runner returns a `TurnOutcome`
-  (`POSTED`/`SILENT`/`REBUILD`/`DROPPED`/`FAILED`); the self-documenting
-  `TurnOutcome.commits_batch` decides the trim — `REBUILD` (newer lines landed)
-  and `FAILED` (f8a §4.5 engine error, retry pending) KEEP the lines queued,
-  every other outcome trims them (peek-then-commit — a crash never loses a human
-  line).
-- **Extension points:** `register_runner(surface, runner)` per surface;
-  `run_exclusive(key, coro_factory)` spawns a supervised task that AWAITS the
-  topic lock (f7 press path — never a try-acquire): an in-flight turn finishes
-  first, then the press executes — a racing line neither blocks nor voids the
-  press (the old `submit_exclusive`/`try_begin_exclusive`/`SYNTHETIC_CONFIRM_PRESS`
-  trio died with it, f7 T4); `BatchInfo.force_post` caps the rebuild loop.
-  Timers/locks/workers are process-local BY DESIGN (D2) — single process is
-  architecture-LOCKED (`main.md`). f8a failure surface: a `FAILED` turn arms an
-  escalating retry in the conductor and records the `observer:last_turn_done`
-  heartbeat on success; `working_hours_elapsed(since, now)` (09:00–21:00 Tashkent,
-  `WORKING_DAY`) is the watchman's staleness clock — a night stall does not age
-  until the working day resumes.
-- **NOT for / do not merge with:** `apps.lab.features.board.intake_batch` — a
-  per-SEND *file-pack* UX collector with DB-journal durability and per-consumer
-  anchor branching. Recorded wrong-abstraction verdict (design §2): different
-  durability substrate (DB vs Redis LIST), different unit (send vs topic),
-  per-consumer branching. Do NOT unify.
-- **Example** (doctor dialog `setup`):
-  `conductor.register_runner(Surface.DOCTOR_OPERATOR, build_doctor_batch_runner(container))`
-
 ### libs.providers.topic_turns
 `libs/providers/topic_turns.py`
 **Card scope:** paths `libs/providers/topic_turns.py` · verified `96825d54`
@@ -152,52 +116,6 @@
 - **Example** (both dialog handlers):
   `await conductor.submit(key, line, urgent=await is_direct_address(msg))`.
 
-### libs.flows.observer_proposals
-`libs/flows/observer_proposals.py`
-**Card scope:** paths `libs/flows/observer_proposals.py` · verified `8576fadc`
-- **Use when:** a group brain surface raises a PROPOSAL (decision / clarify /
-  relay) and its fate must persist for analytics + the brain-improvement loop —
-  `ObserverProposalsRepo` (insert-before-post `insert_raise`, first-terminal-wins
-  `set_fate`, `mark_superseded`, relay sent/answered stamps, `bump_wrong_role`,
-  pending/open/recent readers, sweep `expire_pending_for_topic`); plus the pure
-  STATE composer `build_observer_state_lines` (the three English-labelled brain
-  lines — labels are pinned interface tokens),
-  `brain_version_at_boot` (git sha of `ai/`, fallback `unknown`), and
-  `resolve_pending_row` (the ✅/◀ PRESS-side row resolve: FSM stash first, the
-  topic's latest pending row as the fallback, None on a stale keyboard) — the
-  doctor and lab dialog handlers each had a byte-identical private copy of this
-  until the simplification pass unified them here (post-f7). f8a press protocol:
-  `DesignatedPresser` (+ `PresserCriterion`) is the who-may-press snapshot stamped
-  at raise (duty doctor for decisions, author for a `qa` relay — `PressClass`);
-  `pending_by_msg_id` resolves the pressed row under the topic lock;
-  `build_strip_keyboard_cb` strips a superseded proposal's keyboard;
-  `write_confirmed_fate` is the shared CONFIRMED/EDITED_CONFIRMED write
-  (post-work dedup — doctor fate, lab commit and RelayExecutor all ride it);
-  `record_relay_event_id` makes the RelayExecutor resume idempotent;
-  `FateHookSeams` bundles the hook's injectable side-effects. Owner revision
-  2026-07-18: the press-error stash (`set_press_error`/`last_press_error`) is
-  RETIRED — press failures page the error topic; screens are deleted AT the
-  press by the HANDLERS (delete-at-press), never by this module. f8b typed
-  boundary: `RelayOutPayload` / `DecisionPayload` / `ClarifyPayload` (frozen
-  Pydantic, `extra="allow"` for jsonb evolution) + `parse_payload(kind, dict)`
-  — an unknown recipient/shape is a LOUD `ValidationError`, never a silent
-  route; `TriggerSpan` (frozen dataclass, `dump()`/`parse()`) replaces the
-  2-key span dict; `insert_raise` takes the typed payload + span,
-  `ProposalRow.payload` stays the raw jsonb dict (consumers parse).
-- **Extension points:** new fate = new `ProposalFate` member + text value (no db
-  enum); new proposal kind = `ObserverProposalKind` member; the analytics
-  derivatives (inbox / scorecard / misses / latencies) stay SQL QUERIES over the
-  table — never new code; `build_reply_fate_hook` (the runners' shared
-  `on_reply_posted` impl, now `FateHookSeams`-parameterised) lands here in f7 Task 4.
-- **NOT for / do not merge with:** `libs.llm.capture.*` (conversations, not
-  proposals — capture records what was SAID, this records what was PROPOSED and
-  what became of it); `libs.flows.preconfirm` (manager-side DM confirm flow).
-  The repo RAISES; callers own the degrade policy (capture.repo pattern).
-- **Example:** `pid = await repo.insert_raise(contact_id=…, surface="doctor_1st",
-  chat_id=…, thread_id=…, kind=ObserverProposalKind.RELAY_OUT,
-  confidence=ProposalConfidence.CONFIDENT, summary=…, payload=…,
-  trigger_span=…, model=…)`.
-
 ### libs.providers.observer_proposals
 `libs/providers/observer_proposals.py`
 **Card scope:** paths `libs/providers/observer_proposals.py` · verified `16ef377e`
@@ -211,36 +129,6 @@
   capture recorder — a distinct APP singleton over the same Pool).
 - **Example:** `make_async_container(ObserverProposalsProvider(),
   context={asyncpg.Pool: pool})`.
-
-### libs.flows.delivered_refs
-`libs/flows/delivered_refs.py`
-**Card scope:** paths `libs/flows/delivered_refs.py` · verified f8b-T4
-- **Use when:** a bot delivery (file / person-message) into a group topic or a
-  manager DM must be findable LATER by its (chat_id, message_id) — the f8b
-  deliveries map (`call_bot.delivered_refs`, mig conduit/010, design §4.8).
-  `DeliveredRefsRepo`: UPSERT `record` (rebuilds re-write), batched `get_many`
-  (`= ANY`, one round-trip), `recent_manager_senders` (the f8c asking-manager
-  resolve — distinct newest-first `manager_msg` senders per thread). Pure
-  helpers: `reply_ref_suffix(ref)` renders the INPUT-line suffix
-  `(reply to: file {no} — {label})` for kind FILE, None otherwise;
-  `reply_line_suffix(reply_to_message_id, reply_quote, resolved)` is the ONE
-  reply-suffix rule both group surfaces share (resolved FILE ref → file
-  reference, else the raw `«quote»`, else None — doctor `compose_batch` + lab
-  `_compose_prompt` both call it). Delivery
-  call sites NEVER call `repo.record` raw — they ride the degrading wrapper
-  `record_delivered_ref(...)` (C15: narrow asyncpg catch →
-  `delivered_ref_record_failed` WARNING; a lost row only costs the raw-quote
-  fallback, never the delivery).
-- **Extension points:** new delivered kind = `DeliveredKind` member + a ref-key
-  contract line in the `DeliveredRef` docstring (jsonb-additive, database.md
-  §20); `lab_answer` is reserved — its first writer is f8c General relays.
-- **NOT for / do not merge with:** `libs.flows.observer_proposals` (what was
-  PROPOSED and its fate — this maps what was DELIVERED); the FSM
-  `dialog_msg_ids` (screen-cleanup tracking, ephemeral). General thread rows
-  store `thread_id=NULL`.
-- **Example:** `await record_delivered_ref(repo, chat_id=cfg.tg_group_id,
-  message_id=mid, thread_id=case.topic_thread_id, kind=DeliveredKind.FILE,
-  ref={"file_no": 1, "file_id": fid, "case_id": case_id}, case_id=case_id)`.
 
 ### libs.providers.delivered_refs
 `libs/providers/delivered_refs.py`
@@ -272,3 +160,25 @@
   (`libs.files.capture` — this is only the display marker).
 - **Example** (doctor bare-file branch): `file_marker_line(rid,
   FileCategory.ANALYSIS_FORM)` → `"[file f77] analysis_form"`.
+
+### libs.telegram.media_albums
+`libs/telegram/media_albums.py`
+**Card scope:** paths `libs/telegram/media_albums.py` · verified f8b-T8
+- **Use when:** a set of `(file_id, kind)` files must ride as native albums
+  directly under a group message (f8b §4.9 ALWAYS-SHOW-THE-FILE) —
+  `post_file_albums(sender, chat_id, thread_id, pairs)` posts them over the
+  paced `GroupSender` and returns every posted message id: a single file →
+  one kind-dispatched send, each ≥2 chunk → one `send_media_group`. It
+  encapsulates Telegram album homogeneity (`partition_for_albums`:
+  photos+videos share an album, documents go in their own; chunked at ≤10) and
+  the 3-way `input_media_for(kind, file_id, caption)` (moved out of
+  `relay_executor._input_media` — one home). Videos ride natively (closes the
+  documents-only preview gap).
+- **Extension points:** `input_media_for` / `partition_for_albums` are pure and
+  reusable on their own; a caption on the first item is the caller's job.
+- **NOT for / do not merge with:** `RelayExecutor._compose_dm` (DM caption/
+  text-first rules differ — recorded wrong-abstraction tripwire); the fate-row
+  album BOOKKEEPING (`observer_proposals.record_album_msg_ids` /
+  `album_ids_for_topic` — this module only POSTS, the repo tracks the ids).
+- **Example** (propose-relay / evidence-album seam): `album_ids = await
+  post_file_albums(sender, chat_id, thread_id, [(fid, kind), ...])`.

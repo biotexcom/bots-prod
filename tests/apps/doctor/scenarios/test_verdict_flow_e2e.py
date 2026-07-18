@@ -55,8 +55,8 @@ from libs.flows.brain_dialog import BrainDialogSG
 from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
 from libs.models.enums import Surface
 from libs.providers.claude_pools import ClaudePoolProvider
-from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
+from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.providers.topic_turns import TopicTurnsProvider
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker

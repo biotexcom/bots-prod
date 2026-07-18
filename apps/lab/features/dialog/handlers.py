@@ -44,6 +44,7 @@ from libs.flows.observer_proposals import (
     ObserverProposalsRepo,
     ProposalFate,
     ProposalRow,
+    collect_dialog_screen_ids,
     resolve_pending_row,
     write_confirmed_fate,
 )
@@ -220,10 +221,16 @@ async def _run_lab_cancel(
     proposals = await dishka_container.get(ObserverProposalsRepo)
     chat_id = cb.message.chat.id
     thread_id = cb.message.message_thread_id
-    # Delete-at-press (owner revision 2026-07-18): the screen goes NOW.
-    draft_ids = {int(i) for i in data.get("dialog_msg_ids", [])}
-    draft_ids.add(cb.message.message_id)
-    await delete_messages_chunked(bot, cfg.group_id, sorted(draft_ids))
+    # Delete-at-press (owner revision 2026-07-18): the screen goes NOW,
+    # including the topic's tracked evidence-album ids (f8b §4.9).
+    album_ids = await proposals.album_ids_for_topic(chat_id, thread_id)
+    draft_ids = collect_dialog_screen_ids(
+        data,
+        pressed_msg_id=cb.message.message_id,
+        proposal_msg_id=None,
+        album_ids=album_ids,
+    )
+    await delete_messages_chunked(bot, cfg.group_id, draft_ids)
     key = TopicKey(chat_id=chat_id, thread_id=thread_id)
 
     async def _cancel_body() -> None:
@@ -286,13 +293,17 @@ async def _run_lab_confirm(
         return
     force_uz()
     # Delete-at-press (owner revision 2026-07-18): the confirm screen + every
-    # bot draft leave the group NOW; the recording runs behind the lock and the
-    # operator never learns about it (failures page the error topic).
-    press_ids = {int(i) for i in data.get("dialog_msg_ids", [])}
-    press_ids.add(cb.message.message_id)
-    if row is not None and row.proposal_msg_id is not None:
-        press_ids.add(row.proposal_msg_id)
-    await delete_messages_chunked(bot, cfg.group_id, sorted(press_ids))
+    # bot draft + tracked evidence-album ids (f8b §4.9) leave the group NOW; the
+    # recording runs behind the lock and the operator never learns about it
+    # (failures page the error topic).
+    album_ids = await proposals.album_ids_for_topic(cfg.group_id, thread_id)
+    press_ids = collect_dialog_screen_ids(
+        data,
+        pressed_msg_id=cb.message.message_id,
+        proposal_msg_id=row.proposal_msg_id if row is not None else None,
+        album_ids=album_ids,
+    )
+    await delete_messages_chunked(bot, cfg.group_id, press_ids)
     logger.info(
         "observer_confirmation_deleted", group_id=cfg.group_id, count=len(press_ids)
     )

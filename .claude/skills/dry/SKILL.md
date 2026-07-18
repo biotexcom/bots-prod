@@ -103,6 +103,8 @@ has a card is extended or composed per its card — never re-invented.
   provider, per-topic queue/conductor, observer proposal fates, deliveries map.
 - [cards-libs-llm.md](cards-libs-llm.md) — `libs/llm/capture` components: the
   brain-dialog capture stack (model · repo · recorder).
+- [cards-libs-flows.md](cards-libs-flows.md) — `libs/flows` components: observer
+  proposal fates, the deliveries map, the per-topic turn queue/conductor.
 
 Find a component by concept: `grep -il "<concept>" .claude/skills/dry/cards-*.md`.
 A new zone gets its own `cards-<zone>.md` beside this file — the card parser

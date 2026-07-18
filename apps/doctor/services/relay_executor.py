@@ -19,12 +19,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import structlog
-from aiogram.types import (
-    InputMediaDocument,
-    InputMediaPhoto,
-    InputMediaVideo,
-    MediaUnion,
-)
+from aiogram.types import MediaUnion
 
 from libs.core.timezone import now_tashkent
 from libs.core.uzbek_latin import guard_uzbek_latin
@@ -34,6 +29,7 @@ from libs.flows.observer_proposals import (
     parse_payload,
     write_confirmed_fate,
 )
+from libs.telegram.media_albums import input_media_for
 
 if TYPE_CHECKING:
     from aiogram import Bot
@@ -53,15 +49,6 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 _CAPTION_MAX = 1024
-
-
-def _input_media(kind: str, fid: str, caption: str | None) -> MediaUnion:
-    """One album item by its snapshot kind (photo/video/document 3-way)."""
-    if kind == "photo":
-        return InputMediaPhoto(media=fid, caption=caption)
-    if kind == "video":
-        return InputMediaVideo(media=fid, caption=caption)
-    return InputMediaDocument(media=fid, caption=caption)
 
 
 class RelayExecutor:
@@ -306,7 +293,7 @@ class RelayExecutor:
             media: list[MediaUnion] = []
             for i, (fid, _kind) in enumerate(files):
                 cap = text if (i == 0 and caption_fits) else None
-                media.append(_input_media(media_kind, fid, cap))
+                media.append(input_media_for(media_kind, fid, cap))
             if not caption_fits:
                 msg = await self._bot.send_message(chat_id=chat_id, text=text)
                 ids.append(msg.message_id)
