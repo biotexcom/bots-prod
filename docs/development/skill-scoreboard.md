@@ -53,3 +53,48 @@ other 9,004 / 89,362 (n=428). Window totals: output 67.98M · fresh-input 523.18
 | process-retro | 2 | `5e799b2c` 2026-07-05 (P12 adds step 8b same day as this seed) | — |
 | commit | 1 | `7410d8ed` 2026-02-26 | — |
 | (singles: artifact-design, superpowers:writing-skills, python-layered-architecture, telegram-features) | 1 each | external | — |
+
+## Window 2026-07-13 → 2026-07-18 (retro run #3; runs from `others/retro/2026-07-18.stats.txt`)
+
+Stage medians per session, output / fresh-input:
+Design 306,301 / 2,546,200 (n=13) · Plan 322,622 / 1,506,805 (n=13) ·
+Execute 1,071,080 / 6,640,343 (n=12) · Post-work 509,020 / 2,557,319 (n=14) ·
+other 11,264 / 116,159 (n=239). Window totals: output 37.99M · fresh-input 264.98M.
+(Execute output +121% vs the seed — workload, not diet regression: one long conveyor-2 f8a
+16-task march, 289 commits. Design output −28%, consistent with P10/P11 leaner rules.)
+
+Did-it-help = verification of changes applied in the PRIOR window (P1–P13, 07-12/13); full table in
+`retro-reports/2026-07-18.md`. Summary: 10/13 holding · **P1 recurred** (aux index sweep) ·
+**P13 side-effect** (leftover-worktree phantom-RED). This window applied 0 changes (unattended).
+
+| Skill / command | Runs | Last change | Did it help (prior-window change verified) |
+|---|---|---|---|
+| dev-hand-off | 38 | `f5f9a57e` 2026-07-12 (P9) | ✅ English seeds held — no Russian hand-off row |
+| dev-post-work | 14 | `f2c43291` 2026-07-13 (P13 + §6 main..HEAD) | ⚠️ isolation works; leftover-worktree phantom-RED surfaced → report proposal 1 |
+| dev-plan | 13 | `050c8b6e` 2026-07-14 | ⚠️ holding; finer doc-miss/self-consistency gaps → proposals 4/5 |
+| dry | 13 | `48ce8055` 2026-07-12 | ⚠️ held; card-freshness report-only gap → proposal 6 |
+| dev-ai-brain | 13 | `f2c43291` 2026-07-13 | ⚠️ held; Russian-in-brain recurred → proposal 9 |
+| dev-system-spec | 13 | `222bb14b` 2026-07-11 | ⚠️ held; keying-claim-at-source gap → proposal 2 |
+| dev-design | 13 | `79c13f1a` 2026-07-14 | ✅ pre-mortem grill ran 10×, no genre-adapt friction |
+| superpowers:writing-plans | 12 | external | — |
+| dev-execute | 12 | `19034634` 2026-07-12 (P6) | ✅ no masked-exit row; new per-task-gate gaps → proposals 3/6 |
+| superpowers:executing-plans | 12 | external | — |
+| lint | 11 | `3e86e0b8` 2026-07-04 | — |
+| test-quality | 11 | `d84a9881` 2026-03-06 | — (proposal 9 targets it) |
+| audit | 11 | `d9bf204e` 2026-06-29 (§8 main..HEAD rider 07-13) | ✅ phase-range scan held |
+| pre-mortem | 10 | external | — |
+| tighten-types | 8 | external | — |
+| try-except | 8 | external | ✅ caught ф2 unwrapped-invariant (proposal 5 evidence) |
+| superpowers:test-driven-development | 8 | external | — |
+| e2e | 7 | `09fee681` 2026-07-04 | — |
+| db-audit | 6 | `ae5fe628` 2026-06-30 | — |
+| mock-sync | 6 | `6c83474c` 2026-06-30 | ✅ parity drift-lock now shipped (ф5) |
+| claude-api | 5 | external | — |
+| dev-manager-skill | 5 | `62d9578e` 2026-06-30 | ⚠️ rule-7 drift audit only runs when a phase touches the skill → parked |
+| superpowers:brainstorming | 4 | external | — |
+| superpowers:writing-skills | 3 | external | — |
+| harden-skill | 2 | `a2b73d27` 2026-07-03 | — |
+| skill-creator | 2 | external | — |
+| perf | 2 | external | — |
+| process-retro | (this run) | `d95e9f10` 2026-07-13 (P12 refinement) | ✅ stats.txt consumed + scoreboard written |
+| (singles: review-pr, receiving-code-review, deep-research, python-layered-architecture, python-design-patterns) | 1 each | external/built-in | — |
