@@ -24,7 +24,7 @@ subdirectory CLAUDE.md files, and `@import`ed files.
 Claude runs everything; terminal-only commands carry their Claude-executable equivalent.
 EVERY repair:
 - `claude-md-improver` (installed plugin skill) — BEFORE the edit (baseline rubric score +
-  findings) and AFTER it (score not lower, findings closed).
+  findings) and AFTER it (score not lower — a judgment signal, not a hard gate; findings closed).
 - Per-line conciseness test: "would removing this cause Claude to make mistakes? If not, cut."
 - Fresh-agent load probe — the GREEN standard in the recipe below.
 SITUATIONAL:
@@ -58,8 +58,7 @@ A repair that finds a line in the wrong home MOVES it verbatim instead of reword
 2. Audit through the INSTALLED `claude-md-management` plugin — the improver's rubric
    (commands · architecture · gotchas · conciseness · currency · actionability). Do not
    reinvent or copy its rubric. `/doctor`'s trim proposal is a second opinion.
-3. Conciseness test per line (official): "Would removing this cause Claude to make mistakes?
-   If not, cut."
+3. Conciseness test per line — as defined once in the tool map above.
 4. Prefer MOVING over deleting — route by the tree above.
 5. GREEN: a fresh zero-context agent states which instructions it sees and demonstrates the
    corrected behaviour on the same scenario that proved RED. (`/context` is the terminal-only
