@@ -1,7 +1,6 @@
 ---
 name: webapp-test
 description: Write and run unit tests for webapp JS functions using node:test (built-in, no npm).
-disable-model-invocation: true
 ---
 Write unit tests for pure JS functions in webapp/, run them, fix failures.
 

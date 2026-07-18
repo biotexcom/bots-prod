@@ -1,13 +1,14 @@
 ---
 name: harden-skill
-description: Use when an existing skill or slash-command is unreliable — its steps get silently skipped, its content is stale or wrong, or it is not invoked when it should be.
+description: Use when an existing skill, slash-command, .claude/rules/* rule, or hook is unreliable — its steps get silently skipped, its content is stale or wrong, a rule's promise has no enforcement, a hook false-fires or misses, or it is not invoked when it should be.
 allowed-tools: Read Edit Write Grep Bash(git *) Bash(jq *) Bash(chmod *) Bash(cp *) Bash(printf *) Bash(echo *) Bash(cat *) Task WebSearch WebFetch
 ---
 
 # harden-skill
 
-Take ANY skill (content-agnostic — its instructions don't matter) and perfect it so the
-model cannot SILENTLY skip a step, and so its content is actually correct/current.
+Take ANY skill, slash-command, `.claude/rules/*` rule, or hook (content-agnostic — its
+instructions don't matter) and perfect it so the model cannot SILENTLY skip a step, and so its
+content is actually correct/current. Per-type mechanics: §Artifact types.
 
 **The honest guarantee:** every step is accounted for at the end — `DONE + evidence` or
 `SKIP + reason` — and a hook forbids finishing until that ledger is complete. A skip is never
@@ -24,16 +25,54 @@ bug — a mis-transcribed template — this design removes).
 Spine = what is deterministically verifiable. Appendix = unverified best-effort.
 Create one todo per spine step; show every diff (Guardrails).
 
+## Routing — this skill vs its neighbours (each is MANDATORY, not advisory)
+- CREATE a new skill → ALWAYS via `skill-creator` (structure + description-triggering
+  optimization + evals). A hand-rolled new skill is a defect.
+- WRITE/edit skill prose → ALWAYS read `superpowers:writing-skills` first (style +
+  pressure-testing the wording; it is a plugin — read-only, never edit it). Where it disagrees
+  with the official docs fetched in §0, the docs win.
+- REPAIR an unreliable / stale / skipped skill, command, rule, or hook → THIS skill, full spine.
+
 ## Guardrails
 - Apply edits, then SHOW the diff — never silently.
 - Project files only; NEVER edit a global `~/.claude/skills/*` (shared) — propose a rewrite instead.
 - `.claude/settings.json`: APPEND to existing hook arrays, never clobber.
 - Scope to the target. `.claude/{skills,hooks,settings.json}` + `CLAUDE.md` are owner-governed —
   this is the sanctioned tool, but still show diffs.
+- `.claude/rules/*` and `CLAUDE.md` repairs: apply ONLY after the owner's explicit go for that
+  specific change — propose first, never land them in the same breath as the diagnosis.
 
 ---
 
 # Spine (verifiable — always)
+
+## 0. Live sources — every invocation (MANDATORY, first)
+Fetch TODAY's guidance before touching the target; model memory is never a source:
+- Claude Code / skill / hook / plugin mechanics → live official docs via a `claude-code-guide` agent.
+- External-world claims → WebSearch, verified at the primary source. Community patterns →
+  optional input; re-verify each against a primary source before adopting. (Library-API claims
+  inside the target → `context7`, conditional — see §2.)
+Mirror rule: NO fetched fact (a limit, a version, a "current" number) is hardcoded into the repaired
+artifact — numbers rot when the docs change; write a live-lookup instruction into the artifact
+instead. Dated snapshots belong in reports/journals only.
+Then write the work marker `others/harden/marker.md` — three lines: `target: <path>` ·
+`date: <today>` · `docs-fetch: <source url>`. The write-gate hook
+(`require-harden-marker.sh`) BLOCKS every Edit/Write into `.claude/{skills,commands,rules,hooks}/`
+while this marker is absent — repairs cannot bypass this pipeline silently. Delete the marker at §7.
+
+## Artifact types — what RED and enforcement mean per type
+
+| Target | Defect proof (RED, BEFORE editing) | Enforcement shape |
+|---|---|---|
+| skill / slash-command | zero-context executability probe fails on the old wording | full spine: ledger (§3) + choke-point hook (§4) |
+| `.claude/rules/*` rule | an absolute promise with no guard (grep: no test/hook enforces it) | a deterministic guard (drift-lock test or hook) — or reword the promise into guidance |
+| hook script | scenario battery REDs: fires when it must · silent when it must not · quoted/heredoc text does not false-trip · post-fix run passes | fix + keep the battery as the §5-style proof (fake stdin JSON, expected exit codes) |
+
+**Repair pipeline (every repair, any type):** §0 sources → §1 intake → §2 reality audit → prove the
+defect BEFORE editing (RED above; a defect you cannot demonstrate is a proposal, not a repair) →
+edit → the SAME experiment goes GREEN. Probe cost scales with the edit: a 3-line insertion gets a
+single-agent simulated-state probe, never a full stage simulation. Commit with an explicit pathspec,
+stage and commit in SEPARATE Bash calls; journal the repair (process-observations / apply journal).
 
 ## 1. Intake — enumerate steps + claims
 Read the target in full. Extract: (a) its STEPS (numbered or implied — whatever they are);
@@ -44,7 +83,8 @@ versions, "current/latest" assertions.
 Verify every reference against reality; fix what is stale/wrong and cite the source in the report:
 - **in-repo** (files / functions / commands / paths) → `grep` the repo; confirm they exist & match.
 - **external** (library APIs, SDK signatures, service behaviour, version / "current" claims) →
-  research via `context7` / `WebSearch` / `WebFetch` — never trust model memory.
+  research via `context7` (MANDATORY for every library-API claim the target teaches — e.g. an
+  aiogram/asyncpg skill) / `WebSearch` / `WebFetch` — never trust model memory.
 - **executability** — is each instruction runnable as written? (paths resolve, commands valid).
 
 ## 3. Per-step ledger — the accountability artifact
@@ -101,9 +141,15 @@ echo '{"cwd":"<root>"}' | .claude/hooks/stop-ledger-gate.sh
 ```
 
 ## 6. Static checks (cheap, verifiable)
-frontmatter valid (`name` letters/digits/hyphens; ≤1024 chars) · body <500 lines · no
-ASCII-art / persona padding · `description` = "Use when…" CONDITIONS only, no workflow paraphrase ·
-references one level deep.
+frontmatter valid (`name` letters/digits/hyphens; `description` within the CURRENT official limits —
+numbers come from the §0 fetch, never from memory) · body under the CURRENT official SKILL.md
+ceiling (§0) · no ASCII-art / persona padding · `description` = "Use when…" CONDITIONS only, no
+workflow paraphrase · references one level deep.
+Oversized target → split DATA into one-level reference files (the `dry` cards pattern): each part
+serves ONE lookup purpose, is linked from SKILL.md with what-it-contains + when-to-load, and carries
+NO frontmatter (one skill = one frontmatter, in SKILL.md). House cap — ours to own, not a doc fact:
+≤500 lines per part (a loaded part costs context exactly like a SKILL.md). PROSE is shortened,
+never sharded.
 
 ## 7. Report — state plainly what you did
 steps enumerated · reality-audit findings + fixes (with sources) · the ledger requirement added ·

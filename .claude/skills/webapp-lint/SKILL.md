@@ -1,7 +1,6 @@
 ---
 name: webapp-lint
 description: Run Biome linter + formatter on webapp JS/CSS files. Fix all issues.
-disable-model-invocation: true
 ---
 Run Biome on webapp/ files. Fix all issues found.
 

@@ -1,7 +1,6 @@
 ---
 name: webapp-audit
 description: Audit webapp code against all 7 webapp skills using parallel subagents. Check architecture, styles, forms, performance, SDK usage, and testing checklist.
-disable-model-invocation: true
 ---
 Audit webapp code by launching 7 parallel subagents — one per skill. Each subagent reads its skill + references, reads all webapp/ code, and reports violations.
 
