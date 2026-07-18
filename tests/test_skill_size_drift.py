@@ -14,6 +14,7 @@ from __future__ import annotations
 from tests.boundary_helpers import iter_repo_files
 
 _HOUSE_CAP_LINES = 500
+_RULE_CAP_LINES = 100  # owner spec: over the cap -> split by domain, children inherit the parent prefix (handlers-* precedent)
 
 
 def test_skill_and_command_files_within_house_cap() -> None:
@@ -26,6 +27,18 @@ def test_skill_and_command_files_within_house_cap() -> None:
     assert offenders == [], (
         "skill/command file over the 500-line cap — shorten prose or split DATA into "
         "one-level parts (harden-skill §6):\n" + "\n".join(offenders)
+    )
+
+
+def test_rule_files_within_owner_cap() -> None:
+    offenders = [
+        f"{p}: {n} lines"
+        for p in iter_repo_files(suffix=".md", under=".claude/rules")
+        if (n := len(p.read_text(encoding="utf-8").splitlines())) > _RULE_CAP_LINES
+    ]
+    assert offenders == [], (
+        "rule file over the 100-line owner cap — split by DOMAIN with the parent-prefix "
+        "naming (harden-skill rules.md §House cap):\n" + "\n".join(offenders)
     )
 
 
