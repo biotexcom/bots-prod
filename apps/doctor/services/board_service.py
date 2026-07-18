@@ -14,6 +14,7 @@ surface, not vanish in a done-callback.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import batched
 from typing import TYPE_CHECKING, Literal
@@ -73,6 +74,7 @@ from libs.flows.delivered_refs import (
     DeliveredRefsRepo,
     record_delivered_ref,
 )
+from libs.telegram.media_albums import post_file_albums
 from libs.topics.topic_service import GENERAL_THREAD_ID, TopicService, is_thread_gone
 
 if TYPE_CHECKING:
@@ -530,6 +532,7 @@ class DoctorBoardService:
         thread_id: int,
         verdict: RecordedVerdict,
         actor_id: int,
+        evidence: Sequence[tuple[str, str]] = (),
     ) -> None:
         """Everything the doctor SEES after ✅ (§4.8) — the verdict event is
         already committed, so nothing here may undo it.
@@ -588,6 +591,23 @@ class DoctorBoardService:
                 message_id=verdict_mid,
                 error=str(exc),
             )
+
+        # f8b §4.9: the verdict record keeps its evidence album adjacent — post
+        # it AFTER the pin. The record is already posted+pinned, so an album
+        # failure degrades LOUD (evidence adjacency, not the record itself). The
+        # album ids are NOT tracked (a verdict record is permanent — C7).
+        if evidence:
+            try:
+                await post_file_albums(
+                    self._sender, cfg.tg_group_id, thread_id, evidence
+                )
+            except _DEGRADE_ERRORS as exc:
+                logger.error(
+                    "doctor_verdict_album_failed",
+                    case_id=case_id,
+                    message_id=verdict_mid,
+                    error=str(exc),
+                )
 
         tail = verdict_tail(kind, has_plan=has_treatment or has_analyses)
         glyphs = verdict_glyphs(

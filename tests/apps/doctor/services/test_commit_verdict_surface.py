@@ -194,6 +194,62 @@ async def test_record_posts_fresh_into_the_topic_and_pins() -> None:
     repo.insert_event.assert_awaited_once()
 
 
+async def test_commit_verdict_posts_evidence_album_after_pin() -> None:
+    # f8b §4.9: the verdict record keeps its evidence album, posted AFTER the pin.
+    repo = _case_repo()
+    sender = AsyncMock()
+    calls: list[str] = []
+    sender.send_message.side_effect = lambda *a, **k: (
+        calls.append("post"),
+        MagicMock(message_id=999),
+    )[1]
+    sender.pin_chat_message.side_effect = lambda *a, **k: calls.append("pin")
+    sender.send_media_group.side_effect = lambda *a, **k: (
+        calls.append("album"),
+        [MagicMock(message_id=1)],
+    )[1]
+    await service_commit_with_evidence(
+        _service(case_repo=repo, sender=sender),
+        evidence=[("p1", "photo"), ("p2", "photo")],
+    )
+    # order: record post → pin → album
+    assert calls == ["post", "pin", "album"]
+    sender.send_media_group.assert_awaited_once()
+
+
+async def test_commit_verdict_album_failure_degrades() -> None:
+    # A Telegram failure on the album degrades LOUD — the record chain completes.
+    repo = _case_repo()
+    sender = AsyncMock()
+    sender.send_message.return_value = MagicMock(message_id=999)
+    sender.send_photo.side_effect = TelegramNetworkError(
+        method=MagicMock(), message="down"
+    )
+    with structlog.testing.capture_logs() as logs:
+        await service_commit_with_evidence(
+            _service(case_repo=repo, sender=sender), evidence=[("p1", "photo")]
+        )
+    assert any(e["event"] == "doctor_verdict_album_failed" for e in logs)
+    repo.insert_event.assert_awaited_once()  # the VERDICT_COMMITTED event still landed
+
+
+async def service_commit_with_evidence(
+    service: DoctorBoardService, *, evidence: list[tuple[str, str]]
+) -> None:
+    await service.commit_verdict_surface(
+        case_id=_CASE_ID,
+        thread_id=_THREAD,
+        verdict=RecordedVerdict(
+            text="Вердикт: не годна.",
+            kind=DoctorVerdictKind.CURE_FIRST,
+            has_treatment=True,
+            has_analyses=True,
+        ),
+        actor_id=500,
+        evidence=evidence,
+    )
+
+
 async def test_a_failed_pin_degrades_and_the_chain_continues() -> None:
     repo = _case_repo()
     sender = AsyncMock()

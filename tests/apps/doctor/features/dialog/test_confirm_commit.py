@@ -352,6 +352,61 @@ async def test_press_resolves_pending_row_and_runs_confirm_under_lock() -> None:
     await conductor.shutdown()
 
 
+async def test_on_success_passes_evidence_pairs() -> None:
+    # f8b §4.9: the confirm's `evidence_file_nos` resolve to (file_id, kind)
+    # pairs and reach commit_verdict_surface for the record's album.
+    from apps.doctor.models.snapshot import (
+        CaseHeader,
+        CaseRound,
+        DoctorCaseSnapshot,
+        FileRefEntry,
+    )
+
+    mocks = _mocks(row=_designated_row(kind=ObserverProposalKind.VERDICT))
+    mocks["case_repo"].read_snapshot.return_value = DoctorCaseSnapshot(
+        header=CaseHeader(passport_file_id="pp", program="surrogate", girl_name="К"),
+        rounds=[
+            CaseRound(
+                no=1,
+                kind="primary",
+                send_id=5,
+                file_refs=[FileRefEntry(file_no=3, file_id="ev-3", kind="photo")],
+            )
+        ],
+    )
+    conductor = _conductor()
+    seen: list[ToolContext] = []
+    state = FSMContext(
+        storage=MemoryStorage(), key=topic_storage_key(_GROUP, _THREAD, 1)
+    )
+    await state.set_state(BrainDialogSG.in_dialog)
+    await state.set_data(
+        {
+            "case_id": _CASE_ID,
+            "contact_id": 77,
+            "flow_run_id": "f-1",
+            "dialog_msg_ids": [601, 610],
+            "confirm_body": "Вердикт: не годна.",
+            "confirm_facts": '{"kind": "verdict", "evidence_file_nos": [3]}',
+            "initiator_id": _DOCTOR_TG,
+            "speaker_map": {"601": _DOCTOR_TG},
+            "pending_proposal_id": _PID,
+        }
+    )
+    container = make_async_container(_Deps(conductor=conductor, **mocks))
+    handler = _handler("on_doctor_confirm")
+    cb = _cb()
+    async with container() as request:
+        with patch(f"{_MODULE}.confirm_turn", _fake_confirm(seen, commits=True)):
+            await handler(
+                cb, state=state, callback_answer=MagicMock(), dishka_container=request
+            )
+            await _wait(lambda: mocks["board"].commit_verdict_surface.await_count > 0)
+    kwargs = mocks["board"].commit_verdict_surface.await_args.kwargs
+    assert kwargs["evidence"] == [("ev-3", "photo")]
+    await conductor.shutdown()
+
+
 async def test_press_delete_includes_evidence_album_ids() -> None:
     # f8b §4.9 (grill 10): the topic's tracked evidence-album ids (incl. a
     # superseded draft's) are deleted WITH the screen — one cleanup home.

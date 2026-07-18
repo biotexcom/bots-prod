@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: f42677ce · symbols 578 · documented 318 · undocumented 260 -->
+<!-- generated: eef254aa · symbols 578 · documented 318 · undocumented 260 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -285,9 +285,9 @@
 `register_tool(tool) -> None` · `libs/llm/mcp/registry.py:169`
 
 ## relay
-`relay_no_manager() -> str` — Appended to the proposal when the girl has no assigned manager at ✅ · `libs/templates/observer.py:44`
-`relay_preview_to_lab() -> str` — The lab-bound relay preview header (RU mirror above the UZ text). · `libs/templates/observer.py:39`
-`relay_preview_to_manager() -> str` — The relay-proposal preview header (recipient line, design §4.3). · `libs/templates/observer.py:33`
+`relay_no_manager() -> str` — Appended to the proposal when the girl has no assigned manager at ✅ · `libs/templates/observer.py:45`
+`relay_preview_to_lab() -> str` — The lab-bound relay preview header (RU mirror above the UZ text). · `libs/templates/observer.py:40`
+`relay_preview_to_manager(name) -> str` — The relay-proposal preview header naming the manager (f8b §3.1 R2, · `libs/templates/observer.py:33`
 
 ## replace
 `replace_primary_phone_on_conn(conn, contact_id, phone) -> None` · `libs/ad_intake/protocols.py:37`

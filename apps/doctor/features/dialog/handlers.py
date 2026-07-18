@@ -15,6 +15,7 @@ never voids; the observer supersedes later.
 from __future__ import annotations
 
 import contextlib
+import json
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
@@ -503,6 +504,25 @@ async def _write_decision_fate(
     )
 
 
+async def _resolve_evidence_pairs(
+    dialog: DoctorDialogService, topic: TopicCase, facts_raw: object
+) -> list[tuple[str, str]]:
+    """The confirm's `evidence_file_nos` → (file_id, kind) pairs (f8b §4.9).
+    A missing / malformed facts stash yields no album — the record still posts."""
+    if not isinstance(facts_raw, str) or not facts_raw:
+        return []
+    try:
+        facts = json.loads(facts_raw)
+    except (ValueError, TypeError):
+        return []
+    if not isinstance(facts, dict):
+        return []
+    nos = [n for n in facts.get("evidence_file_nos", []) if isinstance(n, int)]
+    if not nos:
+        return []
+    return await dialog.evidence_pairs(topic, nos)
+
+
 async def _delete_dialog_screen(
     bot: Bot,
     chat_id: int,
@@ -687,6 +707,11 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
             # `verdict_committed` — constructing the enum FAILS LOUD if the two
             # signals ever drift (a rejected girl once rendered as accepted).
             kind = DoctorVerdictKind(signals.verdict_kind or "")
+            # f8b §4.9: the verdict record keeps its evidence album — resolve the
+            # confirm's `evidence_file_nos` to (file_id, kind) pairs.
+            evidence = await _resolve_evidence_pairs(
+                dialog, topic, fresh.get("confirm_facts")
+            )
             # Owner revision 2026-07-18: the pressed confirm was deleted AT the
             # press, so the verdict record is always POSTED FRESH + pinned.
             await board.commit_verdict_surface(
@@ -699,6 +724,7 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
                     has_analyses=signals.verdict_has_analyses,
                 ),
                 actor_id=cb.from_user.id,
+                evidence=evidence,
             )
         # A non-verdict decision (repeat-entry / program-switch) needs no
         # surface work: the confirmation was deleted at the press; the recolor

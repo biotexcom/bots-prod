@@ -31,10 +31,11 @@ class ObserverTemplates:
         )
 
     @staticmethod
-    def relay_preview_to_manager() -> str:
-        """The relay-proposal preview header (recipient line, design §4.3).
-        Wording NOT owner-fixed — flagged in the phase hand-off for review."""
-        return _t(ru="📨 Менеджеру:", uz="📨 Menejerga:")
+    def relay_preview_to_manager(name: str) -> str:
+        """The relay-proposal preview header naming the manager (f8b §3.1 R2,
+        owner-fixed RU verbatim — replaces the nameless «📨 Менеджеру:»). The
+        doctor group is force-RU; the UZ half mirrors it with the name."""
+        return _t(ru=f"📨 Менеджеру {name}:", uz=f"📨 Menejer {name}ga:")
 
     @staticmethod
     def relay_preview_to_lab() -> str:

@@ -294,9 +294,11 @@ def _validate_relay(
 
 async def _require_assigned_manager(
     ctx: ToolContext, case: DoctorCase
-) -> ToolResult | None:
+) -> ToolResult | str:
     """G7: resolve the girl's manager NOW — none → the brain must ask in words
-    instead of raising a dead relay. None = she has one, carry on."""
+    instead of raising a dead relay. Returns the manager's display name (f8b R2:
+    the relay-preview header NAMES the manager); a refusal `ToolResult` when she
+    has none."""
     contacts = await ctx.container.get(ContactByIdReader)
     try:
         contact = await contacts.get_by_id(case.contact_id)
@@ -310,7 +312,9 @@ async def _require_assigned_manager(
             "question in the topic instead of a relay",
             ctx,
         )
-    return None
+    checker = await ctx.container.get(ManagerAuthChecker)
+    manager = await checker.get_by_telegram_id(contact.assigned_to)
+    return manager.pseudonym if manager is not None else str(contact.assigned_to)
 
 
 async def _relay_presser(
@@ -439,10 +443,12 @@ async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResu
     valid = _validate_relay(args, ctx, _file_ids_by_no(snapshot))
     if not isinstance(valid, _RelayArgs):
         return valid
+    manager_name = ""
     if valid.recipient == "manager":
-        refusal = await _require_assigned_manager(ctx, case)
-        if refusal is not None:
-            return refusal
+        resolved_manager = await _require_assigned_manager(ctx, case)
+        if not isinstance(resolved_manager, str):
+            return resolved_manager  # the refusal
+        manager_name = resolved_manager
 
     registry = await ctx.container.get(DoctorRegistry)
     presser_result = await _relay_presser(ctx, registry, case, valid)
@@ -454,7 +460,7 @@ async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResu
         ref.file_id: ref.kind for rnd in snapshot.rounds for ref in rnd.file_refs
     }
     header = (
-        ObserverTemplates.relay_preview_to_manager()
+        ObserverTemplates.relay_preview_to_manager(manager_name)
         if valid.recipient == "manager"
         else ObserverTemplates.relay_preview_to_lab()
     )
