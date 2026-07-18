@@ -71,6 +71,8 @@ while this marker is absent — repairs cannot bypass this pipeline silently. De
 Per-type deep references (open ONLY the one matching the target; each ≤500 lines — house cap,
 enforced by `tests/test_skill_size_drift.py`; split by topic keeping the name prefix, e.g.
 `claude-md-*`; parts carry no frontmatter):
+- A skill / its parts → [skills.md](skills.md) (triggering mechanics, frontmatter map,
+  invocation-health-first recipe — the most common target).
 - CLAUDE.md / memory file → [claude-md.md](claude-md.md) (loading chain, imports, tool map,
   content routing tree, RED set; recipe routes through the `claude-md-management` plugin).
 - `.claude/rules/*` rule → [rules.md](rules.md) (paths-scoping mechanics, promise-without-guard
