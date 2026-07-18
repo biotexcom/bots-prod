@@ -5,6 +5,7 @@ from dishka import Provider
 from libs.providers.ad_intake import AdIntakeProvider
 from libs.providers.classifier import ClassifierProvider
 from libs.providers.claude_pools import ClaudePoolProvider
+from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.files import FilesProvider
 from libs.providers.infra import InfraProvider
@@ -42,4 +43,6 @@ def get_libs_providers() -> list[Provider]:
         TopicTurnsProvider(),
         # f7: observer proposal fates (manual per DI §6).
         ObserverProposalsProvider(),
+        # f8b: the deliveries map (manual per DI §6).
+        DeliveredRefsProvider(),
     ]

@@ -1,0 +1,173 @@
+"""DeliveredRefsRepo against a real worker DB (migration conduit/010) plus the
+module's pure helper (`reply_ref_suffix`) and the degrading writer wrapper.
+
+delivered_refs rows persist across tests (the observer_proposals precedent —
+no TRUNCATE), so every test uses its own unique chat_id from the module
+counter and never collides."""
+
+from __future__ import annotations
+
+import itertools
+from unittest.mock import AsyncMock
+
+import asyncpg
+import pytest
+import structlog.testing
+
+from libs.flows.delivered_refs import (
+    DeliveredKind,
+    DeliveredRef,
+    DeliveredRefsRepo,
+    record_delivered_ref,
+    reply_ref_suffix,
+)
+
+_db_test = pytest.mark.asyncio(loop_scope="session")
+
+# Unique per test — rows persist across tests in the worker's session DB.
+_chat_ids = itertools.count(-1_010_000_001, -1)
+
+
+@_db_test
+async def test_record_and_get_many_roundtrip(test_pool: asyncpg.Pool) -> None:
+    repo = DeliveredRefsRepo(test_pool)
+    chat = next(_chat_ids)
+    await repo.record(
+        chat_id=chat,
+        message_id=100,
+        thread_id=7,
+        kind=DeliveredKind.FILE,
+        ref={"file_no": 1, "file_id": "f-1", "case_id": 5, "label": "analysis_form"},
+    )
+    await repo.record(
+        chat_id=chat,
+        message_id=101,
+        thread_id=None,  # the General thread stores NULL (C4)
+        kind=DeliveredKind.MANAGER_MSG,
+        ref={"sender_id": 4001, "event_id": None},
+    )
+    found = await repo.get_many(chat, [100, 101])
+    assert set(found) == {100, 101}
+    assert found[100].kind is DeliveredKind.FILE
+    assert found[100].ref["file_no"] == 1
+    assert found[100].thread_id == 7
+    assert found[101].kind is DeliveredKind.MANAGER_MSG
+    assert found[101].thread_id is None
+
+
+@_db_test
+async def test_record_upsert_overwrites(test_pool: asyncpg.Pool) -> None:
+    repo = DeliveredRefsRepo(test_pool)
+    chat = next(_chat_ids)
+    await repo.record(
+        chat_id=chat,
+        message_id=200,
+        thread_id=7,
+        kind=DeliveredKind.FILE,
+        ref={"file_no": 1, "file_id": "f-old"},
+    )
+    # A rebuild re-writes the same (chat, message) — last write wins.
+    await repo.record(
+        chat_id=chat,
+        message_id=200,
+        thread_id=7,
+        kind=DeliveredKind.FILE,
+        ref={"file_no": 2, "file_id": "f-new"},
+    )
+    found = await repo.get_many(chat, [200])
+    assert found[200].ref == {"file_no": 2, "file_id": "f-new"}
+
+
+@_db_test
+async def test_get_many_missing_ids_absent(test_pool: asyncpg.Pool) -> None:
+    repo = DeliveredRefsRepo(test_pool)
+    chat = next(_chat_ids)
+    await repo.record(
+        chat_id=chat,
+        message_id=300,
+        thread_id=None,
+        kind=DeliveredKind.FILE,
+        ref={},
+    )
+    found = await repo.get_many(chat, [300, 999])
+    assert set(found) == {300}
+    assert await repo.get_many(chat, []) == {}
+
+
+@_db_test
+async def test_recent_manager_senders_newest_first_distinct(
+    test_pool: asyncpg.Pool,
+) -> None:
+    repo = DeliveredRefsRepo(test_pool)
+    chat = next(_chat_ids)
+    for mid, sender in ((400, 4001), (401, 4002), (402, 4001)):
+        await repo.record(
+            chat_id=chat,
+            message_id=mid,
+            thread_id=None,
+            kind=DeliveredKind.MANAGER_MSG,
+            ref={"sender_id": sender, "event_id": None},
+        )
+    # A FILE row never counts as a sender.
+    await repo.record(
+        chat_id=chat,
+        message_id=403,
+        thread_id=None,
+        kind=DeliveredKind.FILE,
+        ref={"file_id": "f-x"},
+    )
+    senders = await repo.recent_manager_senders(chat, None)
+    assert senders == [4001, 4002]  # newest first, deduped
+
+
+def test_reply_ref_suffix_file_with_and_without_no() -> None:
+    with_no = DeliveredRef(
+        chat_id=-1,
+        message_id=1,
+        thread_id=7,
+        kind=DeliveredKind.FILE,
+        ref={"file_no": 3, "label": "analysis_form"},
+    )
+    assert reply_ref_suffix(with_no) == "(reply to: file 3 — analysis_form)"
+    without_no = DeliveredRef(
+        chat_id=-1,
+        message_id=2,
+        thread_id=None,
+        kind=DeliveredKind.FILE,
+        ref={"file_no": None, "label": "ultrasound_video"},
+    )
+    assert reply_ref_suffix(without_no) == "(reply to: file — ultrasound_video)"
+    no_label = DeliveredRef(
+        chat_id=-1,
+        message_id=3,
+        thread_id=None,
+        kind=DeliveredKind.FILE,
+        ref={"file_no": 4},
+    )
+    assert reply_ref_suffix(no_label) == "(reply to: file 4 — file)"
+    manager_msg = DeliveredRef(
+        chat_id=-1,
+        message_id=4,
+        thread_id=None,
+        kind=DeliveredKind.MANAGER_MSG,
+        ref={"sender_id": 1},
+    )
+    assert reply_ref_suffix(manager_msg) is None
+
+
+async def test_record_delivered_ref_degrades_on_db_error() -> None:
+    # C15: a lost ref row only costs the reply-resolution fallback — the
+    # delivery itself must never break on a DB failure.
+    repo = AsyncMock(spec=DeliveredRefsRepo)
+    repo.record.side_effect = asyncpg.PostgresError("boom")
+    with structlog.testing.capture_logs() as logs:
+        await record_delivered_ref(
+            repo,
+            chat_id=-1,
+            message_id=5,
+            thread_id=None,
+            kind=DeliveredKind.FILE,
+            ref={},
+            case_id=9,
+        )
+    assert any(e["event"] == "delivered_ref_record_failed" for e in logs)

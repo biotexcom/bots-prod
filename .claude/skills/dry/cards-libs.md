@@ -13,6 +13,8 @@
 - `libs.telegram.direct_address` — «is the bot being addressed» predicate for group dialogs
 - `libs.flows.observer_proposals` — observer proposal fate persistence + STATE lines
 - `libs.providers.observer_proposals` — DI wiring for the proposal fate repo
+- `libs.flows.delivered_refs` — deliveries map: (chat, message) → what the bot delivered
+- `libs.providers.delivered_refs` — DI wiring for the deliveries-map repo
 
 ### libs.core.uzbek_latin
 `libs/core/uzbek_latin.py`
@@ -260,3 +262,41 @@
   capture recorder — a distinct APP singleton over the same Pool).
 - **Example:** `make_async_container(ObserverProposalsProvider(),
   context={asyncpg.Pool: pool})`.
+
+### libs.flows.delivered_refs
+`libs/flows/delivered_refs.py`
+**Card scope:** paths `libs/flows/delivered_refs.py` · verified f8b-T4
+- **Use when:** a bot delivery (file / person-message) into a group topic or a
+  manager DM must be findable LATER by its (chat_id, message_id) — the f8b
+  deliveries map (`call_bot.delivered_refs`, mig conduit/010, design §4.8).
+  `DeliveredRefsRepo`: UPSERT `record` (rebuilds re-write), batched `get_many`
+  (`= ANY`, one round-trip), `recent_manager_senders` (the f8c asking-manager
+  resolve — distinct newest-first `manager_msg` senders per thread). Pure
+  helper `reply_ref_suffix(ref)` renders the INPUT-line suffix
+  `(reply to: file {no} — {label})` for kind FILE, None otherwise. Delivery
+  call sites NEVER call `repo.record` raw — they ride the degrading wrapper
+  `record_delivered_ref(...)` (C15: narrow asyncpg catch →
+  `delivered_ref_record_failed` WARNING; a lost row only costs the raw-quote
+  fallback, never the delivery).
+- **Extension points:** new delivered kind = `DeliveredKind` member + a ref-key
+  contract line in the `DeliveredRef` docstring (jsonb-additive, database.md
+  §20); `lab_answer` is reserved — its first writer is f8c General relays.
+- **NOT for / do not merge with:** `libs.flows.observer_proposals` (what was
+  PROPOSED and its fate — this maps what was DELIVERED); the FSM
+  `dialog_msg_ids` (screen-cleanup tracking, ephemeral). General thread rows
+  store `thread_id=NULL`.
+- **Example:** `await record_delivered_ref(repo, chat_id=cfg.tg_group_id,
+  message_id=mid, thread_id=case.topic_thread_id, kind=DeliveredKind.FILE,
+  ref={"file_no": 1, "file_id": fid, "case_id": case_id}, case_id=case_id)`.
+
+### libs.providers.delivered_refs
+`libs/providers/delivered_refs.py`
+**Card scope:** paths `libs/providers/delivered_refs.py` · verified f8b-T4
+- **Use when:** the DI wiring for the deliveries-map repo —
+  `DeliveredRefsProvider` provides the APP-scope `DeliveredRefsRepo` over the
+  shared Pool. Manually listed in `get_libs_providers()` (DI §6).
+- **Extension points:** none — one `@provide` with `yield`.
+- **NOT for / do not merge with:** `libs.providers.observer_proposals` (the
+  fate repo — a distinct APP singleton over the same Pool).
+- **Example:** resolved via `get_libs_providers()`; consumers inject
+  `DeliveredRefsRepo`.

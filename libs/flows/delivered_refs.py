@@ -1,0 +1,178 @@
+"""Deliveries map — what the bot delivered where (f8b design §4.8, row 16).
+
+One row per bot-delivered message/file in the group topics and manager DMs:
+`(chat_id, message_id) -> kind + ref`. The reply→file resolution (row 17)
+reads it to turn a quoted reply into a first-class file reference; the f8c
+asking-manager resolution scans a thread's recent `manager_msg` senders.
+Repo-beside-flow (the `observer_proposals` precedent); imports libs only.
+The repo RAISES; delivery call sites ride the degrading wrapper
+`record_delivered_ref` (C15 — a lost row only costs the reply-resolution
+fallback, never the delivery). No `@stamina.retry` (the Pool reconnects).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import TYPE_CHECKING, Any
+
+import asyncpg
+import structlog
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+logger = structlog.get_logger(__name__)
+
+
+class DeliveredKind(StrEnum):
+    """What the delivered message was — the reply-resolution dispatch key."""
+
+    FILE = "file"
+    MANAGER_MSG = "manager_msg"
+    LAB_ANSWER = "lab_answer"  # reserved: first writer is f8c (General relays)
+
+
+@dataclass(frozen=True, slots=True)
+class DeliveredRef:
+    """One delivered_refs row (jsonb `ref` already decoded by the codec)."""
+
+    chat_id: int
+    message_id: int
+    thread_id: int | None
+    kind: DeliveredKind
+    ref: dict[str, Any]
+    # ref keys by kind (documented contract, jsonb-additive per database.md §20):
+    #   file:        file_no int|null, file_id str, case_id|send_id int,
+    #                album_key str|null, label str|null
+    #   manager_msg: sender_id int|null, event_id int|null
+    #   lab_answer:  event_id int
+
+
+_UPSERT = """
+INSERT INTO call_bot.delivered_refs (chat_id, message_id, thread_id, kind, ref)
+VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (chat_id, message_id) DO UPDATE
+    SET thread_id = excluded.thread_id, kind = excluded.kind,
+        ref = excluded.ref, created_at = now()
+"""
+
+
+class DeliveredRefsRepo:
+    """asyncpg persistence for the deliveries map; raises — callers degrade."""
+
+    __slots__ = ("_pool",)
+
+    def __init__(self, pool: asyncpg.Pool) -> None:
+        self._pool = pool
+
+    async def record(
+        self,
+        *,
+        chat_id: int,
+        message_id: int,
+        thread_id: int | None,
+        kind: DeliveredKind,
+        ref: dict[str, Any],
+    ) -> None:
+        """UPSERT — a 12h-sweep rebuild re-writes the same (chat, message)."""
+        await self._pool.execute(
+            _UPSERT, chat_id, message_id, thread_id, kind.value, ref
+        )
+
+    async def get_many(
+        self, chat_id: int, message_ids: Sequence[int]
+    ) -> dict[int, DeliveredRef]:
+        """One round-trip per batch (postgres-patterns: `= ANY($2)`)."""
+        if not message_ids:
+            return {}
+        recs = await self._pool.fetch(
+            "SELECT chat_id, message_id, thread_id, kind, ref"
+            " FROM call_bot.delivered_refs"
+            " WHERE chat_id = $1 AND message_id = ANY($2::bigint[])",
+            chat_id,
+            list(message_ids),
+        )
+        return {
+            rec["message_id"]: DeliveredRef(
+                chat_id=rec["chat_id"],
+                message_id=rec["message_id"],
+                thread_id=rec["thread_id"],
+                kind=DeliveredKind(rec["kind"]),
+                ref=rec["ref"],
+            )
+            for rec in recs
+        }
+
+    async def recent_manager_senders(
+        self, chat_id: int, thread_id: int | None, *, limit: int = 5
+    ) -> list[int]:
+        """The thread's recent distinct `manager_msg` sender ids, newest first
+        (the f8c asking-manager resolution — built now so the table's index
+        and shape are proven)."""
+        recs = await self._pool.fetch(
+            """
+            SELECT sender_id FROM (
+                SELECT DISTINCT ON ((ref->>'sender_id')::bigint)
+                    (ref->>'sender_id')::bigint AS sender_id,
+                    created_at, message_id
+                FROM call_bot.delivered_refs
+                WHERE chat_id = $1 AND thread_id IS NOT DISTINCT FROM $2
+                    AND kind = $3 AND ref->>'sender_id' IS NOT NULL
+                ORDER BY (ref->>'sender_id')::bigint,
+                    created_at DESC, message_id DESC
+            ) latest
+            ORDER BY created_at DESC, message_id DESC
+            LIMIT $4
+            """,
+            chat_id,
+            thread_id,
+            DeliveredKind.MANAGER_MSG.value,
+            limit,
+        )
+        return [int(r["sender_id"]) for r in recs]
+
+
+async def record_delivered_ref(
+    repo: DeliveredRefsRepo,
+    *,
+    chat_id: int,
+    message_id: int,
+    thread_id: int | None,
+    kind: DeliveredKind,
+    ref: dict[str, Any],
+    **log_extra: Any,
+) -> None:
+    """Degrading writer wrapper (C15): a DB failure on the ref write NEVER
+    breaks the delivery — WARNING only (the `file_classify_failed` precedent;
+    loss is cosmetic, reply resolution falls back to the raw quote)."""
+    try:
+        await repo.record(
+            chat_id=chat_id,
+            message_id=message_id,
+            thread_id=thread_id,
+            kind=kind,
+            ref=ref,
+        )
+    except (asyncpg.PostgresError, asyncpg.InterfaceError) as exc:
+        logger.warning(
+            "delivered_ref_record_failed",
+            chat_id=chat_id,
+            message_id=message_id,
+            kind=kind.value,
+            error=str(exc),
+            **log_extra,
+        )
+
+
+def reply_ref_suffix(ref: DeliveredRef) -> str | None:
+    """The INPUT-line suffix for a resolved reply: kind FILE ->
+    '(reply to: file {no} — {label})' (no omitted when null, label falls back
+    to the ref kind); other kinds -> None (the caller keeps the raw quote)."""
+    if ref.kind is not DeliveredKind.FILE:
+        return None
+    label = ref.ref.get("label") or ref.kind.value
+    no = ref.ref.get("file_no")
+    if isinstance(no, int):
+        return f"(reply to: file {no} — {label})"
+    return f"(reply to: file — {label})"

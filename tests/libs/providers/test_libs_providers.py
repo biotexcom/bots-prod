@@ -6,6 +6,7 @@ from libs.providers import get_libs_providers
 from libs.providers.ad_intake import AdIntakeProvider
 from libs.providers.classifier import ClassifierProvider
 from libs.providers.claude_pools import ClaudePoolProvider
+from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.files import FilesProvider
 from libs.providers.infra import InfraProvider
@@ -21,7 +22,7 @@ class TestGetLibsProviders:
     def test_returns_list(self) -> None:
         providers = get_libs_providers()
         assert isinstance(providers, list)
-        assert len(providers) == 12  # +TopicTurns (ф5а) +ObserverProposals (f7)
+        assert len(providers) == 13  # +ObserverProposals (f7) +DeliveredRefs (f8b)
 
     def test_all_are_provider_instances(self) -> None:
         providers = get_libs_providers()
@@ -44,6 +45,7 @@ class TestGetLibsProviders:
             UnseenProvider,  # 1d Task 22 — the 💎 tab badge reader
             TopicTurnsProvider,  # ф5а — per-topic queue + conductor
             ObserverProposalsProvider,  # f7 — proposal fate repo (manual, DI §6)
+            DeliveredRefsProvider,  # f8b — deliveries map (manual, DI §6)
         ]
 
     def test_returns_fresh_instances(self) -> None:
