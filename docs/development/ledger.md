@@ -1,82 +1,58 @@
-# Ledger — conveyor-2-press-protocol (f8a) POST-WORK session, 2026-07-17/18
+# Ledger — conveyor-2-file-triage (f8b) PLAN session, 2026-07-18
 
 ## Step ledger
-- [x] Step 0: DONE — verify-gate: full `ENV=test uv run pytest tests/` →
-  `7087 passed, 1 xfailed` (23.23s) BEFORE any fix; anti-reward-hacking test-diff
-  read over `b7a320b4..80dbb4d6` — every deleted assertion was a retired
-  behaviour (sent-stamps T7) and the T3 strict-xfails GRADUATED to live asserts
-  in T15 (stronger, not weaker).
-- [x] Step 1: DONE — /lint: ruff E501 fix (`test_commit_verdict_surface.py`) +
-  mypy dict-invariance fix (`_send_relay_files` → `Mapping[str, str]`,
-  `mcp_tools_observer.py`); ruff + mypy clean on all changed files.
-- [x] Step 2: DONE — conditional gates, each with its verdict: /db-audit
-  (mig conduit/009 additive/typed; `pending_by_msg_id` served by the existing
-  partial index — no findings) · /mock-sync (all phase `bot.*` methods routed;
-  parity drift-lock + 212 mock self-tests green; aiogram 3.29.1 unchanged) ·
-  /e2e (45 affected E2E/scenario tests green; coverage present) · /perf
-  (advisory — `working_hours_elapsed` bounded day-loop off the hot path; no
-  findings) · doc-artifact re-verify (brain-contract 25 + operator-English/
-  logging-events 14 drift-locks green; no spec cites a deleted symbol).
-- [x] Step 3: DONE — dry gate GREEN ×2 (before fan-out + after the revision):
-  jscpd 85 pairs 0 new; delta read: 0 new symbols, 0 card candidates; hatches
-  0 (+0); 2 stale cards restamped with content corrections
-  (`libs.flows.topic_turns` → `284724ad`, `libs.flows.observer_proposals` →
-  `8576fadc` after the revision — set_press_error text replaced by
-  `write_confirmed_fate` + delete-at-press note); no `### dry` backlog rows;
-  no new jscpd pair → no probe KPI record.
-- [x] Step 4: DONE — /test-quality manual mutation: press-gate chief-exclusion
-  mutant KILLED (`test_press_chief_nurse_stranger_all_refused`); the
-  `commits_batch` FAILED-membership survivor proven EQUIVALENT (FAILED
-  short-circuits in `_worker` line 457 before the property is consulted;
-  keep-queue independently enforced + tested at `test_topic_turns.py:519`).
-- [x] Step 5: DONE — /audit: gitleaks phase range `b7a320b4^..HEAD` → no leaks
-  (BLOCKING gate); bandit B608×7 = sanctioned constant `_TOPIC_WHERE` +
-  `$N`-bound values (false positives); vulture clean; new degrade excepts all
-  `logger.exception` at sanctioned boundaries; pip-audit: `mcp 1.27.2`
-  CVE-2026-59950 (pre-existing, deps untouched — owner-proposal bump).
-- [x] Step 6: DONE — reviewer fan-out: 6 orthogonal subagents (sonnet; 4
-  read-only shared-tree, 2 worktree-isolated with PG_TEST_NS) over
-  `b7a320b4^..80dbb4d6`. Yield: 1 BLOCKER (cancel/confirm race, confidence 92 —
-  code-verified: ◀ unlocked vs background ✅ commit), 1 CRITICAL (decision
-  press gate fail-OPEN on registry gap — `press_actor_for` was never wired),
-  2 mutation-PROVEN test gaps (backoff escalation; lab outdated-press branch),
-  type/comment findings (PressClass wiring, presser_criterion enum,
-  `prev: Any`, DesignatedPresser.role 3→5 values, "same lock" docstring lie),
-  silent-failure findings (stash suppress unlogged — MOOTED by the revision;
-  on_failure unguarded — FIXED), simplifier: `write_confirmed_fate` 3× dedup
-  APPLIED, cosmetic splits recorded NOT applied. Findings triaged one by one
-  per `receiving-code-review`; the race went to the OWNER (chat), who resolved
-  it by REVISING the protocol: **delete-at-press** (design §4.3 blockquote,
-  2026-07-18) — implemented THIS session as commit `8576fadc` (screen deleted
-  at press on both surfaces; stash/re-toast/retry retired; verdict record
-  posted fresh + pinned; cancel fate-write under the topic lock; fail-closed
-  gate; press/deletion suites re-pointed + 7 new tests; specs + registries +
-  belt probes 6/8/13 re-pointed, probes 8/11/13/14 re-run PASS — probe 8 on
-  live model turns; probe 6 re-pointed NOT re-run, executor leg pytest-proven).
-- [x] Step 7: DONE — final verify AFTER all fixes: fresh full
-  `ENV=test uv run pytest tests/` → `7092 passed, 1 xfailed` (25.12s); ruff
-  clean on every modified file; mypy clean on all modified production files;
-  dry gate GREEN.
-- [x] Step 8: DONE — fixes committed: `22c67a34` (steps 1–5: lint + dry-card
-  restamps + regen) and `8576fadc` (step 6: the owner revision + reviewer
-  fixes + tests + spec sync). Stage and commit as separate Bash calls, explicit
-  pathspecs; the parallel-session dirty files (`2026-07-10-dry-4-research-brief.md`,
-  `process-observations.md`, `skill-scoreboard.md`, untracked `retro-reports/`)
-  never staged; a stray reviewer probe file (`test_probe_backoff.py`, main-tree
-  leak) inspected and removed.
-- [x] Step 9: DONE — close: citation-sweep: conveyor-2-press-protocol.md +
-  2026-07-17-conveyor-2-press-protocol-plan.md → hits repointed (design
-  normativity header → the f8b hand-off + git log `8576fadc`; backlog f8b/ф9
-  rows re-aimed; ledger.md rewritten by THIS file; the foreign untracked
-  `retro-reports/2026-07-18.md` hit surfaced as an owner-proposal, not edited);
-  plan + hand-off DELETED (git rm) + backlog f8a row DELETED; f8b hand-off
-  SEEDED (`conveyor-2-file-triage`, NEXT: Plan, design rows 15–23, f9 QUESTIONS
-  block carried VERBATIM); orphan sweep — 0 orphans (all 33 files reachable);
-  worktree sweep — both reviewer worktrees removed + their fully-merged/empty
-  branches deleted (the simplifier branch's accepted content re-implemented in
-  `8576fadc`, remainder recorded as proposals); no feature retired → no spec
-  deletion; NO deploy, NO merge to `main` (owner big-bang).
-- process-observations appended this session: 0 rows by me (the reviewer-
-  worktree rglob trap and the parallel-session sweep risk are already recorded
-  in prior sessions' rows; no NEW rule/skill defect surfaced — the fan-out,
-  gates and hooks behaved as documented).
+- [x] Step 1: DONE — read in full: the f8 design (773 lines, §2/§3/§3.1/§4.3
+  blockquote/§4.7–§4.10/§4.16/§5), the f8b hand-off, CLAUDE.md + process.md +
+  the touched rules (logging/error-handling/database/DI/handlers/testing), and
+  the source substrate at source: `observer_proposals.py` (711) ·
+  `brain_dialog.py` (928) · `topic_turns.py` (585) · doctor/lab dialog
+  handlers+runners (936/311/523/368) · `mcp_tools_observer.py` (570) ·
+  `relay_executor.py` (314) · `dialog_service.py` (262) · board_service
+  (verdict/post/record_round/rebuild paths) · `doctor_link.py` deliver seam ·
+  lab `board_service.deliver_message` · `libs/files/{capture,repo,model}` ·
+  `classifier.py` · `program_age_block.py` GateCause + popup maps ·
+  mig `conduit/009` · providers + `get_libs_providers` · `1-observer.md` +
+  doctor/lab CLAUDE.md · contract + G5 drift-lock tests · verbatims memory.
+- [x] Step 2: DONE — skill audit: READ IN FULL `python-idioms`,
+  `error-handling-patterns`, `structured-logging`, `python-testing-strategies`,
+  `telegram-features` (+`references/messages.md` media-group rules),
+  `postgres-patterns`, `async-python-patterns`, `python-layered-architecture`,
+  `python-design-patterns`. SKIPPED with proof: `redis-patterns` (no new Redis
+  state — deliveries map is Postgres by design §2-1), `fastapi-patterns` (no
+  api/ routes), `python-performance` (no hot path), `test-quality` (no complex
+  algorithmic logic), `docker-*` (no deployment change); `mock-telegram-server`
+  parity pre-verified instead (sendMediaGroup/deleteMessages/pinChatMessage
+  routed — `tests/mock_server/server.py:166,176,191`). Trail recorded in the
+  plan §2 block.
+- [x] Step 3: DONE — External-API ledger filled + proven: aiogram 3.29.1
+  (probe-run version + repo-exercised send_media_group/delete/download sites),
+  asyncpg (params/ANY/upsert/jsonb-merge exercised sites cited), Pydantic v2
+  (model_validate/dump exercised site cited), stdlib `get_args` on the PEP 695
+  alias (LIVE PROBE run 2026-07-18), Gemini `FileClassifier` (existing
+  degrade-only surface, classifier.py:70). dry cards read (`cards-libs.md`,
+  `cards-lab.md`) + registry + symbols shards; reuse probe RE-RUN for the six
+  plan-new concepts — report quoted in the plan §3; no un-cataloged neighbour.
+- [x] Step 4: DONE — design completeness re-review: 16 ambiguities surfaced and
+  resolved code-side (plan Clarify log C1–C16, incl. the stale "new
+  FileSource.DOCTOR" claim, the album-vs-fate-compare interaction C8, and the
+  thread_id column the senders query needs C4); no design error found — no
+  return to Design needed; spec pair re-checked (observer/verdict/core specs
+  named in T14, manager skill verified expected-no-touch).
+- [x] Step 5: DONE — plan written:
+  `docs/development/plans/2026-07-18-conveyor-2-file-triage-plan.md` — 14 tasks
+  (cap 16), zero-context TDD, Interfaces blocks with exact signatures, complete
+  migration SQL + new-module code, per-task events/errors/tests/commits, spec
+  coverage map; `superpowers:writing-plans` invoked with the dev-plan overrides
+  (save path, no subagent header, no end question).
+- [x] Step 6: DONE — self-verify gate: 16/16 items PASS appended as
+  `## Self-verify (gate — Plan)`; RED probes RUN against live code (observer
+  non-confirm keyboard = 2-row edit+cancel; `relay_preview_to_manager("X")`
+  TypeError; GateCause union lock GREEN-at-birth declared); PATH-PIN scripted
+  sweep zero MISSING; CROSS-REFS grep clean; Cyrillic gate on the plan: 0.
+- [x] Step 7: DONE — test scope pinned: `pytest tests/` is the one canonical
+  command in the plan's Global constraints; narrow runs limited to task edit
+  loops.
+- [x] Step 8: DONE — this ledger + hand-off update (Plan ticked with the work
+  commit hash, SCOPE/READ-FIRST/GOTCHAS/NEXT re-aimed at Execute) + backlog row
+  Status → Execute; process-observations appended this session: 0 (honest zero,
+  stated in the hand-off).
