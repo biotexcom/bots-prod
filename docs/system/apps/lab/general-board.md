@@ -176,6 +176,10 @@ self-deleting hint. The board is deliberately NOT a Telegram-closed topic. The
 trainee dialing surface is restricted to the `trainee` role so a `laboratory`
 operator can never reach it.
 
+## f8b — deliveries map + reply resolution (girl topics)
+
+`board_service.py::deliver_message` (`_post` returns `(text_msg_id, file_msg_ids)`) writes to `call_bot.delivered_refs` (row 16): one `manager_msg` ref for the text (`ref={sender_id, event_id: null}`) + one `file` ref per posted file. A `sender_id` kwarg (the person whose words these are) rides down from the producer/RelayExecutor. General deliveries store `thread_id=NULL` (C4). All writes ride the degrading `record_delivered_ref` (C15). On a lab GIRL topic, the batch runner (`runner.py::_resolve_lab_replies`, `send is not None` — C13) resolves each incoming reply against the map, so a reply onto a bot-delivered file composes `(reply to: file N — label)` into the INPUT (`delivered_refs.reply_line_suffix`); the General thread is excluded until f8c. See `system/apps/doctor/observer.md` (f8b — file triage).
+
 ## Bot API surface
 
 `createForumTopic`, `deleteForumTopic`, `editGeneralForumTopic` (board bootstrap →

@@ -172,3 +172,9 @@ surfaces; a lab group turn FAILS and retries the same way). Lab-flow rows:
 |---|---|---|
 | `topic_batch_dropped_no_case` | WARNING | `apps/lab/features/dialog/runner.py::build_lab_batch_runner` — the girl topic died between enqueue and run; the line texts ride the event |
 | `lab_expected_line_skipped` | ERROR (exception) | `apps/lab/features/dialog/runner.py` (ф6 T14) — a malformed send snapshot; the ОЖИДАЕТСЯ line degrades to empty, never a dead turn (post-work: raised warning→exception so the data defect reaches the error topic) | `thread_id`, `send_id` |
+
+## f8b — deliveries map (lab side; girl-topic reply resolution)
+
+| event | level | where |
+|---|---|---|
+| `delivered_ref_record_failed` | WARNING | `libs/flows/delivered_refs.py::record_delivered_ref` — `apps/lab/services/board_service.py::deliver_message` writes one `manager_msg` ref (+ a `file` ref per file) for every delivery; a write failure only costs the reply-resolution fallback, never the delivery (C15). General deliveries store `thread_id=NULL` (C4). |

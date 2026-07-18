@@ -122,3 +122,16 @@ Doctor-flow rows:
 | `voice_transcribed` | INFO | `transcribe_audio` | `contact_id`, `duration_s`, `chars`, `cost_usd` |
 | `voice_transcribe_failed` | ERROR | same (API error / blocked / empty → the honest unavailable line) | `contact_id`, `reason` |
 | `voice_transcribe_task_failed` | ERROR | `features/dialog/handlers.py::_spawn_voice_task` done-callback | exception |
+
+## f8b — file triage, deliveries map, evidence albums (`system/apps/doctor/observer.md`)
+
+| event | level | where | keys |
+|---|---|---|---|
+| `delivered_ref_record_failed` | WARNING | `libs/flows/delivered_refs.py::record_delivered_ref` — a deliveries-map write failed; the delivery stands, reply-resolution falls back to the raw quote (C15) | `chat_id`, `message_id`, `kind`, `error` + writer log_extra |
+| `doctor_bare_file_captured` | INFO | `features/dialog/media.py::_capture_bare_file` — a bare doctor file was captured + classified into a glance marker | `contact_id`, `files_row_id`, `category` |
+| `doctor_bare_file_capture_failed` | ERROR | same — download/capture failed; degrades to an id-less `[file] unclassified` line (thread stays observed) | `chat_id`, `thread_id`, `contact_id` |
+| `observer_evidence_album_posted` | INFO | `libs/flows/observer_proposals.py::_post_evidence_album` — a confident decision's evidence album was posted + its ids stamped on the row | `pid`, `count` |
+| `observer_evidence_album_failed` | WARNING | `features/dialog/runner.py::_build_evidence_album_cb` — the album post hit a Telegram error; the proposal stands (human-first) | `case_id`, `error` |
+| `observer_confirm_no_evidence` | WARNING | `libs/flows/observer_proposals.py::_post_evidence_album` — a confident decision confirm carried no `evidence_file_nos` (always-show-the-file gap; analytics — C11) | `pid` |
+| `observer_evidence_file_no_unknown` | WARNING | `services/dialog_service.py::evidence_pairs` — a confirm cited a file number the snapshot does not carry; the number is skipped | `case_id`, `file_no` |
+| `doctor_verdict_album_failed` | ERROR | `services/board_service.py::commit_verdict_surface` — the verdict record's evidence album failed to post; the record is already posted+pinned (evidence adjacency, degrade loud) | `case_id`, `message_id`, `error` |
