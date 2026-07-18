@@ -751,9 +751,8 @@ def _prow(pid: int, **over: Any) -> ProposalRow:
 async def test_lab_unsure_raise_gets_edit_cancel_keyboard(
     mocks: _Mocks, make_lab_send: Callable[..., LabSend]
 ) -> None:
-    # Girl topic: observer mode ON + the fate hook wired (an unsure raise gets
-    # the ✏️/◀ keyboard from the engine). General thread: no hook — the
-    # girl-less thread stays proposal-free (C26).
+    # Girl topic: the observer seam wired (fate hook + strip, f8b T2).
+    # General thread: no seam — the girl-less thread stays proposal-free (C26).
     mocks.repo.by_thread.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=THREAD,
         contact_id=101,
@@ -761,8 +760,8 @@ async def test_lab_unsure_raise_gets_edit_cancel_keyboard(
     rtt = await _run_batch(mocks, MemoryStorage(), (_line(600, "Ertaga keladi"),))
     assert rtt.await_args is not None
     deps = rtt.await_args.args[0]
-    assert deps.observer is True
-    assert deps.on_reply_posted is not None
+    assert deps.observer_seam is not None
+    assert deps.observer_seam.strip_keyboard is not None
     # the General thread
     runner = build_lab_batch_runner(_runner_container(mocks, MemoryStorage()))  # type: ignore[arg-type]
     with patch(
@@ -775,7 +774,7 @@ async def test_lab_unsure_raise_gets_edit_cancel_keyboard(
             BatchInfo(waited_s=0.0, rebuild_streak=0),
         )
     assert rtt_gen.await_args is not None
-    assert rtt_gen.await_args.args[0].on_reply_posted is None
+    assert rtt_gen.await_args.args[0].observer_seam is None
 
 
 async def test_lab_state_lines_ride_first_turn_prompt(

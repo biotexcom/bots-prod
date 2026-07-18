@@ -31,7 +31,7 @@ from libs.flows.brain_dialog import (
     BrainDialogSG,
     BrainTurnDeps,
     DialogTarget,
-    OnReplyPosted,
+    ObserverSeam,
     run_topic_turn,
 )
 from libs.flows.observer_proposals import (
@@ -68,12 +68,12 @@ def _deps(  # noqa: PLR0913 — one seam bundle per engine turn (f7 +2 observer 
     flow_run_id: str,
     initiator_id: int,
     expected: str = "",
-    observer: bool = False,
-    on_reply_posted: OnReplyPosted | None = None,
+    observer_seam: ObserverSeam | None = None,
 ) -> BrainTurnDeps:
     """The engine seams for one doctor turn (RU output, dialog keyed by case).
-    The batch runner passes `observer=True` + the fate hook (f7 §4.2); the ✅
-    confirm path keeps the defaults (its replies are the commit chain's)."""
+    The batch runner wires the ObserverSeam (fate hook + strip callback, f8b
+    T2); the ✅ confirm path keeps the default (its replies are the commit
+    chain's)."""
     case = topic.case
     context: dict[str, Any] = {"case_id": case.id}
     if expected:
@@ -94,8 +94,7 @@ def _deps(  # noqa: PLR0913 — one seam bundle per engine turn (f7 +2 observer 
             contact_id=case.contact_id,
             context=context,
         ),
-        observer=observer,
-        on_reply_posted=on_reply_posted,
+        observer_seam=observer_seam,
     )
 
 
@@ -258,6 +257,25 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
             # f8a: the case duty doctor is the finger every decision confirm
             # waits for — stamped on the raise so the press gate reads it.
             decision_presser = await dialog.designated_presser_for(topic)
+            # f8b T2: ONE strip callback feeds both the fate hook's seams and
+            # the engine's observer seam.
+            strip_cb = build_strip_keyboard_cb(sender, key.chat_id)
+            fate_hook = build_reply_fate_hook(
+                proposals=proposals,
+                state=state,
+                surface=dialog.observer_surface(topic),
+                contact_id=topic.case.contact_id,
+                topic=(key.chat_id, key.thread_id),
+                model=MODEL_SONNET,
+                trigger_span=TriggerSpan(
+                    from_message_id=entries[0][1].message_id,
+                    to_message_id=entries[-1][1].message_id,
+                ),
+                seams=FateHookSeams(
+                    decision_presser=decision_presser,
+                    strip_keyboard=strip_cb,
+                ),
+            )
             deps = _deps(
                 topic,
                 bot=bot,
@@ -267,22 +285,8 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 flow_run_id=flow_run_id,
                 initiator_id=int(data["initiator_id"]),
                 expected=expected,
-                observer=True,
-                on_reply_posted=build_reply_fate_hook(
-                    proposals=proposals,
-                    state=state,
-                    surface=dialog.observer_surface(topic),
-                    contact_id=topic.case.contact_id,
-                    topic=(key.chat_id, key.thread_id),
-                    model=MODEL_SONNET,
-                    trigger_span=TriggerSpan(
-                        from_message_id=entries[0][1].message_id,
-                        to_message_id=entries[-1][1].message_id,
-                    ),
-                    seams=FateHookSeams(
-                        decision_presser=decision_presser,
-                        strip_keyboard=build_strip_keyboard_cb(sender, key.chat_id),
-                    ),
+                observer_seam=ObserverSeam(
+                    on_reply_posted=fate_hook, strip_keyboard=strip_cb
                 ),
             )
             pending = (

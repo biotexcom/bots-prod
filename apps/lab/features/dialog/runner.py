@@ -33,7 +33,7 @@ from libs.flows.brain_dialog import (
     BrainDialogSG,
     BrainTurnDeps,
     DialogTarget,
-    OnReplyPosted,
+    ObserverSeam,
     run_topic_turn,
 )
 from libs.flows.observer_proposals import (
@@ -140,8 +140,7 @@ def _deps(  # noqa: PLR0913 — one seam bundle per engine turn (f7 +2 observer 
     thread_id: int | None,
     data: dict[str, Any],
     expected: str = "",
-    observer: bool = False,
-    on_reply_posted: OnReplyPosted | None = None,
+    observer_seam: ObserverSeam | None = None,
 ) -> BrainTurnDeps:
     context: dict[str, Any] = {"send_id": data.get("send_id"), "lab_id": cfg.lab_id}
     if expected:  # ф6 T14: ОЖИДАЕТСЯ into brain_dialogs.context
@@ -162,8 +161,7 @@ def _deps(  # noqa: PLR0913 — one seam bundle per engine turn (f7 +2 observer 
             contact_id=int(data["contact_id"]) if data.get("contact_id") else None,
             context=context,
         ),
-        observer=observer,
-        on_reply_posted=on_reply_posted,
+        observer_seam=observer_seam,
     )
 
 
@@ -314,6 +312,33 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 "send_id": data.get("send_id"),
             }
             logger.info("lab_dialog_turn", input=prompt, batch=len(lines), **log_extra)
+            # C26/C13: the girl-less General thread stays proposal-free (f8b) —
+            # no observer seam there (fate hook + strip land with f8c row 29).
+            observer_seam: ObserverSeam | None = None
+            if send is not None:
+                # f8b T2: ONE strip callback feeds both the fate hook's seams
+                # and the engine's observer seam.
+                strip_cb = build_strip_keyboard_cb(
+                    await request.get(GroupSender), key.chat_id
+                )
+                fate_hook = build_reply_fate_hook(
+                    proposals=await request.get(ObserverProposalsRepo),
+                    state=state,
+                    surface="lab",
+                    contact_id=(
+                        int(data["contact_id"]) if data.get("contact_id") else None
+                    ),
+                    topic=(key.chat_id, key.thread_id),
+                    model=MODEL_SONNET,
+                    trigger_span=TriggerSpan(
+                        from_message_id=lines[0].message_id,
+                        to_message_id=lines[-1].message_id,
+                    ),
+                    seams=FateHookSeams(strip_keyboard=strip_cb),
+                )
+                observer_seam = ObserverSeam(
+                    on_reply_posted=fate_hook, strip_keyboard=strip_cb
+                )
             deps = _deps(
                 cfg,
                 dialog_key=dialog_key,
@@ -323,32 +348,7 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 thread_id=thread_id,
                 data=data,
                 expected=expected,
-                observer=True,
-                # C26: the girl-less General thread stays proposal-free (f8) —
-                # no fate hook there.
-                on_reply_posted=(
-                    build_reply_fate_hook(
-                        proposals=await request.get(ObserverProposalsRepo),
-                        state=state,
-                        surface="lab",
-                        contact_id=(
-                            int(data["contact_id"]) if data.get("contact_id") else None
-                        ),
-                        topic=(key.chat_id, key.thread_id),
-                        model=MODEL_SONNET,
-                        trigger_span=TriggerSpan(
-                            from_message_id=lines[0].message_id,
-                            to_message_id=lines[-1].message_id,
-                        ),
-                        seams=FateHookSeams(
-                            strip_keyboard=build_strip_keyboard_cb(
-                                await request.get(GroupSender), key.chat_id
-                            )
-                        ),
-                    )
-                    if send is not None
-                    else None
-                ),
+                observer_seam=observer_seam,
             )
             pending = (
                 None

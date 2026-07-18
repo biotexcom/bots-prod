@@ -218,6 +218,17 @@ type OnReplyPosted = Callable[[ReplyPosted], Awaitable[None]]
 
 
 @dataclass(frozen=True, slots=True)
+class ObserverSeam:
+    """The GROUP-observer bundle (f8b design §4.7): the fate hook + the §4.4
+    strip-keyboard callback, carried together so a runner wires ONE object.
+    The engine consumes only `on_reply_posted` + presence; the strip callback
+    rides along for the runner's `FateHookSeams`."""
+
+    on_reply_posted: OnReplyPosted
+    strip_keyboard: Callable[[int], Awaitable[None]] | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class BrainTurnDeps:
     bot: Bot
     manager: ClaudeProcessManager
@@ -229,14 +240,13 @@ class BrainTurnDeps:
     # flow_run_id, contact_id, dialog_key). None → no capture (the recorder
     # reaches every site via manager.recorder; both must be set — double guard).
     capture_meta: DialogMeta | None = None
-    # f7 observer seams (§4.2). Defaults keep every DM surface byte-identical
-    # (G5 drift-lock): only the two GROUP runners pass observer=True. When
-    # observer, a non-confirm reply gets edit+cancel instead of cancel-only.
-    observer: bool = False
-    # Invoked after a posted reply (never on silent/rebuild/drop). The CALLBACK
-    # owns its errors (Clarify 8) — the engine does not wrap it: a fate-write
-    # failure must never un-post the already-visible reply (G4 human-first).
-    on_reply_posted: OnReplyPosted | None = None
+    # f7 observer seams (§4.2), merged f8b T2. Default None keeps every DM
+    # surface byte-identical (G5 drift-lock): only the two GROUP runners wire
+    # an ObserverSeam. Its hook fires after a posted reply (never on
+    # silent/rebuild/drop); the CALLBACK owns its errors (Clarify 8) — the
+    # engine does not wrap it: a fate-write failure must never un-post the
+    # already-visible reply (G4 human-first).
+    observer_seam: ObserverSeam | None = None
 
 
 async def _open_capture(deps: BrainTurnDeps) -> DialogHandle | None:
@@ -349,7 +359,11 @@ def _reply_keyboard(deps: BrainTurnDeps, *, is_confirm: bool) -> InlineKeyboardM
     cancel-only on DM surfaces and edit+cancel under the observer (f7 §4.2)."""
     if is_confirm:
         return _confirm_keyboard()
-    return _edit_cancel_keyboard() if deps.observer else _cancel_keyboard()
+    return (
+        _edit_cancel_keyboard()
+        if deps.observer_seam is not None
+        else _cancel_keyboard()
+    )
 
 
 async def _notify_reply_posted(
@@ -363,9 +377,9 @@ async def _notify_reply_posted(
     """Fire the f7 fate hook after a posted reply. The callback owns its errors
     (Clarify 8) — no engine wrap: a fate-write failure never un-posts the
     already-visible reply (G4 human-first)."""
-    if deps.on_reply_posted is None:
+    if deps.observer_seam is None:
         return
-    await deps.on_reply_posted(
+    await deps.observer_seam.on_reply_posted(
         ReplyPosted(
             body=body, is_confirm=is_confirm, facts_raw=facts, msg_ids=tuple(msg_ids)
         )

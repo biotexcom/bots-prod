@@ -16,6 +16,7 @@ from libs.flows.brain_dialog import (
     BrainDialogSG,
     BrainTurnDeps,
     DialogTarget,
+    ObserverSeam,
     ReplyPosted,
     _cancel_keyboard,
     run_topic_turn,
@@ -26,6 +27,10 @@ from libs.models.enums import ManagerRole
 
 _CHAT = -100500
 _THREAD = 7
+
+
+async def _noop_hook(_posted: ReplyPosted) -> None:
+    """Presence-only seam for tests that never assert on the hook."""
 
 
 def _deps(**over: object) -> BrainTurnDeps:
@@ -83,7 +88,7 @@ def _actions(kb: InlineKeyboardMarkup) -> list[list[str]]:
 async def test_observer_non_confirm_reply_gets_edit_and_cancel_keyboard(
     ctx: ToolContext,
 ) -> None:
-    deps = _deps(observer=True)
+    deps = _deps(observer_seam=ObserverSeam(on_reply_posted=_noop_hook))
     await _run(deps, ctx, "❓ Какой программе она подходит?")
     assert _actions(_sent_keyboard(deps)) == [
         [FlowStepAction.EDIT],
@@ -94,7 +99,7 @@ async def test_observer_non_confirm_reply_gets_edit_and_cancel_keyboard(
 async def test_observer_confirm_reply_keeps_confirm_keyboard(
     ctx: ToolContext,
 ) -> None:
-    deps = _deps(observer=True)
+    deps = _deps(observer_seam=ObserverSeam(on_reply_posted=_noop_hook))
     await _run(deps, ctx, "Записываю вердикт\n[[CONFIRM]]")
     assert _actions(_sent_keyboard(deps)) == [
         [FlowStepAction.CONFIRM, FlowStepAction.EDIT],
@@ -110,7 +115,7 @@ async def test_on_reply_posted_called_with_body_confirm_flag_facts_and_ids(
     async def hook(posted: ReplyPosted) -> None:
         seen.append(posted)
 
-    deps = _deps(observer=True, on_reply_posted=hook)
+    deps = _deps(observer_seam=ObserverSeam(on_reply_posted=hook))
     await _run(
         deps,
         ctx,
@@ -130,14 +135,14 @@ async def test_on_reply_posted_not_called_on_silent_pass(ctx: ToolContext) -> No
     async def hook(posted: ReplyPosted) -> None:
         seen.append(posted)
 
-    deps = _deps(observer=True, on_reply_posted=hook)
+    deps = _deps(observer_seam=ObserverSeam(on_reply_posted=hook))
     await _run(deps, ctx, "[[SILENT: staff chatter]]")
     assert seen == []
     cast(AsyncMock, deps.bot.send_message).assert_not_called()
 
 
 async def test_dm_default_keyboard_unchanged(ctx: ToolContext) -> None:
-    """G5: `observer` omitted → the DM cancel-only keyboard, byte-identical."""
+    """G5: `observer_seam` omitted → the DM cancel-only keyboard, byte-identical."""
     deps = _deps()
     await _run(deps, ctx, "❓ Какая программа?")
     assert _sent_keyboard(deps) == _cancel_keyboard()
