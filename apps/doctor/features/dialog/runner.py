@@ -79,7 +79,12 @@ def _build_evidence_album_cb(
         try:
             return await post_file_albums(sender, chat_id, thread_id, pairs)
         except TelegramAPIError as exc:
-            logger.warning(
+            # ERROR, not warning (post-work reviewer finding): for repeat-entry /
+            # program-switch decisions this is the ONLY album attempt ever made,
+            # so a systemic failure must page the error topic. The broad catch
+            # stays — the seam contract is "[] on a tolerated Telegram failure",
+            # the raise must stand (human-first).
+            logger.error(
                 "observer_evidence_album_failed",
                 case_id=topic.case.id,
                 error=str(exc),
@@ -323,9 +328,7 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 flow_run_id=flow_run_id,
                 initiator_id=int(data["initiator_id"]),
                 expected=expected,
-                observer_seam=ObserverSeam(
-                    on_reply_posted=fate_hook, strip_keyboard=strip_cb
-                ),
+                observer_seam=ObserverSeam(on_reply_posted=fate_hook),
             )
             pending = (
                 None

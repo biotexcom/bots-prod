@@ -827,7 +827,6 @@ async def test_lab_girl_topic_wires_observer_seam_general_stays_bare(
     assert rtt.await_args is not None
     deps = rtt.await_args.args[0]
     assert deps.observer_seam is not None
-    assert deps.observer_seam.strip_keyboard is not None
     # the General thread
     runner = build_lab_batch_runner(_runner_container(mocks, MemoryStorage()))  # type: ignore[arg-type]
     with patch(
@@ -969,3 +968,78 @@ async def test_lab_outdated_press_strips_and_toasts(mocks: _Mocks) -> None:
     assert strip.kwargs["reply_markup"] is None
     cb.answer.assert_awaited_once_with(text=ObserverTemplates.outdated_toast())
     await mocks.conductor.shutdown()
+
+
+async def test_lab_confirm_delete_includes_evidence_album_ids(mocks: _Mocks) -> None:
+    # f8b post-work (coverage twin of the doctor test): the lab ✅ merges the
+    # topic's tracked album ids into the delete-at-press sweep.
+    mocks.conductor = _real_conductor()
+    mocks.proposals.get.return_value = _prow(3)
+    mocks.proposals.pending_by_msg_id.return_value = _prow(3)
+    mocks.proposals.chain_first_payload.return_value = {"body": "Javob tayyor"}
+    mocks.proposals.album_ids_for_topic.return_value = [701, 702]
+    await _run_confirm(
+        mocks,
+        MemoryStorage(),
+        {
+            "send_id": 5,
+            "contact_id": 101,
+            "confirm_body": "Javob tayyor",
+            "confirm_facts": '{"text_ru": "Ответ готов"}',
+            "dialog_msg_ids": [600, 601],
+            "initiator_id": 9001,
+            "pending_proposal_id": 3,
+        },
+    )
+    assert mocks.bot.delete_messages.await_args.args == (
+        GROUP_ID,
+        [600, 601, 610, 701, 702],
+    )
+    await mocks.conductor.shutdown()
+
+
+async def test_lab_cancel_delete_includes_evidence_album_ids(mocks: _Mocks) -> None:
+    # f8b post-work: the ◀ twin — tracked album ids ride the cancel delete too.
+    mocks.conductor = _real_conductor()
+    mocks.proposals.get.return_value = _prow(4)
+    mocks.proposals.album_ids_for_topic.return_value = [703]
+    state = _state(MemoryStorage())
+    await state.set_state(BrainDialogSG.in_dialog)
+    await state.set_data(
+        {
+            "send_id": 5,
+            "dialog_msg_ids": [600],
+            "initiator_id": 9001,
+            "pending_proposal_id": 4,
+        }
+    )
+    container = make_async_container(_Deps(mocks))
+    handler = _handler(create_lab_dialog_router().callback_query, "on_lab_cancel")
+    cb = _cb()
+    try:
+        async with container() as req:
+            await handler(cb, state=state, dishka_container=req)
+            await _wait(lambda: mocks.proposals.set_fate.await_count > 0)
+    finally:
+        await mocks.conductor.shutdown()
+        await container.close()
+    assert cb.bot.delete_messages.await_args.args == (GROUP_ID, [600, 610, 703])
+
+
+async def test_girl_topic_reply_reference_rides_the_line(
+    mocks: _Mocks, make_lab_send: Callable[..., LabSend]
+) -> None:
+    # f8b post-work (coverage): the handler threads reply_to_message_id + quote
+    # onto the enqueued TopicLine — the resolution rule downstream was
+    # property-tested, this seam was not.
+    mocks.repo.by_thread.return_value = make_lab_send(
+        send_id=5,
+        lab_id=LAB_ID,
+        status="arrived",
+        topic_thread_id=THREAD,
+        contact_id=101,
+    )
+    conductor = await _run_text(mocks, _msg(reply_to=444))
+    _key, line = conductor.submit.await_args.args
+    assert line.reply_to_message_id == 444
+    assert line.reply_quote == "вопрос"

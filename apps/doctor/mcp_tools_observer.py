@@ -20,7 +20,7 @@ import json
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 import structlog
 
@@ -57,7 +57,7 @@ from libs.llm.mcp.registry import (
 from libs.models.enums import Surface
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.telegram.group_sender import GroupSender
-from libs.telegram.media_albums import post_file_albums
+from libs.telegram.media_albums import FilePair, post_file_albums
 from libs.templates.observer import ObserverTemplates
 
 if TYPE_CHECKING:
@@ -208,7 +208,7 @@ class _RelayArgs:
     """The validated propose_relay input (the refusal branches live in
     `_validate_relay` so the raise seam below stays flat)."""
 
-    recipient: str
+    recipient: Literal["manager", "lab"]
     text: str
     text_ru: str
     file_nos: list[int]
@@ -280,7 +280,7 @@ def _validate_relay(
         )
     rationale = args.get("press_rationale")
     return _RelayArgs(
-        recipient=recipient,
+        recipient=cast("Literal['manager', 'lab']", recipient),
         text=text,
         text_ru=str(args.get("text_ru", "")).strip() or text,
         file_nos=file_nos,
@@ -385,7 +385,7 @@ async def _stamp_posted_relay(
     proposals: ProposalRaiseSide,
     sender: GroupSender,
     post: _RelayPost,
-    pairs: Sequence[tuple[str, str]],
+    pairs: Sequence[FilePair],
 ) -> None:
     """Post the relay's files as native albums (f8b §4.9: photos+videos in one
     album, documents in their own, videos native — closes the old preview's
@@ -463,18 +463,19 @@ async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResu
     body = f"{header}\n{valid.text_ru}"
     if valid.recipient == "lab" and valid.text != valid.text_ru:
         body = f"{body}\n\n{valid.text}"
-    payload = RelayOutPayload.model_validate(
-        {
-            "recipient": valid.recipient,
-            "text": valid.text,
-            "text_ru": valid.text_ru,
-            "file_nos": valid.file_nos,
-            "file_ids": valid.file_ids,
-            "file_kinds": [kind_by_id.get(fid, "document") for fid in valid.file_ids],
-            "answers_ref": valid.answers_ref,
-            "press_class": valid.press_class.value,
-            "body": body,
-        }
+    # Direct kwargs, not model_validate over a dict (post-work reviewer
+    # finding): with extra="allow" a key typo in a dict would round-trip
+    # silently; kwargs let mypy catch it.
+    payload = RelayOutPayload(
+        recipient=valid.recipient,
+        text=valid.text,
+        text_ru=valid.text_ru,
+        file_nos=valid.file_nos,
+        file_ids=valid.file_ids,
+        file_kinds=[kind_by_id.get(fid, "document") for fid in valid.file_ids],
+        answers_ref=valid.answers_ref,
+        press_class=valid.press_class,
+        body=body,
     )
     chat_id = _group_id(registry, case)
     surface = _observer_surface(registry, case)

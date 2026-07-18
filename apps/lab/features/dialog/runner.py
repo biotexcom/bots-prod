@@ -40,6 +40,7 @@ from libs.flows.delivered_refs import (
     DeliveredRef,
     DeliveredRefsRepo,
     reply_line_suffix,
+    resolve_delivered_refs,
 )
 from libs.flows.observer_proposals import (
     FateHookSeams,
@@ -224,7 +225,7 @@ async def _resolve_lab_replies(
     if not reply_ids:
         return {}
     delivered = await request.get(DeliveredRefsRepo)
-    return await delivered.get_many(key.chat_id, reply_ids)
+    return await resolve_delivered_refs(delivered, key.chat_id, reply_ids)
 
 
 async def _lab_expected_line(
@@ -282,7 +283,7 @@ async def _lab_observer_seam(
         ),
         seams=FateHookSeams(strip_keyboard=strip_cb),
     )
-    return ObserverSeam(on_reply_posted=fate_hook, strip_keyboard=strip_cb)
+    return ObserverSeam(on_reply_posted=fate_hook)
 
 
 def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:

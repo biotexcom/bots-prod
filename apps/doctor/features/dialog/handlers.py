@@ -64,6 +64,7 @@ from libs.llm.engine.claude_runner import leave_claude_surface
 from libs.models.enums import Surface
 from libs.telegram.delete_messages import delete_messages_chunked
 from libs.telegram.direct_address import is_direct_address
+from libs.telegram.media_albums import FilePair
 from libs.templates.flows import FlowPrompts
 from libs.templates.observer import ObserverTemplates
 from libs.templates.topic_group import TopicGroupTemplates
@@ -505,7 +506,7 @@ async def _write_decision_fate(
 
 async def _resolve_evidence_pairs(
     dialog: DoctorDialogService, topic: TopicCase, facts_raw: object
-) -> list[tuple[str, str]]:
+) -> list[FilePair]:
     """The confirm's `evidence_file_nos` → (file_id, kind) pairs (f8b §4.9).
     A missing / malformed facts stash yields no album — the record still posts."""
     if not isinstance(facts_raw, str) or not facts_raw:
@@ -513,8 +514,13 @@ async def _resolve_evidence_pairs(
     try:
         facts = json.loads(facts_raw)
     except (ValueError, TypeError):
+        # An unparsable stash is an upstream brain/stash bug — leave a trace
+        # (post-work reviewer finding: otherwise "no evidence cited" and
+        # "citation corrupted" are indistinguishable after the fact).
+        logger.warning("confirm_facts_unparsable", case_id=topic.case.id)
         return []
     if not isinstance(facts, dict):
+        logger.warning("confirm_facts_unparsable", case_id=topic.case.id)
         return []
     nos = [n for n in facts.get("evidence_file_nos", []) if isinstance(n, int)]
     if not nos:

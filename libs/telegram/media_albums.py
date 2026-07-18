@@ -3,7 +3,8 @@ choice 3 / §4.9). Files ride as ONE media group posted directly under a
 proposal / record message via `GroupSender`, video items included (closing the
 preview's missing-video gap).
 
-Telegram homogeneity (telegram-features/references/messages.md:234): photos and
+Telegram homogeneity (telegram-features/references/messages.md, the
+Media-Albums homogeneity bullet): photos and
 videos may share ONE album; documents must be a document-only album. Albums are
 2–10 items; a single file rides its own kind-dispatched send.
 """
@@ -18,6 +19,8 @@ from aiogram.types import (
     InputMediaVideo,
 )
 
+from libs.models.enums import FileKind
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
@@ -25,7 +28,7 @@ if TYPE_CHECKING:
 
     from libs.telegram.group_sender import GroupSender
 
-type FilePair = tuple[str, str]  # (file_id, kind) — the snapshot 3-way
+type FilePair = tuple[str, FileKind]  # (file_id, kind) — the snapshot 3-way
 
 _ALBUM_MAX = 10
 

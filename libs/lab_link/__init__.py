@@ -35,7 +35,7 @@ class LabDispatcher(Protocol):
         lab_id: int | None = None,  # f7: None → resolved from the send row
         send_id: int | None,
         text_uz: str,
-        files: list[tuple[str, str]],  # (file_id, "photo" | "document")
+        files: list[tuple[str, FileKind]],  # (file_id, snapshot 3-way kind)
         reply_to_message_id: int | None = None,  # f7: native quote anchor
         sender_id: int | None = None,  # f8b row 16: whose words these are
     ) -> int: ...  # the posted topic message_id — the C12 Q↔A anchor

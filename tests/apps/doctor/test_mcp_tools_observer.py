@@ -484,3 +484,32 @@ async def test_read_case_file_refuses_both_args() -> None:
     )
     assert result.get("is_error")
     m.reader.read.assert_not_awaited()
+
+
+async def test_propose_relay_preview_names_the_manager_pseudonym() -> None:
+    # f8b post-work (coverage): the posted preview HEADER carries the resolved
+    # manager pseudonym (R2) — every other test leaves get_by_telegram_id at
+    # None, so the pseudonym branch of _require_assigned_manager was never
+    # exercised end-to-end.
+    m = _Mocks()
+    m.checker.get_by_telegram_id.return_value = MagicMock(pseudonym="Айнура")
+    tool = _tool("propose_relay")
+    result = await tool.run(_relay_args(), _ctx(_Container(m)))
+    assert not result.get("is_error")
+    posted_text = m.sender.send_message.await_args.kwargs["text"]
+    assert "Айнура" in posted_text
+    kw = m.proposals.insert_raise.await_args.kwargs
+    assert "Айнура" in kw["payload"].body
+
+
+async def test_propose_relay_with_no_files_posts_no_album() -> None:
+    # f8b post-work (coverage): a text-only relay (file_nos=[]) is schema-legal
+    # — nothing media-shaped is sent and no album ids are recorded.
+    m = _Mocks()
+    tool = _tool("propose_relay")
+    result = await tool.run(_relay_args(file_nos=[]), _ctx(_Container(m)))
+    assert not result.get("is_error")
+    m.sender.send_photo.assert_not_awaited()
+    m.sender.send_document.assert_not_awaited()
+    m.sender.send_media_group.assert_not_awaited()
+    m.proposals.record_album_msg_ids.assert_not_awaited()

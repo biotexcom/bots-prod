@@ -8,10 +8,9 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
-
-import pytest
 from pydantic import ValidationError
 
 from libs.flows.brain_dialog import ReplyPosted
@@ -120,7 +119,12 @@ def test_classify_confirm_without_known_kind_falls_to_verdict(
     )
 
 
-@given(pending=_rows, open_relays=_rows, recent=_rows, incoming=st.lists(_summaries, max_size=3))
+@given(
+    pending=_rows,
+    open_relays=_rows,
+    recent=_rows,
+    incoming=st.lists(_summaries, max_size=3),
+)
 @settings(max_examples=100)
 def test_state_lines_label_contract(
     pending: list[ProposalRow],
@@ -178,7 +182,7 @@ def test_trigger_span_dump_parse_roundtrip(from_id: int, to_id: int) -> None:
 def test_trigger_span_parse_total_over_any_jsonb(raw: dict[str, object]) -> None:
     # {} and every malformed legacy shape read as None — never a raise
     # (a span must never block a row read).
-    span = TriggerSpan.parse(raw)  # type: ignore[arg-type]
+    span = TriggerSpan.parse(raw)
     if span is not None:
         assert span.dump() == {
             "from_message_id": raw["from_message_id"],
@@ -215,15 +219,22 @@ _decision_payloads = st.builds(
 @settings(max_examples=50)
 @given(payload=_relay_payloads)
 def test_relay_payload_dump_parse_roundtrip(payload: RelayOutPayload) -> None:
-    assert parse_payload(ObserverProposalKind.RELAY_OUT, payload.model_dump()) == payload
+    assert (
+        parse_payload(ObserverProposalKind.RELAY_OUT, payload.model_dump()) == payload
+    )
 
 
 @settings(max_examples=50)
-@given(payload=_decision_payloads, kind=st.sampled_from([
-    ObserverProposalKind.VERDICT,
-    ObserverProposalKind.REPEAT_ENTRY,
-    ObserverProposalKind.PROGRAM_SWITCH,
-]))
+@given(
+    payload=_decision_payloads,
+    kind=st.sampled_from(
+        [
+            ObserverProposalKind.VERDICT,
+            ObserverProposalKind.REPEAT_ENTRY,
+            ObserverProposalKind.PROGRAM_SWITCH,
+        ]
+    ),
+)
 def test_decision_payload_dump_parse_roundtrip(
     payload: DecisionPayload, kind: ObserverProposalKind
 ) -> None:
@@ -253,3 +264,19 @@ def test_relay_unknown_recipient_is_a_loud_parse_failure(recipient: str) -> None
                 "press_class": "qa",
             },
         )
+
+
+def test_every_proposal_kind_has_a_payload_model() -> None:
+    # f8b post-work drift-lock (the GateCause↔popup precedent): an unmapped
+    # kind would KeyError inside parse_payload at press time — make it a RED
+    # test the moment a new ObserverProposalKind member lands.
+    from libs.flows.observer_proposals import _PAYLOAD_MODEL_BY_KIND
+
+    assert set(_PAYLOAD_MODEL_BY_KIND) == set(ObserverProposalKind)
+
+
+def test_trigger_span_parse_rejects_bools() -> None:
+    # bool is an int subclass — a malformed jsonb row with true/false must
+    # read as None (the parse contract), never become a "span".
+    assert TriggerSpan.parse({"from_message_id": True, "to_message_id": False}) is None
+    assert TriggerSpan.parse({"from_message_id": 1, "to_message_id": True}) is None

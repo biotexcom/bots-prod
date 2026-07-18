@@ -1,4 +1,6 @@
-"""Observer proposal fate persistence + STATE lines (f7 design §4.8/§4.2).
+"""Observer proposal fate persistence + STATE lines (f7; the phase plan
+that carried the section numbers is deleted per process.md — git log is the
+archive).
 
 The silent observer raises ONLY business proposals; every raise persists one
 row here and every press outcome writes its fate — the analytics substrate the
@@ -22,6 +24,8 @@ from typing import TYPE_CHECKING, Any, Literal
 import structlog
 from aiogram.exceptions import TelegramAPIError
 from pydantic import BaseModel, ConfigDict
+
+from libs.models.enums import FileKind
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -107,7 +111,14 @@ class TriggerSpan:
         also reads as None — a span never blocks a row read."""
         from_id = raw.get("from_message_id")
         to_id = raw.get("to_message_id")
-        if isinstance(from_id, int) and isinstance(to_id, int):
+        # bool is an int subclass — a malformed row with true/false must read
+        # as None per this method's own contract, not become a "span".
+        if (
+            isinstance(from_id, int)
+            and isinstance(to_id, int)
+            and not isinstance(from_id, bool)
+            and not isinstance(to_id, bool)
+        ):
             return cls(from_message_id=from_id, to_message_id=to_id)
         return None
 
@@ -124,7 +135,7 @@ class RelayOutPayload(BaseModel):
     text_ru: str
     file_nos: list[int] = []
     file_ids: list[str] = []
-    file_kinds: list[str] = []
+    file_kinds: list[FileKind] = []
     answers_ref: str | None = None
     press_class: PressClass
     body: str = ""
@@ -900,7 +911,7 @@ def brain_version_at_boot(repo_root: Path) -> str:
 
 
 # Re-export the narrow DI §14 slices (defined in `observer_protocols.py` to keep
-# this file under the size cap) so consumers import them from one home.
+# this file under the 1000-line cap) so consumers import them from one home.
 from libs.flows.observer_protocols import (  # noqa: E402
     ProposalPressSide,
     ProposalRaiseSide,

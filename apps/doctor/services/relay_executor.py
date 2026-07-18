@@ -29,7 +29,7 @@ from libs.flows.observer_proposals import (
     parse_payload,
     write_confirmed_fate,
 )
-from libs.telegram.media_albums import input_media_for
+from libs.telegram.media_albums import FilePair, input_media_for
 
 if TYPE_CHECKING:
     from aiogram import Bot
@@ -122,6 +122,15 @@ class RelayExecutor:
             )
             raw_ev = row.relay.get("event_id")
             resumed_event_id = int(raw_ev) if raw_ev is not None else None
+            if recipient == "manager" and sent_ids:
+                # Post-work reviewer finding: without this, the resume leg
+                # skips writer 4 FOREVER (every later press of this row
+                # resumes) — the delivered DM would never map back on a
+                # reply. Re-resolve the assigned DM the way _deliver_manager
+                # does; the reassigned-mid-press window is seconds wide and
+                # a MANAGER_MSG ref tolerates it.
+                contact = await self._contacts.get_by_id(topic.case.contact_id)
+                assigned_dm = contact.assigned_to if contact is not None else None
         elif recipient == "manager":
             delivered = await self._deliver_manager(row, payload, topic, doctor_name)
             if delivered is None:
@@ -262,14 +271,14 @@ class RelayExecutor:
     # -- helpers --------------------------------------------------------------
 
     @staticmethod
-    def _files(payload: RelayOutPayload) -> list[tuple[str, str]]:
+    def _files(payload: RelayOutPayload) -> list[FilePair]:
         """The row's `(file_id, kind)` pairs, both delivery halves' shared
         shape for `_compose_dm` / `LabDispatcher.deliver`. `strict=False` kept:
         legacy rows may carry uneven id/kind lists."""
         return list(zip(payload.file_ids, payload.file_kinds, strict=False))
 
     async def _compose_dm(
-        self, chat_id: int, text: str, files: list[tuple[str, str]]
+        self, chat_id: int, text: str, files: list[FilePair]
     ) -> list[int]:
         """Locked rule 8: text + 1 file → one captioned send; text + N same-kind
         files → one album with the caption on the first item; a caption over

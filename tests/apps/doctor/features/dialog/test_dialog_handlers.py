@@ -268,6 +268,11 @@ async def test_reply_to_bot_is_urgent() -> None:
     mocks = _mocks()
     conductor = await _run_text(_msg("Ок", reply_from_id=_BOT_ID), mocks)
     assert conductor.submit.await_args.kwargs["urgent"] is True
+    # f8b post-work (coverage): the reply reference actually rides the line —
+    # the resolution RULE was property-tested but this seam was not.
+    line = conductor.submit.await_args.args[1]
+    assert line.reply_to_message_id is not None
+    assert line.reply_quote is not None
 
 
 async def test_mention_is_urgent() -> None:
@@ -390,9 +395,13 @@ async def test_bare_file_capture_failure_still_submits_line() -> None:
     # Capture failure degrades to an id-less marker — the thread stays observed.
     mocks = _mocks()
     mocks["capture"].capture_and_classify.side_effect = RuntimeError("cloud down")
-    await _run_media(_bare_doc_msg(), mocks)
+    with structlog.testing.capture_logs() as logs:
+        await _run_media(_bare_doc_msg(), mocks)
     conductor = cast(AsyncMock, mocks["conductor"])
     conductor.submit.assert_awaited_once()
     line = conductor.submit.await_args.args[1]
     assert line.text == "[file] unclassified"
     assert line.file_id == "doc-1"
+    # f8b post-work (coverage parity with the voice twin): the failure PAGES —
+    # logger.exception must fire, not just the degraded marker line.
+    assert any(e["event"] == "doctor_bare_file_capture_failed" for e in logs)

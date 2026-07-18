@@ -17,7 +17,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import batched
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 from uuid import uuid4
 
 import structlog
@@ -74,7 +74,7 @@ from libs.flows.delivered_refs import (
     DeliveredRefsRepo,
     record_delivered_ref,
 )
-from libs.telegram.media_albums import post_file_albums
+from libs.telegram.media_albums import FilePair, post_file_albums
 from libs.topics.topic_service import GENERAL_THREAD_ID, TopicService, is_thread_gone
 
 if TYPE_CHECKING:
@@ -146,6 +146,20 @@ def _reply_to(message_id: int | None) -> ReplyParameters | None:
     if message_id is None:
         return None
     return ReplyParameters(message_id=message_id, allow_sending_without_reply=True)
+
+
+def _file_delivered_ref(
+    case_id: int, round_no: int, ref: FileRefEntry
+) -> dict[str, Any]:
+    """The FILE `delivered_refs.ref` jsonb shape (f8b row 16): shared by the
+    dispatch writer (`record_round`) and the rebuild writer (`_rebuild_rounds`)."""
+    return {
+        "file_no": ref.file_no,
+        "file_id": ref.file_id,
+        "case_id": case_id,
+        "album_key": f"case{case_id}r{round_no}",
+        "label": ref.caption or ref.kind,
+    }
 
 
 class DoctorBoardService:
@@ -410,13 +424,7 @@ class DoctorBoardService:
                     message_id=mid,
                     thread_id=thread_id,
                     kind=DeliveredKind.FILE,
-                    ref={
-                        "file_no": ref.file_no,
-                        "file_id": ref.file_id,
-                        "case_id": case_id,
-                        "album_key": f"case{case_id}r{rnd.no}",
-                        "label": ref.caption or ref.kind,
-                    },
+                    ref=_file_delivered_ref(case_id, rnd.no, ref),
                     case_id=case_id,
                 )
             cv = verdicts.get(rnd.no)
@@ -529,7 +537,7 @@ class DoctorBoardService:
         thread_id: int,
         verdict: RecordedVerdict,
         actor_id: int,
-        evidence: Sequence[tuple[str, str]] = (),
+        evidence: Sequence[FilePair] = (),
     ) -> None:
         """Everything the doctor SEES after ✅ (§4.8) — the verdict event is
         already committed, so nothing here may undo it.
@@ -959,13 +967,7 @@ class DoctorBoardService:
                 message_id=p.message_id,
                 thread_id=case.topic_thread_id,
                 kind=DeliveredKind.FILE,
-                ref={
-                    "file_no": ref.file_no,
-                    "file_id": ref.file_id,
-                    "case_id": case_id,
-                    "album_key": f"case{case_id}r{round_no}",
-                    "label": ref.caption or ref.kind,
-                },
+                ref=_file_delivered_ref(case_id, round_no, ref),
                 case_id=case_id,
             )
 

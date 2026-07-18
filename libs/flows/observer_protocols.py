@@ -3,7 +3,8 @@
 `ObserverProposalsRepo` (in `observer_proposals.py`) satisfies all four; the
 provider exposes them via `AnyOf` so every slice key resolves to the ONE repo
 instance, and each consumer injects only the surface it uses. Kept in a
-separate module so `observer_proposals.py` stays under the size cap; the
+separate module so `observer_proposals.py` stays under the 1000-line
+cap (the dry size ratchet); the
 slices are re-exported from `observer_proposals` for a stable import path.
 """
 

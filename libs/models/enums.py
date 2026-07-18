@@ -1,6 +1,12 @@
 """Shared enums across all bots."""
 
 from enum import StrEnum
+from typing import Literal
+
+# The media 3-way every file rides through the conduit (snapshot refs, album
+# partitioning, relay payload `file_kinds`) — post-work reviewer finding: a
+# plain `str` here let a typo silently misroute a file to the document arm.
+type FileKind = Literal["photo", "video", "document"]
 
 
 class ManagerRole(StrEnum):

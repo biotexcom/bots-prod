@@ -110,7 +110,7 @@ class DeliveredRefsRepo:
         """The thread's recent distinct `manager_msg` sender ids, newest first
         (the f8c asking-manager resolution — built now so the table's index
         and shape are proven)."""
-        # `thread_id = $2` / `IS NULL` are spelled as two WHERE variants: the
+        # `thread_id = $4` / `IS NULL` are spelled as two WHERE variants: the
         # planner cannot probe `delivered_refs_thread_idx` past `chat_id` for
         # `IS NOT DISTINCT FROM` (post-work EXPLAIN-proven), and this index
         # exists for exactly this scan.
@@ -149,8 +149,10 @@ async def record_delivered_ref(
     **log_extra: Any,
 ) -> None:
     """Degrading writer wrapper (C15): a DB failure on the ref write NEVER
-    breaks the delivery — WARNING only (the `file_classify_failed` precedent;
-    loss is cosmetic, reply resolution falls back to the raw quote)."""
+    breaks the delivery — but it PAGES (post-work reviewer finding: this write
+    rides EVERY delivery and has no supervised-task second line of defense, so
+    a sustained outage at WARNING would be invisible in the error topic while
+    reply→file resolution silently degrades to raw quotes)."""
     try:
         await repo.record(
             chat_id=chat_id,
@@ -160,7 +162,7 @@ async def record_delivered_ref(
             ref=ref,
         )
     except (asyncpg.PostgresError, asyncpg.InterfaceError) as exc:
-        logger.warning(
+        logger.error(
             "delivered_ref_record_failed",
             chat_id=chat_id,
             message_id=message_id,
@@ -168,6 +170,30 @@ async def record_delivered_ref(
             error=str(exc),
             **log_extra,
         )
+
+
+async def resolve_delivered_refs(
+    repo: DeliveredRefsRepo,
+    chat_id: int,
+    message_ids: Sequence[int],
+    **log_extra: Any,
+) -> dict[int, DeliveredRef]:
+    """Degrading READ twin of `record_delivered_ref` (post-work reviewer
+    finding): reply→file resolution is an enhancement, so a DB failure here
+    costs only the raw-quote fallback — it must never stall the topic turn on
+    the conductor's retry backoff. Pages like the write side."""
+    if not message_ids:
+        return {}
+    try:
+        return await repo.get_many(chat_id, message_ids)
+    except (asyncpg.PostgresError, asyncpg.InterfaceError) as exc:
+        logger.error(
+            "delivered_ref_resolve_failed",
+            chat_id=chat_id,
+            error=str(exc),
+            **log_extra,
+        )
+        return {}
 
 
 def reply_ref_suffix(ref: DeliveredRef) -> str | None:

@@ -33,6 +33,7 @@ from apps.doctor.models.snapshot import (
 from apps.doctor.repositories.case_repo import CommittedVerdict
 from apps.doctor.services.board_service import DoctorBoardService, RecordedVerdict
 from libs.doctor_link import DoctorVerdictKind
+from libs.telegram.media_albums import FilePair
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
 
@@ -187,6 +188,9 @@ async def test_record_posts_fresh_into_the_topic_and_pins() -> None:
         await _commit(_service(case_repo=repo, sender=sender))
     assert any(e["event"] == "doctor_verdict_record_posted" for e in logs)
     sender.send_message.assert_awaited_once()
+    # f8b post-work (coverage): no evidence cited -> no album send at all.
+    sender.send_media_group.assert_not_awaited()
+    sender.send_photo.assert_not_awaited()
     kw = sender.send_message.await_args.kwargs
     assert kw["message_thread_id"] == _THREAD
     assert kw["text"] == "Вердикт: сначала лечение."
@@ -237,7 +241,7 @@ async def test_commit_verdict_album_failure_degrades() -> None:
 
 
 async def service_commit_with_evidence(
-    service: DoctorBoardService, *, evidence: list[tuple[str, str]]
+    service: DoctorBoardService, *, evidence: list[FilePair]
 ) -> None:
     await service.commit_verdict_surface(
         case_id=_CASE_ID,

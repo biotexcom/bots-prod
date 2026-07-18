@@ -470,7 +470,8 @@ async def test_rebuild_reposts_all_rounds_verdicts_and_pins(
     round cards (reply-chained), their files, both verdicts, re-pinned."""
     repo, case, doctor_id = await _seed(db_pool)
     sender = _sender()
-    svc = await _service(db_pool, doctor_id, sender)
+    delivered = AsyncMock(spec=DeliveredRefsRepo)
+    svc = await _service(db_pool, doctor_id, sender, delivered=delivered)
     topics = cast(AsyncMock, svc._topics)
 
     surface = await svc.open_case_surface(
@@ -520,9 +521,15 @@ async def test_rebuild_reposts_all_rounds_verdicts_and_pins(
     # a swept topic → ensure_personal_topic returns a NEW thread id → rebuild arm
     topics.ensure_personal_topic.return_value = 999
     sender.reset_mock()
+    delivered.reset_mock()
     await svc.ensure_topic(case.id, operator_id=1)
 
     assert sender.send_photo.call_count == 2  # both round cards re-posted
+    # f8b row 16 writer 2 (post-work coverage): every RE-POSTED round file
+    # re-lands its FILE ref in the deliveries map on the rebuilt topic.
+    assert delivered.record.await_count == 2
+    rebuilt_kinds = {c.kwargs["kind"] for c in delivered.record.await_args_list}
+    assert rebuilt_kinds == {DeliveredKind.FILE}
     texts = [c.kwargs.get("text") for c in sender.send_message.call_args_list]
     assert "verdict 1" in texts
     assert "verdict 2" in texts

@@ -26,7 +26,11 @@ from apps.doctor.services.speakers import Speaker, resolve_speaker, speaker_pref
 from apps.doctor.services.verdict_context import build_verdict_state
 from apps.doctor.services.verdict_rights import DoctorActor
 from libs.doctor_link import CaseHistoryReader
-from libs.flows.delivered_refs import DeliveredRefsRepo, reply_line_suffix
+from libs.flows.delivered_refs import (
+    DeliveredRefsRepo,
+    reply_line_suffix,
+    resolve_delivered_refs,
+)
 from libs.flows.observer_proposals import (
     DesignatedPresser,
     ProposalStateReader,
@@ -35,6 +39,7 @@ from libs.flows.observer_proposals import (
 from libs.flows.topic_turns import REBUILD_LINE, TopicLine
 from libs.lab_link import CollectedSetReader
 from libs.repositories.protocols import ManagerAuthChecker
+from libs.telegram.media_albums import FilePair
 
 logger = structlog.get_logger(__name__)
 
@@ -188,10 +193,8 @@ class DoctorDialogService:
             for _s, line in entries
             if line.reply_to_message_id is not None
         ]
-        resolved = (
-            await self._delivered.get_many(topic.cfg.tg_group_id, reply_ids)
-            if reply_ids
-            else {}
+        resolved = await resolve_delivered_refs(
+            self._delivered, topic.cfg.tg_group_id, reply_ids, case_id=topic.case.id
         )
         lines = []
         for speaker, line in entries:
@@ -281,7 +284,7 @@ class DoctorDialogService:
 
     async def evidence_pairs(
         self, topic: TopicCase, file_nos: Sequence[int]
-    ) -> list[tuple[str, str]]:
+    ) -> list[FilePair]:
         """Resolve decision-basis file NUMBERS to `(file_id, kind)` pairs from
         the case snapshot (f8b §4.9 ALWAYS-SHOW-THE-FILE); an unknown number is
         skipped with a WARNING (a stale basis never blocks the album post)."""
@@ -291,7 +294,7 @@ class DoctorDialogService:
             for rnd in snapshot.rounds
             for ref in rnd.file_refs
         }
-        pairs: list[tuple[str, str]] = []
+        pairs: list[FilePair] = []
         for no in file_nos:
             pair = by_no.get(no)
             if pair is None:

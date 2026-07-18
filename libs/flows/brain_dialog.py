@@ -219,13 +219,12 @@ type OnReplyPosted = Callable[[ReplyPosted], Awaitable[None]]
 
 @dataclass(frozen=True, slots=True)
 class ObserverSeam:
-    """The GROUP-observer bundle (f8b design §4.7): the fate hook + the §4.4
-    strip-keyboard callback, carried together so a runner wires ONE object.
-    The engine consumes only `on_reply_posted` + presence; the strip callback
-    rides along for the runner's `FateHookSeams`."""
+    """The GROUP-observer bundle (f8b design §4.7): the engine consumes
+    `on_reply_posted` + presence. The §4.4 strip-keyboard callback lives on
+    `FateHookSeams` (post-work reviewer finding: a copy carried here too was
+    never read — a dead field on a dedup type is worse than none)."""
 
     on_reply_posted: OnReplyPosted
-    strip_keyboard: Callable[[int], Awaitable[None]] | None = None
 
 
 @dataclass(frozen=True, slots=True)

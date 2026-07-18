@@ -916,3 +916,22 @@ async def test_a_tool_refusal_writes_no_fate_and_closes_the_dialog() -> None:
     mocks["proposals"].set_fate.assert_not_awaited()  # no fate on a refusal
     assert await state.get_state() is None
     await conductor.shutdown()
+
+
+async def test_cancel_delete_includes_evidence_album_ids() -> None:
+    # f8b post-work (coverage twin of the ✅ test above): the ◀ cancel path
+    # merges the topic's tracked album ids into its delete too.
+    mocks = _mocks()
+    mocks["proposals"].album_ids_for_topic.return_value = [701, 702]
+    conductor = _conductor()
+    state = await _state(MemoryStorage())
+    container = make_async_container(_Deps(conductor=conductor, **mocks))
+    handler = _handler("on_doctor_cancel")
+    cb = _cb()
+    async with container() as request:
+        await handler(
+            cb, state=state, callback_answer=MagicMock(), dishka_container=request
+        )
+        await _wait(lambda: mocks["proposals"].set_fate.await_count > 0)
+    assert cb.bot.delete_messages.await_args.args == (_GROUP, [601, 610, 701, 702])
+    await conductor.shutdown()

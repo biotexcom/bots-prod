@@ -219,6 +219,19 @@ class FileCaptureService:
         )
         return ref, record.id, gs_uri, content_hash
 
+    async def _dedup_by_hash(
+        self, record_id: int, content_hash: str
+    ) -> FileCategory | None:
+        """Byte-identical re-send — copy the known label, no model call. Shared
+        by both classify paths (awaited + fire-and-forget)."""
+        known = await self._repo.category_by_hash(content_hash)
+        if known is not None:
+            await self._repo.set_category(record_id, known)
+            logger.info(
+                "file_classified_dedup", file_id=record_id, category=known.value
+            )
+        return known
+
     async def _classify_now(
         self,
         *,
@@ -233,12 +246,8 @@ class FileCaptureService:
         UNCLASSIFIED (the fire-and-forget path's swallow policy, made sync)."""
         if self._classifier is None or gs_uri is None:
             return FileCategory.UNCLASSIFIED
-        known = await self._repo.category_by_hash(content_hash)
+        known = await self._dedup_by_hash(record_id, content_hash)
         if known is not None:
-            await self._repo.set_category(record_id, known)
-            logger.info(
-                "file_classified_dedup", file_id=record_id, category=known.value
-            )
             return known
         # The classifier catches its OWN APIError → UNCLASSIFIED (classifier.py);
         # only the category write can raise the repo-standard asyncpg pair, and a
@@ -264,13 +273,7 @@ class FileCaptureService:
     ) -> None:
         if self._classifier is None:
             return
-        known = await self._repo.category_by_hash(content_hash)
-        if known is not None:
-            # Byte-identical re-send — copy the label, no model call.
-            await self._repo.set_category(record_id, known)
-            logger.info(
-                "file_classified_dedup", file_id=record_id, category=known.value
-            )
+        if await self._dedup_by_hash(record_id, content_hash) is not None:
             return
 
         async def _classify() -> None:

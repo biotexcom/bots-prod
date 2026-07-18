@@ -338,6 +338,12 @@ async def test_stamped_row_resumes_bookkeeping_without_resending() -> None:
     d.proposals.set_fate.assert_awaited_once()
     # Delete-at-press: the resume path has no group message left to delete.
     d.bot.delete_messages.assert_not_awaited()
+    # f8b post-work reviewer finding: the resume leg still writes writer 4 —
+    # the delivered DM's MANAGER_MSG ref lands via the re-resolved assigned DM.
+    d.delivered.record.assert_awaited_once()
+    ref_kw = d.delivered.record.await_args.kwargs
+    assert ref_kw["chat_id"] == _MANAGER_TG
+    assert ref_kw["message_id"] == 702
 
 
 async def test_resume_with_event_marker_skips_sink_insert() -> None:
