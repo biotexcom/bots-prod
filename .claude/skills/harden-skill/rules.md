@@ -18,6 +18,28 @@ mechanic against the §0 fetch (`memory.md` rules sections) before relying on it
   precedence question to argue — the docs say conflicting instructions may be picked
   arbitrarily.
 
+## Tool map & proof kit — when each runs
+Two rule types, name them in every diagnosis: UNCONDITIONAL (no `paths:` — loads at launch,
+always in context) and LAZY (`paths:` — loads when Claude reads a matching file).
+EVERY repair:
+- grep every claim to file:line; verify every `paths:` glob against the CURRENT tree.
+- Load proof: read a matching file (lazy) / fresh-agent probe (unconditional).
+SITUATIONAL:
+- `InstructionsLoaded` hook — temporary "does not load" debugging; remove after diagnosis.
+- Symlinks — sharing one rule set across projects (circulars handled).
+- `claudeMdExcludes` setting — silencing irrelevant ancestor files in a monorepo.
+Gotchas: `paths:` globs must be QUOTED (`"**/*.py"` — unquoted patterns break silently);
+brace expansion `{a,b}` is supported; a critical creation-time rule stays WITHOUT `paths:`
+ON PURPOSE — absence of scope is a decision, not an oversight.
+NOT this file: hookify's `writing-rules` governs `.claude/hookify.*.local.md` pattern files —
+creating a behavioural watcher routes to [hooks.md](hooks.md), not here.
+
+## House cap & split law (owner spec)
+Every rule file ≤100 lines — enforced by `tests/test_skill_size_drift.py`. Over the cap →
+split by DOMAIN, children inherit the parent prefix (the live `handlers-*` precedent:
+`handlers.md` keeps the always-true core + a pointer row; domain children gain `paths:`).
+Never split mechanically by line count.
+
 ## RED definitions for this type (prove BEFORE editing)
 - **Unenforced absolute promise**: the rule guarantees ("always", "never", "MUST") and grep
   finds no drift-lock test / hook enforcing it — a promise without a deterministic guard is
@@ -47,6 +69,9 @@ mechanic against the §0 fetch (`memory.md` rules sections) before relying on it
 - `.claude/rules/*` are owner-governed: diagnose autonomously, EDIT only on the owner's
   explicit go — except the narrow standing sync-exceptions CLAUDE.md itself grants (registry
   rows, repointed citations, applied in the same change and surfaced for review).
+- DECIDED, pending build: this guardrail switches to post-hoc autonomous mode WHEN the
+  rules-gate ships (a promise-edit must carry its deterministic guard + an `auto_repairs`
+  record + owner veto-after) — see the autonomous-self-repair design in project memory.
 - Registry rules (e.g. the timezone table) carry «keep in sync» clauses — a repair touching
   the registered domain updates the registry row in the SAME change.
 - Rule text follows house language conventions (cycle docs English-only).
