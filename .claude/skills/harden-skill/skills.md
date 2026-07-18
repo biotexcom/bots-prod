@@ -46,7 +46,20 @@ propose upstream, never edit (Guardrails).
    skills — ledger + choke-point intact; size tests green.
 6. Pathspec commit (stage and commit in SEPARATE Bash calls); journal the repair.
 
+## Birth pipeline — a NEW skill, in THIS order
+1. Live sources, same bar as a repair: official skills docs (§0 fetch) + a community sweep
+   ("how do others do it"), each community find re-verified at a primary source.
+2. `skill-creator`, ALWAYS: structure + description-triggering optimization + trigger evals.
+   A hand-rolled new skill is a defect.
+3. Read `superpowers:writing-skills` BEFORE writing the prose (plugin — read-only).
+4. The birth itself passes the write-gate (mechanical, already live): writing into
+   `.claude/skills/**` demands the §0 marker with its `docs-fetch:` line.
+5. Post-birth check by a SEPARATE fresh agent: executability probe + triggering check (the
+   description names its situations) — the author never accepts their own newborn.
+6. Process-invoked skill → its trigger home (the rule/stage that names it) ships in the
+   SAME change — the commands orphan law applies to skills wired by process.
+7. The guards cover the newborn automatically (size, flags, part hygiene); pathspec commit,
+   journal.
+
 ## Routing reminders
-- A brand-NEW skill → `skill-creator`, ALWAYS. Prose craft → read `superpowers:writing-skills`
-  first (plugin — read-only). Repairing harden-skill itself → finish with
-  [self-check.md](self-check.md).
+- Repairing harden-skill itself → finish with [self-check.md](self-check.md).
