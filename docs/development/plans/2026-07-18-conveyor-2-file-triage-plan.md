@@ -586,10 +586,27 @@ General thread stored as `thread_id NULL`.
 - Test: extend `tests/apps/doctor/services/test_board_service.py`,
   `tests/apps/doctor/adapters/test_dispatch_case.py`,
   `tests/apps/doctor/services/test_relay_executor.py`,
-  `tests/apps/lab/` board-service tests; BLAST-GREP constructor fixtures:
-  `test_runner.py`, `test_confirm_commit.py`, `test_dialog_handlers.py`,
-  `test_dialog_service.py`, `test_topic_post_seam_drift.py`,
-  `test_mcp_producer_tools.py` (2026-07-18 grep list).
+  `tests/apps/lab/` board-service tests.
+
+**EXHAUSTIVE constructor-site table (hardening pass, owner-requested
+2026-07-18 — grep-enumerated; this IS the complete list, Execute discovers
+nothing):**
+
+| Service gaining `DeliveredRefsRepo` | Production ctor site | Test ctor sites |
+|---|---|---|
+| doctor `DoctorBoardService` | `apps/doctor/providers/board.py` | `tests/apps/doctor/services/test_board_service.py` · `tests/apps/doctor/services/test_commit_verdict_surface.py` |
+| `BoardDoctorDispatcher` (doctor_link adapter) | `apps/doctor/providers/dispatch.py` | `tests/apps/doctor/adapters/test_dispatch_case.py` |
+| `RelayExecutor` | `apps/doctor/providers/dialog.py` | `tests/apps/doctor/services/test_relay_executor.py` |
+| lab `BoardService` | `apps/lab/providers/lab.py` | `tests/apps/lab/services/test_board_service.py` · `tests/apps/lab/services/test_deliver.py` |
+
+Indirect wiring is COVERED automatically: `tests/mock_server/e2e_harness.py`
+builds its container from `get_libs_providers()` (line 233) + the app
+provider packs — the T4 `DeliveredRefsProvider` flows in with zero harness
+edits (verified 2026-07-18). Caller signature changes
+(`sender_id=` kwargs) additionally touch: `apps/potential/mcp_producer_tools.py`
+→ `tests/apps/potential/test_mcp_producer_tools.py`,
+`tests/apps/doctor/test_topic_post_seam_drift.py` (source-grep drift-lock over
+the deliver seams — re-read its needles after editing `doctor_link.py`).
 
 **Writer mapping (C5/C6, exact):**
 1. `record_round` — after `apply_to_snapshot`, re-read the snapshot; zip the
@@ -635,8 +652,10 @@ async def test_record_round_writes_delivered_file_refs(...) -> None:
   `test_writer_degrades_on_db_error` (repo raises → delivery still returns).
 - [ ] 2. Run targeted — FAIL (constructor TypeErrors / zero record calls).
 - [ ] 3. Implement writers + provider injections + caller updates.
-- [ ] 4. Run `pytest tests/apps/doctor/ tests/apps/lab/ tests/apps/potential/ -v`
-  — PASS (fix every constructor fixture the blast-grep names).
+- [ ] 4. Run the FULL suite `pytest tests/` — PASS (hardening pass: the targeted
+  subset is NOT enough here — a DI-graph change must prove the whole tree; every
+  red lands in a file from the table above or it is a NEW finding to record in
+  the hand-off, never a silent fix).
 - [ ] 5. `git add apps/doctor/ apps/lab/ apps/potential/mcp_producer_tools.py libs/lab_link/__init__.py libs/doctor_link/__init__.py tests/`
   then `git commit -m "feat(f8b-T5): delivered_refs writers on all four delivery seams"`.
 
@@ -1060,7 +1079,8 @@ full suite + scoped strict mypy green.
 
 **MANDATORY:** invoke `dev-ai-brain` BEFORE editing (design §4.16-3); brain text
 ENGLISH-ONLY; principles, zero canned phrases; the belt re-run (Task 13) is the
-eval guard.
+eval guard — post-belt brain edits follow T13's bounded tuning protocol
+(≤3 wording rounds per probe, full-belt re-run each round).
 
 **Draft content (English — refine with `dev-ai-brain`, keep the contract tokens
 byte-exact):** a new section "Files in the room" teaching:
@@ -1172,10 +1192,26 @@ PLAYBOOK.md + `probes/`), no repo-tracked code.
   — expect ALL probes PASS (previous 10 + the new ones), each report carrying
   the `--- timing ... ---` block. Paste the summary into the hand-off as
   evidence.
-- [ ] 3. No repo commit (belt is gitignored); the hand-off records the run.
+- [ ] 3. **BOUNDED TUNING PROTOCOL (hardening pass, owner-requested
+  2026-07-18) — the brain loop may not spin open-ended.** For each failing
+  probe, classify FIRST, then act:
+  - (a) **oracle wrong** (the probe expects something the design does not
+    mandate) → fix the ORACLE, cite the design line in the probe comment;
+  - (b) **code wrong** (marker/line/album rendered off-contract) → that is a
+    task bug — fix under the owning task's tests (T6–T9), NOT by brain text;
+  - (c) **brain wording** (the model misses/overshoots a rule) → ONE brain
+    edit via `dev-ai-brain`, re-run the FULL belt (never a single probe in
+    isolation — a wording fix must not regress another probe).
+  HARD CAP: at most 3 class-(c) rounds PER PROBE. A probe still red after 3
+  rounds is recorded in the hand-off as an OPEN FINDING with its 3 diffs +
+  reports (owner decides) — never silently weakened, never a 4th blind round.
+  Every round's belt summary is kept as evidence.
+- [ ] 4. No repo commit (belt is gitignored); the hand-off records the runs
+  (including every tuning round and its classification).
 
-**DoD:** belt green including the three new f8b probes; failures feed brain
-tuning loops (T11/T12) until green — probe edits never weaken oracles to pass.
+**DoD:** belt green including the three new f8b probes — OR green-minus-open-
+findings with the protocol's evidence trail; oracles never weakened to pass;
+class-(c) rounds ≤3 per probe, each round a full-belt run.
 
 ---
 
