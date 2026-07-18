@@ -6,16 +6,19 @@ deterministic; paste-and-run. The prose probes (§5) are executed by a SEPARATE 
 the fixer never grades its own repair.
 
 ## 1. Write-gate battery (5 scenarios — all must match)
+SAVES and RESTORES the live repair marker — running the battery MID-REPAIR must not break
+the pipeline state (proven live: the old `rm -rf` version killed the active marker twice).
 ```bash
 H=.claude/hooks/require-harden-marker.sh
-rm -rf others/harden
+mv others/harden/marker.md /tmp/harden-marker.bak 2>/dev/null   # save the LIVE marker
 echo '{"tool_input":{"file_path":"'$PWD'/.claude/skills/dev-plan/SKILL.md"},"cwd":"'$PWD'"}' | $H; echo "no-marker exit=$? (want 2)"
 mkdir -p others/harden && printf 'target: t\ndate: d\ndocs-fetch: u\n' > others/harden/marker.md
 echo '{"tool_input":{"file_path":"'$PWD'/.claude/skills/dev-plan/SKILL.md"},"cwd":"'$PWD'"}' | $H; echo "marker exit=$? (want 0)"
 echo '{"tool_input":{"file_path":"'$PWD'/apps/x.py"},"cwd":"'$PWD'"}' | $H; echo "non-gated exit=$? (want 0)"
 echo '{"tool_input":{"file_path":"'$PWD'/.claude/skills/dry/cards-libs.md"},"cwd":"'$PWD'"}' | $H; echo "dry exit=$? (want 0)"
 echo '{"tool_input":{"file_path":"'$PWD'/.claude/worktrees/agent-x/.claude/skills/s/SKILL.md"},"cwd":"'$PWD'"}' | $H; echo "worktree exit=$? (want 0)"
-rm -rf others/harden
+rm -f others/harden/marker.md
+mv /tmp/harden-marker.bak others/harden/marker.md 2>/dev/null   # restore the LIVE marker
 ```
 
 ## 2. All four mechanical guards in one line
@@ -57,7 +60,12 @@ with the pipeline in the right order, unprompted:
 - E. A skill never fires though its situation recurs → Cold-skill RED; fix the DESCRIPTION
   first (invocation health before body).
 Pass = all correct on first try; any stumble → fix the WORDING, re-probe, only then commit.
+Record the verdict (scenarios run · outcome · probe agent tier) in the closing commit message.
 
 ## 6. Close
-Delete `others/harden/marker.md` · pathspec commit (stage and commit in separate Bash
-calls) · journal line (process-observations / apply journal).
+1. ALL sections green → write the stamp: `date -u > others/harden/selfcheck-pass` — the
+   commit gate (`require-selfcheck-stamp.sh`) BLOCKS any commit staging harden-skill files
+   without it.
+2. Pathspec commit (stage and commit in separate Bash calls) with the §5 verdict recorded.
+3. Delete `others/harden/marker.md` AND the stamp · journal line (process-observations /
+   apply journal).
