@@ -1,14 +1,14 @@
 ---
 name: harden-skill
-description: Use when an existing skill, slash-command, .claude/rules/* rule, or hook is unreliable — its steps get silently skipped, its content is stale or wrong, a rule's promise has no enforcement, a hook false-fires or misses, or it is not invoked when it should be.
+description: Use when an existing skill, slash-command, .claude/rules/* rule, hook, or CLAUDE.md/memory file is unreliable — its steps get silently skipped, its content is stale or wrong, a rule's promise has no enforcement, a hook false-fires or misses, an instruction is ignored despite loading, or it is not invoked when it should be.
 allowed-tools: Read Edit Write Grep Bash(git *) Bash(jq *) Bash(chmod *) Bash(cp *) Bash(printf *) Bash(echo *) Bash(cat *) Task WebSearch WebFetch
 ---
 
 # harden-skill
 
-Take ANY skill, slash-command, `.claude/rules/*` rule, or hook (content-agnostic — its
-instructions don't matter) and perfect it so the model cannot SILENTLY skip a step, and so its
-content is actually correct/current. Per-type mechanics: §Artifact types.
+Take ANY skill, slash-command, `.claude/rules/*` rule, hook, or CLAUDE.md/memory file
+(content-agnostic — its instructions don't matter) and perfect it so the model cannot SILENTLY
+skip a step, and so its content is actually correct/current. Per-type mechanics: §Artifact types.
 
 **The honest guarantee:** every step is accounted for at the end — `DONE + evidence` or
 `SKIP + reason` — and a hook forbids finishing until that ledger is complete. A skip is never
@@ -68,9 +68,10 @@ while this marker is absent — repairs cannot bypass this pipeline silently. De
 | `.claude/rules/*` rule | an absolute promise with no guard (grep: no test/hook enforces it) | a deterministic guard (drift-lock test or hook) — or reword the promise into guidance |
 | hook script | scenario battery REDs: fires when it must · silent when it must not · quoted/heredoc text does not false-trip · post-fix run passes | fix + keep the battery as the §5-style proof (fake stdin JSON, expected exit codes) |
 
-Per-type deep references (open ONLY the one matching the target; each ≤500 lines — house cap,
-enforced by `tests/test_skill_size_drift.py`; split by topic keeping the name prefix, e.g.
-`claude-md-*`; parts carry no frontmatter):
+Per-type deep references. Open the matching part FIRST — its recipe LEADS the repair; spine
+§§1–7 are the shared mechanics the parts invoke. (House cap 250 lines per file, enforced by
+`tests/test_skill_size_drift.py`; split by topic keeping the name prefix, e.g. `claude-md-*`;
+parts carry no frontmatter):
 - A skill / its parts → [skills.md](skills.md) (triggering mechanics, frontmatter map,
   invocation-health-first recipe — the most common target).
 - CLAUDE.md / memory file → [claude-md.md](claude-md.md) (loading chain, imports, tool map,
@@ -116,58 +117,25 @@ ledger requirement. No red-flags table / flowchart / why-prose (Appendix).
 output, no commit) → **STOP: not deterministically enforceable.** Do §2 + §6 only, create NO hook,
 report "best-effort only". Never fake a gate.
 
-Otherwise pick the choke-point and INSTALL the matching bundled script (copy verbatim, configure by env):
-- **Skill ends in a `git commit`** (`dev-*`, most workflow skills) → **commit-gate**. ROBUST, proven. ← prefer.
-  ```bash
-  cp "${CLAUDE_SKILL_DIR}/scripts/commit-ledger-gate.sh" "$CLAUDE_PROJECT_DIR/.claude/hooks/"
-  chmod +x "$CLAUDE_PROJECT_DIR/.claude/hooks/commit-ledger-gate.sh"
-  ```
-  APPEND to `.claude/settings.json` `PreToolUse>Bash>hooks` (env carries the per-skill config):
-  ```json
-  { "type":"command",
-    "command":"LEDGER_GLOB='^docs/<area>/.*\\.md$' LEDGER_HEADING='Step ledger' \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/commit-ledger-gate.sh",
-    "timeout":5 }
-  ```
-- **No commit** (arbitrary skill) → **Stop-gate** (ledger in a known FILE; never the transcript).
-  ```bash
-  cp "${CLAUDE_SKILL_DIR}/scripts/stop-ledger-gate.sh" "$CLAUDE_PROJECT_DIR/.claude/hooks/"
-  chmod +x "$CLAUDE_PROJECT_DIR/.claude/hooks/stop-ledger-gate.sh"
-  ```
-  Register in the TARGET skill's frontmatter (env carries the ledger path):
-  ```yaml
-  hooks:
-    Stop:
-      - hooks:
-          - type: command
-            command: "LEDGER_FILE='.harden/ledger-<skill>.md' ${CLAUDE_PROJECT_DIR}/.claude/hooks/stop-ledger-gate.sh"
-  ```
-  Loop-guard (counter capped at 2) is built into the script — it does NOT depend on the
-  undocumented `stop_hook_active`. The live Stop-block is doc-confirmed but not locally testable —
-  verify on first real non-commit use.
+Otherwise pick the matching bundled gate — **commit-gate** (skill ends in a `git commit`;
+ROBUST, prefer) or **Stop-gate** (no commit; ledger in a known FILE, never the transcript) —
+and install it EXACTLY per [gates.md](gates.md): copy the script verbatim, configure by env,
+never hand-write gate bash.
 
-Both scripts read stdin JSON (NOT `$TOOL_INPUT`), block via `exit 2` (commit) / `{"decision":"block"}` (Stop).
-
-## 5. Verify the hook deterministically — THIS is the proof (never a subagent A/B)
-Pipe fake JSON (set the SAME env you registered) and read exit/output; ALL must match before "done":
-```bash
-# commit-gate (export LEDGER_GLOB / LEDGER_HEADING first; stage a matching file):
-echo '{"cwd":"<root>","tool_input":{"command":"git commit -m x"}}' | .claude/hooks/commit-ledger-gate.sh; echo $?
-#   ledger MISSING → 2 · COMPLETE → 0 · no-matching-file commit → 0 · non-commit → 0
-# stop-gate (export LEDGER_FILE):
-echo '{"cwd":"<root>"}' | .claude/hooks/stop-ledger-gate.sh
-#   ledger MISSING/incomplete → {"decision":"block"} · COMPLETE → empty · 3rd consecutive block → empty (loop cap)
-```
+## 5. Verify the gate deterministically — THIS is the proof (never a subagent A/B)
+Run the fake-JSON battery in [gates.md](gates.md) with the SAME env you registered; ALL
+expected exits/outputs must match before "done".
 
 ## 6. Static checks (cheap, verifiable)
 frontmatter valid (`name` letters/digits/hyphens; `description` within the CURRENT official limits —
-numbers come from the §0 fetch, never from memory) · body under the CURRENT official SKILL.md
-ceiling (§0) · no ASCII-art / persona padding · `description` = "Use when…" CONDITIONS only, no
-workflow paraphrase · references one level deep.
-Oversized target → split DATA into one-level reference files (the `dry` cards pattern): each part
-serves ONE lookup purpose, is linked from SKILL.md with what-it-contains + when-to-load, and carries
-NO frontmatter (one skill = one frontmatter, in SKILL.md). House cap — ours to own, not a doc fact:
-≤500 lines per part (a loaded part costs context exactly like a SKILL.md). PROSE is shortened,
-never sharded.
+numbers come from the §0 fetch, never from memory) · no ASCII-art / persona padding ·
+`description` = "Use when…" CONDITIONS only, no workflow paraphrase · references one level deep.
+House size law (ours to own, tighter than the official ceiling — owner 2026-07-18): SKILL.md and
+every part ≤250 lines HARD (`tests/test_skill_size_drift.py`); past 200 → consider a split at the
+next touch. Oversized → split DATA into one-level reference files (the `dry` cards pattern): each
+part serves ONE lookup purpose, is linked from SKILL.md with what-it-contains + when-to-load, and
+carries NO frontmatter (one skill = one frontmatter, in SKILL.md). PROSE is shortened, never
+sharded.
 
 ## 7. Report — state plainly what you did
 steps enumerated · reality-audit findings + fixes (with sources) · the ledger requirement added ·
