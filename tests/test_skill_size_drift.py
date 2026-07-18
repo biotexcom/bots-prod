@@ -1,10 +1,10 @@
 """Drift-lock: repo skill/command sizes + part hygiene (harden-skill §6 house caps).
 
-The SKILL.md ceiling is the official "under 500 lines" (verified against live docs
-at adoption); the SAME cap on reference parts is a HOUSE convention (a loaded part
-costs context exactly like a SKILL.md). Enforced here so the harden-skill §6 promise
-is a guard, not documentation. Plugin/global skills are NOT covered — outside the
-repo, not ours.
+House hard cap 250 lines per SKILL.md / part / command (owner 2026-07-18 —
+tighter than the official ceiling: smaller loads, split earlier; a loaded part
+costs context exactly like a SKILL.md). Enforced here so the harden-skill §6
+promise is a guard, not documentation. Plugin/global skills are NOT covered —
+outside the repo, not ours.
 
 Enumeration comes from disk via iter_repo_files — no hand-maintained skill list to rot.
 """
@@ -15,7 +15,9 @@ import re
 
 from tests.boundary_helpers import iter_repo_files
 
-_HOUSE_CAP_LINES = 500
+# Owner 2026-07-18: hard cap 250 (was 500) — smaller loads, split earlier;
+# soft review threshold 200 lives in harden-skill §6 prose.
+_HOUSE_CAP_LINES = 250
 # Owner spec: over the cap -> split by domain, children inherit the parent
 # prefix (the handlers-* precedent).
 _RULE_CAP_LINES = 100
