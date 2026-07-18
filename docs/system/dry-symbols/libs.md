@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 09126781 · symbols 568 · documented 309 · undocumented 259 -->
+<!-- generated: bd2333eb · symbols 572 · documented 312 · undocumented 260 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -44,6 +44,14 @@
 `build_strip_keyboard_cb(sender, chat_id) -> Callable[[int], Awaitable[None]]` — The `FateHookSeams.strip_keyboard` callback both group runners share (f8a · `libs/flows/observer_proposals.py:605`
 `build_suggestion_context(cb, state, callback_data, entity_id_key) -> tuple[SaveContext, Suggestion] | None` — Public helper: consumer's PICK handler uses this to unpack suggestion. · `libs/flows/preconfirm.py:110`
 `build_tab_row(active_tab, blocked_tabs, potential_badge) -> list[InlineKeyboardButton]` — Three coloured buttons: [📞] [💎] [❓]. · `libs/templates/main_keyboard.py:56`
+
+## by
+`by_id(file_id) -> FileRecord | None` — One files row by its primary key, or None (f8b §4.9: the deep-read · `libs/files/repo.py:136`
+`by_telegram_file_id(telegram_file_id) -> FileRecord | None` · `libs/files/repo.py:144`
+
+## capture
+`capture(local_path, file_id, source, contact_id, created_by, mime) -> FileRef` · `libs/files/capture.py:95`
+`capture_and_classify(local_path, file_id, source, contact_id, created_by, mime) -> tuple[FileRef, int, FileCategory]` — Total capture + AWAITED label (f8b §4.9, C12): the same row+GCS body · `libs/files/capture.py:126`
 
 ## classify
 `classify(gs_uri, mime, contact_id) -> FileCategory` · `libs/vision/classifier.py:55`
@@ -128,6 +136,7 @@
 `error_timeout() -> str` · `libs/templates/claude_banners.py:68`
 
 ## file
+`file_marker_line(record_id, category) -> str` — The English glance marker for a captured bare file: `[file f{id}] · `libs/files/markers.py:18`
 `file_record_from_row(row) -> FileRecord` · `libs/files/model.py:29`
 `file_unavailable() -> str` · `libs/templates/topic_group.py:20`
 
@@ -391,10 +400,8 @@
 `bot_name() -> str` · `libs/templates/bot_description.py:10`
 `bump_wrong_role(pid) -> None` — Count a rights-refused ✅ press on this proposal (analytics). · `libs/flows/observer_proposals.py:417`
 `business_today() -> date` — Today's date in the business timezone (Asia/Tashkent). · `libs/core/timezone.py:26`
-`by_telegram_file_id(telegram_file_id) -> FileRecord | None` · `libs/files/repo.py:136`
 `calendar_cancel_label() -> str` · `libs/templates/flows.py:52`
 `cancel_pending(tid) -> None` — Cancel a trainee's in-flight runner task (its send() finally reaps the proc). · `libs/llm/engine/claude_runner.py:70`
-`capture(local_path, file_id, source, contact_id, created_by, mime) -> FileRef` · `libs/files/capture.py:95`
 `category_by_hash(content_hash) -> FileCategory | None` — The newest NON-unclassified label of the same bytes (1d Task 18 · `libs/files/repo.py:79`
 `chain_first_payload(pid) -> dict[str, Any]` — The FIRST proposal payload of `pid`'s supersede chain (edit_diff base, · `libs/flows/observer_proposals.py:518`
 `check_digit(field) -> str` · `libs/core/mrz.py:44`
@@ -660,6 +667,7 @@
 `DRAIN_TIMEOUT_S = 5.0` · `libs/telegram/group_sender.py:54`
 `FACTS_PREFIX = '[[FACTS:'` · `libs/flows/brain_dialog.py:82`
 `FFMPEG_TIMEOUT_S = 60` · `libs/vision/frames.py:27`
+`FILE_MARKER_PREFIX = '[file'` · `libs/files/markers.py:15`
 `FRAME_COUNT = 6` · `libs/vision/frames.py:22`
 `GEMINI_VISION_SEMAPHORE = asyncio.Semaphore(2)` · `libs/vision/gemini_reader.py:45`
 `GENERAL_THREAD_ID = 1` · `libs/topics/topic_service.py:41`

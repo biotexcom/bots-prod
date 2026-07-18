@@ -29,6 +29,7 @@ from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
 from apps.doctor.services.dialog_service import DoctorDialogService
 from libs.doctor_link import CaseBrainFacts, CaseHistoryReader
+from libs.files.capture import FileCaptureService
 from libs.flows.brain_dialog import BrainDialogSG
 from libs.flows.observer_proposals import ObserverProposalsRepo
 from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
@@ -134,6 +135,10 @@ class _Deps(Provider):
         return cast(AudioTranscriber, AsyncMock(spec=AudioTranscriber))
 
     @provide(scope=Scope.APP)
+    def capture(self) -> FileCaptureService:
+        return cast(FileCaptureService, self._m["capture"])
+
+    @provide(scope=Scope.APP)
     def manager(self) -> DoctorOperatorProcessManager:
         return cast(DoctorOperatorProcessManager, self._m["manager"])
 
@@ -160,6 +165,7 @@ def _mocks() -> dict[str, Any]:
         passport_name="Каримова Камила",
         slots=(),
     )
+    capture = AsyncMock(spec=FileCaptureService)
     return {
         "case_repo": case_repo,
         "registry_repo": registry_repo,
@@ -168,6 +174,7 @@ def _mocks() -> dict[str, Any]:
         "collected": collected,
         "manager": AsyncMock(spec=DoctorOperatorProcessManager),
         "conductor": AsyncMock(spec=TopicTurnConductor),
+        "capture": capture,
     }
 
 
@@ -299,8 +306,8 @@ async def test_by_thread_is_scoped_to_the_groups_doctors() -> None:
     assert kwargs["doctor_ids"] == frozenset({10})
 
 
-async def test_media_is_logged_and_left_unanswered() -> None:
-    # f7: a BARE file (no caption, not voice) stays log-and-ignore until f8.
+async def test_non_file_media_is_logged_and_ignored() -> None:
+    # f8b: a content type with NO file (sticker/location) stays log-and-ignore.
     container = make_async_container(_Deps(**_mocks()))
     router = create_doctor_dialog_router()
     handler = _handler(router.message, "on_doctor_dialog_media")
@@ -320,3 +327,72 @@ async def test_media_is_logged_and_left_unanswered() -> None:
         await container.close()
     msg.answer.assert_not_called()
     assert any(e["event"] == "doctor_dialog_media_ignored" for e in logs)
+
+
+async def _run_media(msg: MagicMock, mocks: dict[str, Any]) -> None:
+    import asyncio
+
+    from apps.doctor.features.dialog import media as M
+
+    container = make_async_container(_Deps(**mocks))
+    router = create_doctor_dialog_router()
+    handler = _handler(router.message, "on_doctor_dialog_media")
+    try:
+        async with container() as req:
+            await handler(msg, state=_state(), dishka_container=req)
+        # drain the supervised bare-file capture task
+        if M._MEDIA_TASKS:
+            await asyncio.gather(*list(M._MEDIA_TASKS), return_exceptions=True)
+    finally:
+        await container.close()
+
+
+def _bare_doc_msg() -> MagicMock:
+    msg = _msg(text=None)
+    msg.voice = None
+    msg.video_note = None
+    msg.photo = None
+    msg.video = None
+    msg.caption = None
+    msg.document = MagicMock(file_id="doc-1", mime_type="application/pdf")
+    msg.bot.get_file.return_value = MagicMock(file_id="doc-1")
+    msg.bot.download = AsyncMock()
+    return msg
+
+
+async def test_bare_file_becomes_marker_line() -> None:
+    # f8b row 18: a bare doctor file → captured + classified → a `[file f{id}]`
+    # glance line through the conductor.
+    from libs.files.model import FileRecord
+    from libs.models.enums import FileCategory, FileSource
+    from libs.vision.reader import FileRef
+
+    mocks = _mocks()
+    mocks["capture"].capture_and_classify.return_value = (
+        FileRef(gs_uri=None, mime="application/pdf", local_path=None, file_id="doc-1"),
+        77,
+        FileCategory.ANALYSIS_FORM,
+    )
+    _ = FileRecord  # keep the enum-model import obvious
+    await _run_media(_bare_doc_msg(), mocks)
+    mocks["capture"].capture_and_classify.assert_awaited_once()
+    ck = mocks["capture"].capture_and_classify.await_args.kwargs
+    assert ck["source"] is FileSource.DOCTOR
+    conductor = cast(AsyncMock, mocks["conductor"])
+    conductor.submit.assert_awaited_once()
+    line = conductor.submit.await_args.args[1]
+    assert line.text == "[file f77] analysis_form"
+    assert line.file_id == "doc-1"
+    assert line.file_kind == "document"
+
+
+async def test_bare_file_capture_failure_still_submits_line() -> None:
+    # Capture failure degrades to an id-less marker — the thread stays observed.
+    mocks = _mocks()
+    mocks["capture"].capture_and_classify.side_effect = RuntimeError("cloud down")
+    await _run_media(_bare_doc_msg(), mocks)
+    conductor = cast(AsyncMock, mocks["conductor"])
+    conductor.submit.assert_awaited_once()
+    line = conductor.submit.await_args.args[1]
+    assert line.text == "[file] unclassified"
+    assert line.file_id == "doc-1"

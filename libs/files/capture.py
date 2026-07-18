@@ -102,6 +102,73 @@ class FileCaptureService:
         created_by: int,
         mime: str,
     ) -> FileRef:
+        ref, record_id, gs_uri, content_hash = await self._capture_row(
+            local_path=local_path,
+            file_id=file_id,
+            source=source,
+            contact_id=contact_id,
+            created_by=created_by,
+            mime=mime,
+        )
+        if gs_uri is not None:
+            # Step 5 (1d §D-4.11, owner overruled the deferral): label the
+            # blob — hash-dedup first, else a fire-and-forget Flash call.
+            # NEVER blocks/parks capture; the task body swallows everything.
+            await self._start_classification(
+                record_id=record_id,
+                content_hash=content_hash,
+                gs_uri=gs_uri,
+                mime=mime,
+                contact_id=contact_id,
+            )
+        return ref
+
+    async def capture_and_classify(
+        self,
+        *,
+        local_path: Path,
+        file_id: str,
+        source: FileSource,
+        contact_id: int | None,
+        created_by: int,
+        mime: str,
+    ) -> tuple[FileRef, int, FileCategory]:
+        """Total capture + AWAITED label (f8b §4.9, C12): the same row+GCS body
+        as `capture()`, then hash-dedup or ONE classifier call INLINE — no
+        fire-and-forget double-classify. Returns (ref, files_row_id, category);
+        classifier None / APIError / no gs_uri -> `FileCategory.UNCLASSIFIED`.
+        The bare-file doctor path needs the label + the row id back on the same
+        turn to compose its glance marker."""
+        ref, record_id, gs_uri, content_hash = await self._capture_row(
+            local_path=local_path,
+            file_id=file_id,
+            source=source,
+            contact_id=contact_id,
+            created_by=created_by,
+            mime=mime,
+        )
+        category = await self._classify_now(
+            record_id=record_id,
+            content_hash=content_hash,
+            gs_uri=gs_uri,
+            mime=mime,
+            contact_id=contact_id,
+        )
+        return ref, record_id, category
+
+    async def _capture_row(
+        self,
+        *,
+        local_path: Path,
+        file_id: str,
+        source: FileSource,
+        contact_id: int | None,
+        created_by: int,
+        mime: str,
+    ) -> tuple[FileRef, int, str | None, str]:
+        """The shared total-capture body: hash → insert row → GCS upload.
+        Returns (ref, files_row_id, gs_uri, content_hash). Behaviour is
+        byte-identical for both public entry points."""
         content_hash = await asyncio.to_thread(_sha256_file, local_path)
         size = local_path.stat().st_size
         record = await self._repo.insert(
@@ -136,18 +203,6 @@ class FileCaptureService:
                 "file_capture_gcs_failed", file_id=file_id, key=key, source=source.value
             )
 
-        if gs_uri is not None:
-            # Step 5 (1d §D-4.11, owner overruled the deferral): label the
-            # blob — hash-dedup first, else a fire-and-forget Flash call.
-            # NEVER blocks/parks capture; the task body swallows everything.
-            await self._start_classification(
-                record_id=record.id,
-                content_hash=content_hash,
-                gs_uri=gs_uri,
-                mime=mime,
-                contact_id=contact_id,
-            )
-
         logger.info(
             "file_captured",
             file_id=file_id,
@@ -156,12 +211,47 @@ class FileCaptureService:
             size=size,
             has_gs_uri=gs_uri is not None,
         )
-        return FileRef(
+        ref = FileRef(
             gs_uri=gs_uri,
             mime=mime,
             local_path=local_path,
             file_id=file_id,
         )
+        return ref, record.id, gs_uri, content_hash
+
+    async def _classify_now(
+        self,
+        *,
+        record_id: int,
+        content_hash: str,
+        gs_uri: str | None,
+        mime: str,
+        contact_id: int | None,
+    ) -> FileCategory:
+        """AWAITED classify (C12): hash-dedup first, else ONE classifier call.
+        Never raises — classifier None / no gs_uri / an APIError all degrade to
+        UNCLASSIFIED (the fire-and-forget path's swallow policy, made sync)."""
+        if self._classifier is None or gs_uri is None:
+            return FileCategory.UNCLASSIFIED
+        known = await self._repo.category_by_hash(content_hash)
+        if known is not None:
+            await self._repo.set_category(record_id, known)
+            logger.info(
+                "file_classified_dedup", file_id=record_id, category=known.value
+            )
+            return known
+        # The classifier catches its OWN APIError → UNCLASSIFIED (classifier.py);
+        # only the category write can raise the repo-standard asyncpg pair, and a
+        # lost label there is a warning (the file stays UNCLASSIFIED — valid).
+        category = await self._classifier.classify(
+            gs_uri=gs_uri, mime=mime, contact_id=contact_id
+        )
+        try:
+            await self._repo.set_category(record_id, category)
+        except (asyncpg.PostgresError, asyncpg.InterfaceError) as exc:
+            logger.warning("file_classify_failed", file_id=record_id, error=str(exc))
+            return FileCategory.UNCLASSIFIED
+        return category
 
     async def _start_classification(
         self,

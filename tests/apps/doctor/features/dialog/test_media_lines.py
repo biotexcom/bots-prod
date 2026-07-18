@@ -12,13 +12,19 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 import structlog.testing
 
-from apps.doctor.features.dialog.handlers import _handle_media
+from apps.doctor.features.dialog.media import DoctorMediaSeam, handle_media
 from libs.vision.transcribe import (
     VOICE_TRANSCRIPT_PREFIX,
     VOICE_TRANSCRIPT_UNAVAILABLE,
 )
 
 pytestmark = [pytest.mark.asyncio]
+
+
+def _seam(dialog: Any, conductor: Any, transcriber: Any, capture: Any) -> Any:
+    return DoctorMediaSeam(
+        dialog=dialog, conductor=conductor, transcriber=transcriber, capture=capture
+    )
 
 
 def _msg(**over: Any) -> MagicMock:
@@ -42,7 +48,7 @@ def _msg(**over: Any) -> MagicMock:
     return msg
 
 
-def _deps(transcript: str | None) -> tuple[AsyncMock, AsyncMock, AsyncMock]:
+def _deps(transcript: str | None) -> tuple[AsyncMock, AsyncMock, AsyncMock, AsyncMock]:
     dialog = AsyncMock()
     topic = MagicMock()
     topic.case.contact_id = 77
@@ -50,7 +56,8 @@ def _deps(transcript: str | None) -> tuple[AsyncMock, AsyncMock, AsyncMock]:
     conductor = AsyncMock()
     transcriber = AsyncMock()
     transcriber.transcribe.return_value = transcript
-    return dialog, conductor, transcriber
+    capture = AsyncMock()
+    return dialog, conductor, transcriber, capture
 
 
 async def _settle(conductor: AsyncMock) -> None:
@@ -62,12 +69,14 @@ async def _settle(conductor: AsyncMock) -> None:
 
 
 async def test_voice_message_enqueues_transcript_line() -> None:
-    dialog, conductor, transcriber = _deps("салом хаммага")
+    dialog, conductor, transcriber, capture = _deps("салом хаммага")
     voice = MagicMock()
     voice.file_id = "v-1"
     msg = _msg(voice=voice)
     with structlog.testing.capture_logs() as logs:
-        await _handle_media(msg, AsyncMock(), dialog, conductor, transcriber)
+        await handle_media(
+            msg, AsyncMock(), _seam(dialog, conductor, transcriber, capture)
+        )
         await _settle(conductor)
     line = conductor.submit.await_args.args[1]
     assert line.text == f"{VOICE_TRANSCRIPT_PREFIX} салом хаммага"
@@ -76,12 +85,14 @@ async def test_voice_message_enqueues_transcript_line() -> None:
 
 
 async def test_voice_failure_enqueues_unavailable_line_and_logs_error() -> None:
-    dialog, conductor, transcriber = _deps(None)
+    dialog, conductor, transcriber, capture = _deps(None)
     voice = MagicMock()
     voice.file_id = "v-1"
     msg = _msg(voice=voice)
     with structlog.testing.capture_logs() as logs:
-        await _handle_media(msg, AsyncMock(), dialog, conductor, transcriber)
+        await handle_media(
+            msg, AsyncMock(), _seam(dialog, conductor, transcriber, capture)
+        )
         await _settle(conductor)
     line = conductor.submit.await_args.args[1]
     assert line.text == VOICE_TRANSCRIPT_UNAVAILABLE
@@ -89,13 +100,13 @@ async def test_voice_failure_enqueues_unavailable_line_and_logs_error() -> None:
 
 
 async def test_captioned_photo_enqueues_line_with_file_fields() -> None:
-    dialog, conductor, transcriber = _deps(None)
+    dialog, conductor, transcriber, capture = _deps(None)
     photo = MagicMock()
     photo.file_id = "p-9"
     msg = _msg(photo=[photo], caption="вот её анализ")
     state = AsyncMock()
     state.get_data.return_value = {}
-    await _handle_media(msg, state, dialog, conductor, transcriber)
+    await handle_media(msg, state, _seam(dialog, conductor, transcriber, capture))
     line = conductor.submit.await_args.args[1]
     assert line.text == "вот её анализ"
     assert line.file_id == "p-9"
@@ -103,15 +114,31 @@ async def test_captioned_photo_enqueues_line_with_file_fields() -> None:
     transcriber.transcribe.assert_not_awaited()
 
 
-async def test_bare_file_still_ignored() -> None:
-    dialog, conductor, transcriber = _deps(None)
-    doc = MagicMock()
-    doc.file_id = "d-1"
+async def test_bare_file_is_captured_and_becomes_marker_line() -> None:
+    # f8b §4.9: a bare (uncaptioned) file is captured + classified and submitted
+    # as a `[file f{id}] {category}` glance line — no longer log-and-ignore.
+    from libs.models.enums import FileCategory
+    from libs.vision.reader import FileRef
+
+    dialog, conductor, transcriber, capture = _deps(None)
+    capture.capture_and_classify.return_value = (
+        FileRef(gs_uri=None, mime="application/pdf", local_path=None, file_id="d-1"),
+        88,
+        FileCategory.CONCLUSION,
+    )
+    doc = MagicMock(file_id="d-1", mime_type="application/pdf")
     msg = _msg(document=doc)  # NO caption
-    with structlog.testing.capture_logs() as logs:
-        await _handle_media(msg, AsyncMock(), dialog, conductor, transcriber)
-    conductor.submit.assert_not_awaited()
-    assert any(e["event"] == "doctor_dialog_media_ignored" for e in logs)
+    msg.bot.get_file.return_value = MagicMock(file_id="d-1")
+    msg.bot.download = AsyncMock()
+    state = AsyncMock()
+    state.get_data.return_value = {}
+    await handle_media(msg, state, _seam(dialog, conductor, transcriber, capture))
+    await _settle(conductor)
+    line = conductor.submit.await_args.args[1]
+    assert line.text == "[file f88] conclusion"
+    assert line.file_id == "d-1"
+    assert line.file_kind == "document"
+    transcriber.transcribe.assert_not_awaited()
 
 
 async def test_voice_download_exception_degrades_to_unavailable_line() -> None:
@@ -119,13 +146,15 @@ async def test_voice_download_exception_degrades_to_unavailable_line() -> None:
     # was never exercised by an actual EXCEPTION (only a None transcript) —
     # the line must still land as the honest unavailable marker, never a lost
     # turn, and the failure must page the error topic.
-    dialog, conductor, transcriber = _deps("unused")
+    dialog, conductor, transcriber, capture = _deps("unused")
     voice = MagicMock()
     voice.file_id = "v-broken"
     msg = _msg(voice=voice)
     msg.bot.get_file.side_effect = RuntimeError("network down")
     with structlog.testing.capture_logs() as logs:
-        await _handle_media(msg, AsyncMock(), dialog, conductor, transcriber)
+        await handle_media(
+            msg, AsyncMock(), _seam(dialog, conductor, transcriber, capture)
+        )
         await _settle(conductor)
     line = conductor.submit.await_args.args[1]
     assert line.text == VOICE_TRANSCRIPT_UNAVAILABLE
@@ -135,7 +164,7 @@ async def test_voice_download_exception_degrades_to_unavailable_line() -> None:
 async def test_voice_task_supervisor_logs_escaped_exception() -> None:
     # Post-work CR gap 5b: the done-callback pages the error topic when the
     # spawned voice task itself dies outside the inner catch.
-    from apps.doctor.features.dialog.handlers import _log_voice_task_failure
+    from apps.doctor.features.dialog.media import _log_media_task_failure
 
     async def _boom() -> None:
         raise RuntimeError("escaped")
@@ -144,5 +173,5 @@ async def test_voice_task_supervisor_logs_escaped_exception() -> None:
     with contextlib.suppress(RuntimeError):
         await task
     with structlog.testing.capture_logs() as logs:
-        _log_voice_task_failure(task)
+        _log_media_task_failure(task)
     assert any(e["event"] == "voice_transcribe_task_failed" for e in logs)

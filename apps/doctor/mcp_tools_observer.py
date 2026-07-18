@@ -31,6 +31,7 @@ from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
 from apps.doctor.services.speakers import resolve_speaker
 from libs.core.errors import ContactNotFoundError
+from libs.files.repo import FilesRepository
 from libs.flows.brain_dialog import confirm_keyboard
 from libs.flows.observer_proposals import (
     DesignatedPresser,
@@ -137,9 +138,17 @@ _READ_CASE_FILE_SCHEMA: dict[str, Any] = {
             "type": "integer",
             "description": "the case file NUMBER to read (never a file id)",
         },
+        "captured_file_id": {
+            "type": "integer",
+            "description": (
+                "the id from a `[file f<id>]` marker line — deep-read a bare "
+                "file a clinic member just dropped (use EXACTLY ONE of file_no "
+                "/ captured_file_id)"
+            ),
+        },
         "prompt": {"type": "string", "description": "what to look for in it"},
     },
-    "required": ["file_no", "prompt"],
+    "required": ["prompt"],
 }
 
 
@@ -504,25 +513,71 @@ def _group_id(registry: DoctorRegistry, case: DoctorCase) -> int:
     return row.tg_group_id if row is not None else 0
 
 
+def _int_arg(args: dict[str, Any], key: str) -> int | None:
+    """A positive int arg, or None (JSON `true` is an int subclass — reject)."""
+    raw = args.get(key)
+    return raw if isinstance(raw, int) and raw is not True else None
+
+
+async def _resolve_read_target(
+    args: dict[str, Any],
+    ctx: ToolContext,
+    case: DoctorCase,
+    snapshot: DoctorCaseSnapshot,
+) -> str | ToolResult:
+    """EXACTLY ONE of file_no / captured_file_id resolves to a telegram file id
+    (f8b §4.9 / C14). A captured file must belong to THIS case's contact."""
+    no = _int_arg(args, "file_no")
+    captured = _int_arg(args, "captured_file_id")
+    if (no is None) == (captured is None):
+        return _refuse(
+            "read_case_file",
+            "needs exactly one of file_no / captured_file_id",
+            "refused: pass EITHER a case file_no OR a captured_file_id (from a "
+            "[file f<id>] marker) — never both, never neither",
+            ctx,
+        )
+    if no is not None:
+        by_no = _file_ids_by_no(snapshot)
+        if no not in by_no:
+            return _refuse(
+                "read_case_file", "unknown file_no", _unknown_no_text(no, by_no), ctx
+            )
+        return by_no[no]
+    files = await ctx.container.get(FilesRepository)
+    record = await files.by_id(captured)  # type: ignore[arg-type]
+    if record is None or record.telegram_file_id is None:
+        return _refuse(
+            "read_case_file",
+            "captured file gone",
+            "refused: that captured file is not on record",
+            ctx,
+        )
+    if record.contact_id != case.contact_id:
+        return _refuse(
+            "read_case_file",
+            "captured file belongs to another girl",
+            "refused: that captured file belongs to a different girl",
+            ctx,
+        )
+    return record.telegram_file_id
+
+
 async def _run_read_case_file(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     resolved = await _case_and_snapshot(ctx, "read_case_file")
     if not isinstance(resolved, tuple):
         return resolved
-    _case_row, snapshot = resolved
-    by_no = _file_ids_by_no(snapshot)
-    raw_no = args.get("file_no")
-    no = raw_no if isinstance(raw_no, int) and raw_no is not True else -1
-    if no not in by_no:
-        return _refuse(
-            "read_case_file", "unknown file_no", _unknown_no_text(no, by_no), ctx
-        )
+    case, snapshot = resolved
+    target = await _resolve_read_target(args, ctx, case, snapshot)
+    if not isinstance(target, str):
+        return target
     if ctx.on_stage is not None:
         ctx.on_stage("reading")
     service = await ctx.container.get(DocumentReaderService)
     facts = await service.read(
         telegram_id=ctx.telegram_id,
         prompt=str(args.get("prompt", "")),
-        file_id=by_no[no],
+        file_id=target,
         surface=ctx.surface or Surface.DOCTOR_OPERATOR,
     )
     payload: dict[str, Any] = {

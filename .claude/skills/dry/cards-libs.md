@@ -13,6 +13,7 @@
 - `libs.providers.observer_proposals` — DI wiring for the proposal fate repo
 - `libs.flows.delivered_refs` — deliveries map: (chat, message) → what the bot delivered
 - `libs.providers.delivered_refs` — DI wiring for the deliveries-map repo
+- `libs.files.markers` — brain-facing glance marker for a captured bare file
 
 ### libs.core.uzbek_latin
 `libs/core/uzbek_latin.py`
@@ -252,3 +253,22 @@
   fate repo — a distinct APP singleton over the same Pool).
 - **Example:** resolved via `get_libs_providers()`; consumers inject
   `DeliveredRefsRepo`.
+
+### libs.files.markers
+`libs/files/markers.py`
+**Card scope:** paths `libs/files/markers.py` · verified f8b-T7
+- **Use when:** a captured BARE file (a clinic member dropped an uncaptioned
+  photo/document/video into a doctor topic) must become ONE brain-facing INPUT
+  line — `file_marker_line(record_id, category)` renders `[file f{id}]
+  {category}`; a capture failure (no id) degrades to `[file] unclassified`.
+  `FILE_MARKER_PREFIX` (`[file`) is the token the doctor brain keys on to
+  recognise a bare file (pinned in the brain contract test). The file's
+  files-row id in the marker is how `read_case_file` deep-reads it later
+  (`captured_file_id`).
+- **Extension points:** none — one pure formatter + one prefix constant. New
+  captured-file surfaces (e.g. f8c lab non-analysis fork) reuse the SAME marker.
+- **NOT for / do not merge with:** `libs.flows.delivered_refs.reply_ref_suffix`
+  (the reply→file INPUT suffix — a DIFFERENT line shape); the file capture body
+  (`libs.files.capture` — this is only the display marker).
+- **Example** (doctor bare-file branch): `file_marker_line(rid,
+  FileCategory.ANALYSIS_FORM)` → `"[file f77] analysis_form"`.

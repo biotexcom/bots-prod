@@ -104,3 +104,57 @@ async def test_no_gs_uri_skips_classification(tmp_path: Path) -> None:
     svc = FileCaptureService(repo, blob, env="test", classifier=classifier)
     await _capture(svc, f)
     classifier.classify.assert_not_awaited()  # nothing in GCS to read
+
+
+# -- f8b capture_and_classify (C12): AWAITED label, no fire-and-forget --------
+
+
+async def test_capture_and_classify_returns_row_id_and_category(
+    tmp_path: Path,
+) -> None:
+    f, repo, blob, classifier = _deps(tmp_path)
+    svc = FileCaptureService(repo, blob, env="test", classifier=classifier)
+    ref, row_id, category = await svc.capture_and_classify(
+        local_path=f,
+        file_id="F1",
+        source=FileSource.DOCTOR,
+        contact_id=101,
+        created_by=9,
+        mime="application/pdf",
+    )
+    assert ref.file_id == "F1"
+    assert row_id == 5  # the inserted files-row id
+    assert category is FileCategory.PASSPORT  # awaited, not fire-and-forget
+    repo.set_category.assert_awaited_once_with(5, FileCategory.PASSPORT)
+
+
+async def test_capture_and_classify_dedups_by_hash(tmp_path: Path) -> None:
+    f, repo, blob, classifier = _deps(tmp_path)
+    repo.category_by_hash.return_value = FileCategory.ANALYSIS_FORM
+    svc = FileCaptureService(repo, blob, env="test", classifier=classifier)
+    _ref, _row_id, category = await svc.capture_and_classify(
+        local_path=f,
+        file_id="F1",
+        source=FileSource.DOCTOR,
+        contact_id=101,
+        created_by=9,
+        mime="application/pdf",
+    )
+    classifier.classify.assert_not_awaited()
+    assert category is FileCategory.ANALYSIS_FORM
+
+
+async def test_capture_and_classify_classifier_none_is_unclassified(
+    tmp_path: Path,
+) -> None:
+    f, repo, blob, _classifier = _deps(tmp_path)
+    svc = FileCaptureService(repo, blob, env="test")  # classifier off
+    _ref, _row_id, category = await svc.capture_and_classify(
+        local_path=f,
+        file_id="F1",
+        source=FileSource.DOCTOR,
+        contact_id=101,
+        created_by=9,
+        mime="application/pdf",
+    )
+    assert category is FileCategory.UNCLASSIFIED

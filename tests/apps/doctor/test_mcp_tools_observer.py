@@ -28,11 +28,12 @@ from apps.doctor.models.snapshot import (
 )
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
+from libs.files.repo import FilesRepository
 from libs.flows.observer_proposals import (
     ObserverProposalKind,
     ObserverProposalsRepo,
-    PresserCriterion,
     PressClass,
+    PresserCriterion,
 )
 from libs.llm.engine.document_reader import DocumentReaderService
 from libs.llm.mcp.registry import (
@@ -139,6 +140,7 @@ class _Mocks:
         self.reg_repo.nurse_name.return_value = None
         self.checker = AsyncMock(spec=ManagerAuthChecker)
         self.checker.get_by_telegram_id.return_value = None
+        self.files = AsyncMock(spec=FilesRepository)
 
 
 class _Container:
@@ -156,6 +158,7 @@ class _Container:
             DocumentReaderService: m.reader,
             DoctorRegistryRepository: m.reg_repo,
             ManagerAuthChecker: m.checker,
+            FilesRepository: m.files,
         }
 
     async def get(self, key: Any) -> Any:
@@ -386,4 +389,69 @@ async def test_read_case_file_unknown_no_names_range() -> None:
     result = await tool.run({"file_no": 5, "prompt": "x"}, _ctx(_Container(m)))
     assert result.get("is_error")
     assert "3" in _texts(result) and "7" in _texts(result)
+    m.reader.read.assert_not_awaited()
+
+
+async def test_read_case_file_by_captured_id() -> None:
+    # f8b row 18: a captured bare file is deep-read by its files-row id.
+    from libs.files.model import FileRecord
+    from libs.models.enums import FileCategory, FileSource
+
+    m = _Mocks()
+    m.files.by_id.return_value = FileRecord(
+        id=42,
+        contact_id=_CONTACT_ID,
+        category=FileCategory.ANALYSIS_FORM,
+        telegram_file_id="tg-captured",
+        gs_uri=None,
+        content_hash="h",
+        mime="application/pdf",
+        size_bytes=10,
+        source=FileSource.DOCTOR,
+        created_by=_DOCTOR_TG,
+    )
+    tool = _tool("read_case_file")
+    result = await tool.run(
+        {"captured_file_id": 42, "prompt": "read it"}, _ctx(_Container(m))
+    )
+    assert not result.get("is_error")
+    m.files.by_id.assert_awaited_once_with(42)
+    kw = m.reader.read.await_args.kwargs
+    assert kw["file_id"] == "tg-captured"
+
+
+async def test_read_case_file_refuses_foreign_contact() -> None:
+    # A captured file that belongs to ANOTHER girl is refused (girl-scoped).
+    from libs.files.model import FileRecord
+    from libs.models.enums import FileCategory, FileSource
+
+    m = _Mocks()
+    m.files.by_id.return_value = FileRecord(
+        id=42,
+        contact_id=_CONTACT_ID + 1,  # a different girl
+        category=FileCategory.ANALYSIS_FORM,
+        telegram_file_id="tg-foreign",
+        gs_uri=None,
+        content_hash="h",
+        mime="application/pdf",
+        size_bytes=10,
+        source=FileSource.DOCTOR,
+        created_by=_DOCTOR_TG,
+    )
+    tool = _tool("read_case_file")
+    result = await tool.run(
+        {"captured_file_id": 42, "prompt": "read it"}, _ctx(_Container(m))
+    )
+    assert result.get("is_error")
+    m.reader.read.assert_not_awaited()
+
+
+async def test_read_case_file_refuses_both_args() -> None:
+    # EXACTLY ONE of file_no / captured_file_id — both is a refusal.
+    m = _Mocks()
+    tool = _tool("read_case_file")
+    result = await tool.run(
+        {"file_no": 3, "captured_file_id": 42, "prompt": "x"}, _ctx(_Container(m))
+    )
+    assert result.get("is_error")
     m.reader.read.assert_not_awaited()

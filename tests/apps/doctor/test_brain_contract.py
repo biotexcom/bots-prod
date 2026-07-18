@@ -43,12 +43,24 @@ _NEW_TOOLS: dict[str, dict[str, Any]] = {
 def _new_tool_arg_params() -> list[Any]:
     # f8a T15 landed the brain text for the three propose_relay args, so the
     # strict-xfail pins are gone — every arg must now be spelled in the brain.
+    # f8b: `captured_file_id` (schema landed in T7) is spelled by the brain in
+    # T11 — strict-xfail until then (the same pin pattern f8a used, removed the
+    # moment T11 lands the brain text).
+    pending_brain: set[tuple[str, str]] = {("read_case_file", "captured_file_id")}
     pairs = sorted(
         (tool, arg)
         for tool, schema in _NEW_TOOLS.items()
         for arg in schema["properties"]
     )
-    return [pytest.param(tool, arg) for tool, arg in pairs]
+    out: list[Any] = []
+    for tool, arg in pairs:
+        marks = (
+            [pytest.mark.xfail(strict=True, reason="brain text lands in f8b-T11")]
+            if (tool, arg) in pending_brain
+            else []
+        )
+        out.append(pytest.param(tool, arg, marks=marks))
+    return out
 
 
 def _brain_text() -> str:

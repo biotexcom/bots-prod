@@ -133,6 +133,14 @@ class FilesRepository:
             gs_uri,
         )
 
+    async def by_id(self, file_id: int) -> FileRecord | None:
+        """One files row by its primary key, or None (f8b §4.9: the deep-read
+        of a captured bare doctor file resolves it by its files-row id)."""
+        row = await self._pool.fetchrow(
+            "SELECT * FROM call_bot.files WHERE id = $1", file_id
+        )
+        return file_record_from_row(row) if row is not None else None
+
     async def by_telegram_file_id(self, telegram_file_id: str) -> FileRecord | None:
         row = await self._pool.fetchrow(
             """

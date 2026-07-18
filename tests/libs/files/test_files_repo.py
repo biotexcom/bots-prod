@@ -36,6 +36,30 @@ async def test_insert_then_lookup_latest_by_file_id(
     assert got.contact_id == contact.id
 
 
+async def test_by_id_returns_row_or_none(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    # f8b row 18: the captured bare file is deep-read BY its files-row id.
+    contact = await create_test_contact_pg(test_pool)
+    repo = FilesRepository(test_pool)
+    rec = await repo.insert(
+        contact_id=contact.id,
+        category=FileCategory.ANALYSIS_FORM,
+        telegram_file_id="BYID",
+        content_hash="h2",
+        mime="application/pdf",
+        size_bytes=10,
+        source=FileSource.DOCTOR,
+        created_by=42,
+    )
+    got = await repo.by_id(rec.id)
+    assert got is not None
+    assert got.id == rec.id
+    assert got.telegram_file_id == "BYID"
+    assert got.contact_id == contact.id
+    assert await repo.by_id(rec.id + 10_000) is None
+
+
 async def test_duplicate_hash_is_a_second_row(
     test_pool: asyncpg.Pool, cleanup_pg: None
 ) -> None:
