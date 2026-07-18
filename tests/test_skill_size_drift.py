@@ -42,6 +42,25 @@ def test_rule_files_within_owner_cap() -> None:
     )
 
 
+def test_no_model_invocation_flags() -> None:
+    """Owner policy: Claude invokes every skill/command itself — a
+    `disable-model-invocation: true` flag silently makes an artifact human-only and it stops
+    running forever. Empty allowlist; a deliberate user-only skill gets an entry here WITH an
+    owner note."""
+    allowlist: frozenset[str] = frozenset()
+    offenders = [
+        str(p)
+        for under in (".claude/skills", ".claude/commands")
+        for p in iter_repo_files(suffix=".md", under=under)
+        if str(p) not in allowlist
+        and "disable-model-invocation: true" in p.read_text(encoding="utf-8")
+    ]
+    assert offenders == [], (
+        "disable-model-invocation flag found — Claude must be able to invoke everything "
+        "(owner policy):\n" + "\n".join(offenders)
+    )
+
+
 def test_skill_parts_carry_no_frontmatter() -> None:
     """One skill = one frontmatter, in SKILL.md; a part with frontmatter starts posing as a
     standalone skill (harden-skill §6)."""
