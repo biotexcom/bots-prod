@@ -13,7 +13,6 @@ from unittest.mock import AsyncMock
 import asyncpg
 import pytest
 import structlog.testing
-
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -187,7 +186,9 @@ _any_refs = st.builds(
     kind=st.sampled_from(DeliveredKind),
     ref=st.dictionaries(
         keys=st.sampled_from(["file_no", "label", "sender_id", "junk"]),
-        values=st.one_of(st.none(), st.integers(min_value=0, max_value=99), st.text(max_size=8)),
+        values=st.one_of(
+            st.none(), st.integers(min_value=0, max_value=99), st.text(max_size=8)
+        ),
         max_size=3,
     ),
 )

@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 22d582c9 · symbols 169 · documented 83 · undocumented 86 -->
+<!-- generated: 8f125eb6 · symbols 169 · documented 83 · undocumented 86 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:175`
@@ -13,10 +13,10 @@
 ## build
 `build_expected_line(empty_slot_labels, last_file_age_s) -> str` — Compose the lab ОЖИДАЕТСЯ line from the still-empty panel slots and the · `apps/lab/services/expected_line.py:19`
 `build_initial_snapshot(program, passport_name) -> LabSnapshot` — One empty `Slot` per panel item — the first-intake STATE. · `apps/lab/models/snapshot.py:98`
-`build_lab_batch_runner(container) -> TopicBatchRunner` — Register-per-surface runner: the conductor calls this with one topic's · `apps/lab/features/dialog/runner.py:288`
+`build_lab_batch_runner(container) -> TopicBatchRunner` — Register-per-surface runner: the conductor calls this with one topic's · `apps/lab/features/dialog/runner.py:289`
 
 ## cancel
-`cancel_send(send_id, reason) -> None` · `apps/lab/adapters/lab_link.py:52`
+`cancel_send(send_id, reason) -> None` · `apps/lab/adapters/lab_link.py:53`
 `cancel_send(send_id, reason) -> None` — 1d №6: cancel a send (reschedule re-dispatch / reasoned close) — · `apps/lab/services/send_service.py:331`
 
 ## cancelled
@@ -44,14 +44,14 @@
 
 ## create
 `create_board_router() -> Router` · `apps/lab/features/board/handlers.py:63`
-`create_lab_dialog_router() -> Router` · `apps/lab/features/dialog/handlers.py:83`
-`create_send(contact_id, lab_id, program, passport_file_id, passport_name, appointment_date, note_uz) -> int` · `apps/lab/adapters/lab_link.py:31`
+`create_lab_dialog_router() -> Router` · `apps/lab/features/dialog/handlers.py:108`
+`create_send(contact_id, lab_id, program, passport_file_id, passport_name, appointment_date, note_uz) -> int` · `apps/lab/adapters/lab_link.py:32`
 `create_send(lab_id, program, passport_file_id, contact_id, appointment_date, note_uz) -> int` — INSERT a send (status announced) + its `announced` event, atomically. · `apps/lab/repositories/lab_repo.py:71`
 `create_send(lab_id, program, passport_file_id, passport_name, contact_id, appointment_date, note_uz) -> int` — Insert a send and post its state-1 card into the lab board topic. Seeds · `apps/lab/services/send_service.py:112`
 
 ## deliver
-`deliver(lab_id, send_id, text_uz, files, reply_to_message_id, sender_id) -> int` · `apps/lab/adapters/lab_link.py:55`
-`deliver_message(lab_id, send_id, text_uz, files, reply_to_message_id, sender_id) -> int` — 1d №6b: post a manager message (already name-prefixed by the · `apps/lab/services/board_service.py:70`
+`deliver(lab_id, send_id, text_uz, files, reply_to_message_id, sender_id) -> int` · `apps/lab/adapters/lab_link.py:56`
+`deliver_message(lab_id, send_id, text_uz, files, reply_to_message_id, sender_id) -> int` — 1d №6b: post a manager message (already name-prefixed by the · `apps/lab/services/board_service.py:72`
 
 ## drain
 `drain_pending_anchor_tasks() -> None` — Await the eager-topic anchor f&f tasks (E2E teardown — testing.md §21). · `apps/lab/services/send_service.py:75`
@@ -72,7 +72,7 @@
 
 ## jump
 `jump_link(group_id, thread_id) -> str` — Deep link into a private-supergroup topic (members only). · `apps/lab/features/board/render.py:46`
-`jump_link(group_id, thread_id) -> str` · `apps/lab/services/board_service.py:285`
+`jump_link(group_id, thread_id) -> str` · `apps/lab/services/board_service.py:287`
 `jump_url_for(group_id, send) -> str | None` — The deep link into a send's personal topic, or None if it has none. · `apps/lab/features/board/render.py:52`
 
 ## list
@@ -105,10 +105,10 @@
 
 ## post
 `post_card_photo(sender, group_id, thread_id, photo, send, snapshot, place, expanded, jump_url, manager, has_topic) -> Message` — Post the passport photo as a checklist card (caption + keyboard) — the ONE · `apps/lab/features/board/card_ops.py:48`
-`post_topic_anchor(send, cfg, thread_id, snapshot, manager, restored) -> None` — Post the pinned passport card into the (already-created) personal topic · `apps/lab/services/board_service.py:246`
+`post_topic_anchor(send, cfg, thread_id, snapshot, manager, restored) -> None` — Post the pinned passport card into the (already-created) personal topic · `apps/lab/services/board_service.py:248`
 
 ## refresh
-`refresh_board_keyboard(send_id, force_no_topic) -> None` — Repaint the board card's keyboard from current state — the Mavzu button · `apps/lab/services/board_service.py:288`
+`refresh_board_keyboard(send_id, force_no_topic) -> None` — Repaint the board card's keyboard from current state — the Mavzu button · `apps/lab/services/board_service.py:290`
 `refresh_processing_deadline(queue_id, next_attempt_at) -> bool` — CAS: re-arm the crash deadline of a still-unclaimed attempt-0 · `apps/lab/repositories/lab_repo.py:438`
 
 ## run
@@ -127,8 +127,8 @@
 `status_line(verdict) -> str` — The fixed code-set first line of a per-file reply (hard-UZ on screen). · `apps/lab/features/board/templates.py:105`
 
 ## toggle
-`toggle_list(send_id, show) -> tuple[str, InlineKeyboardMarkup]` — Recompute the board card caption + keyboard with the panel shown/hidden. · `apps/lab/services/board_service.py:344`
-`toggle_topic_card(send_id, show) -> tuple[str, InlineKeyboardMarkup]` — Recompute the pinned TOPIC card caption + keyboard (its own toggle · `apps/lab/services/board_service.py:323`
+`toggle_list(send_id, show) -> tuple[str, InlineKeyboardMarkup]` — Recompute the board card caption + keyboard with the panel shown/hidden. · `apps/lab/services/board_service.py:346`
+`toggle_topic_card(send_id, show) -> tuple[str, InlineKeyboardMarkup]` — Recompute the pinned TOPIC card caption + keyboard (its own toggle · `apps/lab/services/board_service.py:325`
 
 ## topic
 `topic() -> str` · `apps/lab/features/board/templates.py:60`
@@ -164,7 +164,7 @@
 `journal_drop(send_id, file_id, file_kind, thread_id) -> int` — Journal a file AT ARRIVAL (owner 2026-07-08, restart-loss fix): the · `apps/lab/services/lab_intake_service.py:395`
 `ladder_stage(stage, seq) -> str` · `apps/lab/features/board/templates.py:111`
 `manager_pseudonym(send_id) -> str | None` — The pseudonym of the manager who owns this send's girl, for the topic · `apps/lab/repositories/lab_repo.py:228`
-`open_topic(send_id, operator_id) -> int` — Ensure the personal topic exists (create / rebuild) and return its id. · `apps/lab/services/board_service.py:194`
+`open_topic(send_id, operator_id) -> int` — Ensure the personal topic exists (create / rebuild) and return its id. · `apps/lab/services/board_service.py:196`
 `passport_files(send_id) -> list[FileRef]` — Files to re-post on rebuild (LAB1: just the passport photo). · `apps/lab/repositories/lab_repo.py:185`
 `program_emoji(program) -> str` · `apps/lab/features/board/render.py:106`
 `prune_orphan_files(root, now_ts, max_age_s) -> int` — Delete EVERY file under `root` older than `max_age_s` (all types — the local · `apps/lab/services/lab_orphan_sweep.py:21`
@@ -209,14 +209,14 @@
 ## errors
 
 ## services
-`BoardService` · `apps/lab/services/board_service.py:52`
+`BoardService` · `apps/lab/services/board_service.py:54`
 `LabGroupFilter` · `apps/lab/features/board/filters.py:13`
 `LabIntakeService` · `apps/lab/services/lab_intake_service.py:107`
 `LabOverdueTopicSource` · `apps/lab/services/topic_sweep_source.py:28`
 `LabPartnersRepository` · `apps/lab/repositories/lab_partners_repo.py:25`
 `LabRepository` · `apps/lab/repositories/lab_repo.py:65`
 `SendService` · `apps/lab/services/send_service.py:81`
-`SendServiceLabDispatcher` · `apps/lab/adapters/lab_link.py:17`
+`SendServiceLabDispatcher` · `apps/lab/adapters/lab_link.py:18`
 `SnapshotCollectedSetReader` — Builds a CollectedSet from a send's snapshot + journal + files rows. · `apps/lab/adapters/collected_set.py:34`
 
 ## constants

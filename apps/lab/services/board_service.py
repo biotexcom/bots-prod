@@ -17,6 +17,8 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import InlineKeyboardMarkup, ReplyParameters
 from structlog.contextvars import bound_contextvars
 
+from libs.models.enums import FileKind
+
 if TYPE_CHECKING:
     from apps.lab.models.send import LabSend
     from apps.lab.models.snapshot import LabSnapshot
@@ -73,7 +75,7 @@ class BoardService:
         lab_id: int | None = None,
         send_id: int | None,
         text_uz: str,
-        files: list[tuple[str, str]],
+        files: list[tuple[str, FileKind]],
         reply_to_message_id: int | None = None,
         sender_id: int | None = None,
     ) -> int:
@@ -164,7 +166,7 @@ class BoardService:
         cfg: LabConfig,
         thread_id: int,
         text_uz: str,
-        files: list[tuple[str, str]],
+        files: list[tuple[str, FileKind]],
         *,
         reply_to: int | None = None,
     ) -> tuple[int, list[int]]:

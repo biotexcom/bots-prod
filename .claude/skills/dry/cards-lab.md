@@ -22,7 +22,7 @@
 
 ### apps.lab.services.board_service
 `apps/lab/services/board_service.py`
-**Card scope:** paths `apps/lab/services/board_service.py` · verified `07c358cd`
+**Card scope:** paths `apps/lab/services/board_service.py` · verified `5323a4de`
 - **Use when:** a lab send needs its pinned passport-card anchor posted into a
   personal topic — `post_topic_anchor(send, cfg, thread_id, snapshot, manager,
   *, restored)` is THE reuse surface (shared by lazy open_topic
@@ -31,7 +31,9 @@
   is the second reuse surface — a named UZ message into the girl's lab topic
   (doctor relays ride it; `lab_id` optional, resolved from `send_id` when the
   caller knows only the round's send; `reply_to_message_id` natively quotes
-  the p-anchor, dropped when the rebuilt topic lost it).
+  the p-anchor, dropped when the rebuilt topic lost it). f8b row 16: every
+  delivered message/file also lands its `delivered_refs` row via the
+  degrading `record_delivered_ref` (writer 3 — the lab deliver seam).
 - **Extension points:** `restored=` flag switches the restored-header variant;
   the anchor is persisted as the topic header (repo side) so callers never
   hand-manage message ids.

@@ -85,7 +85,9 @@ The frame is the shared «Dialog output» rules («One reply, one type»). Your 
   `[[FACTS: {"kind": "…", "decision": …}]]` naming which decision kind (`verdict` · `repeat_entry` ·
   `program_switch`) and what is being proposed;
 - a **relay raise** — performed by CALLING `propose_relay`, then replying
-  `[[SILENT: proposal posted]]`.
+  `[[SILENT: proposal posted]]`. The marker is valid only after `propose_relay`
+  has returned; written without the call it posts nothing — the words you were
+  told to pass on are silently dropped.
 
 Never a conversational reply, never a greeting, never a stub. Speak only through a raise. Never stay
 silent on a rights-holder's message while this girl still awaits a decision and the message plausibly

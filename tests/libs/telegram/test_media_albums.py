@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 
+from aiogram.types import InputMediaDocument, InputMediaPhoto, InputMediaVideo
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from aiogram.types import InputMediaDocument, InputMediaPhoto, InputMediaVideo
-
 from libs.telegram.media_albums import (
+    FilePair,
     input_media_for,
     partition_for_albums,
     post_file_albums,
@@ -25,7 +26,12 @@ def test_input_media_for_dispatches_by_kind() -> None:
 
 def test_partition_mixed_kinds() -> None:
     # Photos+videos share an album; documents go in their own (messages.md:234).
-    files = [("p1", "photo"), ("v1", "video"), ("d1", "document"), ("p2", "photo")]
+    files: list[FilePair] = [
+        ("p1", "photo"),
+        ("v1", "video"),
+        ("d1", "document"),
+        ("p2", "photo"),
+    ]
     parts = partition_for_albums(files)
     assert parts == [
         [("p1", "photo"), ("v1", "video"), ("p2", "photo")],
@@ -34,7 +40,7 @@ def test_partition_mixed_kinds() -> None:
 
 
 def test_partition_chunks_at_ten() -> None:
-    files = [(f"p{i}", "photo") for i in range(23)]
+    files: list[FilePair] = [(f"p{i}", "photo") for i in range(23)]
     parts = partition_for_albums(files)
     assert [len(p) for p in parts] == [10, 10, 3]
 
@@ -99,7 +105,10 @@ _pairs = st.lists(
 @settings(max_examples=100)
 @given(files=_pairs)
 def test_partition_invariants_for_any_mix(files: list[tuple[str, str]]) -> None:
-    parts = partition_for_albums(files)
+    # The strategy deliberately exceeds the FileKind Literal ("audio") — the
+    # partition stays TOTAL over legacy/unknown kinds (they ride the document
+    # arm), so the property casts past the tightened type on purpose.
+    parts = partition_for_albums(cast("list[FilePair]", files))
     # Telegram-legal sizes: never empty, never above 10.
     assert all(1 <= len(p) <= 10 for p in parts)
     # Homogeneity: a part is all-visual or all-document, never mixed.

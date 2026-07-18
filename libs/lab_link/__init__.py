@@ -7,6 +7,11 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Literal, Protocol
 
+# The media 3-way, spelled locally: this port is stdlib-only (drift-locked
+# `test_port_boundary`), and Literal types are structural — this IS the same
+# type as `libs.models.enums.FileKind` to mypy.
+type FileKind = Literal["photo", "video", "document"]
+
 type LabLinkProgram = Literal["surrogate", "surrogate_donor", "donor"]
 
 

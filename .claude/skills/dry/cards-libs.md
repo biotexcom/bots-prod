@@ -38,7 +38,7 @@
 
 ### libs.telegram.group_sender
 `libs/telegram/group_sender.py`
-**Card scope:** paths `libs/telegram/group_sender.py` · verified `a474e26a`
+**Card scope:** paths `libs/telegram/group_sender.py` · verified `5323a4de`
 - **Use when:** ANY send/edit into a forum group — the ONE flood-aware gateway
   (per-chat FIFO paced at ~20 actions/min, RetryAfter pauses the whole queue,
   no-op edit suppression, same-message edit coalescing). Never call
@@ -118,12 +118,14 @@
 
 ### libs.providers.observer_proposals
 `libs/providers/observer_proposals.py`
-**Card scope:** paths `libs/providers/observer_proposals.py` · verified `16ef377e`
+**Card scope:** paths `libs/providers/observer_proposals.py` · verified `5323a4de`
 - **Use when:** the DI wiring for the f7 proposal fate repo —
-  `ObserverProposalsProvider` provides the APP-scope `ObserverProposalsRepo`
-  over the shared Pool, with `brain_version_at_boot(REPO_ROOT)` computed ONCE
-  at boot (Clarify 7). Manually listed in `get_libs_providers()` (DI §6 — libs
-  providers are NOT auto-discovered).
+  `ObserverProposalsProvider` provides ONE APP-scope repo instance served via
+  `AnyOf[ObserverProposalsRepo, ProposalRaiseSide, ProposalPressSide,
+  ProposalStateReader, ProposalSweepSide]` (f8b T10 — DI §14 narrow slices;
+  every key resolves to the same object), with `brain_version_at_boot(
+  REPO_ROOT)` computed ONCE at boot (Clarify 7). Manually listed in
+  `get_libs_providers()` (DI §6 — libs providers are NOT auto-discovered).
 - **Extension points:** none — one `@provide` with `yield`.
 - **NOT for / do not merge with:** `libs.providers.dialog_capture` (the
   capture recorder — a distinct APP singleton over the same Pool).
@@ -132,7 +134,7 @@
 
 ### libs.providers.delivered_refs
 `libs/providers/delivered_refs.py`
-**Card scope:** paths `libs/providers/delivered_refs.py` · verified f8b-T4
+**Card scope:** paths `libs/providers/delivered_refs.py` · verified `5323a4de`
 - **Use when:** the DI wiring for the deliveries-map repo —
   `DeliveredRefsProvider` provides the APP-scope `DeliveredRefsRepo` over the
   shared Pool. Manually listed in `get_libs_providers()` (DI §6).
@@ -144,7 +146,7 @@
 
 ### libs.files.markers
 `libs/files/markers.py`
-**Card scope:** paths `libs/files/markers.py` · verified f8b-T7
+**Card scope:** paths `libs/files/markers.py` · verified `5323a4de`
 - **Use when:** a captured BARE file (a clinic member dropped an uncaptioned
   photo/document/video into a doctor topic) must become ONE brain-facing INPUT
   line — `file_marker_line(record_id, category)` renders `[file f{id}]
@@ -163,7 +165,7 @@
 
 ### libs.telegram.media_albums
 `libs/telegram/media_albums.py`
-**Card scope:** paths `libs/telegram/media_albums.py` · verified f8b-T8
+**Card scope:** paths `libs/telegram/media_albums.py` · verified `5323a4de`
 - **Use when:** a set of `(file_id, kind)` files must ride as native albums
   directly under a group message (f8b §4.9 ALWAYS-SHOW-THE-FILE) —
   `post_file_albums(sender, chat_id, thread_id, pairs)` posts them over the
@@ -171,7 +173,8 @@
   one kind-dispatched send, each ≥2 chunk → one `send_media_group`. It
   encapsulates Telegram album homogeneity (`partition_for_albums`:
   photos+videos share an album, documents go in their own; chunked at ≤10) and
-  the 3-way `input_media_for(kind, file_id, caption)` (moved out of
+  the 3-way `input_media_for(kind, file_id, caption)` (`FilePair` kinds are
+  the `FileKind` Literal from `libs.models.enums` — post-work type fix; moved out of
   `relay_executor._input_media` — one home). Videos ride natively (closes the
   documents-only preview gap).
 - **Extension points:** `input_media_for` / `partition_for_albums` are pure and

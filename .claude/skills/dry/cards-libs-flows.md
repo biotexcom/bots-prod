@@ -44,7 +44,7 @@
   `conductor.register_runner(Surface.DOCTOR_OPERATOR, build_doctor_batch_runner(container))`
 ### libs.flows.observer_proposals
 `libs/flows/observer_proposals.py`
-**Card scope:** paths `libs/flows/observer_proposals.py` · verified `8576fadc`
+**Card scope:** paths `libs/flows/observer_proposals.py` · verified `5323a4de`
 - **Use when:** a group brain surface raises a PROPOSAL (decision / clarify /
   relay) and its fate must persist for analytics + the brain-improvement loop —
   `ObserverProposalsRepo` (insert-before-post `insert_raise`, first-terminal-wins
@@ -94,7 +94,7 @@
   trigger_span=…, model=…)`.
 ### libs.flows.delivered_refs
 `libs/flows/delivered_refs.py`
-**Card scope:** paths `libs/flows/delivered_refs.py` · verified f8b-T4
+**Card scope:** paths `libs/flows/delivered_refs.py` · verified `5323a4de`
 - **Use when:** a bot delivery (file / person-message) into a group topic or a
   manager DM must be findable LATER by its (chat_id, message_id) — the f8b
   deliveries map (`call_bot.delivered_refs`, mig conduit/010, design §4.8).
@@ -109,8 +109,11 @@
   `_compose_prompt` both call it). Delivery
   call sites NEVER call `repo.record` raw — they ride the degrading wrapper
   `record_delivered_ref(...)` (C15: narrow asyncpg catch →
-  `delivered_ref_record_failed` WARNING; a lost row only costs the raw-quote
-  fallback, never the delivery).
+  `delivered_ref_record_failed` at ERROR — pages, post-work finding; a lost
+  row only costs the raw-quote fallback, never the delivery). READ twin
+  `resolve_delivered_refs(repo, chat_id, message_ids)` degrades the same way
+  (`delivered_ref_resolve_failed` ERROR → `{}`) so a DB blip never stalls a
+  topic turn — both group runners resolve replies through it.
 - **Extension points:** new delivered kind = `DeliveredKind` member + a ref-key
   contract line in the `DeliveredRef` docstring (jsonb-additive, database.md
   §20); `lab_answer` is reserved — its first writer is f8c General relays.
@@ -124,7 +127,7 @@
 
 ### libs.flows.observer_protocols
 `libs/flows/observer_protocols.py`
-**Card scope:** paths `libs/flows/observer_protocols.py` · verified f8b-T10
+**Card scope:** paths `libs/flows/observer_protocols.py` · verified `5323a4de`
 - **Use when:** a consumer needs to inject ONLY the slice of the fate repo it
   uses (DI §14) — `ProposalRaiseSide` (insert/set_msg_id/mark_superseded/
   pending_of_kind/record_album_msg_ids — the fate hook, propose_relay, runners),

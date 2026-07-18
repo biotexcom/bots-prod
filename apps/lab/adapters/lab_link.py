@@ -12,6 +12,7 @@ from apps.lab.models.enums import LabProgram
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.send_service import SendService
 from libs.lab_link import LabLinkProgram
+from libs.models.enums import FileKind
 
 
 class SendServiceLabDispatcher:
@@ -58,7 +59,7 @@ class SendServiceLabDispatcher:
         lab_id: int | None = None,
         send_id: int | None,
         text_uz: str,
-        files: list[tuple[str, str]],
+        files: list[tuple[str, FileKind]],
         reply_to_message_id: int | None = None,
         sender_id: int | None = None,
     ) -> int:
