@@ -49,7 +49,9 @@ def _proposal_row(pid: int, **over: Any) -> ProposalRow:
     return ProposalRow(**base)
 
 
-def _service(proposals: AsyncMock) -> tuple[DoctorDialogService, TopicCase]:
+def _service(
+    proposals: AsyncMock, delivered: AsyncMock | None = None
+) -> tuple[DoctorDialogService, TopicCase]:
     registry = MagicMock()
     registry.routing_duty_for_doctor.return_value = None
     case_repo = AsyncMock()
@@ -60,6 +62,9 @@ def _service(proposals: AsyncMock) -> tuple[DoctorDialogService, TopicCase]:
     case_repo.read_snapshot.return_value = snapshot
     history = AsyncMock()
     history.case_brain_facts.return_value = MagicMock(history="HISTORY:\nh")
+    if delivered is None:
+        delivered = AsyncMock()
+        delivered.get_many.return_value = {}
     svc = DoctorDialogService(
         registry=registry,
         case_repo=case_repo,
@@ -68,6 +73,7 @@ def _service(proposals: AsyncMock) -> tuple[DoctorDialogService, TopicCase]:
         history=history,
         collected=AsyncMock(),
         proposals=proposals,
+        delivered=delivered,
     )
     case = MagicMock()
     case.id = 11
@@ -171,6 +177,61 @@ async def test_incoming_open_questions_join_the_state_lines() -> None:
     assert "open questions: [m44] Когда роды были?" in prompt
 
 
+async def test_compose_batch_resolves_reply_to_delivered_file() -> None:
+    # f8b row 17: a reply onto a bot-delivered FILE composes the resolved
+    # reference, not the raw quote.
+    from libs.flows.delivered_refs import DeliveredKind, DeliveredRef
+
+    delivered = AsyncMock()
+    delivered.get_many.return_value = {
+        555: DeliveredRef(
+            chat_id=-100500,
+            message_id=555,
+            thread_id=7,
+            kind=DeliveredKind.FILE,
+            ref={"file_no": 3, "label": "analysis_form"},
+        ),
+    }
+    svc, topic = _service(AsyncMock(), delivered)
+    line = TopicLine(
+        message_id=10,
+        from_id=5,
+        text="это её результат",
+        surface="doctor_1st",
+        ts="2026-07-16T10:00:00+05:00",
+        reply_to_message_id=555,
+        reply_quote="старый текст",
+    )
+    entries = [(Speaker(name="Doc", role=SpeakerRole.DOCTOR), line)]
+    prompt = await svc.compose_batch(
+        topic, entries, first_turn=False, rebuild=False, thread_id=7
+    )
+    assert "(reply to: file 3 — analysis_form)" in prompt
+    assert "старый текст" not in prompt  # the raw quote was replaced
+    delivered.get_many.assert_awaited_once_with(-100500, [555])
+
+
+async def test_compose_batch_keeps_quote_when_unresolved() -> None:
+    # No delivered ref for the replied-to message → the raw quote survives.
+    delivered = AsyncMock()
+    delivered.get_many.return_value = {}
+    svc, topic = _service(AsyncMock(), delivered)
+    line = TopicLine(
+        message_id=10,
+        from_id=5,
+        text="re",
+        surface="doctor_1st",
+        ts="2026-07-16T10:00:00+05:00",
+        reply_to_message_id=555,
+        reply_quote="старый текст",
+    )
+    entries = [(Speaker(name="Doc", role=SpeakerRole.DOCTOR), line)]
+    prompt = await svc.compose_batch(
+        topic, entries, first_turn=False, rebuild=False, thread_id=7
+    )
+    assert "(reply to: «старый текст»)" in prompt
+
+
 # -- f8a press-side service methods (real registry) --------------------------
 
 _G1_TG, _G1_DB = -100_1, 1
@@ -223,6 +284,7 @@ def _press_service(*, is_nurse: bool = False) -> tuple[DoctorDialogService, Topi
         history=AsyncMock(),
         collected=AsyncMock(),
         proposals=AsyncMock(),
+        delivered=AsyncMock(),
     )
     case = MagicMock()
     case.id = 11

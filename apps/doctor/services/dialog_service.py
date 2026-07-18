@@ -26,6 +26,7 @@ from apps.doctor.services.speakers import Speaker, resolve_speaker, speaker_pref
 from apps.doctor.services.verdict_context import build_verdict_state
 from apps.doctor.services.verdict_rights import DoctorActor
 from libs.doctor_link import CaseHistoryReader
+from libs.flows.delivered_refs import DeliveredRefsRepo, reply_line_suffix
 from libs.flows.observer_proposals import (
     DesignatedPresser,
     ObserverProposalsRepo,
@@ -59,6 +60,7 @@ class DoctorDialogService:
         "_case_repo",
         "_checker",
         "_collected",
+        "_delivered",
         "_history",
         "_proposals",
         "_registry",
@@ -75,6 +77,7 @@ class DoctorDialogService:
         history: CaseHistoryReader,
         collected: CollectedSetReader,
         proposals: ObserverProposalsRepo,
+        delivered: DeliveredRefsRepo,
     ) -> None:
         self._registry = registry
         self._case_repo = case_repo
@@ -83,6 +86,7 @@ class DoctorDialogService:
         self._history = history
         self._collected = collected
         self._proposals = proposals
+        self._delivered = delivered
 
     async def case_for_topic(
         self, *, chat_id: int, thread_id: int | None
@@ -176,13 +180,31 @@ class DoctorDialogService:
         speaker-attributed INPUT line; the first turn wraps them into the whole
         PLACE / HISTORY / STATE picture; a REBUILD preamble when the last draft
         was discarded."""
+        # f8b row 17: resolve every replied-to message id against the
+        # deliveries map ONCE per batch; a FILE hit becomes a first-class file
+        # reference, the raw quote stays the fallback (chat_id scoped).
+        reply_ids = [
+            line.reply_to_message_id
+            for _s, line in entries
+            if line.reply_to_message_id is not None
+        ]
+        resolved = (
+            await self._delivered.get_many(topic.cfg.tg_group_id, reply_ids)
+            if reply_ids
+            else {}
+        )
         lines = []
         for speaker, line in entries:
             prefixed = speaker_prefix(
                 speaker, line.text, message_id=line.message_id, stamp=line.ts
             )
-            if line.reply_quote:
-                prefixed = f"{prefixed} (reply to: «{line.reply_quote}»)"
+            suffix = reply_line_suffix(
+                reply_to_message_id=line.reply_to_message_id,
+                reply_quote=line.reply_quote,
+                resolved=resolved,
+            )
+            if suffix:
+                prefixed = f"{prefixed} {suffix}"
             lines.append(prefixed)
         block = "\n".join(lines)
         if first_turn:

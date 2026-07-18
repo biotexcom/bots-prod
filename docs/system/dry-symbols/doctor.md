@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: e40ca73b · symbols 139 · documented 136 · undocumented 3 -->
+<!-- generated: 09126781 · symbols 139 · documented 136 · undocumented 3 -->
 
 ## board
 `board_caption(program, girl_name, dispatch_date) -> str` — Board-card caption `{emoji} {girl} · {дата}` — the free field HTML-escaped · `apps/doctor/features/board/render.py:91`
@@ -17,11 +17,11 @@
 `by_thread(thread_id, doctor_ids) -> DoctorCase | None` — The live case behind a topic — scoped to the GROUP's doctors (ф5). · `apps/doctor/repositories/case_repo.py:112`
 
 ## case
-`case_for_topic(chat_id, thread_id) -> TopicCase | None` — The live case behind this topic, or None (General thread, dead topic, · `apps/doctor/services/dialog_service.py:87`
+`case_for_topic(chat_id, thread_id) -> TopicCase | None` — The live case behind this topic, or None (General thread, dead topic, · `apps/doctor/services/dialog_service.py:91`
 `case_id_from_key(key) -> int` — Inverse of the `case:{id}` topic key — used by the sweep writeback. · `apps/doctor/services/topic_sweep_source.py:29`
 
 ## compose
-`compose_batch(topic, entries, first_turn, rebuild, thread_id) -> str` — The batched prompt (ф5а §4.5): every buffered line as a `#id`-tagged, · `apps/doctor/services/dialog_service.py:166`
+`compose_batch(topic, entries, first_turn, rebuild, thread_id) -> str` — The batched prompt (ф5а §4.5): every buffered line as a `#id`-tagged, · `apps/doctor/services/dialog_service.py:170`
 `compose_delivery(cs, supplement, round_kind) -> tuple[DeliveryMessage, ...]` — Compose the ordered doctor delivery. Order: 1 main УЗИ pack → 2 finding · `apps/doctor/services/delivery.py:176`
 
 ## config
@@ -56,7 +56,7 @@
 `get_or_create(contact_id, doctor_id, group_db_id) -> DoctorCase` — Idempotent by the (contact_id, doctor_id) UNIQUE — one case per pair. · `apps/doctor/repositories/case_repo.py:66`
 
 ## is
-`is_clinic_member(topic, telegram_id) -> bool` — True for a registry duty holder (incl. the chief) OR a nurse of this · `apps/doctor/services/dialog_service.py:131`
+`is_clinic_member(topic, telegram_id) -> bool` — True for a registry duty holder (incl. the chief) OR a nurse of this · `apps/doctor/services/dialog_service.py:135`
 `is_nurse_of_group(group_db_id, telegram_id) -> bool` — True if `telegram_id` is an active nurse of a doctor serving this group. · `apps/doctor/repositories/registry_repo.py:99`
 
 ## latest
@@ -92,7 +92,7 @@
 ## resolve
 `resolve_press_actor(registry, tg_group_id, telegram_id) -> DoctorActor | None` — WHO MAY PRESS the buttons of a decision proposal (f8a §4.1): the group's · `apps/doctor/services/decision_rights.py:39`
 `resolve_speaker(registry, repo, checker, tg_group_id, group_db_id, telegram_id) -> Speaker | None` — Registry first (duty rows), then the nurses table, then an active manager · `apps/doctor/services/speakers.py:36`
-`resolve_speaker_for(topic, telegram_id) -> Speaker | None` — The line's author as the brain reads it (name + role from the · `apps/doctor/services/dialog_service.py:152`
+`resolve_speaker_for(topic, telegram_id) -> Speaker | None` — The line's author as the brain reads it (name + role from the · `apps/doctor/services/dialog_service.py:156`
 `resolve_verdict_actor(registry, repo, duty, tg_group_id, group_db_id, telegram_id) -> VerdictActor | None` — The actor behind a VERDICT in THIS group, or None when he has no right — · `apps/doctor/services/verdict_rights.py:58`
 `resolve_voiced_actor(registry, repo, kind, duty, tg_group_id, group_db_id, telegram_id) -> VerdictActor | None` — The actor behind a decision of `kind` in THIS group, or None (no right). · `apps/doctor/services/decision_rights.py:54`
 
@@ -107,7 +107,7 @@
 `topic_title(passport_name, girl_name, manager, glyphs) -> str` — Personal-topic title `{glyphs} Фамилия И.О. (Manager)`, clamped to 128 · `apps/doctor/features/board/render.py:72`
 
 ## touch
-`touch(case_id) -> None` — Keep the 12h idle sweep off a live interrogation. · `apps/doctor/services/dialog_service.py:260`
+`touch(case_id) -> None` — Keep the 12h idle sweep off a live interrogation. · `apps/doctor/services/dialog_service.py:282`
 `touch_activity(case_id) -> None` — Bump last_activity_at (defers the idle sweep). · `apps/doctor/repositories/case_repo.py:201`
 
 ## verdict
@@ -121,11 +121,11 @@
 `card_keyboard(case_id, place, jump_url, expanded) -> InlineKeyboardMarkup` — The doctor card keyboard. `place="topic"` omits the 📂 Топик button (the · `apps/doctor/features/board/render.py:125`
 `checklist_block(cs) -> str` — The 📋 «loaded» checklist: one `✅ {label_ru}` line per slot with files. · `apps/doctor/features/board/render.py:143`
 `commit_verdict_surface(case_id, thread_id, verdict, actor_id) -> None` — Everything the doctor SEES after ✅ (§4.8) — the verdict event is · `apps/doctor/services/board_service.py:526`
-`designated_presser_for(topic) -> DesignatedPresser | None` — The case DUTY doctor as the row-stamped designated presser (f8a) — · `apps/doctor/services/dialog_service.py:112`
+`designated_presser_for(topic) -> DesignatedPresser | None` — The case DUTY doctor as the row-stamped designated presser (f8a) — · `apps/doctor/services/dialog_service.py:116`
 `dispatch_case(contact_id, program, send_id, girl_name, manager, duty, supplement, round_kind) -> DispatchResult` — Route + deliver one girl to her doctor. Raises DoctorNotConfiguredError · `apps/doctor/adapters/doctor_link.py:92`
 `doctor_ids(tg_group_id) -> frozenset[int]` — DB doctor ids serving this group — the case-lookup scope (ф5): a · `apps/doctor/config.py:76`
 `execute(row, presser_id, topic) -> bool` — Deliver the relay; True = delivered (fate written), False = kept · `apps/doctor/services/relay_executor.py:108`
-`expected_line_for(topic) -> str` — ф6 T14: the ОЖИДАЕТСЯ line for the capture context — same snapshot + · `apps/doctor/services/dialog_service.py:250`
+`expected_line_for(topic) -> str` — ф6 T14: the ОЖИДАЕТСЯ line for the capture context — same snapshot + · `apps/doctor/services/dialog_service.py:272`
 `force_ru() -> None` — The doctor group surface renders in Russian for everyone (D4). · `apps/doctor/features/board/render.py:45`
 `group_ids() -> frozenset[int]` — Every configured doctor Telegram group id. · `apps/doctor/config.py:57`
 `has_verdict_committed(case_id, round_no) -> bool` — True once a VERDICT_COMMITTED event exists for this round (ф5 G6) — · `apps/doctor/repositories/case_repo.py:230`
@@ -134,9 +134,9 @@
 `load() -> DoctorRegistry` — Snapshot every active group + active-doctor duty into a DoctorRegistry. · `apps/doctor/repositories/registry_repo.py:24`
 `mark_topic_swept(case_id) -> None` — NULL the thread + append TOPIC_SWEPT (the sweep write-port target). · `apps/doctor/repositories/case_repo.py:186`
 `next_file_no(snap) -> int` — The next append-only file ordinal: max(existing) + 1, or 1 when empty. · `apps/doctor/models/snapshot.py:108`
-`observer_surface(topic) -> str` — The fate-table surface tag of this topic's case (f7 §4.8). · `apps/doctor/services/dialog_service.py:147`
+`observer_surface(topic) -> str` — The fate-table surface tag of this topic's case (f7 §4.8). · `apps/doctor/services/dialog_service.py:151`
 `open_case_surface(case, cfg, cs, girl_name, manager, round_kind) -> CaseSurface` — Board card + eager personal topic + pinned passport card. Idempotent: · `apps/doctor/services/board_service.py:169`
-`press_actor_for(topic, telegram_id) -> DoctorActor | None` — WHO MAY PRESS this topic's decision buttons (f8a §4.1): the group's · `apps/doctor/services/dialog_service.py:101`
+`press_actor_for(topic, telegram_id) -> DoctorActor | None` — WHO MAY PRESS this topic's decision buttons (f8a §4.1): the group's · `apps/doctor/services/dialog_service.py:105`
 `primary_for(duty) -> DutyRow | None` — The single active primary duty holder, or None (registry mis-seed). · `apps/doctor/config.py:50`
 `program_emoji(program) -> str` — 🤰 surrogate · 👑 surrogate+donor · 👶 donor (unknown → 🩺). · `apps/doctor/features/board/render.py:50`
 `read_snapshot(case_id) -> DoctorCaseSnapshot` — Validate the typed snapshot off the jsonb column (DB = source of truth). · `apps/doctor/repositories/case_repo.py:129`
@@ -181,7 +181,7 @@
 `RoundKind` — A delivery round is the first (primary) or a later (secondary) pass. · `apps/doctor/models/enums.py:36`
 `Speaker` — Who wrote a line, as the brain will read it. · `apps/doctor/services/speakers.py:28`
 `SpeakerRole` — Who wrote a line in a doctor group, as the BRAIN reads it in the · `apps/doctor/models/enums.py:23`
-`TopicCase` — The girl behind a topic, plus the group she is being decided in. · `apps/doctor/services/dialog_service.py:47`
+`TopicCase` — The girl behind a topic, plus the group she is being decided in. · `apps/doctor/services/dialog_service.py:48`
 
 ## errors
 
@@ -190,7 +190,7 @@
 `DoctorBoardService` — Posts + repaints the doctor board card and the girl's personal topic. · `apps/doctor/services/board_service.py:149`
 `DoctorCaseRepository` — Pool-only access to one girl's case with one doctor + its event log. · `apps/doctor/repositories/case_repo.py:58`
 `DoctorDeliveryService` — Posts the composed messages, resolving the D6 video decision per message. · `apps/doctor/services/delivery.py:219`
-`DoctorDialogService` — Compose a doctor's topic turn for the brain. · `apps/doctor/services/dialog_service.py:55`
+`DoctorDialogService` — Compose a doctor's topic turn for the brain. · `apps/doctor/services/dialog_service.py:56`
 `DoctorGroupFilter` — True only for updates from a configured doctor group. · `apps/doctor/features/board/filters.py:13`
 `DoctorOverdueTopicSource` — Yields the doctor personal topics idle past the 12 h TTL. · `apps/doctor/services/topic_sweep_source.py:34`
 `DoctorRegistryRepository` — Pool-only reader for the doctor registry tables. · `apps/doctor/repositories/registry_repo.py:16`

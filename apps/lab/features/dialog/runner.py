@@ -36,6 +36,11 @@ from libs.flows.brain_dialog import (
     ObserverSeam,
     run_topic_turn,
 )
+from libs.flows.delivered_refs import (
+    DeliveredRef,
+    DeliveredRefsRepo,
+    reply_line_suffix,
+)
 from libs.flows.observer_proposals import (
     FateHookSeams,
     ObserverProposalsRepo,
@@ -84,14 +89,23 @@ def _compose_prompt(
     first_turn: bool,
     rebuild: bool,
     expected: str = "",
+    resolved: dict[int, DeliveredRef] | None = None,
 ) -> str:
     """The batched lab prompt: the RAW lines (no attribution), each with its
-    inline reply-quote; the first turn wraps them into ROLE/PLACE/INPUT."""
+    inline reply reference (f8b row 17: a reply onto a bot-delivered file
+    resolves to a file reference; otherwise the raw quote). The first turn
+    wraps them into ROLE/PLACE/INPUT."""
+    resolved = resolved or {}
     block_lines = []
     for line in lines:
         text = line.text
-        if line.reply_quote:
-            text = f"{text} (reply to: «{line.reply_quote}»)"
+        suffix = reply_line_suffix(
+            reply_to_message_id=line.reply_to_message_id,
+            reply_quote=line.reply_quote,
+            resolved=resolved,
+        )
+        if suffix:
+            text = f"{text} {suffix}"
         block_lines.append(text)
     block = "\n".join(block_lines)
     prompt = (
@@ -280,12 +294,25 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 expected = ""
             else:
                 expected = str(data.get("expected_line", ""))
+            # f8b row 17 / C13: reply→file resolution runs on GIRL topics only
+            # (General has no deliveries map yet — f8c). One batch round-trip.
+            resolved: dict[int, DeliveredRef] = {}
+            if send is not None:
+                reply_ids = [
+                    ln.reply_to_message_id
+                    for ln in lines
+                    if ln.reply_to_message_id is not None
+                ]
+                if reply_ids:
+                    delivered = await request.get(DeliveredRefsRepo)
+                    resolved = await delivered.get_many(key.chat_id, reply_ids)
             prompt = _compose_prompt(
                 place,
                 lines,
                 first_turn=first_turn,
                 rebuild=info.rebuild_streak > 0,
                 expected=expected,
+                resolved=resolved,
             )
             reply_target = next(
                 (

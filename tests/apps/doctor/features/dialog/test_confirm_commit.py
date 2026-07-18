@@ -134,6 +134,7 @@ class _Deps(Provider):
             history=AsyncMock(),
             collected=AsyncMock(),
             proposals=obs,
+            delivered=AsyncMock(),
         )
 
     @provide(scope=Scope.APP)

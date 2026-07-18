@@ -176,3 +176,24 @@ def reply_ref_suffix(ref: DeliveredRef) -> str | None:
     if isinstance(no, int):
         return f"(reply to: file {no} — {label})"
     return f"(reply to: file — {label})"
+
+
+def reply_line_suffix(
+    *,
+    reply_to_message_id: int | None,
+    reply_quote: str | None,
+    resolved: dict[int, DeliveredRef],
+) -> str | None:
+    """The single INPUT-line reply suffix rule both group surfaces share (f8b
+    row 17): a reply onto a bot-delivered FILE resolves to
+    '(reply to: file N — label)'; anything else keeps the raw quote
+    '(reply to: «quote»)'; no reply at all -> None."""
+    if reply_to_message_id is not None:
+        ref = resolved.get(reply_to_message_id)
+        if ref is not None:
+            file_suffix = reply_ref_suffix(ref)
+            if file_suffix is not None:
+                return file_suffix
+    if reply_quote:
+        return f"(reply to: «{reply_quote}»)"
+    return None

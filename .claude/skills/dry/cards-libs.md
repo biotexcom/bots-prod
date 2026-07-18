@@ -220,8 +220,12 @@
   `DeliveredRefsRepo`: UPSERT `record` (rebuilds re-write), batched `get_many`
   (`= ANY`, one round-trip), `recent_manager_senders` (the f8c asking-manager
   resolve — distinct newest-first `manager_msg` senders per thread). Pure
-  helper `reply_ref_suffix(ref)` renders the INPUT-line suffix
-  `(reply to: file {no} — {label})` for kind FILE, None otherwise. Delivery
+  helpers: `reply_ref_suffix(ref)` renders the INPUT-line suffix
+  `(reply to: file {no} — {label})` for kind FILE, None otherwise;
+  `reply_line_suffix(reply_to_message_id, reply_quote, resolved)` is the ONE
+  reply-suffix rule both group surfaces share (resolved FILE ref → file
+  reference, else the raw `«quote»`, else None — doctor `compose_batch` + lab
+  `_compose_prompt` both call it). Delivery
   call sites NEVER call `repo.record` raw — they ride the degrading wrapper
   `record_delivered_ref(...)` (C15: narrow asyncpg catch →
   `delivered_ref_record_failed` WARNING; a lost row only costs the raw-quote

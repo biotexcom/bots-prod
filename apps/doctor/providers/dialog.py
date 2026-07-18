@@ -34,6 +34,7 @@ class DoctorDialogProvider(Provider):
         history: CaseHistoryReader,
         collected: CollectedSetReader,
         proposals: ObserverProposalsRepo,
+        delivered: DeliveredRefsRepo,
     ) -> DoctorDialogService:
         return DoctorDialogService(
             registry=registry,
@@ -43,6 +44,7 @@ class DoctorDialogProvider(Provider):
             history=history,
             collected=collected,
             proposals=proposals,
+            delivered=delivered,
         )
 
     @provide(scope=Scope.REQUEST)

@@ -156,6 +156,7 @@ def _dialog() -> DoctorDialogService:
         history=history,
         collected=collected,
         proposals=proposals,
+        delivered=AsyncMock(),
     )
 
 

@@ -26,6 +26,7 @@ from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.flows.brain_dialog import BrainDialogSG
+from libs.flows.delivered_refs import DeliveredKind, DeliveredRef, DeliveredRefsRepo
 from libs.flows.observer_proposals import (
     ObserverProposalKind,
     ObserverProposalsRepo,
@@ -81,6 +82,8 @@ class _Mocks:
         self.sender = GroupSender(self.bot, sleeper=_instant)
         self.conductor: TopicTurnConductor = AsyncMock(spec=TopicTurnConductor)
         self.proposals = _proposals_stub()
+        self.delivered = AsyncMock(spec=DeliveredRefsRepo)
+        self.delivered.get_many.return_value = {}
         self.lab_partners = AsyncMock(spec=LabPartnersRepository)
         self.lab_partners.is_operator.return_value = True
 
@@ -118,6 +121,10 @@ class _Deps(Provider):
     @provide(scope=Scope.REQUEST)
     def proposals(self) -> ObserverProposalsRepo:
         return self._m.proposals
+
+    @provide(scope=Scope.REQUEST)
+    def delivered(self) -> DeliveredRefsRepo:
+        return self._m.delivered
 
     @provide(scope=Scope.REQUEST)
     def lab_partners(self) -> LabPartnersRepository:
@@ -265,6 +272,7 @@ def _runner_container(mocks: _Mocks, storage: BaseStorage) -> _FakeContainer:
             BaseStorage: storage,
             TopicTurnQueue: TopicTurnQueue(FakeRedis(decode_responses=True)),
             ObserverProposalsRepo: mocks.proposals,
+            DeliveredRefsRepo: mocks.delivered,
             GroupSender: mocks.sender,
         }
     )
@@ -320,6 +328,36 @@ async def test_first_batch_composes_role_place_and_raw_input(
     deps = rtt.await_args.args[0]
     assert deps.dialog_key == 5  # C4: girl topic → send_id
     assert deps.output_language == "uz"
+
+
+async def test_reply_onto_delivered_file_resolves_in_girl_topic(
+    mocks: _Mocks, make_lab_send: Callable[..., LabSend]
+) -> None:
+    # f8b row 17: a reply onto a bot-delivered FILE resolves to a file
+    # reference on the lab girl topic; the raw quote is replaced.
+    mocks.repo.by_thread.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=THREAD,
+        contact_id=101,
+    )
+    mocks.delivered.get_many.return_value = {
+        555: DeliveredRef(
+            chat_id=GROUP_ID,
+            message_id=555,
+            thread_id=THREAD,
+            kind=DeliveredKind.FILE,
+            ref={"file_no": 2, "label": "analysis_form"},
+        ),
+    }
+    rtt = await _run_batch(
+        mocks,
+        MemoryStorage(),
+        (_line(601, "mana", reply="старое", reply_id=555),),
+    )
+    assert rtt.await_args is not None
+    prompt = rtt.await_args.kwargs["prompt"]
+    assert "(reply to: file 2 — analysis_form)" in prompt
+    assert "старое" not in prompt
+    mocks.delivered.get_many.assert_awaited_once_with(GROUP_ID, [555])
 
 
 async def test_first_batch_captures_the_expected_line(

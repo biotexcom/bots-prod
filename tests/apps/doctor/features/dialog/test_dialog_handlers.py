@@ -122,6 +122,7 @@ class _Deps(Provider):
             history=self._m["history"],
             collected=self._m["collected"],
             proposals=proposals,
+            delivered=self._m.get("delivered", AsyncMock()),
         )
 
     @provide(scope=Scope.APP)
