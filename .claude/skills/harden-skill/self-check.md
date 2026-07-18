@@ -31,6 +31,7 @@ a dated snapshot — an official number used as a bare gate is a defect (§0 mir
 
 ## 4. Structure intact (grep-level)
 ```bash
+test $(wc -l < .claude/skills/harden-skill/claude-md.md) -le 100 && echo "claude-md ok"  # owner cap
 grep -c 'ALWAYS' .claude/skills/harden-skill/SKILL.md          # routing imperatives >= 2
 grep -n 'others/harden/marker.md' .claude/skills/harden-skill/SKILL.md  # §0 marker wired
 ls .claude/skills/harden-skill/{claude-md,rules,commands,hooks,self-check}.md  # parts exist
