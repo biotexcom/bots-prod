@@ -21,6 +21,10 @@ BORN when the PROCESS repeats the same block of work (a rule/skill/stage names i
 again — the rule of three, measured in process repetitions, not keystrokes). A command born
 speculatively ("might be useful") ends up an orphan — live case: `idioms`/`patterns`, created
 2026-06-30 with no trigger home, retired 2026-07-18.
+A command and its trigger home ship in the SAME change — a birth commit that wires nothing is
+an incomplete change; the orphan class dies at birth, not at audit.
+The FIRST line of the file is its shop window: a one-line "what it does" — that is exactly
+what Claude reads in the Skill listing when deciding to run it; check it on every repair.
 Fit test on every repair: same prompt each run with at most 1–2 `$ARGUMENTS` slots · work
 short enough for the active session (longer → a skill, possibly `context: fork`) · versioned
 next to the code it operates on · a zero-context session can run it without extra briefing.
@@ -36,7 +40,16 @@ Distribution ladder: personal `~/.claude/commands` → project `.claude/commands
   code. Proof: `git grep -nw "/<name>" -- . ':!.claude/commands'` returns zero trigger homes.
   Fix: wire a trigger home into the process — or retire it WITH a citation sweep.
 
-## Repair recipe
-Same spine as a skill (ledger §3 + choke-point §4 when it ends in a commit); if the fix
-requires a part file or invocation-control frontmatter → migrate to skill form via the
-Routing rule (a NEW skill goes through `skill-creator`), keeping the same `/name`.
+## Repair recipe — in THIS order
+1. §0 marker + live fetch (`skills.md`).
+2. ALIVE? — run the trigger-home sweep (the Orphan RED proof). Zero homes → wire one or
+   retire with a citation sweep; never polish dead code.
+3. Headless probe of the CURRENT wording (invocation RED: does it assume an interactive
+   human?).
+4. RIGHT FORM? — fit-test verdict: stays a command · migrates to skill form (needs parts /
+   invocation control / `context: fork` — via the Routing rule, a NEW skill goes through
+   `skill-creator`, the `/name` survives) · retires.
+5. Edit → GREEN: the same probe passes AND the trigger-home sweep still returns its homes →
+   pathspec commit, stage and commit in SEPARATE Bash calls.
+Size is guarded by `tests/test_skill_size_drift.py`; the ledger/choke-point spine (§3/§4)
+applies when the command ends in a commit.
