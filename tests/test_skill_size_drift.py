@@ -68,6 +68,23 @@ def test_no_model_invocation_flags() -> None:
     )
 
 
+def test_skill_relative_md_links_resolve() -> None:
+    """A dead relative link inside a skill breaks progressive disclosure — the
+    reader is told to open a part that is not there. Park-wide guard."""
+    md_link = re.compile(r"\]\(([^)#`\s]+\.md)\)")
+    broken = [
+        f"{p}: {target}"
+        for p in iter_repo_files(suffix=".md", under=".claude/skills")
+        for target in md_link.findall(p.read_text(encoding="utf-8"))
+        if not target.startswith(("http://", "https://", "/"))
+        and not (p.parent / target).is_file()
+    ]
+    assert broken == [], (
+        "dead relative .md link inside a skill — repoint or restore the part:\n"
+        + "\n".join(broken)
+    )
+
+
 def test_skill_parts_carry_no_frontmatter() -> None:
     """One skill = one frontmatter, in SKILL.md; a part with frontmatter starts
     posing as a standalone skill (harden-skill §6)."""
