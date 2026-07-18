@@ -8,12 +8,17 @@
 # Never auto-delete: a copy may hold unharvested reviewer work (the §9
 # never-silent-delete principle) — the gate tells the session to sweep it.
 INPUT=$(cat)
-# Strip quoted segments first so "git commit" inside a message/echo payload
-# does not false-trip (the require-selfverify.sh lesson, retro proposal 7).
-CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' | sed -E "s/'[^']*'//g; s/\"[^\"]*\"//g")
-printf '%s' "$CMD" | grep -qE 'git[[:space:]]+commit' || exit 0
+. "$(dirname "$0")/lib-git-classify.sh"
+is_git_commit "$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty')" || exit 0
 ROOT=$(git -C "$(printf '%s' "$INPUT" | jq -r '.cwd // "."')" rev-parse --show-toplevel 2>/dev/null) || exit 0
-LEFTOVER=$(git -C "$ROOT" worktree list --porcelain 2>/dev/null | grep -E '^worktree .*/\.claude/worktrees/agent-' | sed 's/^worktree //')
+# LOCKED agent-* worktrees are LIVE reviewer runs (possibly another session's fan-out) — a
+# commit must not be collateral-blocked by them (audit 2026-07-18, proven live). Leftovers
+# are the UNLOCKED ones: agent finished, copy stayed.
+LEFTOVER=$(git -C "$ROOT" worktree list --porcelain 2>/dev/null | awk '
+  /^worktree /{wt=substr($0,10); locked=0}
+  /^locked/{locked=1}
+  /^$/{if (wt ~ /\/\.claude\/worktrees\/agent-/ && !locked) print wt; wt=""}
+  END{if (wt != "" && wt ~ /\/\.claude\/worktrees\/agent-/ && !locked) print wt}')
 [ -z "$LEFTOVER" ] && exit 0
 {
   echo "BLOCKED — reviewer worktree copies still on disk:"

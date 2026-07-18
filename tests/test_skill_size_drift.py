@@ -31,8 +31,9 @@ def test_skill_and_command_files_within_house_cap() -> None:
         if (n := len(p.read_text(encoding="utf-8").splitlines())) > _HOUSE_CAP_LINES
     ]
     assert offenders == [], (
-        "skill/command file over the 500-line cap — shorten prose or split DATA into "
-        "one-level parts (harden-skill §6):\n" + "\n".join(offenders)
+        f"skill/command file over the {_HOUSE_CAP_LINES}-line cap — shorten prose "
+        "or split DATA into one-level parts (harden-skill §6):\n"
+        + "\n".join(offenders)
     )
 
 
