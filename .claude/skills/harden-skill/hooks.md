@@ -1,0 +1,52 @@
+# Hooks repair reference (`.claude/hooks/*.sh` + registrations)
+
+Loaded from harden-skill when the TARGET is a hook script or its registration. MAP, not
+territory — re-verify against the §0 fetch (`hooks.md` + `hooks-guide.md`) before relying on
+it; the event list and matcher rules evolve.
+
+## Contract a repair must respect
+- stdin: one JSON object; common fields `session_id` · `cwd` · `hook_event_name` ·
+  `transcript_path` · `permission_mode`; per-event payloads on top (`tool_input.command`,
+  `tool_input.file_path`, …). NEVER `$TOOL_INPUT`.
+- Exit codes — the #1 trap: **only exit 2 blocks**; exit 1 is a NON-blocking error and the
+  action PROCEEDS (despite Unix convention). And exit 2 only blocks for blockable events
+  (PreToolUse, UserPromptSubmit, Stop, SubagentStop, PreCompact, WorktreeCreate, …) — for
+  PostToolUse-class events the action already happened.
+- stdout may return the universal JSON (`continue:false`, `systemMessage`,
+  `additionalContext` — capped at 10k chars, must be the ONLY thing on stdout); stderr on
+  exit 2 is what Claude reads as the block reason.
+- Matchers: plain `[A-Za-z0-9_, |-]` text = exact name / list (`Edit|Write`, `Bash`);
+  anything else = unanchored JS regex (`mcp__memory__.*`). Some events take no matcher.
+- Registration homes: `~/.claude/settings.json` · project `.claude/settings.json` ·
+  `.claude/settings.local.json` · plugin `hooks/hooks.json` · a skill/agent frontmatter
+  `hooks:` block (lives only while that component is active). `/hooks` lists what is wired.
+- Execution: all matching hooks run in PARALLEL, deduplicated by command string; `timeout`
+  per hook; env gives `$CLAUDE_PROJECT_DIR` (+ plugin vars); no controlling terminal —
+  desktop signals go through `terminalSequence`, not `/dev/tty`.
+- New/changed hooks in settings load at SESSION START — a hook landed mid-session is not
+  live until the next session; say so in the hand-off.
+
+## RED definitions for this type (prove BEFORE editing — the scenario battery)
+Build fake-stdin scenarios and read exit codes/output; the battery IS the proof, before and
+after:
+1. FIRES when it must (the real trigger case → expected exit 2 / expected JSON).
+2. SILENT when it must not (neighbouring legitimate action → exit 0).
+3. QUOTED/heredoc text does not false-trip (strip-quotes lesson — a payload merely
+   MENTIONING the trigger words must pass).
+4. Post-fix: the same battery goes fully green.
+Add scenario rows per defect class found (e.g. `-C <dir>` forms, wrapped lines). A hook
+whose battery cannot be written (no deterministic trigger) is misdesigned — redesign it.
+
+## Repair recipe
+1. §0: marker + live fetch of `hooks.md` / `hooks-guide.md`.
+2. Read the CURRENT script + its registration (settings/plugin/frontmatter — all homes).
+3. Battery → RED demonstrated → minimal edit → SAME battery green.
+4. House style: copy the bundled templates in `scripts/` where one fits; never hand-write
+   gate bash from memory; strip quoted segments before text-matching commands; JSON-validate
+   any settings edit; register by APPENDING to existing arrays.
+5. Creating a BEHAVIOURAL hook from a conversation pattern → route through the `hookify`
+   plugin instead of hand-rolling.
+
+## Guardrails (house)
+- `.claude/hooks/*` + `settings.json` are owner-governed — explicit owner go per change.
+- A gate hook never auto-deletes user work; it blocks and explains (never-silent-delete).

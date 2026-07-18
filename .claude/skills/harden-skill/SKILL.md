@@ -68,6 +68,20 @@ while this marker is absent — repairs cannot bypass this pipeline silently. De
 | `.claude/rules/*` rule | an absolute promise with no guard (grep: no test/hook enforces it) | a deterministic guard (drift-lock test or hook) — or reword the promise into guidance |
 | hook script | scenario battery REDs: fires when it must · silent when it must not · quoted/heredoc text does not false-trip · post-fix run passes | fix + keep the battery as the §5-style proof (fake stdin JSON, expected exit codes) |
 
+Per-type deep references (open ONLY the one matching the target; each ≤500 lines — house cap,
+enforced by `tests/test_skill_size_drift.py`; split by topic keeping the name prefix, e.g.
+`claude-md-*`; parts carry no frontmatter):
+- CLAUDE.md / memory file → [claude-md.md](claude-md.md) (loading chain, imports, RED set,
+  recipe routes through the `claude-md-management` plugin).
+- `.claude/rules/*` rule → [rules.md](rules.md) (paths-scoping mechanics, promise-without-guard
+  RED set, InstructionsLoaded debugging).
+- Slash command → [commands.md](commands.md) (merged-with-skills mechanics, when to migrate to
+  skill form).
+- Hook script / registration → [hooks.md](hooks.md) (stdin contract, exit-code traps, matcher
+  rules, the scenario-battery standard).
+- Editing THIS skill → finish with [self-check.md](self-check.md) (deterministic re-verification
+  battery; the repairman repairs himself by his own pipeline).
+
 **Repair pipeline (every repair, any type):** §0 sources → §1 intake → §2 reality audit → prove the
 defect BEFORE editing (RED above; a defect you cannot demonstrate is a proposal, not a repair) →
 edit → the SAME experiment goes GREEN. Probe cost scales with the edit: a 3-line insertion gets a
