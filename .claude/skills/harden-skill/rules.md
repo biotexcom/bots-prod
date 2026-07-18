@@ -2,7 +2,9 @@
 
 Loaded from harden-skill when the TARGET is a rule file. MAP, not territory — re-verify every
 mechanic against the §0 fetch (`memory.md` rules sections) before relying on it.
-Scope: PROJECT rules and user-level `~/.claude/rules/` alike — same pipeline, same governance.
+Scope: PROJECT rules and user-level `~/.claude/rules/` alike — same pipeline, same governance
+(caveat for user-level: `~/.claude` has no git — no revert, no history; extra care, always
+owner-gated).
 
 ## Loading mechanics a repair must respect
 - Rules are NATIVE: project `.claude/rules/*.md` + user-level `~/.claude/rules/`. User rules

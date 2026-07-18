@@ -1,7 +1,7 @@
 ---
 name: harden-skill
 description: Use when an existing skill, slash-command, .claude/rules/* rule, hook, or CLAUDE.md/memory file is unreliable — its steps get silently skipped, its content is stale or wrong, a rule's promise has no enforcement, a hook false-fires or misses, an instruction is ignored despite loading, or it is not invoked when it should be.
-allowed-tools: Read Edit Write Grep Bash(git *) Bash(jq *) Bash(chmod *) Bash(cp *) Bash(printf *) Bash(echo *) Bash(cat *) Task WebSearch WebFetch
+allowed-tools: Read Edit Write Grep Glob Bash(git *) Bash(jq *) Bash(chmod *) Bash(cp *) Bash(mv *) Bash(rm *) Bash(mkdir *) Bash(ls *) Bash(wc *) Bash(date *) Bash(test *) Bash(grep *) Bash(printf *) Bash(echo *) Bash(cat *) Bash(uv *) Bash(python3 *) Task WebSearch WebFetch
 ---
 
 # harden-skill
@@ -18,9 +18,8 @@ silent; it is explicit and carries a reason.
 COMPLETE, not that each entry is TRUE — a model can still write a false `DONE`. No mechanism
 verifies "did you really do it". So: **no silent skip; NOT "guaranteed genuine".**
 
-Enforcement uses the **bundled, pre-tested hook scripts** in `${CLAUDE_SKILL_DIR}/scripts/` —
-copy them VERBATIM and configure by env; never hand-write hook bash (that is the one class of
-bug — a mis-transcribed template — this design removes).
+Enforcement uses the bundled, pre-tested gate scripts — install and verify them ONLY per
+[gates.md](gates.md); never hand-write gate bash.
 
 Spine = what is deterministically verifiable. Appendix = unverified best-effort.
 Create one todo per spine step; show every diff (Guardrails).
@@ -31,11 +30,14 @@ Create one todo per spine step; show every diff (Guardrails).
 - WRITE/edit skill prose → ALWAYS read `superpowers:writing-skills` first (style +
   pressure-testing the wording; it is a plugin — read-only, never edit it). Where it disagrees
   with the official docs fetched in §0, the docs win.
-- REPAIR an unreliable / stale / skipped skill, command, rule, or hook → THIS skill, full spine.
+- REPAIR an unreliable / stale / skipped skill, command, rule, hook, or CLAUDE.md/memory file →
+  THIS skill, full spine.
 
 ## Guardrails
 - Apply edits, then SHOW the diff — never silently.
-- Project files only; NEVER edit a global `~/.claude/skills/*` (shared) — propose a rewrite instead.
+- Global `~/.claude/skills/*` (owner decision): no autonomous repairs — per-case owner go only
+  (no git there: no revert, no history; repo guards cannot reach it). Plugin skills are
+  READ-ONLY — propose upstream.
 - `.claude/settings.json`: APPEND to existing hook arrays, never clobber.
 - Scope to the target. `.claude/{skills,hooks,settings.json}` + `CLAUDE.md` are owner-governed —
   this is the sanctioned tool, but still show diffs.
@@ -58,7 +60,8 @@ instead. Dated snapshots belong in reports/journals only.
 Then write the work marker `others/harden/marker.md` — three lines: `target: <path>` ·
 `date: <today>` · `docs-fetch: <source url>`. The write-gate hook
 (`require-harden-marker.sh`) BLOCKS every Edit/Write into `.claude/{skills,commands,rules,hooks}/`
-while this marker is absent — repairs cannot bypass this pipeline silently. Delete the marker at §7.
+while this marker is absent — repairs cannot bypass this pipeline silently. Delete the marker
+AFTER the closing commit, never earlier.
 
 ## Artifact types — what RED and enforcement mean per type
 
@@ -67,6 +70,7 @@ while this marker is absent — repairs cannot bypass this pipeline silently. De
 | skill / slash-command | zero-context executability probe fails on the old wording | full spine: ledger (§3) + choke-point hook (§4) |
 | `.claude/rules/*` rule | an absolute promise with no guard (grep: no test/hook enforces it) | a deterministic guard (drift-lock test or hook) — or reword the promise into guidance |
 | hook script | scenario battery REDs: fires when it must · silent when it must not · quoted/heredoc text does not false-trip · post-fix run passes | fix + keep the battery as the §5-style proof (fake stdin JSON, expected exit codes) |
+| CLAUDE.md / memory file | ignored-despite-loading · stale claim vs grep · oversize vs the current official target · dead `@import` | improver audit before/after + content routing tree + fresh-agent load probe |
 
 Per-type deep references. Open the matching part FIRST — its recipe LEADS the repair; spine
 §§1–7 are the shared mechanics the parts invoke. (House cap 250 lines per file, enforced by
@@ -106,7 +110,7 @@ Verify every reference against reality; fix what is stale/wrong and cite the sou
   aiogram/asyncpg skill) / `WebSearch` / `WebFetch` — never trust model memory.
 - **executability** — is each instruction runnable as written? (paths resolve, commands valid).
 
-## 3. Per-step ledger — the accountability artifact
+## 3. Per-step ledger — the accountability artifact (workflow skills/commands; other types per their part)
 Rewrite the skill so its FINAL step REQUIRES emitting a ledger, one line per step:
 `- [x] Step N: DONE — <evidence>` OR `- [skip] Step N: SKIPPED — <reason>`. No item left `- [ ]`;
 forbid finishing until the ledger covers every step. Concise: "create one todo per step" + the
