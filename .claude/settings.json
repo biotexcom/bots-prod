@@ -37,6 +37,11 @@
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/dev-ledger-gate.sh",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/block-commit-on-reviewer-worktrees.sh",
+            "timeout": 5
           }
         ]
       }
