@@ -142,6 +142,12 @@ def test_markers_match_the_engine_constants() -> None:
     assert TOAST_PREFIX in text  # [[TOAST:
 
 
+def test_guess_first_principle_present() -> None:
+    # f8b T12: the guess-first / at-most-one-question principle rides the doctor
+    # bundle (edit safety net; the belt grades the behaviour).
+    assert "Guess the outcome first" in _brain_text()
+
+
 def test_file_reference_tokens_match_the_code(_brain: None = None) -> None:
     # f8b §4.9: the brain names the CODE-resolved reply-file suffix and the
     # bare-file marker byte-identically to the constants the code emits, so a

@@ -12,3 +12,12 @@ def test_record_as_seen_precedes_the_intent_fork() -> None:
     assert record_pos != -1, "the record-first rule vanished"
     assert fork_pos != -1, "the intent fork vanished"
     assert record_pos < fork_pos
+
+
+def test_guess_first_and_tool_tokens_survive() -> None:
+    # f8b T12: the guess-first principle rides the lab brain; a rewrite must not
+    # drop it OR the lab's tool tokens (edit safety net).
+    brain = Path("ai/surfaces/lab-operator/CLAUDE.md").read_text()
+    assert "Guess the outcome first" in brain
+    for tool in ("record-analysis", "read-file"):
+        assert tool in brain, f"the lab brain dropped the `{tool}` tool token"
