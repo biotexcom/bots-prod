@@ -2,8 +2,10 @@
 
 Loaded from harden-skill when the TARGET is a skill. MAP, not territory — re-verify every
 mechanic against the §0 fetch (`skills.md` on code.claude.com) before relying on it.
-Scope: PROJECT skills only. Global (`~/.claude/skills`) and plugin skills are READ-ONLY —
-propose upstream, never edit (Guardrails).
+Scope: PROJECT skills. Global `~/.claude/skills` (owner decision): NOT repaired autonomously —
+each repair only on the owner's explicit go, because no git lives there (no revert, no
+history) and the repo guards cannot reach it; the long-term fix is version-controlling the
+global skills first. Plugin skills stay READ-ONLY — propose upstream.
 
 ## Triggering mechanics — how a skill actually fires
 - Claude auto-invokes by SEMANTIC MATCH between the moment's context and the `description`
@@ -49,6 +51,9 @@ propose upstream, never edit (Guardrails).
 ## Birth pipeline — a NEW skill, in THIS order
 1. Live sources, same bar as a repair: official skills docs (§0 fetch) + a community sweep
    ("how do others do it"), each community find re-verified at a primary source.
+   A KNOWLEDGE skill (teaches a library/domain — an aiogram or Postgres skill) adds the
+   SUBJECT's own sources: `context7` pinned to the version installed HERE, the library's
+   official docs/changelog, domain community practice — format docs alone are not enough.
 2. `skill-creator`, ALWAYS: structure + description-triggering optimization + trigger evals.
    A hand-rolled new skill is a defect.
 3. Read `superpowers:writing-skills` BEFORE writing the prose (plugin — read-only).
