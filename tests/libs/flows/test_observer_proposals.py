@@ -15,17 +15,25 @@ from unittest.mock import AsyncMock
 import asyncpg
 import pytest
 
+from pydantic import ValidationError
+
 from libs.flows.observer_proposals import (
+    ClarifyPayload,
+    DecisionPayload,
     DesignatedPresser,
     FateHookSeams,
     ObserverProposalKind,
     ObserverProposalsRepo,
     PresserCriterion,
+    PressClass,
     ProposalConfidence,
     ProposalFate,
     ProposalRow,
+    RelayOutPayload,
+    TriggerSpan,
     brain_version_at_boot,
     build_observer_state_lines,
+    parse_payload,
     write_confirmed_fate,
 )
 
@@ -41,6 +49,12 @@ def _repo(pool: asyncpg.Pool) -> ObserverProposalsRepo:
     return ObserverProposalsRepo(pool, brain_version="abc1234")
 
 
+def _relay_payload(text: str = "hi") -> RelayOutPayload:
+    return RelayOutPayload(
+        recipient="manager", text=text, text_ru=text, press_class=PressClass.QA
+    )
+
+
 async def _raise(
     repo: ObserverProposalsRepo,
     chat_id: int,
@@ -48,7 +62,7 @@ async def _raise(
     thread_id: int | None = 7,
     kind: ObserverProposalKind = ObserverProposalKind.RELAY_OUT,
     summary: str = "relay to manager",
-    payload: dict[str, Any] | None = None,
+    payload: RelayOutPayload | DecisionPayload | ClarifyPayload | None = None,
 ) -> int:
     return await repo.insert_raise(
         contact_id=None,
@@ -58,8 +72,8 @@ async def _raise(
         kind=kind,
         confidence=ProposalConfidence.CONFIDENT,
         summary=summary,
-        payload=payload if payload is not None else {"text": "hi"},
-        trigger_span={"from": 1, "to": 3},
+        payload=payload if payload is not None else _relay_payload(),
+        trigger_span=TriggerSpan(from_message_id=1, to_message_id=3),
         model="sonnet-5",
     )
 
@@ -73,7 +87,8 @@ async def test_insert_raise_then_set_fate_roundtrip(test_pool: asyncpg.Pool) -> 
     row = await repo.get(pid)
     assert row is not None and row.fate is None and row.proposal_msg_id == 555
     assert row.kind is ObserverProposalKind.RELAY_OUT
-    assert row.payload == {"text": "hi"}
+    assert row.payload == _relay_payload().model_dump(mode="json")
+    assert row.trigger_span == TriggerSpan(from_message_id=1, to_message_id=3)
     await repo.set_fate(pid, ProposalFate.CONFIRMED, actor_id=9, actor_role="doctor")
     await repo.set_fate(pid, ProposalFate.CANCELLED)  # second write must NO-OP
     row2 = await repo.get(pid)
@@ -173,13 +188,14 @@ async def test_bump_wrong_role_increments(test_pool: asyncpg.Pool) -> None:
 async def test_chain_first_payload_walks_to_head(test_pool: asyncpg.Pool) -> None:
     repo = _repo(test_pool)
     chat = next(_chat_ids)
-    first = await _raise(repo, chat, payload={"text": "v1"})
-    second = await _raise(repo, chat, payload={"text": "v2"})
-    third = await _raise(repo, chat, payload={"text": "v3"})
+    first = await _raise(repo, chat, payload=_relay_payload("v1"))
+    second = await _raise(repo, chat, payload=_relay_payload("v2"))
+    third = await _raise(repo, chat, payload=_relay_payload("v3"))
     await repo.mark_superseded(first, second)
     await repo.mark_superseded(second, third)
-    assert await repo.chain_first_payload(third) == {"text": "v1"}
-    assert await repo.chain_first_payload(first) == {"text": "v1"}
+    head = _relay_payload("v1").model_dump(mode="json")
+    assert await repo.chain_first_payload(third) == head
+    assert await repo.chain_first_payload(first) == head
 
 
 @_db_test
@@ -194,8 +210,8 @@ async def test_insert_raise_stores_designated_presser(test_pool: asyncpg.Pool) -
         kind=ObserverProposalKind.VERDICT,
         confidence=ProposalConfidence.CONFIDENT,
         summary="s",
-        payload={},
-        trigger_span={},
+        payload=DecisionPayload(body="s"),
+        trigger_span=None,
         model="sonnet-5",
         designated_presser=DesignatedPresser(
             telegram_id=500, role="doctor", name="Duty Doctor"
@@ -259,21 +275,23 @@ async def test_write_confirmed_fate_edited_chain_records_diff(
         kind=ObserverProposalKind.VERDICT,
         confidence=ProposalConfidence.CONFIDENT,
         summary="s2",
-        payload={"v": "final"},
-        trigger_span={},
+        payload=DecisionPayload(body="final"),
+        trigger_span=None,
         model="sonnet-5",
     )
     await repo.mark_superseded(first_pid, second_pid)
     row = await repo.get(second_pid)
     assert row is not None
     edited = await write_confirmed_fate(repo, row, presser_id=500)
-    assert edited is True  # chain head {"text": "hi"} != final {"v": "final"}
+    assert edited is True  # chain head (relay shape) != final (decision shape)
     after = await repo.get(second_pid)
     assert after is not None
     assert after.fate is ProposalFate.EDITED_CONFIRMED
     assert after.edit_diff is not None
-    assert after.edit_diff["first"] == {"text": "hi"}
-    assert after.edit_diff["final"] == {"v": "final"}
+    assert after.edit_diff["first"] == _relay_payload().model_dump(mode="json")
+    assert after.edit_diff["final"] == DecisionPayload(body="final").model_dump(
+        mode="json"
+    )
 
 
 @_db_test
@@ -307,7 +325,7 @@ def _row(pid: int, **over: Any) -> ProposalRow:
         "confidence": ProposalConfidence.CONFIDENT,
         "summary": f"summary {pid}",
         "payload": {},
-        "trigger_span": {},
+        "trigger_span": None,
         "brain_version": "abc1234",
         "model": "sonnet-5",
         "proposal_msg_id": None,
@@ -382,7 +400,7 @@ async def test_fate_hook_supersedes_previous_pending_of_same_kind() -> None:
         contact_id=1,
         topic=(-100, 7),
         model="m",
-        trigger_span={},
+        trigger_span=None,
     )
     await hook(
         ReplyPosted(
@@ -417,7 +435,7 @@ async def test_fate_hook_strips_the_superseded_keyboard() -> None:
         contact_id=1,
         topic=(-100, 7),
         model="m",
-        trigger_span={},
+        trigger_span=None,
         seams=FateHookSeams(strip_keyboard=_strip),
     )
     await hook(
@@ -467,7 +485,7 @@ async def test_hook_stamps_decision_presser_on_decision_kinds() -> None:
         contact_id=1,
         topic=(-100, 7),
         model="m",
-        trigger_span={},
+        trigger_span=None,
         seams=FateHookSeams(
             decision_presser=DesignatedPresser(500, "doctor", "Duty")
         ),
@@ -501,7 +519,7 @@ async def test_hook_leaves_clarify_unstamped() -> None:
         contact_id=1,
         topic=(-100, 7),
         model="m",
-        trigger_span={},
+        trigger_span=None,
         seams=FateHookSeams(
             decision_presser=DesignatedPresser(500, "doctor", "Duty")
         ),
@@ -534,3 +552,31 @@ async def test_resolve_pending_row_stash_fallback_and_stale() -> None:
         )
         is None
     )
+
+
+# ---- f8b T1: typed per-kind payloads + TriggerSpan ---------------------------
+
+
+def test_parse_payload_relay_roundtrip() -> None:
+    payload = RelayOutPayload(
+        recipient="lab", text="t", text_ru="tr", press_class=PressClass.QA
+    )
+    parsed = parse_payload(
+        ObserverProposalKind.RELAY_OUT, payload.model_dump(mode="json")
+    )
+    assert isinstance(parsed, RelayOutPayload)
+    assert parsed.recipient == "lab"
+
+
+def test_parse_payload_unknown_recipient_is_loud() -> None:
+    # An unknown recipient must be a LOUD parse failure — never a silent
+    # lab-route (design §4.7).
+    bad = {"recipient": "girl", "text": "t", "text_ru": "t", "press_class": "qa"}
+    with pytest.raises(ValidationError):
+        parse_payload(ObserverProposalKind.RELAY_OUT, bad)
+
+
+def test_trigger_span_roundtrip_and_empty() -> None:
+    span = TriggerSpan(from_message_id=1, to_message_id=9)
+    assert TriggerSpan.parse(span.dump()) == span
+    assert TriggerSpan.parse({}) is None

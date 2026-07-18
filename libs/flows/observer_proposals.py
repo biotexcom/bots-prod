@@ -17,10 +17,11 @@ from collections.abc import Awaitable, Callable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 import structlog
 from aiogram.exceptions import TelegramAPIError
+from pydantic import BaseModel, ConfigDict
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -86,6 +87,92 @@ class PresserCriterion(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
+class TriggerSpan:
+    """The INPUT-line message-id span a raise was triggered by (f8b §4.7) —
+    replaces the 2-key dict convention in both runners + the repo."""
+
+    from_message_id: int
+    to_message_id: int
+
+    def dump(self) -> dict[str, int]:
+        """The jsonb shape (same 2 keys the runners always stored)."""
+        return {
+            "from_message_id": self.from_message_id,
+            "to_message_id": self.to_message_id,
+        }
+
+    @classmethod
+    def parse(cls, raw: dict[str, Any]) -> TriggerSpan | None:
+        """{} (the tool-raise shape) -> None; a malformed legacy analytics row
+        also reads as None — a span never blocks a row read."""
+        from_id = raw.get("from_message_id")
+        to_id = raw.get("to_message_id")
+        if isinstance(from_id, int) and isinstance(to_id, int):
+            return cls(from_message_id=from_id, to_message_id=to_id)
+        return None
+
+
+class RelayOutPayload(BaseModel):
+    """The RELAY_OUT row payload (f8b §4.7): typed at the repo boundary so an
+    unknown recipient is a LOUD parse failure, never a silent lab-route.
+    `extra="allow"` keeps jsonb evolution additive (database.md §20)."""
+
+    model_config = ConfigDict(frozen=True, extra="allow")
+
+    recipient: Literal["manager", "lab"]
+    text: str
+    text_ru: str
+    file_nos: list[int] = []
+    file_ids: list[str] = []
+    file_kinds: list[str] = []
+    answers_ref: str | None = None
+    press_class: PressClass
+    body: str = ""
+    album_msg_ids: list[int] = []
+
+
+class DecisionPayload(BaseModel):
+    """The VERDICT / REPEAT_ENTRY / PROGRAM_SWITCH row payload (f8b §4.7)."""
+
+    model_config = ConfigDict(frozen=True, extra="allow")
+
+    body: str
+    facts: dict[str, Any] = {}
+    album_msg_ids: list[int] = []
+
+
+class ClarifyPayload(BaseModel):
+    """The CLARIFY (question) row payload (f8b §4.7)."""
+
+    model_config = ConfigDict(frozen=True, extra="allow")
+
+    body: str
+
+
+type ObserverPayload = RelayOutPayload | DecisionPayload | ClarifyPayload
+
+_PAYLOAD_MODEL_BY_KIND: dict[
+    ObserverProposalKind,
+    type[RelayOutPayload] | type[DecisionPayload] | type[ClarifyPayload],
+] = {
+    ObserverProposalKind.RELAY_OUT: RelayOutPayload,
+    ObserverProposalKind.VERDICT: DecisionPayload,
+    ObserverProposalKind.REPEAT_ENTRY: DecisionPayload,
+    ObserverProposalKind.PROGRAM_SWITCH: DecisionPayload,
+    ObserverProposalKind.CLARIFY: ClarifyPayload,
+}
+
+
+def parse_payload(
+    kind: ObserverProposalKind, payload: dict[str, Any]
+) -> ObserverPayload:
+    """RELAY_OUT -> RelayOutPayload; VERDICT/REPEAT_ENTRY/PROGRAM_SWITCH ->
+    DecisionPayload; CLARIFY -> ClarifyPayload. Raises pydantic.ValidationError
+    LOUD on an unknown recipient / wrong shape — never a silent lab-route."""
+    return _PAYLOAD_MODEL_BY_KIND[kind].model_validate(payload)
+
+
+@dataclass(frozen=True, slots=True)
 class DesignatedPresser:
     """The single finger a proposal's buttons wait for (f8a §4.1): the case duty
     doctor for a decision, the citing author for a qa relay."""
@@ -124,8 +211,9 @@ class ProposalRow:
     kind: ObserverProposalKind
     confidence: ProposalConfidence
     summary: str
+    # DB truth stays the raw jsonb dict; consumers parse via `parse_payload`.
     payload: dict[str, Any]
-    trigger_span: dict[str, Any]
+    trigger_span: TriggerSpan | None
     brain_version: str
     model: str
     proposal_msg_id: int | None
@@ -159,7 +247,7 @@ def _row_from(rec: asyncpg.Record) -> ProposalRow:
         confidence=ProposalConfidence(rec["confidence"]),
         summary=rec["summary"],
         payload=rec["payload"],
-        trigger_span=rec["trigger_span"],
+        trigger_span=TriggerSpan.parse(rec["trigger_span"] or {}),
         brain_version=rec["brain_version"],
         model=rec["model"],
         proposal_msg_id=rec["proposal_msg_id"],
@@ -218,8 +306,8 @@ class ObserverProposalsRepo:
         kind: ObserverProposalKind,
         confidence: ProposalConfidence,
         summary: str,
-        payload: dict[str, Any],
-        trigger_span: dict[str, Any],
+        payload: ObserverPayload,
+        trigger_span: TriggerSpan | None,
         model: str,
         designated_presser: DesignatedPresser | None = None,
         presser_criterion: PresserCriterion | None = None,
@@ -237,8 +325,8 @@ class ObserverProposalsRepo:
             kind.value,
             confidence.value,
             summary,
-            payload,
-            trigger_span,
+            payload.model_dump(mode="json"),
+            trigger_span.dump() if trigger_span else {},
             self._brain_version,
             model,
             designated_presser.telegram_id if designated_presser else None,
@@ -544,7 +632,7 @@ def build_reply_fate_hook(
     contact_id: int | None,
     topic: tuple[int, int | None],  # (chat_id, thread_id) — the raise's topic
     model: str,
-    trigger_span: dict[str, Any],
+    trigger_span: TriggerSpan | None,
     seams: FateHookSeams = _NO_SEAMS,
 ) -> OnReplyPosted:
     """The runner-owned `on_reply_posted` impl BOTH group runners share (f7
@@ -570,10 +658,15 @@ def build_reply_fate_hook(
                     parsed = json.loads(posted.facts_raw)
                     if isinstance(parsed, dict):
                         facts = parsed
-            payload: dict[str, Any] = {"body": posted.body}
-            if facts:
-                payload["facts"] = facts
             is_decision = kind in _DECISION_HOOK_KINDS
+            payload: ObserverPayload = (
+                DecisionPayload(body=posted.body, facts=facts)
+                if is_decision
+                # The hook never legitimately raises a RELAY_OUT (the tool
+                # does) — a mis-vocabulary confirm stores a Clarify shape and
+                # fails LOUD at parse_payload if it ever reaches an executor.
+                else ClarifyPayload(body=posted.body)
+            )
             rationale = facts.get("press_rationale") if is_decision else None
             pid = await proposals.insert_raise(
                 contact_id=contact_id,

@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import structlog
+from pydantic import ValidationError
 
 from apps.doctor.config import DoctorGroupConfig, DoctorRegistry, DutyRow
 from apps.doctor.models.case import DoctorCase
@@ -91,6 +92,7 @@ def _row(payload: dict[str, Any] | None = None) -> ProposalRow:
         "file_ids": ["f-oak"],
         "file_kinds": ["photo"],
         "answers_ref": None,
+        "press_class": "qa",
         "body": "📨 Менеджеру:\nПусть уточнит дату родов",
     }
     if payload:
@@ -388,3 +390,26 @@ async def test_video_relay_keeps_native_playback() -> None:
     assert ok is True
     d.bot.send_video.assert_awaited_once()
     d.bot.send_document.assert_not_awaited()
+
+
+async def test_unknown_recipient_row_raises_loud() -> None:
+    # f8b §4.7: an unknown recipient is a LOUD ValidationError at parse — the
+    # press handler's except pages the topic; NEVER a silent lab-route.
+    d = _Deps()
+    row = _row({"recipient": "girl"})
+    with pytest.raises(ValidationError):
+        await d.executor().execute(row=row, presser_id=500, topic=_topic())
+    d.bot.send_message.assert_not_awaited()
+    d.lab.deliver.assert_not_awaited()
+    d.proposals.set_fate.assert_not_awaited()
+
+
+async def test_non_relay_row_reaching_executor_raises_loud() -> None:
+    # A VERDICT row routed into the relay executor is a routing bug — ValueError.
+    d = _Deps()
+    row = replace(
+        _row(), kind=ObserverProposalKind.VERDICT, payload={"body": "verdict text"}
+    )
+    with pytest.raises(ValueError, match="not a relay payload"):
+        await d.executor().execute(row=row, presser_id=500, topic=_topic())
+    d.proposals.set_fate.assert_not_awaited()

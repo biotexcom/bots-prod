@@ -32,6 +32,7 @@ from libs.flows.observer_proposals import (
     ObserverProposalKind,
     ObserverProposalsRepo,
     PresserCriterion,
+    PressClass,
 )
 from libs.llm.engine.document_reader import DocumentReaderService
 from libs.llm.mcp.registry import (
@@ -225,9 +226,9 @@ async def test_propose_relay_resolves_file_nos_and_posts_proposal() -> None:
     kw = m.proposals.insert_raise.await_args.kwargs
     assert kw["kind"] is ObserverProposalKind.RELAY_OUT
     assert kw["surface"] == "doctor_1st"
-    assert kw["payload"]["recipient"] == "manager"
-    assert kw["payload"]["file_nos"] == [3, 7]
-    assert kw["payload"]["file_ids"] == ["f-oak", "f-pcr"]
+    assert kw["payload"].recipient == "manager"
+    assert kw["payload"].file_nos == [3, 7]
+    assert kw["payload"].file_ids == ["f-oak", "f-pcr"]
     m.proposals.set_msg_id.assert_awaited_once_with(900, 610)
     # the proposal message wears the 3-button confirm keyboard
     send_kw = m.sender.send_message.await_args.kwargs
@@ -298,7 +299,7 @@ async def test_propose_relay_qa_stamps_author_as_designated_presser() -> None:
     assert presser.telegram_id == _DOCTOR_TG  # the cited author
     assert presser.role == "doctor"
     assert kw["presser_criterion"] is PresserCriterion.AUTHOR_RELAY
-    assert kw["payload"]["press_class"] == "qa"
+    assert kw["payload"].press_class is PressClass.QA
 
 
 async def test_propose_relay_instruction_stamps_duty_doctor() -> None:
@@ -311,7 +312,7 @@ async def test_propose_relay_instruction_stamps_duty_doctor() -> None:
     assert presser.telegram_id == _DOCTOR_TG  # the case duty doctor
     assert presser.role == "doctor"
     assert kw["presser_criterion"] is PresserCriterion.DOCTOR_DECISION
-    assert kw["payload"]["press_class"] == "instruction"
+    assert kw["payload"].press_class is PressClass.INSTRUCTION
 
 
 async def test_propose_relay_instruction_with_no_duty_row_refuses() -> None:

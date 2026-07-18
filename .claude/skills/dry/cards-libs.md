@@ -226,7 +226,13 @@
   `FateHookSeams` bundles the hook's injectable side-effects. Owner revision
   2026-07-18: the press-error stash (`set_press_error`/`last_press_error`) is
   RETIRED — press failures page the error topic; screens are deleted AT the
-  press by the HANDLERS (delete-at-press), never by this module.
+  press by the HANDLERS (delete-at-press), never by this module. f8b typed
+  boundary: `RelayOutPayload` / `DecisionPayload` / `ClarifyPayload` (frozen
+  Pydantic, `extra="allow"` for jsonb evolution) + `parse_payload(kind, dict)`
+  — an unknown recipient/shape is a LOUD `ValidationError`, never a silent
+  route; `TriggerSpan` (frozen dataclass, `dump()`/`parse()`) replaces the
+  2-key span dict; `insert_raise` takes the typed payload + span,
+  `ProposalRow.payload` stays the raw jsonb dict (consumers parse).
 - **Extension points:** new fate = new `ProposalFate` member + text value (no db
   enum); new proposal kind = `ObserverProposalKind` member; the analytics
   derivatives (inbox / scorecard / misses / latencies) stay SQL QUERIES over the

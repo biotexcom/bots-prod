@@ -40,6 +40,7 @@ from libs.flows.observer_proposals import (
     PresserCriterion,
     ProposalConfidence,
     ProposalRow,
+    RelayOutPayload,
     build_strip_keyboard_cb,
 )
 from libs.llm.engine.claude_process_manager import MODEL_SONNET
@@ -421,17 +422,19 @@ async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResu
     body = f"{header}\n{valid.text_ru}"
     if valid.recipient == "lab" and valid.text != valid.text_ru:
         body = f"{body}\n\n{valid.text}"
-    payload: dict[str, Any] = {
-        "recipient": valid.recipient,
-        "text": valid.text,
-        "text_ru": valid.text_ru,
-        "file_nos": valid.file_nos,
-        "file_ids": valid.file_ids,
-        "file_kinds": [kind_by_id.get(fid, "document") for fid in valid.file_ids],
-        "answers_ref": valid.answers_ref,
-        "press_class": valid.press_class.value,
-        "body": body,
-    }
+    payload = RelayOutPayload.model_validate(
+        {
+            "recipient": valid.recipient,
+            "text": valid.text,
+            "text_ru": valid.text_ru,
+            "file_nos": valid.file_nos,
+            "file_ids": valid.file_ids,
+            "file_kinds": [kind_by_id.get(fid, "document") for fid in valid.file_ids],
+            "answers_ref": valid.answers_ref,
+            "press_class": valid.press_class.value,
+            "body": body,
+        }
+    )
     chat_id = _group_id(registry, case)
     surface = _observer_surface(registry, case)
     # f8a §4.4: a newer relay proposal supersedes the topic's pending one — its
@@ -452,7 +455,7 @@ async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResu
             confidence=ProposalConfidence.CONFIDENT,
             summary=valid.text_ru.splitlines()[0][:200],
             payload=payload,
-            trigger_span={},
+            trigger_span=None,
             model=MODEL_SONNET,
             designated_presser=presser,
             presser_criterion=criterion,

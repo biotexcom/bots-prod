@@ -16,7 +16,7 @@ confirmation left the group at the press); a resumed press on a stamped row
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import structlog
 from aiogram.types import (
@@ -28,7 +28,11 @@ from aiogram.types import (
 
 from libs.core.timezone import now_tashkent
 from libs.core.uzbek_latin import guard_uzbek_latin
-from libs.flows.observer_proposals import write_confirmed_fate
+from libs.flows.observer_proposals import (
+    RelayOutPayload,
+    parse_payload,
+    write_confirmed_fate,
+)
 
 if TYPE_CHECKING:
     from aiogram import Bot
@@ -101,8 +105,14 @@ class RelayExecutor:
     ) -> bool:
         """Deliver the relay; True = delivered (fate written), False = kept
         pending with its buttons (G7 retry)."""
-        payload = row.payload
-        recipient = str(payload.get("recipient", ""))
+        payload = parse_payload(row.kind, row.payload)
+        if not isinstance(payload, RelayOutPayload):
+            # A non-relay payload reaching the relay executor is a routing bug —
+            # raise LOUD (the press handler's except pages the error topic).
+            raise ValueError(
+                f"proposal {row.id} kind={row.kind.value} is not a relay payload"
+            )
+        recipient = payload.recipient
         doctor_name = self._doctor_name(topic.case)
         resumed_event_id: int | None = None
         if row.relay is not None:
@@ -119,13 +129,13 @@ class RelayExecutor:
             raw_ev = row.relay.get("event_id")
             resumed_event_id = int(raw_ev) if raw_ev is not None else None
         elif recipient == "manager":
-            delivered = await self._deliver_manager(row, topic, doctor_name)
+            delivered = await self._deliver_manager(row, payload, topic, doctor_name)
             if delivered is None:
                 return False
             sent_ids = delivered
             await self._record_sent(row.id, recipient, sent_ids)
         else:
-            sent_ids = [await self._deliver_lab(row, topic, doctor_name)]
+            sent_ids = [await self._deliver_lab(row, payload, topic, doctor_name)]
             await self._record_sent(row.id, recipient, sent_ids)
         # f8a §4.6: the doctor_message event is written ONCE — a killed-then-
         # resumed press reuses the recorded event id (the marker is stamped the
@@ -138,10 +148,10 @@ class RelayExecutor:
                 recipient=recipient,
                 case_id=topic.case.id,
                 doctor_id=topic.case.doctor_id,
-                text_ru=str(payload.get("text_ru", "")),
-                text_uz=str(payload.get("text", "")) if recipient == "lab" else "",
+                text_ru=payload.text_ru,
+                text_uz=payload.text if recipient == "lab" else "",
                 sender_name=doctor_name,
-                file_ids=[str(f) for f in payload.get("file_ids", [])],
+                file_ids=payload.file_ids,
                 topic_message_id=row.proposal_msg_id or 0,
                 group_key=row.id,
                 answers_event_id=self._m_anchor(payload),
@@ -180,7 +190,11 @@ class RelayExecutor:
     # -- delivery halves ----------------------------------------------------
 
     async def _deliver_manager(
-        self, row: ProposalRow, topic: TopicCase, doctor_name: str
+        self,
+        row: ProposalRow,
+        payload: RelayOutPayload,
+        topic: TopicCase,
+        doctor_name: str,
     ) -> list[int] | None:
         """The named DM to the girl's manager; None = no manager (paged — the
         proposal screen is already gone, recovery is a manual owner op)."""
@@ -194,26 +208,28 @@ class RelayExecutor:
                 contact_id=topic.case.contact_id,
             )
             return None
-        payload = row.payload
-        text = f"{doctor_name}:\n{payload.get('text_ru', '')}"
+        text = f"{doctor_name}:\n{payload.text_ru}"
         return await self._compose_dm(assigned, text, self._files(payload))
 
     async def _deliver_lab(
-        self, row: ProposalRow, topic: TopicCase, doctor_name: str
+        self,
+        row: ProposalRow,
+        payload: RelayOutPayload,
+        topic: TopicCase,
+        doctor_name: str,
     ) -> int:
         """The girl's LAB topic via the dispatcher (native reply to a p-anchor)."""
-        payload = row.payload
         snapshot = await self._case_repo.read_snapshot(topic.case.id)
         send_id = snapshot.rounds[-1].send_id if snapshot.rounds else None
         reply_to: int | None = None
-        ref = str(payload.get("answers_ref") or "")
+        ref = payload.answers_ref or ""
         if ref.startswith("p"):
             anchor = await self._proposals.get(int(ref[1:]))
             if anchor is not None and anchor.relay is not None:
                 sent = anchor.relay.get("sent_msg_ids") or []
                 reply_to = int(sent[0]) if sent else None
         guarded = guard_uzbek_latin(
-            str(payload.get("text", "")), field="relay_text_uz", case_id=topic.case.id
+            payload.text, field="relay_text_uz", case_id=topic.case.id
         )
         return await self._lab.deliver(
             send_id=send_id,
@@ -225,16 +241,11 @@ class RelayExecutor:
     # -- helpers --------------------------------------------------------------
 
     @staticmethod
-    def _files(payload: dict[str, Any]) -> list[tuple[str, str]]:
+    def _files(payload: RelayOutPayload) -> list[tuple[str, str]]:
         """The row's `(file_id, kind)` pairs, both delivery halves' shared
-        shape for `_compose_dm` / `LabDispatcher.deliver`."""
-        return list(
-            zip(
-                [str(f) for f in payload.get("file_ids", [])],
-                [str(k) for k in payload.get("file_kinds", [])],
-                strict=False,
-            )
-        )
+        shape for `_compose_dm` / `LabDispatcher.deliver`. `strict=False` kept:
+        legacy rows may carry uneven id/kind lists."""
+        return list(zip(payload.file_ids, payload.file_kinds, strict=False))
 
     async def _compose_dm(
         self, chat_id: int, text: str, files: list[tuple[str, str]]
@@ -309,6 +320,6 @@ class RelayExecutor:
         return manager.pseudonym if manager is not None else str(assigned)
 
     @staticmethod
-    def _m_anchor(payload: dict[str, Any]) -> int | None:
-        ref = str(payload.get("answers_ref") or "")
+    def _m_anchor(payload: RelayOutPayload) -> int | None:
+        ref = payload.answers_ref or ""
         return int(ref[1:]) if ref.startswith("m") else None

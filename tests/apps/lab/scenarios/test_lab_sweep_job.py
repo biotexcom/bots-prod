@@ -20,6 +20,7 @@ from libs.core.config import Settings
 from libs.core.timezone import now_tashkent
 from libs.files.capture import FileCaptureService
 from libs.flows.observer_proposals import (
+    ClarifyPayload,
     ObserverProposalKind,
     ObserverProposalsRepo,
     ProposalConfidence,
@@ -135,8 +136,8 @@ async def test_sweep_deletes_idle_writes_back_skips_fresh_and_noshow(
         kind=ObserverProposalKind.CLARIFY,
         confidence=ProposalConfidence.UNSURE,
         summary="pending on the idle topic",
-        payload={},
-        trigger_span={},
+        payload=ClarifyPayload(body="pending on the idle topic"),
+        trigger_span=None,
         model="sonnet-5",
     )
 

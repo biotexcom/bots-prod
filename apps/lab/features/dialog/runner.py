@@ -39,6 +39,7 @@ from libs.flows.brain_dialog import (
 from libs.flows.observer_proposals import (
     FateHookSeams,
     ObserverProposalsRepo,
+    TriggerSpan,
     build_observer_state_lines,
     build_reply_fate_hook,
     build_strip_keyboard_cb,
@@ -335,10 +336,10 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                         ),
                         topic=(key.chat_id, key.thread_id),
                         model=MODEL_SONNET,
-                        trigger_span={
-                            "from_message_id": lines[0].message_id,
-                            "to_message_id": lines[-1].message_id,
-                        },
+                        trigger_span=TriggerSpan(
+                            from_message_id=lines[0].message_id,
+                            to_message_id=lines[-1].message_id,
+                        ),
                         seams=FateHookSeams(
                             strip_keyboard=build_strip_keyboard_cb(
                                 await request.get(GroupSender), key.chat_id
