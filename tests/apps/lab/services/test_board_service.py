@@ -45,6 +45,7 @@ def _service(
         topic_service=topics,
         sender=GroupSender(bot, sleeper=_instant),
         registry=registry,
+        delivered=AsyncMock(),
     )
 
 

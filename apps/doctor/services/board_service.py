@@ -68,6 +68,11 @@ from libs.doctor_link import (
     DoctorVerdictKind,
     RoundKindLiteral,
 )
+from libs.flows.delivered_refs import (
+    DeliveredKind,
+    DeliveredRefsRepo,
+    record_delivered_ref,
+)
 from libs.topics.topic_service import GENERAL_THREAD_ID, TopicService, is_thread_gone
 
 if TYPE_CHECKING:
@@ -144,7 +149,7 @@ def _reply_to(message_id: int | None) -> ReplyParameters | None:
 class DoctorBoardService:
     """Posts + repaints the doctor board card and the girl's personal topic."""
 
-    __slots__ = ("_case_repo", "_registry", "_sender", "_topics")
+    __slots__ = ("_case_repo", "_delivered", "_registry", "_sender", "_topics")
 
     def __init__(
         self,
@@ -153,11 +158,13 @@ class DoctorBoardService:
         topics: TopicService,
         sender: GroupSender,
         registry: DoctorRegistry,
+        delivered: DeliveredRefsRepo,
     ) -> None:
         self._case_repo = case_repo
         self._topics = topics
         self._sender = sender
         self._registry = registry
+        self._delivered = delivered
 
     async def open_case_surface(
         self,
@@ -395,7 +402,24 @@ class DoctorBoardService:
                 reply=_reply_to(prev_topic_mid),
             )
             for ref in rnd.file_refs:
-                await self._resend_file(cfg, thread_id, ref)
+                # f8b row 16 writer 2: rebuilds re-write the deliveries map —
+                # the re-posted copy is what a future reply will quote.
+                mid = await self._resend_file(cfg, thread_id, ref)
+                await record_delivered_ref(
+                    self._delivered,
+                    chat_id=cfg.tg_group_id,
+                    message_id=mid,
+                    thread_id=thread_id,
+                    kind=DeliveredKind.FILE,
+                    ref={
+                        "file_no": ref.file_no,
+                        "file_id": ref.file_id,
+                        "case_id": case_id,
+                        "album_key": f"case{case_id}r{rnd.no}",
+                        "label": ref.caption or ref.kind,
+                    },
+                    case_id=case_id,
+                )
             cv = verdicts.get(rnd.no)
             if cv is not None:
                 await self._repost_round_verdict(
@@ -842,14 +866,15 @@ class DoctorBoardService:
 
     async def _resend_file(
         self, cfg: DoctorGroupConfig, thread_id: int, ref: FileRefEntry
-    ) -> None:
-        await self._send_by_kind(
+    ) -> int:
+        msg = await self._send_by_kind(
             cfg,
             thread_id,
             kind=ref.kind,
             file_id=ref.file_id,
             caption=ref.caption or None,
         )
+        return int(msg.message_id)
 
     async def record_round(
         self,
@@ -902,6 +927,30 @@ class DoctorBoardService:
             {"send_id": send_id, "round_no": round_no, "files": len(posted)},
             0,
         )
+        # f8b row 16 writer 1: one FILE ref per dispatched round file — the
+        # snapshot re-read carries the frozen file_no ordinals just assigned.
+        case = await self._case_repo.get(case_id)
+        if case is None or not posted:
+            return
+        fresh = await self._case_repo.read_snapshot(case_id)
+        cfg = self._cfg_for_doctor(case)
+        refs = fresh.rounds[-1].file_refs
+        for ref, p in zip(refs, posted, strict=True):  # same order by construction
+            await record_delivered_ref(
+                self._delivered,
+                chat_id=cfg.tg_group_id,
+                message_id=p.message_id,
+                thread_id=case.topic_thread_id,
+                kind=DeliveredKind.FILE,
+                ref={
+                    "file_no": ref.file_no,
+                    "file_id": ref.file_id,
+                    "case_id": case_id,
+                    "album_key": f"case{case_id}r{round_no}",
+                    "label": ref.caption or ref.kind,
+                },
+                case_id=case_id,
+            )
 
     async def refresh_board_keyboard(
         self, case_id: int, *, force_no_topic: bool = False

@@ -101,6 +101,7 @@ def _dispatcher(
         board=board,
         delivery=delivery,
         sender=AsyncMock(),
+        delivered=AsyncMock(),
     )
     return disp, board
 
@@ -248,6 +249,7 @@ async def test_dispatcher_posts_named_reply() -> None:
         board=board,
         delivery=AsyncMock(),
         sender=sender,
+        delivered=AsyncMock(),
     )
     posted = await dispatcher.deliver_manager_message(
         contact_id=101,
@@ -273,3 +275,57 @@ async def test_dispatcher_posts_named_reply() -> None:
             text_ru="x",
             sender_name="Дана",
         )
+
+
+async def test_deliver_manager_message_records_manager_msg() -> None:
+    # f8b row 16 writer 3: the delivered manager message writes one
+    # MANAGER_MSG ref (and a FILE ref when a file rode along).
+    from unittest.mock import AsyncMock, MagicMock
+
+    from apps.doctor.adapters.doctor_link import BoardDoctorDispatcher
+    from libs.flows.delivered_refs import DeliveredKind, DeliveredRefsRepo
+
+    registry = MagicMock()
+    holder = MagicMock(doctor_id=10, group_db_id=1, tg_group_id=-100_1)
+    registry.primary_for.return_value = holder
+    registry.config_for.return_value = MagicMock(tg_group_id=-100_1)
+    case_repo = AsyncMock()
+    case_repo.by_contact_and_doctor.return_value = MagicMock(
+        id=11, topic_thread_id=42
+    )
+    sender = AsyncMock()
+    sender.send_message.return_value = MagicMock(message_id=909)
+    sender.send_photo.return_value = MagicMock(message_id=908)
+    delivered = AsyncMock(spec=DeliveredRefsRepo)
+    dispatcher = BoardDoctorDispatcher(
+        registry=registry,
+        reader=AsyncMock(),
+        case_repo=case_repo,
+        board=AsyncMock(),
+        delivery=AsyncMock(),
+        sender=sender,
+        delivered=delivered,
+    )
+    await dispatcher.deliver_manager_message(
+        contact_id=101,
+        duty="surrogate_verdict",
+        text_ru="Когда роды были?",
+        sender_name="Дана",
+        file=("f-1", "photo"),
+        sender_id=4001,
+    )
+    assert delivered.record.await_count == 2
+    file_kw = delivered.record.await_args_list[0].kwargs
+    assert file_kw["kind"] is DeliveredKind.FILE
+    assert file_kw["message_id"] == 908
+    assert file_kw["ref"] == {
+        "file_id": "f-1",
+        "case_id": 11,
+        "file_no": None,
+        "label": "photo",
+    }
+    msg_kw = delivered.record.await_args_list[1].kwargs
+    assert msg_kw["kind"] is DeliveredKind.MANAGER_MSG
+    assert msg_kw["message_id"] == 909
+    assert msg_kw["thread_id"] == 42
+    assert msg_kw["ref"] == {"sender_id": 4001, "event_id": None}

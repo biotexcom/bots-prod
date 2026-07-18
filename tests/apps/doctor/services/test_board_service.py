@@ -26,6 +26,7 @@ from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.services.board_service import DoctorBoardService, PostedFile
 from apps.doctor.services.delivery import DeliveryItem
 from libs.core.date_format import format_day_month
+from libs.flows.delivered_refs import DeliveredKind, DeliveredRefsRepo
 from libs.lab_link import CollectedFile, CollectedSet, CollectedSlot
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
@@ -124,7 +125,10 @@ async def _seed(
 
 
 async def _service(
-    pool: asyncpg.Pool, doctor_id: int, sender: AsyncMock
+    pool: asyncpg.Pool,
+    doctor_id: int,
+    sender: AsyncMock,
+    delivered: AsyncMock | None = None,
 ) -> DoctorBoardService:
     topics = AsyncMock()
     topics.ensure_personal_topic.return_value = 500
@@ -133,7 +137,35 @@ async def _service(
         topics=topics,
         sender=sender,
         registry=_registry(doctor_id),
+        delivered=delivered or AsyncMock(spec=DeliveredRefsRepo),
     )
+
+
+async def test_record_round_writes_delivered_file_refs(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    # f8b row 16 writer 1: every dispatched round file lands one FILE ref in
+    # the deliveries map, keyed by its posted message id.
+    repo, case, doctor_id = await _seed(db_pool)
+    delivered = AsyncMock(spec=DeliveredRefsRepo)
+    svc = await _service(db_pool, doctor_id, _sender(), delivered=delivered)
+    await svc.record_round(
+        case.id,
+        send_id=10,
+        round_no=1,
+        board_mid=1,
+        topic_mid=2,
+        posted=_posted(["a", "b"]),
+    )
+    assert delivered.record.await_count == 2
+    kw = delivered.record.await_args_list[0].kwargs
+    assert kw["kind"] is DeliveredKind.FILE
+    assert kw["message_id"] == 1  # the posted file's message id
+    ref = kw["ref"]
+    assert ref["file_no"] == 1
+    assert ref["case_id"] == case.id
+    assert ref["album_key"] == f"case{case.id}r1"
+    assert ref["label"] == "document"  # caption empty -> kind fallback
 
 
 async def test_record_round_freezes_ordinals_across_rounds(

@@ -16,6 +16,7 @@ from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
 from apps.doctor.services.dialog_service import DoctorDialogService
 from apps.doctor.services.relay_executor import RelayExecutor
 from libs.doctor_link import CandidateDoctorSink, CaseHistoryReader
+from libs.flows.delivered_refs import DeliveredRefsRepo
 from libs.flows.observer_proposals import ObserverProposalsRepo
 from libs.lab_link import CollectedSetReader, LabDispatcher
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
@@ -56,6 +57,7 @@ class DoctorDialogProvider(Provider):
         lab_dispatcher: LabDispatcher,
         sender: GroupSender,
         case_repo: DoctorCaseRepository,
+        delivered: DeliveredRefsRepo,
     ) -> RelayExecutor:
         return RelayExecutor(
             bot=bot,
@@ -67,4 +69,5 @@ class DoctorDialogProvider(Provider):
             lab_dispatcher=lab_dispatcher,
             sender=sender,
             case_repo=case_repo,
+            delivered=delivered,
         )

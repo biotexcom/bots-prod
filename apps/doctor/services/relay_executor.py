@@ -28,6 +28,7 @@ from aiogram.types import (
 
 from libs.core.timezone import now_tashkent
 from libs.core.uzbek_latin import guard_uzbek_latin
+from libs.flows.delivered_refs import DeliveredKind, record_delivered_ref
 from libs.flows.observer_proposals import (
     RelayOutPayload,
     parse_payload,
@@ -38,11 +39,12 @@ if TYPE_CHECKING:
     from aiogram import Bot
     from aiogram.types import Message
 
-    from apps.doctor.config import DoctorRegistry
+    from apps.doctor.config import DoctorRegistry, DutyRow
     from apps.doctor.models.case import DoctorCase
     from apps.doctor.repositories.case_repo import DoctorCaseRepository
     from apps.doctor.services.dialog_service import TopicCase
     from libs.doctor_link import CandidateDoctorSink
+    from libs.flows.delivered_refs import DeliveredRefsRepo
     from libs.flows.observer_proposals import ObserverProposalsRepo, ProposalRow
     from libs.lab_link import LabDispatcher
     from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
@@ -70,6 +72,7 @@ class RelayExecutor:
         "_case_repo",
         "_checker",
         "_contacts",
+        "_delivered",
         "_lab",
         "_proposals",
         "_registry",
@@ -89,6 +92,7 @@ class RelayExecutor:
         lab_dispatcher: LabDispatcher,
         sender: GroupSender,
         case_repo: DoctorCaseRepository,
+        delivered: DeliveredRefsRepo,
     ) -> None:
         self._bot = bot
         self._registry = registry
@@ -99,6 +103,7 @@ class RelayExecutor:
         self._lab = lab_dispatcher
         self._sender = sender
         self._case_repo = case_repo
+        self._delivered = delivered
 
     async def execute(
         self, *, row: ProposalRow, presser_id: int, topic: TopicCase
@@ -113,7 +118,9 @@ class RelayExecutor:
                 f"proposal {row.id} kind={row.kind.value} is not a relay payload"
             )
         recipient = payload.recipient
-        doctor_name = self._doctor_name(topic.case)
+        duty_row = self._doctor_row(topic.case)
+        doctor_name = duty_row.doctor_full_name if duty_row is not None else "—"
+        assigned_dm: int | None = None
         resumed_event_id: int | None = None
         if row.relay is not None:
             # Post-work CR: a prior press already DELIVERED but died in the
@@ -132,10 +139,12 @@ class RelayExecutor:
             delivered = await self._deliver_manager(row, payload, topic, doctor_name)
             if delivered is None:
                 return False
-            sent_ids = delivered
+            assigned_dm, sent_ids = delivered
             await self._record_sent(row.id, recipient, sent_ids)
         else:
-            sent_ids = [await self._deliver_lab(row, payload, topic, doctor_name)]
+            sent_ids = [
+                await self._deliver_lab(row, payload, topic, doctor_name, duty_row)
+            ]
             await self._record_sent(row.id, recipient, sent_ids)
         # f8a §4.6: the doctor_message event is written ONCE — a killed-then-
         # resumed press reuses the recorded event id (the marker is stamped the
@@ -159,6 +168,27 @@ class RelayExecutor:
                 created_by=presser_id,
             )
             await self._proposals.record_relay_event_id(row.id, int(event_id))
+        # f8b row 16 writer 4: one MANAGER_MSG ref per delivered DM message —
+        # written once the REAL doctor_message event id is known (C5). The
+        # lab leg's refs are written by the lab deliver seam itself.
+        if assigned_dm is not None:
+            for mid in sent_ids:
+                await record_delivered_ref(
+                    self._delivered,
+                    chat_id=assigned_dm,
+                    message_id=mid,
+                    thread_id=None,
+                    kind=DeliveredKind.MANAGER_MSG,
+                    ref={
+                        "sender_id": (
+                            duty_row.doctor_telegram_id
+                            if duty_row is not None
+                            else None
+                        ),
+                        "event_id": int(event_id),
+                    },
+                    pid=row.id,
+                )
         await write_confirmed_fate(
             self._proposals, row, presser_id=presser_id, effect_event_id=event_id
         )
@@ -195,9 +225,10 @@ class RelayExecutor:
         payload: RelayOutPayload,
         topic: TopicCase,
         doctor_name: str,
-    ) -> list[int] | None:
-        """The named DM to the girl's manager; None = no manager (paged — the
-        proposal screen is already gone, recovery is a manual owner op)."""
+    ) -> tuple[int, list[int]] | None:
+        """The named DM to the girl's manager — (assigned DM chat, sent ids);
+        None = no manager (paged — the proposal screen is already gone,
+        recovery is a manual owner op)."""
         contact = await self._contacts.get_by_id(topic.case.contact_id)
         assigned = contact.assigned_to if contact is not None else None
         if assigned is None:
@@ -209,7 +240,8 @@ class RelayExecutor:
             )
             return None
         text = f"{doctor_name}:\n{payload.text_ru}"
-        return await self._compose_dm(assigned, text, self._files(payload))
+        ids = await self._compose_dm(assigned, text, self._files(payload))
+        return assigned, ids
 
     async def _deliver_lab(
         self,
@@ -217,8 +249,11 @@ class RelayExecutor:
         payload: RelayOutPayload,
         topic: TopicCase,
         doctor_name: str,
+        duty_row: DutyRow | None,
     ) -> int:
-        """The girl's LAB topic via the dispatcher (native reply to a p-anchor)."""
+        """The girl's LAB topic via the dispatcher (native reply to a p-anchor).
+        The lab deliver seam writes the delivered_refs rows itself — the duty
+        doctor rides as `sender_id` (f8b row 16)."""
         snapshot = await self._case_repo.read_snapshot(topic.case.id)
         send_id = snapshot.rounds[-1].send_id if snapshot.rounds else None
         reply_to: int | None = None
@@ -236,6 +271,7 @@ class RelayExecutor:
             text_uz=f"{doctor_name}:\n{guarded}",
             files=self._files(payload),
             reply_to_message_id=reply_to,
+            sender_id=duty_row.doctor_telegram_id if duty_row is not None else None,
         )
 
     # -- helpers --------------------------------------------------------------
@@ -303,13 +339,13 @@ class RelayExecutor:
             chat_id=chat_id, document=fid, caption=caption
         )
 
-    def _doctor_name(self, case: DoctorCase) -> str:
-        row = (
+    def _doctor_row(self, case: DoctorCase) -> DutyRow | None:
+        """ONE duty-row resolve — name AND telegram id come from it (f8b T5)."""
+        return (
             self._registry.duty_for(case.doctor_id, case.group_db_id)
             if case.group_db_id is not None
             else None
         ) or self._registry.duty_row_for_doctor(case.doctor_id)
-        return row.doctor_full_name if row is not None else "—"
 
     async def _manager_name(self, case: DoctorCase) -> str:
         contact = await self._contacts.get_by_id(case.contact_id)

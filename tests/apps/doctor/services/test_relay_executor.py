@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
+import asyncpg
 import pytest
 import structlog
 from pydantic import ValidationError
@@ -31,6 +32,7 @@ from libs.flows.observer_proposals import (
     ProposalFate,
     ProposalRow,
 )
+from libs.flows.delivered_refs import DeliveredKind, DeliveredRefsRepo
 from libs.lab_link import LabDispatcher
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.telegram.group_sender import GroupSender
@@ -145,6 +147,7 @@ class _Deps:
         self.checker.get_by_telegram_id.return_value = MagicMock(pseudonym="Айнура")
         self.lab = AsyncMock(spec=LabDispatcher)
         self.lab.deliver.return_value = 5001
+        self.delivered = AsyncMock(spec=DeliveredRefsRepo)
         self.case_repo = AsyncMock(spec=DoctorCaseRepository)
         self.case_repo.read_snapshot.return_value = DoctorCaseSnapshot(
             header=CaseHeader(
@@ -164,6 +167,7 @@ class _Deps:
             lab_dispatcher=self.lab,
             sender=self.sender,
             case_repo=self.case_repo,
+            delivered=self.delivered,
         )
 
 
@@ -390,6 +394,30 @@ async def test_video_relay_keeps_native_playback() -> None:
     assert ok is True
     d.bot.send_video.assert_awaited_once()
     d.bot.send_document.assert_not_awaited()
+
+
+async def test_relay_executor_records_dm_refs_with_event_id() -> None:
+    # f8b row 16 writer 4: each delivered DM message writes one MANAGER_MSG
+    # ref carrying the REAL doctor_message event id (known at the write point).
+    d = _Deps()
+    ok = await d.executor().execute(row=_row(), presser_id=500, topic=_topic())
+    assert ok is True
+    assert d.delivered.record.await_count >= 1
+    for call in d.delivered.record.await_args_list:
+        kw = call.kwargs
+        assert kw["kind"] is DeliveredKind.MANAGER_MSG
+        assert kw["chat_id"] == _MANAGER_TG  # the DM chat
+        assert kw["thread_id"] is None
+        assert kw["ref"] == {"sender_id": 500, "event_id": 888}
+
+
+async def test_relay_executor_delivery_survives_ref_write_failure() -> None:
+    # C15: a DB failure on the ref write never breaks the delivery.
+    d = _Deps()
+    d.delivered.record.side_effect = asyncpg.PostgresError("boom")
+    ok = await d.executor().execute(row=_row(), presser_id=500, topic=_topic())
+    assert ok is True
+    d.proposals.set_fate.assert_awaited_once()
 
 
 async def test_unknown_recipient_row_raises_loud() -> None:

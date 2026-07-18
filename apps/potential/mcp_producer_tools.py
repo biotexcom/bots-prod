@@ -1092,6 +1092,7 @@ async def _run_deliver_to_doctor(args: dict[str, Any], ctx: ToolContext) -> Tool
                 sender_name=name,
                 file=file,
                 reply_to_message_id=ctx.reply_to_message_id,
+                sender_id=ctx.telegram_id,
             )
         except DoctorCaseNotFoundError:
             return _refuse(
@@ -1218,6 +1219,7 @@ async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolR
             send_id=send_id,
             text_uz=f"{name}:\n{text_uz}",
             files=files,
+            sender_id=ctx.telegram_id,
         )
         # fix-4 §4.1: the delivery is COMMITTED the moment the Telegram call
         # returns — record the code-set truth BEFORE the event append (an

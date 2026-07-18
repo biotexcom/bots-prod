@@ -60,6 +60,7 @@ class SendServiceLabDispatcher:
         text_uz: str,
         files: list[tuple[str, str]],
         reply_to_message_id: int | None = None,
+        sender_id: int | None = None,
     ) -> int:
         assert self._board_service is not None, "deliver needs board_service"
         return await self._board_service.deliver_message(
@@ -68,4 +69,5 @@ class SendServiceLabDispatcher:
             text_uz=text_uz,
             files=files,
             reply_to_message_id=reply_to_message_id,
+            sender_id=sender_id,
         )

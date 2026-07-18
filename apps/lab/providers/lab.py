@@ -20,6 +20,7 @@ from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.send_service import SendService
 from apps.lab.services.topic_sweep_source import LabOverdueTopicSource
+from libs.flows.delivered_refs import DeliveredRefsRepo
 from libs.lab_link import CandidateLabSink, CollectedSetReader, LabDispatcher
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
@@ -92,12 +93,14 @@ class LabProvider(Provider):
         topic_service: TopicService,
         sender: GroupSender,
         registry: dict[int, LabConfig],
+        delivered: DeliveredRefsRepo,
     ) -> BoardService:
         return BoardService(
             repo=repo,
             topic_service=topic_service,
             sender=sender,
             registry=registry,
+            delivered=delivered,
         )
 
     @provide(scope=Scope.REQUEST)

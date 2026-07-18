@@ -10,6 +10,7 @@ from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.services.board_service import DoctorBoardService
 from apps.doctor.services.delivery import DoctorDeliveryService
 from libs.doctor_link import DoctorDispatcher
+from libs.flows.delivered_refs import DeliveredRefsRepo
 from libs.lab_link import CollectedSetReader
 from libs.telegram.group_sender import GroupSender
 
@@ -26,6 +27,7 @@ class DoctorDispatchProvider(Provider):
         board: DoctorBoardService,
         delivery: DoctorDeliveryService,
         sender: GroupSender,
+        delivered: DeliveredRefsRepo,
     ) -> DoctorDispatcher:
         return BoardDoctorDispatcher(
             registry=registry,
@@ -34,4 +36,5 @@ class DoctorDispatchProvider(Provider):
             board=board,
             delivery=delivery,
             sender=sender,
+            delivered=delivered,
         )

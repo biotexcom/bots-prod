@@ -28,6 +28,7 @@ from libs.llm.engine.normalizer_surface import SURFACES, surface_config
 from libs.models.enums import Surface
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
+from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.storage.blob import BlobStore
@@ -107,6 +108,7 @@ async def test_container_resolves_the_doctor_operator_manager(
         DoctorDispatchProvider(),
         *get_lab_providers(),  # TopicService et al. — the ф4 graph precedent
         ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
+        DeliveredRefsProvider(),  # f8b deliveries map (Pool from infra)
         _RelaySeamsStub(),
         *get_doctor_providers(),
     )
@@ -130,6 +132,7 @@ async def test_surface_row_is_equality_pinned(settings: Settings) -> None:
         DoctorDispatchProvider(),
         *get_lab_providers(),  # TopicService et al. — the ф4 graph precedent
         ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
+        DeliveredRefsProvider(),  # f8b deliveries map (Pool from infra)
         _RelaySeamsStub(),
         *get_doctor_providers(),
     )

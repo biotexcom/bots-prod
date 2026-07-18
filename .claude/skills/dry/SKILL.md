@@ -99,8 +99,10 @@ has a card is extended or composed per its card — never re-invented.
 - [cards-lab.md](cards-lab.md) — `apps/lab` components: board card post/edit
   (`card_ops`), pinned topic anchor (`board_service`).
 - [cards-libs.md](cards-libs.md) — `libs/` components: flood-aware forum-group
-  sender, Uzbek-Latin output guard, shared vision preamble, brain-dialog
-  capture stack (model · repo · recorder · DI provider).
+  sender, Uzbek-Latin output guard, shared vision preamble, dialog-capture DI
+  provider, per-topic queue/conductor, observer proposal fates, deliveries map.
+- [cards-libs-llm.md](cards-libs-llm.md) — `libs/llm/capture` components: the
+  brain-dialog capture stack (model · repo · recorder).
 
 Find a component by concept: `grep -il "<concept>" .claude/skills/dry/cards-*.md`.
 A new zone gets its own `cards-<zone>.md` beside this file — the card parser

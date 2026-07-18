@@ -34,6 +34,11 @@ from apps.lab.features.board.render import (
 from apps.lab.features.board.render import jump_link as _jump_link
 from apps.lab.models.enums import LabEventType, LabSendStatus
 from apps.lab.repositories.lab_repo import LabRepository
+from libs.flows.delivered_refs import (
+    DeliveredKind,
+    DeliveredRefsRepo,
+    record_delivered_ref,
+)
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import (
     GENERAL_THREAD_ID,
@@ -45,7 +50,7 @@ logger = structlog.get_logger(__name__)
 
 
 class BoardService:
-    __slots__ = ("_registry", "_repo", "_sender", "_topics")
+    __slots__ = ("_delivered", "_registry", "_repo", "_sender", "_topics")
 
     def __init__(
         self,
@@ -54,11 +59,13 @@ class BoardService:
         topic_service: TopicService,
         sender: GroupSender,
         registry: dict[int, LabConfig],
+        delivered: DeliveredRefsRepo,
     ) -> None:
         self._repo = repo
         self._topics = topic_service
         self._sender = sender
         self._registry = registry
+        self._delivered = delivered
 
     async def deliver_message(
         self,
@@ -68,12 +75,15 @@ class BoardService:
         text_uz: str,
         files: list[tuple[str, str]],
         reply_to_message_id: int | None = None,
+        sender_id: int | None = None,
     ) -> int:
         """1d №6b: post a manager message (already name-prefixed by the
         caller) into the girl's topic (`send_id` set) or the General «Анализы»
         board thread (`send_id` None — item 15). Media ride by their captured
         KIND — a photo file_id cannot ride sendDocument. Returns the TEXT
-        message id (the C12 Q↔A pairing anchor)."""
+        message id (the C12 Q↔A pairing anchor). f8b row 16: writes one
+        MANAGER_MSG ref for the text + one FILE ref per file (`sender_id` =
+        the person whose words these are; General stores thread NULL — C4)."""
         if lab_id is None:
             # f7: the doctor side knows only the round's send — resolve here.
             assert send_id is not None, "deliver needs lab_id or send_id"
@@ -82,16 +92,17 @@ class BoardService:
             lab_id = send.lab_id
         logger.info("lab_deliver_started", lab_id=lab_id, send_id=send_id)
         cfg = self._registry[lab_id]
+        ref_thread_id: int | None = None
         if send_id is None:
             # item 15: girl-less questions land in the General «Анализы» thread (1),
             # alongside the board — it cannot be deleted, so no rebuild path here.
-            msg_id = await self._post(
+            msg_id, file_msg_ids = await self._post(
                 cfg, GENERAL_THREAD_ID, text_uz, files, reply_to=reply_to_message_id
             )
         else:
             thread_id = await self.open_topic(send_id, operator_id=0)
             try:
-                msg_id = await self._post(
+                msg_id, file_msg_ids = await self._post(
                     cfg, thread_id, text_uz, files, reply_to=reply_to_message_id
                 )
             except TelegramBadRequest as exc:
@@ -113,7 +124,32 @@ class BoardService:
                 )
                 thread_id = await self.open_topic(send_id, operator_id=0)
                 # the rebuilt topic lost the anchor message — no native reply
-                msg_id = await self._post(cfg, thread_id, text_uz, files)
+                msg_id, file_msg_ids = await self._post(cfg, thread_id, text_uz, files)
+            ref_thread_id = thread_id
+        for (file_id, kind), file_mid in zip(files, file_msg_ids, strict=True):
+            await record_delivered_ref(
+                self._delivered,
+                chat_id=cfg.group_id,
+                message_id=file_mid,
+                thread_id=ref_thread_id,
+                kind=DeliveredKind.FILE,
+                ref={
+                    "file_id": file_id,
+                    "send_id": send_id,
+                    "file_no": None,
+                    "label": kind,
+                },
+                send_id=send_id,
+            )
+        await record_delivered_ref(
+            self._delivered,
+            chat_id=cfg.group_id,
+            message_id=msg_id,
+            thread_id=ref_thread_id,
+            kind=DeliveredKind.MANAGER_MSG,
+            ref={"sender_id": sender_id, "event_id": None},
+            send_id=send_id,
+        )
         # One completion event on every path (logging.md §13 — no per-branch drift).
         logger.info(
             "lab_deliver_completed",
@@ -131,16 +167,19 @@ class BoardService:
         files: list[tuple[str, str]],
         *,
         reply_to: int | None = None,
-    ) -> int:
+    ) -> tuple[int, list[int]]:
+        """Returns (text message id, file message ids in posted order)."""
+        file_msg_ids: list[int] = []
         for file_id, kind in files:
             if kind == "photo":
-                await self._sender.send_photo(
+                sent = await self._sender.send_photo(
                     cfg.group_id, file_id, message_thread_id=thread_id
                 )
             else:
-                await self._sender.send_document(
+                sent = await self._sender.send_document(
                     cfg.group_id, file_id, message_thread_id=thread_id
                 )
+            file_msg_ids.append(int(sent.message_id))
         msg = await self._sender.send_message(
             cfg.group_id,
             message_thread_id=thread_id,
@@ -150,7 +189,7 @@ class BoardService:
                 ReplyParameters(message_id=reply_to) if reply_to is not None else None
             ),
         )
-        return int(msg.message_id)
+        return int(msg.message_id), file_msg_ids
 
     async def open_topic(self, send_id: int, *, operator_id: int) -> int:
         """Ensure the personal topic exists (create / rebuild) and return its id.

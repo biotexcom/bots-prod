@@ -78,6 +78,7 @@ class DoctorDispatcher(Protocol):
         sender_name: str,
         file: tuple[str, str] | None = None,  # (file_id, "photo"|"document")
         reply_to_message_id: int | None = None,
+        sender_id: int | None = None,  # f8b row 16: whose words these are
     ) -> int:
         """f7 §4.11 (Clarify 5): post the manager's named message into the
         girl's case topic for `duty`; returns the posted topic message id.

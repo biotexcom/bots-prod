@@ -15,6 +15,7 @@ from aiogram.methods import SendMessage
 from apps.lab.config import LabConfig
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
+from libs.flows.delivered_refs import DeliveredKind, DeliveredRefsRepo
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
 from tests.apps.lab.services.conftest import _instant
@@ -45,6 +46,7 @@ def _service(
     *,
     registry: dict[int, LabConfig],
     topics: TopicService | None = None,
+    delivered: AsyncMock | None = None,
 ) -> tuple[BoardService, AsyncMock]:
     bot = AsyncMock(spec=Bot)
     bot.send_message.return_value = MagicMock(message_id=901)
@@ -55,6 +57,7 @@ def _service(
         topic_service=topics or AsyncMock(spec=TopicService),
         sender=GroupSender(bot, sleeper=_instant),
         registry=registry,
+        delivered=delivered or AsyncMock(spec=DeliveredRefsRepo),
     )
     return svc, bot
 
@@ -89,6 +92,59 @@ async def test_deliver_sends_media_by_kind() -> None:
     assert bot.send_photo.await_args.kwargs["photo"] == "f-photo"
     assert bot.send_photo.await_args.kwargs["message_thread_id"] == 555
     assert bot.send_document.await_args.kwargs["document"] == "f-doc"
+
+
+async def test_lab_deliver_records_text_and_files() -> None:
+    # f8b row 16 writer 5: the lab delivery writes one MANAGER_MSG ref for the
+    # text and one FILE ref per posted file.
+    import asyncpg
+
+    delivered = AsyncMock(spec=DeliveredRefsRepo)
+    svc, _bot = _service(registry=_cfg(), delivered=delivered)
+    with patch.object(BoardService, "open_topic", AsyncMock(return_value=555)):
+        await svc.deliver_message(
+            lab_id=LAB_ID,
+            send_id=5,
+            text_uz="Mana fayl",
+            files=[("f-photo", "photo")],
+            sender_id=4001,
+        )
+    assert delivered.record.await_count == 2
+    file_kw = delivered.record.await_args_list[0].kwargs
+    assert file_kw["kind"] is DeliveredKind.FILE
+    assert file_kw["message_id"] == 902
+    assert file_kw["thread_id"] == 555
+    assert file_kw["ref"] == {
+        "file_id": "f-photo",
+        "send_id": 5,
+        "file_no": None,
+        "label": "photo",
+    }
+    msg_kw = delivered.record.await_args_list[1].kwargs
+    assert msg_kw["kind"] is DeliveredKind.MANAGER_MSG
+    assert msg_kw["message_id"] == 901
+    assert msg_kw["ref"] == {"sender_id": 4001, "event_id": None}
+
+    # C15: a ref-write failure never breaks the delivery.
+    delivered.record.side_effect = asyncpg.PostgresError("boom")
+    with patch.object(BoardService, "open_topic", AsyncMock(return_value=555)):
+        msg_id = await svc.deliver_message(
+            lab_id=LAB_ID, send_id=5, text_uz="Yana", files=[], sender_id=4001
+        )
+    assert msg_id == 901
+
+
+async def test_lab_deliver_general_records_thread_none() -> None:
+    # C4: General rows store thread_id=NULL (the wire truth — F-2A-1).
+    delivered = AsyncMock(spec=DeliveredRefsRepo)
+    svc, _bot = _service(
+        registry=_cfg(), topics=AsyncMock(spec=TopicService), delivered=delivered
+    )
+    await svc.deliver_message(
+        lab_id=LAB_ID, send_id=None, text_uz="Umumiy", files=[], sender_id=4001
+    )
+    msg_kw = delivered.record.await_args_list[-1].kwargs
+    assert msg_kw["thread_id"] is None
 
 
 async def test_deliver_general_targets_general_thread() -> None:

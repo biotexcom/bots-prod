@@ -80,4 +80,5 @@ async def test_adapter_deliver_forwards_to_board() -> None:
         text_uz="Savol?",
         files=[("f", "photo")],
         reply_to_message_id=None,
+        sender_id=None,
     )

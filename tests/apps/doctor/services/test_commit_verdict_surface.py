@@ -104,6 +104,7 @@ def _service(
         case_repo=case_repo,
         topics=topics or AsyncMock(),
         sender=sender,
+        delivered=AsyncMock(),
     )
 
 

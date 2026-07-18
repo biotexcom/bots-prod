@@ -11,6 +11,7 @@ from apps.doctor.config import DoctorRegistry
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.services.board_service import DoctorBoardService
 from apps.doctor.services.delivery import DoctorDeliveryService
+from libs.flows.delivered_refs import DeliveredRefsRepo
 from libs.storage.blob import BlobStore
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
@@ -30,9 +31,14 @@ class DoctorBoardProvider(Provider):
         topics: TopicService,
         sender: GroupSender,
         registry: DoctorRegistry,
+        delivered: DeliveredRefsRepo,
     ) -> DoctorBoardService:
         return DoctorBoardService(
-            case_repo=case_repo, topics=topics, sender=sender, registry=registry
+            case_repo=case_repo,
+            topics=topics,
+            sender=sender,
+            registry=registry,
+            delivered=delivered,
         )
 
     @provide(scope=Scope.APP)

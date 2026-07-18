@@ -26,6 +26,11 @@ from libs.doctor_link import (
     DoctorNotConfiguredError,
     RoundKindLiteral,
 )
+from libs.flows.delivered_refs import (
+    DeliveredKind,
+    DeliveredRefsRepo,
+    record_delivered_ref,
+)
 
 if TYPE_CHECKING:
     from aiogram.types import ReplyParameters as _ReplyParameters  # noqa: F401
@@ -58,6 +63,7 @@ class BoardDoctorDispatcher:
     __slots__ = (
         "_board",
         "_case_repo",
+        "_delivered",
         "_delivery",
         "_reader",
         "_registry",
@@ -73,6 +79,7 @@ class BoardDoctorDispatcher:
         board: DoctorBoardService,
         delivery: DoctorDeliveryService,
         sender: GroupSender,
+        delivered: DeliveredRefsRepo,
     ) -> None:
         self._registry = registry
         self._reader = reader
@@ -80,6 +87,7 @@ class BoardDoctorDispatcher:
         self._board = board
         self._delivery = delivery
         self._sender = sender
+        self._delivered = delivered
 
     async def dispatch_case(
         self,
@@ -189,10 +197,13 @@ class BoardDoctorDispatcher:
         sender_name: str,
         file: tuple[str, str] | None = None,
         reply_to_message_id: int | None = None,
+        sender_id: int | None = None,
     ) -> int:
         """f7 §4.11: the manager's named message into the girl's case topic for
         `duty` — the exact seam `dispatch_case` already crosses. A swept topic
-        is re-opened through the board heal (`ensure_topic`)."""
+        is re-opened through the board heal (`ensure_topic`). f8b row 16:
+        the delivery writes its ref rows (event id unknown here — the caller
+        appends the journal event AFTER delivery, C5)."""
         from aiogram.types import ReplyParameters
 
         holder = self._registry.primary_for(DoctorDutyKind(duty))
@@ -215,13 +226,27 @@ class BoardDoctorDispatcher:
         if file is not None:
             file_id, kind = file
             if kind == "photo":
-                await self._sender.send_photo(
+                file_msg = await self._sender.send_photo(
                     cfg.tg_group_id, file_id, message_thread_id=thread_id
                 )
             else:
-                await self._sender.send_document(
+                file_msg = await self._sender.send_document(
                     cfg.tg_group_id, file_id, message_thread_id=thread_id
                 )
+            await record_delivered_ref(
+                self._delivered,
+                chat_id=cfg.tg_group_id,
+                message_id=file_msg.message_id,
+                thread_id=thread_id,
+                kind=DeliveredKind.FILE,
+                ref={
+                    "file_id": file_id,
+                    "case_id": case.id,
+                    "file_no": None,
+                    "label": kind,
+                },
+                case_id=case.id,
+            )
         posted = await self._sender.send_message(
             cfg.tg_group_id,
             message_thread_id=thread_id,
@@ -231,6 +256,15 @@ class BoardDoctorDispatcher:
                 if reply_to_message_id is not None
                 else None
             ),
+        )
+        await record_delivered_ref(
+            self._delivered,
+            chat_id=cfg.tg_group_id,
+            message_id=posted.message_id,
+            thread_id=thread_id,
+            kind=DeliveredKind.MANAGER_MSG,
+            ref={"sender_id": sender_id, "event_id": None},
+            case_id=case.id,
         )
         logger.info(
             "doctor_manager_message_delivered",

@@ -36,6 +36,7 @@ from libs.files.capture import FileCaptureService
 from libs.lab_link import LabDispatcher
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
+from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.storage.blob import BlobStore
@@ -113,6 +114,7 @@ def _container(pool: asyncpg.Pool, settings: Settings) -> AsyncContainer:
         DoctorDispatchProvider(),
         *get_lab_providers(),
         ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
+        DeliveredRefsProvider(),  # f8b deliveries map (Pool from infra)
         _RelaySeamsStub(),
         *get_doctor_providers(),
     )
