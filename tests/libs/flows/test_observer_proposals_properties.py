@@ -11,17 +11,26 @@ from datetime import UTC, datetime
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+import pytest
+from pydantic import ValidationError
+
 from libs.flows.brain_dialog import ReplyPosted
 from libs.flows.observer_proposals import (
     STATE_LABEL_OPEN_QUESTIONS,
     STATE_LABEL_PENDING,
     STATE_LABEL_RECENT_RELAYS,
+    ClarifyPayload,
+    DecisionPayload,
     ObserverProposalKind,
+    PressClass,
     ProposalConfidence,
     ProposalFate,
     ProposalRow,
+    RelayOutPayload,
+    TriggerSpan,
     _classify_reply,
     build_observer_state_lines,
+    parse_payload,
 )
 
 _summaries = st.text(min_size=1, max_size=40).filter(lambda s: s.strip())
@@ -38,7 +47,7 @@ def _row(rid: int, summary: str) -> ProposalRow:
         confidence=ProposalConfidence.CONFIDENT,
         summary=summary,
         payload={},
-        trigger_span={},
+        trigger_span=None,
         brain_version="abc",
         model="m",
         proposal_msg_id=None,
@@ -144,3 +153,103 @@ def test_state_lines_label_contract(
             assert f"[p{r.id}]" in lines[0]
     if recent:
         assert lines[-1].startswith(STATE_LABEL_RECENT_RELAYS)
+
+
+# --- f8b post-work test-quality: the typed proposal boundary (§4.7) ---------
+
+_span_ids = st.integers(min_value=-(2**62), max_value=2**62)
+
+
+@settings(max_examples=50)
+@given(from_id=_span_ids, to_id=_span_ids)
+def test_trigger_span_dump_parse_roundtrip(from_id: int, to_id: int) -> None:
+    span = TriggerSpan(from_message_id=from_id, to_message_id=to_id)
+    assert TriggerSpan.parse(span.dump()) == span
+
+
+@settings(max_examples=50)
+@given(
+    raw=st.dictionaries(
+        keys=st.sampled_from(["from_message_id", "to_message_id", "junk"]),
+        values=st.one_of(st.none(), st.integers(), st.text(max_size=4), st.floats()),
+        max_size=3,
+    )
+)
+def test_trigger_span_parse_total_over_any_jsonb(raw: dict[str, object]) -> None:
+    # {} and every malformed legacy shape read as None — never a raise
+    # (a span must never block a row read).
+    span = TriggerSpan.parse(raw)  # type: ignore[arg-type]
+    if span is not None:
+        assert span.dump() == {
+            "from_message_id": raw["from_message_id"],
+            "to_message_id": raw["to_message_id"],
+        }
+
+
+_relay_payloads = st.builds(
+    RelayOutPayload,
+    recipient=st.sampled_from(["manager", "lab"]),
+    text=st.text(max_size=60),
+    text_ru=st.text(max_size=60),
+    file_nos=st.lists(st.integers(min_value=1, max_value=999), max_size=3),
+    file_ids=st.lists(st.text(min_size=1, max_size=8), max_size=3),
+    file_kinds=st.lists(st.sampled_from(["photo", "video", "document"]), max_size=3),
+    answers_ref=st.none() | st.from_regex(r"[pm][0-9]{1,4}", fullmatch=True),
+    press_class=st.sampled_from(PressClass),
+    body=st.text(max_size=60),
+    album_msg_ids=st.lists(st.integers(min_value=1), max_size=3),
+)
+
+_decision_payloads = st.builds(
+    DecisionPayload,
+    body=st.text(max_size=60),
+    facts=st.dictionaries(
+        keys=st.text(min_size=1, max_size=10),
+        values=st.one_of(st.text(max_size=10), st.integers(), st.booleans()),
+        max_size=3,
+    ),
+    album_msg_ids=st.lists(st.integers(min_value=1), max_size=3),
+)
+
+
+@settings(max_examples=50)
+@given(payload=_relay_payloads)
+def test_relay_payload_dump_parse_roundtrip(payload: RelayOutPayload) -> None:
+    assert parse_payload(ObserverProposalKind.RELAY_OUT, payload.model_dump()) == payload
+
+
+@settings(max_examples=50)
+@given(payload=_decision_payloads, kind=st.sampled_from([
+    ObserverProposalKind.VERDICT,
+    ObserverProposalKind.REPEAT_ENTRY,
+    ObserverProposalKind.PROGRAM_SWITCH,
+]))
+def test_decision_payload_dump_parse_roundtrip(
+    payload: DecisionPayload, kind: ObserverProposalKind
+) -> None:
+    assert parse_payload(kind, payload.model_dump()) == payload
+
+
+@settings(max_examples=50)
+@given(body=st.text(max_size=200))
+def test_clarify_payload_dump_parse_roundtrip(body: str) -> None:
+    payload = ClarifyPayload(body=body)
+    assert parse_payload(ObserverProposalKind.CLARIFY, payload.model_dump()) == payload
+
+
+@settings(max_examples=50)
+@given(
+    recipient=st.text(max_size=10).filter(lambda s: s not in ("manager", "lab")),
+)
+def test_relay_unknown_recipient_is_a_loud_parse_failure(recipient: str) -> None:
+    # §4.7: an unknown recipient must NEVER silently route to the lab.
+    with pytest.raises(ValidationError):
+        parse_payload(
+            ObserverProposalKind.RELAY_OUT,
+            {
+                "recipient": recipient,
+                "text": "t",
+                "text_ru": "t",
+                "press_class": "qa",
+            },
+        )

@@ -375,8 +375,7 @@ class DoctorBoardService:
         LATEST round keeps its live keyboard, and only its verdict_message_id is
         recorded on the snapshot (the _heal_verdict belt then no-ops)."""
         verdicts = {
-            cv.round_no: cv
-            for cv in await self._case_repo.verdicts_committed(case_id)
+            cv.round_no: cv for cv in await self._case_repo.verdicts_committed(case_id)
         }
         latest = latest_round(snapshot)
         prev_topic_mid: int | None = None
@@ -389,9 +388,7 @@ class DoctorBoardService:
                 else True
             )
             tail = (
-                f" {prev_tail}"
-                if rnd.kind == RoundKind.SECONDARY and prev_tail
-                else ""
+                f" {prev_tail}" if rnd.kind == RoundKind.SECONDARY and prev_tail else ""
             )
             topic_mid = await self._post_anchor(
                 case_id,

@@ -33,6 +33,7 @@ from libs.flows.brain_dialog import BrainDialogSG
 from libs.flows.observer_proposals import (
     ObserverProposalKind,
     ObserverProposalsRepo,
+    PresserCriterion,
     ProposalConfidence,
     ProposalFate,
     ProposalPressSide,
@@ -101,7 +102,7 @@ def _row(
         confidence=ProposalConfidence.CONFIDENT,
         summary="s",
         payload=payload if payload is not None else {"body": "Вердикт"},
-        trigger_span={},
+        trigger_span=None,
         brain_version="abc",
         model="sonnet",
         proposal_msg_id=610,
@@ -183,7 +184,7 @@ def _designated_row(**kw: Any) -> ProposalRow:
         designated_presser_id=_DOCTOR_TG,
         designated_presser_role="doctor",
         designated_presser_name="Иванова Наталья",
-        presser_criterion="doctor_decision",
+        presser_criterion=PresserCriterion.DOCTOR_DECISION,
     )
 
 
@@ -492,9 +493,7 @@ async def test_relay_failure_pages_error_topic() -> None:
     with structlog.testing.capture_logs() as logs:
         await _drive(_cb(), mocks, conductor, MemoryStorage(), seen, commits=False)
         await _wait(
-            lambda: any(
-                e["event"] == "observer_relay_execute_failed" for e in logs
-            )
+            lambda: any(e["event"] == "observer_relay_execute_failed" for e in logs)
         )
     failed = next(e for e in logs if e["event"] == "observer_relay_execute_failed")
     assert failed["log_level"] == "error"
@@ -620,9 +619,7 @@ async def test_decision_with_no_resolvable_presser_fails_closed() -> None:
     assert not seen  # the confirm body never ran
     mocks["board"].commit_verdict_surface.assert_not_awaited()
     refused = [
-        e
-        for e in logs
-        if e["event"] == "observer_press_refused_no_designated_presser"
+        e for e in logs if e["event"] == "observer_press_refused_no_designated_presser"
     ]
     assert refused and refused[0]["log_level"] == "error"  # pages the topic
     assert empty_registry.duties == ()  # (fixture sanity)

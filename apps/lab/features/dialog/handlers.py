@@ -185,9 +185,7 @@ def create_lab_dialog_router() -> Router:
         conductor: FromDishka[TopicTurnConductor],
         dishka_container: AsyncContainer,
     ) -> None:
-        await _run_lab_cancel(
-            cb, state, registry, manager, conductor, dishka_container
-        )
+        await _run_lab_cancel(cb, state, registry, manager, conductor, dishka_container)
 
     return router
 
@@ -329,9 +327,7 @@ async def _run_lab_confirm(
             manager=manager,
         )
         if committed and row is not None:
-            edited = await write_confirmed_fate(
-                proposals, row, presser_id=presser_id
-            )
+            edited = await write_confirmed_fate(proposals, row, presser_id=presser_id)
             logger.info(
                 "observer_proposal_confirmed",
                 pid=row.id,

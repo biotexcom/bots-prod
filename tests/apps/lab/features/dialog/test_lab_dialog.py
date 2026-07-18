@@ -352,7 +352,10 @@ async def test_reply_onto_delivered_file_resolves_in_girl_topic(
     # f8b row 17: a reply onto a bot-delivered FILE resolves to a file
     # reference on the lab girl topic; the raw quote is replaced.
     mocks.repo.by_thread.return_value = make_lab_send(
-        send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=THREAD,
+        send_id=5,
+        lab_id=LAB_ID,
+        status="arrived",
+        topic_thread_id=THREAD,
         contact_id=101,
     )
     mocks.delivered.get_many.return_value = {
@@ -384,12 +387,16 @@ async def test_first_batch_captures_the_expected_line(
     from apps.lab.models.enums import LabProgram
     from apps.lab.models.snapshot import build_initial_snapshot
 
-    snap = build_initial_snapshot(
-        LabProgram.SURROGATE, "Каримова"
-    ).model_dump(mode="json")
+    snap = build_initial_snapshot(LabProgram.SURROGATE, "Каримова").model_dump(
+        mode="json"
+    )
     mocks.repo.by_thread.return_value = make_lab_send(
-        send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=THREAD,
-        contact_id=101, snapshot=snap,
+        send_id=5,
+        lab_id=LAB_ID,
+        status="arrived",
+        topic_thread_id=THREAD,
+        contact_id=101,
+        snapshot=snap,
     )
     rtt = await _run_batch(mocks, MemoryStorage(), (_line(600, "Ertaga keladi"),))
     assert rtt.await_args is not None
@@ -446,7 +453,10 @@ async def test_lab_runner_tracks_only_bot_messages_for_cleanup(
     # f8a T6 (clarify #5, design §4.3): the lab runner never tracks a human line
     # id for cleanup — only bot messages are deleted on ✅/◀.
     mocks.repo.by_thread.return_value = make_lab_send(
-        send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=THREAD,
+        send_id=5,
+        lab_id=LAB_ID,
+        status="arrived",
+        topic_thread_id=THREAD,
         contact_id=101,
     )
     storage = MemoryStorage()
@@ -641,8 +651,11 @@ async def test_lab_press_with_buffered_lines_still_commits(mocks: _Mocks) -> Non
     await mocks.conductor.queue.push(
         key,
         TopicLine(
-            message_id=700, from_id=9001, text="yana savol",
-            surface="lab_operator", ts="2026-07-14T10:40:00+05:00",
+            message_id=700,
+            from_id=9001,
+            text="yana savol",
+            surface="lab_operator",
+            ts="2026-07-14T10:40:00+05:00",
         ),
     )
     await _run_confirm(
@@ -700,9 +713,7 @@ async def test_lab_cancel_refused_for_non_operator(mocks: _Mocks) -> None:
     mocks.lab_partners.is_operator.return_value = False
     state = _state(MemoryStorage())
     await state.set_state(BrainDialogSG.in_dialog)
-    await state.set_data(
-        {"send_id": 5, "dialog_msg_ids": [600], "initiator_id": 9001}
-    )
+    await state.set_data({"send_id": 5, "dialog_msg_ids": [600], "initiator_id": 9001})
     container = make_async_container(_Deps(mocks))
     handler = _handler(create_lab_dialog_router().callback_query, "on_lab_cancel")
     cb = _cb()
@@ -734,9 +745,7 @@ async def test_lab_confirm_on_general_thread_logs_and_drops(mocks: _Mocks) -> No
     # crash — the assert is gone; it logs and drops.
     state = _state(MemoryStorage(), thread=None)
     await state.set_state(BrainDialogSG.in_dialog)
-    await state.set_data(
-        {"send_id": 5, "confirm_body": "Javob", "initiator_id": 9001}
-    )
+    await state.set_data({"send_id": 5, "confirm_body": "Javob", "initiator_id": 9001})
     container = make_async_container(_Deps(mocks))
     handler = _handler(create_lab_dialog_router().callback_query, "on_lab_confirm")
     cb = _cb()
@@ -808,7 +817,10 @@ async def test_lab_girl_topic_wires_observer_seam_general_stays_bare(
     # Girl topic: the observer seam wired (fate hook + strip, f8b T2).
     # General thread: no seam — the girl-less thread stays proposal-free (C26).
     mocks.repo.by_thread.return_value = make_lab_send(
-        send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=THREAD,
+        send_id=5,
+        lab_id=LAB_ID,
+        status="arrived",
+        topic_thread_id=THREAD,
         contact_id=101,
     )
     rtt = await _run_batch(mocks, MemoryStorage(), (_line(600, "Ertaga keladi"),))
@@ -837,7 +849,10 @@ async def test_lab_state_lines_ride_first_turn_prompt(
     # Clarify 15: the observer STATE lines land in the PLACE head on the first
     # turn only, fetched for THIS topic (chat_id, thread_id).
     mocks.repo.by_thread.return_value = make_lab_send(
-        send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=THREAD,
+        send_id=5,
+        lab_id=LAB_ID,
+        status="arrived",
+        topic_thread_id=THREAD,
         contact_id=101,
     )
     mocks.proposals.pending_for_topic.return_value = [_prow(3)]

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import os
 import tempfile
 from collections.abc import Coroutine
 from dataclasses import dataclass
@@ -147,6 +148,7 @@ async def _transcribe_and_submit(
     thread stays observed either way (f7 §4.13)."""
     transcript: str | None = None
     size = 0
+    raised = False
     try:
         file = await bot.get_file(job.file_id)
         buf = await bot.download(file)
@@ -160,6 +162,7 @@ async def _transcribe_and_submit(
                 surface=Surface.DOCTOR_OPERATOR,
             )
     except Exception:
+        raised = True
         logger.exception(
             "voice_transcribe_failed",
             chat_id=job.key.chat_id,
@@ -176,12 +179,13 @@ async def _transcribe_and_submit(
         )
     else:
         text = VOICE_TRANSCRIPT_UNAVAILABLE
-        logger.error(
-            "voice_transcribe_failed",
-            chat_id=job.key.chat_id,
-            thread_id=job.key.thread_id,
-            contact_id=job.contact_id,
-        )
+        if not raised:  # the except above already paged this failure once
+            logger.error(
+                "voice_transcribe_failed",
+                chat_id=job.key.chat_id,
+                thread_id=job.key.thread_id,
+                contact_id=job.contact_id,
+            )
     await seam.conductor.submit(
         job.key,
         TopicLine(
@@ -194,15 +198,17 @@ async def _transcribe_and_submit(
     )
 
 
-async def _capture_bare_file(
-    bot: Bot, seam: DoctorMediaSeam, job: _MediaJob
-) -> None:
+async def _capture_bare_file(bot: Bot, seam: DoctorMediaSeam, job: _MediaJob) -> None:
     """Download → total-capture + AWAITED classify → submit the glance marker
     line (f8b §4.9). A failure degrades to an id-less `[file] unclassified`
     line + an error-topic page — the thread stays observed either way (the
     voice-degrade precedent)."""
-    safe = "".join(c for c in job.file_id if c.isalnum() or c in "-_")[:64] or "file"
-    scratch = Path(tempfile.gettempdir()) / f"doctor_file_{safe}.bin"
+    # mkstemp, not a file_id-derived name: sanitized-truncated ids can collide
+    # across concurrent downloads (post-work pre-mortem) — two jobs would then
+    # capture each other's bytes.
+    fd, scratch_name = tempfile.mkstemp(prefix="doctor_file_", suffix=".bin")
+    os.close(fd)
+    scratch = Path(scratch_name)
     record_id: int | None = None
     category = FileCategory.UNCLASSIFIED
     try:
@@ -246,9 +252,7 @@ async def _capture_bare_file(
     )
 
 
-async def handle_media(
-    msg: Message, state: FSMContext, seam: DoctorMediaSeam
-) -> None:
+async def handle_media(msg: Message, state: FSMContext, seam: DoctorMediaSeam) -> None:
     """Dispatch an inbound non-text message (f7 §4.13 + f8b §4.9): voice →
     transcript line; captioned media → line carrying its file; bare file →
     captured glance line; anything with no file → log-and-ignore."""

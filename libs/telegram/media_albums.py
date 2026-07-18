@@ -30,9 +30,7 @@ type FilePair = tuple[str, str]  # (file_id, kind) — the snapshot 3-way
 _ALBUM_MAX = 10
 
 
-def input_media_for(
-    kind: str, file_id: str, caption: str | None = None
-) -> MediaUnion:
+def input_media_for(kind: str, file_id: str, caption: str | None = None) -> MediaUnion:
     """One album item by its snapshot kind (photo/video/document 3-way) — one
     home (moved out of `relay_executor._input_media`)."""
     if kind == "photo":

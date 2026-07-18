@@ -40,6 +40,7 @@ _NEW_TOOLS: dict[str, dict[str, Any]] = {
     "record_decision": _DECISION_SCHEMA,
 }
 
+
 def _new_tool_arg_params() -> list[Any]:
     # f8a T15 + f8b T11 landed the brain text for every new tool arg (incl.
     # `captured_file_id`), so the strict-xfail pins are gone — every arg must

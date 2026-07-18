@@ -259,7 +259,6 @@ async def _clean(pool: asyncpg.Pool) -> None:
         await pool.execute(f"DELETE FROM call_bot.{table}")
 
 
-
 class _RelaySeamsStub(Provider):
     """f7: DoctorDialogProvider.relay_executor adds graph edges this container
     does not exercise — the REAL sink + lab dispatcher are already provided;

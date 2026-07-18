@@ -26,11 +26,11 @@ def test_every_gate_cause_member_has_a_popup_home() -> None:
     assert members == covered
 
 
-@pytest.mark.parametrize("cause", sorted(_DIF_CAUSE_POPUPS) + ["rejected_stop"])
-def test_dif_causes_resolve(cause: str) -> None:
+@pytest.mark.parametrize("cause", [*sorted(_DIF_CAUSE_POPUPS), "rejected_stop"])
+def test_dif_causes_resolve(cause: GateCause) -> None:
     assert popup_for_cause(cause, gate="dif")
 
 
-@pytest.mark.parametrize("cause", sorted(_FLIGHT_CAUSE_POPUPS) + ["rejected_stop"])
-def test_flight_causes_resolve(cause: str) -> None:
+@pytest.mark.parametrize("cause", [*sorted(_FLIGHT_CAUSE_POPUPS), "rejected_stop"])
+def test_flight_causes_resolve(cause: GateCause) -> None:
     assert popup_for_cause(cause, gate="flight")

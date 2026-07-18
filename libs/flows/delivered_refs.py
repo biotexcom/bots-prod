@@ -110,25 +110,30 @@ class DeliveredRefsRepo:
         """The thread's recent distinct `manager_msg` sender ids, newest first
         (the f8c asking-manager resolution — built now so the table's index
         and shape are proven)."""
+        # `thread_id = $2` / `IS NULL` are spelled as two WHERE variants: the
+        # planner cannot probe `delivered_refs_thread_idx` past `chat_id` for
+        # `IS NOT DISTINCT FROM` (post-work EXPLAIN-proven), and this index
+        # exists for exactly this scan.
+        thread_where = "thread_id IS NULL" if thread_id is None else "thread_id = $4"
+        args: list[Any] = [chat_id, DeliveredKind.MANAGER_MSG.value, limit]
+        if thread_id is not None:
+            args.append(thread_id)
         recs = await self._pool.fetch(
-            """
+            f"""
             SELECT sender_id FROM (
                 SELECT DISTINCT ON ((ref->>'sender_id')::bigint)
                     (ref->>'sender_id')::bigint AS sender_id,
                     created_at, message_id
                 FROM call_bot.delivered_refs
-                WHERE chat_id = $1 AND thread_id IS NOT DISTINCT FROM $2
-                    AND kind = $3 AND ref->>'sender_id' IS NOT NULL
+                WHERE chat_id = $1 AND {thread_where}
+                    AND kind = $2 AND ref->>'sender_id' IS NOT NULL
                 ORDER BY (ref->>'sender_id')::bigint,
                     created_at DESC, message_id DESC
             ) latest
             ORDER BY created_at DESC, message_id DESC
-            LIMIT $4
+            LIMIT $3
             """,
-            chat_id,
-            thread_id,
-            DeliveredKind.MANAGER_MSG.value,
-            limit,
+            *args,
         )
         return [int(r["sender_id"]) for r in recs]
 

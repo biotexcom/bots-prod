@@ -153,9 +153,7 @@ class BoardDoctorDispatcher:
             cfg=cfg,
             case_id=case.id,
             thread_id=surface.thread_id,
-            messages=compose_delivery(
-                cs, supplement=supplement, round_kind=round_kind
-            ),
+            messages=compose_delivery(cs, supplement=supplement, round_kind=round_kind),
         )
         await self._board.record_round(
             case.id,
@@ -186,7 +184,6 @@ class BoardDoctorDispatcher:
             duty=resolved_duty,
             slots=slots,
         )
-
 
     async def deliver_manager_message(
         self,

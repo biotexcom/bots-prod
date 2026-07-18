@@ -290,9 +290,7 @@ async def test_deliver_manager_message_records_manager_msg() -> None:
     registry.primary_for.return_value = holder
     registry.config_for.return_value = MagicMock(tg_group_id=-100_1)
     case_repo = AsyncMock()
-    case_repo.by_contact_and_doctor.return_value = MagicMock(
-        id=11, topic_thread_id=42
-    )
+    case_repo.by_contact_and_doctor.return_value = MagicMock(id=11, topic_thread_id=42)
     sender = AsyncMock()
     sender.send_message.return_value = MagicMock(message_id=909)
     sender.send_photo.return_value = MagicMock(message_id=908)

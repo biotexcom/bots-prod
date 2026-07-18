@@ -372,9 +372,7 @@ async def test_propose_relay_out_of_enum_press_class_refuses() -> None:
     # is the real gate (reviewer finding, post-work).
     m = _Mocks()
     tool = _tool("propose_relay")
-    result = await tool.run(
-        _relay_args(press_class="urgent"), _ctx(_Container(m))
-    )
+    result = await tool.run(_relay_args(press_class="urgent"), _ctx(_Container(m)))
     assert result.get("is_error")
     assert "press_class" in _texts(result)
     m.proposals.insert_raise.assert_not_awaited()
@@ -395,9 +393,7 @@ async def test_propose_relay_unknown_author_message_id_refuses() -> None:
 async def test_propose_relay_bad_answers_ref_refuses() -> None:
     m = _Mocks()
     tool = _tool("propose_relay")
-    result = await tool.run(
-        _relay_args(answers_ref="x123"), _ctx(_Container(m))
-    )
+    result = await tool.run(_relay_args(answers_ref="x123"), _ctx(_Container(m)))
     assert result.get("is_error")
     m.proposals.insert_raise.assert_not_awaited()
 

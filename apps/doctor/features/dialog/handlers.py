@@ -81,6 +81,7 @@ _DECISION_KINDS: dict[ObserverProposalKind, DecisionKind] = {
     ObserverProposalKind.PROGRAM_SWITCH: DecisionKind.PROGRAM_SWITCH,
 }
 
+
 def _make_outcome_ok(
     tool_context: Any,
 ) -> Callable[[], Awaitable[bool]]:
@@ -451,9 +452,7 @@ async def _press_gate(
         await proposals.bump_wrong_role(row.id)
         if await dialog.is_clinic_member(topic, telegram_id=presser_id):
             with contextlib.suppress(TelegramBadRequest):
-                await cb.answer(
-                    text=ObserverTemplates.press_owner_toast(required.name)
-                )
+                await cb.answer(text=ObserverTemplates.press_owner_toast(required.name))
             logger.info(
                 "observer_press_owner_refused",
                 case_id=topic.case.id,
@@ -805,4 +804,3 @@ async def _flash_toast(
     with contextlib.suppress(TelegramBadRequest):
         await cb.answer(text=toast)
     callback_answer.disable()
-

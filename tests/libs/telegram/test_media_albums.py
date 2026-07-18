@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock
 
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
 from aiogram.types import InputMediaDocument, InputMediaPhoto, InputMediaVideo
 
 from libs.telegram.media_albums import (
@@ -80,3 +83,32 @@ async def test_post_empty_returns_empty() -> None:
     sender = AsyncMock()
     assert await post_file_albums(sender, -100, 7, []) == []
     sender.send_media_group.assert_not_awaited()
+
+
+# --- f8b post-work test-quality: partition invariants for ANY file mix ------
+
+_pairs = st.lists(
+    st.tuples(
+        st.text(min_size=1, max_size=6),
+        st.sampled_from(["photo", "video", "document", "audio"]),
+    ),
+    max_size=25,
+)
+
+
+@settings(max_examples=100)
+@given(files=_pairs)
+def test_partition_invariants_for_any_mix(files: list[tuple[str, str]]) -> None:
+    parts = partition_for_albums(files)
+    # Telegram-legal sizes: never empty, never above 10.
+    assert all(1 <= len(p) <= 10 for p in parts)
+    # Homogeneity: a part is all-visual or all-document, never mixed.
+    for p in parts:
+        assert len({k in ("photo", "video") for _, k in p}) == 1
+    # Nothing lost, nothing invented, order preserved inside each class.
+    visual = [f for f in files if f[1] in ("photo", "video")]
+    other = [f for f in files if f[1] not in ("photo", "video")]
+    flat = [f for p in parts for f in p]
+    assert [f for f in flat if f[1] in ("photo", "video")] == visual
+    assert [f for f in flat if f[1] not in ("photo", "video")] == other
+    assert len(flat) == len(files)

@@ -629,6 +629,21 @@ async def _handle_turn_error(
     return TurnOutcome.POSTED
 
 
+async def _resolve_photo_marker(
+    deps: BrainTurnDeps, body: str, log_extra: dict[str, Any]
+) -> tuple[str, str | None]:
+    """Split the photo marker and enforce the identity-photo whitelist."""
+    body, photo_id = split_photo_line(body)
+    if photo_id is not None:
+        data = await deps.state.get_data()
+        if photo_id not in {str(i) for i in data.get("identity_photo_ids", [])}:
+            # A non-whitelisted id is NEVER posted (C13) — drop the marker,
+            # fall back to plain text.
+            logger.warning("brain_dialog_photo_rejected", file_id=photo_id, **log_extra)
+            photo_id = None
+    return body, photo_id
+
+
 async def _turn_task_body(
     deps: BrainTurnDeps,
     *,
@@ -713,14 +728,7 @@ async def _turn_task_body(
         # dialog) — the adapter answers the press with the toast INSTANTLY and
         # verifies the committed payload against the facts after ✅.
         await deps.state.update_data(confirm_toast=toast, confirm_facts=facts)
-    body, photo_id = split_photo_line(body)
-    if photo_id is not None:
-        data = await deps.state.get_data()
-        if photo_id not in {str(i) for i in data.get("identity_photo_ids", [])}:
-            # A non-whitelisted id is NEVER posted (C13) — drop the marker,
-            # fall back to plain text.
-            logger.warning("brain_dialog_photo_rejected", file_id=photo_id, **log_extra)
-            photo_id = None
+    body, photo_id = await _resolve_photo_marker(deps, body, log_extra)
     # ф5а carried finding 1: the five well-formed splits above have run; scrub any
     # SURVIVING marker fragment (a second whole marker, or a split/unterminated
     # one) so no raw `[[…` reaches a person on any surface.

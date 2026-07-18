@@ -465,9 +465,7 @@ async def test_build_strip_keyboard_cb_tolerates_a_telegram_error() -> None:
     strip = build_strip_keyboard_cb(sender, -100)
     with structlog.testing.capture_logs() as logs:
         await strip(610)  # must not raise
-    assert any(
-        e["event"] == "observer_superseded_keyboard_strip_failed" for e in logs
-    )
+    assert any(e["event"] == "observer_superseded_keyboard_strip_failed" for e in logs)
 
 
 async def test_hook_stamps_decision_presser_on_decision_kinds() -> None:
@@ -488,9 +486,7 @@ async def test_hook_stamps_decision_presser_on_decision_kinds() -> None:
         topic=(-100, 7),
         model="m",
         trigger_span=None,
-        seams=FateHookSeams(
-            decision_presser=DesignatedPresser(500, "doctor", "Duty")
-        ),
+        seams=FateHookSeams(decision_presser=DesignatedPresser(500, "doctor", "Duty")),
     )
     await hook(
         ReplyPosted(
@@ -522,9 +518,7 @@ async def test_hook_leaves_clarify_unstamped() -> None:
         topic=(-100, 7),
         model="m",
         trigger_span=None,
-        seams=FateHookSeams(
-            decision_presser=DesignatedPresser(500, "doctor", "Duty")
-        ),
+        seams=FateHookSeams(decision_presser=DesignatedPresser(500, "doctor", "Duty")),
     )
     await hook(
         ReplyPosted(body="hmm?", is_confirm=False, facts_raw=None, msg_ids=(12,))

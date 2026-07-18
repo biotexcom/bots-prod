@@ -78,7 +78,6 @@ class _TestInfra(Provider):
         return AsyncMock(spec=CaseHistoryReader)
 
 
-
 class _RelaySeamsStub(Provider):
     """f7: DoctorDialogProvider.relay_executor adds graph edges (sink, lab
     dispatcher, contact reader) this container does not exercise — stubs keep

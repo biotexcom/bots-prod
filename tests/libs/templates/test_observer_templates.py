@@ -13,9 +13,7 @@ def test_relay_preview_header_names_manager() -> None:
 
 def test_press_owner_and_outdated_ru() -> None:
     _lang_var.set("ru")
-    assert (
-        ObserverTemplates.press_owner_toast("Алла") == "Подтвердить может: Алла"
-    )
+    assert ObserverTemplates.press_owner_toast("Алла") == "Подтвердить может: Алла"
     assert ObserverTemplates.outdated_toast() == "⬇️ Устарело — новое предложение ниже"
 
 

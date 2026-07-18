@@ -190,9 +190,7 @@ class RelayExecutor:
         )
         return True
 
-    async def _record_sent(
-        self, pid: int, recipient: str, sent_ids: list[int]
-    ) -> None:
+    async def _record_sent(self, pid: int, recipient: str, sent_ids: list[int]) -> None:
         """Stamp the relay right AFTER the send (post-work CR): the stamp is
         what lets a retry press resume the bookkeeping instead of re-sending."""
         await self._proposals.record_relay_sent(

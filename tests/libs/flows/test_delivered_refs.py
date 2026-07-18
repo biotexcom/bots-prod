@@ -14,11 +14,15 @@ import asyncpg
 import pytest
 import structlog.testing
 
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
 from libs.flows.delivered_refs import (
     DeliveredKind,
     DeliveredRef,
     DeliveredRefsRepo,
     record_delivered_ref,
+    reply_line_suffix,
     reply_ref_suffix,
 )
 
@@ -171,3 +175,42 @@ async def test_record_delivered_ref_degrades_on_db_error() -> None:
             case_id=9,
         )
     assert any(e["event"] == "delivered_ref_record_failed" for e in logs)
+
+
+# --- f8b post-work test-quality: reply-suffix rule for ANY reply shape ------
+
+_any_refs = st.builds(
+    DeliveredRef,
+    chat_id=st.just(-100),
+    message_id=st.integers(min_value=1, max_value=50),
+    thread_id=st.none() | st.integers(min_value=1, max_value=9),
+    kind=st.sampled_from(DeliveredKind),
+    ref=st.dictionaries(
+        keys=st.sampled_from(["file_no", "label", "sender_id", "junk"]),
+        values=st.one_of(st.none(), st.integers(min_value=0, max_value=99), st.text(max_size=8)),
+        max_size=3,
+    ),
+)
+
+
+@settings(max_examples=100)
+@given(
+    reply_to=st.none() | st.integers(min_value=1, max_value=60),
+    quote=st.none() | st.text(max_size=30),
+    refs=st.lists(_any_refs, max_size=4),
+)
+def test_reply_line_suffix_total_and_rule(
+    reply_to: int | None, quote: str | None, refs: list[DeliveredRef]
+) -> None:
+    resolved = {r.message_id: r for r in refs}
+    suffix = reply_line_suffix(
+        reply_to_message_id=reply_to, reply_quote=quote, resolved=resolved
+    )
+    ref = resolved.get(reply_to) if reply_to is not None else None
+    if ref is not None and ref.kind is DeliveredKind.FILE:
+        # A reply onto a bot-delivered FILE always resolves to the file form.
+        assert suffix is not None and suffix.startswith("(reply to: file")
+    elif quote:
+        assert suffix == f"(reply to: «{quote}»)"
+    else:
+        assert suffix is None

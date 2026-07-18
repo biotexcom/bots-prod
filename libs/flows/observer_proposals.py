@@ -347,8 +347,7 @@ class ObserverProposalsRepo:
     async def set_msg_id(self, pid: int, msg_id: int) -> None:
         """Back-fill the posted proposal message id after the post succeeds."""
         await self._pool.execute(
-            "UPDATE call_bot.observer_proposals SET proposal_msg_id = $2"
-            " WHERE id = $1",
+            "UPDATE call_bot.observer_proposals SET proposal_msg_id = $2 WHERE id = $1",
             pid,
             msg_id,
         )

@@ -184,9 +184,7 @@ _DELIVER_DOCTOR_SCHEMA: dict[str, Any] = {
         "doctor": {
             "type": "integer",
             "enum": [1, 2],
-            "description": (
-                "1 = the treatment/surrogacy doctor, 2 = the donor doctor"
-            ),
+            "description": ("1 = the treatment/surrogacy doctor, 2 = the donor doctor"),
         },
     },
     "required": ["text_ru", "doctor"],

@@ -199,15 +199,18 @@ async def test_commit_verdict_posts_evidence_album_after_pin() -> None:
     repo = _case_repo()
     sender = AsyncMock()
     calls: list[str] = []
-    sender.send_message.side_effect = lambda *a, **k: (
-        calls.append("post"),
-        MagicMock(message_id=999),
-    )[1]
+
+    def _record_post(*a: Any, **k: Any) -> MagicMock:
+        calls.append("post")
+        return MagicMock(message_id=999)
+
+    def _record_album(*a: Any, **k: Any) -> list[MagicMock]:
+        calls.append("album")
+        return [MagicMock(message_id=1)]
+
+    sender.send_message.side_effect = _record_post
     sender.pin_chat_message.side_effect = lambda *a, **k: calls.append("pin")
-    sender.send_media_group.side_effect = lambda *a, **k: (
-        calls.append("album"),
-        [MagicMock(message_id=1)],
-    )[1]
+    sender.send_media_group.side_effect = _record_album
     await service_commit_with_evidence(
         _service(case_repo=repo, sender=sender),
         evidence=[("p1", "photo"), ("p2", "photo")],

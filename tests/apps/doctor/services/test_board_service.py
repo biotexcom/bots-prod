@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import date
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 
 import asyncpg
@@ -415,15 +416,24 @@ async def test_secondary_round_replies_to_prev_and_carries_tail(
     await repo.insert_event(
         case.id,
         DoctorCaseEventType.VERDICT_COMMITTED,
-        {"round_no": 1, "kind": "approved", "text": "ok", "tail": "🟢 подходит",
-         "glyphs": ""},
+        {
+            "round_no": 1,
+            "kind": "approved",
+            "text": "ok",
+            "tail": "🟢 подходит",
+            "glyphs": "",
+        },
         0,
     )
     case2 = await repo.get(case.id)
     assert case2 is not None
     await svc.open_case_surface(
-        case=case2, cfg=_cfg(), cs=_collected(send_id=11), girl_name="Камила",
-        manager=None, round_kind="secondary",
+        case=case2,
+        cfg=_cfg(),
+        cs=_collected(send_id=11),
+        girl_name="Камила",
+        manager=None,
+        round_kind="secondary",
     )
     calls = sender.send_photo.call_args_list
     reply_ids = {
@@ -441,7 +451,12 @@ async def test_record_round_persists_secondary_kind(
     repo, case, doctor_id = await _seed(db_pool)
     svc = await _service(db_pool, doctor_id, _sender())
     await svc.record_round(
-        case.id, send_id=11, round_no=1, board_mid=1, topic_mid=2, posted=[],
+        case.id,
+        send_id=11,
+        round_no=1,
+        board_mid=1,
+        topic_mid=2,
+        posted=[],
         kind=RoundKind.SECONDARY,
     )
     snap = await repo.read_snapshot(case.id)
@@ -456,32 +471,49 @@ async def test_rebuild_reposts_all_rounds_verdicts_and_pins(
     repo, case, doctor_id = await _seed(db_pool)
     sender = _sender()
     svc = await _service(db_pool, doctor_id, sender)
-    topics = svc._topics  # type: ignore[attr-defined]
+    topics = cast(AsyncMock, svc._topics)
 
     surface = await svc.open_case_surface(
         case=case, cfg=_cfg(), cs=_collected(10), girl_name="Камила", manager=None
     )
     await svc.record_round(
-        case.id, send_id=10, round_no=1, board_mid=surface.board_mid,
-        topic_mid=surface.topic_card_mid, posted=_posted(["a"]),
+        case.id,
+        send_id=10,
+        round_no=1,
+        board_mid=surface.board_mid,
+        topic_mid=surface.topic_card_mid,
+        posted=_posted(["a"]),
     )
     case2 = await repo.get(case.id)
     assert case2 is not None
     surface2 = await svc.open_case_surface(
-        case=case2, cfg=_cfg(), cs=_collected(11), girl_name="Камила",
-        manager=None, round_kind="secondary",
+        case=case2,
+        cfg=_cfg(),
+        cs=_collected(11),
+        girl_name="Камила",
+        manager=None,
+        round_kind="secondary",
     )
     await svc.record_round(
-        case.id, send_id=11, round_no=2, board_mid=surface2.board_mid,
-        topic_mid=surface2.topic_card_mid, posted=_posted(["b"]),
+        case.id,
+        send_id=11,
+        round_no=2,
+        board_mid=surface2.board_mid,
+        topic_mid=surface2.topic_card_mid,
+        posted=_posted(["b"]),
         kind=RoundKind.SECONDARY,
     )
     for rn in (1, 2):
         await repo.insert_event(
             case.id,
             DoctorCaseEventType.VERDICT_COMMITTED,
-            {"round_no": rn, "kind": "approved", "text": f"verdict {rn}",
-             "tail": f"🟢 r{rn}", "glyphs": ""},
+            {
+                "round_no": rn,
+                "kind": "approved",
+                "text": f"verdict {rn}",
+                "tail": f"🟢 r{rn}",
+                "glyphs": "",
+            },
             0,
         )
 
