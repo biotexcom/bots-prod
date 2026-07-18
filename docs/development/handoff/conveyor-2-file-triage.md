@@ -12,7 +12,10 @@ block are binding on Execute).
 
 ## Checklist
 - [x] Design · commit `575ddf4c` (shared f8 design; f8b slice = rows 15–23)
-- [x] Plan · commit `a024713c` (plan + ledger; self-verify 16/16 PASS in-doc)
+- [x] Plan · commits `a024713c` + `cb6e31e8` (plan + ledger; self-verify 16/16
+  PASS in-doc; owner-requested hardening pass: exhaustive T5 constructor table
+  + full-suite gate after the DI change + T13 bounded brain-tuning protocol,
+  ≤3 wording rounds per probe)
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
