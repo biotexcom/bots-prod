@@ -90,6 +90,13 @@ Dispatch rules (retro-P13):
 Then process findings with `superpowers:receiving-code-review`: verify each against the codebase,
 triage (fix / reasoned push-back / defer), implement one at a time and test each. No performative
 agreement — push back with technical reasoning when a finding is wrong.
+The moment a reviewer's findings are harvested, remove its worktree copy —
+`git worktree remove --force .claude/worktrees/agent-<name>` then `git worktree prune`; by step 7
+ZERO `agent-*` copies remain on disk. A leftover copy is a full second checkout of the repo:
+repo-walking greps read its files and a mutating reviewer's edits sit inside it. The commit gate
+(`block-commit-on-reviewer-worktrees.sh`) BLOCKS every commit while an `agent-*` copy remains —
+never satisfy it by deleting blind: harvest the findings FIRST (the §9 never-silent-delete
+principle).
 
 ## 7. Final verify (`superpowers:verification-before-completion`) — BLOCKING
 After ALL fixes from steps 1-6: re-run `pytest tests/` → green; re-run `/lint` on the changed
@@ -115,7 +122,8 @@ task-by-task; this commits only what Post-work repaired.)
 - Orphan sweep (per `process.md`): any file in `docs/development/plans/` or `handoff/` with NO
   backlog row referencing it → DELETE (its phase finished). A design / plan still referenced by a
   pending row (incl. a multi-phase design) is NOT an orphan.
-- Worktree-branch sweep: `worktree-agent-*` branches fully MERGED into master
+- Worktree-branch sweep (BRANCHES only — the DIRECTORIES were already removed at §6, enforced by
+  the commit gate): `worktree-agent-*` branches fully MERGED into master
   (`git branch --merged master`) → delete (the work already lives in master). UNMERGED ones →
   a line in the hand-off's «⚠️ Owner — proposals» block — never silent-delete (the branch is the
   only reference to that code; proven: three 2026-03 visa branches sat invisible for 3.5 months).
