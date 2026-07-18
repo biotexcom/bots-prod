@@ -203,7 +203,7 @@
 
 ### libs.flows.observer_proposals
 `libs/flows/observer_proposals.py`
-**Card scope:** paths `libs/flows/observer_proposals.py` · verified `deab9917`
+**Card scope:** paths `libs/flows/observer_proposals.py` · verified `8576fadc`
 - **Use when:** a group brain surface raises a PROPOSAL (decision / clarify /
   relay) and its fate must persist for analytics + the brain-improvement loop —
   `ObserverProposalsRepo` (insert-before-post `insert_raise`, first-terminal-wins
@@ -220,9 +220,13 @@
   at raise (duty doctor for decisions, author for a `qa` relay — `PressClass`);
   `pending_by_msg_id` resolves the pressed row under the topic lock;
   `build_strip_keyboard_cb` strips a superseded proposal's keyboard;
-  `set_press_error` stashes the classified press-failure category so the NEXT
-  press re-toasts it; `record_relay_event_id` makes the RelayExecutor resume
-  idempotent; `FateHookSeams` bundles the hook's injectable side-effects.
+  `write_confirmed_fate` is the shared CONFIRMED/EDITED_CONFIRMED write
+  (post-work dedup — doctor fate, lab commit and RelayExecutor all ride it);
+  `record_relay_event_id` makes the RelayExecutor resume idempotent;
+  `FateHookSeams` bundles the hook's injectable side-effects. Owner revision
+  2026-07-18: the press-error stash (`set_press_error`/`last_press_error`) is
+  RETIRED — press failures page the error topic; screens are deleted AT the
+  press by the HANDLERS (delete-at-press), never by this module.
 - **Extension points:** new fate = new `ProposalFate` member + text value (no db
   enum); new proposal kind = `ObserverProposalKind` member; the analytics
   derivatives (inbox / scorecard / misses / latencies) stay SQL QUERIES over the

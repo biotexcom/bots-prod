@@ -10,7 +10,8 @@ observer lands, LAB PARITY item 11).
 in full, so the design stays self-contained while the per-phase hand-offs are rewritten
 and deleted (hand-offs are ephemeral; this design lives until the last f8 phase's
 Post-work). The current phase briefing is
-`docs/development/handoff/conveyor-2-press-protocol.md` — it POINTS here.
+`docs/development/handoff/conveyor-2-file-triage.md` (f8b) — it POINTS here; the
+finished f8a briefing lives in git log (`8576fadc` and earlier).
 **Phase tags:** this doc writes the three phases as f8a / f8b / f8c
 (= `conveyor-2-press-protocol` / `conveyor-2-file-triage` / `conveyor-2-lab-parity`);
 the parent map's §4.23-A blockquote spells the same phases in its own Cyrillic tag
