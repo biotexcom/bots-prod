@@ -30,6 +30,18 @@ above is the authority; not restated here). Owner-authorized hardening runs via 
 ## Claude budget — bot surfaces (since 2026-06-15)
 Bot's Claude features (`claude -p` / Agent SDK — potential normalizer + QA assistant) bill from a SEPARATE **$200/mo credit (Max 20x, API rates)** — NOT the subscription weekly limit. Exhaustion stops the bot's Claude features till refresh (managers see «Лимит запросов»; bot keeps running). Any change raising per-question token draw → check the "Agent SDK" line in Usage after deploy (levers if burning fast: lean memory · extra-usage top-up · cap history length).
 
+## Agent model tiers — owner policy (2026-07-18)
+- DEFAULT every subagent dispatch to `model: "sonnet"` (Sonnet 5): searches, doc fetches,
+  routine probes, mechanical checks, file sweeps — the bulk of all dispatches.
+- Escalate to `opus` (Opus 4.8) ONLY for genuinely heavy reasoning: multi-step analysis over
+  large context, design-level review dimensions.
+- The session model (Fable) is for the hardest calls only: adversarial verification,
+  subtle-bug hunts, judgment a cheaper tier has DEMONSTRABLY failed at.
+- When unsure → sonnet first; escalate on demonstrated failure, never preemptively.
+- VISIBILITY (hook-enforced by `require-agent-model-tag.sh`): every Agent dispatch ends its
+  `description` with its tier tag — `[sonnet]` / `[opus]` / `[haiku]` / `[fable]` — so the
+  live agent line always shows the model.
+
 ## During development — MANDATORY
 - **Architecture** — read `python-layered-architecture` BEFORE layer boundaries / placement / new services.
 - **Design patterns** — read `python-design-patterns` BEFORE new abstractions or class hierarchies.
