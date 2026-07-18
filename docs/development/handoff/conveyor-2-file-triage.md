@@ -70,6 +70,14 @@ SEED the f8c (`conveyor-2-lab-parity`) hand-off — moving the f9 questions
 pointer (now `memory/project_conveyor2_f9_questions.md`) into that seed.
 Execute's step ledger is `docs/development/ledger.md`.
 
+**Candidate Post-work task — the relay-reliability brain fix (HOME = Post-work,
+owner-agreed 2026-07-18):** apply the ONE-SHOT FIX RECIPE in the headline OPEN
+FINDING (GOTCHAS) via `dev-ai-brain` — the fix is small and targeted, so the
+full f10 nightly polygon is OVERKILL for it; keep the option to SLIDE it into
+f10 if the live acceptance still shows flakiness. Do it as a one-shot wording
+pass, smoke-run probe_06/15/16 ONCE, and judge by the owner LIVE acceptance on
+fresh phrasings — never iterate wording against the 3 probes (reward-hack guard).
+
 ## GOTCHAS (standing traps + f8a Post-work outcomes + PLAN + EXECUTE findings)
 - **EXECUTE 2026-07-18 findings (what a reviewer must know):**
   - Two files crossed the 1000-line cap under the phase and were split — the
@@ -107,6 +115,26 @@ Execute's step ledger is `docs/development/ledger.md`.
     acceptance + f10; if confirmed live, it is a BRAIN-WORDING tune (row 19/23 —
     make the relay-instruction → `propose_relay` call, and "marker only after the
     tool landed", explicit), never a wiring fix.
+  - **→ FIX RECIPE (a ONE-SHOT brain-wording pass — Post-work MAY apply it, else
+    defer to f10; the behaviour is already SPECIFIED, so STRENGTHEN wording, do
+    NOT add rules, and NEVER iterate wording against these 3 probes):** the
+    existing anchors are `doctor-operator/CLAUDE.md` job #2 + its Output
+    discipline ("a relay raise is performed by CALLING `propose_relay`, THEN
+    replying `[[SILENT: proposal posted]]`"), and `1-observer.md` "The relay
+    duty" (trigger, line ~160) + the "companion relay" rule (line ~179 — a
+    message that BOTH settles a decision AND addresses the manager raises BOTH
+    proposals, side by side). Two sharpenings: (a) state that
+    `[[SILENT: proposal posted]]` is valid ONLY after `propose_relay` has
+    RETURNED — emitting the marker without the tool call is a SILENT DROP (the
+    probe_15/16a mode); (b) tighten the companion-relay trigger so a
+    "send/pass this to the manager … and write …" instruction (the exact failing
+    phrasings are the probe_06/15/16 INPUT lines in the belt) is read as a relay
+    (or verdict + companion relay), never collapsed into a verdict alone (the
+    probe_06 mode). **VALIDATION DISCIPLINE (owner-agreed 2026-07-18):** run
+    probe_06/15/16 ONCE as a SMOKE test only; the REAL judge is OWNER-run LIVE
+    acceptance on FRESH phrasings — 3 probes green after a fix aimed at those 3
+    probes proves little (reward-hack guard). Confirmed live → done; still flaky
+    → hand to f10's frozen-judge nightly polygon.
 - **PLAN 2026-07-18 discoveries (full detail = the plan's Clarify log C1–C16):**
   `FileSource.DOCTOR` already EXISTS (`libs/models/enums.py:53`) — the design's
   "new member" claim is stale, do not re-add. · `write_confirmed_fate`'s
