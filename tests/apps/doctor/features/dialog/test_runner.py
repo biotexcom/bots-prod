@@ -30,7 +30,11 @@ from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
 from apps.doctor.services.dialog_service import DoctorDialogService
 from libs.doctor_link import CaseBrainFacts, CaseHistoryReader
-from libs.flows.observer_proposals import ObserverProposalsRepo
+from libs.flows.observer_proposals import (
+    ObserverProposalsRepo,
+    ProposalRaiseSide,
+    ProposalStateReader,
+)
 from libs.flows.topic_turns import (
     BatchInfo,
     TopicKey,
@@ -211,6 +215,8 @@ def _container_with_bot(
         BaseStorage: storage,
         TopicTurnQueue: queue,
         ObserverProposalsRepo: proposals,
+        ProposalRaiseSide: proposals,
+        ProposalStateReader: proposals,
         GroupSender: AsyncMock(spec=GroupSender),
     }
     return _FakeContainer(mapping), bot

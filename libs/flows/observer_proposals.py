@@ -666,7 +666,7 @@ def build_strip_keyboard_cb(
 
 def build_reply_fate_hook(
     *,
-    proposals: ObserverProposalsRepo,
+    proposals: ProposalRaiseSide,
     state: FSMContext,
     surface: str,
     contact_id: int | None,
@@ -795,7 +795,7 @@ def collect_dialog_screen_ids(
 
 
 async def _post_evidence_album(
-    proposals: ObserverProposalsRepo,
+    proposals: ProposalRaiseSide,
     seams: FateHookSeams,
     pid: int,
     facts: dict[str, Any],
@@ -817,7 +817,7 @@ async def _post_evidence_album(
 
 
 async def resolve_pending_row(
-    proposals: ObserverProposalsRepo,
+    proposals: ProposalPressSide,
     data: dict[str, Any],
     *,
     chat_id: int,
@@ -841,7 +841,7 @@ async def resolve_pending_row(
 
 
 async def write_confirmed_fate(
-    proposals: ObserverProposalsRepo,
+    proposals: ProposalPressSide,
     row: ProposalRow,
     *,
     presser_id: int,
@@ -898,3 +898,20 @@ def brain_version_at_boot(repo_root: Path) -> str:
     except (OSError, subprocess.SubprocessError):
         return "unknown"
     return proc.stdout.strip() or "unknown"
+
+
+# Re-export the narrow DI §14 slices (defined in `observer_protocols.py` to keep
+# this file under the size cap) so consumers import them from one home.
+from libs.flows.observer_protocols import (  # noqa: E402
+    ProposalPressSide,
+    ProposalRaiseSide,
+    ProposalStateReader,
+    ProposalSweepSide,
+)
+
+__all__ = [
+    "ProposalPressSide",
+    "ProposalRaiseSide",
+    "ProposalStateReader",
+    "ProposalSweepSide",
+]

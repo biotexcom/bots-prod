@@ -720,3 +720,59 @@ async def test_write_confirmed_fate_ignores_album_ids_in_compare(
     assert edited is False  # album-id-only difference is NOT an edit
     after = await repo.get(second)
     assert after is not None and after.fate is ProposalFate.CONFIRMED
+
+
+# ---- f8b T10: narrow repo Protocol slices ----------------------------------
+
+
+def _protocol_members(proto: Any) -> list[str]:
+    return [m for m in dir(proto) if not m.startswith("_")]
+
+
+def test_repo_satisfies_every_slice() -> None:
+    from libs.flows.observer_proposals import (
+        ProposalPressSide,
+        ProposalRaiseSide,
+        ProposalStateReader,
+        ProposalSweepSide,
+    )
+
+    for proto in (
+        ProposalRaiseSide,
+        ProposalPressSide,
+        ProposalStateReader,
+        ProposalSweepSide,
+    ):
+        missing = [
+            m for m in _protocol_members(proto) if not hasattr(ObserverProposalsRepo, m)
+        ]
+        assert not missing, (proto, missing)
+
+
+async def test_container_resolves_each_slice_to_the_same_repo() -> None:
+    import asyncpg
+    from dishka import Provider, Scope, make_async_container, provide
+
+    from libs.flows.observer_proposals import (
+        ProposalPressSide,
+        ProposalRaiseSide,
+        ProposalStateReader,
+        ProposalSweepSide,
+    )
+    from libs.providers.observer_proposals import ObserverProposalsProvider
+
+    class _Pool(Provider):
+        @provide(scope=Scope.APP)
+        def pool(self) -> asyncpg.Pool:
+            return AsyncMock(spec=asyncpg.Pool)
+
+    container = make_async_container(_Pool(), ObserverProposalsProvider())
+    try:
+        raise_side = await container.get(ProposalRaiseSide)
+        press_side = await container.get(ProposalPressSide)
+        state_side = await container.get(ProposalStateReader)
+        sweep_side = await container.get(ProposalSweepSide)
+        repo = await container.get(ObserverProposalsRepo)
+        assert raise_side is press_side is state_side is sweep_side is repo
+    finally:
+        await container.close()

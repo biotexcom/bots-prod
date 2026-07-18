@@ -37,7 +37,7 @@ from libs.flows.brain_dialog import (
 )
 from libs.flows.observer_proposals import (
     FateHookSeams,
-    ObserverProposalsRepo,
+    ProposalRaiseSide,
     TriggerSpan,
     build_reply_fate_hook,
     build_strip_keyboard_cb,
@@ -283,7 +283,7 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
             logger.info(
                 "doctor_dialog_turn", input=prompt, batch=len(entries), **log_extra
             )
-            proposals = await request.get(ObserverProposalsRepo)
+            proposals = await request.get(ProposalRaiseSide)
             sender = await request.get(GroupSender)
             # f8a: the case duty doctor is the finger every decision confirm
             # waits for — stamped on the raise so the press gate reads it.

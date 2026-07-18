@@ -17,7 +17,7 @@ from apps.doctor.services.dialog_service import DoctorDialogService
 from apps.doctor.services.relay_executor import RelayExecutor
 from libs.doctor_link import CandidateDoctorSink, CaseHistoryReader
 from libs.flows.delivered_refs import DeliveredRefsRepo
-from libs.flows.observer_proposals import ObserverProposalsRepo
+from libs.flows.observer_proposals import ProposalPressSide, ProposalStateReader
 from libs.lab_link import CollectedSetReader, LabDispatcher
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.telegram.group_sender import GroupSender
@@ -33,7 +33,7 @@ class DoctorDialogProvider(Provider):
         checker: ManagerAuthChecker,
         history: CaseHistoryReader,
         collected: CollectedSetReader,
-        proposals: ObserverProposalsRepo,
+        proposals: ProposalStateReader,
         delivered: DeliveredRefsRepo,
     ) -> DoctorDialogService:
         return DoctorDialogService(
@@ -52,7 +52,7 @@ class DoctorDialogProvider(Provider):
         self,
         bot: Bot,
         registry: DoctorRegistry,
-        proposals: ObserverProposalsRepo,
+        proposals: ProposalPressSide,
         sink: CandidateDoctorSink,
         contacts: ContactByIdReader,
         checker: ManagerAuthChecker,

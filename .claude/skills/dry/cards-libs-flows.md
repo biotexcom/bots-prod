@@ -3,6 +3,7 @@
 ## Contents
 - `libs.flows.topic_turns` — per-topic Redis line queue + debounce/FIFO conductor
 - `libs.flows.observer_proposals` — observer proposal fate persistence + STATE lines
+- `libs.flows.observer_protocols` — narrow DI §14 slices of the fate repo
 - `libs.flows.delivered_refs` — deliveries map: (chat, message) → what the bot delivered
 
 ### libs.flows.topic_turns
@@ -120,3 +121,24 @@
 - **Example:** `await record_delivered_ref(repo, chat_id=cfg.tg_group_id,
   message_id=mid, thread_id=case.topic_thread_id, kind=DeliveredKind.FILE,
   ref={"file_no": 1, "file_id": fid, "case_id": case_id}, case_id=case_id)`.
+
+### libs.flows.observer_protocols
+`libs/flows/observer_protocols.py`
+**Card scope:** paths `libs/flows/observer_protocols.py` · verified f8b-T10
+- **Use when:** a consumer needs to inject ONLY the slice of the fate repo it
+  uses (DI §14) — `ProposalRaiseSide` (insert/set_msg_id/mark_superseded/
+  pending_of_kind/record_album_msg_ids — the fate hook, propose_relay, runners),
+  `ProposalPressSide` (get/latest_pending/pending_by_msg_id/set_fate/
+  chain_first_payload/relay stamps/album_ids_for_topic — press handlers +
+  RelayExecutor), `ProposalStateReader` (pending_for_topic/open_relays/
+  recent_confirmed_relays — the STATE composers), `ProposalSweepSide`
+  (expire_pending_for_topic — the cron sweeps). The provider yields them via
+  `AnyOf` so all keys resolve to the ONE `ObserverProposalsRepo`. Re-exported
+  from `observer_proposals` for a stable import path (split out only to keep
+  that file under the size cap).
+- **Extension points:** a new repo method joins the slice its consumers use; the
+  structural-conformance test asserts the repo satisfies every slice.
+- **NOT for / do not merge with:** `ObserverProposalsRepo` (the concrete impl —
+  these are its typed surfaces); a consumer that genuinely spans slices injects
+  the concrete repo.
+- **Example** (a press handler): `proposals: FromDishka[ProposalPressSide]`.

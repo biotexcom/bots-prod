@@ -50,8 +50,8 @@ from libs.flows.brain_dialog import BrainDialogSG, confirm_turn
 from libs.flows.observer_proposals import (
     DesignatedPresser,
     ObserverProposalKind,
-    ObserverProposalsRepo,
     ProposalFate,
+    ProposalPressSide,
     ProposalRow,
     collect_dialog_screen_ids,
     resolve_pending_row,
@@ -177,7 +177,7 @@ def create_doctor_dialog_router() -> Router:
         board: FromDishka[DoctorBoardService],
         manager: FromDishka[DoctorOperatorProcessManager],
         conductor: FromDishka[TopicTurnConductor],
-        proposals: FromDishka[ObserverProposalsRepo],
+        proposals: FromDishka[ProposalPressSide],
     ) -> None:
         await _run_doctor_confirm(
             cb,
@@ -202,7 +202,7 @@ def create_doctor_dialog_router() -> Router:
         state: FSMContext,
         callback_answer: CallbackAnswer,
         dialog: FromDishka[DoctorDialogService],
-        proposals: FromDishka[ObserverProposalsRepo],
+        proposals: FromDishka[ProposalPressSide],
     ) -> None:
         await _run_doctor_edit(cb, state, callback_answer, dialog, proposals)
 
@@ -218,7 +218,7 @@ def create_doctor_dialog_router() -> Router:
         callback_answer: CallbackAnswer,
         dialog: FromDishka[DoctorDialogService],
         manager: FromDishka[DoctorOperatorProcessManager],
-        proposals: FromDishka[ObserverProposalsRepo],
+        proposals: FromDishka[ProposalPressSide],
         conductor: FromDishka[TopicTurnConductor],
     ) -> None:
         await _run_doctor_cancel(
@@ -233,7 +233,7 @@ async def _run_doctor_edit(
     state: FSMContext,
     callback_answer: CallbackAnswer,
     dialog: DoctorDialogService,
-    proposals: ObserverProposalsRepo,
+    proposals: ProposalPressSide,
 ) -> None:
     """✏️ under the SAME rights gate as ✅ (f8a §4.1 — the gate, not the topic
     lock: ✏️ mutates nothing, so it needs no serialization): a wrong presser is
@@ -266,7 +266,7 @@ async def _run_doctor_cancel(
     callback_answer: CallbackAnswer,
     dialog: DoctorDialogService,
     manager: DoctorOperatorProcessManager,
-    proposals: ObserverProposalsRepo,
+    proposals: ProposalPressSide,
     conductor: TopicTurnConductor,
 ) -> None:
     """◀ — the SAME rights gate as ✅ (f8a §4.1), then delete-at-press (owner
@@ -379,7 +379,7 @@ async def _press_gate(
     callback_answer: CallbackAnswer,
     *,
     dialog: DoctorDialogService,
-    proposals: ObserverProposalsRepo,
+    proposals: ProposalPressSide,
     topic: TopicCase,
     data: dict[str, Any],
     presser_id: int,
@@ -478,7 +478,7 @@ async def _press_gate(
 
 
 async def _write_decision_fate(
-    proposals: ObserverProposalsRepo,
+    proposals: ProposalPressSide,
     row: ProposalRow,
     *,
     actor_role: str | None,
@@ -547,7 +547,7 @@ async def _delete_dialog_screen(
 
 
 async def _pending_or_drop(
-    proposals: ObserverProposalsRepo,
+    proposals: ProposalPressSide,
     row_id: int,
     *,
     presser_id: int,
@@ -574,7 +574,7 @@ async def _execute_relay(
     row: ProposalRow,
     presser_id: int,
     topic: TopicCase,
-    proposals: ObserverProposalsRepo,
+    proposals: ProposalPressSide,
     log_extra: dict[str, Any],
 ) -> None:
     """Task 8: the deterministic send from the row payload (fork B-ii).
@@ -603,7 +603,7 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
     board: DoctorBoardService,
     manager: DoctorOperatorProcessManager,
     conductor: TopicTurnConductor,
-    proposals: ObserverProposalsRepo,
+    proposals: ProposalPressSide,
 ) -> None:
     """✅ — commit-what-is-on-screen (f7 §4.5 steps 1-6): resolve the ROW, gate
     decision kinds by the matrix, flash the toast, then run the press body

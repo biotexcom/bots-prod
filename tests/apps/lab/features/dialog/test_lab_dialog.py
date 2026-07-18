@@ -15,7 +15,7 @@ from aiogram import Bot
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.memory import MemoryStorage
-from dishka import Provider, Scope, make_async_container, provide
+from dishka import AnyOf, Provider, Scope, make_async_container, provide
 from fakeredis.aioredis import FakeRedis
 
 from apps.lab.config import LabConfig
@@ -32,7 +32,11 @@ from libs.flows.observer_proposals import (
     ObserverProposalsRepo,
     ProposalConfidence,
     ProposalFate,
+    ProposalPressSide,
+    ProposalRaiseSide,
     ProposalRow,
+    ProposalStateReader,
+    ProposalSweepSide,
 )
 from libs.flows.topic_turns import (
     BatchInfo,
@@ -119,7 +123,15 @@ class _Deps(Provider):
         await self._m.sender.stop()
 
     @provide(scope=Scope.REQUEST)
-    def proposals(self) -> ObserverProposalsRepo:
+    def proposals(
+        self,
+    ) -> AnyOf[
+        ObserverProposalsRepo,
+        ProposalRaiseSide,
+        ProposalPressSide,
+        ProposalStateReader,
+        ProposalSweepSide,
+    ]:
         return self._m.proposals
 
     @provide(scope=Scope.REQUEST)
@@ -272,6 +284,10 @@ def _runner_container(mocks: _Mocks, storage: BaseStorage) -> _FakeContainer:
             BaseStorage: storage,
             TopicTurnQueue: TopicTurnQueue(FakeRedis(decode_responses=True)),
             ObserverProposalsRepo: mocks.proposals,
+            ProposalRaiseSide: mocks.proposals,
+            ProposalPressSide: mocks.proposals,
+            ProposalStateReader: mocks.proposals,
+            ProposalSweepSide: mocks.proposals,
             DeliveredRefsRepo: mocks.delivered,
             GroupSender: mocks.sender,
         }

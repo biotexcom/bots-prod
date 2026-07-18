@@ -43,7 +43,8 @@ from libs.flows.delivered_refs import (
 )
 from libs.flows.observer_proposals import (
     FateHookSeams,
-    ObserverProposalsRepo,
+    ProposalRaiseSide,
+    ProposalStateReader,
     TriggerSpan,
     build_observer_state_lines,
     build_reply_fate_hook,
@@ -192,7 +193,7 @@ def _tool_context(
 
 
 async def _with_observer_head(
-    place: str, proposals: ObserverProposalsRepo, key: TopicKey
+    place: str, proposals: ProposalStateReader, key: TopicKey
 ) -> str:
     """f7 Clarify 15: append the observer STATE lines to the place head on the
     FIRST turn only (the K-6 staleness contract)."""
@@ -204,6 +205,84 @@ async def _with_observer_head(
     if not lines:
         return place
     return place + "\n" + "\n".join(lines)
+
+
+async def _resolve_lab_replies(
+    request: AsyncContainer,
+    key: TopicKey,
+    lines: tuple[TopicLine, ...],
+    *,
+    send: LabSend | None,
+) -> dict[int, DeliveredRef]:
+    """f8b row 17 / C13: reply→file resolution on GIRL topics only (General has
+    no deliveries map yet — f8c). One batch round-trip when a reply is present."""
+    if send is None:
+        return {}
+    reply_ids = [
+        ln.reply_to_message_id for ln in lines if ln.reply_to_message_id is not None
+    ]
+    if not reply_ids:
+        return {}
+    delivered = await request.get(DeliveredRefsRepo)
+    return await delivered.get_many(key.chat_id, reply_ids)
+
+
+async def _lab_expected_line(
+    data: dict[str, Any],
+    *,
+    send: LabSend | None,
+    first_turn: bool,
+    thread_id: int | None,
+) -> str:
+    """ф6 T14: the ОЖИДАЕТСЯ line — composed once from the send snapshot (topic
+    dialogs only), carried on the FSM afterwards. An enhancement: a malformed
+    snapshot degrades to no line (logged at ERROR — a real data defect), never a
+    dead turn."""
+    if not first_turn:
+        return str(data.get("expected_line", ""))
+    if send is None:
+        return ""
+    try:
+        return expected_line_for_snapshot(
+            LabSnapshot.model_validate(send.snapshot), now=now_tashkent()
+        )
+    except ValidationError:
+        logger.exception(
+            "lab_expected_line_skipped", thread_id=thread_id, send_id=send.id
+        )
+        return ""
+
+
+async def _lab_observer_seam(
+    request: AsyncContainer,
+    state: FSMContext,
+    key: TopicKey,
+    data: dict[str, Any],
+    lines: tuple[TopicLine, ...],
+    *,
+    send: LabSend | None,
+) -> ObserverSeam | None:
+    """The girl-topic observer seam (f8b T2): ONE strip callback feeds both the
+    fate hook's seams and the engine's observer seam. C26/C13: the girl-less
+    General thread stays proposal-free (fate hook + strip land with f8c row 29),
+    so it gets no seam."""
+    if send is None:
+        return None
+    strip_cb = build_strip_keyboard_cb(await request.get(GroupSender), key.chat_id)
+    fate_hook = build_reply_fate_hook(
+        proposals=await request.get(ProposalRaiseSide),
+        state=state,
+        surface="lab",
+        contact_id=int(data["contact_id"]) if data.get("contact_id") else None,
+        topic=(key.chat_id, key.thread_id),
+        model=MODEL_SONNET,
+        trigger_span=TriggerSpan(
+            from_message_id=lines[0].message_id,
+            to_message_id=lines[-1].message_id,
+        ),
+        seams=FateHookSeams(strip_keyboard=strip_cb),
+    )
+    return ObserverSeam(on_reply_posted=fate_hook, strip_keyboard=strip_cb)
 
 
 def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
@@ -266,46 +345,16 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 state, cfg=cfg, send=send, initiator_id=lines[0].from_id
             )
             first_turn = not data.get("first_turn_done")
-            # ф6 T14: the ОЖИДАЕТСЯ line — composed once from the send snapshot
-            # (topic dialogs only), then carried on the FSM for later turns. It
-            # is an enhancement: a malformed snapshot degrades to no line, never
-            # a dead dialog turn.
             if first_turn and send is not None:
                 place = await _with_observer_head(
-                    place, await request.get(ObserverProposalsRepo), key
+                    place, await request.get(ProposalStateReader), key
                 )
-                try:
-                    expected = expected_line_for_snapshot(
-                        LabSnapshot.model_validate(send.snapshot), now=now_tashkent()
-                    )
-                except ValidationError:
-                    # A malformed snapshot degrades to no line (never a dead
-                    # turn) — but a snapshot that fails validation is a real data
-                    # defect, so log at ERROR with the traceback so it reaches
-                    # the error topic (error-handling.md §3); duplicate
-                    # suppression keeps a systemic break from spamming it.
-                    logger.exception(
-                        "lab_expected_line_skipped",
-                        thread_id=thread_id,
-                        send_id=send.id,
-                    )
-                    expected = ""
-            elif first_turn:
-                expected = ""
-            else:
-                expected = str(data.get("expected_line", ""))
+            expected = await _lab_expected_line(
+                data, send=send, first_turn=first_turn, thread_id=thread_id
+            )
             # f8b row 17 / C13: reply→file resolution runs on GIRL topics only
             # (General has no deliveries map yet — f8c). One batch round-trip.
-            resolved: dict[int, DeliveredRef] = {}
-            if send is not None:
-                reply_ids = [
-                    ln.reply_to_message_id
-                    for ln in lines
-                    if ln.reply_to_message_id is not None
-                ]
-                if reply_ids:
-                    delivered = await request.get(DeliveredRefsRepo)
-                    resolved = await delivered.get_many(key.chat_id, reply_ids)
+            resolved = await _resolve_lab_replies(request, key, lines, send=send)
             prompt = _compose_prompt(
                 place,
                 lines,
@@ -339,33 +388,9 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 "send_id": data.get("send_id"),
             }
             logger.info("lab_dialog_turn", input=prompt, batch=len(lines), **log_extra)
-            # C26/C13: the girl-less General thread stays proposal-free (f8b) —
-            # no observer seam there (fate hook + strip land with f8c row 29).
-            observer_seam: ObserverSeam | None = None
-            if send is not None:
-                # f8b T2: ONE strip callback feeds both the fate hook's seams
-                # and the engine's observer seam.
-                strip_cb = build_strip_keyboard_cb(
-                    await request.get(GroupSender), key.chat_id
-                )
-                fate_hook = build_reply_fate_hook(
-                    proposals=await request.get(ObserverProposalsRepo),
-                    state=state,
-                    surface="lab",
-                    contact_id=(
-                        int(data["contact_id"]) if data.get("contact_id") else None
-                    ),
-                    topic=(key.chat_id, key.thread_id),
-                    model=MODEL_SONNET,
-                    trigger_span=TriggerSpan(
-                        from_message_id=lines[0].message_id,
-                        to_message_id=lines[-1].message_id,
-                    ),
-                    seams=FateHookSeams(strip_keyboard=strip_cb),
-                )
-                observer_seam = ObserverSeam(
-                    on_reply_posted=fate_hook, strip_keyboard=strip_cb
-                )
+            observer_seam = await _lab_observer_seam(
+                request, state, key, data, lines, send=send
+            )
             deps = _deps(
                 cfg,
                 dialog_key=dialog_key,

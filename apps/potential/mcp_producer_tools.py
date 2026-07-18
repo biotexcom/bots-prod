@@ -45,7 +45,7 @@ from apps.potential.services.track_state.verdict_plan import compute_verdict_pla
 from libs.core.timezone import TASHKENT, business_today
 from libs.doctor_link import DoctorCaseNotFoundError, DoctorDispatcher
 from libs.files.repo import FilesRepository
-from libs.flows.observer_proposals import ObserverProposalsRepo
+from libs.flows.observer_proposals import ProposalPressSide
 from libs.lab_link import LabDispatcher, LabLinkProgram, LabNotLoadedError
 from libs.llm.mcp.registry import (
     AssistantTool,
@@ -1044,7 +1044,7 @@ async def _close_answered_inbox_item(
             created_by=ctx.telegram_id,
         )
         if group_key is not None:
-            proposals = await ctx.container.get(ObserverProposalsRepo)
+            proposals = await ctx.container.get(ProposalPressSide)
             await proposals.record_relay_answered(int(group_key), answer_msg_id)
     except Exception:
         logger.exception(

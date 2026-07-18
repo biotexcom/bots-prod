@@ -17,7 +17,7 @@ import structlog
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import BaseStorage
 from aiogram.fsm.storage.memory import MemoryStorage
-from dishka import Provider, Scope, make_async_container, provide
+from dishka import AnyOf, Provider, Scope, make_async_container, provide
 from fakeredis.aioredis import FakeRedis
 
 from apps.doctor.config import DoctorGroupConfig, DoctorRegistry, DutyRow
@@ -35,7 +35,11 @@ from libs.flows.observer_proposals import (
     ObserverProposalsRepo,
     ProposalConfidence,
     ProposalFate,
+    ProposalPressSide,
+    ProposalRaiseSide,
     ProposalRow,
+    ProposalStateReader,
+    ProposalSweepSide,
 )
 from libs.flows.topic_turns import (
     TopicKey,
@@ -150,7 +154,15 @@ class _Deps(Provider):
         return self._conductor
 
     @provide(scope=Scope.APP)
-    def proposals(self) -> ObserverProposalsRepo:
+    def proposals(
+        self,
+    ) -> AnyOf[
+        ObserverProposalsRepo,
+        ProposalRaiseSide,
+        ProposalPressSide,
+        ProposalStateReader,
+        ProposalSweepSide,
+    ]:
         return cast(ObserverProposalsRepo, self._m["proposals"])
 
     @provide(scope=Scope.APP)

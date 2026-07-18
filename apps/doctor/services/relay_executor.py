@@ -41,7 +41,7 @@ if TYPE_CHECKING:
     from apps.doctor.services.dialog_service import TopicCase
     from libs.doctor_link import CandidateDoctorSink
     from libs.flows.delivered_refs import DeliveredRefsRepo
-    from libs.flows.observer_proposals import ObserverProposalsRepo, ProposalRow
+    from libs.flows.observer_proposals import ProposalPressSide, ProposalRow
     from libs.lab_link import LabDispatcher
     from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
     from libs.telegram.group_sender import GroupSender
@@ -72,7 +72,7 @@ class RelayExecutor:
         *,
         bot: Bot,
         registry: DoctorRegistry,
-        proposals: ObserverProposalsRepo,
+        proposals: ProposalPressSide,
         sink: CandidateDoctorSink,
         contacts: ContactByIdReader,
         checker: ManagerAuthChecker,

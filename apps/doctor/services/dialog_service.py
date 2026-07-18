@@ -29,7 +29,7 @@ from libs.doctor_link import CaseHistoryReader
 from libs.flows.delivered_refs import DeliveredRefsRepo, reply_line_suffix
 from libs.flows.observer_proposals import (
     DesignatedPresser,
-    ObserverProposalsRepo,
+    ProposalStateReader,
     build_observer_state_lines,
 )
 from libs.flows.topic_turns import REBUILD_LINE, TopicLine
@@ -76,7 +76,7 @@ class DoctorDialogService:
         checker: ManagerAuthChecker,
         history: CaseHistoryReader,
         collected: CollectedSetReader,
-        proposals: ObserverProposalsRepo,
+        proposals: ProposalStateReader,
         delivered: DeliveredRefsRepo,
     ) -> None:
         self._registry = registry

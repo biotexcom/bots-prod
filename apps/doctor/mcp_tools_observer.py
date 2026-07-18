@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -36,10 +36,10 @@ from libs.flows.brain_dialog import confirm_keyboard
 from libs.flows.observer_proposals import (
     DesignatedPresser,
     ObserverProposalKind,
-    ObserverProposalsRepo,
     PressClass,
     PresserCriterion,
     ProposalConfidence,
+    ProposalRaiseSide,
     ProposalRow,
     RelayOutPayload,
     build_strip_keyboard_cb,
@@ -368,52 +368,48 @@ async def _relay_presser(
     return presser, PresserCriterion.AUTHOR_RELAY
 
 
-async def _send_relay_files(
-    sender: GroupSender,
-    chat_id: int,
-    thread_id: int,
-    file_ids: list[str],
-    kind_by_id: Mapping[str, str],
-) -> list[int]:
-    """Attach the relay's resolved files under the proposal as native albums
-    (f8b §4.9: photos+videos in one album, documents in their own, videos ride
-    natively — closing the old preview's documents-only gap). Returns every
-    posted album message id."""
-    pairs = [(fid, kind_by_id.get(fid, "document")) for fid in file_ids]
-    return await post_file_albums(sender, chat_id, thread_id, pairs)
+@dataclass(frozen=True, slots=True)
+class _RelayPost:
+    """The post-side identity/routing of a raised relay (bundled to keep the
+    stamp seam below the argument cap)."""
+
+    pid: int | None
+    prev: ProposalRow | None
+    posted_msg_id: int
+    chat_id: int
+    thread_id: int
+    surface: str
 
 
-async def _stamp_posted_relay(  # noqa: PLR0913 — the post-side bookkeeping bundle
-    proposals: ObserverProposalsRepo,
+async def _stamp_posted_relay(
+    proposals: ProposalRaiseSide,
     sender: GroupSender,
-    *,
-    pid: int | None,
-    prev: ProposalRow | None,
-    posted_msg_id: int,
-    chat_id: int,
-    thread_id: int,
-    file_ids: list[str],
-    kind_by_id: Mapping[str, str],
-    surface: str,
+    post: _RelayPost,
+    pairs: Sequence[tuple[str, str]],
 ) -> None:
-    """Post the relay's files as albums, then (when the fate row exists) stamp
-    the proposal msg id + album ids and supersede the previous pending relay."""
-    album_ids = await _send_relay_files(
-        sender, chat_id, thread_id, file_ids, kind_by_id
-    )
-    if pid is None:
+    """Post the relay's files as native albums (f8b §4.9: photos+videos in one
+    album, documents in their own, videos native — closes the old preview's
+    documents-only gap), then (when the fate row exists) stamp the proposal msg
+    id + album ids and supersede the previous pending relay."""
+    album_ids = await post_file_albums(sender, post.chat_id, post.thread_id, pairs)
+    if post.pid is None:
         return
-    await proposals.set_msg_id(pid, posted_msg_id)
+    await proposals.set_msg_id(post.pid, post.posted_msg_id)
     if album_ids:
-        await proposals.record_album_msg_ids(pid, album_ids)
-    if prev is not None:
+        await proposals.record_album_msg_ids(post.pid, album_ids)
+    if post.prev is not None:
         await _supersede_prev_relay(
-            proposals, prev, pid, sender=sender, chat_id=chat_id, surface=surface
+            proposals,
+            post.prev,
+            post.pid,
+            sender=sender,
+            chat_id=post.chat_id,
+            surface=post.surface,
         )
 
 
 async def _supersede_prev_relay(
-    proposals: ObserverProposalsRepo,
+    proposals: ProposalRaiseSide,
     prev: ProposalRow,
     pid: int,
     *,
@@ -455,7 +451,7 @@ async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResu
     if not isinstance(presser_result, tuple):
         return presser_result
     presser, criterion = presser_result
-    proposals = await ctx.container.get(ObserverProposalsRepo)
+    proposals = await ctx.container.get(ProposalRaiseSide)
     kind_by_id = {
         ref.file_id: ref.kind for rnd in snapshot.rounds for ref in rnd.file_refs
     }
@@ -519,17 +515,19 @@ async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResu
         text=body,
         reply_markup=confirm_keyboard(),
     )
+    pairs = [(fid, kind_by_id.get(fid, "document")) for fid in valid.file_ids]
     await _stamp_posted_relay(
         proposals,
         sender,
-        pid=pid,
-        prev=prev,
-        posted_msg_id=posted.message_id,
-        chat_id=chat_id,
-        thread_id=thread_id,
-        file_ids=valid.file_ids,
-        kind_by_id=kind_by_id,
-        surface=surface,
+        _RelayPost(
+            pid=pid,
+            prev=prev,
+            posted_msg_id=posted.message_id,
+            chat_id=chat_id,
+            thread_id=thread_id,
+            surface=surface,
+        ),
+        pairs,
     )
     logger.info(
         "observer_proposal_raised",

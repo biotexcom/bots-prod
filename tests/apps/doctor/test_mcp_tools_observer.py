@@ -34,6 +34,7 @@ from libs.flows.observer_proposals import (
     ObserverProposalsRepo,
     PressClass,
     PresserCriterion,
+    ProposalRaiseSide,
 )
 from libs.llm.engine.document_reader import DocumentReaderService
 from libs.llm.mcp.registry import (
@@ -153,6 +154,7 @@ class _Container:
             DoctorCaseRepository: m.case_repo,
             DoctorRegistry: _registry(),
             ObserverProposalsRepo: m.proposals,
+            ProposalRaiseSide: m.proposals,
             GroupSender: m.sender,
             ContactByIdReader: m.contacts,
             DocumentReaderService: m.reader,

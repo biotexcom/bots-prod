@@ -41,8 +41,8 @@ from apps.lab.repositories.lab_repo import LabRepository
 from libs.core.timezone import now_tashkent
 from libs.flows.brain_dialog import BrainDialogSG
 from libs.flows.observer_proposals import (
-    ObserverProposalsRepo,
     ProposalFate,
+    ProposalPressSide,
     ProposalRow,
     collect_dialog_screen_ids,
     resolve_pending_row,
@@ -218,7 +218,7 @@ async def _run_lab_cancel(
         return
     data = await state.get_data()
     presser_id = cb.from_user.id
-    proposals = await dishka_container.get(ObserverProposalsRepo)
+    proposals = await dishka_container.get(ProposalPressSide)
     chat_id = cb.message.chat.id
     thread_id = cb.message.message_thread_id
     # Delete-at-press (owner revision 2026-07-18): the screen goes NOW,
@@ -369,7 +369,7 @@ async def _confirm_gate(
     registry: dict[int, LabConfig],
     container: AsyncContainer,
     data: dict[str, Any],
-) -> tuple[LabConfig, int, int, ObserverProposalsRepo, ProposalRow | None] | None:
+) -> tuple[LabConfig, int, int, ProposalPressSide, ProposalRow | None] | None:
     """The ✅ press gate (f8a §4.1 + §4.4): a live config; operator-only buttons;
     the General thread (F-2A-1: thread_id=None) is a logged drop, not a crash;
     an outdated press (a DIFFERENT proposal is pending than the pressed message)
@@ -388,7 +388,7 @@ async def _confirm_gate(
     thread_id = cb.message.message_thread_id
     chat_id = cb.message.chat.id
     pressed_msg_id = cb.message.message_id
-    proposals = await container.get(ObserverProposalsRepo)
+    proposals = await container.get(ProposalPressSide)
     row = await proposals.pending_by_msg_id(chat_id, thread_id, pressed_msg_id)
     fallback = (
         None
@@ -435,7 +435,7 @@ async def _confirm_gate(
 
 
 async def _write_cancel_fate(
-    proposals: ObserverProposalsRepo,
+    proposals: ProposalPressSide,
     data: dict[str, Any],
     *,
     chat_id: int,
