@@ -43,6 +43,8 @@ Create one todo per spine step; show every diff (Guardrails).
   this is the sanctioned tool, but still show diffs.
 - `.claude/rules/*` and `CLAUDE.md` repairs: apply ONLY after the owner's explicit go for that
   specific change — propose first, never land them in the same breath as the diagnosis.
+- A repair whose FIX needs production code changes (apps/libs beyond the instruction artifacts
+  and their guard tests) leaves harden scope — route it to the dev cycle (backlog/phase).
 
 ---
 
@@ -50,7 +52,10 @@ Create one todo per spine step; show every diff (Guardrails).
 
 ## 0. Live sources — every invocation (MANDATORY, first)
 Fetch TODAY's guidance before touching the target; model memory is never a source:
-- Claude Code / skill / hook / plugin mechanics → live official docs via a `claude-code-guide` agent.
+- Claude Code / skill / hook / plugin mechanics → live official docs via a `claude-code-guide`
+  agent; roster lacks it → a general-purpose agent whose prompt FORBIDS model memory and
+  requires fetching the official code.claude.com pages. The marker's `docs-fetch:` line
+  records the URLs either way.
 - External-world claims → WebSearch, verified at the primary source. Community patterns →
   optional input; re-verify each against a primary source before adopting. (Library-API claims
   inside the target → `context7`, conditional — see §2.)
@@ -78,6 +83,8 @@ Per-type deep references. Open the matching part FIRST — its recipe LEADS the 
 parts carry no frontmatter):
 - A skill / its parts → [skills.md](skills.md) (triggering mechanics, frontmatter map,
   invocation-health-first recipe — the most common target).
+- A GLOBAL skill (`~/.claude/skills/*`) → [skills-global.md](skills-global.md) (passport
+  standard, no-git owner-gated recipe, staleness clock, migration plan).
 - CLAUDE.md / memory file → [claude-md.md](claude-md.md) (loading chain, imports, tool map,
   content routing tree, RED set; recipe routes through the `claude-md-management` plugin).
 - `.claude/rules/*` rule → [rules.md](rules.md) (paths-scoping mechanics, promise-without-guard
@@ -94,8 +101,8 @@ defect BEFORE editing (RED above; a defect you cannot demonstrate is a proposal,
 edit → the SAME experiment goes GREEN. Probe cost scales with the edit: a 3-line insertion gets a
 single-agent simulated-state probe, never a full stage simulation. GREEN probes run in a SEPARATE
 fresh zero-context agent (cheapest adequate tier) — the fixer never grades its own repair. Commit
-with an explicit pathspec, stage and commit in SEPARATE Bash calls; journal the repair
-(process-observations / apply journal).
+with an explicit pathspec, stage and commit in SEPARATE Bash calls; journal the repair — one
+English row in `docs/development/process-observations.md` (that row IS the journal).
 
 ## 1. Intake — enumerate steps + claims
 Read the target in full. Extract: (a) its STEPS (numbered or implied — whatever they are);

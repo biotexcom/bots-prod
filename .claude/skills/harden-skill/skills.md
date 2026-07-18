@@ -2,10 +2,9 @@
 
 Loaded from harden-skill when the TARGET is a skill. MAP, not territory — re-verify every
 mechanic against the §0 fetch (`skills.md` on code.claude.com) before relying on it.
-Scope: PROJECT skills. Global `~/.claude/skills` (owner decision): NOT repaired autonomously —
-each repair only on the owner's explicit go, because no git lives there (no revert, no
-history) and the repo guards cannot reach it; the long-term fix is version-controlling the
-global skills first. Plugin skills stay READ-ONLY — propose upstream.
+Scope: PROJECT skills. A GLOBAL skill (`~/.claude/skills/*`) → open
+[skills-global.md](skills-global.md) ON TOP of this file (passport standard, no-git
+owner-gated recipe, staleness clock). Plugin skills stay READ-ONLY — propose upstream.
 
 ## Triggering mechanics — how a skill actually fires
 - Claude auto-invokes by SEMANTIC MATCH between the moment's context and the `description`

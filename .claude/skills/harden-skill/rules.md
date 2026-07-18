@@ -1,7 +1,8 @@
 # Rules repair reference (`.claude/rules/*.md`)
 
 Loaded from harden-skill when the TARGET is a rule file. MAP, not territory — re-verify every
-mechanic against the §0 fetch (`memory.md` rules sections) before relying on it.
+mechanic against the §0 fetch (the OFFICIAL docs page `code.claude.com/docs/en/memory`, rules
+sections — NOT the repo's own MEMORY.md) before relying on it.
 Scope: PROJECT rules and user-level `~/.claude/rules/` alike — same pipeline, same governance
 (caveat for user-level: `~/.claude` has no git — no revert, no history; extra care, always
 owner-gated).

@@ -21,7 +21,7 @@ rm -f others/harden/marker.md
 mv /tmp/harden-marker.bak others/harden/marker.md 2>/dev/null   # restore the LIVE marker
 ```
 
-## 2. All four mechanical guards in one line
+## 2. All guard suites in one line
 ```bash
 uv run pytest tests/test_skill_size_drift.py tests/test_hook_wiring_drift.py tests/test_tree_walk_helper_drift.py -q
 ```

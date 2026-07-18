@@ -5,7 +5,11 @@ the docs are the territory: every mechanic below is re-verified against the §0 
 (`memory.md` + `best-practices.md` on code.claude.com) before you rely on it; no number here
 is a gate by itself.
 Scope: ALL CLAUDE.md homes — project root, `~/.claude/CLAUDE.md`, `CLAUDE.local.md`,
-subdirectory CLAUDE.md files, and `@import`ed files.
+subdirectory CLAUDE.md files, and `@import`ed files. MEMORY files
+(`~/.claude/projects/*/memory/` + MEMORY.md) repair by the SAME recipe with two deltas: they
+live outside the repo (no git — show the full diff as the review artifact, back up first per
+skills-global.md §Repair) and the write-gate cannot reach them — marker discipline is the
+only trail.
 
 ## Loading mechanics a repair must respect
 - Precedence chain, root to leaf: managed policy → user (`~/.claude/CLAUDE.md`) → project

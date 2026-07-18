@@ -23,8 +23,10 @@ it; the event list and matcher rules evolve.
 - Execution: all matching hooks run in PARALLEL, deduplicated by command string; `timeout`
   per hook; env gives `$CLAUDE_PROJECT_DIR` (+ plugin vars); no controlling terminal —
   desktop signals go through `terminalSequence`, not `/dev/tty`.
-- New/changed hooks in settings load at SESSION START — a hook landed mid-session is not
-  live until the next session; say so in the hand-off.
+- Settings hook edits are picked up LIVE by a file watcher (doc-confirmed; also observed
+  same-session in this repo — audit 2026-07-18 refuted the earlier "next session" claim).
+  Plugin `hooks/hooks.json` reload behaviour is UNVERIFIED — treat as next-session until a
+  §0 fetch proves otherwise.
 
 ## Placement & speed laws
 - PreToolUse is a GATE (may block, exit 2); PostToolUse is CLEANUP (the action already
@@ -54,8 +56,9 @@ whose battery cannot be written (no deterministic trigger) is misdesigned — re
 2. Read the CURRENT script + its registration (settings/plugin/frontmatter — all homes).
 3. Battery → RED demonstrated → minimal edit → SAME battery green.
 4. House style: copy the bundled templates in `scripts/` where one fits; never hand-write
-   gate bash from memory; strip quoted segments before text-matching commands; JSON-validate
-   any settings edit; register by APPENDING to existing arrays.
+   gate bash from memory; classify git-commit commands ONLY via the shared
+   `lib-git-classify.sh` helper (source it — three hand-rolled copies produced audit F6);
+   JSON-validate any settings edit; register by APPENDING to existing arrays.
 5. Creating a BEHAVIOURAL hook from a conversation pattern → route through the `hookify`
    plugin instead of hand-rolling.
 
