@@ -26,6 +26,18 @@ it; the event list and matcher rules evolve.
 - New/changed hooks in settings load at SESSION START — a hook landed mid-session is not
   live until the next session; say so in the hand-off.
 
+## Placement & speed laws
+- PreToolUse is a GATE (may block, exit 2); PostToolUse is CLEANUP (the action already
+  happened — format, notify, never "undo"). Choose the event by whether blocking is needed.
+- Budget ~1 second per hook, narrowest possible matcher — a slow PreToolUse taxes EVERY
+  matching tool call; heavy work (network, test suites) moves to PostToolUse/Stop.
+- Profile-echo trap: hooks run in a non-interactive shell that sources the user profile —
+  one unconditional `echo` in `~/.bashrc` pollutes stdout and breaks JSON parsing for ALL
+  hooks at once.
+- Park wiring is drift-locked by `tests/test_hook_wiring_drift.py`: every hook file is wired
+  (registered in settings, or called by another hook/skill), every registration resolves to
+  an existing executable file.
+
 ## RED definitions for this type (prove BEFORE editing — the scenario battery)
 Build fake-stdin scenarios and read exit codes/output; the battery IS the proof, before and
 after:
