@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 80dbb4d6 · symbols 169 · documented 83 · undocumented 86 -->
+<!-- generated: 22a8ffe3 · symbols 169 · documented 83 · undocumented 86 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:175`
@@ -44,7 +44,7 @@
 
 ## create
 `create_board_router() -> Router` · `apps/lab/features/board/handlers.py:63`
-`create_lab_dialog_router() -> Router` · `apps/lab/features/dialog/handlers.py:83`
+`create_lab_dialog_router() -> Router` · `apps/lab/features/dialog/handlers.py:82`
 `create_send(contact_id, lab_id, program, passport_file_id, passport_name, appointment_date, note_uz) -> int` · `apps/lab/adapters/lab_link.py:31`
 `create_send(lab_id, program, passport_file_id, contact_id, appointment_date, note_uz) -> int` — INSERT a send (status announced) + its `announced` event, atomically. · `apps/lab/repositories/lab_repo.py:71`
 `create_send(lab_id, program, passport_file_id, passport_name, contact_id, appointment_date, note_uz) -> int` — Insert a send and post its state-1 card into the lab board topic. Seeds · `apps/lab/services/send_service.py:112`

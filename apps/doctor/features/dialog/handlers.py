@@ -17,7 +17,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from collections.abc import Awaitable, Callable, Coroutine
-from typing import Any, cast, get_args
+from typing import Any
 
 import structlog
 from aiogram import Bot, F, Router, flags
@@ -50,6 +50,7 @@ from libs.flows.observer_proposals import (
     ProposalFate,
     ProposalRow,
     resolve_pending_row,
+    write_confirmed_fate,
 )
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
@@ -58,11 +59,6 @@ from libs.llm.engine.claude_runner import leave_claude_surface
 from libs.models.enums import Surface
 from libs.telegram.delete_messages import delete_messages_chunked
 from libs.telegram.direct_address import is_direct_address
-from libs.templates.claude_banners import (
-    ClassifiedError,
-    ClaudeBannerTemplates,
-    ErrorCategory,
-)
 from libs.templates.flows import FlowPrompts
 from libs.templates.observer import ObserverTemplates
 from libs.templates.topic_group import TopicGroupTemplates
@@ -82,22 +78,6 @@ _DECISION_KINDS: dict[ObserverProposalKind, DecisionKind] = {
     ObserverProposalKind.PROGRAM_SWITCH: DecisionKind.PROGRAM_SWITCH,
 }
 
-# The valid ErrorCategory strings — a stashed press error outside this set (or
-# the literal "unknown") falls back to the generic banner (f8a §4.5).
-_ERROR_CATEGORIES: frozenset[str] = frozenset(get_args(ErrorCategory.__value__))
-
-
-def _stashed_error_banner(cat_str: str) -> str:
-    """The banner for a row's stashed `last_press_error` category — the next
-    press flashes it instead of the brain toast, then retries (f8a §4.5)."""
-    cat: ErrorCategory = (
-        cast(ErrorCategory, cat_str) if cat_str in _ERROR_CATEGORIES else "unknown"
-    )
-    return ClassifiedError(category=cat).banner_or(
-        FlowPrompts.brain_could_not_process()
-    )
-
-
 def _make_outcome_ok(
     tool_context: Any,
 ) -> Callable[[], Awaitable[bool]]:
@@ -111,19 +91,6 @@ def _make_outcome_ok(
         )
 
     return outcome_ok
-
-
-def _make_stash_cb(
-    proposals: ObserverProposalsRepo, row_id: int
-) -> Callable[[str | None], Awaitable[None]]:
-    """The confirm_turn `on_failure` seam (f8a §4.5): stash the failed press's
-    category on the row so the NEXT press re-toasts it and retries."""
-
-    async def _stash(category: str | None) -> None:
-        await proposals.set_press_error(row_id, category or "unknown")
-        logger.info("observer_press_error_stashed", pid=row_id, category=category)
-
-    return _stash
 
 
 async def _retire_live_keyboards(msg: Message, state: FSMContext) -> None:
@@ -259,8 +226,11 @@ def create_doctor_dialog_router() -> Router:
         dialog: FromDishka[DoctorDialogService],
         manager: FromDishka[DoctorOperatorProcessManager],
         proposals: FromDishka[ObserverProposalsRepo],
+        conductor: FromDishka[TopicTurnConductor],
     ) -> None:
-        await _run_doctor_cancel(cb, state, callback_answer, dialog, manager, proposals)
+        await _run_doctor_cancel(
+            cb, state, callback_answer, dialog, manager, proposals, conductor
+        )
 
     return router
 
@@ -272,9 +242,10 @@ async def _run_doctor_edit(
     dialog: DoctorDialogService,
     proposals: ObserverProposalsRepo,
 ) -> None:
-    """✏️ under the SAME lock as ✅ (f8a §4.1): a wrong presser is refused with a
-    toast; a legal presser's ✏️ stays a silent no-op (the typed correction
-    remains the edit, A4 unchanged; the middleware auto-answers)."""
+    """✏️ under the SAME rights gate as ✅ (f8a §4.1 — the gate, not the topic
+    lock: ✏️ mutates nothing, so it needs no serialization): a wrong presser is
+    refused with a toast; a legal presser's ✏️ stays a silent no-op (the typed
+    correction remains the edit, A4 unchanged; the middleware auto-answers)."""
     force_ru()
     assert cb.message is not None
     assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
@@ -303,17 +274,24 @@ async def _run_doctor_cancel(
     dialog: DoctorDialogService,
     manager: DoctorOperatorProcessManager,
     proposals: ObserverProposalsRepo,
+    conductor: TopicTurnConductor,
 ) -> None:
-    """◀ under the SAME lock as ✅ (f8a §4.1): a wrong presser is refused; else
-    the pending row is cancelled and the drafts cleaned up."""
+    """◀ — the SAME rights gate as ✅ (f8a §4.1), then delete-at-press (owner
+    revision 2026-07-18): the dialog messages leave the group immediately; the
+    fate write runs under the topic lock (`run_exclusive`), so a ◀ racing an
+    in-flight ✅ body waits for it and finds the row already resolved instead of
+    cancelling a committed decision (post-work reviewer blocker)."""
     assert cb.bot is not None
     assert cb.message is not None
     assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
     assert cb.from_user is not None
+    bot = cb.bot  # narrowed once — the closure below captures it
+    presser_id = cb.from_user.id
+    chat_id = cb.message.chat.id
     data = await state.get_data()
     case_id = int(data.get("case_id") or 0)
     topic = await dialog.case_for_topic(
-        chat_id=cb.message.chat.id, thread_id=cb.message.message_thread_id
+        chat_id=chat_id, thread_id=cb.message.message_thread_id
     )
     if topic is not None:
         gate = await _press_gate(
@@ -323,7 +301,7 @@ async def _run_doctor_cancel(
             proposals=proposals,
             topic=topic,
             data=data,
-            presser_id=cb.from_user.id,
+            presser_id=presser_id,
         )
         if gate is None:
             return  # refused / stale / outdated — nothing cancelled
@@ -333,32 +311,56 @@ async def _run_doctor_cancel(
         row = await resolve_pending_row(
             proposals,
             data,
-            chat_id=cb.message.chat.id,
+            chat_id=chat_id,
             thread_id=cb.message.message_thread_id,
         )
-    if row is not None:
-        await proposals.set_fate(
-            row.id, ProposalFate.CANCELLED, actor_id=cb.from_user.id
+    # Delete-at-press (owner revision): every bot dialog message goes NOW.
+    await _delete_dialog_screen(
+        bot,
+        chat_id,
+        data,
+        pressed_msg_id=cb.message.message_id,
+        proposal_msg_id=row.proposal_msg_id if row is not None else None,
+    )
+    key = TopicKey(chat_id=chat_id, thread_id=cb.message.message_thread_id)
+    flow_run_id = str(data.get("flow_run_id", ""))
+
+    async def _cancel_body() -> None:
+        if row is not None:
+            fresh = await proposals.get(row.id)
+            if fresh is not None and fresh.fate is not None:
+                # A racing ✅ body committed first (the sub-second double-tap
+                # window) and already closed the dialog — nothing to cancel.
+                logger.info(
+                    "observer_press_already_resolved",
+                    manager_id=presser_id,
+                    case_id=case_id,
+                    pid=row.id,
+                )
+                return
+            if fresh is not None:
+                await proposals.set_fate(
+                    fresh.id, ProposalFate.CANCELLED, actor_id=presser_id
+                )
+                logger.info(
+                    "observer_proposal_cancelled",
+                    pid=fresh.id,
+                    kind=fresh.kind.value,
+                    manager_id=presser_id,
+                )
+        await state.clear()
+        await leave_claude_surface(
+            case_id,
+            (manager,),
+            operator_id=int(data.get("initiator_id") or presser_id),
         )
         logger.info(
-            "observer_proposal_cancelled",
-            pid=row.id,
-            kind=row.kind.value,
-            manager_id=cb.from_user.id,
+            "doctor_dialog_cancelled",
+            case_id=case_id,
+            flow_run_id=flow_run_id,
         )
-    draft_ids = [int(i) for i in data.get("dialog_msg_ids", [])]
-    await delete_messages_chunked(cb.bot, cb.message.chat.id, draft_ids)
-    await state.clear()
-    await leave_claude_surface(
-        case_id,
-        (manager,),
-        operator_id=int(data.get("initiator_id") or cb.from_user.id),
-    )
-    logger.info(
-        "doctor_dialog_cancelled",
-        case_id=case_id,
-        flow_run_id=str(data.get("flow_run_id", "")),
-    )
+
+    conductor.run_exclusive(key, _cancel_body)
 
 
 def _required_presser(row: ProposalRow) -> DesignatedPresser | None:
@@ -432,6 +434,21 @@ async def _press_gate(
     if required is None and decision_kind is not None:
         # A legacy decision row (NULL columns) falls back to the case duty doctor.
         required = await dialog.designated_presser_for(topic)
+        if required is None:
+            # Post-work reviewer blocker: a decision with NO resolvable presser
+            # (registry mis-seed / roster rotation) must fail CLOSED, never fall
+            # through to an ungated commit. Mirrors `_relay_presser`'s refuse.
+            with contextlib.suppress(TelegramBadRequest):
+                await cb.answer(text=TopicGroupTemplates.no_access())
+            callback_answer.disable()
+            logger.error(
+                "observer_press_refused_no_designated_presser",
+                case_id=topic.case.id,
+                manager_id=presser_id,
+                pid=row.id,
+                kind=row.kind.value,
+            )
+            return None
     if required is not None and required.telegram_id != presser_id:
         await proposals.bump_wrong_role(row.id)
         if await dialog.is_clinic_member(topic, telegram_id=presser_id):
@@ -471,32 +488,41 @@ async def _write_decision_fate(
     effect_id: int | None,
 ) -> None:
     """Clarify 14: committed == chain head → confirmed; differing →
-    edited_confirmed with the {first, final} diff."""
-    first = await proposals.chain_first_payload(row.id)
-    if first == row.payload:
-        await proposals.set_fate(
-            row.id,
-            ProposalFate.CONFIRMED,
-            actor_id=presser_id,
-            actor_role=actor_role,
-            effect_event_id=effect_id,
-        )
-    else:
-        await proposals.set_fate(
-            row.id,
-            ProposalFate.EDITED_CONFIRMED,
-            actor_id=presser_id,
-            actor_role=actor_role,
-            edit_diff={"first": first, "final": row.payload},
-            effect_event_id=effect_id,
-        )
+    edited_confirmed with the {first, final} diff (shared helper — post-work
+    dedup)."""
+    edited = await write_confirmed_fate(
+        proposals,
+        row,
+        presser_id=presser_id,
+        actor_role=actor_role,
+        effect_event_id=effect_id,
+    )
     logger.info(
         "observer_proposal_confirmed",
         pid=row.id,
         kind=row.kind.value,
-        edited=first != row.payload,
+        edited=edited,
         manager_id=presser_id,
     )
+
+
+async def _delete_dialog_screen(
+    bot: Bot,
+    chat_id: int,
+    data: dict[str, Any],
+    *,
+    pressed_msg_id: int,
+    proposal_msg_id: int | None,
+) -> int:
+    """Owner revision 2026-07-18 (delete-at-press): every bot dialog message —
+    the pressed confirm, the drafts, a relay's tool-posted proposal — leaves the
+    group the moment a press passes the gate. Returns how many were deleted."""
+    ids = {int(i) for i in data.get("dialog_msg_ids", [])}
+    ids.add(pressed_msg_id)
+    if proposal_msg_id is not None:
+        ids.add(proposal_msg_id)
+    await delete_messages_chunked(bot, chat_id, sorted(ids))
+    return len(ids)
 
 
 async def _pending_or_drop(
@@ -532,24 +558,19 @@ async def _execute_relay(
 ) -> None:
     """Task 8: the deterministic send from the row payload (fork B-ii).
     Resolved from the REQUEST container — a 6th FromDishka would break the
-    handlers.md §2 cap; the press seam already carries it. Post-work CR: a
-    failure AFTER the DM/lab post already landed must never die as a generic
-    task error — page the error topic with the relay identity; buttons stay
-    for the G7 retry (the executor skips an already-delivered leg via the
-    relay stamp). f8a §4.5: stash the failure's category so the NEXT press
-    re-toasts it."""
+    handlers.md §2 cap; the press seam already carries it. Owner revision
+    2026-07-18: the proposal screen is already deleted at the press, so a
+    failure here has NO group surface — page the error topic with the relay
+    identity (the row + its payload persist in the DB for the manual replay)."""
     executor = await dishka_container.get(RelayExecutor)
     try:
         await executor.execute(row=row, presser_id=presser_id, topic=topic)
-    except Exception as exc:
+    except Exception:
         logger.exception(
             "observer_relay_execute_failed",
             manager_id=presser_id,
             **log_extra,
         )
-        category = ClaudeBannerTemplates.classify_error(str(exc)).category
-        with contextlib.suppress(Exception):
-            await proposals.set_press_error(row.id, category)
 
 
 async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
@@ -614,15 +635,25 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
     }
     key = TopicKey(chat_id=cb.message.chat.id, thread_id=cb.message.message_thread_id)
 
-    # 3. Flash the toast. NO strip here (f8a §4.5): a failed press keeps live
-    # buttons. A row carrying a stashed press error (a previous failed press)
-    # flashes THAT banner instead of the brain toast, then retries.
-    override = (
-        _stashed_error_banner(row.last_press_error)
-        if row.last_press_error
-        else None
+    # 3. Flash the toast, then DELETE-AT-PRESS (owner revision 2026-07-18):
+    # every bot dialog message — pressed confirm, drafts, a relay's tool-posted
+    # proposal — leaves the group NOW. The recording runs in the background and
+    # the presser never learns about it; a background failure pages the error
+    # topic and is repaired by a manual owner operation.
+    await _flash_toast(cb, callback_answer, data)
+    deleted = await _delete_dialog_screen(
+        bot,
+        message.chat.id,
+        data,
+        pressed_msg_id=message.message_id,
+        proposal_msg_id=row.proposal_msg_id,
     )
-    await _flash_toast(cb, callback_answer, data, toast_override=override)
+    logger.info(
+        "observer_confirmation_deleted",
+        kind=row.kind.value,
+        count=deleted,
+        **log_extra,
+    )
 
     tool_context = _tool_context(
         bot=cb.bot,
@@ -651,14 +682,8 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
             # `verdict_committed` — constructing the enum FAILS LOUD if the two
             # signals ever drift (a rejected girl once rendered as accepted).
             kind = DoctorVerdictKind(signals.verdict_kind or "")
-            # f8a §4.3: the pressed confirm BECOMES the pinned verdict record
-            # (edited in place); the earlier bot replies are the drafts to delete.
-            record_msg_id = message.message_id
-            draft_ids = [
-                int(i)
-                for i in fresh.get("dialog_msg_ids", [])
-                if int(i) != record_msg_id
-            ]
+            # Owner revision 2026-07-18: the pressed confirm was deleted AT the
+            # press, so the verdict record is always POSTED FRESH + pinned.
             await board.commit_verdict_surface(
                 case_id=case.id,
                 thread_id=thread_id,
@@ -668,23 +693,11 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
                     has_treatment=signals.verdict_has_treatment,
                     has_analyses=signals.verdict_has_analyses,
                 ),
-                record_msg_id=record_msg_id,
-                draft_ids=draft_ids,
                 actor_id=cb.from_user.id,
-                bot=bot,
             )
-        else:
-            # A non-verdict decision (repeat-entry / program-switch): R3 deletes
-            # ALL bot ids INCLUDING the pressed confirm (the recolor + card +
-            # journal are the record — nothing to keep in the topic).
-            deleted = [int(i) for i in fresh.get("dialog_msg_ids", [])]
-            await delete_messages_chunked(bot, message.chat.id, deleted)
-            logger.info(
-                "observer_confirmation_deleted",
-                pid=row.id,
-                kind=row.kind.value,
-                count=len(deleted),
-            )
+        # A non-verdict decision (repeat-entry / program-switch) needs no
+        # surface work: the confirmation was deleted at the press; the recolor
+        # + card + journal are the record (R3).
         await state.clear()
         await leave_claude_surface(
             case.id,
@@ -730,7 +743,19 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
             on_success=_on_success,
             log_extra=log_extra,
             silent_failure=True,
-            on_failure=_make_stash_cb(proposals, row.id),
+            on_failure=_close_dialog_after_failure,
+        )
+
+    async def _close_dialog_after_failure(_category: str | None) -> None:
+        # Owner revision 2026-07-18: the screen is already gone (delete-at-
+        # press), so a failed recording cannot be retried from the group. Close
+        # the dialog; `confirm_turn` already paged the error topic, the pending
+        # row stays in the DB for the manual owner operation.
+        await state.clear()
+        await leave_claude_surface(
+            case.id,
+            (manager,),
+            operator_id=int(data.get("initiator_id") or cb.from_user.id),
         )
 
     conductor.run_exclusive(key, _confirm_body)
@@ -740,20 +765,12 @@ async def _flash_toast(
     cb: CallbackQuery,
     callback_answer: CallbackAnswer,
     data: dict[str, Any],
-    *,
-    toast_override: str | None = None,
 ) -> None:
-    """The ✅ toast fires NOW — the brain pre-composed it on the confirm turn; the
-    outcome arrives a model-turn later, past Telegram's answer window. No strip
-    (f8a §4.5): the keyboard survives a failed press; strip-on-SUCCESS lands with
-    the deletion tasks (verdict edit-in-place T9, relay delete T7). A
-    `toast_override` (a stashed press-error banner) replaces the brain toast on a
-    retry press."""
-    toast = (
-        toast_override
-        or str(data.get("confirm_toast") or "")
-        or FlowPrompts.brain_doing()
-    )
+    """The ✅ toast fires NOW — the brain pre-composed it on the confirm turn;
+    the outcome arrives a model-turn later, past Telegram's answer window. The
+    press deletes the whole dialog right after this toast (owner revision
+    2026-07-18) — the toast is the only acknowledgment the presser sees."""
+    toast = str(data.get("confirm_toast") or "") or FlowPrompts.brain_doing()
     with contextlib.suppress(TelegramBadRequest):
         await cb.answer(text=toast)
     callback_answer.disable()

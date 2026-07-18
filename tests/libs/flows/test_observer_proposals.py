@@ -26,6 +26,7 @@ from libs.flows.observer_proposals import (
     ProposalRow,
     brain_version_at_boot,
     build_observer_state_lines,
+    write_confirmed_fate,
 )
 
 # The DB tests share the session-scoped test_pool → session loop scope; the
@@ -207,22 +208,72 @@ async def test_insert_raise_stores_designated_presser(test_pool: asyncpg.Pool) -
     assert row.designated_presser_id == 500
     assert row.designated_presser_role == "doctor"
     assert row.designated_presser_name == "Duty Doctor"
-    assert row.presser_criterion == "doctor_decision"
+    assert row.presser_criterion is PresserCriterion.DOCTOR_DECISION
     assert row.presser_rationale == "case duty"
-    assert row.last_press_error is None
 
 
 @_db_test
-async def test_set_press_error_and_relay_event_id(test_pool: asyncpg.Pool) -> None:
+async def test_record_relay_event_id_merges_into_relay_jsonb(
+    test_pool: asyncpg.Pool,
+) -> None:
     repo = _repo(test_pool)
     chat = next(_chat_ids)
     pid = await _raise(repo, chat, kind=ObserverProposalKind.RELAY_OUT)
-    await repo.set_press_error(pid, "timeout")
     await repo.record_relay_event_id(pid, 7100)
     row = await repo.get(pid)
     assert row is not None
-    assert row.last_press_error == "timeout"
     assert row.relay == {"event_id": 7100}
+
+
+@_db_test
+async def test_write_confirmed_fate_unedited_chain(test_pool: asyncpg.Pool) -> None:
+    repo = _repo(test_pool)
+    chat = next(_chat_ids)
+    pid = await _raise(repo, chat, kind=ObserverProposalKind.VERDICT)
+    row = await repo.get(pid)
+    assert row is not None
+    edited = await write_confirmed_fate(
+        repo, row, presser_id=500, actor_role="doctor", effect_event_id=9001
+    )
+    assert edited is False
+    after = await repo.get(pid)
+    assert after is not None
+    assert after.fate is ProposalFate.CONFIRMED
+    assert after.fate_actor_id == 500
+    assert after.effect_event_id == 9001
+
+
+@_db_test
+async def test_write_confirmed_fate_edited_chain_records_diff(
+    test_pool: asyncpg.Pool,
+) -> None:
+    repo = _repo(test_pool)
+    chat = next(_chat_ids)
+    first_pid = await _raise(repo, chat, kind=ObserverProposalKind.VERDICT)
+    # An amended raise supersedes the first — the chain head's payload differs.
+    second_pid = await repo.insert_raise(
+        contact_id=None,
+        surface="doctor_1st",
+        chat_id=chat,
+        thread_id=7,
+        kind=ObserverProposalKind.VERDICT,
+        confidence=ProposalConfidence.CONFIDENT,
+        summary="s2",
+        payload={"v": "final"},
+        trigger_span={},
+        model="sonnet-5",
+    )
+    await repo.mark_superseded(first_pid, second_pid)
+    row = await repo.get(second_pid)
+    assert row is not None
+    edited = await write_confirmed_fate(repo, row, presser_id=500)
+    assert edited is True  # chain head {"text": "hi"} != final {"v": "final"}
+    after = await repo.get(second_pid)
+    assert after is not None
+    assert after.fate is ProposalFate.EDITED_CONFIRMED
+    assert after.edit_diff is not None
+    assert after.edit_diff["first"] == {"text": "hi"}
+    assert after.edit_diff["final"] == {"v": "final"}
 
 
 @_db_test

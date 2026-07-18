@@ -35,7 +35,7 @@
 | `libs.files.model` | `libs/files/model.py` | The `call_bot.files` row (1a design §4.4). NOT the vision handle — that is | 2 | libs | libs |
 | `libs.files.reconcile` | `libs/files/reconcile.py` | GcsReconciler — the GCS self-healing pair (1d Task 20 / §D-4.15). | 0 | — | libs |
 | `libs.files.repo` | `libs/files/repo.py` | FilesRepository — asyncpg CRUD for call_bot.files. | 9 | apps.lab, apps.potential, libs | libs |
-| `libs.flows.brain_dialog` | `libs/flows/brain_dialog.py` | brain_dialog — the buttonless conductor engine (1c §4.1, foundation §3). | 11 | apps.doctor, apps.lab, apps.potential, libs | libs |
+| `libs.flows.brain_dialog` | `libs/flows/brain_dialog.py` | brain_dialog — the buttonless conductor engine (1c §4.1, foundation §3). | 10 | apps.doctor, apps.lab, apps.potential, libs | libs |
 | `libs.flows.date_picker` | `libs/flows/date_picker.py` | DatePickerFlow -- calendar entry via StyledCalendar. | 32 | apps.potential, libs | libs |
 | `libs.flows.dialog_collapse` | `libs/flows/dialog_collapse.py` | Dialog-collapse — the standing shared ending of EVERY brain dialog | 1 | apps.potential | libs |
 | `libs.flows.observer_proposals` | `libs/flows/observer_proposals.py` | Observer proposal fate persistence + STATE lines (f7 design §4.8/§4.2). | 10 | apps.doctor, apps.lab, apps.potential, libs | libs |
@@ -98,7 +98,7 @@
 | `libs.telegram.bot_info` | `libs/telegram/bot_info.py` | Shared bot profile setup — parameterized for multi-domain monorepo. | 0 | — | libs |
 | `libs.telegram.calendar` | `libs/telegram/calendar.py` | Custom calendar renderer with colored buttons. | 31 | apps.potential, libs | libs |
 | `libs.telegram.colored_button` | `libs/telegram/colored_button.py` | Coloured inline button helper (Bot API 9.4+, aiogram 3.25+). | 51 | apps.ad_telegram, apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
-| `libs.telegram.delete_messages` | `libs/telegram/delete_messages.py` | Chunked deletion of bot messages with safe error swallowing. | 8 | apps.call_bot, apps.doctor, apps.lab, apps.potential, libs | libs |
+| `libs.telegram.delete_messages` | `libs/telegram/delete_messages.py` | Chunked deletion of bot messages with safe error swallowing. | 6 | apps.call_bot, apps.doctor, apps.lab, apps.potential, libs | libs |
 | `libs.telegram.direct_address` | `libs/telegram/direct_address.py` | Direct-address detection for group topic dialogs (ф5а §4.18-A2). | 2 | apps.doctor, apps.lab | libs |
 | `libs.telegram.edit_message` | `libs/telegram/edit_message.py` | Edit-only message update with safe error swallowing. | 47 | apps.ad_telegram, apps.call_bot, apps.potential, apps.qa, libs | libs |
 | `libs.telegram.filters` | `libs/telegram/filters.py` | Generic aiogram filters shared across features. | 4 | apps.ad_telegram, apps.call_bot, apps.potential, apps.qa | libs |
@@ -113,12 +113,12 @@
 | `libs.templates.anketa_block` | `libs/templates/anketa_block.py` | Shared contact-anketa block for Обзвон + Потенциальные main cards (Bug 9). | 2 | apps.call_bot, apps.potential | libs |
 | `libs.templates.bot_description` | `libs/templates/bot_description.py` | Bot description — shared, set once at startup from main.py. | 0 | — | libs |
 | `libs.templates.channel_icons` | `libs/templates/channel_icons.py` | Single source of truth for channel→icon: Telegram = 📣, WhatsApp = 💬. | 3 | apps.ad_telegram, apps.call_bot, libs | libs |
-| `libs.templates.claude_banners` | `libs/templates/claude_banners.py` | Shared Claude infra banner templates — errors and status. | 8 | apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.templates.claude_banners` | `libs/templates/claude_banners.py` | Shared Claude infra banner templates — errors and status. | 6 | apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.templates.content_filter` | `libs/templates/content_filter.py` | Content filter middleware templates (shared across features). | 5 | apps.ad_telegram, apps.call_bot, apps.potential, apps.qa, libs | libs |
 | `libs.templates.flows` | `libs/templates/flows.py` | Universal prompts for `libs/flows/` consumers. | 38 | apps.doctor, apps.potential, libs | libs |
 | `libs.templates.main_keyboard` | `libs/templates/main_keyboard.py` | Inline-tab anchor keyboard for the single-chat tab UX (Phase S5c). | 5 | apps.call_bot | libs |
 | `libs.templates.manager_access` | `libs/templates/manager_access.py` | Manager access middleware templates (shared across features). | 3 | apps.call_bot, apps.potential, apps.qa | libs |
-| `libs.templates.observer` | `libs/templates/observer.py` | Bilingual toasts for the observer proposal surfaces — the wrong-presser | 4 | apps.doctor, apps.lab | libs |
+| `libs.templates.observer` | `libs/templates/observer.py` | Bilingual toasts for the observer proposal surfaces — the wrong-presser | 3 | apps.doctor, apps.lab | libs |
 | `libs.templates.phone_block` | `libs/templates/phone_block.py` | Shared phone-block formatter for contact cards (Обзвон + Потенциальные). | 2 | apps.potential, libs | libs |
 | `libs.templates.report` | `libs/templates/report.py` | Shared report-surface strings. Lives in libs/ because both the qa button | 2 | apps.potential, apps.qa | libs |
 | `libs.templates.report_picker` | `libs/templates/report_picker.py` | Shared period-picker for report tools (Потенциальные now, Обзвон in MCP2). | 1 | apps.qa | libs |

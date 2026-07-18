@@ -277,6 +277,25 @@ latency wiring must be proven on this first sweep — hand-off NOT-DONE).
 
 ### 4.3 Deletion & topic appearance (f8a — row 7)
 
+> **OWNER REVISION (2026-07-18, at f8a Post-work — supersedes the press-timing and
+> press-retry lines of §4.3/§4.5 below):** the confirmation is deleted **AT THE PRESS**,
+> not after the background recording finishes. ✅ passes the rights gate → every bot
+> dialog message (pressed confirm + drafts + a relay's tool-posted proposal) is deleted
+> immediately; the recording runs in the background and the presser never learns about
+> it. Consequences, all owner-decided:
+> - The verdict record is always POSTED FRESH + pinned (edit-in-place is dead — the
+>   pressed confirm no longer exists by commit time). RelayExecutor's post-delivery
+>   delete and its edit-based no-manager failure note die for the same reason.
+> - The press-error stash / next-press re-toast / press retry (§4.5 last bullet) is
+>   RETIRED — there is no next press. A background failure (Claude / DB / Telegram)
+>   pages the error topic LOUDLY with enough context for a manual replay (the proposal
+>   row persists in the DB); recovery is an owner operation, per the project-wide
+>   error-topic norm. During a Claude outage each affected press is replayed manually —
+>   accepted frequency cost.
+> - ◀/✅ double-taps in the sub-second window before the delete lands are serialized
+>   under the topic lock (the cancel's fate-write moves into `run_exclusive` with a
+>   re-resolve; `_pending_or_drop` already guards ✅✅).
+
 The owner principle: **DELETE WHEREVER IT IS A DUPLICATE** — a bot message dies after ✅
 when its content is visible elsewhere (the humans' own words, a recolored title/card, the
 journal); it stays (pinned) only when it has no other visible home.

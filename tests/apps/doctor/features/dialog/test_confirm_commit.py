@@ -332,7 +332,8 @@ async def test_press_resolves_pending_row_and_runs_confirm_under_lock() -> None:
     mocks = _mocks()
     conductor = _conductor()
     seen: list[ToolContext] = []
-    state = await _drive(_cb(), mocks, conductor, MemoryStorage(), seen, commits=True)
+    cb = _cb()
+    state = await _drive(cb, mocks, conductor, MemoryStorage(), seen, commits=True)
     await _wait(lambda: mocks["board"].commit_verdict_surface.await_count > 0)
     # gate resolves by the PRESSED message id; the under-lock re-check uses get()
     mocks["proposals"].pending_by_msg_id.assert_awaited_once_with(_GROUP, _THREAD, 610)
@@ -341,9 +342,10 @@ async def test_press_resolves_pending_row_and_runs_confirm_under_lock() -> None:
     kwargs = mocks["board"].commit_verdict_surface.await_args.kwargs
     assert kwargs["case_id"] == _CASE_ID
     assert kwargs["verdict"].text == "Вердикт: сначала лечение."
-    # f8a §4.3: the pressed confirm (610) is the record; 601 is the drafts.
-    assert kwargs["record_msg_id"] == 610
-    assert kwargs["draft_ids"] == [601]
+    # Owner revision 2026-07-18: the whole screen (601 + pressed 610) left the
+    # group AT the press; the record is a fresh post (no record_msg_id).
+    assert "record_msg_id" not in kwargs
+    assert cb.bot.delete_messages.await_args.args == (_GROUP, [601, 610])
     assert seen and seen[0].confirmed is True
     assert await state.get_state() is None  # the dialog is over
     await conductor.shutdown()
@@ -375,64 +377,39 @@ async def test_repeat_entry_success_deletes_all_including_pressed_confirm() -> N
     await conductor.shutdown()
 
 
-async def test_confirm_failure_stashes_category_and_keeps_buttons() -> None:
-    # f8a §4.5: a failed decision press stashes its category + keeps live buttons
-    # (no banner, no fate, dialog stays open).
+async def test_confirm_failure_closes_dialog_silently() -> None:
+    # Owner revision 2026-07-18: the screen is gone (delete-at-press) — a failed
+    # recording CLOSES the dialog (no banner, no fate); the error topic pages.
     mocks = _mocks()
     conductor = _conductor()
     seen: list[ToolContext] = []
     state = await _drive(_cb(), mocks, conductor, MemoryStorage(), seen, commits=False)
-    await _wait(lambda: mocks["proposals"].set_press_error.await_count > 0)
-    mocks["proposals"].set_press_error.assert_awaited_once_with(_PID, "timeout")
+    await _wait(lambda: bool(seen))
+    await asyncio.sleep(0.05)  # settle the failure-cleanup path
     mocks["board"].commit_verdict_surface.assert_not_awaited()
-    assert await state.get_state() == BrainDialogSG.in_dialog.state
+    mocks["proposals"].set_fate.assert_not_awaited()
+    assert await state.get_state() is None  # cleanup closed the dialog
     await conductor.shutdown()
 
 
-async def test_relay_failure_stashes_category() -> None:
+async def test_relay_failure_pages_error_topic() -> None:
+    # Owner revision 2026-07-18: no stash, no retry surface — the exception log
+    # (ERROR) pages the topic; the pending row stays for the manual replay.
     row = _row(kind=ObserverProposalKind.RELAY_OUT)
     mocks = _mocks(row=row)
     mocks["relay_executor"].execute.side_effect = RuntimeError("timed out")
     conductor = _conductor()
     seen: list[ToolContext] = []
-    await _drive(_cb(), mocks, conductor, MemoryStorage(), seen, commits=False)
-    await _wait(lambda: mocks["proposals"].set_press_error.await_count > 0)
-    mocks["proposals"].set_press_error.assert_awaited_once()
-    await conductor.shutdown()
-
-
-async def test_next_press_flashes_stashed_banner_and_retries() -> None:
-    from dataclasses import replace
-
-    from libs.templates.claude_banners import ClassifiedError
-    from libs.templates.flows import FlowPrompts
-
-    row = replace(_row(kind=ObserverProposalKind.RELAY_OUT), last_press_error="timeout")
-    mocks = _mocks(row=row)
-    conductor = _conductor()
-    seen: list[ToolContext] = []
-    cb = _cb()
-    await _drive(cb, mocks, conductor, MemoryStorage(), seen, commits=True)
-    expected = ClassifiedError(category="timeout").banner_or(
-        FlowPrompts.brain_could_not_process()
-    )
-    cb.answer.assert_awaited_once_with(text=expected)  # the flash IS the stash
-    await _wait(lambda: mocks["relay_executor"].execute.await_count > 0)  # retried
-    await conductor.shutdown()
-
-
-async def test_unknown_stashed_category_falls_back_to_generic() -> None:
-    from dataclasses import replace
-
-    from libs.templates.flows import FlowPrompts
-
-    row = replace(_row(kind=ObserverProposalKind.RELAY_OUT), last_press_error="garbage")
-    mocks = _mocks(row=row)
-    conductor = _conductor()
-    seen: list[ToolContext] = []
-    cb = _cb()
-    await _drive(cb, mocks, conductor, MemoryStorage(), seen, commits=True)
-    cb.answer.assert_awaited_once_with(text=FlowPrompts.brain_could_not_process())
+    with structlog.testing.capture_logs() as logs:
+        await _drive(_cb(), mocks, conductor, MemoryStorage(), seen, commits=False)
+        await _wait(
+            lambda: any(
+                e["event"] == "observer_relay_execute_failed" for e in logs
+            )
+        )
+    failed = next(e for e in logs if e["event"] == "observer_relay_execute_failed")
+    assert failed["log_level"] == "error"
+    mocks["proposals"].set_fate.assert_not_awaited()
     await conductor.shutdown()
 
 
@@ -519,6 +496,47 @@ async def test_wrong_clinic_presser_gets_named_toast() -> None:
     assert not seen
     mocks["board"].commit_verdict_surface.assert_not_awaited()
     assert any(e["event"] == "observer_press_owner_refused" for e in logs)
+    await conductor.shutdown()
+
+
+async def test_decision_with_no_resolvable_presser_fails_closed() -> None:
+    # Post-work reviewer CRITICAL pinned: a decision row with NULL presser
+    # columns whose case duty ALSO resolves to nothing (registry mis-seed /
+    # roster rotation) must REFUSE + page — never fall through to an ungated
+    # commit (the old code returned (row, None, kind) and committed).
+    mocks = _mocks()  # _row() has NULL designated-presser columns
+    empty_registry = DoctorRegistry(groups=_REGISTRY.groups, duties=())
+    conductor = _conductor()
+    state = await _state(MemoryStorage())
+    container = make_async_container(_Deps(conductor=conductor, **mocks))
+    # a registry with NO duty rows → designated_presser_for → None
+    handler = _handler("on_doctor_confirm")
+    cb = _cb()
+    seen: list[ToolContext] = []
+    with (
+        patch.object(type(_REGISTRY), "duty_row_for", return_value=None),
+        patch.object(type(_REGISTRY), "duty_for", return_value=None),
+        patch.object(type(_REGISTRY), "duty_row_for_doctor", return_value=None),
+        structlog.testing.capture_logs() as logs,
+    ):
+        async with container() as request:
+            with patch(f"{_MODULE}.confirm_turn", _fake_confirm(seen, commits=True)):
+                await handler(
+                    cb,
+                    state=state,
+                    callback_answer=MagicMock(),
+                    dishka_container=request,
+                )
+                await asyncio.sleep(0.05)
+    assert not seen  # the confirm body never ran
+    mocks["board"].commit_verdict_surface.assert_not_awaited()
+    refused = [
+        e
+        for e in logs
+        if e["event"] == "observer_press_refused_no_designated_presser"
+    ]
+    assert refused and refused[0]["log_level"] == "error"  # pages the topic
+    assert empty_registry.duties == ()  # (fixture sanity)
     await conductor.shutdown()
 
 
@@ -690,15 +708,49 @@ async def test_cancel_writes_cancelled_fate() -> None:
         await handler(
             cb, state=state, callback_answer=MagicMock(), dishka_container=request
         )
-    mocks["proposals"].set_fate.assert_awaited_once()
+        # the fate write runs OFF-handler under the topic lock — let it settle
+        await _wait(lambda: mocks["proposals"].set_fate.await_count > 0)
     args = mocks["proposals"].set_fate.await_args
     assert args.args == (_PID, ProposalFate.CANCELLED)
     assert args.kwargs["actor_id"] == _DOCTOR_TG
+    # Delete-at-press: the screen (601 + pressed 610) left the group immediately.
+    assert cb.bot.delete_messages.await_args.args == (_GROUP, [601, 610])
+    assert await state.get_state() is None
+    await conductor.shutdown()
+
+
+async def test_cancel_after_committed_confirm_is_a_noop() -> None:
+    # Post-work reviewer BLOCKER pinned: a ◀ that raced an in-flight ✅ waits on
+    # the topic lock; when the row is already fated it cancels NOTHING (no
+    # CANCELLED overwrite, no double-close of the dialog).
+    from dataclasses import replace
+
+    mocks = _mocks()
+    fated = replace(_row(), fate=ProposalFate.CONFIRMED)
+    mocks["proposals"].get.return_value = fated  # the under-lock re-resolve
+    conductor = _conductor()
+    state = await _state(MemoryStorage())
+    container = make_async_container(_Deps(conductor=conductor, **mocks))
+    handler = _handler("on_doctor_cancel")
+    cb = _cb()
+    with structlog.testing.capture_logs() as logs:
+        async with container() as request:
+            await handler(
+                cb, state=state, callback_answer=MagicMock(), dishka_container=request
+            )
+            await _wait(
+                lambda: any(
+                    e["event"] == "observer_press_already_resolved" for e in logs
+                )
+            )
+    mocks["proposals"].set_fate.assert_not_awaited()
+    # the dialog state is left for the ✅ body's own cleanup — not double-cleared
+    assert await state.get_state() == BrainDialogSG.in_dialog.state
     await conductor.shutdown()
 
 
 async def test_cancel_by_wrong_presser_refused_dialog_intact() -> None:
-    # f8a §4.1: ◀ is under the same lock as ✅ — a wrong presser's cancel is
+    # f8a §4.1: ◀ shares the same rights GATE as ✅ — a wrong presser's cancel is
     # refused, nothing is fated, the dialog stays open.
     mocks = _mocks(row=_designated_row())
     conductor = _conductor()
@@ -735,7 +787,7 @@ async def test_edit_by_legal_presser_is_silent() -> None:
 
 
 async def test_edit_by_wrong_presser_toasts() -> None:
-    # ✏️ is under the same lock as ✅ — a wrong presser's edit gets the named toast.
+    # ✏️ shares the same rights GATE as ✅ — a wrong presser's edit gets the named toast.
     mocks = _mocks(row=_designated_row())
     conductor = _conductor()
     state = await _state(MemoryStorage())
@@ -764,15 +816,17 @@ async def test_tool_context_carries_the_speaker_map() -> None:
     await conductor.shutdown()
 
 
-async def test_a_tool_refusal_changes_nothing_and_keeps_the_dialog_open() -> None:
+async def test_a_tool_refusal_writes_no_fate_and_closes_the_dialog() -> None:
+    # Owner revision 2026-07-18: the screen left at the press, so a refusal has
+    # nothing to return to — the failure cleanup closes the dialog; the pending
+    # row (fate NULL) stays in the DB for the manual owner operation.
     mocks = _mocks()
     conductor = _conductor()
     seen: list[ToolContext] = []
     state = await _drive(_cb(), mocks, conductor, MemoryStorage(), seen, commits=False)
     await _wait(lambda: bool(seen))
+    await asyncio.sleep(0.05)  # settle the failure-cleanup path
     mocks["board"].commit_verdict_surface.assert_not_awaited()
     mocks["proposals"].set_fate.assert_not_awaited()  # no fate on a refusal
-    assert await state.get_state() == BrainDialogSG.in_dialog.state
-    data = await state.get_data()
-    assert data["confirm_body"]  # the screen's payload survives for the retry
+    assert await state.get_state() is None
     await conductor.shutdown()

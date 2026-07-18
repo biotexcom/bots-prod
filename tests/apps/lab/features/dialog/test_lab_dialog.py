@@ -43,6 +43,7 @@ from libs.flows.topic_turns import (
 )
 from libs.lab_link import CandidateLabSink
 from libs.telegram.group_sender import GroupSender
+from libs.templates.observer import ObserverTemplates
 from libs.templates.topic_group import TopicGroupTemplates
 from libs.topics.topic_service import GENERAL_THREAD_ID
 from tests.apps.lab.services.conftest import _instant
@@ -426,14 +427,18 @@ def _cb() -> MagicMock:
 
 
 async def _run_confirm(
-    mocks: _Mocks, storage: BaseStorage, data: dict[str, Any]
+    mocks: _Mocks,
+    storage: BaseStorage,
+    data: dict[str, Any],
+    *,
+    cb: MagicMock | None = None,
 ) -> None:
     state = _state(storage)
     await state.set_state(BrainDialogSG.in_dialog)
     await state.set_data(data)
     container = make_async_container(_Deps(mocks))
     handler = _handler(create_lab_dialog_router().callback_query, "on_lab_confirm")
-    cb = _cb()
+    cb = cb if cb is not None else _cb()
     cb.bot = mocks.bot  # the confirm-delete rides cb.bot — make it inspectable
     try:
         async with container() as req:
@@ -477,53 +482,33 @@ async def test_confirm_commits_sink_first_no_final_post(mocks: _Mocks) -> None:
     await mocks.conductor.shutdown()
 
 
-async def test_lab_sink_failure_stashes_category(mocks: _Mocks) -> None:
-    # f8a §4.5: a lab sink failure stashes the error category on the pending row.
-    mocks.conductor = _real_conductor()
-    mocks.sink.lab_message.side_effect = RuntimeError("db down")
-    mocks.proposals.get.return_value = _prow(3)
-    mocks.proposals.pending_by_msg_id.return_value = _prow(3)
-    await _run_confirm(
-        mocks,
-        MemoryStorage(),
-        {
-            "send_id": 5,
-            "contact_id": 101,
-            "confirm_body": "Javob",
-            "confirm_facts": '{"text_ru": "Ответ"}',
-            "dialog_msg_ids": [600],
-            "initiator_id": 9001,
-            "pending_proposal_id": 3,
-        },
-    )
-    await _wait(lambda: mocks.proposals.set_press_error.await_count > 0)
-    mocks.proposals.set_press_error.assert_awaited_once()
-    await mocks.conductor.shutdown()
-
-
-async def test_confirm_sink_failure_keeps_dialog_open(mocks: _Mocks) -> None:
+async def test_lab_sink_failure_pages_and_closes_the_dialog(mocks: _Mocks) -> None:
+    # Owner revision 2026-07-18: the screen left at the press — a sink failure
+    # pages the error topic (exception log) and CLOSES the dialog; the pending
+    # row stays in the DB for the manual owner operation. No stash, no alert.
     mocks.conductor = _real_conductor()
     mocks.sink.lab_message.side_effect = RuntimeError("db down")
     storage = MemoryStorage()
-    await _run_confirm(
-        mocks,
-        storage,
-        {
-            "send_id": 5,
-            "contact_id": 101,
-            "confirm_body": "Javob",
-            "confirm_facts": '{"text_ru": "Ответ"}',
-            "dialog_msg_ids": [600],
-            "initiator_id": 9001,
-        },
-    )
-    await _wait(lambda: mocks.sink.lab_message.await_count > 0)
-    assert await _state(storage).get_state() == BrainDialogSG.in_dialog.state
-    # f8a T8 (clarify #6): a failed sink writes NO fate, deletes NOTHING, and
-    # posts NOTHING — the dialog stays open for the retry press.
+    with structlog.testing.capture_logs() as logs:
+        await _run_confirm(
+            mocks,
+            storage,
+            {
+                "send_id": 5,
+                "contact_id": 101,
+                "confirm_body": "Javob",
+                "confirm_facts": '{"text_ru": "Ответ"}',
+                "dialog_msg_ids": [600],
+                "initiator_id": 9001,
+                "pending_proposal_id": 3,
+            },
+        )
+        await _wait(lambda: mocks.sink.lab_message.await_count > 0)
+        await asyncio.sleep(0.05)  # settle the failure-cleanup path
+    assert any(e["event"] == "lab_dialog_sink_failed" for e in logs)
     mocks.proposals.set_fate.assert_not_awaited()
     mocks.bot.send_message.assert_not_awaited()
-    mocks.bot.delete_messages.assert_not_awaited()
+    assert await _state(storage).get_state() is None  # cleanup closed the dialog
     await mocks.conductor.shutdown()
 
 
@@ -811,11 +796,12 @@ async def test_lab_state_lines_ride_first_turn_prompt(
     mocks.proposals.pending_for_topic.assert_awaited_once_with(GROUP_ID, THREAD)
 
 
-async def test_lab_confirm_writes_fate_and_deletes_confirm_screen(
+async def test_lab_confirm_deletes_at_press_and_writes_fate(
     mocks: _Mocks,
 ) -> None:
-    # f8a §4.3 (clarify #6): ✅ writes the row's CONFIRMED fate, then DELETES the
-    # confirm screen + bot replies (draft_ids). No final post, no sent-stamp.
+    # Owner revision 2026-07-18: ✅ DELETES the whole screen AT the press
+    # (drafts + pressed confirm + tool-posted proposal), then the locked body
+    # sinks and writes the row's CONFIRMED fate. No final post, no sent-stamp.
     mocks.conductor = _real_conductor()
     mocks.proposals.get.return_value = _prow(3)
     mocks.proposals.pending_by_msg_id.return_value = _prow(3)  # pressed msg is it
@@ -833,6 +819,8 @@ async def test_lab_confirm_writes_fate_and_deletes_confirm_screen(
             "pending_proposal_id": 3,
         },
     )
+    # delete-at-press: [600, 601] drafts + the pressed/proposal message 610
+    assert mocks.bot.delete_messages.await_args.args == (GROUP_ID, [600, 601, 610])
     await _wait(lambda: mocks.proposals.set_fate.await_count > 0)
     fate_call = mocks.proposals.set_fate.await_args
     assert fate_call.args[0] == 3
@@ -840,13 +828,13 @@ async def test_lab_confirm_writes_fate_and_deletes_confirm_screen(
     assert fate_call.kwargs["actor_id"] == 9001
     mocks.bot.edit_message_text.assert_not_awaited()  # no stamp edit
     mocks.bot.send_message.assert_not_awaited()  # no reposted final body
-    await _wait(lambda: mocks.bot.delete_messages.await_count > 0)
-    # the drafts (confirm screen + earlier bot replies) are deleted
-    assert mocks.bot.delete_messages.await_args.args == (GROUP_ID, [600, 601])
     await mocks.conductor.shutdown()
 
 
 async def test_lab_cancel_writes_cancelled_fate(mocks: _Mocks) -> None:
+    # Owner revision 2026-07-18: ◀ deletes the screen at the press; the fate
+    # write runs under the topic lock (a racing ✅ body finishes first).
+    mocks.conductor = _real_conductor()
     mocks.proposals.get.return_value = _prow(4)
     state = _state(MemoryStorage())
     await state.set_state(BrainDialogSG.in_dialog)
@@ -860,12 +848,56 @@ async def test_lab_cancel_writes_cancelled_fate(mocks: _Mocks) -> None:
     )
     container = make_async_container(_Deps(mocks))
     handler = _handler(create_lab_dialog_router().callback_query, "on_lab_cancel")
+    cb = _cb()
     try:
         async with container() as req:
-            await handler(_cb(), state=state, dishka_container=req)
+            await handler(cb, state=state, dishka_container=req)
+            await _wait(lambda: mocks.proposals.set_fate.await_count > 0)
     finally:
+        await mocks.conductor.shutdown()
         await container.close()
     fate_call = mocks.proposals.set_fate.await_args
     assert fate_call is not None
     assert fate_call.args[0] == 4
     assert fate_call.args[1] is ProposalFate.CANCELLED
+    # delete-at-press: the drafts + the pressed message left immediately
+    assert cb.bot.delete_messages.await_args.args == (GROUP_ID, [600, 610])
+    assert await state.get_state() is None
+
+
+async def test_lab_outdated_press_strips_and_toasts(mocks: _Mocks) -> None:
+    # Coverage gap proven by the post-work test-analyzer (branch was dead in
+    # tests): the pressed message resolves to NO pending row while a DIFFERENT
+    # proposal is pending → strip the pressed keyboard + the outdated toast +
+    # observer_outdated_press; the commit body never runs.
+    mocks.conductor = _real_conductor()
+    mocks.proposals.pending_by_msg_id.return_value = None  # pressed msg is stale
+    mocks.proposals.get.return_value = _prow(9)  # the FSM-stashed newer row
+    mocks.proposals.latest_pending.return_value = _prow(9)
+    storage = MemoryStorage()
+    cb = _cb()
+    with structlog.testing.capture_logs() as logs:
+        await _run_confirm(
+            mocks,
+            storage,
+            {
+                "send_id": 5,
+                "contact_id": 101,
+                "confirm_body": "Javob",
+                "confirm_facts": '{"text_ru": "Ответ"}',
+                "dialog_msg_ids": [600],
+                "initiator_id": 9001,
+                "pending_proposal_id": 9,
+            },
+            cb=cb,
+        )
+    assert any(e["event"] == "observer_outdated_press" for e in logs)
+    # the outdated gate refused BEFORE any commit machinery ran
+    mocks.sink.lab_message.assert_not_awaited()
+    mocks.proposals.set_fate.assert_not_awaited()
+    strip = mocks.bot.edit_message_reply_markup.await_args
+    assert strip is not None
+    assert strip.kwargs["message_id"] == 610
+    assert strip.kwargs["reply_markup"] is None
+    cb.answer.assert_awaited_once_with(text=ObserverTemplates.outdated_toast())
+    await mocks.conductor.shutdown()

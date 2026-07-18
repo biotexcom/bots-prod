@@ -667,7 +667,7 @@ async def test_restart_recovery_replays_the_buffered_line(
         await container.close()
 
 
-async def test_a_tool_refusal_keeps_the_dialog_open_and_writes_nothing(
+async def test_a_tool_refusal_writes_nothing_and_closes_the_dialog(
     test_pool: asyncpg.Pool, clean_db: None, settings: Settings
 ) -> None:
     await _seed_registry(test_pool)
@@ -707,9 +707,11 @@ async def test_a_tool_refusal_keeps_the_dialog_open_and_writes_nothing(
         await asyncio.sleep(0.1)  # let the off-handler coro settle
 
         assert await _verdict_events(test_pool, contact_id) == []
-        # the engine reopened input: the interrogation continues where it stopped
+        # Owner revision 2026-07-18: the screen left at the press — the refusal
+        # CLOSES the dialog (state cleared); the error topic pages, the pending
+        # row stays for the manual owner operation.
         state = await _topic_state(container)
-        assert await state.get_state() == BrainDialogSG.in_dialog.state
+        assert await state.get_state() is None
         case_id = await _case_id(test_pool, contact_id)
         committed = await test_pool.fetchval(
             "SELECT count(*) FROM call_bot.doctor_case_events "

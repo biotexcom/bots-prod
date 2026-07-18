@@ -314,6 +314,35 @@ async def test_propose_relay_instruction_stamps_duty_doctor() -> None:
     assert kw["payload"]["press_class"] == "instruction"
 
 
+async def test_propose_relay_instruction_with_no_duty_row_refuses() -> None:
+    # Coverage gap flagged by the post-work test-analyzer: a registry mis-seed
+    # (the case doctor holds NO duty row) must refuse the instruction relay
+    # with the developers-notified text — never raise an ungated proposal.
+    m = _Mocks()
+    container = _Container(m)
+    container._by_type[DoctorRegistry] = DoctorRegistry(
+        groups=_registry().groups, duties=()
+    )
+    tool = _tool("propose_relay")
+    result = await tool.run(_relay_args(press_class="instruction"), _ctx(container))
+    assert result.get("is_error")
+    assert "no duty" in _texts(result) or "registry" in _texts(result)
+    m.proposals.insert_raise.assert_not_awaited()
+
+
+async def test_propose_relay_out_of_enum_press_class_refuses() -> None:
+    # The input_schema enum is descriptive only — the handler's PressClass parse
+    # is the real gate (reviewer finding, post-work).
+    m = _Mocks()
+    tool = _tool("propose_relay")
+    result = await tool.run(
+        _relay_args(press_class="urgent"), _ctx(_Container(m))
+    )
+    assert result.get("is_error")
+    assert "press_class" in _texts(result)
+    m.proposals.insert_raise.assert_not_awaited()
+
+
 async def test_propose_relay_unknown_author_message_id_refuses() -> None:
     m = _Mocks()
     tool = _tool("propose_relay")

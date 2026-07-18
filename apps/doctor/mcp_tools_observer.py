@@ -36,8 +36,10 @@ from libs.flows.observer_proposals import (
     DesignatedPresser,
     ObserverProposalKind,
     ObserverProposalsRepo,
+    PressClass,
     PresserCriterion,
     ProposalConfidence,
+    ProposalRow,
     build_strip_keyboard_cb,
 )
 from libs.llm.engine.claude_process_manager import MODEL_SONNET
@@ -202,7 +204,7 @@ class _RelayArgs:
     file_ids: list[str]
     answers_ref: str | None
     author_id: int  # the cited author's telegram id (resolved from ctx.speakers)
-    press_class: str  # 'qa' | 'instruction' (f8a §4.1)
+    press_class: PressClass  # f8a §4.1 (typed — reviewer finding, post-work)
     press_rationale: str | None
 
 
@@ -239,8 +241,11 @@ def _validate_relay(
         return _refuse(
             "propose_relay", "empty text", "refused: the outgoing text is empty", ctx
         )
-    press_class = str(args.get("press_class", ""))
-    if press_class not in ("qa", "instruction"):
+    try:
+        press_class = PressClass(str(args.get("press_class", "")))
+    except ValueError:
+        # The input_schema enum is descriptive metadata only — nothing upstream
+        # rejects an out-of-enum string (reviewer finding, post-work).
         return _refuse(
             "propose_relay",
             "bad press_class",
@@ -303,7 +308,7 @@ async def _relay_presser(
     """WHO the relay's buttons wait for (f8a §4.1): an `instruction` relay is
     pressed by the case duty doctor; a `qa` relay by its cited AUTHOR (resolved
     to a name+role via `resolve_speaker` — a manager/owner is a legal author)."""
-    if valid.press_class == "instruction":
+    if valid.press_class is PressClass.INSTRUCTION:
         row = (
             registry.duty_for(case.doctor_id, case.group_db_id)
             if case.group_db_id is not None
@@ -365,7 +370,7 @@ async def _send_relay_files(
 
 async def _supersede_prev_relay(
     proposals: ObserverProposalsRepo,
-    prev: Any,
+    prev: ProposalRow,
     pid: int,
     *,
     sender: GroupSender,
@@ -424,7 +429,7 @@ async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResu
         "file_ids": valid.file_ids,
         "file_kinds": [kind_by_id.get(fid, "document") for fid in valid.file_ids],
         "answers_ref": valid.answers_ref,
-        "press_class": valid.press_class,
+        "press_class": valid.press_class.value,
         "body": body,
     }
     chat_id = _group_id(registry, case)

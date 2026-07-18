@@ -91,7 +91,9 @@ class DesignatedPresser:
     doctor for a decision, the citing author for a qa relay."""
 
     telegram_id: int
-    role: str  # SpeakerRole value: doctor|chief_doctor|nurse
+    # A SpeakerRole value: doctor|chief_doctor|nurse|manager|owner (a qa relay
+    # legitimately cites a manager/owner author — reviewer finding, post-work).
+    role: str
     name: str
 
 
@@ -142,9 +144,8 @@ class ProposalRow:
     designated_presser_id: int | None = None
     designated_presser_role: str | None = None
     designated_presser_name: str | None = None
-    presser_criterion: str | None = None
+    presser_criterion: PresserCriterion | None = None
     presser_rationale: str | None = None
-    last_press_error: str | None = None
 
 
 def _row_from(rec: asyncpg.Record) -> ProposalRow:
@@ -175,9 +176,12 @@ def _row_from(rec: asyncpg.Record) -> ProposalRow:
         designated_presser_id=rec["designated_presser_id"],
         designated_presser_role=rec["designated_presser_role"],
         designated_presser_name=rec["designated_presser_name"],
-        presser_criterion=rec["presser_criterion"],
+        presser_criterion=(
+            PresserCriterion(rec["presser_criterion"])
+            if rec["presser_criterion"] is not None
+            else None
+        ),
         presser_rationale=rec["presser_rationale"],
-        last_press_error=rec["last_press_error"],
     )
 
 
@@ -307,16 +311,6 @@ class ObserverProposalsRepo:
             " WHERE id = $1",
             pid,
             answer_msg_id,
-        )
-
-    async def set_press_error(self, pid: int, category: str) -> None:
-        """Stash the classified category of the last FAILED press (f8a §4.5) so
-        the next press on the same row can re-toast it and retry."""
-        await self._pool.execute(
-            "UPDATE call_bot.observer_proposals SET last_press_error = $2"
-            " WHERE id = $1",
-            pid,
-            category,
         )
 
     async def record_relay_event_id(self, pid: int, event_id: int) -> None:
@@ -660,6 +654,43 @@ async def resolve_pending_row(
     if row is None or row.fate is not None:
         return None
     return row
+
+
+async def write_confirmed_fate(
+    proposals: ObserverProposalsRepo,
+    row: ProposalRow,
+    *,
+    presser_id: int,
+    actor_role: str | None = None,
+    effect_event_id: int | None = None,
+) -> bool:
+    """The shared CONFIRMED / EDITED_CONFIRMED fate write (post-work dedup —
+    the lab commit, the doctor decision fate and the RelayExecutor each carried
+    a byte-identical copy): compare the chain's FIRST payload with the pressed
+    row's, write the matching fate (+ the edit diff when they differ). Returns
+    True when the payload was edited along the chain. Callers keep their own
+    `observer_proposal_confirmed` log lines — the field sets differ per surface
+    (stable analytics keys, logging.md §8)."""
+    first = await proposals.chain_first_payload(row.id)
+    edited = first != row.payload
+    if edited:
+        await proposals.set_fate(
+            row.id,
+            ProposalFate.EDITED_CONFIRMED,
+            actor_id=presser_id,
+            actor_role=actor_role,
+            edit_diff={"first": first, "final": row.payload},
+            effect_event_id=effect_event_id,
+        )
+    else:
+        await proposals.set_fate(
+            row.id,
+            ProposalFate.CONFIRMED,
+            actor_id=presser_id,
+            actor_role=actor_role,
+            effect_event_id=effect_event_id,
+        )
+    return edited
 
 
 def brain_version_at_boot(repo_root: Path) -> str:

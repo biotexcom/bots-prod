@@ -119,12 +119,7 @@ def _case_repo(**over: object) -> AsyncMock:
     return repo
 
 
-async def _commit(
-    service: DoctorBoardService,
-    *,
-    bot: AsyncMock | None = None,
-    record_msg_id: int = 610,
-) -> None:
+async def _commit(service: DoctorBoardService) -> None:
     await service.commit_verdict_surface(
         case_id=_CASE_ID,
         thread_id=_THREAD,
@@ -134,10 +129,7 @@ async def _commit(
             has_treatment=True,
             has_analyses=True,
         ),
-        record_msg_id=record_msg_id,
-        draft_ids=[601, 602],
         actor_id=500,
-        bot=bot or AsyncMock(),
     )
 
 
@@ -156,24 +148,25 @@ async def test_commit_chain_runs_in_the_fixed_order() -> None:
 
         return _side
 
-    sender.edit_message_text.side_effect = _records("edit")
+    sender.send_message.side_effect = _records("post", MagicMock(message_id=777))
     sender.pin_chat_message.side_effect = _records("pin")
     sender.edit_message_caption.side_effect = _records("caption")
     sender.edit_forum_topic.side_effect = _records("title")
     repo.apply_to_snapshot.side_effect = _records(
-        "snapshot", _snapshot(verdict_message_id=610)
+        "snapshot", _snapshot(verdict_message_id=777)
     )
     repo.insert_event.side_effect = _records("event")
 
     await _commit(_service(case_repo=repo, sender=sender))
 
-    # f8a §4.3: step 1 EDITS the pressed confirm in place (no fresh post).
-    assert calls[0] == "edit"
+    # Owner revision 2026-07-18: step 1 POSTS the record fresh (the pressed
+    # confirm was deleted at the press — nothing to edit).
+    assert calls[0] == "post"
     assert calls[1] == "pin"
     assert calls.index("snapshot") < calls.index("event")  # event last (G10)
     assert calls.index("caption") < calls.index("snapshot")
     assert "title" in calls
-    sender.send_message.assert_not_awaited()  # the record is the edited confirm
+    sender.edit_message_text.assert_not_awaited()  # edit-in-place is dead
     assert repo.insert_event.await_args.args[1] is DoctorCaseEventType.VERDICT_COMMITTED
     payload = repo.insert_event.await_args.args[2]
     assert payload["round_no"] == 1
@@ -183,22 +176,21 @@ async def test_commit_chain_runs_in_the_fixed_order() -> None:
     assert payload["glyphs"] == "🤒🧪"
 
 
-async def test_edit_failure_degrades_to_fresh_post() -> None:
-    # f8a §4.3: if the pressed confirm can't be edited (deleted / too old), the
-    # record MUST exist — fall back to posting a fresh message; pin + event still
-    # land, and the failure is paged.
+async def test_record_posts_fresh_into_the_topic_and_pins() -> None:
+    # Owner revision 2026-07-18: the record is ALWAYS a fresh post + pin — the
+    # confirm screen left the group at the press.
     repo = _case_repo()
     sender = AsyncMock()
-    sender.edit_message_text.side_effect = TelegramBadRequest(
-        method=MagicMock(), message="message to edit not found"
-    )
     sender.send_message.return_value = MagicMock(message_id=999)
     with structlog.testing.capture_logs() as logs:
         await _commit(_service(case_repo=repo, sender=sender))
-    assert any(e["event"] == "doctor_verdict_record_edit_failed" for e in logs)
-    sender.send_message.assert_awaited_once()  # the fallback fresh post
+    assert any(e["event"] == "doctor_verdict_record_posted" for e in logs)
+    sender.send_message.assert_awaited_once()
+    kw = sender.send_message.await_args.kwargs
+    assert kw["message_thread_id"] == _THREAD
+    assert kw["text"] == "Вердикт: сначала лечение."
     sender.pin_chat_message.assert_awaited_once_with(_GROUP, 999)
-    repo.insert_event.assert_awaited_once()  # the verdict still commits
+    repo.insert_event.assert_awaited_once()
 
 
 async def test_a_failed_pin_degrades_and_the_chain_continues() -> None:
@@ -233,15 +225,6 @@ async def test_a_transient_pin_failure_also_degrades() -> None:
 
     assert any(e["event"] == "doctor_verdict_pin_failed" for e in logs)
     repo.insert_event.assert_awaited_once()  # the verdict still commits
-
-
-async def test_drafts_are_deleted_after_the_verdict_is_posted() -> None:
-    repo = _case_repo()
-    sender = AsyncMock()
-    sender.send_message.return_value = MagicMock(message_id=777)
-    bot = AsyncMock()
-    await _commit(_service(case_repo=repo, sender=sender), bot=bot)
-    bot.delete_messages.assert_awaited()
 
 
 async def test_rebuild_reposts_a_committed_verdict_that_never_reached_the_topic() -> (

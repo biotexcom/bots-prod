@@ -3,14 +3,15 @@
 A deterministic send from the fate ROW's payload — no model turn: the proposal
 already previews the EXACT outgoing text + resolved files. Manager relays
 re-resolve `assigned_to` at send time (edge 5 — a changed manager wins; none →
-a visible failure note on the proposal, buttons kept, G7 retry) and deliver a
-named DM (plain `bot.*` — DMs are not the 20/min group budget). Lab relays ride
-`LabDispatcher.deliver` into the girl's lab topic, the UZ half Latin-guarded at
-the seam, natively quoting the p-anchor. On success, in order: delivery →
-`record_relay_sent` (immediately — the stamp is the retry-safety marker) →
-candidate event → fate CONFIRMED/EDITED_CONFIRMED → DELETE the confirmation
-(f8a §4.3: sent-stamps retired — the fate row + journal event are the record); a
-retry press on a stamped row resumes the bookkeeping instead of re-sending.
+a paged error, no group surface — owner revision 2026-07-18: the proposal
+screen is deleted AT the press) and deliver a named DM (plain `bot.*` — DMs are
+not the 20/min group budget). Lab relays ride `LabDispatcher.deliver` into the
+girl's lab topic, the UZ half Latin-guarded at the seam, natively quoting the
+p-anchor. On success, in order: delivery → `record_relay_sent` (immediately —
+the stamp is the retry-safety marker) → candidate event → fate
+CONFIRMED/EDITED_CONFIRMED (the fate row + journal event are the record; the
+confirmation left the group at the press); a resumed press on a stamped row
+(conductor restart re-run) resumes the bookkeeping instead of re-sending.
 """
 
 from __future__ import annotations
@@ -27,10 +28,7 @@ from aiogram.types import (
 
 from libs.core.timezone import now_tashkent
 from libs.core.uzbek_latin import guard_uzbek_latin
-from libs.flows.brain_dialog import confirm_keyboard
-from libs.flows.observer_proposals import ProposalFate
-from libs.telegram.delete_messages import delete_messages_chunked
-from libs.templates.observer import ObserverTemplates
+from libs.flows.observer_proposals import write_confirmed_fate
 
 if TYPE_CHECKING:
     from aiogram import Bot
@@ -151,35 +149,9 @@ class RelayExecutor:
                 created_by=presser_id,
             )
             await self._proposals.record_relay_event_id(row.id, int(event_id))
-        first = await self._proposals.chain_first_payload(row.id)
-        if first == row.payload:
-            await self._proposals.set_fate(
-                row.id,
-                ProposalFate.CONFIRMED,
-                actor_id=presser_id,
-                effect_event_id=event_id,
-            )
-        else:
-            await self._proposals.set_fate(
-                row.id,
-                ProposalFate.EDITED_CONFIRMED,
-                actor_id=presser_id,
-                edit_diff={"first": first, "final": row.payload},
-                effect_event_id=event_id,
-            )
-        if row.proposal_msg_id is not None:
-            # f8a §4.3: the confirmation LEAVES the group after ✅ — the fate row
-            # + journal event are the record (sent-stamps retired). The resume
-            # path lands here too, so a retried relay also deletes.
-            await delete_messages_chunked(
-                self._bot, row.chat_id, [row.proposal_msg_id]
-            )
-            logger.info(
-                "observer_confirmation_deleted",
-                pid=row.id,
-                kind=row.kind.value,
-                msg_id=row.proposal_msg_id,
-            )
+        await write_confirmed_fate(
+            self._proposals, row, presser_id=presser_id, effect_event_id=event_id
+        )
         logger.info(
             "observer_proposal_confirmed",
             pid=row.id,
@@ -210,11 +182,11 @@ class RelayExecutor:
     async def _deliver_manager(
         self, row: ProposalRow, topic: TopicCase, doctor_name: str
     ) -> list[int] | None:
-        """The named DM to the girl's manager; None = no manager (note + G7)."""
+        """The named DM to the girl's manager; None = no manager (paged — the
+        proposal screen is already gone, recovery is a manual owner op)."""
         contact = await self._contacts.get_by_id(topic.case.contact_id)
         assigned = contact.assigned_to if contact is not None else None
         if assigned is None:
-            await self._append_failure_note(row)
             logger.error(
                 "observer_relay_no_manager",
                 pid=row.id,
@@ -318,18 +290,6 @@ class RelayExecutor:
             )
         return await self._bot.send_document(
             chat_id=chat_id, document=fid, caption=caption
-        )
-
-    async def _append_failure_note(self, row: ProposalRow) -> None:
-        """G7: append the visible failure note, KEEP the buttons for a retry."""
-        if row.proposal_msg_id is None:
-            return
-        body = str(row.payload.get("body") or row.payload.get("text_ru", ""))
-        await self._sender.edit_message_text(
-            row.chat_id,
-            row.proposal_msg_id,
-            f"{body}\n\n{ObserverTemplates.relay_no_manager()}",
-            reply_markup=confirm_keyboard(),
         )
 
     def _doctor_name(self, case: DoctorCase) -> str:

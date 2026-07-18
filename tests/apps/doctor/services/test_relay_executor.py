@@ -191,22 +191,25 @@ async def test_manager_relay_delivers_named_dm_and_writes_event(
     fate_args = d.proposals.set_fate.await_args
     assert fate_args.args == (_PID, ProposalFate.CONFIRMED)
     assert fate_args.kwargs["effect_event_id"] == 888
-    # f8a T7: the proposal message is DELETED after ✅ (sent-stamps retired).
-    d.bot.delete_messages.assert_awaited_once()
-    assert d.bot.delete_messages.await_args.args == (_TG_GROUP, [610])
+    # Owner revision 2026-07-18: the proposal message was deleted AT the press
+    # (delete-at-press) — the executor no longer touches the group surface.
+    d.bot.delete_messages.assert_not_awaited()
     d.sender.edit_message_text.assert_not_awaited()  # no stamp edit anymore
 
 
-async def test_manager_relay_unassigned_appends_note_keeps_buttons() -> None:
+async def test_manager_relay_unassigned_pages_error_and_writes_nothing() -> None:
+    # Owner revision 2026-07-18: the proposal screen is already gone — no note,
+    # no buttons; the ERROR log pages the topic, recovery is a manual owner op.
     d = _Deps()
     d.contacts.get_by_id.return_value = MagicMock(assigned_to=None)
     with structlog.testing.capture_logs() as logs:
         ok = await d.executor().execute(row=_row(), presser_id=500, topic=_topic())
     assert ok is False
-    assert any(e["event"] == "observer_relay_no_manager" for e in logs)
-    # the failure note is appended WITH the buttons kept (G7 retry)
-    kw = d.sender.edit_message_text.await_args.kwargs
-    assert kw["reply_markup"] is not None
+    assert any(
+        e["event"] == "observer_relay_no_manager" and e["log_level"] == "error"
+        for e in logs
+    )
+    d.sender.edit_message_text.assert_not_awaited()  # no group surface to touch
     d.sink.doctor_message.assert_not_awaited()
     d.proposals.set_fate.assert_not_awaited()
 
@@ -327,7 +330,8 @@ async def test_stamped_row_resumes_bookkeeping_without_resending() -> None:
     d.proposals.record_relay_sent.assert_not_awaited()  # stamp already there
     d.sink.doctor_message.assert_awaited_once()  # the bookkeeping completes
     d.proposals.set_fate.assert_awaited_once()
-    d.bot.delete_messages.assert_awaited_once()  # confirmation deleted on resume too
+    # Delete-at-press: the resume path has no group message left to delete.
+    d.bot.delete_messages.assert_not_awaited()
 
 
 async def test_resume_with_event_marker_skips_sink_insert() -> None:

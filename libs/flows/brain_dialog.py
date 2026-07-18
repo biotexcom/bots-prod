@@ -804,8 +804,10 @@ async def confirm_turn(
     turn, then verify the DB outcome; absent → logger.error + banner + back to
     in_dialog. On a transport error `outcome_ok()` still runs FIRST — a tool
     may have committed before the stream died (design §4.1: no false banner
-    after a real dispatch). f8a §4.5: a GROUP press passes `silent_failure=True`
-    + an `on_failure` stash — no banner, the live buttons are the retry."""
+    after a real dispatch). Owner revision 2026-07-18: a GROUP press passes
+    `silent_failure=True` + an `on_failure` CLEANUP (the screen was deleted at
+    the press — the failure closes the dialog; recovery is a manual owner op
+    off the error-topic page)."""
     await deps.state.set_state(BrainDialogSG.committing)
     try:
         await _confirm_turn_body(
@@ -824,7 +826,12 @@ async def confirm_turn(
         if await deps.state.get_state() == BrainDialogSG.committing.state:
             await deps.state.set_state(BrainDialogSG.in_dialog)
         if on_failure is not None:
-            await on_failure(None)  # an outer crash has no classified category
+            try:
+                await on_failure(None)  # an outer crash has no classified category
+            except Exception:
+                # Reviewer finding: a raising cleanup must never replace the
+                # already-logged primary crash or skip the branches below.
+                logger.exception("brain_dialog_on_failure_crashed", **log_extra)
         if silent_failure:
             return  # no banner into the group — the buttons stay live
         try:
@@ -909,10 +916,13 @@ async def _confirm_turn_body(
 
     await deps.state.set_state(BrainDialogSG.in_dialog)
     if on_failure is not None:
-        # f8a §4.5: stash the classified category on the pending row — the NEXT
-        # press re-toasts it and retries (category=None for outcome_missing).
-        await on_failure(category)
+        # Owner revision 2026-07-18: the group press's failure CLEANUP (the
+        # screen left at the press; the error topic already paged above).
+        try:
+            await on_failure(category)
+        except Exception:
+            logger.exception("brain_dialog_on_failure_crashed", **log_extra)
     if not silent_failure:
-        # A GROUP press (silent_failure=True) posts NO banner — the live buttons
-        # ARE the retry affordance (T4 already stopped the strip-on-flash).
+        # A GROUP press (silent_failure=True) posts NO banner — the DM surfaces
+        # keep their visible banner + retry affordance.
         await _send_banner(deps, banner, category)

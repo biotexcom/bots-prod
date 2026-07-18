@@ -42,8 +42,7 @@ Every dispatch binds `flow_run_id` + carries `contact_id` + `send_id`
 | `doctor_tool_donor_answer_no_case` / `_case_gone` | ERROR | same (seam defects — no ctx case / row vanished) | `manager_id` / `case_id` |
 | `doctor_sink_verdict_written` | INFO | `apps/potential/adapters/doctor_sink.py` | `contact_id`, `case_id`, `round_no`, `kind` |
 | `doctor_verdict_surface_committed` | INFO | `board_service.py::commit_verdict_surface` | `case_id`, `round_no`, `kind`, `message_id` |
-| `doctor_verdict_record_edited` | INFO | `board_service.py::commit_verdict_surface` (f8a §4.3) — the pressed confirm was EDITED IN PLACE into the verdict record (no fresh post) | `case_id`, `message_id` |
-| `doctor_verdict_record_edit_failed` | WARNING | same — the pressed confirm could not be edited (deleted / too old); degrades to a fresh post so the record still lands | `case_id`, `message_id`, `error` |
+| `doctor_verdict_record_posted` | INFO | `board_service.py::commit_verdict_surface` (owner revision 2026-07-18) — the verdict record POSTED FRESH + pinned (the pressed confirm left the group at the press; edit-in-place retired) | `case_id`, `message_id` |
 | `doctor_verdict_pin_failed` | ERROR | same + `_heal_verdict` (degrades, never raises) | `case_id`, `message_id`, `error` |
 | `doctor_sink_message_duplicate_skipped` | INFO | `apps/potential/adapters/doctor_sink.py::doctor_message` (f8a §4.6) — a resumed relay press found the doctor_message event already written for this `group_key`; returns the first id, writes no duplicate | `contact_id`, `group_key`, `event_id` |
 | `doctor_topic_retitle_failed` | ERROR | `board_service.py::_repaint_decided` | `case_id`, `error` |
@@ -102,8 +101,9 @@ Doctor-flow rows:
 | `observer_press_owner_refused` | INFO | `features/dialog/handlers.py::_press_gate` (f8a §4.1) — a CLINIC member (nurse/chief) pressed but is not the designated presser; the named toast shows | `case_id`, `pid`, `kind`, `manager_id`, `required_id` |
 | `observer_outdated_press` | INFO | `features/dialog/handlers.py::_press_gate` (f8a §4.4) — the pressed keyboard's row is gone but a NEWER proposal is pending; the pressed keyboard is stripped + the «⬇️ Устарело» toast shows | `case_id`, `pid` (the newer), `manager_id`, `pressed_msg_id` |
 | `observer_confirm_stale_row` | INFO | same — nothing pending behind the pressed keyboard (a silent stale strip) | `chat_id`, `thread_id`, `manager_id` |
-| `observer_confirmation_deleted` | INFO | `services/relay_executor.py::execute` (relay) · `features/dialog/handlers.py` (decision) · `apps/lab/…::_write_fate_and_delete` (lab) — the confirm screen LEAVES the group after ✅ (f8a §4.3, sent-stamps retired) | `pid`, `kind`, `msg_id` / `count` |
-| `observer_press_error_stashed` | INFO | `features/dialog/handlers.py` (f8a §4.5) — a silent-failed press body stashed its error category for the next-press toast; buttons stay | `pid`, `category` |
+| `observer_confirmation_deleted` | INFO | `features/dialog/handlers.py::_delete_dialog_screen` (doctor) · `apps/lab/…::_run_lab_confirm` (lab) — the whole dialog screen LEAVES the group AT THE PRESS (owner revision 2026-07-18: delete-at-press; the recording runs in the background) | `kind`, `count` (+ doctor `log_extra`) |
+| `observer_press_refused_no_designated_presser` | ERROR | `features/dialog/handlers.py::_press_gate` — a decision press with NO resolvable presser (registry mis-seed / roster rotation) fails CLOSED and pages (post-work reviewer finding) | `case_id`, `manager_id`, `pid`, `kind` |
+| `brain_dialog_on_failure_crashed` | ERROR | `libs/flows/brain_dialog.py` — the group press's failure-cleanup callback itself raised; the primary crash is already logged | `log_extra` |
 | `observer_superseded_keyboard_strip_failed` | WARNING | `libs/flows/observer_proposals.py::build_strip_keyboard_cb` (f8a §4.4, G9 tolerated) — the superseded proposal's keyboard could not be pulled | `chat_id`, `message_id`, `error` |
 | `observer_fate_write_failed` | ERROR | the fate hook / press bookkeeping — the reply/commit stands, the row write broke | `chat_id`, `thread_id`, `surface` |
 | `observer_relay_no_manager` | ERROR | `services/relay_executor.py::_deliver_manager` — the girl has no assigned manager | `pid`, `case_id`, `contact_id` |

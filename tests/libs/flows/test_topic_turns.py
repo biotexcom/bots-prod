@@ -525,6 +525,21 @@ async def test_failed_outcome_keeps_lines_and_arms_backoff(
     await conductor.shutdown()
 
 
+async def test_backoff_escalates_and_caps_at_an_hour(redis: FakeRedis) -> None:
+    # Coverage gap proven by the post-work test-analyzer (a cap-breaking mutant
+    # survived): the delay must walk 60→300→900→1800→3600 and STAY at 3600 for
+    # every later consecutive failure — never wrap back to 60 mid-outage.
+    conductor = TopicTurnConductor(TopicTurnQueue(redis))
+    rt = conductor._rt(_KEY)
+    delays: list[float] = []
+    with capture_logs() as logs:
+        for _ in range(6):
+            conductor._arm_retry(rt, _KEY)
+    delays = [e["delay_s"] for e in logs if e["event"] == "topic_retry_armed"]
+    assert delays == [60.0, 300.0, 900.0, 1800.0, 3600.0, 3600.0]
+    await conductor.shutdown()
+
+
 async def test_retry_pending_respects_backoff_then_spawns(redis: FakeRedis) -> None:
     conductor = TopicTurnConductor(TopicTurnQueue(redis))
     calls: list[int] = []
