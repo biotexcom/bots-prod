@@ -5,15 +5,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from tests.boundary_helpers import iter_repo_files
+
 
 def test_lab_registry_extinct() -> None:
     assert not Path("libs/core/lab_registry.py").exists()
+    self_path = Path(__file__).resolve()
     hits = [
         p
-        for p in Path(".").rglob("*.py")
-        if "__pycache__" not in p.parts
-        and ".venv" not in p.parts
+        for p in iter_repo_files(suffix=".py")
+        if p.resolve() != self_path
         and "lab_registry" in p.read_text(encoding="utf-8", errors="ignore").lower()
-        and p != Path("tests/apps/lab/test_lab_registry_extinct.py")
     ]
     assert hits == []

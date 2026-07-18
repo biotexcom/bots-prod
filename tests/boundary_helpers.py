@@ -17,9 +17,53 @@ regex actually matches known-bad imports, excludes `self`, and ignores `libs.*`.
 from __future__ import annotations
 
 import re
+import subprocess
+from functools import cache
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+@cache
+def _git_visible_files() -> tuple[Path, ...]:
+    """Absolute paths of every file GIT sees: tracked + untracked-not-ignored.
+
+    `--others --exclude-standard` keeps brand-new (not yet committed) files
+    visible to drift-locks while everything gitignored — reviewer worktree
+    copies under `.claude/worktrees/`, `others/`, venvs — is excluded by
+    construction. The `is_file()` filter drops staged-but-deleted entries.
+    """
+    out = subprocess.run(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+        cwd=_REPO_ROOT,
+        capture_output=True,
+        check=True,
+        text=True,
+    ).stdout
+    return tuple(
+        sorted(
+            path
+            for name in out.split("\0")
+            if name and (path := _REPO_ROOT / name).is_file()
+        )
+    )
+
+
+def iter_repo_files(*, suffix: str = "", under: str = "") -> tuple[Path, ...]:
+    """Repo files by GIT's definition — the only sanctioned repo-wide walk.
+
+    A raw filesystem walk (`rglob` from the repo root) also scans gitignored
+    junk and phantom-REDs on a leftover reviewer worktree copy (a full second
+    checkout of the repo). `suffix` filters by file ending (".py"); `under`
+    by repo-relative prefix ("apps/potential").
+    """
+    files = _git_visible_files()
+    if suffix:
+        files = tuple(p for p in files if p.name.endswith(suffix))
+    if under:
+        prefix = _REPO_ROOT / under
+        files = tuple(p for p in files if p.is_relative_to(prefix))
+    return files
 
 
 def apps_projects() -> frozenset[str]:

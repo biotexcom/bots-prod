@@ -11,6 +11,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from tests.boundary_helpers import iter_repo_files
+
 PROJECT_ROOT = Path(__file__).resolve().parents[4]
 
 
@@ -33,7 +35,7 @@ def test_no_update_program_type_in_production_code() -> None:
     docstrings that include the words "set" and "program_type"."""
     pattern = re.compile(r"""SET\s+program_type\s*=""", re.IGNORECASE)
     violations: list[str] = []
-    for py_file in PROJECT_ROOT.rglob("*.py"):
+    for py_file in iter_repo_files(suffix=".py"):
         rel = py_file.relative_to(PROJECT_ROOT)
         if "test" in str(rel) or "__pycache__" in str(rel):
             continue

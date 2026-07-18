@@ -25,6 +25,8 @@ import pathlib
 
 import pytest
 
+from tests.boundary_helpers import iter_repo_files
+
 _REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 
@@ -153,7 +155,7 @@ _FORBIDDEN_HISTORY_IMPORTS = (
 
 def test_dl_s14_1_no_history_service_imports() -> None:
     offenders: list[tuple[pathlib.Path, str]] = []
-    for path in _REPO_ROOT.rglob("*.py"):
+    for path in iter_repo_files(suffix=".py"):
         # The preconfirm helper for return-to-queue / archive — kept by
         # PM-S14-8. Filename collision with history_service.py is the
         # whole reason this drift-lock exists.
@@ -237,7 +239,7 @@ _FORBIDDEN_PROLONG_CHOICE_SYMBOLS = (
 
 def test_dl_s14_7_no_treatment_prolong_choice() -> None:
     offenders: list[tuple[pathlib.Path, str]] = []
-    for path in _REPO_ROOT.rglob("*.py"):
+    for path in iter_repo_files(suffix=".py"):
         if path.resolve() == pathlib.Path(__file__).resolve():
             continue
         try:

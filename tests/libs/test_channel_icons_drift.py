@@ -5,6 +5,8 @@ from __future__ import annotations
 import pathlib
 import re
 
+from tests.boundary_helpers import iter_repo_files
+
 _ROOT = pathlib.Path(__file__).resolve().parents[2]
 _BANNED = re.compile(
     r"TELEGRAM_EMOJI_ID|WHATSAPP_EMOJI_ID|custom_emoji_tag|libs\.telegram\.custom_emoji"
@@ -19,11 +21,7 @@ _MARKER_FILES = [
 
 
 def _prod_py() -> list[pathlib.Path]:
-    return [
-        p
-        for p in _ROOT.rglob("*.py")
-        if "tests/" not in str(p) and ".venv" not in str(p)
-    ]
+    return [p for p in iter_repo_files(suffix=".py") if "tests" not in p.parts]
 
 
 def test_no_custom_emoji_symbols_in_production() -> None:
