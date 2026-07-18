@@ -41,26 +41,15 @@ _NEW_TOOLS: dict[str, dict[str, Any]] = {
 }
 
 def _new_tool_arg_params() -> list[Any]:
-    # f8a T15 landed the brain text for the three propose_relay args, so the
-    # strict-xfail pins are gone — every arg must now be spelled in the brain.
-    # f8b: `captured_file_id` (schema landed in T7) is spelled by the brain in
-    # T11 — strict-xfail until then (the same pin pattern f8a used, removed the
-    # moment T11 lands the brain text).
-    pending_brain: set[tuple[str, str]] = {("read_case_file", "captured_file_id")}
+    # f8a T15 + f8b T11 landed the brain text for every new tool arg (incl.
+    # `captured_file_id`), so the strict-xfail pins are gone — every arg must
+    # now be spelled in the brain.
     pairs = sorted(
         (tool, arg)
         for tool, schema in _NEW_TOOLS.items()
         for arg in schema["properties"]
     )
-    out: list[Any] = []
-    for tool, arg in pairs:
-        marks = (
-            [pytest.mark.xfail(strict=True, reason="brain text lands in f8b-T11")]
-            if (tool, arg) in pending_brain
-            else []
-        )
-        out.append(pytest.param(tool, arg, marks=marks))
-    return out
+    return [pytest.param(tool, arg) for tool, arg in pairs]
 
 
 def _brain_text() -> str:
@@ -151,6 +140,22 @@ def test_markers_match_the_engine_constants() -> None:
     assert SILENT_PREFIX in text  # [[SILENT:
     assert CONFIRM_SENTINEL in text  # [[CONFIRM]]
     assert TOAST_PREFIX in text  # [[TOAST:
+
+
+def test_file_reference_tokens_match_the_code(_brain: None = None) -> None:
+    # f8b §4.9: the brain names the CODE-resolved reply-file suffix and the
+    # bare-file marker byte-identically to the constants the code emits, so a
+    # rename on either side is a RED test.
+    from libs.files.markers import FILE_MARKER_PREFIX
+
+    text = _brain_text()
+    # the reply→file INPUT suffix prefix (reply_ref_suffix in delivered_refs.py)
+    assert "(reply to: file " in text
+    # the bare-file glance marker prefix
+    assert FILE_MARKER_PREFIX in text  # [file
+    # the deep-read captured-file arg + the decision-basis FACTS key
+    assert "captured_file_id" in text
+    assert "evidence_file_nos" in text
 
 
 def test_output_language_label_matches_the_injected_directive() -> None:

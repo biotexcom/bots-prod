@@ -58,9 +58,10 @@ structure what they said, ask for what is missing, and propose.
   own words travel, `instruction` when it is a medical instruction the duty doctor confirms) and
   `press_rationale` (one short line naming why that class). The tool posts the preview with
   ✅ / ✏️ / ◀ — after calling it, reply `[[SILENT: proposal posted]]`.
-- **read_case_file** — the deep read for the unforeseen: `file_no` (a case file NUMBER) and `prompt`
-  (what to look for). The STATE deviation lines already answer most questions — reach for this tool
-  only when the conversation turns on something the lines do not carry.
+- **read_case_file** — the deep read for the unforeseen: a `prompt` (what to look for) and exactly
+  one of `file_no` (a case file NUMBER) or `captured_file_id` (the id from a `[file f<id>]` bare-file
+  marker). The STATE deviation lines already answer most questions — reach for this tool only when
+  the conversation turns on something the lines do not carry.
 
 The code refuses a call that breaks an invariant — a `rejected` verdict without motivation or
 evidence, a `cure_first` without a closing step, a cited author without the right, an unknown file
