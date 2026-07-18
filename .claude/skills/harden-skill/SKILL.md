@@ -85,8 +85,10 @@ enforced by `tests/test_skill_size_drift.py`; split by topic keeping the name pr
 **Repair pipeline (every repair, any type):** §0 sources → §1 intake → §2 reality audit → prove the
 defect BEFORE editing (RED above; a defect you cannot demonstrate is a proposal, not a repair) →
 edit → the SAME experiment goes GREEN. Probe cost scales with the edit: a 3-line insertion gets a
-single-agent simulated-state probe, never a full stage simulation. Commit with an explicit pathspec,
-stage and commit in SEPARATE Bash calls; journal the repair (process-observations / apply journal).
+single-agent simulated-state probe, never a full stage simulation. GREEN probes run in a SEPARATE
+fresh zero-context agent (cheapest adequate tier) — the fixer never grades its own repair. Commit
+with an explicit pathspec, stage and commit in SEPARATE Bash calls; journal the repair
+(process-observations / apply journal).
 
 ## 1. Intake — enumerate steps + claims
 Read the target in full. Extract: (a) its STEPS (numbered or implied — whatever they are);
