@@ -748,7 +748,7 @@ def _prow(pid: int, **over: Any) -> ProposalRow:
     return ProposalRow(**base)
 
 
-async def test_lab_unsure_raise_gets_edit_cancel_keyboard(
+async def test_lab_girl_topic_wires_observer_seam_general_stays_bare(
     mocks: _Mocks, make_lab_send: Callable[..., LabSend]
 ) -> None:
     # Girl topic: the observer seam wired (fate hook + strip, f8b T2).

@@ -85,18 +85,27 @@ def _actions(kb: InlineKeyboardMarkup) -> list[list[str]]:
     ]
 
 
-async def test_observer_non_confirm_reply_gets_edit_and_cancel_keyboard(
+async def test_observer_non_confirm_reply_has_no_keyboard(
     ctx: ToolContext,
 ) -> None:
+    # f8b §4.10 (row 22): an observer question is a PLAIN message — no buttons.
     deps = _deps(observer_seam=ObserverSeam(on_reply_posted=_noop_hook))
-    await _run(deps, ctx, "❓ Какой программе она подходит?")
-    assert _actions(_sent_keyboard(deps)) == [
-        [FlowStepAction.EDIT],
-        [FlowStepAction.CANCEL],
-    ]
+    await _run(deps, ctx, "Какой программе она подходит?")
+    call = cast(AsyncMock, deps.bot.send_message).await_args
+    assert call is not None
+    assert call.kwargs["reply_markup"] is None
 
 
-async def test_observer_confirm_reply_keeps_confirm_keyboard(
+async def test_observer_question_not_tracked_for_cleanup(ctx: ToolContext) -> None:
+    # f8b §4.10: questions are permanent correspondence — never appended to
+    # dialog_msg_ids, so ✅/◀ cleanup cannot delete them.
+    deps = _deps(observer_seam=ObserverSeam(on_reply_posted=_noop_hook))
+    await _run(deps, ctx, "Какой программе она подходит?")
+    data = await deps.state.get_data()
+    assert data.get("dialog_msg_ids", []) == []
+
+
+async def test_observer_confirm_keeps_three_buttons_and_tracking(
     ctx: ToolContext,
 ) -> None:
     deps = _deps(observer_seam=ObserverSeam(on_reply_posted=_noop_hook))
@@ -105,6 +114,8 @@ async def test_observer_confirm_reply_keeps_confirm_keyboard(
         [FlowStepAction.CONFIRM, FlowStepAction.EDIT],
         [FlowStepAction.CANCEL],
     ]
+    data = await deps.state.get_data()
+    assert data.get("dialog_msg_ids") == [101]
 
 
 async def test_on_reply_posted_called_with_body_confirm_flag_facts_and_ids(

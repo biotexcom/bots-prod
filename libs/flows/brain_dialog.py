@@ -341,12 +341,6 @@ def _cancel_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[_cancel_btn()]])
 
 
-def _edit_cancel_keyboard() -> InlineKeyboardMarkup:
-    """f7 observer (locked rule 3): an unsure raise is physically unconfirmable
-    — edit + cancel, no confirm button."""
-    return InlineKeyboardMarkup(inline_keyboard=[[_edit_btn()], [_cancel_btn()]])
-
-
 def confirm_keyboard() -> InlineKeyboardMarkup:
     """Public alias of the engine's confirm keyboard (f7 §4.3): a tool-raised
     relay proposal wears the SAME [✅ ✏️][◀] rows an engine confirm does, so
@@ -354,16 +348,15 @@ def confirm_keyboard() -> InlineKeyboardMarkup:
     return _confirm_keyboard()
 
 
-def _reply_keyboard(deps: BrainTurnDeps, *, is_confirm: bool) -> InlineKeyboardMarkup:
+def _reply_keyboard(
+    deps: BrainTurnDeps, *, is_confirm: bool
+) -> InlineKeyboardMarkup | None:
     """Confirm screens keep the 3-button row everywhere; a plain reply is
-    cancel-only on DM surfaces and edit+cancel under the observer (f7 §4.2)."""
+    cancel-only on DM surfaces and BUTTONLESS under the observer — a question
+    is a plain message, real correspondence (f8b §4.10, row 22)."""
     if is_confirm:
         return _confirm_keyboard()
-    return (
-        _edit_cancel_keyboard()
-        if deps.observer_seam is not None
-        else _cancel_keyboard()
-    )
+    return None if deps.observer_seam is not None else _cancel_keyboard()
 
 
 async def _notify_reply_posted(
@@ -408,7 +401,7 @@ async def append_dialog_msgs(state: FSMContext, msg_ids: list[int]) -> None:
 async def _send_reply(
     deps: BrainTurnDeps,
     body: str,
-    keyboard: InlineKeyboardMarkup,
+    keyboard: InlineKeyboardMarkup | None,
     photo_id: str | None,
 ) -> list[int]:
     """Send the turn's reply; a whitelisted [[PHOTO:]] rides as a photo with
@@ -748,7 +741,12 @@ async def _turn_task_body(
     # here is caught by _turn_task's last-resort guard, which reopens input —
     # the never-stranded invariant that transition-before-send used to carry.
     msg_ids = await _send_reply(deps, body, keyboard, photo_id)
-    await append_dialog_msgs(deps.state, msg_ids)
+    # f8b §4.10: observer questions are PERMANENT correspondence — never
+    # tracked for ✅/◀ cleanup. Only confirm proposals (and every DM reply)
+    # ride dialog_msg_ids. The fate hook still receives the ids (CLARIFY rows
+    # keep being inserted, confidence=unsure).
+    if deps.observer_seam is None or is_confirm:
+        await append_dialog_msgs(deps.state, msg_ids)
     await _notify_reply_posted(
         deps, body=body, is_confirm=is_confirm, facts=facts, msg_ids=msg_ids
     )
