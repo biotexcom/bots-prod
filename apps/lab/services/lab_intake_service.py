@@ -35,8 +35,8 @@ from apps.lab.features.board.panels import BLOOD_SLOT_ID
 from apps.lab.features.board.render import force_uz, jump_url_for
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabEventType
+from apps.lab.models.snapshot import FileTrail, finding_entries
 from apps.lab.models.snapshot import deviations as snapshot_deviations
-from apps.lab.models.snapshot import finding_entries
 from apps.lab.services.intake_queue_poller import RETRY_TRANSIENT_S, retry_seconds
 from apps.lab.services.slotting import SlottingInput, apply_slotting, is_complete
 from libs.core.timezone import business_today, now_tashkent
@@ -57,7 +57,7 @@ if TYPE_CHECKING:
 
     from apps.lab.models.duplicate import ForeignDuplicate
     from apps.lab.models.send import LabSend
-    from apps.lab.models.snapshot import FileTrail, LabSnapshot
+    from apps.lab.models.snapshot import LabSnapshot
     from apps.lab.repositories.lab_repo import (
         FileKind,
         LabEventRow,
@@ -528,11 +528,36 @@ class LabIntakeService:
                         created_by=operator_id,
                         mime=mime,
                     )
+                    # re-read to get the captured row's content_hash (row 26 probe)
+                    record = await self._files.by_telegram_file_id(file_id)
                 else:
                     logger.info(
                         "lab_intake_capture_skipped",
                         has_gs_uri=existing.gs_uri is not None,
                     )
+                    record = existing
+                # 4b. KNOWN-FILE REUSE (row 26): the girl re-sent byte-identical
+                # bytes she already sent (same content_hash from the captured row) →
+                # copy the stored outcome, no paid vision. Foreign bytes never match
+                # HER trail, so they fall through to the operator path where the
+                # foreign-duplicate guard fires as today.
+                content_hash = record.content_hash if record is not None else None
+                if content_hash is not None:
+                    reuse = await self._find_reusable_trail(
+                        await self._repo.read_snapshot(send_id), content_hash
+                    )
+                    if reuse is not None:
+                        return await self._reuse_known_file(
+                            send_id=send_id,
+                            file_id=file_id,
+                            reuse=reuse,
+                            group_id=group_id,
+                            thread_id=thread_id,
+                            source_message_id=source_message_id,
+                            operator_id=operator_id,
+                            queue_id=queue_id,
+                            queue_row_id=queue_row_id,
+                        )
                 # 5. OPERATOR run — on_stage=None (the ⏳→👀→🧾 ladder is gone,
                 # f8c row 24); the seam stays for future consumers (clarify 19).
                 error_text = await self._run_operator(
@@ -711,6 +736,88 @@ class LabIntakeService:
             final_check_error=fc_error,
             posted_message_id=posted_message_id,
         )
+
+    async def _find_reusable_trail(
+        self, snapshot: LabSnapshot, content_hash: str
+    ) -> FileTrail | None:
+        """Row 26: the newest trail entry of THIS girl whose bytes she ALREADY
+        sent (same content_hash, different telegram id) — a byte-identical re-send.
+        Foreign bytes (another girl's file of the same hash) never match her trail,
+        so they fall through to the operator path where the foreign-duplicate guard
+        fires exactly as today."""
+        prior_ids = set(await self._files.telegram_ids_by_hash(content_hash))
+        if not prior_ids:
+            return None
+        for entry in reversed(snapshot.trail):
+            if entry.file_id in prior_ids:
+                return entry
+        return None
+
+    async def _reuse_known_file(  # noqa: PLR0913
+        self,
+        *,
+        send_id: int,
+        file_id: str,
+        reuse: FileTrail,
+        group_id: int,
+        thread_id: int,
+        source_message_id: int | None,
+        operator_id: int,
+        queue_id: int | None,
+        queue_row_id: int | None,
+    ) -> bool:
+        """Row 26: answer a byte-identical re-send from the stored outcome — zero
+        vision. An accepted original → 🔁 DUPLICATE (its slot stays filled by the
+        first file); a rejected original → the SAME rejection line (copied verdict).
+        A new trail row is appended for the new telegram id (so a later re-send BY
+        THIS id hits `_last_trail` directly), the outcome is posted, the row done."""
+        verdict = (
+            FileVerdict.DUPLICATE
+            if reuse.verdict in _ACCEPT_VERDICTS
+            else reuse.verdict
+        )
+
+        def mutate(snap: LabSnapshot) -> tuple[LabSnapshot, list[LabEventRow]]:
+            entry = FileTrail(
+                file_id=file_id,
+                verdict=verdict,
+                form_date=reuse.form_date,
+                seen_description=reuse.seen_description,
+                processed_at=now_tashkent(),
+                duplicate_of_contact_id=reuse.duplicate_of_contact_id,
+                duplicate_of_name=reuse.duplicate_of_name,
+            )
+            event: LabEventRow = (
+                LabEventType.ANALYSIS_REJECTED,
+                {
+                    "file_id": file_id,
+                    "verdict": verdict.value,
+                    "reused_from_file_id": reuse.file_id,
+                },
+                operator_id,
+            )
+            return snap.model_copy(update={"trail": [*snap.trail, entry]}), [event]
+
+        new_snap = await self._repo.apply_to_snapshot(send_id, mutate)
+        mid = await self._post_outcome_reply(
+            group_id,
+            thread_id,
+            file_reply(verdict, reuse.seen_description, reuse.duplicate_of_name),
+            source_message_id=source_message_id,
+        )
+        outcome_row = queue_id if queue_id is not None else queue_row_id
+        if outcome_row is not None:
+            await self._repo.set_queue_reply(outcome_row, mid)
+        await self._sync_card(send_id, group_id, new_snap)
+        if queue_id is not None:
+            await self._repo.mark_done(queue_id)
+        logger.info(
+            "lab_known_file_reused",
+            file_id=file_id,
+            reused_from_file_id=reuse.file_id,
+            verdict=verdict.value,
+        )
+        return True
 
     async def final_check(
         self, send_id: int, *, group_id: int, operator_id: int

@@ -1281,3 +1281,132 @@ async def test_record_shouts_when_the_guard_DROPS_a_character(
     assert dropped[0]["dropped"] == "ԁ"
     assert dropped[0]["log_level"] == "warning"
     assert (await repo.read_snapshot(sid)).trail[-1].seen_description == "UQT  blanki"
+
+
+def _captured_record(tg: str) -> Any:
+    """A files row shaped like a fresh capture of hash 'H' (the reuse probe reads
+    content_hash off the captured row, not a re-hash of the scratch file)."""
+    from libs.files.model import FileRecord
+    from libs.models.enums import FileCategory
+
+    return FileRecord(
+        id=1,
+        contact_id=None,
+        category=FileCategory.UNCLASSIFIED,
+        telegram_file_id=tg,
+        gs_uri="gs://b/k",
+        content_hash="H",
+        mime="image/jpeg",
+        size_bytes=1,
+        source=FileSource.LAB,
+        created_by=1,
+    )
+
+
+async def _seed_trail(repo: Any, sid: int, *, verdict: FileVerdict, tg: str) -> None:
+    """Give the girl a prior trail entry (verdict) for telegram id `tg`."""
+    from apps.lab.models.snapshot import FileTrail
+
+    snap = await repo.read_snapshot(sid)
+    await repo.set_snapshot(
+        sid,
+        snap.model_copy(
+            update={
+                "trail": [
+                    FileTrail(
+                        file_id=tg,
+                        verdict=verdict,
+                        form_date=None,
+                        seen_description="AMH ko'rdim",
+                        processed_at=now_tashkent(),
+                    )
+                ]
+            }
+        ),
+    )
+
+
+async def test_known_file_reuse_posts_duplicate_without_operator(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # Row 26: the girl re-sends bytes she already sent (accepted). No paid vision;
+    # one 🔁 DUPLICATE reply with her stored description; a trail row for the new id.
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _seed_trail(repo, sid, verdict=FileVerdict.ACCEPTED, tg="OLD")
+    # probe → no row → capture runs → re-read returns the captured hash-H record
+    svc._files.by_telegram_file_id.side_effect = [None, _captured_record("NEW")]
+    svc._files.telegram_ids_by_hash.return_value = ["OLD"]
+
+    resolved = await svc.intake_file(
+        send_id=sid,
+        file_id="NEW",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=9,
+        operator_id=1,
+        source_message_id=333,
+    )
+    assert resolved is True
+    svc._operator.send.assert_not_called()  # zero vision
+    svc._capture.capture.assert_awaited_once()  # total capture still ran
+    post = svc._bot.send_message.await_args
+    assert "🔁" in post.kwargs["text"]  # Дубликат line
+    assert "AMH ko'rdim" in post.kwargs["text"]  # stored description copied
+    assert post.kwargs["reply_parameters"].message_id == 333
+    snap = await repo.read_snapshot(sid)
+    assert snap.trail[-1].file_id == "NEW"
+    assert snap.trail[-1].verdict is FileVerdict.DUPLICATE
+    assert not await repo.claim_due(now=now_tashkent() + timedelta(days=1))  # done
+
+
+async def test_known_file_reuse_copies_a_rejection_verdict(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # Twin (clarify 6): the found verdict was a REJECTION → the re-send copies THAT
+    # line (not DUPLICATE), so a rejected file re-sent is rejected the same way.
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _seed_trail(repo, sid, verdict=FileVerdict.REJECTED_OLD, tg="OLD")
+    svc._files.by_telegram_file_id.side_effect = [None, _captured_record("NEW")]
+    svc._files.telegram_ids_by_hash.return_value = ["OLD"]
+
+    await svc.intake_file(
+        send_id=sid,
+        file_id="NEW",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=9,
+        operator_id=1,
+        source_message_id=333,
+    )
+    svc._operator.send.assert_not_called()
+    snap = await repo.read_snapshot(sid)
+    assert snap.trail[-1].verdict is FileVerdict.REJECTED_OLD  # copied, not DUPLICATE
+    post = svc._bot.send_message.await_args
+    assert "⛔" in post.kwargs["text"]  # the rejection line, not 🔁
+
+
+async def test_foreign_bytes_do_not_reuse_and_run_the_operator(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # Guard: bytes hash-matching ANOTHER girl's file only (not in HER trail) miss the
+    # reuse probe → the operator path runs (the foreign-duplicate guard fires there).
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    svc._files.by_telegram_file_id.side_effect = [None, _captured_record("NEW")]
+    # hash H maps to a telegram id THIS girl never sent → no trail match
+    svc._files.telegram_ids_by_hash.return_value = ["OTHER_GIRL"]
+    ran = {"op": False}
+
+    def _op(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
+        ran["op"] = True
+        return _aiter([StreamEvent(kind="end", text="ok")])
+
+    svc._operator.send = _op
+    await svc.intake_file(
+        send_id=sid,
+        file_id="NEW",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=9,
+        operator_id=1,
+    )
+    assert ran["op"] is True  # reuse missed → operator ran

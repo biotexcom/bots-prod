@@ -91,6 +91,24 @@ class FilesRepository:
         )
         return FileCategory(value) if value is not None else None
 
+    async def telegram_ids_by_hash(
+        self, content_hash: str, *, limit: int = 20
+    ) -> list[str]:
+        """Every telegram_file_id ever captured for these exact bytes, newest
+        first (f8c row 26 known-file reuse). NULL-id rows are skipped — there is
+        nothing to recognize a re-send by."""
+        rows = await self._pool.fetch(
+            """
+            SELECT telegram_file_id FROM call_bot.files
+            WHERE content_hash = $1 AND telegram_file_id IS NOT NULL
+            ORDER BY id DESC
+            LIMIT $2
+            """,
+            content_hash,
+            limit,
+        )
+        return [r["telegram_file_id"] for r in rows]
+
     async def unuploaded(
         self, *, older_than_minutes: int, limit: int
     ) -> list[FileRecord]:

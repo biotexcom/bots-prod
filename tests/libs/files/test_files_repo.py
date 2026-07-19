@@ -87,6 +87,38 @@ async def test_duplicate_hash_is_a_second_row(
     assert a.id != b.id  # NOT unique — one row per occurrence
 
 
+async def test_telegram_ids_by_hash_returns_all_newest_first(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    # f8c row 26 (known-file reuse): every telegram id ever seen for a byte-hash,
+    # newest first, so the intake can recognize a re-send of the same file.
+    repo = FilesRepository(test_pool)
+    for tg in ("A", "B"):
+        await repo.insert(
+            contact_id=None,
+            category=FileCategory.UNCLASSIFIED,
+            telegram_file_id=tg,
+            content_hash="same",
+            mime=None,
+            size_bytes=1,
+            source=FileSource.LAB,
+            created_by=1,
+        )
+    # a NULL-telegram-id row of the same hash is ignored (nothing to re-send)
+    await repo.insert(
+        contact_id=None,
+        category=FileCategory.UNCLASSIFIED,
+        telegram_file_id=None,
+        content_hash="same",
+        mime=None,
+        size_bytes=1,
+        source=FileSource.LAB,
+        created_by=1,
+    )
+    assert await repo.telegram_ids_by_hash("same") == ["B", "A"]
+    assert await repo.telegram_ids_by_hash("absent") == []
+
+
 async def test_by_telegram_file_id_returns_latest(
     test_pool: asyncpg.Pool, cleanup_pg: None
 ) -> None:

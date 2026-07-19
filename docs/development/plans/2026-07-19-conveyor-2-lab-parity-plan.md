@@ -520,21 +520,22 @@ async def telegram_ids_by_hash(
     return [r["telegram_file_id"] for r in rows]
 ```
 
-  In `intake_file`, after the download and BEFORE the capture probe: compute
-  `content_hash = await asyncio.to_thread(_sha256_file, capture_path)` (import
-  the helper from `libs.files.capture`), look up prior ids, intersect with the
-  snapshot trail (newest trail entry whose `file_id` is in the id set); on a
-  hit: still capture the new file row (total capture stays total — reuse the
-  existing idempotent probe path), append the trail entry + event via
+  In `intake_file`, AFTER the capture probe (Execute amendment — the plan's
+  original `_sha256_file(capture_path)` re-hash is wrong: under mocked download
+  the scratch file does not exist, so every intake unit test would raise
+  FileNotFoundError; the captured `files` row already stores the hash): source
+  `content_hash` from the captured `FileRecord` — on the capture branch re-read
+  `by_telegram_file_id(file_id)` after `capture()`, on the skip branch use the
+  probed `existing`. No separate file read, no double-hash. Then look up prior ids
+  (`telegram_ids_by_hash`), intersect with the snapshot trail (newest trail entry
+  whose `file_id` is in the id set); on a hit: append the trail entry + event via
   `apply_to_snapshot` (rejected-branch convention, `verdict=DUPLICATE` when the
   found verdict is in `_ACCEPT_VERDICTS`, else the found verdict;
   payload `{"file_id": <new id>, "verdict": ..., "reused_from_file_id": <found id>}`),
   post the outcome reply, `mark_done`, log `lab_known_file_reused` (INFO:
   send_id, file_id, reused_from_file_id, verdict) and return True — no
-  `_run_operator`, no completeness turn (slots unchanged). The hash is computed
-  once and handed to `capture()` — add an optional `content_hash: str | None`
-  passthrough ONLY if `capture` recomputing it shows in review; default: accept
-  the double hash (cheap, simpler).
+  `_run_operator`, no completeness turn (slots unchanged). Total capture stays
+  total (capture always runs before the reuse fork).
 - [ ] Step 3 — run `pytest tests/apps/lab tests/libs/files -n auto` → PASS.
 - [ ] Step 4 — commit.
 
