@@ -26,6 +26,9 @@ owner-gated recipe, staleness clock). Plugin skills stay READ-ONLY — propose u
   the situation's words, or an invocation flag blocks the model (live precedent: a
   `disable-model-invocation` flag silently made three webapp skills human-only — they never
   ran). Proof: the situation text vs the description, plus the invocation absence.
+  STUBBORN cold (a repaired description still fails the triggering probe) → run it through
+  `skill-creator`'s trigger-eval machinery (the `--deep` path in SKILL.md's Appendix) —
+  measured triggering beats hand-tuning.
 - **Trigger-happy skill**: fires on foreign tasks — description too generic.
 - **Failed executability**: a zero-context probe on the CURRENT body stumbles (ambiguous
   step, missing order, undefined term).
