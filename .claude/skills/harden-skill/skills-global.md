@@ -19,7 +19,12 @@ because the filesystem keeps none.
 
 ## The passport — every global skill carries one (standard)
 
-A fenced block at the TOP of SKILL.md, immediately after the frontmatter:
+HOME (owner decision 2026-07-19): the passport lives as a ROW in the `artifacts` registry
+table (`selfopt` DB — built by the autonomy phase; seed data = the audit estate doc), NOT in
+the skill file: re-stamping a verification is an UPDATE, staleness queries are a SELECT, and
+no file edit ceremony is spent on an unchanged skill. The `auto_repairs` journal references
+the same row. UNTIL that table exists, the interim form is a fenced block at the TOP of
+SKILL.md, immediately after the frontmatter:
 
 ```
 PASSPORT
