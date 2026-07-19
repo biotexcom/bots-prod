@@ -770,3 +770,87 @@ async def test_container_resolves_each_slice_to_the_same_repo() -> None:
         assert raise_side is press_side is state_side is sweep_side is repo
     finally:
         await container.close()
+
+
+def test_parse_payload_accepts_doctor_recipient() -> None:
+    # f8c row 29 (P3 inverse): recipient="doctor" is now a valid RELAY_OUT payload
+    # (a lab answering a doctor's question); it was a ValidationError before.
+    payload = parse_payload(
+        ObserverProposalKind.RELAY_OUT,
+        {"recipient": "doctor", "text": "hi", "text_ru": "привет", "press_class": "qa"},
+    )
+    assert isinstance(payload, RelayOutPayload)
+    assert payload.recipient == "doctor"
+
+
+async def test_fate_hook_builds_relay_out_payload_with_stash() -> None:
+    # f8c row 29 (P2 inverse): a lab RELAY_OUT confirm builds a RelayOutPayload
+    # carrying the glance files from the topic FSM stash (via the pending_files seam).
+    from libs.flows.brain_dialog import ReplyPosted
+    from libs.flows.observer_proposals import build_reply_fate_hook
+
+    repo = AsyncMock(spec=ObserverProposalsRepo)
+    repo.pending_of_kind.return_value = None
+    repo.insert_raise.return_value = 9
+
+    async def _stash() -> list[dict[str, str]]:
+        return [{"file_id": "G1", "file_kind": "document"}]
+
+    hook = build_reply_fate_hook(
+        proposals=repo,
+        state=AsyncMock(),
+        surface="lab",
+        contact_id=None,
+        topic=(-100, None),
+        model="m",
+        trigger_span=None,
+        seams=FateHookSeams(pending_files=_stash),
+    )
+    await hook(
+        ReplyPosted(
+            body="Готово, передал врачу",
+            is_confirm=True,
+            facts_raw=(
+                '{"kind": "relay_out", "recipient": "doctor", "text_ru": "готово"}'
+            ),
+            msg_ids=(11,),
+        )
+    )
+    payload = repo.insert_raise.await_args.kwargs["payload"]
+    assert isinstance(payload, RelayOutPayload)
+    assert payload.recipient == "doctor"
+    assert payload.text_ru == "готово"
+    assert payload.file_ids == ["G1"] and payload.file_kinds == ["document"]
+    assert payload.press_class is PressClass.QA
+
+
+async def test_fate_hook_relay_out_unknown_recipient_writes_no_row() -> None:
+    # f8c row 29: an unknown/absent recipient is a LOUD ValidationError caught by
+    # the blanket guard — no row is inserted (the press gate refuses stale later).
+    import structlog.testing
+
+    from libs.flows.brain_dialog import ReplyPosted
+    from libs.flows.observer_proposals import build_reply_fate_hook
+
+    repo = AsyncMock(spec=ObserverProposalsRepo)
+    repo.pending_of_kind.return_value = None
+    hook = build_reply_fate_hook(
+        proposals=repo,
+        state=AsyncMock(),
+        surface="lab",
+        contact_id=None,
+        topic=(-100, None),
+        model="m",
+        trigger_span=None,
+    )
+    with structlog.testing.capture_logs() as logs:
+        await hook(
+            ReplyPosted(
+                body="x",
+                is_confirm=True,
+                facts_raw='{"kind": "relay_out", "text_ru": "x"}',  # no recipient
+                msg_ids=(11,),
+            )
+        )
+    repo.insert_raise.assert_not_called()
+    assert any(e["event"] == "observer_fate_write_failed" for e in logs)

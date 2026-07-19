@@ -105,6 +105,14 @@ class RelayExecutor:
                 f"proposal {row.id} kind={row.kind.value} is not a relay payload"
             )
         recipient = payload.recipient
+        if recipient == "doctor":
+            # f8c: recipient=doctor is a LAB-surface relay (the lab answering a
+            # doctor's question) — delivered by the lab General commit path, never
+            # by the doctor executor. Reaching here is a routing bug — raise LOUD.
+            raise ValueError(
+                f"proposal {row.id} recipient=doctor is a lab-surface relay "
+                "— not deliverable by the doctor executor"
+            )
         duty_row = self._doctor_row(topic.case)
         doctor_name = duty_row.doctor_full_name if duty_row is not None else "—"
         assigned_dm: int | None = None

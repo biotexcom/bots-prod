@@ -130,7 +130,7 @@ class RelayOutPayload(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="allow")
 
-    recipient: Literal["manager", "lab"]
+    recipient: Literal["manager", "lab", "doctor"]
     text: str
     text_ru: str
     file_nos: list[int] = []
@@ -210,6 +210,10 @@ class FateHookSeams:
     # nos -> posted album message ids ([] on a tolerated Telegram failure — the
     # seam impl logs it; the raise still stands, human-first).
     post_evidence_album: Callable[[list[int]], Awaitable[list[int]]] | None = None
+    # f8c row 27/29: an async reader of the topic FSM's `pending_files` stash — the
+    # hook reads it at RAISE time (after the turn's updates landed) so a lab RELAY_OUT
+    # carries the glance files it answers. Lab-only; None elsewhere.
+    pending_files: Callable[[], Awaitable[list[dict[str, str]]]] | None = None
 
 
 # The default no-op seams (frozen singleton — B008: no call in an arg default).
@@ -709,14 +713,30 @@ def build_reply_fate_hook(
                     if isinstance(parsed, dict):
                         facts = parsed
             is_decision = kind in _DECISION_HOOK_KINDS
-            payload: ObserverPayload = (
-                DecisionPayload(body=posted.body, facts=facts)
-                if is_decision
-                # The hook never legitimately raises a RELAY_OUT (the tool
-                # does) — a mis-vocabulary confirm stores a Clarify shape and
-                # fails LOUD at parse_payload if it ever reaches an executor.
-                else ClarifyPayload(body=posted.body)
-            )
+            payload: ObserverPayload
+            if is_decision:
+                payload = DecisionPayload(body=posted.body, facts=facts)
+            elif kind is ObserverProposalKind.RELAY_OUT:
+                # f8c row 29: a lab RELAY_OUT confirm — build the typed payload with
+                # the glance files it answers (read from the topic FSM stash at raise
+                # time). An unknown recipient raises ValidationError → caught by the
+                # blanket guard below (the reply stays posted; the press gate then
+                # finds no row and refuses stale — acceptable, logged).
+                stash = (
+                    await seams.pending_files()
+                    if seams.pending_files is not None
+                    else []
+                )
+                payload = RelayOutPayload(
+                    recipient=facts.get("recipient", ""),
+                    text=posted.body,
+                    text_ru=str(facts.get("text_ru", "") or ""),
+                    press_class=PressClass.QA,
+                    file_ids=[f["file_id"] for f in stash],
+                    file_kinds=[f["file_kind"] for f in stash],
+                )
+            else:
+                payload = ClarifyPayload(body=posted.body)
             rationale = facts.get("press_rationale") if is_decision else None
             pid = await proposals.insert_raise(
                 contact_id=contact_id,

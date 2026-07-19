@@ -270,6 +270,13 @@ async def _lab_observer_seam(
     if send is None:
         return None
     strip_cb = build_strip_keyboard_cb(await request.get(GroupSender), key.chat_id)
+
+    async def _pending_files() -> list[dict[str, str]]:
+        # Re-read at RAISE time (after the turn's updates landed) so a RELAY_OUT
+        # carries the glance files (row 27 fork) it answers — f8c row 29.
+        stash: list[dict[str, str]] = (await state.get_data()).get("pending_files", [])
+        return stash
+
     fate_hook = build_reply_fate_hook(
         proposals=await request.get(ProposalRaiseSide),
         state=state,
@@ -281,7 +288,7 @@ async def _lab_observer_seam(
             from_message_id=lines[0].message_id,
             to_message_id=lines[-1].message_id,
         ),
-        seams=FateHookSeams(strip_keyboard=strip_cb),
+        seams=FateHookSeams(strip_keyboard=strip_cb, pending_files=_pending_files),
     )
     return ObserverSeam(on_reply_posted=fate_hook)
 

@@ -220,6 +220,17 @@ async def test_manager_relay_unassigned_pages_error_and_writes_nothing() -> None
     d.proposals.set_fate.assert_not_awaited()
 
 
+async def test_doctor_recipient_is_refused_loud() -> None:
+    # f8c: recipient=doctor is a LAB-surface relay (delivered by the lab General
+    # commit path) — reaching the doctor executor is a routing bug → raise LOUD.
+    d = _Deps()
+    with pytest.raises(ValueError, match="recipient=doctor"):
+        await d.executor().execute(
+            row=_row({"recipient": "doctor"}), presser_id=500, topic=_topic()
+        )
+    d.sender.send_message.assert_not_awaited()  # never delivered
+
+
 async def test_lab_relay_delivers_uz_native_reply() -> None:
     d = _Deps()
     anchor_row = _row()

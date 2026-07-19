@@ -28,6 +28,7 @@ from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
+from libs.providers.topic_turns import TopicTurnsProvider
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.storage.blob import BlobStore
 
@@ -104,6 +105,7 @@ async def test_container_resolves_doctor_dispatcher(settings: Settings) -> None:
         *get_lab_providers(),
         ObserverProposalsProvider(),  # f7 dialog-service dep (Pool from infra)
         DeliveredRefsProvider(),  # f8b deliveries map (Pool from infra)
+        TopicTurnsProvider(),  # f8c: lab intake glance-fork conductor (get_all)
         _RelaySeamsStub(),
         *get_doctor_providers(),
     )
