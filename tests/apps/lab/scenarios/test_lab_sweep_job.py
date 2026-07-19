@@ -30,6 +30,7 @@ from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
 from libs.providers.observer_proposals import ObserverProposalsProvider
+from libs.providers.topic_turns import TopicTurnsProvider
 from scheduled_jobs import _run_lab_topic_sweep_once
 
 pytestmark = [
@@ -148,7 +149,8 @@ async def test_sweep_deletes_idle_writes_back_skips_fresh_and_noshow(
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _Infra)
         ObserverProposalsProvider(),  # f7 sweep expiry dep (Pool from _Infra)
-        DeliveredRefsProvider(),  # f8b deliveries map (Pool from _Infra)
+        DeliveredRefsProvider(),
+        TopicTurnsProvider(),  # f8b deliveries map (Pool from _Infra)
         LabSinkProvider(),  # C-Exec-4
         *get_lab_providers(),
     )

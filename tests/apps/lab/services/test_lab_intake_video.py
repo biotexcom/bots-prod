@@ -64,8 +64,8 @@ async def test_video_captured_raw_not_montaged(
     )
     assert ok is True
     # The RAW video (its on-disk path) was captured with its mime — NOT a montage.
-    svc._capture.capture.assert_awaited_once()
-    kw = svc._capture.capture.call_args.kwargs
+    svc._capture.capture_and_classify.assert_awaited_once()
+    kw = svc._capture.capture_and_classify.call_args.kwargs
     assert kw["local_path"] == Path("/data/videos/v1.mp4")
     assert kw["mime"] == "video/mp4"
     assert kw["file_id"] == "v1"
@@ -93,7 +93,7 @@ async def test_empty_file_path_parks_and_retries(
         operator_id=9,
     )
     assert ok is False  # never raised
-    svc._capture.capture.assert_not_awaited()
+    svc._capture.capture_and_classify.assert_not_awaited()
     (row,) = await repo.claim_due(now=now_tashkent() + timedelta(seconds=61))
     assert row.file_id == "v1" and row.status == "queued"  # parked, retryable
 

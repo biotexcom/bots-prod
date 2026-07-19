@@ -21,6 +21,7 @@ from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.files.repo import FilesRepository
 from libs.llm.engine.claude_pool import LabOperatorPool
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager, StreamEvent
+from libs.models.enums import FileCategory
 from libs.telegram.group_sender import GroupSender
 from libs.vision.reader import FileRef
 
@@ -143,8 +144,15 @@ async def make_intake_service(
         # the operator (also mocked here) resolves the FileRef from the DB by
         # file_id, so the unit tests need only a well-formed FileRef back.
         capture = AsyncMock()
-        capture.capture.return_value = FileRef(
-            gs_uri="gs://b/k", mime="application/pdf", file_id="x"
+        _ref = FileRef(gs_uri="gs://b/k", mime="application/pdf", file_id="x")
+        capture.capture.return_value = _ref
+        # Default classify → ANALYSIS_FORM so every existing intake test keeps
+        # taking the paid operator arm (f8c row 27 glance fork). Non-analysis
+        # fork tests override this return value.
+        capture.capture_and_classify.return_value = (
+            _ref,
+            1,
+            FileCategory.ANALYSIS_FORM,
         )
         sender = GroupSender(bot, sleeper=_instant)  # real sender, mocked bot
         senders.append(sender)

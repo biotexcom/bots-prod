@@ -33,6 +33,7 @@ from libs.llm.capture.recorder import DialogRecorder
 from libs.llm.capture.repo import BrainDialogsRepo
 from libs.llm.engine.claude_pool import LabOperatorPool
 from libs.llm.engine.claude_process_manager import StreamEvent
+from libs.models.enums import FileCategory
 from libs.telegram.group_sender import GroupSender
 from libs.vision.reader import FileRef
 
@@ -143,8 +144,14 @@ class _IntakeProvider(Provider):
         # Capture is an external boundary here (files row + GCS) → mocked per
         # testing.md #25; the operator resolves the FileRef from the DB by file_id.
         capture = AsyncMock()
-        capture.capture.return_value = FileRef(
-            gs_uri="gs://b/k", mime="application/pdf", file_id="x"
+        _ref = FileRef(gs_uri="gs://b/k", mime="application/pdf", file_id="x")
+        capture.capture.return_value = _ref
+        # f8c row 27: the intake glances via capture_and_classify → default
+        # ANALYSIS_FORM so the e2e flows keep taking the paid operator arm.
+        capture.capture_and_classify.return_value = (
+            _ref,
+            1,
+            FileCategory.ANALYSIS_FORM,
         )
         return LabIntakeService(
             repo=LabRepository(self._pool),

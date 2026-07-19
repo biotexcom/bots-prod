@@ -18,6 +18,7 @@ from libs.middleware.feature.topic_group_guard import TopicGroupGuard
 from libs.providers.claude_pools import ClaudePoolProvider
 from libs.providers.delivered_refs import DeliveredRefsProvider
 from libs.providers.dialog_capture import DialogCaptureProvider
+from libs.providers.topic_turns import TopicTurnsProvider
 
 
 class _TestInfra(Provider):
@@ -57,7 +58,8 @@ def _container(settings: Settings) -> AsyncContainer:
         _TestInfra(settings),
         ClaudePoolProvider(),
         DialogCaptureProvider(),  # ф2 recorder dep (Pool from _TestInfra)
-        DeliveredRefsProvider(),  # f8b deliveries map (Pool from _TestInfra)
+        DeliveredRefsProvider(),
+        TopicTurnsProvider(),  # f8b deliveries map (Pool from _TestInfra)
         LabSinkProvider(),  # C-Exec-4
         *get_all_providers(),
     )

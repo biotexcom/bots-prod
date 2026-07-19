@@ -24,6 +24,7 @@ from apps.lab.services.lab_intake_service import LabIntakeService
 from libs.core.config import Settings
 from libs.files.capture import FileCaptureService
 from libs.files.repo import FilesRepository
+from libs.flows.topic_turns import TopicTurnConductor
 from libs.lab_link import CandidateLabSink
 from libs.llm.capture.recorder import DialogRecorder
 from libs.llm.engine.claude_pool import LabOperatorPool
@@ -52,6 +53,7 @@ class LabIntakeProvider(Provider):
         sink: CandidateLabSink,
         registry: dict[int, LabConfig],
         recorder: DialogRecorder,
+        conductor: TopicTurnConductor,
     ) -> LabIntakeService:
         brain_dir = settings.lab_operator_project_path
         if not brain_dir:
@@ -100,4 +102,5 @@ class LabIntakeProvider(Provider):
             sink=sink,
             registry=registry,
             recorder=recorder,
+            conductor=conductor,
         )

@@ -25,6 +25,8 @@ import asyncpg
 import stamina
 import structlog
 from aiogram.exceptions import TelegramNetworkError
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.storage.base import BaseStorage, StorageKey
 from aiogram.types import ReplyParameters
 from structlog.contextvars import bound_contextvars
 
@@ -41,10 +43,12 @@ from apps.lab.services.intake_queue_poller import RETRY_TRANSIENT_S, retry_secon
 from apps.lab.services.slotting import SlottingInput, apply_slotting, is_complete
 from libs.core.timezone import business_today, now_tashkent
 from libs.core.uzbek_latin import guard_uzbek_latin
+from libs.files.markers import file_marker_line
+from libs.flows.topic_turns import TopicKey, TopicLine
 from libs.lab_link import CandidateLabSink
 from libs.llm.capture.model import DialogMeta, DialogOutcome
 from libs.llm.mcp.registry import ToolContext, ToolLadderStage
-from libs.models.enums import FileSource, Surface
+from libs.models.enums import FileCategory, FileSource, Surface
 from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
 from libs.vision.frames import VideoExtractError
 
@@ -66,6 +70,7 @@ if TYPE_CHECKING:
     )
     from libs.files.capture import FileCaptureService
     from libs.files.repo import FilesRepository
+    from libs.flows.topic_turns import TopicTurnConductor
     from libs.llm.capture.recorder import DialogRecorder
     from libs.llm.engine.claude_pool import LabOperatorPool
     from libs.llm.engine.claude_process_manager import ClaudeProcessManager
@@ -77,6 +82,17 @@ logger = structlog.get_logger(__name__)
 # ACCEPTED_STALE: legacy-read only (fix-1 D4) — kept so pre-existing LAB dev
 # trails still count as accepted; NO writer emits it (drift-locked).
 _ACCEPT_VERDICTS = (FileVerdict.ACCEPTED, FileVerdict.ACCEPTED_STALE)
+# Row 27 glance fork: these labels take the paid ANALYSIS arm (the operator reads
+# the form / video). UNCLASSIFIED is the fail-safe default (dev without Vertex, a
+# classifier error, a hash miss) — a missing label costs one vision read, never a
+# lost file. Every OTHER label (selfie/receipt/passport/…) takes the dialog arm.
+_ANALYSIS_ARM = frozenset(
+    {
+        FileCategory.ANALYSIS_FORM,
+        FileCategory.ULTRASOUND_VIDEO,
+        FileCategory.UNCLASSIFIED,
+    }
+)
 _ERR_THROTTLE_TTL = 3600  # one error-topic line per category per hour (design §4)
 # fix-2 §4.11б J1: an attempt-0 row is born 'processing' and due this many seconds
 # out — the poller reclaims it ONLY if the in-flight run crashed (never reruns a
@@ -105,6 +121,7 @@ class LabIntakeService:
     __slots__ = (
         "_bot",
         "_capture",
+        "_conductor",
         "_container",
         "_files",
         "_operator",
@@ -132,6 +149,7 @@ class LabIntakeService:
         sink: CandidateLabSink | None = None,
         registry: dict[int, LabConfig] | None = None,
         recorder: DialogRecorder | None = None,
+        conductor: TopicTurnConductor | None = None,
     ) -> None:
         self._repo = repo
         self._operator = operator
@@ -150,6 +168,10 @@ class LabIntakeService:
         self._sink = sink
         # 1d §9А(в): lab_source = the registry lab name (CODE-supplied).
         self._registry = registry or {}
+        # Row 27 glance fork: the per-topic conductor a non-analysis file's marker
+        # line is submitted to. None → the fork is off (legacy) and every file
+        # takes the analysis arm (a WARNING flags the missing wiring).
+        self._conductor = conductor
 
     async def record(
         self,
@@ -507,40 +529,65 @@ class LabIntakeService:
                         error=str(exc),
                     )
                     return False
-                # 4. CAPTURE — idempotent probe (fix-2 §4.11а B2): a files row for
-                # this telegram file_id already exists → skip (a NULL-gs_uri row is
-                # repaired by the hourly gcs-reupload job); else capture. The PROBE,
-                # not the attempt counter, decides — a re-run whose attempt-0 died
-                # before capture still archives; one after a good capture never
-                # duplicates (the shadowing hazard from the fix-1 comment is void).
+                # 4. CAPTURE + GLANCE (fix-2 §4.11а B2 + row 27): idempotent probe —
+                # a files row for this telegram file_id already exists → reuse its
+                # label (no re-capture); else total-capture + AWAITED classify. The
+                # PROBE, not the attempt counter, decides — a re-run whose attempt-0
+                # died before capture still archives; one after a good capture never
+                # duplicates.
                 existing = await self._files.by_telegram_file_id(file_id)
                 if existing is None:
                     # fix-2b §4.3 attribution: total-capture rows carry the
                     # send's girl (one PK fetch; None for a pre-1c send).
                     send_row = await self._repo.get(send_id)
-                    await self._capture.capture(
-                        local_path=capture_path,
-                        file_id=file_id,
-                        source=FileSource.LAB,
-                        contact_id=(
-                            send_row.contact_id if send_row is not None else None
-                        ),
-                        created_by=operator_id,
-                        mime=mime,
+                    _ref, _record_id, category = (
+                        await self._capture.capture_and_classify(
+                            local_path=capture_path,
+                            file_id=file_id,
+                            source=FileSource.LAB,
+                            contact_id=(
+                                send_row.contact_id if send_row is not None else None
+                            ),
+                            created_by=operator_id,
+                            mime=mime,
+                        )
                     )
-                    # re-read to get the captured row's content_hash (row 26 probe)
+                    # re-read for content_hash + row id (row 26 probe / marker)
                     record = await self._files.by_telegram_file_id(file_id)
                 else:
                     logger.info(
                         "lab_intake_capture_skipped",
                         has_gs_uri=existing.gs_uri is not None,
                     )
+                    category = existing.category
                     record = existing
-                # 4b. KNOWN-FILE REUSE (row 26): the girl re-sent byte-identical
-                # bytes she already sent (same content_hash from the captured row) →
-                # copy the stored outcome, no paid vision. Foreign bytes never match
-                # HER trail, so they fall through to the operator path where the
-                # foreign-duplicate guard fires as today.
+                # 4b. GLANCE FORK (row 27): a non-analysis file (selfie/receipt/…)
+                # never touches the paid operator — it lands as a marker line in the
+                # observer's topic. No conductor wired → analysis arm + a WARNING.
+                if category not in _ANALYSIS_ARM:
+                    if self._conductor is not None:
+                        return await self._fork_non_analysis(
+                            send_id=send_id,
+                            file_id=file_id,
+                            file_kind=file_kind,
+                            group_id=group_id,
+                            thread_id=thread_id,
+                            source_message_id=source_message_id,
+                            operator_id=operator_id,
+                            category=category,
+                            record_id=record.id if record is not None else None,
+                            queue_id=queue_id,
+                        )
+                    logger.warning(
+                        "lab_glance_no_conductor",
+                        file_id=file_id,
+                        category=category.value,
+                    )
+                # 4c. KNOWN-FILE REUSE (row 26) — analysis arm only: the girl re-sent
+                # byte-identical bytes she already sent (same content_hash from the
+                # captured row) → copy the stored outcome, no paid vision. Foreign
+                # bytes never match HER trail, so they fall through to the operator
+                # path where the foreign-duplicate guard fires as today.
                 content_hash = record.content_hash if record is not None else None
                 if content_hash is not None:
                     reuse = await self._find_reusable_trail(
@@ -818,6 +865,79 @@ class LabIntakeService:
             verdict=verdict.value,
         )
         return True
+
+    async def _fork_non_analysis(  # noqa: PLR0913
+        self,
+        *,
+        send_id: int,
+        file_id: str,
+        file_kind: FileKind,
+        group_id: int,
+        thread_id: int,
+        source_message_id: int | None,
+        operator_id: int,
+        category: FileCategory,
+        record_id: int | None,
+        queue_id: int | None,
+    ) -> bool:
+        """Row 27: route a non-analysis file to the observer, not the paid operator.
+        Its `file_marker_line` is submitted to the conductor as a topic line, its
+        (file_id, category) is stashed on the topic FSM for the fate hook (Task 8),
+        and the queue row is done — no vision, no per-file reply."""
+        assert self._conductor is not None  # gated by the caller
+        marker = file_marker_line(record_id, category)
+        await self._conductor.submit(
+            TopicKey(chat_id=group_id, thread_id=thread_id),
+            TopicLine(
+                message_id=source_message_id or 0,
+                from_id=operator_id,
+                text=marker,
+                surface=Surface.LAB_OPERATOR.value,
+                ts=now_tashkent().isoformat(),
+                file_id=file_id,
+                file_kind=file_kind,
+            ),
+        )
+        await self._stash_pending_file(
+            group_id=group_id,
+            thread_id=thread_id,
+            entry={
+                "file_id": file_id,
+                "file_kind": file_kind,
+                "category": category.value,
+                "marker": marker,
+            },
+        )
+        if queue_id is not None:
+            await self._repo.mark_done(queue_id)
+        logger.info(
+            "lab_glance_forked",
+            send_id=send_id,
+            file_id=file_id,
+            category=category.value,
+            files_row_id=record_id,
+        )
+        return True
+
+    async def _stash_pending_file(
+        self, *, group_id: int, thread_id: int, entry: dict[str, str]
+    ) -> None:
+        """Append one entry to the topic FSM's `pending_files` list (Redis-backed,
+        restart-safe). Built exactly as the lab runner builds its FSMContext so the
+        fate hook and the ✅/◀ commit read the same key."""
+        storage = await self._container.get(BaseStorage)
+        state = FSMContext(
+            storage=storage,
+            key=StorageKey(
+                bot_id=self._bot.id,
+                chat_id=group_id,
+                user_id=group_id,
+                thread_id=thread_id,
+            ),
+        )
+        data = await state.get_data()
+        pending = [*data.get("pending_files", []), entry]
+        await state.update_data(pending_files=pending)
 
     async def final_check(
         self, send_id: int, *, group_id: int, operator_id: int

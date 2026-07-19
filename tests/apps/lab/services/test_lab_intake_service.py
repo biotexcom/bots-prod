@@ -18,7 +18,7 @@ from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.timezone import now_tashkent
 from libs.llm.engine.claude_process_manager import StreamEvent
-from libs.models.enums import FileSource
+from libs.models.enums import FileCategory, FileSource
 from libs.vision.reader import FileRef
 from tests.apps.lab.services.conftest import (
     _stub_operator_error,
@@ -109,8 +109,8 @@ async def test_intake_file_captures_before_operator_with_file_id(
         thread_id=5,
         operator_id=9,
     )
-    svc._capture.capture.assert_awaited_once()
-    ckw = svc._capture.capture.call_args.kwargs
+    svc._capture.capture_and_classify.assert_awaited_once()
+    ckw = svc._capture.capture_and_classify.call_args.kwargs
     assert ckw["file_id"] == "F1"
     assert ckw["source"] is FileSource.LAB
     assert ckw["contact_id"] is None
@@ -125,7 +125,9 @@ async def test_recapture_skipped_when_files_row_exists(
     # row already exists for this telegram file_id → skip capture (a NULL-gs_uri row
     # is repaired by the hourly gcs-reupload job); a re-run never duplicates.
     svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
-    svc._files.by_telegram_file_id.return_value = MagicMock(gs_uri="gs://x")
+    svc._files.by_telegram_file_id.return_value = MagicMock(
+        gs_uri="gs://x", category=FileCategory.ANALYSIS_FORM, content_hash=None
+    )
     svc._operator.send = lambda *a, **k: _aiter([StreamEvent(kind="end", text="ok")])
     await svc.intake_file(
         send_id=sid,
@@ -136,7 +138,7 @@ async def test_recapture_skipped_when_files_row_exists(
         thread_id=5,
         operator_id=9,
     )
-    svc._capture.capture.assert_not_awaited()
+    svc._capture.capture_and_classify.assert_not_awaited()
 
 
 async def test_intake_file_queues_on_claude_error(
@@ -632,7 +634,7 @@ async def test_intake_file_parks_on_unexpected_error(
     # re-due the existing row (never lose the file). SILENT in-topic (f8c clarify 5):
     # nothing is posted — the error-topic traceback is the record.
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
-    svc._capture.capture.side_effect = RuntimeError("network blip")  # → catch-all
+    svc._capture.capture_and_classify.side_effect = RuntimeError("blip")  # catch-all
     resolved = await svc.intake_file(
         send_id=sid,
         file_id="f1",
@@ -658,11 +660,11 @@ async def test_journal_precedes_the_download_and_engine_error_is_silent(
     svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
     order: list[str] = []
 
-    async def record_capture(**kw: object) -> FileRef:
+    async def record_classify(**kw: object) -> tuple[FileRef, int, FileCategory]:
         order.append("capture")
-        return _FILE_REF
+        return _FILE_REF, 1, FileCategory.ANALYSIS_FORM
 
-    svc._capture.capture.side_effect = record_capture
+    svc._capture.capture_and_classify.side_effect = record_classify
     _stub_operator_error(svc, "Claude down")
     await svc.intake_file(
         send_id=send_id,
@@ -1131,8 +1133,8 @@ async def test_intake_file_captures_with_send_contact_id(
         thread_id=5,
         operator_id=9,
     )
-    assert svc._capture.capture.await_count == 1
-    assert svc._capture.capture.call_args.kwargs["contact_id"] == girl.id
+    assert svc._capture.capture_and_classify.await_count == 1
+    assert svc._capture.capture_and_classify.call_args.kwargs["contact_id"] == girl.id
 
 
 async def test_record_stores_latin_only_seen_description(
@@ -1348,7 +1350,7 @@ async def test_known_file_reuse_posts_duplicate_without_operator(
     )
     assert resolved is True
     svc._operator.send.assert_not_called()  # zero vision
-    svc._capture.capture.assert_awaited_once()  # total capture still ran
+    svc._capture.capture_and_classify.assert_awaited_once()  # total capture still ran
     post = svc._bot.send_message.await_args
     assert "🔁" in post.kwargs["text"]  # Дубликат line
     assert "AMH ko'rdim" in post.kwargs["text"]  # stored description copied
@@ -1410,3 +1412,141 @@ async def test_foreign_bytes_do_not_reuse_and_run_the_operator(
         operator_id=1,
     )
     assert ran["op"] is True  # reuse missed → operator ran
+
+
+def _fsm_storage_for(svc: Any, group_id: int, thread_id: int) -> Any:
+    """Wire the service's container to a real in-memory FSM store and return an
+    FSMContext on the same StorageKey the service stashes under (so the test can
+    read `pending_files` back)."""
+    from aiogram.fsm.context import FSMContext
+    from aiogram.fsm.storage.base import StorageKey
+    from aiogram.fsm.storage.memory import MemoryStorage
+
+    storage = MemoryStorage()
+    svc._container.get = AsyncMock(return_value=storage)
+    svc._bot.id = 77
+    return FSMContext(
+        storage=storage,
+        key=StorageKey(
+            bot_id=77, chat_id=group_id, user_id=group_id, thread_id=thread_id
+        ),
+    )
+
+
+async def test_non_analysis_file_forks_to_the_observer(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # Row 27: a receipt-classified file never touches the paid operator — its marker
+    # line goes to the conductor, its (file_id, category) is stashed, the row is done.
+    from libs.files.markers import file_marker_line
+    from libs.flows.topic_turns import TopicKey, TopicTurnConductor
+
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    svc._conductor = AsyncMock(spec=TopicTurnConductor)
+    svc._files.by_telegram_file_id.side_effect = [None, _captured_record("NEW")]
+    svc._capture.capture_and_classify.return_value = (
+        FileRef(gs_uri="gs://b/k", mime="image/jpeg", file_id="x"),
+        1,
+        FileCategory.RECEIPT,
+    )
+    state = _fsm_storage_for(svc, -100, 9)
+
+    with structlog.testing.capture_logs() as logs:
+        resolved = await svc.intake_file(
+            send_id=sid,
+            file_id="NEW",
+            file_kind="photo",
+            group_id=-100,
+            thread_id=9,
+            operator_id=5,
+            source_message_id=333,
+        )
+    assert resolved is True
+    svc._operator.send.assert_not_called()  # no vision
+    svc._bot.send_message.assert_not_awaited()  # no per-file reply
+    # the marker line was submitted to the girl's topic
+    key, line = svc._conductor.submit.await_args.args
+    assert key == TopicKey(chat_id=-100, thread_id=9)
+    assert line.text == file_marker_line(1, FileCategory.RECEIPT)
+    assert line.file_id == "NEW" and line.file_kind == "photo"
+    # the pending-file stash gained one entry with the fork shape
+    pending = (await state.get_data())["pending_files"]
+    assert pending == [
+        {
+            "file_id": "NEW",
+            "file_kind": "photo",
+            "category": FileCategory.RECEIPT.value,
+            "marker": file_marker_line(1, FileCategory.RECEIPT),
+        }
+    ]
+    assert any(e["event"] == "lab_glance_forked" for e in logs)
+    assert not await repo.claim_due(now=now_tashkent() + timedelta(days=1))  # done
+
+
+@pytest.mark.parametrize(
+    "category", [FileCategory.ANALYSIS_FORM, FileCategory.UNCLASSIFIED]
+)
+async def test_analysis_and_unclassified_files_take_the_operator_arm(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    category: FileCategory,
+) -> None:
+    # Twin (clarify 7): ANALYSIS_FORM and the UNCLASSIFIED fail-safe both take the
+    # paid operator arm — the fork is only for the OTHER labels.
+    from libs.flows.topic_turns import TopicTurnConductor
+
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    svc._conductor = AsyncMock(spec=TopicTurnConductor)
+    svc._capture.capture_and_classify.return_value = (
+        FileRef(gs_uri="gs://b/k", mime="image/jpeg", file_id="x"),
+        1,
+        category,
+    )
+    ran = {"op": False}
+
+    def _op(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
+        ran["op"] = True
+        return _aiter([StreamEvent(kind="end", text="ok")])
+
+    svc._operator.send = _op
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=9,
+        operator_id=5,
+    )
+    assert ran["op"] is True  # operator ran, no fork
+    svc._conductor.submit.assert_not_called()
+
+
+async def test_non_analysis_without_conductor_takes_the_operator_arm(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # No conductor wired (legacy) → the fork is off; a non-analysis file falls back
+    # to the operator arm with a WARNING rather than being lost.
+    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    assert svc._conductor is None  # the fixture builds without one
+    svc._capture.capture_and_classify.return_value = (
+        FileRef(gs_uri="gs://b/k", mime="image/jpeg", file_id="x"),
+        1,
+        FileCategory.RECEIPT,
+    )
+    ran = {"op": False}
+
+    def _op(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
+        ran["op"] = True
+        return _aiter([StreamEvent(kind="end", text="ok")])
+
+    svc._operator.send = _op
+    with structlog.testing.capture_logs() as logs:
+        await svc.intake_file(
+            send_id=sid,
+            file_id="f1",
+            file_kind="photo",
+            group_id=-100,
+            thread_id=9,
+            operator_id=5,
+        )
+    assert ran["op"] is True  # fell back to the operator
+    assert any(e["event"] == "lab_glance_no_conductor" for e in logs)

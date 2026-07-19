@@ -59,7 +59,7 @@ async def test_fc7_flood_at_first_send_loses_nothing(
         mime="application/pdf",
     )
     assert resolved is True
-    svc._capture.capture.assert_awaited_once()  # archived BEFORE the flood
+    svc._capture.capture_and_classify.assert_awaited_once()  # archived BEFORE the flood
     assert calls["n"] >= 2  # the 429 was absorbed + retried, never raised
     # journal closed (done) — nothing left behind
     rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1))
