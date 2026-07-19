@@ -1,23 +1,23 @@
-"""Per-send file-intake burst collector (item 12, fix-2a §4.12; reworked per
-owner decision 2026-07-08 — no batch header, no «received» frame).
+"""Per-send file-intake burst collector (item 12, fix-2a §4.12; f8c row 24/25 —
+silent intake: no anchor, one shared quiet window, one outcome reply posted by
+the intake service).
 
 Files dropped in a pack — a Telegram album AND a rapid ungrouped run both
-arrive as SEPARATE messages — must not be answered instantly: an instant reply
-wedges between the still-arriving files and tears the pack apart visually, and
-racing per-file tasks reorder processing. This collector:
+arrive as SEPARATE messages — must not be answered per-file mid-arrival: racing
+per-file tasks reorder processing. This collector:
 
 - buffers a send's drops until the pack is COMPLETE — Telegram sends no "pack
   finished" signal, so completeness = a quiet window with no new file
-  (`_QUIET_WINDOW_S`); the window restarts on every arrival;
+  (`_QUIET_WINDOW_S`, the conductor's one shared 3 s window); the window
+  restarts on every arrival;
 - then, under the per-send `asyncio.Lock` (process-local — one uvicorn worker,
-  `main.md`), posts ONE anchor reply under EACH file (arrival order — every
-  ladder sits cleanly under its own file) and processes the files strictly
-  sequentially; each anchor is the file's single dynamic reply, edited in
-  place through ⏳ → 👀 → verdict;
-- a lone file is just a pack of one (its ack appears one quiet-window later
+  `main.md`), processes the files strictly sequentially. The collector posts
+  NOTHING itself — the single outcome reply per file is posted by
+  `LabIntakeService.intake_file` when processing completes (f8c row 24);
+- a lone file is just a pack of one (its outcome appears one quiet-window later
   than before — the accepted cost of never tearing packs apart);
 - durability: every drop is JOURNALED at arrival (`journal_drop`, owner
-  2026-07-08) — the in-memory buffer is only the pack-shape/UX state, so a
+  2026-07-08) — the in-memory buffer is only the pack-shape state, so a
   restart mid-window loses nothing (the poller reclaims the rows at their
   crash deadline); at flush each row is CAS-claimed (`claim_buffered`) so the
   flush and the poller never both run one file.
@@ -34,17 +34,9 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import structlog
-from aiogram.exceptions import (
-    TelegramBadRequest,
-    TelegramForbiddenError,
-    TelegramNetworkError,
-    TelegramNotFound,
-    TelegramServerError,
-)
-from aiogram.types import ReplyParameters
 
 from apps.lab.features.board.render import force_uz
-from apps.lab.features.board.templates import BoardTemplates
+from libs.flows.topic_turns import QUIET_WINDOW_S
 
 if TYPE_CHECKING:
     from apps.lab.repositories.lab_repo import FileKind
@@ -54,16 +46,16 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 # The pack-completeness signal: no new file for this long → the pack is done.
-# Module-level so tests can monkeypatch it to 0.
-_QUIET_WINDOW_S = 1.5
+# ONE constant shared with the conductor (f8c row 25). Module-level so tests can
+# monkeypatch it to 0.
+_QUIET_WINDOW_S = QUIET_WINDOW_S
 
-# Process-local per-send serialization + rotating ack index; open pack buffers
-# keyed by send_id. The lock/seq dicts are bounded: when over the cap the
-# OLDEST IDLE (unlocked) entry is evicted — a send that old is long done, so
-# eviction never splits an in-flight lock across two tasks.
+# Process-local per-send serialization; open pack buffers keyed by send_id. The
+# lock dict is bounded: when over the cap the OLDEST IDLE (unlocked) entry is
+# evicted — a send that old is long done, so eviction never splits an in-flight
+# lock across two tasks.
 _MAX_TRACKED_SENDS = 1024
 _SEND_LOCKS: dict[int, asyncio.Lock] = {}
-_SEND_SEQ: dict[int, int] = {}
 _BURSTS: dict[int, _Burst] = {}
 # Strong-ref set so the flush tasks aren't GC'd mid-flight.
 _BATCH_TASKS: set[asyncio.Task[None]] = set()
@@ -97,22 +89,15 @@ def _lock(send_id: int) -> asyncio.Lock:
 
 
 def _evict_oldest_idle() -> None:
-    """Bound the tracking dicts: drop the oldest UNLOCKED lock (+ its seq) when at
-    the cap. Only idle entries are evicted, so an in-flight lock is never split."""
+    """Bound the tracking dict: drop the oldest UNLOCKED lock when at the cap.
+    Only idle entries are evicted, so an in-flight lock is never split."""
     while len(_SEND_LOCKS) >= _MAX_TRACKED_SENDS:
         for sid, held in _SEND_LOCKS.items():
             if not held.locked():
                 del _SEND_LOCKS[sid]
-                _SEND_SEQ.pop(sid, None)
                 break
         else:
             return  # everything is locked (pathological) — do not force-evict
-
-
-def _next_seq(send_id: int) -> int:
-    n = _SEND_SEQ.get(send_id, 0)
-    _SEND_SEQ[send_id] = n + 1
-    return n
 
 
 def _spawn(coro: Coroutine[object, object, None]) -> None:
@@ -175,8 +160,11 @@ async def submit_file(  # noqa: PLR0913
 
 
 async def _flush_when_quiet(
-    intake: LabIntakeService, sender: GroupSender, send_id: int
+    intake: LabIntakeService, _sender: GroupSender, send_id: int
 ) -> None:
+    # `_sender` is kept on the signature for the stable submit_file contract; the
+    # collector no longer posts anything (f8c row 24 — the outcome reply is the
+    # service's job), so the flush does not use it.
     burst = _BURSTS[send_id]
     seen = -1
     while len(burst.files) != seen:  # the window restarts on every new arrival
@@ -186,19 +174,11 @@ async def _flush_when_quiet(
     del _BURSTS[send_id]
     async with _lock(send_id):
         force_uz()
-        # 1. Anchor EVERY file first — the pack is fully arrived, so the replies
-        # attach cleanly under their files with nothing wedged between.
-        staged: list[tuple[_PendingFile, int | None, int]] = []
+        # Process strictly in arrival order, one at a time. Each file's journal
+        # row was born at arrival — CAS-claim it first: if the poller reclaimed
+        # it meanwhile (a pack buffered past the crash deadline), the poller owns
+        # the file and the flush skips it — never two runs.
         for pending in burst.files:
-            seq = _next_seq(send_id)
-            staged.append(
-                (pending, await _post_anchor(sender, burst, pending, seq, send_id), seq)
-            )
-        # 2. Then process strictly in arrival order, one at a time. Each file's
-        # journal row was born at arrival — CAS-claim it first: if the poller
-        # reclaimed it meanwhile (a pack buffered past the crash deadline), the
-        # poller owns the file and the flush skips it — never two runs.
-        for pending, anchor_id, seq in staged:
             if not await intake.claim_buffered(pending.queue_id):
                 logger.warning(
                     "lab_intake_flush_skipped_reclaimed",
@@ -215,50 +195,9 @@ async def _flush_when_quiet(
                 group_id=burst.group_id,
                 thread_id=burst.thread_id,
                 operator_id=pending.operator_id,
-                reply_message_id=anchor_id,
                 source_message_id=pending.source_message_id,
                 queue_row_id=pending.queue_id,
-                seq=seq,
             )
-
-
-async def _post_anchor(
-    sender: GroupSender, burst: _Burst, pending: _PendingFile, seq: int, send_id: int
-) -> int | None:
-    """Birth the file's single dynamic reply (a ⏳ waiting frame) — the intake
-    ladder then edits it in place through 👀 to the verdict. ANY Telegram failure
-    degrades to None (intake_file self-heals by posting its own reply) — an
-    anchor post must never kill the flush task: the pack is journaled only
-    inside intake_file, so a task death here would strand EVERY file of the
-    pack unjournaled (nothing for the poller to claim) with the earlier anchors
-    frozen at ⏳."""
-    try:
-        msg = await sender.send_message(
-            burst.group_id,
-            message_thread_id=burst.thread_id,
-            text=BoardTemplates.ladder_stage("waiting", seq=seq),
-            parse_mode=None,
-            reply_parameters=ReplyParameters(
-                message_id=pending.source_message_id,
-                allow_sending_without_reply=True,
-            ),
-        )
-        return int(msg.message_id)
-    except (
-        TelegramBadRequest,
-        TelegramNotFound,
-        TelegramForbiddenError,
-        TelegramNetworkError,
-        TelegramServerError,
-    ) as exc:
-        logger.warning(
-            "lab_intake_anchor_failed",
-            send_id=send_id,
-            source_message_id=pending.source_message_id,
-            seq=seq,
-            error=exc.message,
-        )
-        return None
 
 
 async def drain_pending_batch_intake() -> None:

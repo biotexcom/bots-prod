@@ -44,7 +44,6 @@ def _fast_intake_collector(monkeypatch: pytest.MonkeyPatch) -> None:
     for store in (
         intake_batch._BURSTS,
         intake_batch._SEND_LOCKS,
-        intake_batch._SEND_SEQ,
         intake_batch._BATCH_TASKS,
     ):
         store.clear()

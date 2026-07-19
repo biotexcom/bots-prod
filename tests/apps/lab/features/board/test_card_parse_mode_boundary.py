@@ -39,8 +39,9 @@ def test_plain_sites_stay_none() -> None:
         "apps/lab/services/board_service.py": 1,
         # board/handlers.on_premature_file — "not arrived yet" reply
         "apps/lab/features/board/handlers.py": 1,
-        # board/intake_batch — the ⏳ anchor reply under each file of a pack
-        "apps/lab/features/board/intake_batch.py": 1,
+        # board/intake_batch — 0 since f8c row 24: the collector posts nothing
+        # (the outcome reply moved to the intake service)
+        "apps/lab/features/board/intake_batch.py": 0,
         # dialog/handlers — 0 since f8a T8: the delivered-dialog-body repost is
         # gone (sink-first, no final post; the operator's own words remain)
         "apps/lab/features/dialog/handlers.py": 0,
