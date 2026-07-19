@@ -167,7 +167,11 @@ async def test_submit_journals_before_buffering() -> None:
     await _submit(intake, sender, file_id="f1")  # no drain — window still open
 
     intake.journal_drop.assert_awaited_once_with(
-        send_id=5, file_id="f1", file_kind="photo", thread_id=THREAD_ID
+        send_id=5,
+        file_id="f1",
+        file_kind="photo",
+        thread_id=THREAD_ID,
+        source_message_id=100,
     )
     assert intake_batch._BURSTS  # buffered AFTER the journal write
     await intake_batch.drain_pending_batch_intake()

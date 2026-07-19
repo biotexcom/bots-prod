@@ -399,12 +399,15 @@ class LabIntakeService:
         file_id: str,
         file_kind: FileKind,
         thread_id: int,
+        source_message_id: int | None = None,
     ) -> int:
         """Journal a file AT ARRIVAL (owner 2026-07-08, restart-loss fix): the
         burst collector buffers drops in memory for the quiet window, so the
         queue row must exist BEFORE the buffering — a restart mid-window then
         loses nothing (the poller reclaims the row at its crash deadline).
-        Born 'processing' exactly like intake_file's own journal write."""
+        Born 'processing' exactly like intake_file's own journal write.
+        `source_message_id` (the file's tg message id) is persisted so the poller
+        can anchor the outcome reply after a restart (f8c row 24)."""
         queue_id = await self._repo.enqueue(
             send_id=send_id,
             file_id=file_id,
@@ -414,6 +417,7 @@ class LabIntakeService:
             category="transient",
             next_attempt_at=now_tashkent() + timedelta(seconds=PROCESSING_DEADLINE_S),
             status="processing",
+            source_message_id=source_message_id,
         )
         logger.info("lab_intake_journaled", queue_id=queue_id, file_id=file_id)
         return queue_id

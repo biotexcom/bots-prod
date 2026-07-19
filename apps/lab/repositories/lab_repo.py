@@ -60,6 +60,7 @@ class QueueRow:
     category: QueueCategory
     status: QueueStatus
     next_attempt_at: datetime
+    source_message_id: int | None = None  # the file's tg message id (f8c row 24)
 
 
 class LabRepository:
@@ -359,17 +360,20 @@ class LabRepository:
         category: QueueCategory,
         next_attempt_at: datetime | None = None,
         status: QueueStatus = "queued",
+        source_message_id: int | None = None,
     ) -> int:
         """Insert the file's queue-journal row (fix-2 §4.11б: created FIRST OF ALL,
         before download, born 'processing' with next_attempt_at = the crash
         deadline — a crash anywhere later means the poller reclaims the file).
-        Returns the queue row id."""
+        `source_message_id` is the file's tg message id, kept so the poller can
+        anchor the outcome reply after a restart (f8c row 24). Returns the queue
+        row id."""
         queue_id: int = await self._pool.fetchval(
             """
             INSERT INTO call_bot.lab_intake_queue
                 (send_id, file_id, file_kind, thread_id, reply_message_id,
-                 category, next_attempt_at, status)
-            VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, now()), $8)
+                 category, next_attempt_at, status, source_message_id)
+            VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, now()), $8, $9)
             RETURNING id
             """,
             send_id,
@@ -380,6 +384,7 @@ class LabRepository:
             category,
             next_attempt_at,
             status,
+            source_message_id,
         )
         return queue_id
 
@@ -411,7 +416,8 @@ class LabRepository:
         rows = await self._pool.fetch(
             """
             SELECT id, send_id, file_id, file_kind, thread_id,
-                   reply_message_id, attempts, category, status, next_attempt_at
+                   reply_message_id, attempts, category, status, next_attempt_at,
+                   source_message_id
             FROM call_bot.lab_intake_queue
             WHERE status IN ('queued', 'processing') AND next_attempt_at <= $1
             ORDER BY next_attempt_at

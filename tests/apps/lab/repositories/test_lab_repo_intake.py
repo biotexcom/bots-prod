@@ -56,6 +56,47 @@ async def test_claim_due_returns_queued_row(
     assert qid in {r.id for r in rows}
 
 
+async def test_enqueue_source_message_id_round_trips_through_claim(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    # f8c row 24: the file's message id is persisted at enqueue so the poller can
+    # anchor the outcome reply after a restart. NULL (legacy) rows are tolerated.
+    repo = LabRepository(db_pool)
+    sid = await repo.create_send(
+        lab_id=1, program=LabProgram.DONOR, passport_file_id="p"
+    )
+    qid = await repo.enqueue(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        thread_id=10,
+        reply_message_id=None,
+        category="transient",
+        source_message_id=4242,
+    )
+    (row,) = [r for r in await repo.claim_due(now=now_tashkent()) if r.id == qid]
+    assert row.source_message_id == 4242
+
+
+async def test_enqueue_defaults_source_message_id_to_null(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    repo = LabRepository(db_pool)
+    sid = await repo.create_send(
+        lab_id=1, program=LabProgram.DONOR, passport_file_id="p"
+    )
+    qid = await repo.enqueue(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        thread_id=10,
+        reply_message_id=None,
+        category="transient",
+    )
+    (row,) = [r for r in await repo.claim_due(now=now_tashkent()) if r.id == qid]
+    assert row.source_message_id is None
+
+
 async def test_processing_row_invisible_until_deadline(
     db_pool: asyncpg.Pool, cleanup_lab: None
 ) -> None:

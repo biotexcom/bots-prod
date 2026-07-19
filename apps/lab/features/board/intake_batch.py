@@ -151,7 +151,11 @@ async def submit_file(  # noqa: PLR0913
     from its FIRST file — one send lives in exactly one topic, so later drops
     always carry the same destination."""
     queue_id = await intake.journal_drop(
-        send_id=send_id, file_id=file_id, file_kind=file_kind, thread_id=thread_id
+        send_id=send_id,
+        file_id=file_id,
+        file_kind=file_kind,
+        thread_id=thread_id,
+        source_message_id=source_message_id,
     )
     burst = _BURSTS.get(send_id)
     if burst is None:
