@@ -117,6 +117,22 @@ class RepaintOutcome:
     posted_message_id: int | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class _FileCtx:
+    """The per-file coordinates threaded through the intake orchestration —
+    bundled so the reuse / glance-fork helpers stay below the argument cap."""
+
+    send_id: int
+    file_id: str
+    file_kind: FileKind
+    group_id: int
+    thread_id: int
+    operator_id: int
+    source_message_id: int | None
+    queue_id: int | None
+    queue_row_id: int | None
+
+
 class LabIntakeService:
     __slots__ = (
         "_bot",
@@ -561,22 +577,26 @@ class LabIntakeService:
                     )
                     category = existing.category
                     record = existing
+                ctx = _FileCtx(
+                    send_id=send_id,
+                    file_id=file_id,
+                    file_kind=file_kind,
+                    group_id=group_id,
+                    thread_id=thread_id,
+                    operator_id=operator_id,
+                    source_message_id=source_message_id,
+                    queue_id=queue_id,
+                    queue_row_id=queue_row_id,
+                )
                 # 4b. GLANCE FORK (row 27): a non-analysis file (selfie/receipt/…)
                 # never touches the paid operator — it lands as a marker line in the
                 # observer's topic. No conductor wired → analysis arm + a WARNING.
                 if category not in _ANALYSIS_ARM:
                     if self._conductor is not None:
                         return await self._fork_non_analysis(
-                            send_id=send_id,
-                            file_id=file_id,
-                            file_kind=file_kind,
-                            group_id=group_id,
-                            thread_id=thread_id,
-                            source_message_id=source_message_id,
-                            operator_id=operator_id,
+                            ctx,
                             category=category,
                             record_id=record.id if record is not None else None,
-                            queue_id=queue_id,
                         )
                     logger.warning(
                         "lab_glance_no_conductor",
@@ -594,17 +614,7 @@ class LabIntakeService:
                         await self._repo.read_snapshot(send_id), content_hash
                     )
                     if reuse is not None:
-                        return await self._reuse_known_file(
-                            send_id=send_id,
-                            file_id=file_id,
-                            reuse=reuse,
-                            group_id=group_id,
-                            thread_id=thread_id,
-                            source_message_id=source_message_id,
-                            operator_id=operator_id,
-                            queue_id=queue_id,
-                            queue_row_id=queue_row_id,
-                        )
+                        return await self._reuse_known_file(ctx, reuse)
                 # 5. OPERATOR run — on_stage=None (the ⏳→👀→🧾 ladder is gone,
                 # f8c row 24); the seam stays for future consumers (clarify 19).
                 error_text = await self._run_operator(
@@ -800,19 +810,7 @@ class LabIntakeService:
                 return entry
         return None
 
-    async def _reuse_known_file(  # noqa: PLR0913
-        self,
-        *,
-        send_id: int,
-        file_id: str,
-        reuse: FileTrail,
-        group_id: int,
-        thread_id: int,
-        source_message_id: int | None,
-        operator_id: int,
-        queue_id: int | None,
-        queue_row_id: int | None,
-    ) -> bool:
+    async def _reuse_known_file(self, ctx: _FileCtx, reuse: FileTrail) -> bool:
         """Row 26: answer a byte-identical re-send from the stored outcome — zero
         vision. An accepted original → 🔁 DUPLICATE (its slot stays filled by the
         first file); a rejected original → the SAME rejection line (copied verdict).
@@ -826,7 +824,7 @@ class LabIntakeService:
 
         def mutate(snap: LabSnapshot) -> tuple[LabSnapshot, list[LabEventRow]]:
             entry = FileTrail(
-                file_id=file_id,
+                file_id=ctx.file_id,
                 verdict=verdict,
                 form_date=reuse.form_date,
                 seen_description=reuse.seen_description,
@@ -837,48 +835,37 @@ class LabIntakeService:
             event: LabEventRow = (
                 LabEventType.ANALYSIS_REJECTED,
                 {
-                    "file_id": file_id,
+                    "file_id": ctx.file_id,
                     "verdict": verdict.value,
                     "reused_from_file_id": reuse.file_id,
                 },
-                operator_id,
+                ctx.operator_id,
             )
             return snap.model_copy(update={"trail": [*snap.trail, entry]}), [event]
 
-        new_snap = await self._repo.apply_to_snapshot(send_id, mutate)
+        new_snap = await self._repo.apply_to_snapshot(ctx.send_id, mutate)
         mid = await self._post_outcome_reply(
-            group_id,
-            thread_id,
+            ctx.group_id,
+            ctx.thread_id,
             file_reply(verdict, reuse.seen_description, reuse.duplicate_of_name),
-            source_message_id=source_message_id,
+            source_message_id=ctx.source_message_id,
         )
-        outcome_row = queue_id if queue_id is not None else queue_row_id
+        outcome_row = ctx.queue_id if ctx.queue_id is not None else ctx.queue_row_id
         if outcome_row is not None:
             await self._repo.set_queue_reply(outcome_row, mid)
-        await self._sync_card(send_id, group_id, new_snap)
-        if queue_id is not None:
-            await self._repo.mark_done(queue_id)
+        await self._sync_card(ctx.send_id, ctx.group_id, new_snap)
+        if ctx.queue_id is not None:
+            await self._repo.mark_done(ctx.queue_id)
         logger.info(
             "lab_known_file_reused",
-            file_id=file_id,
+            file_id=ctx.file_id,
             reused_from_file_id=reuse.file_id,
             verdict=verdict.value,
         )
         return True
 
-    async def _fork_non_analysis(  # noqa: PLR0913
-        self,
-        *,
-        send_id: int,
-        file_id: str,
-        file_kind: FileKind,
-        group_id: int,
-        thread_id: int,
-        source_message_id: int | None,
-        operator_id: int,
-        category: FileCategory,
-        record_id: int | None,
-        queue_id: int | None,
+    async def _fork_non_analysis(
+        self, ctx: _FileCtx, *, category: FileCategory, record_id: int | None
     ) -> bool:
         """Row 27: route a non-analysis file to the observer, not the paid operator.
         Its `file_marker_line` is submitted to the conductor as a topic line, its
@@ -887,33 +874,33 @@ class LabIntakeService:
         assert self._conductor is not None  # gated by the caller
         marker = file_marker_line(record_id, category)
         await self._conductor.submit(
-            TopicKey(chat_id=group_id, thread_id=thread_id),
+            TopicKey(chat_id=ctx.group_id, thread_id=ctx.thread_id),
             TopicLine(
-                message_id=source_message_id or 0,
-                from_id=operator_id,
+                message_id=ctx.source_message_id or 0,
+                from_id=ctx.operator_id,
                 text=marker,
                 surface=Surface.LAB_OPERATOR.value,
                 ts=now_tashkent().isoformat(),
-                file_id=file_id,
-                file_kind=file_kind,
+                file_id=ctx.file_id,
+                file_kind=ctx.file_kind,
             ),
         )
         await self._stash_pending_file(
-            group_id=group_id,
-            thread_id=thread_id,
+            group_id=ctx.group_id,
+            thread_id=ctx.thread_id,
             entry={
-                "file_id": file_id,
-                "file_kind": file_kind,
+                "file_id": ctx.file_id,
+                "file_kind": ctx.file_kind,
                 "category": category.value,
                 "marker": marker,
             },
         )
-        if queue_id is not None:
-            await self._repo.mark_done(queue_id)
+        if ctx.queue_id is not None:
+            await self._repo.mark_done(ctx.queue_id)
         logger.info(
             "lab_glance_forked",
-            send_id=send_id,
-            file_id=file_id,
+            send_id=ctx.send_id,
+            file_id=ctx.file_id,
             category=category.value,
             files_row_id=record_id,
         )

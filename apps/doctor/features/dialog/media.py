@@ -17,11 +17,8 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import os
-import tempfile
 from collections.abc import Coroutine
 from dataclasses import dataclass
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import structlog
@@ -33,9 +30,9 @@ from aiogram.exceptions import (
 
 from apps.doctor.features.board.render import force_ru
 from libs.core.timezone import now_tashkent
-from libs.files.markers import file_marker_line
+from libs.files.bare_capture import BareFileJob, capture_and_submit_bare_file
 from libs.flows.topic_turns import TopicKey, TopicLine
-from libs.models.enums import FileCategory, FileSource, Surface
+from libs.models.enums import FileSource, Surface
 from libs.telegram.direct_address import is_direct_address
 from libs.vision.transcribe import (
     VOICE_TRANSCRIPT_PREFIX,
@@ -199,56 +196,28 @@ async def _transcribe_and_submit(
 
 
 async def _capture_bare_file(bot: Bot, seam: DoctorMediaSeam, job: _MediaJob) -> None:
-    """Download → total-capture + AWAITED classify → submit the glance marker
-    line (f8b §4.9). A failure degrades to an id-less `[file] unclassified`
-    line + an error-topic page — the thread stays observed either way (the
-    voice-degrade precedent)."""
-    # mkstemp, not a file_id-derived name: sanitized-truncated ids can collide
-    # across concurrent downloads (post-work pre-mortem) — two jobs would then
-    # capture each other's bytes.
-    fd, scratch_name = tempfile.mkstemp(prefix="doctor_file_", suffix=".bin")
-    os.close(fd)
-    scratch = Path(scratch_name)
-    record_id: int | None = None
-    category = FileCategory.UNCLASSIFIED
-    try:
-        file = await bot.get_file(job.file_id)
-        await bot.download(file, destination=str(scratch))
-        _ref, record_id, category = await seam.capture.capture_and_classify(
-            local_path=scratch,
-            file_id=job.file_id,
-            source=FileSource.DOCTOR,
-            contact_id=job.contact_id,
-            created_by=job.from_id,
-            mime=job.mime,
-        )
-        logger.info(
-            "doctor_bare_file_captured",
-            contact_id=job.contact_id,
-            files_row_id=record_id,
-            category=category.value,
-        )
-    except Exception:
-        logger.exception(
-            "doctor_bare_file_capture_failed",
-            chat_id=job.key.chat_id,
-            thread_id=job.key.thread_id,
-            contact_id=job.contact_id,
-        )
-    finally:
-        with contextlib.suppress(OSError):
-            scratch.unlink(missing_ok=True)
-    await seam.conductor.submit(
-        job.key,
-        TopicLine(
+    """Delegate to the shared bare-file seam (f8c Task 6): download →
+    total-capture + AWAITED classify → submit the glance marker line. A failure
+    degrades to an id-less `[file] unclassified` line + a doctor error-topic page —
+    the thread stays observed either way (the voice-degrade precedent)."""
+    await capture_and_submit_bare_file(
+        bot,
+        seam.capture,
+        seam.conductor,
+        BareFileJob(
+            key=job.key,
             message_id=job.message_id,
             from_id=job.from_id,
-            text=file_marker_line(record_id, category),
-            surface=Surface.DOCTOR_OPERATOR.value,
-            ts=job.ts,
             file_id=job.file_id,
             file_kind=job.file_kind,
+            mime=job.mime,
+            surface=Surface.DOCTOR_OPERATOR.value,
+            ts=job.ts,
+            contact_id=job.contact_id,
         ),
+        source=FileSource.DOCTOR,
+        captured_event="doctor_bare_file_captured",
+        failed_event="doctor_bare_file_capture_failed",
     )
 
 

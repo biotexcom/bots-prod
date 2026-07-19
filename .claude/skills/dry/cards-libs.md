@@ -12,6 +12,7 @@
 - `libs.flows.*` — observer proposals · deliveries map · topic-turn queue → `cards-libs-flows.md`
 - `libs.providers.delivered_refs` — DI wiring for the deliveries-map repo
 - `libs.files.markers` — brain-facing glance marker for a captured bare file
+- `libs.files.bare_capture` — shared bare-file capture→glance seam (doctor + lab General)
 - `libs.telegram.media_albums` — file→album build/partition/post over GroupSender
 
 ### libs.core.uzbek_latin
@@ -162,6 +163,27 @@
   (`libs.files.capture` — this is only the display marker).
 - **Example** (doctor bare-file branch): `file_marker_line(rid,
   FileCategory.ANALYSIS_FORM)` → `"[file f77] analysis_form"`.
+
+### libs.files.bare_capture
+`libs/files/bare_capture.py`
+**Card scope:** paths `libs/files/bare_capture.py` · verified `b8415605`
+- **Use when:** a BARE (or captioned) file dropped into an observed topic must
+  become ONE glance marker line — `capture_and_submit_bare_file(bot, capture,
+  conductor, BareFileJob(...), source=...)` downloads → total-capture + AWAITED
+  classify → submits the `file_marker_line` to the per-topic conductor. A capture
+  failure degrades to `[file] unclassified` + an error-topic page (the thread
+  stays observed). Two surfaces consume it: the doctor operator topic and the lab
+  General thread (PLACE rule 2).
+- **Extension points:** `on_captured(record_id, category)` fires BEFORE the submit
+  (the lab General path uses it to stash `pending_files`); `caption` on the job is
+  appended after one space; `captured_event` / `failed_event` keep each surface's
+  own log analytics keys (`doctor_bare_file_*` vs `lab_general_file_*`).
+- **NOT for / do not merge with:** the girl-topic ANALYSIS intake
+  (`LabIntakeService.intake_file` — different durability substrate: journal row +
+  slotting authority, not a bare glance); `libs.files.markers` (only the display
+  line); `libs.files.capture` (the capture body this wraps).
+- **Example** (doctor `_capture_bare_file`): delegates verbatim with
+  `source=FileSource.DOCTOR` + the doctor log-event names.
 
 ### libs.telegram.media_albums
 `libs/telegram/media_albums.py`
