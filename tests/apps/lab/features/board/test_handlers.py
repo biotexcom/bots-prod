@@ -316,6 +316,33 @@ async def test_premature_file_replies_not_arrived(
     holder.intake.intake_file.assert_not_called()
 
 
+async def test_general_thread_file_routes_to_general_intake(
+    dp: Dispatcher, holder: MockHolder
+) -> None:
+    # f8c row 30: a file in the General thread (thread_id None) is glanced via the
+    # girl-less General path — NOT the girl-topic intake, NOT a «not arrived» reply.
+    import asyncio
+
+    from apps.lab.features.board import handlers as board_handlers
+
+    async with MockTelegramBot(
+        dp,
+        user_id=OPERATOR,
+        chat_id=GROUP_ID,
+        chat_type="supergroup",
+        message_thread_id=None,  # the General thread
+    ) as bot:
+        await bot.send_photo("gen-file")
+        while board_handlers._GENERAL_FILE_TASKS:  # drain the supervised task
+            await asyncio.gather(
+                *board_handlers._GENERAL_FILE_TASKS, return_exceptions=True
+            )
+            await asyncio.sleep(0)
+    holder.intake.intake_general_file.assert_called_once()
+    assert holder.intake.intake_general_file.call_args.kwargs["file_id"] == "gen-file"
+    holder.intake.intake_file.assert_not_called()
+
+
 async def test_file_in_arrived_topic_routes_to_intake(
     dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
 ) -> None:

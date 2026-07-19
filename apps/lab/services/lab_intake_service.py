@@ -43,6 +43,7 @@ from apps.lab.services.intake_queue_poller import RETRY_TRANSIENT_S, retry_secon
 from apps.lab.services.slotting import SlottingInput, apply_slotting, is_complete
 from libs.core.timezone import business_today, now_tashkent
 from libs.core.uzbek_latin import guard_uzbek_latin
+from libs.files.bare_capture import BareFileJob, capture_and_submit_bare_file
 from libs.files.markers import file_marker_line
 from libs.flows.topic_turns import TopicKey, TopicLine
 from libs.lab_link import CandidateLabSink
@@ -906,8 +907,63 @@ class LabIntakeService:
         )
         return True
 
+    async def intake_general_file(
+        self,
+        *,
+        group_id: int,
+        message_id: int,
+        from_id: int,
+        file_id: str,
+        file_kind: str,
+        mime: str,
+        caption: str | None,
+        ts: str,
+    ) -> None:
+        """Row 30: a file in the lab General thread — captured + glanced like a
+        doctor bare file (the shared seam), its marker submitted to the General
+        observer, its (file_id, category) stashed on the General FSM (thread_id
+        None, matching the runner's key). Never journaled (no send row) — the
+        conductor's Redis queue is the durability point (accepted at f8b)."""
+        if self._conductor is None:
+            logger.warning("lab_general_file_no_conductor", file_id=file_id)
+            return
+
+        async def _on_captured(record_id: int | None, category: FileCategory) -> None:
+            await self._stash_pending_file(
+                group_id=group_id,
+                thread_id=None,
+                entry={
+                    "file_id": file_id,
+                    "file_kind": file_kind,
+                    "category": category.value,
+                    "marker": file_marker_line(record_id, category),
+                },
+            )
+
+        await capture_and_submit_bare_file(
+            self._bot,
+            self._capture,
+            self._conductor,
+            BareFileJob(
+                key=TopicKey(chat_id=group_id, thread_id=None),
+                message_id=message_id,
+                from_id=from_id,
+                file_id=file_id,
+                file_kind=file_kind,
+                mime=mime,
+                surface=Surface.LAB_OPERATOR.value,
+                ts=ts,
+                contact_id=None,
+                caption=caption,
+            ),
+            source=FileSource.LAB,
+            on_captured=_on_captured,
+            captured_event="lab_general_file_captured",
+            failed_event="lab_general_file_capture_failed",
+        )
+
     async def _stash_pending_file(
-        self, *, group_id: int, thread_id: int, entry: dict[str, str]
+        self, *, group_id: int, thread_id: int | None, entry: dict[str, str]
     ) -> None:
         """Append one entry to the topic FSM's `pending_files` list (Redis-backed,
         restart-safe). Built exactly as the lab runner builds its FSMContext so the

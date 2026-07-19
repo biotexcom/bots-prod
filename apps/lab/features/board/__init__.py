@@ -50,7 +50,10 @@ async def setup(container: AsyncContainer) -> Router:
         # item 13: the board lives in General (thread 1); the guard rejects stray
         # files there (cards only) while general Q&A text falls through to dialog.
         guard = TopicGroupGuard(
-            is_allowed, group_id=cfg.group_id, board_topic_id=GENERAL_THREAD_ID
+            is_allowed,
+            group_id=cfg.group_id,
+            board_topic_id=GENERAL_THREAD_ID,
+            board_files_pass=True,
         )
         router.message.outer_middleware(guard)
         router.callback_query.outer_middleware(guard)

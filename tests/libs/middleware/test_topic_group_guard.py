@@ -136,6 +136,43 @@ async def test_file_on_board_thread_deleted_with_use_buttons_hint() -> None:
     handler.assert_not_called()
 
 
+def _media_message() -> AsyncMock:
+    msg = _message(content_type="photo")
+    msg.text = None
+    msg.photo = [MagicMock()]
+    msg.document = None
+    msg.video = None
+    msg.message_thread_id = 2  # the board/General thread
+    return msg
+
+
+async def test_media_on_board_thread_passes_when_files_allowed() -> None:
+    # f8c row 30: with board_files_pass=True an ALLOWED operator's media on the
+    # board/General thread reaches the handler (the lab General file path).
+    guard = TopicGroupGuard(
+        _allow(True), group_id=-100500, board_topic_id=2, board_files_pass=True
+    )
+    msg = _media_message()
+    handler = AsyncMock(return_value="ok")
+    result = await guard(handler, msg, {})
+    assert result == "ok"
+    msg.delete.assert_not_awaited()
+    handler.assert_awaited_once()
+
+
+async def test_media_on_board_thread_deleted_for_non_operator_even_with_pass() -> None:
+    # The files-pass is only for ALLOWED operators — a non-operator's media is still
+    # deleted (the access gate is untouched).
+    guard = TopicGroupGuard(
+        _allow(False), group_id=-100500, board_topic_id=2, board_files_pass=True
+    )
+    msg = _media_message()
+    handler = AsyncMock()
+    await guard(handler, msg, {})
+    msg.delete.assert_awaited()
+    handler.assert_not_called()
+
+
 async def test_denied_user_in_personal_topic_deleted_with_no_access() -> None:
     guard = TopicGroupGuard(_allow(False), group_id=-100500, board_topic_id=2)
     msg = _message()

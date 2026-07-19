@@ -1550,3 +1550,65 @@ async def test_non_analysis_without_conductor_takes_the_operator_arm(
         )
     assert ran["op"] is True  # fell back to the operator
     assert any(e["event"] == "lab_glance_no_conductor" for e in logs)
+
+
+async def test_intake_general_file_captures_glances_and_stashes(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # Row 30: a lab General file is captured + glanced (girl-less) via the shared
+    # bare-file seam — its marker (caption appended) goes to the General observer
+    # (thread None) and its (file_id, category) is stashed on the General FSM.
+    from libs.flows.topic_turns import TopicKey, TopicTurnConductor
+
+    svc, _repo, _sid = await make_intake_service(LabProgram.DONOR)
+    svc._conductor = AsyncMock(spec=TopicTurnConductor)
+    svc._capture.capture_and_classify.return_value = (
+        FileRef(gs_uri="gs://b/k", mime="application/pdf", file_id="x"),
+        88,
+        FileCategory.RECEIPT,
+    )
+    state = _fsm_storage_for(svc, -100, None)
+
+    await svc.intake_general_file(
+        group_id=-100,
+        message_id=55,
+        from_id=42,
+        file_id="G1",
+        file_kind="document",
+        mime="application/pdf",
+        caption="анализы дочки",
+        ts="2026-07-19T10:00:00+05:00",
+    )
+    key, line = svc._conductor.submit.await_args.args
+    assert key == TopicKey(chat_id=-100, thread_id=None)  # the General thread
+    assert line.text == "[file f88] receipt анализы дочки"  # caption appended
+    assert line.file_id == "G1" and line.file_kind == "document"
+    pending = (await state.get_data())["pending_files"]
+    assert pending == [
+        {
+            "file_id": "G1",
+            "file_kind": "document",
+            "category": "receipt",
+            "marker": "[file f88] receipt",
+        }
+    ]
+
+
+async def test_intake_general_file_no_conductor_is_a_noop_warning(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    svc, _repo, _sid = await make_intake_service(LabProgram.DONOR)
+    assert svc._conductor is None
+    with structlog.testing.capture_logs() as logs:
+        await svc.intake_general_file(
+            group_id=-100,
+            message_id=55,
+            from_id=42,
+            file_id="G1",
+            file_kind="document",
+            mime="application/pdf",
+            caption=None,
+            ts="2026-07-19T10:00:00+05:00",
+        )
+    svc._capture.capture_and_classify.assert_not_awaited()
+    assert any(e["event"] == "lab_general_file_no_conductor" for e in logs)

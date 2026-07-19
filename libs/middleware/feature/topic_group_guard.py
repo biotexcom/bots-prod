@@ -37,8 +37,13 @@ def _chat_id(event: TelegramObject) -> int | None:
     return None
 
 
+def _has_media(msg: Message) -> bool:
+    """A photo / document / video — the media the lab General thread accepts."""
+    return bool(msg.photo) or msg.document is not None or msg.video is not None
+
+
 class TopicGroupGuard(BaseMiddleware):
-    __slots__ = ("_board_topic_id", "_group_id", "_is_allowed")
+    __slots__ = ("_board_files_pass", "_board_topic_id", "_group_id", "_is_allowed")
 
     def __init__(
         self,
@@ -46,10 +51,15 @@ class TopicGroupGuard(BaseMiddleware):
         *,
         group_id: int,
         board_topic_id: int,
+        board_files_pass: bool = False,
     ) -> None:
         self._is_allowed = is_allowed
         self._group_id = group_id
         self._board_topic_id = board_topic_id
+        # f8c row 30: when True, an ALLOWED operator's media on the board/General
+        # thread passes to the handler (the lab General file path) instead of being
+        # deleted. ONLY the lab features set it — the doctor group stays files-out.
+        self._board_files_pass = board_files_pass
         super().__init__()
 
     async def __call__(
@@ -121,7 +131,10 @@ class TopicGroupGuard(BaseMiddleware):
         if msg.message_thread_id == self._board_topic_id or (
             self._board_topic_id == 1 and msg.message_thread_id is None
         ):
-            if allowed and msg.text is not None:
+            if allowed and (
+                msg.text is not None
+                or (self._board_files_pass and _has_media(msg))
+            ):
                 return await handler(msg, data)
             hint = (
                 TopicGroupTemplates.use_buttons()
