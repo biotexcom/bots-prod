@@ -193,7 +193,7 @@ async def _harness(
     return svc, repo, bot, operator, send_id
 
 
-async def test_happy_path_slots_and_edits_reply(
+async def test_happy_path_slots_and_posts_reply(
     db_pool: asyncpg.Pool, cleanup_lab: None
 ) -> None:
     svc, repo, bot, _op, send_id = await _harness(db_pool, "accept")
@@ -208,8 +208,8 @@ async def test_happy_path_slots_and_edits_reply(
     snap = await repo.read_snapshot(send_id)
     assert any(s.filled and s.file_id == "f1" for s in snap.slots)
     assert await repo.has_event(send_id, LabEventType.ANALYSIS_SLOTTED)
-    edits = [c.kwargs.get("text", "") for c in bot.edit_message_text.await_args_list]
-    assert any("🟢" in t for t in edits)  # accepted status line shown
+    posts = [c.kwargs.get("text", "") for c in bot.send_message.await_args_list]
+    assert any("🟢" in t for t in posts)  # accepted status line posted
 
 
 async def test_capture_records_lab_dialog_and_links_event(
@@ -338,8 +338,8 @@ async def test_video_happy_path_slots_and_stores_video_id(
     assert any(s.filled and s.file_id == "v1" for s in snap.slots)
     assert snap.trail[-1].file_id == "v1"  # the VIDEO id stored
     assert await repo.has_event(send_id, LabEventType.ANALYSIS_SLOTTED)
-    edits = [c.kwargs.get("text", "") for c in bot.edit_message_text.await_args_list]
-    assert any("🟢" in t for t in edits)  # accepted status line
+    posts = [c.kwargs.get("text", "") for c in bot.send_message.await_args_list]
+    assert any("🟢" in t for t in posts)  # accepted status line posted
 
 
 async def test_video_not_an_ultrasound_rejected(
@@ -394,9 +394,9 @@ async def test_video_queue_then_retry_resolves(
 async def test_download_failure_then_poller_resolves(
     db_pool: asyncpg.Pool, cleanup_lab: None
 ) -> None:
-    # §4.11а end-to-end: the download dies at attempt 0 → the ladder shows
-    # «retrying» and the row is parked; a poller pass (download recovers) runs the
-    # operator and the file reaches its verdict — never lost, never silent.
+    # f8c end-to-end: the download dies at attempt 0 → the «retrying» notice is
+    # POSTED as a reply to the file and the row is parked; a poller pass (download
+    # recovers) runs the operator and the file reaches its verdict — never lost.
     from apps.lab.features.board.templates import BoardTemplates
     from libs.core.timezone import now_tashkent
 
@@ -415,8 +415,8 @@ async def test_download_failure_then_poller_resolves(
         source_message_id=77,
     )
     assert ok is False
-    texts = [c.kwargs.get("text", "") for c in bot.edit_message_text.await_args_list]
-    assert BoardTemplates.download_retrying() in texts
+    posts = [c.kwargs.get("text", "") for c in bot.send_message.await_args_list]
+    assert BoardTemplates.download_retrying() in posts
     (row,) = await repo.claim_due(now=now_tashkent() + timedelta(seconds=61))
     assert row.status == "queued"
 

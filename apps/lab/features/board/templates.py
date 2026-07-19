@@ -5,16 +5,9 @@ This file is the SINGLE source the spec table is built from — keep UZ correct.
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal
 
 from apps.lab.models.enums import FileVerdict
 from libs.core.i18n import _t
-
-# The closed set of intake-ladder stages (a file's reply is born ⏳ waiting and
-# lives straight to 👀 reading → 🧾 crosscheck → verdict). A strict SUPERSET of
-# `libs/llm/mcp/registry.py::ToolLadderStage` — tools never signal "waiting";
-# mypy checks the subset direction where an on_stage callback calls ladder_stage.
-type LadderStage = Literal["waiting", "reading", "crosscheck"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,21 +100,7 @@ class BoardTemplates:
         """The fixed code-set first line of a per-file reply (hard-UZ on screen)."""
         return _STATUS_LINES[verdict]()
 
-    # ---- intake: per-file reply ladder (fix-2 §4.11A, item 11) ----------
-    @staticmethod
-    def ladder_stage(
-        stage: LadderStage,
-        *,
-        seq: int = 0,
-    ) -> str:
-        # Lively per-stage acks (item 11): each stage carries a small bilingual pool,
-        # picked deterministically by the file's arrival index within the send (no
-        # RNG — «каждый раз чуть иначе»). A single file → seq 0 → the first entry.
-        # The «received» stage is GONE (owner 2026-07-08) — a file's reply is born
-        # as the ⏳ waiting anchor and lives straight to 👀 → verdict.
-        pool = _LADDER_POOLS[stage]
-        return pool[seq % len(pool)]()
-
+    # ---- intake: per-file one-shot notices (f8c row 24 — no ladder) ------
     @staticmethod
     def download_retrying() -> str:
         return _t(
@@ -140,7 +119,9 @@ class BoardTemplates:
 
     @staticmethod
     def queued_line() -> str:
-        # Same string as the QUEUED status line (one source — no spec drift).
+        # Legacy render only (f8c row 24 / clarify 5): no writer posts this line
+        # anymore — QUEUED trail rows still render it. Same string as the QUEUED
+        # status line (one source — no spec drift).
         return BoardTemplates.status_line(FileVerdict.QUEUED)
 
     @staticmethod
@@ -183,28 +164,6 @@ class BoardTemplates:
     def card_line(*parts: str) -> str:
         """Join non-empty caption parts with the ` · ` separator."""
         return " · ".join(p for p in parts if p)
-
-
-# Per-stage ladder pools (item 11, design §4.11): a bilingual `_t` pool per stage,
-# rotated by the file's arrival index so a burst reads a little differently each
-# line. Hard-UZ on screen (the RU half only feeds the manager-spec table).
-_LADDER_POOLS: dict[LadderStage, tuple[Callable[[], str], ...]] = {
-    "waiting": (
-        lambda: _t(
-            ru="⏳ В очереди, скоро обработаю", uz="⏳ Navbatda, tez orada ko'raman"
-        ),
-        lambda: _t(ru="🕐 Встал в очередь", uz="🕐 Navbatga turdi"),
-    ),
-    "reading": (
-        lambda: _t(ru="🔎 Читаю…", uz="🔎 O'qiyapman…"),
-        lambda: _t(ru="👀 Смотрю…", uz="👀 Qarayapman…"),
-        lambda: _t(ru="🧐 Разбираю…", uz="🧐 Tahlil qilyapman…"),
-    ),
-    "crosscheck": (
-        lambda: _t(ru="🧾 Сверяю перед ответом", uz="🧾 Javobdan oldin tekshiryapman"),
-        lambda: _t(ru="🧾 Проверяю по списку", uz="🧾 Ro'yxat bo'yicha tekshiryapman"),
-    ),
-}
 
 
 # Per-verdict status lines. Kept as a dispatch dict so `status_line` is total over

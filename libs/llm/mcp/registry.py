@@ -28,10 +28,10 @@ class ToolResult(TypedDict):
 
 
 # The closed set of progress stages a TOOL may report through
-# `ToolContext.on_stage` (fix-2 §4.11A ladder). Deliberately a strict SUBSET of
-# the render-side ladder (`apps/lab/features/board/templates.py::LadderStage`,
-# which adds the pre-tool "waiting" anchor stage) — libs cannot import apps, and
-# mypy enforces the subset direction at the on_stage → ladder_stage call site.
+# `ToolContext.on_stage`. The lab surface no longer paints a per-file ladder (f8c
+# row 24 — the outcome is a single posted reply, not an edited ticker), so it
+# passes `on_stage=None`; the seam is kept for any future consumer that wants
+# in-tool progress signals.
 type ToolLadderStage = Literal["reading", "crosscheck"]
 
 # Phantom int domains for the B1 citation seam (post-work type review): a

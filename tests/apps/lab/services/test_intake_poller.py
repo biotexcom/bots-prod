@@ -25,7 +25,10 @@ _REGISTRY = {7: LabConfig(lab_id=7, name="L", group_id=-100)}
 
 
 async def _enqueue(
-    repo: LabRepository, *, category: QueueCategory = "transient"
+    repo: LabRepository,
+    *,
+    category: QueueCategory = "transient",
+    source_message_id: int | None = None,
 ) -> tuple[int, int]:
     sid = await repo.create_send(lab_id=7, program="donor", passport_file_id="p")
     qid = await repo.enqueue(
@@ -35,6 +38,7 @@ async def _enqueue(
         thread_id=10,
         reply_message_id=20,
         category=category,
+        source_message_id=source_message_id,
     )
     return sid, qid
 
@@ -211,13 +215,13 @@ async def test_bumped_processing_row_becomes_queued(
     assert row.id == qid and row.status == "queued"  # normalized, no longer rescued
 
 
-async def test_poller_dead_letter_edits_reply_to_resend_line(
+async def test_poller_dead_letter_posts_resend_line(
     db_pool: asyncpg.Pool, cleanup_lab: None
 ) -> None:
-    # §4.11а: a dead-lettered file is never silent toward the lab — the ladder
-    # reply is edited to the «resend» line.
+    # f8c row 24: a dead-lettered file is never silent toward the lab — the «resend»
+    # line is POSTED as a fresh reply to the file (via post_notice), not edited.
     repo = LabRepository(db_pool)
-    _sid, qid = await _enqueue(repo)  # reply_message_id=20
+    _sid, qid = await _enqueue(repo, source_message_id=333)
     await db_pool.execute(
         "UPDATE call_bot.lab_intake_queue SET attempts=$2 WHERE id=$1",
         qid,
@@ -227,9 +231,10 @@ async def test_poller_dead_letter_edits_reply_to_resend_line(
     intake.repaint_from_trail.return_value = RepaintOutcome(repainted=False)
     intake.intake_file.return_value = False
     await _poll_due(repo, _REGISTRY, intake, now=now_tashkent())
-    intake.edit_reply.assert_awaited_once()
-    assert intake.edit_reply.await_args.args[0] == -100  # group id
-    assert intake.edit_reply.await_args.args[1] == 20  # the ladder reply anchor
+    intake.post_notice.assert_awaited_once()
+    assert intake.post_notice.await_args.args[0] == -100  # group id
+    assert intake.post_notice.await_args.args[1] == 10  # thread id
+    assert intake.post_notice.await_args.args[2] == 333  # anchored on the file
 
 
 async def test_poller_repaint_fc_error_bumps_not_done(

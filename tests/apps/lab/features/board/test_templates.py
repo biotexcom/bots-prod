@@ -46,33 +46,6 @@ def test_card_line_joins_nonempty_parts() -> None:
     assert BoardTemplates.card_line("🤰", "", "❌ Kelmadi") == "🤰 · ❌ Kelmadi"
 
 
-def test_ladder_stage_rotates_by_seq() -> None:
-    # item 11: each stage rotates through a small pool by the file's arrival index.
-    _lang_var.set("uz")
-    assert BoardTemplates.ladder_stage("reading", seq=0) != BoardTemplates.ladder_stage(
-        "reading", seq=1
-    )
-    # both reading entries stay on-topic (a reading-family icon)
-    for s in range(3):
-        assert BoardTemplates.ladder_stage("reading", seq=s)[0] in "🔎👀🧐"
-    # the index wraps modulo the pool size (waiting pool has 2 entries)
-    assert BoardTemplates.ladder_stage("waiting", seq=2) == BoardTemplates.ladder_stage(
-        "waiting", seq=0
-    )
-
-
-def test_ladder_stage_uz_branch() -> None:
-    # hard-UZ on screen (templates.md §11): the pool returns the UZ half.
-    _lang_var.set("uz")
-    assert BoardTemplates.ladder_stage("waiting", seq=0) == (
-        "⏳ Navbatda, tez orada ko'raman"
-    )
-    _lang_var.set("ru")
-    assert BoardTemplates.ladder_stage("waiting", seq=0) == (
-        "⏳ В очереди, скоро обработаю"
-    )
-
-
 def test_download_and_dead_letter_lines_uz() -> None:
     _lang_var.set("uz")
     assert "urinib" in BoardTemplates.download_retrying()
@@ -133,21 +106,11 @@ def test_send_photo_not_video_removed() -> None:
     assert not hasattr(BoardTemplates, "send_photo_not_video")
 
 
-def test_ladder_pools_cover_every_stage_in_both_languages() -> None:
-    # Totality guard (mirror of the FileVerdict coverage in test_intake_render):
-    # a stage added to `LadderStage` without a pool entry would compile clean and
-    # KeyError at runtime inside `ladder_stage`.
-    from typing import get_args
+def test_ladder_machinery_is_gone() -> None:
+    # f8c row 24: the per-file ⏳→👀→🧾 ladder is deleted — no writer edits a reply
+    # in place anymore. Pin the absence so nothing resurrects the ticker.
+    import apps.lab.features.board.templates as tmpl
 
-    from apps.lab.features.board.templates import _LADDER_POOLS, LadderStage
-
-    stages = get_args(LadderStage.__value__)
-    assert set(_LADDER_POOLS) == set(stages)
-    for lang in ("ru", "uz"):
-        token = _lang_var.set(lang)
-        try:
-            for stage in stages:
-                pool = _LADDER_POOLS[stage]
-                assert pool and all(fn() for fn in pool)
-        finally:
-            _lang_var.reset(token)
+    assert not hasattr(BoardTemplates, "ladder_stage")
+    assert not hasattr(tmpl, "_LADDER_POOLS")
+    assert not hasattr(tmpl, "LadderStage")

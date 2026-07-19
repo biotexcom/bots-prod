@@ -11,9 +11,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from apps.lab.features.board import intake_batch
-from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.services.lab_intake_service import LabIntakeService
-from libs.core.i18n import _lang_var
 from libs.flows.topic_turns import QUIET_WINDOW_S
 from libs.telegram.group_sender import GroupSender
 
@@ -249,12 +247,3 @@ def test_lock_dict_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
     assert len(intake_batch._SEND_LOCKS) <= 4
 
 
-def test_no_received_wording_anywhere() -> None:
-    # Owner 2026-07-08: the «📥 Получил» frame is gone — the ladder pools carry
-    # only waiting / reading / crosscheck.
-    from apps.lab.features.board.templates import _LADDER_POOLS
-
-    assert set(_LADDER_POOLS) == {"waiting", "reading", "crosscheck"}
-    _lang_var.set("ru")
-    with pytest.raises(KeyError):
-        BoardTemplates.ladder_stage("received")  # type: ignore[arg-type]

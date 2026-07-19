@@ -60,7 +60,7 @@ _MIME_BY_KIND: dict[FileKind, str] = {
 }
 
 
-async def _poll_due(  # noqa: C901, PLR0912
+async def _poll_due(  # noqa: C901
     repo: LabRepository,
     registry: dict[int, LabConfig],
     intake: LabIntakeService,
@@ -98,6 +98,10 @@ async def _poll_due(  # noqa: C901, PLR0912
                 operator_id=_SYSTEM_OPERATOR,
             )
             if outcome.repainted:
+                # f8c clarify 3: persist the outcome id the repaint POSTED (NULL
+                # reply_message_id rows) so a later retry does not re-post it.
+                if outcome.posted_message_id is not None:
+                    await repo.set_queue_reply(row.id, outcome.posted_message_id)
                 if not outcome.final_check_error:
                     await repo.mark_done(row.id)
                     logger.info(
@@ -111,12 +115,12 @@ async def _poll_due(  # noqa: C901, PLR0912
                         file_id=row.file_id,
                         attempts=row.attempts + 1,
                     )
-                    if row.reply_message_id is not None:
-                        await intake.edit_reply(
-                            cfg.group_id,
-                            row.reply_message_id,
-                            BoardTemplates.dead_letter_line(),
-                        )
+                    await intake.post_notice(
+                        cfg.group_id,
+                        row.thread_id,
+                        row.source_message_id,
+                        BoardTemplates.dead_letter_line(),
+                    )
                 else:
                     # H1: the completeness check still fails — bump so the poller
                     # re-attempts it (never re-reads the file; bounded by the cap).
@@ -137,9 +141,9 @@ async def _poll_due(  # noqa: C901, PLR0912
                 group_id=cfg.group_id,
                 thread_id=row.thread_id,
                 operator_id=_SYSTEM_OPERATOR,
-                reply_message_id=row.reply_message_id,
+                source_message_id=row.source_message_id,
                 attempt=row.attempts + 1,
-                queue_row_id=row.id,  # so a freshly-created reply is persisted (#2)
+                queue_row_id=row.id,  # so a freshly-posted outcome is persisted (#2)
             )
             if resolved:
                 await repo.mark_done(row.id)
@@ -153,14 +157,14 @@ async def _poll_due(  # noqa: C901, PLR0912
                     file_id=row.file_id,
                     attempts=row.attempts + 1,
                 )
-                # ...and never silent toward the lab worker: edit the ladder reply
-                # to the resend line (fix-2 §4.11а — the dead path is not silent).
-                if row.reply_message_id is not None:
-                    await intake.edit_reply(
-                        cfg.group_id,
-                        row.reply_message_id,
-                        BoardTemplates.dead_letter_line(),
-                    )
+                # ...and never silent toward the lab worker: POST the resend line as a
+                # fresh reply to the file (f8c row 24 — the dead path is not silent).
+                await intake.post_notice(
+                    cfg.group_id,
+                    row.thread_id,
+                    row.source_message_id,
+                    BoardTemplates.dead_letter_line(),
+                )
             else:
                 seconds = retry_seconds(row.category)
                 await repo.bump_attempt(row.id, now + timedelta(seconds=seconds))

@@ -45,8 +45,9 @@ def test_plain_sites_stay_none() -> None:
         # dialog/handlers — 0 since f8a T8: the delivered-dialog-body repost is
         # gone (sink-first, no final post; the operator's own words remain)
         "apps/lab/features/dialog/handlers.py": 0,
-        # lab_intake_service — _ensure_reply ladder + _park_unexpected + _edit
-        "apps/lab/services/lab_intake_service.py": 3,
+        # lab_intake_service — the single _post_outcome_reply post (f8c row 24;
+        # the ladder anchor / _park_unexpected edit / _edit are gone)
+        "apps/lab/services/lab_intake_service.py": 1,
     }
     for rel, expected in plain.items():
         assert _src(rel).count("parse_mode=None") == expected, rel

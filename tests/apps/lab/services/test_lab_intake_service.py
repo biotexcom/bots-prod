@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, MagicMock
 import asyncpg
 import pytest
 import structlog.testing
-from aiogram.exceptions import TelegramNetworkError, TelegramRetryAfter
+from aiogram.exceptions import TelegramNetworkError
 
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabEventType, LabProgram
@@ -35,20 +35,6 @@ pytestmark = [
 async def _aiter(events: list[StreamEvent]) -> AsyncIterator[StreamEvent]:
     for e in events:
         yield e
-
-
-async def test_reply_edit_survives_retry_after(
-    make_intake_service: Callable[..., Awaitable[Any]],
-) -> None:
-    # A group edit rides the sender: a 429 is absorbed + retried transparently,
-    # never raised into the intake helper.
-    svc, _repo, _send_id = await make_intake_service(LabProgram.DONOR)
-    svc._bot.edit_message_text.side_effect = [
-        TelegramRetryAfter(method=None, message="flood", retry_after=1),  # type: ignore[arg-type]
-        MagicMock(),
-    ]
-    await svc._edit(-100, 5, "text")
-    assert svc._bot.edit_message_text.await_count == 2
 
 
 async def test_record_writes_snapshot_and_returns_counts(
@@ -173,9 +159,12 @@ async def test_intake_file_queues_on_claude_error(
     assert any(r.file_id == "f1" for r in rows)  # journaled, not crashed
 
 
-async def test_intake_file_success_edits_reply_and_header(
-    make_intake_service: Callable[..., Awaitable[Any]],
+async def test_intake_file_success_posts_reply_and_header(
+    make_intake_service: Callable[..., Awaitable[Any]], db_pool: asyncpg.Pool
 ) -> None:
+    # f8c row 24: exactly ONE outcome reply is POSTED (not edited) as a native
+    # reply to the file message; no edit_message_text; set_queue_reply stores the
+    # posted id against the row.
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     item = (await repo.read_snapshot(sid)).slots[0].panel_item
 
@@ -205,12 +194,23 @@ async def test_intake_file_success_edits_reply_and_header(
         group_id=-100,
         thread_id=5,
         operator_id=9,
+        source_message_id=333,
     )
     snap = await repo.read_snapshot(sid)
     assert any(s.filled and s.file_id == "f1" for s in snap.slots)
-    # the reply was edited to the accepted status line (green), not a queue line
-    edits = [c.kwargs["text"] for c in svc._bot.edit_message_text.await_args_list]
-    assert any("🟢" in text for text in edits)
+    # ONE posted reply, the accepted status line (green), anchored on the file.
+    posts = svc._bot.send_message.await_args_list
+    assert len(posts) == 1
+    assert "🟢" in posts[0].kwargs["text"]
+    assert posts[0].kwargs["reply_parameters"].message_id == 333
+    svc._bot.edit_message_text.assert_not_awaited()  # posted, never edited
+    # the posted id (555, the fixture default) is persisted against the row
+    reply_id = await db_pool.fetchval(
+        "SELECT reply_message_id FROM call_bot.lab_intake_queue "
+        "WHERE send_id=$1 AND file_id='f1'",
+        sid,
+    )
+    assert reply_id == 555
 
 
 async def test_sync_card_edits_both_captions_with_keyboards(
@@ -250,56 +250,20 @@ async def test_sync_card_logs_when_edit_fails(
     assert any(e["event"] == "lab_card_sync_failed" for e in logs)
 
 
-async def test_stage_hook_done_logs_unexpected_exception(
+async def test_run_operator_gets_no_stage_hook(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # F2: the inner _edit swallows benign _EDIT_ERRORS, so anything escaping a
-    # fire-and-forget ladder-stage task is an unexpected fault that must reach the
-    # error topic — not asyncio's generic "Task exception was never retrieved".
-    import structlog
-
-    svc, _repo, _sid = await make_intake_service(LabProgram.DONOR)
-
-    async def _boom() -> None:
-        raise RuntimeError("stage edit blew up")
-
-    task = asyncio.create_task(_boom())
-    await asyncio.wait({task})  # completes with an (as-yet unretrieved) exception
-    with structlog.testing.capture_logs() as logs:
-        svc._on_stage_done(task)
-    assert any(e["event"] == "lab_ladder_stage_failed" for e in logs)
-
-
-async def test_ladder_paints_waiting_when_operator_pool_contended(
-    make_intake_service: Callable[..., Awaitable[Any]],
-) -> None:
-    # The ⏳ "waiting" ladder stage is emitted ONLY when the operator pool is
-    # contended (another file mid-read). Force .locked() by taking both permits.
+    # f8c row 24 / clarify 19: the ladder is gone — intake_file drives the operator
+    # with on_stage=None (the seam stays for future consumers, never a lab ticker).
     svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
-    sem = svc._operator_pool.slot()
-    await sem.acquire()
-    await sem.acquire()  # Semaphore(2) fully taken → .locked() is True
-    try:
-        await svc.intake_file(
-            send_id=sid,
-            file_id="f1",
-            file_kind="photo",
-            group_id=-100,
-            thread_id=7,
-            operator_id=5,
-        )
-    finally:
-        sem.release()
-        sem.release()
-    texts = [c.kwargs["text"] for c in svc._bot.edit_message_text.await_args_list]
-    assert BoardTemplates.ladder_stage("waiting") in texts
+    seen: dict[str, object] = {}
 
+    def _send(*_a: object, **k: object) -> AsyncIterator[StreamEvent]:
+        ctx = k["tool_context"]
+        seen["on_stage"] = ctx.on_stage  # type: ignore[attr-defined]
+        return _aiter([StreamEvent(kind="end", text="ok")])
 
-async def test_ladder_no_waiting_when_operator_pool_free(
-    make_intake_service: Callable[..., Awaitable[Any]],
-) -> None:
-    # The common idle-pool path must NOT paint ⏳ — the read starts at once.
-    svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
+    svc._operator.send = _send
     await svc.intake_file(
         send_id=sid,
         file_id="f1",
@@ -308,8 +272,17 @@ async def test_ladder_no_waiting_when_operator_pool_free(
         thread_id=7,
         operator_id=5,
     )
-    texts = [c.kwargs["text"] for c in svc._bot.edit_message_text.await_args_list]
-    assert BoardTemplates.ladder_stage("waiting") not in texts
+    assert seen["on_stage"] is None
+
+
+async def test_stage_machinery_is_gone() -> None:
+    # The ladder-stage hook, its strong-ref set and edit_reply are deleted (f8c
+    # row 24) — pin their absence so nothing resurrects the ticker.
+    from apps.lab.services.lab_intake_service import LabIntakeService
+
+    for gone in ("_make_stage_hook", "_on_stage_done", "edit_reply", "_ensure_reply"):
+        assert not hasattr(LabIntakeService, gone)
+    assert "_stage_tasks" not in LabIntakeService.__slots__
 
 
 def _decision(item: str) -> SlottingInput:
@@ -371,10 +344,10 @@ async def test_mark_collected_gating(
 async def test_render_failure_after_record_never_parks(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # F-C4: the verdict edit blowing up must NOT queue a re-run (false Dublikat).
+    # F-C4: the outcome POST blowing up must NOT queue a re-run (false Dublikat).
     svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
     _stub_operator_records_trail(svc, repo, send_id, file_id="f1")
-    svc._bot.edit_message_text.side_effect = RuntimeError("render bug")
+    svc._bot.send_message.side_effect = RuntimeError("post bug")
     resolved = await svc.intake_file(
         send_id=send_id,
         file_id="f1",
@@ -405,8 +378,8 @@ async def test_clean_no_trail_turn_gets_fallback_reply_not_queue(
     assert resolved is True
     rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1))
     assert not [r for r in rows if r.file_id == "f1"]
-    last_edit = svc._bot.edit_message_text.call_args.kwargs["text"]
-    assert last_edit == BoardTemplates.could_not_process()
+    posted = svc._bot.send_message.call_args.kwargs["text"]
+    assert posted == BoardTemplates.could_not_process()
 
 
 async def _write_trail(svc: Any, repo: Any, send_id: int, *, file_id: str) -> None:
@@ -465,11 +438,11 @@ async def test_final_check_runs_even_when_render_fails(
     make_intake_service: Callable[..., Awaitable[Any]],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # self-review find §4.2: the LAST file records; the reply edit crashes; the
+    # self-review find §4.2: the LAST file records; the outcome POST crashes; the
     # completeness check must still fire (no more files are coming).
     svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
     _stub_operator_records_full_panel(svc, repo, send_id, file_id="f1")
-    svc._bot.edit_message_text.side_effect = RuntimeError("render bug")
+    svc._bot.send_message.side_effect = RuntimeError("post bug")
     final_check = AsyncMock()
     # __slots__ forbids shadowing the bound method on the instance — patch the
     # class attribute (an AsyncMock is not a descriptor, so `self` is not bound).
@@ -513,9 +486,9 @@ async def test_final_check_raise_redues_but_does_not_reread(
     assert resolved is False  # re-dued → poller re-attempts the check
     (row,) = await repo.claim_due(now=now_tashkent() + timedelta(seconds=61))
     assert row.status == "queued"  # re-dued, NOT marked done
-    # The reply keeps its verdict line — the file is NOT parked/re-read (no «queued»).
-    last_edit = svc._bot.edit_message_text.call_args.kwargs["text"]
-    assert last_edit != BoardTemplates.queued_line()
+    # The posted outcome keeps its verdict line — the file is NOT parked/re-read.
+    posted = svc._bot.send_message.call_args.kwargs["text"]
+    assert posted != BoardTemplates.queued_line()
 
 
 async def test_final_check_error_redues_not_done(
@@ -614,45 +587,40 @@ async def test_final_check_error_on_poller_retry_returns_false(
         group_id=-100,
         thread_id=7,
         operator_id=5,
-        reply_message_id=99,  # the poller passes the existing ladder reply
         attempt=1,  # poller retry: intake_file holds NO queue_id of its own
     )
     assert ok is False  # → poller bumps + re-attempts, never mark_done
 
 
-async def test_poller_retry_persists_freshly_created_reply(
+async def test_poller_retry_persists_posted_outcome_reply(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # code-review #2: a poller retry whose row still has NO reply id (a crash in the
-    # window between enqueue and set_queue_reply) must persist the freshly-created
-    # ladder reply against the row — otherwise every later poll re-posts a NEW reply.
+    # f8c clarify 3: a poller retry that RECORDS the file posts the single outcome
+    # reply and persists its id against the poller's row (queue_row_id path) — so a
+    # later poll sees reply_message_id set and never re-posts a duplicate outcome.
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     qid = await repo.enqueue(
         send_id=sid,
         file_id="f1",
         file_kind="photo",
         thread_id=9,
-        reply_message_id=None,  # the crash-window state: no anchor persisted yet
+        reply_message_id=None,  # not yet answered
         category="transient",
         next_attempt_at=now_tashkent(),
         status="queued",
     )
-
-    async def _err(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
-        yield StreamEvent(kind="error", text="Claude down")
-
-    svc._operator.send = lambda *a, **k: _err(*a, **k)
-    await svc.intake_file(
+    _stub_operator_records_trail(svc, repo, sid, file_id="f1")
+    resolved = await svc.intake_file(
         send_id=sid,
         file_id="f1",
         file_kind="photo",
         group_id=-100,
         thread_id=9,
         operator_id=5,
-        reply_message_id=None,
         attempt=1,
-        queue_row_id=qid,  # the poller hands its row id so the reply is persisted
+        queue_row_id=qid,  # the poller hands its row id so the outcome is persisted
     )
+    assert resolved is True
     (row,) = await repo.claim_due(now=now_tashkent() + timedelta(hours=3))
     assert row.id == qid and row.reply_message_id == 555  # persisted, no longer NULL
 
@@ -660,14 +628,11 @@ async def test_poller_retry_persists_freshly_created_reply(
 async def test_intake_file_parks_on_unexpected_error(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # An unexpected infra error AFTER the journal row exists (header post blows up)
-    # must NOT raise and must re-due the existing row (never lose the file). The
-    # placeholder posts first (message_id 5), then the header send raises.
+    # An unexpected infra error AFTER the journal row exists must NOT raise and must
+    # re-due the existing row (never lose the file). SILENT in-topic (f8c clarify 5):
+    # nothing is posted — the error-topic traceback is the record.
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
-    svc._bot.send_message.side_effect = [
-        MagicMock(message_id=5),  # placeholder posts
-        RuntimeError("network blip"),  # header send blows up → catch-all
-    ]
+    svc._capture.capture.side_effect = RuntimeError("network blip")  # → catch-all
     resolved = await svc.intake_file(
         send_id=sid,
         file_id="f1",
@@ -677,6 +642,7 @@ async def test_intake_file_parks_on_unexpected_error(
         operator_id=9,
     )
     assert resolved is False  # never raised
+    svc._bot.send_message.assert_not_awaited()  # silent in-topic
     rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1))
     assert any(r.file_id == "f1" and r.category == "transient" for r in rows)
 
@@ -684,12 +650,11 @@ async def test_intake_file_parks_on_unexpected_error(
 _FILE_REF = FileRef(gs_uri="gs://b/k", mime="application/pdf", file_id="x")
 
 
-async def test_journal_and_placeholder_precede_the_download(
+async def test_journal_precedes_the_download_and_engine_error_is_silent(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # fix-2 §4.11а: the journal row is FIRST OF ALL and the ⏳ fallback
-    # placeholder posts BEFORE the download+capture (no first-feedback silence).
-    # Engine-error stub so the row stays claimable for the anchor assertion.
+    # fix-2 §4.11а: the journal row is FIRST OF ALL (born before download+capture).
+    # f8c clarify 5: an engine error posts NOTHING in-topic — only re-dues + pages.
     svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
     order: list[str] = []
 
@@ -697,12 +662,7 @@ async def test_journal_and_placeholder_precede_the_download(
         order.append("capture")
         return _FILE_REF
 
-    async def record_placeholder(**kw: object) -> MagicMock:
-        order.append("placeholder")
-        return MagicMock(message_id=5)
-
     svc._capture.capture.side_effect = record_capture
-    svc._bot.send_message.side_effect = record_placeholder
     _stub_operator_error(svc, "Claude down")
     await svc.intake_file(
         send_id=send_id,
@@ -713,19 +673,19 @@ async def test_journal_and_placeholder_precede_the_download(
         operator_id=1,
         source_message_id=333,
     )
-    # ⏳ placeholder before download/capture
-    assert order[:2] == ["placeholder", "capture"]
-    # the journal row was born processing FIRST and now anchors the placeholder
+    assert order == ["capture"]  # capture ran
+    svc._bot.send_message.assert_not_awaited()  # engine error → silent in-topic
+    # the journal row was born processing FIRST, re-dued, no anchor persisted
     rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1), limit=10)
-    assert any(r.file_id == "f1" and r.reply_message_id == 5 for r in rows)
+    assert any(r.file_id == "f1" and r.reply_message_id is None for r in rows)
 
 
-async def test_download_failure_edits_ladder_and_redues(
+async def test_download_failure_posts_retrying_and_redues(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
-    # fix-2 §4.11а: a download failure at attempt 0 edits the ladder to «retrying»
-    # and re-dues the journal row (queued, claimable at 60 s not 900) — the file is
-    # never lost and the operator is never left in silence.
+    # f8c clarify 4: a download failure at attempt 0 POSTS the «retrying» notice as a
+    # reply to the file and re-dues the journal row (queued, claimable at 60 s not
+    # 900) — the file is never lost and the operator is never left in silence.
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     svc._bot.get_file.side_effect = TelegramNetworkError(
         method=None,  # type: ignore[arg-type]
@@ -741,8 +701,9 @@ async def test_download_failure_edits_ladder_and_redues(
         source_message_id=333,
     )
     assert ok is False
-    texts = [c.kwargs["text"] for c in svc._bot.edit_message_text.await_args_list]
-    assert BoardTemplates.download_retrying() in texts
+    (post,) = svc._bot.send_message.await_args_list
+    assert post.kwargs["text"] == BoardTemplates.download_retrying()
+    assert post.kwargs["reply_parameters"].message_id == 333
     (row,) = await repo.claim_due(now=now_tashkent() + timedelta(seconds=61))
     assert row.status == "queued"  # re-dued, claimable at 60 s not 900
 
@@ -794,32 +755,6 @@ async def test_ladder_reply_anchored_on_source_message(
     assert rp.message_id == 333 and rp.allow_sending_without_reply is True
 
 
-async def test_stage_hook_edits_reading_then_crosscheck(
-    make_intake_service: Callable[..., Awaitable[Any]],
-) -> None:
-    # _make_stage_hook paints the ladder: 👀 on the read, 🧾 on the cross-check.
-    # (Drain between stages: same-message edits coalesce by design under load —
-    # here we verify each stage reaches the bot when the sender is idle.)
-    svc, _repo, _sid = await make_intake_service(LabProgram.DONOR)
-    hook = svc._make_stage_hook(-100, 42, 0)
-
-    async def fire_and_drain(stage: str) -> None:
-        hook(stage)
-        while svc._stage_tasks:
-            await asyncio.gather(*svc._stage_tasks, return_exceptions=True)
-
-    await fire_and_drain("reading")
-    await fire_and_drain("crosscheck")
-    # An unknown stage is no longer a runtime concern: `on_stage` takes a closed
-    # `ToolLadderStage` Literal, so a bad value is a type error at the producer,
-    # not a silently-dropped tick (fix-2 Post-work, type-review).
-    assert not svc._stage_tasks
-    texts = [c.kwargs["text"] for c in svc._bot.edit_message_text.await_args_list]
-    # item 11 pools: reading paints a reading-family ack; crosscheck a 🧾 ack.
-    assert any(t[0] in "🔎👀🧐" for t in texts)
-    assert any("🧾" in t for t in texts)
-
-
 async def test_success_marks_the_journal_row_done(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
@@ -868,7 +803,6 @@ async def test_poller_rerun_never_touches_the_queue(
         group_id=-100,
         thread_id=9,
         operator_id=1,
-        reply_message_id=5,
         attempt=1,
     )
     rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1))

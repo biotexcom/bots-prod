@@ -12,7 +12,6 @@ APP scope (Task 14).
 
 from __future__ import annotations
 
-import asyncio
 import contextlib
 import dataclasses
 import tempfile
@@ -25,12 +24,7 @@ from uuid import uuid4
 import asyncpg
 import stamina
 import structlog
-from aiogram.exceptions import (
-    TelegramBadRequest,
-    TelegramForbiddenError,
-    TelegramNetworkError,
-    TelegramNotFound,
-)
+from aiogram.exceptions import TelegramNetworkError
 from aiogram.types import ReplyParameters
 from structlog.contextvars import bound_contextvars
 
@@ -83,7 +77,6 @@ logger = structlog.get_logger(__name__)
 # ACCEPTED_STALE: legacy-read only (fix-1 D4) — kept so pre-existing LAB dev
 # trails still count as accepted; NO writer emits it (drift-locked).
 _ACCEPT_VERDICTS = (FileVerdict.ACCEPTED, FileVerdict.ACCEPTED_STALE)
-_EDIT_ERRORS = (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError)
 _ERR_THROTTLE_TTL = 3600  # one error-topic line per category per hour (design §4)
 # fix-2 §4.11б J1: an attempt-0 row is born 'processing' and due this many seconds
 # out — the poller reclaims it ONLY if the in-flight run crashed (never reruns a
@@ -102,6 +95,10 @@ class RepaintOutcome:
 
     repainted: bool
     final_check_error: str | None = None
+    # f8c row 24: the outcome reply the repaint POSTED (NULL reply_message_id
+    # rows), so the poller can persist it against the queue row. None when the
+    # outcome was already posted (reply_message_id set) or nothing was repainted.
+    posted_message_id: int | None = None
 
 
 class LabIntakeService:
@@ -118,7 +115,6 @@ class LabIntakeService:
         "_repo",
         "_sender",
         "_sink",
-        "_stage_tasks",
     )
 
     def __init__(  # noqa: PLR0913
@@ -154,8 +150,6 @@ class LabIntakeService:
         self._sink = sink
         # 1d §9А(в): lab_source = the registry lab name (CODE-supplied).
         self._registry = registry or {}
-        # Strong refs so fire-and-forget ladder stage edits aren't GC'd mid-flight.
-        self._stage_tasks: set[asyncio.Task[None]] = set()
 
     async def record(
         self,
@@ -442,24 +436,23 @@ class LabIntakeService:
         thread_id: int,
         operator_id: int,
         mime: str = "application/octet-stream",
-        reply_message_id: int | None = None,
         source_message_id: int | None = None,
         attempt: int = 0,
         queue_row_id: int | None = None,
-        seq: int = 0,
     ) -> bool:
-        """Journal-first-of-all → ⏳ anchor reply → download → capture → operator run →
-        verdict edit → card sync → completeness check. Returns True when the file
+        """Journal-first-of-all → download → capture → operator run → ONE posted
+        outcome reply → card sync → completeness check. Returns True when the file
         needs no retry (slotted or a terminal rejection — a `FileTrail` entry
         exists) and False when it was parked. NEVER raises into the supervising
         caller: the journal row is born FIRST (fix-2 §4.11б), so EVERY later
-        failure — now including the download — leaves a claimable row and edits the
-        operator-visible ladder; the file is never lost and the worker never sits
-        in silence. On a poller re-run (`attempt > 0`) the poller owns the row."""
+        failure — now including the download — leaves a claimable row; the file is
+        never lost. Failures stay SILENT in-topic (f8c row 24 / clarify 5) but page
+        the error topic; only the single outcome reply (or the download-retrying
+        notice at attempt 0) is posted, anchored on the file message. On a poller
+        re-run (`attempt > 0`) the poller owns the row."""
         force_uz()
         scratch = _scratch_path(file_id)
         local_file: Path | None = None
-        reply_id = reply_message_id
         queue_id: int | None = None
         with bound_contextvars(flow_run_id=str(uuid4()), lab_send_id=send_id):
             logger.info("lab_intake_started", file_kind=file_kind, attempt=attempt)
@@ -482,35 +475,18 @@ class LabIntakeService:
                             file_id=file_id,
                             file_kind=file_kind,
                             thread_id=thread_id,
-                            reply_message_id=reply_id,
+                            reply_message_id=None,
                             category="transient",
                             next_attempt_at=now_tashkent()
                             + timedelta(seconds=PROCESSING_DEADLINE_S),
                             status="processing",
+                            source_message_id=source_message_id,
                         )
                         logger.info("lab_intake_journaled", queue_id=queue_id)
-                # 2. The ladder anchor — the burst collector normally pre-posted
-                # it under the file (owner 2026-07-08: born ⏳, no «received»
-                # frame), so an existing reply is reused UNTOUCHED. Fallback (a
-                # failed anchor post, or a poller retry whose reply was lost):
-                # birth it here, BEFORE the download — never silence.
-                reply_id = await self._ensure_reply(
-                    group_id,
-                    thread_id,
-                    reply_id,
-                    text=BoardTemplates.ladder_stage("waiting", seq=seq),
-                    reply_to=source_message_id,
-                )
-                # Persist the ladder reply id against whichever row owns it — the
-                # attempt-0 journal row (queue_id) OR the poller's row on a retry
-                # (queue_row_id). Without the retry branch, a crash in the narrow
-                # window between enqueue and this line leaves reply_message_id NULL,
-                # and every later poll re-posts a NEW ladder reply (code-review #2).
-                persist_reply_to = queue_id if queue_id is not None else queue_row_id
-                if persist_reply_to is not None:
-                    await self._repo.set_queue_reply(persist_reply_to, reply_id)
-                # 3. DOWNLOAD inside a stamina mini-retry — a transient network blip
-                # resolves inline; a hard failure edits the ladder + re-dues the row.
+                # 2. DOWNLOAD inside a stamina mini-retry — the collector no longer
+                # anchors anything (f8c row 24): the single outcome reply is posted
+                # only when processing completes. A transient blip resolves inline;
+                # a hard failure posts the retrying notice (attempt 0) + re-dues.
                 capture_path = scratch
                 try:
                     async for attempt_ctx in stamina.retry_context(
@@ -524,7 +500,11 @@ class LabIntakeService:
                             )
                 except (TelegramNetworkError, VideoExtractError) as exc:
                     await self._on_download_failure(
-                        group_id, reply_id, queue_id, error=str(exc)
+                        group_id,
+                        thread_id,
+                        queue_id,
+                        source_message_id=source_message_id,
+                        error=str(exc),
                     )
                     return False
                 # 4. CAPTURE — idempotent probe (fix-2 §4.11а B2): a files row for
@@ -553,42 +533,46 @@ class LabIntakeService:
                         "lab_intake_capture_skipped",
                         has_gs_uri=existing.gs_uri is not None,
                     )
-                # 5. ⏳ only when the operator pool is contended (someone else is
-                # mid-read) — otherwise the read starts at once and 👀 follows.
-                if self._operator_pool.slot().locked():
-                    await self._edit(
-                        group_id,
-                        reply_id,
-                        BoardTemplates.ladder_stage("waiting", seq=seq),
-                    )
-                # 6. OPERATOR run — the stage hook paints 👀 then 🧾 as read_file /
-                # record_analysis fire (edits coalesce in the sender).
+                # 5. OPERATOR run — on_stage=None (the ⏳→👀→🧾 ladder is gone,
+                # f8c row 24); the seam stays for future consumers (clarify 19).
                 error_text = await self._run_operator(
                     send_id,
                     file_kind,
                     operator_id,
                     file_id=file_id,
-                    on_stage=self._make_stage_hook(group_id, reply_id, seq),
+                    on_stage=None,
                 )
                 snapshot = await self._repo.read_snapshot(send_id)
                 trail = _last_trail(snapshot, file_id)
                 if trail is not None:
                     # Recorded — even if a non-terminal error event was seen, the
-                    # file IS slotted, so this is a success, not a queue.
+                    # file IS slotted, so this is a success, not a queue. POST the
+                    # single outcome reply anchored on the file, persist its id (the
+                    # poller's idempotency marker), then sync the cards.
+                    outcome_row = queue_id if queue_id is not None else queue_row_id
                     try:
-                        await self._edit(
+                        mid = await self._post_outcome_reply(
                             group_id,
-                            reply_id,
+                            thread_id,
                             file_reply(
                                 trail.verdict,
                                 trail.seen_description,
                                 trail.duplicate_of_name,
                             ),
+                            source_message_id=source_message_id,
+                        )
+                        if outcome_row is not None:
+                            await self._repo.set_queue_reply(outcome_row, mid)
+                        logger.info(
+                            "lab_intake_outcome_posted",
+                            file_id=file_id,
+                            verdict=trail.verdict.value,
+                            message_id=mid,
                         )
                         await self._sync_card(send_id, group_id, snapshot)
                     except Exception:
-                        # A recorded file is NEVER parked (#11): a RENDER failure is
-                        # loud, not queued — and it must not skip the completeness
+                        # A recorded file is NEVER parked (#11): a POST/render failure
+                        # is loud, not queued — and it must not skip the completeness
                         # check + mark_done below (the last file still needs them).
                         logger.exception("lab_intake_render_failed")
                     # The completeness check re-dues on failure (H1) — never parks the
@@ -630,45 +614,42 @@ class LabIntakeService:
                     logger.info("lab_intake_completed", outcome=trail.verdict.value)
                     return True
                 if error_text:
-                    # Real engine failure — park (re-due) the journal row + surface.
+                    # Real engine failure — park (re-due) the journal row + page the
+                    # error topic. SILENT in-topic (f8c clarify 5): no queued line.
                     await self._on_failure(
                         send_id,
                         file_id,
-                        file_kind,
-                        group_id,
-                        thread_id,
-                        reply_id,
                         error_text,
                         queue_id=queue_id,
                     )
                     logger.info("lab_intake_completed", outcome="queued")
                     return False
                 # Clean turn, nothing recorded: the operator handled it as a dialog
-                # (or a brain gap) — last-resort reply, NO paid re-run (#12E).
+                # (or a brain gap) — POST the last-resort reply, NO paid re-run (#12E).
                 logger.warning("lab_intake_no_trail", file_id=file_id)
-                await self._edit(group_id, reply_id, BoardTemplates.could_not_process())
+                mid = await self._post_outcome_reply(
+                    group_id,
+                    thread_id,
+                    BoardTemplates.could_not_process(),
+                    source_message_id=source_message_id,
+                )
+                outcome_row = queue_id if queue_id is not None else queue_row_id
+                if outcome_row is not None:
+                    await self._repo.set_queue_reply(outcome_row, mid)
                 if queue_id is not None:
                     await self._repo.mark_done(queue_id)
                 logger.info("lab_intake_completed", outcome="no_trail_fallback")
                 return True
             except Exception:
                 # Last resort: an unexpected infra error or bug must never lose the
-                # file or freeze the reply. Log the traceback (→ error topic), re-due
-                # the journal row (if one exists), show the queued line. The poller
-                # retries + dead-letters. With no journal row (queue_id is None — a
-                # failure before the enqueue) there is nothing for the poller to claim;
-                # capture may already have archived a blob, which the 1d orphan-GCS
-                # job reconciles — the error-topic traceback is the record (Change B/D).
+                # file. Log the traceback (→ error topic) + re-due the journal row (if
+                # one exists) — SILENT in-topic (f8c clarify 5). The poller retries +
+                # dead-letters. With no journal row (queue_id is None — a failure
+                # before the enqueue) there is nothing for the poller to claim; capture
+                # may already have archived a blob, which the 1d orphan-GCS job
+                # reconciles — the error-topic traceback is the record (Change B/D).
                 logger.exception("lab_intake_unexpected", attempt=attempt)
-                await self._park_unexpected(
-                    send_id,
-                    file_id,
-                    file_kind,
-                    group_id,
-                    thread_id,
-                    reply_id,
-                    queue_id=queue_id,
-                )
+                await self._park_unexpected(queue_id=queue_id)
                 return False
             finally:
                 _best_effort_unlink(scratch)
@@ -692,29 +673,44 @@ class LabIntakeService:
     ) -> RepaintOutcome:
         """#12C: a queued row whose file ALREADY has a trail is a RENDER debt, not
         a processing debt — repaint from the trail, never re-run the paid operator.
-        Idempotent by construction. Returns whether it repainted + any final_check
-        error the poller must act on (H1)."""
+        Idempotent by construction (f8c clarify 3): a non-NULL `reply_id` means the
+        outcome was ALREADY posted → repaint the card only, post nothing. A NULL
+        `reply_id` posts the outcome once and returns its id so the poller persists
+        it. Returns whether it repainted + any final_check error (H1) + the posted
+        message id (None when nothing was posted)."""
         force_uz()
         snapshot = await self._repo.read_snapshot(send_id)
         trail = _last_trail(snapshot, file_id)
         if trail is None:
             return RepaintOutcome(repainted=False)
         fc_error: str | None = None
+        posted_message_id: int | None = None
         with bound_contextvars(lab_send_id=send_id):
-            await self._ensure_reply(
-                group_id,
-                thread_id,
-                reply_id,
-                text=file_reply(
-                    trail.verdict, trail.seen_description, trail.duplicate_of_name
-                ),
-            )
+            if reply_id is None:
+                posted_message_id = await self._post_outcome_reply(
+                    group_id,
+                    thread_id,
+                    file_reply(
+                        trail.verdict, trail.seen_description, trail.duplicate_of_name
+                    ),
+                    source_message_id=None,
+                )
+                logger.info(
+                    "lab_intake_outcome_posted",
+                    file_id=file_id,
+                    verdict=trail.verdict.value,
+                    message_id=posted_message_id,
+                )
             await self._sync_card(send_id, group_id, snapshot)
             if is_complete(snapshot) and not snapshot.collected:
                 fc_error = await self.final_check(
                     send_id, group_id=group_id, operator_id=operator_id
                 )
-        return RepaintOutcome(repainted=True, final_check_error=fc_error)
+        return RepaintOutcome(
+            repainted=True,
+            final_check_error=fc_error,
+            posted_message_id=posted_message_id,
+        )
 
     async def final_check(
         self, send_id: int, *, group_id: int, operator_id: int
@@ -813,13 +809,25 @@ class LabIntakeService:
         return scratch, server_copy
 
     async def _on_download_failure(
-        self, group_id: int, reply_id: int, queue_id: int | None, *, error: str
+        self,
+        group_id: int,
+        thread_id: int,
+        queue_id: int | None,
+        *,
+        source_message_id: int | None,
+        error: str,
     ) -> None:
-        """A download that exhausted its inline retries: edit the ladder to the
-        «retrying» line and re-due the journal row (attempt 0) so the poller picks
-        it up. On a poller re-run queue_id is None → returning False bumps/deads."""
-        await self._edit(group_id, reply_id, BoardTemplates.download_retrying())
+        """A download that exhausted its inline retries. On attempt 0 (queue_id set)
+        POST the «retrying» notice once (f8c clarify 4) and re-due the journal row so
+        the poller picks it up. On a poller re-run queue_id is None → stay SILENT and
+        let the returned False bump/dead-letter the row."""
         if queue_id is not None:
+            await self._post_outcome_reply(
+                group_id,
+                thread_id,
+                BoardTemplates.download_retrying(),
+                source_message_id=source_message_id,
+            )
             await self._repo.redue(
                 queue_id,
                 next_attempt_at=now_tashkent()
@@ -828,61 +836,22 @@ class LabIntakeService:
             )
         logger.warning("lab_intake_download_failed", error=error)
 
-    def _make_stage_hook(
-        self, group_id: int, reply_id: int, seq: int
-    ) -> Callable[[ToolLadderStage], None]:
-        """A sync callback the operator's tools call to paint the ladder: 👀 on the
-        read, 🧾 on the cross-check. Fire-and-forget edits (held in a strong-ref set,
-        coalesced by the sender). `ToolLadderStage` is a closed Literal, so the stage is
-        always a valid `ladder_stage` key — no unknown-stage branch to guard. `seq`
-        is the file's arrival index, so a burst reads a little differently (item 11)."""
-
-        def on_stage(stage: ToolLadderStage) -> None:
-            task = asyncio.create_task(
-                self._edit(
-                    group_id, reply_id, BoardTemplates.ladder_stage(stage, seq=seq)
-                ),
-                name=f"lab-ladder-{reply_id}",
-            )
-            self._stage_tasks.add(task)
-            task.add_done_callback(self._on_stage_done)
-
-        return on_stage
-
-    def _on_stage_done(self, task: asyncio.Task[None]) -> None:
-        # Discard the strong ref AND surface any escaped exception (F2): the inner
-        # `_edit` already swallows benign `_EDIT_ERRORS`, so anything reaching here is
-        # an unexpected fault that must hit the error topic, not asyncio's generic
-        # "Task exception was never retrieved".
-        self._stage_tasks.discard(task)
-        if task.cancelled():
-            return
-        exc = task.exception()
-        if exc is not None:
-            logger.error("lab_ladder_stage_failed", error=str(exc), exc_info=exc)
-
-    async def edit_reply(self, group_id: int, reply_id: int, text: str) -> None:
-        """Poller entrypoint: edit a parked file's reply ladder (dead-letter line)."""
-        await self._edit(group_id, reply_id, text)
-
-    async def _ensure_reply(
+    async def _post_outcome_reply(
         self,
         group_id: int,
         thread_id: int,
-        reply_id: int | None,
-        *,
         text: str,
-        reply_to: int | None = None,
+        *,
+        source_message_id: int | None,
     ) -> int:
-        """Return the file's ladder anchor: an EXISTING reply (pre-posted by the
-        burst collector, or persisted on the queue row) is reused UNTOUCHED — its
-        current frame (⏳ / queued line) stands until the next real stage edit.
-        Only when none exists is a fresh one posted, anchored on the file."""
-        if reply_id is not None:
-            return reply_id
+        """Post the file's single outcome/notice reply (f8c row 24): a native reply
+        to the FILE message when its id is known, else a plain post into the thread
+        (legacy NULL rows — accepted degrade, clarify 2). Returns the posted id."""
         reply_parameters = (
-            ReplyParameters(message_id=reply_to, allow_sending_without_reply=True)
-            if reply_to is not None
+            ReplyParameters(
+                message_id=source_message_id, allow_sending_without_reply=True
+            )
+            if source_message_id is not None
             else None
         )
         msg = await self._sender.send_message(
@@ -893,6 +862,20 @@ class LabIntakeService:
             reply_parameters=reply_parameters,
         )
         return msg.message_id
+
+    async def post_notice(
+        self,
+        group_id: int,
+        thread_id: int,
+        source_message_id: int | None,
+        text: str,
+    ) -> int:
+        """Poller entrypoint: post a one-off notice (the dead-letter line) as a fresh
+        reply to the file. Replaces the retired `edit_reply` — the ladder anchor is
+        gone (f8c row 24)."""
+        return await self._post_outcome_reply(
+            group_id, thread_id, text, source_message_id=source_message_id
+        )
 
     async def _run_operator(
         self,
@@ -975,14 +958,12 @@ class LabIntakeService:
         self,
         send_id: int,
         file_id: str,
-        file_kind: str,
-        group_id: int,
-        thread_id: int,
-        reply_id: int,
         error_text: str,
         *,
         queue_id: int | None,
     ) -> None:
+        # SILENT in-topic (f8c clarify 5): re-due + FILE_QUEUED trail event + page the
+        # error topic. No queued line is posted anymore.
         classified = ClaudeBannerTemplates.classify_error(error_text)
         category: QueueCategory = (
             "credit_limit" if classified.category == "credit_limit" else "transient"
@@ -1010,25 +991,14 @@ class LabIntakeService:
 
             await self._repo.apply_to_snapshot(send_id, append_queued)
         await self._throttled_error_topic(classified, error_text)
-        await self._edit(group_id, reply_id, BoardTemplates.queued_line())
 
-    async def _park_unexpected(
-        self,
-        send_id: int,
-        file_id: str,
-        file_kind: str,
-        group_id: int,
-        thread_id: int,
-        reply_id: int | None,
-        *,
-        queue_id: int | None,
-    ) -> None:
+    async def _park_unexpected(self, *, queue_id: int | None) -> None:
         """Best-effort park after an unexpected error: re-due the journal row (so the
-        poller retries) + edit the reply to the queued line, each step suppressed so
-        the handler can never raise again. A failure BEFORE the enqueue leaves queue_id
-        None — no journal row for the poller to claim, so there is nothing to re-run (a
-        capture that already ran is reconciled by the 1d orphan-GCS job); the
-        error-topic traceback is the only record."""
+        poller retries), suppressed so the handler can never raise again. SILENT
+        in-topic (f8c clarify 5) — the error-topic traceback is the record. A failure
+        BEFORE the enqueue leaves queue_id None — no journal row for the poller to
+        claim, so there is nothing to re-run (a capture that already ran is reconciled
+        by the 1d orphan-GCS job)."""
         if queue_id is not None:
             with contextlib.suppress(asyncpg.PostgresError, asyncpg.InterfaceError):
                 await self._repo.redue(
@@ -1036,14 +1006,6 @@ class LabIntakeService:
                     next_attempt_at=now_tashkent()
                     + timedelta(seconds=RETRY_TRANSIENT_S),
                     category="transient",
-                )
-        if reply_id is not None:
-            with contextlib.suppress(*_EDIT_ERRORS):
-                await self._sender.edit_message_text(
-                    group_id,
-                    reply_id,
-                    BoardTemplates.queued_line(),
-                    parse_mode=None,
                 )
 
     async def _throttled_error_topic(
@@ -1067,8 +1029,8 @@ class LabIntakeService:
         manager = await self._repo.manager_pseudonym(send_id)
         force_uz()
         # A card repaint that fails must NOT be silent (code-review F1): the shared
-        # helper suppresses only _EDIT_ERRORS and logs `lab_card_sync_failed` at
-        # WARNING (the distinct analytics key for the intake sync path).
+        # helper suppresses only benign edit errors and logs `lab_card_sync_failed`
+        # at WARNING (the distinct analytics key for the intake sync path).
         if snapshot.header_message_id is not None:
             await edit_card_caption(
                 self._sender,
@@ -1095,14 +1057,6 @@ class LabIntakeService:
                 manager=manager,
                 log_event="lab_card_sync_failed",
             )
-
-    async def _edit(self, group_id: int, message_id: int, text: str) -> None:
-        try:
-            await self._sender.edit_message_text(
-                group_id, message_id, text, parse_mode=None
-            )
-        except _EDIT_ERRORS as exc:
-            logger.warning("lab_intake_edit_failed", error=exc.message)
 
 
 def _best_effort_unlink(path: Path) -> None:
