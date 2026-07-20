@@ -99,34 +99,31 @@ intake + `libs/telegram/board_card.py` / `dm_files.py` / `bare_capture.py` (f8c)
   session's findings were fixed in-session or recorded below; the Execute session's 1 row
   on the stale-belt gap already stands).
 
-## ⚠️ Owner — proposals (carried + new from f8c Post-work; owner decides)
-- **Type-design deferrals (verified, deliberately not applied):**
-  (a) `DeliveredRef.ref` typed per-kind models — re-deferred again at f8c post-work (the
-  `origin` read side is now typed via `RelayOrigin.parse`; the ref dict itself stays);
-  (b) `pending_files` stash entries as a frozen dataclass with `dump()`/`parse()` (4-key
-  dict hand-built at 3 sites, read at 3 — reviewer's top pick, ~6-file mechanical change);
-  (c) recipient dispatch as `match` + `assert_never` (2 sites; a 4th Literal member gets
-  compiler help); (d) `capture_and_classify` 3-tuple → NamedTuple — blast radius GREW at
-  f8c (the shared `bare_capture` seam is a second consumer); (e) `GateCause` split ·
-  `ProposalPressSide` split — carried unchanged.
-- **Test-coverage deferrals (risk ≤5, reviewer-graded):** poller retry (`attempt>0`) ×
-  glance-fork/reuse combinations; `GENERAL_THREAD_ID==1` defensive branch (acknowledged
-  dead code by its own comment).
-- **Pre-existing debt (out of f8c scope):** `tests/apps/lab/conftest.py::_make` PLR0913
-  (11>8, un-noqa'd — red on any plain `ruff check tests/apps/lab`);
-  `tests/libs/flows/test_brain_dialog.py` + `test_dialog_collapse.py` +
-  `tests/libs/telegram/test_colored_button.py` — 37 strict-mypy errors (f8a-era files).
-- **Worktree-reviewer hardening** (carried): dev-post-work §6 per-command CWD pinning
-  and/or a hook blocking `git restore/checkout --` in the main checkout from agent shells.
-  NEW evidence: a reviewer's worktree run showed 5 rule-guard failures that do NOT
-  reproduce in the main checkout (git-context-dependent guards) — worktree runs of
-  `test_rule_guards_drift.py` are not trustworthy verdicts.
-- Carried from f8a/f8b (still pending): `_validate_relay`/`_run_propose_relay`/
-  `toggle_list` cosmetic splits · watchman heartbeat blast radius · `WORKING_DAY`
-  NamedTuple · the untracked `docs/development/retro-reports/2026-07-18.md` cites the
-  deleted f8a hand-off · pr-test-analyzer f7 coverage gaps · pre-existing
-  `action_blocked_popup` unregistered · repo-wide ~41 E501/B008/F401 · applied-sync rows
-  (f6 `timezone.md` CALENDAR-strip + `main.md` lifespan; f8a `timezone.md` watchman row).
+## ⚠️ Owner — proposals (updated after the owner-directed 2026-07-20 fix pass; owner decides)
+Owner authorized "fix groups A, B and C" (chat 2026-07-20) — the following WERE applied
+(commits on master, post `5b0bc2fe`): typed `PendingGlanceFile` stash entries with
+`dump()`/`parse()` · exhaustive `match`+`assert_never` recipient dispatch (both sites) ·
+`CaptureResult` NamedTuple on `capture_and_classify` · retry×glance-fork coverage test ·
+`WorkingDay` NamedTuple · retro-report citation annotated · lab conftest factory under the
+8-arg cap (defaults-dict) · the 37 strict-mypy errors in the three f8a-era test files ·
+dev-post-work §6 worktree-guard-verdict rule (owner-authorized skill edit, GREEN-probed;
+marker in `others/harden/`).
+
+STILL OPEN (deliberately, with reasons):
+- (a) `DeliveredRef.ref` typed per-kind models — condition-gated (the origin read side is
+  typed via `RelayOrigin.parse`; the full split waits for a natural consumer).
+- `GateCause` / `ProposalPressSide` splits — condition-gated ("when a 3rd consumer appears").
+- f8a cosmetic function splits (`_validate_relay` / `_run_propose_relay` / `toggle_list`) —
+  NOT done in the fix pass despite being named in its scope: untouched-since-f8a tested
+  code; pure-churn risk judged higher than the cosmetic gain. Re-raise if still wanted.
+- Two more pre-existing over-cap test factories (same debt class as the fixed lab one):
+  `tests/apps/call_bot/features/trainee/test_templates_hypothesis.py:70` (9>8) and
+  `tests/apps/call_bot/models/test_contact_hypothesis.py:26` (11>8).
+- `GENERAL_THREAD_ID==1` defensive branch untested (acknowledged dead code by its comment).
+- pr-test-analyzer f7 coverage gaps · `action_blocked_popup` unregistered · repo-wide ~41
+  E501/B008/F401 · applied-sync rows (f6 `timezone.md` CALENDAR-strip + `main.md` lifespan;
+  f8a `timezone.md` watchman row) — carried unchanged.
+- `ObserverTemplates.relay_no_recipient()` RU/UZ wording — owner confirms at live acceptance.
 - Pre-existing `observer_proposals` topic queries use `IS NOT DISTINCT FROM` — accepted at
   f7 db-audit; same two-variant treatment as `delivered_refs` if it ever shows in EXPLAIN.
 

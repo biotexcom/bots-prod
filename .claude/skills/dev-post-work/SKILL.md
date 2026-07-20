@@ -87,6 +87,11 @@ Dispatch rules (retro-P13):
   benchmarks at 40–60% less; diff review is terminal-workflow-shaped work where Sonnet leads).
   REVERT criterion: a Post-work whose step-6 finding yield collapses vs the scoreboard baseline
   (dry-3-fix: ~20 fixes from 6 agents) puts the bug-hunters back on the session model.
+- When a test failure is reported FROM a worktree run and the failing test reads git state
+  (`tests/test_rule_guards_drift.py` and kin), re-run that exact test in the MAIN checkout
+  before treating it as real: only the main-checkout result is a verdict (proven 2026-07-20 —
+  a reviewer's worktree showed 5 rule-guard failures, "confirmed pre-existing" by an in-worktree
+  A/B, that reproduced ZERO times in the main checkout).
 Then process findings with `superpowers:receiving-code-review`: verify each against the codebase,
 triage (fix / reasoned push-back / defer), implement one at a time and test each. No performative
 agreement — push back with technical reasoning when a finding is wrong.
