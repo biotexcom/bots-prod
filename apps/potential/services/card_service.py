@@ -17,6 +17,9 @@ from apps.potential.services.track_state.finale_preconditions import (
     compute_finale_preconditions,
 )
 from apps.potential.services.track_state.fold import fold_card_states
+from apps.potential.services.track_state.question_state import (
+    compute_question_state,
+)
 from libs.core.timezone import business_today
 from libs.repositories.protocols import ContactByIdReader, ContactPhoneReader
 
@@ -65,7 +68,13 @@ class TraineeCardService:
             dob=contact.date_of_birth,
             anketa_age=contact.age,
             effective_program=compute_effective_program(contact.program_type, events),
-            donor_rejected=is_donor_rejected(events),
+            # f9 §4.7: a pre-entry donor deny closes her exactly like a d2
+            # reject — the 🥼🥼 button, its popups and the send gate all follow
+            # for free through donor_blocked_by="doctor".
+            donor_rejected=(
+                is_donor_rejected(events)
+                or compute_question_state(events).donor_denied_pre_entry
+            ),
             today=now,
         )
         # Shared fold (same as list/counts services — DRY single source).

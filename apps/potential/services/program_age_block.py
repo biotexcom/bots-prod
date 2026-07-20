@@ -107,6 +107,11 @@ type GateCause = Literal[
     "doctor2_pending",
     "doctor2_rejected",
     "both_doctors",
+    # f9 §4.7: the doctor closed сурмама BEFORE any analyses — DIF is a
+    # surrogate-only step, so it reddens while the 🧪 analyses stay alive.
+    "surrogate_pre_entry",
+    # …and when donor is closed too (by age or ruling) with no REAL d1 reject.
+    "pre_entry_stop",
 ]
 
 # Legacy verdict → conveyor bucket (§4.16-A mapping): ok≈approved,
@@ -200,8 +205,13 @@ def compute_conduit_gates(
     doctor_1st: Doctor1stState,
     doctor_2nd: Doctor2ndState,
     program_switched_to_donor_after_reject: bool,
+    surrogate_denied_pre_entry: bool = False,
+    donor_closed: bool = False,
 ) -> ConduitGates:
-    """Compute the ДИФ/Вылет gate from folded states + the donor-switch flag."""
+    """Compute the ДИФ/Вылет gate from folded states + the donor-switch flag.
+
+    f9 §4.7: the two pre-entry inputs are fold-DERIVED booleans the caller
+    passes in (G7 — this function never re-reads raw events)."""
     d1_stage = _doctor_stage(doctor_1st.verdict, doctor_1st.awaiting_conclusion)
     d2_stage = _doctor_stage(doctor_2nd.verdict, doctor_2nd.awaiting_conclusion)
 
@@ -211,6 +221,10 @@ def compute_conduit_gates(
         program_switched_to_donor_after_reject and doctor_2nd.verdict != "rejected"
     )
     full_stop = d1_rejected and not donor_try_active
+    # f9 §4.7: both programs closed pre-entry, with no REAL d1 reject behind it
+    # — the same full stop, but its own popup («до анализов»).
+    pre_entry_stop = surrogate_denied_pre_entry and donor_closed and not full_stop
+    full_stop = full_stop or pre_entry_stop
 
     # ДИФ (§4.4-2): program cause first (verdict-independent), then the d1 chain.
     if age_block is not None and age_block.dif_blocked_by_program:
@@ -231,6 +245,14 @@ def compute_conduit_gates(
         )
     else:  # pure surrogate (or None) — the mirror of ДИФ minus program causes
         flight_cause = _surrogate_chain(d1_stage, full_stop=full_stop)
+
+    if pre_entry_stop:
+        # She can only be archived — both surfaces say so with the same cause.
+        dif_cause = flight_cause = "pre_entry_stop"
+    elif dif_cause is None and surrogate_denied_pre_entry:
+        # Сурмама closed, donor still open: DIF reddens, the flight chain is
+        # deliberately NOT extended (clarify 10) — analyses stay alive.
+        dif_cause = "surrogate_pre_entry"
 
     return ConduitGates(
         dif_cause=dif_cause, flight_cause=flight_cause, full_stop=full_stop
@@ -272,4 +294,6 @@ def conduit_gates_for_card(card: PotentialCardData) -> ConduitGates:
         doctor_1st=card.doctor_1st,
         doctor_2nd=card.doctor_2nd,
         program_switched_to_donor_after_reject=donor_switch_after_reject(card.events),
+        surrogate_denied_pre_entry=card.question.surrogate_denied_pre_entry,
+        donor_closed=card.age_block.donor_blocked if card.age_block else False,
     )

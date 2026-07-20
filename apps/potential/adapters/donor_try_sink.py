@@ -31,6 +31,9 @@ from apps.potential.services.track_state.effective_program import (
     compute_effective_program,
     is_donor_rejected,
 )
+from apps.potential.services.track_state.question_state import (
+    compute_question_state,
+)
 from libs.core.timezone import business_today
 from libs.doctor_link import DonorTryPreconditions
 
@@ -78,7 +81,13 @@ class EventDonorTrySink:
             dob=row["date_of_birth"],
             anketa_age=row["age"],
             effective_program=effective,
-            donor_rejected=is_donor_rejected(events),
+            # f9 §4.7: a pre-entry donor deny closes her exactly like a d2
+            # reject — the 🥼🥼 button, its popups and the send gate all follow
+            # for free through donor_blocked_by="doctor".
+            donor_rejected=(
+                is_donor_rejected(events)
+                or compute_question_state(events).donor_denied_pre_entry
+            ),
             today=business_today(),
         )
         # gate open = the girl is young enough AND not globally stopped (mirrors

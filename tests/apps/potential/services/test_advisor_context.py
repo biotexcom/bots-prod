@@ -26,8 +26,13 @@ from apps.potential.models.track_state import (
 from apps.potential.models.treatment_state import TreatmentState
 from apps.potential.services.advisor_context import (
     AdvisorContextBuilder,
+    _blocks_part,
     _current_cycle,
     _render_event,
+)
+from apps.potential.services.track_state.question_state import (
+    QuestionState,
+    QuestionStateKind,
 )
 from apps.potential.services.program_age_block import (
     ProgramAgeBlock,
@@ -953,3 +958,40 @@ def test_history_renders_a_plain_doctor_message_without_the_question_wording() -
     body = _render_event(plain)
     assert "doctor message" in body
     assert "question to the doctor" not in body
+
+
+def _question_card(**over: object) -> PotentialCardData:
+    """A card whose only interesting state is its folded question (f9 §4.7)."""
+    card = _card()
+    return dataclasses.replace(card, **over)  # type: ignore[arg-type]
+
+
+def test_blocks_line_names_a_pre_entry_donor_close_not_a_d2_reject() -> None:
+    card = _question_card(
+        age_block=_blk(dob=date(2000, 1, 2), donor_rejected=True),
+        question=QuestionState(donor_denied_pre_entry=True),
+    )
+    line = _blocks_part(card)
+    assert line is not None
+    assert "donor closed by the doctor pre-entry" in line
+
+
+def test_blocks_line_hints_the_donor_ask_when_surrogate_closed_pre_entry() -> None:
+    card = _question_card(
+        age_block=_blk(dob=date(2000, 1, 2)),
+        question=QuestionState(surrogate_denied_pre_entry=True),
+    )
+    line = _blocks_part(card)
+    assert line is not None
+    assert "surrogate closed by the doctor pre-entry" in line
+    assert "hint, never auto" in line
+
+
+def test_blocks_line_names_an_open_question() -> None:
+    card = _question_card(
+        age_block=_blk(dob=date(2000, 1, 2)),
+        question=QuestionState(kind=QuestionStateKind.OPEN),
+    )
+    line = _blocks_part(card)
+    assert line is not None
+    assert "doctor question open" in line

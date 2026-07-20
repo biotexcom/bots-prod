@@ -22,15 +22,25 @@ from apps.potential.services.program_age_block import GateCause
 
 def test_every_gate_cause_member_has_a_popup_home() -> None:
     members = set(get_args(GateCause.__value__))
-    covered = {"rejected_stop"} | set(_DIF_CAUSE_POPUPS) | set(_FLIGHT_CAUSE_POPUPS)
+    # `rejected_stop` and `pre_entry_stop` are the two full-stop causes whose
+    # popup `popup_for_cause` special-cases across BOTH gates (f9 §4.7).
+    covered = (
+        {"rejected_stop", "pre_entry_stop"}
+        | set(_DIF_CAUSE_POPUPS)
+        | set(_FLIGHT_CAUSE_POPUPS)
+    )
     assert members == covered
 
 
-@pytest.mark.parametrize("cause", [*sorted(_DIF_CAUSE_POPUPS), "rejected_stop"])
+@pytest.mark.parametrize(
+    "cause", [*sorted(_DIF_CAUSE_POPUPS), "rejected_stop", "pre_entry_stop"]
+)
 def test_dif_causes_resolve(cause: GateCause) -> None:
     assert popup_for_cause(cause, gate="dif")
 
 
-@pytest.mark.parametrize("cause", [*sorted(_FLIGHT_CAUSE_POPUPS), "rejected_stop"])
+@pytest.mark.parametrize(
+    "cause", [*sorted(_FLIGHT_CAUSE_POPUPS), "rejected_stop", "pre_entry_stop"]
+)
 def test_flight_causes_resolve(cause: GateCause) -> None:
     assert popup_for_cause(cause, gate="flight")

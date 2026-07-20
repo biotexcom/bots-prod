@@ -72,6 +72,7 @@ logger = structlog.get_logger(__name__)
 # libs/lab_link (a drift-lock pins the app enums to the same set).
 _PROGRAMS: list[str] = list(get_args(LabLinkProgram.__value__))
 _DONOR_PROGRAMS = frozenset({"donor", "surrogate_donor"})
+_SURROGATE_PROGRAMS = frozenset({"surrogate", "surrogate_donor"})
 
 _SEND_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -379,6 +380,13 @@ def _program_gate(
     donor check it must not have."""
     if (reason := _age_blocked(dob, contact_age)) is not None:
         return reason
+    # f9 §4.7: a pre-entry deny closes the asked program for her in code — the
+    # same gate that refuses donor programs after a d2 reject.
+    question = compute_question_state(events)  # type: ignore[arg-type]
+    if program in _SURROGATE_PROGRAMS and question.surrogate_denied_pre_entry:
+        return ProducerMsg.SURROGATE_DENIED_PRE_ENTRY
+    if program in _DONOR_PROGRAMS and question.donor_denied_pre_entry:
+        return ProducerMsg.DONOR_DENIED_PRE_ENTRY
     if program in _DONOR_PROGRAMS:
         return _donor_rejected_blocked(events) or _donor_age_blocked(dob, contact_age)
     return None

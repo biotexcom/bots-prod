@@ -274,6 +274,22 @@ class MainCardTemplates:
         )
 
     @staticmethod
+    def popup_dif_surrogate_pre_entry() -> str:
+        """f9 §4.7 (owner-APPROVED 2026-07-20): сурмама closed before analyses."""
+        return _t(
+            ru="🔴 Врач отказал в программе сурмама — ДИФ закрыт",
+            uz="🔴 Shifokor surmama dasturini rad etdi — DIF yopiq",
+        )
+
+    @staticmethod
+    def popup_pre_entry_stop() -> str:
+        """f9 §4.7 (owner-APPROVED 2026-07-20): both programs closed pre-entry."""
+        return _t(
+            ru="🔴 Врач отказал до анализов — девушку можно только в архив",
+            uz="🔴 Shifokor tahlillargacha rad etdi — qizni faqat arxivga",
+        )
+
+    @staticmethod
     def popup_returned_to_queue() -> str:
         return _t(
             ru="↩️ Возвращена в обзвон",
@@ -287,6 +303,7 @@ _DIF_CAUSE_POPUPS = {
     "surrogate_donor_program": MainCardTemplates.popup_dif_blocked_surrogate_donor,
     "cure_first": MainCardTemplates.popup_dif_cure_first,
     "verdict_pending": MainCardTemplates.popup_dif_verdict_pending,
+    "surrogate_pre_entry": MainCardTemplates.popup_dif_surrogate_pre_entry,
 }
 _FLIGHT_CAUSE_POPUPS = {
     "cure_first": MainCardTemplates.popup_flight_cure_first,
@@ -302,5 +319,9 @@ def popup_for_cause(cause: GateCause, *, gate: Literal["dif", "flight"]) -> str:
     reject stop shares one text across both gates."""
     if cause == "rejected_stop":
         return MainCardTemplates.popup_doctor_rejected()
+    if cause == "pre_entry_stop":
+        # f9 §4.7: the pre-entry stop wears its own «до анализов» wording on
+        # BOTH gates — the shipped reject-stop keeps its own.
+        return MainCardTemplates.popup_pre_entry_stop()
     table = _DIF_CAUSE_POPUPS if gate == "dif" else _FLIGHT_CAUSE_POPUPS
     return table[cause]()

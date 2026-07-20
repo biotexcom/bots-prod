@@ -25,6 +25,10 @@ from apps.potential.repositories.passport_repo import (
 from apps.potential.services.program_age_block import conduit_gates_for_card
 from apps.potential.services.track_state.effective_program import (
     compute_effective_program,
+    is_donor_rejected,
+)
+from apps.potential.services.track_state.question_state import (
+    QuestionStateKind,
 )
 from libs.core.timezone import TASHKENT, business_today
 
@@ -364,6 +368,24 @@ def _passport_part(passport: PassportRecord | None) -> str:
     )
 
 
+def _question_block_lines(
+    card: PotentialCardData, *, donor_blocked: bool
+) -> list[str]:
+    """f9 §4.7/§4.13: the pre-entry STATE lines the manager brain refuses from,
+    plus the donor HINT (the manager decides — never auto-chained)."""
+    lines: list[str] = []
+    if card.question.surrogate_denied_pre_entry and not donor_blocked:
+        lines.append(
+            "surrogate closed by the doctor pre-entry; donor available — the "
+            "manager may ASK the doctor about donor (hint, never auto)"
+        )
+    if card.question.kind is QuestionStateKind.OPEN:
+        lines.append(
+            "doctor question open — no second ask until it is answered or cancelled"
+        )
+    return lines
+
+
 def _blocks_part(card: PotentialCardData) -> str | None:
     """fix-3 §4.5G: the computed blocks, MANAGER scope only — the brain
     refuses blocked asks BEFORE any confirm from this line."""
@@ -376,12 +398,17 @@ def _blocks_part(card: PotentialCardData) -> str | None:
     elif b.soft_age_warning:
         parts.append(f"anketa age {b.age} unconfirmed — needs a passport")
     if b.donor_blocked:
-        cause = (
-            f"age {b.age} > 31"
-            if b.donor_blocked_by == "age"
-            else "2nd doctor rejected"
-        )
+        if b.donor_blocked_by == "age":
+            cause = f"age {b.age} > 31"
+        elif card.question.donor_denied_pre_entry and not is_donor_rejected(
+            card.events
+        ):
+            # f9 §4.7: closed by the doctor BEFORE analyses — not a d2 reject.
+            cause = "donor closed by the doctor pre-entry"
+        else:
+            cause = "2nd doctor rejected"
         parts.append(f"donor programs closed ({cause})")
+    parts.extend(_question_block_lines(card, donor_blocked=b.donor_blocked))
     if b.dif_blocked_by_program:
         program = compute_effective_program(card.contact.program_type, card.events)
         parts.append(f"DIF: blocked by program ({program})")

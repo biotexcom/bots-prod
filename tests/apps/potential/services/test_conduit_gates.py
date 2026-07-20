@@ -61,6 +61,8 @@ def _gates(
     *,
     dif_blocked: bool = False,
     switch: bool = False,
+    surrogate_denied_pre_entry: bool = False,
+    donor_closed: bool = False,
 ) -> ConduitGates:
     return compute_conduit_gates(
         age_block=_block(dif_blocked=dif_blocked),
@@ -68,6 +70,8 @@ def _gates(
         doctor_1st=d1,
         doctor_2nd=d2,
         program_switched_to_donor_after_reject=switch,
+        surrogate_denied_pre_entry=surrogate_denied_pre_entry,
+        donor_closed=donor_closed,
     )
 
 
@@ -239,3 +243,43 @@ def test_gate_never_reads_raw_events() -> None:
     src = inspect.getsource(compute_conduit_gates)
     assert "EventType" not in src
     assert "candidate_events" not in src
+
+
+# ---- f9 §4.7: the pre-entry closures reach the gates ----
+
+
+def test_surrogate_pre_entry_deny_reddens_dif_and_leaves_analyses_alive() -> None:
+    # DIF is a surrogate-only step; the donor workup is still possible, so the
+    # flight chain is deliberately NOT extended (clarify 10).
+    g = _gates("surrogate", _d1(), _d2(), surrogate_denied_pre_entry=True)
+    assert g.dif_cause == "surrogate_pre_entry"
+    assert g.full_stop is False
+    assert g.flight_cause is None
+
+
+def test_both_programs_closed_pre_entry_is_a_full_stop_with_its_own_cause() -> None:
+    g = _gates(
+        "surrogate", _d1(), _d2(), surrogate_denied_pre_entry=True, donor_closed=True
+    )
+    assert g.full_stop is True
+    assert g.dif_cause == "pre_entry_stop"
+    assert g.flight_cause == "pre_entry_stop"
+
+
+def test_a_real_d1_reject_keeps_the_shipped_rejected_stop_cause() -> None:
+    # The pre-entry stop never masks a REAL reject (its popup differs).
+    g = _gates(
+        "surrogate",
+        _d1(kind=_CN, verdict="rejected"),
+        _d2(),
+        surrogate_denied_pre_entry=True,
+        donor_closed=True,
+    )
+    assert g.full_stop is True
+    assert g.dif_cause == "rejected_stop"
+
+
+def test_a_donor_close_alone_never_reddens_dif_pre_entry() -> None:
+    g = _gates("surrogate", _d1(), _d2(), donor_closed=True)
+    assert g.dif_cause is None
+    assert g.full_stop is False

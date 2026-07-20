@@ -28,6 +28,7 @@ from apps.potential.models.track_state import (
     PeriodState,
 )
 from apps.potential.repositories.redis_potential_session import RedisPotentialSession
+from apps.potential.services.track_state.question_state import QuestionState
 
 
 @pytest.fixture
@@ -66,6 +67,9 @@ def _mk_card(*, mode: CardMode) -> AsyncMock:
     card.period = PeriodState()
     card.coke = CokeState()
     card.track_c = OtherTrackState(kind=TrackStateKind.EMPTY)
+    # f9 §4.7: a real card carries a folded QuestionState — a bare MagicMock
+    # attribute is truthy and would falsely trip the pre-entry full stop.
+    card.question = QuestionState()
     return card
 
 

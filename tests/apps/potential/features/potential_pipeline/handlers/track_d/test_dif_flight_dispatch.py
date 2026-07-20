@@ -35,6 +35,7 @@ from apps.potential.models.track_state import (
     PeriodState,
 )
 from apps.potential.repositories.redis_potential_session import RedisPotentialSession
+from apps.potential.services.track_state.question_state import QuestionState
 
 
 def test_enter_dif_ok_picker_is_callable() -> None:
@@ -88,6 +89,9 @@ def _mk_card(
     card.contact.program_type = "surrogate"
     card.doctor_1st = Doctor1stState()
     card.doctor_2nd = Doctor2ndState()
+    # f9 §4.7: a real card carries a folded QuestionState — a bare MagicMock
+    # attribute is truthy and would falsely trip the pre-entry full stop.
+    card.question = QuestionState()
     return card
 
 

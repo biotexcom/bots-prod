@@ -366,3 +366,41 @@ async def test_cancel_needs_the_reason_in_both_languages(
 
     assert result.get("is_error")
     mocks.events.append.assert_not_awaited()
+
+
+def _pre_entry_deny(program: str) -> CandidateEvent:
+    return CandidateEvent(
+        id=11,
+        contact_id=101,
+        event_type=EventType.PRE_ENTRY_DECISION,
+        payload={"question_event_id": 10, "program": program, "answer": "no"},
+        created_at=datetime(2026, 7, 20, tzinfo=UTC),
+        created_by=555,
+    )
+
+
+async def test_a_surrogate_ask_is_refused_after_a_pre_entry_deny(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # f9 §4.7: the same code gate that refuses donor programs after a d2 reject.
+    mocks.fetcher.fetch_card.return_value = _card(
+        events=[_question_event(), _pre_entry_deny("surrogate")]
+    )
+
+    result = await tools["ask_doctor"].run(_args(), _ctx(container))
+
+    assert ProducerMsg.SURROGATE_DENIED_PRE_ENTRY in _text_of(result)
+    mocks.doctor_dispatcher.ask_question.assert_not_awaited()
+
+
+async def test_a_donor_ask_is_refused_after_a_pre_entry_donor_deny(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.fetcher.fetch_card.return_value = _card(
+        events=[_question_event(), _pre_entry_deny("donor")]
+    )
+
+    result = await tools["ask_doctor"].run(_args(program="donor"), _ctx(container))
+
+    assert ProducerMsg.DONOR_DENIED_PRE_ENTRY in _text_of(result)
+    mocks.doctor_dispatcher.ask_question.assert_not_awaited()

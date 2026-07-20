@@ -26,6 +26,7 @@ from apps.potential.models.track_state import (
     PeriodState,
 )
 from apps.potential.models.treatment_state import TreatmentState
+from apps.potential.services.track_state.question_state import QuestionState
 
 
 def _card(  # noqa: PLR0913 — a stub card carries one optional slot per track state
@@ -76,6 +77,9 @@ def _card(  # noqa: PLR0913 — a stub card carries one optional slot per track 
     phone.has_telegram = False
     phone.telegram_username = None
     card.phones = [phone]
+    # f9 §4.7: a real card carries a folded QuestionState — a bare MagicMock
+    # attribute is truthy and would falsely trip the pre-entry full stop.
+    card.question = QuestionState()
     return card
 
 
