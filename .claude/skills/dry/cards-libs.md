@@ -14,6 +14,7 @@
 - `libs.files.markers` — brain-facing glance marker for a captured bare file
 - `libs.files.bare_capture` — shared bare-file capture→glance seam (doctor + lab General)
 - `libs.telegram.media_albums` — file→album build/partition/post over GroupSender
+- `libs.telegram.dm_files` — named-DM composer (locked rule 8; doctor + lab relays)
 
 ### libs.core.uzbek_latin
 `libs/core/uzbek_latin.py`
@@ -201,9 +202,27 @@
   documents-only preview gap).
 - **Extension points:** `input_media_for` / `partition_for_albums` are pure and
   reusable on their own; a caption on the first item is the caller's job.
-- **NOT for / do not merge with:** `RelayExecutor._compose_dm` (DM caption/
-  text-first rules differ — recorded wrong-abstraction tripwire); the fate-row
-  album BOOKKEEPING (`observer_proposals.record_album_msg_ids` /
+- **NOT for / do not merge with:** `libs.telegram.dm_files.send_named_dm` (DM
+  caption/text-first rules differ — recorded wrong-abstraction tripwire); the
+  fate-row album BOOKKEEPING (`observer_proposals.record_album_msg_ids` /
   `album_ids_for_topic` — this module only POSTS, the repo tracks the ids).
+
+### libs.telegram.dm_files
+`libs/telegram/dm_files.py`
+**Card scope:** paths `libs/telegram/dm_files.py` · verified `59aa1096`
+- **Use when:** a `text` + `(file_id, kind)` files must go out as a NAMED DM
+  (plain `bot.*`, NOT the 20/min group budget) — `send_named_dm(bot, chat_id,
+  text, files)` applies locked rule 8 and returns the posted message ids: no
+  files → one text message; text + 1 file → one captioned send; text + N
+  same-kind → one album (caption on the first item); oversize caption or mixed
+  kinds → the text message first, then bare files. Two surfaces share it: the
+  doctor manager-relay (`RelayExecutor._compose_dm` is now a thin wrapper) and
+  the lab General manager relay (f8c Task 12).
+- **Extension points:** none — one composer + a private `_send_one` kind
+  dispatch. Reuses `libs.telegram.media_albums.input_media_for` for the album
+  arm.
+- **NOT for / do not merge with:** group posts (`libs.telegram.group_sender` /
+  `media_albums` — GROUP caption/album rules differ, the wrong-abstraction
+  tripwire; this is a MOVE out of the executor, not a merge).
 - **Example** (propose-relay / evidence-album seam): `album_ids = await
   post_file_albums(sender, chat_id, thread_id, [(fid, kind), ...])`.

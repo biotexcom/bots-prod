@@ -19,7 +19,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import structlog
-from aiogram.types import MediaUnion
 
 from libs.core.timezone import now_tashkent
 from libs.core.uzbek_latin import guard_uzbek_latin
@@ -30,11 +29,11 @@ from libs.flows.observer_proposals import (
     write_confirmed_fate,
 )
 from libs.lab_link import RelayOrigin
-from libs.telegram.media_albums import FilePair, input_media_for
+from libs.telegram.dm_files import send_named_dm
+from libs.telegram.media_albums import FilePair
 
 if TYPE_CHECKING:
     from aiogram import Bot
-    from aiogram.types import Message
 
     from apps.doctor.config import DoctorRegistry, DutyRow
     from apps.doctor.models.case import DoctorCase
@@ -48,8 +47,6 @@ if TYPE_CHECKING:
     from libs.telegram.group_sender import GroupSender
 
 logger = structlog.get_logger(__name__)
-
-_CAPTION_MAX = 1024
 
 
 class RelayExecutor:
@@ -300,58 +297,8 @@ class RelayExecutor:
     async def _compose_dm(
         self, chat_id: int, text: str, files: list[FilePair]
     ) -> list[int]:
-        """Locked rule 8: text + 1 file → one captioned send; text + N same-kind
-        files → one album with the caption on the first item; a caption over
-        `_CAPTION_MAX` (or mixed kinds) → the text message first, then bare
-        files. Kinds are the snapshot 3-way (photo/video/document). DMs ride
-        plain `bot.*` (not the group budget)."""
-        ids: list[int] = []
-        caption_fits = len(text) <= _CAPTION_MAX
-        kinds = {k for _, k in files}
-        if not files:
-            msg = await self._bot.send_message(chat_id=chat_id, text=text)
-            return [msg.message_id]
-        if len(files) == 1 and caption_fits:
-            fid, kind = files[0]
-            sent = await self._send_one(chat_id, fid, kind, caption=text)
-            return [sent.message_id]
-        if len(kinds) == 1 and len(files) > 1:
-            media_kind = next(iter(kinds))
-            media: list[MediaUnion] = []
-            for i, (fid, _kind) in enumerate(files):
-                cap = text if (i == 0 and caption_fits) else None
-                media.append(input_media_for(media_kind, fid, cap))
-            if not caption_fits:
-                msg = await self._bot.send_message(chat_id=chat_id, text=text)
-                ids.append(msg.message_id)
-            sent_group = await self._bot.send_media_group(chat_id=chat_id, media=media)
-            ids.extend(m.message_id for m in sent_group)
-            return ids
-        # mixed kinds, or one file with an oversize caption: text first, then bare
-        msg = await self._bot.send_message(chat_id=chat_id, text=text)
-        ids.append(msg.message_id)
-        for fid, kind in files:
-            sent = await self._send_one(chat_id, fid, kind, caption=None)
-            ids.append(sent.message_id)
-        return ids
-
-    async def _send_one(
-        self, chat_id: int, fid: str, kind: str, *, caption: str | None
-    ) -> Message:
-        """One file by its snapshot kind (post-work CR: `video` keeps native
-        playback — the snapshot registry is a photo/document/video 3-way,
-        УЗИ videos are real relay content)."""
-        if kind == "photo":
-            return await self._bot.send_photo(
-                chat_id=chat_id, photo=fid, caption=caption
-            )
-        if kind == "video":
-            return await self._bot.send_video(
-                chat_id=chat_id, video=fid, caption=caption
-            )
-        return await self._bot.send_document(
-            chat_id=chat_id, document=fid, caption=caption
-        )
+        """Thin wrapper over the shared named-DM composer (f8c Task 10)."""
+        return await send_named_dm(self._bot, chat_id, text, files)
 
     def _doctor_row(self, case: DoctorCase) -> DutyRow | None:
         """ONE duty-row resolve — name AND telegram id come from it (f8b T5)."""
