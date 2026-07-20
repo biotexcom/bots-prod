@@ -266,3 +266,48 @@ async def test_poller_orphan_row_marked_dead_without_running_intake(
     intake.intake_file.assert_not_awaited()
     rows = await repo.claim_due(now=now_tashkent() + timedelta(days=30))
     assert qid not in {r.id for r in rows}
+
+
+async def test_poller_repaint_fc_error_dead_letters_at_max_attempts(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    # Coverage review #5 (mutation-probed): the repaint branch's dead-letter twin —
+    # a repainted row whose completeness check still errors AND has exhausted the
+    # cap must mark_dead + post the dead-letter notice (never silent).
+    repo = LabRepository(db_pool)
+    _sid, qid = await _enqueue(repo, source_message_id=333)
+    await db_pool.execute(
+        "UPDATE call_bot.lab_intake_queue SET attempts=$2 WHERE id=$1",
+        qid,
+        MAX_ATTEMPTS - 1,
+    )
+    intake = AsyncMock()
+    intake.repaint_from_trail.return_value = RepaintOutcome(
+        repainted=True, final_check_error="still failing"
+    )
+    await _poll_due(repo, _REGISTRY, intake, now=now_tashkent())
+    intake.post_notice.assert_awaited_once()  # the dead-letter line
+    rows = await repo.claim_due(now=now_tashkent() + timedelta(days=30))
+    assert qid not in {r.id for r in rows}  # dead — never due again
+
+
+async def test_poller_raised_failure_bumps_with_backoff(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    # Silent-failure review #2: a RAISED per-row failure (not a returned one) must
+    # not leave the row due-immediately — it bumps with the category backoff so a
+    # crashed repaint cannot re-run a paid turn every poll tick.
+    repo = LabRepository(db_pool)
+    _sid, qid = await _enqueue(repo)
+    intake = AsyncMock()
+    intake.repaint_from_trail.side_effect = RuntimeError("mid-repaint crash")
+    await _poll_due(repo, _REGISTRY, intake, now=now_tashkent())
+    assert qid not in {
+        r.id for r in await repo.claim_due(now=now_tashkent())
+    }  # NOT due immediately
+    (row,) = [
+        r
+        for r in await repo.claim_due(now=now_tashkent() + timedelta(days=1))
+        if r.id == qid
+    ]
+    assert row.attempts == 1  # the raised attempt is counted toward the cap

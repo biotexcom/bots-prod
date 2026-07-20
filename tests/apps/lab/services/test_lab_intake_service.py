@@ -1414,15 +1414,15 @@ async def test_foreign_bytes_do_not_reuse_and_run_the_operator(
 
 
 def _fsm_storage_for(svc: Any, group_id: int, thread_id: int | None) -> Any:
-    """Wire the service's container to a real in-memory FSM store and return an
-    FSMContext on the same StorageKey the service stashes under (so the test can
-    read `pending_files` back)."""
+    """Swap the service's injected FSM store for a real in-memory one and return
+    an FSMContext on the same StorageKey the service stashes under (so the test
+    can read `pending_files` back)."""
     from aiogram.fsm.context import FSMContext
     from aiogram.fsm.storage.base import StorageKey
     from aiogram.fsm.storage.memory import MemoryStorage
 
     storage = MemoryStorage()
-    svc._container.get = AsyncMock(return_value=storage)
+    svc._storage = storage
     svc._bot.id = 77
     return FSMContext(
         storage=storage,
@@ -1611,3 +1611,66 @@ async def test_intake_general_file_no_conductor_is_a_noop_warning(
         )
     svc._capture.capture_and_classify.assert_not_awaited()
     assert any(e["event"] == "lab_general_file_no_conductor" for e in logs)
+
+
+async def test_repaint_skips_repost_when_outcome_already_persisted(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    # Coverage review #1 (mutation-probed): reply_id set = the outcome reply was
+    # already posted on a prior pass — a poller repaint must NOT post a duplicate
+    # outcome reply (visible spam to the lab on every retry).
+    svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
+    await _write_trail(svc, repo, send_id, file_id="f1")
+    outcome = await svc.repaint_from_trail(
+        send_id=send_id,
+        file_id="f1",
+        group_id=-100,
+        thread_id=9,
+        reply_id=555,
+        operator_id=0,
+    )
+    assert outcome.repainted is True
+    assert outcome.posted_message_id is None  # nothing new to persist
+    svc._bot.send_message.assert_not_awaited()  # no duplicate outcome reply
+
+
+async def test_legacy_null_source_message_id_posts_without_anchor(
+    make_intake_service: Callable[..., Awaitable[Any]], db_pool: asyncpg.Pool
+) -> None:
+    # Coverage review #4 (mutation-probed): a pre-mig-lab/009 row has no
+    # source_message_id — the outcome reply degrades to a PLAIN post
+    # (reply_parameters=None); replying to message id 0 would 400 on Telegram.
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    item = (await repo.read_snapshot(sid)).slots[0].panel_item
+
+    async def _op(*_a: object, **_k: object) -> AsyncIterator[StreamEvent]:
+        await svc.record(
+            send_id=sid,
+            inp=SlottingInput(
+                file_id="f1",
+                name_match=True,
+                is_form=True,
+                in_panel=True,
+                form_date=None,
+                decisions=[
+                    SlotDecision(panel_item=item, analysis_name="AMH", parameters=[])
+                ],
+                seen_description="AMH ko'rdim",
+            ),
+            operator_id=9,
+        )
+        yield StreamEvent(kind="end", text="done")
+
+    svc._operator.send = lambda *a, **k: _op()
+    await svc.intake_file(
+        send_id=sid,
+        file_id="f1",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=5,
+        operator_id=9,
+        source_message_id=None,
+    )
+    posts = svc._bot.send_message.await_args_list
+    assert len(posts) == 1
+    assert posts[0].kwargs["reply_parameters"] is None  # plain post, no anchor

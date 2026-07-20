@@ -1093,3 +1093,138 @@ async def test_girl_topic_reply_reference_rides_the_line(
     _key, line = conductor.submit.await_args.args
     assert line.reply_to_message_id == 444
     assert line.reply_quote == "вопрос"
+
+
+def _relay_row(pid: int) -> ProposalRow:
+    return _prow(
+        pid,
+        thread_id=None,
+        kind=ObserverProposalKind.RELAY_OUT,
+        payload={
+            "recipient": "manager",
+            "text": "javob",
+            "text_ru": "ответ",
+            "press_class": "qa",
+            "file_ids": [],
+            "file_kinds": [],
+        },
+    )
+
+
+async def test_lab_general_relay_confirm_delivers_via_dm(mocks: _Mocks) -> None:
+    # Coverage review #2 (mutation-probed: the General branch of on_lab_confirm
+    # was dead in tests): a ✅ press in the General thread on a resolvable
+    # RELAY_OUT row must reach delivery — the asking manager's DM — and write
+    # the relay bookkeeping.
+    mocks.conductor = _real_conductor()
+    row = _relay_row(6)
+    mocks.proposals.pending_by_msg_id.return_value = row
+    mocks.proposals.get.return_value = row
+    mocks.proposals.album_ids_for_topic.return_value = []
+    mocks.proposals.chain_first_payload.return_value = {"body": "javob"}
+    mocks.delivered.recent_manager_senders.return_value = [4001]
+    cb = _cb()
+    cb.message.message_thread_id = None
+    state = _state(MemoryStorage(), thread=None)
+    await state.set_state(BrainDialogSG.in_dialog)
+    await state.set_data(
+        {"dialog_msg_ids": [600], "initiator_id": 9001, "pending_proposal_id": 6}
+    )
+    container = make_async_container(_Deps(mocks))
+    handler = _handler(create_lab_dialog_router().callback_query, "on_lab_confirm")
+    cb.bot = mocks.bot
+    try:
+        async with container() as req:
+            await handler(cb, state=state, dishka_container=req)
+            await _wait(lambda: mocks.proposals.record_relay_sent.await_count > 0)
+    finally:
+        await mocks.conductor.shutdown()
+        await container.close()
+    dm = mocks.bot.send_message.await_args
+    assert dm.kwargs["chat_id"] == 4001  # the asking manager's DM chat
+    assert "ответ" in dm.kwargs["text"]
+    relay = mocks.proposals.record_relay_sent.await_args.args[1]
+    assert relay["recipient"] == "manager"
+    mocks.bot.delete_messages.assert_awaited()  # delete-at-press ran
+
+
+async def test_lab_general_relay_confirm_refuses_without_recipient(
+    mocks: _Mocks,
+) -> None:
+    # The refusal twin: no reply-target ref and no recent asking manager → the
+    # press toasts relay_no_recipient and the screen + row SURVIVE (the refusal
+    # runs BEFORE delete-at-press).
+    mocks.conductor = _real_conductor()
+    row = _relay_row(7)
+    mocks.proposals.pending_by_msg_id.return_value = row
+    mocks.proposals.get.return_value = row
+    mocks.delivered.recent_manager_senders.return_value = []
+    cb = _cb()
+    cb.message.message_thread_id = None
+    state = _state(MemoryStorage(), thread=None)
+    await state.set_state(BrainDialogSG.in_dialog)
+    await state.set_data(
+        {"dialog_msg_ids": [600], "initiator_id": 9001, "pending_proposal_id": 7}
+    )
+    container = make_async_container(_Deps(mocks))
+    handler = _handler(create_lab_dialog_router().callback_query, "on_lab_confirm")
+    cb.bot = mocks.bot
+    try:
+        async with container() as req:
+            await handler(cb, state=state, dishka_container=req)
+            await asyncio.sleep(0.05)
+    finally:
+        await mocks.conductor.shutdown()
+        await container.close()
+    cb.answer.assert_awaited_once_with(text=ObserverTemplates.relay_no_recipient())
+    mocks.bot.delete_messages.assert_not_awaited()  # screen survives
+    mocks.proposals.set_fate.assert_not_awaited()  # row survives
+
+
+async def test_general_runner_pending_files_closure_reads_real_stash(
+    mocks: _Mocks,
+) -> None:
+    # Coverage review #3 (mutation-probed: the runner's _pending_files closure
+    # could return [] unnoticed): the LIVE seam built by the General runner must
+    # read the REAL FSM stash a glance fork wrote — a RELAY_OUT confirm raised
+    # through it carries the stashed file into the typed payload.
+    from libs.flows.brain_dialog import ReplyPosted
+
+    mocks.bot.id = 1  # the runner keys FSM state by bot.id — match _state's key
+    storage = MemoryStorage()
+    state = _state(storage, thread=None)
+    await state.update_data(
+        pending_files=[
+            {
+                "file_id": "G9",
+                "file_kind": "photo",
+                "category": "receipt",
+                "marker": "[file 1] receipt",
+            }
+        ]
+    )
+    runner = build_lab_batch_runner(_runner_container(mocks, storage))  # type: ignore[arg-type]
+    with patch(
+        "apps.lab.features.dialog.runner.run_topic_turn",
+        AsyncMock(return_value=TurnOutcome.POSTED),
+    ) as rtt_gen:
+        await runner(
+            TopicKey(chat_id=GROUP_ID, thread_id=None),
+            (_line(601, "Umumiy savol"),),
+            BatchInfo(waited_s=0.0, rebuild_streak=0),
+        )
+    assert rtt_gen.await_args is not None
+    seam = rtt_gen.await_args.args[0].observer_seam
+    assert seam is not None
+    await seam.on_reply_posted(
+        ReplyPosted(
+            body="Готово, передал врачу",
+            is_confirm=True,
+            facts_raw=(
+                '{"kind": "relay_out", "recipient": "doctor", "text_ru": "готово"}'
+            ),
+            msg_ids=(11,),
+        )
+    )
+    payload = mocks.proposals.insert_raise.await_args.kwargs["payload"]
+    assert payload.file_ids == ["G9"] and payload.file_kinds == ["photo"]

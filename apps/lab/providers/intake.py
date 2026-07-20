@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncpg
 from aiogram import Bot
+from aiogram.fsm.storage.base import BaseStorage
 from dishka import AsyncContainer, Provider, Scope, provide
 from redis.asyncio import Redis
 
@@ -47,6 +48,7 @@ class LabIntakeProvider(Provider):
         bot: Bot,
         redis: Redis,
         container: AsyncContainer,
+        storage: BaseStorage,
         operator_pool: LabOperatorPool,
         capture: FileCaptureService,
         sender: GroupSender,
@@ -95,6 +97,7 @@ class LabIntakeProvider(Provider):
             bot=bot,
             redis=redis,
             container=container,
+            storage=storage,
             capture=capture,
             sender=sender,
             files=FilesRepository(pool),

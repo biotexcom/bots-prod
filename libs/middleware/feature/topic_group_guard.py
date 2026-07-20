@@ -123,7 +123,8 @@ class TopicGroupGuard(BaseMiddleware):
         # The board/General thread (item 13) holds bot cards AND the girl-less
         # general Q&A. An allowed operator's TEXT falls through to the dialog
         # router's general-question handling (item 15); a stray FILE is rejected
-        # (cards only, C9) and any non-operator message is denied. (Personal-topic
+        # (cards only, C9) UNLESS `board_files_pass` admits media (f8c row 30 —
+        # lab General files); any non-operator message is denied. (Personal-topic
         # content is agent-classified elsewhere — not this guard's job.)
         # F-2A-1: real General/board messages arrive with message_thread_id=None
         # (never 1), so `== self._board_topic_id (1)` alone never matched — also

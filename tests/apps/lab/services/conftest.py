@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, MagicMock
 import asyncpg
 import pytest_asyncio
 from aiogram import Bot
+from aiogram.fsm.storage.memory import MemoryStorage
 from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
 
@@ -167,6 +168,7 @@ async def make_intake_service(
             bot=bot,
             redis=FakeRedis(server=FakeServer(), decode_responses=True),
             container=AsyncMock(),
+            storage=MemoryStorage(),
             capture=capture,
             sender=sender,
             files=files,

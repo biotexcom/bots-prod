@@ -147,6 +147,9 @@ class DeliveredRefsRepo:
         the answer's back-route from it. Two thread-WHERE variants (the
         `recent_manager_senders` precedent): the planner cannot probe the thread
         index past chat_id for `IS NOT DISTINCT FROM`."""
+        # Two compile-time literals — no user data ever reaches the f-string
+        # (values bind via $n; security.md #5's intent). The OR-form single query
+        # defeats the thread-index probe (EXPLAIN-proven, recent_manager_senders).
         thread_where = "thread_id IS NULL" if thread_id is None else "thread_id = $3"
         args: list[Any] = [chat_id, DeliveredKind.MANAGER_MSG.value]
         if thread_id is not None:

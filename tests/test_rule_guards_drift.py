@@ -61,9 +61,6 @@ _CONTAINER_GET_PINS: dict[str, int] = {
     "verdict_treatment_flow.py": 1,
     "apps/potential/features/potential_pipeline/render/flow_screen.py": 1,
     "apps/qa/features/qa_assistant/handlers/handler.py": 1,
-    # f8c t7 (4a241b22, 07-19 14:38) landed 75 min AFTER this guard shipped —
-    # the Execute session ran only its own test subset. Same debt class.
-    "apps/lab/services/lab_intake_service.py": 1,
 }
 
 

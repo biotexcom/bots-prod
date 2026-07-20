@@ -4,6 +4,8 @@ from unittest.mock import AsyncMock
 
 import asyncpg
 from aiogram import Bot
+from aiogram.fsm.storage.base import BaseStorage
+from aiogram.fsm.storage.memory import MemoryStorage
 from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
 from fakeredis.aioredis import FakeRedis
 from redis.asyncio import Redis
@@ -22,6 +24,10 @@ from libs.providers.topic_turns import TopicTurnsProvider
 
 
 class _TestInfra(Provider):
+    @provide(scope=Scope.APP)
+    def storage(self) -> BaseStorage:
+        return MemoryStorage()
+
     def __init__(self, settings: Settings) -> None:
         super().__init__()
         self._settings = settings

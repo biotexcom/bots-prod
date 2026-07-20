@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 0601aef2 · symbols 165 · documented 82 · undocumented 83 -->
+<!-- generated: f343931d · symbols 165 · documented 82 · undocumented 83 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:175`
@@ -13,7 +13,7 @@
 ## build
 `build_expected_line(empty_slot_labels, last_file_age_s) -> str` — Compose the lab ОЖИДАЕТСЯ line from the still-empty panel slots and the · `apps/lab/services/expected_line.py:19`
 `build_initial_snapshot(program, passport_name) -> LabSnapshot` — One empty `Slot` per panel item — the first-intake STATE. · `apps/lab/models/snapshot.py:98`
-`build_lab_batch_runner(container) -> TopicBatchRunner` — Register-per-surface runner: the conductor calls this with one topic's · `apps/lab/features/dialog/runner.py:289`
+`build_lab_batch_runner(container) -> TopicBatchRunner` — Register-per-surface runner: the conductor calls this with one topic's · `apps/lab/features/dialog/runner.py:295`
 
 ## cancel
 `cancel_send(send_id, reason) -> None` · `apps/lab/adapters/lab_link.py:53`
@@ -29,7 +29,7 @@
 `card_line(parts) -> str` — Join non-empty caption parts with the ` · ` separator. · `apps/lab/features/board/templates.py:163`
 
 ## claim
-`claim_buffered(queue_id) -> bool` — Flush-side CAS on a drop journaled by `journal_drop`: re-arm the crash · `apps/lab/services/lab_intake_service.py:458`
+`claim_buffered(queue_id) -> bool` — Flush-side CAS on a drop journaled by `journal_drop`: re-arm the crash · `apps/lab/services/lab_intake_service.py:461`
 `claim_due(now, limit) -> list[QueueRow]` — Due rows — both 'queued' (parked) and 'processing' (in-flight past its · `apps/lab/repositories/lab_repo.py:413`
 
 ## collected
@@ -66,8 +66,8 @@
 `header_state(snapshot) -> str` — The aggregate header's state line (no program emoji), from the snapshot. · `apps/lab/features/board/intake_render.py:54`
 
 ## intake
-`intake_file(send_id, file_id, file_kind, group_id, thread_id, operator_id, mime, source_message_id, attempt, queue_row_id) -> bool` — Journal-first-of-all → download → capture → operator run → ONE posted · `apps/lab/services/lab_intake_service.py:468`
-`intake_general_file(group_id, message_id, from_id, file_id, file_kind, mime, caption, ts) -> None` — Row 30: a file in the lab General thread — captured + glanced like a · `apps/lab/services/lab_intake_service.py:986`
+`intake_file(send_id, file_id, file_kind, group_id, thread_id, operator_id, mime, source_message_id, attempt, queue_row_id) -> bool` — Journal-first-of-all → download → capture → operator run → ONE posted · `apps/lab/services/lab_intake_service.py:471`
+`intake_general_file(group_id, message_id, from_id, file_id, file_kind, mime, caption, ts) -> None` — Row 30: a file in the lab General thread — captured + glanced like a · `apps/lab/services/lab_intake_service.py:989`
 
 ## is
 `is_complete(snapshot) -> bool` — Every panel slot filled — the trigger for the AI «collected» check. · `apps/lab/services/slotting.py:81`
@@ -85,7 +85,7 @@
 `mark_came(send_id, created_by) -> None` · `apps/lab/repositories/lab_repo.py:120`
 `mark_came(send_id, operator_id) -> None` · `apps/lab/services/send_service.py:253`
 `mark_cancelled(send_id, reason, created_by) -> None` — 1d №6: status→cancelled + the reasoned audit row, ONE txn (the · `apps/lab/repositories/lab_repo.py:136`
-`mark_collected(send_id, operator_id, dialog_id) -> dict[str, Any]` — The final AI «collected» approval: verify completeness, write the · `apps/lab/services/lab_intake_service.py:328`
+`mark_collected(send_id, operator_id, dialog_id) -> dict[str, Any]` — The final AI «collected» approval: verify completeness, write the · `apps/lab/services/lab_intake_service.py:331`
 `mark_dead(queue_id) -> None` · `apps/lab/repositories/lab_repo.py:466`
 `mark_done(queue_id) -> None` · `apps/lab/repositories/lab_repo.py:461`
 `mark_no_show(send_id, created_by) -> None` · `apps/lab/repositories/lab_repo.py:128`
@@ -107,7 +107,7 @@
 
 ## post
 `post_card_photo(sender, group_id, thread_id, photo, send, snapshot, place, expanded, jump_url, manager, has_topic) -> Message` — Post the passport photo as a checklist card (caption + keyboard) — the ONE · `apps/lab/features/board/card_ops.py:48`
-`post_notice(group_id, thread_id, source_message_id, text) -> int` — Poller entrypoint: post a one-off notice (the dead-letter line) as a fresh · `apps/lab/services/lab_intake_service.py:1212`
+`post_notice(group_id, thread_id, source_message_id, text) -> int` — Poller entrypoint: post a one-off notice (the dead-letter line) as a fresh · `apps/lab/services/lab_intake_service.py:1214`
 `post_topic_anchor(send, cfg, thread_id, snapshot, manager, restored) -> None` — Post the pinned passport card into the (already-created) personal topic · `apps/lab/services/board_service.py:255`
 
 ## refresh
@@ -115,7 +115,7 @@
 `refresh_processing_deadline(queue_id, next_attempt_at) -> bool` — CAS: re-arm the crash deadline of a still-unclaimed attempt-0 · `apps/lab/repositories/lab_repo.py:444`
 
 ## run
-`run_intake_poller_once(app) -> None` — One pass of the intake retry poller (registered in scheduled_jobs.py). · `apps/lab/services/intake_queue_poller.py:217`
+`run_intake_poller_once(app) -> None` — One pass of the intake retry poller (registered in scheduled_jobs.py). · `apps/lab/services/intake_queue_poller.py:241`
 `run_orphan_sweep_once(root) -> None` · `apps/lab/services/lab_orphan_sweep.py:60`
 
 ## set
@@ -157,13 +157,13 @@
 `enqueue(send_id, file_id, file_kind, thread_id, category, next_attempt_at, status, source_message_id) -> int` — Insert the file's queue-journal row (fix-2 §4.11б: created FIRST OF ALL, · `apps/lab/repositories/lab_repo.py:352`
 `expected_line_for_snapshot(snap, now) -> str` — Extract the composer's inputs from a send snapshot: the RU labels of the · `apps/lab/services/expected_line.py:40`
 `file_reply(verdict, seen_description, duplicate_of_name) -> str` — Per-file reply = the code-set status line + the operator's UZ 'what I · `apps/lab/features/board/intake_render.py:30`
-`final_check(send_id, group_id, operator_id) -> str | None` — The «collected» approval: a second operator turn that may call · `apps/lab/services/lab_intake_service.py:1061`
+`final_check(send_id, group_id, operator_id) -> str | None` — The «collected» approval: a second operator turn that may call · `apps/lab/services/lab_intake_service.py:1063`
 `finding_entries(snap) -> list[dict[str, object]]` — Derived view (ф3 §4.4): one finding dict per filled slot flagged · `apps/lab/models/snapshot.py:121`
 `force_uz() -> None` — The lab group surface renders in Uzbek for everyone. · `apps/lab/features/board/render.py:45`
 `foreign_slotted_contact(content_hash, exclude_contact_id) -> ForeignDuplicate | None` — fix-2b §4.3 anti-fraud authority: has a byte-identical file (same · `apps/lab/repositories/lab_repo.py:245`
 `get(send_id) -> LabSend | None` · `apps/lab/repositories/lab_repo.py:107`
 `has_event(send_id, event_type) -> bool` · `apps/lab/repositories/lab_repo.py:176`
-`journal_drop(send_id, file_id, file_kind, thread_id, source_message_id) -> int` — Journal a file AT ARRIVAL (owner 2026-07-08, restart-loss fix): the · `apps/lab/services/lab_intake_service.py:429`
+`journal_drop(send_id, file_id, file_kind, thread_id, source_message_id) -> int` — Journal a file AT ARRIVAL (owner 2026-07-08, restart-loss fix): the · `apps/lab/services/lab_intake_service.py:432`
 `manager_pseudonym(send_id) -> str | None` — The pseudonym of the manager who owns this send's girl, for the topic · `apps/lab/repositories/lab_repo.py:229`
 `open_topic(send_id, operator_id) -> int` — Ensure the personal topic exists (create / rebuild) and return its id. · `apps/lab/services/board_service.py:203`
 `passport_files(send_id) -> list[FileRef]` — Files to re-post on rebuild (LAB1: just the passport photo). · `apps/lab/repositories/lab_repo.py:186`
@@ -171,12 +171,12 @@
 `prune_orphan_files(root, now_ts, max_age_s) -> int` — Delete EVERY file under `root` older than `max_age_s` (all types — the local · `apps/lab/services/lab_orphan_sweep.py:21`
 `queued_line() -> str` · `apps/lab/features/board/templates.py:120`
 `read_snapshot(send_id) -> LabSnapshot` — Validate the typed snapshot off the jsonb column (DB = source of truth). · `apps/lab/repositories/lab_repo.py:306`
-`record(send_id, inp, operator_id, file_kind, dialog_id, blood_type) -> dict[str, Any]` — The tool's write path (CODE authority): atomically read the snapshot · `apps/lab/services/lab_intake_service.py:194`
+`record(send_id, inp, operator_id, file_kind, dialog_id, blood_type) -> dict[str, Any]` — The tool's write path (CODE authority): atomically read the snapshot · `apps/lab/services/lab_intake_service.py:197`
 `redue(queue_id, next_attempt_at, category) -> None` — Re-arm the existing journal row after a failed run — flips a born- · `apps/lab/repositories/lab_repo.py:399`
 `register() -> None` · `apps/lab/mcp_tools.py:294`
 `registry_from_partners(rows) -> LabRegistry` — Map active `lab_partners` rows to the in-process registry · `apps/lab/config.py:34`
-`repaint_from_trail(send_id, file_id, group_id, thread_id, reply_id, operator_id) -> RepaintOutcome` — #12C: a queued row whose file ALREADY has a trail is a RENDER debt, not · `apps/lab/services/lab_intake_service.py:823`
-`retry_seconds(category) -> int` — The single source of truth for the re-due interval per retry category — · `apps/lab/services/intake_queue_poller.py:42`
+`repaint_from_trail(send_id, file_id, group_id, thread_id, reply_id, operator_id) -> RepaintOutcome` — #12C: a queued row whose file ALREADY has a trail is a RENDER debt, not · `apps/lab/services/lab_intake_service.py:826`
+`retry_seconds(category) -> int` — The single source of truth for the re-due interval per retry category — · `apps/lab/services/intake_queue_poller.py:43`
 `send_id_from_key(key) -> int` — Inverse of the `send:{id}` topic key — used by the sweep writeback. · `apps/lab/services/topic_sweep_source.py:23`
 `submit_file(intake, sender, send_id, group_id, thread_id, file_id, file_kind, mime, source_message_id, operator_id) -> None` — Journal the drop (durable BEFORE any buffering — restart-safe), then · `apps/lab/features/board/intake_batch.py:120`
 `touch_activity(send_id) -> None` · `apps/lab/repositories/lab_repo.py:171`
@@ -227,10 +227,10 @@
 `DOWNLOAD_RETRY_ATTEMPTS = 3` · `apps/lab/services/lab_intake_service.py:105`
 `DOWNLOAD_RETRY_TIMEOUT_S = 10.0` · `apps/lab/services/lab_intake_service.py:106`
 `MAX_AGE_DAYS = 14` · `apps/lab/services/slotting.py:23`
-`MAX_ATTEMPTS = 5` · `apps/lab/services/intake_queue_poller.py:39`
+`MAX_ATTEMPTS = 5` · `apps/lab/services/intake_queue_poller.py:40`
 `ORPHAN_AGE_S = 3600` · `apps/lab/services/lab_orphan_sweep.py:18`
 `PANEL_ITEMS = {LabProgram.SURROGATE: _SURROGATE, LabProgram.SURROGATE_DONO…` · `apps/lab/features/board/panels.py:138`
-`POLL_BATCH = 5` · `apps/lab/services/intake_queue_poller.py:48`
+`POLL_BATCH = 5` · `apps/lab/services/intake_queue_poller.py:49`
 `PROCESSING_DEADLINE_S = 900` · `apps/lab/services/lab_intake_service.py:102`
-`RETRY_CREDIT_S = 3600` · `apps/lab/services/intake_queue_poller.py:38`
-`RETRY_TRANSIENT_S = 60` · `apps/lab/services/intake_queue_poller.py:37`
+`RETRY_CREDIT_S = 3600` · `apps/lab/services/intake_queue_poller.py:39`
+`RETRY_TRANSIENT_S = 60` · `apps/lab/services/intake_queue_poller.py:38`

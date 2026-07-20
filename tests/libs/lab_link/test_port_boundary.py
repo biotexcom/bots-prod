@@ -59,3 +59,23 @@ def test_relay_origin_round_trips_through_dump() -> None:
         pid=1, contact_id=None, case_id=None, duty=None, doctor_group_id=None
     )
     assert none_origin.dump()["duty"] is None
+
+
+def test_relay_origin_parse_round_trip_and_malformed() -> None:
+    # TD review #1: the two documented branches parse back; malformed/legacy
+    # blobs (no pid, neither branch present, not a dict) refuse with None so
+    # the press gate refuses instead of a mid-delivery KeyError.
+    from libs.lab_link import RelayOrigin
+
+    bound = RelayOrigin(
+        pid=7, contact_id=99, case_id=3, duty="donor_verdict", doctor_group_id=None
+    )
+    assert RelayOrigin.parse(bound.dump()) == bound
+    girl_less = RelayOrigin(
+        pid=8, contact_id=None, case_id=None, duty=None, doctor_group_id=-555
+    )
+    assert RelayOrigin.parse(girl_less.dump()) == girl_less
+    assert RelayOrigin.parse(None) is None
+    assert RelayOrigin.parse({"pid": "7"}) is None  # pid not int
+    assert RelayOrigin.parse({"pid": 7}) is None  # neither branch
+    assert RelayOrigin.parse({"pid": 7, "contact_id": 99}) is None  # duty missing

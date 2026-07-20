@@ -39,6 +39,32 @@ class RelayOrigin:
             "doctor_group_id": self.doctor_group_id,
         }
 
+    @classmethod
+    def parse(cls, raw: object) -> RelayOrigin | None:
+        """Rebuild from a delivered-ref `origin` blob; None on a malformed or
+        legacy shape, so the caller refuses at the press gate instead of raising
+        mid-delivery (the `TriggerSpan.parse` precedent). Valid = int `pid` AND
+        one of the two documented branches: girl-bound (`contact_id`+`duty`) or
+        girl-less (`doctor_group_id`)."""
+        if not isinstance(raw, dict) or not isinstance(raw.get("pid"), int):
+            return None
+        contact_id = raw.get("contact_id")
+        case_id = raw.get("case_id")
+        duty = raw.get("duty")
+        doctor_group_id = raw.get("doctor_group_id")
+        girl_bound = isinstance(contact_id, int) and isinstance(duty, str)
+        if not girl_bound and not isinstance(doctor_group_id, int):
+            return None
+        return cls(
+            pid=raw["pid"],
+            contact_id=contact_id if isinstance(contact_id, int) else None,
+            case_id=case_id if isinstance(case_id, int) else None,
+            duty=duty if isinstance(duty, str) else None,
+            doctor_group_id=(
+                doctor_group_id if isinstance(doctor_group_id, int) else None
+            ),
+        )
+
 
 class LabNotLoadedError(LookupError):
     """The lab id passed the LIVE-table seatbelt but is missing from the lab

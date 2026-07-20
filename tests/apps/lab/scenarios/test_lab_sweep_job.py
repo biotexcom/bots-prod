@@ -6,6 +6,8 @@ from unittest.mock import AsyncMock, MagicMock
 import asyncpg
 import pytest
 from aiogram import Bot
+from aiogram.fsm.storage.base import BaseStorage
+from aiogram.fsm.storage.memory import MemoryStorage
 from dishka import Provider, Scope, make_async_container, provide
 from fakeredis.aioredis import FakeRedis
 from redis.asyncio import Redis
@@ -43,6 +45,10 @@ GROUP_ID = -1001234567890
 
 
 class _Infra(Provider):
+    @provide(scope=Scope.APP)
+    def storage(self) -> BaseStorage:
+        return MemoryStorage()
+
     def __init__(self, settings: Settings, pool: asyncpg.Pool, bot: Bot) -> None:
         super().__init__()
         self._settings = settings

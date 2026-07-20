@@ -102,7 +102,19 @@ async def capture_and_submit_bare_file(
         with contextlib.suppress(OSError):
             scratch.unlink(missing_ok=True)
     if on_captured is not None:
-        await on_captured(record_id, category)
+        try:
+            await on_captured(record_id, category)
+        except Exception:
+            # The stash is advisory (a later relay just won't attach the file);
+            # the submit below is the thread's ONLY observation guarantee — a
+            # stash failure must never cost the marker.
+            logger.exception(
+                "bare_file_on_captured_failed",
+                surface=job.surface,
+                chat_id=job.key.chat_id,
+                thread_id=job.key.thread_id,
+                files_row_id=record_id,
+            )
     text = file_marker_line(record_id, category)
     if job.caption:
         text = f"{text} {job.caption}"

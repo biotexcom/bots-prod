@@ -150,6 +150,7 @@ class LabIntakeService:
         "_repo",
         "_sender",
         "_sink",
+        "_storage",
     )
 
     def __init__(  # noqa: PLR0913
@@ -160,6 +161,7 @@ class LabIntakeService:
         bot: Bot,
         redis: Redis,
         container: AsyncContainer,
+        storage: BaseStorage,
         capture: FileCaptureService,
         sender: GroupSender,
         files: FilesRepository,
@@ -176,7 +178,8 @@ class LabIntakeService:
         self._recorder = recorder
         self._bot = bot
         self._redis = redis
-        self._container = container
+        self._container = container  # engine tool_context only — never .get() here
+        self._storage = storage
         self._capture = capture
         self._sender = sender
         # fix-2 §4.11а: probe an existing files row to keep capture idempotent.
@@ -1044,9 +1047,8 @@ class LabIntakeService:
         """Append one entry to the topic FSM's `pending_files` list (Redis-backed,
         restart-safe). Built exactly as the lab runner builds its FSMContext so the
         fate hook and the ✅/◀ commit read the same key."""
-        storage = await self._container.get(BaseStorage)
         state = FSMContext(
-            storage=storage,
+            storage=self._storage,
             key=StorageKey(
                 bot_id=self._bot.id,
                 chat_id=group_id,
@@ -1268,7 +1270,8 @@ class LabIntakeService:
             # Deterministic FileRef resolution (1a §4.1/D1): read_file resolves the
             # captured files row by this id, never the model's echoed text.
             file_id=file_id,
-            # fix-2 §4.11A: the tools paint the ladder via this hook (None elsewhere).
+            # The stage hook survives for future consumers; the lab surface passes
+            # on_stage=None — the ⏳→👀→🧾 ladder is gone (f8c row 24).
             on_stage=on_stage,
         )
         error_text = ""
@@ -1346,13 +1349,18 @@ class LabIntakeService:
         claim, so there is nothing to re-run (a capture that already ran is reconciled
         by the 1d orphan-GCS job)."""
         if queue_id is not None:
-            with contextlib.suppress(asyncpg.PostgresError, asyncpg.InterfaceError):
+            try:
                 await self._repo.redue(
                     queue_id,
                     next_attempt_at=now_tashkent()
                     + timedelta(seconds=RETRY_TRANSIENT_S),
                     category="transient",
                 )
+            except (asyncpg.PostgresError, asyncpg.InterfaceError):
+                # A correlated DB outage: the primary fault is already paged; log
+                # the failed safety-net re-arm too (never a bare suppress) — the
+                # row still self-heals at its old crash deadline.
+                logger.exception("lab_intake_park_redue_failed", queue_id=queue_id)
 
     async def _throttled_error_topic(
         self, classified: ClassifiedError, error_text: str

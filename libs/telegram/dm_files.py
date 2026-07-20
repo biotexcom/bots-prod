@@ -1,8 +1,10 @@
 """Named-DM composer (f8c Task 10, extracted from RelayExecutor._compose_dm).
 
 Locked rule 8: text + 1 file → one captioned send; text + N same-kind files →
-one album with the caption on the first item; a caption over `_CAPTION_MAX` (or
-mixed kinds) → the text message first, then bare files. Kinds are the snapshot
+one album with the caption on the first item (an over-`_CAPTION_MAX` caption goes
+as a separate text message first, the files STILL album, uncaptioned); mixed
+kinds (or a lone over-cap file) → the text message first, then bare per-file
+sends. Kinds are the snapshot
 3-way (photo/video/document). DMs ride plain `bot.*` (NOT the 20/min group
 budget). Two surfaces share it: the doctor manager-relay and the lab General
 relay (PLACE rule 2). NOT for group posts — those ride

@@ -128,6 +128,10 @@ async def _enter_dialog(
         return data
     flow_run_id = str(uuid4())
     await state.set_state(BrainDialogSG.in_dialog)
+    # f8c row 27/29: a glance fork may stash `pending_files` BEFORE the first
+    # dialog line (file dropped, then "pass this on") — the fresh seed must not
+    # wipe it, or the later RELAY_OUT loses its files (post-work review find).
+    prior_stash = data.get("pending_files")
     data = {
         "send_id": send.id if send is not None else None,
         "contact_id": send.contact_id if send is not None else None,
@@ -136,6 +140,8 @@ async def _enter_dialog(
         "dialog_msg_ids": [],
         "initiator_id": initiator_id,
     }
+    if prior_stash:
+        data["pending_files"] = prior_stash
     await state.set_data(data)
     logger.info(
         "lab_dialog_started",

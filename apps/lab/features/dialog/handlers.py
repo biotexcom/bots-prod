@@ -61,7 +61,7 @@ from libs.flows.observer_proposals import (
 )
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
-from libs.lab_link import CandidateLabSink
+from libs.lab_link import CandidateLabSink, RelayOrigin
 from libs.llm.capture.model import DialogOutcome
 from libs.llm.engine.claude_runner import leave_claude_surface
 from libs.models.enums import Surface
@@ -86,10 +86,10 @@ class _ManagerTarget:
 @dataclass(frozen=True, slots=True)
 class _DoctorTarget:
     """A resolved lab General relay back to a doctor (f8c R4) — carries the
-    delivered-question `origin` dict {pid, contact_id, case_id, duty,
-    doctor_group_id}."""
+    delivered question's parsed `RelayOrigin` (malformed blobs are refused at
+    the press gate by `_origin_of`, never mid-delivery)."""
 
-    origin: dict[str, Any]
+    origin: RelayOrigin
 
 
 async def _delete_dialog_screen(
@@ -448,12 +448,11 @@ async def _resolve_relay_target(
     return None  # recipient == "lab" on this surface, or anything unexpected
 
 
-def _origin_of(ref: DeliveredRef | None) -> dict[str, Any] | None:
-    """The R4 origin dict on a `manager_msg` ref, or None."""
+def _origin_of(ref: DeliveredRef | None) -> RelayOrigin | None:
+    """The parsed R4 origin on a `manager_msg` ref, or None (absent/malformed)."""
     if ref is None or ref.kind is not DeliveredKind.MANAGER_MSG:
         return None
-    origin = ref.ref.get("origin")
-    return origin if isinstance(origin, dict) else None
+    return RelayOrigin.parse(ref.ref.get("origin"))
 
 
 async def _run_general_relay(
@@ -560,23 +559,25 @@ async def _general_relay_body(
     if isinstance(target, _ManagerTarget):
         sent_ids = await send_named_dm(bot, target.manager_id, body, files)
         answer_chat = target.manager_id  # the DM chat the answer lives in
-    elif target.origin.get("contact_id") is not None and target.origin.get("duty"):
+    elif target.origin.contact_id is not None and target.origin.duty is not None:
         # girl-bound doctor delivery — the dispatcher owns the doctor group's refs.
         dispatcher = await container.get(DoctorDispatcher)
         mid = await dispatcher.deliver_manager_message(
-            contact_id=int(target.origin["contact_id"]),
-            duty=target.origin["duty"],
+            contact_id=target.origin.contact_id,
+            duty=target.origin.duty,
             text_ru=text_ru,
             sender_name=cfg.name,
             files=files,
             sender_id=presser_id,
         )
         sent_ids = [mid]
-        origin_pid = target.origin.get("pid")
+        origin_pid = target.origin.pid
     else:
         # girl-less doctor delivery (R4 legal target): the doctor group's General.
+        # RelayOrigin.parse guarantees doctor_group_id on the non-girl-bound branch.
         sender = await container.get(GroupSender)
-        gid = int(target.origin["doctor_group_id"])
+        assert target.origin.doctor_group_id is not None
+        gid = target.origin.doctor_group_id
         msg = await sender.send_message(
             gid, message_thread_id=GENERAL_THREAD_ID, text=body, parse_mode=None
         )
@@ -592,7 +593,7 @@ async def _general_relay_body(
                 )
             sent_ids.append(fmsg.message_id)
         answer_chat, answer_thread = gid, GENERAL_THREAD_ID
-        origin_pid = target.origin.get("pid")
+        origin_pid = target.origin.pid
     await proposals.record_relay_sent(
         row.id,
         {
@@ -651,7 +652,8 @@ async def _confirm_gate(
     data: dict[str, Any],
 ) -> tuple[LabConfig, int | None, int, ProposalPressSide, ProposalRow | None] | None:
     """The ✅ press gate (f8a §4.1 + §4.4): a live config; operator-only buttons;
-    the General thread (F-2A-1: thread_id=None) is a logged drop, not a crash;
+    the General thread (F-2A-1: thread_id=None) commits a resolvable RELAY_OUT
+    row (f8c row 29); anything else there is a logged drop, not a crash;
     an outdated press (a DIFFERENT proposal is pending than the pressed message)
     strips + toasts «⬇️ Устарело …». Resolves the pending row by the PRESSED
     message first (Amendment 1). Returns (cfg, thread_id, presser_id, proposals,

@@ -22,6 +22,7 @@ from libs.flows.observer_proposals import (
     ProposalRow,
     RelayOutPayload,
 )
+from libs.lab_link import RelayOrigin
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
 
@@ -122,7 +123,7 @@ async def test_resolve_doctor_via_latest_with_origin() -> None:
     )
     target = await _resolve_relay_target(_payload("doctor"), {}, delivered, _CHAT)
     assert isinstance(target, _DoctorTarget)
-    assert target.origin["pid"] == 7 and target.origin["duty"] == "donor_verdict"
+    assert target.origin.pid == 7 and target.origin.duty == "donor_verdict"
 
 
 async def test_resolve_doctor_refuses_when_no_origin() -> None:
@@ -217,13 +218,13 @@ async def test_general_relay_body_doctor_girl_bound_calls_dispatcher() -> None:
             row=_row(),
             payload=_payload("doctor", files=True),
             target=_DoctorTarget(
-                origin={
-                    "pid": 7,
-                    "contact_id": 99,
-                    "case_id": 3,
-                    "duty": "donor_verdict",
-                    "doctor_group_id": -555,
-                }
+                origin=RelayOrigin(
+                    pid=7,
+                    contact_id=99,
+                    case_id=3,
+                    duty="donor_verdict",
+                    doctor_group_id=-555,
+                )
             ),
             container=container,
         )
@@ -242,6 +243,7 @@ async def test_general_relay_body_doctor_girl_less_posts_to_group_general() -> N
     proposals = AsyncMock(spec=ProposalPressSide)
     sender = AsyncMock(spec=GroupSender)
     sender.send_message.return_value = AsyncMock(message_id=8000)
+    sender.send_document.return_value = AsyncMock(message_id=8001)
     container = _container(delivered=delivered, sender=sender)
     with patch(
         "apps.lab.features.dialog.handlers.write_confirmed_fate",
@@ -253,19 +255,25 @@ async def test_general_relay_body_doctor_girl_less_posts_to_group_general() -> N
             presser_id=500,
             proposals=proposals,
             row=_row(),
-            payload=_payload("doctor"),
+            payload=_payload("doctor", files=True),
             target=_DoctorTarget(
-                origin={
-                    "pid": 7,
-                    "contact_id": None,
-                    "case_id": None,
-                    "duty": None,
-                    "doctor_group_id": -555,
-                }
+                origin=RelayOrigin(
+                    pid=7,
+                    contact_id=None,
+                    case_id=None,
+                    duty=None,
+                    doctor_group_id=-555,
+                )
             ),
             container=container,
         )
     sender.send_message.assert_awaited_once()
     assert sender.send_message.await_args.args[0] == -555  # the doctor group
     assert sender.send_message.await_args.kwargs["text"] == "Лаборатория:\nответ"
+    # coverage review #6: the attached file rides the kind dispatch — a document
+    # goes via send_document into the same group General (photo would use
+    # send_photo; the twin kind is covered by the manager-DM files test).
+    sender.send_document.assert_awaited_once()
+    assert sender.send_document.await_args.args[:2] == (-555, "G1")
+    sender.send_photo.assert_not_awaited()
     proposals.record_relay_answered.assert_awaited_once_with(7, 8000)

@@ -17,6 +17,7 @@ import asyncpg
 import pytest
 from aiogram import Bot
 from aiogram.exceptions import TelegramNetworkError
+from aiogram.fsm.storage.memory import MemoryStorage
 from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
 from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
@@ -159,6 +160,7 @@ class _IntakeProvider(Provider):
             bot=self._bot,
             redis=self._redis,  # type: ignore[arg-type]
             container=container,
+            storage=MemoryStorage(),
             capture=capture,
             sender=GroupSender(self._bot, sleeper=_instant),
             files=FilesRepository(self._pool),

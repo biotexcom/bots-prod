@@ -13,6 +13,7 @@ import asyncpg
 import pytest
 import structlog
 from aiogram import Bot
+from aiogram.fsm.storage.memory import MemoryStorage
 from fakeredis import FakeServer
 from fakeredis.aioredis import FakeRedis
 
@@ -75,6 +76,7 @@ async def _make_service(
         bot=bot,
         redis=FakeRedis(server=FakeServer(), decode_responses=True),
         container=AsyncMock(),
+        storage=MemoryStorage(),
         capture=AsyncMock(),
         sender=GroupSender(bot, sleeper=_instant),
         files=files,
@@ -106,6 +108,7 @@ async def _make_record_service(
         bot=bot,
         redis=FakeRedis(server=FakeServer(), decode_responses=True),
         container=AsyncMock(),
+        storage=MemoryStorage(),
         capture=AsyncMock(),
         sender=GroupSender(bot, sleeper=_instant),
         files=files,
@@ -247,6 +250,7 @@ def _svc_over(repo: LabRepository, sink: AsyncMock) -> LabIntakeService:
         bot=bot,
         redis=FakeRedis(server=FakeServer(), decode_responses=True),
         container=AsyncMock(),
+        storage=MemoryStorage(),
         capture=AsyncMock(),
         sender=GroupSender(bot, sleeper=_instant),
         files=files,

@@ -17,6 +17,8 @@ import asyncpg
 import pytest
 import pytest_asyncio
 from aiogram import Bot
+from aiogram.fsm.storage.base import BaseStorage
+from aiogram.fsm.storage.memory import MemoryStorage
 from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
 from fakeredis.aioredis import FakeRedis
 from redis.asyncio import Redis
@@ -65,6 +67,10 @@ def _bot() -> AsyncMock:
 
 
 class _E2EInfra(Provider):
+    @provide(scope=Scope.APP)
+    def storage(self) -> BaseStorage:
+        return MemoryStorage()
+
     def __init__(self, pool: asyncpg.Pool, settings: Settings) -> None:
         super().__init__()
         self._pool = pool

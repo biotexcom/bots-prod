@@ -14,6 +14,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
+import asyncpg
 import structlog
 
 from apps.lab.features.board.render import force_uz
@@ -74,8 +75,29 @@ async def _poll_due(
         try:
             await _poll_one_row(repo, registry, intake, row, now=now)
         except Exception:
-            # Per-row isolation: one row's failure never aborts the batch.
+            # Per-row isolation: one row's failure never aborts the batch. A
+            # RAISED failure must also not leave the row due-immediately (a
+            # tight every-tick loop, potentially re-running a paid turn each
+            # minute) — apply the same bump/dead-letter discipline as a
+            # returned failure (silent-failure review #2).
             logger.exception("lab_intake_retry_failed", queue_id=row.id)
+            try:
+                if row.attempts + 1 >= MAX_ATTEMPTS:
+                    await repo.mark_dead(row.id)
+                    logger.error(
+                        "lab_intake_retry_dead",
+                        queue_id=row.id,
+                        file_id=row.file_id,
+                        attempts=row.attempts + 1,
+                    )
+                else:
+                    await repo.bump_attempt(
+                        row.id, now + timedelta(seconds=retry_seconds(row.category))
+                    )
+            except (asyncpg.PostgresError, asyncpg.InterfaceError):
+                # DB down (likely the primary fault) — the row keeps its old
+                # deadline; the next pass retries. Never silent.
+                logger.exception("lab_intake_retry_bump_failed", queue_id=row.id)
 
 
 async def _poll_one_row(
@@ -103,7 +125,9 @@ async def _poll_one_row(
     cfg = registry.get(send.lab_id) if send is not None else None
     if send is None or cfg is None:
         await repo.mark_dead(row.id)
-        logger.warning("lab_intake_retry_orphan", queue_id=row.id)
+        # ERROR (not warning): a permanently-dropped orphaned file must reach the
+        # error topic — there is no lab group to post a courtesy line to.
+        logger.error("lab_intake_retry_orphan", queue_id=row.id, file_id=row.file_id)
         return
     # #12C / F-C4: if the file already has a trail (a crash/flood struck AFTER
     # the paid operator recorded), REPAINT from the trail — never re-run the

@@ -258,11 +258,10 @@ def create_board_router() -> Router:  # noqa: C901, PLR0915
             thread_id=thread_id,
         )
         intake = await container.get(LabIntakeService)
-        # item 12 (owner 2026-07-08): the burst collector waits out the pack
-        # (quiet window — album or ungrouped run alike), then puts ONE anchor
-        # reply under EACH file and processes them strictly in arrival order.
-        # No batch header, no «received» frame — each anchor is the file's
-        # single dynamic reply (⏳ → 👀 → verdict, fix-2 §4.11A).
+        # item 12 + f8c row 24: the burst collector waits out the pack (quiet
+        # window — album or ungrouped run alike), posts NOTHING at arrival, and
+        # processes the files strictly in arrival order; the single outcome
+        # reply is posted by `LabIntakeService.intake_file` at the end.
         # journal-at-arrival is awaited (one INSERT, ms) — durability before ACK
         await submit_file(
             intake,
