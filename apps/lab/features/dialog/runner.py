@@ -212,13 +212,10 @@ async def _resolve_lab_replies(
     request: AsyncContainer,
     key: TopicKey,
     lines: tuple[TopicLine, ...],
-    *,
-    send: LabSend | None,
 ) -> dict[int, DeliveredRef]:
-    """f8b row 17 / C13: reply→file resolution on GIRL topics only (General has
-    no deliveries map yet — f8c). One batch round-trip when a reply is present."""
-    if send is None:
-        return {}
+    """f8b row 17 / C13 + f8c row 29: reply→file resolution on GIRL topics AND the
+    General thread (General now has a deliveries map — lab answers + delivered
+    doctor questions). One batch round-trip when a reply is present."""
     reply_ids = [
         ln.reply_to_message_id for ln in lines if ln.reply_to_message_id is not None
     ]
@@ -260,15 +257,11 @@ async def _lab_observer_seam(
     key: TopicKey,
     data: dict[str, Any],
     lines: tuple[TopicLine, ...],
-    *,
-    send: LabSend | None,
 ) -> ObserverSeam | None:
-    """The girl-topic observer seam (f8b T2): ONE strip callback feeds both the
-    fate hook's seams and the engine's observer seam. C26/C13: the girl-less
-    General thread stays proposal-free (fate hook + strip land with f8c row 29),
-    so it gets no seam."""
-    if send is None:
-        return None
+    """The observer seam (f8b T2 + f8c row 29): ONE strip callback feeds both the
+    fate hook's seams and the engine's observer seam. Built for GIRL topics AND
+    the girl-less General thread (contact_id None there) — General is a full
+    observer room minus girl-bound tools, so its relays raise proposals too."""
     strip_cb = build_strip_keyboard_cb(await request.get(GroupSender), key.chat_id)
 
     async def _pending_files() -> list[dict[str, str]]:
@@ -353,16 +346,18 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 state, cfg=cfg, send=send, initiator_id=lines[0].from_id
             )
             first_turn = not data.get("first_turn_done")
-            if first_turn and send is not None:
+            if first_turn:
+                # f8c row 29: the observer STATE head runs for General too (it is a
+                # full observer room minus girl-bound tools).
                 place = await _with_observer_head(
                     place, await request.get(ProposalStateReader), key
                 )
             expected = await _lab_expected_line(
                 data, send=send, first_turn=first_turn, thread_id=thread_id
             )
-            # f8b row 17 / C13: reply→file resolution runs on GIRL topics only
-            # (General has no deliveries map yet — f8c). One batch round-trip.
-            resolved = await _resolve_lab_replies(request, key, lines, send=send)
+            # f8b row 17 / C13 + f8c row 29: reply→file resolution runs on GIRL
+            # topics AND General (which now has a deliveries map). One round-trip.
+            resolved = await _resolve_lab_replies(request, key, lines)
             prompt = _compose_prompt(
                 place,
                 lines,
@@ -396,9 +391,7 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 "send_id": data.get("send_id"),
             }
             logger.info("lab_dialog_turn", input=prompt, batch=len(lines), **log_extra)
-            observer_seam = await _lab_observer_seam(
-                request, state, key, data, lines, send=send
-            )
+            observer_seam = await _lab_observer_seam(request, state, key, data, lines)
             deps = _deps(
                 cfg,
                 dialog_key=dialog_key,

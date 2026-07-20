@@ -424,6 +424,54 @@ async def test_general_batch_keys_negative_lab_id(mocks: _Mocks) -> None:
     mocks.repo.by_thread.assert_not_awaited()
 
 
+async def test_general_batch_builds_observer_seam(mocks: _Mocks) -> None:
+    # f8c row 29: the General thread is a full observer room (minus girl-bound
+    # tools) — its turns now carry an observer seam (was None) and the observer
+    # STATE head runs (proposal reader queried at thread None).
+    storage = MemoryStorage()
+    runner = build_lab_batch_runner(_runner_container(mocks, storage))  # type: ignore[arg-type]
+    with patch(
+        "apps.lab.features.dialog.runner.run_topic_turn",
+        AsyncMock(return_value=TurnOutcome.POSTED),
+    ) as rtt:
+        await runner(
+            TopicKey(chat_id=GROUP_ID, thread_id=None),
+            (_line(600, "Umumiy savol"),),
+            BatchInfo(waited_s=0.0, rebuild_streak=0),
+        )
+    deps = rtt.await_args.args[0]
+    assert deps.observer_seam is not None
+    mocks.proposals.pending_for_topic.assert_awaited_with(GROUP_ID, None)
+
+
+async def test_general_reply_onto_delivered_file_resolves(mocks: _Mocks) -> None:
+    # f8c row 29: General now has a deliveries map — a reply onto a bot-delivered
+    # FILE resolves to a file reference (was raw-quote-only before).
+    mocks.delivered.get_many.return_value = {
+        555: DeliveredRef(
+            chat_id=GROUP_ID,
+            message_id=555,
+            thread_id=None,
+            kind=DeliveredKind.FILE,
+            ref={"file_no": 2, "label": "analysis_form"},
+        ),
+    }
+    storage = MemoryStorage()
+    runner = build_lab_batch_runner(_runner_container(mocks, storage))  # type: ignore[arg-type]
+    with patch(
+        "apps.lab.features.dialog.runner.run_topic_turn",
+        AsyncMock(return_value=TurnOutcome.POSTED),
+    ) as rtt:
+        await runner(
+            TopicKey(chat_id=GROUP_ID, thread_id=None),
+            (_line(601, "mana", reply="старое", reply_id=555),),
+            BatchInfo(waited_s=0.0, rebuild_streak=0),
+        )
+    prompt = rtt.await_args.kwargs["prompt"]
+    assert "(reply to: file 2 — analysis_form)" in prompt
+    mocks.delivered.get_many.assert_awaited_once_with(GROUP_ID, [555])
+
+
 async def test_rebuild_prepends_and_reply_target_is_the_last_reply_line(
     mocks: _Mocks, make_lab_send: Callable[..., LabSend]
 ) -> None:
@@ -811,11 +859,11 @@ def _prow(pid: int, **over: Any) -> ProposalRow:
     return ProposalRow(**base)
 
 
-async def test_lab_girl_topic_wires_observer_seam_general_stays_bare(
+async def test_lab_both_topics_wire_the_observer_seam(
     mocks: _Mocks, make_lab_send: Callable[..., LabSend]
 ) -> None:
-    # Girl topic: the observer seam wired (fate hook + strip, f8b T2).
-    # General thread: no seam — the girl-less thread stays proposal-free (C26).
+    # f8c row 29: BOTH the girl topic AND the girl-less General thread wire the
+    # observer seam (fate hook + strip). General used to stay bare (C26 retired).
     mocks.repo.by_thread.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -825,9 +873,8 @@ async def test_lab_girl_topic_wires_observer_seam_general_stays_bare(
     )
     rtt = await _run_batch(mocks, MemoryStorage(), (_line(600, "Ertaga keladi"),))
     assert rtt.await_args is not None
-    deps = rtt.await_args.args[0]
-    assert deps.observer_seam is not None
-    # the General thread
+    assert rtt.await_args.args[0].observer_seam is not None  # girl topic
+    # the General thread now also wires it
     runner = build_lab_batch_runner(_runner_container(mocks, MemoryStorage()))  # type: ignore[arg-type]
     with patch(
         "apps.lab.features.dialog.runner.run_topic_turn",
@@ -839,7 +886,7 @@ async def test_lab_girl_topic_wires_observer_seam_general_stays_bare(
             BatchInfo(waited_s=0.0, rebuild_streak=0),
         )
     assert rtt_gen.await_args is not None
-    assert rtt_gen.await_args.args[0].observer_seam is None
+    assert rtt_gen.await_args.args[0].observer_seam is not None
 
 
 async def test_lab_state_lines_ride_first_turn_prompt(

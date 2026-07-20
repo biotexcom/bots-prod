@@ -81,4 +81,5 @@ async def test_adapter_deliver_forwards_to_board() -> None:
         files=[("f", "photo")],
         reply_to_message_id=None,
         sender_id=None,
+        origin=None,
     )
