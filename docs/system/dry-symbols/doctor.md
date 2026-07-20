@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 5b0bc2fe · symbols 138 · documented 137 · undocumented 1 -->
+<!-- generated: c63d4ba4 · symbols 138 · documented 137 · undocumented 1 -->
 
 ## board
 `board_caption(program, girl_name, dispatch_date) -> str` — Board-card caption `{emoji} {girl} · {дата}` — the free field HTML-escaped · `apps/doctor/features/board/render.py:74`
@@ -31,7 +31,7 @@
 
 ## create
 `create_board_router() -> Router` — Build the doctor board router (name='doctor_board'). · `apps/doctor/features/board/handlers.py:28`
-`create_doctor_dialog_router() -> Router` — Build the doctor topic-dialog router (name='doctor_dialog'). · `apps/doctor/features/dialog/handlers.py:101`
+`create_doctor_dialog_router() -> Router` — Build the doctor topic-dialog router (name='doctor_dialog'). · `apps/doctor/features/dialog/handlers.py:102`
 
 ## deliver
 `deliver(cfg, case_id, thread_id, messages) -> list[PostedFile]` — Post every message in order; return every PostedFile (record_round input). · `apps/doctor/services/delivery.py:234`
@@ -90,11 +90,11 @@
 `register() -> None` — Register both observer tools on import (idempotent — global registry). · `apps/doctor/mcp_tools_observer.py:630`
 
 ## resolve
-`resolve_press_actor(registry, tg_group_id, telegram_id) -> DoctorActor | None` — WHO MAY PRESS the buttons of a decision proposal (f8a §4.1): the group's · `apps/doctor/services/decision_rights.py:39`
+`resolve_press_actor(registry, tg_group_id, telegram_id) -> DoctorActor | None` — WHO MAY PRESS the buttons of a decision proposal (f8a §4.1): the group's · `apps/doctor/services/decision_rights.py:42`
 `resolve_speaker(registry, repo, checker, tg_group_id, group_db_id, telegram_id) -> Speaker | None` — Registry first (duty rows), then the nurses table, then an active manager · `apps/doctor/services/speakers.py:36`
 `resolve_speaker_for(topic, telegram_id) -> Speaker | None` — The line's author as the brain reads it (name + role from the · `apps/doctor/services/dialog_service.py:161`
 `resolve_verdict_actor(registry, repo, duty, tg_group_id, group_db_id, telegram_id) -> VerdictActor | None` — The actor behind a VERDICT in THIS group, or None when he has no right — · `apps/doctor/services/verdict_rights.py:58`
-`resolve_voiced_actor(registry, repo, kind, duty, tg_group_id, group_db_id, telegram_id) -> VerdictActor | None` — The actor behind a decision of `kind` in THIS group, or None (no right). · `apps/doctor/services/decision_rights.py:54`
+`resolve_voiced_actor(registry, repo, kind, duty, tg_group_id, group_db_id, telegram_id) -> VerdictActor | None` — The actor behind a decision of `kind` in THIS group, or None (no right). · `apps/doctor/services/decision_rights.py:57`
 
 ## tail
 `tail_cure() -> str` — Caption tail of a `cure_first` verdict. · `apps/doctor/features/board/templates.py:90`
@@ -159,7 +159,7 @@
 `ChiefDoctorActor` — The главврач (`verdict_override` duty) — `clinician_id` is a · `apps/doctor/services/verdict_rights.py:38`
 `ChosenKind` — The 4 topic-card buttons; the event merges the first two into approved. · `apps/doctor/models/enums.py:56`
 `CommittedVerdict` — The doctor-side mirror of a recorded verdict (ф5) — what a rebuilt topic · `apps/doctor/repositories/case_repo.py:33`
-`DecisionKind` — The three decision kinds the matrix gates (f7 §4.5). · `apps/doctor/services/decision_rights.py:31`
+`DecisionKind` — The decision kinds the matrix gates (f7 §4.5, f9 §4.5). · `apps/doctor/services/decision_rights.py:31`
 `DeliveryItem` — One file to deliver into the doctor topic, resolved to kind + storage. · `apps/doctor/services/delivery.py:38`
 `DeliveryMessage` — One outbound message: its files, its HTML caption, video-carry flag. · `apps/doctor/services/delivery.py:53`
 `DoctorActor` — The group's duty doctor — `clinician_id` is a `doctor_partners.id` row. · `apps/doctor/services/verdict_rights.py:30`

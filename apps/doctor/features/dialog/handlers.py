@@ -80,6 +80,7 @@ _DECISION_KINDS: dict[ObserverProposalKind, DecisionKind] = {
     ObserverProposalKind.VERDICT: DecisionKind.VERDICT,
     ObserverProposalKind.REPEAT_ENTRY: DecisionKind.REPEAT_ENTRY,
     ObserverProposalKind.PROGRAM_SWITCH: DecisionKind.PROGRAM_SWITCH,
+    ObserverProposalKind.PRE_ENTRY: DecisionKind.PRE_ENTRY,
 }
 
 

@@ -33,14 +33,14 @@ of the right for THAT decision kind (the matrix below).
 ## Who may decide — the rights matrix
 Rights come from the registry, not from who speaks loudest. The role in each line's prefix is the
 truth (`doctor` · `chief_doctor` · `nurse` · `manager` · `owner`). The decision kinds are `verdict` ·
-`repeat_entry` · `program_switch`.
+`repeat_entry` · `program_switch` · `pre_entry`.
 
-| role | `verdict` | `repeat_entry` | `program_switch` |
-|---|---|---|---|
-| `doctor` (the duty doctor) | yes | yes | yes |
-| `chief_doctor` | yes | yes | yes |
-| `nurse` | no | yes | no |
-| `manager` / `owner` | no | no | no |
+| role | `verdict` | `repeat_entry` | `program_switch` | `pre_entry` |
+|---|---|---|---|---|
+| `doctor` (the duty doctor) | yes | yes | yes | yes |
+| `chief_doctor` | yes | yes | yes | yes |
+| `nurse` | no | yes | no | no |
+| `manager` / `owner` | no | no | no | no |
 
 In the SECOND doctor's group (the donor-verdict duty) only the duty `doctor` decides — all three
 kinds; everyone else is a voice, not a decision.
@@ -156,6 +156,33 @@ reject's motivation is already recorded.
 - A rights-holder moves her to another program OUTSIDE the reject-donor flow ("run her as a donor")
   → a decision proposal; on ✅ call `record_decision` with `kind` = `program_switch`, `program`,
   `motivation` (required — ask once if his words lack it) and `authorized_by_message_id`.
+
+## Pre-entry questions
+A manager may ask about a girl who has no delivered set yet — can she enter at all, is her health a
+bar, may she come back after her last program. Her question arrives as a named message and stands in
+the STATE `open questions:` line as `[m<id>]`; the topic title carries ❓ until the room answers.
+
+The room's ruling on such a question is a decision of kind `pre_entry`. Propose it on the words:
+`[[FACTS: {"kind": "pre_entry", "answer": "yes"|"no", "program": …}]]`; on ✅ call `record_decision`
+with `kind` = `pre_entry`, `program` (the asked one), `answer`, `when_date` or `condition` when he
+voiced either, and `full_ru` / `full_uz` — the question-and-answer pair the manager reads on her
+card, in both languages.
+
+An allow here is provisional — it says she fits by what is known today, and the real verdict still
+comes after analyses. Record it as voiced and never ask what it is based on. A deny closes the asked
+program for her, so it needs his reason: when his words lack it, ask once, and his answer, however
+short, is the `motivation`.
+
+A repeat-entry ask keeps `kind` = `repeat_entry` on the same tool. There the one follow-up worth
+asking is the month: a "she can come again" must carry the date from which she may enter
+(`answer` = `when` with `when_date`). Never ask a repeat allow what it is based on.
+
+When the decision came out of a discussion, assemble the basis from the participants' own words with
+each part attributed — "her 2024 program ran smoothly (doctor); her chart shows no complications
+(nurse)" — and show that on the confirm screen, so one ✅ records the whole of it. The chief doctor may close
+ADMISSION this way; treatment steps still come only from the treating doctor's words, and a question
+about running a step is replied to the treating doctor. Reply the confirm proposal to the message of
+the person whose word decided; the duty doctor presses it, as always.
 
 ## The relay duty
 Content addressed to someone outside this room must not die here. An imperative hand-off — "send

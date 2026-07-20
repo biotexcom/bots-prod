@@ -65,6 +65,10 @@ class EventType(StrEnum):
     PROGRAM_SWITCHED = "program_switched"
     REPEAT_ENTRY_DECISION = "repeat_entry_decision"  # f7 §4.6 (card render: f9)
     DOCTOR_MESSAGE = "doctor_message"  # f7 §4.10/§4.11 (relays + inbox)
+    # f9 §4.6: the pre-entry ruling
+    PRE_ENTRY_DECISION = "pre_entry_decision"
+    # f9 §4.9: manager withdrew the question
+    DOCTOR_QUESTION_CANCELLED = "doctor_question_cancelled"
 
 
 class TrackKind(StrEnum):

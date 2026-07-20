@@ -100,6 +100,20 @@ def test_classify_reply_reads_known_kind_verbatim(kind: ObserverProposalKind) ->
     assert _classify_reply(posted) == (kind, ProposalConfidence.CONFIDENT)
 
 
+def test_facts_kind_pre_entry_classifies_as_pre_entry() -> None:
+    # f9 §4.5 / grill §5.1: without the enum member this falls back to VERDICT
+    # and a pre-entry deny would be committed as a REAL reject.
+    posted = ReplyPosted(
+        body="deny",
+        is_confirm=True,
+        facts_raw='{"kind": "pre_entry", "answer": "no"}',
+        msg_ids=(5,),
+    )
+    kind, confidence = _classify_reply(posted)
+    assert kind is ObserverProposalKind.PRE_ENTRY
+    assert confidence is ProposalConfidence.CONFIDENT
+
+
 @given(
     facts_raw=st.none()
     | st.just("not json")
