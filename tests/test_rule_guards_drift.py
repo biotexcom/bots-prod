@@ -8,7 +8,10 @@ are dev-cycle work, not harden work.
 
 from __future__ import annotations
 
+import ast
+import json
 import re
+from pathlib import Path
 
 from tests.boundary_helpers import iter_repo_files
 
@@ -246,6 +249,56 @@ def test_known_external_clients_keep_their_retry() -> None:
         "external-API client lost its retry mechanism (error-handling.md §4 — "
         "restore it, or update the registry WITH the phase that moved it):\n"
         + "\n".join(offenders)
+    )
+
+
+# --- handlers.md CRITICAL 3: no Telegram types in services — pass primitives,
+# never Message / CallbackQuery / User. AST import scan over every apps/*/services/
+# module (multi-line and TYPE_CHECKING imports included: an annotation-only
+# dependency still couples the service to Telegram shapes).
+_TG_TYPES_FORBIDDEN = frozenset({"Message", "CallbackQuery", "User"})
+# Pre-existing violation (found by this guard's RED run 2026-07-20). SHRINK-ONLY.
+_TG_TYPES_ALLOWLIST: frozenset[str] = frozenset(
+    {"apps/doctor/services/board_service.py"}
+)
+
+
+def test_no_telegram_types_in_services() -> None:
+    offenders = []
+    for p in iter_repo_files(suffix=".py", under="apps"):
+        r = _rel(p)
+        if "/services/" not in r or r in _TG_TYPES_ALLOWLIST:
+            continue
+        tree = ast.parse(p.read_text(encoding="utf-8"))
+        hits = sorted(
+            {
+                alias.name
+                for node in ast.walk(tree)
+                if isinstance(node, ast.ImportFrom)
+                and node.module
+                and node.module.startswith("aiogram")
+                for alias in node.names
+                if alias.name in _TG_TYPES_FORBIDDEN
+            }
+        )
+        if hits:
+            offenders.append(f"{r} imports {hits}")
+    assert offenders == [], (
+        "Telegram update types imported in a service (handlers.md CRITICAL 3 — "
+        "pass primitives from the handler instead):\n" + "\n".join(offenders)
+    )
+
+
+# --- dev-setup.md «Parallel sessions»: settings.json pins worktree.baseRef =
+# "head" so a worktree session branches from the local master tip, not origin/HEAD
+# (= prod, ~950 commits behind — proven live 2026-07-12). The pin is one hand-edit
+# away from silently vanishing; this asserts it stays.
+def test_worktree_base_ref_pinned_to_head() -> None:
+    settings_path = Path(__file__).resolve().parent.parent / ".claude/settings.json"
+    settings = json.loads(settings_path.read_text(encoding="utf-8"))
+    assert settings.get("worktree", {}).get("baseRef") == "head", (
+        "worktree.baseRef pin lost in .claude/settings.json (dev-setup.md — an "
+        "unpinned worktree session silently works on month-old prod code)"
     )
 
 
