@@ -32,7 +32,6 @@ async def send_named_dm(
 ) -> list[int]:
     """Deliver `text` + `files` as a named DM per locked rule 8. Returns the
     posted message ids (the C12 pairing anchors are the caller's concern)."""
-    ids: list[int] = []
     caption_fits = len(text) <= _CAPTION_MAX
     kinds = {k for _, k in files}
     if not files:
@@ -43,20 +42,42 @@ async def send_named_dm(
         sent = await _send_one(bot, chat_id, fid, kind, caption=text)
         return [sent.message_id]
     if len(kinds) == 1 and len(files) > 1:
-        media_kind = next(iter(kinds))
-        media: list[MediaUnion] = []
-        for i, (fid, _kind) in enumerate(files):
-            cap = text if (i == 0 and caption_fits) else None
-            media.append(input_media_for(media_kind, fid, cap))
-        if not caption_fits:
-            msg = await bot.send_message(chat_id=chat_id, text=text)
-            ids.append(msg.message_id)
-        sent_group = await bot.send_media_group(chat_id=chat_id, media=media)
-        ids.extend(m.message_id for m in sent_group)
-        return ids
+        return await _send_album(bot, chat_id, text, files, caption_fits=caption_fits)
     # mixed kinds, or one file with an oversize caption: text first, then bare
+    return await _send_text_then_bare_files(bot, chat_id, text, files)
+
+
+async def _send_album(
+    bot: Bot,
+    chat_id: int,
+    text: str,
+    files: Sequence[FilePair],
+    *,
+    caption_fits: bool,
+) -> list[int]:
+    """Same-kind, multi-file branch: one media-group album, caption on the first
+    item when it fits, else the text rides a separate lead message."""
+    media_kind = files[0][1]
+    media: list[MediaUnion] = [
+        input_media_for(media_kind, fid, text if (i == 0 and caption_fits) else None)
+        for i, (fid, _kind) in enumerate(files)
+    ]
+    ids: list[int] = []
+    if not caption_fits:
+        msg = await bot.send_message(chat_id=chat_id, text=text)
+        ids.append(msg.message_id)
+    sent_group = await bot.send_media_group(chat_id=chat_id, media=media)
+    ids.extend(m.message_id for m in sent_group)
+    return ids
+
+
+async def _send_text_then_bare_files(
+    bot: Bot, chat_id: int, text: str, files: Sequence[FilePair]
+) -> list[int]:
+    """Mixed-kind (or one file with an oversize caption) branch: the text first,
+    then every file bare (no caption)."""
     msg = await bot.send_message(chat_id=chat_id, text=text)
-    ids.append(msg.message_id)
+    ids = [msg.message_id]
     for fid, kind in files:
         sent = await _send_one(bot, chat_id, fid, kind, caption=None)
         ids.append(sent.message_id)

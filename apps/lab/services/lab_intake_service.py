@@ -70,6 +70,7 @@ if TYPE_CHECKING:
         QueueCategory,
     )
     from libs.files.capture import FileCaptureService
+    from libs.files.model import FileRecord
     from libs.files.repo import FilesRepository
     from libs.flows.topic_turns import TopicTurnConductor
     from libs.llm.capture.recorder import DialogRecorder
@@ -464,7 +465,7 @@ class LabIntakeService:
             next_attempt_at=now_tashkent() + timedelta(seconds=PROCESSING_DEADLINE_S),
         )
 
-    async def intake_file(  # noqa: C901, PLR0912, PLR0913, PLR0915
+    async def intake_file(  # noqa: PLR0913
         self,
         *,
         send_id: int,
@@ -487,7 +488,13 @@ class LabIntakeService:
         never lost. Failures stay SILENT in-topic (f8c row 24 / clarify 5) but page
         the error topic; only the single outcome reply (or the download-retrying
         notice at attempt 0) is posted, anchored on the file message. On a poller
-        re-run (`attempt > 0`) the poller owns the row."""
+        re-run (`attempt > 0`) the poller owns the row.
+
+        The steps below are each a private helper (`_ensure_journaled` /
+        `_download_with_retries` / `_capture_or_classify` / `_try_shortcut` /
+        `_finalize_recorded` / `_finalize_no_trail`) purely to keep this method
+        readable — the control flow, every log event and every branch decision
+        is unchanged from the single-function version."""
         force_uz()
         scratch = _scratch_path(file_id)
         local_file: Path | None = None
@@ -497,44 +504,24 @@ class LabIntakeService:
             try:
                 # 1. JOURNAL FIRST OF ALL (fix-2 §4.11б): the row exists before the
                 # download — only Postgres can fail before it (and if it is down the
-                # whole bot is down). The burst collector journals every drop AT
-                # ARRIVAL (`journal_drop`) and hands the row in as queue_row_id, so
-                # a restart during the quiet window loses nothing. Born
-                # 'processing', due at the crash deadline; a clean run marks it
-                # done long before then. attempt > 0 → the poller already owns the
-                # row, so no INSERT here.
-                if attempt == 0:
-                    if queue_row_id is not None:
-                        # journaled at drop time by the burst collector
-                        queue_id = queue_row_id
-                    else:
-                        queue_id = await self._repo.enqueue(
-                            send_id=send_id,
-                            file_id=file_id,
-                            file_kind=file_kind,
-                            thread_id=thread_id,
-                            category="transient",
-                            next_attempt_at=now_tashkent()
-                            + timedelta(seconds=PROCESSING_DEADLINE_S),
-                            status="processing",
-                            source_message_id=source_message_id,
-                        )
-                        logger.info("lab_intake_journaled", queue_id=queue_id)
+                # whole bot is down).
+                queue_id = await self._ensure_journaled(
+                    attempt=attempt,
+                    queue_row_id=queue_row_id,
+                    send_id=send_id,
+                    file_id=file_id,
+                    file_kind=file_kind,
+                    thread_id=thread_id,
+                    source_message_id=source_message_id,
+                )
                 # 2. DOWNLOAD inside a stamina mini-retry — the collector no longer
                 # anchors anything (f8c row 24): the single outcome reply is posted
                 # only when processing completes. A transient blip resolves inline;
                 # a hard failure posts the retrying notice (attempt 0) + re-dues.
-                capture_path = scratch
                 try:
-                    async for attempt_ctx in stamina.retry_context(
-                        on=TelegramNetworkError,
-                        attempts=DOWNLOAD_RETRY_ATTEMPTS,
-                        timeout=DOWNLOAD_RETRY_TIMEOUT_S,
-                    ):
-                        with attempt_ctx:
-                            capture_path, local_file = await self._download(
-                                file_id, file_kind, scratch
-                            )
+                    capture_path, local_file = await self._download_with_retries(
+                        file_id, file_kind, scratch
+                    )
                 except (TelegramNetworkError, VideoExtractError) as exc:
                     await self._on_download_failure(
                         group_id,
@@ -544,40 +531,16 @@ class LabIntakeService:
                         error=str(exc),
                     )
                     return False
-                # 4. CAPTURE + GLANCE (fix-2 §4.11а B2 + row 27): idempotent probe —
-                # a files row for this telegram file_id already exists → reuse its
-                # label (no re-capture); else total-capture + AWAITED classify. The
-                # PROBE, not the attempt counter, decides — a re-run whose attempt-0
-                # died before capture still archives; one after a good capture never
-                # duplicates.
-                existing = await self._files.by_telegram_file_id(file_id)
-                if existing is None:
-                    # fix-2b §4.3 attribution: total-capture rows carry the
-                    # send's girl (one PK fetch; None for a pre-1c send).
-                    send_row = await self._repo.get(send_id)
-                    (
-                        _ref,
-                        _record_id,
-                        category,
-                    ) = await self._capture.capture_and_classify(
-                        local_path=capture_path,
-                        file_id=file_id,
-                        source=FileSource.LAB,
-                        contact_id=(
-                            send_row.contact_id if send_row is not None else None
-                        ),
-                        created_by=operator_id,
-                        mime=mime,
-                    )
-                    # re-read for content_hash + row id (row 26 probe / marker)
-                    record = await self._files.by_telegram_file_id(file_id)
-                else:
-                    logger.info(
-                        "lab_intake_capture_skipped",
-                        has_gs_uri=existing.gs_uri is not None,
-                    )
-                    category = existing.category
-                    record = existing
+                # 3/4a. CAPTURE + GLANCE (fix-2 §4.11а B2 + row 27): idempotent
+                # probe — reuse an existing files row's label, else total-capture +
+                # AWAITED classify. See `_capture_or_classify`.
+                category, record = await self._capture_or_classify(
+                    send_id=send_id,
+                    file_id=file_id,
+                    capture_path=capture_path,
+                    operator_id=operator_id,
+                    mime=mime,
+                )
                 ctx = _FileCtx(
                     send_id=send_id,
                     file_id=file_id,
@@ -589,33 +552,12 @@ class LabIntakeService:
                     queue_id=queue_id,
                     queue_row_id=queue_row_id,
                 )
-                # 4b. GLANCE FORK (row 27): a non-analysis file (selfie/receipt/…)
-                # never touches the paid operator — it lands as a marker line in the
-                # observer's topic. No conductor wired → analysis arm + a WARNING.
-                if category not in _ANALYSIS_ARM:
-                    if self._conductor is not None:
-                        return await self._fork_non_analysis(
-                            ctx,
-                            category=category,
-                            record_id=record.id if record is not None else None,
-                        )
-                    logger.warning(
-                        "lab_glance_no_conductor",
-                        file_id=file_id,
-                        category=category.value,
-                    )
-                # 4c. KNOWN-FILE REUSE (row 26) — analysis arm only: the girl re-sent
-                # byte-identical bytes she already sent (same content_hash from the
-                # captured row) → copy the stored outcome, no paid vision. Foreign
-                # bytes never match HER trail, so they fall through to the operator
-                # path where the foreign-duplicate guard fires as today.
-                content_hash = record.content_hash if record is not None else None
-                if content_hash is not None:
-                    reuse = await self._find_reusable_trail(
-                        await self._repo.read_snapshot(send_id), content_hash
-                    )
-                    if reuse is not None:
-                        return await self._reuse_known_file(ctx, reuse)
+                # 4b/4c. Row 27 GLANCE FORK + row 26 KNOWN-FILE REUSE: both skip
+                # the paid operator entirely when they fire. See `_try_shortcut`
+                # for the exact fallthrough (no conductor wired still tries reuse).
+                shortcut = await self._try_shortcut(ctx, category, record)
+                if shortcut is not None:
+                    return shortcut
                 # 5. OPERATOR run — on_stage=None (the ⏳→👀→🧾 ladder is gone,
                 # f8c row 24); the seam stays for future consumers (clarify 19).
                 error_text = await self._run_operator(
@@ -629,73 +571,8 @@ class LabIntakeService:
                 trail = _last_trail(snapshot, file_id)
                 if trail is not None:
                     # Recorded — even if a non-terminal error event was seen, the
-                    # file IS slotted, so this is a success, not a queue. POST the
-                    # single outcome reply anchored on the file, persist its id (the
-                    # poller's idempotency marker), then sync the cards.
-                    outcome_row = queue_id if queue_id is not None else queue_row_id
-                    try:
-                        mid = await self._post_outcome_reply(
-                            group_id,
-                            thread_id,
-                            file_reply(
-                                trail.verdict,
-                                trail.seen_description,
-                                trail.duplicate_of_name,
-                            ),
-                            source_message_id=source_message_id,
-                        )
-                        if outcome_row is not None:
-                            await self._repo.set_queue_reply(outcome_row, mid)
-                        logger.info(
-                            "lab_intake_outcome_posted",
-                            file_id=file_id,
-                            verdict=trail.verdict.value,
-                            message_id=mid,
-                        )
-                        await self._sync_card(send_id, group_id, snapshot)
-                    except Exception:
-                        # A recorded file is NEVER parked (#11): a POST/render failure
-                        # is loud, not queued — and it must not skip the completeness
-                        # check + mark_done below (the last file still needs them).
-                        logger.exception("lab_intake_render_failed")
-                    # The completeness check re-dues on failure (H1) — never parks the
-                    # recorded file (#11): re-due only re-attempts the CHECK, it never
-                    # re-reads the paid file. A RETURNED error and a RAISED one (asyncpg
-                    # blip, a bug) are treated alike (F3): both set fc_error → re-due
-                    # (bounded by MAX_ATTEMPTS), so a transient fault on the last file's
-                    # completeness turn never strands the 🟢 flip. Loud each time.
-                    fc_error: str | None = None
-                    try:
-                        if is_complete(snapshot) and not snapshot.collected:
-                            fc_error = await self.final_check(
-                                send_id, group_id=group_id, operator_id=operator_id
-                            )
-                    except Exception as exc:
-                        logger.exception("lab_intake_final_check_raised")
-                        fc_error = f"final_check raised: {exc}"
-                    if fc_error:
-                        # H1: re-attempt the completeness check. On attempt-0 we own
-                        # the journal row → re-due it here; on a poller RETRY
-                        # (queue_id is None, the poller owns the row) we MUST still
-                        # return False so the poller bumps + re-attempts — otherwise a
-                        # first-time record whose final_check errors would be marked
-                        # done and the 🟢 flip + sink report lost forever (code-review
-                        # #1). The failure already surfaced at ERROR via final_check.
-                        if queue_id is not None:
-                            await self._repo.redue(
-                                queue_id,
-                                next_attempt_at=now_tashkent()
-                                + timedelta(seconds=retry_seconds("transient")),
-                                category="transient",
-                            )
-                        logger.info(
-                            "lab_intake_completed", outcome="final_check_failed"
-                        )
-                        return False
-                    if queue_id is not None:
-                        await self._repo.mark_done(queue_id)
-                    logger.info("lab_intake_completed", outcome=trail.verdict.value)
-                    return True
+                    # file IS slotted, so this is a success, not a queue.
+                    return await self._finalize_recorded(ctx, trail, snapshot)
                 if error_text:
                     # Real engine failure — park (re-due) the journal row + page the
                     # error topic. SILENT in-topic (f8c clarify 5): no queued line.
@@ -709,20 +586,7 @@ class LabIntakeService:
                     return False
                 # Clean turn, nothing recorded: the operator handled it as a dialog
                 # (or a brain gap) — POST the last-resort reply, NO paid re-run (#12E).
-                logger.warning("lab_intake_no_trail", file_id=file_id)
-                mid = await self._post_outcome_reply(
-                    group_id,
-                    thread_id,
-                    BoardTemplates.could_not_process(),
-                    source_message_id=source_message_id,
-                )
-                outcome_row = queue_id if queue_id is not None else queue_row_id
-                if outcome_row is not None:
-                    await self._repo.set_queue_reply(outcome_row, mid)
-                if queue_id is not None:
-                    await self._repo.mark_done(queue_id)
-                logger.info("lab_intake_completed", outcome="no_trail_fallback")
-                return True
+                return await self._finalize_no_trail(ctx)
             except Exception:
                 # Last resort: an unexpected infra error or bug must never lose the
                 # file. Log the traceback (→ error topic) + re-due the journal row (if
@@ -743,6 +607,218 @@ class LabIntakeService:
                     # poller retry; lab_orphan_sweep is the safety net for orphans a
                     # crash leaves behind.
                     _best_effort_unlink(local_file)
+
+    async def _ensure_journaled(
+        self,
+        *,
+        attempt: int,
+        queue_row_id: int | None,
+        send_id: int,
+        file_id: str,
+        file_kind: FileKind,
+        thread_id: int,
+        source_message_id: int | None,
+    ) -> int | None:
+        """intake_file step 1: the burst collector journals every drop AT ARRIVAL
+        (`journal_drop`) and hands the row in as `queue_row_id`, so a restart
+        during the quiet window loses nothing. Born 'processing', due at the
+        crash deadline; a clean run marks it done long before then. `attempt > 0`
+        → the poller already owns the row, so no INSERT here (returns None,
+        matching the untouched `queue_id` the caller had before this step)."""
+        if attempt != 0:
+            return None
+        if queue_row_id is not None:
+            return queue_row_id  # journaled at drop time by the burst collector
+        queue_id = await self._repo.enqueue(
+            send_id=send_id,
+            file_id=file_id,
+            file_kind=file_kind,
+            thread_id=thread_id,
+            category="transient",
+            next_attempt_at=now_tashkent() + timedelta(seconds=PROCESSING_DEADLINE_S),
+            status="processing",
+            source_message_id=source_message_id,
+        )
+        logger.info("lab_intake_journaled", queue_id=queue_id)
+        return queue_id
+
+    async def _download_with_retries(
+        self, file_id: str, file_kind: FileKind, scratch: Path
+    ) -> tuple[Path, Path | None]:
+        """intake_file step 2: `_download` wrapped in a stamina mini-retry on a
+        transient `TelegramNetworkError` (`VideoExtractError` is NOT retried — it
+        propagates straight to the caller, same as before this extraction)."""
+        capture_path, local_file = scratch, None
+        async for attempt_ctx in stamina.retry_context(
+            on=TelegramNetworkError,
+            attempts=DOWNLOAD_RETRY_ATTEMPTS,
+            timeout=DOWNLOAD_RETRY_TIMEOUT_S,
+        ):
+            with attempt_ctx:
+                capture_path, local_file = await self._download(
+                    file_id, file_kind, scratch
+                )
+        return capture_path, local_file
+
+    async def _capture_or_classify(
+        self,
+        *,
+        send_id: int,
+        file_id: str,
+        capture_path: Path,
+        operator_id: int,
+        mime: str,
+    ) -> tuple[FileCategory, FileRecord | None]:
+        """intake_file step 3/4a: an idempotent probe — a files row for this
+        telegram file_id already exists → reuse its label (no re-capture); else
+        total-capture + AWAITED classify. The PROBE, not the attempt counter,
+        decides — a re-run whose attempt-0 died before capture still archives;
+        one after a good capture never duplicates."""
+        existing = await self._files.by_telegram_file_id(file_id)
+        if existing is not None:
+            logger.info(
+                "lab_intake_capture_skipped", has_gs_uri=existing.gs_uri is not None
+            )
+            return existing.category, existing
+        # fix-2b §4.3 attribution: total-capture rows carry the send's girl (one
+        # PK fetch; None for a pre-1c send).
+        send_row = await self._repo.get(send_id)
+        _ref, _record_id, category = await self._capture.capture_and_classify(
+            local_path=capture_path,
+            file_id=file_id,
+            source=FileSource.LAB,
+            contact_id=(send_row.contact_id if send_row is not None else None),
+            created_by=operator_id,
+            mime=mime,
+        )
+        # re-read for content_hash + row id (row 26 probe / marker)
+        record = await self._files.by_telegram_file_id(file_id)
+        return category, record
+
+    async def _try_shortcut(
+        self, ctx: _FileCtx, category: FileCategory, record: FileRecord | None
+    ) -> bool | None:
+        """intake_file steps 4b/4c — the two shortcuts that skip the paid
+        operator entirely, tried in order. Returns intake_file's final bool the
+        instant one fires, else None to fall through to the operator run.
+
+        4b GLANCE FORK (row 27): a non-analysis file (selfie/receipt/…) never
+        touches the paid operator — it lands as a marker line in the observer's
+        topic. No conductor wired → analysis arm + a WARNING, THEN still falls
+        through to 4c (unchanged from before this extraction).
+
+        4c KNOWN-FILE REUSE (row 26) — analysis arm only: the girl re-sent
+        byte-identical bytes she already sent (same content_hash from the
+        captured row) → copy the stored outcome, no paid vision. Foreign bytes
+        never match HER trail, so they fall through to the operator path where
+        the foreign-duplicate guard fires as today."""
+        if category not in _ANALYSIS_ARM:
+            if self._conductor is not None:
+                return await self._fork_non_analysis(
+                    ctx,
+                    category=category,
+                    record_id=record.id if record is not None else None,
+                )
+            logger.warning(
+                "lab_glance_no_conductor",
+                file_id=ctx.file_id,
+                category=category.value,
+            )
+        content_hash = record.content_hash if record is not None else None
+        if content_hash is not None:
+            reuse = await self._find_reusable_trail(
+                await self._repo.read_snapshot(ctx.send_id), content_hash
+            )
+            if reuse is not None:
+                return await self._reuse_known_file(ctx, reuse)
+        return None
+
+    async def _finalize_recorded(
+        self, ctx: _FileCtx, trail: FileTrail, snapshot: LabSnapshot
+    ) -> bool:
+        """intake_file success path: the operator run left a `FileTrail` entry —
+        POST the single outcome reply anchored on the file, persist its id (the
+        poller's idempotency marker), sync both cards, then the completeness
+        check. Returns True when the file needs no retry."""
+        outcome_row = ctx.queue_id if ctx.queue_id is not None else ctx.queue_row_id
+        try:
+            mid = await self._post_outcome_reply(
+                ctx.group_id,
+                ctx.thread_id,
+                file_reply(
+                    trail.verdict, trail.seen_description, trail.duplicate_of_name
+                ),
+                source_message_id=ctx.source_message_id,
+            )
+            if outcome_row is not None:
+                await self._repo.set_queue_reply(outcome_row, mid)
+            logger.info(
+                "lab_intake_outcome_posted",
+                file_id=ctx.file_id,
+                verdict=trail.verdict.value,
+                message_id=mid,
+            )
+            await self._sync_card(ctx.send_id, ctx.group_id, snapshot)
+        except Exception:
+            # A recorded file is NEVER parked (#11): a POST/render failure is
+            # loud, not queued — and it must not skip the completeness check +
+            # mark_done below (the last file still needs them).
+            logger.exception("lab_intake_render_failed")
+        # The completeness check re-dues on failure (H1) — never parks the
+        # recorded file (#11): re-due only re-attempts the CHECK, it never
+        # re-reads the paid file. A RETURNED error and a RAISED one (asyncpg
+        # blip, a bug) are treated alike (F3): both set fc_error → re-due
+        # (bounded by MAX_ATTEMPTS), so a transient fault on the last file's
+        # completeness turn never strands the 🟢 flip. Loud each time.
+        fc_error: str | None = None
+        try:
+            if is_complete(snapshot) and not snapshot.collected:
+                fc_error = await self.final_check(
+                    ctx.send_id, group_id=ctx.group_id, operator_id=ctx.operator_id
+                )
+        except Exception as exc:
+            logger.exception("lab_intake_final_check_raised")
+            fc_error = f"final_check raised: {exc}"
+        if fc_error:
+            # H1: re-attempt the completeness check. On attempt-0 we own the
+            # journal row → re-due it here; on a poller RETRY (queue_id is None,
+            # the poller owns the row) we MUST still return False so the poller
+            # bumps + re-attempts — otherwise a first-time record whose
+            # final_check errors would be marked done and the 🟢 flip + sink
+            # report lost forever (code-review #1). The failure already
+            # surfaced at ERROR via final_check.
+            if ctx.queue_id is not None:
+                await self._repo.redue(
+                    ctx.queue_id,
+                    next_attempt_at=now_tashkent()
+                    + timedelta(seconds=retry_seconds("transient")),
+                    category="transient",
+                )
+            logger.info("lab_intake_completed", outcome="final_check_failed")
+            return False
+        if ctx.queue_id is not None:
+            await self._repo.mark_done(ctx.queue_id)
+        logger.info("lab_intake_completed", outcome=trail.verdict.value)
+        return True
+
+    async def _finalize_no_trail(self, ctx: _FileCtx) -> bool:
+        """intake_file's last-resort path: a clean operator turn that recorded
+        nothing (handled as a dialog, or a brain gap) — POST the fallback reply,
+        NO paid re-run (#12E)."""
+        logger.warning("lab_intake_no_trail", file_id=ctx.file_id)
+        mid = await self._post_outcome_reply(
+            ctx.group_id,
+            ctx.thread_id,
+            BoardTemplates.could_not_process(),
+            source_message_id=ctx.source_message_id,
+        )
+        outcome_row = ctx.queue_id if ctx.queue_id is not None else ctx.queue_row_id
+        if outcome_row is not None:
+            await self._repo.set_queue_reply(outcome_row, mid)
+        if ctx.queue_id is not None:
+            await self._repo.mark_done(ctx.queue_id)
+        logger.info("lab_intake_completed", outcome="no_trail_fallback")
+        return True
 
     async def repaint_from_trail(
         self,

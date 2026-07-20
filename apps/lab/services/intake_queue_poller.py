@@ -28,8 +28,9 @@ if TYPE_CHECKING:
         FileKind,
         LabRepository,
         QueueCategory,
+        QueueRow,
     )
-    from apps.lab.services.lab_intake_service import LabIntakeService
+    from apps.lab.services.lab_intake_service import LabIntakeService, RepaintOutcome
 
 logger = structlog.get_logger(__name__)
 
@@ -60,7 +61,7 @@ _MIME_BY_KIND: dict[FileKind, str] = {
 }
 
 
-async def _poll_due(  # noqa: C901
+async def _poll_due(
     repo: LabRepository,
     registry: dict[int, LabConfig],
     intake: LabIntakeService,
@@ -71,112 +72,146 @@ async def _poll_due(  # noqa: C901
     rows = await repo.claim_due(now=now, limit=POLL_BATCH)
     for row in rows:
         try:
-            if row.status == "processing":
-                # fix-2 §4.11б: a 'processing' row past its deadline is a CRASHED
-                # in-flight attempt (a live one is invisible until the deadline),
-                # distinct from a normal parked 'queued' retry.
-                logger.info(
-                    "lab_intake_rescued",
-                    queue_id=row.id,
-                    overdue_s=int((now - row.next_attempt_at).total_seconds()),
-                )
-            send = await repo.get(row.send_id)
-            cfg = registry.get(send.lab_id) if send is not None else None
-            if send is None or cfg is None:
-                await repo.mark_dead(row.id)
-                logger.warning("lab_intake_retry_orphan", queue_id=row.id)
-                continue
-            # #12C / F-C4: if the file already has a trail (a crash/flood struck
-            # AFTER the paid operator recorded), REPAINT from the trail — never
-            # re-run the operator (which would double-read and false-«Dublikat»).
-            outcome = await intake.repaint_from_trail(
-                send_id=row.send_id,
-                file_id=row.file_id,
-                group_id=cfg.group_id,
-                thread_id=row.thread_id,
-                reply_id=row.reply_message_id,
-                operator_id=_SYSTEM_OPERATOR,
-            )
-            if outcome.repainted:
-                # f8c clarify 3: persist the outcome id the repaint POSTED (NULL
-                # reply_message_id rows) so a later retry does not re-post it.
-                if outcome.posted_message_id is not None:
-                    await repo.set_queue_reply(row.id, outcome.posted_message_id)
-                if not outcome.final_check_error:
-                    await repo.mark_done(row.id)
-                    logger.info(
-                        "lab_intake_retry", queue_id=row.id, outcome="repainted"
-                    )
-                elif row.attempts + 1 >= MAX_ATTEMPTS:
-                    await repo.mark_dead(row.id)
-                    logger.error(
-                        "lab_intake_retry_dead",
-                        queue_id=row.id,
-                        file_id=row.file_id,
-                        attempts=row.attempts + 1,
-                    )
-                    await intake.post_notice(
-                        cfg.group_id,
-                        row.thread_id,
-                        row.source_message_id,
-                        BoardTemplates.dead_letter_line(),
-                    )
-                else:
-                    # H1: the completeness check still fails — bump so the poller
-                    # re-attempts it (never re-reads the file; bounded by the cap).
-                    await repo.bump_attempt(
-                        row.id, now + timedelta(seconds=retry_seconds(row.category))
-                    )
-                    logger.info(
-                        "lab_intake_retry",
-                        queue_id=row.id,
-                        outcome="final_check_failed",
-                    )
-                continue
-            resolved = await intake.intake_file(
-                send_id=row.send_id,
-                file_id=row.file_id,
-                file_kind=row.file_kind,
-                mime=_MIME_BY_KIND.get(row.file_kind, "application/octet-stream"),
-                group_id=cfg.group_id,
-                thread_id=row.thread_id,
-                operator_id=_SYSTEM_OPERATOR,
-                source_message_id=row.source_message_id,
-                attempt=row.attempts + 1,
-                queue_row_id=row.id,  # so a freshly-posted outcome is persisted (#2)
-            )
-            if resolved:
-                await repo.mark_done(row.id)
-                logger.info("lab_intake_retry", queue_id=row.id, outcome="done")
-            elif row.attempts + 1 >= MAX_ATTEMPTS:
-                await repo.mark_dead(row.id)
-                # never silent: ERROR reaches the error topic via TelegramErrorHandler
-                logger.error(
-                    "lab_intake_retry_dead",
-                    queue_id=row.id,
-                    file_id=row.file_id,
-                    attempts=row.attempts + 1,
-                )
-                # ...and never silent toward the lab worker: POST the resend line as a
-                # fresh reply to the file (f8c row 24 — the dead path is not silent).
-                await intake.post_notice(
-                    cfg.group_id,
-                    row.thread_id,
-                    row.source_message_id,
-                    BoardTemplates.dead_letter_line(),
-                )
-            else:
-                seconds = retry_seconds(row.category)
-                await repo.bump_attempt(row.id, now + timedelta(seconds=seconds))
-                logger.info(
-                    "lab_intake_retry",
-                    queue_id=row.id,
-                    outcome="bumped",
-                    attempts=row.attempts + 1,
-                )
+            await _poll_one_row(repo, registry, intake, row, now=now)
         except Exception:
             # Per-row isolation: one row's failure never aborts the batch.
             logger.exception("lab_intake_retry_failed", queue_id=row.id)
+
+
+async def _poll_one_row(
+    repo: LabRepository,
+    registry: dict[int, LabConfig],
+    intake: LabIntakeService,
+    row: QueueRow,
+    *,
+    now: datetime,
+) -> None:
+    """One claimed queue row: rescue-log, resolve its lab config (dead-letter an
+    orphan), then either repaint from an existing trail (#12C / F-C4) or run a
+    full retry — never both, and never re-run the paid operator on a file that
+    already has a trail."""
+    if row.status == "processing":
+        # fix-2 §4.11б: a 'processing' row past its deadline is a CRASHED
+        # in-flight attempt (a live one is invisible until the deadline),
+        # distinct from a normal parked 'queued' retry.
+        logger.info(
+            "lab_intake_rescued",
+            queue_id=row.id,
+            overdue_s=int((now - row.next_attempt_at).total_seconds()),
+        )
+    send = await repo.get(row.send_id)
+    cfg = registry.get(send.lab_id) if send is not None else None
+    if send is None or cfg is None:
+        await repo.mark_dead(row.id)
+        logger.warning("lab_intake_retry_orphan", queue_id=row.id)
+        return
+    # #12C / F-C4: if the file already has a trail (a crash/flood struck AFTER
+    # the paid operator recorded), REPAINT from the trail — never re-run the
+    # operator (which would double-read and false-«Dublikat»).
+    outcome = await intake.repaint_from_trail(
+        send_id=row.send_id,
+        file_id=row.file_id,
+        group_id=cfg.group_id,
+        thread_id=row.thread_id,
+        reply_id=row.reply_message_id,
+        operator_id=_SYSTEM_OPERATOR,
+    )
+    if outcome.repainted:
+        await _finish_repaint(repo, intake, cfg, row, outcome, now=now)
+        return
+    await _finish_retry(repo, intake, cfg, row, now=now)
+
+
+async def _finish_repaint(
+    repo: LabRepository,
+    intake: LabIntakeService,
+    cfg: LabConfig,
+    row: QueueRow,
+    outcome: RepaintOutcome,
+    *,
+    now: datetime,
+) -> None:
+    """The repainted-from-trail branch: persist a freshly-posted outcome id
+    (f8c clarify 3), then done / dead-letter / bump exactly as a full retry
+    would, but scoped to the completeness check only (H1) — the file itself is
+    never re-read."""
+    if outcome.posted_message_id is not None:
+        await repo.set_queue_reply(row.id, outcome.posted_message_id)
+    if not outcome.final_check_error:
+        await repo.mark_done(row.id)
+        logger.info("lab_intake_retry", queue_id=row.id, outcome="repainted")
+        return
+    if row.attempts + 1 >= MAX_ATTEMPTS:
+        await repo.mark_dead(row.id)
+        logger.error(
+            "lab_intake_retry_dead",
+            queue_id=row.id,
+            file_id=row.file_id,
+            attempts=row.attempts + 1,
+        )
+        await intake.post_notice(
+            cfg.group_id,
+            row.thread_id,
+            row.source_message_id,
+            BoardTemplates.dead_letter_line(),
+        )
+        return
+    # H1: the completeness check still fails — bump so the poller re-attempts
+    # it (never re-reads the file; bounded by the cap).
+    seconds = retry_seconds(row.category)
+    await repo.bump_attempt(row.id, now + timedelta(seconds=seconds))
+    logger.info("lab_intake_retry", queue_id=row.id, outcome="final_check_failed")
+
+
+async def _finish_retry(
+    repo: LabRepository,
+    intake: LabIntakeService,
+    cfg: LabConfig,
+    row: QueueRow,
+    *,
+    now: datetime,
+) -> None:
+    """No existing trail — run the full `intake_file` retry, then done / dead-
+    letter / bump per its result."""
+    resolved = await intake.intake_file(
+        send_id=row.send_id,
+        file_id=row.file_id,
+        file_kind=row.file_kind,
+        mime=_MIME_BY_KIND.get(row.file_kind, "application/octet-stream"),
+        group_id=cfg.group_id,
+        thread_id=row.thread_id,
+        operator_id=_SYSTEM_OPERATOR,
+        source_message_id=row.source_message_id,
+        attempt=row.attempts + 1,
+        queue_row_id=row.id,  # so a freshly-posted outcome is persisted (#2)
+    )
+    if resolved:
+        await repo.mark_done(row.id)
+        logger.info("lab_intake_retry", queue_id=row.id, outcome="done")
+        return
+    if row.attempts + 1 >= MAX_ATTEMPTS:
+        await repo.mark_dead(row.id)
+        # never silent: ERROR reaches the error topic via TelegramErrorHandler
+        logger.error(
+            "lab_intake_retry_dead",
+            queue_id=row.id,
+            file_id=row.file_id,
+            attempts=row.attempts + 1,
+        )
+        # ...and never silent toward the lab worker: POST the resend line as a
+        # fresh reply to the file (f8c row 24 — the dead path is not silent).
+        await intake.post_notice(
+            cfg.group_id,
+            row.thread_id,
+            row.source_message_id,
+            BoardTemplates.dead_letter_line(),
+        )
+        return
+    seconds = retry_seconds(row.category)
+    await repo.bump_attempt(row.id, now + timedelta(seconds=seconds))
+    logger.info(
+        "lab_intake_retry", queue_id=row.id, outcome="bumped", attempts=row.attempts + 1
+    )
 
 
 async def run_intake_poller_once(app: FastAPI) -> None:
