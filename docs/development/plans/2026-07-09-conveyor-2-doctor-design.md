@@ -2096,7 +2096,9 @@ phase's Plan reads ONLY the slices named in its row. Operating rules:
 > **ф8 re-slice note (owner-approved 2026-07-17, f8 Design).** The ф8 row above is
 > executed as THREE phases — ф8а `conveyor-2-press-protocol` → ф8б `conveyor-2-file-triage`
 > → ф8в `conveyor-2-lab-parity` — per the owner-approved f8 design
-> (`2026-07-17-conveyor-2-triage-buttons-design.md`, §3/§3.1 R1), which is the ф8 phase
+> (`2026-07-17-conveyor-2-triage-buttons-design.md`, §3/§3.1 R1 — ALL THREE ф8 phases
+> closed 2026-07-20; the file is deleted per lifecycle, `git log` is the archive:
+> design `575ddf4c`, ф8в Execute `f61a5dce..6e680e0e`), which was the ф8 phase
 > spec; its §2 supersession record also retires this design's §4.17-C smart-buttons
 > framework and §4.17-B's ladder/buttoned-question details (LAB PARITY protocol,
 > owner 2026-07-17). ф9's dependency reads «ф8» = ф8в complete.
