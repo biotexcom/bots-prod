@@ -340,9 +340,22 @@ def test_pre_entry_is_a_decision_hook_kind() -> None:
   <classification test file>` then `git commit -m "feat(f9-T1): pre_entry decision
   vocabulary + FACTS drift-lock"`.
 
+**AMENDED @Execute 2026-07-20 (plan defect — divergence rule §5).** The original DoD
+said «NO brain file changed yet» AND «doctor suite green»; those two contradict each
+other against the SHIPPED enum-driven pin
+`test_brain_contract.py::test_decision_kind_vocabulary_pinned`, which asserts the brain
+names `` `<value>` `` for EVERY `DecisionKind` member. Adding `DecisionKind.PRE_ENTRY`
+therefore reds that test until the brain names the kind. Design §4.5 explicitly allows
+(indeed prefers) the same commit: «the enum member MUST ship in the SAME commit as any
+brain rule naming the kind». Resolution: **T1 also ships the doctor-brain «Pre-entry
+questions» section** (the T12 rule content — `dev-ai-brain` invoked first). T12 keeps
+the rest: the `record_decision` tool-description sync in `CLAUDE.md` (it names the
+`condition`/`full_ru`/`full_uz` args that only exist once T6 lands the schema), the
+belt grep, and the contract re-run.
+
 **DoD:** the RED probe now yields `(PRE_ENTRY, CONFIDENT)`; the drift-lock is in the
-suite; NO brain file changed yet (the brain rule naming the kind ships in task 12 — the
-enum lands FIRST, satisfying the same-commit-or-earlier mitigation).
+suite; the doctor-brain rule naming the kind ships in this SAME commit (design §4.5
+mitigation), the `CLAUDE.md` arg sync waits for T12/T6.
 **Risk/rollback:** additive enums — revert the commit; no data written with the new
 values until later tasks.
 
@@ -1504,9 +1517,14 @@ tests; disambiguation-by-expandable accepted (grill §5.7 — no extra markers).
 
 ### Task 12 — Doctor brain additions + contract pins + belt grep
 
+**AMENDED @Execute 2026-07-20:** the `1-observer.md` «Pre-entry questions» section
+SHIPPED IN T1 (see the T1 amendment — the enum-driven contract pin forced the same
+commit). T12 = the `CLAUDE.md` `record_decision` tool-description sync (T6's new args)
++ the belt grep + the contract re-run.
+
 **Files:**
-- Modify: `ai/surfaces/doctor-operator/.claude/rules/1-observer.md` (new section
-  «Pre-entry questions», per design §4.12 — invoke `dev-ai-brain` BEFORE editing)
+- Modify (DONE in T1): `ai/surfaces/doctor-operator/.claude/rules/1-observer.md` (new
+  section «Pre-entry questions», per design §4.12 — `dev-ai-brain` invoked BEFORE)
 - Modify: `ai/surfaces/doctor-operator/CLAUDE.md` (record_decision tool description
   gains the `pre_entry` kind + `condition`/`full_ru`/`full_uz` args)
 - Modify: `tests/apps/doctor/test_brain_contract.py` (additive pins)
