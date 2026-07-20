@@ -86,8 +86,8 @@ intake + `libs/telegram/board_card.py` / `dm_files.py` / `bare_capture.py` (f8c)
 ## NOT DONE / residual (carried from f8c close; mandatory)
 - **LIVE acceptance of f7+f8a+f8b+f8c on the real Telegram dev bot still OWED, owner-run**
   — restart the dev bot AFTER any merge (METHOD trap 1); includes judging relay-reliability
-  on fresh phrasings and confirming `ObserverTemplates.relay_no_recipient()` RU/UZ wording
-  (recorded in `memory/project_conveyor2_f7_observer_verbatims.md`, NOT owner-fixed).
+  on fresh phrasings. (`ObserverTemplates.relay_no_recipient()` RU/UZ wording is owner-
+  CONFIRMED 2026-07-20 — no longer a live-acceptance item.)
 - **Voice transcription never exercised against a real Telegram voice file** — carried.
 - **Relay path (belt probes 06/15/16a) still red** — routed to f10, deliberately not
   iterated.
@@ -123,7 +123,6 @@ STILL OPEN (deliberately, with reasons):
 - pr-test-analyzer f7 coverage gaps · `action_blocked_popup` unregistered · repo-wide ~41
   E501/B008/F401 · applied-sync rows (f6 `timezone.md` CALENDAR-strip + `main.md` lifespan;
   f8a `timezone.md` watchman row) — carried unchanged.
-- `ObserverTemplates.relay_no_recipient()` RU/UZ wording — owner confirms at live acceptance.
 - Pre-existing `observer_proposals` topic queries use `IS NOT DISTINCT FROM` — accepted at
   f7 db-audit; same two-variant treatment as `delivered_refs` if it ever shows in EXPLAIN.
 
