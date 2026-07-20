@@ -10,7 +10,7 @@ Features register `@router.startup()` / `@router.shutdown()` in `setup()` for in
 ## HIGH
 6. **Feature auto-discovery** — `auto_discover()` scans subpackages for `setup() -> Router`. `PRIORITY` dict controls ordering. No manual registration in main.py.
 7. **FSM storage = Redis** — `RedisStorage.from_url(settings.redis_url)`. State persists across restarts.
-8. **FSMStrategy.USER_IN_TOPIC** — set on Dispatcher for FSM key isolation. Key = `(chat_id, user_id, thread_id)`.
+8. **FSMStrategy.CHAT_TOPIC** — set on Dispatcher for FSM key isolation. Key = `(chat_id, chat_id, thread_id)` — topic-shared: every writer in one topic shares FSM state (in private chats chat == user, so behaviour is unchanged there). Drift-locked in `tests/apps/call_bot/test_main.py`.
 9. **Sub-routers per flow** — multi-flow features create `handlers/` with one Router per flow. Common middleware on parent (inherited). `register_all(router)` includes all sub-routers.
 10. **Sub-router order matters** — `include_router()` order = handler priority. Command handlers (`/start`) BEFORE content-filter sub-router, otherwise filter blocks commands.
 11. **`@inject` AFTER `@router`** — Dishka `@inject` decorator goes AFTER `@router.message(...)` / `@router.callback_query(...)`.

@@ -1,6 +1,5 @@
 # Security
 ## CRITICAL
-1. **CSV sanitization** — strip leading `=`, `+`, `-`, `@`, `\t`, `\r` from cell values (formula injection); enforce row/size limits on export
 3. **Admin/manager verification** — always verify role via service layer, never trust client-provided role data
 ## HIGH
 4. **Secrets in `.env` only** — bot token, webhook secrets, Gemini API key, Unitalk tokens; never hardcode; `.env` in `.gitignore`
