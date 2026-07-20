@@ -115,6 +115,20 @@ class DoctorDispatcher(Protocol):
         `DoctorNotConfiguredError` on an unseeded registry."""
         ...
 
+    async def cancel_question(
+        self,
+        *,
+        contact_id: int,
+        reason_ru: str,
+        sender_name: str,
+        sender_id: int | None,
+    ) -> None:
+        """f9 §4.9: deliver the withdrawal reason as a normal named message into
+        the girl's doctor-1 topic (NOT pinned — pins are milestones), flip
+        ❓→🚫 on the question-stage surfaces and release the sweep hold. Raises
+        `DoctorCaseNotFoundError` when she has no doctor-1 case."""
+        ...
+
 
 @dataclass(frozen=True, slots=True)
 class VerdictPlanStep:

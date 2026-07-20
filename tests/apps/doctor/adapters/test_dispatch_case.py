@@ -13,7 +13,11 @@ from apps.doctor.models.enums import DoctorDutyKind, DoctorGroupLabel, RoundKind
 from apps.doctor.models.snapshot import CaseHeader, CaseRound
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.services.board_service import CaseSurface, PostedFile
-from libs.doctor_link import DoctorNotConfiguredError, QuestionAsk
+from libs.doctor_link import (
+    DoctorCaseNotFoundError,
+    DoctorNotConfiguredError,
+    QuestionAsk,
+)
 from libs.lab_link import CollectedSet, CollectedSlot
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
@@ -408,3 +412,91 @@ async def test_ask_question_scene_2_rides_the_existing_topic(
     fresh = await repo.get(case.id)
     assert fresh is not None
     assert fresh.pending_question is True
+
+
+async def _question_born_case(
+    pool: asyncpg.Pool, doctor_id: int, contact_id: int, *, rounds: bool = False
+) -> tuple[DoctorCaseRepository, int]:
+    repo = DoctorCaseRepository(pool)
+    case = await repo.get_or_create(
+        contact_id=contact_id, doctor_id=doctor_id, group_db_id=1
+    )
+    update: dict[str, object] = {
+        "header": CaseHeader(
+            passport_file_id=None,
+            program="surrogate",
+            girl_name="Girl",
+            passport_name=None,
+            manager="Аня",
+            checklist=[],
+        ),
+        "question_glyph": "❓",
+        "question_card_mid": 11,
+        "question_board_mid": 12,
+    }
+    if rounds:
+        update["rounds"] = [CaseRound(no=1, kind=RoundKind.PRIMARY, send_id=10)]
+    await repo.apply_to_snapshot(case.id, lambda s: s.model_copy(update=update))
+    await repo.set_topic_thread(case.id, 500, created_by=0)
+    await repo.set_pending_question(case.id, value=True)
+    return repo, case.id
+
+
+async def test_cancel_question_flips_the_question_stage_and_frees_the_sweep(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    # f9 §4.9: the reason travels as a plain named message (never pinned), the
+    # glyph flips ❓→🚫, the hold is released.
+    contact_id, doctor_id = await _seed(db_pool)
+    repo, case_id = await _question_born_case(db_pool, doctor_id, contact_id)
+    disp, board = _dispatcher(db_pool, _registry(doctor_id))
+
+    await disp.cancel_question(
+        contact_id=contact_id,
+        reason_ru="передумали",
+        sender_name="Аня",
+        sender_id=42,
+    )
+
+    board.repaint_question_stage.assert_awaited_once()
+    assert board.repaint_question_stage.await_args.kwargs["glyph"] == "🚫"
+    fresh = await repo.get(case_id)
+    assert fresh is not None
+    assert fresh.pending_question is False
+
+
+async def test_cancel_question_repaints_nothing_once_she_is_in_workup(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    contact_id, doctor_id = await _seed(db_pool)
+    repo, case_id = await _question_born_case(
+        db_pool, doctor_id, contact_id, rounds=True
+    )
+    disp, board = _dispatcher(db_pool, _registry(doctor_id))
+
+    await disp.cancel_question(
+        contact_id=contact_id,
+        reason_ru="передумали",
+        sender_name="Аня",
+        sender_id=42,
+    )
+
+    board.repaint_question_stage.assert_not_awaited()
+    fresh = await repo.get(case_id)
+    assert fresh is not None
+    assert fresh.pending_question is False
+
+
+async def test_cancel_question_without_a_case_raises(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    contact_id, doctor_id = await _seed(db_pool)
+    disp, _board = _dispatcher(db_pool, _registry(doctor_id))
+
+    with pytest.raises(DoctorCaseNotFoundError):
+        await disp.cancel_question(
+            contact_id=contact_id,
+            reason_ru="передумали",
+            sender_name="Аня",
+            sender_id=42,
+        )

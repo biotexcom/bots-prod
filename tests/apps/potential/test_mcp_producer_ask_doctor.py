@@ -287,3 +287,82 @@ async def test_missing_text_is_an_error(
 
     assert result.get("is_error")
     mocks.doctor_dispatcher.ask_question.assert_not_awaited()
+
+
+def _ruled_events() -> list[CandidateEvent]:
+    return [
+        _question_event(),
+        CandidateEvent(
+            id=11,
+            contact_id=101,
+            event_type=EventType.PRE_ENTRY_DECISION,
+            payload={
+                "question_event_id": 10,
+                "program": "surrogate",
+                "answer": "no",
+                "full_ru": "нельзя",
+            },
+            created_at=datetime(2026, 7, 20, tzinfo=UTC),
+            created_by=555,
+        ),
+    ]
+
+
+async def test_cancel_writes_the_event_and_flips_the_topic(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # f9 §4.9: the event is the record, then the surface flips ❓→🚫.
+    mocks.fetcher.fetch_card.return_value = _card(events=[_question_event()])
+
+    result = await tools["cancel_doctor_question"].run(
+        {"full_ru": "передумали", "full_uz": "fikrimizdan qaytdik"}, _ctx(container)
+    )
+
+    payload = mocks.events.append.await_args.kwargs["payload"]
+    assert payload["question_event_id"] == 10
+    assert payload["full_ru"] == "передумали"
+    assert (
+        mocks.events.append.await_args.kwargs["event_type"]
+        is EventType.DOCTOR_QUESTION_CANCELLED
+    )
+    mocks.doctor_dispatcher.cancel_question.assert_awaited_once()
+    assert "cancelled" in _text_of(result)
+
+
+async def test_cancel_after_the_answer_is_refused(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # The ruling is already recorded — the manager simply does not act on it.
+    mocks.fetcher.fetch_card.return_value = _card(events=_ruled_events())
+
+    result = await tools["cancel_doctor_question"].run(
+        {"full_ru": "передумали", "full_uz": "fikrimizdan qaytdik"}, _ctx(container)
+    )
+
+    assert ProducerMsg.QUESTION_ALREADY_ANSWERED in _text_of(result)
+    mocks.events.append.assert_not_awaited()
+    mocks.doctor_dispatcher.cancel_question.assert_not_awaited()
+
+
+async def test_cancel_without_an_open_question_is_refused(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    result = await tools["cancel_doctor_question"].run(
+        {"full_ru": "передумали", "full_uz": "fikrimizdan qaytdik"}, _ctx(container)
+    )
+
+    assert ProducerMsg.NO_QUESTION_TO_CANCEL in _text_of(result)
+    mocks.events.append.assert_not_awaited()
+
+
+async def test_cancel_needs_the_reason_in_both_languages(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.fetcher.fetch_card.return_value = _card(events=[_question_event()])
+
+    result = await tools["cancel_doctor_question"].run(
+        {"full_ru": "передумали", "full_uz": "  "}, _ctx(container)
+    )
+
+    assert result.get("is_error")
+    mocks.events.append.assert_not_awaited()

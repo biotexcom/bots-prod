@@ -174,6 +174,14 @@ class ProducerMsg:
         "error: kind=repeat_entry needs repeat_source, repeat_birth (YYYY-MM) "
         "and repeat_cesarean"
     )
+    QUESTION_ALREADY_ANSWERED = (
+        "refused: the doctor already answered — the ruling is recorded; nothing "
+        "to cancel"
+    )
+    NO_QUESTION_TO_CANCEL = "refused: no open doctor question for this girl"
+    CANCEL_REASON_REQUIRED = (
+        "error: cancelling needs the reason in both languages (full_ru + full_uz)"
+    )
     SURROGATE_DENIED_PRE_ENTRY = (
         "the doctor closed the surrogate program pre-entry (before analyses)"
     )
@@ -183,6 +191,11 @@ class ProducerMsg:
     def question_sent(message_id: object) -> str:
         """The ask_doctor success line — the posted question's message id."""
         return f"question sent: message_id={message_id}"
+
+    @staticmethod
+    def question_cancelled() -> str:
+        """The cancel_doctor_question success line."""
+        return "question cancelled"
 
     @staticmethod
     def ask_kind_unknown(kind: str, allowed: list[str]) -> str:

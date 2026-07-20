@@ -1335,6 +1335,98 @@ async def _run_ask_doctor(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     return _text(ProducerMsg.question_sent(posted))
 
 
+_CANCEL_QUESTION_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "full_ru": {
+            "type": "string",
+            "description": "why the question is withdrawn, Russian",
+        },
+        "full_uz": {"type": "string", "description": "the same reason in Uzbek"},
+    },
+    "required": ["full_ru", "full_uz"],
+}
+
+
+async def _run_cancel_doctor_question(
+    args: dict[str, Any], ctx: ToolContext
+) -> ToolResult:
+    """f9 §4.9: withdraw an UNANSWERED question. The event is the record; the
+    topic flip is cosmetic, so a surface failure never fails the cancel."""
+    logger.info(
+        "producer_tool_cancel_question_started",
+        manager_id=ctx.telegram_id,
+        contact_id=ctx.contact_id,
+        args=args,
+    )
+    if (refusal := _not_confirmed(ctx, "cancel_question")) is not None:
+        return refusal
+    if (refusal := _no_contact(ctx, "cancel_question")) is not None:
+        return refusal
+    contact_id = ctx.contact_id
+    assert contact_id is not None  # narrowed by _no_contact
+    full_ru = str(args.get("full_ru", "") or "").strip()
+    full_uz = str(args.get("full_uz", "") or "").strip()
+    if not full_ru or not full_uz:
+        return _error(ProducerMsg.CANCEL_REASON_REQUIRED)
+    async with ctx.container() as req:
+        fetcher = await req.get(CardFetcher)
+        card = await fetcher.fetch_card(
+            contact_id=contact_id, telegram_id=ctx.telegram_id
+        )
+        question = compute_question_state(card.events)
+        if question.kind in (QuestionStateKind.ALLOWED, QuestionStateKind.DENIED):
+            return _refuse(
+                ctx,
+                "cancel_question",
+                contact_id,
+                ProducerMsg.QUESTION_ALREADY_ANSWERED,
+            )
+        if question.kind is not QuestionStateKind.OPEN:
+            return _refuse(
+                ctx, "cancel_question", contact_id, ProducerMsg.NO_QUESTION_TO_CANCEL
+            )
+        # The EVENT first — it is the record the fold reads.
+        events = await req.get(EventWriter)
+        await events.append(
+            contact_id=contact_id,
+            event_type=EventType.DOCTOR_QUESTION_CANCELLED,
+            payload={
+                "question_event_id": question.ask_event_id,
+                "full_ru": full_ru,
+                "full_uz": full_uz,
+                "dialog_id": ctx.signals.dialog_id,
+            },
+            created_by=ctx.telegram_id,
+        )
+        managers = await req.get(ManagerAuthChecker)
+        manager = await managers.get_by_telegram_id(ctx.telegram_id)
+        name = manager.pseudonym if manager is not None else str(ctx.telegram_id)
+        dispatcher = await req.get(DoctorDispatcher)
+        try:
+            await dispatcher.cancel_question(
+                contact_id=contact_id,
+                reason_ru=full_ru,
+                sender_name=name,
+                sender_id=ctx.telegram_id,
+            )
+        except DoctorCaseNotFoundError:
+            # The record is the truth; the topic flip is cosmetic and a re-ask
+            # rebuilds the surface anyway.
+            logger.exception("cancel_question_surface_failed", contact_id=contact_id)
+    logger.info(
+        "producer_tool_cancel_question_completed",
+        manager_id=ctx.telegram_id,
+        contact_id=contact_id,
+    )
+    logger.info(
+        "doctor_question_cancelled",
+        contact_id=contact_id,
+        question_event_id=question.ask_event_id,
+    )
+    return _text(ProducerMsg.question_cancelled())
+
+
 def _latest_send_target(card: Any) -> tuple[int | None, int | None]:
     """(send_id, lab_id) — the ACTIVE send first, else the newest SENT_TO_LAB
     payload (a question may follow a closed round)."""
@@ -1696,6 +1788,20 @@ def register() -> None:
             input_schema=_ASK_DOCTOR_SCHEMA,
             roles=frozenset(),
             run=_run_ask_doctor,
+            surfaces=manager_surface,
+        ),
+        AssistantTool(
+            name="cancel_doctor_question",
+            description=(
+                "Withdraw the girl's OPEN doctor question — only while it is "
+                "unanswered. The reason is mandatory in both languages and "
+                "travels to the doctor as a named message. Once he answered, "
+                "the ruling is recorded and there is nothing to cancel. Use "
+                "after the ✅ confirm."
+            ),
+            input_schema=_CANCEL_QUESTION_SCHEMA,
+            roles=frozenset(),
+            run=_run_cancel_doctor_question,
             surfaces=manager_surface,
         ),
         AssistantTool(

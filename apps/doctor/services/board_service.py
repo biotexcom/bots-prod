@@ -878,24 +878,22 @@ class DoctorBoardService:
         if case is not None:
             snapshot = await self._case_repo.read_snapshot(case_id)
             if not snapshot.rounds and snapshot.header is not None:
-                await self._repaint_question_stage(
-                    case_id, cfg=self._cfg_for_doctor(case), glyph=glyph
-                )
+                await self.repaint_question_stage(case_id, glyph=glyph)
             # Scene 2 (she already has rounds): NO repaint — the title shows
             # her workup stage, not the question (item 14 / §4.9 mirror).
         await self._case_repo.set_pending_question(case_id, value=False)
 
-    async def _repaint_question_stage(
-        self, case_id: int, *, cfg: DoctorGroupConfig, glyph: str
-    ) -> None:
+    async def repaint_question_stage(self, case_id: int, *, glyph: str) -> None:
         """Flip the question-stage glyph on both cards and the topic title
         (f9 §4.6-3 / §4.9). Each target degrades on its own — a failed repaint
         is logged to the error topic, never raised."""
+        force_ru()
         snapshot = await self._case_repo.read_snapshot(case_id)
         header = snapshot.header
         case = await self._case_repo.get(case_id)
         if header is None or case is None:
             return
+        cfg = self._cfg_for_doctor(case)
         caption = (
             f"{glyph} "
             f"{board_caption(
