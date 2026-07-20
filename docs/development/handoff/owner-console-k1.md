@@ -28,7 +28,7 @@ K2; `/model`/`/account`/`/status`/workspaces/systemd are K3.
 - Session list: body = «№. name» ONLY (no status text/durations); buttons = number only, NATIVE color (`style="success"` green = working / `"danger"` red = idle), ≤5 per row; list message is ephemeral (deleted after use).
 - Create flow: order in «Main» → topic created → task text becomes topic's FIRST message → order+ack deleted from «Main» (desk stays clean).
 - Close flow: ALWAYS full confirmation; deletes topic + stops run; transcript on disk SURVIVES → `/resume` reopens into a fresh topic.
-- Rename: `/rename` INSIDE the topic (bot-FSM, `USER_IN_TOPIC`); input NOT forwarded to Claude; validation = full English sentences; error + offending message auto-delete after 3 s (prod transient-reply pattern), prompt stays.
+- Rename: `/rename` INSIDE the topic (bot-FSM, `CHAT_TOPIC` — prod switched from `USER_IN_TOPIC` in ф5а, 2026-07; in DM topics the FSM key is identical either way since chat == user in a private chat, and the surface is owner-gated regardless); input NOT forwarded to Claude; validation = full English sentences; error + offending message auto-delete after 3 s (prod transient-reply pattern), prompt stays.
 - UI language = ENGLISH, full unabbreviated texts. `_t(ru,uz)` deliberately NOT used — conscious, owner-approved exception (single-user surface); recorded in design §5.10.
 - Management (menu/FSM/confirms) is handled by the BOT and never forwarded to Claude; only plain text in a topic's normal mode goes to the session.
 - ConsolePool max 3 concurrent working sessions; 4th = honest «queued».
@@ -43,7 +43,7 @@ Write the zero-context TDD plan for design §3 changes **1–9 + partial 10 (eng
 1. `docs/development/plans/2026-07-06-owner-console-design.md` — the whole spec; §3.1 K1 row scopes this phase; §4.1–4.5 + 4.9 are K1's detail.
 2. `apps/qa/features/qa_assistant/handlers/handler.py` + `apps/qa/providers/qa_provider.py` — the closest working template (Telegram msg → Claude session → rendered answer; placeholder animation via `libs/llm/engine/claude_runner.py::run_once`).
 3. `libs/llm/engine/claude_process_manager.py` (esp. `_build_options`, `send()`, DI rule §15) + `libs/llm/engine/redis_session_store.py` (K1 adds a `"console"` surface Literal; pointer must key by CONSOLE SESSION id, not telegram_id — one owner, many sessions!).
-4. `libs/topics/topic_service.py` + `apps/lab/features/dialog/` — topic machinery + topic-scoped routing patterns (`message_thread_id`, `FSMStrategy.USER_IN_TOPIC`).
+4. `libs/topics/topic_service.py` + `apps/lab/features/dialog/` — topic machinery + topic-scoped routing patterns (`message_thread_id`, `FSMStrategy.CHAT_TOPIC` — the global strategy since ф5а).
 5. `~/.claude/skills/telegram-features/references/forum-topics.md` (private-chat topics 9.3/9.4 specifics, General methods) + `keyboards.md` (button `style` colors 9.4).
 6. `libs/telegram/llm_message.py::send_llm_text` (final-answer rendering, HTML + 4096 split) and `libs/templates/claude_banners.py` (error banners).
 7. Memory file `/root/.claude/projects/-root-clinic-bot/memory/project_owner_bridge_concept.md` — full owner-decision trail if any wording needs re-checking.

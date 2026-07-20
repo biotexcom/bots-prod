@@ -178,7 +178,11 @@ unread badges + pushes cover completion — owner decision). Flows:
 
 ### 4.5 Rename (№9)
 `/rename` valid only inside a session topic. Bot-FSM `waiting_rename` keyed per topic
-(`FSMStrategy.USER_IN_TOPIC` — prod pattern). While active, input in THAT topic goes to the bot,
+(`FSMStrategy.CHAT_TOPIC` — prod pattern since ф5а; the design originally said `USER_IN_TOPIC`,
+which prod has since abandoned. In DM topics the key is identical under either strategy — chat ==
+user in a private chat — and in the supergroup FALLBACK `CHAT_TOPIC` keeps the prod-proven
+topic-shared keying; the console is owner-gated, so non-owner input never reaches the FSM
+anyway). While active, input in THAT topic goes to the bot,
 never to Claude; `[↩️ Cancel]` button clears state. Validation errors are full English sentences
 («That name is 212 characters long. The maximum is 40 characters. Please send a shorter name.»)
 and follow the prod transient-reply rule: error + offending message deleted after 3 s, the
