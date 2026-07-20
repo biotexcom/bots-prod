@@ -61,6 +61,7 @@ from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
 from libs.llm.capture.model import DialogOutcome
 from libs.llm.engine.claude_runner import leave_claude_surface
+from libs.llm.mcp.registry import ToolSignals
 from libs.models.enums import Surface
 from libs.telegram.delete_messages import delete_messages_chunked
 from libs.telegram.direct_address import is_direct_address
@@ -85,7 +86,7 @@ _DECISION_KINDS: dict[ObserverProposalKind, DecisionKind] = {
 
 
 async def _commit_question_ruling(
-    signals: Any, board: DoctorBoardService, *, case_id: int
+    signals: ToolSignals, board: DoctorBoardService, *, case_id: int
 ) -> None:
     """f9 §4.6 steps 3-4: a ruling that ANSWERS a pre-entry question repaints her
     question surfaces ❓→🟢/🔴 and releases the sweep hold. A repeat-entry ruling

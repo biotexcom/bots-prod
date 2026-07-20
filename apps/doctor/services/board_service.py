@@ -274,8 +274,20 @@ class DoctorBoardService:
                         manager=manager,
                     ),
                 )
-            except TelegramBadRequest:
-                pass  # «not modified» — the freshly-created-topic path
+            except TelegramBadRequest as exc:
+                # Both server spellings, the lab-rename precedent: a re-title
+                # that changes nothing is the normal freshly-created-topic path
+                # and stays quiet. Any OTHER bad request is a real failure and
+                # must reach the error topic, not vanish here.
+                low = exc.message.lower()
+                if "not modified" in low or "not_modified" in low:
+                    logger.debug("doctor_topic_retitle_noop", case_id=case.id)
+                else:
+                    logger.error(
+                        "doctor_topic_retitle_failed",
+                        case_id=case.id,
+                        error=exc.message,
+                    )
             except _DEGRADE_ERRORS as exc:
                 logger.error(
                     "doctor_topic_retitle_failed", case_id=case.id, error=str(exc)
