@@ -26,7 +26,13 @@ from apps.potential.models.track_state import (
     PeriodState,
 )
 from apps.potential.models.treatment_state import TreatmentState
-from apps.potential.services.track_state.question_state import QuestionState
+from apps.potential.features.potential_pipeline.handlers.card import _blocking_popup
+from apps.potential.features.potential_pipeline.callbacks import CardAction
+from apps.potential.services.program_age_block import compute_program_age_block
+from apps.potential.services.track_state.question_state import (
+    QuestionState,
+    QuestionStateKind,
+)
 
 
 def _card(  # noqa: PLR0913 — a stub card carries one optional slot per track state
@@ -97,39 +103,31 @@ def test_doctor_rejected_card_body_renders_track_b_line_no_banner() -> None:
     assert "Не подходит по анализам" not in text
 
 
-def test_doctor_rejected_card_keyboard_has_8_buttons_with_danger_track_buttons() -> (
-    None
-):
-    """S14 Rule 1 — standard 8-button keyboard, track-action buttons red.
-
-    Phase 6 retired [📜 История] — layout dropped from 9 to 8 buttons.
-    5 track + edit + return + archive + back-to-list.
-    """
+def test_doctor_rejected_card_keyboard_keeps_exactly_three_buttons() -> None:
+    """f9 §4.8 (owner item 9): a full-stop card keeps EXACTLY three live
+    buttons — ✏️ анкета · 🗑 Архив · ◀ к списку. Everything else is REMOVED
+    (the old layout kept all 10, painted red)."""
     card = _card(
         CardMode.REJECTED,
         doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
     )
     kb = build_main_card_keyboard(card, webapp_url="https://example/webapp")
     flat = [b for row in kb.inline_keyboard for b in row]
-    assert len(flat) == 10
-    by_text = {b.text: b for b in flat}
-    track_labels = [
+    assert len(flat) == 3
+    texts = [b.text for b in flat]
+    assert MainCardTemplates.btn_archive() in texts
+    assert MainCardTemplates.btn_back_to_list() in texts
+    # No track / DIF / flight / transfer / return button survives the stop.
+    for gone in (
         "🌙💊",
         "🧪🥼🤒",
         MainCardTemplates.btn_other(),
         MainCardTemplates.btn_dif(),
         MainCardTemplates.btn_final(),
-    ]
-    for label in track_labels:
-        btn = by_text[label]
-        assert getattr(btn, "style", None) == "danger", (
-            f"track button {label!r} should be styled danger on rejected card"
-        )
-    # S25 Bug 2: all clickable buttons have explicit style (primary/danger/success).
-    # S42 Bug 10: archive primary, return_to_queue danger when doctor rejected.
-    assert by_text[MainCardTemplates.btn_archive()].style == "primary"
-    assert by_text[MainCardTemplates.btn_return_to_queue()].style == "danger"
-
+        MainCardTemplates.btn_transfer(),
+        MainCardTemplates.btn_return_to_queue(),
+    ):
+        assert gone not in texts
 
 def test_normal_mode_track_buttons_have_no_danger_style() -> None:
     """Sanity — normal cards with coke active must not get danger styling."""
@@ -143,3 +141,59 @@ def test_normal_mode_track_buttons_have_no_danger_style() -> None:
     by_text = {b.text: b for b in flat}
     for label in ("🧪🥼🤒", MainCardTemplates.btn_final()):
         assert by_text[label].style != "danger"
+
+
+def _pre_entry_stop_card() -> MagicMock:
+    """A girl the doctor closed on BOTH programs before any analyses."""
+    card = _card(CardMode.NORMAL)
+    card.question = QuestionState(
+        kind=QuestionStateKind.DENIED,
+        surrogate_denied_pre_entry=True,
+        donor_denied_pre_entry=True,
+    )
+    card.age_block = compute_program_age_block(
+        dob=None,
+        anketa_age=29,
+        effective_program=None,
+        donor_rejected=True,  # the pre-entry donor deny arrives here (§4.7)
+        today=date(2026, 7, 20),
+    )
+    return card
+
+
+def test_pre_entry_stopped_card_also_keeps_exactly_three_buttons() -> None:
+    kb = build_main_card_keyboard(
+        _pre_entry_stop_card(), webapp_url="https://example/webapp"
+    )
+    flat = [b for row in kb.inline_keyboard for b in row]
+    assert len(flat) == 3
+
+
+def test_the_two_stops_render_identical_keyboards() -> None:
+    # Owner item 9: both stops look the same.
+    reject = _card(
+        CardMode.REJECTED,
+        doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
+    )
+    kb_reject = build_main_card_keyboard(reject, webapp_url="https://example/webapp")
+    kb_pre = build_main_card_keyboard(
+        _pre_entry_stop_card(), webapp_url="https://example/webapp"
+    )
+    texts_reject = [b.text for row in kb_reject.inline_keyboard for b in row]
+    texts_pre = [b.text for row in kb_pre.inline_keyboard for b in row]
+    assert texts_reject == texts_pre
+
+
+def test_a_stale_press_pops_the_popup_matching_the_stop_cause() -> None:
+    # f9 §4.8: «до анализов» for the pre-entry stop, the shipped wording for a
+    # real d1 reject — the manager must be able to tell them apart.
+    assert _blocking_popup(_pre_entry_stop_card(), CardAction.ANALYSES_MENU) == (
+        "🔴 Врач отказал до анализов — девушку можно только в архив"
+    )
+    reject = _card(
+        CardMode.REJECTED,
+        doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
+    )
+    assert _blocking_popup(reject, CardAction.ANALYSES_MENU) == (
+        "🔴 Врач отказал — девушку можно только в архив"
+    )

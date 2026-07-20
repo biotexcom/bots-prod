@@ -358,12 +358,10 @@ def test_normal_mode_keyboard_row_count() -> None:
 # unreachable in the UI (contact filters out via `status='in_program'`).
 
 
-def test_keyboard_rejected_uses_standard_layout_with_danger_track_buttons() -> None:
-    """S14 Rule 1 — REJECTED no longer has its own 4-button layout.
-
-    The 9-button standard layout (4 track + history + edit + return + archive
-    + back-to-list) is used; the four track-action buttons are styled
-    `danger`. Manager finalises via [↩️ В обзвон] / [🗑 В архив] (S17).
+def test_keyboard_rejected_keeps_exactly_the_three_stop_buttons() -> None:
+    """f9 §4.8 (owner item 9) — a full-stop card keeps EXACTLY three live
+    buttons: ✏️ анкета · 🗑 Архив · ◀ к списку. The former layout kept all ten,
+    painted red; the owner replaced it so the one intended exit is obvious.
     """
     card = PotentialCardData(
         contact=Contact(
@@ -388,12 +386,11 @@ def test_keyboard_rejected_uses_standard_layout_with_danger_track_buttons() -> N
     kb = build_main_card_keyboard(card, webapp_url="https://example.test")
     flat = [b for row in kb.inline_keyboard for b in row]
     texts = [b.text for b in flat]
+    assert len(flat) == 3
     assert any("Изменить" in t for t in texts)
     assert any("архив" in t.lower() for t in texts)
     assert any("К списку" in t for t in texts)
-    assert any("🌙💊" in t for t in texts)
-    danger_styles = [b.style for b in flat if "🌙💊" in b.text]
-    assert danger_styles == ["danger"]
+    assert not any("🌙💊" in t for t in texts)
 
 
 # S14 Task 5.4: `test_keyboard_not_joined_has_edit_return_history_back`

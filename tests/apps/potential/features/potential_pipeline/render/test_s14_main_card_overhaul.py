@@ -199,7 +199,7 @@ class TestWaitingCokeButtonStyle:
 class TestDoctorRejectedDanger:
     """S14 Rule 1 — doctor-rejected card has danger-styled track buttons."""
 
-    def test_rejected_card_buttons_styled_danger(self) -> None:
+    def test_rejected_card_keeps_only_the_three_stop_buttons(self) -> None:
         card = PotentialCardData(
             contact=_contact(),
             phones=[],
@@ -211,10 +211,9 @@ class TestDoctorRejectedDanger:
             final=None,
             mode=CardMode.NORMAL,
         )
+        # f9 §4.8 (owner item 9): the stop card no longer paints everything
+        # red — it REMOVES everything but ✏️ анкета · 🗑 Архив · ◀ к списку.
         kb = build_main_card_keyboard(card)
-        track_buttons = kb.inline_keyboard[0] + kb.inline_keyboard[1]
-        for btn in track_buttons:
-            assert getattr(btn, "style", None) == "danger", (
-                f"Button '{btn.text}' not styled danger: "
-                f"style={getattr(btn, 'style', None)}"
-            )
+        flat = [b for row in kb.inline_keyboard for b in row]
+        assert len(flat) <= 3
+        assert all("🥼" not in b.text and "🌙" not in b.text for b in flat)
