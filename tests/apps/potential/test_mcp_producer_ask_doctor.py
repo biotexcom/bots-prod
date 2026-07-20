@@ -1,0 +1,289 @@
+"""f9 §4.1 — `ask_doctor`: the manager's pre-entry question to the girl's doctor.
+
+The seatbelt ORDER is the unit under test (mock at the service boundary, deps
+resolved through a fresh request sub-container, C15) — code belts run BEFORE the
+doctor is ever bothered (item 4).
+"""
+
+from __future__ import annotations
+
+import importlib
+from datetime import UTC, date, datetime
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
+
+from apps.potential.mcp_producer_messages import ProducerMsg
+from apps.potential.models.candidate_event import CandidateEvent
+from apps.potential.models.enums import EventType, TrackBStageKind
+from apps.potential.repositories.passport_repo import (
+    PassportRecord,
+    PassportRepository,
+)
+from apps.potential.repositories.protocols import EventWriter
+from apps.potential.services.protocols import CardFetcher
+from libs.doctor_link import DoctorDispatcher, QuestionAsk
+from libs.llm.mcp.registry import ToolContext, all_tools, clear_registry
+from libs.models.enums import Surface
+from libs.repositories.protocols import ManagerAuthChecker
+
+
+class _Mocks:
+    def __init__(self) -> None:
+        self.fetcher = AsyncMock()
+        self.passports = AsyncMock(spec=PassportRepository)
+        self.events = AsyncMock()
+        self.doctor_dispatcher = AsyncMock()
+        self.doctor_dispatcher.ask_question.return_value = 909
+        self.managers = AsyncMock()
+
+
+class _Deps(Provider):
+    def __init__(self, m: _Mocks) -> None:
+        super().__init__()
+        self._m = m
+
+    @provide(scope=Scope.REQUEST)
+    def fetcher(self) -> CardFetcher:
+        return self._m.fetcher
+
+    @provide(scope=Scope.REQUEST)
+    def passports(self) -> PassportRepository:
+        return self._m.passports
+
+    @provide(scope=Scope.REQUEST)
+    def events(self) -> EventWriter:
+        return self._m.events
+
+    @provide(scope=Scope.REQUEST)
+    def doctor_dispatcher(self) -> DoctorDispatcher:
+        return self._m.doctor_dispatcher
+
+    @provide(scope=Scope.REQUEST)
+    def managers(self) -> ManagerAuthChecker:
+        return self._m.managers
+
+
+def _passport_row(*, dob: date | None) -> PassportRecord:
+    return PassportRecord(
+        id=44,
+        contact_id=101,
+        surname="KARIMOVA",
+        given_name="AZIZA",
+        patronymic=None,
+        dob=dob,
+        passport_no="AB1234567",
+        doc_type="international",
+        mrz=None,
+        telegram_file_id="tg-passport-1",
+        created_at=None,
+    )
+
+
+def _question_event(eid: int = 10) -> CandidateEvent:
+    return CandidateEvent(
+        id=eid,
+        contact_id=101,
+        event_type=EventType.DOCTOR_MESSAGE,
+        payload={
+            "direction": "manager",
+            "text_ru": "можно ли её?",
+            "question": {"kind": "pre_entry", "program": "surrogate"},
+        },
+        created_at=datetime(2026, 7, 20, tzinfo=UTC),
+        created_by=777,
+    )
+
+
+def _card(*, age: int | None = 24, events: list[CandidateEvent] | None = None) -> Any:
+    card = MagicMock()
+    card.analyses.kind = TrackBStageKind.EMPTY
+    card.contact.age = age
+    card.contact.name = "Азиза"
+    card.events = events or []
+    return card
+
+
+@pytest.fixture
+def mocks() -> _Mocks:
+    m = _Mocks()
+    m.fetcher.fetch_card.return_value = _card()
+    m.passports.latest_for_contact.return_value = _passport_row(dob=date(2000, 1, 2))
+    m.events.append.return_value = 500
+    m.managers.get_by_telegram_id.return_value = MagicMock(pseudonym="Дана")
+    return m
+
+
+@pytest.fixture
+async def container(mocks: _Mocks) -> Any:
+    c = make_async_container(_Deps(mocks))
+    yield c
+    await c.close()
+
+
+@pytest.fixture
+def tools(container: AsyncContainer) -> dict[str, Any]:
+    clear_registry()
+    import apps.potential.mcp_producer_tools as mod
+
+    importlib.reload(mod)
+    return {t.name: t for t in all_tools()}
+
+
+def _ctx(
+    container: AsyncContainer,
+    *,
+    confirmed: bool = True,
+    file_id: str | None = None,
+) -> ToolContext:
+    return ToolContext(
+        telegram_id=777,
+        bot=AsyncMock(),
+        surface=Surface.MANAGER_ANALYSES,
+        container=lambda: container(),
+        contact_id=101,
+        confirmed=confirmed,
+        file_id=file_id,
+    )
+
+
+def _args(**over: Any) -> dict[str, Any]:
+    base: dict[str, Any] = {
+        "text_ru": "можно ли её в сурмаму при гипертонии?",
+        "text_uz": "gipertoniya bilan surmama mumkinmi?",
+        "program": "surrogate",
+        "kind": "pre_entry",
+    }
+    base.update(over)
+    return base
+
+
+def _text_of(result: Any) -> str:
+    return str(result["content"][0]["text"])
+
+
+async def test_ask_doctor_is_registered_on_the_manager_surface(
+    tools: dict[str, Any],
+) -> None:
+    assert "ask_doctor" in tools
+
+
+async def test_happy_path_asks_the_doctor_and_writes_the_question_event(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    result = await tools["ask_doctor"].run(_args(), _ctx(container))
+
+    ask = mocks.doctor_dispatcher.ask_question.await_args.args[0]
+    assert isinstance(ask, QuestionAsk)
+    assert ask.contact_id == 101
+    assert ask.program == "surrogate"
+    assert ask.sender_name == "Дана"
+    assert ask.passport_file_id == "tg-passport-1"
+
+    payload = mocks.events.append.await_args.kwargs["payload"]
+    assert payload["direction"] == "manager"
+    assert payload["question"] == {
+        "kind": "pre_entry",
+        "program": "surrogate",
+        "repeat": None,
+    }
+    assert payload["topic_message_id"] == 909
+    assert "909" in _text_of(result)
+    assert not result.get("is_error")
+
+
+async def test_a_second_ask_is_refused_while_one_is_open(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # f9 §4.1 belt 2 — ONE open question per girl; the doctor is not bothered.
+    mocks.fetcher.fetch_card.return_value = _card(events=[_question_event()])
+
+    result = await tools["ask_doctor"].run(_args(), _ctx(container))
+
+    assert ProducerMsg.QUESTION_ALREADY_OPEN in _text_of(result)
+    mocks.doctor_dispatcher.ask_question.assert_not_awaited()
+    mocks.events.append.assert_not_awaited()
+
+
+async def test_repeat_entry_without_its_two_facts_is_an_error(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # §4.18-C1 re-homed: a repeat ask needs when she gave birth + whether it
+    # was a cesarean.
+    result = await tools["ask_doctor"].run(
+        _args(kind="repeat_entry", repeat_source="history"), _ctx(container)
+    )
+
+    assert ProducerMsg.REPEAT_FACTS_REQUIRED in _text_of(result)
+    mocks.doctor_dispatcher.ask_question.assert_not_awaited()
+
+
+async def test_repeat_entry_with_its_facts_rides_through(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    await tools["ask_doctor"].run(
+        _args(
+            kind="repeat_entry",
+            repeat_source="history",
+            repeat_birth="2024-03",
+            repeat_cesarean=True,
+        ),
+        _ctx(container),
+    )
+
+    payload = mocks.events.append.await_args.kwargs["payload"]
+    assert payload["question"]["repeat"] == {
+        "source": "history",
+        "birth": "2024-03",
+        "cesarean": True,
+    }
+
+
+async def test_a_donor_ask_for_a_girl_over_31_never_reaches_the_doctor(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    # f9 §4.1 belt 3 (item 4): the age gates answer instantly, in code.
+    mocks.passports.latest_for_contact.return_value = _passport_row(
+        dob=date(1992, 1, 2)
+    )
+    mocks.fetcher.fetch_card.return_value = _card(age=34)
+
+    result = await tools["ask_doctor"].run(_args(program="donor"), _ctx(container))
+
+    # A refusal is a NORMAL text result the brain relays (module docstring).
+    assert "donor age 34 exceeds" in _text_of(result)
+    mocks.doctor_dispatcher.ask_question.assert_not_awaited()
+    mocks.events.append.assert_not_awaited()
+
+
+async def test_a_pre_confirm_turn_is_refused(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    result = await tools["ask_doctor"].run(
+        _args(), _ctx(container, confirmed=False)
+    )
+
+    assert ProducerMsg.NOT_CONFIRMED in _text_of(result)
+    mocks.doctor_dispatcher.ask_question.assert_not_awaited()
+
+
+async def test_a_captured_file_rides_along_code_supplied(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    await tools["ask_doctor"].run(_args(), _ctx(container, file_id="tg-file-9"))
+
+    ask = mocks.doctor_dispatcher.ask_question.await_args.args[0]
+    assert list(ask.files) == [("tg-file-9", "document")]
+    payload = mocks.events.append.await_args.kwargs["payload"]
+    assert payload["file_ids"] == ["tg-file-9"]
+
+
+async def test_missing_text_is_an_error(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    result = await tools["ask_doctor"].run(_args(text_ru="  "), _ctx(container))
+
+    assert result.get("is_error")
+    mocks.doctor_dispatcher.ask_question.assert_not_awaited()

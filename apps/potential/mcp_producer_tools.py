@@ -14,10 +14,11 @@ brain's pre-composed [[TOAST: …]], flashed on press."""
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Sequence
 from dataclasses import asdict
 from datetime import date
-from typing import Any, get_args
+from typing import Any, NamedTuple, get_args
 
 import structlog
 
@@ -41,9 +42,17 @@ from apps.potential.services.track_state.fold import compute_unseen_lab_msgs
 from apps.potential.services.track_state.pending_verdict import (
     pending_doctor_verdict,
 )
+from apps.potential.services.track_state.question_state import (
+    QuestionStateKind,
+    compute_question_state,
+)
 from apps.potential.services.track_state.verdict_plan import compute_verdict_plan
 from libs.core.timezone import TASHKENT, business_today
-from libs.doctor_link import DoctorCaseNotFoundError, DoctorDispatcher
+from libs.doctor_link import (
+    DoctorCaseNotFoundError,
+    DoctorDispatcher,
+    QuestionAsk,
+)
 from libs.files.repo import FilesRepository
 from libs.flows.observer_proposals import ProposalPressSide
 from libs.lab_link import LabDispatcher, LabLinkProgram, LabNotLoadedError
@@ -1141,6 +1150,191 @@ async def _run_deliver_to_doctor(args: dict[str, Any], ctx: ToolContext) -> Tool
     return _text(ProducerMsg.delivered(posted))
 
 
+_ASK_DOCTOR_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "text_ru": {
+            "type": "string",
+            "description": "the question to the doctor, Russian",
+        },
+        "text_uz": {
+            "type": "string",
+            "description": "the card mirror of the question, Uzbek",
+        },
+        "program": {
+            "enum": _PROGRAMS,
+            "description": "which program the ask concerns — REQUIRED",
+        },
+        "kind": {
+            "enum": ["pre_entry", "repeat_entry", "other"],
+            "description": "what gets recorded from the answer",
+        },
+        "repeat_source": {
+            "enum": ["history", "manager"],
+            "description": (
+                "repeat_entry only: completed program seen in HISTORY, or the "
+                "manager's word with nothing on record"
+            ),
+        },
+        "repeat_birth": {
+            "type": "string",
+            "description": "repeat_entry only: when she gave birth, YYYY-MM",
+        },
+        "repeat_cesarean": {
+            "type": "boolean",
+            "description": "repeat_entry only: was it a cesarean",
+        },
+    },
+    "required": ["text_ru", "text_uz", "program", "kind"],
+}
+
+_ASK_KINDS = ("pre_entry", "repeat_entry", "other")
+_REPEAT_BIRTH_RE = re.compile(r"^\d{4}-\d{2}$")
+
+
+def _repeat_facts(args: dict[str, Any]) -> dict[str, Any] | None:
+    """The two mandatory repeat-entry facts (§4.18-C1), or None when either is
+    missing — a repeat ask without them wastes the doctor's turn."""
+    source = args.get("repeat_source")
+    birth = str(args.get("repeat_birth") or "")
+    cesarean = args.get("repeat_cesarean")
+    if (
+        source not in ("history", "manager")
+        or not _REPEAT_BIRTH_RE.match(birth)
+        or not isinstance(cesarean, bool)
+    ):
+        return None
+    return {"source": source, "birth": birth, "cesarean": cesarean}
+
+
+class _AskArgs(NamedTuple):
+    """The validated `ask_doctor` arguments (parsing split out of the runner)."""
+
+    text_ru: str
+    text_uz: str
+    program: str
+    kind: str
+    repeat: dict[str, Any] | None
+
+
+def _parse_ask_args(args: dict[str, Any]) -> _AskArgs | ToolResult:
+    """Validate the model's `ask_doctor` args, or the error text naming the one
+    thing that is missing (the brain re-asks for exactly that)."""
+    text_ru = str(args.get("text_ru", "") or "").strip()
+    text_uz = str(args.get("text_uz", "") or "").strip()
+    if not text_ru:
+        return _error(ProducerMsg.TEXT_RU_REQUIRED)
+    if not text_uz:
+        return _error(ProducerMsg.TEXT_UZ_REQUIRED)
+    program = str(args.get("program", "") or "")
+    if program not in _PROGRAMS:
+        return _error(ProducerMsg.unknown_program(program, _PROGRAMS))
+    kind = str(args.get("kind", "") or "")
+    if kind not in _ASK_KINDS:
+        return _error(ProducerMsg.ask_kind_unknown(kind, list(_ASK_KINDS)))
+    repeat = None
+    if kind == "repeat_entry":
+        repeat = _repeat_facts(args)
+        if repeat is None:
+            return _error(ProducerMsg.REPEAT_FACTS_REQUIRED)
+    return _AskArgs(text_ru, text_uz, program, kind, repeat)
+
+
+async def _run_ask_doctor(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
+    """f9 §4.1: the manager's doctor-bound question about the girl, BEFORE any
+    lab workup. Her first question births her doctor topic (§4.3). Every belt —
+    one open question, the age/program gates — runs in CODE, before the doctor
+    is bothered (item 4)."""
+    logger.info(
+        "producer_tool_ask_doctor_started",
+        manager_id=ctx.telegram_id,
+        contact_id=ctx.contact_id,
+        args=args,
+    )
+    if (refusal := _not_confirmed(ctx, "ask_doctor")) is not None:
+        return refusal
+    if (refusal := _no_contact(ctx, "ask_doctor")) is not None:
+        return refusal
+    contact_id = ctx.contact_id
+    assert contact_id is not None  # narrowed by _no_contact
+    parsed = _parse_ask_args(args)
+    if not isinstance(parsed, _AskArgs):
+        return parsed
+    text_ru, text_uz, program, kind, repeat = parsed
+    async with ctx.container() as req:
+        fetcher = await req.get(CardFetcher)
+        card = await fetcher.fetch_card(
+            contact_id=contact_id, telegram_id=ctx.telegram_id
+        )
+        # Belt 1 (§4.14-10): ONE open question per girl.
+        if compute_question_state(card.events).kind is QuestionStateKind.OPEN:
+            return _refuse(
+                ctx, "ask_doctor", contact_id, ProducerMsg.QUESTION_ALREADY_OPEN
+            )
+        # Belt 2 (item 4): the age/program gates answer in code, instantly.
+        passports = await req.get(PassportRepository)
+        row = await passports.latest_for_contact(contact_id)
+        block = _program_gate(
+            program, row.dob if row else None, card.contact.age, card.events
+        )
+        if block is not None:
+            return _refuse(ctx, "ask_doctor", contact_id, block)
+        managers = await req.get(ManagerAuthChecker)
+        manager = await managers.get_by_telegram_id(ctx.telegram_id)
+        name = manager.pseudonym if manager is not None else str(ctx.telegram_id)
+        files: list[tuple[str, str]] = []
+        if ctx.file_id is not None:
+            files.append(
+                (ctx.file_id, "photo" if ctx.file_kind == "photo" else "document")
+            )
+        dispatcher = await req.get(DoctorDispatcher)
+        # A mis-seeded registry is a BUG, not a manager-facing refusal — it
+        # rides the mcp_tool_crashed choke point.
+        posted = await dispatcher.ask_question(
+            QuestionAsk(
+                contact_id=contact_id,
+                program=program,  # type: ignore[arg-type]
+                text_ru=text_ru,
+                sender_name=name,
+                sender_id=ctx.telegram_id,
+                girl_name=card.contact.name or "",
+                manager=name,
+                passport_file_id=row.telegram_file_id if row else None,
+                files=files,
+            )
+        )
+        ctx.signals.deliver_committed = True
+        ctx.signals.delivered_message_id = posted
+        events = await req.get(EventWriter)
+        await events.append(
+            contact_id=contact_id,
+            event_type=EventType.DOCTOR_MESSAGE,
+            payload={
+                "direction": "manager",
+                "section": "doctor",
+                "text_ru": text_ru,
+                "text_uz": text_uz,
+                "sender_name": name,
+                "file_ids": [ctx.file_id] if ctx.file_id else [],
+                "topic_message_id": posted,
+                "group_key": posted,
+                "answers_topic_message_id": None,
+                "dialog_id": ctx.signals.dialog_id,
+                "question": {"kind": kind, "program": program, "repeat": repeat},
+            },
+            created_by=ctx.telegram_id,
+        )
+    logger.info(
+        "producer_tool_ask_doctor_completed",
+        manager_id=ctx.telegram_id,
+        contact_id=contact_id,
+        program=program,
+        kind=kind,
+        topic_message_id=posted,
+    )
+    return _text(ProducerMsg.question_sent(posted))
+
+
 def _latest_send_target(card: Any) -> tuple[int | None, int | None]:
     """(send_id, lab_id) — the ACTIVE send first, else the newest SENT_TO_LAB
     payload (a question may follow a closed round)."""
@@ -1488,6 +1682,20 @@ def register() -> None:
             input_schema=_CLOSE_SCHEMA,
             roles=frozenset(),
             run=_run_close_send,
+            surfaces=manager_surface,
+        ),
+        AssistantTool(
+            name="ask_doctor",
+            description=(
+                "Ask the girl's DOCTOR a question BEFORE any lab workup "
+                "(repeat entry, pre-entry health, program asks). The girl must "
+                "be open in the dialog; her first question creates her doctor "
+                "topic. Code verifies: one open question, age gates, repeat "
+                "facts. Use after the ✅ confirm."
+            ),
+            input_schema=_ASK_DOCTOR_SCHEMA,
+            roles=frozenset(),
+            run=_run_ask_doctor,
             surfaces=manager_surface,
         ),
         AssistantTool(
