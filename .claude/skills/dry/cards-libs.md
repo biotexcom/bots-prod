@@ -213,12 +213,10 @@
 **Card scope:** paths `libs/telegram/dm_files.py` · verified `59aa1096`
 - **Use when:** a `text` + `(file_id, kind)` files must go out as a NAMED DM
   (plain `bot.*`, NOT the 20/min group budget) — `send_named_dm(bot, chat_id,
-  text, files)` applies locked rule 8 and returns the posted message ids: no
-  files → one text message; text + 1 file → one captioned send; text + N
-  same-kind → one album (caption on the first item); oversize caption or mixed
-  kinds → the text message first, then bare files. Two surfaces share it: the
-  doctor manager-relay (`RelayExecutor._compose_dm` is now a thin wrapper) and
-  the lab General manager relay (f8c Task 12).
+  text, files)` applies locked rule 8 and returns the message ids (0 files → text;
+  1 file → captioned; N same-kind → album; oversize/mixed → text then bare files).
+  Two surfaces share it: the doctor manager-relay (`RelayExecutor._compose_dm` is
+  now a thin wrapper) and the lab General manager relay (f8c Task 12).
 - **Extension points:** none — one composer + a private `_send_one` kind
   dispatch. Reuses `libs.telegram.media_albums.input_media_for` for the album
   arm.
@@ -245,8 +243,7 @@
   and with an unknown→🩺 fallback by the doctor.
 - **NOT for / do not merge with:** the per-surface FLAVOR — `force_uz`/`force_ru`,
   status/verdict glyphs, `base_caption`/`board_caption` (HTML-escape), the lab's
-  arrival/no-show button rows. The potential-pipeline manager cards are the
-  rule-of-three THIRD surface but were NOT migrated (different card model —
-  revisit if a 4th appears).
+  arrival/no-show rows. Potential-pipeline cards are the 3rd surface but were NOT
+  migrated (different model — revisit if a 4th appears).
 - **Example** (doctor `_topic_btn`): `topic_jump_button(topic_lbl,
   jump_url=jump_url, callback_data=DoctorCardCb(...).pack())`.

@@ -178,7 +178,7 @@ operator can never reach it.
 
 ## f8b — deliveries map + reply resolution (girl topics)
 
-`board_service.py::deliver_message` (`_post` returns `(text_msg_id, file_msg_ids)`) writes to `call_bot.delivered_refs` (row 16): one `manager_msg` ref for the text (`ref={sender_id, event_id: null}`) + one `file` ref per posted file. A `sender_id` kwarg (the person whose words these are) rides down from the producer/RelayExecutor. General deliveries store `thread_id=NULL` (C4). All writes ride the degrading `record_delivered_ref` (C15). On a lab GIRL topic, the batch runner (`runner.py::_resolve_lab_replies`, `send is not None` — C13) resolves each incoming reply against the map, so a reply onto a bot-delivered file composes `(reply to: file N — label)` into the INPUT (`delivered_refs.reply_line_suffix`); the General thread is excluded until f8c. See `system/apps/doctor/observer.md` (f8b — file triage).
+`board_service.py::deliver_message` (`_post` returns `(text_msg_id, file_msg_ids)`) writes to `call_bot.delivered_refs` (row 16): one `manager_msg` ref for the text (`ref={sender_id, event_id: null}`) + one `file` ref per posted file. A `sender_id` kwarg (the person whose words these are) rides down from the producer/RelayExecutor. General deliveries store `thread_id=NULL` (C4). All writes ride the degrading `record_delivered_ref` (C15). On a lab GIRL topic, the batch runner (`runner.py::_resolve_lab_replies`, `send is not None` — C13) resolves each incoming reply against the map, so a reply onto a bot-delivered file composes `(reply to: file N — label)` into the INPUT (`delivered_refs.reply_line_suffix`). **f8c:** `_resolve_lab_replies` now runs on the General thread too (the `send is None` early-return dropped), and a General `RELAY_OUT` confirm reads a reply-ref back to its recipient — a `manager_msg` ref's `sender_id` (manager route) or its stored `RelayOrigin` (doctor route, `delivered_refs.latest_with_origin`). See `system/apps/doctor/observer.md` (f8b — file triage; f8c — LAB PARITY).
 
 ## Bot API surface
 
@@ -224,15 +224,21 @@ per-topic conductor (`system/libs/flows/topic-turns.md`); the batch runner
 observer STATE lines for THIS topic (f7 — `runner.py::_with_observer_head`;
 see `system/apps/doctor/observer.md`) + ОЖИДАЕТСЯ + INPUT (raw lines with
 inline reply quotes). Observer semantics (f7): `observer=True` deps (an unsure
-raise gets `[✏️][◀]`), the posted reply writes a fate row (surface `lab`;
-the girl-less General thread passes no hook — proposal-free, C26). The buttons
+raise gets `[✏️][◀]`), the posted reply writes a fate row (surface `lab`).
+**f8c LAB PARITY (Task 11):** the girl-less General thread is NO LONGER proposal-free
+— `_lab_observer_seam` now builds the fate-hook seam for the General slot too, so a
+girl-less operator confirm raises a `RELAY_OUT` proposal (recipient `manager` or
+`doctor`) exactly as a girl topic does, carrying `pending_files` for a file glanced on
+the thread. The C26 «General passes no hook» rule is retired. The buttons
 are the LAB OPERATOR's only (f8a §4.1 R5): `_require_lab_operator` gates
 ✅/✏️/◀, a non-operator press → `lab_press_refused_not_operator` + a no-access
 toast, buttons survive. `_confirm_gate` resolves the pressed row by its OWN
 message id (`pending_by_msg_id`); a superseded press with a newer pending row →
-outdated toast + strip (`observer_outdated_press`); a press in the General
-thread (`thread_id=None`, which owns no proposal) is dropped + logged
-(`lab_confirm_general_ignored`) — no crash. The confirm is pure-code committed
+outdated toast + strip (`observer_outdated_press`). **f8c (Task 12):** a General-thread
+✅ (`thread_id=None`) on a `RELAY_OUT` row is NO LONGER ignored — it runs
+`_run_general_relay` (recipient resolution → refusal `relay_no_recipient` toast if
+unresolved, else delete-at-press + delivery under the topic lock; see
+`system/apps/doctor/observer.md` §f8c). The GIRL-topic confirm is pure-code committed
 on ✅ under the topic lock (`run_exclusive` — commit-what-is-on-screen): f8a §4.3
 SINK-FIRST — `[[FACTS: {"text_ru": …}]]` writes to the sink as `lab_message`
 (girl topics only) BEFORE any group edit, so the manager's badge lights first;
@@ -241,7 +247,10 @@ DELETES the confirm screen + every earlier bot draft. NO final Uzbek body is
 reposted and NO sent-stamp is appended (retired) — the sink event is the record,
 the operator's own human messages stay. ◀ writes `cancelled`; ✏️ is silent
 (the old hint toast is dead, f7 locked rule 11). Files keep the intake path
-(the board router wins first-match; the dialog handles TEXT only). Router
+(the board router wins first-match; the dialog handles TEXT only). **f8c (row 30):** a
+file in the General thread is NOT a girl-topic intake — the board router hands it to
+`LabIntakeService.intake_general_file` (girl-less total-capture + a `[file f<id>]`
+glance marker pushed into the General observer; see `intake.md` §3). Router
 priority: `lab_board=0`, `lab_dialog=1`.
 
 ## Logging

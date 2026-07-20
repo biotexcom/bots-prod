@@ -82,9 +82,8 @@ lab (her card appears on the lab board) and the whole dialog collapses into a
 fresh main card. The grey flash (toast) on ✅ says what the assistant is
 DOING, in its own words; the refreshed card is the sign everything completed.
 
-**A note for the lab:** optional — a single 💬 offer the manager may answer
-or ignore; it never blocks the send. If she writes one, the lab sees it on the
-girl's card as a 📝 line.
+**A note for the lab:** optional — a single 💬 offer the manager may answer or ignore;
+it never blocks the send. If she writes one, the lab sees it on the girl's card as a 📝 line.
 
 **If something goes wrong** (the model fails, or the confirm did not actually
 dispatch): the "could not process" banner (strings table) with edit + cancel —
@@ -143,9 +142,10 @@ manager's own question) that question quoted back. Two buttons per item:
 `Reply` opens the dialog seeded with that question — the confirmed answer
 lands in the doctor's group quoting his message; `Read` marks just that item
 as seen and removes it (the manager decides per item what needs an answer).
-She can also ASK the doctor from the same dialog — the assistant confirms the
-text and delivers it signed with her name; the doctor may likewise send her a
-personal message signed with his name (a normal Telegram DM).
+She can also ASK the doctor from the same dialog — the assistant confirms the text and
+delivers it signed with her name; the doctor may likewise DM her back signed with his name.
+The **lab** does the same for a general question it handles for everyone (not about one girl
+on a card): its answer comes back as a signed DM, so it is never lost for want of a card.
 
 | RU | UZ |
 |---|---|

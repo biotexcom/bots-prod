@@ -21,15 +21,17 @@ the queue/retry, and the invariants. English-only; never shipped as a skill.
    its resolution) → `board/intake_batch.submit_file(...)` (fix-2a item 12, owner
    2026-07-08). The handler answers instantly; the burst collector
    (`intake_batch.py`) buffers the send's drops until the pack is complete (quiet
-   window `_QUIET_WINDOW_S`=1.5 s, restarted on every arrival — Telegram sends no
-   "pack finished" signal; albums and ungrouped runs alike), then under the
-   per-send `asyncio.Lock` posts ONE ⏳ anchor reply under EACH file (arrival
-   order — nothing wedges between the pack's files) and processes them strictly
-   sequentially, passing each anchor as `reply_message_id` + a rotating `seq`.
-   Each file carries exactly ONE dynamic reply (its ladder) and nothing else — no
-   batch header, no «received» frame. A failed anchor post (incl. network/5xx
-   transients) degrades to None (intake self-heals by posting its own) — it never
-   kills the flush. Flushes run as supervised f&f tasks (`_BATCH_TASKS`, drained
+   window `_QUIET_WINDOW_S` = `topic_turns.QUIET_WINDOW_S` = 3.0 s, restarted on every
+   arrival — Telegram sends no "pack finished" signal; albums and ungrouped runs
+   alike; the one debounce constant is now shared with the observer conductor), then
+   under the per-send `asyncio.Lock` processes the files strictly SEQUENTIALLY in
+   arrival order. **f8c LAB PARITY — silent intake (Task 2/3):** the ⏳-anchor ladder
+   is GONE. The collector posts NO reply at arrival and threads NO `reply_message_id`
+   through; each file is captured + read silently, and the service posts exactly ONE
+   outcome reply at the end (`_post_outcome_reply`, §8), or stays silent when there is
+   nothing to say (a known-file reuse, a glance fork). `source_message_id` (the
+   dropped file's own message id) replaces the retired anchor as the reply target.
+   Flushes run as supervised f&f tasks (`_BATCH_TASKS`, drained
    in the E2E harness). Durability (owner 2026-07-08, restart-loss fix): every
    drop is JOURNALED AT ARRIVAL — `submit_file` awaits
    `LabIntakeService.journal_drop` (a `lab_intake_queue` row born 'processing',
@@ -80,21 +82,23 @@ surface; QA alone stays Opus; escape hatch = revert one builder line to
 
 `intake_file(*, send_id, file_id, file_kind, group_id, thread_id, operator_id,
 mime="application/octet-stream", reply_message_id=None, source_message_id=None,
-attempt=0) -> bool` (conduit-1a added `mime`; fix-2 added `source_message_id` to
-anchor the ladder). **fix-2 §4.11а/§4.11б — journal FIRST OF ALL:** the queue row
-is born before the download, so EVERY later failure (now including the download)
-leaves a claimable row and edits the operator-visible ladder. The order:
+conductor=None, attempt=0) -> bool` (conduit-1a added `mime`; fix-2 added
+`source_message_id`; f8c row 24 repurposes it to anchor the ONE outcome reply now
+that the ladder is gone, and adds the `conductor` seam for the glance fork).
+**fix-2 §4.11а/§4.11б — journal FIRST OF ALL:** the queue row is born before the
+download, so EVERY later failure (now including the download) leaves a claimable
+row. The order (f8c row 24 — silent intake: no per-stage reply edits; ONE outcome
+reply at the end, or silence on a reuse/fork):
 1. **Journal first-of-all (attempt 0 only):** `repo.enqueue(reply_message_id=NULL,
    category="transient", next_attempt_at=now + PROCESSING_DEADLINE_S=900 s,
    status="processing")` — only Postgres can fail before it. Born `processing`, due
    at the crash deadline; a clean run marks it done long before then. One row per
    file, ever. `lab_intake_journaled` logs `queue_id`. (`JOURNAL_GRACE_S` retired.)
-2. **The ladder anchor** — the burst collector normally PRE-POSTED it under the
-   file (born as a ⏳ waiting frame — no «received» stage, owner 2026-07-08);
-   `_ensure_reply` reuses an existing reply UNTOUCHED and only births a fresh one
-   (⏳, ANCHORED on the file message via `ReplyParameters`, BEFORE the download —
-   never silence) when none exists: a failed anchor post, or a poller retry whose
-   reply was lost. `set_queue_reply(queue_id, reply_id)` fills the anchor.
+2. **No anchor (f8c row 24).** The collector posts nothing at arrival and the service
+   threads no `reply_message_id`. Processing runs silent; the single outcome reply is
+   posted only at the end (§8, `_post_outcome_reply` anchored on `source_message_id`),
+   or not at all on a reuse/fork. `_ensure_reply` / `set_queue_reply` / the ⏳ ladder
+   frames are RETIRED.
 3. **Download inside a stamina mini-retry** (`on=TelegramNetworkError, attempts=3,
    timeout=10 s`): `_download` splits the video (absolute on-disk `file_path` from
    the local Bot API server — empty path → `VideoExtractError`) vs photo/PDF
@@ -103,50 +107,74 @@ leaves a claimable row and edits the operator-visible ladder. The order:
    `download_retrying()`, `redue` the row (queued, due at `retry_seconds`), return
    `False` (`lab_intake_download_failed` WARNING). conduit-1a: the video is NOT
    montaged at intake — Gemini reads the `gs://` object natively.
-4. **Idempotent capture (fix-2 §4.11а B2):** probe `files.by_telegram_file_id`; a
-   row already exists → SKIP capture (`lab_intake_capture_skipped`; a NULL-`gs_uri`
-   row is repaired by the hourly `gcs-reupload` job); else
-   `FileCaptureService.capture(...)` — one `files` row + one GCS blob. fix-2b §4.3
-   ATTRIBUTION: capture now carries the send's girl (`contact_id=send_row.contact_id`
-   via one PK `self._repo.get(send_id)`; `None` only for a pre-1c send) — the total-
-   capture row is attributable, though the anti-fraud guard keys on `lab_events`, not
-   this column. The PROBE decides, not the attempt counter, so a re-run whose
-   attempt-0 died before capture still archives and one after a good capture never
-   duplicates. See `docs/system/libs/vision/vision-capture.md`.
-5. **⏳ only when contended:** if `operator_pool.slot().locked()` (someone else is
-   mid-read) edit the ladder to `ladder_stage("waiting")`; else the read starts at
-   once and 👀 follows.
-6. **Operator run with the ladder stage hook:** `_run_operator(...,
-   on_stage=self._make_stage_hook(group_id, reply_id))` threads the hook into
-   `ToolContext(surface=LAB_OPERATOR, container=<the APP parent>, file_kind=<seam
-   kind>, file_id=<telegram id>, on_stage=…)`. `read_file` fires `"reading"` → 👀 and
-   `record_analysis` fires `"crosscheck"` → 🧾 (fire-and-forget edits, coalesced by
-   the sender; NO dots animation anywhere in the group — §4.11B).
-7. After the run, read the snapshot, look for the file's `FileTrail` entry FIRST. If
-   it exists the file IS slotted. **#11 — a recorded file is NEVER re-queued:** the
-   verdict edit (`file_reply`) + `_sync_card` (repaints BOTH the pinned topic card
-   and the board card, each WITH its keyboard) run in their OWN `try/except`
-   (`lab_intake_render_failed` ERROR, never a park). Then, OUTSIDE that guard, if
+4. **Idempotent capture + glance (fix-2 §4.11а B2 + f8c row 27):** probe
+   `files.by_telegram_file_id`; a row already exists → reuse its stored `category`
+   (no re-capture; a NULL-`gs_uri` row is repaired by the hourly `gcs-reupload` job);
+   else `FileCaptureService.capture_and_classify(...)` — one `files` row + one GCS
+   blob AND the glance category in one call. fix-2b §4.3 ATTRIBUTION: capture carries
+   the send's girl (`contact_id=send_row.contact_id` via one PK `self._repo.get(
+   send_id)`; `None` only for a pre-1c send). The PROBE decides, not the attempt
+   counter. The captured `FileRecord` is re-read (`by_telegram_file_id`) for its
+   `content_hash` + row id (the reuse probe + the fork marker need them). See
+   `docs/system/libs/vision/vision-capture.md`.
+4b. **Glance fork (f8c row 27, `_fork_non_analysis`) — girl topic.** A file whose
+   category is NOT in `_ANALYSIS_ARM` (`ANALYSIS_FORM` / `ULTRASOUND_VIDEO` /
+   `UNCLASSIFIED`) — a selfie, a receipt, a passport page — never touches the paid
+   operator. With a `conductor` wired it lands as a `[file f<id>] <category>` marker
+   line in the girl-topic observer (`lab_glance_forked`, `mark_done`, silent — no
+   reply) and the operator decides in-dialog whether it is for the manager. With no
+   conductor it falls through to the analysis arm with a `lab_glance_no_conductor`
+   WARNING (clarify 19 — the seam is optional).
+4c. **Known-file reuse (f8c row 26, `_find_reusable_trail` → `_reuse_known_file`) —
+   analysis arm only.** A byte-identical re-send (the captured row's `content_hash`
+   matches an EXISTING `FileTrail` entry of HER snapshot) copies the stored outcome
+   with NO paid vision (`lab_known_file_reused`, `mark_done`, silent). Foreign bytes
+   never match her trail → they fall through to the operator, where the
+   foreign-duplicate guard fires as today.
+5. **Operator run — `on_stage=None` (f8c row 24).** `_run_operator(..., on_stage=None)`
+   threads `ToolContext(surface=LAB_OPERATOR, container=<the APP parent>, file_kind=…,
+   file_id=…, on_stage=None)`. The ⏳→👀→🧾 ladder edits (`_make_stage_hook`) are gone;
+   the `on_stage` seam is kept for a future consumer.
+6. After the run, read the snapshot, look for the file's `FileTrail` entry FIRST. If
+   it exists the file IS slotted. **#11 — a recorded file is NEVER re-queued:** POST
+   the single outcome reply (`_post_outcome_reply`, anchored on `source_message_id`),
+   persist its message id (the poller's idempotency marker), then `_sync_card`
+   repaints BOTH the pinned topic card and the board card — all in their OWN
+   `try/except` (`lab_intake_render_failed` ERROR, never a park). OUTSIDE that guard, if
    `is_complete` → `fc_error = final_check(...)`. **fix-2 H1:** a RETURNED
    `final_check` error → `redue` the row (bounded by `MAX_ATTEMPTS`), `outcome=
    final_check_failed`, return `False`; else `mark_done(queue_id)`, return `True`.
-8. No trail entry → the file was not recorded:
+7. No trail entry → the file was not recorded:
    - `error_text` non-empty (engine failure) → `_on_failure`: classify (`credit_limit`
      vs `transient`), on attempt 0 `redue` the SAME row + append `file_queued`,
-     throttle the error topic (`SET lab:err_throttle:{category} NX EX 3600`), edit the
-     reply to `queued_line()`; return `False`.
-   - clean turn, nothing recorded → `lab_intake_no_trail` WARNING, edit the reply to
-     `could_not_process()`, on attempt 0 `mark_done`, return `True` — NO paid re-run
-     (#12E). `outcome=no_trail_fallback`.
+     throttle the error topic (`SET lab:err_throttle:{category} NX EX 3600`), post the
+     `queued_line()` outcome reply; return `False`.
+   - clean turn, nothing recorded → `lab_intake_no_trail` WARNING, post the
+     `could_not_process()` outcome reply, on attempt 0 `mark_done`, return `True` — NO
+     paid re-run (#12E). `outcome=no_trail_fallback`.
 9. `except Exception` (last resort) — `logger.exception` (→ error topic),
    `_park_unexpected(queue_id=queue_id)` (best-effort `redue` + `queued_line()`, each
    suppressed), return `False`. `intake_file` NEVER raises into its caller; the poller
-   retries and dead-letters at `MAX_ATTEMPTS` (editing the ladder to the resend line).
+   retries and dead-letters at `MAX_ATTEMPTS` (posting the resend outcome reply via
+   `post_notice`, f8c T3).
 10. `finally` — delete the scratch file AND the shared-volume
    video/photo copy (best-effort, `OSError` suppressed; conduit-1a: no montage is
    created at intake, so there is no montage JPEG to clean here). A
    `VideoExtractError` (or any error) falls through the existing `except Exception`
    catch-all → parked for retry (the video branch never raises into its caller).
+
+**General-thread file (f8c row 30, `intake_general_file`).** A file dropped in the lab
+General thread (no girl) never journals + never slots. `apps/lab/features/board/
+handlers.py::on_premature_file` routes a `thread_id is None | GENERAL_THREAD_ID` drop
+to a supervised fire-and-forget `intake_general_file(*, group_id, message_id, from_id,
+file_id, file_kind, mime, caption, ts)` (`lab_general_file_received` at the handler,
+then `lab_general_file_captured`): total-capture (never journaled — the UI never waits)
++ a `[file f<id>] <category>` marker line pushed into the General observer via the
+`conductor`, so the operator reads it as part of a message (a capture failure degrades
+to `[file] unclassified` with `lab_general_file_capture_failed`; no conductor →
+`lab_general_file_no_conductor`; a task failure → `lab_general_file_task_failed`). The
+`ts` is stamped by the handler with `now_tashkent()`
+(business clock; the timezone registry row is the existing Tashkent business-logic row).
 
 `record(*, send_id, inp: SlottingInput, operator_id, file_kind=None,
 blood_type=None) -> dict` — the tool's CODE write-path (ф3 added the enum-validated
@@ -285,19 +313,22 @@ unregistered) and `register_surface(build_lab_operator_config(...))`.
   sets `files.category`; failures degrade to `unclassified`
   (`file_classify_failed` WARNING). Runs only when `gs_uri` is set.
 
-## 6. Migration `db/migrations/lab/002_intake_queue.sql` (+ `005`, `006`)
+## 6. Migration `db/migrations/lab/002_intake_queue.sql` (+ `005`, `006`, `009`)
 
 `call_bot.lab_intake_queue{id, send_id FK→lab_sends ON DELETE CASCADE, file_id,
-file_kind, thread_id, reply_message_id, attempts, next_attempt_at, category, status
-(queued|processing|done|dead), created_at}`. **fix-2 (migration
+file_kind, thread_id, reply_message_id, source_message_id, attempts, next_attempt_at,
+category, status (queued|processing|done|dead), created_at}`. **fix-2 (migration
 `006_queue_processing_claim.sql`):** the partial claim index widens to
 `(next_attempt_at) WHERE status IN ('queued','processing')` — an attempt-0 row is
 now born `processing` (in-flight) and reclaimed only past its 900 s deadline (a
 crash), so the poller never re-runs a live attempt. Bytes are never stored — only
 `file_id`; the poller re-downloads on retry. `reply_message_id` is NULLABLE
-(migration `005`) — the journal INSERTs FIRST OF ALL, so the anchor starts NULL and
-`set_queue_reply` fills it once the ladder reply posts. `QueueStatus` / `QueueCategory`
-/ `FileKind` are Literal-typed through the whole write path (fix-2 H4).
+(migration `005`). **f8c (migration `009_queue_source_message.sql`):** additive
+`source_message_id bigint` — the dropped file's OWN message id, threaded
+through `enqueue`/`claim_due` (`QueueRow.source_message_id`), so the single outcome
+reply anchors on the file even though the ladder-anchor `reply_message_id` is no
+longer pre-posted. `QueueStatus` / `QueueCategory` / `FileKind` are Literal-typed
+through the whole write path (fix-2 H4).
 
 ## 7. Resilience — `lab/services/intake_queue_poller.py` (NO picker)
 
@@ -319,20 +350,18 @@ isolation (one row's failure never aborts the batch). Registered as
 
 ## 8. Signalling
 
-Per-file reply ladder (ONE reply per file — the ⏳ anchor the burst collector posts
-under the file once the pack settles — edited in place via
-`BoardTemplates.ladder_stage(stage, seq=…)`): `⏳ waiting` (the birth frame; also
-repainted when the operator pool is contended) → `👀 reading` (vision reads the
-file) → `🧾 crosscheck` → final `file_reply(verdict, seen_description,
-duplicate_of_name)` (a fixed code status line + the operator's UZ "what I saw"; for
-`REJECTED_DUPLICATE_FOREIGN` the status line RU «⛔ Файл другой девушки» / UZ
-«⛔ Boshqa qizning fayli» gains `: {other girl's name}` from the trail field, so
-the poller repaint renders the same named warning — fix-2b §4.3). The `received`
-stage is GONE
-(owner 2026-07-08). Each stage draws from a small bilingual **rotating pool**
-(`_LADDER_POOLS`) picked by the file's arrival `seq` (fix-2a item 11) so a pack
-reads a little differently each line; a lone file → `seq 0`. A download failure /
-dead-letter edits this SAME reply (`edit_reply`).
+**f8c LAB PARITY — one silent-intake outcome reply (row 24).** The ⏳→👀→🧾 per-file
+ladder is RETIRED (`ladder_stage` / `_LADDER_POOLS` / the rotating `seq` / `edit_reply`
+are gone). Processing runs silent; the service posts exactly ONE reply at the end
+(`_post_outcome_reply`, anchored on `source_message_id`) carrying the final
+`file_reply(verdict, seen_description, duplicate_of_name)` — a fixed code status line
++ the operator's UZ "what I saw"; for `REJECTED_DUPLICATE_FOREIGN` the status line
+RU «⛔ Файл другой девушки» / UZ «⛔ Boshqa qizning fayli» gains `: {other girl's name}`
+from the trail field, so a poller repaint renders the same named warning (fix-2b §4.3).
+A download failure / dead-letter / no-trail posts its own single reply
+(`download_retrying()` / `queued_line()` / `could_not_process()`). A known-file reuse
+or a glance fork posts NOTHING (silent). A poller repaint re-posts the same outcome
+reply from the trail.
 Aggregate = the ONE unified checklist card (`card_caption`), IDENTICAL on the board and
 pinned in the girl's topic (fix-2 §4.11); its state line via `header_caption`:
 `⏳ Проверяю/Tekshiraman N/M` → `🟡 Собираю/Yig'yapman N/M` → `🟢 Собрано/Yig'ildi M/M`.
@@ -502,7 +531,12 @@ Structlog events + keys: see `docs/system/apps/lab/logging-events.md` (intake se
 poller / handler sections). conduit-1a: the montage events moved out of intake into
 the Claude fallback reader as `vision_montage_started` / `vision_montage_completed`
 (`libs/vision/claude_reader.py`; montage byte size only — NEVER raw frames/bytes);
-the intake service adds the total-capture `file_captured` event. `lab_orphan_sweep_started`
+the intake service adds the total-capture `file_captured` event. f8c (silent intake):
+`lab_intake_outcome_posted`, `lab_known_file_reused`, `lab_glance_forked`,
+`lab_glance_no_conductor`, `lab_glance_evaluated`, and the General-thread
+`lab_general_file_received` / `lab_general_file_captured` /
+`lab_general_file_capture_failed` / `lab_general_file_no_conductor` /
+`lab_general_file_task_failed` — all in `logging-events.md`. `lab_orphan_sweep_started`
 / `lab_orphan_sweep_completed` (+ `lab_orphan_sweep_unlink_failed`). Per-file flow carries
 `flow_run_id`; behavioural capture is inherited from `BehaviourLogMiddleware`. Raw
 bytes are NEVER logged (facts summary + parse flag only); PII (name) is logged in

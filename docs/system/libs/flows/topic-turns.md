@@ -46,7 +46,7 @@ Two `scheduled_jobs.py` jobs guard the silent-retry loop (both Asia/Tashkent):
 
 ## Constraints
 
-- **The General slot-0 collision surface:** only the lab's girl-less general Q&A lives on `(chat, chat, None)` today; a second surface wanting the General thread of the SAME group would share its queue and FSM.
+- **The General slot-0 collision surface:** only the lab's girl-less general Q&A lives on `(chat, chat, None)` today; a second surface wanting the General thread of the SAME group would share its queue and FSM. f8c (LAB PARITY): the same slot-0 now also carries girl-less file glances (a `[file f<id>]` marker line, captioned media enqueued as a `TopicLine` with `file_id`/`file_kind`) and lab→manager/doctor relay proposals — so the General runner is a full observer turn, not only text Q&A.
 - **The lab 24 h sweep does not clear lab session memory** (deliberate): a re-opened lab topic resumes the same girl's context; the 7 d TTL bounds it. The doctor 12 h sweep DOES clear (`doctor_topic_swept_memory_cleared`) — the doctor holds per-case memory (D6).
 - **NOT `apps.lab.features.board.intake_batch`** — that is a per-send file-pack UX collector with DB-journal durability (recorded wrong-abstraction verdict; see the dry card `libs.flows.topic_turns`).
 - **`TopicLine` schema evolution across a deploy:** `load` is `cls(**json.loads(raw))` — REMOVING/renaming a field breaks the load of lines queued by the OLD process (worker `TypeError` → batch preserved but stuck until a new submit / TTL). Adding a field needs a default; removals follow the two-step read-both rule (`database.md` §19 applied to the Redis LIST).

@@ -352,8 +352,7 @@ async def _run_lab_confirm(
         # delivery) — a distinct shape from the girl-topic verdict below.
         assert row is not None  # the gate guaranteed a RELAY_OUT row for General
         await _run_general_relay(
-            cb, state, cfg, presser_id, proposals, row, data, conductor,
-            dishka_container, manager,
+            cb, state, cfg, proposals, row, conductor, dishka_container, manager,
         )
         return
     body = str(data.get("confirm_body") or "")
@@ -450,14 +449,12 @@ def _origin_of(ref: DeliveredRef | None) -> dict[str, Any] | None:
     return origin if isinstance(origin, dict) else None
 
 
-async def _run_general_relay(  # noqa: PLR0913 — one relay commit bundles its seams
+async def _run_general_relay(
     cb: CallbackQuery,
     state: FSMContext,
     cfg: LabConfig,
-    presser_id: int,
     proposals: ProposalPressSide,
     row: ProposalRow,
-    data: dict[str, Any],
     conductor: TopicTurnConductor,
     container: AsyncContainer,
     manager: LabDialogProcessManager,
@@ -467,8 +464,11 @@ async def _run_general_relay(  # noqa: PLR0913 — one relay commit bundles its 
     topic lock."""
     assert cb.bot is not None
     assert cb.message is not None
+    assert cb.from_user is not None
     assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
     bot = cb.bot
+    presser_id = cb.from_user.id
+    data = await state.get_data()
     chat_id = cb.message.chat.id
     payload = parse_payload(row.kind, row.payload)
     if not isinstance(payload, RelayOutPayload):

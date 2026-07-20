@@ -1129,9 +1129,13 @@ English rule content to land (draft — final wording follows `dev-ai-brain`):
   (clarify 20).
 - **Doc-skill invocations enumerated (MANDATORY):** `dev-system-spec` for every
   `docs/system/**` file above; `dev-manager-skill` for `potential-track-b`;
-  `dev-ai-brain` already ran at Task 14. No `timezone.md` row is needed — this
-  phase adds no clock/zone use (verify by grepping the diff for
-  `now_|today|ZoneInfo` before closing).
+  `dev-ai-brain` already ran at Task 14. No `timezone.md` row is needed — Task 7
+  DID add one business-clock use (`ts=now_tashkent().isoformat()` on the General
+  event, `apps/lab/features/board/handlers.py:234`), but it belongs to the
+  EXISTING "Tashkent business logic" row (not a new layer/zone), so no registry
+  row changes. Execute divergence (amended per dev-execute §5): the mirror test
+  `tests/apps/lab/features/board/test_handlers.py` now freezes the clock
+  (`monkeypatch` on `now_tashkent`) to satisfy the clock-freeze drift-lock.
 - [ ] Step 1 — sync each doc via its skill; registries updated.
 - [ ] Step 2 — dry hygiene: restamp every touched card scope
   (`cards-lab.md`, `cards-libs.md`, `cards-libs-flows.md`) at the phase's sha.

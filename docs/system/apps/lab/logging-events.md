@@ -60,9 +60,12 @@ Per-file flow (one `flow_run_id` per file). `lab_intake_started` / `lab_intake_c
 | `lab_sink_write_failed` | ERROR | `send_id` — (fix-2 H2) the collected sink write failed on an INFRA error; `collected_reported` stays False so the next `mark_collected` replays it (a BUG propagates, is NOT logged here) |
 | `lab_blood_type_verified` | INFO | (ф3 §4.5) `send_id`, `contact_id` — a `record()` closing the `blood_group_rh` slot with a valid `blood_type` fired the sink's `blood_type_verified` hook (overwrites `contacts.blood_type` + audit event) |
 | `lab_blood_sink_failed` | ERROR | (ф3 §4.5) `send_id` — the blood-group sink hook failed on an INFRA error; best-effort, swallowed (the lab UI is never broken); a BUG propagates |
-| `lab_intake_edit_failed` | WARNING | `error` — a per-file reply edit hit a stale message |
+| `lab_intake_outcome_posted` | INFO | `file_id`, `verdict`, `message_id` — (f8c row 24) the SINGLE outcome reply was POSTED as a native reply to the file message (the ⏳→👀→verdict edit ladder is gone; failures now stay silent in-topic + page the error topic) |
+| `lab_known_file_reused` | INFO | `file_id`, `reused_from_file_id`, `verdict` — (f8c row 26) the girl re-sent byte-identical bytes she already sent; the stored outcome (🔁 duplicate, or the copied rejection line) was posted with zero vision |
+| `lab_glance_forked` | INFO | `send_id`, `file_id`, `category`, `files_row_id` — (f8c row 27) a non-analysis file (selfie/receipt/passport) was routed to the observer as a marker line instead of the paid operator |
+| `lab_glance_no_conductor` | WARNING | `file_id`, `category` — the glance fork is unwired (no conductor); the file falls back to the analysis arm rather than being lost |
 
-Retired in fix-2: `lab_final_check_error` (H1 now routes through `lab_intake_error`), `lab_header_post_failed` / `lab_header_anim_failed` (the text N/M header + walking-dots animator are gone — the pinned unified card replaces them, §4.11B).
+Retired in fix-2/f8c: `lab_final_check_error` (H1 now routes through `lab_intake_error`), `lab_header_post_failed` / `lab_header_anim_failed` (the text N/M header + walking-dots animator are gone — the pinned unified card replaces them, §4.11B).
 
 `lab_events` DB types written here (append-only, `lab_events.event_type`): `analysis_slotted` (one per filled slot), `analysis_rejected` (a non-accepted verdict; fix-2b §4.3 adds `payload.duplicate_of_contact_id` when the verdict is `rejected_duplicate_foreign`), `file_queued` (Claude down → parked), `collected` (the final approval), `collected_reported` (fix-2 H2 — the sink milestone landed; drives the replay-until-True guard).
 
@@ -90,6 +93,24 @@ Retired in fix-2: `lab_final_check_error` (H1 now routes through `lab_intake_err
 | Event | Level | Keys |
 |---|---|---|
 | `lab_board_edit_failed` | WARNING | `error` — a board-card edit hit a stale/forbidden message; the action's DB write already landed, only the render was lost |
+
+## Lab General thread — files + relays (f8c rows 29/30)
+
+Files in the General thread (`board/handlers.py` → `lab_intake_service.py::intake_general_file`) and the General relay commit (`dialog/handlers.py`).
+
+| Event | Level | Keys |
+|---|---|---|
+| `lab_general_file_received` | INFO | `file_id`, `file_kind` — (row 30) an operator's file in the General thread; captured + glanced girl-lessly (never journaled), not the girl-topic intake |
+| `lab_general_file_captured` | INFO | `surface`, `contact_id`, `files_row_id`, `category` — the shared bare-capture seam captured + classified the General file |
+| `lab_general_file_capture_failed` | ERROR | `surface`, `chat_id`, `thread_id`, `contact_id` — the General file capture raised; the marker degrades to `[file] unclassified`, the thread stays observed |
+| `lab_general_file_no_conductor` | WARNING | `file_id` — the General file path is unwired (no conductor); no-op |
+| `lab_general_file_task_failed` | ERROR | `error` — the supervised General-file glance task died |
+| `lab_general_relay_delivered` | INFO | `pid`, `recipient`, `sent`, `edited` — (row 29) a General relay ✅ delivered to the resolved manager DM / doctor topic / doctor-group General |
+| `lab_general_relay_failed` | ERROR | `pid`, `recipient` — the General relay delivery raised after delete-at-press; the error topic pages, recovery is a manual owner op (no retry UX) |
+| `lab_general_relay_already_committed` | INFO | `pid` — a second press queued behind an in-flight relay body found the dialog already closed |
+| `lab_general_relay_not_a_relay` | INFO | `pid` — a General ✅ resolved a non-RELAY_OUT payload; silent no-commit |
+| `observer_relay_no_recipient` | INFO | `pid`, `recipient`, `manager_id` — the General relay recipient could not be resolved; a polite refusal toast, the screen + row survive |
+| `lab_glance_evaluated` | INFO | `category`, `outcome` (`confirmed` / `cancelled`) — one per stashed glance file at the ✅/◀ press (the row 27 eval pair) |
 
 ## Topic sweep (`scheduled_jobs.py`)
 
