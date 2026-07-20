@@ -10,3 +10,12 @@ is_git_commit() {
   stripped=$(printf '%s' "$1" | sed -E "s/'[^']*'//g; s/\"[^\"]*\"//g")
   printf '%s' "$stripped" | grep -qE '(^|[;&|])[[:space:]]*git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+commit'
 }
+
+# is_git_mutation "<raw command>" -> exit 0 when the command REALLY mutates the index or
+# working tree (checkout-claim gate). Same discipline as is_git_commit: quotes stripped
+# first, match anchored to command-initial position, optional `-C <dir>`.
+is_git_mutation() {
+  local stripped
+  stripped=$(printf '%s' "$1" | sed -E "s/'[^']*'//g; s/\"[^\"]*\"//g")
+  printf '%s' "$stripped" | grep -qE '(^|[;&|])[[:space:]]*git([[:space:]]+-C[[:space:]]+[^[:space:]]+)?[[:space:]]+(commit|add|rm|mv|restore|reset|checkout|switch|stash|clean|am|apply|cherry-pick|rebase|merge|revert)\b'
+}

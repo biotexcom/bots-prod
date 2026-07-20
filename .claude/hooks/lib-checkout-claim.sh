@@ -1,0 +1,88 @@
+#!/bin/bash
+# Shared machinery for the checkout-claim single-writer gate (owner-authorized 2026-07-20).
+# One CHECKOUT (main or a linked worktree) has at most ONE writer session. The claim lives
+# in the checkout's private git dir (`git rev-parse --git-dir` — per-worktree by construction,
+# never committed, dies with the checkout). Claim = 3 lines: session_id / pid / pid_starttime
+# (field 22 of /proc/<pid>/stat — makes liveness PID-reuse-proof without depending on the
+# undocumented "hook parent is the claude process" detail: if the recorded pair no longer
+# matches, we fall back to the TTL).
+#
+# MODE: "advisory" (rollout week, owner 2026-07-20 — warn + journal, never block) or
+# "enforce" (exit 2 on foreign-claim writes). Flip the DEFAULT below only on the owner's go;
+# CHECKOUT_CLAIM_MODE env overrides for the scenario battery.
+CHECKOUT_CLAIM_MODE="${CHECKOUT_CLAIM_MODE:-advisory}"
+CHECKOUT_CLAIM_TTL_S="${CHECKOUT_CLAIM_TTL_S:-43200}"  # 12h staleness fallback
+
+_claim_log() {  # $1 = one-line event; journal for the advisory-week review
+  local root="${CLAUDE_PROJECT_DIR:-.}"
+  [ -d "$root/others" ] && printf '%s %s\n' "$(date -u +%FT%TZ)" "$1" \
+    >> "$root/others/checkout-claim-log.txt"
+}
+
+_proc_starttime() {  # $1 = pid; empty when the process is gone
+  [ -r "/proc/$1/stat" ] || return 0
+  awk '{print $22}' "/proc/$1/stat" 2>/dev/null
+}
+
+# The long-lived session process to record in the claim. A hook's direct $PPID proved to
+# be an EPHEMERAL wrapper shell (live probe 2026-07-20: recorded pid died instantly, claim
+# went stale, gate degraded to always-takeover) — so walk the ancestry until a `claude`
+# process is found. Not found → echo nothing; claim_take then records an empty pair and
+# claim_state uses the TTL fallback (safe degradation, never a false takeover).
+_session_pid() {
+  local p=$PPID hops=0 name
+  while [ "$p" -gt 1 ] && [ "$hops" -lt 10 ]; do
+    # Match the process NAME (comm), not cmdline — a hook wrapper's cmdline contains
+    # the ".claude/hooks/..." path and false-matched a substring check (live probe #2).
+    name=$(cat "/proc/$p/comm" 2>/dev/null)
+    [ "$name" = "claude" ] && { echo "$p"; return; }
+    p=$(awk '{print $4}' "/proc/$p/stat" 2>/dev/null) || return
+    [ -n "$p" ] || return
+    hops=$((hops + 1))
+  done
+}
+
+# claim_dir <path> -> the git dir owning <path>, or "" when not inside a git checkout.
+claim_dir() {
+  local dir="$1"
+  [ -d "$dir" ] || dir=$(dirname -- "$dir")
+  git -C "$dir" rev-parse --absolute-git-dir 2>/dev/null
+}
+
+# claim_state <gitdir> <my_session_id> -> echoes: none | mine | foreign-live | stale
+claim_state() {
+  local file="$1/session-claim" sid pid start now age
+  [ -f "$file" ] || { echo none; return; }
+  { read -r sid; read -r pid; read -r start; } < "$file"
+  [ "$sid" = "$2" ] && { echo mine; return; }
+  if [ -n "$pid" ] && [ -n "$start" ]; then
+    # Complete recording: the (pid, starttime) pair is authoritative — a dead or
+    # reused PID releases the checkout IMMEDIATELY (a crashed session must not
+    # hold the claim for the TTL).
+    [ "$(_proc_starttime "$pid")" = "$start" ] && echo foreign-live || echo stale
+    return
+  fi
+  # Incomplete recording (unreadable /proc etc.) — age-based fallback only.
+  now=$(date +%s); age=$(( now - $(stat -c %Y "$file" 2>/dev/null || echo 0) ))
+  [ "$age" -lt "$CHECKOUT_CLAIM_TTL_S" ] && echo foreign-live || echo stale
+}
+
+# claim_take <gitdir> <session_id> — atomic write/refresh (flock beats a same-instant race).
+claim_take() {
+  local file="$1/session-claim" spid
+  spid=$(_session_pid)
+  (
+    flock -n 9 || exit 0
+    printf '%s\n%s\n%s\n' "$2" "$spid" "$(_proc_starttime "$spid")" > "$file.tmp" \
+      && mv "$file.tmp" "$file"
+  ) 9> "$file.lock"
+}
+
+claim_release() {  # <gitdir> <session_id> — remove only my own claim
+  local file="$1/session-claim" sid
+  [ -f "$file" ] && { read -r sid < "$file"; [ "$sid" = "$2" ] && rm -f "$file"; }
+}
+
+claim_holder() {  # <gitdir> -> session id currently on record (for messages)
+  [ -f "$1/session-claim" ] && head -n1 "$1/session-claim"
+}

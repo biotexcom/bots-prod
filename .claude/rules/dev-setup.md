@@ -58,6 +58,12 @@ container runs beside host uvicorn. The webhook is UNCHANGED (`DOMAIN` → Caddy
 - Two Claude sessions must NEVER share one working directory: a shared checkout has ONE git
   index, so one session's commit sweeps the other's staged files, and its dirty plan docs
   cross-trigger the plan gate (5 incidents in the 2026-07-11 retro window).
+- HOOK-ENFORCED since 2026-07-20 (`checkout-claim-*` hooks + `lib-checkout-claim.sh`): the
+  first session to WRITE claims the checkout (claim = `session-claim` in the checkout's git
+  dir, PID-liveness + TTL); a write into a checkout freshly claimed by another live session
+  is warned (advisory rollout) or blocked with a route to EnterWorktree (enforce mode —
+  flip the default in `lib-checkout-claim.sh` on the owner's go). Read-only sessions never
+  claim. Collisions journal to `others/checkout-claim-log.txt`.
 - A second parallel session runs via `claude --worktree <name>` — own directory AND own index
   under `.claude/worktrees/` (gitignored); commits/history stay shared, so nothing else changes.
 - `.worktreeinclude` (repo root) auto-copies `.env.test` into every new worktree — gitignored

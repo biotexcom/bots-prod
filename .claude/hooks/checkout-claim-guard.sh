@@ -1,0 +1,51 @@
+#!/bin/bash
+# PreToolUse(Edit|Write|NotebookEdit|Bash) — single-writer-per-checkout gate
+# (owner-authorized 2026-07-20; dev-setup.md «Parallel sessions», 7+ recorded index-sweep /
+# tree-stomp incidents). First WRITE claims the checkout; a write into a checkout freshly
+# claimed by ANOTHER session warns (advisory week) or blocks with exit 2 (enforce mode) and
+# routes the session to EnterWorktree. Read-only sessions never claim, never collide.
+# The claim is resolved from the WRITE TARGET (file_path for edits, cwd for bash), so a
+# worktree-based agent mutating the MAIN checkout is caught too (07-18 reviewer revert).
+# Known limit (deliberate, same class as require-harden-marker.sh): bash redirects/sed -i
+# are not classified — Edit/Write and git mutations are the guarded surface.
+set -u
+. "$(dirname "$0")"/lib-checkout-claim.sh
+. "$(dirname "$0")"/lib-git-classify.sh
+
+INPUT=$(cat)
+SID=$(printf '%s' "$INPUT" | jq -r '.session_id // empty')
+TOOL=$(printf '%s' "$INPUT" | jq -r '.tool_name // empty')
+[ -z "$SID" ] && exit 0
+
+case "$TOOL" in
+  Edit|Write|NotebookEdit)
+    TARGET=$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // empty')
+    [ -z "$TARGET" ] && exit 0
+    case "$TARGET" in
+      /tmp/*|*/others/*|*/.claude/worktrees/*) exit 0 ;;  # scratch homes stay free
+    esac
+    ;;
+  Bash)
+    CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty')
+    is_git_mutation "$CMD" || exit 0
+    TARGET=$(printf '%s' "$INPUT" | jq -r '.cwd // empty')
+    [ -z "$TARGET" ] && exit 0
+    ;;
+  *) exit 0 ;;
+esac
+
+GITDIR=$(claim_dir "$TARGET"); [ -z "$GITDIR" ] && exit 0
+case "$(claim_state "$GITDIR" "$SID")" in
+  none|stale|mine) claim_take "$GITDIR" "$SID"; exit 0 ;;
+  foreign-live)
+    HOLDER=$(claim_holder "$GITDIR")
+    _claim_log "collision mode=$CHECKOUT_CLAIM_MODE tool=$TOOL session=$SID holder=$HOLDER target=$TARGET"
+    MSG="This checkout is owned by live session ${HOLDER}. Do NOT write here — use EnterWorktree and continue in your own worktree (dev-setup.md «Parallel sessions»)."
+    if [ "$CHECKOUT_CLAIM_MODE" = "enforce" ]; then
+      echo "BLOCKED — $MSG" >&2; exit 2
+    fi
+    printf '{"systemMessage": "⚠️ checkout-claim (advisory): %s"}\n' \
+      "$(printf '%s' "$MSG" | sed 's/"/\\"/g')"
+    exit 0 ;;
+esac
+exit 0
