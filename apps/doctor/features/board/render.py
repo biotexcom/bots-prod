@@ -22,24 +22,28 @@ from libs.core.date_format import format_day_month
 from libs.core.i18n import _lang_var
 from libs.doctor_link import DoctorVerdictKind
 from libs.lab_link import CollectedSet
+from libs.telegram.board_card import (
+    PROGRAM_EMOJI,
+    PROGRAM_TOPIC_ICON,
+    TITLE_MAX,
+    card_button_rows,
+    compose_topic_title,
+    jump_link,
+    short_name,
+    topic_jump_button,
+)
 from libs.telegram.colored_button import styled_button
+
+__all__ = [  # names other modules resolve off this render (re-exported from core)
+    "PROGRAM_TOPIC_ICON",
+    "TITLE_MAX",
+    "jump_link",
+    "short_name",
+]
 
 # The closed set of doctor card surfaces: the board card in the General thread vs
 # the pinned passport card inside the girl's personal topic.
 type DoctorCardPlace = Literal["board", "topic"]
-
-# Telegram private-supergroup deep-link offset (mirrors the lab render).
-_SUPERGROUP_OFFSET = 10**12
-
-TITLE_MAX = 128  # createForumTopic name limit
-
-# Topic icon custom-emoji ids by program (keyed by the LabLinkProgram literal;
-# born correct for the 👑 сурмама+донор, ф4 §4.6-4).
-PROGRAM_TOPIC_ICON: dict[str, str] = {
-    "surrogate": "5386609083400856174",  # 🤰
-    "surrogate_donor": "5357107601584693888",  # 👑
-    "donor": "5377675010259297233",  # 👶
-}
 
 
 def force_ru() -> None:
@@ -49,24 +53,7 @@ def force_ru() -> None:
 
 def program_emoji(program: str) -> str:
     """🤰 surrogate · 👑 surrogate+donor · 👶 donor (unknown → 🩺)."""
-    return {"surrogate": "🤰", "surrogate_donor": "👑", "donor": "👶"}.get(
-        program, "🩺"
-    )
-
-
-def jump_link(group_id: int, thread_id: int) -> str:
-    """Deep link into a private-supergroup topic (members only)."""
-    internal = abs(group_id) - _SUPERGROUP_OFFSET
-    return f"https://t.me/c/{internal}/{thread_id}"
-
-
-def short_name(full: str) -> str:
-    """`Rahmonova Oygul Anvarovna` → `Rahmonova O.A.`; a single token is as-is."""
-    surname, *rest = full.split()
-    if not rest:
-        return full
-    initials = "".join(f"{token[0].upper()}." for token in rest)
-    return f"{surname} {initials}"
+    return PROGRAM_EMOJI.get(program, "🩺")
 
 
 def topic_title(
@@ -81,11 +68,7 @@ def topic_title(
     verdict glyphs (`verdict_glyphs`) so the doctor's topic list reads at a
     glance."""
     force_ru()
-    name = short_name(passport_name or girl_name)
-    title = f"{glyphs} {name}"
-    if manager:
-        title = f"{title} ({manager})"
-    return title[:TITLE_MAX]
+    return compose_topic_title(glyphs, short_name(passport_name or girl_name), manager)
 
 
 def board_caption(*, program: str, girl_name: str, dispatch_date: date) -> str:
@@ -111,14 +94,10 @@ def _list_toggle_btn(*, case_id: int, expanded: bool) -> InlineKeyboardButton:
 
 
 def _topic_btn(*, case_id: int, jump_url: str | None) -> InlineKeyboardButton:
-    if jump_url is not None:
-        return styled_button(
-            DoctorBoardTemplates.topic_btn(), url=jump_url, style="success"
-        )
-    return styled_button(
+    return topic_jump_button(
         DoctorBoardTemplates.topic_btn(),
-        DoctorCardCb(act=DoctorCardAction.TOPIC, cid=case_id).pack(),
-        style="primary",
+        jump_url=jump_url,
+        callback_data=DoctorCardCb(act=DoctorCardAction.TOPIC, cid=case_id).pack(),
     )
 
 
@@ -133,10 +112,9 @@ def card_keyboard(
     card already lives inside the topic); ф4 has no arrival buttons (§4.6-1)."""
     force_ru()
     list_btn = _list_toggle_btn(case_id=case_id, expanded=expanded)
-    if place == "topic":
-        return InlineKeyboardMarkup(inline_keyboard=[[list_btn]])
+    topic_btn = _topic_btn(case_id=case_id, jump_url=jump_url)
     return InlineKeyboardMarkup(
-        inline_keyboard=[[list_btn, _topic_btn(case_id=case_id, jump_url=jump_url)]]
+        inline_keyboard=card_button_rows(list_btn, topic_btn, place=place)
     )
 
 

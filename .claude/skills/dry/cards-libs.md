@@ -15,6 +15,7 @@
 - `libs.files.bare_capture` — shared bare-file capture→glance seam (doctor + lab General)
 - `libs.telegram.media_albums` — file→album build/partition/post over GroupSender
 - `libs.telegram.dm_files` — named-DM composer (locked rule 8; doctor + lab relays)
+- `libs.telegram.board_card` — forum-card geometry core (lab + doctor board renders)
 
 ### libs.core.uzbek_latin
 `libs/core/uzbek_latin.py`
@@ -226,3 +227,26 @@
   tripwire; this is a MOVE out of the executor, not a merge).
 - **Example** (propose-relay / evidence-album seam): `album_ids = await
   post_file_albums(sender, chat_id, thread_id, [(fid, kind), ...])`.
+
+### libs.telegram.board_card
+`libs/telegram/board_card.py`
+**Card scope:** paths `libs/telegram/board_card.py` · verified `248a0d9a`
+- **Use when:** building a forum group's CARD geometry — the pieces the lab and
+  doctor board renders share byte-identically: `SUPERGROUP_OFFSET` / `TITLE_MAX`,
+  `jump_link(group_id, thread_id)` (the private-supergroup deep link),
+  `short_name(full)` (surname + initials), `compose_topic_title(glyph, name,
+  manager)` (title compose + 128-clamp), `topic_jump_button(label, *, jump_url,
+  callback_data)` (🟢 URL / 🔵 callback flip), `card_button_rows(toggle, topic, *,
+  place)` (`[toggle]` in a topic, `[toggle, topic]` on a board), and the two
+  program maps `PROGRAM_TOPIC_ICON` / `PROGRAM_EMOJI` (str-keyed — a `StrEnum`
+  member hashes equal, so the lab's enum lookup resolves against them).
+- **Extension points:** none — pure geometry. Each surface passes its own glyph
+  (status vs verdict), label, and callback; the maps are read totally by the lab
+  and with an unknown→🩺 fallback by the doctor.
+- **NOT for / do not merge with:** the per-surface FLAVOR — `force_uz`/`force_ru`,
+  status/verdict glyphs, `base_caption`/`board_caption` (HTML-escape), the lab's
+  arrival/no-show button rows. The potential-pipeline manager cards are the
+  rule-of-three THIRD surface but were NOT migrated (different card model —
+  revisit if a 4th appears).
+- **Example** (doctor `_topic_btn`): `topic_jump_button(topic_lbl,
+  jump_url=jump_url, callback_data=DoctorCardCb(...).pack())`.

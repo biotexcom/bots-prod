@@ -18,35 +18,32 @@ from apps.lab.models.enums import LabProgram, LabSendStatus
 from apps.lab.models.send import LabSend
 from libs.core.date_format import format_day_month
 from libs.core.i18n import _lang_var
+from libs.telegram.board_card import (
+    PROGRAM_EMOJI,
+    PROGRAM_TOPIC_ICON,
+    TITLE_MAX,
+    card_button_rows,
+    compose_topic_title,
+    jump_link,
+    short_name,
+    topic_jump_button,
+)
 from libs.telegram.colored_button import ButtonStyle, styled_button
+
+__all__ = [  # names other modules resolve off this render (re-exported from core)
+    "PROGRAM_TOPIC_ICON",
+    "TITLE_MAX",
+    "jump_link",
+    "short_name",
+]
 
 # The closed set of card surfaces: the board card in the General thread vs the
 # pinned passport card inside the girl's personal topic.
 type CardPlace = Literal["board", "topic"]
 
-# Telegram private-supergroup deep-link offset: a `-100…` chat id maps to the
-# public c/<internal> form by stripping the -100 prefix (= abs(id) - 10**12).
-_SUPERGROUP_OFFSET = 10**12
-
-# Topic icon custom-emoji ids by program (live-probed 2026-07-07 via
-# getForumTopicIconStickers). 🤰 for a carrying mother, 👶 for a donor; set at
-# topic creation, never changed by arrival status (design §4.12).
-PROGRAM_TOPIC_ICON: dict[LabProgram, str] = {
-    LabProgram.SURROGATE: "5386609083400856174",
-    LabProgram.SURROGATE_DONOR: "5357107601584693888",  # 👑 (ф4, live-probed §4.6-4)
-    LabProgram.DONOR: "5377675010259297233",
-}
-
-
 def force_uz() -> None:
     """The lab group surface renders in Uzbek for everyone."""
     _lang_var.set("uz")
-
-
-def jump_link(group_id: int, thread_id: int) -> str:
-    """Deep link into a private-supergroup topic (members only)."""
-    internal = abs(group_id) - _SUPERGROUP_OFFSET
-    return f"https://t.me/c/{internal}/{thread_id}"
 
 
 def jump_url_for(group_id: int, send: LabSend) -> str | None:
@@ -54,9 +51,6 @@ def jump_url_for(group_id: int, send: LabSend) -> str | None:
     if send.topic_thread_id is None:
         return None
     return jump_link(group_id, send.topic_thread_id)
-
-
-TITLE_MAX = 128  # createForumTopic name limit
 
 
 def status_glyph(status: LabSendStatus, *, collected: bool) -> str:
@@ -74,16 +68,6 @@ def status_glyph(status: LabSendStatus, *, collected: bool) -> str:
     assert_never(status)
 
 
-def short_name(full: str) -> str:
-    """`Rahmonova Oygul Anvarovna` → `Rahmonova O.A.` (surname + initials); a
-    single token is returned as-is."""
-    surname, *rest = full.split()
-    if not rest:
-        return full
-    initials = "".join(f"{token[0].upper()}." for token in rest)
-    return f"{surname} {initials}"
-
-
 def topic_title(
     send: LabSend, *, passport_name: str | None, manager: str | None, collected: bool
 ) -> str:
@@ -97,19 +81,13 @@ def topic_title(
         if passport_name
         else format_day_month(send.created_at.date())
     )
-    title = f"{glyph} {name}"
-    if manager:
-        title = f"{title} ({manager})"
-    return title[:TITLE_MAX]
+    return compose_topic_title(glyph, name, manager)
 
 
 def program_emoji(program: LabProgram) -> str:
     # 🤰 carrying mother · 👶 donor · 👑 both (ф4 — сурмама+донор = the crown).
-    return {
-        LabProgram.SURROGATE: "🤰",
-        LabProgram.SURROGATE_DONOR: "👑",
-        LabProgram.DONOR: "👶",
-    }[program]
+    # Total over the lab enum (no unknown fallback — the doctor's is 🩺).
+    return PROGRAM_EMOJI[program]
 
 
 def _date_str(send: LabSend) -> str:
@@ -179,14 +157,10 @@ def _list_toggle_btn(
 
 
 def _mavzu_btn(send: LabSend, *, jump_url: str | None) -> InlineKeyboardButton:
-    # 🟢 URL straight into the live topic when known; else 🔵 callback that
-    # (re)creates it and repaints the card (design §4.10).
-    if jump_url is not None:
-        return styled_button(BoardTemplates.topic(), url=jump_url, style="success")
-    return styled_button(
+    return topic_jump_button(
         BoardTemplates.topic(),
-        LabCardCb(act=LabCardAction.TOPIC, sid=send.id).pack(),
-        style="primary",
+        jump_url=jump_url,
+        callback_data=LabCardCb(act=LabCardAction.TOPIC, sid=send.id).pack(),
     )
 
 
@@ -207,7 +181,9 @@ def card_keyboard(
         send, place=place, expanded=expanded, collected=collected
     )
     if place == "topic":
-        return InlineKeyboardMarkup(inline_keyboard=[[list_btn]])
+        return InlineKeyboardMarkup(
+            inline_keyboard=card_button_rows(list_btn, None, place="topic")
+        )
 
     if send.status is LabSendStatus.ANNOUNCED:
         # item 6: the Mavzu button lives on the ANNOUNCED card too — 🟢 URL when the
@@ -224,7 +200,9 @@ def card_keyboard(
         )
     if send.status is LabSendStatus.ARRIVED:
         return InlineKeyboardMarkup(
-            inline_keyboard=[[list_btn, _mavzu_btn(send, jump_url=jump_url)]]
+            inline_keyboard=card_button_rows(
+                list_btn, _mavzu_btn(send, jump_url=jump_url), place="board"
+            )
         )
     # NO_SHOW (terminal): 📂 only if a topic existed (rebuild history); else none.
     if has_topic:

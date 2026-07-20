@@ -1,0 +1,87 @@
+"""The ONE forum-card geometry core (f8c row 31, extracted byte-identical from the
+lab + doctor board renders). Shared: the supergroup jump-link math, the
+surname+initials short name, the title compose/clamp, the topic-jump button flip
+(🟢 URL / 🔵 callback), the `[toggle, topic]` row assembly, and the two program
+maps (custom-emoji topic icons + the program emoji). Divergences STAY per surface
+(force_uz vs force_ru; status/verdict glyphs; base_caption/board_caption; the lab's
+total enum lookup vs the doctor's unknown→🩺 fallback) — apps IMPORT this core and
+keep their own public function names, so no consumer repoints are needed."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from aiogram.types import InlineKeyboardButton
+
+from libs.telegram.colored_button import styled_button
+
+SUPERGROUP_OFFSET = 10**12
+TITLE_MAX = 128  # createForumTopic name limit
+
+# Topic-icon custom-emoji ids by program (live-probed 2026-07-07 via
+# getForumTopicIconStickers; 👑 for сурмама+донор, ф4 §4.6-4). Keyed by the
+# program string literal — a `StrEnum` member hashes equal to its str value, so
+# the lab's `LabProgram`-keyed lookup resolves against these str keys.
+PROGRAM_TOPIC_ICON: dict[str, str] = {
+    "surrogate": "5386609083400856174",  # 🤰
+    "surrogate_donor": "5357107601584693888",  # 👑
+    "donor": "5377675010259297233",  # 👶
+}
+
+# The program emoji (🤰 surrogate · 👑 both · 👶 donor). The lab looks up total
+# over its enum; the doctor falls back to 🩺 for an unknown string — each surface
+# keeps that divergence around this shared map.
+PROGRAM_EMOJI: dict[str, str] = {
+    "surrogate": "🤰",
+    "surrogate_donor": "👑",
+    "donor": "👶",
+}
+
+
+def jump_link(group_id: int, thread_id: int) -> str:
+    """Deep link into a private-supergroup topic (members only)."""
+    internal = abs(group_id) - SUPERGROUP_OFFSET
+    return f"https://t.me/c/{internal}/{thread_id}"
+
+
+def short_name(full: str) -> str:
+    """`Rahmonova Oygul Anvarovna` → `Rahmonova O.A.` (surname + initials); a
+    single token is returned as-is."""
+    surname, *rest = full.split()
+    if not rest:
+        return full
+    initials = "".join(f"{token[0].upper()}." for token in rest)
+    return f"{surname} {initials}"
+
+
+def compose_topic_title(glyph: str, name: str, manager: str | None) -> str:
+    """`{glyph} {name} (Manager)`, clamped to the 128-char createForumTopic limit.
+    No manager → no parenthetical. The glyph + name are the caller's (status vs
+    verdict glyphs, passport vs date name diverge per surface)."""
+    title = f"{glyph} {name}"
+    if manager:
+        title = f"{title} ({manager})"
+    return title[:TITLE_MAX]
+
+
+def topic_jump_button(
+    label: str, *, jump_url: str | None, callback_data: str
+) -> InlineKeyboardButton:
+    """The topic-jump button: 🟢 URL straight into the live topic when known, else
+    🔵 callback that (re)creates it and repaints the card (design §4.10)."""
+    if jump_url is not None:
+        return styled_button(label, url=jump_url, style="success")
+    return styled_button(label, callback_data, style="primary")
+
+
+def card_button_rows(
+    toggle: InlineKeyboardButton,
+    topic: InlineKeyboardButton | None,
+    *,
+    place: Literal["board", "topic"],
+) -> list[list[InlineKeyboardButton]]:
+    """The shared card row assembly: the pinned topic card shows the [toggle] only
+    (the card already lives inside the topic); a board card shows [toggle, topic]."""
+    if place == "topic" or topic is None:
+        return [[toggle]]
+    return [[toggle, topic]]
