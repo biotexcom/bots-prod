@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from collections.abc import Generator
 from datetime import date, datetime
 
@@ -20,6 +21,10 @@ from apps.potential.models.track_state import (
     CokeState,
     OtherTrackState,
     PeriodState,
+)
+from apps.potential.services.track_state.question_state import (
+    QuestionState,
+    QuestionStateKind,
 )
 from libs.core.i18n import _lang_var
 
@@ -193,3 +198,58 @@ class TestIdleLineExpandable:
         )
         _, full_text = build_idle_line(row, TODAY)
         assert full_text == ""
+
+
+class TestIdleLineQuestion:
+    """f9 §4.10: a CLOSED doctor question joins the 💤 candidates."""
+
+    def _row_with_question(self, q: QuestionState) -> CandidateRow:
+        row = _mk_row(
+            PeriodState(kind=PeriodKind.CANCELLED, closed_at=date(2026, 5, 1))
+        )
+        return dataclasses.replace(row, question=q)
+
+    def test_a_denied_ruling_newer_than_everything_wins_the_idle_line(self) -> None:
+        row = self._row_with_question(
+            QuestionState(
+                kind=QuestionStateKind.DENIED,
+                ask_event_id=10,
+                close_date=date(2026, 5, 12),
+                question_ru="можно ли её?",
+                answer_ru="нельзя — гипертония",
+                clinician_kind="doctor",
+            )
+        )
+        line, full = build_idle_line(row, TODAY)
+        # The existing doctor-icon rule renders a deny 🔴 (not ❌) — no new rules.
+        assert "🥼" in line
+        assert "🔴" in line
+        assert "нельзя — гипертония" in full
+
+    def test_an_allowed_ruling_renders_the_success_marker(self) -> None:
+        row = self._row_with_question(
+            QuestionState(
+                kind=QuestionStateKind.ALLOWED,
+                ask_event_id=10,
+                close_date=date(2026, 5, 12),
+                question_ru="можно ли её?",
+                answer_ru="можно, с марта",
+                clinician_kind="chief_doctor",
+            )
+        )
+        line, full = build_idle_line(row, TODAY)
+        assert "🥼" in line
+        assert "можно, с марта" in full
+
+    def test_an_open_question_never_reaches_the_idle_line(self) -> None:
+        # An OPEN question shows as its own list line, not as a 💤 winner.
+        row = self._row_with_question(
+            QuestionState(
+                kind=QuestionStateKind.OPEN,
+                ask_event_id=10,
+                ask_date=date(2026, 5, 13),
+                question_ru="можно ли её?",
+            )
+        )
+        line, _full = build_idle_line(row, TODAY)
+        assert "🥼" not in line

@@ -117,4 +117,13 @@ def build_all_track_lines(card: PotentialCardData, today: date) -> list[TrackLin
         )
     )
     lines.extend(build_track_d_lines(card.track_d, today))
+    # f9 §4.10: the question line coexists with one dispatch line (a question
+    # is not a dispatch, §4.14-10) — it sits after the doctor lines.
+    from apps.potential.features.potential_pipeline.render.question_line import (
+        build_question_line,
+    )
+
+    question_line = build_question_line(card.question, today)
+    if question_line is not None:
+        lines.append(question_line)
     return lines
