@@ -10,7 +10,7 @@ FIRST — the owner-APPROVED spec for ALL THREE f8 phases; f8c = §3 rows 24–3
 ## Checklist
 - [x] Design · commit `575ddf4c` (shared f8 design; f8c slice = rows 24–31)
 - [x] Plan · commit `5b99b2d5`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commits `f61a5dce`..`4b5cff8c` (T1–T14) + `6e680e0e` (T16 knowledge-sync)
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -50,23 +50,25 @@ reference.
   `libs/telegram/dm_files.py`, `libs/telegram/board_card.py` (no file moves — old
   public names stay).
 
-## SCOPE of next step (Execute)
-Invoke `dev-execute`: implement the plan's 16 tasks in order (Task 13 card core is the
-only `[P]`), TDD per task, one pathspec commit per green task, brain tasks (14) invoke
-`dev-ai-brain` first, probes (15) run on the gitignored belt, knowledge-sync (16) closes
-the phase before hand-off.
+## SCOPE of next step (Post-work)
+Invoke `dev-post-work`: the reviewer fan-out over the whole f8c diff
+(`f61a5dce..6e680e0e`) — `/pr-review-toolkit:review-pr` + the specialized reviewers
+(silent-failure-hunter, type-design, test-analyzer) — fix every finding, then
+`/lint` → `/test-quality` → `/audit` CONFIRM (Execute already ran tighten-types +
+try-except + the full gate, so these should confirm, not repair). Post-work also
+DELETES this hand-off + the plan + the backlog row and SEEDS the f9 phase (moving the
+f9 questions pointer, §below, into the f9 seed). Do NOT merge to `main` (owner
+big-bang). Owner LIVE acceptance (f7+f8a+f8b+f8c on the real dev bot) stays owner-run.
 
-## READ-FIRST
-1. The PLAN (path above) — context briefing, clarify log, per-task steps. Then the
-   design §4.11–§4.13 + §3 rows 24–31 + §3.1.
-2. `apps/lab/services/lab_intake_service.py` + `apps/lab/features/board/intake_batch.py`
-   + `apps/lab/features/dialog/{runner,handlers}.py` — the main rewire surfaces.
-3. `libs/flows/{observer_proposals,delivered_refs}.py` + `apps/doctor/services/relay_executor.py`
-   — the relay/origin substrate Tasks 8–12 extend.
-4. `.claude/skills/dry/cards-*.md` — cards restamp duty rides Tasks 6/9/10/13/16.
-5. `memory/project_conveyor2_f7_observer_verbatims.md` — display-string home; the new
-   `ObserverTemplates.relay_no_recipient()` pair is proposed at Execute (mirror the
-   `relay_no_manager` precedent) and recorded there + flagged below.
+## READ-FIRST (for Post-work)
+1. This hand-off's NOT DONE + GOTCHAS + Owner-proposals below — the Execute-session
+   findings the reviewer fan-out must weigh.
+2. The Execute diff `f61a5dce..6e680e0e` (15 commits) — the review target.
+3. `docs/development/ledger.md` — the Execute step ledger (§1–§7, all DONE with evidence).
+4. The belt (`others/acceptance/conveyor-2/observer/`, gitignored) — re-run results in
+   NOT DONE below; PLAYBOOK.md holds probe oracles.
+5. `memory/project_conveyor2_f7_observer_verbatims.md` — `relay_no_recipient()` RU/UZ
+   pair recorded there, flagged NOT owner-fixed (owner-proposals below).
 
 ## GOTCHAS (standing traps + Plan-session findings)
 - **Reviewer-worktree CWD trap (f8b Post-work incident):** when dispatching mutating
@@ -104,20 +106,55 @@ the phase before hand-off.
   `LabProgram` is a `StrEnum` so its members hash-match the shared str-keyed icon map
   (Task 13); `deliver_message` already writes General refs with `thread_id=NULL`
   (`board_service.py:99-154`).
+- **Execute-session findings (for the reviewer):**
+  - **Stale belt probes are f8b-era, NOT f8c regressions.** f8b (obs 12616, 2026-07-18)
+    changed `ObserverProposalsRepo.insert_raise` to take a Pydantic `ObserverPayload`
+    (not a raw dict), but 4 belt probes were never updated. Execute fixed 07/11/13
+    (dict→`DecisionPayload`/`RelayOutPayload`, all PASS); probe_14 stays red on a DEEPER
+    f8b structural change — it reads a `pending_proposal_id` FSM key that production no
+    longer stashes (grep empty). Not iterated (out of f8c scope). Any future observer
+    boundary-signature change MUST grep+fix the gitignored belt in the same phase.
+  - **Three drift-locks fired at the T16 gate and were fixed in `6e680e0e`, not
+    suppressed:** (1) clock-freeze — T7's `now_tashkent()` stamp needed its mirror test
+    to freeze the clock; (2) skill-size — `cards-libs.md` hit 252 (>250) from the f8c
+    card adds, trimmed to 249; (3) skill-≤500 — the manager-skill edit hit 502, reflowed
+    to 500. All three are size/freshness ratchets, not logic bugs.
+  - **`_run_general_relay` param count:** was 10 (a PLR0913 noqa over the shrink-only
+    ratchet baseline 59); reduced to 8 by deriving `presser_id` from `cb` + reading
+    `data` inside. Keep it ≤8 — do not re-add params.
 
 ## NOT DONE / residual (mandatory)
-- **LIVE acceptance of f7+f8a+f8b on the real Telegram dev bot still OWED, owner-run** —
-  carried; restart the dev bot AFTER any merge (METHOD trap 1); includes judging the
+- **Belt re-run (Task 15 Step 3) — DONE, honest tally.** 17 probes:
+  **13 PASS** (01 silence, 02 premature-cut, 03/04 verdict, 05 repeat-entry, 08 lab,
+  09 race, 10 policy-b, 12 silent-failure-retry, 17 file-always-shown, + Execute-fixed
+  07 rights, 11 press-rights, 13 deletion). **3 FAIL = the f10 silent-drop family**
+  (06 relay-files, 15 replyfile, 16 bare-file) — routed to f10, deliberately NOT
+  iterated. **1 FAIL = probe_14 supersede-strip** — pre-existing f8b structural debt
+  (`pending_proposal_id` FSM key gone), NOT an f8c regression, NOT iterated. The belt is
+  heavily rate-limited (25 `RateLimitEvent`s this run) so per-turn walls are inflated
+  (5.5 s–58 s/turn); the conductor's real debounce is `QUIET_WINDOW_S = 3.0 s`. No repo
+  commit (belt gitignored). Regression evidence for f8c is the committed suite (7238
+  passed) + probe_08_lab/09_race PASS.
+- **The 6 NEW corpus-anchored probes (Task 15 Step 1) — NOT written.** Each is anchored
+  on a real `others/harvest` / live-group situation (incl. the Dusbaeva Dilshoda 3-turn
+  anchor); writing them needs real corpus + owner LIVE acceptance (standing project
+  precedent: live brain acceptance is owner-run). NOT fabricated (anti-reward-hack).
+  Owner/f10 own them.
+- **LIVE acceptance of f7+f8a+f8b+f8c on the real Telegram dev bot still OWED, owner-run**
+  — carried; restart the dev bot AFTER any merge (METHOD trap 1); includes judging the
   relay-reliability fix on fresh phrasings.
 - **Voice transcription never exercised against a real Telegram voice file** — carried.
-- **Relay path 3-probe smoke still red** — routed to f10 (GOTCHAS), deliberately not
-  iterated.
-- Plan wrote NO code — every RED claim beyond probes P1–P3 (quoted in the plan) is a
-  prediction the Execute session must verify per task.
-- `ObserverTemplates.relay_no_recipient()` wording is NOT owner-fixed — Execute proposes
-  the RU/UZ pair (verbatims memory) and this hand-off flags it for the owner.
-- process-observations appended by the f8c Plan session: **0** (honest zero — no
-  rule/skill defect surfaced this session).
+- **Relay path (probes 06/15/16) still red** — routed to f10 (GOTCHAS), not iterated.
+- `ObserverTemplates.relay_no_recipient()` wording is NOT owner-fixed — the RU/UZ pair
+  Execute authored is recorded in `project_conveyor2_f7_observer_verbatims.md` and
+  flagged in Owner-proposals for confirmation at live acceptance.
+- **Type-design deferral (b): `DeliveredRef.ref` per-kind models NOT folded into Task 9.**
+  The reviewer's f8b suggestion was "fold into Task 9 ONLY if additive+cheap"; the
+  `origin` addition rode the existing untyped ref dict (cheaper), so the per-kind model
+  split is re-deferred (still in Owner-proposals).
+- process-observations appended by the f8c Execute session: **1** — the stale-belt-probe
+  gap (a shared observer boundary-signature change must grep+fix the gitignored belt in
+  the same phase; f8b left 4 probes silently broken).
 
 ## ⚠️ Owner — proposals (carried from f8b Post-work; owner decides)
 - **RESOLVED, drop:** the f8a `pip-audit` mcp CVE proposal — `mcp 1.28.1` installed,
@@ -131,8 +168,10 @@ the phase before hand-off.
 - **Worktree-reviewer incident hardening** (process-observations row filed at f8b):
   dev-post-work §6 per-command worktree CWD pinning and/or a hook blocking
   `git restore/checkout --` in the main checkout from agent shells.
-- **NEW (f8c Plan):** `ObserverTemplates.relay_no_recipient()` RU/UZ wording — proposed
-  at Execute, not owner-fixed (mirror of the `relay_no_manager` precedent).
+- **NEW (f8c Execute):** `ObserverTemplates.relay_no_recipient()` RU/UZ wording — Execute
+  authored the pair (recorded verbatim in `project_conveyor2_f7_observer_verbatims.md`,
+  keyed by that template symbol); NOT owner-fixed — owner confirms/replaces at live
+  acceptance.
 - Carried from f8a (still pending): `_validate_relay`/`_run_propose_relay`/`toggle_list`
   cosmetic splits · watchman heartbeat blast radius · `WORKING_DAY` NamedTuple · the
   untracked `docs/development/retro-reports/2026-07-18.md` cites the deleted f8a
@@ -151,8 +190,9 @@ discussion ONGOING). RECORD-KEEPING ONLY for f8c; the f8c Post-work moves this p
 into the f9 seed.
 
 ## NEXT
-Execute — invoke `dev-execute` → implement
-`docs/development/plans/2026-07-19-conveyor-2-lab-parity-plan.md` task-by-task.
+Post-work — invoke `dev-post-work` → reviewer fan-out over `f61a5dce..6e680e0e`,
+CONFIRM `/lint`+`/test-quality`+`/audit`, then delete this hand-off + the plan + the
+backlog row and SEED the f9 phase (carry the f9 questions pointer into the f9 seed).
 
 ## OUT of scope
 - f9 (the QUESTIONS pointer above is record-keeping only) · f10 brain-polish (owns the
