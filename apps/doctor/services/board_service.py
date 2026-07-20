@@ -224,9 +224,16 @@ class DoctorBoardService:
             manager=manager,
             checklist=[s.label_ru for s in cs.slots if s.files],
         )
-        if snapshot.header is None:
+        if snapshot.header is None or snapshot.header.passport_file_id is None:
+            # f9 §4.4 (clarify 5): a QUESTION-born case already carries a
+            # passport-less header. Real dispatch upgrades it to the full
+            # CollectedSet header and ends the question stage — otherwise she
+            # would keep text-card anchors and a ❓ title through her workup.
             await self._case_repo.apply_to_snapshot(
-                case.id, lambda s: s.model_copy(update={"header": header})
+                case.id,
+                lambda s: s.model_copy(
+                    update={"header": header, "question_glyph": None}
+                ),
             )
         # ф6 §4.8-3: chain every round ≥2 to the previous round's cards; a
         # secondary (re-take) round also carries the previous verdict tail.
@@ -254,6 +261,25 @@ class DoctorBoardService:
                 ),
                 icon_custom_emoji_id=PROGRAM_TOPIC_ICON.get(cs.program),
             )
+            # grill §5.6: dispatch used to be the only topic creator, so nothing
+            # ever re-titled. A question-born topic already exists under ❓/🟢 —
+            # re-title it unconditionally (idempotent on the normal path).
+            try:
+                await self._sender.edit_forum_topic(
+                    cfg.tg_group_id,
+                    thread_id,
+                    name=topic_title(
+                        passport_name=cs.passport_name,
+                        girl_name=girl_name,
+                        manager=manager,
+                    ),
+                )
+            except TelegramBadRequest:
+                pass  # «not modified» — the freshly-created-topic path
+            except _DEGRADE_ERRORS as exc:
+                logger.error(
+                    "doctor_topic_retitle_failed", case_id=case.id, error=str(exc)
+                )
             topic_card_mid = await self._post_anchor(
                 case.id, cfg, thread_id, header, tail=tail, reply=topic_reply
             )
@@ -489,6 +515,13 @@ class DoctorBoardService:
                 passport_name=header.passport_name,
                 girl_name=header.girl_name,
                 manager=header.manager,
+                # f9 §4.4: a healed question topic is reborn under its TRUE
+                # glyph (❓/🟢/🔴/🚫), never the workup 🔵.
+                **(
+                    {"glyphs": snapshot.question_glyph}
+                    if not snapshot.rounds and snapshot.question_glyph
+                    else {}
+                ),
             ),
             icon_custom_emoji_id=PROGRAM_TOPIC_ICON.get(header.program),
         )
@@ -526,6 +559,20 @@ class DoctorBoardService:
         rounds pass committed=True so their kind buttons never resurrect; only the
         LATEST round keeps its live keyboard, and only its verdict_message_id is
         recorded on the snapshot (the _heal_verdict belt then no-ops)."""
+        if not snapshot.rounds:
+            # f9 §4.4: a question-born case has no round to walk — re-post and
+            # re-pin its first-stage card so the healed topic is never bodyless.
+            mid = await self._post_question_card(
+                cfg,
+                thread_id,
+                header,
+                glyph=snapshot.question_glyph or _QUESTION_GLYPH,
+            )
+            await self._sender.pin_chat_message(cfg.tg_group_id, mid)
+            await self._case_repo.apply_to_snapshot(
+                case_id, lambda s: s.model_copy(update={"question_card_mid": mid})
+            )
+            return
         verdicts = {
             cv.round_no: cv for cv in await self._case_repo.verdicts_committed(case_id)
         }

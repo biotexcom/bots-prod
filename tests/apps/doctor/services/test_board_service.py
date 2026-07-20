@@ -23,6 +23,7 @@ from apps.doctor.models.enums import (
     DoctorGroupLabel,
     RoundKind,
 )
+from apps.doctor.models.snapshot import CaseHeader
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.services.board_service import DoctorBoardService, PostedFile
 from apps.doctor.services.delivery import DeliveryItem
@@ -600,3 +601,77 @@ async def test_open_question_surface_falls_back_to_a_text_card(
     snap = await repo.read_snapshot(case.id)
     assert snap.header is not None
     assert snap.header.passport_file_id is None
+
+
+async def test_rebuild_reposts_the_first_stage_card_for_a_round_less_case(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    # f9 §4.4: a swept question topic must never come back bodyless — the
+    # rebuild re-posts + re-pins the first-stage card under its true glyph.
+    repo, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+    header = CaseHeader(
+        passport_file_id="passport-x",
+        program="surrogate",
+        girl_name="Girl",
+        passport_name=None,
+        manager="Аня",
+        checklist=[],
+    )
+    await repo.apply_to_snapshot(
+        case.id,
+        lambda s: s.model_copy(
+            update={"header": header, "question_glyph": "🟢", "question_card_mid": 1},
+        ),
+    )
+    await repo.set_topic_thread(case.id, 400, created_by=0)
+
+    await svc.ensure_topic(case.id, operator_id=0)
+
+    topics = cast("AsyncMock", svc._topics)
+    assert topics.ensure_personal_topic.await_args.kwargs["name"].startswith("🟢")
+    sender.send_photo.assert_awaited_once()  # exactly ONE first-stage card
+    assert sender.send_photo.await_args.kwargs["caption"].startswith("🟢")
+    sender.pin_chat_message.assert_awaited_once()
+    snap = await repo.read_snapshot(case.id)
+    assert snap.question_card_mid == 101  # the freshly posted photo message
+
+
+async def test_open_case_surface_upgrades_a_question_born_header_and_retitles(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    # f9 §4.4 / grill §5.6: she was born from a question (passport-less header,
+    # ❓ title). Real dispatch must replace the header with the CollectedSet one,
+    # clear the question glyph and re-title the topic to the workup glyph.
+    repo, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+    await repo.apply_to_snapshot(
+        case.id,
+        lambda s: s.model_copy(
+            update={
+                "header": CaseHeader(
+                    passport_file_id=None,
+                    program="surrogate",
+                    girl_name="Girl",
+                    passport_name=None,
+                    manager="Аня",
+                    checklist=[],
+                ),
+                "question_glyph": "❓",
+            }
+        ),
+    )
+
+    await svc.open_case_surface(
+        case=case, cfg=_cfg(), cs=_collected(), girl_name="Girl", manager="Аня"
+    )
+
+    snap = await repo.read_snapshot(case.id)
+    assert snap.header is not None
+    assert snap.header.passport_file_id == "passport-x"
+    assert snap.header.passport_name == "IVANOVA"
+    assert snap.question_glyph is None
+    sender.edit_forum_topic.assert_awaited_once()
+    assert sender.edit_forum_topic.await_args.kwargs["name"].startswith("🔵")
