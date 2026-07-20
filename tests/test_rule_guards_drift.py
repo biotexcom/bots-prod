@@ -219,6 +219,36 @@ def test_bilingual_templates_modules_have_uz_branch_test() -> None:
     )
 
 
+# --- error-handling.md §4: retry on external-API I/O. The universal quantifier
+# ("EVERY call that leaves the process") has no deterministic signal — what counts
+# as external is per-boundary judgment the rule itself encodes (asyncpg/redis are
+# exempt; gcs/gemini use SDK-native retry, NOT stamina) — so it is proposed for
+# demotion to guidance (see others/audit/rule-guards-report.md). What IS guardable:
+# the known external-client modules keep the retry mechanism they have today.
+# Registry of (module, required marker). A new external client is added here by the
+# phase that ships it; deleting a module without updating the row goes red loudly.
+_EXTERNAL_RETRY_REGISTRY: tuple[tuple[str, str], ...] = (
+    ("apps/call_bot/services/unitalk_service.py", "@stamina.retry"),
+    ("libs/llm/gemini/client.py", "retry_options"),
+    ("libs/storage/gcs.py", "retry=DEFAULT_RETRY"),
+)
+
+
+def test_known_external_clients_keep_their_retry() -> None:
+    by_rel = {_rel(p): p for p in iter_repo_files(suffix=".py")}
+    offenders = [
+        f"{rel} — missing {marker!r}" + ("" if rel in by_rel else " (file GONE)")
+        for rel, marker in _EXTERNAL_RETRY_REGISTRY
+        if rel not in by_rel
+        or marker not in by_rel[rel].read_text(encoding="utf-8")
+    ]
+    assert offenders == [], (
+        "external-API client lost its retry mechanism (error-handling.md §4 — "
+        "restore it, or update the registry WITH the phase that moved it):\n"
+        + "\n".join(offenders)
+    )
+
+
 # --- middleware.md security checklist: every feature package that registers a
 # router (setup()) carries an access layer somewhere in its tree — the manager
 # gate, the inverse public filter, or an explicit guard.
