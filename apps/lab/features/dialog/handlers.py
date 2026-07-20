@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+from dataclasses import dataclass
 from typing import Any
 
 import structlog
@@ -39,12 +40,22 @@ from apps.lab.providers.dialog import LabDialogProcessManager
 from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.core.timezone import now_tashkent
+from libs.doctor_link import DoctorDispatcher
 from libs.flows.brain_dialog import BrainDialogSG
+from libs.flows.delivered_refs import (
+    DeliveredKind,
+    DeliveredRef,
+    DeliveredRefsRepo,
+    record_delivered_ref,
+)
 from libs.flows.observer_proposals import (
+    ObserverProposalKind,
     ProposalFate,
     ProposalPressSide,
     ProposalRow,
+    RelayOutPayload,
     collect_dialog_screen_ids,
+    parse_payload,
     resolve_pending_row,
     write_confirmed_fate,
 )
@@ -56,12 +67,29 @@ from libs.llm.engine.claude_runner import leave_claude_surface
 from libs.models.enums import Surface
 from libs.telegram.delete_messages import delete_messages_chunked
 from libs.telegram.direct_address import is_direct_address
+from libs.telegram.dm_files import send_named_dm
 from libs.telegram.group_sender import GroupSender
 from libs.templates.observer import ObserverTemplates
 from libs.templates.topic_group import TopicGroupTemplates
 from libs.topics.topic_service import GENERAL_THREAD_ID
 
 logger = structlog.get_logger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class _ManagerTarget:
+    """A resolved lab General relay to a manager DM (f8c row 29)."""
+
+    manager_id: int
+
+
+@dataclass(frozen=True, slots=True)
+class _DoctorTarget:
+    """A resolved lab General relay back to a doctor (f8c R4) — carries the
+    delivered-question `origin` dict {pid, contact_id, case_id, duty,
+    doctor_group_id}."""
+
+    origin: dict[str, Any]
 
 
 async def _delete_dialog_screen(
@@ -272,7 +300,16 @@ async def _run_lab_cancel(
             thread_id=thread_id,
             actor_id=presser_id,
         )
+        # f8c row 27: a ◀ on a glance-forked relay is the human outcome «cancelled»
+        # for every stashed file; the stash is cleared either way (twin of ✅).
+        for entry in data.get("pending_files", []):
+            logger.info(
+                "lab_glance_evaluated",
+                category=entry.get("category"),
+                outcome="cancelled",
+            )
         send_id = data.get("send_id")
+        await state.update_data(pending_files=[])
         await state.clear()
         await leave_claude_surface(
             (-cfg.lab_id if send_id is None else int(send_id)),
@@ -310,6 +347,15 @@ async def _run_lab_confirm(
     if gate is None:
         return
     cfg, thread_id, presser_id, proposals, row = gate
+    if thread_id is None:
+        # f8c row 29: the General relay commit path (resolution → refusal or
+        # delivery) — a distinct shape from the girl-topic verdict below.
+        assert row is not None  # the gate guaranteed a RELAY_OUT row for General
+        await _run_general_relay(
+            cb, state, cfg, presser_id, proposals, row, data, conductor,
+            dishka_container, manager,
+        )
+        return
     body = str(data.get("confirm_body") or "")
     if not body.strip():
         # Nothing to commit — the middleware auto-answers silently (f7 locked
@@ -364,6 +410,212 @@ async def _run_lab_confirm(
     conductor.run_exclusive(key, _confirm_body)
 
 
+async def _resolve_relay_target(
+    payload: RelayOutPayload,
+    data: dict[str, Any],
+    delivered: DeliveredRefsRepo,
+    chat_id: int,
+) -> _ManagerTarget | _DoctorTarget | None:
+    """f8c row 29 recipient resolution. manager → the reply-target `manager_msg`
+    sender, else the thread's newest asking-manager; doctor → the reply-target
+    ref `origin`, else the thread's newest origin-carrying ref. `lab` (defensive)
+    and any unresolvable case → None (the press gate refuses politely)."""
+    reply_target = data.get("reply_target")
+    reply_ref: DeliveredRef | None = None
+    if reply_target is not None:
+        refs = await delivered.get_many(chat_id, [int(reply_target)])
+        reply_ref = refs.get(int(reply_target))
+    if payload.recipient == "manager":
+        if (
+            reply_ref is not None
+            and reply_ref.kind is DeliveredKind.MANAGER_MSG
+            and reply_ref.ref.get("sender_id") is not None
+        ):
+            return _ManagerTarget(manager_id=int(reply_ref.ref["sender_id"]))
+        recent = await delivered.recent_manager_senders(chat_id, None, limit=1)
+        return _ManagerTarget(manager_id=recent[0]) if recent else None
+    if payload.recipient == "doctor":
+        origin = _origin_of(reply_ref)
+        if origin is None:
+            origin = _origin_of(await delivered.latest_with_origin(chat_id, None))
+        return _DoctorTarget(origin=origin) if origin is not None else None
+    return None  # recipient == "lab" on this surface, or anything unexpected
+
+
+def _origin_of(ref: DeliveredRef | None) -> dict[str, Any] | None:
+    """The R4 origin dict on a `manager_msg` ref, or None."""
+    if ref is None or ref.kind is not DeliveredKind.MANAGER_MSG:
+        return None
+    origin = ref.ref.get("origin")
+    return origin if isinstance(origin, dict) else None
+
+
+async def _run_general_relay(  # noqa: PLR0913 — one relay commit bundles its seams
+    cb: CallbackQuery,
+    state: FSMContext,
+    cfg: LabConfig,
+    presser_id: int,
+    proposals: ProposalPressSide,
+    row: ProposalRow,
+    data: dict[str, Any],
+    conductor: TopicTurnConductor,
+    container: AsyncContainer,
+    manager: LabDialogProcessManager,
+) -> None:
+    """f8c row 29 press side: resolve the recipient, refuse politely if it cannot
+    be resolved (screen + row survive), else delete-at-press and deliver under the
+    topic lock."""
+    assert cb.bot is not None
+    assert cb.message is not None
+    assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
+    bot = cb.bot
+    chat_id = cb.message.chat.id
+    payload = parse_payload(row.kind, row.payload)
+    if not isinstance(payload, RelayOutPayload):
+        logger.info("lab_general_relay_not_a_relay", pid=row.id)  # silent no-commit
+        return
+    delivered = await container.get(DeliveredRefsRepo)
+    target = await _resolve_relay_target(payload, data, delivered, chat_id)
+    if target is None:
+        with contextlib.suppress(TelegramBadRequest):
+            await cb.answer(text=ObserverTemplates.relay_no_recipient())
+        logger.info(
+            "observer_relay_no_recipient",
+            pid=row.id,
+            recipient=payload.recipient,
+            manager_id=presser_id,
+        )
+        return  # the screen + row survive — the operator names the addressee
+    force_uz()
+    deleted = await _delete_dialog_screen(
+        bot,
+        proposals,
+        cfg.group_id,
+        data,
+        thread_id=None,
+        pressed_msg_id=cb.message.message_id,
+        proposal_msg_id=row.proposal_msg_id,
+    )
+    logger.info("observer_confirmation_deleted", group_id=cfg.group_id, count=deleted)
+    key = TopicKey(chat_id=chat_id, thread_id=None)
+
+    async def _relay_body() -> None:
+        if await state.get_state() != BrainDialogSG.in_dialog.state:
+            logger.info("lab_general_relay_already_committed", pid=row.id)
+            return
+        try:
+            await _general_relay_body(
+                bot, cfg, presser_id, proposals, row, payload, target, container
+            )
+        except Exception:
+            # delete-at-press already removed the screen — a delivery failure pages
+            # the error topic and is recovered by a manual owner op (no retry UX).
+            logger.exception(
+                "lab_general_relay_failed", pid=row.id, recipient=payload.recipient
+            )
+        finally:
+            for entry in data.get("pending_files", []):
+                logger.info(
+                    "lab_glance_evaluated",
+                    category=entry.get("category"),
+                    outcome="confirmed",
+                )
+            await state.update_data(pending_files=[])
+            await state.clear()
+            await leave_claude_surface(
+                -cfg.lab_id,
+                (manager,),
+                operator_id=int(data.get("initiator_id") or presser_id),
+            )
+
+    conductor.run_exclusive(key, _relay_body)
+
+
+async def _general_relay_body(
+    bot: Bot,
+    cfg: LabConfig,
+    presser_id: int,
+    proposals: ProposalPressSide,
+    row: ProposalRow,
+    payload: RelayOutPayload,
+    target: _ManagerTarget | _DoctorTarget,
+    container: AsyncContainer,
+) -> None:
+    """Deliver the resolved lab General relay + write the bookkeeping (relay stamp,
+    LAB_ANSWER refs, the doctor's open-question close, confirmed fate)."""
+    text_ru = payload.text_ru or payload.text
+    files = list(zip(payload.file_ids, payload.file_kinds, strict=False))
+    delivered = await container.get(DeliveredRefsRepo)
+    body = f"{cfg.name}:\n{text_ru}"
+    answer_chat: int | None = None
+    answer_thread: int | None = None
+    origin_pid: int | None = None
+    if isinstance(target, _ManagerTarget):
+        sent_ids = await send_named_dm(bot, target.manager_id, body, files)
+        answer_chat = target.manager_id  # the DM chat the answer lives in
+    elif target.origin.get("contact_id") is not None and target.origin.get("duty"):
+        # girl-bound doctor delivery — the dispatcher owns the doctor group's refs.
+        dispatcher = await container.get(DoctorDispatcher)
+        mid = await dispatcher.deliver_manager_message(
+            contact_id=int(target.origin["contact_id"]),
+            duty=target.origin["duty"],
+            text_ru=text_ru,
+            sender_name=cfg.name,
+            files=files,
+            sender_id=presser_id,
+        )
+        sent_ids = [mid]
+        origin_pid = target.origin.get("pid")
+    else:
+        # girl-less doctor delivery (R4 legal target): the doctor group's General.
+        sender = await container.get(GroupSender)
+        gid = int(target.origin["doctor_group_id"])
+        msg = await sender.send_message(
+            gid, message_thread_id=GENERAL_THREAD_ID, text=body, parse_mode=None
+        )
+        sent_ids = [msg.message_id]
+        for file_id, kind in files:
+            if kind == "photo":
+                fmsg = await sender.send_photo(
+                    gid, file_id, message_thread_id=GENERAL_THREAD_ID
+                )
+            else:
+                fmsg = await sender.send_document(
+                    gid, file_id, message_thread_id=GENERAL_THREAD_ID
+                )
+            sent_ids.append(fmsg.message_id)
+        answer_chat, answer_thread = gid, GENERAL_THREAD_ID
+        origin_pid = target.origin.get("pid")
+    await proposals.record_relay_sent(
+        row.id,
+        {
+            "recipient": payload.recipient,
+            "sent_msg_ids": sent_ids,
+            "sent_at": now_tashkent().isoformat(),
+        },
+    )
+    if answer_chat is not None:
+        for mid in sent_ids:
+            await record_delivered_ref(
+                delivered,
+                chat_id=answer_chat,
+                message_id=mid,
+                thread_id=answer_thread,
+                kind=DeliveredKind.LAB_ANSWER,
+                ref={"event_id": None, "pid": row.id},
+            )
+    if origin_pid is not None:
+        await proposals.record_relay_answered(int(origin_pid), sent_ids[0])
+    edited = await write_confirmed_fate(proposals, row, presser_id=presser_id)
+    logger.info(
+        "lab_general_relay_delivered",
+        pid=row.id,
+        recipient=payload.recipient,
+        sent=len(sent_ids),
+        edited=edited,
+    )
+
+
 async def _require_lab_operator(
     cb: CallbackQuery, cfg: LabConfig, container: AsyncContainer
 ) -> bool:
@@ -390,7 +642,7 @@ async def _confirm_gate(
     registry: dict[int, LabConfig],
     container: AsyncContainer,
     data: dict[str, Any],
-) -> tuple[LabConfig, int, int, ProposalPressSide, ProposalRow | None] | None:
+) -> tuple[LabConfig, int | None, int, ProposalPressSide, ProposalRow | None] | None:
     """The ✅ press gate (f8a §4.1 + §4.4): a live config; operator-only buttons;
     the General thread (F-2A-1: thread_id=None) is a logged drop, not a crash;
     an outdated press (a DIFFERENT proposal is pending than the pressed message)
@@ -430,12 +682,16 @@ async def _confirm_gate(
             "lab_press_refused_not_operator", lab_id=cfg.lab_id, manager_id=presser_id
         )
         return None
-    # 2. General thread (F-2A-1): thread_id None must NOT crash — logged drop.
+    # 2. General thread (F-2A-1, thread_id None): a resolvable RELAY_OUT row is a
+    # relay commit (f8c row 29 — allowed); anything else is the logged drop.
     if thread_id is None:
-        logger.info(
-            "lab_confirm_general_ignored", lab_id=cfg.lab_id, manager_id=presser_id
-        )
-        return None
+        relay_row = row or fallback
+        if relay_row is None or relay_row.kind is not ObserverProposalKind.RELAY_OUT:
+            logger.info(
+                "lab_confirm_general_ignored", lab_id=cfg.lab_id, manager_id=presser_id
+            )
+            return None
+        return cfg, thread_id, presser_id, proposals, relay_row
     # 3. OUTDATED: a DIFFERENT proposal is pending than the pressed message.
     if row is None and fallback is not None:
         # Every lab group edit rides the GroupSender (drift-lock §5.10).

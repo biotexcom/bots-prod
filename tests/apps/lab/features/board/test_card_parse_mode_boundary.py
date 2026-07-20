@@ -42,9 +42,9 @@ def test_plain_sites_stay_none() -> None:
         # board/intake_batch — 0 since f8c row 24: the collector posts nothing
         # (the outcome reply moved to the intake service)
         "apps/lab/features/board/intake_batch.py": 0,
-        # dialog/handlers — 0 since f8a T8: the delivered-dialog-body repost is
-        # gone (sink-first, no final post; the operator's own words remain)
-        "apps/lab/features/dialog/handlers.py": 0,
+        # dialog/handlers — 1 since f8c row 29: the girl-less doctor-group relay
+        # post (_general_relay_body). The delivered-dialog-body repost stays gone.
+        "apps/lab/features/dialog/handlers.py": 1,
         # lab_intake_service — the single _post_outcome_reply post (f8c row 24;
         # the ladder anchor / _park_unexpected edit / _edit are gone)
         "apps/lab/services/lab_intake_service.py": 1,

@@ -51,3 +51,14 @@ class ObserverTemplates:
             ru="⚠️ Менеджер не назначен — отправить некому",
             uz="⚠️ Menejer tayinlanmagan — yuborib bo'lmadi",
         )
+
+    @staticmethod
+    def relay_no_recipient() -> str:
+        """f8c row 29: the ✅ toast on a lab General relay whose recipient cannot be
+        resolved (no asking-manager in the thread, no doctor origin). The screen +
+        row survive — the operator names the addressee in words and the new confirm
+        supersedes. Wording NOT owner-fixed — flagged in the phase hand-off."""
+        return _t(
+            ru="⚠️ Не понял, кому отправить — напишите, кому передать",
+            uz="⚠️ Kimga yuborishni tushunmadim — kimga yetkazishni yozing",
+        )

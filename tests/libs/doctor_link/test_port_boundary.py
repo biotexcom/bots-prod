@@ -8,7 +8,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-_ALLOWED_ROOTS = {"typing", "dataclasses", "enum", "__future__"}
+_ALLOWED_ROOTS = {"typing", "dataclasses", "enum", "collections", "__future__"}
 
 
 def test_doctor_link_imports_stay_narrow() -> None:

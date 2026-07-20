@@ -12,6 +12,7 @@ heuristic narrow it, they do not close it).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, assert_never
 
 import structlog
@@ -193,6 +194,7 @@ class BoardDoctorDispatcher:
         text_ru: str,
         sender_name: str,
         file: tuple[str, str] | None = None,
+        files: Sequence[tuple[str, str]] = (),
         reply_to_message_id: int | None = None,
         sender_id: int | None = None,
     ) -> int:
@@ -220,8 +222,9 @@ class BoardDoctorDispatcher:
         if thread_id is None:
             # the 12h sweep closed the topic — the heal re-opens it (G10 path)
             thread_id = await self._board.ensure_topic(case.id, operator_id=0)
-        if file is not None:
-            file_id, kind = file
+        # f8c: `file` (single, legacy) + `files` (N, lab General relay) — each
+        # posts per-kind + a FILE ref, before the text (the single-file contract).
+        for file_id, kind in ([file] if file is not None else []) + list(files):
             if kind == "photo":
                 file_msg = await self._sender.send_photo(
                     cfg.tg_group_id, file_id, message_thread_id=thread_id

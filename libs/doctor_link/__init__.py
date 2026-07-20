@@ -9,6 +9,7 @@ history through `CandidateDoctorSink` without importing `apps.potential`.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Literal, Protocol
@@ -77,6 +78,7 @@ class DoctorDispatcher(Protocol):
         text_ru: str,
         sender_name: str,
         file: tuple[str, str] | None = None,  # (file_id, "photo"|"document")
+        files: Sequence[tuple[str, str]] = (),  # f8c: N files (lab General relay)
         reply_to_message_id: int | None = None,
         sender_id: int | None = None,  # f8b row 16: whose words these are
     ) -> int:
