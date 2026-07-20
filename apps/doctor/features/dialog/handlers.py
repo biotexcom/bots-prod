@@ -694,6 +694,8 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
         case_id=case.id,
         confirmed=True,  # ONLY the ✅ turn unlocks the record tools
         speakers=_speakers_of(data.get("speaker_map", {})),
+        # f9 §4.6-2: the ruling's group_key — a press retry dedups on it.
+        proposal_id=row.id,
     )
 
     outcome_ok = _make_outcome_ok(tool_context)

@@ -184,6 +184,32 @@ class DoctorVerdictRecord:
             raise ValueError(msg)
 
 
+@dataclass(frozen=True, slots=True)
+class PreEntryRuling:
+    """A doctor's ruling on a pre-entry question, crossing the seam (f9 §4.6).
+
+    A payload rather than fifteen keyword arguments (the repo's noqa ratchet is
+    shrink-only, and these fields travel as one record anyway). `group_key` is
+    the observer-proposal row id: it makes a press retry idempotent.
+    """
+
+    contact_id: int
+    case_id: int
+    program: str
+    answer: str
+    when_date: str | None
+    condition: str | None
+    motivation: str | None
+    note: str | None
+    full_ru: str
+    full_uz: str
+    clinician_id: int
+    clinician_kind: ClinicianKind
+    group_key: int | None
+    created_by: int
+    dialog_id: int | None
+
+
 class CandidateDoctorSink(Protocol):
     """REVERSE port (mirror of CandidateLabSink): apps/doctor records the verdict
     into the girl's event history without importing apps/potential."""
@@ -203,9 +229,22 @@ class CandidateDoctorSink(Protocol):
         clinician_kind: ClinicianKind,
         created_by: int,
         dialog_id: int | None,
+        # f9 §4.6: a repeat-entry ruling that ANSWERS a manager question also
+        # lands in her card inbox — defaults keep every f7 caller valid.
+        full_ru: str = "",
+        full_uz: str = "",
+        group_key: int | None = None,
     ) -> int:
         """f7 §4.6: record a repeat-entry ruling; returns the candidate_events
         row id (the fate row's effect_event_id)."""
+        ...
+
+    async def pre_entry_decision(
+        self, ruling: PreEntryRuling
+    ) -> tuple[int, int | None]:
+        """f9 §4.6: record the pre-entry ruling and, when it answers an open
+        question, deliver the answer into the manager's card inbox. Returns
+        (ruling event id, answered question event id or None)."""
         ...
 
     async def program_switched_by_doctor(

@@ -9,7 +9,7 @@ with its attribution.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, NamedTuple
 
 import asyncpg
 import structlog
@@ -22,9 +22,31 @@ from apps.potential.services.doctor_dispatch import (
     DoctorDispatchService,
     fire_forward,
 )
-from libs.doctor_link import DoctorVerdictKind, DoctorVerdictRecord
+from libs.doctor_link import (
+    DoctorVerdictKind,
+    DoctorVerdictRecord,
+    PreEntryRuling,
+)
 
 logger = structlog.get_logger(__name__)
+
+# The sender label the manager's inbox shows for a ruling — persisted display
+# data, like the existing sender pseudonyms (RU by convention, not a UI string).
+_CLINICIAN_RU = {"doctor": "Врач", "chief_doctor": "Главврач", "nurse": "Медсестра"}
+
+
+class _QuestionAnswer(NamedTuple):
+    """One ruling on its way into the manager's card inbox (f9 §4.6-2)."""
+
+    contact_id: int
+    case_id: int
+    question_event_id: int
+    answer_ru: str
+    answer_uz: str
+    clinician_kind: str
+    group_key: int | None
+    dialog_id: int | None
+    created_by: int
 
 
 class EventCandidateDoctorSink:
@@ -97,6 +119,116 @@ class EventCandidateDoctorSink:
                 self._dispatch, contact_id=record.contact_id, verdict_payload=payload
             )
 
+    async def _open_question_event_id(self, contact_id: int) -> int | None:
+        """The girl's latest UN-CANCELLED question event id, or None (f9 §4.6).
+
+        Code-resolved, never a model argument: the one-open-question belt
+        guarantees at most one is open, so the ruling always knows what it
+        answers. No open question → the ruling is still recorded (tolerant),
+        the inbox step is simply skipped."""
+        row = await self._pool.fetchrow(
+            """
+            SELECT q.id
+            FROM call_bot.candidate_events q
+            WHERE q.contact_id = $1 AND q.event_type = $2
+              AND q.payload->>'direction' = 'manager' AND q.payload ? 'question'
+              AND NOT EXISTS (
+                SELECT 1 FROM call_bot.candidate_events c
+                WHERE c.contact_id = $1 AND c.event_type = $3
+                  AND (c.payload->>'question_event_id')::bigint = q.id
+              )
+            ORDER BY q.id DESC LIMIT 1
+            """,
+            contact_id,
+            EventType.DOCTOR_MESSAGE.value,
+            EventType.DOCTOR_QUESTION_CANCELLED.value,
+        )
+        return int(row["id"]) if row is not None else None
+
+    async def _write_question_answer(self, a: _QuestionAnswer) -> None:
+        """Deliver the ruling into the manager's card inbox (f9 §4.6-2).
+
+        Reuses `doctor_message`, which resolves the `[m…]` anchor and dedups on
+        `(event_type, group_key)` — so a press retry is idempotent and the 💬
+        badge lights with zero new inbox code."""
+        await self.doctor_message(
+            contact_id=a.contact_id,
+            recipient="manager",
+            case_id=a.case_id,
+            # The ruling may be the chief's, so the doctor row is unknown at
+            # this seam — 0 is the not-a-doctor-row sentinel; the ruling event's
+            # own clinician_* fields are the attribution truth.
+            doctor_id=0,
+            text_ru=a.answer_ru,
+            text_uz=a.answer_uz,
+            sender_name=_CLINICIAN_RU.get(a.clinician_kind, "Врач"),
+            file_ids=[],
+            topic_message_id=0,
+            group_key=(
+                a.group_key if a.group_key is not None else a.question_event_id
+            ),
+            answers_event_id=a.question_event_id,
+            dialog_id=a.dialog_id,
+            created_by=a.created_by,
+        )
+
+    async def pre_entry_decision(
+        self, ruling: PreEntryRuling
+    ) -> tuple[int, int | None]:
+        """f9 §4.6 steps 1-2: append the pre-entry ruling, then land its answer
+        in the manager's card inbox when it closes an open question."""
+        question_event_id = await self._open_question_event_id(ruling.contact_id)
+        event_id: int = await self._pool.fetchval(
+            """
+            INSERT INTO call_bot.candidate_events
+                (contact_id, event_type, payload, created_by)
+            VALUES ($1, $2, $3, $4)
+            RETURNING id
+            """,
+            ruling.contact_id,
+            EventType.PRE_ENTRY_DECISION.value,
+            {
+                "question_event_id": question_event_id,
+                "case_id": ruling.case_id,
+                "program": ruling.program,
+                "answer": ruling.answer,
+                "when_date": ruling.when_date,
+                "condition": ruling.condition,
+                "motivation": ruling.motivation,
+                "note": ruling.note,
+                "clinician_id": ruling.clinician_id,
+                "clinician_kind": ruling.clinician_kind,
+                "dialog_id": ruling.dialog_id,
+                "full_ru": ruling.full_ru,
+                "full_uz": ruling.full_uz,
+            },
+            ruling.created_by,
+        )
+        if question_event_id is not None:
+            await self._write_question_answer(
+                _QuestionAnswer(
+                    contact_id=ruling.contact_id,
+                    case_id=ruling.case_id,
+                    question_event_id=question_event_id,
+                    answer_ru=ruling.full_ru,
+                    answer_uz=ruling.full_uz,
+                    clinician_kind=ruling.clinician_kind,
+                    group_key=ruling.group_key,
+                    dialog_id=ruling.dialog_id,
+                    created_by=ruling.created_by,
+                )
+            )
+        logger.info(
+            "pre_entry_decision_committed",
+            contact_id=ruling.contact_id,
+            case_id=ruling.case_id,
+            program=ruling.program,
+            answer=ruling.answer,
+            question_event_id=question_event_id,
+            event_id=event_id,
+        )
+        return event_id, question_event_id
+
     async def repeat_entry_decision(  # noqa: PLR0913 — plan-pinned seam signature
         self,
         *,
@@ -110,10 +242,15 @@ class EventCandidateDoctorSink:
         clinician_kind: str,
         created_by: int,
         dialog_id: int | None,
+        full_ru: str = "",
+        full_uz: str = "",
+        group_key: int | None = None,
     ) -> int:
-        """f7 §4.6: append the girl's repeat-entry ruling. Readers registered
-        MINIMALLY this phase (advisor HISTORY only); the manager-CARD render
-        is f9; folds deliberately no-op on it."""
+        """f7 §4.6: append the girl's repeat-entry ruling. f9 §4.6: when it
+        ANSWERS an open manager question it rides the same cascade — the
+        question id lands on the payload and the answer reaches her card
+        inbox."""
+        question_event_id = await self._open_question_event_id(contact_id)
         event_id: int = await self._pool.fetchval(
             """
             INSERT INTO call_bot.candidate_events
@@ -132,9 +269,26 @@ class EventCandidateDoctorSink:
                 "clinician_id": clinician_id,
                 "clinician_kind": clinician_kind,
                 "dialog_id": dialog_id,
+                "question_event_id": question_event_id,
+                "full_ru": full_ru,
+                "full_uz": full_uz,
             },
             created_by,
         )
+        if question_event_id is not None:
+            await self._write_question_answer(
+                _QuestionAnswer(
+                    contact_id=contact_id,
+                    case_id=case_id,
+                    question_event_id=question_event_id,
+                    answer_ru=full_ru,
+                    answer_uz=full_uz,
+                    clinician_kind=clinician_kind,
+                    group_key=group_key,
+                    dialog_id=dialog_id,
+                    created_by=created_by,
+                )
+            )
         logger.info(
             "doctor_sink_repeat_entry_written",
             contact_id=contact_id,

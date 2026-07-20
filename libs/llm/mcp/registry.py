@@ -82,6 +82,12 @@ class ToolSignals:
     # and stamps `decision_event_id` on the proposal fate row.
     decision_committed: bool = False
     decision_event_id: int | None = None
+    # f9 §4.6: which decision was just recorded and how it ruled — the commit
+    # cascade repaints ❓→🟢/🔴 from THESE, never from the brain's words, and
+    # `question_event_id` names the question the ruling closed (code-resolved).
+    decision_kind: str | None = None
+    decision_answer: str | None = None
+    question_event_id: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,6 +132,10 @@ class ToolContext:
     # seam, same never-a-model-arg contract as contact_id above.
     # `record_response` refuses loudly when it is None (the seam lost the case).
     case_id: int | None = None
+    # f9 §4.6-2: the observer-proposal row id whose ✅ is running — CODE-supplied
+    # by the press handler, same never-a-model-arg contract. It becomes the
+    # ruling's `group_key`, so a press retry dedups instead of double-writing.
+    proposal_id: int | None = None
     # №16a seatbelt: True ONLY on the ✅ (CONFIRMED) turn — the adapter sets it
     # there and nowhere else, so a write tool called mid-dialog (before the
     # manager confirmed) refuses in CODE, not just in the brain's text rules.
