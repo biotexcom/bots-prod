@@ -23,7 +23,7 @@ from apps.doctor.models.enums import (
     DoctorGroupLabel,
     RoundKind,
 )
-from apps.doctor.models.snapshot import CaseHeader
+from apps.doctor.models.snapshot import CaseHeader, CaseRound
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.services.board_service import DoctorBoardService, PostedFile
 from apps.doctor.services.delivery import DeliveryItem
@@ -675,3 +675,102 @@ async def test_open_case_surface_upgrades_a_question_born_header_and_retitles(
     assert snap.question_glyph is None
     sender.edit_forum_topic.assert_awaited_once()
     assert sender.edit_forum_topic.await_args.kwargs["name"].startswith("🔵")
+
+
+async def _question_stage_case(
+    db_pool: asyncpg.Pool, sender: AsyncMock
+) -> tuple[DoctorCaseRepository, DoctorCase, DoctorBoardService]:
+    repo, case, doctor_id = await _seed(db_pool)
+    svc = await _service(db_pool, doctor_id, sender)
+    await repo.apply_to_snapshot(
+        case.id,
+        lambda s: s.model_copy(
+            update={
+                "header": CaseHeader(
+                    passport_file_id="passport-x",
+                    program="surrogate",
+                    girl_name="Girl",
+                    passport_name=None,
+                    manager="Аня",
+                    checklist=[],
+                ),
+                "question_glyph": "❓",
+                "question_card_mid": 11,
+                "question_board_mid": 12,
+            }
+        ),
+    )
+    await repo.set_topic_thread(case.id, 500, created_by=0)
+    await repo.set_pending_question(case.id, value=True)
+    return repo, case, svc
+
+
+async def test_ruling_cascade_paints_an_allow_green_and_releases_the_sweep(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    sender = _sender()
+    repo, case, svc = await _question_stage_case(db_pool, sender)
+
+    await svc.commit_question_ruling_surface(case_id=case.id, allow=True)
+
+    captions = [c.args[2] for c in sender.edit_message_caption.await_args_list]
+    assert len(captions) == 2  # topic card + board card
+    assert all(c.startswith("🟢") for c in captions)
+    assert sender.edit_forum_topic.await_args.kwargs["name"].startswith("🟢")
+    snap = await repo.read_snapshot(case.id)
+    assert snap.question_glyph == "🟢"
+    fresh = await repo.get(case.id)
+    assert fresh is not None
+    assert fresh.pending_question is False
+
+
+async def test_ruling_cascade_paints_a_deny_red(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    sender = _sender()
+    repo, case, svc = await _question_stage_case(db_pool, sender)
+
+    await svc.commit_question_ruling_surface(case_id=case.id, allow=False)
+
+    captions = [c.args[2] for c in sender.edit_message_caption.await_args_list]
+    assert all(c.startswith("🔴") for c in captions)
+    assert (await repo.read_snapshot(case.id)).question_glyph == "🔴"
+
+
+async def test_ruling_cascade_leaves_a_workup_topic_alone(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    # Scene 2 (she already has rounds): the title shows her workup stage.
+    sender = _sender()
+    repo, case, svc = await _question_stage_case(db_pool, sender)
+    await repo.apply_to_snapshot(
+        case.id,
+        lambda s: s.model_copy(
+            update={"rounds": [CaseRound(no=1, kind=RoundKind.PRIMARY, send_id=10)]}
+        ),
+    )
+
+    await svc.commit_question_ruling_surface(case_id=case.id, allow=True)
+
+    sender.edit_message_caption.assert_not_awaited()
+    sender.edit_forum_topic.assert_not_awaited()
+    fresh = await repo.get(case.id)
+    assert fresh is not None
+    assert fresh.pending_question is False  # the hold is released either way
+
+
+async def test_a_failed_repaint_degrades_but_still_releases_the_sweep(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    # The event is already the record — a stale card must never undo it.
+    sender = _sender()
+    sender.edit_message_caption.side_effect = TelegramBadRequest(
+        method=MagicMock(), message="message to edit not found"
+    )
+    repo, case, svc = await _question_stage_case(db_pool, sender)
+
+    await svc.commit_question_ruling_surface(case_id=case.id, allow=False)
+
+    fresh = await repo.get(case.id)
+    assert fresh is not None
+    assert fresh.pending_question is False

@@ -84,6 +84,23 @@ _DECISION_KINDS: dict[ObserverProposalKind, DecisionKind] = {
 }
 
 
+async def _commit_question_ruling(
+    signals: Any, board: DoctorBoardService, *, case_id: int
+) -> None:
+    """f9 §4.6 steps 3-4: a ruling that ANSWERS a pre-entry question repaints her
+    question surfaces ❓→🟢/🔴 and releases the sweep hold. A repeat-entry ruling
+    rides the same cascade when it closed a question; a program switch never
+    does."""
+    answers_question = signals.decision_kind == DecisionKind.PRE_ENTRY.value or (
+        signals.decision_kind == DecisionKind.REPEAT_ENTRY.value
+        and signals.question_event_id is not None
+    )
+    if answers_question:
+        await board.commit_question_ruling_surface(
+            case_id=case_id, allow=signals.decision_answer != "no"
+        )
+
+
 def _make_outcome_ok(
     tool_context: Any,
 ) -> Callable[[], Awaitable[bool]]:
@@ -734,9 +751,9 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
                 actor_id=cb.from_user.id,
                 evidence=evidence,
             )
-        # A non-verdict decision (repeat-entry / program-switch) needs no
-        # surface work: the confirmation was deleted at the press; the recolor
-        # + card + journal are the record (R3).
+        await _commit_question_ruling(signals, board, case_id=case.id)
+        # A program-switch decision needs no surface work: the confirmation was
+        # deleted at the press; the recolor + card + journal are the record (R3).
         await state.clear()
         await leave_claude_surface(
             case.id,

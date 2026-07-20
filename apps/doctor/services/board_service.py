@@ -862,6 +862,108 @@ class DoctorBoardService:
             message_id=verdict_mid,
         )
 
+    async def commit_question_ruling_surface(
+        self, *, case_id: int, allow: bool
+    ) -> None:
+        """f9 §4.6 steps 3-4 (on ✅, under the topic lock; the event is already
+        committed): repaint the question surfaces ❓→🟢/🔴 (question-stage cases
+        only), then clear `pending_question` + touch — so the 12h sweep clock
+        restarts from the answer (item 16).
+
+        The repaints DEGRADE (a stale card must never undo a recorded ruling);
+        the clear PROPAGATES — losing it would hold the topic forever."""
+        force_ru()
+        glyph = "🟢" if allow else "🔴"
+        case = await self._case_repo.get(case_id)
+        if case is not None:
+            snapshot = await self._case_repo.read_snapshot(case_id)
+            if not snapshot.rounds and snapshot.header is not None:
+                await self._repaint_question_stage(
+                    case_id, cfg=self._cfg_for_doctor(case), glyph=glyph
+                )
+            # Scene 2 (she already has rounds): NO repaint — the title shows
+            # her workup stage, not the question (item 14 / §4.9 mirror).
+        await self._case_repo.set_pending_question(case_id, value=False)
+
+    async def _repaint_question_stage(
+        self, case_id: int, *, cfg: DoctorGroupConfig, glyph: str
+    ) -> None:
+        """Flip the question-stage glyph on both cards and the topic title
+        (f9 §4.6-3 / §4.9). Each target degrades on its own — a failed repaint
+        is logged to the error topic, never raised."""
+        snapshot = await self._case_repo.read_snapshot(case_id)
+        header = snapshot.header
+        case = await self._case_repo.get(case_id)
+        if header is None or case is None:
+            return
+        caption = (
+            f"{glyph} "
+            f"{board_caption(
+                program=header.program,
+                girl_name=header.girl_name,
+                dispatch_date=business_today(),
+            )}"
+        )
+        thread_id = case.topic_thread_id
+        jump_url = jump_link(cfg.tg_group_id, thread_id) if thread_id else None
+        targets: tuple[tuple[str, int | None, InlineKeyboardMarkup | None], ...] = (
+            ("topic_card", snapshot.question_card_mid, None),
+            (
+                "board_card",
+                snapshot.question_board_mid,
+                question_board_keyboard(case_id=case_id, jump_url=jump_url),
+            ),
+        )
+        for target, mid, kb in targets:
+            if mid is None:
+                continue
+            try:
+                if header.passport_file_id is not None:
+                    await self._sender.edit_message_caption(
+                        cfg.tg_group_id,
+                        mid,
+                        caption,
+                        parse_mode="HTML",
+                        reply_markup=kb,
+                    )
+                else:
+                    await self._sender.edit_message_text(
+                        cfg.tg_group_id,
+                        mid,
+                        caption,
+                        parse_mode="HTML",
+                        reply_markup=kb,
+                    )
+            except _DEGRADE_ERRORS as exc:
+                logger.error(
+                    "question_ruling_repaint_failed",
+                    case_id=case_id,
+                    target=target,
+                    error=str(exc),
+                )
+        if thread_id is not None:
+            try:
+                await self._sender.edit_forum_topic(
+                    cfg.tg_group_id,
+                    thread_id,
+                    name=topic_title(
+                        passport_name=header.passport_name,
+                        girl_name=header.girl_name,
+                        manager=header.manager,
+                        glyphs=glyph,
+                    ),
+                )
+            except _DEGRADE_ERRORS as exc:
+                logger.error(
+                    "question_ruling_repaint_failed",
+                    case_id=case_id,
+                    target="title",
+                    error=str(exc),
+                )
+        await self._case_repo.apply_to_snapshot(
+            case_id, lambda s: s.model_copy(update={"question_glyph": glyph})
+        )
+
     async def _repaint_decided(
         self,
         *,
