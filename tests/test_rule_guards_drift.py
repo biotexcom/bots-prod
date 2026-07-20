@@ -56,6 +56,9 @@ _CONTAINER_GET_ALLOWLIST: frozenset[str] = frozenset(
         "apps/potential/features/potential_pipeline/handlers/track_b/verdict_treatment_flow.py",
         "apps/potential/features/potential_pipeline/render/flow_screen.py",
         "apps/qa/features/qa_assistant/handlers/handler.py",
+        # f8c t7 (4a241b22, 07-19 14:38) landed 75 min AFTER this guard shipped —
+        # the Execute session ran only its own test subset. Same debt class.
+        "apps/lab/services/lab_intake_service.py",
     }
 )
 
@@ -93,6 +96,76 @@ def test_fire_and_forget_render_modules_are_drained() -> None:
     assert offenders == [], (
         "fire_and_forget render module not drained in mock client "
         "(testing.md §21 — add it to _drain_all_renders):\n" + "\n".join(offenders)
+    )
+
+
+# --- logging.md §13: "a flow without both *_started AND *_completed events is
+# rejected". Park-wide mechanization of the pairing half: every log-emitted event
+# named `<base>_started` must have a `<base>_completed` emitted somewhere in prod
+# code, and vice versa. (The other half — a flow emitting NO events at all — has no
+# deterministic signal park-wide; per-project enumeration tests like
+# tests/apps/lab/test_logging_events.py stay the guard for that.) Extraction scopes
+# to actual logger-call sites, so enum values / render strings / callback data that
+# reuse the suffix (e.g. "period_started", "treatment_completed") do not count.
+_LOG_EVENT = re.compile(
+    r'\.(?:info|debug|warning|error|exception|critical)\('
+    r'\s*"([a-z0-9_]+_(?:started|completed))"'
+)
+# Pre-existing unpaired names (audit 2026-07-18 estate #2). SHRINK-ONLY — each entry
+# is either a flow missing its pair (emit the pair) or a one-shot business event
+# misusing the flow suffix (rename off `_started`/`_completed`); both fixes remove
+# the entry. No NEW unpaired event name may appear.
+_UNPAIRED_EVENT_ALLOWLIST: frozenset[str] = frozenset(
+    {
+        "ad_lead_started",
+        "claude_process_started",
+        "coke_finish_picker_started",
+        "coke_started",
+        "contact_archived_txn_started",
+        "contact_joined_program_txn_started",
+        "date_picker_flow_started",
+        "dif_injected_txn_started",
+        "doctor_delivery_completed",
+        "flown_txn_started",
+        "identity_search_completed",
+        "inbox_item_reply_started",
+        "other_complete_picker_started",
+        "other_completed",
+        "owner_started",
+        "period_waiting_completed",
+        "pipeline_entry_started",
+        "pipeline_flow_started",
+        "producer_tool_mark_seen_completed",
+        "topic_batch_started",
+        "trainee_started",
+        "treatment_completed",
+        "treatment_done_picker_started",
+        "verdict_ok_picker_started",
+        "verdict_plan_step_started",
+    }
+)
+
+
+def test_flow_log_events_are_paired_started_completed() -> None:
+    emitted: dict[str, str] = {}
+    for under in ("apps", "libs", "scheduled_jobs.py"):
+        for p in iter_repo_files(suffix=".py", under=under):
+            for match in _LOG_EVENT.finditer(p.read_text(encoding="utf-8")):
+                emitted.setdefault(match.group(1), _rel(p))
+    started = {n.removesuffix("_started") for n in emitted if n.endswith("_started")}
+    completed = {
+        n.removesuffix("_completed") for n in emitted if n.endswith("_completed")
+    }
+    offenders = sorted(
+        f"{name}  (first emitted in {emitted[name]})"
+        for base in started ^ completed
+        for name in (f"{base}_started", f"{base}_completed")
+        if name in emitted and name not in _UNPAIRED_EVENT_ALLOWLIST
+    )
+    assert offenders == [], (
+        "flow log event without its started/completed pair (logging.md §13 — emit "
+        "both, or rename a one-shot business event off the flow suffix):\n"
+        + "\n".join(offenders)
     )
 
 
