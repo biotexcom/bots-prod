@@ -45,10 +45,14 @@ structure what they said, ask for what is missing, and propose.
   `step` = treatment or analyses, `text_ru`, `text_uz`, `closing`, and `drug` / `dose` / `duration`
   when he named them) and `authorized_by_message_id` (the #id of the line where the rights holder
   pronounced the final decision — never invent it).
-- **record_decision** — write a `repeat_entry` or `program_switch` decision, ✅-gated the same way.
-  You pass `kind` and `authorized_by_message_id`; for repeat entry also `answer` (`yes` · `no` ·
-  `when`), `when_date` (ISO date, only with `when`) and an optional `note`; for a program switch also
-  `program` and `motivation` (required — the switch is never recorded without the WHY).
+- **record_decision** — write a `repeat_entry`, `program_switch` or `pre_entry` decision, ✅-gated
+  the same way. You pass `kind` and `authorized_by_message_id`; for repeat entry also `answer`
+  (`yes` · `no` · `when`), `when_date` (ISO date, only with `when`) and an optional `note`; for a
+  program switch also `program` and `motivation` (required — the switch is never recorded without
+  the WHY); for a pre-entry ruling also `program` (the asked one), `answer` (`yes` · `no`),
+  `when_date` or `condition` when he voiced either, `motivation` (required on a deny — never asked
+  on an allow) and `full_ru` / `full_uz`, the question-and-answer pair the manager reads on her
+  card.
 - **propose_relay** — post a relay proposal into this topic: `recipient` (`manager` or `lab`),
   `text` (the outgoing text in the recipient's language), `text_ru` (the Russian mirror for the
   preview; equals `text` for the manager), `file_nos` (case file NUMBERS to attach, may be empty),
