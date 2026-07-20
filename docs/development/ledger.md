@@ -52,3 +52,66 @@
 - [x] Step 8 (finish): DONE — this ledger + plan committed first (work commit), then
   hand-off re-aimed at Execute (`NEXT: Execute`) + backlog row Status sync, explicit
   pathspecs, separate add/commit calls.
+
+## Step ledger — Execute (f9 conveyor-2-questions, 2026-07-20)
+
+- [x] Step 1 (start, `superpowers:executing-plans`): DONE — plan + design read in
+  full; 16 todos created; `git log` checked for already-done tasks (none — the
+  phase started at `652a09d4`, Plan-close).
+- [x] Step 2 (per-task TDD): DONE — every task ran failing test → FAIL evidence →
+  minimal impl → PASS → commit. Commits `197a1675` (T1) · `220bca98` (T2) ·
+  `21104be8` (T3) · `9098d887` (T4) · `7209454b` (T5) · `d967e892` (T6) ·
+  `dc77491f` (T7) · `ec4fad1d` (T8) · `82352fc5` (T9) · `08efaee4` (T10) ·
+  `d2e02460` (T11) · `afb2119d` (T12) · `80a86190` (T13) · `3249b602` (T14) ·
+  `895d9a04` (T15) · `66fe750b` (T16). Two RED proofs that could not be observed
+  before the impl existed were established by REVERTING the impl and re-running
+  (T3 adapter, T6 sink) — both `AttributeError`, impl restored byte-identical.
+  Domain skills read per file touched; `context7` N/A (no new library).
+- [x] Step 3 (verify before done): DONE — every proving command run FRESH, FULL and
+  UNPIPED. Final: `pytest tests/` → **7357 passed, 1 xfailed** (~23 s).
+- [x] Step 4 (checkpoint commits): DONE — one small single-purpose commit per task
+  (list above), explicit pathspecs, staging and committing in SEPARATE calls.
+- [x] Step 5 (divergence): DONE — three plan divergences STOPPED and amended the
+  PLAN first, each committed before the code: (a) `c63d4ba4` — T1 must ship the
+  doctor-brain section (the enum-driven contract pin makes «enum without brain
+  text» impossible); (b) the `ask_question` 9-kwarg signature → the frozen
+  `QuestionAsk` payload (the noqa ratchet is shrink-only); (c) the same for the
+  15-arg `pre_entry_decision` → `PreEntryRuling`. Three further in-flight
+  corrections are recorded in their commit messages: the plan's DOCTOR_MESSAGE
+  advisor renderer did not exist (added, previous output pinned by a test); the
+  plan's stop-popup routing (`dif_cause or "rejected_stop"`) was WRONG — a program
+  cause masks the stop cause, so `_stop_cause` reads the stop itself; the question
+  line uses the shared `format_day_month_short` («20 июл.»), the design's «20 июля»
+  being prose illustration.
+- [x] Step 6 (self-audit): DONE — `tighten-types` (→ `_commit_question_ruling`
+  takes `ToolSignals`, not `Any`) and `try-except` (→ the dispatch re-title no
+  longer swallows every `TelegramBadRequest`; only the two «not modified»
+  spellings stay quiet, per the `send_service.py:278-284` precedent — a real bad
+  request now reaches the error topic), committed `9a0415b3`. NOT a mechanical
+  move → `/prove-pure-move` N/A. Doc skills invoked: **`dev-ai-brain`** (before
+  every brain edit — `ai/surfaces/doctor-operator/.claude/rules/1-observer.md` +
+  `CLAUDE.md`; `ai/surfaces/potential-normalizer/.claude/rules/8-producer.md` +
+  new `9-responsibility-map.md`), **`dev-system-spec`** (new
+  `docs/system/apps/doctor/questions.md` + f9 sections in `observer.md`,
+  `main-card.md`, `track-b.md`, `list.md`, `producer-dialog.md`, both
+  `logging-events.md`, `events-catalog.md`), **`dev-manager-skill`** (new
+  `ai/surfaces/qa-assistant/potential/skills/potential-doctor-questions/SKILL.md`,
+  UZ strings grepped verbatim from code).
+- [x] Step 7 (finish): DONE — this ledger, then the hand-off (`NEXT: Post-work`)
+  + backlog row, committed with explicit pathspecs.
+
+**T16 gate evidence (pasted, not claimed):**
+- `pytest tests/` → `7357 passed, 1 xfailed, 83 warnings in 22.61s`
+- `mypy --strict` over the FULL changed set (66 files, `197a1675^..HEAD -- '*.py'`)
+  → `Success: no issues found in 66 source files`
+- `ruff check` over the same set → only `test_s23a_button_system.py:50 PLR0913`,
+  PROVEN pre-existing (it fires on the pre-f9 revision of that file too);
+  `ruff format` → all 66 formatted.
+- Mock parity → every method the f9 surfaces call (`send_message`, `send_photo`,
+  `send_document`, `edit_message_text`, `edit_message_caption`,
+  `edit_forum_topic`, `pin_chat_message`) is already served by
+  `tests/mock_server/server.py`. No new Telegram method.
+- Drift-locks green: gate-cause↔popup, FACTS-kind vocabulary, brain contract,
+  content-filter, cancel-StateFilter (67 passed).
+- `bash tooling/dry/check.sh` → `jscpd gate: 85 pairs, 0 new, 0 healed`,
+  `symbols ratchet: OK (0 new undocumented)`, `== dry gate: GREEN ==`.
