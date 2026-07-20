@@ -52,6 +52,9 @@ _DOCTOR_EVENTS: frozenset[EventType] = frozenset(
         EventType.SENT_TO_DOCTOR,  # ф4: the conveyor dispatch to the doctor
         EventType.DOCTOR_VERDICT,  # ф5: the doctor's own pronounced verdict
         EventType.REPEAT_ENTRY_DECISION,  # f7 §4.6: the repeat-entry ruling
+        # f9 §4.6-1: the pre-entry ruling. DOCTOR_MESSAGE stays OUT — the doctor
+        # STATE reads open questions through `CaseBrainFacts.open_questions_ru`.
+        EventType.PRE_ENTRY_DECISION,
     }
 )
 _LAB_EVENTS: frozenset[EventType] = frozenset(
@@ -209,6 +212,25 @@ _EVENT_RENDERERS: dict[EventType, Callable[[CandidateEvent, dict[str, Any]], str
         f"{p.get('answer', '?')}"
         + (f" from {p.get('when_date')}" if p.get("when_date") else "")
         + (f" — «{p.get('note', '')}»" if p.get("note") else "")
+    ),
+    # f9 §4.2: a manager DOCTOR_MESSAGE carrying a `question` key is the ask
+    # itself; everything else keeps the plain wording the generic renderer gave.
+    EventType.DOCTOR_MESSAGE: lambda ev, p: (
+        f"question to the doctor: «{p.get('text_ru') or p.get('text_uz') or ''}»"
+        if isinstance(p.get("question"), dict) and p.get("direction") == "manager"
+        else "doctor message"
+    ),
+    # f9 §4.6-1: the pre-entry ruling — the answer, its month/condition and the
+    # deny reason, attributed to the clinician who voiced it.
+    EventType.PRE_ENTRY_DECISION: lambda ev, p: (
+        f"pre-entry ruling ({p.get('clinician_kind', '?')}): {p.get('answer', '?')}"
+        + (f" from {p.get('when_date')}" if p.get("when_date") else "")
+        + (f" — «{p.get('motivation', '')}»" if p.get("motivation") else "")
+        + (f" ({p.get('condition')})" if p.get("condition") else "")
+    ),
+    # f9 §4.9: withdrawn before the doctor answered — the reason stays here.
+    EventType.DOCTOR_QUESTION_CANCELLED: lambda ev, p: (
+        f"question withdrawn by the manager{_q(p)}"
     ),
     EventType.CONTACT_REJECTED: lambda ev, p: (
         f"doctor rejected the candidate (global stop){_q(p)}"

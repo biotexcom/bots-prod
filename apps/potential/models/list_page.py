@@ -22,6 +22,7 @@ from apps.potential.models.track_state import (
 )
 from apps.potential.models.treatment_state import TreatmentState
 from apps.potential.services.track_state.finality import FinalState
+from apps.potential.services.track_state.question_state import QuestionState
 from apps.potential.services.track_state.verdict_plan import VerdictPlanState
 
 
@@ -73,6 +74,8 @@ class CandidateRow:
     unseen_doctor_msgs: int = 0  # f7 §4.10 — the doctor-section sibling
     # ф6 §4.1: the live doctor-plan hint under the main line — fold-derived.
     verdict_plan: VerdictPlanState = field(default_factory=VerdictPlanState)
+    # f9 §4.11: the open-question line the row carries — fold-derived.
+    question: QuestionState = field(default_factory=QuestionState)
 
 
 @dataclass(frozen=True, slots=True)

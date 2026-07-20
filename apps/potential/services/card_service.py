@@ -102,4 +102,5 @@ class TraineeCardService:
             pending_identity=f.pending_identity,
             age_block=block,
             verdict_plan=f.verdict_plan,
+            question=f.question,
         )

@@ -905,3 +905,51 @@ async def test_period_completed_renders_kind_via_chain() -> None:
     builder = _builder_for(_card(events=events))
     out = await builder.build_advisor_context(contact_id=1, telegram_id=42)
     assert "period waiting completed" in out
+
+
+def test_history_renders_question_and_ruling_and_cancel() -> None:
+    # f9 §4.6-1: the pre-entry chain must be readable in HISTORY with no extra
+    # wiring — the question, its ruling and a withdrawal.
+    question = _event(
+        id_=10,
+        event_type=EventType.DOCTOR_MESSAGE,
+        payload={
+            "direction": "manager",
+            "text_ru": "можно ли её в сурмаму?",
+            "question": {"kind": "pre_entry", "program": "surrogate"},
+        },
+    )
+    assert "question to the doctor" in _render_event(question)
+
+    ruling = _event(
+        id_=11,
+        event_type=EventType.PRE_ENTRY_DECISION,
+        payload={
+            "question_event_id": 10,
+            "program": "surrogate",
+            "answer": "no",
+            "clinician_kind": "doctor",
+            "motivation": "гипертония",
+        },
+    )
+    body = _render_event(ruling)
+    assert "pre-entry ruling (doctor): no" in body
+    assert "гипертония" in body
+
+    cancelled = _event(
+        id_=12,
+        event_type=EventType.DOCTOR_QUESTION_CANCELLED,
+        payload={"question_event_id": 10, "full_ru": "передумали"},
+    )
+    assert "question withdrawn" in _render_event(cancelled)
+
+
+def test_history_renders_a_plain_doctor_message_without_the_question_wording() -> None:
+    plain = _event(
+        id_=5,
+        event_type=EventType.DOCTOR_MESSAGE,
+        payload={"direction": "doctor", "text_ru": "пусть сдаст ТТГ"},
+    )
+    body = _render_event(plain)
+    assert "doctor message" in body
+    assert "question to the doctor" not in body

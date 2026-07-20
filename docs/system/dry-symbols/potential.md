@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: c63d4ba4 · symbols 988 · documented 199 · undocumented 789 -->
+<!-- generated: 197a1675 · symbols 991 · documented 202 · undocumented 789 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -161,7 +161,7 @@
 
 ## build
 `build_advisor_context(contact_id, telegram_id) -> str` · `apps/potential/services/protocols.py:626`
-`build_advisor_context(contact_id, telegram_id, scope) -> str` · `apps/potential/services/advisor_context.py:462`
+`build_advisor_context(contact_id, telegram_id, scope) -> str` · `apps/potential/services/advisor_context.py:484`
 `build_all_track_lines(card, today) -> list[TrackLine]` — S32 Bug 1 fix: build ALL track lines from ALL tracks. · `apps/potential/features/potential_pipeline/render/track_line.py:72`
 `build_analyses_active_line(a, today, circle) -> TrackLine | None` · `apps/potential/features/potential_pipeline/render/track_b_stage_view.py:49`
 `build_analyses_lines(state, today) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_b_analyses_line.py:71`
@@ -170,7 +170,7 @@
 `build_b_winner_line(row, today) -> TrackLine | None` — The active line of the B stage selected by `group_for_track(row, "B")`. · `apps/potential/features/potential_pipeline/render/track_b_stage_view.py:111`
 `build_callback_confirm_keyboard(contact_id) -> InlineKeyboardMarkup` — Single `[◀ К списку]` row using the existing BACK_TO_LIST callback. · `apps/potential/features/potential_pipeline/render/callback_confirm.py:99`
 `build_callback_confirm_text(card) -> str` — Header + body for the '↩️ Вернули в обзвон' confirmation card. · `apps/potential/features/potential_pipeline/render/callback_confirm.py:60`
-`build_candidate_row(contact, events, now) -> CandidateRow` — Fold one contact into a fully-computed CandidateRow. · `apps/potential/services/track_state/fold.py:233`
+`build_candidate_row(contact, events, now) -> CandidateRow` — Fold one contact into a fully-computed CandidateRow. · `apps/potential/services/track_state/fold.py:240`
 `build_card_selection_row(data) -> list[InlineKeyboardButton]` · `apps/potential/features/potential_pipeline/render/keyboard_parts.py:49`
 `build_coke_lines(coke, today) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_a_line.py:64`
 `build_coke_track_line(coke, today, prev_close) -> TrackLine | None` · `apps/potential/features/potential_pipeline/render/track_a_line.py:36`
@@ -280,18 +280,19 @@
 `compute_finality(events) -> FinalState | None` — Return the most recent finalization event, or None if still active. · `apps/potential/services/track_state/finality.py:41`
 `compute_gate_verdict(row, today, entered_state_on) -> GateVerdict` — fresh / idle / overdue / clean for one roster contact. · `apps/potential/services/track_state/gate_verdict.py:44`
 `compute_is_fresh_cycle(events) -> bool` · `apps/potential/services/track_state/fresh_cycle.py:30`
-`compute_pending_identity(events) -> PendingIdentity | None` — The LAST IDENTITY_CHECK_PENDING not yet answered by a NEWER · `apps/potential/services/track_state/fold.py:160`
+`compute_pending_identity(events) -> PendingIdentity | None` — The LAST IDENTITY_CHECK_PENDING not yet answered by a NEWER · `apps/potential/services/track_state/fold.py:166`
 `compute_period(events, now) -> PeriodState` — Pure fold for period sub-track only. · `apps/potential/services/track_state/period.py:26`
 `compute_priority_group(row) -> PriorityGroup` · `apps/potential/services/track_state/priority.py:69`
 `compute_program_age_block(dob, anketa_age, effective_program, donor_rejected, today) -> ProgramAgeBlock` · `apps/potential/services/program_age_block.py:59`
+`compute_question_state(events) -> QuestionState` — Fold the girl's latest doctor question and its ruling (§4.11). · `apps/potential/services/track_state/question_state.py:107`
 `compute_sort_key(row, today) -> tuple[int, int, float, int]` — Return `(group_order, within_group_key, -pipeline_ts, -id)`. · `apps/potential/services/track_state/sort_key.py:61`
 `compute_sub_counts(rows, category) -> dict[SubFilterKind, int]` · `apps/potential/services/track_state/filter_predicates.py:88`
 `compute_track_b_btn_style(card, track_c, is_doctor_rejected, anketa_incomplete) -> ButtonStyle` — S32 color rules: rejected > other_active > own_active > anketa > blue. · `apps/potential/features/potential_pipeline/render/main_card.py:248`
 `compute_track_c(events, now) -> OtherTrackState` · `apps/potential/services/track_state/other.py:67`
 `compute_track_d(events) -> DifTrackState` · `apps/potential/services/track_state/dif.py:32`
 `compute_treatment(events, now) -> TreatmentState` · `apps/potential/services/track_state/compute_treatment.py:28`
-`compute_unseen_doctor_msgs(events) -> int` — f7 §4.10: the doctor-section unseen count (relays + answers). · `apps/potential/services/track_state/fold.py:148`
-`compute_unseen_lab_msgs(events, section) -> int` — Count LAB_MESSAGE(direction="lab") rows the manager has not seen. · `apps/potential/services/track_state/fold.py:134`
+`compute_unseen_doctor_msgs(events) -> int` — f7 §4.10: the doctor-section unseen count (relays + answers). · `apps/potential/services/track_state/fold.py:154`
+`compute_unseen_lab_msgs(events, section) -> int` — Count LAB_MESSAGE(direction="lab") rows the manager has not seen. · `apps/potential/services/track_state/fold.py:140`
 `compute_verdict_plan(events) -> VerdictPlanState` — Fold the girl's events into the live remaining-plan picture (§4.1). · `apps/potential/services/track_state/verdict_plan.py:216`
 
 ## confirm
@@ -416,7 +417,7 @@
 `flight_reschedule_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:294`
 
 ## fold
-`fold_card_states(events, now, block) -> FoldedStates` — Fold all track states: 4 common tracks + 4 per-stage Track B boxes. · `apps/potential/services/track_state/fold.py:193`
+`fold_card_states(events, now, block) -> FoldedStates` — Fold all track states: 4 common tracks + 4 per-stage Track B boxes. · `apps/potential/services/track_state/fold.py:199`
 `fold_report_contact(contact, events, now) -> CandidateRow` · `apps/potential/services/report/contact_fold.py:15`
 
 ## format
@@ -846,7 +847,7 @@
 
 ## unread
 `unread_hint() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:557`
-`unread_partner_message_events(events, event_type, direction, section) -> list[CandidateEvent]` — The generalized unseen fold (§D-4.8 + f7 Clarify 1): one pass collects · `apps/potential/services/track_state/fold.py:96`
+`unread_partner_message_events(events, event_type, direction, section) -> list[CandidateEvent]` — The generalized unseen fold (§D-4.8 + f7 Clarify 1): one pass collects · `apps/potential/services/track_state/fold.py:102`
 
 ## verdict
 `verdict_ok_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:151`
@@ -956,7 +957,7 @@
 `CallbackFlowTemplates` — All trainee-facing texts for the [↩️ В обзвон] flow. · `apps/potential/features/potential_pipeline/templates/callback_flow.py:19`
 `CandidateEvent` — Shallow-immutable projection of one event row. · `apps/potential/models/candidate_event.py:12`
 `CandidateListView` · `apps/potential/features/potential_pipeline/render/formatting.py:55`
-`CandidateRow` — Fully computed row for list rendering. · `apps/potential/models/list_page.py:38`
+`CandidateRow` — Fully computed row for list rendering. · `apps/potential/models/list_page.py:39`
 `CardAction` · `apps/potential/features/potential_pipeline/callbacks.py:129`
 `CardFetcher` · `apps/potential/services/protocols.py:38`
 `CardMode` · `apps/potential/models/enums.py:153`
@@ -975,7 +976,7 @@
 `ContactArchiver` — ArchiveService.archive_contact — atomic event + status flip + trash copy. · `apps/potential/services/protocols.py:503`
 `ContactPotentialReader` — Thin reader over call_bot.contacts restricted to potential queries. · `apps/potential/repositories/protocols.py:95`
 `ContactReassigner` · `apps/potential/services/protocols.py:611`
-`ContactRow` — Raw contact data from SQL, before state computation. · `apps/potential/models/list_page.py:28`
+`ContactRow` — Raw contact data from SQL, before state computation. · `apps/potential/models/list_page.py:29`
 `DetailTemplates` · `apps/potential/services/report/templates/detail.py:22`
 `Deviation` — One entry in an ANALYSES_COLLECTED deviations payload (§D-4.2). A `numeric` · `apps/potential/models/analyses_state.py:12`
 `DifInjector` · `apps/potential/services/protocols.py:532`
@@ -1007,7 +1008,7 @@
 `FinalePreconditions` — Pure result; no behaviour, no I/O. · `apps/potential/models/finale.py:15`
 `FlightRescheduler` · `apps/potential/services/protocols.py:598`
 `FlownMarker` · `apps/potential/services/protocols.py:572`
-`FoldedStates` — The shared track states folded from one event list, once. · `apps/potential/services/track_state/fold.py:66`
+`FoldedStates` — The shared track states folded from one event list, once. · `apps/potential/services/track_state/fold.py:70`
 `FunnelColumn` · `apps/potential/services/report/enums.py:23`
 `GateResult` — One roster fold outcome (named fields, not a positional tuple). · `apps/potential/services/obzvon_gate_service.py:42`
 `GlobalStopExecutor` — Atomic doctor-rejection stop — writes ANALYSIS_RESULT + CONTACT_REJECTED · `apps/potential/services/protocols.py:375`
@@ -1018,7 +1019,7 @@
 `InboxTemplates` — The two blue buttons under an unread partner-message item. · `apps/potential/features/potential_pipeline/templates/inbox.py:9`
 `LabRow` · `apps/potential/repositories/lab_partners_reader.py:14`
 `ListExpandable` · `apps/potential/features/potential_pipeline/render/formatting.py:48`
-`ListPageData` · `apps/potential/models/list_page.py:78`
+`ListPageData` · `apps/potential/models/list_page.py:81`
 `ListPageFetcher` · `apps/potential/services/protocols.py:16`
 `ListTemplates` · `apps/potential/features/potential_pipeline/templates/list.py:32`
 `MainCardTemplates` · `apps/potential/features/potential_pipeline/templates/main_card.py:14`
@@ -1050,7 +1051,7 @@
 `PlanStep` — One executable plan step, doctor-attributed, with live started/done marks. · `apps/potential/services/track_state/verdict_plan.py:42`
 `PotFilterAction` — Filter-menu meta actions (Phase S7). · `apps/potential/models/enums.py:127`
 `PotSearchAction` · `apps/potential/models/enums.py:140`
-`PotentialCardData` · `apps/potential/models/card_data.py:42`
+`PotentialCardData` · `apps/potential/models/card_data.py:43`
 `PotentialUIState` · `apps/potential/repositories/redis_potential_session.py:24`
 `PriorityGroup` — List grouping order (NEW first, IDLE last). · `apps/potential/models/enums.py:202`
 `ProducerDialogTemplates` — 1c §4.4 — the buttonless brain-conducted 🧪 dialog frame. · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:544`
@@ -1062,6 +1063,8 @@
 `ProgramType` · `apps/potential/models/enums.py:104`
 `ProgramTypeSetter` — Service surface for the program-choice handler. Upsert semantics — · `apps/potential/services/protocols.py:325`
 `ProgramTypeWriter` — Upsert contacts.program_type via the call_bot.set_program_type RPC. · `apps/potential/repositories/protocols.py:129`
+`QuestionState` — The folded question picture — the ONE source (§4.11). · `apps/potential/services/track_state/question_state.py:56`
+`QuestionStateKind` — Where the girl's latest doctor question stands. · `apps/potential/services/track_state/question_state.py:47`
 `QueueReturner` — ReturnToQueueService — atomic event + contact-fields write. · `apps/potential/services/protocols.py:482`
 `ReasonCode` — Persisted reason codes -- renaming requires data migration (PM-1). · `apps/potential/models/enums.py:163`
 `ReceiveTemplates` — 1d §D-4.3 — receive-side card lines (lab milestones + identity). · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:583`
@@ -1117,7 +1120,7 @@
 
 ## services
 `AdvisorCaseHistoryReader` — DOCTOR-scope history + the donor age-gate line, for the doctor brain. · `apps/potential/adapters/doctor_history.py:28`
-`AdvisorContextBuilder` · `apps/potential/services/advisor_context.py:453`
+`AdvisorContextBuilder` · `apps/potential/services/advisor_context.py:475`
 `AnalysisService` · `apps/potential/services/analysis_service.py:54`
 `ArchiveService` — Atomic archive finalization for the `[🗑 В архив]` flow (Phase S6.8). · `apps/potential/services/archive_service.py:52`
 `CallbackAlreadyReturned` — Return-to-queue blocked by partial UNIQUE index — already returned. · `apps/potential/errors.py:83`
