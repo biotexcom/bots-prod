@@ -39,3 +39,23 @@ def test_lab_never_imports_apps_potential() -> None:
         if "apps.potential" in p.read_text(encoding="utf-8")
     ]
     assert hits == []
+
+
+def test_relay_origin_round_trips_through_dump() -> None:
+    # f8c R4: the origin rides the delivered manager_msg ref as a plain dict.
+    from libs.lab_link import RelayOrigin
+
+    origin = RelayOrigin(
+        pid=7, contact_id=99, case_id=3, duty="donor_verdict", doctor_group_id=-555
+    )
+    assert origin.dump() == {
+        "pid": 7,
+        "contact_id": 99,
+        "case_id": 3,
+        "duty": "donor_verdict",
+        "doctor_group_id": -555,
+    }
+    none_origin = RelayOrigin(
+        pid=1, contact_id=None, case_id=None, duty=None, doctor_group_id=None
+    )
+    assert none_origin.dump()["duty"] is None

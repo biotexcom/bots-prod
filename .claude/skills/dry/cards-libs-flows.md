@@ -100,7 +100,11 @@
   deliveries map (`call_bot.delivered_refs`, mig conduit/010, design §4.8).
   `DeliveredRefsRepo`: UPSERT `record` (rebuilds re-write), batched `get_many`
   (`= ANY`, one round-trip), `recent_manager_senders` (the f8c asking-manager
-  resolve — distinct newest-first `manager_msg` senders per thread). Pure
+  resolve — distinct newest-first `manager_msg` senders per thread),
+  `latest_with_origin` (the f8c R4 back-route — newest `manager_msg` whose ref
+  carries an `origin` = a doctor question delivered here; `ref ? 'origin'`, two
+  thread-WHERE variants). The `manager_msg` ref gains an optional `origin`
+  `{pid, contact_id, case_id, duty, doctor_group_id}` (jsonb-additive). Pure
   helpers: `reply_ref_suffix(ref)` renders the INPUT-line suffix
   `(reply to: file {no} — {label})` for kind FILE, None otherwise;
   `reply_line_suffix(reply_to_message_id, reply_quote, resolved)` is the ONE

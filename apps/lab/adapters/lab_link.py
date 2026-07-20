@@ -11,7 +11,7 @@ from datetime import date
 from apps.lab.models.enums import LabProgram
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.send_service import SendService
-from libs.lab_link import LabLinkProgram
+from libs.lab_link import LabLinkProgram, RelayOrigin
 from libs.models.enums import FileKind
 
 
@@ -62,6 +62,7 @@ class SendServiceLabDispatcher:
         files: list[tuple[str, FileKind]],
         reply_to_message_id: int | None = None,
         sender_id: int | None = None,
+        origin: RelayOrigin | None = None,
     ) -> int:
         assert self._board_service is not None, "deliver needs board_service"
         return await self._board_service.deliver_message(
@@ -71,4 +72,5 @@ class SendServiceLabDispatcher:
             files=files,
             reply_to_message_id=reply_to_message_id,
             sender_id=sender_id,
+            origin=origin,
         )

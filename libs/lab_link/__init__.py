@@ -15,6 +15,31 @@ type FileKind = Literal["photo", "video", "document"]
 type LabLinkProgram = Literal["surrogate", "surrogate_donor", "donor"]
 
 
+@dataclass(frozen=True, slots=True)
+class RelayOrigin:
+    """f8c R4: where a doctor question delivered into the lab came FROM, so the
+    lab's answer can route back to that doctor. Written onto the delivered
+    `manager_msg` ref; resolved by the lab General commit path (Task 12).
+    `contact_id`+`duty` present → girl-bound doctor delivery; else
+    `doctor_group_id` present → a girl-less post into that group's General
+    thread (the R4 legal target). Stdlib-only (port drift-lock)."""
+
+    pid: int
+    contact_id: int | None
+    case_id: int | None
+    duty: str | None  # "surrogate_verdict" | "donor_verdict"
+    doctor_group_id: int | None  # tg group id
+
+    def dump(self) -> dict[str, int | str | None]:
+        return {
+            "pid": self.pid,
+            "contact_id": self.contact_id,
+            "case_id": self.case_id,
+            "duty": self.duty,
+            "doctor_group_id": self.doctor_group_id,
+        }
+
+
 class LabNotLoadedError(LookupError):
     """The lab id passed the LIVE-table seatbelt but is missing from the lab
     side's boot-time registry snapshot (row inserted / re-activated without a
@@ -43,6 +68,7 @@ class LabDispatcher(Protocol):
         files: list[tuple[str, FileKind]],  # (file_id, snapshot 3-way kind)
         reply_to_message_id: int | None = None,  # f7: native quote anchor
         sender_id: int | None = None,  # f8b row 16: whose words these are
+        origin: RelayOrigin | None = None,  # f8c R4: back-route for a doctor question
     ) -> int: ...  # the posted topic message_id — the C12 Q↔A anchor
 
 

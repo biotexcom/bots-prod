@@ -9,7 +9,7 @@ touched (no re-post). All renders run hard-UZ.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 import structlog
@@ -22,6 +22,7 @@ from libs.models.enums import FileKind
 if TYPE_CHECKING:
     from apps.lab.models.send import LabSend
     from apps.lab.models.snapshot import LabSnapshot
+    from libs.lab_link import RelayOrigin
 
 from apps.lab.config import LabConfig
 from apps.lab.features.board.card_ops import post_card_photo
@@ -78,6 +79,7 @@ class BoardService:
         files: list[tuple[str, FileKind]],
         reply_to_message_id: int | None = None,
         sender_id: int | None = None,
+        origin: RelayOrigin | None = None,
     ) -> int:
         """1d №6b: post a manager message (already name-prefixed by the
         caller) into the girl's topic (`send_id` set) or the General «Анализы»
@@ -143,13 +145,18 @@ class BoardService:
                 },
                 send_id=send_id,
             )
+        manager_ref: dict[str, Any] = {"sender_id": sender_id, "event_id": None}
+        if origin is not None:
+            # f8c R4: a doctor question delivered here carries its origin so the
+            # lab's answer routes back (Task 12 `latest_with_origin` resolution).
+            manager_ref["origin"] = origin.dump()
         await record_delivered_ref(
             self._delivered,
             chat_id=cfg.group_id,
             message_id=msg_id,
             thread_id=ref_thread_id,
             kind=DeliveredKind.MANAGER_MSG,
-            ref={"sender_id": sender_id, "event_id": None},
+            ref=manager_ref,
             send_id=send_id,
         )
         # One completion event on every path (logging.md §13 — no per-branch drift).

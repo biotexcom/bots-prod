@@ -29,6 +29,7 @@ from libs.flows.observer_proposals import (
     parse_payload,
     write_confirmed_fate,
 )
+from libs.lab_link import RelayOrigin
 from libs.telegram.media_albums import FilePair, input_media_for
 
 if TYPE_CHECKING:
@@ -268,12 +269,23 @@ class RelayExecutor:
         guarded = guard_uzbek_latin(
             payload.text, field="relay_text_uz", case_id=topic.case.id
         )
+        # f8c R4: stamp where this question came from so the lab's ANSWER can
+        # route back to this doctor (dormant at f8 — the girl-bound lab deliver is
+        # the live path; the origin rides for Task 12's back-route resolution).
+        origin = RelayOrigin(
+            pid=row.id,
+            contact_id=topic.case.contact_id,
+            case_id=topic.case.id,
+            duty=duty_row.duty.value if duty_row is not None else None,
+            doctor_group_id=duty_row.tg_group_id if duty_row is not None else None,
+        )
         return await self._lab.deliver(
             send_id=send_id,
             text_uz=f"{doctor_name}:\n{guarded}",
             files=self._files(payload),
             reply_to_message_id=reply_to,
             sender_id=duty_row.doctor_telegram_id if duty_row is not None else None,
+            origin=origin,
         )
 
     # -- helpers --------------------------------------------------------------

@@ -215,3 +215,59 @@ def test_reply_line_suffix_total_and_rule(
         assert suffix == f"(reply to: «{quote}»)"
     else:
         assert suffix is None
+
+
+@_db_test
+async def test_latest_with_origin_picks_newest_origin_ref(
+    test_pool: asyncpg.Pool,
+) -> None:
+    # f8c R4: latest_with_origin returns the newest manager_msg ref carrying an
+    # `origin` (a doctor question delivered here), ignoring plain manager_msg refs.
+    repo = DeliveredRefsRepo(test_pool)
+    chat = next(_chat_ids)
+    await repo.record(
+        chat_id=chat,
+        message_id=1,
+        thread_id=None,
+        kind=DeliveredKind.MANAGER_MSG,
+        ref={"sender_id": 5, "event_id": None},  # plain — no origin
+    )
+    await repo.record(
+        chat_id=chat,
+        message_id=2,
+        thread_id=None,
+        kind=DeliveredKind.MANAGER_MSG,
+        ref={
+            "sender_id": 6,
+            "event_id": None,
+            "origin": {
+                "pid": 7,
+                "contact_id": 99,
+                "case_id": 3,
+                "duty": "donor_verdict",
+                "doctor_group_id": -555,
+            },
+        },
+    )
+    found = await repo.latest_with_origin(chat, None)
+    assert found is not None
+    assert found.message_id == 2  # the origin-carrying one, not the plain latest
+    assert found.ref["origin"]["pid"] == 7
+    # a thread with no origin-carrying ref → None
+    assert await repo.latest_with_origin(chat, 999) is None
+
+
+@_db_test
+async def test_latest_with_origin_none_when_only_plain_refs(
+    test_pool: asyncpg.Pool,
+) -> None:
+    repo = DeliveredRefsRepo(test_pool)
+    chat = next(_chat_ids)
+    await repo.record(
+        chat_id=chat,
+        message_id=1,
+        thread_id=None,
+        kind=DeliveredKind.MANAGER_MSG,
+        ref={"sender_id": 5, "event_id": None},
+    )
+    assert await repo.latest_with_origin(chat, None) is None

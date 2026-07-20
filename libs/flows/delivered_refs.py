@@ -45,7 +45,9 @@ class DeliveredRef:
     # ref keys by kind (documented contract, jsonb-additive per database.md §20):
     #   file:        file_no int|null, file_id str, case_id|send_id int,
     #                album_key str|null, label str|null
-    #   manager_msg: sender_id int|null, event_id int|null
+    #   manager_msg: sender_id int|null, event_id int|null,
+    #                origin {pid, contact_id, case_id, duty, doctor_group_id}?
+    #                (f8c R4: optional — a doctor question delivered into the lab)
     #   lab_answer:  event_id int
 
 
@@ -136,6 +138,39 @@ class DeliveredRefsRepo:
             *args,
         )
         return [int(r["sender_id"]) for r in recs]
+
+    async def latest_with_origin(
+        self, chat_id: int, thread_id: int | None
+    ) -> DeliveredRef | None:
+        """The newest `manager_msg` ref of this thread carrying an f8c R4 `origin`
+        (a doctor question delivered here) — the lab General commit path resolves
+        the answer's back-route from it. Two thread-WHERE variants (the
+        `recent_manager_senders` precedent): the planner cannot probe the thread
+        index past chat_id for `IS NOT DISTINCT FROM`."""
+        thread_where = "thread_id IS NULL" if thread_id is None else "thread_id = $3"
+        args: list[Any] = [chat_id, DeliveredKind.MANAGER_MSG.value]
+        if thread_id is not None:
+            args.append(thread_id)
+        rec = await self._pool.fetchrow(
+            f"""
+            SELECT chat_id, message_id, thread_id, kind, ref
+            FROM call_bot.delivered_refs
+            WHERE chat_id = $1 AND {thread_where}
+                AND kind = $2 AND ref ? 'origin'
+            ORDER BY created_at DESC, message_id DESC
+            LIMIT 1
+            """,
+            *args,
+        )
+        if rec is None:
+            return None
+        return DeliveredRef(
+            chat_id=rec["chat_id"],
+            message_id=rec["message_id"],
+            thread_id=rec["thread_id"],
+            kind=DeliveredKind(rec["kind"]),
+            ref=rec["ref"],
+        )
 
 
 async def record_delivered_ref(

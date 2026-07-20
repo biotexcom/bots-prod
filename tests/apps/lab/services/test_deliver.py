@@ -147,6 +147,35 @@ async def test_lab_deliver_general_records_thread_none() -> None:
     assert msg_kw["thread_id"] is None
 
 
+async def test_lab_deliver_with_origin_merges_it_into_manager_ref() -> None:
+    # f8c R4: a doctor question delivered into the lab carries its origin so the
+    # lab's answer routes back (Task 12 latest_with_origin resolution).
+    from libs.lab_link import RelayOrigin
+
+    delivered = AsyncMock(spec=DeliveredRefsRepo)
+    svc, _bot = _service(
+        registry=_cfg(), topics=AsyncMock(spec=TopicService), delivered=delivered
+    )
+    origin = RelayOrigin(
+        pid=7, contact_id=99, case_id=3, duty="donor_verdict", doctor_group_id=-555
+    )
+    await svc.deliver_message(
+        lab_id=LAB_ID,
+        send_id=None,
+        text_uz="Doktor savoli",
+        files=[],
+        sender_id=4001,
+        origin=origin,
+    )
+    msg_kw = delivered.record.await_args_list[-1].kwargs
+    assert msg_kw["kind"] is DeliveredKind.MANAGER_MSG
+    assert msg_kw["ref"] == {
+        "sender_id": 4001,
+        "event_id": None,
+        "origin": origin.dump(),
+    }
+
+
 async def test_deliver_general_targets_general_thread() -> None:
     # item 15: girl-less delivery lands in General; the separate «❓ Общие
     # вопросы» topic + its persist are retired. General has no addressable

@@ -33,7 +33,7 @@ from libs.flows.observer_proposals import (
     ProposalFate,
     ProposalRow,
 )
-from libs.lab_link import LabDispatcher
+from libs.lab_link import LabDispatcher, RelayOrigin
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.telegram.group_sender import GroupSender
 
@@ -259,6 +259,12 @@ async def test_lab_relay_delivers_uz_native_reply() -> None:
     assert kw["send_id"] == 55  # the latest round's send
     assert kw["reply_to_message_id"] == 4001  # native reply to the p-anchor
     assert "Natijani qayta tekshiring" in kw["text_uz"]
+    # f8c R4: the delivered question carries its origin so the lab's answer can
+    # route back to this doctor.
+    origin = kw["origin"]
+    assert isinstance(origin, RelayOrigin)
+    assert origin.pid == _PID
+    assert origin.contact_id == _CONTACT_ID and origin.case_id == _CASE_ID
     ev = d.sink.doctor_message.await_args.kwargs
     assert ev["recipient"] == "lab"
 
