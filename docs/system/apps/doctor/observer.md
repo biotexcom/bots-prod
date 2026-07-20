@@ -1,6 +1,6 @@
 # System — observer proposals (conveyor-2-messaging, f7)
 Technical twin of the silent-observer layer over BOTH group surfaces (doctor + lab): the brain stops leading dialogs and raises PROPOSALS — every raise persists a fate row in `call_bot.observer_proposals`, ✅ commits what is on screen, relays execute as pure code from the row payload, and the manager gets a per-girl inbox of doctor messages. Source of truth: `libs/flows/observer_proposals.py` + `apps/doctor/` + `apps/lab/features/dialog/` + `apps/potential/`.
-Cross-links: `system/apps/doctor/verdict.md` (the verdict commit chain), `system/apps/doctor/core.md`, `system/libs/flows/topic-turns.md`, `system/apps/potential/events-catalog.md`, `system/apps/potential/producer-dialog.md`, `system/apps/doctor/logging-events.md`.
+Cross-links: `system/apps/doctor/questions.md` (f9 — the `pre_entry` kind), `system/apps/doctor/verdict.md` (the verdict commit chain), `system/apps/doctor/core.md`, `system/libs/flows/topic-turns.md`, `system/apps/potential/events-catalog.md`, `system/apps/potential/producer-dialog.md`, `system/apps/doctor/logging-events.md`.
 
 ## Screens ↔ files
 
@@ -109,3 +109,25 @@ The media seam now lives in `apps/doctor/features/dialog/media.py` (`handle_medi
 ## Files
 
 `libs/flows/observer_proposals.py` · `libs/providers/observer_proposals.py` · `db/migrations/conduit/007_observer_proposals.sql` · `db/migrations/conduit/009_designated_presser.sql` · `libs/templates/observer.py` · `libs/flows/brain_dialog.py` · `libs/flows/topic_turns.py` · `libs/vision/transcribe.py` · `apps/doctor/mcp_tools_observer.py` · `apps/doctor/mcp_tools_decision.py` · `apps/doctor/services/{decision_rights,relay_executor,dialog_service,board_service}.py` · `apps/doctor/features/dialog/{handlers,runner,media}.py` · `libs/flows/{delivered_refs,observer_protocols}.py` · `libs/providers/delivered_refs.py` · `libs/telegram/media_albums.py` · `libs/telegram/dm_files.py` (f8c — shared named-DM composer) · `libs/lab_link/__init__.py` (f8c — `RelayOrigin`) · `libs/files/{capture,markers,repo,bare_capture}.py` · `db/migrations/conduit/010_delivered_refs.sql` · `apps/doctor/adapters/doctor_link.py` · `apps/lab/features/dialog/{handlers,runner}.py` · `apps/potential/adapters/{doctor_sink,doctor_history}.py` · `apps/potential/mcp_producer_tools.py` · `apps/potential/features/potential_pipeline/render/inbox_items.py` · `apps/potential/features/potential_pipeline/handlers/track_b/inbox.py` · `apps/potential/features/potential_pipeline/templates/inbox.py` · `libs/repositories/unseen_lab_messages.py` · `ai/surfaces/doctor-operator/` · `ai/surfaces/lab-operator/CLAUDE.md`.
+
+
+## f9 — the `pre_entry` decision kind
+
+`ObserverProposalKind.PRE_ENTRY = "pre_entry"` joins the FACTS vocabulary as a
+fourth decision kind: mapped to `DecisionPayload` in `_PAYLOAD_MODEL_BY_KIND`, a
+member of `_DECISION_HOOK_KINDS` (so the duty doctor is stamped as its presser at
+raise), and mapped to `DecisionKind.PRE_ENTRY` in
+`apps/doctor/features/dialog/handlers.py::_DECISION_KINDS`.
+
+`_classify_reply` falls back to `VERDICT` on an unknown kind, so a brain rule
+naming `pre_entry` before the enum member existed would commit a pre-entry deny
+as a REAL reject. The pairing is drift-locked by
+`tests/apps/doctor/test_facts_kind_vocabulary_drift.py`, and the enum-driven
+`test_brain_contract.py::test_decision_kind_vocabulary_pinned` forces the brain to
+name every member.
+
+Rights: `resolve_voiced_actor` needs NO branch for the new kind — its `kind`
+argument gates only the nurse path, so doctor + chief already pass in group 1 and
+the nurse stays repeat-entry-only (`apps/doctor/services/decision_rights.py`).
+
+The full flow lives in `system/apps/doctor/questions.md`.

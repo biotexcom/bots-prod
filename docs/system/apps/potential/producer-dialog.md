@@ -270,3 +270,20 @@ submenu re-render was skipped, the entry message left stale).
 (adapter) · `tests/apps/potential/test_mcp_producer_tools.py` (seatbelts) ·
 `tests/apps/potential/scenarios/test_producer_dialog_e2e.py` (happy +
 outcome-missing paths).
+
+
+## f9 — `ask_doctor` + `cancel_doctor_question`
+
+Two new producer tools, both confirm-gated and girl-from-context:
+
+- `ask_doctor` (`mcp_producer_tools.py::_run_ask_doctor`) — the doctor-bound
+  question BEFORE any lab workup. Belts, in order: one open question per girl,
+  then the shipped `_program_gate` (age gates + the pre-entry closures). A
+  `kind="repeat_entry"` ask must carry `repeat_source`, `repeat_birth` (YYYY-MM)
+  and `repeat_cesarean`. The captured file rides along CODE-supplied.
+- `cancel_doctor_question` (`::_run_cancel_doctor_question`) — withdraws an
+  UNANSWERED question with a mandatory bilingual reason; once the doctor
+  answered, the ruling is recorded and the tool refuses.
+
+`deliver_to_doctor` is UNCHANGED — it still serves plain messages into an
+EXISTING case. Detail: `system/apps/doctor/questions.md`.

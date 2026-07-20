@@ -124,3 +124,14 @@ holds a hardcoded action-icon glyph — enforced by `test_no_hardcoded_action_ic
 
 - **Name is shown in FULL.** `format_list_name` returns `raw.strip()` (or `без имени`/`ismsiz` when empty) — there is **no** abbreviation.
 - `ListPageService._compute_counts` deliberately duplicates `FilterCountsService.compute_counts` so the service can fold events once; both run `matches_filter` over the full set and must stay in sync.
+
+
+## f9 — the open-question row line + the idle winner
+
+While a doctor question is OPEN the row carries its line + expandable
+(`render/list_view.py::_append_question_line`). The 🆕 template ignores
+`state_lines` by construction, so a NEW girl with an open question is routed
+through the state-lines arm — the question is visible regardless of priority
+group. A CLOSED ruling reaches the list through the 💤 idle winner instead
+(`render/idle_line.py::build_idle_line`), where the existing doctor-icon rule
+renders a deny 🔴 (not ❌). Detail: `system/apps/doctor/questions.md`.
