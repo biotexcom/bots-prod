@@ -188,3 +188,47 @@ def test_producer_rules_carry_1d_contracts() -> None:
         "fact-sheet",
     ):
         assert needle in text, needle
+
+
+def _producer_rules() -> str:
+    from tests.boundary_helpers import iter_repo_files
+
+    return "\n".join(
+        p.read_text(encoding="utf-8")
+        for p in iter_repo_files(
+            suffix=".md", under="ai/surfaces/potential-normalizer/.claude/rules"
+        )
+    )
+
+
+@pytest.mark.parametrize("tool", ["ask_doctor", "cancel_doctor_question"])
+def test_the_manager_brain_names_the_f9_question_tools(tool: str) -> None:
+    # f9 §4.13: a tool the brain never names is a tool the brain never calls.
+    assert tool in _producer_rules()
+
+
+@pytest.mark.parametrize(
+    "arg",
+    [
+        "text_ru",
+        "text_uz",
+        "program",
+        "kind",
+        "repeat_source",
+        "repeat_birth",
+        "repeat_cesarean",
+        "full_ru",
+        "full_uz",
+    ],
+)
+def test_the_manager_brain_names_every_question_argument(arg: str) -> None:
+    # Interface tokens: the arg spellings the tools parse (testing.md §27).
+    assert arg in _producer_rules()
+
+
+def test_the_responsibility_map_ships_as_its_own_rule() -> None:
+    # §4.15-8: manager-only knowledge — what the conveyor does by itself vs what
+    # she does by hand vs what to ADVISE when she asks for an automatic thing.
+    text = _producer_rules()
+    for anchor in ("responsibility map", "The conveyor does:", "The manager does:"):
+        assert anchor in text
