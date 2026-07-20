@@ -11,7 +11,10 @@
 # "enforce" (exit 2 on foreign-claim writes). Flip the DEFAULT below only on the owner's go;
 # CHECKOUT_CLAIM_MODE env overrides for the scenario battery.
 CHECKOUT_CLAIM_MODE="${CHECKOUT_CLAIM_MODE:-advisory}"
-CHECKOUT_CLAIM_TTL_S="${CHECKOUT_CLAIM_TTL_S:-43200}"  # 12h staleness fallback
+# TTL bounds EVERY claim, even with a live PID (review #2: one claude process hosts many
+# sessions across /clear, so process-liveness alone can wedge a checkout for days). An
+# active session refreshes the claim on every write; 2h idle = released.
+CHECKOUT_CLAIM_TTL_S="${CHECKOUT_CLAIM_TTL_S:-7200}"
 
 _claim_log() {  # $1 = gitdir of the TARGET checkout, $2 = one-line event.
   # The journal lives in the repo's COMMON git dir: one file for the main checkout and
@@ -48,9 +51,15 @@ _session_pid() {
 }
 
 # claim_dir <path> -> the git dir owning <path>, or "" when not inside a git checkout.
+# Walks up past not-yet-created parents (review #3: a Write into a NEW nested dir must
+# still resolve to its checkout, not silently bypass).
 claim_dir() {
   local dir="$1"
   [ -d "$dir" ] || dir=$(dirname -- "$dir")
+  while [ -n "$dir" ] && [ "$dir" != "/" ] && [ ! -d "$dir" ]; do
+    dir=$(dirname -- "$dir")
+  done
+  [ -d "$dir" ] || return 0
   git -C "$dir" rev-parse --absolute-git-dir 2>/dev/null
 }
 
@@ -60,14 +69,14 @@ claim_state() {
   [ -f "$file" ] || { echo none; return; }
   { read -r sid; read -r pid; read -r start; } < "$file"
   [ "$sid" = "$2" ] && { echo mine; return; }
-  if [ -n "$pid" ] && [ -n "$start" ]; then
-    # Complete recording: the (pid, starttime) pair is authoritative — a dead or
-    # reused PID releases the checkout IMMEDIATELY (a crashed session must not
-    # hold the claim for the TTL).
-    [ "$(_proc_starttime "$pid")" = "$start" ] && echo foreign-live || echo stale
-    return
+  if [ -n "$pid" ] && [ -n "$start" ] \
+    && [ "$(_proc_starttime "$pid")" != "$start" ]; then
+    # Complete recording, dead or reused PID -> the checkout is free IMMEDIATELY
+    # (a crashed session must not hold the claim for the TTL).
+    echo stale; return
   fi
-  # Incomplete recording (unreadable /proc etc.) — age-based fallback only.
+  # Live PID or incomplete recording: the claim holds only while RECENTLY refreshed —
+  # process-liveness is not session-liveness (review #2).
   now=$(date +%s); age=$(( now - $(stat -c %Y "$file" 2>/dev/null || echo 0) ))
   [ "$age" -lt "$CHECKOUT_CLAIM_TTL_S" ] && echo foreign-live || echo stale
 }

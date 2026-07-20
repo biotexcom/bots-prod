@@ -6,8 +6,9 @@
 # routes the session to EnterWorktree. Read-only sessions never claim, never collide.
 # The claim is resolved from the WRITE TARGET (file_path for edits, cwd for bash), so a
 # worktree-based agent mutating the MAIN checkout is caught too (07-18 reviewer revert).
-# Known limit (deliberate, same class as require-harden-marker.sh): bash redirects/sed -i
-# are not classified — Edit/Write and git mutations are the guarded surface.
+# Known limits (deliberate, same class as require-harden-marker.sh): bash redirects,
+# sed -i, `sh -c '…'`, `env git …` and `--git-dir=` forms are not classified —
+# Edit/Write and command-initial git mutations are the guarded surface.
 set -u
 . "$(dirname "$0")"/lib-checkout-claim.sh
 . "$(dirname "$0")"/lib-git-classify.sh
@@ -28,7 +29,16 @@ case "$TOOL" in
   Bash)
     CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty')
     is_git_mutation "$CMD" || exit 0
-    TARGET=$(printf '%s' "$INPUT" | jq -r '.cwd // empty')
+    CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // empty')
+    # `git -C <dir>` mutates THAT checkout, not cwd's (review #1 — the 07-18 class).
+    CDIR=$(printf '%s' "$CMD" \
+      | sed -nE 's/.*git[[:space:]]+-C[[:space:]]+([^[:space:];&|"'"'"']+).*/\1/p' \
+      | head -n1)
+    if [ -n "$CDIR" ]; then
+      case "$CDIR" in /*) TARGET="$CDIR" ;; *) TARGET="$CWD/$CDIR" ;; esac
+    else
+      TARGET="$CWD"
+    fi
     [ -z "$TARGET" ] && exit 0
     ;;
   *) exit 0 ;;
@@ -45,7 +55,7 @@ case "$(claim_state "$GITDIR" "$SID")" in
       echo "BLOCKED — $MSG" >&2; exit 2
     fi
     printf '{"systemMessage": "⚠️ checkout-claim (advisory): %s"}\n' \
-      "$(printf '%s' "$MSG" | sed 's/"/\\"/g')"
+      "$(printf '%s' "$MSG" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')"
     exit 0 ;;
 esac
 exit 0

@@ -12,7 +12,7 @@ CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // empty')
 
 GITDIR=$(claim_dir "$CWD"); [ -z "$GITDIR" ] && exit 0
 if [ "$(claim_state "$GITDIR" "$SID")" = "foreign-live" ]; then
-  HOLDER=$(claim_holder "$GITDIR")
+  HOLDER=$(claim_holder "$GITDIR" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')
   _claim_log "$GITDIR" "session-start-advise session=$SID holder=$HOLDER cwd=$CWD"
   printf '{"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "MANDATORY (checkout-claim): this checkout is already owned by live session %s. Before your FIRST file write or git mutation, call EnterWorktree and do all work in your own worktree (dev-setup.md \\u00abParallel sessions\\u00bb). Reading is unrestricted."}}\n' "$HOLDER"
 fi

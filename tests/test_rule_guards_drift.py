@@ -49,34 +49,43 @@ def test_no_naive_clock_outside_timezone_module() -> None:
 _CONTAINER_GET_EXCLUDED = re.compile(
     r"/providers/|/mcp_\w*tools|/__init__\.py$|/api/|/middleware/"
 )
-# Pre-existing violations (audit 2026-07-18: "actively violated"). SHRINK-ONLY — a
-# dev-cycle refactor removes entries; no NEW file may appear. Debt is frozen + visible.
-_CONTAINER_GET_ALLOWLIST: frozenset[str] = frozenset(
-    {
-        "apps/doctor/features/dialog/handlers.py",
-        "apps/lab/features/board/handlers.py",
-        "apps/lab/features/dialog/handlers.py",
-        "apps/potential/features/potential_pipeline/handlers/track_b/verdict_treatment_flow.py",
-        "apps/potential/features/potential_pipeline/render/flow_screen.py",
-        "apps/qa/features/qa_assistant/handlers/handler.py",
-        # f8c t7 (4a241b22, 07-19 14:38) landed 75 min AFTER this guard shipped —
-        # the Execute session ran only its own test subset. Same debt class.
-        "apps/lab/services/lab_intake_service.py",
-    }
-)
+# Pre-existing violations (audit 2026-07-18: "actively violated"). COUNT-PINNED
+# ratchet (review 2026-07-20 #7): each entry caps that file's violation count — a NEW
+# call in a grandfathered file goes red, and an entry whose file drops to zero goes
+# red too (stale pin — delete the entry). Debt can only shrink.
+_CONTAINER_GET_PINS: dict[str, int] = {
+    "apps/doctor/features/dialog/handlers.py": 5,
+    "apps/lab/features/board/handlers.py": 2,
+    "apps/lab/features/dialog/handlers.py": 9,
+    "apps/potential/features/potential_pipeline/handlers/track_b/"
+    "verdict_treatment_flow.py": 1,
+    "apps/potential/features/potential_pipeline/render/flow_screen.py": 1,
+    "apps/qa/features/qa_assistant/handlers/handler.py": 1,
+    # f8c t7 (4a241b22, 07-19 14:38) landed 75 min AFTER this guard shipped —
+    # the Execute session ran only its own test subset. Same debt class.
+    "apps/lab/services/lab_intake_service.py": 1,
+}
 
 
 def test_no_container_get_in_business_code() -> None:
+    counts: dict[str, int] = {}
+    for p in iter_repo_files(suffix=".py", under="apps"):
+        if _CONTAINER_GET_EXCLUDED.search(str(p)):
+            continue
+        n = p.read_text(encoding="utf-8").count("container.get(")
+        if n:
+            counts[_rel(p)] = n
     offenders = [
-        f"{_rel(p)}:{n}"
-        for p in iter_repo_files(suffix=".py", under="apps")
-        if not _CONTAINER_GET_EXCLUDED.search(str(p))
-        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), start=1)
-        if "container.get(" in line and _rel(p) not in _CONTAINER_GET_ALLOWLIST
+        f"{rel}: {n} call(s), pinned {_CONTAINER_GET_PINS.get(rel, 0)}"
+        for rel, n in sorted(counts.items())
+        if n > _CONTAINER_GET_PINS.get(rel, 0)
     ]
-    assert offenders == [], (
+    stale_pins = sorted(set(_CONTAINER_GET_PINS) - set(counts))
+    assert offenders == [] and stale_pins == [], (
         "container.get() in business code (dependency-injection.md HIGH 5 — inject "
-        "via FromDishka / provider instead):\n" + "\n".join(offenders)
+        "via FromDishka / provider instead). Over-pin:\n"
+        + "\n".join(offenders)
+        + ("\nstale pins (file is clean — DELETE the entry): " + ", ".join(stale_pins))
     )
 
 
@@ -155,6 +164,16 @@ def test_flow_log_events_are_paired_started_completed() -> None:
         for p in iter_repo_files(suffix=".py", under=under):
             for match in _LOG_EVENT.finditer(p.read_text(encoding="utf-8")):
                 emitted.setdefault(match.group(1), _rel(p))
+    # Positive control (review 2026-07-20 #8): extraction going blind (logger style
+    # change, single quotes, constants) must fail loudly, not pass vacuously.
+    assert len(emitted) > 20, "log-event extraction broken — found almost none"
+    unpaired_allowlist_stale = sorted(
+        n for n in _UNPAIRED_EVENT_ALLOWLIST if n not in emitted
+    )
+    assert unpaired_allowlist_stale == [], (
+        "allowlisted event name no longer emitted anywhere — DELETE the entry "
+        "(shrink-only): " + ", ".join(unpaired_allowlist_stale)
+    )
     started = {n.removesuffix("_started") for n in emitted if n.endswith("_started")}
     completed = {
         n.removesuffix("_completed") for n in emitted if n.endswith("_completed")
@@ -165,10 +184,17 @@ def test_flow_log_events_are_paired_started_completed() -> None:
         for name in (f"{base}_started", f"{base}_completed")
         if name in emitted and name not in _UNPAIRED_EVENT_ALLOWLIST
     )
-    assert offenders == [], (
+    now_paired = sorted(
+        n
+        for n in _UNPAIRED_EVENT_ALLOWLIST
+        if n.removesuffix("_started").removesuffix("_completed")
+        in (started & completed)
+    )
+    assert offenders == [] and now_paired == [], (
         "flow log event without its started/completed pair (logging.md §13 — emit "
         "both, or rename a one-shot business event off the flow suffix):\n"
         + "\n".join(offenders)
+        + ("\nallowlist entries now PAIRED — DELETE them: " + ", ".join(now_paired))
     )
 
 
@@ -207,14 +233,17 @@ def test_bilingual_templates_modules_have_uz_branch_test() -> None:
             ):
                 continue
             src = p.read_text(encoding="utf-8")
-            if "_t(" not in src or r in _UZ_TEST_ALLOWLIST:
+            if "_t(" not in src:
                 continue
             dotted = r.removesuffix(".py").replace("/", ".")
             classes = re.findall(r"^class (\w+)", src, re.M)
-            if not any(
+            covered = any(
                 dotted in t or any(c in t for c in classes) for t in uz_tests
-            ):
+            )
+            if not covered and r not in _UZ_TEST_ALLOWLIST:
                 offenders.append(r)
+            if covered and r in _UZ_TEST_ALLOWLIST:
+                offenders.append(f"{r} — now covered, DELETE the allowlist entry")
     assert offenders == [], (
         "bilingual templates module with NO UZ-branch test (templates.md §11 — add "
         'a test asserting the uz branch via _lang_var.set("uz")):\n'
@@ -267,7 +296,7 @@ def test_no_telegram_types_in_services() -> None:
     offenders = []
     for p in iter_repo_files(suffix=".py", under="apps"):
         r = _rel(p)
-        if "/services/" not in r or r in _TG_TYPES_ALLOWLIST:
+        if "/services/" not in r:
             continue
         tree = ast.parse(p.read_text(encoding="utf-8"))
         hits = sorted(
@@ -281,8 +310,10 @@ def test_no_telegram_types_in_services() -> None:
                 if alias.name in _TG_TYPES_FORBIDDEN
             }
         )
-        if hits:
+        if hits and r not in _TG_TYPES_ALLOWLIST:
             offenders.append(f"{r} imports {hits}")
+        if not hits and r in _TG_TYPES_ALLOWLIST:
+            offenders.append(f"{r} — now clean, DELETE the allowlist entry")
     assert offenders == [], (
         "Telegram update types imported in a service (handlers.md CRITICAL 3 — "
         "pass primitives from the handler instead):\n" + "\n".join(offenders)
