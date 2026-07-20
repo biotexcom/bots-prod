@@ -534,3 +534,69 @@ async def test_rebuild_reposts_all_rounds_verdicts_and_pins(
     assert "verdict 1" in texts
     assert "verdict 2" in texts
     assert sender.pin_chat_message.call_count >= 2  # anchors + verdicts pinned
+
+
+async def test_open_question_surface_births_the_photo_card_and_one_board_card(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    # f9 §4.3 scene 1: ❓ title, a PINNED first-stage card with NO buttons, and
+    # EXACTLY ONE board card carrying only the 📂 jump button.
+    repo, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+
+    thread_id = await svc.open_question_surface(
+        case=case,
+        cfg=_cfg(),
+        program="surrogate",
+        girl_name="Girl",
+        manager="A",
+        passport_file_id="passport-x",
+    )
+
+    assert thread_id == 500
+    topics = cast("AsyncMock", svc._topics)
+    title = topics.ensure_personal_topic.await_args.kwargs["name"]
+    assert title.startswith("❓")
+    # Two photo cards: the pinned first-stage one and the board one.
+    assert sender.send_photo.await_count == 2
+    first_stage = sender.send_photo.await_args_list[0]
+    assert first_stage.kwargs.get("reply_markup") is None or not (
+        first_stage.kwargs["reply_markup"].inline_keyboard
+    )
+    board_kb = sender.send_photo.await_args_list[1].kwargs["reply_markup"]
+    assert len(board_kb.inline_keyboard) == 1
+    assert len(board_kb.inline_keyboard[0]) == 1
+    sender.pin_chat_message.assert_awaited_once()
+
+    snap = await repo.read_snapshot(case.id)
+    assert snap.question_glyph == "❓"
+    assert snap.question_card_mid is not None
+    assert snap.question_board_mid is not None
+    assert snap.question_card_mid in snap.pinned_message_ids
+    assert snap.header is not None
+    assert snap.header.passport_file_id == "passport-x"
+
+
+async def test_open_question_surface_falls_back_to_a_text_card(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    # f9 §0 clarification 4: photo when one exists, text card otherwise.
+    repo, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+
+    await svc.open_question_surface(
+        case=case,
+        cfg=_cfg(),
+        program="surrogate",
+        girl_name="Girl",
+        manager=None,
+        passport_file_id=None,
+    )
+
+    sender.send_photo.assert_not_awaited()
+    assert sender.send_message.await_count == 2  # first-stage + board card
+    snap = await repo.read_snapshot(case.id)
+    assert snap.header is not None
+    assert snap.header.passport_file_id is None

@@ -10,10 +10,10 @@ import pytest
 from apps.doctor.adapters.doctor_link import BoardDoctorDispatcher
 from apps.doctor.config import DoctorGroupConfig, DoctorRegistry, DutyRow
 from apps.doctor.models.enums import DoctorDutyKind, DoctorGroupLabel, RoundKind
-from apps.doctor.models.snapshot import CaseRound
+from apps.doctor.models.snapshot import CaseHeader, CaseRound
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.services.board_service import CaseSurface, PostedFile
-from libs.doctor_link import DoctorNotConfiguredError
+from libs.doctor_link import DoctorNotConfiguredError, QuestionAsk
 from libs.lab_link import CollectedSet, CollectedSlot
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
@@ -327,3 +327,84 @@ async def test_deliver_manager_message_records_manager_msg() -> None:
     assert msg_kw["message_id"] == 909
     assert msg_kw["thread_id"] == 42
     assert msg_kw["ref"] == {"sender_id": 4001, "event_id": None}
+
+
+async def test_ask_question_scene_1_births_the_question_surface(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    # f9 §4.3 scene 1: no header yet → the question surface is born, the
+    # question rides in as a plain named message, the sweep hold goes on.
+    contact_id, doctor_id = await _seed(db_pool)
+    disp, board = _dispatcher(db_pool, _registry(doctor_id))
+    board.open_question_surface.return_value = 777
+
+    posted = await disp.ask_question(
+        QuestionAsk(
+            contact_id=contact_id,
+            program="surrogate",
+            text_ru="можно ли её в сурмаму?",
+            sender_name="Аня",
+            sender_id=42,
+            girl_name="Girl",
+            manager="Аня",
+            passport_file_id=None,
+        )
+    )
+
+    board.open_question_surface.assert_awaited_once()
+    assert board.open_question_surface.await_args.kwargs["program"] == "surrogate"
+    board.ensure_topic.assert_not_awaited()
+    assert posted
+
+    repo = DoctorCaseRepository(db_pool)
+    case = await repo.by_contact_and_doctor(contact_id, doctor_id)
+    assert case is not None
+    assert case.pending_question is True
+
+
+async def test_ask_question_scene_2_rides_the_existing_topic(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    # f9 §4.3 scene 2: a header already exists → NO birth, NO board post, NO
+    # title edit; the question is just delivered into the live topic.
+    contact_id, doctor_id = await _seed(db_pool)
+    repo = DoctorCaseRepository(db_pool)
+    case = await repo.get_or_create(
+        contact_id=contact_id, doctor_id=doctor_id, group_db_id=1
+    )
+    await repo.apply_to_snapshot(
+        case.id,
+        lambda s: s.model_copy(
+            update={
+                "header": CaseHeader(
+                    passport_file_id="p",
+                    program="surrogate",
+                    girl_name="Girl",
+                    passport_name=None,
+                    manager="Аня",
+                    checklist=[],
+                )
+            }
+        ),
+    )
+    await repo.set_topic_thread(case.id, 500, created_by=0)
+    disp, board = _dispatcher(db_pool, _registry(doctor_id))
+
+    await disp.ask_question(
+        QuestionAsk(
+            contact_id=contact_id,
+            program="surrogate",
+            text_ru="а по анализам что?",
+            sender_name="Аня",
+            sender_id=42,
+            girl_name="Girl",
+            manager="Аня",
+            passport_file_id="p",
+        )
+    )
+
+    board.open_question_surface.assert_not_awaited()
+    board.ensure_topic.assert_not_awaited()  # the topic is live
+    fresh = await repo.get(case.id)
+    assert fresh is not None
+    assert fresh.pending_question is True

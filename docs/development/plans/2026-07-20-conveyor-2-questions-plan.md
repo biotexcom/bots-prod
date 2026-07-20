@@ -540,6 +540,15 @@ green).
 
 **Interfaces (produces):**
 
+**AMENDED @Execute 2026-07-20 (divergence rule §5).** The 9-kwarg signature below
+needs `# noqa: PLR0913`, and `tests/tooling/dry/test_size_ratchets.py::
+test_noqa_counts_do_not_grow` is a SHRINK-ONLY ratchet — «fix the code instead of
+suppressing». Resolution: the nine args become ONE frozen seam payload
+`QuestionAsk` in `libs/doctor_link` (stdlib-only, the port's existing convention),
+so `ask_question(self, ask: QuestionAsk) -> int`. Same fields, same behaviour, no
+suppression; it also matches the f8 fix-pass direction (typed payloads over long
+kwarg lists). T5 builds a `QuestionAsk` instead of passing nine kwargs.
+
 ```python
 # libs/doctor_link — DoctorDispatcher gains (stdlib-only types):
 async def ask_question(

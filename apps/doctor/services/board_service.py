@@ -49,6 +49,7 @@ from apps.doctor.features.board.render import (
     ensure_verdict_keyboard,
     force_ru,
     jump_link,
+    question_board_keyboard,
     topic_title,
     verdict_glyphs,
     verdict_tail,
@@ -74,6 +75,7 @@ from libs.flows.delivered_refs import (
     DeliveredRefsRepo,
     record_delivered_ref,
 )
+from libs.lab_link import LabLinkProgram
 from libs.telegram.media_albums import FilePair, post_file_albums
 from libs.topics.topic_service import GENERAL_THREAD_ID, TopicService, is_thread_gone
 
@@ -91,6 +93,10 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 _ALBUM_MAX = 10  # sendMediaGroup hard limit
+
+# f9 §4.3/§4.9: the question-stage title vocabulary — ❓ open → 🟢 allowed /
+# 🔴 denied / 🚫 withdrawn before an answer → 🔵 once she enters real workup.
+_QUESTION_GLYPH = "❓"
 
 # The «degrade, never fail» set for a surface repaint after a COMMITTED verdict
 # (error-handling.md §5 — transient-complete): BadRequest/Forbidden alone is the
@@ -260,6 +266,123 @@ class DoctorBoardService:
             board_mid=board_mid, thread_id=thread_id, topic_card_mid=topic_card_mid
         )
 
+    async def open_question_surface(
+        self,
+        *,
+        case: DoctorCase,
+        cfg: DoctorGroupConfig,
+        program: LabLinkProgram,
+        girl_name: str,
+        manager: str | None,
+        passport_file_id: str | None,
+    ) -> int:
+        """f9 §4.3 scene 1: birth the girl's topic from a QUESTION, before any
+        workup. ❓ title, a pinned first-stage card (photo when the system holds
+        her passport, text otherwise) with no buttons, and EXACTLY ONE board
+        card carrying only the 📂 jump button. Returns the thread id."""
+        force_ru()
+        snapshot = await self._case_repo.read_snapshot(case.id)
+        header = snapshot.header or CaseHeader(
+            passport_file_id=passport_file_id,
+            program=program,
+            girl_name=girl_name,
+            passport_name=None,
+            manager=manager,
+            checklist=[],
+        )
+        if snapshot.header is None:
+            await self._case_repo.apply_to_snapshot(
+                case.id, lambda s: s.model_copy(update={"header": header})
+            )
+        with bound_contextvars(flow_run_id=str(uuid4())):
+            logger.info("doctor_topic_opened_started", case_id=case.id)
+            thread_id = await self._topics.ensure_personal_topic(
+                group_id=cfg.tg_group_id,
+                key=f"case:{case.id}",
+                name=topic_title(
+                    passport_name=None,
+                    girl_name=girl_name,
+                    manager=manager,
+                    glyphs=_QUESTION_GLYPH,
+                ),
+                icon_custom_emoji_id=PROGRAM_TOPIC_ICON.get(program),
+            )
+            card_mid = await self._post_question_card(
+                cfg, thread_id, header, glyph=_QUESTION_GLYPH
+            )
+            await self._sender.pin_chat_message(cfg.tg_group_id, card_mid)
+            board_mid = await self._post_question_card(
+                cfg,
+                GENERAL_THREAD_ID,
+                header,
+                glyph=_QUESTION_GLYPH,
+                kb=question_board_keyboard(
+                    case_id=case.id, jump_url=jump_link(cfg.tg_group_id, thread_id)
+                ),
+            )
+            await self._case_repo.set_topic_thread(case.id, thread_id, created_by=0)
+            await self._case_repo.apply_to_snapshot(
+                case.id,
+                lambda s: s.model_copy(
+                    update={
+                        "question_board_mid": board_mid,
+                        "question_card_mid": card_mid,
+                        "question_glyph": _QUESTION_GLYPH,
+                        # The post-sweep rebuild re-pins from this list (item 6).
+                        "pinned_message_ids": [*s.pinned_message_ids, card_mid],
+                    }
+                ),
+            )
+            logger.info(
+                "doctor_question_surface_opened",
+                case_id=case.id,
+                thread_id=thread_id,
+                card_mid=card_mid,
+                board_mid=board_mid,
+            )
+            logger.info("doctor_topic_opened_completed", case_id=case.id)
+        return thread_id
+
+    async def _post_question_card(
+        self,
+        cfg: DoctorGroupConfig,
+        thread_id: int,
+        header: CaseHeader,
+        *,
+        glyph: str,
+        kb: InlineKeyboardMarkup | None = None,
+    ) -> int:
+        """The first-stage / board question card: `{glyph} {board_caption}`,
+        photo when her passport is on file, plain text otherwise (§0 clar. 4)."""
+        caption = (
+            f"{glyph} "
+            f"{
+                board_caption(
+                    program=header.program,
+                    girl_name=header.girl_name,
+                    dispatch_date=business_today(),
+                )
+            }"
+        )
+        if header.passport_file_id is not None:
+            msg = await post_card_photo(
+                self._sender,
+                group_id=cfg.tg_group_id,
+                thread_id=thread_id,
+                photo=header.passport_file_id,
+                caption=caption,
+                kb=kb or InlineKeyboardMarkup(inline_keyboard=[]),
+            )
+        else:
+            msg = await self._sender.send_message(
+                cfg.tg_group_id,
+                message_thread_id=thread_id,
+                text=caption,
+                parse_mode="HTML",
+                reply_markup=kb,
+            )
+        return msg.message_id
+
     async def _post_board_card(
         self,
         case_id: int,
@@ -308,21 +431,36 @@ class DoctorBoardService:
         """Post + pin the passport card as the topic anchor. Returns its id.
         The keyboard comes from `ensure_verdict_keyboard` — the ONE derivation
         the tap handlers use too (ф5 G6), so a rebuilt topic of a decided case
-        never resurrects the kind buttons."""
-        msg = await post_card_photo(
-            self._sender,
-            group_id=cfg.tg_group_id,
-            thread_id=thread_id,
-            photo=header.passport_file_id,
-            caption=board_caption(
+        never resurrects the kind buttons. f9 §4.3: a case BORN from a question
+        may hold no passport photo, so the anchor has a text arm too."""
+        caption = (
+            board_caption(
                 program=header.program,
                 girl_name=header.girl_name,
                 dispatch_date=business_today(),
             )
-            + tail,
-            kb=ensure_verdict_keyboard(case_id=case_id, rnd=rnd, committed=committed),
-            reply_parameters=reply,
+            + tail
         )
+        kb = ensure_verdict_keyboard(case_id=case_id, rnd=rnd, committed=committed)
+        if header.passport_file_id is not None:
+            msg = await post_card_photo(
+                self._sender,
+                group_id=cfg.tg_group_id,
+                thread_id=thread_id,
+                photo=header.passport_file_id,
+                caption=caption,
+                kb=kb,
+                reply_parameters=reply,
+            )
+        else:
+            msg = await self._sender.send_message(
+                cfg.tg_group_id,
+                message_thread_id=thread_id,
+                text=caption,
+                parse_mode="HTML",
+                reply_markup=kb,
+                reply_parameters=reply,
+            )
         await self._sender.pin_chat_message(cfg.tg_group_id, msg.message_id)
         logger.info(
             "doctor_topic_card_pinned", case_id=case_id, message_id=msg.message_id

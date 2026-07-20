@@ -118,6 +118,17 @@ def card_keyboard(
     )
 
 
+def question_board_keyboard(
+    *, case_id: int, jump_url: str | None
+) -> InlineKeyboardMarkup:
+    """The pre-entry board card's keyboard: ONLY the 📂 jump button (f9 §4.3
+    item 7). A question card lists no files, so the 📋 toggle never appears."""
+    force_ru()
+    return InlineKeyboardMarkup(
+        inline_keyboard=[[_topic_btn(case_id=case_id, jump_url=jump_url)]]
+    )
+
+
 def checklist_block(cs: CollectedSet) -> str:
     """The 📋 «loaded» checklist: one `✅ {label_ru}` line per slot with files."""
     force_ru()

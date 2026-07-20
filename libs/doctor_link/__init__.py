@@ -54,6 +54,26 @@ class DispatchResult:
     slots: tuple[tuple[str, str], ...]  # C16 — (slot_id, label_ru) for HISTORY
 
 
+@dataclass(frozen=True, slots=True)
+class QuestionAsk:
+    """One doctor-bound question about a girl, as it crosses the seam (f9 §4.3).
+
+    A payload rather than nine keyword arguments: the girl's identity, the
+    asking manager and the ride-along files travel together, and the caller
+    cannot silently transpose two of them.
+    """
+
+    contact_id: int
+    program: LabLinkProgram
+    text_ru: str
+    sender_name: str
+    sender_id: int | None
+    girl_name: str
+    manager: str | None
+    passport_file_id: str | None
+    files: Sequence[tuple[str, str]] = ()  # (file_id, "photo"|"document")
+
+
 class DoctorDispatcher(Protocol):
     """Deliver a collected girl's card + files into the right doctor's group."""
 
@@ -85,6 +105,14 @@ class DoctorDispatcher(Protocol):
         """f7 §4.11 (Clarify 5): post the manager's named message into the
         girl's case topic for `duty`; returns the posted topic message id.
         Raises `DoctorCaseNotFoundError` when she has no case for that duty."""
+        ...
+
+    async def ask_question(self, ask: QuestionAsk) -> int:
+        """f9 §4.3: deliver a doctor-bound question about the girl; scene 1
+        births her case+topic (❓), scene 2 posts into the existing topic.
+        Everything routes to doctor 1 (item 5) — routing is not an argument.
+        Returns the posted question message id. Raises
+        `DoctorNotConfiguredError` on an unseeded registry."""
         ...
 
 
