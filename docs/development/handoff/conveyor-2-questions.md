@@ -131,10 +131,10 @@ observer + `libs/telegram/board_card.py` / `dm_files.py` (f8c).
 - **UZ halves of the two new popups are my standard mirrors** of the owner-approved RU
   (the prior-phase practice); not separately owner-reviewed — falls under the carried
   owner live acceptance.
-- **The NEW jscpd clone in `apps/lab/services/intake_queue_poller.py` (166–187 ≈ 214–237,
-  `_finish_repaint`/`_finish_retry` tails) is NOT fixed** — owner 2026-07-20: record only
-  («просто записать в дизайн»); see the Owner-proposals row below. The dry gate counts it
-  as `1 new` until fixed or baselined.
+- **The NEW jscpd clone in `apps/lab/services/intake_queue_poller.py` (166–187 ≈ 214–237)
+  is NOT YET fixed** — owner pulled it INTO f9 scope (design §3 row 17 / §4.15, mechanical
+  in-file dedup); the Plan must carry it as a task. The dry gate counts `1 new` until that
+  task lands at Execute.
 - process-observations appended by this Design session: **0** (honest zero — the one
   process-adjacent find, the dev-design×pre-mortem I/O conflict, was already logged by the
   dry-3 session).
@@ -164,13 +164,6 @@ Owner authorized "fix groups A, B and C" (chat 2026-07-20) — the following WER
 8-arg cap (defaults-dict) · the 37 strict-mypy errors in the three f8a-era test files ·
 dev-post-work §6 worktree-guard-verdict rule (owner-authorized skill edit, GREEN-probed;
 marker in `others/harden/`).
-
-NEW from the f9 Design session (2026-07-20):
-- jscpd NEW clone `apps/lab/services/intake_queue_poller.py:166-187 ≈ 214-237` — the
-  done/dead-letter/bump tails of `_finish_repaint` vs `_finish_retry` (born in the
-  owner-directed fix pass, post `5b0bc2fe`). Owner: recorded, not fixed in f9. Options
-  when authorized: extract one `_close_retry(row, ok, notice)` tail (in-file, rule of
-  two) or baseline it.
 
 STILL OPEN (deliberately, with reasons):
 - (a) `DeliveredRef.ref` typed per-kind models — condition-gated (the origin read side is

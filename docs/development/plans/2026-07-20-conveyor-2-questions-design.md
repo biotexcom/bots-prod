@@ -124,8 +124,8 @@ Full `tooling/dry/check.sh` run (this session): 86 known clone pairs, 12 pre-exi
 rule-of-three candidates (track_a/track_d pickers + sub_* renders — OUT of f9 scope, owner
 2026-07-20: recorded, not fixed now), **1 NEW clone outside f9**:
 `apps/lab/services/intake_queue_poller.py:166-187 ≈ 214-237` (`_finish_repaint` vs
-`_finish_retry` done/dead/bump tails — the 2026-07-20 fix-pass follow-up). Owner decision:
-record here + hand-off «Owner — proposals», do not fix inside f9.
+`_finish_retry` done/dead/bump tails — the 2026-07-20 fix-pass follow-up). Owner decision
+(revised 2026-07-20, this session): FIX inside f9 as a mechanical dedup task — §3 row 17.
 
 ## 3. Changes — overview
 
@@ -147,6 +147,7 @@ record here + hand-off «Owner — proposals», do not fix inside f9.
 | 14 | Doctor brain additions (pre-entry discipline · §4.18-B3 assembled motivation · B4 attribution · repeat month rule) | `ai/surfaces/doctor-operator/.claude/rules/1-observer.md` |
 | 15 | Manager brain additions (ask flow · §4.15-6 repeat flag · §4.15-8 responsibility map file · §4.15-9 explain-never-forbid) | `ai/surfaces/potential-normalizer/.claude/rules/8-producer.md` + new `9-responsibility-map.md` |
 | 16 | Knowledge-sync + enforcement: events catalog, logging registries, system specs, manager skill, drift-locks, UZ-branch tests | `docs/system/**` · `ai/surfaces/qa-assistant/potential/**` · tests |
+| 17 | Lab poller clone dedup (owner-directed, mechanical): extract the shared done/dead-letter/bump tail of `_finish_repaint`/`_finish_retry` into ONE in-file helper | `apps/lab/services/intake_queue_poller.py` |
 
 ## 4. Detail
 
@@ -482,6 +483,19 @@ in `actions.md` stay for transitional girls).
   new kind is additive — still grep `others/acceptance/conveyor-2/observer/` probes for
   kind-vocabulary assumptions in the same phase (f8b lesson).
 
+### 4.15. Lab poller clone dedup (row 17 — owner-directed, mechanical)
+
+Extract the shared tail of `_finish_repaint` / `_finish_retry`
+(`apps/lab/services/intake_queue_poller.py:166-187` ≈ `:214-237`) into ONE in-file helper —
+`_close_retry(repo, intake, cfg, row, *, resolved: bool, now, outcome_log: str)`: done →
+`mark_done` + INFO; attempts cap → `mark_dead` + ERROR + the `dead_letter_line` notice;
+else `bump_attempt(retry_seconds(row.category))` + INFO. The two callers keep their OWN
+log `outcome` values (`repainted`/`final_check_failed` vs `done`/`bumped` — stable
+analytics keys, logging.md §8) and their own preludes (`set_queue_reply` / `intake_file`).
+In-file extraction (PLACE stays local: one file, one project — rule-of-two MAY-extract,
+owner said extract); behaviour byte-identical, existing poller tests stay green, the dry
+gate returns to `0 new`. NOT a `libs/` move — single consumer file.
+
 ## 5. Grill results (design pre-mortem — «3 months later it failed»)
 
 1. **Unknown FACTS kind falls back to VERDICT → a pre-entry deny full-stops the card.**
@@ -519,8 +533,8 @@ in `actions.md` stay for transitional girls).
    writes (avoided — clar. 2), a second board card per follow-up question (avoided —
    board-card-once). Prerequisites: none external — everything in-repo; no new config.
 
-Recorded findings (not f9 scope): the NEW jscpd clone in
-`apps/lab/services/intake_queue_poller.py` (§2) — hand-off «Owner — proposals» row.
+Recorded findings: the NEW jscpd clone in `apps/lab/services/intake_queue_poller.py` —
+pulled INTO f9 scope by the owner (§3 row 17 / §4.15).
 
 ## 6. Self-review
 
@@ -528,17 +542,17 @@ Passed 2026-07-20 (author, main context): sections 0–5 cross-checked against t
 protocol + the five session clarifications — no contradictions found; every §3 row has its
 §4 detail; all three owner-review wordings are APPROVED in-session (§4.7 DIF popup «🔴 Врач
 отказал в программе сурмама — ДИФ закрыт», §4.7 full-stop popup, §4.9 🚫 cancel glyph — no
-text tails); scope check — 16 rows is within the
+text tails); scope check — 17 rows (row 17 is a mechanical ~15-line dedup) is within the
 ~13–15 task estimate of §4.23-A (rows 7/13 are small); no unproven external assumptions
 (no new APIs, no migrations beyond additive event types; `pending_question` column +
 partial index shipped in ф4 and verified in `db/migrations/doctor/001_init.sql`).
 
 ## 7. Out of scope
 
-- The LAB surface entirely (owner-confirmed 2026-07-20): general lab questions keep the
-  General «Анализы» thread (no topic birth), lab topic titles/glyphs unchanged.
+- The LAB surface entirely (owner-confirmed 2026-07-20) — EXCEPT the mechanical §4.15
+  dedup: general lab questions keep the General «Анализы» thread (no topic birth), lab
+  topic titles/glyphs unchanged.
 - f10: relay-reliability (probes 06/15/16a), the nightly polygon, the model bake-off.
 - Conveyor-3 treatment execution; manager potential-pipeline UX beyond the listed renders.
-- The 12 baselined rule-of-three families in potential handlers/renders; the lab poller
-  clone (recorded for the owner).
+- The 12 baselined rule-of-three families in potential handlers/renders.
 - Deployment — big-bang, never merge to `main`.
