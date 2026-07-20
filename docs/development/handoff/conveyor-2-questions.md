@@ -1,197 +1,166 @@
 # Hand-off — conveyor-2-questions (f9)
 
 **Backlog row:** `docs/development/backlog.md` → conveyor-2 section → "f9 conveyor-2-questions".
-**Design:** `docs/development/plans/2026-07-20-conveyor-2-questions-design.md` (READ FIRST —
-the f9 spec; its §0 carries the five owner clarifications of 2026-07-20 as LOCKED). Parent:
-`2026-07-09-conveyor-2-doctor-design.md` §4.23-A row ф9 — the parent survives until f9's
-Post-work (f9 is its LAST phase); where the f9 design and the parent §4.14/§4.18 conflict,
-the F9 DESIGN WINS (it folds the owner's 16-item protocol + the 2026-07-20 decisions).
-**Plan:** `docs/development/plans/2026-07-20-conveyor-2-questions-plan.md` (READ IN
-FULL and follow EXACTLY — 16 tasks, per-task TDD steps, spec-coverage map, the
-`Self-verify (gate — Plan)` block all PASS).
+**Design:** `docs/development/plans/2026-07-20-conveyor-2-questions-design.md` (the f9 spec;
+its §0 carries the five owner clarifications of 2026-07-20 as LOCKED). Parent:
+`2026-07-09-conveyor-2-doctor-design.md` §4.23-A row ф9 — the parent is deleted at THIS
+phase's Post-work (f9 is its last phase).
+**Plan:** `docs/development/plans/2026-07-20-conveyor-2-questions-plan.md` (16 tasks, all
+shipped; it carries THREE `AMENDED @Execute` blocks — read them before judging any
+divergence).
 
 ## Checklist
 - [x] Design · commit `e72bd032`
 - [x] Plan · commit `ddc9675c`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commits `197a1675`..`32f49ad8` (16 task commits + 3 plan amendments +
+      self-audit `9a0415b3` + ledger `32f49ad8`)
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
-The manager can ask the doctor a question about a girl BEFORE any lab workup (repeat-entry
-ask, pre-entry health ask, and any other doctor-bound question about a girl), the doctor
-answers from his group, and rulings land as recorded decisions on the girl's card —
-program questions (§4.14), assembled multi-party decisions + repeat entries (§4.18-B3/B4
-+ C), and the manager-brain remainders (§4.15-6/8/9).
-
-## f9 QUESTIONS PROTOCOL — owner decisions (POINTER)
-The owner-decided f9 questions protocol (two-scenes standard, night review 2026-07-16/17)
-lives VERBATIM in project memory: `memory/project_conveyor2_f9_questions.md`. Discussion
-CLOSED (owner, chat 2026-07-20): «нет ничего нет» — the 16 items are complete; the five
-open conflicts were resolved as Design questions and live in design §0 (LOCKED). The
-design doc is now the working spec; the memory file stays the protocol verbatims archive.
+The manager can ask the doctor a question about a girl BEFORE any lab workup. Her first
+question births her doctor case + topic (❓); the doctor answers in words; the shipped
+observer raises a `pre_entry` decision proposal; the duty doctor presses ✅; the ruling
+lands as a candidate event, reaches her card inbox, repaints ❓→🟢/🔴 and feeds the card
+gates. One fold — `compute_question_state` — is the ONLY question-state source.
 
 ## LOCKED decisions (inherited — never re-litigate)
-- Parent design §4.23-A is the phase map; f9's dependency «ф8» = ф8в complete (it is —
-  f8a/f8b/f8c all closed 2026-07-20, Execute `f61a5dce..6e680e0e` + post-work
-  `0601aef2`/`f343931d`/`904d8ab1`).
 - Big-bang: NEVER merge to `main` (`feedback_conveyor_no_interim_stubs`); NO interim stubs.
-- Brain edits: English-only zero Cyrillic; `dev-ai-brain` BEFORE editing; interface tokens
-  byte-identical (`test_brain_contract.py` / `test_lab_operator_brain_drift.py`).
-- Single-tier Sonnet 5 observer (the f10 bake-off owns any change).
-- Delete-at-press (owner 2026-07-18): screens deleted AT the press, failure pages the
-  error topic + manual owner replay; `write_confirmed_fate` = the one fate writer.
-- The girl MUST exist in потенциальные for any doctor-bound question (protocol item 2 —
-  ONE path only; see the memory pointer).
-- **Design-session decisions (owner 2026-07-20, design §0):** NO button question-card —
-  every ruling rides the observer (words → proposal → duty-doctor ✅) · NO girl-less
-  General ask (§4.18-C path dead; content rules re-homed) · the DUTY DOCTOR presses
-  whoever voiced (B4 press half superseded; addressing survives) · first-stage card
-  carries the passport photo WHEN one exists, text card otherwise · line shapes
-  owner-FIXED: `🔵/🟢/🔴 🥼 {дата} вопрос врачу` + everything in the expandable
-  (`Вопрос: … / Ответ: …`), same line in the LIST row, ruling joins the IDLE (💤)
-  candidates · cancel-before-answer = glyph flip ❓→🚫 (NO text tails) · popups approved:
-  «🔴 Врач отказал в программе сурмама — ДИФ закрыт» and «🔴 Врач отказал до анализов —
-  девушку можно только в архив» · full-stop card keeps EXACTLY 3 buttons (✏️/🗑/◀),
-  applied to the existing reject-stop too (AGE_STOP untouched) · the LAB surface is
-  entirely out of f9.
+- Brains: English-only zero Cyrillic in the operator bundles; interface tokens byte-identical.
+- Single-tier Sonnet 5 observer (the f10 bake-off owns any model change).
+- Delete-at-press; `write_confirmed_fate` = the one fate writer.
+- The girl MUST exist in потенциальные for any doctor-bound question (ONE path only).
+- Design-session decisions (owner 2026-07-20, design §0): NO button question-card · NO
+  girl-less General ask · the DUTY DOCTOR presses whoever voiced · first-stage card carries
+  the passport photo when one exists · owner-FIXED line shapes · cancel = glyph flip ❓→🚫
+  with no text tails · the two approved popups · full-stop card = EXACTLY 3 buttons applied
+  to the existing reject-stop too (AGE_STOP untouched) · the LAB surface is out of f9.
 
-## SCOPE of next step (Execute)
-Invoke `dev-execute`: run the plan's 16 tasks IN ORDER (T12/T13/T14 are `[P]` once
-their deps land) — each task is failing test → FAIL evidence → minimal impl → PASS →
-commit with the plan's explicit pathspecs. The plan is the single instruction source;
-where plan and design texts differ in detail, the PLAN wins (it folds the 14
-clarify-log resolutions). Task 16 is the final gate: full `pytest tests/`, changed-set
-`mypy --strict`, `/lint`, `tooling/dry/check.sh` → `0 new`.
+## LOCKED decisions ADDED this session (Execute)
+- **`ask_question` and `pre_entry_decision` take frozen seam PAYLOADS**
+  (`QuestionAsk`, `PreEntryRuling` in `libs/doctor_link`), not long kwarg lists — the
+  `noqa` ratchet (`tests/tooling/dry/test_size_ratchets.py`) is shrink-only, so the
+  plan's kwarg signatures were unshippable. Plan amended before the code.
+- **The doctor-brain rule and the enum ship TOGETHER** — `test_brain_contract.py::
+  test_decision_kind_vocabulary_pinned` is enum-driven, so a `DecisionKind` member without
+  brain text is red by construction. T1 carries both (amendment `c63d4ba4`).
+- **The stop popup is routed by the STOP cause, not `dif_cause`** — a program cause
+  (surrogate_donor) masks it there. `handlers/card.py::_stop_cause` is the derivation.
 
-## READ-FIRST (for Execute)
-1. `docs/development/plans/2026-07-20-conveyor-2-questions-plan.md` — IN FULL: §1
-   context + skill trail, §2 norms (degrade-vs-propagate split), §3 ledgers + the six
-   RED probes, §4 clarify log (14 resolutions — the cascade placement,
-   `ToolContext.proposal_id`, `question_glyph`, header upgrade at dispatch live HERE),
-   then the tasks.
-2. `docs/development/plans/2026-07-20-conveyor-2-questions-design.md` — the spec the
-   plan implements (§0 LOCKED · §4 details · §5 grill).
-3. The per-task «Files» blocks pin every path with line anchors — re-verify an anchor
-   before editing (the tree may have drifted a few lines).
+## SCOPE of next step (Post-work)
+Invoke `dev-post-work` and run its strict sequential gate over the f9 diff
+(`197a1675^..HEAD`, 66 changed `.py` files + docs + brains). Nothing is left to IMPLEMENT —
+Post-work reviews, audits and closes: `/lint` → `/test-quality` → `/audit` →
+`/pr-review-toolkit:review-pr` fan-out → the orphan sweep → delete this hand-off, the f9
+plan AND the PARENT `2026-07-09-conveyor-2-doctor-design.md` (f9 is its last phase) →
+seed the next phase (f10 brain-polish, see `memory/project_conveyor2_f10_brain_polish.md`).
 
-## GOTCHAS (Plan session additions first, then carried)
-- **The enum lands BEFORE the brain rule** (plan T1 vs T12 ordering) — `_classify_reply`
-  falls back to VERDICT on an unknown FACTS kind; the FACTS-vocabulary drift-lock
-  (`tests/apps/doctor/test_facts_kind_vocabulary_drift.py`, T1) guards the pairing. A
-  pre-entry deny mis-classified as VERDICT would full-stop the card (design §5.1).
-- **`resolve_voiced_actor` needs NO logic change for `pre_entry`** — verified
-  `decision_rights.py:69-83`: the `kind` arg gates only the nurse branch, so doctor +
-  chief already pass in group 1 and the nurse stays repeat-entry-only. Do NOT add a
-  redundant matrix branch.
-- **`pending_question` has NO writer today** — T3's `set_pending_question` is the first
-  (column + partial index shipped since ф4, `db/migrations/doctor/001_init.sql:11,20`).
-  The clear (T7/T8) PROPAGATES; repaints DEGRADE at ERROR — do not flip that split.
-- **Round-less cases:** `_first_turn_prompt` calls
-  `collected_set(latest.send_id if latest else 0)` (`dialog_service.py:243`) — T4's
-  no-rounds branch must SKIP the call entirely (assert the mock was never awaited);
-  same branch family in `_rebuild_rounds` + `build_expected_line`.
-- **`open_case_surface` must re-title at dispatch AND upgrade a passport-less header**
-  (plan clarify 5) — otherwise a question-born girl keeps text-card anchors forever.
-- **ONE fold rule:** every pre-entry consequence consumer reads
-  `compute_question_state` — T9's DoD greps for stray `denied_pre_entry` readers.
-- **`CaseHeader.passport_file_id` goes `str | None`** — run the doctor suite right
-  after the widening (read-both proof) before building on it.
-- **T10 changes the EXISTING reject-stop keyboard** (owner change, design §4.8) —
-  existing keyboard tests are UPDATED in the same commit, not worked around.
-- **T14 log-field delta:** the deduped bump line gains `attempts=` on the repaint arm
-  (additive field; analytics keys unchanged) — named in the commit message.
-- **Coverage twins:** scene1↔scene2 (T3) · allow↔deny (T6/T7/T11) · cancel↔answered
-  (T8) · question-born-then-dispatched (T4) — inside the SAME tasks per the plan.
-- **Reviewer-worktree CWD trap:** pin every git/pytest command to the worktree path in
-  mutating agents' prompts; commit your own work BEFORE dispatch.
-- **PARALLEL-SESSION COMMIT SWEEP:** stage with explicit pathspecs; stage and commit in
-  SEPARATE Bash calls; never `git add` a directory.
-- **The belt is gitignored** (`others/acceptance/conveyor-2/observer/` — PLAYBOOK.md holds
-  probe oracles; fresh epoch-tid per run; scratch DB `observer_probe_f7` on :5433). Any
-  observer boundary-signature change MUST grep+fix the belt in the same phase (f8b left 4
-  probes silently broken; process-observations row filed).
-- **Relay-reliability (OPEN, routed to f10):** the observer brain does not reliably turn
-  an imperative "send this to …" into a `propose_relay` CALL (probes 06/15/16a red;
-  probe_16b passes). Do NOT iterate wording — owner live acceptance + f10 nightly polygon
-  own it.
-- **Shared fate write:** `write_confirmed_fate` is the ONE CONFIRMED/EDITED_CONFIRMED
-  writer — never a copy.
+## READ-FIRST (for Post-work)
+1. `docs/development/plans/2026-07-20-conveyor-2-questions-plan.md` — the three
+   `AMENDED @Execute` blocks explain every place the shipped code deviates from the
+   original plan text. Judge the diff against the AMENDED plan.
+2. `docs/development/ledger.md` → `## Step ledger — Execute (f9 …)` — the T16 gate
+   evidence is pasted there verbatim (suite count, mypy over the changed set, mock
+   parity, drift-locks, dry gate). Re-run rather than trust, but the baseline is recorded.
+3. `docs/system/apps/doctor/questions.md` — the new system spec; the fastest way to
+   understand the whole feature before reviewing its diff.
+4. `docs/development/plans/2026-07-20-conveyor-2-questions-design.md` §5 (grill) — the
+   five failure modes the phase was built to prevent; verify each mitigation survived.
+
+## GOTCHAS (Execute additions first, then carried)
+- **A bare `MagicMock` card attribute is TRUTHY and trips the new full stop.** Five handler
+  test modules had to set `card.question = QuestionState()` (the same class of fixture fix
+  the repo already documents for `awaiting_conclusion`). Any NEW test that builds a card as
+  a mock and touches gates must do the same, or it will silently render a 3-button card.
+- **`_is_doctor_rejected` IS `full_stop`** — so once the 3-button branch returns early, every
+  downstream `rejected → danger` paint arm became unreachable. Four were removed
+  (`_action_btn_style`, `_compute_other_style`, `_archive_callback_buttons`,
+  `compute_track_b_btn_style`'s `is_doctor_rejected` param). If a future phase re-adds a
+  full-stop paint, it is dead code unless the early return moves.
+- **The plan's DOCTOR_MESSAGE advisor renderer did not exist** (it fell to `_render_generic`).
+  One was added whose non-question branch reproduces the old output verbatim, pinned by
+  `test_history_renders_a_plain_doctor_message_without_the_question_wording`. A doctor-DIRECTION
+  message still renders as bare «doctor message» — pre-existing, deliberately not widened here.
+- **The question line uses `format_day_month_short` («20 июл.»)**, like every sibling line;
+  the design's «20 июля» is prose illustration. Do not "fix" the tests to the long form.
+- **The 🆕 list template ignores `state_lines` by construction** — a NEW girl with an open
+  question is routed through the state-lines arm instead (`list_view.py`). Verified, not assumed.
+- **The render-icon drift-lock forbids raw glyphs even in DOCSTRINGS**
+  (`test_no_hardcoded_action_icons.py`) — `question_line.py`'s examples name
+  `ActionIcon.DOCTOR_1ST` instead of the glyph.
+- **`tests/boundary_helpers.py::iter_repo_files` is the ONLY sanctioned repo-wide walk** —
+  a raw `rglob` in a new drift-lock is caught by `test_tree_walk_helper_drift.py`.
+- **`tooling/dry/check.sh` rewrites tracked artifacts** (`FEATURES.md`, `dry-registry.md`,
+  the symbol shards, `size-baseline.json`) — they ride along in whatever commit follows.
+  Regenerate `tooling.dry.symbols.build_symbols` after any symbol change or the suite reds.
+- **The belt is gitignored** (`others/acceptance/conveyor-2/observer/`). Grepped this phase:
+  NO probe pins a closed kind LIST, so the additive `pre_entry` member breaks nothing.
+- **Relay-reliability (OPEN, routed to f10):** the observer brain does not reliably turn an
+  imperative "send this to …" into a `propose_relay` CALL (probes 06/15/16a red). Do NOT
+  iterate wording — owner live acceptance + the f10 nightly polygon own it.
 - **FSM stash at dialog entry:** `_enter_dialog` re-seeds the topic FSM but MUST carry
-  `pending_files` over (post-work bug `904d8ab1` — a pre-dialog glance stash was wiped).
-  Any new pre-dialog FSM key needs the same carry-over treatment.
-- **delivered_refs / observer_proposals thread queries:** two WHERE variants
+  `pending_files` over (post-work bug `904d8ab1`). Any new pre-dialog FSM key needs the same.
+- **`delivered_refs` / `observer_proposals` thread queries:** two WHERE variants
   (`IS NULL` vs `= $n`) — `IS NOT DISTINCT FROM` cannot probe the index (EXPLAIN-proven).
-- **mypy per-file scope trap:** run the full changed-set check before claiming clean
-  (f8c post-work found 7 strict errors Execute's per-task scope missed).
-- **Coverage-twin discipline:** sibling pairs (confirm↔cancel, girl-topic↔General,
-  doctor↔lab guard) get both tests in the SAME task.
+- **mypy per-file scope trap:** the FULL changed set found 3 strict errors the per-task runs
+  missed (f8c lesson, reproduced exactly). Always run the changed-set command.
+- **PARALLEL-SESSION COMMIT SWEEP:** stage with explicit pathspecs; stage and commit in
+  SEPARATE Bash calls (a hook enforces it); never stage a directory blindly.
 
 ## NOT DONE / residual (mandatory)
-- **This session wrote the PLAN only — zero production code, zero production tests**
-  (Plan stage by definition; evidence: commit `ddc9675c` touches only
-  `docs/development/plans/2026-07-20-conveyor-2-questions-plan.md` +
-  `docs/development/ledger.md`). The six RED probes were run read-only against HEAD
-  (results logged in plan §3) — nothing was written to the tree by them.
-- **UZ halves of the two new popups are standard mirrors** of the owner-approved RU
-  (carried from Design); not separately owner-reviewed — falls under the carried owner
-  live acceptance.
-- **The jscpd clone in `apps/lab/services/intake_queue_poller.py` (166–187 ≈ 214–237)
-  is STILL not fixed** — it is plan T14; the dry gate counts `1 new` until T14 lands at
-  Execute.
-- **The observer belt kind-vocabulary grep (f8b lesson) is deferred to Execute T12** —
-  the belt is gitignored on the LAB machine; this session could not grep it.
-- process-observations appended by this Plan session: **0** (honest zero — no rule/skill
-  defect surfaced; the dev-plan ritual ran clean end to end).
+- **LIVE acceptance on the real Telegram dev bot is NOT done for f9** — no question was ever
+  asked end-to-end against a real doctor group. Everything is proven by the automated suite
+  only (`pytest tests/` → 7357 passed). Restart the dev bot after any merge (METHOD trap 1).
+  This carries the f7+f8a+f8b+f8c live acceptance that was already owed.
+- **No f9 acceptance-belt probes were written.** The belt was only GREPPED for kind-vocabulary
+  assumptions (clean). A question-flow probe (scene 1 → ✅ → repaint) does not exist.
+- **Brain behaviour is NOT eval-guarded.** The doctor «Pre-entry questions» section and the
+  manager sections are pinned by CONTRACT tests (token presence) only — no golden-task eval
+  proves the brain actually reaches for `ask_doctor` or classifies a `pre_entry` FACTS kind
+  in a live run. `dev-ai-brain`'s eval gate is therefore NOT satisfied; f10's polygon owns it.
+- **The two new popups' UZ halves are standard mirrors** of the owner-approved RU (carried
+  from Design); not separately owner-reviewed — falls under the carried live acceptance.
+- **`ProducerMsg.SURROGATE_DENIED_PRE_ENTRY` / `DONOR_DENIED_PRE_ENTRY` are English brain
+  signals shown via `_program_gate`** — they are relayed by the brain, never rendered raw to
+  the manager, so they carry no UZ pair by design (the `_t` rule does not apply to
+  model-facing strings). Flagged here because it looks like a missing translation.
+- **One pre-existing lint error remains in the changed set** —
+  `tests/apps/potential/features/potential_pipeline/render/test_s23a_button_system.py:50`
+  `PLR0913 (9 > 8)`. PROVEN pre-existing (it fires on the pre-f9 revision of that file);
+  same debt class as the two factories named in the f8c residuals.
+- **`_render_generic` still serves doctor-DIRECTION messages in advisor HISTORY** (bare
+  «doctor message», no text) — pre-existing, out of f9 scope, noted because the new renderer
+  sits right beside it.
+- process-observations appended by this Execute session: **0** (honest zero — no rule or
+  skill defect surfaced; every gate that fired was correct and caught a real problem).
 
 ## Residuals carried from f8c close (unchanged, mandatory)
-- **LIVE acceptance of f7+f8a+f8b+f8c on the real Telegram dev bot still OWED, owner-run**
-  — restart the dev bot AFTER any merge (METHOD trap 1); includes judging relay-reliability
-  on fresh phrasings. (`ObserverTemplates.relay_no_recipient()` RU/UZ wording is owner-
-  CONFIRMED 2026-07-20 — no longer a live-acceptance item.)
 - **Voice transcription never exercised against a real Telegram voice file** — carried.
-- **Relay path (belt probes 06/15/16a) still red** — routed to f10, deliberately not
-  iterated.
-- **The 6 corpus-anchored probes (f8c T15 Step 1) NOT written** (incl. the Dusbaeva
-  Dilshoda 3-turn anchor) — need real corpus + owner live acceptance; owner/f10 own them.
+- **Relay path (belt probes 06/15/16a) still red** — routed to f10, deliberately not iterated.
+- **The 6 corpus-anchored probes (f8c T15 Step 1) NOT written** (incl. the Dusbaeva Dilshoda
+  3-turn anchor) — need real corpus + owner live acceptance; owner/f10 own them.
 - **Belt probe_14 supersede-strip red** — pre-existing f8b structural debt
-  (`pending_proposal_id` FSM key gone), not an f8c regression.
-- process-observations appended by the f8c Post-work session: **0** (honest zero — the
-  session's findings were fixed in-session or recorded below; the Execute session's 1 row
-  on the stale-belt gap already stands).
+  (`pending_proposal_id` FSM key gone), not an f9 regression.
 
-## ⚠️ Owner — proposals (updated after the owner-directed 2026-07-20 fix pass; owner decides)
-Owner authorized "fix groups A, B and C" (chat 2026-07-20) — the following WERE applied
-(commits on master, post `5b0bc2fe`): typed `PendingGlanceFile` stash entries with
-`dump()`/`parse()` · exhaustive `match`+`assert_never` recipient dispatch (both sites) ·
-`CaptureResult` NamedTuple on `capture_and_classify` · retry×glance-fork coverage test ·
-`WorkingDay` NamedTuple · retro-report citation annotated · lab conftest factory under the
-8-arg cap (defaults-dict) · the 37 strict-mypy errors in the three f8a-era test files ·
-dev-post-work §6 worktree-guard-verdict rule (owner-authorized skill edit, GREEN-probed;
-marker in `others/harden/`).
-
-STILL OPEN (deliberately, with reasons):
-- (a) `DeliveredRef.ref` typed per-kind models — condition-gated (the origin read side is
-  typed via `RelayOrigin.parse`; the full split waits for a natural consumer).
-- `GateCause` / `ProposalPressSide` splits — condition-gated ("when a 3rd consumer appears").
-- f8a cosmetic function splits (`_validate_relay` / `_run_propose_relay` / `toggle_list`) —
-  NOT done in the fix pass despite being named in its scope: untouched-since-f8a tested
-  code; pure-churn risk judged higher than the cosmetic gain. Re-raise if still wanted.
-- Two more pre-existing over-cap test factories (same debt class as the fixed lab one):
-  `tests/apps/call_bot/features/trainee/test_templates_hypothesis.py:70` (9>8) and
-  `tests/apps/call_bot/models/test_contact_hypothesis.py:26` (11>8).
-- `GENERAL_THREAD_ID==1` defensive branch untested (acknowledged dead code by its comment).
-- pr-test-analyzer f7 coverage gaps · `action_blocked_popup` unregistered · repo-wide ~41
-  E501/B008/F401 · applied-sync rows (f6 `timezone.md` CALENDAR-strip + `main.md` lifespan;
-  f8a `timezone.md` watchman row) — carried unchanged.
-- Pre-existing `observer_proposals` topic queries use `IS NOT DISTINCT FROM` — accepted at
-  f7 db-audit; same two-variant treatment as `delivered_refs` if it ever shows in EXPLAIN.
+## ⚠️ Owner — proposals
+- **applied-sync (standing exception 2):** `.claude/rules/timezone.md` gained ONE registry row
+  — «Question line dates + question fold (`question_state.py` / `render/question_line.py`) |
+  Asia/Tashkent | `ev.created_at.astimezone(TASHKENT).date()`». Required by that rule's own
+  «keep this file in sync» clause; applied in the same change (commit `895d9a04`), listed here
+  for after-the-fact review. No other rule file was touched.
+- **`docs/development/plans/2026-07-10-dry-4-research-brief.md` has been dirty in the working
+  tree since before this phase** (it predates f9 — untouched by every f9 commit). Left exactly
+  as found; it trips the plan-gate hook's "dirty docs" notice on every commit.
+- STILL OPEN from the f8c fix pass, unchanged: `DeliveredRef.ref` per-kind models ·
+  `GateCause` / `ProposalPressSide` splits (condition-gated) · f8a cosmetic function splits ·
+  two over-cap test factories · `GENERAL_THREAD_ID==1` defensive branch untested ·
+  pr-test-analyzer f7 coverage gaps · `action_blocked_popup` unregistered · repo-wide ~41
+  E501/B008/F401 · the f6/f8a applied-sync rows.
 
 ## NEXT
-Execute — invoke `dev-execute` → run the plan's 16 tasks in order
-(`docs/development/plans/2026-07-20-conveyor-2-questions-plan.md`), per-task
-TDD commits, T16 final gate with pasted evidence.
+Post-work — invoke `dev-post-work` → run the sequential quality gate over the f9 diff, then
+delete this hand-off + the f9 plan + the PARENT conveyor-2 doctor design, and seed f10.
 
 ## OUT of scope
-- f10 brain-polish (owns relay-reliability + the nightly polygon + the model bake-off).
+- f10 brain-polish (owns relay-reliability, the nightly polygon and the model bake-off).
 - Conveyor-3 treatment execution; the manager's potential-pipeline flows/cards UX.
 - Deployment (owner big-bang). Do NOT merge to `main`.
