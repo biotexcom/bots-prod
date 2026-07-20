@@ -169,6 +169,56 @@ def test_flow_log_events_are_paired_started_completed() -> None:
     )
 
 
+# --- templates.md §11: every templates file with bilingual content MUST carry a
+# test asserting the UZ branch via `_lang_var.set("uz")`. A templates module =
+# `templates.py` or any module under a `templates/` dir (apps/ + libs/), excluding
+# __init__.py; "bilingual content" = it calls `_t(`. Coverage = some test file that
+# sets the UZ branch references the module (dotted import path) or one of its
+# template classes by name.
+_UZ_TEST_ALLOWLIST: frozenset[str] = frozenset(
+    # Pre-existing gaps (audit 2026-07-18 estate #9). SHRINK-ONLY — writing the
+    # missing UZ-branch test removes the entry; no NEW naked templates module.
+    {
+        "apps/call_bot/features/trainee/templates/archive.py",
+        "apps/lab/features/dialog/templates.py",
+        "apps/potential/features/potential_pipeline/templates/doctor_1st_templates.py",
+        "apps/potential/features/potential_pipeline/templates/track_d.py",
+        "apps/potential/services/report/templates/caption.py",
+    }
+)
+
+
+def test_bilingual_templates_modules_have_uz_branch_test() -> None:
+    uz_tests = [
+        text
+        for p in iter_repo_files(suffix=".py", under="tests")
+        if '_lang_var.set("uz")' in (text := p.read_text(encoding="utf-8"))
+    ]
+    assert uz_tests, "no UZ-branch tests found at all — extraction broken"
+    offenders = []
+    for under in ("apps", "libs"):
+        for p in iter_repo_files(suffix=".py", under=under):
+            r = _rel(p)
+            if p.name == "__init__.py" or (
+                p.name != "templates.py" and "/templates/" not in r
+            ):
+                continue
+            src = p.read_text(encoding="utf-8")
+            if "_t(" not in src or r in _UZ_TEST_ALLOWLIST:
+                continue
+            dotted = r.removesuffix(".py").replace("/", ".")
+            classes = re.findall(r"^class (\w+)", src, re.M)
+            if not any(
+                dotted in t or any(c in t for c in classes) for t in uz_tests
+            ):
+                offenders.append(r)
+    assert offenders == [], (
+        "bilingual templates module with NO UZ-branch test (templates.md §11 — add "
+        'a test asserting the uz branch via _lang_var.set("uz")):\n'
+        + "\n".join(offenders)
+    )
+
+
 # --- middleware.md security checklist: every feature package that registers a
 # router (setup()) carries an access layer somewhere in its tree — the manager
 # gate, the inverse public filter, or an explicit guard.
