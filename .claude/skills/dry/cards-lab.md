@@ -22,7 +22,7 @@
 
 ### apps.lab.services.board_service
 `apps/lab/services/board_service.py`
-**Card scope:** paths `apps/lab/services/board_service.py` · verified `5323a4de`
+**Card scope:** paths `apps/lab/services/board_service.py` · verified `59aa1096`
 - **Use when:** a lab send needs its pinned passport-card anchor posted into a
   personal topic — `post_topic_anchor(send, cfg, thread_id, snapshot, manager,
   *, restored)` is THE reuse surface (shared by lazy open_topic

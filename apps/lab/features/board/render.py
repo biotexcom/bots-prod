@@ -41,6 +41,7 @@ __all__ = [  # names other modules resolve off this render (re-exported from cor
 # pinned passport card inside the girl's personal topic.
 type CardPlace = Literal["board", "topic"]
 
+
 def force_uz() -> None:
     """The lab group surface renders in Uzbek for everyone."""
     _lang_var.set("uz")

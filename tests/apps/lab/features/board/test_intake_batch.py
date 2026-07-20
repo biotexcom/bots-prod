@@ -245,5 +245,3 @@ def test_lock_dict_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
     for sid in range(20):
         intake_batch._lock(sid)  # all idle (never acquired)
     assert len(intake_batch._SEND_LOCKS) <= 4
-
-

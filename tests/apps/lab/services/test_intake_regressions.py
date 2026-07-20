@@ -81,7 +81,6 @@ async def test_fc4_cascade_runs_vision_exactly_once(
         file_id="f1",
         file_kind="photo",
         thread_id=9,
-        reply_message_id=None,
         category="transient",
     )
     registry = {1: LabConfig(lab_id=1, name="L", group_id=-100)}

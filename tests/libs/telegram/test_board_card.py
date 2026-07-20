@@ -2,6 +2,9 @@
 byte-identical from the lab + doctor board renders. Divergences (force_uz/force_ru,
 glyphs, captions, program_emoji fallback) STAY per surface."""
 
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
 from libs.telegram.board_card import (
     PROGRAM_EMOJI,
     PROGRAM_TOPIC_ICON,
@@ -67,3 +70,19 @@ def test_program_maps_exact_ids_and_emoji() -> None:
         "donor": "5377675010259297233",
     }
     assert PROGRAM_EMOJI == {"surrogate": "🤰", "surrogate_donor": "👑", "donor": "👶"}
+
+
+@settings(max_examples=100)
+@given(
+    glyph=st.sampled_from(["🔵", "🟢", "⏳", "🧿"]),
+    name=st.text(min_size=0, max_size=300),
+    manager=st.none() | st.text(min_size=0, max_size=200),
+)
+def test_compose_topic_title_never_exceeds_the_forum_limit(
+    glyph: str, name: str, manager: str | None
+) -> None:
+    # Property: for ANY name/manager (unicode included) the title respects the
+    # createForumTopic 128-char cap and always starts with the glyph.
+    title = compose_topic_title(glyph, name, manager)
+    assert len(title) <= TITLE_MAX
+    assert title.startswith(glyph)

@@ -89,16 +89,18 @@ that the ladder is gone, and adds the `conductor` seam for the glance fork).
 download, so EVERY later failure (now including the download) leaves a claimable
 row. The order (f8c row 24 — silent intake: no per-stage reply edits; ONE outcome
 reply at the end, or silence on a reuse/fork):
-1. **Journal first-of-all (attempt 0 only):** `repo.enqueue(reply_message_id=NULL,
-   category="transient", next_attempt_at=now + PROCESSING_DEADLINE_S=900 s,
-   status="processing")` — only Postgres can fail before it. Born `processing`, due
+1. **Journal first-of-all (attempt 0 only):** `repo.enqueue(category="transient",
+   next_attempt_at=now + PROCESSING_DEADLINE_S=900 s, status="processing")` — the
+   row is born with `reply_message_id` NULL (no reply exists at journal time; the
+   param is gone). Only Postgres can fail before it. Born `processing`, due
    at the crash deadline; a clean run marks it done long before then. One row per
    file, ever. `lab_intake_journaled` logs `queue_id`. (`JOURNAL_GRACE_S` retired.)
 2. **No anchor (f8c row 24).** The collector posts nothing at arrival and the service
    threads no `reply_message_id`. Processing runs silent; the single outcome reply is
    posted only at the end (§8, `_post_outcome_reply` anchored on `source_message_id`),
-   or not at all on a reuse/fork. `_ensure_reply` / `set_queue_reply` / the ⏳ ladder
-   frames are RETIRED.
+   or not at all on a reuse/fork. `_ensure_reply` and the ⏳ ladder frames are
+   RETIRED; `set_queue_reply` survives repurposed — it persists the POSTED outcome
+   reply's id on the queue row so a poller retry never double-posts (§8).
 3. **Download inside a stamina mini-retry** (`on=TelegramNetworkError, attempts=3,
    timeout=10 s`): `_download` splits the video (absolute on-disk `file_path` from
    the local Bot API server — empty path → `VideoExtractError`) vs photo/PDF

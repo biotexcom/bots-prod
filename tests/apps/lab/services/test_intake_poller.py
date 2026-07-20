@@ -36,7 +36,6 @@ async def _enqueue(
         file_id="f1",
         file_kind="photo",
         thread_id=10,
-        reply_message_id=20,
         category=category,
         source_message_id=source_message_id,
     )
@@ -88,7 +87,6 @@ async def test_poller_retry_document_uses_pdf_mime_not_octet_stream(
         file_id="d1",
         file_kind="document",
         thread_id=10,
-        reply_message_id=20,
         category="transient",
     )
     intake = AsyncMock()
@@ -175,7 +173,6 @@ async def test_poller_reclaims_overdue_processing_row(
         file_id="f1",
         file_kind="photo",
         thread_id=10,
-        reply_message_id=20,
         category="transient",
         next_attempt_at=now_tashkent() - timedelta(seconds=10),
         status="processing",
@@ -202,7 +199,6 @@ async def test_bumped_processing_row_becomes_queued(
         file_id="f1",
         file_kind="photo",
         thread_id=10,
-        reply_message_id=20,
         category="transient",
         next_attempt_at=now_tashkent() - timedelta(seconds=10),
         status="processing",

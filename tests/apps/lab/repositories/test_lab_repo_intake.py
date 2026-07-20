@@ -49,7 +49,6 @@ async def test_claim_due_returns_queued_row(
         file_id="f1",
         file_kind="photo",
         thread_id=10,
-        reply_message_id=20,
         category="transient",
     )
     rows = await repo.claim_due(now=now_tashkent(), limit=5)
@@ -70,7 +69,6 @@ async def test_enqueue_source_message_id_round_trips_through_claim(
         file_id="f1",
         file_kind="photo",
         thread_id=10,
-        reply_message_id=None,
         category="transient",
         source_message_id=4242,
     )
@@ -90,7 +88,6 @@ async def test_enqueue_defaults_source_message_id_to_null(
         file_id="f1",
         file_kind="photo",
         thread_id=10,
-        reply_message_id=None,
         category="transient",
     )
     (row,) = [r for r in await repo.claim_due(now=now_tashkent()) if r.id == qid]
@@ -112,7 +109,6 @@ async def test_processing_row_invisible_until_deadline(
         file_id="f1",
         file_kind="photo",
         thread_id=7,
-        reply_message_id=None,
         category="transient",
         next_attempt_at=now_tashkent() + timedelta(seconds=900),
         status="processing",
@@ -135,7 +131,6 @@ async def test_redue_flips_processing_to_queued(
         file_id="f1",
         file_kind="photo",
         thread_id=7,
-        reply_message_id=None,
         category="transient",
         next_attempt_at=now_tashkent() + timedelta(seconds=900),
         status="processing",
@@ -191,7 +186,6 @@ async def test_mark_done_removes_row_from_due(
         file_id="f1",
         file_kind="photo",
         thread_id=10,
-        reply_message_id=20,
         category="transient",
     )
     await repo.mark_done(qid)
@@ -199,7 +193,7 @@ async def test_mark_done_removes_row_from_due(
     assert qid not in {r.id for r in rows}
 
 
-async def test_enqueue_accepts_null_reply_and_future_due(
+async def test_enqueue_row_is_born_with_null_reply_and_future_due(
     db_pool: asyncpg.Pool, cleanup_lab: None
 ) -> None:
     repo = LabRepository(db_pool)
@@ -212,7 +206,6 @@ async def test_enqueue_accepts_null_reply_and_future_due(
         file_id="f1",
         file_kind="photo",
         thread_id=10,
-        reply_message_id=None,
         category="transient",
         next_attempt_at=due,
     )
@@ -236,7 +229,6 @@ async def test_set_queue_reply_fills_the_anchor(
         file_id="f1",
         file_kind="photo",
         thread_id=10,
-        reply_message_id=None,
         category="transient",
         next_attempt_at=due,
     )
@@ -259,7 +251,6 @@ async def test_redue_moves_due_and_category(
         file_id="f1",
         file_kind="photo",
         thread_id=10,
-        reply_message_id=None,
         category="transient",
     )
     later = now_tashkent() + timedelta(seconds=3600)
@@ -285,7 +276,6 @@ async def test_refresh_processing_deadline_cas(
         file_id="f1",
         file_kind="photo",
         thread_id=7,
-        reply_message_id=None,
         category="transient",
         next_attempt_at=now_tashkent() + timedelta(seconds=1),
         status="processing",

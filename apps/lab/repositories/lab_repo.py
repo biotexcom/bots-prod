@@ -356,7 +356,6 @@ class LabRepository:
         file_id: str,
         file_kind: FileKind,
         thread_id: int,
-        reply_message_id: int | None,
         category: QueueCategory,
         next_attempt_at: datetime | None = None,
         status: QueueStatus = "queued",
@@ -365,22 +364,23 @@ class LabRepository:
         """Insert the file's queue-journal row (fix-2 §4.11б: created FIRST OF ALL,
         before download, born 'processing' with next_attempt_at = the crash
         deadline — a crash anywhere later means the poller reclaims the file).
-        `source_message_id` is the file's tg message id, kept so the poller can
-        anchor the outcome reply after a restart (f8c row 24). Returns the queue
-        row id."""
+        `reply_message_id` is born NULL — no reply exists at journal time (f8c
+        row 24: the outcome reply is posted AFTER processing) — and is filled by
+        `set_queue_reply`. `source_message_id` is the file's tg message id, kept
+        so the poller can anchor the outcome reply after a restart. Returns the
+        queue row id."""
         queue_id: int = await self._pool.fetchval(
             """
             INSERT INTO call_bot.lab_intake_queue
-                (send_id, file_id, file_kind, thread_id, reply_message_id,
+                (send_id, file_id, file_kind, thread_id,
                  category, next_attempt_at, status, source_message_id)
-            VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, now()), $8, $9)
+            VALUES ($1, $2, $3, $4, $5, COALESCE($6, now()), $7, $8)
             RETURNING id
             """,
             send_id,
             file_id,
             file_kind,
             thread_id,
-            reply_message_id,
             category,
             next_attempt_at,
             status,

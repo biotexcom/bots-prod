@@ -606,7 +606,6 @@ async def test_poller_retry_persists_posted_outcome_reply(
         file_id="f1",
         file_kind="photo",
         thread_id=9,
-        reply_message_id=None,  # not yet answered
         category="transient",
         next_attempt_at=now_tashkent(),
         status="queued",
@@ -1414,7 +1413,7 @@ async def test_foreign_bytes_do_not_reuse_and_run_the_operator(
     assert ran["op"] is True  # reuse missed → operator ran
 
 
-def _fsm_storage_for(svc: Any, group_id: int, thread_id: int) -> Any:
+def _fsm_storage_for(svc: Any, group_id: int, thread_id: int | None) -> Any:
     """Wire the service's container to a real in-memory FSM store and return an
     FSMContext on the same StorageKey the service stashes under (so the test can
     read `pending_files` back)."""

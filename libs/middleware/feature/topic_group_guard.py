@@ -132,8 +132,7 @@ class TopicGroupGuard(BaseMiddleware):
             self._board_topic_id == 1 and msg.message_thread_id is None
         ):
             if allowed and (
-                msg.text is not None
-                or (self._board_files_pass and _has_media(msg))
+                msg.text is not None or (self._board_files_pass and _has_media(msg))
             ):
                 return await handler(msg, data)
             hint = (

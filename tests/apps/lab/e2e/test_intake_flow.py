@@ -435,7 +435,7 @@ async def test_download_failure_then_poller_resolves(
     assert any(s.filled and s.file_id == "f1" for s in snap.slots)
 
 
-async def test_two_files_parallel_independent_ladders(
+async def test_two_files_parallel_independent_outcome_replies(
     db_pool: asyncpg.Pool, cleanup_lab: None
 ) -> None:
     # Two files run independently: A blocks in the operator while B completes → B

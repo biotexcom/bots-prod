@@ -28,7 +28,7 @@ def test_general_relay_interface_tokens_are_pinned() -> None:
     # tokens are a contract with the code (fate-hook FACTS + capture marker) — they
     # must stay byte-identical (dev-ai-brain interface-token pin).
     brain = Path("ai/surfaces/lab-operator/CLAUDE.md").read_text()
-    for token in ('[file', '"kind": "relay_out"', '"recipient"', '"text_ru"'):
+    for token in ("[file", '"kind": "relay_out"', '"recipient"', '"text_ru"'):
         assert token in brain, f"the lab brain dropped the `{token}` interface token"
     # the two legal recipients on the lab surface
     for recipient in ('"manager"', '"doctor"'):

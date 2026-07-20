@@ -446,7 +446,6 @@ class LabIntakeService:
             file_id=file_id,
             file_kind=file_kind,
             thread_id=thread_id,
-            reply_message_id=None,  # the anchor is posted at flush, persisted later
             category="transient",
             next_attempt_at=now_tashkent() + timedelta(seconds=PROCESSING_DEADLINE_S),
             status="processing",
@@ -514,7 +513,6 @@ class LabIntakeService:
                             file_id=file_id,
                             file_kind=file_kind,
                             thread_id=thread_id,
-                            reply_message_id=None,
                             category="transient",
                             next_attempt_at=now_tashkent()
                             + timedelta(seconds=PROCESSING_DEADLINE_S),
@@ -557,17 +555,19 @@ class LabIntakeService:
                     # fix-2b §4.3 attribution: total-capture rows carry the
                     # send's girl (one PK fetch; None for a pre-1c send).
                     send_row = await self._repo.get(send_id)
-                    _ref, _record_id, category = (
-                        await self._capture.capture_and_classify(
-                            local_path=capture_path,
-                            file_id=file_id,
-                            source=FileSource.LAB,
-                            contact_id=(
-                                send_row.contact_id if send_row is not None else None
-                            ),
-                            created_by=operator_id,
-                            mime=mime,
-                        )
+                    (
+                        _ref,
+                        _record_id,
+                        category,
+                    ) = await self._capture.capture_and_classify(
+                        local_path=capture_path,
+                        file_id=file_id,
+                        source=FileSource.LAB,
+                        contact_id=(
+                            send_row.contact_id if send_row is not None else None
+                        ),
+                        created_by=operator_id,
+                        mime=mime,
                     )
                     # re-read for content_hash + row id (row 26 probe / marker)
                     record = await self._files.by_telegram_file_id(file_id)

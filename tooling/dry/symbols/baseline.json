@@ -195,7 +195,6 @@
     "apps/lab/features/board/templates.py::BoardTemplates.could_not_process",
     "apps/lab/features/board/templates.py::BoardTemplates.dead_letter_line",
     "apps/lab/features/board/templates.py::BoardTemplates.download_retrying",
-    "apps/lab/features/board/templates.py::BoardTemplates.ladder_stage",
     "apps/lab/features/board/templates.py::BoardTemplates.list_hide",
     "apps/lab/features/board/templates.py::BoardTemplates.list_show",
     "apps/lab/features/board/templates.py::BoardTemplates.not_arrived_yet",

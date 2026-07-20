@@ -168,7 +168,7 @@
 
 ### libs.files.bare_capture
 `libs/files/bare_capture.py`
-**Card scope:** paths `libs/files/bare_capture.py` · verified `b8415605`
+**Card scope:** paths `libs/files/bare_capture.py` · verified `710e9a54`
 - **Use when:** a BARE (or captioned) file dropped into an observed topic must
   become ONE glance marker line — `capture_and_submit_bare_file(bot, capture,
   conductor, BareFileJob(...), source=...)` downloads → total-capture + AWAITED
@@ -210,7 +210,7 @@
 
 ### libs.telegram.dm_files
 `libs/telegram/dm_files.py`
-**Card scope:** paths `libs/telegram/dm_files.py` · verified `59aa1096`
+**Card scope:** paths `libs/telegram/dm_files.py` · verified `ee7840e8`
 - **Use when:** a `text` + `(file_id, kind)` files must go out as a NAMED DM
   (plain `bot.*`, NOT the 20/min group budget) — `send_named_dm(bot, chat_id,
   text, files)` applies locked rule 8 and returns the message ids (0 files → text;
@@ -228,7 +228,7 @@
 
 ### libs.telegram.board_card
 `libs/telegram/board_card.py`
-**Card scope:** paths `libs/telegram/board_card.py` · verified `248a0d9a`
+**Card scope:** paths `libs/telegram/board_card.py` · verified `4dec33ba`
 - **Use when:** building a forum group's CARD geometry — the pieces the lab and
   doctor board renders share byte-identically: `SUPERGROUP_OFFSET` / `TITLE_MAX`,
   `jump_link(group_id, thread_id)` (the private-supergroup deep link),

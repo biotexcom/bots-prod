@@ -352,7 +352,14 @@ async def _run_lab_confirm(
         # delivery) — a distinct shape from the girl-topic verdict below.
         assert row is not None  # the gate guaranteed a RELAY_OUT row for General
         await _run_general_relay(
-            cb, state, cfg, proposals, row, conductor, dishka_container, manager,
+            cb,
+            state,
+            cfg,
+            proposals,
+            row,
+            conductor,
+            dishka_container,
+            manager,
         )
         return
     body = str(data.get("confirm_body") or "")

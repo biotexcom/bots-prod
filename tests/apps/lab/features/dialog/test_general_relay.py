@@ -31,7 +31,7 @@ _CFG = LabConfig(lab_id=7, name="Лаборатория", group_id=_CHAT)
 
 def _payload(recipient: str, *, files: bool = False) -> RelayOutPayload:
     return RelayOutPayload(
-        recipient=recipient,  # type: ignore[arg-type]
+        recipient=recipient,
         text="javob",
         text_ru="ответ",
         press_class=PressClass.QA,
@@ -181,6 +181,7 @@ async def test_general_relay_body_manager_dm_delivers_and_records() -> None:
             container=container,
         )
     dm.assert_awaited_once()
+    assert dm.await_args is not None
     assert dm.await_args.args[1] == 4001  # the manager DM chat
     assert dm.await_args.args[2] == "Лаборатория:\nответ"  # name-prefixed RU
     assert dm.await_args.args[3] == [("G1", "document")]  # the stashed file

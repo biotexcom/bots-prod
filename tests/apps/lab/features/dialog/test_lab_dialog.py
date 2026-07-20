@@ -373,6 +373,7 @@ async def test_reply_onto_delivered_file_resolves_in_girl_topic(
         (_line(601, "mana", reply="старое", reply_id=555),),
     )
     assert rtt.await_args is not None
+    assert rtt.await_args is not None
     prompt = rtt.await_args.kwargs["prompt"]
     assert "(reply to: file 2 — analysis_form)" in prompt
     assert "старое" not in prompt
@@ -439,6 +440,7 @@ async def test_general_batch_builds_observer_seam(mocks: _Mocks) -> None:
             (_line(600, "Umumiy savol"),),
             BatchInfo(waited_s=0.0, rebuild_streak=0),
         )
+    assert rtt.await_args is not None
     deps = rtt.await_args.args[0]
     assert deps.observer_seam is not None
     mocks.proposals.pending_for_topic.assert_awaited_with(GROUP_ID, None)
@@ -467,6 +469,7 @@ async def test_general_reply_onto_delivered_file_resolves(mocks: _Mocks) -> None
             (_line(601, "mana", reply="старое", reply_id=555),),
             BatchInfo(waited_s=0.0, rebuild_streak=0),
         )
+    assert rtt.await_args is not None
     prompt = rtt.await_args.kwargs["prompt"]
     assert "(reply to: file 2 — analysis_form)" in prompt
     mocks.delivered.get_many.assert_awaited_once_with(GROUP_ID, [555])

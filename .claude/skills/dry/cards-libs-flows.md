@@ -44,7 +44,7 @@
   `conductor.register_runner(Surface.DOCTOR_OPERATOR, build_doctor_batch_runner(container))`
 ### libs.flows.observer_proposals
 `libs/flows/observer_proposals.py`
-**Card scope:** paths `libs/flows/observer_proposals.py` · verified `5323a4de`
+**Card scope:** paths `libs/flows/observer_proposals.py` · verified `366eea4f`
 - **Use when:** a group brain surface raises a PROPOSAL (decision / clarify /
   relay) and its fate must persist for analytics + the brain-improvement loop —
   `ObserverProposalsRepo` (insert-before-post `insert_raise`, first-terminal-wins
@@ -73,7 +73,10 @@
   — an unknown recipient/shape is a LOUD `ValidationError`, never a silent
   route; `TriggerSpan` (frozen dataclass, `dump()`/`parse()`) replaces the
   2-key span dict; `insert_raise` takes the typed payload + span,
-  `ProposalRow.payload` stays the raw jsonb dict (consumers parse). f8b evidence
+  `ProposalRow.payload` stays the raw jsonb dict (consumers parse). f8c row 29:
+  `recipient` gains `"doctor"`, and the reply-fate hook builds a lab RELAY_OUT's
+  `RelayOutPayload` at RAISE time — glance files read via the optional
+  `FateHookSeams.pending_files` async reader (lab-only; None elsewhere). f8b evidence
   albums: `FateHookSeams.post_evidence_album` posts a confident decision's
   `evidence_file_nos` under the proposal; `record_album_msg_ids` /
   `album_ids_for_topic` track+return the tracked album ids (pending/superseded,
@@ -94,7 +97,7 @@
   trigger_span=…, model=…)`.
 ### libs.flows.delivered_refs
 `libs/flows/delivered_refs.py`
-**Card scope:** paths `libs/flows/delivered_refs.py` · verified `5323a4de`
+**Card scope:** paths `libs/flows/delivered_refs.py` · verified `59aa1096`
 - **Use when:** a bot delivery (file / person-message) into a group topic or a
   manager DM must be findable LATER by its (chat_id, message_id) — the f8b
   deliveries map (`call_bot.delivered_refs`, mig conduit/010, design §4.8).
