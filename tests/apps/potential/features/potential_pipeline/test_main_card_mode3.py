@@ -7,6 +7,8 @@ from __future__ import annotations
 from datetime import date
 from unittest.mock import MagicMock
 
+from apps.potential.features.potential_pipeline.callbacks import CardAction
+from apps.potential.features.potential_pipeline.handlers.card import _blocking_popup
 from apps.potential.features.potential_pipeline.render.main_card import (
     build_main_card_keyboard,
     build_main_card_text,
@@ -26,8 +28,6 @@ from apps.potential.models.track_state import (
     PeriodState,
 )
 from apps.potential.models.treatment_state import TreatmentState
-from apps.potential.features.potential_pipeline.handlers.card import _blocking_popup
-from apps.potential.features.potential_pipeline.callbacks import CardAction
 from apps.potential.services.program_age_block import compute_program_age_block
 from apps.potential.services.track_state.question_state import (
     QuestionState,
@@ -128,6 +128,7 @@ def test_doctor_rejected_card_keyboard_keeps_exactly_three_buttons() -> None:
         MainCardTemplates.btn_return_to_queue(),
     ):
         assert gone not in texts
+
 
 def test_normal_mode_track_buttons_have_no_danger_style() -> None:
     """Sanity — normal cards with coke active must not get danger styling."""

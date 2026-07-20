@@ -164,9 +164,7 @@ class EventCandidateDoctorSink:
             sender_name=_CLINICIAN_RU.get(a.clinician_kind, "Врач"),
             file_ids=[],
             topic_message_id=0,
-            group_key=(
-                a.group_key if a.group_key is not None else a.question_event_id
-            ),
+            group_key=(a.group_key if a.group_key is not None else a.question_event_id),
             answers_event_id=a.question_event_id,
             dialog_id=a.dialog_id,
             created_by=a.created_by,

@@ -19,7 +19,9 @@ def test_legacy_chosen_kind_falls_to_the_default_waiting_line() -> None:
     snap = _snap(
         CaseRound(no=1, kind=RoundKind.PRIMARY, send_id=10),
         CaseRound(
-            no=2, kind=RoundKind.SECONDARY, send_id=20,
+            no=2,
+            kind=RoundKind.SECONDARY,
+            send_id=20,
             chosen_kind=ChosenKind.APPROVED_WITH_PLAN,
         ),
     )

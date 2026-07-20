@@ -368,9 +368,7 @@ def _passport_part(passport: PassportRecord | None) -> str:
     )
 
 
-def _question_block_lines(
-    card: PotentialCardData, *, donor_blocked: bool
-) -> list[str]:
+def _question_block_lines(card: PotentialCardData, *, donor_blocked: bool) -> list[str]:
     """f9 §4.7/§4.13: the pre-entry STATE lines the manager brain refuses from,
     plus the donor HINT (the manager decides — never auto-chained)."""
     lines: list[str] = []

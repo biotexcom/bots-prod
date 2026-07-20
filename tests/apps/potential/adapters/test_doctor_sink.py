@@ -39,44 +39,42 @@ async def _verdict_events(pool: asyncpg.Pool, contact_id: int) -> list:  # type:
     return [e for e in evs if e.event_type == EventType.DOCTOR_VERDICT]
 
 
-async def _write_cure_first(
-    sink: EventCandidateDoctorSink, contact_id: int
-) -> None:
+async def _write_cure_first(sink: EventCandidateDoctorSink, contact_id: int) -> None:
     await sink.doctor_verdict(
         DoctorVerdictRecord(
-        contact_id=contact_id,
-        case_id=11,
-        doctor_id=2,
-        round_no=1,
-        program="surrogate",
-        duty="surrogate_verdict",
-        kind=DoctorVerdictKind.CURE_FIRST,
-        motivation="анемия — гемоглобин 90",
-        reason_code="hemoglobin",
-        evidence_file_ids=["f-oak"],
-        evidence_file_nos=[3],
-        plan=[
-            VerdictPlanStep(
-                order=1,
-                step="treatment",
-                text_ru="Феррум Лек 1 таб × 2 р/день, 1 месяц",
-                text_uz="Ferrum Lek 1 tab × 2 marta kuniga, 1 oy",
-                closing=False,
-                drug="Феррум Лек",
-                dose="1 таб × 2 р/день",
-                duration="1 месяц",
-            ),
-            VerdictPlanStep(
-                order=2,
-                step="analyses",
-                text_ru="ОАК повторно после курса",
-                text_uz="Kursdan keyin UQT qayta",
-                closing=True,
-            ),
-        ],
-        clinician_id=555,
-        clinician_kind="doctor",
-        created_by=555,
+            contact_id=contact_id,
+            case_id=11,
+            doctor_id=2,
+            round_no=1,
+            program="surrogate",
+            duty="surrogate_verdict",
+            kind=DoctorVerdictKind.CURE_FIRST,
+            motivation="анемия — гемоглобин 90",
+            reason_code="hemoglobin",
+            evidence_file_ids=["f-oak"],
+            evidence_file_nos=[3],
+            plan=[
+                VerdictPlanStep(
+                    order=1,
+                    step="treatment",
+                    text_ru="Феррум Лек 1 таб × 2 р/день, 1 месяц",
+                    text_uz="Ferrum Lek 1 tab × 2 marta kuniga, 1 oy",
+                    closing=False,
+                    drug="Феррум Лек",
+                    dose="1 таб × 2 р/день",
+                    duration="1 месяц",
+                ),
+                VerdictPlanStep(
+                    order=2,
+                    step="analyses",
+                    text_ru="ОАК повторно после курса",
+                    text_uz="Kursdan keyin UQT qayta",
+                    closing=True,
+                ),
+            ],
+            clinician_id=555,
+            clinician_kind="doctor",
+            created_by=555,
         )
     )
 

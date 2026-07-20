@@ -30,13 +30,13 @@ from apps.potential.services.advisor_context import (
     _current_cycle,
     _render_event,
 )
-from apps.potential.services.track_state.question_state import (
-    QuestionState,
-    QuestionStateKind,
-)
 from apps.potential.services.program_age_block import (
     ProgramAgeBlock,
     compute_program_age_block,
+)
+from apps.potential.services.track_state.question_state import (
+    QuestionState,
+    QuestionStateKind,
 )
 
 

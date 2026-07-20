@@ -238,9 +238,7 @@ async def _commit_pre_entry(
         )
     answer = str(args.get("answer", ""))
     if answer not in _PRE_ENTRY_ANSWERS:
-        return _refuse(
-            "bad answer", "error: pre_entry answer must be yes or no", ctx
-        )
+        return _refuse("bad answer", "error: pre_entry answer must be yes or no", ctx)
     when_date = args.get("when_date")
     if when_date is not None:
         try:

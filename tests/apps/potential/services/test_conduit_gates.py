@@ -35,21 +35,31 @@ def _block(*, dif_blocked: bool) -> ProgramAgeBlock:
 
 
 def _d1(
-    *, kind: TrackBStageKind = TrackBStageKind.EMPTY, verdict: str | None = None,
-    awaiting: bool = False, closed_event_id: int = 0,
+    *,
+    kind: TrackBStageKind = TrackBStageKind.EMPTY,
+    verdict: str | None = None,
+    awaiting: bool = False,
+    closed_event_id: int = 0,
 ) -> Doctor1stState:
     return Doctor1stState(
-        kind=kind, verdict=verdict, awaiting_conclusion=awaiting,
+        kind=kind,
+        verdict=verdict,
+        awaiting_conclusion=awaiting,
         closed_event_id=closed_event_id,
     )
 
 
 def _d2(
-    *, kind: TrackBStageKind = TrackBStageKind.EMPTY, verdict: str | None = None,
-    awaiting: bool = False, closed_event_id: int = 0,
+    *,
+    kind: TrackBStageKind = TrackBStageKind.EMPTY,
+    verdict: str | None = None,
+    awaiting: bool = False,
+    closed_event_id: int = 0,
 ) -> Doctor2ndState:
     return Doctor2ndState(
-        kind=kind, verdict=verdict, awaiting_conclusion=awaiting,
+        kind=kind,
+        verdict=verdict,
+        awaiting_conclusion=awaiting,
         closed_event_id=closed_event_id,
     )
 
@@ -142,8 +152,9 @@ def test_pure_donor_d2_reject_not_full_stop() -> None:
 
 
 def test_surrogate_donor_dif_program_red_always() -> None:
-    g = _gates("surrogate_donor", _d1(kind=_ACT, awaiting=True), _d2(),
-               dif_blocked=True)
+    g = _gates(
+        "surrogate_donor", _d1(kind=_ACT, awaiting=True), _d2(), dif_blocked=True
+    )
     assert g.dif_cause == "surrogate_donor_program"
 
 
@@ -217,8 +228,12 @@ def test_full_stop_returns_when_d2_rejects_on_branch() -> None:
 
 def _ev(eid: int, etype: str, payload: dict[str, Any]) -> CandidateEvent:
     return CandidateEvent(
-        id=eid, contact_id=1, event_type=EventType(etype), payload=payload,
-        created_at=datetime(2026, 7, 15, tzinfo=UTC), created_by=None,
+        id=eid,
+        contact_id=1,
+        event_type=EventType(etype),
+        payload=payload,
+        created_at=datetime(2026, 7, 15, tzinfo=UTC),
+        created_by=None,
     )
 
 

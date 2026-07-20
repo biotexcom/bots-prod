@@ -104,7 +104,10 @@ def _cancel_ev(*, id: int, question_event_id: int) -> CandidateEvent:  # noqa: A
 
 
 def _doctor_verdict_ev(
-    *, id: int, duty: str, kind: str = "approved"  # noqa: A002
+    *,
+    id: int,  # noqa: A002 — mirrors the event's own column name
+    duty: str,
+    kind: str = "approved",
 ) -> CandidateEvent:
     return _ev(id, EventType.DOCTOR_VERDICT, {"duty": duty, "kind": kind})
 

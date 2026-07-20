@@ -60,9 +60,9 @@ def test_the_pre_entry_stop_wears_its_own_wording_on_both_gates() -> None:
     # The shipped reject-stop keeps «Врач отказал»; the pre-entry stop says
     # «до анализов» — the manager must be able to tell them apart.
     for gate in ("dif", "flight"):
-        assert popup_for_cause("pre_entry_stop", gate=gate) == (  # type: ignore[arg-type]
+        assert popup_for_cause("pre_entry_stop", gate=gate) == (
             "🔴 Врач отказал до анализов — девушку можно только в архив"
         )
-        assert popup_for_cause("rejected_stop", gate=gate) == (  # type: ignore[arg-type]
+        assert popup_for_cause("rejected_stop", gate=gate) == (
             "🔴 Врач отказал — девушку можно только в архив"
         )

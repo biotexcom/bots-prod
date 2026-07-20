@@ -142,7 +142,7 @@ def _ctx(
         telegram_id=777,
         bot=AsyncMock(),
         surface=Surface.MANAGER_ANALYSES,
-        container=lambda: container(),
+        container=container,
         contact_id=101,
         confirmed=confirmed,
         file_id=file_id,
@@ -261,9 +261,7 @@ async def test_a_donor_ask_for_a_girl_over_31_never_reaches_the_doctor(
 async def test_a_pre_confirm_turn_is_refused(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:
-    result = await tools["ask_doctor"].run(
-        _args(), _ctx(container, confirmed=False)
-    )
+    result = await tools["ask_doctor"].run(_args(), _ctx(container, confirmed=False))
 
     assert ProducerMsg.NOT_CONFIRMED in _text_of(result)
     mocks.doctor_dispatcher.ask_question.assert_not_awaited()

@@ -753,11 +753,15 @@ def question_answer_full(
     tail_ru = f" ({label_ru})" if label_ru else ""
     tail_uz = f" ({label_uz})" if label_uz else ""
     if answer_ru:
-        ru = f"{ru} / Ответ: {answer_ru}{tail_ru}" if ru else (
-            f"Ответ: {answer_ru}{tail_ru}"
+        ru = (
+            f"{ru} / Ответ: {answer_ru}{tail_ru}"
+            if ru
+            else (f"Ответ: {answer_ru}{tail_ru}")
         )
     if answer_uz:
-        uz = f"{uz} / Javob: {answer_uz}{tail_uz}" if uz else (
-            f"Javob: {answer_uz}{tail_uz}"
+        uz = (
+            f"{uz} / Javob: {answer_uz}{tail_uz}"
+            if uz
+            else (f"Javob: {answer_uz}{tail_uz}")
         )
     return ru, uz

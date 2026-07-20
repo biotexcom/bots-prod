@@ -896,11 +896,13 @@ class DoctorBoardService:
         cfg = self._cfg_for_doctor(case)
         caption = (
             f"{glyph} "
-            f"{board_caption(
-                program=header.program,
-                girl_name=header.girl_name,
-                dispatch_date=business_today(),
-            )}"
+            f"{
+                board_caption(
+                    program=header.program,
+                    girl_name=header.girl_name,
+                    dispatch_date=business_today(),
+                )
+            }"
         )
         thread_id = case.topic_thread_id
         jump_url = jump_link(cfg.tg_group_id, thread_id) if thread_id else None
