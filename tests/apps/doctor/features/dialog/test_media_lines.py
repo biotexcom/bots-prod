@@ -13,6 +13,7 @@ import pytest
 import structlog.testing
 
 from apps.doctor.features.dialog.media import DoctorMediaSeam, handle_media
+from libs.files.capture import CaptureResult
 from libs.vision.transcribe import (
     VOICE_TRANSCRIPT_PREFIX,
     VOICE_TRANSCRIPT_UNAVAILABLE,
@@ -121,7 +122,7 @@ async def test_bare_file_is_captured_and_becomes_marker_line() -> None:
     from libs.vision.reader import FileRef
 
     dialog, conductor, transcriber, capture = _deps(None)
-    capture.capture_and_classify.return_value = (
+    capture.capture_and_classify.return_value = CaptureResult(
         FileRef(gs_uri=None, mime="application/pdf", local_path=None, file_id="d-1"),
         88,
         FileCategory.CONCLUSION,

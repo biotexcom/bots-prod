@@ -25,7 +25,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import structlog
 
@@ -52,7 +52,14 @@ _RETRY_BACKOFF_S: tuple[float, ...] = (60.0, 300.0, 900.0, 1800.0, 3600.0)
 # The Redis heartbeat the watchman reads — refreshed after every committed turn.
 TURN_HEARTBEAT_KEY = "observer:last_turn_done"
 # The clinic's working window (Tashkent) — the watchman only pages inside it.
-WORKING_DAY = (9, 21)
+class WorkingDay(NamedTuple):
+    """Named hours (post-work review: the bare 2-tuple read as magic numbers)."""
+
+    start_hour: int
+    end_hour: int
+
+
+WORKING_DAY = WorkingDay(start_hour=9, end_hour=21)
 
 
 def working_hours_elapsed(since: datetime, now: datetime) -> timedelta:
@@ -62,7 +69,7 @@ def working_hours_elapsed(since: datetime, now: datetime) -> timedelta:
     "2 working hours stale" until 10:00 the next day."""
     if now <= since:
         return timedelta()
-    lo, hi = WORKING_DAY
+    lo, hi = WORKING_DAY.start_hour, WORKING_DAY.end_hour
     total = timedelta()
     since_t = since.astimezone(TASHKENT)
     now_t = now.astimezone(TASHKENT)

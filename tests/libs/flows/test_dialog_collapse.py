@@ -11,6 +11,12 @@ from aiogram.exceptions import TelegramBadRequest
 from libs.flows.dialog_collapse import CollapsePolicy, collapse_dialog
 
 
+def _as_mock(obj: object) -> AsyncMock:
+    """The policy bundle carries runtime AsyncMocks behind Callable field types —
+    narrow explicitly so strict mypy sees the mock assertion surface."""
+    assert isinstance(obj, AsyncMock)
+    return obj
+
 async def test_happy_path_edits_last_and_deletes_rest() -> None:
     bot = AsyncMock()
     policy = CollapsePolicy(
@@ -25,9 +31,9 @@ async def test_happy_path_edits_last_and_deletes_rest() -> None:
         last_bot_msg_id=12,
         policy=policy,
     )
-    policy.edit_into_anchor.assert_awaited_once_with(12)
-    policy.save_anchor_msg_id.assert_awaited_once_with(12)
-    policy.repost_anchor.assert_not_awaited()
+    _as_mock(policy.edit_into_anchor).assert_awaited_once_with(12)
+    _as_mock(policy.save_anchor_msg_id).assert_awaited_once_with(12)
+    _as_mock(policy.repost_anchor).assert_not_awaited()
     bot.delete_messages.assert_awaited_once_with(1, [10, 11])
 
 
@@ -43,7 +49,7 @@ async def test_dead_edit_falls_back_to_repost() -> None:
     await collapse_dialog(
         bot, chat_id=1, dialog_msg_ids=[10, 12], last_bot_msg_id=12, policy=policy
     )
-    policy.save_anchor_msg_id.assert_awaited_once_with(999)
+    _as_mock(policy.save_anchor_msg_id).assert_awaited_once_with(999)
     bot.delete_messages.assert_awaited_once_with(1, [10, 12])  # dead anchor deleted too
 
 
@@ -57,8 +63,8 @@ async def test_no_last_bot_msg_reposts() -> None:
     await collapse_dialog(
         bot, chat_id=1, dialog_msg_ids=[10, 11], last_bot_msg_id=None, policy=policy
     )
-    policy.edit_into_anchor.assert_not_awaited()
-    policy.save_anchor_msg_id.assert_awaited_once_with(777)
+    _as_mock(policy.edit_into_anchor).assert_not_awaited()
+    _as_mock(policy.save_anchor_msg_id).assert_awaited_once_with(777)
     bot.delete_messages.assert_awaited_once_with(1, [10, 11])
 
 

@@ -16,7 +16,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import mimetypes
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import asyncpg
 import structlog
@@ -35,6 +35,17 @@ if TYPE_CHECKING:
     from libs.vision.classifier import FileClassifier
 
 logger = structlog.get_logger(__name__)
+
+
+class CaptureResult(NamedTuple):
+    """`capture_and_classify`'s labelled return (post-work type-design review #4)
+    — tuple-compatible (test stubs may return a plain 3-tuple), but named at the
+    source so a swapped position is a type error, not a silent mix-up."""
+
+    ref: FileRef
+    record_id: int
+    category: FileCategory
+
 
 _HASH_CHUNK = 1 << 20  # 1 MiB
 
@@ -132,7 +143,7 @@ class FileCaptureService:
         contact_id: int | None,
         created_by: int,
         mime: str,
-    ) -> tuple[FileRef, int, FileCategory]:
+    ) -> CaptureResult:
         """Total capture + AWAITED label (f8b §4.9, C12): the same row+GCS body
         as `capture()`, then hash-dedup or ONE classifier call INLINE — no
         fire-and-forget double-classify. Returns (ref, files_row_id, category);
@@ -154,7 +165,7 @@ class FileCaptureService:
             mime=mime,
             contact_id=contact_id,
         )
-        return ref, record_id, category
+        return CaptureResult(ref=ref, record_id=record_id, category=category)
 
     async def _capture_row(
         self,

@@ -29,7 +29,7 @@ from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
 from apps.doctor.services.dialog_service import DoctorDialogService
 from libs.doctor_link import CaseBrainFacts, CaseHistoryReader
-from libs.files.capture import FileCaptureService
+from libs.files.capture import CaptureResult, FileCaptureService
 from libs.flows.brain_dialog import BrainDialogSG
 from libs.flows.observer_proposals import ObserverProposalsRepo
 from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
@@ -373,7 +373,7 @@ async def test_bare_file_becomes_marker_line() -> None:
     from libs.vision.reader import FileRef
 
     mocks = _mocks()
-    mocks["capture"].capture_and_classify.return_value = (
+    mocks["capture"].capture_and_classify.return_value = CaptureResult(
         FileRef(gs_uri=None, mime="application/pdf", local_path=None, file_id="doc-1"),
         77,
         FileCategory.ANALYSIS_FORM,

@@ -18,7 +18,7 @@ from __future__ import annotations
 import contextlib
 import json
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, assert_never
 
 import structlog
 from aiogram import Bot, F, Router
@@ -50,6 +50,7 @@ from libs.flows.delivered_refs import (
 )
 from libs.flows.observer_proposals import (
     ObserverProposalKind,
+    PendingGlanceFile,
     ProposalFate,
     ProposalPressSide,
     ProposalRow,
@@ -303,9 +304,10 @@ async def _run_lab_cancel(
         # f8c row 27: a ◀ on a glance-forked relay is the human outcome «cancelled»
         # for every stashed file; the stash is cleared either way (twin of ✅).
         for entry in data.get("pending_files", []):
+            parsed = PendingGlanceFile.parse(entry)
             logger.info(
                 "lab_glance_evaluated",
-                category=entry.get("category"),
+                category=parsed.category if parsed else None,
                 outcome="cancelled",
             )
         send_id = data.get("send_id")
@@ -431,21 +433,25 @@ async def _resolve_relay_target(
     if reply_target is not None:
         refs = await delivered.get_many(chat_id, [int(reply_target)])
         reply_ref = refs.get(int(reply_target))
-    if payload.recipient == "manager":
-        if (
-            reply_ref is not None
-            and reply_ref.kind is DeliveredKind.MANAGER_MSG
-            and reply_ref.ref.get("sender_id") is not None
-        ):
-            return _ManagerTarget(manager_id=int(reply_ref.ref["sender_id"]))
-        recent = await delivered.recent_manager_senders(chat_id, None, limit=1)
-        return _ManagerTarget(manager_id=recent[0]) if recent else None
-    if payload.recipient == "doctor":
-        origin = _origin_of(reply_ref)
-        if origin is None:
-            origin = _origin_of(await delivered.latest_with_origin(chat_id, None))
-        return _DoctorTarget(origin=origin) if origin is not None else None
-    return None  # recipient == "lab" on this surface, or anything unexpected
+    match payload.recipient:
+        case "manager":
+            if (
+                reply_ref is not None
+                and reply_ref.kind is DeliveredKind.MANAGER_MSG
+                and reply_ref.ref.get("sender_id") is not None
+            ):
+                return _ManagerTarget(manager_id=int(reply_ref.ref["sender_id"]))
+            recent = await delivered.recent_manager_senders(chat_id, None, limit=1)
+            return _ManagerTarget(manager_id=recent[0]) if recent else None
+        case "doctor":
+            origin = _origin_of(reply_ref)
+            if origin is None:
+                origin = _origin_of(await delivered.latest_with_origin(chat_id, None))
+            return _DoctorTarget(origin=origin) if origin is not None else None
+        case "lab":
+            return None  # defensive — a lab-addressed relay has no target here
+        case _:
+            assert_never(payload.recipient)
 
 
 def _origin_of(ref: DeliveredRef | None) -> RelayOrigin | None:
@@ -521,9 +527,10 @@ async def _run_general_relay(
             )
         finally:
             for entry in data.get("pending_files", []):
+                parsed = PendingGlanceFile.parse(entry)
                 logger.info(
                     "lab_glance_evaluated",
-                    category=entry.get("category"),
+                    category=parsed.category if parsed else None,
                     outcome="confirmed",
                 )
             await state.update_data(pending_files=[])

@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: f343931d · symbols 138 · documented 137 · undocumented 1 -->
+<!-- generated: 5b0bc2fe · symbols 138 · documented 137 · undocumented 1 -->
 
 ## board
 `board_caption(program, girl_name, dispatch_date) -> str` — Board-card caption `{emoji} {girl} · {дата}` — the free field HTML-escaped · `apps/doctor/features/board/render.py:74`
@@ -125,7 +125,7 @@
 `dispatch_case(contact_id, program, send_id, girl_name, manager, duty, supplement, round_kind) -> DispatchResult` — Route + deliver one girl to her doctor. Raises DoctorNotConfiguredError · `apps/doctor/adapters/doctor_link.py:93`
 `doctor_ids(tg_group_id) -> frozenset[int]` — DB doctor ids serving this group — the case-lookup scope (ф5): a · `apps/doctor/config.py:76`
 `evidence_pairs(topic, file_nos) -> list[FilePair]` — Resolve decision-basis file NUMBERS to `(file_id, kind)` pairs from · `apps/doctor/services/dialog_service.py:285`
-`execute(row, presser_id, topic) -> bool` — Deliver the relay; True = delivered (fate written), False = kept · `apps/doctor/services/relay_executor.py:93`
+`execute(row, presser_id, topic) -> bool` — Deliver the relay; True = delivered (fate written), False = kept · `apps/doctor/services/relay_executor.py:127`
 `expected_line_for(topic) -> str` — ф6 T14: the ОЖИДАЕТСЯ line for the capture context — same snapshot + · `apps/doctor/services/dialog_service.py:275`
 `force_ru() -> None` — The doctor group surface renders in Russian for everyone (D4). · `apps/doctor/features/board/render.py:49`
 `group_ids() -> frozenset[int]` — Every configured doctor Telegram group id. · `apps/doctor/config.py:57`

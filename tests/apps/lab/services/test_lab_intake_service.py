@@ -17,6 +17,7 @@ from apps.lab.models.enums import FileVerdict, LabEventType, LabProgram
 from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.timezone import now_tashkent
+from libs.files.capture import CaptureResult
 from libs.llm.engine.claude_process_manager import StreamEvent
 from libs.models.enums import FileCategory, FileSource
 from libs.vision.reader import FileRef
@@ -1443,7 +1444,7 @@ async def test_non_analysis_file_forks_to_the_observer(
     svc, repo, sid = await make_intake_service(LabProgram.DONOR)
     svc._conductor = AsyncMock(spec=TopicTurnConductor)
     svc._files.by_telegram_file_id.side_effect = [None, _captured_record("NEW")]
-    svc._capture.capture_and_classify.return_value = (
+    svc._capture.capture_and_classify.return_value = CaptureResult(
         FileRef(gs_uri="gs://b/k", mime="image/jpeg", file_id="x"),
         1,
         FileCategory.RECEIPT,
@@ -1495,7 +1496,7 @@ async def test_analysis_and_unclassified_files_take_the_operator_arm(
 
     svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
     svc._conductor = AsyncMock(spec=TopicTurnConductor)
-    svc._capture.capture_and_classify.return_value = (
+    svc._capture.capture_and_classify.return_value = CaptureResult(
         FileRef(gs_uri="gs://b/k", mime="image/jpeg", file_id="x"),
         1,
         category,
@@ -1526,7 +1527,7 @@ async def test_non_analysis_without_conductor_takes_the_operator_arm(
     # to the operator arm with a WARNING rather than being lost.
     svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
     assert svc._conductor is None  # the fixture builds without one
-    svc._capture.capture_and_classify.return_value = (
+    svc._capture.capture_and_classify.return_value = CaptureResult(
         FileRef(gs_uri="gs://b/k", mime="image/jpeg", file_id="x"),
         1,
         FileCategory.RECEIPT,
@@ -1561,7 +1562,7 @@ async def test_intake_general_file_captures_glances_and_stashes(
 
     svc, _repo, _sid = await make_intake_service(LabProgram.DONOR)
     svc._conductor = AsyncMock(spec=TopicTurnConductor)
-    svc._capture.capture_and_classify.return_value = (
+    svc._capture.capture_and_classify.return_value = CaptureResult(
         FileRef(gs_uri="gs://b/k", mime="application/pdf", file_id="x"),
         88,
         FileCategory.RECEIPT,
@@ -1674,3 +1675,46 @@ async def test_legacy_null_source_message_id_posts_without_anchor(
     posts = svc._bot.send_message.await_args_list
     assert len(posts) == 1
     assert posts[0].kwargs["reply_parameters"] is None  # plain post, no anchor
+
+
+async def test_poller_retry_landing_on_the_glance_fork(
+    make_intake_service: Callable[..., Awaitable[Any]], db_pool: asyncpg.Pool
+) -> None:
+    # Owner-proposals follow-up (coverage review #7): a POLLER retry (attempt>0,
+    # queue_row_id set) whose capture classifies non-analysis takes the fork —
+    # no paid operator, no posted reply, marker submitted, resolved=True so the
+    # POLLER closes the claimed row (_finish_retry owns retry-row closure; the
+    # fork itself closes only its own attempt-0 journal row via queue_id).
+    from libs.flows.topic_turns import TopicKey, TopicTurnConductor
+
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    svc._conductor = AsyncMock(spec=TopicTurnConductor)
+    svc._files.by_telegram_file_id.side_effect = [None, _captured_record("NEW")]
+    svc._capture.capture_and_classify.return_value = CaptureResult(
+        FileRef(gs_uri="gs://b/k", mime="image/jpeg", file_id="x"),
+        1,
+        FileCategory.RECEIPT,
+    )
+    qid = await repo.enqueue(
+        send_id=sid, file_id="NEW", file_kind="photo", thread_id=9, category="transient"
+    )
+    _fsm_storage_for(svc, -100, 9)
+    resolved = await svc.intake_file(
+        send_id=sid,
+        file_id="NEW",
+        file_kind="photo",
+        group_id=-100,
+        thread_id=9,
+        operator_id=5,
+        source_message_id=333,
+        attempt=1,
+        queue_row_id=qid,
+    )
+    assert resolved is True  # the poller layer closes the claimed row on True
+    svc._operator.send.assert_not_called()  # fork, no paid run on the retry either
+    svc._bot.send_message.assert_not_awaited()  # fork stays silent on retry too
+    key, _line = svc._conductor.submit.await_args.args
+    assert key == TopicKey(chat_id=-100, thread_id=9)
+    # the claimed row is untouched by the service — closure is _finish_retry's
+    rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1))
+    assert qid in {r.id for r in rows}

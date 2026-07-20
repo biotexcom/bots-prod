@@ -19,6 +19,7 @@ from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.slotting import SlotDecision, SlottingInput
+from libs.files.capture import CaptureResult
 from libs.files.repo import FilesRepository
 from libs.llm.engine.claude_pool import LabOperatorPool
 from libs.llm.engine.claude_process_manager import ClaudeProcessManager, StreamEvent
@@ -150,7 +151,7 @@ async def make_intake_service(
         # Default classify → ANALYSIS_FORM so every existing intake test keeps
         # taking the paid operator arm (f8c row 27 glance fork). Non-analysis
         # fork tests override this return value.
-        capture.capture_and_classify.return_value = (
+        capture.capture_and_classify.return_value = CaptureResult(
             _ref,
             1,
             FileCategory.ANALYSIS_FORM,

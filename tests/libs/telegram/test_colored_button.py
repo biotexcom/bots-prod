@@ -1,5 +1,7 @@
 """styled_button -- thin wrapper around InlineKeyboardButton with style field."""
 
+from typing import Any, cast
+
 import pytest
 from aiogram.types import InlineKeyboardButton
 
@@ -44,4 +46,5 @@ def test_url_button() -> None:
 @pytest.mark.parametrize(("cb", "url"), [(None, None), ("x", "https://t.me/c/1/2")])
 def test_exactly_one_action_field(cb: str | None, url: str | None) -> None:
     with pytest.raises(ValueError, match="exactly one"):
-        styled_button("t", cb, url=url)
+        # Deliberate overload violation — the runtime guard is the subject here.
+        cast(Any, styled_button)("t", cb, url=url)

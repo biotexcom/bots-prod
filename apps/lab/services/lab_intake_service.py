@@ -45,6 +45,7 @@ from libs.core.timezone import business_today, now_tashkent
 from libs.core.uzbek_latin import guard_uzbek_latin
 from libs.files.bare_capture import BareFileJob, capture_and_submit_bare_file
 from libs.files.markers import file_marker_line
+from libs.flows.observer_proposals import PendingGlanceFile
 from libs.flows.topic_turns import TopicKey, TopicLine
 from libs.lab_link import CandidateLabSink
 from libs.llm.capture.model import DialogMeta, DialogOutcome
@@ -686,7 +687,7 @@ class LabIntakeService:
         # fix-2b §4.3 attribution: total-capture rows carry the send's girl (one
         # PK fetch; None for a pre-1c send).
         send_row = await self._repo.get(send_id)
-        _ref, _record_id, category = await self._capture.capture_and_classify(
+        captured = await self._capture.capture_and_classify(
             local_path=capture_path,
             file_id=file_id,
             source=FileSource.LAB,
@@ -694,9 +695,10 @@ class LabIntakeService:
             created_by=operator_id,
             mime=mime,
         )
-        # re-read for content_hash + row id (row 26 probe / marker)
+        # re-read the FULL row (content_hash for the row-26 probe — the capture
+        # returns only ref/id/category)
         record = await self._files.by_telegram_file_id(file_id)
-        return category, record
+        return captured.category, record
 
     async def _try_shortcut(
         self, ctx: _FileCtx, category: FileCategory, record: FileRecord | None
@@ -968,12 +970,12 @@ class LabIntakeService:
         await self._stash_pending_file(
             group_id=ctx.group_id,
             thread_id=ctx.thread_id,
-            entry={
-                "file_id": ctx.file_id,
-                "file_kind": ctx.file_kind,
-                "category": category.value,
-                "marker": marker,
-            },
+            entry=PendingGlanceFile(
+                file_id=ctx.file_id,
+                file_kind=ctx.file_kind,
+                category=category.value,
+                marker=marker,
+            ),
         )
         if ctx.queue_id is not None:
             await self._repo.mark_done(ctx.queue_id)
@@ -1011,12 +1013,12 @@ class LabIntakeService:
             await self._stash_pending_file(
                 group_id=group_id,
                 thread_id=None,
-                entry={
-                    "file_id": file_id,
-                    "file_kind": file_kind,
-                    "category": category.value,
-                    "marker": file_marker_line(record_id, category),
-                },
+                entry=PendingGlanceFile(
+                    file_id=file_id,
+                    file_kind=file_kind,
+                    category=category.value,
+                    marker=file_marker_line(record_id, category),
+                ),
             )
 
         await capture_and_submit_bare_file(
@@ -1042,7 +1044,7 @@ class LabIntakeService:
         )
 
     async def _stash_pending_file(
-        self, *, group_id: int, thread_id: int | None, entry: dict[str, str]
+        self, *, group_id: int, thread_id: int | None, entry: PendingGlanceFile
     ) -> None:
         """Append one entry to the topic FSM's `pending_files` list (Redis-backed,
         restart-safe). Built exactly as the lab runner builds its FSMContext so the
@@ -1057,7 +1059,7 @@ class LabIntakeService:
             ),
         )
         data = await state.get_data()
-        pending = [*data.get("pending_files", []), entry]
+        pending = [*data.get("pending_files", []), entry.dump()]
         await state.update_data(pending_files=pending)
 
     async def final_check(

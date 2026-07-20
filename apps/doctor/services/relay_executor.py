@@ -16,7 +16,7 @@ confirmation left the group at the press); a resumed press on a stamped row
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, assert_never
 
 import structlog
 
@@ -90,6 +90,40 @@ class RelayExecutor:
         self._case_repo = case_repo
         self._delivered = delivered
 
+    async def _deliver_fresh(
+        self,
+        row: ProposalRow,
+        payload: RelayOutPayload,
+        topic: TopicCase,
+        doctor_name: str,
+        duty_row: DutyRow | None,
+    ) -> tuple[int | None, list[int]] | None:
+        """First delivery of a fresh press: (assigned_dm, sent_ids), or None when
+        the manager target cannot be resolved. Exhaustive over the (post-guard)
+        recipient Literal — a 4th member added later is a type-check error HERE,
+        not a silent lab-fallthrough (post-work type-design review #3)."""
+        assigned_dm: int | None
+        match payload.recipient:
+            case "manager":
+                delivered = await self._deliver_manager(
+                    row, payload, topic, doctor_name
+                )
+                if delivered is None:
+                    return None
+                assigned_dm, sent_ids = delivered
+            case "lab":
+                assigned_dm = None
+                sent_ids = [
+                    await self._deliver_lab(row, payload, topic, doctor_name, duty_row)
+                ]
+            case "doctor":
+                # Already refused by execute()'s LOUD guard before dispatch.
+                raise AssertionError("unreachable — doctor guard runs first")
+            case _:
+                assert_never(payload.recipient)
+        await self._record_sent(row.id, payload.recipient, sent_ids)
+        return assigned_dm, sent_ids
+
     async def execute(
         self, *, row: ProposalRow, presser_id: int, topic: TopicCase
     ) -> bool:
@@ -137,17 +171,13 @@ class RelayExecutor:
                 # a MANAGER_MSG ref tolerates it.
                 contact = await self._contacts.get_by_id(topic.case.contact_id)
                 assigned_dm = contact.assigned_to if contact is not None else None
-        elif recipient == "manager":
-            delivered = await self._deliver_manager(row, payload, topic, doctor_name)
-            if delivered is None:
-                return False
-            assigned_dm, sent_ids = delivered
-            await self._record_sent(row.id, recipient, sent_ids)
         else:
-            sent_ids = [
-                await self._deliver_lab(row, payload, topic, doctor_name, duty_row)
-            ]
-            await self._record_sent(row.id, recipient, sent_ids)
+            fresh = await self._deliver_fresh(
+                row, payload, topic, doctor_name, duty_row
+            )
+            if fresh is None:
+                return False
+            assigned_dm, sent_ids = fresh
         # f8a §4.6: the doctor_message event is written ONCE — a killed-then-
         # resumed press reuses the recorded event id (the marker is stamped the
         # moment the sink insert returns) instead of duplicating the event.

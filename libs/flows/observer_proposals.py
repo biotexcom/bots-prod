@@ -91,6 +91,37 @@ class PresserCriterion(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
+class PendingGlanceFile:
+    """One glance-forked file waiting on the topic FSM (f8c row 27) — the 4-key
+    stash entry every writer/reader used to hand-build as a dict. The FSM keeps
+    the `dump()` dicts (JSON); the seam parses them back at RAISE time."""
+
+    file_id: str
+    file_kind: str
+    category: str
+    marker: str
+
+    def dump(self) -> dict[str, str]:
+        """The JSON shape the FSM stash stores (same 4 keys, always str)."""
+        return {
+            "file_id": self.file_id,
+            "file_kind": self.file_kind,
+            "category": self.category,
+            "marker": self.marker,
+        }
+
+    @classmethod
+    def parse(cls, raw: object) -> PendingGlanceFile | None:
+        """A malformed/legacy stash entry reads as None — never blocks a raise."""
+        if not isinstance(raw, dict):
+            return None
+        vals = {k: raw.get(k) for k in ("file_id", "file_kind", "category", "marker")}
+        if not all(isinstance(v, str) for v in vals.values()):
+            return None
+        return cls(**vals)  # type: ignore[arg-type]
+
+
+@dataclass(frozen=True, slots=True)
 class TriggerSpan:
     """The INPUT-line message-id span a raise was triggered by (f8b §4.7) —
     replaces the 2-key dict convention in both runners + the repo."""
@@ -213,7 +244,7 @@ class FateHookSeams:
     # f8c row 27/29: an async reader of the topic FSM's `pending_files` stash — the
     # hook reads it at RAISE time (after the turn's updates landed) so a lab RELAY_OUT
     # carries the glance files it answers. Lab-only; None elsewhere.
-    pending_files: Callable[[], Awaitable[list[dict[str, str]]]] | None = None
+    pending_files: Callable[[], Awaitable[list[PendingGlanceFile]]] | None = None
 
 
 # The default no-op seams (frozen singleton — B008: no call in an arg default).
@@ -732,8 +763,8 @@ def build_reply_fate_hook(
                     text=posted.body,
                     text_ru=str(facts.get("text_ru", "") or ""),
                     press_class=PressClass.QA,
-                    file_ids=[f["file_id"] for f in stash],
-                    file_kinds=[f["file_kind"] for f in stash],
+                    file_ids=[f.file_id for f in stash],
+                    file_kinds=[f.file_kind for f in stash],
                 )
             else:
                 payload = ClarifyPayload(body=posted.body)

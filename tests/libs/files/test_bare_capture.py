@@ -7,6 +7,7 @@ import pytest
 import structlog.testing
 
 from libs.files.bare_capture import BareFileJob, capture_and_submit_bare_file
+from libs.files.capture import CaptureResult
 from libs.flows.topic_turns import TopicKey
 from libs.models.enums import FileCategory, FileSource
 from libs.vision.reader import FileRef
@@ -32,7 +33,7 @@ def _job(**over: object) -> BareFileJob:
 def _deps() -> tuple[AsyncMock, AsyncMock, AsyncMock]:
     bot = AsyncMock()
     capture = AsyncMock()
-    capture.capture_and_classify.return_value = (
+    capture.capture_and_classify.return_value = CaptureResult(
         FileRef(gs_uri="gs://b/k", mime="application/pdf", file_id="x"),
         77,
         FileCategory.ANALYSIS_FORM,

@@ -75,7 +75,7 @@ async def capture_and_submit_bare_file(
     try:
         file = await bot.get_file(job.file_id)
         await bot.download(file, destination=str(scratch))
-        _ref, record_id, category = await capture.capture_and_classify(
+        captured = await capture.capture_and_classify(
             local_path=scratch,
             file_id=job.file_id,
             source=source,
@@ -83,6 +83,7 @@ async def capture_and_submit_bare_file(
             created_by=job.from_id,
             mime=job.mime,
         )
+        record_id, category = captured.record_id, captured.category
         logger.info(
             captured_event,
             surface=job.surface,

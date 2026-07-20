@@ -29,6 +29,7 @@ from apps.lab.services.intake_queue_poller import _poll_due
 from apps.lab.services.lab_intake_service import LabIntakeService
 from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.timezone import now_tashkent
+from libs.files.capture import CaptureResult
 from libs.files.repo import FilesRepository
 from libs.llm.capture.recorder import DialogRecorder
 from libs.llm.capture.repo import BrainDialogsRepo
@@ -149,7 +150,7 @@ class _IntakeProvider(Provider):
         capture.capture.return_value = _ref
         # f8c row 27: the intake glances via capture_and_classify → default
         # ANALYSIS_FORM so the e2e flows keep taking the paid operator arm.
-        capture.capture_and_classify.return_value = (
+        capture.capture_and_classify.return_value = CaptureResult(
             _ref,
             1,
             FileCategory.ANALYSIS_FORM,

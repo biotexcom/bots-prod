@@ -9,7 +9,7 @@ which every per-worker DB already carries (cloned from the pre-migrated template
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from typing import Any
 
 import asyncpg
@@ -18,39 +18,46 @@ import pytest_asyncio
 
 from apps.lab.models.send import LabSend
 
+# Factory defaults (defaults-dict style keeps the factory under the 8-arg cap;
+# the unknown-field check preserves the typo protection named kwargs gave).
+_SEND_DEFAULTS: dict[str, Any] = {
+    "send_id": 1,
+    "lab_id": 7,
+    "program": "surrogate",
+    "passport_file_id": "passport-file",
+    "status": "announced",
+    "board_message_id": 100,
+    "topic_thread_id": None,
+    "snapshot": None,
+    "contact_id": None,
+    "appointment_date": None,
+    "note_uz": None,
+}
+
 
 @pytest.fixture
 def make_lab_send() -> Callable[..., LabSend]:
     """Factory for a LabSend with sensible defaults (no DB)."""
 
-    def _make(
-        *,
-        send_id: int = 1,
-        lab_id: int = 7,
-        program: str = "surrogate",
-        passport_file_id: str = "passport-file",
-        status: str = "announced",
-        board_message_id: int | None = 100,
-        topic_thread_id: int | None = None,
-        snapshot: dict[str, Any] | None = None,
-        contact_id: int | None = None,
-        appointment_date: date | None = None,
-        note_uz: str | None = None,
-    ) -> LabSend:
+    def _make(**overrides: Any) -> LabSend:
+        unknown = set(overrides) - set(_SEND_DEFAULTS)
+        if unknown:
+            raise TypeError(f"unknown LabSend factory fields: {sorted(unknown)}")
+        vals = {**_SEND_DEFAULTS, **overrides}
         created = datetime(2026, 6, 12, 9, 0, tzinfo=UTC)
         return LabSend.model_validate(
             {
-                "id": send_id,
-                "lab_id": lab_id,
-                "program": program,
-                "passport_file_id": passport_file_id,
-                "status": status,
-                "board_message_id": board_message_id,
-                "topic_thread_id": topic_thread_id,
-                "snapshot": snapshot or {},
-                "contact_id": contact_id,
-                "appointment_date": appointment_date,
-                "note_uz": note_uz,
+                "id": vals["send_id"],
+                "lab_id": vals["lab_id"],
+                "program": vals["program"],
+                "passport_file_id": vals["passport_file_id"],
+                "status": vals["status"],
+                "board_message_id": vals["board_message_id"],
+                "topic_thread_id": vals["topic_thread_id"],
+                "snapshot": vals["snapshot"] or {},
+                "contact_id": vals["contact_id"],
+                "appointment_date": vals["appointment_date"],
+                "note_uz": vals["note_uz"],
                 "created_at": created,
                 "last_activity_at": created,
             }

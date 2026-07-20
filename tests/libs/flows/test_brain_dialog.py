@@ -62,6 +62,13 @@ def ctx() -> ToolContext:
     )
 
 
+
+def _as_mock(obj: object) -> AsyncMock:
+    """The deps dataclasses carry runtime AsyncMocks behind production types —
+    narrow explicitly so strict mypy sees the mock assertion surface."""
+    assert isinstance(obj, AsyncMock)
+    return obj
+
 def last_send_kwargs(bot: AsyncMock) -> dict[str, Any]:
     return dict(bot.send_message.call_args_list[-1].kwargs)
 
@@ -120,7 +127,7 @@ async def test_confirm_reply_gets_three_buttons(
             await engine_deps.state.get_state() == BrainDialogSG.normalizing.state
         )  # busy window while the model streams
         await drain_pending_streams()
-    kb = last_send_kwargs(engine_deps.bot)["reply_markup"]
+    kb = last_send_kwargs(_as_mock(engine_deps.bot))["reply_markup"]
     labels = [b.text for row in kb.inline_keyboard for b in row]
     assert any("Подтверждаю" in t for t in labels)
     assert any("Исправить" in t for t in labels)
@@ -149,7 +156,7 @@ async def test_uz_turn_is_latinized_but_facts_stay_verbatim(
         await feed_input(deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
 
-    assert last_send_kwargs(deps.bot)["text"] == "UQT (OAK) blanki tayyor"
+    assert last_send_kwargs(_as_mock(deps.bot))["text"] == "UQT (OAK) blanki tayyor"
     data = await deps.state.get_data()
     assert data["confirm_toast"] == "🧪 Laboratoriyaga yubordim"
     assert data["confirm_facts"] == '{"name": "Мария"}'  # untouched, verbatim
@@ -168,7 +175,7 @@ async def test_ru_turn_keeps_its_cyrillic(
     ):
         await feed_input(deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
-    assert last_send_kwargs(deps.bot)["text"] == "Анализы готовы"
+    assert last_send_kwargs(_as_mock(deps.bot))["text"] == "Анализы готовы"
 
 
 async def test_plain_reply_gets_cancel_only(
@@ -181,7 +188,7 @@ async def test_plain_reply_gets_cancel_only(
     ):
         await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
-    kb = last_send_kwargs(engine_deps.bot)["reply_markup"]
+    kb = last_send_kwargs(_as_mock(engine_deps.bot))["reply_markup"]
     labels = [b.text for row in kb.inline_keyboard for b in row]
     assert labels == ["◀ Отмена"]
     # sent bot msg ids are tracked for the collapse
@@ -200,7 +207,7 @@ async def test_error_reply_shows_banner_and_reopens_input(
         await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
     assert await engine_deps.state.get_state() == BrainDialogSG.in_dialog.state
-    kwargs = last_send_kwargs(engine_deps.bot)
+    kwargs = last_send_kwargs(_as_mock(engine_deps.bot))
     kb = kwargs["reply_markup"]
     labels = [b.text for row in kb.inline_keyboard for b in row]
     assert any("Исправить" in t for t in labels)  # recoverable → ✏️ present
@@ -214,12 +221,13 @@ async def test_stale_state_discards_answer(
 
     async def _leave_then_run(*args: Any, **kwargs: Any) -> tuple[str, None]:
         await engine_deps.state.set_state(None)  # manager left via /start
-        return await run(*args, **kwargs)
+        result: tuple[str, None] = await run(*args, **kwargs)
+        return result
 
     with patch("libs.flows.brain_dialog.run_once", _leave_then_run):
         await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
-    engine_deps.bot.send_message.assert_not_awaited()
+    _as_mock(engine_deps.bot).send_message.assert_not_awaited()
 
 
 async def test_confirm_turn_outcome_missing_banners_and_reopens(
@@ -272,7 +280,8 @@ async def test_confirm_turn_silent_failure_posts_no_banner_and_calls_on_failure(
             silent_failure=True,
             on_failure=on_failure,
         )
-    engine_deps.bot.send_message.assert_not_awaited()  # NO banner into the group
+    # NO banner into the group
+    _as_mock(engine_deps.bot).send_message.assert_not_awaited()
     on_failure.assert_awaited_once()
     assert await engine_deps.state.get_state() == BrainDialogSG.in_dialog.state
 
@@ -313,7 +322,7 @@ async def test_confirm_turn_transport_error_but_outcome_present_is_success(
             log_extra={},
         )
     on_success.assert_awaited_once()
-    engine_deps.bot.send_message.assert_not_awaited()  # no banner
+    _as_mock(engine_deps.bot).send_message.assert_not_awaited()  # no banner
 
 
 async def test_confirm_turn_sets_committing_before_the_turn(
@@ -360,7 +369,7 @@ async def test_marker_only_confirm_sends_fallback_question(
     ):
         await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
-    kwargs = last_send_kwargs(engine_deps.bot)
+    kwargs = last_send_kwargs(_as_mock(engine_deps.bot))
     assert kwargs["text"].strip()  # never empty
     labels = [b.text for row in kwargs["reply_markup"].inline_keyboard for b in row]
     assert any("Подтверждаю" in t for t in labels)
@@ -393,7 +402,8 @@ async def test_turn_send_failure_reopens_input_and_banners(
     assert any(e["event"] == "brain_dialog_turn_failed" for e in logs)
     # the fallback banner still went out via bot.send_message
     texts = [
-        c.kwargs.get("text", "") for c in engine_deps.bot.send_message.call_args_list
+        c.kwargs.get("text", "")
+        for c in _as_mock(engine_deps.bot).send_message.call_args_list
     ]
     assert any("Не получилось обработать" in t for t in texts)
 
@@ -424,7 +434,8 @@ async def test_confirm_success_render_failure_tells_truth(
         for e in logs
     )
     texts = [
-        c.kwargs.get("text", "") for c in engine_deps.bot.send_message.call_args_list
+        c.kwargs.get("text", "")
+        for c in _as_mock(engine_deps.bot).send_message.call_args_list
     ]
     assert any("Сохранено, но экран не обновился" in t for t in texts)
     assert not any("Не получилось обработать" in t for t in texts)
@@ -467,7 +478,7 @@ async def test_fatal_category_banner_is_cancel_only(
     ):
         await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
-    kb = last_send_kwargs(engine_deps.bot)["reply_markup"]
+    kb = last_send_kwargs(_as_mock(engine_deps.bot))["reply_markup"]
     labels = [b.text for row in kb.inline_keyboard for b in row]
     assert labels == ["◀ Отмена"], labels
 
@@ -481,6 +492,7 @@ async def test_feed_input_prefixes_output_language(
     with patch("libs.flows.brain_dialog.run_once", run):
         await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
+    assert run.await_args is not None
     prompt = run.await_args.args[3]
     assert prompt.startswith("OUTPUT-LANGUAGE: ru\n"), prompt
 
@@ -520,7 +532,7 @@ async def test_confirm_reply_stashes_toast_and_strips_it(
         await drain_pending_streams()
     data = await engine_deps.state.get_data()
     assert data["confirm_toast"] == "Отправляю в лабораторию…"
-    sent_text = last_send_kwargs(engine_deps.bot).get("text") or ""
+    sent_text = last_send_kwargs(_as_mock(engine_deps.bot)).get("text") or ""
     assert "[[TOAST:" not in sent_text
 
 
@@ -586,7 +598,7 @@ async def test_confirm_stashes_facts(
         await drain_pending_streams()
     data = await engine_deps.state.get_data()
     assert data["confirm_facts"] == _FACTS_JSON
-    sent_text = last_send_kwargs(engine_deps.bot).get("text") or ""
+    sent_text = last_send_kwargs(_as_mock(engine_deps.bot)).get("text") or ""
     assert "[[FACTS:" not in sent_text
 
 
@@ -620,9 +632,9 @@ async def test_photo_marker_rejected_when_not_whitelisted(
     ):
         await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
-    engine_deps.bot.send_photo.assert_not_awaited()
+    _as_mock(engine_deps.bot).send_photo.assert_not_awaited()
     assert any(e["event"] == "brain_dialog_photo_rejected" for e in logs)
-    sent_text = last_send_kwargs(engine_deps.bot).get("text") or ""
+    sent_text = last_send_kwargs(_as_mock(engine_deps.bot)).get("text") or ""
     assert "[[PHOTO:" not in sent_text
 
 
@@ -631,14 +643,14 @@ async def test_photo_marker_sends_photo_with_keyboard(
 ) -> None:
     await engine_deps.state.set_state(BrainDialogSG.in_dialog)
     await engine_deps.state.update_data(identity_photo_ids=["good-id"])
-    engine_deps.bot.send_photo.return_value = MagicMock(message_id=901)
+    _as_mock(engine_deps.bot).send_photo.return_value = MagicMock(message_id=901)
     with patch(
         "libs.flows.brain_dialog.run_once",
         AsyncMock(return_value=("Это она?\n[[PHOTO: good-id]]\n[[CONFIRM]]", None)),
     ):
         await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
-    kwargs = engine_deps.bot.send_photo.await_args.kwargs
+    kwargs = _as_mock(engine_deps.bot).send_photo.await_args.kwargs
     assert kwargs["photo"] == "good-id"
     assert kwargs["reply_markup"] is not None
     assert "Это она?" in kwargs["caption"]
@@ -653,7 +665,7 @@ async def test_photo_caption_overflow_falls_back(
     # carries the keyboard (Bot API caption hard limit).
     await engine_deps.state.set_state(BrainDialogSG.in_dialog)
     await engine_deps.state.update_data(identity_photo_ids=["good-id"])
-    engine_deps.bot.send_photo.return_value = MagicMock(message_id=902)
+    _as_mock(engine_deps.bot).send_photo.return_value = MagicMock(message_id=902)
     long_body = "х" * 1500
     with patch(
         "libs.flows.brain_dialog.run_once",
@@ -661,10 +673,10 @@ async def test_photo_caption_overflow_falls_back(
     ):
         await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
-    photo_kwargs = engine_deps.bot.send_photo.await_args.kwargs
+    photo_kwargs = _as_mock(engine_deps.bot).send_photo.await_args.kwargs
     assert photo_kwargs.get("caption") is None
     assert photo_kwargs.get("reply_markup") is None
-    text_kwargs = last_send_kwargs(engine_deps.bot)
+    text_kwargs = last_send_kwargs(_as_mock(engine_deps.bot))
     assert text_kwargs["reply_markup"] is not None  # keyboard on the follow-up
 
 
@@ -675,7 +687,7 @@ async def test_signals_photo_ids_whitelist_same_turn(
     # the SAME turn's [[PHOTO:]] must already pass the whitelist, and the ids
     # persist to FSM for later turns.
     await engine_deps.state.set_state(BrainDialogSG.in_dialog)
-    engine_deps.bot.send_photo.return_value = MagicMock(message_id=903)
+    _as_mock(engine_deps.bot).send_photo.return_value = MagicMock(message_id=903)
 
     async def _tool_ran(*args: Any, **kwargs: Any) -> tuple[str, None]:
         kwargs["tool_context"].signals.photo_file_ids.append("from-tool")
@@ -684,7 +696,8 @@ async def test_signals_photo_ids_whitelist_same_turn(
     with patch("libs.flows.brain_dialog.run_once", _tool_ran):
         await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
-    assert engine_deps.bot.send_photo.await_args.kwargs["photo"] == "from-tool"
+    sent_photo = _as_mock(engine_deps.bot).send_photo.await_args
+    assert sent_photo.kwargs["photo"] == "from-tool"
     data = await engine_deps.state.get_data()
     assert data["identity_photo_ids"] == ["from-tool"]
 
@@ -711,7 +724,7 @@ async def test_send_banner_forwards_thread_id() -> None:
 
     deps = _deps_in_thread(777)
     await _send_banner(deps, "boom", None)
-    kwargs = deps.bot.send_message.await_args.kwargs
+    kwargs = _as_mock(deps.bot).send_message.await_args.kwargs
     assert kwargs["message_thread_id"] == 777
 
 
@@ -723,7 +736,7 @@ async def test_turn_reply_sent_into_thread(ctx: ToolContext) -> None:
     ):
         await feed_input(deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
-    assert last_send_kwargs(deps.bot)["message_thread_id"] == 777
+    assert last_send_kwargs(_as_mock(deps.bot))["message_thread_id"] == 777
 
 
 async def test_run_once_receives_thread_id(ctx: ToolContext) -> None:
@@ -748,7 +761,7 @@ async def test_manager_dm_path_thread_stays_none(
     ):
         await feed_input(engine_deps, prompt="INPUT: x", tool_context=ctx, log_extra={})
         await drain_pending_streams()
-    assert last_send_kwargs(engine_deps.bot)["message_thread_id"] is None
+    assert last_send_kwargs(_as_mock(engine_deps.bot))["message_thread_id"] is None
 
 
 async def test_feed_input_strips_all_earlier_keyboards(
@@ -765,12 +778,12 @@ async def test_feed_input_strips_all_earlier_keyboards(
         await drain_pending_streams()
     stripped = [
         c.kwargs["message_id"]
-        for c in engine_deps.bot.edit_message_reply_markup.await_args_list
+        for c in _as_mock(engine_deps.bot).edit_message_reply_markup.await_args_list
     ]
     assert stripped[:3] == [500, 600, 601]
     assert all(
         c.kwargs["reply_markup"] is None
-        for c in engine_deps.bot.edit_message_reply_markup.await_args_list[:3]
+        for c in _as_mock(engine_deps.bot).edit_message_reply_markup.await_args_list[:3]
     )
 
 

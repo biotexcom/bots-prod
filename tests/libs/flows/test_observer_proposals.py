@@ -23,6 +23,7 @@ from libs.flows.observer_proposals import (
     FateHookSeams,
     ObserverProposalKind,
     ObserverProposalsRepo,
+    PendingGlanceFile,
     PressClass,
     PresserCriterion,
     ProposalConfidence,
@@ -793,8 +794,12 @@ async def test_fate_hook_builds_relay_out_payload_with_stash() -> None:
     repo.pending_of_kind.return_value = None
     repo.insert_raise.return_value = 9
 
-    async def _stash() -> list[dict[str, str]]:
-        return [{"file_id": "G1", "file_kind": "document"}]
+    async def _stash() -> list[PendingGlanceFile]:
+        return [
+            PendingGlanceFile(
+                file_id="G1", file_kind="document", category="receipt", marker="[f]"
+            )
+        ]
 
     hook = build_reply_fate_hook(
         proposals=repo,

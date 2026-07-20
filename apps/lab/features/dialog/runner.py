@@ -44,6 +44,7 @@ from libs.flows.delivered_refs import (
 )
 from libs.flows.observer_proposals import (
     FateHookSeams,
+    PendingGlanceFile,
     ProposalRaiseSide,
     ProposalStateReader,
     TriggerSpan,
@@ -270,11 +271,12 @@ async def _lab_observer_seam(
     observer room minus girl-bound tools, so its relays raise proposals too."""
     strip_cb = build_strip_keyboard_cb(await request.get(GroupSender), key.chat_id)
 
-    async def _pending_files() -> list[dict[str, str]]:
+    async def _pending_files() -> list[PendingGlanceFile]:
         # Re-read at RAISE time (after the turn's updates landed) so a RELAY_OUT
-        # carries the glance files (row 27 fork) it answers — f8c row 29.
-        stash: list[dict[str, str]] = (await state.get_data()).get("pending_files", [])
-        return stash
+        # carries the glance files (row 27 fork) it answers — f8c row 29. The FSM
+        # keeps dump() dicts; malformed/legacy entries parse to None and drop.
+        raw = (await state.get_data()).get("pending_files", [])
+        return [f for f in map(PendingGlanceFile.parse, raw) if f is not None]
 
     fate_hook = build_reply_fate_hook(
         proposals=await request.get(ProposalRaiseSide),
