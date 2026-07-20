@@ -13,10 +13,15 @@
 CHECKOUT_CLAIM_MODE="${CHECKOUT_CLAIM_MODE:-advisory}"
 CHECKOUT_CLAIM_TTL_S="${CHECKOUT_CLAIM_TTL_S:-43200}"  # 12h staleness fallback
 
-_claim_log() {  # $1 = one-line event; journal for the advisory-week review
-  local root="${CLAUDE_PROJECT_DIR:-.}"
-  [ -d "$root/others" ] && printf '%s %s\n' "$(date -u +%FT%TZ)" "$1" \
-    >> "$root/others/checkout-claim-log.txt"
+_claim_log() {  # $1 = gitdir of the TARGET checkout, $2 = one-line event.
+  # The journal lives in the repo's COMMON git dir: one file for the main checkout and
+  # every linked worktree, survives worktree cleanup, never committed. (First home was
+  # the session's others/ — a worktree agent's collision record would have died with
+  # its worktree; owner-reviewed relocation 2026-07-20.)
+  local common="$1"
+  case "$common" in */worktrees/*) common="${common%/worktrees/*}" ;; esac
+  [ -d "$common" ] && printf '%s %s\n' "$(date -u +%FT%TZ)" "$2" \
+    >> "$common/checkout-claim-log.txt"
 }
 
 _proc_starttime() {  # $1 = pid; empty when the process is gone

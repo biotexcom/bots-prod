@@ -63,7 +63,8 @@ container runs beside host uvicorn. The webhook is UNCHANGED (`DOMAIN` → Caddy
   dir, PID-liveness + TTL); a write into a checkout freshly claimed by another live session
   is warned (advisory rollout) or blocked with a route to EnterWorktree (enforce mode —
   flip the default in `lib-checkout-claim.sh` on the owner's go). Read-only sessions never
-  claim. Collisions journal to `others/checkout-claim-log.txt`.
+  claim. Collisions journal to `.git/checkout-claim-log.txt` (the COMMON git dir — one log
+  for the main checkout + all worktrees, survives worktree cleanup, never committed).
 - A second parallel session runs via `claude --worktree <name>` — own directory AND own index
   under `.claude/worktrees/` (gitignored); commits/history stay shared, so nothing else changes.
 - `.worktreeinclude` (repo root) auto-copies `.env.test` into every new worktree — gitignored

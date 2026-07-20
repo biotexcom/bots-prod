@@ -39,7 +39,7 @@ case "$(claim_state "$GITDIR" "$SID")" in
   none|stale|mine) claim_take "$GITDIR" "$SID"; exit 0 ;;
   foreign-live)
     HOLDER=$(claim_holder "$GITDIR")
-    _claim_log "collision mode=$CHECKOUT_CLAIM_MODE tool=$TOOL session=$SID holder=$HOLDER target=$TARGET"
+    _claim_log "$GITDIR" "collision mode=$CHECKOUT_CLAIM_MODE tool=$TOOL session=$SID holder=$HOLDER target=$TARGET"
     MSG="This checkout is owned by live session ${HOLDER}. Do NOT write here — use EnterWorktree and continue in your own worktree (dev-setup.md «Parallel sessions»)."
     if [ "$CHECKOUT_CLAIM_MODE" = "enforce" ]; then
       echo "BLOCKED — $MSG" >&2; exit 2
