@@ -142,3 +142,35 @@ def test_age_stop_keyboard_paint_matches_guard_set() -> None:
         CardAction.PERIOD,
         CardAction.ANALYSES,
     }
+
+
+def test_age_stop_layout_wins_over_a_co_occurring_full_stop() -> None:
+    """f9 post-work pin: `build_main_card_keyboard` checks AGE_STOP BEFORE
+    `gates.full_stop`, so a >40 girl who is ALSO doctor-stopped keeps the full
+    AGE_STOP keyboard (danger-painted actions + popups), never the terse
+    3-button stop card. A branch reorder would silently demote her card."""
+    from dataclasses import replace
+
+    from apps.potential.services.program_age_block import compute_program_age_block
+    from apps.potential.services.track_state.question_state import QuestionState
+
+    card = replace(
+        _card(age=42),
+        age_block=compute_program_age_block(
+            dob=None,
+            anketa_age=42,
+            effective_program=None,
+            donor_rejected=False,  # donor closes by AGE here (42 > donor limit)
+            today=_TODAY,
+        ),
+        question=QuestionState(surrogate_denied_pre_entry=True),
+    )
+    from apps.potential.services.program_age_block import conduit_gates_for_card
+
+    assert conduit_gates_for_card(card).full_stop  # the collision is real
+    kb = build_main_card_keyboard(card)
+    flat = [b for row in kb.inline_keyboard for b in row]
+    assert len(flat) > 3  # the AGE_STOP layout, not the 3-button stop card
+    assert any(
+        getattr(b, "style", None) == "danger" for b in flat
+    )  # danger-painted blocked actions stay

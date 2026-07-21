@@ -124,6 +124,11 @@
 | `producer_tool_deliver_started` / `_completed` / `_refused` | INFO | same | `manager_id`, `contact_id`/`lab_id`, `send_id` |
 | `producer_tool_mark_seen_completed` | INFO | same | `manager_id`, `contact_id`, `up_to_event_id` |
 | `producer_tool_deliver_doctor_started` / `_completed` / `_refused` | INFO | same (f7 `deliver_to_doctor`) | `manager_id`, `contact_id`; `_completed`: `event_id`, `delivered_message_id` |
+| `producer_tool_ask_doctor_started` / `_completed` / `_refused` | INFO | f9 §4.1 `ask_doctor` | `manager_id`, `contact_id`; `_completed`: `program`, `kind`, `topic_message_id`; `_refused`: `reason` |
+| `producer_tool_cancel_question_started` / `_completed` | INFO | f9 §4.9 `cancel_doctor_question` | `manager_id`, `contact_id` |
+| `doctor_question_cancelled` | INFO | f9 §4.9 — the business event | `contact_id`, `question_event_id` |
+| `pre_entry_decision_committed` | INFO | f9 §4.6 — the ruling landed | `contact_id`, `case_id`, `program`, `answer`, `question_event_id`, `event_id` |
+| `cancel_question_surface_failed` | ERROR | f9 §4.9 — the topic flip failed; the recorded event is still the truth | `contact_id` |
 | `inbox_item_marked_read` / `inbox_item_reply_started` | INFO | `potential...track_b.inbox` (f7 inbox items) | `manager_id`, `contact_id`, `group_key`, `section` |
 | `inbox_read_no_contact` / `inbox_reply_no_contact` | WARNING | same — an item press with no opened card | `telegram_id` |
 | `inbox_answered_bookkeeping_failed` | ERROR | `mcp_producer_tools.py::_close_answered_inbox_item` — the answer delivered, the seen/answered bookkeeping broke | `contact_id`, `manager_id` |

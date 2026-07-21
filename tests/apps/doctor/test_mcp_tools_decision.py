@@ -94,8 +94,9 @@ class _Mocks:
         self.case_repo.get.return_value = _case()
         self.case_repo.read_snapshot.return_value = _snapshot()
         self.sink = AsyncMock(spec=CandidateDoctorSink)
-        self.sink.repeat_entry_decision.return_value = 555
+        self.sink.repeat_entry_decision.return_value = (555, None)
         self.sink.program_switched_by_doctor.return_value = 556
+        self.sink.pre_entry_decision.return_value = (557, 10)
         self.reg_repo = AsyncMock(spec=DoctorRegistryRepository)
         self.reg_repo.nurse_id_of_group.return_value = None
         self.contacts = AsyncMock(spec=ContactByIdReader)
@@ -124,6 +125,9 @@ def _tool() -> AssistantTool:
     return next(t for t in all_tools() if t.name == "record_decision")
 
 
+_PROPOSAL_ID = 900
+
+
 def _ctx(container: _Container, *, confirmed: bool = True) -> ToolContext:
     return ToolContext(
         telegram_id=_DOCTOR_TG,
@@ -134,6 +138,7 @@ def _ctx(container: _Container, *, confirmed: bool = True) -> ToolContext:
         contact_id=_CONTACT_ID,
         case_id=_CASE_ID,
         confirmed=confirmed,
+        proposal_id=_PROPOSAL_ID,
         speakers={
             MessageId(_DOCTOR_MID): TelegramUserId(_DOCTOR_TG),
             MessageId(_NURSE_MID): TelegramUserId(_NURSE_TG),
@@ -264,3 +269,101 @@ async def test_record_decision_not_confirmed_refuses() -> None:
     )
     assert result.get("is_error")
     m.sink.repeat_entry_decision.assert_not_awaited()
+
+
+async def test_record_decision_pre_entry_deny_needs_the_reason() -> None:
+    # f9 §4.5: a deny closes the asked program for her — ask the WHY once.
+    m = _Mocks()
+    ctx = _ctx(_Container(m))
+    result = await _tool().run(
+        {
+            "kind": "pre_entry",
+            "program": "surrogate",
+            "answer": "no",
+            "authorized_by_message_id": _DOCTOR_MID,
+        },
+        ctx,
+    )
+    assert "reason" in _texts(result)
+    m.sink.pre_entry_decision.assert_not_awaited()
+    assert ctx.signals.decision_committed is False
+
+
+async def test_record_decision_pre_entry_deny_with_the_reason_commits() -> None:
+    m = _Mocks()
+    ctx = _ctx(_Container(m))
+    result = await _tool().run(
+        {
+            "kind": "pre_entry",
+            "program": "surrogate",
+            "answer": "no",
+            "motivation": "гипертония",
+            "full_ru": "Вопрос: можно? / Ответ: нельзя — гипертония",
+            "full_uz": "Savol: mumkinmi? / Javob: yo'q",
+            "authorized_by_message_id": _DOCTOR_MID,
+        },
+        ctx,
+    )
+    assert not result.get("is_error"), _texts(result)
+    ruling = m.sink.pre_entry_decision.await_args.args[0]
+    assert ruling.program == "surrogate"
+    assert ruling.answer == "no"
+    assert ruling.motivation == "гипертония"
+    assert ruling.group_key == _PROPOSAL_ID  # the press's proposal row
+    assert ctx.signals.decision_committed is True
+    assert ctx.signals.decision_kind == "pre_entry"
+    assert ctx.signals.decision_answer == "no"
+    assert ctx.signals.question_event_id == 10
+
+
+async def test_record_decision_pre_entry_allow_never_demands_a_motivation() -> None:
+    # An allow is PROVISIONAL — record it as voiced (C3a).
+    m = _Mocks()
+    ctx = _ctx(_Container(m))
+    result = await _tool().run(
+        {
+            "kind": "pre_entry",
+            "program": "surrogate",
+            "answer": "yes",
+            "authorized_by_message_id": _DOCTOR_MID,
+        },
+        ctx,
+    )
+    assert not result.get("is_error"), _texts(result)
+    assert ctx.signals.decision_answer == "yes"
+
+
+async def test_repeat_entry_threads_the_answered_question_into_signals() -> None:
+    """f9 §4.6 repeat-entry parity: the sink resolves which open question the
+    ruling answered — the tool must thread that id into `signals` or the
+    handler's ❓→🟢/🔴 repaint + sweep-hold release cascade can never fire."""
+    m = _Mocks()
+    m.sink.repeat_entry_decision.return_value = (555, 42)
+    ctx = _ctx(_Container(m))
+    result = await _tool().run(
+        {
+            "kind": "repeat_entry",
+            "answer": "yes",
+            "authorized_by_message_id": _DOCTOR_MID,
+        },
+        ctx,
+    )
+    assert not result.get("is_error"), _texts(result)
+    assert ctx.signals.decision_event_id == 555
+    assert ctx.signals.question_event_id == 42
+
+
+async def test_repeat_entry_without_an_open_question_signals_none() -> None:
+    m = _Mocks()
+    m.sink.repeat_entry_decision.return_value = (555, None)
+    ctx = _ctx(_Container(m))
+    result = await _tool().run(
+        {
+            "kind": "repeat_entry",
+            "answer": "no",
+            "authorized_by_message_id": _DOCTOR_MID,
+        },
+        ctx,
+    )
+    assert not result.get("is_error"), _texts(result)
+    assert ctx.signals.question_event_id is None

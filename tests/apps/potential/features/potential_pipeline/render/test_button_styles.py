@@ -206,7 +206,7 @@ class TestBlueDefaultButtons:
 
 
 class TestRedBlockedButtons:
-    def test_doctor_rejected_all_track_buttons_danger(self) -> None:
+    def test_doctor_rejected_card_has_no_track_buttons_at_all(self) -> None:
         card = PotentialCardData(
             contact=_contact(),
             phones=[MagicMock()],
@@ -218,9 +218,19 @@ class TestRedBlockedButtons:
             final=None,
             mode=CardMode.NORMAL,
         )
-        styles = _extract_track_buttons(card)
-        for cb, style in styles.items():
-            assert style == "danger", f"Button {cb} not danger: {style}"
+        # f9 §4.8 (owner item 9): the stop card keeps ✏️/🗑/◀ only — the track
+        # buttons are REMOVED, not repainted red.
+        kb = build_main_card_keyboard(card)
+        callbacks = [
+            btn.callback_data
+            for row in kb.inline_keyboard
+            for btn in row
+            if btn.callback_data
+        ]
+        for track in ("period_menu", "analyses_menu", "other", "dif", "flight"):
+            assert not any(track in cb for cb in callbacks), (
+                f"track action {track} survived the full stop: {callbacks}"
+            )
 
     def test_other_active_blocks_period_and_analyses_red(self) -> None:
         card = PotentialCardData(

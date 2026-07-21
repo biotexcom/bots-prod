@@ -53,6 +53,10 @@ from apps.potential.services.track_state.effective_program import (
 from apps.potential.services.track_state.finality import FinalState
 from apps.potential.services.track_state.fresh_cycle import compute_is_fresh_cycle
 from apps.potential.services.track_state.priority import compute_priority_group
+from apps.potential.services.track_state.question_state import (
+    QuestionState,
+    compute_question_state,
+)
 from apps.potential.services.track_state.sort_key import compute_sort_key
 from apps.potential.services.track_state.verdict_plan import (
     VerdictPlanState,
@@ -91,6 +95,8 @@ class FoldedStates:
     # ф6 §4.1: the live doctor-plan picture — the ONE source for every plan hint
     # (card + list + advisor STATE), started/done-aware, both doctors attributed.
     verdict_plan: VerdictPlanState = field(default_factory=VerdictPlanState)
+    # f9 §4.11: the ONE doctor-question source — line, belts, gates and STATE.
+    question: QuestionState = field(default_factory=QuestionState)
 
 
 def unread_partner_message_events(
@@ -227,6 +233,7 @@ def fold_card_states(
         unseen_doctor_msgs=compute_unseen_doctor_msgs(events),
         pending_identity=compute_pending_identity(events),
         verdict_plan=compute_verdict_plan(events),
+        question=compute_question_state(events),
     )
 
 
@@ -262,6 +269,7 @@ def build_candidate_row(
         unseen_lab_msgs=f.unseen_lab_msgs,
         unseen_doctor_msgs=f.unseen_doctor_msgs,
         verdict_plan=f.verdict_plan,
+        question=f.question,
     )
     group = compute_priority_group(base)
     with_group = copy.replace(base, priority_group=group)

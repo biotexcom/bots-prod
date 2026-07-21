@@ -585,6 +585,11 @@ class ReceiveTemplates:
     """1d §D-4.3 — receive-side card lines (lab milestones + identity)."""
 
     @staticmethod
+    def question_to_doctor() -> str:
+        """f9 §4.10: the owner-FIXED question line wording."""
+        return _t(ru="вопрос врачу", uz="shifokorga savol")
+
+    @staticmethod
     def taking_analyses() -> str:
         # C-Exec-5: absolute-date prefix comes from the render (DL-S14-9 —
         # no relative-date words on card surfaces).
@@ -715,3 +720,48 @@ class DonorVerdictRejectedTemplates:
     @staticmethod
     def btn_cancel() -> str:
         return _t(ru="◀ Назад", uz="◀ Orqaga")
+
+
+# f9 §4.10: who voiced the ruling, shown in the answer tail.
+_CLINICIAN_LABEL: dict[str, tuple[str, str]] = {
+    "doctor": ("врач", "shifokor"),
+    "chief_doctor": ("главврач", "bosh shifokor"),
+    "nurse": ("медсестра", "hamshira"),
+}
+
+
+def question_answer_full(
+    *,
+    question_ru: str,
+    question_uz: str,
+    answer_ru: str,
+    answer_uz: str,
+    clinician_kind: str | None,
+) -> tuple[str, str]:
+    """The ONE Q/A expandable composer (f9 §4.10 — rule of three at birth:
+    card, list, idle).
+
+    Open question → («Вопрос: …», «Savol: …»); answered → «Вопрос: … / Ответ: …
+    (врач)» with the clinician label. Cross-language fallback is
+    `format_full_text_block`'s job downstream.
+    """
+    ru = f"Вопрос: {question_ru}" if question_ru else ""
+    uz = f"Savol: {question_uz}" if question_uz else ""
+    if not answer_ru and not answer_uz:
+        return ru, uz
+    label_ru, label_uz = _CLINICIAN_LABEL.get(clinician_kind or "", ("", ""))
+    tail_ru = f" ({label_ru})" if label_ru else ""
+    tail_uz = f" ({label_uz})" if label_uz else ""
+    if answer_ru:
+        ru = (
+            f"{ru} / Ответ: {answer_ru}{tail_ru}"
+            if ru
+            else (f"Ответ: {answer_ru}{tail_ru}")
+        )
+    if answer_uz:
+        uz = (
+            f"{uz} / Javob: {answer_uz}{tail_uz}"
+            if uz
+            else (f"Javob: {answer_uz}{tail_uz}")
+        )
+    return ru, uz

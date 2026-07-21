@@ -69,3 +69,19 @@ The core now lives in `services/track_state/effective_program.py::compute_effect
 
 - The list/main-card both fold the same shared states via `services/track_state/fold.py` (rule-of-three DRY); the card service additionally folds the 4 per-stage Track B states + finale preconditions.
 - `count_active_actions` and `is_any_track_active` are distinct: the former counts the 5 parallel actions for the Другое-colour rule; the latter (includes Track C) gates the Archive/Return red colour.
+
+
+## f9 — the question line + the full-stop keyboard
+
+The girl's doctor question renders as one more track line —
+`{circle} 🥼 {date} вопрос врачу` with the question AND the answer in the
+expandable (`render/question_line.py::build_question_line`, wired into
+`build_all_track_lines`). Circle: 🔵 open · 🟢 allowed · 🔴 denied. It coexists
+with a dispatch line — a question is not a dispatch.
+
+A FULL-STOP card (`conduit_gates_for_card(card).full_stop`) keeps EXACTLY three
+live buttons — ✏️ анкета · 🗑 Архив · ◀ к списку — instead of the former
+everything-painted-red layout, and the same layout serves the reject-stop and the
+pre-entry stop. `AGE_STOP` keeps its own shipped layout. A stale press on a
+cached keyboard pops the popup matching the STOP cause
+(`handlers/card.py::_stop_cause`). Detail: `system/apps/doctor/questions.md`.

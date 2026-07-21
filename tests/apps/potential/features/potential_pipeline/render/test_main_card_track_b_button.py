@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Generator
-from datetime import datetime
+from datetime import UTC, datetime
 
 import pytest
 from aiogram.types import InlineKeyboardButton
@@ -14,10 +14,16 @@ from apps.potential.features.potential_pipeline.render.main_card import (
     build_main_card_keyboard,
 )
 from apps.potential.models.analyses_state import AnalysesState
+from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.card_data import PotentialCardData
 from apps.potential.models.doctor_1st_state import Doctor1stState
 from apps.potential.models.doctor_2nd_state import Doctor2ndState
-from apps.potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
+from apps.potential.models.enums import (
+    CardMode,
+    EventType,
+    TrackBStageKind,
+    TrackStateKind,
+)
 from apps.potential.models.track_state import (
     CokeState,
     OtherTrackState,
@@ -42,6 +48,7 @@ def _mk_card(
     treatment: TreatmentState | None = None,
     doctor_2nd: Doctor2ndState | None = None,
     anketa_complete: bool = True,
+    events: list[CandidateEvent] | None = None,
 ) -> PotentialCardData:
     contact = Contact(
         id=1,
@@ -60,7 +67,7 @@ def _mk_card(
     return PotentialCardData(
         contact=contact,
         phones=[MagicMock()],
-        events=[],
+        events=events or [],
         period=PeriodState(),
         coke=CokeState(),
         track_c=track_c
@@ -73,6 +80,29 @@ def _mk_card(
         final=None,
         mode=CardMode.NORMAL,
     )
+
+
+def _donor_try_events() -> list[CandidateEvent]:
+    """A d1 reject followed by the doctor's donor switch — the donor try lifts
+    the full stop (§4.4-4), so the full keyboard still renders."""
+    return [
+        CandidateEvent(
+            id=1,
+            contact_id=1,
+            event_type=EventType.DOCTOR_VERDICT,
+            payload={"duty": "surrogate_verdict", "kind": "rejected"},
+            created_at=datetime(2026, 4, 1, tzinfo=UTC),
+            created_by=None,
+        ),
+        CandidateEvent(
+            id=2,
+            contact_id=1,
+            event_type=EventType.PROGRAM_SWITCHED,
+            payload={"program": "donor", "decided_by": "doctor"},
+            created_at=datetime(2026, 4, 2, tzinfo=UTC),
+            created_by=None,
+        ),
+    ]
 
 
 def _track_b_btn(card: PotentialCardData) -> InlineKeyboardButton:
@@ -130,12 +160,22 @@ class TestS32ColorRules:
         btn = _track_b_btn(card)
         assert btn.style == "primary"
 
-    def test_red_when_doctor_rejected(self) -> None:
+    def test_doctor_rejected_card_has_no_track_b_button(self) -> None:
+        # f9 §4.8: a d1 reject is a FULL STOP — the card keeps ✏️/🗑/◀ only,
+        # so there is no track-B button left to paint red.
         card = _mk_card(
             doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
         )
-        btn = _track_b_btn(card)
-        assert btn.style == "danger"
+        with pytest.raises(AssertionError, match="not found"):
+            _track_b_btn(card)
+
+    def test_a_rejected_girl_on_a_running_donor_try_keeps_her_buttons(self) -> None:
+        # The donor try LIFTS the stop (§4.4-4), so the full keyboard returns.
+        card = _mk_card(
+            doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
+            events=_donor_try_events(),
+        )
+        assert _track_b_btn(card).style in ("primary", "success", "danger")
 
     def test_red_when_other_active(self) -> None:
         card = _mk_card(
@@ -152,10 +192,12 @@ class TestS32ColorRules:
         btn = _track_b_btn(card)
         assert btn.style == "success"
 
-    def test_doctor_rejected_beats_green(self) -> None:
+    def test_green_survives_on_a_lifted_stop(self) -> None:
+        # f9 §4.8 replaced «rejected beats green»: with the stop lifted by the
+        # donor try, an active stage paints green again.
         card = _mk_card(
             doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
             analyses=AnalysesState(kind=TrackBStageKind.ACTIVE),
+            events=_donor_try_events(),
         )
-        btn = _track_b_btn(card)
-        assert btn.style == "danger"
+        assert _track_b_btn(card).style == "success"

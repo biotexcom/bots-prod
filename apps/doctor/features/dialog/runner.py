@@ -143,9 +143,11 @@ def _tool_context(
     case_id: int,
     confirmed: bool,
     speakers: Mapping[MessageId, TelegramUserId] | None = None,
+    proposal_id: int | None = None,
 ) -> ToolContext:
-    """`case_id` + `contact_id` + `speakers` are CODE-supplied here and nowhere
-    else (F-Z8a / B1); `confirmed` unlocks `record_response` ONLY on the ✅ turn."""
+    """`case_id` + `contact_id` + `speakers` + `proposal_id` are CODE-supplied
+    here and nowhere else (F-Z8a / B1); `confirmed` unlocks `record_response`
+    ONLY on the ✅ turn."""
     return ToolContext(
         telegram_id=telegram_id,
         role=None,  # a doctor has no managers row
@@ -156,6 +158,7 @@ def _tool_context(
         case_id=case_id,
         confirmed=confirmed,
         speakers=speakers,
+        proposal_id=proposal_id,
     )
 
 

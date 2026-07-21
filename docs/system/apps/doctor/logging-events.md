@@ -8,7 +8,11 @@ The `module` tag for every doctor logger is `doctor`
 
 | event | level | where | keys |
 |---|---|---|---|
-| `doctor_topic_opened_started` / `doctor_topic_opened_completed` | INFO | `DoctorBoardService.open_case_surface` / `ensure_topic` | `case_id`, `action` (`touch`/`rebuild`) |
+| `doctor_topic_opened_started` / `doctor_topic_opened_completed` | INFO | `DoctorBoardService.open_case_surface` / `ensure_topic` / `open_question_surface` (f9) | `case_id`, `action` (`touch`/`rebuild`) |
+| `doctor_question_surface_opened` | INFO | f9 §4.3 — a question BIRTHED her topic | `case_id`, `thread_id`, `card_mid`, `board_mid` |
+| `doctor_question_born` | INFO | f9 §4.3 — the question was delivered | `case_id`, `contact_id`, `scene` (1/2), `message_id` |
+| `doctor_question_cancelled_surface` | INFO | f9 §4.9 — the ❓→🚫 flip landed | `case_id`, `contact_id` |
+| `question_ruling_repaint_failed` | ERROR | f9 §4.6 — a repaint degraded; the ruling is already recorded | `case_id`, `target` (`topic_card`/`board_card`/`title`), `error` |
 | `doctor_topic_card_pinned` | INFO | `_post_anchor` | `case_id`, `message_id` |
 | `doctor_board_card_posted` | INFO | `_post_board_card` | `case_id`, `message_id` |
 | `doctor_board_keyboard_repainted` | INFO | `refresh_board_keyboard` | `case_id` |

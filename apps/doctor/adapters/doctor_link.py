@@ -25,6 +25,7 @@ from libs.doctor_link import (
     DoctorCaseNotFoundError,
     DoctorLinkDuty,
     DoctorNotConfiguredError,
+    QuestionAsk,
     RoundKindLiteral,
 )
 from libs.flows.delivered_refs import (
@@ -36,7 +37,8 @@ from libs.flows.delivered_refs import (
 if TYPE_CHECKING:
     from aiogram.types import ReplyParameters as _ReplyParameters  # noqa: F401
 
-    from apps.doctor.config import DoctorRegistry
+    from apps.doctor.config import DoctorGroupConfig, DoctorRegistry
+    from apps.doctor.models.case import DoctorCase
     from apps.doctor.repositories.case_repo import DoctorCaseRepository
     from apps.doctor.services.board_service import DoctorBoardService
     from apps.doctor.services.delivery import DoctorDeliveryService
@@ -44,6 +46,13 @@ if TYPE_CHECKING:
     from libs.telegram.group_sender import GroupSender
 
 logger = structlog.get_logger(__name__)
+
+
+# f9 §4.3 item 5: EVERY doctor-bound question goes to doctor 1 — the asked
+# program picks the topic icon, never the routing.
+_QUESTION_DUTY: DoctorLinkDuty = "surrogate_verdict"
+# §4.9: 🚫 = withdrawn before an answer — glyph only, no text tail.
+_CANCELLED_GLYPH = "🚫"
 
 
 def _duty_for_program(program: LabLinkProgram) -> DoctorLinkDuty:
@@ -203,8 +212,6 @@ class BoardDoctorDispatcher:
         is re-opened through the board heal (`ensure_topic`). f8b row 16:
         the delivery writes its ref rows (event id unknown here — the caller
         appends the journal event AFTER delivery, C5)."""
-        from aiogram.types import ReplyParameters
-
         holder = self._registry.primary_for(DoctorDutyKind(duty))
         if holder is None:
             msg = f"no active primary for {duty}"
@@ -222,9 +229,150 @@ class BoardDoctorDispatcher:
         if thread_id is None:
             # the 12h sweep closed the topic — the heal re-opens it (G10 path)
             thread_id = await self._board.ensure_topic(case.id, operator_id=0)
+        posted_id = await self._deliver_named(
+            cfg,
+            case,
+            thread_id,
+            text_ru=text_ru,
+            sender_name=sender_name,
+            files=([file] if file is not None else []) + list(files),
+            reply_to_message_id=reply_to_message_id,
+            sender_id=sender_id,
+        )
+        logger.info(
+            "doctor_manager_message_delivered",
+            case_id=case.id,
+            contact_id=contact_id,
+            duty=duty,
+            message_id=posted_id,
+        )
+        return posted_id
+
+    async def ask_question(self, ask: QuestionAsk) -> int:
+        """f9 §4.3: the manager's doctor-bound question about the girl.
+
+        Scene 1 (no surface header yet) births her topic through
+        `open_question_surface`; scene 2 rides the live topic — board and title
+        untouched — and a swept one self-heals through `ensure_topic`. The
+        question itself is always a plain UNPINNED named message: pins are
+        milestones, and the reply chain stays reserved for real rounds."""
+        holder = self._registry.primary_for(DoctorDutyKind(_QUESTION_DUTY))
+        if holder is None:
+            msg = f"no active primary for {_QUESTION_DUTY}"
+            raise DoctorNotConfiguredError(msg)
+        cfg = self._registry.config_for(holder.tg_group_id)
+        if cfg is None:
+            msg = f"no active group for {_QUESTION_DUTY}"
+            raise DoctorNotConfiguredError(msg)
+        case = await self._case_repo.get_or_create(
+            contact_id=ask.contact_id,
+            doctor_id=holder.doctor_id,
+            group_db_id=holder.group_db_id,
+        )
+        snapshot = await self._case_repo.read_snapshot(case.id)
+        if snapshot.header is None:
+            scene = 1
+            thread_id = await self._board.open_question_surface(
+                case=case,
+                cfg=cfg,
+                program=ask.program,
+                girl_name=ask.girl_name,
+                manager=ask.manager,
+                passport_file_id=ask.passport_file_id,
+            )
+        else:
+            scene = 2
+            live = case.topic_thread_id
+            # a swept topic self-heals through the existing rebuild (item 13)
+            thread_id = (
+                live
+                if live is not None
+                else await self._board.ensure_topic(case.id, operator_id=0)
+            )
+        posted_id = await self._deliver_named(
+            cfg,
+            case,
+            thread_id,
+            text_ru=ask.text_ru,
+            sender_name=ask.sender_name,
+            files=list(ask.files),
+            sender_id=ask.sender_id,
+        )
+        await self._case_repo.set_pending_question(case.id, value=True)
+        logger.info(
+            "doctor_question_born",
+            case_id=case.id,
+            contact_id=ask.contact_id,
+            scene=scene,
+            message_id=posted_id,
+        )
+        return posted_id
+
+    async def cancel_question(
+        self,
+        *,
+        contact_id: int,
+        reason_ru: str,
+        sender_name: str,
+        sender_id: int | None,
+    ) -> None:
+        """f9 §4.9: the manager withdrew an unanswered question. The reason
+        travels as a normal named message (never pinned); a question-stage topic
+        flips ❓→🚫, a topic already in workup repaints nothing."""
+        holder = self._registry.primary_for(DoctorDutyKind(_QUESTION_DUTY))
+        if holder is None:
+            msg = f"contact {contact_id} has no doctor-1 case"
+            raise DoctorCaseNotFoundError(msg)
+        cfg = self._registry.config_for(holder.tg_group_id)
+        if cfg is None:
+            msg = f"contact {contact_id} has no doctor-1 case"
+            raise DoctorCaseNotFoundError(msg)
+        case = await self._case_repo.by_contact_and_doctor(contact_id, holder.doctor_id)
+        if case is None:
+            msg = f"contact {contact_id} has no doctor-1 case"
+            raise DoctorCaseNotFoundError(msg)
+        thread_id = case.topic_thread_id
+        if thread_id is None:
+            thread_id = await self._board.ensure_topic(case.id, operator_id=0)
+        await self._deliver_named(
+            cfg,
+            case,
+            thread_id,
+            text_ru=reason_ru,
+            sender_name=sender_name,
+            sender_id=sender_id,
+        )
+        snapshot = await self._case_repo.read_snapshot(case.id)
+        if not snapshot.rounds and snapshot.question_card_mid is not None:
+            await self._board.repaint_question_stage(case.id, glyph=_CANCELLED_GLYPH)
+        await self._case_repo.set_pending_question(case.id, value=False)
+        logger.info(
+            "doctor_question_cancelled_surface",
+            case_id=case.id,
+            contact_id=contact_id,
+        )
+
+    async def _deliver_named(
+        self,
+        cfg: DoctorGroupConfig,
+        case: DoctorCase,
+        thread_id: int,
+        *,
+        text_ru: str,
+        sender_name: str,
+        files: Sequence[tuple[str, str]] = (),
+        reply_to_message_id: int | None = None,
+        sender_id: int | None = None,
+    ) -> int:
+        """The delivery half every named-message seam shares — manager
+        message, question ask AND cancel reason (f9 §4.3): the
+        files, then `{sender_name}:\\n{text_ru}`, each with its `delivered_refs`
+        row. Returns the posted text message id."""
+        from aiogram.types import ReplyParameters
+
         # f8c: `file` (single, legacy) + `files` (N, lab General relay) — each
         # posts per-kind + a FILE ref, before the text (the single-file contract).
-        for file_id, kind in ([file] if file is not None else []) + list(files):
+        for file_id, kind in files:
             if kind == "photo":
                 file_msg = await self._sender.send_photo(
                     cfg.tg_group_id, file_id, message_thread_id=thread_id
@@ -265,12 +413,5 @@ class BoardDoctorDispatcher:
             kind=DeliveredKind.MANAGER_MSG,
             ref={"sender_id": sender_id, "event_id": None},
             case_id=case.id,
-        )
-        logger.info(
-            "doctor_manager_message_delivered",
-            case_id=case.id,
-            contact_id=contact_id,
-            duty=duty,
-            message_id=posted.message_id,
         )
         return int(posted.message_id)

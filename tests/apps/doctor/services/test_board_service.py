@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import date
 from types import SimpleNamespace
 from typing import cast
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import asyncpg
 import pytest
@@ -23,6 +23,7 @@ from apps.doctor.models.enums import (
     DoctorGroupLabel,
     RoundKind,
 )
+from apps.doctor.models.snapshot import CaseHeader, CaseRound
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.services.board_service import DoctorBoardService, PostedFile
 from apps.doctor.services.delivery import DeliveryItem
@@ -534,3 +535,262 @@ async def test_rebuild_reposts_all_rounds_verdicts_and_pins(
     assert "verdict 1" in texts
     assert "verdict 2" in texts
     assert sender.pin_chat_message.call_count >= 2  # anchors + verdicts pinned
+
+
+async def test_open_question_surface_births_the_photo_card_and_one_board_card(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    # f9 §4.3 scene 1: ❓ title, a PINNED first-stage card with NO buttons, and
+    # EXACTLY ONE board card carrying only the 📂 jump button.
+    repo, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+
+    thread_id = await svc.open_question_surface(
+        case=case,
+        cfg=_cfg(),
+        program="surrogate",
+        girl_name="Girl",
+        manager="A",
+        passport_file_id="passport-x",
+    )
+
+    assert thread_id == 500
+    topics = cast("AsyncMock", svc._topics)
+    title = topics.ensure_personal_topic.await_args.kwargs["name"]
+    assert title.startswith("❓")
+    # Two photo cards: the pinned first-stage one and the board one.
+    assert sender.send_photo.await_count == 2
+    first_stage = sender.send_photo.await_args_list[0]
+    assert first_stage.kwargs.get("reply_markup") is None or not (
+        first_stage.kwargs["reply_markup"].inline_keyboard
+    )
+    board_kb = sender.send_photo.await_args_list[1].kwargs["reply_markup"]
+    assert len(board_kb.inline_keyboard) == 1
+    assert len(board_kb.inline_keyboard[0]) == 1
+    sender.pin_chat_message.assert_awaited_once()
+
+    snap = await repo.read_snapshot(case.id)
+    assert snap.question_glyph == "❓"
+    assert snap.question_card_mid is not None
+    assert snap.question_board_mid is not None
+    assert snap.question_card_mid in snap.pinned_message_ids
+    assert snap.header is not None
+    assert snap.header.passport_file_id == "passport-x"
+
+
+async def test_open_question_surface_falls_back_to_a_text_card(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    # f9 §0 clarification 4: photo when one exists, text card otherwise.
+    repo, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+
+    await svc.open_question_surface(
+        case=case,
+        cfg=_cfg(),
+        program="surrogate",
+        girl_name="Girl",
+        manager=None,
+        passport_file_id=None,
+    )
+
+    sender.send_photo.assert_not_awaited()
+    assert sender.send_message.await_count == 2  # first-stage + board card
+    snap = await repo.read_snapshot(case.id)
+    assert snap.header is not None
+    assert snap.header.passport_file_id is None
+
+
+async def test_rebuild_reposts_the_first_stage_card_for_a_round_less_case(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    # f9 §4.4: a swept question topic must never come back bodyless — the
+    # rebuild re-posts + re-pins the first-stage card under its true glyph.
+    repo, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+    header = CaseHeader(
+        passport_file_id="passport-x",
+        program="surrogate",
+        girl_name="Girl",
+        passport_name=None,
+        manager="Аня",
+        checklist=[],
+    )
+    await repo.apply_to_snapshot(
+        case.id,
+        lambda s: s.model_copy(
+            update={"header": header, "question_glyph": "🟢", "question_card_mid": 1},
+        ),
+    )
+    await repo.set_topic_thread(case.id, 400, created_by=0)
+
+    await svc.ensure_topic(case.id, operator_id=0)
+
+    topics = cast("AsyncMock", svc._topics)
+    assert topics.ensure_personal_topic.await_args.kwargs["name"].startswith("🟢")
+    sender.send_photo.assert_awaited_once()  # exactly ONE first-stage card
+    assert sender.send_photo.await_args.kwargs["caption"].startswith("🟢")
+    sender.pin_chat_message.assert_awaited_once()
+    snap = await repo.read_snapshot(case.id)
+    assert snap.question_card_mid == 101  # the freshly posted photo message
+
+
+async def test_open_case_surface_upgrades_a_question_born_header_and_retitles(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    # f9 §4.4 / grill §5.6: she was born from a question (passport-less header,
+    # ❓ title). Real dispatch must replace the header with the CollectedSet one,
+    # clear the question glyph and re-title the topic to the workup glyph.
+    repo, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+    await repo.apply_to_snapshot(
+        case.id,
+        lambda s: s.model_copy(
+            update={
+                "header": CaseHeader(
+                    passport_file_id=None,
+                    program="surrogate",
+                    girl_name="Girl",
+                    passport_name=None,
+                    manager="Аня",
+                    checklist=[],
+                ),
+                "question_glyph": "❓",
+            }
+        ),
+    )
+
+    await svc.open_case_surface(
+        case=case, cfg=_cfg(), cs=_collected(), girl_name="Girl", manager="Аня"
+    )
+
+    snap = await repo.read_snapshot(case.id)
+    assert snap.header is not None
+    assert snap.header.passport_file_id == "passport-x"
+    assert snap.header.passport_name == "IVANOVA"
+    assert snap.question_glyph is None
+    sender.edit_forum_topic.assert_awaited_once()
+    assert sender.edit_forum_topic.await_args.kwargs["name"].startswith("🔵")
+
+
+async def _question_stage_case(
+    db_pool: asyncpg.Pool, sender: AsyncMock
+) -> tuple[DoctorCaseRepository, DoctorCase, DoctorBoardService]:
+    repo, case, doctor_id = await _seed(db_pool)
+    svc = await _service(db_pool, doctor_id, sender)
+    await repo.apply_to_snapshot(
+        case.id,
+        lambda s: s.model_copy(
+            update={
+                "header": CaseHeader(
+                    passport_file_id="passport-x",
+                    program="surrogate",
+                    girl_name="Girl",
+                    passport_name=None,
+                    manager="Аня",
+                    checklist=[],
+                ),
+                "question_glyph": "❓",
+                "question_card_mid": 11,
+                "question_board_mid": 12,
+            }
+        ),
+    )
+    await repo.set_topic_thread(case.id, 500, created_by=0)
+    await repo.set_pending_question(case.id, value=True)
+    return repo, case, svc
+
+
+async def test_ruling_cascade_paints_an_allow_green_and_releases_the_sweep(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    sender = _sender()
+    repo, case, svc = await _question_stage_case(db_pool, sender)
+
+    await svc.commit_question_ruling_surface(case_id=case.id, allow=True)
+
+    captions = [c.args[2] for c in sender.edit_message_caption.await_args_list]
+    assert len(captions) == 2  # topic card + board card
+    assert all(c.startswith("🟢") for c in captions)
+    assert sender.edit_forum_topic.await_args.kwargs["name"].startswith("🟢")
+    snap = await repo.read_snapshot(case.id)
+    assert snap.question_glyph == "🟢"
+    fresh = await repo.get(case.id)
+    assert fresh is not None
+    assert fresh.pending_question is False
+
+
+async def test_ruling_cascade_paints_a_deny_red(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    sender = _sender()
+    repo, case, svc = await _question_stage_case(db_pool, sender)
+
+    await svc.commit_question_ruling_surface(case_id=case.id, allow=False)
+
+    captions = [c.args[2] for c in sender.edit_message_caption.await_args_list]
+    assert all(c.startswith("🔴") for c in captions)
+    assert (await repo.read_snapshot(case.id)).question_glyph == "🔴"
+
+
+async def test_ruling_cascade_leaves_a_workup_topic_alone(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    # Scene 2 (she already has rounds): the title shows her workup stage.
+    sender = _sender()
+    repo, case, svc = await _question_stage_case(db_pool, sender)
+    await repo.apply_to_snapshot(
+        case.id,
+        lambda s: s.model_copy(
+            update={"rounds": [CaseRound(no=1, kind=RoundKind.PRIMARY, send_id=10)]}
+        ),
+    )
+
+    await svc.commit_question_ruling_surface(case_id=case.id, allow=True)
+
+    sender.edit_message_caption.assert_not_awaited()
+    sender.edit_forum_topic.assert_not_awaited()
+    fresh = await repo.get(case.id)
+    assert fresh is not None
+    assert fresh.pending_question is False  # the hold is released either way
+
+
+async def test_a_failed_repaint_degrades_but_still_releases_the_sweep(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    # The event is already the record — a stale card must never undo it.
+    sender = _sender()
+    sender.edit_message_caption.side_effect = TelegramBadRequest(
+        method=MagicMock(), message="message to edit not found"
+    )
+    repo, case, svc = await _question_stage_case(db_pool, sender)
+
+    await svc.commit_question_ruling_surface(case_id=case.id, allow=False)
+
+    fresh = await repo.get(case.id)
+    assert fresh is not None
+    assert fresh.pending_question is False
+
+
+async def test_a_failed_sweep_release_propagates_and_never_degrades(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    """The docstring's other half (f9 post-work pin): repaints DEGRADE, but the
+    `pending_question` clear PROPAGATES — a refactor that widens the degrade
+    catch over the clear would silently hold the sweep forever."""
+    sender = _sender()
+    _repo, case, _svc = await _question_stage_case(db_pool, sender)
+    with (
+        patch.object(
+            DoctorCaseRepository,
+            "set_pending_question",
+            AsyncMock(side_effect=asyncpg.PostgresError("db hiccup")),
+        ),
+        pytest.raises(asyncpg.PostgresError),
+    ):
+        fresh_svc = await _service(db_pool, case.doctor_id, sender)
+        await fresh_svc.commit_question_ruling_surface(case_id=case.id, allow=True)

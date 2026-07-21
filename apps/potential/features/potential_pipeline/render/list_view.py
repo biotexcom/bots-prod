@@ -41,6 +41,9 @@ from apps.potential.features.potential_pipeline.render.keyboard_parts import (
 from apps.potential.features.potential_pipeline.render.name_format import (
     format_list_name,
 )
+from apps.potential.features.potential_pipeline.render.question_line import (
+    build_question_line,
+)
 from apps.potential.features.potential_pipeline.render.weekday import header_date_phrase
 from apps.potential.features.potential_pipeline.templates.filter_menu import (
     FilterMenuTemplates,
@@ -53,6 +56,7 @@ from apps.potential.models.enums import (
     ProgramType,
 )
 from apps.potential.models.list_page import CandidateRow, ListPageData
+from apps.potential.services.track_state.question_state import QuestionStateKind
 from libs.core.timezone import business_today
 from libs.telegram.colored_button import ButtonStyle, styled_button
 from libs.telegram.edit_message import edit_message
@@ -74,6 +78,22 @@ def _append_idle_plan_hint(state_lines: list[str], row: CandidateRow) -> None:
     state lines (no-op when nothing remains)."""
     hint_ru, hint_uz = plan_hint_for_row(row)
     block = format_full_text_block(full_ru=hint_ru, full_uz=hint_uz)
+    if block:
+        state_lines.append(block)
+
+
+def _append_question_line(
+    state_lines: list[str], row: CandidateRow, today: date
+) -> None:
+    """f9 §4.10 / clarify 11: an OPEN doctor question shows on the list row with
+    its expandable (a CLOSED ruling reaches the list through the 💤 winner)."""
+    if row.question.kind is not QuestionStateKind.OPEN:
+        return
+    line = build_question_line(row.question, today)
+    if line is None:
+        return
+    state_lines.append(line.text)
+    block = format_full_text_block(full_ru=line.full_ru, full_uz=line.full_uz)
     if block:
         state_lines.append(block)
 
@@ -123,14 +143,28 @@ def build_list_text(data: ListPageData, *, today: date | None = None) -> str:  #
         )
         group = row.priority_group
         icon = _PROGRAM_ICONS.get(row.effective_program or "", "")
-        if group == PriorityGroup.NEW:
+        if group == PriorityGroup.NEW and row.question.kind is not (
+            QuestionStateKind.OPEN
+        ):
             lines.append(ListTemplates.row(index=i, name=display_name, is_new=True))
+        elif group == PriorityGroup.NEW:
+            # The 🆕 template ignores state_lines by construction, so a new girl
+            # with an open question rides the state-lines arm instead — the
+            # question must be visible regardless of priority group.
+            sl: list[str] = []
+            _append_question_line(sl, row, today)
+            lines.append(
+                ListTemplates.row(
+                    index=i, name=display_name, state_lines=sl, program_icon=icon
+                )
+            )
         elif group == PriorityGroup.IDLE:
             idle_line, idle_full = build_idle_line(row, today)
             sl = [idle_line]
             if idle_full:
                 sl.append(idle_full)
             _append_idle_plan_hint(sl, row)
+            _append_question_line(sl, row, today)
             lines.append(
                 ListTemplates.row(
                     index=i, name=display_name, state_lines=sl, program_icon=icon
@@ -146,6 +180,18 @@ def build_list_text(data: ListPageData, *, today: date | None = None) -> str:  #
                 if idle_full:
                     sl.append(idle_full)
                 _append_idle_plan_hint(sl, row)
+                _append_question_line(sl, row, today)
+                lines.append(
+                    ListTemplates.row(
+                        index=i, name=display_name, state_lines=sl, program_icon=icon
+                    )
+                )
+            elif row.question.kind is QuestionStateKind.OPEN:
+                # An open question joins her stage's MAIN line only — the
+                # stage view's expandables/badges are deliberately dropped
+                # to keep the list row short.
+                sl = [view.main_line]
+                _append_question_line(sl, row, today)
                 lines.append(
                     ListTemplates.row(
                         index=i, name=display_name, state_lines=sl, program_icon=icon

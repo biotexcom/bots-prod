@@ -53,6 +53,8 @@ class ObserverProposalKind(StrEnum):
     VERDICT = "verdict"
     REPEAT_ENTRY = "repeat_entry"
     PROGRAM_SWITCH = "program_switch"
+    # f9 §4.5: a doctor's ruling on a pre-entry question (before any workup).
+    PRE_ENTRY = "pre_entry"
     CLARIFY = "clarify"
 
 
@@ -201,6 +203,7 @@ _PAYLOAD_MODEL_BY_KIND: dict[
     ObserverProposalKind.VERDICT: DecisionPayload,
     ObserverProposalKind.REPEAT_ENTRY: DecisionPayload,
     ObserverProposalKind.PROGRAM_SWITCH: DecisionPayload,
+    ObserverProposalKind.PRE_ENTRY: DecisionPayload,
     ObserverProposalKind.CLARIFY: ClarifyPayload,
 }
 
@@ -656,13 +659,14 @@ def build_observer_state_lines(
     return lines
 
 
-# The three decision kinds whose confirm the DUTY DOCTOR presses (f8a §4.1) —
+# The decision kinds whose confirm the DUTY DOCTOR presses (f8a §4.1, f9 §4.5) —
 # a CLARIFY / RELAY_OUT raise never carries a hook-stamped decision presser.
 _DECISION_HOOK_KINDS: frozenset[ObserverProposalKind] = frozenset(
     {
         ObserverProposalKind.VERDICT,
         ObserverProposalKind.REPEAT_ENTRY,
         ObserverProposalKind.PROGRAM_SWITCH,
+        ObserverProposalKind.PRE_ENTRY,
     }
 )
 

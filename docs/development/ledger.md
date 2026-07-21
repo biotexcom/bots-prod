@@ -41,3 +41,9 @@
   success; 17 ruff errors are pre-existing test-file debt in apps/, not mine); DRY gate 1 NEW
   clone inside `apps/lab/services/intake_queue_poller.py` — not my phase (0 of 39 changed files
   under apps/; file last touched 904d8ab1 f8c). This ledger written; hand-off next.
+
+## Merge note (Post-work session, 2026-07-21)
+- citation-sweep: docs/development/handoff/conveyor-2-questions.md +
+  docs/development/plans/2026-07-09-conveyor-2-doctor-design.md → 0 hits in the merged tree
+  (deletions inherited from master's f9 Post-work close 4a236c4d, which ran its own sweep;
+  this merge only propagates them onto the worktree branch).

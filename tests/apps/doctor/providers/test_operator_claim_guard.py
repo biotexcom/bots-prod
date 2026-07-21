@@ -1,0 +1,45 @@
+"""Doctor observer claim-guard wiring — the relay silent-drop seatbelt.
+
+The doctor brain is instructed to reply `[[SILENT: proposal posted]]` ONLY
+after a returned `propose_relay` call (CLAUDE.md + 1-observer.md). The guard
+enforces exactly that contract at runtime; these tests pin the config to the
+brain text (drift-lock) and the provider to the guard (source grep, testing
+§27)."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from apps.doctor.providers.operator import doctor_claim_guard
+
+_REPO = Path(__file__).resolve().parents[4]
+
+
+def test_claim_matches_relay_tool() -> None:
+    guard = doctor_claim_guard()
+    claims = guard._claims
+    assert len(claims) == 1
+    claim = claims[0]
+    assert claim.claim_substring == "[[SILENT: proposal posted"
+    assert claim.required_tools == frozenset({"propose_relay"})
+    assert "propose_relay" in claim.retry_reason
+    assert claim.alert_event == "doctor_claim_without_tool_call"
+
+
+def test_claim_substring_pinned_to_brain_contract() -> None:
+    # If the brain marker wording ever changes, the guard must change WITH it
+    # — otherwise the seatbelt is silently disarmed.
+    brain = (_REPO / "ai/surfaces/doctor-operator/CLAUDE.md").read_text(
+        encoding="utf-8"
+    )
+    claim = doctor_claim_guard()._claims[0]
+    assert claim.claim_substring in brain
+
+
+def test_provider_passes_guard_hooks() -> None:
+    src = (_REPO / "apps/doctor/providers/operator.py").read_text(encoding="utf-8")
+    assert re.search(r"hooks=doctor_claim_guard\(\)\.hooks\(\)", src)
+    # The guard retry needs turn headroom — the default cap (3) can cut the
+    # cured tool call short (belt-proven 2026-07-21).
+    assert re.search(r"max_turns=5", src)

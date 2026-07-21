@@ -243,8 +243,9 @@ class TestArchiveCallbackButtonColor:
         assert btn is not None
         assert btn.style == "danger"
 
-    def test_doctor_rejected_archive_primary_return_danger(self) -> None:
-        """Bug 10: after doctor rejection, archive=primary, return=danger."""
+    def test_doctor_rejected_keeps_archive_and_drops_return(self) -> None:
+        """f9 §4.8: the stop card keeps 🗑 Архив (the one intended exit) and
+        REMOVES ↩️ Вернуть — it is no longer a red button, it is gone."""
         kb = build_main_card_keyboard(
             _card(
                 doctor_1st=Doctor1stState(
@@ -253,11 +254,10 @@ class TestArchiveCallbackButtonColor:
             ),
         )
         archive_btn = _find_button(kb, "🗑")
-        return_btn = _find_button(kb, "↩️")
         assert archive_btn is not None
-        assert return_btn is not None
         assert getattr(archive_btn, "style", None) != "danger"
-        assert return_btn.style == "danger"
+        texts = [b.text for row in kb.inline_keyboard for b in row]
+        assert not any("↩️" in t for t in texts)
 
     def test_all_closed_buttons_default(self) -> None:
         kb = build_main_card_keyboard(

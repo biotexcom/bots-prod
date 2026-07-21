@@ -1,9 +1,10 @@
-# dry cards — libs/llm/capture zone
+# dry cards — libs/llm zone
 
 ## Contents
 - `libs.llm.capture.model` — brain-dialog capture value types + vocabularies
 - `libs.llm.capture.repo` — raw asyncpg layer under the dialog recorder
 - `libs.llm.capture.recorder` — the ONE brain-conversation writer
+- `libs.llm.hooks.claim_guard` — claimed-action seatbelt (SDK Stop/PostToolUse hooks)
 
 ### libs.llm.capture.model
 `libs/llm/capture/model.py`
@@ -54,3 +55,26 @@
   not conversations — the swallow-failure PATTERN is shared, the home is not).
 - **Example:** `h = await recorder.open(meta); h.record_turn(TurnActor.BRAIN,
   TurnKind.BRAIN_REPLY, {"text": ans}); h.close(DialogOutcome.ANSWERED)`.
+
+### libs.llm.hooks.claim_guard
+`libs/llm/hooks/claim_guard.py`
+- **Use when:** a brain's final text can CLAIM a silent action that a tool call
+  must have performed (the doctor observer's `[[SILENT: proposal posted]]` ↔
+  `propose_relay` — the f8b relay silent-drop). Build a `ClaimGuard([ToolClaim(
+  claim_substring=…, required_tools=…, retry_reason=…, alert_event=…)],
+  surface=…)` in the surface's provider and pass `hooks=guard.hooks()` to its
+  `ClaudeProcessManager`. A violating Stop is blocked ONCE with the retry
+  reason (the brain finishes the SAME turn, context hot); a repeat violation
+  passes LOUDLY — `logger.error(alert_event)` → error topic. `stop_hook_active`
+  caps the loop at one retry.
+- **Extension points:** one `ToolClaim` per claim↔tool contract; `required_tools`
+  names the BARE tool (namespaced `mcp__*__<tool>` calls match by suffix);
+  `alert_event` keeps each surface's own analytics key. Reads the final text
+  from the CLI's `last_assistant_message` Stop field (CLI 2.1.216); a missing
+  field logs `claim_guard_no_final_text` (guard disarmed loudly, never silently).
+- **NOT for / do not merge with:** the collapse form (the brain calls a
+  DIFFERENT tool and folds the relay into it — no said-vs-done contradiction,
+  polygon material); generic `[[SILENT: <reason>]]` passes (no claim — the lab
+  operator has nothing to guard today, so it is NOT wired); `libs.flows.
+  brain_dialog` marker parsing (post-turn rendering, not in-turn enforcement).
+- **Example** (doctor operator provider): `hooks=doctor_claim_guard().hooks()`.

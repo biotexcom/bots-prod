@@ -29,11 +29,14 @@ if TYPE_CHECKING:
 
 
 class DecisionKind(StrEnum):
-    """The three decision kinds the matrix gates (f7 §4.5)."""
+    """The decision kinds the matrix gates (f7 §4.5, f9 §4.5)."""
 
     VERDICT = "verdict"
     REPEAT_ENTRY = "repeat_entry"
     PROGRAM_SWITCH = "program_switch"
+    # f9 §4.5: doctor + chief decide in group 1 (the nurse branch below stays
+    # repeat-entry-only, so no matrix change is needed for this member).
+    PRE_ENTRY = "pre_entry"
 
 
 def resolve_press_actor(

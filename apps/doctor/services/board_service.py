@@ -49,6 +49,7 @@ from apps.doctor.features.board.render import (
     ensure_verdict_keyboard,
     force_ru,
     jump_link,
+    question_board_keyboard,
     topic_title,
     verdict_glyphs,
     verdict_tail,
@@ -74,6 +75,7 @@ from libs.flows.delivered_refs import (
     DeliveredRefsRepo,
     record_delivered_ref,
 )
+from libs.lab_link import LabLinkProgram
 from libs.telegram.media_albums import FilePair, post_file_albums
 from libs.topics.topic_service import GENERAL_THREAD_ID, TopicService, is_thread_gone
 
@@ -91,6 +93,10 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 _ALBUM_MAX = 10  # sendMediaGroup hard limit
+
+# f9 §4.3/§4.9: the question-stage title vocabulary — ❓ open → 🟢 allowed /
+# 🔴 denied / 🚫 withdrawn before an answer → 🔵 once she enters real workup.
+_QUESTION_GLYPH = "❓"
 
 # The «degrade, never fail» set for a surface repaint after a COMMITTED verdict
 # (error-handling.md §5 — transient-complete): BadRequest/Forbidden alone is the
@@ -146,6 +152,17 @@ def _reply_to(message_id: int | None) -> ReplyParameters | None:
     if message_id is None:
         return None
     return ReplyParameters(message_id=message_id, allow_sending_without_reply=True)
+
+
+def _question_caption(header: CaseHeader, glyph: str) -> str:
+    """The `{glyph} {board_caption}` question-stage caption — shared by
+    `_post_question_card` and `repaint_question_stage` (f9 §4.3/§4.6-3)."""
+    caption = board_caption(
+        program=header.program,
+        girl_name=header.girl_name,
+        dispatch_date=business_today(),
+    )
+    return f"{glyph} {caption}"
 
 
 def _file_delivered_ref(
@@ -218,9 +235,16 @@ class DoctorBoardService:
             manager=manager,
             checklist=[s.label_ru for s in cs.slots if s.files],
         )
-        if snapshot.header is None:
+        if snapshot.header is None or snapshot.header.passport_file_id is None:
+            # f9 §4.4 (clarify 5): a QUESTION-born case already carries a
+            # passport-less header. Real dispatch upgrades it to the full
+            # CollectedSet header and ends the question stage — otherwise she
+            # would keep text-card anchors and a ❓ title through her workup.
             await self._case_repo.apply_to_snapshot(
-                case.id, lambda s: s.model_copy(update={"header": header})
+                case.id,
+                lambda s: s.model_copy(
+                    update={"header": header, "question_glyph": None}
+                ),
             )
         # ф6 §4.8-3: chain every round ≥2 to the previous round's cards; a
         # secondary (re-take) round also carries the previous verdict tail.
@@ -248,6 +272,38 @@ class DoctorBoardService:
                 ),
                 icon_custom_emoji_id=PROGRAM_TOPIC_ICON.get(cs.program),
             )
+            # grill §5.6: dispatch used to be the only topic creator, so nothing
+            # ever re-titled. A question-born topic already exists under any
+            # question-stage glyph (❓/🟢/🔴/🚫) — re-title it unconditionally
+            # (idempotent on the normal path).
+            try:
+                await self._sender.edit_forum_topic(
+                    cfg.tg_group_id,
+                    thread_id,
+                    name=topic_title(
+                        passport_name=cs.passport_name,
+                        girl_name=girl_name,
+                        manager=manager,
+                    ),
+                )
+            except TelegramBadRequest as exc:
+                # Both server spellings, the lab-rename precedent: a re-title
+                # that changes nothing is the normal freshly-created-topic path
+                # and stays quiet. Any OTHER bad request is a real failure and
+                # must reach the error topic, not vanish here.
+                low = exc.message.lower()
+                if "not modified" in low or "not_modified" in low:
+                    logger.debug("doctor_topic_retitle_noop", case_id=case.id)
+                else:
+                    logger.error(
+                        "doctor_topic_retitle_failed",
+                        case_id=case.id,
+                        error=exc.message,
+                    )
+            except _DEGRADE_ERRORS as exc:
+                logger.error(
+                    "doctor_topic_retitle_failed", case_id=case.id, error=str(exc)
+                )
             topic_card_mid = await self._post_anchor(
                 case.id, cfg, thread_id, header, tail=tail, reply=topic_reply
             )
@@ -258,6 +314,136 @@ class DoctorBoardService:
         )
         return CaseSurface(
             board_mid=board_mid, thread_id=thread_id, topic_card_mid=topic_card_mid
+        )
+
+    async def open_question_surface(
+        self,
+        *,
+        case: DoctorCase,
+        cfg: DoctorGroupConfig,
+        program: LabLinkProgram,
+        girl_name: str,
+        manager: str | None,
+        passport_file_id: str | None,
+    ) -> int:
+        """f9 §4.3 scene 1: birth the girl's topic from a QUESTION, before any
+        workup. ❓ title, a pinned first-stage card (photo when the system holds
+        her passport, text otherwise) with no buttons, and EXACTLY ONE board
+        card carrying only the 📂 jump button. Returns the thread id."""
+        force_ru()
+        snapshot = await self._case_repo.read_snapshot(case.id)
+        header = snapshot.header or CaseHeader(
+            passport_file_id=passport_file_id,
+            program=program,
+            girl_name=girl_name,
+            passport_name=None,
+            manager=manager,
+            checklist=[],
+        )
+        if snapshot.header is None:
+            await self._case_repo.apply_to_snapshot(
+                case.id, lambda s: s.model_copy(update={"header": header})
+            )
+        with bound_contextvars(flow_run_id=str(uuid4())):
+            logger.info("doctor_topic_opened_started", case_id=case.id)
+            thread_id = await self._topics.ensure_personal_topic(
+                group_id=cfg.tg_group_id,
+                key=f"case:{case.id}",
+                name=topic_title(
+                    passport_name=None,
+                    girl_name=girl_name,
+                    manager=manager,
+                    glyphs=_QUESTION_GLYPH,
+                ),
+                icon_custom_emoji_id=PROGRAM_TOPIC_ICON.get(program),
+            )
+            card_mid = await self._post_question_card(
+                cfg, thread_id, header, glyph=_QUESTION_GLYPH
+            )
+            await self._sender.pin_chat_message(cfg.tg_group_id, card_mid)
+            board_mid = await self._post_question_card(
+                cfg,
+                GENERAL_THREAD_ID,
+                header,
+                glyph=_QUESTION_GLYPH,
+                kb=question_board_keyboard(
+                    case_id=case.id, jump_url=jump_link(cfg.tg_group_id, thread_id)
+                ),
+            )
+            await self._case_repo.set_topic_thread(case.id, thread_id, created_by=0)
+            await self._case_repo.apply_to_snapshot(
+                case.id,
+                lambda s: s.model_copy(
+                    update={
+                        "question_board_mid": board_mid,
+                        "question_card_mid": card_mid,
+                        "question_glyph": _QUESTION_GLYPH,
+                        # Recorded only — no reader consumes this list today;
+                        # the post-sweep rebuild re-pins its freshly-posted
+                        # cards directly (`_rebuild_rounds`).
+                        "pinned_message_ids": [*s.pinned_message_ids, card_mid],
+                    }
+                ),
+            )
+            logger.info(
+                "doctor_question_surface_opened",
+                case_id=case.id,
+                thread_id=thread_id,
+                card_mid=card_mid,
+                board_mid=board_mid,
+            )
+            logger.info("doctor_topic_opened_completed", case_id=case.id)
+        return thread_id
+
+    async def _post_question_card(
+        self,
+        cfg: DoctorGroupConfig,
+        thread_id: int,
+        header: CaseHeader,
+        *,
+        glyph: str,
+        kb: InlineKeyboardMarkup | None = None,
+    ) -> int:
+        """The first-stage / board question card: `{glyph} {board_caption}`,
+        photo when her passport is on file, plain text otherwise (§0 clar. 4)."""
+        msg = await self._post_photo_or_text(
+            cfg, thread_id, header, caption=_question_caption(header, glyph), kb=kb
+        )
+        return msg.message_id
+
+    async def _post_photo_or_text(
+        self,
+        cfg: DoctorGroupConfig,
+        thread_id: int,
+        header: CaseHeader,
+        *,
+        caption: str,
+        kb: InlineKeyboardMarkup | None,
+        reply: ReplyParameters | None = None,
+    ) -> Message:
+        """Post the passport photo as the card when the header holds one, plain
+        text otherwise (f9 §4.3 — a question-born header may hold no photo).
+        `post_card_photo` requires a keyboard, so a missing `kb` falls back to
+        the empty-buttons sentinel; the text arm passes `kb` straight through
+        (aiogram's `reply_markup` already accepts `None`). Shared by
+        `_post_question_card` and `_post_anchor`."""
+        if header.passport_file_id is not None:
+            return await post_card_photo(
+                self._sender,
+                group_id=cfg.tg_group_id,
+                thread_id=thread_id,
+                photo=header.passport_file_id,
+                caption=caption,
+                kb=kb or InlineKeyboardMarkup(inline_keyboard=[]),
+                reply_parameters=reply,
+            )
+        return await self._sender.send_message(
+            cfg.tg_group_id,
+            message_thread_id=thread_id,
+            text=caption,
+            parse_mode="HTML",
+            reply_markup=kb,
+            reply_parameters=reply,
         )
 
     async def _post_board_card(
@@ -308,20 +494,19 @@ class DoctorBoardService:
         """Post + pin the passport card as the topic anchor. Returns its id.
         The keyboard comes from `ensure_verdict_keyboard` — the ONE derivation
         the tap handlers use too (ф5 G6), so a rebuilt topic of a decided case
-        never resurrects the kind buttons."""
-        msg = await post_card_photo(
-            self._sender,
-            group_id=cfg.tg_group_id,
-            thread_id=thread_id,
-            photo=header.passport_file_id,
-            caption=board_caption(
+        never resurrects the kind buttons. f9 §4.3: a case BORN from a question
+        may hold no passport photo, so the anchor has a text arm too."""
+        caption = (
+            board_caption(
                 program=header.program,
                 girl_name=header.girl_name,
                 dispatch_date=business_today(),
             )
-            + tail,
-            kb=ensure_verdict_keyboard(case_id=case_id, rnd=rnd, committed=committed),
-            reply_parameters=reply,
+            + tail
+        )
+        kb = ensure_verdict_keyboard(case_id=case_id, rnd=rnd, committed=committed)
+        msg = await self._post_photo_or_text(
+            cfg, thread_id, header, caption=caption, kb=kb, reply=reply
         )
         await self._sender.pin_chat_message(cfg.tg_group_id, msg.message_id)
         logger.info(
@@ -351,6 +536,13 @@ class DoctorBoardService:
                 passport_name=header.passport_name,
                 girl_name=header.girl_name,
                 manager=header.manager,
+                # f9 §4.4: a healed question topic is reborn under its TRUE
+                # glyph (❓/🟢/🔴/🚫), never the workup 🔵.
+                **(
+                    {"glyphs": snapshot.question_glyph}
+                    if not snapshot.rounds and snapshot.question_glyph
+                    else {}
+                ),
             ),
             icon_custom_emoji_id=PROGRAM_TOPIC_ICON.get(header.program),
         )
@@ -388,6 +580,20 @@ class DoctorBoardService:
         rounds pass committed=True so their kind buttons never resurrect; only the
         LATEST round keeps its live keyboard, and only its verdict_message_id is
         recorded on the snapshot (the _heal_verdict belt then no-ops)."""
+        if not snapshot.rounds:
+            # f9 §4.4: a question-born case has no round to walk — re-post and
+            # re-pin its first-stage card so the healed topic is never bodyless.
+            mid = await self._post_question_card(
+                cfg,
+                thread_id,
+                header,
+                glyph=snapshot.question_glyph or _QUESTION_GLYPH,
+            )
+            await self._sender.pin_chat_message(cfg.tg_group_id, mid)
+            await self._case_repo.apply_to_snapshot(
+                case_id, lambda s: s.model_copy(update={"question_card_mid": mid})
+            )
+            return
         verdicts = {
             cv.round_no: cv for cv in await self._case_repo.verdicts_committed(case_id)
         }
@@ -675,6 +881,99 @@ class DoctorBoardService:
             round_no=latest.no,
             kind=kind,
             message_id=verdict_mid,
+        )
+
+    async def commit_question_ruling_surface(
+        self, *, case_id: int, allow: bool
+    ) -> None:
+        """f9 §4.6 steps 3-4 (on ✅, under the topic lock; the event is already
+        committed): repaint the question surfaces ❓→🟢/🔴 (question-stage cases
+        only), then clear `pending_question` + touch — so the 12h sweep clock
+        restarts from the answer (item 16).
+
+        The repaints DEGRADE (a stale card must never undo a recorded ruling);
+        the clear PROPAGATES — losing it would hold the topic forever."""
+        force_ru()
+        glyph = "🟢" if allow else "🔴"
+        case = await self._case_repo.get(case_id)
+        if case is not None:
+            snapshot = await self._case_repo.read_snapshot(case_id)
+            if not snapshot.rounds and snapshot.header is not None:
+                await self.repaint_question_stage(case_id, glyph=glyph)
+            # Scene 2 (she already has rounds): NO repaint — the title shows
+            # her workup stage, not the question (item 14 / §4.9 mirror).
+        await self._case_repo.set_pending_question(case_id, value=False)
+
+    async def repaint_question_stage(self, case_id: int, *, glyph: str) -> None:
+        """Flip the question-stage glyph on both cards and the topic title
+        (f9 §4.6-3 / §4.9). Each target degrades on its own — a failed repaint
+        is logged to the error topic, never raised."""
+        force_ru()
+        snapshot = await self._case_repo.read_snapshot(case_id)
+        header = snapshot.header
+        case = await self._case_repo.get(case_id)
+        if header is None or case is None:
+            return
+        cfg = self._cfg_for_doctor(case)
+        caption = _question_caption(header, glyph)
+        thread_id = case.topic_thread_id
+        jump_url = jump_link(cfg.tg_group_id, thread_id) if thread_id else None
+        targets: tuple[tuple[str, int | None, InlineKeyboardMarkup | None], ...] = (
+            ("topic_card", snapshot.question_card_mid, None),
+            (
+                "board_card",
+                snapshot.question_board_mid,
+                question_board_keyboard(case_id=case_id, jump_url=jump_url),
+            ),
+        )
+        for target, mid, kb in targets:
+            if mid is None:
+                continue
+            try:
+                if header.passport_file_id is not None:
+                    await self._sender.edit_message_caption(
+                        cfg.tg_group_id,
+                        mid,
+                        caption,
+                        parse_mode="HTML",
+                        reply_markup=kb,
+                    )
+                else:
+                    await self._sender.edit_message_text(
+                        cfg.tg_group_id,
+                        mid,
+                        caption,
+                        parse_mode="HTML",
+                        reply_markup=kb,
+                    )
+            except _DEGRADE_ERRORS as exc:
+                logger.error(
+                    "question_ruling_repaint_failed",
+                    case_id=case_id,
+                    target=target,
+                    error=str(exc),
+                )
+        if thread_id is not None:
+            try:
+                await self._sender.edit_forum_topic(
+                    cfg.tg_group_id,
+                    thread_id,
+                    name=topic_title(
+                        passport_name=header.passport_name,
+                        girl_name=header.girl_name,
+                        manager=header.manager,
+                        glyphs=glyph,
+                    ),
+                )
+            except _DEGRADE_ERRORS as exc:
+                logger.error(
+                    "question_ruling_repaint_failed",
+                    case_id=case_id,
+                    target="title",
+                    error=str(exc),
+                )
+        await self._case_repo.apply_to_snapshot(
+            case_id, lambda s: s.model_copy(update={"question_glyph": glyph})
         )
 
     async def _repaint_decided(

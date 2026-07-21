@@ -308,3 +308,34 @@ async def test_get_or_create_persists_group_db_id_and_by_thread_reads_it(
     )
     by_thread = await repo.by_thread(77, frozenset({doctor_id}))
     assert by_thread is not None and by_thread.group_db_id == group_db_id
+
+
+async def test_set_pending_question_holds_then_releases_the_sweep(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    # f9 §4.3 item 16: an unanswered question holds the topic, and the 12h
+    # clock restarts from the answer (the setter touches last_activity_at).
+    contact_id = await _seed_contact(db_pool)
+    doctor_id = await _seed_doctor(db_pool)
+    repo = DoctorCaseRepository(db_pool)
+    case = await repo.get_or_create(
+        contact_id=contact_id, doctor_id=doctor_id, group_db_id=None
+    )
+    await repo.set_topic_thread(case.id, 100, created_by=1)
+    await db_pool.execute(
+        "UPDATE call_bot.doctor_cases SET last_activity_at = now() - interval '2 days' "
+        "WHERE id=$1",
+        case.id,
+    )
+    cutoff = now_tashkent() - timedelta(hours=12)
+
+    await repo.set_pending_question(case.id, value=True)
+    assert case.id not in {r.case_id for r in await repo.overdue_topics(cutoff)}
+
+    await repo.set_pending_question(case.id, value=False)
+    # The clear TOUCHES the case, so the clock counts from the answer — the
+    # 2-day-old idleness must NOT make it instantly sweepable.
+    assert case.id not in {r.case_id for r in await repo.overdue_topics(cutoff)}
+    fresh = await repo.get(case.id)
+    assert fresh is not None
+    assert fresh.pending_question is False

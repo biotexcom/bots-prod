@@ -205,6 +205,20 @@ class DoctorCaseRepository:
             case_id,
         )
 
+    async def set_pending_question(self, case_id: int, *, value: bool) -> None:
+        """f9 §4.3 item 16: hold or release the sweep on an open doctor question.
+
+        The write TOUCHES `last_activity_at` in the same statement, so clearing
+        the hold restarts the 12h idle clock FROM the answer — a case that sat
+        two days waiting for the doctor is not instantly sweepable the moment he
+        rules."""
+        await self._pool.execute(
+            "UPDATE call_bot.doctor_cases "
+            "SET pending_question=$2, last_activity_at=now() WHERE id=$1",
+            case_id,
+            value,
+        )
+
     async def overdue_topics(self, cutoff: datetime) -> list[DoctorOverdueRow]:
         """Cases with a live topic, no pending question, idle since before cutoff."""
         rows = await self._pool.fetch(

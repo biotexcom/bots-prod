@@ -94,3 +94,13 @@ The per-stage folds read events in `(created_at, id)` order, so swapping them wo
 `pending_doctor_verdict` (`services/track_state/pending_verdict.py`) blocks
 `close_send` while a verdict is pending (`ProducerMsg.close_pending_verdict`, RU/UZ).
 The doctor-side machinery is in `system/apps/doctor/core.md`.
+
+
+## f9 — the question line beside the doctor lines
+
+`render/question_line.py::build_question_line` appends the girl's doctor-question
+line after the doctor lines in `build_all_track_lines`. It uses the same
+`TrackLine`, the same `format_day_month_short` and the same
+`format_full_text_block` expandable as its siblings; the state comes from
+`compute_question_state` (the ONE fold). Detail:
+`system/apps/doctor/questions.md`.

@@ -146,6 +146,54 @@ async def _poll_one_row(
     await _finish_retry(repo, intake, cfg, row, now=now)
 
 
+async def _close_retry(
+    repo: LabRepository,
+    intake: LabIntakeService,
+    cfg: LabConfig,
+    row: QueueRow,
+    *,
+    resolved: bool,
+    now: datetime,
+    done_outcome: str,
+    fail_outcome: str,
+) -> None:
+    """The shared done / dead-letter / bump tail of a poller pass (f9 row 17 —
+    a mechanical in-file dedup): resolved → `mark_done` + INFO(done_outcome);
+    attempts cap → `mark_dead` + ERROR + the dead-letter notice (never silent
+    toward the lab worker, f8c row 24); else `bump_attempt` + INFO(fail_outcome).
+
+    The callers keep their OWN preludes and their own `outcome` values — those
+    are stable analytics keys (logging.md §8)."""
+    if resolved:
+        await repo.mark_done(row.id)
+        logger.info("lab_intake_retry", queue_id=row.id, outcome=done_outcome)
+        return
+    if row.attempts + 1 >= MAX_ATTEMPTS:
+        await repo.mark_dead(row.id)
+        # never silent: ERROR reaches the error topic via TelegramErrorHandler
+        logger.error(
+            "lab_intake_retry_dead",
+            queue_id=row.id,
+            file_id=row.file_id,
+            attempts=row.attempts + 1,
+        )
+        await intake.post_notice(
+            cfg.group_id,
+            row.thread_id,
+            row.source_message_id,
+            BoardTemplates.dead_letter_line(),
+        )
+        return
+    seconds = retry_seconds(row.category)
+    await repo.bump_attempt(row.id, now + timedelta(seconds=seconds))
+    logger.info(
+        "lab_intake_retry",
+        queue_id=row.id,
+        outcome=fail_outcome,
+        attempts=row.attempts + 1,
+    )
+
+
 async def _finish_repaint(
     repo: LabRepository,
     intake: LabIntakeService,
@@ -161,30 +209,18 @@ async def _finish_repaint(
     never re-read."""
     if outcome.posted_message_id is not None:
         await repo.set_queue_reply(row.id, outcome.posted_message_id)
-    if not outcome.final_check_error:
-        await repo.mark_done(row.id)
-        logger.info("lab_intake_retry", queue_id=row.id, outcome="repainted")
-        return
-    if row.attempts + 1 >= MAX_ATTEMPTS:
-        await repo.mark_dead(row.id)
-        logger.error(
-            "lab_intake_retry_dead",
-            queue_id=row.id,
-            file_id=row.file_id,
-            attempts=row.attempts + 1,
-        )
-        await intake.post_notice(
-            cfg.group_id,
-            row.thread_id,
-            row.source_message_id,
-            BoardTemplates.dead_letter_line(),
-        )
-        return
-    # H1: the completeness check still fails — bump so the poller re-attempts
-    # it (never re-reads the file; bounded by the cap).
-    seconds = retry_seconds(row.category)
-    await repo.bump_attempt(row.id, now + timedelta(seconds=seconds))
-    logger.info("lab_intake_retry", queue_id=row.id, outcome="final_check_failed")
+    # H1 on the bump arm: the completeness check still fails — the shared tail
+    # bumps so the poller re-attempts it (never re-reads the file; capped).
+    await _close_retry(
+        repo,
+        intake,
+        cfg,
+        row,
+        resolved=not outcome.final_check_error,
+        now=now,
+        done_outcome="repainted",
+        fail_outcome="final_check_failed",
+    )
 
 
 async def _finish_retry(
@@ -209,32 +245,15 @@ async def _finish_retry(
         attempt=row.attempts + 1,
         queue_row_id=row.id,  # so a freshly-posted outcome is persisted (#2)
     )
-    if resolved:
-        await repo.mark_done(row.id)
-        logger.info("lab_intake_retry", queue_id=row.id, outcome="done")
-        return
-    if row.attempts + 1 >= MAX_ATTEMPTS:
-        await repo.mark_dead(row.id)
-        # never silent: ERROR reaches the error topic via TelegramErrorHandler
-        logger.error(
-            "lab_intake_retry_dead",
-            queue_id=row.id,
-            file_id=row.file_id,
-            attempts=row.attempts + 1,
-        )
-        # ...and never silent toward the lab worker: POST the resend line as a
-        # fresh reply to the file (f8c row 24 — the dead path is not silent).
-        await intake.post_notice(
-            cfg.group_id,
-            row.thread_id,
-            row.source_message_id,
-            BoardTemplates.dead_letter_line(),
-        )
-        return
-    seconds = retry_seconds(row.category)
-    await repo.bump_attempt(row.id, now + timedelta(seconds=seconds))
-    logger.info(
-        "lab_intake_retry", queue_id=row.id, outcome="bumped", attempts=row.attempts + 1
+    await _close_retry(
+        repo,
+        intake,
+        cfg,
+        row,
+        resolved=resolved,
+        now=now,
+        done_outcome="done",
+        fail_outcome="bumped",
     )
 
 

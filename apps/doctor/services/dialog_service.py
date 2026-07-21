@@ -239,23 +239,42 @@ class DoctorDialogService:
         case = topic.case
         snapshot = await self._case_repo.read_snapshot(case.id)
         header = snapshot.header
-        latest = latest_round(snapshot)
-        cs = await self._collected.collected_set(latest.send_id if latest else 0)
         facts = await self._history.case_brain_facts(case.contact_id)
-        duty = self._routing_duty(case)
-        program = header.program if header is not None else cs.program
-        name = (
-            (header.passport_name or header.girl_name)
-            if header is not None
-            else (cs.passport_name or "—")
-        )
-        state_block = build_verdict_state(
-            case=case,
-            snapshot=snapshot,
-            cs=cs,
-            facts=facts,
-            duty=duty.value if duty is not None else "surrogate_verdict",  # type: ignore[arg-type]
-        )
+        if not snapshot.rounds:
+            # f9 §4.4 / grill §5.2: a QUESTION-born case has no delivered round.
+            # Asking the lab for `send_id=0` is what used to crash here, so this
+            # branch never touches the CollectedSet at all.
+            program = header.program if header is not None else ""
+            name = (
+                (header.passport_name or header.girl_name)
+                if header is not None
+                else "—"
+            )
+            state_block = "\n".join(
+                line
+                for line in (
+                    "pre-entry question stage — no delivered set yet",
+                    facts.age_line_ru,
+                )
+                if line
+            )
+        else:
+            latest = latest_round(snapshot)
+            cs = await self._collected.collected_set(latest.send_id if latest else 0)
+            duty = self._routing_duty(case)
+            program = header.program if header is not None else cs.program
+            name = (
+                (header.passport_name or header.girl_name)
+                if header is not None
+                else (cs.passport_name or "—")
+            )
+            state_block = build_verdict_state(
+                case=case,
+                snapshot=snapshot,
+                cs=cs,
+                facts=facts,
+                duty=duty.value if duty is not None else "surrogate_verdict",  # type: ignore[arg-type]
+            )
         chat_id = topic.cfg.tg_group_id
         observer_lines = build_observer_state_lines(
             pending=await self._proposals.pending_for_topic(chat_id, thread_id),
@@ -279,7 +298,9 @@ class DoctorDialogService:
         snapshot = await self._case_repo.read_snapshot(topic.case.id)
         facts = await self._history.case_brain_facts(topic.case.contact_id)
         return build_expected_line(
-            snapshot=snapshot, plan_remaining_ru=facts.plan_remaining_ru
+            snapshot=snapshot,
+            plan_remaining_ru=facts.plan_remaining_ru,
+            open_question=bool(facts.open_questions_ru),
         )
 
     async def evidence_pairs(

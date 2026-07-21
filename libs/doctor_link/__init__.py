@@ -54,6 +54,26 @@ class DispatchResult:
     slots: tuple[tuple[str, str], ...]  # C16 — (slot_id, label_ru) for HISTORY
 
 
+@dataclass(frozen=True, slots=True)
+class QuestionAsk:
+    """One doctor-bound question about a girl, as it crosses the seam (f9 §4.3).
+
+    A payload rather than nine keyword arguments: the girl's identity, the
+    asking manager and the ride-along files travel together, and the caller
+    cannot silently transpose two of them.
+    """
+
+    contact_id: int
+    program: LabLinkProgram
+    text_ru: str
+    sender_name: str
+    sender_id: int | None
+    girl_name: str
+    manager: str | None
+    passport_file_id: str | None
+    files: Sequence[tuple[str, str]] = ()  # (file_id, "photo"|"document")
+
+
 class DoctorDispatcher(Protocol):
     """Deliver a collected girl's card + files into the right doctor's group."""
 
@@ -85,6 +105,28 @@ class DoctorDispatcher(Protocol):
         """f7 §4.11 (Clarify 5): post the manager's named message into the
         girl's case topic for `duty`; returns the posted topic message id.
         Raises `DoctorCaseNotFoundError` when she has no case for that duty."""
+        ...
+
+    async def ask_question(self, ask: QuestionAsk) -> int:
+        """f9 §4.3: deliver a doctor-bound question about the girl; scene 1
+        births her case+topic (❓), scene 2 posts into the existing topic.
+        Everything routes to doctor 1 (item 5) — routing is not an argument.
+        Returns the posted question message id. Raises
+        `DoctorNotConfiguredError` on an unseeded registry."""
+        ...
+
+    async def cancel_question(
+        self,
+        *,
+        contact_id: int,
+        reason_ru: str,
+        sender_name: str,
+        sender_id: int | None,
+    ) -> None:
+        """f9 §4.9: deliver the withdrawal reason as a normal named message into
+        the girl's doctor-1 topic (NOT pinned — pins are milestones), flip
+        ❓→🚫 on the question-stage surfaces and release the sweep hold. Raises
+        `DoctorCaseNotFoundError` when she has no doctor-1 case."""
         ...
 
 
@@ -156,6 +198,49 @@ class DoctorVerdictRecord:
             raise ValueError(msg)
 
 
+type PreEntryAnswer = Literal["yes", "no"]
+"""f9 §4.5 item 8: a pre-entry ruling is a plain yes/no — a month or a
+condition rides alongside it (`when_date` / `condition`), never as its own
+answer value."""
+
+
+@dataclass(frozen=True, slots=True)
+class PreEntryRuling:
+    """A doctor's ruling on a pre-entry question, crossing the seam (f9 §4.6).
+
+    A payload rather than fifteen keyword arguments (the repo's noqa ratchet is
+    shrink-only, and these fields travel as one record anyway). `group_key` is
+    the observer-proposal row id: it makes a press retry idempotent.
+
+    The deny-needs-motivation invariant is enforced TWICE, on purpose — the
+    same split `DoctorVerdictRecord` documents above: the MCP tool checks it
+    first (only it can answer the brain with "ask why, once"), and
+    `__post_init__` is the backstop that makes a second writer physically
+    unable to store a reasonless deny.
+    """
+
+    contact_id: int
+    case_id: int
+    program: LabLinkProgram
+    answer: PreEntryAnswer
+    when_date: str | None
+    condition: str | None
+    motivation: str | None
+    note: str | None
+    full_ru: str
+    full_uz: str
+    clinician_id: int
+    clinician_kind: ClinicianKind
+    group_key: int | None
+    created_by: int
+    dialog_id: int | None
+
+    def __post_init__(self) -> None:
+        if self.answer == "no" and not (self.motivation or "").strip():
+            msg = "a pre-entry deny without the doctor's motivation is not a ruling"
+            raise ValueError(msg)
+
+
 class CandidateDoctorSink(Protocol):
     """REVERSE port (mirror of CandidateLabSink): apps/doctor records the verdict
     into the girl's event history without importing apps/potential."""
@@ -175,9 +260,24 @@ class CandidateDoctorSink(Protocol):
         clinician_kind: ClinicianKind,
         created_by: int,
         dialog_id: int | None,
-    ) -> int:
+        # f9 §4.6: a repeat-entry ruling that ANSWERS a manager question also
+        # lands in her card inbox — defaults keep every f7 caller valid.
+        full_ru: str = "",
+        full_uz: str = "",
+        group_key: int | None = None,
+    ) -> tuple[int, int | None]:
         """f7 §4.6: record a repeat-entry ruling; returns the candidate_events
-        row id (the fate row's effect_event_id)."""
+        row id (the fate row's effect_event_id) + the id of the open manager
+        question it answered (None when none was open) — the caller threads it
+        into the ruling cascade exactly like `pre_entry_decision` (f9 §4.6)."""
+        ...
+
+    async def pre_entry_decision(
+        self, ruling: PreEntryRuling
+    ) -> tuple[int, int | None]:
+        """f9 §4.6: record the pre-entry ruling and, when it answers an open
+        question, deliver the answer into the manager's card inbox. Returns
+        (ruling event id, answered question event id or None)."""
         ...
 
     async def program_switched_by_doctor(

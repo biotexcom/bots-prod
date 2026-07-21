@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from apps.doctor.models.enums import SpeakerRole
+from apps.doctor.models.snapshot import CaseHeader, DoctorCaseSnapshot
 from apps.doctor.services.dialog_service import DoctorDialogService, TopicCase
 from apps.doctor.services.speakers import Speaker
 from libs.flows.observer_proposals import (
@@ -324,3 +325,39 @@ async def test_is_clinic_member_duty_holder_and_nurse_true_stranger_false() -> N
 
     svc_nurse, topic_nurse = _press_service(is_nurse=True)
     assert await svc_nurse.is_clinic_member(topic_nurse, telegram_id=_NURSE_TG) is True
+
+
+async def test_first_turn_prompt_on_a_question_born_case_skips_the_collected_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # f9 §4.4 / grill §5.2: a question-born case has NO rounds, so the old
+    # `collected_set(latest.send_id if latest else 0)` would ask the lab for
+    # send 0. The branch must not call it at all.
+    proposals = AsyncMock()
+    proposals.pending_for_topic.return_value = []
+    proposals.open_relays.return_value = []
+    proposals.recent_confirmed_relays.return_value = []
+    svc, topic = _service(proposals)
+    cast(AsyncMock, svc._case_repo).read_snapshot.return_value = DoctorCaseSnapshot(
+        header=CaseHeader(
+            passport_file_id=None,
+            program="surrogate",
+            girl_name="Girl",
+            passport_name=None,
+            manager="Аня",
+            checklist=[],
+        )
+    )
+    facts = MagicMock(history="HISTORY:\nh")
+    facts.open_questions_ru = ("[m44] можно ли её?",)
+    facts.age_line_ru = "возраст 27"
+    cast(AsyncMock, svc._history).case_brain_facts.return_value = facts
+
+    prompt = await svc.compose_batch(
+        topic, _entries(), first_turn=True, rebuild=False, thread_id=7
+    )
+
+    assert "pre-entry question stage" in prompt
+    assert "возраст 27" in prompt
+    assert "open questions: [m44] можно ли её?" in prompt
+    cast(AsyncMock, svc._collected).collected_set.assert_not_awaited()

@@ -55,7 +55,10 @@ class CaseHeader(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    passport_file_id: str
+    # f9 §4.3: `None` on a question-born case — she reached the doctor through a
+    # pre-entry question, before any passport was collected. Read-both: every
+    # persisted snapshot still carries a `str` (database.md §19/§20).
+    passport_file_id: str | None
     program: LabLinkProgram  # validated here, so the seam needs no cast
     girl_name: str
     passport_name: str | None = None
@@ -72,6 +75,12 @@ class DoctorCaseSnapshot(BaseModel):
     header: CaseHeader | None = None
     rounds: list[CaseRound] = Field(default_factory=list)
     pinned_message_ids: list[int] = Field(default_factory=list)
+    # f9 §4.3: the question-stage surfaces. The doctor side cannot read
+    # candidate_events, so the glyph is STAMPED at each transition (❓ → 🟢/🔴/🚫)
+    # and cleared at dispatch — it is the rebuild's title source.
+    question_board_mid: int | None = None
+    question_card_mid: int | None = None
+    question_glyph: str | None = None
 
     @model_validator(mode="after")
     def _file_nos_are_unique(self) -> DoctorCaseSnapshot:

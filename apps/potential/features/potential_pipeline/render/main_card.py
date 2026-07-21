@@ -214,8 +214,9 @@ def _action_btn_style(
     *,
     is_active: bool,
 ) -> ButtonStyle:
-    if _is_doctor_rejected(card):
-        return "danger"
+    # f9 §4.8: the old `_is_doctor_rejected → danger` arm is GONE — a full-stop
+    # card now returns 3 buttons before reaching any paint, so nothing here can
+    # be reached in a stopped state.
     if card.track_c.kind == TrackStateKind.OTHER_ACTIVE:
         return "danger"
     if is_active:
@@ -227,8 +228,7 @@ def _compute_other_style(
     card: PotentialCardData,
     active_count: int,
 ) -> ButtonStyle:
-    if _is_doctor_rejected(card):
-        return "danger"
+    # f9 §4.8: full-stop arm removed — see `_action_btn_style`.
     if active_count > 0:
         return "danger"
     if card.track_c.kind == TrackStateKind.OTHER_ACTIVE:
@@ -249,12 +249,13 @@ def compute_track_b_btn_style(
     *,
     card: PotentialCardData,
     track_c: OtherTrackState,
-    is_doctor_rejected: bool,
     anketa_incomplete: bool,
 ) -> ButtonStyle:
-    """S32 color rules: rejected > other_active > own_active > anketa > blue."""
-    if is_doctor_rejected:
-        return "danger"
+    """S32 color rules: other_active > own_active > anketa > blue.
+
+    f9 §4.8: the `rejected → danger` rule is GONE — a full-stop card returns
+    its 3-button keyboard before any track button is painted, so the arm had
+    become unreachable."""
     if track_c.kind == TrackStateKind.OTHER_ACTIVE:
         return "danger"
     if _is_track_b_any_stage_active(card):
@@ -276,16 +277,11 @@ def is_any_track_active(card: PotentialCardData) -> bool:
 def _archive_callback_buttons(
     card: PotentialCardData,
 ) -> tuple[InlineKeyboardButton, InlineKeyboardButton]:
-    """S17a §1 + S42 — rejected: return=danger, archive=primary."""
-    if _is_doctor_rejected(card):
-        return (
-            styled_button(
-                MainCardTemplates.btn_return_to_queue(),
-                PotCard(action=CardAction.RETURN_TO_QUEUE).pack(),
-                style="danger",
-            ),
-            _btn(MainCardTemplates.btn_archive(), CardAction.ARCHIVE),
-        )
+    """S17a §1 — return AND archive danger while tracks are active, else both
+    primary.
+
+    f9 §4.8: the old full-stop arm is GONE — a stopped card never reaches here
+    (its 3-button keyboard returns first)."""
     if is_any_track_active(card):
         return (
             styled_button(
@@ -390,6 +386,21 @@ def build_main_card_keyboard(
         ]
         return InlineKeyboardMarkup(inline_keyboard=[r for r in rows_stop if r])
 
+    # ф6 §4.4-5: ONE gate computed once — the full-stop branch and the DIF /
+    # flight paints below both read it.
+    gates = conduit_gates_for_card(card)
+    if gates.full_stop:
+        # f9 §4.8 (owner item 9): a stopped card keeps EXACTLY three live
+        # buttons — ✏️ Изменить, 🗑 В архив, ◀ К списку. Applied to the EXISTING
+        # reject-stop too, so both stops look identical. AGE_STOP keeps its own
+        # shipped layout (the owner named the reject-stop only).
+        stop_rows = (
+            _row(edit_btn),
+            _row(_btn(MainCardTemplates.btn_archive(), CardAction.ARCHIVE)),
+            _row(back_btn),
+        )
+        return InlineKeyboardMarkup(inline_keyboard=[r for r in stop_rows if r])
+
     return_btn, archive_btn = _archive_callback_buttons(card)
 
     active_count = count_active_actions(card)
@@ -403,12 +414,9 @@ def build_main_card_keyboard(
     style_b = compute_track_b_btn_style(
         card=card,
         track_c=card.track_c,
-        is_doctor_rejected=_is_doctor_rejected(card),
         anketa_incomplete=anketa_incomplete,
     )
     style_c = _compute_other_style(card, active_count)
-    # ф6 §4.4-5: ONE gate computed once; ДИФ + Вылет both paint by their cause.
-    gates = conduit_gates_for_card(card)
     dif_active = card.track_d.dif_phase == "rescheduled"
     style_dif = _action_btn_style(card, is_active=dif_active)
     if gates.dif_cause is not None and not dif_active:

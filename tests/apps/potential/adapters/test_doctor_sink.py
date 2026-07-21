@@ -20,6 +20,7 @@ from db.migrate import run_migrations
 from libs.doctor_link import (
     DoctorVerdictKind,
     DoctorVerdictRecord,
+    PreEntryRuling,
     VerdictPlanStep,
 )
 from tests.conftest import create_test_contact_pg
@@ -38,44 +39,42 @@ async def _verdict_events(pool: asyncpg.Pool, contact_id: int) -> list:  # type:
     return [e for e in evs if e.event_type == EventType.DOCTOR_VERDICT]
 
 
-async def _write_cure_first(
-    sink: EventCandidateDoctorSink, contact_id: int
-) -> None:
+async def _write_cure_first(sink: EventCandidateDoctorSink, contact_id: int) -> None:
     await sink.doctor_verdict(
         DoctorVerdictRecord(
-        contact_id=contact_id,
-        case_id=11,
-        doctor_id=2,
-        round_no=1,
-        program="surrogate",
-        duty="surrogate_verdict",
-        kind=DoctorVerdictKind.CURE_FIRST,
-        motivation="анемия — гемоглобин 90",
-        reason_code="hemoglobin",
-        evidence_file_ids=["f-oak"],
-        evidence_file_nos=[3],
-        plan=[
-            VerdictPlanStep(
-                order=1,
-                step="treatment",
-                text_ru="Феррум Лек 1 таб × 2 р/день, 1 месяц",
-                text_uz="Ferrum Lek 1 tab × 2 marta kuniga, 1 oy",
-                closing=False,
-                drug="Феррум Лек",
-                dose="1 таб × 2 р/день",
-                duration="1 месяц",
-            ),
-            VerdictPlanStep(
-                order=2,
-                step="analyses",
-                text_ru="ОАК повторно после курса",
-                text_uz="Kursdan keyin UQT qayta",
-                closing=True,
-            ),
-        ],
-        clinician_id=555,
-        clinician_kind="doctor",
-        created_by=555,
+            contact_id=contact_id,
+            case_id=11,
+            doctor_id=2,
+            round_no=1,
+            program="surrogate",
+            duty="surrogate_verdict",
+            kind=DoctorVerdictKind.CURE_FIRST,
+            motivation="анемия — гемоглобин 90",
+            reason_code="hemoglobin",
+            evidence_file_ids=["f-oak"],
+            evidence_file_nos=[3],
+            plan=[
+                VerdictPlanStep(
+                    order=1,
+                    step="treatment",
+                    text_ru="Феррум Лек 1 таб × 2 р/день, 1 месяц",
+                    text_uz="Ferrum Lek 1 tab × 2 marta kuniga, 1 oy",
+                    closing=False,
+                    drug="Феррум Лек",
+                    dose="1 таб × 2 р/день",
+                    duration="1 месяц",
+                ),
+                VerdictPlanStep(
+                    order=2,
+                    step="analyses",
+                    text_ru="ОАК повторно после курса",
+                    text_uz="Kursdan keyin UQT qayta",
+                    closing=True,
+                ),
+            ],
+            clinician_id=555,
+            clinician_kind="doctor",
+            created_by=555,
         )
     )
 
@@ -189,3 +188,188 @@ async def test_second_verdict_on_same_round_appends(
 
     evs = await _verdict_events(test_pool, cid)
     assert len(evs) == 2
+
+
+async def _write_question(pool: asyncpg.Pool, contact_id: int) -> int:
+    """The manager's question event the ruling will answer (f9 §4.2)."""
+    event_id: int = await pool.fetchval(
+        "INSERT INTO call_bot.candidate_events "
+        "(contact_id, event_type, payload, created_by) "
+        "VALUES ($1, $2, $3, $4) RETURNING id",
+        contact_id,
+        EventType.DOCTOR_MESSAGE.value,
+        {
+            "direction": "manager",
+            "section": "doctor",
+            "text_ru": "можно ли её?",
+            "topic_message_id": 4242,
+            "question": {"kind": "pre_entry", "program": "surrogate", "repeat": None},
+        },
+        777,
+    )
+    return event_id
+
+
+def _ruling(contact_id: int, **over: object) -> PreEntryRuling:
+    base: dict[str, object] = {
+        "contact_id": contact_id,
+        "case_id": 11,
+        "program": "surrogate",
+        "answer": "no",
+        "when_date": None,
+        "condition": None,
+        "motivation": "гипертония",
+        "note": None,
+        "full_ru": "Вопрос: можно ли её? / Ответ: нельзя — гипертония",
+        "full_uz": "Savol: mumkinmi? / Javob: mumkin emas — gipertoniya",
+        "clinician_id": 555,
+        "clinician_kind": "doctor",
+        "group_key": 900,
+        "created_by": 777,
+        "dialog_id": None,
+    }
+    base.update(over)
+    return PreEntryRuling(**base)  # type: ignore[arg-type]
+
+
+async def _events_of(pool: asyncpg.Pool, contact_id: int, kind: EventType) -> list:  # type: ignore[type-arg]
+    evs = await CandidateEventsRepository(pool).get_for_contact(contact_id)
+    return [e for e in evs if e.event_type == kind]
+
+
+async def test_pre_entry_ruling_answers_the_open_question_into_the_inbox(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    # f9 §4.6 steps 1-2: the ruling event, then the answer in her card inbox.
+    cid = await _seed_contact(test_pool)
+    question_id = await _write_question(test_pool, cid)
+    sink = EventCandidateDoctorSink(
+        test_pool, dispatch=AsyncMock(spec=DoctorDispatchService)
+    )
+
+    event_id, answered = await sink.pre_entry_decision(_ruling(cid))
+
+    assert answered == question_id
+    rulings = await _events_of(test_pool, cid, EventType.PRE_ENTRY_DECISION)
+    assert len(rulings) == 1
+    assert rulings[0].id == event_id
+    assert rulings[0].payload["question_event_id"] == question_id
+    assert rulings[0].payload["answer"] == "no"
+    assert rulings[0].payload["motivation"] == "гипертония"
+
+    inbox = [
+        e
+        for e in await _events_of(test_pool, cid, EventType.DOCTOR_MESSAGE)
+        if e.payload.get("direction") == "doctor"
+    ]
+    assert len(inbox) == 1
+    assert inbox[0].payload["answers_topic_message_id"] == 4242
+    assert inbox[0].payload["group_key"] == 900
+    assert inbox[0].payload["sender_name"] == "Врач"
+
+
+async def test_a_press_retry_writes_no_second_inbox_row(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    # The (event_type, group_key) dedup makes the press idempotent (§4.6-2).
+    cid = await _seed_contact(test_pool)
+    await _write_question(test_pool, cid)
+    sink = EventCandidateDoctorSink(
+        test_pool, dispatch=AsyncMock(spec=DoctorDispatchService)
+    )
+
+    await sink.pre_entry_decision(_ruling(cid))
+    with capture_logs() as logs:
+        await sink.pre_entry_decision(_ruling(cid))
+
+    inbox = [
+        e
+        for e in await _events_of(test_pool, cid, EventType.DOCTOR_MESSAGE)
+        if e.payload.get("direction") == "doctor"
+    ]
+    assert len(inbox) == 1
+    assert any(e["event"] == "doctor_sink_message_duplicate_skipped" for e in logs)
+
+
+async def test_a_ruling_without_an_open_question_is_still_recorded(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    # Tolerant by design (clarify 3): the ruling IS the record; only the inbox
+    # step is skipped.
+    cid = await _seed_contact(test_pool)
+    sink = EventCandidateDoctorSink(
+        test_pool, dispatch=AsyncMock(spec=DoctorDispatchService)
+    )
+
+    event_id, answered = await sink.pre_entry_decision(_ruling(cid, answer="yes"))
+
+    assert answered is None
+    assert event_id
+    inbox = [
+        e
+        for e in await _events_of(test_pool, cid, EventType.DOCTOR_MESSAGE)
+        if e.payload.get("direction") == "doctor"
+    ]
+    assert inbox == []
+
+
+async def test_a_cancelled_question_is_not_answered_by_a_later_ruling(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    cid = await _seed_contact(test_pool)
+    question_id = await _write_question(test_pool, cid)
+    await test_pool.execute(
+        "INSERT INTO call_bot.candidate_events "
+        "(contact_id, event_type, payload, created_by) VALUES ($1, $2, $3, $4)",
+        cid,
+        EventType.DOCTOR_QUESTION_CANCELLED.value,
+        {"question_event_id": question_id, "full_ru": "передумали"},
+        777,
+    )
+    sink = EventCandidateDoctorSink(
+        test_pool, dispatch=AsyncMock(spec=DoctorDispatchService)
+    )
+
+    _event_id, answered = await sink.pre_entry_decision(_ruling(cid))
+
+    assert answered is None
+
+
+async def test_repeat_entry_ruling_also_answers_the_question(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    # f9 §4.6: repeat-entry parity — the shipped f7 tool only wrote the event.
+    cid = await _seed_contact(test_pool)
+    question_id = await _write_question(test_pool, cid)
+    sink = EventCandidateDoctorSink(
+        test_pool, dispatch=AsyncMock(spec=DoctorDispatchService)
+    )
+
+    _, answered_id = await sink.repeat_entry_decision(
+        contact_id=cid,
+        case_id=11,
+        round_no=0,
+        answer="yes",
+        when_date=None,
+        note=None,
+        clinician_id=555,
+        clinician_kind="nurse",
+        created_by=777,
+        dialog_id=None,
+        full_ru="Вопрос: можно повторно? / Ответ: можно",
+        full_uz="Savol: qayta mumkinmi? / Javob: mumkin",
+        group_key=901,
+    )
+
+    # The answered id RETURNS to the caller — the doctor-side repaint +
+    # sweep-release cascade reads it (mirror of pre_entry_decision).
+    assert answered_id == question_id
+    rulings = await _events_of(test_pool, cid, EventType.REPEAT_ENTRY_DECISION)
+    assert rulings[0].payload["question_event_id"] == question_id
+    inbox = [
+        e
+        for e in await _events_of(test_pool, cid, EventType.DOCTOR_MESSAGE)
+        if e.payload.get("direction") == "doctor"
+    ]
+    assert len(inbox) == 1
+    assert inbox[0].payload["sender_name"] == "Медсестра"

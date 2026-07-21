@@ -176,11 +176,13 @@ class TestActionBtnStyle:
         card = _card(track_c=OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE))
         assert _action_btn_style(card, is_active=False) == "danger"
 
-    def test_doctor_rejected_all_danger(self) -> None:
+    def test_doctor_rejected_no_longer_paints_here(self) -> None:
+        # f9 §4.8: a full-stop card returns its 3-button keyboard BEFORE any
+        # paint, so the old `rejected → danger` arm is gone from this helper.
         card = _card(
             doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
         )
-        assert _action_btn_style(card, is_active=False) == "danger"
+        assert _action_btn_style(card, is_active=False) == "primary"
 
 
 class TestComputeOtherStyle:
@@ -194,11 +196,12 @@ class TestComputeOtherStyle:
         card = _card(track_c=OtherTrackState(kind=TrackStateKind.OTHER_ACTIVE))
         assert _compute_other_style(card, 0) == "success"
 
-    def test_doctor_rejected_is_danger(self) -> None:
+    def test_doctor_rejected_no_longer_paints_here(self) -> None:
+        # f9 §4.8 — see the sibling assertion in TestActionBtnStyle.
         card = _card(
             doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
         )
-        assert _compute_other_style(card, 0) == "danger"
+        assert _compute_other_style(card, 0) == "primary"
 
 
 def _find_button(kb: InlineKeyboardMarkup, text_prefix: str) -> object | None:

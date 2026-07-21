@@ -24,7 +24,6 @@ from apps.potential.features.potential_pipeline.render.list_view import (
     fire_and_forget_list_render,
 )
 from apps.potential.features.potential_pipeline.render.main_card import (
-    _is_doctor_rejected,
     count_active_actions,
     is_any_track_active,
 )
@@ -40,6 +39,7 @@ from apps.potential.models.enums import CardMode, TrackStateKind
 from apps.potential.models.period_enums import CokeKind as _CK
 from apps.potential.repositories.redis_potential_session import RedisPotentialSession
 from apps.potential.services.program_age_block import (
+    ConduitGates,
     GateCause,
     conduit_gates_for_card,
 )
@@ -68,13 +68,24 @@ _TRACK_ACTIONS: frozenset[CardAction] = frozenset(
 )
 
 
+def _stop_cause(gates: ConduitGates) -> GateCause:
+    """Which full stop this is (f9 §4.8): the pre-entry one wears «до анализов»,
+    every other stop keeps the shipped «Врач отказал»."""
+    return "pre_entry_stop" if gates.dif_cause == "pre_entry_stop" else "rejected_stop"
+
+
 def _blocking_popup(card: PotentialCardData, action: CardAction) -> str | None:
     if card.mode is CardMode.AGE_STOP and action in AGE_STOP_BLOCKED_ACTIONS:
         # C11 (owner: only Архив alive) — every dispatch-shaped action pops.
         # fix-4 §4.6: the guard set is the ONE source of truth (== the paint).
         return MainCardTemplates.popup_age_stop(display_age(card.contact) or 0)
-    if _is_doctor_rejected(card):
-        return MainCardTemplates.popup_doctor_rejected()
+    gates = conduit_gates_for_card(card)
+    if gates.full_stop:
+        # f9 §4.8: a stale press on a cached stop keyboard pops the popup that
+        # matches the CAUSE — «до анализов» for a pre-entry stop, the shipped
+        # «Врач отказал» for a real d1 reject. Read the STOP cause, not
+        # `dif_cause`: a program cause (surrogate_donor) masks it there.
+        return popup_for_cause(_stop_cause(gates), gate="dif")
     if action == CardAction.OTHER:
         if count_active_actions(card) > 0:
             return MainCardTemplates.popup_close_actions_for_other()
@@ -424,8 +435,9 @@ async def handle_pot_card_action(  # noqa: C901, PLR0912, PLR0915
                 action=action.value,
             )
             return
-        if _is_doctor_rejected(card):
-            callback_answer.text = MainCardTemplates.popup_doctor_rejected()
+        gates = conduit_gates_for_card(card)
+        if gates.full_stop:
+            callback_answer.text = popup_for_cause(_stop_cause(gates), gate="dif")
             logger.info(
                 "return_blocked_doctor_rejected",
                 telegram_id=telegram_id,
