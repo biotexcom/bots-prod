@@ -1,164 +1,134 @@
-# Hand-off — selfheal (ф2 Harden reform)
+# Hand-off — selfheal (ф3 Engine)
 
-**Backlog row:** `docs/development/backlog.md` → «### selfheal» (bottom section) → "selfheal-ф2 — Harden reform".
-**Design:** `docs/development/plans/2026-07-20-selfopt-bootstrap-design.md` (the ONE design for all nine phases; ф2 material: §3-F, §3-E second click, §3-J ф2 guards, D8, D12, D15, D16/D17, D20+D29-C3, D26, D30 row ф2).
-**Plan:** `docs/development/plans/2026-07-21-selfheal-f2-plan.md` (READ FIRST at Execute — 18 tasks, T15 = the owner click; T18 = the D31 owner-report rule, appended post-commit with the owner in-chat).
+**Backlog row:** `docs/development/backlog.md` → «### selfheal» (bottom section) → "selfheal-ф3 — Engine".
+**Design:** `docs/development/plans/2026-07-20-selfopt-bootstrap-design.md` (READ FIRST — the ONE
+design for all nine phases; ф3 material: §3-G, D22 conductor loop + FROZEN limits, D26 model
+ladder, D29-C3 verifier independence, D21 in-the-moment rules, D25 schema).
+**Plan:** — not written yet
 
 ## Checklist
-- [x] Plan · commit `f46753e9`
-- [x] Execute · commit `2b7a29da`
+- [ ] Plan · commit `<hash>`
+- [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
-selfheal-ф2 "Harden reform" — rebuild `harden-skill` into the machine's repair engine
-(D8: SKILL.md spine with world×kind routing + the D20 11-step cycle amended by D29-C3;
-7 inserts incl. new `brains.md`; 3 authoring templates absorbing dev-system-spec /
-dev-manager-skill / dev-ai-brain; `self-check.md`; DELETE `skills-global.md`), plus the
-**rules-gate** (opens the rules door), the **per-repair "own declared file only" write
-gate** (the ф2 second owner click), the **ledger per-step self-check (look-back)**, and
-the ф1-seeded hook repairs 26/31/32 folded into ONE owner click.
+selfheal-ф3 "Engine" — build `tooling/selfheal/` into the repair machine's runtime (§3-G):
+conductor script (absorbs `optimizer/scripts/process_retro_weekly.sh`; the root `optimizer/`
+dir dies as a name) · frozen limits config (D22 numbers) · run lock (no second concurrent
+run) · merge-one-at-a-time after each verdict + artifact leases (open repair row = lease) ·
+fixer launcher (deny rules on `settings*`/`.claude/hooks/**`; `--advisor claude-opus-4-8` on
+attempt 1 / Fable MAIN on attempt 2 per D26; `PG_TEST_NS=<run>-<n>`; worktree per fixer) ·
+sandboxed verifier launcher (`claude -p --disallowedTools '*' --disable-slash-commands`,
+isolated cwd, timeout, Sonnet) · decoy injector (K per run, held-back set OUTSIDE git,
+hidden post-hoc mark).
+
+## FIRST FACT (carried from ф2 close — the env contract)
+The fixer launcher MUST set `SELFHEAL_REPAIR_ID=<repairs.id>` in the fixer's environment —
+the installed `.claude/hooks/selfheal-write-gate.sh` keys on it (today inert: nothing sets
+it). The lease it enforces = the repair's declared artifact path (`repairs.artifact_id →
+artifacts.path`, exact file or dir prefix) + `tests/**` + `others/**`. Nonexistent or
+malformed id = TOTAL write lockout (battery-c scenarios 13b/13c, added at ф2 Post-work).
 
 ## LOCKED decisions
-- Execute is DONE, all 18 plan tasks closed, T15's owner click already happened
-  (2026-07-21, explicit in-chat go) — the rules-gate + write-gate + fail-closed
-  park + look-back + brain-sync trigger are LIVE in `.claude/hooks/` today, not
-  a future step. Do not re-propose the click or re-litigate ф1/ф2 decisions.
-- ONE design serves all nine phases; no further designs (D30). Do not re-litigate ф1.
-- Doors map D18 + circuit breaker D27.1 (`state.doors=closed` — machine repairs stay
-  journal-only; the phase itself is owner-supervised construction). Verifier
-  independence D29-C3. Advisor policy D26. Naming `selfheal` everywhere.
-- Skill edits follow `writing-skills` + `skill-creator` discipline (test wording first,
-  probe mandatory); owner's explicit go per governed file — batch the asks as the plan's
-  Global constraints say (harden set · dev-*/process.md repoints · the T15 click).
-- Plan Clarify decisions (owner may veto — see proposals): the three doc skills are
-  DELETED at ф2 (D11 "dissolves", seed 26 covered_by); skills-global.md deleted, its
-  no-git recipe compresses into skills.md; look-back applies to ALL stage ledgers
-  (uniform gate); promise tokens = uppercase MUST/NEVER/ALWAYS/FORBIDDEN/MANDATORY;
-  write-gate allowed set = declared artifact path + tests/** + others/**; repair 26
-  (brain-sync commit-message token) ships in the click.
+- ONE design serves all nine phases (D30) — no new design; do not re-litigate ф1/ф2.
+- LIMITS are FROZEN (D22, owner-set): 4 concurrent fixers (hard ceiling 6) · 12 repairs/run ·
+  2 attempts then forced demotion · 3h wall-clock · $10/run · 150 turns/session. Changed only
+  via an evidenced retro.
+- Verifier independence (D29-C3): verifier dispatched by conductor/DB, NEVER by the fixer;
+  verifier gets NO advisor; probe registered at trip time.
+- Model ladder (D26): attempt 1 Sonnet fixer (+Opus advisor for hard repairs, consult before
+  approach, never before-declaring-done); attempt 2 Fable main, no advisor; verifier Sonnet.
+- Circuit breaker D27.1: `state.doors` in the DB; today `doors=closed` — machine repairs stay
+  journal-only until the owner reopens. Parallelism = batches grouped by artifact NON-OVERLAP.
+- Naming `selfheal` everywhere; engine home `tooling/selfheal/` (batteries already live
+  there); machine reports stay UTC (D25).
 
-## SCOPE of next step (Post-work)
-Invoke `dev-post-work` — the strict sequential quality gate that CLOSES this phase. This
-was a pure instruction-estate phase (bash/markdown/psql/tests, zero bot code paths), so
-most Post-work gates apply in their "nothing to check" form — state that explicitly per
-gate, never skip silently. Concretely: `/lint` was already run clean this session on all
-9 touched `.py` files (Step 6 evidence in the ledger) — Post-work's own `/lint` pass should
-confirm, not repair. `/test-quality` / `/audit` / `/db-audit` / `/perf` / `/e2e` / `/mock-sync`
-all have "no applicable surface" answers ready-made (no new Python module, no SQL schema
-change, no Redis/async/handler code, no feature flow, no `bot.*` call). The knowledge-sync
-gate is N/A (Clarify 12 — confirmed again at Execute §6). At Post-work's close: delete this
-hand-off + the plan (`docs/development/plans/2026-07-21-selfheal-f2-plan.md`) + the backlog
-row (git log is the archive) — the design doc (`2026-07-20-selfopt-bootstrap-design.md`)
-STAYS (D30: one design serves all nine phases; only its LAST phase's Post-work deletes it).
-Then SEED the ф3 phase's hand-off from the design's ф3 material (§3-G, D22's engine
-mapping) — carry forward the `SELFHEAL_REPAIR_ID` env contract (below) as its first fact.
-EVERY session-end chat report from now on closes with the D31 findings table (plain
-English, affected files in **bold**) — the owner reads ONLY the chat, never the cycle files.
+## SCOPE of next step (Plan)
+Invoke `dev-plan` → a zero-context TDD plan for ф3 at
+`docs/development/plans/2026-07-21-selfheal-f3-plan.md` (or the actual date), covering the
+§3-G component list above. Note the plan-stage rule: Plan asks the owner NOTHING.
 
 ## READ-FIRST
-1. `docs/development/ledger.md` — the Execute step ledger, one line per §1–§7, each with
-   its own `look-back:` (first commit checked by the very gate it installed).
-2. This hand-off's GOTCHAS below — every debugging lesson from the 18-task run.
-3. `.claude/skills/harden-skill/*` as it now exists (12 files, D8 canon,
-   `tests/test_harden_inventory_drift.py` pins the set) + `.claude/rules/owner-report.md`
-   (D31, new).
-4. selfheal DB: repairs 26/31/32 are `status=fixed`/`green_tier=fact`/`commit_sha=94351db1`
-   — CLOSED, do not reopen. `artifacts` rows for the three deleted doc-skills carry
-   `invalid_at` (superseded, D25 — never re-point code at them). Two new hook rows exist
-   (`.claude/hooks/rules-gate.sh`, `.claude/hooks/selfheal-write-gate.sh`).
+1. Design §3-G + D22 + D26 + D29-C3 + D21 + D25 (`2026-07-20-selfopt-bootstrap-design.md`).
+2. `.claude/hooks/selfheal-write-gate.sh` (the contract the launcher must satisfy) +
+   `tooling/selfheal/batteries/battery-c.sh` (the executable spec of every installed gate,
+   26 scenarios).
+3. selfheal DB `repairs` rows 48–55 — ф2 Post-work review findings, all OPEN, all journal-only
+   (hooks/rules doors + breaker). Directly relevant to ф3's own contracts: **52** (write-gate
+   lease has NO `status='open'` filter — a closed repair id still grants a lease; the ф3
+   launcher/conductor should treat this as part of its contract even before the hook is
+   fixed), **48/49** (fail-open on missing sourced lib — a ф3 hook-fix click could bundle
+   these), **50/51** (ledger look-back per-step + rules-gate citation scoping), **55**
+   (4 estate artifacts missing registry rows, incl. the watchman — extend the enumeration
+   seed).
+4. `tooling/selfheal/seed_repairs.py` + `tooling/selfheal/store` modules (existing DB access
+   layer) — reuse, don't re-derive.
+5. `docs/development/process-observations.md` tail — the `require-selfverify.sh` false-fire
+   family (6 manifestations; workaround: split stage/commit calls, avoid trigger strings in
+   heredocs, use Edit for doc appends).
 
-## GOTCHAS
-- **`require-selfverify.sh` re-validates an OLD plan's WHOLE Self-verify block** the
-  moment ANY line in that file is touched, even a one-word citation repoint, and demands
-  gates (`REUSE-CATALOG`) that postdate the plan's own authorship. Hit on
-  `2026-07-07-obzvon-1-plan.md` during T7's repoint sweep; worked around with an honest
-  `[N/A] REUSE-CATALOG: predates the gate` line, journaled (process-observations,
-  2026-07-21, selfheal ф2 Execute T7) — not fixed (hook edit out of this phase's scope).
-  Third occurrence of this exact false-fire family — see the two 2026-07-21 rows above it
-  in process-observations.md.
-- **`VAR=val command` resolves the COMMAND ITSELF via the overridden PATH**, not just the
-  child's environment — every restricted-PATH sandbox in battery-c.sh needed `bash` added
-  to its bin dir, or `PATH=X bash script` fails with "bash: command not found" (exit 127),
-  which looks exactly like a real jq-missing/psql-missing failure until you check the exit
-  code's actual cause.
-- **`psql -c "... RETURNING id"` prints the id, THEN the `INSERT 0 1` command tag on a
-  SEPARATE line** — capturing with a bare `$(psql ...)` grabs both lines glued together
-  and corrupts the next query. Always `| head -1`.
-- **T12's fail-closed rewrite of `dev-ledger-gate.sh` (sourcing `lib-git-classify.sh`)
-  broke `battery-b.sh` scenario 5** — its sandbox `gate_dir` copied only
-  `dev-ledger-gate.sh` + `commit-ledger-gate.sh`, not the new lib dependency, so
-  `is_git_commit` was silently undefined and the whole hand-off-check block never ran
-  (a false PASS masking a dead check). Fixed in the SAME session (`7f51732b`) — any
-  future edit to `dev-ledger-gate.sh`'s sourced dependencies must be checked against
-  every battery that copies it into a sandbox, not just the installed-path battery-c run.
-- **`enumerate_estate()` walks skills at DIRECTORY granularity** — deleting
-  `.claude/skills/dev-ai-brain/` orphaned two `seed_repairs.py` rows whose
-  `artifact_path` pointed there; `test_every_seed_artifact_path_resolves_in_estate`
-  correctly caught it. Fixed by repointing to `.claude/skills/harden-skill` (where the
-  knowledge actually now lives) — this is a STRUCTURAL field, not the descriptive prose
-  Clarify 7 protects; the two are different things and only one is off-limits.
-- **`bash tooling/dry/check.sh` self-stages its regenerated artifacts** (its own step 8
-  runs `git add` on `docs/system/{dry-registry.md,FEATURES.md,dry-symbols/*}` etc.) —
-  running it twice in one session is safe and expected, not a sign something is wrong.
-- Live selfheal DB is real; repo tests never touch it (throwaway `selfheal_test_*` on
-  :5433 only). `battery-c.sh` scenarios 10–13 insert+delete their own synthetic
-  artifacts/repairs row with a `$$`-suffixed path so reruns never collide.
+## GOTCHAS (carried from ф2 — every one was paid for)
+- `psql -c "... RETURNING id"` prints the id THEN the command tag on a separate line — always
+  capture with `| head -1`.
+- `VAR=val command` resolves the COMMAND ITSELF via the overridden PATH — restricted-PATH
+  sandboxes need `bash` symlinked in, or exit 127 masquerades as the real failure.
+- Any battery sandbox that copies a hook must copy its SOURCED LIBS too
+  (`lib-git-classify.sh` family) — a missing lib silently disables checks (this exact family
+  is now also repairs 48/49 for the installed hooks themselves).
+- `bash tooling/dry/check.sh` self-stages its regenerated artifacts — running twice per
+  session is safe and expected.
+- Live selfheal DB is real; repo tests touch only throwaway `selfheal_test_*` on :5433;
+  battery DB scenarios insert+delete `$$`-suffixed synthetic rows so reruns never collide.
+- Two Claude sessions must never share the checkout — auxiliary/parallel work goes through
+  `claude --worktree` (claim hooks enforce).
 
 ## NOT DONE / residual (mandatory)
-- ф3 (`tooling/selfheal/` engine: conductor, fixer/verifier launchers, decoys) is NOT
-  built — only the `SELFHEAL_REPAIR_ID` env CONTRACT exists (the write gate keys on it,
-  currently inert since nothing sets it yet). Carry this into the ф3 seed.
-- The still-open repair `retro18-p9-brain-cyrillic-guard` (status=OPEN, unrelated to
-  26/31/32) also had its `artifact_path` repointed from the deleted `dev-ai-brain` to
-  `harden-skill` in the SAME `seed_repairs.py` fix — its actual content-rework still
-  waits on the owner's own direction (unchanged from before this phase).
-- `require-selfverify.sh`'s gate-friction (see GOTCHAS) is journaled, NOT fixed —
-  editing that hook was out of this phase's declared scope (T1–T18 name specific files;
-  this hook isn't one of them).
-- process-observations this session: 1 row appended (the `require-selfverify.sh`
-  gate-friction finding, 2026-07-21, selfheal ф2 Execute T7).
+- Repairs 48–55 (ф2 Post-work review findings) are OPEN, journal-only: 48 lib-source
+  fail-open (rules-gate/dev-ledger-gate/commit-ledger-gate) CRITICAL · 49 watchman
+  missing-lib bypass CRITICAL · 50 look-back per-step gap · 51 rules-gate citation scoping ·
+  52 lease status filter · 53 selfheal.md doors-row contradiction with CLAUDE.md/process.md
+  (owner word) · 54 owner-report.md RU quote vs English-only (owner word) · 55 registry gaps
+  (watchman, lib-config-sha, selfheal.md, owner-report.md). Hook fixes 48–52 are a natural
+  ONE-CLICK batch for ф3 (diffs are small; battery scenarios per fix).
+- `require-selfverify.sh` gate-friction: journaled (now 6 shapes), NOT fixed — hook edits
+  stay owner-button.
+- The still-open repair `retro18-p9-brain-cyrillic-guard` waits on the owner's own direction
+  (unchanged through ф1/ф2).
+- The uncommitted 2026-07-13 owner-approved revision of
+  `docs/development/plans/2026-07-10-dry-4-research-brief.md` sits in the worktree,
+  untouched by this cycle — it belongs to the dry-4 research thread; needs its own commit
+  decision by the owner/that thread.
+- process-observations this session: 1 row appended (the three new `require-selfverify.sh`
+  false-fire shapes, 2026-07-21 selfheal ф2 Post-work).
 
 ## Self-review (mandatory)
-- **What I missed at first:** three `others/selfheal-f2-batch/hooks/*.sh` files
-  (rules-gate.sh, selfheal-write-gate.sh) needed `lib-git-classify.sh` co-located to run
-  standalone against the STAGED set — not called out in the plan's file list; caught
-  before T14's battery ran, not after.
-- **What I did twice:** the DB probe-registration INSERT for repairs 10-13's synthetic
-  artifact row (battery-c) had to be redone after a `psql RETURNING` capture bug produced
-  a malformed second INSERT — fixed by capturing only the first output line, and made
-  idempotent (`$$`-suffixed path + pre-cleanup) so a crash mid-battery never leaves debris
-  for the next run to trip over.
-- **What could be simpler:** `apply.sh`'s idempotency assertions use two DIFFERENT unique
-  substrings per hook file (their header comments don't share a common prefix) — a
-  shared naming convention across future new-hook headers (e.g. always start with
-  "<hookname> (selfheal fN...") would let one grep pattern cover all of them.
-- **Where time leaked:** re-running the full battery-c 24-scenario suite 3 times while
-  debugging the PATH/psql/DB-collision bugs above — each was a genuine root-cause fix,
-  not guesswork, but a battery this size would benefit from a `--only <N>` scenario
-  filter for the debugging loop (proposal only, not built).
+- Seed grounded ONLY in the design (§3-G/D21/D22/D25/D26/D29) + the ф2 hand-off's carry
+  items + this Post-work's own DB rows — no invented progress, no stage ticked.
+- What the Post-work pass itself missed at first: the estate registry gaps (repair 55) were
+  found only WHILE journaling other rows — enumeration completeness was not on any step's
+  checklist; a registry-completeness drift-lock (artifacts rows ⊇ installed hooks + rules
+  files) would have caught it mechanically. Left as part of repair 55's fix surface.
 
 ## ⚠️ Owner — proposals
-- **applied-sync (Execute, already applied):** `process.md:33-34` knowledge-sync
-  citations repointed to the harden templates — the standing citation-sync exception;
-  applied in commit `f113ad3c`.
-- **`require-selfverify.sh` scope-narrowing candidate** (GOTCHAS above, third occurrence
-  of the same false-fire family): the gate should only re-validate a plan's Self-verify
-  block when the plan's SUBSTANTIVE content changed (diff outside the Self-verify section
-  itself), or exempt plans whose phase already closed (a Post-work commit exists in `git
-  log` for that phase). Not fixed this phase (out of declared scope).
-- **`dev-plan` §2 carve-out idea** (from ф2 Plan's own self-review, carried forward
-  unapplied): an explicit rule for phases with no Python surface — still just a proposal.
-- ф3 contract: the fixer launcher MUST set `SELFHEAL_REPAIR_ID` (the write gate keys on
-  it) — carry into the ф3 seed at Post-work (see NOT DONE above).
+- **🟡 Hook-fix click batch (repairs 48–52):** five verified gate defects, all owner-button;
+  diffs are 2–6 lines each + battery scenarios. Say the word and a session prepares the batch
+  for one click (same shape as the ф2 T15 click).
+- **🟡 Doors-row contradiction (repair 53):** `selfheal.md` says the rules door is OPEN;
+  `CLAUDE.md` + `process.md` still say rules are READ-ONLY, and root `CLAUDE.md` has no
+  mechanical guard at all — pick: scope the row to `.claude/rules/*` only, or add the fourth
+  standing exception (may simply wait for the ф5 CLAUDE.md rewrite).
+- **🟡 owner-report.md RU quote (repair 54):** English-only policy vs the embedded Russian
+  owner quote — translate + cite memory, or bless as a verbatim exception.
+- **🔵 `require-selfverify.sh` narrowing** (6 false-fire shapes journaled) and **🔵 hook
+  header dedup** (`require_jq`/ROOT-resolution repeated across 5 hooks — simplifier finding)
+  — Saturday/queue candidates, no urgency.
 
 ## NEXT
-Post-work — invoke `dev-post-work` → close this phase per SCOPE above (most gates are
-"nothing applicable, already confirmed clean" for this instruction-estate-only phase);
-delete this hand-off + the plan + the backlog row; the design STAYS (D30); seed ф3.
+Plan — invoke `dev-plan` → `docs/development/plans/<date>-selfheal-f3-plan.md` per SCOPE
+above.
 
 ## OUT of scope
-ф3+ material: `tooling/selfheal/` conductor/limits/leases/decoys (only the
-`SELFHEAL_REPAIR_ID` env CONTRACT is defined here), Saturday works, rot checker,
-package mechanism, file-accumulator deaths, CLAUDE.md full rewrite, anything
-autonomous. Prod brains, night code runs, Telegram (D30). The pre-existing `apps/`
-ruff/jscpd debt. No DB schema changes.
+ф4+ material: Saturday works (rot checker, package mechanism D23, miner, retro absorption,
+file-accumulator deaths, systemd timer), ф5 CLAUDE.md rewrite, ф6–ф9 autonomous phases.
+Prod brains, Telegram delivery (owner rejected), deploys. The pre-existing `apps/`
+ruff/jscpd debt. Fixing owner-button hooks without the click (repairs 48–52 wait for it).
