@@ -1,69 +1,52 @@
-# f8c conveyor-2-lab-parity — Post-work step ledger (2026-07-20)
+# selfheal — Design step ledger (2026-07-20 → 2026-07-21)
 
 ## Step ledger
-- [x] Step 0: DONE — verify-gate: `uv run pytest tests/` → 7238 passed, 1 xfailed (23.67s);
-  anti-reward-hack test-diff read over all 15 f8c commits — t2/t3 deletions map to the
-  removed anchor-ladder behaviour (replacements assert the new contract, incl.
-  `test_stage_machinery_is_gone`); no weakened assertions.
-- [x] Step 1: DONE — /lint: PLR0913 `enqueue` 9>8 fixed by DROPPING the vestigial
-  `reply_message_id` param (production always passed NULL post-f8c; tests reseed via
-  `set_queue_reply`); 6 files ruff-formatted; 7 strict-mypy test errors fixed →
-  `ruff check` All checks passed + `mypy` Success on the 62-file f8c scope; lab+libs
-  1956 passed. Commit `0601aef2`.
-- [x] Step 2: DONE — triggers stated: /db-audit TRIGGERED (mig lab/009 additive-safe;
-  `latest_with_origin` covered by `delivered_refs_thread_idx`; `telegram_ids_by_hash`
-  covered by `idx_files_hash`; no findings) · /mock-sync TRIGGERED (all touched `bot.*`
-  methods routed in `tests/mock_server/server.py`; parity drift-lock green) · /e2e
-  TRIGGERED (happy+failure paths covered; stale test name renamed; 67 passed) · /perf
-  NOT triggered (I/O-bound intake, no perf-sensitive path) · doc re-verify TRIGGERED —
-  caught+fixed 2 intake.md defects (enqueue shape; `set_queue_reply` wrongly listed
-  retired); cited-symbol re-grep: intake.md 58/58, general-board 20/20, observer 25/25,
-  topic-turns 25/25 (only deliberate DELETED marks); manager skill 500/500 lines, UZ
-  drift-locked; brains zero-Cyrillic, token pins green.
-- [x] Step 3: DONE — dry gate GREEN (jscpd 85 pairs, 0 new; ratchets OK, PLR0912 shrunk
-  → 9; hatches 0 +0 → no owner line). Delta read: 1 new symbol (`enqueue` resign),
-  6 card candidates → all 6 restamped after re-read (+ f8c raise-side sentence added to
-  the observer_proposals card); probe cross-check recorded: `kpi record hit` (runs 32 ·
-  hits 4 · misses 1); do-or-drop sweep: no `### dry` backlog rows exist.
-- [x] Step 4: DONE — /test-quality: existing property suites adequate; manual mutation
-  analysis on the 4 riskiest branches — all killed (reuse 1330/1389; fork 1435 +
-  parametrized UNCLASSIFIED twin 1488; General-relay refusals; retry dedup); added
-  `test_compose_topic_title_never_exceeds_the_forum_limit` (10 passed).
-- [x] Step 5: DONE — /audit: intake_file D(29) recorded (ratchet-tracked, handed to
-  step 6); vulture/bandit hits = established false positives (port fields; sanctioned
-  two-variant WHERE); 2 new broad excepts = documented supervised degrades; pip-audit
-  "No known vulnerabilities"; gitleaks 29 commits "no leaks found" (BLOCKING gate green).
-- [x] Step 6: DONE — 6 reviewers dispatched (sonnet; mutators in worktrees with
-  PG_TEST_NS), findings verified per receiving-code-review. Fixed: REAL BUG
-  `_enter_dialog` pending_files stash-wipe (found via the analyzer's mutation probe;
-  live-closure test pins it) · 4 silent-failure seals (on_captured guard; raised-poller
-  bump/dead-letter; park-redue logging; orphan ERROR) · DI `container.get(BaseStorage)`
-  → constructor injection + guard pin removed · `RelayOrigin.parse` + typed
-  `_DoctorTarget` (gate refusal, not mid-delivery KeyError) · 5 comment-rot fixes ·
-  6 mutation-probed coverage gaps closed (repaint dedup; General RELAY_OUT commit +
-  refusal twins through the real handler; legacy NULL anchor; repaint dead-letter at
-  cap; girl-less doctor file dispatch; parse round-trip) · simplifier refactor harvested
-  (`f343931d`: intake_file D29→B7, _poll_due C13→B6, send_named_dm C13→B7; `git cherry`
-  `-` = patch in master; branch deleted). Push-back: security.md #5 letter vs the
-  EXPLAIN-proven two-variant literal — documented at the site, not rewritten. Deferred →
-  the f9 seed's Owner-proposals block. Worktrees removed at harvest; commits `f343931d`
-  + `904d8ab1`.
-- [x] Step 7: DONE — final verify: `uv run pytest tests/` → 7247 passed, 1 xfailed
-  (22.48s); `mypy` Success on all 28 changed files; ruff clean on the changed set (one
-  PRE-EXISTING out-of-scope hit recorded: `tests/apps/lab/conftest.py` PLR0913, f8c-
-  untouched → Owner-proposals).
-- [x] Step 8: DONE — fixes committed: `0601aef2` (steps 1-5), `f343931d` (harvested
-  simplifier refactor), `904d8ab1` (step-6 findings). Explicit pathspecs; the foreign
-  dirty `2026-07-10-dry-4-research-brief.md` untouched; 4 formatter-swept out-of-scope
-  files reverted.
-- [x] Step 9: DONE — citation-sweep: `conveyor-2-lab-parity.md` +
-  `2026-07-19-conveyor-2-lab-parity-plan.md` + `2026-07-17-conveyor-2-triage-buttons-design.md`
-  → 4 hits repointed/absorbed (backlog f8c row deleted; f9 row rewritten; this ledger
-  rewritten; parent design :2099 repointed to git log — design `575ddf4c`, Execute
-  `f61a5dce..6e680e0e`). All three files DELETED (f8c was the f8 trio's LAST phase →
-  the shared f8 design dies; the parent doctor design survives until f9 Post-work).
-  Orphan sweep: every remaining plans/ + handoff/ file reachable from a backlog row.
-  Worktree-branch sweep: `worktree-agent-a3b32d72e0167e5a1` deleted (`git cherry` `-` =
-  patch in master as `f343931d`); zero `agent-*` copies on disk (`git worktree list` =
-  main only). f9 seeded: `docs/development/handoff/conveyor-2-questions.md`
-  (NEXT: Design; questions-protocol pointer + carried residuals + Owner-proposals).
+- [x] Step 1 (Triage): DONE — NON-TRIVIAL (new autonomous machine over the whole instruction
+  estate); full chain run across a two-day owner discussion.
+- [x] Step 2 (Appetite): DONE — set by the owner live: a dedicated two-session discussion
+  (2026-07-20/21), point-by-point confirmation of every block; research capped per-question
+  (six targeted sweeps, not an open-ended fan-out).
+- [x] Step 3 (Discover): DONE — evidence:
+  - Local reads IN FULL: memory `project_autonomous_self_repair_design.md` (owner A–K) ·
+    `2026-06-26-selfopt-design.md` (all of it, not just §15) · `others/audit/2026-07-18-estate.md`
+    · `others/audit/rule-guards-report.md` · `optimizer/scripts/process_retro_weekly.sh` +
+    systemd units · harden-skill SKILL.md · `others/hooks-proposal/*` (all three files) ·
+    `.claude/hooks/require-harden-marker.sh` (verified the worktree exemption at line 19 myself)
+    · `ai/` brain layout + qa-assistant skills enumerated live · plugin caches
+    (`installed_plugins.json`, claude-mem hooks.json — via the adversarial reviewer, spot-checked).
+  - Six web sweeps (reports in `others/research/`): prior-art estates (`selfopt-prior-art-…`) ·
+    SkillOpt deep read to the code (`skillopt-sleep-deep-read-…`) · mid-task interruption
+    (`mid-task-repair-interruption-…`) · plugin update/cleanup (`plugin-update-cleanup-…`) ·
+    compaction hooks (sources in D28) · advisor mechanics (`advisor-mechanics-…`).
+  - External facts verified at the primary source: bug #52218 (GitHub issue, "closed not
+    planned") · SkillOpt gate-off collapse 0.554→0.026 (RESULTS.md) · advisor "at least as
+    capable" constraint + server-tool mechanics (official advisor doc; Fable-advisor currently
+    unavailable) · PreCompact cannot shape the summary (hooks doc) · native scheduling local
+    vs cloud (scheduled-tasks doc, corrected once by the adversarial review) ·
+    `CLAUDE_CODE_UNATTENDED_RETRY` nonexistent (headless doc).
+  - Spikes RUN: `/advisor` slash probe (dead, $0) · `--advisor` flag probe (alive; the CLI
+    printed the pairing constraint live; valid-pair headless probe deferred to ф3, recorded in
+    D26) · `tooling.dry.probe.reuse_probe` (report `others/research/reuse-probe-2026-07-21.txt`).
+  - Reuse verdict: design §5 — compose existing mechanisms (retro script, miner,
+    checkout-claim, PG_TEST_NS, harden, skill-creator) + build new (no catalog neighbour).
+- [x] Step 4 (Define): DONE — design §1 (context · drivers · success criteria · out of scope).
+- [x] Step 5 (Clarify): DONE — the entire discussion ran one-question-at-a-time with the owner;
+  every ambiguity resolved before recording (30 owner-confirmed blocks).
+- [skip] Step 6 (Brainstorm skill): SKIPPED — options were generated and chosen point-by-point
+  WITH the owner per block (each D-block records alternatives and rejections); a separate
+  `superpowers:brainstorming` pass would have re-run the same forks.
+- [x] Step 7 (Decide): DONE — no weighted matrix (owner-driven per-block decisions; §1
+  "Decision shape"); rejected alternatives recorded inline (D9, D25, D28, D29 owner-rejected).
+- [x] Step 8 (Grill): DONE — stronger substitute for the self-run pre-mortem, recorded in §6:
+  author self-review (9 fixes) + zero-context Fable adversarial session with 8 independent
+  Sonnet web streams (`others/research/fable-adversarial-review.md`) → 3 CRITICAL + 9 MAJOR +
+  7 minor, all owner-triaged → D29.
+- [x] Step 9 (Write the doc): DONE — `docs/development/plans/2026-07-20-selfopt-bootstrap-design.md`
+  (§§1–8, D1–D30, build inventory, probe report, reuse verdict).
+- [x] Step 10 (Self-review): DONE — two full passes, §7: first pass 9 reconciliations; the
+  second full re-read (owner's reputation challenge) caught 9 more (D21/D22 verifier-dispatch
+  contradiction, D25 stale Telegram line, D19 stale threshold, D15 count, D30 table columns) —
+  all fixed, classes re-verified by grep sweeps (§7 lists them).
+- [x] Step 11 (Finish): DONE — owner approved 2026-07-21 («закрывай и коммит»); backlog
+  «### selfheal» section written (9 phase rows) + old SELFOPT-bootstrap row superseded;
+  hand-off `docs/development/handoff/selfheal.md` created with NEXT: Plan (ф1); committed.
