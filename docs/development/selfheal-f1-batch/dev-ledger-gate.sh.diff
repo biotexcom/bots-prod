@@ -1,0 +1,24 @@
+--- a/.claude/hooks/dev-ledger-gate.sh
++++ b/.claude/hooks/dev-ledger-gate.sh
+@@ -40,6 +40,21 @@
+         } >&2
+         exit 2
+       fi
++      # Self-review gate (selfheal f1, design D3): the stage closes with a fresh-eyes pass —
++      # what did I miss · what did I do twice · what could be simpler · where did time leak.
++      # The section must exist AND carry content (an empty heading is not a review).
++      FILLED=$(git -C "$ROOT" show ":$F" 2>/dev/null \
++               | awk '/^## Self-review/{f=1;next} /^## /{f=0} f' \
++               | grep -c '[^[:space:]]')
++      if [ "$FILLED" = "0" ]; then
++        {
++          echo "BLOCKED — hand-off '$F' has no non-empty '## Self-review' section."
++          echo "dev-hand-off: run the D3 ruler §9 pass (what did I miss · what did I do twice ·"
++          echo "what could be simpler · where did time leak) and record >=1 finding, or"
++          echo "'clean pass — <what was checked>'. Add the section, restage, recommit."
++        } >&2
++        exit 2
++      fi
+     done <<< "$CHANGED"
+   fi
+ fi

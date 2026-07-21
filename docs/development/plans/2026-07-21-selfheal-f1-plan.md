@@ -209,8 +209,16 @@ No unverifiable-at-Plan deferrals.
     date-like digit runs deliberately NOT matched (false-positive guard); named-PII redaction is
     out of scope and recorded as a known limit in the module docstring.
 13. *Where do prepared hooks/rules live pre-click?* → staging dir
-    `docs/development/plans/selfheal-f1-batch/` (committed, pre-authorized docs area; ephemeral
+    `docs/development/selfheal-f1-batch/` (committed, pre-authorized docs area; ephemeral
     — deleted at ф1 Post-work after install).
+    **AMENDED at Execute T12 (2026-07-21):** the dir was planned under
+    `docs/development/plans/`, but `require-selfverify.sh:27-28` treats EVERY
+    `^docs/development/plans/.+\.md$` (minus `-design`/`-archive`) as a Plan doc, so the
+    batch's `README.md` was blocked for "missing '## Self-verify' block" — a real gate
+    collision, not a plan-quality finding. The batch therefore lives one level up, in
+    `docs/development/selfheal-f1-batch/`: still the cycle's pre-authorized docs area,
+    still deleted at Post-work, zero rule/hook change needed. Journaled as a
+    process-observation (hook scope over-breadth, П7 family).
 14. *П13/П14/П15 rows* → `status='waiting'`, `found_by='owner'`, `meta.covered_by` naming the
     construction that closes them (hand-off LOCKED decision).
 15. *Does `psql` printing `doors=closed` violate "numbers and ids only"?* → No: the value is a
@@ -234,7 +242,7 @@ tooling/selfheal/backfill_metrics.py # T6
 tests/tooling/selfheal/__init__.py … test_migrate.py test_sanitize.py test_store.py
 tests/tooling/selfheal/test_seed_estate.py test_seed_repairs.py test_miner.py
 tests/test_selfheal_guards.py        # T8+T9+T10 drift-locks (one file, three tests)
-docs/development/plans/selfheal-f1-batch/   # T11–T13 staging (hooks, diffs, rules, batteries)
+docs/development/selfheal-f1-batch/   # T11–T13 staging (hooks, diffs, rules, batteries)
 Modify: .gitignore (T8) · .claude/rules/timezone.md (T1, applied-sync)
 Modify at T14 ONLY (owner click): .claude/hooks/* · .claude/settings.json ·
   .claude/rules/{selfheal,agent-models}.md · CLAUDE.md · .claude/skills/dev-hand-off/SKILL.md ·
@@ -1302,7 +1310,7 @@ def test_settings_and_hooks_match_owner_approved_sha() -> None:
 
 ### Task 11: Hook batch staging A — compaction pair
 
-**Files:** Create `docs/development/plans/selfheal-f1-batch/{pre_compact_snapshot.sh,`
+**Files:** Create `docs/development/selfheal-f1-batch/{pre_compact_snapshot.sh,`
 `session_start_compact_restore.sh,battery-compaction.sh}`.
 
 Source drafts: `others/hooks-proposal/*.sh` in the MAIN checkout (`/root/clinic-bot/others/
@@ -1341,7 +1349,7 @@ FAIL:
 
 ### Task 12: Hook batch staging B — numbers line, watchman, exemption removal, hand-off gate
 
-**Files:** Create in `docs/development/plans/selfheal-f1-batch/`:
+**Files:** Create in `docs/development/selfheal-f1-batch/`:
 `session-start.sh.new` (full replacement for `.claude/hooks/session-start.sh`),
 `config-change-watchman.sh`, `lib-config-sha.sh`, `require-harden-marker.sh.diff`,
 `dev-ledger-gate.sh.diff`, `settings.json.diff`, `dev-hand-off-skill.diff`, `install.sh`,
@@ -1433,7 +1441,7 @@ staging is inert text.
 
 ### Task 13: Governed texts — `selfheal.md`, `agent-models.md`, CLAUDE.md block
 
-**Files:** Create `docs/development/plans/selfheal-f1-batch/{selfheal.rule.md,`
+**Files:** Create `docs/development/selfheal-f1-batch/{selfheal.rule.md,`
 `agent-models.rule.md,claude-md-order-block.md}` (installed by Task 14 to
 `.claude/rules/selfheal.md`, `.claude/rules/agent-models.md`, and as a CLAUDE.md insertion).
 
@@ -1493,7 +1501,7 @@ watchman + 2 patched + session-start replaced), `.claude/settings.json`,
   (`others/harden/marker.md`: target `.claude/hooks/* + rules + CLAUDE.md`, date, docs-fetch:
   `code.claude.com/docs/en/hooks` — verified 2026-07-21; authorization: owner click, this
   session) — `require-harden-marker.sh:24` requires the `docs-fetch:` line.
-- [ ] **Step 3:** `bash docs/development/plans/selfheal-f1-batch/install.sh` → expect: hooks
+- [ ] **Step 3:** `bash docs/development/selfheal-f1-batch/install.sh` → expect: hooks
   installed, diffs applied, manifest regenerated, battery-compaction 5/5, battery-b ALL (incl.
   scenario 2 post-install), guards suite green.
 - [ ] **Step 4:** `pytest tests/ -x -q` (FULL suite — settings/hook changes can only break

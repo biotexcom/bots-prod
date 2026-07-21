@@ -1,0 +1,37 @@
+--- a/.claude/skills/dev-hand-off/SKILL.md
++++ b/.claude/skills/dev-hand-off/SKILL.md
+@@ -53,6 +53,9 @@
+ - <everything this stage did NOT do, skipped, left flaky, or could not verify — with why>
+   (truly nothing → write exactly: "none — honestly")
+ 
++## Self-review (mandatory)
++- <≥1 finding from the fresh-eyes pass, or exactly: "clean pass — <what was checked>">
++
+ ## NEXT
+ <stage> — invoke `dev-<stage>` → <deliverable path>.
+ 
+@@ -78,6 +81,14 @@
+ - Evidence or it didn't happen: every "done / clean / green / verified" claim names its proof —
+   the command + result (`pytest …` → `5559 passed`), a file:line, or a commit sha. Unprovable →
+   it goes under NOT DONE as "not verified", never as a tick.
++- `## Self-review` is MANDATORY in every hand-off (hook-enforced on commit, same gate as NOT
++  DONE). Right before the hand-off commit, re-read this stage's own work with fresh eyes and
++  answer four questions: what did I MISS · what did I do TWICE · what could be SIMPLER · where
++  did TIME leak. Record ≥1 concrete finding (each actionable: a file, a step, a habit), or —
++  only when the pass genuinely found nothing — the exact line `clean pass — <what was checked>`.
++  A finding here is a repair candidate, not an apology: it is the stage's own contribution to
++  the estate's defect list. Never grade your own repair — the section reports, it does not
++  certify.
+ - `## NOT DONE / residual` is MANDATORY in every hand-off (hook-enforced on commit). Honest
+   emptiness is "none — honestly"; deleting the section is a gate violation.
+ - Commit hash = the stage's WORK commit. Commit the work FIRST, read its short hash, write it
+@@ -100,7 +111,8 @@
+ residual` with the reason — an unexplained miss is a defect, a silent one is caught by the hook:
+ 1. Stage ticked with its real WORK-commit hash (hash rule above).
+ 2. SCOPE / READ-FIRST / GOTCHAS / NEXT re-aimed at the upcoming stage.
+-3. `## NOT DONE / residual` refreshed (hook-enforced: the commit is BLOCKED without it).
++3. `## NOT DONE / residual` AND `## Self-review` refreshed (hook-enforced: the commit is
++   BLOCKED without either — an empty Self-review heading counts as missing).
+ 4. Every "done/clean/green/verified" claim in the file carries its evidence.
+ 5. process-observations count stated (honest zero allowed, stated).
+ 6. Backlog row Status = the new NEXT; no reversed/refuted decision text survives in the row or seed.

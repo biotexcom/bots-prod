@@ -1,0 +1,31 @@
+--- a/.claude/hooks/require-harden-marker.sh
++++ b/.claude/hooks/require-harden-marker.sh
+@@ -4,11 +4,15 @@
+ # others/harden/marker.md (target · date · docs-fetch source); repairs outside the pipeline
+ # therefore cannot happen SILENTLY — hand-crafting the marker is possible but leaves a
+ # greppable artifact for the weekly retro (accountability, not truth-verification).
+-# Exceptions coded here, not in settings: .claude/worktrees/ (aux checkouts),
+-# .claude/skills/dry/ (owner-granted autonomous edit rights), ai/surfaces/** (the
+-# LLM-surface brains — CLAUDE.md + nested .claude/rules — synced via dev-ai-brain
+-# during the dev cycle's knowledge-sync gate, not governed project rules; owner-
+-# authorized 2026-07-20).
++# Exceptions coded here, not in settings: .claude/skills/dry/ (owner-granted autonomous
++# edit rights), ai/surfaces/** (the LLM-surface brains — CLAUDE.md + nested .claude/rules
++# — synced via dev-ai-brain during the dev cycle's knowledge-sync gate, not governed
++# project rules; owner-authorized 2026-07-20).
++# REMOVED 2026-07-21 (selfheal f1, design D29-C1): the .claude/worktrees/ exemption. A
++# worktree session is mechanically indistinguishable from any other session, so the
++# carve-out let every gated path be edited from a worktree with no marker. A worktree
++# session repairing a gated path now runs the same pipeline (mkdir -p others/harden works
++# in worktrees).
+ # Known limits: gates the Edit/Write TOOLS only — a bash redirect bypasses it (deliberate
+ # circumvention, owned by the retro loop); memory files under ~/.claude are OUTSIDE the repo
+ # and cannot be gated here — their repairs rely on marker discipline alone (audit F5).
+@@ -16,7 +20,6 @@
+ FILE=$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // empty')
+ [ -z "$FILE" ] && exit 0
+ printf '%s' "$FILE" | grep -qE '(^|/)\.claude/(skills|commands|rules|hooks)/|(^|/)CLAUDE\.md$|(^|/)\.claude/settings(\.local)?\.json$' || exit 0
+-printf '%s' "$FILE" | grep -qE '(^|/)\.claude/worktrees/' && exit 0
+ printf '%s' "$FILE" | grep -qE '(^|/)\.claude/skills/dry/' && exit 0
+ printf '%s' "$FILE" | grep -qE '(^|/)ai/surfaces/' && exit 0
+ ROOT=$(git -C "$(printf '%s' "$INPUT" | jq -r '.cwd // "."')" rev-parse --show-toplevel 2>/dev/null) || exit 0

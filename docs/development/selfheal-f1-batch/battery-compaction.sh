@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Scenario battery for the compaction hook pair (house standard: fake stdin,
 # tmp sandbox, one PASS/FAIL line per scenario, exit 1 on any FAIL).
-# Run: bash docs/development/plans/selfheal-f1-batch/battery-compaction.sh
+# Run: bash docs/development/selfheal-f1-batch/battery-compaction.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

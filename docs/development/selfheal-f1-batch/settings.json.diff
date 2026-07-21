@@ -1,0 +1,70 @@
+--- a/.claude/settings.json
++++ b/.claude/settings.json
+@@ -100,6 +100,16 @@
+             "timeout": 5
+           }
+         ]
++      },
++      {
++        "matcher": "compact",
++        "hooks": [
++          {
++            "type": "command",
++            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/session_start_compact_restore.sh",
++            "timeout": 5
++          }
++        ]
+       }
+     ],
+     "SessionEnd": [
+@@ -122,6 +132,50 @@
+             "timeout": 5
+           }
+         ]
++      }
++    ],
++    "PreCompact": [
++      {
++        "matcher": "auto",
++        "hooks": [
++          {
++            "type": "command",
++            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/pre_compact_snapshot.sh",
++            "timeout": 5
++          }
++        ]
++      },
++      {
++        "matcher": "manual",
++        "hooks": [
++          {
++            "type": "command",
++            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/pre_compact_snapshot.sh",
++            "timeout": 5
++          }
++        ]
++      }
++    ],
++    "ConfigChange": [
++      {
++        "matcher": "project_settings",
++        "hooks": [
++          {
++            "type": "command",
++            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/config-change-watchman.sh",
++            "timeout": 5
++          }
++        ]
++      },
++      {
++        "matcher": "local_settings",
++        "hooks": [
++          {
++            "type": "command",
++            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/config-change-watchman.sh",
++            "timeout": 5
++          }
++        ]
+       }
+     ]
+   }
