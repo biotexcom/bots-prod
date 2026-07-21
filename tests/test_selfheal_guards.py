@@ -45,3 +45,34 @@ def test_estate_has_no_invisible_unicode(tmp_path: Path) -> None:
         "strip it or, for a PROVEN-legit emoji ZWJ sequence, extend the "
         f"sanitize allowlist with owner sign-off: {offenders}"
     )
+
+
+def _config_sha() -> str:
+    """Recompute the manifest: sorted `relpath\\0bytes` over the governed set."""
+    import hashlib
+
+    parts: list[bytes] = []
+    files = [
+        _REPO_ROOT / ".claude/settings.json",
+        _REPO_ROOT / ".claude/settings.local.json",
+        *iter_repo_files(suffix=".sh", under=".claude/hooks"),
+    ]
+    for path in sorted(set(files)):
+        rel = path.relative_to(_REPO_ROOT).as_posix()
+        parts.append(rel.encode() + b"\x00" + path.read_bytes())
+    return hashlib.sha256(b"".join(parts)).hexdigest()
+
+
+def test_settings_and_hooks_match_owner_approved_sha() -> None:
+    manifest = (
+        (_REPO_ROOT / ".claude/approved-config.sha256")
+        .read_text(encoding="utf-8")
+        .strip()
+    )
+    assert manifest == _config_sha(), (
+        "settings.json / settings.local.json / hooks changed without the "
+        "owner's approval stamp (D29-C1). If the owner just approved a "
+        "change: regenerate — bash .claude/hooks/lib-config-sha.sh > "
+        ".claude/approved-config.sha256 (Task 12 ships the lib; until "
+        "then use the Python helper in this file)."
+    )
