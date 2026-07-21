@@ -52,8 +52,8 @@ GOTCHAS «merge pending».
    `.claude/skills/dev-system-spec|dev-manager-skill|dev-ai-brain` (absorbed into templates).
 3. `docs/development/ledger.md` — this Post-work's step ledger (evidence + what was journaled).
 4. selfheal DB repair queue: `psql -d selfheal -c "select id, repair_class, status from
-   repairs where status in ('open','proposal') order by id"` — repairs 30–32 are ф2-harden
-   seeds (install double-apply cleanup; fail-open gates; session-start parse).
+   repairs where status in ('open','proposal') order by id"` — repairs 31+32 are ф2-harden
+   seeds (fail-open gates; session-start parse); 30 was closed in-session (`fef8f73a`).
 
 ## GOTCHAS
 - **MERGE PENDING (do FIRST in the main checkout):** the whole ф1 ran on branch
@@ -66,14 +66,11 @@ GOTCHAS «merge pending».
   `git worktree remove .claude/worktrees/selfopt-bootstrap-design` + delete the branch.
   Until then master does NOT have ф1 — the MAIN-checkout `dev-hand-off` skill is unpatched
   and the selfheal rules/hooks exist only on the branch.
-- **Owner click pending (repair 30):** `install.sh` double-applied its diffs at T14 — the
-  installed `dev-ledger-gate.sh` carries the Self-review block twice (inert),
-  `settings.json` has duplicate `PreCompact`/`ConfigChange` keys (inert, identical) AND a
-  duplicated SessionStart `compact` matcher entry (compact-restore hook fires twice per
-  compaction), and `approved-config.sha256` was stamped over the corrupted files. Ready
-  one-click fix: `bash others/selfheal-f1-postwork/fix-double-apply.sh` (worktree copy;
-  gitignored — re-stage it if the worktree is removed first: content also described in the
-  process-observations row). Doors hooks+settings = owner button.
+- **Repair 30 CLOSED (owner-clicked in-session):** the T14 install double-apply
+  (dev-ledger-gate second block, settings.json duplicate keys + duplicate compact matcher,
+  sha stamped over both) was fixed on the owner's «чини сейчас» — commit `fef8f73a`,
+  batteries + guard tests green, fix script deleted. Residual candidate for ф2: install.sh
+  idempotency guard so a future batch can't double-apply again.
 - **ф2-harden seeds from this Post-work (repairs 31+32):** three f1 gates FAIL OPEN on
   their own tool failure (watchman empty-lib-output → exit 0; harden-marker `|| exit 0` on
   jq/git failure; ledger-gate silently skips its checks); `session-start.sh` numbers line
@@ -98,9 +95,6 @@ GOTCHAS «merge pending».
 - **Master fast-forward not executed** — main checkout claimed by a live session at close
   time (evidence: `.git/session-claim` PID 122289 alive 12:11→12:47 UTC). Branch is
   merge-ready; see GOTCHAS «MERGE PENDING».
-- **Repair 30 not fixed** (install double-apply: dev-ledger-gate dup block, settings.json
-  dup keys + dup compact matcher, sha stamped over both) — hooks+settings doors are
-  owner-buttons; ready script staged (gitignored), journaled in DB + process-observations.
 - **Repairs 31+32 not fixed** (fail-open gates; session-start NULL-doors parse) — same
   closed doors; ф2 material.
 - **Migrate runner rollback + advisory-lock concurrency tests** deferred — generic pattern
@@ -116,11 +110,8 @@ GOTCHAS «merge pending».
   blast radius) — plus the Execute session's gate-friction row rode in via the merge.
 
 ## ⚠️ Owner — proposals
-- **Click 1 (ready):** run `others/selfheal-f1-postwork/fix-double-apply.sh` — dedupe the
-  double-applied install (dev-ledger-gate second block · settings.json duplicate
-  `PreCompact`/`ConfigChange` keys + duplicate `compact` matcher entry) and restamp
-  `approved-config.sha256`. Re-run: `bash tooling/selfheal/batteries/battery-b.sh` → ALL
-  PASS. Harden: future installs get an idempotency guard (post-apply marker count == 1).
+- **Click 1 DONE in-session** (repair 30, `fef8f73a`) — remaining harden candidate: future
+  installs get an idempotency guard (post-apply marker count == 1).
 - **ф2 hook click will also carry:** fail-closed rewrites of the three f1 gates (repairs
   31) + the `session-start.sh` `read -r` parse fix (repair 32) — batteries first, as always.
 - No hatch growth, no unmerged worktree branches, no other rule/skill observations beyond
