@@ -15,6 +15,7 @@ Single source of truth for time zones across the monorepo. Read before touching 
 | Calendar use site (`libs/flows/date_picker.py::build_calendar`) | **Asia/Tashkent** | `build_calendar(lang)` → `StyledCalendar(lang)` (relies on the `business_today()` default) | All ~25 date pickers — **only in Потенциальные** (`apps/potential/features/potential_pipeline/handlers/track_a..d/`); обзвон (`apps/call_bot/`) has NO calendar |
 | CALENDAR strip composer (`apps/potential/common/calendar_strip.py::calendar_strip`) | **Asia/Tashkent** | `business_today()` default (override param for tests) | The normalizer brain's STATE date grid — a named weekday is a lookup, not arithmetic (ф6 T13); wired into `producer_dialog`/`text_input_cli` prompts |
 | Observer quiet-death watchman working-hours window (`libs/flows/topic_turns.py::working_hours_elapsed` + `scheduled_jobs.py::_run_observer_watchman_once`) | **Asia/Tashkent** | `now_tashkent()` / `TASHKENT`; `WORKING_DAY = (9, 21)` | The watchman pages only inside the clinic's 09:00–21:00 day and counts staleness in WORKING hours — a night stall is not "2 hours stale" until the morning (f8a §4.5) |
+| selfheal machine (DB `selfheal`, seeds/backfill scripts, Saturday engine) | **UTC** | `timestamptz` end-to-end; scripts use `datetime.now(UTC)`; no Tashkent conversion | Machine-facing work, machine reports stay UTC (design D25) |
 | Server / Docker process clock | **UTC** | container default | Never rely on it for business decisions — see rules below |
 
 ## CRITICAL
