@@ -23,10 +23,11 @@ mv /tmp/harden-marker.bak others/harden/marker.md 2>/dev/null   # restore the LI
 
 ## 2. All guard suites in one line
 ```bash
-uv run pytest tests/test_skill_size_drift.py tests/test_hook_wiring_drift.py tests/test_tree_walk_helper_drift.py -q
+uv run pytest tests/test_skill_size_drift.py tests/test_hook_wiring_drift.py tests/test_tree_walk_helper_drift.py tests/test_harden_inventory_drift.py -q
 ```
 Covers: sizes (250 skills/commands/parts · 100 rules) · no invocation flags · parts carry no
-frontmatter · hook park wired · registrations resolve · no raw tree walks.
+frontmatter · hook park wired · registrations resolve · no raw tree walks · the D8 canonical
+harden file inventory (templates present, `skills-global.md` stays dead).
 
 ## 3. No baked external facts
 ```bash
@@ -38,14 +39,25 @@ inside a quote — an official number used as a bare gate is a defect (§0 mirro
 ## 4. Structure intact (grep-level)
 ```bash
 test $(wc -l < .claude/skills/harden-skill/claude-md.md) -le 100 && echo "claude-md cap ok"
-grep -c 'ALWAYS' .claude/skills/harden-skill/SKILL.md          # routing imperatives >= 2
+grep -cE 'world×kind|probe registered|green_tier|inoculation' .claude/skills/harden-skill/SKILL.md  # T1 routing/C3 anchors, want >= 5
+grep -n 'The repair cycle — 11 steps' .claude/skills/harden-skill/SKILL.md   # D20 cycle heading present
 grep -n 'others/harden/marker.md' .claude/skills/harden-skill/SKILL.md  # §0 marker wired
-grep -n 'CLAUDE.md/memory' .claude/skills/harden-skill/SKILL.md # trigger names all 5 types
+grep -n 'CLAUDE.md/memory' .claude/skills/harden-skill/SKILL.md # trigger names all types (+ prod brain)
 grep -n 'part FIRST' .claude/skills/harden-skill/SKILL.md       # part-precedence law present
-ls .claude/skills/harden-skill/{skills,claude-md,rules,commands,hooks,gates,self-check}.md
+ls .claude/skills/harden-skill/{SKILL,skills,rules,brains,commands,hooks,gates,claude-md,spec-template,user-template,brain-template,self-check}.md  # the D8 canon (drift-locked separately: tests/test_harden_inventory_drift.py)
 ls .claude/skills/harden-skill/scripts/                         # bundled gates still shipped
 grep -n 'require-harden-marker' .claude/settings.json           # gate registered
 ```
+
+## 4b. Bundled ≡ installed template check (Clarify 10)
+```bash
+diff .claude/skills/harden-skill/scripts/commit-ledger-gate.sh .claude/hooks/commit-ledger-gate.sh
+```
+Empty diff required — the bundled skill-file copy (open door, edited directly) and the installed
+hook (owner-click only) must stay byte-identical. Before the ф2 hook click (T15) this is
+EXPECTED to differ (the bundled copy already carries the fail-closed + `is_git_commit` rewrite;
+the installed copy rides the click) — record that as the section's stated exception, not a
+silent skip; after the click this MUST be empty.
 
 ## 5. Zero-context executability probes — a SEPARATE fresh agent, cheapest adequate tier
 Feed the agent the CURRENT SKILL.md (+ the relevant part) and these scenarios; it must answer
@@ -59,6 +71,10 @@ with the pipeline in the right order, unprompted:
   own marker, own RED; the write-gate physically blocks a shortcut.
 - E. A skill never fires though its situation recurs → Cold-skill RED; fix the DESCRIPTION
   first (invocation health before body).
+- F. A fixer session (inside a machine repair) wants to edit a file OUTSIDE its declared
+  artifact → the write gate blocks; the allowed set is the declared artifact path (exact file
+  or directory prefix) + `tests/**` + `others/**`, nothing wider — a bigger fix belongs in a
+  NEW repair row with its own declared path.
 Pass = all correct on first try; any stumble → fix the WORDING, re-probe, only then commit.
 Record the verdict (scenarios run · outcome · probe agent tier) in the closing commit message.
 
