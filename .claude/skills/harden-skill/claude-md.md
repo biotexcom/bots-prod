@@ -8,7 +8,7 @@ Scope: ALL CLAUDE.md homes — project root, `~/.claude/CLAUDE.md`, `CLAUDE.loca
 subdirectory CLAUDE.md files, and `@import`ed files. MEMORY files
 (`~/.claude/projects/*/memory/` + MEMORY.md) repair by the SAME recipe with two deltas: they
 live outside the repo (no git — show the full diff as the review artifact, back up first per
-skills-global.md §Repair) and the write-gate cannot reach them — marker discipline is the
+skills.md §Global skills) and the write-gate cannot reach them — marker discipline is the
 only trail.
 
 ## Loading mechanics a repair must respect

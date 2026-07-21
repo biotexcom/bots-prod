@@ -36,6 +36,19 @@ testable — verify on first real non-commit use.
 Both scripts read stdin JSON (NOT `$TOOL_INPUT`), block via `exit 2` (commit) /
 `{"decision":"block"}` (Stop).
 
+## Park gates (owner-installed)
+These are NOT bundled-and-copied like the ledger gates above — installation stays an owner
+click (D18: hooks door); harden-skill diagnoses, prepares the diff, proves the battery, and
+stops there.
+- **rules-gate** — opens the rules door (D18): blocks a commit adding an absolute promise
+  (MUST/NEVER/ALWAYS/FORBIDDEN/MANDATORY) to `.claude/rules/*.md` with no staged/cited guard.
+- **selfheal-write-gate** — the per-repair "own declared file only" lease: inside a machine
+  fixer session, Edit/Write may touch only the repair's declared artifact path + `tests/**` +
+  `others/**`.
+- **dev-ledger-gate** — gained the look-back per-step self-check (D26) + the brain-sync
+  commit-message trigger (repair 26).
+- Battery: `tooling/selfheal/batteries/battery-c.sh`.
+
 ## The deterministic battery — run with the SAME env you registered
 ```bash
 # commit-gate (export LEDGER_GLOB / LEDGER_HEADING first; stage a matching file):

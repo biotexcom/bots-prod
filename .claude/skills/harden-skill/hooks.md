@@ -39,6 +39,12 @@ it; the event list and matcher rules evolve.
 - Park wiring is drift-locked by `tests/test_hook_wiring_drift.py`: every hook file is wired
   (registered in settings, or called by another hook/skill), every registration resolves to
   an existing executable file.
+- **Fail-closed law (repair 31):** a governance gate exits 2 on its OWN tooling failure —
+  `jq`/`git`/`psql` broken, a sourced lib crashed — never silently 0. ONLY feature-ABSENCE
+  degrades silently: no manifest to compare against, no marker file present, no DB reachable
+  *for a session that is not a machine fixer*, `psql` binary simply absent on a dev box. Every
+  rewritten hook states in a comment which branch is which — a reader must never have to guess
+  whether a bare `exit 0` means "nothing to check" or "the checker itself broke".
 
 ## RED definitions for this type (prove BEFORE editing — the scenario battery)
 Build fake-stdin scenarios and read exit codes/output; the battery IS the proof, before and
@@ -48,6 +54,8 @@ after:
 3. QUOTED/heredoc text does not false-trip (strip-quotes lesson — a payload merely
    MENTIONING the trigger words must pass).
 4. Post-fix: the same battery goes fully green.
+5. **Fails OPEN on its own tool failure** (`jq`/`git`/`psql` missing, a sourced lib crashed) —
+   a gate that exits 0 when ITS OWN plumbing is broken is a silent hole, not a pass.
 Add scenario rows per defect class found (e.g. `-C <dir>` forms, wrapped lines). A hook
 whose battery cannot be written (no deterministic trigger) is misdesigned — redesign it.
 
