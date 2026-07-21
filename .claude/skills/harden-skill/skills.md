@@ -2,9 +2,26 @@
 
 Loaded from harden-skill when the TARGET is a skill. MAP, not territory — re-verify every
 mechanic against the §0 fetch (`skills.md` on code.claude.com) before relying on it.
-Scope: PROJECT skills. A GLOBAL skill (`~/.claude/skills/*`) → open
-[skills-global.md](skills-global.md) ON TOP of this file (passport standard, no-git
-owner-gated recipe, staleness clock). Plugin skills stay READ-ONLY — propose upstream.
+Scope: PROJECT skills, both worlds (dev process/knowledge/utility skills here, user-behavior
+skills at `ai/surfaces/qa-assistant/<proj>/skills/`). A GLOBAL skill (`~/.claude/skills/*`) →
+this file's own «Global skills» section, ON TOP of the rest. Plugin skills stay READ-ONLY —
+propose upstream.
+
+## Categories — the D12 gradations table
+
+One engine for the whole family (creation ONLY via `skill-creator` + `writing-skills`;
+frontmatter name+description trigger; ≤250 lines/file, part-split when bigger; dry-glossary
+naming; one repair spine: RED → fix → GREEN by a fresh agent → journal → own commit). The
+categories below are the ONLY per-type content — `artifacts.category` values are exactly
+these five names:
+
+| Category | Truth source | GREEN probe | Language | Enforcement | Reader / effect | Rot |
+|---|---|---|---|---|---|---|
+| Knowledge (python, telegram, webapp, infra) | live official docs (context7/web), never memory | claims checked against docs | EN | none | dev sessions; immediate | FAST (external versions) |
+| Process (dev, dry, harden) | real session transcripts | zero-context agent performs the step as written | EN | YES: ledgers + commit gates + write-gate; a repair MUST preserve them | dev sessions; immediate | medium (our process changes) |
+| Utility (audit/lint/test parts) | the tools themselves | tool run | EN | none | dev sessions | medium |
+| User-behavior (qa-assistant) | user questions + code verbatims | user question → correct answer in RU AND UZ, jargon-free | EN prose + verbatim table RU\|UZ (the only English exception); plain language hard rule | none | PROD bot at runtime; effect only after deploy | per feature release |
+| Specs | the code | "spec = code" check | EN | cycle sync-gate (draft@Design → final@Execute) | dev sessions + assistant as reference | per feature release |
 
 ## Triggering mechanics — how a skill actually fires
 - Claude auto-invokes by SEMANTIC MATCH between the moment's context and the `description`
@@ -67,6 +84,31 @@ owner-gated recipe, staleness clock). Plugin skills stay READ-ONLY — propose u
    SAME change — the commands orphan law applies to skills wired by process.
 7. The guards cover the newborn automatically (size, flags, part hygiene); pathspec commit,
    journal.
+
+## Global skills (`~/.claude/skills/*`) — no git there
+
+Scope difference that drives everything below: no git lives there — no revert, no history, no
+blame, and the repo's drift-locks cannot see these files. Every repair is therefore OWNER-GATED
+per case AND leaves its own paper trail, because the filesystem keeps none.
+- **Passport = the `artifacts` registry row** (live since ф1 — the interim fenced-block form is
+  RETIRED): `verified_version` · `verified_at` · primary sources · rot_speed/ttl, one SELECT
+  away; no file-edit ceremony for an unchanged skill.
+- **Staleness** = registry `verified_at` vs the subject's own speed (fast-moving SDK/API —
+  aiogram, Bot API, Claude API — ~90 days; slow-moving idioms/patterns — ~1 year) OR the
+  consuming project's installed version being NEWER than `verified_version` (the real clock).
+- **Repair recipe, no-git, in THIS order:** (1) OWNER GO first, per case — without git the
+  owner's go is the undo mechanism; (2) §0 marker + live fetch, unchanged; (3) BACKUP before
+  edit — copy the current SKILL.md (+ parts) to `others/harden/backup-<skill>-<date>/` (the
+  poor man's git; a global repair without a backup is unrecoverable); (4) reality audit against
+  the passport's verify-recipe; (5) update the registry row in the SAME edit (new
+  `verified_version` + today's `verified_at` — an edit that skips this is half a repair);
+  (6) GREEN by a separate fresh agent: executability probe + a spot-check of 2–3 corrected
+  claims; (7) close — show the full diff to the owner (no commit to review, the diff IS the
+  review), journal the repair, delete the backup only after owner acknowledgement.
+- RED set, cold/trigger-happy, and triggering mechanics are UNCHANGED from the project-skill
+  recipe above — only the no-git/passport/backup mechanics differ.
+- The version-control question (put `~/.claude/skills` under git) stays an open owner decision;
+  until then this recipe stands unabridged.
 
 ## Routing reminders
 - Repairing harden-skill itself → finish with [self-check.md](self-check.md).
