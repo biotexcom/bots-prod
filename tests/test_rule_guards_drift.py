@@ -13,7 +13,7 @@ import json
 import re
 from pathlib import Path
 
-from tests.boundary_helpers import iter_repo_files
+from tests.boundary_helpers import _REPO_ROOT, iter_repo_files
 
 # --- timezone.md CRITICAL 4: NAIVE clock / inline zones are FORBIDDEN outside
 # libs/core/timezone.py. Naive = `datetime.now()` with no tz, `date.today()`, inline
@@ -23,7 +23,14 @@ _NAIVE_ALLOWLIST: frozenset[str] = frozenset()
 
 
 def _rel(path: object) -> str:
-    return str(path).split("/clinic-bot/", 1)[-1]
+    """Repo-relative path — anchored on the ACTUAL root, not on a name guess.
+
+    The old form split on the literal "/clinic-bot/", which silently broke every
+    allowlist comparison in a worktree (`.claude/worktrees/<name>/` stayed glued to
+    the front), so all six ratchet guards below false-fired there and the park's
+    rule guards were effectively dead outside the main checkout.
+    """
+    return str(path).replace(f"{_REPO_ROOT}/", "", 1)
 
 
 def test_no_naive_clock_outside_timezone_module() -> None:
