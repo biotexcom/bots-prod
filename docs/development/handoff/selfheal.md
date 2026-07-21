@@ -1,137 +1,136 @@
 # Hand-off — selfheal (ф2 Harden reform)
 
 **Backlog row:** `docs/development/backlog.md` → «### selfheal» (bottom section) → "selfheal-ф2 — Harden reform".
-**Design:** `docs/development/plans/2026-07-20-selfopt-bootstrap-design.md` (READ FIRST — the ONE design for all nine phases; ф2 material: §3-F, §3-E second click, §3-J ф2 guards, D8, D12, D20+D29-C3, D30 row ф2).
-**Plan:** — not written yet
+**Design:** `docs/development/plans/2026-07-20-selfopt-bootstrap-design.md` (the ONE design for all nine phases; ф2 material: §3-F, §3-E second click, §3-J ф2 guards, D8, D12, D15, D16/D17, D20+D29-C3, D26, D30 row ф2).
+**Plan:** `docs/development/plans/2026-07-21-selfheal-f2-plan.md` (READ FIRST at Execute — 17 tasks, T15 = the owner click).
 
 ## Checklist
-- [ ] Plan · commit `<hash>`
+- [x] Plan · commit `f46753e9`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
-selfheal-ф2 "Harden reform" — rebuild the `harden-skill` into the machine's repair engine
-per D8: SKILL.md spine (world×kind routing + the D20 11-step repair cycle amended by
-D29-C3 — probe registered at trip time, verifier dispatched by conductor/DB never by the
-fixer, two-tier GREEN fact|model-opinion, delta-only edits, inoculation line), the seven
-inserts (`skills.md` with the D12 gradations table, `rules.md`, `brains.md`, `commands.md`,
-`hooks.md`, `gates.md`, `claude-md.md`), the three templates (`spec-template.md`,
-`user-template.md`, `brain-template.md` — absorbing dev-system-spec / dev-manager-skill /
-dev-ai-brain), `self-check.md`, DELETE `skills-global.md`. Plus the **rules-gate** (opens
-the rules door: a promise-carrying rule edit must carry/keep a green guard test), the
-**per-repair "own declared file only" write gate** (the ф2 second owner click), and the
-**ledger per-step self-check**.
+selfheal-ф2 "Harden reform" — rebuild `harden-skill` into the machine's repair engine
+(D8: SKILL.md spine with world×kind routing + the D20 11-step cycle amended by D29-C3;
+7 inserts incl. new `brains.md`; 3 authoring templates absorbing dev-system-spec /
+dev-manager-skill / dev-ai-brain; `self-check.md`; DELETE `skills-global.md`), plus the
+**rules-gate** (opens the rules door), the **per-repair "own declared file only" write
+gate** (the ф2 second owner click), the **ledger per-step self-check (look-back)**, and
+the ф1-seeded hook repairs 26/31/32 folded into ONE owner click.
 
 ## LOCKED decisions
-- ONE design serves all nine phases; no further designs (D30). ф1–ф5 by hand; ф6–ф9 autonomous.
-- Doors map D18 + circuit breaker D27.1 + frozen limits D22. Verifier independence D29-C3.
-  Advisor policy D26 (`agent-models.md` carries the ladder). Naming `selfheal` everywhere.
-- Out of scope forever: night CODE runs, live-run auto-acceptance, prod-brain repairs,
-  Telegram (D30).
-- ф1 is CLOSED (this session): DB live (137→139+ repair rows incl. Post-work journals),
-  hooks installed (`672250ba`), batteries at `tooling/selfheal/batteries/` (both green),
-  rule texts live. Do not re-litigate ф1 shapes.
-- Skill edits follow `writing-skills` + `skill-creator` discipline (owner memory: test
-  wording first, probe mandatory) — the harden reform IS a skill-family edit and needs the
-  owner's explicit go for each governed file it rewrites (the machine's own doors: skills
-  door OPEN, hooks/settings doors CLOSED — the write gate click is the owner's).
+- ONE design serves all nine phases; no further designs (D30). Do not re-litigate ф1.
+- Doors map D18 + circuit breaker D27.1 (`state.doors=closed` — machine repairs stay
+  journal-only; the phase itself is owner-supervised construction). Verifier
+  independence D29-C3. Advisor policy D26. Naming `selfheal` everywhere.
+- Skill edits follow `writing-skills` + `skill-creator` discipline (test wording first,
+  probe mandatory); owner's explicit go per governed file — batch the asks as the plan's
+  Global constraints say (harden set · dev-*/process.md repoints · the T15 click).
+- Plan Clarify decisions (owner may veto — see proposals): the three doc skills are
+  DELETED at ф2 (D11 "dissolves", seed 26 covered_by); skills-global.md deleted, its
+  no-git recipe compresses into skills.md; look-back applies to ALL stage ledgers
+  (uniform gate); promise tokens = uppercase MUST/NEVER/ALWAYS/FORBIDDEN/MANDATORY;
+  write-gate allowed set = declared artifact path + tests/** + others/**; repair 26
+  (brain-sync commit-message token) ships in the click.
 
-## SCOPE of next step (Plan)
-Zero-context TDD plan for ф2 from the design sections above: file map for
-`.claude/skills/harden-skill/` (spine + inserts + templates + self-check), the rules-gate
-guard test mechanics, the per-repair write-gate hook (staged diff + battery, owner click),
-ledger per-step self-check wiring, deletions (`skills-global.md`) with citation sweeps.
-Consult `dry` cards + reuse probe for any new tooling symbol. The master merge is DONE
-(see GOTCHAS) — ф2 starts on master in the main checkout, no special first action.
+## SCOPE of next step (Execute)
+Follow the plan task-by-task: T1–T9 harden reform in place (marker + selfcheck-stamp
+discipline per commit) · T10–T12 staged hooks in `others/selfheal-f2-batch/` · T13
+dev-* ledger look-back wording BEFORE the click · T14 battery-c (HOOKS_DIR-param) +
+idempotent apply.sh · T15 OWNER CLICK (hooks + settings + sha stamp + selfheal.md
+doors-row flip) · T16 DB sync (verifier per D29-C3, repairs 26/31/32 closed, artifacts
+supersede) · T17 full-suite close.
 
 ## READ-FIRST
-1. Design §3-F + D8 + D12 + D20 + D29-C3 (the exact content list the reform must ship) and
-   §3-E «Second, smaller click at ф2» + §3-J ф2 rows (rules-gate, per-repair write gate).
-2. `.claude/skills/harden-skill/SKILL.md` as it exists today (the base being reformed) +
-   `.claude/skills/dev-system-spec|dev-manager-skill|dev-ai-brain` (absorbed into templates).
-3. `docs/development/ledger.md` — this Post-work's step ledger (evidence + what was journaled).
-4. selfheal DB repair queue: `psql -d selfheal -c "select id, repair_class, status from
-   repairs where status in ('open','proposal') order by id"` — repairs 31+32 are ф2-harden
-   seeds (fail-open gates; session-start parse); 30 was closed in-session (`fef8f73a`).
+1. The plan (above) — its Global constraints section carries the marker/stamp/click
+   mechanics; its Clarify log carries every resolved ambiguity.
+2. Design §3-F + D20 + D29-C3 + D12 (the exact content the reform must ship) and D16/D17
+   (brains.md content), §3-E + D29-C1(2) (write gate).
+3. `.claude/skills/harden-skill/*` as it exists today + the three doc skills (absorbed).
+4. selfheal DB: repairs 26/31/32 (+33, the stale-marker proposal from Plan); probes for
+   31/32/26 get registered into `repairs.probe` at T12 step 1 BEFORE any fix (C3).
 
 ## GOTCHAS
-- **Merged to master IN-SESSION (owner-waived the claim):** the whole ф1 ran on branch
-  `worktree-selfopt-bootstrap-design`; master was merged INTO it (`ddf0e97f` — ledger
-  branch-side per owner lock, kpi.json counters summed, process-observations unioned), then
-  the owner confirmed the parallel main-checkout session only READS (no code changes) and
-  authorized the fast-forward; ff verified touch-free vs the checkout's one dirty file.
-  Worktree + branch removed after the ff. ф2 starts in the MAIN checkout on master normally.
-- **Repair 30 CLOSED (owner-clicked in-session):** the T14 install double-apply
-  (dev-ledger-gate second block, settings.json duplicate keys + duplicate compact matcher,
-  sha stamped over both) was fixed on the owner's «чини сейчас» — commit `fef8f73a`,
-  batteries + guard tests green, fix script deleted. Residual candidate for ф2: install.sh
-  idempotency guard so a future batch can't double-apply again.
-- **ф2-harden seeds from this Post-work (repairs 31+32):** three f1 gates FAIL OPEN on
-  their own tool failure (watchman empty-lib-output → exit 0; harden-marker `|| exit 0` on
-  jq/git failure; ledger-gate silently skips its checks); `session-start.sh` numbers line
-  misparses when `state.doors` is NULL (unquoted `set --` drops the empty field). Fold the
-  fixes into the ф2 hook click.
-- **The self-review gate is LIVE** — every hand-off commit needs a non-empty
-  `## Self-review` section (this file carries one; the WORKTREE `dev-hand-off` skill
-  documents it; the main-checkout copy gains it at merge).
-- **ConfigChange watchman is armed:** any settings/hooks edit not matching
-  `.claude/approved-config.sha256` exits 2. After an OWNER-approved change regenerate:
+- **Stale harden marker** `others/harden/marker.md` (2026-07-20, target dev-post-work)
+  was left behind — it holds the write gate OPEN park-wide. Journaled (obs row + DB
+  proposal id=33). Execute REPLACES it with its own marker at start; do not reuse.
+- **Every hook byte-change breaks `.claude/approved-config.sha256`** → all hook edits
+  (incl. the comment repoint in require-harden-marker.sh:9) ride the T15 click; expect
+  ONE loud watchman red mid-apply before the stamp regen (say so aloud).
+- **`commit-ledger-gate.sh` exists twice** (installed hook + harden-skill/scripts/
+  bundled template) — T5/T12 keep them byte-identical; T9's self-check adds a diff
+  check.
+- **T13 (look-back wording) must land BEFORE T15** (the gate starts enforcing it);
+  T17's own ledger must already carry look-back lines — first dogfood.
+- **`docs/development/plans/2026-07-10-dry-4-research-brief.md` is DIRTY** in the main
+  checkout (another session's work) — never stage it; always commit with explicit
+  pathspecs, stage and commit in SEPARATE Bash calls (selfverify/ledger gates block
+  combined calls while it is dirty).
+- **Gate substring over-breadth** (known journaled friction): Bash calls that merely
+  MENTION `git commit` (e.g. battery snippets) get pre-blocked by require-selfverify /
+  dev-ledger-gate — put probe payloads in script FILES and run those (the Plan session's
+  `red_probes.sh` pattern).
+- **battery-c is HOOKS_DIR-parameterized** — same battery proves staged AND installed
+  sets; no repoint dance (ф1 lesson).
+- **ConfigChange watchman is armed**; after the owner-approved apply regenerate:
   `bash .claude/hooks/lib-config-sha.sh > .claude/approved-config.sha256`.
-- **Enum↔CHECK drift-lock now exists** (`tests/tooling/selfheal/test_model_sql_sync.py`) —
-  a new enum member or CHECK widening must update BOTH files or the suite goes red.
-  `GreenTier` was DELETED as dead (nothing consumed it) — ф2/ф3 re-adds it when the
-  verifier pipeline actually writes `green_tier` (the DB column + CHECK are already there).
-- **Circuit breaker: doors=closed** (`psql -d selfheal` → `state.doors`) — repairs journal
-  as proposals only; reopening is the owner's alone.
-- Live selfheal DB is real: rollback = `dropdb selfheal` (derived, reseedable). Repo tests
-  never touch it (throwaway `selfheal_test_*` on :5433 only).
+- **Enum↔CHECK drift-lock** (`tests/tooling/selfheal/test_model_sql_sync.py`) — no
+  schema change is planned; if Execute is tempted to add one, STOP (plan says none
+  needed: `repairs.probe` + `green_tier` already exist).
+- Live selfheal DB is real; repo tests never touch it (throwaway `selfheal_test_*` on
+  :5433 only). Battery scenario 10 inserts+deletes its own synthetic row.
 
 ## NOT DONE / residual (mandatory)
-- **Repairs 31+32 not fixed** (fail-open gates; session-start NULL-doors parse) — same
-  closed doors; ф2 material.
-- **Migrate runner rollback + advisory-lock concurrency tests** deferred — generic pattern
-  mirrored from the proven `db/migrate.py`; flagged by pr-test-analyzer as low priority.
-- **Memory index refresh** for ф1-shipped state — done at the very end of this session
-  (after the close commit); if the session died before it, the memory files still describe
-  Execute-time state.
-- **Deferred by design:** package/CLI/`kind=memory` registry rows → ф4; `docs/system`
-  specs rows → ф8; machine's own system spec → ф4 (D27.5); named-PII redaction limit
-  (phones+secrets only, stated in `sanitize.py`); watchman scope = project+local settings.
-- process-observations this session: 2 rows appended (install double-apply · fail-open
-  gates + session-start parse) + 1 row extended (the double-apply row grew the settings.json
-  blast radius) — plus the Execute session's gate-friction row rode in via the merge.
+- Execute not started — no code/skill/hook change made this session (Plan only).
+- Repairs 31/32 still open as proposals; 26 waiting; 33 (stale marker) journaled as
+  proposal — all close at Execute T15/T16 (33 stays a proposal unless the owner says
+  otherwise; deleting the stale marker happens naturally when Execute writes its own).
+- The `install.sh` idempotency-guard residual from ф1 is covered by T14's apply.sh
+  design (marker-count + JSON single-registration asserts) — not yet built.
+- process-observations this session: 1 row appended (stale harden marker).
+
+## Self-review (mandatory)
+- **What I missed at first:** the T1 RED grep matched `world` in the CURRENT SKILL.md
+  ("external-world claims") — caught on the §6 fresh-eyes pass and tightened to
+  `world×kind`; two Cyrillic words leaked into the English plan (`никогда`, `без`) —
+  caught by the pre-commit Cyrillic grep, both fixed. Lesson: run the Cyrillic grep on
+  every dev artifact BEFORE the fresh-eyes pass, not after.
+- **What I did twice:** the RED-probe batch ran twice — the first compound Bash call
+  was pre-blocked by require-selfverify (a fake `git commit` JSON payload inside the
+  command string + a dirty foreign plan doc); the rerun went through a script file.
+  Already-journaled friction class (hook-gap row 2026-07-21).
+- **What could be simpler:** the repoint sweep (T7) enumerates 20+ files; a single
+  `git grep -l` loop in the task would have sufficed for the mechanical docstring
+  hits — kept the explicit list anyway because RELOCATIONS demands per-hit
+  accountability.
+- **Where time leaked:** reading the four always-read skills (~1100 lines) for a
+  phase with near-zero Python; the audit-trail law has no "bash-only phase" carve-out
+  — noted as a possible dev-plan §2 refinement for the owner, NOT applied.
 
 ## ⚠️ Owner — proposals
-- **Click 1 DONE in-session** (repair 30, `fef8f73a`) — remaining harden candidate: future
-  installs get an idempotency guard (post-apply marker count == 1).
-- **ф2 hook click will also carry:** fail-closed rewrites of the three f1 gates (repairs
-  31) + the `session-start.sh` `read -r` parse fix (repair 32) — batteries first, as always.
-- No hatch growth, no unmerged worktree branches, no other rule/skill observations beyond
-  the process-observations rows named above.
-
-## Self-review
-- **What I missed at first:** the double-apply — I diffed staged-vs-installed for the
-  batteries move and caught `dev-ledger-gate.sh`, but only the step-6 code-reviewer caught
-  that `settings.json` took the SAME hit; I extended repair 30 after verifying. Lesson: when
-  an installer bug corrupts one target, audit EVERY file the installer touched, not the one
-  you tripped over.
-- **What I did twice:** committed the batteries move before staging the battery EDITS
-  (git mv staged the rename, the Edit-tool changes stayed unstaged) — caught by the
-  `rename 100%` line in the commit output, fixed by amend. Habit: after `git mv` + edit,
-  `git add` the moved paths explicitly before committing.
-- **What could be simpler:** the kpi.json merge resolution needed mental counter-arithmetic
-  (base + both deltas); a merge driver or a "counters are per-checkout, merge = sum deltas"
-  note in the dry skill would remove the thought entirely — left as an observation only.
-- **Where time leaked:** the ledger-gate hook pre-blocks the whole Bash call that contains
-  a `git commit` token, so my append+commit compound calls were rejected twice before I
-  split them — the same substring-matching over-breadth already journaled by the
-  claim-guard session (process-observations 2026-07-21 hook-gap row).
+- **Plan Clarify decisions to veto/confirm** (each recorded in the plan's Clarify log):
+  (1) delete dev-system-spec/dev-manager-skill/dev-ai-brain at ф2 (templates absorb);
+  (3) look-back on ALL stage ledgers, not only Execute; (6) write-gate lease =
+  declared path + tests/** + others/** (literal D29-C1 reading would deadlock the
+  rules-gate's guard requirement).
+- **applied-sync (planned for Execute):** `process.md:33-34` knowledge-sync citations
+  repoint to the harden templates — the standing citation-sync exception; will be
+  listed again in the Execute hand-off after application.
+- **Stale-marker hygiene** (obs row + DB proposal 33): gated-edit hooks could treat a
+  marker older than ~24h as absent — candidate for a later click, NOT in ф2 scope.
+- **dev-plan §2 carve-out idea** (from Self-review): an explicit rule for phases with
+  no Python surface — proposal only.
+- ф3 contract seeded by this plan: the fixer launcher must set `SELFHEAL_REPAIR_ID`
+  (the write gate keys on it) — carry into the ф3 seed at Post-work.
 
 ## NEXT
-Plan — invoke `dev-plan` → `docs/development/plans/<date>-selfheal-f2-plan.md`.
+Execute — invoke `dev-execute` → follow
+`docs/development/plans/2026-07-21-selfheal-f2-plan.md` task-by-task (T15 is the owner
+click — never proceed past it without the explicit go).
 
 ## OUT of scope
-ф3+ material: `tooling/selfheal/` conductor/limits/leases/decoys, Saturday works, rot
-checker, package mechanism, file-accumulator deaths, CLAUDE.md full rewrite, anything
-autonomous. Prod brains, night code runs, Telegram — out of the whole design (D30). The
-pre-existing `apps/` ruff/jscpd debt is not this phase's.
+ф3+ material: `tooling/selfheal/` conductor/limits/leases/decoys (only the
+`SELFHEAL_REPAIR_ID` env CONTRACT is defined here), Saturday works, rot checker,
+package mechanism, file-accumulator deaths, CLAUDE.md full rewrite, anything
+autonomous. Prod brains, night code runs, Telegram (D30). The pre-existing `apps/`
+ruff/jscpd debt. No DB schema changes.
