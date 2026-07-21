@@ -1,0 +1,32 @@
+# Owner report — session-end findings channel (D31)
+
+The owner reads ONLY the chat — never hand-off / design / proposals files (his words: «я эти
+файлы никогда не открываю и не читаю»). Those files stay machine-to-machine copies. Anything
+that needs the owner appears in the FINAL chat message of EVERY session — every cycle stage
+and any ad-hoc work session where something was noticed.
+
+## Format
+The findings table closes the final report, printed only when findings exist; none → the
+single line "⚪ no findings". Columns: category · finding · when. Sort: 🔴 🟡 on top (the only
+rows the owner has to read), then 🔵 🟢 ⚪.
+
+## The 5 categories
+Each maps to a real queue that remembers itself — nothing relies on the owner's memory:
+
+| emoji | name | who | when / how it is remembered |
+|---|---|---|---|
+| 🔴 | click-now | owner | in this chat — work is blocked without the click |
+| 🟡 | decision-by-word | owner | yes/veto whenever convenient; recorded, the next session applies the answer |
+| 🔵 | saturday | Saturday run | a selfheal DB row; Saturday sorts it and batches any needed owner clicks |
+| 🟢 | in-cycle | the cycle | already planned; the slot is NAMED (task @ stage/phase); next stage reads the hand-off itself |
+| ⚪ | fyi | nobody | fact only; no action, nothing stored |
+
+## Row style (one standard)
+Plain English, 1–3 sentences per finding: WHAT happened/was decided → WHERE — name every
+affected file/skill/rule/hook in **bold**, stating created / changed / deleted → WHY the
+change → what the owner should do and by when. Only real names (selfheal, harden-skill, exact
+paths) — invented metaphors are a bad fit here; keep jargon to words the owner uses himself.
+
+## Honest ceiling
+Chat-output behaviour has no mechanical guard — this is guidance enforced by owner feedback,
+not a hook. A session that skips the table is not blocked by anything but the next correction.
