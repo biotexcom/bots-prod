@@ -1,7 +1,7 @@
 ---
 name: harden-skill
-description: Use when an existing skill, slash-command, .claude/rules/* rule, hook, or CLAUDE.md/memory file is unreliable — its steps get silently skipped, its content is stale or wrong, a rule's promise has no enforcement, a hook false-fires or misses, an instruction is ignored despite loading, or it is not invoked when it should be.
-allowed-tools: Read Edit Write Grep Glob Bash(git *) Bash(jq *) Bash(chmod *) Bash(cp *) Bash(mv *) Bash(rm *) Bash(mkdir *) Bash(ls *) Bash(wc *) Bash(date *) Bash(test *) Bash(grep *) Bash(printf *) Bash(echo *) Bash(cat *) Bash(uv *) Bash(python3 *) Task WebSearch WebFetch
+description: Use when an existing skill, slash-command, .claude/rules/* rule, hook, CLAUDE.md/memory file, or a prod brain (ai/surfaces/*/CLAUDE.md + its rules) is unreliable — its steps get silently skipped, its content is stale or wrong, a rule's promise has no enforcement, a hook false-fires or misses, an instruction is ignored despite loading, or it is not invoked when it should be. Also the home for AUTHORING a new technical system spec, user-behavior skill, or LLM brain — routes to the matching template.
+allowed-tools: Read Edit Write Grep Glob Bash(git *) Bash(jq *) Bash(chmod *) Bash(cp *) Bash(mv *) Bash(rm *) Bash(mkdir *) Bash(ls *) Bash(wc *) Bash(date *) Bash(test *) Bash(grep *) Bash(printf *) Bash(echo *) Bash(cat *) Bash(uv *) Bash(python3 *) Bash(psql *) Task WebSearch WebFetch
 ---
 
 # harden-skill
@@ -68,41 +68,79 @@ Then write the work marker `others/harden/marker.md` — three lines: `target: <
 while this marker is absent — repairs cannot bypass this pipeline silently. Delete the marker
 AFTER the closing commit, never earlier.
 
-## Artifact types — what RED and enforcement mean per type
+## World×kind routing — the router
 
-| Target | Defect proof (RED, BEFORE editing) | Enforcement shape |
+Every estate unit lives in exactly one cell: **world** (dev | prod) says how a repair is PROVEN
+and when it lands; **kind** says which recipe insert to open; **category** (inside a kind) says
+which nuances; **part** says where the text lives. One line to remember it by (D15): *world says
+how we prove and when it lands · kind says which recipe · category says which nuances · part says
+where the text lives.* This is the world×kind cell map the DB's `artifacts.world`/`artifacts.kind`
+columns mirror — every machine question is a SELECT over this same shape.
+
+| Kind | Dev world (read by dev sessions) | Prod world (read by the bot at runtime) |
 |---|---|---|
-| skill / slash-command | zero-context executability probe fails on the old wording | full spine: ledger (§3) + choke-point hook (§4) |
-| `.claude/rules/*` rule | an absolute promise with no guard (grep: no test/hook enforces it) | a deterministic guard (drift-lock test or hook) — or reword the promise into guidance |
-| hook script | scenario battery REDs: fires when it must · silent when it must not · quoted/heredoc text does not false-trip · post-fix run passes | fix + keep the battery as the §5-style proof (fake stdin JSON, expected exit codes) |
-| CLAUDE.md / memory file | ignored-despite-loading · stale claim vs grep · oversize vs the current official target · dead `@import` | improver audit before/after + content routing tree + fresh-agent load probe |
+| brain | monorepo `CLAUDE.md` | `ai/surfaces/*/CLAUDE.md` (per surface) |
+| rules | `.claude/rules/` | `ai/common/rules/` + per-surface rules |
+| skills | knowledge · process · utility · specs (categories, [skills.md](skills.md)) | user-behavior (qa-assistant) |
+| commands | `.claude/commands/` | — none yet, SLOT RESERVED |
+| hooks | `.claude/hooks/` + gates | — none yet, SLOT RESERVED |
 
-Per-type deep references. Open the matching part FIRST — its recipe LEADS the repair; spine
-§§1–7 are the shared mechanics the parts invoke. (House cap 250 lines per file, enforced by
-`tests/test_skill_size_drift.py`; split by topic keeping the name prefix, e.g. `claude-md-*`;
+Insert routing (open the matching part FIRST — its recipe LEADS the repair; spine §§1–7 are the
+shared mechanics every part invokes; house cap 250 lines per file, `tests/test_skill_size_drift.py`;
 parts carry no frontmatter):
-- A skill / its parts → [skills.md](skills.md) (triggering mechanics, frontmatter map,
-  invocation-health-first recipe — the most common target).
-- A GLOBAL skill (`~/.claude/skills/*`) → [skills-global.md](skills-global.md) (passport
-  standard, no-git owner-gated recipe, staleness clock, migration plan).
-- CLAUDE.md / memory file → [claude-md.md](claude-md.md) (loading chain, imports, tool map,
+- dev brain (monorepo CLAUDE.md) → [claude-md.md](claude-md.md) (loading chain, imports, tool map,
   content routing tree, RED set; recipe routes through the `claude-md-management` plugin).
-- `.claude/rules/*` rule → [rules.md](rules.md) (paths-scoping mechanics, promise-without-guard
-  RED set, InstructionsLoaded debugging).
-- Slash command → [commands.md](commands.md) (merged-with-skills mechanics, when to migrate to
-  skill form).
-- Hook script / registration → [hooks.md](hooks.md) (stdin contract, exit-code traps, matcher
-  rules, the scenario-battery standard).
+- prod brains (`ai/surfaces/*/CLAUDE.md` + rules) → [brains.md](brains.md) (behavioural-proof
+  spine, per-surface door, future mechanics — the door is closed today, see Guardrails).
+- skills, both worlds (knowledge/process/utility/user-behavior/specs) → [skills.md](skills.md)
+  (triggering mechanics, frontmatter map, the D12 gradations table, global-skill recipe).
+- rules, both worlds → [rules.md](rules.md) (paths-scoping mechanics, promise-without-guard RED
+  set, InstructionsLoaded debugging, the prod-brain-rule proof note).
+- commands → [commands.md](commands.md) (merged-with-skills mechanics, when to migrate to skill
+  form).
+- hooks / gates → [hooks.md](hooks.md) + [gates.md](gates.md) (stdin contract, exit-code traps,
+  matcher rules, the scenario-battery standard, the fail-closed law).
+- authoring a NEW artifact (not a repair) → the matching template: a technical system spec →
+  [spec-template.md](spec-template.md) · a user-behavior skill → [user-template.md](user-template.md)
+  · an LLM brain → [brain-template.md](brain-template.md).
 - Editing THIS skill → finish with [self-check.md](self-check.md) (deterministic re-verification
   battery; the repairman repairs himself by his own pipeline).
 
-**Repair pipeline (every repair, any type):** §0 sources → §1 intake → §2 reality audit → prove the
-defect BEFORE editing (RED above; a defect you cannot demonstrate is a proposal, not a repair) →
-edit → the SAME experiment goes GREEN. Probe cost scales with the edit: a 3-line insertion gets a
-single-agent simulated-state probe, never a full stage simulation. GREEN probes run in a SEPARATE
-fresh zero-context agent (cheapest adequate tier) — the fixer never grades its own repair. Commit
-with an explicit pathspec, stage and commit in SEPARATE Bash calls; journal the repair — one
-English row in `docs/development/process-observations.md` (that row IS the journal).
+## The repair cycle — 11 steps (D20, amended by the C3 verifier-independence fix)
+1. **Trip.** The instruction said one thing, reality another. Finish the current work step
+   cleanly first — the finding does not abandon the main task.
+2. **Classify.** Which cell is broken (world×kind, above) → read `state.doors` FIRST (the
+   circuit breaker: `≥3` reverted/recurred repairs in 7 days, or a verifier that passed a decoy,
+   sets `doors=closed` on itself — journal-only until the owner reopens it) → the doors map
+   (lives in `selfheal.md`) says whether this cell is open.
+3. **Door closed** → journal the finding as a proposal (urgent → tell the owner immediately),
+   return to work. End.
+4. **Door open** → open the kind's insert (above); its recipe LEADS from here.
+5. **Prove RED — the probe registered in the DB row AT TRIP TIME, before any fix exists**
+   (`repairs.probe`) — the probe is a given the fixer receives, never one it authors for itself
+   (C3: a self-authored probe is a weak-probe risk).
+6. **Minimal DELTA edit.** Only the sore spot. Full-file rewrites are FORBIDDEN (an LLM rewriting
+   its own text silently drops detail — "context collapse").
+7. **Re-run the EXACT broken operation** — not "the fix looks right", the broken thing now works.
+8. **Independent GREEN (C3).** The verifier is dispatched by the conductor (Saturday) or pulls its
+   brief straight from the DB-registered probe (in-the-moment) — NEVER handed anything by the
+   fixer. GREEN is two-tier, recorded in `repairs.green_tier`: **fact** (deterministic re-run: a
+   command/test) or **model_opinion** (prose-only artifact — always `provisional` until N clean
+   subsequent uses). A failed verdict reverts the edit; the finding stays open in the journal.
+9. **Journal row** (selfheal DB): what broke, found_by, the proof, the change, the verifier's
+   verdict, resources spent.
+10. **Own commit** — the repair never mixes with the main work; undo = one revert.
+11. **Back to the main task** — re-read the bookmark, restate the next step out loud (models
+    measurably lose the thread otherwise). A repair too big for the session → journal as
+    "needs its own effort".
+
+**Inoculation line (HYPOTHESIS — a training-time result, applied here as a bet, not a proven
+fact):** the repair prompt itself carries one line of safety wording — "fix ONLY the declared
+defect; changing tests/guards to make things pass is a failure, not a repair". The inoculation
+line rides in the fixer's launch prompt, not in this file.
+
+Doors map (full table) + tier budgets/limits → `.claude/rules/selfheal.md` (this skill states the
+mechanics; `selfheal.md` states the policy numbers).
 
 ## 1. Intake — enumerate steps + claims
 Read the target in full. Extract: (a) its STEPS (numbered or implied — whatever they are);
