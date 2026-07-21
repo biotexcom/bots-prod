@@ -1,132 +1,155 @@
-# Hand-off — selfheal (ф1 Core)
+# Hand-off — selfheal (ф2 Harden reform)
 
-**Backlog row:** `docs/development/backlog.md` → «### selfheal» (bottom section) → "selfheal-ф1 — Core".
-**Design:** `docs/development/plans/2026-07-20-selfopt-bootstrap-design.md` (the full spec: §§1–8, D1–D30, build inventory §3).
-**Plan:** `docs/development/plans/2026-07-21-selfheal-f1-plan.md` (the executor's contract — 15 tasks, full DDL/code/contracts; amended at T12, see GOTCHAS).
+**Backlog row:** `docs/development/backlog.md` → «### selfheal» (bottom section) → "selfheal-ф2 — Harden reform".
+**Design:** `docs/development/plans/2026-07-20-selfopt-bootstrap-design.md` (READ FIRST — the ONE design for all nine phases; ф2 material: §3-F, §3-E second click, §3-J ф2 guards, D8, D12, D20+D29-C3, D30 row ф2).
+**Plan:** — not written yet
 
 ## Checklist
-- [x] Design · commit `b21e4bcd`
-- [x] Plan · commit `f74429ee`
-- [x] Execute · commit `672250ba` (T14 install; task chain `2d6e4323`→`672250ba` + audit `b8f04c07` + guard-fix `ee64aa77`)
+- [ ] Plan · commit `<hash>`
+- [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
-selfheal-ф1 "Core" — the first construction phase of the instruction-estate self-repair machine.
-Shipped: the `selfheal` Postgres DB (6 tables) provisioned LIVE with the estate registry, the
-first repair queue, and a metrics baseline mined from session records; the sanitize/redact
-write choke point; the ф1 drift-lock guards; and the owner-installed hook batch (numbers line,
-compaction pair, ConfigChange watchman, worktree-exemption removal, hand-off self-review gate)
-plus the governed rule texts (`selfheal.md`, `agent-models.md`, CLAUDE.md order block).
+selfheal-ф2 "Harden reform" — rebuild the `harden-skill` into the machine's repair engine
+per D8: SKILL.md spine (world×kind routing + the D20 11-step repair cycle amended by
+D29-C3 — probe registered at trip time, verifier dispatched by conductor/DB never by the
+fixer, two-tier GREEN fact|model-opinion, delta-only edits, inoculation line), the seven
+inserts (`skills.md` with the D12 gradations table, `rules.md`, `brains.md`, `commands.md`,
+`hooks.md`, `gates.md`, `claude-md.md`), the three templates (`spec-template.md`,
+`user-template.md`, `brain-template.md` — absorbing dev-system-spec / dev-manager-skill /
+dev-ai-brain), `self-check.md`, DELETE `skills-global.md`. Plus the **rules-gate** (opens
+the rules door: a promise-carrying rule edit must carry/keep a green guard test), the
+**per-repair "own declared file only" write gate** (the ф2 second owner click), and the
+**ledger per-step self-check**.
 
 ## LOCKED decisions
 - ONE design serves all nine phases; no further designs (D30). ф1–ф5 by hand; ф6–ф9 autonomous.
-- Everything data-shaped lives in the DB; files only for instructions (D19). Doors map D18 +
-  circuit breaker D27.1 + frozen limits D22. Verifier independence D29-C3. Advisor policy D26.
-- Naming `selfheal` everywhere. Out of scope forever: night CODE runs, live-run auto-acceptance,
-  prod-brain repairs, Telegram (D30).
-- **Owner 2026-07-21: the whole ф1 ran ON THIS WORKTREE BRANCH (`worktree-selfopt-bootstrap-design`);
-  merge into master ONCE at ф1 Post-work.** Expect a small conflict on `docs/development/ledger.md`
-  (take THIS branch's side).
-- **Owner 2026-07-21: the batch was INSTALLED («ставим»)** — T14 done, not deferred.
-- **Owner 2026-07-21: batteries survive the batch-dir deletion.** At Post-work, DELETE
-  `docs/development/selfheal-f1-batch/` EXCEPT `battery-compaction.sh` + `battery-b.sh`, which
-  MOVE to `tooling/selfheal/batteries/` (the machine's home — a hook without a recorded battery
-  is itself an estate defect per the audit §5; do not orphan the 5 new hooks). Fix the two
-  batteries' internal paths + their `here=`/staged-copy references after the move so they run
-  against the INSTALLED hooks. The `.diff`/`.new`/`install.sh`/`README.md`/`*.rule.md`/order-block
-  are one-shot — their content now lives in `.claude/`, git log is the archive.
+- Doors map D18 + circuit breaker D27.1 + frozen limits D22. Verifier independence D29-C3.
+  Advisor policy D26 (`agent-models.md` carries the ladder). Naming `selfheal` everywhere.
+- Out of scope forever: night CODE runs, live-run auto-acceptance, prod-brain repairs,
+  Telegram (D30).
+- ф1 is CLOSED (this session): DB live (137→139+ repair rows incl. Post-work journals),
+  hooks installed (`672250ba`), batteries at `tooling/selfheal/batteries/` (both green),
+  rule texts live. Do not re-litigate ф1 shapes.
+- Skill edits follow `writing-skills` + `skill-creator` discipline (owner memory: test
+  wording first, probe mandatory) — the harden reform IS a skill-family edit and needs the
+  owner's explicit go for each governed file it rewrites (the machine's own doors: skills
+  door OPEN, hooks/settings doors CLOSED — the write gate click is the owner's).
 
-## SCOPE of next step (Post-work)
-1. **Merge this branch into master** (owner-locked) — resolve the `ledger.md` conflict THIS side.
-2. Run the quality-gate chain per `dev-post-work`: `/lint` → `/test-quality` → `/audit` (+ the
-   conditional commands). Expect the 17 pre-existing test-file ruff errors + the `apps/lab`
-   jscpd clone (both NOT this phase — see NOT DONE) to be flagged; they are grandfathered debt,
-   not ф1 regressions — note-and-proceed, do not fix out of scope.
-3. **Batteries move** (LOCKED above) — `git mv` the two battery scripts to
-   `tooling/selfheal/batteries/`, repoint their paths, re-run both green, THEN delete the rest of
-   `docs/development/selfheal-f1-batch/`.
-4. Orphan sweep; DELETE the ф1 plan + this hand-off + the backlog row; SEED ф2 (Harden reform)
-   from the design + backlog row.
-5. **Every hand-off commit from here needs a non-empty `## Self-review` section** (the gate
-   `dev-ledger-gate.sh` this phase installed enforces it — this file already carries one).
+## SCOPE of next step (Plan)
+Zero-context TDD plan for ф2 from the design sections above: file map for
+`.claude/skills/harden-skill/` (spine + inserts + templates + self-check), the rules-gate
+guard test mechanics, the per-repair write-gate hook (staged diff + battery, owner click),
+ledger per-step self-check wiring, deletions (`skills-global.md`) with citation sweeps.
+Consult `dry` cards + reuse probe for any new tooling symbol. NOTE: the FIRST action of the
+next main-checkout session (before or at Plan start) is the deferred master merge — see
+GOTCHAS «merge pending».
 
 ## READ-FIRST
-1. The PLAN in full (`2026-07-21-selfheal-f1-plan.md`) — Task 15 = the close checklist; the
-   amendment note in clarify #13 records the staging-dir move.
-2. `docs/development/ledger.md` — the Execute step ledger §1–§7 with every commit sha + the live
-   provisioning counts (the evidence Post-work confirms rather than re-derives).
-3. `docs/development/selfheal-f1-batch/README.md` — the owner's click brief; names each installed
-   hook/text and its battery verdict (delete after the batteries move out).
-4. Design §3-F/§3-J — ф2 material (harden reform, rules-gate, per-repair write gate) for the seed.
+1. Design §3-F + D8 + D12 + D20 + D29-C3 (the exact content list the reform must ship) and
+   §3-E «Second, smaller click at ф2» + §3-J ф2 rows (rules-gate, per-repair write gate).
+2. `.claude/skills/harden-skill/SKILL.md` as it exists today (the base being reformed) +
+   `.claude/skills/dev-system-spec|dev-manager-skill|dev-ai-brain` (absorbed into templates).
+3. `docs/development/ledger.md` — this Post-work's step ledger (evidence + what was journaled).
+4. selfheal DB repair queue: `psql -d selfheal -c "select id, repair_class, status from
+   repairs where status in ('open','proposal') order by id"` — repairs 30–32 are ф2-harden
+   seeds (install double-apply cleanup; fail-open gates; session-start parse).
 
 ## GOTCHAS
-- **Live DB is real and provisioned.** `psql -d selfheal` exists on the native PG (socket DSN
-  `postgresql:///selfheal`). 137 repair rows now (28 seeds + the 1 self-heal journal row id 29
-  from the guard fix). Rollback = `dropdb selfheal` (derived, reseedable). It is NOT in
-  `db/migrate.py` and repo tests never touch it (throwaway `selfheal_test_*` on :5433 only).
-- **Rule guards were BLIND in worktrees — fixed (`ee64aa77`).** `tests/test_rule_guards_drift.py::_rel`
-  split on the literal `/clinic-bot/`; in a worktree every path kept the `.claude/worktrees/<name>/`
-  prefix so no allowlist matched → 5 of 9 guards false-fired. Proven pre-existing (identical fail
-  at `52eef2c3`, before ф1's first line). Now anchored on `_REPO_ROOT`. This file was NOT in the
-  plan's map — the fix was owner-authorized in-session, and journaled as repair row `f1-rel-worktree-blind`
-  (status=fixed, verifier PENDING — a fixer must not grade its own repair; Post-work or a fresh
-  session should run the fresh-verifier confirmation before marking outcome=holding).
-- **Staging dir moved out of `plans/`** (T12 amendment): `require-selfverify.sh:27-28` treats every
-  `.md` under `docs/development/plans/` as a Plan doc and blocked the batch README. It lives at
-  `docs/development/selfheal-f1-batch/`. Journaled (`process-observations.md`, gate-friction row).
-- **battery-b scenario 4 was fixed post-install** (`672250ba`): it read the INSTALLED
-  require-harden-marker for its pre-patch baseline, but the install had already patched it →
-  false FAIL. It now reconstructs the baseline by reverse-applying the staged diff. Re-run both
-  batteries after the Post-work move to confirm they still pass against the installed hooks.
-- **The self-review gate is now LIVE** — an installed `dev-ledger-gate.sh` blocks any hand-off
-  commit lacking a non-empty `## Self-review` section. The worktree copy of the `dev-hand-off`
-  SKILL.md was patched to describe it; the MAIN-checkout skill is unpatched until the merge.
+- **MERGE PENDING (do FIRST in the main checkout):** the whole ф1 ran on branch
+  `worktree-selfopt-bootstrap-design`; this Post-work merged master INTO it (`ddf0e97f`,
+  conflicts resolved: ledger branch-side per owner lock, kpi.json counters summed 38/5,
+  process-observations unioned) so the branch is a strict superset of master `84f922ce`.
+  The final fast-forward was BLOCKED at close time — the main checkout was claimed by a
+  live session (checkout-claim, PID alive at 12:47 UTC). Next session in the main checkout:
+  `git merge --ff-only worktree-selfopt-bootstrap-design` → then
+  `git worktree remove .claude/worktrees/selfopt-bootstrap-design` + delete the branch.
+  Until then master does NOT have ф1 — the MAIN-checkout `dev-hand-off` skill is unpatched
+  and the selfheal rules/hooks exist only on the branch.
+- **Owner click pending (repair 30):** `install.sh` double-applied its diffs at T14 — the
+  installed `dev-ledger-gate.sh` carries the Self-review block twice (inert),
+  `settings.json` has duplicate `PreCompact`/`ConfigChange` keys (inert, identical) AND a
+  duplicated SessionStart `compact` matcher entry (compact-restore hook fires twice per
+  compaction), and `approved-config.sha256` was stamped over the corrupted files. Ready
+  one-click fix: `bash others/selfheal-f1-postwork/fix-double-apply.sh` (worktree copy;
+  gitignored — re-stage it if the worktree is removed first: content also described in the
+  process-observations row). Doors hooks+settings = owner button.
+- **ф2-harden seeds from this Post-work (repairs 31+32):** three f1 gates FAIL OPEN on
+  their own tool failure (watchman empty-lib-output → exit 0; harden-marker `|| exit 0` on
+  jq/git failure; ledger-gate silently skips its checks); `session-start.sh` numbers line
+  misparses when `state.doors` is NULL (unquoted `set --` drops the empty field). Fold the
+  fixes into the ф2 hook click.
+- **The self-review gate is LIVE** — every hand-off commit needs a non-empty
+  `## Self-review` section (this file carries one; the WORKTREE `dev-hand-off` skill
+  documents it; the main-checkout copy gains it at merge).
 - **ConfigChange watchman is armed:** any settings/hooks edit not matching
-  `.claude/approved-config.sha256` exits 2. After an OWNER-approved change, regenerate:
-  `bash .claude/hooks/lib-config-sha.sh > .claude/approved-config.sha256`. Scope = project +
-  local settings matchers only.
+  `.claude/approved-config.sha256` exits 2. After an OWNER-approved change regenerate:
+  `bash .claude/hooks/lib-config-sha.sh > .claude/approved-config.sha256`.
+- **Enum↔CHECK drift-lock now exists** (`tests/tooling/selfheal/test_model_sql_sync.py`) —
+  a new enum member or CHECK widening must update BOTH files or the suite goes red.
+  `GreenTier` was DELETED as dead (nothing consumed it) — ф2/ф3 re-adds it when the
+  verifier pipeline actually writes `green_tier` (the DB column + CHECK are already there).
+- **Circuit breaker: doors=closed** (`psql -d selfheal` → `state.doors`) — repairs journal
+  as proposals only; reopening is the owner's alone.
+- Live selfheal DB is real: rollback = `dropdb selfheal` (derived, reseedable). Repo tests
+  never touch it (throwaway `selfheal_test_*` on :5433 only).
 
 ## NOT DONE / residual (mandatory)
-- **Post-work not started** — merge-to-master, the quality-gate chain, the batteries move, and
-  the phase close/seed all belong to the next session.
-- **rule-guard fix verifier pending** — `ee64aa77` is journaled as fixed but a fresh
-  zero-context verifier has NOT confirmed it (the fixer must not self-grade; D29-C3). Run the
-  confirmation at Post-work, then set repair id 29 `outcome`.
-- **Pre-existing debt surfaced, deliberately NOT fixed (out of ф1 scope):** 17 ruff errors in
-  older `apps/` test files (the retro-П3 mypy/ruff-on-tests debt); 1 jscpd clone inside
-  `apps/lab/services/intake_queue_poller.py` (last touched `904d8ab1`, f8c). ф1 changed 0 files
-  under `apps/`.
-- **Deferred by design:** package/CLI/`kind=memory` registry rows → ф4; `docs/system` specs rows
-  → ф8; the machine's own system spec → ф4 (D27.5); named-PII redaction (only phones + secrets
-  at ф1, limit stated in `sanitize.py` docstring); watchman scope = project+local settings only.
-- **Memory index refresh** for this phase's shipped state — still pending (a session end-of-memory
-  pass; carried from the design session's residual).
-- ф3 advisor probes (design D26) untouched, as designed.
+- **Master fast-forward not executed** — main checkout claimed by a live session at close
+  time (evidence: `.git/session-claim` PID 122289 alive 12:11→12:47 UTC). Branch is
+  merge-ready; see GOTCHAS «MERGE PENDING».
+- **Repair 30 not fixed** (install double-apply: dev-ledger-gate dup block, settings.json
+  dup keys + dup compact matcher, sha stamped over both) — hooks+settings doors are
+  owner-buttons; ready script staged (gitignored), journaled in DB + process-observations.
+- **Repairs 31+32 not fixed** (fail-open gates; session-start NULL-doors parse) — same
+  closed doors; ф2 material.
+- **Migrate runner rollback + advisory-lock concurrency tests** deferred — generic pattern
+  mirrored from the proven `db/migrate.py`; flagged by pr-test-analyzer as low priority.
+- **Memory index refresh** for ф1-shipped state — done at the very end of this session
+  (after the close commit); if the session died before it, the memory files still describe
+  Execute-time state.
+- **Deferred by design:** package/CLI/`kind=memory` registry rows → ф4; `docs/system`
+  specs rows → ф8; machine's own system spec → ф4 (D27.5); named-PII redaction limit
+  (phones+secrets only, stated in `sanitize.py`); watchman scope = project+local settings.
+- process-observations this session: 2 rows appended (install double-apply · fail-open
+  gates + session-start parse) + 1 row extended (the double-apply row grew the settings.json
+  blast radius) — plus the Execute session's gate-friction row rode in via the merge.
+
+## ⚠️ Owner — proposals
+- **Click 1 (ready):** run `others/selfheal-f1-postwork/fix-double-apply.sh` — dedupe the
+  double-applied install (dev-ledger-gate second block · settings.json duplicate
+  `PreCompact`/`ConfigChange` keys + duplicate `compact` matcher entry) and restamp
+  `approved-config.sha256`. Re-run: `bash tooling/selfheal/batteries/battery-b.sh` → ALL
+  PASS. Harden: future installs get an idempotency guard (post-apply marker count == 1).
+- **ф2 hook click will also carry:** fail-closed rewrites of the three f1 gates (repairs
+  31) + the `session-start.sh` `read -r` parse fix (repair 32) — batteries first, as always.
+- No hatch growth, no unmerged worktree branches, no other rule/skill observations beyond
+  the process-observations rows named above.
 
 ## Self-review
-- **What I missed at Plan that bit at Execute:** two path assumptions. (1) The batch under
-  `plans/` collided with `require-selfverify.sh` (dir move + amendment). (2) `_rel`'s
-  `/clinic-bot/` split made the whole rule-guard suite blind in worktrees — the plan ran the full
-  suite only at T15, so a worktree-wide guard failure was invisible until the end. Lesson for ф2:
-  when a phase runs on a worktree branch, a full `pytest tests/` belongs at the FIRST task, not
-  only the last — a worktree-path bug in shared test infra hides until then.
-- **What I did twice:** re-ran `install.sh` end-to-end after fixing battery-b instead of just the
-  battery — cheap (idempotent) but a targeted battery re-run would have sufficed. Minor.
-- **What could be simpler:** the batch generated both `.new` files AND `.diff` files; the diffs
-  are what `install.sh` applies, the `.new` files exist only so the owner can read the whole
-  patched file. Defensible for review, but it is two representations of one change — a candidate
-  for ф2 to collapse if the owner never reads the `.new` variant.
-- **Where time leaked:** the DRY/lint verdicts needed cross-checking against the pre-phase commit
-  to prove the flagged debt was not mine — unavoidable given the shared-suite noise, but it is the
-  same "is this failure mine?" tax the P3 mypy-ratchet proposal (seeded as repair `retro18-p3`)
-  targets. Confirms that repair's value.
+- **What I missed at first:** the double-apply — I diffed staged-vs-installed for the
+  batteries move and caught `dev-ledger-gate.sh`, but only the step-6 code-reviewer caught
+  that `settings.json` took the SAME hit; I extended repair 30 after verifying. Lesson: when
+  an installer bug corrupts one target, audit EVERY file the installer touched, not the one
+  you tripped over.
+- **What I did twice:** committed the batteries move before staging the battery EDITS
+  (git mv staged the rename, the Edit-tool changes stayed unstaged) — caught by the
+  `rename 100%` line in the commit output, fixed by amend. Habit: after `git mv` + edit,
+  `git add` the moved paths explicitly before committing.
+- **What could be simpler:** the kpi.json merge resolution needed mental counter-arithmetic
+  (base + both deltas); a merge driver or a "counters are per-checkout, merge = sum deltas"
+  note in the dry skill would remove the thought entirely — left as an observation only.
+- **Where time leaked:** the ledger-gate hook pre-blocks the whole Bash call that contains
+  a `git commit` token, so my append+commit compound calls were rejected twice before I
+  split them — the same substring-matching over-breadth already journaled by the
+  claim-guard session (process-observations 2026-07-21 hook-gap row).
 
 ## NEXT
-Post-work — invoke `dev-post-work` → merge to master, run the quality-gate chain, move the
-batteries, delete ф1 docs + seed ф2, commit, `/clear`.
+Plan — invoke `dev-plan` → `docs/development/plans/<date>-selfheal-f2-plan.md`.
+(First: the deferred master merge — GOTCHAS «MERGE PENDING».)
 
 ## OUT of scope
-ф2+ material: harden reform, rules-gate, per-repair write gate, `tooling/selfheal/`
-conductor/limits/leases/decoys, Saturday works, file-accumulator deaths, CLAUDE.md full rewrite,
-anything autonomous. Prod brains, night code runs, Telegram — out of the whole design (D30).
-Do NOT fix the pre-existing `apps/` ruff/jscpd debt — it is not this phase's.
+ф3+ material: `tooling/selfheal/` conductor/limits/leases/decoys, Saturday works, rot
+checker, package mechanism, file-accumulator deaths, CLAUDE.md full rewrite, anything
+autonomous. Prod brains, night code runs, Telegram — out of the whole design (D30). The
+pre-existing `apps/` ruff/jscpd debt is not this phase's.
