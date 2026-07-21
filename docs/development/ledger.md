@@ -28,7 +28,8 @@
   allowed-set; look-back uniformity; promise-token set; repair 26 inclusion) — none
   left open, none asked (owner memory: Plan asks nothing).
 - [x] Step 5: DONE — plan written:
-  `docs/development/plans/2026-07-21-selfheal-f2-plan.md` (17 tasks, coverage map,
+  `docs/development/plans/2026-07-21-selfheal-f2-plan.md` (18 tasks — T18 owner-report
+  rule appended with design D31, owner-confirmed in-chat post-commit; coverage map,
   full bash for both new gates, battery-c 24-scenario table, T8 test code).
 - [x] Step 6: DONE — self-verify: all 16 gate items PASS/N-A in the plan's
   `## Self-verify (gate — Plan)` block; fresh-eyes fixes applied before the gate block

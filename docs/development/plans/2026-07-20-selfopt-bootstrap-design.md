@@ -345,6 +345,22 @@ Full report: `others/research/fable-adversarial-review.md` ($22.7, every externa
 
 **Cycle policy (owner):** this ONE design serves all nine phases — no further designs are written. ф1–ф5 each run Plan → Execute → Post-work against this design (the conveyor-2 pattern; the design lives until the last phase's Post-work). ф6–ф9 do NOT run the human cycle — the built machine executes them through its own pipeline (fixers + verifiers + DB), and the owner's acceptance is the Saturday results review. "By hand" = built in normal working sessions with the owner; "autonomous" = done by the finished machine after the trial period.
 
+### D31. Session-end owner report (owner-confirmed 2026-07-21, ф2 Plan session — appended per the mid-cycle append rule)
+- **Channel law:** the owner reads ONLY the chat — never hand-off / design / proposals files (owner verbatim: «я эти файлы никогда не открываю и не читаю»; those blocks stay machine-to-machine copies). Anything that needs the owner appears in the FINAL chat message of EVERY session — all cycle stages AND any ad-hoc work session where something was noticed.
+- **Format:** the findings table closes the final report, printed only when findings exist; none → the single line "⚪ no findings". Columns: category · finding · when. Sort: 🔴 🟡 on top (the only rows the owner must read), then 🔵 🟢 ⚪.
+- **The 5 categories** (each maps to a real queue that remembers itself — nothing relies on the owner's memory):
+
+| emoji | name | who | when / how it is remembered |
+|---|---|---|---|
+| 🔴 | click-now | owner | in this chat — work is blocked without the click |
+| 🟡 | decision-by-word | owner | yes/veto whenever convenient; recorded, the next session applies the answer |
+| 🔵 | saturday | Saturday run | a selfheal DB row; Saturday sorts it and batches any needed owner clicks |
+| 🟢 | in-cycle | the cycle | already planned; the slot is NAMED (task @ stage/phase); next stage reads the hand-off itself |
+| ⚪ | fyi | nobody | fact only; no action, nothing stored |
+
+- **Row style (one standard, owner-set):** plain English, 1–3 sentences per finding: WHAT happened/was decided → WHERE — name every affected file/skill/rule/hook in **bold**, stating created / changed / deleted → WHY the change → what the owner should do and by when. Only REAL names (selfheal, harden-skill, exact paths) — invented metaphors forbidden; jargon minimized to words the owner uses himself.
+- **Home:** `.claude/rules/owner-report.md` (auto-loads every session, incl. non-cycle ones — that is why a rule, not a stage skill). Created at ф2 Execute (plan Task 18; the owner's authorization for this specific rule file is THIS block). Honest ceiling: chat-output behaviour has no mechanical guard — the rule is guidance enforced by owner feedback, and it must say so.
+
 ## 3. Build inventory — every artifact this design creates or changes (consolidated; the zero-context builder's checklist)
 
 **A. Database `selfheal`** (native Postgres, own migration namespace; ф1) — six tables per D25 (+`state`), UTC end-to-end, JSONB `meta` on every table. Seeds at birth: estate inventory rows (`others/audit/2026-07-18-estate.md`) · deliverable-K remainder as first `repairs` rows · metrics backfill from existing session records (D27.4). Isolation per D19; dumps to `tooling/selfheal/backups/` (gitignored), LAB-only (owner).

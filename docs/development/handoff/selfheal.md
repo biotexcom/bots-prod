@@ -2,7 +2,7 @@
 
 **Backlog row:** `docs/development/backlog.md` → «### selfheal» (bottom section) → "selfheal-ф2 — Harden reform".
 **Design:** `docs/development/plans/2026-07-20-selfopt-bootstrap-design.md` (the ONE design for all nine phases; ф2 material: §3-F, §3-E second click, §3-J ф2 guards, D8, D12, D15, D16/D17, D20+D29-C3, D26, D30 row ф2).
-**Plan:** `docs/development/plans/2026-07-21-selfheal-f2-plan.md` (READ FIRST at Execute — 17 tasks, T15 = the owner click).
+**Plan:** `docs/development/plans/2026-07-21-selfheal-f2-plan.md` (READ FIRST at Execute — 18 tasks, T15 = the owner click; T18 = the D31 owner-report rule, appended post-commit with the owner in-chat).
 
 ## Checklist
 - [x] Plan · commit `f46753e9`
@@ -36,10 +36,13 @@ the ф1-seeded hook repairs 26/31/32 folded into ONE owner click.
 ## SCOPE of next step (Execute)
 Follow the plan task-by-task: T1–T9 harden reform in place (marker + selfcheck-stamp
 discipline per commit) · T10–T12 staged hooks in `others/selfheal-f2-batch/` · T13
-dev-* ledger look-back wording BEFORE the click · T14 battery-c (HOOKS_DIR-param) +
-idempotent apply.sh · T15 OWNER CLICK (hooks + settings + sha stamp + selfheal.md
-doors-row flip) · T16 DB sync (verifier per D29-C3, repairs 26/31/32 closed, artifacts
-supersede) · T17 full-suite close.
+dev-* ledger look-back wording BEFORE the click · T18 owner-report rule
+(`.claude/rules/owner-report.md`, D31 — owner-authorized 2026-07-21 in-chat) · T14
+battery-c (HOOKS_DIR-param) + idempotent apply.sh · T15 OWNER CLICK (hooks + settings
++ sha stamp + selfheal.md doors-row flip) · T16 DB sync (verifier per D29-C3, repairs
+26/31/32 closed, artifacts supersede) · T17 full-suite close. EVERY session-end chat
+report from now on closes with the D31 findings table (plain English, affected files
+in bold) — the owner reads ONLY the chat, never the cycle files.
 
 ## READ-FIRST
 1. The plan (above) — its Global constraints section carries the marker/stamp/click

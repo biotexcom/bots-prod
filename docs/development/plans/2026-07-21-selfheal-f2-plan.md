@@ -189,8 +189,10 @@ repairs), markdown (skill parts). No new libraries.
 ## Task graph
 T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9 (harden reform, sequential — one file
 family, shared size budget) ; T10 [P], T11 [P], T12 (hook batch staging — parallel to
-T1–T9, no file overlap) → T13 → T14 → T15 (click) → T16 → T17 (close).
+T1–T9, no file overlap) → T13 → T18 → T14 → T15 (click) → T16 → T17 (close).
 T13 (dev-* ledger wording) must land BEFORE T15 (gate starts enforcing look-back).
+T18 (owner-report rule) lands BEFORE T15 on purpose: the rules-gate is not installed
+yet, and the rule text must avoid uppercase absolute tokens anyway (guidance rule).
 
 ---
 
@@ -748,6 +750,28 @@ batch together with T7's repoints (same files for execute/post-work).
   decisions, the ф3 env contract (`SELFHEAL_REPAIR_ID`), residuals. Backlog row sync.
 - [ ] Step 4: stage docs → commit (ledger gate + self-review gate enforce shape).
 
+### Task 18: `.claude/rules/owner-report.md` — session-end owner report rule (D31)
+**Files:** Create `.claude/rules/owner-report.md` (rule cap ≤100; target ~30).
+Owner authorization for THIS specific rule file = design D31 (owner-confirmed
+2026-07-21 in-chat); harden marker discipline still applies to the write.
+- [ ] Step 1: write the rule with exactly the D31 content — the channel law (owner
+  reads only the chat; hand-off/design blocks are machine-to-machine copies), the
+  5-category table verbatim from D31 (🔴 click-now · 🟡 decision-by-word · 🔵 saturday
+  · 🟢 in-cycle · ⚪ fyi), the sort order (🔴 🟡 on top), the empty case ("⚪ no
+  findings" single line), and the row style: plain English; what → where (every
+  affected file/skill/rule/hook in **bold**, created/changed/deleted stated) → why →
+  what the owner does and by when; real names only, no invented metaphors. No
+  `paths:` frontmatter (must load every session). State the honest ceiling in the
+  rule's last line: chat output has no mechanical guard — guidance enforced by owner
+  feedback. Avoid uppercase absolute tokens (MUST/NEVER/…) in the text — it is a
+  guidance rule and must not trip the rules-gate after T15.
+- [ ] Step 2 (GREEN): `uv run pytest tests/test_skill_size_drift.py -q` → pass (rule
+  ≤100 lines); a fresh zero-context agent `[sonnet]` is shown the rule + three raw
+  findings and produces a correctly formatted table (wording probe — owner memory:
+  test wording first).
+- [ ] Step 3: stage `.claude/rules/owner-report.md` → commit
+  `feat(selfheal f2): owner-report rule — session-end findings table (D31)`.
+
 ## Spec-coverage map (design requirement → task)
 | Requirement (design cite) | Task |
 |---|---|
@@ -771,6 +795,7 @@ batch together with T7's repoints (same files for execute/post-work).
 | Install idempotency guard (repair-30 residual, hand-off) | T14 apply.sh |
 | Doors-row flip + registry/repairs closures (D18, D25 supersede) | T15 · T16 |
 | Skill-family engine discipline: skill-creator + writing-skills, probes (D8; owner memory) | T1 step 3 · T9 §5 · Context |
+| Session-end owner report rule — chat-only channel, 5 categories, EN row style (D31, appended 2026-07-21) | T18 |
 
 ## Self-verify (gate — Plan)
 - [x] CONSISTENCY: PASS — every ф2 design item maps to a task (coverage table); names
@@ -779,7 +804,8 @@ batch together with T7's repoints (same files for execute/post-work).
 - [x] COMPLETENESS: PASS — coverage map has no orphan requirement/task; repairs
   26/31/32 + the repair-30 residual all carried; Clarify log closes every ambiguity
   (12 entries, none open).
-- [x] GRANULARITY: PASS — 17 tasks, each independently rejectable with its own
+- [x] GRANULARITY: PASS — 18 tasks (T18 appended with the D31 design append,
+  owner-confirmed in-chat 2026-07-21), each independently rejectable with its own
   RED→GREEN and commit; no TBD/placeholder (full bash for both new hooks + all edited
   snippets; battery as a fully-valued scenario table; test code in T8 complete).
 - [x] DEPENDENCY: PASS — topological order stated (T13 before T15 pinned; T10/T11 [P]
