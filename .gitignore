@@ -38,3 +38,8 @@ others/
 
 # parallel-session worktrees (claude --worktree) live inside the repo — never tracked
 .claude/worktrees/
+
+# selfheal (design D28/D19): session snapshots carry secrets/PII — never
+# tracked; DB dumps are LAB-local restore points.
+docs/compact-snapshots/
+tooling/selfheal/backups/
