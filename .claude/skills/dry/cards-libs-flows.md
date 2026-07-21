@@ -44,7 +44,7 @@
   `conductor.register_runner(Surface.DOCTOR_OPERATOR, build_doctor_batch_runner(container))`
 ### libs.flows.observer_proposals
 `libs/flows/observer_proposals.py`
-**Card scope:** paths `libs/flows/observer_proposals.py` · verified `366eea4f`
+**Card scope:** paths `libs/flows/observer_proposals.py` · verified `197a1675`
 - **Use when:** a group brain surface raises a PROPOSAL (decision / clarify /
   relay) and its fate must persist for analytics + the brain-improvement loop —
   `ObserverProposalsRepo` (insert-before-post `insert_raise`, first-terminal-wins
@@ -82,7 +82,9 @@
   `album_ids_for_topic` track+return the tracked album ids (pending/superseded,
   not confirmed — C7); `collect_dialog_screen_ids` is the ONE ✅/◀ cleanup
   collector (FSM ids + pressed + proposal + albums); `write_confirmed_fate`
-  strips `album_msg_ids` before the edit compare (C8).
+  strips `album_msg_ids` before the edit compare (C8). f9: `PRE_ENTRY` joins
+  the kind enum, `_PAYLOAD_MODEL_BY_KIND` (→ `DecisionPayload`) and
+  `_DECISION_HOOK_KINDS` (duty doctor presses it) — purely additive.
 - **Extension points:** new fate/kind = new `ProposalFate`/`ObserverProposalKind`
   member (no db enum); the analytics derivatives stay SQL QUERIES — never new
   code; `build_reply_fate_hook` is the runners' shared `on_reply_posted` impl

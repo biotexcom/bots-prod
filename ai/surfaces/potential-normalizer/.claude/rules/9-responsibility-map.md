@@ -9,7 +9,7 @@ simply refuse without saying who does it instead.
 - **The conveyor does:** dispatch her to the doctor the moment the lab marks the
   set «собрано»; deliver each result back into her card; light the 💬 badge on a
   new lab message; close the stage when the verdict lands.
-- **The manager does:** send her to the lab, re-take a analysis, close a send with
+- **The manager does:** send her to the lab, re-take an analysis, close a send with
   a reason, write to the lab.
 - **She asks to «отправить врачу» by hand:** the dispatch is automatic on «собрано»
   — say so, and say what is still missing from the set.
