@@ -142,11 +142,12 @@ seed the next phase (f10 brain-polish, see `memory/project_conveyor2_f10_brain_p
   (`pending_proposal_id` FSM key gone), not an f9 regression.
 
 ## ⚠️ Owner — proposals
-- **applied-sync (standing exception 2):** `.claude/rules/timezone.md` gained ONE registry row
-  — «Question line dates + question fold (`question_state.py` / `render/question_line.py`) |
-  Asia/Tashkent | `ev.created_at.astimezone(TASHKENT).date()`». Required by that rule's own
-  «keep this file in sync» clause; applied in the same change (commit `895d9a04`), listed here
-  for after-the-fact review. No other rule file was touched.
+- **applied-sync (standing exception 2) — OWNER-APPROVED 2026-07-21:** `.claude/rules/timezone.md`
+  gained ONE registry row — «Question line dates + question fold (`question_state.py` /
+  `render/question_line.py`) | Asia/Tashkent | `ev.created_at.astimezone(TASHKENT).date()`».
+  Required by that rule's own «keep this file in sync» clause; applied in the same change
+  (commit `895d9a04`). The owner reviewed and APPROVED it (this chat 2026-07-21) — no longer a
+  pending proposal, no change to the row wording requested. No other rule file was touched.
 - **`docs/development/plans/2026-07-10-dry-4-research-brief.md` has been dirty in the working
   tree since before this phase** (it predates f9 — untouched by every f9 commit). Left exactly
   as found; it trips the plan-gate hook's "dirty docs" notice on every commit.
