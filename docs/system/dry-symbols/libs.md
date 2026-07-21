@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: a9b60b77 · symbols 622 · documented 358 · undocumented 264 -->
+<!-- generated: 4a236c4d · symbols 627 · documented 363 · undocumented 264 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -73,7 +73,7 @@
 ## clear
 `clear(telegram_id) -> None` — Boundary cleanup (design §2.3): pointer + every transcript key of the · `libs/llm/engine/redis_session_store.py:96`
 `clear_all(bot, chat_id) -> int` — Delete all tracked messages and clear the list. Returns count. · `libs/telegram/message_tracker.py:50`
-`clear_memory(telegram_id) -> None` — Boundary deletion (design §2.3): transcript keys + session pointer. · `libs/llm/engine/claude_process_manager.py:319`
+`clear_memory(telegram_id) -> None` — Boundary deletion (design §2.3): transcript keys + session pointer. · `libs/llm/engine/claude_process_manager.py:329`
 `clear_registry() -> None` — Test-only: reset the module-level registry between tests. · `libs/llm/mcp/registry.py:197`
 
 ## close
@@ -256,6 +256,10 @@
 `now_kyiv() -> datetime` — Current time in Europe/Kyiv (UTC+2 winter / UTC+3 summer). Unitalk API only. · `libs/core/timezone.py:16`
 `now_tashkent() -> datetime` — Current time in Asia/Tashkent (UTC+5, no DST). · `libs/core/timezone.py:21`
 
+## on
+`on_stop(input_data, tool_use_id, context) -> SyncHookJSONOutput` — Stop: block ONCE on a claim without its tool call; page on repeat. · `libs/llm/hooks/claim_guard.py:99`
+`on_tool_use(input_data, tool_use_id, context) -> SyncHookJSONOutput` — PostToolUse: record the turn's tool calls, keyed by session. · `libs/llm/hooks/claim_guard.py:80`
+
 ## open
 `open(meta, register) -> DialogHandle` — Find-or-create the dialog + start its consumer; reuse a same-flow handle. · `libs/llm/capture/recorder.py:143`
 `open_relays(chat_id, thread_id) -> list[ProposalRow]` — Delivered relays still awaiting an answer (STATE `open questions`). · `libs/flows/observer_proposals.py:576`
@@ -349,7 +353,7 @@
 `run_topic_turn(deps, prompt, tool_context, log_extra, pending_input, failure_streak) -> TurnOutcome` — The AWAITED group-dialog seam (ф5а §4.2): the batch runner drives ONE · `libs/flows/brain_dialog.py:771`
 
 ## send
-`send(telegram_id, question, remember, on_init, tool_context, media, capture) -> AsyncGenerator[StreamEvent]` · `libs/llm/engine/claude_process_manager.py:463`
+`send(telegram_id, question, remember, on_init, tool_context, media, capture) -> AsyncGenerator[StreamEvent]` · `libs/llm/engine/claude_process_manager.py:475`
 `send_and_track(bot, chat_id, text, message_thread_id, kwargs) -> int` — Send a message and track its ID. Returns message_id. · `libs/telegram/message_tracker.py:34`
 `send_document(chat_id, document, message_thread_id, caption, parse_mode) -> Message` · `libs/telegram/group_sender.py:173`
 `send_document(chat_id, document, message_thread_id, caption, parse_mode) -> Message` · `libs/topics/topic_service.py:107`
@@ -400,9 +404,9 @@
 
 ## stop
 `stop() -> None` — Drain up to DRAIN_TIMEOUT_S, then cancel workers + leftover futures. · `libs/telegram/group_sender.py:381`
-`stop(telegram_id, reason) -> None` · `libs/llm/engine/claude_process_manager.py:324`
-`stop_all() -> None` · `libs/llm/engine/claude_process_manager.py:357`
-`stop_background(telegram_id, reason) -> None` · `libs/llm/engine/claude_process_manager.py:347`
+`stop(telegram_id, reason) -> None` · `libs/llm/engine/claude_process_manager.py:334`
+`stop_all() -> None` · `libs/llm/engine/claude_process_manager.py:367`
+`stop_background(telegram_id, reason) -> None` · `libs/llm/engine/claude_process_manager.py:357`
 
 ## submit
 `submit(channel, telegram_id, name, age, phone_e164, has_ad) -> IntakeOutcome` — Create/refresh/keep/skip a contact for this phone in ONE transaction. · `libs/ad_intake/service.py:41`
@@ -479,6 +483,7 @@
 `guard_uzbek_latin(text, log_fields) -> str` — Latinize an Uzbek line on its way to storage or to a person, and SAY so. · `libs/core/uzbek_latin.py:141`
 `health() -> dict[str, str]` · `libs/api/routes/health.py:8`
 `heartbeat_at() -> datetime | None` — The last committed-turn time, or None (never a turn / key aged out). · `libs/flows/topic_turns.py:210`
+`hooks() -> dict[HookEvent, list[HookMatcher]]` — The value for `ClaudeProcessManager(hooks=...)`. · `libs/llm/hooks/claim_guard.py:73`
 `input_media_for(kind, file_id, caption) -> MediaUnion` — One album item by its snapshot kind (photo/video/document 3-way) — one · `libs/telegram/media_albums.py:36`
 `jump_link(group_id, thread_id) -> str` — Deep link into a private-supergroup topic (members only). · `libs/telegram/board_card.py:41`
 `latinize_uzbek(text) -> str` — Replace every Cyrillic character with its Uzbek-Latin form. · `libs/core/uzbek_latin.py:117`
@@ -601,7 +606,7 @@
 `ManagerRole` — Manager roles — stored as text in public.managers. · `libs/models/enums.py:12`
 `ManagerRoleReader` — BatchService — get active managers for position calc. · `libs/repositories/protocols.py:24`
 `ManagerSeat` — A round-robin candidate: who, what name, last ad-lead assignment. · `libs/ad_intake/models.py:10`
-`MediaAttachment` — One in-memory file handed DIRECTLY to the model as a streaming-input · `libs/llm/engine/claude_process_manager.py:76`
+`MediaAttachment` — One in-memory file handed DIRECTLY to the model as a streaming-input · `libs/llm/engine/claude_process_manager.py:81`
 `MrzVerdict` · `libs/core/mrz.py:17`
 `ObserverProposalKind` — What the observer proposed — the fate table's analytics key. · `libs/flows/observer_proposals.py:49`
 `ObserverSeam` — The GROUP-observer bundle (f8b design §4.7): the engine consumes · `libs/flows/brain_dialog.py:220`
@@ -636,12 +641,13 @@
 `SessionRoute` — The group-dialog routing a `run_once` turn needs beyond `chat_id` (ф5а). · `libs/llm/engine/claude_runner.py:117`
 `SheetSpec` · `libs/reporting/workbook.py:88`
 `StepValue` — Validator result: parsed value when `ok`, else bilingual error text. · `libs/flows/text_step.py:36`
-`StreamEvent` · `libs/llm/engine/claude_process_manager.py:70`
+`StreamEvent` · `libs/llm/engine/claude_process_manager.py:75`
 `Suggestion` · `libs/flows/preconfirm.py:53`
 `Surface` — Which BRAIN is running. The MCP gate's second axis (design §5) and the · `libs/models/enums.py:21`
 `SurfaceConfig` · `libs/llm/engine/normalizer_surface.py:36`
 `TextInputLLMConfig` — Phase S12 — slimmed-down config (no confirm/manual/manual_confirm). · `libs/flows/text_input_llm.py:99`
 `TextStep` — One validated text-input step. · `libs/flows/text_step.py:44`
+`ToolClaim` — One 'said it did X' claim and the tool calls that prove X happened. · `libs/llm/hooks/claim_guard.py:45`
 `ToolContext` — Per-request identity handed to a tool at call time. Carries everything a · `libs/llm/mcp/registry.py:93`
 `ToolResult` — The MCP content dict a tool returns. `content` is the SDK text-block list; · `libs/llm/mcp/registry.py:22`
 `ToolSignals` — Mutable side-channel carrying CODE-set delivery-truth signals from a tool · `libs/llm/mcp/registry.py:45`
@@ -676,7 +682,8 @@
 `BehaviourLogMiddleware` — Central raw capture: button_pressed / message_received / popup_shown. · `libs/middleware/dispatcher/behaviour_log.py:44`
 `BrainDialogsRepo` — asyncpg writes for brain_dialogs (+turns); raises — the recorder swallows. · `libs/llm/capture/repo.py:29`
 `CachedManagerLookup` — Resolve a manager by telegram_id with a 60s positive+negative cache. · `libs/telegram/manager_lookup.py:22`
-`ClaudeProcessManager` · `libs/llm/engine/claude_process_manager.py:209`
+`ClaimGuard` — Builds the SDK hook pair enforcing claim ↔ tool-call consistency. · `libs/llm/hooks/claim_guard.py:63`
+`ClaudeProcessManager` · `libs/llm/engine/claude_process_manager.py:214`
 `ClaudeVisionReader` · `libs/vision/claude_reader.py:81`
 `ContentFilterMiddleware` — Block message-events whose content type is not allowed for the current FSM state. · `libs/middleware/dialog/content_filter.py:38`
 `DeliveredRefsRepo` — asyncpg persistence for the deliveries map; raises — callers degrade. · `libs/flows/delivered_refs.py:63`
@@ -722,8 +729,8 @@
 `DEDUP_CACHE_MAX = 512` · `libs/telegram/group_sender.py:62`
 `DEFAULT_CONCURRENCY = 2` · `libs/llm/engine/claude_pool.py:19`
 `DEFAULT_POOL = ClaudePool('default', asyncio.Semaphore(DEFAULT_CONCURRENCY)…` · `libs/llm/engine/claude_pool.py:40`
-`DENY_ALL_FS = (*DENY_WRITE_EXEC, 'Read')` · `libs/llm/engine/claude_process_manager.py:67`
-`DENY_WRITE_EXEC = ('Edit', 'Write', 'Bash', 'NotebookEdit')` · `libs/llm/engine/claude_process_manager.py:66`
+`DENY_ALL_FS = (*DENY_WRITE_EXEC, 'Read')` · `libs/llm/engine/claude_process_manager.py:72`
+`DENY_WRITE_EXEC = ('Edit', 'Write', 'Bash', 'NotebookEdit')` · `libs/llm/engine/claude_process_manager.py:71`
 `DRAIN_TIMEOUT_S = 5.0` · `libs/telegram/group_sender.py:56`
 `FACTS_PREFIX = '[[FACTS:'` · `libs/flows/brain_dialog.py:82`
 `FFMPEG_TIMEOUT_S = 60` · `libs/vision/frames.py:27`
@@ -740,8 +747,8 @@
 `MAX_BATCH_WAIT_S = 15.0` · `libs/flows/topic_turns.py:42`
 `MAX_FRAME_WIDTH = 1024` · `libs/vision/frames.py:26`
 `MAX_REBUILD_STREAK = 2` · `libs/flows/topic_turns.py:44`
-`MODEL_OPUS = 'opus'` · `libs/llm/engine/claude_process_manager.py:59`
-`MODEL_SONNET = 'sonnet'` · `libs/llm/engine/claude_process_manager.py:58`
+`MODEL_OPUS = 'opus'` · `libs/llm/engine/claude_process_manager.py:64`
+`MODEL_SONNET = 'sonnet'` · `libs/llm/engine/claude_process_manager.py:63`
 `NEUTRAL_VISION_PROMPT = 'You are a document-reading eye. Transcribe EXACTLY what is …` · `libs/vision/prompt.py:14`
 `OBZVON_LABELS = frozenset({_OBZVON_RU, _OBZVON_UZ})` · `libs/templates/main_keyboard.py:35`
 `PACING_WINDOW_S = 60.0` · `libs/telegram/group_sender.py:49`

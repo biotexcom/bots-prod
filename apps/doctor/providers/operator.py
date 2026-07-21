@@ -28,11 +28,43 @@ from libs.llm.engine.normalizer_surface import (
     register_surface,
 )
 from libs.llm.engine.redis_session_store import RedisSessionStore
+from libs.llm.hooks.claim_guard import ClaimGuard, ToolClaim
 from libs.models.enums import Surface
 
 
 class DoctorOperatorProcessManager(ClaudeProcessManager):
     """Distinct Dishka key (DI §15 — one subclass per surface manager)."""
+
+
+def doctor_claim_guard() -> ClaimGuard:
+    """The relay silent-drop seatbelt (f8b diagnostic, probes 06/15/16a):
+    `[[SILENT: proposal posted]]` is valid ONLY after a returned
+    `propose_relay` call (brain CLAUDE.md contract, drift-locked in
+    tests/apps/doctor/providers/test_operator_claim_guard.py). A claim
+    without the call is blocked once with the retry reason below; a repeat
+    violation pages the error topic instead of dropping the hand-off
+    silently."""
+    return ClaimGuard(
+        (
+            ToolClaim(
+                claim_substring="[[SILENT: proposal posted",
+                required_tools=frozenset({"propose_relay"}),
+                retry_reason=(
+                    "Your reply claims a posted proposal ([[SILENT: proposal"
+                    " posted]]), but no propose_relay call was made in this"
+                    " turn — nothing was actually posted or delivered. If the"
+                    " doctor handed something off or asked to send anything to"
+                    " the manager or the lab, call propose_relay NOW with the"
+                    " exact outgoing text; reply [[SILENT: proposal posted]]"
+                    " only after the call returns. If no relay is needed,"
+                    " reply with a silent pass stating the real reason"
+                    " instead of claiming a posted proposal."
+                ),
+                alert_event="doctor_claim_without_tool_call",
+            ),
+        ),
+        surface="doctor",
+    )
 
 
 class DoctorOperatorProvider(Provider):
@@ -86,6 +118,7 @@ class DoctorOperatorProvider(Provider):
             pool=cfg.pool,
             recorder=recorder,
             surface=Surface.DOCTOR_OPERATOR,
+            hooks=doctor_claim_guard().hooks(),
         )
         yield manager
         await manager.stop_all()

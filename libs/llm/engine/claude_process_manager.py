@@ -33,7 +33,12 @@ from libs.llm.engine.redis_session_store import RedisSessionStore
 from libs.llm.mcp import build_assistant_server
 
 if TYPE_CHECKING:
-    from claude_agent_sdk.types import SessionStore, SystemPromptPreset
+    from claude_agent_sdk.types import (
+        HookEvent,
+        HookMatcher,
+        SessionStore,
+        SystemPromptPreset,
+    )
 
     from libs.llm.capture.recorder import DialogHandle, DialogRecorder
     from libs.llm.mcp import ToolContext
@@ -214,6 +219,7 @@ class ClaudeProcessManager:
         "_common",
         "_cwd",
         "_disallowed",
+        "_hooks",
         "_max_turns",
         "_model",
         "_pending_stops",
@@ -244,6 +250,7 @@ class ClaudeProcessManager:
         system_prompt_mode: Literal["replace", "append"] = "replace",
         recorder: DialogRecorder | None = None,
         surface: Surface | None = None,
+        hooks: dict[HookEvent, list[HookMatcher]] | None = None,
     ) -> None:
         # `tools`: "" disables all tools (the eager-rules normalizer needs none),
         # "default" enables all, or a name list like "Skill". `max_turns=None`
@@ -292,6 +299,9 @@ class ClaudeProcessManager:
             _read_brain(brain_dir, common) if brain_dir is not None else None
         )
         self._system_prompt_mode = system_prompt_mode
+        # SDK hooks (e.g. the claim-guard seatbelt) — passed verbatim into
+        # ClaudeAgentOptions; None → no hooks, prior behaviour exactly.
+        self._hooks = hooks
         self._active: set[int] = set()
         self._pending_stops: set[asyncio.Task[None]] = set()
 
@@ -412,6 +422,7 @@ class ClaudeProcessManager:
                 session_store=store,
                 resume=resume,
                 max_buffer_size=_MAX_BUFFER_SIZE,
+                hooks=self._hooks,
             )
         return ClaudeAgentOptions(
             model=self._model,
@@ -427,6 +438,7 @@ class ClaudeProcessManager:
             session_store=store,
             resume=resume,
             max_buffer_size=_MAX_BUFFER_SIZE,
+            hooks=self._hooks,
         )
 
     async def _try_automint_open(self, telegram_id: int) -> DialogHandle | None:
