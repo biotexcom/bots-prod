@@ -31,6 +31,14 @@ new_repo() { # new_repo <name> -> echoes path, git-inits it
   echo "$p"
 }
 
+path_without() { # path_without <dir> <binary...> -> symlinks each into <dir>, omitting the rest
+  local dir="$1"; shift
+  mkdir -p "$dir"
+  for b in "$@"; do
+    local p; p=$(command -v "$b" 2>/dev/null) && ln -sf "$p" "$dir/$b"
+  done
+}
+
 # =============================== rules-gate ===================================
 RG="$HOOKS_DIR/rules-gate.sh"
 
@@ -92,10 +100,8 @@ check "7 rules-gate: delete cited guard test exit=$rc (want 2)" "$([ "$rc" = 2 ]
 
 # --- 8. jq removed from PATH -> exit 2 (fail-closed) -------------------------
 r8=$(new_repo rg8)
-noJqPath="$sandbox/no-jq-bin"; mkdir -p "$noJqPath"
-for b in bash git grep sed awk basename dirname cat printf; do
-  p=$(command -v "$b" 2>/dev/null) && ln -sf "$p" "$noJqPath/$b"
-done
+noJqPath="$sandbox/no-jq-bin"
+path_without "$noJqPath" bash git grep sed awk basename dirname cat printf
 rc=$(printf '{"tool_input":{"command":"git commit -m x"},"cwd":"%s"}' "$r8" \
   | PATH="$noJqPath" bash "$RG" >/dev/null 2>&1; echo $?)
 check "8 rules-gate: jq missing exit=$rc (want 2, fail-closed)" "$([ "$rc" = 2 ] && echo 0 || echo 1)"
@@ -151,15 +157,24 @@ if psql -d selfheal -tAc 'select 1' >/dev/null 2>&1; then
   check "12 write-gate: tests/ + others/ exit=$rc_t/$rc_o (want 0/0)" $?
 
   # --- 13. env set, psql removed from PATH -> exit 2 -------------------------
-  noPsqlPath="$sandbox/no-psql-bin"; mkdir -p "$noPsqlPath"
-  for b in bash git grep sed jq basename dirname cat printf; do
-    p=$(command -v "$b" 2>/dev/null) && ln -sf "$p" "$noPsqlPath/$b"
-  done
+  noPsqlPath="$sandbox/no-psql-bin"
+  path_without "$noPsqlPath" bash git grep sed jq basename dirname cat printf
   rc=$(printf '{"tool_input":{"file_path":"%s"},"cwd":"%s"}' "$target" "$r10" \
     | PATH="$noPsqlPath" SELFHEAL_REPAIR_ID="$REP_ID" bash "$WG" >/dev/null 2>&1; echo $?)
   check "13 write-gate: psql missing exit=$rc (want 2, fail-closed)" "$([ "$rc" = 2 ] && echo 0 || echo 1)"
+
+  # --- 13b. env set to a NONEXISTENT repair id -> exit 2 even for tests/ -----
+  # (no declared path resolves -> total lockout, incl. the otherwise-free zones)
+  rc=$(printf '{"tool_input":{"file_path":"%s"},"cwd":"%s"}' "$t12a" "$r10" \
+    | SELFHEAL_REPAIR_ID="999999999" bash "$WG" >/dev/null 2>&1; echo $?)
+  check "13b write-gate: nonexistent repair id exit=$rc (want 2, fail-closed)" "$([ "$rc" = 2 ] && echo 0 || echo 1)"
+
+  # --- 13c. env set to a NON-NUMERIC repair id -> exit 2 (malformed) ---------
+  rc=$(printf '{"tool_input":{"file_path":"%s"},"cwd":"%s"}' "$target" "$r10" \
+    | SELFHEAL_REPAIR_ID="abc;DROP" bash "$WG" >/dev/null 2>&1; echo $?)
+  check "13c write-gate: malformed repair id exit=$rc (want 2)" "$([ "$rc" = 2 ] && echo 0 || echo 1)"
 else
-  echo "SKIP  10-13 live selfheal DB absent"
+  echo "SKIP  10-13c live selfheal DB absent"
 fi
 
 # ================================ watchman =====================================
@@ -197,10 +212,8 @@ HM="$HOOKS_DIR/require-harden-marker.sh"
 # --- 16. broken jq (Plan RED E) -> exit 2 now --------------------------------
 r16=$(new_repo hm16)
 gated="$r16/.claude/skills/s/SKILL.md"; mkdir -p "$(dirname "$gated")"
-noJqPath2="$sandbox/no-jq-bin2"; mkdir -p "$noJqPath2"
-for b in bash git grep sed basename dirname cat printf; do
-  p=$(command -v "$b" 2>/dev/null) && ln -sf "$p" "$noJqPath2/$b"
-done
+noJqPath2="$sandbox/no-jq-bin2"
+path_without "$noJqPath2" bash git grep sed basename dirname cat printf
 rc=$(printf '{"tool_input":{"file_path":"%s"},"cwd":"%s"}' "$gated" "$r16" \
   | PATH="$noJqPath2" bash "$HM" >/dev/null 2>&1; echo $?)
 check "16 harden-marker: jq missing exit=$rc (want 2, fail-closed)" "$([ "$rc" = 2 ] && echo 0 || echo 1)"
@@ -210,10 +223,8 @@ DLG="$HOOKS_DIR/dev-ledger-gate.sh"
 
 # --- 17. no jq (Plan RED C) -> exit 2 now ------------------------------------
 r17=$(new_repo dlg17)
-noJqPath3="$sandbox/no-jq-bin3"; mkdir -p "$noJqPath3"
-for b in bash git grep sed awk basename dirname cat printf; do
-  p=$(command -v "$b" 2>/dev/null) && ln -sf "$p" "$noJqPath3/$b"
-done
+noJqPath3="$sandbox/no-jq-bin3"
+path_without "$noJqPath3" bash git grep sed awk basename dirname cat printf
 rc=$(printf '{"tool_input":{"command":"git commit -m x"},"cwd":"%s"}' "$r17" \
   | PATH="$noJqPath3" bash "$DLG" >/dev/null 2>&1; echo $?)
 check "17 ledger-gate: jq missing exit=$rc (want 2, fail-closed)" "$([ "$rc" = 2 ] && echo 0 || echo 1)"

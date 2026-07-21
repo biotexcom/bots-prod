@@ -54,8 +54,9 @@ after:
 3. QUOTED/heredoc text does not false-trip (strip-quotes lesson — a payload merely
    MENTIONING the trigger words must pass).
 4. Post-fix: the same battery goes fully green.
-5. **Fails OPEN on its own tool failure** (`jq`/`git`/`psql` missing, a sourced lib crashed) —
-   a gate that exits 0 when ITS OWN plumbing is broken is a silent hole, not a pass.
+5. **Fails CLOSED on its own tool failure** (`jq`/`git`/`psql` missing, a sourced lib
+   crashed → expected exit 2) — a gate that exits 0 when ITS OWN plumbing is broken is a
+   silent hole, not a pass.
 Add scenario rows per defect class found (e.g. `-C <dir>` forms, wrapped lines). A hook
 whose battery cannot be written (no deterministic trigger) is misdesigned — redesign it.
 
