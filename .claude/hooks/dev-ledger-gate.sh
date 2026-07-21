@@ -6,10 +6,15 @@
 # must carry `citation-sweep` evidence in the staged ledger — dev-post-work §9 greps every doomed
 # filename repo-wide and repoints hits BEFORE deleting; without recorded evidence the sweep is
 # presumed skipped. Then delegate to the generic pre-tested commit-ledger-gate.sh.
+command -v jq >/dev/null 2>&1 \
+  || { echo "BLOCKED - ledger gate: jq unavailable (fail-closed)" >&2; exit 2; }
 INPUT=$(cat)
-CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty')
-if printf '%s' "$CMD" | grep -qE 'git[[:space:]]+commit'; then
-  ROOT=$(git -C "$(printf '%s' "$INPUT" | jq -r '.cwd // "."')" rev-parse --show-toplevel 2>/dev/null)
+. "$(dirname "$0")/lib-git-classify.sh"
+CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty') \
+  || { echo "BLOCKED - ledger gate: cannot parse hook input (fail-closed)" >&2; exit 2; }
+if is_git_commit "$CMD"; then
+  ROOT=$(git -C "$(printf '%s' "$INPUT" | jq -r '.cwd // "."')" rev-parse --show-toplevel 2>/dev/null) \
+    || { echo "BLOCKED - ledger gate: not a git repo (fail-closed)" >&2; exit 2; }
   if [ -n "$ROOT" ]; then
     DELETED=$(git -C "$ROOT" diff --cached --name-only --diff-filter=D 2>/dev/null \
               | grep -E '^docs/development/(plans|handoff)/.+\.md$' || true)
@@ -56,6 +61,37 @@ if printf '%s' "$CMD" | grep -qE 'git[[:space:]]+commit'; then
         exit 2
       fi
     done <<< "$CHANGED"
+
+    # Look-back gate (f2, D26): every ledger step line carries its per-step
+    # self-check - "look-back: <what did I re-check / miss>" - inline or on an
+    # indented continuation line. Steps without it block the commit. Scoped to
+    # commits that actually STAGE the ledger (any dev stage close).
+    if git -C "$ROOT" diff --cached --name-only 2>/dev/null \
+        | grep -qx 'docs/development/ledger.md'; then
+      LEDGER=$(git -C "$ROOT" show :docs/development/ledger.md 2>/dev/null || true)
+      SEC=$(printf '%s\n' "$LEDGER" \
+        | awk '/^## Step ledger/{f=1;next} f&&/^## /{f=0} f')
+      STEPS=$(printf '%s\n' "$SEC" | grep -cE '^- \[(x|skip)\] Step ' || true)
+      LOOKS=$(printf '%s\n' "$SEC" | grep -c 'look-back:' || true)
+      if [ "$STEPS" -gt 0 ] && [ "$LOOKS" -lt "$STEPS" ]; then
+        { echo "BLOCKED - ledger steps missing their look-back line"
+          echo "($LOOKS look-back for $STEPS steps). Each step adds:"
+          echo "  look-back: <did I call everything - what did I miss>"; } >&2
+        exit 2
+      fi
+    fi
+
+    # Brain-sync trigger (f2, repair 26): a commit that stages a prod-brain
+    # file must declare its sync in the message - mechanical, not recall.
+    BRAIN=$(git -C "$ROOT" diff --cached --name-only 2>/dev/null \
+      | grep -E '^ai/surfaces/.+/(CLAUDE\.md|\.claude/rules/.+)$' || true)
+    if [ -n "$BRAIN" ] && ! printf '%s' "$CMD" | grep -q 'brain-sync:'; then
+      { echo "BLOCKED - commit stages brain files but the message has no"
+        echo "'brain-sync: <what>' token. Run the harden brain-template gate,"
+        echo "then commit with -m including 'brain-sync: <what changed>'."
+        echo "Staged brain files:"; echo "$BRAIN"; } >&2
+      exit 2
+    fi
   fi
 fi
 export LEDGER_GLOB='^docs/development/ledger\.md$'

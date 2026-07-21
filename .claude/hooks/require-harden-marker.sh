@@ -6,7 +6,7 @@
 # greppable artifact for the weekly retro (accountability, not truth-verification).
 # Exceptions coded here, not in settings: .claude/skills/dry/ (owner-granted autonomous
 # edit rights), ai/surfaces/** (the LLM-surface brains — CLAUDE.md + nested .claude/rules
-# — synced via dev-ai-brain during the dev cycle's knowledge-sync gate, not governed
+# — synced via the harden brain-template (dev cycle knowledge-sync gate), not governed
 # project rules; owner-authorized 2026-07-20).
 # REMOVED 2026-07-21 (selfheal f1, design D29-C1): the .claude/worktrees/ exemption. A
 # worktree session is mechanically indistinguishable from any other session, so the
@@ -16,13 +16,17 @@
 # Known limits: gates the Edit/Write TOOLS only — a bash redirect bypasses it (deliberate
 # circumvention, owned by the retro loop); memory files under ~/.claude are OUTSIDE the repo
 # and cannot be gated here — their repairs rely on marker discipline alone (audit F5).
+command -v jq >/dev/null 2>&1 \
+  || { echo "BLOCKED - harden gate: jq unavailable (fail-closed)" >&2; exit 2; }
 INPUT=$(cat)
-FILE=$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // empty')
+FILE=$(printf '%s' "$INPUT" | jq -r '.tool_input.file_path // empty') \
+  || { echo "BLOCKED - harden gate: cannot parse hook input (fail-closed)" >&2; exit 2; }
 [ -z "$FILE" ] && exit 0
 printf '%s' "$FILE" | grep -qE '(^|/)\.claude/(skills|commands|rules|hooks)/|(^|/)CLAUDE\.md$|(^|/)\.claude/settings(\.local)?\.json$' || exit 0
 printf '%s' "$FILE" | grep -qE '(^|/)\.claude/skills/dry/' && exit 0
 printf '%s' "$FILE" | grep -qE '(^|/)ai/surfaces/' && exit 0
-ROOT=$(git -C "$(printf '%s' "$INPUT" | jq -r '.cwd // "."')" rev-parse --show-toplevel 2>/dev/null) || exit 0
+ROOT=$(git -C "$(printf '%s' "$INPUT" | jq -r '.cwd // "."')" rev-parse --show-toplevel 2>/dev/null) \
+  || { echo "BLOCKED - harden gate: not a git repo (fail-closed)" >&2; exit 2; }
 MARKER="$ROOT/others/harden/marker.md"
 if [ -f "$MARKER" ] && grep -q '^docs-fetch:' "$MARKER"; then exit 0; fi
 {

@@ -1,0 +1,58 @@
+#!/bin/bash
+# rules-gate (selfheal f2, D18/§3-J): opens the rules door. A commit that ADDS
+# an absolute promise (MUST/NEVER/ALWAYS/FORBIDDEN/MANDATORY, uppercase whole
+# words) to .claude/rules/*.md must CARRY its guard: stage a tests/**.py or
+# .claude/hooks/*.sh change in the same commit, or the added lines cite an
+# EXISTING guard file. It also blocks deleting a tests file a rule still cites
+# (guard-strip). Honest ceiling: presence only — GREEN-ness of the guard is the
+# verifier's job, not checkable in a 5s hook.
+# Fail-closed (repair-31 law): jq/git tooling failure blocks; a non-commit or
+# a commit staging no rule file passes untouched.
+command -v jq >/dev/null 2>&1 \
+  || { echo "BLOCKED - rules-gate: jq unavailable (fail-closed)" >&2; exit 2; }
+INPUT=$(cat)
+. "$(dirname "$0")/lib-git-classify.sh"
+CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty') \
+  || { echo "BLOCKED - rules-gate: cannot parse hook input (fail-closed)" >&2; exit 2; }
+is_git_commit "$CMD" || exit 0
+CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // "."')
+ROOT=$(git -C "$CWD" rev-parse --show-toplevel 2>/dev/null) \
+  || { echo "BLOCKED - rules-gate: not a git repo (fail-closed)" >&2; exit 2; }
+STAGED=$(git -C "$ROOT" diff --cached --name-only 2>/dev/null) \
+  || { echo "BLOCKED - rules-gate: git diff failed (fail-closed)" >&2; exit 2; }
+RULES=$(printf '%s\n' "$STAGED" | grep -E '^\.claude/rules/.+\.md$' || true)
+DELETED=$(git -C "$ROOT" diff --cached --name-only --diff-filter=D 2>/dev/null \
+  | grep -E '^tests/.+\.py$' || true)
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  base=$(basename "$f")
+  if grep -rql -- "$base" "$ROOT/.claude/rules/" 2>/dev/null; then
+    { echo "BLOCKED - rules-gate: commit deletes guard test '$f' still cited by"
+      echo "a rule. Repoint or retire the citing rule in the SAME commit."; } >&2
+    exit 2
+  fi
+done <<< "$DELETED"
+[ -z "$RULES" ] && exit 0
+GUARD_STAGED=$(printf '%s\n' "$STAGED" \
+  | grep -E '^(tests/.+\.py|\.claude/hooks/.+\.sh)$' || true)
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  ADDED=$(git -C "$ROOT" diff --cached -U0 -- "$f" | grep -E '^\+[^+]' || true)
+  printf '%s' "$ADDED" \
+    | grep -qwE 'MUST|NEVER|ALWAYS|FORBIDDEN|MANDATORY' || continue
+  [ -n "$GUARD_STAGED" ] && continue
+  CITED=$(printf '%s' "$ADDED" \
+    | grep -oE 'tests/[A-Za-z0-9_/.-]+\.py|[A-Za-z0-9._-]+\.sh' || true)
+  FOUND=""
+  while IFS= read -r c; do
+    [ -n "$c" ] || continue
+    if [ -f "$ROOT/$c" ] || [ -f "$ROOT/.claude/hooks/$c" ]; then FOUND=1; fi
+  done <<< "$CITED"
+  [ -n "$FOUND" ] && continue
+  { echo "BLOCKED - rules-gate: '$f' adds an absolute promise (MUST/NEVER/"
+    echo "ALWAYS/FORBIDDEN/MANDATORY) with no guard: stage its drift-lock test"
+    echo "or hook in this commit, or cite an existing guard file in the added"
+    echo "lines - or reword the promise into guidance (rules.md recipe)."; } >&2
+  exit 2
+done <<< "$RULES"
+exit 0

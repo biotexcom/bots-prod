@@ -52,6 +52,11 @@
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/checkout-claim-guard.sh",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/rules-gate.sh",
+            "timeout": 5
           }
         ]
       },
@@ -71,6 +76,11 @@
           {
             "type": "command",
             "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/require-harden-marker.sh",
+            "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/selfheal-write-gate.sh",
             "timeout": 5
           }
         ]
@@ -128,7 +138,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "notify-send 'Claude Code' 'Жду ответа' 2>/dev/null || true",
+            "command": "notify-send 'Claude Code' '\u0416\u0434\u0443 \u043e\u0442\u0432\u0435\u0442\u0430' 2>/dev/null || true",
             "timeout": 5
           }
         ]

@@ -1,14 +1,22 @@
 #!/bin/bash
 # Generic commit-gate (bundled, parameterized — copy verbatim, never hand-edit).
+# installed beside lib-git-classify.sh — the source line below requires it.
 # Blocks `git commit` when a STAGED file matching $LEDGER_GLOB lacks a complete
 # "## $LEDGER_HEADING" ledger (any '- [ ]' left = incomplete). Config via env, set
 # in the settings.json registration: LEDGER_GLOB (ERE for staged paths), LEDGER_HEADING.
+# Fail-closed (repair-31 law): jq/git tooling failure blocks; a non-commit or a commit
+# staging no matching file passes untouched.
 GLOB="${LEDGER_GLOB:?LEDGER_GLOB unset}"
 HEAD="${LEDGER_HEADING:?LEDGER_HEADING unset}"
+command -v jq >/dev/null 2>&1 \
+  || { echo "BLOCKED - ledger gate: jq unavailable (fail-closed)" >&2; exit 2; }
 INPUT=$(cat)
-CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty')
-printf '%s' "$CMD" | grep -qE 'git[[:space:]]+commit' || exit 0
-ROOT=$(git -C "$(printf '%s' "$INPUT" | jq -r '.cwd // "."')" rev-parse --show-toplevel 2>/dev/null) || exit 0
+. "$(dirname "$0")/lib-git-classify.sh"
+CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty') \
+  || { echo "BLOCKED - ledger gate: cannot parse hook input (fail-closed)" >&2; exit 2; }
+is_git_commit "$CMD" || exit 0
+ROOT=$(git -C "$(printf '%s' "$INPUT" | jq -r '.cwd // "."')" rev-parse --show-toplevel 2>/dev/null) \
+  || { echo "BLOCKED - ledger gate: not a git repo (fail-closed)" >&2; exit 2; }
 FILES=$(git -C "$ROOT" diff --cached --name-only 2>/dev/null | grep -E "$GLOB" || true)
 [ -z "$FILES" ] && exit 0
 probs=""

@@ -19,7 +19,11 @@ LIB="$ROOT/.claude/hooks/lib-config-sha.sh"
 APPROVED=$(tr -d '[:space:]' < "$MANIFEST")
 CURRENT=$(CLAUDE_PROJECT_DIR="$ROOT" bash "$LIB" 2>/dev/null | tr -d '[:space:]')
 
-[ -n "$CURRENT" ] || exit 0
+[ -n "$CURRENT" ] || {
+  { echo "BLOCKED - watchman: manifest computation FAILED (lib crashed) -"
+    echo "fail-closed; fix .claude/hooks/lib-config-sha.sh or ask the owner."; } >&2
+  exit 2
+}
 [ "$APPROVED" = "$CURRENT" ] && exit 0
 
 {
