@@ -103,9 +103,10 @@ check "4 worktree edit: 0 today -> 2 patched; marker/dry/ai-surfaces still 0" $?
 gate_dir="$sandbox/gate"; mkdir -p "$gate_dir"
 cp "$root/.claude/hooks/dev-ledger-gate.sh" "$gate_dir/dev-ledger-gate.sh"
 cp "$root/.claude/hooks/commit-ledger-gate.sh" "$gate_dir/commit-ledger-gate.sh"
+cp "$root/.claude/hooks/lib-git-classify.sh" "$gate_dir/lib-git-classify.sh"
 chmod +x "$gate_dir"/*.sh
 hrepo="$sandbox/hrepo"; mkdir -p "$hrepo/docs/development/handoff"; git init -q "$hrepo"
-printf '## Step ledger\n- [x] Step 1: DONE — evidence\n' \
+printf '## Step ledger\n- [x] Step 1: DONE — evidence\n  look-back: re-checked everything\n' \
   > "$hrepo/docs/development/ledger.md"
 stage_handoff() { # stage_handoff <body>
   printf '%s' "$1" > "$hrepo/docs/development/handoff/p.md"
