@@ -14,14 +14,15 @@ def test_compact_snapshots_dir_is_gitignored_and_untracked() -> None:
     gitignore = (_REPO_ROOT / ".gitignore").read_text(encoding="utf-8")
     assert "docs/compact-snapshots/" in gitignore.splitlines()
     assert "tooling/selfheal/backups/" in gitignore.splitlines()
-    tracked = subprocess.run(
-        ["git", "ls-files", "docs/compact-snapshots"],
-        cwd=_REPO_ROOT,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.strip()
-    assert tracked == "", f"tracked snapshot files: {tracked}"
+    for guarded_dir in ("docs/compact-snapshots", "tooling/selfheal/backups"):
+        tracked = subprocess.run(
+            ["git", "ls-files", guarded_dir],
+            cwd=_REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        assert tracked == "", f"tracked files under {guarded_dir}: {tracked}"
 
 
 def test_estate_has_no_invisible_unicode(tmp_path: Path) -> None:
@@ -30,16 +31,21 @@ def test_estate_has_no_invisible_unicode(tmp_path: Path) -> None:
     poisoned.write_text("hello​world", encoding="utf-8")
     assert find_invisible(poisoned.read_text(encoding="utf-8"))
 
-    offenders: list[str] = []
+    # Root CLAUDE.md is a registered BRAIN artifact (seed_estate) yet lives
+    # outside the walked areas — scan it explicitly.
+    estate_files = [_REPO_ROOT / "CLAUDE.md"]
     for area in (".claude", "ai"):
-        for path in iter_repo_files(under=area):
-            try:
-                text = path.read_text(encoding="utf-8")
-            except (UnicodeDecodeError, OSError):
-                continue  # binary or unreadable — not an instruction file
-            hits = find_invisible(text)
-            if hits:
-                offenders.append(f"{path}: {sorted({h.codepoint for h in hits})}")
+        estate_files.extend(iter_repo_files(under=area))
+
+    offenders: list[str] = []
+    for path in estate_files:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue  # binary or unreadable — not an instruction file
+        hits = find_invisible(text)
+        if hits:
+            offenders.append(f"{path}: {sorted({h.codepoint for h in hits})}")
     assert offenders == [], (
         "invisible/trick Unicode inside the instruction estate (D29-C2) — "
         "strip it or, for a PROVEN-legit emoji ZWJ sequence, extend the "
@@ -73,6 +79,6 @@ def test_settings_and_hooks_match_owner_approved_sha() -> None:
         "settings.json / settings.local.json / hooks changed without the "
         "owner's approval stamp (D29-C1). If the owner just approved a "
         "change: regenerate — bash .claude/hooks/lib-config-sha.sh > "
-        ".claude/approved-config.sha256 (Task 12 ships the lib; until "
-        "then use the Python helper in this file)."
+        ".claude/approved-config.sha256. (_config_sha here is a deliberate "
+        "Python twin of that lib: two implementations, one contract.)"
     )

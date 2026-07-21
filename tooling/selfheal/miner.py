@@ -3,8 +3,8 @@
 Adapted from the proven `others/retro_speed_mine.py` --stats pass: tokens are
 summed over assistant records, and the STAGE is attributed from the dev-* skill
 the session invoked via the Skill tool. Malformed lines are skipped (a record
-file is an append log — a torn last line is normal), an unreadable file yields
-None.
+file is an append log — a torn last line is normal); an unreadable file, or
+one whose records carry no assistant `output_tokens`, yields None.
 """
 
 from __future__ import annotations
@@ -59,8 +59,10 @@ def _usage_tokens(record: dict[str, object]) -> tuple[int, int]:
     """(output, fresh-input) tokens of one record; zeros for non-assistants."""
     if record.get("type") != "assistant":
         return 0, 0
-    message = record.get("message") or {}
-    usage = message.get("usage") or {} if isinstance(message, dict) else {}
+    message = record.get("message")
+    usage = message.get("usage") if isinstance(message, dict) else None
+    if not isinstance(usage, dict):
+        usage = {}
     fresh = (usage.get("input_tokens", 0) or 0) + (
         usage.get("cache_creation_input_tokens", 0) or 0
     )
@@ -79,7 +81,10 @@ def _skill_names(record: dict[str, object]) -> Iterator[str]:
             and block.get("type") == "tool_use"
             and block.get("name") == "Skill"
         ):
-            yield (block.get("input") or {}).get("skill", "?")
+            skill_input = block.get("input")
+            yield (
+                skill_input.get("skill", "?") if isinstance(skill_input, dict) else "?"
+            )
 
 
 def _iter_records(handle: TextIO) -> Iterator[dict[str, object]]:

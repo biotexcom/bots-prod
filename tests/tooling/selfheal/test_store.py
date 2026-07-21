@@ -34,6 +34,7 @@ def _repair(
     *,
     artifact_path: str | None = None,
     red_evidence: str = "evidence long enough to be self-contained " * 2,
+    meta: dict[str, object] | None = None,
 ) -> RepairSeed:
     return RepairSeed(
         seed_key=seed_key,
@@ -42,6 +43,7 @@ def _repair(
         red_evidence=red_evidence,
         status=RepairStatus.OPEN,
         artifact_path=artifact_path,
+        meta=meta or {},
     )
 
 
@@ -146,3 +148,17 @@ async def test_metrics_insert_and_delete_by_source(
     assert await selfheal_pool.fetchval("SELECT count(*) FROM metrics") == 1
     assert await store.delete_metrics_by_source("backfill") == 1
     assert await selfheal_pool.fetchval("SELECT count(*) FROM metrics") == 0
+
+
+async def test_meta_string_values_pass_choke_point(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    # meta is sanitized one level deep (the documented seed contract) — pin it.
+    await store.insert_repair_seed(
+        _repair("k-meta-dirty", meta={"target": "call +998901234567 now"})
+    )
+
+    meta = await selfheal_pool.fetchval(
+        "SELECT meta FROM repairs WHERE meta ->> 'seed_key' = 'k-meta-dirty'"
+    )
+    assert meta["target"] == "call [PHONE] now"

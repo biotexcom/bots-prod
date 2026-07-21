@@ -58,3 +58,20 @@ async def test_seed_repairs_idempotent(
         "WHERE meta ->> 'seed_key' = 'k-handlers-fsm-strategy'"
     )
     assert linked is not None
+
+
+def test_every_seed_artifact_path_resolves_in_estate() -> None:
+    # A rename/deletion of a referenced estate file would silently orphan the
+    # repair row (unresolved_path in meta) — pin the reference set instead.
+    from tooling.selfheal.seed_estate import enumerate_estate
+
+    estate_paths = {
+        seed.path for seed in enumerate_estate(Path.cwd(), home=Path.home())
+    }
+    referenced = [
+        seed.artifact_path for seed in SEED_REPAIRS if seed.artifact_path is not None
+    ]
+
+    assert referenced, "non-vacuity: at least one seed carries an artifact_path"
+    missing = [p for p in referenced if p not in estate_paths]
+    assert missing == [], f"seed artifact_path not in the estate registry: {missing}"

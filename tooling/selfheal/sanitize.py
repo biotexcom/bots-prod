@@ -3,7 +3,9 @@
 - strip_invisible: removes invisible/trick Unicode (category Cf/Co, and Cc
   except tab/newline/CR) — the poisoned-text / invisible-payload defense.
 - redact_secrets: exact local .env/.env.test values (len >= 8) + common
-  token shapes -> [REDACTED].
+  token shapes -> [REDACTED]. Only a MISSING env file is skipped silently;
+  any other read fault (permissions, disk) raises — a quietly degraded
+  secret filter is worse than a loud crash at this choke point.
 - redact_phones: international +NN... numbers and bare 998-prefixed UZ
   numbers -> [PHONE]. KNOWN LIMIT: names/emails are not redacted; date-like
   digit runs are deliberately not matched; _ENV_FILES covers THIS checkout's
@@ -74,8 +76,8 @@ def _env_values() -> frozenset[str]:
     for path in _ENV_FILES:
         try:
             lines = path.read_text(encoding="utf-8").splitlines()
-        except OSError:
-            continue
+        except FileNotFoundError:
+            continue  # a worktree without .env — the documented normal case
         for line in lines:
             if "=" not in line or line.lstrip().startswith("#"):
                 continue

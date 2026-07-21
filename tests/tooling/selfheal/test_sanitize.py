@@ -43,6 +43,8 @@ def test_strips_other_control_chars() -> None:
         "123456789:" + "A" * 35,  # Telegram bot token shape
         "AKIA" + "Z" * 16,
         "ghp_" + "a" * 36,
+        "xoxb-" + "1234567890-abc",  # Slack bot token shape
+        "eyJ" + "h" * 20 + "." + "eyJ" + "p" * 20 + "." + "s" * 10,  # JWT
     ],
 )
 def test_redacts_token_shapes(secret: str) -> None:

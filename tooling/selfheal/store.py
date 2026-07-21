@@ -15,6 +15,7 @@ import asyncpg
 
 from tooling.selfheal.model import (
     FoundBy,
+    Importance,
     Kind,
     Provenance,
     RepairStatus,
@@ -38,7 +39,7 @@ class ArtifactSeed:
     verified_at: datetime | None = None
     has_guard: bool = False
     has_battery: bool = False
-    importance: str = "normal"
+    importance: Importance = Importance.NORMAL
     meta: dict[str, object] = field(default_factory=dict)
 
 
@@ -120,7 +121,7 @@ class SelfhealStore:
             seed.verified_at,
             seed.has_guard,
             seed.has_battery,
-            seed.importance,
+            seed.importance.value,
             _clean_meta(seed.meta),
         )
         return artifact_id

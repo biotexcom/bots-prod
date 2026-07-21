@@ -54,6 +54,6 @@ class RotSpeed(StrEnum):
     SLOW = "slow"
 
 
-class GreenTier(StrEnum):
-    FACT = "fact"
-    MODEL_OPINION = "model_opinion"
+class Importance(StrEnum):
+    CRITICAL = "critical"
+    NORMAL = "normal"

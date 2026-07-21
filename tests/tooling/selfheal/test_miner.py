@@ -4,8 +4,9 @@ import json
 from pathlib import Path
 
 import asyncpg
+import pytest
 
-from tooling.selfheal.backfill_metrics import backfill
+from tooling.selfheal.backfill_metrics import backfill, default_project_dirs
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.miner import mine_session
 
@@ -83,6 +84,79 @@ def test_mine_session_none_when_no_output(tmp_path: Path) -> None:
 
 def test_mine_session_none_on_unreadable_file(tmp_path: Path) -> None:
     assert mine_session(tmp_path / "does-not-exist.jsonl") is None
+
+
+def test_mine_session_last_stage_skill_wins(tmp_path: Path) -> None:
+    path = tmp_path / "two-stages.jsonl"
+    path.write_text(
+        _assistant(_T1, {"output_tokens": 10}, "dev-plan")
+        + "\n"
+        + _assistant(_T2, {"output_tokens": 10}, "dev-execute")
+        + "\n",
+        encoding="utf-8",
+    )
+
+    stats = mine_session(path)
+
+    assert stats is not None
+    assert stats.stage == "Execute"  # the LATER dev-* skill wins
+
+
+def test_mine_session_tolerates_non_dict_shapes(tmp_path: Path) -> None:
+    # Schema anomalies must not abort a mine: non-dict usage/input degrade
+    # to zero tokens / "?" skill instead of raising.
+    path = tmp_path / "weird.jsonl"
+    path.write_text(
+        "\n".join(
+            [
+                json.dumps(
+                    {
+                        "type": "assistant",
+                        "timestamp": _T1,
+                        "message": {
+                            "usage": "corrupt",
+                            "content": [
+                                {"type": "tool_use", "name": "Skill", "input": "?"}
+                            ],
+                        },
+                    }
+                ),
+                _assistant(_T2, {"output_tokens": 7}, None),
+            ]
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    stats = mine_session(path)
+
+    assert stats is not None
+    assert stats.output_tokens == 7
+    assert stats.skill_runs == (("?", 1),)
+
+
+def test_default_project_dirs_globs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The backfill window is one-shot (records age out in 30 days) — a wrong
+    # glob would silently produce an empty baseline forever.
+    projects = tmp_path / "projects"
+    for name in (
+        "-root-clinic-bot",
+        "-root-clinic-bot--claude-worktrees-selfheal",
+        "-root-other-repo",
+        "ai-surfaces-normalizer",
+    ):
+        (projects / name).mkdir(parents=True)
+    (projects / "-root-clinic-bot--claude-worktrees-file").write_text("not a dir")
+    monkeypatch.setattr("tooling.selfheal.backfill_metrics._PROJECTS_DIR", projects)
+
+    dirs = default_project_dirs()
+
+    assert [d.name for d in dirs] == [
+        "-root-clinic-bot",
+        "-root-clinic-bot--claude-worktrees-selfheal",
+    ]
 
 
 async def test_backfill_idempotent(tmp_path: Path, selfheal_pool: asyncpg.Pool) -> None:
