@@ -70,6 +70,12 @@ whose battery cannot be written (no deterministic trigger) is misdesigned — re
    JSON-validate any settings edit; register by APPENDING to existing arrays.
 5. Creating a BEHAVIOURAL hook from a conversation pattern → route through the `hookify`
    plugin instead of hand-rolling.
+6. Owner-click batch (CLOSED door): stage the fixed copies in `others/<batch>/hooks/` with
+   an `apply.sh` that copies WHOLE files (idempotent — repair-30 lesson), restamps
+   `approved-config.sha256`, and whose LAST step deletes its own batch directory
+   (self-deleting; owner rule 2026-07-21 — an installed batch has zero value and dead
+   batches otherwise pile up in `others/`). Re-run the batteries against the INSTALLED set
+   before committing.
 
 ## Guardrails (house)
 - `.claude/hooks/*` + `settings.json` are owner-governed — explicit owner go per change.
