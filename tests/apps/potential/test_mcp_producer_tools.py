@@ -5,7 +5,7 @@ the tools via a fresh request sub-container (C15)."""
 from __future__ import annotations
 
 import importlib
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -1464,8 +1464,13 @@ def _plan_ev(eid: int, duty: str, *, steps: int) -> Any:
             "duty": duty,
             "kind": "cure_first",
             "plan": [
-                {"order": n, "step": "analyses", "text_ru": f"step {n}",
-                 "text_uz": "", "closing": False}
+                {
+                    "order": n,
+                    "step": "analyses",
+                    "text_ru": f"step {n}",
+                    "text_uz": "",
+                    "closing": False,
+                }
                 for n in range(1, steps + 1)
             ],
         },
@@ -1479,11 +1484,11 @@ def test_resolve_plan_stamp_maps_continuous_index_across_doctors() -> None:
     # d2's step: ITS verdict id (7) + its ORIGINAL order (1), not the global max.
     from apps.potential.mcp_producer_tools import _resolve_plan_stamp
 
-    events = [_plan_ev(5, "surrogate_verdict", steps=2),
-              _plan_ev(7, "donor_verdict", steps=1)]
-    stamp = _resolve_plan_stamp(
-        {"plan_step": 3}, events, contact_id=101, telegram_id=1
-    )
+    events = [
+        _plan_ev(5, "surrogate_verdict", steps=2),
+        _plan_ev(7, "donor_verdict", steps=1),
+    ]
+    stamp = _resolve_plan_stamp({"plan_step": 3}, events, contact_id=101, telegram_id=1)
     assert stamp == {"verdict_event_id": 7, "plan_step": 1}
 
 
@@ -1542,3 +1547,68 @@ async def test_deliver_to_doctor_not_confirmed_refuses(
     )
     assert out.get("is_error")
     mocks.doctor_dispatcher.deliver_manager_message.assert_not_awaited()
+
+
+# f9 §4.7 (post-work gap: the pre-entry-deny gate was tested only at its
+# ask_doctor call site — these pin the other two `_program_gate` callers).
+def _pre_entry_deny_events(program: str) -> list[Any]:
+    from apps.potential.models.candidate_event import CandidateEvent
+
+    return [
+        CandidateEvent(
+            id=11,
+            contact_id=101,
+            event_type=EventType.PRE_ENTRY_DECISION,
+            payload={"question_event_id": 10, "program": program, "answer": "no"},
+            created_at=datetime(2026, 7, 20, tzinfo=UTC),
+            created_by=555,
+        )
+    ]
+
+
+async def test_send_to_lab_refused_after_a_surrogate_pre_entry_deny(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.events = _pre_entry_deny_events("surrogate")
+    mocks.fetcher.fetch_card.return_value = card
+    out = await tools["send_to_lab"].run(_send_args(), _ctx(container))
+    assert ProducerMsg.SURROGATE_DENIED_PRE_ENTRY in out["content"][0]["text"]
+    mocks.dispatcher.create_send.assert_not_awaited()
+    mocks.events.append.assert_not_awaited()
+
+
+async def test_send_to_lab_refused_after_a_donor_pre_entry_deny(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.events = _pre_entry_deny_events("donor")
+    mocks.fetcher.fetch_card.return_value = card
+    out = await tools["send_to_lab"].run(_send_args(program="donor"), _ctx(container))
+    assert ProducerMsg.DONOR_DENIED_PRE_ENTRY in out["content"][0]["text"]
+    mocks.dispatcher.create_send.assert_not_awaited()
+    mocks.events.append.assert_not_awaited()
+
+
+async def test_set_switch_program_refused_after_a_surrogate_pre_entry_deny(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.events = _pre_entry_deny_events("surrogate")
+    mocks.fetcher.fetch_card.return_value = card
+    out = await tools["set_switch_program"].run(
+        {"program": "surrogate"}, _ctx(container)
+    )
+    assert ProducerMsg.SURROGATE_DENIED_PRE_ENTRY in out["content"][0]["text"]
+    mocks.setter.set_program_type.assert_not_awaited()
+
+
+async def test_set_switch_program_refused_after_a_donor_pre_entry_deny(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    card = _card(kind=TrackBStageKind.EMPTY)
+    card.events = _pre_entry_deny_events("donor")
+    mocks.fetcher.fetch_card.return_value = card
+    out = await tools["set_switch_program"].run({"program": "donor"}, _ctx(container))
+    assert ProducerMsg.DONOR_DENIED_PRE_ENTRY in out["content"][0]["text"]
+    mocks.setter.set_program_type.assert_not_awaited()

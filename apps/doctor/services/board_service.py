@@ -154,6 +154,17 @@ def _reply_to(message_id: int | None) -> ReplyParameters | None:
     return ReplyParameters(message_id=message_id, allow_sending_without_reply=True)
 
 
+def _question_caption(header: CaseHeader, glyph: str) -> str:
+    """The `{glyph} {board_caption}` question-stage caption — shared by
+    `_post_question_card` and `repaint_question_stage` (f9 §4.3/§4.6-3)."""
+    caption = board_caption(
+        program=header.program,
+        girl_name=header.girl_name,
+        dispatch_date=business_today(),
+    )
+    return f"{glyph} {caption}"
+
+
 def _file_delivered_ref(
     case_id: int, round_no: int, ref: FileRefEntry
 ) -> dict[str, Any]:
@@ -262,8 +273,9 @@ class DoctorBoardService:
                 icon_custom_emoji_id=PROGRAM_TOPIC_ICON.get(cs.program),
             )
             # grill §5.6: dispatch used to be the only topic creator, so nothing
-            # ever re-titled. A question-born topic already exists under ❓/🟢 —
-            # re-title it unconditionally (idempotent on the normal path).
+            # ever re-titled. A question-born topic already exists under any
+            # question-stage glyph (❓/🟢/🔴/🚫) — re-title it unconditionally
+            # (idempotent on the normal path).
             try:
                 await self._sender.edit_forum_topic(
                     cfg.tg_group_id,
@@ -366,7 +378,9 @@ class DoctorBoardService:
                         "question_board_mid": board_mid,
                         "question_card_mid": card_mid,
                         "question_glyph": _QUESTION_GLYPH,
-                        # The post-sweep rebuild re-pins from this list (item 6).
+                        # Recorded only — no reader consumes this list today;
+                        # the post-sweep rebuild re-pins its freshly-posted
+                        # cards directly (`_rebuild_rounds`).
                         "pinned_message_ids": [*s.pinned_message_ids, card_mid],
                     }
                 ),
@@ -392,34 +406,45 @@ class DoctorBoardService:
     ) -> int:
         """The first-stage / board question card: `{glyph} {board_caption}`,
         photo when her passport is on file, plain text otherwise (§0 clar. 4)."""
-        caption = (
-            f"{glyph} "
-            f"{
-                board_caption(
-                    program=header.program,
-                    girl_name=header.girl_name,
-                    dispatch_date=business_today(),
-                )
-            }"
+        msg = await self._post_photo_or_text(
+            cfg, thread_id, header, caption=_question_caption(header, glyph), kb=kb
         )
+        return msg.message_id
+
+    async def _post_photo_or_text(
+        self,
+        cfg: DoctorGroupConfig,
+        thread_id: int,
+        header: CaseHeader,
+        *,
+        caption: str,
+        kb: InlineKeyboardMarkup | None,
+        reply: ReplyParameters | None = None,
+    ) -> Message:
+        """Post the passport photo as the card when the header holds one, plain
+        text otherwise (f9 §4.3 — a question-born header may hold no photo).
+        `post_card_photo` requires a keyboard, so a missing `kb` falls back to
+        the empty-buttons sentinel; the text arm passes `kb` straight through
+        (aiogram's `reply_markup` already accepts `None`). Shared by
+        `_post_question_card` and `_post_anchor`."""
         if header.passport_file_id is not None:
-            msg = await post_card_photo(
+            return await post_card_photo(
                 self._sender,
                 group_id=cfg.tg_group_id,
                 thread_id=thread_id,
                 photo=header.passport_file_id,
                 caption=caption,
                 kb=kb or InlineKeyboardMarkup(inline_keyboard=[]),
+                reply_parameters=reply,
             )
-        else:
-            msg = await self._sender.send_message(
-                cfg.tg_group_id,
-                message_thread_id=thread_id,
-                text=caption,
-                parse_mode="HTML",
-                reply_markup=kb,
-            )
-        return msg.message_id
+        return await self._sender.send_message(
+            cfg.tg_group_id,
+            message_thread_id=thread_id,
+            text=caption,
+            parse_mode="HTML",
+            reply_markup=kb,
+            reply_parameters=reply,
+        )
 
     async def _post_board_card(
         self,
@@ -480,25 +505,9 @@ class DoctorBoardService:
             + tail
         )
         kb = ensure_verdict_keyboard(case_id=case_id, rnd=rnd, committed=committed)
-        if header.passport_file_id is not None:
-            msg = await post_card_photo(
-                self._sender,
-                group_id=cfg.tg_group_id,
-                thread_id=thread_id,
-                photo=header.passport_file_id,
-                caption=caption,
-                kb=kb,
-                reply_parameters=reply,
-            )
-        else:
-            msg = await self._sender.send_message(
-                cfg.tg_group_id,
-                message_thread_id=thread_id,
-                text=caption,
-                parse_mode="HTML",
-                reply_markup=kb,
-                reply_parameters=reply,
-            )
+        msg = await self._post_photo_or_text(
+            cfg, thread_id, header, caption=caption, kb=kb, reply=reply
+        )
         await self._sender.pin_chat_message(cfg.tg_group_id, msg.message_id)
         logger.info(
             "doctor_topic_card_pinned", case_id=case_id, message_id=msg.message_id
@@ -906,16 +915,7 @@ class DoctorBoardService:
         if header is None or case is None:
             return
         cfg = self._cfg_for_doctor(case)
-        caption = (
-            f"{glyph} "
-            f"{
-                board_caption(
-                    program=header.program,
-                    girl_name=header.girl_name,
-                    dispatch_date=business_today(),
-                )
-            }"
-        )
+        caption = _question_caption(header, glyph)
         thread_id = case.topic_thread_id
         jump_url = jump_link(cfg.tg_group_id, thread_id) if thread_id else None
         targets: tuple[tuple[str, int | None, InlineKeyboardMarkup | None], ...] = (

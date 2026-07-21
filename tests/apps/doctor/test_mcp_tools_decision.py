@@ -94,7 +94,7 @@ class _Mocks:
         self.case_repo.get.return_value = _case()
         self.case_repo.read_snapshot.return_value = _snapshot()
         self.sink = AsyncMock(spec=CandidateDoctorSink)
-        self.sink.repeat_entry_decision.return_value = 555
+        self.sink.repeat_entry_decision.return_value = (555, None)
         self.sink.program_switched_by_doctor.return_value = 556
         self.sink.pre_entry_decision.return_value = (557, 10)
         self.reg_repo = AsyncMock(spec=DoctorRegistryRepository)
@@ -331,3 +331,39 @@ async def test_record_decision_pre_entry_allow_never_demands_a_motivation() -> N
     )
     assert not result.get("is_error"), _texts(result)
     assert ctx.signals.decision_answer == "yes"
+
+
+async def test_repeat_entry_threads_the_answered_question_into_signals() -> None:
+    """f9 §4.6 repeat-entry parity: the sink resolves which open question the
+    ruling answered — the tool must thread that id into `signals` or the
+    handler's ❓→🟢/🔴 repaint + sweep-hold release cascade can never fire."""
+    m = _Mocks()
+    m.sink.repeat_entry_decision.return_value = (555, 42)
+    ctx = _ctx(_Container(m))
+    result = await _tool().run(
+        {
+            "kind": "repeat_entry",
+            "answer": "yes",
+            "authorized_by_message_id": _DOCTOR_MID,
+        },
+        ctx,
+    )
+    assert not result.get("is_error"), _texts(result)
+    assert ctx.signals.decision_event_id == 555
+    assert ctx.signals.question_event_id == 42
+
+
+async def test_repeat_entry_without_an_open_question_signals_none() -> None:
+    m = _Mocks()
+    m.sink.repeat_entry_decision.return_value = (555, None)
+    ctx = _ctx(_Container(m))
+    result = await _tool().run(
+        {
+            "kind": "repeat_entry",
+            "answer": "no",
+            "authorized_by_message_id": _DOCTOR_MID,
+        },
+        ctx,
+    )
+    assert not result.get("is_error"), _texts(result)
+    assert ctx.signals.question_event_id is None

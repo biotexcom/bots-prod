@@ -320,17 +320,15 @@ class BoardDoctorDispatcher:
         travels as a normal named message (never pinned); a question-stage topic
         flips ❓→🚫, a topic already in workup repaints nothing."""
         holder = self._registry.primary_for(DoctorDutyKind(_QUESTION_DUTY))
-        cfg = (
-            self._registry.config_for(holder.tg_group_id)
-            if holder is not None
-            else None
-        )
-        case = (
-            await self._case_repo.by_contact_and_doctor(contact_id, holder.doctor_id)
-            if holder is not None and cfg is not None
-            else None
-        )
-        if cfg is None or case is None:
+        if holder is None:
+            msg = f"contact {contact_id} has no doctor-1 case"
+            raise DoctorCaseNotFoundError(msg)
+        cfg = self._registry.config_for(holder.tg_group_id)
+        if cfg is None:
+            msg = f"contact {contact_id} has no doctor-1 case"
+            raise DoctorCaseNotFoundError(msg)
+        case = await self._case_repo.by_contact_and_doctor(contact_id, holder.doctor_id)
+        if case is None:
             msg = f"contact {contact_id} has no doctor-1 case"
             raise DoctorCaseNotFoundError(msg)
         thread_id = case.topic_thread_id
@@ -366,7 +364,8 @@ class BoardDoctorDispatcher:
         reply_to_message_id: int | None = None,
         sender_id: int | None = None,
     ) -> int:
-        """The delivery half both named-message seams share (f9 §4.3): the
+        """The delivery half every named-message seam shares — manager
+        message, question ask AND cancel reason (f9 §4.3): the
         files, then `{sender_name}:\\n{text_ru}`, each with its `delivered_refs`
         row. Returns the posted text message id."""
         from aiogram.types import ReplyParameters

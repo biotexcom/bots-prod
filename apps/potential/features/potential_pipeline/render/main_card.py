@@ -277,7 +277,8 @@ def is_any_track_active(card: PotentialCardData) -> bool:
 def _archive_callback_buttons(
     card: PotentialCardData,
 ) -> tuple[InlineKeyboardButton, InlineKeyboardButton]:
-    """S17a §1 — return=danger while tracks are active, else both primary.
+    """S17a §1 — return AND archive danger while tracks are active, else both
+    primary.
 
     f9 §4.8: the old full-stop arm is GONE — a stopped card never reaches here
     (its 3-button keyboard returns first)."""
@@ -390,7 +391,7 @@ def build_main_card_keyboard(
     gates = conduit_gates_for_card(card)
     if gates.full_stop:
         # f9 §4.8 (owner item 9): a stopped card keeps EXACTLY three live
-        # buttons — ✏️ анкета, 🗑 Архив, ◀ к списку. Applied to the EXISTING
+        # buttons — ✏️ Изменить, 🗑 В архив, ◀ К списку. Applied to the EXISTING
         # reject-stop too, so both stops look identical. AGE_STOP keeps its own
         # shipped layout (the owner named the reject-stop only).
         stop_rows = (

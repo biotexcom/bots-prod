@@ -198,6 +198,12 @@ class DoctorVerdictRecord:
             raise ValueError(msg)
 
 
+type PreEntryAnswer = Literal["yes", "no"]
+"""f9 §4.5 item 8: a pre-entry ruling is a plain yes/no — a month or a
+condition rides alongside it (`when_date` / `condition`), never as its own
+answer value."""
+
+
 @dataclass(frozen=True, slots=True)
 class PreEntryRuling:
     """A doctor's ruling on a pre-entry question, crossing the seam (f9 §4.6).
@@ -205,12 +211,18 @@ class PreEntryRuling:
     A payload rather than fifteen keyword arguments (the repo's noqa ratchet is
     shrink-only, and these fields travel as one record anyway). `group_key` is
     the observer-proposal row id: it makes a press retry idempotent.
+
+    The deny-needs-motivation invariant is enforced TWICE, on purpose — the
+    same split `DoctorVerdictRecord` documents above: the MCP tool checks it
+    first (only it can answer the brain with "ask why, once"), and
+    `__post_init__` is the backstop that makes a second writer physically
+    unable to store a reasonless deny.
     """
 
     contact_id: int
     case_id: int
-    program: str
-    answer: str
+    program: LabLinkProgram
+    answer: PreEntryAnswer
     when_date: str | None
     condition: str | None
     motivation: str | None
@@ -222,6 +234,11 @@ class PreEntryRuling:
     group_key: int | None
     created_by: int
     dialog_id: int | None
+
+    def __post_init__(self) -> None:
+        if self.answer == "no" and not (self.motivation or "").strip():
+            msg = "a pre-entry deny without the doctor's motivation is not a ruling"
+            raise ValueError(msg)
 
 
 class CandidateDoctorSink(Protocol):
@@ -248,9 +265,11 @@ class CandidateDoctorSink(Protocol):
         full_ru: str = "",
         full_uz: str = "",
         group_key: int | None = None,
-    ) -> int:
+    ) -> tuple[int, int | None]:
         """f7 §4.6: record a repeat-entry ruling; returns the candidate_events
-        row id (the fate row's effect_event_id)."""
+        row id (the fate row's effect_event_id) + the id of the open manager
+        question it answered (None when none was open) — the caller threads it
+        into the ruling cascade exactly like `pre_entry_decision` (f9 §4.6)."""
         ...
 
     async def pre_entry_decision(

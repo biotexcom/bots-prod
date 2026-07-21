@@ -12,7 +12,7 @@ a program. The doctor-driven donor-try after a reject KEEPS its dedicated
 from __future__ import annotations
 
 from datetime import date
-from typing import Any, get_args
+from typing import Any, cast, get_args
 
 import structlog
 
@@ -23,7 +23,7 @@ from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
 from apps.doctor.services.decision_rights import DecisionKind, resolve_voiced_actor
 from libs.core.errors import ContactNotFoundError
-from libs.doctor_link import CandidateDoctorSink, PreEntryRuling
+from libs.doctor_link import CandidateDoctorSink, PreEntryAnswer, PreEntryRuling
 from libs.lab_link import LabLinkProgram
 from libs.llm.mcp.registry import (
     AssistantTool,
@@ -203,7 +203,7 @@ async def _commit_repeat_entry(
     case_repo = await ctx.container.get(DoctorCaseRepository)
     snapshot = await case_repo.read_snapshot(ctx.case_id)
     sink = await ctx.container.get(CandidateDoctorSink)
-    event_id: int = await sink.repeat_entry_decision(
+    event_id, question_event_id = await sink.repeat_entry_decision(
         contact_id=ctx.contact_id or 0,
         case_id=ctx.case_id,
         round_no=snapshot.rounds[-1].no if snapshot.rounds else 0,
@@ -218,8 +218,10 @@ async def _commit_repeat_entry(
         full_uz=str(args.get("full_uz") or ""),
         group_key=ctx.proposal_id,
     )
-    ctx.signals.question_event_id = None
-    return event_id
+    # f9 §4.6 repeat-entry parity: the sink resolved which open question the
+    # ruling answered — the handler's repaint + sweep-release cascade reads it.
+    ctx.signals.question_event_id = question_event_id
+    return int(event_id)
 
 
 async def _commit_pre_entry(
@@ -262,8 +264,9 @@ async def _commit_pre_entry(
         PreEntryRuling(
             contact_id=ctx.contact_id or 0,
             case_id=ctx.case_id,
-            program=program,
-            answer=answer,
+            # Both narrowed by the guards above (`_PROGRAMS` / `_PRE_ENTRY_ANSWERS`).
+            program=cast(LabLinkProgram, program),
+            answer=cast(PreEntryAnswer, answer),
             when_date=str(when_date) if when_date is not None else None,
             condition=str(args["condition"]) if args.get("condition") else None,
             motivation=motivation or None,

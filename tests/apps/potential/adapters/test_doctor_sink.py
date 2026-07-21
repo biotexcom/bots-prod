@@ -345,7 +345,7 @@ async def test_repeat_entry_ruling_also_answers_the_question(
         test_pool, dispatch=AsyncMock(spec=DoctorDispatchService)
     )
 
-    await sink.repeat_entry_decision(
+    _, answered_id = await sink.repeat_entry_decision(
         contact_id=cid,
         case_id=11,
         round_no=0,
@@ -361,6 +361,9 @@ async def test_repeat_entry_ruling_also_answers_the_question(
         group_key=901,
     )
 
+    # The answered id RETURNS to the caller — the doctor-side repaint +
+    # sweep-release cascade reads it (mirror of pre_entry_decision).
+    assert answered_id == question_id
     rulings = await _events_of(test_pool, cid, EventType.REPEAT_ENTRY_DECISION)
     assert rulings[0].payload["question_event_id"] == question_id
     inbox = [

@@ -1,6 +1,6 @@
 # FEATURES — generated, do not edit
 <!-- regenerate: uv run python -m tooling.dry.features.build_feature_index -->
-<!-- generated: f3cff93e -->
+<!-- generated: a9b60b77 -->
 features: 84 · specs without a description: 15 ⚠️
 
 ## ad_telegram

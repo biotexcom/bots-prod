@@ -1201,8 +1201,9 @@ _REPEAT_BIRTH_RE = re.compile(r"^\d{4}-\d{2}$")
 
 
 def _repeat_facts(args: dict[str, Any]) -> dict[str, Any] | None:
-    """The two mandatory repeat-entry facts (§4.18-C1), or None when either is
-    missing — a repeat ask without them wastes the doctor's turn."""
+    """The three mandatory repeat-entry facts (§4.18-C1) — source, birth,
+    cesarean — or None when any is missing: a repeat ask without them wastes
+    the doctor's turn."""
     source = args.get("repeat_source")
     birth = str(args.get("repeat_birth") or "")
     cesarean = args.get("repeat_cesarean")
@@ -1360,7 +1361,8 @@ async def _run_cancel_doctor_question(
     args: dict[str, Any], ctx: ToolContext
 ) -> ToolResult:
     """f9 §4.9: withdraw an UNANSWERED question. The event is the record; the
-    topic flip is cosmetic, so a surface failure never fails the cancel."""
+    topic flip is cosmetic, so a MISSING doctor case never fails the cancel
+    (a live-case Telegram delivery failure still propagates as a bug)."""
     logger.info(
         "producer_tool_cancel_question_started",
         manager_id=ctx.telegram_id,

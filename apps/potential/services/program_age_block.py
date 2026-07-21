@@ -110,7 +110,8 @@ type GateCause = Literal[
     # f9 §4.7: the doctor closed сурмама BEFORE any analyses — DIF is a
     # surrogate-only step, so it reddens while the 🧪 analyses stay alive.
     "surrogate_pre_entry",
-    # …and when donor is closed too (by age or ruling) with no REAL d1 reject.
+    # …and when donor is closed too (by age, a pre-entry ruling, or a REAL d2
+    # reject — `donor_blocked_by == "doctor"` covers both) with no d1 reject.
     "pre_entry_stop",
 ]
 

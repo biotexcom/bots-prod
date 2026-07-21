@@ -24,7 +24,7 @@ from apps.potential.repositories.passport_repo import (
 )
 from apps.potential.repositories.protocols import EventWriter
 from apps.potential.services.protocols import CardFetcher
-from libs.doctor_link import DoctorDispatcher, QuestionAsk
+from libs.doctor_link import DoctorCaseNotFoundError, DoctorDispatcher, QuestionAsk
 from libs.llm.mcp.registry import ToolContext, all_tools, clear_registry
 from libs.models.enums import Surface
 from libs.repositories.protocols import ManagerAuthChecker
@@ -402,3 +402,53 @@ async def test_a_donor_ask_is_refused_after_a_pre_entry_donor_deny(
 
     assert ProducerMsg.DONOR_DENIED_PRE_ENTRY in _text_of(result)
     mocks.doctor_dispatcher.ask_question.assert_not_awaited()
+
+
+async def test_cancel_after_an_allow_is_refused_too(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """f9 post-work pin: the already-answered refusal covers ALLOWED, not just
+    DENIED — "cancelling" an approved question would flip a live 🟢 to 🚫 while
+    workup may already be proceeding on the doctor's yes."""
+    allowed = _ruled_events()
+    allowed[1] = CandidateEvent(
+        id=11,
+        contact_id=101,
+        event_type=EventType.PRE_ENTRY_DECISION,
+        payload={
+            "question_event_id": 10,
+            "program": "surrogate",
+            "answer": "yes",
+            "full_ru": "можно",
+        },
+        created_at=datetime(2026, 7, 20, tzinfo=UTC),
+        created_by=555,
+    )
+    mocks.fetcher.fetch_card.return_value = _card(events=allowed)
+
+    result = await tools["cancel_doctor_question"].run(
+        {"full_ru": "передумали", "full_uz": "fikrimizdan qaytdik"}, _ctx(container)
+    )
+
+    assert ProducerMsg.QUESTION_ALREADY_ANSWERED in _text_of(result)
+    mocks.events.append.assert_not_awaited()
+    mocks.doctor_dispatcher.cancel_question.assert_not_awaited()
+
+
+async def test_cancel_survives_a_missing_doctor_case(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """f9 §4.9: the event is the record — a stale/missing doctor topic must not
+    fail the cancel after the event is already durably written."""
+    mocks.fetcher.fetch_card.return_value = _card(events=[_question_event()])
+    mocks.doctor_dispatcher.cancel_question.side_effect = DoctorCaseNotFoundError(
+        "no case"
+    )
+
+    result = await tools["cancel_doctor_question"].run(
+        {"full_ru": "передумали", "full_uz": "fikrimizdan qaytdik"}, _ctx(container)
+    )
+
+    mocks.events.append.assert_awaited_once()  # the record landed first
+    assert not result.get("is_error"), _text_of(result)
+    assert ProducerMsg.QUESTION_ALREADY_ANSWERED not in _text_of(result)

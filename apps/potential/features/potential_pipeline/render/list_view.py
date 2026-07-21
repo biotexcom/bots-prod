@@ -187,7 +187,9 @@ def build_list_text(data: ListPageData, *, today: date | None = None) -> str:  #
                     )
                 )
             elif row.question.kind is QuestionStateKind.OPEN:
-                # An open question rides ALONGSIDE her active-stage view.
+                # An open question joins her stage's MAIN line only — the
+                # stage view's expandables/badges are deliberately dropped
+                # to keep the list row short.
                 sl = [view.main_line]
                 _append_question_line(sl, row, today)
                 lines.append(

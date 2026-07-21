@@ -122,10 +122,12 @@ class EventCandidateDoctorSink:
     async def _open_question_event_id(self, contact_id: int) -> int | None:
         """The girl's latest UN-CANCELLED question event id, or None (f9 §4.6).
 
-        Code-resolved, never a model argument: the one-open-question belt
-        guarantees at most one is open, so the ruling always knows what it
-        answers. No open question → the ruling is still recorded (tolerant),
-        the inbox step is simply skipped."""
+        Code-resolved, never a model argument. Prior RULINGS deliberately do
+        not exclude a question here: a later stand-alone ruling re-attaches to
+        the latest answered question and supersedes its answer — the fold's
+        latest-wins contract (`test_latest_ruling_on_the_same_question_wins`).
+        No question at all → the ruling is still recorded (tolerant), the
+        inbox step is simply skipped."""
         row = await self._pool.fetchrow(
             """
             SELECT q.id
@@ -243,11 +245,12 @@ class EventCandidateDoctorSink:
         full_ru: str = "",
         full_uz: str = "",
         group_key: int | None = None,
-    ) -> int:
+    ) -> tuple[int, int | None]:
         """f7 §4.6: append the girl's repeat-entry ruling. f9 §4.6: when it
         ANSWERS an open manager question it rides the same cascade — the
-        question id lands on the payload and the answer reaches her card
-        inbox."""
+        question id lands on the payload, the answer reaches her card inbox,
+        and the id returns to the caller so the doctor-side ❓→🟢/🔴 repaint +
+        sweep-hold release fire too (mirror of `pre_entry_decision`)."""
         question_event_id = await self._open_question_event_id(contact_id)
         event_id: int = await self._pool.fetchval(
             """
@@ -294,7 +297,7 @@ class EventCandidateDoctorSink:
             answer=answer,
             clinician_kind=clinician_kind,
         )
-        return event_id
+        return event_id, question_event_id
 
     async def doctor_message(  # noqa: PLR0913 — plan-pinned seam signature
         self,

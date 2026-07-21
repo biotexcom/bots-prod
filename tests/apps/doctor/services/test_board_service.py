@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import date
 from types import SimpleNamespace
 from typing import cast
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import asyncpg
 import pytest
@@ -774,3 +774,23 @@ async def test_a_failed_repaint_degrades_but_still_releases_the_sweep(
     fresh = await repo.get(case.id)
     assert fresh is not None
     assert fresh.pending_question is False
+
+
+async def test_a_failed_sweep_release_propagates_and_never_degrades(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    """The docstring's other half (f9 post-work pin): repaints DEGRADE, but the
+    `pending_question` clear PROPAGATES — a refactor that widens the degrade
+    catch over the clear would silently hold the sweep forever."""
+    sender = _sender()
+    _repo, case, _svc = await _question_stage_case(db_pool, sender)
+    with (
+        patch.object(
+            DoctorCaseRepository,
+            "set_pending_question",
+            AsyncMock(side_effect=asyncpg.PostgresError("db hiccup")),
+        ),
+        pytest.raises(asyncpg.PostgresError),
+    ):
+        fresh_svc = await _service(db_pool, case.doctor_id, sender)
+        await fresh_svc.commit_question_ruling_surface(case_id=case.id, allow=True)

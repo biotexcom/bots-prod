@@ -8,6 +8,7 @@ from libs.doctor_link import (
     CaseBrainFacts,
     DoctorVerdictKind,
     DoctorVerdictRecord,
+    PreEntryRuling,
     VerdictPlanStep,
 )
 
@@ -75,9 +76,7 @@ def test_a_valid_record_constructs() -> None:
 
 def test_approved_constructs_with_empty_motivation_and_evidence() -> None:
     # Policy B (f7): approved/cure_first record as voiced — both may be empty.
-    record = _record(
-        motivation="", evidence_file_nos=[], evidence_file_ids=[]
-    )
+    record = _record(motivation="", evidence_file_nos=[], evidence_file_ids=[])
     assert record.motivation == ""
 
 
@@ -111,3 +110,39 @@ def test_a_void_verdict_cannot_be_constructed(
     to store one the tool would have rejected."""
     with pytest.raises(ValueError, match=match):
         _record(**over)
+
+
+def _ruling(**over: object) -> PreEntryRuling:
+    base: dict[str, object] = {
+        "contact_id": 1,
+        "case_id": 11,
+        "program": "surrogate",
+        "answer": "yes",
+        "when_date": None,
+        "condition": None,
+        "motivation": None,
+        "note": None,
+        "full_ru": "Вопрос: … / Ответ: можно",
+        "full_uz": "Savol: … / Javob: mumkin",
+        "clinician_id": 10,
+        "clinician_kind": "doctor",
+        "group_key": None,
+        "created_by": 500,
+        "dialog_id": None,
+    }
+    return PreEntryRuling(**{**base, **over})  # type: ignore[arg-type]
+
+
+def test_a_pre_entry_allow_records_without_a_motivation() -> None:
+    # C3a: an allow is provisional — recorded as voiced.
+    assert _ruling().motivation is None
+
+
+def test_a_reasonless_pre_entry_deny_cannot_be_constructed() -> None:
+    """The tool refuses this first ("ask why, once") — `__post_init__` is the
+    backstop making a second writer physically unable to store it (the
+    `DoctorVerdictRecord` split, applied to the f9 ruling)."""
+    with pytest.raises(ValueError, match="motivation"):
+        _ruling(answer="no", motivation=None)
+    with pytest.raises(ValueError, match="motivation"):
+        _ruling(answer="no", motivation="   ")

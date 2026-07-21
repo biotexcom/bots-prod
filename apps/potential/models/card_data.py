@@ -70,5 +70,7 @@ class PotentialCardData:
     age_block: ProgramAgeBlock | None = None
     # ф6 §4.1: the live doctor-plan picture — plan hints + advisor STATE read it.
     verdict_plan: VerdictPlanState = field(default_factory=VerdictPlanState)
-    # f9 §4.11: the girl's doctor question — line, gates and belts read it.
+    # f9 §4.11: the girl's doctor question — the line renders and gates read
+    # THIS field; the producer belts re-fold `card.events` through the same
+    # `compute_question_state` instead (one derivation function either way).
     question: QuestionState = field(default_factory=QuestionState)
