@@ -4,8 +4,8 @@ Two locks, both over `ai/surfaces/qa-assistant/<project>/skills/*/SKILL.md` for
 every SKILL_PROJECTS project:
 
 1. STRICT-RULE banner — every manager skill carries the banner block right
-   after its H1. The banner is mandated by harden-skill `user-template.md`; 8 of 14 files
-   had silently lost it before 2026-06-10, which no test caught.
+   after its H1. The banner is mandated by harden-skill `user-template.md`;
+   8 of 14 files had silently lost it before 2026-06-10, which no test caught.
 
 2. ONE STRING = ONE TABLE — a Cyrillic string that appears in a BODY table
    (before the `## All strings (RU / UZ)` heading) must NOT also appear inside
@@ -81,5 +81,6 @@ def test_no_body_table_string_duplicated_in_strings_section(project: str) -> Non
         "ONE STRING = ONE TABLE violated — these body-table strings are "
         'duplicated inside "All strings" of the same skill; keep the canonical '
         'copy in "All strings" and reference it from the condition table by '
-        "emoji + English meaning (harden-skill `user-template.md`):\n" + "\n".join(offenders)
+        "emoji + English meaning (harden-skill `user-template.md`):\n"
+        + "\n".join(offenders)
     )

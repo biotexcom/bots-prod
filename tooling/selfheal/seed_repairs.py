@@ -374,7 +374,8 @@ _RETRO_PROPOSALS: tuple[RepairSeed, ...] = (
         seed_key="retro18-p9-brain-cyrillic-guard",
         found_by=FoundBy.CHECKER,
         repair_class="guard_addition",
-        artifact_path=".claude/skills/harden-skill",  # was dev-ai-brain, dissolved into harden (selfheal f2)
+        # was dev-ai-brain, dissolved into harden (selfheal f2)
+        artifact_path=".claude/skills/harden-skill",
         status=RepairStatus.OPEN,
         meta={"also": "/test-quality oracle note"},
         red_evidence=(
@@ -450,7 +451,8 @@ _RETRO_PROPOSALS: tuple[RepairSeed, ...] = (
         seed_key="retro18-p13-brain-skill-trigger",
         found_by=FoundBy.OWNER,
         repair_class="covered_by_construction",
-        artifact_path=".claude/skills/harden-skill",  # was dev-ai-brain, dissolved into harden (selfheal f2)
+        # was dev-ai-brain, dissolved into harden (selfheal f2)
+        artifact_path=".claude/skills/harden-skill",
         status=RepairStatus.WAITING,
         meta={
             "covered_by": (

@@ -10,7 +10,8 @@ so both eyes import THIS name.
 from __future__ import annotations
 
 # Neutral extraction persona (DRAFT — tuned against real LAB samples at
-# acceptance, harden-skill brain-template.md). The caller's per-file `prompt` is appended.
+# acceptance, harden-skill brain-template.md). The caller's per-file
+# `prompt` is appended.
 NEUTRAL_VISION_PROMPT = (
     "You are a document-reading eye. Transcribe EXACTLY what is printed or shown "
     "in the attached medical file — analysis values with their units and the "

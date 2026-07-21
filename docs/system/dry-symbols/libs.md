@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 0510223a · symbols 627 · documented 363 · undocumented 264 -->
+<!-- generated: d9d79bc2 · symbols 627 · documented 363 · undocumented 264 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -749,7 +749,7 @@
 `MAX_REBUILD_STREAK = 2` · `libs/flows/topic_turns.py:44`
 `MODEL_OPUS = 'opus'` · `libs/llm/engine/claude_process_manager.py:64`
 `MODEL_SONNET = 'sonnet'` · `libs/llm/engine/claude_process_manager.py:63`
-`NEUTRAL_VISION_PROMPT = 'You are a document-reading eye. Transcribe EXACTLY what is …` · `libs/vision/prompt.py:14`
+`NEUTRAL_VISION_PROMPT = 'You are a document-reading eye. Transcribe EXACTLY what is …` · `libs/vision/prompt.py:15`
 `OBZVON_LABELS = frozenset({_OBZVON_RU, _OBZVON_UZ})` · `libs/templates/main_keyboard.py:35`
 `PACING_WINDOW_S = 60.0` · `libs/telegram/group_sender.py:49`
 `PHOTO_PREFIX = '[[PHOTO:'` · `libs/flows/brain_dialog.py:83`
