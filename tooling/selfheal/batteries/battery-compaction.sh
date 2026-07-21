@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Scenario battery for the compaction hook pair (house standard: fake stdin,
 # tmp sandbox, one PASS/FAIL line per scenario, exit 1 on any FAIL).
-# Run: bash docs/development/selfheal-f1-batch/battery-compaction.sh
+# Runs against the INSTALLED hooks in .claude/hooks/ (the f1 staging dir is gone;
+# git log is the archive). Run: bash tooling/selfheal/batteries/battery-compaction.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SNAP_HOOK="$here/pre_compact_snapshot.sh"
-RESTORE_HOOK="$here/session_start_compact_restore.sh"
+root="$(git -C "$here" rev-parse --show-toplevel)"
+SNAP_HOOK="$root/.claude/hooks/pre_compact_snapshot.sh"
+RESTORE_HOOK="$root/.claude/hooks/session_start_compact_restore.sh"
 fails=0
 
 check() { # check <name> <condition-result>

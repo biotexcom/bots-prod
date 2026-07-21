@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Scenario battery for the f1 hook batch B: numbers line, config watchman + sha
 # cross-pin, worktree-exemption removal, hand-off self-review gate.
-# Every scenario runs against the STAGED copies (or tmp patched copies) — nothing
-# installed is touched. Run from the repo root:
-#   bash docs/development/selfheal-f1-batch/battery-b.sh
+# Every scenario runs against the INSTALLED hooks in .claude/hooks/ (the f1
+# staging dir is gone; git log is the archive). Nothing installed is touched —
+# hooks are copied into a tmp sandbox or probed read-only. Run from the repo root:
+#   bash tooling/selfheal/batteries/battery-b.sh
 set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,13 +22,13 @@ trap 'rm -rf "$sandbox"' EXIT
 # A PATH holding `date` but NOT `psql` — the honest "no selfheal DB tooling" case.
 mkdir -p "$sandbox/bin"
 ln -sf "$(command -v date)" "$sandbox/bin/date"
-out=$(PATH="$sandbox/bin" /bin/bash "$here/session-start.sh.new" 2>/dev/null)
+out=$(PATH="$sandbox/bin" /bin/bash "$root/.claude/hooks/session-start.sh" 2>/dev/null)
 [ "$(printf '%s\n' "$out" | wc -l)" = "1" ] && grep -q '^Today: ' <<<"$out"
 check "1 no psql: date line only, no selfheal line" $?
 
 # --- 2. session-start against the LIVE selfheal DB ---------------------------
 if psql -d selfheal -tAc 'select 1' >/dev/null 2>&1; then
-  out=$(bash "$here/session-start.sh.new" 2>/dev/null)
+  out=$(bash "$root/.claude/hooks/session-start.sh" 2>/dev/null)
   grep -qE '^selfheal: doors=[a-z]+ open=[0-9]+ unreviewed-fixed=[0-9]+$' <<<"$out"
   check "2 live DB: numbers line printed [$(grep '^selfheal:' <<<"$out")]" $?
 else
@@ -41,8 +42,8 @@ git -C "$wt" init -q 2>/dev/null || git init -q "$wt"
 printf '{"a":1}\n' > "$wt/.claude/settings.json"
 printf '{"b":2}\n' > "$wt/.claude/settings.local.json"
 printf '#!/bin/bash\nexit 0\n' > "$wt/.claude/hooks/some-hook.sh"
-cp "$here/lib-config-sha.sh" "$wt/.claude/hooks/lib-config-sha.sh"
-cp "$here/config-change-watchman.sh" "$wt/.claude/hooks/config-change-watchman.sh"
+cp "$root/.claude/hooks/lib-config-sha.sh" "$wt/.claude/hooks/lib-config-sha.sh"
+cp "$root/.claude/hooks/config-change-watchman.sh" "$wt/.claude/hooks/config-change-watchman.sh"
 CLAUDE_PROJECT_DIR="$wt" bash "$wt/.claude/hooks/lib-config-sha.sh" \
   > "$wt/.claude/approved-config.sha256"
 printf '{"source":"project_settings"}' \
@@ -58,7 +59,7 @@ check "3 watchman: match exit 0, tampered exit 2 naming approved-config" $?
 
 # --- 3b. cross-implementation pin on the REAL repo (read-only) ---------------
 if [ -f "$root/.claude/approved-config.sha256" ]; then
-  computed=$(CLAUDE_PROJECT_DIR="$root" bash "$here/lib-config-sha.sh" | tr -d '[:space:]')
+  computed=$(CLAUDE_PROJECT_DIR="$root" bash "$root/.claude/hooks/lib-config-sha.sh" | tr -d '[:space:]')
   stamped=$(tr -d '[:space:]' < "$root/.claude/approved-config.sha256")
   [ "$computed" = "$stamped" ]
   check "3b bash sha == committed manifest (Python-generated)" $?
@@ -67,7 +68,7 @@ else
 fi
 
 # --- 4. harden-marker: worktree path no longer exempt ------------------------
-hm="$here/require-harden-marker.sh.new"
+hm="$root/.claude/hooks/require-harden-marker.sh"
 repo="$sandbox/repo"; mkdir -p "$repo"; git init -q "$repo"
 probe() { # probe <file_path> ; echoes exit code
   printf '{"tool_input":{"file_path":"%s"},"cwd":"%s"}' "$1" "$repo" \
@@ -78,11 +79,10 @@ wt_path="$repo/.claude/worktrees/x/.claude/rules/y.md"
 rc_new=$(probe "$wt_path")
 # The PRE-patch baseline must not be read from the installed hook — after the install
 # that file IS the patched one and the flip proof would silently compare a hook with
-# itself. Reconstruct the old version by reverse-applying the staged diff; if it does
-# not reverse, the installed hook is still the pre-patch one.
+# itself. The staged .diff was deleted with the f1 batch dir, so reconstruct the old
+# version from git history: the parent of the install commit (672250ba = f1 T14).
 old_hook="$sandbox/require-harden-marker.sh.old"
-patch -R -p1 -s -o "$old_hook" "$root/.claude/hooks/require-harden-marker.sh" \
-  "$here/require-harden-marker.sh.diff" 2>/dev/null \
+git -C "$root" show '672250ba^:.claude/hooks/require-harden-marker.sh' > "$old_hook" 2>/dev/null \
   || cp "$root/.claude/hooks/require-harden-marker.sh" "$old_hook"
 grep -q '\.claude/worktrees/' "$old_hook" \
   || { echo "FAIL  4 baseline reconstruction lost the worktree exemption"; fails=$((fails + 1)); }
@@ -101,7 +101,7 @@ check "4 worktree edit: 0 today -> 2 patched; marker/dry/ai-surfaces still 0" $?
 
 # --- 5. ledger gate: hand-off needs a NON-EMPTY '## Self-review' -------------
 gate_dir="$sandbox/gate"; mkdir -p "$gate_dir"
-cp "$here/dev-ledger-gate.sh.new" "$gate_dir/dev-ledger-gate.sh"
+cp "$root/.claude/hooks/dev-ledger-gate.sh" "$gate_dir/dev-ledger-gate.sh"
 cp "$root/.claude/hooks/commit-ledger-gate.sh" "$gate_dir/commit-ledger-gate.sh"
 chmod +x "$gate_dir"/*.sh
 hrepo="$sandbox/hrepo"; mkdir -p "$hrepo/docs/development/handoff"; git init -q "$hrepo"
