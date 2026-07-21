@@ -149,6 +149,12 @@ async def _run_donor_answer(args: dict[str, Any], ctx: ToolContext) -> ToolResul
 
     answer = str(args.get("answer", ""))
     if answer == "no":
+        # The ruling IS the outcome: without a committed signal the ✅ press's
+        # C7 seatbelt (`_make_outcome_ok`) reads «outcome missing» and false-
+        # pages the error topic on EVERY donor press (acceptance F2-05).
+        ctx.signals.decision_committed = True
+        ctx.signals.decision_kind = "donor_answer"
+        ctx.signals.decision_answer = "no"
         logger.info(
             "doctor_tool_donor_answer_committed", case_id=ctx.case_id, answer="no"
         )
@@ -160,6 +166,9 @@ async def _run_donor_answer(args: dict[str, Any], ctx: ToolContext) -> ToolResul
             dialog_id=ctx.signals.dialog_id,
             created_by=ctx.telegram_id,
         )
+        ctx.signals.decision_committed = True
+        ctx.signals.decision_kind = "donor_answer"
+        ctx.signals.decision_answer = "yes"
         logger.info(
             "doctor_tool_donor_answer_committed", case_id=ctx.case_id, answer="yes"
         )

@@ -130,19 +130,30 @@ def _is_error(result: dict[str, Any]) -> bool:
 
 async def test_yes_crosses_the_seam() -> None:
     sink = _sink()
-    result = await _tool().run(_args(), _ctx(_container(sink)))
+    ctx = _ctx(_container(sink))
+    result = await _tool().run(_args(), ctx)
     assert not _is_error(result)
     sink.record_donor_try_yes.assert_awaited_once()
     kwargs = sink.record_donor_try_yes.await_args.kwargs
     assert kwargs["contact_id"] == _CONTACT_ID
     assert kwargs["case_id"] == _CASE_ID
+    # F2-05: the ✅ press's C7 seatbelt reads decision_committed — without it
+    # every donor press ends in a false «outcome missing» error-topic page.
+    assert ctx.signals.decision_committed is True
+    assert ctx.signals.decision_kind == "donor_answer"
+    assert ctx.signals.decision_answer == "yes"
 
 
 async def test_no_writes_nothing() -> None:
     sink = _sink()
-    result = await _tool().run(_args(answer="no"), _ctx(_container(sink)))
+    ctx = _ctx(_container(sink))
+    result = await _tool().run(_args(answer="no"), ctx)
     assert not _is_error(result)
     sink.record_donor_try_yes.assert_not_awaited()
+    # F2-05: a «no» is still a committed ruling (the full stop stands).
+    assert ctx.signals.decision_committed is True
+    assert ctx.signals.decision_kind == "donor_answer"
+    assert ctx.signals.decision_answer == "no"
 
 
 async def test_refuses_without_confirm() -> None:
