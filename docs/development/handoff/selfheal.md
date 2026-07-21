@@ -53,14 +53,14 @@ Invoke `dev-plan` → a zero-context TDD plan for ф3 at
 2. `.claude/hooks/selfheal-write-gate.sh` (the contract the launcher must satisfy) +
    `tooling/selfheal/batteries/battery-c.sh` (the executable spec of every installed gate,
    26 scenarios).
-3. selfheal DB `repairs` rows 48–55 — ф2 Post-work review findings, all OPEN, all journal-only
-   (hooks/rules doors + breaker). Directly relevant to ф3's own contracts: **52** (write-gate
-   lease has NO `status='open'` filter — a closed repair id still grants a lease; the ф3
-   launcher/conductor should treat this as part of its contract even before the hook is
-   fixed), **48/49** (fail-open on missing sourced lib — a ф3 hook-fix click could bundle
-   these), **50/51** (ledger look-back per-step + rules-gate citation scoping), **55**
-   (4 estate artifacts missing registry rows, incl. the watchman — extend the enumeration
-   seed).
+3. selfheal DB `repairs` rows 48–55 — ф2 Post-work review findings. **48–52 FIXED
+   owner-clicked 2026-07-21 (`31ea6254`)**: the write-gate lease now requires
+   `r.status='open'` (52) — the ф3 launcher inherits this contract (a closed repair id =
+   total lockout); lib-source fail-open guarded (48), watchman missing-lib blocks (49),
+   look-back per-step (50), promise-line-scoped citations (51) — battery-c is 33 scenarios.
+   **53/54 FIXED owner-directed (`1e94aee0`)**. **55 still OPEN**: 4 estate artifacts
+   missing registry rows (watchman, lib-config-sha, selfheal.md, owner-report.md) — extend
+   the enumeration seed, natural ф3 side-task.
 4. `tooling/selfheal/seed_repairs.py` + `tooling/selfheal/store` modules (existing DB access
    layer) — reuse, don't re-derive.
 5. `docs/development/process-observations.md` tail — the `require-selfverify.sh` false-fire
@@ -83,13 +83,11 @@ Invoke `dev-plan` → a zero-context TDD plan for ф3 at
   `claude --worktree` (claim hooks enforce).
 
 ## NOT DONE / residual (mandatory)
-- Repairs 48–55 (ф2 Post-work review findings) are OPEN, journal-only: 48 lib-source
-  fail-open (rules-gate/dev-ledger-gate/commit-ledger-gate) CRITICAL · 49 watchman
-  missing-lib bypass CRITICAL · 50 look-back per-step gap · 51 rules-gate citation scoping ·
-  52 lease status filter · 53 selfheal.md doors-row contradiction with CLAUDE.md/process.md
-  (owner word) · 54 owner-report.md RU quote vs English-only (owner word) · 55 registry gaps
-  (watchman, lib-config-sha, selfheal.md, owner-report.md). Hook fixes 48–52 are a natural
-  ONE-CLICK batch for ф3 (diffs are small; battery scenarios per fix).
+- Repair 55 OPEN: 4 estate artifacts missing `artifacts` registry rows
+  (config-change-watchman.sh, lib-config-sha.sh, selfheal.md, owner-report.md) — extend the
+  enumeration seed. (48–52 fixed owner-clicked `31ea6254`; 53/54 fixed owner-directed
+  `1e94aee0`, same session — repair-53 residual: the CLAUDE.md/process.md fourth-exception
+  sync is deferred to ф5 per owner choice.)
 - `require-selfverify.sh` gate-friction: journaled (now 6 shapes), NOT fixed — hook edits
   stay owner-button.
 - The still-open repair `retro18-p9-brain-cyrillic-guard` waits on the owner's own direction
@@ -110,15 +108,10 @@ Invoke `dev-plan` → a zero-context TDD plan for ф3 at
   files) would have caught it mechanically. Left as part of repair 55's fix surface.
 
 ## ⚠️ Owner — proposals
-- **🟡 Hook-fix click batch (repairs 48–52):** five verified gate defects, all owner-button;
-  diffs are 2–6 lines each + battery scenarios. Say the word and a session prepares the batch
-  for one click (same shape as the ф2 T15 click).
-- **🟡 Doors-row contradiction (repair 53):** `selfheal.md` says the rules door is OPEN;
-  `CLAUDE.md` + `process.md` still say rules are READ-ONLY, and root `CLAUDE.md` has no
-  mechanical guard at all — pick: scope the row to `.claude/rules/*` only, or add the fourth
-  standing exception (may simply wait for the ф5 CLAUDE.md rewrite).
-- **🟡 owner-report.md RU quote (repair 54):** English-only policy vs the embedded Russian
-  owner quote — translate + cite memory, or bless as a verbatim exception.
+- (48–52 click DONE `31ea6254`; 53/54 DONE `1e94aee0` — owner-directed in-chat 2026-07-21,
+  nothing pending from that batch.)
+- **🔵 Repair 55** (registry gaps: watchman, lib-config-sha, selfheal.md, owner-report.md)
+  — Saturday or a ф3 side-task.
 - **🔵 `require-selfverify.sh` narrowing** (6 false-fire shapes journaled) and **🔵 hook
   header dedup** (`require_jq`/ROOT-resolution repeated across 5 hooks — simplifier finding)
   — Saturday/queue candidates, no urgency.
