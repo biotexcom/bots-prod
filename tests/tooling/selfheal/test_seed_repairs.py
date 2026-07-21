@@ -1,0 +1,60 @@
+from __future__ import annotations
+
+from collections import Counter
+from pathlib import Path
+
+import asyncpg
+
+from tooling.selfheal.db.migrate import run_selfheal_migrations
+from tooling.selfheal.model import FoundBy, RepairStatus
+from tooling.selfheal.seed_estate import seed_estate
+from tooling.selfheal.seed_repairs import SEED_REPAIRS, seed_repairs
+
+_PARKED_KEYS = (
+    "retro18-p13-brain-skill-trigger",
+    "retro18-p14-right-size-testing",
+    "retro18-p15-first-pass-clean",
+)
+
+
+def test_seed_data_shape() -> None:
+    keys = [seed.seed_key for seed in SEED_REPAIRS]
+
+    assert len(SEED_REPAIRS) == 28
+    assert len(set(keys)) == 28
+    assert Counter(seed.status for seed in SEED_REPAIRS) == {
+        RepairStatus.OPEN: 22,
+        RepairStatus.PROPOSAL: 3,
+        RepairStatus.WAITING: 3,
+    }
+    assert all(len(seed.red_evidence) >= 60 for seed in SEED_REPAIRS)
+
+
+def test_parked_rows_are_covered_by_construction() -> None:
+    parked = [s for s in SEED_REPAIRS if s.seed_key in _PARKED_KEYS]
+
+    assert len(parked) == 3
+    for seed in parked:
+        assert seed.status is RepairStatus.WAITING
+        assert seed.found_by is FoundBy.OWNER
+        assert str(seed.meta["covered_by"]).strip()
+
+
+async def test_seed_repairs_idempotent(
+    tmp_path: Path, selfheal_pool: asyncpg.Pool
+) -> None:
+    repo = Path.cwd()
+    await run_selfheal_migrations(selfheal_pool)
+    await seed_estate(selfheal_pool, repo_root=repo, home=tmp_path / "nohome")
+
+    first = await seed_repairs(selfheal_pool)
+    second = await seed_repairs(selfheal_pool)
+
+    assert first == 28
+    assert second == 0
+    assert await selfheal_pool.fetchval("SELECT count(*) FROM repairs") == 28
+    linked = await selfheal_pool.fetchval(
+        "SELECT artifact_id FROM repairs "
+        "WHERE meta ->> 'seed_key' = 'k-handlers-fsm-strategy'"
+    )
+    assert linked is not None
