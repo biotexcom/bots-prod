@@ -76,11 +76,13 @@ For a phase that moves NON-`.py` files (markdown/brain/SQL relocation), pass the
 2nd arg, e.g. `/prove-pure-move <pre-phase commit> md` (default is `py`). If the phase also COPIES
 files rather than only moving them, the copies show as added (`>`) lines — not a violation; eyeball
 that every `>` is an intended copy.
-**Finalize the feature's docs — INVOKE the three doc skills via the Skill tool; never sync docs
-from memory.** Invoke each that applies — `dev-system-spec` · `dev-manager-skill` ·
-`dev-ai-brain` — follow its rules and run its self-review gate; finalize the docs to 100% match
-shipped code (proven fix-3 `3bce22c0`: docs synced from memory, skills never invoked — Russian
-leaked into a brain, bare-RU quotes into specs, one manager skill left stale).
+**Finalize the feature's docs — read each applicable harden template IN FULL via the Read tool
+and run its self-review gate; never sync docs from memory.** Read each that applies —
+`spec-template.md` · `user-template.md` · `brain-template.md` (`.claude/skills/harden-skill/`)
+— follow its rules and run its self-review gate; finalize the docs to 100% match shipped code
+(proven fix-3 `3bce22c0`: docs synced from memory, the templates never read — Russian leaked
+into a brain, bare-RU quotes into specs, one manager skill left stale); the ledger names each
+template read.
 
 ## 7. Finish
 All tasks done and the suite green (from §6). **Step ledger (BLOCKING) — write `docs/development/ledger.md`:**

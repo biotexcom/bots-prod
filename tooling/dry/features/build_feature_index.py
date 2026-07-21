@@ -2,7 +2,7 @@
 
 Row unit = spec FILE under docs/system/apps/** + docs/system/libs/** (m6);
 every field machine-derived: name from the H1, description from the first
-prose line after it (the dev-system-spec convention), date from git — an
+prose line after it (the harden-skill spec-template.md convention), date from git — an
 untracked spec renders "—", never the wall clock. Description-less
 specs are counted as debt and flagged inline (the counter flags,
 the convention fixes forward — ZERO hand-typed overrides). Regen mode

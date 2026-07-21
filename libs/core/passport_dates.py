@@ -1,4 +1,4 @@
-"""Passport date facts computed by CODE (fix-1 #2, dev-ai-brain Hard rule 4:
+"""Passport date facts computed by CODE (fix-1 #2, harden-skill brain-template.md Hard rule 4:
 deterministic math in code, judgment in the brain). Live evidence: the brain
 called issue date 06.10.2025 «in the future» while it was in the past — models
 are unreliable at temporal arithmetic. Equality comparison (print vs MRZ) stays

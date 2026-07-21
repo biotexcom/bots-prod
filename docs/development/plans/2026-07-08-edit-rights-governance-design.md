@@ -100,7 +100,8 @@ dimension (inventory stays inside).
   `require-selfverify.sh` bypass was patched only post-hoc; hook EDITS stay 🔴, the steward
   VERIFIES and PROPOSES) · CLAUDE.md itself (via §2 exception-only flow) · `harden-skill` itself
   (it is a skill too — improved through the same pipeline, 🔴 = owner diffs) · the brain-building
-  dev skills (`dev-ai-brain`, `dev-system-spec`, `dev-manager-skill`) · **the surface brains' own
+  dev skills (`dev-ai-brain`, `dev-system-spec`, `dev-manager-skill` — now: harden-skill's
+  `brain-template.md` / `spec-template.md` / `user-template.md`) · **the surface brains' own
   CLAUDE.md files** (normalizer, lab-operator… — the same lean-main-file principle applies to bot
   brains: when a brain's CLAUDE.md bloats, dev-ai-brain moves content into that surface's
   rules/skills — an explicit instruction to add to dev-ai-brain).

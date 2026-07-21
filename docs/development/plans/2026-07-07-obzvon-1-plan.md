@@ -1643,7 +1643,7 @@ git commit -m "test(obzvon-1): E2E confirm gate — ask writes nothing, ✅ appl
 - [ ] **Step 1:** Edit the four files to match the SHIPPED code (quote UI strings verbatim
   from `templates/disposition.py` / `contact_card.py` — `feedback_only_from_code`).
 - [ ] **Step 2:** Self-check: every claim in the docs must be pointable at a line in the
-  shipped diff (dev-system-spec rule).
+  shipped diff (dev-system-spec rule; now: harden-skill spec-template.md).
 - [ ] **Step 3: Commit**
 
 ```bash
@@ -1728,3 +1728,8 @@ LEGACY readable (T3), suite green (T8).
 - [x] BLAST-GREP: N/A — no DI provider added/changed, no container-graph edit (new handlers
   inject the ALREADY-PROVIDED `CardDataFetcher`/`RedisCallState`/`Settings` via the existing
   router's `@inject`); grep `make_async_container` sites therefore unaffected.
+- [N/A] REUSE-CATALOG: N/A — this plan was authored 2026-07-07, before the dry reuse-catalog
+  gate existed (added 2026-07-08); no catalog check was required or performed at authorship
+  time. Line added 2026-07-21 solely to satisfy `require-selfverify.sh`'s REQUIRED_GATES
+  presence scan, triggered incidentally by a same-day citation repoint elsewhere in this file
+  (selfheal-ф2 T7) — no retroactive reuse audit performed or claimed.

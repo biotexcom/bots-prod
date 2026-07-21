@@ -10,7 +10,7 @@ those tables, so an all-English skeleton guarantees Russian can never leak
 into an Uzbek answer.
 
 This test FAILS if any Cyrillic appears OUTSIDE an allowed zone, so the rule
-(`dev-manager-skill`) cannot silently regress.
+(harden-skill `user-template.md`) cannot silently regress.
 
 Allowed Cyrillic zones:
 - markdown table rows (a line containing `|`) — the RU/UZ reference tables
@@ -104,5 +104,5 @@ def test_manager_skills_have_no_russian_outside_ru_uz_tables(project: str) -> No
     assert not offenders, (
         f"Russian found OUTSIDE RU/UZ tables in {project} skills "
         '(skills must be English; on-screen strings belong in the "All strings" '
-        "table — see `dev-manager-skill`):\n" + "\n".join(offenders)
+        "table — see harden-skill `user-template.md`):\n" + "\n".join(offenders)
     )

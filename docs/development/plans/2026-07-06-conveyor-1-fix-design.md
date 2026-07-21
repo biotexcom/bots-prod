@@ -405,7 +405,8 @@ likewise shipped.
 issue date `06.10.2025` «in the future» while it was in the past: models are
 unreliable at temporal arithmetic. Equality comparison (print 1984 ≠ MRZ 1991)
 stays brain-side; RELATIVE-date reasoning moves to code (dev-ai-brain Hard
-rule 4: deterministic math in code, judgment in the brain).
+rule 4: deterministic math in code, judgment in the brain; now: harden-skill
+brain-template.md Hard rule 4).
 
 **Changes.**
 - `libs/core/passport_dates.py` (new): `passport_date_checks(fields:

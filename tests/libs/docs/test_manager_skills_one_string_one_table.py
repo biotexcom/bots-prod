@@ -1,10 +1,10 @@
-"""Drift-locks for the manager-skill structure rules (`dev-manager-skill`).
+"""Drift-locks for the manager-skill structure rules (harden-skill `user-template.md`).
 
 Two locks, both over `ai/surfaces/qa-assistant/<project>/skills/*/SKILL.md` for
 every SKILL_PROJECTS project:
 
 1. STRICT-RULE banner — every manager skill carries the banner block right
-   after its H1. The banner is mandated by `dev-manager-skill`; 8 of 14 files
+   after its H1. The banner is mandated by harden-skill `user-template.md`; 8 of 14 files
    had silently lost it before 2026-06-10, which no test caught.
 
 2. ONE STRING = ONE TABLE — a Cyrillic string that appears in a BODY table
@@ -50,7 +50,7 @@ def test_every_manager_skill_has_strict_rule_banner(project: str) -> None:
     ]
     assert not missing, (
         "manager skills missing the STRICT-RULE banner (mandated by "
-        f"`dev-manager-skill`): {missing}"
+        f"harden-skill `user-template.md`): {missing}"
     )
 
 
@@ -81,5 +81,5 @@ def test_no_body_table_string_duplicated_in_strings_section(project: str) -> Non
         "ONE STRING = ONE TABLE violated — these body-table strings are "
         'duplicated inside "All strings" of the same skill; keep the canonical '
         'copy in "All strings" and reference it from the condition table by '
-        "emoji + English meaning (`dev-manager-skill`):\n" + "\n".join(offenders)
+        "emoji + English meaning (harden-skill `user-template.md`):\n" + "\n".join(offenders)
     )

@@ -102,7 +102,7 @@ every gap or open question NOW (ask the owner, one at a time) — leave NOTHING 
 to guess. If planning reveals the design ITSELF is wrong, STOP and return to Design — do not
 patch around it.
 - Re-review the feature's system spec / manager skill / brain — "what outcome did we miss?"
-  (`dev-system-spec` · `dev-manager-skill` · `dev-ai-brain`).
+  (`spec-template.md` · `user-template.md` · `brain-template.md`, harden-skill).
 
 ## 5. Write the plan — `superpowers:writing-plans`
 Invoke `superpowers:writing-plans` for its task structure, bite-sized TDD steps and
@@ -122,10 +122,10 @@ command, the expected output. NO placeholders ("TBD" / "handle errors" / "etc.")
   TDD steps (failing test in full → run cmd → expect FAIL → minimal impl → run → expect PASS →
   commit cmd) · Definition of Done (observable, concrete example values) · risk / rollback.
 - **Knowledge-sync task** (MANDATORY when the phase creates/changes feature behaviour): its
-  steps ENUMERATE the doc-skill invocations — which skill (`dev-system-spec` ·
-  `dev-manager-skill` · `dev-ai-brain`) syncs which file. A bare "sync the docs" step is a
-  placeholder (proven fix-3 `3bce22c0`: the plan's sync task named no skills; the executor
-  synced from memory).
+  steps ENUMERATE the doc-template invocations — which harden-skill template
+  (`spec-template.md` · `user-template.md` · `brain-template.md`) syncs which file. A bare
+  "sync the docs" step is a placeholder (proven fix-3 `3bce22c0`: the plan's sync task named
+  no skills; the executor synced from memory).
 - **Spec-coverage map** — requirement → task(s); no orphan requirement, no orphan task.
 
 Shift-left — bake quality into each task so Post-work only CONFIRMS (does not repair):

@@ -37,7 +37,8 @@ ruff + mypy on the changed files → loop until both are clean.
 - a feature flow added / changed → `/e2e`
 - a hot path touched → `/perf` (advisory: record findings, fix only the real ones)
 - a feature spec/skill/brain touched this phase → re-verify the three doc artifact types against
-  shipped code: run the self-review gate of `dev-system-spec` / `dev-manager-skill` / `dev-ai-brain`.
+  shipped code: run the self-review gate of `spec-template.md` / `user-template.md` /
+  `brain-template.md` (`.claude/skills/harden-skill/`).
 State which triggered and which did not — never skip silently.
 
 ## 3. Dry gate — BLOCKING

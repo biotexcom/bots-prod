@@ -180,9 +180,9 @@ a stale contradictory reference is a defect.
 apply (StrEnum / frozen dataclass / Literal / frozenset for new types; structured logging
 `*_started`/`*_completed`; errors → error-topic; i18n `_t`; DI provider-per-file) per CLAUDE.md
 "During development" + `.claude/rules/*`.
-**Spec drafting.** Draft the feature's docs with the design — system spec (`dev-system-spec`),
-manager skill (`dev-manager-skill`), LLM-surface brain (`dev-ai-brain` — discuss its logic with
-the OWNER and write it FULLY here).
+**Spec drafting.** Draft the feature's docs with the design via the harden-skill templates —
+system spec (`spec-template.md`), manager skill (`user-template.md`), LLM-surface brain
+(`brain-template.md` — discuss its logic with the OWNER and write it FULLY here).
 
 ## 10. Self-review (author-only, main context — no subagent; the §3 research agents are read-only discovery, never reviewers)
 Check the doc for: duplication · bottlenecks (perf / contention / single point of failure) ·

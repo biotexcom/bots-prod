@@ -96,6 +96,6 @@ def test_dev_post_work_has_delta_kpi_hatch_and_retirement() -> None:
 
 
 def test_dev_system_spec_has_description_convention() -> None:
-    text = _read(".claude/skills/dev-system-spec/SKILL.md")
+    text = _read(".claude/skills/harden-skill/spec-template.md")
     assert "FEATURES.md" in text
     assert "description" in text
