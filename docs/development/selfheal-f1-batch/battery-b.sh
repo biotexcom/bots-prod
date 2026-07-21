@@ -76,8 +76,18 @@ probe() { # probe <file_path> ; echoes exit code
 }
 wt_path="$repo/.claude/worktrees/x/.claude/rules/y.md"
 rc_new=$(probe "$wt_path")
+# The PRE-patch baseline must not be read from the installed hook — after the install
+# that file IS the patched one and the flip proof would silently compare a hook with
+# itself. Reconstruct the old version by reverse-applying the staged diff; if it does
+# not reverse, the installed hook is still the pre-patch one.
+old_hook="$sandbox/require-harden-marker.sh.old"
+patch -R -p1 -s -o "$old_hook" "$root/.claude/hooks/require-harden-marker.sh" \
+  "$here/require-harden-marker.sh.diff" 2>/dev/null \
+  || cp "$root/.claude/hooks/require-harden-marker.sh" "$old_hook"
+grep -q '\.claude/worktrees/' "$old_hook" \
+  || { echo "FAIL  4 baseline reconstruction lost the worktree exemption"; fails=$((fails + 1)); }
 rc_old=$(printf '{"tool_input":{"file_path":"%s"},"cwd":"%s"}' "$wt_path" "$repo" \
-  | bash "$root/.claude/hooks/require-harden-marker.sh" >/dev/null 2>&1; echo $?)
+  | bash "$old_hook" >/dev/null 2>&1; echo $?)
 mkdir -p "$repo/others/harden"
 printf 'target: x\ndate: today\ndocs-fetch: https://code.claude.com/docs/en/hooks\n' \
   > "$repo/others/harden/marker.md"

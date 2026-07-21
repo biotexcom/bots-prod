@@ -12,6 +12,12 @@ Telegram bot. Two surfaces: trainee dialing flow (`apps/call_bot/`) + потен
 Every feature moves through **Design → Plan → Execute → Post-work**, each a FRESH `/clear`'d session.
 **The cycle, hand-off rules, stage detail + backlog live in `.claude/rules/process.md` (the route) + the `dev-*` skills it invokes. At the START of every session, read `process.md` and follow it EXACTLY.**
 
+## Self-heal order — MANDATORY
+Tripping over a broken instruction = an estate defect → repair it through an open door or
+journal it to the selfheal DB — never walk past silently (doors + ruler:
+`.claude/rules/selfheal.md`). After significant work: self-review with fresh eyes (ruler §9).
+Never grade your own repair.
+
 ## Rules, skills & config are owner-governed — IMPORTANT
 You MUST NOT create or edit `CLAUDE.md`, any `.claude/rules/*`, any skill (`.claude/skills/*` and the global `~/.claude/skills/*`), `.claude/settings.json`, `.claude/hooks/*`, or `.claude/commands/*` WITHOUT the owner's EXPLICIT permission for that specific change — even when you spot a genuine improvement. Do NOT apply it yourself; these files get better ONLY through the owner.
 Sole exception to the "no edits" rule: an owner-authorized restructure phase (explicit sign-off).

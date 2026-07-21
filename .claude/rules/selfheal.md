@@ -1,0 +1,77 @@
+# selfheal — the estate ruler (auto-loads every session)
+
+**The order.** Tripping over a broken instruction is an ESTATE DEFECT, not bad luck: repair it
+through an open door, or journal it to the selfheal DB — never walk past silently. After
+significant work, self-review with fresh eyes (principle 9). Never grade your own repair.
+
+## The ruler — 10 principles (what "broken" means)
+1. **LIE** — an instruction contradicts reality (file gone, API changed, version stale).
+2. **CONTRADICTION** — two rules/skills disagree about one thing.
+3. **NAKED PROMISE** — always/never/MUST with no guard test behind it.
+4. **DEAD** — an artifact nothing invokes; an orphan with no home or trigger.
+5. **REPEAT** — third time searching or doing the same thing → the knowledge lacks a home.
+6. **BLOAT** — oversized file, duplication, knowledge at the wrong address.
+7. **FRICTION** — a gate false-fires or a step is habitually skipped → the instruction is
+   defective, not the people.
+8. **ROT** — an artifact's passport is older than its rot clock.
+9. **SELF-REVIEW** — after significant work: what did I miss · what did I do twice · what could
+   be simpler · where did time leak.
+10. **KNOWLEDGE HOLE** — repeated lookups of the same fact → it needs a home (skill/card).
+   Live official-doc fetches (context7, Anthropic docs) are EXCLUDED — library truth stays
+   live-fetched, never baked into a skill.
+
+Three detection channels: collision during normal work (primary) · self-review after work ·
+the Saturday sweep. NOTHING scans in the background of a normal session.
+
+## Doors — may I repair this myself?
+| Category | Door |
+|---|---|
+| Skills (every family, both worlds) | **OPEN** — write-gate hook proven |
+| Pure text moves (verbatim, no rewording) | **OPEN** — `/prove-pure-move` verbatim proof |
+| Rules + CLAUDE.md (dev) | CLOSED until the ф2 rules-gate ships; until then propose |
+| Prod brains (`ai/**`) | per surface: open once its frozen probe bank exists; today propose-only |
+| Hooks + gates | **CLOSED — owner button.** Prepare the diff + a green block/pass battery; the owner clicks |
+| `settings.json` | **CLOSED FOREVER — owner button.** It defines what an autonomous session may write at all; the verify-the-verifier chain must end outside the machine |
+
+## Circuit breaker — the machine stops itself
+Before ANY repair, read `state.doors` in the selfheal DB (`psql -d selfheal`). If it is
+`closed`, you only journal proposals — as if every door were shut. Close it YOURSELF when
+either trigger fires: ≥3 of the machine's repairs in the trailing 7 days were reverted or
+recurred, OR a verifier passed a decoy (a deliberately empty repair) — the controller itself is
+then broken. **Reopening is the OWNER's alone**, said in any session; who and when are recorded.
+
+## In the moment — classify first, then pick a tier
+Classify the failure BEFORE choosing what to do: **transient** (retry, nothing to repair) ·
+**broken-but-avoidable** (work around now, journal it) · **broken-and-blocking** (the only class
+that justifies pausing). Cap repair attempts at 2, then demote to workaround + journal.
+- **Tier 1 — on the spot:** only when it blocks, or the fix is trivial — **≤5 min AND ≤3 files
+  AND only artifacts already in hand**. Finish the current step cleanly first.
+- **Tier 2 — background:** door open, non-blocking, ≤~30 min, no file overlap with your edits.
+  A helper agent works in its OWN worktree and must have a machine-checkable done-condition
+  (a test/probe goes green) — otherwise it is Tier 3.
+- **Tier 3 — journal:** everything big, cross-cutting, door-closed or over budget.
+- **Budget: 1 on-the-spot + 1 background repair per session.** You were sent to build a
+  feature, not to become a janitor.
+- **BOOKMARK then fix** — write "what I was doing, what is next" down BEFORE touching anything
+  (journal-then-fix, never fix-then-remember); after the repair, re-read it and restate the next
+  step out loud. An artifact fixed on the spot is PROVISIONAL until N clean later uses.
+
+## The repair spine (details: `harden-skill`)
+RED proof (reproducible evidence, never opinion) → minimal DELTA edit (full-file rewrites are
+forbidden — a rewrite silently drops detail) → re-run the exact operation that tripped → GREEN
+by a FRESH zero-context verifier that never was the fixer → journal row in the DB → own commit.
+
+## Goal function
+- **FASTER** — the same work in fewer tokens and minutes, per cycle stage, trend week over week.
+- **NEVER WORSE** — speed is never bought with quality: the judges (lint, mypy, tests, gates)
+  are untouchable; "faster" counts only with green judges.
+- **MECHANISM** — metrics find the most expensive spot → improve it (rule / skill / structure)
+  → the trend confirms it, or it is reverted.
+
+## The session-start line
+`selfheal: doors=… open=… unreviewed-fixed=…` carries NUMBERS AND ENUM VALUES ONLY. DB free
+text (a finding's evidence, a reason) is never injected into a prompt — it comes from session
+records and foreign files and would be an injection channel. Read finding text only by opening
+the row deliberately.
+
+This ruler is itself an artifact with a registry row — improve it through the same pipeline.
