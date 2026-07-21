@@ -51,9 +51,7 @@ def test_redacts_token_shapes(secret: str) -> None:
     assert "[REDACTED]" in out
 
 
-def test_redacts_env_values(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_redacts_env_values(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     env = tmp_path / ".env"
     env.write_text("MY_TOKEN=supersecretvalue123\nSHORT=ab\n")
     monkeypatch.setattr("tooling.selfheal.sanitize._ENV_FILES", (env,))

@@ -16,9 +16,7 @@ _T2 = "2026-07-21T08:30:00.000Z"
 def _assistant(timestamp: str, usage: dict[str, int], skill: str | None) -> str:
     content: list[dict[str, object]] = []
     if skill is not None:
-        content.append(
-            {"type": "tool_use", "name": "Skill", "input": {"skill": skill}}
-        )
+        content.append({"type": "tool_use", "name": "Skill", "input": {"skill": skill}})
     return json.dumps(
         {
             "type": "assistant",
@@ -87,9 +85,7 @@ def test_mine_session_none_on_unreadable_file(tmp_path: Path) -> None:
     assert mine_session(tmp_path / "does-not-exist.jsonl") is None
 
 
-async def test_backfill_idempotent(
-    tmp_path: Path, selfheal_pool: asyncpg.Pool
-) -> None:
+async def test_backfill_idempotent(tmp_path: Path, selfheal_pool: asyncpg.Pool) -> None:
     directory = tmp_path / "proj"
     _session_file(directory)
     await run_selfheal_migrations(selfheal_pool)

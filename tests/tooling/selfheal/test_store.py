@@ -98,8 +98,7 @@ async def test_repair_seed_resolves_artifact_path(
         "SELECT artifact_id FROM repairs WHERE meta ->> 'seed_key' = 'k-linked'"
     )
     orphan = await selfheal_pool.fetchrow(
-        "SELECT artifact_id, meta FROM repairs "
-        "WHERE meta ->> 'seed_key' = 'k-orphan'"
+        "SELECT artifact_id, meta FROM repairs WHERE meta ->> 'seed_key' = 'k-orphan'"
     )
     assert linked is not None and linked["artifact_id"] == artifact_id
     assert orphan is not None and orphan["artifact_id"] is None

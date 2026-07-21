@@ -59,6 +59,7 @@
 | `libs.llm.gemini.client` | `libs/llm/gemini/client.py` | Vertex google-genai client builder + a bare concurrency cap. First true | 2 | libs | libs |
 | `libs.llm.gemini.config` | `libs/llm/gemini/config.py` | Gemini reviewer knobs (primitives only — translated to the SDK config in | 1 | libs | libs |
 | `libs.llm.gemini.cost` | `libs/llm/gemini/cost.py` | Compute per-response USD from Gemini usage_metadata (vision cost tracking). | 3 | libs | libs |
+| `libs.llm.hooks.claim_guard` | `libs/llm/hooks/claim_guard.py` | Claimed-action seatbelt for brain surfaces (the relay silent-drop belt). | 1 | apps.doctor | libs |
 | `libs.llm.mcp.registry` | `libs/llm/mcp/registry.py` | The MCP foundation: a tiny registry of role-gated assistant tools. | 16 | apps.doctor, apps.lab, apps.potential, libs | libs |
 | `libs.llm.mcp.server` | `libs/llm/mcp/server.py` | Assemble the in-process SDK MCP server for ONE requester. Role gate is | 1 | libs | libs |
 | `libs.llm.mcp.tools.read_file` | `libs/llm/mcp/tools/read_file.py` | The `read_file` MCP tool — the operators' hands for reading documents | 1 | apps.lab | libs |
@@ -149,6 +150,7 @@
 ### ⬇️ demote
 - `libs.core.mrz`
 - `libs.flows.dialog_collapse`
+- `libs.llm.hooks.claim_guard`
 - `libs.llm.mcp.tools.read_file`
 - `libs.reporting.workbook`
 - `libs.templates.main_keyboard`

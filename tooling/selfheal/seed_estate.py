@@ -108,9 +108,7 @@ def enumerate_estate(repo_root: Path, home: Path) -> tuple[ArtifactSeed, ...]:
     for rule in sorted(repo_root.glob(".claude/rules/*.md")):
         seeds.append(_repo_seed(repo_root, rule, world=World.DEV, kind=Kind.RULE))
     for command in sorted(repo_root.glob(".claude/commands/*.md")):
-        seeds.append(
-            _repo_seed(repo_root, command, world=World.DEV, kind=Kind.COMMAND)
-        )
+        seeds.append(_repo_seed(repo_root, command, world=World.DEV, kind=Kind.COMMAND))
     for hook in sorted(repo_root.glob(".claude/hooks/**/*.sh")):
         seeds.append(
             _repo_seed(
@@ -133,9 +131,7 @@ def enumerate_estate(repo_root: Path, home: Path) -> tuple[ArtifactSeed, ...]:
         )
     dev_brain = repo_root / "CLAUDE.md"
     if dev_brain.is_file():
-        seeds.append(
-            _repo_seed(repo_root, dev_brain, world=World.DEV, kind=Kind.BRAIN)
-        )
+        seeds.append(_repo_seed(repo_root, dev_brain, world=World.DEV, kind=Kind.BRAIN))
 
     for skill in sorted(home.glob("skills/*/SKILL.md")):
         name = skill.parent.name
@@ -144,16 +140,12 @@ def enumerate_estate(repo_root: Path, home: Path) -> tuple[ArtifactSeed, ...]:
                 path=str(skill.parent),
                 world=World.DEV,
                 kind=Kind.SKILL,
-                category=(
-                    "utility" if name in _UTILITY_GLOBAL_SKILLS else "knowledge"
-                ),
+                category=("utility" if name in _UTILITY_GLOBAL_SKILLS else "knowledge"),
                 rot_speed=_ROT.get(name, RotSpeed.SLOW),
                 verified_version=(
                     _PASSPORT_VERSION if name == "postgres-patterns" else None
                 ),
-                verified_at=(
-                    _PASSPORT_AT if name == "postgres-patterns" else None
-                ),
+                verified_at=(_PASSPORT_AT if name == "postgres-patterns" else None),
             )
         )
 
@@ -167,9 +159,7 @@ def enumerate_estate(repo_root: Path, home: Path) -> tuple[ArtifactSeed, ...]:
     )
     for rule in prod_rules:
         seeds.append(_repo_seed(repo_root, rule, world=World.PROD, kind=Kind.RULE))
-    for skill in sorted(
-        repo_root.glob("ai/surfaces/qa-assistant/*/skills/*/SKILL.md")
-    ):
+    for skill in sorted(repo_root.glob("ai/surfaces/qa-assistant/*/skills/*/SKILL.md")):
         seeds.append(
             _repo_seed(
                 repo_root,
@@ -182,9 +172,7 @@ def enumerate_estate(repo_root: Path, home: Path) -> tuple[ArtifactSeed, ...]:
     return tuple(seeds)
 
 
-async def seed_estate(
-    pool: asyncpg.Pool, *, repo_root: Path, home: Path
-) -> int:
+async def seed_estate(pool: asyncpg.Pool, *, repo_root: Path, home: Path) -> int:
     """Upsert every enumerated artifact; return how many rows were written."""
     logger.info("estate_seed_started", run_label="f1-provision", repo=str(repo_root))
     store = SelfhealStore(pool)

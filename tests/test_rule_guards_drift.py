@@ -124,7 +124,7 @@ def test_fire_and_forget_render_modules_are_drained() -> None:
 # to actual logger-call sites, so enum values / render strings / callback data that
 # reuse the suffix (e.g. "period_started", "treatment_completed") do not count.
 _LOG_EVENT = re.compile(
-    r'\.(?:info|debug|warning|error|exception|critical)\('
+    r"\.(?:info|debug|warning|error|exception|critical)\("
     r'\s*"([a-z0-9_]+_(?:started|completed))"'
 )
 # Pre-existing unpaired names (audit 2026-07-18 estate #2). SHRINK-ONLY — each entry
@@ -241,9 +241,7 @@ def test_bilingual_templates_modules_have_uz_branch_test() -> None:
                 continue
             dotted = r.removesuffix(".py").replace("/", ".")
             classes = re.findall(r"^class (\w+)", src, re.M)
-            covered = any(
-                dotted in t or any(c in t for c in classes) for t in uz_tests
-            )
+            covered = any(dotted in t or any(c in t for c in classes) for t in uz_tests)
             if not covered and r not in _UZ_TEST_ALLOWLIST:
                 offenders.append(r)
             if covered and r in _UZ_TEST_ALLOWLIST:
@@ -275,8 +273,7 @@ def test_known_external_clients_keep_their_retry() -> None:
     offenders = [
         f"{rel} — missing {marker!r}" + ("" if rel in by_rel else " (file GONE)")
         for rel, marker in _EXTERNAL_RETRY_REGISTRY
-        if rel not in by_rel
-        or marker not in by_rel[rel].read_text(encoding="utf-8")
+        if rel not in by_rel or marker not in by_rel[rel].read_text(encoding="utf-8")
     ]
     assert offenders == [], (
         "external-API client lost its retry mechanism (error-handling.md §4 — "
