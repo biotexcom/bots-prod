@@ -84,12 +84,21 @@ lettered slot, never a mid-file insert that shifts the rest.
    `InstructionsLoaded`) shows the rule loading where intended.
 
 ## Guardrails (house)
-- `.claude/rules/*` are owner-governed: diagnose autonomously, EDIT only on the owner's
-  explicit go — except the narrow standing sync-exceptions CLAUDE.md itself grants (registry
-  rows, repointed citations, applied in the same change and surfaced for review).
-- DECIDED, pending build: this guardrail switches to post-hoc autonomous mode WHEN the
-  rules-gate ships (a promise-edit must carry its deterministic guard + an `auto_repairs`
-  record + owner veto-after) — see the autonomous-self-repair design in project memory.
+- **The rules door is OPEN, behind the rules-gate** (D18): an autonomous rule repair no longer
+  waits for a per-case owner go — it MUST instead (a) run through this pipeline (§0 marker,
+  same as any target); (b) stage or cite a deterministic guard for any added absolute promise
+  in the SAME commit — the `rules-gate.sh` hook physically blocks a commit that adds
+  MUST/NEVER/ALWAYS/FORBIDDEN/MANDATORY with no staged `tests/**` guard and no cited existing
+  one; (c) journal the repair + own commit, same as any door-open kind. Owner veto is POST-HOC
+  (Saturday review of the diff), not a precondition.
+- **Honest ceiling — state it, never oversell:** the rules-gate checks guard PRESENCE (a test
+  or hook is staged/cited alongside the promise), never guard GREEN-ness — whether that guard
+  actually passes is the independent verifier's job (the repair cycle's step 8), not something
+  a 5-second commit hook can check. "The gate let it through" means "a guard exists to check
+  it", not "the promise is proven true".
+- Standing sync-exceptions CLAUDE.md itself grants (registry rows, repointed citations, applied
+  in the same change and surfaced for review) still apply — the rules-gate does not replace
+  them, it replaces the blanket "ask every time" default for promise-carrying edits.
 - Registry rules (e.g. the timezone table) carry «keep in sync» clauses — a repair touching
   the registered domain updates the registry row in the SAME change.
 - Rule text follows house language conventions (cycle docs English-only).
