@@ -1,7 +1,8 @@
 # Owner report — session-end findings channel (D31)
 
-The owner reads ONLY the chat — never hand-off / design / proposals files (his words: «я эти
-файлы никогда не открываю и не читаю»). Those files stay machine-to-machine copies. Anything
+The owner reads ONLY the chat — never hand-off / design / proposals files (his words: "I
+never open or read those files" — RU verbatim kept in memory `feedback_owner_reads_only_chat`).
+Those files stay machine-to-machine copies. Anything
 that needs the owner appears in the FINAL chat message of EVERY session — every cycle stage
 and any ad-hoc work session where something was noticed.
 
