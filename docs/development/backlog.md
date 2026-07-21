@@ -93,7 +93,7 @@ Row format: title · Status (`NEXT: <step> · hand-off: …`) · Design · Plan.
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| selfheal-ф2 — Harden reform: hierarchy inserts + gradations table + 3 templates · D20 cycle with C3 fixes · rules-gate · per-repair "own file only" gate · ledger per-step self-check | **NEXT: Plan** (ф1 CLOSED at Post-work 2026-07-21 — see `git log`; MERGE PENDING: branch `worktree-selfopt-bootstrap-design` → master ff, main checkout was claimed at close) · hand-off `docs/development/handoff/selfheal.md` | `docs/development/plans/2026-07-20-selfopt-bootstrap-design.md` (§3-F, D30 map) | — |
+| selfheal-ф2 — Harden reform: hierarchy inserts + gradations table + 3 templates · D20 cycle with C3 fixes · rules-gate · per-repair "own file only" gate · ledger per-step self-check | **NEXT: Plan** (ф1 CLOSED at Post-work 2026-07-21, merged to master — see `git log`) · hand-off `docs/development/handoff/selfheal.md` | `docs/development/plans/2026-07-20-selfopt-bootstrap-design.md` (§3-F, D30 map) | — |
 | selfheal-ф3 — Engine: `tooling/selfheal/` conductor, limits config, lock, merge-one-at-a-time, leases, test-DB namespaces, deny-rule + `--advisor` fixer launches, decoys | waits for ф2 | same design | — |
 | selfheal-ф4 — Saturday: rot checker + package mechanism (incl. the CLI + memory files) + `/mock-sync` + `/checkup` · miner → DB · file-accumulators die + repointing · records archive · dumps · 03:00 Kyiv | waits for ф3 | same design | — |
 | selfheal-ф5 — CLAUDE.md rewrite: principles + "where to find things" map + compact-instructions section + offload to rules | waits for ф4 · then the TRIAL (2 Saturdays) | same design | — |

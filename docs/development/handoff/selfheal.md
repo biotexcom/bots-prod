@@ -41,9 +41,8 @@ Zero-context TDD plan for ф2 from the design sections above: file map for
 `.claude/skills/harden-skill/` (spine + inserts + templates + self-check), the rules-gate
 guard test mechanics, the per-repair write-gate hook (staged diff + battery, owner click),
 ledger per-step self-check wiring, deletions (`skills-global.md`) with citation sweeps.
-Consult `dry` cards + reuse probe for any new tooling symbol. NOTE: the FIRST action of the
-next main-checkout session (before or at Plan start) is the deferred master merge — see
-GOTCHAS «merge pending».
+Consult `dry` cards + reuse probe for any new tooling symbol. The master merge is DONE
+(see GOTCHAS) — ф2 starts on master in the main checkout, no special first action.
 
 ## READ-FIRST
 1. Design §3-F + D8 + D12 + D20 + D29-C3 (the exact content list the reform must ship) and
@@ -56,16 +55,12 @@ GOTCHAS «merge pending».
    seeds (fail-open gates; session-start parse); 30 was closed in-session (`fef8f73a`).
 
 ## GOTCHAS
-- **MERGE PENDING (do FIRST in the main checkout):** the whole ф1 ran on branch
-  `worktree-selfopt-bootstrap-design`; this Post-work merged master INTO it (`ddf0e97f`,
-  conflicts resolved: ledger branch-side per owner lock, kpi.json counters summed 38/5,
-  process-observations unioned) so the branch is a strict superset of master `84f922ce`.
-  The final fast-forward was BLOCKED at close time — the main checkout was claimed by a
-  live session (checkout-claim, PID alive at 12:47 UTC). Next session in the main checkout:
-  `git merge --ff-only worktree-selfopt-bootstrap-design` → then
-  `git worktree remove .claude/worktrees/selfopt-bootstrap-design` + delete the branch.
-  Until then master does NOT have ф1 — the MAIN-checkout `dev-hand-off` skill is unpatched
-  and the selfheal rules/hooks exist only on the branch.
+- **Merged to master IN-SESSION (owner-waived the claim):** the whole ф1 ran on branch
+  `worktree-selfopt-bootstrap-design`; master was merged INTO it (`ddf0e97f` — ledger
+  branch-side per owner lock, kpi.json counters summed, process-observations unioned), then
+  the owner confirmed the parallel main-checkout session only READS (no code changes) and
+  authorized the fast-forward; ff verified touch-free vs the checkout's one dirty file.
+  Worktree + branch removed after the ff. ф2 starts in the MAIN checkout on master normally.
 - **Repair 30 CLOSED (owner-clicked in-session):** the T14 install double-apply
   (dev-ledger-gate second block, settings.json duplicate keys + duplicate compact matcher,
   sha stamped over both) was fixed on the owner's «чини сейчас» — commit `fef8f73a`,
@@ -92,9 +87,6 @@ GOTCHAS «merge pending».
   never touch it (throwaway `selfheal_test_*` on :5433 only).
 
 ## NOT DONE / residual (mandatory)
-- **Master fast-forward not executed** — main checkout claimed by a live session at close
-  time (evidence: `.git/session-claim` PID 122289 alive 12:11→12:47 UTC). Branch is
-  merge-ready; see GOTCHAS «MERGE PENDING».
 - **Repairs 31+32 not fixed** (fail-open gates; session-start NULL-doors parse) — same
   closed doors; ф2 material.
 - **Migrate runner rollback + advisory-lock concurrency tests** deferred — generic pattern
@@ -137,7 +129,6 @@ GOTCHAS «merge pending».
 
 ## NEXT
 Plan — invoke `dev-plan` → `docs/development/plans/<date>-selfheal-f2-plan.md`.
-(First: the deferred master merge — GOTCHAS «MERGE PENDING».)
 
 ## OUT of scope
 ф3+ material: `tooling/selfheal/` conductor/limits/leases/decoys, Saturday works, rot
