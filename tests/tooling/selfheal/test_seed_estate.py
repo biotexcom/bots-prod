@@ -1,0 +1,103 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import asyncpg
+
+from tooling.selfheal.db.migrate import run_selfheal_migrations
+from tooling.selfheal.model import Kind, RotSpeed, World
+from tooling.selfheal.seed_estate import enumerate_estate, seed_estate
+from tooling.selfheal.store import SelfhealStore
+
+
+def _write(path: Path, text: str = "x\n") -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _fixture_tree(tmp_path: Path) -> tuple[Path, Path]:
+    repo = tmp_path / "repo"
+    home = tmp_path / "home"
+    _write(repo / ".claude/rules/a.md")
+    _write(repo / ".claude/commands/audit.md")
+    _write(repo / ".claude/hooks/session-start.sh")
+    _write(repo / ".claude/skills/dev-plan/SKILL.md")
+    _write(repo / ".claude/skills/webapp-audit/SKILL.md")
+    _write(repo / "CLAUDE.md")
+    _write(repo / "ai/surfaces/x/CLAUDE.md")
+    _write(repo / "ai/surfaces/x/.claude/rules/r.md")
+    _write(repo / "ai/common/rules/c.md")
+    _write(repo / "ai/surfaces/qa-assistant/call/skills/s1/SKILL.md")
+    _write(home / "skills/good/SKILL.md")
+    (home / "skills/bad-workspace").mkdir(parents=True)
+    return repo, home
+
+
+def test_enumerates_all_groups(tmp_path: Path) -> None:
+    repo, home = _fixture_tree(tmp_path)
+
+    seeds = enumerate_estate(repo, home)
+
+    assert {(s.path, s.world, s.kind, s.category) for s in seeds} == {
+        (".claude/rules/a.md", World.DEV, Kind.RULE, None),
+        (".claude/commands/audit.md", World.DEV, Kind.COMMAND, None),
+        (".claude/hooks/session-start.sh", World.DEV, Kind.HOOK, None),
+        (".claude/skills/dev-plan", World.DEV, Kind.SKILL, "process"),
+        (".claude/skills/webapp-audit", World.DEV, Kind.SKILL, "utility"),
+        ("CLAUDE.md", World.DEV, Kind.BRAIN, None),
+        (str(home / "skills/good"), World.DEV, Kind.SKILL, "knowledge"),
+        ("ai/surfaces/x/CLAUDE.md", World.PROD, Kind.BRAIN, None),
+        ("ai/surfaces/x/.claude/rules/r.md", World.PROD, Kind.RULE, None),
+        ("ai/common/rules/c.md", World.PROD, Kind.RULE, None),
+        (
+            "ai/surfaces/qa-assistant/call/skills/s1",
+            World.PROD,
+            Kind.SKILL,
+            "user_behavior",
+        ),
+    }
+
+
+def test_rot_overrides_applied(tmp_path: Path) -> None:
+    repo, home = _fixture_tree(tmp_path)
+    _write(home / "skills/telegram-features/SKILL.md")
+    _write(home / "skills/postgres-patterns/SKILL.md")
+    _write(home / "skills/try-except/SKILL.md")
+    _write(home / "skills/python-idioms/SKILL.md")
+
+    by_path = {s.path: s for s in enumerate_estate(repo, home)}
+
+    assert by_path[str(home / "skills/telegram-features")].rot_speed is RotSpeed.FAST
+    assert by_path[str(home / "skills/python-idioms")].rot_speed is RotSpeed.MEDIUM
+    assert by_path[str(home / "skills/good")].rot_speed is RotSpeed.SLOW
+    assert by_path[str(home / "skills/try-except")].category == "utility"
+    passported = by_path[str(home / "skills/postgres-patterns")]
+    assert passported.verified_version == "PG 18.4 / asyncpg 0.31"
+    assert passported.verified_at is not None
+
+
+def test_battery_flag_applied(tmp_path: Path) -> None:
+    repo, home = _fixture_tree(tmp_path)
+    _write(repo / ".claude/hooks/require-harden-marker.sh")
+
+    by_path = {s.path: s for s in enumerate_estate(repo, home)}
+
+    assert by_path[".claude/hooks/require-harden-marker.sh"].has_battery is True
+    assert by_path[".claude/hooks/session-start.sh"].has_battery is False
+
+
+async def test_seed_estate_idempotent_and_seeds_doors(
+    tmp_path: Path, selfheal_pool: asyncpg.Pool
+) -> None:
+    repo, home = _fixture_tree(tmp_path)
+    await run_selfheal_migrations(selfheal_pool)
+
+    first = await seed_estate(selfheal_pool, repo_root=repo, home=home)
+    second = await seed_estate(selfheal_pool, repo_root=repo, home=home)
+
+    assert first == second == 11
+    live = await selfheal_pool.fetchval(
+        "SELECT count(*) FROM artifacts WHERE invalid_at IS NULL"
+    )
+    assert live == 11
+    assert await SelfhealStore(selfheal_pool).get_state("doors") == "closed"

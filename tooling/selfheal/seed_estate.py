@@ -1,0 +1,202 @@
+"""Seed the estate registry: one artifact row per instruction file (design §3-A).
+
+The estate is AUTO-ENUMERATED from the filesystem — the 2026-07-18 audit is the
+source of the small hand-transcribed overrides below (rot tiers §1, battery
+flags §5), not a runtime input. Rerunning is safe: every row upserts on its
+live path, and `state.doors` is (re)set to the honest construction value.
+
+Run: uv run python -m tooling.selfheal.seed_estate
+"""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import UTC, datetime
+from pathlib import Path
+
+import asyncpg
+import structlog
+
+from libs.core.logging_config import setup_logging
+from tooling.selfheal.db.migrate import run_selfheal_migrations
+from tooling.selfheal.db.pool import open_selfheal_pool
+from tooling.selfheal.model import Kind, RotSpeed, World
+from tooling.selfheal.store import ArtifactSeed, SelfhealStore
+
+logger = structlog.get_logger(__name__)
+
+_PROCESS_SKILL_PREFIXES = ("dev-",)
+_PROCESS_SKILL_NAMES = frozenset({"dry", "harden-skill"})
+
+# Rot tiers — audit §1 "Rot risk" column (HIGH -> fast, MED/MED-HIGH/LOW-MED ->
+# medium, LOW and methodology skills -> slow).
+_FAST_ROT_SKILLS = (
+    "telegram-features",
+    "telegram-webapp",
+    "webapp-styles",
+    "vanilla-js-modern",
+    "js-performance",
+    "mobile-form-ux",
+    "docker-patterns",
+    "postgres-patterns",
+)
+_MEDIUM_ROT_SKILLS = (
+    "ios-telegram-style",
+    "async-python-patterns",
+    "python-idioms",
+    "python-design-patterns",
+    "structured-logging",
+    "redis-patterns",
+    "fastapi-patterns",
+    "docker-networking-images",
+    "python-testing-strategies",
+    "webapp-testing",
+    "test-quality",
+    "error-handling-patterns",
+    "python-performance",
+    "webapp-architecture",
+)
+_ROT: dict[str, RotSpeed] = dict.fromkeys(
+    _FAST_ROT_SKILLS, RotSpeed.FAST
+) | dict.fromkeys(_MEDIUM_ROT_SKILLS, RotSpeed.MEDIUM)
+# The park's only passport today (audit §1: postgres-patterns' dated line).
+_PASSPORT_VERSION = "PG 18.4 / asyncpg 0.31"
+_PASSPORT_AT = datetime(2026, 7, 18, tzinfo=UTC)
+# Methodology skills — knowledge is not their subject (audit §1 last row).
+_UTILITY_GLOBAL_SKILLS = frozenset({"pre-mortem", "tighten-types", "try-except"})
+# Hooks with a recorded scenario battery (audit §5 "YES" rows).
+_BATTERY: frozenset[str] = frozenset(
+    {
+        "require-harden-marker.sh",
+        "require-selfcheck-stamp.sh",
+        "require-agent-model-tag.sh",
+        "block-commit-on-reviewer-worktrees.sh",
+        "commit-ledger-gate.sh",
+    }
+)
+
+
+def _project_skill_category(name: str) -> str:
+    if name in _PROCESS_SKILL_NAMES or name.startswith(_PROCESS_SKILL_PREFIXES):
+        return "process"
+    return "utility"
+
+
+def _repo_seed(repo_root: Path, path: Path, **fields: object) -> ArtifactSeed:
+    rel = path.relative_to(repo_root).as_posix()
+    return ArtifactSeed(path=rel, **fields)  # type: ignore[arg-type]
+
+
+def enumerate_estate(repo_root: Path, home: Path) -> tuple[ArtifactSeed, ...]:
+    """Walk the instruction estate and build one passport seed per artifact."""
+    seeds: list[ArtifactSeed] = []
+
+    for rule in sorted(repo_root.glob(".claude/rules/*.md")):
+        seeds.append(_repo_seed(repo_root, rule, world=World.DEV, kind=Kind.RULE))
+    for command in sorted(repo_root.glob(".claude/commands/*.md")):
+        seeds.append(
+            _repo_seed(repo_root, command, world=World.DEV, kind=Kind.COMMAND)
+        )
+    for hook in sorted(repo_root.glob(".claude/hooks/**/*.sh")):
+        seeds.append(
+            _repo_seed(
+                repo_root,
+                hook,
+                world=World.DEV,
+                kind=Kind.HOOK,
+                has_battery=hook.name in _BATTERY,
+            )
+        )
+    for skill in sorted(repo_root.glob(".claude/skills/*/SKILL.md")):
+        seeds.append(
+            _repo_seed(
+                repo_root,
+                skill.parent,
+                world=World.DEV,
+                kind=Kind.SKILL,
+                category=_project_skill_category(skill.parent.name),
+            )
+        )
+    dev_brain = repo_root / "CLAUDE.md"
+    if dev_brain.is_file():
+        seeds.append(
+            _repo_seed(repo_root, dev_brain, world=World.DEV, kind=Kind.BRAIN)
+        )
+
+    for skill in sorted(home.glob("skills/*/SKILL.md")):
+        name = skill.parent.name
+        seeds.append(
+            ArtifactSeed(
+                path=str(skill.parent),
+                world=World.DEV,
+                kind=Kind.SKILL,
+                category=(
+                    "utility" if name in _UTILITY_GLOBAL_SKILLS else "knowledge"
+                ),
+                rot_speed=_ROT.get(name, RotSpeed.SLOW),
+                verified_version=(
+                    _PASSPORT_VERSION if name == "postgres-patterns" else None
+                ),
+                verified_at=(
+                    _PASSPORT_AT if name == "postgres-patterns" else None
+                ),
+            )
+        )
+
+    for brain in sorted(repo_root.glob("ai/**/CLAUDE.md")):
+        seeds.append(_repo_seed(repo_root, brain, world=World.PROD, kind=Kind.BRAIN))
+    prod_rules = sorted(
+        [
+            *repo_root.glob("ai/common/rules/*.md"),
+            *repo_root.glob("ai/surfaces/*/.claude/rules/*.md"),
+        ]
+    )
+    for rule in prod_rules:
+        seeds.append(_repo_seed(repo_root, rule, world=World.PROD, kind=Kind.RULE))
+    for skill in sorted(
+        repo_root.glob("ai/surfaces/qa-assistant/*/skills/*/SKILL.md")
+    ):
+        seeds.append(
+            _repo_seed(
+                repo_root,
+                skill.parent,
+                world=World.PROD,
+                kind=Kind.SKILL,
+                category="user_behavior",
+            )
+        )
+    return tuple(seeds)
+
+
+async def seed_estate(
+    pool: asyncpg.Pool, *, repo_root: Path, home: Path
+) -> int:
+    """Upsert every enumerated artifact; return how many rows were written."""
+    logger.info("estate_seed_started", run_label="f1-provision", repo=str(repo_root))
+    store = SelfhealStore(pool)
+    seeds = enumerate_estate(repo_root, home)
+    for seed in seeds:
+        await store.upsert_artifact(seed)
+    await store.set_state(
+        "doors",
+        "closed",
+        reason="construction — machine not yet built (D27.2: reopen = owner "
+        "after trial)",
+        changed_by="f1-seed",
+    )
+    logger.info("estate_seed_completed", run_label="f1-provision", rows=len(seeds))
+    return len(seeds)
+
+
+async def _main() -> None:
+    setup_logging(json_logs=False)
+    repo_root = Path(__file__).resolve().parents[2]
+    home = Path.home() / ".claude"
+    async with open_selfheal_pool() as pool:
+        await run_selfheal_migrations(pool)
+        rows = await seed_estate(pool, repo_root=repo_root, home=home)
+    print(f"estate rows upserted: {rows}")
+
+
+if __name__ == "__main__":
+    asyncio.run(_main())
