@@ -195,7 +195,9 @@ every outcome / edge case covered · unproven assumptions. Fix inline.
 - **Step ledger (BLOCKING) — write `docs/development/ledger.md`:** a `## Step ledger` with one line per
   step §1–§11 — `- [x] Step N: DONE — <evidence>` or `- [skip] Step N: SKIPPED — <reason>` (no
   `- [ ]` left); `git add docs/development/ledger.md`. The finish commit is blocked until the ledger is
-  complete (a hook enforces it — it records accountability, not truthfulness).
+  complete (a hook enforces it — it records accountability, not truthfulness). Every step line ALSO
+  carries `look-back: <what did I re-check — did I call everything, what did I miss>` (D26; the
+  ledger gate blocks a step without it).
   Step 3's line MUST name the external-dependency checks done (which fact · which authoritative
   source) + any spike run (file + result) + the KEY facts re-verified at source (fact · citation
   opened) + the design's `Reuse verdict:` (extend / compose /

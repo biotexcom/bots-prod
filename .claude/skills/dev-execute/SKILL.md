@@ -88,8 +88,10 @@ template read.
 All tasks done and the suite green (from §6). **Step ledger (BLOCKING) — write `docs/development/ledger.md`:**
 a `## Step ledger`, one line per step §1–§7 — `- [x] Step N: DONE — <evidence>` or
 `- [skip] Step N: SKIPPED — <reason>` (no `- [ ]` left); `git add docs/development/ledger.md`.
-Step 6's line MUST name each doc-skill invoked (skill · file synced) — or state why none
-applies; a Step 6 line without them is incomplete. THEN update
+Every step line ALSO carries `look-back: <what did I re-check — did I call everything, what
+did I miss>` (D26; the ledger gate blocks a step without it). Step 6's line MUST name each
+doc-skill invoked (skill · file synced) — or state why none applies; a Step 6 line without
+them is incomplete. THEN update
 the phase hand-off (`dev-hand-off`) `NEXT: Post-work` + the backlog row, commit them
 (pre-authorized) — the commit is blocked until the ledger is complete (a hook enforces it —
 accountability, not truthfulness) — `/clear`. Do NOT merge / PR — the Post-work chain owns that.

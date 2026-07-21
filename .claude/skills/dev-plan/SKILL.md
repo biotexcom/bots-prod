@@ -224,7 +224,9 @@ retired).
   line per step §1–§8 — `- [x] Step N: DONE — <evidence>` or `- [skip] Step N: SKIPPED —
   <reason>` (no `- [ ]` left); `git add docs/development/ledger.md` into the finish commit
   (the `dev-ledger-gate.sh` hook blocks the commit until the ledger is complete — it records
-  accountability, not truthfulness). Step 2's line MUST name the skills read/skipped; Step 3's
+  accountability, not truthfulness). Every step line ALSO carries `look-back: <what did I
+  re-check — did I call everything, what did I miss>` (D26; the ledger gate blocks a step
+  without it). Step 2's line MUST name the skills read/skipped; Step 3's
   line MUST name the External-API ledger deps verified (which dep · which source).
 - THEN UPDATE the phase hand-off (invoke `dev-hand-off`), set
   `NEXT: Execute`, update the backlog row, commit (pre-authorized — never ask), `/clear`.

@@ -138,6 +138,8 @@ task-by-task; this commits only what Post-work repaired.)
 - **Step ledger (BLOCKING) — write `docs/development/ledger.md`:** a `## Step ledger`, one line per step
   0–9 — `- [x] Step N: DONE — <evidence>` or `- [skip] Step N: SKIPPED — <reason>` (no `- [ ]`
   left); `git add docs/development/ledger.md` (do NOT delete it in this commit, or the gate can't read it).
+  Every step line ALSO carries `look-back: <what did I re-check — did I call everything, what
+  did I miss>` (D26; the ledger gate blocks a step without it).
 - Commit these deletions + the seed + the ledger as a SEPARATE docs commit (pre-authorized — never
   ask) — blocked until the ledger is complete (a hook enforces it — accountability, not truthfulness).
 - Do NOT deploy — deployment is a separate, owner-authorised step.
