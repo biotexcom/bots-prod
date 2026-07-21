@@ -754,7 +754,9 @@ def test_sanitize_for_db_composes() -> None:
   token shapes -> [REDACTED].
 - redact_phones: international +NN... numbers and bare 998-prefixed UZ
   numbers -> [PHONE]. KNOWN LIMIT: names/emails are not redacted; date-like
-  digit runs are deliberately not matched.
+  digit runs are deliberately not matched; _ENV_FILES covers THIS checkout's
+  .env/.env.test only — a worktree without .env redacts .env.test values
+  only until the branch merges into the main checkout.
 Every write path routes through sanitize_for_db (store.py enforces this).
 """
 
@@ -1406,6 +1408,11 @@ exit 0
       `selfheal: doors=closed open=22 unreviewed-fixed=0`.
    3. watchman: sandbox manifest == computed → exit 0; content tweaked → exit 2 + message
       contains `approved-config`.
+   3b. cross-implementation pin (REAL repo, read-only): `bash lib-config-sha.sh` output ==
+      the committed `.claude/approved-config.sha256` (Task 10's Python-generated manifest) —
+      catches any bash-vs-Python concat/sort divergence BEFORE the owner click instead of as
+      a red pytest lock during Task 14. Byte contract: repo-relative POSIX path + NUL +
+      file bytes, entries sorted with `LC_ALL=C` by path — both implementations.
    4. harden-marker post-diff: worktree-path edit (`…/.claude/worktrees/x/.claude/rules/y.md`)
       WITHOUT marker → exit 2 (the removed-exemption proof — this exact input exits 0 today);
       with marker → exit 0; `dry/` + `ai/surfaces/` exemptions still exit 0.
@@ -1499,6 +1506,10 @@ watchman + 2 patched + session-start replaced), `.claude/settings.json`,
 (`selfheal: doors=closed open=22 unreviewed-fixed=0`); an unauthorized settings edit blocks
 (watchman); a hand-off without `## Self-review` cannot commit. **Rollback:** one revert of the
 T14 commit restores every governed file AND the old manifest coherently.
+NOTE (self-inflicted gate): from this task on, EVERY hand-off commit — including THIS phase's
+own Task 15 close — must carry a non-empty `## Self-review` section, or dev-ledger-gate blocks
+it. Task 15's hand-off update adds the section (per the dev-hand-off skill paragraph installed
+here).
 
 ---
 

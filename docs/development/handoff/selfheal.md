@@ -36,6 +36,8 @@ Run the plan's Tasks 1–15 in order: T1 schema+runner (+timezone.md UTC row, ap
 - T7 live DB: `createdb selfheal`; on permission denied → `sudo -u postgres createdb -O root selfheal`. Rollback = `dropdb selfheal` (derived, reseedable).
 - Owner-governed writes happen ONLY at T14 after the explicit «ставь»: create `others/harden/marker.md` WITH a `docs-fetch:` line (hook `require-harden-marker.sh:24` requires it), run `install.sh`, regenerate `.claude/approved-config.sha256`, remove the marker. If the owner defers the click, the phase still closes with the batch staged (plan T14 Step 1).
 - T12 battery scenario 2 (live numbers line) runs POST-install only; expected line: `selfheal: doors=closed open=22 unreviewed-fixed=0`.
+- **Self-inflicted gate after T14:** every hand-off commit from the install moment on — including THIS phase's own T15 close — needs a non-empty `## Self-review` section (dev-ledger-gate extension), or the commit blocks. Add the section when updating this file at Execute close.
+- Reputation re-read 2026-07-21 (post-Plan, amendment `<this commit>`): added battery scenario 3b (bash-vs-Python sha cross-pin on the real repo, catches concat divergence pre-click) + the T14 self-review-gate note + the worktree `.env` redaction-scope limit in T2.
 - New drift-locks MUST walk via `tests/boundary_helpers.iter_repo_files` (the П1 meta-drift-lock REDs raw `rglob` in tests).
 - Test-DB isolation: selfheal tests use throwaway `selfheal_test_*` DBs on :5433 (`DATABASE_TEST_ADMIN_URL`); container up via `docker compose -f deployment/dev/compose.test.yaml up -d` (normally already running).
 - The interim retro timer (`optimizer/`, `process-retro.timer`) KEEPS RUNNING — absorbed at ф4, do not touch.
