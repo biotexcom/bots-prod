@@ -82,9 +82,23 @@ def _project_skill_category(name: str) -> str:
     return "utility"
 
 
-def _repo_seed(repo_root: Path, path: Path, **fields: object) -> ArtifactSeed:
-    rel = path.relative_to(repo_root).as_posix()
-    return ArtifactSeed(path=rel, **fields)  # type: ignore[arg-type]
+def _repo_seed(
+    repo_root: Path,
+    path: Path,
+    *,
+    world: World,
+    kind: Kind,
+    category: str | None = None,
+    has_battery: bool = False,
+) -> ArtifactSeed:
+    """One repo-relative artifact seed (absolute paths belong to home skills)."""
+    return ArtifactSeed(
+        path=path.relative_to(repo_root).as_posix(),
+        world=world,
+        kind=kind,
+        category=category,
+        has_battery=has_battery,
+    )
 
 
 def enumerate_estate(repo_root: Path, home: Path) -> tuple[ArtifactSeed, ...]:

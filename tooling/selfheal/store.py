@@ -101,6 +101,8 @@ class SelfhealStore:
 
     __slots__ = ("_pool",)
 
+    _pool: asyncpg.Pool
+
     def __init__(self, pool: asyncpg.Pool) -> None:
         self._pool = pool
 

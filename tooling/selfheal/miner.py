@@ -15,6 +15,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import TextIO
 
 STAGE_SKILLS = {
     "dev-design": "Design",
@@ -81,16 +82,15 @@ def _skill_names(record: dict[str, object]) -> Iterator[str]:
             yield (block.get("input") or {}).get("skill", "?")
 
 
-def _iter_records(path: Path) -> Iterator[dict[str, object]]:
+def _iter_records(handle: TextIO) -> Iterator[dict[str, object]]:
     """Yield every well-formed record; torn/foreign lines are skipped."""
-    with path.open(encoding="utf-8", errors="replace") as handle:
-        for line in handle:
-            try:
-                record = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if isinstance(record, dict):
-                yield record
+    for line in handle:
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(record, dict):
+            yield record
 
 
 def mine_session(path: Path) -> SessionStats | None:
@@ -100,8 +100,14 @@ def mine_session(path: Path) -> SessionStats | None:
     stage = _OTHER_STAGE
     skill_runs: Counter[str] = Counter()
     stamps: list[datetime] = []
+    # Only the OPEN is guarded: an unreadable/absent record file is a normal
+    # skip. An OSError raised mid-read is a real disk fault and must surface.
     try:
-        for record in _iter_records(path):
+        handle = path.open(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    with handle:
+        for record in _iter_records(handle):
             stamp = _parse_timestamp(record.get("timestamp"))
             if stamp is not None:
                 stamps.append(stamp)
@@ -111,8 +117,6 @@ def mine_session(path: Path) -> SessionStats | None:
             for name in _skill_names(record):
                 skill_runs[name] += 1
                 stage = STAGE_SKILLS.get(name, stage)
-    except OSError:
-        return None
     if not output_tokens:
         return None
     return SessionStats(

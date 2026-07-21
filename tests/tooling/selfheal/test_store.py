@@ -17,20 +17,32 @@ async def store(selfheal_pool: asyncpg.Pool) -> AsyncIterator[SelfhealStore]:
     yield SelfhealStore(selfheal_pool)
 
 
-def _artifact(path: str, **over: object) -> ArtifactSeed:
-    base = {"path": path, "world": World.DEV, "kind": Kind.RULE}
-    return ArtifactSeed(**(base | over))  # type: ignore[arg-type]
+def _artifact(
+    path: str, *, verified_version: str | None = None, subject: str | None = None
+) -> ArtifactSeed:
+    return ArtifactSeed(
+        path=path,
+        world=World.DEV,
+        kind=Kind.RULE,
+        verified_version=verified_version,
+        subject=subject,
+    )
 
 
-def _repair(seed_key: str, **over: object) -> RepairSeed:
-    base = {
-        "seed_key": seed_key,
-        "found_by": FoundBy.CHECKER,
-        "repair_class": "rule_text_stale",
-        "red_evidence": "evidence long enough to be self-contained " * 2,
-        "status": RepairStatus.OPEN,
-    }
-    return RepairSeed(**(base | over))  # type: ignore[arg-type]
+def _repair(
+    seed_key: str,
+    *,
+    artifact_path: str | None = None,
+    red_evidence: str = "evidence long enough to be self-contained " * 2,
+) -> RepairSeed:
+    return RepairSeed(
+        seed_key=seed_key,
+        found_by=FoundBy.CHECKER,
+        repair_class="rule_text_stale",
+        red_evidence=red_evidence,
+        status=RepairStatus.OPEN,
+        artifact_path=artifact_path,
+    )
 
 
 async def test_upsert_artifact_inserts_then_updates(
