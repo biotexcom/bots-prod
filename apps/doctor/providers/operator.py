@@ -119,6 +119,10 @@ class DoctorOperatorProvider(Provider):
             recorder=recorder,
             surface=Surface.DOCTOR_OPERATOR,
             hooks=doctor_claim_guard().hooks(),
+            # The claim-guard retry replays tool-call + reply INSIDE the same
+            # turn — the default cap (3) can cut the cured call short; 5 gives
+            # the one-retry loop headroom (belt-proven 2026-07-21).
+            max_turns=5,
         )
         yield manager
         await manager.stop_all()

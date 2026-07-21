@@ -40,3 +40,6 @@ def test_claim_substring_pinned_to_brain_contract() -> None:
 def test_provider_passes_guard_hooks() -> None:
     src = (_REPO / "apps/doctor/providers/operator.py").read_text(encoding="utf-8")
     assert re.search(r"hooks=doctor_claim_guard\(\)\.hooks\(\)", src)
+    # The guard retry needs turn headroom — the default cap (3) can cut the
+    # cured tool call short (belt-proven 2026-07-21).
+    assert re.search(r"max_turns=5", src)
