@@ -10,6 +10,8 @@ command -v jq >/dev/null 2>&1 \
   || { echo "BLOCKED - ledger gate: jq unavailable (fail-closed)" >&2; exit 2; }
 INPUT=$(cat)
 . "$(dirname "$0")/lib-git-classify.sh"
+declare -F is_git_commit >/dev/null \
+  || { echo "BLOCKED - ledger gate: lib-git-classify.sh missing/broken (fail-closed, repair 48)" >&2; exit 2; }
 CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty') \
   || { echo "BLOCKED - ledger gate: cannot parse hook input (fail-closed)" >&2; exit 2; }
 if is_git_commit "$CMD"; then
@@ -71,11 +73,19 @@ if is_git_commit "$CMD"; then
       LEDGER=$(git -C "$ROOT" show :docs/development/ledger.md 2>/dev/null || true)
       SEC=$(printf '%s\n' "$LEDGER" \
         | awk '/^## Step ledger/{f=1;next} f&&/^## /{f=0} f')
-      STEPS=$(printf '%s\n' "$SEC" | grep -cE '^- \[(x|skip)\] Step ' || true)
-      LOOKS=$(printf '%s\n' "$SEC" | grep -c 'look-back:' || true)
-      if [ "$STEPS" -gt 0 ] && [ "$LOOKS" -lt "$STEPS" ]; then
-        { echo "BLOCKED - ledger steps missing their look-back line"
-          echo "($LOOKS look-back for $STEPS steps). Each step adds:"
+      # repair 50: per-step association - a duplicated look-back on one step
+      # must not mask a missing one on another. Each "- [x|skip] Step" block
+      # (up to the next step line) must contain its OWN look-back.
+      MISSING_LB=$(printf '%s\n' "$SEC" | awk '
+        /^- \[(x|skip)\] Step /{
+          if (cur != "" && !seen) miss = miss cur "\n"
+          cur = $0; seen = ($0 ~ /look-back:/); next }
+        /look-back:/{ seen = 1 }
+        END{ if (cur != "" && !seen) miss = miss cur "\n"; printf "%s", miss }')
+      if [ -n "$MISSING_LB" ]; then
+        { echo "BLOCKED - ledger steps missing their OWN look-back line:"
+          printf '%s' "$MISSING_LB"
+          echo "Each step adds:"
           echo "  look-back: <did I call everything - what did I miss>"; } >&2
         exit 2
       fi

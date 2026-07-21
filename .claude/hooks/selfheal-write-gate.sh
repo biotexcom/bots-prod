@@ -26,9 +26,12 @@ ID=${SELFHEAL_REPAIR_ID//[^0-9]/}
   || { echo "BLOCKED - write-gate: malformed SELFHEAL_REPAIR_ID" >&2; exit 2; }
 DECLARED=$(psql -d selfheal -tA -c \
   "SELECT a.path FROM repairs r JOIN artifacts a ON a.id = r.artifact_id
-   WHERE r.id = $ID" 2>/dev/null)
+   WHERE r.id = $ID AND r.status = 'open'" 2>/dev/null)
 [ -n "$DECLARED" ] || {
-  echo "BLOCKED - write-gate: repair $ID has no declared artifact path" >&2
+  # repair 52: a closed/waiting repair id grants NO lease - a stale
+  # SELFHEAL_REPAIR_ID lingering after an owner-close locks the session out
+  # instead of silently keeping the old lease alive.
+  echo "BLOCKED - write-gate: repair $ID is not open or has no declared artifact path" >&2
   exit 2
 }
 REL=${FILE#"$ROOT"/}

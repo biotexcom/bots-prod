@@ -82,6 +82,18 @@ git -C "$r5" add -A
 rc=$(printf '{"tool_input":{"command":"git commit -m x"},"cwd":"%s"}' "$r5" | bash "$RG" >/dev/null 2>&1; echo $?)
 check "5 rules-gate: MUST cites existing guard exit=$rc (want 0)" "$([ "$rc" = 0 ] && echo 0 || echo 1)"
 
+# --- 5b. promise on one line, unrelated citation on ANOTHER added line -> exit 2
+# (repair 51: whole-file citations must not launder an unguarded promise through)
+r5b=$(new_repo rg5b)
+mkdir -p "$r5b/.claude/rules" "$r5b/tests"
+printf 'def test_y(): pass\n' > "$r5b/tests/test_y_guard.py"
+git -C "$r5b" add -A; git -C "$r5b" commit -q -m base
+printf '# Demo\nYou MUST do X.\nUnrelated note: see tests/test_y_guard.py for background.\n' \
+  > "$r5b/.claude/rules/demo.md"
+git -C "$r5b" add .claude/rules/demo.md
+rc=$(printf '{"tool_input":{"command":"git commit -m x"},"cwd":"%s"}' "$r5b" | bash "$RG" >/dev/null 2>&1; echo $?)
+check "5b rules-gate: promise line uncited, citation elsewhere exit=$rc (want 2)" "$([ "$rc" = 2 ] && echo 0 || echo 1)"
+
 # --- 6. quoted mention 'echo "git commit MUST"' (no real commit) -> exit 0 ---
 r6=$(new_repo rg6)
 rc=$(printf '{"tool_input":{"command":"echo \\"git commit MUST\\""},"cwd":"%s"}' "$r6" \
@@ -105,6 +117,18 @@ path_without "$noJqPath" bash git grep sed awk basename dirname cat printf
 rc=$(printf '{"tool_input":{"command":"git commit -m x"},"cwd":"%s"}' "$r8" \
   | PATH="$noJqPath" bash "$RG" >/dev/null 2>&1; echo $?)
 check "8 rules-gate: jq missing exit=$rc (want 2, fail-closed)" "$([ "$rc" = 2 ] && echo 0 || echo 1)"
+
+# --- 8b. lib-git-classify.sh MISSING beside the hook -> exit 2 (repair 48) ---
+# (a lone copy of the hook: source fails, is_git_commit undefined -> must block,
+#  never silently allow the commit)
+r8b=$(new_repo rg8b)
+mkdir -p "$r8b/.claude/rules"
+printf 'You MUST do X.\n' > "$r8b/.claude/rules/demo.md"
+git -C "$r8b" add -A
+loneRG="$sandbox/lone-rg"; mkdir -p "$loneRG"; cp "$RG" "$loneRG/"
+rc=$(printf '{"tool_input":{"command":"git commit -m x"},"cwd":"%s"}' "$r8b" \
+  | bash "$loneRG/rules-gate.sh" >/dev/null 2>&1; echo $?)
+check "8b rules-gate: sourced lib missing exit=$rc (want 2, fail-closed)" "$([ "$rc" = 2 ] && echo 0 || echo 1)"
 
 # ============================ selfheal-write-gate ==============================
 WG="$HOOKS_DIR/selfheal-write-gate.sh"
@@ -173,8 +197,16 @@ if psql -d selfheal -tAc 'select 1' >/dev/null 2>&1; then
   rc=$(printf '{"tool_input":{"file_path":"%s"},"cwd":"%s"}' "$target" "$r10" \
     | SELFHEAL_REPAIR_ID="abc;DROP" bash "$WG" >/dev/null 2>&1; echo $?)
   check "13c write-gate: malformed repair id exit=$rc (want 2)" "$([ "$rc" = 2 ] && echo 0 || echo 1)"
+
+  # --- 13d. repair row exists but is NOT open -> exit 2 (repair 52) ----------
+  # (a stale SELFHEAL_REPAIR_ID after an owner-close must not keep its lease)
+  psql -d selfheal -c "UPDATE repairs SET status='fixed' WHERE id=$REP_ID" >/dev/null 2>&1
+  rc=$(printf '{"tool_input":{"file_path":"%s"},"cwd":"%s"}' "$target" "$r10" \
+    | SELFHEAL_REPAIR_ID="$REP_ID" bash "$WG" >/dev/null 2>&1; echo $?)
+  psql -d selfheal -c "UPDATE repairs SET status='open' WHERE id=$REP_ID" >/dev/null 2>&1
+  check "13d write-gate: closed repair id keeps no lease exit=$rc (want 2)" "$([ "$rc" = 2 ] && echo 0 || echo 1)"
 else
-  echo "SKIP  10-13c live selfheal DB absent"
+  echo "SKIP  10-13d live selfheal DB absent"
 fi
 
 # ================================ watchman =====================================
@@ -189,6 +221,15 @@ echo "deadbeef" > "$w14/.claude/approved-config.sha256"
 rc=$(printf '{"source":"project_settings"}' \
   | CLAUDE_PROJECT_DIR="$w14" bash "$WM" >/dev/null 2>&1; echo $?)
 check "14 watchman: broken sha-lib exit=$rc (want 2, fail-closed)" "$([ "$rc" = 2 ] && echo 0 || echo 1)"
+
+# --- 14b. manifest present, sha-lib MISSING -> exit 2 (repair 49) ------------
+# (deleting the checker is a stronger attack than crashing it)
+w14b="$sandbox/wm14b"; mkdir -p "$w14b/.claude/hooks"; git init -q "$w14b"
+printf '{"a":1}\n' > "$w14b/.claude/settings.json"
+echo "deadbeef" > "$w14b/.claude/approved-config.sha256"
+rc=$(printf '{"source":"project_settings"}' \
+  | CLAUDE_PROJECT_DIR="$w14b" bash "$WM" >/dev/null 2>&1; echo $?)
+check "14b watchman: sha-lib MISSING exit=$rc (want 2, fail-closed)" "$([ "$rc" = 2 ] && echo 0 || echo 1)"
 
 # --- 15. match / tampered parity (battery-b §3) ------------------------------
 w15="$sandbox/wm15"; mkdir -p "$w15/.claude/hooks"; git init -q "$w15"
@@ -229,6 +270,24 @@ rc=$(printf '{"tool_input":{"command":"git commit -m x"},"cwd":"%s"}' "$r17" \
   | PATH="$noJqPath3" bash "$DLG" >/dev/null 2>&1; echo $?)
 check "17 ledger-gate: jq missing exit=$rc (want 2, fail-closed)" "$([ "$rc" = 2 ] && echo 0 || echo 1)"
 
+# --- 17b. dev-ledger-gate: lib-git-classify.sh MISSING -> exit 2 (repair 48) -
+r17b=$(new_repo dlg17b)
+mkdir -p "$r17b/docs/development"
+printf '## Step ledger\n- [ ] Step 1: open\n' > "$r17b/docs/development/ledger.md"
+git -C "$r17b" add -A
+loneDLG="$sandbox/lone-dlg"; mkdir -p "$loneDLG"; cp "$DLG" "$loneDLG/"
+rc=$(printf '{"tool_input":{"command":"git commit -m x"},"cwd":"%s"}' "$r17b" \
+  | bash "$loneDLG/dev-ledger-gate.sh" >/dev/null 2>&1; echo $?)
+check "17b ledger-gate: sourced lib missing exit=$rc (want 2, fail-closed)" "$([ "$rc" = 2 ] && echo 0 || echo 1)"
+
+# --- 17c. commit-ledger-gate: lib-git-classify.sh MISSING -> exit 2 (repair 48)
+CLG="$HOOKS_DIR/commit-ledger-gate.sh"
+loneCLG="$sandbox/lone-clg"; mkdir -p "$loneCLG"; cp "$CLG" "$loneCLG/"
+rc=$(printf '{"tool_input":{"command":"git commit -m x"},"cwd":"%s"}' "$r17b" \
+  | LEDGER_GLOB='^docs/development/ledger\.md$' LEDGER_HEADING='Step ledger' \
+    bash "$loneCLG/commit-ledger-gate.sh" >/dev/null 2>&1; echo $?)
+check "17c commit-ledger-gate: sourced lib missing exit=$rc (want 2, fail-closed)" "$([ "$rc" = 2 ] && echo 0 || echo 1)"
+
 # --- 18. ledger staged, a step without look-back -> exit 2 now --------------
 r18=$(new_repo dlg18)
 mkdir -p "$r18/docs/development"
@@ -238,6 +297,17 @@ git -C "$r18" add -A
 rc=$(printf '{"tool_input":{"command":"git commit -m x"},"cwd":"%s"}' "$r18" \
   | bash "$DLG" >/dev/null 2>&1; echo $?)
 check "18 ledger-gate: step missing look-back exit=$rc (want 2)" "$([ "$rc" = 2 ] && echo 0 || echo 1)"
+
+# --- 18b. TWO look-backs on step 1, NONE on step 2 -> exit 2 (repair 50) -----
+# (total-count masking: duplicated look-back must not cover another step)
+r18b=$(new_repo dlg18b)
+mkdir -p "$r18b/docs/development"
+printf '## Step ledger\n- [x] Step 1: DONE — evidence\n  look-back: checked A\n  look-back: checked B\n- [x] Step 2: DONE — evidence, no lookback here\n' \
+  > "$r18b/docs/development/ledger.md"
+git -C "$r18b" add -A
+rc=$(printf '{"tool_input":{"command":"git commit -m x"},"cwd":"%s"}' "$r18b" \
+  | bash "$DLG" >/dev/null 2>&1; echo $?)
+check "18b ledger-gate: duplicated look-back masks a bare step exit=$rc (want 2)" "$([ "$rc" = 2 ] && echo 0 || echo 1)"
 
 # --- 19. ledger staged, every step has look-back -> exit 0 -------------------
 r19=$(new_repo dlg19)

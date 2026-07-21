@@ -2,8 +2,8 @@
 # rules-gate (selfheal f2, D18/§3-J): opens the rules door. A commit that ADDS
 # an absolute promise (MUST/NEVER/ALWAYS/FORBIDDEN/MANDATORY, uppercase whole
 # words) to .claude/rules/*.md must CARRY its guard: stage a tests/**.py or
-# .claude/hooks/*.sh change in the same commit, or the added lines cite an
-# EXISTING guard file. It also blocks deleting a tests file a rule still cites
+# .claude/hooks/*.sh change in the same commit, or the promise LINE itself
+# cites an EXISTING guard file (repair 51: whole-file citations don't count). It also blocks deleting a tests file a rule still cites
 # (guard-strip). Honest ceiling: presence only — GREEN-ness of the guard is the
 # verifier's job, not checkable in a 5s hook.
 # Fail-closed (repair-31 law): jq/git tooling failure blocks; a non-commit or
@@ -12,6 +12,8 @@ command -v jq >/dev/null 2>&1 \
   || { echo "BLOCKED - rules-gate: jq unavailable (fail-closed)" >&2; exit 2; }
 INPUT=$(cat)
 . "$(dirname "$0")/lib-git-classify.sh"
+declare -F is_git_commit >/dev/null \
+  || { echo "BLOCKED - rules-gate: lib-git-classify.sh missing/broken (fail-closed, repair 48)" >&2; exit 2; }
 CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty') \
   || { echo "BLOCKED - rules-gate: cannot parse hook input (fail-closed)" >&2; exit 2; }
 is_git_commit "$CMD" || exit 0
@@ -38,10 +40,14 @@ GUARD_STAGED=$(printf '%s\n' "$STAGED" \
 while IFS= read -r f; do
   [ -n "$f" ] || continue
   ADDED=$(git -C "$ROOT" diff --cached -U0 -- "$f" | grep -E '^\+[^+]' || true)
-  printf '%s' "$ADDED" \
-    | grep -qwE 'MUST|NEVER|ALWAYS|FORBIDDEN|MANDATORY' || continue
+  PROMISES=$(printf '%s' "$ADDED" \
+    | grep -wE 'MUST|NEVER|ALWAYS|FORBIDDEN|MANDATORY' || true)
+  [ -n "$PROMISES" ] || continue
   [ -n "$GUARD_STAGED" ] && continue
-  CITED=$(printf '%s' "$ADDED" \
+  # repair 51: citations count only on the promise lines themselves - an
+  # unrelated added line elsewhere in the file naming a guard must not
+  # launder an unguarded promise through.
+  CITED=$(printf '%s' "$PROMISES" \
     | grep -oE 'tests/[A-Za-z0-9_/.-]+\.py|[A-Za-z0-9._-]+\.sh' || true)
   FOUND=""
   while IFS= read -r c; do
@@ -51,8 +57,8 @@ while IFS= read -r f; do
   [ -n "$FOUND" ] && continue
   { echo "BLOCKED - rules-gate: '$f' adds an absolute promise (MUST/NEVER/"
     echo "ALWAYS/FORBIDDEN/MANDATORY) with no guard: stage its drift-lock test"
-    echo "or hook in this commit, or cite an existing guard file in the added"
-    echo "lines - or reword the promise into guidance (rules.md recipe)."; } >&2
+    echo "or hook in this commit, or cite an existing guard file ON the promise"
+    echo "line - or reword the promise into guidance (rules.md recipe)."; } >&2
   exit 2
 done <<< "$RULES"
 exit 0

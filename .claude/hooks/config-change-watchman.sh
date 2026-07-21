@@ -5,7 +5,9 @@
 # recomputes the governed manifest and compares it with the owner-approved stamp:
 # a mismatch exits 2, which BLOCKS the change from taking effect.
 # Owner-approved a change on purpose? Regenerate the stamp (command in the message).
-# Degrade-silent: no manifest yet (pre-install) or no sha lib -> exit 0.
+# Degrade-silent ONLY for a missing manifest (genuinely pre-install) -> exit 0.
+# A MISSING sha lib blocks (fail-closed, repair 49): deleting the checker is a
+# stronger attack than crashing it and must not be treated more permissively.
 set -uo pipefail
 
 ROOT=$(git -C "${CLAUDE_PROJECT_DIR:-$(pwd)}" rev-parse --show-toplevel 2>/dev/null) \
@@ -14,7 +16,11 @@ MANIFEST="$ROOT/.claude/approved-config.sha256"
 LIB="$ROOT/.claude/hooks/lib-config-sha.sh"
 
 [ -f "$MANIFEST" ] || exit 0
-[ -f "$LIB" ] || exit 0
+[ -f "$LIB" ] || {
+  { echo "BLOCKED - watchman: lib-config-sha.sh MISSING (fail-closed, repair 49) -"
+    echo "restore .claude/hooks/lib-config-sha.sh or ask the owner."; } >&2
+  exit 2
+}
 
 APPROVED=$(tr -d '[:space:]' < "$MANIFEST")
 CURRENT=$(CLAUDE_PROJECT_DIR="$ROOT" bash "$LIB" 2>/dev/null | tr -d '[:space:]')

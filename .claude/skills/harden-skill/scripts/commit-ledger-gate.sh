@@ -12,6 +12,8 @@ command -v jq >/dev/null 2>&1 \
   || { echo "BLOCKED - ledger gate: jq unavailable (fail-closed)" >&2; exit 2; }
 INPUT=$(cat)
 . "$(dirname "$0")/lib-git-classify.sh"
+declare -F is_git_commit >/dev/null \
+  || { echo "BLOCKED - ledger gate: lib-git-classify.sh missing/broken (fail-closed, repair 48)" >&2; exit 2; }
 CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty') \
   || { echo "BLOCKED - ledger gate: cannot parse hook input (fail-closed)" >&2; exit 2; }
 is_git_commit "$CMD" || exit 0
