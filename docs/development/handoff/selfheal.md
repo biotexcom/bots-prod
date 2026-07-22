@@ -32,8 +32,9 @@ verify-only.
   retro Opus, mock-sync/checkup Sonnet.
 - The $10/run budget meters the REPAIR LOOP only; works spend is recorded ON TOP (split
   accounting, owner «делай» 2026-07-22, `07c9aa65`). ф4 swaps the retro-cost READ MECHANISM
-  (json file → direct ClaudeOutcome) — the split model itself is unchanged (Clarify 4; 🟡
-  restated to the owner).
+  (json file → direct ClaudeOutcome) — the split model itself is unchanged (Clarify 4).
+  Owner word 2026-07-22 (post-Plan chat): «оставить 10» — the $10 cap STAYS; the
+  mechanism swap was explained and not vetoed. The 🟡 item is CLOSED — do not re-ask.
 - Doors are CLOSED today; reopening is the OWNER's alone (D27.2). The package auto-apply
   lane is doors-gated too. The ф4 TRIAL is the first time a real fixer/verifier runs.
 - Machine time is UTC end-to-end (D25); only the systemd trigger is 03:00 Europe/Kyiv.
