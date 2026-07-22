@@ -1,100 +1,102 @@
-# Ledger — selfheal ф3 Execute session (2026-07-22)
+# Ledger — selfheal ф3 Post-work session (2026-07-22)
 
-Deliverable: `tooling/selfheal/engine/` (the repair machine's deterministic runtime) +
-`optimizer/` absorbed. 12 tasks, 16 commits (12 task + 4 plan-amendment).
+Quality gate over the ф3 Engine diff (`da7ed7ba..e218dee3` at entry; fixes landed as
+`7dd751da` + `31aff298`). Phase closed, ф4 seeded.
 
 ## Step ledger
-- [x] Step 1: DONE — `superpowers:executing-plans` invoked; plan read IN FULL (1459 lines,
-  both pages) + hand-off + design-relevant rules; `git log` checked first and confirmed
-  Execute had not started (`ed5917e1` plan commit was HEAD's ancestor, no `f3 T*` commits) —
-  nothing was redone. No TodoWrite tool exists in this harness, so per-task commits are the
-  progress ledger (§4), which survives compaction better anyway.
-  look-back: re-checked that the two dirty files in the tree (`conveyor-5-brain-case-bank.md`,
-  `2026-07-10-dry-4-research-brief.md`) are the FOREIGN uncommitted work the hand-off names
-  under NOT DONE. Their CONTENT was never edited by me — but identifying them was not enough:
-  T7 still staged one of them by directory (see Step 4's corrected look-back). Both are back
-  to uncommitted working-tree state at close.
-- [x] Step 2: DONE — TDD on all 12 tasks: failing test → confirm it fails for the RIGHT
-  reason → minimal impl → green. Every module RED-proven first (T1–T9 all started at
-  `ModuleNotFoundError`/`AttributeError`/`TypeError`, never a trivially-true assert).
-  Domain skills applied per the plan's list as each file was touched (postgres-patterns for
-  the store SQL, async-python-patterns for TaskGroup/timeout/subprocess, structured-logging
-  for the `engine_*`/`repair_*`/`decoy_*` events, python-idioms line-level).
-  look-back: caught myself about to accept a PASSING mutation check as proof — re-ran the
-  doors guard as an actual mutation (`if False:`) and confirmed the conductor test goes RED,
-  then restored it by hand because the file was still untracked and `git checkout` could not
-  revert it (verified line 251 restored, zero `MUTANT` left in the tree).
-- [x] Step 3: DONE — `superpowers:verification-before-completion` at every gate: full
-  `pytest tests/` (canonical, testing.md §1) → **7501 passed, 1 xfailed**; `ruff check` +
-  `ruff format` clean; `mypy --strict tooling/selfheal/engine` → **no issues in 9 source
-  files**; `battery-c.sh` → **ALL PASS** (write-gate contract intact); `tooling/dry/check.sh`
-  → **GREEN**. No proving command was read through a pipe that swallows its exit code.
-  `superpowers:systematic-debugging` used on the one real failure (T5, below) — root cause
-  found by measurement, never guess-patched.
-  look-back: re-examined the T5 timeout test after it passed, because my FIRST repro
-  (`bash -c 'sleep 3600'`) had wrongly "proven" the code correct — bash *execs* a lone final
-  command, so that repro had only one process and could never reproduce the grandchild bug.
-  Also killed the stray `sleep` processes those failed runs leaked, and confirmed zero
-  survivors afterwards.
-- [x] Step 4: DONE — one small single-purpose commit per green task, `feat(selfheal f3 T<N>)`
-  style matching the live log: T1 `5e5c1df2` · T2 `e8adc23b` · T3 `f0995965` · T4 `481ce410` ·
-  T5 `ce41a19e` · T6 `6495fa04` · T7 `c3b388c5` · T8 `e6d84e92` · T9 `9bfddad4` ·
-  T10 `48c0cab5` · T11 `3d4164bb` · T12 `16c21181`.
-  look-back: this claim was WRONG on first writing and is corrected here. T7 (`c3b388c5`) ran
-  `git add -A tooling/selfheal tests/tooling/selfheal docs/development/plans` and the last
-  path swept in the OTHER session's uncommitted 2026-07-13 revision of
-  `2026-07-10-dry-4-research-brief.md` — exactly the shared-index collision `dev-setup.md`
-  warns about, and exactly what the hand-off listed under NOT DONE. Caught at Step 7 by
-  noticing the dirty-file count had dropped from 2 to 1. Fixed forward in `387bf0c3`: the
-  file's HEAD content is back to its pre-session bytes and the foreign revision is an
-  uncommitted working-tree change again (both diffs verified byte-identical). Lesson: `git add
-  -A <dir>` is unsafe in a shared checkout — stage explicit FILES, and read
-  `git status --porcelain` for files you did not touch, not just for your own.
-- [x] Step 5: DONE — four divergences hit, each STOPPED, amended in the PLAN first, committed
-  as its own `docs(selfheal f3 plan amend)` commit, and only then coded — never drifted
-  silently: (1) `d54c1b54` T2 store payloads → frozen dataclasses (ruff `PLR0913` caps at 8
-  args; `tooling/dry/size-baseline.json` ratchets `# noqa: PLR0913` SHRINK-ONLY, so
-  suppressing would red `test_size_ratchets.py`); (2) `43e5ff4e` T5 timeout must kill the
-  PROCESS GROUP (measured: `proc.kill()` leaves the piped grandchild alive and `wait()` never
-  returns); (3) `207f3776` T7 `plant_decoys` needs the pool (idempotent replant requires a
-  `seed_key` read); (4) `1dd72d19` T9 config object + **`seed_estate` gains `close_doors`**.
-  No design change was needed, so Design was not reopened. Files touched outside the plan's
-  list: `tooling/selfheal/seed_estate.py` (the `close_doors` fix — in-scope for T9/T11 and
-  recorded in the amendment) and `docs/system/dry-symbols/*` + `FEATURES.md` (regenerated by
-  the dry gate, self-staged as its README documents).
-  look-back: re-read CLAUDE.md's owner-governed clause before the ONE governed edit
-  (`.claude/commands/process-retro.md` citation) — it is standing exception 2 (repointing a
-  citation whose target THIS change moved), so it ships as an **applied-sync** row, not a
-  silent edit; wrote the harden marker, edited, committed, then DELETED the marker (ф2
-  repair-33 lesson) and verified it is gone.
-- [x] Step 6: DONE — `tighten-types` over `tooling/selfheal/engine/`: closed sets that were
-  bare `str` are now `Literal` (`RunStatus`, `LimitHit`, `Verdict` in conductor.py;
-  `ClaimState` in interlocks.py, which now also validates the lib's answer via `get_args`
-  instead of trusting any string). `try-except` over the same package: 9 blocks audited, 7
-  already correctly tight/specific; FIXED the one too-wide block — `except RunLockHeldError`
-  wrapped the entire run, so it now guards ONLY the acquisition via `ExitStack` (re-proved
-  the stand-down path still returns `skipped_lock_held` with `run_id=0`); documented the one
-  deliberate `except Exception` as a batch-boundary catch that exists so the `finally` can
-  still close the runs row with an honest remainder. Suite re-run green after both passes.
-  DOC SKILLS: none applies — and the reason is not "no docs changed" but that this phase
-  ships no documented surface: `spec-template.md` targets `docs/system/apps/<proj>/` or
-  `docs/system/libs/` and the engine is `tooling/` (dev-time machinery, `.dockerignore`d out
-  of the prod image, and `docs/system/dry-registry.md` has no `tooling` zone shard);
-  `user-template.md` needs a user-facing surface (the engine has none — the owner rejected
-  Telegram delivery, D29); `brain-template.md` covers `ai/surfaces/**` prod brains (untouched
-  this phase). The engine's knowledge lives in the design + this hand-off by design.
-  `/prove-pure-move` SKIPPED with reason: this is a logic-ADDING phase, not a mechanical move
-  — the guard is mandatory only for pure-move phases. T10's one moved file was instead proven
-  verbatim directly: `git diff -M` shows exactly ONE changed line (the timer-name comment).
-  look-back: asked whether the T12 advisor findings make any rule stale — `agent-models.md`'s
-  D26 ladder and `timezone.md`'s selfheal row both still match reality, so no registry edit
-  was owed; re-grepped `optimizer/` repo-wide (`.claude/ tooling/ tests/ CLAUDE.md
-  .dockerignore`) → ZERO live hits.
-- [x] Step 7: DONE — this ledger; hand-off updated to `NEXT: Post-work` with the residuals;
-  backlog row synced; committed (pre-authorized).
-  look-back: re-verified the LIVE side-effects this session created outside git, since they
-  cannot be reverted by `git revert` and the next session must know: systemd
-  `selfheal-saturday.timer` installed+enabled (next elapse Sat 2026-07-25 00:00 UTC) and
-  `process-retro.*` removed; live `selfheal` DB gained runs row 1 (`manual|completed|0|0|0`)
-  and repair 55 is now `fixed`; `/root/selfheal-holdback/decoys/` created with 2 starter
-  decoys. All four are listed in the hand-off.
+- [x] Step 0: DONE — full `pytest tests/` → **7503 passed, 1 xfailed, 29.4s**; anti-reward-hacking
+  test-diff read: `git diff da7ed7ba..HEAD --stat -- tests/` = 12 files, **1179 insertions, 0
+  deletions**, zero removed `assert` lines (grep `^-.*assert` empty).
+  look-back: re-checked the range for interleaved foreign commits (`git log da7ed7ba..HEAD`
+  grep -v "selfheal f3" → empty, 27 commits all ours) — the T7 foreign-file sweep incident
+  made this the first thing to verify, and it was clean.
+- [x] Step 1: DONE — ruff clean, format clean, `mypy` (strict per pyproject) on the 23 changed
+  files: 1 real error (`test_repair_queue.py:110` `int | None` into `list.index`) → fixed with
+  a narrowing assert (strengthens the test), re-run → **no issues in 23 source files**.
+  look-back: the Execute hand-off claimed "mypy strict clean" — the miss survived because that
+  session scoped mypy differently; I re-ran on the exact changed-file list, which is what
+  /lint specifies, and fixed what it surfaced.
+- [x] Step 2: DONE — triggers stated: **db-audit TRIGGERED** (store/repair_queue SQL) → all `$1`
+  parameterized, zero f-string SQL (grep hit 0), `repairs.status` + FK columns indexed in
+  001_init.sql, no schema change this phase, batch tool not a hot path → PASS. mock-sync (no
+  `bot.*`/aiogram in diff), e2e (no bot feature flow), perf (Saturday batch, no hot path),
+  doc-artifact gate (only a one-line citation repoint in `.claude/commands/process-retro.md`,
+  no spec/user/brain artifact) → NOT triggered, stated not skipped.
+  look-back: re-checked whether tooling SQL counts as the trigger's "SQL touched" — yes by the
+  letter; ran the audit against the selfheal DB's own schema rather than skipping because the
+  command's scan list is bot-centric.
+- [x] Step 3: DONE — `tooling/dry/check.sh` → **GREEN**: jscpd 85 pairs / 0 new, registry OK,
+  size+symbols ratchets OK, hatches 0 (+0). delta read: 0 new symbols, 0 card candidates.
+  Probe cross-check recorded: `kpi record hit` (runs 41 · hits 6 · misses 1). Backlog `### dry`
+  do-or-drop sweep: zero rows exist → no-op.
+  look-back: the KPI tool prints its "append the observations row" reminder unconditionally —
+  the rule owes a row only on a miss; recorded a hit, no row owed.
+- [x] Step 4: DONE — hypothesis: 7 property tests written (`test_properties.py` — overlaps
+  symmetry, split_ready exact partition, batching completeness/no-overlap/cap, parse totality
+  ×3, retro-accounting fail-closed) → **2 real bugs found and fixed in PRODUCTION**
+  (`coerce_float`/`coerce_int` in claude_proc.py; wrong-typed JSON fields crashed the
+  "fail-closed" parses — `TypeError: float() ... not 'list'` falsifying examples). Mutation
+  analysis: ~10 decision points; 2 surviving mutants killed with new tests (priority_rank
+  default → plain-row assert; `is_error` missing-key default → direct `_parse_outcome` test);
+  `_budget_exhausted` `>=`→`>` boundary recorded as justified skip (float equality,
+  measure-zero, heavyweight harness). Subsuite 115 passed post-fix.
+  look-back: verified the coercion fix keeps legit numeric strings ("4.68") parsing; later
+  hardened non-finite + negative at step 6 on the type-design finding.
+- [x] Step 5: DONE — radon/lizard: 1 C-rank (`enumerate_estate` CCN 13) — PRE-EXISTING, this
+  phase only added the `close_doors` flag → recorded, not refactored (scope). vulture: 0.
+  bandit: 1 Medium (`/tmp/selfheal-conductor.lock` B108) — deliberate overridable
+  single-instance lock on a single-user box → recorded. Fixed from the AI passes: hung-retro
+  `subprocess.TimeoutExpired` failed the WHOLE run (test written red first →
+  `retro_workload_timeout` degradation) + leaked verifier `mkdtemp` sandbox (rmtree in
+  finally). pip-audit: pyasn1 CVE-2026-59885/59886 → bumped 0.6.3→0.6.4, re-run clean.
+  gitleaks on `da7ed7ba^..HEAD` → **no leaks found** (28 commits). Fixes committed pre-dispatch
+  as `7dd751da`; full suite 7512 passed before the commit.
+  look-back: re-checked that the retro-timeout fix matches the module's own contract line ("a
+  bad exit never kills the run") rather than my preference — the docstring said it first.
+- [x] Step 6: DONE — 6 reviewers dispatched on the explicit sha list (`041728a1`…`7dd751da`),
+  all `model: sonnet`; mutators (code-simplifier, pr-test-analyzer) in `isolation: worktree`
+  with `PG_TEST_NS=<agent>`; read-only four in the shared tree, tree untouched until all four
+  returned. Yield: simplifier 2 refactors (applied from saved patch); silent-failure 1 CRITICAL
+  (decoy evaluation skipped on timeout/crash — moved to `_run_with_pool`'s finally + regression
+  test) + 4 smaller (id-file alarm + corrupt-guard, logged rmtree, TimeoutError comment, decoy
+  inflating `done`); type-design 8 accepted (demoted counter, decoy probe validation, store
+  Literals, AttemptResult/EngineLimits `__post_init__`, negative-coercion clamp, tolerant
+  `hard` read) + 2 push-backs with reasoning (ClaudeOutcome `__post_init__` conflicts with the
+  `_FAILED` sentinel; bidirectional AttemptResult rule is wrong for green decoys);
+  comment-analyzer 1 CRITICAL (fixer prompt carried `REPAIR CLASS: decoy` — planted rows now
+  neutral class+seed_key, identity only in the holdback id file) + stale `_sum_tokens` ref +
+  limits docstring; pr-test-analyzer 3 critical coverage gaps (foreign-live interlock, D21
+  demotion, fixer-fail/no-commit short-circuits — each proven by a SURVIVING mutation probe) +
+  5 more → 12 new tests added, all probes now killed. BONUS production find via the new
+  timeout test: `run_claude` leaked the whole fixer process tree on outer cancellation →
+  `CancelledError` now kills the process group (orphan-pgrep asserted in-test). Worktrees
+  removed the moment findings were harvested; `git worktree list` = main checkout only.
+  Fixes committed as `31aff298` (14 files, 464 insertions).
+  look-back: both mutator worktrees were created at month-old `main` despite the baseRef pin
+  (agents self-corrected; process-observations row appended); reviewer yield ~20 accepted
+  findings from 6 agents ≈ the dry-3-fix scoreboard baseline, so no model-tier revert owed.
+- [x] Step 7: DONE — fresh full `pytest tests/` → **7524 passed, 1 xfailed, 29.3s**; ruff +
+  format + mypy on the 14 review-round files → clean ×3.
+  look-back: confirmed zero agent worktree copies on disk BEFORE the final suite so no
+  repo-walking grep could read a stale copy.
+- [x] Step 8: DONE — post-work fixes committed by name: `7dd751da` (steps 1–5: coercion,
+  retro-timeout, sandbox cleanup, property tests, pyasn1) + `31aff298` (step 6: decoy stealth,
+  close-out breaker eval, cancelled-session kill, demoted counter, Literals, 12 tests).
+  `.env`/secrets untouched; the two foreign dirty files (`conveyor-5-brain-case-bank.md`,
+  `2026-07-10-dry-4-research-brief.md`) never staged (verified in both commits' `--stat`).
+  look-back: re-checked `git show --stat` on both commits for a foreign-file sweep — the T7
+  incident's lesson; both clean.
+- [x] Step 9: DONE — citation-sweep: `2026-07-22-selfheal-f3-plan.md` → 0 external hits;
+  `handoff/selfheal.md` → 1 hit in the SURVIVING design (`...bootstrap-design.md:412`) which
+  stays valid because the path is recreated in-place as the ф4 seed (dev-hand-off stem rule),
+  1 hit inside a `docs/compact-snapshots/` session transcript (machine archive, never
+  repointed). Plan DELETED (`git rm`); hand-off REWRITTEN as the ф4 seed (NEXT: Plan, no stage
+  ticked, grounded in design §H/§I/§J/§K + backlog row); backlog ф3 row deleted, ф4 row →
+  **NEXT: Plan**. Design survives (lives until ф9, D30). Orphan sweep: every plans/+handoff/
+  file has a backlog row (basename loop → zero NO-ROW hits). Worktree-branch sweep: zero
+  `worktree-agent-*`/`selfheal/fix-*` branches (`git branch -a` grep empty). No feature
+  retired this phase. process-observations: **1 row appended** (Agent-tool worktrees ignore
+  the `worktree.baseRef` pin). No deploy — owner-authorised step, untouched.
+  look-back: checked whether the design is at its LAST phase (no — ф4…ф9 remain, design
+  stays); checked the old `2026-06-26-selfopt-design.md` for orphanhood — still referenced
+  from the backlog, kept.

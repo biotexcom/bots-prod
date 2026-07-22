@@ -93,8 +93,7 @@ Row format: title · Status (`NEXT: <step> · hand-off: …`) · Design · Plan.
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| selfheal-ф3 — Engine: `tooling/selfheal/` conductor, limits config, lock, merge-one-at-a-time, leases, test-DB namespaces, deny-rule + `--advisor` fixer launches, decoys | **NEXT: Post-work** (Plan DONE 2026-07-22 `ed5917e1` · Execute DONE 2026-07-22 `16c21181`) · hand-off `docs/development/handoff/selfheal.md` | `docs/development/plans/2026-07-20-selfopt-bootstrap-design.md` (§3-G, D22, D26) + plan `docs/development/plans/2026-07-22-selfheal-f3-plan.md` | — |
-| selfheal-ф4 — Saturday: rot checker + package mechanism (incl. the CLI + memory files) + `/mock-sync` + `/checkup` · miner → DB · file-accumulators die + repointing · records archive · dumps · 03:00 Kyiv | waits for ф3 | same design | — |
+| selfheal-ф4 — Saturday: rot checker + package mechanism (incl. the CLI + memory files) + `/mock-sync` + `/checkup` · miner → DB · file-accumulators die + repointing · records archive · dumps · 03:00 Kyiv | **NEXT: Plan** (ф3 DONE 2026-07-22, Post-work `31aff298`) · hand-off `docs/development/handoff/selfheal.md` | same design | — |
 | selfheal-ф5 — CLAUDE.md rewrite: principles + "where to find things" map + compact-instructions section + offload to rules | waits for ф4 · then the TRIAL (2 Saturdays) | same design | — |
 | selfheal-ф6 — Passports for the 27 global skills (fastest-rotting first) — the machine's first autonomous work | AUTONOMOUS · after the trial | same design | — |
 | selfheal-ф7 — Skills merge → python/telegram/webapp/infra/dev (250 cap, zero broken links) | AUTONOMOUS · order ф6–ф9 flexible | same design | — |
