@@ -1,0 +1,334 @@
+from __future__ import annotations
+
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
+
+import asyncpg
+import pytest_asyncio
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
+
+from tooling.selfheal.checker import (
+    ArtifactRow,
+    cited_paths,
+    run_checker,
+    scan_artifact,
+)
+from tooling.selfheal.db.migrate import run_selfheal_migrations
+from tooling.selfheal.model import FoundBy, Kind, RepairStatus, RotSpeed, World
+from tooling.selfheal.store import ArtifactSeed, RepairSeed, SelfhealStore
+
+TODAY = date(2026, 7, 22)
+
+
+@pytest_asyncio.fixture
+async def store(selfheal_pool: asyncpg.Pool) -> SelfhealStore:
+    await run_selfheal_migrations(selfheal_pool)
+    return SelfhealStore(selfheal_pool)
+
+
+def _row(
+    path: str,
+    *,
+    artifact_id: int = 1,
+    rot_speed: str | None = None,
+    rot_ttl_days: int | None = None,
+    verified_at: datetime | None = None,
+    valid_from: datetime | None = None,
+) -> ArtifactRow:
+    return ArtifactRow(
+        artifact_id=artifact_id,
+        path=path,
+        rot_speed=rot_speed,
+        rot_ttl_days=rot_ttl_days,
+        verified_at=verified_at,
+        valid_from=valid_from or datetime(2026, 1, 1, tzinfo=UTC),
+    )
+
+
+async def _age_artifacts(pool: asyncpg.Pool) -> None:
+    """Push every seeded artifact out of the 14-day newborn grace."""
+    await pool.execute(
+        "UPDATE artifacts SET valid_from = $1", datetime(2026, 1, 1, tzinfo=UTC)
+    )
+
+
+def _write(repo_root: Path, rel: str, text: str) -> None:
+    target = repo_root / rel
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+
+
+def test_cited_paths_finds_repo_citations() -> None:
+    text = "see tooling/selfheal/store.py and .claude/rules/x.md, not http://a/b.py"
+
+    assert cited_paths(text) == (".claude/rules/x.md", "tooling/selfheal/store.py")
+
+
+def test_cited_paths_dedups_and_sorts() -> None:
+    text = "libs/b.py libs/a.py libs/b.py"
+
+    assert cited_paths(text) == ("libs/a.py", "libs/b.py")
+
+
+def test_cited_paths_ignores_a_prefix_inside_a_longer_word() -> None:
+    # "thai/x.py" must not yield "ai/x.py" — the prefix needs a real boundary.
+    assert cited_paths("thai/x.py") == ()
+
+
+@settings(max_examples=50, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(st.text())
+def test_cited_paths_never_raises_and_stays_sorted_unique(text: str) -> None:
+    found = cited_paths(text)
+
+    assert isinstance(found, tuple)
+    assert list(found) == sorted(set(found))
+
+
+def test_scan_flags_missing_citation_with_fact_probe(tmp_path: Path) -> None:
+    _write(tmp_path, ".claude/rules/a.md", "the truth lives in tooling/gone/nope.py")
+
+    findings = scan_artifact(_row(".claude/rules/a.md"), tmp_path, TODAY)
+
+    assert len(findings) == 1
+    assert findings[0].reason == "symbol_drift"
+    assert findings[0].probe.startswith("cmd: test -e")
+    assert "tooling/gone/nope.py" in findings[0].probe
+    assert findings[0].seed_key.startswith("checker-drift-")
+
+
+def test_scan_is_silent_when_every_citation_exists(tmp_path: Path) -> None:
+    _write(tmp_path, "libs/real.py", "x = 1")
+    _write(tmp_path, ".claude/rules/a.md", "see libs/real.py")
+
+    assert scan_artifact(_row(".claude/rules/a.md"), tmp_path, TODAY) == ()
+
+
+def test_scan_reads_skill_md_for_a_skill_directory(tmp_path: Path) -> None:
+    _write(tmp_path, ".claude/skills/x/SKILL.md", "see tooling/gone/nope.py")
+
+    findings = scan_artifact(_row(".claude/skills/x"), tmp_path, TODAY)
+
+    assert len(findings) == 1
+    assert findings[0].reason == "symbol_drift"
+
+
+def test_scan_respects_newborn_grace(tmp_path: Path) -> None:
+    _write(tmp_path, ".claude/rules/a.md", "see tooling/gone/nope.py")
+    newborn = datetime(2026, 7, 19, tzinfo=UTC)  # 3 days old
+
+    assert (
+        scan_artifact(_row(".claude/rules/a.md", valid_from=newborn), tmp_path, TODAY)
+        == ()
+    )
+
+
+def test_scan_ttl_expired_only_with_passport(tmp_path: Path) -> None:
+    _write(tmp_path, ".claude/rules/a.md", "no citations here")
+    expired = datetime(2026, 4, 13, tzinfo=UTC)  # 100 days before TODAY
+
+    with_passport = scan_artifact(
+        _row(".claude/rules/a.md", rot_speed="medium", verified_at=expired),
+        tmp_path,
+        TODAY,
+    )
+    without_passport = scan_artifact(
+        _row(".claude/rules/a.md", rot_speed="medium", verified_at=None),
+        tmp_path,
+        TODAY,
+    )
+
+    assert len(with_passport) == 1
+    assert with_passport[0].reason == "ttl_expired"
+    assert with_passport[0].probe.startswith("text: ")
+    assert with_passport[0].seed_key == "checker-ttl-.claude/rules/a.md-2026-04-13"
+    assert without_passport == ()
+
+
+def test_scan_ttl_honours_an_explicit_rot_ttl_days(tmp_path: Path) -> None:
+    _write(tmp_path, ".claude/rules/a.md", "no citations here")
+    verified = datetime(2026, 6, 22, tzinfo=UTC)  # 30 days before TODAY
+
+    fresh = scan_artifact(
+        _row(".claude/rules/a.md", rot_ttl_days=60, verified_at=verified),
+        tmp_path,
+        TODAY,
+    )
+    stale = scan_artifact(
+        _row(".claude/rules/a.md", rot_ttl_days=10, verified_at=verified),
+        tmp_path,
+        TODAY,
+    )
+
+    assert fresh == ()
+    assert len(stale) == 1
+
+
+def test_scan_without_rot_speed_does_symbol_drift_only(tmp_path: Path) -> None:
+    _write(tmp_path, ".claude/rules/a.md", "see tooling/gone/nope.py")
+    old = datetime(2020, 1, 1, tzinfo=UTC)
+
+    findings = scan_artifact(
+        _row(".claude/rules/a.md", verified_at=old), tmp_path, TODAY
+    )
+
+    assert [f.reason for f in findings] == ["symbol_drift"]
+
+
+async def test_run_checker_records_findings_and_metrics(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    _write(tmp_path, ".claude/rules/a.md", "the truth lives in tooling/gone/nope.py")
+    await store.upsert_artifact(
+        ArtifactSeed(
+            path=".claude/rules/a.md",
+            world=World.DEV,
+            kind=Kind.RULE,
+            rot_speed=RotSpeed.MEDIUM,
+            verified_at=datetime(2026, 4, 13, tzinfo=UTC),
+        )
+    )
+    await _age_artifacts(selfheal_pool)
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+
+    summary = await run_checker(
+        selfheal_pool, store, repo_root=tmp_path, run_id=run_id, today=TODAY
+    )
+
+    assert summary.findings == 2  # symbol_drift + ttl_expired
+    rows = await selfheal_pool.fetch(
+        "SELECT repair_class, status, found_by, probe FROM repairs ORDER BY id"
+    )
+    assert {r["repair_class"] for r in rows} == {"rot_symbol_drift", "rot_ttl_expired"}
+    assert {r["status"] for r in rows} == {"open"}
+    assert {r["found_by"] for r in rows} == {"checker"}
+    scores = await selfheal_pool.fetch(
+        "SELECT value FROM metrics WHERE name = 'rot_score'"
+    )
+    assert len(scores) == 1
+
+
+async def test_run_checker_counts_unpassported_artifacts(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    _write(tmp_path, ".claude/rules/a.md", "clean")
+    await store.upsert_artifact(
+        ArtifactSeed(path=".claude/rules/a.md", world=World.DEV, kind=Kind.RULE)
+    )
+    await _age_artifacts(selfheal_pool)
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+
+    summary = await run_checker(
+        selfheal_pool, store, repo_root=tmp_path, run_id=run_id, today=TODAY
+    )
+
+    assert summary.passport_missing == 1
+    missing = await selfheal_pool.fetchval(
+        "SELECT value FROM metrics WHERE name = 'passport_missing'"
+    )
+    assert missing == 1
+
+
+async def test_run_checker_skips_leased_artifacts(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    _write(tmp_path, ".claude/rules/a.md", "the truth lives in tooling/gone/nope.py")
+    await store.upsert_artifact(
+        ArtifactSeed(path=".claude/rules/a.md", world=World.DEV, kind=Kind.RULE)
+    )
+    await store.insert_repair_seed(
+        RepairSeed(
+            seed_key="already-queued",
+            found_by=FoundBy.CHECKER,
+            repair_class="rule_text_stale",
+            red_evidence="someone is already fixing this artifact",
+            status=RepairStatus.OPEN,
+            artifact_path=".claude/rules/a.md",
+        )
+    )
+    await _age_artifacts(selfheal_pool)
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+
+    summary = await run_checker(
+        selfheal_pool, store, repo_root=tmp_path, run_id=run_id, today=TODAY
+    )
+
+    assert summary.findings == 0
+    assert summary.skipped_leased == 1
+    assert await selfheal_pool.fetchval("SELECT count(*) FROM repairs") == 1
+
+
+async def test_run_checker_skips_package_and_memory_kinds(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    await store.upsert_artifact(
+        ArtifactSeed(path="package:superpowers", world=World.DEV, kind=Kind.PACKAGE)
+    )
+    await _age_artifacts(selfheal_pool)
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+
+    summary = await run_checker(
+        selfheal_pool, store, repo_root=tmp_path, run_id=run_id, today=TODAY
+    )
+
+    assert summary.findings == 0
+    assert summary.passport_missing == 0
+
+
+async def test_run_checker_is_idempotent(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    _write(tmp_path, ".claude/rules/a.md", "the truth lives in tooling/gone/nope.py")
+    await store.upsert_artifact(
+        ArtifactSeed(path=".claude/rules/a.md", world=World.DEV, kind=Kind.RULE)
+    )
+    await _age_artifacts(selfheal_pool)
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+
+    first = await run_checker(
+        selfheal_pool, store, repo_root=tmp_path, run_id=run_id, today=TODAY
+    )
+    # the first run's own finding now leases the artifact — drop it so the
+    # rerun re-detects and is stopped by the seed key alone, not the lease.
+    await selfheal_pool.execute("UPDATE repairs SET status = 'fixed'")
+    second = await run_checker(
+        selfheal_pool, store, repo_root=tmp_path, run_id=run_id, today=TODAY
+    )
+
+    assert first.findings == 1
+    assert second.findings == 0
+    assert await selfheal_pool.fetchval("SELECT count(*) FROM repairs") == 1
+
+
+async def test_run_checker_tolerates_a_missing_artifact_file(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    await store.upsert_artifact(
+        ArtifactSeed(path=".claude/rules/gone.md", world=World.DEV, kind=Kind.RULE)
+    )
+    await _age_artifacts(selfheal_pool)
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+
+    summary = await run_checker(
+        selfheal_pool, store, repo_root=tmp_path, run_id=run_id, today=TODAY
+    )
+
+    assert summary.findings == 0
+
+
+def test_grace_window_boundary(tmp_path: Path) -> None:
+    _write(tmp_path, ".claude/rules/a.md", "see tooling/gone/nope.py")
+    exactly_14 = datetime(2026, 7, 22, tzinfo=UTC) - timedelta(days=14)
+
+    # 14 days old is out of grace; 13 is still inside it.
+    assert scan_artifact(
+        _row(".claude/rules/a.md", valid_from=exactly_14), tmp_path, TODAY
+    )
+    assert (
+        scan_artifact(
+            _row(".claude/rules/a.md", valid_from=exactly_14 + timedelta(days=1)),
+            tmp_path,
+            TODAY,
+        )
+        == ()
+    )

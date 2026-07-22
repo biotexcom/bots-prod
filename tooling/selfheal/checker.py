@@ -1,0 +1,263 @@
+"""The rot checker — principle 8 made mechanical (design §H).
+
+Two ways an artifact rots, both detected without reading its meaning:
+- SYMBOL DRIFT: it cites a repo path that no longer exists (a LIE, principle 1);
+- TTL EXPIRY: its passport is older than its rot clock.
+
+Every finding carries the probe that will re-prove it (C3): drift gets a
+`cmd:` fact probe, TTL a `text:` model-opinion probe. Newborn artifacts get a
+14-day grace, and an artifact somebody is already repairing is left alone
+(the M2 lease). Reads query the pool directly; writes go through the store.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from hashlib import sha1
+from pathlib import Path
+from typing import Literal
+
+import asyncpg
+import structlog
+
+from tooling.selfheal.model import FoundBy, RepairStatus
+from tooling.selfheal.store import RepairSeed, SelfhealStore
+
+logger = structlog.get_logger(__name__)
+
+#: Engineering defaults when an artifact carries no explicit `rot_ttl_days`
+#: (owner numbers are frozen elsewhere — these are ф4 engineering picks).
+DEFAULT_TTL_DAYS = {"fast": 30, "medium": 90, "slow": 180}
+
+#: A freshly seeded artifact is not rotten yet, whatever its citations say.
+GRACE_DAYS = 14
+
+# A repo citation: one of the real top-level dirs, then a path with a known
+# source/doc extension. The lookbehind keeps `thai/x.py` and `http://a/b.py`
+# from producing phantom citations.
+_CITATION = re.compile(
+    r"(?<![\w./-])"
+    r"(?:\.claude|ai|apps|libs|tests|tooling|scripts|docs|db)"
+    r"/[\w./-]+\.(?:py|md|sh|sql|json|toml|yaml)"
+)
+
+_LIVE_ARTIFACTS = """\
+SELECT id, path, rot_speed, rot_ttl_days, verified_at, valid_from
+FROM artifacts
+WHERE invalid_at IS NULL AND kind NOT IN ('package', 'memory')
+ORDER BY id
+"""
+
+# The lease: `open` and `waiting` are unfinished work ON that artifact, so a
+# new rot row would only add noise. `proposal` rows sit in the owner's queue
+# and never block detection.
+_LEASED_ARTIFACT_IDS = """\
+SELECT DISTINCT artifact_id FROM repairs
+WHERE artifact_id IS NOT NULL AND status IN ('open', 'waiting')
+"""
+
+
+@dataclass(frozen=True, slots=True)
+class ArtifactRow:
+    """The columns the checker needs from one live artifact row."""
+
+    artifact_id: int
+    path: str
+    rot_speed: str | None
+    rot_ttl_days: int | None
+    verified_at: datetime | None
+    valid_from: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class RotFinding:
+    """One rot detection, already carrying the probe that re-proves it."""
+
+    artifact_id: int
+    path: str
+    reason: Literal["ttl_expired", "symbol_drift"]
+    detail: str
+    probe: str
+    seed_key: str
+
+
+@dataclass(frozen=True, slots=True)
+class CheckerSummary:
+    """What one checker pass saw — the honest remainder included."""
+
+    findings: int
+    skipped_leased: int
+    passport_missing: int
+
+
+def cited_paths(text: str) -> tuple[str, ...]:
+    """Every repo path the text cites, deduplicated and sorted."""
+    return tuple(sorted(set(_CITATION.findall(text))))
+
+
+def _artifact_text(path: str, repo_root: Path) -> str | None:
+    """Read an artifact's text — a skill DIRECTORY speaks through SKILL.md."""
+    target = repo_root / path
+    if target.is_dir():
+        target = target / "SKILL.md"
+    try:
+        return target.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+
+
+def _ttl_days(row: ArtifactRow) -> int | None:
+    """The artifact's rot clock; None when it declares no speed at all."""
+    if row.rot_ttl_days is not None:
+        return row.rot_ttl_days
+    if row.rot_speed is None:
+        return None
+    return DEFAULT_TTL_DAYS.get(row.rot_speed)
+
+
+def scan_artifact(
+    row: ArtifactRow, repo_root: Path, today: date
+) -> tuple[RotFinding, ...]:
+    """Pure scan of one artifact — no DB, no clock of its own."""
+    if (today - row.valid_from.date()).days < GRACE_DAYS:
+        return ()
+
+    findings: list[RotFinding] = []
+    text = None if row.path.startswith("/") else _artifact_text(row.path, repo_root)
+    if text is not None:
+        for cited in cited_paths(text):
+            if (repo_root / cited).exists():
+                continue
+            digest = sha1(cited.encode(), usedforsecurity=False).hexdigest()[:8]
+            findings.append(
+                RotFinding(
+                    artifact_id=row.artifact_id,
+                    path=row.path,
+                    reason="symbol_drift",
+                    detail=(
+                        f"{row.path} cites {cited}, which no longer exists on "
+                        f"disk. Either the citation is stale (repoint or drop "
+                        f"it) or the file was lost."
+                    ),
+                    probe=(
+                        f"cmd: test -e '{cited}' || ! grep -qF '{cited}' '{row.path}'"
+                    ),
+                    seed_key=f"checker-drift-{row.path}-{digest}",
+                )
+            )
+
+    ttl = _ttl_days(row)
+    if row.verified_at is not None and ttl is not None:
+        verified = row.verified_at.date()
+        age = (today - verified).days
+        if age > ttl:
+            findings.append(
+                RotFinding(
+                    artifact_id=row.artifact_id,
+                    path=row.path,
+                    reason="ttl_expired",
+                    detail=(
+                        f"{row.path} was last verified {verified.isoformat()} "
+                        f"({age} days ago), past its {ttl}-day rot clock."
+                    ),
+                    probe=(
+                        f"text: passport of {row.path} expired (verified "
+                        f"{verified.isoformat()}, ttl {ttl}d): re-verify against "
+                        f"its truth sources and restamp verified_version/"
+                        f"verified_at"
+                    ),
+                    seed_key=f"checker-ttl-{row.path}-{verified.isoformat()}",
+                )
+            )
+    return tuple(findings)
+
+
+async def run_checker(
+    pool: asyncpg.Pool,
+    store: SelfhealStore,
+    *,
+    repo_root: Path,
+    run_id: int,
+    today: date,
+) -> CheckerSummary:
+    """Scan every live artifact, queue what rotted, count what has no passport."""
+    logger.info("checker_started", run_id=run_id)
+    rows = await pool.fetch(_LIVE_ARTIFACTS)
+    leased = {r["artifact_id"] for r in await pool.fetch(_LEASED_ARTIFACT_IDS)}
+    # Machine time is UTC end-to-end (D25); the pass is stamped at its date.
+    now = datetime.combine(today, datetime.min.time(), tzinfo=UTC)
+
+    findings = 0
+    skipped_leased = 0
+    passport_missing = 0
+    for record in rows:
+        row = ArtifactRow(
+            artifact_id=record["id"],
+            path=record["path"],
+            rot_speed=record["rot_speed"],
+            rot_ttl_days=record["rot_ttl_days"],
+            verified_at=record["verified_at"],
+            valid_from=record["valid_from"],
+        )
+        if row.verified_at is None:
+            passport_missing += 1
+        if row.artifact_id in leased:
+            skipped_leased += 1
+            continue
+
+        ttl = _ttl_days(row)
+        if row.verified_at is not None and ttl:
+            age = (today - row.verified_at.date()).days
+            await store.insert_metric(
+                scope="artifact",
+                name="rot_score",
+                value=age / ttl,
+                recorded_at=now,
+                meta={"source": "checker", "path": row.path, "run_id": run_id},
+            )
+
+        for finding in scan_artifact(row, repo_root, today):
+            inserted = await store.insert_repair_seed(
+                RepairSeed(
+                    seed_key=finding.seed_key,
+                    found_by=FoundBy.CHECKER,
+                    repair_class=f"rot_{finding.reason}",
+                    red_evidence=finding.detail,
+                    status=RepairStatus.OPEN,
+                    artifact_path=finding.path,
+                    probe=finding.probe,
+                    meta={"run_id": run_id, "reason": finding.reason},
+                )
+            )
+            if inserted is None:
+                continue
+            findings += 1
+            logger.info(
+                "rot_finding_recorded",
+                run_id=run_id,
+                path=finding.path,
+                reason=finding.reason,
+                repair_id=inserted,
+            )
+
+    await store.insert_metric(
+        scope="estate",
+        name="passport_missing",
+        value=passport_missing,
+        recorded_at=now,
+        meta={"source": "checker", "run_id": run_id},
+    )
+    logger.info(
+        "checker_completed",
+        run_id=run_id,
+        findings=findings,
+        skipped_leased=skipped_leased,
+        passport_missing=passport_missing,
+    )
+    return CheckerSummary(
+        findings=findings,
+        skipped_leased=skipped_leased,
+        passport_missing=passport_missing,
+    )
