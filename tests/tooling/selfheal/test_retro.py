@@ -1,0 +1,259 @@
+from __future__ import annotations
+
+import subprocess
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import asyncpg
+import pytest_asyncio
+
+from tooling.selfheal.db.migrate import run_selfheal_migrations
+from tooling.selfheal.retro import (
+    demote_veto_patterns,
+    revert_landed,
+    stamp_outcomes,
+)
+from tooling.selfheal.store import SelfhealStore
+
+NOW = datetime(2026, 7, 22, tzinfo=UTC)
+
+
+@pytest_asyncio.fixture
+async def store(selfheal_pool: asyncpg.Pool) -> SelfhealStore:
+    await run_selfheal_migrations(selfheal_pool)
+    return SelfhealStore(selfheal_pool)
+
+
+async def _repair(
+    pool: asyncpg.Pool,
+    *,
+    status: str = "fixed",
+    repair_class: str = "rule_text_stale",
+    artifact_id: int | None = None,
+    updated_at: datetime = NOW - timedelta(days=31),
+    found_at: datetime | None = None,
+    outcome: str | None = None,
+) -> int:
+    repair_id: int = await pool.fetchval(
+        "INSERT INTO repairs (artifact_id, found_by, repair_class, red_evidence, "
+        "status, outcome, updated_at, found_at) "
+        "VALUES ($1, 'checker', $2, 'evidence', $3, $4, $5, $6) RETURNING id",
+        artifact_id,
+        repair_class,
+        status,
+        outcome,
+        updated_at,
+        found_at or updated_at,
+    )
+    return repair_id
+
+
+async def _artifact(pool: asyncpg.Pool, path: str) -> int:
+    artifact_id: int = await pool.fetchval(
+        "INSERT INTO artifacts (path, world, kind) VALUES ($1, 'dev', 'rule') "
+        "RETURNING id",
+        path,
+    )
+    return artifact_id
+
+
+def _git_repo(tmp_path: Path, *messages: str) -> Path:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    subprocess.run(["git", "config", "user.email", "t@t"], cwd=repo, check=True)
+    subprocess.run(["git", "config", "user.name", "t"], cwd=repo, check=True)
+    for index, message in enumerate(messages):
+        (repo / f"f{index}.txt").write_text("x")
+        subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+        subprocess.run(["git", "commit", "-qm", message], cwd=repo, check=True)
+    return repo
+
+
+def test_revert_landed_finds_a_revert_commit(tmp_path: Path) -> None:
+    repo = _git_repo(tmp_path, 'Revert "fix(selfheal repair 7): x"')
+
+    assert revert_landed(repo, 7) is True
+
+
+def test_revert_landed_is_false_without_one(tmp_path: Path) -> None:
+    repo = _git_repo(tmp_path, "fix(selfheal repair 7): x")
+
+    assert revert_landed(repo, 7) is False
+
+
+def test_revert_landed_does_not_confuse_repair_ids(tmp_path: Path) -> None:
+    repo = _git_repo(tmp_path, 'Revert "fix(selfheal repair 71): x"')
+
+    assert revert_landed(repo, 7) is False
+
+
+def test_revert_landed_is_false_outside_a_repo(tmp_path: Path) -> None:
+    assert revert_landed(tmp_path, 7) is False
+
+
+async def test_a_quiet_month_stamps_holding(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    repair_id = await _repair(selfheal_pool, updated_at=NOW - timedelta(days=31))
+    repo = _git_repo(tmp_path, "unrelated commit")
+
+    summary = await stamp_outcomes(selfheal_pool, store, repo_root=repo, now=NOW)
+
+    assert summary.holding == 1
+    assert summary.recurred == 0
+    outcome = await selfheal_pool.fetchval(
+        "SELECT outcome FROM repairs WHERE id = $1", repair_id
+    )
+    assert outcome == "holding"
+
+
+async def test_a_young_fix_is_left_alone(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    repair_id = await _repair(selfheal_pool, updated_at=NOW - timedelta(days=5))
+    repo = _git_repo(tmp_path, "unrelated commit")
+
+    summary = await stamp_outcomes(selfheal_pool, store, repo_root=repo, now=NOW)
+
+    assert summary.holding == 0
+    outcome = await selfheal_pool.fetchval(
+        "SELECT outcome FROM repairs WHERE id = $1", repair_id
+    )
+    assert outcome is None
+
+
+async def test_a_reverted_fix_is_recurred(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    repair_id = await _repair(selfheal_pool, updated_at=NOW - timedelta(days=31))
+    repo = _git_repo(tmp_path, f'Revert "fix(selfheal repair {repair_id}): x"')
+
+    summary = await stamp_outcomes(selfheal_pool, store, repo_root=repo, now=NOW)
+
+    assert summary.recurred == 1
+    assert summary.holding == 0
+    outcome = await selfheal_pool.fetchval(
+        "SELECT outcome FROM repairs WHERE id = $1", repair_id
+    )
+    assert outcome == "recurred"
+
+
+async def test_a_newer_row_on_the_same_artifact_and_class_is_recurred(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    artifact_id = await _artifact(selfheal_pool, ".claude/rules/a.md")
+    # young enough that the 30-day rule alone would leave it untouched
+    repair_id = await _repair(
+        selfheal_pool, artifact_id=artifact_id, updated_at=NOW - timedelta(days=5)
+    )
+    await _repair(
+        selfheal_pool,
+        status="open",
+        artifact_id=artifact_id,
+        updated_at=NOW - timedelta(days=1),
+        found_at=NOW - timedelta(days=1),
+    )
+    repo = _git_repo(tmp_path, "unrelated commit")
+
+    summary = await stamp_outcomes(selfheal_pool, store, repo_root=repo, now=NOW)
+
+    assert summary.recurred == 1
+    outcome = await selfheal_pool.fetchval(
+        "SELECT outcome FROM repairs WHERE id = $1", repair_id
+    )
+    assert outcome == "recurred"
+
+
+async def test_a_newer_row_of_a_different_class_is_not_a_recurrence(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    artifact_id = await _artifact(selfheal_pool, ".claude/rules/a.md")
+    await _repair(
+        selfheal_pool, artifact_id=artifact_id, updated_at=NOW - timedelta(days=5)
+    )
+    await _repair(
+        selfheal_pool,
+        status="open",
+        repair_class="something_else",
+        artifact_id=artifact_id,
+        found_at=NOW - timedelta(days=1),
+    )
+    repo = _git_repo(tmp_path, "unrelated commit")
+
+    summary = await stamp_outcomes(selfheal_pool, store, repo_root=repo, now=NOW)
+
+    assert summary.recurred == 0
+    assert summary.holding == 0
+
+
+async def test_already_stamped_rows_are_not_restamped(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    await _repair(selfheal_pool, updated_at=NOW - timedelta(days=31), outcome="holding")
+    repo = _git_repo(tmp_path, "unrelated commit")
+
+    summary = await stamp_outcomes(selfheal_pool, store, repo_root=repo, now=NOW)
+
+    assert summary.holding == 0
+    assert summary.recurred == 0
+
+
+async def test_veto_demotion_fires_at_two_reverted_rows(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    first = await _repair(selfheal_pool, status="reverted", repair_class="noisy_class")
+    second = await _repair(selfheal_pool, status="reverted", repair_class="noisy_class")
+
+    demoted = await demote_veto_patterns(selfheal_pool, store)
+
+    assert demoted == ("noisy_class",)
+    row = await selfheal_pool.fetchrow(
+        "SELECT repair_class, status, red_evidence FROM repairs "
+        "WHERE meta ->> 'seed_key' = 'veto-demote-noisy_class'"
+    )
+    assert row is not None
+    assert row["repair_class"] == "rule_demotion_proposal"
+    assert row["status"] == "proposal"
+    assert str(first) in row["red_evidence"]
+    assert str(second) in row["red_evidence"]
+    # the row must say out loud that only the owner can act on it
+    assert "owner" in row["red_evidence"].lower()
+
+
+async def test_veto_demotion_is_silent_at_one_reverted_row(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    await _repair(selfheal_pool, status="reverted", repair_class="noisy_class")
+
+    assert await demote_veto_patterns(selfheal_pool, store) == ()
+    assert await selfheal_pool.fetchval("SELECT count(*) FROM repairs") == 1
+
+
+async def test_veto_demotion_is_idempotent(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    await _repair(selfheal_pool, status="reverted", repair_class="noisy_class")
+    await _repair(selfheal_pool, status="reverted", repair_class="noisy_class")
+
+    await demote_veto_patterns(selfheal_pool, store)
+    second = await demote_veto_patterns(selfheal_pool, store)
+
+    assert second == ()
+    assert await selfheal_pool.fetchval("SELECT count(*) FROM repairs") == 3
+
+
+async def test_veto_demotion_never_counts_its_own_proposals(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    # a demotion proposal is not itself a reverted repair — it must not feed back
+    await _repair(
+        selfheal_pool, status="reverted", repair_class="rule_demotion_proposal"
+    )
+    await _repair(
+        selfheal_pool, status="reverted", repair_class="rule_demotion_proposal"
+    )
+
+    demoted = await demote_veto_patterns(selfheal_pool, store)
+
+    assert demoted == ()
