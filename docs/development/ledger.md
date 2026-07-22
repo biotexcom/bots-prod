@@ -1,98 +1,69 @@
-# Ledger — selfheal-ф4 (Saturday) · Execute session (2026-07-22)
+# Ledger — selfheal-ф4 (Saturday) · Post-work session (2026-07-22)
 
-Stage: Execute. Plan: `docs/development/plans/2026-07-22-selfheal-f4-plan.md`.
-Commit range: `2d2ccc09..2ac07b10` (13 commits — one per task, plus the self-audit).
-(The Plan session's own ledger is in git history at `4253c1a9`.)
+Stage: Post-work. Phase range: `2d2ccc09..2ac07b10` (13 commits).
+Post-work commits: `a5ff0597` `a18f01d2` `ebf86b38` `9ece864f` (pre-dispatch) ·
+`e764ab1d` (simplifier harvest) · `a13d2bc5` (reviewer-finding fixes) · this docs commit.
+(The Execute session's own ledger is in git history at `dc3f7a50`.)
 
 ## Step ledger
-
-- [x] Step 1 (start · `superpowers:executing-plans`): DONE — plan read end to end (877
-  lines incl. Clarify 1–17 + Norms), hand-off GOTCHAS read, one todo per task T1–T13;
-  `git log` checked for already-done work (none — Execute had not started; the newest
-  ф4 commits were plan/hand-off/owner-word docs). House-rule overrides applied: no
-  worktree, no subagents, all work on `master`.
-  look-back: re-checked that the NEXT line really said Execute before writing any code —
-  this session was opened asking for Post-work, and the hand-off disproved it. Did I call
-  everything? The skill's worktree/subagent/merge sub-steps were deliberately skipped per
-  the project's house rules, not forgotten.
-- [x] Step 2 (per task · TDD): DONE — RED→GREEN→REFACTOR on all 13 tasks, RED observed
-  live for each: T1 six `AttributeError`s · T2/T3/T5/T6 `ModuleNotFoundError` · T4
-  `ImportError` · T7 renamed-symbol `AttributeError` + limits `AttributeError` · T10 the
-  guard's 12 live offenders · T11 the exact 3 mypy errors at `:30/:77/:57`. T8's RED was
-  observed POST-HOC (module moved aside → ImportError → restored) because its tests were
-  written before the module but first run after it — stated here rather than claimed
-  clean. Domain skills read per the plan's §2 list.
-  look-back: what did I miss — the RED observation on T8 slipped and had to be
-  reconstructed; cheap to fix, but the habit broke exactly once. Nothing was written to
-  make a test pass: two test-side corrections were made (checker DB fixtures were
-  newborn-in-grace; conductor "total silence" assertions predated a free
-  `claude --version` call) and both were NARROWED to what the code actually guarantees,
-  never weakened to accommodate the code.
-- [x] Step 3 (verify before done): DONE — every task's proving command run FRESH and
-  UNPIPED with exit codes read. Final gate: `uv run pytest tests/` → 7633 passed,
-  1 xfailed, exit 0 · `uv run mypy tooling/selfheal/` → 26 files clean, exit 0 ·
-  `ruff check` over the phase's changed `.py` files → clean, exit 0. Live smokes: T2
-  journal insert→duplicate→delete against the real DB · T4 11 plugins, CLI 2.1.217, 191
-  memory files · T9 a full no-LLM Saturday pass (run 2 `completed`: 144 estate rows, 12
-  packages, 191 memories, 2 drift proposals, 73 sessions mined, 872 KB dump) · T10 live
-  migration of 59 rows.
-  look-back: `set -o pipefail` used on the final gate so a `| tail` could not report its
-  own exit code (the `bb03c631` trap). Re-checked that every "green" claim in this ledger
-  has its command output behind it.
-- [x] Step 4 (checkpoint commits): DONE — one commit per task, `2d2ccc09` … `2ac07b10`.
-  look-back: caught myself using `git add -u` on T7, which swept three UNRELATED dirty
-  files (conveyor-5 case bank, dry-4 brief, kpi.json) into the commit. Found it by reading
-  `git show --stat`, undone with `reset --soft` and re-committed clean as `2fad888f`, and
-  journaled as repair 66 (same class as retro18-p8). Every later commit is path-scoped and
-  those three files remain untouched in the working tree — they are not this phase's.
-- [x] Step 5 (divergence / scope): DONE — three divergences, each handled openly, none
-  silent. (a) The plan's 9-kwarg `record_package_update` breaks ruff's PLR0913 house cap;
-  resolved with the codebase's own established `# noqa: PLR0913 — plan-pinned seam
-  signature` idiom (precedent: `libs/doctor_link`, `libs/flows/observer_proposals.py`)
-  rather than amending the plan. (b) The `claude_shim` fixture moved from
-  `engine/conftest.py` up to the shared selfheal conftest so T4 could reuse it — test
-  infra the plan implied but did not spell out. (c) `default_project_dirs()` gained an
-  override argument: the conductor's miner leg scanned the REAL `~/.claude/projects`
-  regardless of injected config, which made tests touch live data. Owner-governed edits
-  (CLAUDE.md, `/process-retro`, dev-post-work, dev-hand-off, harden self-check) touched
-  ONLY the lines design §I + Clarify 1/2 enumerate; listed as applied-sync in the
-  hand-off's owner block.
-  look-back: no file outside the plan's named set was touched except those three, and each
-  is recorded here rather than left to be discovered in a diff.
-- [x] Step 6 (pre-hand-off self-audit): DONE — `try-except` over the whole ф4 diff:
-  narrowed `read_installed_plugins` (it caught `KeyError`/`TypeError` around its own shape
-  access — real by-catch risk) and split the DB dump's `mkdir` from its `pg_dump` so each
-  failure names itself; the conductor's three `except Exception` guards were KEPT
-  deliberately (documented batch/close-out boundaries that log and continue).
-  `tighten-types`: `artifacts.rot_speed` was a bare `str | None` against a closed CHECK
-  set → now the `RotSpeedName` Literal with a narrowing read at the DB boundary. Both
-  re-verified green (`2ac07b10`).
-  DOC SKILLS INVOKED: `harden-skill/spec-template.md` — Read IN FULL, build procedure §1–6
-  followed, self-review gate run (every cited `file·symbol` re-grepped by script → "ALL
-  CITATIONS RESOLVE"; English-only checked programmatically; H1 + description line
-  present) → synced `docs/system/tooling/selfheal.md` (NEW). `user-template.md` and
-  `brain-template.md` are N/A with mechanical proof: ф4 changed no `apps/**` and no
-  `ai/**` path in its commit range, so there is no manager-facing surface and no brain.
-  `/prove-pure-move` N/A — a logic-changing phase, not a mechanical move.
-  look-back: the spec is the one artifact with no test proving its content true, so I
-  added two floor locks (`test_tooling_specs_present_and_substantive`,
-  `test_selfheal_spec_carries_the_owner_section`) — the FEATURES index scans only
-  `apps/`+`libs/`, so `docs/system/tooling/` would otherwise carry no guard at all.
-- [x] Step 7 (finish): DONE — this ledger, then the hand-off set to `NEXT: Post-work`
-  with the ф4 checklist ticked and the backlog row synced, committed together.
-  look-back: re-checked the 13 task commits against the plan's task graph (all present,
-  in dependency order); confirmed the three pre-existing dirty docs are still unstaged;
-  confirmed `tooling/selfheal/backups/` is still gitignored and untracked after the live
-  dump wrote into it.
-
-## Evidence appendix
-
-- **Timer (Clarify 16, verify-only):** `diff` of repo unit vs `/etc/systemd/system/` —
-  EMPTY for both `.timer` and `.service`; `systemctl list-timers` → next run
-  Sat 2026-07-25 00:02 UTC (= 03:00 Kyiv). The `--skip-retro` → `--skip-works` rename is
-  safe: the installed ExecStart passes no skip flag.
-- **Dead-file sweep:** `grep -rn process_retro_weekly tooling/ tests/` → empty;
-  `test_no_references_to_dead_accumulators` green and RED-proven non-vacuous (a planted
-  reference in `journal.py` made it fail; removed afterwards).
-- **Live DB after the phase:** 59 `obs-md-*` rows migrated, repair 66 journaled from this
-  session, run 2 `completed`, dump `selfheal-2026-07-22.sql.gz` written.
+- [x] Step 0: DONE — full suite `pytest tests/` → `7633 passed, 1 xfailed` (33.5s); test diff
+  of the range read: removed retro-cost assertions replaced by works-cost tests (owner-approved
+  mechanism swap), "shim never invoked" strengthened to `_assert_no_paid_session`; no weakened
+  assertions. look-back: re-checked every deletion hunk in the −167 test lines, not just the
+  headline files — the engine/conftest.py deletion was a verbatim move into the shared conftest.
+- [x] Step 1: DONE — ruff clean, format clean (31 files); one mypy error
+  (`test_checker.py:42` `rot_speed: str | None` vs `RotSpeedName`) fixed in `ebf86b38`;
+  re-run clean, 18 checker tests green. look-back: ran the tools on ALL changed files from the
+  range, not `git diff HEAD` (which was empty after Execute committed everything).
+- [x] Step 2: DONE — triggered: `/db-audit` (17 new SQL statements) → clean ($1 binding
+  everywhere, all queried columns covered by ф1 indexes, weekly-batch scale); spec self-review
+  gate for `docs/system/tooling/selfheal.md` → all cited symbols re-grepped and live, floor
+  test present. NOT triggered: `/mock-sync` (no bot.* / aiogram), `/e2e` (no feature flow),
+  `/perf` (offline weekly batch, no hot path). look-back: the three multi-word grep "misses"
+  in my sweep were my own shell quoting — re-checked each individually before believing them.
+- [x] Step 3: DONE — `tooling/dry/check.sh` → GREEN; delta read: 0 new symbols, 0 card
+  candidates; hatches 0 (+0); probe cross-check recorded `hit` (0 new jscpd pairs vs 2 Plan
+  reuse probes) → runs 43 · hits 7 · misses 1; backlog `### dry` sweep: no rows exist.
+  look-back: kpi.json dirtied by the recorder was committed with the step-1..5 fixes, not left
+  to leak into the docs commit.
+- [x] Step 4: DONE — property tests green (14: sanitize, parse_json_result fuzz, checker);
+  mutation analysis over checker/retro/packages/archive/conductor decision points — one
+  surviving mutant found (`retro.py` `>=` at exactly 30 days) → boundary test added
+  (`test_exactly_thirty_days_is_already_holding`), 15 retro tests green (`ebf86b38`).
+  look-back: boundary tests existed for grace 13/14 and veto 1/2 — the holding boundary was
+  the only tested-at-31-only comparison.
+- [x] Step 5: DONE — radon avg A, one C(15) `mine_window` (fixed by simplifier at step 6:
+  → B(7)); vulture ≥80: none; bandit -ll: none; `pip-audit`: no known CVEs; secret scan of
+  the diff: only token-count fields; tighten-types: no `Any`/bare dicts in prod modules;
+  try-except: all narrow (`OSError`/`SubprocessError`), 4 documented batch-boundary
+  supervisors intentional. look-back: bandit low-severity subprocess usage is the machine's
+  job (pg_dump, git) — checked each call site has check=False+timeout instead of dismissing.
+- [x] Step 6: DONE — 6 reviewers dispatched on the sha list (Sonnet, mutators in worktrees
+  with `PG_TEST_NS`): code-reviewer 0 findings · silent-failure-hunter 5 (all verified real,
+  all fixed in `a13d2bc5`) · type-design 4 (3 fixed in `a13d2bc5`; typed works seam deferred
+  → journal repair 130) · comment-analyzer 1 (rollback comment made honest; sha-pin gap →
+  journal repair 131) · code-simplifier 2 applied (`e764ab1d`, mine_window C15→B7) ·
+  pr-test-analyzer 6 (2 must-fix fixed with tests in `a13d2bc5`; lock-held test added;
+  2 low-yield deferred with reason in hand-off). Both mutator worktrees spawned on stale
+  `main` (`6478d6c4`) — rebuilt at `9ece864f` by hand, agents re-pointed. Worktrees removed +
+  pruned, branches deleted before this commit. look-back: harvested the simplifier BEFORE
+  editing the same files in main (no conflicting churn); re-checked `git worktree list` shows
+  only the main checkout.
+- [x] Step 7: DONE — after all fixes: `pytest tests/` → `7640 passed, 1 xfailed` (29.7s);
+  ruff + format + mypy clean over `tooling/selfheal/` + `tests/tooling/selfheal/`.
+  look-back: the +7 test delta reconciles exactly (5 packages + 1 retro boundary + 1 lock).
+- [x] Step 8: DONE — fixes committed: `ebf86b38` (step-1..5), `e764ab1d` (simplifier),
+  `a13d2bc5` (reviewer findings); the two inherited dirty docs dispositioned as their own
+  commits per the ф4 hand-off's instruction: `a5ff0597` (conveyor-5 case bank), `a18f01d2`
+  (dry-4 brief revision); `9ece864f` (dry-gate regen). look-back: each commit path-scoped
+  (the ф4 `git add -u` lesson); read each commit's own stat after committing.
+- [x] Step 9: DONE — citation-sweep: `2026-07-22-selfheal-f4-plan.md` → 3 hits (backlog ф4
+  row — deleted here; ledger.md — rewritten here; handoff/selfheal.md — re-seeded here), 0
+  hits elsewhere in docs/.claude/ai/apps/libs; hand-off path survives as the ф5 seed so the
+  design's references stay live. Plan deleted (`git rm`), ф4 backlog row deleted, ф5 row →
+  NEXT: Plan, ф5 hand-off seeded from design §C/§D/§I (no stage ticked). Orphan sweep: every
+  plans/ + handoff/ file has a backlog row. Worktree-branch sweep: no `worktree-agent-*`
+  branches remain (both deleted after harvest). Observations journaled this session: 2
+  (repairs 130, 131). look-back: the design doc is NOT deleted — it serves ф5–ф9 until ф9's
+  Post-work; re-checked the seed carries ф4's owner-waiting residuals so nothing lives only
+  in this session's memory.
