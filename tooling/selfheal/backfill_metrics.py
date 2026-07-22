@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Sequence
-from datetime import UTC, datetime
 from pathlib import Path
 
 import asyncpg
@@ -19,7 +18,7 @@ import structlog
 
 from libs.core.logging_config import setup_logging
 from tooling.selfheal.db.pool import open_selfheal_pool
-from tooling.selfheal.miner import SessionStats, mine_session
+from tooling.selfheal.miner import mine_session, write_session_metrics
 from tooling.selfheal.store import SelfhealStore
 
 logger = structlog.get_logger(__name__)
@@ -41,40 +40,6 @@ def default_project_dirs() -> tuple[Path, ...]:
     return tuple(sorted(set(found)))
 
 
-async def _write_session(
-    store: SelfhealStore, stats: SessionStats, project_dir: Path
-) -> int:
-    recorded_at = stats.ended_at or datetime.now(UTC)
-    meta: dict[str, object] = {
-        "stage": stats.stage,
-        "session_id": stats.session_id,
-        "source": _SOURCE,
-        "project_dir": project_dir.name,
-    }
-    points: list[tuple[str, float | None]] = [
-        ("stage_output_tokens", stats.output_tokens),
-        ("stage_fresh_input_tokens", stats.fresh_input_tokens),
-        ("stage_wall_seconds", stats.wall_seconds),
-    ]
-    for name, value in points:
-        await store.insert_metric(
-            scope="session",
-            name=name,
-            value=value,
-            recorded_at=recorded_at,
-            meta=meta,
-        )
-    for skill, count in stats.skill_runs:
-        await store.insert_metric(
-            scope="session",
-            name="skill_run",
-            value=count,
-            recorded_at=recorded_at,
-            meta=meta | {"skill": skill},
-        )
-    return len(points) + len(stats.skill_runs)
-
-
 async def backfill(pool: asyncpg.Pool, project_dirs: Sequence[Path]) -> int:
     """Re-mine every session record into metrics; returns rows written."""
     logger.info(
@@ -92,7 +57,7 @@ async def backfill(pool: asyncpg.Pool, project_dirs: Sequence[Path]) -> int:
             if stats is None:
                 continue
             sessions += 1
-            rows += await _write_session(store, stats, project_dir)
+            rows += await write_session_metrics(store, stats, project_dir, _SOURCE)
     logger.info(
         "metrics_backfill_completed",
         run_label="f1-provision",
