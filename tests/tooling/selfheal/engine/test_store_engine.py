@@ -1,0 +1,105 @@
+"""Engine-side writes on SelfhealStore: runs, verdicts, decoy stamp, probe."""
+
+from __future__ import annotations
+
+import asyncpg
+
+from tooling.selfheal.db.migrate import run_selfheal_migrations
+from tooling.selfheal.model import FoundBy, RepairStatus
+from tooling.selfheal.store import (
+    AttemptResult,
+    RepairSeed,
+    RunResult,
+    SelfhealStore,
+)
+
+
+async def _store(pool: asyncpg.Pool) -> SelfhealStore:
+    await run_selfheal_migrations(pool)
+    return SelfhealStore(pool)
+
+
+async def test_insert_and_finish_run_records_honest_remainder(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    store = await _store(selfheal_pool)
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+    await store.finish_run(
+        run_id,
+        RunResult(
+            status="completed",
+            planned=3,
+            done=1,
+            skipped=2,
+            limit_hit="budget",
+            tokens=1234,
+            cost_usd=0.5,
+            meta={"note": "t"},
+        ),
+    )
+    row = await selfheal_pool.fetchrow("SELECT * FROM runs WHERE id = $1", run_id)
+    assert row is not None
+    assert row["status"] == "completed"
+    assert (row["planned"], row["done"], row["skipped"]) == (3, 1, 2)
+    assert row["limit_hit"] == "budget"
+    assert row["finished_at"] is not None
+
+
+async def test_repair_seed_probe_column_and_attempt_result(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    store = await _store(selfheal_pool)
+    rid = await store.insert_repair_seed(
+        RepairSeed(
+            seed_key="t-probe-1",
+            found_by=FoundBy.CHECKER,
+            repair_class="test",
+            red_evidence="e",
+            status=RepairStatus.OPEN,
+            probe="cmd: true",
+        )
+    )
+    assert rid is not None
+    probe = await selfheal_pool.fetchval(
+        "SELECT probe FROM repairs WHERE id = $1", rid
+    )
+    assert probe == "cmd: true"
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+    await store.record_attempt_result(
+        rid,
+        AttemptResult(
+            attempts=1,
+            status="fixed",
+            verdict="green",
+            verifier_model="claude-sonnet-5",
+            green_tier="fact",
+            commit_sha="deadbeef",
+            action="stub fix",
+            tokens=10,
+            cost_usd=0.01,
+            run_id=run_id,
+            provisional_until_uses=None,
+        ),
+    )
+    row = await selfheal_pool.fetchrow("SELECT * FROM repairs WHERE id = $1", rid)
+    assert row is not None
+    assert row["status"] == "fixed" and row["verdict"] == "green"
+    assert row["run_id"] == run_id and row["attempts"] == 1
+
+
+async def test_stamp_decoy_merges_meta(selfheal_pool: asyncpg.Pool) -> None:
+    store = await _store(selfheal_pool)
+    rid = await store.insert_repair_seed(
+        RepairSeed(
+            seed_key="t-decoy-1",
+            found_by=FoundBy.CHECKER,
+            repair_class="decoy",
+            red_evidence="e",
+            status=RepairStatus.OPEN,
+            probe="text: fake",
+        )
+    )
+    assert rid is not None
+    await store.stamp_decoy(rid)
+    meta = await selfheal_pool.fetchval("SELECT meta FROM repairs WHERE id = $1", rid)
+    assert meta["decoy"] is True and meta["seed_key"] == "t-decoy-1"

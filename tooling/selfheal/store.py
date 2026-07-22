@@ -54,7 +54,39 @@ class RepairSeed:
     status: RepairStatus
     provenance: Provenance = Provenance.OWN_SESSION
     artifact_path: str | None = None
+    probe: str | None = None
     meta: dict[str, object] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class RunResult:
+    """A run's closing numbers — the honest remainder (D22)."""
+
+    status: str
+    planned: int
+    done: int
+    skipped: int
+    limit_hit: str | None
+    tokens: int
+    cost_usd: float
+    meta: dict[str, object] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class AttemptResult:
+    """One repair attempt's outcome, as the conductor records it."""
+
+    attempts: int
+    status: str
+    run_id: int
+    tokens: int
+    cost_usd: float
+    verdict: str | None = None
+    verifier_model: str | None = None
+    green_tier: str | None = None
+    commit_sha: str | None = None
+    action: str | None = None
+    provisional_until_uses: int | None = None
 
 
 def _clean(value: str | None) -> str | None:
@@ -91,8 +123,9 @@ RETURNING id
 
 _INSERT_REPAIR = """\
 INSERT INTO repairs (
-    artifact_id, found_by, repair_class, provenance, red_evidence, status, meta
-) VALUES ($1, $2, $3, $4, $5, $6, $7)
+    artifact_id, found_by, repair_class, provenance, red_evidence, status,
+    probe, meta
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 RETURNING id
 """
 
@@ -146,6 +179,7 @@ class SelfhealStore:
                 seed.provenance.value,
                 sanitize_for_db(seed.red_evidence),
                 seed.status.value,
+                _clean(seed.probe),
                 _clean_meta(meta),
             )
         except asyncpg.UniqueViolationError:
@@ -202,3 +236,60 @@ class SelfhealStore:
             "SELECT value FROM state WHERE key = $1", sanitize_for_db(key)
         )
         return value
+
+    async def insert_run(self, *, run_type: str, triggered_by: str) -> int:
+        """Open a run row (status defaults to 'running') and return its id."""
+        run_id: int = await self._pool.fetchval(
+            "INSERT INTO runs (run_type, triggered_by) VALUES ($1, $2) RETURNING id",
+            sanitize_for_db(run_type),
+            sanitize_for_db(triggered_by),
+        )
+        return run_id
+
+    async def finish_run(self, run_id: int, result: RunResult) -> None:
+        """Close a run with its honest remainder (D22: planned/done/skipped)."""
+        await self._pool.execute(
+            "UPDATE runs SET finished_at = now(), status = $2, planned = $3, "
+            "done = $4, skipped = $5, limit_hit = $6, tokens = $7, "
+            "cost_usd = $8, meta = meta || $9 WHERE id = $1",
+            run_id,
+            sanitize_for_db(result.status),
+            result.planned,
+            result.done,
+            result.skipped,
+            _clean(result.limit_hit),
+            result.tokens,
+            result.cost_usd,
+            _clean_meta(result.meta),
+        )
+
+    async def record_attempt_result(
+        self, repair_id: int, result: AttemptResult
+    ) -> None:
+        """Record one fixer+verifier attempt outcome on a repair row."""
+        await self._pool.execute(
+            "UPDATE repairs SET attempts = $2, status = $3, verdict = $4, "
+            "verifier_model = $5, green_tier = $6, commit_sha = $7, "
+            "action = $8, tokens = $9, cost_usd = $10, run_id = $11, "
+            "provisional_until_uses = $12, updated_at = now() WHERE id = $1",
+            repair_id,
+            result.attempts,
+            sanitize_for_db(result.status),
+            _clean(result.verdict),
+            _clean(result.verifier_model),
+            _clean(result.green_tier),
+            _clean(result.commit_sha),
+            _clean(result.action),
+            result.tokens,
+            result.cost_usd,
+            result.run_id,
+            result.provisional_until_uses,
+        )
+
+    async def stamp_decoy(self, repair_id: int) -> None:
+        """Mark a repair as a decoy AFTER the run (never during it — C2/C3)."""
+        await self._pool.execute(
+            "UPDATE repairs SET meta = meta || '{\"decoy\": true}'::jsonb, "
+            "updated_at = now() WHERE id = $1",
+            repair_id,
+        )
