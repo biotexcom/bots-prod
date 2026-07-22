@@ -1159,11 +1159,23 @@ as the proven retro script).
 - `@dataclass(frozen=True, slots=True) class RunSummary:` `run_id: int`, `status: str`,
   `planned: int`, `done: int`, `skipped: int`, `limit_hit: str | None`,
   `cost_usd: float`, `tokens: int`, `doors: str`, `breaker_tripped: bool`
-- `async run_conductor(*, run_type: str, triggered_by: str,
-  limits: EngineLimits = FROZEN_LIMITS, repo_root: Path = _REPO_ROOT,
-  claude_bin: str = "claude", holdback: Path = HOLDBACK_DIR,
-  skip_retro: bool = False, skip_estate_refresh: bool = False,
-  dsn_env: str = "SELFHEAL_DATABASE_URL") -> RunSummary`
+- `@dataclass(frozen=True, slots=True) class ConductorConfig:` `run_type: str`,
+  `triggered_by: str`, `limits: EngineLimits = FROZEN_LIMITS`,
+  `repo_root: Path = _REPO_ROOT`, `claude_bin: str = "claude"`,
+  `holdback: Path = HOLDBACK_DIR`, `lock_path: Path = DEFAULT_LOCK_PATH`,
+  `skip_retro: bool = False`, `skip_estate_refresh: bool = False`
+- `async run_conductor(config: ConductorConfig, *, pool: asyncpg.Pool | None = None)
+  -> RunSummary` — opens (and closes) the live pool when `pool` is None; an INJECTED pool
+  is used as-is and never closed by the conductor.
+
+**AMENDED at Execute 2026-07-22 (was: nine keyword args incl. `dsn_env`).** Same ruff
+`PLR0913` cap + shrink-only noqa ratchet as T2 — nine args does not fit, so the knobs
+travel as a frozen config object. Two substantive changes came with it: (1) `dsn_env` is
+GONE — `open_selfheal_pool()` already reads `SELFHEAL_DATABASE_URL` itself and takes no
+argument, so the parameter could never have been honoured; tests inject a `pool` instead
+(the throwaway `selfheal_pool` fixture), which is also the repo's DI norm. (2) `lock_path`
+is now configurable — the run lock defaults to a fixed `/tmp` path, and xdist workers
+running conductor tests in parallel would otherwise fight over one real lock file.
 - CLI: `python -m tooling.selfheal.engine.conductor [--run-type saturday|manual]
   [--skip-retro]` (argparse; `setup_logging(json_logs=False)`; run_type default
   `saturday`, triggered_by `timer` / `owner` for manual).
@@ -1174,8 +1186,20 @@ with `run_id`):
 2. Open pool (`open_selfheal_pool`), `run_selfheal_migrations`, `insert_run` →
    bind `run_id`.
 3. `try:` under `asyncio.timeout(limits.run_wall_clock_s)`:
-   a. estate refresh: `seed_estate(pool, repo_root=…, home=Path.home()/".claude")`
-      (unless `skip_estate_refresh`) — keeps the registry complete every run (T11).
+   a. estate refresh: `seed_estate(pool, repo_root=…, home=Path.home()/".claude",
+      close_doors=False)` (unless `skip_estate_refresh`) — keeps the registry complete
+      every run (T11).
+      **AMENDED at Execute 2026-07-22 — `close_doors` parameter ADDED to `seed_estate`
+      (default `True`, so ф1's provisioning behaviour and T11's rerun are unchanged).**
+      Defect caught while wiring this step: `seed_estate` UNCONDITIONALLY runs
+      `set_state("doors","closed", changed_by="f1-seed")` (seed_estate.py:182) — that is
+      ф1 PROVISIONING behaviour, not per-run behaviour. Calling it at every run start
+      would slam the doors shut immediately before step 3c reads them, so the repair loop
+      could NEVER run, and every Saturday run would silently erase an owner's reopen —
+      while "reopening is the OWNER's alone" (selfheal ruler). The conductor therefore
+      refreshes the registry WITHOUT touching the breaker. Today's live value is already
+      `closed|f1-seed`, so nothing observable changes until the owner reopens; this is a
+      latent defect that would have surfaced exactly once, on the first real run.
    b. retro workload (unless `skip_retro`): `asyncio.to_thread(subprocess.run,
       ["bash", "tooling/selfheal/scripts/process_retro_weekly.sh"], …,
       timeout=limits.retro_timeout_s)` — nonzero exit logged
