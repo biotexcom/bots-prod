@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -10,6 +11,7 @@ import pytest
 import structlog
 
 from tooling.selfheal.db.migrate import run_selfheal_migrations
+from tooling.selfheal.engine import conductor as conductor_mod
 from tooling.selfheal.engine.conductor import ConductorConfig, run_conductor
 from tooling.selfheal.engine.limits import EngineLimits
 from tooling.selfheal.model import FoundBy, Kind, RepairStatus, World
@@ -65,6 +67,10 @@ def _config(
         "lock_path": tmp_path / "conductor.lock",
         "skip_works": True,
         "skip_estate_refresh": True,
+        # Never let a test touch the REAL estate or write real backups.
+        "backups_dir": tmp_path / "backups",
+        "projects_dir": tmp_path / "projects",
+        "plugins_dir": tmp_path / "plugins",
     }
     return ConductorConfig(**(defaults | over))  # type: ignore[arg-type]
 
@@ -96,6 +102,20 @@ async def _open_doors(pool: asyncpg.Pool) -> None:
     )
 
 
+def _assert_no_paid_session(sentinel: Path) -> None:
+    """No fixer/verifier ran.
+
+    The package registry legitimately calls `claude --version` (free, no
+    tokens, no session), so the invariant that matters is that no PROMPTED
+    session (`-p`) was launched — not that the binary was never touched.
+    """
+    if not sentinel.exists():
+        return
+    lines = sentinel.read_text(encoding="utf-8").splitlines()
+    prompted = [line for line in lines if line.startswith("-p ") or " -p " in line]
+    assert prompted == [], f"a paid session was launched: {prompted}"
+
+
 def _write_decoy(holdback: Path) -> None:
     (holdback / "decoys").mkdir(parents=True, exist_ok=True)
     (holdback / "decoys" / "d.md").write_text(_DECOY_FILE, encoding="utf-8")
@@ -123,7 +143,7 @@ async def test_doors_closed_launches_no_fixer(
     assert summary.status == "completed"
     assert summary.planned == 0 and summary.done == 0
     assert summary.doors == "closed"
-    assert not sentinel.exists()  # the shim was never invoked
+    _assert_no_paid_session(sentinel)
     events = [entry["event"] for entry in logs]
     assert "engine_run_started" in events
     assert "repair_loop_skipped_doors_closed" in events
@@ -455,8 +475,6 @@ async def test_owner_foreign_live_claim_skips_the_repair_loop(
 ) -> None:
     # M5: the machine must never edit the checkout while the owner's own
     # session holds it — doors OPEN, yet zero fixers may launch.
-    import tooling.selfheal.engine.conductor as conductor_mod
-
     await _seed_repair(selfheal_pool, probe="cmd: true")
     await _open_doors(selfheal_pool)
     monkeypatch.setattr(
@@ -472,7 +490,7 @@ async def test_owner_foreign_live_claim_skips_the_repair_loop(
 
     assert summary.status == "completed"
     assert summary.planned == 0 and summary.done == 0
-    assert not sentinel.exists()  # no fixer, no verifier — total silence
+    _assert_no_paid_session(sentinel)  # no fixer, no verifier
     assert "repair_loop_skipped_owner_live" in [e["event"] for e in logs]
 
 
@@ -613,3 +631,135 @@ async def test_decoys_are_evaluated_even_when_the_run_times_out(
         ["pgrep", "-f", "sleep 3672"], capture_output=True, text=True, check=False
     )
     assert survivors.stdout.split() == []
+
+
+async def test_full_saturday_bundle_runs_with_doors_closed(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The deterministic legs (packages, checker, miner, stamps) run even with
+    # the doors closed — only the repair loop is gated.
+    monkeypatch.setenv("CLAUDE_SHIM_RESULT", "[]")
+    (tmp_path / "plugins" / "marketplaces").mkdir(parents=True)
+    (tmp_path / "plugins" / "installed_plugins.json").write_text(
+        json.dumps(
+            {
+                "version": 2,
+                "plugins": {
+                    "p@claude-plugins-official": [
+                        {"scope": "user", "installPath": "/x", "version": "1.0.0"}
+                    ]
+                },
+            }
+        )
+    )
+    (tmp_path / "projects").mkdir()
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    await store.set_state("doors", "closed", reason="test", changed_by="test")
+    # a stale artifact citing a path that does not exist -> a rot finding
+    (sandbox / "art" / "stale.md").write_text(
+        "the truth lives in tooling/gone/nope.py", encoding="utf-8"
+    )
+    await store.upsert_artifact(
+        ArtifactSeed(path="art/stale.md", world=World.DEV, kind=Kind.RULE)
+    )
+    await selfheal_pool.execute(
+        "UPDATE artifacts SET valid_from = now() - interval '90 days'"
+    )
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, skip_works=False, limits=_WORKS_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    assert summary.status == "completed"
+    assert summary.doors == "closed"
+    # the rot checker found the dead citation
+    rot = await selfheal_pool.fetchval(
+        "SELECT count(*) FROM repairs WHERE repair_class = 'rot_symbol_drift'"
+    )
+    assert rot == 1
+    # the package registry gave the plugins and the CLI their passport rows
+    packages = await selfheal_pool.fetch(
+        "SELECT path FROM artifacts WHERE kind = 'package' ORDER BY path"
+    )
+    assert [r["path"] for r in packages] == [
+        "package:claude-code-cli",
+        "package:p@claude-plugins-official",
+    ]
+    row = await selfheal_pool.fetchrow(
+        "SELECT meta FROM runs WHERE id = $1", summary.run_id
+    )
+    assert row is not None
+    assert "works_cost_usd" in row["meta"]
+
+
+async def test_close_out_archives_and_dumps_even_when_the_workload_crashes(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A crashing leg marks the run failed, but the run row still closes AND
+    # the evidence is still preserved (close-out sits after finish_run).
+    def _boom(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("checker exploded")
+
+    monkeypatch.setattr(conductor_mod, "run_checker", _boom)
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    await store.set_state("doors", "closed", reason="test", changed_by="test")
+    transcript = tmp_path / "t1.jsonl"
+    transcript.write_text('{"type":"assistant"}\n', encoding="utf-8")
+    await selfheal_pool.execute(
+        "INSERT INTO repairs (found_by, repair_class, red_evidence, status, "
+        "source_session) VALUES ('checker', 'x', 'e', 'open', $1)",
+        {"transcript_path": str(transcript), "session_id": "t1"},
+    )
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, limits=_WORKS_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    assert summary.status == "failed"
+    row = await selfheal_pool.fetchrow(
+        "SELECT status FROM runs WHERE id = $1", summary.run_id
+    )
+    assert row is not None and row["status"] == "failed"
+    # the evidence survived the crash
+    assert (tmp_path / "backups" / "records" / "t1.jsonl").is_file()
+
+
+async def test_close_out_failure_never_rewrites_the_run_row(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def _boom(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("archive exploded")
+
+    monkeypatch.setattr(conductor_mod, "archive_open_repair_records", _boom)
+    await run_selfheal_migrations(selfheal_pool)
+    await SelfhealStore(selfheal_pool).set_state(
+        "doors", "closed", reason="test", changed_by="test"
+    )
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, limits=_WORKS_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    # the run was already honest before close-out ran
+    assert summary.status == "completed"
+    row = await selfheal_pool.fetchval(
+        "SELECT status FROM runs WHERE id = $1", summary.run_id
+    )
+    assert row == "completed"

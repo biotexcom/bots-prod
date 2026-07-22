@@ -22,7 +22,7 @@ import tempfile
 from collections.abc import Sequence
 from contextlib import ExitStack
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
@@ -30,6 +30,13 @@ import asyncpg
 import structlog
 
 from libs.core.logging_config import setup_logging
+from tooling.selfheal.archive import (
+    archive_open_repair_records,
+    dump_selfheal_db,
+    prune_dumps,
+)
+from tooling.selfheal.backfill_metrics import default_project_dirs
+from tooling.selfheal.checker import run_checker
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.db.pool import open_selfheal_pool
 from tooling.selfheal.engine.claude_proc import (
@@ -74,7 +81,10 @@ from tooling.selfheal.engine.worktrees import (
     create_fixer_worktree,
     remove_fixer_worktree,
 )
+from tooling.selfheal.miner import mine_window
 from tooling.selfheal.model import FoundBy, RepairStatus
+from tooling.selfheal.packages import propose_updates, refresh_package_registry
+from tooling.selfheal.retro import demote_veto_patterns, stamp_outcomes
 from tooling.selfheal.seed_estate import seed_estate
 from tooling.selfheal.store import (
     AttemptResult,
@@ -90,6 +100,8 @@ logger = structlog.get_logger(__name__)
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _PROBE_RERUN_TIMEOUT_S = 600
+#: The living miner's trailing window (a week plus a day of overlap).
+_MINER_WINDOW_DAYS = 8
 _PROVISIONAL_USES = 3
 
 # Closed sets (repo norm: StrEnum/Literal, never a bare str). The DB-mirroring
@@ -113,6 +125,9 @@ class ConductorConfig:
     lock_path: Path = DEFAULT_LOCK_PATH
     skip_works: bool = False
     skip_estate_refresh: bool = False
+    backups_dir: Path = _REPO_ROOT / "tooling/selfheal/backups"
+    projects_dir: Path = Path.home() / ".claude" / "projects"
+    plugins_dir: Path = Path.home() / ".claude" / "plugins"
 
 
 @dataclass(frozen=True, slots=True)
@@ -300,6 +315,7 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
             done=tally.done,
             skipped=tally.skipped,
         )
+        await _close_out(config, store, pool)
         structlog.contextvars.unbind_contextvars("run_id")
     return RunSummary(
         run_id=run_id,
@@ -315,6 +331,34 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
         works_cost_usd=tally.works_cost_usd,
         demoted=tally.demoted,
     )
+
+
+async def _close_out(
+    config: ConductorConfig, store: SelfhealStore, pool: asyncpg.Pool
+) -> None:
+    """Preserve the evidence after the run row is closed.
+
+    Runs AFTER `finish_run` on every exit path, each step guarded on its own:
+    the run row is already honest, and no backup failure may rewrite it.
+    """
+    try:
+        await archive_open_repair_records(
+            pool,
+            store,
+            projects_dir=config.projects_dir,
+            backups_dir=config.backups_dir,
+        )
+    except Exception:
+        logger.exception("records_archive_failed")
+    try:
+        await asyncio.to_thread(
+            dump_selfheal_db,
+            backups_dir=config.backups_dir,
+            now=datetime.now(UTC),
+        )
+        await asyncio.to_thread(prune_dumps, config.backups_dir)
+    except Exception:
+        logger.exception("db_dump_failed")
 
 
 def _final_status(status: RunRowStatus, limit_hit: LimitHit | None) -> RunRowStatus:
@@ -342,10 +386,58 @@ async def _run_workload(
             home=Path.home() / ".claude",
             close_doors=False,
         )
+    doors = await store.get_state("doors") or "unset"
+
+    # Deterministic legs ALWAYS run — they cost nothing but time, and their
+    # findings are what the (doors-gated) repair loop will later work on.
+    now = datetime.now(UTC)
+    await refresh_package_registry(
+        pool,
+        store,
+        plugins_dir=config.plugins_dir,
+        projects_dir=config.projects_dir,
+        claude_bin=config.claude_bin,
+        run_id=run_id,
+    )
+    await propose_updates(
+        pool,
+        store,
+        plugins_dir=config.plugins_dir,
+        run_id=run_id,
+        doors=doors,
+        claude_bin=config.claude_bin,
+    )
+    await run_checker(
+        pool,
+        store,
+        repo_root=config.repo_root,
+        run_id=run_id,
+        today=now.date(),
+    )
+    await mine_window(
+        pool,
+        store,
+        project_dirs=default_project_dirs(config.projects_dir),
+        since=now - timedelta(days=_MINER_WINDOW_DAYS),
+        run_id=run_id,
+        repo_root=config.repo_root,
+    )
+
+    # The LLM legs are the only ones that spend money, so they are what
+    # `skip_works` gates.
     if not config.skip_works:
         await _run_works(config, store, pool, run_id, tally)
 
-    tally.doors = await store.get_state("doors") or "unset"
+    stamps = await stamp_outcomes(pool, store, repo_root=config.repo_root, now=now)
+    demoted = await demote_veto_patterns(pool, store)
+    logger.info(
+        "retro_stamps_recorded",
+        holding=stamps.holding,
+        recurred=stamps.recurred,
+        veto_demotions=len(demoted),
+    )
+
+    tally.doors = doors
     if tally.doors != "open":
         logger.info("repair_loop_skipped_doors_closed", doors=tally.doors)
         return

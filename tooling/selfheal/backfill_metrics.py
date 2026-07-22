@@ -32,11 +32,16 @@ _PROJECT_GLOBS = (
 )
 
 
-def default_project_dirs() -> tuple[Path, ...]:
-    """The dev-work record directories: main checkout + its worktrees."""
+def default_project_dirs(projects_dir: Path | None = None) -> tuple[Path, ...]:
+    """The dev-work record directories: main checkout + its worktrees.
+
+    `projects_dir` overrides the real `~/.claude/projects` root so a caller
+    (the conductor, a test) can point the scan somewhere else.
+    """
+    root = projects_dir or _PROJECTS_DIR
     found: list[Path] = []
     for pattern in _PROJECT_GLOBS:
-        found.extend(p for p in _PROJECTS_DIR.glob(pattern) if p.is_dir())
+        found.extend(p for p in root.glob(pattern) if p.is_dir())
     return tuple(sorted(set(found)))
 
 
