@@ -2,126 +2,111 @@
 
 **Backlog row:** `docs/development/backlog.md` → «### selfheal» (bottom section) → "selfheal-ф3 — Engine".
 **Design:** `docs/development/plans/2026-07-20-selfopt-bootstrap-design.md` (READ FIRST — the ONE
-design for all nine phases; ф3 material: §3-G, D22 conductor loop + FROZEN limits, D26 model
-ladder, D29-C3 verifier independence, D21 in-the-moment rules, D25 schema).
-**Plan:** — not written yet
+design for all nine phases; ф3 material: §3-G, D20–D22, D25–D27, D29 C1–C3/M2–M9, D30).
+**Plan:** `docs/development/plans/2026-07-22-selfheal-f3-plan.md` (the zero-context executable —
+12 TDD tasks; the Execute session works from THIS file task-by-task).
 
 ## Checklist
-- [ ] Plan · commit `<hash>`
+- [x] Plan · commit `ed5917e1`
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
-selfheal-ф3 "Engine" — build `tooling/selfheal/` into the repair machine's runtime (§3-G):
-conductor script (absorbs `optimizer/scripts/process_retro_weekly.sh`; the root `optimizer/`
-dir dies as a name) · frozen limits config (D22 numbers) · run lock (no second concurrent
-run) · merge-one-at-a-time after each verdict + artifact leases (open repair row = lease) ·
-fixer launcher (deny rules on `settings*`/`.claude/hooks/**`; `--advisor claude-opus-4-8` on
-attempt 1 / Fable MAIN on attempt 2 per D26; `PG_TEST_NS=<run>-<n>`; worktree per fixer) ·
-sandboxed verifier launcher (`claude -p --disallowedTools '*' --disable-slash-commands`,
-isolated cwd, timeout, Sonnet) · decoy injector (K per run, held-back set OUTSIDE git,
-hidden post-hoc mark).
+selfheal-ф3 "Engine" — `tooling/selfheal/engine/`: a deterministic Python asyncio conductor
+(limits, run lock, leases via non-overlap batching, merge-one-at-a-time, honest remainder),
+fixer/verifier CLI launchers (D26 ladder, C1 deny rules, C3 sandbox), decoy injector, plus
+absorbing `optimizer/` (retro script moves, units become `selfheal-saturday.*`, dir dies).
+doors=closed keeps the repair loop dormant — the only live workload is the moved weekly retro.
 
-## FIRST FACT (carried from ф2 close — the env contract)
-The fixer launcher MUST set `SELFHEAL_REPAIR_ID=<repairs.id>` in the fixer's environment —
-the installed `.claude/hooks/selfheal-write-gate.sh` keys on it (today inert: nothing sets
-it). The lease it enforces = the repair's declared artifact path (`repairs.artifact_id →
-artifacts.path`, exact file or dir prefix) + `tests/**` + `others/**`. Nonexistent or
-malformed id = TOTAL write lockout (battery-c scenarios 13b/13c, added at ф2 Post-work).
+## LOCKED decisions (Plan adds; ф1/ф2 ones stand — never re-litigate)
+- ONE design serves all nine phases (D30); LIMITS FROZEN (D22 numbers, plan T1).
+- **Conductor is deterministic code** — the Opus "head" planning step is ф4 material; ф3
+  ordering is the mechanical D22 priority sort (plan Clarify 1).
+- **Verifier**: tool-less sandbox (`--disallowedTools "*" --disable-slash-commands
+  --safe-mode`, isolated cwd, Sonnet, no advisor); the CONDUCTOR performs the FACT-tier
+  probe rerun mechanically; verifier issues the verdict (Clarify 2).
+- **Probe convention**: `cmd: …` = fact tier · `text: …` = model-opinion (provisional,
+  N=3) · anything else = skipped to honest remainder (Clarify 3). All 25 currently queued
+  rows have NULL probes — today's queue legitimately processes nothing.
+- **Deny rules use `Edit(path)` form ONLY** — `Write(path)` rules are never matched by file
+  checks (official docs, verified 2026-07-22); `--settings` is NOT used for deny (silently
+  ignored when invalid in `-p` mode).
+- **Advisor**: `--advisor claude-opus-4-8` on attempt-1 HARD repairs only
+  (`meta->>'hard'='true'`); attempt 2 = `claude-fable-5` main, no advisor. Flags verified
+  live on CLI 2.1.217 (hidden from --help but accepted + pairing-validated).
+- Decoy ids stay OUT of the DB during the run (holdback file
+  `/root/selfheal-holdback/run-<id>.decoys`); decoys are NEVER merged to master; post-hoc
+  stamp + any green decoy verdict → doors close themselves (Clarify 11 + T9.h).
+- Timer re-set to `Sat 03:00 Europe/Kyiv` at absorption (D25; syntax proven via
+  systemd-analyze); units renamed `selfheal-saturday.{service,timer}`.
 
-## LOCKED decisions
-- ONE design serves all nine phases (D30) — no new design; do not re-litigate ф1/ф2.
-- LIMITS are FROZEN (D22, owner-set): 4 concurrent fixers (hard ceiling 6) · 12 repairs/run ·
-  2 attempts then forced demotion · 3h wall-clock · $10/run · 150 turns/session. Changed only
-  via an evidenced retro.
-- Verifier independence (D29-C3): verifier dispatched by conductor/DB, NEVER by the fixer;
-  verifier gets NO advisor; probe registered at trip time.
-- Model ladder (D26): attempt 1 Sonnet fixer (+Opus advisor for hard repairs, consult before
-  approach, never before-declaring-done); attempt 2 Fable main, no advisor; verifier Sonnet.
-- Circuit breaker D27.1: `state.doors` in the DB; today `doors=closed` — machine repairs stay
-  journal-only until the owner reopens. Parallelism = batches grouped by artifact NON-OVERLAP.
-- Naming `selfheal` everywhere; engine home `tooling/selfheal/` (batteries already live
-  there); machine reports stay UTC (D25).
-
-## SCOPE of next step (Plan)
-Invoke `dev-plan` → a zero-context TDD plan for ф3 at
-`docs/development/plans/2026-07-21-selfheal-f3-plan.md` (or the actual date), covering the
-§3-G component list above. Note the plan-stage rule: Plan asks the owner NOTHING.
+## SCOPE of next step (Execute)
+Work the plan task-by-task, T1→T12 (T10/T11 may interleave): engine package + tests under
+`tests/tooling/selfheal/engine/`, store extensions, retro/systemd absorption, repair-55
+close, advisor consult probe, phase audit. Every task = failing test → impl → green →
+commit (`feat(selfheal f3 T<N>): …`). Subagents forbidden for the work.
 
 ## READ-FIRST
-1. Design §3-G + D22 + D26 + D29-C3 + D21 + D25 (`2026-07-20-selfopt-bootstrap-design.md`).
-2. `.claude/hooks/selfheal-write-gate.sh` (the contract the launcher must satisfy) +
-   `tooling/selfheal/batteries/battery-c.sh` (the executable spec of every installed gate,
-   26 scenarios).
-3. selfheal DB `repairs` rows 48–55 — ф2 Post-work review findings. **48–52 FIXED
-   owner-clicked 2026-07-21 (`31ea6254`)**: the write-gate lease now requires
-   `r.status='open'` (52) — the ф3 launcher inherits this contract (a closed repair id =
-   total lockout); lib-source fail-open guarded (48), watchman missing-lib blocks (49),
-   look-back per-step (50), promise-line-scoped citations (51) — battery-c is 33 scenarios.
-   **53/54 FIXED owner-directed (`1e94aee0`)**. **55 still OPEN**: 4 estate artifacts
-   missing registry rows (watchman, lib-config-sha, selfheal.md, owner-report.md) — extend
-   the enumeration seed, natural ф3 side-task.
-4. `tooling/selfheal/seed_repairs.py` + `tooling/selfheal/store` modules (existing DB access
-   layer) — reuse, don't re-derive.
-5. `docs/development/process-observations.md` tail — the `require-selfverify.sh` false-fire
-   family (6 manifestations; workaround: split stage/commit calls, avoid trigger strings in
-   heredocs, use Edit for doc appends).
+1. The plan IN FULL — it embeds the verified CLI facts (JSON shapes, deny-rule law,
+   flag set) the code depends on; do not re-derive from memory.
+2. Design §3-G + D22 + D26 + D29-C3 (the plan's Clarify log maps each to code).
+3. `.claude/hooks/selfheal-write-gate.sh` + battery-c scenarios 9–13d (the launcher's env
+   contract) — battery-c must still pass at T12.
+4. `tooling/selfheal/store.py` (T2 modifies it — keep the sanitize choke point intact).
 
-## GOTCHAS (carried from ф2 — every one was paid for)
-- `psql -c "... RETURNING id"` prints the id THEN the command tag on a separate line — always
-  capture with `| head -1`.
-- `VAR=val command` resolves the COMMAND ITSELF via the overridden PATH — restricted-PATH
-  sandboxes need `bash` symlinked in, or exit 127 masquerades as the real failure.
-- Any battery sandbox that copies a hook must copy its SOURCED LIBS too
-  (`lib-git-classify.sh` family) — a missing lib silently disables checks (this exact family
-  is now also repairs 48/49 for the installed hooks themselves).
-- `bash tooling/dry/check.sh` self-stages its regenerated artifacts — running twice per
-  session is safe and expected.
-- Live selfheal DB is real; repo tests touch only throwaway `selfheal_test_*` on :5433;
-  battery DB scenarios insert+delete `$$`-suffixed synthetic rows so reruns never collide.
-- Two Claude sessions must never share the checkout — auxiliary/parallel work goes through
-  `claude --worktree` (claim hooks enforce).
+## GOTCHAS (this session's finds + carried)
+- `claude --help` does NOT list `--advisor`/`--max-turns` — both work (probed). Unknown
+  flags fail loud BEFORE any API call — free probes.
+- `-p` mode silently ignores invalid settings files (help text) — never carry iron in
+  `--settings`.
+- Plain `git worktree add` does NOT run `.worktreeinclude` — the launcher copies
+  `.env.test` and (for `.claude/**` artifacts) writes the harden marker itself, or the
+  installed require-harden-marker/write-gate hooks block the fixer (T6/Clarify 12).
+- Editing `.claude/commands/process-retro.md` (T10 repoint) needs the harden marker too —
+  write it, edit, commit, DELETE the marker (ф2 repair-33 lesson).
+- Cherry-pick into the MAIN checkout: guard against dirty files under the declared path —
+  the dry-4 uncommitted revision still sits in the tree (see NOT DONE).
+- `psql … RETURNING id` prints id + command tag — capture with `| head -1` (carried).
+- `VAR=val command` resolves COMMAND via the overridden PATH (carried; the T5 shim tests
+  pass the shim via `claude_bin` param instead of PATH mutation for this reason).
+- `bash tooling/dry/check.sh` self-stages regenerated artifacts — safe to run twice.
+- Live selfheal DB is real; engine tests use throwaway `selfheal_test_*` on :5433 via the
+  existing conftest fixture; T10's smoke + T11 write a few live rows (evidenced in plan).
+- Two sessions never share a checkout — parallel/aux work via `claude --worktree`.
+- `require-selfverify.sh` false-fire family (6 shapes journaled): split stage/commit
+  calls, no trigger strings in heredocs, Edit tool for doc appends.
 
 ## NOT DONE / residual (mandatory)
-- Repair 55 OPEN: 4 estate artifacts missing `artifacts` registry rows
-  (config-change-watchman.sh, lib-config-sha.sh, selfheal.md, owner-report.md) — extend the
-  enumeration seed. (48–52 fixed owner-clicked `31ea6254`; 53/54 fixed owner-directed
-  `1e94aee0`, same session — repair-53 residual: the CLAUDE.md/process.md fourth-exception
-  sync is deferred to ф5 per owner choice.)
-- `require-selfverify.sh` gate-friction: journaled (now 6 shapes), NOT fixed — hook edits
-  stay owner-button.
-- The still-open repair `retro18-p9-brain-cyrillic-guard` waits on the owner's own direction
-  (unchanged through ф1/ф2).
-- The uncommitted 2026-07-13 owner-approved revision of
-  `docs/development/plans/2026-07-10-dry-4-research-brief.md` sits in the worktree,
-  untouched by this cycle — it belongs to the dry-4 research thread; needs its own commit
-  decision by the owner/that thread.
-- process-observations this session: 1 row appended (the three new `require-selfverify.sh`
-  false-fire shapes, 2026-07-21 selfheal ф2 Post-work).
+- Execute not started — no engine code exists yet (plan only).
+- Advisor consult-event JSONL shape + token itemization: explicitly unverifiable-at-Plan
+  → plan T12 live probe (≤$1).
+- The still-open repair `retro18-p9-brain-cyrillic-guard` waits on the owner (unchanged).
+- Repair 59 (others/ sweep proposal) untouched — owner queue.
+- The uncommitted 2026-07-13 revision of `2026-07-10-dry-4-research-brief.md` still sits
+  in the main checkout (dry-4 thread's commit decision, not this cycle's) — also the live
+  reason for the plan's dirty-path cherry-pick guard.
+- `docs/development/conveyor-5-brain-case-bank.md` has uncommitted foreign edits (case
+  bank accumulator — not this cycle's file; left untouched).
+- process-observations this session: **1 row appended** (dead `others/research/` citations
+  in the long-lived design — dev-design candidate).
 
 ## Self-review (mandatory)
-- Seed grounded ONLY in the design (§3-G/D21/D22/D25/D26/D29) + the ф2 hand-off's carry
-  items + this Post-work's own DB rows — no invented progress, no stage ticked.
-- What the Post-work pass itself missed at first: the estate registry gaps (repair 55) were
-  found only WHILE journaling other rows — enumeration completeness was not on any step's
-  checklist; a registry-completeness drift-lock (artifacts rows ⊇ installed hooks + rules
-  files) would have caught it mechanically. Left as part of repair 55's fix surface.
-
-## ⚠️ Owner — proposals
-- (48–52 click DONE `31ea6254`; 53/54 DONE `1e94aee0` — owner-directed in-chat 2026-07-21,
-  nothing pending from that batch.)
-- **🔵 Repair 55** (registry gaps: watchman, lib-config-sha, selfheal.md, owner-report.md)
-  — Saturday or a ф3 side-task.
-- **🔵 `require-selfverify.sh` narrowing** (6 false-fire shapes journaled) and **🔵 hook
-  header dedup** (`require_jq`/ROOT-resolution repeated across 5 hooks — simplifier finding)
-  — Saturday/queue candidates, no urgency.
+- MISS caught late: three plan defects (shim verifier branch, harden-marker block on the
+  T10 command-file edit, decoy-merge leak) were found only at the §6 fresh-eyes pass —
+  all fixed pre-commit; the decoy-merge one is exactly the class a live run would have
+  paid for. TWICE: read the permissions doc once as a wrong page (iam.md → auth) before
+  the right one — URL guessing cost one fetch. SIMPLER: the External-API ledger could have
+  started with `claude --help` instead of doc-hunting — help + free unknown-flag probes
+  answered 80% first. TIME leak: none material beyond the wrong-page fetch.
 
 ## NEXT
-Plan — invoke `dev-plan` → `docs/development/plans/<date>-selfheal-f3-plan.md` per SCOPE
-above.
+Execute — invoke `dev-execute` → work `docs/development/plans/2026-07-22-selfheal-f3-plan.md`
+T1→T12; commits per task; then hand off to Post-work.
 
 ## OUT of scope
-ф4+ material: Saturday works (rot checker, package mechanism D23, miner, retro absorption,
-file-accumulator deaths, systemd timer), ф5 CLAUDE.md rewrite, ф6–ф9 autonomous phases.
-Prod brains, Telegram delivery (owner rejected), deploys. The pre-existing `apps/`
-ruff/jscpd debt. Fixing owner-button hooks without the click (repairs 48–52 wait for it).
+ф4+ material: rot checker, package mechanism (CLI + memory rows), miner→DB, retro
+absorption INTO Python, file-accumulator deaths + their repointing, records archive, DB
+dumps, Opus head planning step, resume-by-session-id survivability, `/mock-sync`/`/checkup`.
+ф5 CLAUDE.md rewrite. TRIAL branch mechanics. Prod brains, Telegram delivery (owner
+rejected), deploys. Fixing `require-selfverify.sh` (hooks stay owner-button). The
+pre-existing `apps/` ruff/jscpd debt.
