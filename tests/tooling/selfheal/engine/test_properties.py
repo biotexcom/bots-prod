@@ -13,7 +13,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from tooling.selfheal.engine.claude_proc import _parse_outcome, sum_model_usage_tokens
-from tooling.selfheal.engine.conductor import _read_retro_accounting
+from tooling.selfheal.engine.launchers import parse_json_result
 from tooling.selfheal.engine.repair_queue import (
     QueuedRepair,
     batch_by_nonoverlap,
@@ -144,20 +144,16 @@ def test_sum_model_usage_tokens_never_raises(usage: object) -> None:
 
 @settings(max_examples=50)
 @given(raw=_JSON_OBJECTS)
-def test_read_retro_accounting_never_fails_the_run(
-    raw: dict[str, object], tmp_path_factory: object
-) -> None:
-    import pytest
+def test_parse_json_result_never_fails_the_run_on_json(raw: dict[str, object]) -> None:
+    # Successor of the ф3 retro-log reader: a work's result text is untrusted,
+    # so ANY input must degrade to "no rows", never raise into the run.
+    assert parse_json_result(json.dumps(raw)) == []
 
-    factory = tmp_path_factory
-    assert isinstance(factory, pytest.TempPathFactory)
-    repo_root = factory.mktemp("retro-repo")
-    from datetime import UTC, datetime
 
-    log_dir = repo_root / "others" / "retro"
-    log_dir.mkdir(parents=True, exist_ok=True)
-    log = log_dir / f"{datetime.now(UTC).date().isoformat()}.json"
-    log.write_text(json.dumps(raw), encoding="utf-8")
-    cost, tokens = _read_retro_accounting(repo_root)
-    assert isinstance(cost, float)
-    assert isinstance(tokens, int)
+@settings(max_examples=50)
+@given(text=st.text())
+def test_parse_json_result_never_raises_on_arbitrary_text(text: str) -> None:
+    result = parse_json_result(text)
+
+    assert isinstance(result, list)
+    assert all(isinstance(item, dict) for item in result)

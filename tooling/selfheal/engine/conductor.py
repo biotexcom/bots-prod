@@ -4,11 +4,11 @@ Every mechanical guarantee lives HERE, in code, never in a model's
 compliance: the limits, the run lock, the leases, merge-one-at-a-time, the
 honest remainder, and the breaker. Models only propose diffs and verdicts.
 
-Order of business each run: refresh the estate registry, run the absorbed
-weekly retro, then — only if the doors are open and the owner is not working
-in the checkout — the repair loop. Today `state.doors = closed`, so the
-repair loop is dormant end-to-end and the retro is the only live workload
-(D27.2).
+Order of business each run: refresh the estate registry, run the Saturday
+works (retro, mock-sync, checkup), then — only if the doors are open and the
+owner is not working in the checkout — the repair loop. Today
+`state.doors = closed`, so the repair loop is dormant end-to-end and the
+works are the only live workload (D27.2).
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ import json
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Sequence
 from contextlib import ExitStack
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -33,9 +34,7 @@ from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.db.pool import open_selfheal_pool
 from tooling.selfheal.engine.claude_proc import (
     ClaudeOutcome,
-    coerce_float,
     run_claude,
-    sum_model_usage_tokens,
 )
 from tooling.selfheal.engine.decoys import (
     HOLDBACK_DIR,
@@ -52,8 +51,12 @@ from tooling.selfheal.engine.interlocks import (
 from tooling.selfheal.engine.interlocks import run_lock as acquire_run_lock
 from tooling.selfheal.engine.launchers import (
     VERIFIER_MODEL,
+    build_checkup_launch,
     build_fixer_launch,
+    build_mock_sync_launch,
+    build_retro_launch,
     build_verifier_launch,
+    parse_json_result,
 )
 from tooling.selfheal.engine.limits import FROZEN_LIMITS, EngineLimits
 from tooling.selfheal.engine.repair_queue import (
@@ -71,10 +74,12 @@ from tooling.selfheal.engine.worktrees import (
     create_fixer_worktree,
     remove_fixer_worktree,
 )
+from tooling.selfheal.model import FoundBy, RepairStatus
 from tooling.selfheal.seed_estate import seed_estate
 from tooling.selfheal.store import (
     AttemptResult,
     LimitHit,
+    RepairSeed,
     RunResult,
     RunRowStatus,
     SelfhealStore,
@@ -84,7 +89,6 @@ from tooling.selfheal.store import (
 logger = structlog.get_logger(__name__)
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-_RETRO_SCRIPT = "tooling/selfheal/scripts/process_retro_weekly.sh"
 _PROBE_RERUN_TIMEOUT_S = 600
 _PROVISIONAL_USES = 3
 
@@ -107,7 +111,7 @@ class ConductorConfig:
     claude_bin: str = "claude"
     holdback: Path = HOLDBACK_DIR
     lock_path: Path = DEFAULT_LOCK_PATH
-    skip_retro: bool = False
+    skip_works: bool = False
     skip_estate_refresh: bool = False
 
 
@@ -125,7 +129,7 @@ class RunSummary:
     tokens: int
     doors: str
     breaker_tripped: bool
-    retro_cost_usd: float = 0.0
+    works_cost_usd: float = 0.0
     demoted: int = 0
 
 
@@ -134,15 +138,16 @@ class _Tally:
     """Mutable run accounting shared by the concurrent fixer tasks.
 
     `cost_usd`/`tokens` count the REPAIR LOOP only — that is what the frozen
-    `run_budget_usd` cap meters. The retro's spend is tracked separately and
-    added on top at `finish_run`: full visibility without silently halving
-    Saturday's repair capacity (a live retro costs ~$4.68 of the $10 cap).
+    `run_budget_usd` cap meters. The WORKS spend (retro, mock-sync, checkup)
+    is tracked separately and added on top at `finish_run`: full visibility
+    without silently halving Saturday's repair capacity (a live retro alone
+    costs ~$4.68 of the $10 cap).
     """
 
     cost_usd: float = 0.0
     tokens: int = 0
-    retro_cost_usd: float = 0.0
-    retro_tokens: int = 0
+    works_cost_usd: float = 0.0
+    works_tokens: int = 0
     done: int = 0
     planned: int = 0
     skipped: int = 0
@@ -158,13 +163,13 @@ class _Tally:
 
     @property
     def total_cost_usd(self) -> float:
-        """The whole run's spend: repair loop + retro (see class docstring)."""
-        return self.cost_usd + self.retro_cost_usd
+        """The whole run's spend: repair loop + works (see class docstring)."""
+        return self.cost_usd + self.works_cost_usd
 
     @property
     def total_tokens(self) -> int:
-        """The whole run's tokens: repair loop + retro."""
-        return self.tokens + self.retro_tokens
+        """The whole run's tokens: repair loop + works."""
+        return self.tokens + self.works_tokens
 
 
 @dataclass(frozen=True, slots=True)
@@ -226,7 +231,7 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
             await _run_workload(config, store, pool, run_id, tally)
     except TimeoutError:
         # Assumes every INTERNAL timeout is caught and converted where it
-        # fires (run_claude, _run_retro, _rerun_probe do); only the wall-clock
+        # fires (run_claude, _run_works, _rerun_probe do); only the wall-clock
         # deadline reaches here. A future await that leaks a builtin
         # TimeoutError would be mis-recorded as limit_hit="time".
         tally.limit_hit = "time"
@@ -272,14 +277,16 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
                 done=tally.done,
                 skipped=tally.skipped,
                 limit_hit=tally.limit_hit,
-                # The run row carries the WHOLE spend (repairs + retro);
-                # meta.retro_cost_usd shows how much of it was the retro.
+                # The run row carries the WHOLE spend (repairs + works);
+                # meta.works_cost_usd shows how much of it was the works.
                 tokens=tally.total_tokens,
                 cost_usd=tally.total_cost_usd,
                 meta={
                     "doors": tally.doors,
                     "breaker_tripped": tally.breaker_tripped,
-                    "retro_cost_usd": tally.retro_cost_usd,
+                    "works_cost_usd": tally.works_cost_usd,
+                    # kept for continuity with the ф3 run rows
+                    "retro_cost_usd": tally.works_cost_usd,
                     # attempted-and-failed-out is part of the honest
                     # remainder: planned = done + skipped + demoted + open.
                     "demoted": tally.demoted,
@@ -305,7 +312,7 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
         tokens=tally.total_tokens,
         doors=tally.doors,
         breaker_tripped=tally.breaker_tripped,
-        retro_cost_usd=tally.retro_cost_usd,
+        works_cost_usd=tally.works_cost_usd,
         demoted=tally.demoted,
     )
 
@@ -335,11 +342,8 @@ async def _run_workload(
             home=Path.home() / ".claude",
             close_doors=False,
         )
-    if not config.skip_retro:
-        await _run_retro(config)
-        tally.retro_cost_usd, tally.retro_tokens = _read_retro_accounting(
-            config.repo_root
-        )
+    if not config.skip_works:
+        await _run_works(config, store, pool, run_id, tally)
 
     tally.doors = await store.get_state("doors") or "unset"
     if tally.doors != "open":
@@ -367,64 +371,174 @@ async def _run_workload(
     await _run_repair_loop(config, store, pool, run_id, tally, frozenset(planted))
 
 
-async def _run_retro(config: ConductorConfig) -> None:
-    logger.info("retro_workload_started")
-    try:
-        result = await asyncio.to_thread(
-            subprocess.run,
-            ["bash", _RETRO_SCRIPT],
-            cwd=config.repo_root,
-            capture_output=True,
-            text=True,
-            timeout=config.limits.retro_timeout_s,
-            check=False,
-        )
-    except subprocess.TimeoutExpired:
-        # A stuck retro degrades exactly like a bad exit: the retro owns its
-        # own report fallback, and the repair loop must still get its turn.
-        logger.warning(
-            "retro_workload_timeout", timeout_s=config.limits.retro_timeout_s
-        )
-        return
-    if result.returncode != 0:
-        # The retro owns its own report fallback; a bad exit never kills the run.
-        logger.warning(
-            "retro_workload_failed",
-            returncode=result.returncode,
-            stderr=result.stderr[:500],
-        )
-        return
-    logger.info("retro_workload_completed")
+# --- Saturday works (ф4) --------------------------------------------------
+# Proposal rows the retro reasons over, and the stage medians that tell it
+# where the time actually goes.
+_DIGEST_ROWS = """\
+SELECT id, repair_class, red_evidence FROM repairs
+WHERE status = 'proposal' ORDER BY id
+"""
+
+_DIGEST_MEDIANS = """\
+SELECT meta ->> 'stage' AS stage, name,
+       percentile_cont(0.5) WITHIN GROUP (ORDER BY value) AS median
+FROM metrics
+WHERE scope = 'session' AND value IS NOT NULL AND meta ? 'stage'
+GROUP BY 1, 2 ORDER BY 1, 2
+"""
+
+_DIGEST_MAX_ROWS = 50
+_DIGEST_MAX_CHARS = 500
 
 
-def _read_retro_accounting(repo_root: Path) -> tuple[float, int]:
-    """Read the retro's own cost/tokens from the log its script writes.
+def build_retro_digest(
+    rows: Sequence[asyncpg.Record], medians: Sequence[asyncpg.Record]
+) -> str:
+    """Render the retro's inputs, truncating HONESTLY (never silently)."""
+    lines: list[str] = ["OBSERVATIONS (id | class | evidence):"]
+    for row in rows[:_DIGEST_MAX_ROWS]:
+        evidence = (row["red_evidence"] or "")[:_DIGEST_MAX_CHARS]
+        lines.append(f"{row['id']} | {row['repair_class']} | {evidence}")
+    if len(rows) > _DIGEST_MAX_ROWS:
+        lines.append(f"... and {len(rows) - _DIGEST_MAX_ROWS} more rows")
+    if not rows:
+        lines.append("(none)")
 
-    The retro runs its own `claude -p` and logs the result JSON to
-    `others/retro/<date>.json` — without this read that spend is invisible
-    to the run row. Fail-closed to zero: a missing or garbled log must never
-    fail the run (the retro has its own report fallback).
+    lines.append("")
+    lines.append("STAGE MEDIANS (stage | metric | median):")
+    for row in medians:
+        lines.append(f"{row['stage']} | {row['name']} | {row['median']}")
+    if not medians:
+        lines.append("(none)")
+    return "\n".join(lines)
+
+
+async def _ingest_retro(
+    store: SelfhealStore, items: list[dict[str, object]], run_id: int
+) -> int:
+    """Retro proposals become PROPOSAL rows — the owner's queue, not edits."""
+    written = 0
+    for index, item in enumerate(items):
+        evidence = f"{item.get('title', 'untitled')}: {item.get('proposal', '')}"
+        inserted = await store.insert_repair_seed(
+            RepairSeed(
+                seed_key=f"retro-{run_id}-{index}",
+                found_by=FoundBy.SELF_REVIEW,
+                repair_class="retro_proposal",
+                red_evidence=evidence,
+                status=RepairStatus.PROPOSAL,
+                meta={
+                    "run_id": run_id,
+                    "dimension": item.get("dimension"),
+                    "evidence_ids": item.get("evidence_ids"),
+                },
+            )
+        )
+        written += inserted is not None
+    return written
+
+
+async def _ingest_mock_sync(
+    store: SelfhealStore, items: list[dict[str, object]], run_id: int
+) -> int:
+    """Mock-drift findings become proposal rows; the agent never edits mocks."""
+    written = 0
+    for index, item in enumerate(items):
+        evidence = (
+            f"{item.get('kind', 'mock drift')}: {item.get('detail', '')} "
+            f"({item.get('file', 'unknown file')})"
+        )
+        inserted = await store.insert_repair_seed(
+            RepairSeed(
+                seed_key=f"mocksync-{run_id}-{index}",
+                found_by=FoundBy.CHECKER,
+                repair_class="mock_drift",
+                red_evidence=evidence,
+                status=RepairStatus.PROPOSAL,
+                meta={"run_id": run_id, "file": item.get("file")},
+            )
+        )
+        written += inserted is not None
+    return written
+
+
+async def _ingest_checkup(
+    store: SelfhealStore, items: list[dict[str, object]], run_id: int
+) -> int:
+    """`/checkup` is the SECOND unused-signal: metrics only, no proposals."""
+    now = datetime.now(UTC)
+    for item in items:
+        await store.insert_metric(
+            scope="artifact",
+            name="checkup_unused",
+            value=1,
+            recorded_at=now,
+            meta={
+                "source": "checkup",
+                "run_id": run_id,
+                "artifact": item.get("artifact"),
+                "signal": item.get("signal"),
+            },
+        )
+    return len(items)
+
+
+async def _run_works(
+    config: ConductorConfig,
+    store: SelfhealStore,
+    pool: asyncpg.Pool,
+    run_id: int,
+    tally: _Tally,
+) -> None:
+    """Run the three Saturday works; each failure DEGRADES, never kills the run.
+
+    The works are unprivileged readers of foreign text; this conductor holds
+    the DB rights and moves their sanitized output mechanically (C2 split).
     """
-    log_path = (
-        repo_root / "others" / "retro" / f"{datetime.now(UTC).date().isoformat()}.json"
+    digest = build_retro_digest(
+        await pool.fetch(_DIGEST_ROWS), await pool.fetch(_DIGEST_MEDIANS)
     )
-    if not log_path.is_file():
-        logger.warning("retro_log_missing", log_path=str(log_path))
-        return 0.0, 0
-    try:
-        raw = json.loads(log_path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError) as exc:
-        logger.warning("retro_log_unparseable", log_path=str(log_path), detail=str(exc))
-        return 0.0, 0
-    if not isinstance(raw, dict):
-        logger.warning(
-            "retro_log_unparseable", log_path=str(log_path), detail="not an object"
+    legs = (
+        (
+            "retro",
+            build_retro_launch(
+                digest, repo_root=config.repo_root, limits=config.limits
+            ),
+            _ingest_retro,
+        ),
+        (
+            "mock_sync",
+            build_mock_sync_launch(repo_root=config.repo_root, limits=config.limits),
+            _ingest_mock_sync,
+        ),
+        (
+            "checkup",
+            build_checkup_launch(repo_root=config.repo_root, limits=config.limits),
+            _ingest_checkup,
+        ),
+    )
+    for name, launch, ingest in legs:
+        logger.info("work_started", work=name)
+        outcome = await run_claude(launch, claude_bin=config.claude_bin)
+        # Works spend is recorded ON TOP of the repair budget (split
+        # accounting): it is visible, but it never eats Saturday's capacity.
+        tally.works_cost_usd += outcome.cost_usd
+        tally.works_tokens += outcome.tokens
+        if outcome.session_id is not None:
+            # Persistence, not auto-resume: the owner can `claude -p -r <id>`.
+            await store.merge_run_meta(
+                run_id, {f"{name}_session_id": outcome.session_id}
+            )
+        if not outcome.ok:
+            logger.warning("work_failed", work=name, error=outcome.error)
+            continue
+        written = await ingest(store, parse_json_result(outcome.result_text), run_id)
+        logger.info(
+            "work_completed",
+            work=name,
+            written=written,
+            cost_usd=outcome.cost_usd,
         )
-        return 0.0, 0
-    cost = coerce_float(raw.get("total_cost_usd"))
-    tokens = sum_model_usage_tokens(raw.get("modelUsage"))
-    logger.info("retro_cost_recorded", cost_usd=cost, tokens=tokens)
-    return cost, tokens
 
 
 async def _run_repair_loop(
@@ -528,6 +642,12 @@ async def _attempt_repair(
             claude_bin=config.claude_bin,
         )
         context.tally.charge(cost_usd=fixer.cost_usd, tokens=fixer.tokens)
+        if fixer.session_id is not None:
+            # Persistence, not auto-resume (Clarify 11): the owner can reopen
+            # a failed attempt with `claude -p -r <id>`.
+            await context.store.merge_repair_meta(
+                repair.repair_id, {"fixer_session_id": fixer.session_id}
+            )
         if not fixer.ok:
             logger.warning(
                 "repair_fixer_failed", repair_id=repair.repair_id, error=fixer.error
@@ -698,6 +818,11 @@ async def _ask_verifier(
                 sandbox=str(sandbox),
                 detail=str(exc),
             )
+    if outcome.session_id is not None:
+        # Persistence, not auto-resume (Clarify 11).
+        await context.store.merge_repair_meta(
+            repair.repair_id, {"verifier_session_id": outcome.session_id}
+        )
     return _parse_verdict(outcome.result_text if outcome.ok else ""), outcome
 
 
@@ -735,21 +860,21 @@ async def _main() -> None:
     parser.add_argument(
         "--run-type", choices=("saturday", "manual"), default="saturday"
     )
-    parser.add_argument("--skip-retro", action="store_true")
+    parser.add_argument("--skip-works", action="store_true")
     args = parser.parse_args()
     setup_logging(json_logs=False)
     summary = await run_conductor(
         ConductorConfig(
             run_type=args.run_type,
             triggered_by="timer" if args.run_type == "saturday" else "owner",
-            skip_retro=args.skip_retro,
+            skip_works=args.skip_works,
         )
     )
     print(
         f"run {summary.run_id}: {summary.status} — planned {summary.planned}, "
         f"done {summary.done}, skipped {summary.skipped}, "
         f"doors={summary.doors}, cost=${summary.cost_usd:.2f} "
-        f"(retro ${summary.retro_cost_usd:.2f})"
+        f"(works ${summary.works_cost_usd:.2f})"
     )
 
 

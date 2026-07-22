@@ -22,3 +22,19 @@ def test_engineering_defaults_are_sane() -> None:
     assert FROZEN_LIMITS.fixer_timeout_s < FROZEN_LIMITS.run_wall_clock_s
     assert FROZEN_LIMITS.verifier_timeout_s <= 900
     assert FROZEN_LIMITS.concurrent_fixers <= FROZEN_LIMITS.concurrent_fixers_ceiling
+
+
+def test_works_budget_caps_are_engineering_defaults() -> None:
+    # ф4 engineering picks (NOT owner numbers): each work carries its own
+    # `--max-budget-usd`. They meter the works legs only — the owner's
+    # $10 run_budget_usd still meters the REPAIR LOOP alone (split accounting).
+    assert FROZEN_LIMITS.retro_budget_usd == 8.0
+    assert FROZEN_LIMITS.mock_sync_budget_usd == 3.0
+    assert FROZEN_LIMITS.checkup_budget_usd == 2.0
+
+
+def test_works_caps_never_silently_consume_the_owner_repair_budget() -> None:
+    # the split model made structural: works caps are independent of the cap
+    # the repair loop meters, so raising one can never shrink the other.
+    assert FROZEN_LIMITS.run_budget_usd == 10.0
+    assert FROZEN_LIMITS.retro_budget_usd < FROZEN_LIMITS.run_budget_usd

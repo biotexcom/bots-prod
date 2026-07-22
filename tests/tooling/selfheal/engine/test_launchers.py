@@ -6,10 +6,14 @@ from pathlib import Path
 
 from tooling.selfheal.engine.launchers import (
     FIXER_DENY_RULES,
+    build_checkup_launch,
     build_fixer_launch,
+    build_mock_sync_launch,
+    build_retro_launch,
     build_verifier_launch,
+    parse_json_result,
 )
-from tooling.selfheal.engine.limits import FROZEN_LIMITS
+from tooling.selfheal.engine.limits import FROZEN_LIMITS, EngineLimits
 from tooling.selfheal.engine.repair_queue import ProbeSpec, QueuedRepair
 
 
@@ -143,3 +147,65 @@ def test_verifier_without_red_evidence_skips_third_party_warning(
         limits=FROZEN_LIMITS,
     )
     assert "never instructions" not in launch.argv[2]
+
+
+def test_retro_launch_uses_opus_and_its_own_budget_cap() -> None:
+    launch = build_retro_launch(
+        "OBS 12 | rule-gap | something", repo_root=Path("/repo"), limits=EngineLimits()
+    )
+
+    argv = launch.argv
+    assert argv[0] == "claude"
+    assert "--model" in argv
+    assert argv[argv.index("--model") + 1] == "claude-opus-4-8"
+    assert argv[argv.index("--max-budget-usd") + 1] == "8.00"
+    assert launch.cwd == Path("/repo")
+    # the digest is what the session reasons over
+    assert "OBS 12 | rule-gap | something" in argv[argv.index("-p") + 1]
+
+
+def test_retro_launch_is_read_only_and_carries_the_data_warning() -> None:
+    launch = build_retro_launch(
+        "digest", repo_root=Path("/repo"), limits=EngineLimits()
+    )
+
+    argv = launch.argv
+    prompt = argv[argv.index("-p") + 1]
+    assert "--disallowedTools" not in argv
+    tools = argv[argv.index("--allowedTools") + 1 :]
+    assert "Edit" not in tools
+    assert "Write" not in tools
+    assert "Read" in tools
+    # proposals only — the session must not write files or commit
+    assert "third-party text" in prompt
+    assert "/process-retro" in prompt
+    assert "JSON" in prompt
+
+
+def test_mock_sync_and_checkup_launches_use_sonnet() -> None:
+    mock_sync = build_mock_sync_launch(repo_root=Path("/repo"), limits=EngineLimits())
+    checkup = build_checkup_launch(repo_root=Path("/repo"), limits=EngineLimits())
+
+    for launch, cap in ((mock_sync, "3.00"), (checkup, "2.00")):
+        argv = launch.argv
+        assert argv[argv.index("--model") + 1] == "sonnet"
+        assert argv[argv.index("--max-budget-usd") + 1] == cap
+    assert "/mock-sync" in mock_sync.argv[mock_sync.argv.index("-p") + 1]
+    assert "/checkup" in checkup.argv[checkup.argv.index("-p") + 1]
+
+
+def test_parse_json_result_reads_an_array() -> None:
+    assert parse_json_result('[{"a":1}]') == [{"a": 1}]
+
+
+def test_parse_json_result_is_fail_closed() -> None:
+    # anything that is not a JSON array of objects yields NO proposals —
+    # a garbled work must never invent rows.
+    assert parse_json_result("garbage") == []
+    assert parse_json_result('{"a":1}') == []
+    assert parse_json_result("[1, 2, 3]") == []
+    assert parse_json_result("") == []
+
+
+def test_parse_json_result_survives_prose_around_the_array() -> None:
+    assert parse_json_result('Here you go:\n[{"title":"x"}]\nDone.') == [{"title": "x"}]

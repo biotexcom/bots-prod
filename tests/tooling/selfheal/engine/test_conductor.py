@@ -40,17 +40,13 @@ def _git(repo: Path, *args: str) -> str:
 
 @pytest.fixture
 def sandbox(tmp_path: Path) -> Path:
-    """A throwaway repo + a stub retro script the conductor may run."""
+    """A throwaway repo the conductor runs its works and fixers against."""
     repo = tmp_path / "repo"
     (repo / "art").mkdir(parents=True)
-    (repo / "tooling" / "selfheal" / "scripts").mkdir(parents=True)
     _git(tmp_path, "init", "-q", "-b", "master", str(repo))
     _git(repo, "config", "user.email", "engine@test")
     _git(repo, "config", "user.name", "engine")
     (repo / _ARTIFACT).write_text("original\n", encoding="utf-8")
-    (repo / "tooling/selfheal/scripts/process_retro_weekly.sh").write_text(
-        "#!/usr/bin/env bash\necho stub retro\n", encoding="utf-8"
-    )
     _git(repo, "add", "-A")
     _git(repo, "commit", "-qm", "seed")
     return repo
@@ -67,7 +63,7 @@ def _config(
         "claude_bin": str(shim),
         "holdback": tmp_path / "holdback",
         "lock_path": tmp_path / "conductor.lock",
-        "skip_retro": True,
+        "skip_works": True,
         "skip_estate_refresh": True,
     }
     return ConductorConfig(**(defaults | over))  # type: ignore[arg-type]
@@ -261,22 +257,27 @@ async def test_budget_stop_leaves_an_honest_remainder(
     assert row["status"] == "budget_stop" and row["limit_hit"] == "budget"
 
 
-async def test_retro_cost_is_recorded_but_never_eats_the_repair_budget(
-    selfheal_pool: asyncpg.Pool, claude_shim: Path, sandbox: Path, tmp_path: Path
+_WORKS_LIMITS = EngineLimits(
+    repairs_per_run=2,
+    decoys_per_run=1,
+    fixer_timeout_s=30,
+    verifier_timeout_s=30,
+    run_wall_clock_s=120,
+)
+
+
+async def test_works_cost_is_recorded_but_never_eats_the_repair_budget(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # The retro's own `claude -p` logs its cost to others/retro/<date>.json;
-    # the run row must carry it (visibility) while the $-cap keeps counting
-    # the REPAIR LOOP only — retro must not halve Saturday's capacity.
-    retro_log = (
-        '{"total_cost_usd":4.5,"modelUsage":{"claude-opus-4-8[1m]":'
-        '{"inputTokens":31,"outputTokens":100,"costUSD":4.5}}}'
-    )
-    script = sandbox / "tooling/selfheal/scripts/process_retro_weekly.sh"
-    script.write_text(
-        "#!/usr/bin/env bash\nmkdir -p others/retro\n"
-        f"printf '%s' '{retro_log}' > others/retro/$(date -u +%F).json\n",
-        encoding="utf-8",
-    )
+    # Each of the three works costs 4.68; the run row must carry the whole
+    # spend (visibility) while the $-cap keeps metering the REPAIR LOOP only —
+    # works must never halve Saturday's repair capacity (split accounting).
+    monkeypatch.setenv("CLAUDE_SHIM_COST", "4.68")
+    monkeypatch.setenv("CLAUDE_SHIM_RESULT", "[]")
     await run_selfheal_migrations(selfheal_pool)
     await SelfhealStore(selfheal_pool).set_state(
         "doors", "closed", reason="test", changed_by="test"
@@ -287,59 +288,68 @@ async def test_retro_cost_is_recorded_but_never_eats_the_repair_budget(
             sandbox,
             claude_shim,
             tmp_path,
-            skip_retro=False,
+            skip_works=False,
             limits=EngineLimits(
                 repairs_per_run=2,
                 decoys_per_run=1,
                 fixer_timeout_s=30,
                 verifier_timeout_s=30,
                 run_wall_clock_s=120,
-                run_budget_usd=1.0,  # retro's 4.5 would blow this if counted
+                run_budget_usd=1.0,  # the works' 14.04 would blow this if counted
             ),
         ),
         pool=selfheal_pool,
     )
 
     assert summary.status == "completed"
-    assert summary.limit_hit is None  # retro spend never trips the repair cap
-    assert summary.retro_cost_usd == 4.5
-    assert summary.cost_usd == 4.5  # total INCLUDES retro (full visibility)
-    assert summary.tokens == 131
+    assert summary.limit_hit is None  # works spend never trips the repair cap
+    assert summary.works_cost_usd == pytest.approx(4.68 * 3)
+    assert summary.cost_usd == pytest.approx(4.68 * 3)  # total INCLUDES works
     row = await selfheal_pool.fetchrow(
-        "SELECT cost_usd, tokens, meta FROM runs WHERE id = $1", summary.run_id
+        "SELECT cost_usd, meta FROM runs WHERE id = $1", summary.run_id
     )
     assert row is not None
-    assert float(row["cost_usd"]) == 4.5 and row["tokens"] == 131
-    assert row["meta"]["retro_cost_usd"] == 4.5
+    assert float(row["cost_usd"]) == pytest.approx(4.68 * 3)
+    assert row["meta"]["works_cost_usd"] == pytest.approx(4.68 * 3)
+    # the ф3 key is kept for continuity with older run rows
+    assert row["meta"]["retro_cost_usd"] == pytest.approx(4.68 * 3)
 
 
-async def test_missing_retro_log_records_zero_and_never_fails_the_run(
-    selfheal_pool: asyncpg.Pool, claude_shim: Path, sandbox: Path, tmp_path: Path
+async def test_garbled_work_output_writes_nothing_and_never_fails_the_run(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # the sandbox stub retro writes NO log — accounting fails closed to zero
+    # Fail-closed: a work that returns non-JSON produces NO rows rather than
+    # inventing them, and the run still completes.
+    monkeypatch.setenv("CLAUDE_SHIM_MODE", "garbage")
     await run_selfheal_migrations(selfheal_pool)
     await SelfhealStore(selfheal_pool).set_state(
         "doors", "closed", reason="test", changed_by="test"
     )
 
-    with structlog.testing.capture_logs() as logs:
-        summary = await run_conductor(
-            _config(sandbox, claude_shim, tmp_path, skip_retro=False),
-            pool=selfheal_pool,
-        )
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, skip_works=False, limits=_WORKS_LIMITS),
+        pool=selfheal_pool,
+    )
 
     assert summary.status == "completed"
-    assert summary.retro_cost_usd == 0.0
-    assert "retro_log_missing" in [entry["event"] for entry in logs]
+    assert await selfheal_pool.fetchval("SELECT count(*) FROM repairs") == 0
 
 
-async def test_hung_retro_times_out_without_failing_the_run(
-    selfheal_pool: asyncpg.Pool, claude_shim: Path, sandbox: Path, tmp_path: Path
+async def test_a_hung_work_times_out_without_failing_the_run(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # A stuck retro must DEGRADE (warning + zero cost), never mark the whole
-    # Saturday run failed — the retro owns its own report fallback.
-    script = sandbox / "tooling/selfheal/scripts/process_retro_weekly.sh"
-    script.write_text("#!/usr/bin/env bash\nsleep 30\n", encoding="utf-8")
+    # A stuck work must DEGRADE (warning + continue), never mark the whole
+    # Saturday run failed.
+    monkeypatch.setenv("CLAUDE_SHIM_MODE", "hang")
+    monkeypatch.setenv("CLAUDE_SHIM_HANG_S", "3673")
     await run_selfheal_migrations(selfheal_pool)
     await SelfhealStore(selfheal_pool).set_state(
         "doors", "closed", reason="test", changed_by="test"
@@ -351,7 +361,7 @@ async def test_hung_retro_times_out_without_failing_the_run(
                 sandbox,
                 claude_shim,
                 tmp_path,
-                skip_retro=False,
+                skip_works=False,
                 limits=EngineLimits(
                     repairs_per_run=2,
                     decoys_per_run=1,
@@ -365,8 +375,75 @@ async def test_hung_retro_times_out_without_failing_the_run(
         )
 
     assert summary.status == "completed"
-    assert summary.retro_cost_usd == 0.0
-    assert "retro_workload_timeout" in [entry["event"] for entry in logs]
+    assert summary.works_cost_usd == 0.0
+    assert "work_failed" in [entry["event"] for entry in logs]
+
+
+async def test_retro_proposals_land_as_proposal_rows(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The conductor — not the work — writes the rows: the work is an
+    # unprivileged reader, the conductor holds the DB rights (C2 split).
+    monkeypatch.setenv(
+        "CLAUDE_SHIM_RESULT",
+        r"[{\"title\":\"t\",\"dimension\":\"d\",\"proposal\":\"p\"}]",
+    )
+    await run_selfheal_migrations(selfheal_pool)
+    await SelfhealStore(selfheal_pool).set_state(
+        "doors", "closed", reason="test", changed_by="test"
+    )
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, skip_works=False, limits=_WORKS_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    rows = await selfheal_pool.fetch(
+        "SELECT repair_class, status, red_evidence FROM repairs ORDER BY id"
+    )
+    classes = {r["repair_class"] for r in rows}
+    assert "retro_proposal" in classes
+    assert "mock_drift" in classes
+    assert {r["status"] for r in rows} == {"proposal"}
+    retro_row = next(r for r in rows if r["repair_class"] == "retro_proposal")
+    assert "t" in retro_row["red_evidence"]
+    # checkup is a metrics-only signal — never a proposal (Clarify 14)
+    unused = await selfheal_pool.fetchval(
+        "SELECT count(*) FROM metrics WHERE name = 'checkup_unused'"
+    )
+    assert unused == 1
+    assert summary.status == "completed"
+
+
+async def test_work_session_ids_recorded_in_run_meta(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Survivability (Clarify 11): persistence only, so the owner can reopen a
+    # work session with `claude -p -r <id>`. No auto-resume.
+    monkeypatch.setenv("CLAUDE_SHIM_RESULT", "[]")
+    await run_selfheal_migrations(selfheal_pool)
+    await SelfhealStore(selfheal_pool).set_state(
+        "doors", "closed", reason="test", changed_by="test"
+    )
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, skip_works=False, limits=_WORKS_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    meta = await selfheal_pool.fetchval(
+        "SELECT meta FROM runs WHERE id = $1", summary.run_id
+    )
+    for key in ("retro_session_id", "mock_sync_session_id", "checkup_session_id"):
+        assert meta[key] == "00000000-0000-0000-0000-000000000001"
 
 
 async def test_owner_foreign_live_claim_skips_the_repair_loop(

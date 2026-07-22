@@ -30,6 +30,13 @@ class EngineLimits:
     fixer_timeout_s: int = 45 * 60
     verifier_timeout_s: int = 10 * 60
     retro_timeout_s: int = 90 * 60
+    # --- engineering defaults (ф4): per-WORK spend caps. These meter the
+    # works legs only; `run_budget_usd` above still meters the REPAIR LOOP
+    # alone (split accounting), so these can never shrink Saturday's
+    # repair capacity. Owner report 🟡 — set without owner numbers.
+    retro_budget_usd: float = 8.0
+    mock_sync_budget_usd: float = 3.0
+    checkup_budget_usd: float = 2.0
 
     def __post_init__(self) -> None:
         if self.concurrent_fixers > self.concurrent_fixers_ceiling:
