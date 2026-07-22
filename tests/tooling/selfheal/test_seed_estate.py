@@ -121,3 +121,20 @@ async def test_refresh_can_leave_the_breaker_alone(
     # ф1 provisioning still closes them (unchanged default)
     await seed_estate(selfheal_pool, repo_root=repo, home=home)
     assert await store.get_state("doors") == "closed"
+
+
+def test_enumeration_covers_every_installed_hook_and_rule(tmp_path: Path) -> None:
+    # Registry-completeness (repair 55): every installed hook .sh and rule .md
+    # must be enumerated by the seed - a new hook/rule that the estate walk
+    # misses would silently lack a passport row.
+    repo_root = Path(__file__).resolve().parents[3]
+    seeds = {s.path for s in enumerate_estate(repo_root, home=tmp_path)}
+    hooks = {
+        p.relative_to(repo_root).as_posix()
+        for p in repo_root.glob(".claude/hooks/*.sh")
+    }
+    rules = {
+        p.relative_to(repo_root).as_posix()
+        for p in repo_root.glob(".claude/rules/*.md")
+    }
+    assert hooks <= seeds and rules <= seeds
