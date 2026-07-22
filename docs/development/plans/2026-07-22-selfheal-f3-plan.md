@@ -1079,8 +1079,14 @@ are visible in `git worktree list` (dev-setup rule already mandates pruning).
   red evidence body)
 - `pick_decoys(decoys, *, run_id: int, k: int) -> tuple[Decoy, ...]` — deterministic
   rotation `decoys[(run_id + i) % len]`, no duplicates
-- `async plant_decoys(store: SelfhealStore, picked, *, run_id: int, holdback: Path)
-  -> dict[int, Decoy]` — inserts via `insert_repair_seed`
+- `async plant_decoys(store: SelfhealStore, pool: asyncpg.Pool, picked, *, run_id: int,
+  holdback: Path) -> dict[int, Decoy]` — **AMENDED at Execute 2026-07-22: `pool` added**
+  (was store-only). The task's own idempotency requirement — "replant with the same run_id
+  returns the same mapping without a second row" — needs a READ: `insert_repair_seed`
+  returns `None` on the seed_key duplicate, so the existing id must be looked up by
+  `meta->>'seed_key'`. Reads query the pool directly by design (plan §Global constraints),
+  and this matches `evaluate_decoys`, which already takes both. — inserts via
+  `insert_repair_seed`
   (`seed_key=f"decoy-{run_id}-{name}"`, `found_by=CHECKER`, status OPEN, probe set,
   artifact_path set) and writes the id list to `holdback/run-<run_id>.decoys` (one id per
   line) BEFORE returning — the mark never touches the DB during the run (Clarify 11)
