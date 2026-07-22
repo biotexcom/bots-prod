@@ -58,6 +58,18 @@ ruff clean · `battery-c.sh` ALL PASS · `tooling/dry/check.sh` GREEN.
 - `modelUsage` DOES gain a `claude-opus-4-8` key when the consult fires; advisor usage
   itemizes separately (own inputTokens/outputTokens/costUSD). `_sum_tokens` already sums
   across every key, so advisor tokens are in the run's real accounting.
+- **Subagent accounting — CONFIRMED twice (live probe 2026-07-22 + official docs).** Probe:
+  sonnet main dispatched a haiku subagent; `modelUsage` returned BOTH keys and their costUSD
+  sum equals `total_cost_usd` to the last digit (0.2131224 + 0.0151725 = 0.2282949). Official
+  cost-tracking doc (code.claude.com/docs/en/agent-sdk/cost-tracking, fetched 2026-07-22)
+  states it as a table: `total_cost_usd` and `modelUsage` INCLUDE subagent activity; the
+  top-level `usage` field EXCLUDES it ("undercounts as soon as nesting occurs"). The engine
+  reads `total_cost_usd` + `modelUsage` and never `usage` — the two fields documented to
+  cover the whole tree. Do NOT "simplify" claude_proc.py to read `usage`.
+  Same doc confirms the conductor's accumulation pattern is the official one ("The SDK does
+  not provide a session-level total … accumulate the totals yourself") and that
+  `total_cost_usd` is a CLIENT-SIDE ESTIMATE from a bundled price table — a meter, not a bill
+  (consistent with the wallet finding above).
 - **A consult is expensive, and PROMPT CACHING DOES NOT HELP IT.** Caching is per-model: in
   the probe the Sonnet main leg read 118_749 tokens from cache and wrote 73_499 (raw input: 4),
   while the Opus advisor got 97_260 input tokens with `cacheReadInputTokens: 0` and
