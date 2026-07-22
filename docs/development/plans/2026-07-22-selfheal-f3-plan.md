@@ -405,14 +405,27 @@ is inherited).
 
 **Interfaces — produces (on `SelfhealStore`):**
 - `async insert_run(*, run_type: str, triggered_by: str) -> int`
-- `async finish_run(run_id: int, *, status: str, planned: int, done: int, skipped: int,
-  limit_hit: str | None, tokens: int, cost_usd: float, meta: dict[str, object]) -> None`
-- `async record_attempt_result(repair_id: int, *, attempts: int, status: str,
-  verdict: str | None, verifier_model: str | None, green_tier: str | None,
-  commit_sha: str | None, action: str | None, tokens: int, cost_usd: float,
-  run_id: int, provisional_until_uses: int | None) -> None`
+- `@dataclass(frozen=True, slots=True) class RunResult:` `status: str`, `planned: int`,
+  `done: int`, `skipped: int`, `limit_hit: str | None`, `tokens: int`, `cost_usd: float`,
+  `meta: dict[str, object]`
+- `async finish_run(run_id: int, result: RunResult) -> None`
+- `@dataclass(frozen=True, slots=True) class AttemptResult:` `attempts: int`, `status: str`,
+  `run_id: int`, `tokens: int`, `cost_usd: float`, `verdict: str | None = None`,
+  `verifier_model: str | None = None`, `green_tier: str | None = None`,
+  `commit_sha: str | None = None`, `action: str | None = None`,
+  `provisional_until_uses: int | None = None`
+- `async record_attempt_result(repair_id: int, result: AttemptResult) -> None`
 - `async stamp_decoy(repair_id: int) -> None`  (`meta = meta || {"decoy": true}`)
 - `RepairSeed` gains `probe: str | None = None`; `_INSERT_REPAIR` inserts it.
+
+**AMENDED at Execute 2026-07-22 (was: both methods took every column as a keyword arg).**
+Reality differed: ruff `PLR0913` caps a signature at 8 args (9 and 12 measured), and
+`tooling/dry/size-baseline.json` ratchets `# noqa: PLR0913` counts SHRINK-ONLY — a
+suppression would red `tests/tooling/dry/test_size_ratchets.py` with "fix the code instead
+of suppressing". Payloads therefore travel as frozen dataclasses (repo norm; the module's
+own `ArtifactSeed`/`RepairSeed` precedent). Column set, SQL and semantics are UNCHANGED —
+only the call shape. T9's `record_attempt_result(...)` / `finish_run(...)` calls construct
+the dataclass instead of spreading kwargs.
 
 - [ ] **Step 1: failing tests**
 
@@ -437,10 +450,10 @@ async def test_insert_and_finish_run_records_honest_remainder(
 ) -> None:
     store = await _store(selfheal_pool)
     run_id = await store.insert_run(run_type="manual", triggered_by="test")
-    await store.finish_run(
-        run_id, status="completed", planned=3, done=1, skipped=2,
+    await store.finish_run(run_id, RunResult(
+        status="completed", planned=3, done=1, skipped=2,
         limit_hit="budget", tokens=1234, cost_usd=0.5, meta={"note": "t"},
-    )
+    ))
     row = await selfheal_pool.fetchrow("SELECT * FROM runs WHERE id = $1", run_id)
     assert row["status"] == "completed"
     assert (row["planned"], row["done"], row["skipped"]) == (3, 1, 2)
@@ -461,12 +474,12 @@ async def test_repair_seed_probe_column_and_attempt_result(
         "SELECT probe FROM repairs WHERE id = $1", rid
     ) == "cmd: true"
     run_id = await store.insert_run(run_type="manual", triggered_by="test")
-    await store.record_attempt_result(
-        rid, attempts=1, status="fixed", verdict="green",
+    await store.record_attempt_result(rid, AttemptResult(
+        attempts=1, status="fixed", verdict="green",
         verifier_model="claude-sonnet-5", green_tier="fact",
         commit_sha="deadbeef", action="stub fix", tokens=10, cost_usd=0.01,
         run_id=run_id, provisional_until_uses=None,
-    )
+    ))
     row = await selfheal_pool.fetchrow("SELECT * FROM repairs WHERE id = $1", rid)
     assert row["status"] == "fixed" and row["verdict"] == "green"
     assert row["run_id"] == run_id and row["attempts"] == 1
@@ -501,52 +514,29 @@ async def test_stamp_decoy_merges_meta(selfheal_pool: asyncpg.Pool) -> None:
         )
         return run_id
 
-    async def finish_run(
-        self,
-        run_id: int,
-        *,
-        status: str,
-        planned: int,
-        done: int,
-        skipped: int,
-        limit_hit: str | None,
-        tokens: int,
-        cost_usd: float,
-        meta: dict[str, object],
-    ) -> None:
+    async def finish_run(self, run_id: int, result: RunResult) -> None:
         await self._pool.execute(
             "UPDATE runs SET finished_at = now(), status = $2, planned = $3, "
             "done = $4, skipped = $5, limit_hit = $6, tokens = $7, "
             "cost_usd = $8, meta = meta || $9 WHERE id = $1",
-            run_id, sanitize_for_db(status), planned, done, skipped,
-            None if limit_hit is None else sanitize_for_db(limit_hit),
-            tokens, cost_usd, _clean_meta(meta),
+            run_id, sanitize_for_db(result.status), result.planned,
+            result.done, result.skipped, _clean(result.limit_hit),
+            result.tokens, result.cost_usd, _clean_meta(result.meta),
         )
 
     async def record_attempt_result(
-        self,
-        repair_id: int,
-        *,
-        attempts: int,
-        status: str,
-        verdict: str | None,
-        verifier_model: str | None,
-        green_tier: str | None,
-        commit_sha: str | None,
-        action: str | None,
-        tokens: int,
-        cost_usd: float,
-        run_id: int,
-        provisional_until_uses: int | None,
+        self, repair_id: int, result: AttemptResult
     ) -> None:
         await self._pool.execute(
             "UPDATE repairs SET attempts = $2, status = $3, verdict = $4, "
             "verifier_model = $5, green_tier = $6, commit_sha = $7, "
             "action = $8, tokens = $9, cost_usd = $10, run_id = $11, "
             "provisional_until_uses = $12, updated_at = now() WHERE id = $1",
-            repair_id, attempts, sanitize_for_db(status), _clean(verdict),
-            _clean(verifier_model), _clean(green_tier), _clean(commit_sha),
-            _clean(action), tokens, cost_usd, run_id, provisional_until_uses,
+            repair_id, result.attempts, sanitize_for_db(result.status),
+            _clean(result.verdict), _clean(result.verifier_model),
+            _clean(result.green_tier), _clean(result.commit_sha),
+            _clean(result.action), result.tokens, result.cost_usd,
+            result.run_id, result.provisional_until_uses,
         )
 
     async def stamp_decoy(self, repair_id: int) -> None:
