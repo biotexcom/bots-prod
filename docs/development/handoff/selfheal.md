@@ -9,7 +9,7 @@ tasks, Clarify log 1–17, external-API ledger, self-verify PASS).
 
 ## Checklist
 - [x] Plan · commit `4253c1a9`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commits `2d2ccc09..2ac07b10` (13)
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -42,10 +42,10 @@ verify-only.
   `repair_class`/`seed_key`; do not "clean up" the neutral naming.
 - Report = DB rows only, NO Telegram (owner; `.env.test` has no RETRO_TG_CHAT_ID — probed).
 
-## SCOPE of next step (Execute)
-Implement the plan task-by-task with TDD, T1 → T13 (each task = own commit; [P] tasks may
-reorder within their band). All signatures, prompts, SQL, repoint texts and exact test
-expectations are IN the plan — do not re-derive.
+## SCOPE of next step (Post-work)
+Run the strict sequential quality gate over the phase's OWN commit range
+`2d2ccc09..2ac07b10` (13 commits) — never `main..HEAD`. Steps 0–9 in order; step 6's
+reviewer fan-out owns the bug hunt (Execute deliberately did not do it).
 
 ## READ-FIRST
 1. The plan `2026-07-22-selfheal-f4-plan.md` END TO END (incl. Clarify log + Norms) before
@@ -85,32 +85,72 @@ expectations are IN the plan — do not re-derive.
   2026-07-22, now a DB proposal after T10).
 
 ## NOT DONE / residual (mandatory)
-- The repair loop has still never run against a real `claude` — unchanged; doors closed
-  until the owner + trial.
-- Hook fire-log accounting (D7) has NO substrate — journal as a proposal row at Execute
-  (plan Owner report ⚪).
+- The repair loop has still never run against a real `claude` — unchanged; doors stay
+  closed until the owner + the trial. The ф4 live pass ran with `--skip-works`, so no
+  paid session has exercised the fixer/verifier chain yet.
+- Hook fire-log accounting (D7) has NO substrate — a hook edit is an owner button.
+  Journaled as a proposal row (Owner report ⚪).
 - Repair 62 (D22 budget wording vs subscription-wallet reality) — owner word still
-  pending; restate in the Execute session-end report.
+  pending; restated in this session's owner report.
 - The still-open repair `retro18-p9-brain-cyrillic-guard` waits on the owner (unchanged).
 - Repair 59 (others/ sweep proposal) untouched — owner queue.
-- Observations journaled this session: 0 (honest zero — Plan found no new process
-  friction beyond what the plan itself absorbs).
+- The rot checker found ZERO findings on the live pass: every artifact was re-seeded this
+  run, so all 144 sit inside the 14-day newborn grace, and 143 have no passport at all
+  (passportization is ф6's whole job). The checker's real yield cannot be judged until
+  ф6 — do not read the zero as "the estate is clean".
+- Three pre-existing dirty files were deliberately NOT committed by this phase:
+  `docs/development/conveyor-5-brain-case-bank.md`,
+  `docs/development/plans/2026-07-10-dry-4-research-brief.md`, `tooling/dry/probe/kpi.json`.
+  They predate Execute and belong to earlier discussion sessions — Post-work should
+  commit or revert them, not inherit them silently.
+- Observations journaled this session: 1 (repair 66 — the `git add -u` sweep).
+
+## ⚠️ Owner — proposals
+- **applied-sync: `CLAUDE.md`** («Propose improvements» block) — the two sentences that
+  pointed at `docs/development/process-observations.md` now point at the journal CLI, and
+  "Weekly `/process-retro` turns the accumulator…" became "The Saturday run turns journaled
+  observations… (report = DB rows)". Authorized by the standing narrow applied-sync
+  exception (retro P6) — the citation's target was deleted by THIS change. Nothing else in
+  CLAUDE.md changed; the full block rewrite is still ф5.
+- **applied-sync: `.claude/commands/process-retro.md`** — inputs, step 8 bookkeeping, the
+  line-1 script pointer and the report lifecycle repointed to the DB; step 8b (skill
+  scoreboard) deleted with its file. Authorized by design §I.
+- **applied-sync: `dev-post-work` step 3 · `dev-hand-off` (count line + checklist item 5) ·
+  `harden-skill/self-check.md` line 86 · `tooling/dry/probe/kpi.py`** — each had a pointer
+  at a file this change deleted; only those lines moved. Authorized by design §I.
+- 🟡 **Engineering defaults set without owner numbers** (say the word to change any):
+  rot TTL 30/90/180 days · dump retention 8 · works caps retro $8 / mock-sync $3 /
+  checkup $2 · retro model Opus · archive home `tooling/selfheal/backups/records/` ·
+  no auto-resume (session ids are PERSISTED only).
+- 🟡 **Retro-cost mechanism swap shipped** — the retro's spend now comes straight off the
+  subprocess result instead of `others/retro/<date>.json`; `process_retro_weekly.sh` is
+  deleted. The split model itself is unchanged ($10 still meters the repair loop alone).
+  You did not veto this at Plan; it is now live.
+- 🟡 **Repair 62** (D22 budget wording vs the subscription-wallet reality) still awaits
+  your word — no code depends on it.
 
 ## Self-review (mandatory)
-- MISS: the first plan draft let the checkup leg write proposal rows on "corroboration"
-  no task implemented — caught at self-verify, narrowed to metrics-only (Clarify 14).
-  The habit that caught it: walking every Clarify claim back to a named task.
-- SIMPLER: killing `process_retro_weekly.sh` outright (instead of repointing it) deleted
-  a whole indirection layer — the retro-cost json read, its lockstep gotcha, and three
-  conductor tests' scaffolding collapse into direct `ClaudeOutcome` accounting.
-- TWICE: read the plugin inventory surface twice (list --json, then installed_plugins.json)
-  before realizing both are needed (list = enabled state, file = gitCommitSha) — recorded
-  in T4 so Execute reads them once each.
-- TIME leak: none material; the longest stretch was the mandated skill reads (7 skills).
+- MISS: `git add -u` on T7 swept three unrelated dirty docs into the commit; caught only
+  by reading `git show --stat` afterwards, undone with `reset --soft` (`2fad888f`).
+  Journaled as repair 66. Every later commit is path-scoped. The habit that caught it:
+  reading the commit's own stat instead of trusting the add.
+- MISS (smaller): T8's RED was not observed before writing the module — reconstructed
+  post-hoc by moving the file aside. Recorded honestly in the ledger rather than papered
+  over.
+- SIMPLER: two conductor tests asserted "the shim was never invoked"; the package registry
+  now legitimately calls the free `claude --version`. Rather than weakening them, the
+  assertion became PRECISE — no `-p` (paid) session was launched — which is what they
+  always meant.
+- FOUND: the miner leg was scanning the REAL `~/.claude/projects` regardless of the
+  injected config, so the conductor tests were mining live session data. Fixed by giving
+  `default_project_dirs()` an override.
+- TWICE: read `installed_plugins.json`'s shape twice (once at Plan, once here) — the plan's
+  verbatim fixture made the second read cheap, which is exactly what it was for.
+- TIME leak: none material. The longest stretch was T7 (conductor rewrite), which is
+  inherent — it renames three fields across production and tests at once.
 
 ## NEXT
-Execute — invoke `dev-execute` → implement `docs/development/plans/2026-07-22-selfheal-f4-plan.md`
-task-by-task (T1 → T13), TDD, one commit per task.
+Post-work — invoke `dev-post-work` → the quality gate over `2d2ccc09..2ac07b10`.
 
 ## OUT of scope
 ф5 CLAUDE.md rewrite (only the T10 applied-sync pointer swap) · ф6–ф9 · reopening doors
