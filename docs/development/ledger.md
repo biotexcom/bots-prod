@@ -11,7 +11,9 @@ Deliverable: `tooling/selfheal/engine/` (the repair machine's deterministic runt
   progress ledger (§4), which survives compaction better anyway.
   look-back: re-checked that the two dirty files in the tree (`conveyor-5-brain-case-bank.md`,
   `2026-07-10-dry-4-research-brief.md`) are the FOREIGN uncommitted work the hand-off names
-  under NOT DONE — left untouched all session, and never staged (verified in every `git add`).
+  under NOT DONE. Their CONTENT was never edited by me — but identifying them was not enough:
+  T7 still staged one of them by directory (see Step 4's corrected look-back). Both are back
+  to uncommitted working-tree state at close.
 - [x] Step 2: DONE — TDD on all 12 tasks: failing test → confirm it fails for the RIGHT
   reason → minimal impl → green. Every module RED-proven first (T1–T9 all started at
   `ModuleNotFoundError`/`AttributeError`/`TypeError`, never a trivially-true assert).
@@ -43,7 +45,7 @@ Deliverable: `tooling/selfheal/engine/` (the repair machine's deterministic runt
   path swept in the OTHER session's uncommitted 2026-07-13 revision of
   `2026-07-10-dry-4-research-brief.md` — exactly the shared-index collision `dev-setup.md`
   warns about, and exactly what the hand-off listed under NOT DONE. Caught at Step 7 by
-  noticing the dirty-file count had dropped from 2 to 1. Fixed forward in `d17ba8d0`: the
+  noticing the dirty-file count had dropped from 2 to 1. Fixed forward in `387bf0c3`: the
   file's HEAD content is back to its pre-session bytes and the foreign revision is an
   uncommitted working-tree change again (both diffs verified byte-identical). Lesson: `git add
   -A <dir>` is unsafe in a shared checkout — stage explicit FILES, and read

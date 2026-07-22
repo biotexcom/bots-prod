@@ -109,7 +109,7 @@ ruff clean · `battery-c.sh` ALL PASS · `tooling/dry/check.sh` GREEN.
   NOT this cycle's files. (They are also the live reason for the cherry-pick dirty-path guard.)
   **Incident + fix:** T7 (`c3b388c5`) DID sweep the dry-4 revision into a commit via
   `git add -A … docs/development/plans` — the shared-index collision `dev-setup.md` warns
-  about. Caught at close-out and fixed forward in `d17ba8d0`: the file's HEAD content is back
+  about. Caught at close-out and fixed forward in `387bf0c3`: the file's HEAD content is back
   to its pre-session bytes, the foreign revision is uncommitted working-tree work again, both
   verified byte-identical. Nothing of the other session's work was lost. If that session
   wonders why its file briefly appeared in `git log` — this is why.
