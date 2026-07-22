@@ -20,6 +20,7 @@ import subprocess
 import tempfile
 from contextlib import ExitStack
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -29,7 +30,11 @@ import structlog
 from libs.core.logging_config import setup_logging
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.db.pool import open_selfheal_pool
-from tooling.selfheal.engine.claude_proc import ClaudeOutcome, run_claude
+from tooling.selfheal.engine.claude_proc import (
+    ClaudeOutcome,
+    run_claude,
+    sum_model_usage_tokens,
+)
 from tooling.selfheal.engine.decoys import (
     HOLDBACK_DIR,
     evaluate_decoys,
@@ -113,14 +118,23 @@ class RunSummary:
     tokens: int
     doors: str
     breaker_tripped: bool
+    retro_cost_usd: float = 0.0
 
 
 @dataclass(slots=True)
 class _Tally:
-    """Mutable run accounting shared by the concurrent fixer tasks."""
+    """Mutable run accounting shared by the concurrent fixer tasks.
+
+    `cost_usd`/`tokens` count the REPAIR LOOP only — that is what the frozen
+    `run_budget_usd` cap meters. The retro's spend is tracked separately and
+    added on top at `finish_run`: full visibility without silently halving
+    Saturday's repair capacity (a live retro costs ~$4.68 of the $10 cap).
+    """
 
     cost_usd: float = 0.0
     tokens: int = 0
+    retro_cost_usd: float = 0.0
+    retro_tokens: int = 0
     done: int = 0
     planned: int = 0
     skipped: int = 0
@@ -212,9 +226,15 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
                 done=tally.done,
                 skipped=tally.skipped,
                 limit_hit=tally.limit_hit,
-                tokens=tally.tokens,
-                cost_usd=tally.cost_usd,
-                meta={"doors": tally.doors, "breaker_tripped": tally.breaker_tripped},
+                # The run row carries the WHOLE spend (repairs + retro);
+                # meta.retro_cost_usd shows how much of it was the retro.
+                tokens=tally.tokens + tally.retro_tokens,
+                cost_usd=tally.cost_usd + tally.retro_cost_usd,
+                meta={
+                    "doors": tally.doors,
+                    "breaker_tripped": tally.breaker_tripped,
+                    "retro_cost_usd": tally.retro_cost_usd,
+                },
             ),
         )
         logger.info(
@@ -232,10 +252,11 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
         done=tally.done,
         skipped=tally.skipped,
         limit_hit=tally.limit_hit,
-        cost_usd=tally.cost_usd,
-        tokens=tally.tokens,
+        cost_usd=tally.cost_usd + tally.retro_cost_usd,
+        tokens=tally.tokens + tally.retro_tokens,
         doors=tally.doors,
         breaker_tripped=tally.breaker_tripped,
+        retro_cost_usd=tally.retro_cost_usd,
     )
 
 
@@ -266,6 +287,9 @@ async def _run_workload(
         )
     if not config.skip_retro:
         await _run_retro(config)
+        tally.retro_cost_usd, tally.retro_tokens = _read_retro_accounting(
+            config.repo_root
+        )
 
     tally.doors = await store.get_state("doors") or "unset"
     if tally.doors != "open":
@@ -320,6 +344,36 @@ async def _run_retro(config: ConductorConfig) -> None:
         )
         return
     logger.info("retro_workload_completed")
+
+
+def _read_retro_accounting(repo_root: Path) -> tuple[float, int]:
+    """Read the retro's own cost/tokens from the log its script writes.
+
+    The retro runs its own `claude -p` and logs the result JSON to
+    `others/retro/<date>.json` — without this read that spend is invisible
+    to the run row. Fail-closed to zero: a missing or garbled log must never
+    fail the run (the retro has its own report fallback).
+    """
+    log_path = (
+        repo_root / "others" / "retro" / f"{datetime.now(UTC).date().isoformat()}.json"
+    )
+    if not log_path.is_file():
+        logger.warning("retro_log_missing", log_path=str(log_path))
+        return 0.0, 0
+    try:
+        raw = json.loads(log_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError) as exc:
+        logger.warning("retro_log_unparseable", log_path=str(log_path), detail=str(exc))
+        return 0.0, 0
+    if not isinstance(raw, dict):
+        logger.warning(
+            "retro_log_unparseable", log_path=str(log_path), detail="not an object"
+        )
+        return 0.0, 0
+    cost = float(raw.get("total_cost_usd") or 0.0)
+    tokens = sum_model_usage_tokens(raw.get("modelUsage"))
+    logger.info("retro_cost_recorded", cost_usd=cost, tokens=tokens)
+    return cost, tokens
 
 
 async def _run_repair_loop(
@@ -627,7 +681,8 @@ async def _main() -> None:
     print(
         f"run {summary.run_id}: {summary.status} — planned {summary.planned}, "
         f"done {summary.done}, skipped {summary.skipped}, "
-        f"doors={summary.doors}, cost=${summary.cost_usd:.2f}"
+        f"doors={summary.doors}, cost=${summary.cost_usd:.2f} "
+        f"(retro ${summary.retro_cost_usd:.2f})"
     )
 
 

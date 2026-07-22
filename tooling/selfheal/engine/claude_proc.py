@@ -116,7 +116,7 @@ def _parse_outcome(stdout: str) -> ClaudeOutcome:
         ok=not is_error,
         session_id=_str_or_none(raw.get("session_id")),
         cost_usd=float(raw.get("total_cost_usd") or 0.0),
-        tokens=_sum_tokens(raw.get("modelUsage")),
+        tokens=sum_model_usage_tokens(raw.get("modelUsage")),
         num_turns=int(raw.get("num_turns") or 0),
         result_text=str(raw.get("result") or ""),
         raw=raw,
@@ -136,7 +136,7 @@ def _str_or_none(value: object) -> str | None:
     return None if value is None else str(value)
 
 
-def _sum_tokens(model_usage: object) -> int:
+def sum_model_usage_tokens(model_usage: object) -> int:
     """Real input+output tokens across every model the session used."""
     if not isinstance(model_usage, dict):
         return 0

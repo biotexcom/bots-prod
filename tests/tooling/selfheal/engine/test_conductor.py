@@ -259,3 +259,75 @@ async def test_budget_stop_leaves_an_honest_remainder(
     )
     assert row is not None
     assert row["status"] == "budget_stop" and row["limit_hit"] == "budget"
+
+
+async def test_retro_cost_is_recorded_but_never_eats_the_repair_budget(
+    selfheal_pool: asyncpg.Pool, claude_shim: Path, sandbox: Path, tmp_path: Path
+) -> None:
+    # The retro's own `claude -p` logs its cost to others/retro/<date>.json;
+    # the run row must carry it (visibility) while the $-cap keeps counting
+    # the REPAIR LOOP only — retro must not halve Saturday's capacity.
+    retro_log = (
+        '{"total_cost_usd":4.5,"modelUsage":{"claude-opus-4-8[1m]":'
+        '{"inputTokens":31,"outputTokens":100,"costUSD":4.5}}}'
+    )
+    script = sandbox / "tooling/selfheal/scripts/process_retro_weekly.sh"
+    script.write_text(
+        "#!/usr/bin/env bash\nmkdir -p others/retro\n"
+        f"printf '%s' '{retro_log}' > others/retro/$(date -u +%F).json\n",
+        encoding="utf-8",
+    )
+    await run_selfheal_migrations(selfheal_pool)
+    await SelfhealStore(selfheal_pool).set_state(
+        "doors", "closed", reason="test", changed_by="test"
+    )
+
+    summary = await run_conductor(
+        _config(
+            sandbox,
+            claude_shim,
+            tmp_path,
+            skip_retro=False,
+            limits=EngineLimits(
+                repairs_per_run=2,
+                decoys_per_run=1,
+                fixer_timeout_s=30,
+                verifier_timeout_s=30,
+                run_wall_clock_s=120,
+                run_budget_usd=1.0,  # retro's 4.5 would blow this if counted
+            ),
+        ),
+        pool=selfheal_pool,
+    )
+
+    assert summary.status == "completed"
+    assert summary.limit_hit is None  # retro spend never trips the repair cap
+    assert summary.retro_cost_usd == 4.5
+    assert summary.cost_usd == 4.5  # total INCLUDES retro (full visibility)
+    assert summary.tokens == 131
+    row = await selfheal_pool.fetchrow(
+        "SELECT cost_usd, tokens, meta FROM runs WHERE id = $1", summary.run_id
+    )
+    assert row is not None
+    assert float(row["cost_usd"]) == 4.5 and row["tokens"] == 131
+    assert row["meta"]["retro_cost_usd"] == 4.5
+
+
+async def test_missing_retro_log_records_zero_and_never_fails_the_run(
+    selfheal_pool: asyncpg.Pool, claude_shim: Path, sandbox: Path, tmp_path: Path
+) -> None:
+    # the sandbox stub retro writes NO log — accounting fails closed to zero
+    await run_selfheal_migrations(selfheal_pool)
+    await SelfhealStore(selfheal_pool).set_state(
+        "doors", "closed", reason="test", changed_by="test"
+    )
+
+    with structlog.testing.capture_logs() as logs:
+        summary = await run_conductor(
+            _config(sandbox, claude_shim, tmp_path, skip_retro=False),
+            pool=selfheal_pool,
+        )
+
+    assert summary.status == "completed"
+    assert summary.retro_cost_usd == 0.0
+    assert "retro_log_missing" in [entry["event"] for entry in logs]
