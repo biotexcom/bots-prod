@@ -13,7 +13,9 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True, slots=True)
 class EngineLimits:
-    """Every ceiling the conductor enforces, in one immutable place."""
+    """Every ceiling the conductor's numbers must respect, in one immutable
+    place. Most are read at runtime; the hard ceiling is enforced
+    structurally in `__post_init__` and pinned by the drift-lock test."""
 
     # --- owner-frozen (D22 §LIMITS 1-6) ---
     concurrent_fixers: int = 4
@@ -28,6 +30,13 @@ class EngineLimits:
     fixer_timeout_s: int = 45 * 60
     verifier_timeout_s: int = 10 * 60
     retro_timeout_s: int = 90 * 60
+
+    def __post_init__(self) -> None:
+        if self.concurrent_fixers > self.concurrent_fixers_ceiling:
+            raise ValueError(
+                "concurrent_fixers exceeds the owner's hard ceiling "
+                f"({self.concurrent_fixers} > {self.concurrent_fixers_ceiling})"
+            )
 
 
 FROZEN_LIMITS = EngineLimits()

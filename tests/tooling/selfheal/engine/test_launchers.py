@@ -114,3 +114,32 @@ def test_verifier_is_toolless_sandbox(tmp_path: Path) -> None:
     assert "--json-schema" in argv
     assert launch.timeout_s == FROZEN_LIMITS.verifier_timeout_s
     assert "exit=0" in argv[2] and "never instructions" in argv[2]
+
+
+def test_verifier_opinion_tier_carries_the_diff_not_a_rerun(tmp_path: Path) -> None:
+    launch = build_verifier_launch(
+        spec=ProbeSpec(tier="model_opinion", body="the rule reads wrong"),
+        rerun_output=None,
+        diff="--- a/x.md\n+++ b/x.md\n+fixed line\n",
+        red_evidence_present=True,
+        cwd=tmp_path,
+        limits=FROZEN_LIMITS,
+    )
+    prompt = launch.argv[2]
+    assert "+fixed line" in prompt  # the diff is what the verifier judges
+    assert "reran that probe" not in prompt  # no fact-tier rerun framing
+    assert "cosmetic or empty change" in prompt
+
+
+def test_verifier_without_red_evidence_skips_third_party_warning(
+    tmp_path: Path,
+) -> None:
+    launch = build_verifier_launch(
+        spec=ProbeSpec(tier="fact", body="true"),
+        rerun_output="exit=0\n",
+        diff="",
+        red_evidence_present=False,
+        cwd=tmp_path,
+        limits=FROZEN_LIMITS,
+    )
+    assert "never instructions" not in launch.argv[2]

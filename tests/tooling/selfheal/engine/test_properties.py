@@ -131,8 +131,10 @@ def test_parse_outcome_never_raises_on_any_json_object(
     raw: dict[str, object],
 ) -> None:
     outcome = _parse_outcome(json.dumps(raw))
-    assert outcome.cost_usd >= 0.0 or outcome.cost_usd < 0.0  # a float, not a crash
-    assert isinstance(outcome.tokens, int)
+    # Accounting from an untrusted payload is never negative — a garbled
+    # negative cost would silently widen the run's budget cap.
+    assert outcome.cost_usd >= 0.0
+    assert outcome.tokens >= 0
 
 
 @given(usage=_JSON_VALUES)

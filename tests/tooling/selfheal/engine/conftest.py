@@ -6,7 +6,7 @@ anything else is a FIXER. Tests pass its path through the runner's
 `claude_bin` parameter rather than mutating PATH (a `VAR=val command` line
 resolves COMMAND via the overridden PATH — a carried gotcha).
 
-Shim env knobs: CLAUDE_SHIM_MODE (ok|error|hang|garbage) ·
+Shim env knobs: CLAUDE_SHIM_MODE (ok|error|hang|garbage|crash) ·
 CLAUDE_SHIM_COMMIT=1 (make one real commit in $PWD) · CLAUDE_SHIM_VERDICT
 (green|red for the verifier branch) · CLAUDE_SHIM_COST · CLAUDE_SHIM_RESULT ·
 CLAUDE_SHIM_SENTINEL (append each invocation's argv to that file).
@@ -71,8 +71,9 @@ JSON
   # 3671 is a distinctive duration so a test can pgrep for orphans of THIS
   # shim. bash forks it (it is not the final command), which is the point:
   # the grandchild inherits the pipes and outlives a parent-only kill.
-  hang) sleep 3671; exit 0 ;;
+  hang) sleep "${CLAUDE_SHIM_HANG_S:-3671}"; exit 0 ;;
   garbage) printf 'not json at all\n' ;;
+  crash) printf 'segfault-ish stderr\n' >&2; exit 3 ;;
 esac
 exit 0
 """

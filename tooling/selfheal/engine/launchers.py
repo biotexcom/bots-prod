@@ -24,8 +24,9 @@ from tooling.selfheal.engine.repair_queue import ProbeSpec, QueuedRepair, parse_
 # plan's ledger are now answered:
 #   1. `modelUsage` DOES gain a `claude-opus-4-8` key when the consult fires —
 #      advisor usage itemizes separately, with its own inputTokens/outputTokens/
-#      costUSD, alongside the main `claude-sonnet-5` entry. `_sum_tokens` in
-#      claude_proc.py sums across every key, so advisor tokens are already in
+#      costUSD, alongside the main `claude-sonnet-5` entry.
+#      `sum_model_usage_tokens` in claude_proc.py sums across every key, so
+#      advisor tokens are already in
 #      the run's real accounting (D20-13), and `total_cost_usd` covers both.
 #   2. A consult is EXPENSIVE: one consult on a trivial two-option question sent
 #      the advisor 97_260 input tokens (it gets the whole context, uncached) for

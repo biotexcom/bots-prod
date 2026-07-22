@@ -107,3 +107,29 @@ def test_remove_drops_worktree_and_branch(sandbox_repo: Path) -> None:
     remove_fixer_worktree(sandbox_repo, worktree, "selfheal/fix-10-3")
     assert not worktree.exists()
     assert _git(sandbox_repo, "branch", "--list", "selfheal/fix-10-3") == ""
+
+
+def test_cherry_pick_conflict_aborts_and_leaves_master_clean(
+    sandbox_repo: Path,
+) -> None:
+    # A real content conflict (not the dirty-path pre-check) must abort the
+    # pick, return None, and leave master exactly where it was.
+    worktree = create_fixer_worktree(
+        sandbox_repo, run_id=9, worker_n=0, artifact_path="art/x.md"
+    )
+    (worktree / "art" / "x.md").write_text("fixer version\n", encoding="utf-8")
+    _git(worktree, "add", "-A")
+    _git(worktree, "commit", "-qm", "fix(selfheal repair 9): edit")
+    shas = commits_ahead(sandbox_repo, "selfheal/fix-9-0")
+    assert shas
+    # master moves the SAME line after the branch point -> guaranteed conflict
+    (sandbox_repo / "art" / "x.md").write_text("master moved on\n", encoding="utf-8")
+    _git(sandbox_repo, "add", "-A")
+    _git(sandbox_repo, "commit", "-qm", "conflicting master change")
+    master_before = _git(sandbox_repo, "rev-parse", "HEAD")
+
+    result = cherry_pick_into_master(sandbox_repo, shas, "art/x.md")
+
+    assert result is None
+    assert _git(sandbox_repo, "rev-parse", "HEAD") == master_before
+    assert _git(sandbox_repo, "status", "--porcelain") == ""  # abort left no mess

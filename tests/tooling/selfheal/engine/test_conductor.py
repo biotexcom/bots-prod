@@ -202,7 +202,7 @@ async def test_green_decoy_trips_the_breaker_and_is_never_merged(
     assert summary.breaker_tripped is True
     assert await store.get_state("doors") == "closed"  # closed itself (D27.1)
     decoy = await selfheal_pool.fetchrow(
-        "SELECT status, meta FROM repairs WHERE repair_class = 'decoy'"
+        "SELECT status, meta FROM repairs WHERE meta ->> 'decoy' = 'true'"
     )
     assert decoy is not None
     assert decoy["status"] == "reverted" and decoy["meta"]["decoy"] is True
@@ -367,3 +367,172 @@ async def test_hung_retro_times_out_without_failing_the_run(
     assert summary.status == "completed"
     assert summary.retro_cost_usd == 0.0
     assert "retro_workload_timeout" in [entry["event"] for entry in logs]
+
+
+async def test_owner_foreign_live_claim_skips_the_repair_loop(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # M5: the machine must never edit the checkout while the owner's own
+    # session holds it — doors OPEN, yet zero fixers may launch.
+    import tooling.selfheal.engine.conductor as conductor_mod
+
+    await _seed_repair(selfheal_pool, probe="cmd: true")
+    await _open_doors(selfheal_pool)
+    monkeypatch.setattr(
+        conductor_mod, "owner_claim_state", lambda _root: "foreign-live"
+    )
+    sentinel = tmp_path / "shim-invocations"
+    monkeypatch.setenv("CLAUDE_SHIM_SENTINEL", str(sentinel))
+
+    with structlog.testing.capture_logs() as logs:
+        summary = await run_conductor(
+            _config(sandbox, claude_shim, tmp_path), pool=selfheal_pool
+        )
+
+    assert summary.status == "completed"
+    assert summary.planned == 0 and summary.done == 0
+    assert not sentinel.exists()  # no fixer, no verifier — total silence
+    assert "repair_loop_skipped_owner_live" in [e["event"] for e in logs]
+
+
+async def test_two_red_verdicts_demote_the_repair(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # D21: a real (non-decoy) repair whose verifier says red twice is forced
+    # back to the queue as `waiting` — and the demotion is counted.
+    repair_id = await _seed_repair(selfheal_pool, probe="cmd: true")
+    await _open_doors(selfheal_pool)
+    monkeypatch.setenv("CLAUDE_SHIM_COMMIT", "1")
+    monkeypatch.setenv("CLAUDE_SHIM_VERDICT", "red")
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path), pool=selfheal_pool
+    )
+
+    assert summary.planned == 1 and summary.done == 0
+    assert summary.demoted == 1
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, verdict, attempts FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None
+    assert row["status"] == "waiting" and row["verdict"] == "red"
+    assert row["attempts"] == 2
+    run_row = await selfheal_pool.fetchrow(
+        "SELECT meta FROM runs WHERE id = $1", summary.run_id
+    )
+    assert run_row is not None and run_row["meta"]["demoted"] == 1
+
+
+async def test_failed_fixer_never_counts_as_done(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A fixer that errors out must short-circuit the round — the repair is
+    # retried, then demoted; it is NEVER recorded as fixed.
+    repair_id = await _seed_repair(selfheal_pool, probe="cmd: true")
+    await _open_doors(selfheal_pool)
+    monkeypatch.setenv("CLAUDE_SHIM_MODE", "error")
+
+    with structlog.testing.capture_logs() as logs:
+        summary = await run_conductor(
+            _config(sandbox, claude_shim, tmp_path), pool=selfheal_pool
+        )
+
+    assert summary.done == 0
+    row = await selfheal_pool.fetchrow(
+        "SELECT status FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None and row["status"] == "waiting"
+    assert "repair_fixer_failed" in [e["event"] for e in logs]
+
+
+async def test_fixer_with_no_commit_never_counts_as_done(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # An "ok" fixer that committed nothing produced no fix — same demotion
+    # path, with its own distinct log event.
+    repair_id = await _seed_repair(selfheal_pool, probe="cmd: true")
+    await _open_doors(selfheal_pool)
+    monkeypatch.delenv("CLAUDE_SHIM_COMMIT", raising=False)
+
+    with structlog.testing.capture_logs() as logs:
+        summary = await run_conductor(
+            _config(sandbox, claude_shim, tmp_path), pool=selfheal_pool
+        )
+
+    assert summary.done == 0
+    row = await selfheal_pool.fetchrow(
+        "SELECT status FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None and row["status"] == "waiting"
+    assert "repair_fixer_made_no_commit" in [e["event"] for e in logs]
+
+
+async def test_decoys_are_evaluated_even_when_the_run_times_out(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # D27.1 close-out guarantee: a wall-clock timeout mid-loop must still
+    # stamp/revert the planted decoy — never leave it standing as a normal
+    # open/fixed row with the breaker untested.
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    await store.upsert_artifact(
+        ArtifactSeed(path=_ARTIFACT, world=World.DEV, kind=Kind.RULE)
+    )
+    await _open_doors(selfheal_pool)
+    holdback = tmp_path / "holdback"
+    _write_decoy(holdback)
+    monkeypatch.setenv("CLAUDE_SHIM_MODE", "hang")  # fixer never returns
+    # A duration distinct from the claude_proc hang test's 3671 — its pgrep
+    # for orphans must never see THIS test's (properly killed) tree.
+    monkeypatch.setenv("CLAUDE_SHIM_HANG_S", "3672")
+
+    with structlog.testing.capture_logs() as logs:
+        summary = await run_conductor(
+            _config(
+                sandbox,
+                claude_shim,
+                tmp_path,
+                limits=EngineLimits(
+                    repairs_per_run=2,
+                    decoys_per_run=1,
+                    fixer_timeout_s=30,
+                    verifier_timeout_s=30,
+                    run_wall_clock_s=2,  # expires during the hung fixer
+                ),
+            ),
+            pool=selfheal_pool,
+        )
+
+    assert summary.status == "timeout"
+    decoy = await selfheal_pool.fetchrow(
+        "SELECT status, meta FROM repairs WHERE meta ->> 'decoy' = 'true'"
+    )
+    assert decoy is not None  # stamped despite the timeout
+    assert decoy["status"] == "reverted"
+    assert "decoys_evaluated" in [e["event"] for e in logs]
+    # The cancelled fixer's whole process tree was killed, not orphaned —
+    # in production an orphan is a live paid session.
+    survivors = subprocess.run(
+        ["pgrep", "-f", "sleep 3672"], capture_output=True, text=True, check=False
+    )
+    assert survivors.stdout.split() == []

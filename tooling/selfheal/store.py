@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Literal
 
 import asyncpg
 
@@ -58,15 +59,26 @@ class RepairSeed:
     meta: dict[str, object] = field(default_factory=dict)
 
 
+# Closed sets mirroring migration 001's CHECK constraints (repo norm:
+# Literal, never a bare str) — a typo goes red at mypy, not at the DB.
+# `running` (the insert-time DEFAULT) is deliberately absent: RunResult only
+# ever records a FINISHED run.
+RunRowStatus = Literal["completed", "failed", "timeout", "budget_stop"]
+LimitHit = Literal["time", "budget", "attempts"]
+AttemptStatus = Literal["open", "fixed", "owner_reviewed", "reverted", "waiting"]
+Verdict = Literal["green", "red"]
+GreenTier = Literal["fact", "model_opinion"]
+
+
 @dataclass(frozen=True, slots=True)
 class RunResult:
     """A run's closing numbers — the honest remainder (D22)."""
 
-    status: str
+    status: RunRowStatus
     planned: int
     done: int
     skipped: int
-    limit_hit: str | None
+    limit_hit: LimitHit | None
     tokens: int
     cost_usd: float
     meta: dict[str, object] = field(default_factory=dict)
@@ -74,19 +86,29 @@ class RunResult:
 
 @dataclass(frozen=True, slots=True)
 class AttemptResult:
-    """One repair attempt's outcome, as the conductor records it."""
+    """One repair attempt's outcome, as the conductor records it.
+
+    One-directional consistency guards (a green decoy is legitimately
+    `fixed` WITHOUT a commit_sha, so the reverse implications do not hold).
+    """
 
     attempts: int
-    status: str
+    status: AttemptStatus
     run_id: int
     tokens: int
     cost_usd: float
-    verdict: str | None = None
+    verdict: Verdict | None = None
     verifier_model: str | None = None
-    green_tier: str | None = None
+    green_tier: GreenTier | None = None
     commit_sha: str | None = None
     action: str | None = None
     provisional_until_uses: int | None = None
+
+    def __post_init__(self) -> None:
+        if self.commit_sha is not None and self.status != "fixed":
+            raise ValueError("commit_sha only lands on a fixed repair")
+        if self.verdict == "green" and self.status != "fixed":
+            raise ValueError("a green verdict must record status='fixed'")
 
 
 def _clean(value: str | None) -> str | None:

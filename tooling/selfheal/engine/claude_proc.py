@@ -13,7 +13,7 @@ import json
 import math
 import os
 import signal
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import structlog
 
@@ -71,14 +71,22 @@ async def run_claude(launch: Launch, *, claude_bin: str = "claude") -> ClaudeOut
         _kill_process_group(proc.pid)
         await proc.wait()
         logger.warning("claude_proc_timeout", timeout_s=launch.timeout_s)
-        return _replace_error(_FAILED, "timeout")
+        return _failed("timeout")
+    except asyncio.CancelledError:
+        # The run's wall-clock deadline (or any outer cancellation) fired
+        # mid-session. Without this kill the orphaned CLI tree keeps running
+        # unattended — in production that is a live paid session.
+        _kill_process_group(proc.pid)
+        await proc.wait()
+        logger.warning("claude_proc_cancelled")
+        raise
     if proc.returncode != 0:
         logger.warning(
             "claude_proc_nonzero_exit",
             returncode=proc.returncode,
             stderr=stderr.decode(errors="replace")[:500],
         )
-        return _replace_error(_FAILED, f"exit {proc.returncode}")
+        return _failed(f"exit {proc.returncode}")
     return _parse_outcome(stdout.decode(errors="replace"))
 
 
@@ -91,17 +99,9 @@ def _kill_process_group(pid: int) -> None:
         logger.info("claude_proc_already_exited", pid=pid)
 
 
-def _replace_error(base: ClaudeOutcome, error: str) -> ClaudeOutcome:
-    return ClaudeOutcome(
-        ok=False,
-        session_id=base.session_id,
-        cost_usd=base.cost_usd,
-        tokens=base.tokens,
-        num_turns=base.num_turns,
-        result_text=base.result_text,
-        raw=base.raw,
-        error=error,
-    )
+def _failed(error: str) -> ClaudeOutcome:
+    """The shared failure shape, distinguished only by its `error` reason."""
+    return replace(_FAILED, error=error)
 
 
 def _parse_outcome(stdout: str) -> ClaudeOutcome:
@@ -109,9 +109,9 @@ def _parse_outcome(stdout: str) -> ClaudeOutcome:
         raw = json.loads(stdout)
     except json.JSONDecodeError as exc:
         logger.warning("claude_proc_unparseable_json", detail=str(exc))
-        return _replace_error(_FAILED, f"could not parse JSON output: {exc}")
+        return _failed(f"could not parse JSON output: {exc}")
     if not isinstance(raw, dict):
-        return _replace_error(_FAILED, "could not parse JSON output: not an object")
+        return _failed("could not parse JSON output: not an object")
     is_error = bool(raw.get("is_error", True))
     outcome = ClaudeOutcome(
         ok=not is_error,
@@ -138,7 +138,11 @@ def _str_or_none(value: object) -> str | None:
 
 
 def coerce_float(value: object) -> float:
-    """A finite number from an untrusted JSON field; 0.0 for any other shape."""
+    """A finite non-negative number from an untrusted JSON field; else 0.0.
+
+    Negative is rejected too: a garbled negative cost would DECREASE the
+    budget tally and quietly widen the run's spending cap.
+    """
     if isinstance(value, int | float):
         out = float(value)
     elif isinstance(value, str):
@@ -148,7 +152,7 @@ def coerce_float(value: object) -> float:
             return 0.0
     else:
         return 0.0
-    return out if math.isfinite(out) else 0.0
+    return out if math.isfinite(out) and out >= 0 else 0.0
 
 
 def coerce_int(value: object) -> int:

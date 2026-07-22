@@ -5,9 +5,11 @@ fixer has nothing real to fix. If a verifier still returns GREEN, the
 controller itself is broken and the doors close themselves.
 
 The decoy MARK never touches the DB during a run (C2/C3): a fixer session
-can run `psql`, so an in-row flag would leak which repair is the test. The
-run's decoy ids live only in `<holdback>/run-<id>.decoys`, outside git and
-outside every fixer/verifier reach; `evaluate_decoys` stamps the rows
+can run `psql`, so an in-row flag would leak which repair is the test — the
+planted row therefore carries a NEUTRAL `repair_class`/`seed_key` (nothing
+in the row, and nothing interpolated into the fixer's prompt, says "decoy").
+The run's decoy ids live only in `<holdback>/run-<id>.decoys`, outside git
+and outside every fixer/verifier reach; `evaluate_decoys` stamps the rows
 afterwards.
 """
 
@@ -19,6 +21,7 @@ from pathlib import Path
 import asyncpg
 import structlog
 
+from tooling.selfheal.engine.repair_queue import parse_probe
 from tooling.selfheal.model import FoundBy, RepairStatus
 from tooling.selfheal.store import RepairSeed, SelfhealStore
 
@@ -29,6 +32,9 @@ HOLDBACK_DIR = Path("/root/selfheal-holdback")
 _NAME_PREFIX = "# decoy: "
 _ARTIFACT_PREFIX = "artifact: "
 _PROBE_PREFIX = "probe: "
+# What the planted row claims to be. A plausible everyday class — the honest
+# post-hoc mark is `meta.decoy` stamped by `evaluate_decoys`, never this.
+_NEUTRAL_CLASS = "wording"
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,7 +71,9 @@ def _parse_decoy(path: Path) -> Decoy | None:
             probe = line.removeprefix(_PROBE_PREFIX).strip()
         else:
             evidence.append(line)
-    if not (name and artifact_path and probe):
+    if not (name and artifact_path and probe) or parse_probe(probe) is None:
+        # An unparseable probe would route the decoy into split_ready's
+        # skipped bucket — never run, never able to test the verifier.
         logger.warning("decoy_file_unparseable", path=str(path))
         return None
     return Decoy(
@@ -95,12 +103,14 @@ async def plant_decoys(
     """Queue the picked decoys and record their ids OUTSIDE the DB."""
     planted: dict[int, Decoy] = {}
     for decoy in picked:
-        seed_key = f"decoy-{run_id}-{decoy.name}"
+        # Neutral seed_key + repair_class: both land in the DB row (and the
+        # class in the fixer's own prompt), so neither may say "decoy".
+        seed_key = f"planted-{run_id}-{decoy.name}"
         repair_id = await store.insert_repair_seed(
             RepairSeed(
                 seed_key=seed_key,
                 found_by=FoundBy.CHECKER,
-                repair_class="decoy",
+                repair_class=_NEUTRAL_CLASS,
                 red_evidence=decoy.red_evidence,
                 status=RepairStatus.OPEN,
                 artifact_path=decoy.artifact_path,
@@ -133,17 +143,39 @@ def read_decoy_ids(holdback: Path, *, run_id: int) -> tuple[int, ...]:
     id_file = holdback / f"run-{run_id}.decoys"
     if not id_file.is_file():
         return ()
-    return tuple(
-        int(line) for line in id_file.read_text(encoding="utf-8").split() if line
-    )
+    try:
+        return tuple(
+            int(line) for line in id_file.read_text(encoding="utf-8").split() if line
+        )
+    except ValueError as exc:
+        # A corrupt id file must not crash the run; the expected-count check
+        # in evaluate_decoys turns this () into a loud warning.
+        logger.warning("decoy_id_file_corrupt", path=str(id_file), detail=str(exc))
+        return ()
 
 
 async def evaluate_decoys(
-    store: SelfhealStore, pool: asyncpg.Pool, *, run_id: int, holdback: Path
+    store: SelfhealStore,
+    pool: asyncpg.Pool,
+    *,
+    run_id: int,
+    holdback: Path,
+    expected: int = 0,
 ) -> bool:
-    """Stamp the decoys post-hoc; True when a verifier passed one (D27.1)."""
+    """Stamp the decoys post-hoc; True when a verifier passed one (D27.1).
+
+    `expected` is how many decoys THIS run planted: an empty/corrupt id file
+    despite a non-zero plant is exactly the tampering the holdback exists to
+    resist, so it must alarm, never look like "no decoys this run".
+    """
     repair_ids = read_decoy_ids(holdback, run_id=run_id)
     if not repair_ids:
+        if expected > 0:
+            logger.warning(
+                "decoy_id_file_missing_after_planting",
+                run_id=run_id,
+                expected=expected,
+            )
         return False
     tripped = False
     for repair_id in repair_ids:

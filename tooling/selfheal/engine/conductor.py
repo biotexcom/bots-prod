@@ -72,7 +72,14 @@ from tooling.selfheal.engine.worktrees import (
     remove_fixer_worktree,
 )
 from tooling.selfheal.seed_estate import seed_estate
-from tooling.selfheal.store import AttemptResult, RunResult, SelfhealStore
+from tooling.selfheal.store import (
+    AttemptResult,
+    LimitHit,
+    RunResult,
+    RunRowStatus,
+    SelfhealStore,
+    Verdict,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -81,14 +88,12 @@ _RETRO_SCRIPT = "tooling/selfheal/scripts/process_retro_weekly.sh"
 _PROBE_RERUN_TIMEOUT_S = 600
 _PROVISIONAL_USES = 3
 
-# Closed sets (repo norm: StrEnum/Literal, never a bare str). `limit_hit` and
-# every status except `skipped_lock_held` mirror the DB CHECK constraints in
-# migration 001; `skipped_lock_held` never reaches the DB — that run opens no row.
+# Closed sets (repo norm: StrEnum/Literal, never a bare str). The DB-mirroring
+# sets live in store.py next to the writes; `skipped_lock_held` never reaches
+# the DB — that run opens no row — so only the summary type carries it.
 RunStatus = Literal[
     "completed", "failed", "timeout", "budget_stop", "skipped_lock_held"
 ]
-LimitHit = Literal["time", "budget", "attempts"]
-Verdict = Literal["green", "red"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +126,7 @@ class RunSummary:
     doors: str
     breaker_tripped: bool
     retro_cost_usd: float = 0.0
+    demoted: int = 0
 
 
 @dataclass(slots=True)
@@ -140,6 +146,8 @@ class _Tally:
     done: int = 0
     planned: int = 0
     skipped: int = 0
+    demoted: int = 0
+    decoys_planted: int = 0
     limit_hit: LimitHit | None = None
     breaker_tripped: bool = False
     doors: str = "closed"
@@ -147,6 +155,16 @@ class _Tally:
     def charge(self, *, cost_usd: float, tokens: int) -> None:
         self.cost_usd += cost_usd
         self.tokens += tokens
+
+    @property
+    def total_cost_usd(self) -> float:
+        """The whole run's spend: repair loop + retro (see class docstring)."""
+        return self.cost_usd + self.retro_cost_usd
+
+    @property
+    def total_tokens(self) -> int:
+        """The whole run's tokens: repair loop + retro."""
+        return self.tokens + self.retro_tokens
 
 
 @dataclass(frozen=True, slots=True)
@@ -202,11 +220,15 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
     structlog.contextvars.bind_contextvars(run_id=run_id)
     logger.info("engine_run_started", run_type=config.run_type)
     tally = _Tally()
-    status: RunStatus = "completed"
+    status: RunRowStatus = "completed"
     try:
         async with asyncio.timeout(config.limits.run_wall_clock_s):
             await _run_workload(config, store, pool, run_id, tally)
     except TimeoutError:
+        # Assumes every INTERNAL timeout is caught and converted where it
+        # fires (run_claude, _run_retro, _rerun_probe do); only the wall-clock
+        # deadline reaches here. A future await that leaks a builtin
+        # TimeoutError would be mis-recorded as limit_hit="time".
         tally.limit_hit = "time"
         logger.warning(
             "engine_run_timeout", wall_clock_s=config.limits.run_wall_clock_s
@@ -219,6 +241,28 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
         status = "failed"
         logger.exception("engine_run_failed")
     finally:
+        # Decoy evaluation must run on EVERY exit path — a timeout or crash
+        # mid-loop must never leave a rubber-stamped decoy standing as a real
+        # "fixed" row with the breaker untested (D27.1). Guarded so a failure
+        # here never masks the original error.
+        try:
+            if await evaluate_decoys(
+                store,
+                pool,
+                run_id=run_id,
+                holdback=config.holdback,
+                expected=tally.decoys_planted,
+            ):
+                tally.breaker_tripped = True
+                await store.set_state(
+                    "doors",
+                    "closed",
+                    reason="decoy passed - verifier rubber-stamp (D27.1)",
+                    changed_by=f"run-{run_id}",
+                )
+                logger.warning("breaker_tripped", run_id=run_id)
+        except Exception:
+            logger.exception("decoy_evaluation_failed")
         status = _final_status(status, tally.limit_hit)
         await store.finish_run(
             run_id,
@@ -230,12 +274,15 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
                 limit_hit=tally.limit_hit,
                 # The run row carries the WHOLE spend (repairs + retro);
                 # meta.retro_cost_usd shows how much of it was the retro.
-                tokens=tally.tokens + tally.retro_tokens,
-                cost_usd=tally.cost_usd + tally.retro_cost_usd,
+                tokens=tally.total_tokens,
+                cost_usd=tally.total_cost_usd,
                 meta={
                     "doors": tally.doors,
                     "breaker_tripped": tally.breaker_tripped,
                     "retro_cost_usd": tally.retro_cost_usd,
+                    # attempted-and-failed-out is part of the honest
+                    # remainder: planned = done + skipped + demoted + open.
+                    "demoted": tally.demoted,
                 },
             ),
         )
@@ -254,15 +301,16 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
         done=tally.done,
         skipped=tally.skipped,
         limit_hit=tally.limit_hit,
-        cost_usd=tally.cost_usd + tally.retro_cost_usd,
-        tokens=tally.tokens + tally.retro_tokens,
+        cost_usd=tally.total_cost_usd,
+        tokens=tally.total_tokens,
         doors=tally.doors,
         breaker_tripped=tally.breaker_tripped,
         retro_cost_usd=tally.retro_cost_usd,
+        demoted=tally.demoted,
     )
 
 
-def _final_status(status: RunStatus, limit_hit: LimitHit | None) -> RunStatus:
+def _final_status(status: RunRowStatus, limit_hit: LimitHit | None) -> RunRowStatus:
     if status == "failed":
         return status
     if limit_hit == "time":
@@ -313,17 +361,10 @@ async def _run_workload(
         run_id=run_id,
         holdback=config.holdback,
     )
+    # The count survives a mid-loop timeout/crash on the shared tally, so the
+    # close-out decoy evaluation (in _run_with_pool) knows what was planted.
+    tally.decoys_planted = len(planted)
     await _run_repair_loop(config, store, pool, run_id, tally, frozenset(planted))
-
-    if await evaluate_decoys(store, pool, run_id=run_id, holdback=config.holdback):
-        tally.breaker_tripped = True
-        await store.set_state(
-            "doors",
-            "closed",
-            reason="decoy passed - verifier rubber-stamp (D27.1)",
-            changed_by=f"run-{run_id}",
-        )
-        logger.warning("breaker_tripped", run_id=run_id)
 
 
 async def _run_retro(config: ConductorConfig) -> None:
@@ -563,7 +604,10 @@ async def _verify_and_land(
             ),
         ),
     )
-    context.tally.done += 1
+    if repair.repair_id not in context.decoy_ids:
+        # A green decoy is a breaker event, not a completed repair — `done`
+        # counts only real fixes that actually landed.
+        context.tally.done += 1
     logger.info(
         "repair_verdict_green",
         repair_id=repair.repair_id,
@@ -644,7 +688,16 @@ async def _ask_verifier(
             claude_bin=context.config.claude_bin,
         )
     finally:
-        shutil.rmtree(sandbox, ignore_errors=True)
+        try:
+            shutil.rmtree(sandbox)
+        except OSError as exc:
+            # Cleanup must not fail a run, but a recurring leak must be seen
+            # (the worktree-cleanup convention).
+            logger.warning(
+                "verifier_sandbox_cleanup_failed",
+                sandbox=str(sandbox),
+                detail=str(exc),
+            )
     return _parse_verdict(outcome.result_text if outcome.ok else ""), outcome
 
 
@@ -662,6 +715,7 @@ def _parse_verdict(result_text: str) -> Verdict:
 
 async def _demote(context: _RunContext, repair: QueuedRepair, attempts: int) -> None:
     """Two failures = forced demotion back to the queue (D21)."""
+    context.tally.demoted += 1
     await context.store.record_attempt_result(
         repair.repair_id,
         AttemptResult(

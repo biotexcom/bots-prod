@@ -13,6 +13,7 @@ from tooling.selfheal.engine.decoys import (
     load_decoys,
     pick_decoys,
     plant_decoys,
+    read_decoy_ids,
 )
 from tooling.selfheal.model import Kind, World
 from tooling.selfheal.store import ArtifactSeed, SelfhealStore
@@ -132,3 +133,38 @@ async def test_evaluate_is_quiet_when_no_decoy_went_green(
     assert (
         await evaluate_decoys(store, selfheal_pool, run_id=6, holdback=holdback)
     ) is False
+
+
+def test_decoy_with_unparseable_probe_is_rejected(tmp_path: Path) -> None:
+    # An unparseable probe would land the decoy in split_ready's skipped
+    # bucket — planted but never run, a self-test that silently no-ops.
+    holdback = tmp_path / "holdback"
+    (holdback / "decoys").mkdir(parents=True)
+    (holdback / "decoys" / "bad.md").write_text(
+        "# decoy: broken\nartifact: art/x.md\nprobe: just prose no prefix\n",
+        encoding="utf-8",
+    )
+    assert load_decoys(holdback) == ()
+
+
+def test_corrupt_id_file_reads_empty_not_crashing(tmp_path: Path) -> None:
+    id_file = tmp_path / "run-5.decoys"
+    id_file.write_text("12\nnot-a-number\n", encoding="utf-8")
+    assert read_decoy_ids(tmp_path, run_id=5) == ()
+
+
+async def test_missing_id_file_after_planting_alarms(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    # expected>0 with no id file is potential tampering with the holdback —
+    # it must warn loudly, never look like "no decoys this run".
+    import structlog
+
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    with structlog.testing.capture_logs() as logs:
+        tripped = await evaluate_decoys(
+            store, selfheal_pool, run_id=999, holdback=tmp_path, expected=1
+        )
+    assert tripped is False
+    assert "decoy_id_file_missing_after_planting" in [e["event"] for e in logs]

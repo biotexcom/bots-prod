@@ -68,3 +68,12 @@ async def test_hang_times_out_and_kills_the_whole_process_group(
         ["pgrep", "-f", "sleep 3671"], capture_output=True, text=True, check=False
     )
     assert survivors.stdout.split() == []
+
+
+async def test_nonzero_exit_fails_closed(claude_shim: Path, tmp_path: Path) -> None:
+    # A process-level crash (bad flags, OOM-kill) is distinct from an
+    # is_error payload — it must fail closed with the exit code as reason.
+    outcome = await run_claude(_launch(tmp_path, "crash"), claude_bin=str(claude_shim))
+    assert outcome.ok is False
+    assert outcome.error == "exit 3"
+    assert outcome.cost_usd == 0.0 and outcome.tokens == 0

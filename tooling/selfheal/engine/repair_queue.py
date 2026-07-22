@@ -79,7 +79,9 @@ async def fetch_open_repairs(
                 probe=row["probe"],
                 red_evidence=row["red_evidence"],
                 attempts=row["attempts"],
-                hard=meta.get("hard") == "true",
+                # Tolerant read: producers have written both the string
+                # "true" and a JSON boolean; either must count as hard.
+                hard=str(meta.get("hard")).lower() == "true",
                 priority_rank=(
                     _PRIORITY_RANK.get(priority, 2) if isinstance(priority, str) else 2
                 ),
