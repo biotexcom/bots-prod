@@ -415,7 +415,11 @@ is inherited).
   `commit_sha: str | None = None`, `action: str | None = None`,
   `provisional_until_uses: int | None = None`
 - `async record_attempt_result(repair_id: int, result: AttemptResult) -> None`
-- `async stamp_decoy(repair_id: int) -> None`  (`meta = meta || {"decoy": true}`)
+- `async stamp_decoy(repair_id: int) -> None`  (`meta = meta || {"decoy": true}` **and
+  `status='reverted'` — AMENDED at Execute 2026-07-22:** T7's evaluate step must also revert
+  the row, and §Global constraints require EVERY engine write to go through the store's
+  sanitize choke point. Doing it in one statement keeps the direct-pool UPDATE out of
+  `decoys.py`; mark and revert are one fact — a decoy "fix" is never kept.)
 - `RepairSeed` gains `probe: str | None = None`; `_INSERT_REPAIR` inserts it.
 
 **AMENDED at Execute 2026-07-22 (was: both methods took every column as a keyword arg).**

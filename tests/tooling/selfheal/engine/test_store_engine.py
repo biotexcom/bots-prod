@@ -99,5 +99,9 @@ async def test_stamp_decoy_merges_meta(selfheal_pool: asyncpg.Pool) -> None:
     )
     assert rid is not None
     await store.stamp_decoy(rid)
-    meta = await selfheal_pool.fetchval("SELECT meta FROM repairs WHERE id = $1", rid)
-    assert meta["decoy"] is True and meta["seed_key"] == "t-decoy-1"
+    row = await selfheal_pool.fetchrow(
+        "SELECT meta, status FROM repairs WHERE id = $1", rid
+    )
+    assert row is not None
+    assert row["meta"]["decoy"] is True and row["meta"]["seed_key"] == "t-decoy-1"
+    assert row["status"] == "reverted"  # a decoy fix is never kept
