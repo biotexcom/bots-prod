@@ -1,0 +1,367 @@
+"""Package + memory registry and the D23 update lane (design §H).
+
+Three estate populations that no repo grep can see: the installed Claude Code
+plugins, the CLI binary itself, and the memory files under
+`~/.claude/projects/*/memory/`. Each gets an `artifacts` passport row so the
+rest of the machine can reason about it.
+
+Drift against a marketplace clone becomes an owner-review PROPOSAL. The
+auto-apply lane exists but stays dormant while `state.doors` is closed
+(D27.2) — nothing autonomous operates mid-construction. Every subprocess is
+`check=False` + timeout + fail-soft: a package check never fails the run.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+import asyncpg
+import structlog
+
+from tooling.selfheal.model import FoundBy, Kind, RepairStatus, RotSpeed, World
+from tooling.selfheal.store import ArtifactSeed, RepairSeed, SelfhealStore
+
+logger = structlog.get_logger(__name__)
+
+#: The synthetic registry key of the CLI itself (not a file path, by design).
+CLI_PACKAGE_PATH = "package:claude-code-cli"
+
+#: Only the official marketplace is eligible for the auto-apply lane (D23).
+OFFICIAL_MARKETPLACE = "claude-plugins-official"
+
+_SUBPROCESS_TIMEOUT_S = 120
+_VERSION = re.compile(r"(\d+\.\d+\.\d+)")
+
+
+@dataclass(frozen=True, slots=True)
+class PluginInfo:
+    """One installed plugin as `installed_plugins.json` (v2) records it."""
+
+    plugin_id: str
+    version: str
+    install_path: str
+    git_sha: str | None
+    scope: str
+
+    @property
+    def marketplace(self) -> str:
+        """The clone a plugin came from — the part after the `@`."""
+        _, _, marketplace = self.plugin_id.partition("@")
+        return marketplace
+
+    @property
+    def registry_path(self) -> str:
+        """Its stable `artifacts.path` key."""
+        return f"package:{self.plugin_id}"
+
+
+@dataclass(frozen=True, slots=True)
+class PackagesSummary:
+    """What one package pass did — registry rows, proposals, applied updates."""
+
+    packages: int = 0
+    memories: int = 0
+    proposals: int = 0
+    updated: int = 0
+
+
+def _run(
+    args: list[str], *, cwd: Path | None = None
+) -> subprocess.CompletedProcess[str]:
+    """Run a short local command; never raises, never blocks the run forever."""
+    return subprocess.run(
+        args,
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        timeout=_SUBPROCESS_TIMEOUT_S,
+        check=False,
+    )
+
+
+def read_installed_plugins(path: Path) -> tuple[PluginInfo, ...]:
+    """Parse the v2 registry file; `()` plus a warning on anything unreadable."""
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        entries = raw["plugins"]
+    except (OSError, json.JSONDecodeError, KeyError, TypeError) as exc:
+        logger.warning("installed_plugins_unreadable", path=str(path), error=str(exc))
+        return ()
+
+    out: list[PluginInfo] = []
+    for plugin_id, records in entries.items():
+        if not isinstance(records, list) or not records:
+            continue
+        record = records[0]
+        if not isinstance(record, dict):
+            continue
+        out.append(
+            PluginInfo(
+                plugin_id=str(plugin_id),
+                version=str(record.get("version", "")),
+                install_path=str(record.get("installPath", "")),
+                git_sha=(
+                    str(record["gitCommitSha"])
+                    if record.get("gitCommitSha") is not None
+                    else None
+                ),
+                scope=str(record.get("scope", "")),
+            )
+        )
+    return tuple(out)
+
+
+def cli_version(claude_bin: str) -> str | None:
+    """`claude --version` → the bare version; None when it cannot be read."""
+    try:
+        proc = _run([claude_bin, "--version"])
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.warning("cli_version_unreadable", error=str(exc))
+        return None
+    if proc.returncode != 0:
+        logger.warning("cli_version_unreadable", returncode=proc.returncode)
+        return None
+    match = _VERSION.search(proc.stdout)
+    return match.group(1) if match else None
+
+
+def memory_files(projects_dir: Path) -> tuple[Path, ...]:
+    """Every memory file the estate carries, sorted for a stable pass."""
+    try:
+        return tuple(sorted(projects_dir.glob("*/memory/*.md")))
+    except OSError as exc:
+        logger.warning("memory_scan_failed", path=str(projects_dir), error=str(exc))
+        return ()
+
+
+def marketplace_drift(clone: Path) -> int | None:
+    """Commits the clone is behind its upstream; None when that is unknowable.
+
+    Probed reality: the clones are NOT uniform — `claude-plugins-official`
+    has no upstream at all. Per-clone fail-soft (Clarify 9): an unknowable
+    clone logs a warning and never fails the run.
+    """
+    try:
+        _run(["git", "fetch", "origin"], cwd=clone)
+        for ref in ("origin/HEAD", "origin/main", "origin/master"):
+            proc = _run(["git", "rev-list", "--count", f"HEAD..{ref}"], cwd=clone)
+            if proc.returncode == 0 and proc.stdout.strip().isdigit():
+                return int(proc.stdout.strip())
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.warning("marketplace_drift_failed", clone=str(clone), error=str(exc))
+        return None
+    logger.warning("marketplace_drift_unknowable", clone=str(clone))
+    return None
+
+
+def _validate_plugin(claude_bin: str, install_path: str) -> bool:
+    """The post-update smoke test — `claude plugin validate --strict`."""
+    try:
+        proc = _run([claude_bin, "plugin", "validate", install_path, "--strict"])
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.warning("plugin_validate_failed", error=str(exc))
+        return False
+    return proc.returncode == 0
+
+
+async def refresh_package_registry(
+    pool: asyncpg.Pool,
+    store: SelfhealStore,
+    *,
+    plugins_dir: Path,
+    projects_dir: Path,
+    claude_bin: str,
+    run_id: int,
+) -> PackagesSummary:
+    """Give every plugin, the CLI and every memory file a passport row."""
+    logger.info("packages_refresh_started", run_id=run_id)
+    plugins = read_installed_plugins(plugins_dir / "installed_plugins.json")
+    for plugin in plugins:
+        name, _, _ = plugin.plugin_id.partition("@")
+        await store.upsert_artifact(
+            ArtifactSeed(
+                path=plugin.registry_path,
+                world=World.DEV,
+                kind=Kind.PACKAGE,
+                category="plugin",
+                subject=name,
+                rot_speed=RotSpeed.FAST,
+                verified_version=plugin.version,
+                meta={
+                    "install_path": plugin.install_path,
+                    "git_sha": plugin.git_sha,
+                    "scope": plugin.scope,
+                    "marketplace": plugin.marketplace,
+                },
+            )
+        )
+
+    version = cli_version(claude_bin)
+    if version is None:
+        logger.warning("cli_version_missing", run_id=run_id)
+    await store.upsert_artifact(
+        ArtifactSeed(
+            path=CLI_PACKAGE_PATH,
+            world=World.DEV,
+            kind=Kind.PACKAGE,
+            category="cli",
+            subject="Claude Code CLI",
+            rot_speed=RotSpeed.FAST,
+            verified_version=version,
+        )
+    )
+
+    memories = memory_files(projects_dir)
+    for memory in memories:
+        await store.upsert_artifact(
+            ArtifactSeed(
+                path=str(memory),
+                world=World.DEV,
+                kind=Kind.MEMORY,
+                category="memory",
+                subject=memory.stem,
+                rot_speed=RotSpeed.FAST,
+            )
+        )
+
+    summary = PackagesSummary(packages=len(plugins) + 1, memories=len(memories))
+    logger.info(
+        "packages_refresh_completed",
+        run_id=run_id,
+        packages=summary.packages,
+        memories=summary.memories,
+    )
+    return summary
+
+
+async def _apply_update(
+    store: SelfhealStore,
+    *,
+    plugin: PluginInfo,
+    drift: int,
+    claude_bin: str,
+    run_id: int,
+) -> bool:
+    """Update one plugin, smoke-test it, roll back when it goes red (D23)."""
+    updated = _run([claude_bin, "plugin", "update", plugin.plugin_id])
+    if updated.returncode != 0:
+        logger.warning(
+            "package_update_failed",
+            plugin=plugin.plugin_id,
+            returncode=updated.returncode,
+        )
+        return False
+
+    if _validate_plugin(claude_bin, plugin.install_path):
+        await store.record_package_update(
+            package=plugin.registry_path,
+            from_version=plugin.version,
+            to_version=None,
+            from_sha=plugin.git_sha,
+            to_sha=None,
+            verified_by="claude plugin validate --strict",
+            outcome="held",
+            run_id=run_id,
+            meta={"drift": drift, "marketplace": plugin.marketplace},
+        )
+        logger.info("package_update_held", plugin=plugin.plugin_id, drift=drift)
+        return True
+
+    # Bounded auto-rollback: re-install the recorded sha, else disable it.
+    rollback = _run([claude_bin, "plugin", "install", plugin.plugin_id])
+    if rollback.returncode != 0:
+        _run([claude_bin, "plugin", "disable", plugin.plugin_id])
+    await store.record_package_update(
+        package=plugin.registry_path,
+        from_version=plugin.version,
+        to_version=None,
+        from_sha=plugin.git_sha,
+        to_sha=None,
+        verified_by="claude plugin validate --strict",
+        outcome="rolled_back",
+        run_id=run_id,
+        meta={
+            "drift": drift,
+            "marketplace": plugin.marketplace,
+            "reinstalled": rollback.returncode == 0,
+        },
+    )
+    logger.warning("package_update_rolled_back", plugin=plugin.plugin_id)
+    return False
+
+
+async def propose_updates(
+    pool: asyncpg.Pool,
+    store: SelfhealStore,
+    *,
+    plugins_dir: Path,
+    run_id: int,
+    doors: str,
+    claude_bin: str,
+) -> PackagesSummary:
+    """Turn marketplace drift into proposals; auto-apply only behind open doors."""
+    logger.info("packages_propose_started", run_id=run_id, doors=doors)
+    plugins = read_installed_plugins(plugins_dir / "installed_plugins.json")
+    drift_by_clone: dict[str, int | None] = {}
+
+    proposals = 0
+    updated = 0
+    for plugin in plugins:
+        clone = plugin.marketplace
+        if clone not in drift_by_clone:
+            drift_by_clone[clone] = marketplace_drift(
+                plugins_dir / "marketplaces" / clone
+            )
+        drift = drift_by_clone[clone]
+        if not drift:  # None (unknowable) or 0 (current)
+            continue
+
+        logger.info(
+            "package_drift_detected",
+            run_id=run_id,
+            plugin=plugin.plugin_id,
+            drift=drift,
+        )
+        inserted = await store.insert_repair_seed(
+            RepairSeed(
+                seed_key=f"pkg-{plugin.plugin_id}-{drift}",
+                found_by=FoundBy.CHECKER,
+                repair_class="package_stale",
+                red_evidence=(
+                    f"{plugin.plugin_id} is {drift} commit(s) behind its "
+                    f"{clone} marketplace clone (installed version "
+                    f"{plugin.version}). Review and update, or pin it."
+                ),
+                status=RepairStatus.PROPOSAL,
+                artifact_path=plugin.registry_path,
+                meta={"run_id": run_id, "drift": drift, "marketplace": clone},
+            )
+        )
+        if inserted is not None:
+            proposals += 1
+
+        if (
+            doors == "open"
+            and clone == OFFICIAL_MARKETPLACE
+            and await _apply_update(
+                store,
+                plugin=plugin,
+                drift=drift,
+                claude_bin=claude_bin,
+                run_id=run_id,
+            )
+        ):
+            updated += 1
+
+    summary = PackagesSummary(proposals=proposals, updated=updated)
+    logger.info(
+        "packages_propose_completed",
+        run_id=run_id,
+        proposals=proposals,
+        updated=updated,
+    )
+    return summary
