@@ -3,110 +3,148 @@
 **Backlog row:** `docs/development/backlog.md` → «### selfheal» (bottom section) → "selfheal-ф3 — Engine".
 **Design:** `docs/development/plans/2026-07-20-selfopt-bootstrap-design.md` (READ FIRST — the ONE
 design for all nine phases; ф3 material: §3-G, D20–D22, D25–D27, D29 C1–C3/M2–M9, D30).
-**Plan:** `docs/development/plans/2026-07-22-selfheal-f3-plan.md` (the zero-context executable —
-12 TDD tasks; the Execute session works from THIS file task-by-task).
+**Plan:** `docs/development/plans/2026-07-22-selfheal-f3-plan.md` — carries 4 «AMENDED at
+Execute» blocks (T2, T5, T7, T9); each explains what reality differed on and why.
 
 ## Checklist
 - [x] Plan · commit `ed5917e1`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commits `5e5c1df2`…`16c21181` (12 task + 4 plan-amendment)
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
 selfheal-ф3 "Engine" — `tooling/selfheal/engine/`: a deterministic Python asyncio conductor
 (limits, run lock, leases via non-overlap batching, merge-one-at-a-time, honest remainder),
 fixer/verifier CLI launchers (D26 ladder, C1 deny rules, C3 sandbox), decoy injector, plus
-absorbing `optimizer/` (retro script moves, units become `selfheal-saturday.*`, dir dies).
+absorbing `optimizer/` (retro script moved, units are now `selfheal-saturday.*`, dir gone).
 doors=closed keeps the repair loop dormant — the only live workload is the moved weekly retro.
 
-## LOCKED decisions (Plan adds; ф1/ф2 ones stand — never re-litigate)
-- ONE design serves all nine phases (D30); LIMITS FROZEN (D22 numbers, plan T1).
-- **Conductor is deterministic code** — the Opus "head" planning step is ф4 material; ф3
-  ordering is the mechanical D22 priority sort (plan Clarify 1).
-- **Verifier**: tool-less sandbox (`--disallowedTools "*" --disable-slash-commands
-  --safe-mode`, isolated cwd, Sonnet, no advisor); the CONDUCTOR performs the FACT-tier
-  probe rerun mechanically; verifier issues the verdict (Clarify 2).
-- **Probe convention**: `cmd: …` = fact tier · `text: …` = model-opinion (provisional,
-  N=3) · anything else = skipped to honest remainder (Clarify 3). All 25 currently queued
-  rows have NULL probes — today's queue legitimately processes nothing.
-- **Deny rules use `Edit(path)` form ONLY** — `Write(path)` rules are never matched by file
-  checks (official docs, verified 2026-07-22); `--settings` is NOT used for deny (silently
-  ignored when invalid in `-p` mode).
-- **Advisor**: `--advisor claude-opus-4-8` on attempt-1 HARD repairs only
-  (`meta->>'hard'='true'`); attempt 2 = `claude-fable-5` main, no advisor. Flags verified
-  live on CLI 2.1.217 (hidden from --help but accepted + pairing-validated).
-- Decoy ids stay OUT of the DB during the run (holdback file
-  `/root/selfheal-holdback/run-<id>.decoys`); decoys are NEVER merged to master; post-hoc
-  stamp + any green decoy verdict → doors close themselves (Clarify 11 + T9.h).
-- Timer re-set to `Sat 03:00 Europe/Kyiv` at absorption (D25; syntax proven via
-  systemd-analyze); units renamed `selfheal-saturday.{service,timer}`.
+## SHIPPED (all 12 tasks green)
+`engine/`: `limits.py` (T1, FROZEN D22 + drift-lock) · `store.py` engine writes (T2) ·
+`repair_queue.py` (T3, probe tiers + non-overlap batching) · `launchers.py` (T4, pure
+argv/env/prompt builders) · `claude_proc.py` (T5, subprocess + fail-closed parse) ·
+`worktrees.py` (T6, worktree lifecycle + guarded cherry-pick) · `decoys.py` (T7) ·
+`interlocks.py` (T8, run lock + doors + owner claim) · `conductor.py` (T9, the loop + CLI).
+T10 absorbed `optimizer/`; T11 closed repair 55; T12 ran the live advisor probe + audit.
+**Evidence:** full `pytest tests/` = 7501 passed / 1 xfailed · `mypy --strict engine` clean ·
+ruff clean · `battery-c.sh` ALL PASS · `tooling/dry/check.sh` GREEN.
 
-## SCOPE of next step (Execute)
-Work the plan task-by-task, T1→T12 (T10/T11 may interleave): engine package + tests under
-`tests/tooling/selfheal/engine/`, store extensions, retro/systemd absorption, repair-55
-close, advisor consult probe, phase audit. Every task = failing test → impl → green →
-commit (`feat(selfheal f3 T<N>): …`). Subagents forbidden for the work.
+## LOCKED decisions (ф1/ф2/Plan ones stand — never re-litigate)
+- ONE design serves all nine phases (D30); LIMITS FROZEN (D22 numbers, `limits.py`).
+- Conductor is deterministic code; the Opus "head" planning step is ф4 material.
+- Verifier: tool-less sandbox, Sonnet, NEVER an advisor; the CONDUCTOR reruns the FACT-tier
+  probe mechanically and hands the verifier the output.
+- Probe convention: `cmd:` = fact · `text:` = model-opinion (provisional, N=3) · anything
+  else = skipped to the honest remainder.
+- Deny rules use `Edit(path)` form ONLY; `--settings` is never used for deny.
+- Decoy ids stay OUT of the DB during a run; a GREEN decoy closes the doors itself.
 
-## READ-FIRST
-1. The plan IN FULL — it embeds the verified CLI facts (JSON shapes, deny-rule law,
-   flag set) the code depends on; do not re-derive from memory.
-2. Design §3-G + D22 + D26 + D29-C3 (the plan's Clarify log maps each to code).
-3. `.claude/hooks/selfheal-write-gate.sh` + battery-c scenarios 9–13d (the launcher's env
-   contract) — battery-c must still pass at T12.
-4. `tooling/selfheal/store.py` (T2 modifies it — keep the sanitize choke point intact).
+## NEW at Execute — decisions the next session must not undo
+- **`seed_estate(..., close_doors=False)` for the per-run refresh.** `seed_estate`
+  unconditionally set `doors=closed` (ф1 provisioning behaviour). The conductor refreshes
+  the registry at EVERY run start, so it would have slammed the breaker shut immediately
+  before the repair loop reads it — the loop could never have run, and every Saturday run
+  would have silently erased an owner's reopen. The flag DEFAULTS to True, so ф1 behaviour
+  and a manual `python -m tooling.selfheal.seed_estate` are unchanged.
+- **Timeouts kill the PROCESS GROUP** (`start_new_session=True` + `os.killpg`), not just the
+  child. A CLI session forks tool subprocesses; killing only the parent leaks them AND hangs
+  `proc.wait()` forever on the inherited pipes (measured).
+- **Store payloads are frozen dataclasses** (`RunResult`, `AttemptResult`) and the conductor
+  takes a `ConductorConfig` — ruff caps signatures at 8 args and the `# noqa: PLR0913`
+  ratchet is shrink-only, so suppression is not available.
+- **`stamp_decoy` now also reverts the row** — mark and revert are one fact, and it keeps the
+  write inside the store's sanitize choke point.
+
+## T12 ADVISOR PROBE — both open questions answered (raw: `others/research/advisor-consult-probe-f3.txt`)
+- `modelUsage` DOES gain a `claude-opus-4-8` key when the consult fires; advisor usage
+  itemizes separately (own inputTokens/outputTokens/costUSD). `_sum_tokens` already sums
+  across every key, so advisor tokens are in the run's real accounting.
+- **A consult is expensive:** one consult on a trivial question sent the advisor 97_260 input
+  tokens (whole context, uncached) for $0.55; total $1.03, which blew the probe's own $1 cap
+  on turn one. Against the FROZEN $10/run budget that is ~9 hard repairs max. `--advisor`
+  therefore stays strictly on attempt-1 HARD repairs.
+- Bonus: `--max-budget-usd` enforces for real (`subtype error_max_budget_usd`,
+  `terminal_reason budget_exhausted`, `is_error true`) → `run_claude` reads it as a FAILED
+  attempt, fail-closed.
+
+## LIVE side effects (outside git — `git revert` does NOT undo these)
+- **systemd:** `process-retro.timer` disabled + both unit files deleted;
+  `selfheal-saturday.{service,timer}` installed and enabled. Next elapse **Sat 2026-07-25
+  00:00 UTC** (= 03:00 Kyiv, D25). Rollback = restore the old units from git history
+  (`48c0cab5^`) and `systemctl enable --now process-retro.timer`.
+- **live `selfheal` DB:** `runs` row 1 (`manual|completed|0|0|0`, the T10 smoke run);
+  repair 55 → `status='fixed', verdict='green', green_tier='fact', commit_sha='3d4164bb'`.
+- **`/root/selfheal-holdback/decoys/`** created with 2 starter decoys (timezone-registry,
+  logging-pairing). Outside the repo, so nothing to gitignore.
+- `state.doors` is STILL `closed|f1-seed` — verified after the smoke run; the refresh did not
+  touch it.
 
 ## GOTCHAS (this session's finds + carried)
-- `claude --help` does NOT list `--advisor`/`--max-turns` — both work (probed). Unknown
-  flags fail loud BEFORE any API call — free probes.
-- `-p` mode silently ignores invalid settings files (help text) — never carry iron in
-  `--settings`.
-- Plain `git worktree add` does NOT run `.worktreeinclude` — the launcher copies
-  `.env.test` and (for `.claude/**` artifacts) writes the harden marker itself, or the
-  installed require-harden-marker/write-gate hooks block the fixer (T6/Clarify 12).
-- Editing `.claude/commands/process-retro.md` (T10 repoint) needs the harden marker too —
-  write it, edit, commit, DELETE the marker (ф2 repair-33 lesson).
-- Cherry-pick into the MAIN checkout: guard against dirty files under the declared path —
-  the dry-4 uncommitted revision still sits in the tree (see NOT DONE).
-- `psql … RETURNING id` prints id + command tag — capture with `| head -1` (carried).
-- `VAR=val command` resolves COMMAND via the overridden PATH (carried; the T5 shim tests
-  pass the shim via `claude_bin` param instead of PATH mutation for this reason).
-- `bash tooling/dry/check.sh` self-stages regenerated artifacts — safe to run twice.
-- Live selfheal DB is real; engine tests use throwaway `selfheal_test_*` on :5433 via the
-  existing conftest fixture; T10's smoke + T11 write a few live rows (evidenced in plan).
-- Two sessions never share a checkout — parallel/aux work via `claude --worktree`.
-- `require-selfverify.sh` false-fire family (6 shapes journaled): split stage/commit
-  calls, no trigger strings in heredocs, Edit tool for doc appends.
+- `bash -c 'sleep N'` EXECS the sleep (one process), so it cannot reproduce the
+  killed-parent/orphaned-grandchild bug — a repro that "proves" the code fine may be testing
+  the wrong shape. The shim's `hang` mode deliberately uses `sleep 3671; exit 0` so bash
+  forks, and the test pgreps that distinctive duration for survivors.
+- An untracked file cannot be restored with `git checkout` — mutation-testing a not-yet-
+  committed module means reverting the mutation BY HAND (bit me once; verified clean after).
+- `# noqa: PLR0913` (and C901/PLR0912/PLR0915) are ratcheted shrink-only in
+  `tooling/dry/size-baseline.json` — adding one reds `tests/tooling/dry/test_size_ratchets.py`.
+  Fix the signature instead.
+- asyncpg accepts plain `float`/`int` for a `numeric` column (probed) — no Decimal needed.
+- `claude --help` does NOT list `--advisor`/`--max-turns` — both work. Unknown flags fail
+  loud BEFORE any API call (carried).
+- Editing `.claude/commands/**` needs `others/harden/marker.md`; DELETE it after the commit
+  or the park's write gate stays open (carried, ф2 repair-33).
+- `bash tooling/dry/check.sh` self-stages regenerated `docs/system/dry-symbols/*` +
+  `FEATURES.md` — expect them in your next `git status` (carried).
+- Two sessions never share a checkout — parallel/aux work via `claude --worktree` (carried).
 
 ## NOT DONE / residual (mandatory)
-- Execute not started — no engine code exists yet (plan only).
-- Advisor consult-event JSONL shape + token itemization: explicitly unverifiable-at-Plan
-  → plan T12 live probe (≤$1).
+- Post-work not started. `/lint` → `/test-quality` → `/audit` + the reviewer fan-out own the
+  bug-hunting pass over this diff — Execute deliberately does not do that (owner 2026-07-08).
+- **The repair loop has never run against a real `claude`.** Every end-to-end proof is on the
+  stub shim; the only live CLI spend this session was the T12 probe. Doors stay closed, so
+  the first real fixer/verifier launch is still ahead (ф4 trial).
+- Resume-by-session-id survivability is ф4 (noted in the plan; `--session-id`/`-r` exist).
+- The uncommitted 2026-07-13 revision of `2026-07-10-dry-4-research-brief.md` and the foreign
+  edits in `docs/development/conveyor-5-brain-case-bank.md` still sit in the main checkout —
+  NOT this cycle's files, never staged. (They are also the live reason for the cherry-pick
+  dirty-path guard.)
 - The still-open repair `retro18-p9-brain-cyrillic-guard` waits on the owner (unchanged).
 - Repair 59 (others/ sweep proposal) untouched — owner queue.
-- The uncommitted 2026-07-13 revision of `2026-07-10-dry-4-research-brief.md` still sits
-  in the main checkout (dry-4 thread's commit decision, not this cycle's) — also the live
-  reason for the plan's dirty-path cherry-pick guard.
-- `docs/development/conveyor-5-brain-case-bank.md` has uncommitted foreign edits (case
-  bank accumulator — not this cycle's file; left untouched).
-- process-observations this session: **1 row appended** (dead `others/research/` citations
-  in the long-lived design — dev-design candidate).
+- process-observations this session: **0 rows appended** — the frictions hit were my own
+  errors or plan gaps (fixed in-plan), not defective instructions.
+
+## ⚠️ Owner — proposals
+- **applied-sync:** `.claude/commands/process-retro.md:1` citation repointed
+  `optimizer/scripts/…` → `tooling/selfheal/scripts/process_retro_weekly.sh` (standing
+  exception 2 — the target was moved by THIS change). Nothing else in that file touched.
+- **decision-by-word:** the $10/run budget vs ~$1 per advisor consult (T12 measurement)
+  leaves room for very few hard repairs per Saturday. Raise the budget, or accept that hard
+  repairs are rationed? Limits are FROZEN — only the owner moves them.
 
 ## Self-review (mandatory)
-- MISS caught late: three plan defects (shim verifier branch, harden-marker block on the
-  T10 command-file edit, decoy-merge leak) were found only at the §6 fresh-eyes pass —
-  all fixed pre-commit; the decoy-merge one is exactly the class a live run would have
-  paid for. TWICE: read the permissions doc once as a wrong page (iam.md → auth) before
-  the right one — URL guessing cost one fetch. SIMPLER: the External-API ledger could have
-  started with `claude --help` instead of doc-hunting — help + free unknown-flag probes
-  answered 80% first. TIME leak: none material beyond the wrong-page fetch.
+- MISS: I let a passing repro (`bash -c 'sleep 3600'`) stand in for the real failure shape and
+  briefly concluded the timeout code was fine; only measuring the ACTUAL shim path exposed
+  that `proc.wait()` hangs. Lesson applied: reproduce the real topology, not a simplification.
+- MISS (caught): the first conductor test asserted "no fixer ran" against a sentinel file the
+  shim was never told to write — a vacuous assertion that would have passed forever. Armed
+  `CLAUDE_SHIM_SENTINEL`, then mutation-tested the doors guard to prove the test really bites.
+- TWICE: ran `ruff format` as an afterthought several times before folding it into the
+  standing verify command — `/lint` includes it, so it belongs in the loop from task 1.
+- SIMPLER: the `seed_estate` doors defect would have been caught at Plan by asking "what does
+  each function I call also WRITE?" — reading the callee's side effects, not just its
+  signature, is the cheap habit.
+- TIME leak: none material; the biggest single cost was the T5 root-cause hunt, which paid for
+  itself (that bug would have hung a real Saturday run indefinitely).
 
 ## NEXT
-Execute — invoke `dev-execute` → work `docs/development/plans/2026-07-22-selfheal-f3-plan.md`
-T1→T12; commits per task; then hand off to Post-work.
+Post-work — invoke `dev-post-work`: the strict sequential quality gate over this diff
+(`/lint` → `/test-quality` → `/audit` → reviewer fan-out), then close the phase (delete plan +
+hand-off + backlog row, seed ф4).
 
 ## OUT of scope
-ф4+ material: rot checker, package mechanism (CLI + memory rows), miner→DB, retro
-absorption INTO Python, file-accumulator deaths + their repointing, records archive, DB
-dumps, Opus head planning step, resume-by-session-id survivability, `/mock-sync`/`/checkup`.
-ф5 CLAUDE.md rewrite. TRIAL branch mechanics. Prod brains, Telegram delivery (owner
-rejected), deploys. Fixing `require-selfverify.sh` (hooks stay owner-button). The
-pre-existing `apps/` ruff/jscpd debt.
+ф4+ material: rot checker, package mechanism (CLI + memory rows), miner→DB, retro absorption
+INTO Python, file-accumulator deaths + their repointing, records archive, DB dumps, Opus head
+planning step, resume-by-session-id survivability, `/mock-sync`/`/checkup`. ф5 CLAUDE.md
+rewrite. TRIAL branch mechanics. Prod brains, Telegram delivery (owner rejected), deploys.
+Fixing `require-selfverify.sh` (hooks stay owner-button). The pre-existing `apps/` ruff/jscpd
+debt.
