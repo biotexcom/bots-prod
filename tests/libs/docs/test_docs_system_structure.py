@@ -182,3 +182,31 @@ def test_flat_manager_specs_deleted() -> None:
     gone = ("ad_telegram", "call", "lab", "potential", "qa", "webapp", "visa", "libs")
     for proj in gone:
         assert not (_DOCS / proj).exists(), f"docs/{proj}/ should be gone"
+
+
+# --- docs/system/tooling/ — the machine-facing third branch (selfheal ф4) ---
+# Not an app feature and not a libs mirror, so the FEATURES index (which scans
+# apps/ + libs/ only) never sees it; this floor is what keeps it honest.
+
+
+def test_tooling_specs_present_and_substantive() -> None:
+    tooling = _DOCS / "system" / "tooling"
+    for stem in ("selfheal",):
+        spec = tooling / f"{stem}.md"
+        assert spec.is_file(), f"missing docs/system/tooling/{stem}.md"
+        lines = [
+            ln for ln in spec.read_text(encoding="utf-8").splitlines() if ln.strip()
+        ]
+        assert len(lines) >= 40, (
+            f"docs/system/tooling/{stem}.md is a stub ({len(lines)} lines)"
+        )
+        assert lines[0].startswith("# "), f"tooling/{stem}.md has no H1"
+
+
+def test_selfheal_spec_carries_the_owner_section() -> None:
+    # design SK: the spec MUST tell the owner how to read Saturday's results,
+    # veto a repair, and reopen the doors — in copy-ready commands.
+    text = (_DOCS / "system" / "tooling" / "selfheal.md").read_text(encoding="utf-8")
+    assert "## For the owner" in text
+    for command in ("FROM runs ORDER BY id DESC", "git revert", "WHERE key = 'doors'"):
+        assert command in text, f"owner section lost its {command!r} recipe"
