@@ -205,9 +205,7 @@ def build_verifier_launch(
         "--json-schema",
         VERDICT_SCHEMA,
     )
-    return Launch(
-        argv=argv, env_extra={}, cwd=cwd, timeout_s=limits.verifier_timeout_s
-    )
+    return Launch(argv=argv, env_extra={}, cwd=cwd, timeout_s=limits.verifier_timeout_s)
 
 
 def _probe_spec_or_raise(repair: QueuedRepair) -> ProbeSpec:

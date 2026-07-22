@@ -1,0 +1,148 @@
+"""Run one Claude Code CLI subprocess and parse its headless JSON.
+
+FAIL-CLOSED everywhere (plan §Norms): a timeout, a nonzero exit, unparseable
+JSON or an `is_error` payload all produce `ok=False`. The conductor never
+"assumes green". Accounting is REAL (D20-13) — tokens come from `modelUsage`
+and cost from `total_cost_usd`, never from an estimate.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import signal
+from dataclasses import dataclass
+
+import structlog
+
+from tooling.selfheal.engine.launchers import Launch
+
+logger = structlog.get_logger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class ClaudeOutcome:
+    """One subprocess's result, already reduced to what the conductor needs."""
+
+    ok: bool
+    session_id: str | None
+    cost_usd: float
+    tokens: int
+    num_turns: int
+    result_text: str
+    raw: dict[str, object] | None
+    error: str | None
+
+
+_FAILED = ClaudeOutcome(
+    ok=False,
+    session_id=None,
+    cost_usd=0.0,
+    tokens=0,
+    num_turns=0,
+    result_text="",
+    raw=None,
+    error=None,
+)
+
+
+async def run_claude(launch: Launch, *, claude_bin: str = "claude") -> ClaudeOutcome:
+    """Execute `launch` under its own timeout; never raises on CLI failure."""
+    logger.info("claude_proc_started", cwd=str(launch.cwd), timeout_s=launch.timeout_s)
+    proc = await asyncio.create_subprocess_exec(
+        claude_bin,
+        *launch.argv[1:],
+        cwd=launch.cwd,
+        env=os.environ | launch.env_extra,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+        # Own session => own process group, so a timeout can kill the whole
+        # tree. A CLI session forks tool subprocesses; killing only the
+        # parent leaves them alive holding the inherited pipes, and
+        # `proc.wait()` then never returns (proven by the T5 timeout test).
+        start_new_session=True,
+    )
+    try:
+        async with asyncio.timeout(launch.timeout_s):
+            stdout, stderr = await proc.communicate()
+    except TimeoutError:
+        _kill_process_group(proc.pid)
+        await proc.wait()
+        logger.warning("claude_proc_timeout", timeout_s=launch.timeout_s)
+        return _replace_error(_FAILED, "timeout")
+    if proc.returncode != 0:
+        logger.warning(
+            "claude_proc_nonzero_exit",
+            returncode=proc.returncode,
+            stderr=stderr.decode(errors="replace")[:500],
+        )
+        return _replace_error(_FAILED, f"exit {proc.returncode}")
+    return _parse_outcome(stdout.decode(errors="replace"))
+
+
+def _kill_process_group(pid: int) -> None:
+    """SIGKILL the timed-out session and every child it spawned."""
+    try:
+        os.killpg(os.getpgid(pid), signal.SIGKILL)
+    except ProcessLookupError:
+        # Exited between the timeout firing and the kill — nothing to reap.
+        logger.info("claude_proc_already_exited", pid=pid)
+
+
+def _replace_error(base: ClaudeOutcome, error: str) -> ClaudeOutcome:
+    return ClaudeOutcome(
+        ok=False,
+        session_id=base.session_id,
+        cost_usd=base.cost_usd,
+        tokens=base.tokens,
+        num_turns=base.num_turns,
+        result_text=base.result_text,
+        raw=base.raw,
+        error=error,
+    )
+
+
+def _parse_outcome(stdout: str) -> ClaudeOutcome:
+    try:
+        raw = json.loads(stdout)
+    except json.JSONDecodeError as exc:
+        logger.warning("claude_proc_unparseable_json", detail=str(exc))
+        return _replace_error(_FAILED, f"could not parse JSON output: {exc}")
+    if not isinstance(raw, dict):
+        return _replace_error(_FAILED, "could not parse JSON output: not an object")
+    is_error = bool(raw.get("is_error", True))
+    outcome = ClaudeOutcome(
+        ok=not is_error,
+        session_id=_str_or_none(raw.get("session_id")),
+        cost_usd=float(raw.get("total_cost_usd") or 0.0),
+        tokens=_sum_tokens(raw.get("modelUsage")),
+        num_turns=int(raw.get("num_turns") or 0),
+        result_text=str(raw.get("result") or ""),
+        raw=raw,
+        error=None if not is_error else str(raw.get("subtype") or "is_error"),
+    )
+    logger.info(
+        "claude_proc_completed",
+        ok=outcome.ok,
+        cost_usd=outcome.cost_usd,
+        tokens=outcome.tokens,
+        num_turns=outcome.num_turns,
+    )
+    return outcome
+
+
+def _str_or_none(value: object) -> str | None:
+    return None if value is None else str(value)
+
+
+def _sum_tokens(model_usage: object) -> int:
+    """Real input+output tokens across every model the session used."""
+    if not isinstance(model_usage, dict):
+        return 0
+    total = 0
+    for usage in model_usage.values():
+        if isinstance(usage, dict):
+            total += int(usage.get("inputTokens") or 0)
+            total += int(usage.get("outputTokens") or 0)
+    return total

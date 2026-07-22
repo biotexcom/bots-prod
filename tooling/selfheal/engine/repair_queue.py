@@ -81,9 +81,7 @@ async def fetch_open_repairs(
                 attempts=row["attempts"],
                 hard=meta.get("hard") == "true",
                 priority_rank=(
-                    _PRIORITY_RANK.get(priority, 2)
-                    if isinstance(priority, str)
-                    else 2
+                    _PRIORITY_RANK.get(priority, 2) if isinstance(priority, str) else 2
                 ),
             )
         )

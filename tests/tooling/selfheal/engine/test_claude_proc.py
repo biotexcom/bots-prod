@@ -1,0 +1,63 @@
+"""The CLI subprocess runner: real accounting, fail-closed on everything else."""
+
+from __future__ import annotations
+
+import asyncio
+import subprocess
+from pathlib import Path
+
+from tooling.selfheal.engine.claude_proc import run_claude
+from tooling.selfheal.engine.launchers import Launch
+
+
+def _launch(cwd: Path, mode: str, *, timeout_s: int = 30) -> Launch:
+    return Launch(
+        argv=("claude", "-p", "x", "--output-format", "json"),
+        env_extra={"CLAUDE_SHIM_MODE": mode},
+        cwd=cwd,
+        timeout_s=timeout_s,
+    )
+
+
+async def test_ok_mode_parses_real_cost_tokens_and_session(
+    claude_shim: Path, tmp_path: Path
+) -> None:
+    outcome = await run_claude(_launch(tmp_path, "ok"), claude_bin=str(claude_shim))
+    assert outcome.ok is True
+    assert outcome.cost_usd == 0.05
+    assert outcome.tokens == 15  # inputTokens 10 + outputTokens 5 (D20-13)
+    assert outcome.session_id == "00000000-0000-0000-0000-000000000001"
+    assert outcome.num_turns == 1
+    assert outcome.result_text == "done"
+    assert outcome.error is None
+
+
+async def test_garbage_output_fails_closed(claude_shim: Path, tmp_path: Path) -> None:
+    outcome = await run_claude(
+        _launch(tmp_path, "garbage"), claude_bin=str(claude_shim)
+    )
+    assert outcome.ok is False
+    assert outcome.error is not None and "parse" in outcome.error
+
+
+async def test_is_error_payload_is_not_ok(claude_shim: Path, tmp_path: Path) -> None:
+    outcome = await run_claude(_launch(tmp_path, "error"), claude_bin=str(claude_shim))
+    assert outcome.ok is False
+
+
+async def test_hang_times_out_and_kills_the_whole_process_group(
+    claude_shim: Path, tmp_path: Path
+) -> None:
+    # The shim's `sleep` is a GRANDCHILD holding the inherited pipes: killing
+    # only the parent both leaks it and hangs `proc.wait()` forever. The
+    # 5 s outer guard fails the test if the runner ever regresses to that.
+    outcome = await asyncio.wait_for(
+        run_claude(_launch(tmp_path, "hang", timeout_s=1), claude_bin=str(claude_shim)),
+        timeout=5,
+    )
+    assert outcome.ok is False
+    assert outcome.error == "timeout"
+    survivors = subprocess.run(
+        ["pgrep", "-f", "sleep 3671"], capture_output=True, text=True, check=False
+    )
+    assert survivors.stdout.split() == []

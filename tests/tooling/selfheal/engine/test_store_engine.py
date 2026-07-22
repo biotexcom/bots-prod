@@ -60,9 +60,7 @@ async def test_repair_seed_probe_column_and_attempt_result(
         )
     )
     assert rid is not None
-    probe = await selfheal_pool.fetchval(
-        "SELECT probe FROM repairs WHERE id = $1", rid
-    )
+    probe = await selfheal_pool.fetchval("SELECT probe FROM repairs WHERE id = $1", rid)
     assert probe == "cmd: true"
     run_id = await store.insert_run(run_type="manual", triggered_by="test")
     await store.record_attempt_result(
