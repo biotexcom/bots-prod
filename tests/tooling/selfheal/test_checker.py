@@ -10,6 +10,7 @@ from hypothesis import strategies as st
 
 from tooling.selfheal.checker import (
     ArtifactRow,
+    RotSpeedName,
     cited_paths,
     run_checker,
     scan_artifact,
@@ -31,7 +32,7 @@ def _row(
     path: str,
     *,
     artifact_id: int = 1,
-    rot_speed: str | None = None,
+    rot_speed: RotSpeedName | None = None,
     rot_ttl_days: int | None = None,
     verified_at: datetime | None = None,
     valid_from: datetime | None = None,

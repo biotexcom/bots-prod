@@ -108,6 +108,22 @@ async def test_a_quiet_month_stamps_holding(
     assert outcome == "holding"
 
 
+async def test_exactly_thirty_days_is_already_holding(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    # The boundary itself: >= means day 30 stamps, not day 31.
+    repair_id = await _repair(selfheal_pool, updated_at=NOW - timedelta(days=30))
+    repo = _git_repo(tmp_path, "unrelated commit")
+
+    summary = await stamp_outcomes(selfheal_pool, store, repo_root=repo, now=NOW)
+
+    assert summary.holding == 1
+    outcome = await selfheal_pool.fetchval(
+        "SELECT outcome FROM repairs WHERE id = $1", repair_id
+    )
+    assert outcome == "holding"
+
+
 async def test_a_young_fix_is_left_alone(
     store: SelfhealStore, selfheal_pool: asyncpg.Pool, tmp_path: Path
 ) -> None:
