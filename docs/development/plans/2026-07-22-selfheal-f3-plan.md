@@ -1204,6 +1204,19 @@ with `run_id`):
       ["bash", "tooling/selfheal/scripts/process_retro_weekly.sh"], …,
       timeout=limits.retro_timeout_s)` — nonzero exit logged
       `retro_workload_failed` (run continues; retro has its own report fallback).
+      **AMENDED at Execute 2026-07-22 (owner word: «делай», split accounting).** The retro's
+      own `claude -p` cost was INVISIBLE to the run: the script logs `total_cost_usd` to
+      `others/retro/<date>.json` and nobody read it (last live retro: $4.68 — more than
+      the T12 probe measured for 4 advisor consults). After the subprocess returns, the
+      conductor now parses that log (`_read_retro_accounting`, fail-closed to 0 with a
+      warning on absent/garbage) and records it SEPARATELY: `runs.cost_usd`/`tokens`
+      include retro (full visibility), `runs.meta.retro_cost_usd` carries the breakdown,
+      and the $10 `run_budget_usd` check keeps counting the REPAIR LOOP ONLY — folding
+      retro into the cap would silently halve Saturday's repair capacity (retro ≈ $4.68 of
+      $10). The FROZEN number is untouched; its meaning ("repair-loop work volume") is
+      restated in the hand-off. Design D22's budget wording is deliberately NOT edited —
+      its dollar framing already hangs on the repair-62 owner decision; ф4 restates both
+      together.
    c. `doors = await store.get_state("doors")`; `!= "open"` → log
       `repair_loop_skipped_doors_closed`, planned/done/skipped = 0/0/0 → finish.
    d. `owner_claim_state` == `foreign-live` → log `repair_loop_skipped_owner_live`,
