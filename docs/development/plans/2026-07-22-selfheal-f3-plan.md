@@ -968,8 +968,9 @@ CLI version the surface was verified against.
   `result_text: str`, `raw: dict[str, object] | None`, `error: str | None`
 - `async run_claude(launch: Launch, *, claude_bin: str = "claude") -> ClaudeOutcome` —
   `asyncio.create_subprocess_exec(claude_bin, *launch.argv[1:], cwd=…, env=os.environ |
-  launch.env_extra, stdout/stderr=PIPE)` under `asyncio.timeout(launch.timeout_s)`;
-  timeout → `proc.kill()` + `ok=False, error="timeout"`; nonzero exit or unparseable
+  launch.env_extra, stdout/stderr=PIPE, start_new_session=True)` under
+  `asyncio.timeout(launch.timeout_s)`;
+  timeout → kill the whole PROCESS GROUP + `ok=False, error="timeout"`; nonzero exit or unparseable
   JSON → `ok=False` (fail-closed); `ok = (exit==0 and not raw["is_error"])`; `tokens` =
   sum of `inputTokens+outputTokens` over `modelUsage` (real usage, D20-13); `cost_usd`
   from `total_cost_usd`.
@@ -1001,8 +1002,20 @@ JSON
 - [ ] **Step 2:** run → FAIL. **Step 3:** implement. **Step 4:** rerun → PASS.
 - [ ] **Step 5:** commit `feat(selfheal f3 T5): claude subprocess runner + fail-closed JSON parse + test shim`.
 
-**DoD:** timeout kills the child (no orphan `sleep` after the test — assert
-`proc.returncode is not None`).
+**AMENDED at Execute 2026-07-22 (was: `proc.kill()`).** The RED test proved `proc.kill()`
+is BOTH insufficient and hanging: the CLI is a shell that FORKS children, and a killed
+parent leaves the grandchild alive holding the inherited stdout/stderr pipes — so
+`await proc.wait()` never returns (measured: 1 s timeout → `wait()` still blocked at 4 s;
+the run only ended when the test's outer `wait_for(5)` fired). Fix: spawn with
+`start_new_session=True` and on timeout `os.killpg(os.getpgid(proc.pid), SIGKILL)`
+(guarded by `ProcessLookupError` for the already-exited race), then `await proc.wait()` —
+measured `wait() -> -9` at 1.00 s with ZERO surviving children. This matters in production,
+not just in the shim: a real fixer session spawns bash/node tool subprocesses, and a
+timeout that left them running would keep burning the run's budget after the conductor
+moved on.
+
+**DoD:** timeout kills the whole process group (assert the runner returns `error="timeout"`
+promptly AND that no child of the launched session survives).
 **Risk:** env leakage — runner passes `os.environ | env_extra` so PATH/HOME survive
 (systemd sets them); shim tests prepend the shim dir to PATH via `claude_bin` param
 instead of mutating global PATH.
