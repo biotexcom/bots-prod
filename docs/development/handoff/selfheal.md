@@ -64,19 +64,27 @@ ruff clean · `battery-c.sh` ALL PASS · `tooling/dry/check.sh` GREEN.
   `cacheCreationInputTokens: 0` — a cache built for Sonnet cannot be read by Opus, so every
   consult pays FULL input price on the whole context. Cost check against Opus 4.8 API rates:
   97_260 × $5/M = $0.486 + 2_602 × $25/M = $0.065 → $0.551 vs the reported $0.55135 — an exact
-  match, which independently confirms these runs meter at API rates, not as subscription
-  usage. Total $1.03 blew the probe's own $1 cap on turn one. Against the FROZEN $10/run that
+  match, which proves only that the field is COMPUTED from API prices (it is, on every plan);
+  it says NOTHING about which wallet pays. Total $1.03 blew the probe's own $1 cap on turn
+  one. Against the FROZEN $10/run that
   is ~9 hard repairs BEST case (a real repair does more than answer one sentence).
   `--advisor` therefore stays strictly on attempt-1 HARD repairs.
-- **Which wallet:** `CLAUDE.md` («Claude budget — bot surfaces») states headless `claude -p`
-  surfaces bill from the SEPARATE **$200/mo credit at API rates**, NOT the Max subscription's
-  weekly limit; the design agrees — «Saturday spend: **$10** cap (~5% of the shared $200/mo
-  pool)» (design line 249) and «$200-pool budget available?» (line 237). No `ANTHROPIC_API_KEY`
-  is set (auth is the CLI's own), so this is the Max-plan extra-usage credit, not a raw API
-  key. NOT verifiable from inside a session — the owner reads the «Agent SDK» line in Usage.
-  If it turned out these draw on the subscription instead, the dollar figure would be a METER
-  rather than a bill, but the mechanical consequence is identical: `--max-budget-usd` and the
-  $10/run ceiling halt the run at that computed number (proven — the probe stopped dead).
+- **Which wallet — RESOLVED, and NOT the way CLAUDE.md says (→ repair 62, journaled).** The
+  live account: `~/.claude.json` `oauthAccount` gives `billingType=stripe_subscription`,
+  `organizationType=claude_max`, `organizationRateLimitTier=default_claude_max_20x`,
+  `hasExtraUsageEnabled=False`, plus `cachedExtraUsageDisabledReason=org_level_disabled`; no
+  `ANTHROPIC_API_KEY` is set. Extra usage is the ONLY API-rate billing path for a Max seat and
+  it is disabled at org level — so **no dollars are charged per token**. `total_cost_usd` is a
+  NOTIONAL API-equivalent figure. CLAUDE.md («SEPARATE $200/mo credit … API rates») and design
+  D22 («~5% of the shared $200/mo pool», line 249; «$200-pool budget available?», line 237)
+  both rest on a pool that does not appear to exist. CLAUDE.md's door is CLOSED, so this is
+  journaled as **repair 62** (`lie`), not edited.
+  **Consequence for ф4:** the scarce resource is the Max 20x RATE LIMIT (weekly / 5-hour),
+  which the machine SHARES with the owner's own interactive sessions — the real risk is the
+  Saturday run starving the owner of his own capacity, not a bill. The $10 cap still works
+  mechanically (`--max-budget-usd` halted the probe dead), but it is now a proxy for token
+  VOLUME, not money. A rate-limit rejection surfaces as a subprocess failure → `run_claude`
+  reads it as a failed attempt (fail-closed), so the machine degrades safely.
 - **GAP — the retro is NOT counted against the $10.** `_run_retro` shells out to
   `process_retro_weekly.sh`, which runs its OWN `claude -p` and logs its own
   `total_cost_usd`; the conductor never parses it, so it never reaches the run tally. The last
