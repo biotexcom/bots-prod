@@ -68,6 +68,8 @@ LimitHit = Literal["time", "budget", "attempts"]
 AttemptStatus = Literal["open", "fixed", "owner_reviewed", "reverted", "waiting"]
 Verdict = Literal["green", "red"]
 GreenTier = Literal["fact", "model_opinion"]
+Outcome = Literal["holding", "recurred"]
+PackageOutcome = Literal["held", "rolled_back"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -307,6 +309,74 @@ class SelfhealStore:
             result.run_id,
             result.provisional_until_uses,
         )
+
+    async def stamp_outcome(self, repair_id: int, outcome: Outcome) -> None:
+        """Record whether a fixed repair held or came back (D20-6)."""
+        await self._pool.execute(
+            "UPDATE repairs SET outcome = $2, updated_at = now() WHERE id = $1",
+            repair_id,
+            sanitize_for_db(outcome),
+        )
+
+    async def merge_repair_meta(self, repair_id: int, meta: dict[str, object]) -> None:
+        """Merge keys into a repair's meta, preserving the existing ones."""
+        await self._pool.execute(
+            "UPDATE repairs SET meta = meta || $2, updated_at = now() WHERE id = $1",
+            repair_id,
+            _clean_meta(meta),
+        )
+
+    async def merge_run_meta(self, run_id: int, meta: dict[str, object]) -> None:
+        """Merge keys into a run's meta (the `finish_run` precedent)."""
+        await self._pool.execute(
+            "UPDATE runs SET meta = meta || $2 WHERE id = $1",
+            run_id,
+            _clean_meta(meta),
+        )
+
+    async def touch_artifact_usage(
+        self, path: str, *, invocations_add: int, last_used_at: datetime
+    ) -> None:
+        """Add mined invocations; `last_used_at` only ever moves forward."""
+        await self._pool.execute(
+            "UPDATE artifacts SET invocations = invocations + $2, "
+            "last_used_at = GREATEST(coalesce(last_used_at, $3), $3) "
+            "WHERE path = $1 AND invalid_at IS NULL",
+            sanitize_for_db(path),
+            invocations_add,
+            last_used_at,
+        )
+
+    async def record_package_update(  # noqa: PLR0913 — plan-pinned seam signature
+        self,
+        *,
+        package: str,
+        from_version: str | None,
+        to_version: str | None,
+        from_sha: str | None,
+        to_sha: str | None,
+        verified_by: str | None,
+        outcome: PackageOutcome | None,
+        run_id: int | None,
+        meta: dict[str, object],
+    ) -> int:
+        """Record one package update attempt and its outcome (D23)."""
+        update_id: int = await self._pool.fetchval(
+            "INSERT INTO package_updates ("
+            "package, from_version, to_version, from_sha, to_sha, verified_by, "
+            "outcome, run_id, meta"
+            ") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id",
+            sanitize_for_db(package),
+            _clean(from_version),
+            _clean(to_version),
+            _clean(from_sha),
+            _clean(to_sha),
+            _clean(verified_by),
+            _clean(outcome),
+            run_id,
+            _clean_meta(meta),
+        )
+        return update_id
 
     async def stamp_decoy(self, repair_id: int) -> None:
         """Mark a repair as a decoy AFTER the run (never during it — C2/C3).

@@ -150,6 +150,109 @@ async def test_metrics_insert_and_delete_by_source(
     assert await selfheal_pool.fetchval("SELECT count(*) FROM metrics") == 0
 
 
+async def test_stamp_outcome_sets_holding(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    repair_id = await store.insert_repair_seed(_repair("t1-outcome"))
+    assert repair_id is not None
+
+    await store.stamp_outcome(repair_id, "holding")
+
+    row = await selfheal_pool.fetchrow(
+        "SELECT outcome FROM repairs WHERE id = $1", repair_id
+    )
+    assert row is not None and row["outcome"] == "holding"
+
+
+async def test_merge_repair_meta_preserves_existing_keys(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    repair_id = await store.insert_repair_seed(_repair("t1-merge"))
+    assert repair_id is not None
+
+    await store.merge_repair_meta(repair_id, {"fixer_session_id": "s1"})
+
+    meta = await selfheal_pool.fetchval(
+        "SELECT meta FROM repairs WHERE id = $1", repair_id
+    )
+    assert meta["seed_key"] == "t1-merge"
+    assert meta["fixer_session_id"] == "s1"
+
+
+async def test_merge_run_meta_preserves_existing_keys(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+    await store.merge_run_meta(run_id, {"retro_session_id": "s1"})
+    await store.merge_run_meta(run_id, {"checkup_session_id": "s2"})
+
+    meta = await selfheal_pool.fetchval("SELECT meta FROM runs WHERE id = $1", run_id)
+    assert meta == {"retro_session_id": "s1", "checkup_session_id": "s2"}
+
+
+async def test_touch_artifact_usage_increments(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    await store.upsert_artifact(_artifact(".claude/rules/usage.md"))
+    newer = datetime(2026, 7, 21, tzinfo=UTC)
+    older = datetime(2026, 7, 14, tzinfo=UTC)
+
+    await store.touch_artifact_usage(
+        ".claude/rules/usage.md", invocations_add=2, last_used_at=newer
+    )
+    await store.touch_artifact_usage(
+        ".claude/rules/usage.md", invocations_add=3, last_used_at=older
+    )
+
+    row = await selfheal_pool.fetchrow(
+        "SELECT invocations, last_used_at FROM artifacts WHERE path = $1",
+        ".claude/rules/usage.md",
+    )
+    assert row is not None
+    assert row["invocations"] == 5
+    # GREATEST keeps the newest touch — an out-of-order mine never rewinds it.
+    assert row["last_used_at"] == newer
+
+
+async def test_touch_artifact_usage_ignores_unknown_path(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    await store.touch_artifact_usage(
+        "nope.md", invocations_add=1, last_used_at=datetime(2026, 7, 21, tzinfo=UTC)
+    )
+
+    assert await selfheal_pool.fetchval("SELECT count(*) FROM artifacts") == 0
+
+
+async def test_record_package_update_row(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+
+    update_id = await store.record_package_update(
+        package="package:superpowers",
+        from_version="6.1.0",
+        to_version="6.1.1",
+        from_sha="aaa",
+        to_sha="bbb",
+        verified_by="claude plugin validate --strict",
+        outcome="held",
+        run_id=run_id,
+        meta={"scope": "user"},
+    )
+
+    row = await selfheal_pool.fetchrow(
+        "SELECT * FROM package_updates WHERE id = $1", update_id
+    )
+    assert row is not None
+    assert row["package"] == "package:superpowers"
+    assert row["from_version"] == "6.1.0"
+    assert row["to_version"] == "6.1.1"
+    assert row["outcome"] == "held"
+    assert row["run_id"] == run_id
+    assert row["meta"] == {"scope": "user"}
+
+
 async def test_meta_string_values_pass_choke_point(
     store: SelfhealStore, selfheal_pool: asyncpg.Pool
 ) -> None:
