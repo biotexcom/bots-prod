@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Weekly UNATTENDED /process-retro run (SELFOPT design §15.8 interim automation).
-# Fired by systemd timer (optimizer/systemd/process-retro.timer) every Saturday morning.
+# Fired by systemd timer (tooling/selfheal/systemd/selfheal-saturday.timer) every Saturday.
 # Read-mostly: produces a proposals REPORT + accumulator bookkeeping; NEVER edits
 # rules/skills/CLAUDE.md, NEVER commits. Applying proposals stays with the owner.
 # Flags per official headless docs (code.claude.com/docs/en/headless, verified 2026-07-04):

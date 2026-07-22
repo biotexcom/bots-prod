@@ -1,0 +1,14 @@
+# tooling/selfheal/systemd/selfheal-saturday.service — repo copy; installed at
+# /etc/systemd/system/. After editing: cp + systemctl daemon-reload (T10 step 5).
+[Unit]
+Description=selfheal Saturday conductor (clinic-bot)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/root/clinic-bot
+Environment=HOME=/root
+Environment=PATH=/root/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/root/.local/bin/uv run python -m tooling.selfheal.engine.conductor --run-type saturday
+TimeoutStartSec=12600

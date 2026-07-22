@@ -1,0 +1,11 @@
+# tooling/selfheal/systemd/selfheal-saturday.timer — 03:00 Europe/Kyiv (design D25).
+[Unit]
+Description=Weekly selfheal Saturday run
+
+[Timer]
+OnCalendar=Sat *-*-* 03:00:00 Europe/Kyiv
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target
