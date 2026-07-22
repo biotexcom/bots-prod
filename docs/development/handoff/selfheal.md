@@ -97,13 +97,17 @@ ruff clean · `battery-c.sh` ALL PASS · `tooling/dry/check.sh` GREEN.
   mechanically (`--max-budget-usd` halted the probe dead), but it is now a proxy for token
   VOLUME, not money. A rate-limit rejection surfaces as a subprocess failure → `run_claude`
   reads it as a failed attempt (fail-closed), so the machine degrades safely.
-- **GAP — the retro is NOT counted against the $10.** `_run_retro` shells out to
-  `process_retro_weekly.sh`, which runs its OWN `claude -p` and logs its own
-  `total_cost_usd`; the conductor never parses it, so it never reaches the run tally. The last
-  live retro cost **$4.68** (2026-07-18 report). Real Saturday spend is therefore
-  `retro + up to $10`, not $10. Today, with doors closed, the retro is the ONLY spend — and it
-  sits entirely outside the budget meter. Decide at ф4: fold the retro's cost into the tally
-  (it already writes it to `$LOG_DIR/$DATE.json`), or restate the cap as repair-loop-only.
+- **GAP CLOSED (owner word «делай», 2026-07-22, commit `07c9aa65`) — retro cost now read
+  into the run row, SPLIT accounting.** `_read_retro_accounting` parses the retro's own log
+  (`others/retro/<date>.json`) after the workload: `runs.cost_usd`/`tokens` include retro
+  (full visibility), `runs.meta.retro_cost_usd` carries the breakdown, and the frozen $10
+  `run_budget_usd` keeps metering the REPAIR LOOP ONLY (folding retro in would silently
+  halve Saturday's repair capacity — a live retro is ~$4.68). Fail-closed to zero with a
+  `retro_log_missing`/`retro_log_unparseable` warning; a bad log never fails the run.
+  Proven by two conductor tests (retro 4.5 vs cap 1.0 → `limit_hit=None`, row carries
+  4.5 + `meta.retro_cost_usd`). Plan carries the AMENDED block (T9 step 3b, `197c18b8`).
+  Design D22's budget WORDING deliberately not edited — it hangs on the repair-62 owner
+  decision; ф4 restates both together.
 - Bonus: `--max-budget-usd` enforces for real (`subtype error_max_budget_usd`,
   `terminal_reason budget_exhausted`, `is_error true`) → `run_claude` reads it as a FAILED
   attempt, fail-closed.
