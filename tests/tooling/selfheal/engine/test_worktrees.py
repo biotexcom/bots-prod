@@ -1,0 +1,109 @@
+"""Fixer worktree lifecycle + the guarded cherry-pick merge (M2, Clarify 5/12).
+
+Every test runs against a sandbox repo under `tmp_path` — the real checkout is
+never touched.
+"""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from tooling.selfheal.engine.worktrees import (
+    cherry_pick_into_master,
+    commits_ahead,
+    create_fixer_worktree,
+    remove_fixer_worktree,
+)
+
+
+def _git(repo: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(repo), *args],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+@pytest.fixture
+def sandbox_repo(tmp_path: Path) -> Path:
+    repo = tmp_path / "repo"
+    (repo / "art").mkdir(parents=True)
+    _git(tmp_path, "init", "-q", "-b", "master", str(repo))
+    _git(repo, "config", "user.email", "engine@test")
+    _git(repo, "config", "user.name", "engine")
+    (repo / "art" / "x.md").write_text("original\n", encoding="utf-8")
+    (repo / ".env.test").write_text("ENV=test\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "seed")
+    return repo
+
+
+def test_create_copies_env_and_skips_marker_for_plain_paths(
+    sandbox_repo: Path,
+) -> None:
+    worktree = create_fixer_worktree(
+        sandbox_repo, run_id=7, worker_n=1, artifact_path="art/x.md"
+    )
+    assert worktree.is_dir()
+    assert (worktree / ".env.test").read_text(encoding="utf-8") == "ENV=test\n"
+    assert not (worktree / "others" / "harden" / "marker.md").exists()
+    assert "selfheal/fix-7-1" in _git(sandbox_repo, "branch", "--list", "selfheal/*")
+
+
+def test_create_writes_harden_marker_for_governed_artifacts(
+    sandbox_repo: Path,
+) -> None:
+    worktree = create_fixer_worktree(
+        sandbox_repo, run_id=7, worker_n=2, artifact_path=".claude/rules/x.md"
+    )
+    marker = worktree / "others" / "harden" / "marker.md"
+    assert marker.exists()
+    assert "target: .claude/rules/x.md" in marker.read_text(encoding="utf-8")
+
+
+def test_commits_ahead_then_cherry_pick_lands_on_master(sandbox_repo: Path) -> None:
+    worktree = create_fixer_worktree(
+        sandbox_repo, run_id=8, worker_n=0, artifact_path="art/x.md"
+    )
+    (worktree / "art" / "x.md").write_text("repaired\n", encoding="utf-8")
+    _git(worktree, "add", "-A")
+    _git(worktree, "commit", "-qm", "fix(selfheal repair 1): repair it")
+
+    shas = commits_ahead(sandbox_repo, "selfheal/fix-8-0")
+    assert len(shas) == 1
+
+    head = cherry_pick_into_master(sandbox_repo, shas, "art/x.md")
+    assert head is not None
+    assert (sandbox_repo / "art" / "x.md").read_text(encoding="utf-8") == "repaired\n"
+    assert head == _git(sandbox_repo, "rev-parse", "HEAD")
+
+
+def test_cherry_pick_refuses_when_declared_path_is_dirty(sandbox_repo: Path) -> None:
+    worktree = create_fixer_worktree(
+        sandbox_repo, run_id=9, worker_n=0, artifact_path="art/x.md"
+    )
+    (worktree / "art" / "x.md").write_text("repaired\n", encoding="utf-8")
+    _git(worktree, "add", "-A")
+    _git(worktree, "commit", "-qm", "fix(selfheal repair 2): repair it")
+    shas = commits_ahead(sandbox_repo, "selfheal/fix-9-0")
+    before = _git(sandbox_repo, "rev-parse", "HEAD")
+
+    # foreign uncommitted work under the declared path — never clobber it
+    (sandbox_repo / "art" / "x.md").write_text("owner edit\n", encoding="utf-8")
+
+    assert cherry_pick_into_master(sandbox_repo, shas, "art/x.md") is None
+    assert _git(sandbox_repo, "rev-parse", "HEAD") == before
+    assert (sandbox_repo / "art" / "x.md").read_text(encoding="utf-8") == "owner edit\n"
+
+
+def test_remove_drops_worktree_and_branch(sandbox_repo: Path) -> None:
+    worktree = create_fixer_worktree(
+        sandbox_repo, run_id=10, worker_n=3, artifact_path="art/x.md"
+    )
+    remove_fixer_worktree(sandbox_repo, worktree, "selfheal/fix-10-3")
+    assert not worktree.exists()
+    assert _git(sandbox_repo, "branch", "--list", "selfheal/fix-10-3") == ""
