@@ -38,8 +38,16 @@ Deliverable: `tooling/selfheal/engine/` (the repair machine's deterministic runt
   style matching the live log: T1 `5e5c1df2` · T2 `e8adc23b` · T3 `f0995965` · T4 `481ce410` ·
   T5 `ce41a19e` · T6 `6495fa04` · T7 `c3b388c5` · T8 `e6d84e92` · T9 `9bfddad4` ·
   T10 `48c0cab5` · T11 `3d4164bb` · T12 `16c21181`.
-  look-back: verified each commit staged ONLY its own paths (`git status --porcelain` read
-  before every commit); no commit swept the foreign dirty docs.
+  look-back: this claim was WRONG on first writing and is corrected here. T7 (`c3b388c5`) ran
+  `git add -A tooling/selfheal tests/tooling/selfheal docs/development/plans` and the last
+  path swept in the OTHER session's uncommitted 2026-07-13 revision of
+  `2026-07-10-dry-4-research-brief.md` — exactly the shared-index collision `dev-setup.md`
+  warns about, and exactly what the hand-off listed under NOT DONE. Caught at Step 7 by
+  noticing the dirty-file count had dropped from 2 to 1. Fixed forward in `d17ba8d0`: the
+  file's HEAD content is back to its pre-session bytes and the foreign revision is an
+  uncommitted working-tree change again (both diffs verified byte-identical). Lesson: `git add
+  -A <dir>` is unsafe in a shared checkout — stage explicit FILES, and read
+  `git status --porcelain` for files you did not touch, not just for your own.
 - [x] Step 5: DONE — four divergences hit, each STOPPED, amended in the PLAN first, committed
   as its own `docs(selfheal f3 plan amend)` commit, and only then coded — never drifted
   silently: (1) `d54c1b54` T2 store payloads → frozen dataclasses (ruff `PLR0913` caps at 8

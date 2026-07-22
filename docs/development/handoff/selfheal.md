@@ -106,8 +106,13 @@ ruff clean · `battery-c.sh` ALL PASS · `tooling/dry/check.sh` GREEN.
 - Resume-by-session-id survivability is ф4 (noted in the plan; `--session-id`/`-r` exist).
 - The uncommitted 2026-07-13 revision of `2026-07-10-dry-4-research-brief.md` and the foreign
   edits in `docs/development/conveyor-5-brain-case-bank.md` still sit in the main checkout —
-  NOT this cycle's files, never staged. (They are also the live reason for the cherry-pick
-  dirty-path guard.)
+  NOT this cycle's files. (They are also the live reason for the cherry-pick dirty-path guard.)
+  **Incident + fix:** T7 (`c3b388c5`) DID sweep the dry-4 revision into a commit via
+  `git add -A … docs/development/plans` — the shared-index collision `dev-setup.md` warns
+  about. Caught at close-out and fixed forward in `d17ba8d0`: the file's HEAD content is back
+  to its pre-session bytes, the foreign revision is uncommitted working-tree work again, both
+  verified byte-identical. Nothing of the other session's work was lost. If that session
+  wonders why its file briefly appeared in `git log` — this is why.
 - The still-open repair `retro18-p9-brain-cyrillic-guard` waits on the owner (unchanged).
 - Repair 59 (others/ sweep proposal) untouched — owner queue.
 - process-observations this session: **0 rows appended** — the frictions hit were my own
