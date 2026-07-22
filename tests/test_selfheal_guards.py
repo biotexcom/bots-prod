@@ -82,3 +82,46 @@ def test_settings_and_hooks_match_owner_approved_sha() -> None:
         ".claude/approved-config.sha256. (_config_sha here is a deliberate "
         "Python twin of that lib: two implementations, one contract.)"
     )
+
+
+# The ф4 file deaths (design §I): each name below is an accumulator or script
+# that DIED into the selfheal DB. A live reference to one is a broken
+# instruction — the estate must never point at a file that is gone.
+_DEAD = (
+    "process-observations.md",
+    "retro-reports",
+    "skill-scoreboard.md",
+    "retro_speed_mine.py",
+    "process_retro_weekly.sh",
+)
+
+# docs/development/** is EXEMT by design: plans, hand-offs and ledgers are
+# EPHEMERAL cycle artifacts that legitimately narrate what was deleted.
+_SCANNED_DIRS = (".claude", "tooling", "scripts", "tests", "db")
+
+
+def test_no_references_to_dead_accumulators() -> None:
+    offenders: list[str] = []
+    scanned = 0
+    this_file = Path(__file__).resolve()
+    # iter_repo_files (git's own file list) — never a raw rglob: a raw walk
+    # also scans a leftover reviewer worktree copy and phantom-REDs.
+    for path in iter_repo_files():
+        relative = path.relative_to(_REPO_ROOT)
+        if path.resolve() == this_file:
+            continue
+        if relative.parts[0] == "docs" and relative.parts[1:2] == ("development",):
+            continue  # ephemeral cycle artifacts legitimately narrate deletions
+        if relative.parts[0] not in (*_SCANNED_DIRS, "CLAUDE.md"):
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        scanned += 1
+        for name in _DEAD:
+            if name in text:
+                offenders.append(f"{relative} -> {name}")
+    # Non-vacuity: a filter bug that scans nothing must fail, not pass.
+    assert scanned > 100, f"the sweep only reached {scanned} files"
+    assert offenders == [], "references to dead accumulators:\n" + "\n".join(offenders)

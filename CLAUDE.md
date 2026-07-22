@@ -26,11 +26,12 @@ Third, standing NARROW exception (owner-authorized 2026-07-08): the `dry` skill 
 Anything beyond these mandates still needs the explicit ask.
 
 ## Propose improvements — never apply (owner decides)
-Noticed a broken / stale / contradictory / improvable rule, skill or command? Append ONE row to
-`docs/development/process-observations.md` THE MOMENT you notice it (format + triggers live in that
-file — never recall-at-end), and surface the stage's items in the hand-off's single
-**«⚠️ Owner — proposals»** block (each: what · re-run · harden). Weekly `/process-retro` turns the
-accumulator into evidence-backed proposals — the owner decides (the «owner-governed» prohibition
+Noticed a broken / stale / contradictory / improvable rule, skill or command? Journal ONE observation
+row to the selfheal DB THE MOMENT you notice it (`uv run python -m tooling.selfheal.journal
+--trigger <t> --evidence "…"`; triggers listed in `--help` — never recall-at-end), and surface the
+stage's items in the hand-off's single **«⚠️ Owner — proposals»** block (each: what · re-run ·
+harden). The Saturday run turns journaled observations into evidence-backed proposals (report = DB
+rows) — the owner decides (the «owner-governed» prohibition
 above is the authority; not restated here). Owner-authorized hardening runs via `/harden-skill <name>`.
 
 ## Claude budget — bot surfaces (since 2026-06-15)

@@ -98,7 +98,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.note:
         print(
             f"note (NOT stored — R2 pin): {args.note}\n"
-            "reminder: append the matching process-observations row now."
+            "reminder: journal the probe-miss now: uv run python -m "
+            "tooling.selfheal.journal --trigger plan-blindspot --evidence '<pair>'"
         )
     print(summary_line(args.kpi))
     return 0

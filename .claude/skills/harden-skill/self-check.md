@@ -83,5 +83,5 @@ Record the verdict (scenarios run · outcome · probe agent tier) in the closing
    commit gate (`require-selfcheck-stamp.sh`) BLOCKS any commit staging harden-skill files
    without it.
 2. Pathspec commit (stage and commit in separate Bash calls) with the §5 verdict recorded.
-3. Delete `others/harden/marker.md` AND the stamp · journal line (process-observations /
-   apply journal).
+3. Delete `others/harden/marker.md` AND the stamp · journal row via
+   `uv run python -m tooling.selfheal.journal` / selfheal DB.

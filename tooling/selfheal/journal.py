@@ -1,9 +1,9 @@
 """Journal one process observation into the selfheal DB (design §I).
 
 The home of every observation a session notices while working — it replaced
-`docs/development/process-observations.md` at ф4, so the row lands where the
-Saturday run can read it. Writes go through `SelfhealStore`, never raw SQL:
-the sanitize choke point (D29-C2) owns every text value.
+the markdown accumulator at ф4 (git log is that file's archive), so the row
+lands where the Saturday run can read it. Writes go through `SelfhealStore`,
+never raw SQL: the sanitize choke point (D29-C2) owns every text value.
 
 Run: uv run python -m tooling.selfheal.journal --trigger rule-gap \
         --evidence "..." [--artifact <path>] [--class <slug>]

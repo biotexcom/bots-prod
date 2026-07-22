@@ -4,8 +4,8 @@ Two sources, both of which DIE later — so every `red_evidence` below is
 self-contained, not a pointer:
 - the K-remainder of the rule-guards session (`others/audit/rule-guards-report.md`,
   2026-07-20, gitignored and main-checkout-only);
-- retro proposals P2-P15 (`docs/development/retro-reports/2026-07-18.md`, deleted
-  at f4), unparked by the owner 2026-07-21 (`d2d96b7d`).
+- retro proposals P2-P15 (the 2026-07-18 retro report, deleted at ф4 — git log
+  is the archive), unparked by the owner 2026-07-21 (`d2d96b7d`).
 
 Rerunning is safe: `meta.seed_key` is a partial-unique index, duplicates return
 None from the store.

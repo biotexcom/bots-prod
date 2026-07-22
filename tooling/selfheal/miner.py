@@ -1,6 +1,6 @@
 """Mine one Claude Code session record (JSONL) into a metrics row set.
 
-Adapted from the proven `others/retro_speed_mine.py` --stats pass: tokens are
+Adapted from the proven ф1 retro miner (git log) --stats pass: tokens are
 summed over assistant records, and the STAGE is attributed from the dev-* skill
 the session invoked via the Skill tool. Malformed lines are skipped (a record
 file is an append log — a torn last line is normal); an unreadable file, or

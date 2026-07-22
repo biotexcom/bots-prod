@@ -70,9 +70,9 @@ Open the EXISTING file (do not recreate it):
 - Keep prior LOCKED decisions; append any new ones.
 - Fold in everything you learned this session (especially GOTCHAS).
 - Refresh `## NOT DONE / residual` — this section is hook-enforced; it never disappears.
-- State the session's `docs/development/process-observations.md` count — how many lines this session
-  appended (see CLAUDE.md «Propose improvements»). An honest zero is allowed but must be STATED in
-  the hand-off, never silent.
+- State how many observations this session journaled to the selfheal DB
+  (`tooling/selfheal/journal.py`; see CLAUDE.md «Propose improvements»). An honest zero is
+  allowed but must be STATED in the hand-off, never silent.
 - Sync the backlog row's Status to the new `NEXT:`.
 
 ## Integrity rules (MANDATORY)
@@ -114,7 +114,7 @@ residual` with the reason — an unexplained miss is a defect, a silent one is c
 3. `## NOT DONE / residual` AND `## Self-review` refreshed (hook-enforced: the commit is
    BLOCKED without either — an empty Self-review heading counts as missing).
 4. Every "done/clean/green/verified" claim in the file carries its evidence.
-5. process-observations count stated (honest zero allowed, stated).
+5. journaled-observation count stated (honest zero allowed, stated).
 6. Backlog row Status = the new NEXT; no reversed/refuted decision text survives in the row or seed.
 The hook (`dev-ledger-gate.sh`) deterministically enforces item 3 only; items 1–2 and 4–6 are
 this checklist's discipline — that is the honest ceiling.
