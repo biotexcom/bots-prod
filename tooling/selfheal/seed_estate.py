@@ -172,20 +172,30 @@ def enumerate_estate(repo_root: Path, home: Path) -> tuple[ArtifactSeed, ...]:
     return tuple(seeds)
 
 
-async def seed_estate(pool: asyncpg.Pool, *, repo_root: Path, home: Path) -> int:
-    """Upsert every enumerated artifact; return how many rows were written."""
+async def seed_estate(
+    pool: asyncpg.Pool, *, repo_root: Path, home: Path, close_doors: bool = True
+) -> int:
+    """Upsert every enumerated artifact; return how many rows were written.
+
+    `close_doors` is ф1 PROVISIONING behaviour, not per-run behaviour: the
+    conductor refreshes the registry at every run start and must NOT touch
+    the breaker — that would shut the doors immediately before the repair
+    loop reads them, and would silently erase an owner's reopen (reopening
+    is the owner's alone).
+    """
     logger.info("estate_seed_started", run_label="f1-provision", repo=str(repo_root))
     store = SelfhealStore(pool)
     seeds = enumerate_estate(repo_root, home)
     for seed in seeds:
         await store.upsert_artifact(seed)
-    await store.set_state(
-        "doors",
-        "closed",
-        reason="construction — machine not yet built (D27.2: reopen = owner "
-        "after trial)",
-        changed_by="f1-seed",
-    )
+    if close_doors:
+        await store.set_state(
+            "doors",
+            "closed",
+            reason="construction — machine not yet built (D27.2: reopen = owner "
+            "after trial)",
+            changed_by="f1-seed",
+        )
     logger.info("estate_seed_completed", run_label="f1-provision", rows=len(seeds))
     return len(seeds)
 

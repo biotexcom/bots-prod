@@ -101,3 +101,23 @@ async def test_seed_estate_idempotent_and_seeds_doors(
     )
     assert live == 11
     assert await SelfhealStore(selfheal_pool).get_state("doors") == "closed"
+
+
+async def test_refresh_can_leave_the_breaker_alone(
+    selfheal_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    # The conductor refreshes the registry at EVERY run start (f3 T9 step 3a).
+    # Closing the doors there would shut them immediately before the repair
+    # loop reads them, and would erase an owner's reopen — reopening is the
+    # owner's alone.
+    repo, home = _fixture_tree(tmp_path)
+    await run_selfheal_migrations(selfheal_pool)
+    store = SelfhealStore(selfheal_pool)
+    await store.set_state("doors", "open", reason="owner", changed_by="owner")
+
+    await seed_estate(selfheal_pool, repo_root=repo, home=home, close_doors=False)
+    assert await store.get_state("doors") == "open"
+
+    # ф1 provisioning still closes them (unchanged default)
+    await seed_estate(selfheal_pool, repo_root=repo, home=home)
+    assert await store.get_state("doors") == "closed"
