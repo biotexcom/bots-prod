@@ -143,10 +143,21 @@ def test_sum_model_usage_tokens_never_raises(usage: object) -> None:
 
 
 @settings(max_examples=50)
-@given(raw=_JSON_OBJECTS)
-def test_parse_json_result_never_fails_the_run_on_json(raw: dict[str, object]) -> None:
-    # Successor of the ф3 retro-log reader: a work's result text is untrusted,
-    # so ANY input must degrade to "no rows", never raise into the run.
+@given(
+    raw=st.dictionaries(
+        st.text(max_size=10),
+        st.none() | st.booleans() | st.integers() | st.text(max_size=20),
+        max_size=4,
+    )
+)
+def test_a_json_object_carrying_no_array_yields_no_rows(
+    raw: dict[str, object],
+) -> None:
+    # Successor of the ф3 retro-log reader: a work that answers with an
+    # OBJECT instead of the contracted array produces no rows rather than
+    # inventing them. (An object that nests an array of objects is a
+    # different case — the extractor deliberately reads the array out of
+    # surrounding prose, which the unit tests pin.)
     assert parse_json_result(json.dumps(raw)) == []
 
 
