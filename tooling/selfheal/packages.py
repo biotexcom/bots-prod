@@ -87,9 +87,14 @@ def read_installed_plugins(path: Path) -> tuple[PluginInfo, ...]:
     """Parse the v2 registry file; `()` plus a warning on anything unreadable."""
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
-        entries = raw["plugins"]
-    except (OSError, json.JSONDecodeError, KeyError, TypeError) as exc:
+    except (OSError, json.JSONDecodeError) as exc:
         logger.warning("installed_plugins_unreadable", path=str(path), error=str(exc))
+        return ()
+    # Shape checks, not exception handling: a `KeyError`/`TypeError` catch here
+    # would also swallow one raised deeper in this function.
+    entries = raw.get("plugins") if isinstance(raw, dict) else None
+    if not isinstance(entries, dict):
+        logger.warning("installed_plugins_unexpected_shape", path=str(path))
         return ()
 
     out: list[PluginInfo] = []

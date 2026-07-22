@@ -27,9 +27,12 @@ from tooling.selfheal.store import RepairSeed, SelfhealStore
 
 logger = structlog.get_logger(__name__)
 
+#: The artifacts.rot_speed CHECK set, mirrored (repo norm: never a bare str).
+RotSpeedName = Literal["fast", "medium", "slow"]
+
 #: Engineering defaults when an artifact carries no explicit `rot_ttl_days`
 #: (owner numbers are frozen elsewhere — these are ф4 engineering picks).
-DEFAULT_TTL_DAYS = {"fast": 30, "medium": 90, "slow": 180}
+DEFAULT_TTL_DAYS: dict[RotSpeedName, int] = {"fast": 30, "medium": 90, "slow": 180}
 
 #: A freshly seeded artifact is not rotten yet, whatever its citations say.
 GRACE_DAYS = 14
@@ -65,7 +68,7 @@ class ArtifactRow:
 
     artifact_id: int
     path: str
-    rot_speed: str | None
+    rot_speed: RotSpeedName | None
     rot_ttl_days: int | None
     verified_at: datetime | None
     valid_from: datetime
@@ -108,13 +111,18 @@ def _artifact_text(path: str, repo_root: Path) -> str | None:
         return None
 
 
+def _rot_speed(raw: object) -> RotSpeedName | None:
+    """Narrow the DB text to the closed set; anything else reads as unset."""
+    return raw if raw in DEFAULT_TTL_DAYS else None  # type: ignore[return-value]
+
+
 def _ttl_days(row: ArtifactRow) -> int | None:
     """The artifact's rot clock; None when it declares no speed at all."""
     if row.rot_ttl_days is not None:
         return row.rot_ttl_days
     if row.rot_speed is None:
         return None
-    return DEFAULT_TTL_DAYS.get(row.rot_speed)
+    return DEFAULT_TTL_DAYS[row.rot_speed]
 
 
 def scan_artifact(
@@ -196,7 +204,7 @@ async def run_checker(
         row = ArtifactRow(
             artifact_id=record["id"],
             path=record["path"],
-            rot_speed=record["rot_speed"],
+            rot_speed=_rot_speed(record["rot_speed"]),
             rot_ttl_days=record["rot_ttl_days"],
             verified_at=record["verified_at"],
             valid_from=record["valid_from"],

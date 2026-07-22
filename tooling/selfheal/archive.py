@@ -113,6 +113,10 @@ def dump_selfheal_db(
     target = backups_dir / f"selfheal-{now.date().isoformat()}.sql.gz"
     try:
         backups_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        logger.warning("db_dump_dir_unwritable", path=str(backups_dir), error=str(exc))
+        return None
+    try:
         proc = subprocess.run(
             [pg_dump_bin, "-d", _target_dsn(dsn, database)],
             capture_output=True,
