@@ -7,6 +7,7 @@ widening the CHECK" — a two-file edit that drifts silently without this pin.
 from __future__ import annotations
 
 import re
+from enum import StrEnum
 from pathlib import Path
 
 import pytest
@@ -53,5 +54,7 @@ def _check_values(table: str, column: str) -> set[str]:
         (RepairStatus, "repairs", "status"),
     ],
 )
-def test_enum_matches_sql_check(enum_type: type, table: str, column: str) -> None:
+def test_enum_matches_sql_check(
+    enum_type: type[StrEnum], table: str, column: str
+) -> None:
     assert {member.value for member in enum_type} == _check_values(table, column)

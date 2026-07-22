@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import unicodedata
 from pathlib import Path
+from typing import Literal
 
 import pytest
 from hypothesis import given, settings
@@ -23,11 +24,14 @@ from tooling.selfheal.sanitize import (
 )
 
 _any_text = st.text(max_size=200)
+#: Unicode decimal digits — typed so `characters()` sees the Literal it wants.
+_DECIMAL_DIGITS: tuple[Literal["Nd"], ...] = ("Nd",)
+
 _noisy_text = st.text(
     alphabet=st.one_of(
         st.characters(),
         st.sampled_from("​‍﻿‮\x00\x1b+998 ()-"),
-        st.characters(whitelist_categories=("Nd",)),
+        st.characters(categories=_DECIMAL_DIGITS),
     ),
     max_size=200,
 )
@@ -74,7 +78,9 @@ def test_sanitize_for_db_is_idempotent(text: str) -> None:
 
 @settings(max_examples=100, deadline=None)
 @given(
-    prefix=st.text(alphabet=st.characters(blacklist_categories=("Nd",)), max_size=20),
+    prefix=st.text(
+        alphabet=st.characters(exclude_categories=_DECIMAL_DIGITS), max_size=20
+    ),
     digits=st.integers(min_value=0, max_value=999_999_999),
 )
 def test_no_bare_uz_number_survives(prefix: str, digits: int) -> None:
