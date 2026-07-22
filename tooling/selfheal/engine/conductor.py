@@ -18,8 +18,10 @@ import asyncio
 import json
 import subprocess
 import tempfile
+from contextlib import ExitStack
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal
 
 import asyncpg
 import structlog
@@ -72,6 +74,15 @@ _RETRO_SCRIPT = "tooling/selfheal/scripts/process_retro_weekly.sh"
 _PROBE_RERUN_TIMEOUT_S = 600
 _PROVISIONAL_USES = 3
 
+# Closed sets (repo norm: StrEnum/Literal, never a bare str). `limit_hit` and
+# every status except `skipped_lock_held` mirror the DB CHECK constraints in
+# migration 001; `skipped_lock_held` never reaches the DB — that run opens no row.
+RunStatus = Literal[
+    "completed", "failed", "timeout", "budget_stop", "skipped_lock_held"
+]
+LimitHit = Literal["time", "budget", "attempts"]
+Verdict = Literal["green", "red"]
+
 
 @dataclass(frozen=True, slots=True)
 class ConductorConfig:
@@ -93,11 +104,11 @@ class RunSummary:
     """What the run did, as the owner-facing numbers line reads it."""
 
     run_id: int
-    status: str
+    status: RunStatus
     planned: int
     done: int
     skipped: int
-    limit_hit: str | None
+    limit_hit: LimitHit | None
     cost_usd: float
     tokens: int
     doors: str
@@ -113,7 +124,7 @@ class _Tally:
     done: int = 0
     planned: int = 0
     skipped: int = 0
-    limit_hit: str | None = None
+    limit_hit: LimitHit | None = None
     breaker_tripped: bool = False
     doors: str = "closed"
 
@@ -139,26 +150,31 @@ async def run_conductor(
     config: ConductorConfig, *, pool: asyncpg.Pool | None = None
 ) -> RunSummary:
     """Run one conductor pass end to end. Never raises on a repair failure."""
-    try:
-        with acquire_run_lock(config.lock_path):
-            if pool is not None:
-                return await _run_with_pool(config, pool)
-            async with open_selfheal_pool() as owned_pool:
-                return await _run_with_pool(config, owned_pool)
-    except RunLockHeldError:
-        logger.warning("engine_run_skipped_lock_held", lock_path=str(config.lock_path))
-        return RunSummary(
-            run_id=0,
-            status="skipped_lock_held",
-            planned=0,
-            done=0,
-            skipped=0,
-            limit_hit=None,
-            cost_usd=0.0,
-            tokens=0,
-            doors="unknown",
-            breaker_tripped=False,
-        )
+    with ExitStack() as stack:
+        # ONLY the acquisition is guarded: wrapping the whole run would let a
+        # RunLockHeldError from anywhere inside masquerade as "already running".
+        try:
+            stack.enter_context(acquire_run_lock(config.lock_path))
+        except RunLockHeldError:
+            logger.warning(
+                "engine_run_skipped_lock_held", lock_path=str(config.lock_path)
+            )
+            return RunSummary(
+                run_id=0,
+                status="skipped_lock_held",
+                planned=0,
+                done=0,
+                skipped=0,
+                limit_hit=None,
+                cost_usd=0.0,
+                tokens=0,
+                doors="unknown",
+                breaker_tripped=False,
+            )
+        if pool is not None:
+            return await _run_with_pool(config, pool)
+        async with open_selfheal_pool() as owned_pool:
+            return await _run_with_pool(config, owned_pool)
 
 
 async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSummary:
@@ -170,7 +186,7 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
     structlog.contextvars.bind_contextvars(run_id=run_id)
     logger.info("engine_run_started", run_type=config.run_type)
     tally = _Tally()
-    status = "completed"
+    status: RunStatus = "completed"
     try:
         async with asyncio.timeout(config.limits.run_wall_clock_s):
             await _run_workload(config, store, pool, run_id, tally)
@@ -180,6 +196,10 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
             "engine_run_timeout", wall_clock_s=config.limits.run_wall_clock_s
         )
     except Exception:
+        # DELIBERATE catch-all at the batch boundary: whatever breaks, the
+        # `finally` below MUST still close the runs row with an honest
+        # remainder (a stated invariant). The traceback is logged, never
+        # swallowed, and the run is recorded as `failed`.
         status = "failed"
         logger.exception("engine_run_failed")
     finally:
@@ -219,7 +239,7 @@ async def _run_with_pool(config: ConductorConfig, pool: asyncpg.Pool) -> RunSumm
     )
 
 
-def _final_status(status: str, limit_hit: str | None) -> str:
+def _final_status(status: RunStatus, limit_hit: LimitHit | None) -> RunStatus:
     if status == "failed":
         return status
     if limit_hit == "time":
@@ -544,7 +564,7 @@ async def _ask_verifier(
     rerun_output: str | None,
     diff: str,
     repair: QueuedRepair,
-) -> tuple[str, ClaudeOutcome]:
+) -> tuple[Verdict, ClaudeOutcome]:
     """Dispatch the sandboxed verifier from an isolated, empty cwd."""
     sandbox = Path(tempfile.mkdtemp(prefix="selfheal-verifier-"))
     outcome = await run_claude(
@@ -561,7 +581,7 @@ async def _ask_verifier(
     return _parse_verdict(outcome.result_text if outcome.ok else ""), outcome
 
 
-def _parse_verdict(result_text: str) -> str:
+def _parse_verdict(result_text: str) -> Verdict:
     """Anything we cannot read as an explicit green is RED (fail-closed)."""
     try:
         payload = json.loads(result_text)

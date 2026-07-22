@@ -19,6 +19,23 @@ from pathlib import Path
 from tooling.selfheal.engine.limits import EngineLimits
 from tooling.selfheal.engine.repair_queue import ProbeSpec, QueuedRepair, parse_probe
 
+# ADVISOR CONSULT — measured live 2026-07-22 (T12 probe, CLI 2.1.217; raw JSON
+# at others/research/advisor-consult-probe-f3.txt). Both open questions from the
+# plan's ledger are now answered:
+#   1. `modelUsage` DOES gain a `claude-opus-4-8` key when the consult fires —
+#      advisor usage itemizes separately, with its own inputTokens/outputTokens/
+#      costUSD, alongside the main `claude-sonnet-5` entry. `_sum_tokens` in
+#      claude_proc.py sums across every key, so advisor tokens are already in
+#      the run's real accounting (D20-13), and `total_cost_usd` covers both.
+#   2. A consult is EXPENSIVE: one consult on a trivial two-option question sent
+#      the advisor 97_260 input tokens (it gets the whole context, uncached) for
+#      $0.55, while the Sonnet main leg cost $0.48 — $1.03 total, which blew the
+#      probe's own $1 cap on turn one. Consequence for the FROZEN $10/run budget:
+#      a handful of hard repairs can consume the whole run, so `--advisor` stays
+#      strictly on attempt-1 HARD repairs (`meta->>'hard'='true'`), never routine.
+# The probe also proved `--max-budget-usd` enforces for real: the run stopped
+# with subtype `error_max_budget_usd`, `terminal_reason: budget_exhausted`, and
+# `is_error: true` — which run_claude reads as a FAILED attempt (fail-closed).
 FIXER_MODEL_ATTEMPT_1 = "sonnet"
 FIXER_MODEL_ATTEMPT_2 = "claude-fable-5"
 ADVISOR_MODEL = "claude-opus-4-8"

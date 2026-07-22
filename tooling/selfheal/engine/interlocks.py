@@ -16,6 +16,7 @@ import subprocess
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Literal, get_args
 
 import structlog
 
@@ -26,6 +27,10 @@ logger = structlog.get_logger(__name__)
 DEFAULT_LOCK_PATH = Path("/tmp/selfheal-conductor.lock")
 _CLAIM_LIB = ".claude/hooks/lib-checkout-claim.sh"
 _CLAIM_SESSION_ID = "selfheal-conductor"
+
+# The four states lib-checkout-claim.sh::claim_state echoes, plus our own
+# `unknown` for "could not ask" — only `foreign-live` blocks the repair loop.
+ClaimState = Literal["none", "mine", "foreign-live", "stale", "unknown"]
 
 
 class RunLockHeldError(RuntimeError):
@@ -56,11 +61,12 @@ async def doors_open(store: SelfhealStore) -> bool:
     return await store.get_state("doors") == "open"
 
 
-def owner_claim_state(repo_root: Path) -> str:
+def owner_claim_state(repo_root: Path) -> ClaimState:
     """Ask the installed claim lib who owns the checkout right now.
 
     Returns one of `none|mine|foreign-live|stale`, or `unknown` when the lib
-    cannot be consulted — degraded visibility is journaled, never a stop.
+    cannot be consulted OR answers something we do not recognise — degraded
+    visibility is journaled, never a stop.
     """
     lib = repo_root / _CLAIM_LIB
     if not lib.is_file():
@@ -75,12 +81,13 @@ def owner_claim_state(repo_root: Path) -> str:
         ["bash", "-c", script], capture_output=True, text=True, check=False
     )
     state = result.stdout.strip()
-    if result.returncode != 0 or not state:
+    if result.returncode != 0 or state not in get_args(ClaimState):
         logger.warning(
             "owner_claim_unreadable",
             returncode=result.returncode,
+            answer=state[:100],
             stderr=result.stderr[:300],
         )
         return "unknown"
     logger.info("owner_claim_state", state=state)
-    return state
+    return state  # type: ignore[return-value]
