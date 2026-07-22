@@ -327,6 +327,15 @@ Decided 2026-06-26: the same box is **both** the night optimizer **and** Ruslan'
 - **Coexistence with the night optimizer:** Ruslan works on `master` (his own worktree); the optimizer works on `selfopt/*` worktrees off `main`. Different branches + different worktrees = no collision. And since HE starts the optimizer when he's done (§10.5), they don't even run at the same time.
 - **Access hardening:** SSH key-only (no password), non-root user, `fail2ban`, firewall (22 + 80/443 only). Persistent Claude CLI creds in a volume (`CLAUDE_CONFIG_DIR`, per the prod auth fix) so unattended runs don't hit re-auth.
 
+### 10.13 Seed dataset — Langfuse does NOT start empty (owner 2026-07-22)
+The FIRST data of the Langfuse dataset is the Конвейер-5 case bank: the cases
+accumulated in `docs/development/conveyor-5-brain-case-bank.md` (verbatim inputs ·
+what the brain did · what it should have done · owner rulings) and the frozen exam
+distilled from them when Конвейер-5 runs. On the Axis-A build, import that frozen
+exam + its cases as the initial regression dataset; live prod dialogues then grow it.
+(The accumulator file itself dies at Конвейер-5 per the ephemerality rule — the
+import source is the frozen exam + git history, not the dead file.)
+
 ## 11. Build phases (each its own Design→Plan→Execute→Post-work)
 Yes — the build runs through the normal project cycle. Estimated **~5–6 phases** for the first build (Axis A + infra); the exact split is locked at the first Design step.
 
