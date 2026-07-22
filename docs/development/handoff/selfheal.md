@@ -58,10 +58,32 @@ ruff clean · `battery-c.sh` ALL PASS · `tooling/dry/check.sh` GREEN.
 - `modelUsage` DOES gain a `claude-opus-4-8` key when the consult fires; advisor usage
   itemizes separately (own inputTokens/outputTokens/costUSD). `_sum_tokens` already sums
   across every key, so advisor tokens are in the run's real accounting.
-- **A consult is expensive:** one consult on a trivial question sent the advisor 97_260 input
-  tokens (whole context, uncached) for $0.55; total $1.03, which blew the probe's own $1 cap
-  on turn one. Against the FROZEN $10/run budget that is ~9 hard repairs max. `--advisor`
-  therefore stays strictly on attempt-1 HARD repairs.
+- **A consult is expensive, and PROMPT CACHING DOES NOT HELP IT.** Caching is per-model: in
+  the probe the Sonnet main leg read 118_749 tokens from cache and wrote 73_499 (raw input: 4),
+  while the Opus advisor got 97_260 input tokens with `cacheReadInputTokens: 0` and
+  `cacheCreationInputTokens: 0` — a cache built for Sonnet cannot be read by Opus, so every
+  consult pays FULL input price on the whole context. Cost check against Opus 4.8 API rates:
+  97_260 × $5/M = $0.486 + 2_602 × $25/M = $0.065 → $0.551 vs the reported $0.55135 — an exact
+  match, which independently confirms these runs meter at API rates, not as subscription
+  usage. Total $1.03 blew the probe's own $1 cap on turn one. Against the FROZEN $10/run that
+  is ~9 hard repairs BEST case (a real repair does more than answer one sentence).
+  `--advisor` therefore stays strictly on attempt-1 HARD repairs.
+- **Which wallet:** `CLAUDE.md` («Claude budget — bot surfaces») states headless `claude -p`
+  surfaces bill from the SEPARATE **$200/mo credit at API rates**, NOT the Max subscription's
+  weekly limit; the design agrees — «Saturday spend: **$10** cap (~5% of the shared $200/mo
+  pool)» (design line 249) and «$200-pool budget available?» (line 237). No `ANTHROPIC_API_KEY`
+  is set (auth is the CLI's own), so this is the Max-plan extra-usage credit, not a raw API
+  key. NOT verifiable from inside a session — the owner reads the «Agent SDK» line in Usage.
+  If it turned out these draw on the subscription instead, the dollar figure would be a METER
+  rather than a bill, but the mechanical consequence is identical: `--max-budget-usd` and the
+  $10/run ceiling halt the run at that computed number (proven — the probe stopped dead).
+- **GAP — the retro is NOT counted against the $10.** `_run_retro` shells out to
+  `process_retro_weekly.sh`, which runs its OWN `claude -p` and logs its own
+  `total_cost_usd`; the conductor never parses it, so it never reaches the run tally. The last
+  live retro cost **$4.68** (2026-07-18 report). Real Saturday spend is therefore
+  `retro + up to $10`, not $10. Today, with doors closed, the retro is the ONLY spend — and it
+  sits entirely outside the budget meter. Decide at ф4: fold the retro's cost into the tally
+  (it already writes it to `$LOG_DIR/$DATE.json`), or restate the cap as repair-loop-only.
 - Bonus: `--max-budget-usd` enforces for real (`subtype error_max_budget_usd`,
   `terminal_reason budget_exhausted`, `is_error true`) → `run_claude` reads it as a FAILED
   attempt, fail-closed.
