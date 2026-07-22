@@ -323,22 +323,29 @@ async def _record_repeated_lookups(
     return repeated
 
 
-async def mine_window(
-    pool: asyncpg.Pool,
+@dataclass(frozen=True, slots=True)
+class _WindowScan:
+    """One pass over the window's record files, before any DB write."""
+
+    sessions: int
+    rows: int
+    skipped_own: int
+    usage: Counter[str]
+    last_used: dict[str, datetime]
+    lookup_sessions: dict[str, set[str]]
+
+
+async def _scan_window(
     store: SelfhealStore,
-    *,
     project_dirs: Sequence[Path],
     since: datetime,
-    run_id: int,
-    repo_root: Path | None = None,
-) -> MinerSummary:
-    """Mine the trailing window into metrics, usage counters and lookup holes."""
-    logger.info("miner_started", run_id=run_id, since=since.isoformat())
-    own = {r["sid"] for r in await pool.fetch(_OWN_SESSION_IDS) if r["sid"]}
-    mined = {r["sid"] for r in await pool.fetch(_ALREADY_MINED) if r["sid"]}
-    root = repo_root or Path.cwd()
-    home_skills = Path.home() / ".claude" / "skills"
-
+    *,
+    own: set[str],
+    mined: set[str],
+    root: Path,
+    home_skills: Path,
+) -> _WindowScan:
+    """Mine every unseen record file, writing metrics as it goes."""
     sessions = 0
     rows = 0
     skipped_own = 0
@@ -368,23 +375,57 @@ async def mine_window(
         for query in stats.lookups:
             lookup_sessions.setdefault(query, set()).add(stats.session_id)
 
-    for path, count in usage.items():
+    return _WindowScan(
+        sessions=sessions,
+        rows=rows,
+        skipped_own=skipped_own,
+        usage=usage,
+        last_used=last_used,
+        lookup_sessions=lookup_sessions,
+    )
+
+
+async def mine_window(
+    pool: asyncpg.Pool,
+    store: SelfhealStore,
+    *,
+    project_dirs: Sequence[Path],
+    since: datetime,
+    run_id: int,
+    repo_root: Path | None = None,
+) -> MinerSummary:
+    """Mine the trailing window into metrics, usage counters and lookup holes."""
+    logger.info("miner_started", run_id=run_id, since=since.isoformat())
+    own = {r["sid"] for r in await pool.fetch(_OWN_SESSION_IDS) if r["sid"]}
+    mined = {r["sid"] for r in await pool.fetch(_ALREADY_MINED) if r["sid"]}
+
+    scan = await _scan_window(
+        store,
+        project_dirs,
+        since,
+        own=own,
+        mined=mined,
+        root=repo_root or Path.cwd(),
+        home_skills=Path.home() / ".claude" / "skills",
+    )
+
+    for path, count in scan.usage.items():
         await store.touch_artifact_usage(
-            path, invocations_add=count, last_used_at=last_used[path]
+            path, invocations_add=count, last_used_at=scan.last_used[path]
         )
-    repeated = await _record_repeated_lookups(store, lookup_sessions, run_id)
+    repeated = await _record_repeated_lookups(store, scan.lookup_sessions, run_id)
 
     logger.info(
         "miner_completed",
         run_id=run_id,
-        sessions=sessions,
-        rows=rows,
-        skipped_own=skipped_own,
+        sessions=scan.sessions,
+        rows=scan.rows,
+        skipped_own=scan.skipped_own,
         repeated_lookups=repeated,
     )
     return MinerSummary(
-        sessions=sessions,
-        rows=rows,
-        skipped_own=skipped_own,
+        sessions=scan.sessions,
+        rows=scan.rows,
+        skipped_own=scan.skipped_own,
         repeated_lookups=repeated,
     )

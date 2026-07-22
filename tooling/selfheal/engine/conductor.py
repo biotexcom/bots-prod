@@ -526,7 +526,8 @@ async def _ingest_retro(
                 },
             )
         )
-        written += inserted is not None
+        if inserted is not None:
+            written += 1
     return written
 
 
@@ -550,7 +551,8 @@ async def _ingest_mock_sync(
                 meta={"run_id": run_id, "file": item.get("file")},
             )
         )
-        written += inserted is not None
+        if inserted is not None:
+            written += 1
     return written
 
 
