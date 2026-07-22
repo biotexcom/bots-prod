@@ -6,7 +6,7 @@ import asyncio
 import subprocess
 from pathlib import Path
 
-from tooling.selfheal.engine.claude_proc import run_claude
+from tooling.selfheal.engine.claude_proc import _parse_outcome, run_claude
 from tooling.selfheal.engine.launchers import Launch
 
 
@@ -42,6 +42,13 @@ async def test_garbage_output_fails_closed(claude_shim: Path, tmp_path: Path) ->
 
 async def test_is_error_payload_is_not_ok(claude_shim: Path, tmp_path: Path) -> None:
     outcome = await run_claude(_launch(tmp_path, "error"), claude_bin=str(claude_shim))
+    assert outcome.ok is False
+
+
+def test_payload_missing_is_error_field_fails_closed() -> None:
+    # A result object that never says is_error must be treated as an error —
+    # the conductor never "assumes green" (module contract).
+    outcome = _parse_outcome('{"result": "looks fine", "num_turns": 1}')
     assert outcome.ok is False
 
 

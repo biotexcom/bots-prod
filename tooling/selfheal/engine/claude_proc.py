@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import os
 import signal
 from dataclasses import dataclass
@@ -115,9 +116,9 @@ def _parse_outcome(stdout: str) -> ClaudeOutcome:
     outcome = ClaudeOutcome(
         ok=not is_error,
         session_id=_str_or_none(raw.get("session_id")),
-        cost_usd=float(raw.get("total_cost_usd") or 0.0),
+        cost_usd=coerce_float(raw.get("total_cost_usd")),
         tokens=sum_model_usage_tokens(raw.get("modelUsage")),
-        num_turns=int(raw.get("num_turns") or 0),
+        num_turns=coerce_int(raw.get("num_turns")),
         result_text=str(raw.get("result") or ""),
         raw=raw,
         error=None if not is_error else str(raw.get("subtype") or "is_error"),
@@ -136,6 +137,25 @@ def _str_or_none(value: object) -> str | None:
     return None if value is None else str(value)
 
 
+def coerce_float(value: object) -> float:
+    """A finite number from an untrusted JSON field; 0.0 for any other shape."""
+    if isinstance(value, int | float):
+        out = float(value)
+    elif isinstance(value, str):
+        try:
+            out = float(value)
+        except ValueError:
+            return 0.0
+    else:
+        return 0.0
+    return out if math.isfinite(out) else 0.0
+
+
+def coerce_int(value: object) -> int:
+    """An int from an untrusted JSON field; 0 for any non-numeric shape."""
+    return int(coerce_float(value))
+
+
 def sum_model_usage_tokens(model_usage: object) -> int:
     """Real input+output tokens across every model the session used."""
     if not isinstance(model_usage, dict):
@@ -143,6 +163,6 @@ def sum_model_usage_tokens(model_usage: object) -> int:
     total = 0
     for usage in model_usage.values():
         if isinstance(usage, dict):
-            total += int(usage.get("inputTokens") or 0)
-            total += int(usage.get("outputTokens") or 0)
+            total += coerce_int(usage.get("inputTokens"))
+            total += coerce_int(usage.get("outputTokens"))
     return total

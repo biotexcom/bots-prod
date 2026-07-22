@@ -105,9 +105,12 @@ async def test_fetch_open_repairs_orders_by_priority(
             meta={"priority": "urgent", "hard": "true"},
         )
     )
+    assert r_plain is not None and r_urgent is not None
     out = await fetch_open_repairs(selfheal_pool, limit=10)
     ids = [r.repair_id for r in out]
     assert ids.index(r_urgent) < ids.index(r_plain)
     urgent = next(r for r in out if r.repair_id == r_urgent)
     assert urgent.hard is True and urgent.priority_rank == 0
     assert urgent.artifact_path == "x.md"
+    plain = next(r for r in out if r.repair_id == r_plain)
+    assert plain.hard is False and plain.priority_rank == 2

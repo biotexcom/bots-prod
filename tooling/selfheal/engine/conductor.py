@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import shutil
 import subprocess
 import tempfile
 from contextlib import ExitStack
@@ -32,6 +33,7 @@ from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.db.pool import open_selfheal_pool
 from tooling.selfheal.engine.claude_proc import (
     ClaudeOutcome,
+    coerce_float,
     run_claude,
     sum_model_usage_tokens,
 )
@@ -326,15 +328,23 @@ async def _run_workload(
 
 async def _run_retro(config: ConductorConfig) -> None:
     logger.info("retro_workload_started")
-    result = await asyncio.to_thread(
-        subprocess.run,
-        ["bash", _RETRO_SCRIPT],
-        cwd=config.repo_root,
-        capture_output=True,
-        text=True,
-        timeout=config.limits.retro_timeout_s,
-        check=False,
-    )
+    try:
+        result = await asyncio.to_thread(
+            subprocess.run,
+            ["bash", _RETRO_SCRIPT],
+            cwd=config.repo_root,
+            capture_output=True,
+            text=True,
+            timeout=config.limits.retro_timeout_s,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        # A stuck retro degrades exactly like a bad exit: the retro owns its
+        # own report fallback, and the repair loop must still get its turn.
+        logger.warning(
+            "retro_workload_timeout", timeout_s=config.limits.retro_timeout_s
+        )
+        return
     if result.returncode != 0:
         # The retro owns its own report fallback; a bad exit never kills the run.
         logger.warning(
@@ -370,7 +380,7 @@ def _read_retro_accounting(repo_root: Path) -> tuple[float, int]:
             "retro_log_unparseable", log_path=str(log_path), detail="not an object"
         )
         return 0.0, 0
-    cost = float(raw.get("total_cost_usd") or 0.0)
+    cost = coerce_float(raw.get("total_cost_usd"))
     tokens = sum_model_usage_tokens(raw.get("modelUsage"))
     logger.info("retro_cost_recorded", cost_usd=cost, tokens=tokens)
     return cost, tokens
@@ -621,17 +631,20 @@ async def _ask_verifier(
 ) -> tuple[Verdict, ClaudeOutcome]:
     """Dispatch the sandboxed verifier from an isolated, empty cwd."""
     sandbox = Path(tempfile.mkdtemp(prefix="selfheal-verifier-"))
-    outcome = await run_claude(
-        build_verifier_launch(
-            spec=spec,
-            rerun_output=rerun_output,
-            diff=diff,
-            red_evidence_present=bool(repair.red_evidence),
-            cwd=sandbox,
-            limits=context.config.limits,
-        ),
-        claude_bin=context.config.claude_bin,
-    )
+    try:
+        outcome = await run_claude(
+            build_verifier_launch(
+                spec=spec,
+                rerun_output=rerun_output,
+                diff=diff,
+                red_evidence_present=bool(repair.red_evidence),
+                cwd=sandbox,
+                limits=context.config.limits,
+            ),
+            claude_bin=context.config.claude_bin,
+        )
+    finally:
+        shutil.rmtree(sandbox, ignore_errors=True)
     return _parse_verdict(outcome.result_text if outcome.ok else ""), outcome
 
 

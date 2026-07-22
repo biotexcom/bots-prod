@@ -331,3 +331,39 @@ async def test_missing_retro_log_records_zero_and_never_fails_the_run(
     assert summary.status == "completed"
     assert summary.retro_cost_usd == 0.0
     assert "retro_log_missing" in [entry["event"] for entry in logs]
+
+
+async def test_hung_retro_times_out_without_failing_the_run(
+    selfheal_pool: asyncpg.Pool, claude_shim: Path, sandbox: Path, tmp_path: Path
+) -> None:
+    # A stuck retro must DEGRADE (warning + zero cost), never mark the whole
+    # Saturday run failed — the retro owns its own report fallback.
+    script = sandbox / "tooling/selfheal/scripts/process_retro_weekly.sh"
+    script.write_text("#!/usr/bin/env bash\nsleep 30\n", encoding="utf-8")
+    await run_selfheal_migrations(selfheal_pool)
+    await SelfhealStore(selfheal_pool).set_state(
+        "doors", "closed", reason="test", changed_by="test"
+    )
+
+    with structlog.testing.capture_logs() as logs:
+        summary = await run_conductor(
+            _config(
+                sandbox,
+                claude_shim,
+                tmp_path,
+                skip_retro=False,
+                limits=EngineLimits(
+                    repairs_per_run=2,
+                    decoys_per_run=1,
+                    fixer_timeout_s=30,
+                    verifier_timeout_s=30,
+                    run_wall_clock_s=120,
+                    retro_timeout_s=1,
+                ),
+            ),
+            pool=selfheal_pool,
+        )
+
+    assert summary.status == "completed"
+    assert summary.retro_cost_usd == 0.0
+    assert "retro_workload_timeout" in [entry["event"] for entry in logs]
