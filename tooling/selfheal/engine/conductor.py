@@ -877,6 +877,16 @@ async def _branch_diff(repo_root: Path, branch: str) -> str:
         text=True,
         check=False,
     )
+    if result.returncode != 0:
+        # An empty string from a FAILED diff reads to the verifier exactly
+        # like a genuine no-op fix (deterministic red) — leave a trace that
+        # distinguishes the infrastructure failure from the honest empty.
+        logger.warning(
+            "branch_diff_failed",
+            branch=branch,
+            returncode=result.returncode,
+            stderr=result.stderr[:500],
+        )
     return result.stdout
 
 

@@ -17,8 +17,12 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+import structlog
+
 from tooling.selfheal.engine.limits import EngineLimits
 from tooling.selfheal.engine.repair_queue import ProbeSpec, QueuedRepair, parse_probe
+
+logger = structlog.get_logger(__name__)
 
 # ADVISOR CONSULT — measured live 2026-07-22 (T12 probe, CLI 2.1.217; raw JSON
 # at others/research/advisor-consult-probe-f3.txt). Both open questions from the
@@ -368,11 +372,20 @@ def parse_json_result(result_text: str) -> list[dict[str, object]]:
     start = text.find("[")
     end = text.rfind("]")
     if start == -1 or end <= start:
+        _warn_unparseable("no_array", text)
         return []
     try:
         raw = json.loads(text[start : end + 1])
     except json.JSONDecodeError:
+        _warn_unparseable("bad_json", text)
         return []
     if not isinstance(raw, list):
+        _warn_unparseable("not_a_list", text)
         return []
     return [item for item in raw if isinstance(item, dict)]
+
+
+def _warn_unparseable(reason: str, text: str) -> None:
+    # A paid work whose real findings die in the parser must not look like
+    # an honest "(none)" in the logs — distinguish the two loudly.
+    logger.warning("work_result_unparseable", reason=reason, raw=text[:500])

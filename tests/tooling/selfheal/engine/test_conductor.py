@@ -13,6 +13,7 @@ import structlog
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.engine import conductor as conductor_mod
 from tooling.selfheal.engine.conductor import ConductorConfig, run_conductor
+from tooling.selfheal.engine.interlocks import run_lock
 from tooling.selfheal.engine.limits import EngineLimits
 from tooling.selfheal.model import FoundBy, Kind, RepairStatus, World
 from tooling.selfheal.store import ArtifactSeed, RepairSeed, SelfhealStore
@@ -156,6 +157,26 @@ async def test_doors_closed_launches_no_fixer(
     assert row is not None
     assert row["status"] == "completed" and row["finished_at"] is not None
     assert (row["planned"], row["done"], row["skipped"]) == (0, 0, 0)
+
+
+async def test_a_held_lock_skips_the_run_without_a_db_row(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+) -> None:
+    # The duplicate-launch guard end to end: a second conductor started while
+    # the lock is held must bow out with run_id=0 and write NOTHING.
+    await run_selfheal_migrations(selfheal_pool)
+    config = _config(sandbox, claude_shim, tmp_path)
+
+    with run_lock(config.lock_path):
+        summary = await run_conductor(config, pool=selfheal_pool)
+
+    assert summary.status == "skipped_lock_held"
+    assert summary.run_id == 0
+    assert summary.doors == "unknown"
+    assert await selfheal_pool.fetchval("SELECT count(*) FROM runs") == 0
 
 
 async def test_green_fact_repair_is_verified_and_merged(

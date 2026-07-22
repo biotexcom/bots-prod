@@ -60,11 +60,17 @@ class PluginInfo:
 
 
 @dataclass(frozen=True, slots=True)
-class PackagesSummary:
-    """What one package pass did — registry rows, proposals, applied updates."""
+class RegistrySummary:
+    """What one registry refresh recorded — passport rows only."""
 
     packages: int = 0
     memories: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class UpdateSummary:
+    """What one propose/apply pass did — proposals and applied updates."""
+
     proposals: int = 0
     updated: int = 0
 
@@ -72,7 +78,11 @@ class PackagesSummary:
 def _run(
     args: list[str], *, cwd: Path | None = None
 ) -> subprocess.CompletedProcess[str]:
-    """Run a short local command; never raises, never blocks the run forever."""
+    """Run a short local command, `check=False` with a hard timeout.
+
+    It CAN raise — `TimeoutExpired` on the deadline, `OSError` on a missing
+    binary — so every caller guards with `except (OSError, SubprocessError)`.
+    """
     return subprocess.run(
         args,
         cwd=cwd,
@@ -151,7 +161,16 @@ def marketplace_drift(clone: Path) -> int | None:
     clone logs a warning and never fails the run.
     """
     try:
-        _run(["git", "fetch", "origin"], cwd=clone)
+        fetched = _run(["git", "fetch", "origin"], cwd=clone)
+        if fetched.returncode != 0:
+            # Stale local refs still yield a last-known drift below, but a
+            # silently dead fetch would freeze that number forever — say so.
+            logger.warning(
+                "marketplace_fetch_failed",
+                clone=str(clone),
+                returncode=fetched.returncode,
+                stderr=fetched.stderr[:500],
+            )
         for ref in ("origin/HEAD", "origin/main", "origin/master"):
             proc = _run(["git", "rev-list", "--count", f"HEAD..{ref}"], cwd=clone)
             if proc.returncode == 0 and proc.stdout.strip().isdigit():
@@ -181,7 +200,7 @@ async def refresh_package_registry(
     projects_dir: Path,
     claude_bin: str,
     run_id: int,
-) -> PackagesSummary:
+) -> RegistrySummary:
     """Give every plugin, the CLI and every memory file a passport row."""
     logger.info("packages_refresh_started", run_id=run_id)
     plugins = read_installed_plugins(plugins_dir / "installed_plugins.json")
@@ -233,7 +252,7 @@ async def refresh_package_registry(
             )
         )
 
-    summary = PackagesSummary(packages=len(plugins) + 1, memories=len(memories))
+    summary = RegistrySummary(packages=len(plugins) + 1, memories=len(memories))
     logger.info(
         "packages_refresh_completed",
         run_id=run_id,
@@ -252,7 +271,13 @@ async def _apply_update(
     run_id: int,
 ) -> bool:
     """Update one plugin, smoke-test it, roll back when it goes red (D23)."""
-    updated = _run([claude_bin, "plugin", "update", plugin.plugin_id])
+    try:
+        updated = _run([claude_bin, "plugin", "update", plugin.plugin_id])
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.warning(
+            "package_update_errored", plugin=plugin.plugin_id, error=str(exc)
+        )
+        return False
     if updated.returncode != 0:
         logger.warning(
             "package_update_failed",
@@ -276,10 +301,24 @@ async def _apply_update(
         logger.info("package_update_held", plugin=plugin.plugin_id, drift=drift)
         return True
 
-    # Bounded auto-rollback: re-install the recorded sha, else disable it.
-    rollback = _run([claude_bin, "plugin", "install", plugin.plugin_id])
-    if rollback.returncode != 0:
-        _run([claude_bin, "plugin", "disable", plugin.plugin_id])
+    # Bounded auto-rollback: best-effort re-install from the marketplace
+    # clone (NOT sha-pinned — the CLI installs whatever the clone holds, so
+    # this may re-fetch the same drifted code), else disable the plugin.
+    reinstalled = disabled = False
+    try:
+        install = _run([claude_bin, "plugin", "install", plugin.plugin_id])
+        reinstalled = install.returncode == 0
+        if not reinstalled:
+            disable = _run([claude_bin, "plugin", "disable", plugin.plugin_id])
+            disabled = disable.returncode == 0
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.warning(
+            "package_rollback_errored", plugin=plugin.plugin_id, error=str(exc)
+        )
+    if not reinstalled and not disabled:
+        # The last-resort safety net failed too: the plugin is live in an
+        # unknown state — louder than a routine rolled_back warning.
+        logger.error("package_rollback_unrecovered", plugin=plugin.plugin_id)
     await store.record_package_update(
         package=plugin.registry_path,
         from_version=plugin.version,
@@ -292,7 +331,8 @@ async def _apply_update(
         meta={
             "drift": drift,
             "marketplace": plugin.marketplace,
-            "reinstalled": rollback.returncode == 0,
+            "reinstalled": reinstalled,
+            "disabled": disabled,
         },
     )
     logger.warning("package_update_rolled_back", plugin=plugin.plugin_id)
@@ -307,7 +347,7 @@ async def propose_updates(
     run_id: int,
     doors: str,
     claude_bin: str,
-) -> PackagesSummary:
+) -> UpdateSummary:
     """Turn marketplace drift into proposals; auto-apply only behind open doors."""
     logger.info("packages_propose_started", run_id=run_id, doors=doors)
     plugins = read_installed_plugins(plugins_dir / "installed_plugins.json")
@@ -362,7 +402,7 @@ async def propose_updates(
         ):
             updated += 1
 
-    summary = PackagesSummary(proposals=proposals, updated=updated)
+    summary = UpdateSummary(proposals=proposals, updated=updated)
     logger.info(
         "packages_propose_completed",
         run_id=run_id,

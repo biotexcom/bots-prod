@@ -16,7 +16,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TextIO
+from typing import Literal, TextIO
 
 import asyncpg
 import structlog
@@ -25,13 +25,15 @@ from tooling.selfheal.store import SelfhealStore
 
 logger = structlog.get_logger(__name__)
 
-STAGE_SKILLS = {
+Stage = Literal["Design", "Plan", "Execute", "Post-work", "other"]
+
+STAGE_SKILLS: dict[str, Stage] = {
     "dev-design": "Design",
     "dev-plan": "Plan",
     "dev-execute": "Execute",
     "dev-post-work": "Post-work",
 }
-_OTHER_STAGE = "other"
+_OTHER_STAGE: Stage = "other"
 
 #: Record dirs the machine must never mine — its own fixer sessions (D20-9).
 _OWN_DIRS = ("selfheal-fixer",)
@@ -56,7 +58,7 @@ class SessionStats:
     """What one session record yields: work produced, context weight, skills."""
 
     session_id: str
-    stage: str
+    stage: Stage
     output_tokens: int
     fresh_input_tokens: int
     started_at: datetime | None

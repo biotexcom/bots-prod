@@ -66,7 +66,6 @@ class RetroSummary:
 
     holding: int
     recurred: int
-    veto_demotions: int
 
 
 def revert_landed(repo_root: Path, repair_id: int) -> bool:
@@ -124,7 +123,7 @@ async def stamp_outcomes(
             logger.info("outcome_stamped", repair_id=row["id"], outcome="holding")
 
     logger.info("retro_stamps_completed", holding=holding, recurred=recurred)
-    return RetroSummary(holding=holding, recurred=recurred, veto_demotions=0)
+    return RetroSummary(holding=holding, recurred=recurred)
 
 
 async def demote_veto_patterns(

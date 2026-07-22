@@ -99,6 +99,26 @@ def test_read_installed_plugins_is_fail_soft_on_a_missing_file(tmp_path: Path) -
     assert read_installed_plugins(tmp_path / "nope.json") == ()
 
 
+@pytest.mark.parametrize(
+    "plugins_value",
+    [
+        {"skill-creator@claude-plugins-official": "not-a-list"},
+        {"skill-creator@claude-plugins-official": []},
+        {"skill-creator@claude-plugins-official": [42]},
+    ],
+    ids=["records-not-a-list", "records-empty", "record-not-a-dict"],
+)
+def test_read_installed_plugins_skips_malformed_but_parseable_shapes(
+    tmp_path: Path, plugins_value: object
+) -> None:
+    # The file is foreign (Claude Code writes it) — a valid-JSON row with the
+    # wrong shape one level down must be skipped, never crash the pass.
+    target = tmp_path / "installed_plugins.json"
+    target.write_text(json.dumps({"version": 2, "plugins": plugins_value}))
+
+    assert read_installed_plugins(target) == ()
+
+
 def test_cli_version_parses_the_shim_banner(claude_shim: Path) -> None:
     assert cli_version(str(claude_shim)) == "2.1.217"
 
@@ -404,3 +424,71 @@ async def test_auto_apply_rolls_back_when_the_smoke_test_fails(
 
     outcome = await selfheal_pool.fetchval("SELECT outcome FROM package_updates")
     assert outcome == "rolled_back"
+
+
+async def test_a_hung_update_subprocess_degrades_and_never_fails_the_pass(
+    store: SelfhealStore,
+    selfheal_pool: asyncpg.Pool,
+    plugins_dir: Path,
+    claude_shim: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The module contract: a package check never fails the run — even when
+    # `claude plugin update` itself hangs to the timeout (proven propagating
+    # before the post-work fix).
+    def hang(args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        if "update" in args:
+            raise subprocess.TimeoutExpired(args, 120)
+        return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(packages, "marketplace_drift", lambda clone: 3)
+    monkeypatch.setattr(packages, "_run", hang)
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+
+    summary = await propose_updates(
+        selfheal_pool,
+        store,
+        plugins_dir=plugins_dir,
+        run_id=run_id,
+        doors="open",
+        claude_bin=str(claude_shim),
+    )
+
+    assert summary.updated == 0
+    assert await selfheal_pool.fetchval("SELECT count(*) FROM package_updates") == 0
+
+
+async def test_failed_reinstall_falls_back_to_disable_and_records_both(
+    store: SelfhealStore,
+    selfheal_pool: asyncpg.Pool,
+    plugins_dir: Path,
+    claude_shim: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Rollback ladder: reinstall fails -> disable succeeds; the ledger row
+    # must say exactly that instead of a blanket "rolled_back".
+    def run_by_subcommand(
+        args: list[str], **kwargs: object
+    ) -> subprocess.CompletedProcess[str]:
+        returncode = 1 if "install" in args else 0
+        return subprocess.CompletedProcess(args, returncode, stdout="", stderr="")
+
+    monkeypatch.setattr(packages, "marketplace_drift", lambda clone: 3)
+    monkeypatch.setattr(packages, "_validate_plugin", lambda *a, **k: False)
+    monkeypatch.setattr(packages, "_run", run_by_subcommand)
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+
+    await propose_updates(
+        selfheal_pool,
+        store,
+        plugins_dir=plugins_dir,
+        run_id=run_id,
+        doors="open",
+        claude_bin=str(claude_shim),
+    )
+
+    row = await selfheal_pool.fetchrow("SELECT * FROM package_updates")
+    assert row is not None
+    assert row["outcome"] == "rolled_back"
+    assert row["meta"]["reinstalled"] is False
+    assert row["meta"]["disabled"] is True

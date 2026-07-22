@@ -107,7 +107,10 @@ def _artifact_text(path: str, repo_root: Path) -> str | None:
         target = target / "SKILL.md"
     try:
         return target.read_text(encoding="utf-8", errors="replace")
-    except OSError:
+    except OSError as exc:
+        # An unreadable artifact would otherwise skip citation scanning
+        # forever with no trace — the checker is the only thing watching it.
+        logger.warning("artifact_text_unreadable", path=path, error=str(exc))
         return None
 
 
