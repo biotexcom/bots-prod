@@ -331,12 +331,17 @@ only `selfheal`-plan/journal artifacts under `docs/development/` (exempt); suite
   occurrences of `CLAUDE.md «Agent model tiers»` (lines 3, 13) with
   `.claude/rules/agent-models.md`. No logic change.
 - [ ] **Step 3: Write failing battery cases.** Append to `battery-c.sh` after case 8b:
-  case 9 «CLAUDE.md promise edit, no guard staged → exit 2» (sandbox repo: commit staging a
-  CLAUDE.md diff adding `MUST`), case 9b «same + staged tests/x.py → exit 0», case 9c «CLAUDE.md
+  case 8c «CLAUDE.md promise edit, no guard staged → exit 2» (sandbox repo: commit staging a
+  CLAUDE.md diff adding `MUST`), case 8d «same + staged tests/x.py → exit 0», case 8e «CLAUDE.md
   non-promise edit → exit 0». Run `HOOKS_DIR=others/selfheal-f5-hooks bash
-  tooling/selfheal/batteries/battery-c.sh` → cases 9* PASS on the staged set; run against the
-  INSTALLED set (`bash tooling/selfheal/batteries/battery-c.sh`) → case 9 FAILs (old gate ignores
+  tooling/selfheal/batteries/battery-c.sh` → cases 8c–8e PASS on the staged set; run against the
+  INSTALLED set (`bash tooling/selfheal/batteries/battery-c.sh`) → case 8c FAILs (old gate ignores
   CLAUDE.md) — that asymmetry IS the RED proof of the extension.
+  **Execute amendments (2026-07-23):** (a) the plan's "case 9/9b/9c" numbering COLLIDES — cases
+  9–16 already belong to `selfheal-write-gate` / watchman / harden-marker; the new cases are 8c/8d/
+  8e so the rules-gate block stays contiguous. (b) `others/selfheal-f5-hooks/` must be a copy of
+  the WHOLE `.claude/hooks/` dir, not two lone files: `rules-gate.sh` sources `lib-git-classify.sh`
+  from beside itself and fail-closes without it (that is exactly what case 8b proves).
 - [ ] **Step 4: OWNER CHECKPOINT.** Show the owner in chat: both diffs (`diff -u` installed vs
   staged) + the battery result table. Wait for his «да». NOTHING in `.claude/hooks/` changes
   before it.
