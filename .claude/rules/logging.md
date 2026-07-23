@@ -1,5 +1,5 @@
 # Logging (structlog)
-Canonical logging rules for the monorepo. `CLAUDE.md` (During development) carries a short mirror.
+Canonical logging rules for the monorepo.
 
 ## CRITICAL
 1. **Per-project `module` tag** — every log line carries a `module` field from the logger name: `call_bot`→`obzvon`, `potential`→`potential`, `qa`/`claude`→`assistant`. Always get loggers via `structlog.get_logger(__name__)`. New top-level project = add its mapping in `libs/core/logging_config.py::_add_module`. (Shipped in S64.)

@@ -71,7 +71,7 @@ Open the EXISTING file (do not recreate it):
 - Fold in everything you learned this session (especially GOTCHAS).
 - Refresh `## NOT DONE / residual` — this section is hook-enforced; it never disappears.
 - State how many observations this session journaled to the selfheal DB
-  (`tooling/selfheal/journal.py`; see CLAUDE.md «Propose improvements»). An honest zero is
+  (`tooling/selfheal/journal.py`; usage: `docs/system/tooling/selfheal.md` §Journaling). An honest zero is
   allowed but must be STATED in the hand-off, never silent.
 - Sync the backlog row's Status to the new `NEXT:`.
 

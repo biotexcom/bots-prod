@@ -178,8 +178,8 @@ choice across THIS doc + every linked doc (foundation / hand-off) + memory, and 
 a stale contradictory reference is a defect.
 **Project conventions** — the §4 detail reflects the project's mandatory conventions where they
 apply (StrEnum / frozen dataclass / Literal / frozenset for new types; structured logging
-`*_started`/`*_completed`; errors → error-topic; i18n `_t`; DI provider-per-file) per CLAUDE.md
-"During development" + `.claude/rules/*`.
+`*_started`/`*_completed`; errors → error-topic; i18n `_t`; DI provider-per-file) per
+`.claude/rules/*` (incl. `architecture.md`).
 **Spec drafting.** Draft the feature's docs with the design via the harden-skill templates —
 system spec (`spec-template.md`), manager skill (`user-template.md`), LLM-surface brain
 (`brain-template.md` — discuss its logic with the OWNER and write it FULLY here).

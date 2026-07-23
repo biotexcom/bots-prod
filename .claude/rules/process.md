@@ -27,7 +27,7 @@ Update the phase hand-off and its backlog row — at Post-work, DELETE them + se
 instead — then commit (pre-authorized — never ask) and `/clear`. For the exact create / update /
 delete + integrity rules, invoke `dev-hand-off`.
 Also surface to the owner any rule/skill improvement you noticed this stage (unused / stale /
-contradictory / would-help-adherence) — PROPOSE it, never apply (see `CLAUDE.md` «owner-governed»).
+contradictory / would-help-adherence) — PROPOSE it, never apply (the doors table: `.claude/rules/selfheal.md`).
 - **Knowledge-sync gate (before hand-off).** If this session created or changed a feature's
   behaviour, sync its docs to the shipped code before the hand-off — sync via the
   harden-skill templates: `spec-template.md` · `user-template.md` · `brain-template.md`
@@ -47,6 +47,14 @@ contradictory / would-help-adherence) — PROPOSE it, never apply (see `CLAUDE.m
   hand-off with NO backlog row referencing it is an ORPHAN (its phase finished but the file
   was not deleted) → DELETE it; `git log` is the archive. Post-work runs this sweep; a fresh
   session may also delete any orphan it spots.
+
+## Pre-deploy gate — MANDATORY
+Before `git merge master → main`, run code-quality audits via the slash commands. Fix every finding. No deploy without a clean audit.
+
+## Git workflow
+- `master` = dev (all work here). `main` = prod (deploy via `git merge master` → push).
+- Direct commits to `main` FORBIDDEN. No feature branches. Rollback via `git revert` / `git reset`.
+- **Commits & deploys:** only the dev cycle's OWN commits are pre-authorized (Execute checkpoint, Post-work fix, every stage's hand-off/backlog). Any OTHER commit, any PUSH, any DEPLOY → owner's explicit ask.
 
 ## Hard boundaries (MANDATORY)
 - `.claude/rules/*`, `CLAUDE.md`, `.claude/settings.json`, `.claude/hooks/*` are READ-ONLY.

@@ -130,7 +130,11 @@ def test_no_references_to_dead_accumulators() -> None:
 # f5 zero-broken-links guard (design §I precedent, hand-off gotcha: extend this
 # file, never a second mechanism). Each string is a citation form of a
 # CLAUDE.md section that f5 moved or killed — a live hit is a broken pointer.
-_DEAD_CLAUDE_ANCHORS = ("CLAUDE.md «Claude budget»",)
+_DEAD_CLAUDE_ANCHORS = (
+    "CLAUDE.md «Claude budget»",
+    "CLAUDE.md «owner-governed»",
+    "CLAUDE.md «Propose improvements»",
+)
 
 
 def test_no_stale_claude_md_citations() -> None:

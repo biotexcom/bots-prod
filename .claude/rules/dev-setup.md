@@ -48,6 +48,7 @@ container runs beside host uvicorn. The webhook is UNCHANGED (`DOMAIN` → Caddy
 - Up: `docker compose --env-file .env.test -f deployment/dev/compose.dev.yaml up -d`, then run uvicorn
   as usual. Teardown: same with `down`.
 ## Environment
+- `.env` mirrors prod; `.env.test` for local dev (`ENV=test`).
 - `.env.test` has `DEBUG=True`, local Postgres (`bots_dev`), local Redis (`localhost:6379/1`)
 - `DOMAIN` in `.env.test` is the public host (e.g. `46-62-224-67.sslip.io`); the webhook URL is derived from it. No tunnel config.
 ## Webhook endpoints (all via the public domain → Caddy)
