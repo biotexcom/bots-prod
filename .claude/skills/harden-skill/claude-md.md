@@ -73,8 +73,9 @@ A Claude mistake caused by a MISSING or WRONG instruction → the SAME day: an o
 plus an owner proposal, routed by the tree above. Never a silent fix, never left to memory.
 
 ## Guardrails (house)
-- `CLAUDE.md` and `.claude/rules/*` are owner-governed: diagnose autonomously, EDIT only on
-  the owner's explicit go for that specific change.
-- Preserve on any rewrite: the «owner-governed» blocks, the budget notes, the markdown style
-  rules (no blank lines between bullets), and the mirror pattern (short mirror in CLAUDE.md,
-  canonical text in its rule file — repairing one side means re-syncing the other).
+- Root `CLAUDE.md` + `.claude/rules/*` repair through the OPEN rules-gate door: a promise-adding
+  edit must carry/keep a green guard (doors table: `.claude/rules/selfheal.md`). Hooks +
+  `settings.json` stay the owner's button.
+- Preserve on any rewrite: the Doors principles line, the Claude-budget pointer line (detail:
+  `.claude/rules/claude-budget.md`), the «# Compact instructions» section, and the ≤60-line shape
+  (guard: `tests/test_selfheal_guards.py::test_claude_md_rewrite_shape`).
