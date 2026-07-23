@@ -4,6 +4,7 @@ scanner, settings/hooks owner-sha lock."""
 from __future__ import annotations
 
 import subprocess
+from collections.abc import Iterator
 from pathlib import Path
 
 from tests.boundary_helpers import _REPO_ROOT, iter_repo_files
@@ -100,12 +101,15 @@ _DEAD = (
 _SCANNED_DIRS = (".claude", "tooling", "scripts", "tests", "db")
 
 
-def test_no_references_to_dead_accumulators() -> None:
-    offenders: list[str] = []
-    scanned = 0
+def _iter_estate_text() -> Iterator[tuple[Path, str]]:
+    """Shared sweep for the estate drift-locks below: yields (relative-path,
+    text) for every readable file under `_SCANNED_DIRS` + root `CLAUDE.md`,
+    skipping this test file itself and the ephemeral `docs/development/**`
+    cycle artifacts. iter_repo_files (git's own file list) — never a raw
+    rglob: a raw walk also scans a leftover reviewer worktree copy and
+    phantom-REDs.
+    """
     this_file = Path(__file__).resolve()
-    # iter_repo_files (git's own file list) — never a raw rglob: a raw walk
-    # also scans a leftover reviewer worktree copy and phantom-REDs.
     for path in iter_repo_files():
         relative = path.relative_to(_REPO_ROOT)
         if path.resolve() == this_file:
@@ -118,6 +122,13 @@ def test_no_references_to_dead_accumulators() -> None:
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
+        yield relative, text
+
+
+def test_no_references_to_dead_accumulators() -> None:
+    offenders: list[str] = []
+    scanned = 0
+    for relative, text in _iter_estate_text():
         scanned += 1
         for name in _DEAD:
             if name in text:
@@ -144,19 +155,7 @@ _DEAD_CLAUDE_ANCHORS = (
 def test_no_stale_claude_md_citations() -> None:
     offenders: list[str] = []
     scanned = 0
-    this_file = Path(__file__).resolve()
-    for path in iter_repo_files():
-        relative = path.relative_to(_REPO_ROOT)
-        if path.resolve() == this_file:
-            continue
-        if relative.parts[0] == "docs" and relative.parts[1:2] == ("development",):
-            continue  # ephemeral cycle artifacts legitimately narrate the move
-        if relative.parts[0] not in (*_SCANNED_DIRS, "CLAUDE.md"):
-            continue
-        try:
-            text = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            continue
+    for relative, text in _iter_estate_text():
         scanned += 1
         # Citations write the filename both bare and as `CLAUDE.md` — strip the
         # backticks so ONE anchor form catches both spellings.

@@ -39,10 +39,11 @@ Create one todo per spine step; show every diff (Guardrails).
   (no git there: no revert, no history; repo guards cannot reach it). Plugin skills are
   READ-ONLY — propose upstream.
 - `.claude/settings.json`: APPEND to existing hook arrays, never clobber.
-- Scope to the target. `.claude/{skills,hooks,settings.json}` + `CLAUDE.md` are owner-governed —
-  this is the sanctioned tool, but still show diffs.
-- `.claude/rules/*` and `CLAUDE.md` repairs: apply ONLY after the owner's explicit go for that
-  specific change — propose first, never land them in the same breath as the diagnosis.
+- Scope to the target. `.claude/{hooks,settings.json}` stay the owner's button — prepare the
+  diff + a green battery, the owner clicks; repo skills repair through the open skills door.
+- Root `CLAUDE.md` + `.claude/rules/*` repair through the OPEN rules-gate door (doors table:
+  `.claude/rules/selfheal.md`): a promise-adding edit must carry/keep a green guard test,
+  journal, own commit — owner veto is post-hoc.
 - A repair whose FIX needs production code changes (apps/libs beyond the instruction artifacts
   and their guard tests) leaves harden scope — route it to the dev cycle (backlog/phase).
 

@@ -96,9 +96,6 @@ lettered slot, never a mid-file insert that shifts the rest.
   actually passes is the independent verifier's job (the repair cycle's step 8), not something
   a 5-second commit hook can check. "The gate let it through" means "a guard exists to check
   it", not "the promise is proven true".
-- Standing sync-exceptions CLAUDE.md itself grants (registry rows, repointed citations, applied
-  in the same change and surfaced for review) still apply — the rules-gate does not replace
-  them, it replaces the blanket "ask every time" default for promise-carrying edits.
 - Registry rules (e.g. the timezone table) carry «keep in sync» clauses — a repair touching
   the registered domain updates the registry row in the SAME change.
 - Rule text follows house language conventions (cycle docs English-only).

@@ -155,6 +155,18 @@ git -C "$r8e" add -A
 rc=$(printf '{"tool_input":{"command":"git commit -m x"},"cwd":"%s"}' "$r8e" | bash "$RG" >/dev/null 2>&1; echo $?)
 check "8e rules-gate: CLAUDE.md non-promise edit exit=$rc (want 0)" "$([ "$rc" = 0 ] && echo 0 || echo 1)"
 
+# 8f. delete a tests file cited ONLY by root CLAUDE.md -> exit 2 ---------------
+# (guard-strip via the f5 second grep target "$ROOT/CLAUDE.md"; mirror of case 7,
+#  which proves the same law via a .claude/rules/ citation)
+r8f=$(new_repo rg8f)
+mkdir -p "$r8f/tests"
+printf 'def test_z(): pass\n' > "$r8f/tests/test_z_guard.py"
+printf '# Brain\nGuarded by tests/test_z_guard.py.\n' > "$r8f/CLAUDE.md"
+git -C "$r8f" add -A; git -C "$r8f" commit -q -m base
+git -C "$r8f" rm -q tests/test_z_guard.py
+rc=$(printf '{"tool_input":{"command":"git commit -m x"},"cwd":"%s"}' "$r8f" | bash "$RG" >/dev/null 2>&1; echo $?)
+check "8f rules-gate: delete guard cited only by CLAUDE.md exit=$rc (want 2)" "$([ "$rc" = 2 ] && echo 0 || echo 1)"
+
 # ============================ selfheal-write-gate ==============================
 WG="$HOOKS_DIR/selfheal-write-gate.sh"
 
