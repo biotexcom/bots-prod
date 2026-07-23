@@ -1,65 +1,73 @@
-# Ledger — selfheal-ф5 (CLAUDE.md rewrite) · Execute session (2026-07-23)
+# Ledger — selfheal-ф5 (CLAUDE.md rewrite) · Post-work session (2026-07-23)
 
-Stage: Execute. Work commits: `81f3d75b` (plan amendment) · `9074b8f1` (T1) · `e6aac815` (T2) ·
-`1382bf90` (plan amendment) · `a8bbdd2d` (T3, owner «да») · `620a76af` (T4, owner «ok») ·
-`69f8cdf2` (T5) · `4954102c` (T6).
-(The Plan-session ledger is in git history at `efbde77e`.)
+Stage: Post-work over the ф5 delivery `81f3d75b`..`8620d06e` (9 commits). Session commits:
+`d91912d5` (steps 1–5 artifacts) · `e3d90223` (reviewer fixes) · this closing docs commit.
+(The Execute-session ledger is in git history at `8620d06e`.)
 
 ## Step ledger
-- [x] Step 1: DONE — `superpowers:executing-plans` invoked; plan read end to end; todo per task;
-  `git log efbde77e..` checked — zero ф5 tasks pre-done, clean resume point. look-back: re-checked
-  the working tree was clean at start (it was; a foreign dirty file
-  `docs/development/conveyor-5-brain-case-bank.md` appeared MID-session from outside — left
-  untouched, every commit staged explicit paths, never `git add -A` after it appeared).
-- [x] Step 2: DONE — TDD per task, RED before GREEN each time: T1 citation guard (RED after the
-  backtick amendment: 1 offender `dependency-injection.md`; GREEN post-move), T2 anchors (RED: 2
-  offenders `process.md` + `dev-hand-off`; GREEN post-repoints), T3 battery case 8c (RED on the
-  INSTALLED gate — exit 0 where 2 wanted — the asymmetry proof; ALL PASS post-install), T4 shape
-  test (RED: header `# Call Bot`, no compact section; GREEN at 31 lines), T5 anchor (RED: 1
-  offender `selfheal.md`; GREEN post-flip), T6 grep-RED (`owner-governed` lines 76+78; 0 hits
-  after). No new public Python symbols (test functions only — glossary N/A). look-back: the ONE
-  vacuous-green trap (T1 anchors vs backticks) was caught by refusing to accept an unexpected
-  PASS — plan amended (`81f3d75b`) BEFORE any estate file moved; nothing else surprised.
-- [x] Step 3: DONE — every task's proving command run fresh + full + unpiped before its commit:
-  guard-test runs, battery runs (installed AND staged), `pytest tests/` after every task —
-  7641→7642 passed, 1 xfailed, throughout. Purity proofs: T1 multiset 33004=33004 (2 intended
-  pairs: heading rank, DI citation); T2 33004→33001 (−3 = the dying `## Stack` duplicate lines;
-  every `<`/`>` an enumerated repoint). look-back: `/prove-pure-move` itself mis-fired (scans
-  gitignored trees, 2.5MB phantom output) — replaced by the identical multiset over `git grep`
-  at both refs, defect journaled (repair 134), not walked past.
-- [x] Step 4: DONE — 8 checkpoint commits, one per task/amendment, each single-purpose, each
-  independently revertable; T3's revert note (sha regeneration) recorded in its commit. look-back:
-  commit granularity matches the plan's rollback lines; no mixed move+reword commit exists.
-- [x] Step 5: DONE — three plan divergences found; STOPPED and amended the PLAN first each time
-  (dev-execute §5): backtick-blind anchors (`81f3d75b`), battery case-number collision 9→8c/8d/8e
-  + whole-hooks-dir staging (`1382bf90`). No design divergence. No file outside the plan's map
-  touched. look-back: all three amendments narrate WHY in the plan itself (clarify 9 + T3
-  amendment note) so Post-work reads one document, not chat history.
-- [x] Step 6: DONE — self-audit on the whole diff: only Python touched is
-  `tests/test_selfheal_guards.py` — `ruff check` clean, `mypy` clean (tighten-types: constant
-  style mirrors the neighbouring `_DEAD`, mypy infers `tuple[str, ...]`; try-except: one block,
-  `read_text` only inside `try`, narrow `(OSError, UnicodeDecodeError)`). Doc-skills: harden
-  `self-check.md` READ IN FULL and run for T6 (§1 5/5, §2 10 passed, §3 house-numbers only,
-  §4 green + 81<100 lines, §4b empty diff; §5 probes SKIPPED — 2-bullet part-file edit, subagents
-  forbidden at Execute); `spec-template.md` N/A — T5 Step 3 spec check proved no
-  `docs/system/tooling/selfheal.md` edit needed (`grep -n "CLAUDE"` → 0 hits);
-  `user-template.md` / `brain-template.md` N/A — no user-facing feature, no brain touched.
-  look-back: the phase is text-restructure — no runtime code path exists to audit beyond the
-  guard file; verified by the diff file list itself.
-- [x] Step 7: DONE — this ledger + hand-off `NEXT: Post-work` + backlog row, committed together
-  (pre-authorized). look-back: hand-off carries the NEW gotchas (inert hooks this session —
-  repair 138; foreign dirty file; §5 probes deferred) so Post-work inherits them explicitly.
+- [x] Step 0: DONE — verify-gate: `pytest tests/` → 7642 passed, 1 xfailed (matches the hand-off
+  count exactly); anti-reward-hacking diff read: `git diff 81f3d75b^..8620d06e -- tests/` is
+  purely additive (+57 lines, two new guards, zero weakened/deleted assertions). look-back:
+  session launched from `/root/clinic-bot` per the inert-hooks gotcha — the session-start
+  selfheal line fired, so gates were live all session; nothing missed.
+- [x] Step 1: DONE — `/lint` on the phase's only Python file `tests/test_selfheal_guards.py`:
+  ruff "All checks passed!", format unchanged, mypy clean (exit 0). look-back: re-checked the
+  diff file list for other `.py` files — none exist in the range; scope was complete.
+- [x] Step 2: DONE — conditional gates, each stated: /db-audit NOT triggered (no SQL/repo);
+  /mock-sync NOT triggered (no bot.*/aiogram); /e2e NOT triggered (no feature flow); /perf NOT
+  triggered (no hot path); doc-templates gate NOT triggered (no system spec / user skill / brain
+  touched — harden `claude-md.md` is a repair-recipe insert). The deferred harden §5
+  zero-context probe was folded into step 6 (code-reviewer's SPECIAL TASK). look-back: the probe
+  fold-in paid off — the reviewer found the misleading text lives in `SKILL.md`, not the probed
+  insert itself; a solo §5 probe of `claude-md.md` alone would have missed it.
+- [x] Step 3: DONE — dry gate GREEN (full pipeline: canary hit, rule-tests, jscpd 85 pairs /
+  0 new / 0 healed, registry --check OK, size+symbols ratchets OK, cards 5 stale·17 fresh·1
+  unstamped report-only, feature index OK). delta read: 0 new symbols, 0 card candidates. Probe
+  cross-check recorded: `kpi record hit` (0 new radar pairs) → runs 44 · hits 8 · misses 1.
+  Hatch growth +0 → no owner line. Backlog `### dry` do-or-drop: no such section exists — no-op.
+  Artifacts committed `d91912d5`. look-back: kpi.json + regen shards were uncommitted after the
+  gate — caught before reviewer dispatch (worktree agents branch from HEAD), committed first.
+- [x] Step 4: DONE — /test-quality target set EMPTY: zero services / production Python in the
+  diff (markdown + 2 hook scripts + 1 test file). Manual mutation evidence: Execute's own
+  RED→GREEN proofs (vacuous-green catch, plan amendment `81f3d75b`) + battery 8c/8d/8e; step 6's
+  pr-test-analyzer then re-proved all 4 guard mutations RED live. look-back: did not skip the
+  step — ran its analysis and found the set empty; the fresh mutation probes landed via step 6.
+- [x] Step 5: DONE — /audit: per-file steps empty target (no production `.py`); repo-level:
+  `uv run pip-audit` → "No known vulnerabilities found" (only local `call-bot` skipped);
+  `gitleaks git --log-opts="81f3d75b^..HEAD"` → 9 commits scanned, no leaks found. look-back:
+  bandit/radon/vulture genuinely inapplicable — verified against the diff file list, not assumed.
+- [x] Step 6: DONE — 5 reviewers dispatched on `sonnet` (tier-tagged), read-only in shared tree /
+  mutators (code-simplifier, pr-test-analyzer) in own worktrees with `PG_TEST_NS`;
+  type-design-analyzer SKIPPED with reason (zero Python type definitions in the diff). Findings
+  triaged per receiving-code-review: 4 FIXED in `e3d90223` (guards sweep dedup; harden
+  `SKILL.md` Guardrails door-sync — found independently by 2 reviewers; `rules.md` dangling
+  exceptions sentence dropped; battery case 8f for the uncovered `rules-gate.sh:33` CLAUDE.md
+  grep target — asymmetry-proven: FAILs on the pre-ф5 hook, ALL PASS installed). 3 DEFERRED with
+  reasons → journaled as selfheal repair 144 (scan scope, scanned>100 floor proportionality,
+  literal-anchor sensitivity — all latent, zero live offenders). pr-test-analyzer mutation
+  probes: 4/4 RED as designed. Both worktrees removed after harvest; 0 `agent-*` copies remain.
+  look-back: worktree HEAD verified by both mutators (`d91912d5` — the ф4 stale-baseRef trap did
+  not recur); the SKILL.md fix needed the harden pipeline (marker + live docs fetch via
+  claude-code-guide: memory.md + skills.md) — the gate blocked the raw edit exactly as designed.
+- [x] Step 7: DONE — final verify AFTER all fixes: `pytest tests/` → 7642 passed, 1 xfailed;
+  ruff + format + mypy clean on the guards file. look-back: battery re-run included (ALL PASS,
+  34 checks) — the fix commit touched the battery itself, suite alone would not have covered it.
+- [x] Step 8: DONE — post-work fixes committed `e3d90223` (4 files, explicit paths; the foreign
+  dirty `docs/development/conveyor-5-brain-case-bank.md` untouched). Harden marker deleted after
+  the closing commit per §0. look-back: commit staged no rules/CLAUDE.md → rules-gate pass path,
+  correct; no `.env`/secrets in the diff.
+- [x] Step 9: DONE — citation-sweep: 2026-07-23-selfheal-f5-plan.md + handoff/selfheal.md →
+  grep across docs/ .claude/ ai/ apps/ libs/ tooling/ → 2 live hits repointed/deleted (design
+  §8 line → "hand-offs in git log" reword; backlog ф5 row → deleted with the close); the
+  compact-snapshot jsonl hit is gitignored, exempt. Plan + hand-off `git rm`'d; backlog section
+  intro now records "ф1–ф5 CLOSED, NEXT = the TRIAL (owner-gated)". Design KEPT (lives until
+  ф9 Post-work). Orphan sweep: 31 files checked, 0 orphans. Worktree-branch sweep:
+  `worktree-agent-acfd02339687e9599` fully merged (`d91912d5`) → deleted; 0 remain. Seeded
+  nothing — ф6+ are the machine's autonomous work after the TRIAL. No deploy. look-back: the
+  design still cited the dying hand-off (line 412) — the sweep caught it; without the reword the
+  surviving design would have carried a dangling path for four more phases.
 
-## Session findings (for Post-work)
-- Repairs journaled this session: **134** (`/prove-pure-move` scans gitignored trees — proposal:
-  `git grep` at both refs), **138** (session launched from `/root` ≠ repo root → ALL repo hooks
-  inert for the entire session; gates satisfied by construction — battery + staged guards — but
-  the accountability layer never fired; proposal: session-start warning when git toplevel ≠
-  `CLAUDE_PROJECT_DIR`).
-- Foreign uncommitted change sitting in the tree (NOT mine, untouched):
-  `docs/development/conveyor-5-brain-case-bank.md` (+14 lines, «F2-65» note, owner-dated
-  2026-07-23) — needs an owner word on who commits it.
-- Naked promises relocated AS-IS into `architecture.md` (500ms, Redis-state) — pre-existing
-  guard debt, surfaced per plan §Norms, deliberately NOT "fixed" silently.
-- harden self-check §5 zero-context probes deferred to Post-work (subagent fan-out is allowed
-  there) — run them over the edited `claude-md.md` if Post-work sees fit.
+## Session findings (chat report is the owner channel)
+- Repairs journaled this session: **144** (guard-hardening observation — deferred reviewer gaps).
+- Open owner items carried from Execute, unchanged: foreign dirty file needs an owner word;
+  repairs 134, 138 open; the TRIAL is the next selfheal step (owner-gated).

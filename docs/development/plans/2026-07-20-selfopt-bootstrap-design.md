@@ -409,4 +409,4 @@ Performed as TWO independent passes instead of a self-run pre-mortem (stronger c
 - Scope check: nine phases, each ≤16-task-sized by construction (ф3/ф4 split was made for exactly this).
 
 ## 8. To close the stage (after the owner's final yes)
-Step ledger → hand-off `docs/development/handoff/selfheal.md` (NEXT: Plan for ф1) → commit → `/clear`.
+Step ledger → the per-phase selfheal hand-off (EPHEMERAL — deleted at each phase's Post-work; the ф1–ф5 hand-offs are in git log) → commit → `/clear`.

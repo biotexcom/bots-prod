@@ -89,11 +89,10 @@ Row format: title · Status (`NEXT: <step> · hand-off: …`) · Design · Plan.
 | cost-tracking (правило CLAUDE.md 1–2 строки + скилл `cost-tracking`; `cloud_cost_monthly` таблица; GCP Billing→BigQuery export → месячный APScheduler-job → сводка владельцу в Telegram; `llm_usage` per-call строится в конвейер-1а). Свой цикл, когда владелец скажет; hand-off `docs/development/handoff/cost-tracking.md` | **Design DONE 2026-07-03 · Plan NEXT (когда владелец запустит)** | `docs/development/plans/2026-07-03-cost-tracking-design.md` | — |
 
 ### selfheal (autonomous self-repair machine for the INSTRUCTION estate — owner-locked map 2026-07-21; ONE design serves all nine phases, no further designs; design lives until ф9's Post-work)
-ф1–ф5 are built BY HAND (each: Plan → Execute → Post-work against the shared design); then the TRIAL (first 2 Saturday runs commit to a dedicated branch → owner reviews the diff → "ok" → normal mode); ф6–ф9 are executed AUTONOMOUSLY by the finished machine (no human cycle — its own fixer/verifier/DB pipeline; owner acceptance = Saturday results review).
+ф1–ф5 are built BY HAND — ALL FIVE CLOSED (ф5 Post-work 2026-07-23; phases in git log). NEXT = the TRIAL (owner-gated: first 2 Saturday runs commit to a dedicated branch → owner reviews the diff → "ok" → normal mode); ф6–ф9 are then executed AUTONOMOUSLY by the finished machine (no human cycle — its own fixer/verifier/DB pipeline; owner acceptance = Saturday results review).
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| selfheal-ф5 — CLAUDE.md rewrite: principles + "where to find things" map + compact-instructions section + offload to rules; door opens via rules-gate at close (owner 2026-07-23) | **NEXT: Post-work** (Execute DONE 2026-07-23, commits `9074b8f1`..`4954102c`, both owner checkpoints honoured — T3 «да», T4 «ok»; CLAUDE.md 85→31 lines, door OPEN) · hand-off `docs/development/handoff/selfheal.md` · then the TRIAL (2 Saturdays) | same design | `docs/development/plans/2026-07-23-selfheal-f5-plan.md` |
 | selfheal-ф6 — Passports for the 27 global skills (fastest-rotting first) — the machine's first autonomous work | AUTONOMOUS · after the trial | same design | — |
 | selfheal-ф7 — Skills merge → python/telegram/webapp/infra/dev (250 cap, zero broken links) | AUTONOMOUS · order ф6–ф9 flexible | same design | — |
 | selfheal-ф8 — Specs → skills (docs/system → specs/) | AUTONOMOUS | same design | — |
