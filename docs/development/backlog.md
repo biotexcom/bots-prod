@@ -93,7 +93,7 @@ Row format: title · Status (`NEXT: <step> · hand-off: …`) · Design · Plan.
 
 | Phase | Status | Design | Plan |
 |---|---|---|---|
-| selfheal-ф5 — CLAUDE.md rewrite: principles + "where to find things" map + compact-instructions section + offload to rules; door opens via rules-gate at close (owner 2026-07-23) | **NEXT: Execute** (Plan DONE 2026-07-23, commit `404d1248`; two owner checkpoints inside Execute: T3 hook «да», T4 rewrite «ok») · hand-off `docs/development/handoff/selfheal.md` · then the TRIAL (2 Saturdays) | same design | `docs/development/plans/2026-07-23-selfheal-f5-plan.md` |
+| selfheal-ф5 — CLAUDE.md rewrite: principles + "where to find things" map + compact-instructions section + offload to rules; door opens via rules-gate at close (owner 2026-07-23) | **NEXT: Post-work** (Execute DONE 2026-07-23, commits `9074b8f1`..`4954102c`, both owner checkpoints honoured — T3 «да», T4 «ok»; CLAUDE.md 85→31 lines, door OPEN) · hand-off `docs/development/handoff/selfheal.md` · then the TRIAL (2 Saturdays) | same design | `docs/development/plans/2026-07-23-selfheal-f5-plan.md` |
 | selfheal-ф6 — Passports for the 27 global skills (fastest-rotting first) — the machine's first autonomous work | AUTONOMOUS · after the trial | same design | — |
 | selfheal-ф7 — Skills merge → python/telegram/webapp/infra/dev (250 cap, zero broken links) | AUTONOMOUS · order ф6–ф9 flexible | same design | — |
 | selfheal-ф8 — Specs → skills (docs/system → specs/) | AUTONOMOUS | same design | — |

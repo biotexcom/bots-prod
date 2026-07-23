@@ -4,21 +4,34 @@
 **Design:** `docs/development/plans/2026-07-20-selfopt-bootstrap-design.md` (READ FIRST — §D
 CLAUDE.md, §I file deaths, D4 blocks, D13 "where to find things" map, D28 compact-instructions;
 ONE design serves all nine phases, no further designs; it lives until ф9's Post-work).
-**Plan:** `docs/development/plans/2026-07-23-selfheal-f5-plan.md` (the Execute contract — map,
-6 TDD tasks, full draft texts, owner-checkpoint protocol).
+**Plan:** `docs/development/plans/2026-07-23-selfheal-f5-plan.md` (executed; carries 3 Execute
+amendments — clarify 9 + T3 numbering/staging note — read them, they narrate real traps).
 
 ## Checklist
 - [x] Plan · commit `404d1248`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commits `9074b8f1` (T1) `e6aac815` (T2) `a8bbdd2d` (T3 «да») `620a76af` (T4 «ok»)
+  `69f8cdf2` (T5) `4954102c` (T6) + amendments `81f3d75b` `1382bf90`
 - [ ] Post-work · commit `<hash>`
 
-## WHAT this phase is
-The full CLAUDE.md rewrite (design §D): the D4 principle blocks · the D13 "where to find
-things" map · a D28 "# Compact instructions" section · everything else moves to rules or dies
-(pure verbatim moves = open door via `/prove-pure-move`). CLAUDE.md drops its agent-model-tier
-copy (§C). The root-CLAUDE.md door OPENS via the rules-gate at the end of the phase (owner
-2026-07-23). After ф5 finishes, the TRIAL starts: the first 2 Saturday runs commit to a
-dedicated branch, the owner reviews the diff, «ok» → normal mode. ф6–ф9 then run autonomously.
+## WHAT shipped at Execute (all 6 tasks, in order)
+- T1: «Claude budget» → `.claude/rules/claude-budget.md` (pure move, proof: multiset 33004=33004);
+  DI:19 repointed; zero-broken-links guard born (`_DEAD_CLAUDE_ANCHORS` +
+  `test_no_stale_claude_md_citations`, backtick-stripping — clarify 9).
+- T2: `.claude/rules/architecture.md` + `.claude/rules/markdown-style.md` born; Pre-deploy gate +
+  Git workflow → `process.md`; `.env` line → `dev-setup.md`; 4 repoints (process/logging/
+  dev-hand-off/dev-design). Proof: 33004→33001, −3 = the dying `## Stack` duplicates.
+- T3 (owner «да»): `rules-gate.sh` covers root `CLAUDE.md` (RULES filter + guard-strip);
+  `require-agent-model-tag.sh` cites `agent-models.md`; battery cases 8c/8d/8e (NOT 9 — collision);
+  `approved-config.sha256` regenerated.
+- T4 (owner «ok» on the full text in chat): CLAUDE.md 85→**31 lines** — `# Clinic Bot` + process +
+  self-heal order + 8 principles + D13 map + `# Compact instructions`; agent-models NOTE deleted;
+  shape guard `test_claude_md_rewrite_shape` + final anchors (incl. `"During development"` —
+  clarify-8 timing honoured).
+- T5: doors table row → **OPEN — rules-gate live** (guard pair named); spec check: no
+  `docs/system/tooling/selfheal.md` edit needed (grep 0 hits).
+- T6: harden `claude-md.md` Guardrails synced to the post-ф5 estate (self-check §1–§4b run;
+  §5 probes deferred — see NOT DONE).
+Suite green after every task: `pytest tests/` → 7642 passed, 1 xfailed (was 7641; +1 = shape test).
 
 ## LOCKED decisions (ф1–ф4 ones stand — never re-litigate)
 - ONE design for all nine phases; no further designs (D30 map, owner-locked 2026-07-21).
@@ -27,83 +40,77 @@ dedicated branch, the owner reviews the diff, «ok» → normal mode. ф6–ф9 
 - Report = DB rows only, NO Telegram (owner word, ф4).
 - The $10/run budget meters the REPAIR LOOP only (owner «оставить 10», 2026-07-22 — CLOSED).
 - File accumulators are DEAD (ф4 T10); observations via `uv run python -m tooling.selfheal.journal`.
-- NEW (owner, this Plan session 2026-07-23): **1а** — the CLAUDE.md door opens via the rules-gate
-  (D18), one owner click on the hook diff at Execute T3; **2а** — pure verbatim moves commit
-  autonomously with `/prove-pure-move` proof, the REWRITTEN CLAUDE.md is shown in chat at T4 and
-  commits only on the owner's «ok»; **3** — governance home = the doors table in `selfheal.md`,
-  CLAUDE.md keeps ONE line; the old «owner-governed» block + its 3 exceptions die as superseded.
-- Budget line reflects the 2026-07-22 correction (shared Max 20x, rate-limit is the resource) —
-  the design D4 "$200/mo" wording is superseded; full block moves verbatim to
-  `.claude/rules/claude-budget.md` (plan clarify 4).
+- ф5 Execute (owner, 2026-07-23): T3 hook batch installed on the «да»; T4 rewrite committed on the
+  «ok» — both checkpoints honoured, quoted in the ledger (git `efbde77e`..`4954102c`).
+- The CLAUDE.md door is now OPEN via rules-gate (D18) — the doors table in `selfheal.md` is the
+  authority; CLAUDE.md carries ONE governance line only.
 
-## SCOPE of next step (Execute)
-Run the plan's 6 tasks IN ORDER (T1→T6): T1 budget pure move + first guard anchor · T2
-engineering/process/markdown pure moves + 4 repoints · T3 hook batch (rules-gate covers root
-CLAUDE.md + tag-hook repoint) — **owner «да» checkpoint** · T4 the rewrite itself — **owner «ok»
-checkpoint on the full new text in chat** · T5 doors-row flip + spec check · T6 harden
-`claude-md.md` guardrails sync. Every task = own commit; moves proven by `/prove-pure-move
-<pre-task-sha> md`.
+## SCOPE of next step (Post-work)
+Run `dev-post-work` over the ф5 delivery (8 commits, `81f3d75b`..`4954102c`): /lint →
+/test-quality → /audit → reviewer fan-out (allowed at Post-work) → fixes → close the phase
+(delete plan + this hand-off + backlog row, seed nothing — ф6+ are AUTONOMOUS after the TRIAL).
+Owner report per `owner-report.md`.
 
 ## READ-FIRST
-1. The plan `2026-07-23-selfheal-f5-plan.md` end to end — it embeds the full draft texts (new
-   CLAUDE.md, three new rule files, guardrails block) and the exact repoint lines; no guessing.
-2. Design §D4/§D13/§D28/§D18 — the why of every block.
-3. `tests/test_selfheal_guards.py` — the guard file every task extends (`_DEAD_CLAUDE_ANCHORS`
-   grows monotonically; the shape test lands at T4).
-4. `.claude/hooks/rules-gate.sh` + `tooling/selfheal/batteries/battery-c.sh` — T3's targets.
+1. The plan (with its 3 Execute amendments) — the map of what moved where.
+2. `docs/development/ledger.md` — the Execute step ledger + session findings block.
+3. `tests/test_selfheal_guards.py` — both new guards (citations + shape).
+4. `git log efbde77e..4954102c` — every commit narrates its own proof.
 
-## GOTCHAS (carry-overs + new from Plan)
-- CLAUDE.md sign-off: T4 commits NOTHING before the owner's «ok» on the full text pasted in chat;
-  T3 installs NOTHING into `.claude/hooks/` before the owner's «да» on the diffs + battery table.
-- rules-gate law: every commit staging a rule file with uppercase promises must ALSO stage the
-  guard-test file — the plan arranges this per task; do not "optimize" the staging apart.
-- The `"During development"` dead-anchor enters `_DEAD_CLAUDE_ANCHORS` ONLY at T4 — earlier it
-  false-hits CLAUDE.md's own still-alive heading (plan clarify 8).
-- T3 rollback must regenerate `.claude/approved-config.sha256` from the reverted tree — the sha
-  test goes red otherwise.
-- D28 provenance: "# Compact instructions" is NOT an official mechanism (docs verified
-  2026-07-23; repair 132) — ship it as guidance; do not restate the "official" claim anywhere.
-- `/prove-pure-move` md mode keeps EVERY non-blank line; intended `<`/`>` pairs (repoints,
-  heading-rank changes) must be enumerated in the commit message and eyeballed (its rule (i)).
-- Agent-tool worktrees IGNORE the `worktree.baseRef` pin — give any dispatched agent the expected
-  HEAD sha and make it verify (bit ф4's Post-work live).
-- `tests/libs/docs/test_docs_system_structure.py` pins `docs/system/tooling/selfheal.md`
-  structure — T5's spec check expects NO edit; if one becomes needed, keep that lock in sync.
+## GOTCHAS (carry-overs + NEW from Execute)
+- **NEW — inert hooks (repair 138):** the Execute session ran from `/root`, NOT the repo root →
+  NO repo hook fired all session (marker gate, rules-gate, ledger gates, session-start line).
+  Every gate was satisfied by construction (battery + staged guard tests), but if Post-work runs
+  the same way, its ledger/commit gates will be inert too — LAUNCH THE SESSION FROM
+  `/root/clinic-bot`, and treat gate-silence as suspect.
+- **NEW — foreign dirty file:** `docs/development/conveyor-5-brain-case-bank.md` (+14 lines,
+  F2-65, owner-dated 2026-07-23) sat uncommitted in the tree mid-Execute — not ф5's, left
+  untouched, every ф5 commit staged explicit paths. Needs an owner word (whose commit is it?).
+- **NEW — `/prove-pure-move` defect (repair 134):** its `find` scans gitignored trees → 2.5MB
+  phantom output on this repo; the working substitute is the same multiset over
+  `git grep -hE '.' <ref> -- '*.md'` at both refs.
+- rules-gate law unchanged: a promise-adding edit to rules/CLAUDE.md stages the guard-test file.
+- Naked promises relocated AS-IS into `architecture.md` (500ms, Redis-state) — pre-existing guard
+  debt, surfaced not fixed; a Post-work reviewer flagging them should read plan §Norms first.
+- `tests/libs/docs/test_docs_system_structure.py` pins `docs/system/tooling/selfheal.md` — T5
+  proved no spec edit needed; keep it that way unless a reviewer finds a real contradiction.
+- Agent-tool worktrees IGNORE the `worktree.baseRef` pin — give any dispatched reviewer the
+  expected HEAD sha (`4954102c`) and make it verify (bit ф4's Post-work live).
 
 ## NOT DONE / residual (mandatory)
-- The plan is written, NOT executed — no estate file has moved yet; CLAUDE.md is still the
-  85-line original (`404d1248` touches only `docs/` + probe kpi).
-- The repair loop has still never run against a real `claude` — doors-in-DB stay closed until the
-  owner + the trial (after ф5).
-- The TRIAL (2 Saturdays on a dedicated branch) happens AFTER ф5 — not part of ф5 itself.
+- Post-work itself (this hand-off's NEXT) — nothing of the /lint → reviewers → close chain ran.
+- harden self-check §5 zero-context probes over the edited `claude-md.md` — deferred from T6
+  (subagents forbidden at Execute); run at Post-work if judged worth it.
+- The TRIAL (2 Saturdays, dedicated branch) — AFTER ф5 closes; then ф6–ф9 autonomous.
+- The repair loop has still never run against a real `claude`; `state.doors` in the DB stays
+  closed (owner-only).
 - Rot checker live yield unjudgeable until ф6 passportization (144 artifacts in newborn grace).
-- Open repairs waiting on the owner (unchanged): `retro18-p9-brain-cyrillic-guard`, repair 59
-  (others/ sweep); post-work journaled 130, 131. NEW this session: 132 (D28 provenance — design
-  doc is ephemeral, the CORRECTED wording lives in the plan/hand-off), 133 (doors table lacks a
-  Commands row vs D19 — owner wording needed).
+- Open repairs waiting on the owner: `retro18-p9-brain-cyrillic-guard`, 59 (others/ sweep),
+  130, 131, 132 (D28 provenance), 133 (Commands doors row). NEW this session: 134, 138.
 - Hook fire-log accounting (D7) still has no substrate — owner button (proposal row exists).
 - Deferred ф4 test coverage (reasoned, unchanged): exception-path tests for `retro.revert_landed`
   + `archive.py` OSError branches + `checker.scan_artifact` absolute-path branch.
-- `process.md` «Hard boundaries» still calls `.claude/rules/*` READ-ONLY while the rules door is
-  open since ф2 — surfaced in the plan's improvement notes, NOT fixed (out of ф5 scope).
+- `process.md` «Hard boundaries» still says rules are READ-ONLY while the rules door is open
+  since ф2 — NOW ALSO stale about `CLAUDE.md` (door open since T5) — candidate reword through
+  the open rules door; surfaced again, still out of ф5 scope.
 
 ## Self-review (mandatory)
-- MISS (caught in-session): my first governance proposal kept the full «owner-governed» block in
-  CLAUDE.md — the owner + design D15 corrected it to «one line + the doors table»; recorded as
-  clarify 3 so Execute does not resurrect the block.
-- Process finding: the owner rejected the structured multiple-choice question tool — plain
-  Russian questions in chat worked; future Plan sessions should ask that way from the start
-  (time leaked on one rejected tool call + two re-explanations).
-- Fresh-eyes pass over the finished plan ran as §6 (16 gates); cross-ref grep + placeholder grep
-  clean; RED probes for both new guards executed live, not assumed.
-- Observations journaled this session: 2 (repairs 132, 133).
+- MISS (caught in-session): the plan's guard anchors were backtick-blind — the T1 guard came up
+  VACUOUSLY GREEN where the plan promised RED. Caught by refusing the unexpected PASS; plan
+  amended BEFORE any file moved. Lesson recorded in clarify 9.
+- MISS (plan, caught at T3): battery case numbers 9/9b/9c collide with cases 9–16 of other
+  hooks; and the staged-hooks dir needs the WHOLE `.claude/hooks/` copy (lib sourcing = case 8b's
+  own law). Both amended in `1382bf90`.
+- Process finding: hooks inert all session (repair 138) — the accountability layer needs the
+  session launched from the repo root; nothing in the estate warns about this today.
+- Observations journaled this session: 2 (repairs 134, 138).
 
 ## NEXT
-Execute — invoke `dev-execute` → work `docs/development/plans/2026-07-23-selfheal-f5-plan.md`
-tasks T1→T6 (two owner checkpoints inside: T3 «да», T4 «ok»).
+Post-work — invoke `dev-post-work` over commits `81f3d75b`..`4954102c` (8 commits, the ф5
+delivery). Launch the session from `/root/clinic-bot` (see GOTCHAS).
 
 ## OUT of scope
 The TRIAL itself (owner-gated, after ф5) · ф6–ф9 (autonomous) · reopening the DB `state.doors`
-switch (owner-only) · editing `.claude/hooks/**`/`settings.json` outside the T3 owner-clicked
-batch · prod brains · Telegram delivery · frozen owner limit values · the Commands doors-table
-row (repair 133, owner) · any non-CLAUDE.md estate restructuring (ф7/ф8 own those).
+switch (owner-only) · editing `.claude/hooks/**`/`settings.json` beyond the T3 owner-clicked
+batch (shipped) · prod brains · Telegram delivery · frozen owner limit values · the Commands
+doors-table row (repair 133, owner) · any non-CLAUDE.md estate restructuring (ф7/ф8 own those).
