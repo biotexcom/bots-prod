@@ -125,3 +125,36 @@ def test_no_references_to_dead_accumulators() -> None:
     # Non-vacuity: a filter bug that scans nothing must fail, not pass.
     assert scanned > 100, f"the sweep only reached {scanned} files"
     assert offenders == [], "references to dead accumulators:\n" + "\n".join(offenders)
+
+
+# f5 zero-broken-links guard (design §I precedent, hand-off gotcha: extend this
+# file, never a second mechanism). Each string is a citation form of a
+# CLAUDE.md section that f5 moved or killed — a live hit is a broken pointer.
+_DEAD_CLAUDE_ANCHORS = ("CLAUDE.md «Claude budget»",)
+
+
+def test_no_stale_claude_md_citations() -> None:
+    offenders: list[str] = []
+    scanned = 0
+    this_file = Path(__file__).resolve()
+    for path in iter_repo_files():
+        relative = path.relative_to(_REPO_ROOT)
+        if path.resolve() == this_file:
+            continue
+        if relative.parts[0] == "docs" and relative.parts[1:2] == ("development",):
+            continue  # ephemeral cycle artifacts legitimately narrate the move
+        if relative.parts[0] not in (*_SCANNED_DIRS, "CLAUDE.md"):
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        scanned += 1
+        # Citations write the filename both bare and as `CLAUDE.md` — strip the
+        # backticks so ONE anchor form catches both spellings.
+        text = text.replace("`", "")
+        for anchor in _DEAD_CLAUDE_ANCHORS:
+            if anchor in text:
+                offenders.append(f"{relative} -> {anchor}")
+    assert scanned > 100, f"the sweep only reached {scanned} files"
+    assert offenders == [], "stale CLAUDE.md citations:\n" + "\n".join(offenders)

@@ -34,11 +34,6 @@ harden). The Saturday run turns journaled observations into evidence-backed prop
 rows) — the owner decides (the «owner-governed» prohibition
 above is the authority; not restated here). Owner-authorized hardening runs via `/harden-skill <name>`.
 
-## Claude budget — bot surfaces (corrected 2026-07-22, owner-approved)
-Every Claude surface (`claude -p` — potential normalizer + QA assistant + the selfheal machine) runs on the **shared Max 20x subscription**. There is NO separate $200/mo credit: the live account is `billingType=stripe_subscription`, `organizationRateLimitTier=default_claude_max_20x`, extra usage DISABLED at org level (`hasExtraUsageEnabled=False`), and no `ANTHROPIC_API_KEY` is set — so no API-rate billing path exists at all.
-**Consequence:** `total_cost_usd` in headless output is a NOTIONAL API-equivalent figure, not a charge. The real scarce resource is the **shared rate limit** — the bot's surfaces and the Saturday machine draw from the same allowance as the owner's own interactive sessions, so heavy automated work can crowd out live work. Exhaustion stops the bot's Claude features till the window refreshes (managers see «Лимит запросов»; bot keeps running). Any change raising per-question token draw → watch the rate-limit headroom, not a dollar pool (levers: lean memory · cap history length · fewer/cheaper models per surface).
-Dollar caps in the selfheal engine (`run_budget_usd` etc.) stay useful as **proxy throttles** for how much work one run may do — they are not spending limits.
-
 ## Agent model tiers — owner policy (2026-07-18)
 - DEFAULT every subagent dispatch to `model: "sonnet"` (Sonnet 5): searches, doc fetches,
   routine probes, mechanical checks, file sweeps — the bulk of all dispatches.
