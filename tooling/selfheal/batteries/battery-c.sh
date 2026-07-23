@@ -130,6 +130,31 @@ rc=$(printf '{"tool_input":{"command":"git commit -m x"},"cwd":"%s"}' "$r8b" \
   | bash "$loneRG/rules-gate.sh" >/dev/null 2>&1; echo $?)
 check "8b rules-gate: sourced lib missing exit=$rc (want 2, fail-closed)" "$([ "$rc" = 2 ] && echo 0 || echo 1)"
 
+# --- 8c/8d/8e: the f5 extension - root CLAUDE.md is gated like a rule file ----
+# (numbered 8c+ and NOT 9+: cases 9-16 already belong to the other hooks below.)
+# 8c. CLAUDE.md adds a promise, no guard staged -> exit 2 -----------------------
+r8c=$(new_repo rg8c)
+printf '# Brain\nYou MUST do X.\n' > "$r8c/CLAUDE.md"
+git -C "$r8c" add -A
+rc=$(printf '{"tool_input":{"command":"git commit -m x"},"cwd":"%s"}' "$r8c" | bash "$RG" >/dev/null 2>&1; echo $?)
+check "8c rules-gate: CLAUDE.md MUST no guard exit=$rc (want 2)" "$([ "$rc" = 2 ] && echo 0 || echo 1)"
+
+# 8d. same + staged tests/x.py -> exit 0 ---------------------------------------
+r8d=$(new_repo rg8d)
+mkdir -p "$r8d/tests"
+printf '# Brain\nYou MUST do X.\n' > "$r8d/CLAUDE.md"
+printf 'def test_x(): pass\n' > "$r8d/tests/x.py"
+git -C "$r8d" add -A
+rc=$(printf '{"tool_input":{"command":"git commit -m x"},"cwd":"%s"}' "$r8d" | bash "$RG" >/dev/null 2>&1; echo $?)
+check "8d rules-gate: CLAUDE.md MUST + staged guard exit=$rc (want 0)" "$([ "$rc" = 0 ] && echo 0 || echo 1)"
+
+# 8e. CLAUDE.md edit that adds NO promise -> exit 0 ----------------------------
+r8e=$(new_repo rg8e)
+printf '# Brain\nPlain guidance, no absolutes.\n' > "$r8e/CLAUDE.md"
+git -C "$r8e" add -A
+rc=$(printf '{"tool_input":{"command":"git commit -m x"},"cwd":"%s"}' "$r8e" | bash "$RG" >/dev/null 2>&1; echo $?)
+check "8e rules-gate: CLAUDE.md non-promise edit exit=$rc (want 0)" "$([ "$rc" = 0 ] && echo 0 || echo 1)"
+
 # ============================ selfheal-write-gate ==============================
 WG="$HOOKS_DIR/selfheal-write-gate.sh"
 

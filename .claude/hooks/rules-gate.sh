@@ -4,7 +4,9 @@
 # words) to .claude/rules/*.md must CARRY its guard: stage a tests/**.py or
 # .claude/hooks/*.sh change in the same commit, or the promise LINE itself
 # cites an EXISTING guard file (repair 51: whole-file citations don't count). It also blocks deleting a tests file a rule still cites
-# (guard-strip). Honest ceiling: presence only — GREEN-ness of the guard is the
+# (guard-strip). f5: the gate ALSO covers the root CLAUDE.md - the same
+# promise-carries-its-guard law, so the CLAUDE.md door can open (D18).
+# Honest ceiling: presence only — GREEN-ness of the guard is the
 # verifier's job, not checkable in a 5s hook.
 # Fail-closed (repair-31 law): jq/git tooling failure blocks; a non-commit or
 # a commit staging no rule file passes untouched.
@@ -22,13 +24,13 @@ ROOT=$(git -C "$CWD" rev-parse --show-toplevel 2>/dev/null) \
   || { echo "BLOCKED - rules-gate: not a git repo (fail-closed)" >&2; exit 2; }
 STAGED=$(git -C "$ROOT" diff --cached --name-only 2>/dev/null) \
   || { echo "BLOCKED - rules-gate: git diff failed (fail-closed)" >&2; exit 2; }
-RULES=$(printf '%s\n' "$STAGED" | grep -E '^\.claude/rules/.+\.md$' || true)
+RULES=$(printf '%s\n' "$STAGED" | grep -E '^(\.claude/rules/.+\.md|CLAUDE\.md)$' || true)
 DELETED=$(git -C "$ROOT" diff --cached --name-only --diff-filter=D 2>/dev/null \
   | grep -E '^tests/.+\.py$' || true)
 while IFS= read -r f; do
   [ -n "$f" ] || continue
   base=$(basename "$f")
-  if grep -rql -- "$base" "$ROOT/.claude/rules/" 2>/dev/null; then
+  if grep -rql -- "$base" "$ROOT/.claude/rules/" "$ROOT/CLAUDE.md" 2>/dev/null; then
     { echo "BLOCKED - rules-gate: commit deletes guard test '$f' still cited by"
       echo "a rule. Repoint or retire the citing rule in the SAME commit."; } >&2
     exit 2
