@@ -137,6 +137,7 @@ _DEAD_CLAUDE_ANCHORS = (
     "CLAUDE.md «Agent model tiers»",
     "until the ф5 rewrite",
     "During development",
+    "door revisited at the ф5",
 )
 
 
