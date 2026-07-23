@@ -1,8 +1,5 @@
 # Agent model tiers — owner policy (2026-07-18)
 
-NOTE: `CLAUDE.md` carries a duplicate of these tiers until the ф5 rewrite drops it
-(design block C). While both exist, THIS file is the one that gets edited.
-
 - DEFAULT every subagent dispatch to `model: "sonnet"` (Sonnet 5): searches, doc fetches,
   routine probes, mechanical checks, file sweeps — the bulk of all dispatches.
 - Escalate to `opus` (Opus 4.8) ONLY for genuinely heavy reasoning: multi-step analysis over

@@ -1,10 +1,9 @@
-# Call Bot
-
-Telegram bot. Two surfaces: trainee dialing flow (`apps/call_bot/`) + потенциальные pipeline (`apps/potential/`). Webapp Mini App (`webapp/`).
+# Clinic Bot
+Monorepo of the clinic's Telegram surfaces: обзвон (`apps/call_bot`) · потенциальные (`apps/potential`) · lab (`apps/lab`) · doctor (`apps/doctor`) · qa assistant (`apps/qa`) · ad intake (`apps/ad_telegram`) · Mini App (`webapp/`). A new project must NOT grow this file.
 
 ## Development process — MANDATORY
-Every feature moves through **Design → Plan → Execute → Post-work**, each a FRESH `/clear`'d session.
-**The cycle, hand-off rules, stage detail + backlog live in `.claude/rules/process.md` (the route) + the `dev-*` skills it invokes. At the START of every session, read `process.md` and follow it EXACTLY.**
+Every feature moves through Design → Plan → Execute → Post-work, each a FRESH `/clear`'d session.
+At session START read `.claude/rules/process.md` (the route) and follow it EXACTLY.
 
 ## Self-heal order — MANDATORY
 Tripping over a broken instruction = an estate defect → repair it through an open door or
@@ -12,47 +11,21 @@ journal it to the selfheal DB — never walk past silently (doors + ruler:
 `.claude/rules/selfheal.md`). After significant work: self-review with fresh eyes (ruler §9).
 Never grade your own repair.
 
-## Rules, skills & config are owner-governed — IMPORTANT
-You MUST NOT create or edit `CLAUDE.md`, any `.claude/rules/*`, any skill (`.claude/skills/*` and the global `~/.claude/skills/*`), `.claude/settings.json`, `.claude/hooks/*`, or `.claude/commands/*` WITHOUT the owner's EXPLICIT permission for that specific change — even when you spot a genuine improvement. Do NOT apply it yourself; these files get better ONLY through the owner.
-Sole exception to the "no edits" rule: an owner-authorized restructure phase (explicit sign-off).
-Second, standing NARROW exception (retro P6, owner-authorized 2026-07-04): an edit that a rule's own «keep this file in sync» clause REQUIRES for the change being shipped — adding/adjusting a registry-table row (e.g. `timezone.md`), or repointing a citation whose target THIS change moved/deleted — applied in the same change and listed in the hand-off's «⚠️ Owner — proposals» block as «applied-sync: …» for after-the-fact review.
-Third, standing NARROW exception (owner-authorized 2026-07-08): the `dry` skill (`.claude/skills/dry/` — the tooling/dry reuse-catalog SKILL.md + its card files): Claude creates and edits it autonomously, no per-edit ask; a card update ships in the SAME commit as the component change it documents. Every new skill born inside the tooling/dry mechanism is created VIA `skill-creator` (structure + description triggering optimization + trigger eval) — not hand-rolled. Concept: `docs/development/plans/2026-07-08-dry-tooling-design.md`.
-Anything beyond these mandates still needs the explicit ask.
+## Principles — MANDATORY, one line each
+- STRICT ENGLISH everywhere — code, comments, any file, backlog, commits. The exceptions are enumerated by skills/rules: user-facing strings via `_t(ru, uz)`, RU/UZ verbatim tables, persisted RU enums.
+- Evidence or it didn't happen — every "done / clean / green / verified" claim carries its proof: the command + result, a file:line, or a commit sha. A claim you cannot prove is written as NOT DONE.
+- Throwaway files ONLY in `others/` (gitignored). Owner-granted exception: `docs/compact-snapshots/` (gitignored, drift-locked).
+- Scalability without littering — no new files at the repo root; a new thing = a folder designed for growth; tools live in the tools' home.
+- Reuse before new — check the `dry` catalog before authoring any component; rule of three, no speculative abstraction.
+- Doors — hooks, `settings.json`, prod brains (`ai/**`): owner's button ONLY. Every other estate door: the table in `.claude/rules/selfheal.md`.
+- Git — `master` = dev, `main` = prod. Any push or deploy: owner's explicit ask. Only the dev cycle's own commits are pre-authorized (`.claude/rules/process.md`).
+- Claude budget — every Claude surface runs on the shared Max 20x subscription; the scarce resource is the shared RATE LIMIT, not dollars. Detail: `.claude/rules/claude-budget.md`.
 
-## Propose improvements — never apply (owner decides)
-Noticed a broken / stale / contradictory / improvable rule, skill or command? Journal ONE observation
-row to the selfheal DB THE MOMENT you notice it (`uv run python -m tooling.selfheal.journal
---trigger <t> --evidence "…"`; triggers listed in `--help` — never recall-at-end), and surface the
-stage's items in the hand-off's single **«⚠️ Owner — proposals»** block (each: what · re-run ·
-harden). The Saturday run turns journaled observations into evidence-backed proposals (report = DB
-rows) — the owner decides (the «owner-governed» prohibition
-above is the authority; not restated here). Owner-authorized hardening runs via `/harden-skill <name>`.
+## Where to find things
+- Feature behaviour truth (consult BEFORE changing a feature): `docs/system/apps/<proj>/` + `docs/system/libs/`; user-behavior skills: `ai/surfaces/qa-assistant/<proj>/skills/`.
+- Technical knowledge: skills, found by description. Reuse: the `dry` skill. Estate repair: `harden-skill` + `.claude/rules/selfheal.md`.
+- Process route: `.claude/rules/process.md`; stage skills `.claude/skills/dev-*`. Lint/types: `/lint`.
+- Code rules (auto-load): `.claude/rules/*.md`. Backlog: `docs/development/backlog.md`; designs+plans: `docs/development/plans/`; hand-offs: `docs/development/handoff/`.
 
-## Agent model tiers — owner policy (2026-07-18)
-- DEFAULT every subagent dispatch to `model: "sonnet"` (Sonnet 5): searches, doc fetches,
-  routine probes, mechanical checks, file sweeps — the bulk of all dispatches.
-- Escalate to `opus` (Opus 4.8) ONLY for genuinely heavy reasoning: multi-step analysis over
-  large context, design-level review dimensions.
-- The session model (Fable) is for the hardest calls only: adversarial verification,
-  subtle-bug hunts, judgment a cheaper tier has DEMONSTRABLY failed at.
-- When unsure → sonnet first; escalate on demonstrated failure, never preemptively.
-- VISIBILITY (hook-enforced by `require-agent-model-tag.sh`): every Agent dispatch ends its
-  `description` with its tier tag — `[sonnet]` / `[opus]` / `[haiku]` / `[fable]` — so the
-  live agent line always shows the model.
-
-## During development — MANDATORY
-- **Architecture** — read `python-layered-architecture` BEFORE layer boundaries / placement / new services.
-- **Design patterns** — read `python-design-patterns` BEFORE new abstractions or class hierarchies.
-- **Performance** — read `python-performance` BEFORE perf-sensitive code.
-- **Database** — read `postgres-patterns` BEFORE SQL / query code.
-- **Bilingual UI** — every trainee-facing string via `libs.core.i18n._t(ru, uz)` (hardcoded RU only for persisted enums, log names, exception messages, comments).
-- **Structured logging** — every new/changed path MUST emit `structlog` events. Full rules: `.claude/rules/logging.md`.
-- **Evidence or it didn't happen** — any "done / clean / green / verified" claim (hand-off, ledger, report, chat) carries its proof: the command + result, a file:line, or a commit sha. A claim you cannot prove is written as NOT DONE. Mechanics: `dev-hand-off` §Integrity.
-
-## Scratch & throwaway files — `others/`
-Anything not meant to live in the repo — temporary or experimental scripts, one-off/ad-hoc commands, scratch data, probe output, notes-to-self — goes in `others/` at the repo root (gitignored, never tracked). Do NOT scatter such files across the tree or commit them. Reusable tooling that SHOULD be tracked keeps its proper home (`scripts/`, `libs/`, `apps/`, …) — `others/` is only for throwaway.
-
-## Reference paths
-- Dev-process route: `.claude/rules/process.md`; stage skills: `.claude/skills/dev-*`.
-- Backlog: `docs/development/backlog.md`. Designs+plans: `docs/development/plans/`. Hand-offs: `docs/development/handoff/`.
-- Manager skills: `ai/surfaces/qa-assistant/<proj>/skills/`. System specs: `docs/system/apps/<proj>/` + `docs/system/libs/`. Project rules (auto-loaded): `.claude/rules/*.md`.
+# Compact instructions
+When compacting, ALWAYS preserve: the current stage/task and its exact next step · open owner questions and his answers · exact paths of files being edited · exact error texts · uncommitted-work state. A pre-compaction snapshot of this session lives in `docs/compact-snapshots/` (gitignored) — grep it selectively, never read it whole.

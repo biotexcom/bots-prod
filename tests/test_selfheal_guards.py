@@ -134,6 +134,9 @@ _DEAD_CLAUDE_ANCHORS = (
     "CLAUDE.md «Claude budget»",
     "CLAUDE.md «owner-governed»",
     "CLAUDE.md «Propose improvements»",
+    "CLAUDE.md «Agent model tiers»",
+    "until the ф5 rewrite",
+    "During development",
 )
 
 
@@ -162,3 +165,19 @@ def test_no_stale_claude_md_citations() -> None:
                 offenders.append(f"{relative} -> {anchor}")
     assert scanned > 100, f"the sweep only reached {scanned} files"
     assert offenders == [], "stale CLAUDE.md citations:\n" + "\n".join(offenders)
+
+
+def test_claude_md_rewrite_shape() -> None:
+    text = (_REPO_ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+    lines = text.splitlines()
+    assert len(lines) <= 60, (
+        f"CLAUDE.md is {len(lines)} lines — the f5 cap is 60 (design D4: "
+        "principles only; move detail to rules/skills)"
+    )
+    for required in (
+        "# Clinic Bot",
+        "## Self-heal order",
+        "# Compact instructions",
+        ".claude/rules/selfheal.md",
+    ):
+        assert required in text, f"required CLAUDE.md block missing: {required}"
