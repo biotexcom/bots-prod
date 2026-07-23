@@ -121,6 +121,13 @@ citations of CLAUDE.md's moved/dying sections live in `.claude/` (list in the Ma
    door; OUT of ф5 scope; journaled as repair **133** (proposal, owner wording).
 8. **Anchor timing** — the `"During development"` dead-anchor enters the guard tuple only at T4:
    until the rewrite lands, CLAUDE.md's own `## During development` heading would false-hit it.
+9. **Anchor spelling (Execute amendment, 2026-07-23)** — the Plan's anchor strings drop the
+   backticks that the real citations carry: `dependency-injection.md:19` and `process.md:30` write
+   `` `CLAUDE.md` «…» ``, while `dev-hand-off/SKILL.md:74` and `require-agent-model-tag.sh:3,13`
+   write it bare. As drafted the guard was VACUOUSLY GREEN (proven at Execute: PASS where the plan
+   predicted 1 offender). Fix: the sweep strips backticks from the scanned text before matching, so
+   ONE anchor form catches both spellings — every anchor string in T1/T2/T4/T5 stays as written.
+   RED restored: exactly `\.claude/rules/dependency-injection.md -> CLAUDE.md «Claude budget»`.
 
 ## The Map — every current CLAUDE.md block → destination (read before any task)
 Current file: 85 lines, headings pinned 2026-07-23 (`grep -n "^#" CLAUDE.md`).
@@ -213,6 +220,9 @@ def test_no_stale_claude_md_citations() -> None:
         except (OSError, UnicodeDecodeError):
             continue
         scanned += 1
+        # Citations write the filename both bare and as `CLAUDE.md` — strip the
+        # backticks so ONE anchor form catches both spellings.
+        text = text.replace("`", "")
         for anchor in _DEAD_CLAUDE_ANCHORS:
             if anchor in text:
                 offenders.append(f"{relative} -> {anchor}")
