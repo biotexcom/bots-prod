@@ -181,3 +181,28 @@ def test_claude_md_rewrite_shape() -> None:
         ".claude/rules/selfheal.md",
     ):
         assert required in text, f"required CLAUDE.md block missing: {required}"
+
+
+def test_breaker_scope_is_stated() -> None:
+    """The `doors` breaker must SAY what it binds.
+
+    fix-1 Execute stopped on a permitted one-line rules edit and cost an owner
+    hour, because three of our own sources disagreed: the doors table said
+    `.claude/rules/*` is OPEN, the breaker said «as if every door were shut»
+    without naming its scope, and process.md still called rules READ-ONLY.
+    This guard keeps the scope statement — and process.md's agreement with the
+    doors table — from silently rotting back (repair 146).
+    """
+    selfheal = (_REPO_ROOT / ".claude/rules/selfheal.md").read_text(encoding="utf-8")
+    assert "the breaker binds REPAIRS, never the dev cycle" in selfheal, (
+        "selfheal.md lost the breaker SCOPE statement — a closed breaker again "
+        "reads as blocking a cycle stage's own approved deliverable"
+    )
+
+    process = (_REPO_ROOT / ".claude/rules/process.md").read_text(encoding="utf-8")
+    assert ".claude/rules/*` and root `CLAUDE.md` are OPEN to the cycle" in process, (
+        "process.md no longer agrees with the doors table — the READ-ONLY "
+        "wording is what made the cycle ask permission for a permitted edit"
+    )
+    # The two doors that stay shut forever must still be named as READ-ONLY.
+    assert "`.claude/settings.json` and `.claude/hooks/*` are READ-ONLY" in process

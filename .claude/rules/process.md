@@ -57,9 +57,16 @@ Before `git merge master → main`, run code-quality audits via the slash comman
 - **Commits & deploys:** only the dev cycle's OWN commits are pre-authorized (Execute checkpoint, Post-work fix, every stage's hand-off/backlog). Any OTHER commit, any PUSH, any DEPLOY → owner's explicit ask.
 
 ## Hard boundaries (MANDATORY)
-- `.claude/rules/*`, `CLAUDE.md`, `.claude/settings.json`, `.claude/hooks/*` are READ-ONLY.
-  The cycle edits ONLY `docs/development/**` (pre-authorized). Exception: an owner-authorized
-  restructure phase may edit rules — by explicit owner sign-off only, never routine.
+- `.claude/settings.json` and `.claude/hooks/*` are READ-ONLY — owner's button, always.
+- `.claude/rules/*` and root `CLAUDE.md` are OPEN to the cycle (selfheal ф2/ф5 opened them;
+  the doors table in `.claude/rules/selfheal.md` is the single source of truth for door state).
+  A stage that needs such an edit SHIPS it — no sign-off, no asking — through the door
+  contract: harden marker · a green guard test the promise line cites · its OWN commit · a
+  selfheal journal row. Owner veto is post-hoc. The `doors` breaker does NOT gate this: it
+  binds the self-repair machine, never a cycle stage's own approved deliverable
+  (`selfheal.md` §Circuit breaker → SCOPE). Corrected 2026-07-24 after fix-1 Execute stopped
+  on a permitted one-line edit and cost an owner hour (`repair 146`).
+- Everything else the cycle writes lives in `docs/development/**` (pre-authorized).
 - Subagents FORBIDDEN for the WORK of Design / Plan / Execute (they summarize + lose detail) —
   author and self-review in main context. EXCEPTIONS: read-only RESEARCH agents at Design
   (`dev-design §3` Discover), and `/pr-review-toolkit:review-pr` at Post-work.

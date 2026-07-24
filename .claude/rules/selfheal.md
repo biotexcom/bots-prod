@@ -41,6 +41,15 @@ either trigger fires: ≥3 of the machine's repairs in the trailing 7 days were 
 recurred, OR a verifier passed a decoy (a deliberately empty repair) — the controller itself is
 then broken. **Reopening is the OWNER's alone**, said in any session; who and when are recorded.
 
+**SCOPE — the breaker binds REPAIRS, never the dev cycle (owner 2026-07-24, `repair 146`).**
+`doors=closed` stops the self-repair machine: estate fixes, `harden-skill` work, Saturday-run
+repairs. It does NOT stop a Design/Plan/Execute/Post-work stage from shipping its own approved
+deliverable — including a rules or `CLAUDE.md` edit its design already contains. A cycle stage
+meeting a closed breaker ships through the normal door contract (marker + guard + own commit +
+journal) and does NOT ask. Cost of the old ambiguity: fix-1 Execute stopped on a one-line,
+fully-guarded `architecture.md` edit and spent an owner hour proving it was allowed
+(guard: `tests/test_selfheal_guards.py::test_breaker_scope_is_stated`).
+
 ## In the moment — classify first, then pick a tier
 Classify the failure BEFORE choosing what to do: **transient** (retry, nothing to repair) ·
 **broken-but-avoidable** (work around now, journal it) · **broken-and-blocking** (the only class
