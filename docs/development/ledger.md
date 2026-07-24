@@ -1,73 +1,84 @@
-# Ledger — selfheal-ф5 (CLAUDE.md rewrite) · Post-work session (2026-07-23)
+# Ledger — conveyor-2-fix · Design session (2026-07-24)
 
-Stage: Post-work over the ф5 delivery `81f3d75b`..`8620d06e` (9 commits). Session commits:
-`d91912d5` (steps 1–5 artifacts) · `e3d90223` (reviewer fixes) · this closing docs commit.
-(The Execute-session ledger is in git history at `8620d06e`.)
+Stage: Design over the acceptance fix ledger `others/acceptance/conveyor-2/conveyor-2-fix.md`
+→ deliverable `docs/development/plans/2026-07-24-conveyor-2-fix-design.md` (5 phases).
 
 ## Step ledger
-- [x] Step 0: DONE — verify-gate: `pytest tests/` → 7642 passed, 1 xfailed (matches the hand-off
-  count exactly); anti-reward-hacking diff read: `git diff 81f3d75b^..8620d06e -- tests/` is
-  purely additive (+57 lines, two new guards, zero weakened/deleted assertions). look-back:
-  session launched from `/root/clinic-bot` per the inert-hooks gotcha — the session-start
-  selfheal line fired, so gates were live all session; nothing missed.
-- [x] Step 1: DONE — `/lint` on the phase's only Python file `tests/test_selfheal_guards.py`:
-  ruff "All checks passed!", format unchanged, mypy clean (exit 0). look-back: re-checked the
-  diff file list for other `.py` files — none exist in the range; scope was complete.
-- [x] Step 2: DONE — conditional gates, each stated: /db-audit NOT triggered (no SQL/repo);
-  /mock-sync NOT triggered (no bot.*/aiogram); /e2e NOT triggered (no feature flow); /perf NOT
-  triggered (no hot path); doc-templates gate NOT triggered (no system spec / user skill / brain
-  touched — harden `claude-md.md` is a repair-recipe insert). The deferred harden §5
-  zero-context probe was folded into step 6 (code-reviewer's SPECIAL TASK). look-back: the probe
-  fold-in paid off — the reviewer found the misleading text lives in `SKILL.md`, not the probed
-  insert itself; a solo §5 probe of `claude-md.md` alone would have missed it.
-- [x] Step 3: DONE — dry gate GREEN (full pipeline: canary hit, rule-tests, jscpd 85 pairs /
-  0 new / 0 healed, registry --check OK, size+symbols ratchets OK, cards 5 stale·17 fresh·1
-  unstamped report-only, feature index OK). delta read: 0 new symbols, 0 card candidates. Probe
-  cross-check recorded: `kpi record hit` (0 new radar pairs) → runs 44 · hits 8 · misses 1.
-  Hatch growth +0 → no owner line. Backlog `### dry` do-or-drop: no such section exists — no-op.
-  Artifacts committed `d91912d5`. look-back: kpi.json + regen shards were uncommitted after the
-  gate — caught before reviewer dispatch (worktree agents branch from HEAD), committed first.
-- [x] Step 4: DONE — /test-quality target set EMPTY: zero services / production Python in the
-  diff (markdown + 2 hook scripts + 1 test file). Manual mutation evidence: Execute's own
-  RED→GREEN proofs (vacuous-green catch, plan amendment `81f3d75b`) + battery 8c/8d/8e; step 6's
-  pr-test-analyzer then re-proved all 4 guard mutations RED live. look-back: did not skip the
-  step — ran its analysis and found the set empty; the fresh mutation probes landed via step 6.
-- [x] Step 5: DONE — /audit: per-file steps empty target (no production `.py`); repo-level:
-  `uv run pip-audit` → "No known vulnerabilities found" (only local `call-bot` skipped);
-  `gitleaks git --log-opts="81f3d75b^..HEAD"` → 9 commits scanned, no leaks found. look-back:
-  bandit/radon/vulture genuinely inapplicable — verified against the diff file list, not assumed.
-- [x] Step 6: DONE — 5 reviewers dispatched on `sonnet` (tier-tagged), read-only in shared tree /
-  mutators (code-simplifier, pr-test-analyzer) in own worktrees with `PG_TEST_NS`;
-  type-design-analyzer SKIPPED with reason (zero Python type definitions in the diff). Findings
-  triaged per receiving-code-review: 4 FIXED in `e3d90223` (guards sweep dedup; harden
-  `SKILL.md` Guardrails door-sync — found independently by 2 reviewers; `rules.md` dangling
-  exceptions sentence dropped; battery case 8f for the uncovered `rules-gate.sh:33` CLAUDE.md
-  grep target — asymmetry-proven: FAILs on the pre-ф5 hook, ALL PASS installed). 3 DEFERRED with
-  reasons → journaled as selfheal repair 144 (scan scope, scanned>100 floor proportionality,
-  literal-anchor sensitivity — all latent, zero live offenders). pr-test-analyzer mutation
-  probes: 4/4 RED as designed. Both worktrees removed after harvest; 0 `agent-*` copies remain.
-  look-back: worktree HEAD verified by both mutators (`d91912d5` — the ф4 stale-baseRef trap did
-  not recur); the SKILL.md fix needed the harden pipeline (marker + live docs fetch via
-  claude-code-guide: memory.md + skills.md) — the gate blocked the raw edit exactly as designed.
-- [x] Step 7: DONE — final verify AFTER all fixes: `pytest tests/` → 7642 passed, 1 xfailed;
-  ruff + format + mypy clean on the guards file. look-back: battery re-run included (ALL PASS,
-  34 checks) — the fix commit touched the battery itself, suite alone would not have covered it.
-- [x] Step 8: DONE — post-work fixes committed `e3d90223` (4 files, explicit paths; the foreign
-  dirty `docs/development/conveyor-5-brain-case-bank.md` untouched). Harden marker deleted after
-  the closing commit per §0. look-back: commit staged no rules/CLAUDE.md → rules-gate pass path,
-  correct; no `.env`/secrets in the diff.
-- [x] Step 9: DONE — citation-sweep: 2026-07-23-selfheal-f5-plan.md + handoff/selfheal.md →
-  grep across docs/ .claude/ ai/ apps/ libs/ tooling/ → 2 live hits repointed/deleted (design
-  §8 line → "hand-offs in git log" reword; backlog ф5 row → deleted with the close); the
-  compact-snapshot jsonl hit is gitignored, exempt. Plan + hand-off `git rm`'d; backlog section
-  intro now records "ф1–ф5 CLOSED, NEXT = the TRIAL (owner-gated)". Design KEPT (lives until
-  ф9 Post-work). Orphan sweep: 31 files checked, 0 orphans. Worktree-branch sweep:
-  `worktree-agent-acfd02339687e9599` fully merged (`d91912d5`) → deleted; 0 remain. Seeded
-  nothing — ф6+ are the machine's autonomous work after the TRIAL. No deploy. look-back: the
-  design still cited the dying hand-off (line 412) — the sweep caught it; without the reword the
-  surviving design would have carried a dangling path for four more phases.
+- [x] Step 1: DONE — Triage: NON-TRIVIAL (umbrella over ~47 owner-decided code findings;
+  the core design decision is the phase slicing) → full chain ran. look-back: re-checked
+  the trivial-path temptation — the ledger's per-finding decisions exist, but slicing,
+  standards, belts and reconciliation are real design decisions; full chain was right.
+- [x] Step 2: DONE — Appetite: one Design session; Discover capped to hand-reading the
+  campaign's own artifacts (no web fan-out). look-back: the cap held — zero agents, no
+  balloon; nothing under-researched surfaced later in the session.
+- [x] Step 3: DONE — Discover, all by hand in main context: fix ledger read IN FULL
+  (1922 lines, 3 pages) · Conveyor-5 case bank IN FULL (513 lines) ·
+  `libs/llm/hooks/claim_guard.py` IN FULL · all 4 dry card shards · backlog IN FULL ·
+  spot-verifications at source: `md_to_telegram_html` exists (`markdown_html.py:57`),
+  GroupSender handles ONLY RetryAfter (`group_sender.py:496-510`), speaker-map validation
+  precedent (`mcp_tools*.py` grep). External-dependency checks: NO fact taken from memory —
+  every Telegram-API fact reused from the campaign's live probes recorded in the ledger
+  itself («ПРОБЫ 1–7» Test Lab msg 528–554: album+button impossibility, caption-on-last,
+  video-as-document; Bot API 10.2 service-message deletion agent check in F2-61); no new
+  spike needed — the failures are live-reproduced campaign artifacts. Research plan (zero
+  web agents + rationale) shown to the owner in chat BEFORE proceeding; approved by
+  proceeding to the slicing fork. Reuse gate: `dry` skill invoked, all card shards read,
+  probe run + report pasted (`## New components/concepts`; full output archived at
+  `others/acceptance/conveyor-2/reuse-probe-2026-07-24.txt`). Reuse verdict: extend
+  `libs.llm.hooks.claim_guard` / `libs.telegram.group_sender` / `libs.telegram.media_albums`
+  / `libs.telegram.board_card` / `libs.flows.observer_proposals`, wire existing
+  `md_to_telegram_html`; build new ONLY the transient-retry layer + idempotent-posting
+  helper (no catalog neighbour). look-back: I did NOT re-read every affected app module in
+  full — deliberately: per-finding diagnoses in the ledger carry file:line evidence from
+  the live campaign, and each phase's Plan re-reads its own area in full; the three
+  load-bearing shared-code facts were verified at source. Miss risk accepted and named.
+- [x] Step 4: DONE — Define: doc §1 (context, 4 owner drivers, success criteria, out of
+  scope). look-back: drivers map 1:1 to the owner's four spoken asks — nothing invented.
+- [x] Step 5: DONE — Clarify, one question per message in owner chat: slicing granularity
+  (2/4/5/6 → owner chose 5) · design mode (one design for all phases — approved) · F2-29
+  watchman window (owner: «да» to 10 min) · belts-everywhere + escalation contract
+  (retry-then-ONE-page — owner confirmed «верно») · three approval riders (R1/R2/R3,
+  doc §4.7). look-back: the F2-29 «N minutes» was the only unnamed owner constant found by
+  the fresh-eyes pass; his «что за фоновая отправка?» proved the re-explain-first habit is
+  load-bearing.
+- [x] Step 6: DONE — Brainstorm ran live in owner chat: the option space was
+  one-dimensional (phase granularity: 2/4/5/6 + the mode fork one-design-vs-per-phase);
+  options presented with costs, owner decided. `superpowers:brainstorming` not separately
+  invoked — its solution-options + approval discipline happened in the dialog itself.
+  look-back: honest — a ritual skill pass would have re-generated the same forks; the
+  merge argument (F2-68 rewrites F2-65 parts) came from the ledger, not from more options.
+- [x] Step 7: DONE — Decide: no weighted matrix (one-dominant-dimension call, owner decided
+  directly); reason recorded in doc §2. look-back: matrix criteria would all have proxied
+  «risk vs overhead» — nothing lost.
+- [x] Step 8: DONE — Grill: `pre-mortem` skill invoked in design-grill mode (I/O ritual
+  skipped per dev-design §8); 10 failure causes + mitigations in doc §5; two materially
+  changed the design (retry co-designed with the idempotency memory — no double-sent
+  confirm screens; F2-59 belt moved from Stop-hook to the MCP-tool boundary where args are
+  visible). Inversion + prerequisite feasibility recorded (only owner setup:
+  `can_delete_messages` in 3 groups). look-back: the grill caught my own §4.1 wording
+  overreach on send-retry; evidence (all four 2026-07-22 failures were edit-class) is now
+  in the doc.
+- [x] Step 9: DONE — doc written at
+  `docs/development/plans/2026-07-24-conveyor-2-fix-design.md`: numbered sections, §3
+  overview table presented to the owner in chat BEFORE detailing («чего не хватает?»),
+  every ledger entry dispositioned (phases 1–5 / polygon / closed / deploy-note), standards
+  table §4.0, reconciliation table §4.6, owner riders §4.7, brain-text protocol §4.8. No
+  new packages proposed beyond named libs modules; no folder scaffolded (Design proposes
+  only). Spec drafting: fix phases sync EXISTING specs (named per phase); brain texts go to
+  the case bank per the standing polygon rule — no new brain drafted here by design.
+  look-back: after the owner's «всё чётко?» question a second fresh pass found + fixed the
+  send-retry wording and surfaced the N-minutes question — the pass earned its keep.
+- [x] Step 10: DONE — Self-review recorded in doc §6 (duplication / contradictions /
+  ambiguity / scope / edge cases / unproven assumptions — all checked, evidence cited).
+  look-back: the bare-Cyrillic sweep before commit caught ~25 English-only violations in
+  my own prose (fixed); ledger-anchor IDs (F2-55-доп-2 etc.) kept verbatim as grep targets.
+- [x] Step 11: DONE — owner approval received («утверждаю», with riders R1–R3 folded into
+  §4.7); this ledger written + staged; hand-off `docs/development/handoff/conveyor-2-fix.md`
+  created (NEXT: Plan for fix-1); backlog: 5 phase rows added to the medtrack section +
+  F2-23 deploy-order line in the Pre-big-bang-deploy block; committed (pre-authorized).
+  look-back: hand-off hash rule honored — design commit first, hash into the checklist,
+  then the hand-off commit.
 
 ## Session findings (chat report is the owner channel)
-- Repairs journaled this session: **144** (guard-hardening observation — deferred reviewer gaps).
-- Open owner items carried from Execute, unchanged: foreign dirty file needs an owner word;
-  repairs 134, 138 open; the TRIAL is the next selfheal step (owner-gated).
+- selfheal observations journaled this session: **0** (honest zero — no estate defect
+  tripped; the design work consumed existing, correct instructions).
