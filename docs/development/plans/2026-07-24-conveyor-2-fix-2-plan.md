@@ -146,8 +146,8 @@ needed).
 ## Clarify log (every ambiguity → resolution; nothing open)
 
 1. **Blue button label.** RU «Подтвердить» is the owner's verbatim (F2-53 §3). UZ half
-   «Tasdiqlash» is PROPOSED (no owner UZ verbatim exists) — flagged 🟡 in the session
-   report; precedent: `ObserverTemplates` UZ halves proposed at Execute.
+   «Tasdiqlash» — owner-CONFIRMED 2026-07-24 in chat («устраивает») after the Plan
+   session's 🟡 flag. Both halves are settled wording.
 2. **Album keyboard-carrier text** (2+ files → button as its own message): reuse
    `FlowPrompts.confirm_question()` («**Подтверждаешь?**» / «**Tasdiqlaysizmi?**») —
    no new wording invented.
@@ -764,8 +764,8 @@ async def test_restore_puts_the_keyboard_back_on_pending_rows() -> None:
 ```python
     @staticmethod
     def group_confirm_label() -> str:
-        """The ONE blue group confirm button (F2-53 §3 — owner RU verbatim;
-        UZ half proposed at fix-2 Plan, pending owner word)."""
+        """The ONE blue group confirm button (F2-53 §3) — both halves
+        owner-confirmed 2026-07-24."""
         return _t(ru="Подтвердить", uz="Tasdiqlash")
 ```
 

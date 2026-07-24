@@ -97,9 +97,8 @@ registries · T14 case bank · T15 knowledge-sync · T16 final gate.
 ## NOT DONE / residual (mandatory)
 - Nothing of Execute is started — Plan produced the plan document only; zero production
   code touched (`git show 5f02654b --stat`: plan + ledger only).
-- UZ half of the blue button label («Tasdiqlash») is PROPOSED, not owner-confirmed —
-  flagged 🟡 in the session report; Execute ships it as planned, owner veto is a
-  one-line template edit later.
+- (closed) UZ button label «Tasdiqlash» — owner-CONFIRMED 2026-07-24 in chat
+  («устраивает»); no open wording questions remain.
 - Inherited residuals at OTHER phases (unchanged): F2-21's ✅ confirm path still builds
   `BrainTurnDeps` without `group_sender` (five-dep cap — slot: fix-4); doctor fallback
   string RENDER — fix-4 by design.
