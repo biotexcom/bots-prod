@@ -13,14 +13,18 @@ brain's pre-composed [[TOAST: …]], flashed on press."""
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 from collections.abc import Sequence
 from dataclasses import asdict
 from datetime import date
+from io import BytesIO
 from typing import Any, NamedTuple, get_args
 
 import structlog
+from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
+from aiogram.types import BufferedInputFile
 
 from apps.potential.common.constants import (
     DONOR_AGE_MAX_INCLUSIVE,
@@ -614,6 +618,44 @@ async def _run_send_to_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult
     return _text(ProducerMsg.sent(send_id))
 
 
+async def _reupload_document_as_photo(
+    ctx: ToolContext, *, mime: str | None, log_extra: dict[str, object]
+) -> str | None:
+    """F2-28 owner rule: a passport sent as an uncompressed DOCUMENT is
+    re-uploaded as a PHOTO at save — every downstream post keeps photo
+    semantics; the manager never cares which checkbox she used. Bytes come
+    fresh from Telegram; the flash message is deleted at once. Non-image
+    mime (a rare PDF scan) → None: keep the document id, degrade loudly."""
+    if mime is not None and not mime.startswith("image/"):
+        logger.warning(
+            "passport_photo_normalize_failed", reason="non_image_mime", **log_extra
+        )
+        return None
+    try:
+        assert ctx.file_id is not None
+        file = await ctx.bot.get_file(ctx.file_id)
+        buf = BytesIO()
+        await ctx.bot.download(file, destination=buf)
+        sent = await ctx.bot.send_photo(
+            chat_id=ctx.telegram_id,
+            photo=BufferedInputFile(buf.getvalue(), filename="passport.jpg"),
+            disable_notification=True,
+        )
+        if not sent.photo:  # a send_photo reply always carries sizes
+            logger.warning(
+                "passport_photo_normalize_failed", reason="no_photo_sizes", **log_extra
+            )
+            return None
+        photo_id = str(sent.photo[-1].file_id)
+        with contextlib.suppress(TelegramBadRequest):
+            await ctx.bot.delete_message(ctx.telegram_id, sent.message_id)
+    except (TelegramBadRequest, TelegramNetworkError) as e:
+        logger.warning("passport_photo_normalize_failed", reason=str(e), **log_extra)
+        return None
+    logger.info("passport_photo_normalized", photo_id=photo_id, **log_extra)
+    return photo_id
+
+
 async def _run_link_by_passport(args: dict[str, Any], ctx: ToolContext) -> ToolResult:  # noqa: C901
     logger.info(
         "producer_tool_link_by_passport_started",
@@ -666,6 +708,17 @@ async def _run_link_by_passport(args: dict[str, Any], ctx: ToolContext) -> ToolR
                 contact_id=contact_id,
                 telegram_file_id=ctx.file_id,
             )
+        passport_file_id = ctx.file_id
+        if ctx.file_kind == "document":
+            normalized = await _reupload_document_as_photo(
+                ctx,
+                mime=file_row.mime if file_row is not None else None,
+                log_extra={
+                    "manager_id": ctx.telegram_id,
+                    "contact_id": contact_id,
+                },
+            )
+            passport_file_id = normalized or ctx.file_id
         apply_service = await req.get(PassportApplyService)
         try:
             passport_id, mrz_ok = await apply_service.apply(
@@ -677,7 +730,7 @@ async def _run_link_by_passport(args: dict[str, Any], ctx: ToolContext) -> ToolR
                 passport_no=passport_no,
                 doc_type=doc_type,  # type: ignore[arg-type]  # validated above
                 mrz=str(args["mrz"]) if args.get("mrz") else None,
-                telegram_file_id=ctx.file_id,
+                telegram_file_id=passport_file_id,
                 file_row_id=file_row.id if file_row is not None else None,
                 created_by=ctx.telegram_id,
             )

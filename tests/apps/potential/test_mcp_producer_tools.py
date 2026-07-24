@@ -10,6 +10,9 @@ from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+import structlog.testing
+from aiogram.exceptions import TelegramBadRequest
+from aiogram.methods import SendMessage
 from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
 
 from apps.potential.errors import PassportDobMissingError
@@ -1612,3 +1615,93 @@ async def test_set_switch_program_refused_after_a_donor_pre_entry_deny(
     out = await tools["set_switch_program"].run({"program": "donor"}, _ctx(container))
     assert ProducerMsg.DONOR_DENIED_PRE_ENTRY in out["content"][0]["text"]
     mocks.setter.set_program_type.assert_not_awaited()
+
+
+# ---- fix-1 T9: passport intake normalizes ANY transport (F2-28) ---------------
+
+
+def _doc_ctx(container: AsyncContainer) -> ToolContext:
+    """A ctx whose passport arrived as an uncompressed DOCUMENT."""
+    return ToolContext(
+        telegram_id=777,
+        role=None,
+        bot=AsyncMock(),
+        container=container,
+        surface=Surface.MANAGER_ANALYSES,
+        file_id="document_9",
+        file_kind="document",
+        confirmed=True,
+        contact_id=101,
+    )
+
+
+async def test_document_passport_is_reuploaded_as_photo(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """F2-28 owner verbatim: «бот обязан принять паспорт в любом виде —
+    фоткой, файлом, как угодно — и дальше сам разобраться»."""
+    mocks.files.by_telegram_file_id.return_value = MagicMock(id=33, mime="image/png")
+    ctx = _doc_ctx(container)
+    ctx.bot.get_file.return_value = MagicMock(file_path="p")
+    sent = MagicMock(message_id=5)
+    sent.photo = [MagicMock(file_id="photo_fresh")]
+    ctx.bot.send_photo.return_value = sent
+
+    await tools["link_by_passport"].run(_link_args(), ctx)
+
+    assert mocks.apply.apply.await_args.kwargs["telegram_file_id"] == "photo_fresh"
+    ctx.bot.delete_message.assert_awaited()  # the flash is removed
+
+
+async def test_non_image_document_keeps_its_id_with_warning(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    mocks.files.by_telegram_file_id.return_value = MagicMock(
+        id=33, mime="application/pdf"
+    )
+    ctx = _doc_ctx(container)
+
+    with structlog.testing.capture_logs() as logs:
+        await tools["link_by_passport"].run(_link_args(), ctx)
+
+    assert mocks.apply.apply.await_args.kwargs["telegram_file_id"] == "document_9"
+    assert any(e["event"] == "passport_photo_normalize_failed" for e in logs)
+    ctx.bot.send_photo.assert_not_awaited()
+
+
+async def test_reupload_refusal_degrades_to_the_original_id(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """A Telegram refusal must never block the save (degrade, log)."""
+    mocks.files.by_telegram_file_id.return_value = MagicMock(id=33, mime="image/jpeg")
+    ctx = _doc_ctx(container)
+    ctx.bot.get_file.return_value = MagicMock(file_path="p")
+    ctx.bot.send_photo.side_effect = TelegramBadRequest(
+        method=SendMessage(chat_id=1, text="x"),
+        message="PHOTO_INVALID_DIMENSIONS",
+    )
+
+    await tools["link_by_passport"].run(_link_args(), ctx)
+
+    assert mocks.apply.apply.await_args.kwargs["telegram_file_id"] == "document_9"
+
+
+async def test_photo_passport_is_untouched(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    ctx = ToolContext(
+        telegram_id=777,
+        role=None,
+        bot=AsyncMock(),
+        container=container,
+        surface=Surface.MANAGER_ANALYSES,
+        file_id="photo_1",
+        file_kind="photo",
+        confirmed=True,
+        contact_id=101,
+    )
+
+    await tools["link_by_passport"].run(_link_args(), ctx)
+
+    ctx.bot.send_photo.assert_not_awaited()
+    assert mocks.apply.apply.await_args.kwargs["telegram_file_id"] == "photo_1"

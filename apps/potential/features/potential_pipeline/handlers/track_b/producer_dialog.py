@@ -271,6 +271,7 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
         await state.update_data(dialog_msg_ids=dialog_msg_ids)
 
         last_file_id = data.get("last_file_id")
+        last_file_kind = data.get("last_file_kind")
         if msg.photo or msg.document:
             if msg.photo:
                 file_id, kind = msg.photo[-1].file_id, "photo"
@@ -309,7 +310,10 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
                 with contextlib.suppress(OSError):
                     scratch.unlink()
             last_file_id = file_id
-            await state.update_data(last_file_id=file_id)
+            last_file_kind = kind
+            # F2-28: the TRANSPORT kind rides along — a passport sent as an
+            # uncompressed document is normalized to photo semantics at save.
+            await state.update_data(last_file_id=file_id, last_file_kind=kind)
             input_text = f"[файл получен: {kind}]"
             if msg.caption:
                 input_text = f"{input_text} {msg.caption}"
@@ -362,6 +366,7 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
             container=app_container,
             surface=Surface.MANAGER_ANALYSES,
             file_id=str(last_file_id) if last_file_id else None,
+            file_kind=str(last_file_kind) if last_file_kind else None,
             reply_to_message_id=(
                 int(data["reply_to_message_id"])
                 if data.get("reply_to_message_id")
