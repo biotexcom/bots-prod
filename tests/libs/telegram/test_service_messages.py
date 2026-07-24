@@ -65,11 +65,11 @@ def test_deletable_set_covers_the_f2_61_classes() -> None:
 
 def test_undeletable_set_is_exactly_the_api_permanent_plaques() -> None:
     # Bot API: topic/chat creation service messages can't be deleted by anyone.
-    assert UNDELETABLE_SERVICE_TYPES == {
+    assert {
         ContentType.FORUM_TOPIC_CREATED,
         ContentType.GROUP_CHAT_CREATED,
         ContentType.SUPERGROUP_CHAT_CREATED,
         ContentType.CHANNEL_CHAT_CREATED,
-    }
+    } == UNDELETABLE_SERVICE_TYPES
     assert not (UNDELETABLE_SERVICE_TYPES & DELETABLE_SERVICE_TYPES)
     assert DELETABLE_SERVICE_TYPES | UNDELETABLE_SERVICE_TYPES == SERVICE_CONTENT_TYPES
