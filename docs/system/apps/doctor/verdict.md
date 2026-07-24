@@ -105,6 +105,27 @@ Readers swept (K-1): `apps/potential/services/advisor_context.py` (`_DOCTOR_EVEN
 
 Closed by ф5а (were ф5 residuals): the `USER_IN_TOPIC` split-dialog keying (→ global `CHAT_TOPIC`, drift-locked in `tests/apps/call_bot/test_main.py`), the split `[[SILENT:]]` leak (→ `scrub_marker_fragments`), the two-group mis-route (→ `doctor_cases.group_db_id`, migration `db/migrations/doctor/002_case_group_and_thread_index.sql`, case-scoped readers `DoctorRegistry.config_for_db_id`/`duty_for`) and the missing `topic_thread_id` indexes (doctor 002 + `db/migrations/lab/008_thread_index.sql`).
 
+
+## Composed-summary belt (fix-1 F2-59)
+
+`record_response` accepts `composed_ru` + `composed_uz` — the doctor's LIVE 1–2
+sentence human summary for the manager's card, composed fresh each turn.
+
+- REQUIRED exactly for a BARE approved verdict: `kind=approved` AND an empty
+  `plan` (that card would otherwise carry nothing human). Enforced in
+  `apps/doctor/mcp_tools.py::_composed_summary`; a miss returns the refusal
+  «refused: a bare approved verdict needs your live summary …», which IS the one
+  free in-turn retry — NO event is written.
+- `composed_uz` passes `guard_uzbek_latin(field="composed_uz")`.
+- Stored on `libs/doctor_link.DoctorVerdictRecord` (both fields optional,
+  default `None`) and threaded by `apps/potential/adapters/doctor_sink.py` into
+  the `doctor_verdict` payload as additive keys `composed_ru`/`composed_uz`.
+- The CODE fallback strings and their RENDER land at fix-4 by design — no
+  interim stub exists (`grep` for a doctor fallback constant is empty).
+- The brain text that TEACHES these args lands at the Conveyor-5 polygon;
+  until then `tests/apps/doctor/test_brain_contract.py::_BRAIN_PENDING_ARGS`
+  carries a documented shrink-only exemption.
+
 ## Files
 
 `apps/doctor/mcp_tools.py` · `apps/doctor/mcp_tools_{donor,decision,observer}.py` · `apps/doctor/services/{verdict_rights,decision_rights,verdict_context,speakers,dialog_service,board_service,relay_executor}.py` · `apps/doctor/features/board/{callbacks,templates,render,handlers}.py` · `apps/doctor/features/dialog/{__init__,handlers,runner}.py` · `apps/doctor/providers/operator.py` · `apps/doctor/repositories/{case_repo,registry_repo}.py` · `apps/doctor/models/{enums,snapshot}.py` · `apps/doctor/config.py` · `db/migrations/doctor/002_case_group_and_thread_index.sql` · `db/migrations/lab/008_thread_index.sql` · `apps/potential/adapters/{doctor_sink,doctor_history}.py` · `apps/potential/providers/{doctor_sink,doctor_history}.py` · `apps/potential/services/track_state/compute_doctor_{1st,2nd}.py` · `apps/potential/services/advisor_context.py` · `apps/potential/services/report/detailed_rows.py` · `libs/doctor_link/__init__.py` · `libs/flows/{brain_dialog,topic_turns}.py` · `libs/providers/topic_turns.py` · `libs/llm/mcp/registry.py` · `libs/llm/engine/{claude_pool,claude_runner,redis_session_store,normalizer_surface}.py` · `libs/providers/claude_pools.py` · `scheduled_jobs.py` · `ai/surfaces/doctor-operator/`.

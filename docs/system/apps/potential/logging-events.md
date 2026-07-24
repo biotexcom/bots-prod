@@ -153,6 +153,24 @@ Domain events written to `candidate_events`: `sent_to_lab`,
 pending > 1 h) · `doctor_topic_sweep_started` / `doctor_topic_sweep_completed`
 (INFO). Doctor-side events live in `system/apps/doctor/logging-events.md`.
 
+**fix-1 F2-01 level policy (names UNCHANGED — they are analytics keys).**
+`doctor_dispatch_failed`, `doctor_dispatch_stuck`, `doctor_sweep_item_failed`
+and their forward twins (`doctor_forward_failed`, `doctor_forward_stuck`,
+`doctor_forward_sweep_item_failed`) page at **ERROR only on the 0→1
+transition or a CHANGED `reason`**; every repeat for the same row is **INFO**
+(`DoctorDispatchService._page_row`). A success pops the row's memory and each
+sweep prunes rows that left the pending set, so a genuinely new stall pages
+afresh. Before this, 7 legacy rows × cron */5 emitted 14 ERROR lines every 5
+minutes and drowned the error topic. The memory is process-local, so a restart
+costs at most one extra page per stuck row.
+
+fix-1 F2-28 passport intake (`mcp_producer_tools._reupload_document_as_photo`):
+`passport_photo_normalized` (INFO, `photo_id` + `manager_id` + `contact_id`) ·
+`passport_photo_normalize_failed` (WARNING, `reason` = `non_image_mime` /
+`no_photo_sizes` / the Telegram error text) — a passport sent as a DOCUMENT is
+re-uploaded as a PHOTO at save; a failure degrades to the original document id
+and never blocks the save.
+
 ф6 conveyor forward + entry (potential side, `services/doctor_dispatch.py`
 unless noted): `doctor_forward_started` / `doctor_forward_completed` /
 `doctor_forward_skipped_duplicate` (INFO, `contact_id` + `send_id`) ·

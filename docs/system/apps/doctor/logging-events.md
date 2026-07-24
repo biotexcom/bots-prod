@@ -18,6 +18,11 @@ The `module` tag for every doctor logger is `doctor`
 | `doctor_board_keyboard_repainted` | INFO | `refresh_board_keyboard` | `case_id` |
 | `doctor_topic_thread_gone` | WARNING | `post_to_topic` (F-Z4a self-heal) | `case_id`, `thread_id` |
 | `doctor_delivery_video_fallback` | WARNING | `DoctorDeliveryService._resolve_video` (D6) | `file_id`, `reason` |
+| `doctor_delivery_photo_fallback` | WARNING | `DoctorDeliveryService._resolve_photo` (fix-1 F2-18 — a photo that cannot be re-uploaded into a documents pack goes as a separate visual album) | `file_id`, `reason` (`no_gs`/`download_failed`) |
+| `doctor_surface_resumed` | INFO | `open_case_surface` (fix-1 F2-27 — a retried dispatch skipped an already-posted step) | `case_id`, `send_id`, `step` (`anchor`/`board`) |
+| `doctor_topic_rebuild_resumed` | INFO | `_rebuild_rounds` (fix-1 F2-27 — a round already re-posted into this thread was skipped) | `case_id`, `round_no` |
+| `doctor_tool_call_narrated` | ERROR | `ClaimGuard` via `doctor_claim_guard` (fix-1 F2-13 — a narrated propose_relay call, still unbacked after one retry) | `surface`, `session_id`, `claim`, `tools_called`, `final_text` |
+| `doctor_tool_excuse_without_attempt` | ERROR | `ClaimGuard` via `doctor_claim_guard` (fix-1 F2-22 — a tool blamed with ZERO tool calls, still on the retry) | `surface`, `session_id`, `claim`, `tools_called`, `final_text` |
 | `doctor_board_bootstrapped` | INFO | `features/board/_bootstrap_boards` | `group_id` |
 | `doctor_board_bootstrap_failed` | ERROR | bootstrap (isolated per group) | `group_id` |
 | `doctor_board_edit_failed` | WARNING | `card_ops` (stale-card edit suppressed) | `message_id` |

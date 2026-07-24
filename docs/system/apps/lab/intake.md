@@ -568,3 +568,22 @@ current + journal videos, анкета=all journal pages). Carry-forward pins:
 `_valid_blood_type` logs `lab_blood_type_rejected` on garbage; `finding_entries`
 gates on PANEL kind `ultrasound` (a flagged analysis slot is not a УЗИ finding).
 Consumer: `system/apps/doctor/core.md`.
+
+
+## Composed-summary belt at collection (fix-1 F2-59)
+
+`LabIntakeService.mark_collected(send_id, *, operator_id, dialog_id=None,
+composed_ru=None, composed_uz=None)`: when the panel is ALL-NORMAL — `not
+deviations(snap) and not finding_entries(snap)` — both texts are REQUIRED. The
+check runs INSIDE the snapshot mutate, BEFORE `collected` is flipped, and
+returns `{"ok": False, "reason": "composed_summary_required"}` with NO
+`COLLECTED` event written. `composed_uz` passes
+`guard_uzbek_latin(field="composed_uz")`.
+
+On success both texts ride the `COLLECTED` lab_event payload AND
+`CandidateLabSink.analyses_collected(..., composed_ru=…, composed_uz=…)` into
+the girl's `analyses_collected` payload (additive keys —
+`apps/potential/adapters/lab_sink.py`). The tool relay
+(`apps/lab/mcp_tools.py::_run_collected`) turns the refusal into a directive
+naming exactly what is missing. A panel WITH deviations or ultrasound findings still
+collects without a summary — the accordion shows the data itself.

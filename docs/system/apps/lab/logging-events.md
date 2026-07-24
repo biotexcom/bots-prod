@@ -10,6 +10,7 @@
 |---|---|---|
 | `lab_send_created_started` | INFO | `lab_id`, `program`, `flow_run_id` |
 | `lab_send_created_completed` | INFO | `send_id`, `flow_run_id` |
+| `lab_send_surface_posted` | INFO | `send_id`, `resumed` — the send's board card was posted; `resumed=True` means `ensure_send_surface` filled a half-send's gap (fix-1 F2-27/F2-28) |
 | `lab_came_started` | INFO | `send_id` |
 | `lab_came_completed` | INFO | `send_id` |
 | `lab_no_show_started` | INFO | `send_id` |

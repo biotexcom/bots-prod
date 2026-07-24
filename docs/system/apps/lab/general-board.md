@@ -266,3 +266,19 @@ confirmed/completed`, `lab_topic_sweep`. Raw button/message capture is inherited
 LAB1 has no file recognition (vision = LAB2), no manager-side producer/wiring
 (LAB3), no `N/M` collected counter or green «collected» state. A file dropped in
 a personal topic before arrival gets the 🔴 "she has not arrived yet" reply.
+
+
+## Resumable send surface (fix-1 F2-27/F2-28)
+
+`SendService.ensure_send_surface(send_id, *, resumed=True, snapshot=None)` posts
+ONLY the missing half of a send's surface: the board card when
+`board_message_id IS NULL` (then `set_board_message_id`), the eager topic when
+`topic_thread_id IS NULL` (via the existing `_maybe_eager_topic`, which already
+degrades to the lazy 🔵 button). It is safe to call any number of times.
+
+`create_send` keeps its exact signature and events; its posting half is now this
+call with `resumed=False`, handing over the snapshot it just built so the happy
+path gains no extra read. The live failure this closes: a board-card crash AFTER
+the DB commit left «пол-отправки» — a send row with no card and no topic,
+invisible to everyone. Event: `lab_send_surface_posted` (`send_id`, `resumed`).
+The fix-3 background sender (F2-29) becomes its second caller.

@@ -107,3 +107,24 @@ resolve, unregistered-raises, `build_normalizer_config` shape + `memory_namespac
 `tests/apps/qa/providers/test_qa_provider_common.py` — the QA exception above:
 its `common` tuple equals `(uzbek-latin.md,)` and the rule's text is in the
 assembled `_system_prompt`.
+
+
+## Engine facts every surface inherits (fix-1)
+
+Cross-surface behaviour of `libs/flows/brain_dialog.py` + `libs/llm/engine/
+claude_runner.py`, changed in fix-1 and true for doctor, lab and producer alike.
+
+| Fact | Where | Why |
+|---|---|---|
+| Whole-line markers parse FIRST, `[[CONFIRM]]` is checked LAST | `libs/flows/brain_markers.py::parse_reply_markers` | F2-16/F2-46 — a confirm sitting ABOVE `[[TOAST:]]`/`[[FACTS:]]` is still a confirm; three live confirms were lost to the old CONFIRM-first order |
+| ANY residual `[[NAME…]]` line is stripped from the human text | `brain_markers.py::scrub_marker_fragments` keyed on `MARKER_LINE_RE` (`[[UPPERCASE` + `:` or `]]`) | F2-46 — unknown markers leaked too; a human line opening `[[«quote»` does NOT match (over-strip guard) |
+| A GROUP turn posts NO thinking placeholder | `claude_runner.py::_open_placeholder` returns `(None, None)` for `chat_id < 0` | F2-47 «в группе… думает тихо под капотом» — the group turn's ONLY messages are the engine's replies |
+| GROUP replies/photos/banners ride the flood-aware gateway | `BrainTurnDeps.group_sender` → `brain_dialog._send_reply`/`_send_photo`/`_send_plain` and `libs/telegram/llm_message.py::send_llm_text(sender=…)` | F2-21 — no raw `bot.send_*` into a forum group. DM surfaces leave it `None` and are byte-identical |
+| The inbound path never blocks and never goes silent | `brain_dialog.feed_input` wraps `_feed_input_body`; the keyboard strip counts failures (`brain_dialog_keyboard_strip_failed`), a total failure shows `FlowPrompts.brain_input_failed()` + ◀ and logs `brain_dialog_input_failed` | F2-38 — a connection reset on a COSMETIC edit killed a whole intake live |
+| Every idempotent `bot.*` call retries transient failures | `libs/telegram/transient_retry.py` session middleware, registered once in `libs/providers/infra.py` | F2-38 — edits/deletes/pins/reads retry 3× (0.5→2 s); SEND-class methods deliberately do NOT (double-post hazard) |
+
+Group runners pinned by `tests/libs/flows/test_brain_dialog_group_sender_drift.py`.
+Residual: the ✅ CONFIRM path in `apps/doctor/features/dialog/handlers.py` builds
+its deps WITHOUT `group_sender` (the handler is at the handlers.md §2 five-dep
+cap and at its `container.get` pin) — its only group send is the rare
+«saved but the screen is stale» fallback; closing it is fix-4 work.

@@ -77,6 +77,56 @@ Topic sweep: `DoctorOverdueTopicSource` (`apps/doctor/services/topic_sweep_sourc
 
 Still absent everywhere: `doctor_message` storage / 💬 badges / media routing in topics (ф7), the ДИФ/Вылет gates + plan hints + rounds 2+ + the reject branching/donor forward (ф6), and the doctor-2 «Заключение 1-го врача» supplement, which stays EMPTY (`supplement=None`, C13). At-least-once delivery: a retried dispatch may re-post files; `sent_to_doctor` is the commit mark. NOT deployed (conveyor-2 waits for the owner's big-bang).
 
+
+## Idempotent surface posting (fix-1 F2-27)
+
+Every multi-step posting flow persists each step's message ids AS IT POSTS and
+re-sends only the not-yet-posted part on a retry.
+
+| Mechanism | File · symbol |
+|---|---|
+| Dispatch resume memory | `apps/doctor/models/snapshot.py::PendingSurface` (`thread_id`, `topic_card_mid`, `board_mid`), held on `DoctorCaseSnapshot.pending_surfaces` keyed by `str(send_id)` |
+| Consult + fill | `board_service.py::DoctorBoardService.open_case_surface` → `_remember_pending` after each posted step; logs `doctor_surface_resumed` (`step`=`anchor`/`board`) when a step is skipped |
+| Clear | `record_round`'s `mutate` drops the send's entry in the SAME snapshot write that appends the round |
+| Early binding | `set_topic_thread` runs IMMEDIATELY after `ensure_personal_topic`, BEFORE any posting — a mid-crash leaves a case-linked topic, never an orphan a doctor's verdict would fall into |
+| Rebuild resume | `DoctorCaseSnapshot.rebuild_pending` is set before `_rebuild_rounds` and cleared after `_heal_verdict`; the cheap touch path in `ensure_topic` requires `case.topic_thread_id == thread_id AND not rebuild_pending` |
+| Per-round skip | `CaseRound.rebuilt_in_thread` is stamped (with the round's fresh anchor mid) AFTER that round's posts land; `_rebuild_rounds` skips a round already stamped for the current thread, logging `doctor_topic_rebuild_resumed` |
+
+All fields are additive with defaults — every persisted snapshot parses
+unchanged and NO migration was needed (database.md §20).
+
+## File-kind discipline (fix-1 F2-18 / F2-28)
+
+A stored `file_id`'s TYPE is frozen: reusing a photo id inside a documents album
+400s on real Telegram.
+- `delivery.py::_deliver_one` branches on «does this pack contain a document»
+  (not on `carries_video`) and resolves EVERY non-document out of a documents
+  pack: videos via `_resolve_video`, photos via `_resolve_photo` (GCS bytes →
+  fresh document upload). A photo with `gs_uri IS NULL` degrades to a SEPARATE
+  visual album (`doctor_delivery_photo_fallback`) — dispatch never dies.
+- `board_service.py::_album_media` builds each album entry BY ITEM KIND
+  (`InputMediaPhoto`/`Video`/`Document`).
+- `board_service.py::_posted_file_id` records the RESPONSE message's actual file
+  id whenever the item was a fresh upload — a later `_resend_file` would
+  otherwise send the ORIGINAL id under the new kind and crash.
+- Mock parity: `tests/mock_server/validators.py::validate_media_kind` /
+  `validate_media_group_kinds` mirror the three live 400s.
+
+## Brain-text formatting boundary (fix-1 F2-63)
+
+All three verdict-record posts (`commit_verdict_surface`,
+`_repost_round_verdict`, `_heal_verdict`) convert through
+`libs/telegram/markdown_html.py::md_to_telegram_html` with `parse_mode="HTML"`;
+`doctor_dispatch.py::_build_supplement` converts the motivation and each plan
+step the same way (its code-authored `<b>` header HTML-escapes the doctor name).
+Registry drift-lock: `tests/test_brain_text_boundary.py`.
+
+## Album caption position (fix-1 F2-55)
+
+A pack's caption rides the LAST album item (`_post_album`), where Telegram
+renders it under the whole pack; on the first item it rendered mid-pack. The
+same rule applies to `libs/telegram/dm_files.py::_send_album`.
+
 ## Files
 - `apps/doctor/` — `config.py`, `models/`, `repositories/`, `services/`, `adapters/`, `features/board/`, `providers/`.
 - `apps/potential/services/doctor_dispatch.py` · `apps/potential/adapters/lab_sink.py` · `apps/potential/services/track_state/{compute_doctor_1st,compute_doctor_2nd,pending_verdict,doctor_dispatch_fold}.py`.
