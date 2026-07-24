@@ -176,6 +176,24 @@ self-deleting hint. The board is deliberately NOT a Telegram-closed topic. The
 trainee dialing surface is restricted to the `trainee` role so a `laboratory`
 operator can never reach it.
 
+**F2-61 — service-message cleanup (fix-2):** a DELETABLE service plaque
+(`DELETABLE_SERVICE_TYPES` in `libs/telegram/service_messages.py` — join/leave,
+owner change, title/photo, pin, timer, background, boost, topic edits, video-chat)
+is deleted ON SIGHT in the guarded group (`_on_message`'s first branch, BEFORE the
+is-bot check, so bot-authored pin plaques go too) via supervised fire-and-forget
+`spawn_service_delete`; a rights loss pages ONCE per chat (F2-01, `_FORBIDDEN_PAGED_CHATS`).
+The creation plaques (`UNDELETABLE_SERVICE_TYPES` = `forum_topic_created` /
+`*_chat_created`) are undeletable by anyone and stay ignored (`group_message_ignored`).
+The three groups grant `can_delete_messages` (verified live 2026-07-24).
+
+**General relay press (F2-53 §8):** a General `RELAY_OUT` ✅ (`dialog/handlers.py::
+_run_general_relay`) STRIPS the pressed keyboard via the injected `GroupSender`
+(never deletes; `observer_confirm_keyboard_stripped`) once the recipient resolves —
+an unresolvable recipient refuses first, keyboard intact. Every lab INPUT line now
+carries a `[#id]` tag (`runner.py::_compose_prompt`) so the brain can only anchor a
+`[[REPLY:#id]]` to an id its input exposed (F2-12/F2-52); the known-id set is the
+FSM `seen_message_ids` list (current + past batches, cap 500).
+
 ## f8b — deliveries map + reply resolution (girl topics)
 
 `board_service.py::deliver_message` (`_post` returns `(text_msg_id, file_msg_ids)`) writes to `call_bot.delivered_refs` (row 16): one `manager_msg` ref for the text (`ref={sender_id, event_id: null}`) + one `file` ref per posted file. A `sender_id` kwarg (the person whose words these are) rides down from the producer/RelayExecutor. General deliveries store `thread_id=NULL` (C4). All writes ride the degrading `record_delivered_ref` (C15). On a lab GIRL topic, the batch runner (`runner.py::_resolve_lab_replies`, `send is not None` — C13) resolves each incoming reply against the map, so a reply onto a bot-delivered file composes `(reply to: file N — label)` into the INPUT (`delivered_refs.reply_line_suffix`). **f8c:** `_resolve_lab_replies` now runs on the General thread too (the `send is None` early-return dropped), and a General `RELAY_OUT` confirm reads a reply-ref back to its recipient — a `manager_msg` ref's `sender_id` (manager route) or its stored `RelayOrigin` (doctor route, `delivered_refs.latest_with_origin`). See `system/apps/doctor/observer.md` (f8b — file triage; f8c — LAB PARITY).

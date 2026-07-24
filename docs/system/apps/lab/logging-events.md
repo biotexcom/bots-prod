@@ -107,11 +107,19 @@ Files in the General thread (`board/handlers.py` → `lab_intake_service.py::int
 | `lab_general_file_no_conductor` | WARNING | `file_id` — the General file path is unwired (no conductor); no-op |
 | `lab_general_file_task_failed` | ERROR | `error` — the supervised General-file glance task died |
 | `lab_general_relay_delivered` | INFO | `pid`, `recipient`, `sent`, `edited` — (row 29) a General relay ✅ delivered to the resolved manager DM / doctor topic / doctor-group General |
-| `lab_general_relay_failed` | ERROR | `pid`, `recipient` — the General relay delivery raised after delete-at-press; the error topic pages, recovery is a manual owner op (no retry UX) |
+| `lab_general_relay_failed` | ERROR | `pid`, `recipient` — the General relay delivery raised after the keyboard was stripped; the error topic pages, recovery is a manual owner op (no retry UX) |
 | `lab_general_relay_already_committed` | INFO | `pid` — a second press queued behind an in-flight relay body found the dialog already closed |
 | `lab_general_relay_not_a_relay` | INFO | `pid` — a General ✅ resolved a non-RELAY_OUT payload; silent no-commit |
-| `observer_relay_no_recipient` | INFO | `pid`, `recipient`, `manager_id` — the General relay recipient could not be resolved; a polite refusal toast, the screen + row survive |
-| `lab_glance_evaluated` | INFO | `category`, `outcome` (`confirmed` / `cancelled`) — one per stashed glance file at the ✅/◀ press (the row 27 eval pair) |
+| `observer_relay_no_recipient` | INFO | `pid`, `recipient`, `manager_id` — the General relay recipient could not be resolved; a polite refusal toast, the keyboard survives |
+| `lab_glance_evaluated` | INFO | `category`, `outcome` (`confirmed`) — one per stashed glance file at the ✅ press (fix-2: the ◀ `cancelled` path retired with the cancel handler) |
+
+## Service-message cleanup (F2-61 — `libs/telegram/service_messages.py` + `libs/middleware/feature/topic_group_guard.py`)
+
+| Event | Level | Keys |
+|---|---|---|
+| `group_service_message_deleted` | INFO | `chat_id`, `message_id`, `content_type` — a DELETABLE service plaque (join/leave, owner change, title/photo, pin, timer, background, boost, topic edits, video-chat) is deleted on sight in a work group; the creation plaques (`forum_topic_created`/`*_chat_created`) stay (undeletable) and log `group_message_ignored` |
+| `group_service_delete_suppressed` | DEBUG | `chat_id`, `message_id`, `error` — an admin raced the delete / the plaque was already gone (routine) |
+| `group_service_delete_forbidden` | ERROR (first) / DEBUG (repeat) | `chat_id`, `error` — `can_delete_messages` was revoked; pages ONCE per chat per process (F2-01 pattern), silent after |
 
 ## Topic sweep (`scheduled_jobs.py`)
 
