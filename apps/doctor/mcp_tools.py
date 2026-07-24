@@ -68,6 +68,19 @@ _RESPONSE_SCHEMA: dict[str, Any] = {
             "type": "string",
             "description": "the closed reason code; use 'other' for anything else",
         },
+        "composed_ru": {
+            "type": "string",
+            "description": (
+                "REQUIRED for a bare approved verdict (kind=approved with an "
+                "empty plan): your live 1–2 sentence human summary for the "
+                "manager's card, Russian. Composed fresh — never a canned "
+                "phrase."
+            ),
+        },
+        "composed_uz": {
+            "type": "string",
+            "description": "the same live summary in Uzbek (Latin script)",
+        },
         "evidence_file_nos": {
             "type": "array",
             "items": {"type": "integer"},
@@ -306,6 +319,60 @@ def _evidence_nos(args: dict[str, Any]) -> list[int]:
     ]
 
 
+def _plan_refusal(
+    plan: list[VerdictPlanStep] | None, *, kind: DoctorVerdictKind, ctx: ToolContext
+) -> ToolResult | None:
+    """The two plan invariants, or None when the plan is acceptable.
+
+    A bad `step` is REFUSED, never coerced (it picks the manager's flow), and
+    invariant 4: cure-first without a closing step can never bring her back —
+    the loop physically breaks (parent §4.16-B4).
+    """
+    if plan is None:
+        return _refuse(
+            "bad plan step",
+            f"error: every plan step's `step` must be one of {', '.join(_STEPS)} — "
+            "it decides which flow the manager runs for that step",
+            ctx,
+        )
+    if kind is DoctorVerdictKind.CURE_FIRST and not any(s.closing for s in plan):
+        return _refuse(
+            "no closing step",
+            "refused: cure-first needs a closing step — a named re-take or an "
+            "external doctor's clearance. Ask what will confirm recovery.",
+            ctx,
+        )
+    return None
+
+
+def _composed_summary(
+    args: dict[str, Any],
+    *,
+    kind: DoctorVerdictKind,
+    plan: list[VerdictPlanStep],
+    case_id: int,
+) -> tuple[str | None, str | None] | None:
+    """fix-1 F2-59: the doctor's live manager-card summary.
+
+    REQUIRED for a BARE approved verdict (approved with an empty plan) — that
+    card would otherwise carry nothing human. Returns the (ru, uz) pair, or
+    None when the belt must refuse (the refusal IS the one free in-turn retry).
+    """
+    composed_ru = str(args.get("composed_ru") or "").strip()
+    composed_uz = str(args.get("composed_uz") or "").strip()
+    if (
+        kind is DoctorVerdictKind.APPROVED
+        and not plan
+        and not (composed_ru and composed_uz)
+    ):
+        return None
+    if composed_uz:
+        composed_uz = guard_uzbek_latin(
+            composed_uz, field="composed_uz", case_id=case_id
+        )
+    return composed_ru or None, composed_uz or None
+
+
 async def _run_record_response(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     if (refusal := _check_seam(ctx)) is not None:
         return refusal
@@ -374,23 +441,21 @@ async def _run_record_response(args: dict[str, Any], ctx: ToolContext) -> ToolRe
 
     kind = DoctorVerdictKind(str(args["kind"]))
     plan = _parse_plan(args.get("plan"))
-    if plan is None:
-        return _refuse(
-            "bad plan step",
-            f"error: every plan step's `step` must be one of {', '.join(_STEPS)} — "
-            "it decides which flow the manager runs for that step",
-            ctx,
-        )
-    if kind is DoctorVerdictKind.CURE_FIRST and not any(s.closing for s in plan):
-        # Invariant 4: without a closing step nothing can ever bring her back —
-        # the loop physically breaks (parent §4.16-B4).
-        return _refuse(
-            "no closing step",
-            "refused: cure-first needs a closing step — a named re-take or an "
-            "external doctor's clearance. Ask what will confirm recovery.",
-            ctx,
-        )
+    if (refusal := _plan_refusal(plan, kind=kind, ctx=ctx)) is not None:
+        return refusal
+    assert plan is not None  # narrowed by _plan_refusal
     plan = _latinize_plan(plan, case_id=case_id)
+
+    composed = _composed_summary(args, kind=kind, plan=plan, case_id=case_id)
+    if composed is None:
+        return _refuse(
+            "missing composed summary",
+            "refused: a bare approved verdict needs your live summary for the"
+            " manager card — pass composed_ru and composed_uz (1–2 human"
+            " sentences, composed fresh), then call record_response again",
+            ctx,
+        )
+    composed_ru, composed_uz = composed
 
     evidence_nos = _evidence_nos(args)
     round_no = snapshot.rounds[-1].no
@@ -412,6 +477,8 @@ async def _run_record_response(args: dict[str, Any], ctx: ToolContext) -> ToolRe
             clinician_id=actor.clinician_id,
             clinician_kind=actor.clinician_kind,
             created_by=ctx.telegram_id,
+            composed_ru=composed_ru,
+            composed_uz=composed_uz,
         )
     )
 

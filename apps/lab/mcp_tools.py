@@ -168,7 +168,22 @@ _RECORD_SCHEMA: dict[str, Any] = {
 
 _COLLECTED_SCHEMA: dict[str, Any] = {
     "type": "object",
-    "properties": {"send_id": {"type": "integer"}},
+    "properties": {
+        "send_id": {"type": "integer"},
+        "composed_ru": {
+            "type": "string",
+            "description": (
+                "REQUIRED when every result is normal (no deviations, no "
+                "ultrasound findings): your live 1-2 sentence human summary "
+                "for the manager's card, Russian. Composed fresh — never a "
+                "canned phrase."
+            ),
+        },
+        "composed_uz": {
+            "type": "string",
+            "description": "the same live summary in Uzbek (Latin script)",
+        },
+    },
     "required": ["send_id"],
 }
 
@@ -285,10 +300,21 @@ async def _run_collected(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         int(args["send_id"]),
         operator_id=ctx.telegram_id,
         dialog_id=ctx.signals.dialog_id,  # ф2 two-way link
+        composed_ru=str(args.get("composed_ru") or "").strip() or None,
+        composed_uz=str(args.get("composed_uz") or "").strip() or None,
     )
     if out.get("ok"):
         return _text("collected")
-    return _text(f"not collected: {out.get('reason', 'unknown')}")
+    reason = str(out.get("reason", "unknown"))
+    if reason == "composed_summary_required":
+        # fix-1 F2-59: the refusal IS the one free in-turn retry — name exactly
+        # what is missing so the model can fix the call itself.
+        return _text(
+            "not collected: composed_summary_required — every result is normal,"
+            " so pass composed_ru and composed_uz (your live 1-2 sentence"
+            " summary for the manager card) and call mark_collected again"
+        )
+    return _text(f"not collected: {reason}")
 
 
 def register() -> None:

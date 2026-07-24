@@ -117,6 +117,11 @@ class CandidateLabSink(Protocol):
         collected_on: date,
         # str | None | bool — the §9А provenance fields ride along
         deviations: list[dict[str, object]],
+        # fix-1 F2-59: the operator's live manager-card summary, REQUIRED by
+        # the tool boundary when every result is normal. Optional here so the
+        # signature stays backwards-compatible (database.md §20).
+        composed_ru: str | None = None,
+        composed_uz: str | None = None,
     ) -> None: ...
     async def blood_type_verified(
         self, *, contact_id: int, value: str, file_id: str

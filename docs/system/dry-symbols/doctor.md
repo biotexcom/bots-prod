@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: b31d6164 · symbols 146 · documented 145 · undocumented 1 -->
+<!-- generated: 108d2931 · symbols 146 · documented 145 · undocumented 1 -->
 
 ## board
 `board_caption(program, girl_name, dispatch_date) -> str` — Board-card caption `{emoji} {girl} · {дата}` — the free field HTML-escaped · `apps/doctor/features/board/render.py:74`
@@ -92,7 +92,7 @@
 `post_to_topic(cfg, case_id, thread_id, items, caption) -> list[PostedFile]` — THE post choke point (parent design §5.5: every delivery message goes · `apps/doctor/services/board_service.py:1154`
 
 ## register
-`register() -> None` — Register `record_response` on import (idempotent — the registry is global). · `apps/doctor/mcp_tools.py:435`
+`register() -> None` — Register `record_response` on import (idempotent — the registry is global). · `apps/doctor/mcp_tools.py:502`
 `register() -> None` — Register `record_decision` on import (idempotent — global registry). · `apps/doctor/mcp_tools_decision.py:380`
 `register() -> None` — Register `record_donor_answer` on import (idempotent — registry global). · `apps/doctor/mcp_tools_donor.py:179`
 `register() -> None` — Register both observer tools on import (idempotent — global registry). · `apps/doctor/mcp_tools_observer.py:630`

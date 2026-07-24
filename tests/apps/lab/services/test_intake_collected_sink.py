@@ -272,7 +272,15 @@ async def _collect_with_slots(
     snap = build_initial_snapshot(LabProgram.DONOR, "X")
     slots = [mutate_slot(s.model_copy(update={"filled": True})) for s in snap.slots]
     await repo.set_snapshot(send_id, snap.model_copy(update={"slots": slots}))
-    await _svc_over(repo, sink).mark_collected(send_id, operator_id=9)
+    # fix-1 F2-59: an ALL-NORMAL panel now needs the operator's live summary
+    # before anything is written — pass it unconditionally so this helper keeps
+    # exercising the payload shape for clean AND deviating panels alike.
+    await _svc_over(repo, sink).mark_collected(
+        send_id,
+        operator_id=9,
+        composed_ru="Все в норме.",
+        composed_uz="Hammasi normada.",
+    )
     kwargs: dict[str, Any] = sink.analyses_collected.await_args.kwargs
     return kwargs
 

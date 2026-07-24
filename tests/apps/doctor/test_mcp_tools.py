@@ -381,9 +381,19 @@ async def test_rejected_requires_motivation_and_evidence() -> None:
 
 async def test_approved_allows_empty_motivation_and_evidence() -> None:
     # Policy B: approved records as voiced — empty motivation/evidence are valid.
+    # fix-1 F2-59: a BARE approved verdict (empty plan) additionally needs the
+    # doctor's live manager-card summary — supplied here so this test keeps
+    # pinning Policy B and not the new belt (which has its own tests below).
     sink, _repo, _reg, container = _stubs()
     result = await _tool().run(
-        _args(kind="approved", motivation="", evidence_file_nos=[], plan=[]),
+        _args(
+            kind="approved",
+            motivation="",
+            evidence_file_nos=[],
+            plan=[],
+            composed_ru="Подходит.",
+            composed_uz="Mos keladi.",
+        ),
         _ctx(container),
     )
     assert not result.get("is_error"), result
@@ -484,3 +494,68 @@ async def test_rights_are_scoped_to_the_cases_routed_group() -> None:
     # citing the group-2 duty doctor — commits.
     ok = await tool.run(_args(), _ctx(container, speakers={_MID: 600}))
     assert ok.get("is_error") is not True
+
+
+# ---- fix-1 T16: the composed-text belt (F2-59) --------------------------------
+
+
+async def test_bare_approved_without_composed_text_is_refused() -> None:
+    """F2-59: approved + empty plan leaves the manager's card with nothing
+    human on it — the doctor's live summary is mandatory there."""
+    sink, _repo, _reg, container = _stubs()
+
+    out = await _tool().run(
+        _args(kind="approved", motivation="", evidence_file_nos=[], plan=[]),
+        _ctx(container),
+    )
+
+    assert out.get("is_error")
+    assert "composed_ru" in out["content"][0]["text"]
+    sink.doctor_verdict.assert_not_awaited()
+
+
+async def test_bare_approved_with_composed_text_commits_them() -> None:
+    sink, _repo, _reg, container = _stubs()
+
+    out = await _tool().run(
+        _args(
+            kind="approved",
+            motivation="",
+            evidence_file_nos=[],
+            plan=[],
+            composed_ru="Подходит. Претензий нет.",
+            composed_uz="Mos keladi. E'tiroz yo'q.",
+        ),
+        _ctx(container),
+    )
+
+    assert not out.get("is_error")
+    record = sink.doctor_verdict.await_args.args[0]
+    assert record.composed_ru == "Подходит. Претензий нет."
+    assert record.composed_uz == "Mos keladi. E'tiroz yo'q."
+
+
+async def test_approved_with_a_plan_needs_no_composed_text() -> None:
+    """A plan IS the human content — no summary demanded."""
+    sink, _repo, _reg, container = _stubs()
+
+    out = await _tool().run(
+        _args(
+            kind="approved",
+            motivation="",
+            evidence_file_nos=[],
+            plan=[
+                {
+                    "order": 1,
+                    "step": "treatment",
+                    "text_ru": "Пить фолиевую",
+                    "text_uz": "Foliy ichish",
+                    "closing": False,
+                }
+            ],
+        ),
+        _ctx(container),
+    )
+
+    assert not out.get("is_error")
+    sink.doctor_verdict.assert_awaited()

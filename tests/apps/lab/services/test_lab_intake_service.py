@@ -330,9 +330,12 @@ async def test_mark_collected_gating(
         update={"slots": [s.model_copy(update={"filled": True}) for s in snap.slots]}
     )
     await repo.set_snapshot(sid, full)
-    assert (await svc.mark_collected(sid, operator_id=9)) == {"ok": True}
+    # fix-1 F2-59: this panel is ALL-NORMAL, so the belt now requires the
+    # operator's live manager-card summary before anything is written.
+    collect = {"composed_ru": "Все в норме.", "composed_uz": "Hammasi normada."}
+    assert (await svc.mark_collected(sid, operator_id=9, **collect)) == {"ok": True}
     # second call is idempotent — no duplicate COLLECTED event
-    assert (await svc.mark_collected(sid, operator_id=9)) == {
+    assert (await svc.mark_collected(sid, operator_id=9, **collect)) == {
         "ok": True,
         "reason": "already_collected",
     }
@@ -1718,3 +1721,51 @@ async def test_poller_retry_landing_on_the_glance_fork(
     # the claimed row is untouched by the service — closure is _finish_retry's
     rows = await repo.claim_due(now=now_tashkent() + timedelta(days=1))
     assert qid in {r.id for r in rows}
+
+
+# ---- fix-1 T16: the composed-text belt on an all-normal panel (F2-59) ---------
+
+
+async def _full_panel(repo: Any, sid: int) -> None:
+    snap = build_initial_snapshot(LabProgram.DONOR, "X")
+    await repo.set_snapshot(
+        sid,
+        snap.model_copy(
+            update={
+                "slots": [
+                    s.model_copy(update={"filled": True}) for s in snap.slots
+                ]
+            }
+        ),
+    )
+
+
+async def test_all_normal_collection_requires_composed_summary(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    """F2-59: every result normal → the manager's card would carry nothing
+    human, so the operator's live summary is mandatory. NO event is written."""
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _full_panel(repo, sid)
+
+    out = await svc.mark_collected(sid, operator_id=1)
+
+    assert out == {"ok": False, "reason": "composed_summary_required"}
+    assert not await repo.has_event(sid, LabEventType.COLLECTED)
+
+
+async def test_all_normal_with_summary_collects_and_threads_it(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _full_panel(repo, sid)
+
+    out = await svc.mark_collected(
+        sid,
+        operator_id=1,
+        composed_ru="Все анализы в норме.",
+        composed_uz="Hamma tahlillar normada.",
+    )
+
+    assert out["ok"] is True
+    assert await repo.has_event(sid, LabEventType.COLLECTED)

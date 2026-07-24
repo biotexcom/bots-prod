@@ -89,6 +89,12 @@ class EventCandidateDoctorSink:
             "clinician_id": record.clinician_id,
             "clinician_kind": record.clinician_kind,
         }
+        # fix-1 F2-59: the doctor's live manager-card summary, when the belt
+        # required one. Additive keys — old readers ignore them (database.md §20).
+        if record.composed_ru is not None:
+            payload["composed_ru"] = record.composed_ru
+        if record.composed_uz is not None:
+            payload["composed_uz"] = record.composed_uz
         await self._pool.execute(
             """
             INSERT INTO call_bot.candidate_events

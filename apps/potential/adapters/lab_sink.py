@@ -132,16 +132,25 @@ class EventCandidateLabSink:
         send_id: int,
         collected_on: date,
         deviations: list[dict[str, object]],
+        composed_ru: str | None = None,
+        composed_uz: str | None = None,
     ) -> None:
+        payload: dict[str, object] = {
+            "send_id": send_id,
+            "collected_on": collected_on.isoformat(),
+            "deviations": deviations,
+        }
+        # fix-1 F2-59: the operator's live manager-card summary (all-normal
+        # panels). Additive keys — old readers ignore them (database.md §20).
+        if composed_ru is not None:
+            payload["composed_ru"] = composed_ru
+        if composed_uz is not None:
+            payload["composed_uz"] = composed_uz
         await self._write_milestone(
             contact_id=contact_id,
             event_type=EventType.ANALYSES_COLLECTED,
             send_id=send_id,
-            payload={
-                "send_id": send_id,
-                "collected_on": collected_on.isoformat(),
-                "deviations": deviations,
-            },
+            payload=payload,
         )
         # ф4: fire the conveyor dispatch (supervised f&f, D2). Fires on the
         # duplicate-skip path too — dispatch_one is idempotent and this doubles

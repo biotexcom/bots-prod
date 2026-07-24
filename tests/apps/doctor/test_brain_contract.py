@@ -72,10 +72,21 @@ def test_tool_name_matches_the_registered_tool() -> None:
     assert "record_response" in _brain_text()
 
 
+# fix-1 F2-59: the composed-summary args ship with their BELT (the tool refuses
+# a bare approved verdict without them) while the brain text that teaches them
+# lands at the Conveyor-5 polygon — brains change ONLY there (CLAUDE.md standing
+# rule), and this phase's carrier is the case-bank entry
+# `docs/development/conveyor-5-brain-case-bank.md` («fix-1 composed-text belt»).
+# SHRINK-ONLY: each name leaves this set the moment the polygon teaches it.
+_BRAIN_PENDING_ARGS: frozenset[str] = frozenset({"composed_ru", "composed_uz"})
+
+
 @pytest.mark.parametrize("arg", sorted(_RESPONSE_SCHEMA["properties"]))
 def test_every_tool_argument_is_spelled_as_the_schema_spells_it(arg: str) -> None:
     # The brain names the args it must fill; a rename in the schema without a
     # rename in the brain would have the model send a key the tool drops.
+    if arg in _BRAIN_PENDING_ARGS:
+        pytest.skip(f"`{arg}` is taught at the Conveyor-5 polygon (F2-59 belt)")
     assert arg in _brain_text(), f"the brain never names the `{arg}` argument"
 
 

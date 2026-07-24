@@ -178,6 +178,13 @@ class DoctorVerdictRecord:
     clinician_id: int
     clinician_kind: ClinicianKind
     created_by: int
+    # fix-1 F2-59: the doctor's LIVE 1–2 sentence summary for the manager's
+    # card, composed fresh each turn. REQUIRED (enforced at the tool boundary)
+    # exactly for a BARE approved verdict — approved with an empty plan, where
+    # there is otherwise nothing human to show her. Additive + optional so
+    # every existing construction site keeps compiling (database.md §20).
+    composed_ru: str | None = None
+    composed_uz: str | None = None
 
     def __post_init__(self) -> None:
         # Policy B (f7, owner Q3): motivation + evidence are mandatory ONLY on

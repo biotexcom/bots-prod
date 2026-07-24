@@ -330,11 +330,26 @@ class LabIntakeService:
             return
 
     async def mark_collected(
-        self, send_id: int, *, operator_id: int, dialog_id: int | None = None
+        self,
+        send_id: int,
+        *,
+        operator_id: int,
+        dialog_id: int | None = None,
+        composed_ru: str | None = None,
+        composed_uz: str | None = None,
     ) -> dict[str, Any]:
         """The final AI «collected» approval: verify completeness, write the
         `collected` event + flip the snapshot flag (idempotent). The check + flip run
-        under the row lock so a concurrent record_analysis cannot race the gate."""
+        under the row lock so a concurrent record_analysis cannot race the gate.
+
+        fix-1 F2-59: when EVERY result is normal (no deviations, no УЗИ
+        findings) the manager's card would otherwise carry nothing human, so
+        the operator's live 1-2 sentence summary is REQUIRED — refused with
+        `composed_summary_required` (no event written) until it rides along."""
+        if composed_uz:
+            composed_uz = guard_uzbek_latin(
+                composed_uz, field="composed_uz", send_id=send_id
+            )
         result: dict[str, Any] = {}
         # Kept OUTSIDE `result` — the tool relays `result` verbatim, a snapshot
         # object leaking into it would break the tool's JSON serialization.
@@ -349,6 +364,16 @@ class LabIntakeService:
                 result.update(ok=True, reason="already_collected")
                 captured.append(snapshot)
                 return snapshot, []
+            if (
+                not snapshot_deviations(snapshot)
+                and not finding_entries(snapshot)
+                and not (composed_ru and composed_uz)
+            ):
+                # F2-59 belt: an all-normal panel needs the live summary BEFORE
+                # anything is flipped or written.
+                result.update(ok=False, reason="composed_summary_required")
+                captured.append(snapshot)
+                return snapshot, []
             new_snap = snapshot.model_copy(
                 update={
                     "collected": True,
@@ -359,7 +384,15 @@ class LabIntakeService:
             result.update(ok=True)
             captured.append(new_snap)
             return new_snap, [
-                (LabEventType.COLLECTED, {"dialog_id": dialog_id}, operator_id)
+                (
+                    LabEventType.COLLECTED,
+                    {
+                        "dialog_id": dialog_id,
+                        "composed_ru": composed_ru,
+                        "composed_uz": composed_uz,
+                    },
+                    operator_id,
+                )
             ]
 
         await self._repo.apply_to_snapshot(send_id, mutate)
@@ -369,10 +402,19 @@ class LabIntakeService:
         if result.get("ok") and not snap.collected_reported:
             if "reason" not in result:
                 logger.info("lab_collected", send_id=send_id)
-            await self._report_collected(send_id, snap)
+            await self._report_collected(
+                send_id, snap, composed_ru=composed_ru, composed_uz=composed_uz
+            )
         return result
 
-    async def _report_collected(self, send_id: int, snap: LabSnapshot) -> None:
+    async def _report_collected(
+        self,
+        send_id: int,
+        snap: LabSnapshot,
+        *,
+        composed_ru: str | None = None,
+        composed_uz: str | None = None,
+    ) -> None:
         """Sink call AFTER the collected transaction committed (§D-4.1): the girl's
         card flips 🟢 with the deviations block. An INFRA failure is logged +
         swallowed (the `collected_reported` flag stays False → replayed on the next
@@ -405,6 +447,8 @@ class LabIntakeService:
                 send_id=send_id,
                 collected_on=business_today(),
                 deviations=[*numeric, *finding_entries(snap)],
+                composed_ru=composed_ru,
+                composed_uz=composed_uz,
             )
         except (
             asyncpg.PostgresError,
