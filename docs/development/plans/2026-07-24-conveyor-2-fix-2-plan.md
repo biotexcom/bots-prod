@@ -389,8 +389,8 @@ No colon, no role words — the ICON carries the role. Names come from the DB
 from __future__ import annotations
 
 import html
+from collections.abc import Mapping
 from types import MappingProxyType
-from typing import Mapping
 
 from libs.models.enums import SpeakerRole
 
@@ -409,8 +409,19 @@ SPEAKER_ICONS: Mapping[SpeakerRole, str] = MappingProxyType(
 
 def compose_relayed_speech(role: SpeakerRole, name: str, text: str) -> str:
     """HTML body for one relayed human message; caller sends with HTML."""
-    return f"{SPEAKER_ICONS[role]} <b>{html.escape(name)}</b>\n\n{html.escape(text)}"
+    # quote=False: a text node needs only < > & escaped — the default would turn
+    # every Uzbek apostrophe (ma'lumot, o'sha) into &#x27; noise.
+    return (
+        f"{SPEAKER_ICONS[role]} <b>{html.escape(name, quote=False)}</b>"
+        f"\n\n{html.escape(text, quote=False)}"
+    )
 ```
+
+  **Amended at Execute (2026-07-24):** the two `html.escape` calls carry
+  `quote=False` and the import is `collections.abc.Mapping` (repo convention; zero
+  `typing.Mapping` uses in the tree). The plan's own verbatim
+  `test_owner_format_verbatim` proved the default `quote=True` wrong — it renders
+  `ma&#x27;lumotsiz` for the owner's example.
 
   NOTE the manager icon is 👩 + ZWJ + 💼 — write the literal `"👩‍💼"` in code; the
   escape above only documents the sequence.
