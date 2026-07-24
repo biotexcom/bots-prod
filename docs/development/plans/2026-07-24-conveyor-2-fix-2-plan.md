@@ -1074,6 +1074,11 @@ async def restore_pending_confirm_keyboards(
   tooling.dry.symbols.build_symbols`; run the three repo gates → PASS.
 - [ ] **Step 6:** commit `"fix-2 T5: group_confirm module — blue button, files shapes, lift/restore (F2-53)"`.
 
+**Amended at Execute (2026-07-24):** the two `# noqa: PLR0913` in the plan's code
+literal are DEAD — both signatures land at exactly 8 params (the house cap), so ruff
+RUF100 reds them; shipped without. `send_llm_text`/`_send_one` likewise stay under the
+cap with `reply_parameters` added. No other deviation.
+
 **DoD:** all shapes covered by tests incl. carrier-last invariant. **Risk:** GroupSender
 signature growth — additive kwargs, no caller breaks.
 
