@@ -18,6 +18,21 @@ class ManagerRole(StrEnum):
     ACCOUNTANT = "accountant"
 
 
+class SpeakerRole(StrEnum):
+    """Who wrote a relayed/prefixed line, as brains and the speech composer read
+    it (owner 2026-07-15: English enum values, never string literals). Moved from
+    apps.doctor at fix-2 (F2-45 — the libs-side composer keys its icon map on it);
+    LAB_OPERATOR joined then (the 🔬 half of the icon set). Rights are a separate
+    question (`verdict_rights`)."""
+
+    DOCTOR = "doctor"
+    CHIEF_DOCTOR = "chief_doctor"
+    NURSE = "nurse"
+    MANAGER = "manager"
+    OWNER = "owner"
+    LAB_OPERATOR = "lab_operator"
+
+
 class Surface(StrEnum):
     """Which BRAIN is running. The MCP gate's second axis (design §5) and the
     `SurfaceConfig` registry key. Conduit tools are gated by surface, not by the

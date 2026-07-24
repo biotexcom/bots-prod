@@ -220,8 +220,12 @@ def test_speaker_role_vocabulary_is_pinned_to_the_enum() -> None:
     # would mis-read who is speaking.
     from apps.doctor.models.enums import SpeakerRole
 
+    # F2-45: LAB_OPERATOR exists for the speech composer's icon map; the doctor
+    # speaker prefix can never emit it (resolve_speaker returns doctor-group
+    # roles only), so the doctor brain has no duty to name it.
+    prefix_roles = set(SpeakerRole) - {SpeakerRole.LAB_OPERATOR}
     text = _brain_text()
-    for role in SpeakerRole:
+    for role in prefix_roles:
         assert f"`{role.value}`" in text, f"brain never names the `{role.value}` role"
 
 

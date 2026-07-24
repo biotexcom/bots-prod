@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from enum import StrEnum
 
+# fix-2 F2-45: moved to libs (composer icon map); re-exported for consumers.
+from libs.models.enums import SpeakerRole as SpeakerRole
+
 
 class DoctorGroupLabel(StrEnum):
     """Which doctor group a Telegram chat is (doctor 1 vs doctor 2)."""
@@ -18,19 +21,6 @@ class DoctorDutyKind(StrEnum):
     SURROGATE_VERDICT = "surrogate_verdict"
     DONOR_VERDICT = "donor_verdict"
     VERDICT_OVERRIDE = "verdict_override"
-
-
-class SpeakerRole(StrEnum):
-    """Who wrote a line in a doctor group, as the BRAIN reads it in the
-    `[HH:MM #id] Name (role)` prefix (ф5а, owner 2026-07-15: English enum values,
-    never string literals). Rights are a separate question (`verdict_rights`) —
-    a manager or the owner is a legal speaker and still cannot decide."""
-
-    DOCTOR = "doctor"
-    CHIEF_DOCTOR = "chief_doctor"
-    NURSE = "nurse"
-    MANAGER = "manager"
-    OWNER = "owner"
 
 
 class RoundKind(StrEnum):
