@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: a14bec63 · symbols 165 · documented 82 · undocumented 83 -->
+<!-- generated: 22c1441d · symbols 165 · documented 82 · undocumented 83 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:175`
@@ -13,7 +13,7 @@
 ## build
 `build_expected_line(empty_slot_labels, last_file_age_s) -> str` — Compose the lab ОЖИДАЕТСЯ line from the still-empty panel slots and the · `apps/lab/services/expected_line.py:19`
 `build_initial_snapshot(program, passport_name) -> LabSnapshot` — One empty `Slot` per panel item — the first-intake STATE. · `apps/lab/models/snapshot.py:98`
-`build_lab_batch_runner(container) -> TopicBatchRunner` — Register-per-surface runner: the conductor calls this with one topic's · `apps/lab/features/dialog/runner.py:297`
+`build_lab_batch_runner(container) -> TopicBatchRunner` — Register-per-surface runner: the conductor calls this with one topic's · `apps/lab/features/dialog/runner.py:299`
 
 ## cancel
 `cancel_send(send_id, reason) -> None` · `apps/lab/adapters/lab_link.py:53`

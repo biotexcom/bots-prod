@@ -794,6 +794,12 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
                 thread_id=thread_id,
                 flow_run_id=flow_run_id,
                 initiator_id=int(data.get("initiator_id") or cb.from_user.id),
+                # group_sender deliberately omitted (fix-1 T5): this handler is
+                # AT the handlers.md §2 five-dep cap and its container.get count
+                # is at its shrink-only pin, so neither wiring route is open
+                # here. The press path runs silent_failure=True, so its only
+                # group send is the rare «saved but the screen is stale»
+                # fallback — unchanged from today. Residual noted for fix-4.
             ),
             tool_context=tool_context,
             outcome_ok=outcome_ok,

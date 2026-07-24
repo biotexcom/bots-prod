@@ -28,7 +28,7 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from libs.core.i18n import current_lang
 from libs.core.uzbek_latin import guard_uzbek_latin
@@ -50,6 +50,7 @@ from libs.llm.mcp.registry import ToolContext
 
 if TYPE_CHECKING:
     from libs.llm.capture.recorder import DialogHandle
+    from libs.telegram.group_sender import GroupSender
 from libs.middleware.dialog.content_filter import (
     ContentFilterMiddleware,
     ContentRule,
@@ -143,6 +144,11 @@ class BrainTurnDeps:
     # engine does not wrap it: a fate-write failure must never un-post the
     # already-visible reply (G4 human-first).
     observer_seam: ObserverSeam | None = None
+    # fix-1 F2-21 residue: the flood-aware gateway for GROUP traffic. Set by
+    # the two GROUP runners ONLY; DM surfaces leave it None and keep sending
+    # through `bot` byte-identically. When set, every engine reply/banner into
+    # the group queues through it instead of a raw `bot.send_*`.
+    group_sender: GroupSender | None = None
 
 
 async def _open_capture(deps: BrainTurnDeps) -> DialogHandle | None:
@@ -310,43 +316,90 @@ async def _send_reply(
             body,
             reply_markup=keyboard,
             message_thread_id=deps.target.thread_id,
+            sender=deps.group_sender,
         )
         return [m.message_id for m in msgs]
     caption = md_to_telegram_html(body)
     if len(caption) <= _CAPTION_MAX:
-        msg = await deps.bot.send_photo(
-            chat_id=deps.target.chat_id,
-            photo=photo_id,
+        msg = await _send_photo(
+            deps,
+            photo_id,
             caption=caption,
             parse_mode="HTML",
             reply_markup=keyboard,
-            message_thread_id=deps.target.thread_id,
         )
         return [msg.message_id]
-    photo_msg = await deps.bot.send_photo(
-        chat_id=deps.target.chat_id,
-        photo=photo_id,
-        message_thread_id=deps.target.thread_id,
-    )
+    photo_msg = await _send_photo(deps, photo_id)
     msgs = await send_llm_text(
         deps.bot,
         deps.target.chat_id,
         body,
         reply_markup=keyboard,
         message_thread_id=deps.target.thread_id,
+        sender=deps.group_sender,
     )
     return [photo_msg.message_id, *(m.message_id for m in msgs)]
+
+
+async def _send_photo(
+    deps: BrainTurnDeps,
+    photo_id: str,
+    *,
+    caption: str | None = None,
+    parse_mode: str | None = None,
+    reply_markup: InlineKeyboardMarkup | None = None,
+) -> Message:
+    """One photo out — through the flood-aware gateway for GROUP traffic
+    (fix-1 F2-21), raw `bot` on DM surfaces."""
+    if deps.group_sender is not None:
+        assert deps.target.thread_id is not None
+        return await deps.group_sender.send_photo(
+            deps.target.chat_id,
+            photo_id,
+            message_thread_id=deps.target.thread_id,
+            caption=caption,
+            parse_mode=parse_mode,
+            reply_markup=reply_markup,
+        )
+    return await deps.bot.send_photo(
+        chat_id=deps.target.chat_id,
+        photo=photo_id,
+        caption=caption,
+        parse_mode=parse_mode,
+        reply_markup=reply_markup,
+        message_thread_id=deps.target.thread_id,
+    )
+
+
+async def _send_plain(
+    deps: BrainTurnDeps,
+    text: str,
+    reply_markup: InlineKeyboardMarkup | None = None,
+) -> Message:
+    """One plain (already-final) text out — through the flood-aware gateway for
+    GROUP traffic (fix-1 F2-21), raw `bot` on DM surfaces. Groups are
+    silent-failure today, but a future non-silent group banner must not
+    raw-send into the shared 20/min budget."""
+    if deps.group_sender is not None:
+        assert deps.target.thread_id is not None
+        return await deps.group_sender.send_message(
+            deps.target.chat_id,
+            message_thread_id=deps.target.thread_id,
+            text=text,
+            reply_markup=reply_markup,
+        )
+    return await deps.bot.send_message(
+        chat_id=deps.target.chat_id,
+        text=text,
+        reply_markup=reply_markup,
+        message_thread_id=deps.target.thread_id,
+    )
 
 
 async def _send_banner(
     deps: BrainTurnDeps, text: str, category: ErrorCategory | None
 ) -> None:
-    msg = await deps.bot.send_message(
-        chat_id=deps.target.chat_id,
-        text=text,
-        reply_markup=_banner_keyboard(category),
-        message_thread_id=deps.target.thread_id,
-    )
+    msg = await _send_plain(deps, text, _banner_keyboard(category))
     await append_dialog_msgs(deps.state, [msg.message_id])
 
 
@@ -368,11 +421,8 @@ async def feed_input(
     except Exception:
         logger.exception("brain_dialog_input_failed", **log_extra)
         try:
-            msg = await deps.bot.send_message(
-                chat_id=deps.target.chat_id,
-                text=FlowPrompts.brain_input_failed(),
-                reply_markup=_cancel_keyboard(),
-                message_thread_id=deps.target.thread_id,
+            msg = await _send_plain(
+                deps, FlowPrompts.brain_input_failed(), _cancel_keyboard()
             )
             await append_dialog_msgs(deps.state, [msg.message_id])
         except Exception:
@@ -843,11 +893,7 @@ async def _confirm_turn_body(
             # real dispatch holds for render failures too, not just transport).
             logger.exception("brain_dialog_success_render_failed", **log_extra)
             try:
-                await deps.bot.send_message(
-                    chat_id=deps.target.chat_id,
-                    text=FlowPrompts.brain_saved_screen_stale(),
-                    message_thread_id=deps.target.thread_id,
-                )
+                await _send_plain(deps, FlowPrompts.brain_saved_screen_stale())
             except Exception:
                 # The human got NOTHING after a REAL dispatch — must be visible.
                 logger.error("brain_dialog_fallback_send_failed", **log_extra)

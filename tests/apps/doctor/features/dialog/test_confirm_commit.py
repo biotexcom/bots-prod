@@ -49,6 +49,7 @@ from libs.flows.topic_turns import (
     TopicTurnQueue,
 )
 from libs.llm.mcp.registry import ToolContext
+from libs.telegram.group_sender import GroupSender
 from libs.templates.observer import ObserverTemplates
 from libs.templates.topic_group import TopicGroupTemplates
 from tests.mock_server.helpers import topic_storage_key
@@ -169,6 +170,12 @@ class _Deps(Provider):
     @provide(scope=Scope.APP)
     def relay_executor(self) -> RelayExecutor:
         return cast(RelayExecutor, self._m["relay_executor"])
+
+    @provide(scope=Scope.APP)
+    def group_sender(self) -> GroupSender:
+        # fix-1 F2-21: the confirm path hands the engine the flood-aware
+        # gateway, so the container must serve one.
+        return cast(GroupSender, self._m.get("group_sender") or AsyncMock())
 
 
 def _conductor() -> TopicTurnConductor:

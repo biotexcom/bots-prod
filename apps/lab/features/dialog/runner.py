@@ -162,6 +162,7 @@ def _deps(  # noqa: PLR0913 — one seam bundle per engine turn (f7 +2 observer 
     state: FSMContext,
     thread_id: int | None,
     data: dict[str, Any],
+    group_sender: GroupSender,
     expected: str = "",
     observer_seam: ObserverSeam | None = None,
 ) -> BrainTurnDeps:
@@ -185,6 +186,7 @@ def _deps(  # noqa: PLR0913 — one seam bundle per engine turn (f7 +2 observer 
             context=context,
         ),
         observer_seam=observer_seam,
+        group_sender=group_sender,
     )
 
 
@@ -408,6 +410,7 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 state=state,
                 thread_id=thread_id,
                 data=data,
+                group_sender=await request.get(GroupSender),
                 expected=expected,
                 observer_seam=observer_seam,
             )

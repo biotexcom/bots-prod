@@ -103,6 +103,7 @@ def _deps(  # noqa: PLR0913 — one seam bundle per engine turn (f7 +2 observer 
     thread_id: int,
     flow_run_id: str,
     initiator_id: int,
+    group_sender: GroupSender | None = None,
     expected: str = "",
     observer_seam: ObserverSeam | None = None,
 ) -> BrainTurnDeps:
@@ -131,6 +132,7 @@ def _deps(  # noqa: PLR0913 — one seam bundle per engine turn (f7 +2 observer 
             context=context,
         ),
         observer_seam=observer_seam,
+        group_sender=group_sender,
     )
 
 
@@ -330,6 +332,7 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 thread_id=key.thread_id or 0,
                 flow_run_id=flow_run_id,
                 initiator_id=int(data["initiator_id"]),
+                group_sender=sender,
                 expected=expected,
                 observer_seam=ObserverSeam(on_reply_posted=fate_hook),
             )

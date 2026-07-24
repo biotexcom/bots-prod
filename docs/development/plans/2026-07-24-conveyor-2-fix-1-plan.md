@@ -1096,6 +1096,20 @@ def test_group_runners_pass_group_sender() -> None:
 byte-identical; both runners pinned by the drift test. **Risk/rollback:** additive
 optional field — revert removes the wiring.
 
+**AMENDED at Execute 2026-07-24 (dev-execute §5) — a THIRD construction site.**
+The plan named two `BrainTurnDeps(` sites (the two runners); there is a third:
+`apps/doctor/features/dialog/handlers.py:789` builds one for the ✅ CONFIRM path via
+the same `_deps()`. It could not be wired: that handler is already AT the
+handlers.md §2 five-`FromDishka` cap, and the file's `container.get` count is at its
+shrink-only pin (`tests/test_rule_guards_drift.py::_CONTAINER_GET_PINS` — a 6th call
+goes red BY DESIGN). Both clean routes are therefore closed at that site. Resolution:
+`_deps(group_sender=…)` is OPTIONAL (defaults None), the confirm site omits it with an
+explaining comment, and its behaviour is UNCHANGED from today. **Residual (honest):**
+the confirm path runs `silent_failure=True`, so its only group send is the rare
+«saved but the screen is stale» fallback — that one message still goes raw. Not a
+regression (it is today's behaviour), but F2-21 is not 100% closed until that site is
+wired; the natural slot is fix-4, which reworks the doctor render path anyway.
+
 ---
 
 ### Task 6: The ONE brain→human formatting boundary (F2-63)

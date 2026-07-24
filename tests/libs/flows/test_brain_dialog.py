@@ -27,6 +27,7 @@ from libs.flows.brain_dialog import (
     BrainDialogSG,
     BrainTurnDeps,
     DialogTarget,
+    ObserverSeam,
     confirm_turn,
     feed_input,
 )
@@ -1162,3 +1163,52 @@ def test_human_line_in_double_brackets_is_kept() -> None:
     opening with [[« is not marker debris (over-strip guard, grill §5.3)."""
     text = "[[«цитата» — человеческая строка]]"
     assert scrub_marker_fragments(text, {}) == text
+
+
+# ---- fix-1 T5: engine group sends ride GroupSender (F2-21 residue) ------------
+
+
+def _deps_with(**overrides: Any) -> BrainTurnDeps:
+    """A BrainTurnDeps with the engine_deps defaults, overridable per test."""
+    base: dict[str, Any] = {
+        "bot": AsyncMock(),
+        "manager": AsyncMock(),
+        "state": FSMContext(
+            storage=MemoryStorage(),
+            key=StorageKey(bot_id=1, chat_id=1, user_id=1),
+        ),
+        "target": DialogTarget(chat_id=1),
+        "dialog_key": 1,
+        "output_language": None,
+    }
+    return BrainTurnDeps(**{**base, **overrides})
+
+
+async def test_group_reply_rides_group_sender() -> None:
+    """F2-21 residue: no raw bot.send_* toward a forum group — the engine's
+    replies queue through the ONE flood-aware gateway."""
+    bot = AsyncMock()
+    sender = AsyncMock()
+    sender.send_message.return_value = MagicMock(message_id=5)
+    deps = _deps_with(
+        bot=bot,
+        target=DialogTarget(chat_id=-100123, thread_id=42),
+        observer_seam=ObserverSeam(on_reply_posted=AsyncMock()),
+        group_sender=sender,
+    )
+    ids = await brain_dialog._send_reply(deps, "**ответ**", None, None)
+    assert ids == [5]
+    bot.send_message.assert_not_awaited()
+    kwargs = sender.send_message.await_args.kwargs
+    assert kwargs["message_thread_id"] == 42
+    assert kwargs["parse_mode"] == "HTML"
+    assert "<b>ответ</b>" in kwargs["text"]
+
+
+async def test_dm_reply_still_uses_bot() -> None:
+    bot = AsyncMock()
+    bot.send_message.return_value = MagicMock(message_id=6)
+    deps = _deps_with(bot=bot, target=DialogTarget(chat_id=777))
+    ids = await brain_dialog._send_reply(deps, "ответ", None, None)
+    assert ids == [6]
+    bot.send_message.assert_awaited_once()
