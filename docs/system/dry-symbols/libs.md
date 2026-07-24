@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: e07bb7f9 · symbols 644 · documented 371 · undocumented 273 -->
+<!-- generated: 57df29f6 · symbols 649 · documented 376 · undocumented 273 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -23,12 +23,12 @@
 `append_dialog_msgs(state, msg_ids) -> None` — Track BOT messages for the eventual collapse; the LAST bot message is · `libs/flows/brain_dialog.py:290`
 
 ## brain
-`brain_could_not_process() -> str` — Brain-dialog generic failure banner (engine last-resort + unknown). · `libs/templates/flows.py:88`
-`brain_doing() -> str` — Instant ✅ toast FALLBACK when the brain skipped its [[TOAST: …]] · `libs/templates/flows.py:113`
-`brain_entry_prompt() -> str` — Brain-dialog entry line (1c §4.4) — the «»-quoted bold invitation; · `libs/templates/flows.py:79`
-`brain_input_failed() -> str` — F2-38 item 3 — the inbound path died even after retries: never dead · `libs/templates/flows.py:96`
-`brain_saved_screen_stale() -> str` — ✅ outcome IS committed but the success render (collapse / fresh · `libs/templates/flows.py:119`
-`brain_send_file_or_text() -> str` — Content-rule reply for a disallowed type in a brain dialog (C8). · `libs/templates/flows.py:105`
+`brain_could_not_process() -> str` — Brain-dialog generic failure banner (engine last-resort + unknown). · `libs/templates/flows.py:94`
+`brain_doing() -> str` — Instant ✅ toast FALLBACK when the brain skipped its [[TOAST: …]] · `libs/templates/flows.py:119`
+`brain_entry_prompt() -> str` — Brain-dialog entry line (1c §4.4) — the «»-quoted bold invitation; · `libs/templates/flows.py:85`
+`brain_input_failed() -> str` — F2-38 item 3 — the inbound path died even after retries: never dead · `libs/templates/flows.py:102`
+`brain_saved_screen_stale() -> str` — ✅ outcome IS committed but the success render (collapse / fresh · `libs/templates/flows.py:125`
+`brain_send_file_or_text() -> str` — Content-rule reply for a disallowed type in a brain dialog (C8). · `libs/templates/flows.py:111`
 `brain_version_at_boot(repo_root) -> str` — The git sha of the brain rules (`ai/`) at boot — stamped on every raise · `libs/flows/observer_proposals.py:950`
 
 ## build
@@ -90,14 +90,14 @@
 ## confirm
 `confirm_keyboard() -> InlineKeyboardMarkup` — Public alias of the engine's confirm keyboard (f7 §4.3): a tool-raised · `libs/flows/brain_dialog.py:246`
 `confirm_label() -> str` · `libs/templates/flows.py:56`
-`confirm_question() -> str` · `libs/templates/flows.py:64`
+`confirm_question() -> str` · `libs/templates/flows.py:70`
 `confirm_turn(deps, tool_context, outcome_ok, on_success, log_extra, silent_failure, on_failure) -> None` — ✅: state → committing FIRST (handlers-potential.md §33), send one `CONFIRMED` · `libs/flows/brain_dialog.py:805`
 
 ## create
 `create_ad_contact_on_conn(conn, name, age, source, assigned_to, has_uz_phone) -> int` · `libs/ad_intake/protocols.py:26`
 `create_ad_contact_on_conn(conn, name, age, source, assigned_to, has_uz_phone) -> int` · `libs/ad_intake/repo.py:124`
 `create_date_picker_router(config) -> Router` — Build the Router with the FSM entry handler ONLY. · `libs/flows/date_picker.py:115`
-`create_forum_topic(chat_id, name, icon_color, icon_custom_emoji_id) -> ForumTopic` · `libs/telegram/group_sender.py:317`
+`create_forum_topic(chat_id, name, icon_color, icon_custom_emoji_id) -> ForumTopic` · `libs/telegram/group_sender.py:328`
 `create_forum_topic(chat_id, name, icon_color, icon_custom_emoji_id) -> ForumTopic` · `libs/topics/topic_service.py:57`
 `create_preconfirm_router(config) -> Router` · `libs/flows/preconfirm.py:156`
 `create_scheduler() -> AsyncIOScheduler` · `libs/scheduler/scheduler.py:39`
@@ -105,7 +105,7 @@
 
 ## delete
 `delete(key) -> None` · `libs/llm/engine/redis_session_store.py:81`
-`delete_forum_topic(chat_id, message_thread_id) -> None` · `libs/telegram/group_sender.py:357`
+`delete_forum_topic(chat_id, message_thread_id) -> None` · `libs/telegram/group_sender.py:368`
 `delete_forum_topic(chat_id, message_thread_id) -> bool | None` · `libs/topics/topic_service.py:66`
 `delete_key(key, generation) -> bool` — Generation-guarded delete. False on 412 PreconditionFailed (the · `libs/storage/blob.py:24`
 `delete_key(key, generation) -> bool` · `libs/storage/gcs.py:59`
@@ -137,15 +137,15 @@
 `dump() -> str` — Serialize to the JSON string stored in the Redis LIST. · `libs/flows/topic_turns.py:141`
 
 ## edit
-`edit_forum_topic(chat_id, message_thread_id, name, icon_custom_emoji_id) -> None` · `libs/telegram/group_sender.py:336`
-`edit_general_forum_topic(chat_id, name) -> None` · `libs/telegram/group_sender.py:374`
+`edit_forum_topic(chat_id, message_thread_id, name, icon_custom_emoji_id) -> None` · `libs/telegram/group_sender.py:347`
+`edit_general_forum_topic(chat_id, name) -> None` · `libs/telegram/group_sender.py:385`
 `edit_general_forum_topic(chat_id, name) -> bool | None` · `libs/topics/topic_service.py:72`
 `edit_keyboard(bot, chat_id, message_id, reply_markup) -> None` — Edit only the keyboard without touching message text. · `libs/telegram/edit_message.py:72`
 `edit_label() -> str` · `libs/templates/flows.py:60`
 `edit_message(bot, chat_id, message_id, text, reply_markup, parse_mode) -> None` — Edit an existing bot message. Log+return on recoverable errors. · `libs/telegram/edit_message.py:24`
-`edit_message_caption(chat_id, message_id, caption, parse_mode, reply_markup) -> None` · `libs/telegram/group_sender.py:261`
-`edit_message_reply_markup(chat_id, message_id, reply_markup) -> None` · `libs/telegram/group_sender.py:285`
-`edit_message_text(chat_id, message_id, text, parse_mode, reply_markup) -> None` · `libs/telegram/group_sender.py:237`
+`edit_message_caption(chat_id, message_id, caption, parse_mode, reply_markup) -> None` · `libs/telegram/group_sender.py:272`
+`edit_message_reply_markup(chat_id, message_id, reply_markup) -> None` · `libs/telegram/group_sender.py:296`
+`edit_message_text(chat_id, message_id, text, parse_mode, reply_markup) -> None` · `libs/telegram/group_sender.py:248`
 
 ## error
 `error_auth() -> str` · `libs/templates/claude_banners.py:89`
@@ -172,7 +172,7 @@
 
 ## flow
 `flow_cancel_label() -> str` · `libs/templates/flows.py:45`
-`flow_prompt_text_input(_telegram_id, _entity_id, _lang) -> str` — Phase S13 sub-scope E — single async prompt for all text-input flows. · `libs/templates/flows.py:130`
+`flow_prompt_text_input(_telegram_id, _entity_id, _lang) -> str` — Phase S13 sub-scope E — single async prompt for all text-input flows. · `libs/templates/flows.py:136`
 
 ## format
 `format_anketa_block(title, name, city, age, height, weight, children_count, cesarean_count, blood_type, phones) -> str` — Title + phone block + label-per-line anketa. Used by BOTH cards. · `libs/templates/anketa_block.py:45`
@@ -206,12 +206,16 @@
 `girls_with_unseen(manager_id) -> int` · `libs/repositories/unseen_lab_messages.py:79`
 `girls_with_unseen(manager_id) -> int` · `libs/repositories/unseen_lab_messages.py:70`
 
+## group
+`group_confirm_keyboard() -> InlineKeyboardMarkup` — The ONE blue «Подтвердить» (F2-53 §3) — no edit, no cancel; the press · `libs/flows/group_confirm.py:36`
+`group_confirm_label() -> str` — The ONE blue group confirm button (F2-53 §3) — both halves · `libs/templates/flows.py:64`
+
 ## has
 `has_newer_than(key, batch_size) -> bool` — The rebuild-before-send probe (shared by every batch runner): lines · `libs/flows/topic_turns.py:238`
 `has_uz_number(phones) -> bool` — True if any phone in the list is a dialable Uzbek number. · `libs/core/phone.py:120`
 
 ## hide
-`hide_general_forum_topic(chat_id) -> None` · `libs/telegram/group_sender.py:367`
+`hide_general_forum_topic(chat_id) -> None` · `libs/telegram/group_sender.py:378`
 `hide_general_forum_topic(chat_id) -> bool | None` · `libs/topics/topic_service.py:70`
 
 ## insert
@@ -287,6 +291,10 @@
 `pending_of_kind(chat_id, thread_id, kind) -> ProposalRow | None` — The topic's pending proposal of one kind (the supersede subject). · `libs/flows/observer_proposals.py:532`
 `pending_of_kind(chat_id, thread_id, kind) -> ProposalRow | None` — The topic's pending proposal of one kind (the supersede subject). · `libs/flows/observer_protocols.py:56`
 
+## post
+`post_file_albums(sender, chat_id, thread_id, files) -> list[int]` — Post the pairs directly under the current message: a single file → one · `libs/telegram/media_albums.py:63`
+`post_group_confirm(bot, sender, chat_id, thread_id, body_md, files, keyboard, reply_parameters) -> list[int]` — Post one group confirm in the owner's shapes; the keyboard carrier is · `libs/flows/group_confirm.py:47`
+
 ## put
 `put_file(path, key, mime) -> str` — Upload the file at `path` under `key`; return its gs:// URI. · `libs/storage/blob.py:11`
 `put_file(path, key, mime) -> str` · `libs/storage/gcs.py:35`
@@ -361,10 +369,10 @@
 ## send
 `send(telegram_id, question, remember, on_init, tool_context, media, capture) -> AsyncGenerator[StreamEvent]` · `libs/llm/engine/claude_process_manager.py:475`
 `send_and_track(bot, chat_id, text, message_thread_id, kwargs) -> int` — Send a message and track its ID. Returns message_id. · `libs/telegram/message_tracker.py:34`
-`send_document(chat_id, document, message_thread_id, caption, parse_mode) -> Message` · `libs/telegram/group_sender.py:173`
 `send_document(chat_id, document, message_thread_id, caption, parse_mode) -> Message` · `libs/topics/topic_service.py:107`
-`send_llm_text(bot, chat_id, text, reply_markup, message_thread_id, sender) -> list[Message]` — Send `text` (LLM Markdown) as one or more HTML messages. Returns every · `libs/telegram/llm_message.py:121`
-`send_media_group(chat_id, media, message_thread_id) -> list[Message]` — Post an album (2–10 items) as one paced group send. Telegram album · `libs/telegram/group_sender.py:215`
+`send_document(chat_id, document, message_thread_id, caption, parse_mode, reply_markup, reply_parameters) -> Message` · `libs/telegram/group_sender.py:173`
+`send_llm_text(bot, chat_id, text, reply_markup, message_thread_id, sender, reply_parameters) -> list[Message]` — Send `text` (LLM Markdown) as one or more HTML messages. Returns every · `libs/telegram/llm_message.py:124`
+`send_media_group(chat_id, media, message_thread_id, reply_parameters) -> list[Message]` — Post an album (2–10 items) as one paced group send. Telegram album · `libs/telegram/group_sender.py:223`
 `send_message(chat_id, message_thread_id, text, parse_mode, reply_markup) -> Message` · `libs/topics/topic_service.py:76`
 `send_message(chat_id, message_thread_id, text, parse_mode, reply_markup, reply_parameters) -> Message` · `libs/telegram/group_sender.py:125`
 `send_named_dm(bot, chat_id, text, files) -> list[int]` — Deliver `text` + `files` as a named DM per locked rule 8. Returns the · `libs/telegram/dm_files.py:34`
@@ -372,8 +380,8 @@
 `send_photo(chat_id, photo, message_thread_id, caption, parse_mode, reply_markup, reply_parameters) -> Message` · `libs/telegram/group_sender.py:148`
 `send_text() -> str` · `libs/templates/content_filter.py:24`
 `send_text_formal() -> str` — Polite вы-form variant for PUBLIC text steps (ad intake). · `libs/templates/content_filter.py:31`
-`send_video(chat_id, video, message_thread_id, caption, parse_mode) -> Message` · `libs/telegram/group_sender.py:194`
 `send_video(chat_id, video, message_thread_id, caption, parse_mode) -> Message` · `libs/topics/topic_service.py:97`
+`send_video(chat_id, video, message_thread_id, caption, parse_mode, reply_markup, reply_parameters) -> Message` · `libs/telegram/group_sender.py:198`
 
 ## set
 `set_category(file_id, category) -> None` · `libs/files/repo.py:72`
@@ -410,7 +418,7 @@
 `state(name) -> State` · `libs/flows/text_input_llm.py:117`
 
 ## stop
-`stop() -> None` — Drain up to DRAIN_TIMEOUT_S, then cancel workers + leftover futures. · `libs/telegram/group_sender.py:382`
+`stop() -> None` — Drain up to DRAIN_TIMEOUT_S, then cancel workers + leftover futures. · `libs/telegram/group_sender.py:393`
 `stop(telegram_id, reason) -> None` · `libs/llm/engine/claude_process_manager.py:334`
 `stop_all() -> None` · `libs/llm/engine/claude_process_manager.py:367`
 `stop_background(telegram_id, reason) -> None` · `libs/llm/engine/claude_process_manager.py:357`
@@ -494,7 +502,8 @@
 `jump_link(group_id, thread_id) -> str` — Deep link into a private-supergroup topic (members only). · `libs/telegram/board_card.py:41`
 `latinize_uzbek(text) -> str` — Replace every Cyrillic character with its Uzbek-Latin form. · `libs/core/uzbek_latin.py:117`
 `leave_claude_surface(tid, managers, operator_id, after, capture_outcome) -> None` — Unified catch-all cleanup (design §4.1/§2.3): cancel the in-flight runner · `libs/llm/engine/claude_runner.py:281`
-`llm_processing_toast() -> str` · `libs/templates/flows.py:72`
+`lift_pending_confirm_keyboards(proposals, sender, chat_id, thread_id) -> None` — F2-53 §4 first half: a new batch is being judged — lift every pending · `libs/flows/group_confirm.py:200`
+`llm_processing_toast() -> str` · `libs/templates/flows.py:78`
 `log_claude_error(classified, event, fields) -> None` — ONE choke point for Claude-error logging (design §2.5): always · `libs/templates/claude_banners.py:49`
 `md_to_telegram_html(text) -> str` — Escape `text`, then convert the **bold** / *italic* / `code` subset, · `libs/telegram/markdown_html.py:57`
 `move_to_trash_on_conn(conn, contact_id, reason, by) -> None` · `libs/repositories/protocols.py:85`
@@ -508,8 +517,7 @@
 `peek(key, limit) -> tuple[TopicLine, ...]` — The first `limit` buffered lines, oldest first — WITHOUT removing them. · `libs/flows/topic_turns.py:222`
 `period_picker_title() -> str` · `libs/templates/report_picker.py:24`
 `pick_least_recently_assigned(seats) -> ManagerSeat | None` — Pick the seat assigned an ad lead least recently. · `libs/ad_intake/round_robin.py:12`
-`pin_chat_message(chat_id, message_id, disable_notification) -> None` · `libs/telegram/group_sender.py:304`
-`post_file_albums(sender, chat_id, thread_id, files) -> list[int]` — Post the pairs directly under the current message: a single file → one · `libs/telegram/media_albums.py:63`
+`pin_chat_message(chat_id, message_id, disable_notification) -> None` · `libs/telegram/group_sender.py:315`
 `press_owner_toast(name) -> str` — Wrong-presser toast on ✅/✏️/◀ (f8a §4.1 R2) — shown ONLY to registry · `libs/templates/observer.py:15`
 `primary_phone(phones) -> str` · `libs/models/contact_phone.py:25`
 `process_selection(query, data) -> tuple[bool, datetime | None]` · `libs/telegram/calendar.py:271`
@@ -519,6 +527,7 @@
 `rebuild_from_files(group_id, thread_id, files) -> None` — Re-post each file by `file_id`. A stale id → a · `libs/topics/topic_service.py:264`
 `recompute(telegram_id) -> bool` · `libs/repositories/protocols.py:140`
 `report_window(kind) -> tuple[date, date]` — Inclusive (start, end) for a fixed window, in Tashkent business time. · `libs/reporting/report_window.py:30`
+`restore_pending_confirm_keyboards(proposals, sender, chat_id, thread_id, log_extra) -> int` — F2-53 §4 second half: the re-judged turn changed nothing (SILENT / a · `libs/flows/group_confirm.py:223`
 `return_to_queue_fields_on_conn(conn, contact_id, status, available_from) -> None` · `libs/repositories/protocols.py:99`
 `reupload_once(limit) -> int` · `libs/files/reconcile.py:70`
 `route_vision_read(mime, category, surface) -> VisionRoute` · `libs/vision/route.py:76`
@@ -529,7 +538,7 @@
 `size(key) -> int` — How many lines are currently buffered for the topic. · `libs/flows/topic_turns.py:234`
 `slot() -> asyncio.Semaphore` — The bounded semaphore to hold for one CLI call: · `libs/llm/engine/claude_pool.py:30`
 `start_calendar(year, month, extra_rows) -> InlineKeyboardMarkup` · `libs/telegram/calendar.py:119`
-`static_prompt(getter) -> AsyncStrGetter` — Adapt a sync no-arg bilingual template method to `AsyncStrGetter`. · `libs/templates/flows.py:145`
+`static_prompt(getter) -> AsyncStrGetter` — Adapt a sync no-arg bilingual template method to `AsyncStrGetter`. · `libs/templates/flows.py:151`
 `styled_button(text, callback_data, url, style) -> InlineKeyboardButton` · `libs/telegram/colored_button.py:26`
 `surface_config(surface) -> SurfaceConfig` · `libs/llm/engine/normalizer_surface.py:75`
 `text_input() -> str` — Universal text-input prompt — `«Введите текст…»` / `«Matn kiriting…»`. · `libs/templates/flows.py:29`

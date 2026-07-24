@@ -15,7 +15,7 @@ import structlog
 from aiogram import Bot
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.types import InlineKeyboardMarkup, Message
+from aiogram.types import InlineKeyboardMarkup, Message, ReplyParameters
 
 from libs.telegram.markdown_html import md_to_telegram_html
 
@@ -83,6 +83,7 @@ async def _send_one(
     reply_markup: InlineKeyboardMarkup | None,
     message_thread_id: int | None,
     sender: GroupSender | None = None,
+    reply_parameters: ReplyParameters | None = None,
 ) -> Message:
     async def _dispatch(*, text: str, parse_mode: str | None) -> Message:
         if sender is not None:
@@ -96,6 +97,7 @@ async def _send_one(
                 text=text,
                 parse_mode=parse_mode,
                 reply_markup=reply_markup,
+                reply_parameters=reply_parameters,
             )
         return await bot.send_message(
             chat_id=chat_id,
@@ -103,6 +105,7 @@ async def _send_one(
             parse_mode=parse_mode,
             reply_markup=reply_markup,
             message_thread_id=message_thread_id,
+            reply_parameters=reply_parameters,
         )
 
     html_body = md_to_telegram_html(chunk)
@@ -126,12 +129,15 @@ async def send_llm_text(
     reply_markup: InlineKeyboardMarkup | None = None,
     message_thread_id: int | None = None,
     sender: GroupSender | None = None,
+    reply_parameters: ReplyParameters | None = None,
 ) -> list[Message]:
     """Send `text` (LLM Markdown) as one or more HTML messages. Returns every
     sent Message in order. `reply_markup` is attached to the LAST message only;
     `message_thread_id` (group-topic dialogs) rides EVERY chunk. `sender` set
     (GROUP traffic, fix-1 F2-21) routes every chunk through the flood-aware
-    gateway instead of `bot`; DM callers omit it."""
+    gateway instead of `bot`; DM callers omit it. `reply_parameters` (F2-12
+    anchored replies) rides the FIRST chunk — the answer opens where the quoted
+    message is, the keyboard still closes it on the last."""
     chunks = _split_source_for_telegram(text)
     last_index = len(chunks) - 1
     return [
@@ -142,6 +148,7 @@ async def send_llm_text(
             reply_markup if index == last_index else None,
             message_thread_id,
             sender,
+            reply_parameters if index == 0 else None,
         )
         for index, chunk in enumerate(chunks)
     ]

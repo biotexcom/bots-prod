@@ -83,6 +83,22 @@ async def test_reply_markup_only_on_last_message() -> None:
         assert call.kwargs["reply_markup"] is None
 
 
+async def test_reply_parameters_only_on_first_message() -> None:
+    # F2-12: the anchored reply opens where the quoted message is — the FIRST
+    # chunk carries it, the keyboard still closes on the last.
+    bot = _bot_returning_new_message()
+    long_text = "\n".join("строка " * 80 for _ in range(40))
+    rp = MagicMock()
+
+    await send_llm_text(bot, 42, long_text, reply_parameters=rp)
+
+    calls = bot.send_message.await_args_list
+    assert len(calls) >= 2
+    assert calls[0].kwargs["reply_parameters"] is rp
+    for call in calls[1:]:
+        assert call.kwargs["reply_parameters"] is None
+
+
 async def test_parse_error_falls_back_to_plain_chunk() -> None:
     bot = AsyncMock()
     sent = MagicMock()

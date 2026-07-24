@@ -22,7 +22,10 @@
   the CALLER partitions for Telegram homogeneity — see
   `libs.telegram.media_albums`),
   `edit_message_text/caption/reply_markup` (native
-  `reply_parameters` quoting on sends), `pin_chat_message`;
+  `reply_parameters` quoting on EVERY send — fix-2 F2-12 extended it to
+  `send_document`/`send_video`/`send_media_group`, and the two file sends also
+  take `reply_markup` so a single-file confirm carries its button, F2-53),
+  `pin_chat_message`;
   `message_thread_id` accepts the General pseudo-id and translates it to the
   wire-correct `None` (`_general_to_none`, F-2A-1).
 - **NOT for / do not merge with:** demote VETOED — owner 2026-07-08: the doctor

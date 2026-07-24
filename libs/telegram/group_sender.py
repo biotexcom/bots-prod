@@ -178,6 +178,8 @@ class GroupSender:
         message_thread_id: int,
         caption: str | None = None,
         parse_mode: str | None = None,
+        reply_markup: InlineKeyboardMarkup | None = None,
+        reply_parameters: ReplyParameters | None = None,
     ) -> Message:
         return await self._submit(
             chat_id,
@@ -188,6 +190,8 @@ class GroupSender:
                 message_thread_id=self._general_to_none(message_thread_id),
                 caption=caption,
                 parse_mode=parse_mode,
+                reply_markup=reply_markup,
+                reply_parameters=reply_parameters,
             ),
         )
 
@@ -199,6 +203,8 @@ class GroupSender:
         message_thread_id: int,
         caption: str | None = None,
         parse_mode: str | None = None,
+        reply_markup: InlineKeyboardMarkup | None = None,
+        reply_parameters: ReplyParameters | None = None,
     ) -> Message:
         return await self._submit(
             chat_id,
@@ -209,6 +215,8 @@ class GroupSender:
                 message_thread_id=self._general_to_none(message_thread_id),
                 caption=caption,
                 parse_mode=parse_mode,
+                reply_markup=reply_markup,
+                reply_parameters=reply_parameters,
             ),
         )
 
@@ -218,12 +226,14 @@ class GroupSender:
         media: Sequence[MediaUnion],
         *,
         message_thread_id: int,
+        reply_parameters: ReplyParameters | None = None,
     ) -> list[Message]:
         """Post an album (2–10 items) as one paced group send. Telegram album
         homogeneity: photos+videos may share one album, documents must be a
         document-only album (the caller partitions). The album caption rides the
         LAST item (F2-55 — it renders under the whole pack); the General
-        sentinel (1) translates to None."""
+        sentinel (1) translates to None. An album can carry NO keyboard (a Bot
+        API fact — F2-53 posts the button as its own next message)."""
         return await self._submit(
             chat_id,
             kind="send",
@@ -231,6 +241,7 @@ class GroupSender:
                 chat_id=chat_id,
                 media=list(media),
                 message_thread_id=self._general_to_none(message_thread_id),
+                reply_parameters=reply_parameters,
             ),
         )
 

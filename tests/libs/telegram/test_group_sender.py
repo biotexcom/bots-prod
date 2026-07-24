@@ -252,6 +252,37 @@ async def test_send_message_passes_reply_parameters(
     assert bot.send_message.call_args.kwargs["reply_parameters"] is rp
 
 
+async def test_file_sends_pass_keyboard_and_reply_parameters(
+    sender: GroupSender, bot: AsyncMock
+) -> None:
+    # F2-53: a single-file confirm carries the blue button ON the file, and an
+    # anchored confirm quotes its target — both must reach the wire call.
+    rp = ReplyParameters(message_id=42, allow_sending_without_reply=True)
+    kb = MagicMock()
+    await sender.send_document(
+        -100, "d1", message_thread_id=7, reply_markup=kb, reply_parameters=rp
+    )
+    await sender.send_video(
+        -100, "v1", message_thread_id=7, reply_markup=kb, reply_parameters=rp
+    )
+    for call in (bot.send_document.await_args, bot.send_video.await_args):
+        assert call.kwargs["reply_markup"] is kb
+        assert call.kwargs["reply_parameters"] is rp
+
+
+async def test_send_media_group_passes_reply_parameters(
+    sender: GroupSender, bot: AsyncMock
+) -> None:
+    from aiogram.types import InputMediaDocument
+
+    bot.send_media_group.return_value = [MagicMock(message_id=11)]
+    rp = ReplyParameters(message_id=42, allow_sending_without_reply=True)
+    await sender.send_media_group(
+        -100, [InputMediaDocument(media="a")], message_thread_id=7, reply_parameters=rp
+    )
+    assert bot.send_media_group.await_args.kwargs["reply_parameters"] is rp
+
+
 async def test_dedup_dicts_capped_at_512(sender: GroupSender, bot: AsyncMock) -> None:
     for i in range(DEDUP_CACHE_MAX + 1):
         await sender.edit_message_text(-100, i, f"t{i}")
