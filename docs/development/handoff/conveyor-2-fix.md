@@ -96,8 +96,10 @@ failing test (verbatim in the plan) → red → implement → green → commit.
 - The plan's test code is verbatim-authored but NOT executed as files (only the seven
   RED probes ran); minor fixture-name adaptation to each test file's existing helpers is
   expected and allowed at Execute (assertions are the contract).
-- `can_delete_messages` bot right in the three groups (fix-2, F2-61) — owner click,
-  still not requested.
+- `can_delete_messages` for fix-2 — ALREADY GRANTED by the owner (his word 2026-07-24,
+  VERIFIED live same day via `getChatMember`: doctor_1 `-1004395148425`, doctor_2
+  `-1004349282840`, lab `-1004370414350` — all `administrator`,
+  `can_delete_messages: True`). No owner click pending for fix-2.
 - Doctor fallback string render — deferred to fix-4 BY DESIGN (plan clarify 5).
 - selfheal observations journaled this session: 0 (honest zero — the one defect found
   was in my own draft plan, fixed by the gate in-session).
