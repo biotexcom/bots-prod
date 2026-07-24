@@ -445,3 +445,32 @@ async def test_a_transient_caption_failure_on_heal_still_records_the_id() -> Non
 
     assert any(e["event"] == "doctor_verdict_repaint_failed" for e in logs)
     repo.apply_to_snapshot.assert_awaited()  # the message id IS recorded
+
+
+# ---- fix-1 T6: the ONE brain→human formatting boundary (F2-63) ----------------
+
+
+async def test_verdict_record_posts_converted_html() -> None:
+    """F2-63 live fact: «Вердикт: **подходит**» reached the doctor with raw
+    asterisks — every brain-authored text passes the ONE converter."""
+    repo = _case_repo()
+    sender = AsyncMock()
+    sender.send_message.return_value = MagicMock(message_id=777)
+    service = _service(case_repo=repo, sender=sender)
+
+    await service.commit_verdict_surface(
+        case_id=_CASE_ID,
+        thread_id=_THREAD,
+        verdict=RecordedVerdict(
+            text="Вердикт: **подходит**",
+            kind=DoctorVerdictKind.APPROVED,
+            has_treatment=False,
+            has_analyses=False,
+        ),
+        actor_id=500,
+    )
+
+    kwargs = sender.send_message.await_args_list[0].kwargs
+    assert kwargs["parse_mode"] == "HTML"
+    assert "<b>подходит</b>" in kwargs["text"]
+    assert "**" not in kwargs["text"]

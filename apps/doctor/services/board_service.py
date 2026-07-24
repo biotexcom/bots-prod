@@ -76,6 +76,7 @@ from libs.flows.delivered_refs import (
     record_delivered_ref,
 )
 from libs.lab_link import LabLinkProgram
+from libs.telegram.markdown_html import md_to_telegram_html
 from libs.telegram.media_albums import FilePair, post_file_albums
 from libs.topics.topic_service import GENERAL_THREAD_ID, TopicService, is_thread_gone
 
@@ -655,8 +656,8 @@ class DoctorBoardService:
         posted = await self._sender.send_message(
             cfg.tg_group_id,
             message_thread_id=thread_id,
-            text=cv.text,
-            parse_mode=None,
+            text=md_to_telegram_html(cv.text),
+            parse_mode="HTML",
         )
         try:
             await self._sender.pin_chat_message(cfg.tg_group_id, posted.message_id)
@@ -694,8 +695,8 @@ class DoctorBoardService:
         posted = await self._sender.send_message(
             cfg.tg_group_id,
             message_thread_id=thread_id,
-            text=cv.text,
-            parse_mode=None,
+            text=md_to_telegram_html(cv.text),
+            parse_mode="HTML",
         )
         try:
             await self._sender.pin_chat_message(cfg.tg_group_id, posted.message_id)
@@ -779,8 +780,8 @@ class DoctorBoardService:
         posted = await self._sender.send_message(
             cfg.tg_group_id,
             message_thread_id=thread_id,
-            text=verdict_text,
-            parse_mode=None,
+            text=md_to_telegram_html(verdict_text),
+            parse_mode="HTML",
         )
         verdict_mid = posted.message_id
         logger.info(

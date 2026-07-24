@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 22c1441d · symbols 145 · documented 144 · undocumented 1 -->
+<!-- generated: d5eb795b · symbols 145 · documented 144 · undocumented 1 -->
 
 ## board
 `board_caption(program, girl_name, dispatch_date) -> str` — Board-card caption `{emoji} {girl} · {дата}` — the free field HTML-escaped · `apps/doctor/features/board/render.py:74`
@@ -21,8 +21,8 @@
 `case_id_from_key(key) -> int` — Inverse of the `case:{id}` topic key — used by the sweep writeback. · `apps/doctor/services/topic_sweep_source.py:29`
 
 ## commit
-`commit_question_ruling_surface(case_id, allow) -> None` — f9 §4.6 steps 3-4 (on ✅, under the topic lock; the event is already · `apps/doctor/services/board_service.py:886`
-`commit_verdict_surface(case_id, thread_id, verdict, actor_id, evidence) -> None` — Everything the doctor SEES after ✅ (§4.8) — the verdict event is · `apps/doctor/services/board_service.py:739`
+`commit_question_ruling_surface(case_id, allow) -> None` — f9 §4.6 steps 3-4 (on ✅, under the topic lock; the event is already · `apps/doctor/services/board_service.py:887`
+`commit_verdict_surface(case_id, thread_id, verdict, actor_id, evidence) -> None` — Everything the doctor SEES after ✅ (§4.8) — the verdict event is · `apps/doctor/services/board_service.py:740`
 
 ## compose
 `compose_batch(topic, entries, first_turn, rebuild, thread_id) -> str` — The batched prompt (ф5а §4.5): every buffered line as a `#id`-tagged, · `apps/doctor/services/dialog_service.py:175`
@@ -52,7 +52,7 @@
 `edit_card_keyboard(sender, group_id, message_id, kb) -> None` — Repaint a live card's keyboard only (topic-appeared / list toggle). Suppress · `apps/doctor/features/board/card_ops.py:58`
 
 ## ensure
-`ensure_topic(case_id, operator_id) -> int` — Ensure the personal topic exists (create / rebuild) and return its id. · `apps/doctor/services/board_service.py:517`
+`ensure_topic(case_id, operator_id) -> int` — Ensure the personal topic exists (create / rebuild) and return its id. · `apps/doctor/services/board_service.py:518`
 `ensure_verdict_keyboard(case_id, rnd, committed, expanded) -> InlineKeyboardMarkup` — THE one topic-card keyboard derivation (G6) — the first anchor post AND · `apps/doctor/features/board/render.py:187`
 
 ## get
@@ -80,8 +80,8 @@
 `nurse_name(group_db_id, telegram_id) -> str | None` — The active nurse's full name for speaker attribution (ф5 §4.18-A1); · `apps/doctor/repositories/registry_repo.py:85`
 
 ## open
-`open_case_surface(case, cfg, cs, girl_name, manager, round_kind) -> CaseSurface` — Board card + eager personal topic + pinned passport card. Idempotent: · `apps/doctor/services/board_service.py:202`
-`open_question_surface(case, cfg, program, girl_name, manager, passport_file_id) -> int` — f9 §4.3 scene 1: birth the girl's topic from a QUESTION, before any · `apps/doctor/services/board_service.py:319`
+`open_case_surface(case, cfg, cs, girl_name, manager, round_kind) -> CaseSurface` — Board card + eager personal topic + pinned passport card. Idempotent: · `apps/doctor/services/board_service.py:203`
+`open_question_surface(case, cfg, program, girl_name, manager, passport_file_id) -> int` — f9 §4.3 scene 1: birth the girl's topic from a QUESTION, before any · `apps/doctor/services/board_service.py:320`
 
 ## overdue
 `overdue(now) -> list[OverdueTopic]` — Map every idle case with a live topic to a deletable OverdueTopic. · `apps/doctor/services/topic_sweep_source.py:45`
@@ -89,7 +89,7 @@
 
 ## post
 `post_card_photo(sender, group_id, thread_id, photo, caption, kb, reply_parameters) -> Message` — Post the passport photo as the doctor board/topic card (caption + kb). · `apps/doctor/features/board/card_ops.py:34`
-`post_to_topic(cfg, case_id, thread_id, items, caption) -> list[PostedFile]` — THE post choke point (parent design §5.5: every delivery message goes · `apps/doctor/services/board_service.py:1039`
+`post_to_topic(cfg, case_id, thread_id, items, caption) -> list[PostedFile]` — THE post choke point (parent design §5.5: every delivery message goes · `apps/doctor/services/board_service.py:1040`
 
 ## register
 `register() -> None` — Register `record_response` on import (idempotent — the registry is global). · `apps/doctor/mcp_tools.py:435`
@@ -155,20 +155,20 @@
 `question_board_keyboard(case_id, jump_url) -> InlineKeyboardMarkup` — The pre-entry board card's keyboard: ONLY the 📂 jump button (f9 §4.3 · `apps/doctor/features/board/render.py:121`
 `read_snapshot(case_id) -> DoctorCaseSnapshot` — Validate the typed snapshot off the jsonb column (DB = source of truth). · `apps/doctor/repositories/case_repo.py:129`
 `recommended_prefix() -> str` — The «Рекомендовано:» finding-recommendation prefix. · `apps/doctor/features/board/templates.py:57`
-`record_round(case_id, send_id, round_no, board_mid, topic_mid, posted, kind) -> None` — The ONE file_no assignment site (per-case append-only ordinals frozen · `apps/doctor/services/board_service.py:1203`
-`refresh_board_keyboard(case_id, force_no_topic) -> None` — Repaint the board card keyboard — the 📂 button flips 🟢↔🔵 as the topic · `apps/doctor/services/board_service.py:1273`
-`repaint_question_stage(case_id, glyph) -> None` — Flip the question-stage glyph on both cards and the topic title · `apps/doctor/services/board_service.py:907`
+`record_round(case_id, send_id, round_no, board_mid, topic_mid, posted, kind) -> None` — The ONE file_no assignment site (per-case append-only ordinals frozen · `apps/doctor/services/board_service.py:1204`
+`refresh_board_keyboard(case_id, force_no_topic) -> None` — Repaint the board card keyboard — the 📂 button flips 🟢↔🔵 as the topic · `apps/doctor/services/board_service.py:1274`
+`repaint_question_stage(case_id, glyph) -> None` — Flip the question-stage glyph on both cards and the topic title · `apps/doctor/services/board_service.py:908`
 `round_for_send(snap, send_id) -> CaseRound | None` — The round already recorded for `send_id`, or None (idempotent re-entry). · `apps/doctor/models/snapshot.py:103`
 `routing_duty_for_doctor(doctor_id) -> DoctorDutyKind | None` — The case's routing duty = the doctor's VERDICT duty (ф5 fold · `apps/doctor/config.py:125`
 `speaker_prefix(speaker, text, message_id, stamp) -> str` — `[HH:MM #id] Name (role): text` when `message_id` is given (the batched · `apps/doctor/services/speakers.py:73`
-`toggle_list(case_id, show, cs, thread_id) -> tuple[str, InlineKeyboardMarkup]` — Recompute the card caption + keyboard with the checklist toggled. · `apps/doctor/services/board_service.py:1303`
+`toggle_list(case_id, show, cs, thread_id) -> tuple[str, InlineKeyboardMarkup]` — Recompute the card caption + keyboard with the checklist toggled. · `apps/doctor/services/board_service.py:1304`
 `uzi_header() -> str` — The УЗИ delivery-caption header (bold applied by the composer). · `apps/doctor/features/board/templates.py:42`
 `verdicts_committed(case_id) -> list[CommittedVerdict]` — Every round's latest committed verdict, ordered by round (ф6 T10 · `apps/doctor/repositories/case_repo.py:286`
 
 ## types
 `CaseHeader` — The case-surface constants a topic rebuild needs (photo, title, icon). · `apps/doctor/models/snapshot.py:49`
 `CaseRound` — One delivery round posted for a `send_id` — its cards + file ordinals. · `apps/doctor/models/snapshot.py:33`
-`CaseSurface` — The three ids `open_case_surface` opened. A frozen dataclass, NOT a · `apps/doctor/services/board_service.py:136`
+`CaseSurface` — The three ids `open_case_surface` opened. A frozen dataclass, NOT a · `apps/doctor/services/board_service.py:137`
 `ChiefDoctorActor` — The главврач (`verdict_override` duty) — `clinician_id` is a · `apps/doctor/services/verdict_rights.py:38`
 `ChosenKind` — The 4 topic-card buttons; the event merges the first two into approved. · `apps/doctor/models/enums.py:56`
 `CommittedVerdict` — The doctor-side mirror of a recorded verdict (ф5) — what a rebuilt topic · `apps/doctor/repositories/case_repo.py:33`
@@ -190,8 +190,8 @@
 `DutyRow` — A doctor's verdict duty plus the group it is served in. · `apps/doctor/config.py:29`
 `FileRefEntry` — One posted file with its frozen append-only ordinal, for topic rebuild. · `apps/doctor/models/snapshot.py:22`
 `NurseActor` — A nurse (repeat-girl right only) — `clinician_id` is a `nurses.id` row. · `apps/doctor/services/verdict_rights.py:47`
-`PostedFile` — One file actually posted into the topic — the record_round input. · `apps/doctor/services/board_service.py:126`
-`RecordedVerdict` — What `record_response` just committed — the surface paints from THIS, never · `apps/doctor/services/board_service.py:114`
+`PostedFile` — One file actually posted into the topic — the record_round input. · `apps/doctor/services/board_service.py:127`
+`RecordedVerdict` — What `record_response` just committed — the surface paints from THIS, never · `apps/doctor/services/board_service.py:115`
 `RoundKind` — A delivery round is the first (primary) or a later (secondary) pass. · `apps/doctor/models/enums.py:36`
 `Speaker` — Who wrote a line, as the brain will read it. · `apps/doctor/services/speakers.py:28`
 `SpeakerRole` — Who wrote a line in a doctor group, as the BRAIN reads it in the · `apps/doctor/models/enums.py:23`
@@ -201,7 +201,7 @@
 
 ## services
 `BoardDoctorDispatcher` — Delivers a collected girl into her doctor's group (the DoctorDispatcher). · `apps/doctor/adapters/doctor_link.py:70`
-`DoctorBoardService` — Posts + repaints the doctor board card and the girl's personal topic. · `apps/doctor/services/board_service.py:182`
+`DoctorBoardService` — Posts + repaints the doctor board card and the girl's personal topic. · `apps/doctor/services/board_service.py:183`
 `DoctorCaseRepository` — Pool-only access to one girl's case with one doctor + its event log. · `apps/doctor/repositories/case_repo.py:58`
 `DoctorDeliveryService` — Posts the composed messages, resolving the D6 video decision per message. · `apps/doctor/services/delivery.py:219`
 `DoctorDialogService` — Compose a doctor's topic turn for the brain. · `apps/doctor/services/dialog_service.py:61`

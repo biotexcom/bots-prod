@@ -14,6 +14,7 @@ registry mis-seed / missing program returns False without writing — the sweep
 from __future__ import annotations
 
 import asyncio
+import html as _html
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
@@ -38,6 +39,7 @@ from libs.doctor_link import (
     RoundKindLiteral,
 )
 from libs.lab_link import LabLinkProgram
+from libs.telegram.markdown_html import md_to_telegram_html
 
 logger = structlog.get_logger(__name__)
 
@@ -472,13 +474,16 @@ class DoctorDispatchService:
                 )
                 or ""
             )
+        # F2-63: the header is code-authored HTML (the doctor NAME is DB text —
+        # escape it); everything else is the doctor's own brain-relayed text and
+        # passes the ONE converter, so no raw markdown reaches a person.
         lines = [
-            f"<b>🥼 Заключение 1-го врача ({name}):</b>",
-            str(verdict_payload.get("motivation", "")),
+            f"<b>🥼 Заключение 1-го врача ({_html.escape(name)}):</b>",
+            md_to_telegram_html(str(verdict_payload.get("motivation", ""))),
         ]
         for step in verdict_payload.get("plan") or []:
             if isinstance(step, dict) and str(step.get("text_ru", "")):
-                lines.append(str(step["text_ru"]))
+                lines.append(md_to_telegram_html(str(step["text_ru"])))
         return "\n".join(lines)
 
     async def _latest_d1_verdict_payload(
