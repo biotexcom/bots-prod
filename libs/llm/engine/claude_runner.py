@@ -35,7 +35,7 @@ if TYPE_CHECKING:
     from aiogram.types import Message
 
     from libs.llm.capture.recorder import DialogHandle
-    from libs.llm.engine.claude_process_manager import ClaudeProcessManager
+    from libs.llm.engine.claude_process_manager import ClaudeProcessManager, StreamEvent
     from libs.llm.mcp import ToolContext
 
 logger = structlog.get_logger(__name__)
@@ -161,7 +161,7 @@ async def _open_placeholder(
         return None, f"placeholder send failed: {e}"
 
 
-def _progress_banner(event: Any) -> str | None:
+def _progress_banner(event: StreamEvent) -> str | None:
     """The placeholder text for an in-flight progress event, or None when the
     event carries no visible progress (DM-only affordance — see run_once)."""
     if event.kind == "retry":

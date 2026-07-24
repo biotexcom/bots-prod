@@ -18,7 +18,7 @@ import html as _html
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
-from typing import Any, cast
+from typing import Any, TypeVar, cast
 from uuid import uuid4
 
 import asyncpg
@@ -42,6 +42,11 @@ from libs.lab_link import LabLinkProgram
 from libs.telegram.markdown_html import md_to_telegram_html
 
 logger = structlog.get_logger(__name__)
+
+# The paging memory's key shape differs per sweep (dispatch keys on
+# (contact_id, send_id); forwards key on contact_id) — tie the two together
+# so a mismatched key cannot reach the wrong dict.
+_PageKey = TypeVar("_PageKey")
 
 _VALID_PROGRAMS = ("surrogate", "surrogate_donor", "donor")
 
@@ -200,8 +205,8 @@ class DoctorDispatchService:
 
     def _page_row(
         self,
-        pages: dict[Any, str],
-        key: Any,
+        pages: dict[_PageKey, str],
+        key: _PageKey,
         event: str,
         *,
         reason: str,
