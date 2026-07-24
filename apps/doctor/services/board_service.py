@@ -1107,11 +1107,15 @@ class DoctorBoardService:
         chunk: tuple[DeliveryItem, ...],
         caption: str,
     ) -> list[PostedFile]:
+        # F2-55 (owner's live «ПРОБА-2»): the caption rides the LAST item, so
+        # Telegram renders it UNDER the whole pack; on the first item it landed
+        # MID-pack (the live 18:46 screenshots).
+        last = len(chunk) - 1
         media = [
             InputMediaDocument(
                 media=FSInputFile(it.upload_path) if it.upload_path else it.file_id,
-                caption=caption if (caption and i == 0) else None,
-                parse_mode="HTML" if (caption and i == 0) else None,
+                caption=caption if (caption and i == last) else None,
+                parse_mode="HTML" if (caption and i == last) else None,
             )
             for i, it in enumerate(chunk)
         ]
@@ -1122,7 +1126,7 @@ class DoctorBoardService:
             PostedFile(
                 file_id=it.file_id,
                 kind=it.kind,
-                caption=caption if i == 0 else "",
+                caption=caption if i == last else "",
                 message_id=m.message_id,
             )
             for i, (it, m) in enumerate(zip(chunk, msgs, strict=True))

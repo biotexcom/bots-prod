@@ -17,8 +17,9 @@
   `bot.send_*`/`bot.edit_*` directly for group traffic.
 - **Extension points:** `send_message/photo/document/video`,
   `send_media_group` (2–10 items — a `Sequence[MediaUnion]`, caption on the
-  first item, one paced group action; the CALLER partitions for Telegram
-  homogeneity — see `libs.telegram.media_albums`),
+  LAST item (F2-55 — it renders under the whole pack), one paced group action;
+  the CALLER partitions for Telegram homogeneity — see
+  `libs.telegram.media_albums`),
   `edit_message_text/caption/reply_markup` (native
   `reply_parameters` quoting on sends), `pin_chat_message`;
   `message_thread_id` accepts the General pseudo-id and translates it to the
@@ -63,7 +64,8 @@
   `relay_executor._input_media` — one home). Videos ride natively (closes the
   documents-only preview gap).
 - **Extension points:** `input_media_for` / `partition_for_albums` are pure and
-  reusable on their own; a caption on the first item is the caller's job.
+  reusable on their own; a caption on the LAST item is the caller's job (F2-55 —
+  first-item captions render MID-pack, proven by the owner's live probe).
 - **NOT for / do not merge with:** `libs.telegram.dm_files.send_named_dm` (DM
   caption/text-first rules differ — recorded wrong-abstraction tripwire); the
   fate-row album BOOKKEEPING (`observer_proposals.record_album_msg_ids` /
@@ -75,7 +77,8 @@
 - **Use when:** a `text` + `(file_id, kind)` files must go out as a NAMED DM
   (plain `bot.*`, NOT the 20/min group budget) — `send_named_dm(bot, chat_id,
   text, files)` applies locked rule 8 and returns the message ids (0 files → text;
-  1 file → captioned; N same-kind → album; oversize/mixed → text then bare files).
+  1 file → captioned; N same-kind → album CAPTIONED ON THE LAST ITEM (F2-55
+  revision — it renders under the pack); oversize/mixed → text then bare files).
   Two surfaces share it: the doctor manager-relay (`RelayExecutor._compose_dm` is
   now a thin wrapper) and the lab General manager relay (f8c Task 12).
 - **Extension points:** none — one composer + a private `_send_one` kind

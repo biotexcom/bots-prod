@@ -222,7 +222,8 @@ class GroupSender:
         """Post an album (2–10 items) as one paced group send. Telegram album
         homogeneity: photos+videos may share one album, documents must be a
         document-only album (the caller partitions). The album caption rides the
-        first item; the General sentinel (1) translates to None."""
+        LAST item (F2-55 — it renders under the whole pack); the General
+        sentinel (1) translates to None."""
         return await self._submit(
             chat_id,
             kind="send",

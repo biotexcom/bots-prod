@@ -7,6 +7,10 @@ Telegram homogeneity (telegram-features/references/messages.md, the
 Media-Albums homogeneity bullet): photos and
 videos may share ONE album; documents must be a document-only album. Albums are
 2–10 items; a single file rides its own kind-dispatched send.
+
+Caption position (fix-1 F2-55, owner's live «ПРОБА-2»): a caption belongs on the
+LAST item — Telegram renders it UNDER the whole pack, where a first-item caption
+renders MID-pack. Every bot album with text follows this.
 """
 
 from __future__ import annotations

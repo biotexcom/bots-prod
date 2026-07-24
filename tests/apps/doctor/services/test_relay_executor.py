@@ -299,7 +299,8 @@ async def test_composition_rules(
     elif expect == "album_with_caption":
         d.bot.send_media_group.assert_awaited_once()
         media = d.bot.send_media_group.await_args.kwargs["media"]
-        assert media[0].caption and not getattr(media[1], "caption", None)
+        # fix-1 F2-55: the caption rides the LAST item (renders under the pack).
+        assert media[-1].caption and not getattr(media[0], "caption", None)
         d.bot.send_message.assert_not_awaited()
     else:  # caption > 1024 → text message first, then the bare album
         d.bot.send_message.assert_awaited_once()

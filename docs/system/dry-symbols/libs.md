@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: d5eb795b · symbols 638 · documented 367 · undocumented 271 -->
+<!-- generated: 74fd04bf · symbols 638 · documented 367 · undocumented 271 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -93,7 +93,7 @@
 `create_ad_contact_on_conn(conn, name, age, source, assigned_to, has_uz_phone) -> int` · `libs/ad_intake/protocols.py:26`
 `create_ad_contact_on_conn(conn, name, age, source, assigned_to, has_uz_phone) -> int` · `libs/ad_intake/repo.py:124`
 `create_date_picker_router(config) -> Router` — Build the Router with the FSM entry handler ONLY. · `libs/flows/date_picker.py:115`
-`create_forum_topic(chat_id, name, icon_color, icon_custom_emoji_id) -> ForumTopic` · `libs/telegram/group_sender.py:316`
+`create_forum_topic(chat_id, name, icon_color, icon_custom_emoji_id) -> ForumTopic` · `libs/telegram/group_sender.py:317`
 `create_forum_topic(chat_id, name, icon_color, icon_custom_emoji_id) -> ForumTopic` · `libs/topics/topic_service.py:57`
 `create_preconfirm_router(config) -> Router` · `libs/flows/preconfirm.py:156`
 `create_scheduler() -> AsyncIOScheduler` · `libs/scheduler/scheduler.py:39`
@@ -101,7 +101,7 @@
 
 ## delete
 `delete(key) -> None` · `libs/llm/engine/redis_session_store.py:81`
-`delete_forum_topic(chat_id, message_thread_id) -> None` · `libs/telegram/group_sender.py:356`
+`delete_forum_topic(chat_id, message_thread_id) -> None` · `libs/telegram/group_sender.py:357`
 `delete_forum_topic(chat_id, message_thread_id) -> bool | None` · `libs/topics/topic_service.py:66`
 `delete_key(key, generation) -> bool` — Generation-guarded delete. False on 412 PreconditionFailed (the · `libs/storage/blob.py:24`
 `delete_key(key, generation) -> bool` · `libs/storage/gcs.py:59`
@@ -133,15 +133,15 @@
 `dump() -> str` — Serialize to the JSON string stored in the Redis LIST. · `libs/flows/topic_turns.py:141`
 
 ## edit
-`edit_forum_topic(chat_id, message_thread_id, name, icon_custom_emoji_id) -> None` · `libs/telegram/group_sender.py:335`
-`edit_general_forum_topic(chat_id, name) -> None` · `libs/telegram/group_sender.py:373`
+`edit_forum_topic(chat_id, message_thread_id, name, icon_custom_emoji_id) -> None` · `libs/telegram/group_sender.py:336`
+`edit_general_forum_topic(chat_id, name) -> None` · `libs/telegram/group_sender.py:374`
 `edit_general_forum_topic(chat_id, name) -> bool | None` · `libs/topics/topic_service.py:72`
 `edit_keyboard(bot, chat_id, message_id, reply_markup) -> None` — Edit only the keyboard without touching message text. · `libs/telegram/edit_message.py:72`
 `edit_label() -> str` · `libs/templates/flows.py:60`
 `edit_message(bot, chat_id, message_id, text, reply_markup, parse_mode) -> None` — Edit an existing bot message. Log+return on recoverable errors. · `libs/telegram/edit_message.py:24`
-`edit_message_caption(chat_id, message_id, caption, parse_mode, reply_markup) -> None` · `libs/telegram/group_sender.py:260`
-`edit_message_reply_markup(chat_id, message_id, reply_markup) -> None` · `libs/telegram/group_sender.py:284`
-`edit_message_text(chat_id, message_id, text, parse_mode, reply_markup) -> None` · `libs/telegram/group_sender.py:236`
+`edit_message_caption(chat_id, message_id, caption, parse_mode, reply_markup) -> None` · `libs/telegram/group_sender.py:261`
+`edit_message_reply_markup(chat_id, message_id, reply_markup) -> None` · `libs/telegram/group_sender.py:285`
+`edit_message_text(chat_id, message_id, text, parse_mode, reply_markup) -> None` · `libs/telegram/group_sender.py:237`
 
 ## error
 `error_auth() -> str` · `libs/templates/claude_banners.py:89`
@@ -207,7 +207,7 @@
 `has_uz_number(phones) -> bool` — True if any phone in the list is a dialable Uzbek number. · `libs/core/phone.py:120`
 
 ## hide
-`hide_general_forum_topic(chat_id) -> None` · `libs/telegram/group_sender.py:366`
+`hide_general_forum_topic(chat_id) -> None` · `libs/telegram/group_sender.py:367`
 `hide_general_forum_topic(chat_id) -> bool | None` · `libs/topics/topic_service.py:70`
 
 ## insert
@@ -363,7 +363,7 @@
 `send_media_group(chat_id, media, message_thread_id) -> list[Message]` — Post an album (2–10 items) as one paced group send. Telegram album · `libs/telegram/group_sender.py:215`
 `send_message(chat_id, message_thread_id, text, parse_mode, reply_markup) -> Message` · `libs/topics/topic_service.py:76`
 `send_message(chat_id, message_thread_id, text, parse_mode, reply_markup, reply_parameters) -> Message` · `libs/telegram/group_sender.py:125`
-`send_named_dm(bot, chat_id, text, files) -> list[int]` — Deliver `text` + `files` as a named DM per locked rule 8. Returns the · `libs/telegram/dm_files.py:32`
+`send_named_dm(bot, chat_id, text, files) -> list[int]` — Deliver `text` + `files` as a named DM per locked rule 8. Returns the · `libs/telegram/dm_files.py:34`
 `send_photo(chat_id, photo, message_thread_id, caption, parse_mode, reply_markup) -> Message` · `libs/topics/topic_service.py:86`
 `send_photo(chat_id, photo, message_thread_id, caption, parse_mode, reply_markup, reply_parameters) -> Message` · `libs/telegram/group_sender.py:148`
 `send_text() -> str` · `libs/templates/content_filter.py:24`
@@ -405,7 +405,7 @@
 `state(name) -> State` · `libs/flows/text_input_llm.py:117`
 
 ## stop
-`stop() -> None` — Drain up to DRAIN_TIMEOUT_S, then cancel workers + leftover futures. · `libs/telegram/group_sender.py:381`
+`stop() -> None` — Drain up to DRAIN_TIMEOUT_S, then cancel workers + leftover futures. · `libs/telegram/group_sender.py:382`
 `stop(telegram_id, reason) -> None` · `libs/llm/engine/claude_process_manager.py:334`
 `stop_all() -> None` · `libs/llm/engine/claude_process_manager.py:367`
 `stop_background(telegram_id, reason) -> None` · `libs/llm/engine/claude_process_manager.py:357`
@@ -486,7 +486,7 @@
 `health() -> dict[str, str]` · `libs/api/routes/health.py:8`
 `heartbeat_at() -> datetime | None` — The last committed-turn time, or None (never a turn / key aged out). · `libs/flows/topic_turns.py:210`
 `hooks() -> dict[HookEvent, list[HookMatcher]]` — The value for `ClaudeProcessManager(hooks=...)`. · `libs/llm/hooks/claim_guard.py:73`
-`input_media_for(kind, file_id, caption) -> MediaUnion` — One album item by its snapshot kind (photo/video/document 3-way) — one · `libs/telegram/media_albums.py:36`
+`input_media_for(kind, file_id, caption) -> MediaUnion` — One album item by its snapshot kind (photo/video/document 3-way) — one · `libs/telegram/media_albums.py:40`
 `jump_link(group_id, thread_id) -> str` — Deep link into a private-supergroup topic (members only). · `libs/telegram/board_card.py:41`
 `latinize_uzbek(text) -> str` — Replace every Cyrillic character with its Uzbek-Latin form. · `libs/core/uzbek_latin.py:117`
 `leave_claude_surface(tid, managers, operator_id, after, capture_outcome) -> None` — Unified catch-all cleanup (design §4.1/§2.3): cancel the in-flight runner · `libs/llm/engine/claude_runner.py:281`
@@ -498,14 +498,14 @@
 `outdated_toast() -> str` — Any press on a SUPERSEDED message (f8a §4.4) — owner's exact wording · `libs/templates/observer.py:23`
 `overdue(now) -> list[OverdueTopic]` · `libs/topics/topic_service.py:139`
 `owner_tab_unavailable_popup() -> str` · `libs/templates/main_keyboard.py:111`
-`partition_for_albums(files) -> list[list[FilePair]]` — Split into Telegram-legal albums: photos+videos group together, · `libs/telegram/media_albums.py:46`
+`partition_for_albums(files) -> list[list[FilePair]]` — Split into Telegram-legal albums: photos+videos group together, · `libs/telegram/media_albums.py:50`
 `party_for_surface(surface) -> str` — Default §4.20 party for an autominted dialog. A frame passes an · `libs/llm/capture/model.py:69`
 `passport_date_checks(fields, today) -> PassportDateChecks | None` — Ready-made date facts for a passport read. MRZ dates win over printed · `libs/core/passport_dates.py:48`
 `peek(key, limit) -> tuple[TopicLine, ...]` — The first `limit` buffered lines, oldest first — WITHOUT removing them. · `libs/flows/topic_turns.py:222`
 `period_picker_title() -> str` · `libs/templates/report_picker.py:24`
 `pick_least_recently_assigned(seats) -> ManagerSeat | None` — Pick the seat assigned an ad lead least recently. · `libs/ad_intake/round_robin.py:12`
-`pin_chat_message(chat_id, message_id, disable_notification) -> None` · `libs/telegram/group_sender.py:303`
-`post_file_albums(sender, chat_id, thread_id, files) -> list[int]` — Post the pairs directly under the current message: a single file → one · `libs/telegram/media_albums.py:59`
+`pin_chat_message(chat_id, message_id, disable_notification) -> None` · `libs/telegram/group_sender.py:304`
+`post_file_albums(sender, chat_id, thread_id, files) -> list[int]` — Post the pairs directly under the current message: a single file → one · `libs/telegram/media_albums.py:63`
 `press_owner_toast(name) -> str` — Wrong-presser toast on ✅/✏️/◀ (f8a §4.1 R2) — shown ONLY to registry · `libs/templates/observer.py:15`
 `primary_phone(phones) -> str` · `libs/models/contact_phone.py:25`
 `process_selection(query, data) -> tuple[bool, datetime | None]` · `libs/telegram/calendar.py:271`

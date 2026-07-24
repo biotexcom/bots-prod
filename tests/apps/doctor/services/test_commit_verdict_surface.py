@@ -32,6 +32,7 @@ from apps.doctor.models.snapshot import (
 )
 from apps.doctor.repositories.case_repo import CommittedVerdict
 from apps.doctor.services.board_service import DoctorBoardService, RecordedVerdict
+from apps.doctor.services.delivery import DeliveryItem
 from libs.doctor_link import DoctorVerdictKind
 from libs.telegram.media_albums import FilePair
 
@@ -474,3 +475,24 @@ async def test_verdict_record_posts_converted_html() -> None:
     assert kwargs["parse_mode"] == "HTML"
     assert "<b>подходит</b>" in kwargs["text"]
     assert "**" not in kwargs["text"]
+
+
+async def test_doctor_album_caption_on_last_document() -> None:
+    """F2-55 group half: a doctor pack's caption renders UNDER the album."""
+    sender = AsyncMock()
+    sender.send_media_group.return_value = [MagicMock(message_id=i) for i in (1, 2, 3)]
+    service = _service(case_repo=_case_repo(), sender=sender)
+    cfg = _registry().groups[0]
+    items = tuple(
+        DeliveryItem(
+            file_id=f"document_{i}", kind="document", size_bytes=1, gs_uri=None
+        )
+        for i in range(3)
+    )
+
+    await service._post_album(cfg, _THREAD, items, "🩸 <b>Анализы</b>")
+
+    media = sender.send_media_group.await_args.args[1]
+    assert media[0].caption is None and media[1].caption is None
+    assert media[2].caption == "🩸 <b>Анализы</b>"
+    assert media[2].parse_mode == "HTML"

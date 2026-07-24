@@ -1,8 +1,10 @@
 """Named-DM composer (f8c Task 10, extracted from RelayExecutor._compose_dm).
 
-Locked rule 8: text + 1 file → one captioned send; text + N same-kind files →
-one album with the caption on the first item (an over-`_CAPTION_MAX` caption goes
-as a separate text message first, the files STILL album, uncaptioned); mixed
+Locked rule 8 (caption position REVISED by owner F2-55, live «ПРОБА-2»): text +
+1 file → one captioned send; text + N same-kind files → one album with the
+caption on the LAST item — Telegram then renders it UNDER the whole pack, where
+the old first-item caption rendered MID-pack (an over-`_CAPTION_MAX` caption
+goes as a separate text message first, the files STILL album, uncaptioned); mixed
 kinds (or a lone over-cap file) → the text message first, then bare per-file
 sends. Kinds are the snapshot
 3-way (photo/video/document). DMs ride plain `bot.*` (NOT the 20/min group
@@ -57,11 +59,13 @@ async def _send_album(
     *,
     caption_fits: bool,
 ) -> list[int]:
-    """Same-kind, multi-file branch: one media-group album, caption on the first
-    item when it fits, else the text rides a separate lead message."""
+    """Same-kind, multi-file branch: one media-group album, caption on the LAST
+    item when it fits (F2-55 — it then renders under the whole pack), else the
+    text rides a separate lead message."""
     media_kind = files[0][1]
+    last = len(files) - 1
     media: list[MediaUnion] = [
-        input_media_for(media_kind, fid, text if (i == 0 and caption_fits) else None)
+        input_media_for(media_kind, fid, text if (i == last and caption_fits) else None)
         for i, (fid, _kind) in enumerate(files)
     ]
     ids: list[int] = []

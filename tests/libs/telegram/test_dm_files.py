@@ -1,7 +1,8 @@
 """libs.telegram.dm_files — the shared named-DM composer (f8c Task 10, extracted
 from RelayExecutor._compose_dm; the doctor manager-relay + lab General relay share
 it). Locked rule 8: text+1 file → captioned; text+N same-kind → album; oversize
-caption or mixed kinds → text first, then bare files."""
+caption or mixed kinds → text first, then bare files. The album caption rides
+the LAST item (F2-55)."""
 
 from unittest.mock import AsyncMock, MagicMock
 
@@ -40,12 +41,12 @@ async def test_one_file_captioned() -> None:
     bot.send_message.assert_not_awaited()
 
 
-async def test_same_kind_album_with_caption_on_first() -> None:
+async def test_same_kind_album_with_caption_on_last() -> None:
     bot = _bot()
     ids = await send_named_dm(bot, 42, "cap", [("f1", "document"), ("f2", "document")])
     assert ids == [710, 711]
     bot.send_media_group.assert_awaited_once()
-    bot.send_message.assert_not_awaited()  # caption fits → rides the first item
+    bot.send_message.assert_not_awaited()  # caption fits → rides the LAST item
 
 
 async def test_mixed_kinds_text_first_then_bare_files() -> None:
@@ -62,3 +63,17 @@ async def test_oversize_caption_album_posts_text_first() -> None:
     ids = await send_named_dm(bot, 42, big, [("f1", "video"), ("f2", "video")])
     assert ids == [700, 710, 711]  # text message, then the album (no caption)
     bot.send_message.assert_awaited_once_with(chat_id=42, text=big)
+
+
+# ---- fix-1 T7: the album caption rides the LAST item (F2-55) ------------------
+
+
+async def test_dm_album_caption_rides_the_last_item() -> None:
+    """F2-55: «подпись пачки ложится СНИЗУ — цеплять к последнему файлу» —
+    common rule for EVERY bot album with text (doctor, lab, DM relays)."""
+    bot = AsyncMock()
+    bot.send_media_group.return_value = [MagicMock(message_id=i) for i in (1, 2, 3)]
+    files = [("f1", "photo"), ("f2", "photo"), ("f3", "photo")]
+    await send_named_dm(bot, 77, "сводка", files)
+    media = bot.send_media_group.await_args.kwargs["media"]
+    assert [m.caption for m in media] == [None, None, "сводка"]
