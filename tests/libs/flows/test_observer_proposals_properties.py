@@ -118,18 +118,32 @@ def test_facts_kind_pre_entry_classifies_as_pre_entry() -> None:
     facts_raw=st.none()
     | st.just("not json")
     | st.just("{}")
-    | st.just('{"kind": "made_up_kind"}')
     | st.just('["a-list"]')
 )
-def test_classify_confirm_without_known_kind_falls_to_verdict(
+def test_classify_confirm_with_no_declared_kind_is_verdict(
     facts_raw: str | None,
 ) -> None:
-    # Deliberate contract (hand-off gotcha): a confirm whose [[FACTS:]] carries
-    # no recognizable kind IS a verdict — killed mutant M4 (fallback → CLARIFY).
+    # Deliberate contract (F2-06): a confirm whose [[FACTS:]] declares NO kind
+    # (absent / unparsable / non-dict) IS a verdict — the legacy lenient default
+    # (the brain emits FACTS on real decisions; its absence stays a verdict).
     posted = ReplyPosted(body="b", is_confirm=True, facts_raw=facts_raw, msg_ids=(1,))
     assert _classify_reply(posted) == (
         ObserverProposalKind.VERDICT,
         ProposalConfidence.CONFIDENT,
+    )
+
+
+@given(kind=st.just("made_up_kind") | st.just("tomorrow_kind") | st.just("xyz"))
+def test_classify_confirm_with_present_unknown_kind_is_clarify(kind: str) -> None:
+    # F2-06 (owner 2026-07-21): a PRESENT but unrecognized kind must never file a
+    # confident VERDICT — the next forgotten kind degrades to an unsure clarify
+    # (the donor-answer row-17 lie is impossible). Replaces the old M4 contract.
+    posted = ReplyPosted(
+        body="b", is_confirm=True, facts_raw=f'{{"kind": "{kind}"}}', msg_ids=(1,)
+    )
+    assert _classify_reply(posted) == (
+        ObserverProposalKind.CLARIFY,
+        ProposalConfidence.UNSURE,
     )
 
 

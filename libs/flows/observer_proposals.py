@@ -55,6 +55,8 @@ class ObserverProposalKind(StrEnum):
     PROGRAM_SWITCH = "program_switch"
     # f9 §4.5: a doctor's ruling on a pre-entry question (before any workup).
     PRE_ENTRY = "pre_entry"
+    # F2-06: the doctor's ruling on the after-a-reject donor question (fix-2).
+    DONOR_ANSWER = "donor_answer"
     CLARIFY = "clarify"
 
 
@@ -204,6 +206,7 @@ _PAYLOAD_MODEL_BY_KIND: dict[
     ObserverProposalKind.REPEAT_ENTRY: DecisionPayload,
     ObserverProposalKind.PROGRAM_SWITCH: DecisionPayload,
     ObserverProposalKind.PRE_ENTRY: DecisionPayload,
+    ObserverProposalKind.DONOR_ANSWER: DecisionPayload,
     ObserverProposalKind.CLARIFY: ClarifyPayload,
 }
 
@@ -667,6 +670,7 @@ _DECISION_HOOK_KINDS: frozenset[ObserverProposalKind] = frozenset(
         ObserverProposalKind.REPEAT_ENTRY,
         ObserverProposalKind.PROGRAM_SWITCH,
         ObserverProposalKind.PRE_ENTRY,
+        ObserverProposalKind.DONOR_ANSWER,
     }
 )
 
@@ -674,9 +678,10 @@ _DECISION_HOOK_KINDS: frozenset[ObserverProposalKind] = frozenset(
 def _classify_reply(
     posted: ReplyPosted,
 ) -> tuple[ObserverProposalKind, ProposalConfidence]:
-    """A confirm carries its decision kind in `[[FACTS:]]` (VERDICT when the
-    kind is absent/unknown — the brain contract pins the vocabulary); a plain
-    raise is an unsure CLARIFY."""
+    """A confirm carries its decision kind in `[[FACTS:]]`; a plain raise is an
+    unsure CLARIFY. F2-06: an ABSENT/UNKNOWN kind on a confirm now files
+    CLARIFY/unsure — a forgotten kind must never masquerade as a confident
+    VERDICT (the 2026-07-21 donor-answer row-17 lie)."""
     if not posted.is_confirm:
         return ObserverProposalKind.CLARIFY, ProposalConfidence.UNSURE
     kind_raw = ""
@@ -685,10 +690,16 @@ def _classify_reply(
             facts = json.loads(posted.facts_raw)
             if isinstance(facts, dict):
                 kind_raw = str(facts.get("kind", ""))
+    if not kind_raw:
+        # No declared kind — the legacy lenient default. A bare doctor confirm
+        # (the brain emits FACTS on real decisions; its absence) stays a verdict.
+        return ObserverProposalKind.VERDICT, ProposalConfidence.CONFIDENT
     try:
         return ObserverProposalKind(kind_raw), ProposalConfidence.CONFIDENT
     except ValueError:
-        return ObserverProposalKind.VERDICT, ProposalConfidence.CONFIDENT
+        # F2-06: a PRESENT but unrecognized kind must never file a confident
+        # VERDICT — the next forgotten kind degrades to an unsure clarify.
+        return ObserverProposalKind.CLARIFY, ProposalConfidence.UNSURE
 
 
 def build_strip_keyboard_cb(

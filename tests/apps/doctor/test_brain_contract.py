@@ -112,8 +112,12 @@ def test_decision_kind_vocabulary_pinned() -> None:
     # f7 §4.5: the matrix vocabulary is the DecisionKind enum (English values).
     from apps.doctor.services.decision_rights import DecisionKind
 
+    # F2-06: DONOR_ANSWER is added to the engine at fix-2, but the doctor brain
+    # names it only at the Conveyor-5 polygon (the case bank T14 carries that
+    # duty). Until then it is deliberately excluded from the naming pin.
+    named_kinds = set(DecisionKind) - {DecisionKind.DONOR_ANSWER}
     text = _brain_text()
-    for k in DecisionKind:
+    for k in named_kinds:
         assert f"`{k.value}`" in text, f"brain never names the `{k.value}` kind"
 
 

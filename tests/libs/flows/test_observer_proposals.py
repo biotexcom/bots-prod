@@ -16,7 +16,9 @@ import asyncpg
 import pytest
 from pydantic import ValidationError
 
+from libs.flows.brain_dialog import ReplyPosted
 from libs.flows.observer_proposals import (
+    _DECISION_HOOK_KINDS,
     ClarifyPayload,
     DecisionPayload,
     DesignatedPresser,
@@ -31,6 +33,7 @@ from libs.flows.observer_proposals import (
     ProposalRow,
     RelayOutPayload,
     TriggerSpan,
+    _classify_reply,
     brain_version_at_boot,
     build_observer_state_lines,
     parse_payload,
@@ -859,3 +862,26 @@ async def test_fate_hook_relay_out_unknown_recipient_writes_no_row() -> None:
         )
     repo.insert_raise.assert_not_called()
     assert any(e["event"] == "observer_fate_write_failed" for e in logs)
+
+
+def _posted(facts: str | None) -> ReplyPosted:
+    return ReplyPosted(body="x", is_confirm=True, facts_raw=facts, msg_ids=(1,))
+
+
+def test_donor_answer_kind_is_classified() -> None:
+    # F2-06 live fact 2026-07-21: the donor confirm filed as kind=verdict.
+    kind, conf = _classify_reply(_posted('{"kind": "donor_answer", "answer": "no"}'))
+    assert kind is ObserverProposalKind.DONOR_ANSWER
+    assert conf is ProposalConfidence.CONFIDENT
+
+
+def test_unknown_kind_defaults_to_clarify_unsure() -> None:
+    # F2-06 item 3: the next forgotten kind must never file a confident VERDICT
+    # (RED probe 2026-07-24: returned (VERDICT, CONFIDENT)).
+    kind, conf = _classify_reply(_posted('{"kind": "made_up_tomorrow"}'))
+    assert kind is ObserverProposalKind.CLARIFY
+    assert conf is ProposalConfidence.UNSURE
+
+
+def test_donor_answer_is_a_decision_hook_kind() -> None:
+    assert ObserverProposalKind.DONOR_ANSWER in _DECISION_HOOK_KINDS
