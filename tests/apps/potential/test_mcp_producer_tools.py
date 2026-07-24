@@ -1642,15 +1642,15 @@ async def test_document_passport_is_reuploaded_as_photo(
     фоткой, файлом, как угодно — и дальше сам разобраться»."""
     mocks.files.by_telegram_file_id.return_value = MagicMock(id=33, mime="image/png")
     ctx = _doc_ctx(container)
-    ctx.bot.get_file.return_value = MagicMock(file_path="p")
+    cast(AsyncMock, ctx.bot.get_file).return_value = MagicMock(file_path="p")
     sent = MagicMock(message_id=5)
     sent.photo = [MagicMock(file_id="photo_fresh")]
-    ctx.bot.send_photo.return_value = sent
+    cast(AsyncMock, ctx.bot.send_photo).return_value = sent
 
     await tools["link_by_passport"].run(_link_args(), ctx)
 
     assert mocks.apply.apply.await_args.kwargs["telegram_file_id"] == "photo_fresh"
-    ctx.bot.delete_message.assert_awaited()  # the flash is removed
+    cast(AsyncMock, ctx.bot.delete_message).assert_awaited()  # the flash is removed
 
 
 async def test_non_image_document_keeps_its_id_with_warning(
@@ -1666,7 +1666,7 @@ async def test_non_image_document_keeps_its_id_with_warning(
 
     assert mocks.apply.apply.await_args.kwargs["telegram_file_id"] == "document_9"
     assert any(e["event"] == "passport_photo_normalize_failed" for e in logs)
-    ctx.bot.send_photo.assert_not_awaited()
+    cast(AsyncMock, ctx.bot.send_photo).assert_not_awaited()
 
 
 async def test_reupload_refusal_degrades_to_the_original_id(
@@ -1675,8 +1675,8 @@ async def test_reupload_refusal_degrades_to_the_original_id(
     """A Telegram refusal must never block the save (degrade, log)."""
     mocks.files.by_telegram_file_id.return_value = MagicMock(id=33, mime="image/jpeg")
     ctx = _doc_ctx(container)
-    ctx.bot.get_file.return_value = MagicMock(file_path="p")
-    ctx.bot.send_photo.side_effect = TelegramBadRequest(
+    cast(AsyncMock, ctx.bot.get_file).return_value = MagicMock(file_path="p")
+    cast(AsyncMock, ctx.bot.send_photo).side_effect = TelegramBadRequest(
         method=SendMessage(chat_id=1, text="x"),
         message="PHOTO_INVALID_DIMENSIONS",
     )
@@ -1703,5 +1703,5 @@ async def test_photo_passport_is_untouched(
 
     await tools["link_by_passport"].run(_link_args(), ctx)
 
-    ctx.bot.send_photo.assert_not_awaited()
+    cast(AsyncMock, ctx.bot.send_photo).assert_not_awaited()
     assert mocks.apply.apply.await_args.kwargs["telegram_file_id"] == "photo_1"

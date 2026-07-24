@@ -58,6 +58,7 @@
 
 ### libs.llm.hooks.claim_guard
 `libs/llm/hooks/claim_guard.py`
+**Card scope:** paths `libs/llm/hooks/claim_guard.py` · verified `2d55b100`
 - **Use when:** a brain's final text can CLAIM a silent action that a tool call
   must have performed (the doctor observer's `[[SILENT: proposal posted]]` ↔
   `propose_relay` — the f8b relay silent-drop). Build a `ClaimGuard([ToolClaim(
@@ -69,7 +70,12 @@
   caps the loop at one retry.
 - **Extension points:** one `ToolClaim` per claim↔tool contract; `required_tools`
   names the BARE tool (namespaced `mcp__*__<tool>` calls match by suffix);
-  `alert_event` keeps each surface's own analytics key. Reads the final text
+  `alert_event` keeps each surface's own analytics key. NARRATED-call shapes of
+  the same lie (F2-13: «вызываю инструмент…» phrasing) are just MORE `ToolClaim`
+  rows — the doctor provider registers three. `excuse_claims=[ExcuseClaim(
+  substrings=…, retry_reason=…, alert_event=…)]` (kw-only) catches the INVERSE
+  lie (F2-22): the reply blames a tool while the turn made ZERO tool calls —
+  ALL `substrings` must appear, casefolded. Reads the final text
   from the CLI's `last_assistant_message` Stop field (CLI 2.1.216); a missing
   field logs `claim_guard_no_final_text` (guard disarmed loudly, never silently).
 - **NOT for / do not merge with:** the collapse form (the brain calls a

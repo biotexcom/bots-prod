@@ -56,7 +56,7 @@ async def test_run_once_group_posts_no_placeholder_at_all(
     async def fast_sleep(_s: float) -> None:
         await real_sleep(0)  # let the animator (if any) tick without real delay
 
-    monkeypatch.setattr(claude_runner.asyncio, "sleep", fast_sleep)
+    monkeypatch.setattr("libs.llm.engine.claude_runner.asyncio.sleep", fast_sleep)
     release = asyncio.Event()
 
     class _Mgr:

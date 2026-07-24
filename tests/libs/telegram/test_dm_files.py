@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from libs.telegram.dm_files import send_named_dm
+from libs.telegram.media_albums import FilePair
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
 
@@ -73,7 +74,7 @@ async def test_dm_album_caption_rides_the_last_item() -> None:
     common rule for EVERY bot album with text (doctor, lab, DM relays)."""
     bot = AsyncMock()
     bot.send_media_group.return_value = [MagicMock(message_id=i) for i in (1, 2, 3)]
-    files = [("f1", "photo"), ("f2", "photo"), ("f3", "photo")]
+    files: list[FilePair] = [("f1", "photo"), ("f2", "photo"), ("f3", "photo")]
     await send_named_dm(bot, 77, "сводка", files)
     media = bot.send_media_group.await_args.kwargs["media"]
     assert [m.caption for m in media] == [None, None, "сводка"]

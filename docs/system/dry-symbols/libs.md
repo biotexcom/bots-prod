@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 423fa1c6 · symbols 639 · documented 368 · undocumented 271 -->
+<!-- generated: 2d55b100 · symbols 639 · documented 368 · undocumented 271 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -26,7 +26,7 @@
 `brain_could_not_process() -> str` — Brain-dialog generic failure banner (engine last-resort + unknown). · `libs/templates/flows.py:88`
 `brain_doing() -> str` — Instant ✅ toast FALLBACK when the brain skipped its [[TOAST: …]] · `libs/templates/flows.py:113`
 `brain_entry_prompt() -> str` — Brain-dialog entry line (1c §4.4) — the «»-quoted bold invitation; · `libs/templates/flows.py:79`
-`brain_input_failed() -> str` — F2-38 п.3 — the inbound path died even after retries: never dead · `libs/templates/flows.py:96`
+`brain_input_failed() -> str` — F2-38 item 3 — the inbound path died even after retries: never dead · `libs/templates/flows.py:96`
 `brain_saved_screen_stale() -> str` — ✅ outcome IS committed but the success render (collapse / fresh · `libs/templates/flows.py:119`
 `brain_send_file_or_text() -> str` — Content-rule reply for a disallowed type in a brain dialog (C8). · `libs/templates/flows.py:105`
 `brain_version_at_boot(repo_root) -> str` — The git sha of the brain rules (`ai/`) at boot — stamped on every raise · `libs/flows/observer_proposals.py:950`

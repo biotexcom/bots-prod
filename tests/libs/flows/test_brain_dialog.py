@@ -1067,11 +1067,12 @@ async def test_keyboard_strip_network_error_never_blocks_the_brain(
         message="Connection reset by peer",
     )
     fired: list[str] = []
-    monkeypatch.setattr(
-        brain_dialog,
-        "fire_and_forget_stream",
-        lambda coro, *, tid, name: (fired.append(name), coro.close()),
-    )
+
+    def _capture_stream(coro: Any, *, tid: int, name: str) -> None:
+        fired.append(name)
+        coro.close()
+
+    monkeypatch.setattr(brain_dialog, "fire_and_forget_stream", _capture_stream)
     deps = await _make_feed_deps(bot)
     with structlog.testing.capture_logs() as logs:
         await feed_input(

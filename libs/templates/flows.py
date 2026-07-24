@@ -95,7 +95,7 @@ class FlowPrompts:
 
     @staticmethod
     def brain_input_failed() -> str:
-        """F2-38 п.3 — the inbound path died even after retries: never dead
+        """F2-38 item 3 — the inbound path died even after retries: never dead
         silence; the ◀ cancel keyboard rides along (F2-37: ◀ is eternal)."""
         return _t(
             ru="⚠️ Не получилось обработать сообщение — отправьте ещё раз.",

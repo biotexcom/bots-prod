@@ -158,7 +158,7 @@
 
 ### libs.flows.brain_markers
 `libs/flows/brain_markers.py`
-**Card scope:** paths `libs/flows/brain_markers.py` · verified `d4a144ec`
+**Card scope:** paths `libs/flows/brain_markers.py` · verified `2d55b100`
 - **Use when:** anything touches the `[[NAME…]]` whole-line markers the brains
   emit — `parse_reply_markers(final_text) -> ParsedReply` is THE entry point
   (body + toast + facts + photo_id + is_confirm in one pass), and

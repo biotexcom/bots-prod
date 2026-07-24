@@ -10,7 +10,7 @@
 
 ### libs.telegram.group_sender
 `libs/telegram/group_sender.py`
-**Card scope:** paths `libs/telegram/group_sender.py` · verified `5323a4de`
+**Card scope:** paths `libs/telegram/group_sender.py` · verified `2d55b100`
 - **Use when:** ANY send/edit into a forum group — the ONE flood-aware gateway
   (per-chat FIFO paced at ~20 actions/min, RetryAfter pauses the whole queue,
   no-op edit suppression, same-message edit coalescing). Never call
@@ -51,7 +51,7 @@
 
 ### libs.telegram.media_albums
 `libs/telegram/media_albums.py`
-**Card scope:** paths `libs/telegram/media_albums.py` · verified `5323a4de`
+**Card scope:** paths `libs/telegram/media_albums.py` · verified `2d55b100`
 - **Use when:** a set of `(file_id, kind)` files must ride as native albums
   directly under a group message (f8b §4.9 ALWAYS-SHOW-THE-FILE) —
   `post_file_albums(sender, chat_id, thread_id, pairs)` posts them over the
@@ -73,7 +73,7 @@
 
 ### libs.telegram.dm_files
 `libs/telegram/dm_files.py`
-**Card scope:** paths `libs/telegram/dm_files.py` · verified `ee7840e8`
+**Card scope:** paths `libs/telegram/dm_files.py` · verified `2d55b100`
 - **Use when:** a `text` + `(file_id, kind)` files must go out as a NAMED DM
   (plain `bot.*`, NOT the 20/min group budget) — `send_named_dm(bot, chat_id,
   text, files)` applies locked rule 8 and returns the message ids (0 files → text;
@@ -114,7 +114,7 @@
 
 ### libs.telegram.transient_retry
 `libs/telegram/transient_retry.py`
-**Card scope:** paths `libs/telegram/transient_retry.py` · verified `7f37d45b`
+**Card scope:** paths `libs/telegram/transient_retry.py` · verified `2d55b100`
 - **Use when:** never call it — it is a SESSION middleware registered once on the
   bot built by `libs.providers.infra` (fix-1 F2-38), so every idempotent Telegram
   call in the repo already retries a stale connection or a 5xx a couple of times

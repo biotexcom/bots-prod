@@ -15,6 +15,7 @@ from aiohttp import web
 
 if TYPE_CHECKING:
     from tests.mock_server.chat_state import ChatState
+    from tests.mock_server.validators import ValidationError
 
 from tests.mock_server.methods import (
     handle_answer_callback_query,
@@ -250,8 +251,6 @@ class FakeTelegramServer:
             validate_callback_data_size,
             validate_caption_length,
             validate_html_parse_mode,
-            validate_media_group_kinds,
-            validate_media_kind,
             validate_message_thread_id,
             validate_text_length,
         )
@@ -309,26 +308,29 @@ class FakeTelegramServer:
         ):
             return make_error_response(err.description, error_code=err.error_code)
 
-        # fix-1 F2-18/F2-28: a stored file_id's TYPE is frozen — reusing one
-        # under the wrong method (or inside the wrong InputMedia) 400s live.
-        if method == "sendPhoto" and (
-            err := validate_media_kind("photo", data.get("photo"))
-        ):
-            return make_error_response(err.description, error_code=err.error_code)
-        if method == "sendVideo" and (
-            err := validate_media_kind("video", data.get("video"))
-        ):
-            return make_error_response(err.description, error_code=err.error_code)
-        if method == "sendDocument" and (
-            err := validate_media_kind("document", data.get("document"))
-        ):
-            return make_error_response(err.description, error_code=err.error_code)
-        if method == "sendMediaGroup" and (
-            err := validate_media_group_kinds(data.get("media"))
-        ):
+        if (err := FakeTelegramServer._validate_media_kinds(method, data)) is not None:
             return make_error_response(err.description, error_code=err.error_code)
 
         return None
+
+    @staticmethod
+    def _validate_media_kinds(
+        method: str, data: dict[str, Any]
+    ) -> "ValidationError | None":
+        """fix-1 F2-18/F2-28: a stored file_id's TYPE is frozen — reusing one
+        under the wrong method (or inside the wrong InputMedia) 400s live."""
+        from tests.mock_server.validators import (
+            validate_media_group_kinds,
+            validate_media_kind,
+        )
+
+        if method == "sendMediaGroup":
+            return validate_media_group_kinds(data.get("media"))
+        # For the single-file sends the frozen KIND equals the payload field name.
+        kind = {"sendPhoto": "photo", "sendVideo": "video", "sendDocument": "document"}
+        if method not in kind:
+            return None
+        return validate_media_kind(kind[method], data.get(kind[method]))
 
     @staticmethod
     def _handle_get_me() -> dict[str, Any]:

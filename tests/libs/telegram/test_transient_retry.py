@@ -7,6 +7,7 @@ absorb exactly that class and NOTHING send-shaped."""
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 import stamina
@@ -17,6 +18,7 @@ from aiogram.exceptions import (
     TelegramServerError,
 )
 from aiogram.methods import DeleteMessage, EditMessageText, SendMessage
+from aiogram.methods.base import TelegramMethod
 
 from libs.telegram.transient_retry import (
     RETRYABLE_API_METHODS,
@@ -50,7 +52,7 @@ class _FakeRequest:
         return out
 
 
-def _net(method: object) -> TelegramNetworkError:
+def _net(method: TelegramMethod[Any]) -> TelegramNetworkError:
     return TelegramNetworkError(
         method=method, message="ClientOSError: Connection reset by peer"
     )
@@ -62,7 +64,7 @@ async def test_edit_survives_two_network_resets() -> None:
     fake = _FakeRequest([_net(method), _net(method), "ok"])
     with stamina.set_testing(True, attempts=3):
         result = await mw(fake, None, method)  # type: ignore[arg-type]
-    assert result == "ok"
+    assert result == "ok"  # type: ignore[comparison-overlap]
     assert fake.calls == 3
 
 
@@ -72,7 +74,7 @@ async def test_server_error_is_retried() -> None:
     err = TelegramServerError(method=method, message="Bad Gateway")
     fake = _FakeRequest([err, "ok"])
     with stamina.set_testing(True, attempts=3):
-        assert await mw(fake, None, method) == "ok"  # type: ignore[arg-type]
+        assert await mw(fake, None, method) == "ok"  # type: ignore[arg-type, comparison-overlap]
     assert fake.calls == 2
 
 
@@ -116,7 +118,7 @@ async def test_delete_is_retryable() -> None:
     method = DeleteMessage(chat_id=1, message_id=2)
     fake = _FakeRequest([_net(method), "ok"])
     with stamina.set_testing(True, attempts=3):
-        assert await mw(fake, None, method) == "ok"  # type: ignore[arg-type]
+        assert await mw(fake, None, method) == "ok"  # type: ignore[arg-type, comparison-overlap]
     assert fake.calls == 2
 
 
