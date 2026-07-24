@@ -42,6 +42,7 @@ from libs.flows.delivered_refs import (
     reply_line_suffix,
     resolve_delivered_refs,
 )
+from libs.flows.group_confirm import run_turn_with_confirm_lift
 from libs.flows.observer_proposals import (
     FateHookSeams,
     PendingGlanceFile,
@@ -101,7 +102,9 @@ def _compose_prompt(
     resolved = resolved or {}
     block_lines = []
     for line in lines:
-        text = line.text
+        # F2-12/F2-52: every line carries [#id] so the brain can only cite an id
+        # its INPUT exposed (a [[REPLY:#id]] anchors to a known message).
+        text = f"[#{line.message_id}] {line.text}"
         suffix = reply_line_suffix(
             reply_to_message_id=line.reply_to_message_id,
             reply_quote=line.reply_quote,
@@ -190,6 +193,17 @@ def _deps(  # noqa: PLR0913 — one seam bundle per engine turn (f7 +2 observer 
     )
 
 
+def _accumulate_seen_ids(
+    data: dict[str, Any], lines: tuple[TopicLine, ...]
+) -> list[int]:
+    """F2-12: the lab's known-id set for [[REPLY:#id]] validation — the current
+    batch plus every past one, capped at the newest 500 (the doctor speaker_map
+    precedent). The lab has no speaker map, so message ids are tracked here."""
+    seen = [int(m) for m in data.get("seen_message_ids", [])]
+    seen.extend(ln.message_id for ln in lines)
+    return seen[-500:]
+
+
 def _tool_context(
     *, bot: Bot, container: AsyncContainer, telegram_id: int
 ) -> ToolContext:
@@ -266,6 +280,7 @@ async def _lab_observer_seam(
     key: TopicKey,
     data: dict[str, Any],
     lines: tuple[TopicLine, ...],
+    reply_targets: frozenset[int],
 ) -> ObserverSeam | None:
     """The observer seam (f8b T2 + f8c row 29): ONE strip callback feeds both the
     fate hook's seams and the engine's observer seam. Built for GIRL topics AND
@@ -293,7 +308,8 @@ async def _lab_observer_seam(
         ),
         seams=FateHookSeams(strip_keyboard=strip_cb, pending_files=_pending_files),
     )
-    return ObserverSeam(on_reply_posted=fate_hook)
+    # F2-12: the lab has no speaker map — its known-id set is `seen_message_ids`.
+    return ObserverSeam(on_reply_posted=fate_hook, reply_targets=reply_targets)
 
 
 def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
@@ -387,9 +403,11 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
             # f8a T6 (clarify #5, design §4.3): dialog_msg_ids tracks BOT messages
             # ONLY (via append_dialog_msgs) so ✅/◀ cleanup never deletes what the
             # operator typed.
+            seen = _accumulate_seen_ids(data, lines)
             updates: dict[str, Any] = {
                 "first_turn_done": True,
                 "expected_line": expected,
+                "seen_message_ids": seen,
             }
             if reply_target is not None:
                 updates["reply_target"] = reply_target
@@ -401,7 +419,10 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 "send_id": data.get("send_id"),
             }
             logger.info("lab_dialog_turn", input=prompt, batch=len(lines), **log_extra)
-            observer_seam = await _lab_observer_seam(request, state, key, data, lines)
+            observer_seam = await _lab_observer_seam(
+                request, state, key, data, lines, frozenset(seen)
+            )
+            sender = await request.get(GroupSender)
             deps = _deps(
                 cfg,
                 dialog_key=dialog_key,
@@ -410,7 +431,7 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 state=state,
                 thread_id=thread_id,
                 data=data,
-                group_sender=await request.get(GroupSender),
+                group_sender=sender,
                 expected=expected,
                 observer_seam=observer_seam,
             )
@@ -419,15 +440,23 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 if info.force_post
                 else (lambda: queue.has_newer_than(key, len(lines)))
             )
-            return await run_topic_turn(
-                deps,
-                prompt=prompt,
-                tool_context=_tool_context(
-                    bot=bot, container=request, telegram_id=lines[-1].from_id
-                ),
+            state_reader = await request.get(ProposalStateReader)
+            return await run_turn_with_confirm_lift(
+                state_reader,
+                sender,
+                key.chat_id,
+                key.thread_id,
                 log_extra=log_extra,
-                pending_input=pending,
-                failure_streak=info.failure_streak,
+                run=lambda: run_topic_turn(
+                    deps,
+                    prompt=prompt,
+                    tool_context=_tool_context(
+                        bot=bot, container=request, telegram_id=lines[-1].from_id
+                    ),
+                    log_extra=log_extra,
+                    pending_input=pending,
+                    failure_streak=info.failure_streak,
+                ),
             )
 
     return run

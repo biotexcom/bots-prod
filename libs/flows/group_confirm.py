@@ -21,6 +21,7 @@ from aiogram.types import (
 )
 
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
+from libs.flows.topic_turns import TurnOutcome
 from libs.telegram.colored_button import styled_button
 from libs.telegram.llm_message import send_llm_text
 from libs.telegram.markdown_html import md_to_telegram_html
@@ -256,6 +257,28 @@ async def lift_pending_confirm_keyboards(
                 message_id=row.proposal_msg_id,
                 error=str(exc),
             )
+
+
+async def run_turn_with_confirm_lift(
+    proposals: ProposalStateReader,
+    sender: GroupSender,
+    chat_id: int,
+    thread_id: int | None,
+    *,
+    log_extra: dict[str, object],
+    run: Callable[[], Awaitable[TurnOutcome]],
+) -> TurnOutcome:
+    """F2-53 §4: the shared group-runner protocol — lift every pending confirm's
+    button before re-judging, run the turn, and restore the buttons only when the
+    turn changed nothing (POSTED / SILENT). A FAILED turn leaves them lifted for
+    the conductor's retry; both group runners (doctor + lab) drive this."""
+    await lift_pending_confirm_keyboards(proposals, sender, chat_id, thread_id)
+    outcome = await run()
+    if outcome in (TurnOutcome.POSTED, TurnOutcome.SILENT):
+        await restore_pending_confirm_keyboards(
+            proposals, sender, chat_id, thread_id, log_extra=log_extra
+        )
+    return outcome
 
 
 async def restore_pending_confirm_keyboards(

@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: e27eaa55 · symbols 145 · documented 144 · undocumented 1 -->
+<!-- generated: 7f8b5b86 · symbols 146 · documented 145 · undocumented 1 -->
 
 ## board
 `board_caption(program, girl_name, dispatch_date) -> str` — Board-card caption `{emoji} {girl} · {дата}` — the free field HTML-escaped · `apps/doctor/features/board/render.py:74`
@@ -8,7 +8,7 @@
 `board_topic_title() -> str` — The renamed General-topic title for the doctor board. · `apps/doctor/features/board/templates.py:17`
 
 ## build
-`build_doctor_batch_runner(container) -> TopicBatchRunner` — Register-per-surface runner: the conductor calls this with one topic's · `apps/doctor/features/dialog/runner.py:207`
+`build_doctor_batch_runner(container) -> TopicBatchRunner` — Register-per-surface runner: the conductor calls this with one topic's · `apps/doctor/features/dialog/runner.py:212`
 `build_expected_line(snapshot, plan_remaining_ru, open_question) -> str` — Compose the doctor ОЖИДАЕТСЯ line from the round/kind, a tapped-but- · `apps/doctor/services/expected_line.py:11`
 `build_verdict_state(case, snapshot, cs, facts, duty) -> str` — The STATE block: program · round · chosen kind · panel · deviations · · `apps/doctor/services/verdict_context.py:77`
 
@@ -35,7 +35,7 @@
 
 ## create
 `create_board_router() -> Router` — Build the doctor board router (name='doctor_board'). · `apps/doctor/features/board/handlers.py:28`
-`create_doctor_dialog_router() -> Router` — Build the doctor topic-dialog router (name='doctor_dialog'). · `apps/doctor/features/dialog/handlers.py:120`
+`create_doctor_dialog_router() -> Router` — Build the doctor topic-dialog router (name='doctor_dialog'). · `apps/doctor/features/dialog/handlers.py:123`
 
 ## deliver
 `deliver(cfg, case_id, thread_id, messages) -> list[PostedFile]` — Post every message in order; return every PostedFile (record_round input). · `apps/doctor/services/delivery.py:234`
@@ -98,6 +98,7 @@
 `register() -> None` — Register both observer tools on import (idempotent — global registry). · `apps/doctor/mcp_tools_observer.py:630`
 
 ## resolve
+`resolve_evidence_pairs(dialog, topic, facts_raw) -> list[FilePair]` — The confirm's `evidence_file_nos` → (file_id, kind) pairs (f8b §4.9, · `apps/doctor/features/dialog/runner.py:65`
 `resolve_press_actor(registry, tg_group_id, telegram_id) -> DoctorActor | None` — WHO MAY PRESS the buttons of a decision proposal (f8a §4.1): the group's · `apps/doctor/services/decision_rights.py:42`
 `resolve_speaker(registry, repo, checker, tg_group_id, group_db_id, telegram_id) -> Speaker | None` — Registry first (duty rows), then the nurses table, then an active manager · `apps/doctor/services/speakers.py:36`
 `resolve_speaker_for(topic, telegram_id) -> Speaker | None` — The line's author as the brain reads it (name + role from the · `apps/doctor/services/dialog_service.py:161`

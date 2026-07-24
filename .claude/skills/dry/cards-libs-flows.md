@@ -194,7 +194,10 @@
   fate row's `set_msg_id` anchors on it.
   `lift_pending_confirm_keyboards` / `restore_pending_confirm_keyboards` are the
   §4 pair a batch runner drives around a re-judged turn: lift before the turn,
-  restore only on POSTED/SILENT (a FAILED turn leaves them lifted for the retry).
+  restore only on POSTED/SILENT (a FAILED turn leaves them lifted for the retry);
+  `run_turn_with_confirm_lift(proposals, sender, chat_id, thread_id, log_extra=,
+  run=)` bundles that whole protocol — BOTH group runners (doctor + lab) wrap
+  their `run_topic_turn` call in it, so the §4 contract has one home.
   Two pure engine helpers live here too (they are F2-53/F2-12 machinery, and
   `brain_dialog` sits at its cap): `reply_marker_params(reply_to_id, targets,
   log_extra)` validates a `[[REPLY:#id]]` against the ids the INPUT exposed

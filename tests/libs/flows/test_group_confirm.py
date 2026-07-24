@@ -10,8 +10,10 @@ from libs.flows.group_confirm import (
     group_confirm_keyboard,
     post_group_confirm,
     restore_pending_confirm_keyboards,
+    run_turn_with_confirm_lift,
 )
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
+from libs.flows.topic_turns import TurnOutcome
 
 _CHAT, _THREAD = -100500, 7
 
@@ -112,3 +114,41 @@ async def test_restore_puts_the_keyboard_back_on_pending_rows() -> None:
     sender.edit_message_reply_markup.assert_awaited_once_with(
         _CHAT, 55, group_confirm_keyboard()
     )
+
+
+async def test_run_turn_with_confirm_lift_lifts_then_restores_on_posted() -> None:
+    # F2-53 §4: lift before the turn, restore after a POSTED turn.
+    sender = AsyncMock()
+    proposals = AsyncMock()
+    proposals.pending_for_topic.return_value = [SimpleNamespace(proposal_msg_id=55)]
+
+    async def _run() -> TurnOutcome:
+        return TurnOutcome.POSTED
+
+    outcome = await run_turn_with_confirm_lift(
+        proposals, sender, _CHAT, _THREAD, log_extra={}, run=_run
+    )
+    assert outcome is TurnOutcome.POSTED
+    calls = sender.edit_message_reply_markup.await_args_list
+    assert calls[0].args == (_CHAT, 55, None)  # lift
+    assert calls[-1].args == (_CHAT, 55, group_confirm_keyboard())  # restore
+
+
+async def test_run_turn_with_confirm_lift_keeps_lifted_on_failed() -> None:
+    # Clarify 5: a FAILED turn leaves the buttons lifted for the retry.
+    sender = AsyncMock()
+    proposals = AsyncMock()
+    proposals.pending_for_topic.return_value = [SimpleNamespace(proposal_msg_id=55)]
+
+    async def _run() -> TurnOutcome:
+        return TurnOutcome.FAILED
+
+    await run_turn_with_confirm_lift(
+        proposals, sender, _CHAT, _THREAD, log_extra={}, run=_run
+    )
+    restored = [
+        c
+        for c in sender.edit_message_reply_markup.await_args_list
+        if c.args[2] == group_confirm_keyboard()
+    ]
+    assert restored == []

@@ -13,13 +13,13 @@ persists an `observer_proposals` row) and prepends the observer STATE lines
 
 from __future__ import annotations
 
+import json
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 from uuid import uuid4
 
 import structlog
 from aiogram import Bot
-from aiogram.exceptions import TelegramAPIError
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import BaseStorage, StorageKey
 from dishka import AsyncContainer
@@ -35,6 +35,7 @@ from libs.flows.brain_dialog import (
     ObserverSeam,
     run_topic_turn,
 )
+from libs.flows.group_confirm import run_turn_with_confirm_lift
 from libs.flows.observer_proposals import (
     FateHookSeams,
     ProposalRaiseSide,
@@ -42,6 +43,7 @@ from libs.flows.observer_proposals import (
     build_reply_fate_hook,
     build_strip_keyboard_cb,
 )
+from libs.flows.observer_protocols import ProposalStateReader
 from libs.flows.topic_turns import (
     BatchInfo,
     TopicBatchRunner,
@@ -55,43 +57,46 @@ from libs.llm.engine.claude_process_manager import MODEL_SONNET
 from libs.llm.mcp.registry import MessageId, TelegramUserId, ToolContext
 from libs.models.enums import Surface
 from libs.telegram.group_sender import GroupSender
-from libs.telegram.media_albums import post_file_albums
+from libs.telegram.media_albums import FilePair
 
 logger = structlog.get_logger(__name__)
 
 
-def _build_evidence_album_cb(
-    dialog: DoctorDialogService,
-    sender: GroupSender,
-    topic: TopicCase,
-    chat_id: int,
-    thread_id: int,
-) -> Callable[[list[int]], Awaitable[list[int]]]:
-    """The `FateHookSeams.post_evidence_album` impl (f8b §4.9): resolve the
-    confirm's file NUMBERS to (file_id, kind) via the case snapshot, then post
-    them as one album under the just-posted proposal. A Telegram failure is
-    tolerated — return [] and let the proposal stand (human-first)."""
+async def resolve_evidence_pairs(
+    dialog: DoctorDialogService, topic: TopicCase, facts_raw: object
+) -> list[FilePair]:
+    """The confirm's `evidence_file_nos` → (file_id, kind) pairs (f8b §4.9,
+    moved here at fix-2 F2-53 so the engine confirm resolves its OWN files).
+    A missing / malformed facts stash yields no files — the confirm still posts."""
+    if not isinstance(facts_raw, str) or not facts_raw:
+        return []
+    try:
+        facts = json.loads(facts_raw)
+    except (ValueError, TypeError):
+        # An unparsable stash is an upstream brain/stash bug — leave a trace
+        # (post-work reviewer finding: otherwise "no evidence cited" and
+        # "citation corrupted" are indistinguishable after the fact).
+        logger.warning("confirm_facts_unparsable", case_id=topic.case.id)
+        return []
+    if not isinstance(facts, dict):
+        logger.warning("confirm_facts_unparsable", case_id=topic.case.id)
+        return []
+    nos = [n for n in facts.get("evidence_file_nos", []) if isinstance(n, int)]
+    if not nos:
+        return []
+    return await dialog.evidence_pairs(topic, nos)
 
-    async def _post(nos: list[int]) -> list[int]:
-        pairs = await dialog.evidence_pairs(topic, nos)
-        if not pairs:
-            return []
-        try:
-            return await post_file_albums(sender, chat_id, thread_id, pairs)
-        except TelegramAPIError as exc:
-            # ERROR, not warning (post-work reviewer finding): for repeat-entry /
-            # program-switch decisions this is the ONLY album attempt ever made,
-            # so a systemic failure must page the error topic. The broad catch
-            # stays — the seam contract is "[] on a tolerated Telegram failure",
-            # the raise must stand (human-first).
-            logger.error(
-                "observer_evidence_album_failed",
-                case_id=topic.case.id,
-                error=str(exc),
-            )
-            return []
 
-    return _post
+def _confirm_files_cb(
+    dialog: DoctorDialogService, topic: TopicCase
+) -> Callable[[str | None], Awaitable[list[FilePair]]]:
+    """F2-53: the confirm's subject files — FACTS evidence_file_nos resolved
+    through the case snapshot (the album now rides IN the confirm, F2-53 §3)."""
+
+    async def _resolve(facts_raw: str | None) -> list[FilePair]:
+        return await resolve_evidence_pairs(dialog, topic, facts_raw)
+
+    return _resolve
 
 
 def _deps(  # noqa: PLR0913 — one seam bundle per engine turn (f7 +2 observer args)
@@ -315,13 +320,6 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 seams=FateHookSeams(
                     decision_presser=decision_presser,
                     strip_keyboard=strip_cb,
-                    # f8b §4.9: resolve the confirm's evidence file numbers to
-                    # (file_id, kind) via the snapshot and post them as an album
-                    # under the just-posted proposal; a Telegram failure is
-                    # tolerated (the proposal stands, human-first).
-                    post_evidence_album=_build_evidence_album_cb(
-                        dialog, sender, topic, key.chat_id, key.thread_id or 0
-                    ),
                 ),
             )
             deps = _deps(
@@ -334,28 +332,42 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 initiator_id=int(data["initiator_id"]),
                 group_sender=sender,
                 expected=expected,
-                observer_seam=ObserverSeam(on_reply_posted=fate_hook),
+                observer_seam=ObserverSeam(
+                    on_reply_posted=fate_hook,
+                    # F2-53 §3: the engine confirm posts its OWN evidence files.
+                    confirm_files=_confirm_files_cb(dialog, topic),
+                    # F2-12: the doctor's known-id set is the speaker map.
+                    reply_targets=frozenset(int(mid) for mid in speaker_map),
+                ),
             )
             pending = (
                 None
                 if info.force_post
                 else (lambda: queue.has_newer_than(key, len(lines)))
             )
-            outcome = await run_topic_turn(
-                deps,
-                prompt=prompt,
-                tool_context=_tool_context(
-                    bot=bot,
-                    container=request,
-                    telegram_id=entries[-1][1].from_id,
-                    contact_id=topic.case.contact_id,
-                    case_id=topic.case.id,
-                    confirmed=False,
-                    speakers=_speakers_of(speaker_map),
-                ),
+            state_reader = await request.get(ProposalStateReader)
+            outcome = await run_turn_with_confirm_lift(
+                state_reader,
+                sender,
+                key.chat_id,
+                key.thread_id,
                 log_extra=log_extra,
-                pending_input=pending,
-                failure_streak=info.failure_streak,
+                run=lambda: run_topic_turn(
+                    deps,
+                    prompt=prompt,
+                    tool_context=_tool_context(
+                        bot=bot,
+                        container=request,
+                        telegram_id=entries[-1][1].from_id,
+                        contact_id=topic.case.contact_id,
+                        case_id=topic.case.id,
+                        confirmed=False,
+                        speakers=_speakers_of(speaker_map),
+                    ),
+                    log_extra=log_extra,
+                    pending_input=pending,
+                    failure_streak=info.failure_streak,
+                ),
             )
             await dialog.touch(topic.case.id)
             return outcome

@@ -205,6 +205,9 @@ def _container_with_bot(
     proposals = AsyncMock(spec=ObserverProposalsRepo)
     proposals.pending_of_kind.return_value = None
     proposals.insert_raise.return_value = 1
+    # F2-53 §4: the runner now lifts/restores pending confirm keyboards — without
+    # this default every test would iterate a MagicMock instead of a row list.
+    proposals.pending_for_topic.return_value = []
     from libs.telegram.group_sender import GroupSender
 
     mapping: dict[type, Any] = {
@@ -401,3 +404,80 @@ async def test_runner_tracks_only_bot_messages_for_cleanup() -> None:
     data = await state.get_data()
     assert 601 not in data["dialog_msg_ids"]
     assert "601" in data["speaker_map"]
+
+
+async def test_runner_lifts_then_restores_on_silent_outcome() -> None:
+    # F2-53 §4: lift before the turn; SILENT (meaning unchanged) → the button
+    # returns to the pending confirm.
+    from libs.flows.group_confirm import group_confirm_keyboard
+    from libs.telegram.group_sender import GroupSender
+
+    storage = MemoryStorage()
+    container, _bot = _container_with_bot(storage=storage)
+    sender = container._m[GroupSender]
+    reader = container._m[ProposalStateReader]
+    row = MagicMock()
+    row.proposal_msg_id = 55
+    reader.pending_for_topic.return_value = [row]
+    runner = build_doctor_batch_runner(container)  # type: ignore[arg-type]
+    with patch(
+        "apps.doctor.features.dialog.runner.run_topic_turn",
+        AsyncMock(return_value=TurnOutcome.SILENT),
+    ):
+        await runner(_KEY, (_line(601, _DOCTOR_TG, "Ок"),), _info())
+    calls = sender.edit_message_reply_markup.await_args_list
+    assert calls[0].args == (_GROUP, 55, None)  # lift before the turn
+    assert calls[-1].args == (_GROUP, 55, group_confirm_keyboard())  # restore
+
+
+async def test_runner_keeps_buttons_lifted_on_failed_outcome() -> None:
+    # Clarify 5: FAILED → the retry turn owns the restore; buttons stay lifted.
+    from libs.flows.group_confirm import group_confirm_keyboard
+    from libs.telegram.group_sender import GroupSender
+
+    storage = MemoryStorage()
+    container, _bot = _container_with_bot(storage=storage)
+    sender = container._m[GroupSender]
+    reader = container._m[ProposalStateReader]
+    row = MagicMock()
+    row.proposal_msg_id = 55
+    reader.pending_for_topic.return_value = [row]
+    runner = build_doctor_batch_runner(container)  # type: ignore[arg-type]
+    with patch(
+        "apps.doctor.features.dialog.runner.run_topic_turn",
+        AsyncMock(return_value=TurnOutcome.FAILED),
+    ):
+        await runner(_KEY, (_line(601, _DOCTOR_TG, "Ок"),), _info())
+    restored = [
+        c
+        for c in sender.edit_message_reply_markup.await_args_list
+        if c.args[2] == group_confirm_keyboard()
+    ]
+    assert restored == []
+
+
+async def test_runner_passes_speaker_map_ids_as_reply_targets() -> None:
+    # F2-12: the doctor's known-id set is the speaker map (incl. this batch).
+    storage = MemoryStorage()
+    container, _bot = _container_with_bot(storage=storage)
+    _outcome, rtt = await _run(
+        container,
+        (_line(601, _DOCTOR_TG, "Ок"), _line(602, _NURSE_TG, "можно")),
+        _info(),
+    )
+    deps = rtt.await_args.args[0]
+    assert deps.observer_seam is not None
+    assert {601, 602} <= deps.observer_seam.reply_targets
+
+
+async def test_runner_confirm_files_resolves_evidence_pairs() -> None:
+    # F2-53 §3: the confirm's subject files — FACTS evidence_file_nos resolved
+    # through the case snapshot (file_no=3 → ("f-oak", "photo") in _snapshot()).
+    storage = MemoryStorage()
+    container, _bot = _container_with_bot(storage=storage)
+    _outcome, rtt = await _run(container, (_line(601, _DOCTOR_TG, "Ок"),), _info())
+    deps = rtt.await_args.args[0]
+    resolver = deps.observer_seam.confirm_files
+    assert resolver is not None
+    pairs = await resolver('{"evidence_file_nos": [3]}')
+    assert pairs == [("f-oak", "photo")]

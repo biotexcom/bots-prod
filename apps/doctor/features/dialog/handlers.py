@@ -15,7 +15,6 @@ never voids; the observer supersedes later.
 from __future__ import annotations
 
 import contextlib
-import json
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
@@ -37,7 +36,12 @@ from apps.doctor.features.dialog.media import (
     _retire_live_keyboards,
     handle_media,
 )
-from apps.doctor.features.dialog.runner import _deps, _speakers_of, _tool_context
+from apps.doctor.features.dialog.runner import (
+    _deps,
+    _speakers_of,
+    _tool_context,
+    resolve_evidence_pairs,
+)
 from apps.doctor.providers.operator import DoctorOperatorProcessManager
 from apps.doctor.services.board_service import DoctorBoardService, RecordedVerdict
 from apps.doctor.services.decision_rights import DecisionKind
@@ -65,7 +69,6 @@ from libs.llm.mcp.registry import ToolSignals
 from libs.models.enums import Surface
 from libs.telegram.delete_messages import delete_messages_chunked
 from libs.telegram.direct_address import is_direct_address
-from libs.telegram.media_albums import FilePair
 from libs.templates.flows import FlowPrompts
 from libs.templates.observer import ObserverTemplates
 from libs.templates.topic_group import TopicGroupTemplates
@@ -523,30 +526,6 @@ async def _write_decision_fate(
     )
 
 
-async def _resolve_evidence_pairs(
-    dialog: DoctorDialogService, topic: TopicCase, facts_raw: object
-) -> list[FilePair]:
-    """The confirm's `evidence_file_nos` → (file_id, kind) pairs (f8b §4.9).
-    A missing / malformed facts stash yields no album — the record still posts."""
-    if not isinstance(facts_raw, str) or not facts_raw:
-        return []
-    try:
-        facts = json.loads(facts_raw)
-    except (ValueError, TypeError):
-        # An unparsable stash is an upstream brain/stash bug — leave a trace
-        # (post-work reviewer finding: otherwise "no evidence cited" and
-        # "citation corrupted" are indistinguishable after the fact).
-        logger.warning("confirm_facts_unparsable", case_id=topic.case.id)
-        return []
-    if not isinstance(facts, dict):
-        logger.warning("confirm_facts_unparsable", case_id=topic.case.id)
-        return []
-    nos = [n for n in facts.get("evidence_file_nos", []) if isinstance(n, int)]
-    if not nos:
-        return []
-    return await dialog.evidence_pairs(topic, nos)
-
-
 async def _delete_dialog_screen(
     bot: Bot,
     chat_id: int,
@@ -735,7 +714,7 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
             kind = DoctorVerdictKind(signals.verdict_kind or "")
             # f8b §4.9: the verdict record keeps its evidence album — resolve the
             # confirm's `evidence_file_nos` to (file_id, kind) pairs.
-            evidence = await _resolve_evidence_pairs(
+            evidence = await resolve_evidence_pairs(
                 dialog, topic, fresh.get("confirm_facts")
             )
             # Owner revision 2026-07-18: the pressed confirm was deleted AT the

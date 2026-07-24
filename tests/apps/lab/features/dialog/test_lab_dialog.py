@@ -339,11 +339,46 @@ async def test_first_batch_composes_role_place_and_raw_input(
     prompt = rtt.await_args.kwargs["prompt"]
     assert prompt.startswith("ROLE: lab-dialog")
     assert "PLACE:" in prompt
-    assert "INPUT:\nErtaga keladi" in prompt  # RAW, no attribution
-    assert "yana (reply to: «вопрос»)" in prompt
+    # F2-12: RAW text, no speaker attribution, but every line is [#id]-tagged.
+    assert "INPUT:\n[#600] Ertaga keladi" in prompt
+    assert "[#601] yana (reply to: «вопрос»)" in prompt
     deps = rtt.await_args.args[0]
     assert deps.dialog_key == 5  # C4: girl topic → send_id
     assert deps.output_language == "uz"
+
+
+async def test_compose_prompt_tags_every_line_with_message_id(
+    mocks: _Mocks, make_lab_send: Callable[..., LabSend]
+) -> None:
+    # F2-12/F2-52: the reply-marker vocabulary — the brain can only cite ids
+    # its INPUT exposes, so every lab line now carries [#id].
+    mocks.repo.by_thread.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=THREAD
+    )
+    rtt = await _run_batch(
+        mocks,
+        MemoryStorage(),
+        (_line(31, "Qon tahlili tayyor"), _line(32, "Ertaga keladi")),
+    )
+    prompt = rtt.await_args.kwargs["prompt"]
+    assert "[#31] Qon tahlili tayyor" in prompt
+    assert "[#32] Ertaga keladi" in prompt
+
+
+async def test_lab_reply_targets_accumulate_across_batches(
+    mocks: _Mocks, make_lab_send: Callable[..., LabSend]
+) -> None:
+    # F2-12: the lab's known-id set is `seen_message_ids` — the CURRENT batch
+    # plus every past one (the doctor's speaker_map precedent).
+    mocks.repo.by_thread.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=THREAD
+    )
+    storage = MemoryStorage()
+    await _run_batch(mocks, storage, (_line(31, "birinchi"),))
+    rtt = await _run_batch(mocks, storage, (_line(32, "ikkinchi"),))
+    seam = rtt.await_args.args[0].observer_seam
+    assert seam is not None
+    assert {31, 32} <= seam.reply_targets
 
 
 async def test_reply_onto_delivered_file_resolves_in_girl_topic(
@@ -910,7 +945,9 @@ async def test_lab_state_lines_ride_first_turn_prompt(
     prompt = rtt.await_args.kwargs["prompt"]
     assert "pending proposal: " in prompt
     assert "[p3]" in prompt
-    mocks.proposals.pending_for_topic.assert_awaited_once_with(GROUP_ID, THREAD)
+    # F2-53 §4: pending_for_topic is now also read by the lift/restore pair, so
+    # the STATE-head fetch is one of several — assert it happened for THIS topic.
+    mocks.proposals.pending_for_topic.assert_any_await(GROUP_ID, THREAD)
 
 
 async def test_lab_confirm_deletes_at_press_and_writes_fate(
