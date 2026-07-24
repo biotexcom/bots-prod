@@ -1476,7 +1476,19 @@ case bank (T14), brains untouched.
 - Modify: `apps/doctor/services/decision_rights.py` (`DecisionKind.DONOR_ANSWER`)
 - Modify: `apps/doctor/features/dialog/handlers.py` (`_DECISION_KINDS` gains the pair)
 - Modify: `tests/apps/doctor/test_facts_kind_vocabulary_drift.py` (docstring + new test)
+- Modify: `tests/apps/doctor/test_brain_contract.py::test_decision_kind_vocabulary_pinned`
+  — **added at Execute (2026-07-24), a BLAST-GREP miss**: this pin iterates the
+  `DecisionKind` enum and asserts the doctor brain names every member. `DONOR_ANSWER`
+  is engine-added here but brain-named only at the polygon (T14's case-bank duty), so
+  it is excluded from the pin exactly as T1 excluded `LAB_OPERATOR` from the
+  SpeakerRole pin. Same enum-iteration-vs-polygon-brain shape.
 - Test: `tests/libs/flows/test_observer_proposals.py` (classify cases)
+- Modify: `tests/libs/flows/test_observer_proposals_properties.py` — **added at
+  Execute (2026-07-24), a BLAST-GREP miss**: a hypothesis property
+  (`test_classify_confirm_without_known_kind_falls_to_verdict`) was a deliberate
+  mutant-kill (M4) pinning the OLD "unknown kind → verdict" contract that F2-06
+  reverses. Split into two: absent/unparsable/non-dict kind → VERDICT (legacy
+  default, kept); PRESENT-but-unknown kind → CLARIFY/unsure (the new F2-06 contract).
 
 **Interfaces — produces:** `ObserverProposalKind.DONOR_ANSWER = "donor_answer"` (plain
 text column — NO migration, ledger F2-06 scope); unknown FACTS kind on a confirm files
@@ -1527,13 +1539,27 @@ def test_donor_answer_is_a_decision_hook_kind() -> None:
   `_DECISION_HOOK_KINDS` gains it; `_classify_reply` tail becomes:
 
 ```python
+    if not kind_raw:
+        # No declared kind — the legacy lenient default. A bare doctor confirm
+        # (the brain emits FACTS on real decisions; its absence) stays a verdict.
+        return ObserverProposalKind.VERDICT, ProposalConfidence.CONFIDENT
     try:
         return ObserverProposalKind(kind_raw), ProposalConfidence.CONFIDENT
     except ValueError:
-        # F2-06: an UNKNOWN kind must never file a confident VERDICT — the next
-        # forgotten kind degrades to an unsure clarify, not a fake verdict.
+        # F2-06: a PRESENT but unrecognized kind must never file a confident
+        # VERDICT — the next forgotten kind degrades to an unsure clarify.
         return ObserverProposalKind.CLARIFY, ProposalConfidence.UNSURE
 ```
+
+  **Amended at Execute (2026-07-24) — the plan's original single `try/except`
+  flipped BOTH the empty (no-FACTS) case AND the unknown-value case to CLARIFY,
+  which un-gated an existing E2E (`test_two_writers_one_dialog_...`: a bare
+  `[[CONFIRM]]` verdict whose nurse-press must be refused). F2-06's owner intent is
+  a PRESENT-but-unrecognized kind (exactly how `donor_answer` was mis-filed as
+  verdict) → CLARIFY; an ABSENT kind is "no declared decision", the legacy lenient
+  default, and stays VERDICT. The `if not kind_raw` guard above preserves that. The
+  plan's `test_unknown_kind_defaults_to_clarify_unsure` uses a non-empty unknown, so
+  it stays green.**
 
   `DecisionKind.DONOR_ANSWER = "donor_answer"` (comment: the press finger stays the
   duty doctor — `resolve_press_actor` is kind-blind); doctor handlers
