@@ -63,6 +63,7 @@ from apps.doctor.models.snapshot import (
     CaseRound,
     DoctorCaseSnapshot,
     FileRefEntry,
+    PendingSurface,
     latest_round,
     next_file_no,
     round_for_send,
@@ -294,6 +295,7 @@ class DoctorBoardService:
         board_reply = (
             _reply_to(prev.board_card_message_id) if prev is not None else None
         )
+        pending = snapshot.pending_surfaces.get(str(cs.send_id), PendingSurface())
         with bound_contextvars(flow_run_id=str(uuid4())):
             logger.info("doctor_topic_opened_started", case_id=case.id)
             thread_id = await self._topics.ensure_personal_topic(
@@ -306,6 +308,9 @@ class DoctorBoardService:
                 ),
                 icon_custom_emoji_id=PROGRAM_TOPIC_ICON.get(cs.program),
             )
+            # F2-27: bind BEFORE heavy posting — a mid-crash never strands an
+            # orphan topic (the third live example).
+            await self._case_repo.set_topic_thread(case.id, thread_id, created_by=0)
             # grill §5.6: dispatch used to be the only topic creator, so nothing
             # ever re-titled. A question-born topic already exists under any
             # question-stage glyph (❓/🟢/🔴/🚫) — re-title it unconditionally
@@ -338,17 +343,53 @@ class DoctorBoardService:
                 logger.error(
                     "doctor_topic_retitle_failed", case_id=case.id, error=str(exc)
                 )
-            topic_card_mid = await self._post_anchor(
-                case.id, cfg, thread_id, header, tail=tail, reply=topic_reply
-            )
-            await self._case_repo.set_topic_thread(case.id, thread_id, created_by=0)
+            # F2-27: consult the resume memory — a retried dispatch re-posts
+            # ONLY the steps that never landed (the 2000-message night).
+            if pending.topic_card_mid is not None and pending.thread_id == thread_id:
+                topic_card_mid = pending.topic_card_mid
+                logger.info(
+                    "doctor_surface_resumed",
+                    case_id=case.id,
+                    send_id=cs.send_id,
+                    step="anchor",
+                )
+            else:
+                topic_card_mid = await self._post_anchor(
+                    case.id, cfg, thread_id, header, tail=tail, reply=topic_reply
+                )
+                pending = pending.model_copy(
+                    update={"thread_id": thread_id, "topic_card_mid": topic_card_mid}
+                )
+                await self._remember_pending(case.id, cs.send_id, pending)
             logger.info("doctor_topic_opened_completed", case_id=case.id)
-        board_mid = await self._post_board_card(
-            case.id, cfg, cs, girl_name, thread_id, tail=tail, reply=board_reply
-        )
+        if pending.board_mid is not None:
+            board_mid = pending.board_mid
+            logger.info(
+                "doctor_surface_resumed",
+                case_id=case.id,
+                send_id=cs.send_id,
+                step="board",
+            )
+        else:
+            board_mid = await self._post_board_card(
+                case.id, cfg, cs, girl_name, thread_id, tail=tail, reply=board_reply
+            )
+            pending = pending.model_copy(update={"board_mid": board_mid})
+            await self._remember_pending(case.id, cs.send_id, pending)
         return CaseSurface(
             board_mid=board_mid, thread_id=thread_id, topic_card_mid=topic_card_mid
         )
+
+    async def _remember_pending(
+        self, case_id: int, send_id: int, pending: PendingSurface
+    ) -> None:
+        """Persist the just-posted surface step (F2-27 resume memory)."""
+
+        def mutate(s: DoctorCaseSnapshot) -> DoctorCaseSnapshot:
+            merged = {**s.pending_surfaces, str(send_id): pending}
+            return s.model_copy(update={"pending_surfaces": merged})
+
+        await self._case_repo.apply_to_snapshot(case_id, mutate)
 
     async def open_question_surface(
         self,
@@ -1271,9 +1312,14 @@ class DoctorBoardService:
                     file_refs=refs,
                 ),
             ]
+            # F2-27: the round IS recorded — its resume memory has done its job.
+            cleared = {
+                k: v for k, v in snap.pending_surfaces.items() if k != str(send_id)
+            }
             return snap.model_copy(
                 update={
                     "rounds": rounds,
+                    "pending_surfaces": cleared,
                     "pinned_message_ids": [*snap.pinned_message_ids, topic_mid],
                 }
             )

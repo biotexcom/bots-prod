@@ -44,6 +44,10 @@ class CaseRound(BaseModel):
     # Written until f7; kept for persisted snapshots (read-both, db §19).
     chosen_kind: ChosenKind | None = None
     file_refs: list[FileRefEntry] = Field(default_factory=list)
+    # fix-1 F2-27: the thread this round was fully re-posted into during a
+    # topic rebuild. A resumed rebuild SKIPS a round already stamped for the
+    # current thread instead of posting it twice. Additive (database.md §20).
+    rebuilt_in_thread: int | None = None
 
 
 class CaseHeader(BaseModel):
@@ -66,6 +70,18 @@ class CaseHeader(BaseModel):
     checklist: list[str] = Field(default_factory=list)  # collected slot labels
 
 
+class PendingSurface(BaseModel):
+    """fix-1 F2-27: surface steps already POSTED for a send whose round is
+    not yet recorded — the resume memory a retried dispatch consults, so an
+    anchor or board card is never posted twice (the 2000-message night)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    thread_id: int | None = None
+    topic_card_mid: int | None = None
+    board_mid: int | None = None
+
+
 class DoctorCaseSnapshot(BaseModel):
     """The full delivery history of one case — the topic-rebuild source."""
 
@@ -75,6 +91,13 @@ class DoctorCaseSnapshot(BaseModel):
     header: CaseHeader | None = None
     rounds: list[CaseRound] = Field(default_factory=list)
     pinned_message_ids: list[int] = Field(default_factory=list)
+    # fix-1 F2-27 resume memory, keyed by str(send_id). Additive default {} —
+    # every persisted snapshot parses unchanged (database.md §20).
+    pending_surfaces: dict[str, PendingSurface] = Field(default_factory=dict)
+    # True between the START of a topic rebuild and its completion: a crash
+    # leaves it set, so the next ensure_topic resumes instead of taking the
+    # cheap touch path (F2-27 third live example).
+    rebuild_pending: bool = False
     # f9 §4.3: the question-stage surfaces. The doctor side cannot read
     # candidate_events, so the glyph is STAMPED at each transition (❓ → 🟢/🔴/🚫)
     # and cleared at dispatch — it is the rebuild's title source.
