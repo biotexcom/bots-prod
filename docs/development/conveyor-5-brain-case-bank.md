@@ -474,3 +474,40 @@ with a real `propose_relay` call (RELAY_OUT row exists) — code-checkable.
 - Enforced by a HOOK like the existing confirm seatbelts: the committing turn
   cannot finish without the composed text (block-retry) — in the lab AND doctor
   flows. Full spec: conveyor-2-fix.md §F2-59.
+
+## Design decision: program state machine after verdicts (owner 2026-07-23, F2-65)
+- Full spec: `others/acceptance/conveyor-2/conveyor-2-fix.md` §F2-65 — read before
+  touching producer program-transition rules or the doctor brains.
+- **Brain-side essence:** age gates (40 surrogate / 31 donor, passport overrides
+  anketa — already in `program_age_block.py`); after a surrogate reject with
+  donor open the manager may ask doctor-1 «может быть донором?»; after a DONOR
+  reject by doctor-2 nothing closes — the surrogate door opens: asking doctor-1
+  must AUTO-FORWARD all of doctor-2's documents + his reject reason + the
+  question «может быть суррогатной мамой?»; treatment always flows through
+  doctor-1 (d2-prescribed treatment merges into the one 💊 track, d1 gives the
+  final go). NEW: age for program blocks is PINNED at process entry (analyses
+  send) — a birthday mid-process closes nothing; live daily recompute only
+  before the process starts.
+
+## Case: the doctor brain resurrected a rejected case and ran the transfer itself (live run 2026-07-23, F2-67)
+- **Surface:** doctor-observer brain. On the doctor's «да передавай разрешаю» the
+  brain (1) committed «approved» OVER a rejected surrogate case (theme turned
+  green), (2) switched the program to donor itself, (3) dispatched to doctor-2
+  itself with an incomplete donor panel. Rolled back by hand.
+- **Principles:** a rejected case is FINAL — never re-approved, no «secondary
+  round» without a new collection; a doctor's answer to a question is an ANSWER
+  (relayed to the manager), never a verdict; program switches and dispatches are
+  MANAGER actions from потенциальных — the doctor brain proposes and relays,
+  never executes case-fate actions.
+- **New verdict vocabulary for doctor-2 first look:** «не подходит» /
+  «предварительно подходит» (+ list to досдать); final «подходит» exists only on
+  a complete donor panel. Full route: conveyor-2-fix.md §F2-67.
+
+## Design anchor: the four doctor-flow cases (owner 2026-07-24, F2-68)
+- THE master design for manager↔doctors interaction. Full text:
+  `others/acceptance/conveyor-2/conveyor-2-fix.md` §F2-68 — supersedes earlier
+  partial routes (F2-67 marked replaced). Brains touched: producer (program
+  gate/switch questions), doctor brains (verdicts incl. «предварительно
+  подходит» only on incomplete panels; questions to manager land in the girl-card
+  accordion with the doctor's NAME; answer thread accumulates in the accordion
+  until the verdict).
