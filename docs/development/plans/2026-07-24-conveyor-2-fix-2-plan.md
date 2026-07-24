@@ -517,6 +517,21 @@ human message in groups and relay DMs is `<icon> <b>Name</b>\n\n<text>` with HTM
     `ReplyParameters` — read the current lines 398-405 and only swap text+parse_mode).
     `deliver_manager_message` + the libs Protocol gain and forward `sender_role`;
     `ask_question`/`cancel_question` keep the MANAGER default (no call-site edits).
+
+    **Amended at Execute (2026-07-24) — the 9th argument hits PLR0913 (house cap 8)
+    on THREE signatures, and this plan bans a new `noqa` (shrink-only ratchet), so
+    each reduces by extraction instead:**
+    - `_deliver_named` swaps the `sender_name` + `sender_role` pair for the EXISTING
+      `apps.doctor.services.speakers.Speaker(name, role)` frozen dataclass — the
+      exact pair `compose_relayed_speech` consumes (reuse over a new struct; `dry`
+      ladder). 3 internal call sites build it; `sender_id` stays separate (it is
+      `delivered_refs` bookkeeping, not voice). 9 → 8 args.
+    - `deliver_manager_message` (Protocol + adapter) DROPS the legacy single-`file`
+      param, superseded by `files` (the adapter already concatenated them —
+      `([file] if file is not None else []) + list(files)`). One production caller
+      passes it (`apps/potential/mcp_producer_tools.py:1162`) and one test
+      (`test_deliver_manager_message_records_manager_msg`) — both move to `files=`.
+      9 → 8 args, one legacy shape gone (ruler #4/#6).
   - `relay_executor._deliver_manager`:
     `text = compose_relayed_speech(SpeakerRole.DOCTOR, doctor_name, payload.text_ru)`
     (DM — bot default parse mode HTML applies, verified in the ledger above).
