@@ -342,7 +342,7 @@ class LabIntakeService:
         `collected` event + flip the snapshot flag (idempotent). The check + flip run
         under the row lock so a concurrent record_analysis cannot race the gate.
 
-        fix-1 F2-59: when EVERY result is normal (no deviations, no УЗИ
+        fix-1 F2-59: when EVERY result is normal (no deviations, no ultrasound
         findings) the manager's card would otherwise carry nothing human, so
         the operator's live 1-2 sentence summary is REQUIRED — refused with
         `composed_summary_required` (no event written) until it rides along."""
