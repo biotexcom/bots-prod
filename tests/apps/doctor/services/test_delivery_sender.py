@@ -154,3 +154,65 @@ async def test_single_document_message_posts_as_is() -> None:
     posted = await svc.deliver(cfg=_CFG, case_id=1, thread_id=5, messages=(msg,))
     assert [p.file_id for p in posted] == ["only"]
     board.post_to_topic.assert_awaited_once()
+
+
+# ---- fix-1 T8: a photo file_id can never ride inside a documents pack (F2-18) --
+
+
+def _photo(fid: str, gs: str | None) -> DeliveryItem:
+    return DeliveryItem(file_id=fid, kind="photo", size_bytes=10, gs_uri=gs)
+
+
+async def test_photo_in_document_pack_is_reuploaded_from_gcs() -> None:
+    """F2-18 owner: «ПЕРЕЗАЛИТЬ!» — a photo blank entering a documents pack
+    rides as a fresh document upload (full quality, one pack)."""
+    board = _board()
+    blob = _FakeBlob()
+    svc = DoctorDeliveryService(board=board, blob=blob)
+    msg = DeliveryMessage(
+        items=(_photo("photo_1", "gs://b/p1"), _doc("document_2")),
+        caption="кровь",
+    )
+
+    await svc.deliver(cfg=_CFG, case_id=1, thread_id=7, messages=(msg,))
+
+    assert blob.downloaded == ["gs://b/p1"]  # the photo's bytes were fetched
+    sent_items = board.post_to_topic.await_args.kwargs["items"]
+    assert all(it.kind == "document" for it in sent_items)
+    assert any(it.upload_path for it in sent_items)
+
+
+async def test_photo_without_gcs_bytes_goes_as_separate_photo_album() -> None:
+    """gs_uri NULL (backfill window) → separate photo album, dispatch NEVER
+    dies (owner's mandatory fallback)."""
+    board = _board()
+    svc = DoctorDeliveryService(board=board, blob=_FakeBlob())
+    msg = DeliveryMessage(
+        items=(_photo("photo_1", None), _doc("document_2")),
+        caption="кровь",
+    )
+
+    await svc.deliver(cfg=_CFG, case_id=1, thread_id=7, messages=(msg,))
+
+    calls = board.post_to_topic.await_args_list
+    assert len(calls) == 2  # document pack + the photo leftover album
+    leftover_items = calls[1].kwargs["items"]
+    assert [it.kind for it in leftover_items] == ["photo"]
+
+
+async def test_all_photo_pack_stays_a_native_photo_album() -> None:
+    """An all-visual pack (anketa sheets) is Telegram-legal as-is — no
+    re-upload, no document album."""
+    board = _board()
+    blob = _FakeBlob()
+    svc = DoctorDeliveryService(board=board, blob=blob)
+    msg = DeliveryMessage(
+        items=tuple(_photo(f"photo_{i}", f"gs://b/{i}") for i in range(3)),
+        caption="анкета",
+    )
+
+    await svc.deliver(cfg=_CFG, case_id=1, thread_id=7, messages=(msg,))
+
+    assert blob.downloaded == []
+    sent_items = board.post_to_topic.await_args.kwargs["items"]
+    assert all(it.kind == "photo" for it in sent_items)

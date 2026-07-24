@@ -250,6 +250,8 @@ class FakeTelegramServer:
             validate_callback_data_size,
             validate_caption_length,
             validate_html_parse_mode,
+            validate_media_group_kinds,
+            validate_media_kind,
             validate_message_thread_id,
             validate_text_length,
         )
@@ -304,6 +306,25 @@ class FakeTelegramServer:
             method in markup_methods
             and (err := validate_callback_data_size(data.get("reply_markup")))
             is not None
+        ):
+            return make_error_response(err.description, error_code=err.error_code)
+
+        # fix-1 F2-18/F2-28: a stored file_id's TYPE is frozen — reusing one
+        # under the wrong method (or inside the wrong InputMedia) 400s live.
+        if method == "sendPhoto" and (
+            err := validate_media_kind("photo", data.get("photo"))
+        ):
+            return make_error_response(err.description, error_code=err.error_code)
+        if method == "sendVideo" and (
+            err := validate_media_kind("video", data.get("video"))
+        ):
+            return make_error_response(err.description, error_code=err.error_code)
+        if method == "sendDocument" and (
+            err := validate_media_kind("document", data.get("document"))
+        ):
+            return make_error_response(err.description, error_code=err.error_code)
+        if method == "sendMediaGroup" and (
+            err := validate_media_group_kinds(data.get("media"))
         ):
             return make_error_response(err.description, error_code=err.error_code)
 

@@ -252,34 +252,47 @@ class DoctorDeliveryService:
         thread_id: int,
         msg: DeliveryMessage,
     ) -> list[PostedFile]:
-        if not msg.carries_video or len(msg.items) < 2:
+        items = msg.items
+        has_document = any(it.kind == "document" for it in items)
+        if len(items) < 2 or not has_document:
+            # Single files and all-visual packs are Telegram-legal as-is.
             return await self._board.post_to_topic(
                 cfg=cfg,
                 case_id=case_id,
                 thread_id=thread_id,
-                items=msg.items,
+                items=items,
                 caption=msg.caption,
             )
+        # A documents pack: every non-document rides as a fresh upload
+        # (F2-18 / D6); unresolvable photos go as a separate visual album.
         posted: list[PostedFile] = []
+        leftovers: list[DeliveryItem] = []
         with tempfile.TemporaryDirectory() as tmp:
             album: list[DeliveryItem] = []
-            for item in msg.items:
-                if item.kind != "video":
+            for item in items:
+                if item.kind == "document":
                     album.append(item)
                     continue
-                resolved = await self._resolve_video(item, Path(tmp))
-                if resolved is not None:
-                    album.append(resolved)  # rides inside the album as an upload
-                else:
-                    posted.extend(  # fallback: post the video alone, first
-                        await self._board.post_to_topic(
-                            cfg=cfg,
-                            case_id=case_id,
-                            thread_id=thread_id,
-                            items=(item,),
-                            caption="",
+                if item.kind == "video":
+                    resolved = await self._resolve_video(item, Path(tmp))
+                    if resolved is not None:
+                        album.append(resolved)
+                    else:
+                        posted.extend(  # D6 fallback: the video alone, first
+                            await self._board.post_to_topic(
+                                cfg=cfg,
+                                case_id=case_id,
+                                thread_id=thread_id,
+                                items=(item,),
+                                caption="",
+                            )
                         )
-                    )
+                    continue
+                resolved = await self._resolve_photo(item, Path(tmp))
+                if resolved is not None:
+                    album.append(resolved)
+                else:
+                    leftovers.append(item)
             posted.extend(
                 await self._board.post_to_topic(
                     cfg=cfg,
@@ -289,7 +302,49 @@ class DoctorDeliveryService:
                     caption=msg.caption,
                 )
             )
+            if leftovers:
+                posted.extend(
+                    await self._board.post_to_topic(
+                        cfg=cfg,
+                        case_id=case_id,
+                        thread_id=thread_id,
+                        items=tuple(leftovers),
+                        caption="",
+                    )
+                )
         return posted
+
+    async def _resolve_photo(
+        self, item: DeliveryItem, tmp_dir: Path
+    ) -> DeliveryItem | None:
+        """F2-18: a PHOTO file_id cannot ride inside a documents album — the
+        blank's bytes come fresh from GCS and ride as a document (full
+        quality, one pack — owner: «перезалить!»). None → the caller posts
+        the photo in a SEPARATE visual album; dispatch never dies."""
+        if item.gs_uri is None:
+            logger.warning(
+                "doctor_delivery_photo_fallback",
+                file_id=item.file_id,
+                reason="no_gs",
+            )
+            return None
+        dest = tmp_dir / item.file_id
+        try:
+            await self._blob.download(item.gs_uri, dest)
+        except (OSError, GoogleAPIError, GoogleAuthError):
+            logger.warning(
+                "doctor_delivery_photo_fallback",
+                file_id=item.file_id,
+                reason="download_failed",
+            )
+            return None
+        return DeliveryItem(
+            file_id=item.file_id,
+            kind="document",
+            size_bytes=item.size_bytes,
+            gs_uri=item.gs_uri,
+            upload_path=str(dest),
+        )
 
     async def _resolve_video(
         self, item: DeliveryItem, tmp_dir: Path

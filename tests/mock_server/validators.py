@@ -12,6 +12,7 @@ Catches the false-green class of bugs PM-S8-1 / PM-S8-2 explicitly mitigate.
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from html.parser import HTMLParser
@@ -186,4 +187,71 @@ def validate_html_parse_mode(text: str | None) -> ValidationError | None:
             error_code=400,
             description="Bad Request: can't parse entities",
         )
+    return None
+
+
+_FILE_ID_KIND_PREFIXES: Final[tuple[tuple[str, str], ...]] = (
+    ("photo_", "photo"),
+    ("video_note_", "video_note"),
+    ("video_", "video"),
+    ("document_", "document"),
+)
+
+_AS_LABEL: Final[dict[str, str]] = {
+    "photo": "Photo",
+    "video": "Video",
+    "document": "DocumentAsFile",
+}
+
+
+def _file_id_kind(file_id: str) -> str | None:
+    for prefix, kind in _FILE_ID_KIND_PREFIXES:
+        if file_id.startswith(prefix):
+            return kind
+    return None  # fixture/foreign id — kind unknown, not validated
+
+
+def validate_media_kind(method_kind: str, file_id: object) -> ValidationError | None:
+    """F2-18/F2-28 parity: a stored file_id's TYPE IS FROZEN — reusing a
+    photo id as a document (or a document id as a photo) 400s on real
+    Telegram. Mock-minted ids carry their kind prefix; unknown ids and
+    attach:// fresh uploads pass (fresh bytes define their own type)."""
+    if not isinstance(file_id, str) or file_id.startswith("attach://"):
+        return None
+    actual = _file_id_kind(file_id)
+    if actual is None or actual == method_kind:
+        return None
+    return ValidationError(
+        error_code=400,
+        description=(
+            "Bad Request: can't use file of type "
+            f"{actual.replace('_', ' ').title().replace(' ', '')} "
+            f"as {_AS_LABEL.get(method_kind, method_kind.title())}"
+        ),
+    )
+
+
+def validate_media_group_kinds(media: object) -> ValidationError | None:
+    """Album rules real Telegram enforces (live-proven): a document album
+    may not mix with other types, and each item's file_id type must match
+    its InputMedia type."""
+    if isinstance(media, str):
+        try:
+            media = json.loads(media)
+        except json.JSONDecodeError:
+            return None
+    if not isinstance(media, list):
+        return None
+    types = {str(item.get("type", "")) for item in media if isinstance(item, dict)}
+    if "document" in types and types - {"document"}:
+        return ValidationError(
+            error_code=400,
+            description="Bad Request: document can't be mixed with other media types",
+        )
+    for item in media:
+        if not isinstance(item, dict):
+            continue
+        err = validate_media_kind(str(item.get("type", "")), item.get("media"))
+        if err is not None:
+            return err
     return None

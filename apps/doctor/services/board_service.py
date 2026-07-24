@@ -31,6 +31,9 @@ from aiogram.types import (
     FSInputFile,
     InlineKeyboardMarkup,
     InputMediaDocument,
+    InputMediaPhoto,
+    InputMediaVideo,
+    MediaUnion,
     Message,
     ReplyParameters,
 )
@@ -145,6 +148,36 @@ class CaseSurface:
     board_mid: int
     thread_id: int
     topic_card_mid: int
+
+
+def _album_media(it: DeliveryItem, caption: str | None) -> MediaUnion:
+    """One album entry BY ITEM KIND (F2-18 — a photo id must never enter an
+    InputMediaDocument). Chunks are homogeneous by construction: the
+    delivery layer resolves every non-document out of a documents pack."""
+    src: str | FSInputFile = (
+        FSInputFile(it.upload_path) if it.upload_path else it.file_id
+    )
+    parse = "HTML" if caption else None
+    if it.kind == "photo":
+        return InputMediaPhoto(media=src, caption=caption, parse_mode=parse)
+    if it.kind == "video":
+        return InputMediaVideo(media=src, caption=caption, parse_mode=parse)
+    return InputMediaDocument(media=src, caption=caption, parse_mode=parse)
+
+
+def _posted_file_id(it: DeliveryItem, m: Message) -> str:
+    """Clarify 9: a fresh-bytes upload minted a NEW id of the NEW type —
+    record THAT id, or a later re-send dies on the frozen original type
+    (the F2-28-доп-2 crash mechanism)."""
+    if it.upload_path is None:
+        return it.file_id
+    if m.document is not None:
+        return m.document.file_id
+    if m.photo:
+        return m.photo[-1].file_id
+    if m.video is not None:
+        return m.video.file_id
+    return it.file_id
 
 
 def _reply_to(message_id: int | None) -> ReplyParameters | None:
@@ -1112,11 +1145,7 @@ class DoctorBoardService:
         # MID-pack (the live 18:46 screenshots).
         last = len(chunk) - 1
         media = [
-            InputMediaDocument(
-                media=FSInputFile(it.upload_path) if it.upload_path else it.file_id,
-                caption=caption if (caption and i == last) else None,
-                parse_mode="HTML" if (caption and i == last) else None,
-            )
+            _album_media(it, caption if (caption and i == last) else None)
             for i, it in enumerate(chunk)
         ]
         msgs = await self._sender.send_media_group(
@@ -1124,7 +1153,7 @@ class DoctorBoardService:
         )
         return [
             PostedFile(
-                file_id=it.file_id,
+                file_id=_posted_file_id(it, m),
                 kind=it.kind,
                 caption=caption if i == last else "",
                 message_id=m.message_id,
@@ -1187,7 +1216,7 @@ class DoctorBoardService:
             caption=caption or None,
         )
         return PostedFile(
-            file_id=item.file_id,
+            file_id=_posted_file_id(item, msg),
             kind=item.kind,
             caption=caption,
             message_id=msg.message_id,

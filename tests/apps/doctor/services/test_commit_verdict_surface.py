@@ -496,3 +496,46 @@ async def test_doctor_album_caption_on_last_document() -> None:
     assert media[0].caption is None and media[1].caption is None
     assert media[2].caption == "🩸 <b>Анализы</b>"
     assert media[2].parse_mode == "HTML"
+
+
+async def test_fresh_upload_records_the_response_file_id() -> None:
+    """Clarify 9: a fresh-bytes upload gets a NEW id of the NEW type — the
+    snapshot must record THAT id, or the next rebuild re-sends a photo id
+    as a document and dies (the F2-28-доп-2 mechanism)."""
+    sender = AsyncMock()
+    reply = MagicMock(message_id=9)
+    reply.document = MagicMock(file_id="document_fresh")
+    reply.photo = None
+    reply.video = None
+    sender.send_media_group.return_value = [reply, reply]
+    service = _service(case_repo=_case_repo(), sender=sender)
+    cfg = _registry().groups[0]
+    item = DeliveryItem(
+        file_id="photo_1",
+        kind="document",
+        size_bytes=1,
+        gs_uri="gs://b/1",
+        upload_path="/tmp/x",
+    )
+
+    posted = await service._post_album(cfg, _THREAD, (item, item), "")
+
+    assert all(p.file_id == "document_fresh" for p in posted)
+
+
+async def test_photo_item_builds_an_input_media_photo() -> None:
+    """F2-18: album entries are built BY ITEM KIND — a photo id must never
+    be wrapped in an InputMediaDocument."""
+    sender = AsyncMock()
+    sender.send_media_group.return_value = [MagicMock(message_id=i) for i in (1, 2)]
+    service = _service(case_repo=_case_repo(), sender=sender)
+    cfg = _registry().groups[0]
+    items = tuple(
+        DeliveryItem(file_id=f"photo_{i}", kind="photo", size_bytes=1, gs_uri=None)
+        for i in range(2)
+    )
+
+    await service._post_album(cfg, _THREAD, items, "")
+
+    media = sender.send_media_group.await_args.args[1]
+    assert [m.type for m in media] == ["photo", "photo"]

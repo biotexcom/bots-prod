@@ -1487,6 +1487,13 @@ follow the directory's existing MockBot pattern): send a document album containi
   photo-kind items into document albums now fail with the album 400 — that IS the F2-18
   red state (list every newly-red test in the task notes; expected zone:
   `tests/apps/doctor/`). DO NOT COMMIT YET.
+  **AMENDED at Execute 2026-07-24 — the prediction did NOT hold: the validator reddened
+  ZERO tests** (`pytest tests/` stayed green at 7675 passed). No existing test ever drove
+  a photo-kind id into a document album through the mock — the live bug was reachable
+  only in production, which is exactly WHY it shipped. Consequence: the fused-commit
+  rationale ("a split would commit a red suite") does not actually apply here; the task
+  still ships as one commit because validator + fix are one idea. The RED that proves
+  the fix is the Step-4/6 unit set (3 delivery + 2 board tests), all verified red first.
 - [ ] **Step 4: delivery failing unit tests** (extend `test_delivery_sender.py`):
 
 ```python
