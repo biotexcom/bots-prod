@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 8620d06e · symbols 627 · documented 363 · undocumented 264 -->
+<!-- generated: 7f37d45b · symbols 634 · documented 364 · undocumented 270 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -713,6 +713,7 @@
 `StyledCalendar` · `libs/telegram/calendar.py:108`
 `TelegramErrorHandler` — Sends ERROR/CRITICAL logs to a Telegram forum topic via Bot. · `libs/telegram/telegram_error_handler.py:12`
 `TelegramErrorMiddleware` — Global middleware: Telegram API errors + unhandled exception logging. · `libs/middleware/dispatcher/error_handler.py:19`
+`TelegramTransientRetryMiddleware` — Session-level transient retry for idempotent Telegram calls. · `libs/telegram/transient_retry.py:81`
 `ThrottleMiddleware` — Block duplicate callback_query from same user+data within TTL. · `libs/middleware/dispatcher/throttle.py:19`
 `TopicGroupGuard` · `libs/middleware/feature/topic_group_guard.py:45`
 `TopicService` · `libs/topics/topic_service.py:149`
@@ -764,6 +765,8 @@
 `QUIET_WINDOW_S = 3.0` · `libs/flows/topic_turns.py:41`
 `REBUILD_LINE = 'REBUILD: your previous reply was NOT delivered — new lines …` · `libs/flows/topic_turns.py:90`
 `REPO_ROOT = Path(__file__).resolve().parents[2]` · `libs/core/config.py:15`
+`RETRYABLE_API_METHODS = frozenset({'editMessageText', 'editMessageCaption', 'editMes…` · `libs/telegram/transient_retry.py:49`
+`RETRY_ATTEMPTS = 3` · `libs/telegram/transient_retry.py:66`
 `REVIEW_SEMAPHORE = asyncio.Semaphore(2)` · `libs/llm/gemini/client.py:23`
 `SAME_MESSAGE_EDIT_SPACING_S = 1.1` · `libs/telegram/group_sender.py:51`
 `SERVICE_CONTENT_TYPES = frozenset({ContentType.FORUM_TOPIC_CREATED, ContentType.FORU…` · `libs/telegram/service_messages.py:10`
@@ -778,6 +781,7 @@
 `TASHKENT = ZoneInfo('Asia/Tashkent')` · `libs/core/timezone.py:13`
 `TELEGRAM_AD = 'telegram_ad'` · `libs/core/ad_sources.py:12`
 `TELEGRAM_ICON = '📣'` · `libs/templates/channel_icons.py:11`
+`TIMEOUT_S = 10.0` · `libs/telegram/transient_retry.py:70`
 `TITLE_MAX = 128` · `libs/telegram/board_card.py:19`
 `TOAST_PREFIX = '[[TOAST:'` · `libs/flows/brain_dialog.py:72`
 `TOAST_SUFFIX = ']]'` · `libs/flows/brain_dialog.py:73`
@@ -785,6 +789,9 @@
 `UNREADABLE = 'unreadable'` · `libs/llm/engine/document_reader.py:47`
 `VOICE_TRANSCRIPT_PREFIX = '[voice transcript]'` · `libs/vision/transcribe.py:30`
 `VOICE_TRANSCRIPT_UNAVAILABLE = '[voice transcript unavailable]'` · `libs/vision/transcribe.py:31`
+`WAIT_INITIAL_S = 0.5` · `libs/telegram/transient_retry.py:67`
+`WAIT_JITTER_S = 0.5` · `libs/telegram/transient_retry.py:69`
+`WAIT_MAX_S = 2.0` · `libs/telegram/transient_retry.py:68`
 `WHATSAPP_ICON = '💬'` · `libs/templates/channel_icons.py:12`
 `WINDOW_KINDS = ('today', 'yesterday', 'last_7d', 'last_14d', 'this_month', …` · `libs/reporting/report_window.py:17`
 `WORKING_DAY = WorkingDay(start_hour=9, end_hour=21)` · `libs/flows/topic_turns.py:62`

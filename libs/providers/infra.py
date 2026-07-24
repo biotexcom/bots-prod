@@ -13,6 +13,7 @@ from dishka import Provider, Scope, provide
 from redis.asyncio import Redis
 
 from libs.core.config import Settings, get_settings
+from libs.telegram.transient_retry import TelegramTransientRetryMiddleware
 
 logger = structlog.get_logger(__name__)
 
@@ -86,7 +87,7 @@ class InfraProvider(Provider):
         else:
             session = AiohttpSession(timeout=28)
         logger.info("bot_session_timeout_set", timeout_s=28)
-        return Bot(
+        bot = Bot(
             token=settings.bot_token,
             session=session,
             default=DefaultBotProperties(
@@ -94,6 +95,9 @@ class InfraProvider(Provider):
                 link_preview_is_disabled=True,
             ),
         )
+        # fix-1 F2-38: transient-network retry under every idempotent call.
+        bot.session.middleware(TelegramTransientRetryMiddleware())
+        return bot
 
     @provide(scope=Scope.APP)
     async def redis(self, settings: Settings) -> AsyncIterable[Redis]:

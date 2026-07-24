@@ -105,6 +105,9 @@ has a card is extended or composed per its card — never re-invented.
   brain-dialog capture stack (model · repo · recorder).
 - [cards-libs-flows.md](cards-libs-flows.md) — `libs/flows` components: observer
   proposal fates, the deliveries map, the per-topic turn queue/conductor.
+- [cards-libs-telegram.md](cards-libs-telegram.md) — `libs/telegram` components:
+  flood-aware group sender, album/DM composers, card geometry, direct-address
+  predicate, transient-retry session middleware.
 
 Find a component by concept: `grep -il "<concept>" .claude/skills/dry/cards-*.md`.
 A new zone gets its own `cards-<zone>.md` beside this file — the card parser
@@ -112,7 +115,11 @@ A new zone gets its own `cards-<zone>.md` beside this file — the card parser
 the card format rules stay in §1.
 **Shard shape (drift-locked in `tests/tooling/dry/test_dry_skill.py`):** every
 shard opens with an H1 + a `## Contents` list naming each card key in
-backticks; every shard is ≤300 lines AND linked from this §4 by filename. At
+backticks; every shard is ≤250 lines AND linked from this §4 by filename. The
+binding cap is the repo-wide house cap for every skill/command file
+(`tests/test_skill_size_drift.py::test_skill_and_command_files_within_house_cap`,
+250) — it fires BEFORE this skill's own 300-line shard lock, so 250 is the
+number to plan against. At
 the cap, split the fat sub-zone out by PACKAGE — the new name joins the card
 key's leading segments with hyphens (`libs.llm.capture.*` → `cards-libs-llm.md`,
 `libs.telegram.*` → `cards-libs-telegram.md`): move the cards verbatim, keep

@@ -77,6 +77,12 @@ implements against the tests and texts IN THIS PLAN — it never authors brain/r
   restoring context manager, stamina 25.2.0).
 - Dry-card updates ship in the SAME commit as the component change (dry SKILL §1):
   T7 updates `cards-libs.md` (`group_sender`, `media_albums`, `dm_files` caption wording).
+  AMENDED at Execute 2026-07-24: a NEW public `libs/` module ALSO owes its own card +
+  a shard regen in its own commit — two gates enforce it and the plan named neither
+  (`tests/tooling/dry/test_registry_drift.py::test_lock2_every_public_libs_module_has_card_or_allowlisted`
+  and `tests/tooling/dry/test_build_symbols.py::test_committed_shards_match_code`, both
+  red after T1's module landed). T1 therefore adds the `libs.telegram.transient_retry`
+  card and runs `uv run python -m tooling.dry.symbols.build_symbols`.
 
 ### Skill audit trail (§2)
 - READ python-idioms — every line of new code (guards, walrus-free clarity, comprehensions).

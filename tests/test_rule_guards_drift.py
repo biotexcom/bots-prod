@@ -265,6 +265,7 @@ _EXTERNAL_RETRY_REGISTRY: tuple[tuple[str, str], ...] = (
     ("apps/call_bot/services/unitalk_service.py", "@stamina.retry"),
     ("libs/llm/gemini/client.py", "retry_options"),
     ("libs/storage/gcs.py", "retry=DEFAULT_RETRY"),
+    ("libs/telegram/transient_retry.py", "stamina.retry_context"),
 )
 
 

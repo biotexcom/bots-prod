@@ -47,7 +47,10 @@ def test_report_points_at_card_shard_for_carded_hit(
     main(["group sender flood", "--no-radar"])
     out = capsys.readouterr().out
     assert "== catalog cards ==" in out
-    assert "`libs.telegram.group_sender` → .claude/skills/dry/cards-libs.md" in out
+    assert (
+        "`libs.telegram.group_sender` → .claude/skills/dry/cards-libs-telegram.md"
+        in out
+    )
 
 
 def test_symbols_source_finds_by_name(tmp_path: Path) -> None:
