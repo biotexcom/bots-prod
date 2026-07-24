@@ -42,6 +42,10 @@ TOAST_SUFFIX = "]]"
 FACTS_PREFIX = "[[FACTS:"
 PHOTO_PREFIX = "[[PHOTO:"
 SILENT_PREFIX = "[[SILENT:"
+# [[REPLY: #<message_id>]] (F2-12) — the brain anchors THIS reply to one concrete
+# earlier message; the engine validates the id against the topic's known ids and
+# sets reply_parameters. Tolerant value forms: optional '#', optional spaces.
+REPLY_PREFIX = "[[REPLY:"
 
 
 def split_confirm_sentinel(text: str) -> tuple[str, bool]:
@@ -94,6 +98,17 @@ def split_silent_line(text: str) -> tuple[str, str | None]:
     return _split_marker_line(text, SILENT_PREFIX)
 
 
+def split_reply_line(text: str) -> tuple[str, int | None]:
+    """Strip the FIRST whole `[[REPLY: …]]` line; return (text, message_id|None).
+    A malformed value still strips the line (no raw marker to humans) and reads
+    None — the engine then posts un-anchored."""
+    body, value = _split_marker_line(text, REPLY_PREFIX)
+    if value is None:
+        return body, None
+    digits = value.lstrip("#").strip()
+    return body, int(digits) if digits.isdigit() else None
+
+
 # The ONE marker grammar shared by the parser family and the display
 # scrubber (grill §5.3): a marker line opens `[[NAME` with an UPPERCASE
 # token, continued by `:` (value markers) or closed by `]]` (bare CONFIRM).
@@ -109,6 +124,7 @@ class ParsedReply:
     toast: str | None
     facts: str | None
     photo_id: str | None
+    reply_to_id: int | None
     is_confirm: bool
 
 
@@ -120,9 +136,15 @@ def parse_reply_markers(final_text: str) -> ParsedReply:
     body, toast = split_toast_line(final_text)
     body, facts = split_facts_line(body)
     body, photo_id = split_photo_line(body)
+    body, reply_to_id = split_reply_line(body)
     body, is_confirm = split_confirm_sentinel(body)
     return ParsedReply(
-        body=body, toast=toast, facts=facts, photo_id=photo_id, is_confirm=is_confirm
+        body=body,
+        toast=toast,
+        facts=facts,
+        photo_id=photo_id,
+        reply_to_id=reply_to_id,
+        is_confirm=is_confirm,
     )
 
 
@@ -162,6 +184,7 @@ __all__ = [
     "FACTS_PREFIX",
     "MARKER_LINE_RE",
     "PHOTO_PREFIX",
+    "REPLY_PREFIX",
     "SILENT_PREFIX",
     "TOAST_PREFIX",
     "TOAST_SUFFIX",
@@ -171,6 +194,7 @@ __all__ = [
     "split_confirm_sentinel",
     "split_facts_line",
     "split_photo_line",
+    "split_reply_line",
     "split_silent_line",
     "split_toast_line",
 ]

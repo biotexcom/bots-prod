@@ -113,3 +113,12 @@ def test_mid_line_marker_is_not_stripped(marker: str) -> None:
     text = f"the brain wrote {marker} mid-sentence"
     assert parse_reply_markers(text).body == text
     assert scrub_marker_fragments(text, {}) == text
+
+
+@given(mid=st.integers(min_value=1, max_value=2**31))
+def test_reply_marker_roundtrip(mid: int) -> None:
+    """F2-12: any legal message id survives the parse, and the CONFIRM sentinel
+    below the value markers still reads as a confirm (the F2-16 order)."""
+    parsed = parse_reply_markers(f"body\n[[REPLY: #{mid}]]\n[[CONFIRM]]")
+    assert parsed.reply_to_id == mid
+    assert parsed.is_confirm
