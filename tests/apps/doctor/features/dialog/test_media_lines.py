@@ -24,8 +24,24 @@ pytestmark = [pytest.mark.asyncio]
 
 def _seam(dialog: Any, conductor: Any, transcriber: Any, capture: Any) -> Any:
     return DoctorMediaSeam(
-        dialog=dialog, conductor=conductor, transcriber=transcriber, capture=capture
+        dialog=dialog,
+        conductor=conductor,
+        transcriber=transcriber,
+        capture=capture,
+        sender=AsyncMock(),
     )
+
+
+async def test_keyboard_lift_rides_group_sender() -> None:
+    # F2-21: group edits never go raw — the A4 keyboard lift is a group edit, so
+    # it rides the flood-aware gateway (the lab twin's precedent).
+    from apps.doctor.features.dialog.media import _retire_live_keyboards
+
+    sender = AsyncMock()
+    state = AsyncMock()
+    state.get_data.return_value = {"dialog_msg_ids": [41, 42]}
+    await _retire_live_keyboards(_msg(), state, sender)
+    assert sender.edit_message_reply_markup.await_count == 2
 
 
 def _msg(**over: Any) -> MagicMock:

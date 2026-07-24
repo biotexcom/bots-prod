@@ -35,6 +35,7 @@ from libs.flows.observer_proposals import ObserverProposalsRepo
 from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
 from libs.lab_link import CollectedSet, CollectedSetReader
 from libs.repositories.protocols import ManagerAuthChecker
+from libs.telegram.group_sender import GroupSender
 from libs.vision.transcribe import AudioTranscriber
 from tests.mock_server.helpers import topic_storage_key
 
@@ -142,6 +143,12 @@ class _Deps(Provider):
     def manager(self) -> DoctorOperatorProcessManager:
         return cast(DoctorOperatorProcessManager, self._m["manager"])
 
+    @provide(scope=Scope.APP)
+    def sender(self) -> GroupSender:
+        # F2-21 (fix-2 T12): the text + media handlers inject the gateway for
+        # the A4 keyboard lift.
+        return cast(GroupSender, self._m.get("sender") or AsyncMock(spec=GroupSender))
+
 
 def _mocks() -> dict[str, Any]:
     case_repo = AsyncMock(spec=DoctorCaseRepository)
@@ -246,14 +253,18 @@ async def test_text_line_is_enqueued_not_run() -> None:
 
 
 async def test_enqueue_retires_live_keyboards() -> None:
-    mocks = _mocks()
+    # F2-21 (fix-2 T12): the A4 lift rides the flood-aware gateway, not a raw
+    # bot edit.
+    sender = AsyncMock(spec=GroupSender)
+    mocks = _mocks() | {"sender": sender}
     state = _state()
     await state.update_data(dialog_msg_ids=[11, 12])
     msg = _msg("Ок")
     await _run_text(msg, mocks, state)
-    assert msg.bot.edit_message_reply_markup.await_count == 2
-    for call in msg.bot.edit_message_reply_markup.await_args_list:
-        assert call.kwargs["reply_markup"] is None
+    assert sender.edit_message_reply_markup.await_count == 2
+    for call in sender.edit_message_reply_markup.await_args_list:
+        assert call.args[2] is None  # (chat_id, message_id, reply_markup=None)
+    msg.bot.edit_message_reply_markup.assert_not_awaited()
 
 
 async def test_line_during_normalizing_still_queues() -> None:

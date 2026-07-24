@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 26b7133b · symbols 146 · documented 145 · undocumented 1 -->
+<!-- generated: ca4e3081 · symbols 146 · documented 145 · undocumented 1 -->
 
 ## board
 `board_caption(program, girl_name, dispatch_date) -> str` — Board-card caption `{emoji} {girl} · {дата}` — the free field HTML-escaped · `apps/doctor/features/board/render.py:74`
@@ -35,7 +35,7 @@
 
 ## create
 `create_board_router() -> Router` — Build the doctor board router (name='doctor_board'). · `apps/doctor/features/board/handlers.py:28`
-`create_doctor_dialog_router() -> Router` — Build the doctor topic-dialog router (name='doctor_dialog'). · `apps/doctor/features/dialog/handlers.py:121`
+`create_doctor_dialog_router() -> Router` — Build the doctor topic-dialog router (name='doctor_dialog'). · `apps/doctor/features/dialog/handlers.py:122`
 
 ## deliver
 `deliver(cfg, case_id, thread_id, messages) -> list[PostedFile]` — Post every message in order; return every PostedFile (record_round input). · `apps/doctor/services/delivery.py:234`
@@ -143,7 +143,7 @@
 `expected_line_for(topic) -> str` — ф6 T14: the ОЖИДАЕТСЯ line for the capture context — same snapshot + · `apps/doctor/services/dialog_service.py:294`
 `force_ru() -> None` — The doctor group surface renders in Russian for everyone (D4). · `apps/doctor/features/board/render.py:49`
 `group_ids() -> frozenset[int]` — Every configured doctor Telegram group id. · `apps/doctor/config.py:57`
-`handle_media(msg, state, seam) -> None` — Dispatch an inbound non-text message (f7 §4.13 + f8b §4.9): voice → · `apps/doctor/features/dialog/media.py:224`
+`handle_media(msg, state, seam) -> None` — Dispatch an inbound non-text message (f7 §4.13 + f8b §4.9): voice → · `apps/doctor/features/dialog/media.py:228`
 `has_verdict_committed(case_id, round_no) -> bool` — True once a VERDICT_COMMITTED event exists for this round (ф5 G6) — · `apps/doctor/repositories/case_repo.py:244`
 `insert_event(case_id, event_type, payload, created_by) -> None` — Append one row to the case event log. · `apps/doctor/repositories/case_repo.py:313`
 `load() -> DoctorRegistry` — Snapshot every active group + active-doctor duty into a DoctorRegistry. · `apps/doctor/repositories/registry_repo.py:24`
@@ -185,7 +185,7 @@
 `DoctorDutyKind` — The verdict duty a doctor holds — routes a girl to the right group. · `apps/doctor/models/enums.py:18`
 `DoctorGroupConfig` — One doctor Telegram group as the registry sees it. · `apps/doctor/config.py:20`
 `DoctorGroupLabel` — Which doctor group a Telegram chat is (doctor 1 vs doctor 2). · `apps/doctor/models/enums.py:11`
-`DoctorMediaSeam` — The media handler's four deps, bundled so the seam functions stay · `apps/doctor/features/dialog/media.py:55`
+`DoctorMediaSeam` — The media handler's deps, bundled so the seam functions stay below the · `apps/doctor/features/dialog/media.py:56`
 `DoctorOverdueRow` — A case with a live topic idle past the cutoff — a sweep candidate. · `apps/doctor/repositories/case_repo.py:24`
 `DoctorRegistry` — The boot snapshot of who receives which duty in which group. · `apps/doctor/config.py:43`
 `DutyRow` — A doctor's verdict duty plus the group it is served in. · `apps/doctor/config.py:29`

@@ -47,6 +47,7 @@ if TYPE_CHECKING:
     from apps.doctor.services.dialog_service import DoctorDialogService
     from libs.files.capture import FileCaptureService
     from libs.flows.topic_turns import TopicTurnConductor
+    from libs.telegram.group_sender import GroupSender
     from libs.vision.transcribe import AudioTranscriber
 
 logger = structlog.get_logger(__name__)
@@ -54,13 +55,16 @@ logger = structlog.get_logger(__name__)
 
 @dataclass(frozen=True, slots=True)
 class DoctorMediaSeam:
-    """The media handler's four deps, bundled so the seam functions stay
-    below the argument cap (one object per turn, resolved by the handler)."""
+    """The media handler's deps, bundled so the seam functions stay below the
+    argument cap (one object per turn, resolved by the handler)."""
 
     dialog: DoctorDialogService
     conductor: TopicTurnConductor
     transcriber: AudioTranscriber
     capture: FileCaptureService
+    # F2-21: the A4 keyboard lift is a group edit — it rides the flood-aware
+    # gateway (fix-2), never a raw bot edit.
+    sender: GroupSender
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,11 +102,13 @@ def _log_media_task_failure(task: asyncio.Task[None]) -> None:
         logger.error("voice_transcribe_task_failed", exc_info=exc)
 
 
-async def _retire_live_keyboards(msg: Message, state: FSMContext) -> None:
+async def _retire_live_keyboards(
+    msg: Message, state: FSMContext, sender: GroupSender
+) -> None:
     """A4: new input retires every earlier keyboard the moment it lands —
-    pressing a stale ✅ later would confirm a stale intent. 400s suppressed
+    pressing a stale ✅ later would confirm a stale intent. The lift rides the
+    flood-aware gateway (F2-21, the lab twin's precedent). 400s suppressed
     (already-stripped / user messages in the ledger)."""
-    assert msg.bot is not None
     data = await state.get_data()
     # Transient-complete per error-handling.md §5: a Telegram blip while
     # stripping an OLD keyboard must never abort ingesting the NEW line.
@@ -110,9 +116,7 @@ async def _retire_live_keyboards(msg: Message, state: FSMContext) -> None:
         with contextlib.suppress(
             TelegramBadRequest, TelegramNetworkError, TelegramServerError
         ):
-            await msg.bot.edit_message_reply_markup(
-                chat_id=msg.chat.id, message_id=int(mid), reply_markup=None
-            )
+            await sender.edit_message_reply_markup(msg.chat.id, int(mid), None)
 
 
 def _captioned_media_of(msg: Message) -> tuple[str, str] | None:
@@ -257,7 +261,7 @@ async def handle_media(msg: Message, state: FSMContext, seam: DoctorMediaSeam) -
     media = _captioned_media_of(msg)
     if caption and media is not None:
         force_ru()
-        await _retire_live_keyboards(msg, state)
+        await _retire_live_keyboards(msg, state, seam.sender)
         file_id, file_kind = media
         await seam.conductor.submit(
             key,
@@ -277,7 +281,7 @@ async def handle_media(msg: Message, state: FSMContext, seam: DoctorMediaSeam) -
         # f8b §4.9: a bare file (no caption) — capture + classify + glance
         # marker, through a SUPERVISED fire-and-forget task (>500 ms rule).
         force_ru()
-        await _retire_live_keyboards(msg, state)
+        await _retire_live_keyboards(msg, state, seam.sender)
         file_id, file_kind = media
         _spawn_media_task(
             _capture_bare_file(

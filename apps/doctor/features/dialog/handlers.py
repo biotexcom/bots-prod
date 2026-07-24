@@ -66,6 +66,7 @@ from libs.llm.engine.claude_runner import leave_claude_surface
 from libs.llm.mcp.registry import ToolSignals
 from libs.models.enums import Surface
 from libs.telegram.direct_address import is_direct_address
+from libs.telegram.group_sender import GroupSender
 from libs.templates.flows import FlowPrompts
 from libs.templates.observer import ObserverTemplates
 from libs.templates.topic_group import TopicGroupTemplates
@@ -129,6 +130,7 @@ def create_doctor_dialog_router() -> Router:
         state: FSMContext,
         dialog: FromDishka[DoctorDialogService],
         conductor: FromDishka[TopicTurnConductor],
+        sender: FromDishka[GroupSender],
     ) -> None:
         # Enqueue-only (§4.18-A6): the widened StateFilter (None + ALL brain
         # states) means a line arriving during `normalizing` queues instead of
@@ -142,7 +144,7 @@ def create_doctor_dialog_router() -> Router:
             # The General thread (C26) or plain chatter in a dead topic.
             return
         force_ru()
-        await _retire_live_keyboards(msg, state)
+        await _retire_live_keyboards(msg, state, sender)
         line = TopicLine(
             message_id=msg.message_id,
             from_id=msg.from_user.id,
@@ -171,16 +173,21 @@ def create_doctor_dialog_router() -> Router:
     async def on_doctor_dialog_media(
         msg: Message,
         state: FSMContext,
-        dishka_container: AsyncContainer,
+        dialog: FromDishka[DoctorDialogService],
+        conductor: FromDishka[TopicTurnConductor],
+        transcriber: FromDishka[AudioTranscriber],
+        capture: FromDishka[FileCaptureService],
+        sender: FromDishka[GroupSender],
     ) -> None:
-        # The media seam's four deps are all APP-scoped singletons — resolve
-        # them into ONE bundle so the fire-and-forget capture/transcribe tasks
-        # outlive this request safely.
+        # The media seam's deps are all APP-scoped singletons — the same
+        # instances whether injected or resolved, so the fire-and-forget
+        # capture/transcribe tasks stay safe (F2-21: the lift rides the sender).
         seam = DoctorMediaSeam(
-            dialog=await dishka_container.get(DoctorDialogService),
-            conductor=await dishka_container.get(TopicTurnConductor),
-            transcriber=await dishka_container.get(AudioTranscriber),
-            capture=await dishka_container.get(FileCaptureService),
+            dialog=dialog,
+            conductor=conductor,
+            transcriber=transcriber,
+            capture=capture,
+            sender=sender,
         )
         await handle_media(msg, state, seam)
 
