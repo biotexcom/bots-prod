@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 7a431bf4 · symbols 646 · documented 373 · undocumented 273 -->
+<!-- generated: 26b7133b · symbols 649 · documented 374 · undocumented 275 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -532,6 +532,7 @@
 `shutdown() -> None` — Cancel every timer/worker/exclusive task (queued lines survive in · `libs/flows/topic_turns.py:360`
 `size(key) -> int` — How many lines are currently buffered for the topic. · `libs/flows/topic_turns.py:234`
 `slot() -> asyncio.Semaphore` — The bounded semaphore to hold for one CLI call: · `libs/llm/engine/claude_pool.py:30`
+`spawn_service_delete(bot, chat_id, message_id) -> None` — F2-61: delete a service plaque NOW — supervised fire-and-forget. Races are · `libs/telegram/service_messages.py:80`
 `start_calendar(year, month, extra_rows) -> InlineKeyboardMarkup` · `libs/telegram/calendar.py:119`
 `static_prompt(getter) -> AsyncStrGetter` — Adapt a sync no-arg bilingual template method to `AsyncStrGetter`. · `libs/templates/flows.py:151`
 `styled_button(text, callback_data, url, style) -> InlineKeyboardButton` · `libs/telegram/colored_button.py:26`
@@ -728,7 +729,7 @@
 `TelegramErrorMiddleware` — Global middleware: Telegram API errors + unhandled exception logging. · `libs/middleware/dispatcher/error_handler.py:19`
 `TelegramTransientRetryMiddleware` — Session-level transient retry for idempotent Telegram calls. · `libs/telegram/transient_retry.py:81`
 `ThrottleMiddleware` — Block duplicate callback_query from same user+data within TTL. · `libs/middleware/dispatcher/throttle.py:19`
-`TopicGroupGuard` · `libs/middleware/feature/topic_group_guard.py:45`
+`TopicGroupGuard` · `libs/middleware/feature/topic_group_guard.py:49`
 `TopicService` · `libs/topics/topic_service.py:149`
 `TopicTurnConductor` — Process-local debounce timers + per-topic FIFO workers over the queue. · `libs/flows/topic_turns.py:278`
 `TopicTurnQueue` — Redis ops for the topic engine — the durable, restart-safe line buffer · `libs/flows/topic_turns.py:196`
@@ -743,6 +744,7 @@
 `DEDUP_CACHE_MAX = 512` · `libs/telegram/group_sender.py:62`
 `DEFAULT_CONCURRENCY = 2` · `libs/llm/engine/claude_pool.py:19`
 `DEFAULT_POOL = ClaudePool('default', asyncio.Semaphore(DEFAULT_CONCURRENCY)…` · `libs/llm/engine/claude_pool.py:40`
+`DELETABLE_SERVICE_TYPES = SERVICE_CONTENT_TYPES - UNDELETABLE_SERVICE_TYPES` · `libs/telegram/service_messages.py:70`
 `DENY_ALL_FS = (*DENY_WRITE_EXEC, 'Read')` · `libs/llm/engine/claude_process_manager.py:72`
 `DENY_WRITE_EXEC = ('Edit', 'Write', 'Bash', 'NotebookEdit')` · `libs/llm/engine/claude_process_manager.py:71`
 `DRAIN_TIMEOUT_S = 5.0` · `libs/telegram/group_sender.py:56`
@@ -784,7 +786,7 @@
 `RETRY_ATTEMPTS = 3` · `libs/telegram/transient_retry.py:66`
 `REVIEW_SEMAPHORE = asyncio.Semaphore(2)` · `libs/llm/gemini/client.py:23`
 `SAME_MESSAGE_EDIT_SPACING_S = 1.1` · `libs/telegram/group_sender.py:51`
-`SERVICE_CONTENT_TYPES = frozenset({ContentType.FORUM_TOPIC_CREATED, ContentType.FORU…` · `libs/telegram/service_messages.py:10`
+`SERVICE_CONTENT_TYPES = frozenset({ContentType.FORUM_TOPIC_CREATED, ContentType.FORU…` · `libs/telegram/service_messages.py:31`
 `SILENT_PREFIX = '[[SILENT:'` · `libs/flows/brain_markers.py:44`
 `SPEAKER_ICONS = MappingProxyType({SpeakerRole.MANAGER: '👩\u200d💼', SpeakerRo…` · `libs/telegram/speech.py:16`
 `STATE_LABEL_OPEN_QUESTIONS = 'open questions:'` · `libs/flows/observer_proposals.py:45`
@@ -802,6 +804,7 @@
 `TOAST_PREFIX = '[[TOAST:'` · `libs/flows/brain_markers.py:32`
 `TOAST_SUFFIX = ']]'` · `libs/flows/brain_markers.py:33`
 `TURN_HEARTBEAT_KEY = 'observer:last_turn_done'` · `libs/flows/topic_turns.py:53`
+`UNDELETABLE_SERVICE_TYPES = frozenset({ContentType.FORUM_TOPIC_CREATED, ContentType.GROU…` · `libs/telegram/service_messages.py:61`
 `UNREADABLE = 'unreadable'` · `libs/llm/engine/document_reader.py:47`
 `VOICE_TRANSCRIPT_PREFIX = '[voice transcript]'` · `libs/vision/transcribe.py:30`
 `VOICE_TRANSCRIPT_UNAVAILABLE = '[voice transcript unavailable]'` · `libs/vision/transcribe.py:31`

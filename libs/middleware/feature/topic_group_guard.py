@@ -22,7 +22,11 @@ from aiogram.exceptions import (
 from aiogram.types import CallbackQuery, Message, TelegramObject
 
 from libs.telegram.schedule_delete import schedule_delete
-from libs.telegram.service_messages import SERVICE_CONTENT_TYPES
+from libs.telegram.service_messages import (
+    DELETABLE_SERVICE_TYPES,
+    SERVICE_CONTENT_TYPES,
+    spawn_service_delete,
+)
 from libs.templates.topic_group import TopicGroupTemplates
 
 logger = structlog.get_logger(__name__)
@@ -102,13 +106,27 @@ class TopicGroupGuard(BaseMiddleware):
         msg: Message,
         data: dict[str, Any],
     ) -> Any:
+        if msg.content_type in DELETABLE_SERVICE_TYPES:
+            # F2-61: service plaques are junk in a working group — delete on
+            # sight (bot-authored pin plaques included; this check runs BEFORE
+            # the is_bot branch). The three groups grant can_delete_messages
+            # (verified live 2026-07-24); a rights loss pages ONCE per chat.
+            assert msg.bot is not None
+            spawn_service_delete(msg.bot, msg.chat.id, msg.message_id)
+            logger.info(
+                "group_service_message_deleted",
+                chat_id=msg.chat.id,
+                message_id=msg.message_id,
+                content_type=msg.content_type,
+            )
+            return None
         if (msg.from_user is not None and msg.from_user.is_bot) or (
             msg.content_type in SERVICE_CONTENT_TYPES
         ):
-            # Bot-authored + service messages are silently IGNORED (design §4.4):
-            # nothing here is ours to delete (undeletable service lines, admin
-            # bots) nor to process (a foreign bot's file must never reach the
-            # paid intake — Bot API 10.0 lets bots see certain bot messages).
+            # Bot-authored + UNDELETABLE service messages are silently IGNORED
+            # (design §4.4): the creation plaques cannot be deleted, and a foreign
+            # bot's file must never reach the paid intake (Bot API 10.0 lets bots
+            # see certain bot messages).
             logger.info(
                 "group_message_ignored",
                 chat_id=msg.chat.id,

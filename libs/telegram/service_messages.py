@@ -1,11 +1,32 @@
-"""Service-message content types shared by the group/DM middlewares.
+"""Service-message content types + the on-sight cleanup for a working group.
 
-ONE list (design §4.4): `TopicGroupGuard` silently ignores these in the lab
-group; `ManagerAccessMiddleware` passes them through in private chats. Values
-mirror aiogram's ContentType service members (verified against aiogram 3.29.1).
+ONE list (design §4.4): `TopicGroupGuard` handles these in a work group;
+`ManagerAccessMiddleware` passes them through in private chats. Values mirror
+aiogram's ContentType service members (verified against aiogram 3.29.1).
+
+F2-61: a service plaque (join/leave, owner change, title/photo, pin, timer,
+background, boost, topic edits, video-chat lines) is junk in a working group —
+the guard deletes every DELETABLE one on sight. Only the creation plaques
+(`forum_topic_created` / `*_chat_created`) are UNDELETABLE by anyone (Bot API),
+so they stay.
 """
 
+from __future__ import annotations
+
+import asyncio
+from contextlib import suppress
+
+import structlog
+from aiogram import Bot
 from aiogram.enums import ContentType
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNotFound,
+    TelegramRetryAfter,
+)
+
+logger = structlog.get_logger(__name__)
 
 SERVICE_CONTENT_TYPES: frozenset[ContentType] = frozenset(
     {
@@ -21,5 +42,73 @@ SERVICE_CONTENT_TYPES: frozenset[ContentType] = frozenset(
         ContentType.MESSAGE_AUTO_DELETE_TIMER_CHANGED,
         ContentType.DELETE_CHAT_PHOTO,
         ContentType.NEW_CHAT_PHOTO,
+        ContentType.NEW_CHAT_TITLE,
+        ContentType.CHAT_OWNER_CHANGED,
+        ContentType.CHAT_OWNER_LEFT,
+        ContentType.GROUP_CHAT_CREATED,
+        ContentType.SUPERGROUP_CHAT_CREATED,
+        ContentType.CHANNEL_CHAT_CREATED,
+        ContentType.BOOST_ADDED,
+        ContentType.CHAT_BACKGROUND_SET,
+        ContentType.VIDEO_CHAT_SCHEDULED,
+        ContentType.VIDEO_CHAT_STARTED,
+        ContentType.VIDEO_CHAT_ENDED,
+        ContentType.VIDEO_CHAT_PARTICIPANTS_INVITED,
     }
 )
+
+# Bot API: creation plaques are permanent — deleting them 400s guaranteed.
+UNDELETABLE_SERVICE_TYPES: frozenset[ContentType] = frozenset(
+    {
+        ContentType.FORUM_TOPIC_CREATED,
+        ContentType.GROUP_CHAT_CREATED,
+        ContentType.SUPERGROUP_CHAT_CREATED,
+        ContentType.CHANNEL_CHAT_CREATED,
+    }
+)
+
+DELETABLE_SERVICE_TYPES: frozenset[ContentType] = (
+    SERVICE_CONTENT_TYPES - UNDELETABLE_SERVICE_TYPES
+)
+
+# F2-61: supervised fire-and-forget deletes (the handler must not sleep out a
+# 429) + one error page per chat per process (F2-01 pattern).
+_SERVICE_DELETE_TASKS: set[asyncio.Task[None]] = set()
+_FORBIDDEN_PAGED_CHATS: set[int] = set()
+
+
+def spawn_service_delete(bot: Bot, chat_id: int, message_id: int) -> None:
+    """F2-61: delete a service plaque NOW — supervised fire-and-forget. Races are
+    routine (an admin bot beat us); a rights loss pages ONCE per chat."""
+    task = asyncio.create_task(
+        _delete_service_message(bot, chat_id, message_id),
+        name=f"service-delete-{chat_id}-{message_id}",
+    )
+    _SERVICE_DELETE_TASKS.add(task)
+    task.add_done_callback(_SERVICE_DELETE_TASKS.discard)
+
+
+async def _delete_service_message(bot: Bot, chat_id: int, message_id: int) -> None:
+    try:
+        await bot.delete_message(chat_id=chat_id, message_id=message_id)
+    except TelegramRetryAfter as exc:
+        await asyncio.sleep(exc.retry_after)
+        with suppress(TelegramBadRequest, TelegramNotFound):
+            await bot.delete_message(chat_id=chat_id, message_id=message_id)
+    except (TelegramBadRequest, TelegramNotFound) as exc:
+        # An admin raced us / plaque already gone — routine.
+        logger.debug(
+            "group_service_delete_suppressed",
+            chat_id=chat_id,
+            message_id=message_id,
+            error=str(exc),
+        )
+    except TelegramForbiddenError as exc:
+        if chat_id in _FORBIDDEN_PAGED_CHATS:
+            logger.debug(
+                "group_service_delete_forbidden", chat_id=chat_id, error=str(exc)
+            )
+            return
+        _FORBIDDEN_PAGED_CHATS.add(chat_id)
+        # can_delete_messages was revoked — page ONCE per chat (F2-01 pattern).
+        logger.error("group_service_delete_forbidden", chat_id=chat_id, error=str(exc))

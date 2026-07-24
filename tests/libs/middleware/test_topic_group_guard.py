@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import Awaitable, Callable
 from unittest.mock import AsyncMock, MagicMock
 
@@ -197,6 +198,56 @@ async def test_bot_service_message_is_ignored() -> None:
     handler.assert_not_awaited()  # NOT passed through
     msg.delete.assert_not_awaited()  # no delete attempt
     msg.answer.assert_not_awaited()  # no «нет доступа» hint
+
+
+async def _drain_service_deletes() -> None:
+    from libs.telegram import service_messages
+
+    await asyncio.gather(*service_messages._SERVICE_DELETE_TASKS)
+
+
+async def test_deletable_service_plaque_is_deleted_immediately() -> None:
+    # F2-61 (RED against today: the guard only logs group_message_ignored — a
+    # deletable service plaque should leave the group on sight).
+    guard = TopicGroupGuard(_allow(True), group_id=-100500, board_topic_id=2)
+    msg = _message(is_bot=True, content_type="pinned_message")
+    msg.message_id = 555
+    msg.message_thread_id = 99
+    handler = AsyncMock()
+    result = await guard(handler, msg, {})
+    await _drain_service_deletes()
+    assert result is None
+    msg.bot.delete_message.assert_awaited_once_with(chat_id=-100500, message_id=555)
+    handler.assert_not_called()
+
+
+async def test_delete_forbidden_pages_once_per_chat() -> None:
+    # F2-01 one-page pattern: rights revoked → ONE error page, then silence.
+    from aiogram.exceptions import TelegramForbiddenError
+    from structlog.testing import capture_logs
+
+    from libs.telegram import service_messages
+
+    service_messages._FORBIDDEN_PAGED_CHATS.clear()
+    guard = TopicGroupGuard(_allow(True), group_id=-100500, board_topic_id=2)
+    handler = AsyncMock()
+    with capture_logs() as logs:
+        for mid in (556, 557):
+            msg = _message(is_bot=True, content_type="pinned_message")
+            msg.message_id = mid
+            msg.message_thread_id = 99
+            msg.bot.delete_message.side_effect = TelegramForbiddenError(
+                method=MagicMock(), message="Forbidden: not enough rights"
+            )
+            await guard(handler, msg, {})
+            await _drain_service_deletes()
+    errors = [
+        e
+        for e in logs
+        if e["event"] == "group_service_delete_forbidden"
+        and e["log_level"] == "error"
+    ]
+    assert len(errors) == 1
 
 
 async def test_foreign_bot_photo_is_ignored_not_intaken() -> None:
