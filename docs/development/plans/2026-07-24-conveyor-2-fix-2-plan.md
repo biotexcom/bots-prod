@@ -1602,6 +1602,28 @@ None → no finger fallback needed); covered by existing press tests.
 are NEVER deleted; a passed ✅ strips the pressed keyboard; only CONFIRM handlers remain
 registered on the two group routers.
 
+**Amended at Execute (2026-07-24) — ordering fix (each commit must stay green):**
+`record_album_msg_ids` and the `brain_dialog.confirm_keyboard()` alias each have their
+LAST caller in T10's `apps/doctor/mcp_tools_observer.py` (`_stamp_posted_relay` and the
+relay preview post), so deleting them in T9 would red the suite until T10. Both are
+DEFERRED to T10; T9 removes only what T9 itself orphans (`album_ids_for_topic`,
+`_post_evidence_album`, `FateHookSeams.post_evidence_album`, `collect_dialog_screen_ids`,
+`_delete_dialog_screen` in both handlers, `_write_cancel_fate`, `commit_failed`, and the
+✏️/◀ handlers). `_without_album_ids` stays (old rows carry the key; the C8 compare in
+`write_confirmed_fate` still needs it). NOTE: the lab BOARD's own
+`apps/lab/features/board/render.py::confirm_keyboard(sid, action)` is a DIFFERENT function
+(the came/no-show board keyboard) and is untouched — only the `libs.flows.brain_dialog`
+alias retires.
+Additional test surgery the plan's enumeration missed (delete-at-press → strip world):
+in `test_confirm_commit.py` also DELETE every `on_doctor_edit`/`on_doctor_cancel` test
+(`test_cancel_writes_cancelled_fate`, `test_cancel_after_committed_confirm_is_a_noop`,
+`test_cancel_by_wrong_presser_refused_dialog_intact`, `test_edit_by_legal_presser_is_silent`,
+`test_edit_by_wrong_presser_toasts`, `test_cancel_delete_includes_evidence_album_ids`) —
+`test_edit_and_cancel_handlers_are_gone` replaces them; and the two stale/outdated-strip
+tests (`test_press_on_missing_or_fated_row_strips_and_logs_stale`,
+`test_outdated_message_press_toasts_and_strips`) move their strip assertion from
+`cb.bot.edit_message_reply_markup` to the injected GroupSender (the gate strip rides F2-21).
+
 - [ ] **Step 1: failing tests.** Doctor side — in
   `tests/apps/doctor/features/dialog/test_confirm_commit.py`: (a) extend `_mocks()`
   with `"sender": AsyncMock(spec=GroupSender)` and give `_Deps` a matching `@provide`
