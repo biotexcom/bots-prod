@@ -21,6 +21,7 @@ from aiogram.methods import DeleteMessage, EditMessageText, SendMessage
 from aiogram.methods.base import TelegramMethod
 
 from libs.telegram.transient_retry import (
+    RETRY_ATTEMPTS,
     RETRYABLE_API_METHODS,
     TelegramTransientRetryMiddleware,
 )
@@ -131,3 +132,12 @@ def test_bot_provider_registers_the_middleware() -> None:
     """The layer only exists if the ONE Bot construction site wires it."""
     src = Path("libs/providers/infra.py").read_text(encoding="utf-8")
     assert "TelegramTransientRetryMiddleware" in src
+
+
+def test_retry_attempts_constant_is_pinned() -> None:
+    """Post-work mutation gap: `stamina.set_testing(True, attempts=3)` in every
+    behaviour test OVERRIDES whatever `attempts` production passes, so the
+    configured constant itself is otherwise never red — pin it. 1 disables the
+    feature; a big value hammers Telegram after a real outage (owner: «пару
+    раз», F2-38)."""
+    assert RETRY_ATTEMPTS == 3

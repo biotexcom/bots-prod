@@ -100,3 +100,55 @@ async def test_ensure_is_idempotent(
 
     bot.send_photo.assert_not_awaited()
     repo.set_board_message_id.assert_not_awaited()
+
+
+# ---- post-work mutation gap: the SECOND resume gate (eager topic) -------------
+
+
+async def test_existing_topic_skips_eager_create(
+    make_lab_send: Callable[..., LabSend],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """F2-27: a resume with the topic half ALREADY posted must not re-attempt
+    eager topic creation — the `topic_thread_id is None` gate is the invariant
+    (proven missing: deleting the gate kept the whole lab suite green)."""
+    eager = AsyncMock()
+    monkeypatch.setattr(SendService, "_maybe_eager_topic", eager)
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5,
+        lab_id=LAB_ID,
+        status="announced",
+        board_message_id=100,
+        topic_thread_id=55,
+    )
+    svc = _service(repo, AsyncMock(spec=Bot), AsyncMock(spec=TopicService))
+
+    await svc.ensure_send_surface(5)
+
+    eager.assert_not_awaited()
+
+
+async def test_missing_topic_attempts_eager_create_with_board_mid(
+    make_lab_send: Callable[..., LabSend],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The complement: board card posted, topic half missing → the eager
+    create IS attempted and receives the REAL board message id."""
+    eager = AsyncMock()
+    monkeypatch.setattr(SendService, "_maybe_eager_topic", eager)
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5,
+        lab_id=LAB_ID,
+        status="announced",
+        board_message_id=100,
+        topic_thread_id=None,
+    )
+    svc = _service(repo, AsyncMock(spec=Bot), AsyncMock(spec=TopicService))
+
+    await svc.ensure_send_surface(5)
+
+    eager.assert_awaited_once()
+    assert eager.await_args is not None
+    assert eager.await_args.kwargs["board_message_id"] == 100

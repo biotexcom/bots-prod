@@ -559,3 +559,53 @@ async def test_approved_with_a_plan_needs_no_composed_text() -> None:
 
     assert not out.get("is_error")
     sink.doctor_verdict.assert_awaited()
+
+
+@pytest.mark.parametrize(
+    "half",
+    [
+        {"composed_ru": "Подходит."},
+        {"composed_uz": "Mos keladi."},
+    ],
+    ids=["ru_only", "uz_only"],
+)
+async def test_bare_approved_half_bilingual_composed_is_refused(
+    half: dict[str, str],
+) -> None:
+    """Post-work mutation gap: the belt's `and` — one language alone must
+    still refuse (F2-59 guarantees a FULLY bilingual manager-card line)."""
+    sink, _repo, _reg, container = _stubs()
+
+    out = await _tool().run(
+        _args(kind="approved", motivation="", evidence_file_nos=[], plan=[], **half),
+        _ctx(container),
+    )
+
+    assert out.get("is_error")
+    sink.doctor_verdict.assert_not_awaited()
+
+
+async def test_composed_uz_is_latinized_before_commit() -> None:
+    """Post-work mutation gap: the guard_uzbek_latin call on composed_uz —
+    a Cyrillic leak in the doctor brain's Uzbek line must be transliterated
+    before the record is committed (deleting the call kept the suite green)."""
+    from libs.core.uzbek_latin import contains_cyrillic
+
+    sink, _repo, _reg, container = _stubs()
+
+    out = await _tool().run(
+        _args(
+            kind="approved",
+            motivation="",
+            evidence_file_nos=[],
+            plan=[],
+            composed_ru="Подходит.",
+            composed_uz="Мос келади.",  # Cyrillic Uzbek leak
+        ),
+        _ctx(container),
+    )
+
+    assert not out.get("is_error")
+    record = sink.doctor_verdict.await_args.args[0]
+    assert not contains_cyrillic(record.composed_uz)
+    assert record.composed_ru == "Подходит."  # RU untouched

@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 2d55b100 · symbols 639 · documented 368 · undocumented 271 -->
+<!-- generated: 2edc3a21 · symbols 639 · documented 368 · undocumented 271 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -87,7 +87,7 @@
 `confirm_keyboard() -> InlineKeyboardMarkup` — Public alias of the engine's confirm keyboard (f7 §4.3): a tool-raised · `libs/flows/brain_dialog.py:246`
 `confirm_label() -> str` · `libs/templates/flows.py:56`
 `confirm_question() -> str` · `libs/templates/flows.py:64`
-`confirm_turn(deps, tool_context, outcome_ok, on_success, log_extra, silent_failure, on_failure) -> None` — ✅: state → committing FIRST (handlers-potential.md §33), send one `CONFIRMED` · `libs/flows/brain_dialog.py:800`
+`confirm_turn(deps, tool_context, outcome_ok, on_success, log_extra, silent_failure, on_failure) -> None` — ✅: state → committing FIRST (handlers-potential.md §33), send one `CONFIRMED` · `libs/flows/brain_dialog.py:805`
 
 ## create
 `create_ad_contact_on_conn(conn, name, age, source, assigned_to, has_uz_phone) -> int` · `libs/ad_intake/protocols.py:26`
@@ -258,8 +258,8 @@
 `now_tashkent() -> datetime` — Current time in Asia/Tashkent (UTC+5, no DST). · `libs/core/timezone.py:21`
 
 ## on
-`on_stop(input_data, tool_use_id, context) -> SyncHookJSONOutput` — Stop: block ONCE on a claim without its tool call; page on repeat. · `libs/llm/hooks/claim_guard.py:117`
-`on_tool_use(input_data, tool_use_id, context) -> SyncHookJSONOutput` — PostToolUse: record the turn's tool calls, keyed by session. · `libs/llm/hooks/claim_guard.py:98`
+`on_stop(input_data, tool_use_id, context) -> SyncHookJSONOutput` — Stop: block ONCE on a claim without its tool call; page on repeat. · `libs/llm/hooks/claim_guard.py:162`
+`on_tool_use(input_data, tool_use_id, context) -> SyncHookJSONOutput` — PostToolUse: record the turn's tool calls, keyed by session. · `libs/llm/hooks/claim_guard.py:143`
 
 ## open
 `open(meta, register) -> DialogHandle` — Find-or-create the dialog + start its consumer; reuse a same-flow handle. · `libs/llm/capture/recorder.py:143`
@@ -272,7 +272,7 @@
 `parse_document_reply(text) -> DocumentFacts` · `libs/llm/engine/document_reader.py:118`
 `parse_payload(kind, payload) -> ObserverPayload` — RELAY_OUT -> RelayOutPayload; VERDICT/REPEAT_ENTRY/PROGRAM_SWITCH -> · `libs/flows/observer_proposals.py:211`
 `parse_phone_for_form(raw) -> ParsedPhone | PhoneFormError` — Parse a manager-typed phone into (country, local digits). · `libs/core/phone.py:86`
-`parse_reply_markers(final_text) -> ParsedReply` — Parse whole-line markers FIRST, in ANY order (F2-16 + F2-46): strip · `libs/flows/brain_markers.py:114`
+`parse_reply_markers(final_text) -> ParsedReply` — Parse whole-line markers FIRST, in ANY order (F2-16 + F2-46): strip · `libs/flows/brain_markers.py:115`
 `parse_uz_phone(raw) -> str | None` — Return E.164 (``+998…``) for any *dialable* Uzbek number, else ``None``. · `libs/core/phone.py:61`
 
 ## pending
@@ -352,14 +352,14 @@
 ## run
 `run_exclusive(key, coro_factory) -> None` — Spawn a supervised task that AWAITS the topic lock (f7 §4.5 step 4 — · `libs/flows/topic_turns.py:332`
 `run_once(bot, chat_id, process_manager, prompt, remember, tool_context, capture, route) -> tuple[str, str | None]` — Run one fresh Claude process behind a placeholder + waiting animation. · `libs/llm/engine/claude_runner.py:174`
-`run_topic_turn(deps, prompt, tool_context, log_extra, pending_input, failure_streak) -> TurnOutcome` — The AWAITED group-dialog seam (ф5а §4.2): the batch runner drives ONE · `libs/flows/brain_dialog.py:759`
+`run_topic_turn(deps, prompt, tool_context, log_extra, pending_input, failure_streak) -> TurnOutcome` — The AWAITED group-dialog seam (ф5а §4.2): the batch runner drives ONE · `libs/flows/brain_dialog.py:764`
 
 ## send
 `send(telegram_id, question, remember, on_init, tool_context, media, capture) -> AsyncGenerator[StreamEvent]` · `libs/llm/engine/claude_process_manager.py:475`
 `send_and_track(bot, chat_id, text, message_thread_id, kwargs) -> int` — Send a message and track its ID. Returns message_id. · `libs/telegram/message_tracker.py:34`
 `send_document(chat_id, document, message_thread_id, caption, parse_mode) -> Message` · `libs/telegram/group_sender.py:173`
 `send_document(chat_id, document, message_thread_id, caption, parse_mode) -> Message` · `libs/topics/topic_service.py:107`
-`send_llm_text(bot, chat_id, text, reply_markup, message_thread_id, sender) -> list[Message]` — Send `text` (LLM Markdown) as one or more HTML messages. Returns every · `libs/telegram/llm_message.py:136`
+`send_llm_text(bot, chat_id, text, reply_markup, message_thread_id, sender) -> list[Message]` — Send `text` (LLM Markdown) as one or more HTML messages. Returns every · `libs/telegram/llm_message.py:121`
 `send_media_group(chat_id, media, message_thread_id) -> list[Message]` — Post an album (2–10 items) as one paced group send. Telegram album · `libs/telegram/group_sender.py:215`
 `send_message(chat_id, message_thread_id, text, parse_mode, reply_markup) -> Message` · `libs/topics/topic_service.py:76`
 `send_message(chat_id, message_thread_id, text, parse_mode, reply_markup, reply_parameters) -> Message` · `libs/telegram/group_sender.py:125`
@@ -393,11 +393,11 @@
 `short_name(full) -> str` — `Rahmonova Oygul Anvarovna` → `Rahmonova O.A.` (surname + initials); a · `libs/telegram/board_card.py:47`
 
 ## split
-`split_confirm_sentinel(text) -> tuple[str, bool]` — Strip the sentinel when the LAST non-empty line is exactly the marker. · `libs/flows/brain_markers.py:46`
-`split_facts_line(text) -> tuple[str, str | None]` — Strip the FIRST whole `[[FACTS: {json}]]` line; return (text, raw json). · `libs/flows/brain_markers.py:79`
-`split_photo_line(text) -> tuple[str, str | None]` — Strip the FIRST whole `[[PHOTO: <file_id>]]` line; return (text, id). · `libs/flows/brain_markers.py:86`
-`split_silent_line(text) -> tuple[str, str | None]` — Strip the FIRST whole `[[SILENT: <reason>]]` line; return (text, reason). · `libs/flows/brain_markers.py:91`
-`split_toast_line(text) -> tuple[str, str | None]` — Strip the FIRST whole `[[TOAST: …]]` line; return (text, toast|None). · `libs/flows/brain_markers.py:74`
+`split_confirm_sentinel(text) -> tuple[str, bool]` — Strip the sentinel when the LAST non-empty line is exactly the marker. · `libs/flows/brain_markers.py:47`
+`split_facts_line(text) -> tuple[str, str | None]` — Strip the FIRST whole `[[FACTS: {json}]]` line; return (text, raw json). · `libs/flows/brain_markers.py:80`
+`split_photo_line(text) -> tuple[str, str | None]` — Strip the FIRST whole `[[PHOTO: <file_id>]]` line; return (text, id). · `libs/flows/brain_markers.py:87`
+`split_silent_line(text) -> tuple[str, str | None]` — Strip the FIRST whole `[[SILENT: <reason>]]` line; return (text, reason). · `libs/flows/brain_markers.py:92`
+`split_toast_line(text) -> tuple[str, str | None]` — Strip the FIRST whole `[[TOAST: …]]` line; return (text, toast|None). · `libs/flows/brain_markers.py:75`
 
 ## state
 `state(name) -> State` · `libs/flows/date_picker.py:82`
@@ -485,7 +485,7 @@
 `guard_uzbek_latin(text, log_fields) -> str` — Latinize an Uzbek line on its way to storage or to a person, and SAY so. · `libs/core/uzbek_latin.py:141`
 `health() -> dict[str, str]` · `libs/api/routes/health.py:8`
 `heartbeat_at() -> datetime | None` — The last committed-turn time, or None (never a turn / key aged out). · `libs/flows/topic_turns.py:210`
-`hooks() -> dict[HookEvent, list[HookMatcher]]` — The value for `ClaudeProcessManager(hooks=...)`. · `libs/llm/hooks/claim_guard.py:91`
+`hooks() -> dict[HookEvent, list[HookMatcher]]` — The value for `ClaudeProcessManager(hooks=...)`. · `libs/llm/hooks/claim_guard.py:136`
 `input_media_for(kind, file_id, caption) -> MediaUnion` — One album item by its snapshot kind (photo/video/document 3-way) — one · `libs/telegram/media_albums.py:40`
 `jump_link(group_id, thread_id) -> str` — Deep link into a private-supergroup topic (members only). · `libs/telegram/board_card.py:41`
 `latinize_uzbek(text) -> str` — Replace every Cyrillic character with its Uzbek-Latin form. · `libs/core/uzbek_latin.py:117`
@@ -520,7 +520,7 @@
 `route_vision_read(mime, category, surface) -> VisionRoute` · `libs/vision/route.py:76`
 `scan_pending() -> list[TopicKey]` — Every topic key with a non-empty queue (startup recovery). · `libs/flows/topic_turns.py:246`
 `schedule_delete(bot, chat_id, message_ids, delay) -> None` — Schedule message deletion after delay. Fire-and-forget safe. · `libs/telegram/schedule_delete.py:32`
-`scrub_marker_fragments(text, log_extra) -> str` — Engine-wide safety net (ф5а carried finding 1): after the well-formed · `libs/flows/brain_markers.py:128`
+`scrub_marker_fragments(text, log_extra) -> str` — Engine-wide safety net (ф5а carried finding 1): after the well-formed · `libs/flows/brain_markers.py:129`
 `shutdown() -> None` — Cancel every timer/worker/exclusive task (queued lines survive in · `libs/flows/topic_turns.py:360`
 `size(key) -> int` — How many lines are currently buffered for the topic. · `libs/flows/topic_turns.py:234`
 `slot() -> asyncio.Semaphore` — The bounded semaphore to hold for one CLI call: · `libs/llm/engine/claude_pool.py:30`
@@ -618,7 +618,7 @@
 `OverdueTopic` · `libs/topics/topic_service.py:125`
 `OverdueTopicSource` — The DB-fallback sweep source (design §3.4). LAB1 supplies the asyncpg · `libs/topics/topic_service.py:134`
 `ParsedPhone` — A valid number in one of the 7 supported countries, split for the form. · `libs/core/phone.py:27`
-`ParsedReply` — The turn's whole-line markers, parsed BEFORE any display concern. · `libs/flows/brain_markers.py:103`
+`ParsedReply` — The turn's whole-line markers, parsed BEFORE any display concern. · `libs/flows/brain_markers.py:104`
 `PassportDateChecks` · `libs/core/passport_dates.py:40`
 `PendingGlanceFile` — One glance-forked file waiting on the topic FSM (f8c row 27) — the 4-key · `libs/flows/observer_proposals.py:95`
 `PipelineEntryWriter` — call_bot pipeline entry — write the potential-domain · `libs/repositories/protocols.py:109`
@@ -686,7 +686,7 @@
 `BehaviourLogMiddleware` — Central raw capture: button_pressed / message_received / popup_shown. · `libs/middleware/dispatcher/behaviour_log.py:44`
 `BrainDialogsRepo` — asyncpg writes for brain_dialogs (+turns); raises — the recorder swallows. · `libs/llm/capture/repo.py:29`
 `CachedManagerLookup` — Resolve a manager by telegram_id with a 60s positive+negative cache. · `libs/telegram/manager_lookup.py:22`
-`ClaimGuard` — Builds the SDK hook pair enforcing claim ↔ tool-call consistency. · `libs/llm/hooks/claim_guard.py:74`
+`ClaimGuard` — Builds the SDK hook pair enforcing claim ↔ tool-call consistency. · `libs/llm/hooks/claim_guard.py:119`
 `ClaudeProcessManager` · `libs/llm/engine/claude_process_manager.py:214`
 `ClaudeVisionReader` · `libs/vision/claude_reader.py:81`
 `ContentFilterMiddleware` — Block message-events whose content type is not allowed for the current FSM state. · `libs/middleware/dialog/content_filter.py:38`
@@ -730,14 +730,14 @@
 `AD_SOURCES = frozenset({TELEGRAM_AD})` · `libs/core/ad_sources.py:14`
 `ALL_TAB_LABELS = OBZVON_LABELS | POTENTIAL_LABELS | QA_LABELS` · `libs/templates/main_keyboard.py:38`
 `BATCH_SIZE = 10` · `libs/core/constants.py:7`
-`CONFIRM_SENTINEL = '[[CONFIRM]]'` · `libs/flows/brain_markers.py:25`
+`CONFIRM_SENTINEL = '[[CONFIRM]]'` · `libs/flows/brain_markers.py:26`
 `DEDUP_CACHE_MAX = 512` · `libs/telegram/group_sender.py:62`
 `DEFAULT_CONCURRENCY = 2` · `libs/llm/engine/claude_pool.py:19`
 `DEFAULT_POOL = ClaudePool('default', asyncio.Semaphore(DEFAULT_CONCURRENCY)…` · `libs/llm/engine/claude_pool.py:40`
 `DENY_ALL_FS = (*DENY_WRITE_EXEC, 'Read')` · `libs/llm/engine/claude_process_manager.py:72`
 `DENY_WRITE_EXEC = ('Edit', 'Write', 'Bash', 'NotebookEdit')` · `libs/llm/engine/claude_process_manager.py:71`
 `DRAIN_TIMEOUT_S = 5.0` · `libs/telegram/group_sender.py:56`
-`FACTS_PREFIX = '[[FACTS:'` · `libs/flows/brain_markers.py:41`
+`FACTS_PREFIX = '[[FACTS:'` · `libs/flows/brain_markers.py:42`
 `FFMPEG_TIMEOUT_S = 60` · `libs/vision/frames.py:27`
 `FILE_MARKER_PREFIX = '[file'` · `libs/files/markers.py:15`
 `FRAME_COUNT = 6` · `libs/vision/frames.py:22`
@@ -747,7 +747,7 @@
 `KYIV = ZoneInfo('Europe/Kyiv')` · `libs/core/timezone.py:12`
 `LARGE_RETRY_AFTER_S = 10` · `libs/telegram/group_sender.py:53`
 `LOCKED_TABS = frozenset({'potential', 'qa'})` · `libs/templates/main_keyboard.py:42`
-`MARKER_LINE_RE = re.compile('^\\[\\[[A-Z][A-Z0-9_]*(?::|\\]\\])')` · `libs/flows/brain_markers.py:100`
+`MARKER_LINE_RE = re.compile('^\\[\\[[A-Z][A-Z0-9_]*(?::|\\]\\])')` · `libs/flows/brain_markers.py:101`
 `MAX_ACTIONS_PER_MINUTE = 18` · `libs/telegram/group_sender.py:48`
 `MAX_BATCH_LINES = 20` · `libs/flows/topic_turns.py:43`
 `MAX_BATCH_WAIT_S = 15.0` · `libs/flows/topic_turns.py:42`
@@ -758,7 +758,7 @@
 `NEUTRAL_VISION_PROMPT = 'You are a document-reading eye. Transcribe EXACTLY what is …` · `libs/vision/prompt.py:15`
 `OBZVON_LABELS = frozenset({_OBZVON_RU, _OBZVON_UZ})` · `libs/templates/main_keyboard.py:35`
 `PACING_WINDOW_S = 60.0` · `libs/telegram/group_sender.py:49`
-`PHOTO_PREFIX = '[[PHOTO:'` · `libs/flows/brain_markers.py:42`
+`PHOTO_PREFIX = '[[PHOTO:'` · `libs/flows/brain_markers.py:43`
 `POOL_FLAG_SOURCES = MappingProxyType({'receives_ad_leads': frozenset({TELEGRAM_A…` · `libs/ad_intake/pool_flags.py:17`
 `POTENTIAL_LABELS = frozenset({_POTENTIAL_RU, _POTENTIAL_UZ})` · `libs/templates/main_keyboard.py:36`
 `PRICING = {'gemini-3.1-pro-preview': PriceRow(input=2.0, output=12.0, …` · `libs/llm/gemini/config.py:25`
@@ -775,7 +775,7 @@
 `REVIEW_SEMAPHORE = asyncio.Semaphore(2)` · `libs/llm/gemini/client.py:23`
 `SAME_MESSAGE_EDIT_SPACING_S = 1.1` · `libs/telegram/group_sender.py:51`
 `SERVICE_CONTENT_TYPES = frozenset({ContentType.FORUM_TOPIC_CREATED, ContentType.FORU…` · `libs/telegram/service_messages.py:10`
-`SILENT_PREFIX = '[[SILENT:'` · `libs/flows/brain_markers.py:43`
+`SILENT_PREFIX = '[[SILENT:'` · `libs/flows/brain_markers.py:44`
 `STATE_LABEL_OPEN_QUESTIONS = 'open questions:'` · `libs/flows/observer_proposals.py:45`
 `STATE_LABEL_PENDING = 'pending proposal:'` · `libs/flows/observer_proposals.py:44`
 `STATE_LABEL_RECENT_RELAYS = 'recent relays:'` · `libs/flows/observer_proposals.py:46`
@@ -788,8 +788,8 @@
 `TELEGRAM_ICON = '📣'` · `libs/templates/channel_icons.py:11`
 `TIMEOUT_S = 10.0` · `libs/telegram/transient_retry.py:70`
 `TITLE_MAX = 128` · `libs/telegram/board_card.py:19`
-`TOAST_PREFIX = '[[TOAST:'` · `libs/flows/brain_markers.py:31`
-`TOAST_SUFFIX = ']]'` · `libs/flows/brain_markers.py:32`
+`TOAST_PREFIX = '[[TOAST:'` · `libs/flows/brain_markers.py:32`
+`TOAST_SUFFIX = ']]'` · `libs/flows/brain_markers.py:33`
 `TURN_HEARTBEAT_KEY = 'observer:last_turn_done'` · `libs/flows/topic_turns.py:53`
 `UNREADABLE = 'unreadable'` · `libs/llm/engine/document_reader.py:47`
 `VOICE_TRANSCRIPT_PREFIX = '[voice transcript]'` · `libs/vision/transcribe.py:30`

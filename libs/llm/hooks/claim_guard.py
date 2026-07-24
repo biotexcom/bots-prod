@@ -71,6 +71,51 @@ def _satisfied(required: frozenset[str], called: set[str]) -> bool:
     )
 
 
+#: One matched violation: (retry_reason, alert_event, claim_label,
+#: required_tools) — the last is None for an excuse (nothing was required).
+type _Violation = tuple[str, str, str, tuple[str, ...] | None]
+
+
+def _violated_claim(
+    claims: Sequence[ToolClaim], text: str, calls: set[str]
+) -> _Violation | None:
+    """First claim whose substring appears in `text` without its proving tool
+    call."""
+    claim = next(
+        (
+            c
+            for c in claims
+            if c.claim_substring in text and not _satisfied(c.required_tools, calls)
+        ),
+        None,
+    )
+    if claim is None:
+        return None
+    return (
+        claim.retry_reason,
+        claim.alert_event,
+        claim.claim_substring,
+        tuple(sorted(claim.required_tools)),
+    )
+
+
+def _invented_excuse(
+    excuses: Sequence[ExcuseClaim], text: str, calls: set[str]
+) -> _Violation | None:
+    """F2-22: an unavailability excuse invented on a turn with ZERO tool
+    calls — the brain cannot see infra, so the complaint is invented."""
+    if calls:
+        return None
+    low = text.casefold()
+    excuse = next(
+        (e for e in excuses if all(s.casefold() in low for s in e.substrings)),
+        None,
+    )
+    if excuse is None:
+        return None
+    return excuse.retry_reason, excuse.alert_event, " + ".join(excuse.substrings), None
+
+
 class ClaimGuard:
     """Builds the SDK hook pair enforcing claim ↔ tool-call consistency."""
 
@@ -134,39 +179,13 @@ class ClaimGuard:
             self._called.pop(session, None)
             return {}
         calls = self._called.get(session, set())
-        violated = next(
-            (
-                claim
-                for claim in self._claims
-                if claim.claim_substring in text
-                and not _satisfied(claim.required_tools, calls)
-            ),
-            None,
+        match = _violated_claim(self._claims, text, calls) or _invented_excuse(
+            self._excuses, text, calls
         )
-        reason: str | None = None
-        alert: str | None = None
-        claim_label: str | None = None
-        if violated is not None:
-            reason, alert = violated.retry_reason, violated.alert_event
-            claim_label = violated.claim_substring
-        else:
-            # F2-22: an invented unavailability excuse — the reply blames a
-            # tool while the turn made ZERO tool calls.
-            low = text.casefold()
-            excuse = next(
-                (
-                    e
-                    for e in self._excuses
-                    if not calls and all(s.casefold() in low for s in e.substrings)
-                ),
-                None,
-            )
-            if excuse is not None:
-                reason, alert = excuse.retry_reason, excuse.alert_event
-                claim_label = " + ".join(excuse.substrings)
-        if reason is None:
+        if match is None:
             self._called.pop(session, None)
             return {}
+        reason, alert, claim_label, required_tools = match
         if input_data.get("stop_hook_active"):
             # Already retried once and the claim is still unbacked — let the
             # turn end but page the developer (no silent drop, ever).
@@ -175,6 +194,7 @@ class ClaimGuard:
                 surface=self._surface,
                 session_id=session,
                 claim=claim_label,
+                required_tools=required_tools,
                 tools_called=sorted(calls),
                 final_text=text,
             )

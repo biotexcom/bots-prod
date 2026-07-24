@@ -84,39 +84,30 @@ async def _send_one(
     message_thread_id: int | None,
     sender: GroupSender | None = None,
 ) -> Message:
-    html_body = md_to_telegram_html(chunk)
-    if sender is not None:
-        # GROUP traffic rides the ONE flood-aware gateway (fix-1 F2-21). Group
-        # topics always carry a thread id — General uses the sentinel the
-        # sender itself translates.
-        assert message_thread_id is not None
-        try:
+    async def _dispatch(*, text: str, parse_mode: str | None) -> Message:
+        if sender is not None:
+            # GROUP traffic rides the ONE flood-aware gateway (fix-1 F2-21).
+            # Group topics always carry a thread id — General uses the
+            # sentinel the sender itself translates.
+            assert message_thread_id is not None
             return await sender.send_message(
                 chat_id,
                 message_thread_id=message_thread_id,
-                text=html_body,
-                parse_mode=ParseMode.HTML,
+                text=text,
+                parse_mode=parse_mode,
                 reply_markup=reply_markup,
             )
-        except TelegramBadRequest as e:
-            if "can't parse entities" not in str(e):
-                raise
-            logger.info("llm_html_parse_fallback", chat_id=chat_id, error=str(e))
-            return await sender.send_message(
-                chat_id,
-                message_thread_id=message_thread_id,
-                text=chunk,  # raw markdown, readable
-                parse_mode=None,
-                reply_markup=reply_markup,
-            )
-    try:
         return await bot.send_message(
             chat_id=chat_id,
-            text=html_body,
-            parse_mode=ParseMode.HTML,
+            text=text,
+            parse_mode=parse_mode,
             reply_markup=reply_markup,
             message_thread_id=message_thread_id,
         )
+
+    html_body = md_to_telegram_html(chunk)
+    try:
+        return await _dispatch(text=html_body, parse_mode=ParseMode.HTML)
     except TelegramBadRequest as e:
         if "can't parse entities" not in str(e):
             # "too long" cannot happen — each chunk's CONVERTED html is ≤4096
@@ -124,13 +115,7 @@ async def _send_one(
             # only expands); "chat not found" and the rest must propagate.
             raise
         logger.info("llm_html_parse_fallback", chat_id=chat_id, error=str(e))
-        return await bot.send_message(
-            chat_id=chat_id,
-            text=chunk,  # raw markdown, readable; override the global HTML default
-            parse_mode=None,
-            reply_markup=reply_markup,
-            message_thread_id=message_thread_id,
-        )
+        return await _dispatch(text=chunk, parse_mode=None)  # raw markdown, readable
 
 
 async def send_llm_text(

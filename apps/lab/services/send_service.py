@@ -166,7 +166,8 @@ class SendService:
             snapshot = await self._repo.read_snapshot(send_id)
         manager = await self._repo.manager_pseudonym(send_id)
         force_uz()
-        if send.board_message_id is None:
+        board_message_id = send.board_message_id
+        if board_message_id is None:
             msg = await post_card_photo(
                 self._sender,
                 group_id=cfg.group_id,
@@ -179,17 +180,16 @@ class SendService:
                 jump_url=None,
                 manager=manager,
             )
-            await self._repo.set_board_message_id(send_id, msg.message_id)
+            board_message_id = msg.message_id
+            await self._repo.set_board_message_id(send_id, board_message_id)
             logger.info("lab_send_surface_posted", send_id=send_id, resumed=resumed)
-            send = await self._repo.get(send_id)
-            assert send is not None
         if send.topic_thread_id is None:
             await self._maybe_eager_topic(
                 send,
                 cfg,
                 snapshot,
                 manager,
-                board_message_id=send.board_message_id or 0,
+                board_message_id=board_message_id,
             )
 
     async def _maybe_eager_topic(

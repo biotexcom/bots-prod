@@ -178,6 +178,14 @@ def _posted_file_id(it: DeliveryItem, m: Message) -> str:
         return m.photo[-1].file_id
     if m.video is not None:
         return m.video.file_id
+    # Unreachable by construction (the fresh upload was sent AS one of the
+    # three kinds) — falling back to the stale id would resurrect the
+    # F2-28-доп-2 crash on the next resend, so a hit here pages, never hides.
+    logger.error(
+        "doctor_delivery_posted_file_id_mismatch",
+        message_id=m.message_id,
+        kind=it.kind,
+    )
     return it.file_id
 
 

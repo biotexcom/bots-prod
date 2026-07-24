@@ -1732,9 +1732,7 @@ async def _full_panel(repo: Any, sid: int) -> None:
         sid,
         snap.model_copy(
             update={
-                "slots": [
-                    s.model_copy(update={"filled": True}) for s in snap.slots
-                ]
+                "slots": [s.model_copy(update={"filled": True}) for s in snap.slots]
             }
         ),
     )
@@ -1769,3 +1767,55 @@ async def test_all_normal_with_summary_collects_and_threads_it(
 
     assert out["ok"] is True
     assert await repo.has_event(sid, LabEventType.COLLECTED)
+
+
+@pytest.mark.parametrize(
+    "half",
+    [
+        {"composed_ru": "Все в норме."},
+        {"composed_uz": "Hammasi normada."},
+    ],
+    ids=["ru_only", "uz_only"],
+)
+async def test_all_normal_half_bilingual_summary_is_refused(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    half: dict[str, str],
+) -> None:
+    """Post-work mutation gap: the belt's `and` — ONE language alone must
+    still refuse, or the manager's card ships with a blank half."""
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _full_panel(repo, sid)
+
+    out = await svc.mark_collected(sid, operator_id=1, **half)
+
+    assert out == {"ok": False, "reason": "composed_summary_required"}
+    assert not await repo.has_event(sid, LabEventType.COLLECTED)
+
+
+async def test_collected_summary_uz_is_latinized(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    db_pool: Any,
+) -> None:
+    """Post-work mutation gap: the guard_uzbek_latin call on composed_uz —
+    a Cyrillic leak from the operator must be transliterated before the
+    payload is persisted (deleting the call kept the suite green)."""
+    svc, repo, sid = await make_intake_service(LabProgram.DONOR)
+    await _full_panel(repo, sid)
+
+    out = await svc.mark_collected(
+        sid,
+        operator_id=1,
+        composed_ru="Все в норме.",
+        composed_uz="Ҳаммаси нормада.",  # Cyrillic Uzbek leak
+    )
+
+    assert out["ok"] is True
+    payload = await db_pool.fetchval(
+        "SELECT payload FROM call_bot.lab_events "
+        "WHERE send_id=$1 AND event_type='collected' ORDER BY id DESC LIMIT 1",
+        sid,
+    )
+    from libs.core.uzbek_latin import contains_cyrillic
+
+    assert not contains_cyrillic(payload["composed_uz"])
+    assert payload["composed_ru"] == "Все в норме."  # RU untouched

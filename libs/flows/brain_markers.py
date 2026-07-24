@@ -3,8 +3,9 @@
 Split out of `brain_dialog` at fix-1 T3 (the engine crossed the 1000-line
 file cap): every whole-line `[[NAME…]]` marker the brains emit is DEFINED,
 PARSED and SCRUBBED here, so the parser and the scrubber can never drift
-apart (grill §5.3). `brain_dialog` re-exports the public names — every
-existing `from libs.flows.brain_dialog import …` keeps working.
+apart (grill §5.3). `brain_dialog` re-imports only the names it itself uses
+(`parse_reply_markers`, `scrub_marker_fragments`, `split_silent_line`) —
+every other consumer imports the marker symbols from HERE.
 
 Order matters and is the point (F2-16 + F2-46): value markers are stripped
 FIRST, the CONFIRM sentinel is checked LAST, so a `[[CONFIRM]]` sitting
@@ -100,7 +101,7 @@ def split_silent_line(text: str) -> tuple[str, str | None]:
 MARKER_LINE_RE = re.compile(r"^\[\[[A-Z][A-Z0-9_]*(?::|\]\])")
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ParsedReply:
     """The turn's whole-line markers, parsed BEFORE any display concern."""
 

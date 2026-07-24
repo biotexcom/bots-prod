@@ -71,8 +71,8 @@
 - **Extension points:** one `ToolClaim` per claim↔tool contract; `required_tools`
   names the BARE tool (namespaced `mcp__*__<tool>` calls match by suffix);
   `alert_event` keeps each surface's own analytics key. NARRATED-call shapes of
-  the same lie (F2-13: «вызываю инструмент…» phrasing) are just MORE `ToolClaim`
-  rows — the doctor provider registers three. `excuse_claims=[ExcuseClaim(
+  the same lie (F2-13: "I am calling the tool now" phrasing) are just MORE
+  `ToolClaim` rows — the doctor provider registers three. `excuse_claims=[ExcuseClaim(
   substrings=…, retry_reason=…, alert_event=…)]` (kw-only) catches the INVERSE
   lie (F2-22): the reply blames a tool while the turn made ZERO tool calls —
   ALL `substrings` must appear, casefolded. Reads the final text

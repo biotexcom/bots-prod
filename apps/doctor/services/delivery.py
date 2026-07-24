@@ -253,16 +253,22 @@ class DoctorDeliveryService:
         msg: DeliveryMessage,
     ) -> list[PostedFile]:
         items = msg.items
-        has_document = any(it.kind == "document" for it in items)
-        if len(items) < 2 or not has_document:
-            # Single files and all-visual packs are Telegram-legal as-is.
+
+        async def _post(
+            post_items: tuple[DeliveryItem, ...], caption: str
+        ) -> list[PostedFile]:
             return await self._board.post_to_topic(
                 cfg=cfg,
                 case_id=case_id,
                 thread_id=thread_id,
-                items=items,
-                caption=msg.caption,
+                items=post_items,
+                caption=caption,
             )
+
+        has_document = any(it.kind == "document" for it in items)
+        if len(items) < 2 or not has_document:
+            # Single files and all-visual packs are Telegram-legal as-is.
+            return await _post(items, msg.caption)
         # A documents pack: every non-document rides as a fresh upload
         # (F2-18 / D6); unresolvable photos go as a separate visual album.
         posted: list[PostedFile] = []
@@ -278,40 +284,17 @@ class DoctorDeliveryService:
                     if resolved is not None:
                         album.append(resolved)
                     else:
-                        posted.extend(  # D6 fallback: the video alone, first
-                            await self._board.post_to_topic(
-                                cfg=cfg,
-                                case_id=case_id,
-                                thread_id=thread_id,
-                                items=(item,),
-                                caption="",
-                            )
-                        )
+                        # D6 fallback: the video alone, first.
+                        posted.extend(await _post((item,), ""))
                     continue
                 resolved = await self._resolve_photo(item, Path(tmp))
                 if resolved is not None:
                     album.append(resolved)
                 else:
                     leftovers.append(item)
-            posted.extend(
-                await self._board.post_to_topic(
-                    cfg=cfg,
-                    case_id=case_id,
-                    thread_id=thread_id,
-                    items=tuple(album),
-                    caption=msg.caption,
-                )
-            )
+            posted.extend(await _post(tuple(album), msg.caption))
             if leftovers:
-                posted.extend(
-                    await self._board.post_to_topic(
-                        cfg=cfg,
-                        case_id=case_id,
-                        thread_id=thread_id,
-                        items=tuple(leftovers),
-                        caption="",
-                    )
-                )
+                posted.extend(await _post(tuple(leftovers), ""))
         return posted
 
     async def _resolve_photo(

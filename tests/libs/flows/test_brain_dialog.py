@@ -71,12 +71,12 @@ def ctx() -> ToolContext:
     )
 
 
-
 def _as_mock(obj: object) -> AsyncMock:
     """The deps dataclasses carry runtime AsyncMocks behind production types —
     narrow explicitly so strict mypy sees the mock assertion surface."""
     assert isinstance(obj, AsyncMock)
     return obj
+
 
 def last_send_kwargs(bot: AsyncMock) -> dict[str, Any]:
     return dict(bot.send_message.call_args_list[-1].kwargs)
@@ -1075,9 +1075,7 @@ async def test_keyboard_strip_network_error_never_blocks_the_brain(
     monkeypatch.setattr(brain_dialog, "fire_and_forget_stream", _capture_stream)
     deps = await _make_feed_deps(bot)
     with structlog.testing.capture_logs() as logs:
-        await feed_input(
-            deps, prompt="привет", tool_context=MagicMock(), log_extra={}
-        )
+        await feed_input(deps, prompt="привет", tool_context=MagicMock(), log_extra={})
     assert fired  # the brain hand-off happened despite the strip failure
     assert any(e["event"] == "brain_dialog_keyboard_strip_failed" for e in logs)
 
@@ -1095,9 +1093,7 @@ async def test_total_input_failure_shows_fallback_with_cancel(
     )
     deps = await _make_feed_deps(bot)
     with structlog.testing.capture_logs() as logs:
-        await feed_input(
-            deps, prompt="привет", tool_context=MagicMock(), log_extra={}
-        )
+        await feed_input(deps, prompt="привет", tool_context=MagicMock(), log_extra={})
     assert any(e["event"] == "brain_dialog_input_failed" for e in logs)
     sent = bot.send_message.await_args
     assert sent.kwargs["text"] == FlowPrompts.brain_input_failed()
@@ -1213,3 +1209,36 @@ async def test_dm_reply_still_uses_bot() -> None:
     ids = await brain_dialog._send_reply(deps, "ответ", None, None)
     assert ids == [6]
     bot.send_message.assert_awaited_once()
+
+
+async def test_double_failure_pages_fallback_send_failed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Post-work mutation gap: when the inbound path dies AND the bilingual
+    fallback send itself dies, the human got NOTHING — the F2-38 contract is
+    one ERROR page (`brain_dialog_fallback_send_failed`), distinguishable
+    from a delivered fallback. Gutting that page kept the suite green."""
+    monkeypatch.setattr(
+        brain_dialog,
+        "_feed_input_body",
+        AsyncMock(side_effect=RuntimeError("engine died")),
+    )
+    monkeypatch.setattr(
+        brain_dialog,
+        "_send_plain",
+        AsyncMock(
+            side_effect=TelegramNetworkError(
+                method=EditMessageText(chat_id=1, message_id=1, text="x"),
+                message="Connection reset by peer",
+            )
+        ),
+    )
+    deps = await _make_feed_deps(AsyncMock())
+
+    with structlog.testing.capture_logs() as logs:
+        await feed_input(deps, prompt="привет", tool_context=MagicMock(), log_extra={})
+
+    assert any(
+        e["event"] == "brain_dialog_fallback_send_failed" and e["log_level"] == "error"
+        for e in logs
+    )

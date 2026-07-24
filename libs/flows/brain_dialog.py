@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Any
 
 import structlog
 from aiogram import Bot
-from aiogram.exceptions import TelegramBadRequest
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
@@ -443,6 +443,7 @@ async def _feed_input_body(
     # intent. User-message ids in the ledger just 400 → suppressed.
     data = await deps.state.get_data()
     strip_failures = 0
+    strip_last_error = ""
     for mid in data.get("dialog_msg_ids", []):
         try:
             await deps.bot.edit_message_reply_markup(
@@ -452,14 +453,18 @@ async def _feed_input_body(
             )
         except TelegramBadRequest:
             continue  # user-message ids / already stripped — routine
-        except Exception:
-            # Deliberately broad: a cosmetic step must NEVER block the brain
-            # hand-off (F2-38 live shape — a connection reset killed intake).
+        except TelegramAPIError as exc:
+            # Any OTHER Telegram failure (network reset, 5xx, forbidden): a
+            # cosmetic step must NEVER block the brain hand-off (F2-38 live
+            # shape — a connection reset killed intake). A non-Telegram error
+            # is a bug — it propagates to feed_input's outer net (page + reply).
             strip_failures += 1
+            strip_last_error = str(exc)
     if strip_failures:
         logger.warning(
             "brain_dialog_keyboard_strip_failed",
             failures=strip_failures,
+            error=strip_last_error,
             **log_extra,
         )
     lang = deps.output_language or current_lang()

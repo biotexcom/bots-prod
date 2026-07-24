@@ -70,3 +70,22 @@ async def test_unstuck_then_restuck_pages_again(
         await service.run_sweep_once()  # pages again (new 0→1)
     stuck = [e for e in logs if e["event"] == "doctor_dispatch_stuck"]
     assert [e["log_level"] for e in stuck] == ["error", "error"]
+
+
+async def test_changed_reason_pages_afresh(
+    service: DoctorDispatchService, dispatch_stub: AsyncMock
+) -> None:
+    """Post-work mutation gap: the docstring promise «or a CHANGED reason» —
+    a still-stuck row whose failure CAUSE changes must page again, or two
+    unrelated stuck-row causes silently merge into one suppressed page."""
+    with structlog.testing.capture_logs() as logs:
+        service._page_row(
+            service._row_pages, (1, 5), "doctor_dispatch_stuck", reason="stuck"
+        )
+        service._page_row(
+            service._row_pages, (1, 5), "doctor_dispatch_stuck", reason="stuck"
+        )
+        service._page_row(
+            service._row_pages, (1, 5), "doctor_dispatch_stuck", reason="no_program"
+        )
+    assert [e["log_level"] for e in logs] == ["error", "info", "error"]

@@ -325,8 +325,8 @@ def _plan_refusal(
     """The two plan invariants, or None when the plan is acceptable.
 
     A bad `step` is REFUSED, never coerced (it picks the manager's flow), and
-    invariant 4: cure-first without a closing step can never bring her back —
-    the loop physically breaks (parent §4.16-B4).
+    cure-first without a closing step can never bring her back — the loop
+    physically breaks.
     """
     if plan is None:
         return _refuse(

@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from google.api_core.exceptions import GoogleAPIError
+from google.auth.exceptions import GoogleAuthError
 
 from apps.doctor.config import DoctorGroupConfig
 from apps.doctor.models.enums import DoctorGroupLabel
@@ -216,3 +217,36 @@ async def test_all_photo_pack_stays_a_native_photo_album() -> None:
     assert blob.downloaded == []
     sent_items = board.post_to_topic.await_args.kwargs["items"]
     assert all(it.kind == "photo" for it in sent_items)
+
+
+@pytest.mark.parametrize(
+    "download_error",
+    [
+        GoogleAPIError("gcs 503"),
+        GoogleAuthError("token refresh"),  # type: ignore[no-untyped-call]
+        OSError("disk"),
+    ],
+)
+async def test_photo_download_failure_falls_back_to_photo_album(
+    download_error: Exception,
+) -> None:
+    """Post-work mutation gap: the photo mirror of the video-fallback test —
+    each member of the `_resolve_photo` except-tuple must degrade to the
+    separate visual album, never abort the whole delivery (F2-18 promise:
+    dispatch never dies)."""
+    board = _board()
+    blob = _FakeBlob()
+    blob.download = AsyncMock(  # type: ignore[method-assign]
+        side_effect=download_error
+    )
+    svc = DoctorDeliveryService(board=board, blob=blob)
+    msg = DeliveryMessage(
+        items=(_photo("photo_1", "gs://b/p1"), _doc("document_2")),
+        caption="кровь",
+    )
+
+    await svc.deliver(cfg=_CFG, case_id=1, thread_id=7, messages=(msg,))
+
+    calls = board.post_to_topic.await_args_list
+    assert len(calls) == 2  # document pack + the photo leftover album
+    assert [it.kind for it in calls[1].kwargs["items"]] == ["photo"]
