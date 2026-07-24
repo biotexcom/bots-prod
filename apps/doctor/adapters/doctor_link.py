@@ -20,6 +20,7 @@ import structlog
 from apps.doctor.models.enums import DoctorCaseEventType, DoctorDutyKind, RoundKind
 from apps.doctor.models.snapshot import round_for_send
 from apps.doctor.services.delivery import compose_delivery
+from apps.doctor.services.speakers import Speaker
 from libs.doctor_link import (
     DispatchResult,
     DoctorCaseNotFoundError,
@@ -33,6 +34,8 @@ from libs.flows.delivered_refs import (
     DeliveredRefsRepo,
     record_delivered_ref,
 )
+from libs.models.enums import SpeakerRole
+from libs.telegram.speech import compose_relayed_speech
 
 if TYPE_CHECKING:
     from aiogram.types import ReplyParameters as _ReplyParameters  # noqa: F401
@@ -202,10 +205,10 @@ class BoardDoctorDispatcher:
         duty: DoctorLinkDuty,
         text_ru: str,
         sender_name: str,
-        file: tuple[str, str] | None = None,
         files: Sequence[tuple[str, str]] = (),
         reply_to_message_id: int | None = None,
         sender_id: int | None = None,
+        sender_role: SpeakerRole = SpeakerRole.MANAGER,
     ) -> int:
         """f7 §4.11: the manager's named message into the girl's case topic for
         `duty` — the exact seam `dispatch_case` already crosses. A swept topic
@@ -234,8 +237,8 @@ class BoardDoctorDispatcher:
             case,
             thread_id,
             text_ru=text_ru,
-            sender_name=sender_name,
-            files=([file] if file is not None else []) + list(files),
+            speaker=Speaker(name=sender_name, role=sender_role),
+            files=list(files),
             reply_to_message_id=reply_to_message_id,
             sender_id=sender_id,
         )
@@ -294,7 +297,7 @@ class BoardDoctorDispatcher:
             case,
             thread_id,
             text_ru=ask.text_ru,
-            sender_name=ask.sender_name,
+            speaker=Speaker(name=ask.sender_name, role=SpeakerRole.MANAGER),
             files=list(ask.files),
             sender_id=ask.sender_id,
         )
@@ -339,7 +342,7 @@ class BoardDoctorDispatcher:
             case,
             thread_id,
             text_ru=reason_ru,
-            sender_name=sender_name,
+            speaker=Speaker(name=sender_name, role=SpeakerRole.MANAGER),
             sender_id=sender_id,
         )
         snapshot = await self._case_repo.read_snapshot(case.id)
@@ -359,15 +362,15 @@ class BoardDoctorDispatcher:
         thread_id: int,
         *,
         text_ru: str,
-        sender_name: str,
+        speaker: Speaker,
         files: Sequence[tuple[str, str]] = (),
         reply_to_message_id: int | None = None,
         sender_id: int | None = None,
     ) -> int:
         """The delivery half every named-message seam shares — manager
-        message, question ask AND cancel reason (f9 §4.3): the
-        files, then `{sender_name}:\\n{text_ru}`, each with its `delivered_refs`
-        row. Returns the posted text message id."""
+        message, question ask AND cancel reason (f9 §4.3): the files, then the
+        relayed speech (F2-45: role icon + bold name + the words, HTML), each
+        with its `delivered_refs` row. Returns the posted text message id."""
         from aiogram.types import ReplyParameters
 
         # f8c: `file` (single, legacy) + `files` (N, lab General relay) — each
@@ -398,7 +401,8 @@ class BoardDoctorDispatcher:
         posted = await self._sender.send_message(
             cfg.tg_group_id,
             message_thread_id=thread_id,
-            text=f"{sender_name}:\n{text_ru}",
+            text=compose_relayed_speech(speaker.role, speaker.name, text_ru),
+            parse_mode="HTML",
             reply_parameters=(
                 ReplyParameters(message_id=reply_to_message_id)
                 if reply_to_message_id is not None

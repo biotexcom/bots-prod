@@ -23,6 +23,7 @@ from libs.flows.observer_proposals import (
     RelayOutPayload,
 )
 from libs.lab_link import RelayOrigin
+from libs.models.enums import SpeakerRole
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
 
@@ -184,7 +185,8 @@ async def test_general_relay_body_manager_dm_delivers_and_records() -> None:
     dm.assert_awaited_once()
     assert dm.await_args is not None
     assert dm.await_args.args[1] == 4001  # the manager DM chat
-    assert dm.await_args.args[2] == "Лаборатория:\nответ"  # name-prefixed RU
+    # F2-45: lab answer to a manager = 🔬 + bold lab name + blank line + text.
+    assert dm.await_args.args[2] == "🔬 <b>Лаборатория</b>\n\nответ"
     assert dm.await_args.args[3] == [("G1", "document")]  # the stashed file
     proposals.record_relay_sent.assert_awaited_once()
     relay = proposals.record_relay_sent.await_args.args[1]
@@ -231,6 +233,8 @@ async def test_general_relay_body_doctor_girl_bound_calls_dispatcher() -> None:
     kw = dispatcher.deliver_manager_message.await_args.kwargs
     assert kw["contact_id"] == 99 and kw["duty"] == "donor_verdict"
     assert kw["files"] == [("G1", "document")] and kw["sender_name"] == "Лаборатория"
+    # F2-45: the doctor topic must render the 🔬 lab voice, not the 👩‍💼 default.
+    assert kw["sender_role"] is SpeakerRole.LAB_OPERATOR
     # the doctor's open-question line closes on the delivered answer
     proposals.record_relay_answered.assert_awaited_once_with(7, 7777)
 
@@ -269,7 +273,12 @@ async def test_general_relay_body_doctor_girl_less_posts_to_group_general() -> N
         )
     sender.send_message.assert_awaited_once()
     assert sender.send_message.await_args.args[0] == -555  # the doctor group
-    assert sender.send_message.await_args.kwargs["text"] == "Лаборатория:\nответ"
+    # F2-45: the girl-less doctor-General post carries the composed speech, so
+    # the send flips from plain to HTML.
+    assert sender.send_message.await_args.kwargs["text"] == (
+        "🔬 <b>Лаборатория</b>\n\nответ"
+    )
+    assert sender.send_message.await_args.kwargs["parse_mode"] == "HTML"
     # coverage review #6: the attached file rides the kind dispatch — a document
     # goes via send_document into the same group General (photo would use
     # send_photo; the twin kind is covered by the manager-DM files test).

@@ -35,16 +35,18 @@ def test_plain_sites_stay_none() -> None:
     # Each anchor pins the specific call so a future edit that flips it to HTML
     # (or routes it through the card helper) trips this lock.
     plain = {
-        # board_service.deliver_message — the manager's own text (not a card)
-        "apps/lab/services/board_service.py": 1,
+        # board_service._post — 0 since fix-2 F2-45: every LabDispatcher.deliver
+        # caller now composes relayed speech (🔬/👩‍💼 + bold name), so the text
+        # send carries HTML like the card sites.
+        "apps/lab/services/board_service.py": 0,
         # board/handlers.on_premature_file — "not arrived yet" reply
         "apps/lab/features/board/handlers.py": 1,
         # board/intake_batch — 0 since f8c row 24: the collector posts nothing
         # (the outcome reply moved to the intake service)
         "apps/lab/features/board/intake_batch.py": 0,
-        # dialog/handlers — 1 since f8c row 29: the girl-less doctor-group relay
-        # post (_general_relay_body). The delivered-dialog-body repost stays gone.
-        "apps/lab/features/dialog/handlers.py": 1,
+        # dialog/handlers — 0 since fix-2 F2-45: the girl-less doctor-group relay
+        # post now carries composed speech, so it declares HTML.
+        "apps/lab/features/dialog/handlers.py": 0,
         # lab_intake_service — the single _post_outcome_reply post (f8c row 24;
         # the ladder anchor / _park_unexpected edit / _edit are gone)
         "apps/lab/services/lab_intake_service.py": 1,

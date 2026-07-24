@@ -19,6 +19,8 @@ from libs.doctor_link import (
     QuestionAsk,
 )
 from libs.lab_link import CollectedSet, CollectedSlot
+from libs.models.enums import SpeakerRole
+from libs.telegram.speech import compose_relayed_speech
 
 pytestmark = [pytest.mark.asyncio(loop_scope="session")]
 
@@ -264,7 +266,12 @@ async def test_dispatcher_posts_named_reply() -> None:
     )
     assert posted == 909
     kw = sender.send_message.await_args.kwargs
-    assert kw["text"] == "Дана:\nКогда роды были?"
+    # F2-45: the named message is composed speech (👩‍💼 default = a manager) and
+    # the group send must declare HTML for the bold name to render.
+    assert kw["text"] == compose_relayed_speech(
+        SpeakerRole.MANAGER, "Дана", "Когда роды были?"
+    )
+    assert kw["parse_mode"] == "HTML"
     assert kw["reply_parameters"].message_id == 777
     assert kw["message_thread_id"] == 42
 
@@ -313,7 +320,7 @@ async def test_deliver_manager_message_records_manager_msg() -> None:
         duty="surrogate_verdict",
         text_ru="Когда роды были?",
         sender_name="Дана",
-        file=("f-1", "photo"),
+        files=[("f-1", "photo")],
         sender_id=4001,
     )
     assert delivered.record.await_count == 2

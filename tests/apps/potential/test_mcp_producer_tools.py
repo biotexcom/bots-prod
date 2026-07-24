@@ -36,8 +36,9 @@ from libs.files.repo import FilesRepository
 from libs.lab_link import LabDispatcher, LabNotLoadedError
 from libs.llm.mcp.registry import ToolContext, all_tools, clear_registry
 from libs.llm.mcp.server import build_assistant_server
-from libs.models.enums import Surface
+from libs.models.enums import SpeakerRole, Surface
 from libs.repositories.protocols import ManagerAuthChecker
+from libs.telegram.speech import compose_relayed_speech
 
 
 class _Mocks:
@@ -1146,7 +1147,9 @@ async def test_deliver_prefixes_manager_name(
     mocks.dispatcher.deliver.return_value = 333
     await tools["deliver_to_topic"].run({"text_uz": "Savol?"}, _ctx(container))
     text = mocks.dispatcher.deliver.await_args.kwargs["text_uz"]
-    assert text.startswith("Дана:\n")  # the managers-row pseudonym
+    # F2-45: the manager's words reach the lab topic as composed speech —
+    # 👩‍💼 + the bold managers-row pseudonym + blank line + the question.
+    assert text == compose_relayed_speech(SpeakerRole.MANAGER, "Дана", "Savol?")
 
 
 async def test_deliver_general_needs_lab_id(

@@ -65,11 +65,12 @@ from libs.flows.topic_turns import TopicKey, TopicLine, TopicTurnConductor
 from libs.lab_link import CandidateLabSink, RelayOrigin
 from libs.llm.capture.model import DialogOutcome
 from libs.llm.engine.claude_runner import leave_claude_surface
-from libs.models.enums import Surface
+from libs.models.enums import SpeakerRole, Surface
 from libs.telegram.delete_messages import delete_messages_chunked
 from libs.telegram.direct_address import is_direct_address
 from libs.telegram.dm_files import send_named_dm
 from libs.telegram.group_sender import GroupSender
+from libs.telegram.speech import compose_relayed_speech
 from libs.templates.observer import ObserverTemplates
 from libs.templates.topic_group import TopicGroupTemplates
 from libs.topics.topic_service import GENERAL_THREAD_ID
@@ -559,7 +560,9 @@ async def _general_relay_body(
     text_ru = payload.text_ru or payload.text
     files = list(zip(payload.file_ids, payload.file_kinds, strict=False))
     delivered = await container.get(DeliveredRefsRepo)
-    body = f"{cfg.name}:\n{text_ru}"
+    # F2-45: the lab speaks with 🔬 + its own name (operators have no name column
+    # — migration 019 keys `lab_partner_operators` by (lab_id, telegram_id)).
+    body = compose_relayed_speech(SpeakerRole.LAB_OPERATOR, cfg.name, text_ru)
     answer_chat: int | None = None
     answer_thread: int | None = None
     origin_pid: int | None = None
@@ -576,6 +579,7 @@ async def _general_relay_body(
             sender_name=cfg.name,
             files=files,
             sender_id=presser_id,
+            sender_role=SpeakerRole.LAB_OPERATOR,
         )
         sent_ids = [mid]
         origin_pid = target.origin.pid
@@ -586,7 +590,7 @@ async def _general_relay_body(
         assert target.origin.doctor_group_id is not None
         gid = target.origin.doctor_group_id
         msg = await sender.send_message(
-            gid, message_thread_id=GENERAL_THREAD_ID, text=body, parse_mode=None
+            gid, message_thread_id=GENERAL_THREAD_ID, text=body, parse_mode="HTML"
         )
         sent_ids = [msg.message_id]
         for file_id, kind in files:

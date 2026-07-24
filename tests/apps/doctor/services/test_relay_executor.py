@@ -34,8 +34,10 @@ from libs.flows.observer_proposals import (
     ProposalRow,
 )
 from libs.lab_link import LabDispatcher, RelayOrigin
+from libs.models.enums import SpeakerRole
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.telegram.group_sender import GroupSender
+from libs.telegram.speech import compose_relayed_speech
 
 pytestmark = [pytest.mark.asyncio]
 
@@ -184,7 +186,11 @@ async def test_manager_relay_delivers_named_dm_and_writes_event(
     # named DM: the sender-name prefix is code-composed
     kw = d.bot.send_photo.await_args.kwargs
     assert kw["chat_id"] == _MANAGER_TG
-    assert kw["caption"].startswith("Иванова Наталья:\n")
+    # F2-45: the doctor's words reach the manager in the ONE relayed-speech
+    # format (🥼 + bold full name + blank line); DMs ride the bot's HTML default.
+    assert kw["caption"] == compose_relayed_speech(
+        SpeakerRole.DOCTOR, "Иванова Наталья", "Пусть уточнит дату родов"
+    )
     ev = d.sink.doctor_message.await_args.kwargs
     assert ev["recipient"] == "manager"
     assert ev["group_key"] == _PID
@@ -258,7 +264,10 @@ async def test_lab_relay_delivers_uz_native_reply() -> None:
     kw = d.lab.deliver.await_args.kwargs
     assert kw["send_id"] == 55  # the latest round's send
     assert kw["reply_to_message_id"] == 4001  # native reply to the p-anchor
-    assert "Natijani qayta tekshiring" in kw["text_uz"]
+    # F2-45: the same format on the lab half (the UZ text stays Latin-guarded).
+    assert kw["text_uz"] == compose_relayed_speech(
+        SpeakerRole.DOCTOR, "Иванова Наталья", "Natijani qayta tekshiring"
+    )
     # f8c R4: the delivered question carries its origin so the lab's answer can
     # route back to this doctor.
     origin = kw["origin"]

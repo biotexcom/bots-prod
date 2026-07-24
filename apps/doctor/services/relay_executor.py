@@ -29,8 +29,10 @@ from libs.flows.observer_proposals import (
     write_confirmed_fate,
 )
 from libs.lab_link import RelayOrigin
+from libs.models.enums import SpeakerRole
 from libs.telegram.dm_files import send_named_dm
 from libs.telegram.media_albums import FilePair
+from libs.telegram.speech import compose_relayed_speech
 
 if TYPE_CHECKING:
     from aiogram import Bot
@@ -269,7 +271,7 @@ class RelayExecutor:
                 contact_id=topic.case.contact_id,
             )
             return None
-        text = f"{doctor_name}:\n{payload.text_ru}"
+        text = compose_relayed_speech(SpeakerRole.DOCTOR, doctor_name, payload.text_ru)
         ids = await self._compose_dm(assigned, text, self._files(payload))
         return assigned, ids
 
@@ -308,7 +310,7 @@ class RelayExecutor:
         )
         return await self._lab.deliver(
             send_id=send_id,
-            text_uz=f"{doctor_name}:\n{guarded}",
+            text_uz=compose_relayed_speech(SpeakerRole.DOCTOR, doctor_name, guarded),
             files=self._files(payload),
             reply_to_message_id=reply_to,
             sender_id=duty_row.doctor_telegram_id if duty_row is not None else None,

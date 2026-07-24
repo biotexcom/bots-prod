@@ -67,8 +67,9 @@ from libs.llm.mcp.registry import (
     all_tools,
     register_tool,
 )
-from libs.models.enums import Surface
+from libs.models.enums import SpeakerRole, Surface
 from libs.repositories.protocols import ManagerAuthChecker
+from libs.telegram.speech import compose_relayed_speech
 
 logger = structlog.get_logger(__name__)
 
@@ -1148,9 +1149,10 @@ async def _run_deliver_to_doctor(args: dict[str, Any], ctx: ToolContext) -> Tool
         managers = await req.get(ManagerAuthChecker)
         manager = await managers.get_by_telegram_id(ctx.telegram_id)
         name = manager.pseudonym if manager is not None else str(ctx.telegram_id)
-        file: tuple[str, str] | None = None
+        files: list[tuple[str, str]] = []
         if ctx.file_id is not None:
-            file = (ctx.file_id, "photo" if ctx.file_kind == "photo" else "document")
+            kind = "photo" if ctx.file_kind == "photo" else "document"
+            files = [(ctx.file_id, kind)]
         dispatcher = await req.get(DoctorDispatcher)
         try:
             posted = await dispatcher.deliver_manager_message(
@@ -1158,7 +1160,7 @@ async def _run_deliver_to_doctor(args: dict[str, Any], ctx: ToolContext) -> Tool
                 duty=duty,
                 text_ru=text_ru,
                 sender_name=name,
-                file=file,
+                files=files,
                 reply_to_message_id=ctx.reply_to_message_id,
                 sender_id=ctx.telegram_id,
             )
@@ -1564,7 +1566,7 @@ async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolR
         topic_message_id = await dispatcher.deliver(
             lab_id=lab_id,
             send_id=send_id,
-            text_uz=f"{name}:\n{text_uz}",
+            text_uz=compose_relayed_speech(SpeakerRole.MANAGER, name, text_uz),
             files=files,
             sender_id=ctx.telegram_id,
         )

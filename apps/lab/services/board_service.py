@@ -193,7 +193,9 @@ class BoardService:
             cfg.group_id,
             message_thread_id=thread_id,
             text=text_uz,
-            parse_mode=None,
+            # F2-45: every `deliver` caller composes relayed speech (bold name),
+            # so this send declares HTML like the card sites.
+            parse_mode="HTML",
             reply_parameters=(
                 ReplyParameters(message_id=reply_to) if reply_to is not None else None
             ),

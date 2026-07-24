@@ -1,7 +1,8 @@
 """libs/doctor_link — the ONLY potential→doctor seam (ф4 design D3/§4.4).
 
 Imports: stdlib (enum/dataclasses/typing) + `libs.lab_link` (the program
-literal) ONLY — drift-locked. `apps/potential` dispatches a collected girl to
+literal) + `libs.models.enums` (the shared `SpeakerRole` vocabulary, F2-45 — a
+leaf enum module) ONLY — drift-locked. `apps/potential` dispatches a collected girl to
 her doctor through `DoctorDispatcher` without importing `apps.doctor`; ф5 adds
 the REVERSE crossing: `apps/doctor` records the verdict into the girl's event
 history through `CandidateDoctorSink` without importing `apps.potential`.
@@ -15,6 +16,7 @@ from enum import StrEnum
 from typing import Literal, Protocol
 
 from libs.lab_link import LabLinkProgram
+from libs.models.enums import SpeakerRole
 
 type DoctorLinkDuty = Literal["surrogate_verdict", "donor_verdict"]
 
@@ -97,10 +99,14 @@ class DoctorDispatcher(Protocol):
         duty: DoctorLinkDuty,
         text_ru: str,
         sender_name: str,
-        file: tuple[str, str] | None = None,  # (file_id, "photo"|"document")
-        files: Sequence[tuple[str, str]] = (),  # f8c: N files (lab General relay)
+        # (file_id, "photo"|"document") pairs. fix-2 dropped the legacy single
+        # `file` param — it was concatenated into this list anyway.
+        files: Sequence[tuple[str, str]] = (),
         reply_to_message_id: int | None = None,
         sender_id: int | None = None,  # f8b row 16: whose words these are
+        # F2-45: whose VOICE the topic renders — the icon half of the relayed
+        # speech format. A lab answer routed back to a doctor rides LAB_OPERATOR.
+        sender_role: SpeakerRole = SpeakerRole.MANAGER,
     ) -> int:
         """f7 §4.11 (Clarify 5): post the manager's named message into the
         girl's case topic for `duty`; returns the posted topic message id.
