@@ -907,6 +907,20 @@ value and only enforces the whitelist (same body otherwise, returns `str | None`
 `[[CONFIRM]]` never reach a human; `[[«quote»]]` survives. **Risk/rollback:** pure
 reorder + a regex — revert restores the old order; no data shape changes.
 
+**AMENDED at Execute 2026-07-24 (dev-execute §5).** Adding `ParsedReply` +
+`parse_reply_markers` pushed `libs/flows/brain_dialog.py` from 987 to 1014 lines,
+past the 1000-line cap — `tests/tooling/dry/test_size_ratchets.py::test_no_file_exceeds_cap_outside_allowlist`
+went red, and its allowlist is shrink-only (adding a row is forbidden by
+`test_allowlist_entries_still_violate`). The gate's own instruction is "split them",
+so the marker family — the constants, the five `split_*` functions, `MARKER_LINE_RE`,
+`ParsedReply`, `parse_reply_markers`, `scrub_marker_fragments` — moved VERBATIM into
+a new `libs/flows/brain_markers.py`. That is the honest home for what this task
+creates ("the ONE marker grammar"), not a gate dodge. `brain_dialog` imports only
+the three symbols it actually uses (`parse_reply_markers`, `scrub_marker_fragments`,
+`split_silent_line`) — no re-export shim; the four test modules that used the moved
+names now import them from the owning module. The new module also owes its dry card
+(same rule as T1's amendment) — added to `cards-libs-flows.md`.
+
 ---
 
 ### Task 4: Groups think silently — no placeholder in groups (F2-47 ∩ F2-21)

@@ -22,7 +22,11 @@ from apps.doctor.mcp_tools_observer import (
     _PROPOSE_RELAY_SCHEMA,
     _READ_CASE_FILE_SCHEMA,
 )
-from libs.flows.brain_dialog import CONFIRM_SENTINEL, SILENT_PREFIX, TOAST_PREFIX
+from libs.flows.brain_markers import (
+    CONFIRM_SENTINEL,
+    SILENT_PREFIX,
+    TOAST_PREFIX,
+)
 from libs.flows.observer_proposals import (
     STATE_LABEL_OPEN_QUESTIONS,
     STATE_LABEL_PENDING,

@@ -24,12 +24,16 @@ from hypothesis import strategies as st
 
 from libs.flows import brain_dialog
 from libs.flows.brain_dialog import (
-    CONFIRM_SENTINEL,
     BrainDialogSG,
     BrainTurnDeps,
     DialogTarget,
     confirm_turn,
     feed_input,
+)
+from libs.flows.brain_markers import (
+    CONFIRM_SENTINEL,
+    parse_reply_markers,
+    scrub_marker_fragments,
     split_confirm_sentinel,
 )
 from libs.llm.capture.model import DialogMeta, DialogOutcome, TurnActor, TurnKind
@@ -505,7 +509,7 @@ async def test_feed_input_prefixes_output_language(
 
 
 def test_split_toast_line() -> None:
-    from libs.flows.brain_dialog import split_toast_line
+    from libs.flows.brain_markers import split_toast_line
 
     body, toast = split_toast_line(
         "Отправляю **Анну** в Зилолу\n[[TOAST: Отправляю в лабораторию…]]"
@@ -563,7 +567,7 @@ _FACTS_JSON = '{"appointment_date": "2026-07-06", "lab_id": 1, "program": "surro
 
 
 def test_split_facts_line_strips_and_returns() -> None:
-    from libs.flows.brain_dialog import split_facts_line
+    from libs.flows.brain_markers import split_facts_line
 
     body, facts = split_facts_line(f"Отправляю Анну\n[[FACTS: {_FACTS_JSON}]]")
     assert facts == _FACTS_JSON
@@ -576,7 +580,7 @@ def test_split_facts_line_strips_and_returns() -> None:
 
 
 def test_split_photo_line() -> None:
-    from libs.flows.brain_dialog import split_photo_line
+    from libs.flows.brain_markers import split_photo_line
 
     body, photo = split_photo_line("Это она?\n[[PHOTO: AgACAg123]]")
     assert photo == "AgACAg123"
@@ -800,7 +804,7 @@ def test_dialog_output_doc_pins_engine_markers() -> None:
     # the other = silent contract rot — pin doc text to the constants.
     from pathlib import Path
 
-    from libs.flows.brain_dialog import (
+    from libs.flows.brain_markers import (
         CONFIRM_SENTINEL,
         FACTS_PREFIX,
         PHOTO_PREFIX,
@@ -1097,3 +1101,64 @@ async def test_total_input_failure_shows_fallback_with_cancel(
     assert sent.kwargs["text"] == FlowPrompts.brain_input_failed()
     kb = sent.kwargs["reply_markup"].inline_keyboard
     assert len(kb) == 1 and len(kb[0]) == 1  # the lone ◀ Отмена row
+
+
+# ---- fix-1 T3: marker hygiene — parse first, strip ANY marker (F2-16, F2-46) ---
+
+
+def test_confirm_before_toast_and_facts_is_still_a_confirm() -> None:
+    """F2-16 live shape (lab General 2026-07-21 15:11) — a semantically
+    perfect relay confirm lost its ✅ because CONFIRM was not last."""
+    text = (
+        "**Xabar:** Ertaga soat 14:00\n"
+        "[[CONFIRM]]\n"
+        "[[TOAST: 📢 Yuborildi]]\n"
+        '[[FACTS: {"kind": "relay_out"}]]'
+    )
+    parsed = parse_reply_markers(text)
+    assert parsed.is_confirm is True
+    assert parsed.toast == "📢 Yuborildi"
+    assert parsed.facts == '{"kind": "relay_out"}'
+    assert "[[" not in parsed.body
+
+
+def test_confirm_then_toast_is_a_confirm() -> None:
+    """F2-46 live shape (12:39) — the producer's deliver-to-lab confirm."""
+    text = "Отправляю вопрос в лабораторию\n[[CONFIRM]]\n[[TOAST: 💬 Отправляю]]"
+    assert parse_reply_markers(text).is_confirm is True
+
+
+def test_confirm_last_still_works() -> None:
+    parsed = parse_reply_markers("Готово?\n[[CONFIRM]]")
+    assert parsed.is_confirm is True
+    assert parsed.body == "Готово?"
+
+
+def test_confirm_followed_by_human_text_is_not_a_confirm() -> None:
+    parsed = parse_reply_markers("До\n[[CONFIRM]]\nа это ещё человеческий текст")
+    assert parsed.is_confirm is False
+
+
+def test_photo_after_confirm_is_tolerated() -> None:
+    parsed = parse_reply_markers("Она?\n[[CONFIRM]]\n[[PHOTO: abc123]]")
+    assert parsed.is_confirm is True
+    assert parsed.photo_id == "abc123"
+
+
+def test_unknown_marker_line_never_reaches_the_person() -> None:
+    """F2-46 п.1: a raw [[…]] on a human screen is an impossible event —
+    including markers this engine version does not know yet."""
+    body = scrub_marker_fragments("ответ\n[[REPLY:#5]]\nещё строка", {})
+    assert body == "ответ\nещё строка"
+
+
+def test_mid_text_confirm_line_is_scrubbed_from_display() -> None:
+    body = scrub_marker_fragments("До\n[[CONFIRM]]\nпосле", {})
+    assert "[[CONFIRM]]" not in body
+
+
+def test_human_line_in_double_brackets_is_kept() -> None:
+    """The central grammar wants an UPPERCASE marker name — a human quote
+    opening with [[« is not marker debris (over-strip guard, grill §5.3)."""
+    text = "[[«цитата» — человеческая строка]]"
+    assert scrub_marker_fragments(text, {}) == text

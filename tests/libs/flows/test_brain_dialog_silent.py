@@ -24,6 +24,8 @@ from libs.flows.brain_dialog import (
     BrainTurnDeps,
     DialogTarget,
     feed_input,
+)
+from libs.flows.brain_markers import (
     split_silent_line,
 )
 from libs.llm.engine.claude_runner import drain_pending_streams
@@ -185,7 +187,7 @@ def test_a_split_marker_never_reaches_a_human(body: str, reason: str) -> None:
     """ф5а carried finding 1: an UNTERMINATED `[[SILENT:` start (e.g. the reason
     wrapped onto a second line) is scrubbed by the engine-wide pass — the raw
     marker can no longer reach a person on ANY surface."""
-    from libs.flows.brain_dialog import scrub_marker_fragments
+    from libs.flows.brain_markers import scrub_marker_fragments
 
     leaked = f"[[SILENT: {reason}\n...continuation]]\n{body}"
     out = scrub_marker_fragments(leaked, {})

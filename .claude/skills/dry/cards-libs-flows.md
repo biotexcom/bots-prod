@@ -5,6 +5,7 @@
 - `libs.flows.observer_proposals` — observer proposal fate persistence + STATE lines
 - `libs.flows.observer_protocols` — narrow DI §14 slices of the fate repo
 - `libs.flows.delivered_refs` — deliveries map: (chat, message) → what the bot delivered
+- `libs.flows.brain_markers` — the ONE brain-reply marker grammar (parse + scrub)
 
 ### libs.flows.topic_turns
 `libs/flows/topic_turns.py`
@@ -154,3 +155,26 @@
   these are its typed surfaces); a consumer that genuinely spans slices injects
   the concrete repo.
 - **Example** (a press handler): `proposals: FromDishka[ProposalPressSide]`.
+
+### libs.flows.brain_markers
+`libs/flows/brain_markers.py`
+**Card scope:** paths `libs/flows/brain_markers.py` · verified `d4a144ec`
+- **Use when:** anything touches the `[[NAME…]]` whole-line markers the brains
+  emit — `parse_reply_markers(final_text) -> ParsedReply` is THE entry point
+  (body + toast + facts + photo_id + is_confirm in one pass), and
+  `scrub_marker_fragments(text, log_extra)` is the display-path safety net that
+  drops ANY surviving marker line (known or not) before a human sees it.
+  Split out of `brain_dialog` at fix-1 T3 so the parser and the scrubber share
+  ONE grammar (`MARKER_LINE_RE`) and can never drift apart.
+- **Extension points:** a NEW marker = a `*_PREFIX` constant + a
+  `split_*_line` one-liner over `_split_marker_line`, wired into
+  `parse_reply_markers`; `MARKER_LINE_RE` already covers it for scrubbing
+  (`[[UPPERCASE` + `:` or `]]`), so the display path needs no edit.
+- **NOT for / do not merge with:** ORDER is the contract, not an accident —
+  value markers are split FIRST and `[[CONFIRM]]` checked LAST (F2-16/F2-46:
+  three live confirms were lost to the old CONFIRM-first order); never
+  "simplify" the sequence. Not a Markdown/HTML converter
+  (`libs.telegram.markdown_html`), not the UZ output guard
+  (`libs.core.uzbek_latin`) — both run AFTER this on the display path.
+- **Example** (from `_turn_task_body`): `parsed = parse_reply_markers(final_text)`
+  then `body = scrub_marker_fragments(parsed.body, log_extra)`.
