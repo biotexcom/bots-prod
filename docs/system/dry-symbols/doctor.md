@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 2edc3a21 · symbols 146 · documented 145 · undocumented 1 -->
+<!-- generated: 9a40c6b5 · symbols 145 · documented 144 · undocumented 1 -->
 
 ## board
 `board_caption(program, girl_name, dispatch_date) -> str` — Board-card caption `{emoji} {girl} · {дата}` — the free field HTML-escaped · `apps/doctor/features/board/render.py:74`
@@ -170,7 +170,7 @@
 `CaseRound` — One delivery round posted for a `send_id` — its cards + file ordinals. · `apps/doctor/models/snapshot.py:33`
 `CaseSurface` — The three ids `open_case_surface` opened. A frozen dataclass, NOT a · `apps/doctor/services/board_service.py:141`
 `ChiefDoctorActor` — The главврач (`verdict_override` duty) — `clinician_id` is a · `apps/doctor/services/verdict_rights.py:38`
-`ChosenKind` — The 4 topic-card buttons; the event merges the first two into approved. · `apps/doctor/models/enums.py:56`
+`ChosenKind` — The 4 topic-card buttons; the event merges the first two into approved. · `apps/doctor/models/enums.py:46`
 `CommittedVerdict` — The doctor-side mirror of a recorded verdict (ф5) — what a rebuilt topic · `apps/doctor/repositories/case_repo.py:33`
 `DecisionKind` — The decision kinds the matrix gates (f7 §4.5, f9 §4.5). · `apps/doctor/services/decision_rights.py:31`
 `DeliveryItem` — One file to deliver into the doctor topic, resolved to kind + storage. · `apps/doctor/services/delivery.py:38`
@@ -179,11 +179,11 @@
 `DoctorBoardTemplates` — Bilingual strings for the doctor board card + delivery captions. · `apps/doctor/features/board/templates.py:13`
 `DoctorCardAction` — Doctor board-card button actions. · `apps/doctor/features/board/callbacks.py:9`
 `DoctorCase` — A `doctor_cases` row: one girl's case with one doctor. · `apps/doctor/models/case.py:9`
-`DoctorCaseEventType` — Append-only event kinds written to `doctor_case_events`. · `apps/doctor/models/enums.py:43`
+`DoctorCaseEventType` — Append-only event kinds written to `doctor_case_events`. · `apps/doctor/models/enums.py:33`
 `DoctorCaseSnapshot` — The full delivery history of one case — the topic-rebuild source. · `apps/doctor/models/snapshot.py:85`
-`DoctorDutyKind` — The verdict duty a doctor holds — routes a girl to the right group. · `apps/doctor/models/enums.py:15`
+`DoctorDutyKind` — The verdict duty a doctor holds — routes a girl to the right group. · `apps/doctor/models/enums.py:18`
 `DoctorGroupConfig` — One doctor Telegram group as the registry sees it. · `apps/doctor/config.py:20`
-`DoctorGroupLabel` — Which doctor group a Telegram chat is (doctor 1 vs doctor 2). · `apps/doctor/models/enums.py:8`
+`DoctorGroupLabel` — Which doctor group a Telegram chat is (doctor 1 vs doctor 2). · `apps/doctor/models/enums.py:11`
 `DoctorMediaSeam` — The media handler's four deps, bundled so the seam functions stay · `apps/doctor/features/dialog/media.py:55`
 `DoctorOverdueRow` — A case with a live topic idle past the cutoff — a sweep candidate. · `apps/doctor/repositories/case_repo.py:24`
 `DoctorRegistry` — The boot snapshot of who receives which duty in which group. · `apps/doctor/config.py:43`
@@ -193,9 +193,8 @@
 `PendingSurface` — fix-1 F2-27: surface steps already POSTED for a send whose round is · `apps/doctor/models/snapshot.py:73`
 `PostedFile` — One file actually posted into the topic — the record_round input. · `apps/doctor/services/board_service.py:131`
 `RecordedVerdict` — What `record_response` just committed — the surface paints from THIS, never · `apps/doctor/services/board_service.py:119`
-`RoundKind` — A delivery round is the first (primary) or a later (secondary) pass. · `apps/doctor/models/enums.py:36`
+`RoundKind` — A delivery round is the first (primary) or a later (secondary) pass. · `apps/doctor/models/enums.py:26`
 `Speaker` — Who wrote a line, as the brain will read it. · `apps/doctor/services/speakers.py:28`
-`SpeakerRole` — Who wrote a line in a doctor group, as the BRAIN reads it in the · `apps/doctor/models/enums.py:23`
 `TopicCase` — The girl behind a topic, plus the group she is being decided in. · `apps/doctor/services/dialog_service.py:53`
 
 ## errors
@@ -212,4 +211,4 @@
 `RelayExecutor` — One press = one deterministic delivery from the proposal row. · `apps/doctor/services/relay_executor.py:52`
 
 ## constants
-`VERDICT_REASON_CODES = frozenset({'infection', 'thyroid', 'hemoglobin', 'uterus_sca…` · `apps/doctor/models/enums.py:67`
+`VERDICT_REASON_CODES = frozenset({'infection', 'thyroid', 'hemoglobin', 'uterus_sca…` · `apps/doctor/models/enums.py:57`

@@ -7,6 +7,7 @@
 - `libs.telegram.dm_files` — named-DM composer (locked rule 8; doctor + lab relays)
 - `libs.telegram.board_card` — forum-card geometry core (lab + doctor board renders)
 - `libs.telegram.transient_retry` — session-level retry for idempotent Telegram calls
+- `libs.telegram.speech` — the ONE relayed-human-speech format (icon + bold name + words)
 
 ### libs.telegram.group_sender
 `libs/telegram/group_sender.py`
@@ -131,3 +132,25 @@
   network error. Lab intake's `_download_with_retries` overlap is benign — keep it.
 - **Example** (the only wiring, `InfraProvider.bot`):
   `bot.session.middleware(TelegramTransientRetryMiddleware())`
+
+### libs.telegram.speech
+`libs/telegram/speech.py`
+**Card scope:** paths `libs/telegram/speech.py` · verified `9a40c6b5`
+- **Use when:** the bot re-posts a HUMAN's words anywhere — a doctor's line
+  relayed to a manager DM or a lab topic, a manager's question relayed into a
+  doctor topic, a lab answer relayed to a manager (F2-45). One call,
+  `compose_relayed_speech(role, name, text)`, returns the whole body: role ICON +
+  bold real name + blank line + the words, both halves HTML-escaped here
+  (`quote=False` — a text node needs only `< > &`, and Uzbek is apostrophe-heavy).
+  The SEND must pass `parse_mode="HTML"`.
+- **Extension points:** `SPEAKER_ICONS` — the `SpeakerRole`→emoji map, pinned
+  forever by the owner (2026-07-22) and complete by test. A new speaker role adds
+  its member in `libs.models.enums.SpeakerRole` AND its icon here; nothing else.
+- **NOT for / do not merge with:** bot-authored text (that is the brain's own
+  voice — `md_to_telegram_html` + `send_llm_text`); the `[HH:MM #id] Name (role)`
+  prompt prefix the brains READ (`apps.doctor.services.speakers.speaker_prefix` —
+  machine-facing, no icons); card / list / inbox renders of stored speech
+  (`inbox_items` — fix-5 sweep); `libs.telegram.dm_files` (that names the FILE
+  sender, a different rule).
+- **Example** (lab `_general_relay_body`): `compose_relayed_speech(
+  SpeakerRole.LAB_OPERATOR, cfg.name, text_ru)` → `🔬 <b>{lab name}</b>\n\n{words}`.

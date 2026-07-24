@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 2edc3a21 · symbols 639 · documented 368 · undocumented 271 -->
+<!-- generated: 9a40c6b5 · symbols 642 · documented 370 · undocumented 272 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -82,6 +82,10 @@
 `close(outcome) -> None` — Enqueue the terminal close + shut the queue (idempotent per handle). · `libs/llm/capture/recorder.py:116`
 `close_for(surface, dialog_key, operator_id, outcome) -> None` — Pop + close a registered handle by its Variant-A triple key; no-op when · `libs/llm/capture/recorder.py:194`
 `close_meta(meta, outcome) -> None` — Close via the SAME `meta.registry_key` open() registered under (ф3 · `libs/llm/capture/recorder.py:209`
+
+## compose
+`compose_relayed_speech(role, name, text) -> str` — HTML body for one relayed human message; caller sends with HTML. · `libs/telegram/speech.py:28`
+`compose_topic_title(glyph, name, manager) -> str` — `{glyph} {name} (Manager)`, clamped to the 128-char createForumTopic limit. · `libs/telegram/board_card.py:57`
 
 ## confirm
 `confirm_keyboard() -> InlineKeyboardMarkup` — Public alias of the engine's confirm keyboard (f7 §4.3): a tool-raised · `libs/flows/brain_dialog.py:246`
@@ -465,7 +469,6 @@
 `collect_dialog_screen_ids(data, pressed_msg_id, proposal_msg_id, album_ids) -> list[int]` — The ONE ✅/◀ screen-cleanup collector (f8b grill 10): the FSM · `libs/flows/observer_proposals.py:843`
 `commit(key, n) -> None` — Drop the first `n` consumed lines (peek-then-commit durability). · `libs/flows/topic_turns.py:229`
 `compacting_message() -> str` · `libs/templates/claude_banners.py:124`
-`compose_topic_title(glyph, name, manager) -> str` — `{glyph} {name} (Manager)`, clamped to the 128-char createForumTopic limit. · `libs/telegram/board_card.py:57`
 `contains_cyrillic(text) -> bool` — True when any character belongs to the Cyrillic script. · `libs/core/uzbek_latin.py:94`
 `current_lang() -> Lang` — The current UI language, narrowed to the supported set ``{ru, uz}``. · `libs/core/i18n.py:28`
 `date_picker() -> str` — Universal date-picker title — `«Выбери дату»` / `«Sanani tanlang»`. · `libs/templates/flows.py:37`
@@ -550,14 +553,14 @@
 `BareFileJob` — One inbound bare file's identity — the seam's whole input. · `libs/files/bare_capture.py:35`
 `BatchInfo` — The conductor's per-batch context handed to the runner. · `libs/flows/topic_turns.py:163`
 `BlobStore` · `libs/storage/blob.py:9`
-`BloodType` — Blood type values stored in contacts. · `libs/models/enums.py:80`
+`BloodType` — Blood type values stored in contacts. · `libs/models/enums.py:95`
 `BotDescriptionTemplates` — Texts for set_my_description — whole bot, not domain-specific. · `libs/templates/bot_description.py:6`
 `BrainTurnDeps` · `libs/flows/brain_dialog.py:128`
 `CalendarAct` · `libs/telegram/calendar.py:32`
 `CallBotConfig` — Call-bot domain settings (env prefix: CALL__). · `libs/core/config.py:18`
 `CaptureResult` — `capture_and_classify`'s labelled return (post-work type-design review #4) · `libs/files/capture.py:40`
 `Channel` · `libs/ad_intake/channel.py:13`
-`City` — Uzbekistan regions stored in contacts. DB stores Russian values. · `libs/models/enums.py:94`
+`City` — Uzbekistan regions stored in contacts. DB stores Russian values. · `libs/models/enums.py:109`
 `ClarifyPayload` — The CLARIFY (question) row payload (f8b §4.7). · `libs/flows/observer_proposals.py:188`
 `ClaudeBannerTemplates` · `libs/templates/claude_banners.py:56`
 `ClaudePool` — A named concurrency pool. `name` is a log field + DI key discriminator; · `libs/llm/engine/claude_pool.py:22`
@@ -569,7 +572,7 @@
 `ContactPhone` · `libs/models/contact_phone.py:11`
 `ContactPhoneReader` — Webapp form — read phones for a contact. · `libs/repositories/protocols.py:57`
 `ContactReturnToQueueWriter` — ReturnToQueueService — reset contact ownership for callback flow. · `libs/repositories/protocols.py:95`
-`ContactStatus` — Contact distribution status. · `libs/models/enums.py:113`
+`ContactStatus` — Contact distribution status. · `libs/models/enums.py:128`
 `ContentFilterTemplates` — Texts for `libs/middleware/dialog/content_filter.py::ContentFilterMiddleware`. · `libs/templates/content_filter.py:8`
 `ContentRule` — Rule for an FSM state. `allowed` is checked against `event.content_type`. · `libs/middleware/dialog/content_filter.py:24`
 `CostBreakdown` · `libs/llm/gemini/cost.py:14`
@@ -581,16 +584,16 @@
 `DialogMeta` — Everything the recorder needs to open (find-or-create) one dialog. · `libs/llm/capture/model.py:75`
 `DialogOutcome` — A dialog's terminal verdict (`abandoned` is DERIVED, never written). · `libs/llm/capture/model.py:38`
 `DialogTarget` · `libs/flows/brain_dialog.py:95`
-`Disposition` — Disposition after a call — trainee's assessment of the contact. · `libs/models/enums.py:126`
+`Disposition` — Disposition after a call — trainee's assessment of the contact. · `libs/models/enums.py:141`
 `DoctorOperatorPool` — The doctor-operator pool (ф5). Own semaphore so a doctor's interrogation · `libs/llm/engine/claude_pool.py:54`
 `DocumentFacts` · `libs/llm/engine/document_reader.py:63`
 `ExcuseClaim` — A fabricated unavailability EXCUSE (F2-22): the reply blames a tool · `libs/llm/hooks/claim_guard.py:55`
 `FateHookSeams` — The runner's per-raise customization of the shared fate hook (f8a/f8b): · `libs/flows/observer_proposals.py:232`
-`FileCategory` — What a captured file IS. Stored as text in call_bot.files.category. In · `libs/models/enums.py:63`
+`FileCategory` — What a captured file IS. Stored as text in call_bot.files.category. In · `libs/models/enums.py:78`
 `FileRecord` · `libs/files/model.py:15`
 `FileRef` · `libs/topics/topic_service.py:118`
 `FileRef` — A vision handle for one captured file (NOT the DB row — that is · `libs/vision/reader.py:22`
-`FileSource` — Which surface an inbound file arrived through. Stored as text in · `libs/models/enums.py:53`
+`FileSource` — Which surface an inbound file arrived through. Stored as text in · `libs/models/enums.py:68`
 `FlowPrompts` — Bilingual prompt strings for text-input + date-picker flows. · `libs/templates/flows.py:21`
 `FlowStepAction` · `libs/flows/text_input_llm.py:50`
 `GeminiConfig` — Review-tuned generation knobs. 3.1 Pro defaults to thinking 'low'; · `libs/llm/gemini/config.py:34`
@@ -600,8 +603,8 @@
 `LabBindingConfig` — Lab INFRA settings (env prefix: LAB__). Lab IDENTITY (id/name/group/ · `libs/core/config.py:33`
 `LabOperatorPool` — The lab-operator pool (Sonnet 5). MUST be a different semaphore than LabPool: · `libs/llm/engine/claude_pool.py:48`
 `LabPool` — The read_file / document-reader spawn pool (Sonnet 5 vision). Distinct DI key · `libs/llm/engine/claude_pool.py:43`
-`LlmProvider` — Which LLM vendor served a call. Stored as text in call_bot.llm_usage. · `libs/models/enums.py:35`
-`LlmPurpose` — Why an LLM call was made. Stored as text in call_bot.llm_usage.purpose. · `libs/models/enums.py:42`
+`LlmProvider` — Which LLM vendor served a call. Stored as text in call_bot.llm_usage. · `libs/models/enums.py:50`
+`LlmPurpose` — Why an LLM call was made. Stored as text in call_bot.llm_usage.purpose. · `libs/models/enums.py:57`
 `Manager` — Frozen Pydantic model for a manager record. · `libs/models/manager.py:10`
 `ManagerAccessTemplates` — Texts for the ManagerAccessMiddleware (libs/middleware/feature). · `libs/templates/manager_access.py:8`
 `ManagerAuthChecker` — Access middleware — check if user is registered manager. · `libs/repositories/protocols.py:17`
@@ -644,10 +647,11 @@
 `ScheduledJob` · `libs/scheduler/scheduler.py:24`
 `SessionRoute` — The group-dialog routing a `run_once` turn needs beyond `chat_id` (ф5а). · `libs/llm/engine/claude_runner.py:124`
 `SheetSpec` · `libs/reporting/workbook.py:88`
+`SpeakerRole` — Who wrote a relayed/prefixed line, as brains and the speech composer read · `libs/models/enums.py:21`
 `StepValue` — Validator result: parsed value when `ok`, else bilingual error text. · `libs/flows/text_step.py:36`
 `StreamEvent` · `libs/llm/engine/claude_process_manager.py:75`
 `Suggestion` · `libs/flows/preconfirm.py:53`
-`Surface` — Which BRAIN is running. The MCP gate's second axis (design §5) and the · `libs/models/enums.py:21`
+`Surface` — Which BRAIN is running. The MCP gate's second axis (design §5) and the · `libs/models/enums.py:36`
 `SurfaceConfig` · `libs/llm/engine/normalizer_surface.py:36`
 `TextInputLLMConfig` — Phase S12 — slimmed-down config (no confirm/manual/manual_confirm). · `libs/flows/text_input_llm.py:99`
 `TextStep` — One validated text-input step. · `libs/flows/text_step.py:44`
@@ -776,6 +780,7 @@
 `SAME_MESSAGE_EDIT_SPACING_S = 1.1` · `libs/telegram/group_sender.py:51`
 `SERVICE_CONTENT_TYPES = frozenset({ContentType.FORUM_TOPIC_CREATED, ContentType.FORU…` · `libs/telegram/service_messages.py:10`
 `SILENT_PREFIX = '[[SILENT:'` · `libs/flows/brain_markers.py:44`
+`SPEAKER_ICONS = MappingProxyType({SpeakerRole.MANAGER: '👩\u200d💼', SpeakerRo…` · `libs/telegram/speech.py:16`
 `STATE_LABEL_OPEN_QUESTIONS = 'open questions:'` · `libs/flows/observer_proposals.py:45`
 `STATE_LABEL_PENDING = 'pending proposal:'` · `libs/flows/observer_proposals.py:44`
 `STATE_LABEL_RECENT_RELAYS = 'recent relays:'` · `libs/flows/observer_proposals.py:46`
