@@ -45,11 +45,12 @@ def _evt(kind: str, text: str = "") -> MagicMock:
 
 
 @pytest.mark.asyncio
-async def test_run_once_group_placeholder_is_static(
+async def test_run_once_group_posts_no_placeholder_at_all(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # fix-2 §4.11A: no dots animation anywhere in a GROUP (negative chat id) —
-    # the placeholder posts once, static. The manager-DM animation is untouched.
+    # fix-1 F2-47 (supersedes fix-2 §4.11A's static-placeholder half): a GROUP
+    # (negative chat id) gets NO placeholder at all — nothing sent, nothing
+    # edited, nothing deleted. The manager-DM animation is untouched.
     real_sleep = asyncio.sleep
 
     async def fast_sleep(_s: float) -> None:
@@ -83,8 +84,9 @@ async def test_run_once_group_placeholder_is_static(
         return bot
 
     group_bot = await drive(-1001234)
+    group_bot.send_message.assert_not_awaited()  # GROUP: no placeholder
     group_bot.edit_message_text.assert_not_awaited()  # GROUP: zero tick edits
-    group_bot.delete_message.assert_awaited_once()  # replaced by the answer
+    group_bot.delete_message.assert_not_awaited()  # nothing to clean up
 
     dm_bot = await drive(1234)
     dm_bot.edit_message_text.assert_awaited()  # DM animation untouched
@@ -574,3 +576,34 @@ async def test_run_once_defaults_tid_to_chat_id() -> None:
     mgr.send = fake_send
     await run_once(bot, -777, cast(ClaudeProcessManager, mgr), "p")
     assert seen == [-777]
+
+
+# ---- fix-1 T4: groups think silently — no placeholder at all (F2-47) ----------
+
+
+@pytest.mark.asyncio
+async def test_group_run_once_sends_nothing_itself() -> None:
+    """F2-47 owner verbatim: «в группе… думает тихо под капотом» — the
+    engine posts NO placeholder, edits nothing, deletes nothing."""
+    bot = AsyncMock()
+    mgr = _FakeMgr([_evt("retry", "1/3"), _evt("end", "ответ")])
+    answer, error = await run_once(
+        bot, chat_id=-1001234, process_manager=_as_mgr(mgr), prompt="prompt"
+    )
+    assert (answer, error) == ("ответ", None)
+    bot.send_message.assert_not_awaited()
+    bot.edit_message_text.assert_not_awaited()
+    bot.delete_message.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_dm_run_once_keeps_the_placeholder() -> None:
+    bot = AsyncMock()
+    bot.send_message.return_value = MagicMock(message_id=77)
+    mgr = _FakeMgr([_evt("end", "ответ")])
+    answer, _ = await run_once(
+        bot, chat_id=555, process_manager=_as_mgr(mgr), prompt="prompt"
+    )
+    assert answer == "ответ"
+    bot.send_message.assert_awaited_once()
+    bot.delete_message.assert_awaited_once_with(555, 77)

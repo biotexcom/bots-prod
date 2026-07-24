@@ -1,4 +1,9 @@
-"""Shared Claude runner: placeholder + waiting animation + run-once, fire-and-forget."""
+"""Shared Claude runner: placeholder + waiting animation + run-once, fire-and-forget.
+
+The placeholder + animation are a DM-only affordance. In a GROUP the engine
+thinks silently under the hood (fix-1 F2-47): the group turn's ONLY messages
+are the engine's replies via GroupSender.
+"""
 
 from __future__ import annotations
 
@@ -27,6 +32,8 @@ from libs.templates.waiting_phrases import (
 )
 
 if TYPE_CHECKING:
+    from aiogram.types import Message
+
     from libs.llm.capture.recorder import DialogHandle
     from libs.llm.engine.claude_process_manager import ClaudeProcessManager
     from libs.llm.mcp import ToolContext
@@ -129,6 +136,41 @@ class SessionRoute:
     session_tid: int | None = None
 
 
+async def _open_placeholder(
+    bot: Bot, chat_id: int, message_thread_id: int | None
+) -> tuple[Message | None, str | None]:
+    """Post the DM thinking placeholder. Returns (placeholder, fatal_error).
+
+    A GROUP (negative chat id) thinks silently — no placeholder is posted and
+    both values are None (fix-1 F2-47, owner «думает тихо под капотом»)."""
+    if chat_id < 0:
+        return None, None
+    try:
+        return (
+            await bot.send_message(
+                chat_id,
+                with_dots(get_launch_phrase(), 0),
+                parse_mode=None,
+                message_thread_id=message_thread_id,
+            ),
+            None,
+        )
+    except TelegramForbiddenError as e:
+        # Bot blocked before we could even show a placeholder — never silently die.
+        logger.error("claude_placeholder_send_failed", tid=chat_id, error=str(e))
+        return None, f"placeholder send failed: {e}"
+
+
+def _progress_banner(event: Any) -> str | None:
+    """The placeholder text for an in-flight progress event, or None when the
+    event carries no visible progress (DM-only affordance — see run_once)."""
+    if event.kind == "retry":
+        return ClaudeBannerTemplates.retry_message(event.text)
+    if event.kind == "compacting":
+        return ClaudeBannerTemplates.compacting_message()
+    return None
+
+
 async def run_once(  # noqa: C901
     bot: Bot,
     chat_id: int,
@@ -148,6 +190,11 @@ async def run_once(  # noqa: C901
     (ф2) is the brain dialog handle the engine records this turn on. `route`
     (ф5а) carries a group dialog's topic thread + session key; DM callers omit
     it. The placeholder/animation/deletes always address `chat_id` (the CHAT).
+
+    GROUPS THINK SILENTLY (fix-1 F2-47, owner «в группе… думает тихо под
+    капотом»): a negative `chat_id` gets NO placeholder, no animation, no
+    retry/compacting edits and no delete — the group turn's ONLY messages are
+    the engine's replies via GroupSender. The DM path is unchanged.
     """
     message_thread_id = route.thread_id if route is not None else None
     session_tid = (
@@ -156,23 +203,17 @@ async def run_once(  # noqa: C901
         else chat_id
     )
     started = asyncio.Event()
-    try:
-        placeholder = await bot.send_message(
-            chat_id,
-            with_dots(get_launch_phrase(), 0),
-            parse_mode=None,
-            message_thread_id=message_thread_id,
-        )
-    except TelegramForbiddenError as e:
-        # Bot blocked before we could even show a placeholder — never silently die.
-        logger.error("claude_placeholder_send_failed", tid=chat_id, error=str(e))
-        return "", f"placeholder send failed: {e}"
+    placeholder, placeholder_error = await _open_placeholder(
+        bot, chat_id, message_thread_id
+    )
+    if placeholder_error is not None:
+        return "", placeholder_error
 
-    # No dots animation in a GROUP (fix-2 §4.11A, owner #10.2a): a group's
-    # ~20-actions/min budget is shared by sends+edits, so tick edits are banned.
-    # Group/supergroup chat ids are negative; a DM is positive → animate as before.
+    # The animation only exists where a placeholder does (DM). A group's
+    # ~20-actions/min budget is shared by sends+edits, so tick edits are banned
+    # there anyway (fix-2 §4.11A, owner #10.2a).
     anim: asyncio.Task[None] | None = None
-    if chat_id >= 0:
+    if placeholder is not None:
         anim = asyncio.create_task(
             _animate(bot, chat_id, placeholder.message_id, started),
             name=f"claude-anim-{chat_id}",
@@ -198,20 +239,15 @@ async def run_once(  # noqa: C901
                 if event.kind == "error":
                     error_text = event.text
                     break
-                if event.kind == "retry":
+                # A progress banner exists only where a placeholder does — a
+                # GROUP thinks silently and has nothing to edit (F2-47).
+                banner = _progress_banner(event)
+                if banner is not None and placeholder is not None:
                     with contextlib.suppress(*_TG_EDIT_ERRORS):
                         await bot.edit_message_text(
                             chat_id=chat_id,
                             message_id=placeholder.message_id,
-                            text=ClaudeBannerTemplates.retry_message(event.text),
-                            parse_mode=None,
-                        )
-                elif event.kind == "compacting":
-                    with contextlib.suppress(*_TG_EDIT_ERRORS):
-                        await bot.edit_message_text(
-                            chat_id=chat_id,
-                            message_id=placeholder.message_id,
-                            text=ClaudeBannerTemplates.compacting_message(),
+                            text=banner,
                             parse_mode=None,
                         )
     except (OSError, ValueError) as e:
@@ -235,8 +271,9 @@ async def run_once(  # noqa: C901
                 pass
             except Exception:
                 logger.exception("claude_anim_task_error", tid=chat_id)
-        with contextlib.suppress(TelegramBadRequest, TelegramNotFound):
-            await bot.delete_message(chat_id, placeholder.message_id)
+        if placeholder is not None:
+            with contextlib.suppress(TelegramBadRequest, TelegramNotFound):
+                await bot.delete_message(chat_id, placeholder.message_id)
 
     return answer, error_text
 
