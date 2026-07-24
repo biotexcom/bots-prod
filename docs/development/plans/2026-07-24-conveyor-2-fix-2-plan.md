@@ -443,6 +443,15 @@ def compose_relayed_speech(role: SpeakerRole, name: str, text: str) -> str:
 **Files:**
 - Modify: `libs/doctor_link/__init__.py:93-107` (Protocol: `deliver_manager_message`
   gains `sender_role: SpeakerRole = SpeakerRole.MANAGER`)
+- Modify: `tests/libs/doctor_link/test_port_boundary.py` — **added at Execute
+  (2026-07-24), a BLAST-GREP miss:** the port carries an IMPORT drift-lock
+  (`test_doctor_link_imports_stay_narrow`: stdlib + `libs.lab_link` only), so naming
+  `SpeakerRole` in the Protocol reds it. Resolution: allow exactly
+  `libs.models.enums` (a leaf module importing only `enum`/`typing` — it drags
+  neither aiogram/dishka nor `apps.*` into the seam, and BOTH sides already import
+  it) alongside `libs.lab_link`; the module docstring + the lock's docstring say so.
+  Rejected alternative: typing the param `str` — the owner's 2026-07-15 rule is that
+  code-shared vocabulary travels as an ENUM, never a string literal.
 - Modify: `apps/doctor/adapters/doctor_link.py` (`deliver_manager_message`,
   `_deliver_named` — compose + `parse_mode="HTML"`)
 - Modify: `apps/doctor/services/relay_executor.py:272` (`_deliver_manager`) and `:311`
