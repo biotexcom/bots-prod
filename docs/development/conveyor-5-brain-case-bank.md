@@ -549,3 +549,47 @@ polygon:
   doctor brain-contract drift-lock carries a documented shrink-only
   exemption (`tests/apps/doctor/test_brain_contract.py::_BRAIN_PENDING_ARGS`).
   Each name leaves that set the moment the polygon teaches it.
+
+## fix-2 engine contract — the group single-confirm mechanism (F2-53, engine sha 7f8b5b86)
+Engine facts for the polygon (doctor + lab group brains):
+- A group confirm now posts ONE blue «Подтвердить» (no ✏️, no ◀); questions stay
+  plain buttonless messages. The old ✅/✏️/◀ cards, popups and delete-at-press are
+  GONE — bot messages in groups are never deleted; a passed ✅ only lifts the
+  pressed keyboard.
+- Confirm with subject files: 1 file → one message (file + brain body as caption
+  + button); 2+ files → album with the body under the LAST item, the button as
+  its OWN next message; a confident decision's `evidence_file_nos` now posts AS
+  the confirm's files (no separate under-proposal album).
+- Button lift/return: any new human line lifts every pending confirm's button;
+  the engine re-runs the brain on the full picture. The brain's duty: meaning
+  UNCHANGED → answer `[[SILENT: …]]` (the engine puts the button back); meaning
+  CHANGED → raise a NEW confirm (the old one is superseded, its button stays
+  off). Never re-raise an identical confirm — that files a duplicate proposal.
+- `[[TOAST:]]` behaviour is unchanged; `[[CONFIRM]]` still marks a confirm and
+  order among trailing marker lines stays free (fix-1 tolerance) — keep emitting
+  it LAST as insurance.
+
+## fix-2 engine contract — the [[REPLY: #id]] marker (F2-12 + ДОП-3 smart reply, engine sha 36d17a96)
+- NEW whole-line marker: `[[REPLY: #<id>]]` — the engine posts the reply
+  anchored (Telegram reply) to that message. Value forms tolerated: `#123`,
+  `123`. The line never reaches humans.
+- The id MUST be one the INPUT exposed: doctor lines carry `[HH:MM #id]`, lab
+  lines now carry `[#id]`. A foreign/invented id is IGNORED (the reply posts
+  un-anchored) and logged — inventing ids is the F2-15 fabrication family.
+- Judgment rule (owner ДОП-3): anchor when the answer addresses ONE concrete
+  message (a clarification to the just-said; a question→answer→question chain);
+  when the meaning is assembled from SEVERAL messages — no reply, a plain
+  message. Files: answering ABOUT a specific file → reply to that file's
+  message (F2-52: verdicts only after a real deep read; human names for files,
+  never internal ids).
+
+## fix-2 engine contract — the donor-answer fate kind (F2-06, engine sha 7f8b5b86)
+- The donor confirm's FACTS vocabulary is now pinned:
+  `[[FACTS: {"kind": "donor_answer", "answer": "yes"|"no"}]]` on the
+  after-a-reject donor question confirm. The kind is an
+  `ObserverProposalKind` member — the vocabulary drift-lock guards it once the
+  doctor brain contract names it (polygon duty: add `"kind": "donor_answer"` to
+  the contract's FACTS examples).
+- Engine default flipped: an UNKNOWN `kind` on a confirm now files
+  CLARIFY/unsure — a forgotten kind can no longer masquerade as a confident
+  VERDICT (the 2026-07-21 live row-17 lie is impossible).
