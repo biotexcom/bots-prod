@@ -283,8 +283,12 @@ class SpeakerRole(StrEnum):
   In `apps/doctor/models/enums.py`: delete the class, add
   `from libs.models.enums import SpeakerRole` near the top with the comment
   `# fix-2 F2-45: moved to libs (composer icon map); re-exported for consumers.`
-  and keep the name exported (add `__all__` only if the module already has one — it
-  does not; the plain import suffices for `from … import SpeakerRole`).
+  and keep the name exported. **Amended at Execute (2026-07-24):** a plain import
+  does NOT suffice — ruff F401 flags it as unused (`apps/doctor/models/enums.py:8`).
+  Write the PEP 484 explicit-re-export form
+  `from libs.models.enums import SpeakerRole as SpeakerRole` (ruff-clean, mypy-clean,
+  no `__all__` needed — the module has none and the repo's package-level re-exports
+  live in `__init__.py` files).
 - [ ] **Step 4: scope the contract pin.** In `tests/apps/doctor/test_brain_contract.py`
   replace the loop body of `test_speaker_role_vocabulary_is_pinned_to_the_enum`:
 
