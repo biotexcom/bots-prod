@@ -644,7 +644,16 @@ async def test_write_confirmed_fate_ignores_album_ids_in_compare(
         model="sonnet-5",
     )
     await repo.mark_superseded(first, second)
-    await repo.record_album_msg_ids(second, [55, 56])  # only the pressed row
+    # F2-53 §3: `record_album_msg_ids` retired, but OLD rows still carry the key —
+    # inject it directly to prove the C8 compare (`_without_album_ids`) still
+    # ignores it on a legacy row.
+    await test_pool.execute(
+        "UPDATE call_bot.observer_proposals"
+        " SET payload = payload || jsonb_build_object('album_msg_ids', $2::jsonb)"
+        " WHERE id = $1",
+        second,
+        [55, 56],
+    )
     row = await repo.get(second)
     assert row is not None
     edited = await write_confirmed_fate(repo, row, presser_id=1)

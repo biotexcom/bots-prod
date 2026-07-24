@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal, cast
 
@@ -32,7 +31,7 @@ from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
 from apps.doctor.services.speakers import resolve_speaker
 from libs.core.errors import ContactNotFoundError
 from libs.files.repo import FilesRepository
-from libs.flows.brain_dialog import confirm_keyboard
+from libs.flows.group_confirm import group_confirm_keyboard, post_group_confirm
 from libs.flows.observer_proposals import (
     DesignatedPresser,
     ObserverProposalKind,
@@ -57,7 +56,6 @@ from libs.llm.mcp.registry import (
 from libs.models.enums import Surface
 from libs.repositories.protocols import ContactByIdReader, ManagerAuthChecker
 from libs.telegram.group_sender import GroupSender
-from libs.telegram.media_albums import FilePair, post_file_albums
 from libs.templates.observer import ObserverTemplates
 
 if TYPE_CHECKING:
@@ -385,18 +383,13 @@ async def _stamp_posted_relay(
     proposals: ProposalRaiseSide,
     sender: GroupSender,
     post: _RelayPost,
-    pairs: Sequence[FilePair],
 ) -> None:
-    """Post the relay's files as native albums (f8b §4.9: photos+videos in one
-    album, documents in their own, videos native — closes the old preview's
-    documents-only gap), then (when the fate row exists) stamp the proposal msg
-    id + album ids and supersede the previous pending relay."""
-    album_ids = await post_file_albums(sender, post.chat_id, post.thread_id, pairs)
+    """Stamp the confirm's carrier message id on the fate row (F2-53 §3: the
+    files now ride IN the confirm, so the old under-proposal album + its id
+    bookkeeping retired) and supersede the previous pending relay."""
     if post.pid is None:
         return
     await proposals.set_msg_id(post.pid, post.posted_msg_id)
-    if album_ids:
-        await proposals.record_album_msg_ids(post.pid, album_ids)
     if post.prev is not None:
         await _supersede_prev_relay(
             proposals,
@@ -510,25 +503,29 @@ async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResu
 
     sender = await ctx.container.get(GroupSender)
     thread_id = case.topic_thread_id or 0
-    posted = await sender.send_message(
-        chat_id,
-        message_thread_id=thread_id,
-        text=body,
-        reply_markup=confirm_keyboard(),
-    )
     pairs = [(fid, kind_by_id.get(fid, "document")) for fid in valid.file_ids]
+    # F2-53 §3: the preview is the single-blue-confirm shape — the files ride IN
+    # the confirm and the button anchors the LAST posted message (the carrier).
+    msg_ids = await post_group_confirm(
+        ctx.bot,
+        sender,
+        chat_id,
+        thread_id,
+        body_md=body,
+        files=pairs,
+        keyboard=group_confirm_keyboard(),
+    )
     await _stamp_posted_relay(
         proposals,
         sender,
         _RelayPost(
             pid=pid,
             prev=prev,
-            posted_msg_id=posted.message_id,
+            posted_msg_id=msg_ids[-1],
             chat_id=chat_id,
             thread_id=thread_id,
             surface=surface,
         ),
-        pairs,
     )
     logger.info(
         "observer_proposal_raised",

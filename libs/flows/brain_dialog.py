@@ -262,13 +262,6 @@ def _cancel_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[_cancel_btn()]])
 
 
-def confirm_keyboard() -> InlineKeyboardMarkup:
-    """Public alias of the engine's confirm keyboard (f7 §4.3): a tool-raised
-    relay proposal wears the SAME [✅ ✏️][◀] rows an engine confirm does, so
-    the press handlers never see two button vocabularies."""
-    return _confirm_keyboard()
-
-
 def _reply_keyboard(
     deps: BrainTurnDeps, *, is_confirm: bool
 ) -> InlineKeyboardMarkup | None:

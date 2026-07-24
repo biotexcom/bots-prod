@@ -222,7 +222,11 @@ def _texts(result: ToolResult) -> str:
     return str(result["content"][0]["text"])
 
 
-async def test_propose_relay_resolves_file_nos_and_posts_proposal() -> None:
+async def test_propose_relay_is_single_blue_button_with_files_shape() -> None:
+    # F2-53 §3: the resolved files ride IN the confirm (photo + document = two
+    # single-file partitions, body/button on the LAST posted message), the single
+    # blue button anchors the carrier via set_msg_id, and NO separate album row is
+    # recorded (record_album_msg_ids retired with the under-proposal album).
     m = _Mocks()
     tool = _tool("propose_relay")
     result = await tool.run(_relay_args(), _ctx(_Container(m)))
@@ -234,20 +238,19 @@ async def test_propose_relay_resolves_file_nos_and_posts_proposal() -> None:
     assert kw["payload"].recipient == "manager"
     assert kw["payload"].file_nos == [3, 7]
     assert kw["payload"].file_ids == ["f-oak", "f-pcr"]
-    m.proposals.set_msg_id.assert_awaited_once_with(900, 610)
-    # the proposal message wears the 3-button confirm keyboard
-    send_kw = m.sender.send_message.await_args.kwargs
-    assert send_kw["reply_markup"] is not None
-    # the resolved files ride along (photo by kind, document by kind — each a
-    # single-file partition) and their ids are recorded on the row (f8b §4.9)
     m.sender.send_photo.assert_awaited_once()
     m.sender.send_document.assert_awaited_once()
-    m.proposals.record_album_msg_ids.assert_awaited_once_with(900, [611, 612])
+    # the carrier (the LAST posted id, the send_message button message) anchors
+    # the fate row; no album ids are recorded anymore.
+    m.proposals.set_msg_id.assert_awaited_once_with(900, 610)
+    # the button rides the carrier message
+    assert m.sender.send_message.await_args.kwargs["reply_markup"] is not None
 
 
-async def test_propose_relay_posts_media_group_and_records_album() -> None:
-    # f8b §4.9: two same-kind files ride as ONE media group (video included),
-    # not a per-file loop — the previous documents-only preview gap.
+async def test_propose_relay_posts_media_group_in_the_confirm() -> None:
+    # F2-53 §3: two album-eligible files (photo+video) ride as ONE media group
+    # under the confirm, the button follows as its OWN carrier message, and no
+    # separate album row is recorded.
     m = _Mocks()
     m.case_repo.read_snapshot.return_value = DoctorCaseSnapshot(
         header=CaseHeader(passport_file_id="pp", program="surrogate", girl_name="К"),
@@ -271,7 +274,8 @@ async def test_propose_relay_posts_media_group_and_records_album() -> None:
     result = await tool.run(_relay_args(file_nos=[3, 4]), _ctx(_Container(m)))
     assert not result.get("is_error")
     m.sender.send_media_group.assert_awaited_once()
-    m.proposals.record_album_msg_ids.assert_awaited_once_with(900, [701, 702])
+    # the carrier (send_message button message, id 610) anchors the row
+    m.proposals.set_msg_id.assert_awaited_once_with(900, 610)
 
 
 async def test_propose_relay_supersedes_and_strips_the_previous_pending() -> None:
@@ -494,7 +498,9 @@ async def test_propose_relay_preview_names_the_manager_pseudonym() -> None:
     m = _Mocks()
     m.checker.get_by_telegram_id.return_value = MagicMock(pseudonym="Айнура")
     tool = _tool("propose_relay")
-    result = await tool.run(_relay_args(), _ctx(_Container(m)))
+    # F2-53 §3: a text-only relay posts the body AS the carrier send_message; with
+    # files the body would ride the last file's caption instead.
+    result = await tool.run(_relay_args(file_nos=[]), _ctx(_Container(m)))
     assert not result.get("is_error")
     posted_text = m.sender.send_message.await_args.kwargs["text"]
     assert "Айнура" in posted_text
@@ -512,4 +518,3 @@ async def test_propose_relay_with_no_files_posts_no_album() -> None:
     m.sender.send_photo.assert_not_awaited()
     m.sender.send_document.assert_not_awaited()
     m.sender.send_media_group.assert_not_awaited()
-    m.proposals.record_album_msg_ids.assert_not_awaited()

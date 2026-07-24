@@ -468,17 +468,6 @@ class ObserverProposalsRepo:
             event_id,
         )
 
-    async def record_album_msg_ids(self, pid: int, ids: list[int]) -> None:
-        """Stamp the evidence-album message ids on the proposal row (f8b §4.9)
-        so ✅/◀/supersede cleanup can delete them with the screen."""
-        await self._pool.execute(
-            "UPDATE call_bot.observer_proposals"
-            " SET payload = payload || jsonb_build_object('album_msg_ids', $2::jsonb)"
-            " WHERE id = $1",
-            pid,
-            ids,  # the jsonb codec encodes the list; `::jsonb` keeps it an array
-        )
-
 
     async def bump_wrong_role(self, pid: int) -> None:
         """Count a rights-refused ✅ press on this proposal (analytics)."""

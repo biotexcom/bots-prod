@@ -58,9 +58,6 @@ class ProposalRaiseSide(Protocol):
     ) -> ProposalRow | None:
         """The topic's pending proposal of one kind (the supersede subject)."""
 
-    async def record_album_msg_ids(self, pid: int, ids: list[int]) -> None:
-        """Stamp the evidence-album message ids on the proposal row."""
-
 
 class ProposalPressSide(Protocol):
     """The ✅/◀ press path (press handlers, RelayExecutor)."""
