@@ -1446,6 +1446,22 @@ def _confirm_files_cb(
 - [ ] **Step 4:** `pytest tests/apps/doctor/features/dialog/ tests/apps/lab/features/dialog/ -q` → PASS.
 - [ ] **Step 5:** commit `"fix-2 T7: runners — confirm files, reply targets, [#id] tags, lift/restore (F2-53/F2-12)"`.
 
+**Amended at Execute (2026-07-24):**
+- `_resolve_evidence_pairs` moved to `runner.py` as the PUBLIC `resolve_evidence_pairs`
+  (handlers import it) — the confirm-commit path still calls it for the verdict
+  surface; the leading underscore drops since it now crosses modules.
+- The lab `run` body crossed the 50-statement cap (PLR0915). Rather than a `noqa`
+  (banned), the identical lift→run→restore triple in BOTH runners extracted to
+  `libs/flows/group_confirm.py::run_turn_with_confirm_lift(proposals, sender,
+  chat_id, thread_id, *, log_extra, run)` — a genuine 2-site pattern the §4 contract
+  locks identical. Lab-specific `seen_message_ids` accumulation → local
+  `_accumulate_seen_ids(data, lines)`. Both runners now wrap `run_topic_turn` in a
+  lambda passed to the wrapper (the `patch(...runner.run_topic_turn...)` in tests
+  still intercepts — the name resolves at lambda-call time).
+- Two existing lab prompt tests updated for the new `[#id]` line prefix;
+  `test_lab_state_lines_ride_first_turn_prompt` relaxed to `assert_any_await` (the
+  lift/restore pair now also reads `pending_for_topic`).
+
 **DoD:** both runners drive the full F2-53 §4 loop; lab prompts expose ids. **Risk:**
 prompt-shape ripple in lab tests — run the dir; the brain-side vocabulary lands in the
 case bank (T14), brains untouched.
