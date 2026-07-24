@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: e5d2844a · symbols 639 · documented 368 · undocumented 271 -->
+<!-- generated: b31d6164 · symbols 639 · documented 368 · undocumented 271 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -346,7 +346,7 @@
 `resolve_pending_row(proposals, data, chat_id, thread_id) -> ProposalRow | None` — f7 §4.5 step 1: the FSM stash first, the topic's latest pending row as · `libs/flows/observer_proposals.py:884`
 
 ## retry
-`retry_message(attempt_info) -> str` · `libs/templates/claude_banners.py:115`
+`retry_message(attempt_info) -> str` · `libs/templates/claude_banners.py:117`
 `retry_pending() -> None` — f8a §4.5 retry alarm (a 1/min cron drives this): wake every queued · `libs/flows/topic_turns.py:535`
 
 ## run
@@ -464,7 +464,7 @@
 `collapse_dialog(bot, chat_id, dialog_msg_ids, last_bot_msg_id, policy) -> None` · `libs/flows/dialog_collapse.py:35`
 `collect_dialog_screen_ids(data, pressed_msg_id, proposal_msg_id, album_ids) -> list[int]` — The ONE ✅/◀ screen-cleanup collector (f8b grill 10): the FSM · `libs/flows/observer_proposals.py:843`
 `commit(key, n) -> None` — Drop the first `n` consumed lines (peek-then-commit durability). · `libs/flows/topic_turns.py:229`
-`compacting_message() -> str` · `libs/templates/claude_banners.py:122`
+`compacting_message() -> str` · `libs/templates/claude_banners.py:124`
 `compose_topic_title(glyph, name, manager) -> str` — `{glyph} {name} (Manager)`, clamped to the 128-char createForumTopic limit. · `libs/telegram/board_card.py:57`
 `contains_cyrillic(text) -> bool` — True when any character belongs to the Cyrillic script. · `libs/core/uzbek_latin.py:94`
 `current_lang() -> Lang` — The current UI language, narrowed to the supported set ``{ru, uz}``. · `libs/core/i18n.py:28`
@@ -705,7 +705,7 @@
 `IntakeService` · `libs/ad_intake/service.py:30`
 `LangMiddleware` — Set i18n language ContextVar from user's Telegram language_code. · `libs/middleware/dispatcher/lang.py:15`
 `LlmUsageRecorder` · `libs/llm/usage.py:19`
-`LoggingContextMiddleware` — Bind user_id, update_type and a per-update flow_run_id on every update. · `libs/middleware/dispatcher/logging_context.py:14`
+`LoggingContextMiddleware` — Bind user_id, update_type and a per-update flow_run_id on every update. · `libs/middleware/dispatcher/logging_context.py:19`
 `ManagerAccessMiddleware` — Private chat access guard with one-time denial reply. · `libs/middleware/feature/manager_access.py:34`
 `NotManagerFilter` — Pass ONLY for users who are NOT registered managers (public surface). · `libs/telegram/filters.py:35`
 `ObserverProposalsRepo` — asyncpg persistence for proposal fates; raises — callers own degrade. · `libs/flows/observer_proposals.py:345`

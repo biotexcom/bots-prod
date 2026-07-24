@@ -3,7 +3,7 @@ router (ф5 §4.4).
 
 Same sanctioned deviation from the handlers.md checklist as the lab dialog: NO
 `ManagerAccessMiddleware` / `PrivateChatFilter` — this is a GROUP surface, and
-access is the board's `TopicGroupGuard` (duty holders + nurses + the owner),
+access is the board's `TopicGroupGuard` (duty holders + nurses),
 attached here exactly like the board router. Included AFTER the board router
 (PRIORITY) so the board's callbacks win first-match.
 """

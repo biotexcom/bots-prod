@@ -106,7 +106,9 @@ class ClaudeBannerTemplates:
             return ClassifiedError(category="credit_limit")
         if "overloaded" in low or "503" in low or "529" in low:
             return ClassifiedError(category="server_overloaded")
-        if "timeout" in low:
+        # F2-10: the SDK also phrases it «Request timed out» — the two-word
+        # form fell through to the generic fallback banner live.
+        if "timeout" in low or "timed out" in low:
             return ClassifiedError(category="timeout")
         if any(s in low for s in ("rate limit", "rate_limit", "ratelimit", "429")):
             return ClassifiedError(category="rate_limit")

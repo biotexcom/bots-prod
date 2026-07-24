@@ -211,3 +211,11 @@ def test_no_direct_classified_text_banner_reads_in_surfaces() -> None:
     )
     for src in surfaces:
         assert "classified.text" not in src.read_text(), src
+
+
+def test_timed_out_phrasing_classifies_as_timeout() -> None:
+    """F2-10: an SDK-style «Request timed out» must fire the dedicated
+    «⚠️ Claude не ответил.» banner, not the generic fallback (DM surfaces)."""
+    assert (
+        ClaudeBannerTemplates.classify_error("Request timed out").category == "timeout"
+    )
