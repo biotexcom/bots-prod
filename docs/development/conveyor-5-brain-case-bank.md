@@ -511,3 +511,41 @@ with a real `propose_relay` call (RELAY_OUT row exists) — code-checkable.
   подходит» only on incomplete panels; questions to manager land in the girl-card
   accordion with the doctor's NAME; answer thread accumulates in the accordion
   until the verdict).
+
+## fix-1 engine contract — marker-order tolerance (F2-16 + F2-46, engine sha a14bec63)
+Engine fact for every polygon brain (doctor, lab, producer): whole-line
+markers now parse FIRST, so `[[CONFIRM]]` is honored in ANY position among
+the trailing marker lines (`[[TOAST:]]`, `[[FACTS:]]`, `[[PHOTO:]]`), and
+ANY residual `[[…]]` line — known or unknown — is stripped from the
+human-visible text (logged `brain_dialog_marker_scrubbed`). A raw marker on
+a human screen is an impossible event.
+Brain rule stays AS INSURANCE — do not delete at the polygon: emit
+`[[CONFIRM]]` as the LAST line of the reply. The lab brain emitted
+CONFIRM-first 3/3 on 2026-07-21; pin a worked example with CONFIRM last
+(examples anchor stronger than prose in these brains — the F2-15/F2-20
+lesson).
+
+## fix-1 composed-text belt — which turns MUST carry a live summary (F2-59, engine sha ae0a89a2)
+Mechanical belt at the tool boundary (one free in-turn retry via the tool
+refusal, then the outcome seatbelt's single page). Wording duties for the
+polygon:
+- LAB brain, `mark_collected`: when EVERY collected result is normal (no
+  deviations, no УЗИ findings) the call MUST carry `composed_ru` +
+  `composed_uz` — a live 1–2 sentence human summary for the manager's card,
+  composed fresh each time (principles only, no canned phrases — owner
+  doctrine F2-31/F2-59).
+- DOCTOR brain, `record_response`: a bare approved verdict (kind=approved,
+  empty plan) MUST carry `composed_ru` + `composed_uz` — the manager-card
+  accordion text. Refused otherwise; same one-retry contract.
+- Creativity boundary (owner): the doctor's words with prescriptions, uzist
+  conclusions, numbers and norms are VERBATIM — never paraphrased into a
+  summary.
+- Emergency fallbacks live in CODE, not in brains: lab — the existing
+  «Отклонений не обнаружено — все показатели в норме»; doctor — «Врач
+  посмотрел — подходит, замечаний нет» / «Shifokor ko'rdi — mos keladi,
+  e'tirozlar yo'q», whose RENDER lands at fix-4 by design (no interim stub).
+- POLYGON DUTY (fix-1 Execute): both brains must LEARN these two args — the
+  schema ships them now, but the brain text does not name them yet, and the
+  doctor brain-contract drift-lock carries a documented shrink-only
+  exemption (`tests/apps/doctor/test_brain_contract.py::_BRAIN_PENDING_ARGS`).
+  Each name leaves that set the moment the polygon teaches it.
