@@ -2064,10 +2064,16 @@ async def test_keyboard_lift_rides_group_sender() -> None:
   handlers.py:121-134`) — suppress `(TelegramBadRequest, TelegramNetworkError,
   TelegramServerError)` per edit via `sender.edit_message_reply_markup(msg.chat.id,
   int(mid), None)`; the doctor text handler resolves `sender: FromDishka[GroupSender]`
-  (it has 4 DI deps — stays under the 5-cap); the media handler resolves it from its
-  container into `DoctorMediaSeam`? NO — keep the seam untouched: `handle_media` calls
-  `_retire_live_keyboards(msg, state, sender)`; add `sender` to `DoctorMediaSeam`
-  (5th APP-scoped field, resolved beside the other four in `on_doctor_dialog_media`).
+  (it has 4 DI deps — stays under the 5-cap); add `sender` to `DoctorMediaSeam`.
+  **Amended at Execute (2026-07-24):** the plan said resolve the seam's 5th dep via
+  `dishka_container.get(GroupSender)` in `on_doctor_dialog_media` — but that adds a
+  6th `container.get` over the shrink-only pin (`test_no_container_get_in_business_code`).
+  Instead `on_doctor_dialog_media` now takes ALL 5 seam deps as `FromDishka` (they are
+  APP-scoped singletons — the same instances whether injected or resolved, so the
+  fire-and-forget tasks stay safe), which SHRINKS the container.get pin by 4 (only
+  `_execute_relay`'s `RelayExecutor` remains). No `noqa` (7 params < 8-cap). The
+  media test `_seam` + the dialog-handler test provider gain a GroupSender;
+  `test_enqueue_retires_live_keyboards` asserts on the sender, not `msg.bot`.
 - [ ] **Step 4:** `pytest tests/apps/doctor/features/dialog/ -q` → PASS.
 - [ ] **Step 5:** commit `"fix-2 T12: doctor keyboard lift rides GroupSender (F2-21 residue)"`.
 
