@@ -19,7 +19,6 @@ renders live in the consumer adapter (`producer_dialog.py`).
 
 from __future__ import annotations
 
-import contextlib
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
@@ -461,19 +460,60 @@ async def feed_input(
     log_extra: dict[str, Any],
 ) -> None:
     """in_dialog → normalizing, then fire_and_forget_stream(_turn_task). The
-    adapter builds `prompt` (C16 blocks) and `tool_context` (surface, file_id)."""
+    adapter builds `prompt` (C16 blocks) and `tool_context`. F2-38: the
+    inbound path NEVER dies silently — cosmetic steps are skipped on any
+    error; a total failure shows the bilingual fallback + ◀ and pages."""
+    try:
+        await _feed_input_body(
+            deps, prompt=prompt, tool_context=tool_context, log_extra=log_extra
+        )
+    except Exception:
+        logger.exception("brain_dialog_input_failed", **log_extra)
+        try:
+            msg = await deps.bot.send_message(
+                chat_id=deps.target.chat_id,
+                text=FlowPrompts.brain_input_failed(),
+                reply_markup=_cancel_keyboard(),
+                message_thread_id=deps.target.thread_id,
+            )
+            await append_dialog_msgs(deps.state, [msg.message_id])
+        except Exception:
+            # The human got NOTHING — distinguishable from a delivered fallback.
+            logger.error("brain_dialog_fallback_send_failed", **log_extra)
+
+
+async def _feed_input_body(
+    deps: BrainTurnDeps,
+    *,
+    prompt: str,
+    tool_context: ToolContext,
+    log_extra: dict[str, Any],
+) -> None:
     # New input retires every EARLIER keyboard (the normalizer's pattern,
     # text_input_cli: strip-then-think): a typed correction must kill the
     # previous confirm's live [✅] — pressing it later would confirm a stale
     # intent. User-message ids in the ledger just 400 → suppressed.
     data = await deps.state.get_data()
+    strip_failures = 0
     for mid in data.get("dialog_msg_ids", []):
-        with contextlib.suppress(TelegramBadRequest):
+        try:
             await deps.bot.edit_message_reply_markup(
                 chat_id=deps.target.chat_id,
                 message_id=int(mid),
                 reply_markup=None,
             )
+        except TelegramBadRequest:
+            continue  # user-message ids / already stripped — routine
+        except Exception:
+            # Deliberately broad: a cosmetic step must NEVER block the brain
+            # hand-off (F2-38 live shape — a connection reset killed intake).
+            strip_failures += 1
+    if strip_failures:
+        logger.warning(
+            "brain_dialog_keyboard_strip_failed",
+            failures=strip_failures,
+            **log_extra,
+        )
     lang = deps.output_language or current_lang()
     full_prompt = f"OUTPUT-LANGUAGE: {lang}\n{prompt}"
     # Open (find-or-create) the capture handle BEFORE the busy transition — the

@@ -14,12 +14,15 @@ from uuid import uuid4
 import asyncpg
 import pytest
 import structlog.testing
+from aiogram.exceptions import TelegramNetworkError
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
+from aiogram.methods import EditMessageText
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from libs.flows import brain_dialog
 from libs.flows.brain_dialog import (
     CONFIRM_SENTINEL,
     BrainDialogSG,
@@ -35,6 +38,7 @@ from libs.llm.capture.repo import BrainDialogsRepo
 from libs.llm.engine.claude_runner import drain_pending_streams
 from libs.llm.mcp.registry import ToolContext
 from libs.models.enums import ManagerRole, Surface
+from libs.templates.flows import FlowPrompts
 
 
 @pytest.fixture
@@ -1024,3 +1028,72 @@ async def test_feed_input_keys_run_once_by_dialog_key(
     assert feed_run_once.await_args is not None
     route = feed_run_once.await_args.kwargs["route"]
     assert route.session_tid == engine_deps.dialog_key
+
+
+# ---- fix-1 T2: the inbound path never blocks, never goes silent (F2-38) --------
+
+
+async def _make_feed_deps(bot: AsyncMock) -> BrainTurnDeps:
+    storage = MemoryStorage()
+    state = FSMContext(
+        storage=storage,
+        key=StorageKey(bot_id=1, chat_id=10, user_id=10),
+    )
+    await state.update_data(dialog_msg_ids=[111, 222])
+    return BrainTurnDeps(
+        bot=bot,
+        manager=MagicMock(),
+        state=state,
+        target=DialogTarget(chat_id=10),
+        dialog_key=10,
+        output_language="ru",
+    )
+
+
+async def test_keyboard_strip_network_error_never_blocks_the_brain(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """F2-38 live shape (10:58): «Connection reset by peer» on
+    edit_message_reply_markup killed the whole intake. Cosmetic step —
+    any failure is logged and skipped; the turn still fires."""
+    bot = AsyncMock()
+    bot.edit_message_reply_markup.side_effect = TelegramNetworkError(
+        method=EditMessageText(chat_id=1, message_id=1, text="x"),
+        message="Connection reset by peer",
+    )
+    fired: list[str] = []
+    monkeypatch.setattr(
+        brain_dialog,
+        "fire_and_forget_stream",
+        lambda coro, *, tid, name: (fired.append(name), coro.close()),
+    )
+    deps = await _make_feed_deps(bot)
+    with structlog.testing.capture_logs() as logs:
+        await feed_input(
+            deps, prompt="привет", tool_context=MagicMock(), log_extra={}
+        )
+    assert fired  # the brain hand-off happened despite the strip failure
+    assert any(e["event"] == "brain_dialog_keyboard_strip_failed" for e in logs)
+
+
+async def test_total_input_failure_shows_fallback_with_cancel(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """F2-38 п.3: total failure → never dead silence — bilingual «не
+    получилось» + the eternal ◀ + an error-topic page."""
+    bot = AsyncMock()
+    monkeypatch.setattr(
+        brain_dialog,
+        "_open_capture",
+        AsyncMock(side_effect=RuntimeError("boom")),
+    )
+    deps = await _make_feed_deps(bot)
+    with structlog.testing.capture_logs() as logs:
+        await feed_input(
+            deps, prompt="привет", tool_context=MagicMock(), log_extra={}
+        )
+    assert any(e["event"] == "brain_dialog_input_failed" for e in logs)
+    sent = bot.send_message.await_args
+    assert sent.kwargs["text"] == FlowPrompts.brain_input_failed()
+    kb = sent.kwargs["reply_markup"].inline_keyboard
+    assert len(kb) == 1 and len(kb[0]) == 1  # the lone ◀ Отмена row

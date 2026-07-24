@@ -126,3 +126,11 @@ def test_brain_doing_uz() -> None:
         assert FlowPrompts.brain_doing() == "⏳ Bajaryapman…"
     finally:
         _lang_var.reset(token)
+
+
+def test_brain_input_failed_uz_branch() -> None:
+    token = _lang_var.set("uz")
+    try:
+        assert "Xabarni qayta ishlab" in FlowPrompts.brain_input_failed()
+    finally:
+        _lang_var.reset(token)

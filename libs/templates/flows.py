@@ -94,6 +94,15 @@ class FlowPrompts:
         )
 
     @staticmethod
+    def brain_input_failed() -> str:
+        """F2-38 п.3 — the inbound path died even after retries: never dead
+        silence; the ◀ cancel keyboard rides along (F2-37: ◀ is eternal)."""
+        return _t(
+            ru="⚠️ Не получилось обработать сообщение — отправьте ещё раз.",
+            uz="⚠️ Xabarni qayta ishlab boʻlmadi — qaytadan yuboring.",
+        )
+
+    @staticmethod
     def brain_send_file_or_text() -> str:
         """Content-rule reply for a disallowed type in a brain dialog (C8)."""
         return _t(
