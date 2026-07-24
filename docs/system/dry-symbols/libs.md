@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 57df29f6 · symbols 649 · documented 376 · undocumented 273 -->
+<!-- generated: e27eaa55 · symbols 651 · documented 378 · undocumented 273 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -20,7 +20,7 @@
 
 ## append
 `append(key, entries) -> None` · `libs/llm/engine/redis_session_store.py:52`
-`append_dialog_msgs(state, msg_ids) -> None` — Track BOT messages for the eventual collapse; the LAST bot message is · `libs/flows/brain_dialog.py:290`
+`append_dialog_msgs(state, msg_ids) -> None` — Track BOT messages for the eventual collapse; the LAST bot message is · `libs/flows/brain_dialog.py:312`
 
 ## brain
 `brain_could_not_process() -> str` — Brain-dialog generic failure banner (engine last-resort + unknown). · `libs/templates/flows.py:94`
@@ -88,10 +88,10 @@
 `compose_topic_title(glyph, name, manager) -> str` — `{glyph} {name} (Manager)`, clamped to the 128-char createForumTopic limit. · `libs/telegram/board_card.py:57`
 
 ## confirm
-`confirm_keyboard() -> InlineKeyboardMarkup` — Public alias of the engine's confirm keyboard (f7 §4.3): a tool-raised · `libs/flows/brain_dialog.py:246`
+`confirm_keyboard() -> InlineKeyboardMarkup` — Public alias of the engine's confirm keyboard (f7 §4.3): a tool-raised · `libs/flows/brain_dialog.py:265`
 `confirm_label() -> str` · `libs/templates/flows.py:56`
 `confirm_question() -> str` · `libs/templates/flows.py:70`
-`confirm_turn(deps, tool_context, outcome_ok, on_success, log_extra, silent_failure, on_failure) -> None` — ✅: state → committing FIRST (handlers-potential.md §33), send one `CONFIRMED` · `libs/flows/brain_dialog.py:805`
+`confirm_turn(deps, tool_context, outcome_ok, on_success, log_extra, silent_failure, on_failure) -> None` — ✅: state → committing FIRST (handlers-potential.md §33), send one `CONFIRMED` · `libs/flows/brain_dialog.py:861`
 
 ## create
 `create_ad_contact_on_conn(conn, name, age, source, assigned_to, has_uz_phone) -> int` · `libs/ad_intake/protocols.py:26`
@@ -207,7 +207,7 @@
 `girls_with_unseen(manager_id) -> int` · `libs/repositories/unseen_lab_messages.py:70`
 
 ## group
-`group_confirm_keyboard() -> InlineKeyboardMarkup` — The ONE blue «Подтвердить» (F2-53 §3) — no edit, no cancel; the press · `libs/flows/group_confirm.py:36`
+`group_confirm_keyboard() -> InlineKeyboardMarkup` — The ONE blue «Подтвердить» (F2-53 §3) — no edit, no cancel; the press · `libs/flows/group_confirm.py:41`
 `group_confirm_label() -> str` — The ONE blue group confirm button (F2-53 §3) — both halves · `libs/templates/flows.py:64`
 
 ## has
@@ -293,7 +293,7 @@
 
 ## post
 `post_file_albums(sender, chat_id, thread_id, files) -> list[int]` — Post the pairs directly under the current message: a single file → one · `libs/telegram/media_albums.py:63`
-`post_group_confirm(bot, sender, chat_id, thread_id, body_md, files, keyboard, reply_parameters) -> list[int]` — Post one group confirm in the owner's shapes; the keyboard carrier is · `libs/flows/group_confirm.py:47`
+`post_group_confirm(bot, sender, chat_id, thread_id, body_md, files, keyboard, reply_parameters) -> list[int]` — Post one group confirm in the owner's shapes; the keyboard carrier is · `libs/flows/group_confirm.py:52`
 
 ## put
 `put_file(path, key, mime) -> str` — Upload the file at `path` under `key`; return its gs:// URI. · `libs/storage/blob.py:11`
@@ -331,7 +331,7 @@
 ## register
 `register(scheduler, jobs) -> None` · `libs/scheduler/scheduler.py:45`
 `register(state, rule) -> None` — Register a content rule for an FSM state. · `libs/middleware/dialog/content_filter.py:57`
-`register_content_rules(content_mw) -> None` — Register the BrainDialogSG ContentRules (1d Task 15 / Gemini F4). · `libs/flows/brain_dialog.py:198`
+`register_content_rules(content_mw) -> None` — Register the BrainDialogSG ContentRules (1d Task 15 / Gemini F4). · `libs/flows/brain_dialog.py:217`
 `register_redis_hook_globally(dp, storage) -> None` — Redis flush on startup/shutdown, preserving menu and session keys. · `libs/dev/redis_hooks.py:62`
 `register_runner(surface, runner) -> None` — Bind a surface's batch runner — the conductor calls it per topic. · `libs/flows/topic_turns.py:297`
 `register_surface(cfg) -> None` · `libs/llm/engine/normalizer_surface.py:69`
@@ -351,9 +351,11 @@
 ## reply
 `reply_and_autodelete(message, text, delay) -> None` — Reply with `text`, then schedule deletion of BOTH the reply and the · `libs/telegram/autodelete.py:20`
 `reply_line_suffix(reply_to_message_id, reply_quote, resolved) -> str | None` — The single INPUT-line reply suffix rule both group surfaces share (f8b · `libs/flows/delivered_refs.py:250`
+`reply_marker_params(reply_to_id, reply_targets, log_extra) -> ReplyParameters | None` — F2-12: honor [[REPLY:#id]] ONLY for an id the topic's INPUT exposed — · `libs/flows/group_confirm.py:205`
 `reply_ref_suffix(ref) -> str | None` — The INPUT-line suffix for a resolved reply: kind FILE -> · `libs/flows/delivered_refs.py:237`
 
 ## resolve
+`resolve_confirm_files(resolver, facts, log_extra) -> list[FilePair]` — The confirm's subject files via the seam's resolver ([] = text-only · `libs/flows/group_confirm.py:222`
 `resolve_delivered_refs(repo, chat_id, message_ids, log_extra) -> dict[int, DeliveredRef]` — Degrading READ twin of `record_delivered_ref` (post-work reviewer · `libs/flows/delivered_refs.py:213`
 `resolve_pending_row(proposals, data, chat_id, thread_id) -> ProposalRow | None` — f7 §4.5 step 1: the FSM stash first, the topic's latest pending row as · `libs/flows/observer_proposals.py:884`
 
@@ -364,7 +366,7 @@
 ## run
 `run_exclusive(key, coro_factory) -> None` — Spawn a supervised task that AWAITS the topic lock (f7 §4.5 step 4 — · `libs/flows/topic_turns.py:332`
 `run_once(bot, chat_id, process_manager, prompt, remember, tool_context, capture, route) -> tuple[str, str | None]` — Run one fresh Claude process behind a placeholder + waiting animation. · `libs/llm/engine/claude_runner.py:174`
-`run_topic_turn(deps, prompt, tool_context, log_extra, pending_input, failure_streak) -> TurnOutcome` — The AWAITED group-dialog seam (ф5а §4.2): the batch runner drives ONE · `libs/flows/brain_dialog.py:764`
+`run_topic_turn(deps, prompt, tool_context, log_extra, pending_input, failure_streak) -> TurnOutcome` — The AWAITED group-dialog seam (ф5а §4.2): the batch runner drives ONE · `libs/flows/brain_dialog.py:820`
 
 ## send
 `send(telegram_id, question, remember, on_init, tool_context, media, capture) -> AsyncGenerator[StreamEvent]` · `libs/llm/engine/claude_process_manager.py:475`
@@ -488,7 +490,7 @@
 `ensure_personal_topic(group_id, key, name, icon_custom_emoji_id) -> int` · `libs/topics/topic_service.py:190`
 `escalate(source, cause, line) -> None` · `libs/vision/escalation.py:35`
 `extract_montage(in_path, frames, timeout_s) -> Path` — Run ffmpeg off the loop → ONE montage JPEG in /tmp. Raise VideoExtractError · `libs/vision/frames.py:80`
-`feed_input(deps, prompt, tool_context, log_extra) -> None` — in_dialog → normalizing, then fire_and_forget_stream(_turn_task). The · `libs/flows/brain_dialog.py:406`
+`feed_input(deps, prompt, tool_context, log_extra) -> None` — in_dialog → normalizing, then fire_and_forget_stream(_turn_task). The · `libs/flows/brain_dialog.py:435`
 `fire_and_forget_stream(coro, tid, name) -> None` · `libs/llm/engine/claude_runner.py:64`
 `flood_wait(seconds) -> str` · `libs/templates/topic_group.py:31`
 `flush_pending_on_startup() -> None` — Re-run every topic that still has buffered lines after a restart (D2). · `libs/flows/topic_turns.py:347`
@@ -502,7 +504,7 @@
 `jump_link(group_id, thread_id) -> str` — Deep link into a private-supergroup topic (members only). · `libs/telegram/board_card.py:41`
 `latinize_uzbek(text) -> str` — Replace every Cyrillic character with its Uzbek-Latin form. · `libs/core/uzbek_latin.py:117`
 `leave_claude_surface(tid, managers, operator_id, after, capture_outcome) -> None` — Unified catch-all cleanup (design §4.1/§2.3): cancel the in-flight runner · `libs/llm/engine/claude_runner.py:281`
-`lift_pending_confirm_keyboards(proposals, sender, chat_id, thread_id) -> None` — F2-53 §4 first half: a new batch is being judged — lift every pending · `libs/flows/group_confirm.py:200`
+`lift_pending_confirm_keyboards(proposals, sender, chat_id, thread_id) -> None` — F2-53 §4 first half: a new batch is being judged — lift every pending · `libs/flows/group_confirm.py:238`
 `llm_processing_toast() -> str` · `libs/templates/flows.py:78`
 `log_claude_error(classified, event, fields) -> None` — ONE choke point for Claude-error logging (design §2.5): always · `libs/templates/claude_banners.py:49`
 `md_to_telegram_html(text) -> str` — Escape `text`, then convert the **bold** / *italic* / `code` subset, · `libs/telegram/markdown_html.py:57`
@@ -527,7 +529,7 @@
 `rebuild_from_files(group_id, thread_id, files) -> None` — Re-post each file by `file_id`. A stale id → a · `libs/topics/topic_service.py:264`
 `recompute(telegram_id) -> bool` · `libs/repositories/protocols.py:140`
 `report_window(kind) -> tuple[date, date]` — Inclusive (start, end) for a fixed window, in Tashkent business time. · `libs/reporting/report_window.py:30`
-`restore_pending_confirm_keyboards(proposals, sender, chat_id, thread_id, log_extra) -> int` — F2-53 §4 second half: the re-judged turn changed nothing (SILENT / a · `libs/flows/group_confirm.py:223`
+`restore_pending_confirm_keyboards(proposals, sender, chat_id, thread_id, log_extra) -> int` — F2-53 §4 second half: the re-judged turn changed nothing (SILENT / a · `libs/flows/group_confirm.py:261`
 `return_to_queue_fields_on_conn(conn, contact_id, status, available_from) -> None` · `libs/repositories/protocols.py:99`
 `reupload_once(limit) -> int` · `libs/files/reconcile.py:70`
 `route_vision_read(mime, category, surface) -> VisionRoute` · `libs/vision/route.py:76`
@@ -565,7 +567,7 @@
 `BlobStore` · `libs/storage/blob.py:9`
 `BloodType` — Blood type values stored in contacts. · `libs/models/enums.py:95`
 `BotDescriptionTemplates` — Texts for set_my_description — whole bot, not domain-specific. · `libs/templates/bot_description.py:6`
-`BrainTurnDeps` · `libs/flows/brain_dialog.py:128`
+`BrainTurnDeps` · `libs/flows/brain_dialog.py:147`
 `CalendarAct` · `libs/telegram/calendar.py:32`
 `CallBotConfig` — Call-bot domain settings (env prefix: CALL__). · `libs/core/config.py:18`
 `CaptureResult` — `capture_and_classify`'s labelled return (post-work type-design review #4) · `libs/files/capture.py:40`
@@ -593,7 +595,7 @@
 `DesignatedPresser` — The single finger a proposal's buttons wait for (f8a §4.1): the case duty · `libs/flows/observer_proposals.py:220`
 `DialogMeta` — Everything the recorder needs to open (find-or-create) one dialog. · `libs/llm/capture/model.py:75`
 `DialogOutcome` — A dialog's terminal verdict (`abandoned` is DERIVED, never written). · `libs/llm/capture/model.py:38`
-`DialogTarget` · `libs/flows/brain_dialog.py:95`
+`DialogTarget` · `libs/flows/brain_dialog.py:107`
 `Disposition` — Disposition after a call — trainee's assessment of the contact. · `libs/models/enums.py:141`
 `DoctorOperatorPool` — The doctor-operator pool (ф5). Own semaphore so a doctor's interrogation · `libs/llm/engine/claude_pool.py:54`
 `DocumentFacts` · `libs/llm/engine/document_reader.py:63`
@@ -625,7 +627,7 @@
 `MediaAttachment` — One in-memory file handed DIRECTLY to the model as a streaming-input · `libs/llm/engine/claude_process_manager.py:81`
 `MrzVerdict` · `libs/core/mrz.py:17`
 `ObserverProposalKind` — What the observer proposed — the fate table's analytics key. · `libs/flows/observer_proposals.py:49`
-`ObserverSeam` — The GROUP-observer bundle (f8b design §4.7): the engine consumes · `libs/flows/brain_dialog.py:118`
+`ObserverSeam` — The GROUP-observer bundle (f8b design §4.7): the engine consumes · `libs/flows/brain_dialog.py:130`
 `ObserverTemplates` — Observer proposal display strings (RU/UZ pairs). · `libs/templates/observer.py:11`
 `ObzvonGateReader` — Obzvon discipline gate — implemented in potential/, consumed by call_bot. · `libs/repositories/protocols.py:129`
 `OverdueTopic` · `libs/topics/topic_service.py:125`
@@ -648,7 +650,7 @@
 `ProposalSweepSide` — The scheduled_jobs sweeps. · `libs/flows/observer_protocols.py:133`
 `QaSurface` · `libs/models/qa_surface.py:14`
 `RelayOutPayload` — The RELAY_OUT row payload (f8b §4.7): typed at the repo boundary so an · `libs/flows/observer_proposals.py:159`
-`ReplyPosted` — What one posted brain reply looked like — handed to `on_reply_posted` · `libs/flows/brain_dialog.py:104`
+`ReplyPosted` — What one posted brain reply looked like — handed to `on_reply_posted` · `libs/flows/brain_dialog.py:116`
 `ReportFile` — A built .xlsx ready to send as a Telegram document. · `libs/models/report_file.py:11`
 `ReportFileBuilder` · `libs/reporting/builder.py:17`
 `ReportTemplates` · `libs/templates/report.py:12`

@@ -8,12 +8,17 @@ returns). Split out of `brain_dialog` (the 1000-line cap) — fix-2."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from collections.abc import Awaitable, Callable
+from typing import TYPE_CHECKING, Any
 
 import structlog
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import (
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    ReplyParameters,
+)
 
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.telegram.colored_button import styled_button
@@ -23,7 +28,7 @@ from libs.telegram.media_albums import FilePair, input_media_for, partition_for_
 from libs.templates.flows import FlowPrompts
 
 if TYPE_CHECKING:
-    from aiogram.types import Message, ReplyParameters
+    from aiogram.types import Message
 
     from libs.flows.observer_protocols import ProposalStateReader
     from libs.telegram.group_sender import GroupSender
@@ -195,6 +200,39 @@ async def _send_one_file(
     if kind == "video":
         return await bot.send_video(video=file_id, **common)  # type: ignore[arg-type]
     return await bot.send_document(document=file_id, **common)  # type: ignore[arg-type]
+
+
+def reply_marker_params(
+    reply_to_id: int | None,
+    reply_targets: frozenset[int],
+    log_extra: dict[str, Any],
+) -> ReplyParameters | None:
+    """F2-12: honor [[REPLY:#id]] ONLY for an id the topic's INPUT exposed —
+    the authorized_by_message_id precedent; foreign/invented → ignore + WARN."""
+    if reply_to_id is None:
+        return None
+    if reply_to_id not in reply_targets:
+        logger.warning(
+            "brain_dialog_reply_rejected", reply_to_id=reply_to_id, **log_extra
+        )
+        return None
+    return ReplyParameters(message_id=reply_to_id, allow_sending_without_reply=True)
+
+
+async def resolve_confirm_files(
+    resolver: Callable[[str | None], Awaitable[list[FilePair]]] | None,
+    facts: str | None,
+    log_extra: dict[str, Any],
+) -> list[FilePair]:
+    """The confirm's subject files via the seam's resolver ([] = text-only
+    confirm). A resolver failure never blocks the confirm — human-first."""
+    if resolver is None:
+        return []
+    try:
+        return await resolver(facts)
+    except Exception:
+        logger.exception("brain_dialog_confirm_files_failed", **log_extra)
+        return []
 
 
 async def lift_pending_confirm_keyboards(

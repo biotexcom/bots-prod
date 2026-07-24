@@ -195,6 +195,11 @@
   `lift_pending_confirm_keyboards` / `restore_pending_confirm_keyboards` are the
   §4 pair a batch runner drives around a re-judged turn: lift before the turn,
   restore only on POSTED/SILENT (a FAILED turn leaves them lifted for the retry).
+  Two pure engine helpers live here too (they are F2-53/F2-12 machinery, and
+  `brain_dialog` sits at its cap): `reply_marker_params(reply_to_id, targets,
+  log_extra)` validates a `[[REPLY:#id]]` against the ids the INPUT exposed
+  (foreign → None + WARN) and `resolve_confirm_files(resolver, facts, log_extra)`
+  runs the seam's file resolver, degrading to a text-only confirm on failure.
 - **Extension points:** the poster's shape dispatch (`_send_one_file` covers the
   photo/video/document 3-way) and the keyboard builder. A NEW group affordance
   belongs here, never inlined into `brain_dialog` (that file sits at its

@@ -28,7 +28,12 @@ from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.types import (
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+    ReplyParameters,
+)
 
 from libs.core.i18n import current_lang
 from libs.core.uzbek_latin import guard_uzbek_latin
@@ -36,6 +41,12 @@ from libs.flows.brain_markers import (
     parse_reply_markers,
     scrub_marker_fragments,
     split_silent_line,
+)
+from libs.flows.group_confirm import (
+    group_confirm_keyboard,
+    post_group_confirm,
+    reply_marker_params,
+    resolve_confirm_files,
 )
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.flows.topic_turns import TurnOutcome
@@ -58,6 +69,7 @@ from libs.middleware.dialog.content_filter import (
 from libs.telegram.colored_button import styled_button
 from libs.telegram.llm_message import send_llm_text
 from libs.telegram.markdown_html import md_to_telegram_html
+from libs.telegram.media_albums import FilePair
 from libs.templates.claude_banners import (
     ClaudeBannerTemplates,
     ErrorCategory,
@@ -123,6 +135,13 @@ class ObserverSeam:
     never read — a dead field on a dedup type is worse than none)."""
 
     on_reply_posted: OnReplyPosted
+    # F2-53 §3: the confirm's evidence-file resolver (facts_raw → pairs). Doctor
+    # only — the lab's glance files are the operator's own visible messages
+    # (re-posting them would duplicate the screen), so it stays None there.
+    confirm_files: Callable[[str | None], Awaitable[list[FilePair]]] | None = None
+    # F2-12: the message ids the topic's INPUT exposed — the ONLY ids a
+    # [[REPLY:#id]] marker may anchor to (an invented id is a fabrication).
+    reply_targets: frozenset[int] = frozenset()
 
 
 @dataclass(frozen=True, slots=True)
@@ -253,10 +272,13 @@ def confirm_keyboard() -> InlineKeyboardMarkup:
 def _reply_keyboard(
     deps: BrainTurnDeps, *, is_confirm: bool
 ) -> InlineKeyboardMarkup | None:
-    """Confirm screens keep the 3-button row everywhere; a plain reply is
-    cancel-only on DM surfaces and BUTTONLESS under the observer — a question
-    is a plain message, real correspondence (f8b §4.10, row 22)."""
+    """A GROUP confirm wears the ONE blue «Подтвердить» (F2-53 §3); DM confirms
+    keep the 3-button row. A plain reply is cancel-only on DM surfaces and
+    BUTTONLESS under the observer — a question is a plain message, real
+    correspondence (f8b §4.10, row 22)."""
     if is_confirm:
+        if deps.observer_seam is not None:
+            return group_confirm_keyboard()
         return _confirm_keyboard()
     return None if deps.observer_seam is not None else _cancel_keyboard()
 
@@ -305,10 +327,12 @@ async def _send_reply(
     body: str,
     keyboard: InlineKeyboardMarkup | None,
     photo_id: str | None,
+    reply_parameters: ReplyParameters | None = None,
 ) -> list[int]:
     """Send the turn's reply; a whitelisted [[PHOTO:]] rides as a photo with
     the body as HTML caption (over-1024 caption → bare photo + text follow-up
-    carrying the keyboard). Returns every sent message id in order."""
+    carrying the keyboard). `reply_parameters` (F2-12) anchors the FIRST sent
+    message. Returns every sent message id in order."""
     if photo_id is None:
         msgs = await send_llm_text(
             deps.bot,
@@ -317,6 +341,7 @@ async def _send_reply(
             reply_markup=keyboard,
             message_thread_id=deps.target.thread_id,
             sender=deps.group_sender,
+            reply_parameters=reply_parameters,
         )
         return [m.message_id for m in msgs]
     caption = md_to_telegram_html(body)
@@ -327,9 +352,10 @@ async def _send_reply(
             caption=caption,
             parse_mode="HTML",
             reply_markup=keyboard,
+            reply_parameters=reply_parameters,
         )
         return [msg.message_id]
-    photo_msg = await _send_photo(deps, photo_id)
+    photo_msg = await _send_photo(deps, photo_id, reply_parameters=reply_parameters)
     msgs = await send_llm_text(
         deps.bot,
         deps.target.chat_id,
@@ -348,6 +374,7 @@ async def _send_photo(
     caption: str | None = None,
     parse_mode: str | None = None,
     reply_markup: InlineKeyboardMarkup | None = None,
+    reply_parameters: ReplyParameters | None = None,
 ) -> Message:
     """One photo out — through the flood-aware gateway for GROUP traffic
     (fix-1 F2-21), raw `bot` on DM surfaces."""
@@ -360,6 +387,7 @@ async def _send_photo(
             caption=caption,
             parse_mode=parse_mode,
             reply_markup=reply_markup,
+            reply_parameters=reply_parameters,
         )
     return await deps.bot.send_photo(
         chat_id=deps.target.chat_id,
@@ -368,6 +396,7 @@ async def _send_photo(
         parse_mode=parse_mode,
         reply_markup=reply_markup,
         message_thread_id=deps.target.thread_id,
+        reply_parameters=reply_parameters,
     )
 
 
@@ -636,6 +665,11 @@ async def _resolve_photo_marker(
     return photo_id
 
 
+def _seam_reply_targets(deps: BrainTurnDeps) -> frozenset[int]:
+    """The ids a [[REPLY:#id]] may anchor to — empty off the observer path."""
+    return deps.observer_seam.reply_targets if deps.observer_seam else frozenset()
+
+
 async def _turn_task_body(
     deps: BrainTurnDeps,
     *,
@@ -735,12 +769,34 @@ async def _turn_task_body(
         # toast/facts, same stale-overwrite semantics.
         await deps.state.update_data(confirm_body=body)
     keyboard = _reply_keyboard(deps, is_confirm=is_confirm)
+    reply_params = reply_marker_params(
+        parsed.reply_to_id, _seam_reply_targets(deps), log_extra
+    )
     # Send + record ids BEFORE reopening input (review [9]): while the state is
     # still `normalizing` the manager is content-blocked, so the id append
     # cannot race a new-message handler's own read-modify-write. A send failure
     # here is caught by _turn_task's last-resort guard, which reopens input —
     # the never-stranded invariant that transition-before-send used to carry.
-    msg_ids = await _send_reply(deps, body, keyboard, photo_id)
+    if is_confirm and deps.observer_seam is not None:
+        # F2-53 §3: a group confirm posts its SUBJECT files with the body and
+        # the single blue button; the keyboard carrier is the LAST id.
+        confirm_files = await resolve_confirm_files(
+            deps.observer_seam.confirm_files, facts, log_extra
+        )
+        msg_ids = await post_group_confirm(
+            deps.bot,
+            deps.group_sender,
+            deps.target.chat_id,
+            deps.target.thread_id,
+            body_md=body,
+            files=confirm_files,
+            keyboard=keyboard,
+            reply_parameters=reply_params,
+        )
+    else:
+        msg_ids = await _send_reply(
+            deps, body, keyboard, photo_id, reply_parameters=reply_params
+        )
     # f8b §4.10: observer questions are PERMANENT correspondence — never
     # tracked for ✅/◀ cleanup. Only confirm proposals (and every DM reply)
     # ride dialog_msg_ids. The fate hook still receives the ids (CLARIFY rows
