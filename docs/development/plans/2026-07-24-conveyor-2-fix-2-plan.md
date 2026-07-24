@@ -1257,6 +1257,14 @@ async def _resolve_confirm_files(
   byte-identical; only observer-seam tests change).
 - [ ] **Step 5:** commit `"fix-2 T6: engine — single blue confirm, confirm files, [[REPLY]] threading (F2-53/F2-12)"`.
 
+**Amended at Execute (2026-07-24):** the plan's two helpers written INLINE push
+`brain_dialog.py` to 1009 lines — over the 1000-line cap the plan's own constraint
+names (`test_size_ratchets.py` went red). Both moved into `group_confirm.py` with
+NARROW signatures (no `BrainTurnDeps`, so no import cycle): `reply_marker_params(
+reply_to_id, reply_targets, log_extra)` and `resolve_confirm_files(resolver, facts,
+log_extra)`; `brain_dialog` keeps a 3-line `_seam_reply_targets(deps)` accessor and
+lands at 992. Behaviour identical — same events, same degrade.
+
 **DoD:** DM keyboards untouched (`test_dm_default_keyboard_unchanged` green as-is);
 observer confirm = 1 blue button; reply threading validated. **Risk:** ripple in
 keyboard asserts — contained by running the whole flows dir.
