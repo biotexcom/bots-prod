@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 1cd7773d · symbols 1000 · documented 211 · undocumented 789 -->
+<!-- generated: 8da32945 · symbols 1000 · documented 211 · undocumented 789 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -891,7 +891,7 @@
 `delete_cli_messages(bot, chat_id, cli_msg_ids) -> None` · `apps/potential/flows/text_input_cli.py:641`
 `delivered(message_id) -> str` · `apps/potential/mcp_producer_messages.py:155`
 `deviation_line(d) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:633`
-`dispatch_one(contact_id, send_id) -> bool` — True = SENT_TO_DOCTOR now exists (dispatched or already there). · `apps/potential/services/doctor_dispatch.py:195`
+`dispatch_one(contact_id, send_id) -> bool` — True = SENT_TO_DOCTOR now exists (dispatched or already there). · `apps/potential/services/doctor_dispatch.py:224`
 `disposition(events) -> str | None` · `apps/potential/services/report/event_query.py:97`
 `entered_col() -> str` · `apps/potential/services/report/templates/summary.py:93`
 `entry_token(disposition) -> str` · `apps/potential/services/report/templates/detail.py:46`
@@ -902,7 +902,7 @@
 `find_last_negative_event(events) -> CandidateEvent | None` — Find the LATEST negative event, with CONTACT_REJECTED priority. · `apps/potential/services/history_suggestion.py:168`
 `flew_col() -> str` · `apps/potential/services/report/templates/summary.py:109`
 `fly_ok_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:290`
-`forward_donor_slice(contact_id, verdict_payload) -> bool` — ф6 §4.7: forward the DONOR slice + the doctor-1 supplement to doctor 2. · `apps/potential/services/doctor_dispatch.py:366`
+`forward_donor_slice(contact_id, verdict_payload) -> bool` — ф6 §4.7: forward the DONOR slice + the doctor-1 supplement to doctor 2. · `apps/potential/services/doctor_dispatch.py:431`
 `funnel_label(col) -> str` · `apps/potential/services/report/templates/summary.py:124`
 `group_for_track(row, track_letter) -> PriorityGroup` · `apps/potential/services/track_state/priority.py:43`
 `icon_label(category) -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:33`
@@ -933,7 +933,7 @@
 `resolve_date(payload) -> date | None` · `apps/potential/services/report/event_query.py:113`
 `row(index, name, view, state_lines, is_new, program_icon) -> str` · `apps/potential/features/potential_pipeline/templates/list.py:108`
 `rows_to_cells(rows) -> list[list[object]]` · `apps/potential/services/report/detailed_rows.py:806`
-`run_sweep_once() -> int` — Re-dispatch every pending collected girl (ANALYSES_COLLECTED without a · `apps/potential/services/doctor_dispatch.py:298`
+`run_sweep_once() -> int` — Re-dispatch every pending collected girl (ANALYSES_COLLECTED without a · `apps/potential/services/doctor_dispatch.py:335`
 `safe_fetch_card(fetcher, contact_id, telegram_id) -> PotentialCardData | None` — Returns None if the contact was deleted between clicks (graceful no-op). · `apps/potential/services/safe_fetch.py:16`
 `scheduled(events, kind) -> bool` · `apps/potential/services/report/event_query.py:73`
 `search(passport_no, dob, phones, exclude_contact_id) -> list[IdentityCandidate]` · `apps/potential/services/identity_search.py:149`

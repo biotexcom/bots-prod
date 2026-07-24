@@ -185,12 +185,41 @@ async def drain_pending_dispatch_tasks() -> None:
 class DoctorDispatchService:
     """Reads the girl, routes her to her doctor, writes the SENT_TO_DOCTOR mark."""
 
-    __slots__ = ("_dispatcher", "_events", "_pool")
+    __slots__ = ("_dispatcher", "_events", "_forward_pages", "_pool", "_row_pages")
 
     def __init__(self, pool: asyncpg.Pool, dispatcher: DoctorDispatcher) -> None:
         self._pool = pool
         self._dispatcher = dispatcher
         self._events = CandidateEventsRepository(pool)
+        # F2-01 paging memory: the last reason each row/contact was paged for.
+        # APP-scoped service → one instance per process; a restart loses it, so
+        # at most ONE extra page per stuck row after a restart (accepted:
+        # architecture.md allows lossy process-local caches).
+        self._row_pages: dict[tuple[int, int], str] = {}
+        self._forward_pages: dict[int, str] = {}
+
+    def _page_row(
+        self,
+        pages: dict[Any, str],
+        key: Any,
+        event: str,
+        *,
+        reason: str,
+        exc: bool = False,
+        **fields: object,
+    ) -> None:
+        """F2-01 owner rule «а»: ONE page per stuck row — ERROR (page) on the
+        0→1 transition or a CHANGED reason, INFO on every repeat (the
+        conductor's `_log_runner_crash` precedent, topic_turns.py:505-519).
+        Event names are analytics keys — unchanged; only the level policy is."""
+        if pages.get(key) == reason:
+            logger.info(event, reason=reason, exc_info=exc or None, **fields)
+            return
+        pages[key] = reason
+        if exc:
+            logger.exception(event, reason=reason, **fields)
+        else:
+            logger.error(event, reason=reason, **fields)
 
     async def dispatch_one(self, *, contact_id: int, send_id: int) -> bool:
         """True = SENT_TO_DOCTOR now exists (dispatched or already there).
@@ -220,21 +249,25 @@ class DoctorDispatchService:
                 contact_id,
             )
             if row is None:
-                logger.error(
+                self._page_row(
+                    self._row_pages,
+                    (contact_id, send_id),
                     "doctor_dispatch_failed",
+                    reason="no_contact",
                     contact_id=contact_id,
                     send_id=send_id,
-                    reason="no_contact",
                 )
                 return False
             events = await self._events.get_for_contact(contact_id)
             program = compute_effective_program(row["program_type"], events)
             if program not in _VALID_PROGRAMS:
-                logger.error(
+                self._page_row(
+                    self._row_pages,
+                    (contact_id, send_id),
                     "doctor_dispatch_failed",
+                    reason="no_program",
                     contact_id=contact_id,
                     send_id=send_id,
-                    reason="no_program",
                 )
                 return False
             expected_duty = (
@@ -246,6 +279,7 @@ class DoctorDispatchService:
                     contact_id=contact_id,
                     send_id=send_id,
                 )
+                self._row_pages.pop((contact_id, send_id), None)  # re-arm
                 return True
             manager = await self._manager_pseudonym(contact_id)
             # ф6 T9: a re-take send dispatches a SECONDARY round (imprint card,
@@ -262,11 +296,13 @@ class DoctorDispatchService:
                     round_kind=round_kind,
                 )
             except DoctorNotConfiguredError:
-                logger.error(
+                self._page_row(
+                    self._row_pages,
+                    (contact_id, send_id),
                     "doctor_dispatch_failed",
+                    reason="not_configured",
                     contact_id=contact_id,
                     send_id=send_id,
-                    reason="not_configured",
                 )
                 return False
             await self._pool.execute(
@@ -293,6 +329,7 @@ class DoctorDispatchService:
                 case_id=result.case_id,
                 duty=result.duty,
             )
+            self._row_pages.pop((contact_id, send_id), None)  # re-arm
             return True
 
     async def run_sweep_once(self) -> int:
@@ -311,19 +348,34 @@ class DoctorDispatchService:
             try:
                 if await self.dispatch_one(contact_id=contact_id, send_id=send_id):
                     dispatched += 1
+                    self._row_pages.pop((contact_id, send_id), None)  # re-arm
                 elif now - collected_at > _STALE_AFTER:
-                    logger.error(
+                    self._page_row(
+                        self._row_pages,
+                        (contact_id, send_id),
                         "doctor_dispatch_stuck",
+                        reason="stuck",
                         contact_id=contact_id,
                         send_id=send_id,
                         pending_for_s=int((now - collected_at).total_seconds()),
                     )
-            except Exception:
-                logger.exception(
+            except Exception as exc:
+                self._page_row(
+                    self._row_pages,
+                    (contact_id, send_id),
                     "doctor_sweep_item_failed",
+                    reason=type(exc).__name__,
+                    exc=True,
                     contact_id=contact_id,
                     send_id=send_id,
                 )
+        # F2-01 re-arm: a row that LEFT the pending set forgets its page, so if
+        # it ever sticks again it pages as a fresh 0→1 (owner: «или НОВАЯ
+        # девушка застряла»).
+        pending_keys = {(r["contact_id"], r["send_id"]) for r in rows}
+        self._row_pages = {
+            k: v for k, v in self._row_pages.items() if k in pending_keys
+        }
         forwarded = await self._sweep_forwards(now)
         logger.info(
             "doctor_sweep_completed",
@@ -339,6 +391,10 @@ class DoctorDispatchService:
         donor_verdict dispatch. A row stuck past _STALE_AFTER escalates
         doctor_forward_stuck at ERROR (error topic)."""
         rows = await self._pool.fetch(_FORWARD_PENDING_SQL, now - _IN_FLIGHT_WINDOW)
+        pending_ids = {r["contact_id"] for r in rows}
+        self._forward_pages = {
+            k: v for k, v in self._forward_pages.items() if k in pending_ids
+        }
         forwarded = 0
         for row in rows:
             contact_id = row["contact_id"]
@@ -351,15 +407,24 @@ class DoctorDispatchService:
                     contact_id=contact_id, verdict_payload=payload
                 ):
                     forwarded += 1
+                    self._forward_pages.pop(contact_id, None)  # re-arm
                 elif now - verdict_at > _STALE_AFTER:
-                    logger.error(
+                    self._page_row(
+                        self._forward_pages,
+                        contact_id,
                         "doctor_forward_stuck",
+                        reason="stuck",
                         contact_id=contact_id,
                         pending_for_s=int((now - verdict_at).total_seconds()),
                     )
-            except Exception:
-                logger.exception(
-                    "doctor_forward_sweep_item_failed", contact_id=contact_id
+            except Exception as exc:
+                self._page_row(
+                    self._forward_pages,
+                    contact_id,
+                    "doctor_forward_sweep_item_failed",
+                    reason=type(exc).__name__,
+                    exc=True,
+                    contact_id=contact_id,
                 )
         return forwarded
 
@@ -377,8 +442,12 @@ class DoctorDispatchService:
             contact_id,
         )
         if send_id is None:
-            logger.error(
-                "doctor_forward_failed", contact_id=contact_id, reason="no_primary_send"
+            self._page_row(
+                self._forward_pages,
+                contact_id,
+                "doctor_forward_failed",
+                reason="no_primary_send",
+                contact_id=contact_id,
             )
             return False
         async with _dispatch_lock((contact_id, send_id)):
