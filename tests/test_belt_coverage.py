@@ -116,6 +116,21 @@ BELT_ROWS: tuple[BeltRow, ...] = (
         "",
         "",
     ),
+    BeltRow(
+        "anchor a reply when answering ONE concrete message (F2-12 smart reply)",
+        "doctor+lab",
+        "polygon_only",
+        "",
+        "",
+    ),
+    BeltRow(
+        "re-judge after new lines: unchanged → SILENT (button returns), "
+        "changed → new confirm (F2-53 §4)",
+        "doctor+lab",
+        "polygon_only",
+        "",
+        "",
+    ),
 )
 
 

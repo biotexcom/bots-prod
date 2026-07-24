@@ -19,6 +19,8 @@ _BRAIN_TEXT_SITES: tuple[tuple[str, str, int], ...] = (
     # _repost_round_verdict + _heal_verdict both post cv.text:
     ("apps/doctor/services/board_service.py", "md_to_telegram_html(cv.text)", 2),
     ("apps/potential/services/doctor_dispatch.py", "md_to_telegram_html(", 1),
+    # fix-2: the group confirm poster converts the brain body for captions.
+    ("libs/flows/group_confirm.py", "md_to_telegram_html(", 1),
 )
 
 _PENDING_FIX3 = (
