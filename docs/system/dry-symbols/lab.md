@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 36d17a96 · symbols 166 · documented 83 · undocumented 83 -->
+<!-- generated: 285cc036 · symbols 164 · documented 83 · undocumented 81 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:175`
@@ -44,7 +44,7 @@
 
 ## create
 `create_board_router() -> Router` · `apps/lab/features/board/handlers.py:86`
-`create_lab_dialog_router() -> Router` · `apps/lab/features/dialog/handlers.py:138`
+`create_lab_dialog_router() -> Router` · `apps/lab/features/dialog/handlers.py:121`
 `create_send(contact_id, lab_id, program, passport_file_id, passport_name, appointment_date, note_uz) -> int` · `apps/lab/adapters/lab_link.py:32`
 `create_send(lab_id, program, passport_file_id, contact_id, appointment_date, note_uz) -> int` — INSERT a send (status announced) + its `announced` event, atomically. · `apps/lab/repositories/lab_repo.py:72`
 `create_send(lab_id, program, passport_file_id, passport_name, contact_id, appointment_date, note_uz) -> int` — Insert a send and post its state-1 card into the lab board topic. Seeds · `apps/lab/services/send_service.py:112`
@@ -148,7 +148,6 @@
 `checking_header(n, m) -> str` · `apps/lab/features/board/templates.py:145`
 `classify_freshness(form_date, today) -> Freshness` — ≤14d FRESH · else TOO_OLD (rejected). Undated forms never reach here — · `apps/lab/services/slotting.py:26`
 `collecting_header(n, m) -> str` · `apps/lab/features/board/templates.py:149`
-`commit_failed() -> str` · `apps/lab/features/dialog/templates.py:13`
 `could_not_process() -> str` · `apps/lab/features/board/templates.py:127`
 `dead_letter_line() -> str` · `apps/lab/features/board/templates.py:111`
 `deviations(snap) -> list[tuple[str, Parameter]]` — Derived view: every filled slot's parameter whose flag is not normal, · `apps/lab/models/snapshot.py:109`
@@ -191,7 +190,6 @@
 `Freshness` — Form age vs today (fix-1 D4): single 14-day threshold. · `apps/lab/models/enums.py:46`
 `LabCardAction` · `apps/lab/features/board/callbacks.py:11`
 `LabConfig` · `apps/lab/config.py:18`
-`LabDialogTemplates` · `apps/lab/features/dialog/templates.py:11`
 `LabEventType` — Append-only event types in lab_events (snake_case analytics keys). · `apps/lab/models/enums.py:27`
 `LabPartner` · `apps/lab/repositories/lab_partners_repo.py:12`
 `LabProgram` — The girl's program — selects which required-analyses panel the board · `apps/lab/models/enums.py:7`

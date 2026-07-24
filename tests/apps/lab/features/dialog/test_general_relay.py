@@ -11,6 +11,7 @@ from apps.lab.features.dialog.handlers import (
     _DoctorTarget,
     _general_relay_body,
     _ManagerTarget,
+    _RelayPress,
     _resolve_relay_target,
 )
 from libs.flows.delivered_refs import DeliveredKind, DeliveredRef, DeliveredRefsRepo
@@ -173,14 +174,13 @@ async def test_general_relay_body_manager_dm_delivers_and_records() -> None:
         ) as wcf,
     ):
         await _general_relay_body(
+            _RelayPress(cfg=_CFG, proposals=proposals, row=_row()),
             bot,
-            _CFG,
             presser_id=500,
-            proposals=proposals,
-            row=_row(),
             payload=_payload("manager", files=True),
             target=_ManagerTarget(manager_id=4001),
             container=container,
+            sender=AsyncMock(),
         )
     dm.assert_awaited_once()
     assert dm.await_args is not None
@@ -213,11 +213,9 @@ async def test_general_relay_body_doctor_girl_bound_calls_dispatcher() -> None:
         AsyncMock(return_value=False),
     ):
         await _general_relay_body(
+            _RelayPress(cfg=_CFG, proposals=proposals, row=_row()),
             bot,
-            _CFG,
             presser_id=500,
-            proposals=proposals,
-            row=_row(),
             payload=_payload("doctor", files=True),
             target=_DoctorTarget(
                 origin=RelayOrigin(
@@ -229,6 +227,7 @@ async def test_general_relay_body_doctor_girl_bound_calls_dispatcher() -> None:
                 )
             ),
             container=container,
+            sender=AsyncMock(),
         )
     kw = dispatcher.deliver_manager_message.await_args.kwargs
     assert kw["contact_id"] == 99 and kw["duty"] == "donor_verdict"
@@ -254,11 +253,9 @@ async def test_general_relay_body_doctor_girl_less_posts_to_group_general() -> N
         AsyncMock(return_value=False),
     ):
         await _general_relay_body(
+            _RelayPress(cfg=_CFG, proposals=proposals, row=_row()),
             bot,
-            _CFG,
             presser_id=500,
-            proposals=proposals,
-            row=_row(),
             payload=_payload("doctor", files=True),
             target=_DoctorTarget(
                 origin=RelayOrigin(
@@ -270,6 +267,7 @@ async def test_general_relay_body_doctor_girl_less_posts_to_group_general() -> N
                 )
             ),
             container=container,
+            sender=sender,
         )
     sender.send_message.assert_awaited_once()
     assert sender.send_message.await_args.args[0] == -555  # the doctor group

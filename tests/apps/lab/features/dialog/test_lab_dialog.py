@@ -49,7 +49,6 @@ from libs.flows.topic_turns import (
 from libs.lab_link import CandidateLabSink
 from libs.telegram.group_sender import GroupSender
 from libs.templates.observer import ObserverTemplates
-from libs.templates.topic_group import TopicGroupTemplates
 from libs.topics.topic_service import GENERAL_THREAD_ID
 from tests.apps.lab.services.conftest import _instant
 from tests.mock_server.helpers import topic_storage_key
@@ -600,9 +599,11 @@ async def _run_confirm(
 
 async def test_confirm_commits_sink_first_no_final_post(mocks: _Mocks) -> None:
     # f8a §4.3 (clarify #6): ✅ writes the sink FIRST (lights the manager's
-    # badge), reposts NO final message (the operator's own words remain), and
-    # deletes the confirm screen + bot replies.
+    # badge) and reposts NO final message (the operator's own words remain).
+    # F2-53 §8: the pressed keyboard is STRIPPED, no group message is deleted.
     mocks.conductor = _real_conductor()
+    cb = _cb()
+    cb.message.message_id = 610
     await _run_confirm(
         mocks,
         MemoryStorage(),
@@ -615,9 +616,9 @@ async def test_confirm_commits_sink_first_no_final_post(mocks: _Mocks) -> None:
             "dialog_msg_ids": [600, 601],
             "initiator_id": 9001,
         },
+        cb=cb,
     )
     await _wait(lambda: mocks.sink.lab_message.await_count > 0)
-    mocks.bot.send_message.assert_not_awaited()  # no reposted final body
     mocks.sink.lab_message.assert_awaited_once_with(
         contact_id=101,
         send_id=5,
@@ -627,8 +628,10 @@ async def test_confirm_commits_sink_first_no_final_post(mocks: _Mocks) -> None:
         reply_to_message_id=333,
         created_by=9001,
     )
-    await _wait(lambda: mocks.bot.delete_messages.await_count > 0)
-    mocks.bot.delete_messages.assert_awaited()  # confirm screen + bot replies gone
+    # the pressed keyboard is stripped (via the real GroupSender → bot); nothing
+    # is deleted.
+    await _wait(lambda: mocks.bot.edit_message_reply_markup.await_count > 0)
+    mocks.bot.delete_messages.assert_not_awaited()
     await mocks.conductor.shutdown()
 
 
@@ -761,17 +764,15 @@ async def test_lab_press_with_buffered_lines_still_commits(mocks: _Mocks) -> Non
     assert all("нажал" not in ln.text for ln in queued)  # nothing re-queued
 
 
-async def test_lab_edit_button_answers_silently(mocks: _Mocks) -> None:
-    # ✏️ toast REMOVED (f7 locked rule 11) — a legal OPERATOR's edit is silent.
-    container = make_async_container(_Deps(mocks))
-    handler = _handler(create_lab_dialog_router().callback_query, "on_lab_edit")
-    cb = _cb()
-    try:
-        async with container() as req:
-            await handler(cb, state=_state(MemoryStorage()), dishka_container=req)
-    finally:
-        await container.close()
-    cb.answer.assert_not_awaited()
+def test_lab_edit_and_cancel_handlers_are_gone() -> None:
+    # F2-53 §5: the ✏️/◀ proposal-card world retires in groups — only CONFIRM
+    # survives on the lab router; nothing deletes a group message.
+    from pathlib import Path
+
+    src = Path("apps/lab/features/dialog/handlers.py").read_text(encoding="utf-8")
+    assert "FlowStepAction.EDIT" not in src
+    assert "FlowStepAction.CANCEL" not in src
+    assert "delete_messages" not in src
 
 
 async def test_lab_confirm_refused_for_non_operator(mocks: _Mocks) -> None:
@@ -793,37 +794,6 @@ async def test_lab_confirm_refused_for_non_operator(mocks: _Mocks) -> None:
         )
     mocks.sink.lab_message.assert_not_awaited()  # nothing committed
     assert any(e["event"] == "lab_press_refused_not_operator" for e in logs)
-
-
-async def test_lab_cancel_refused_for_non_operator(mocks: _Mocks) -> None:
-    mocks.lab_partners.is_operator.return_value = False
-    state = _state(MemoryStorage())
-    await state.set_state(BrainDialogSG.in_dialog)
-    await state.set_data({"send_id": 5, "dialog_msg_ids": [600], "initiator_id": 9001})
-    container = make_async_container(_Deps(mocks))
-    handler = _handler(create_lab_dialog_router().callback_query, "on_lab_cancel")
-    cb = _cb()
-    try:
-        async with container() as req:
-            await handler(cb, state=state, dishka_container=req)
-    finally:
-        await container.close()
-    cb.answer.assert_awaited_once_with(text=TopicGroupTemplates.no_access())
-    mocks.proposals.set_fate.assert_not_awaited()  # nothing cancelled
-    mocks.bot.delete_messages.assert_not_awaited()  # drafts untouched
-
-
-async def test_lab_edit_refused_for_non_operator(mocks: _Mocks) -> None:
-    mocks.lab_partners.is_operator.return_value = False
-    container = make_async_container(_Deps(mocks))
-    handler = _handler(create_lab_dialog_router().callback_query, "on_lab_edit")
-    cb = _cb()
-    try:
-        async with container() as req:
-            await handler(cb, state=_state(MemoryStorage()), dishka_container=req)
-    finally:
-        await container.close()
-    cb.answer.assert_awaited_once_with(text=TopicGroupTemplates.no_access())
 
 
 async def test_lab_confirm_on_general_thread_logs_and_drops(mocks: _Mocks) -> None:
@@ -950,16 +920,17 @@ async def test_lab_state_lines_ride_first_turn_prompt(
     mocks.proposals.pending_for_topic.assert_any_await(GROUP_ID, THREAD)
 
 
-async def test_lab_confirm_deletes_at_press_and_writes_fate(
+async def test_lab_confirm_strips_keyboard_and_writes_fate(
     mocks: _Mocks,
 ) -> None:
-    # Owner revision 2026-07-18: ✅ DELETES the whole screen AT the press
-    # (drafts + pressed confirm + tool-posted proposal), then the locked body
-    # sinks and writes the row's CONFIRMED fate. No final post, no sent-stamp.
+    # F2-53 §8: ✅ STRIPS the pressed confirm's keyboard (never deletes a group
+    # message), then the locked body sinks and writes the row's CONFIRMED fate.
     mocks.conductor = _real_conductor()
     mocks.proposals.get.return_value = _prow(3)
     mocks.proposals.pending_by_msg_id.return_value = _prow(3)  # pressed msg is it
     mocks.proposals.chain_first_payload.return_value = {"body": "Javob tayyor"}
+    cb = _cb()
+    cb.message.message_id = 610
     await _run_confirm(
         mocks,
         MemoryStorage(),
@@ -972,51 +943,21 @@ async def test_lab_confirm_deletes_at_press_and_writes_fate(
             "initiator_id": 9001,
             "pending_proposal_id": 3,
         },
+        cb=cb,
     )
-    # delete-at-press: [600, 601] drafts + the pressed/proposal message 610
-    assert mocks.bot.delete_messages.await_args.args == (GROUP_ID, [600, 601, 610])
+    # F2-53 §8: the pressed keyboard is stripped (via the real GroupSender →
+    # bot.edit_message_reply_markup); nothing is deleted.
+    await _wait(lambda: mocks.bot.edit_message_reply_markup.await_count > 0)
+    strip = mocks.bot.edit_message_reply_markup.await_args
+    assert strip.kwargs["message_id"] == 610 and strip.kwargs["reply_markup"] is None
+    mocks.bot.delete_messages.assert_not_awaited()
     await _wait(lambda: mocks.proposals.set_fate.await_count > 0)
     fate_call = mocks.proposals.set_fate.await_args
     assert fate_call.args[0] == 3
     assert fate_call.args[1] is ProposalFate.CONFIRMED
     assert fate_call.kwargs["actor_id"] == 9001
-    mocks.bot.edit_message_text.assert_not_awaited()  # no stamp edit
     mocks.bot.send_message.assert_not_awaited()  # no reposted final body
     await mocks.conductor.shutdown()
-
-
-async def test_lab_cancel_writes_cancelled_fate(mocks: _Mocks) -> None:
-    # Owner revision 2026-07-18: ◀ deletes the screen at the press; the fate
-    # write runs under the topic lock (a racing ✅ body finishes first).
-    mocks.conductor = _real_conductor()
-    mocks.proposals.get.return_value = _prow(4)
-    state = _state(MemoryStorage())
-    await state.set_state(BrainDialogSG.in_dialog)
-    await state.set_data(
-        {
-            "send_id": 5,
-            "dialog_msg_ids": [600],
-            "initiator_id": 9001,
-            "pending_proposal_id": 4,
-        }
-    )
-    container = make_async_container(_Deps(mocks))
-    handler = _handler(create_lab_dialog_router().callback_query, "on_lab_cancel")
-    cb = _cb()
-    try:
-        async with container() as req:
-            await handler(cb, state=state, dishka_container=req)
-            await _wait(lambda: mocks.proposals.set_fate.await_count > 0)
-    finally:
-        await mocks.conductor.shutdown()
-        await container.close()
-    fate_call = mocks.proposals.set_fate.await_args
-    assert fate_call is not None
-    assert fate_call.args[0] == 4
-    assert fate_call.args[1] is ProposalFate.CANCELLED
-    # delete-at-press: the drafts + the pressed message left immediately
-    assert cb.bot.delete_messages.await_args.args == (GROUP_ID, [600, 610])
-    assert await state.get_state() is None
 
 
 async def test_lab_outdated_press_strips_and_toasts(mocks: _Mocks) -> None:
@@ -1055,62 +996,6 @@ async def test_lab_outdated_press_strips_and_toasts(mocks: _Mocks) -> None:
     assert strip.kwargs["reply_markup"] is None
     cb.answer.assert_awaited_once_with(text=ObserverTemplates.outdated_toast())
     await mocks.conductor.shutdown()
-
-
-async def test_lab_confirm_delete_includes_evidence_album_ids(mocks: _Mocks) -> None:
-    # f8b post-work (coverage twin of the doctor test): the lab ✅ merges the
-    # topic's tracked album ids into the delete-at-press sweep.
-    mocks.conductor = _real_conductor()
-    mocks.proposals.get.return_value = _prow(3)
-    mocks.proposals.pending_by_msg_id.return_value = _prow(3)
-    mocks.proposals.chain_first_payload.return_value = {"body": "Javob tayyor"}
-    mocks.proposals.album_ids_for_topic.return_value = [701, 702]
-    await _run_confirm(
-        mocks,
-        MemoryStorage(),
-        {
-            "send_id": 5,
-            "contact_id": 101,
-            "confirm_body": "Javob tayyor",
-            "confirm_facts": '{"text_ru": "Ответ готов"}',
-            "dialog_msg_ids": [600, 601],
-            "initiator_id": 9001,
-            "pending_proposal_id": 3,
-        },
-    )
-    assert mocks.bot.delete_messages.await_args.args == (
-        GROUP_ID,
-        [600, 601, 610, 701, 702],
-    )
-    await mocks.conductor.shutdown()
-
-
-async def test_lab_cancel_delete_includes_evidence_album_ids(mocks: _Mocks) -> None:
-    # f8b post-work: the ◀ twin — tracked album ids ride the cancel delete too.
-    mocks.conductor = _real_conductor()
-    mocks.proposals.get.return_value = _prow(4)
-    mocks.proposals.album_ids_for_topic.return_value = [703]
-    state = _state(MemoryStorage())
-    await state.set_state(BrainDialogSG.in_dialog)
-    await state.set_data(
-        {
-            "send_id": 5,
-            "dialog_msg_ids": [600],
-            "initiator_id": 9001,
-            "pending_proposal_id": 4,
-        }
-    )
-    container = make_async_container(_Deps(mocks))
-    handler = _handler(create_lab_dialog_router().callback_query, "on_lab_cancel")
-    cb = _cb()
-    try:
-        async with container() as req:
-            await handler(cb, state=state, dishka_container=req)
-            await _wait(lambda: mocks.proposals.set_fate.await_count > 0)
-    finally:
-        await mocks.conductor.shutdown()
-        await container.close()
-    assert cb.bot.delete_messages.await_args.args == (GROUP_ID, [600, 610, 703])
 
 
 async def test_girl_topic_reply_reference_rides_the_line(
@@ -1157,10 +1042,10 @@ async def test_lab_general_relay_confirm_delivers_via_dm(mocks: _Mocks) -> None:
     row = _relay_row(6)
     mocks.proposals.pending_by_msg_id.return_value = row
     mocks.proposals.get.return_value = row
-    mocks.proposals.album_ids_for_topic.return_value = []
     mocks.proposals.chain_first_payload.return_value = {"body": "javob"}
     mocks.delivered.recent_manager_senders.return_value = [4001]
     cb = _cb()
+    cb.message.message_id = 610
     cb.message.message_thread_id = None
     state = _state(MemoryStorage(), thread=None)
     await state.set_state(BrainDialogSG.in_dialog)
@@ -1182,7 +1067,10 @@ async def test_lab_general_relay_confirm_delivers_via_dm(mocks: _Mocks) -> None:
     assert "ответ" in dm.kwargs["text"]
     relay = mocks.proposals.record_relay_sent.await_args.args[1]
     assert relay["recipient"] == "manager"
-    mocks.bot.delete_messages.assert_awaited()  # delete-at-press ran
+    # F2-53 §8: the pressed keyboard is stripped, no group message is deleted.
+    strip = mocks.bot.edit_message_reply_markup.await_args
+    assert strip.kwargs["message_id"] == 610 and strip.kwargs["reply_markup"] is None
+    mocks.bot.delete_messages.assert_not_awaited()
 
 
 async def test_lab_general_relay_confirm_refuses_without_recipient(

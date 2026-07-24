@@ -213,7 +213,6 @@ _UZ_TEST_ALLOWLIST: frozenset[str] = frozenset(
     # missing UZ-branch test removes the entry; no NEW naked templates module.
     {
         "apps/call_bot/features/trainee/templates/archive.py",
-        "apps/lab/features/dialog/templates.py",
         "apps/potential/features/potential_pipeline/templates/doctor_1st_templates.py",
         "apps/potential/features/potential_pipeline/templates/track_d.py",
         "apps/potential/services/report/templates/caption.py",

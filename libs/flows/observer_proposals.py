@@ -244,9 +244,6 @@ class FateHookSeams:
 
     decision_presser: DesignatedPresser | None = None
     strip_keyboard: Callable[[int], Awaitable[None]] | None = None
-    # nos -> posted album message ids ([] on a tolerated Telegram failure — the
-    # seam impl logs it; the raise still stands, human-first).
-    post_evidence_album: Callable[[list[int]], Awaitable[list[int]]] | None = None
     # f8c row 27/29: an async reader of the topic FSM's `pending_files` stash — the
     # hook reads it at RAISE time (after the turn's updates landed) so a lab RELAY_OUT
     # carries the glance files it answers. Lab-only; None elsewhere.
@@ -482,28 +479,6 @@ class ObserverProposalsRepo:
             ids,  # the jsonb codec encodes the list; `::jsonb` keeps it an array
         )
 
-    async def album_ids_for_topic(
-        self, chat_id: int, thread_id: int | None
-    ) -> list[int]:
-        """Every tracked album message id of the topic whose proposal is still
-        deletable — fate NULL (pending) or SUPERSEDED (a discarded draft); rows
-        with a terminal confirmed/cancelled/expired fate drop out (C7). The
-        verdict record's album is untracked, so it is never returned here."""
-        recs = await self._pool.fetch(
-            f"SELECT payload -> 'album_msg_ids' AS ids"
-            f" FROM call_bot.observer_proposals WHERE {_TOPIC_WHERE}"
-            " AND payload ? 'album_msg_ids'"
-            " AND (fate IS NULL OR fate = $3)",
-            chat_id,
-            thread_id,
-            ProposalFate.SUPERSEDED.value,
-        )
-        ids: list[int] = []
-        for rec in recs:
-            raw = rec["ids"]
-            if isinstance(raw, list):
-                ids.extend(int(i) for i in raw)
-        return ids
 
     async def bump_wrong_role(self, pid: int) -> None:
         """Count a rights-refused ✅ press on this proposal (analytics)."""
@@ -812,11 +787,11 @@ def build_reply_fate_hook(
                 chat_id=chat_id,
                 thread_id=thread_id,
             )
-            # f8b §4.9 ALWAYS-SHOW-THE-FILE: a CONFIDENT decision confirm carries
-            # its basis file NUMBERS in `evidence_file_nos` — the seam resolves
-            # them to files and posts the album under the just-posted proposal.
+            # F2-53 §3: a CONFIDENT decision confirm now posts its evidence files
+            # IN the confirm (the engine's confirm_files seam) — the old
+            # under-proposal album retired. The C11 «cited nothing» WARN stays.
             if is_decision and confidence is ProposalConfidence.CONFIDENT:
-                await _post_evidence_album(proposals, seams, pid, facts)
+                _warn_if_no_evidence(pid, facts)
             if prev is not None:
                 await proposals.mark_superseded(prev.id, pid)
                 # f8a §4.4: strip the superseded proposal's keyboard the moment
@@ -846,50 +821,19 @@ def build_reply_fate_hook(
     return hook
 
 
-def _without_album_ids(payload: dict[str, Any]) -> dict[str, Any]:
-    """The payload minus its `album_msg_ids` bookkeeping key (C8 compare)."""
-    return {k: v for k, v in payload.items() if k != "album_msg_ids"}
-
-
-def collect_dialog_screen_ids(
-    data: dict[str, Any],
-    *,
-    pressed_msg_id: int,
-    proposal_msg_id: int | None,
-    album_ids: Sequence[int],
-) -> list[int]:
-    """The ONE ✅/◀ screen-cleanup collector (f8b grill 10): the FSM
-    `dialog_msg_ids` + the pressed message + the proposal message + every
-    tracked evidence-album id — deduped and sorted, so a delete removes the
-    whole screen INCLUDING albums (which live on the row, not the FSM)."""
-    ids: set[int] = {int(m) for m in data.get("dialog_msg_ids", [])}
-    ids.add(pressed_msg_id)
-    if proposal_msg_id is not None:
-        ids.add(proposal_msg_id)
-    ids.update(int(i) for i in album_ids)
-    return sorted(ids)
-
-
-async def _post_evidence_album(
-    proposals: ProposalRaiseSide,
-    seams: FateHookSeams,
-    pid: int,
-    facts: dict[str, Any],
-) -> None:
-    """Post a confident decision's evidence album under the just-posted
-    proposal and stamp its ids on the row (f8b §4.9). An empty
-    `evidence_file_nos` on a confident decision is a WARNING (C11 — the
-    always-show-the-file guarantee is analytics-visible, not enforced here)."""
+def _warn_if_no_evidence(pid: int, facts: dict[str, Any]) -> None:
+    """C11: a CONFIDENT decision confirm should cite its basis files in
+    `evidence_file_nos` (they now ride IN the confirm, F2-53 §3). An empty set is
+    analytics-visible, not enforced — WARN so «cited nothing» stays greppable."""
     nos = [n for n in facts.get("evidence_file_nos", []) if isinstance(n, int)]
     if not nos:
         logger.warning("observer_confirm_no_evidence", pid=pid)
-        return
-    if seams.post_evidence_album is None:
-        return
-    ids = await seams.post_evidence_album(nos)
-    if ids:
-        await proposals.record_album_msg_ids(pid, ids)
-        logger.info("observer_evidence_album_posted", pid=pid, count=len(ids))
+
+
+def _without_album_ids(payload: dict[str, Any]) -> dict[str, Any]:
+    """The payload minus its `album_msg_ids` bookkeeping key (C8 compare) — old
+    rows still carry the key even though fix-2 stopped writing it (F2-53 §3)."""
+    return {k: v for k, v in payload.items() if k != "album_msg_ids"}
 
 
 async def resolve_pending_row(

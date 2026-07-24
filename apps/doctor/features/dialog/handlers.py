@@ -15,11 +15,11 @@ never voids; the observer supersedes later.
 from __future__ import annotations
 
 import contextlib
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import structlog
-from aiogram import Bot, F, Router, flags
+from aiogram import F, Router, flags
 from aiogram.exceptions import (
     TelegramBadRequest,
 )
@@ -54,10 +54,8 @@ from libs.flows.brain_dialog import BrainDialogSG, confirm_turn
 from libs.flows.observer_proposals import (
     DesignatedPresser,
     ObserverProposalKind,
-    ProposalFate,
     ProposalPressSide,
     ProposalRow,
-    collect_dialog_screen_ids,
     resolve_pending_row,
     write_confirmed_fate,
 )
@@ -67,7 +65,6 @@ from libs.llm.capture.model import DialogOutcome
 from libs.llm.engine.claude_runner import leave_claude_surface
 from libs.llm.mcp.registry import ToolSignals
 from libs.models.enums import Surface
-from libs.telegram.delete_messages import delete_messages_chunked
 from libs.telegram.direct_address import is_direct_address
 from libs.templates.flows import FlowPrompts
 from libs.templates.observer import ObserverTemplates
@@ -216,174 +213,7 @@ def create_doctor_dialog_router() -> Router:
             proposals,
         )
 
-    @router.callback_query(
-        StateFilter(BrainDialogSG.in_dialog),
-        FlowStepCb.filter(F.step == FlowStepAction.EDIT),
-    )
-    @flags.callback_answer(pre=False)
-    @inject
-    async def on_doctor_edit(
-        cb: CallbackQuery,
-        state: FSMContext,
-        callback_answer: CallbackAnswer,
-        dialog: FromDishka[DoctorDialogService],
-        proposals: FromDishka[ProposalPressSide],
-    ) -> None:
-        await _run_doctor_edit(cb, state, callback_answer, dialog, proposals)
-
-    @router.callback_query(
-        StateFilter(BrainDialogSG.in_dialog),
-        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
-    )
-    @flags.callback_answer(pre=False)
-    @inject
-    async def on_doctor_cancel(
-        cb: CallbackQuery,
-        state: FSMContext,
-        callback_answer: CallbackAnswer,
-        dialog: FromDishka[DoctorDialogService],
-        manager: FromDishka[DoctorOperatorProcessManager],
-        proposals: FromDishka[ProposalPressSide],
-        conductor: FromDishka[TopicTurnConductor],
-    ) -> None:
-        await _run_doctor_cancel(
-            cb, state, callback_answer, dialog, manager, proposals, conductor
-        )
-
     return router
-
-
-async def _run_doctor_edit(
-    cb: CallbackQuery,
-    state: FSMContext,
-    callback_answer: CallbackAnswer,
-    dialog: DoctorDialogService,
-    proposals: ProposalPressSide,
-) -> None:
-    """✏️ under the SAME rights gate as ✅ (f8a §4.1 — the gate, not the topic
-    lock: ✏️ mutates nothing, so it needs no serialization): a wrong presser is
-    refused with a toast; a legal presser's ✏️ stays a silent no-op (the typed
-    correction remains the edit, A4 unchanged; the middleware auto-answers)."""
-    force_ru()
-    assert cb.message is not None
-    assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
-    assert cb.from_user is not None
-    topic = await dialog.case_for_topic(
-        chat_id=cb.message.chat.id, thread_id=cb.message.message_thread_id
-    )
-    if topic is None:
-        return  # topic gone mid-dialog: ungated silent no-op (as today)
-    data = await state.get_data()
-    await _press_gate(
-        cb,
-        callback_answer,
-        dialog=dialog,
-        proposals=proposals,
-        topic=topic,
-        data=data,
-        presser_id=cb.from_user.id,
-    )
-
-
-async def _run_doctor_cancel(
-    cb: CallbackQuery,
-    state: FSMContext,
-    callback_answer: CallbackAnswer,
-    dialog: DoctorDialogService,
-    manager: DoctorOperatorProcessManager,
-    proposals: ProposalPressSide,
-    conductor: TopicTurnConductor,
-) -> None:
-    """◀ — the SAME rights gate as ✅ (f8a §4.1), then delete-at-press (owner
-    revision 2026-07-18): the dialog messages leave the group immediately; the
-    fate write runs under the topic lock (`run_exclusive`), so a ◀ racing an
-    in-flight ✅ body waits for it and finds the row already resolved instead of
-    cancelling a committed decision (post-work reviewer blocker)."""
-    assert cb.bot is not None
-    assert cb.message is not None
-    assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
-    assert cb.from_user is not None
-    bot = cb.bot  # narrowed once — the closure below captures it
-    presser_id = cb.from_user.id
-    chat_id = cb.message.chat.id
-    data = await state.get_data()
-    case_id = int(data.get("case_id") or 0)
-    topic = await dialog.case_for_topic(
-        chat_id=chat_id, thread_id=cb.message.message_thread_id
-    )
-    if topic is not None:
-        gate = await _press_gate(
-            cb,
-            callback_answer,
-            dialog=dialog,
-            proposals=proposals,
-            topic=topic,
-            data=data,
-            presser_id=presser_id,
-        )
-        if gate is None:
-            return  # refused / stale / outdated — nothing cancelled
-        row: ProposalRow | None = gate[0]
-    else:
-        # topic gone mid-dialog: proceed UNGATED exactly as today.
-        row = await resolve_pending_row(
-            proposals,
-            data,
-            chat_id=chat_id,
-            thread_id=cb.message.message_thread_id,
-        )
-    # Delete-at-press (owner revision): every bot dialog message goes NOW,
-    # including the topic's tracked evidence-album ids (f8b §4.9).
-    album_ids = await proposals.album_ids_for_topic(
-        chat_id, cb.message.message_thread_id
-    )
-    await _delete_dialog_screen(
-        bot,
-        chat_id,
-        data,
-        pressed_msg_id=cb.message.message_id,
-        proposal_msg_id=row.proposal_msg_id if row is not None else None,
-        album_ids=album_ids,
-    )
-    key = TopicKey(chat_id=chat_id, thread_id=cb.message.message_thread_id)
-    flow_run_id = str(data.get("flow_run_id", ""))
-
-    async def _cancel_body() -> None:
-        if row is not None:
-            fresh = await proposals.get(row.id)
-            if fresh is not None and fresh.fate is not None:
-                # A racing ✅ body committed first (the sub-second double-tap
-                # window) and already closed the dialog — nothing to cancel.
-                logger.info(
-                    "observer_press_already_resolved",
-                    manager_id=presser_id,
-                    case_id=case_id,
-                    pid=row.id,
-                )
-                return
-            if fresh is not None:
-                await proposals.set_fate(
-                    fresh.id, ProposalFate.CANCELLED, actor_id=presser_id
-                )
-                logger.info(
-                    "observer_proposal_cancelled",
-                    pid=fresh.id,
-                    kind=fresh.kind.value,
-                    manager_id=presser_id,
-                )
-        await state.clear()
-        await leave_claude_surface(
-            case_id,
-            (manager,),
-            operator_id=int(data.get("initiator_id") or presser_id),
-        )
-        logger.info(
-            "doctor_dialog_cancelled",
-            case_id=case_id,
-            flow_run_id=flow_run_id,
-        )
-
-    conductor.run_exclusive(key, _cancel_body)
 
 
 def _required_presser(row: ProposalRow) -> DesignatedPresser | None:
@@ -428,6 +258,11 @@ async def _press_gate(
         fallback = await resolve_pending_row(
             proposals, data, chat_id=chat_id, thread_id=thread_id
         )
+        # F2-53 §8: strip the pressed keyboard (never delete a group message).
+        # This capped handler cannot hold a GroupSender (5-FromDishka cap +
+        # container.get pin — the fix-4 residual), so the strip is a raw bot edit
+        # exactly as the pre-fix-2 gate already did — one press-response edit, not
+        # the flood scenario F2-21 guards.
         with contextlib.suppress(TelegramBadRequest):
             await cb.bot.edit_message_reply_markup(
                 chat_id=chat_id, message_id=pressed_msg_id, reply_markup=None
@@ -525,29 +360,6 @@ async def _write_decision_fate(
         edited=edited,
         manager_id=presser_id,
     )
-
-
-async def _delete_dialog_screen(
-    bot: Bot,
-    chat_id: int,
-    data: dict[str, Any],
-    *,
-    pressed_msg_id: int,
-    proposal_msg_id: int | None,
-    album_ids: Sequence[int] = (),
-) -> int:
-    """Owner revision 2026-07-18 (delete-at-press): every bot dialog message —
-    the pressed confirm, the drafts, a relay's tool-posted proposal, and its
-    evidence album (f8b §4.9) — leaves the group the moment a press passes the
-    gate. Returns how many were deleted."""
-    ids = collect_dialog_screen_ids(
-        data,
-        pressed_msg_id=pressed_msg_id,
-        proposal_msg_id=proposal_msg_id,
-        album_ids=album_ids,
-    )
-    await delete_messages_chunked(bot, chat_id, ids)
-    return len(ids)
 
 
 async def _pending_or_drop(
@@ -660,28 +472,17 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
     }
     key = TopicKey(chat_id=cb.message.chat.id, thread_id=cb.message.message_thread_id)
 
-    # 3. Flash the toast, then DELETE-AT-PRESS (owner revision 2026-07-18):
-    # every bot dialog message — pressed confirm, drafts, a relay's tool-posted
-    # proposal — leaves the group NOW. The recording runs in the background and
-    # the presser never learns about it; a background failure pages the error
-    # topic and is repaired by a manual owner operation.
-    await _flash_toast(cb, callback_answer, data)
-    album_ids = await proposals.album_ids_for_topic(
-        message.chat.id, message.message_thread_id
-    )
-    deleted = await _delete_dialog_screen(
-        bot,
-        message.chat.id,
+    # 3. Acknowledge the press: flash the toast + STRIP the pressed keyboard
+    # (F2-53 §8: bot messages in groups are NEVER deleted — the dialog stays on
+    # screen, only its buttons lift). The recording runs in the background; a
+    # failure pages the error topic and is repaired by a manual owner operation.
+    await _ack_and_strip_press(
+        cb,
+        callback_answer,
+        message,
         data,
-        pressed_msg_id=message.message_id,
-        proposal_msg_id=row.proposal_msg_id,
-        album_ids=album_ids,
-    )
-    logger.info(
-        "observer_confirmation_deleted",
         kind=row.kind.value,
-        count=deleted,
-        **log_extra,
+        log_extra=log_extra,
     )
 
     tool_context = _tool_context(
@@ -790,10 +591,10 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
         )
 
     async def _close_dialog_after_failure(_category: str | None) -> None:
-        # Owner revision 2026-07-18: the screen is already gone (delete-at-
-        # press), so a failed recording cannot be retried from the group. Close
-        # the dialog; `confirm_turn` already paged the error topic, the pending
-        # row stays in the DB for the manual owner operation.
+        # F2-53 §8: the screen STAYS on-screen but its keyboard was stripped at
+        # the press, so a failed recording cannot be re-pressed from the group.
+        # Close the dialog; `confirm_turn` already paged the error topic, the
+        # pending row stays in the DB for the manual owner operation.
         await state.clear()
         await leave_claude_surface(
             case.id,
@@ -802,6 +603,28 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
         )
 
     conductor.run_exclusive(key, _confirm_body)
+
+
+async def _ack_and_strip_press(
+    cb: CallbackQuery,
+    callback_answer: CallbackAnswer,
+    message: Message,
+    data: dict[str, Any],
+    *,
+    kind: str,
+    log_extra: dict[str, Any],
+) -> None:
+    """F2-53 §8: acknowledge the ✅ — flash the pre-composed toast, then STRIP
+    the pressed keyboard (never delete a group message). The dialog stays on
+    screen; only its buttons lift. A raw bot edit (this capped handler holds no
+    GroupSender — the fix-4 residual): one press-response edit, not a flood."""
+    assert cb.bot is not None
+    await _flash_toast(cb, callback_answer, data)
+    with contextlib.suppress(TelegramBadRequest):
+        await cb.bot.edit_message_reply_markup(
+            chat_id=message.chat.id, message_id=message.message_id, reply_markup=None
+        )
+    logger.info("observer_confirm_keyboard_stripped", kind=kind, **log_extra)
 
 
 async def _flash_toast(

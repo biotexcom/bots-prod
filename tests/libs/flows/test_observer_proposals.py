@@ -586,73 +586,10 @@ def test_trigger_span_roundtrip_and_empty() -> None:
 
 
 @_db_test
-async def test_record_album_msg_ids_and_album_ids_for_topic(
-    test_pool: asyncpg.Pool,
-) -> None:
-    # A superseded row's album ids surface for cleanup; a confirmed row's drop.
-    repo = _repo(test_pool)
-    chat = next(_chat_ids)
-    pending = await _raise(repo, chat, kind=ObserverProposalKind.VERDICT)
-    await repo.record_album_msg_ids(pending, [901, 902])
-    superseded = await _raise(repo, chat, kind=ObserverProposalKind.VERDICT)
-    await repo.record_album_msg_ids(superseded, [903])
-    await repo.mark_superseded(superseded, pending)  # superseded fate
-    confirmed = await _raise(repo, chat, kind=ObserverProposalKind.RELAY_OUT)
-    await repo.record_album_msg_ids(confirmed, [999])
-    await repo.set_fate(confirmed, ProposalFate.CONFIRMED, actor_id=1)
-
-    ids = await repo.album_ids_for_topic(chat, 7)
-    assert set(ids) == {901, 902, 903}  # pending (NULL) + superseded, NOT confirmed
-
-
-def test_collect_dialog_screen_ids_merges_and_dedupes() -> None:
-    from libs.flows.observer_proposals import collect_dialog_screen_ids
-
-    ids = collect_dialog_screen_ids(
-        {"dialog_msg_ids": [10, 11, 20]},
-        pressed_msg_id=20,
-        proposal_msg_id=11,
-        album_ids=[11, 30, 30],
-    )
-    assert ids == [10, 11, 20, 30]  # deduped + sorted, all sources merged
-
-
-async def test_hook_posts_evidence_album_and_records_ids() -> None:
-    from libs.flows.brain_dialog import ReplyPosted
-    from libs.flows.observer_proposals import build_reply_fate_hook
-
-    repo = AsyncMock(spec=ObserverProposalsRepo)
-    repo.pending_of_kind.return_value = None
-    repo.insert_raise.return_value = 6
-    posted: list[list[int]] = []
-
-    async def _post_album(nos: list[int]) -> list[int]:
-        posted.append(nos)
-        return [701, 702]
-
-    hook = build_reply_fate_hook(
-        proposals=repo,
-        state=AsyncMock(),
-        surface="doctor_1st",
-        contact_id=1,
-        topic=(-100, 7),
-        model="m",
-        trigger_span=None,
-        seams=FateHookSeams(post_evidence_album=_post_album),
-    )
-    await hook(
-        ReplyPosted(
-            body="Вердикт: не годна.",
-            is_confirm=True,
-            facts_raw='{"kind": "verdict", "evidence_file_nos": [3, 5]}',
-            msg_ids=(11,),
-        )
-    )
-    assert posted == [[3, 5]]
-    repo.record_album_msg_ids.assert_awaited_once_with(6, [701, 702])
-
-
 async def test_hook_warns_on_confident_decision_without_evidence() -> None:
+    # F2-53 §3: the evidence album retired (files ride IN the confirm), but the
+    # C11 «cited nothing» WARN stayed inline — a confident decision with no
+    # `evidence_file_nos` is still analytics-visible.
     import structlog.testing
 
     from libs.flows.brain_dialog import ReplyPosted
@@ -662,9 +599,6 @@ async def test_hook_warns_on_confident_decision_without_evidence() -> None:
     repo.pending_of_kind.return_value = None
     repo.insert_raise.return_value = 6
 
-    async def _post_album(nos: list[int]) -> list[int]:
-        raise AssertionError("must not post an album with no evidence")
-
     hook = build_reply_fate_hook(
         proposals=repo,
         state=AsyncMock(),
@@ -673,7 +607,7 @@ async def test_hook_warns_on_confident_decision_without_evidence() -> None:
         topic=(-100, 7),
         model="m",
         trigger_span=None,
-        seams=FateHookSeams(post_evidence_album=_post_album),
+        seams=FateHookSeams(),
     )
     with structlog.testing.capture_logs() as logs:
         await hook(
@@ -685,7 +619,6 @@ async def test_hook_warns_on_confident_decision_without_evidence() -> None:
             )
         )
     assert any(e["event"] == "observer_confirm_no_evidence" for e in logs)
-    repo.record_album_msg_ids.assert_not_awaited()
 
 
 @_db_test

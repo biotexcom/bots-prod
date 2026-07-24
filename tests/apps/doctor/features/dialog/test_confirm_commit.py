@@ -363,10 +363,9 @@ async def test_press_resolves_pending_row_and_runs_confirm_under_lock() -> None:
     kwargs = mocks["board"].commit_verdict_surface.await_args.kwargs
     assert kwargs["case_id"] == _CASE_ID
     assert kwargs["verdict"].text == "Вердикт: сначала лечение."
-    # Owner revision 2026-07-18: the whole screen (601 + pressed 610) left the
-    # group AT the press; the record is a fresh post (no record_msg_id).
+    # F2-53 §8: the record is a fresh post; the pressed screen is never deleted.
     assert "record_msg_id" not in kwargs
-    assert cb.bot.delete_messages.await_args.args == (_GROUP, [601, 610])
+    cb.bot.delete_messages.assert_not_awaited()
     assert seen and seen[0].confirmed is True
     assert await state.get_state() is None  # the dialog is over
     await conductor.shutdown()
@@ -427,30 +426,37 @@ async def test_on_success_passes_evidence_pairs() -> None:
     await conductor.shutdown()
 
 
-async def test_press_delete_includes_evidence_album_ids() -> None:
-    # f8b §4.9 (grill 10): the topic's tracked evidence-album ids (incl. a
-    # superseded draft's) are deleted WITH the screen — one cleanup home.
-    mocks = _mocks(row=_row(kind=ObserverProposalKind.REPEAT_ENTRY))
-    mocks["proposals"].album_ids_for_topic.return_value = [701, 702]
+async def test_confirm_press_strips_keyboard_and_deletes_nothing() -> None:
+    # F2-53 §8: bot messages in groups are NEVER deleted — the press lifts the
+    # pressed keyboard and the dialog stays on screen.
+    mocks = _mocks()
     conductor = _conductor()
     seen: list[ToolContext] = []
-    state = await _state(MemoryStorage())  # dialog_msg_ids [601, 610]
-    container = make_async_container(_Deps(conductor=conductor, **mocks))
-    handler = _handler("on_doctor_confirm")
     cb = _cb()
-    async with container() as request:
-        with patch(f"{_MODULE}.confirm_turn", _fake_confirm_decision(seen)):
-            await handler(
-                cb, state=state, callback_answer=MagicMock(), dishka_container=request
-            )
-            await asyncio.sleep(0.05)
-    assert cb.bot.delete_messages.await_args.args == (_GROUP, [601, 610, 701, 702])
+    await _drive(cb, mocks, conductor, MemoryStorage(), seen, commits=True)
+    await _wait(lambda: mocks["board"].commit_verdict_surface.await_count > 0)
+    cb.bot.edit_message_reply_markup.assert_awaited_with(
+        chat_id=_GROUP, message_id=610, reply_markup=None
+    )
+    cb.bot.delete_messages.assert_not_awaited()
+    cb.bot.delete_message.assert_not_awaited()
     await conductor.shutdown()
 
 
-async def test_repeat_entry_success_deletes_all_including_pressed_confirm() -> None:
-    # f8a §4.3 (R3): a non-verdict decision leaves NOTHING bot-authored — the
-    # pressed confirm (610) is deleted TOO, unlike a verdict (edited-in-place).
+def test_edit_and_cancel_handlers_are_gone() -> None:
+    # F2-53 §5: the ✅/✏️/◀ proposal-card world retires in groups — only the
+    # CONFIRM press survives on the group router.
+    from pathlib import Path
+
+    src = Path("apps/doctor/features/dialog/handlers.py").read_text(encoding="utf-8")
+    assert "FlowStepAction.EDIT" not in src
+    assert "FlowStepAction.CANCEL" not in src
+    assert "delete_messages" not in src
+
+
+async def test_repeat_entry_decision_strips_keyboard_no_verdict_surface() -> None:
+    # F2-53 §8: a non-verdict decision commits with NO verdict surface and NO
+    # deletes — the pressed keyboard is stripped, the screen stays.
     mocks = _mocks(row=_row(kind=ObserverProposalKind.REPEAT_ENTRY))
     conductor = _conductor()
     seen: list[ToolContext] = []
@@ -469,8 +475,11 @@ async def test_repeat_entry_success_deletes_all_including_pressed_confirm() -> N
                 )
                 await asyncio.sleep(0.05)
     mocks["board"].commit_verdict_surface.assert_not_awaited()
-    assert cb.bot.delete_messages.await_args.args == (_GROUP, [601, 610])
-    assert any(e["event"] == "observer_confirmation_deleted" for e in logs)
+    cb.bot.delete_messages.assert_not_awaited()
+    cb.bot.edit_message_reply_markup.assert_awaited_with(
+        chat_id=_GROUP, message_id=610, reply_markup=None
+    )
+    assert any(e["event"] == "observer_confirm_keyboard_stripped" for e in logs)
     await conductor.shutdown()
 
 
@@ -519,8 +528,13 @@ async def test_press_on_missing_or_fated_row_strips_and_logs_stale() -> None:
         await _drive(cb, mocks, conductor, MemoryStorage(), seen, commits=True)
     assert not seen  # confirm_turn never ran
     mocks["board"].commit_verdict_surface.assert_not_awaited()
-    cb.bot.edit_message_reply_markup.assert_awaited_once()  # keyboard stripped
-    assert cb.bot.edit_message_reply_markup.await_args.kwargs["reply_markup"] is None
+    # F2-53 §8 + F2-21: the stale strip rides the flood-aware gateway, never a
+    # raw bot edit and never a delete.
+    cb.bot.edit_message_reply_markup.assert_awaited_once()
+    assert (
+        cb.bot.edit_message_reply_markup.await_args.kwargs["reply_markup"] is None
+    )
+    cb.bot.delete_messages.assert_not_awaited()
     assert any(e["event"] == "observer_confirm_stale_row" for e in logs)
     await conductor.shutdown()
 
@@ -673,7 +687,9 @@ async def test_outdated_message_press_toasts_and_strips() -> None:
     with structlog.testing.capture_logs() as logs:
         await _drive(cb, mocks, conductor, MemoryStorage(), seen, commits=True)
     cb.answer.assert_awaited_once_with(text=ObserverTemplates.outdated_toast())
+    # F2-21: the outdated strip rides the flood-aware gateway (555 pressed).
     cb.bot.edit_message_reply_markup.assert_awaited_once()
+    assert cb.bot.edit_message_reply_markup.await_args.kwargs["message_id"] == 555
     assert not seen
     assert any(e["event"] == "observer_outdated_press" for e in logs)
     await conductor.shutdown()
@@ -790,114 +806,6 @@ async def test_decision_success_writes_edited_confirmed_with_diff() -> None:
     await conductor.shutdown()
 
 
-async def test_cancel_writes_cancelled_fate() -> None:
-    mocks = _mocks()
-    conductor = _conductor()
-    state = await _state(MemoryStorage())
-    container = make_async_container(_Deps(conductor=conductor, **mocks))
-    handler = _handler("on_doctor_cancel")
-    cb = _cb()
-    async with container() as request:
-        await handler(
-            cb, state=state, callback_answer=MagicMock(), dishka_container=request
-        )
-        # the fate write runs OFF-handler under the topic lock — let it settle
-        await _wait(lambda: mocks["proposals"].set_fate.await_count > 0)
-    args = mocks["proposals"].set_fate.await_args
-    assert args.args == (_PID, ProposalFate.CANCELLED)
-    assert args.kwargs["actor_id"] == _DOCTOR_TG
-    # Delete-at-press: the screen (601 + pressed 610) left the group immediately.
-    assert cb.bot.delete_messages.await_args.args == (_GROUP, [601, 610])
-    assert await state.get_state() is None
-    await conductor.shutdown()
-
-
-async def test_cancel_after_committed_confirm_is_a_noop() -> None:
-    # Post-work reviewer BLOCKER pinned: a ◀ that raced an in-flight ✅ waits on
-    # the topic lock; when the row is already fated it cancels NOTHING (no
-    # CANCELLED overwrite, no double-close of the dialog).
-    from dataclasses import replace
-
-    mocks = _mocks()
-    fated = replace(_row(), fate=ProposalFate.CONFIRMED)
-    mocks["proposals"].get.return_value = fated  # the under-lock re-resolve
-    conductor = _conductor()
-    state = await _state(MemoryStorage())
-    container = make_async_container(_Deps(conductor=conductor, **mocks))
-    handler = _handler("on_doctor_cancel")
-    cb = _cb()
-    with structlog.testing.capture_logs() as logs:
-        async with container() as request:
-            await handler(
-                cb, state=state, callback_answer=MagicMock(), dishka_container=request
-            )
-            await _wait(
-                lambda: any(
-                    e["event"] == "observer_press_already_resolved" for e in logs
-                )
-            )
-    mocks["proposals"].set_fate.assert_not_awaited()
-    # the dialog state is left for the ✅ body's own cleanup — not double-cleared
-    assert await state.get_state() == BrainDialogSG.in_dialog.state
-    await conductor.shutdown()
-
-
-async def test_cancel_by_wrong_presser_refused_dialog_intact() -> None:
-    # f8a §4.1: ◀ shares the same rights GATE as ✅ — a wrong presser's cancel is
-    # refused, nothing is fated, the dialog stays open.
-    mocks = _mocks(row=_designated_row())
-    conductor = _conductor()
-    state = await _state(MemoryStorage())
-    container = make_async_container(_Deps(conductor=conductor, **mocks))
-    handler = _handler("on_doctor_cancel")
-    cb = _cb(from_id=_NURSE_TG)
-    async with container() as request:
-        await handler(
-            cb, state=state, callback_answer=MagicMock(), dishka_container=request
-        )
-    mocks["proposals"].set_fate.assert_not_awaited()
-    mocks["proposals"].bump_wrong_role.assert_awaited_once_with(_PID)
-    assert await state.get_state() == BrainDialogSG.in_dialog.state
-    await conductor.shutdown()
-
-
-async def test_edit_by_legal_presser_is_silent() -> None:
-    # ✏️ toast is REMOVED (locked rule 11) — a legal presser's edit is a silent
-    # no-op; the middleware auto-answers.
-    mocks = _mocks()
-    conductor = _conductor()
-    state = await _state(MemoryStorage())
-    container = make_async_container(_Deps(conductor=conductor, **mocks))
-    handler = _handler("on_doctor_edit")
-    cb = _cb()
-    async with container() as request:
-        await handler(
-            cb, state=state, callback_answer=MagicMock(), dishka_container=request
-        )
-    cb.answer.assert_not_awaited()
-    mocks["proposals"].bump_wrong_role.assert_not_awaited()
-    await conductor.shutdown()
-
-
-async def test_edit_by_wrong_presser_toasts() -> None:
-    # ✏️ shares the same rights GATE as ✅ — a wrong presser's edit gets the named toast.
-    mocks = _mocks(row=_designated_row())
-    conductor = _conductor()
-    state = await _state(MemoryStorage())
-    container = make_async_container(_Deps(conductor=conductor, **mocks))
-    handler = _handler("on_doctor_edit")
-    cb = _cb(from_id=_NURSE_TG)
-    async with container() as request:
-        await handler(
-            cb, state=state, callback_answer=MagicMock(), dishka_container=request
-        )
-    cb.answer.assert_awaited_once_with(
-        text=ObserverTemplates.press_owner_toast("Иванова Наталья")
-    )
-    mocks["proposals"].bump_wrong_role.assert_awaited_once_with(_PID)
-    await conductor.shutdown()
-
-
 async def test_tool_context_carries_the_speaker_map() -> None:
     mocks = _mocks()
     conductor = _conductor()
@@ -925,20 +833,3 @@ async def test_a_tool_refusal_writes_no_fate_and_closes_the_dialog() -> None:
     await conductor.shutdown()
 
 
-async def test_cancel_delete_includes_evidence_album_ids() -> None:
-    # f8b post-work (coverage twin of the ✅ test above): the ◀ cancel path
-    # merges the topic's tracked album ids into its delete too.
-    mocks = _mocks()
-    mocks["proposals"].album_ids_for_topic.return_value = [701, 702]
-    conductor = _conductor()
-    state = await _state(MemoryStorage())
-    container = make_async_container(_Deps(conductor=conductor, **mocks))
-    handler = _handler("on_doctor_cancel")
-    cb = _cb()
-    async with container() as request:
-        await handler(
-            cb, state=state, callback_answer=MagicMock(), dishka_container=request
-        )
-        await _wait(lambda: mocks["proposals"].set_fate.await_count > 0)
-    assert cb.bot.delete_messages.await_args.args == (_GROUP, [601, 610, 701, 702])
-    await conductor.shutdown()

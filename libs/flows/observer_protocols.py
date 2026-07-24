@@ -105,11 +105,6 @@ class ProposalPressSide(Protocol):
     async def record_relay_event_id(self, pid: int, event_id: int) -> None:
         """Stamp the produced doctor_message event id (resume-idempotent)."""
 
-    async def album_ids_for_topic(
-        self, chat_id: int, thread_id: int | None
-    ) -> list[int]:
-        """Every tracked album id of the topic's still-deletable proposals."""
-
 
 class ProposalStateReader(Protocol):
     """The STATE composers (dialog_service, lab runner)."""

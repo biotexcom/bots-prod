@@ -51,11 +51,9 @@ from libs.flows.delivered_refs import (
 from libs.flows.observer_proposals import (
     ObserverProposalKind,
     PendingGlanceFile,
-    ProposalFate,
     ProposalPressSide,
     ProposalRow,
     RelayOutPayload,
-    collect_dialog_screen_ids,
     parse_payload,
     resolve_pending_row,
     write_confirmed_fate,
@@ -66,7 +64,6 @@ from libs.lab_link import CandidateLabSink, RelayOrigin
 from libs.llm.capture.model import DialogOutcome
 from libs.llm.engine.claude_runner import leave_claude_surface
 from libs.models.enums import SpeakerRole, Surface
-from libs.telegram.delete_messages import delete_messages_chunked
 from libs.telegram.direct_address import is_direct_address
 from libs.telegram.dm_files import send_named_dm
 from libs.telegram.group_sender import GroupSender
@@ -94,29 +91,15 @@ class _DoctorTarget:
     origin: RelayOrigin
 
 
-async def _delete_dialog_screen(
-    bot: Bot,
-    proposals: ProposalPressSide,
-    group_id: int,
-    data: dict[str, Any],
-    *,
-    thread_id: int | None,
-    pressed_msg_id: int,
-    proposal_msg_id: int | None,
-) -> int:
-    """Delete-at-press (owner revision 2026-07-18): the screen + every bot
-    draft + the topic's tracked evidence-album ids (f8b §4.9) leave the group
-    NOW. Returns how many were deleted (mirrors the doctor-side
-    `_delete_dialog_screen`; shared here by ✅ and ◀)."""
-    album_ids = await proposals.album_ids_for_topic(group_id, thread_id)
-    ids = collect_dialog_screen_ids(
-        data,
-        pressed_msg_id=pressed_msg_id,
-        proposal_msg_id=proposal_msg_id,
-        album_ids=album_ids,
-    )
-    await delete_messages_chunked(bot, group_id, ids)
-    return len(ids)
+@dataclass(frozen=True, slots=True)
+class _RelayPress:
+    """The gate's resolved General-relay press subject — the config, the fate
+    repo and the pressed row travel together through the press + delivery seams
+    (fix-2: keeps both under the handlers.md §2 arg cap without a `noqa`)."""
+
+    cfg: LabConfig
+    proposals: ProposalPressSide
+    row: ProposalRow
 
 
 async def _retire_live_keyboards(
@@ -199,134 +182,14 @@ def create_lab_dialog_router() -> Router:
         sink: FromDishka[CandidateLabSink],
         manager: FromDishka[LabDialogProcessManager],
         conductor: FromDishka[TopicTurnConductor],
+        sender: FromDishka[GroupSender],
         dishka_container: AsyncContainer,
     ) -> None:
         await _run_lab_confirm(
-            cb, state, registry, sink, manager, conductor, dishka_container
+            cb, state, registry, sink, manager, conductor, sender, dishka_container
         )
-
-    @router.callback_query(
-        StateFilter(BrainDialogSG.in_dialog),
-        FlowStepCb.filter(F.step == FlowStepAction.EDIT),
-    )
-    @inject
-    async def on_lab_edit(
-        cb: CallbackQuery,
-        state: FSMContext,
-        registry: FromDishka[dict[int, LabConfig]],
-        dishka_container: AsyncContainer,
-    ) -> None:
-        # ✏️ operator-only (f8a §4.1): a non-operator's edit is refused with the
-        # no-access toast; a legal operator's ✏️ stays a silent no-op (the typed
-        # correction remains the edit; the middleware auto-answers).
-        force_uz()
-        assert cb.message is not None
-        assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
-        cfg = _cfg_for_chat(registry, cb.message.chat.id)
-        if cfg is None:
-            return
-        await _require_lab_operator(cb, cfg, dishka_container)
-
-    @router.callback_query(
-        StateFilter(BrainDialogSG.in_dialog),
-        FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
-    )
-    @inject
-    async def on_lab_cancel(
-        cb: CallbackQuery,
-        state: FSMContext,
-        registry: FromDishka[dict[int, LabConfig]],
-        manager: FromDishka[LabDialogProcessManager],
-        conductor: FromDishka[TopicTurnConductor],
-        dishka_container: AsyncContainer,
-    ) -> None:
-        await _run_lab_cancel(cb, state, registry, manager, conductor, dishka_container)
 
     return router
-
-
-async def _run_lab_cancel(
-    cb: CallbackQuery,
-    state: FSMContext,
-    registry: dict[int, LabConfig],
-    manager: LabDialogProcessManager,
-    conductor: TopicTurnConductor,
-    dishka_container: AsyncContainer,
-) -> None:
-    """◀ — operator gate, delete-at-press, then the fate write under the topic
-    lock (owner revision 2026-07-18 + post-work reviewer blocker): a ◀ racing an
-    in-flight ✅ body waits for it and finds the dialog already closed."""
-    assert cb.bot is not None
-    assert cb.message is not None
-    assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
-    assert cb.from_user is not None
-    bot = cb.bot  # narrowed once — the closure below captures it
-    cfg = _cfg_for_chat(registry, cb.message.chat.id)
-    if cfg is None:
-        logger.info("lab_cancel_dropped_no_config", chat_id=cb.message.chat.id)
-        return
-    # ◀ operator-only (f8a §4.1): a non-operator's cancel is refused BEFORE
-    # any fate write / draft delete.
-    if not await _require_lab_operator(cb, cfg, dishka_container):
-        return
-    data = await state.get_data()
-    presser_id = cb.from_user.id
-    proposals = await dishka_container.get(ProposalPressSide)
-    chat_id = cb.message.chat.id
-    thread_id = cb.message.message_thread_id
-    # Delete-at-press (owner revision 2026-07-18): the screen goes NOW,
-    # including the topic's tracked evidence-album ids (f8b §4.9).
-    await _delete_dialog_screen(
-        bot,
-        proposals,
-        cfg.group_id,
-        data,
-        thread_id=thread_id,
-        pressed_msg_id=cb.message.message_id,
-        proposal_msg_id=None,
-    )
-    key = TopicKey(chat_id=chat_id, thread_id=thread_id)
-
-    async def _cancel_body() -> None:
-        if await state.get_state() != BrainDialogSG.in_dialog.state:
-            logger.info(
-                "lab_confirm_already_committed",
-                lab_id=cfg.lab_id,
-                manager_id=presser_id,
-            )
-            return
-        await _write_cancel_fate(
-            proposals,
-            data,
-            chat_id=chat_id,
-            thread_id=thread_id,
-            actor_id=presser_id,
-        )
-        # f8c row 27: a ◀ on a glance-forked relay is the human outcome «cancelled»
-        # for every stashed file; the stash is cleared either way (twin of ✅).
-        for entry in data.get("pending_files", []):
-            parsed = PendingGlanceFile.parse(entry)
-            logger.info(
-                "lab_glance_evaluated",
-                category=parsed.category if parsed else None,
-                outcome="cancelled",
-            )
-        send_id = data.get("send_id")
-        await state.update_data(pending_files=[])
-        await state.clear()
-        await leave_claude_surface(
-            (-cfg.lab_id if send_id is None else int(send_id)),
-            (manager,),
-            operator_id=int(data.get("initiator_id") or presser_id),
-        )
-        logger.info(
-            "lab_dialog_cancelled",
-            lab_id=cfg.lab_id,
-            send_id=send_id,
-            flow_run_id=str(data.get("flow_run_id", "")),
-        )
-
-    conductor.run_exclusive(key, _cancel_body)
 
 
 async def _run_lab_confirm(
@@ -336,6 +199,7 @@ async def _run_lab_confirm(
     sink: CandidateLabSink,
     manager: LabDialogProcessManager,
     conductor: TopicTurnConductor,
+    sender: GroupSender,
     dishka_container: AsyncContainer,
 ) -> None:
     """✅ — commit-what-is-on-screen (f7 §4.5): gate the press, then run the
@@ -344,7 +208,6 @@ async def _run_lab_confirm(
     assert cb.message is not None
     assert cb.bot is not None
     assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
-    bot = cb.bot
     data = await state.get_data()
     gate = await _confirm_gate(cb, registry, dishka_container, data)
     if gate is None:
@@ -357,12 +220,11 @@ async def _run_lab_confirm(
         await _run_general_relay(
             cb,
             state,
-            cfg,
-            proposals,
-            row,
+            _RelayPress(cfg=cfg, proposals=proposals, row=row),
             conductor,
             dishka_container,
             manager,
+            sender,
         )
         return
     body = str(data.get("confirm_body") or "")
@@ -371,20 +233,15 @@ async def _run_lab_confirm(
         # rule 11: the old hint toast is dead).
         return
     force_uz()
-    # Delete-at-press (owner revision 2026-07-18): the confirm screen + every
-    # bot draft + tracked evidence-album ids (f8b §4.9) leave the group NOW; the
-    # recording runs behind the lock and the operator never learns about it
-    # (failures page the error topic).
-    deleted = await _delete_dialog_screen(
-        bot,
-        proposals,
-        cfg.group_id,
-        data,
-        thread_id=thread_id,
-        pressed_msg_id=cb.message.message_id,
-        proposal_msg_id=row.proposal_msg_id if row is not None else None,
-    )
-    logger.info("observer_confirmation_deleted", group_id=cfg.group_id, count=deleted)
+    # F2-53 §8: bot messages in groups are NEVER deleted — STRIP the pressed
+    # confirm's keyboard through the flood-aware gateway instead; the dialog
+    # stays on screen. The recording runs behind the lock and the operator never
+    # learns about it (failures page the error topic).
+    with contextlib.suppress(TelegramBadRequest):
+        await sender.edit_message_reply_markup(
+            cfg.group_id, cb.message.message_id, None
+        )
+    logger.info("observer_confirm_keyboard_stripped", group_id=cfg.group_id)
     key = TopicKey(chat_id=cb.message.chat.id, thread_id=thread_id)
 
     async def _confirm_body() -> None:
@@ -465,20 +322,20 @@ def _origin_of(ref: DeliveredRef | None) -> RelayOrigin | None:
 async def _run_general_relay(
     cb: CallbackQuery,
     state: FSMContext,
-    cfg: LabConfig,
-    proposals: ProposalPressSide,
-    row: ProposalRow,
+    press: _RelayPress,
     conductor: TopicTurnConductor,
     container: AsyncContainer,
     manager: LabDialogProcessManager,
+    sender: GroupSender,
 ) -> None:
     """f8c row 29 press side: resolve the recipient, refuse politely if it cannot
-    be resolved (screen + row survive), else delete-at-press and deliver under the
+    be resolved (screen + row survive), else strip-at-press and deliver under the
     topic lock."""
     assert cb.bot is not None
     assert cb.message is not None
     assert cb.from_user is not None
     assert not isinstance(cb.message, InaccessibleMessage)  # handlers.md §17
+    cfg, row = press.cfg, press.row
     bot = cb.bot
     presser_id = cb.from_user.id
     data = await state.get_data()
@@ -500,16 +357,14 @@ async def _run_general_relay(
         )
         return  # the screen + row survive — the operator names the addressee
     force_uz()
-    deleted = await _delete_dialog_screen(
-        bot,
-        proposals,
-        cfg.group_id,
-        data,
-        thread_id=None,
-        pressed_msg_id=cb.message.message_id,
-        proposal_msg_id=row.proposal_msg_id,
-    )
-    logger.info("observer_confirmation_deleted", group_id=cfg.group_id, count=deleted)
+    # F2-53 §8: an unresolvable recipient already refused above (keyboard intact
+    # for the retry); a resolved one STRIPS the pressed keyboard through the
+    # flood-aware gateway (the lab hard-enforces F2-21), never deletes.
+    with contextlib.suppress(TelegramBadRequest):
+        await sender.edit_message_reply_markup(
+            cfg.group_id, cb.message.message_id, None
+        )
+    logger.info("observer_confirm_keyboard_stripped", group_id=cfg.group_id)
     key = TopicKey(chat_id=chat_id, thread_id=None)
 
     async def _relay_body() -> None:
@@ -518,11 +373,11 @@ async def _run_general_relay(
             return
         try:
             await _general_relay_body(
-                bot, cfg, presser_id, proposals, row, payload, target, container
+                press, bot, presser_id, payload, target, container, sender
             )
         except Exception:
-            # delete-at-press already removed the screen — a delivery failure pages
-            # the error topic and is recovered by a manual owner op (no retry UX).
+            # the screen was stripped at the press — a delivery failure pages the
+            # error topic and is recovered by a manual owner op (no retry UX).
             logger.exception(
                 "lab_general_relay_failed", pid=row.id, recipient=payload.recipient
             )
@@ -546,17 +401,17 @@ async def _run_general_relay(
 
 
 async def _general_relay_body(
+    press: _RelayPress,
     bot: Bot,
-    cfg: LabConfig,
     presser_id: int,
-    proposals: ProposalPressSide,
-    row: ProposalRow,
     payload: RelayOutPayload,
     target: _ManagerTarget | _DoctorTarget,
     container: AsyncContainer,
+    sender: GroupSender,
 ) -> None:
     """Deliver the resolved lab General relay + write the bookkeeping (relay stamp,
     LAB_ANSWER refs, the doctor's open-question close, confirmed fate)."""
+    cfg, proposals, row = press.cfg, press.proposals, press.row
     text_ru = payload.text_ru or payload.text
     files = list(zip(payload.file_ids, payload.file_kinds, strict=False))
     delivered = await container.get(DeliveredRefsRepo)
@@ -586,7 +441,6 @@ async def _general_relay_body(
     else:
         # girl-less doctor delivery (R4 legal target): the doctor group's General.
         # RelayOrigin.parse guarantees doctor_group_id on the non-girl-bound branch.
-        sender = await container.get(GroupSender)
         assert target.origin.doctor_group_id is not None
         gid = target.origin.doctor_group_id
         msg = await sender.send_message(
@@ -729,28 +583,6 @@ async def _confirm_gate(
         )
         return None
     return cfg, thread_id, presser_id, proposals, row
-
-
-async def _write_cancel_fate(
-    proposals: ProposalPressSide,
-    data: dict[str, Any],
-    *,
-    chat_id: int,
-    thread_id: int | None,
-    actor_id: int,
-) -> None:
-    """◀ writes the pending row's CANCELLED fate (f7 §4.14); no row → no-op."""
-    row = await resolve_pending_row(
-        proposals, data, chat_id=chat_id, thread_id=thread_id
-    )
-    if row is not None:
-        await proposals.set_fate(row.id, ProposalFate.CANCELLED, actor_id=actor_id)
-        logger.info(
-            "observer_proposal_cancelled",
-            pid=row.id,
-            kind=row.kind.value,
-            manager_id=actor_id,
-        )
 
 
 async def _commit_lab_verdict(
