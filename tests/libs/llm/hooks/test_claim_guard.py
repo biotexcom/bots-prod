@@ -13,7 +13,7 @@ from typing import Any
 
 import structlog
 
-from libs.llm.hooks.claim_guard import ClaimGuard, ToolClaim
+from libs.llm.hooks.claim_guard import ClaimGuard, ExcuseClaim, ToolClaim
 
 _RETRY_REASON = (
     "You claimed a posted proposal but made no propose_relay call — call it now."
@@ -162,3 +162,114 @@ async def test_hooks_mapping_shape() -> None:
     assert set(hooks) == {"PostToolUse", "Stop"}
     assert hooks["PostToolUse"][0].hooks == [guard.on_tool_use]
     assert hooks["Stop"][0].hooks == [guard.on_stop]
+
+
+# ---- fix-1 T15: narration + zero-attempt excuse triggers (F2-13, F2-22) -------
+
+
+def _narration_guard() -> ClaimGuard:
+    return ClaimGuard(
+        (
+            ToolClaim(
+                claim_substring="[calling propose_relay",
+                required_tools=frozenset({"propose_relay"}),
+                retry_reason="call it for real",
+                alert_event="test_narrated",
+            ),
+        ),
+        surface="test",
+        excuse_claims=(
+            ExcuseClaim(
+                substrings=("инструмент", "недоступен"),
+                retry_reason="never diagnose infra",
+                alert_event="test_excuse",
+            ),
+        ),
+    )
+
+
+async def test_narration_without_call_blocks_once() -> None:
+    guard = _narration_guard()
+    out = await guard.on_stop(
+        {
+            "session_id": "s",
+            "last_assistant_message": "[calling propose_relay with the text…] готово",
+        },
+        None,
+        _CTX,
+    )
+    assert out == {"decision": "block", "reason": "call it for real"}
+
+
+async def test_narration_with_a_real_call_passes() -> None:
+    guard = _narration_guard()
+    await guard.on_tool_use(
+        {"tool_name": "mcp__assistant__propose_relay", "session_id": "s"}, None, _CTX
+    )
+    out = await guard.on_stop(
+        {"session_id": "s", "last_assistant_message": "[calling propose_relay…]"},
+        None,
+        _CTX,
+    )
+    assert out == {}
+
+
+async def test_excuse_with_zero_attempts_blocks_once() -> None:
+    """F2-22 live verbatim: «⚠️ Инструмент отправки сообщения менеджеру
+    временно недоступен — попробуйте ещё раз чуть позже» — zero tool events."""
+    guard = _narration_guard()
+    out = await guard.on_stop(
+        {
+            "session_id": "s",
+            "last_assistant_message": (
+                "⚠️ Инструмент отправки сообщения менеджеру временно недоступен"
+            ),
+        },
+        None,
+        _CTX,
+    )
+    assert out == {"decision": "block", "reason": "never diagnose infra"}
+
+
+async def test_excuse_after_any_tool_attempt_passes() -> None:
+    guard = _narration_guard()
+    await guard.on_tool_use(
+        {"tool_name": "read_case_file", "session_id": "s"}, None, _CTX
+    )
+    out = await guard.on_stop(
+        {"session_id": "s", "last_assistant_message": "инструмент недоступен"},
+        None,
+        _CTX,
+    )
+    assert out == {}
+
+
+async def test_excuse_repeat_pages_and_passes() -> None:
+    guard = _narration_guard()
+    with structlog.testing.capture_logs() as logs:
+        out = await guard.on_stop(
+            {
+                "session_id": "s",
+                "stop_hook_active": True,
+                "last_assistant_message": "инструмент недоступен",
+            },
+            None,
+            _CTX,
+        )
+    assert out == {}
+    assert any(
+        e["event"] == "test_excuse" and e["log_level"] == "error" for e in logs
+    )
+
+
+async def test_honest_reply_with_zero_calls_passes() -> None:
+    guard = _narration_guard()
+    out = await guard.on_stop(
+        {
+            "session_id": "s",
+            "last_assistant_message": "[[SILENT: сотрудники говорят между собой]]",
+        },
+        None,
+        _CTX,
+    )
+    assert out == {}

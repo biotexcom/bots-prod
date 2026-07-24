@@ -52,6 +52,17 @@ class ToolClaim:
     alert_event: str
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ExcuseClaim:
+    """A fabricated unavailability EXCUSE (F2-22): the reply blames a tool
+    while the turn made ZERO tool calls — the brain cannot see infra, so the
+    complaint is invented. ALL `substrings` must appear (casefolded)."""
+
+    substrings: tuple[str, ...]
+    retry_reason: str
+    alert_event: str
+
+
 def _satisfied(required: frozenset[str], called: set[str]) -> bool:
     # MCP tools arrive namespaced (`mcp__<server>__<tool>`); configs name the
     # bare tool so a server rename can't silently disarm the guard.
@@ -63,10 +74,17 @@ def _satisfied(required: frozenset[str], called: set[str]) -> bool:
 class ClaimGuard:
     """Builds the SDK hook pair enforcing claim ↔ tool-call consistency."""
 
-    __slots__ = ("_called", "_claims", "_surface")
+    __slots__ = ("_called", "_claims", "_excuses", "_surface")
 
-    def __init__(self, claims: Sequence[ToolClaim], *, surface: str) -> None:
+    def __init__(
+        self,
+        claims: Sequence[ToolClaim],
+        *,
+        surface: str,
+        excuse_claims: Sequence[ExcuseClaim] = (),
+    ) -> None:
         self._claims = tuple(claims)
+        self._excuses = tuple(excuse_claims)
         self._surface = surface
         self._called: dict[str, set[str]] = {}
 
@@ -125,18 +143,38 @@ class ClaimGuard:
             ),
             None,
         )
-        if violated is None:
+        reason: str | None = None
+        alert: str | None = None
+        claim_label: str | None = None
+        if violated is not None:
+            reason, alert = violated.retry_reason, violated.alert_event
+            claim_label = violated.claim_substring
+        else:
+            # F2-22: an invented unavailability excuse — the reply blames a
+            # tool while the turn made ZERO tool calls.
+            low = text.casefold()
+            excuse = next(
+                (
+                    e
+                    for e in self._excuses
+                    if not calls and all(s.casefold() in low for s in e.substrings)
+                ),
+                None,
+            )
+            if excuse is not None:
+                reason, alert = excuse.retry_reason, excuse.alert_event
+                claim_label = " + ".join(excuse.substrings)
+        if reason is None:
             self._called.pop(session, None)
             return {}
         if input_data.get("stop_hook_active"):
             # Already retried once and the claim is still unbacked — let the
             # turn end but page the developer (no silent drop, ever).
             logger.error(
-                violated.alert_event,
+                alert,
                 surface=self._surface,
                 session_id=session,
-                claim=violated.claim_substring,
-                required_tools=sorted(violated.required_tools),
+                claim=claim_label,
                 tools_called=sorted(calls),
                 final_text=text,
             )
@@ -146,7 +184,7 @@ class ClaimGuard:
             "claim_guard_retry",
             surface=self._surface,
             session_id=session,
-            claim=violated.claim_substring,
+            claim=claim_label,
             tools_called=sorted(calls),
         )
-        return {"decision": "block", "reason": violated.retry_reason}
+        return {"decision": "block", "reason": reason}

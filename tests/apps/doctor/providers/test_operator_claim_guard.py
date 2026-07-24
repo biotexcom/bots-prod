@@ -19,7 +19,10 @@ _REPO = Path(__file__).resolve().parents[4]
 def test_claim_matches_relay_tool() -> None:
     guard = doctor_claim_guard()
     claims = guard._claims
-    assert len(claims) == 1
+    # fix-1: THREE shapes of the same lie now — the naked claim (below), plus
+    # the two narrated-call patterns (F2-13). The excuse shape (F2-22) lives
+    # on `_excuses`, asserted by the drift test at the bottom.
+    assert len(claims) == 3
     claim = claims[0]
     assert claim.claim_substring == "[[SILENT: proposal posted"
     assert claim.required_tools == frozenset({"propose_relay"})
@@ -43,3 +46,17 @@ def test_provider_passes_guard_hooks() -> None:
     # The guard retry needs turn headroom — the default cap (3) can cut the
     # cured tool call short (belt-proven 2026-07-21).
     assert re.search(r"max_turns=5", src)
+
+
+def test_doctor_guard_carries_the_fix1_trigger_shapes() -> None:
+    """fix-1 F2-13/F2-22 drift-lock: the narration + excuse triggers stay
+    wired on the doctor provider (source grep, testing.md §27)."""
+    src = (_REPO / "apps/doctor/providers/operator.py").read_text(encoding="utf-8")
+    for marker in (
+        "[calling propose_relay",
+        '<invoke name="propose_relay"',
+        "doctor_tool_call_narrated",
+        "ExcuseClaim",
+        "doctor_tool_excuse_without_attempt",
+    ):
+        assert marker in src, f"doctor guard lost the {marker!r} trigger (F2-13/F2-22)"

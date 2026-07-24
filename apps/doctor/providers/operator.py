@@ -28,7 +28,7 @@ from libs.llm.engine.normalizer_surface import (
     register_surface,
 )
 from libs.llm.engine.redis_session_store import RedisSessionStore
-from libs.llm.hooks.claim_guard import ClaimGuard, ToolClaim
+from libs.llm.hooks.claim_guard import ClaimGuard, ExcuseClaim, ToolClaim
 from libs.models.enums import Surface
 
 
@@ -36,8 +36,28 @@ class DoctorOperatorProcessManager(ClaudeProcessManager):
     """Distinct Dishka key (DI §15 — one subclass per surface manager)."""
 
 
+# fix-1 R1 — the two retry reasons, verbatim from the plan (Execute never
+# authors brain-facing wording).
+_NARRATION_RETRY = (
+    "Your reply NARRATES a propose_relay call as text, but no real"
+    " propose_relay call was made this turn — a narrated call delivers"
+    " nothing. Call propose_relay NOW with the exact outgoing text, or reply"
+    " without pretending a call happened."
+)
+
+_EXCUSE_RETRY = (
+    "Your reply blames a tool («инструмент недоступен» / «не получилось"
+    " отправить»), but you made ZERO tool calls this turn — you cannot see"
+    " the infrastructure, so never diagnose it. Call the tool you need NOW"
+    " (e.g. propose_relay with the exact outgoing text); if you truly cannot"
+    " proceed, say what exactly is unclear instead of blaming a tool."
+)
+
+
 def doctor_claim_guard() -> ClaimGuard:
-    """The relay silent-drop seatbelt (f8b diagnostic, probes 06/15/16a):
+    """The said-vs-done seatbelt — THREE shapes of the same lie: the naked
+    claim, the narrated call, the invented excuse (F2-13/F2-22, both
+    live-proven 2026-07-21/22).
     `[[SILENT: proposal posted]]` is valid ONLY after a returned
     `propose_relay` call (brain CLAUDE.md contract, drift-locked in
     tests/apps/doctor/providers/test_operator_claim_guard.py). A claim
@@ -62,8 +82,37 @@ def doctor_claim_guard() -> ClaimGuard:
                 ),
                 alert_event="doctor_claim_without_tool_call",
             ),
+            # fix-1 F2-13: the NARRATED call — the reply describes a
+            # propose_relay call as prose while none was made. Each pattern
+            # NAMES the real tool (grill §5.4).
+            ToolClaim(
+                claim_substring="[calling propose_relay",
+                required_tools=frozenset({"propose_relay"}),
+                retry_reason=_NARRATION_RETRY,
+                alert_event="doctor_tool_call_narrated",
+            ),
+            ToolClaim(
+                claim_substring='<invoke name="propose_relay"',
+                required_tools=frozenset({"propose_relay"}),
+                retry_reason=_NARRATION_RETRY,
+                alert_event="doctor_tool_call_narrated",
+            ),
         ),
         surface="doctor",
+        # fix-1 F2-22: the INVENTED excuse — the reply blames a tool while the
+        # turn made ZERO tool calls. The brain cannot see infrastructure.
+        excuse_claims=(
+            ExcuseClaim(
+                substrings=("инструмент", "недоступен"),
+                retry_reason=_EXCUSE_RETRY,
+                alert_event="doctor_tool_excuse_without_attempt",
+            ),
+            ExcuseClaim(
+                substrings=("не получилось отправить",),
+                retry_reason=_EXCUSE_RETRY,
+                alert_event="doctor_tool_excuse_without_attempt",
+            ),
+        ),
     )
 
 
