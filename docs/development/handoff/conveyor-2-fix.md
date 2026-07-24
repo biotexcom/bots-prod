@@ -10,7 +10,7 @@ also hit).
 ## Checklist
 - [x] Design · commit `668a45bc`
 - [x] Plan · commit `101dd0ed`
-- [x] Execute · commit `fd64a39e` (19 commits, `fbb4d0f2`..`fd64a39e`)
+- [x] Execute · commit `88eb2a2c` (21 commits, `fbb4d0f2`..`88eb2a2c`) — 21/21 tasks
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -18,7 +18,7 @@ fix-1 «rails & belts» — the first of FIVE phases turning the conveyor-2 acce
 ledger into code: transient Telegram retry, idempotent multi-step posting, file_id-type
 discipline, the single formatting boundary, marker hygiene, group-send routing, ClaimGuard
 trigger extensions, the composed-text belt, 0→1 stuck paging, group log attribution, the
-belt-coverage map. Design §4.1 items 1–12. **20 of 21 tasks shipped; T13 owner-deferred.**
+belt-coverage map. Design §4.1 items 1–12. **21 of 21 tasks shipped.**
 
 ## LOCKED decisions
 - 5 phases, order rails → group dialog → lab board → doctor delivery → manager+four-cases
@@ -37,12 +37,15 @@ belt-coverage map. Design §4.1 items 1–12. **20 of 21 tasks shipped; T13 owne
   texts into `docs/development/conveyor-5-brain-case-bank.md`, never into `ai/**`.
 - **NEW (Execute):** a new public `libs/` module owes a dry card + `uv run python -m
   tooling.dry.symbols.build_symbols` in its own commit — two gates enforce it.
-- **NEW (Execute, owner 2026-07-24):** `.claude/rules/*` stays UNTOUCHED by the cycle
-  while the selfheal circuit breaker reads `doors=closed`. T13 was deferred on this basis.
+- **NEW (Execute, owner 2026-07-24):** the selfheal circuit breaker is `doors=open` again
+  (owner reopened it in-session). The `doors=closed` wording («as if every door were
+  shut») is ambiguous about whether it binds CYCLE work or only machine repairs —
+  journaled as `repair 146`; until it is clarified, a cycle stage that meets a closed
+  breaker STOPS and asks rather than self-resolving.
 
 ## SCOPE of next step (Post-work)
-Run the strict sequential quality gate over the 19-commit Execute diff
-(`git diff 7f37d45b..fd64a39e`). Nothing to implement — every plan task is either shipped
+Run the strict sequential quality gate over the 21-commit Execute diff
+(`git diff 7f37d45b..88eb2a2c`). Nothing to implement — every plan task is either shipped
 or explicitly listed under NOT DONE below.
 
 ## READ-FIRST
@@ -83,20 +86,12 @@ or explicitly listed under NOT DONE below.
   `with stamina.set_testing(True, attempts=3):`.
 
 ## NOT DONE / residual (mandatory)
-- **T13 — the `.claude/rules/architecture.md` invariant line. DEFERRED by the owner this
-  session** (🔴 owner-click). Governance conflict: `selfheal.md`'s doors table calls rules
-  OPEN (rules-gate live), but the circuit breaker reads `doors=closed` («as if every door
-  were shut») and `process.md` calls `.claude/rules/*` READ-ONLY for the cycle without
-  explicit sign-off. Its three guard tests are GREEN (8 tests:
-  `tests/apps/doctor/services/test_board_service_idempotent.py`,
-  `tests/apps/doctor/services/test_board_service_rebuild_resume.py`,
-  `tests/apps/lab/services/test_send_service_resume.py`). Ready-to-apply diff — append to
-  `.claude/rules/architecture.md`:
-  ```markdown
-  - **Idempotent multi-step posting** — every multi-step Telegram posting flow persists each surface step's message ids AS IT POSTS and, on retry, re-sends ONLY the not-yet-posted part; created topics are bound to their entity BEFORE heavy posting. A retry must never duplicate an already-posted surface (guards: `tests/apps/doctor/services/test_board_service_idempotent.py`, `tests/apps/doctor/services/test_board_service_rebuild_resume.py`, `tests/apps/lab/services/test_send_service_resume.py`).
-  ```
-  The rules-gate hook would ACCEPT it (the promise line cites existing guard files), so the
-  only blocker is the doors state — the owner's call, not the machine's.
+- **T13 — DONE after all** (`88eb2a2c`). The owner reopened the selfheal circuit breaker
+  in-session (`doors` closed → open, `changed_by=owner:Ruslan`, 2026-07-24, «открой
+  полностью»), which was the ONLY blocker — the rules door itself was already OPEN. The
+  invariant line is in `.claude/rules/architecture.md`, its own commit, citing three green
+  guard files; selfheal journal row `repair 146` (rule-conflict) records the three-way
+  contradiction that caused the stop.
 - **F2-21 residual:** `apps/doctor/features/dialog/handlers.py:789` builds `BrainTurnDeps`
   for the ✅ CONFIRM path WITHOUT `group_sender` — the handler is at the handlers.md §2
   five-dep cap AND at its `container.get` shrink-only pin, so neither wiring route is open
@@ -111,10 +106,10 @@ or explicitly listed under NOT DONE below.
 - **Pre-existing ruff debt (not mine, not fixed):** 17 findings across 14 test files
   (`tests/apps/potential/**`, `tests/apps/call_bot/**`, `tests/test_hook_wiring_drift.py`)
   — untouched by this phase; visible to `/lint` at Post-work.
-- selfheal observations journaled this session: **0**. The doors are closed, so nothing
-  was queued; the one estate defect found (dry SKILL §4 promised «≤300 lines» while the
-  binding house cap is 250) was repaired in-line through the OPEN skills door and recorded
-  in `fbb4d0f2`.
+- selfheal observations journaled this session: **1** — `repair 146` (rule-conflict: the
+  breaker-vs-doors-table contradiction). A second estate defect (dry SKILL §4 promised
+  «≤300 lines» while the binding house cap is 250) was repaired in-line through the OPEN
+  skills door and recorded in `fbb4d0f2`.
 
 ## Self-review (mandatory)
 - **MISSED:** I discovered the three repo gates one red at a time (dry card → house cap →
@@ -135,11 +130,10 @@ or explicitly listed under NOT DONE below.
 
 ## NEXT
 Post-work — invoke `dev-post-work` → run the sequential quality gate over
-`git diff 7f37d45b..fd64a39e`, then delete plan + hand-off + backlog row and seed fix-2.
+`git diff 7f37d45b..88eb2a2c`, then delete plan + hand-off + backlog row and seed fix-2.
 
 ## OUT of scope
 - Phases fix-2..fix-5 (their rows sit in the backlog; each starts at its own Plan).
 - Any `ai/**` brain edit (polygon-only; the case bank is the carrier — T21 wrote THERE).
-- `.claude/rules/*` while `doors=closed` (T13 above).
 - The Sonnet→Opus builder switch (F2-17 — Conveyor-5 bake-off validates it).
 - F2-69's six deferred topics; Conveyor-3/4 mechanics.

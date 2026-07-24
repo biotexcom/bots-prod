@@ -1,7 +1,7 @@
 # Ledger — conveyor-2-fix · Execute session for fix-1 (2026-07-24)
 
-Stage: Execute for fix-1 «rails & belts» → 20 of 21 plan tasks shipped, T13 DEFERRED by
-owner decision. 19 commits, `fbb4d0f2`..`fd64a39e`. Suite green at every commit; final
+Stage: Execute for fix-1 «rails & belts» → 21 of 21 plan tasks shipped. 21 commits,
+`fbb4d0f2`..`88eb2a2c` (T13 landed last, after the owner reopened the breaker in-session). Suite green at every commit; final
 `pytest tests/` → 7713 passed, 2 skipped, 1 xfailed, 0 failed.
 
 ## Step ledger
@@ -44,12 +44,12 @@ owner decision. 19 commits, `fbb4d0f2`..`fd64a39e`. Suite green at every commit;
   deliberately changed, named in its commit body. look-back: what did I miss — on T8 I
   predicted (with the plan) that the new mock validator would redden existing false-green
   tests; it reddened ZERO, and I recorded that as a plan amendment rather than glossing it.
-- [x] Step 4: DONE — 19 checkpoint commits, one per green task (T17+T18 share one; T19+T21
+- [x] Step 4: DONE — 21 checkpoint commits, one per green task (T17+T18 share one; T19+T21
   share one), each body carrying its evidence line. `fbb4d0f2` T1 · `d4a144ec` T2 ·
   `a14bec63` T3 · `22c1441d` T4 · `d5eb795b` T5 · `74fd04bf` T6 · `01224ed5` T7 ·
   `161d688c` T8 · `b59ddccd` T9 · `9b55120f` T10 · `1cd7773d` T11 · `8da32945` T12 ·
   `e5d2844a` T14 · `b31d6164` T15 · `108d2931` T17+T18 · `ae0a89a2` T16 · `9e9a174b`
-  T19+T21 · `423fa1c6` T20 · `fd64a39e` §6 audit. look-back: did I re-run done work — no;
+  T19+T21 · `423fa1c6` T20 · `fd64a39e` §6 audit · `88eb2a2c` T13 (rules, own commit). look-back: did I re-run done work — no;
   the commit ledger was the resume point throughout and nothing was redone.
 - [x] Step 5: DONE — divergences STOPPED on, amended in the PLAN first, then implemented,
   each called out in its commit body (dev-execute §5). Four amendments: (1) T1 — a NEW
@@ -84,22 +84,24 @@ owner decision. 19 commits, `fbb4d0f2`..`fd64a39e`. Suite green at every commit;
   engine changes at `surfaces.md`, which is really the Surface-registry spec; rather than
   invent a new spec file (which would owe a floor-list row) I appended a clearly-scoped
   «Engine facts every surface inherits» section there and said so.
-- [x] Step 7: DONE — this ledger, then the hand-off `NEXT: Post-work` + the backlog row,
-  committed together. look-back: what is NOT done and why — T13 (the
-  `.claude/rules/architecture.md` invariant line) is DEFERRED by explicit owner decision
-  this session: `selfheal.md`'s doors table calls rules OPEN, but the circuit breaker is
-  `doors=closed` («as if every door were shut») and `process.md` calls `.claude/rules/*`
-  READ-ONLY for the cycle without explicit sign-off. I stopped rather than self-resolve;
-  the owner chose «defer, surface as 🔴». Its three guard tests are green and its exact
-  one-line diff is carried in the hand-off. Nothing else from the plan is outstanding.
+- [x] Step 7: DONE — this ledger, then the hand-off `NEXT: Post-work` + the backlog row.
+  T13 (the `.claude/rules/architecture.md` invariant line) was first DEFERRED — three
+  sources contradicted each other (`selfheal.md`'s doors table calls rules OPEN, the
+  circuit breaker read `doors=closed` «as if every door were shut», `process.md` calls
+  `.claude/rules/*` READ-ONLY without explicit sign-off) and I stopped rather than
+  self-resolve. The owner then REOPENED the breaker in-session («открой полностью»,
+  `changed_by=owner:Ruslan`), so T13 landed in its own commit `88eb2a2c` with its three
+  green guards cited on the promise line and journal row `repair 146`. look-back: the
+  stop was right — the breaker, not the door, was the blocker, and the DB row recorded
+  neither who closed it nor why, which is exactly what `repair 146` now asks to fix.
 
 ## NOT DONE (honest)
-- **T13** — the architecture.md idempotent-posting invariant line. Owner-deferred (above).
-  Guards green: `test_board_service_idempotent.py`, `test_board_service_rebuild_resume.py`,
-  `test_send_service_resume.py` (8 tests).
 - **F2-21 residual** — the ✅ confirm path still raw-sends its one rare «saved but the
   screen is stale» fallback (unchanged from today, not a regression). Slot: fix-4.
 - **Doctor fallback string RENDER** — fix-4 by design (plan clarify 5), no interim stub.
-- selfheal observations journaled this session: 0 (the doors are closed; the one estate
+- **T13 RESOLVED after the ledger's first write** (`88eb2a2c`): the owner reopened the
+  breaker in-session, the line landed in its own commit with three green guards, and the
+  three-way governance contradiction is journaled as `repair 146` (rule-conflict).
+- selfheal observations journaled this session: 1 (`repair 146`). The one estate
   defect found — dry SKILL §4 promising «≤300 lines» against the binding 250-line house
   cap — was repaired in-line through the OPEN skills door and recorded in `fbb4d0f2`).
