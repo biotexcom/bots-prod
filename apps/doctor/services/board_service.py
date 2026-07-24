@@ -621,12 +621,21 @@ class DoctorBoardService:
             ),
             icon_custom_emoji_id=PROGRAM_TOPIC_ICON.get(header.program),
         )
-        if case.topic_thread_id == thread_id:
+        if case.topic_thread_id == thread_id and not snapshot.rebuild_pending:
             await self._case_repo.touch_activity(case_id)
             logger.info(
                 "doctor_topic_opened_completed", case_id=case_id, action="touch"
             )
             return thread_id
+        # F2-27: mark + bind BEFORE heavy posting — a mid-crash leaves a
+        # case-linked topic (no orphan) and a resumable rebuild.
+        await self._case_repo.apply_to_snapshot(
+            case_id, lambda s: s.model_copy(update={"rebuild_pending": True})
+        )
+        await self._case_repo.set_topic_thread(
+            case_id, thread_id, created_by=operator_id
+        )
+        snapshot = await self._case_repo.read_snapshot(case_id)
         await self._rebuild_rounds(case_id, cfg, thread_id, header, snapshot)
         fresh = await self._case_repo.read_snapshot(case_id)
         await self._heal_verdict(
@@ -636,8 +645,8 @@ class DoctorBoardService:
             header=header,
             latest=latest_round(fresh),
         )
-        await self._case_repo.set_topic_thread(
-            case_id, thread_id, created_by=operator_id
+        await self._case_repo.apply_to_snapshot(
+            case_id, lambda s: s.model_copy(update={"rebuild_pending": False})
         )
         logger.info("doctor_topic_opened_completed", case_id=case_id, action="rebuild")
         return thread_id
@@ -676,6 +685,17 @@ class DoctorBoardService:
         prev_topic_mid: int | None = None
         prev_tail = ""
         for rnd in snapshot.rounds:
+            if rnd.rebuilt_in_thread == thread_id:
+                # F2-27 resume: this round was already fully re-posted into
+                # THIS thread by an earlier, crashed pass — skip it, but keep
+                # the reply chain walking from its fresh anchor.
+                logger.info(
+                    "doctor_topic_rebuild_resumed", case_id=case_id, round_no=rnd.no
+                )
+                prev_topic_mid = rnd.topic_card_message_id
+                cv = verdicts.get(rnd.no)
+                prev_tail = cv.tail if cv is not None else ""
+                continue
             is_latest = latest is not None and rnd.no == latest.no
             committed = (
                 await self._case_repo.has_verdict_committed(case_id, rnd.no)
@@ -713,6 +733,26 @@ class DoctorBoardService:
                 await self._repost_round_verdict(
                     case_id, cfg, thread_id, cv, is_latest=is_latest
                 )
+
+            # Stamp AFTER the round's posts — the resume skips exactly the
+            # fully re-posted rounds; the fresh anchor id joins the snapshot.
+            def _stamp(
+                s: DoctorCaseSnapshot, no: int = rnd.no, mid: int = topic_mid
+            ) -> DoctorCaseSnapshot:
+                rounds = [
+                    r.model_copy(
+                        update={
+                            "rebuilt_in_thread": thread_id,
+                            "topic_card_message_id": mid,
+                        }
+                    )
+                    if r.no == no
+                    else r
+                    for r in s.rounds
+                ]
+                return s.model_copy(update={"rounds": rounds})
+
+            await self._case_repo.apply_to_snapshot(case_id, _stamp)
             prev_topic_mid = topic_mid
             prev_tail = cv.tail if cv is not None else ""
 
