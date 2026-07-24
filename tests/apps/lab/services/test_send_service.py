@@ -64,7 +64,16 @@ async def test_create_send_posts_board_photo(
 ) -> None:
     repo = AsyncMock(spec=LabRepository)
     repo.create_send.return_value = 5
-    repo.get.return_value = make_lab_send(send_id=5, lab_id=LAB_ID, status="announced")
+    # The just-INSERTED row: no board card yet, and it carries the passport
+    # file_id create_send was called with (ensure_send_surface reads the ROW —
+    # the resume caller has no argument to read from).
+    repo.get.return_value = make_lab_send(
+        send_id=5,
+        lab_id=LAB_ID,
+        status="announced",
+        board_message_id=None,
+        passport_file_id="pX",
+    )
     bot = AsyncMock(spec=Bot)
     bot.send_photo.return_value = MagicMock(message_id=42)
     topics = AsyncMock(spec=TopicService)
@@ -92,7 +101,16 @@ async def test_board_card_post_rides_the_sender(
     # retried transparently, never raised into create_send.
     repo = AsyncMock(spec=LabRepository)
     repo.create_send.return_value = 5
-    repo.get.return_value = make_lab_send(send_id=5, lab_id=LAB_ID, status="announced")
+    # The just-INSERTED row: no board card yet, and it carries the passport
+    # file_id create_send was called with (ensure_send_surface reads the ROW —
+    # the resume caller has no argument to read from).
+    repo.get.return_value = make_lab_send(
+        send_id=5,
+        lab_id=LAB_ID,
+        status="announced",
+        board_message_id=None,
+        passport_file_id="pX",
+    )
     bot = AsyncMock(spec=Bot)
     bot.send_photo.side_effect = [
         TelegramRetryAfter(method=None, message="flood", retry_after=1),  # type: ignore[arg-type]
@@ -117,7 +135,16 @@ async def test_create_send_eager_topic_greens_button(
     # immediately; the heavy passport-card body is deferred to a f&f anchor.
     repo = AsyncMock(spec=LabRepository)
     repo.create_send.return_value = 5
-    repo.get.return_value = make_lab_send(send_id=5, lab_id=LAB_ID, status="announced")
+    # The just-INSERTED row: no board card yet, and it carries the passport
+    # file_id create_send was called with (ensure_send_surface reads the ROW —
+    # the resume caller has no argument to read from).
+    repo.get.return_value = make_lab_send(
+        send_id=5,
+        lab_id=LAB_ID,
+        status="announced",
+        board_message_id=None,
+        passport_file_id="pX",
+    )
     repo.manager_pseudonym.return_value = None
     bot = AsyncMock(spec=Bot)
     bot.send_photo.return_value = MagicMock(message_id=42)
@@ -153,7 +180,13 @@ async def test_create_send_eager_failure_falls_back(
     # keeps its lazy 🔵 callback Mavzu (first 📂 press rebuilds via open_topic).
     repo = AsyncMock(spec=LabRepository)
     repo.create_send.return_value = 5
-    repo.get.return_value = make_lab_send(send_id=5, lab_id=LAB_ID, status="announced")
+    repo.get.return_value = make_lab_send(
+        send_id=5,
+        lab_id=LAB_ID,
+        status="announced",
+        board_message_id=None,
+        passport_file_id="pX",
+    )
     repo.manager_pseudonym.return_value = None
     bot = AsyncMock(spec=Bot)
     bot.send_photo.return_value = MagicMock(message_id=42)

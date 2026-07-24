@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 9b55120f · symbols 165 · documented 82 · undocumented 83 -->
+<!-- generated: 1cd7773d · symbols 166 · documented 83 · undocumented 83 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:175`
@@ -17,7 +17,7 @@
 
 ## cancel
 `cancel_send(send_id, reason) -> None` · `apps/lab/adapters/lab_link.py:53`
-`cancel_send(send_id, reason) -> None` — 1d №6: cancel a send (reschedule re-dispatch / reasoned close) — · `apps/lab/services/send_service.py:331`
+`cancel_send(send_id, reason) -> None` — 1d №6: cancel a send (reschedule re-dispatch / reasoned close) — · `apps/lab/services/send_service.py:359`
 
 ## cancelled
 `cancelled_by_manager() -> str` · `apps/lab/features/board/templates.py:37`
@@ -83,13 +83,13 @@
 
 ## mark
 `mark_came(send_id, created_by) -> None` · `apps/lab/repositories/lab_repo.py:120`
-`mark_came(send_id, operator_id) -> None` · `apps/lab/services/send_service.py:253`
+`mark_came(send_id, operator_id) -> None` · `apps/lab/services/send_service.py:281`
 `mark_cancelled(send_id, reason, created_by) -> None` — 1d №6: status→cancelled + the reasoned audit row, ONE txn (the · `apps/lab/repositories/lab_repo.py:136`
 `mark_collected(send_id, operator_id, dialog_id) -> dict[str, Any]` — The final AI «collected» approval: verify completeness, write the · `apps/lab/services/lab_intake_service.py:332`
 `mark_dead(queue_id) -> None` · `apps/lab/repositories/lab_repo.py:466`
 `mark_done(queue_id) -> None` · `apps/lab/repositories/lab_repo.py:461`
 `mark_no_show(send_id, created_by) -> None` · `apps/lab/repositories/lab_repo.py:128`
-`mark_no_show(send_id, operator_id) -> None` · `apps/lab/services/send_service.py:300`
+`mark_no_show(send_id, operator_id) -> None` · `apps/lab/services/send_service.py:328`
 `mark_topic_swept(send_id) -> None` — NULL the thread + append `topic_deleted` (the sweep write-port target). · `apps/lab/repositories/lab_repo.py:215`
 
 ## not
@@ -155,6 +155,7 @@
 `donor_slice(send_id) -> CollectedSet` — ф6 §4.5-4: the DONOR-panel subset of the collected set — the doctor-2 · `apps/lab/adapters/collected_set.py:44`
 `download_retrying() -> str` · `apps/lab/features/board/templates.py:104`
 `enqueue(send_id, file_id, file_kind, thread_id, category, next_attempt_at, status, source_message_id) -> int` — Insert the file's queue-journal row (fix-2 §4.11б: created FIRST OF ALL, · `apps/lab/repositories/lab_repo.py:352`
+`ensure_send_surface(send_id, resumed, snapshot) -> None` — fix-1 F2-27/F2-28: (re)post the send's surface half — each step · `apps/lab/services/send_service.py:148`
 `expected_line_for_snapshot(snap, now) -> str` — Extract the composer's inputs from a send snapshot: the RU labels of the · `apps/lab/services/expected_line.py:40`
 `file_reply(verdict, seen_description, duplicate_of_name) -> str` — Per-file reply = the code-set status line + the operator's UZ 'what I · `apps/lab/features/board/intake_render.py:30`
 `final_check(send_id, group_id, operator_id) -> str | None` — The «collected» approval: a second operator turn that may call · `apps/lab/services/lab_intake_service.py:1065`

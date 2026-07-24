@@ -141,15 +141,37 @@ class SendService:
             )
             snapshot = build_initial_snapshot(program, passport_name)
             await self._repo.set_snapshot(send_id, snapshot)
-            send = await self._repo.get(send_id)
-            assert send is not None
-            manager = await self._repo.manager_pseudonym(send_id)
-            force_uz()
+            await self.ensure_send_surface(send_id, resumed=False, snapshot=snapshot)
+            logger.info("lab_send_created_completed", send_id=send_id)
+            return send_id
+
+    async def ensure_send_surface(
+        self,
+        send_id: int,
+        *,
+        resumed: bool = True,
+        snapshot: LabSnapshot | None = None,
+    ) -> None:
+        """fix-1 F2-27/F2-28: (re)post the send's surface half — each step
+        consults persisted state and fills ONLY the gap, so any retry (the
+        fix-3 F2-29 background sender is the coming caller) never duplicates
+        a board card or a topic. `snapshot` lets `create_send` hand over the
+        one it just built, keeping the happy path free of an extra read."""
+        send = await self._repo.get(send_id)
+        assert send is not None
+        cfg = self._registry.get(send.lab_id)
+        if cfg is None:
+            raise LabNotLoadedError(f"lab {send.lab_id} not in the boot registry")
+        if snapshot is None:
+            snapshot = await self._repo.read_snapshot(send_id)
+        manager = await self._repo.manager_pseudonym(send_id)
+        force_uz()
+        if send.board_message_id is None:
             msg = await post_card_photo(
                 self._sender,
                 group_id=cfg.group_id,
                 thread_id=GENERAL_THREAD_ID,  # item 13: the board lives in General
-                photo=passport_file_id,
+                photo=send.passport_file_id,
                 send=send,
                 snapshot=snapshot,
                 place="board",
@@ -158,11 +180,17 @@ class SendService:
                 manager=manager,
             )
             await self._repo.set_board_message_id(send_id, msg.message_id)
+            logger.info("lab_send_surface_posted", send_id=send_id, resumed=resumed)
+            send = await self._repo.get(send_id)
+            assert send is not None
+        if send.topic_thread_id is None:
             await self._maybe_eager_topic(
-                send, cfg, snapshot, manager, board_message_id=msg.message_id
+                send,
+                cfg,
+                snapshot,
+                manager,
+                board_message_id=send.board_message_id or 0,
             )
-            logger.info("lab_send_created_completed", send_id=send_id)
-            return send_id
 
     async def _maybe_eager_topic(
         self,
