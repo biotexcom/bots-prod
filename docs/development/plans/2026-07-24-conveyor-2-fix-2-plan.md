@@ -1614,6 +1614,26 @@ DEFERRED to T10; T9 removes only what T9 itself orphans (`album_ids_for_topic`,
 `apps/lab/features/board/render.py::confirm_keyboard(sid, action)` is a DIFFERENT function
 (the came/no-show board keyboard) and is untouched — only the `libs.flows.brain_dialog`
 alias retires.
+**Amended at Execute (2026-07-24) — the strip's GroupSender routing is dep-budget
+constrained (a BLAST-GREP miss):** `test_no_container_get_in_business_code` pins
+`container.get` counts shrink-only, and `on_doctor_confirm` is already at the
+handlers.md §2 five-`FromDishka` cap (dialog, board, manager, conductor, proposals) —
+fix-1 T5 ALREADY hit this and left the doctor confirm's GroupSender wiring as a
+"fix-4 residual". So a GroupSender cannot enter the DOCTOR confirm path by either
+route. Its strip (both `_press_gate`'s stale/outdated branch AND the post-toast
+confirm strip) uses a raw `cb.bot.edit_message_reply_markup` — the SAME call the
+pre-fix-2 gate already used; a single user-initiated press-response strip is not the
+flood scenario F2-21 guards, and F2-21's GroupSender routing for this capped handler
+stays the pre-existing fix-4 residual. The LAB confirm handler has only 4
+`FromDishka` (registry, sink, manager, conductor), so it takes `sender:
+FromDishka[GroupSender]` cleanly (no new `container.get`) for the GIRL-TOPIC confirm
+strip. The GENERAL-relay strip stays a raw `cb.bot` edit — threading the sender into
+`_run_general_relay` would push it to 9 args and grow the shrink-only PLR0913 noqa
+ratchet (`test_noqa_counts_do_not_grow`), so that one seam keeps the raw-edit pattern
+too. Net: doctor tests assert on `cb.bot.edit_message_reply_markup`; the lab
+girl-topic confirm asserts on `mocks.bot.edit_message_reply_markup` (its real
+GroupSender forwards to the bot) and the general relay asserts on the same `cb.bot`.
+
 Additional test surgery the plan's enumeration missed (delete-at-press → strip world):
 in `test_confirm_commit.py` also DELETE every `on_doctor_edit`/`on_doctor_cancel` test
 (`test_cancel_writes_cancelled_fate`, `test_cancel_after_committed_confirm_is_a_noop`,
