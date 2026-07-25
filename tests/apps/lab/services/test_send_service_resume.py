@@ -19,6 +19,7 @@ from aiogram.methods import SendMessage
 from apps.lab.config import LabConfig
 from apps.lab.models.enums import LabProgram
 from apps.lab.models.send import LabSend
+from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.send_service import SendService
 from libs.telegram.group_sender import GroupSender
@@ -58,6 +59,7 @@ async def test_half_send_is_resumable(
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="announced", board_message_id=None
     )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     bot = AsyncMock(spec=Bot)
     bot.send_photo.side_effect = TelegramBadRequest(
         method=SendMessage(chat_id=1, text="x"),

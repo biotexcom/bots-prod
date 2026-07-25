@@ -12,9 +12,16 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from apps.lab.features.board.panels import panel_items
-from apps.lab.features.board.render import base_caption, force_uz, program_emoji
+from apps.lab.features.board.render import (
+    base_caption,
+    force_uz,
+    program_emoji,
+    short_name,
+)
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabSendStatus
+from libs.core.date_format import format_day_month
+from libs.telegram.board_card import bold_card_header, compose_card_body
 from libs.telegram.markdown_html import md_to_telegram_html
 
 if TYPE_CHECKING:
@@ -93,6 +100,45 @@ def _status_line(send: LabSend, snapshot: LabSnapshot) -> str:
     return base_caption(send)
 
 
+def _header_name_and_date(send: LabSend, snapshot: LabSnapshot) -> tuple[str, str]:
+    """Placeholder date half — T2 (F2-34+доп) replaces it with visit/close
+    date logic; for now the header carries the send date (today's fallback),
+    so T1 lands independently green."""
+    name = (
+        short_name(snapshot.passport_name)
+        if snapshot.passport_name
+        else format_day_month(send.created_at.date())
+    )
+    date_str = format_day_month(send.created_at.date())
+    return name, date_str
+
+
+def _block(snapshot: LabSnapshot, *, kind: str, is_document: bool) -> str | None:
+    displays = _slot_displays(snapshot)
+    items = {i.id: i for i in panel_items(snapshot.program)}
+    lines = [
+        f"{'✅' if slot.filled else '⬜'} "
+        f"{displays.get(slot.panel_item, slot.panel_item)}"
+        for slot in snapshot.slots
+        if items.get(slot.panel_item)
+        and items[slot.panel_item].kind == kind
+        and items[slot.panel_item].is_document == is_document
+    ]
+    return "\n".join(lines) if lines else None
+
+
+def checklist_blocks(snapshot: LabSnapshot) -> tuple[str, ...]:
+    """F2-60/F2-51: analyses / УЗИ (incl. video, F2-56) / anketa, blank-line
+    separated, each block omitted when empty (a program with no anketa slot
+    renders 2 blocks, never a stray blank)."""
+    candidates = (
+        _block(snapshot, kind="analysis", is_document=False),
+        _block(snapshot, kind="ultrasound", is_document=False),
+        _block(snapshot, kind="analysis", is_document=True),
+    )
+    return tuple(b for b in candidates if b is not None)
+
+
 def card_caption(
     send: LabSend,
     snapshot: LabSnapshot,
@@ -102,31 +148,36 @@ def card_caption(
 ) -> str:
     """The ONE checklist-card caption — board and pinned topic share this render.
 
-    Rendered as Telegram HTML (item 14): the manager `pseudonym` shows as a bold
-    first line and every embedded free field (pseudonym, note) is escaped via
+    Rendered as Telegram HTML (item 14, F2-60): a bold `{name} {date}` header
+    is the ONE line every card carries; the status/verdict line (+ manager +
+    note) follows on its own blank-line-separated block; expanded appends the
+    3 checklist blocks (analyses / УЗИ / anketa), each blank-line separated.
+    Every embedded free field (pseudonym, note) is escaped via
     `md_to_telegram_html` so a literal `<`/`&` is never an injection/parse risk.
-    Collapsed = manager + status line (+ note). Expanded appends the ✅/⬜ panel.
     If a long note ever pushes the caption over budget, degrade deterministically
-    to «✅ Yig'ildi N» + the missing-⬜ lines only (design §4.11C) — never a silent
-    edit failure. `manager=None` (tests/legacy callers) → no manager line.
+    to the header + «✅ Yig'ildi N» + the missing-⬜ lines only (design §4.11C) —
+    never a silent edit failure. `manager=None` (tests/legacy callers) → no
+    manager line.
     """
     force_uz()
-    parts: list[str] = []
+    header = bold_card_header(*_header_name_and_date(send, snapshot))
+    status_parts = [_status_line(send, snapshot)]
     if manager:
-        parts.append(md_to_telegram_html(f"**{manager}**"))
-    parts.append(_status_line(send, snapshot))
+        status_parts.append(md_to_telegram_html(f"**{manager}**"))
     if send.note_uz:
-        parts.append(f"\U0001f4dd {md_to_telegram_html(send.note_uz)}")
-    body = "\n".join(parts)
-    full = f"{body}\n\n{panel_marks(snapshot)}" if expanded else body
+        status_parts.append(f"\U0001f4dd {md_to_telegram_html(send.note_uz)}")
+    status = "\n".join(status_parts)
+    blocks = checklist_blocks(snapshot) if expanded else ()
+    full = compose_card_body(header=header, status=status, blocks=blocks)
     if _utf16_len(full) <= CAPTION_BUDGET:
         return full
     filled = sum(1 for slot in snapshot.slots if slot.filled)
-    displays = _slot_displays(snapshot)
     missing = "\n".join(
-        f"⬜ {displays.get(slot.panel_item, slot.panel_item)}"
+        f"⬜ {_slot_displays(snapshot).get(slot.panel_item, slot.panel_item)}"
         for slot in snapshot.slots
         if not slot.filled
     )
     degraded = BoardTemplates.collected_short(filled)
-    return f"{degraded}\n{missing}" if missing else degraded
+    if missing:
+        return f"{header}\n\n{degraded}\n{missing}"
+    return f"{header}\n\n{degraded}"

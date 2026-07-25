@@ -104,8 +104,9 @@ def test_card_caption_escapes_note_angle(
 def test_card_caption_degrade_is_html(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
-    # An over-budget note degrades to «✅ collected N» + missing ⬜ lines; the
-    # result must stay HTML-valid (no stray tags from the dropped note, C2).
+    # An over-budget note degrades to the header + «✅ collected N» + missing ⬜
+    # lines; the header (F2-60's ONE date-carrying line) survives every degrade
+    # — only the note + manager line drop, and only the header stays bold (C2).
     send = make_lab_send(program=LabProgram.SURROGATE_DONOR, note_uz="N" * 900)
     snap = build_initial_snapshot(LabProgram.SURROGATE_DONOR, "X")
     snap = snap.model_copy(
@@ -117,5 +118,28 @@ def test_card_caption_degrade_is_html(
         }
     )
     cap = card_caption(send, snap, expanded=True, manager="Иван")
-    assert cap.startswith(BoardTemplates.collected_short(1))
-    assert "<" not in cap  # degrade drops the note + manager line — no tags left
+    assert BoardTemplates.collected_short(1) in cap
+    assert cap.count("<b>") == 1  # only the header stays bold
+
+
+# ---- F2-60: shared bold-header/blank-line/3-block layout -------------------
+
+
+def test_card_caption_expanded_has_three_blank_separated_blocks(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    send = make_lab_send()
+    snapshot = build_initial_snapshot(LabProgram.DONOR, "Sartbayeva Uljan")
+    caption = card_caption(send, snapshot, expanded=True, manager="Aziza")
+    # header / blank / status / blank / analyses / blank / ultrasound / blank / anketa
+    assert caption.count("\n\n") == 4
+    assert "<b>" in caption  # the header is bold
+
+
+def test_card_caption_collapsed_has_no_blank_line_after_status(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    send = make_lab_send()
+    snapshot = build_initial_snapshot(LabProgram.DONOR, "Sartbayeva Uljan")
+    caption = card_caption(send, snapshot, expanded=False, manager="Aziza")
+    assert caption.count("\n\n") == 1  # header / blank / status only

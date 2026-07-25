@@ -407,6 +407,7 @@ async def test_mark_no_show_deletes_live_topic(
         board_message_id=42,
         topic_thread_id=88,
     )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.has_event.return_value = True
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
@@ -431,6 +432,7 @@ async def test_mark_no_show_no_topic_no_delete(
         board_message_id=42,
         topic_thread_id=None,
     )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.has_event.return_value = False
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
@@ -661,6 +663,7 @@ async def test_mark_came_calls_sink(
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", contact_id=101
     )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     sink = AsyncMock()
     svc = _sink_service(registry, repo, sink)
 
@@ -677,6 +680,7 @@ async def test_mark_no_show_calls_sink(
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="no_show", contact_id=101
     )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.has_event.return_value = False
     sink = AsyncMock()
     svc = _sink_service(registry, repo, sink)
@@ -695,6 +699,7 @@ async def test_null_contact_skips_sink(
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", contact_id=None
     )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     sink = AsyncMock()
     svc = _sink_service(registry, repo, sink)
 
@@ -713,6 +718,7 @@ async def test_sink_failure_never_breaks_lab_ui(
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", contact_id=101
     )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     sink = AsyncMock()
     sink.lab_came.side_effect = RuntimeError("potential db down")
     svc = _sink_service(registry, repo, sink)
@@ -736,6 +742,7 @@ async def test_send_service_without_sink_still_works(
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", contact_id=101
     )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
     svc = SendService(
