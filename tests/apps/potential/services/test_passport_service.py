@@ -7,10 +7,15 @@ from datetime import date
 
 import asyncpg
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
 from apps.potential.errors import PassportDobMissingError
 from apps.potential.repositories.passport_repo import PassportRepository
-from apps.potential.services.passport_service import PassportApplyService
+from apps.potential.services.passport_service import (
+    PassportApplyService,
+    _title_case_name,
+)
 from tests.conftest import create_test_contact_pg
 
 pytestmark = [
@@ -268,6 +273,35 @@ async def test_apply_title_cases_hyphenated_surnames(pg_pool: asyncpg.Pool) -> N
     assert row.surname == "Sartbayeva-Testova"
 
 
+async def test_apply_title_case_keeps_uzbek_apostrophe_letters_lower(
+    pg_pool: asyncpg.Pool,
+) -> None:
+    # F2-30: `str.title()` treats the apostrophe as a word boundary and would
+    # mangle Uzbek oʻ/gʻ names (G'ANIYEVA → G'Aniyeva). Only space/hyphen
+    # separate name parts — the letter after ' / ʻ stays lower.
+    cid = await make_contact_id(pg_pool)
+    svc = _service(pg_pool)
+    repo = PassportRepository(pg_pool)
+    passport_id, _ = await svc.apply(
+        contact_id=cid,
+        surname="G'ANIYEVA",
+        given_name="O'G'ILOY",
+        patronymic="G'ANI QIZI",
+        dob=date(1992, 10, 27),
+        passport_no="AC1931577",
+        doc_type="id_card",
+        mrz=None,
+        telegram_file_id="f3",
+        file_row_id=None,
+        created_by=9,
+    )
+    row = await repo.get(passport_id)
+    assert row is not None
+    assert row.surname == "G'aniyeva"
+    assert row.given_name == "O'g'iloy"
+    assert row.patronymic == "G'ani Qizi"
+
+
 async def test_apply_title_case_does_not_affect_mrz_verification(
     pg_pool: asyncpg.Pool,
 ) -> None:
@@ -301,3 +335,25 @@ async def test_apply_different_passport_no_appends(pg_pool: asyncpg.Pool) -> Non
         "SELECT count(*) FROM call_bot.contact_passports WHERE contact_id=$1", cid
     )
     assert count == 2
+
+
+# ---- F2-30 property tests (pure helper, no DB) --------------------------------
+
+_uzbek_caps_names = st.text(
+    alphabet="ABDEFGHIJKLMNOPQRSTUVXYZ'ʻ- ", min_size=1, max_size=40
+)
+
+
+@given(name=_uzbek_caps_names)
+def test_title_case_is_idempotent(name: str) -> None:
+    once = _title_case_name(name)
+    assert _title_case_name(once) == once
+
+
+@given(name=_uzbek_caps_names)
+def test_title_case_never_capitalizes_after_apostrophe(name: str) -> None:
+    # The oʻ/gʻ digraph invariant: a letter directly after ' / ʻ stays lower.
+    out = _title_case_name(name)
+    for i in range(1, len(out)):
+        if out[i - 1] in "'ʻ":
+            assert not out[i].isupper()

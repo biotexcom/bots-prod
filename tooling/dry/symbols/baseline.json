@@ -185,7 +185,6 @@
     "apps/lab/features/board/templates.py::BoardTemplates.board_topic_title",
     "apps/lab/features/board/templates.py::BoardTemplates.came",
     "apps/lab/features/board/templates.py::BoardTemplates.cancelled_by_manager",
-    "apps/lab/features/board/templates.py::BoardTemplates.cancelled_rescheduled",
     "apps/lab/features/board/templates.py::BoardTemplates.checking_header",
     "apps/lab/features/board/templates.py::BoardTemplates.collected_header",
     "apps/lab/features/board/templates.py::BoardTemplates.collected_short",

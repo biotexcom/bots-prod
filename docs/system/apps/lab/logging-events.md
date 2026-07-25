@@ -17,6 +17,7 @@
 | `lab_send_surface_sweep_completed` | INFO | `posted`, `pending` — (F2-29) one sweep pass finished; `posted` = rows whose board card landed this pass |
 | `lab_send_surface_stuck` | ERROR (first) / INFO (repeat) | `send_id`, `pending_for_s` — (F2-29, F2-01 one-page-per-stuck-row) a send's board card is still missing 10 minutes after creation (owner-decided verbatim); pages ONCE, re-arms if the row recovers then sticks again |
 | `lab_send_surface_sweep_item_failed` | ERROR (first) / INFO (repeat) | `send_id`, `reason` (exception class name) — (F2-29) a genuinely unexpected per-row sweep failure; isolated, the rest of the sweep continues |
+| `lab_send_surface_task_failed` | ERROR | `error` — (F2-29) an UNEXPECTED exception (a bug — every routine Telegram transient is already swallowed by `_attempt_surface`) escaped the background surface task; emitted by the supervision done-callback (`lab_send_watchman._log_surface_task`) |
 | `lab_came_started` | INFO | `send_id` |
 | `lab_came_completed` | INFO | `send_id` |
 | `lab_no_show_started` | INFO | `send_id` |
@@ -182,6 +183,7 @@ Files in the General thread (`board/handlers.py` → `lab_intake_service.py::int
 | `lab_send_cancelled_started` / `_completed` | INFO | `send_id`, `reason` (`rescheduled` / `closed_by_manager`) |
 | `lab_send_cancel_noop` | INFO | `send_id` — already cancelled/terminal (idempotent) |
 | `lab_board_card_deleted_on_reschedule` | INFO | `send_id`, `message_id` — (F2-35) a `reason="rescheduled"` cancel DELETED the old board card outright (a replacement send + card follow right after) instead of tombstoning it; `closed_by_manager` keeps the existing tombstone edit |
+| `lab_board_card_delete_failed` | ERROR | `send_id`, `message_id`, `error` — (F2-35) the reschedule's board-card delete hit a Telegram transient AFTER `mark_cancelled` committed; degraded (error-handling.md §5) so the caller's replacement `create_send` proceeds — the stale card needs manual cleanup |
 | `lab_deliver_started` / `_completed` | INFO | `lab_id`, `send_id` — manager message posted into the girl/general topic |
 | `lab_deliver_thread_gone` | WARNING | `lab_id`, `send_id`, `thread_id` — the girl's topic was swept/hand-deleted; the deliver path aligns DB truth, drops the Redis cache, rebuilds the topic 1:1 and redelivers ONCE (fix-3 §4.6). A 2nd thread-gone propagates to the crash choke point |
 | `lab_dialog_started` / `lab_dialog_turn` / `lab_dialog_confirmed` / `lab_dialog_completed` / `lab_dialog_cancelled` | INFO | `lab_id`, `send_id`, `flow_run_id` |

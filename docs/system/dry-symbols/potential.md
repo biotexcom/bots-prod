@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 6d472746 · symbols 1000 · documented 211 · undocumented 789 -->
+<!-- generated: 76ed537f · symbols 1000 · documented 211 · undocumented 789 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -23,7 +23,7 @@
 `append_on_conn(conn, contact_id, event_type, payload, created_by) -> int` · `apps/potential/repositories/protocols.py:37`
 
 ## apply
-`apply(contact_id, surname, given_name, patronymic, dob, passport_no, doc_type, mrz, telegram_file_id, file_row_id, created_by) -> tuple[int, bool | None]` — INSERT passport row; UPDATE contacts SET name=«Фамилия Имя · `apps/potential/services/passport_service.py:33`
+`apply(contact_id, surname, given_name, patronymic, dob, passport_no, doc_type, mrz, telegram_file_id, file_row_id, created_by) -> tuple[int, bool | None]` — INSERT passport row; UPDATE contacts SET name=«Фамилия Имя · `apps/potential/services/passport_service.py:43`
 `apply_donor_ok_program(contact_id, telegram_id) -> None` — B5 persisted side: a 🥼🥼 approval keeps a pure 'donor' a 'donor'; · `apps/potential/services/analysis_service.py:639`
 `apply_donor_ok_program(contact_id, telegram_id) -> None` — B5: a 🥼🥼 approval keeps a pure 'donor', else writes · `apps/potential/services/protocols.py:338`
 
@@ -1153,7 +1153,7 @@
 `NormalizerKillMiddleware` · `apps/potential/middleware/normalizer_kill.py:32`
 `ObzvonGateService` — Roster fold → locked bool, Redis-cached. Implements libs ObzvonGateReader. · `apps/potential/services/obzvon_gate_service.py:58`
 `OtherService` · `apps/potential/services/other_service.py:30`
-`PassportApplyService` · `apps/potential/services/passport_service.py:26`
+`PassportApplyService` · `apps/potential/services/passport_service.py:36`
 `PassportRepository` · `apps/potential/repositories/passport_repo.py:65`
 `PeriodService` · `apps/potential/services/period_service.py:28`
 `PipelineReportService` · `apps/potential/services/pipeline_report_service.py:81`

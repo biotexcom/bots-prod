@@ -23,6 +23,7 @@ from apps.lab.features.board.render import (
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabSendStatus
 from libs.core.date_format import format_day_month
+from libs.core.timezone import TASHKENT
 from libs.telegram.board_card import bold_card_header, compose_card_body
 from libs.telegram.markdown_html import md_to_telegram_html
 
@@ -111,15 +112,18 @@ def _header_name_and_date(
     (`appointment_date`) date; a closed card (NO_SHOW/CANCELLED) shows the
     date it was CLOSED (`closed_at`, the terminal event's timestamp) —
     never the send date once a real appointment/close date is known."""
+    # timezone.md #1: the created_at fallback is a manager-facing day —
+    # convert the UTC timestamptz to the Tashkent business day first.
+    created_day = send.created_at.astimezone(TASHKENT).date()
     name = (
         short_name(snapshot.passport_name)
         if snapshot.passport_name
-        else format_day_month(send.created_at.date())
+        else format_day_month(created_day)
     )
     if send.status in (LabSendStatus.NO_SHOW, LabSendStatus.CANCELLED):
-        date_str = format_day_month(closed_at or send.created_at.date())
+        date_str = format_day_month(closed_at or created_day)
     else:
-        date_str = format_day_month(send.appointment_date or send.created_at.date())
+        date_str = format_day_month(send.appointment_date or created_day)
     return name, date_str
 
 

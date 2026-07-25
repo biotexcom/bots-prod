@@ -28,29 +28,34 @@ reused as-is.
 | Program/status/event enums + `LabSend` | `lab/models/` |
 | Registry from `.env` | `lab/config.py` |
 | Dishka providers | `lab/providers/lab.py` |
-| Migration | `db/migrations/lab/001_init.sql` |
+| Migrations (10 files) | `db/migrations/lab/` |
 | Sweep job + startup pass | `scheduled_jobs.py`, `main.py` |
 
 ## Storage (migration namespace `lab`)
 
 Tables live in the `call_bot` schema; tracked under namespace `lab` in
-`call_bot.applied_migrations`. Fresh-DB migration count is **20** (17 call_bot +
-2 potential + 1 lab).
+`call_bot.applied_migrations` (`db/migrations/lab/` — 10 files, 001–010).
 
 `call_bot.lab_sends` — one row per send:
 `id`, `lab_id`, `program` (`surrogate` / `surrogate_donor` / `donor`),
 `passport_file_id`, `status` (`announced` / `arrived` / `no_show` / `cancelled`),
 `board_message_id`, `topic_thread_id` (NULL when no live topic), `snapshot` jsonb,
-`created_at`, `last_activity_at`. Indexes: `lab_id`, `status`, and the partial
-sweep index `(status, last_activity_at) WHERE topic_thread_id IS NOT NULL`.
+`created_at`, `last_activity_at`, plus the 1c dispatch link (mig 003):
+`contact_id` (FK → `contacts`), `appointment_date`, `note_uz`. Indexes:
+`lab_id`, `status`, `contact_id` (003), `topic_thread_id` (008), the partial
+sweep index `(status, last_activity_at) WHERE topic_thread_id IS NOT NULL`,
+and the partial watchman index `(created_at) WHERE board_message_id IS NULL`
+(010, F2-29).
 
 `call_bot.lab_events` — append-only:
 `id`, `send_id` (FK → `lab_sends`, ON DELETE CASCADE), `event_type`, `payload`
 jsonb, `created_at`, `created_by` (operator telegram id). Indexes:
 `(send_id, created_at)`, `event_type`.
 
-Event types: `announced`, `came`, `no_show`, `topic_created`, `topic_deleted`,
-`topic_restored`. Multi-statement writes (row UPDATE + event INSERT) run in one
+Event types (`LabEventType`, 12): `announced`, `came`, `no_show`,
+`topic_created`, `topic_deleted`, `topic_restored`, the LAB2 intake five —
+`analysis_slotted`, `analysis_rejected`, `file_queued`, `collected`,
+`collected_reported` — and `cancelled` (1d №6). Multi-statement writes (row UPDATE + event INSERT) run in one
 transaction so status and the event log never diverge. The jsonb codec is
 registered per connection (`_init_connection`), so dict payloads pass through
 without manual encoding.
@@ -354,4 +359,6 @@ fires the task), `lab_send_surface_posted` (the post lands — either
 attempt), `lab_send_surface_inline_attempt_failed` (WARNING, swallowed
 transient), `lab_send_surface_sweep_started`/`_completed`,
 `lab_send_surface_stuck` (ERROR, paged), `lab_send_surface_sweep_item_failed`
-(a genuinely unexpected per-row exception, sweep isolation).
+(a genuinely unexpected per-row exception, sweep isolation),
+`lab_send_surface_task_failed` (ERROR — an unexpected exception escaped the
+background task; the supervision done-callback).

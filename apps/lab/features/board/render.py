@@ -18,6 +18,7 @@ from apps.lab.models.enums import LabProgram, LabSendStatus
 from apps.lab.models.send import LabSend
 from libs.core.date_format import format_day_month
 from libs.core.i18n import _lang_var
+from libs.core.timezone import TASHKENT
 from libs.telegram.board_card import (
     PROGRAM_EMOJI,
     PROGRAM_TOPIC_ICON,
@@ -80,7 +81,8 @@ def topic_title(
     name = (
         short_name(passport_name)
         if passport_name
-        else format_day_month(send.created_at.date())
+        # timezone.md #1: manager-facing day → Tashkent, never the UTC date
+        else format_day_month(send.created_at.astimezone(TASHKENT).date())
     )
     return compose_topic_title(glyph, name, manager)
 
@@ -89,13 +91,6 @@ def program_emoji(program: LabProgram) -> str:
     # 🤰 carrying mother · 👶 donor · 👑 both (ф4 — сурмама+донор = the crown).
     # Total over the lab enum (no unknown fallback — the doctor's is 🩺).
     return PROGRAM_EMOJI[program]
-
-
-def _date_str(send: LabSend) -> str:
-    # F2-34+доп: the status line no longer carries a date fragment (the card's
-    # ONE bold header line owns it, intake_render.py::_header_name_and_date) —
-    # kept as a private helper with no callers inside the status functions.
-    return format_day_month(send.created_at.date())
 
 
 def base_caption(send: LabSend) -> str:

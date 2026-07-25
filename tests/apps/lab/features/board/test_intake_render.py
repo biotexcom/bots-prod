@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from datetime import date
+from datetime import UTC, date, datetime
 
 import pytest
 
@@ -185,3 +185,17 @@ def test_card_header_date_by_status(
         send, snapshot, expanded=False, manager=None, closed_at=closed_at
     )
     assert expected_fragment in caption
+
+
+def test_header_fallback_date_is_tashkent_not_utc(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    # timezone.md #1: an early-morning Tashkent send (02:00 = 21:00 UTC the
+    # PREVIOUS day) must show the manager's business day, not the UTC day.
+    send = make_lab_send(status="announced", appointment_date=None).model_copy(
+        update={"created_at": datetime(2026, 6, 11, 21, 0, tzinfo=UTC)}
+    )
+    snapshot = build_initial_snapshot(LabProgram.SURROGATE, None)
+    header = card_caption(send, snapshot, expanded=False, manager=None).splitlines()[0]
+    assert "12" in header  # 2026-06-12 in Tashkent
+    assert "11" not in header

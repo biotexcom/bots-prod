@@ -18,7 +18,10 @@ from aiogram import Bot
 from aiogram.exceptions import (
     TelegramBadRequest,
     TelegramForbiddenError,
+    TelegramNetworkError,
     TelegramNotFound,
+    TelegramRetryAfter,
+    TelegramServerError,
 )
 from structlog.contextvars import bound_contextvars
 
@@ -287,15 +290,32 @@ class SendService:
         if send.board_message_id is not None:
             if reason == "rescheduled":
                 # F2-35: a reschedule posts a REPLACEMENT card right after —
-                # delete the old one instead of tombstoning it.
-                await delete_messages_chunked(
-                    self._bot, cfg.group_id, [send.board_message_id]
-                )
-                logger.info(
-                    "lab_board_card_deleted_on_reschedule",
-                    send_id=send_id,
-                    message_id=send.board_message_id,
-                )
+                # delete the old one instead of tombstoning it. Degrade, never
+                # fail (error-handling.md §5): mark_cancelled is committed and
+                # the caller's replacement create_send must proceed — a
+                # leftover card is cosmetic; the error topic gets the page.
+                try:
+                    await delete_messages_chunked(
+                        self._bot, cfg.group_id, [send.board_message_id]
+                    )
+                except (
+                    TelegramForbiddenError,
+                    TelegramNetworkError,
+                    TelegramRetryAfter,
+                    TelegramServerError,
+                ) as exc:
+                    logger.error(
+                        "lab_board_card_delete_failed",
+                        send_id=send_id,
+                        message_id=send.board_message_id,
+                        error=str(exc),
+                    )
+                else:
+                    logger.info(
+                        "lab_board_card_deleted_on_reschedule",
+                        send_id=send_id,
+                        message_id=send.board_message_id,
+                    )
             else:
                 force_uz()
                 word = BoardTemplates.cancelled_by_manager()
@@ -303,7 +323,7 @@ class SendService:
                 close_date = (
                     closed_at.astimezone(TASHKENT).date()
                     if closed_at
-                    else send.created_at.date()
+                    else send.created_at.astimezone(TASHKENT).date()
                 )
                 body = BoardTemplates.card_line(
                     program_emoji(send.program),

@@ -8,6 +8,7 @@ DOB-derived via `libs.models.age.display_age`)."""
 
 from __future__ import annotations
 
+import re
 from datetime import date
 
 import asyncpg
@@ -21,6 +22,15 @@ from apps.potential.repositories.passport_repo import (
 from libs.core.mrz import verify_mrz
 
 logger = structlog.get_logger(__name__)
+
+_NAME_PART = re.compile(r"[^\s-]+")
+
+
+def _title_case_name(name: str) -> str:
+    """F2-30 Title Case that only splits on space/hyphen: `str.title()` treats
+    the apostrophe as a word boundary and mangles Uzbek oʻ/gʻ names
+    (G'ANIYEVA → G'Aniyeva)."""
+    return _NAME_PART.sub(lambda m: m.group()[:1].upper() + m.group()[1:].lower(), name)
 
 
 class PassportApplyService:
@@ -58,9 +68,9 @@ class PassportApplyService:
         # F2-30: MRZ/vision extraction arrives ALL CAPS — normalize ONLY the
         # stored/displayed name (this + `mrz`'s own verify_mrz stay separate;
         # the raw `mrz` string is untouched).
-        surname = surname.title()
-        given_name = given_name.title()
-        patronymic = patronymic.title() if patronymic else patronymic
+        surname = _title_case_name(surname)
+        given_name = _title_case_name(given_name)
+        patronymic = _title_case_name(patronymic) if patronymic else patronymic
         name = " ".join(p for p in (surname, given_name, patronymic) if p)
         # F-B7 (live acceptance 2026-07-06): a re-read of the SAME document
         # (same girl, same №, no conflicting DOB) reuses the existing row —

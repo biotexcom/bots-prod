@@ -129,6 +129,11 @@ async def _drain_all_renders() -> None:
 
     await drain_pending_batch_intake()
 
+    # apps/lab/ background board-card surface posts (F2-29, fix-3 T11).
+    from apps.lab.services.lab_send_watchman import drain_pending_surface_tasks
+
+    await drain_pending_surface_tasks()
+
 
 logger = logging.getLogger("mock_server.client")
 

@@ -95,9 +95,7 @@ def bold_card_header(name: str, date_str: str) -> str:
     return f"<b>{_html.escape(f'{name} {date_str}')}</b>"
 
 
-def compose_card_body(
-    *, header: str, status: str, blocks: tuple[str, ...]
-) -> str:
+def compose_card_body(*, header: str, status: str, blocks: tuple[str, ...]) -> str:
     """The shared F2-60 layout: header, blank line, status, blank line, then
     each block separated by a blank line. Collapsed (`blocks=()`) stops after
     status. `header`/`status` arrive pre-escaped/pre-composed — this function

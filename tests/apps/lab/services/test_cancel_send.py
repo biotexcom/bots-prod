@@ -4,10 +4,11 @@ caption, live-topic delete — the reschedule/close write half."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import structlog
 from aiogram import Bot
+from aiogram.exceptions import TelegramNetworkError
 
 from apps.lab.config import LabConfig
 from apps.lab.models.send import LabSend
@@ -152,3 +153,29 @@ async def test_closed_by_manager_still_tombstones_the_card(
     await svc.cancel_send(5, reason="closed_by_manager")
 
     bot.delete_messages.assert_not_awaited()
+
+
+async def test_reschedule_card_delete_transient_never_fails_the_cancel(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    # error-handling.md §5: the card delete runs AFTER mark_cancelled committed
+    # and the caller (reschedule tool) creates the REPLACEMENT send right
+    # after — a Telegram transient here must degrade (stale card is cosmetic,
+    # a lost replacement is not).
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="announced", board_message_id=100
+    )
+    bot = AsyncMock(spec=Bot)
+    bot.delete_messages.side_effect = TelegramNetworkError(
+        method=MagicMock(), message="connection reset"
+    )
+    svc = _service(repo, bot, AsyncMock(spec=TopicService))
+
+    with structlog.testing.capture_logs() as logs:
+        await svc.cancel_send(5, reason="rescheduled")  # must NOT raise
+
+    repo.mark_cancelled.assert_awaited_once()
+    assert any(e["event"] == "lab_board_card_delete_failed" for e in logs)
+    # the success event must NOT fire when the delete failed
+    assert not any(e["event"] == "lab_board_card_deleted_on_reschedule" for e in logs)

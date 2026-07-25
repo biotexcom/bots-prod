@@ -149,9 +149,7 @@ async def test_pending_surface_sends_returns_board_message_id_null_rows(
 ) -> None:
     repo = LabRepository(db_pool)
     stuck_id = await repo.create_send(lab_id=7, program="donor", passport_file_id="p1")
-    posted_id = await repo.create_send(
-        lab_id=7, program="donor", passport_file_id="p2"
-    )
+    posted_id = await repo.create_send(lab_id=7, program="donor", passport_file_id="p2")
     await repo.set_board_message_id(posted_id, 99)  # posted — must NOT appear
     # cutoff in the FUTURE — a fresh row's created_at is always <= it (mirrors
     # the watchman's own usage: cutoff = now - in_flight_window, i.e. "created
