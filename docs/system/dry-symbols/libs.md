@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: ca4e3081 · symbols 649 · documented 374 · undocumented 275 -->
+<!-- generated: 8bc0ad34 · symbols 649 · documented 374 · undocumented 275 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -25,7 +25,7 @@
 `brain_input_failed() -> str` — F2-38 item 3 — the inbound path died even after retries: never dead · `libs/templates/flows.py:102`
 `brain_saved_screen_stale() -> str` — ✅ outcome IS committed but the success render (collapse / fresh · `libs/templates/flows.py:125`
 `brain_send_file_or_text() -> str` — Content-rule reply for a disallowed type in a brain dialog (C8). · `libs/templates/flows.py:111`
-`brain_version_at_boot(repo_root) -> str` — The git sha of the brain rules (`ai/`) at boot — stamped on every raise · `libs/flows/observer_proposals.py:894`
+`brain_version_at_boot(repo_root) -> str` — The git sha of the brain rules (`ai/`) at boot — stamped on every raise · `libs/flows/observer_proposals.py:893`
 
 ## build
 `build_assistant_server(ctx) -> tuple[McpSdkServerConfig | None, list[str]]` — Return (server config or None, allowed tool names) for `ctx`. None when · `libs/llm/mcp/server.py:57`
@@ -39,15 +39,15 @@
 `build_gemini_client(settings) -> genai.Client` — Build a headless Vertex client (service-account ADC). Fail-fast with a · `libs/llm/gemini/client.py:35`
 `build_lab_operator_config(brain_dir, operator_pool, common_paths) -> SurfaceConfig` — The lab-operator surface (design §1.2). Sonnet 5 text-reasoning (fix-2b · `libs/llm/engine/normalizer_surface.py:97`
 `build_normalizer_config(surface, brain_dir, claude_pool, common) -> SurfaceConfig` — The manager's normalizer surface (foundation §4/§5). Sonnet 5 text · `libs/llm/engine/normalizer_surface.py:146`
-`build_observer_state_lines(pending, open_relays, recent, incoming_open) -> list[str]` — Up to three English-labelled STATE lines (design §4.2). `incoming_open` · `libs/flows/observer_proposals.py:605`
+`build_observer_state_lines(pending, open_relays, recent, incoming_open) -> list[str]` — Up to three English-labelled STATE lines (design §4.2). `incoming_open` · `libs/flows/observer_proposals.py:604`
 `build_period_keyboard() -> InlineKeyboardMarkup` · `libs/templates/report_picker.py:53`
-`build_reply_fate_hook(proposals, state, surface, contact_id, topic, model, trigger_span, seams) -> OnReplyPosted` — The runner-owned `on_reply_posted` impl BOTH group runners share (f7 · `libs/flows/observer_proposals.py:691`
-`build_strip_keyboard_cb(sender, chat_id) -> Callable[[int], Awaitable[None]]` — The `FateHookSeams.strip_keyboard` callback both group runners share (f8a · `libs/flows/observer_proposals.py:669`
+`build_reply_fate_hook(proposals, state, surface, contact_id, topic, model, trigger_span, seams) -> OnReplyPosted` — The runner-owned `on_reply_posted` impl BOTH group runners share (f7 · `libs/flows/observer_proposals.py:690`
+`build_strip_keyboard_cb(sender, chat_id) -> Callable[[int], Awaitable[None]]` — The `FateHookSeams.strip_keyboard` callback both group runners share (f8a · `libs/flows/observer_proposals.py:668`
 `build_suggestion_context(cb, state, callback_data, entity_id_key) -> tuple[SaveContext, Suggestion] | None` — Public helper: consumer's PICK handler uses this to unpack suggestion. · `libs/flows/preconfirm.py:110`
 `build_tab_row(active_tab, blocked_tabs, potential_badge) -> list[InlineKeyboardButton]` — Three coloured buttons: [📞] [💎] [❓]. · `libs/templates/main_keyboard.py:56`
 
 ## bump
-`bump_wrong_role(pid) -> None` — Count a rights-refused ✅ press on this proposal (analytics). · `libs/flows/observer_proposals.py:472`
+`bump_wrong_role(pid) -> None` — Count a rights-refused ✅ press on this proposal (analytics). · `libs/flows/observer_proposals.py:471`
 `bump_wrong_role(pid) -> None` — Count a rights-refused press on this proposal (analytics). · `libs/flows/observer_protocols.py:90`
 
 ## by
@@ -60,7 +60,7 @@
 `capture_and_submit_bare_file(bot, capture, conductor, job, source, on_captured, captured_event, failed_event) -> None` — Download → total-capture + AWAITED classify → submit the glance marker line. · `libs/files/bare_capture.py:51`
 
 ## chain
-`chain_first_payload(pid) -> dict[str, Any]` — The FIRST proposal payload of `pid`'s supersede chain (edit_diff base, · `libs/flows/observer_proposals.py:573`
+`chain_first_payload(pid) -> dict[str, Any]` — The FIRST proposal payload of `pid`'s supersede chain (edit_diff base, · `libs/flows/observer_proposals.py:572`
 `chain_first_payload(pid) -> dict[str, Any]` — The FIRST payload of `pid`'s supersede chain (edit_diff base). · `libs/flows/observer_protocols.py:93`
 
 ## classify
@@ -150,7 +150,7 @@
 `error_timeout() -> str` · `libs/templates/claude_banners.py:68`
 
 ## expire
-`expire_pending_for_topic(chat_id, thread_id) -> int` — Mark the swept topic's pending rows expired; returns the count. · `libs/flows/observer_proposals.py:591`
+`expire_pending_for_topic(chat_id, thread_id) -> int` — Mark the swept topic's pending rows expired; returns the count. · `libs/flows/observer_proposals.py:590`
 `expire_pending_for_topic(chat_id, thread_id) -> int` — Mark the swept topic's pending rows expired; returns the count. · `libs/flows/observer_protocols.py:128`
 
 ## file
@@ -178,7 +178,7 @@
 `format_phone_markers(phone, show_star) -> str` — Clickable channel markers for one phone: ⭐ (primary) 💬 (wa.me) 📣 (t.me). · `libs/templates/phone_block.py:70`
 
 ## get
-`get(pid) -> ProposalRow | None` — One proposal by id, or None (the press handler's row resolve). · `libs/flows/observer_proposals.py:480`
+`get(pid) -> ProposalRow | None` — One proposal by id, or None (the press handler's row resolve). · `libs/flows/observer_proposals.py:479`
 `get(pid) -> ProposalRow | None` — One proposal by id, or None. · `libs/flows/observer_protocols.py:65`
 `get(telegram_id, container) -> Manager | None` — Return the manager (or None) for ``telegram_id``; cache the result. · `libs/telegram/manager_lookup.py:30`
 `get_active_by_role(role) -> list[Manager]` · `libs/repositories/protocols.py:28`
@@ -226,7 +226,7 @@
 `is_thread_gone(exc) -> bool` — Shared thread-gone matcher — TopicService internals + the lab deliver · `libs/topics/topic_service.py:142`
 
 ## latest
-`latest_pending(chat_id, thread_id) -> ProposalRow | None` — The newest undecided proposal of the topic (press-handler fallback). · `libs/flows/observer_proposals.py:487`
+`latest_pending(chat_id, thread_id) -> ProposalRow | None` — The newest undecided proposal of the topic (press-handler fallback). · `libs/flows/observer_proposals.py:486`
 `latest_pending(chat_id, thread_id) -> ProposalRow | None` — The topic's newest undecided proposal (press-handler fallback). · `libs/flows/observer_protocols.py:68`
 `latest_with_origin(chat_id, thread_id) -> DeliveredRef | None` — The newest `manager_msg` ref of this thread carrying an f8c R4 `origin` · `libs/flows/delivered_refs.py:142`
 
@@ -266,7 +266,7 @@
 
 ## open
 `open(meta, register) -> DialogHandle` — Find-or-create the dialog + start its consumer; reuse a same-flow handle. · `libs/llm/capture/recorder.py:143`
-`open_relays(chat_id, thread_id) -> list[ProposalRow]` — Delivered relays still awaiting an answer (STATE `open questions`). · `libs/flows/observer_proposals.py:543`
+`open_relays(chat_id, thread_id) -> list[ProposalRow]` — Delivered relays still awaiting an answer (STATE `open questions`). · `libs/flows/observer_proposals.py:542`
 `open_relays(chat_id, thread_id) -> list[ProposalRow]` — Delivered relays still awaiting an answer (STATE `open questions`). · `libs/flows/observer_protocols.py:114`
 
 ## parse
@@ -279,11 +279,11 @@
 `parse_uz_phone(raw) -> str | None` — Return E.164 (``+998…``) for any *dialable* Uzbek number, else ``None``. · `libs/core/phone.py:61`
 
 ## pending
-`pending_by_msg_id(chat_id, thread_id, msg_id) -> ProposalRow | None` — The pending proposal whose keyboard-carrier message is `msg_id` — the · `libs/flows/observer_proposals.py:512`
+`pending_by_msg_id(chat_id, thread_id, msg_id) -> ProposalRow | None` — The pending proposal whose keyboard-carrier message is `msg_id` — the · `libs/flows/observer_proposals.py:511`
 `pending_by_msg_id(chat_id, thread_id, msg_id) -> ProposalRow | None` — The pending proposal whose keyboard carrier is `msg_id`. · `libs/flows/observer_protocols.py:73`
-`pending_for_topic(chat_id, thread_id) -> list[ProposalRow]` — Every undecided proposal of the topic (the STATE `pending` line). · `libs/flows/observer_proposals.py:531`
+`pending_for_topic(chat_id, thread_id) -> list[ProposalRow]` — Every undecided proposal of the topic (the STATE `pending` line). · `libs/flows/observer_proposals.py:530`
 `pending_for_topic(chat_id, thread_id) -> list[ProposalRow]` — Every undecided proposal of the topic (the STATE `pending` line). · `libs/flows/observer_protocols.py:109`
-`pending_of_kind(chat_id, thread_id, kind) -> ProposalRow | None` — The topic's pending proposal of one kind (the supersede subject). · `libs/flows/observer_proposals.py:499`
+`pending_of_kind(chat_id, thread_id, kind) -> ProposalRow | None` — The topic's pending proposal of one kind (the supersede subject). · `libs/flows/observer_proposals.py:498`
 `pending_of_kind(chat_id, thread_id, kind) -> ProposalRow | None` — The topic's pending proposal of one kind (the supersede subject). · `libs/flows/observer_protocols.py:56`
 
 ## post
@@ -301,7 +301,7 @@
 `read(telegram_id, prompt, file_id, surface) -> DocumentFacts` · `libs/llm/engine/document_reader.py:177`
 
 ## recent
-`recent_confirmed_relays(chat_id, thread_id, limit) -> list[ProposalRow]` — The last N delivered relays — the brain's dedup source (G9: STATE, · `libs/flows/observer_proposals.py:556`
+`recent_confirmed_relays(chat_id, thread_id, limit) -> list[ProposalRow]` — The last N delivered relays — the brain's dedup source (G9: STATE, · `libs/flows/observer_proposals.py:555`
 `recent_confirmed_relays(chat_id, thread_id, limit) -> list[ProposalRow]` — The last N delivered relays — the brain's dedup source. · `libs/flows/observer_protocols.py:119`
 `recent_manager_senders(chat_id, thread_id, limit) -> list[int]` — The thread's recent distinct `manager_msg` sender ids, newest first · `libs/flows/delivered_refs.py:109`
 
@@ -350,7 +350,7 @@
 ## resolve
 `resolve_confirm_files(resolver, facts, log_extra) -> list[FilePair]` — The confirm's subject files via the seam's resolver ([] = text-only · `libs/flows/group_confirm.py:223`
 `resolve_delivered_refs(repo, chat_id, message_ids, log_extra) -> dict[int, DeliveredRef]` — Degrading READ twin of `record_delivered_ref` (post-work reviewer · `libs/flows/delivered_refs.py:213`
-`resolve_pending_row(proposals, data, chat_id, thread_id) -> ProposalRow | None` — f7 §4.5 step 1: the FSM stash first, the topic's latest pending row as · `libs/flows/observer_proposals.py:828`
+`resolve_pending_row(proposals, data, chat_id, thread_id) -> ProposalRow | None` — f7 §4.5 step 1: the FSM stash first, the topic's latest pending row as · `libs/flows/observer_proposals.py:827`
 
 ## retry
 `retry_message(attempt_info) -> str` · `libs/templates/claude_banners.py:117`
@@ -549,7 +549,7 @@
 `validate_window(start, end) -> None` — Guard a free-text (Claude-parsed) window. Raises ValueError on a · `libs/reporting/report_window.py:52`
 `with_dots(text, tick) -> str` — Walking-dots suffix: `.` → `..` → `...` cycling with the tick counter. · `libs/templates/waiting_phrases.py:52`
 `working_hours_elapsed(since, now) -> timedelta` — The wall time between `since` and `now` that fell inside the daily · `libs/flows/topic_turns.py:65`
-`write_confirmed_fate(proposals, row, presser_id, actor_role, effect_event_id) -> bool` — The shared CONFIRMED / EDITED_CONFIRMED fate write (post-work dedup — · `libs/flows/observer_proposals.py:852`
+`write_confirmed_fate(proposals, row, presser_id, actor_role, effect_event_id) -> bool` — The shared CONFIRMED / EDITED_CONFIRMED fate write (post-work dedup — · `libs/flows/observer_proposals.py:851`
 
 ## types
 `AdDedupMatch` — An existing live contact found by phone at submit time. · `libs/ad_intake/models.py:19`

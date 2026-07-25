@@ -244,8 +244,7 @@ async def test_delete_forbidden_pages_once_per_chat() -> None:
     errors = [
         e
         for e in logs
-        if e["event"] == "group_service_delete_forbidden"
-        and e["log_level"] == "error"
+        if e["event"] == "group_service_delete_forbidden" and e["log_level"] == "error"
     ]
     assert len(errors) == 1
 

@@ -531,9 +531,7 @@ async def test_press_on_missing_or_fated_row_strips_and_logs_stale() -> None:
     # F2-53 §8 + F2-21: the stale strip rides the flood-aware gateway, never a
     # raw bot edit and never a delete.
     cb.bot.edit_message_reply_markup.assert_awaited_once()
-    assert (
-        cb.bot.edit_message_reply_markup.await_args.kwargs["reply_markup"] is None
-    )
+    assert cb.bot.edit_message_reply_markup.await_args.kwargs["reply_markup"] is None
     cb.bot.delete_messages.assert_not_awaited()
     assert any(e["event"] == "observer_confirm_stale_row" for e in logs)
     await conductor.shutdown()
@@ -831,5 +829,3 @@ async def test_a_tool_refusal_writes_no_fate_and_closes_the_dialog() -> None:
     mocks["proposals"].set_fate.assert_not_awaited()  # no fate on a refusal
     assert await state.get_state() is None
     await conductor.shutdown()
-
-

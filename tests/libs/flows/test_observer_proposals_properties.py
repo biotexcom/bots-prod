@@ -115,10 +115,7 @@ def test_facts_kind_pre_entry_classifies_as_pre_entry() -> None:
 
 
 @given(
-    facts_raw=st.none()
-    | st.just("not json")
-    | st.just("{}")
-    | st.just('["a-list"]')
+    facts_raw=st.none() | st.just("not json") | st.just("{}") | st.just('["a-list"]')
 )
 def test_classify_confirm_with_no_declared_kind_is_verdict(
     facts_raw: str | None,

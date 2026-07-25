@@ -492,10 +492,11 @@ async def _general_relay_body(
 async def _require_lab_operator(
     cb: CallbackQuery, cfg: LabConfig, container: AsyncContainer
 ) -> bool:
-    """f8a §4.1: the three lab buttons are operator-only. A non-operator press is
-    refused with the no-access toast + a log, and the press does nothing (the
-    owner MESSAGE bypass in the group guard is untouched — only the BUTTONS
-    refuse). Returns True when the presser may act."""
+    """f8a §4.1: the lab confirm button (✅ — the only one left after F2-53 §5)
+    is operator-only. A non-operator press is refused with the no-access toast +
+    a log, and the press does nothing (the owner MESSAGE bypass in the group
+    guard is untouched — only the BUTTON refuses). Returns True when the presser
+    may act."""
     assert cb.from_user is not None
     repo = await container.get(LabPartnersRepository)
     if await repo.is_operator(cb.from_user.id, cfg.lab_id):

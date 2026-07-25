@@ -11,7 +11,7 @@
 
 ### libs.telegram.group_sender
 `libs/telegram/group_sender.py`
-**Card scope:** paths `libs/telegram/group_sender.py` · verified `2d55b100`
+**Card scope:** paths `libs/telegram/group_sender.py` · verified `8bc0ad34`
 - **Use when:** ANY send/edit into a forum group — the ONE flood-aware gateway
   (per-chat FIFO paced at ~20 actions/min, RetryAfter pauses the whole queue,
   no-op edit suppression, same-message edit coalescing). Never call
@@ -138,7 +138,7 @@
 
 ### libs.telegram.speech
 `libs/telegram/speech.py`
-**Card scope:** paths `libs/telegram/speech.py` · verified `9a40c6b5`
+**Card scope:** paths `libs/telegram/speech.py` · verified `8bc0ad34`
 - **Use when:** the bot re-posts a HUMAN's words anywhere — a doctor's line
   relayed to a manager DM or a lab topic, a manager's question relayed into a
   doctor topic, a lab answer relayed to a manager (F2-45). One call,

@@ -5,10 +5,13 @@ pending_by_msg_id resolve anchors on it)."""
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import structlog.testing
+
 from libs.core.i18n import _lang_var
 from libs.flows.group_confirm import (
     group_confirm_keyboard,
     post_group_confirm,
+    resolve_confirm_files,
     restore_pending_confirm_keyboards,
     run_turn_with_confirm_lift,
 )
@@ -152,3 +155,23 @@ async def test_run_turn_with_confirm_lift_keeps_lifted_on_failed() -> None:
         if c.args[2] == group_confirm_keyboard()
     ]
     assert restored == []
+
+
+async def test_resolve_confirm_files_none_resolver_is_text_only() -> None:
+    # No seam resolver wired → [] (text-only confirm), never a crash.
+    assert await resolve_confirm_files(None, "kind=verdict", {}) == []
+
+
+async def test_resolve_confirm_files_resolver_failure_degrades_to_text_only() -> None:
+    # A resolver failure never blocks the confirm (human-first): [] + the ERROR
+    # event pages the topic (`logging.md` §5) — the confirm posts text-only.
+    async def _boom(_facts: str | None) -> list[tuple[str, str]]:
+        raise RuntimeError("resolver broke")
+
+    with structlog.testing.capture_logs() as logs:
+        files = await resolve_confirm_files(_boom, "kind=verdict", {"case_id": 9})
+    assert files == []
+    assert any(
+        e["event"] == "brain_dialog_confirm_files_failed" and e["case_id"] == 9
+        for e in logs
+    )

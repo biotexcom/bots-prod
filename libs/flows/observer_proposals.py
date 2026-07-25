@@ -237,10 +237,10 @@ class FateHookSeams:
     """The runner's per-raise customization of the shared fate hook (f8a/f8b):
     the decision presser stamped on a decision raise, the strip-keyboard
     callback that pulls a SUPERSEDED proposal's buttons the moment the newer
-    raise lands (§4.4), and the evidence-album callback that posts a confident
-    decision's `evidence_file_nos` as a media group under the just-posted
-    proposal (§4.9 ALWAYS-SHOW-THE-FILE). All default off (the lab passes
-    neither presser nor album seam)."""
+    raise lands (§4.4), and the lab-only `pending_files` reader. All default
+    off. The evidence-album seam is GONE (fix-2 F2-53 §3: evidence files ride
+    IN the confirm via `group_confirm.post_group_confirm`, not a separate
+    under-proposal album)."""
 
     decision_presser: DesignatedPresser | None = None
     strip_keyboard: Callable[[int], Awaitable[None]] | None = None
@@ -467,7 +467,6 @@ class ObserverProposalsRepo:
             pid,
             event_id,
         )
-
 
     async def bump_wrong_role(self, pid: int) -> None:
         """Count a rights-refused ✅ press on this proposal (analytics)."""

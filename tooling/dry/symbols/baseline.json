@@ -203,8 +203,6 @@
     "apps/lab/features/board/templates.py::BoardTemplates.topic",
     "apps/lab/features/board/templates.py::BoardTemplates.waiting",
     "apps/lab/features/dialog/handlers.py::create_lab_dialog_router",
-    "apps/lab/features/dialog/templates.py::LabDialogTemplates",
-    "apps/lab/features/dialog/templates.py::LabDialogTemplates.commit_failed",
     "apps/lab/mcp_tools.py::register",
     "apps/lab/models/duplicate.py::ForeignDuplicate",
     "apps/lab/models/send.py::LabSend",

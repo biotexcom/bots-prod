@@ -55,7 +55,8 @@
   STATE composer `build_observer_state_lines` (the three English-labelled brain
   lines — labels are pinned interface tokens),
   `brain_version_at_boot` (git sha of `ai/`, fallback `unknown`), and
-  `resolve_pending_row` (the ✅/◀ PRESS-side row resolve: FSM stash first, the
+  `resolve_pending_row` (the ✅ PRESS-side row resolve — fix-2 F2-53 §5 retired
+  ✏️/◀ in groups: FSM stash first, the
   topic's latest pending row as the fallback, None on a stale keyboard) — the
   doctor and lab dialog handlers each had a byte-identical private copy of this
   until the simplification pass unified them here (post-f7). f8a press protocol:
@@ -68,8 +69,9 @@
   `record_relay_event_id` makes the RelayExecutor resume idempotent;
   `FateHookSeams` bundles the hook's injectable side-effects. Owner revision
   2026-07-18: the press-error stash (`set_press_error`/`last_press_error`) is
-  RETIRED — press failures page the error topic; screens are deleted AT the
-  press by the HANDLERS (delete-at-press), never by this module. f8b typed
+  RETIRED — press failures page the error topic. fix-2 (F2-53 §8): group
+  screens are NEVER deleted — a passed ✅ STRIPS the pressed keyboard (the
+  handlers' job); the old delete-at-press world is gone. f8b typed
   boundary: `RelayOutPayload` / `DecisionPayload` / `ClarifyPayload` (frozen
   Pydantic, `extra="allow"` for jsonb evolution) + `parse_payload(kind, dict)`
   — an unknown recipient/shape is a LOUD `ValidationError`, never a silent
@@ -78,13 +80,17 @@
   `ProposalRow.payload` stays the raw jsonb dict (consumers parse). f8c row 29:
   `recipient` gains `"doctor"`, and the reply-fate hook builds a lab RELAY_OUT's
   `RelayOutPayload` at RAISE time — glance files read via the optional
-  `FateHookSeams.pending_files` async reader (lab-only; None elsewhere). f8b evidence
-  albums: `FateHookSeams.post_evidence_album` posts a confident decision's
-  `evidence_file_nos` under the proposal; `record_album_msg_ids` /
-  `album_ids_for_topic` track+return the tracked album ids (pending/superseded,
-  not confirmed — C7); `collect_dialog_screen_ids` is the ONE ✅/◀ cleanup
-  collector (FSM ids + pressed + proposal + albums); `write_confirmed_fate`
-  strips `album_msg_ids` before the edit compare (C8). f9: `PRE_ENTRY` joins
+  `FateHookSeams.pending_files` async reader (lab-only; None elsewhere). fix-2
+  (F2-53 §3): evidence files ride IN the confirm itself
+  (`libs.flows.group_confirm.post_group_confirm`) — the under-proposal album
+  world (`post_evidence_album` seam, `record_album_msg_ids`,
+  `album_ids_for_topic`, `collect_dialog_screen_ids`) is RETIRED;
+  `write_confirmed_fate` still strips a LEGACY row's `album_msg_ids` before the
+  edit compare (C8 — old rows carry the key, `_without_album_ids`). fix-2
+  (F2-06): `_classify_reply` maps the `[[FACTS:]]` kind → (kind, confidence) —
+  `donor_answer` joins the enum; a PRESENT-but-unrecognized kind files
+  CLARIFY/unsure, an ABSENT kind stays confident VERDICT (legacy lenient
+  default). f9: `PRE_ENTRY` joins
   the kind enum, `_PAYLOAD_MODEL_BY_KIND` (→ `DecisionPayload`) and
   `_DECISION_HOOK_KINDS` (duty doctor presses it) — purely additive.
 - **Extension points:** new fate/kind = new `ProposalFate`/`ObserverProposalKind`
@@ -138,12 +144,13 @@
 
 ### libs.flows.observer_protocols
 `libs/flows/observer_protocols.py`
-**Card scope:** paths `libs/flows/observer_protocols.py` · verified `5323a4de`
+**Card scope:** paths `libs/flows/observer_protocols.py` · verified `8bc0ad34`
 - **Use when:** a consumer needs to inject ONLY the slice of the fate repo it
   uses (DI §14) — `ProposalRaiseSide` (insert/set_msg_id/mark_superseded/
-  pending_of_kind/record_album_msg_ids — the fate hook, propose_relay, runners),
+  pending_of_kind — the fate hook, propose_relay, runners; the album
+  bookkeeping members RETIRED at fix-2 F2-53 §3),
   `ProposalPressSide` (get/latest_pending/pending_by_msg_id/set_fate/
-  chain_first_payload/relay stamps/album_ids_for_topic — press handlers +
+  bump_wrong_role/chain_first_payload/relay stamps — press handlers +
   RelayExecutor), `ProposalStateReader` (pending_for_topic/open_relays/
   recent_confirmed_relays — the STATE composers), `ProposalSweepSide`
   (expire_pending_for_topic — the cron sweeps). The provider yields them via
@@ -159,10 +166,13 @@
 
 ### libs.flows.brain_markers
 `libs/flows/brain_markers.py`
-**Card scope:** paths `libs/flows/brain_markers.py` · verified `2d55b100`
+**Card scope:** paths `libs/flows/brain_markers.py` · verified `8bc0ad34`
 - **Use when:** anything touches the `[[NAME…]]` whole-line markers the brains
   emit — `parse_reply_markers(final_text) -> ParsedReply` is THE entry point
-  (body + toast + facts + photo_id + is_confirm in one pass), and
+  (body + toast + facts + photo_id + reply_to_id + is_confirm in one pass —
+  `[[REPLY:#id]]` joined at fix-2 F2-12, `split_reply_line` parses the int id;
+  the engine validates it against the INPUT's exposed ids via
+  `libs.flows.group_confirm.reply_marker_params`), and
   `scrub_marker_fragments(text, log_extra)` is the display-path safety net that
   drops ANY surviving marker line (known or not) before a human sees it.
   Split out of `brain_dialog` at fix-1 T3 so the parser and the scrubber share
@@ -182,7 +192,7 @@
 
 ### libs.flows.group_confirm
 `libs/flows/group_confirm.py`
-**Card scope:** paths `libs/flows/group_confirm.py` · verified `57df29f6`
+**Card scope:** paths `libs/flows/group_confirm.py` · verified `8bc0ad34`
 - **Use when:** a GROUP surface raises a confirm the humans must press (F2-53).
   `group_confirm_keyboard()` is the ONE blue confirm button (no edit, no cancel);
   `post_group_confirm(bot, sender, chat_id, thread_id, body_md=…, files=…,
