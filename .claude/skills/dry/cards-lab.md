@@ -6,11 +6,14 @@
 
 ### apps.lab.features.board.card_ops
 `apps/lab/features/board/card_ops.py`
-**Card scope:** paths `apps/lab/features/board/card_ops.py` · verified `2bedf626`
+**Card scope:** paths `apps/lab/features/board/card_ops.py` · verified `c60434a7`
 - **Use when:** posting or repainting a lab checklist card (board or topic) —
   the ONE card post/edit site; every caption edit in `apps/lab` MUST route here
   (ast-grep rule `use-card-ops-edit-card-caption`).
-- **Extension points:** `log_event` (per-caller warn event name);
+- **Extension points:** the `bool` RETURN of `edit_card_caption` /
+  `edit_card_caption_raw` — `False` = the card is gone (fix-4 F2-62), which the
+  caller turns into `lab_card_copy_lost` + a re-post instead of a silent skip;
+  `log_event` (per-caller warn event name);
   `edit_card_caption_raw(sender, group_id, message_id, caption, kb)` for
   precomputed caption+keyboard paths — `kb=None` strips the keyboard (tombstone
   path); the single `_CARD_PARSE_MODE = "HTML"` constant.

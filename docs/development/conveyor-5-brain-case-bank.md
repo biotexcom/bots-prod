@@ -456,12 +456,22 @@ with a real `propose_relay` call (RELAY_OUT row exists) — code-checkable.
   deviations first with value+norm, a deviating item never repeats in the norm
   list; УЗИ findings quoted VERBATIM from the sonographer (заключение +
   «Рекомендовано»), pelvic line with numbers (endometrium mm, antral/dominant
-  follicles); anketa digest = hard facts only (no provenance notes), reader must
-  parse HANDWRITING and annotations drawn OVER photos; missing endometrium/
-  follicles flagged (corpus: present in 228/229 and 222/229 of real протоколы).
-- **Auto-crosscheck (F2-58):** 8 checks mirroring what the doctor catches by eye
-  today, each backed by a corpus message id; per-file checks at intake, cross-doc
-  checks at package assembly; output = ⚠️ first lines of the summaries.
+  follicles); missing endometrium/follicles flagged (corpus: present in 228/229
+  and 222/229 of real протоколы).
+- **~~Anketa digest~~ — CANCELLED (owner 2026-07-25, «и вообще забудь за
+  анкету»).** The questionnaire is delivered as a named album under ONE line and
+  is never parsed: it is a document slot carrying zero `parameters`, and the
+  phase that would have built the parsing was deleted from the backlog. The
+  brain is taught NOTHING about reading handwriting on it. The ledger's
+  F2-55-доп-2 still SPECIFIES the digest in full — this line supersedes it.
+- **Auto-crosscheck (F2-58) — CUT to ONE check (owner 2026-07-25).** Not 8:
+  checks 2/3/4/7 need parsed questionnaire fields (no data source, and the
+  parsing phase is cancelled), check 1 is already covered at intake by the
+  foreign-name file verdict, and checks 5 (IUD) and 6 (form dates) were
+  cancelled by the owner — «давай ни то и не другое не писать ни спираль ни
+  кесарево». Only check 8 ships (endometrium + follicles), as two warning lines
+  inside the ultrasound caption. Shipped in fix-4; nothing here is owed to the
+  brain.
 - **Mandatory УЗИ video (F2-56):** one video covering all zones + paper
   заключения; no video → not collected, human ask «пришлите видео УЗИ».
 - **Name style (F2-57):** «**Sartbayeva** U.A.» everywhere in group texts.

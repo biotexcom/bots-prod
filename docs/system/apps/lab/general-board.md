@@ -182,6 +182,21 @@ modified» no-op is quiet). During intake,
 snapshot, each edit carrying its keyboard (a caption edit without `reply_markup`
 would strip the buttons).
 
+**A lost twin is re-created, not skipped (fix-4 F2-62).** The owner asked for the
+doctor's twin-card rule to hold here too: «сегодняшняя подавленная-"benign" ветка
+`lab_card_sync_failed` на WARNING — кандидат на то же правило "пересоздать, не
+пропустить"». `features/board/card_ops.py::edit_card_caption` (and its
+`edit_card_caption_raw` core) now RETURN whether the edit landed; a copy that did
+not is paged `lab_card_copy_lost` at ERROR and re-posted by
+`lab_intake_service.py::_recreate_card` — post → (topic only) pin → rebind the
+fresh id via `set_header_message_id` / `set_board_message_id`. A send whose TOPIC
+itself is gone is not re-posted here: `open_topic` rebuilds it lazily (F2-32).
+Only a card that EXISTED and vanished is recreated; a send with no board card yet
+is the normal pre-surface state and belongs to `SendService.ensure_surface`.
+The two posting sequences are re-implemented rather than called —
+`LabIntakeService` is APP-scoped while `BoardService`/`SendService` are
+REQUEST-scoped — and its docstring names both twins plus the extraction point.
+
 ## Config + registry (DB — `lab_partners`)
 
 Since 1c the registry lives in the SHARED `call_bot.lab_partners` table

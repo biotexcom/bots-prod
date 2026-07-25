@@ -18,9 +18,9 @@ Fresh-DB migration count: 39 (`tests/libs/test_migrate_fresh_db.py`).
 
 ## The snapshot (`apps/doctor/models/snapshot.py`)
 
-`DoctorCaseSnapshot` (frozen Pydantic, `doctor_cases.snapshot`): `version`, `header: CaseHeader | None`, `rounds: list[CaseRound]`, `pinned_message_ids`.
-- `CaseHeader` — the topic-rebuild constants: `passport_file_id · program · girl_name · passport_name · manager · checklist[]` (persisted once at first-round open so `ensure_topic` + the 📋 toggle work from a bare `case_id`).
-- `CaseRound` — `no`, `kind` (`primary`), `send_id`, `board_card_message_id`, `topic_card_message_id`, `file_refs[FileRefEntry]` (append-only `file_no`).
+`DoctorCaseSnapshot` (frozen Pydantic, `doctor_cases.snapshot`): `version`, `header: CaseHeader | None`, `rounds: list[CaseRound]`, `pinned_message_ids`, `question_ask_date` (fix-4 F2-11 — the day she ASKED, so a repaint or a rebuild never re-dates her question card).
+- `CaseHeader` — the topic-rebuild constants: `passport_file_id · program · girl_name · passport_name · manager · checklist[] · checklist_entries[ChecklistEntry]` (persisted once at first-round open so `ensure_topic` + the 📋 toggle work from a bare `case_id`). fix-4 F2-60: `ChecklistEntry` (`label_ru · kind · is_document`) freezes each collected slot's KIND beside its label — the label alone cannot be regrouped into the three blocks later, because the label→kind table lives in `apps/lab`'s panels and `apps/doctor` may not import it. `checklist[]` keeps being written: `services/verdict_context.py` reads it for the brain's STATE line.
+- `CaseRound` — `no`, `kind` (`primary`), `send_id`, `board_card_message_id`, `topic_card_message_id`, `file_refs[FileRefEntry]` (append-only `file_no`), `dispatch_date` (fix-4 F2-11 — the day the round was DISPATCHED, stamped once in `record_round`; every caption reads it back through `board_service.py::_card_date` instead of asking the clock again, so a topic rebuilt weeks later still shows the day the doctor got the files. `None` on pre-fix-4 rounds → falls back to today, i.e. the old behaviour).
 - `next_file_no(snap)` = max(existing)+1 (append-only, Grill-3); `round_for_send(snap, send_id)` (idempotent re-entry).
 
 ## Dispatch flow (potential side → doctor side)
@@ -46,12 +46,50 @@ Retry sweep: `DoctorDispatchService.run_sweep_once` — `analyses_collected` wit
 - `post_to_topic` — THE post choke point (parent design §5.5): 0 items → `send_message`; 1 → `send_document/photo/video`; 2–10 documents → `send_media_group`; >10 → ≤10 chunks. F-Z4a self-heal: thread-gone → `mark_topic_swept` + `forget_thread` + `ensure_topic` + retry ONCE.
 - `ensure_topic` — 📂 create/rebuild: `ensure_personal_topic(key=f"case:{id}")` + post+pin passport card; a rebuild re-posts `snapshot.rounds[].file_refs` 1:1.
 - `record_round` — the ONE `file_no` assignment site (Grill-3): append the round with append-only ordinals + `card_posted` event. f8b (row 16): after the append it writes one `delivered_refs` FILE row per posted file (`record_delivered_ref`, `kind=file`, `ref={file_no, file_id, case_id, album_key, label}`) so a later reply onto the file resolves to `(reply to: file N — label)`; `_rebuild_rounds` re-writes the same on a 12h-sweep rebuild (`_resend_file` returns the re-posted message id). `deliver_manager_message` (`adapters/doctor_link.py`, `sender_id` kwarg) writes a `manager_msg` ref for the text + a FILE ref for any attached file. See `system/apps/doctor/observer.md` (f8b — file triage).
-- `refresh_board_keyboard` (📂 blue↔green) · `toggle_list` (📋 checklist from `header.checklist`).
+- `refresh_board_keyboard` (📂 blue↔green) · `toggle_list` (📋 checklist from `header.checklist_entries`).
 Drift-lock: `sender.send_*` appear ONLY in `board_service.py` + `features/board/card_ops.py` (+ the one-time board bootstrap) — `tests/apps/doctor/test_topic_post_seam_drift.py`.
 
-## Delivery composition (`apps/doctor/services/delivery.py`, §4.6-5)
+### Card layout (fix-4 F2-60)
 
-`compose_delivery(cs)` — order: 1 main УЗИ pack (video + clean бланки; caption `<b>УЗИ:</b> {organ labels} — без отклонений.` + key numbers эндометрий/фолликулы; warnings `⚠️ Заключение узиста не приложено` / `⚠️ Эндометрий в заключении не указан`) → 2 each finding бланк as its own `<b>{label}:</b>\n⚠️ {conclusion}` message → 3 clean-analysis packs ≤10 (`<b>Кровь:</b> {labels} — всё в норме.`, caption on first pack) → 4 deviation analyses each their own message → 5 анкета pack (`<b>Анкета</b>`). Captions HTML-escape free fields; owner-approved RU verbatim.
+`features/board/render.py::board_caption` composes EVERY doctor card through the shared `libs/telegram/board_card.py` core (`bold_card_header` + `compose_card_body`), blank-line separated:
+
+```
+🤰 <b>Каримова К.Р. 22 июля</b>      ← header: program emoji + surname/initials + the round's dispatch date
+                                     ← blank line
+🟢 Подходит                          ← status (NO date — the date lives in the header alone)
+                                     ← blank line
+✅ …analyses…                        ← the three checklist blocks, only when expanded
+✅ …УЗИ…
+✅ Анкета
+```
+
+- `doctor_status_line(kind, has_treatment)` — the card's own vocabulary, `assert_never`-exhaustive: RU «🔵 Ждёт заключения» / UZ «🔵 Xulosa kutilmoqda» · RU «🟢 Подходит» / UZ «🟢 Mos keladi» · RU «🟢 Подходит 💊 назначено лечение» / UZ «🟢 Mos keladi 💊 davolash tayinlandi» · RU «💊 Сначала лечение» / UZ «💊 Avval davolash» · RU «🧪 Предварительно подходит» / UZ «🧪 Oldindan mos keladi» · RU «🔴 Не подходит» / UZ «🔴 Mos kelmaydi». `None` = no committed verdict = the waiting line. The card uses 💊 where the TOPIC TITLE uses 🤒 (`verdict_glyphs`) — two vocabularies for two surfaces, both the owner's own.
+- `status` is a REQUIRED argument of `board_caption`. That is the mechanical fix for the live 20:08 bug (a 📋 press redrew a decided card WITHOUT its verdict): no call site can compose a card and forget the status. `board_service.py::_status_of` resolves it from the latest `VERDICT_COMMITTED` event; `commit_verdict_surface` and `_heal_verdict` PASS it instead, because the event is written after the repaint.
+- `checklist_blocks(entries)` — F2-60 §3's three blocks in fixed order (analyses / УЗИ incl. video / questionnaire), empty blocks omitted. A MIRROR of `apps/lab/features/board/intake_render.py::checklist_blocks` (cross-app import forbidden), kept honest by `test_doctor_and_lab_checklist_blocks_agree_on_order`.
+- The QUESTION-stage card is deliberately NOT this layout (`question_caption`): one line, `{glyph} {emoji} {Фамилия И.О.} · {дата}`, no status block.
+
+## Delivery composition (`apps/doctor/services/delivery.py`, §4.6-5 · fix-4 F2-55-доп-2)
+
+`compose_delivery(cs)` — order: 1 ONE ultrasound message → 2 ONE analyses message → 3 questionnaire album → 4 optional supplement (text-only). Captions HTML-escape every free field.
+
+Every RU fragment quoted below is rendered through `_t(ru, uz)` on `DoctorBoardTemplates` — that module holds the UZ mirror of each one and its `test_templates_uz.py` pins both branches. Only the RU side is shown here because the doctor group renders hard-RU (`force_ru`); the wording is the owner's own, verbatim.
+
+| Message | Symbol | Caption shape |
+|---|---|---|
+| Ultrasound (all zones, ONE album, video LAST) | `delivery.py::_main_uzi_message` | `<b>УЗИ</b> — {видео + N заключений} {✅ все зоны без эхопатологии \| ⚠️ N с находками}`, then one `⚠️ <b>{label}:</b> {conclusion}` + `Рекомендовано: {…}` per finding zone (VERBATIM, `_finding_lines`), the pelvic key numbers under their own label (`_key_numbers`), the clean-zone line, and the warning lines |
+| Analyses (all files, ONE message) | `delivery.py::_analyses_message` | `🩸 <b>Анализы</b> — {N позиций} {✅ все в норме \| ⚠️ N отклонений}`, deviation lines FIRST (`_deviation_line`: value+unit bold, `— норма {reference}`), then `<b>{category}:</b> {labels}` per category; a deviating slot never repeats in its norm group |
+| Questionnaire | `compose_delivery` | EXACTLY one line: `📋 <b>Анкета</b> — {N листов}`. Skipped on a secondary round |
+| Supplement | `compose_delivery` | the ф6 doctor-1 conclusion, text-only, last |
+
+Warning lines (fix-4 F2-58's ONE surviving check + its fix-3 siblings): `⚠️ Заключение узиста не приложено` (video, no бланк) · `⚠️ Эндометрий в заключении не указан` · `⚠️ Фолликулы не указаны` — the last two fire only when a pelvic slot is present.
+
+**Analyses categories** (`apps/doctor/services/analysis_categories.py`) — `AnalysisCategory` (10 headings + `OTHER`), `CATEGORY_BY_SLOT` for all 30 analysis slot ids, `CATEGORY_ORDER` = the owner's reading order, `category_of` (unknown id → `OTHER` + `doctor_delivery_uncategorized_slot` WARNING). `PanelItem` carries no category — the map is authored doctor-side because `apps/doctor` may not import `apps/lab`; the drift-lock `tests/apps/doctor/services/test_analysis_categories.py` walks every panel item of every program.
+
+**File renaming** (fix-4 F2-55-доп-2) — every delivered file is re-uploaded from GCS so it can carry its panel-position name: `delivery.py::panel_filename(label_ru, kind, index, paged)` is the ONE naming source, fed by the same `label_ru` the checklist prints (`Общий анализ крови + СОЭ.pdf` · `УЗИ видео.mp4` · `Анкета — лист 1.jpg` · `Гормоны (2).pdf`). A `file_id` cannot be renamed, so the old lone-file / all-visual shortcut in `_deliver_one` is gone: `_resolve` dispatches to `_resolve_document` / `_resolve_photo` / `_resolve_video`, and `board_service.py::_media_source` builds `FSInputFile(upload_path, filename=display_filename)`. A GCS miss degrades — an unresolved DOCUMENT still rides the album under its raw `file_id` (unrenamed), an unresolved photo takes the separate visual album, an unresolved video posts alone.
+
+D6 video (`DoctorDeliveryService.deliver`): a video inside a documents album is 400 MEDIA_INVALID. In-cap (`≤ _CLOUD_UPLOAD_CAP_BYTES = 50 MiB`) + `gs_uri` → `BlobStore.download` to a tempdir → rides the album as `InputMediaDocument(FSInputFile)`; else → `doctor_delivery_video_fallback` WARNING + the video posts alone first, the album ships without it. Delivery never blocks on the video.
+
+**Delivery-side video belt** (fix-4 F2-56): an ultrasound pack assembled with no video item logs `doctor_delivery_missing_video` at ERROR and still ships — the state is unreachable while fix-3's intake gate holds, so the log is what catches that gate regressing.
 
 D6 video (`DoctorDeliveryService.deliver`): a video inside a documents album is 400 MEDIA_INVALID. In-cap (`≤ _CLOUD_UPLOAD_CAP_BYTES = 50 MiB`) + `gs_uri` → `BlobStore.download` to a tempdir → rides the album as `InputMediaDocument(FSInputFile)`; else → `doctor_delivery_video_fallback` WARNING + the video posts alone first, the album ships without it. Delivery never blocks on the video.
 
@@ -99,11 +137,12 @@ unchanged and NO migration was needed (database.md §20).
 
 A stored `file_id`'s TYPE is frozen: reusing a photo id inside a documents album
 400s on real Telegram.
-- `delivery.py::_deliver_one` branches on «does this pack contain a document»
-  (not on `carries_video`) and resolves EVERY non-document out of a documents
-  pack: videos via `_resolve_video`, photos via `_resolve_photo` (GCS bytes →
-  fresh document upload). A photo with `gs_uri IS NULL` degrades to a SEPARATE
-  visual album (`doctor_delivery_photo_fallback`) — dispatch never dies.
+- `delivery.py::_deliver_one` resolves EVERY item through `_resolve` (fix-4 —
+  the «documents pack only» branch is retired, because every file is re-uploaded
+  to be renamed): videos via `_resolve_video`, photos via `_resolve_photo`,
+  documents via `_resolve_document` (GCS bytes → fresh upload). A photo with
+  `gs_uri IS NULL` degrades to a SEPARATE visual album
+  (`doctor_delivery_photo_fallback`) — dispatch never dies.
 - `board_service.py::_album_media` builds each album entry BY ITEM KIND
   (`InputMediaPhoto`/`Video`/`Document`).
 - `board_service.py::_posted_file_id` records the RESPONSE message's actual file
@@ -121,11 +160,42 @@ All three verdict-record posts (`commit_verdict_surface`,
 step the same way (its code-authored `<b>` header HTML-escapes the doctor name).
 Registry drift-lock: `tests/test_brain_text_boundary.py`.
 
-## Album caption position (fix-1 F2-55)
+## Album caption position (fix-1 F2-55 · fix-4 F2-55-доп-2)
 
 A pack's caption rides the LAST album item (`_post_album`), where Telegram
 renders it under the whole pack; on the first item it rendered mid-pack. The
 same rule applies to `libs/telegram/dm_files.py::_send_album`.
+
+fix-4 extends it ACROSS albums: when one message's files span several albums,
+`_post_items` hangs the caption on the LAST chunk («Пачка №3 (последняя) —
+альбом, СВОДКА снизу»), not the first. The composer no longer chunks at all —
+it emits ONE message per kind of content and the post seam batches it.
+
+## Caption budget (fix-4 §2.5)
+
+`board_service.py::_caption_fits` — a composed caption over
+`_CAPTION_BUDGET = 1024 - 50` UTF-16 units (`_utf16_len`, the way Telegram
+counts) never rides the media. Every batch then posts caption-less and the whole
+text follows as its OWN message in the same thread, logged
+`doctor_delivery_caption_overflow` at INFO. NEVER truncated: a cut medical
+summary can drop the one deviation line that mattered.
+
+The doctor SPLITS where the lab card SHORTENS
+(`apps/lab/features/board/intake_render.py::card_caption`): a card is one
+message carrying buttons and cannot be split, and the detail it drops is
+recoverable by expanding the list — a dropped deviation line is not.
+
+## Twin cards (fix-4 F2-62)
+
+The card exists twice — on the board and pinned in the girl's topic — and ANY
+redraw must update BOTH. `features/board/card_ops.py::edit_card_caption` returns
+whether the edit LANDED (it used to swallow a lost message at WARNING and return
+None, so `_repaint_decided` could not tell a repaint from a loss). A copy that
+did not land is paged `doctor_card_copy_lost` at ERROR and re-posted through the
+same helpers a first dispatch uses — `_recreate_copy` calls `_post_anchor` (which
+re-pins) or `_post_board_card`, then rebinds the fresh id onto the round.
+`_post_board_card` reads the persisted `CaseHeader`, not the `CollectedSet`, so
+the recreate path can compose an identical card.
 
 ## Files
 - `apps/doctor/` — `config.py`, `models/`, `repositories/`, `services/`, `adapters/`, `features/board/`, `providers/`.

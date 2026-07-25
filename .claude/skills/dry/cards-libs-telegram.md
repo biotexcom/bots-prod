@@ -96,7 +96,7 @@
 
 ### libs.telegram.board_card
 `libs/telegram/board_card.py`
-**Card scope:** paths `libs/telegram/board_card.py` · verified `2bedf626`
+**Card scope:** paths `libs/telegram/board_card.py` · verified `c60434a7`
 - **Use when:** building a forum group's CARD geometry — the pieces the lab and
   doctor board renders share byte-identically: `SUPERGROUP_OFFSET` / `TITLE_MAX`,
   `jump_link(group_id, thread_id)` (the private-supergroup deep link),
@@ -110,8 +110,11 @@
   header line, HTML-escaped) + `compose_card_body(*, header, status, blocks)`
   (header/blank/status/blank-separated-blocks layout, collapsed = header+status).
 - **Extension points:** `bold_card_header` / `compose_card_body` — the F2-60
-  shared card-layout pair. Lab wires it fix-3; doctor wires it fix-4 (design
-  §4.4). Everything else is pure geometry with no extension point: each
+  shared card-layout pair. BOTH surfaces are wired now: lab at fix-3
+  (`intake_render.card_caption`), doctor at fix-4
+  (`apps/doctor/features/board/render.py::board_caption`, which passes the
+  program emoji INSIDE the header name and a required `status` argument).
+  Everything else is pure geometry with no extension point: each
   surface passes its own glyph (status vs verdict), label, and callback; the
   maps are read totally by the lab and with an unknown→🩺 fallback by the doctor.
 - **NOT for / do not merge with:** the per-surface FLAVOR — `force_uz`/`force_ru`,

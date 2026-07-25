@@ -101,6 +101,8 @@ Retired in fix-2/f8c: `lab_final_check_error` (H1 now routes through `lab_intake
 | Event | Level | Keys |
 |---|---|---|
 | `lab_board_edit_failed` | WARNING | `error` — a board-card edit hit a stale/forbidden message; the action's DB write already landed, only the render was lost |
+| `lab_card_copy_lost` | ERROR | `send_id`, `copy` (`topic`/`board`), `message_id` — fix-4 F2-62: a twin card could not be edited. Paged (never the old silent WARNING) and re-posted by `lab_intake_service.py::_recreate_card`, unless the TOPIC itself is gone (then `open_topic` rebuilds it lazily) |
+| `lab_card_copy_recreated` | INFO | `send_id`, `copy`, `message_id` — the fresh copy landed and its id is rebound |
 
 ## Lab General thread — files + relays (f8c rows 29/30)
 

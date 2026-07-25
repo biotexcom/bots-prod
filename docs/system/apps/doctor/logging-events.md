@@ -19,6 +19,13 @@ The `module` tag for every doctor logger is `doctor`
 | `doctor_topic_thread_gone` | WARNING | `post_to_topic` (F-Z4a self-heal) | `case_id`, `thread_id` |
 | `doctor_delivery_video_fallback` | WARNING | `DoctorDeliveryService._resolve_video` (D6) | `file_id`, `reason` |
 | `doctor_delivery_photo_fallback` | WARNING | `DoctorDeliveryService._resolve_photo` (fix-1 F2-18 — a photo that cannot be re-uploaded into a documents pack goes as a separate visual album) | `file_id`, `reason` (`no_gs`/`download_failed`) |
+| `doctor_delivery_document_fallback` | WARNING | `DoctorDeliveryService._resolve_document` (fix-4 F2-55-доп-2 — a document whose bytes are unreachable ships under its raw `file_id`, i.e. un-renamed) | `file_id`, `reason` (`no_gs`/`download_failed`) |
+| `doctor_delivery_missing_video` | ERROR | `delivery.py::_main_uzi_message` (fix-4 F2-56 belt — an ultrasound pack with no video; unreachable while the intake gate holds) | `slot_ids` |
+| `doctor_delivery_uncategorized_slot` | WARNING | `services/analysis_categories.py::category_of` (fix-4 — a panel slot nobody mapped; it lands under «Прочее») | `slot_id` |
+| `doctor_delivery_caption_overflow` | INFO | `board_service.py::_post_items` (fix-4 §2.5 — the summary exceeded the media-caption cap and follows as its own message) | `thread_id`, `chars` |
+| `doctor_card_copy_lost` | ERROR | `board_service.py::_recreate_copy` (fix-4 F2-62 — a twin card could not be edited; it is re-posted and rebound) | `case_id`, `copy` (`topic`/`board`), `round_no`, `message_id` |
+| `doctor_card_copy_recreated` | INFO | same — the fresh copy landed | `case_id`, `copy`, `message_id` |
+| `doctor_verdict_kind_unknown` | ERROR | `board_service.py::_verdict_kind` (a stored kind outside `DoctorVerdictKind`; the card renders as waiting) | `kind` |
 | `doctor_surface_resumed` | INFO | `open_case_surface` (fix-1 F2-27 — a retried dispatch skipped an already-posted step) | `case_id`, `send_id`, `step` (`anchor`/`board`) |
 | `doctor_topic_rebuild_resumed` | INFO | `_rebuild_rounds` (fix-1 F2-27 — a round already re-posted into this thread was skipped) | `case_id`, `round_no` |
 | `doctor_tool_call_narrated` | ERROR | `ClaimGuard` via `doctor_claim_guard` (fix-1 F2-13 — a narrated propose_relay call, still unbacked after one retry) | `surface`, `session_id`, `claim`, `tools_called`, `final_text` |
@@ -51,8 +58,8 @@ Every dispatch binds `flow_run_id` + carries `contact_id` + `send_id`
 | `doctor_tool_donor_answer_no_case` / `_case_gone` | ERROR | same (seam defects — no ctx case / row vanished) | `manager_id` / `case_id` |
 | `doctor_sink_verdict_written` | INFO | `apps/potential/adapters/doctor_sink.py` | `contact_id`, `case_id`, `round_no`, `kind` |
 | `doctor_verdict_surface_committed` | INFO | `board_service.py::commit_verdict_surface` | `case_id`, `round_no`, `kind`, `message_id` |
-| `doctor_verdict_record_posted` | INFO | `board_service.py::commit_verdict_surface` (owner revision 2026-07-18) — the verdict record POSTED FRESH + pinned (the pressed confirm left the group at the press; edit-in-place retired) | `case_id`, `message_id` |
-| `doctor_verdict_pin_failed` | ERROR | same + `_heal_verdict` (degrades, never raises) | `case_id`, `message_id`, `error` |
+| `doctor_verdict_record_posted` | INFO | `board_service.py::commit_verdict_surface` (owner revision 2026-07-18) — the verdict record POSTED FRESH (the pressed confirm left the group at the press; edit-in-place retired). Never pinned since fix-4 | `case_id`, `message_id` |
+| ~~`doctor_verdict_pin_failed`~~ | — | **RETIRED at fix-4 (F2-59 §1)** — the verdict is never pinned, so the log site is gone (`grep` empty) | — |
 | `doctor_sink_message_duplicate_skipped` | INFO | `apps/potential/adapters/doctor_sink.py::doctor_message` (f8a §4.6) — a resumed relay press found the doctor_message event already written for this `group_key`; returns the first id, writes no duplicate | `contact_id`, `group_key`, `event_id` |
 | `doctor_topic_retitle_failed` | ERROR | `board_service.py::_repaint_decided` | `case_id`, `error` |
 | `doctor_verdict_repaint_failed` | ERROR | `board_service.py` — the whole step-4 repaint (commit + heal) degraded | `case_id`, `error` |

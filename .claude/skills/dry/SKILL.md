@@ -96,6 +96,8 @@ Before proposing ANY new component: Read every `cards-*.md` shard beside this
 skill (at Design/Plan — ALL of them; they are small). A concept that already
 has a card is extended or composed per its card — never re-invented.
 
+- [cards-doctor.md](cards-doctor.md) — `apps/doctor` components: the analyses
+  category map, the delivered-file naming source (`panel_filename`).
 - [cards-lab.md](cards-lab.md) — `apps/lab` components: board card post/edit
   (`card_ops`), pinned topic anchor (`board_service`).
 - [cards-libs.md](cards-libs.md) — `libs/` components: flood-aware forum-group

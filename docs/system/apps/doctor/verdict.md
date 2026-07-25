@@ -43,7 +43,7 @@ The runner (`build_doctor_batch_runner`) opens ONE request scope per batch, re-r
 - `kind_chosen` — written until f7 (the kind buttons died with the observer rewrite); the enum member + the snapshot's `chosen_kind` field survive ONLY for persisted rows — no live writer (grep: the enum member and its "written until f7" comments are the only hits).
 - `verdict_committed` — payload `{round_no, kind, text, tail, glyphs}`; written by `commit_verdict_surface` and read back by `DoctorCaseRepository.latest_verdict_committed` (the rebuild's truth).
 
-`candidate_events` (the girl's history — `apps/potential/models/enums.py::EventType.DOCTOR_VERDICT`, written by `apps/potential/adapters/doctor_sink.py::EventCandidateDoctorSink.doctor_verdict`). Payload keys: `send_id` (always `None` — case/round are the keys) · `case_id` · `doctor_id` · `round_no` · `program` · `duty` (`surrogate_verdict`/`donor_verdict` — the fold discriminator) · `kind` (`approved`/`cure_first`/`rejected`) · `motivation` · `reason_code` · `evidence_file_ids` · `evidence_file_nos` · `plan[]` (`order`, `step` ∈ {`treatment`,`analyses`}, `text_ru`, `text_uz`, `drug`, `dose`, `duration`, `closing`) · `clinician_id` · `clinician_kind` (`doctor`/`nurse`/`chief_doctor`). `created_by` = the acting human's telegram id. Append-only: a second verdict on the same round is a legal supersede, and both rows stay.
+`candidate_events` (the girl's history — `apps/potential/models/enums.py::EventType.DOCTOR_VERDICT`, written by `apps/potential/adapters/doctor_sink.py::EventCandidateDoctorSink.doctor_verdict`). Payload keys: `send_id` (always `None` — case/round are the keys) · `case_id` · `doctor_id` · `round_no` · `program` · `duty` (`surrogate_verdict`/`donor_verdict` — the fold discriminator) · `kind` (`approved`/`preliminary_approved`/`cure_first`/`rejected`) · `motivation` · `reason_code` · `evidence_file_ids` · `evidence_file_nos` · `plan[]` (`order`, `step` ∈ {`treatment`,`analyses`}, `text_ru`, `text_uz`, `drug`, `dose`, `duration`, `closing`) · `clinician_id` · `clinician_kind` (`doctor`/`nurse`/`chief_doctor`). `created_by` = the acting human's telegram id. Append-only: a second verdict on the same round is a legal supersede, and both rows stay.
 
 Snapshot fields filled here (`apps/doctor/models/snapshot.py::CaseRound`): `chosen_kind: ChosenKind | None` (dormant since f7 — persisted rows only) and `verdict_message_id: int | None` (the posted verdict).
 
@@ -52,9 +52,10 @@ Snapshot fields filled here (`apps/doctor/models/snapshot.py::CaseRound`): `chos
 The tool is surface-gated to `DOCTOR_OPERATOR`; it resolves `CandidateDoctorSink`, `DoctorCaseRepository`, `DoctorRegistry` and `DoctorRegistryRepository` from the APP parent container (an MCP tool never sees a request container — hence `DoctorRegistryRepository` is APP-scoped in `apps/doctor/providers/registry.py`).
 
 1. **Substance — policy B (owner Q3, f7)** — `motivation` non-empty AND `evidence_file_nos` non-empty are required IFF `kind == rejected` (`_check_substance`); `approved`/`cure_first` record as voiced, empty both valid. Provided values are still validated (unknown file_no refusal unchanged); `reason_code` stays required on all kinds. `libs/doctor_link/__init__.py::DoctorVerdictRecord.__post_init__` mirrors the same conditioning.
-2. **Structural kind** — one of the three literals; never re-parsed from text.
+2. **Structural kind** — one of the four literals (`_KINDS` is derived from `DoctorVerdictKind`, so the tool schema widens with the enum); never re-parsed from text.
 3. **Rights of the CITED author, by id (B1, ф5а)** — the schema REQUIRES `authorized_by_message_id` (the `#id` of the INPUT line where the rights holder pronounced the decision). The tool resolves the author through `ToolContext.speakers` (CODE-supplied from the dialog's `speaker_map` — never the model's word; a bool id, an unknown id or a missing map is refused with the citation directive), then `_rights(…, telegram_id=author_id)` → `apps/doctor/services/verdict_rights.py::resolve_verdict_actor` — the `kind=verdict` slice of the VOICED matrix (`apps/doctor/services/decision_rights.py::resolve_voiced_actor` — f8a renamed it from `resolve_decision_actor` to name the voice/press split explicitly; `repeat_flag` is deleted): in group 1 the duty `doctor` and the `chief_doctor` hold the verdict right, the nurse never does (her right is `repeat_entry` only); in group 2 (the `donor_verdict` duty) only the duty doctor; anyone else → refusal. This gates whose WORDS carry the verdict — the confirming FINGER is the separate `resolve_press_actor` gate (D5 below). The verdict's `clinician_id/kind` is the CITED author; the event row's `created_by` is the PRESSER.
 4. **Cure-first needs a closing step** — `kind=cure_first` is refused unless ≥1 plan step has `closing=true`.
+4b. **Preliminary needs an analyses step** (fix-4 F2-67/F2-68 §7) — `kind=preliminary_approved` is refused unless ≥1 plan step has `step=analyses`: the state EXISTS only while something is still owed, and with an empty plan it is indistinguishable from a bare approved. `DoctorVerdictRecord.__post_init__` mirrors it.
 5. **Supersede is allowed** — same rights check, append-only (latest-wins in the fold).
 6. **Numbers, not ids** — `evidence_file_nos` are resolved to `file_ids` through the snapshot's `file_refs`; an unknown number is refused with the valid range.
 7. **Uzbek is Latin** — every `plan[].text_uz` passes `libs/core/uzbek_latin.py::guard_uzbek_latin` at this seam (`_latinize_plan`).
@@ -68,20 +69,20 @@ Each refusal is a brain-facing directive naming the missing thing (never a user 
 
 The candidate event is the commit point; everything below is surface, and the order is fixed (`commit_verdict_surface` takes the pressed `record_msg_id` + the `draft_ids`):
 1. POST the verdict record FRESH into the topic (`doctor_verdict_record_posted`) — owner revision 2026-07-18: the pressed confirm left the group AT the press (delete-at-press), so edit-in-place is retired; the record is always a new message;
-2. pin the record — a failure logs `doctor_verdict_pin_failed` (ERROR) and DEGRADES;
-2b. f8b row 20 — post the evidence album AFTER the pin: `commit_verdict_surface` takes `evidence: Sequence[tuple[str, str]]` (resolved from the confirm's `evidence_file_nos` by `handlers.py::_resolve_evidence_pairs` → `dialog_service.evidence_pairs`) and calls `post_file_albums` inside the `_DEGRADE_ERRORS` catch (`doctor_verdict_album_failed`, ERROR — the record is already posted+pinned, so the album degrades loud). The record's album ids are NOT tracked (a verdict record is permanent — C7);
+2. ~~pin the record~~ — **RETIRED at fix-4 (F2-59 §1): the verdict is NEVER pinned.** The owner's rule: only the girl's CARD stays pinned in her topic; verdicts are ordinary dialogue messages. All three pin sites (`commit_verdict_surface`, `_repost_round_verdict`, `_heal_verdict`), their degrade wrappers and the `doctor_verdict_pin_failed` log are deleted, and the verdict id no longer joins `pinned_message_ids` (that list is the PIN ledger). The girl's card anchor pin is untouched;
+2b. f8b row 20 — post the evidence album right after the record (fix-4 removed the pin that used to sit between): `commit_verdict_surface` takes `evidence: Sequence[tuple[str, str]]` (resolved from the confirm's `evidence_file_nos` by `handlers.py::_resolve_evidence_pairs` → `dialog_service.evidence_pairs`) and calls `post_file_albums` inside the `_DEGRADE_ERRORS` catch (`doctor_verdict_album_failed`, ERROR — the record is already posted, so the album degrades loud). The record's album ids are NOT tracked (a verdict record is permanent — C7);
 3. delete the earlier interrogation drafts (`delete_messages_chunked`, EXCLUDING the record);
-4. repaint the topic + board captions with `verdict_tail(...)` and re-title the topic with `verdict_glyphs(...)` (`_repaint_decided`). The WHOLE step is wrapped in the `_DEGRADE_ERRORS` catch (`doctor_verdict_repaint_failed`, ERROR), and the re-title inside it logs `doctor_topic_retitle_failed` (ERROR). Post-work fix `9520cf8c`: the caption edits go through `card_ops._EDIT_ERRORS`, which deliberately does NOT swallow transients (that narrowness is the fire-and-forget contract, `error-handling.md` §5) — so a network blip used to propagate out and skip steps 5-6 entirely, leaving a verdict that was posted and pinned yet invisible to `has_verdict_committed` and to every rebuild, forever;
-5. snapshot: `verdict_message_id` + the pin id appended;
+4. repaint the topic + board captions and re-title the topic with `verdict_glyphs(...)` (`_repaint_decided`). Since fix-4 (F2-60) the caption is recomposed WHOLE from the current state — header + status line + checklist — and the status is PASSED in (`doctor_status_line(kind, has_treatment=…)`), because the `verdict_committed` event is written only at step 6 and a lookup here would paint the PREVIOUS verdict. A twin copy that fails to edit is paged `doctor_card_copy_lost` and RE-POSTED (F2-62, `core.md`). The WHOLE step is wrapped in the `_DEGRADE_ERRORS` catch (`doctor_verdict_repaint_failed`, ERROR), and the re-title inside it logs `doctor_topic_retitle_failed` (ERROR). Post-work fix `9520cf8c`: the caption edits go through `card_ops._EDIT_ERRORS`, which deliberately does NOT swallow transients (that narrowness is the fire-and-forget contract, `error-handling.md` §5) — so a network blip used to propagate out and skip steps 5-6 entirely, leaving a verdict that was posted and pinned yet invisible to `has_verdict_committed` and to every rebuild, forever;
+5. snapshot: `verdict_message_id` recorded (fix-4: no pin id — see step 2);
 6. append the `verdict_committed` case event.
 
 Steps 2-4 degrade; steps 5-6 propagate on failure (losing them would blind the heal). `_heal_verdict` carries the same wrapper — there the verdict is ALREADY re-posted, so losing `verdict_message_id` would make the next rebuild re-post it again, stacking a duplicate on every sweep. The ✅ seatbelt is `ToolSignals.verdict_committed` (`libs/llm/mcp/registry.py`) — set by the tool strictly AFTER the sink insert returned; the brain's words are never the truth.
 
-**Passive heal (G10).** A crash between the event and the post leaves a decided case with no verdict in the topic. `ensure_topic` → `_heal_verdict` re-posts + re-pins it from the latest `verdict_committed` case event when the round's `verdict_message_id` is null, and the anchor keyboard comes from `ensure_verdict_keyboard(committed=…)` so a swept topic never resurrects the kind buttons.
+**Passive heal (G10).** A crash between the event and the post leaves a decided case with no verdict in the topic. `ensure_topic` → `_heal_verdict` re-posts it (unpinned, fix-4) from the latest `verdict_committed` case event when the round's `verdict_message_id` is null, and the anchor keyboard comes from `ensure_verdict_keyboard(committed=…)` so a swept topic never resurrects the kind buttons.
 
 ## Manager side (the fold)
 
-`compute_doctor_1st` / `compute_doctor_2nd` gain a `DOCTOR_VERDICT` branch (filtering on `payload.duty`): `rejected` → `CLOSED_NEGATIVE`, `approved`/`cure_first` → `CLOSED_SUCCESS`; `closed_at` = the event's Tashkent date; `verdict` = the event kind verbatim; `awaiting_conclusion` returns to `False`, which releases the close seatbelt (`apps/potential/services/track_state/pending_verdict.py::pending_doctor_verdict`). Latest-wins: a supersede simply folds later. An unknown kind is ignored with `doctor_{1st,2nd}_unknown_verdict_ignored` (**ERROR** since `9520cf8c` — it means the girl's blue wait never closes, so the manager is left with a stuck card and WARNING never reaches the error topic).
+`compute_doctor_1st` / `compute_doctor_2nd` gain a `DOCTOR_VERDICT` branch (filtering on `payload.duty`): `rejected` → `CLOSED_NEGATIVE`, every non-reject kind (`approved`/`preliminary_approved`/`cure_first`) → `CLOSED_SUCCESS`; `closed_at` = the event's Tashkent date; `verdict` = the event kind verbatim; `awaiting_conclusion` returns to `False`, which releases the close seatbelt (`apps/potential/services/track_state/pending_verdict.py::pending_doctor_verdict`). Latest-wins: a supersede simply folds later. An unknown kind is ignored with `doctor_{1st,2nd}_unknown_verdict_ignored` (**ERROR** since `9520cf8c` — it means the girl's blue wait never closes, so the manager is left with a stuck card and WARNING never reaches the error topic).
 
 The line renders BARE in ф5 — `🟢 🥼 {дата}` / `🔴 🥼 {дата}` with an empty expandable (plan hints + reject reasons are ф6). The legacy hide-rule keys on the legacy `treatment_needed` value only, so a conveyor `cure_first` close never hides the line.
 
@@ -111,8 +112,10 @@ Closed by ф5а (were ф5 residuals): the `USER_IN_TOPIC` split-dialog keying (�
 `record_response` accepts `composed_ru` + `composed_uz` — the doctor's LIVE 1–2
 sentence human summary for the manager's card, composed fresh each turn.
 
-- REQUIRED exactly for a BARE approved verdict: `kind=approved` AND an empty
-  `plan` (that card would otherwise carry nothing human). Enforced in
+- REQUIRED for a BARE approved verdict (`kind=approved` AND an empty `plan` —
+  that card would otherwise carry nothing human) and ALWAYS for
+  `kind=preliminary_approved` (fix-4 clarify #4: case-2's accordion opens with a
+  «▎Предварительно подходит.» paragraph no plan step derives). Enforced in
   `apps/doctor/mcp_tools.py::_composed_summary`; a miss returns the refusal
   «refused: a bare approved verdict needs your live summary …», which IS the one
   free in-turn retry — NO event is written.
@@ -120,8 +123,15 @@ sentence human summary for the manager's card, composed fresh each turn.
 - Stored on `libs/doctor_link.DoctorVerdictRecord` (both fields optional,
   default `None`) and threaded by `apps/potential/adapters/doctor_sink.py` into
   the `doctor_verdict` payload as additive keys `composed_ru`/`composed_uz`.
-- The CODE fallback strings and their RENDER land at fix-4 by design — no
-  interim stub exists (`grep` for a doctor fallback constant is empty).
+- **RENDERED since fix-4 (F2-59 §2/§3).** `Doctor1stState`/`Doctor2ndState` carry
+  `composed_ru`/`composed_uz` (empty-string default), both folds read them off
+  the payload, and both line builders open the accordion with the summary
+  through `render/track_line.py::compose_accordion_body(summary, hints)` —
+  summary, blank line, plan hints. A legacy verdict has neither and renders
+  byte-identically to before; the REJECT branch is untouched (F2-59 §2 keeps its
+  accordion the doctor's reason «как сейчас»).
+- The CODE emergency fallback strings (for a Claude outage) are still absent —
+  `grep` for a doctor fallback constant is empty.
 - The brain text that TEACHES these args lands at the Conveyor-5 polygon;
   until then `tests/apps/doctor/test_brain_contract.py::_BRAIN_PENDING_ARGS`
   carries a documented shrink-only exemption.
