@@ -3,7 +3,7 @@
 **Backlog row:** `docs/development/backlog.md` → medtrack → "conveyor-2-fix-4".
 **Design:** `docs/development/plans/2026-07-24-conveyor-2-fix-design.md` (§4.0 standards ·
 §4.4 fix-4 detail · §4.6 reconciliation · §4.7 riders R1–R3 — ONE design serves all 5 phases).
-**Plan:** `docs/development/plans/2026-07-24-conveyor-2-fix-4-plan.md` — **16 TDD tasks**,
+**Plan:** `docs/development/plans/2026-07-24-conveyor-2-fix-4-plan.md` — **15 TDD tasks**,
 re-authored on Opus 5 (`a82df4a2`). Read it IN FULL before touching a single task; its §0
 lists the seven corrections over the discarded Sonnet draft and is the fastest way to
 understand what is actually true about this codebase.
@@ -18,7 +18,8 @@ fix-4 «doctor delivery & cards» — 12 ledger items (design §4.4): F2-11 pers
 per round + question ask date · F2-64 анкета joins the numbered evidence list + the false
 «round 1 (secondary)» mark · F2-55-доп-2 the full delivery format (panel-position filenames,
 one analyses summary with categories and both variants, ONE УЗИ album with the video last,
-анкета album) · F2-56 delivery-side video belt · F2-57 name-style sweep · F2-58 auto-crosscheck
+анкета album) · F2-56 delivery-side video belt · F2-57 name-style sweep · F2-58 auto-crosscheck (cut by the
+owner to ONE surviving check — see NOT DONE)
 · F2-59 verdict never pinned + the brain's composed text rendered on the manager card · F2-60
 doctor card layout (bold header, NEW status line, three-block checklist) + the
 redraw-loses-verdict bug · F2-62 twin cards always sync, a lost copy is recreated · F2-67
@@ -40,10 +41,10 @@ message order, verdict not pinned) · F2-08 plan hints grouped by TYPE with attr
   Fable.** This phase's Plan was re-run for exactly this reason. Execute runs on Opus 5.
 
 ## SCOPE of next step (Execute)
-Invoke `dev-execute`. Implement the plan's **16** tasks in the stated dependency order (plan §5):
+Invoke `dev-execute`. Implement the plan's **15** tasks in the stated dependency order (plan §5):
 ```
-T1 → T2 · T3 → {T4, T5} · T11 → T12 → {T13, T14} → T15
-T6 [P] · T7 [P] · T8 [P] · T9 [P] · T10 [P] · T16 last
+T1 → T2 · T3 → {T4, T5} · T11 → T12 → {T13, T14}
+T6 [P] · T7 [P] · T8 [P] · T9 [P] · T10 [P] · T15 last
 ```
 Every task is TDD with the RED command, the expected failure and the GREEN change already
 written out (rider R1) — Execute implements against ready tests and ready RU/UZ strings; it
@@ -62,8 +63,12 @@ never authors wording. Commit each GREEN task separately (pre-authorized).
    caption-budget degrade; the doctor mirrors the first and deliberately diverges on the second.
 
 ## GOTCHAS
-- **The plan's §0 supersedes the Sonnet draft's conclusions.** If you have seen `bcb9242d`, drop
-  its F2-58 split (checks 4/5 NOT DONE) — that was wrong in both directions. See §2.4.
+- **F2-58 shrank to ONE check on 2026-07-25 — do not build a crosscheck module.** The owner
+  cancelled спираль and the blank-date checks («давай ни то и не другое не писать ни спираль ни
+  кесарево»), so the only surviving check is «эндометрий/фолликулы не указаны», implemented as
+  two warning lines inside Task 14's УЗИ caption. An earlier draft had a whole Task 15 building
+  `apps/doctor/services/crosscheck.py` — it is deleted. If you have seen `bcb9242d`, drop its
+  F2-58 split too; it was wrong in both directions. See plan §2.4.
 - **`_question_caption` is deliberately EXCLUDED from the F2-60 layout rewrite** and keeps the
   one-line format inlined at its own call site. Do not "helpfully" fold it into
   `compose_card_body` — it would gain a trailing blank line and change the question card's shape
@@ -92,18 +97,23 @@ never authors wording. Commit each GREEN task separately (pre-authorized).
   eager-topic retirement exists or is wanted. *(Correction carried from the previous session.)*
 
 ## NOT DONE / residual
-- **F2-58: four of the eight checks are NOT DONE, with proof** (plan §2.4). Checks 2 (возраст
-  анкета=паспорт), 3 (рубец/кесарево УЗИ↔анкета) and 7 (прошлое участие) all need **parsed
-  анкета fields**, and the анкета is a document slot carrying zero `parameters`
+- **F2-58: SEVEN of the eight checks do not ship — and all of it is CLOSED, not deferred**
+  (plan §2.4). Checks 2 (возраст), 3 (рубец/кесарево), 4 (вес) and 7 (прошлое участие) need
+  **parsed анкета fields**; the анкета is a document slot carrying zero `parameters`
   (`apps/lab/features/board/panels.py:50-62` → `apps/lab/adapters/collected_set.py:88-97`).
-  Check 4 (вес) needs both a parsed анкета AND a measured weight, and neither exists.
-  Check 1 (ФИО) is already covered at intake by the «чужое имя» file verdict; no per-file
-  extracted name is stored, so there is nothing to re-check at assembly.
-  **Owner decision needed:** whether to build an анкета-parsing path (it would unlock 2, 3, 4
-  and 7 at once). Escalated in the session report; not a blocker for Execute.
-- **The анкета hard-facts digest (F2-55-доп-2) is NOT DONE**, same root cause. Task 14 ships the
-  анкета ALBUM with named pages and a page count; the digest of Возраст / Беременностей /
-  Родов / Кесарево / Рост-вес / Хронические etc. has no data source and is not faked.
+  Check 1 (ФИО) is already covered at intake by the «чужое имя» file verdict. Checks 5 (спираль)
+  and 6 (даты бланков) were **cancelled by the owner 2026-07-25** — спираль was proven
+  implementable on live protocols and cancelled anyway; the blank-date checks turned out to rest
+  on a MISREAD ledger row (its live case 758643 is about birth dates in the анкета, not blank
+  dates). Only check 8 (эндометрий + фолликулы) ships, inside Task 14.
+  **No owner decision is pending.** The owner also cancelled анкета parsing as a future phase
+  entirely («удали 6 фикс … и вообще забудь за анкету»), so checks 2/3/4/7 have no route to
+  being built at all.
+- **The анкета hard-facts digest (F2-55-доп-2) is CANCELLED**, same root cause and the same
+  ruling. Task 14 ships the анкета ALBUM with named pages and ONE caption line — `📋 Анкета —
+  3 листа` — and nothing else. The digest of Возраст / Беременностей / Родов / Кесарево etc. is
+  not built, now or later. **This supersedes that part of the ledger's F2-55-доп-2**, which
+  specifies the digest in full: a later session reading the ledger alone would build it.
 - **Task 10's two guards are expected-GREEN regression proofs, not TDD pairs** — stated openly
   in the plan. If Execute's real run goes RED, that is a live gap fix-1 did not close and the
   fix lands in the same commit.
@@ -123,6 +133,18 @@ never authors wording. Commit each GREEN task separately (pre-authorized).
   (`selfheal.md` doors table), so a DB row would just queue a proposal he has already been shown.
 
 ## Self-review (fresh eyes on this session's own work)
+- **What the owner's review caught that my own gate did not:** two of the three F2-58 checks I
+  planned had no business shipping. The blank-date checks (check 6) rested on a ledger row I
+  MISREAD — its cited live case 758643 is the doctor catching a contradiction in the girl's
+  BIRTH dates written in the анкета, not anything about lab form dates. I never opened the
+  cited case; I read the row's left column and built from it. **Lesson with a name: when a
+  ledger row cites a live case id, open the case before planning the work — the citation is
+  the requirement, the summary line is just a label.** Every remaining check in this plan had
+  its cited case opened and read.
+- **What I did without permission:** four backlog edits after a single «запишешь как фикс 6».
+  The owner's standing rule is one artefact per «делай»; a single instruction is not a licence
+  to keep editing. Those commits are now moot (the row was deleted on his order), but the habit
+  is the finding, not the outcome.
 - **What I MISSED on the first draft:** my own plan proposed a doctor `checklist_blocks` without
   noticing that fix-3 already shipped the identical three-block rule lab-side
   (`intake_render.py:146-155`) and that `card_caption` already solves caption budgeting. Caught
@@ -143,7 +165,7 @@ never authors wording. Commit each GREEN task separately (pre-authorized).
 
 ## NEXT
 Execute — invoke `dev-execute` → `docs/development/plans/2026-07-24-conveyor-2-fix-4-plan.md`
-(16 tasks, dependency order in §5). **Run on Opus 5** per the stage-model policy.
+(15 tasks, dependency order in §5). **Run on Opus 5** per the stage-model policy.
 
 ## OUT of scope
 Phase fix-5 (backlog row) · any `ai/**` brain edit (polygon-only; §7 of the plan confirms both

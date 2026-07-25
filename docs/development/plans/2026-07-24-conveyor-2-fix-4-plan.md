@@ -24,7 +24,7 @@ prior draft deferred to Execute.
 
 | # | Prior draft | This plan | Evidence |
 |---|---|---|---|
-| 0.1 | F2-58: "6 of 8 checks feasible; checks 4 (вес) + 5 (спираль) NOT DONE — no data source" | **4 feasible, 4 NOT DONE — a different split.** Check 5 (спираль) **IS** feasible; checks 2, 3, 7 are **NOT** | The prior grep looked for a *field* named `спираль`/`iud`. The check needs the УЗИ **free-text conclusion**, which exists: `CollectedSlot.conclusion` (`libs/lab_link/__init__.py:183`), populated from `Slot.conclusion` (`apps/lab/models/snapshot.py:58`) via `apps/lab/adapters/collected_set.py:85`. Conversely checks 2/3/7 need **parsed анкета fields**, and the анкета is a `_doc(...)` panel item (`apps/lab/features/board/panels.py:50-62`) whose slot carries **zero** `parameters` — verified end-to-end |
+| 0.1 | F2-58: "6 of 8 checks feasible; checks 4 (вес) + 5 (спираль) NOT DONE — no data source" | **The feasibility split was wrong in BOTH directions, and the owner then cut the scope further.** Спираль was feasible (proven on live protocols); checks 2/3/7 were not. **Final: ONE check ships** (эндометрий + фолликулы, in Task 14) — the owner cancelled спираль and the blank-date checks on 2026-07-25, and closed анкета parsing entirely. See §2.4 | The prior grep looked for a *field* named `спираль`/`iud`. The check needs the УЗИ **free-text conclusion**, which exists: `CollectedSlot.conclusion` (`libs/lab_link/__init__.py:183`), populated from `Slot.conclusion` (`apps/lab/models/snapshot.py:58`) via `apps/lab/adapters/collected_set.py:85`. Conversely checks 2/3/7 need **parsed анкета fields**, and the анкета is a `_doc(...)` panel item (`apps/lab/features/board/panels.py:50-62`) whose slot carries **zero** `parameters` — verified end-to-end |
 | 0.2 | Анкета hard-facts digest: "verify at Execute; if no structured fields, document the gap" | **NOT DONE, proven now.** No анкета parsing exists anywhere | Same chain as 0.1. `_collect_files` (`collected_set.py:113-115`) returns анкета **files only**; no reader writes `parameters` for a document slot |
 | 0.3 | Analyses summary "grouped by MEDICAL CATEGORY … grep-verify `panels.py` for a category field before inventing one" | **`PanelItem` has NO category field — it must be authored.** The full 10-category × 30-slot map is written out in §2.3 of this plan | `PanelItem` fields are `id, display, kind, label_ru, is_document` only (`panels.py:31-41`). The map is validated by the owner's own «28 позиций»: the surrogate panel has **exactly 28** non-document analysis slots |
 | 0.4 | *(absent)* | **NEW Task 12 — the 1024-char caption cap.** The new summaries ride as album captions; over-cap = `TelegramBadRequest` in prod AND a 400 from the mock validator in E2E | `tests/mock_server/validators.py:113` rejects >1024. The doctor delivery path has **no** guard; three house precedents do (`libs/telegram/dm_files.py:39`, `libs/flows/group_confirm.py:79,92`, `libs/flows/brain_dialog.py:341`). The УЗИ-with-findings variant realistically exceeds 1024 |
@@ -57,8 +57,9 @@ F2-62 · F2-64 · F2-67 · F2-68 (case-2 only).
 **Out of scope** (design §7 + hand-off): every brain-TEXT change (Conveyor-5 polygon; Execute
 never touches `ai/**`) · F2-68 cases 1/3/4 and the question-accordion mechanism (fix-5) ·
 F2-65 card machine (fix-5) · DM surfaces / F2-37 (fix-5) · the pre-existing repo-wide
-ruff/format debt · **F2-58 checks 2, 3, 4, 7 and the анкета digest** (no data source — §2.4,
-escalated to the owner, never faked).
+ruff/format debt · **F2-58 checks 2, 3, 4, 7 and the анкета digest** (no data source; the
+анкета-parsing phase that would have supplied it was cancelled by the owner 2026-07-25 — §2.4)
+· **F2-58 checks 5 (спираль) and 6 (даты бланков)**, cancelled by the owner the same day.
 
 ### 1.2 Architecture — verified by reading this session
 
@@ -120,7 +121,7 @@ therefore re-dates the card to the sweep day. Nothing persists the true dispatch
 is_document · form_date · conclusion · recommendation · has_finding · parameters · files`.
 `CollectedParameter` (`:153-161`) = `name · value · unit · reference · flag("normal"|"above"|"below")`.
 `CollectedSet` (`:190-198`) = `send_id · program · passport_file_id · passport_name · slots`.
-**This is the complete input to delivery composition and to every crosscheck.** Note what is
+**This is the complete input to delivery composition.** Note what is
 absent: no date of birth, no weight, no анкета parameters, no per-file extracted name.
 
 **Panels.** `apps/lab/features/board/panels.py` — `PanelItem` (`:31-41`) is
@@ -185,13 +186,13 @@ Applied, per skill:
 - **`telegram-features`** — consulted for the album/caption constraint set; the binding facts
   are pinned in §3's ledger with their live-verified source. Albums are 2–10 items; a caption
   is ≤1024 chars; `sendMediaGroup` has no `reply_markup`.
-- **`python-design-patterns`** — the new crosscheck (Task 15) and the category map (Task 13)
+- **`python-design-patterns`** — the category map (Task 13)
   are **pure functions over frozen inputs**, matching `compose_delivery`'s own style. No new
   class, no Protocol (single consumer each) — the skill's own YAGNI line.
 - **`python-layered-architecture`** — every new function stays in its neighbours' layer:
   `delivery.py` stays a pure composer, `board_service.py` stays the one post/render seam,
   no handler gains logic.
-- **`test-quality`** — applied to Task 15's crosscheck (independent boolean checks over a
+- **`test-quality`** — applied to Task 13's category map (a total mapping over a
   typed input → each gets its own corpus-cited parametrized case). Skipped for the thin
   render/composer functions per the skill's own "when NOT" clause.
 - **`postgres-patterns`** — read-checked, **N/A**: no task touches SQL (§1.2, every new field
@@ -277,14 +278,25 @@ from the summary. A drift-lock test asserts every `PanelItem` of every program i
 | 2 | Возраст/ДР: анкета = паспорт | **NOT DONE** | Анкета is a document slot with zero parsed `parameters` (§0.1); no DOB in `CollectedSet` |
 | 3 | Рубец/кесарево/операции: УЗИ ↔ анкета | **NOT DONE** | The УЗИ half is available (`conclusion`), the анкета half is not — a *cross*-check needs both. A one-sided flag would silently redefine the owner's check; escalated instead |
 | 4 | Вес: анкета ↔ фактический | **NOT DONE** | Neither side is captured: анкета unparsed, and no measured weight exists anywhere (`Contact.weight` is the girl's own self-report at potential intake, not the clinic's measurement) |
-| 5 | Спираль на УЗИ → должна быть снята | **DO IT** | A text scan of the ultrasound `conclusion` for `спираль` / `ВМС` / `внутриматочн` — the data is there (`CollectedSlot.conclusion`) |
-| 6 | Даты бланков: свежесть · не в будущем · сходятся | **DO the two new halves** | `CollectedSlot.form_date` exists. Freshness already lives at intake (`Slot.stale`); "not in the future" and "spread across ≤N days" are new and implementable here |
+| 5 | Спираль на УЗИ → должна быть снята | **CANCELLED by the owner 2026-07-25** | It WAS implementable and was proven on live data (2 of 2 protocols the doctor complained about carry «Экспульсия ВМС к шейки» in the Заключение; 25 corpus PDFs name it there). The owner cancelled it anyway together with the caesarean check: «давай ни то и не другое не писать ни спираль ни кесарево». Evidence kept here so a later phase need not re-derive it |
+| 6 | Даты бланков: свежесть · не в будущем · сходятся | **CANCELLED — and the ledger row was MISREAD** | The live case the ledger cites for it (758643) is not about blank dates at all: the doctor caught a contradiction in the girl's **birth dates written in the анкета** («если ему 13, то он родился в 2013 и не может быть после смерти предыдущего ребёнка, потому что следующие роды были в 2015»). That is an анкета check, impossible without parsing. The blank-date checks had no live evidence behind them; owner cancelled them as invented |
 | 7 | Прошлое участие в программе | **NOT DONE** | Would need a new read across the potential seam plus an анкета field; no existing carrier |
-| 8 | Полнота заключений: эндометрий · фолликулы | **DO — complete it** | `_has_endometrium` + `no_endometrium_warn` already ship (`delivery.py:93-96,125`); the **follicle** half is missing and is added |
+| 8 | Полнота заключений: эндометрий · фолликулы | **DO — the ONLY surviving check** | `_has_endometrium` + `no_endometrium_warn` already ship (`delivery.py:93-96,125`); the **follicle** half is missing and is added. Corpus basis: эндометрий present in 228 of 229 real pelvic protocols, follicles with numbers in 222 of 229 — absence is an anomaly. Implemented in **Task 14**, where its endometrium sibling already lives |
 
-**Net: 3 checks implemented (5, 6, 8-completion), 1 confirmed already covered (1), 4 NOT DONE
-with proof.** The owner is told, in the session's findings table, that checks 2/3/4/7 need a
-new data-capture path (parsing the анкета) — his call, not the plan's.
+**Net after the owner's cancellations: exactly ONE check ships (8), implemented inside Task 14.
+Check 1 was already covered at intake. Checks 2, 3, 4, 7 are NOT DONE — they need parsed
+анкета data. Checks 5 and 6 were cancelled by the owner.**
+
+**There is no separate crosscheck module and no separate task.** An earlier draft of this plan
+carried a Task 15 building `apps/doctor/services/crosscheck.py` for three checks; with two of
+them cancelled, the single survivor is one warning line composed beside its own sibling in the
+УЗИ caption. Building a module, a typed warning dataclass and a wiring layer for one line would
+be the speculative abstraction `python-design-patterns` warns about — so it is deleted, not
+kept as an empty shell.
+
+**Анкета parsing is CANCELLED as a future phase too** (owner 2026-07-25: «удали 6 фикс он нафиг
+не нужен это лишнее и вообще забудь за анкету»). Checks 2/3/4/7 and the анкета hard-facts
+digest therefore have no route to being built at all — they are closed, not deferred.
 
 ### 2.5 The caption-length rule — NEW (§0.4)
 
@@ -314,7 +326,7 @@ All six shards read: `.claude/skills/dry/{SKILL,cards-lab,cards-libs,cards-libs-
 | **Whole card caption** | **`apps/lab/features/board/intake_render.py::card_caption` (`:158-…`)** | **PRECEDENT to follow** — it already renders bold header + status block + 3 blocks; Task 2's doctor version is its twin through the shared `board_card` core |
 | Album build/partition | `libs.telegram.media_albums` | **NOT reused** — the doctor path has its own kind-aware `_album_media`/`_post_album` with per-item captions and `FSInputFile`; the card's own "NOT for" line warns against merging group and DM album rules |
 | Caption overflow | `libs.telegram.dm_files` `caption_fits` (`:39`); lab `CAPTION_BUDGET` (`intake_render.py:37`) | **PATTERN, not import** — `dm_files`' card says do not merge DM and GROUP rules, and the lab constant is a lab-module private. Task 12 defines its own budget with the same 1024−50 value and implements the split locally. **See Task 12's note on why the doctor SPLITS where the lab SHORTENS** |
-| Category grouping · crosscheck · twin-card recreate | none | **BUILD NEW** — confirmed by a fresh probe this session |
+| Category grouping · twin-card recreate | none | **BUILD NEW** — confirmed by a fresh probe this session |
 
 Probe re-run (MANDATORY — this plan introduces concepts the design's probe did not name):
 `uv run python -m tooling.dry.probe.reuse_probe "caption overflow guard album text follow-up,
@@ -355,7 +367,7 @@ disagree, because the tail stops being the status carrier.)*
 | `libs.storage.blob.BlobStore` | Protocol, already injected (`delivery.py:230-232`) | `download(gs_uri: str, dest: Path) -> None` | `OSError` / `GoogleAPIError` / `GoogleAuthError` — already caught at `:317` and `:350`; Task 11 extends the same tuple to `_resolve_document` | the existing degrade-to-fallback (a download miss posts the original `file_id`, unrenamed) — no new retry, and none is stacked on the SDK's own | N/A | Re-read this session at `delivery.py:300-368` |
 
 **No new external library enters the dependency graph** — every new concept (category map,
-crosscheck, caption overflow, twin recreate, rename) is pure Python over the aiogram /
+caption overflow, twin recreate, rename) is pure Python over the aiogram /
 BlobStore / Pydantic surface already in these files. `context7` was therefore not invoked; the
 §2/§3 trigger ("a task NAMES a library") is satisfied by the four rows above, each proven
 against the installed package or a repo-pinned constant rather than recalled.
@@ -376,7 +388,7 @@ against the installed package or a repo-pinned constant rather than recalled.
 | 8 | Multi-page анкета filenames | `Анкета — лист {n}.jpg`, 1-based in slotted order | Ledger's own example, verbatim |
 | 9 | Two files in ONE slot (e.g. a УЗИ бланк + its video) | Suffix from the 2nd on: `{label}.pdf`, `{label} (2).pdf` | Filenames must stay unique inside an album; the video is separately named «УЗИ видео.mp4» by its own slot |
 | 10 | Does F2-56's delivery gate need production code? | **No — a loud belt only.** A structured ERROR, never a raise | The intake gate shipped in fix-3 makes «собрано» impossible without the video, and `collected_set()` returns only filled slots. Crashing an unreachable-by-construction path would violate "fail fast where genuinely reachable"; the log is what would catch a regression of the intake gate |
-| 11 | Does the crosscheck block on the format tasks? | **Yes — crosscheck depends on format** | Its ⚠️ lines are inserted at the TOP of the summaries the format tasks compose; building the summary shape first avoids rewriting its tests twice |
+| 11 | ~~Does the crosscheck block on the format tasks?~~ | **MOOT** — the owner cancelled checks 5 and 6 (§2.4); the single survivor is one warning line inside Task 14's own caption, so there is nothing left to sequence |
 | 12 | Caption over budget — truncate or split? | **Split, never truncate** | A truncated medical summary can drop a deviation line. §2.5's follow-up-message rule is the house pattern |
 | 13 | `_question_caption`'s shape under the F2-60 rewrite | **Excluded** — it keeps the one-line format, inlined at its own call site | The question-stage card has no checklist and no verdict status (f9 §4.3). Folding it into `compose_card_body` would append a trailing blank line and change its byte shape for no benefit |
 
@@ -391,11 +403,13 @@ T1 (dates) ──→ T2 (status line + layout + 3-block checklist + toggle bug)
 T3 (preliminary_approved) ──┬─→ T4 (glyph grammar + verdict never pinned)
                             └─→ T5 (composed text on the manager accordion)
 T11 (panel filenames) ──→ T12 (caption-overflow rule) ──→ T13 (analyses summary)
-                                                      └──→ T14 (УЗИ album + анкета)
-{T13, T14} ──→ T15 (crosscheck)
+                                                      └──→ T14 (УЗИ album + анкета + F2-58)
 T6 [P] · T7 [P] · T8 [P] · T9 [P] · T10 [P] — independent of everything above
-T16 (knowledge-sync) — last, depends on all
+T15 (knowledge-sync) — last, depends on all
 ```
+
+**15 tasks.** An earlier draft had 16: a separate crosscheck task was deleted when the owner
+cancelled two of its three checks (§2.4) and the survivor moved into T14.
 
 ### 5.1 Spec-coverage map — no orphan item, no orphan task
 
@@ -406,7 +420,7 @@ T16 (knowledge-sync) — last, depends on all
 | F2-55-доп-2 delivery format | T11 (names) · T12 (caption cap) · T13 (analyses) · T14 (УЗИ + анкета) |
 | F2-56 delivery-side video gate | T9 |
 | F2-57 name style sweep | T8 |
-| F2-58 auto-crosscheck | T15 |
+| F2-58 auto-crosscheck | **T14 only** — one surviving check (эндометрий + фолликулы). Checks 5 and 6 cancelled by the owner, 2/3/4/7 NOT DONE, 1 already covered at intake (§2.4) |
 | F2-59 verdict never pinned + composed text | T4 (pin) · T5 (render) |
 | F2-60 card layout + toggle bug | T2 |
 | F2-62 twin-card sync | T7 |
@@ -414,7 +428,7 @@ T16 (knowledge-sync) — last, depends on all
 | F2-67 verdict vocabulary | T3 |
 | F2-68 case-2 (glyphs · order · not pinned) | T4 (glyphs + pin) · T13/T14 (message order) |
 
-T16 is the plan's own process obligation (knowledge-sync), not a ledger item.
+T15 is the plan's own process obligation (knowledge-sync), not a ledger item.
 
 ---
 
@@ -941,7 +955,7 @@ reader.
 the anchor pin is untouched; the nine case-2 title states are test-pinned against the owner's
 table; no dead pin-failure code remains.
 
-**Logging:** `doctor_verdict_pin_failed` retires for the verdict sites (Task 16 updates
+**Logging:** `doctor_verdict_pin_failed` retires for the verdict sites (Task 15 updates
 `logging-events.md`). The anchor's own pin logging is untouched.
 
 **Risk / rollback:** purely subtractive; the message id stays recorded either way, so the
@@ -1572,7 +1586,7 @@ every panel slot of every program is categorized, drift-locked.
 
 ---
 
-### Task 14 — УЗИ as one album, video last · анкета album (F2-55-доп-2)
+### Task 14 — УЗИ as one album, video last · анкета album (F2-55-доп-2 + all of F2-58)
 
 **Depends on Tasks 11, 12.**
 
@@ -1606,14 +1620,18 @@ folded away, анкета message) · `apps/doctor/features/board/templates.py` 
 - NEW `no_follicles_warn()` template — `_t(ru="⚠️ Фолликулы не указаны",
   uz="⚠️ Follikulalar ko'rsatilmagan")`, the missing half of check 8 (§2.4). It fires only when
   a pelvic slot is present, mirroring `_has_endometrium`'s existing `expects_endo` guard
-  (`delivery.py:123`).
+  (`delivery.py:123`). **This one line, plus its already-shipped endometrium sibling, is the
+  WHOLE of F2-58 after the owner's cancellations** — there is no crosscheck module and no
+  crosscheck task (§2.4).
 - The video rides the documents album as a fresh upload — already the shipped D6 path
   (`_resolve_video`, `:332-368`), now also carrying `display_filename="УЗИ видео.mp4"`
   from Task 11.
-- Анкета: an album of its pages, filenames `Анкета — лист {n}.jpg`, caption
-  `<b>Анкета</b> — {n} листов` **only**. The hard-facts digest is **NOT DONE** (§0.2/§2.4) —
-  no анкета field is parsed anywhere, and inventing one would violate "Evidence or it didn't
-  happen". The task ships the album and the page count, and the hand-off records the gap.
+- Анкета: an album of its pages, filenames `Анкета — лист {n}.jpg`, and a caption that is
+  EXACTLY one line — `📋 <b>Анкета</b> — {n} листов` (the 📋 is the owner's own format,
+  ledger F2-55-доп-2; `anketa_header()` gains it). Nothing else goes under the анкета: the
+  hard-facts digest is **CANCELLED**, not merely deferred — no анкета field is parsed
+  anywhere, and the phase that would have built the parsing was cancelled by the owner on
+  2026-07-25. «лист / листа / листов» via `_plural_ru`.
 
 **TDD steps**
 
@@ -1666,106 +1684,7 @@ consumer.
 
 ---
 
-### Task 15 — Auto-crosscheck at package assembly (F2-58, the implementable subset)
-
-**Depends on Tasks 13, 14** (its ⚠️ lines are prepended to their summaries).
-
-**Files:** NEW `apps/doctor/services/crosscheck.py` · `apps/doctor/services/delivery.py`
-(prepend the lines) · `apps/doctor/features/board/templates.py` ·
-NEW `tests/apps/doctor/services/test_crosscheck.py`.
-
-**Scope — §2.4, three checks implemented.** Checks 2, 3, 4 and 7 are NOT DONE with proof, and
-check 1 is already covered at intake. **Execute must not stub the missing four** — no
-placeholder, no fabricated field.
-
-**Interfaces**
-```python
-type CrosscheckKind = Literal[
-    "iud_present", "form_date_future", "form_date_spread", "follicles_missing"
-]
-
-
-@dataclass(frozen=True, slots=True)
-class CrosscheckWarning:
-    check: CrosscheckKind
-    text_ru: str
-
-def crosscheck(cs: CollectedSet, *, today: date) -> tuple[CrosscheckWarning, ...]: ...
-```
-Pure function over the `CollectedSet` alone — no new seam, no cross-app import, nothing the
-доctor side cannot already see. `today` is injected (never `business_today()` inside) so
-`frozen_now` can drive it (`testing.md` §16).
-
-- **Check 5 — спираль (`iud_present`)**: any ultrasound `conclusion` matching, case-insensitively,
-  `спирал` | `ВМС` | `внутриматочн` → «⚠️ **УЗИ:** спираль не снята — снимите до УЗИ».
-  Word-boundary-aware so «спиральная» in an unrelated phrase does not fire; the substring set
-  is a module constant with its corpus citation (ledger 730088, 751528) in the docstring.
-- **Check 6 — dates**: `form_date > today` on any slot → «⚠️ **{label}:** дата бланка в
-  будущем — {date}»; and `max(form_date) - min(form_date) > 60 days` → «⚠️ Бланки собраны за
-  {n} дней — даты не сходятся». Freshness itself already lives at intake (`Slot.stale`) and is
-  **not** re-implemented here.
-- **Check 8 — follicles**: delegated to Task 14's `no_follicles_warn` (it belongs in the УЗИ
-  caption, where its sibling endometrium warning already lives) — listed here for coverage
-  traceability, implemented there.
-
-Output ordering: warnings are prepended, in check order, ABOVE the deviation lines of the
-summary they belong to — the IUD and follicle warnings to the УЗИ caption, the date warnings
-to the analyses caption. This matches «⚠️-строки ПЕРВЫМИ в соответствующих сводках».
-
-**TDD steps**
-
-1. **RED**:
-   ```python
-   def test_iud_in_an_ultrasound_conclusion_is_flagged() -> None:
-       cs = _set(_us("us_pelvis", "УЗИ малого таза", files=[_file("f1")],
-                     conclusion="В полости матки визуализируется ВМС."))
-       warnings = crosscheck(cs, today=date(2026, 7, 25))
-       assert [w.check for w in warnings] == ["iud_present"]
-
-   def test_a_clean_conclusion_raises_nothing() -> None:
-       cs = _set(_us("us_pelvis", "УЗИ малого таза", files=[_file("f1")],
-                     conclusion="Без эхопатологии."))
-       assert crosscheck(cs, today=date(2026, 7, 25)) == ()
-
-   def test_a_future_form_date_is_flagged() -> None:
-       cs = _set(_analysis("cbc_esr", "ОАК+СОЭ", files=[_file("f1")],
-                           form_date=date(2026, 8, 1)))
-       warnings = crosscheck(cs, today=date(2026, 7, 25))
-       assert [w.check for w in warnings] == ["form_date_future"]
-
-   def test_dates_spread_over_two_months_are_flagged() -> None:
-       cs = _set(
-           _analysis("cbc_esr", "ОАК+СОЭ", files=[_file("f1")],
-                     form_date=date(2026, 5, 1)),
-           _analysis("tsh", "ТТГ", files=[_file("f2")], form_date=date(2026, 7, 20)),
-       )
-       assert any(w.check == "form_date_spread"
-                  for w in crosscheck(cs, today=date(2026, 7, 25)))
-   ```
-   Run `pytest tests/apps/doctor/services/test_crosscheck.py -v` → **FAIL** (module absent).
-2. **GREEN** — author the module. → PASS.
-3. **RED/GREEN** — the wiring: the warnings appear at the TOP of the right caption.
-   ```python
-   def test_iud_warning_leads_the_uzi_caption() -> None:
-       cs = _set(_us("us_pelvis", "Малый таз", files=[_file("f1", kind="video")],
-                     conclusion="В полости матки ВМС."))
-       caption = _uzi_caption(compose_delivery(cs, today=date(2026, 7, 25)))
-       assert caption.split("\n")[1].startswith("⚠️")
-   ```
-4. **Regression** — `pytest tests/apps/doctor/services/ -x`.
-
-**DoD:** three checks ship with corpus-cited tests; the four unreachable checks are recorded as
-NOT DONE in the hand-off with the evidence of §2.4 and escalated to the owner; nothing is
-stubbed.
-
-**Logging:** NEW `doctor_crosscheck_warning` (INFO, keys `case_id`, `check`) — one line per
-fired check, so the owner can see how often each really fires before deciding on the missing four.
-
-**Risk / rollback:** a pure function whose only output is text; trivially revertable.
-
----
-
-### Task 16 — Knowledge-sync (docs + dry cards + case bank)
+### Task 15 — Knowledge-sync (docs + dry cards + case bank)
 
 **Depends on:** every task above.
 
@@ -1784,14 +1703,13 @@ system specs), then run its self-review gate:
 3. `logging-events.md` — add `doctor_card_copy_lost`, `lab_card_copy_lost`,
    `doctor_delivery_missing_video`, `doctor_delivery_document_fallback`,
    `doctor_delivery_caption_overflow`, `doctor_delivery_uncategorized_slot`,
-   `doctor_crosscheck_warning`; retire `doctor_verdict_pin_failed` for the verdict sites.
+   retire `doctor_verdict_pin_failed` for the verdict sites.
    Every one must have its `*_started`/`*_completed` pairing checked against
    `tests/test_rule_guards_drift.py::test_flow_log_events_are_paired_started_completed`
    (these are all single-event names, not flow pairs — confirm the guard's shape before adding).
 4. `general-board.md` — the lab twin-recreate rule (T7).
 5. dry cards — restamp `libs.telegram.board_card` (T2 made its "doctor wires it fix-4" note
-   true); add a card for the new `apps.doctor.services.crosscheck` and
-   `apps.doctor.services.analysis_categories` modules; regenerate
+   true); add a card for the new `apps.doctor.services.analysis_categories` module; regenerate
    `docs/system/dry-symbols/` per `tooling/dry/README.md`.
 6. Case bank (§7 below) — confirm-only; edit only if Execute's implementation diverged from
    this plan's brain-facing assumptions.
@@ -1828,10 +1746,10 @@ reviewer need not re-derive it.
   terminology (`DoctorVerdictKind`, `CaseRound`, `board_caption`, `plan_hint_texts`,
   `CollectedSlot`, `PanelItem`) is read from source, none invented.
 - [x] **COMPLETENESS: PASS** — §5.1 has no orphan item and no orphan task; the NOT-DONE set
-  (F2-58 checks 2/3/4/7, the анкета digest) is explicit, proven in §2.4, and escalated rather
-  than dropped. The design's grill items that touch fix-4 (idempotency as point-fixes; case
+  (F2-58 checks 2/3/4/7 + the анкета digest, all four now CLOSED not deferred; checks 5 and 6
+  owner-cancelled) is explicit and proven in §2.4, never silently dropped. The design's grill items that touch fix-4 (idempotency as point-fixes; case
   bank half-contracts) are closed by fix-1's shipped layer and §7 respectively.
-- [x] **GRANULARITY: PASS** — 16 independently testable tasks, each with RED/GREEN steps, a
+- [x] **GRANULARITY: PASS** — 15 independently testable tasks, each with RED/GREEN steps, a
   Definition of Done and a rollback. The only task bundling two ledger items is T4 (F2-59's pin
   + F2-68's glyphs) — same code site, same commit, justified in place.
 - [x] **DEPENDENCY: PASS** — §5's graph matches every task's own "Depends on" line; the five
@@ -1846,11 +1764,11 @@ reviewer need not re-derive it.
   written out verbatim (§2.2, §2.3, T13, T14) per rider R1.
 - [x] **SAFETY: PASS** — each task has a rollback; the two highest-risk (T11 rename, T2 caption
   shape) carry explicit degrade analyses. No irreversible action; no migration.
-- [x] **RELOCATIONS: N/A** — no task moves or renames a file. Two files are CREATED
-  (`crosscheck.py`, `analysis_categories.py`) and two functions DELETED
+- [x] **RELOCATIONS: N/A** — no task moves or renames a file. ONE module is CREATED
+  (`analysis_categories.py` + its test) and two functions DELETED
   (`_finding_uzi_message`, `_deviation_analysis_message`), each grep-confirmed single-caller.
-- [x] **OBSERVABILITY: PASS** — seven new events named with level and keys (T7 ×2, T9, T11,
-  T12, T13, T15); T16 folds every one into `logging-events.md`. Tasks with no new event
+- [x] **OBSERVABILITY: PASS** — six new events named with level and keys (T7 ×2, T9, T11,
+  T12, T13); T15 folds every one into `logging-events.md`. Tasks with no new event
   (1, 2, 3, 4, 5, 6, 8, 10, 14) are pure render/data/test changes with no new I/O path — stated
   per task, not skipped silently.
 - [x] **ERROR-SURFACING: PASS** — every new ERROR event (`doctor_card_copy_lost`,
@@ -1865,7 +1783,7 @@ reviewer need not re-derive it.
   the prior draft were re-derived and four were corrected — §0.**
 - [x] **CROSS-REFS: PASS** — after final numbering, every `Task N` / `§N` / clarify-id pointer
   was re-read against its target: T2→T1, T4→T3, T5→T3, T12→T11, T13→T12, T14→T11/T12,
-  T15→T13/T14, T16→all; clarify #4 ↔ T3's `_composed_summary`; clarify #7/#8/#9 ↔ T11's
+  T15→all; clarify #4 ↔ T3's `_composed_summary`; clarify #7/#8/#9 ↔ T11's
   `panel_filename`; clarify #10 ↔ T9; clarify #12 ↔ T12; clarify #13 ↔ T2's BLAST-GREP;
   §2.2 ↔ T2; §2.3 ↔ T13; §2.4 ↔ T15; §2.5 ↔ T12; §2.7 ↔ T4.
 - [x] **RED-FIXTURES: PASS** — every fixture claimed RED was checked against the source read
@@ -1877,13 +1795,12 @@ reviewer need not re-derive it.
   T11 (fast path at `delivery.py:269`), T12 (caption on first chunk at `:1214`; no length
   check anywhere), T13 (flat caption at `:152-153`; no deviation variant), T14 (video first at
   `:109`; findings separate at `:194`), T15 (module absent). T10's two are the declared
-  exception. New-module ImportError cases (T13's categories, T15's crosscheck) are trivially
+  exception. The new-module ImportError case (T13's categories) is trivially
   red and exempt.
 - [x] **PATH-PIN: PASS** — every cited path verified to exist this session via Read/grep/find.
   Three paths are marked "created by this task":
   `tests/apps/doctor/features/board/test_card_ops.py` (T7 — `find` returned empty),
-  `apps/doctor/services/analysis_categories.py` + its test (T13),
-  `apps/doctor/services/crosscheck.py` + its test (T15). Corrected from the prior draft:
+  `apps/doctor/services/analysis_categories.py` + its test (T13). Corrected from the prior draft:
   the panel size is 35/37/12, not 34.
 - [x] **BLAST-GREP: PASS** — enumerated and pinned: `board_caption` **5** sites ·
   `plan_hint_texts` **3** · `record_round` **11** (1 prod + 10 test) · `edit_card_caption`
@@ -1895,8 +1812,8 @@ reviewer need not re-derive it.
   `tests/libs/test_migrate_fresh_db.py:77` `applied == 48` is unaffected — **no task touches
   SQL**. Boundary guards checked: `tests/libs/doctor_link/test_port_boundary.py` stays green
   because T3 adds only an enum member (no new import), and `libs/doctor_link`'s stdlib-only
-  rule is preserved; T15's crosscheck deliberately takes `CollectedSet` alone so no new seam
-  method crosses the port.
+  rule is preserved; no task adds a seam method, because the surviving F2-58 check reads
+  `CollectedSet` alone.
 - [x] **REUSE-CATALOG: PASS — one real omission found and fixed by this gate.** The first
   draft of THIS plan proposed a doctor `checklist_blocks` without noticing that fix-3 already
   shipped the identical three-block rule on the lab side
@@ -1907,6 +1824,6 @@ reviewer need not re-derive it.
   summary SPLITS where the lab card SHORTENS. Otherwise: §2.6 names all six shards read, the
   nearest component per concept and the fresh probe output; `board_card` is REUSED (T2);
   `media_albums`/`dm_files` are deliberately not merged, citing their own cards' "NOT for"
-  lines; build-new is honest for categories, crosscheck and twin-recreate. Rule of three: no
+  lines; build-new is honest for categories and twin-recreate. Rule of three: no
   task adds an instance to any of the 34 live duplicate families (all in
   `apps/potential/handlers/`, fix-5's scope).
