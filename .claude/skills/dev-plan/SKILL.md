@@ -199,7 +199,23 @@ Re-read the finished plan with fresh eyes (main context — no subagent); create
   FK'ing a table from ANOTHER namespace carries an apply-order proof against a fresh DB
   (namespace order is pinned in `db/migrate.py`); (c) any addition to a ban-/scope-list
   (drift-lock `_SCOPE` tuples etc.) is cross-checked against the plan's OWN spec for that
-  file — a plan that bans what it mandates is a self-contradiction.
+  file — a plan that bans what it mandates is a self-contradiction; (d) SHRINK-ONLY
+  RATCHETS: a task adding a function parameter, a `container.get(`, or any lint suppression
+  is checked against the ratchets — `test_noqa_counts_do_not_grow`
+  (`tests/tooling/dry/test_size_ratchets.py`: no NEW `# noqa` of a ratcheted family — an
+  over-cap signature is resolved by extraction / param-bundling IN THE PLAN, never a
+  suppression) and `test_no_container_get_in_business_code`
+  (`tests/test_rule_guards_drift.py`: per-file `container.get` pins; a capped handler gains
+  a dep via `FromDishka` under the handlers.md cap, or not at all); (e) BOUNDARY GUARDS:
+  for EVERY package a task touches, grep `tests/` for its guard tests — transport locks
+  (e.g. `tests/apps/lab/test_no_direct_group_io.py`: every lab group send/edit rides
+  `GroupSender`), import-narrowness locks (`tests/libs/doctor_link/test_port_boundary.py`),
+  enum-iteration pins (any test iterating an enum the plan extends — a brain contract that
+  must not name the new member yet needs a scoping step), and property tests pinning the
+  EXACT behaviour a task changes (a mutant-kill pin is a deliberate contract — the plan
+  names its rewrite) — every hit gets an update/scoping step in the SAME task (proven fix-2
+  Execute 2026-07-24: five un-enumerated ratchet/guard collisions, each a
+  stop→amend-plan→amend-code cycle — commits `58746ced` `95e12591` `fdc18284` `2a5e6bff` `285cc036`).
 - REUSE-CATALOG: the §3 catalog-check line exists, names the `cards-*.md` files read AND the
   nearest components (or states the reuse).
 
