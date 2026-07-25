@@ -67,6 +67,46 @@ async def test_dispatch_one_writes_sent_to_doctor(
     assert payload["slots"] == [{"slot_id": "blood", "label_ru": "Кровь"}]
 
 
+async def test_round_kind_is_primary_for_a_normal_first_send(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    """fix-4 F2-64 regression guard. The live failure was UPSTREAM of the
+    questionnaire: round 1 was mislabelled `secondary`, and the composer's
+    `if anketa_items and round_kind != "secondary"` therefore SKIPPED her
+    questionnaire — so the doctor could not reject on it. fix-1's idempotency
+    layer closed the duplicate-post mechanism that mislabel rode on; this pins
+    the label itself so it cannot come back unnoticed."""
+    contact_id = await _seed_contact(test_pool)
+    svc = DoctorDispatchService(test_pool, _dispatcher())
+    assert await svc._round_kind_for_send(contact_id, 10) == "primary"
+
+
+async def test_round_kind_is_stable_across_repeated_reads(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    contact_id = await _seed_contact(test_pool)
+    svc = DoctorDispatchService(test_pool, _dispatcher())
+    first = await svc._round_kind_for_send(contact_id, 10)
+    second = await svc._round_kind_for_send(contact_id, 10)
+    assert first == second == "primary"
+
+
+async def test_round_kind_is_secondary_only_for_a_real_retake(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    contact_id = await _seed_contact(test_pool)
+    await test_pool.execute(
+        "INSERT INTO call_bot.candidate_events "
+        "(contact_id, event_type, payload, created_by) VALUES ($1,'sent_to_lab',$2,0)",
+        contact_id,
+        {"send_id": 10, "is_retake": True},
+    )
+    svc = DoctorDispatchService(test_pool, _dispatcher())
+    assert await svc._round_kind_for_send(contact_id, 10) == "secondary"
+    # …and a DIFFERENT send of the same girl stays primary
+    assert await svc._round_kind_for_send(contact_id, 11) == "primary"
+
+
 async def test_dispatch_one_is_idempotent(
     test_pool: asyncpg.Pool, cleanup_pg: None
 ) -> None:

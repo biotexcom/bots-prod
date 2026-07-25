@@ -267,6 +267,17 @@ def test_supplement_appends_a_text_only_message() -> None:
     assert with_supp[-1].items == ()
 
 
+def test_anketa_rides_a_primary_round_as_numbered_files() -> None:
+    """F2-64: the questionnaire is EVIDENCE — it must reach the doctor on a
+    primary round, as files that `record_round` numbers like any other, so a
+    verdict can cite it. The live failure was the round-kind mislabel guarded in
+    `test_round_kind_is_primary_for_a_normal_first_send`."""
+    msgs = compose_delivery(
+        _set(_anketa([_file("a1"), _file("a2")])), round_kind="primary"
+    )
+    assert [len(m.items) for m in msgs] == [2]
+
+
 def test_secondary_round_skips_anketa() -> None:
     a = _analysis("cbc", "Кровь", files=[_file("a1")], parameters=(_norm("Hb"),))
     anketa = _anketa([_file("an1")])
