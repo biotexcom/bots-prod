@@ -1,133 +1,135 @@
-# Ledger — conveyor-2-fix-4 · Plan session (2026-07-25)
+# Ledger — conveyor-2-fix-4 · Plan session RE-RUN on Opus 5 (2026-07-25)
 
-Stage: Plan for fix-4 «doctor delivery & cards» (`dev-plan`). Design already
-exists (`docs/development/plans/2026-07-24-conveyor-2-fix-design.md`, ONE
-design serves fix-1..fix-5) — this session goes straight to Plan per the
-hand-off's `NEXT: Plan` line. Main checkout on `master`, no worktree needed
-(single active session, no parallel work detected).
+Stage: Plan for fix-4 «doctor delivery & cards» (`dev-plan`), **re-run**. The
+first Plan pass (`bcb9242d`) was authored on `claude-sonnet-5`, which violates
+the owner's stage-model policy of 2026-07-25 (Design + Plan + Execute → Opus 5).
+The owner asked for verification, then a rewrite. Verification method + evidence
+are in the session report; the plan's own §0 records what the rewrite changed.
+Main checkout on `master`, no worktree (single active session).
 
 ## Step ledger
 
-- [x] Step 1: DONE — read the design doc in full (§4.0, §4.4, §4.6, §4.7) +
-  every fix-4-relevant ledger entry in `others/acceptance/conveyor-2/
-  conveyor-2-fix.md` (F2-08, F2-11, F2-55, F2-55-доп-2, F2-56, F2-57, F2-58,
-  F2-59, F2-60, F2-62, F2-64, F2-65 read-only, F2-67, F2-68, F2-69) + every
-  `.claude/rules/*.md` the design touches (already auto-loaded) + the full
-  source of every file the plan ends up touching (`apps/doctor/**` in full,
-  `libs/doctor_link/__init__.py`, `libs/telegram/board_card.py`, the
-  potential-side fold/render files, `apps/lab/adapters/collected_set.py`).
-  look-back: re-read `docs/system/apps/doctor/{core,verdict,observer,
-  questions,logging-events}.md` and `docs/system/apps/lab/general-board.md`
-  BEFORE touching any source file, per the hand-off's READ-FIRST list — this
-  caught the F2-56/F2-59 "already shipped, only the render/gate half remains"
-  pattern that a source-only read would have missed (the specs name exactly
-  which half fix-1/fix-3 already closed).
-- [x] Step 2: DONE — skill-checklist + audit trail. READ IN FULL: `python-
-  idioms`, `error-handling-patterns`, `structured-logging`, `python-testing-
-  strategies` (mandatory four) + `telegram-features`, `async-python-patterns`,
-  `python-design-patterns`, `python-layered-architecture`, `postgres-
-  patterns`, `test-quality` (by file-map — the phase touches handlers-
-  adjacent services, Telegram album/file sends, a new pure module, and
-  (ruled out) SQL). SKIPPED: `tighten-types`/`try-except` (Execute-time audit
-  skills per §2's own carve-out, not Plan-reading skills). `dry`: read in
-  full (SKILL.md + all 5 zone shards, mandatory per SKILL.md §4).
-  look-back: re-checked `postgres-patterns` was genuinely N/A (not skipped
-  out of laziness) by confirming — via `database.md` §20 and a fresh read of
-  every new snapshot field in this plan — that all 12 items are additive
-  jsonb, zero SQL migrations; the fresh-DB count test
-  (`tests/libs/test_migrate_fresh_db.py:77`, `applied == 48`) is cited in the
-  plan as the falsifiable proof of that claim, not just an assertion.
-- [x] Step 3: DONE — best-solution + reuse study. External-API ledger (§4 of
-  the plan): `aiogram.types.FSInputFile` (verified live —
-  `uv run python3 -c "import inspect; from aiogram.types import FSInputFile;
-  print(inspect.signature(FSInputFile.__init__))"` → `(self, path,
-  filename=None, chunk_size=65536)`; `aiogram.__version__` = `3.29.1`) and
-  `libs.storage.blob.BlobStore` (Protocol, read from source — no live probe
-  needed, it is 100% internal code already exercised by the file this plan
-  extends). No new external library entered the graph — `context7` was not
-  invoked (no NEW SDK/library, the trigger condition never fired). Reuse
-  catalog: all 6 `dry` shards read (Step 2); nearest-component ledger
-  written per new concept in the plan's §1.1 (`board_card` for layout —
-  EXISTS, wired not rebuilt; crosscheck + twin-card-recreate — NONE, build
-  new, confirmed by a FRESH reuse-probe run this session with its exact
-  output quoted in the plan (`uv run python -m tooling.dry.probe.reuse_probe
-  "crosscheck anketa passport age mismatch validator discrepancy warning,
-  twin card board topic recreate lost copy resync"`)).
-  look-back: re-ran the reuse probe for the 2 concepts the design's OWN probe
-  report did not name (crosscheck, twin-card recreate) rather than assuming
-  the design's probe already covered fix-4's concepts — it did not (the
-  design's probe query targeted fix-1's rails concepts only), which is
-  exactly the gap the dry MANDATORY re-run rule exists to catch.
-- [x] Step 4: DONE — re-reviewed the design for completeness. Closed 8
-  ambiguities in the Clarify log (§3 of the plan) via engineering judgment
-  grounded in the codebase (never asked the owner — Plan asks nobody, per
-  standing feedback `feedback_plan_stage_no_questions`); every closure cites
-  its basis (a design quote, a code precedent, or a grep result), not a bare
-  assertion.
-  look-back: re-checked the feature's own specs (`verdict.md`, `questions.md`,
-  `observer.md`) for "what did we miss" — found that F2-59's mechanical belt
-  was ALREADY fully shipped (fix-1), narrowing fix-4's actual F2-59 duty to
-  the display half only; a source-only read without the spec cross-check
-  would have re-planned already-shipped work.
-- [x] Step 5: DONE — wrote the plan,
-  `docs/development/plans/2026-07-24-conveyor-2-fix-4-plan.md` (1944+ lines):
-  context briefing, norms, clarify log, external-API ledger, 15-task graph
-  with full TDD steps (RED command + expected outcome, GREEN change, DoD,
-  logging, risk/rollback) covering all 12 ledger items, a spec-coverage map,
-  and the R1-mandated case-bank duties section (confirmed both duties are
-  already discharged by existing case-bank text + this plan's own drift-lock
-  exemptions — no new case-bank prose owed).
-  look-back: verified the plan names EVERY test file's exact path (existing
-  vs to-be-created) rather than a generic "add tests" — the one genuinely
-  new test file (`test_card_ops.py`, Task 7) is explicitly marked as such,
-  not left ambiguous.
-- [x] Step 6: DONE — self-verify gate (§6, all 16 items), run with fresh
-  eyes in main context (no subagent). **Found and fixed 4 real defects
-  during this pass, not zero** — recorded honestly, not smoothed over:
-  (1) `compute_doctor_1st.py`'s guard-condition line cited as 116, actually
-  110 (PATH-PIN); (2) `delivery.py`'s video-order line cited as 109, actually
-  110 (PATH-PIN); (3) `plan_hint_texts` has 3 call sites, not 2 —
-  `formatting.py:122` (`plan_hint_for_row`) was missed on the first pass
-  (BLAST-GREP); (4) `board_caption`'s planned signature change would have
-  silently broken `_question_caption` (a 5th call site) and `record_round`'s
-  planned new required param would have broken 8 existing test call sites —
-  both redesigned with explicit backward-compatible defaults (BLAST-GREP).
-  Also added the missing Spec-coverage map section (COMPLETENESS/structural
-  gap, not a factual error) and fixed one placeholder-shaped pseudocode line
-  in a Task 1 test snippet (`<the caption passed to ...>` → a concrete
-  `AsyncMock.call_args` capture), closing a No-Placeholders violation.
-  look-back: this WAS the re-check — the whole point of Step 6 is verifying
-  Steps 1-5's claims against the actual repo rather than trusting them; the
-  4 defects above are exactly what a genuine (not rubber-stamped) gate looks
-  like. Appended the `## Self-verify (gate — Plan)` block with all 16 items
-  PASS/N/A + proof, per the `require-selfverify.sh` hook's contract.
-- [x] Step 7: DONE — this ledger.
-  look-back: confirmed `docs/development/ledger.md` pre-existed with STALE
-  fix-3 Post-work content (that phase's own ledger, left uncleaned — a
-  self-heal-worthy observation, journaled below rather than silently
-  overwritten without a trace) — overwritten with this phase's own record,
-  per dev-plan §8's "write" instruction (ledger.md is a per-stage working
-  document, not an append-only log across phases, mirroring hand-off's own
-  per-phase ephemerality).
-- [x] Step 8: DONE — hand-off updated to `NEXT: Execute`, backlog row
-  updated, commit made (see commit sha in the phase hand-off).
-  look-back: verified the hand-off's Checklist/GOTCHAS/NOT-DONE sections
-  carry forward every open item this plan could not close (F2-58 checks 4/5
-  and the possible check-1/anketa-digest NOT DONE branches, Task 10's
-  regression-vs-fix ambiguity) so Execute inherits them explicitly instead
-  of re-discovering them.
+- [x] Step 1: DONE — read in full, before touching the prior draft: the design
+  (`2026-07-24-conveyor-2-fix-design.md` §§1-7), the FULL acceptance ledger
+  (`others/acceptance/conveyor-2/conveyor-2-fix.md`, all 1921 lines in five
+  reads — not only the fix-4 entries, so the reconciliation chain F2-59 →
+  F2-65 → F2-67 → F2-68 was read in its own order), the hand-off, the backlog,
+  and the source: `apps/doctor/services/board_service.py` (1510 lines, in
+  full), `delivery.py`, `models/{snapshot,enums}.py`,
+  `features/board/{render,templates,card_ops}.py`, `adapters/doctor_link.py`,
+  `libs/doctor_link/__init__.py`, `libs/lab_link/__init__.py`,
+  `libs/telegram/{board_card,media_albums}.py`,
+  `apps/lab/adapters/collected_set.py`, `apps/lab/features/board/panels.py`,
+  `apps/potential/.../verdict_plan_hint.py`.
+  look-back: I deliberately read the CODE before the prior draft, so my model
+  of the system was formed independently and could not inherit its anchors.
+  That ordering is what surfaced the F2-58 error (§0.1) — reading the prior
+  draft first would have made its "no data source" claim the default. What I
+  missed on the first pass and caught later: the lab's already-shipped
+  `checklist_blocks`/`card_caption`, found only by the §6 gate's own grep.
 
-## Self-heal observation (journaled to the selfheal DB — Tier 3, out of this
-session's 1-on-the-spot budget)
+- [x] Step 2: DONE — skill audit. READ IN FULL this session:
+  `error-handling-patterns`, `structured-logging`, `python-testing-strategies`,
+  `python-idioms` (§§1-4 full, remainder skimmed for the anti-pattern table).
+  Consulted for a specific fact: `telegram-features` (album/caption limits —
+  the binding numbers were then proven against repo constants + the installed
+  package rather than taken from the skill). N/A with proof, not laziness:
+  `postgres-patterns` (no task touches SQL — every new field is additive
+  jsonb; the falsifiable proof is `tests/libs/test_migrate_fresh_db.py:77`
+  `applied == 48`, cited in the plan), `async-python-patterns` (no task adds a
+  background task or watchman — checked task by task), `redis-patterns`,
+  `fastapi-patterns`, `docker-patterns`, `python-performance`. SKIPPED per the
+  skill's own carve-out: `tighten-types`, `try-except` (Execute-time audits).
+  `dry`: all six shards read.
+  look-back: reading the two global skills surfaced TWO stale-global-vs-project
+  conflicts I recorded rather than silently resolving — `structured-logging`
+  says "no PII" where `logging.md` §2 deliberately logs it, and
+  `python-testing-strategies` documents `asyncio_mode="strict"` + Supabase
+  where this repo is `auto` + asyncpg. Both are written into the plan's audit
+  trail with the project rule winning, and surfaced to the owner as findings.
 
-`docs/development/ledger.md` from fix-3's Post-work (2026-07-25) was still
-present at this session's start instead of being cleared — process.md names
-plan/hand-off/backlog-row as the EPHEMERAL-at-Post-work set but does not
-explicitly include `ledger.md`, so this is a rule ambiguity (selfheal ruler
-#3, naked promise) rather than a clear violation. Proposed fix (not applied —
-Tier 3, propose-only per this session's repair budget): add `ledger.md` to
-process.md's "Lifecycle" bullet's ephemeral-file list, OR have `dev-post-work`
-explicitly clear it in the same commit that deletes the phase's plan/hand-off.
-Journaled: `uv run python -m tooling.selfheal.journal --trigger rule-gap
---class ledger-ephemerality-gap` → **repair 178**. Surfaced to the owner in
-this session's final chat message.
+- [x] Step 3: DONE — best-solution + reuse study. **External-API ledger** (plan
+  §3) proven per dep, not recalled: `aiogram` **3.29.1** and
+  `FSInputFile(path, filename=None, chunk_size=65536)` via
+  `inspect.signature` on the installed package; the album/caption limits
+  (2–10 items, **1024-char caption**, no `reply_markup` on an album) via the
+  repo's own pinned constants (`libs/telegram/dm_files.py:31`,
+  `libs/flows/group_confirm.py:40`, `libs/flows/brain_dialog.py:84`,
+  `tests/mock_server/validators.py:23`, `board_service.py:100`) plus the
+  owner's live ПРОБЫ 1–7; `BlobStore` by re-reading its two existing call
+  sites. **Reuse:** all six dry shards read; probe re-run for the four
+  genuinely new concepts (caption overflow, category grouping, crosscheck,
+  twin recreate) — output quoted in plan §2.6, build-new honest for all four.
+  look-back: the caption-limit verification is what produced the plan's
+  biggest single addition (Task 12). I went looking for the limit because the
+  new summaries are long, not because anything told me to — the prior draft
+  never asked the question. What I did twice: measured the panel item counts
+  twice (once by grep, once by importing `PANEL_ITEMS`) — the second was worth
+  it, it corrected 34 → 35/37/12 and confirmed the owner's «28 позиций».
+
+- [x] Step 4: DONE — design re-review for completeness. Walked design §4.4's
+  twelve items against the ledger's own text and the code. Gaps closed at Plan
+  rather than deferred: the doctor status-line vocabulary does not exist (F2-60
+  §5 — authored in plan §2.2); the three-block checklist does not exist on the
+  doctor side (§3 — Task 2, mirroring the lab); `PanelItem` has no category
+  (F2-55-доп-2 — the full map authored in plan §2.3); the анкета is unparsed,
+  so its digest and four of the eight F2-58 checks have no data source (plan
+  §2.4). No design hole found — every gap was a Plan-level under-specification,
+  so no return to Design was warranted.
+  look-back: I checked whether the F2-58 finding was a DESIGN hole (which would
+  mean stopping and returning to Design per the skill) and concluded it is not
+  — the design says "8 corpus-backed checks" and delegates the split to Plan;
+  the owner's decision is only needed for whether to BUILD the missing data
+  path, which is a scope question for him, not a design contradiction.
+
+- [x] Step 5: DONE — plan written to
+  `docs/development/plans/2026-07-24-conveyor-2-fix-4-plan.md` (~1900 lines,
+  replacing the Sonnet draft at the same path). 16 tasks, dependency-ordered,
+  each with exact files, full signatures, RED/GREEN steps with run commands and
+  expected outcomes, Definition of Done, logging and rollback. Per rider R1
+  every RU/UZ string the phase owes is written verbatim (§2.2 status lines,
+  §2.3 category map, Tasks 13/14 caption shapes) so Execute never authors
+  wording.
+  look-back: I split the prior draft's 15 tasks into 16 by promoting the
+  caption-length rule to its own task — it is a transport-level mechanism that
+  two other tasks depend on, and burying it inside a formatting task would have
+  let Execute skip it.
+
+- [x] Step 6: DONE — self-verify gate run, all 16 items PASS/N-A, block appended
+  to the plan. **The gate found one real omission in my own draft** (recorded
+  in the REUSE-CATALOG line, not hidden): I proposed a doctor `checklist_blocks`
+  without noticing fix-3 already shipped the identical rule on the lab side
+  (`apps/lab/features/board/intake_render.py:146-155`) and that its
+  `card_caption` already solves caption budgeting. Fixed in three places —
+  §2.6's table, Task 2's interface (MIRROR + anti-drift test), Task 12's
+  explicit "why the doctor SPLITS where the lab SHORTENS". Also fixed: one
+  code snippet at 94 columns (over the 88 lint budget) rewritten to a type alias.
+  look-back: the gate earned its keep — that omission would have shipped a
+  silent second implementation of a rule the lab already owns. The lesson for
+  next time is that a grep for the FUNCTION NAME I intend to create is a cheap
+  pre-flight check I did not run until the gate forced it.
+
+- [x] Step 7: DONE — test scope confirmed: `pytest tests/` is the one canonical
+  command (testing.md §1); per-task narrow `-k` runs are named for the
+  edit-run loop only, and every task's regression step widens to a subtree.
+  look-back: verified the per-task commands name real files — three are marked
+  "created by this task" (`test_card_ops.py`, `test_analysis_categories.py`,
+  `test_crosscheck.py`), each confirmed absent today via `find`.
+
+- [x] Step 8: DONE — this ledger, then the hand-off update (`NEXT: Execute`),
+  the backlog row, and the finish commit.
+  look-back: the hand-off's GOTCHAS from the Sonnet session were re-checked
+  against this plan rather than copied — the ones that survive are carried,
+  the ones this rewrite invalidates (the F2-58 "checks 4/5 NOT DONE" line and
+  the "15 tasks" count) are corrected in place.
+
+## Self-heal observation
+
+The stage-model policy (`memory: project_stage_model_split_opus5`, owner
+2026-07-25) has **no mechanical guard**: the Sonnet Plan session ran a full
+stage on the wrong model and nothing noticed — not a hook, not a gate, not the
+hand-off. It was caught only because the owner asked. A `SessionStart` check
+that compares the resolved model against the stage named in the phase hand-off's
+`NEXT:` line would have blocked it in one line of output. Hooks are the owner's
+button (`selfheal.md` doors table), so this is a PROPOSAL, journalled here and
+surfaced in the session report — not applied.

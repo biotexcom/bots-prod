@@ -3,184 +3,151 @@
 **Backlog row:** `docs/development/backlog.md` → medtrack → "conveyor-2-fix-4".
 **Design:** `docs/development/plans/2026-07-24-conveyor-2-fix-design.md` (§4.0 standards ·
 §4.4 fix-4 detail · §4.6 reconciliation · §4.7 riders R1–R3 — ONE design serves all 5 phases).
-**Plan:** `docs/development/plans/2026-07-24-conveyor-2-fix-4-plan.md` (15
-TDD tasks, full RED/GREEN steps, self-verify gate passed with 4 fixed
-findings — read this file in full before Execute starts a single task).
+**Plan:** `docs/development/plans/2026-07-24-conveyor-2-fix-4-plan.md` — **16 TDD tasks**,
+re-authored on Opus 5 (`a82df4a2`). Read it IN FULL before touching a single task; its §0
+lists the seven corrections over the discarded Sonnet draft and is the fastest way to
+understand what is actually true about this codebase.
 
 ## Checklist
-- [x] Plan · commit `bcb9242d`
+- [x] Plan · commit `a82df4a2` (re-run on Opus 5; the earlier `bcb9242d` Sonnet pass is superseded)
 - [ ] Execute · commit `<hash>`
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
-fix-4 «doctor delivery & cards» — 12 items (design §4.4): F2-11 persist dispatch date per
-round + question-card ask date (additive snapshot fields; read, never derive); F2-64 anketa
-joins the numbered evidence list (reject-by-anketa possible) + fix the false «round 1
-(secondary)» mark; F2-55-доп-2 full delivery format (batches ≤10 renamed files — names =
-panel positions, ONE naming source for checklist+files+summaries; summary under the LAST
-batch; UZI one album: 5 PDFs + video AS DOCUMENT last, fresh bytes from GCS — mandatory
-path; full UZI text as the video caption; anketa album + hard-facts digest; deviations
-variant: ⚠️ lines first with value+norm, no double-listing; space separator, no dots);
-F2-56 delivery side (no video → not collected → never dispatched); F2-57 name-style sweep
-in doctor+lab texts; F2-58 auto-crosscheck (8 corpus-backed checks: per-file at intake —
-fix-3 carries those seams; cross-doc at package assembly HERE; output = ⚠️ first lines);
-F2-59 doctor side (verdict message never pinned; stored brain-composed texts render on
-cards); F2-60 doctor card layout + the redraw-loses-verdict bug (any repaint composes the
-FULL caption from state); F2-62 twin cards (board+pinned topic copy) always sync — a lost
-copy is RECREATED + error-paged, never skipped (check the lab `_sync_cards` «benign»
-branch for the same rule); F2-67 verdict vocabulary: «предварительно подходит» member
-(exists ONLY on incomplete panels) + F2-68 case-2 standards: topic-title glyph grammar
-(🔵/🟢/🟢🤒/🟢🧪/🟢🤒🧪/🤒/🧪/🤒🧪/🔴), in-topic message order, verdict not pinned; F2-08
-plan hints grouped by TYPE, doctor labels dropped (attribution lives in the brain).
-Case-bank duties: delivery summary voice (groups, never comma walls — entry exists);
-verdict vocabulary pin («предварительно подходит») so the FACTS drift-lock guards it.
+fix-4 «doctor delivery & cards» — 12 ledger items (design §4.4): F2-11 persist dispatch date
+per round + question ask date · F2-64 анкета joins the numbered evidence list + the false
+«round 1 (secondary)» mark · F2-55-доп-2 the full delivery format (panel-position filenames,
+one analyses summary with categories and both variants, ONE УЗИ album with the video last,
+анкета album) · F2-56 delivery-side video belt · F2-57 name-style sweep · F2-58 auto-crosscheck
+· F2-59 verdict never pinned + the brain's composed text rendered on the manager card · F2-60
+doctor card layout (bold header, NEW status line, three-block checklist) + the
+redraw-loses-verdict bug · F2-62 twin cards always sync, a lost copy is recreated · F2-67
+«предварительно подходит» verdict kind · F2-68 case-2 standards (topic-title glyph grammar,
+message order, verdict not pinned) · F2-08 plan hints grouped by TYPE with attribution dropped.
 
 ## LOCKED decisions (inherited — never re-litigate)
-- 5 phases · ONE design; belt escalation contract; brains change ONLY at the Conveyor-5
-  polygon (the case bank `docs/development/conveyor-5-brain-case-bank.md` is the carrier).
-  Riders R1–R3 (Plan on Fable carries ALL tests+texts verbatim · contradiction sweep before
-  touching any brain/rule · live belt map).
-- Reconciliation (§4.6) rows that bind fix-4: F2-67 vs F2-68 — F2-68 главнее (doctor's
-  answer → accordion, not a DM message; «предварительно подходит» only on incomplete
-  panels); each doctor owns HIS treatment (`_both_doctors_flight` rare chain retires at
-  fix-5, not here).
+- 5 phases · ONE design; belt escalation contract; brains change ONLY at the Conveyor-5 polygon
+  (carrier: `docs/development/conveyor-5-brain-case-bank.md`). Riders R1–R3.
+- Reconciliation (§4.6) rows binding fix-4: F2-68 главнее F2-67 (the doctor's answer goes to the
+  accordion, not a DM; «предварительно подходит» only on an incomplete panel); each doctor owns
+  HIS treatment (`_both_doctors_flight` retires at fix-5, not here).
 - fix-2 mechanism in force (F2-53): ONE blue «Подтвердить»; strip-not-delete; lift/restore
-  touches ONLY `KEYBOARD_KINDS` rows. Do not re-open.
-- fix-3 shipped mechanisms fix-4 builds on: `libs/telegram/board_card.py` is the SHARED
-  card-layout core (F2-60's doctor half wires it HERE — the lab half + `bold_card_header`/
-  `compose_card_body` landed fix-3); lab topics are lazy-only (3 triggers via
-  `board_service.open_topic`); lab board posts are backgrounded with a */2-min watchman
-  (`lab_send_watchman.py`, APP-scoped — the DoctorDispatchProvider precedent).
-- `donor_answer`/`LAB_OPERATOR` are engine-added but BRAIN-named only at the polygon.
+  touches ONLY `KEYBOARD_KINDS` rows.
+- fix-3 shipped mechanisms fix-4 builds on: `libs/telegram/board_card.py` is the SHARED card
+  core (the doctor half wires it HERE); lab topics are lazy-only; lab board posts are
+  backgrounded with a watchman.
+- **Stage-model policy (owner 2026-07-25): Design + Plan + Execute on Opus 5, Post-work on
+  Fable.** This phase's Plan was re-run for exactly this reason. Execute runs on Opus 5.
 
 ## SCOPE of next step (Execute)
-Invoke `dev-execute`. Implement the plan's 15 tasks IN THE STATED DEPENDENCY ORDER
-(§5's graph: T1→T2, T3→T4/T5, T11→T12→T13, {T10,T12}→T14, T6/T7/T8/T9 free-standing,
-T15 last). Every task is TDD (RED command + expected outcome + GREEN change already
-written in the plan) — Execute implements against ready tests, per rider R1, it does
-not author new test shapes from scratch. Commit each GREEN task separately (the cycle's
-own commits are pre-authorized).
+Invoke `dev-execute`. Implement the plan's **16** tasks in the stated dependency order (plan §5):
+```
+T1 → T2 · T3 → {T4, T5} · T11 → T12 → {T13, T14} → T15
+T6 [P] · T7 [P] · T8 [P] · T9 [P] · T10 [P] · T16 last
+```
+Every task is TDD with the RED command, the expected failure and the GREEN change already
+written out (rider R1) — Execute implements against ready tests and ready RU/UZ strings; it
+never authors wording. Commit each GREEN task separately (pre-authorized).
 
 ## READ-FIRST
-1. `docs/development/plans/2026-07-24-conveyor-2-fix-4-plan.md` IN FULL — every task's
-   "Interfaces" + "BLAST-GREP" note + "TDD steps" before touching that task's files;
-   the plan's §1.1 architecture recap saves re-deriving facts already verified.
-2. `docs/development/plans/2026-07-24-conveyor-2-fix-design.md` §4.4 (the 12 ledger
-   items) + §4.6 (reconciliation) — the plan already resolved every ambiguity (§3
-   Clarify log) but Execute should understand WHY, not just WHAT.
-3. `others/acceptance/conveyor-2/conveyor-2-fix.md` §§F2-55-доп-2 (exact RU caption
-   wording — the plan cites it, does not repeat every string verbatim in full) before
-   writing Task 12/13's caption text.
+1. `docs/development/plans/2026-07-24-conveyor-2-fix-4-plan.md` IN FULL. Start with **§0**
+   (what changed and why), then **§1.2** (the verified architecture map — it saves re-deriving
+   ~20 file:line facts), then **§2.2–§2.5** (the authored artefacts: status-line vocabulary,
+   category map, F2-58 triage, the caption rule).
+2. `others/acceptance/conveyor-2/conveyor-2-fix.md` §F2-55-доп-2 (L1323-1411) before writing any
+   caption text — the plan cites the owner's exact RU wording rather than re-deriving it, and
+   Tasks 13/14 need the source open.
+3. `apps/lab/features/board/intake_render.py:146-155` (`checklist_blocks`) and `:158` onward
+   (`card_caption`) BEFORE writing Task 2 — the lab already shipped the three-block rule and a
+   caption-budget degrade; the doctor mirrors the first and deliberately diverges on the second.
 
-## GOTCHAS (this session's findings — supersedes the fix-3-close seed below)
-- **CORRECTION to a stale GOTCHA this hand-off carried from fix-3's close:** the
-  previous line "the doctor's OWN eager-topic mechanism is real and unretired — its
-  retirement is scoped to THIS phase" is WRONG — verified this session by reading the
-  design doc + the full ledger in full: "eager topic" (F2-32) is a LAB-ONLY concept
-  (`apps/lab/services/send_service.py::_maybe_eager_topic`, retired in fix-3). The
-  doctor's `open_case_surface` docstring's use of the word "eager" describes a
-  DIFFERENT, INTENTIONAL, BY-DESIGN behaviour (a dispatched case always gets its topic
-  immediately — there is no lab-style "before arrival" gap on the doctor side to be
-  lazy about). No ledger item, no design line, and no dry card names doctor-side
-  "eager-topic retirement" as fix-4 scope. Do NOT plan or implement any such retirement
-  — this was a misreading, now corrected (selfheal-worthy: the false GOTCHA is
-  journaled in `docs/development/ledger.md`'s "Self-heal observation" section this
-  session added, though the retirement claim itself was caught and fixed in-hand-off
-  rather than needing a separate DB row).
-- `libs/telegram/board_card.py::bold_card_header`'s docstring's "doctor wires it fix-4"
-  note is TASK 2's job — confirmed still true, no other task changes `board_card.py`
-  itself (Tasks 1-15 only CONSUME `bold_card_header`/`compose_card_body`, never edit
-  their bodies).
-- The plan's Task 2 found (during self-verify) that `board_caption` has 5 callers, not
-  4 — `_question_caption` is explicitly EXCLUDED from the F2-60 layout rewrite and
-  inlines the old one-line format instead. Do not "helpfully" fold it in during
-  Execute — the plan's own BLAST-GREP note explains why that would change the
-  question-stage card's byte shape.
-- Task 11 (universal rename-on-delivery) is the plan's highest-blast-radius change —
-  read its "Regression" step's own warning before touching `_deliver_one`: grep
-  `tests/apps/doctor/` for `upload_path is None` FIRST to find every test relying on
-  today's file_id-reuse shortcut.
-- Task 3/Task 5's new verdict kind touches `compute_doctor_1st.py` AND
-  `compute_doctor_2nd.py` — both files share an IDENTICAL guard-tuple shape
-  (`kind_val not in (...)`) that is easy to update in only one file by mistake; the
-  plan's Task 3 step 7 says "grep-verify both files share the identical guard shape
-  before editing" — do that grep, do not assume symmetry from memory.
-- `LabCancelReason` Literal precedent (`libs/lab_link`) — the doctor seam
-  (`libs/doctor_link`) still has no equivalent closed set; none of fix-4's 12 items
-  needed one (verified: no task in the plan required a new closed-string-set on the
-  doctor_link Protocol) — this note from the fix-3 seed turned out to be N/A for
-  fix-4, recorded here so Execute doesn't go looking for a use that isn't there.
-- Lab watchman APP-scope lesson (fix-3 Post-work, reviewer-found) — N/A for fix-4:
-  confirmed during Plan that no task in this phase introduces a new background/
-  watchman surface (§1.2 async-python-patterns skill note in the plan) — carried
-  forward only as a standing caution for whichever LATER phase adds one.
+## GOTCHAS
+- **The plan's §0 supersedes the Sonnet draft's conclusions.** If you have seen `bcb9242d`, drop
+  its F2-58 split (checks 4/5 NOT DONE) — that was wrong in both directions. See §2.4.
+- **`_question_caption` is deliberately EXCLUDED from the F2-60 layout rewrite** and keeps the
+  one-line format inlined at its own call site. Do not "helpfully" fold it into
+  `compose_card_body` — it would gain a trailing blank line and change the question card's shape
+  for no benefit (plan clarify #13).
+- **The two fold guard tuples are invisible to mypy.** `compute_doctor_1st.py:110` and
+  `compute_doctor_2nd.py:84` compare raw strings, so adding the new verdict kind WITHOUT
+  updating them type-checks fine and then pages the error topic on the first live verdict,
+  leaving the girl's blue wait open forever. Task 3 has an explicit RED test for exactly this;
+  do not skip it. Grep both files before editing — they share an identical shape and it is easy
+  to update only one.
+- **Task 11 is the highest blast radius in the phase.** It converts delivery from `file_id`
+  reuse to download+re-upload for every file. Before touching `_deliver_one`, run
+  `grep -rn "upload_path is None" tests/apps/doctor/` to find every test relying on today's
+  shortcut.
+- **Task 12 must land before Tasks 13 and 14.** Both compose captions that can exceed 1024
+  characters; without the guard they fail in prod AND get a 400 from the mock server in E2E.
+- **`verdict_tail` renders `cure_first` as the fixed pair «🤒🧪» while `verdict_glyphs` gives
+  `🤒` alone** when there is no analyses step. That is not a bug to fix in passing: Task 2
+  replaces the tail as the status carrier, after which the two no longer disagree.
+- **F2-60 §5 uses 💊 on the card; F2-68 §1 uses 🤒 in the topic title.** Both are the owner's own
+  words for different surfaces. Do not "unify" them.
+- `libs/telegram/board_card.py`'s docstring note "the doctor's dispatch-date wiring is fix-4"
+  becomes true in Task 2 — restamp the dry card in that same commit.
+- The doctor's «eager topic» docstring wording describes intentional by-design behaviour, NOT
+  the lab's retired `_maybe_eager_topic` (F2-32, lab-only, retired in fix-3). No doctor-side
+  eager-topic retirement exists or is wanted. *(Correction carried from the previous session.)*
 
 ## NOT DONE / residual
-- **F2-58 auto-crosscheck (Task 14): checks 4 (weight) and 5 (IUD/spiral removal)
-  are NOT DONE** — verified this session via `grep -rln "weight\|вес"
-  apps/potential/models/ apps/lab/models/` and the equivalent for `спираль\|iud`:
-  no data source exists anywhere in the repo for either fact. Escalate to the owner
-  at this phase's Post-work (or earlier, if Execute wants to ask sooner) whether a
-  NEW data-capture path is wanted — out of this plan's scope as written (a plan
-  cannot invent a data source the intake side never captures).
-- **F2-58 check 1 (ФИО match) and the F2-55-доп-2 anketa digest are CONDITIONALLY
-  NOT DONE** — the plan's Task 12/14 both instruct Execute to grep for the
-  underlying structured data BEFORE writing the check/digest (exact commands in
-  the plan); if the grep comes back empty, Execute documents that in ITS OWN
-  hand-off update rather than fabricating output from ungrounded data (CLAUDE.md
-  "Evidence or it didn't happen").
-- **Task 10's round-kind/anketa-numbering tests are written as
-  EXPECTED-TO-PASS regression proofs**, not standard TDD red/green pairs — the
-  plan's own reasoning (fix-1's idempotency layer already closed the live bug) is
-  a READ-ONLY analysis, not a guarantee; if Execute's actual pytest run disagrees,
-  Task 10's Definition of Done requires fixing `_round_kind_for_send` in the same
-  commit, per the plan's own explicit fallback instruction.
-- The 18 pre-existing repo-wide ruff errors + the ~38-file `ruff format` drift
-  outside conveyor-2 scope remain untouched (pre-existing debt, inherited from
-  fix-3's own hand-off, still true — not re-verified this session, no reason to
-  expect it changed).
-- Plan-stage self-heal: `docs/development/ledger.md` from fix-3's Post-work was
-  still present at this session's start (should arguably have been cleared) —
-  overwritten with this phase's own ledger per dev-plan §8.
-- Journaled to the selfheal DB this session: **1** — `repair 178`
-  (`ledger-ephemerality-gap`, trigger `rule-gap`): process.md's Lifecycle
-  bullet doesn't name `ledger.md` as ephemeral-at-Post-work, so fix-3's own
-  ledger survived into fix-4's Plan session. The stale GOTCHA finding (doctor
-  eager-topic) was corrected directly in this hand-off instead (an open-door
-  doc fix within the cycle's own pre-authorized scope, not a DB-journal-worthy
-  defect per the ruler's own distinction).
+- **F2-58: four of the eight checks are NOT DONE, with proof** (plan §2.4). Checks 2 (возраст
+  анкета=паспорт), 3 (рубец/кесарево УЗИ↔анкета) and 7 (прошлое участие) all need **parsed
+  анкета fields**, and the анкета is a document slot carrying zero `parameters`
+  (`apps/lab/features/board/panels.py:50-62` → `apps/lab/adapters/collected_set.py:88-97`).
+  Check 4 (вес) needs both a parsed анкета AND a measured weight, and neither exists.
+  Check 1 (ФИО) is already covered at intake by the «чужое имя» file verdict; no per-file
+  extracted name is stored, so there is nothing to re-check at assembly.
+  **Owner decision needed:** whether to build an анкета-parsing path (it would unlock 2, 3, 4
+  and 7 at once). Escalated in the session report; not a blocker for Execute.
+- **The анкета hard-facts digest (F2-55-доп-2) is NOT DONE**, same root cause. Task 14 ships the
+  анкета ALBUM with named pages and a page count; the digest of Возраст / Беременностей /
+  Родов / Кесарево / Рост-вес / Хронические etc. has no data source and is not faked.
+- **Task 10's two guards are expected-GREEN regression proofs, not TDD pairs** — stated openly
+  in the plan. If Execute's real run goes RED, that is a live gap fix-1 did not close and the
+  fix lands in the same commit.
+- **Task 7's lab half has one unpinned target**: which helper re-posts the lab BOARD copy on a
+  fresh send. Execute reads `_sync_cards` and `apps/lab/services/send_service.py` first. The
+  topic copy is pinned (`apps/lab/services/board_service.py::post_topic_anchor:260`).
+- **Task 8's sweep is expected to find nothing.** Baseline measured this session:
+  `grep -rn "\.upper()" apps/doctor/ apps/lab/ | grep -v test_` → no girl-name caps call
+  exists. Its real deliverable is the drift-lock.
+- The plan was NOT executed and NO production code was changed this session — only
+  `docs/development/**`. No test suite was run (nothing to run: zero source edits).
+- The 18 pre-existing repo-wide ruff errors + the ~38-file `ruff format` drift outside
+  conveyor-2 scope remain untouched (inherited debt, not re-verified this session).
+- **Journaled to the selfheal DB this session: 0.** One observation was recorded in
+  `docs/development/ledger.md` §Self-heal observation and surfaced to the owner instead,
+  because its only real fix is a hook — and hooks are the owner's button
+  (`selfheal.md` doors table), so a DB row would just queue a proposal he has already been shown.
 
-## Self-review (this session, fresh eyes on the Plan's own self-verify pass)
-- What did I MISS on the first draft (caught only by re-reading with fresh eyes
-  during §6's gate): 2 file:line citation errors (PATH-PIN) and 2 missed function
-  call sites out of a signature change's real blast radius (BLAST-GREP) —
-  `plan_hint_texts` has 3 callers not 2, and `board_caption`/`record_round`'s
-  planned signature changes would have silently broken 5 and 9 existing callers
-  respectively before the fix. All 4 are fixed in the committed plan, not left
-  for Execute to discover the hard way.
-- What did I do TWICE: the External-API ledger's `FSInputFile` verification (once
-  as part of general research, once again explicitly for §4's ledger table) —
-  acceptable duplication (the ledger table's own proof requirement is a distinct
-  deliverable from the research pass, not wasted work).
-- What could be SIMPLER: Task 11 (universal rename-on-delivery) is the plan's
-  largest single task by blast radius; a future phase reviewing this work should
-  consider whether it belongs as ITS OWN sub-phase rather than one task among 15 —
-  not split here because the design's own 12-item framing keeps F2-55-доп-2 as one
-  ledger entry and splitting further would fragment its own internal ordering
-  (naming → format → UZI) unnecessarily.
-- Where did TIME leak: the research phase (§1 of the plan) read board_service.py
-  (1510 lines) and 6 dry-catalog shards in full, per the MANDATORY rules — this is
-  the correct cost for a 12-item, no-subagent Plan stage, not leakage; no
-  shortcut was available without violating "read everything in full."
+## Self-review (fresh eyes on this session's own work)
+- **What I MISSED on the first draft:** my own plan proposed a doctor `checklist_blocks` without
+  noticing that fix-3 already shipped the identical three-block rule lab-side
+  (`intake_render.py:146-155`) and that `card_caption` already solves caption budgeting. Caught
+  only by the §6 gate's own grep, then fixed in three places. **The cheap habit I skipped:
+  grepping for the name of a function I intend to create, before writing its interface.**
+- **What I did TWICE:** measured the panel item counts twice (grep, then importing
+  `PANEL_ITEMS`). Worth it — the second pass corrected 34 → 35/37/12 and confirmed the owner's
+  «28 позиций» matches the 28 non-document analysis slots exactly, which is what validated the
+  whole category map.
+- **What could be SIMPLER:** Task 11 (universal rename) is still the phase's largest single
+  task, and a future reviewer should consider whether download+re-upload for every file is the
+  right cost. The owner's «обязательно переименуем» is explicit, so it ships — but the plan now
+  states the cost honestly instead of burying it.
+- **Where TIME leaked:** reading the discarded Sonnet plan in full (1944 lines) after already
+  forming an independent model from the code. It was the right call — it is how I confirmed
+  which of its claims survive — but roughly half of that read was confirming things I had
+  already verified myself.
 
 ## NEXT
-Execute — invoke `dev-execute` →
-`docs/development/plans/2026-07-24-conveyor-2-fix-4-plan.md` (15 tasks, dependency
-order in §5).
+Execute — invoke `dev-execute` → `docs/development/plans/2026-07-24-conveyor-2-fix-4-plan.md`
+(16 tasks, dependency order in §5). **Run on Opus 5** per the stage-model policy.
 
 ## OUT of scope
-- Phase fix-5 (backlog row); any `ai/**` brain edit (polygon-only — §6 of the plan
-  confirms both case-bank duties are already discharged, zero new brain-facing text
-  owed by this phase); the Sonnet→Opus builder switch (F2-17, Conveyor-5); DM
-  surfaces (F2-37 is fix-5); manager-card work (fix-5); F2-58 checks 4/5 (no data
-  source exists — see NOT DONE); the pre-existing repo-wide ruff/format debt.
+Phase fix-5 (backlog row) · any `ai/**` brain edit (polygon-only; §7 of the plan confirms both
+case-bank duties are already discharged, zero new brain-facing text owed) · the Sonnet→Opus
+builder switch (F2-17, Conveyor-5) · DM surfaces (F2-37, fix-5) · manager-card machine (F2-65,
+fix-5) · F2-58 checks 2/3/4/7 and the анкета digest (no data source — see NOT DONE) · the
+pre-existing repo-wide ruff/format debt.
