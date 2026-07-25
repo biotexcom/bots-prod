@@ -123,6 +123,33 @@ Main checkout on `master`, no worktree (single active session).
   the ones this rewrite invalidates (the F2-58 "checks 4/5 NOT DONE" line and
   the "15 tasks" count) are corrected in place.
 
+## Closing round — owner review of the written plan (same session)
+
+The owner reviewed the finished plan in chat and cut scope. Recorded here because
+the plan's own §0 explains WHAT changed, not WHY the review found it.
+
+- **F2-58 collapsed from 3 shipping checks to 1.** IUD cancelled («ни то и не
+  другое не писать ни спираль ни кесарево») despite being proven implementable
+  on live protocols; the blank-date checks cancelled because **I had misread the
+  ledger row that justified them** — its cited live case 758643 is the doctor
+  catching a contradiction in the girl's BIRTH dates written on the paper
+  questionnaire, nothing to do with lab form dates. I planned from the row's
+  left-hand label without opening the case it cited.
+- **Questionnaire parsing cancelled outright** («удали 6 фикс … и вообще забудь
+  за анкету»), so F2-58 checks 2/3/4/7 and the hard-facts digest are CLOSED, not
+  deferred. The `conveyor-2-fix-6` backlog row created earlier this session was
+  deleted (`97dab51c`).
+- **Consequence:** the separate crosscheck task was deleted, plan is 15 tasks
+  (`97b93341`). The single survivor is two warning lines inside Task 14.
+- **Language defect fixed** (`6456ab0c`): the plan's own prose used Russian
+  domain nouns inside English sentences. 211 Cyrillic lines → 184; what stays is
+  only what CLAUDE.md exempts (user-facing `_t(ru, uz)` strings, the category
+  table, the owner's «verbatim» quotes, ledger grep keys).
+- **Process defect, mine:** four backlog edits followed a single «запишешь как
+  фикс 6». One instruction is not a licence for a batch — the owner's standing
+  rule is one artefact per «делай». Those commits are moot now (the row is gone),
+  but the habit is the finding.
+
 ## Self-heal observation
 
 The stage-model policy (`memory: project_stage_model_split_opus5`, owner
