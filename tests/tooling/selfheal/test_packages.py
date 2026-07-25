@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 import subprocess
 from pathlib import Path
 
@@ -11,11 +12,14 @@ import pytest_asyncio
 from tooling.selfheal import packages
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.packages import (
+    backup_plugin_data,
     cli_version,
     marketplace_drift,
     memory_files,
+    plugin_drift,
     propose_updates,
     read_installed_plugins,
+    refresh_marketplaces,
     refresh_package_registry,
 )
 from tooling.selfheal.store import SelfhealStore
@@ -265,6 +269,7 @@ async def test_propose_updates_with_doors_closed_never_runs_the_updater(
         run_id=run_id,
         doors="closed",
         claude_bin=str(claude_shim),
+        backups_dir=tmp_path / "backups",
     )
 
     assert summary.proposals == 2
@@ -274,8 +279,9 @@ async def test_propose_updates_with_doors_closed_never_runs_the_updater(
     )
     assert {r["repair_class"] for r in rows} == {"package_stale"}
     assert {r["status"] for r in rows} == {"proposal"}
-    # doors closed = the updater subprocess never ran
-    assert not sentinel.exists()
+    # doors closed = clones may refresh, but NO plugin is updated/installed
+    calls = sentinel.read_text().splitlines() if sentinel.exists() else []
+    assert calls == ["plugin marketplace update"]
 
 
 async def test_propose_updates_is_idempotent(
@@ -284,6 +290,7 @@ async def test_propose_updates_is_idempotent(
     plugins_dir: Path,
     projects_dir: Path,
     claude_shim: Path,
+    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(packages, "marketplace_drift", lambda clone: 3)
@@ -301,6 +308,7 @@ async def test_propose_updates_is_idempotent(
         "run_id": run_id,
         "doors": "closed",
         "claude_bin": str(claude_shim),
+        "backups_dir": tmp_path / "backups",
     }
 
     await propose_updates(selfheal_pool, store, **kwargs)  # type: ignore[arg-type]
@@ -315,6 +323,7 @@ async def test_propose_updates_never_proposes_without_drift(
     selfheal_pool: asyncpg.Pool,
     plugins_dir: Path,
     claude_shim: Path,
+    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(packages, "marketplace_drift", lambda clone: 0)
@@ -327,6 +336,7 @@ async def test_propose_updates_never_proposes_without_drift(
         run_id=run_id,
         doors="closed",
         claude_bin=str(claude_shim),
+        backups_dir=tmp_path / "backups",
     )
 
     assert summary.proposals == 0
@@ -338,6 +348,7 @@ async def test_propose_updates_tolerates_unknowable_drift(
     selfheal_pool: asyncpg.Pool,
     plugins_dir: Path,
     claude_shim: Path,
+    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # the probed reality: claude-plugins-official has no upstream at all
@@ -351,6 +362,7 @@ async def test_propose_updates_tolerates_unknowable_drift(
         run_id=run_id,
         doors="closed",
         claude_bin=str(claude_shim),
+        backups_dir=tmp_path / "backups",
     )
 
     assert summary.proposals == 0
@@ -362,6 +374,7 @@ async def test_auto_apply_lane_records_a_held_update_when_doors_are_open(
     plugins_dir: Path,
     projects_dir: Path,
     claude_shim: Path,
+    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(packages, "marketplace_drift", lambda clone: 3)
@@ -382,15 +395,18 @@ async def test_auto_apply_lane_records_a_held_update_when_doors_are_open(
         run_id=run_id,
         doors="open",
         claude_bin=str(claude_shim),
+        backups_dir=tmp_path / "backups",
     )
 
-    # only the official marketplace is in the auto-apply lane
-    assert summary.updated == 1
-    row = await selfheal_pool.fetchrow("SELECT * FROM package_updates")
-    assert row is not None
-    assert row["package"] == "package:skill-creator@claude-plugins-official"
-    assert row["outcome"] == "held"
-    assert row["run_id"] == run_id
+    # every marketplace is in the auto-apply lane (owner widened it 2026-07-25)
+    assert summary.updated == 2
+    rows = await selfheal_pool.fetch("SELECT * FROM package_updates ORDER BY package")
+    assert [r["package"] for r in rows] == [
+        "package:context7@context7-marketplace",
+        "package:skill-creator@claude-plugins-official",
+    ]
+    assert {r["outcome"] for r in rows} == {"held"}
+    assert {r["run_id"] for r in rows} == {run_id}
 
 
 async def test_auto_apply_rolls_back_when_the_smoke_test_fails(
@@ -399,6 +415,7 @@ async def test_auto_apply_rolls_back_when_the_smoke_test_fails(
     plugins_dir: Path,
     projects_dir: Path,
     claude_shim: Path,
+    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(packages, "marketplace_drift", lambda clone: 3)
@@ -420,10 +437,12 @@ async def test_auto_apply_rolls_back_when_the_smoke_test_fails(
         run_id=run_id,
         doors="open",
         claude_bin=str(claude_shim),
+        backups_dir=tmp_path / "backups",
     )
 
-    outcome = await selfheal_pool.fetchval("SELECT outcome FROM package_updates")
-    assert outcome == "rolled_back"
+    outcomes = await selfheal_pool.fetch("SELECT outcome FROM package_updates")
+    assert len(outcomes) == 2  # both plugins tried, both rolled back
+    assert {r["outcome"] for r in outcomes} == {"rolled_back"}
 
 
 async def test_a_hung_update_subprocess_degrades_and_never_fails_the_pass(
@@ -431,6 +450,7 @@ async def test_a_hung_update_subprocess_degrades_and_never_fails_the_pass(
     selfheal_pool: asyncpg.Pool,
     plugins_dir: Path,
     claude_shim: Path,
+    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # The module contract: a package check never fails the run — even when
@@ -452,6 +472,7 @@ async def test_a_hung_update_subprocess_degrades_and_never_fails_the_pass(
         run_id=run_id,
         doors="open",
         claude_bin=str(claude_shim),
+        backups_dir=tmp_path / "backups",
     )
 
     assert summary.updated == 0
@@ -463,6 +484,7 @@ async def test_failed_reinstall_falls_back_to_disable_and_records_both(
     selfheal_pool: asyncpg.Pool,
     plugins_dir: Path,
     claude_shim: Path,
+    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # Rollback ladder: reinstall fails -> disable succeeds; the ledger row
@@ -485,13 +507,15 @@ async def test_failed_reinstall_falls_back_to_disable_and_records_both(
         run_id=run_id,
         doors="open",
         claude_bin=str(claude_shim),
+        backups_dir=tmp_path / "backups",
     )
 
-    row = await selfheal_pool.fetchrow("SELECT * FROM package_updates")
-    assert row is not None
-    assert row["outcome"] == "rolled_back"
-    assert row["meta"]["reinstalled"] is False
-    assert row["meta"]["disabled"] is True
+    rows = await selfheal_pool.fetch("SELECT * FROM package_updates")
+    assert len(rows) == 2
+    for row in rows:
+        assert row["outcome"] == "rolled_back"
+        assert row["meta"]["reinstalled"] is False
+        assert row["meta"]["disabled"] is True
 
 
 async def test_propose_updates_refreshes_drift_in_place(
@@ -500,6 +524,7 @@ async def test_propose_updates_refreshes_drift_in_place(
     plugins_dir: Path,
     projects_dir: Path,
     claude_shim: Path,
+    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A grown drift count updates the existing seed row, never adds a second."""
@@ -518,6 +543,7 @@ async def test_propose_updates_refreshes_drift_in_place(
         "run_id": run_id,
         "doors": "closed",
         "claude_bin": str(claude_shim),
+        "backups_dir": tmp_path / "backups",
     }
     await propose_updates(selfheal_pool, store, **kwargs)  # type: ignore[arg-type]
 
@@ -534,3 +560,165 @@ async def test_propose_updates_refreshes_drift_in_place(
         assert row["meta"]["drift"] == 5
         # The seed_key is the stable plugin identity — no drift count baked in.
         assert not row["meta"]["seed_key"].split("-")[-1].isdigit()
+
+
+def _seed_git_repo(repo: Path) -> tuple[str, str]:
+    """A two-commit repo; returns (first sha, tip sha)."""
+    repo.mkdir()
+    env_flags = ["-c", "user.email=t@t", "-c", "user.name=t"]
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    (repo / "a.txt").write_text("one")
+    subprocess.run(["git", *env_flags, "add", "a.txt"], cwd=repo, check=True)
+    subprocess.run(["git", *env_flags, "commit", "-qm", "one"], cwd=repo, check=True)
+    first = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    (repo / "a.txt").write_text("two")
+    subprocess.run(["git", *env_flags, "commit", "-aqm", "two"], cwd=repo, check=True)
+    tip = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    return first, tip
+
+
+def test_plugin_drift_counts_installed_sha_to_clone_tip(tmp_path: Path) -> None:
+    first, tip = _seed_git_repo(tmp_path / "clone")
+
+    assert plugin_drift(tmp_path / "clone", first) == 1
+    assert plugin_drift(tmp_path / "clone", tip) == 0
+
+
+def test_plugin_drift_is_none_without_a_sha_or_with_an_unknown_one(
+    tmp_path: Path,
+) -> None:
+    _seed_git_repo(tmp_path / "clone")
+
+    assert plugin_drift(tmp_path / "clone", None) is None
+    assert plugin_drift(tmp_path / "clone", "0" * 40) is None
+    assert plugin_drift(tmp_path / "not-a-repo", "0" * 40) is None
+
+
+def test_refresh_marketplaces_calls_the_cli_and_is_fail_soft(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[list[str]] = []
+
+    def record(args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(args)
+        return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(packages, "_run", record)
+    assert refresh_marketplaces("claude") is True
+    assert calls == [["claude", "plugin", "marketplace", "update"]]
+
+    monkeypatch.setattr(
+        packages,
+        "_run",
+        lambda *a, **k: subprocess.CompletedProcess(a, 1, stdout="", stderr="boom"),
+    )
+    assert refresh_marketplaces("claude") is False
+
+
+@pytest.fixture
+def mem_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A claude-mem-shaped data dir wired into the backup map."""
+    data = tmp_path / "mem-data"
+    data.mkdir()
+    conn = sqlite3.connect(data / "claude-mem.db")
+    conn.execute("CREATE TABLE t (x)")
+    conn.execute("INSERT INTO t VALUES (1)")
+    conn.commit()
+    conn.close()
+    (data / "claude-mem.db-wal").write_text("")
+    (data / "backfill.json").write_text("{}")
+    (data / "chroma").mkdir()
+    (data / "chroma" / "segment").write_text("vectors")
+    monkeypatch.setitem(packages._PLUGIN_DATA_DIRS, "claude-mem@thedotmack", data)
+    return data
+
+
+def test_backup_plugin_data_snapshots_db_dirs_and_files(
+    mem_data_dir: Path, tmp_path: Path
+) -> None:
+    backups = tmp_path / "backups"
+
+    assert backup_plugin_data("claude-mem@thedotmack", backups_dir=backups) is True
+
+    snapshots = list((backups / "plugin-data" / "claude-mem@thedotmack").iterdir())
+    assert len(snapshots) == 1
+    snap = snapshots[0]
+    copied = sqlite3.connect(snap / "claude-mem.db")
+    assert copied.execute("SELECT count(*) FROM t").fetchone()[0] == 1
+    copied.close()
+    assert (snap / "backfill.json").exists()
+    assert (snap / "chroma" / "segment").read_text() == "vectors"
+    assert not (snap / "claude-mem.db-wal").exists()  # sidecars never copied
+
+
+def test_backup_plugin_data_prunes_to_the_last_two_snapshots(
+    mem_data_dir: Path, tmp_path: Path
+) -> None:
+    backups = tmp_path / "backups"
+    for _ in range(3):
+        assert backup_plugin_data("claude-mem@thedotmack", backups_dir=backups)
+
+    home = backups / "plugin-data" / "claude-mem@thedotmack"
+    assert len(list(home.iterdir())) == 2
+
+
+def test_backup_plugin_data_is_true_for_plugins_without_data(
+    tmp_path: Path,
+) -> None:
+    assert backup_plugin_data("hookify@official", backups_dir=tmp_path) is True
+    assert not (tmp_path / "plugin-data").exists()
+
+
+def test_backup_plugin_data_fails_on_an_unreadable_db(
+    mem_data_dir: Path, tmp_path: Path
+) -> None:
+    # A torn/garbage db must fail the snapshot (and thus skip the update),
+    # never produce a backup that cannot be restored.
+    (mem_data_dir / "claude-mem.db").write_text("not a database at all")
+    backups = tmp_path / "backups"
+
+    assert backup_plugin_data("claude-mem@thedotmack", backups_dir=backups) is False
+    home = backups / "plugin-data" / "claude-mem@thedotmack"
+    assert not home.exists() or list(home.iterdir()) == []  # no torn snapshot kept
+
+
+async def test_update_is_skipped_when_the_backup_fails(
+    store: SelfhealStore,
+    selfheal_pool: asyncpg.Pool,
+    plugins_dir: Path,
+    tmp_path: Path,
+    claude_shim: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(packages, "marketplace_drift", lambda clone: 3)
+    monkeypatch.setattr(
+        packages, "backup_plugin_data", lambda plugin_id, *, backups_dir: False
+    )
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+
+    summary = await propose_updates(
+        selfheal_pool,
+        store,
+        plugins_dir=plugins_dir,
+        run_id=run_id,
+        doors="open",
+        claude_bin=str(claude_shim),
+        backups_dir=tmp_path / "backups",
+    )
+
+    assert summary.updated == 0
+    assert await selfheal_pool.fetchval("SELECT count(*) FROM package_updates") == 0
+    # the drift still becomes a proposal — only the auto-apply is withheld
+    assert summary.proposals == 2

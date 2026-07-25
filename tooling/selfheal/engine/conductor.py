@@ -406,6 +406,7 @@ async def _run_workload(
         run_id=run_id,
         doors=doors,
         claude_bin=config.claude_bin,
+        backups_dir=config.backups_dir,
     )
     await run_checker(
         pool,

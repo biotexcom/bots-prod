@@ -6,17 +6,24 @@ plugins, the CLI binary itself, and the memory files under
 rest of the machine can reason about it.
 
 Drift against a marketplace clone becomes an owner-review PROPOSAL. The
-auto-apply lane exists but stays dormant while `state.doors` is closed
-(D27.2) — nothing autonomous operates mid-construction. Every subprocess is
-`check=False` + timeout + fail-soft: a package check never fails the run.
+auto-apply lane covers EVERY marketplace (owner widened it from
+official-only in-chat 2026-07-25) but stays dormant while `state.doors` is
+closed (D27.2) — nothing autonomous operates mid-construction. A plugin
+that carries user data (`_PLUGIN_DATA_DIRS`) is snapshotted BEFORE its
+update; a failed snapshot skips the update, never risks the data. Every
+subprocess is `check=False` + timeout + fail-soft: a package check never
+fails the run.
 """
 
 from __future__ import annotations
 
 import json
 import re
+import shutil
+import sqlite3
 import subprocess
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 import asyncpg
@@ -30,10 +37,17 @@ logger = structlog.get_logger(__name__)
 #: The synthetic registry key of the CLI itself (not a file path, by design).
 CLI_PACKAGE_PATH = "package:claude-code-cli"
 
-#: Only the official marketplace is eligible for the auto-apply lane (D23).
-OFFICIAL_MARKETPLACE = "claude-plugins-official"
+#: User-data homes that must be snapshotted before their plugin updates.
+_PLUGIN_DATA_DIRS: dict[str, Path] = {
+    "claude-mem@thedotmack": Path.home() / ".claude-mem",
+}
+
+#: Snapshots kept per plugin — enough to step back past one bad update.
+_SNAPSHOTS_KEPT = 2
 
 _SUBPROCESS_TIMEOUT_S = 120
+#: `claude plugin marketplace update` refreshes every clone sequentially.
+_MARKETPLACE_REFRESH_TIMEOUT_S = 300
 _VERSION = re.compile(r"(\d+\.\d+\.\d+)")
 
 
@@ -76,7 +90,7 @@ class UpdateSummary:
 
 
 def _run(
-    args: list[str], *, cwd: Path | None = None
+    args: list[str], *, cwd: Path | None = None, timeout: int = _SUBPROCESS_TIMEOUT_S
 ) -> subprocess.CompletedProcess[str]:
     """Run a short local command, `check=False` with a hard timeout.
 
@@ -88,7 +102,7 @@ def _run(
         cwd=cwd,
         capture_output=True,
         text=True,
-        timeout=_SUBPROCESS_TIMEOUT_S,
+        timeout=timeout,
         check=False,
     )
 
@@ -180,6 +194,109 @@ def marketplace_drift(clone: Path) -> int | None:
         return None
     logger.warning("marketplace_drift_unknowable", clone=str(clone))
     return None
+
+
+def plugin_drift(clone: Path, git_sha: str | None) -> int | None:
+    """Commits the INSTALLED plugin is behind its marketplace clone's tip.
+
+    Measured `installed-sha..HEAD` inside the clone itself, so it needs NO
+    upstream remote — the official clone has none (Claude Code refreshes it
+    through its own mechanism, see `refresh_marketplaces`). None when the
+    plugin recorded no sha or the clone does not know it; callers fall back
+    to `marketplace_drift`.
+    """
+    if not git_sha:
+        return None
+    try:
+        proc = _run(["git", "rev-list", "--count", f"{git_sha}..HEAD"], cwd=clone)
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.warning("plugin_drift_failed", clone=str(clone), error=str(exc))
+        return None
+    if proc.returncode == 0 and proc.stdout.strip().isdigit():
+        return int(proc.stdout.strip())
+    logger.warning("plugin_drift_unknowable", clone=str(clone), sha=git_sha)
+    return None
+
+
+def refresh_marketplaces(claude_bin: str) -> bool:
+    """Pull every marketplace clone from its source before measuring drift.
+
+    Without this the clones only move when Claude Code happens to touch
+    them, and a Saturday would measure drift against a stale mirror.
+    Fail-soft: a dead refresh logs and the pass proceeds on last-known
+    clones.
+    """
+    try:
+        proc = _run(
+            [claude_bin, "plugin", "marketplace", "update"],
+            timeout=_MARKETPLACE_REFRESH_TIMEOUT_S,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.warning("marketplace_refresh_failed", error=str(exc))
+        return False
+    if proc.returncode != 0:
+        logger.warning(
+            "marketplace_refresh_failed",
+            returncode=proc.returncode,
+            stderr=proc.stderr[:500],
+        )
+        return False
+    return True
+
+
+def _sqlite_snapshot(src: Path, dest: Path) -> None:
+    """A consistent copy of a possibly-live SQLite db (WAL-safe backup API)."""
+    src_conn = sqlite3.connect(src)
+    dest_conn = sqlite3.connect(dest)
+    try:
+        src_conn.backup(dest_conn)
+    finally:
+        src_conn.close()
+        dest_conn.close()
+
+
+def _prune_snapshots(root: Path, *, keep: int) -> None:
+    for stale in sorted(p for p in root.iterdir() if p.is_dir())[:-keep]:
+        shutil.rmtree(stale, ignore_errors=True)
+
+
+def backup_plugin_data(plugin_id: str, *, backups_dir: Path) -> bool:
+    """Snapshot a plugin's user-data dir; True means "safe to update".
+
+    Plugins outside `_PLUGIN_DATA_DIRS` carry no user data — nothing to
+    lose, True. A plugin WITH a data dir gets a timestamped snapshot under
+    `<backups_dir>/plugin-data/<id>/`; live `.db` files go through the
+    SQLite backup API (a raw copy of a WAL db can be torn), `-wal`/`-shm`
+    sidecars are skipped, everything else is copied as-is. A failed
+    snapshot returns False — the caller MUST skip the update.
+    """
+    data_dir = _PLUGIN_DATA_DIRS.get(plugin_id)
+    if data_dir is None:
+        return True
+    if not data_dir.is_dir():
+        logger.warning("plugin_data_dir_missing", plugin=plugin_id, path=str(data_dir))
+        return True
+    stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S-%f")
+    home = backups_dir / "plugin-data" / plugin_id
+    dest = home / stamp
+    try:
+        dest.mkdir(parents=True, exist_ok=True)
+        for item in data_dir.iterdir():
+            if item.name.endswith((".db-wal", ".db-shm")):
+                continue
+            if item.suffix == ".db":
+                _sqlite_snapshot(item, dest / item.name)
+            elif item.is_dir():
+                shutil.copytree(item, dest / item.name)
+            else:
+                shutil.copy2(item, dest / item.name)
+    except (OSError, sqlite3.Error) as exc:
+        logger.warning("plugin_data_backup_failed", plugin=plugin_id, error=str(exc))
+        shutil.rmtree(dest, ignore_errors=True)
+        return False
+    _prune_snapshots(home, keep=_SNAPSHOTS_KEPT)
+    logger.info("plugin_data_backed_up", plugin=plugin_id, dest=str(dest))
+    return True
 
 
 def _validate_plugin(claude_bin: str, install_path: str) -> bool:
@@ -347,9 +464,11 @@ async def propose_updates(
     run_id: int,
     doors: str,
     claude_bin: str,
+    backups_dir: Path,
 ) -> UpdateSummary:
-    """Turn marketplace drift into proposals; auto-apply only behind open doors."""
+    """Turn plugin drift into proposals; auto-apply only behind open doors."""
     logger.info("packages_propose_started", run_id=run_id, doors=doors)
+    refresh_marketplaces(claude_bin)
     plugins = read_installed_plugins(plugins_dir / "installed_plugins.json")
     drift_by_clone: dict[str, int | None] = {}
 
@@ -357,11 +476,15 @@ async def propose_updates(
     updated = 0
     for plugin in plugins:
         clone = plugin.marketplace
-        if clone not in drift_by_clone:
-            drift_by_clone[clone] = marketplace_drift(
-                plugins_dir / "marketplaces" / clone
-            )
-        drift = drift_by_clone[clone]
+        clone_path = plugins_dir / "marketplaces" / clone
+        # Preferred measure: the installed sha against the refreshed clone's
+        # tip — works for every marketplace, remote or not. Fallback: the
+        # clone against its own upstream (pre-2026-07-25 behaviour).
+        drift = plugin_drift(clone_path, plugin.git_sha)
+        if drift is None:
+            if clone not in drift_by_clone:
+                drift_by_clone[clone] = marketplace_drift(clone_path)
+            drift = drift_by_clone[clone]
         if not drift:  # None (unknowable) or 0 (current)
             continue
 
@@ -400,16 +523,19 @@ async def propose_updates(
                 meta_patch={"run_id": run_id, "drift": drift},
             )
 
-        if (
-            doors == "open"
-            and clone == OFFICIAL_MARKETPLACE
-            and await _apply_update(
-                store,
-                plugin=plugin,
-                drift=drift,
-                claude_bin=claude_bin,
-                run_id=run_id,
+        if doors != "open":
+            continue
+        if not backup_plugin_data(plugin.plugin_id, backups_dir=backups_dir):
+            logger.warning(
+                "package_update_skipped_backup_failed", plugin=plugin.plugin_id
             )
+            continue
+        if await _apply_update(
+            store,
+            plugin=plugin,
+            drift=drift,
+            claude_bin=claude_bin,
+            run_id=run_id,
         ):
             updated += 1
 
