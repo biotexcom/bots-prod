@@ -115,3 +115,8 @@ def test_slot_uzi_fields_default_and_roundtrip() -> None:
         s.conclusion is None and s.recommendation is None and s.has_finding is False
         for s in parsed.slots
     )
+
+
+def test_board_expanded_defaults_false() -> None:
+    snap = build_initial_snapshot(LabProgram.DONOR, "X")
+    assert snap.board_expanded is False

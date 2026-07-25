@@ -1452,7 +1452,7 @@ class LabIntakeService:
                 send=send,
                 snapshot=snapshot,
                 place="board",
-                expanded=False,
+                expanded=snapshot.board_expanded,
                 jump_url=jump_url_for(group_id, send),
                 manager=manager,
                 log_event="lab_card_sync_failed",

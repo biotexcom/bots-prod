@@ -232,6 +232,26 @@ async def test_sync_card_edits_both_captions_with_keyboards(
     assert all(c.kwargs.get("reply_markup") is not None for c in calls)
 
 
+@pytest.mark.parametrize("expanded", [True, False])
+async def test_sync_card_repaints_in_the_persisted_expand_state(
+    make_intake_service: Callable[..., Awaitable[Any]],
+    expanded: bool,
+) -> None:
+    # F2-54: an auto-refresh must repaint the board card in ITS CURRENT view —
+    # an operator who opened the list must not lose it on the next accepted
+    # file (and a collapsed card must not suddenly pop open either).
+    svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
+    await repo.set_board_message_id(send_id, 42)
+    await repo.set_board_expanded(send_id, expanded)
+    snap = await repo.read_snapshot(send_id)
+
+    await svc._sync_card(send_id, group_id=-100, snapshot=snap)
+
+    (board_call,) = svc._bot.edit_message_caption.await_args_list
+    caption = board_call.kwargs["caption"]
+    assert ("⬜" in caption) is expanded
+
+
 async def test_sync_card_logs_when_edit_fails(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:

@@ -93,6 +93,11 @@ class LabSnapshot(BaseModel):
     # deleted animated N/M header was replaced by this card) — process-agnostic so
     # the poller / a restart edits the same message instead of re-posting.
     header_message_id: int | None = None
+    # F2-54: the board card's current expand/collapse state — an
+    # auto-refresh (file accepted, sweep repaint) must repaint the card IN
+    # its current view, never silently re-collapse it. Additive; old jsonb
+    # parses via the default (database.md §20).
+    board_expanded: bool = False
 
 
 def build_initial_snapshot(

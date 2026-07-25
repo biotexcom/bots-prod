@@ -366,6 +366,7 @@ class BoardService:
             send_id, LabEventType.TOPIC_CREATED
         )
         jump_url = jump_url_for(cfg.group_id, send)
+        await self._repo.set_board_expanded(send_id, show)
         return (
             card_caption(send, snapshot, expanded=show, manager=manager),
             card_keyboard(

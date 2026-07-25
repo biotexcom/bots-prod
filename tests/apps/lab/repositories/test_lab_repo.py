@@ -5,7 +5,8 @@ from datetime import timedelta
 import asyncpg
 import pytest
 
-from apps.lab.models.enums import LabSendStatus
+from apps.lab.models.enums import LabProgram, LabSendStatus
+from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.core.timezone import now_tashkent
 
@@ -130,3 +131,14 @@ async def test_overdue_excludes_no_show_and_no_thread(
     )
     cutoff = now_tashkent() - timedelta(hours=24)
     assert await repo.overdue_topics(cutoff) == []
+
+
+async def test_set_board_expanded_persists(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    repo = LabRepository(db_pool)
+    sid = await repo.create_send(lab_id=7, program="donor", passport_file_id="p1")
+    await repo.set_snapshot(sid, build_initial_snapshot(LabProgram.DONOR, None))
+    await repo.set_board_expanded(sid, True)
+    snap = await repo.read_snapshot(sid)
+    assert snap.board_expanded is True

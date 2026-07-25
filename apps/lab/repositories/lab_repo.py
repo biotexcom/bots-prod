@@ -314,6 +314,17 @@ class LabRepository:
             message_id,
         )
 
+    async def set_board_expanded(self, send_id: int, expanded: bool) -> None:
+        """Surgically set ONE snapshot key (jsonb_set) — F2-54: the board card's
+        expand/collapse state, so an auto-refresh repaints in the current view."""
+        await self._pool.execute(
+            "UPDATE call_bot.lab_sends "
+            "SET snapshot = jsonb_set(snapshot, '{board_expanded}', "
+            "to_jsonb($2::boolean)) WHERE id=$1",
+            send_id,
+            expanded,
+        )
+
     async def read_snapshot(self, send_id: int) -> LabSnapshot:
         """Validate the typed snapshot off the jsonb column (DB = source of truth)."""
         row = await self._pool.fetchrow(

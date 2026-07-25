@@ -287,6 +287,22 @@ async def test_toggle_list_reveals_panel_item(
     assert "⬜" in cap  # a checklist item appeared
 
 
+async def test_toggle_list_persists_expand_state(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="announced", program=LabProgram.DONOR
+    )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.DONOR, None)
+    repo.has_event.return_value = False
+    svc = _service(registry, repo, AsyncMock(), AsyncMock())
+
+    await svc.toggle_list(5, show=True)
+
+    repo.set_board_expanded.assert_awaited_once_with(5, True)
+
+
 async def test_toggle_topic_card_has_topic_scope_and_no_mavzu(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
