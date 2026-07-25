@@ -594,3 +594,14 @@ Engine facts for the polygon (doctor + lab group brains):
 - Engine default flipped: an UNKNOWN `kind` on a confirm now files
   CLARIFY/unsure — a forgotten kind can no longer masquerade as a confident
   VERDICT (the 2026-07-21 live row-17 lie is impossible).
+
+## normalizer brain — numbered-list threshold self-contradiction (selfheal 78, 2026-07-22)
+- `ai/surfaces/potential-normalizer/CLAUDE.md` §Style says «Numbered lists only
+  for 3+ independent items» while its `1-formatting.md` §2 says «2+ independent
+  actions/decisions/requirements/consultations → a numbered list». Found
+  independently by 2 of 6 fresh review subagents during the ф1 gate-wording A/B
+  (zero-context readers catch what resident sessions normalize away).
+- Pre-existing, not a ф1 regression. Polygon fix: ONE threshold, ONE home —
+  `1-formatting.md` §2 keeps the fuller rule, `CLAUDE.md` §Style drops its
+  number. Owner routed it here 2026-07-25 (batch-3 item 9) per the standing
+  rule: brain findings are fixed only on the Conveyor-5 polygon.
