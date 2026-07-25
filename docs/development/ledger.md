@@ -1,85 +1,103 @@
-# Ledger — conveyor-2-fix · Execute session for fix-2 (2026-07-24)
+# Ledger — conveyor-2-fix · Post-work session for fix-2 (2026-07-25)
 
-Stage: Execute for fix-2 «group dialog» (F2-53 mechanism + satellites). Implemented
-`docs/development/plans/2026-07-24-conveyor-2-fix-2-plan.md` T1–T16, one commit per task
-(TDD, main context, no subagents). Full suite green (7774 passed / 2 skipped / 1 xfailed),
-repo gates green (439), mypy clean (630 files), fix-2's 54 changed .py files ruff-clean.
+Stage: Post-work for fix-2 «group dialog». Ran the strict sequential gate over the phase
+range `5f02654b..8d593424` (Execute T1–T16 + 10 plan amendments), fixed everything the
+gates and the 6-reviewer fan-out surfaced (commits `c9100de4` + `56935109`), closed the
+phase and seeded fix-3.
 
 ## Step ledger
-- [x] Step 1: DONE — `superpowers:executing-plans` invoked; read the 2172-line plan IN
-  FULL, built one todo per task, resumed from the plan's checkpoint commits. Skipped the
-  worktree/subagent/merge sub-steps (house rules). Commits per task: T1 `9a40c6b5` · T2
-  `8f7e3acb` · T3 `e07bb7f9` · T4 `57df29f6` · T5 `e27eaa55` · T6 `7f8b5b86` · T7
-  `36d17a96` · T8 `78f11ca5` · T9 `7a431bf4` · T10 `26b7133b` · T11 `ca4e3081` · T12
-  `df78945b` · T13 `b3e7eca2` · T14 `59060ad1` · T15 `3b9cb0c6` · T16 lint `<staged>`.
-  Each amendment its OWN commit (§5) — 10 plan-amendment commits precede their tasks.
-  look-back: did I re-check the plan critically first — yes; the review surfaced the
-  T9→T10 ordering coupling (the `confirm_keyboard` alias + `record_album_msg_ids` have
-  their last callers in T10's file) BEFORE touching code, so no commit ever went red.
-- [x] Step 2: DONE — TDD per task (`superpowers:test-driven-development`): RED test →
-  run → confirm right-reason fail → minimal GREEN → suite green → refactor. Proven RED
-  for every task (e.g. T5's 3 sender pass-through asserts proven RED via `git stash` of
-  the impl; T8's `_classify_reply` probe). Domain skills read for the files touched
-  (telegram-features for the aiogram surface, async-python-patterns for the supervised
-  fire-and-forget in T11's `spawn_service_delete`, structured-logging for the new event
-  names). DRY-in-flow: extracted `run_turn_with_confirm_lift` (T7, the 2-runner §4
-  protocol) + `_RelayPress` bundle (T9) rather than suppress arg-cap noqas.
-  look-back: what did I do twice — wrote T3/T7/T9's tests then repaired them against the
-  real harnesses; the Plan-session look-back flagged this exact leak and I still hit it,
-  so I read harnesses first from T11 on.
-- [x] Step 3: DONE — completion gate per task: proving command run FRESH + FULL, unpiped,
-  read exit code (never through `| tail`). `context7` not needed — aiogram surface
-  verified against the INSTALLED 3.29.1 live (`uv run python` probe: ContentType members
-  for T11, ReplyParameters for T6). Every surprise → `superpowers:systematic-debugging`
-  root-cause-first: the T8 E2E ripple (`test_two_writers…`) traced to the absent-vs-
-  present kind distinction (F2-06 intent is present-unknown → CLARIFY; absent stays
-  VERDICT) — plan amended, never test-gamed.
-  look-back: did I claim done on evidence — yes; the T8 property-test drift
-  (`test_classify_confirm_without_known_kind_falls_to_verdict`, an M4 mutant-kill pinning
-  the OLD contract) was a real find caught by the FULL suite, not memory.
-- [x] Step 4: DONE — one small green commit per task (pre-authorized, never asked). `git
-  log` is the resume ledger; no done task re-run. 26 commits total (16 tasks + 10 plan
-  amendments), each single-purpose.
-  look-back: nothing re-done — the checkpoint discipline held across the long session.
-- [x] Step 5: DONE — 10 divergences hit; each STOPPED, amended the PLAN first (its own
-  commit), then the code (§5). Notable: T1 SpeakerRole re-export needs PEP-484
-  redundant-alias (ruff F401); T3 doctor_link import drift-lock must admit
-  `libs.models.enums` + PLR0913 forced `Speaker` reuse + dropping the legacy `file=`
-  param; T6 engine helpers move to `group_confirm` (1000-line cap); T8 absent-vs-present
-  kind; T9 strip dep-budget (doctor raw `cb.bot`, lab F2-21 forces GroupSender →
-  `_RelayPress` bundle) + T9→T10 deferral; T12 media handler → FromDishka (container.get
-  pin). NO design-level divergence — the F2-53 mechanism held; every amendment was a
-  ratchet/cap/drift-lock reality the plan's BLAST-GREP under-enumerated, not a design
-  hole. Files outside the plan touched: only test files the retirement broke + the two
-  registries + `test_rule_guards_drift.py` allowlist (dead lab template) — all in-scope.
-  look-back: did I drift silently anywhere — no; every deviation is a `plan(conveyor-2-
-  fix-2): T# amended …` commit the owner can read.
-- [x] Step 6: DONE — self-audit over the whole diff: `try-except` skill — audited every
-  try/except I introduced; all correctly scoped (the `except Exception` in
-  `resolve_confirm_files` is a deliberate degrade-boundary seam callback that logs +
-  returns `[]`; the Telegram handlers narrow to `TelegramAPIError`/`TelegramBadRequest`/
-  `TelegramForbiddenError`; `_classify_reply`'s `except ValueError` is validate-by-
-  parsing the enum constructor) — zero changes. `tighten-types` skill — the sole loose
-  types (`dict[str, object]` + `# type: ignore[arg-type]` in `group_confirm._send_one_file`,
-  `log_extra: dict[str, object]`) are the plan-specified heterogeneous-kwargs/log
-  pattern (mypy clean) — zero changes. Docs finalized via harden templates: READ IN FULL
-  `spec-template.md` (its §56 self-review gate run — every new cited symbol re-grepped:
-  `_ack_and_strip_press`, `run_turn_with_confirm_lift`, `reply_marker_params`,
-  `resolve_evidence_pairs`, `_warn_if_no_evidence`, `spawn_service_delete`,
-  `DELETABLE_SERVICE_TYPES`, `restore_pending_confirm_keyboards` — all exist) → synced
-  `docs/system/apps/doctor/observer.md`, `docs/system/apps/lab/general-board.md`,
-  `docs/system/libs/flows/topic-turns.md`, both `logging-events.md` registries (T15).
-  `user-template.md` N/A (no manager-DM behaviour change — F2-37 is fix-5); `brain-
-  template.md` N/A (brains untouched — T14's case bank carries the contracts). NOT a
-  pure mechanical move → `/prove-pure-move` skipped (logic-changing phase by design).
-  look-back: what could be simpler — the doc-sync would have been one pass had I synced
-  each spec at its own task instead of batching all at T15 (the plan's own structure,
-  noted for the next multi-doc phase).
-- [x] Step 7: DONE — this ledger written; hand-off `NEXT: Post-work` + backlog row synced
-  next; the final gate ran clean (`pytest tests/` 7774 green · repo gates 439 green ·
-  mypy 630 clean · the three T16 grep sweeps all empty · brain_dialog.py 985/1000).
-  Commit blocked until this ledger is complete (hook-enforced). NOT merging/PRing —
-  Post-work owns that.
-  look-back: did I call everything — the 18 repo-wide ruff errors are ALL pre-existing
-  debt in untouched hypothesis/render test files (grandfathered), zero in fix-2's 54
-  changed files; stated honestly, not swept under "clean".
+- [x] Step 0: DONE — verify-gate: `pytest tests/` → 7774 passed / 2 skipped / 1 xfailed
+  (matches the hand-off's claim exactly). Anti-reward-hacking read of the test diff
+  (`git diff --stat 5f02654b..8d593424 -- tests/` — 29 files): every deletion maps to a
+  RETIRED behaviour (delete-at-press, ✏️/◀, `record_album_msg_ids`), each re-pinned by a
+  source-grep guard (`test_edit_and_cancel_handlers_are_gone` ×2); the only allowlist
+  change SHRANK (`_UZ_TEST_ALLOWLIST` lost the dead lab template). No weakened asserts.
+  look-back: did I read the deletions with judgment, not just counts — yes; the strip
+  replacements assert `delete_messages.assert_not_awaited()` + the edit, which is STRONGER
+  than the old delete asserts.
+- [x] Step 1: DONE — /lint: `ruff check` clean on the 54 changed files after formatting 4
+  that missed the formatter (net −9 lines; repo has 42-file pre-existing format drift —
+  38 out of scope); mypy canonical scope `apps libs main.py db` → «no issues in 633 files».
+  The `await_args` union-attr pattern in test files is repo convention (61 files, 46
+  untouched by the phase) — tests are outside the strict-mypy gate.
+  look-back: I verified the mypy SCOPE claim (633-file run) instead of trusting the
+  ledger's «630 clean» — the number drifted but the truth held.
+- [x] Step 2: DONE — conditional gates. /db-audit TRIGGERED (SQL deleted in
+  `observer_proposals.py`) → clean: no migrations touched, no new production SQL, zero
+  dangling callers, `album_msg_ids` retirement follows database.md §20 (reader fallback
+  kept). /mock-sync TRIGGERED → clean: aiogram 3.29.1 pinned=installed;
+  `test_api_parity_drift.py` (greps apps+libs `bot.*` → routed) 1 passed. /e2e TRIGGERED →
+  69 scenario tests fresh-green; the confirm journey runs through the real
+  `test_two_writers…` E2E (proven live: it went red at T8 and forced a plan amendment).
+  /perf NOT triggered (no hot path — per-message Telegram/LLM-bound flows). Doc-template
+  re-verify TRIGGERED → every T15-cited symbol re-grepped (3 misses were all marked
+  RETIRED in prose — honest); FIXED 3 stale lab-registry rows + 1 stale docstring
+  (delete-at-press era) in `c9100de4`.
+  look-back: the symbol re-grep found rot the Execute gate missed because the LAB registry
+  was synced by pointer, not re-read — carried into the fix-3 seed as a HABIT.
+- [x] Step 3: DONE — dry gate `./tooling/dry/check.sh` → GREEN (twice: before + after card
+  fixes). delta read: 0 new undocumented symbols (fix-2 modules shipped with docstrings +
+  cards at Execute); probe cross-check recorded HIT (`kpi record hit` → runs 46 · hits 10
+  · misses 1); hatches 0 (was 0, +0) → no owner proposal owed; do-or-drop: the single
+  `### dry` row is 1 day old → keep. Post-work fixes: 3 drifted cards corrected
+  (observer_proposals/observer_protocols/brain_markers — retired album bookkeeping,
+  `[[REPLY:#id]]`, F2-06), 7 phase-touched cards restamped; stale 12 → 5 (all remaining
+  predate fix-2).
+  look-back: what did I do twice — card restamps (8bc0ad34 → 56935109) because I stamped
+  before the step-6 code fixes; noted in the fix-3 seed.
+- [x] Step 4: DONE — /test-quality: 41 property/unit tests green across the 5 pure-logic
+  modules; manual mutation sweep of every phase decision point found ONE survivor —
+  `resolve_confirm_files`' degrade branch — killed with 2 new tests and PROVEN
+  (mutant applied → red → restored → green, in `c9100de4`).
+  look-back: the sweep used the log-event grep (`brain_dialog_confirm_files_failed` in
+  tests → zero hits) to FIND the survivor — cheaper than mutmut and it worked.
+- [x] Step 5: DONE — /audit: radon C-ranks (GroupSender `_execute` 15 / `stop` 11)
+  byte-identical BEFORE the phase (compared against `5f02654b` extraction) — pre-existing,
+  size-ratcheted; vulture hits = Protocol keyword params (false positives); bandit B608 ×7
+  = the sanctioned `_TOPIC_WHERE` constant-fragment pattern, none phase-added; phase-added
+  try/except all correctly scoped (the one broad catch is the documented degrade seam,
+  now test-pinned); `pip-audit` → no known vulnerabilities; `gitleaks` over
+  `c198b587^..HEAD` (31 commits) → no leaks.
+  look-back: I checked whether the C-ranks were the PHASE's doing before recording them —
+  they were not; no false debt assigned.
+- [x] Step 6: DONE — reviewer fan-out: 6 agents on the phase range (all `sonnet` per
+  agent-models.md; mutators in worktrees with `PG_TEST_NS`; read-only in the shared tree;
+  zero `agent-*` copies remain — `git worktree list` = main only). Yield: 1 CONFIRMED
+  LIVE BUG (restore attached the blue confirm to buttonless CLARIFY questions + the press
+  on it ran ungated — fixed via `KEYBOARD_KINDS` + both press-gate refusals), 1 real race
+  (press-strip outside the topic lock vs a turn's restore — fixed with an under-lock
+  re-strip after the fate write, proven by an interleaved-race test), 6 silent-failure
+  fixes (log truthfulness at 3 strip sites · task-supervision done-callback ·
+  success-log placement · lift/restore severity split), 16 stale comments synced, 1
+  drift-lock added (`_DECISION_KINDS`), 2 mutation-proven coverage gaps closed (lab
+  runner lift/restore wiring · restore BadRequest degrade), 4 simplifications applied.
+  Push-backs/deferrals recorded with reasons: album partial-failure idempotency → fix-4
+  slot (in the fix-3 seed); cross-batch `[[REPLY]]` assertion → transitively covered by
+  two existing tests; `_confirm_gate` tuple→dataclass → opportunity, not a regression.
+  All in `56935109`.
+  look-back: did I average reviewers into a vote — no; each finding was re-verified in
+  code before any edit (the CLARIFY bug chain was walked end-to-end: repo → hook → gate).
+- [x] Step 7: DONE — final verify: `pytest tests/` → 7803 passed / 2 skipped / 1 xfailed
+  (+29 vs step 0: the new tests + a parallel session's); ruff «All checks passed» + mypy
+  «no issues in 12 source files» on every post-work-modified file; dry gate GREEN fresh.
+  look-back: a PARALLEL session committed `28c1e133` (selfheal) mid-stage and left
+  `tests/tooling/selfheal/test_packages.py` modified — my commits name files explicitly
+  and never touched it.
+- [x] Step 8: DONE — post-work fixes committed: `c9100de4` (steps 1–5: format, doc-sync,
+  card restamps, degrade-branch killers) + `56935109` (step 6: reviewer findings). Both
+  messages carry the full what/why; no `.env`/secrets.
+  look-back: two commits instead of one was deliberate — step 6's dispatch rule requires
+  committing steps 1–5 BEFORE the fan-out so worktree agents branch from clean HEAD.
+- [x] Step 9: DONE — citation-sweep: plan+hand-off → 2 hits (backlog row = the deleted row
+  itself; `ledger.md:4` = rewritten this step); 0 external repoints needed, nothing in
+  owner-governed files. Deleted `2026-07-24-conveyor-2-fix-2-plan.md` +
+  `handoff/conveyor-2-fix-2.md` + the backlog row (the DESIGN survives — fix-3..5 pending).
+  Orphan sweep: every plans/+handoff/ file backlog-referenced (script sweep → zero
+  hits). Worktree-branch sweep: `worktree-agent-ad79a6d45b61d2c6d` was fully merged
+  (pointed at `c9100de4`) → deleted; the other agent's worktree auto-cleaned (unchanged).
+  Seeded `handoff/conveyor-2-fix-3.md` from design §4.3/§4.6 + backlog row (NEXT: Plan);
+  backlog row synced. journaled selfheal observations this session: 0 — honest zero (all
+  fixes were in-cycle Post-work deliverables; no estate instruction tripped).
+  look-back: the fix-3 seed carries BOTH new deferrals (album idempotency → fix-4) and
+  both process HABITs (per-task doc-sync + era-marker grep; single restamp pass) — nothing
+  lives only in this session's memory.

@@ -46,7 +46,7 @@
   `conductor.register_runner(Surface.DOCTOR_OPERATOR, build_doctor_batch_runner(container))`
 ### libs.flows.observer_proposals
 `libs/flows/observer_proposals.py`
-**Card scope:** paths `libs/flows/observer_proposals.py` · verified `c9100de4`
+**Card scope:** paths `libs/flows/observer_proposals.py` · verified `56935109`
 - **Use when:** a group brain surface raises a PROPOSAL (decision / clarify /
   relay) and its fate must persist for analytics + the brain-improvement loop —
   `ObserverProposalsRepo` (insert-before-post `insert_raise`, first-terminal-wins
@@ -147,7 +147,7 @@
 
 ### libs.flows.observer_protocols
 `libs/flows/observer_protocols.py`
-**Card scope:** paths `libs/flows/observer_protocols.py` · verified `8bc0ad34`
+**Card scope:** paths `libs/flows/observer_protocols.py` · verified `56935109`
 - **Use when:** a consumer needs to inject ONLY the slice of the fate repo it
   uses (DI §14) — `ProposalRaiseSide` (insert/set_msg_id/mark_superseded/
   pending_of_kind — the fate hook, propose_relay, runners; the album
@@ -195,7 +195,7 @@
 
 ### libs.flows.group_confirm
 `libs/flows/group_confirm.py`
-**Card scope:** paths `libs/flows/group_confirm.py` · verified `8bc0ad34`
+**Card scope:** paths `libs/flows/group_confirm.py` · verified `56935109`
 - **Use when:** a GROUP surface raises a confirm the humans must press (F2-53).
   `group_confirm_keyboard()` is the ONE blue confirm button (no edit, no cancel);
   `post_group_confirm(bot, sender, chat_id, thread_id, body_md=…, files=…,
