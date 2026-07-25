@@ -38,6 +38,15 @@ class OverdueTopicRow:
     topic_thread_id: int
 
 
+@dataclass(frozen=True, slots=True)
+class PendingSurfaceRow:
+    """A send whose board card never posted — F2-29 watchman sweep candidate."""
+
+    id: int
+    lab_id: int
+    created_at: datetime
+
+
 # Closed sets threaded through the whole intake write path (H4: the drift IS the
 # type check). A row is born 'processing' (attempt-0, in-flight), re-armed to
 # 'queued' on a failed run, and closed 'done'/'dead' (fix-2 §4.11б).
@@ -219,6 +228,21 @@ class LabRepository:
         return [
             OverdueTopicRow(
                 id=r["id"], lab_id=r["lab_id"], topic_thread_id=r["topic_thread_id"]
+            )
+            for r in rows
+        ]
+
+    async def pending_surface_sends(self, cutoff: datetime) -> list[PendingSurfaceRow]:
+        """F2-29: sends whose board card never posted (Clarify 4 — post-F2-32 the
+        topic is never part of the required surface, only the board card is)."""
+        rows = await self._pool.fetch(
+            "SELECT id, lab_id, created_at FROM call_bot.lab_sends "
+            "WHERE board_message_id IS NULL AND created_at <= $1 ORDER BY id",
+            cutoff,
+        )
+        return [
+            PendingSurfaceRow(
+                id=r["id"], lab_id=r["lab_id"], created_at=r["created_at"]
             )
             for r in rows
         ]

@@ -21,6 +21,7 @@ from apps.lab.models.enums import LabProgram
 from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
+from apps.lab.services.lab_send_watchman import drain_pending_surface_tasks
 from apps.lab.services.send_service import SendService
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
@@ -52,8 +53,9 @@ def _service(repo: LabRepository, bot: Bot, topics: TopicService) -> SendService
 async def test_half_send_is_resumable(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
-    """F2-28 live shape: a board-card crash after the DB commit left
-    «пол-отправки»; ensure_send_surface fills ONLY the gap."""
+    """F2-29: create_send no longer raises on a board-card crash — the
+    background attempt swallows it (WARNING), and ensure_send_surface stays
+    resumable (unchanged: this is the watchman sweep's retry target)."""
     repo = AsyncMock(spec=LabRepository)
     repo.create_send.return_value = 5
     # the send row exists but never got its board card
@@ -61,6 +63,7 @@ async def test_half_send_is_resumable(
         send_id=5, lab_id=LAB_ID, status="announced", board_message_id=None
     )
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
+    repo.manager_pseudonym.return_value = None
     bot = AsyncMock(spec=Bot)
     bot.send_photo.side_effect = TelegramBadRequest(
         method=SendMessage(chat_id=1, text="x"),
@@ -68,11 +71,13 @@ async def test_half_send_is_resumable(
     )
     svc = _service(repo, bot, AsyncMock(spec=TopicService))
 
-    with pytest.raises(TelegramBadRequest):
-        await svc.create_send(
-            lab_id=LAB_ID, program=LabProgram.SURROGATE, passport_file_id="photo_1"
-        )
-    repo.set_board_message_id.assert_not_awaited()  # the half-send
+    send_id = await svc.create_send(
+        lab_id=LAB_ID, program=LabProgram.SURROGATE, passport_file_id="photo_1"
+    )
+    await drain_pending_surface_tasks()
+
+    assert send_id == 5  # create_send survived the background crash
+    repo.set_board_message_id.assert_not_awaited()  # the half-send persists
 
     bot.send_photo.side_effect = None
     bot.send_photo.return_value = MagicMock(message_id=44)

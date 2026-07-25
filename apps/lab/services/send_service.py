@@ -39,6 +39,7 @@ from apps.lab.models.enums import LabProgram, LabSendStatus
 from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
+from apps.lab.services.lab_send_watchman import fire_lab_surface
 from libs.core.date_format import format_day_month
 from libs.core.timezone import TASHKENT, business_today
 from libs.lab_link import CandidateLabSink, LabNotLoadedError
@@ -120,7 +121,13 @@ class SendService:
             )
             snapshot = build_initial_snapshot(program, passport_name)
             await self._repo.set_snapshot(send_id, snapshot)
-            await self.ensure_send_surface(send_id, resumed=False, snapshot=snapshot)
+            # F2-29: the manager's confirm never waits on the board-card POST —
+            # a network blip has no session-level retry (transient_retry
+            # excludes SEND methods). The FIRST attempt runs supervised
+            # background; the watchman sweep (lab_send_watchman.py) is the
+            # sole retry/escalation path if it never lands.
+            fire_lab_surface(self.ensure_send_surface, send_id=send_id)
+            logger.info("lab_send_surface_backgrounded", send_id=send_id)
             logger.info("lab_send_created_completed", send_id=send_id)
             return send_id
 

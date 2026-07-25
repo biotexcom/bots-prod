@@ -1,5 +1,6 @@
 """SendService — create_send + came/no_show transitions."""
 
+import asyncio
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from datetime import date
@@ -22,6 +23,7 @@ from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
+from apps.lab.services.lab_send_watchman import drain_pending_surface_tasks
 from apps.lab.services.send_service import SendService
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
@@ -76,6 +78,8 @@ async def test_create_send_posts_board_photo(
         board_message_id=None,
         passport_file_id="pX",
     )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
+    repo.manager_pseudonym.return_value = None
     bot = AsyncMock(spec=Bot)
     bot.send_photo.return_value = MagicMock(message_id=42)
     topics = AsyncMock(spec=TopicService)
@@ -84,6 +88,7 @@ async def test_create_send_posts_board_photo(
     sid = await svc.create_send(
         lab_id=LAB_ID, program=LabProgram.SURROGATE, passport_file_id="pX"
     )
+    await drain_pending_surface_tasks()  # F2-29: the post is now backgrounded
 
     assert sid == 5
     repo.create_send.assert_awaited_once()
@@ -113,6 +118,8 @@ async def test_board_card_post_rides_the_sender(
         board_message_id=None,
         passport_file_id="pX",
     )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
+    repo.manager_pseudonym.return_value = None
     bot = AsyncMock(spec=Bot)
     bot.send_photo.side_effect = [
         TelegramRetryAfter(method=None, message="flood", retry_after=1),  # type: ignore[arg-type]
@@ -124,10 +131,45 @@ async def test_board_card_post_rides_the_sender(
     sid = await svc.create_send(
         lab_id=LAB_ID, program=LabProgram.SURROGATE, passport_file_id="pX"
     )
+    await drain_pending_surface_tasks()  # F2-29: the post is now backgrounded
 
     assert sid == 5
     assert bot.send_photo.await_count == 2
     repo.set_board_message_id.assert_awaited_once_with(5, 77)
+
+
+async def test_create_send_returns_before_the_surface_post_lands(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # F2-29: the manager's confirm never waits on the board-card POST — a
+    # network blip/hang during send_photo must not block create_send.
+    repo = AsyncMock(spec=LabRepository)
+    repo.create_send.return_value = 5
+    repo.get.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="announced", board_message_id=None
+    )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
+    repo.manager_pseudonym.return_value = None
+    bot = AsyncMock(spec=Bot)
+    hangs = asyncio.Event()
+
+    async def _never_returns(*_a: object, **_k: object) -> MagicMock:
+        await hangs.wait()
+        return MagicMock(message_id=1)
+
+    bot.send_photo.side_effect = _never_returns
+    svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
+
+    send_id = await asyncio.wait_for(
+        svc.create_send(
+            lab_id=LAB_ID, program=LabProgram.SURROGATE, passport_file_id="p1"
+        ),
+        timeout=1.0,
+    )
+
+    assert send_id == 5  # returned WITHOUT waiting for the hung send_photo
+    hangs.set()  # release the background task so the test can drain it cleanly
+    await drain_pending_surface_tasks()
 
 
 async def test_create_send_never_creates_a_topic(
@@ -145,6 +187,7 @@ async def test_create_send_never_creates_a_topic(
         board_message_id=None,
         passport_file_id="pX",
     )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.manager_pseudonym.return_value = None
     bot = AsyncMock(spec=Bot)
     bot.send_photo.return_value = MagicMock(message_id=42)
@@ -155,6 +198,7 @@ async def test_create_send_never_creates_a_topic(
     sid = await svc.create_send(
         lab_id=LAB_ID, program=LabProgram.SURROGATE, passport_file_id="pX"
     )
+    await drain_pending_surface_tasks()  # F2-29: the post is now backgrounded
 
     assert sid == 5
     topics.ensure_personal_topic.assert_not_awaited()
@@ -429,6 +473,10 @@ async def test_create_send_writes_initial_snapshot(
         passport_file_id="p",
         passport_name="Rahmonova M.",
     )
+    # F2-29: drain the backgrounded surface post before the DB/pool teardown —
+    # a dangling task touching an already-cleaned row would leak into a later
+    # test (real db_pool, function-scoped cleanup_lab).
+    await drain_pending_surface_tasks()
     snap = await repo.read_snapshot(sid)
     assert snap.passport_name == "Rahmonova M."
     assert len(snap.slots) == len(panel_items(LabProgram.DONOR))

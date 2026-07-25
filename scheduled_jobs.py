@@ -208,6 +208,17 @@ async def _run_doctor_dispatch_sweep_once(app: FastAPI) -> None:
         await service.run_sweep_once()
 
 
+async def _run_lab_send_watchman_once(app: FastAPI) -> None:
+    """One pass of the F2-29 lab-send surface retry sweep: a send whose board
+    card never posted is retried; a row stuck > 10 min escalates once."""
+    from apps.lab.services.lab_send_watchman import LabSendWatchmanService
+
+    container = app.state.dishka_container
+    async with container() as request:
+        service = await request.get(LabSendWatchmanService)
+        await service.run_sweep_once()
+
+
 async def _run_lab_intake_poller_once(app: FastAPI) -> None:
     """One pass of the LAB2 intake retry poller (Claude-down files → re-run)."""
     from apps.lab.services.intake_queue_poller import run_intake_poller_once
@@ -334,6 +345,12 @@ def all_jobs(app: FastAPI) -> list[ScheduledJob]:
             id="doctor-topic-sweep",
             func=_run_doctor_topic_sweep_once,
             trigger=CronTrigger(minute="*/15", timezone=TASHKENT),
+            args=(app,),
+        ),
+        ScheduledJob(
+            id="lab-send-watchman",
+            func=_run_lab_send_watchman_once,
+            trigger=CronTrigger(minute="*/2", timezone=TASHKENT),
             args=(app,),
         ),
         ScheduledJob(

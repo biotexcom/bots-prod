@@ -142,3 +142,19 @@ async def test_set_board_expanded_persists(
     await repo.set_board_expanded(sid, True)
     snap = await repo.read_snapshot(sid)
     assert snap.board_expanded is True
+
+
+async def test_pending_surface_sends_returns_board_message_id_null_rows(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    repo = LabRepository(db_pool)
+    stuck_id = await repo.create_send(lab_id=7, program="donor", passport_file_id="p1")
+    posted_id = await repo.create_send(
+        lab_id=7, program="donor", passport_file_id="p2"
+    )
+    await repo.set_board_message_id(posted_id, 99)  # posted — must NOT appear
+    # cutoff in the FUTURE — a fresh row's created_at is always <= it (mirrors
+    # the watchman's own usage: cutoff = now - in_flight_window, i.e. "created
+    # before the window", not "created within the last day").
+    rows = await repo.pending_surface_sends(now_tashkent() + timedelta(days=1))
+    assert [r.id for r in rows] == [stuck_id]

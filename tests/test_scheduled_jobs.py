@@ -89,6 +89,14 @@ def test_lab_orphan_sweep_runs_every_30min_tashkent() -> None:
     assert str(sweep.trigger.timezone) == "Asia/Tashkent"
 
 
+def test_lab_send_watchman_runs_every_2min_tashkent() -> None:
+    jobs = all_jobs(app=cast(FastAPI, object()))
+    sweep = next(j for j in jobs if j.id == "lab-send-watchman")
+    fields = {f.name: str(f) for f in sweep.trigger.fields}
+    assert fields["minute"] == "*/2"
+    assert str(sweep.trigger.timezone) == "Asia/Tashkent"
+
+
 # -- f8a §4.5: observer retry alarm + quiet-death watchman ---------------------
 
 

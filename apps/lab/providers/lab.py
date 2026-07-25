@@ -19,6 +19,7 @@ from apps.lab.config import LabConfig, registry_from_partners
 from apps.lab.repositories.lab_partners_repo import LabPartnersRepository
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
+from apps.lab.services.lab_send_watchman import LabSendWatchmanService
 from apps.lab.services.send_service import SendService
 from apps.lab.services.topic_sweep_source import LabOverdueTopicSource
 from libs.flows.delivered_refs import DeliveredRefsRepo
@@ -113,3 +114,12 @@ class LabProvider(Provider):
         self, repo: LabRepository, registry: dict[int, LabConfig]
     ) -> LabOverdueTopicSource:
         return LabOverdueTopicSource(repo, registry)
+
+    @provide(scope=Scope.REQUEST)
+    def lab_send_watchman(
+        self, repo: LabRepository, send_service: SendService
+    ) -> LabSendWatchmanService:
+        # F2-29: binds the WATCHMAN to send_service's bound method, not the
+        # SendService instance itself — lab_send_watchman.py never imports
+        # send_service.py at all (no TYPE_CHECKING cycle to manage).
+        return LabSendWatchmanService(repo, send_service.ensure_send_surface)

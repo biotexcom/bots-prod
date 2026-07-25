@@ -14,6 +14,7 @@ import pytest
 from apps.lab.models.enums import LabProgram
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
+from apps.lab.services.lab_send_watchman import drain_pending_surface_tasks
 from apps.lab.services.send_service import SendService
 from libs.topics.topic_service import TopicService
 from tests.apps.lab.scenarios.conftest import GROUP_ID
@@ -28,13 +29,15 @@ pytestmark = [
 async def _create_send(bot: MockTelegramBot, program: LabProgram) -> int:
     # F2-32: create_send posts ONLY the board card — no personal topic yet
     # (the topic is created lazily by one of the 3 triggers: Keldi / first
-    # delivered question / the blue Mavzu button).
+    # delivered question / the blue Mavzu button). F2-29: the board-card post
+    # is now backgrounded — drain it so the card exists deterministically.
     container = bot._lab_container  # type: ignore[attr-defined]
     async with container() as rc:
         svc: SendService = await rc.get(SendService)
         sid = await svc.create_send(
             lab_id=7, program=program, passport_file_id="passport-file"
         )
+    await drain_pending_surface_tasks()
     return sid
 
 
