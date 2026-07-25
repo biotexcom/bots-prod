@@ -11,6 +11,7 @@ immutable updates via `model_copy` at the repo boundary.
 
 from __future__ import annotations
 
+from datetime import date  # runtime import: Pydantic resolves the annotation
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -48,6 +49,12 @@ class CaseRound(BaseModel):
     # topic rebuild. A resumed rebuild SKIPS a round already stamped for the
     # current thread instead of posting it twice. Additive (database.md §20).
     rebuilt_in_thread: int | None = None
+    # fix-4 F2-11: the business day this round was DISPATCHED, stamped once at
+    # `record_round`. Every card caption reads it instead of `business_today()`,
+    # so a topic rebuilt weeks later still shows the day the doctor got the
+    # files. `None` on snapshots written before fix-4 (read-both, database.md
+    # §19/§20) — those fall back to today, i.e. exactly the old behaviour.
+    dispatch_date: date | None = None
 
 
 class CaseHeader(BaseModel):
@@ -104,6 +111,10 @@ class DoctorCaseSnapshot(BaseModel):
     question_board_mid: int | None = None
     question_card_mid: int | None = None
     question_glyph: str | None = None
+    # fix-4 F2-11: the day the question was ASKED — the question card's own
+    # date, stamped at `open_question_surface`. Same read-both rule as
+    # `CaseRound.dispatch_date`.
+    question_ask_date: date | None = None
 
     @model_validator(mode="after")
     def _file_nos_are_unique(self) -> DoctorCaseSnapshot:

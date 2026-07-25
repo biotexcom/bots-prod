@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 from pydantic import ValidationError
 
@@ -64,6 +66,25 @@ def test_a_duplicate_file_no_is_refused_across_rounds() -> None:
 def test_a_duplicate_file_no_inside_one_round_is_refused() -> None:
     with pytest.raises(ValidationError, match="file_no must be unique"):
         DoctorCaseSnapshot(rounds=[_round(1, 10, [4, 4])])
+
+
+def test_case_round_carries_an_optional_dispatch_date() -> None:
+    rnd = CaseRound(
+        no=1, kind=RoundKind.PRIMARY, send_id=5, dispatch_date=date(2026, 7, 10)
+    )
+    assert rnd.dispatch_date == date(2026, 7, 10)
+
+
+def test_case_round_dispatch_date_defaults_to_none() -> None:
+    assert CaseRound(no=1, kind=RoundKind.PRIMARY, send_id=5).dispatch_date is None
+
+
+def test_question_ask_date_survives_the_json_round_trip() -> None:
+    snap = DoctorCaseSnapshot(question_ask_date=date(2026, 7, 9))
+    dumped = snap.model_dump(mode="json")
+    assert DoctorCaseSnapshot.model_validate(dumped).question_ask_date == date(
+        2026, 7, 9
+    )
 
 
 def test_a_stored_snapshot_with_unique_ordinals_still_parses() -> None:

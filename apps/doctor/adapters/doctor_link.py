@@ -21,6 +21,7 @@ from apps.doctor.models.enums import DoctorCaseEventType, DoctorDutyKind, RoundK
 from apps.doctor.models.snapshot import round_for_send
 from apps.doctor.services.delivery import compose_delivery
 from apps.doctor.services.speakers import Speaker
+from libs.core.timezone import business_today
 from libs.doctor_link import (
     DispatchResult,
     DoctorCaseNotFoundError,
@@ -176,6 +177,10 @@ class BoardDoctorDispatcher:
             topic_mid=surface.topic_card_mid,
             posted=posted,
             kind=RoundKind(round_kind),
+            # F2-11: the day the doctor got the files, frozen on the round —
+            # every later render of this card reads it back (board_service
+            # `_card_date`) instead of asking the clock again.
+            dispatch_date=business_today(),
         )
         await self._case_repo.insert_event(
             case.id,

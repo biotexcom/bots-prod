@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date
 from itertools import batched
 from typing import TYPE_CHECKING, Any, Literal
 from uuid import uuid4
@@ -197,13 +198,26 @@ def _reply_to(message_id: int | None) -> ReplyParameters | None:
     return ReplyParameters(message_id=message_id, allow_sending_without_reply=True)
 
 
-def _question_caption(header: CaseHeader, glyph: str) -> str:
+def _card_date(rnd: CaseRound | None) -> date:
+    """The day a card shows: the round's FROZEN dispatch day (fix-4 F2-11).
+
+    Falls back to today for rounds recorded before fix-4, which carry no stored
+    date (read-both, database.md §19) — that fallback IS the old behaviour, so a
+    legacy card renders exactly as it does now instead of breaking."""
+    if rnd is not None and rnd.dispatch_date is not None:
+        return rnd.dispatch_date
+    return business_today()
+
+
+def _question_caption(header: CaseHeader, glyph: str, ask_date: date | None) -> str:
     """The `{glyph} {board_caption}` question-stage caption — shared by
-    `_post_question_card` and `repaint_question_stage` (f9 §4.3/§4.6-3)."""
+    `_post_question_card` and `repaint_question_stage` (f9 §4.3/§4.6-3). The date
+    is the day she ASKED (fix-4 F2-11), so a repaint days later does not re-date
+    the card; `None` (pre-fix-4 snapshots) falls back to today."""
     caption = board_caption(
         program=header.program,
         girl_name=header.girl_name,
-        dispatch_date=business_today(),
+        dispatch_date=ask_date or business_today(),
     )
     return f"{glyph} {caption}"
 
@@ -440,8 +454,9 @@ class DoctorBoardService:
                 ),
                 icon_custom_emoji_id=PROGRAM_TOPIC_ICON.get(program),
             )
+            ask_date = snapshot.question_ask_date or business_today()
             card_mid = await self._post_question_card(
-                cfg, thread_id, header, glyph=_QUESTION_GLYPH
+                cfg, thread_id, header, glyph=_QUESTION_GLYPH, ask_date=ask_date
             )
             await self._sender.pin_chat_message(cfg.tg_group_id, card_mid)
             board_mid = await self._post_question_card(
@@ -449,6 +464,7 @@ class DoctorBoardService:
                 GENERAL_THREAD_ID,
                 header,
                 glyph=_QUESTION_GLYPH,
+                ask_date=ask_date,
                 kb=question_board_keyboard(
                     case_id=case.id, jump_url=jump_link(cfg.tg_group_id, thread_id)
                 ),
@@ -461,6 +477,9 @@ class DoctorBoardService:
                         "question_board_mid": board_mid,
                         "question_card_mid": card_mid,
                         "question_glyph": _QUESTION_GLYPH,
+                        # F2-11: freeze the ASK day — a repaint or a rebuild
+                        # days later must not re-date her question card.
+                        "question_ask_date": ask_date,
                         # Recorded only — no reader consumes this list today;
                         # the post-sweep rebuild re-pins its freshly-posted
                         # cards directly (`_rebuild_rounds`).
@@ -485,12 +504,17 @@ class DoctorBoardService:
         header: CaseHeader,
         *,
         glyph: str,
+        ask_date: date | None,
         kb: InlineKeyboardMarkup | None = None,
     ) -> int:
         """The first-stage / board question card: `{glyph} {board_caption}`,
         photo when her passport is on file, plain text otherwise (§0 clar. 4)."""
         msg = await self._post_photo_or_text(
-            cfg, thread_id, header, caption=_question_caption(header, glyph), kb=kb
+            cfg,
+            thread_id,
+            header,
+            caption=_question_caption(header, glyph, ask_date),
+            kb=kb,
         )
         return msg.message_id
 
@@ -539,6 +563,7 @@ class DoctorBoardService:
         *,
         tail: str = "",
         reply: ReplyParameters | None = None,
+        dispatch_date: date | None = None,
     ) -> int:
         jump_url = jump_link(cfg.tg_group_id, thread_id)
         msg = await post_card_photo(
@@ -549,7 +574,7 @@ class DoctorBoardService:
             caption=board_caption(
                 program=cs.program,
                 girl_name=girl_name,
-                dispatch_date=business_today(),
+                dispatch_date=dispatch_date or business_today(),
             )
             + tail,
             kb=card_keyboard(
@@ -578,12 +603,15 @@ class DoctorBoardService:
         The keyboard comes from `ensure_verdict_keyboard` — the ONE derivation
         the tap handlers use too (ф5 G6), so a rebuilt topic of a decided case
         never resurrects the kind buttons. f9 §4.3: a case BORN from a question
-        may hold no passport photo, so the anchor has a text arm too."""
+        may hold no passport photo, so the anchor has a text arm too.
+
+        The caption's date comes from `rnd` (F2-11): a rebuild after a sweep
+        re-posts the card with the day it was DISPATCHED, not the sweep day."""
         caption = (
             board_caption(
                 program=header.program,
                 girl_name=header.girl_name,
-                dispatch_date=business_today(),
+                dispatch_date=_card_date(rnd),
             )
             + tail
         )
@@ -680,6 +708,7 @@ class DoctorBoardService:
                 thread_id,
                 header,
                 glyph=snapshot.question_glyph or _QUESTION_GLYPH,
+                ask_date=snapshot.question_ask_date,
             )
             await self._sender.pin_chat_message(cfg.tg_group_id, mid)
             await self._case_repo.apply_to_snapshot(
@@ -1039,7 +1068,7 @@ class DoctorBoardService:
         if header is None or case is None:
             return
         cfg = self._cfg_for_doctor(case)
-        caption = _question_caption(header, glyph)
+        caption = _question_caption(header, glyph, snapshot.question_ask_date)
         thread_id = case.topic_thread_id
         jump_url = jump_link(cfg.tg_group_id, thread_id) if thread_id else None
         targets: tuple[tuple[str, int | None, InlineKeyboardMarkup | None], ...] = (
@@ -1117,7 +1146,7 @@ class DoctorBoardService:
             board_caption(
                 program=header.program,
                 girl_name=header.girl_name,
-                dispatch_date=business_today(),
+                dispatch_date=_card_date(rnd),
             )
             + f" {tail}"
         )
@@ -1334,10 +1363,17 @@ class DoctorBoardService:
         topic_mid: int,
         posted: list[PostedFile],
         kind: RoundKind = RoundKind.PRIMARY,
+        dispatch_date: date | None = None,
     ) -> None:
         """The ONE file_no assignment site (per-case append-only ordinals frozen
         at capture — parent design §5.3): append the round with
-        append-only ordinals in posted order + pin id; emit CARD_POSTED."""
+        append-only ordinals in posted order + pin id; emit CARD_POSTED.
+
+        This is also the ONE dispatch-date stamping site (F2-11): the day is
+        frozen here, and every card caption reads it back instead of asking the
+        clock again. `dispatch_date` is defaulted so the 10 existing test call
+        sites keep working; the production caller passes it explicitly."""
+        stamp = dispatch_date or business_today()
 
         def mutate(snap: DoctorCaseSnapshot) -> DoctorCaseSnapshot:
             start = next_file_no(snap)
@@ -1359,6 +1395,7 @@ class DoctorBoardService:
                     board_card_message_id=board_mid,
                     topic_card_message_id=topic_mid,
                     file_refs=refs,
+                    dispatch_date=stamp,
                 ),
             ]
             # F2-27: the round IS recorded — its resume memory has done its job.
@@ -1450,11 +1487,12 @@ class DoctorBoardService:
             raise ValueError(msg)
         snapshot = await self._case_repo.read_snapshot(case_id)
         header = snapshot.header
+        latest = latest_round(snapshot)
         cfg = self._cfg_for_doctor(case)
         girl_name = header.girl_name if header is not None else ""
         program = header.program if header is not None else ""
         caption = board_caption(
-            program=program, girl_name=girl_name, dispatch_date=business_today()
+            program=program, girl_name=girl_name, dispatch_date=_card_date(latest)
         )
         if show:
             block = (
@@ -1468,7 +1506,6 @@ class DoctorBoardService:
             if block:
                 caption = f"{caption}\n{block}"
         if thread_id is not None and thread_id == case.topic_thread_id:
-            latest = latest_round(snapshot)
             committed = (
                 await self._case_repo.has_verdict_committed(case_id, latest.no)
                 if latest is not None

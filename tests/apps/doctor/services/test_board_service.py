@@ -378,6 +378,100 @@ async def test_board_caption_uses_frozen_business_today(
     assert format_day_month(frozen) in board_call.kwargs["caption"]
 
 
+async def test_record_round_stamps_the_dispatch_date(
+    db_pool: asyncpg.Pool,
+    cleanup_doctor: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # F2-11: the dispatch day is FROZEN on the round at record time.
+    monkeypatch.setattr(
+        "apps.doctor.services.board_service.business_today",
+        lambda: date(2026, 7, 10),
+    )
+    repo, case, doctor_id = await _seed(db_pool)
+    svc = await _service(db_pool, doctor_id, _sender())
+    await svc.record_round(
+        case.id, send_id=10, round_no=1, board_mid=1, topic_mid=2, posted=[]
+    )
+    snap = await repo.read_snapshot(case.id)
+    assert snap.rounds[-1].dispatch_date == date(2026, 7, 10)
+
+
+async def test_rebuild_shows_the_stored_date_not_the_sweep_day(
+    db_pool: asyncpg.Pool,
+    cleanup_doctor: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """F2-11 live bug: every caption site called `business_today()` fresh, so a
+    topic rebuilt after a sweep re-dated the card to the SWEEP day."""
+    monkeypatch.setattr(
+        "apps.doctor.services.board_service.business_today",
+        lambda: date(2026, 7, 10),
+    )
+    _repo, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+    surface = await svc.open_case_surface(
+        case=case, cfg=_cfg(), cs=_collected(), girl_name="Камила", manager=None
+    )
+    await svc.record_round(
+        case.id,
+        send_id=10,
+        round_no=1,
+        board_mid=surface.board_mid,
+        topic_mid=surface.topic_card_mid,
+        posted=[],
+    )
+    # …the sweep deletes the thread; the doctor re-opens it eleven days later.
+    monkeypatch.setattr(
+        "apps.doctor.services.board_service.business_today",
+        lambda: date(2026, 7, 21),
+    )
+    cast(AsyncMock, svc._topics).ensure_personal_topic.return_value = 999
+    sender.reset_mock()
+
+    await svc.ensure_topic(case.id, operator_id=1)
+
+    caption = sender.send_photo.await_args.kwargs["caption"]
+    assert format_day_month(date(2026, 7, 10)) in caption
+    assert format_day_month(date(2026, 7, 21)) not in caption
+
+
+async def test_question_card_keeps_the_ask_date_across_a_repaint(
+    db_pool: asyncpg.Pool,
+    cleanup_doctor: None,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """F2-11, the question half: the card shows the day she ASKED, not the day
+    the doctor happened to answer."""
+    monkeypatch.setattr(
+        "apps.doctor.services.board_service.business_today",
+        lambda: date(2026, 7, 9),
+    )
+    repo, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+    await svc.open_question_surface(
+        case=case,
+        cfg=_cfg(),
+        program="surrogate",
+        girl_name="Girl",
+        manager=None,
+        passport_file_id="passport-x",
+    )
+    assert (await repo.read_snapshot(case.id)).question_ask_date == date(2026, 7, 9)
+
+    monkeypatch.setattr(
+        "apps.doctor.services.board_service.business_today",
+        lambda: date(2026, 7, 14),
+    )
+    await svc.repaint_question_stage(case.id, glyph="🟢")
+
+    caption = sender.edit_message_caption.await_args.args[2]
+    assert format_day_month(date(2026, 7, 9)) in caption
+    assert format_day_month(date(2026, 7, 14)) not in caption
+
+
 async def test_refresh_board_keyboard_edits_latest_board_card(
     db_pool: asyncpg.Pool, cleanup_doctor: None
 ) -> None:
