@@ -94,6 +94,9 @@ _ANALYSIS_ARM = frozenset(
         FileCategory.ANALYSIS_FORM,
         FileCategory.ULTRASOUND_VIDEO,
         FileCategory.UNCLASSIFIED,
+        # F2-51: a УЗИ protocol classified «conclusion» by the glance is a
+        # FORM for a slot — same as blood/urine — never the observer's job.
+        FileCategory.CONCLUSION,
     }
 )
 _ERR_THROTTLE_TTL = 3600  # one error-topic line per category per hour (design §4)

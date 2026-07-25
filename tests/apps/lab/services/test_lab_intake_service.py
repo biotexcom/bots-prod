@@ -1510,14 +1510,16 @@ async def test_non_analysis_file_forks_to_the_observer(
 
 
 @pytest.mark.parametrize(
-    "category", [FileCategory.ANALYSIS_FORM, FileCategory.UNCLASSIFIED]
+    "category",
+    [FileCategory.ANALYSIS_FORM, FileCategory.UNCLASSIFIED, FileCategory.CONCLUSION],
 )
 async def test_analysis_and_unclassified_files_take_the_operator_arm(
     make_intake_service: Callable[..., Awaitable[Any]],
     category: FileCategory,
 ) -> None:
-    # Twin (clarify 7): ANALYSIS_FORM and the UNCLASSIFIED fail-safe both take the
-    # paid operator arm — the fork is only for the OTHER labels.
+    # Twin (clarify 7) + F2-51: ANALYSIS_FORM, the UNCLASSIFIED fail-safe, and
+    # CONCLUSION (a УЗИ protocol IS a form for a slot, same as blood/urine —
+    # never the observer's job) all take the paid operator arm.
     from libs.flows.topic_turns import TopicTurnConductor
 
     svc, _repo, sid = await make_intake_service(LabProgram.DONOR)
