@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 4eb87ed4 · symbols 157 · documented 156 · undocumented 1 -->
+<!-- generated: ec3f2433 · symbols 157 · documented 156 · undocumented 1 -->
 
 ## board
 `board_caption(program, girl_name, passport_name, dispatch_date, status, blocks) -> str` — The doctor card body (F2-60), composed through the SHARED layout core: · `apps/doctor/features/board/render.py:77`
@@ -25,8 +25,8 @@
 `checklist_entries(cs) -> list[ChecklistEntry]` — The collected slots that carry files, frozen as label+kind for the card. · `apps/doctor/features/board/render.py:196`
 
 ## commit
-`commit_question_ruling_surface(case_id, allow) -> None` — f9 §4.6 steps 3-4 (on ✅, under the topic lock; the event is already · `apps/doctor/services/board_service.py:1059`
-`commit_verdict_surface(case_id, thread_id, verdict, actor_id, evidence) -> None` — Everything the doctor SEES after ✅ (§4.8) — the verdict event is · `apps/doctor/services/board_service.py:915`
+`commit_question_ruling_surface(case_id, allow) -> None` — f9 §4.6 steps 3-4 (on ✅, under the topic lock; the event is already · `apps/doctor/services/board_service.py:1060`
+`commit_verdict_surface(case_id, thread_id, verdict, actor_id, evidence) -> None` — Everything the doctor SEES after ✅ (§4.8) — the verdict event is · `apps/doctor/services/board_service.py:916`
 
 ## compose
 `compose_batch(topic, entries, first_turn, rebuild, thread_id) -> str` — The batched prompt (ф5а §4.5): every buffered line as a `#id`-tagged, · `apps/doctor/services/dialog_service.py:175`
@@ -56,11 +56,11 @@
 `duty_row_for_doctor(doctor_id) -> DutyRow | None` — The doctor's first duty row — carries his group ids (ф5 rights). · `apps/doctor/config.py:83`
 
 ## edit
-`edit_card_caption(sender, group_id, message_id, caption, kb) -> None` — Repaint a live card's caption + keyboard in ONE edit (a caption-only edit · `apps/doctor/features/board/card_ops.py:74`
+`edit_card_caption(sender, group_id, message_id, caption, kb) -> bool` — Repaint a live card's caption + keyboard in ONE edit (a caption-only edit · `apps/doctor/features/board/card_ops.py:74`
 `edit_card_keyboard(sender, group_id, message_id, kb) -> None` — Repaint a live card's keyboard only (topic-appeared / list toggle). Suppress · `apps/doctor/features/board/card_ops.py:58`
 
 ## ensure
-`ensure_topic(case_id, operator_id) -> int` — Ensure the personal topic exists (create / rebuild) and return its id. · `apps/doctor/services/board_service.py:654`
+`ensure_topic(case_id, operator_id) -> int` — Ensure the personal topic exists (create / rebuild) and return its id. · `apps/doctor/services/board_service.py:655`
 `ensure_verdict_keyboard(case_id, rnd, committed, expanded) -> InlineKeyboardMarkup` — THE one topic-card keyboard derivation (G6) — the first anchor post AND · `apps/doctor/features/board/render.py:287`
 
 ## get
@@ -97,7 +97,7 @@
 
 ## post
 `post_card_photo(sender, group_id, thread_id, photo, caption, kb, reply_parameters) -> Message` — Post the passport photo as the doctor board/topic card (caption + kb). · `apps/doctor/features/board/card_ops.py:34`
-`post_to_topic(cfg, case_id, thread_id, items, caption) -> list[PostedFile]` — THE post choke point (parent design §5.5: every delivery message goes · `apps/doctor/services/board_service.py:1217`
+`post_to_topic(cfg, case_id, thread_id, items, caption) -> list[PostedFile]` — THE post choke point (parent design §5.5: every delivery message goes · `apps/doctor/services/board_service.py:1292`
 
 ## question
 `question_board_keyboard(case_id, jump_url) -> InlineKeyboardMarkup` — The pre-entry board card's keyboard: ONLY the 📂 jump button (f9 §4.3 · `apps/doctor/features/board/render.py:185`
@@ -174,13 +174,13 @@
 `program_emoji(program) -> str` — 🤰 surrogate · 👑 surrogate+donor · 👶 donor (unknown → 🩺). · `apps/doctor/features/board/render.py:57`
 `read_snapshot(case_id) -> DoctorCaseSnapshot` — Validate the typed snapshot off the jsonb column (DB = source of truth). · `apps/doctor/repositories/case_repo.py:155`
 `recommended_prefix() -> str` — The «Рекомендовано:» finding-recommendation prefix. · `apps/doctor/features/board/templates.py:57`
-`record_round(case_id, send_id, round_no, board_mid, topic_mid, posted, kind, dispatch_date) -> None` — The ONE file_no assignment site (per-case append-only ordinals frozen · `apps/doctor/services/board_service.py:1381`
-`refresh_board_keyboard(case_id, force_no_topic) -> None` — Repaint the board card keyboard — the 📂 button flips 🟢↔🔵 as the topic · `apps/doctor/services/board_service.py:1464`
-`repaint_question_stage(case_id, glyph) -> None` — Flip the question-stage glyph on both cards and the topic title · `apps/doctor/services/board_service.py:1080`
+`record_round(case_id, send_id, round_no, board_mid, topic_mid, posted, kind, dispatch_date) -> None` — The ONE file_no assignment site (per-case append-only ordinals frozen · `apps/doctor/services/board_service.py:1456`
+`refresh_board_keyboard(case_id, force_no_topic) -> None` — Repaint the board card keyboard — the 📂 button flips 🟢↔🔵 as the topic · `apps/doctor/services/board_service.py:1539`
+`repaint_question_stage(case_id, glyph) -> None` — Flip the question-stage glyph on both cards and the topic title · `apps/doctor/services/board_service.py:1081`
 `round_for_send(snap, send_id) -> CaseRound | None` — The round already recorded for `send_id`, or None (idempotent re-entry). · `apps/doctor/models/snapshot.py:159`
 `routing_duty_for_doctor(doctor_id) -> DoctorDutyKind | None` — The case's routing duty = the doctor's VERDICT duty (ф5 fold · `apps/doctor/config.py:125`
 `speaker_prefix(speaker, text, message_id, stamp) -> str` — `[HH:MM #id] Name (role): text` when `message_id` is given (the batched · `apps/doctor/services/speakers.py:73`
-`toggle_list(case_id, show, cs, thread_id) -> tuple[str, InlineKeyboardMarkup]` — Recompute the card caption + keyboard with the checklist toggled. · `apps/doctor/services/board_service.py:1494`
+`toggle_list(case_id, show, cs, thread_id) -> tuple[str, InlineKeyboardMarkup]` — Recompute the card caption + keyboard with the checklist toggled. · `apps/doctor/services/board_service.py:1569`
 `uzi_header() -> str` — The УЗИ delivery-caption header (bold applied by the composer). · `apps/doctor/features/board/templates.py:42`
 `verdicts_committed(case_id) -> list[CommittedVerdict]` — Every round's latest committed verdict, ordered by round (ф6 T10 · `apps/doctor/repositories/case_repo.py:305`
 

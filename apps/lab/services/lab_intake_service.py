@@ -18,7 +18,7 @@ import tempfile
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 from uuid import uuid4
 
 import asyncpg
@@ -31,7 +31,7 @@ from aiogram.types import ReplyParameters
 from structlog.contextvars import bound_contextvars
 
 from apps.lab.config import LabConfig
-from apps.lab.features.board.card_ops import edit_card_caption
+from apps.lab.features.board.card_ops import edit_card_caption, post_card_photo
 from apps.lab.features.board.intake_render import file_reply
 from apps.lab.features.board.panels import BLOOD_SLOT_ID, UZI_VIDEO_SLOT_ID
 from apps.lab.features.board.render import force_uz, jump_url_for
@@ -52,6 +52,7 @@ from libs.llm.capture.model import DialogMeta, DialogOutcome
 from libs.llm.mcp.registry import ToolContext, ToolLadderStage
 from libs.models.enums import FileCategory, FileSource, Surface
 from libs.templates.claude_banners import ClaudeBannerTemplates, log_claude_error
+from libs.topics.topic_service import GENERAL_THREAD_ID
 from libs.vision.frames import VideoExtractError
 
 if TYPE_CHECKING:
@@ -1440,32 +1441,102 @@ class LabIntakeService:
         # A card repaint that fails must NOT be silent (code-review F1): the shared
         # helper suppresses only benign edit errors and logs `lab_card_sync_failed`
         # at WARNING (the distinct analytics key for the intake sync path).
-        if snapshot.header_message_id is not None:
-            await edit_card_caption(
-                self._sender,
-                group_id=group_id,
-                message_id=snapshot.header_message_id,
-                send=send,
-                snapshot=snapshot,
-                place="topic",
-                expanded=True,
-                jump_url=None,
-                manager=manager,
-                log_event="lab_card_sync_failed",
+        topic_ok = snapshot.header_message_id is not None and await edit_card_caption(
+            self._sender,
+            group_id=group_id,
+            message_id=snapshot.header_message_id,
+            send=send,
+            snapshot=snapshot,
+            place="topic",
+            expanded=True,
+            jump_url=None,
+            manager=manager,
+            log_event="lab_card_sync_failed",
+        )
+        board_ok = send.board_message_id is not None and await edit_card_caption(
+            self._sender,
+            group_id=group_id,
+            message_id=send.board_message_id,
+            send=send,
+            snapshot=snapshot,
+            place="board",
+            expanded=snapshot.board_expanded,
+            jump_url=jump_url_for(group_id, send),
+            manager=manager,
+            log_event="lab_card_sync_failed",
+        )
+        # fix-4 F2-62, the lab half the owner asked for: a twin that no longer
+        # edits is LOST, not benign. Page it and re-post — the WARNING-only
+        # branch was the ledger's own complaint. Only a card that EXISTED and
+        # went missing is recreated; a send with no board card yet is the
+        # normal pre-surface state and belongs to `ensure_surface`.
+        if snapshot.header_message_id is not None and not topic_ok:
+            await self._recreate_card(send, group_id, snapshot, manager, copy="topic")
+        if send.board_message_id is not None and not board_ok:
+            await self._recreate_card(send, group_id, snapshot, manager, copy="board")
+
+    async def _recreate_card(
+        self,
+        send: LabSend,
+        group_id: int,
+        snapshot: LabSnapshot,
+        manager: str | None,
+        *,
+        copy: Literal["topic", "board"],
+    ) -> None:
+        """F2-62: re-post a lost twin and rebind it, so the pair converges with
+        no manual UPDATE.
+
+        The topic copy mirrors `BoardService.post_topic_anchor` (post → pin →
+        persist) and the board copy mirrors `SendService.ensure_surface`'s post
+        block. They are re-implemented rather than called: this service is
+        APP-scoped and both of those are REQUEST-scoped, so it cannot hold
+        them. Keep the three-step shape in sync with those two — a THIRD copy
+        of it is the moment to extract a shared helper."""
+        is_topic = copy == "topic"
+        thread_id = send.topic_thread_id if is_topic else GENERAL_THREAD_ID
+        _card_lost(
+            send.id,
+            copy,
+            snapshot.header_message_id if is_topic else send.board_message_id,
+        )
+        if thread_id is None:
+            # The topic itself is gone, not just the card — `open_topic` posts a
+            # fresh anchor when the operator next opens it (F2-32 lazy rebuild).
+            return
+        msg = await post_card_photo(
+            self._sender,
+            group_id=group_id,
+            thread_id=thread_id,
+            photo=send.passport_file_id,
+            send=send,
+            snapshot=snapshot,
+            place=copy,
+            expanded=is_topic,
+            jump_url=None if is_topic else jump_url_for(group_id, send),
+            manager=manager,
+        )
+        if is_topic:
+            await self._sender.pin_chat_message(
+                group_id, msg.message_id, disable_notification=True
             )
-        if send.board_message_id is not None:
-            await edit_card_caption(
-                self._sender,
-                group_id=group_id,
-                message_id=send.board_message_id,
-                send=send,
-                snapshot=snapshot,
-                place="board",
-                expanded=snapshot.board_expanded,
-                jump_url=jump_url_for(group_id, send),
-                manager=manager,
-                log_event="lab_card_sync_failed",
-            )
+            await self._repo.set_header_message_id(send.id, msg.message_id)
+        else:
+            await self._repo.set_board_message_id(send.id, msg.message_id)
+        logger.info(
+            "lab_card_copy_recreated",
+            send_id=send.id,
+            copy=copy,
+            message_id=msg.message_id,
+        )
+
+
+def _card_lost(send_id: int, copy: str, message_id: int | None) -> None:
+    """The F2-62 page: a twin card vanished. ERROR — nothing else notices, and
+    the two copies would silently disagree until someone opened the topic."""
+    logger.error(
+        "lab_card_copy_lost", send_id=send_id, copy=copy, message_id=message_id
+    )
 
 
 def _best_effort_unlink(path: Path) -> None:

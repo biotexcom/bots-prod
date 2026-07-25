@@ -419,7 +419,7 @@ class DoctorBoardService:
             )
         else:
             board_mid = await self._post_board_card(
-                case.id, cfg, cs, girl_name, thread_id, status=status, reply=board_reply
+                case.id, cfg, header, thread_id, status=status, reply=board_reply
             )
             pending = pending.model_copy(update={"board_mid": board_mid})
             await self._remember_pending(case.id, cs.send_id, pending)
@@ -582,32 +582,33 @@ class DoctorBoardService:
         self,
         case_id: int,
         cfg: DoctorGroupConfig,
-        cs: CollectedSet,
-        girl_name: str,
+        header: CaseHeader,
         thread_id: int,
         *,
         status: str,
         reply: ReplyParameters | None = None,
+        rnd: CaseRound | None = None,
     ) -> int:
+        """Post the General-thread board card. Reads the HEADER (not the
+        `CollectedSet`) so the F2-62 recreate path — which holds no collected
+        set — can re-post an identical card; the header is that set's persisted
+        copy. `rnd=None` = a fresh dispatch, stamped today."""
         jump_url = jump_link(cfg.tg_group_id, thread_id)
-        msg = await post_card_photo(
-            self._sender,
-            group_id=cfg.tg_group_id,
-            thread_id=GENERAL_THREAD_ID,
-            photo=cs.passport_file_id,
+        msg = await self._post_photo_or_text(
+            cfg,
+            GENERAL_THREAD_ID,
+            header,
             caption=board_caption(
-                program=cs.program,
-                girl_name=girl_name,
-                passport_name=cs.passport_name,
-                # A fresh dispatch card is stamped today; the round's frozen
-                # date only matters once a rebuild re-posts it (`_post_anchor`).
-                dispatch_date=business_today(),
+                program=header.program,
+                girl_name=header.girl_name,
+                passport_name=header.passport_name,
+                dispatch_date=_card_date(rnd),
                 status=status,
             ),
             kb=card_keyboard(
                 case_id=case_id, place="board", jump_url=jump_url, expanded=False
             ),
-            reply_parameters=reply,
+            reply=reply,
         )
         logger.info(
             "doctor_board_card_posted", case_id=case_id, message_id=msg.message_id
@@ -1176,26 +1177,49 @@ class DoctorBoardService:
             status=status,
         )
         decided_kb = ensure_verdict_keyboard(case_id=case_id, rnd=rnd, committed=True)
-        if rnd.topic_card_message_id is not None:
-            await edit_card_caption(
-                self._sender,
-                cfg.tg_group_id,
-                rnd.topic_card_message_id,
-                caption,
-                decided_kb,
+        topic_ok = rnd.topic_card_message_id is not None and await edit_card_caption(
+            self._sender,
+            cfg.tg_group_id,
+            rnd.topic_card_message_id,
+            caption,
+            decided_kb,
+        )
+        board_ok = rnd.board_card_message_id is not None and await edit_card_caption(
+            self._sender,
+            cfg.tg_group_id,
+            rnd.board_card_message_id,
+            caption,
+            card_keyboard(
+                case_id=case_id,
+                place="board",
+                jump_url=jump_link(cfg.tg_group_id, thread_id),
+                expanded=False,
+            ),
+        )
+        # F2-62: a twin that could not be edited is LOST (the topic was rebuilt,
+        # the binding is stale, the message was deleted). Never silent: page the
+        # error topic and re-post it, so the two copies converge without a
+        # manual UPDATE. `rnd` still points at the old id — the fresh one is
+        # persisted right after the post.
+        if not topic_ok:
+            await self._recreate_copy(
+                case_id=case_id,
+                cfg=cfg,
+                thread_id=thread_id,
+                header=header,
+                rnd=rnd,
+                status=status,
+                copy="topic",
             )
-        if rnd.board_card_message_id is not None:
-            await edit_card_caption(
-                self._sender,
-                cfg.tg_group_id,
-                rnd.board_card_message_id,
-                caption,
-                card_keyboard(
-                    case_id=case_id,
-                    place="board",
-                    jump_url=jump_link(cfg.tg_group_id, thread_id),
-                    expanded=False,
-                ),
+        if not board_ok:
+            await self._recreate_copy(
+                case_id=case_id,
+                cfg=cfg,
+                thread_id=thread_id,
+                header=header,
+                rnd=rnd,
+                status=status,
+                copy="board",
             )
         try:
             await self._sender.edit_forum_topic(
@@ -1213,6 +1237,57 @@ class DoctorBoardService:
             # topic later, so a failure here leaves it on 🔵 «waiting» forever —
             # a developer who cannot see it in the error topic cannot fix it.
             logger.error("doctor_topic_retitle_failed", case_id=case_id, error=str(exc))
+
+    async def _recreate_copy(
+        self,
+        *,
+        case_id: int,
+        cfg: DoctorGroupConfig,
+        thread_id: int,
+        header: CaseHeader,
+        rnd: CaseRound,
+        status: str,
+        copy: Literal["topic", "board"],
+    ) -> None:
+        """F2-62: re-post a twin card that no longer exists, and rebind it.
+
+        No new posting logic — it calls the SAME helpers a first dispatch does,
+        so the recreated card is identical to the original (the topic copy is
+        re-pinned by `_post_anchor`). The fresh id replaces the dead one on the
+        round, or the next repaint would lose the twin again."""
+        logger.error(
+            "doctor_card_copy_lost",
+            case_id=case_id,
+            copy=copy,
+            round_no=rnd.no,
+            message_id=(
+                rnd.topic_card_message_id
+                if copy == "topic"
+                else rnd.board_card_message_id
+            ),
+        )
+        if copy == "topic":
+            mid = await self._post_anchor(
+                case_id, cfg, thread_id, header, rnd=rnd, committed=True, status=status
+            )
+            field = "topic_card_message_id"
+        else:
+            mid = await self._post_board_card(
+                case_id, cfg, header, thread_id, status=status, rnd=rnd
+            )
+            field = "board_card_message_id"
+
+        def _rebind(snap: DoctorCaseSnapshot) -> DoctorCaseSnapshot:
+            rounds = [
+                r.model_copy(update={field: mid}) if r.no == rnd.no else r
+                for r in snap.rounds
+            ]
+            return snap.model_copy(update={"rounds": rounds})
+
+        await self._case_repo.apply_to_snapshot(case_id, _rebind)
+        logger.info(
+            "doctor_card_copy_recreated", case_id=case_id, copy=copy, message_id=mid
+        )
 
     async def post_to_topic(
         self,

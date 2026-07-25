@@ -13,7 +13,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import asyncpg
 import pytest
-from aiogram.exceptions import TelegramBadRequest
+import structlog
+from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 
 from apps.doctor.config import DoctorGroupConfig, DoctorRegistry, DutyRow
 from apps.doctor.models.case import DoctorCase
@@ -25,9 +26,14 @@ from apps.doctor.models.enums import (
 )
 from apps.doctor.models.snapshot import CaseHeader, CaseRound
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
-from apps.doctor.services.board_service import DoctorBoardService, PostedFile
+from apps.doctor.services.board_service import (
+    DoctorBoardService,
+    PostedFile,
+    RecordedVerdict,
+)
 from apps.doctor.services.delivery import DeliveryItem
 from libs.core.date_format import format_day_month
+from libs.doctor_link import DoctorVerdictKind
 from libs.flows.delivered_refs import DeliveredKind, DeliveredRefsRepo
 from libs.lab_link import CollectedFile, CollectedSet, CollectedSlot
 
@@ -420,6 +426,54 @@ async def test_board_caption_uses_frozen_business_today(
         if c.kwargs["message_thread_id"] == 1
     )
     assert format_day_month(frozen) in board_call.kwargs["caption"]
+
+
+async def test_a_lost_topic_copy_is_paged_and_recreated(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    """F2-62, the live 12:04 fact: the board twin wore «🟢 Подходит» and the
+    pinned topic twin stayed on the old caption, because the repaint could not
+    find it and moved on silently."""
+    repo, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+    surface = await svc.open_case_surface(
+        case=case, cfg=_cfg(), cs=_collected(), girl_name="Girl", manager="A"
+    )
+    await svc.record_round(
+        case.id,
+        send_id=10,
+        round_no=1,
+        board_mid=surface.board_mid,
+        topic_mid=surface.topic_card_mid,
+        posted=[],
+    )
+    # the topic copy is gone; the board copy still edits fine
+    sender.edit_message_caption.side_effect = [
+        TelegramNotFound(method=MagicMock(), message="message to edit not found"),
+        None,
+    ]
+    sender.send_photo.reset_mock()
+
+    with structlog.testing.capture_logs() as logs:
+        await svc.commit_verdict_surface(
+            case_id=case.id,
+            thread_id=surface.thread_id,
+            verdict=RecordedVerdict(
+                text="Подходит.",
+                kind=DoctorVerdictKind.APPROVED,
+                has_treatment=False,
+                has_analyses=False,
+            ),
+            actor_id=1,
+        )
+
+    assert any(e["event"] == "doctor_card_copy_lost" for e in logs)
+    sender.send_photo.assert_awaited_once()  # the topic copy re-posted
+    sender.pin_chat_message.assert_awaited()  # …and re-pinned
+    snap = await repo.read_snapshot(case.id)
+    assert snap.rounds[-1].topic_card_message_id == 101  # the FRESH id, rebound
+    assert snap.rounds[-1].board_card_message_id == surface.board_mid  # untouched
 
 
 async def test_toggle_list_keeps_the_verdict_status_on_a_decided_card(

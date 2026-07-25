@@ -77,9 +77,15 @@ async def edit_card_caption(
     message_id: int,
     caption: str,
     kb: InlineKeyboardMarkup,
-) -> None:
+) -> bool:
     """Repaint a live card's caption + keyboard in ONE edit (a caption-only edit
-    would strip the buttons). Suppress + warn on _EDIT_ERRORS."""
+    would strip the buttons). Suppress + warn on _EDIT_ERRORS.
+
+    Returns whether the edit LANDED (fix-4 F2-62). Suppressing the error is
+    right — a stale card must not noise the error topic — but returning nothing
+    left the caller unable to tell a repaint from a lost twin, which is exactly
+    how a girl's topic card kept an old verdict-less caption forever. The `try`
+    still wraps only the edit call (error-handling-patterns §4)."""
     try:
         await sender.edit_message_caption(
             group_id,
@@ -92,3 +98,5 @@ async def edit_card_caption(
         logger.warning(
             "doctor_board_edit_failed", message_id=message_id, error=exc.message
         )
+        return False
+    return True

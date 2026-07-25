@@ -290,6 +290,38 @@ async def test_sync_card_logs_when_edit_fails(
     assert any(e["event"] == "lab_card_sync_failed" for e in logs)
 
 
+async def test_a_lost_lab_twin_is_paged_and_recreated(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    """fix-4 F2-62, the lab half the owner asked to check: «сегодняшняя
+    подавленная-«benign» ветка `lab_card_sync_failed` на WARNING — кандидат на
+    то же правило "пересоздать, не пропустить"». A vanished card is now paged
+    at ERROR and re-posted, and the fresh id is rebound."""
+    import structlog
+    from aiogram.exceptions import TelegramNotFound
+
+    svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
+    await repo.set_board_message_id(send_id, 42)
+    await repo.set_header_message_id(send_id, 99)
+    await repo.set_topic_thread(send_id, 500, restored=False, created_by=0)
+    snap = await repo.read_snapshot(send_id)
+    # the pinned topic card is gone; the board card still edits
+    svc._bot.edit_message_caption.side_effect = [
+        TelegramNotFound(method=MagicMock(), message="message to edit not found"),
+        None,
+    ]
+
+    with structlog.testing.capture_logs() as logs:
+        await svc._sync_card(send_id, group_id=-100, snapshot=snap)
+
+    lost = [e for e in logs if e["event"] == "lab_card_copy_lost"]
+    assert [e["copy"] for e in lost] == ["topic"]
+    svc._bot.send_photo.assert_awaited_once()
+    svc._bot.pin_chat_message.assert_awaited_once()
+    fresh = await repo.read_snapshot(send_id)
+    assert fresh.header_message_id not in (None, 99)  # rebound to the new card
+
+
 async def test_run_operator_gets_no_stage_hook(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:

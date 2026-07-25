@@ -93,10 +93,14 @@ async def edit_card_caption(  # noqa: PLR0913
     manager: str | None,
     closed_at: date | None = None,
     log_event: str = "lab_board_edit_failed",
-) -> None:
+) -> bool:
     """Repaint a live card's caption + keyboard in ONE edit (a markup-less caption
-    edit would strip the buttons). Suppress + warn on _EDIT_ERRORS."""
-    await edit_card_caption_raw(
+    edit would strip the buttons). Suppress + warn on _EDIT_ERRORS.
+
+    Returns whether the edit LANDED — fix-4 F2-62's lab half: the owner asked
+    for the doctor's twin-card rule to be checked here too, and a caller that
+    cannot tell a repaint from a lost card can only be silent about it."""
+    return await edit_card_caption_raw(
         sender,
         group_id,
         message_id,
@@ -122,10 +126,11 @@ async def edit_card_caption_raw(
     kb: InlineKeyboardMarkup | None,
     *,
     log_event: str = "lab_board_edit_failed",
-) -> None:
+) -> bool:
     """The low-level card-caption edit shared by the send-aware helper and the
     precomputed toggle path (which already holds caption+kb). Owns the
-    _EDIT_ERRORS suppress + warn so no caller re-implements it.
+    _EDIT_ERRORS suppress + warn so no caller re-implements it, and REPORTS
+    whether the edit landed (fix-4 F2-62).
     kb=None strips the keyboard (the tombstone path). Renders HTML like every card
     (the lab card boundary, fix-2a §4.14) — callers must HTML-escape any embedded
     free field in `caption`."""
@@ -139,3 +144,5 @@ async def edit_card_caption_raw(
         )
     except _EDIT_ERRORS as exc:
         logger.warning(log_event, message_id=message_id, error=exc.message)
+        return False
+    return True
