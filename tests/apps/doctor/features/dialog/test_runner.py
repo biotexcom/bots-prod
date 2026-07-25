@@ -31,6 +31,7 @@ from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
 from apps.doctor.services.dialog_service import DoctorDialogService
 from libs.doctor_link import CaseBrainFacts, CaseHistoryReader
 from libs.flows.observer_proposals import (
+    ObserverProposalKind,
     ObserverProposalsRepo,
     ProposalRaiseSide,
     ProposalStateReader,
@@ -418,6 +419,7 @@ async def test_runner_lifts_then_restores_on_silent_outcome() -> None:
     reader = container._m[ProposalStateReader]
     row = MagicMock()
     row.proposal_msg_id = 55
+    row.kind = ObserverProposalKind.VERDICT
     reader.pending_for_topic.return_value = [row]
     runner = build_doctor_batch_runner(container)  # type: ignore[arg-type]
     with patch(
@@ -441,6 +443,7 @@ async def test_runner_keeps_buttons_lifted_on_failed_outcome() -> None:
     reader = container._m[ProposalStateReader]
     row = MagicMock()
     row.proposal_msg_id = 55
+    row.kind = ObserverProposalKind.VERDICT
     reader.pending_for_topic.return_value = [row]
     runner = build_doctor_batch_runner(container)  # type: ignore[arg-type]
     with patch(

@@ -60,7 +60,8 @@ class ProposalRaiseSide(Protocol):
 
 
 class ProposalPressSide(Protocol):
-    """The ✅/◀ press path (press handlers, RelayExecutor)."""
+    """The ✅ press path (press handlers, RelayExecutor) — ✏️/◀ retired in
+    groups (F2-53 §5)."""
 
     async def get(self, pid: int) -> ProposalRow | None:
         """One proposal by id, or None."""

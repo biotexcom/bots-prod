@@ -3,14 +3,15 @@
 A deterministic send from the fate ROW's payload — no model turn: the proposal
 already previews the EXACT outgoing text + resolved files. Manager relays
 re-resolve `assigned_to` at send time (edge 5 — a changed manager wins; none →
-a paged error, no group surface — owner revision 2026-07-18: the proposal
-screen is deleted AT the press) and deliver a named DM (plain `bot.*` — DMs are
+a paged error — the proposal's keyboard is stripped at the press (F2-53 §8), so
+there is no group retry affordance) and deliver a named DM (plain `bot.*` — DMs are
 not the 20/min group budget). Lab relays ride `LabDispatcher.deliver` into the
 girl's lab topic, the UZ half Latin-guarded at the seam, natively quoting the
 p-anchor. On success, in order: delivery → `record_relay_sent` (immediately —
 the stamp is the retry-safety marker) → candidate event → fate
 CONFIRMED/EDITED_CONFIRMED (the fate row + journal event are the record; the
-confirmation left the group at the press); a resumed press on a stamped row
+confirmation stays on screen, keyboard-stripped at the press — F2-53 §8); a
+resumed press on a stamped row
 (conductor restart re-run) resumes the bookkeeping instead of re-sending.
 """
 
@@ -259,8 +260,8 @@ class RelayExecutor:
         doctor_name: str,
     ) -> tuple[int, list[int]] | None:
         """The named DM to the girl's manager — (assigned DM chat, sent ids);
-        None = no manager (paged — the proposal screen is already gone,
-        recovery is a manual owner op)."""
+        None = no manager (paged — the proposal's keyboard is already stripped,
+        so a retry press is impossible; recovery is a manual owner op)."""
         contact = await self._contacts.get_by_id(topic.case.contact_id)
         assigned = contact.assigned_to if contact is not None else None
         if assigned is None:

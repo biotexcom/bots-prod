@@ -7,7 +7,8 @@ keyboards (A4), and submits it to the per-topic conductor; the batch runner
 (`runner.py`) composes the prompt and drives the engine. On ✅ the commit is PURE
 CODE (C-Exec-6 — this surface has no MCP tools), run OFF-handler under the topic
 lock: post the body into the topic, write the sink event (girl topics only — the
-general topic is DELIVER-ONLY, C26), delete the drafts, keep the final message.
+general topic is DELIVER-ONLY, C26), strip the pressed keyboard (F2-53 §8 —
+nothing is ever deleted, the dialog stays on screen).
 
 Dialog keys (C4): girl topic → `send_id`; general topic → `-lab_id`.
 Media in topics keep the intake path (C-Exec-7 — board router wins first).
@@ -49,6 +50,7 @@ from libs.flows.delivered_refs import (
     record_delivered_ref,
 )
 from libs.flows.observer_proposals import (
+    KEYBOARD_KINDS,
     ObserverProposalKind,
     PendingGlanceFile,
     ProposalPressSide,
@@ -237,11 +239,8 @@ async def _run_lab_confirm(
     # confirm's keyboard through the flood-aware gateway instead; the dialog
     # stays on screen. The recording runs behind the lock and the operator never
     # learns about it (failures page the error topic).
-    with contextlib.suppress(TelegramBadRequest):
-        await sender.edit_message_reply_markup(
-            cfg.group_id, cb.message.message_id, None
-        )
-    logger.info("observer_confirm_keyboard_stripped", group_id=cfg.group_id)
+    if await _strip_confirm_keyboard(sender, cfg.group_id, cb.message.message_id):
+        logger.info("observer_confirm_keyboard_stripped", group_id=cfg.group_id)
     key = TopicKey(chat_id=cb.message.chat.id, thread_id=thread_id)
 
     async def _confirm_body() -> None:
@@ -272,8 +271,35 @@ async def _run_lab_confirm(
                 edited=edited,
                 manager_id=presser_id,
             )
+            # A batch turn in flight AT the press may have RESTORED the pressed
+            # keyboard before this body acquired the topic lock. Re-assert the
+            # strip now that the fate is written — idempotent; no later restore
+            # touches a fated row (post-work 2026-07-25).
+            assert cb.message is not None
+            await _strip_confirm_keyboard(sender, cfg.group_id, cb.message.message_id)
 
     conductor.run_exclusive(key, _confirm_body)
+
+
+async def _strip_confirm_keyboard(
+    sender: GroupSender, group_id: int, message_id: int
+) -> bool:
+    """F2-53 §8: bot messages in groups are NEVER deleted — strip the pressed
+    confirm's keyboard through the flood-aware gateway (the lab hard-enforces
+    F2-21). Returns True when the edit landed; a TelegramBadRequest (already
+    stripped / message gone) logs the noop and returns False — never claim a
+    strip that did not happen (post-work 2026-07-25)."""
+    try:
+        await sender.edit_message_reply_markup(group_id, message_id, None)
+    except TelegramBadRequest as exc:
+        logger.debug(
+            "observer_confirm_strip_noop",
+            group_id=group_id,
+            message_id=message_id,
+            error=str(exc),
+        )
+        return False
+    return True
 
 
 async def _resolve_relay_target(
@@ -360,11 +386,8 @@ async def _run_general_relay(
     # F2-53 §8: an unresolvable recipient already refused above (keyboard intact
     # for the retry); a resolved one STRIPS the pressed keyboard through the
     # flood-aware gateway (the lab hard-enforces F2-21), never deletes.
-    with contextlib.suppress(TelegramBadRequest):
-        await sender.edit_message_reply_markup(
-            cfg.group_id, cb.message.message_id, None
-        )
-    logger.info("observer_confirm_keyboard_stripped", group_id=cfg.group_id)
+    if await _strip_confirm_keyboard(sender, cfg.group_id, cb.message.message_id):
+        logger.info("observer_confirm_keyboard_stripped", group_id=cfg.group_id)
     key = TopicKey(chat_id=chat_id, thread_id=None)
 
     async def _relay_body() -> None:
@@ -480,6 +503,10 @@ async def _general_relay_body(
     if origin_pid is not None:
         await proposals.record_relay_answered(int(origin_pid), sent_ids[0])
     edited = await write_confirmed_fate(proposals, row, presser_id=presser_id)
+    # Re-assert the strip after the fate write (the T2 press-vs-turn race —
+    # see _run_lab_confirm's twin comment); idempotent.
+    if row.proposal_msg_id is not None:
+        await _strip_confirm_keyboard(sender, cfg.group_id, row.proposal_msg_id)
     logger.info(
         "lab_general_relay_delivered",
         pid=row.id,
@@ -583,6 +610,19 @@ async def _confirm_gate(
             pressed_msg_id=pressed_msg_id,
         )
         return None
+    if row is not None and row.kind not in KEYBOARD_KINDS:
+        # A press on a BUTTONLESS kind (a CLARIFY question) — stale UI from the
+        # pre-fix restore bug (post-work 2026-07-25): such a row never carried a
+        # confirm; strip the bogus keyboard and drop the press.
+        sender = await container.get(GroupSender)
+        await _strip_confirm_keyboard(sender, cfg.group_id, pressed_msg_id)
+        logger.info(
+            "observer_confirm_stale_row",
+            lab_id=cfg.lab_id,
+            manager_id=presser_id,
+            kind=row.kind.value,
+        )
+        return None
     return cfg, thread_id, presser_id, proposals, row
 
 
@@ -597,10 +637,11 @@ async def _commit_lab_verdict(
 ) -> bool:
     """C-Exec-6 pure-code commit (owner revision 2026-07-18): SINK FIRST — the
     sink event lights the manager's badge; the operator's own words already
-    stand in the topic and the confirm screen was deleted AT the press. A sink
-    failure pages the error topic and CLOSES the dialog (the screen is gone —
-    recovery is a manual owner operation). Returns True when the sink landed
-    (the caller then writes the fate)."""
+    stand in the topic and the confirm screen's keyboard was already stripped
+    at the press (F2-53 §8 — the screen itself stays). A sink
+    failure pages the error topic and CLOSES the dialog (the screen's button is
+    already gone — recovery is a manual owner operation). Returns True when the
+    sink landed (the caller then writes the fate)."""
     assert cb.from_user is not None
     assert cb.message is not None
     assert not isinstance(cb.message, InaccessibleMessage)

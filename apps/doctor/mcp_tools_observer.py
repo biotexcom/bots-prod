@@ -5,7 +5,8 @@
 fate row is inserted BEFORE the post (G4: an insert failure logs to the error
 topic and the proposal STILL posts, human first), the preview carries the
 EXACT outgoing text with the resolved files attached (locked rule 9 — a wrong
-guess is visible before ✅) and the engine's 3-button keyboard. The brain then
+guess is visible before ✅) and the single blue «Подтвердить» (F2-53 §3 —
+the 3-button row is DM-only now). The brain then
 replies `[[SILENT: proposal posted]]` — a silent pass never reaches the fate
 hook, so no duplicate row is inserted; the press handler finds a tool-raised
 proposal through its `latest_pending` fallback.
@@ -448,6 +449,7 @@ async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResu
     kind_by_id = {
         ref.file_id: ref.kind for rnd in snapshot.rounds for ref in rnd.file_refs
     }
+    pairs = [(fid, kind_by_id.get(fid, "document")) for fid in valid.file_ids]
     header = (
         ObserverTemplates.relay_preview_to_manager(manager_name)
         if valid.recipient == "manager"
@@ -465,7 +467,7 @@ async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResu
         text_ru=valid.text_ru,
         file_nos=valid.file_nos,
         file_ids=valid.file_ids,
-        file_kinds=[kind_by_id.get(fid, "document") for fid in valid.file_ids],
+        file_kinds=[kind for _fid, kind in pairs],
         answers_ref=valid.answers_ref,
         press_class=valid.press_class,
         body=body,
@@ -503,7 +505,6 @@ async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResu
 
     sender = await ctx.container.get(GroupSender)
     thread_id = case.topic_thread_id or 0
-    pairs = [(fid, kind_by_id.get(fid, "document")) for fid in valid.file_ids]
     # F2-53 §3: the preview is the single-blue-confirm shape — the files ride IN
     # the confirm and the button anchors the LAST posted message (the carrier).
     msg_ids = await post_group_confirm(

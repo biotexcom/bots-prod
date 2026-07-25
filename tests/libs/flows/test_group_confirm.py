@@ -3,18 +3,20 @@ shapes; the keyboard carrier is always the LAST posted message (the
 pending_by_msg_id resolve anchors on it)."""
 
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 import structlog.testing
 
 from libs.core.i18n import _lang_var
 from libs.flows.group_confirm import (
     group_confirm_keyboard,
+    lift_pending_confirm_keyboards,
     post_group_confirm,
     resolve_confirm_files,
     restore_pending_confirm_keyboards,
     run_turn_with_confirm_lift,
 )
+from libs.flows.observer_proposals import ObserverProposalKind
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.flows.topic_turns import TurnOutcome
 
@@ -107,7 +109,7 @@ async def test_album_gets_caption_on_last_and_trailing_button_message() -> None:
 
 async def test_restore_puts_the_keyboard_back_on_pending_rows() -> None:
     sender = AsyncMock()
-    row = SimpleNamespace(proposal_msg_id=55)
+    row = SimpleNamespace(proposal_msg_id=55, kind=ObserverProposalKind.VERDICT)
     proposals = AsyncMock()
     proposals.pending_for_topic.return_value = [row]
     n = await restore_pending_confirm_keyboards(
@@ -123,7 +125,9 @@ async def test_run_turn_with_confirm_lift_lifts_then_restores_on_posted() -> Non
     # F2-53 §4: lift before the turn, restore after a POSTED turn.
     sender = AsyncMock()
     proposals = AsyncMock()
-    proposals.pending_for_topic.return_value = [SimpleNamespace(proposal_msg_id=55)]
+    proposals.pending_for_topic.return_value = [
+        SimpleNamespace(proposal_msg_id=55, kind=ObserverProposalKind.VERDICT)
+    ]
 
     async def _run() -> TurnOutcome:
         return TurnOutcome.POSTED
@@ -141,7 +145,9 @@ async def test_run_turn_with_confirm_lift_keeps_lifted_on_failed() -> None:
     # Clarify 5: a FAILED turn leaves the buttons lifted for the retry.
     sender = AsyncMock()
     proposals = AsyncMock()
-    proposals.pending_for_topic.return_value = [SimpleNamespace(proposal_msg_id=55)]
+    proposals.pending_for_topic.return_value = [
+        SimpleNamespace(proposal_msg_id=55, kind=ObserverProposalKind.VERDICT)
+    ]
 
     async def _run() -> TurnOutcome:
         return TurnOutcome.FAILED
@@ -173,5 +179,92 @@ async def test_resolve_confirm_files_resolver_failure_degrades_to_text_only() ->
     assert files == []
     assert any(
         e["event"] == "brain_dialog_confirm_files_failed" and e["case_id"] == 9
+        for e in logs
+    )
+
+
+async def test_lift_and_restore_skip_buttonless_clarify_rows() -> None:
+    # Post-work fix 2026-07-25 (reviewer BLOCKER): a CLARIFY question is
+    # BUTTONLESS by design (f8b §4.10) yet pending like any row — lift/restore
+    # must never touch it, or the restore CREATES a pressable confirm on a
+    # plain question.
+    sender = AsyncMock()
+    proposals = AsyncMock()
+    proposals.pending_for_topic.return_value = [
+        SimpleNamespace(proposal_msg_id=70, kind=ObserverProposalKind.CLARIFY),
+        SimpleNamespace(proposal_msg_id=55, kind=ObserverProposalKind.VERDICT),
+    ]
+
+    async def _run() -> TurnOutcome:
+        return TurnOutcome.POSTED
+
+    await run_turn_with_confirm_lift(
+        proposals, sender, _CHAT, _THREAD, log_extra={}, run=_run
+    )
+    touched = {c.args[1] for c in sender.edit_message_reply_markup.await_args_list}
+    assert touched == {55}  # the decision confirm only — never the question
+
+
+async def test_restore_continues_past_a_bad_request_row() -> None:
+    # A deleted/inaccessible confirm message (TelegramBadRequest) degrades to
+    # DEBUG and the loop continues — the next row still gets its button back.
+    from aiogram.exceptions import TelegramBadRequest
+
+    sender = AsyncMock()
+    sender.edit_message_reply_markup.side_effect = [
+        TelegramBadRequest(method=MagicMock(), message="message to edit not found"),
+        None,
+    ]
+    proposals = AsyncMock()
+    proposals.pending_for_topic.return_value = [
+        SimpleNamespace(proposal_msg_id=55, kind=ObserverProposalKind.VERDICT),
+        SimpleNamespace(proposal_msg_id=56, kind=ObserverProposalKind.VERDICT),
+    ]
+    n = await restore_pending_confirm_keyboards(
+        proposals, sender, _CHAT, _THREAD, log_extra={}
+    )
+    assert n == 1  # the surviving row restored; the dead one skipped, no crash
+
+
+async def test_restore_hard_failure_pages_at_error() -> None:
+    # Post-work 2026-07-25: a non-BadRequest failure leaves a manager-facing
+    # confirm buttonless until the topic's next turn — it must PAGE (ERROR).
+    from aiogram.exceptions import TelegramForbiddenError
+
+    sender = AsyncMock()
+    sender.edit_message_reply_markup.side_effect = TelegramForbiddenError(
+        method=MagicMock(), message="bot was kicked"
+    )
+    proposals = AsyncMock()
+    proposals.pending_for_topic.return_value = [
+        SimpleNamespace(proposal_msg_id=55, kind=ObserverProposalKind.VERDICT)
+    ]
+    with structlog.testing.capture_logs() as logs:
+        n = await restore_pending_confirm_keyboards(
+            proposals, sender, _CHAT, _THREAD, log_extra={}
+        )
+    assert n == 0
+    assert any(
+        e["event"] == "observer_confirm_restore_failed" and e["log_level"] == "error"
+        for e in logs
+    )
+
+
+async def test_lift_hard_failure_warns_not_pages() -> None:
+    # A failed lift leaves a WORKING button (benign) — WARNING, not a page.
+    from aiogram.exceptions import TelegramForbiddenError
+
+    sender = AsyncMock()
+    sender.edit_message_reply_markup.side_effect = TelegramForbiddenError(
+        method=MagicMock(), message="bot was kicked"
+    )
+    proposals = AsyncMock()
+    proposals.pending_for_topic.return_value = [
+        SimpleNamespace(proposal_msg_id=55, kind=ObserverProposalKind.VERDICT)
+    ]
+    with structlog.testing.capture_logs() as logs:
+        await lift_pending_confirm_keyboards(proposals, sender, _CHAT, _THREAD)
+    assert any(
+        e["event"] == "observer_confirm_lift_failed" and e["log_level"] == "warning"
         for e in logs
     )

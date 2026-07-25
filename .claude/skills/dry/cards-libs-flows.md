@@ -46,7 +46,7 @@
   `conductor.register_runner(Surface.DOCTOR_OPERATOR, build_doctor_batch_runner(container))`
 ### libs.flows.observer_proposals
 `libs/flows/observer_proposals.py`
-**Card scope:** paths `libs/flows/observer_proposals.py` · verified `197a1675`
+**Card scope:** paths `libs/flows/observer_proposals.py` · verified `c9100de4`
 - **Use when:** a group brain surface raises a PROPOSAL (decision / clarify /
   relay) and its fate must persist for analytics + the brain-improvement loop —
   `ObserverProposalsRepo` (insert-before-post `insert_raise`, first-terminal-wins
@@ -94,7 +94,10 @@
   the kind enum, `_PAYLOAD_MODEL_BY_KIND` (→ `DecisionPayload`) and
   `_DECISION_HOOK_KINDS` (duty doctor presses it) — purely additive.
 - **Extension points:** new fate/kind = new `ProposalFate`/`ObserverProposalKind`
-  member (no db enum); the analytics derivatives stay SQL QUERIES — never new
+  member (no db enum) — a kind whose posted message carries the confirm button
+  ALSO joins `KEYBOARD_KINDS` (inclusion-list; lift/restore + the press gates
+  filter on it — an unknown kind fails SAFE, buttonless); the analytics
+  derivatives stay SQL QUERIES — never new
   code; `build_reply_fate_hook` is the runners' shared `on_reply_posted` impl
   (`FateHookSeams`-parameterised).
 - **NOT for / do not merge with:** `libs.llm.capture.*` (conversations, not
@@ -205,6 +208,9 @@
   `lift_pending_confirm_keyboards` / `restore_pending_confirm_keyboards` are the
   §4 pair a batch runner drives around a re-judged turn: lift before the turn,
   restore only on POSTED/SILENT (a FAILED turn leaves them lifted for the retry);
+  both touch ONLY `KEYBOARD_KINDS` rows (`observer_proposals` — decision kinds +
+  RELAY_OUT; a CLARIFY question is buttonless and must never gain a confirm,
+  post-work fix 2026-07-25);
   `run_turn_with_confirm_lift(proposals, sender, chat_id, thread_id, log_extra=,
   run=)` bundles that whole protocol — BOTH group runners (doctor + lab) wrap
   their `run_topic_turn` call in it, so the §4 contract has one home.

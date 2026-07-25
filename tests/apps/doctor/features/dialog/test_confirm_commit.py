@@ -829,3 +829,82 @@ async def test_a_tool_refusal_writes_no_fate_and_closes_the_dialog() -> None:
     mocks["proposals"].set_fate.assert_not_awaited()  # no fate on a refusal
     assert await state.get_state() is None
     await conductor.shutdown()
+
+
+async def test_press_on_clarify_row_is_refused_and_stripped() -> None:
+    # Post-work fix 2026-07-25 (reviewer BLOCKER): a CLARIFY question never
+    # carried a confirm — a press on one (stale UI from the pre-fix restore
+    # bug) must strip the bogus keyboard and run NOTHING: no finger gate
+    # applies to CLARIFY, so without this refusal the press fell through
+    # ungated into confirm_turn.
+    mocks = _mocks(row=_row(kind=ObserverProposalKind.CLARIFY))
+    conductor = _conductor()
+    seen: list[ToolContext] = []
+    cb = _cb()
+    with structlog.testing.capture_logs() as logs:
+        await _drive(cb, mocks, conductor, MemoryStorage(), seen, commits=True)
+    assert not seen  # confirm_turn never ran
+    mocks["board"].commit_verdict_surface.assert_not_awaited()
+    strip = cb.bot.edit_message_reply_markup.await_args
+    assert strip.kwargs["message_id"] == 610
+    assert strip.kwargs["reply_markup"] is None
+    assert any(
+        e["event"] == "observer_confirm_stale_row" and e["kind"] == "clarify"
+        for e in logs
+    )
+    await conductor.shutdown()
+
+
+async def test_strip_bad_request_never_claims_success() -> None:
+    # Post-work 2026-07-25 (log truthfulness): a TelegramBadRequest at the
+    # strip logs the noop — the `…_stripped` INFO must NOT fire; the commit
+    # itself still proceeds.
+    from aiogram.exceptions import TelegramBadRequest
+
+    mocks = _mocks()
+    conductor = _conductor()
+    seen: list[ToolContext] = []
+    cb = _cb()
+    cb.bot.edit_message_reply_markup.side_effect = TelegramBadRequest(
+        method=MagicMock(), message="message is not modified"
+    )
+    with structlog.testing.capture_logs() as logs:
+        await _drive(cb, mocks, conductor, MemoryStorage(), seen, commits=True)
+        await _wait(lambda: mocks["board"].commit_verdict_surface.await_count > 0)
+    assert seen  # the press body still committed
+    assert not any(e["event"] == "observer_confirm_keyboard_stripped" for e in logs)
+    assert any(e["event"] == "observer_confirm_strip_noop" for e in logs)
+    await conductor.shutdown()
+
+
+async def test_success_restrips_keyboard_under_the_lock() -> None:
+    # T2 press-vs-turn race (post-work 2026-07-25): a turn in flight AT the
+    # press can RESTORE the pressed keyboard before the press body acquires
+    # the lock — the body re-asserts the strip AFTER the fate write, so the
+    # final on-screen state is always stripped.
+    mocks = _mocks()
+    conductor = _conductor()
+    seen: list[ToolContext] = []
+    cb = _cb()
+    await _drive(cb, mocks, conductor, MemoryStorage(), seen, commits=True)
+    await _wait(lambda: mocks["proposals"].set_fate.await_count > 0)
+    await _wait(lambda: cb.bot.edit_message_reply_markup.await_count >= 2)
+    strips = [
+        c
+        for c in cb.bot.edit_message_reply_markup.await_args_list
+        if c.kwargs["message_id"] == 610 and c.kwargs["reply_markup"] is None
+    ]
+    assert len(strips) >= 2  # the ack strip + the under-lock re-strip
+    await conductor.shutdown()
+
+
+def test_decision_kinds_mapping_is_pinned_to_the_hook_kinds() -> None:
+    # Post-work 2026-07-25 (type-design reviewer): _DECISION_KINDS is a second,
+    # hand-maintained copy of the decision-kind membership; a new kind added to
+    # _DECISION_HOOK_KINDS without a matrix row would silently skip the
+    # legacy-presser fallback (.get() -> None). Same drift-lock pattern as
+    # test_every_proposal_kind_has_a_payload_model.
+    from apps.doctor.features.dialog.handlers import _DECISION_KINDS
+    from libs.flows.observer_proposals import _DECISION_HOOK_KINDS
+
+    assert set(_DECISION_KINDS) == set(_DECISION_HOOK_KINDS)

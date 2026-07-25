@@ -117,8 +117,9 @@ Files in the General thread (`board/handlers.py` → `lab_intake_service.py::int
 
 | Event | Level | Keys |
 |---|---|---|
-| `group_service_message_deleted` | INFO | `chat_id`, `message_id`, `content_type` — a DELETABLE service plaque (join/leave, owner change, title/photo, pin, timer, background, boost, topic edits, video-chat) is deleted on sight in a work group; the creation plaques (`forum_topic_created`/`*_chat_created`) stay (undeletable) and log `group_message_ignored` |
+| `group_service_message_deleted` | INFO | `chat_id`, `message_id`, `content_type` — a DELETABLE service plaque (join/leave, owner change, title/photo, pin, timer, background, boost, topic edits, video-chat) was ACTUALLY deleted in a work group (post-work 2026-07-25: emitted by the delete task on success — `libs/telegram/service_messages.py::_delete_service_message` — never at spawn time); the creation plaques (`forum_topic_created`/`*_chat_created`) stay (undeletable) and log `group_message_ignored` |
 | `group_service_delete_suppressed` | DEBUG | `chat_id`, `message_id`, `error` — an admin raced the delete / the plaque was already gone (routine) |
+| `group_service_delete_task_failed` | ERROR | `task`, exc_info — the supervised fire-and-forget delete died on an exception outside its absorbed set (network/server class); pages via the done-callback (post-work 2026-07-25, error-handling.md §7) |
 | `group_service_delete_forbidden` | ERROR (first) / DEBUG (repeat) | `chat_id`, `error` — `can_delete_messages` was revoked; pages ONCE per chat per process (F2-01 pattern), silent after |
 
 ## Topic sweep (`scheduled_jobs.py`)

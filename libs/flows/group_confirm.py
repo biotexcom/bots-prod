@@ -20,6 +20,7 @@ from aiogram.types import (
     ReplyParameters,
 )
 
+from libs.flows.observer_proposals import KEYBOARD_KINDS
 from libs.flows.text_input_llm import FlowStepAction, FlowStepCb
 from libs.flows.topic_turns import TurnOutcome
 from libs.telegram.colored_button import styled_button
@@ -244,15 +245,28 @@ async def lift_pending_confirm_keyboards(
 ) -> None:
     """F2-53 §4 first half: a new batch is being judged — lift every pending
     confirm's button (context may have changed). Covers tool-raised previews the
-    handler-side dialog_msg_ids strip cannot see. Races are routine (DEBUG)."""
+    handler-side dialog_msg_ids strip cannot see. Races are routine (DEBUG);
+    only KEYBOARD_KINDS rows are touched — a CLARIFY question never carried a
+    button, and restoring one onto it would create a pressable confirm that
+    never existed (post-work fix 2026-07-25)."""
     for row in await proposals.pending_for_topic(chat_id, thread_id):
-        if row.proposal_msg_id is None:
+        if row.proposal_msg_id is None or row.kind not in KEYBOARD_KINDS:
             continue
         try:
             await sender.edit_message_reply_markup(chat_id, row.proposal_msg_id, None)
-        except TelegramAPIError as exc:
+        except TelegramBadRequest as exc:
             logger.debug(
                 "observer_confirm_lift_skipped",
+                chat_id=chat_id,
+                message_id=row.proposal_msg_id,
+                error=str(exc),
+            )
+        except TelegramAPIError as exc:
+            # Forbidden / server / network — not the routine race the DEBUG
+            # branch covers; a failed lift leaves a working button (benign),
+            # so WARN, don't page.
+            logger.warning(
+                "observer_confirm_lift_failed",
                 chat_id=chat_id,
                 message_id=row.proposal_msg_id,
                 error=str(exc),
@@ -292,10 +306,13 @@ async def restore_pending_confirm_keyboards(
     """F2-53 §4 second half: the re-judged turn changed nothing (SILENT / a
     non-confirm reply) — the button RETURNS to every still-pending confirm.
     A row raised by the turn itself re-edits to the same markup — Telegram's
-    «message is not modified» is routine (DEBUG). Returns how many restored."""
+    «message is not modified» is routine (DEBUG). Only KEYBOARD_KINDS rows are
+    touched — a CLARIFY question is buttonless by design (f8b §4.10) and must
+    never gain a confirm here (post-work fix 2026-07-25). Returns how many
+    restored."""
     restored = 0
     for row in await proposals.pending_for_topic(chat_id, thread_id):
-        if row.proposal_msg_id is None:
+        if row.proposal_msg_id is None or row.kind not in KEYBOARD_KINDS:
             continue
         try:
             await sender.edit_message_reply_markup(
@@ -310,7 +327,10 @@ async def restore_pending_confirm_keyboards(
                 **log_extra,
             )
         except TelegramAPIError as exc:
-            logger.warning(
+            # A missing button is a manager-facing degradation that self-heals
+            # only on the topic's NEXT turn — page it (error-handling.md §3);
+            # rare by construction (the turn itself just posted fine).
+            logger.error(
                 "observer_confirm_restore_failed",
                 message_id=row.proposal_msg_id,
                 error=str(exc),

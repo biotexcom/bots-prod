@@ -14,7 +14,6 @@ so they stay.
 from __future__ import annotations
 
 import asyncio
-from contextlib import suppress
 
 import structlog
 from aiogram import Bot
@@ -77,24 +76,51 @@ _SERVICE_DELETE_TASKS: set[asyncio.Task[None]] = set()
 _FORBIDDEN_PAGED_CHATS: set[int] = set()
 
 
-def spawn_service_delete(bot: Bot, chat_id: int, message_id: int) -> None:
+def spawn_service_delete(
+    bot: Bot, chat_id: int, message_id: int, content_type: str
+) -> None:
     """F2-61: delete a service plaque NOW — supervised fire-and-forget. Races are
-    routine (an admin bot beat us); a rights loss pages ONCE per chat."""
+    routine (an admin bot beat us); a rights loss pages ONCE per chat; an
+    exception the coroutine does not absorb (network/server class) is paged by
+    the done-callback, never lost to GC (post-work 2026-07-25)."""
     task = asyncio.create_task(
-        _delete_service_message(bot, chat_id, message_id),
+        _delete_service_message(bot, chat_id, message_id, content_type),
         name=f"service-delete-{chat_id}-{message_id}",
     )
     _SERVICE_DELETE_TASKS.add(task)
     task.add_done_callback(_SERVICE_DELETE_TASKS.discard)
+    task.add_done_callback(_log_service_delete_failure)
 
 
-async def _delete_service_message(bot: Bot, chat_id: int, message_id: int) -> None:
+def _log_service_delete_failure(task: asyncio.Task[None]) -> None:
+    """Supervision (error-handling.md §7): page an escaped delete failure."""
+    if task.cancelled():
+        return
+    exc = task.exception()
+    if exc is not None:
+        logger.error(
+            "group_service_delete_task_failed", task=task.get_name(), exc_info=exc
+        )
+
+
+async def _delete_service_message(
+    bot: Bot, chat_id: int, message_id: int, content_type: str
+) -> None:
     try:
         await bot.delete_message(chat_id=chat_id, message_id=message_id)
     except TelegramRetryAfter as exc:
         await asyncio.sleep(exc.retry_after)
-        with suppress(TelegramBadRequest, TelegramNotFound):
+        try:
             await bot.delete_message(chat_id=chat_id, message_id=message_id)
+        except (TelegramBadRequest, TelegramNotFound) as retry_exc:
+            # An admin raced us during the flood wait — routine.
+            logger.debug(
+                "group_service_delete_suppressed",
+                chat_id=chat_id,
+                message_id=message_id,
+                error=str(retry_exc),
+            )
+            return
     except (TelegramBadRequest, TelegramNotFound) as exc:
         # An admin raced us / plaque already gone — routine.
         logger.debug(
@@ -103,6 +129,7 @@ async def _delete_service_message(bot: Bot, chat_id: int, message_id: int) -> No
             message_id=message_id,
             error=str(exc),
         )
+        return
     except TelegramForbiddenError as exc:
         if chat_id in _FORBIDDEN_PAGED_CHATS:
             logger.debug(
@@ -112,3 +139,13 @@ async def _delete_service_message(bot: Bot, chat_id: int, message_id: int) -> No
         _FORBIDDEN_PAGED_CHATS.add(chat_id)
         # can_delete_messages was revoked — page ONCE per chat (F2-01 pattern).
         logger.error("group_service_delete_forbidden", chat_id=chat_id, error=str(exc))
+        return
+    # The registered fact-event fires only when the delete actually LANDED —
+    # the spawn site claiming it up-front was a false-success log (post-work
+    # 2026-07-25).
+    logger.info(
+        "group_service_message_deleted",
+        chat_id=chat_id,
+        message_id=message_id,
+        content_type=content_type,
+    )

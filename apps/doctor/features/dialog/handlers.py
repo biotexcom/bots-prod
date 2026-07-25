@@ -52,6 +52,7 @@ from libs.doctor_link import DoctorVerdictKind
 from libs.files.capture import FileCaptureService
 from libs.flows.brain_dialog import BrainDialogSG, confirm_turn
 from libs.flows.observer_proposals import (
+    KEYBOARD_KINDS,
     DesignatedPresser,
     ObserverProposalKind,
     ProposalPressSide,
@@ -236,6 +237,31 @@ def _required_presser(row: ProposalRow) -> DesignatedPresser | None:
     )
 
 
+async def _strip_pressed_keyboard(
+    cb: CallbackQuery, chat_id: int, message_id: int, **log_fields: Any
+) -> bool:
+    """Raw bot strip — this capped handler holds no GroupSender (5-FromDishka
+    cap + container.get pin, the fix-4 residual); one press-response edit, not
+    the flood scenario F2-21 guards. Returns True when the edit landed; a
+    TelegramBadRequest (already stripped / message gone) logs the noop and
+    returns False — never claim a strip that did not happen (post-work
+    2026-07-25: log truthfulness)."""
+    assert cb.bot is not None
+    try:
+        await cb.bot.edit_message_reply_markup(
+            chat_id=chat_id, message_id=message_id, reply_markup=None
+        )
+    except TelegramBadRequest as exc:
+        logger.debug(
+            "observer_confirm_strip_noop",
+            message_id=message_id,
+            error=str(exc),
+            **log_fields,
+        )
+        return False
+    return True
+
+
 async def _press_gate(
     cb: CallbackQuery,
     callback_answer: CallbackAnswer,
@@ -246,7 +272,8 @@ async def _press_gate(
     data: dict[str, Any],
     presser_id: int,
 ) -> tuple[ProposalRow, DesignatedPresser | None, DecisionKind | None] | None:
-    """f8a §4.1 press gate for ✅/✏️/◀. Resolve the pressed proposal by its OWN
+    """f8a §4.1 press gate for ✅ (✏️/◀ retired in groups — F2-53 §5). Resolve
+    the pressed proposal by its OWN
     message id FIRST (side-by-side pending kinds are legal — Amendment 1); an
     outdated press (a DIFFERENT proposal is pending) strips the pressed keyboard
     + toasts «⬇️ Устарело …»; nothing pending is a silent stale strip. Then the
@@ -266,14 +293,7 @@ async def _press_gate(
             proposals, data, chat_id=chat_id, thread_id=thread_id
         )
         # F2-53 §8: strip the pressed keyboard (never delete a group message).
-        # This capped handler cannot hold a GroupSender (5-FromDishka cap +
-        # container.get pin — the fix-4 residual), so the strip is a raw bot edit
-        # exactly as the pre-fix-2 gate already did — one press-response edit, not
-        # the flood scenario F2-21 guards.
-        with contextlib.suppress(TelegramBadRequest):
-            await cb.bot.edit_message_reply_markup(
-                chat_id=chat_id, message_id=pressed_msg_id, reply_markup=None
-            )
+        await _strip_pressed_keyboard(cb, chat_id, pressed_msg_id)
         if fallback is not None:
             with contextlib.suppress(TelegramBadRequest):
                 await cb.answer(text=ObserverTemplates.outdated_toast())
@@ -293,6 +313,21 @@ async def _press_gate(
                 chat_id=chat_id,
                 thread_id=thread_id,
             )
+        return None
+    if row.kind not in KEYBOARD_KINDS:
+        # A press on a BUTTONLESS kind (a CLARIFY question) — stale UI from the
+        # pre-fix restore bug (post-work 2026-07-25): such a row never carried a
+        # confirm, so nothing may run; strip the bogus keyboard and refuse.
+        await _strip_pressed_keyboard(cb, chat_id, pressed_msg_id)
+        callback_answer.disable()
+        logger.info(
+            "observer_confirm_stale_row",
+            case_id=topic.case.id,
+            manager_id=presser_id,
+            chat_id=chat_id,
+            thread_id=thread_id,
+            kind=row.kind.value,
+        )
         return None
     decision_kind = _DECISION_KINDS.get(row.kind)
     required = _required_presser(row)
@@ -402,9 +437,9 @@ async def _execute_relay(
 ) -> None:
     """Task 8: the deterministic send from the row payload (fork B-ii).
     Resolved from the REQUEST container — a 6th FromDishka would break the
-    handlers.md §2 cap; the press seam already carries it. Owner revision
-    2026-07-18: the proposal screen is already deleted at the press, so a
-    failure here has NO group surface — page the error topic with the relay
+    handlers.md §2 cap; the press seam already carries it. The proposal's
+    keyboard is already stripped at the press (F2-53 §8), so a failure here
+    cannot be retried from the group — page the error topic with the relay
     identity (the row + its payload persist in the DB for the manual replay)."""
     executor = await dishka_container.get(RelayExecutor)
     try:
@@ -514,6 +549,12 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
             presser_id=presser_id,
             effect_id=getattr(tool_context.signals, "decision_event_id", None),
         )
+        # A batch turn in flight AT the press may have RESTORED the pressed
+        # keyboard before this body acquired the topic lock (its restore read
+        # the row while fate was still NULL). Re-assert the strip now that the
+        # fate is written — idempotent, and no later restore touches a fated
+        # row (post-work 2026-07-25).
+        await _strip_pressed_keyboard(cb, message.chat.id, message.message_id)
         fresh = await state.get_data()
         signals = tool_context.signals
         if signals.verdict_committed:
@@ -526,8 +567,8 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
             evidence = await resolve_evidence_pairs(
                 dialog, topic, fresh.get("confirm_facts")
             )
-            # Owner revision 2026-07-18: the pressed confirm was deleted AT the
-            # press, so the verdict record is always POSTED FRESH + pinned.
+            # The verdict record is its own NEW pinned post, independent of the
+            # confirm screen (which stays, keyboard-stripped — F2-53 §8).
             await board.commit_verdict_surface(
                 case_id=case.id,
                 thread_id=thread_id,
@@ -541,8 +582,9 @@ async def _run_doctor_confirm(  # noqa: PLR0913 — the press seam bundle
                 evidence=evidence,
             )
         await _commit_question_ruling(signals, board, case_id=case.id)
-        # A program-switch decision needs no surface work: the confirmation was
-        # deleted at the press; the recolor + card + journal are the record (R3).
+        # A program-switch decision needs no surface work: the confirmation's
+        # keyboard was stripped at the press; the recolor + card + journal are
+        # the record (R3).
         await state.clear()
         await leave_claude_surface(
             case.id,
@@ -625,13 +667,11 @@ async def _ack_and_strip_press(
     the pressed keyboard (never delete a group message). The dialog stays on
     screen; only its buttons lift. A raw bot edit (this capped handler holds no
     GroupSender — the fix-4 residual): one press-response edit, not a flood."""
-    assert cb.bot is not None
     await _flash_toast(cb, callback_answer, data)
-    with contextlib.suppress(TelegramBadRequest):
-        await cb.bot.edit_message_reply_markup(
-            chat_id=message.chat.id, message_id=message.message_id, reply_markup=None
-        )
-    logger.info("observer_confirm_keyboard_stripped", kind=kind, **log_extra)
+    if await _strip_pressed_keyboard(
+        cb, message.chat.id, message.message_id, kind=kind, **log_extra
+    ):
+        logger.info("observer_confirm_keyboard_stripped", kind=kind, **log_extra)
 
 
 async def _flash_toast(
@@ -641,8 +681,9 @@ async def _flash_toast(
 ) -> None:
     """The ✅ toast fires NOW — the brain pre-composed it on the confirm turn;
     the outcome arrives a model-turn later, past Telegram's answer window. The
-    press deletes the whole dialog right after this toast (owner revision
-    2026-07-18) — the toast is the only acknowledgment the presser sees."""
+    press only strips the pressed keyboard right after this toast (F2-53 §8 —
+    the dialog stays on screen) — the toast is the only acknowledgment the
+    presser sees."""
     toast = str(data.get("confirm_toast") or "") or FlowPrompts.brain_doing()
     with contextlib.suppress(TelegramBadRequest):
         await cb.answer(text=toast)

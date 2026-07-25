@@ -1153,3 +1153,181 @@ async def test_general_runner_pending_files_closure_reads_real_stash(
     )
     payload = mocks.proposals.insert_raise.await_args.kwargs["payload"]
     assert payload.file_ids == ["G9"] and payload.file_kinds == ["photo"]
+
+
+async def test_lab_press_on_clarify_row_is_refused(mocks: _Mocks) -> None:
+    # Post-work fix 2026-07-25 (reviewer BLOCKER): a CLARIFY question never
+    # carried a confirm — a press resolving to one (stale UI from the pre-fix
+    # restore bug) strips the bogus keyboard and commits NOTHING.
+    import structlog.testing
+
+    mocks.conductor = _real_conductor()
+    clarify = _prow(3, kind=ObserverProposalKind.CLARIFY)
+    mocks.proposals.pending_by_msg_id.return_value = clarify
+    cb = _cb()
+    cb.message.message_id = 610
+    with structlog.testing.capture_logs() as logs:
+        await _run_confirm(
+            mocks,
+            MemoryStorage(),
+            {
+                "send_id": 5,
+                "contact_id": 101,
+                "confirm_body": "Javob tayyor",
+                "dialog_msg_ids": [600, 601],
+                "initiator_id": 9001,
+                "pending_proposal_id": 3,
+            },
+            cb=cb,
+        )
+        await _wait(lambda: mocks.bot.edit_message_reply_markup.await_count > 0)
+    mocks.sink.lab_message.assert_not_awaited()
+    mocks.proposals.set_fate.assert_not_awaited()
+    strip = mocks.bot.edit_message_reply_markup.await_args
+    assert strip.kwargs["message_id"] == 610 and strip.kwargs["reply_markup"] is None
+    assert any(
+        e["event"] == "observer_confirm_stale_row" and e["kind"] == "clarify"
+        for e in logs
+    )
+
+
+async def test_lab_strip_bad_request_never_claims_success(mocks: _Mocks) -> None:
+    # Post-work 2026-07-25 (log truthfulness): the strip riding GroupSender hit
+    # TelegramBadRequest — the `…_stripped` INFO must NOT fire; the commit
+    # still proceeds.
+    import structlog.testing
+    from aiogram.exceptions import TelegramBadRequest
+
+    mocks.conductor = _real_conductor()
+    mocks.proposals.get.return_value = _prow(3)
+    mocks.proposals.pending_by_msg_id.return_value = _prow(3)
+    mocks.proposals.chain_first_payload.return_value = {"body": "Javob tayyor"}
+    mocks.bot.edit_message_reply_markup.side_effect = TelegramBadRequest(
+        method=MagicMock(), message="message is not modified"
+    )
+    cb = _cb()
+    cb.message.message_id = 610
+    with structlog.testing.capture_logs() as logs:
+        await _run_confirm(
+            mocks,
+            MemoryStorage(),
+            {
+                "send_id": 5,
+                "contact_id": 101,
+                "confirm_body": "Javob tayyor",
+                "confirm_facts": '{"text_ru": "Ответ готов"}',
+                "dialog_msg_ids": [600, 601],
+                "initiator_id": 9001,
+                "pending_proposal_id": 3,
+            },
+            cb=cb,
+        )
+        await _wait(lambda: mocks.sink.lab_message.await_count > 0)
+    assert not any(e["event"] == "observer_confirm_keyboard_stripped" for e in logs)
+    assert any(e["event"] == "observer_confirm_strip_noop" for e in logs)
+
+
+async def test_lab_success_restrips_keyboard_under_the_lock(mocks: _Mocks) -> None:
+    # T2 press-vs-turn race (post-work 2026-07-25): the locked body re-ISSUES
+    # the strip AFTER the fate write (a turn in flight at the press may have
+    # restored the keyboard). Spied at the sender seam: when nothing changed
+    # in between, GroupSender's own no-op dedup collapses the re-issue — that
+    # contract has its own tests.
+    from libs.flows.group_confirm import restore_pending_confirm_keyboards
+
+    mocks.conductor = _real_conductor()
+    mocks.proposals.get.return_value = _prow(3)
+    mocks.proposals.pending_by_msg_id.return_value = _prow(3)
+    mocks.proposals.chain_first_payload.return_value = {"body": "Javob tayyor"}
+    mocks.proposals.pending_for_topic.return_value = [_prow(3)]
+    key = TopicKey(chat_id=GROUP_ID, thread_id=THREAD)
+    holding, release = asyncio.Event(), asyncio.Event()
+
+    async def _racing_turn() -> None:
+        # The in-flight batch turn: holds the topic lock across the press, then
+        # ends POSTED and RESTORES the pending row's button (fate still NULL).
+        holding.set()
+        await release.wait()
+        await restore_pending_confirm_keyboards(
+            mocks.proposals, mocks.sender, GROUP_ID, THREAD, log_extra={}
+        )
+
+    mocks.conductor.run_exclusive(key, _racing_turn)
+    await asyncio.wait_for(holding.wait(), timeout=2)
+    state = _state(MemoryStorage())
+    await state.set_state(BrainDialogSG.in_dialog)
+    await state.set_data(
+        {
+            "send_id": 5,
+            "contact_id": 101,
+            "confirm_body": "Javob tayyor",
+            "confirm_facts": '{"text_ru": "Ответ готов"}',
+            "dialog_msg_ids": [600, 601],
+            "initiator_id": 9001,
+            "pending_proposal_id": 3,
+        }
+    )
+    container = make_async_container(_Deps(mocks))
+    handler = _handler(create_lab_dialog_router().callback_query, "on_lab_confirm")
+    cb = _cb()
+    cb.bot = mocks.bot
+    try:
+        async with container() as req:
+            # The press lands WHILE the turn is in flight: ack strip now, body
+            # queued behind the lock.
+            await handler(cb, state=state, dishka_container=req)
+            release.set()  # the turn finishes and restores the keyboard
+            await _wait(lambda: mocks.proposals.set_fate.await_count > 0)
+            await _wait(lambda: mocks.bot.edit_message_reply_markup.await_count >= 3)
+    finally:
+        await container.close()
+    calls = mocks.bot.edit_message_reply_markup.await_args_list
+    # ack strip → racing restore → the body's under-lock RE-STRIP wins.
+    assert calls[-1].kwargs["message_id"] == 610
+    assert calls[-1].kwargs["reply_markup"] is None
+    assert any(c.kwargs["reply_markup"] is not None for c in calls)  # the race
+
+
+async def test_lab_runner_lifts_then_restores_on_silent_outcome(
+    mocks: _Mocks,
+) -> None:
+    # F2-53 §4 wiring on the LAB runner (post-work 2026-07-25 — a reviewer
+    # mutation removed run_turn_with_confirm_lift here and NOTHING went red):
+    # lift before the turn; SILENT → the button returns.
+    from libs.flows.group_confirm import group_confirm_keyboard
+
+    mocks.proposals.pending_for_topic.return_value = [_prow(3)]
+    runner = build_lab_batch_runner(_runner_container(mocks, MemoryStorage()))  # type: ignore[arg-type]
+    with patch(
+        "apps.lab.features.dialog.runner.run_topic_turn",
+        AsyncMock(return_value=TurnOutcome.SILENT),
+    ):
+        await runner(
+            _KEY, (_line(601, "Ок"),), BatchInfo(waited_s=0.0, rebuild_streak=0)
+        )
+    calls = mocks.bot.edit_message_reply_markup.await_args_list
+    assert calls[0].kwargs["reply_markup"] is None  # lift before the turn
+    assert calls[-1].kwargs["reply_markup"] == group_confirm_keyboard()  # restore
+
+
+async def test_lab_runner_keeps_buttons_lifted_on_failed_outcome(
+    mocks: _Mocks,
+) -> None:
+    # Clarify 5 twin: FAILED → the retry turn owns the restore.
+    from libs.flows.group_confirm import group_confirm_keyboard
+
+    mocks.proposals.pending_for_topic.return_value = [_prow(3)]
+    runner = build_lab_batch_runner(_runner_container(mocks, MemoryStorage()))  # type: ignore[arg-type]
+    with patch(
+        "apps.lab.features.dialog.runner.run_topic_turn",
+        AsyncMock(return_value=TurnOutcome.FAILED),
+    ):
+        await runner(
+            _KEY, (_line(601, "Ок"),), BatchInfo(waited_s=0.0, rebuild_streak=0)
+        )
+    restored = [
+        c
+        for c in mocks.bot.edit_message_reply_markup.await_args_list
+        if c.kwargs["reply_markup"] == group_confirm_keyboard()
+    ]
+    assert restored == []

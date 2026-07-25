@@ -43,7 +43,7 @@
 | `libs.flows.delivered_refs` | `libs/flows/delivered_refs.py` | Deliveries map — what the bot delivered where (f8b design §4.8, row 16). | 12 | apps.doctor, apps.lab, libs | libs |
 | `libs.flows.dialog_collapse` | `libs/flows/dialog_collapse.py` | Dialog-collapse — the standing shared ending of EVERY brain dialog | 1 | apps.potential | libs |
 | `libs.flows.group_confirm` | `libs/flows/group_confirm.py` | Group single-confirm mechanics (F2-53): the ONE blue «Подтвердить» keyboard, | 4 | apps.doctor, apps.lab, libs | libs |
-| `libs.flows.observer_proposals` | `libs/flows/observer_proposals.py` | Observer proposal fate persistence + STATE lines (f7; the phase plan | 12 | apps.doctor, apps.lab, apps.potential, libs | libs |
+| `libs.flows.observer_proposals` | `libs/flows/observer_proposals.py` | Observer proposal fate persistence + STATE lines (f7; the phase plan | 13 | apps.doctor, apps.lab, apps.potential, libs | libs |
 | `libs.flows.observer_protocols` | `libs/flows/observer_protocols.py` | Narrow per-consumer Protocol slices of the observer fate repo (DI §14). | 3 | apps.doctor, libs | libs |
 | `libs.flows.preconfirm` | `libs/flows/preconfirm.py` | PreconfirmTextInputFlow -- step-0 suggestion chooser + nested TextInputWithLLMFlow. | 2 | apps.potential, libs | libs |
 | `libs.flows.text_input_llm` | `libs/flows/text_input_llm.py` | TextInputWithLLMFlow — entry transition + FSM setup (Phase S12/S50). | 46 | apps.doctor, apps.lab, apps.potential, libs | libs |

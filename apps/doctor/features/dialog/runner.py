@@ -14,7 +14,8 @@ persists an `observer_proposals` row) and prepends the observer STATE lines
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Mapping
+from functools import partial
 from typing import Any
 from uuid import uuid4
 
@@ -85,18 +86,6 @@ async def resolve_evidence_pairs(
     if not nos:
         return []
     return await dialog.evidence_pairs(topic, nos)
-
-
-def _confirm_files_cb(
-    dialog: DoctorDialogService, topic: TopicCase
-) -> Callable[[str | None], Awaitable[list[FilePair]]]:
-    """F2-53: the confirm's subject files — FACTS evidence_file_nos resolved
-    through the case snapshot (the album now rides IN the confirm, F2-53 §3)."""
-
-    async def _resolve(facts_raw: str | None) -> list[FilePair]:
-        return await resolve_evidence_pairs(dialog, topic, facts_raw)
-
-    return _resolve
 
 
 def _deps(  # noqa: PLR0913 — one seam bundle per engine turn (f7 +2 observer args)
@@ -281,8 +270,9 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
             )
             speaker_map = dict(list(speaker_map.items())[-500:])  # cap: newest 500
             # f8a T6 (clarify #5, design §4.3): dialog_msg_ids tracks BOT messages
-            # ONLY (appended via append_dialog_msgs during the turn) so ✅/◀
-            # cleanup never deletes what humans typed. The human ids stay in
+            # ONLY (appended via append_dialog_msgs during the turn) so the A4
+            # keyboard-strip only ever touches bot messages, never what a human
+            # typed (nothing is deleted — F2-53 §8). The human ids stay in
             # speaker_map — the B1 citation check still resolves them.
             await state.update_data(
                 first_turn_done=True,
@@ -335,7 +325,7 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 observer_seam=ObserverSeam(
                     on_reply_posted=fate_hook,
                     # F2-53 §3: the engine confirm posts its OWN evidence files.
-                    confirm_files=_confirm_files_cb(dialog, topic),
+                    confirm_files=partial(resolve_evidence_pairs, dialog, topic),
                     # F2-12: the doctor's known-id set is the speaker map.
                     reply_targets=frozenset(int(mid) for mid in speaker_map),
                 ),

@@ -401,8 +401,9 @@ def build_lab_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 None,
             )
             # f8a T6 (clarify #5, design §4.3): dialog_msg_ids tracks BOT messages
-            # ONLY (via append_dialog_msgs) so ✅/◀ cleanup never deletes what the
-            # operator typed.
+            # ONLY (via append_dialog_msgs) so the A4 keyboard-strip only ever
+            # touches bot messages, never what the operator typed (nothing is
+            # deleted — F2-53 §8).
             seen = _accumulate_seen_ids(data, lines)
             updates: dict[str, Any] = {
                 "first_turn_done": True,

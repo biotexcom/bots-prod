@@ -865,10 +865,10 @@ async def confirm_turn(
     turn, then verify the DB outcome; absent → logger.error + banner + back to
     in_dialog. On a transport error `outcome_ok()` still runs FIRST — a tool
     may have committed before the stream died (design §4.1: no false banner
-    after a real dispatch). Owner revision 2026-07-18: a GROUP press passes
-    `silent_failure=True` + an `on_failure` CLEANUP (the screen was deleted at
-    the press — the failure closes the dialog; recovery is a manual owner op
-    off the error-topic page)."""
+    after a real dispatch). A GROUP press passes
+    `silent_failure=True` + an `on_failure` CLEANUP (the screen's keyboard was
+    already stripped at the press, F2-53 §8 — the failure closes the dialog;
+    recovery is a manual owner op off the error-topic page)."""
     await deps.state.set_state(BrainDialogSG.committing)
     try:
         await _confirm_turn_body(
@@ -973,8 +973,8 @@ async def _confirm_turn_body(
 
     await deps.state.set_state(BrainDialogSG.in_dialog)
     if on_failure is not None:
-        # Owner revision 2026-07-18: the group press's failure CLEANUP (the
-        # screen left at the press; the error topic already paged above).
+        # The group press's failure CLEANUP (the screen's keyboard was already
+        # stripped at the press — F2-53 §8; the error topic already paged above).
         try:
             await on_failure(category)
         except Exception:

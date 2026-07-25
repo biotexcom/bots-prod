@@ -226,8 +226,8 @@ class DesignatedPresser:
     doctor for a decision, the citing author for a qa relay."""
 
     telegram_id: int
-    # A SpeakerRole value: doctor|chief_doctor|nurse|manager|owner (a qa relay
-    # legitimately cites a manager/owner author — reviewer finding, post-work).
+    # A SpeakerRole value (see libs.models.enums.SpeakerRole — the enum is the
+    # authority; a qa relay legitimately cites a manager/owner author).
     role: str
     name: str
 
@@ -637,6 +637,17 @@ _DECISION_HOOK_KINDS: frozenset[ObserverProposalKind] = frozenset(
     }
 )
 
+# The kinds whose posted message CARRIES the single blue confirm button (the
+# decision confirms + the relay preview). A CLARIFY question is BUTTONLESS by
+# design (f8b §4.10 — real correspondence), yet its row is pending like any
+# other: the F2-53 §4 lift/restore protocol and the press gates MUST filter on
+# this set, or a restore would CREATE a pressable confirm on a plain question
+# (post-work fix 2026-07-25). Inclusion-list on purpose — an unknown future
+# kind fails SAFE (never gets a keyboard attached).
+KEYBOARD_KINDS: frozenset[ObserverProposalKind] = _DECISION_HOOK_KINDS | {
+    ObserverProposalKind.RELAY_OUT
+}
+
 
 def _classify_reply(
     posted: ReplyPosted,
@@ -833,10 +844,9 @@ async def resolve_pending_row(
 ) -> ProposalRow | None:
     """f7 §4.5 step 1: the FSM stash first, the topic's latest pending row as
     the fallback (a tool-raised proposal never stashes — Task 6). Returns None
-    when nothing PENDING exists (stale keyboard). Shared by both group ✅/◀
-    press handlers (doctor + lab) — the resolve rule is identical either way,
-    only what a missing row means to the CALLER differs (gate refusal vs
-    skip-the-fate-write)."""
+    when nothing PENDING exists (stale keyboard). Shared by both group ✅
+    press gates (doctor + lab; ✏️/◀ retired in groups — F2-53 §5) — the
+    resolve rule is identical either way."""
     row: ProposalRow | None = None
     pid = data.get("pending_proposal_id")
     if pid:

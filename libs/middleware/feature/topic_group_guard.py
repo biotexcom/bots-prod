@@ -112,12 +112,10 @@ class TopicGroupGuard(BaseMiddleware):
             # the is_bot branch). The three groups grant can_delete_messages
             # (verified live 2026-07-24); a rights loss pages ONCE per chat.
             assert msg.bot is not None
-            spawn_service_delete(msg.bot, msg.chat.id, msg.message_id)
-            logger.info(
-                "group_service_message_deleted",
-                chat_id=msg.chat.id,
-                message_id=msg.message_id,
-                content_type=msg.content_type,
+            # `group_service_message_deleted` is logged by the delete task on
+            # actual success (post-work 2026-07-25 — no claim before the fact).
+            spawn_service_delete(
+                msg.bot, msg.chat.id, msg.message_id, str(msg.content_type)
             )
             return None
         if (msg.from_user is not None and msg.from_user.is_bot) or (
