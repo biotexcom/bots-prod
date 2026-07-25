@@ -159,6 +159,56 @@ If the final verification FAILS, the script prints the backup file name — show
 the owner; restoring is `sudo cp <backup> <volume>/.credentials.json` on prod
 plus `chown 1001:1001` + `chmod 600`. Do not attempt anything else.
 
+## 6. Parallel sessions on BOTH subscriptions (second config dir)
+
+Purpose: run two LAB terminal sessions at the same time, one billing each
+subscription — rate limits are per-account, so this doubles the headroom.
+Built + live-verified 2026-07-25.
+
+Mechanism: a PERSISTENT second config dir `/root/.claude-ruslan/` holds the
+`ruslan` key; everything else (skills, plugins, projects/memory, commands,
+settings, global CLAUDE.md) is symlinked to `/root/.claude/`, so both sessions
+share one estate. The main dir keeps billing whatever profile is `active`
+(normally `uzbekistan`), and the dev bot's own Claude calls bill the main dir.
+
+```
+# One-time creation (or re-creation after the dir is lost)
+mkdir -p /root/.claude-ruslan && cd /root/.claude-ruslan
+cp /root/.claude-accounts/ruslan/credentials.json .credentials.json
+chmod 600 .credentials.json
+for item in skills plugins projects commands CLAUDE.md english-practice.md settings.json; do
+  ln -sfn /root/.claude/$item $item
+done
+cp /root/.claude.json /root/.claude-ruslan/.claude.json   # skips first-run onboarding
+
+# Launch a session on ruslan (any tmux window)
+CLAUDE_CONFIG_DIR=/root/.claude-ruslan claude
+
+# Proof of who a dir bills (works for either dir; expect the matching e-mail)
+curl -s https://api.anthropic.com/api/oauth/profile \
+  -H "Authorization: Bearer $(jq -r .claudeAiOauth.accessToken /root/.claude-ruslan/.credentials.json)" \
+  -H "anthropic-beta: oauth-2025-04-20" | jq -r .account.email
+```
+
+Rules while this scheme is in use:
+- **Do NOT run `switch ruslan` on the main dir.** The LIVE ruslan key now
+  rotates inside `/root/.claude-ruslan/`; the store copy in
+  `/root/.claude-accounts/ruslan/` goes stale after the first rotation, and
+  installing it would activate a dead key (see Design notes: copies rotate
+  each other's refresh tokens to death). The main dir stays on `uzbekistan`.
+- **If the ruslan dir's key dies** (401 from the proof call): redo section 4
+  for `ruslan` (login relay + `import-login`), then copy the fresh key into
+  the dir: `cp /root/.claude-accounts/ruslan/credentials.json
+  /root/.claude-ruslan/.credentials.json && chmod 600
+  /root/.claude-ruslan/.credentials.json`.
+- **Retiring the scheme** (back to single-account switching): save the live
+  key first — `cp /root/.claude-ruslan/.credentials.json
+  /root/.claude-accounts/ruslan/credentials.json` — then remove
+  `/root/.claude-ruslan/`. Only after that is `switch ruslan` safe again.
+- `.credentials.json` and `.claude.json` in the second dir are COPIES on
+  purpose, never symlinks (the CLI's atomic-rename refresh would replace a
+  symlink; a shared `.claude.json` would mix account blocks).
+
 ## Troubleshooting
 
 - **`switch` refused: no stored key** → section 4 for that profile.
