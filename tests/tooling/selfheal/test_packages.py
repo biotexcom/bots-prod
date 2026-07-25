@@ -12,6 +12,7 @@ import pytest_asyncio
 from tooling.selfheal import packages
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.packages import (
+    BackupOutcome,
     backup_plugin_data,
     cli_version,
     marketplace_drift,
@@ -407,6 +408,13 @@ async def test_auto_apply_lane_records_a_held_update_when_doors_are_open(
     ]
     assert {r["outcome"] for r in rows} == {"held"}
     assert {r["run_id"] for r in rows} == {run_id}
+    # an applied-and-validated update resolves its own proposal row
+    seed_rows = await selfheal_pool.fetch(
+        "SELECT status, action FROM repairs WHERE repair_class = 'package_stale'"
+    )
+    assert len(seed_rows) == 2
+    assert {r["status"] for r in seed_rows} == {"fixed"}
+    assert all("auto-updated by run" in r["action"] for r in seed_rows)
 
 
 async def test_auto_apply_rolls_back_when_the_smoke_test_fails(
@@ -638,9 +646,18 @@ def mem_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     conn.commit()
     conn.close()
     (data / "claude-mem.db-wal").write_text("")
+    (data / "claude-mem.db-shm").write_text("")
     (data / "backfill.json").write_text("{}")
+    # The real ~/.claude-mem keeps a SECOND live sqlite inside chroma/ — the
+    # backup must WAL-snapshot it at depth, not raw-copy the directory.
     (data / "chroma").mkdir()
     (data / "chroma" / "segment").write_text("vectors")
+    nested = sqlite3.connect(data / "chroma" / "chroma.sqlite3")
+    nested.execute("CREATE TABLE v (y)")
+    nested.execute("INSERT INTO v VALUES (7)")
+    nested.commit()
+    nested.close()
+    (data / "chroma" / "chroma.sqlite3-wal").write_text("")
     monkeypatch.setitem(packages._PLUGIN_DATA_DIRS, "claude-mem@thedotmack", data)
     return data
 
@@ -650,34 +667,50 @@ def test_backup_plugin_data_snapshots_db_dirs_and_files(
 ) -> None:
     backups = tmp_path / "backups"
 
-    assert backup_plugin_data("claude-mem@thedotmack", backups_dir=backups) is True
+    outcome = backup_plugin_data("claude-mem@thedotmack", backups_dir=backups)
 
+    assert outcome.ok is True
     snapshots = list((backups / "plugin-data" / "claude-mem@thedotmack").iterdir())
     assert len(snapshots) == 1
     snap = snapshots[0]
+    assert outcome.snapshot == str(snap)  # the ledger-recorded path is real
     copied = sqlite3.connect(snap / "claude-mem.db")
     assert copied.execute("SELECT count(*) FROM t").fetchone()[0] == 1
     copied.close()
     assert (snap / "backfill.json").exists()
     assert (snap / "chroma" / "segment").read_text() == "vectors"
-    assert not (snap / "claude-mem.db-wal").exists()  # sidecars never copied
+    # the nested chroma db is a VALID sqlite copy, not a raw byte copy
+    nested = sqlite3.connect(snap / "chroma" / "chroma.sqlite3")
+    assert nested.execute("SELECT y FROM v").fetchone()[0] == 7
+    assert nested.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    nested.close()
+    # sidecars never copied — at any depth
+    assert not (snap / "claude-mem.db-wal").exists()
+    assert not (snap / "claude-mem.db-shm").exists()
+    assert not (snap / "chroma" / "chroma.sqlite3-wal").exists()
 
 
-def test_backup_plugin_data_prunes_to_the_last_two_snapshots(
+def test_backup_plugin_data_prunes_keeping_the_newest_two_snapshots(
     mem_data_dir: Path, tmp_path: Path
 ) -> None:
     backups = tmp_path / "backups"
-    for _ in range(3):
-        assert backup_plugin_data("claude-mem@thedotmack", backups_dir=backups)
-
     home = backups / "plugin-data" / "claude-mem@thedotmack"
-    assert len(list(home.iterdir())) == 2
+    created: list[str] = []
+    for _ in range(3):
+        before = {p.name for p in home.iterdir()} if home.exists() else set()
+        assert backup_plugin_data("claude-mem@thedotmack", backups_dir=backups).ok
+        after = {p.name for p in home.iterdir()}
+        created.extend(after - before)
+
+    # the survivors are exactly the two NEWEST snapshots, oldest is gone
+    assert {p.name for p in home.iterdir()} == set(sorted(created)[-2:])
 
 
 def test_backup_plugin_data_is_true_for_plugins_without_data(
     tmp_path: Path,
 ) -> None:
-    assert backup_plugin_data("hookify@official", backups_dir=tmp_path) is True
+    outcome = backup_plugin_data("hookify@official", backups_dir=tmp_path)
+    assert outcome.ok is True and outcome.snapshot is None
     assert not (tmp_path / "plugin-data").exists()
 
 
@@ -689,7 +722,7 @@ def test_backup_plugin_data_fails_on_an_unreadable_db(
     (mem_data_dir / "claude-mem.db").write_text("not a database at all")
     backups = tmp_path / "backups"
 
-    assert backup_plugin_data("claude-mem@thedotmack", backups_dir=backups) is False
+    assert backup_plugin_data("claude-mem@thedotmack", backups_dir=backups).ok is False
     home = backups / "plugin-data" / "claude-mem@thedotmack"
     assert not home.exists() or list(home.iterdir()) == []  # no torn snapshot kept
 
@@ -704,7 +737,9 @@ async def test_update_is_skipped_when_the_backup_fails(
 ) -> None:
     monkeypatch.setattr(packages, "marketplace_drift", lambda clone: 3)
     monkeypatch.setattr(
-        packages, "backup_plugin_data", lambda plugin_id, *, backups_dir: False
+        packages,
+        "backup_plugin_data",
+        lambda plugin_id, *, backups_dir: BackupOutcome(ok=False),
     )
     run_id = await store.insert_run(run_type="manual", triggered_by="test")
 
@@ -722,3 +757,69 @@ async def test_update_is_skipped_when_the_backup_fails(
     assert await selfheal_pool.fetchval("SELECT count(*) FROM package_updates") == 0
     # the drift still becomes a proposal — only the auto-apply is withheld
     assert summary.proposals == 2
+
+
+async def test_refresh_repair_seed_never_touches_a_retired_row(
+    store: SelfhealStore,
+) -> None:
+    from tooling.selfheal.model import FoundBy, RepairStatus
+    from tooling.selfheal.store import RepairSeed
+
+    inserted = await store.insert_repair_seed(
+        RepairSeed(
+            seed_key="pkg-x@m",
+            found_by=FoundBy.CHECKER,
+            repair_class="package_stale",
+            red_evidence="x@m is 3 commit(s) behind",
+            status=RepairStatus.PROPOSAL,
+        )
+    )
+    assert inserted is not None
+    await store._pool.execute(
+        "UPDATE repairs SET status = 'owner_reviewed' WHERE id = $1", inserted
+    )
+
+    refreshed = await store.refresh_repair_seed(
+        seed_key="pkg-x@m", red_evidence="x@m is 9 commit(s) behind", meta_patch={}
+    )
+
+    assert refreshed is False
+    row = await store._pool.fetchrow("SELECT status, red_evidence FROM repairs")
+    assert row["status"] == "owner_reviewed"  # retired stays as the owner left it
+    assert row["red_evidence"] == "x@m is 3 commit(s) behind"
+
+
+async def test_propose_uses_the_installed_sha_against_the_clone_tip(
+    store: SelfhealStore,
+    selfheal_pool: asyncpg.Pool,
+    tmp_path: Path,
+    claude_shim: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The fallback reports 0 for every clone, so any proposal here can only
+    # come from plugin_drift's installed-sha..HEAD measurement.
+    monkeypatch.setattr(packages, "marketplace_drift", lambda clone: 0)
+    root = tmp_path / "plugins-real-clone"
+    (root / "marketplaces").mkdir(parents=True)
+    first, _tip = _seed_git_repo(root / "marketplaces" / "claude-plugins-official")
+    (root / "marketplaces" / "context7-marketplace").mkdir()
+    shape = json.loads(json.dumps(_LIVE_SHAPE))
+    shape["plugins"]["skill-creator@claude-plugins-official"][0]["gitCommitSha"] = first
+    (root / "installed_plugins.json").write_text(json.dumps(shape))
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+
+    summary = await propose_updates(
+        selfheal_pool,
+        store,
+        plugins_dir=root,
+        run_id=run_id,
+        doors="closed",
+        claude_bin=str(claude_shim),
+        backups_dir=tmp_path / "backups",
+    )
+
+    assert summary.proposals == 1  # skill-creator only; context7 fell back to 0
+    row = await selfheal_pool.fetchrow("SELECT red_evidence, meta FROM repairs")
+    assert "is 1 commit(s) behind" in row["red_evidence"]
+    assert row["meta"]["seed_key"] == "pkg-skill-creator@claude-plugins-official"
+    assert row["meta"]["measured_by"] == "installed_sha"

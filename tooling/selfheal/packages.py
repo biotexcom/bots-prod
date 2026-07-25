@@ -89,6 +89,19 @@ class UpdateSummary:
     updated: int = 0
 
 
+@dataclass(frozen=True, slots=True)
+class BackupOutcome:
+    """Whether an update may proceed, and where the insurance snapshot is.
+
+    The snapshot is deliberately restore-by-hand insurance (an automatic
+    restore of a possibly-live data dir is riskier than the failure it
+    would fix); recording its path on the update row makes it findable.
+    """
+
+    ok: bool
+    snapshot: str | None = None
+
+
 def _run(
     args: list[str], *, cwd: Path | None = None, timeout: int = _SUBPROCESS_TIMEOUT_S
 ) -> subprocess.CompletedProcess[str]:
@@ -260,43 +273,60 @@ def _prune_snapshots(root: Path, *, keep: int) -> None:
         shutil.rmtree(stale, ignore_errors=True)
 
 
-def backup_plugin_data(plugin_id: str, *, backups_dir: Path) -> bool:
-    """Snapshot a plugin's user-data dir; True means "safe to update".
+#: SQLite files (any depth — claude-mem keeps a second live db in chroma/).
+_SQLITE_SUFFIXES = (".db", ".sqlite", ".sqlite3")
+#: Their transient sidecars — never copied; the backup API folds WAL in.
+_SQLITE_SIDECARS = tuple(
+    f"{suffix}{side}" for suffix in _SQLITE_SUFFIXES for side in ("-wal", "-shm")
+)
+
+
+def backup_plugin_data(plugin_id: str, *, backups_dir: Path) -> BackupOutcome:
+    """Snapshot a plugin's user-data dir before its update.
 
     Plugins outside `_PLUGIN_DATA_DIRS` carry no user data — nothing to
-    lose, True. A plugin WITH a data dir gets a timestamped snapshot under
-    `<backups_dir>/plugin-data/<id>/`; live `.db` files go through the
-    SQLite backup API (a raw copy of a WAL db can be torn), `-wal`/`-shm`
-    sidecars are skipped, everything else is copied as-is. A failed
-    snapshot returns False — the caller MUST skip the update.
+    lose, ok. A plugin WITH a data dir gets a timestamped snapshot under
+    `<backups_dir>/plugin-data/<id>/`. The walk is RECURSIVE and every
+    SQLite file at any depth goes through the backup API — claude-mem's
+    chroma/ holds a second live db, and a raw copy of a WAL db can be
+    torn; sidecars are skipped, everything else is copied as-is. A failed
+    snapshot returns ok=False — the caller MUST skip the update. The
+    snapshot is MANUAL-restore insurance (nothing auto-restores it); its
+    path rides the update ledger row so an operator can find it.
     """
     data_dir = _PLUGIN_DATA_DIRS.get(plugin_id)
     if data_dir is None:
-        return True
+        return BackupOutcome(ok=True)
     if not data_dir.is_dir():
         logger.warning("plugin_data_dir_missing", plugin=plugin_id, path=str(data_dir))
-        return True
+        return BackupOutcome(ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%d-%H%M%S-%f")
     home = backups_dir / "plugin-data" / plugin_id
     dest = home / stamp
     try:
         dest.mkdir(parents=True, exist_ok=True)
-        for item in data_dir.iterdir():
-            if item.name.endswith((".db-wal", ".db-shm")):
+        for item in sorted(data_dir.rglob("*")):
+            target = dest / item.relative_to(data_dir)
+            if item.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+            elif item.name.endswith(_SQLITE_SIDECARS):
                 continue
-            if item.suffix == ".db":
-                _sqlite_snapshot(item, dest / item.name)
-            elif item.is_dir():
-                shutil.copytree(item, dest / item.name)
+            elif item.suffix in _SQLITE_SUFFIXES:
+                _sqlite_snapshot(item, target)
             else:
-                shutil.copy2(item, dest / item.name)
+                shutil.copy2(item, target)
     except (OSError, sqlite3.Error) as exc:
         logger.warning("plugin_data_backup_failed", plugin=plugin_id, error=str(exc))
         shutil.rmtree(dest, ignore_errors=True)
-        return False
-    _prune_snapshots(home, keep=_SNAPSHOTS_KEPT)
+        return BackupOutcome(ok=False)
+    try:
+        _prune_snapshots(home, keep=_SNAPSHOTS_KEPT)
+    except OSError as exc:
+        # The snapshot itself is good — a failed prune must not skip the
+        # update, and must never escape (a package check never fails the run).
+        logger.warning("plugin_snapshot_prune_failed", plugin=plugin_id, error=str(exc))
     logger.info("plugin_data_backed_up", plugin=plugin_id, dest=str(dest))
-    return True
+    return BackupOutcome(ok=True, snapshot=str(dest))
 
 
 def _validate_plugin(claude_bin: str, install_path: str) -> bool:
@@ -386,8 +416,14 @@ async def _apply_update(
     drift: int,
     claude_bin: str,
     run_id: int,
+    snapshot: str | None = None,
 ) -> bool:
-    """Update one plugin, smoke-test it, roll back when it goes red (D23)."""
+    """Update one plugin, smoke-test it, roll back when it goes red (D23).
+
+    `snapshot` is the pre-update data snapshot's path (when the plugin has
+    one) — recorded on BOTH outcomes so a manual restore never starts with
+    an archaeology dig.
+    """
     try:
         updated = _run([claude_bin, "plugin", "update", plugin.plugin_id])
     except (OSError, subprocess.SubprocessError) as exc:
@@ -413,7 +449,11 @@ async def _apply_update(
             verified_by="claude plugin validate --strict",
             outcome="held",
             run_id=run_id,
-            meta={"drift": drift, "marketplace": plugin.marketplace},
+            meta={
+                "drift": drift,
+                "marketplace": plugin.marketplace,
+                "data_snapshot": snapshot,
+            },
         )
         logger.info("package_update_held", plugin=plugin.plugin_id, drift=drift)
         return True
@@ -450,9 +490,12 @@ async def _apply_update(
             "marketplace": plugin.marketplace,
             "reinstalled": reinstalled,
             "disabled": disabled,
+            "data_snapshot": snapshot,
         },
     )
-    logger.warning("package_update_rolled_back", plugin=plugin.plugin_id)
+    logger.warning(
+        "package_update_rolled_back", plugin=plugin.plugin_id, data_snapshot=snapshot
+    )
     return False
 
 
@@ -481,10 +524,15 @@ async def propose_updates(
         # tip — works for every marketplace, remote or not. Fallback: the
         # clone against its own upstream (pre-2026-07-25 behaviour).
         drift = plugin_drift(clone_path, plugin.git_sha)
+        # The two measures are NOT the same number — tag which one produced
+        # this row, since refresh-in-place lets a fallback reading overwrite
+        # a per-plugin one on a later run.
+        measured_by = "installed_sha"
         if drift is None:
             if clone not in drift_by_clone:
                 drift_by_clone[clone] = marketplace_drift(clone_path)
             drift = drift_by_clone[clone]
+            measured_by = "clone_upstream"
         if not drift:  # None (unknowable) or 0 (current)
             continue
 
@@ -493,6 +541,7 @@ async def propose_updates(
             run_id=run_id,
             plugin=plugin.plugin_id,
             drift=drift,
+            measured_by=measured_by,
         )
         # The seed_key is the plugin identity ALONE: baking the drift count in
         # minted a fresh "new" proposal every run as the count grew (owner
@@ -511,7 +560,12 @@ async def propose_updates(
                 red_evidence=evidence,
                 status=RepairStatus.PROPOSAL,
                 artifact_path=plugin.registry_path,
-                meta={"run_id": run_id, "drift": drift, "marketplace": clone},
+                meta={
+                    "run_id": run_id,
+                    "drift": drift,
+                    "marketplace": clone,
+                    "measured_by": measured_by,
+                },
             )
         )
         if inserted is not None:
@@ -520,12 +574,17 @@ async def propose_updates(
             await store.refresh_repair_seed(
                 seed_key=seed_key,
                 red_evidence=evidence,
-                meta_patch={"run_id": run_id, "drift": drift},
+                meta_patch={
+                    "run_id": run_id,
+                    "drift": drift,
+                    "measured_by": measured_by,
+                },
             )
 
         if doors != "open":
             continue
-        if not backup_plugin_data(plugin.plugin_id, backups_dir=backups_dir):
+        backup = backup_plugin_data(plugin.plugin_id, backups_dir=backups_dir)
+        if not backup.ok:
             logger.warning(
                 "package_update_skipped_backup_failed", plugin=plugin.plugin_id
             )
@@ -536,8 +595,18 @@ async def propose_updates(
             drift=drift,
             claude_bin=claude_bin,
             run_id=run_id,
+            snapshot=backup.snapshot,
         ):
             updated += 1
+            # The applied-and-validated update resolves this seed's own
+            # proposal row — otherwise it would sit "N behind" forever.
+            await store.resolve_repair_seed(
+                seed_key=seed_key,
+                action=(
+                    f"auto-updated by run {run_id}; validated by "
+                    "'claude plugin validate --strict'"
+                ),
+            )
 
     summary = UpdateSummary(proposals=proposals, updated=updated)
     logger.info(

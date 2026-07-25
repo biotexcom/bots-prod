@@ -232,6 +232,21 @@ class SelfhealStore:
         )
         return row_id is not None
 
+    async def resolve_repair_seed(self, *, seed_key: str, action: str) -> bool:
+        """Close a seed's proposal row after the machine itself resolved it.
+
+        The applied-and-validated auto-update IS the fix, so the row moves
+        to `fixed` (it then sits in the owner's unreviewed-fixed queue like
+        any other machine fix) instead of lingering as a stale proposal.
+        """
+        row_id: int | None = await self._pool.fetchval(
+            "UPDATE repairs SET status = 'fixed', action = $2, updated_at = now() "
+            "WHERE meta ->> 'seed_key' = $1 AND status = 'proposal' RETURNING id",
+            seed_key,
+            sanitize_for_db(action),
+        )
+        return row_id is not None
+
     async def insert_metric(
         self,
         *,
