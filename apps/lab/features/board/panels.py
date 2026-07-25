@@ -25,6 +25,7 @@ from apps.lab.models.enums import LabProgram
 AFC_SLOT_ID = "us_pelvis_afc"  # donor pelvic УЗИ with antral-follicle count
 ANKETA_SLOT_ID = "anketa"  # регистратура paper questionnaire (multi-page document)
 BLOOD_SLOT_ID = "blood_group_rh"  # group + Rh — feeds contacts.blood_type
+UZI_VIDEO_SLOT_ID = "uzi_video"  # F2-56: ONE mandatory УЗИ video per send
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +65,7 @@ _AFC_PELVIS_ITEM = _us(
     "Kichik tos UZI + antral follikulalar soni",
     "УЗИ малого таза + подсчёт антральных фолликулов",
 )
+_UZI_VIDEO_ITEM = _us(UZI_VIDEO_SLOT_ID, "UZI videosi", "Видео УЗИ")
 
 _SURROGATE: tuple[PanelItem, ...] = (
     _a("cbc_esr", "Umumiy qon tahlili + EChT", "Общий анализ крови + СОЭ"),
@@ -107,6 +109,7 @@ _SURROGATE: tuple[PanelItem, ...] = (
     ),
     _us("us_thyroid", "Qalqonsimon bez UZI", "УЗИ щитовидной железы"),
     _us("us_breast", "Ko'krak bezlari UZI", "УЗИ молочных желёз"),
+    _UZI_VIDEO_ITEM,
     _ANKETA_ITEM,
 )
 
@@ -121,6 +124,7 @@ _DONOR: tuple[PanelItem, ...] = (
     _a("syphilis", "Zaxm (sifilis)", "Сифилис"),
     _a("infection_smears", "Infeksiyalarga surtmalar", "Мазки на инфекции"),
     _us("us_breast", "Ko'krak bezlari UZI", "УЗИ молочных желёз"),
+    _UZI_VIDEO_ITEM,
     _ANKETA_ITEM,
 )
 

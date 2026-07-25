@@ -33,7 +33,7 @@ from structlog.contextvars import bound_contextvars
 from apps.lab.config import LabConfig
 from apps.lab.features.board.card_ops import edit_card_caption
 from apps.lab.features.board.intake_render import file_reply
-from apps.lab.features.board.panels import BLOOD_SLOT_ID
+from apps.lab.features.board.panels import BLOOD_SLOT_ID, UZI_VIDEO_SLOT_ID
 from apps.lab.features.board.render import force_uz, jump_url_for
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabEventType
@@ -1528,10 +1528,12 @@ def _build_prompt(
         lines += [
             "INPUT:",
             f"An ultrasound video (file_id={file_id}) arrived. Read it with "
-            "read_file: is this an ultrasound, and which region? Then call "
-            f"record_analysis with send_id={send.id}, file_id={file_id} (echo this "
-            "exact id so the reply attaches to the video), is_ultrasound=<your "
-            "judgment>, and the matching УЗИ slot(s). If it is NOT an ultrasound, "
+            "read_file: is this an ultrasound? Then call record_analysis with "
+            f"send_id={send.id}, file_id={file_id} (echo this exact id so the "
+            f"reply attaches to the video), is_ultrasound=<your judgment>, and "
+            f"slots=[{{'panel_item': '{UZI_VIDEO_SLOT_ID}', ...}}] — the video "
+            "ALWAYS fills this ONE slot, never a per-zone one (the paper "
+            "forms cover the zones separately). If it is NOT an ultrasound, "
             "set is_ultrasound=false.",
         ]
     else:

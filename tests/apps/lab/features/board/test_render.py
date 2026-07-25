@@ -29,10 +29,11 @@ def test_panel_counts() -> None:
     # individual-analysis granularity. LAB2 (design §2.2) splits the surrogate
     # ultrasound battery into 5 specific УЗИ sub-slots (was one grouped line),
     # so surrogate +4 (29→33) and surrogate_donor +4 (32→36); donor's 2
-    # ultrasounds were already separate lines (count unchanged).
-    assert len(panel_items(LabProgram.SURROGATE)) == 34
-    assert len(panel_items(LabProgram.SURROGATE_DONOR)) == 36
-    assert len(panel_items(LabProgram.DONOR)) == 11
+    # ultrasounds were already separate lines (count unchanged). F2-56 adds ONE
+    # mandatory uzi_video slot to every program (+1 each: 34/36/11 → 35/37/12).
+    assert len(panel_items(LabProgram.SURROGATE)) == 35
+    assert len(panel_items(LabProgram.SURROGATE_DONOR)) == 37
+    assert len(panel_items(LabProgram.DONOR)) == 12
 
 
 def test_base_caption_states(make_lab_send: Callable[..., LabSend]) -> None:

@@ -12,9 +12,12 @@ import pytest
 import structlog.testing
 from aiogram.exceptions import TelegramNetworkError
 
+from apps.lab.features.board.panels import UZI_VIDEO_SLOT_ID
 from apps.lab.features.board.templates import BoardTemplates
 from apps.lab.models.enums import FileVerdict, LabEventType, LabProgram
+from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import build_initial_snapshot
+from apps.lab.services.lab_intake_service import _build_prompt
 from apps.lab.services.slotting import SlotDecision, SlottingInput
 from libs.core.timezone import now_tashkent
 from libs.files.capture import CaptureResult
@@ -36,6 +39,20 @@ pytestmark = [
 async def _aiter(events: list[StreamEvent]) -> AsyncIterator[StreamEvent]:
     for e in events:
         yield e
+
+
+def test_build_prompt_video_branch_names_the_video_slot(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    # F2-56: the INPUT instructions (not just the STATE "missing:" list, which
+    # already names every unfilled slot including uzi_video) explicitly tell
+    # the model which slot a video fills — closing the ambiguity that let it
+    # target a per-zone slot instead (Clarify 8's root-cause note).
+    send = make_lab_send(program=LabProgram.DONOR)
+    snapshot = build_initial_snapshot(LabProgram.DONOR, None)
+    prompt = _build_prompt(send, snapshot, "video", "f1")
+    input_section = prompt.split("INPUT:", 1)[1]
+    assert f"'{UZI_VIDEO_SLOT_ID}'" in input_section
 
 
 async def test_record_writes_snapshot_and_returns_counts(

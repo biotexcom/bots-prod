@@ -13,22 +13,23 @@ def _ids(program: LabProgram) -> set[str]:
     return {i.id for i in panel_items(program)}
 
 
-def test_surrogate_has_five_distinct_ultrasound_slots() -> None:
+def test_surrogate_has_six_distinct_ultrasound_slots() -> None:
     items = panel_items(LabProgram.SURROGATE)
     us = [i for i in items if i.kind == "ultrasound"]
-    assert len(us) == 5
+    assert len(us) == 6
     assert {i.id for i in us} == {
         "us_pelvis",
         "us_abdomen",
         "us_kidneys_bladder",
         "us_thyroid",
         "us_breast",
+        "uzi_video",
     }
 
 
-def test_donor_has_two_ultrasound_slots() -> None:
+def test_donor_has_three_ultrasound_slots() -> None:
     us = [i for i in panel_items(LabProgram.DONOR) if i.kind == "ultrasound"]
-    assert {i.id for i in us} == {"us_pelvis_afc", "us_breast"}
+    assert {i.id for i in us} == {"us_pelvis_afc", "us_breast", "uzi_video"}
 
 
 def test_surrogate_donor_pelvic_is_afc_variant() -> None:

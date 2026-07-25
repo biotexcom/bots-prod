@@ -9,6 +9,7 @@ from apps.lab.features.board.panels import (
     AFC_SLOT_ID,
     ANKETA_SLOT_ID,
     BLOOD_SLOT_ID,
+    UZI_VIDEO_SLOT_ID,
     panel_items,
 )
 from apps.lab.models.enums import LabProgram
@@ -35,3 +36,7 @@ def test_blood_slot_on_every_program() -> None:
         LabProgram.SURROGATE_DONOR,
         LabProgram.DONOR,
     }
+
+
+def test_uzi_video_slot_on_every_program() -> None:
+    assert _carriers(UZI_VIDEO_SLOT_ID) == set(LabProgram)
