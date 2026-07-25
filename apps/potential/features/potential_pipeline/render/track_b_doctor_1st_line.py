@@ -87,9 +87,10 @@ def build_doctor_1st_lines(
         fmt = format_day_month_short(d, today=today)
         # ф6 §4.2: a conveyor close (approved/cure_first) carries THIS doctor's
         # remaining plan in the expandable; legacy ok/treatment_needed stay bare.
-        # When BOTH doctors have remaining steps the merged, attributed plan
-        # rides the DOCTOR_2ND line instead (§4.4-2) — suppress it here so a
-        # doctor-1 step is never printed twice (plain here + attributed there).
+        # When BOTH doctors have remaining steps the MERGED plan rides the
+        # DOCTOR_2ND line instead (§4.4-2) — suppress it here so a doctor-1 step
+        # is never printed twice. (Until fix-4 the merged copy carried per-doctor
+        # labels; F2-08 retired them — the merge itself is unchanged.)
         full_ru = full_uz = ""
         if state.verdict in _CONVEYOR_SUCCESS and not both_remaining:
             full_ru, full_uz = plan_hint_texts(plan.remaining("doctor_1st"))

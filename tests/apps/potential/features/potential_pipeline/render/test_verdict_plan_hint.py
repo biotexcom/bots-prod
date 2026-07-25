@@ -80,7 +80,7 @@ def test_a_hint_carries_no_raw_html_into_the_accordion() -> None:
     assert "&lt;b&gt;" not in rendered
 
 
-def test_unattributed_single_doctor() -> None:
+def test_a_single_doctors_step_keeps_its_icon() -> None:
     steps = (_s(1, "treatment", "doctor_1st", "препараты железа."),)
     ru, _uz = plan_hint_texts(steps)
     assert ru == "🤒 препараты железа."
