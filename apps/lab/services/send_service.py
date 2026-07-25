@@ -8,7 +8,6 @@ of truth; this service keeps the Telegram board card in sync with it.
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Awaitable
 from datetime import date
 from typing import TYPE_CHECKING
@@ -18,12 +17,8 @@ import structlog
 from aiogram.exceptions import (
     TelegramBadRequest,
     TelegramForbiddenError,
-    TelegramNetworkError,
     TelegramNotFound,
-    TelegramRetryAfter,
-    TelegramServerError,
 )
-from redis.exceptions import RedisError
 from structlog.contextvars import bound_contextvars
 
 from apps.lab.config import LabConfig
@@ -33,8 +28,6 @@ from apps.lab.features.board.card_ops import (
     post_card_photo,
 )
 from apps.lab.features.board.render import (
-    PROGRAM_TOPIC_ICON,
-    card_keyboard,
     force_uz,
     jump_link,
     program_emoji,
@@ -56,26 +49,6 @@ if TYPE_CHECKING:
     from apps.lab.services.board_service import BoardService
 
 logger = structlog.get_logger(__name__)
-
-# Strong-ref set so the eager-topic anchor f&f tasks aren't GC'd mid-flight
-# (async-python-patterns); the done-callback discards + surfaces any escaped fault.
-_ANCHOR_TASKS: set[asyncio.Task[None]] = set()
-
-
-def _log_anchor_task(task: asyncio.Task[None]) -> None:
-    if task.cancelled():
-        return
-    exc = task.exception()
-    if exc is not None:
-        # post_topic_anchor's card edits swallow benign _EDIT_ERRORS; anything
-        # reaching here is an unexpected fault that must hit the error topic.
-        logger.error("lab_topic_anchor_task_failed", error=str(exc), exc_info=exc)
-
-
-async def drain_pending_anchor_tasks() -> None:
-    """Await the eager-topic anchor f&f tasks (E2E teardown — testing.md §21)."""
-    if _ANCHOR_TASKS:
-        await asyncio.gather(*_ANCHOR_TASKS, return_exceptions=True)
 
 
 class SendService:
@@ -183,106 +156,20 @@ class SendService:
             board_message_id = msg.message_id
             await self._repo.set_board_message_id(send_id, board_message_id)
             logger.info("lab_send_surface_posted", send_id=send_id, resumed=resumed)
-        if send.topic_thread_id is None:
-            await self._maybe_eager_topic(
-                send,
-                cfg,
-                snapshot,
-                manager,
-                board_message_id=board_message_id,
-            )
-
-    async def _maybe_eager_topic(
-        self,
-        send: LabSend,
-        cfg: LabConfig,
-        snapshot: LabSnapshot,
-        manager: str | None,
-        *,
-        board_message_id: int,
-    ) -> None:
-        """Item 6: eagerly create the personal topic on the fast path so the board
-        card's 📂 greens the instant the girl is sent; the heavy passport-card body
-        (pin + header) is deferred to a supervised f&f anchor. Any Telegram failure
-        degrades to the lazy 🔵 button — the send NEVER fails on eager-create."""
-        if self._board is None:
-            return
-        try:
-            thread_id = await self._topics.ensure_personal_topic(
-                group_id=cfg.group_id,
-                key=f"send:{send.id}",
-                name=topic_title(
-                    send,
-                    passport_name=snapshot.passport_name,
-                    manager=manager,
-                    collected=snapshot.collected,
-                ),
-                icon_custom_emoji_id=PROGRAM_TOPIC_ICON[send.program],
-            )
-            await self._repo.set_topic_thread(
-                send.id, thread_id, restored=False, created_by=0
-            )
-        except (
-            TelegramBadRequest,
-            TelegramForbiddenError,
-            TelegramRetryAfter,
-            TelegramNetworkError,
-            TelegramServerError,
-        ) as exc:
-            # RetryAfter is normally absorbed by GroupSender's worker; catching it
-            # here is defensive (e.g. the bot lost can_manage_topics). Network/5xx
-            # transients degrade too — the send is already committed and the card
-            # posted, so an escape here would fail the WHOLE producer tool call
-            # AFTER the lab side went live (cross-system divergence + a retried
-            # send_to_lab = duplicate send). The lazy 🔵 press retries creation.
-            logger.warning("lab_topic_eager_failed", send_id=send.id, error=exc.message)
-            return
-        except (RedisError, TimeoutError) as exc:
-            # ensure_personal_topic's topic-key cache/lock lives in Redis. Redis
-            # down = infra incident (error topic must see it), but the committed
-            # send still must not fail — same lazy-🔵 degradation.
-            logger.exception("lab_topic_eager_failed", send_id=send.id, error=str(exc))
-            return
-        logger.info("lab_topic_eager_created", send_id=send.id, thread_id=thread_id)
-        # Defer the heavy anchor body (pinned card + pin + header id). The thread is
-        # already bound above (early) — the anchor never re-binds, so topic_created
-        # fired exactly once.
-        task = asyncio.create_task(
-            self._board.post_topic_anchor(
-                send, cfg, thread_id, snapshot, manager, restored=False
-            )
-        )
-        _ANCHOR_TASKS.add(task)
-        task.add_done_callback(_ANCHOR_TASKS.discard)
-        task.add_done_callback(_log_anchor_task)
-        # Green the board 📂 now (the topic EXISTS) — best-effort; a repaint miss
-        # self-heals when the operator presses (on_topic repaints on open).
-        force_uz()
-        jump_url = jump_link(cfg.group_id, thread_id)
-        try:
-            await self._sender.edit_message_reply_markup(
-                cfg.group_id,
-                board_message_id,
-                card_keyboard(
-                    send,
-                    place="board",
-                    expanded=False,
-                    collected=snapshot.collected,
-                    jump_url=jump_url,
-                ),
-            )
-        except (TelegramBadRequest, TelegramNotFound, TelegramForbiddenError) as exc:
-            # Never silent: a malformed keyboard would otherwise hide forever
-            # behind the self-heal (on_topic repaints via a DIFFERENT path).
-            logger.warning(
-                "lab_board_green_repaint_failed", send_id=send.id, error=exc.message
-            )
 
     async def mark_came(self, send_id: int, *, operator_id: int) -> None:
         logger.info("lab_came_started", send_id=send_id)
         await self._repo.mark_came(send_id, created_by=operator_id)
         send = await self._repo.get(send_id)
         assert send is not None
+        if send.topic_thread_id is None and self._board is not None:
+            # F2-32 trigger #1 ("Keldi"): the topic is no longer created eagerly
+            # at send time — arrival lazily opens it via the existing
+            # create/rebuild method (the SAME one the blue Mavzu button and the
+            # sweep-rebuild press already use, item 4's non-forced load).
+            await self._board.open_topic(send_id, operator_id=operator_id)
+            send = await self._repo.get(send_id)  # re-fetch: open_topic set the thread
+            assert send is not None
         cfg = self._registry[send.lab_id]
         await self._edit_board_card(cfg.group_id, send)
         if send.topic_thread_id is not None:

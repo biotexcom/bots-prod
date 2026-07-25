@@ -14,7 +14,7 @@ import pytest
 from apps.lab.models.enums import LabProgram
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
-from apps.lab.services.send_service import SendService, drain_pending_anchor_tasks
+from apps.lab.services.send_service import SendService
 from libs.topics.topic_service import TopicService
 from tests.apps.lab.scenarios.conftest import GROUP_ID
 from tests.mock_server import MockTelegramBot
@@ -26,15 +26,15 @@ pytestmark = [
 
 
 async def _create_send(bot: MockTelegramBot, program: LabProgram) -> int:
+    # F2-32: create_send posts ONLY the board card — no personal topic yet
+    # (the topic is created lazily by one of the 3 triggers: Keldi / first
+    # delivered question / the blue Mavzu button).
     container = bot._lab_container  # type: ignore[attr-defined]
     async with container() as rc:
         svc: SendService = await rc.get(SendService)
         sid = await svc.create_send(
             lab_id=7, program=program, passport_file_id="passport-file"
         )
-    # item 6: create_send launches a f&f anchor that posts the pinned topic card —
-    # drain it so the personal topic + its card exist deterministically.
-    await drain_pending_anchor_tasks()
     return sid
 
 
@@ -50,7 +50,8 @@ async def test_lifecycle_came(
     lab_e2e_bot: MockTelegramBot, test_pool: asyncpg.Pool
 ) -> None:
     sid = await _create_send(lab_e2e_bot, LabProgram.SURROGATE)
-    # the ANNOUNCED board card now carries 📋 + 📂 Mavzu (eager, item 6) + ✅ + ❌.
+    # the ANNOUNCED board card carries 📋 + 📂 Mavzu (blue callback, no topic
+    # yet) + ✅ + ❌ — the button exists regardless of eager vs lazy creation.
     board_card = lab_e2e_bot.chat_state.find_message_with_button(
         lab_e2e_bot.chat_id, "✅ Keldi"
     )
@@ -63,11 +64,13 @@ async def test_lifecycle_came(
 
     send = await LabRepository(test_pool).get(sid)
     assert send is not None and send.status == "arrived"
-    # eager topic emits topic_created at send time (design §4.6), before came.
+    # F2-32 trigger #1: "Keldi" lazily opens the topic AFTER the arrival status
+    # transition commits — came, then topic_created (the reverse of the old
+    # eager-at-send order).
     assert await _event_types(test_pool, sid) == [
         "announced",
-        "topic_created",
         "came",
+        "topic_created",
     ]
 
 
@@ -111,8 +114,8 @@ async def test_topic_create_then_rebuild(
     await lab_e2e_bot.click_button_by_text("✅ Keldi")
     await lab_e2e_bot.click_button_by_text("✅ Ha, keldi")
 
-    # item 6: the personal topic was created EAGERLY at send time (no press needed);
-    # the board 📂 is already a live green jump-link.
+    # F2-32: the "Keldi" press just above lazily created the topic; the board
+    # 📂 is now a live green jump-link.
     assert "topic_created" in await _event_types(test_pool, sid)
 
     # simulate a sweep: delete the topic + NULL the DB thread + clear the cache
@@ -259,8 +262,8 @@ async def test_program_variants_list(
 
     assert len(panel_items(program)) == expected
     await _create_send(lab_e2e_bot, program)
-    # Two cards now carry 📋 (board + eager topic pinned card). Toggle the BOARD
-    # card specifically (the one with ✅ Keldi) and re-read it by id.
+    # F2-32: only the board card exists at this point (no topic yet). Toggle it
+    # specifically (the one with ✅ Keldi) and re-read it by id.
     board_card = lab_e2e_bot.chat_state.find_message_with_button(
         lab_e2e_bot.chat_id, "✅ Keldi"
     )

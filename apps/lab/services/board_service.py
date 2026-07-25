@@ -1,10 +1,12 @@
 """BoardService — personal-topic open / rebuild, jump-link, and list toggle.
 
-The personal topic is created EAGERLY at send time (item 6 —
-`SendService._maybe_eager_topic`); the `📂 Топик` press is the rebuild/fallback
-path. The DB is the truth: if Telegram/Redis lost the topic (a sweep), the next
-press rebuilds it 1:1 from `file_id`. A topic that is already live is just
-touched (no re-post). All renders run hard-UZ.
+F2-32: the personal topic is created LAZILY, by whichever of 3 triggers fires
+first — `SendService.mark_came` (Keldi), the first delivered question
+(`deliver_message`'s `open_topic` call), or the board's blue `📂 Mavzu`
+callback — all of them calling `open_topic` below, the SAME create/rebuild
+method. The DB is the truth: if Telegram/Redis lost the topic (a sweep), the
+next trigger rebuilds it 1:1 from `file_id`. A topic that is already live is
+just touched (no re-post). All renders run hard-UZ.
 """
 
 from __future__ import annotations

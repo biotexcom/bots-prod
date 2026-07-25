@@ -10,8 +10,6 @@ import pytest
 import structlog
 from aiogram import Bot
 from aiogram.exceptions import (
-    TelegramBadRequest,
-    TelegramNetworkError,
     TelegramNotFound,
     TelegramRetryAfter,
 )
@@ -24,7 +22,7 @@ from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.board_service import BoardService
-from apps.lab.services.send_service import SendService, drain_pending_anchor_tasks
+from apps.lab.services.send_service import SendService
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import TopicService
 from tests.apps.lab.services.conftest import _instant
@@ -50,12 +48,15 @@ def _service(
     repo: LabRepository,
     bot: Bot,
     topics: TopicService,
+    *,
+    board: BoardService | None = None,
 ) -> SendService:
     return SendService(
         repo=repo,
         sender=GroupSender(bot, sleeper=_instant),
         registry=registry,
         topic_service=topics,
+        board=board,
     )
 
 
@@ -128,16 +129,14 @@ async def test_board_card_post_rides_the_sender(
     repo.set_board_message_id.assert_awaited_once_with(5, 77)
 
 
-async def test_create_send_eager_topic_greens_button(
+async def test_create_send_never_creates_a_topic(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
-    # item 6: create_send eagerly makes the personal topic and greens the board 📂
-    # immediately; the heavy passport-card body is deferred to a f&f anchor.
+    # F2-32: eager topic-at-send is retired — create_send posts ONLY the board
+    # card; the personal topic is created lazily by one of the 3 triggers
+    # (Keldi / first delivered question / the blue Mavzu button).
     repo = AsyncMock(spec=LabRepository)
     repo.create_send.return_value = 5
-    # The just-INSERTED row: no board card yet, and it carries the passport
-    # file_id create_send was called with (ensure_send_surface reads the ROW —
-    # the resume caller has no argument to read from).
     repo.get.return_value = make_lab_send(
         send_id=5,
         lab_id=LAB_ID,
@@ -149,71 +148,18 @@ async def test_create_send_eager_topic_greens_button(
     bot = AsyncMock(spec=Bot)
     bot.send_photo.return_value = MagicMock(message_id=42)
     topics = AsyncMock(spec=TopicService)
-    topics.ensure_personal_topic.return_value = 77
     board = AsyncMock(spec=BoardService)
 
-    svc = SendService(
-        repo=repo,
-        sender=GroupSender(bot, sleeper=_instant),
-        registry=registry,
-        topic_service=topics,
-        board=board,
-    )
+    svc = _service(registry, repo, bot, topics, board=board)
     sid = await svc.create_send(
         lab_id=LAB_ID, program=LabProgram.SURROGATE, passport_file_id="pX"
     )
-    await drain_pending_anchor_tasks()
 
     assert sid == 5
-    repo.set_topic_thread.assert_awaited_once_with(5, 77, restored=False, created_by=0)
-    board.post_topic_anchor.assert_awaited_once()  # heavy body deferred
-    # the board 📂 greened: a URL Mavzu button now sits on the ANNOUNCED card
-    kb = bot.edit_message_reply_markup.await_args.kwargs["reply_markup"]
-    flat = [b for row in kb.inline_keyboard for b in row]
-    assert any(b.url is not None and b.style == "success" for b in flat)
-
-
-async def test_create_send_eager_failure_falls_back(
-    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
-) -> None:
-    # item 6: an eager createForumTopic failure NEVER fails the send — the card
-    # keeps its lazy 🔵 callback Mavzu (first 📂 press rebuilds via open_topic).
-    repo = AsyncMock(spec=LabRepository)
-    repo.create_send.return_value = 5
-    repo.get.return_value = make_lab_send(
-        send_id=5,
-        lab_id=LAB_ID,
-        status="announced",
-        board_message_id=None,
-        passport_file_id="pX",
-    )
-    repo.manager_pseudonym.return_value = None
-    bot = AsyncMock(spec=Bot)
-    bot.send_photo.return_value = MagicMock(message_id=42)
-    topics = AsyncMock(spec=TopicService)
-    topics.ensure_personal_topic.side_effect = TelegramBadRequest(
-        method=MagicMock(), message="not enough rights to manage topics"
-    )
-    board = AsyncMock(spec=BoardService)
-
-    svc = SendService(
-        repo=repo,
-        sender=GroupSender(bot, sleeper=_instant),
-        registry=registry,
-        topic_service=topics,
-        board=board,
-    )
-    with structlog.testing.capture_logs() as logs:
-        sid = await svc.create_send(
-            lab_id=LAB_ID, program=LabProgram.SURROGATE, passport_file_id="pX"
-        )
-    await drain_pending_anchor_tasks()
-
-    assert sid == 5
-    assert any(e["event"] == "lab_topic_eager_failed" for e in logs)
-    board.post_topic_anchor.assert_not_awaited()  # anchor never launched
-    bot.edit_message_reply_markup.assert_not_awaited()  # no green repaint
-    # the initial board card carries the blue callback Mavzu (rebuild-on-press)
+    topics.ensure_personal_topic.assert_not_awaited()
+    board.post_topic_anchor.assert_not_awaited()
+    repo.set_topic_thread.assert_not_awaited()
+    # the initial board card carries the blue callback Mavzu (no topic yet)
     force_uz()
     kb = bot.send_photo.await_args.kwargs["reply_markup"]
     flat = [b for row in kb.inline_keyboard for b in row]
@@ -221,78 +167,51 @@ async def test_create_send_eager_failure_falls_back(
     assert mavzu.url is None and mavzu.callback_data is not None
 
 
-async def test_create_send_eager_network_error_falls_back(
+async def test_mark_came_creates_the_topic_when_none_exists(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
-    # The docstring's contract: the send NEVER fails on eager-create — including
-    # the transient class (network blip / 5xx). An escape here would fail the
-    # producer's whole send_to_lab call AFTER the send committed (divergence +
-    # a retried duplicate send).
+    # F2-32 trigger #1 ("Keldi"): arrival lazily opens the topic if none exists.
     repo = AsyncMock(spec=LabRepository)
-    repo.create_send.return_value = 5
-    repo.get.return_value = make_lab_send(send_id=5, lab_id=LAB_ID, status="announced")
+    repo.get.return_value = make_lab_send(
+        send_id=5,
+        lab_id=LAB_ID,
+        status="arrived",
+        board_message_id=42,
+        topic_thread_id=None,
+    )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.manager_pseudonym.return_value = None
-    bot = AsyncMock(spec=Bot)
-    bot.send_photo.return_value = MagicMock(message_id=42)
-    topics = AsyncMock(spec=TopicService)
-    topics.ensure_personal_topic.side_effect = TelegramNetworkError(
-        method=MagicMock(), message="connection reset"
-    )
     board = AsyncMock(spec=BoardService)
-
-    svc = SendService(
-        repo=repo,
-        sender=GroupSender(bot, sleeper=_instant),
-        registry=registry,
-        topic_service=topics,
-        board=board,
+    svc = _service(
+        registry, repo, AsyncMock(spec=Bot), AsyncMock(spec=TopicService), board=board
     )
-    with structlog.testing.capture_logs() as logs:
-        sid = await svc.create_send(
-            lab_id=LAB_ID, program=LabProgram.SURROGATE, passport_file_id="pX"
-        )
-    await drain_pending_anchor_tasks()
 
-    assert sid == 5  # the send survived
-    assert any(e["event"] == "lab_topic_eager_failed" for e in logs)
-    board.post_topic_anchor.assert_not_awaited()
+    await svc.mark_came(5, operator_id=9)
+
+    board.open_topic.assert_awaited_once_with(5, operator_id=9)
 
 
-async def test_create_send_green_repaint_failure_is_logged_not_raised(
+async def test_mark_came_skips_open_topic_when_one_already_exists(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
-    # The best-effort green repaint degrades to the on-press self-heal, but
-    # NEVER silently: a malformed keyboard would otherwise hide forever behind
-    # a different render path.
     repo = AsyncMock(spec=LabRepository)
-    repo.create_send.return_value = 5
-    repo.get.return_value = make_lab_send(send_id=5, lab_id=LAB_ID, status="announced")
+    repo.get.return_value = make_lab_send(
+        send_id=5,
+        lab_id=LAB_ID,
+        status="arrived",
+        board_message_id=42,
+        topic_thread_id=77,
+    )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.manager_pseudonym.return_value = None
-    bot = AsyncMock(spec=Bot)
-    bot.send_photo.return_value = MagicMock(message_id=42)
-    bot.edit_message_reply_markup.side_effect = TelegramBadRequest(
-        method=MagicMock(), message="reply markup is invalid"
-    )
-    topics = AsyncMock(spec=TopicService)
-    topics.ensure_personal_topic.return_value = 77
     board = AsyncMock(spec=BoardService)
-
-    svc = SendService(
-        repo=repo,
-        sender=GroupSender(bot, sleeper=_instant),
-        registry=registry,
-        topic_service=topics,
-        board=board,
+    svc = _service(
+        registry, repo, AsyncMock(spec=Bot), AsyncMock(spec=TopicService), board=board
     )
-    with structlog.testing.capture_logs() as logs:
-        sid = await svc.create_send(
-            lab_id=LAB_ID, program=LabProgram.SURROGATE, passport_file_id="pX"
-        )
-    await drain_pending_anchor_tasks()
 
-    assert sid == 5  # create_send survived the repaint failure
-    board.post_topic_anchor.assert_awaited_once()  # anchor unaffected
-    assert any(e["event"] == "lab_board_green_repaint_failed" for e in logs)
+    await svc.mark_came(5, operator_id=9)
+
+    board.open_topic.assert_not_awaited()
 
 
 async def test_create_send_logs_started_and_completed(
