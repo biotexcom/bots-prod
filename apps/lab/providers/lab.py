@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 
 import asyncpg
+from aiogram import Bot
 from dishka import Provider, Scope, provide
 from redis.asyncio import Redis
 
@@ -70,18 +71,22 @@ class LabProvider(Provider):
         sender: GroupSender,
         registry: dict[int, LabConfig],
         topic_service: TopicService,
+        bot: Bot,
         sink: CandidateLabSink,
         board_service: BoardService,
     ) -> SendService:
         # The sink port is resolvable at REQUEST scope because LabSinkProvider
-        # registers it at APP scope (Task 6, Gemini F1 note). board_service backs the
-        # item-6 eager topic (create_send → post_topic_anchor); no cycle since
-        # BoardService never depends on SendService.
+        # registers it at APP scope (Task 6, Gemini F1 note). board_service backs
+        # F2-32's lazy topic trigger (mark_came → open_topic); no cycle since
+        # BoardService never depends on SendService. `bot` is the APP-scope
+        # singleton (F2-35: SendService.cancel_send deletes the old board card
+        # directly via delete_messages_chunked, outside GroupSender's budget).
         return SendService(
             repo=repo,
             sender=sender,
             registry=registry,
             topic_service=topic_service,
+            bot=bot,
             sink=sink,
             board=board_service,
         )

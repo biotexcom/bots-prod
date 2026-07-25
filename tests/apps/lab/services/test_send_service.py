@@ -56,6 +56,7 @@ def _service(
         sender=GroupSender(bot, sleeper=_instant),
         registry=registry,
         topic_service=topics,
+        bot=bot,
         board=board,
     )
 
@@ -420,6 +421,7 @@ async def test_create_send_writes_initial_snapshot(
         sender=GroupSender(bot, sleeper=_instant),
         registry=registry,
         topic_service=AsyncMock(spec=TopicService),
+        bot=bot,
     )
     sid = await svc.create_send(
         lab_id=1,
@@ -500,9 +502,11 @@ async def test_cancel_send_idempotent_when_already_cancelled(
     topics.delete_topic.assert_not_awaited()
 
 
-async def test_cancel_send_reschedule_shows_rescheduled_word(
+async def test_cancel_send_reschedule_deletes_board_card_and_topic(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
+    # F2-35: a reschedule deletes the OLD board card (a replacement follows
+    # right after) AND its live topic — no tombstone caption anymore.
     repo = AsyncMock(spec=LabRepository)
     repo.get.return_value = make_lab_send(
         send_id=5,
@@ -522,17 +526,16 @@ async def test_cancel_send_reschedule_shows_rescheduled_word(
     repo.mark_cancelled.assert_awaited_once_with(5, reason="rescheduled", created_by=0)
     topics.delete_topic.assert_awaited_once_with(group_id=GROUP_ID, thread_id=88)
     repo.mark_topic_swept.assert_awaited_once_with(5)
-    force_uz()
-    caption = bot.edit_message_caption.call_args.kwargs["caption"]
-    assert BoardTemplates.cancelled_rescheduled() in caption
-    assert BoardTemplates.cancelled_by_manager() not in caption
+    bot.delete_messages.assert_awaited_once_with(GROUP_ID, [42])
+    bot.edit_message_caption.assert_not_awaited()
 
 
 async def test_cancel_send_reasoned_close_shows_by_manager_word(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
-    # Any reason other than "rescheduled" flips the board to «cancelled by
-    # manager» — an inverted branch would mislabel the operator-facing card.
+    # Any non-"rescheduled" reason (a terminal close) flips the board to
+    # «cancelled by manager» via the tombstone edit (F2-35: only "rescheduled"
+    # deletes the card instead).
     repo = AsyncMock(spec=LabRepository)
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="announced", board_message_id=42
@@ -550,7 +553,6 @@ async def test_cancel_send_reasoned_close_shows_by_manager_word(
     force_uz()
     caption = bot.edit_message_caption.call_args.kwargs["caption"]
     assert BoardTemplates.cancelled_by_manager() in caption
-    assert BoardTemplates.cancelled_rescheduled() not in caption
 
 
 # ---- 1d Task 7: CandidateLabSink wiring (frozen clock — drift-lock #16) -----
@@ -576,6 +578,7 @@ def _sink_service(
         sender=GroupSender(bot, sleeper=_instant),
         registry=registry,
         topic_service=topics,
+        bot=bot,
         sink=sink,
     )
 
@@ -675,6 +678,7 @@ async def test_send_service_without_sink_still_works(
         sender=GroupSender(bot, sleeper=_instant),
         registry=registry,
         topic_service=topics,
+        bot=bot,
     )
     with _frozen_clock():
         await svc.mark_came(5, operator_id=9)  # sink=None default — no crash

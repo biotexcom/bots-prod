@@ -37,12 +37,16 @@ def _service(repo: LabRepository, bot: Bot, topics: TopicService) -> SendService
         sender=GroupSender(bot, sleeper=_instant),
         registry=_registry(),
         topic_service=topics,
+        bot=bot,
     )
 
 
-async def test_cancel_send_marks_and_repaints(
+async def test_cancel_send_closed_by_manager_marks_and_repaints(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
+    # F2-35: only "closed_by_manager" (a terminal close, no replacement card)
+    # still tombstones the card in place — "rescheduled" deletes it instead
+    # (test_reschedule_deletes_the_old_board_card below).
     repo = AsyncMock(spec=LabRepository)
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="announced", board_message_id=100
@@ -52,15 +56,18 @@ async def test_cancel_send_marks_and_repaints(
     topics = AsyncMock(spec=TopicService)
     svc = _service(repo, bot, topics)
 
-    await svc.cancel_send(5, reason="rescheduled")
+    await svc.cancel_send(5, reason="closed_by_manager")
 
-    repo.mark_cancelled.assert_awaited_once_with(5, reason="rescheduled", created_by=0)
+    repo.mark_cancelled.assert_awaited_once_with(
+        5, reason="closed_by_manager", created_by=0
+    )
     kwargs = bot.edit_message_caption.await_args.kwargs
     assert kwargs["chat_id"] == GROUP_ID
     assert kwargs["message_id"] == 100
-    assert "Ko'chirildi" in kwargs["caption"]  # per-reason UZ word (force_uz)
+    assert "Bekor qilindi" in kwargs["caption"]  # per-reason UZ word (force_uz)
     assert kwargs["reply_markup"] is None  # keyboard removed
     assert kwargs["parse_mode"] == "HTML"  # card boundary — HTML (body HTML-safe)
+    bot.delete_messages.assert_not_awaited()
 
 
 async def test_cancel_send_close_reason_caption(
@@ -113,3 +120,35 @@ async def test_cancel_deletes_live_topic(
     topics.delete_topic.assert_awaited_once_with(group_id=GROUP_ID, thread_id=42)
     topics.forget_thread.assert_awaited_once_with(group_id=GROUP_ID, key="send:5")
     repo.mark_topic_swept.assert_awaited_once_with(5)
+
+
+async def test_reschedule_deletes_the_old_board_card(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="announced", board_message_id=42
+    )
+    repo.closed_at.return_value = None
+    bot = AsyncMock(spec=Bot)
+    svc = _service(repo, bot, AsyncMock(spec=TopicService))
+
+    await svc.cancel_send(5, reason="rescheduled")
+
+    bot.delete_messages.assert_awaited_once_with(GROUP_ID, [42])
+
+
+async def test_closed_by_manager_still_tombstones_the_card(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5, lab_id=LAB_ID, status="announced", board_message_id=42
+    )
+    repo.closed_at.return_value = None
+    bot = AsyncMock(spec=Bot)
+    svc = _service(repo, bot, AsyncMock(spec=TopicService))
+
+    await svc.cancel_send(5, reason="closed_by_manager")
+
+    bot.delete_messages.assert_not_awaited()

@@ -45,6 +45,7 @@ def _service(repo: LabRepository, bot: Bot, topics: TopicService) -> SendService
         sender=GroupSender(bot, sleeper=_instant),
         registry=_registry(),
         topic_service=topics,
+        bot=bot,
     )
 
 

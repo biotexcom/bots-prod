@@ -30,11 +30,6 @@ class BoardTemplates:
         return _t(ru="❌ Не пришла", uz="❌ Kelmadi")
 
     @staticmethod
-    def cancelled_rescheduled() -> str:
-        # 1d №6: the manager rescheduled — a NEW send replaces this card.
-        return _t(ru="📅 Перенесено", uz="📅 Ko'chirildi")
-
-    @staticmethod
     def cancelled_by_manager() -> str:
         return _t(ru="❌ Отменено", uz="❌ Bekor qilindi")
 
