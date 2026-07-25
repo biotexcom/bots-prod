@@ -871,8 +871,9 @@ class DoctorBoardService:
         """Everything the doctor SEES after ✅ (§4.8) — the verdict event is
         already committed, so nothing here may undo it.
 
-        Order is fixed (owner revision 2026-07-18 — the confirm screen was
-        deleted AT the press, so the record is always POSTED FRESH): (1) post
+        Order is fixed (the verdict record is its own NEW pinned post,
+        independent of the confirm screen — which stays, keyboard-stripped at
+        the press, F2-53 §8): (1) post
         the verdict record into the topic, (2) pin it, (3) repaint both
         captions' tails and the topic title, (4) record the message on the
         snapshot, (5) append the VERDICT_COMMITTED case event (the rebuild's

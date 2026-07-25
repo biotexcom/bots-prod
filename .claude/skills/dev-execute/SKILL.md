@@ -83,6 +83,15 @@ and run its self-review gate; never sync docs from memory.** Read each that appl
 (proven fix-3 `3bce22c0`: docs synced from memory, the templates never read — Russian leaked
 into a brain, bare-RU quotes into specs, one manager skill left stale); the ledger names each
 template read.
+**Retired-behaviour sweep — runs whenever the phase retired or replaced a behaviour:**
+(1) list the OLD behaviour's marker phrases — the words comments/docs used for it (e.g.
+«deleted at the press», «✏️/◀», retired event/method names); (2) grep EACH across the whole
+diff, `docs/system/`, and every touched file's comments/docstrings; (3) rewrite every hit to
+the new truth or mark it RETIRED, in this phase; (4) the ledger records the phrase list + hit
+count. The templates' symbol re-grep checks that NAMES exist, not what prose CLAIMS — only
+this sweep catches a docstring still describing the old world (proven fix-2: 16
+delete-at-press-era comments passed T15's symbol gate, caught only by a Post-work reviewer,
+fixed `56935109`).
 
 ## 7. Finish
 All tasks done and the suite green (from §6). **Step ledger (BLOCKING) — write `docs/development/ledger.md`:**

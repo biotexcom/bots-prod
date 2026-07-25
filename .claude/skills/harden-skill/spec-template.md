@@ -59,6 +59,8 @@ Invoke `superpowers:verification-before-completion`, then re-read the spec again
 - [ ] every state transition + event/payload key documented
 - [ ] every branch / edge / invariant covered, each backed by code
 - [ ] every cited `file·symbol` re-grepped — exists, not stale or invented
+- [ ] behaviour retired this phase → its marker phrases grep-swept per the `dev-execute` §6
+      retired-behaviour sweep — no prose claim describes the old world as current
 - [ ] dead code grep-verified and marked
 - [ ] prose English-only; quoted on-screen strings are full RU/UZ pairs
 - [ ] no technical token leaked into the manager skill; no manager-only wording here
