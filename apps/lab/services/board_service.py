@@ -11,6 +11,7 @@ just touched (no re-post). All renders run hard-UZ.
 
 from __future__ import annotations
 
+from datetime import date
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
@@ -37,8 +38,10 @@ from apps.lab.features.board.render import (
     topic_title,
 )
 from apps.lab.features.board.render import jump_link as _jump_link
-from apps.lab.models.enums import LabEventType
+from apps.lab.models.enums import LabEventType, LabSendStatus
+from apps.lab.models.send import LabSend
 from apps.lab.repositories.lab_repo import LabRepository
+from libs.core.timezone import TASHKENT
 from libs.flows.delivered_refs import (
     DeliveredKind,
     DeliveredRefsRepo,
@@ -320,12 +323,23 @@ class BoardService:
             card_keyboard(
                 send,
                 place="board",
-                expanded=False,
+                # F2-54: keep the [📋] toggle in step with the caption's
+                # persisted expand state — a markup-only repaint must not desync.
+                expanded=snapshot.board_expanded,
                 collected=snapshot.collected,
                 jump_url=jump_url,
             ),
         )
         logger.info("lab_board_keyboard_repainted", send_id=send_id)
+
+    async def _closed_date(self, send: LabSend) -> date | None:
+        """Close date for a NO_SHOW/CANCELLED card header (F2-34+доп) — the
+        toggles must show it too, not fall back to the send date; None for a
+        live send (card_caption ignores it there)."""
+        if send.status not in (LabSendStatus.NO_SHOW, LabSendStatus.CANCELLED):
+            return None
+        ts = await self._repo.closed_at(send.id)
+        return ts.astimezone(TASHKENT).date() if ts else None
 
     async def toggle_topic_card(
         self, send_id: int, *, show: bool
@@ -338,7 +352,13 @@ class BoardService:
         manager = await self._repo.manager_pseudonym(send_id)
         force_uz()
         return (
-            card_caption(send, snapshot, expanded=show, manager=manager),
+            card_caption(
+                send,
+                snapshot,
+                expanded=show,
+                manager=manager,
+                closed_at=await self._closed_date(send),
+            ),
             card_keyboard(
                 send,
                 place="topic",
@@ -349,9 +369,12 @@ class BoardService:
         )
 
     async def toggle_list(
-        self, send_id: int, *, show: bool
+        self, send_id: int, *, show: bool | None = None
     ) -> tuple[str, InlineKeyboardMarkup]:
-        """Recompute the board card caption + keyboard with the panel shown/hidden."""
+        """Recompute the board card caption + keyboard. `show=True/False` is an
+        operator toggle press — persisted (F2-54); `show=None` restores the
+        PERSISTED state without writing (the Arrive/No-Show confirm-row
+        back-out must not force-collapse an opened checklist)."""
         send = await self._repo.get(send_id)
         assert send is not None
         snapshot = await self._repo.read_snapshot(send_id)
@@ -359,9 +382,18 @@ class BoardService:
         force_uz()
         cfg = self._registry[send.lab_id]
         jump_url = jump_url_for(cfg.group_id, send)
-        await self._repo.set_board_expanded(send_id, show)
+        if show is None:
+            show = snapshot.board_expanded
+        else:
+            await self._repo.set_board_expanded(send_id, show)
         return (
-            card_caption(send, snapshot, expanded=show, manager=manager),
+            card_caption(
+                send,
+                snapshot,
+                expanded=show,
+                manager=manager,
+                closed_at=await self._closed_date(send),
+            ),
             card_keyboard(
                 send,
                 place="board",

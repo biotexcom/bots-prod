@@ -217,7 +217,8 @@ async def test_cancel_restores_action_row_without_db_write(
     dp: Dispatcher, holder: MockHolder, make_lab_send: Callable[..., LabSend]
 ) -> None:
     # ◀ Yo'q backs out of the confirm row: it re-renders the action keyboard via
-    # toggle_list(show=False) and writes NOTHING to the DB.
+    # toggle_list() — show OMITTED restores the PERSISTED expand state and
+    # writes NOTHING to the DB (F2-54: backing out must not force-collapse).
     _lang_var.set("uz")
     send, action_kb = _board_kb(make_lab_send)
     from apps.lab.features.board.render import confirm_keyboard
@@ -233,7 +234,7 @@ async def test_cancel_restores_action_row_without_db_write(
     ) as bot:
         await _seed_card(bot, confirm_kb)
         await bot.click_button_by_text("◀ Yo'q")
-    holder.board.toggle_list.assert_awaited_once_with(5, show=False)
+    holder.board.toggle_list.assert_awaited_once_with(5)
     holder.send_svc.mark_came.assert_not_awaited()
     holder.send_svc.mark_no_show.assert_not_awaited()
 

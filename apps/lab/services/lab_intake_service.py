@@ -1431,8 +1431,9 @@ class LabIntakeService:
         self, send_id: int, group_id: int, snapshot: LabSnapshot
     ) -> None:
         """Repaint BOTH checklist cards from the snapshot: the pinned topic card
-        (expanded) and the board card (collapsed), each WITH its keyboard — a
-        caption edit that omits reply_markup would strip the buttons."""
+        (expanded) and the board card (in its persisted expand state, F2-54),
+        each WITH its keyboard — a caption edit that omits reply_markup would
+        strip the buttons."""
         send = await self._send(send_id)
         manager = await self._repo.manager_pseudonym(send_id)
         force_uz()

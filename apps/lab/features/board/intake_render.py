@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import html as _html
 from datetime import date
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from apps.lab.features.board.panels import panel_items
 from apps.lab.features.board.render import (
@@ -127,7 +127,9 @@ def _header_name_and_date(
     return name, date_str
 
 
-def _block(snapshot: LabSnapshot, *, kind: str, is_document: bool) -> str | None:
+def _block(
+    snapshot: LabSnapshot, *, kind: Literal["analysis", "ultrasound"], is_document: bool
+) -> str | None:
     displays = _slot_displays(snapshot)
     items = {i.id: i for i in panel_items(snapshot.program)}
     lines = [
@@ -142,7 +144,7 @@ def _block(snapshot: LabSnapshot, *, kind: str, is_document: bool) -> str | None
 
 
 def checklist_blocks(snapshot: LabSnapshot) -> tuple[str, ...]:
-    """F2-60/F2-51: analyses / УЗИ (incl. video, F2-56) / anketa, blank-line
+    """F2-60: analyses / УЗИ (incl. video, F2-56) / anketa, blank-line
     separated, each block omitted when empty (a program with no anketa slot
     renders 2 blocks, never a stray blank)."""
     candidates = (

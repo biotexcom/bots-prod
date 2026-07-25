@@ -23,6 +23,7 @@ from aiogram.exceptions import (
     TelegramRetryAfter,
     TelegramServerError,
 )
+from redis.exceptions import RedisError
 from structlog.contextvars import bound_contextvars
 
 from apps.lab.config import LabConfig
@@ -45,7 +46,7 @@ from apps.lab.repositories.lab_repo import LabRepository
 from apps.lab.services.lab_send_watchman import fire_lab_surface
 from libs.core.date_format import format_day_month
 from libs.core.timezone import TASHKENT, business_today
-from libs.lab_link import CandidateLabSink, LabNotLoadedError
+from libs.lab_link import CandidateLabSink, LabCancelReason, LabNotLoadedError
 from libs.telegram.delete_messages import delete_messages_chunked
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import GENERAL_THREAD_ID, TopicService
@@ -55,6 +56,20 @@ if TYPE_CHECKING:
     from apps.lab.services.board_service import BoardService
 
 logger = structlog.get_logger(__name__)
+
+# F2-32 lazy-open degrade set: the 6 expected Telegram transients plus the
+# Redis blips ensure_personal_topic's cache/lock can raise (the retired eager
+# path's proven catch, carried to the lazy trigger). Bugs stay uncaught.
+_TOPIC_OPEN_ERRORS = (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNetworkError,
+    TelegramNotFound,
+    TelegramRetryAfter,
+    TelegramServerError,
+    RedisError,
+    TimeoutError,
+)
 
 
 class SendService:
@@ -103,9 +118,11 @@ class SendService:
         appointment_date: date | None = None,
         note_uz: str | None = None,
     ) -> int:
-        """Insert a send and post its state-1 card into the lab board topic. Seeds
-        the typed snapshot (program + passport_name + one empty slot per panel item)
-        so the first intake's STATE is complete (design §2.1)."""
+        """Insert a send and seed its typed snapshot (program + passport_name +
+        one empty slot per panel item) so the first intake's STATE is complete
+        (design §2.1). The state-1 board-card POST is backgrounded (F2-29) —
+        `fire_lab_surface` → `ensure_send_surface`, retried by
+        `lab_send_watchman.py`; the card may not exist yet when this returns."""
         with bound_contextvars(flow_run_id=str(uuid4())):
             logger.info("lab_send_created_started", lab_id=lab_id, program=program)
             cfg = self._registry.get(lab_id)
@@ -183,9 +200,19 @@ class SendService:
             # at send time — arrival lazily opens it via the existing
             # create/rebuild method (the SAME one the blue Mavzu button and the
             # sweep-rebuild press already use, item 4's non-forced load).
-            await self._board.open_topic(send_id, operator_id=operator_id)
-            send = await self._repo.get(send_id)  # re-fetch: open_topic set the thread
-            assert send is not None
+            # Degrade, never fail (the retired eager path's contract carried
+            # forward): ARRIVED is already committed — a transient here must
+            # not kill the board repaint or the sink milestone below; the card
+            # keeps its blue Mavzu, so the next trigger re-attempts the open.
+            try:
+                await self._board.open_topic(send_id, operator_id=operator_id)
+            except _TOPIC_OPEN_ERRORS as exc:
+                logger.error(
+                    "lab_topic_open_on_came_failed", send_id=send_id, error=str(exc)
+                )
+            else:
+                send = await self._repo.get(send_id)  # open_topic set the thread
+                assert send is not None
         cfg = self._registry[send.lab_id]
         await self._edit_board_card(cfg.group_id, send)
         if send.topic_thread_id is not None:
@@ -263,7 +290,7 @@ class SendService:
             )
         logger.info("lab_no_show_completed", send_id=send_id)
 
-    async def cancel_send(self, send_id: int, *, reason: str) -> None:
+    async def cancel_send(self, send_id: int, *, reason: LabCancelReason) -> None:
         """1d №6 + F2-35: cancel a send (reschedule re-dispatch / reasoned
         close) — idempotent + loud. A reschedule DELETES the old board card
         (a replacement card follows right after — history lives in the topic
@@ -310,6 +337,11 @@ class SendService:
                         message_id=send.board_message_id,
                         error=str(exc),
                     )
+                    # Best-effort tombstone: the stale card must not keep a
+                    # LIVE keyboard pointing at a CANCELLED row (a later press
+                    # would resurrect it via mark_came). card_ops suppresses
+                    # its own edit failures — never re-raises here.
+                    await self._tombstone_board_card(cfg, send, send_id)
                 else:
                     logger.info(
                         "lab_board_card_deleted_on_reschedule",
@@ -317,32 +349,37 @@ class SendService:
                         message_id=send.board_message_id,
                     )
             else:
-                force_uz()
-                word = BoardTemplates.cancelled_by_manager()
-                closed_at = await self._repo.closed_at(send_id)
-                close_date = (
-                    closed_at.astimezone(TASHKENT).date()
-                    if closed_at
-                    else send.created_at.astimezone(TASHKENT).date()
-                )
-                body = BoardTemplates.card_line(
-                    program_emoji(send.program),
-                    word,
-                    format_day_month(close_date),
-                )
-                # Tombstone edit routes through card_ops (dry pilot rule) — the
-                # helper owns the _EDIT_ERRORS suppress+warn; kb=None strips
-                # the keyboard. body is HTML-safe (emoji + fixed template word
-                # + date, no free field); card_ops renders HTML per the lab
-                # card boundary (fix-2a §4.14).
-                await edit_card_caption_raw(
-                    self._sender,
-                    cfg.group_id,
-                    send.board_message_id,
-                    body,
-                    None,
-                )
+                await self._tombstone_board_card(cfg, send, send_id)
         logger.info("lab_send_cancelled_completed", send_id=send_id, reason=reason)
+
+    async def _tombstone_board_card(
+        self, cfg: LabConfig, send: LabSend, send_id: int
+    ) -> None:
+        """Cancelled-card tombstone: «❌ Bekor qilindi» + close date, keyboard
+        stripped. Routes through card_ops (dry pilot rule) — the helper owns
+        the _EDIT_ERRORS suppress+warn; body is HTML-safe (emoji + fixed
+        template word + date, no free field; fix-2a §4.14)."""
+        assert send.board_message_id is not None  # gated by the caller
+        force_uz()
+        word = BoardTemplates.cancelled_by_manager()
+        closed_at = await self._repo.closed_at(send_id)
+        close_date = (
+            closed_at.astimezone(TASHKENT).date()
+            if closed_at
+            else send.created_at.astimezone(TASHKENT).date()
+        )
+        body = BoardTemplates.card_line(
+            program_emoji(send.program),
+            word,
+            format_day_month(close_date),
+        )
+        await edit_card_caption_raw(
+            self._sender,
+            cfg.group_id,
+            send.board_message_id,
+            body,
+            None,
+        )
 
     async def _edit_board_card(
         self,
@@ -375,7 +412,9 @@ class SendService:
             send=send,
             snapshot=snapshot,
             place="board",
-            expanded=False,
+            # F2-54: a status-transition repaint keeps the operator's persisted
+            # expand state — never a hardcoded collapse.
+            expanded=snapshot.board_expanded,
             jump_url=jump_url,
             closed_at=closed_at,
             manager=manager,

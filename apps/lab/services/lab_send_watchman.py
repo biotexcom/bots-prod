@@ -109,12 +109,20 @@ class LabSendWatchmanService:
         self._ensure_surface = ensure_surface
         self._pages: dict[int, str] = {}
 
-    def _page_row(self, key: int, event: str, *, reason: str, **fields: object) -> None:
+    def _page_row(
+        self, key: int, event: str, *, reason: str, exc: bool = False, **fields: object
+    ) -> None:
+        # doctor_dispatch._page_row's exc contract: the FIRST page of a caught
+        # exception carries the traceback (logger.exception), repeats stay INFO
+        # with exc_info so the content is never reduced to a bare class name.
         if self._pages.get(key) == reason:
-            logger.info(event, reason=reason, **fields)
+            logger.info(event, reason=reason, exc_info=exc or None, **fields)
             return
         self._pages[key] = reason
-        logger.error(event, reason=reason, **fields)
+        if exc:
+            logger.exception(event, reason=reason, **fields)
+        else:
+            logger.error(event, reason=reason, **fields)
 
     async def run_sweep_once(self) -> int:
         """Re-attempt every board-card-less send past the in-flight window;
@@ -135,6 +143,8 @@ class LabSendWatchmanService:
                     row.id,
                     "lab_send_surface_sweep_item_failed",
                     reason=type(exc).__name__,
+                    error=str(exc),
+                    exc=True,
                     send_id=row.id,
                 )
                 continue

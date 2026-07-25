@@ -1,6 +1,6 @@
 # dry symbols — libs — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 76ed537f · symbols 652 · documented 376 · undocumented 276 -->
+<!-- generated: 48ffda87 · symbols 652 · documented 376 · undocumented 276 -->
 
 ## acquire
 `acquire() -> asyncpg.pool.PoolAcquireContext` · `libs/ad_intake/protocols.py:54`
@@ -80,7 +80,7 @@
 `close_meta(meta, outcome) -> None` — Close via the SAME `meta.registry_key` open() registered under (ф3 · `libs/llm/capture/recorder.py:209`
 
 ## compose
-`compose_card_body(header, status, blocks) -> str` — The shared F2-60 layout: header, blank line, status, blank line, then · `libs/telegram/board_card.py:98`
+`compose_card_body(header, status, blocks) -> str` — The shared F2-60 layout: header, blank line, status, blank line, then · `libs/telegram/board_card.py:99`
 `compose_relayed_speech(role, name, text) -> str` — HTML body for one relayed human message; caller sends with HTML. · `libs/telegram/speech.py:28`
 `compose_topic_title(glyph, name, manager) -> str` — `{glyph} {name} (Manager)`, clamped to the 128-char createForumTopic limit. · `libs/telegram/board_card.py:58`
 
@@ -463,7 +463,7 @@
 `all_tools() -> tuple[AssistantTool, ...]` — Immutable snapshot of registered tools (registration order). · `libs/llm/mcp/registry.py:192`
 `arm_delete_timer(group_id, key, seconds) -> None` — Redis fast-path marker (design §3.4). The sweep is the DB-fallback + · `libs/topics/topic_service.py:290`
 `banner_or(fallback) -> str` — The user banner: the category's shared text, or `fallback` when the · `libs/templates/claude_banners.py:43`
-`bold_card_header(name, date_str) -> str` — The card's ONE header line: bold `{name} {date}` — F2-60. `name` is · `libs/telegram/board_card.py:91`
+`bold_card_header(name, date_str) -> str` — The card's ONE header line: bold `{name} {date}` — F2-60. `name` is the · `libs/telegram/board_card.py:91`
 `bootstrap_board(group_id, board_name) -> int` — Rename the built-in General topic to the board name (item 13) and return · `libs/topics/topic_service.py:165`
 `bot_name() -> str` · `libs/templates/bot_description.py:10`
 `business_today() -> date` — Today's date in the business timezone (Asia/Tashkent). · `libs/core/timezone.py:26`

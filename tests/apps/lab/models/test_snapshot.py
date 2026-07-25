@@ -120,3 +120,12 @@ def test_slot_uzi_fields_default_and_roundtrip() -> None:
 def test_board_expanded_defaults_false() -> None:
     snap = build_initial_snapshot(LabProgram.DONOR, "X")
     assert snap.board_expanded is False
+
+
+def test_board_expanded_backcompat_missing_key_defaults_false() -> None:
+    # database.md §20: old JSONB rows predate the F2-54 key — they must parse
+    # with the collapsed default (the Slot УЗИ-fields roundtrip precedent).
+    snap = build_initial_snapshot(LabProgram.SURROGATE, None)
+    dumped = snap.model_dump()
+    dumped.pop("board_expanded")
+    assert LabSnapshot.model_validate(dumped).board_expanded is False

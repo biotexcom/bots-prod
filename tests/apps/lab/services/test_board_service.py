@@ -321,3 +321,62 @@ async def test_toggle_topic_card_has_topic_scope_and_no_mavzu(
     (toggle,) = kb.inline_keyboard[0]  # single-button row — no Mavzu in a topic
     assert toggle.callback_data is not None
     assert LabCardCb.unpack(toggle.callback_data).act is LabCardAction.TOPIC_LIST_HIDE
+
+
+async def test_refresh_board_keyboard_honors_persisted_expand_state(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # F2-54: the markup-only repaint (Mavzu flip) must not desync the [📋]
+    # toggle from the caption's persisted expanded state.
+    from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
+
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5,
+        lab_id=LAB_ID,
+        status="arrived",
+        board_message_id=42,
+        topic_thread_id=None,
+    )
+    repo.read_snapshot.return_value = build_initial_snapshot(
+        LabProgram.DONOR, None
+    ).model_copy(update={"board_expanded": True})
+    repo.has_event.return_value = False
+    bot = AsyncMock(spec=Bot)
+    svc = _service(registry, repo, bot, AsyncMock())
+    await svc.refresh_board_keyboard(5)
+    kb = bot.edit_message_reply_markup.await_args.kwargs["reply_markup"]
+    toggle = kb.inline_keyboard[0][0]
+    assert toggle.callback_data is not None
+    assert LabCardCb.unpack(toggle.callback_data).act is LabCardAction.LIST_HIDE
+
+
+async def test_toggle_list_show_none_restores_persisted_state_without_write(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # F2-54: the confirm-row back-out calls toggle_list() with show OMITTED —
+    # it must render the PERSISTED expand state and never write it.
+    from apps.lab.features.board.callbacks import LabCardAction, LabCardCb
+
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5,
+        lab_id=LAB_ID,
+        status="announced",
+        board_message_id=42,
+        topic_thread_id=None,
+    )
+    repo.read_snapshot.return_value = build_initial_snapshot(
+        LabProgram.DONOR, None
+    ).model_copy(update={"board_expanded": True})
+    repo.closed_at.return_value = None
+    bot = AsyncMock(spec=Bot)
+    svc = _service(registry, repo, bot, AsyncMock())
+
+    cap, kb = await svc.toggle_list(5)
+
+    repo.set_board_expanded.assert_not_awaited()
+    assert "⬜" in cap  # rendered in the persisted EXPANDED state
+    toggle = kb.inline_keyboard[0][0]
+    assert toggle.callback_data is not None
+    assert LabCardCb.unpack(toggle.callback_data).act is LabCardAction.LIST_HIDE

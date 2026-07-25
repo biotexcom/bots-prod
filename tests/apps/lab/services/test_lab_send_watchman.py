@@ -126,3 +126,26 @@ async def test_sweep_repages_after_the_row_recovers_then_sticks_again(
         if e["event"] == "lab_send_surface_stuck" and e["log_level"] == "error"
     ]
     assert len(fresh_stuck) == 1
+
+
+async def test_sweep_item_failure_logs_the_error_content(
+    db_pool: asyncpg.Pool, cleanup_lab: None
+) -> None:
+    # An unexpected per-row failure must reach the error topic WITH its message
+    # and traceback (the doctor_dispatch _page_row exc contract) — a bare class
+    # name is undebuggable six months later.
+    await _seed_pending_send(db_pool, minutes_ago=3)
+    repo = LabRepository(db_pool)
+
+    async def _boom(send_id: int) -> None:
+        raise ValueError("boom")
+
+    svc = LabSendWatchmanService(repo, _boom)
+
+    with capture_logs() as logs:
+        posted = await svc.run_sweep_once()
+
+    assert posted == 0
+    ev = next(e for e in logs if e["event"] == "lab_send_surface_sweep_item_failed")
+    assert ev["error"] == "boom"
+    assert ev["log_level"] == "error"

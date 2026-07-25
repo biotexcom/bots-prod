@@ -11,7 +11,7 @@ from datetime import date
 from apps.lab.models.enums import LabProgram
 from apps.lab.services.board_service import BoardService
 from apps.lab.services.send_service import SendService
-from libs.lab_link import LabLinkProgram, RelayOrigin
+from libs.lab_link import LabCancelReason, LabLinkProgram, RelayOrigin
 from libs.models.enums import FileKind
 
 
@@ -50,7 +50,7 @@ class SendServiceLabDispatcher:
             note_uz=note_uz,
         )
 
-    async def cancel_send(self, send_id: int, *, reason: str) -> None:
+    async def cancel_send(self, send_id: int, *, reason: LabCancelReason) -> None:
         await self._send_service.cancel_send(send_id, reason=reason)
 
     async def deliver(

@@ -115,11 +115,41 @@ class LabProvider(Provider):
     ) -> LabOverdueTopicSource:
         return LabOverdueTopicSource(repo, registry)
 
-    @provide(scope=Scope.REQUEST)
+    @provide(scope=Scope.APP)
     def lab_send_watchman(
-        self, repo: LabRepository, send_service: SendService
+        self,
+        pool: asyncpg.Pool,
+        sender: GroupSender,
+        registry: dict[int, LabConfig],
+        topic_service: TopicService,
+        bot: Bot,
+        sink: CandidateLabSink,
+        delivered: DeliveredRefsRepo,
     ) -> LabSendWatchmanService:
         # F2-29: binds the WATCHMAN to send_service's bound method, not the
         # SendService instance itself — lab_send_watchman.py never imports
         # send_service.py at all (no TYPE_CHECKING cycle to manage).
+        # APP scope (the DoctorDispatchProvider precedent): scheduled_jobs opens
+        # a fresh request context every 2-min tick, and the service's _pages
+        # de-dup dict must live ACROSS ticks or a stuck row pages every sweep
+        # (F2-01 "page once"). APP cannot depend on REQUEST, so the repo/board/
+        # send-service graph is constructed inline from APP resources — keep in
+        # sync with the send_service/board_service providers above.
+        repo = LabRepository(pool)
+        board = BoardService(
+            repo=repo,
+            topic_service=topic_service,
+            sender=sender,
+            registry=registry,
+            delivered=delivered,
+        )
+        send_service = SendService(
+            repo=repo,
+            sender=sender,
+            registry=registry,
+            topic_service=topic_service,
+            bot=bot,
+            sink=sink,
+            board=board,
+        )
         return LabSendWatchmanService(repo, send_service.ensure_send_surface)

@@ -13,6 +13,10 @@ from typing import Literal, Protocol
 type FileKind = Literal["photo", "video", "document"]
 
 type LabLinkProgram = Literal["surrogate", "surrogate_donor", "donor"]
+# The closed cancel-reason set (H4: the drift IS the type check) — the lab
+# side branches on "rescheduled" (hard-delete the board card, F2-35); any
+# other member keeps the tombstone edit.
+type LabCancelReason = Literal["rescheduled", "closed_by_manager"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,7 +88,7 @@ class LabDispatcher(Protocol):
         appointment_date: date,
         note_uz: str = "",
     ) -> int: ...
-    async def cancel_send(self, send_id: int, *, reason: str) -> None: ...
+    async def cancel_send(self, send_id: int, *, reason: LabCancelReason) -> None: ...
     async def deliver(
         self,
         *,

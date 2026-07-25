@@ -1,3 +1,4 @@
+import html as _html
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 
@@ -199,3 +200,46 @@ def test_header_fallback_date_is_tashkent_not_utc(
     header = card_caption(send, snapshot, expanded=False, manager=None).splitlines()[0]
     assert "12" in header  # 2026-06-12 in Tashkent
     assert "11" not in header
+
+
+def test_missing_follicle_count_uz_bolds_only_the_summary_clause() -> None:
+    # F2-50's ONE exception: only the clause before the em dash bolds; the
+    # "ask the uzist" explanation stays plain (a fully-bold line passes the
+    # generic bold test but violates the owner's rule — pin the split).
+    _lang_var.set("uz")
+    line = BoardTemplates.status_line(FileVerdict.MISSING_FOLLICLE_COUNT)
+    head, sep, tail = line.partition(" — ")
+    assert sep, "UZ variant must carry the em-dash split"
+    assert head.endswith("</b>")
+    assert "<b>" not in tail and "</b>" not in tail
+
+
+def test_header_closed_status_without_close_date_falls_back_to_created_day(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    # A NO_SHOW/CANCELLED send whose closed_at lookup returns None (data gap)
+    # falls back to the Tashkent created day — never crashes, never UTC.
+    send = make_lab_send(status="no_show", appointment_date=None).model_copy(
+        update={"created_at": datetime(2026, 6, 11, 21, 0, tzinfo=UTC)}
+    )
+    snapshot = build_initial_snapshot(LabProgram.SURROGATE, None)
+    header = card_caption(send, snapshot, expanded=False, manager=None).splitlines()[0]
+    assert "12" in header  # 2026-06-12 in Tashkent
+    assert "11" not in header
+
+
+def test_fixed_outcome_reply_templates_are_html_safe() -> None:
+    # F2-50 moved _post_outcome_reply to parse_mode=HTML — the 4 fixed literal
+    # callers may carry deliberate well-formed <b> tags (the bold status
+    # lines) but never a raw &/</> outside them (it would 400 in production).
+    for lang in ("ru", "uz"):
+        _lang_var.set(lang)
+        for text in (
+            BoardTemplates.could_not_process(),
+            BoardTemplates.download_retrying(),
+            BoardTemplates.dead_letter_line(),
+            BoardTemplates.queued_line(),
+        ):
+            assert text.count("<b>") == text.count("</b>"), (lang, text)
+            residue = text.replace("<b>", "").replace("</b>", "")
+            assert _html.escape(residue, quote=False) == residue, (lang, text)

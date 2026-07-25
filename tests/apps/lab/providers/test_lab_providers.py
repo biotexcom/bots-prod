@@ -274,3 +274,38 @@ def test_lab_operator_brain_carries_composer_contract() -> None:
     assert "[[FACTS:" in text
     assert "text_ru" in text
     assert "[[CONFIRM]]" in text
+
+
+async def test_lab_send_watchman_page_state_survives_across_sweeps(
+    settings: Settings,
+) -> None:
+    # F2-01 "page once per stuck row": scheduled_jobs opens a FRESH request
+    # context every 2-min tick — the watchman must resolve to ONE long-lived
+    # instance (APP scope, the DoctorDispatchProvider precedent) or its _pages
+    # de-dup dict resets every sweep and a stuck send pages the error topic
+    # every 2 minutes instead of once.
+    from apps.lab.services.lab_send_watchman import LabSendWatchmanService
+
+    container = make_async_container(
+        _TestInfra(settings),
+        ClaudePoolProvider(),
+        DialogCaptureProvider(),
+        LabSinkProvider(),
+        *get_all_providers(),
+        DoctorDispatchProvider(),
+        ObserverProposalsProvider(),
+        DeliveredRefsProvider(),
+        TopicTurnsProvider(),
+        _RelaySeamsStub(),
+        *get_doctor_providers(),
+    )
+    try:
+        pool = await container.get(asyncpg.Pool)
+        pool.fetch.return_value = []
+        async with container() as rc1:
+            first = await rc1.get(LabSendWatchmanService)
+        async with container() as rc2:
+            second = await rc2.get(LabSendWatchmanService)
+        assert first is second  # page-once state lives across ticks
+    finally:
+        await container.close()

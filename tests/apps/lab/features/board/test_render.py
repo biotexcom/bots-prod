@@ -1,6 +1,7 @@
 """Board render — captions, keyboards (blue/green URL), program panels."""
 
 from collections.abc import Callable
+from datetime import UTC, datetime
 
 import pytest
 
@@ -296,3 +297,16 @@ def test_card_caption_no_note_line_when_absent(
     send = make_lab_send()
     snap = build_initial_snapshot(send.program, None)
     assert "\U0001f4dd" not in card_caption(send, snap, expanded=False, manager=None)
+
+
+def test_topic_title_fallback_date_is_tashkent_not_utc(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    # timezone.md #1: no passport name yet → the title shows the round date —
+    # an early-morning Tashkent send must not show the previous UTC day.
+    send = make_lab_send(status="announced").model_copy(
+        update={"created_at": datetime(2026, 6, 11, 21, 0, tzinfo=UTC)}
+    )
+    title = topic_title(send, passport_name=None, manager=None, collected=False)
+    assert "12" in title  # 2026-06-12 in Tashkent
+    assert "11" not in title

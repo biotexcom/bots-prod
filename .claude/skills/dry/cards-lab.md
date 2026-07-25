@@ -18,7 +18,7 @@
   those keep a None parse mode at their own sites (frozen by the parse-mode
   boundary drift-lock `tests/apps/lab/features/board/test_card_parse_mode_boundary.py`).
 - **Example** (from `send_service._edit_board_card`):
-  `await edit_card_caption(self._sender, group_id=group_id, message_id=send.board_message_id, send=send, snapshot=snapshot, place="board", expanded=False, jump_url=jump_url, closed_at=closed_at, manager=manager)`
+  `await edit_card_caption(self._sender, group_id=group_id, message_id=send.board_message_id, send=send, snapshot=snapshot, place="board", expanded=snapshot.board_expanded, jump_url=jump_url, closed_at=closed_at, manager=manager)`
 
 ### apps.lab.services.board_service
 `apps/lab/services/board_service.py`

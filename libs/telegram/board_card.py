@@ -89,9 +89,10 @@ def card_button_rows(
 
 
 def bold_card_header(name: str, date_str: str) -> str:
-    """The card's ONE header line: bold `{name} {date}` — F2-60. `name` is
-    already the surname+initials form (`short_name`); `date_str` is the
-    caller's chosen date (visit / close / dispatch, per surface)."""
+    """The card's ONE header line: bold `{name} {date}` — F2-60. `name` is the
+    surname+initials form (`short_name`) or — no passport name yet — a
+    formatted fallback date; `date_str` is the caller's chosen date (today
+    only lab's visit/close dates; the doctor's dispatch-date wiring is fix-4)."""
     return f"<b>{_html.escape(f'{name} {date_str}')}</b>"
 
 
@@ -100,7 +101,4 @@ def compose_card_body(*, header: str, status: str, blocks: tuple[str, ...]) -> s
     each block separated by a blank line. Collapsed (`blocks=()`) stops after
     status. `header`/`status` arrive pre-escaped/pre-composed — this function
     is pure layout, no escaping of its own beyond `bold_card_header`'s."""
-    parts = [header, "", status]
-    for block in blocks:
-        parts += ["", block]
-    return "\n".join(parts)
+    return "\n\n".join((header, status, *blocks))

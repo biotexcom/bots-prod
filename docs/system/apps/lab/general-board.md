@@ -100,10 +100,14 @@ reply (`lab_intake_service._post_outcome_reply`) to HTML too.
 
 **F2-54 — persisted expand state:** `LabSnapshot.board_expanded` (additive
 JSONB) tracks whether the BOARD half is open; `BoardService.toggle_list`
-persists it (`LabRepository.set_board_expanded`) and `_sync_card`'s
-auto-refresh reads it — an operator who opened the list no longer loses it on
-the next accepted file, and a collapsed card stays collapsed. The TOPIC half
-is unaffected by F2-54 (its intake-sync repaint stays hardcoded `expanded=True`).
+persists it (`LabRepository.set_board_expanded`; `show=None` = restore the
+persisted state WITHOUT writing — the Arrive/No-Show confirm-row back-out) and
+EVERY board repaint reads it: `_sync_card`'s auto-refresh,
+`SendService._edit_board_card` (status transitions), and
+`refresh_board_keyboard`'s markup-only Mavzu flip — an operator who opened
+the list no longer loses it on the next accepted file/press, and a collapsed
+card stays collapsed. The TOPIC half is unaffected by F2-54 (its intake-sync
+repaint stays hardcoded `expanded=True`).
 
 Every render forces Uzbek (`render.force_uz`). The `[📂 Mavzu]` button on the
 `announced`/`arrived` card has two states (§4.10): 🟢 a `url=` deep-link
@@ -258,9 +262,13 @@ F2-35) — the manager's reschedule/close reaches the lab as a CANCELLED status
 (`lab_send_cancel_noop`), the girl's topic deleted. The board card diverges by
 reason: `reason="rescheduled"` DELETES the old board card outright
 (`delete_messages_chunked` — a replacement send + card follow right after,
-history lives in the topic + DB, never a stale board tombstone); any other
-reason (a terminal close, no replacement) keeps the tombstone edit
-(`BoardTemplates.cancelled_by_manager()` «❌ Bekor qilindi»).
+durable history lives in the DB, never a stale board tombstone); a transient
+delete failure degrades (error-handling.md §5): `lab_board_card_delete_failed`
+pages the error topic and a best-effort tombstone strip removes the stale
+card's live keyboard — the cancel itself never fails. Any other reason (a
+terminal close, no replacement) keeps the tombstone edit
+(`BoardTemplates.cancelled_by_manager()` «❌ Bekor qilindi»). The `reason`
+set is the closed `LabCancelReason` Literal (`libs/lab_link`).
 
 `BoardService.deliver_message(*, lab_id, send_id, text_uz, files)` posts a
 manager message into the girl's topic, or — `send_id=None` — into the General

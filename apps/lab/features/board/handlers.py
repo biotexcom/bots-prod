@@ -142,9 +142,10 @@ def create_board_router() -> Router:  # noqa: C901, PLR0915
         board: FromDishka[BoardService],
         sender: FromDishka[GroupSender],
     ) -> None:
-        # Restore the action row (panel hidden); caption is left untouched.
+        # Restore the action row in the PERSISTED expand state (F2-54 —
+        # show=None reads, never writes); caption is left untouched.
         data = LabCardCb.unpack(_data(callback))
-        _cap, kb = await board.toggle_list(data.sid, show=False)
+        _cap, kb = await board.toggle_list(data.sid)
         await _edit_markup(sender, callback, kb)
 
     @router.callback_query(LabCardCb.filter(F.act == LabCardAction.ARRIVE_OK))

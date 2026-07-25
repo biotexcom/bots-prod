@@ -11,6 +11,7 @@ import pytest
 import structlog
 from aiogram import Bot
 from aiogram.exceptions import (
+    TelegramNetworkError,
     TelegramNotFound,
     TelegramRetryAfter,
 )
@@ -593,10 +594,10 @@ async def test_cancel_send_reasoned_close_shows_by_manager_word(
     topics = AsyncMock(spec=TopicService)
     svc = _service(registry, repo, bot, topics)
 
-    await svc.cancel_send(5, reason="reasoned_close")
+    await svc.cancel_send(5, reason="closed_by_manager")
 
     repo.mark_cancelled.assert_awaited_once_with(
-        5, reason="reasoned_close", created_by=0
+        5, reason="closed_by_manager", created_by=0
     )
     force_uz()
     caption = bot.edit_message_caption.call_args.kwargs["caption"]
@@ -730,3 +731,88 @@ async def test_send_service_without_sink_still_works(
     )
     with _frozen_clock():
         await svc.mark_came(5, operator_id=9)  # sink=None default — no crash
+
+
+async def test_mark_came_topic_open_failure_degrades_and_still_repaints(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # F2-32 trigger #1 degrade: mark_came already committed ARRIVED — a
+    # transient during the lazy open_topic must not kill the board repaint or
+    # the sink milestone (the retired eager path's "never fails the send"
+    # contract, carried forward to the lazy trigger).
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5,
+        lab_id=LAB_ID,
+        status="arrived",
+        board_message_id=42,
+        topic_thread_id=None,
+    )
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
+    repo.manager_pseudonym.return_value = None
+    bot = AsyncMock(spec=Bot)
+    board = AsyncMock(spec=BoardService)
+    board.open_topic.side_effect = TelegramNetworkError(
+        method=MagicMock(), message="connection reset"
+    )
+    svc = _service(registry, repo, bot, AsyncMock(spec=TopicService), board=board)
+
+    with structlog.testing.capture_logs() as logs:
+        await svc.mark_came(5, operator_id=9)  # must NOT raise
+
+    assert any(e["event"] == "lab_topic_open_on_came_failed" for e in logs)
+    bot.edit_message_caption.assert_awaited()  # the repaint still happened
+
+
+async def test_mark_came_repaint_honors_persisted_expand_state(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # F2-54: a status-transition repaint must keep the operator's opened
+    # checklist open — expanded state is persisted, not hardcoded collapsed.
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.return_value = make_lab_send(
+        send_id=5,
+        lab_id=LAB_ID,
+        status="arrived",
+        board_message_id=42,
+        topic_thread_id=77,
+    )
+    repo.read_snapshot.return_value = build_initial_snapshot(
+        LabProgram.SURROGATE, None
+    ).model_copy(update={"board_expanded": True})
+    repo.manager_pseudonym.return_value = None
+    bot = AsyncMock(spec=Bot)
+    svc = _service(registry, repo, bot, AsyncMock(spec=TopicService))
+
+    await svc.mark_came(5, operator_id=9)
+
+    cap = bot.edit_message_caption.await_args.kwargs["caption"]
+    assert "⬜" in cap  # the opened checklist survived the arrival repaint
+
+
+async def test_mark_came_refetch_feeds_the_topic_rename(
+    registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
+) -> None:
+    # F2-32: after the lazy open, mark_came MUST re-fetch the send so the
+    # rename branch sees the fresh thread — a stale object (thread None)
+    # silently skips the arrival rename (mutation-proven gap).
+    stale = make_lab_send(
+        send_id=5,
+        lab_id=LAB_ID,
+        status="arrived",
+        board_message_id=42,
+        topic_thread_id=None,
+    )
+    fresh = stale.model_copy(update={"topic_thread_id": 77})
+    repo = AsyncMock(spec=LabRepository)
+    repo.get.side_effect = [stale, fresh]
+    repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
+    repo.manager_pseudonym.return_value = None
+    bot = AsyncMock(spec=Bot)
+    board = AsyncMock(spec=BoardService)
+    svc = _service(registry, repo, bot, AsyncMock(spec=TopicService), board=board)
+
+    await svc.mark_came(5, operator_id=9)
+
+    board.open_topic.assert_awaited_once()
+    bot.edit_forum_topic.assert_awaited()  # rename fired off the FRESH thread
