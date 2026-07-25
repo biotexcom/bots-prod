@@ -1,9 +1,10 @@
 """ф5 §4.8 / G10: the commit chain after ✅.
 
 The candidate event is the commit point — everything here is SURFACE, so the
-order is fixed and the middle steps degrade instead of raising: a failed pin must
-not undo a verdict the doctor already gave. What a crash leaves behind is healed
-by the rebuild (a committed case with no posted verdict re-posts it).
+order is fixed and the middle steps degrade instead of raising: a failed caption
+repaint must not undo a verdict the doctor already gave. What a crash leaves
+behind is healed by the rebuild (a committed case with no posted verdict
+re-posts it). Since fix-4 (F2-59 §1) the record itself is never pinned.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 import structlog
-from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
+from aiogram.exceptions import TelegramNetworkError
 
 from apps.doctor.config import DoctorGroupConfig, DoctorRegistry, DutyRow
 from apps.doctor.models.case import DoctorCase
@@ -165,7 +166,7 @@ async def test_commit_chain_runs_in_the_fixed_order() -> None:
     # Owner revision 2026-07-18: step 1 POSTS the record fresh (the pressed
     # confirm was deleted at the press — nothing to edit).
     assert calls[0] == "post"
-    assert calls[1] == "pin"
+    assert "pin" not in calls  # fix-4 F2-59 §1: a verdict is never pinned
     assert calls.index("snapshot") < calls.index("event")  # event last (G10)
     assert calls.index("caption") < calls.index("snapshot")
     assert "title" in calls
@@ -179,9 +180,11 @@ async def test_commit_chain_runs_in_the_fixed_order() -> None:
     assert payload["glyphs"] == "🤒🧪"
 
 
-async def test_record_posts_fresh_into_the_topic_and_pins() -> None:
-    # Owner revision 2026-07-18: the record is ALWAYS a fresh post + pin — the
-    # confirm screen left the group at the press.
+async def test_record_posts_fresh_into_the_topic_and_never_pins() -> None:
+    """Owner revision 2026-07-18: the record is ALWAYS a fresh post — the
+    confirm screen left the group at the press. fix-4 F2-59 §1: and it is
+    NEVER pinned. «Закреплённой в теме остаётся только карточка девушки;
+    вердикты — обычные сообщения диалога.»"""
     repo = _case_repo()
     sender = AsyncMock()
     sender.send_message.return_value = MagicMock(message_id=999)
@@ -195,12 +198,24 @@ async def test_record_posts_fresh_into_the_topic_and_pins() -> None:
     kw = sender.send_message.await_args.kwargs
     assert kw["message_thread_id"] == _THREAD
     assert kw["text"] == "Вердикт: сначала лечение."
-    sender.pin_chat_message.assert_awaited_once_with(_GROUP, 999)
+    sender.pin_chat_message.assert_not_awaited()
     repo.insert_event.assert_awaited_once()
 
 
-async def test_commit_verdict_posts_evidence_album_after_pin() -> None:
-    # f8b §4.9: the verdict record keeps its evidence album, posted AFTER the pin.
+async def test_the_verdict_id_never_joins_the_pin_bookkeeping() -> None:
+    """`pinned_message_ids` is the PIN ledger — an id that was never pinned in
+    it would mislead every later reader."""
+    repo = _case_repo()
+    sender = AsyncMock()
+    sender.send_message.return_value = MagicMock(message_id=999)
+    await _commit(_service(case_repo=repo, sender=sender))
+    mutate = repo.apply_to_snapshot.await_args.args[1]
+    assert 999 not in mutate(_snapshot()).pinned_message_ids
+
+
+async def test_commit_verdict_posts_evidence_album_after_the_record() -> None:
+    # f8b §4.9: the verdict record keeps its evidence album, posted right after
+    # the record itself (fix-4 F2-59 §1 removed the pin that used to sit between).
     repo = _case_repo()
     sender = AsyncMock()
     calls: list[str] = []
@@ -220,8 +235,8 @@ async def test_commit_verdict_posts_evidence_album_after_pin() -> None:
         _service(case_repo=repo, sender=sender),
         evidence=[("p1", "photo"), ("p2", "photo")],
     )
-    # order: record post → pin → album
-    assert calls == ["post", "pin", "album"]
+    # order: record post → album, with no pin between them any more
+    assert calls == ["post", "album"]
     sender.send_media_group.assert_awaited_once()
 
 
@@ -258,38 +273,14 @@ async def service_commit_with_evidence(
     )
 
 
-async def test_a_failed_pin_degrades_and_the_chain_continues() -> None:
-    repo = _case_repo()
-    sender = AsyncMock()
-    sender.send_message.return_value = MagicMock(message_id=777)
-    sender.pin_chat_message.side_effect = TelegramBadRequest(
-        method=MagicMock(), message="not enough rights"
-    )
-
-    with structlog.testing.capture_logs() as logs:
-        await _commit(_service(case_repo=repo, sender=sender))
-
-    assert any(e["event"] == "doctor_verdict_pin_failed" for e in logs)
-    repo.apply_to_snapshot.assert_awaited_once()  # the later steps still ran
-    repo.insert_event.assert_awaited_once()
-
-
-async def test_a_transient_pin_failure_also_degrades() -> None:
-    # error-handling.md §5: the degrade catch must be transient-COMPLETE. A
-    # network blip on the pin must not undo a verdict the doctor already gave
-    # (BadRequest/Forbidden alone was the proven-too-narrow set).
-    repo = _case_repo()
-    sender = AsyncMock()
-    sender.send_message.return_value = MagicMock(message_id=777)
-    sender.pin_chat_message.side_effect = TelegramNetworkError(
-        method=MagicMock(), message="connection reset"
-    )
-
-    with structlog.testing.capture_logs() as logs:
-        await _commit(_service(case_repo=repo, sender=sender))
-
-    assert any(e["event"] == "doctor_verdict_pin_failed" for e in logs)
-    repo.insert_event.assert_awaited_once()  # the verdict still commits
+# fix-4 F2-59 §1 RETIRED the two pin-degrade guards that stood here
+# (`test_a_failed_pin_degrades_and_the_chain_continues` /
+# `test_a_transient_pin_failure_also_degrades`): they guarded the verdict PIN's
+# degrade path, and the verdict is no longer pinned at all. The behaviour they
+# protected — a surface failure must never undo a committed verdict — is still
+# guarded by the caption-repaint degrade tests below, which cover the
+# repaint that replaced the pin as the chain's fragile middle step
+# (`test_a_transient_caption_failure_does_not_cost_the_verdict_event`).
 
 
 async def test_rebuild_reposts_a_committed_verdict_that_never_reached_the_topic() -> (

@@ -832,18 +832,15 @@ class DoctorBoardService:
         *,
         is_latest: bool,
     ) -> None:
-        """Re-post + re-pin one round's committed verdict (rebuild). Only the
-        latest round's message id is recorded on the snapshot."""
+        """Re-post one round's committed verdict (rebuild). Only the latest
+        round's message id is recorded on the snapshot. NOT pinned — fix-4
+        F2-59 §1; the rebuild re-pins the CARDS, never the verdicts."""
         posted = await self._sender.send_message(
             cfg.tg_group_id,
             message_thread_id=thread_id,
             text=md_to_telegram_html(cv.text),
             parse_mode="HTML",
         )
-        try:
-            await self._sender.pin_chat_message(cfg.tg_group_id, posted.message_id)
-        except _DEGRADE_ERRORS as exc:
-            logger.error("doctor_verdict_pin_failed", case_id=case_id, error=str(exc))
         if is_latest:
 
             def _record(snap: DoctorCaseSnapshot) -> DoctorCaseSnapshot:
@@ -879,10 +876,7 @@ class DoctorBoardService:
             text=md_to_telegram_html(cv.text),
             parse_mode="HTML",
         )
-        try:
-            await self._sender.pin_chat_message(cfg.tg_group_id, posted.message_id)
-        except _DEGRADE_ERRORS as exc:
-            logger.error("doctor_verdict_pin_failed", case_id=case_id, error=str(exc))
+        # fix-4 F2-59 §1: healed or not, a verdict is never pinned.
         try:
             await self._repaint_decided(
                 case_id=case_id,
@@ -972,24 +966,13 @@ class DoctorBoardService:
             message_id=verdict_mid,
         )
 
-        try:
-            await self._sender.pin_chat_message(cfg.tg_group_id, verdict_mid)
-        except _DEGRADE_ERRORS as exc:
-            # Degrade: the verdict IS recorded and posted; a missing pin is a
-            # cosmetic loss, and the rebuild pins it again. The catch is
-            # transient-complete (error-handling.md §5) — a network blip must not
-            # kill a verdict the doctor already gave.
-            logger.error(
-                "doctor_verdict_pin_failed",
-                case_id=case_id,
-                message_id=verdict_mid,
-                error=str(exc),
-            )
+        # fix-4 F2-59 §1: the verdict is NEVER pinned. Only the girl's card
+        # stays pinned in her topic; verdicts are ordinary dialogue messages.
 
-        # f8b §4.9: the verdict record keeps its evidence album adjacent — post
-        # it AFTER the pin. The record is already posted+pinned, so an album
-        # failure degrades LOUD (evidence adjacency, not the record itself). The
-        # album ids are NOT tracked (a verdict record is permanent — C7).
+        # f8b §4.9: the verdict record keeps its evidence album adjacent. The
+        # record is already posted, so an album failure degrades LOUD (evidence
+        # adjacency, not the record itself). The album ids are NOT tracked (a
+        # verdict record is permanent — C7).
         if evidence:
             try:
                 await post_file_albums(
@@ -1041,12 +1024,10 @@ class DoctorBoardService:
             rounds[-1] = rounds[-1].model_copy(
                 update={"verdict_message_id": verdict_mid}
             )
-            return snap.model_copy(
-                update={
-                    "rounds": rounds,
-                    "pinned_message_ids": [*snap.pinned_message_ids, verdict_mid],
-                }
-            )
+            # fix-4 F2-59 §1: `pinned_message_ids` is the PIN ledger, and the
+            # verdict is no longer pinned — an unpinned id recorded there would
+            # mislead every later reader of that list.
+            return snap.model_copy(update={"rounds": rounds})
 
         await self._case_repo.apply_to_snapshot(case_id, _record)
         await self._case_repo.insert_event(
