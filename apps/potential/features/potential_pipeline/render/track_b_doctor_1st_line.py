@@ -29,7 +29,11 @@ from apps.potential.models.enums import TrackBStageKind
 from apps.potential.models.treatment_state import TreatmentState
 from apps.potential.services.track_state.verdict_plan import VerdictPlanState
 
-_CONVEYOR_SUCCESS: frozenset[str] = frozenset({"approved", "cure_first"})
+# fix-4 F2-67: every non-reject kind — a preliminary approval carries the
+# analyses steps that say what she must still bring, so its hint must render.
+_CONVEYOR_SUCCESS: frozenset[str] = frozenset(
+    {"approved", "preliminary_approved", "cure_first"}
+)
 # Module-level immutable default (B008: no dataclass call in an arg default).
 _EMPTY_PLAN: VerdictPlanState = VerdictPlanState()
 

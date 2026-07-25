@@ -26,11 +26,17 @@ type RoundKindLiteral = Literal["primary", "secondary"]
 
 
 class DoctorVerdictKind(StrEnum):
-    """The 3-valued verdict vocabulary recorded on the doctor_verdict event."""
+    """The verdict vocabulary recorded on the doctor_verdict event."""
 
     APPROVED = "approved"
     CURE_FIRST = "cure_first"
     REJECTED = "rejected"
+    # fix-4 F2-67/F2-68: she fits on what he has SEEN, but the panel is
+    # incomplete — the state exists only while something is still owed, so it
+    # always carries at least one analyses step (enforced below and at the tool
+    # boundary). English snake_case like its siblings; the RU «предварительно
+    # подходит» is display text alone.
+    PRELIMINARY_APPROVED = "preliminary_approved"
 
 
 class DoctorCaseNotFoundError(LookupError):
@@ -208,6 +214,14 @@ class DoctorVerdictRecord:
             step.closing for step in self.plan
         ):
             msg = "cure_first without a closing step can never bring the girl back"
+            raise ValueError(msg)
+        # F2-68 §7: the preliminary state is DEFINED by what is still missing —
+        # with no analyses step it is indistinguishable from a bare approved,
+        # and nothing would ever bring her back to be decided for real.
+        if self.kind is DoctorVerdictKind.PRELIMINARY_APPROVED and not any(
+            step.step == "analyses" for step in self.plan
+        ):
+            msg = "preliminary_approved without an analyses step is a bare approved"
             raise ValueError(msg)
 
 

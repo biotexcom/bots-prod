@@ -16,6 +16,11 @@ from libs.doctor_link import DoctorVerdictKind
         (DoctorVerdictKind.APPROVED, False, "· 🟢 Подходит"),
         (DoctorVerdictKind.APPROVED, True, "· 🟢🤒 Подходит, лечение"),
         (DoctorVerdictKind.CURE_FIRST, True, "· 🤒🧪 Лечение и анализы"),
+        (
+            DoctorVerdictKind.PRELIMINARY_APPROVED,
+            True,
+            "· 🧪 Предварительно подходит",
+        ),
         (DoctorVerdictKind.REJECTED, False, "· 🔴 Не подходит"),
     ],
 )

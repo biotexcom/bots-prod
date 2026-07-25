@@ -13,11 +13,16 @@ from libs.doctor_link import (
 )
 
 
-def test_doctor_verdict_kind_is_the_3_valued_event_vocabulary() -> None:
+def test_doctor_verdict_kind_is_the_event_vocabulary() -> None:
     assert DoctorVerdictKind("approved") is DoctorVerdictKind.APPROVED
     assert DoctorVerdictKind("cure_first") is DoctorVerdictKind.CURE_FIRST
     assert DoctorVerdictKind("rejected") is DoctorVerdictKind.REJECTED
-    assert len(DoctorVerdictKind) == 3
+    # fix-4 F2-67: the 4th kind — she fits on an INCOMPLETE panel.
+    assert (
+        DoctorVerdictKind("preliminary_approved")
+        is DoctorVerdictKind.PRELIMINARY_APPROVED
+    )
+    assert len(DoctorVerdictKind) == 4
 
 
 def test_verdict_plan_step_is_frozen_with_slots() -> None:
@@ -99,6 +104,11 @@ def test_approved_constructs_with_empty_motivation_and_evidence() -> None:
         (
             {"kind": DoctorVerdictKind.CURE_FIRST, "plan": []},
             "closing step",
+        ),
+        # fix-4 F2-68 §7: a preliminary verdict IS the analyses it still owes.
+        (
+            {"kind": DoctorVerdictKind.PRELIMINARY_APPROVED, "plan": []},
+            "analyses step",
         ),
     ],
 )

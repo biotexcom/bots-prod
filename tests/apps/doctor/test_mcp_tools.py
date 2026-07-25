@@ -28,7 +28,7 @@ from apps.doctor.models.snapshot import (
 )
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
-from libs.doctor_link import CandidateDoctorSink
+from libs.doctor_link import CandidateDoctorSink, DoctorVerdictKind
 from libs.llm.mcp.registry import (
     AssistantTool,
     MessageId,
@@ -246,6 +246,50 @@ async def test_records_the_verdict_with_resolved_evidence_and_duty() -> None:
     assert ctx.signals.verdict_has_treatment is True
     assert ctx.signals.verdict_has_analyses is True
     assert any(e["event"] == "doctor_tool_record_response_committed" for e in logs)
+
+
+_ANALYSES_STEP = {
+    "order": 1,
+    "step": "analyses",
+    "text_ru": "АМГ",
+    "text_uz": "AMG",
+    "closing": True,
+}
+
+
+async def test_preliminary_requires_an_analyses_step() -> None:
+    """F2-68 §7: «предварительно подходит» EXISTS only on an incomplete panel —
+    an empty plan makes it indistinguishable from a bare approved."""
+    _sink, _repo, _reg, container = _stubs()
+    result = await _tool().run(
+        _args(kind="preliminary_approved", plan=[]), _ctx(container)
+    )
+    assert "at least one analysis" in _refused(result)
+
+
+async def test_preliminary_requires_a_composed_summary() -> None:
+    _sink, _repo, _reg, container = _stubs()
+    result = await _tool().run(
+        _args(kind="preliminary_approved", plan=[_ANALYSES_STEP]), _ctx(container)
+    )
+    assert result.get("is_error") is True
+
+
+async def test_preliminary_commits_with_a_step_and_a_summary() -> None:
+    sink, _repo, _reg, container = _stubs()
+    result = await _tool().run(
+        _args(
+            kind="preliminary_approved",
+            plan=[_ANALYSES_STEP],
+            composed_ru="Предварительно подходит, нужны ещё анализы.",
+            composed_uz="Oldindan mos keladi, yana tahlillar kerak.",
+        ),
+        _ctx(container),
+    )
+    assert result.get("is_error") is not True
+    record = sink.doctor_verdict.await_args.args[0]
+    assert record.kind is DoctorVerdictKind.PRELIMINARY_APPROVED
+    assert record.composed_ru == "Предварительно подходит, нужны ещё анализы."
 
 
 async def test_supersede_is_allowed_append_only() -> None:

@@ -101,6 +101,16 @@ def test_pure_surrogate_verdict_pending() -> None:
     assert g.dif_cause == "verdict_pending" and g.flight_cause == "verdict_pending"
 
 
+def test_preliminary_approval_keeps_both_gates_closed() -> None:
+    """fix-4 F2-67/F2-68 §7: «предварительно подходит» exists ONLY while the
+    panel is incomplete. Unmapped it would read as «no doctor history» and open
+    both gates — the one outcome the state is meant to prevent."""
+    g = _gates("surrogate", _d1(kind=_CS, verdict="preliminary_approved"), _d2())
+    assert g.dif_cause == "verdict_pending"
+    assert g.flight_cause == "verdict_pending"
+    assert g.full_stop is False
+
+
 def test_pure_surrogate_cure_first_conveyor() -> None:
     g = _gates("surrogate", _d1(kind=_CS, verdict="cure_first"), _d2())
     assert g.dif_cause == "cure_first" and g.flight_cause == "cure_first"

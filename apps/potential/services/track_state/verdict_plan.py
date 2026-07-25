@@ -31,7 +31,11 @@ logger = structlog.get_logger(__name__)
 type PlanStepKind = Literal["treatment", "analyses"]  # 🤒 / 🧪
 type PlanDoctor = Literal["doctor_1st", "doctor_2nd"]
 
-_VERDICT_KINDS: frozenset[str] = frozenset({"approved", "cure_first", "rejected"})
+# fix-4 F2-67: `preliminary_approved` belongs here or its plan steps — the
+# analyses it is DEFINED by — would be dropped before anything could render them.
+_VERDICT_KINDS: frozenset[str] = frozenset(
+    {"approved", "preliminary_approved", "cure_first", "rejected"}
+)
 _DUTY_TO_DOCTOR: dict[str, PlanDoctor] = {
     "surrogate_verdict": "doctor_1st",
     "donor_verdict": "doctor_2nd",
@@ -60,25 +64,19 @@ class VerdictPlanState:
 
     steps: tuple[PlanStep, ...] = ()
 
-    def remaining(
-        self, doctor: PlanDoctor | None = None
-    ) -> tuple[PlanStep, ...]:
+    def remaining(self, doctor: PlanDoctor | None = None) -> tuple[PlanStep, ...]:
         """Steps not started and not done, optionally for one doctor only."""
         return tuple(
             s
             for s in self.steps
-            if not s.started
-            and not s.done
-            and (doctor is None or s.doctor == doctor)
+            if not s.started and not s.done and (doctor is None or s.doctor == doctor)
         )
 
     @property
     def both_doctors_remaining(self) -> bool:
         """True only when BOTH doctors still have remaining steps (the render
         sites' shared both-attributed check, f7 T14 refactor)."""
-        return bool(self.remaining("doctor_1st")) and bool(
-            self.remaining("doctor_2nd")
-        )
+        return bool(self.remaining("doctor_1st")) and bool(self.remaining("doctor_2nd"))
 
 
 @dataclass(slots=True)

@@ -81,7 +81,9 @@ def _apply_doctor_verdict(
     """ф5: the conveyor verdict closes the blue wait — latest-wins (§4.16-B5).
     None = an unknown kind, ignored loudly (the wait stays)."""
     kind_val = str(p.get("kind", ""))
-    if kind_val not in ("approved", "cure_first", "rejected"):
+    # fix-4 F2-67 — see the twin guard in `compute_doctor_1st`: raw strings,
+    # invisible to mypy, drift-locked by the fold test instead.
+    if kind_val not in ("approved", "preliminary_approved", "cure_first", "rejected"):
         # ERROR, not WARNING: an unrecognized kind means the girl's blue «ждём
         # заключение» wait NEVER closes — the manager stares at a stuck card and
         # nobody is told. WARNING does not reach the error topic

@@ -137,6 +137,8 @@ def doctor_status_line(kind: DoctorVerdictKind | None, *, has_treatment: bool) -
             )
         case DoctorVerdictKind.CURE_FIRST:
             return DoctorBoardTemplates.status_cure_first()
+        case DoctorVerdictKind.PRELIMINARY_APPROVED:
+            return DoctorBoardTemplates.status_preliminary()
         case DoctorVerdictKind.REJECTED:
             return DoctorBoardTemplates.status_rejected()
         case _:
@@ -253,6 +255,8 @@ def verdict_tail(kind: DoctorVerdictKind, *, has_plan: bool) -> str:
             text = DoctorBoardTemplates.tail_reject()
         case DoctorVerdictKind.CURE_FIRST:
             text = DoctorBoardTemplates.tail_cure()
+        case DoctorVerdictKind.PRELIMINARY_APPROVED:
+            text = DoctorBoardTemplates.tail_preliminary()
         case DoctorVerdictKind.APPROVED:
             text = (
                 DoctorBoardTemplates.tail_fits_plan()

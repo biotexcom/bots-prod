@@ -22,7 +22,10 @@ from apps.potential.models.enums import TrackBStageKind
 from apps.potential.services.track_state.verdict_plan import VerdictPlanState
 
 _EMPTY_PLAN = VerdictPlanState()  # module singleton — B008-safe default
-_CONVEYOR_SUCCESS: frozenset[str] = frozenset({"approved", "cure_first"})
+# fix-4 F2-67 — mirror of the doctor-1 line's set.
+_CONVEYOR_SUCCESS: frozenset[str] = frozenset(
+    {"approved", "preliminary_approved", "cure_first"}
+)
 
 
 def build_doctor_2nd_lines(

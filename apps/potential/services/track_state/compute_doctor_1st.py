@@ -107,7 +107,11 @@ def _apply_doctor_verdict(
     """ф5: the conveyor verdict closes the blue wait — latest-wins (§4.16-B5).
     None = an unknown kind, ignored loudly (the wait stays)."""
     kind_val = str(p.get("kind", ""))
-    if kind_val not in ("approved", "cure_first", "rejected"):
+    # fix-4 F2-67: `preliminary_approved` joined the vocabulary. This tuple is
+    # RAW STRINGS — mypy cannot see it, so a new kind passes type-checking and
+    # then lands here at runtime. `test_every_verdict_kind_is_known_to_both_folds`
+    # is what makes the next one visible.
+    if kind_val not in ("approved", "preliminary_approved", "cure_first", "rejected"):
         # ERROR, not WARNING: an unrecognized kind means the girl's blue «ждём
         # заключение» wait NEVER closes — the manager stares at a stuck card and
         # nobody is told. WARNING does not reach the error topic

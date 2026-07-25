@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: f49cf369 · symbols 156 · documented 155 · undocumented 1 -->
+<!-- generated: 4a4da5fc · symbols 157 · documented 156 · undocumented 1 -->
 
 ## board
 `board_caption(program, girl_name, passport_name, dispatch_date, status, blocks) -> str` — The doctor card body (F2-60), composed through the SHARED layout core: · `apps/doctor/features/board/render.py:77`
@@ -21,8 +21,8 @@
 `case_id_from_key(key) -> int` — Inverse of the `case:{id}` topic key — used by the sweep writeback. · `apps/doctor/services/topic_sweep_source.py:29`
 
 ## checklist
-`checklist_blocks(entries) -> tuple[str, ...]` — The 📋 «loaded» checklist as F2-60 §3's three blocks, in fixed order: · `apps/doctor/features/board/render.py:209`
-`checklist_entries(cs) -> list[ChecklistEntry]` — The collected slots that carry files, frozen as label+kind for the card. · `apps/doctor/features/board/render.py:194`
+`checklist_blocks(entries) -> tuple[str, ...]` — The 📋 «loaded» checklist as F2-60 §3's three blocks, in fixed order: · `apps/doctor/features/board/render.py:211`
+`checklist_entries(cs) -> list[ChecklistEntry]` — The collected slots that carry files, frozen as label+kind for the card. · `apps/doctor/features/board/render.py:196`
 
 ## commit
 `commit_question_ruling_surface(case_id, allow) -> None` — f9 §4.6 steps 3-4 (on ✅, under the topic lock; the event is already · `apps/doctor/services/board_service.py:1078`
@@ -61,7 +61,7 @@
 
 ## ensure
 `ensure_topic(case_id, operator_id) -> int` — Ensure the personal topic exists (create / rebuild) and return its id. · `apps/doctor/services/board_service.py:654`
-`ensure_verdict_keyboard(case_id, rnd, committed, expanded) -> InlineKeyboardMarkup` — THE one topic-card keyboard derivation (G6) — the first anchor post AND · `apps/doctor/features/board/render.py:283`
+`ensure_verdict_keyboard(case_id, rnd, committed, expanded) -> InlineKeyboardMarkup` — THE one topic-card keyboard derivation (G6) — the first anchor post AND · `apps/doctor/features/board/render.py:287`
 
 ## get
 `get(case_id) -> DoctorCase | None` — The case row by id, or None. · `apps/doctor/repositories/case_repo.py:117`
@@ -100,11 +100,11 @@
 `post_to_topic(cfg, case_id, thread_id, items, caption) -> list[PostedFile]` — THE post choke point (parent design §5.5: every delivery message goes · `apps/doctor/services/board_service.py:1236`
 
 ## question
-`question_board_keyboard(case_id, jump_url) -> InlineKeyboardMarkup` — The pre-entry board card's keyboard: ONLY the 📂 jump button (f9 §4.3 · `apps/doctor/features/board/render.py:183`
+`question_board_keyboard(case_id, jump_url) -> InlineKeyboardMarkup` — The pre-entry board card's keyboard: ONLY the 📂 jump button (f9 §4.3 · `apps/doctor/features/board/render.py:185`
 `question_caption(program, girl_name, ask_date) -> str` — The question-stage caption `{emoji} {girl} · {дата}` — deliberately NOT · `apps/doctor/features/board/render.py:110`
 
 ## register
-`register() -> None` — Register `record_response` on import (idempotent — the registry is global). · `apps/doctor/mcp_tools.py:502`
+`register() -> None` — Register `record_response` on import (idempotent — the registry is global). · `apps/doctor/mcp_tools.py:516`
 `register() -> None` — Register `record_decision` on import (idempotent — global registry). · `apps/doctor/mcp_tools_decision.py:380`
 `register() -> None` — Register `record_donor_answer` on import (idempotent — registry global). · `apps/doctor/mcp_tools_donor.py:179`
 `register() -> None` — Register both observer tools on import (idempotent — global registry). · `apps/doctor/mcp_tools_observer.py:628`
@@ -133,7 +133,8 @@
 `tail_cure() -> str` — Caption tail of a `cure_first` verdict. · `apps/doctor/features/board/templates.py:129`
 `tail_fits() -> str` — Caption tail of an `approved` verdict with no plan. · `apps/doctor/features/board/templates.py:119`
 `tail_fits_plan() -> str` — Caption tail of an `approved` verdict that carries treatment. · `apps/doctor/features/board/templates.py:124`
-`tail_reject() -> str` — Caption tail of a `rejected` verdict. · `apps/doctor/features/board/templates.py:134`
+`tail_preliminary() -> str` — Caption tail of a `preliminary_approved` verdict (fix-4 F2-67). · `apps/doctor/features/board/templates.py:134`
+`tail_reject() -> str` — Caption tail of a `rejected` verdict. · `apps/doctor/features/board/templates.py:139`
 
 ## topic
 `topic_btn() -> str` — The 📂 open-personal-topic button label. · `apps/doctor/features/board/templates.py:22`
@@ -144,8 +145,8 @@
 `touch_activity(case_id) -> None` — Bump last_activity_at (defers the idle sweep). · `apps/doctor/repositories/case_repo.py:227`
 
 ## verdict
-`verdict_glyphs(kind, has_treatment, has_analyses) -> str` — The topic-title glyphs of a decided case (parent §4.6-3): `approved` wears · `apps/doctor/features/board/render.py:267`
-`verdict_tail(kind, has_plan) -> str` — The caption tail a decided card wears (§4.8-4): `· 🟢 Подходит` · · `apps/doctor/features/board/render.py:240`
+`verdict_glyphs(kind, has_treatment, has_analyses) -> str` — The topic-title glyphs of a decided case (parent §4.6-3): `approved` wears · `apps/doctor/features/board/render.py:271`
+`verdict_tail(kind, has_plan) -> str` — The caption tail a decided card wears (§4.8-4): `· 🟢 Подходит` · · `apps/doctor/features/board/render.py:242`
 
 ## other verbs
 `anketa_header() -> str` — The анкета delivery-caption header. · `apps/doctor/features/board/templates.py:52`
@@ -153,7 +154,7 @@
 `ask_question(ask) -> int` — f9 §4.3: the manager's doctor-bound question about the girl. · `apps/doctor/adapters/doctor_link.py:259`
 `blood_header() -> str` — The blood-analyses delivery-caption header. · `apps/doctor/features/board/templates.py:47`
 `cancel_question(contact_id, reason_ru, sender_name, sender_id) -> None` — f9 §4.9: the manager withdrew an unanswered question. The reason · `apps/doctor/adapters/doctor_link.py:319`
-`card_keyboard(case_id, place, jump_url, expanded) -> InlineKeyboardMarkup` — The doctor card keyboard. `place="topic"` omits the 📂 Топик button (the · `apps/doctor/features/board/render.py:166`
+`card_keyboard(case_id, place, jump_url, expanded) -> InlineKeyboardMarkup` — The doctor card keyboard. `place="topic"` omits the 📂 Топик button (the · `apps/doctor/features/board/render.py:168`
 `designated_presser_for(topic) -> DesignatedPresser | None` — The case DUTY doctor as the row-stamped designated presser (f8a) — · `apps/doctor/services/dialog_service.py:121`
 `dispatch_case(contact_id, program, send_id, girl_name, manager, duty, supplement, round_kind) -> DispatchResult` — Route + deliver one girl to her doctor. Raises DoctorNotConfiguredError · `apps/doctor/adapters/doctor_link.py:106`
 `evidence_pairs(topic, file_nos) -> list[FilePair]` — Resolve decision-basis file NUMBERS to `(file_id, kind)` pairs from · `apps/doctor/services/dialog_service.py:306`

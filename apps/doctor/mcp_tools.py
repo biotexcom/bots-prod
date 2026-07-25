@@ -54,7 +54,10 @@ _RESPONSE_SCHEMA: dict[str, Any] = {
             "enum": list(_KINDS),
             "description": (
                 "the doctor's verdict: approved (fits, with or without a plan) / "
-                "cure_first (treat, then decide) / rejected"
+                "preliminary_approved (fits on what he has seen, but the panel "
+                "is incomplete — needs at least one analyses step naming what "
+                "she must still bring) / cure_first (treat, then decide) / "
+                "rejected"
             ),
         },
         "motivation": {
@@ -342,6 +345,15 @@ def _plan_refusal(
             "external doctor's clearance. Ask what will confirm recovery.",
             ctx,
         )
+    if kind is DoctorVerdictKind.PRELIMINARY_APPROVED and not any(
+        s.step == "analyses" for s in plan
+    ):
+        return _refuse(
+            "no analyses step",
+            "refused: a preliminary verdict needs at least one analysis to "
+            "finish it — what should she still bring?",
+            ctx,
+        )
     return None
 
 
@@ -355,16 +367,18 @@ def _composed_summary(
     """fix-1 F2-59: the doctor's live manager-card summary.
 
     REQUIRED for a BARE approved verdict (approved with an empty plan) — that
-    card would otherwise carry nothing human. Returns the (ru, uz) pair, or
-    None when the belt must refuse (the refusal IS the one free in-turn retry).
+    card would otherwise carry nothing human — and ALWAYS for
+    `preliminary_approved` (fix-4, clarify #4): F2-68 case-2's accordion opens
+    with an explicit «▎Предварительно подходит.» paragraph that no plan step
+    can be derived into. Returns the (ru, uz) pair, or None when the belt must
+    refuse (the refusal IS the one free in-turn retry).
     """
     composed_ru = str(args.get("composed_ru") or "").strip()
     composed_uz = str(args.get("composed_uz") or "").strip()
-    if (
-        kind is DoctorVerdictKind.APPROVED
-        and not plan
-        and not (composed_ru and composed_uz)
-    ):
+    required = kind is DoctorVerdictKind.PRELIMINARY_APPROVED or (
+        kind is DoctorVerdictKind.APPROVED and not plan
+    )
+    if required and not (composed_ru and composed_uz):
         return None
     if composed_uz:
         composed_uz = guard_uzbek_latin(

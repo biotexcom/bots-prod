@@ -80,6 +80,47 @@ def test_cure_first_closes_success() -> None:
     assert state.verdict == "cure_first"
 
 
+def test_preliminary_verdict_closes_success_not_unknown() -> None:
+    """fix-4 F2-67: the guard tuples compare RAW STRINGS, so a new verdict kind
+    type-checks fine and then pages `doctor_1st_unknown_verdict_ignored` on its
+    first live use — leaving the girl's blue wait open forever."""
+    from structlog.testing import capture_logs
+
+    for fold, duty, event in (
+        (compute_doctor_1st, "surrogate_verdict", "doctor_1st"),
+        (compute_doctor_2nd, "donor_verdict", "doctor_2nd"),
+    ):
+        with capture_logs() as logs:
+            state = fold(
+                [
+                    _dispatched(duty),
+                    _verdict(2, "preliminary_approved", duty=duty),
+                ],
+                now=_NOW,
+            )
+        assert state.kind is TrackBStageKind.CLOSED_SUCCESS
+        assert state.verdict == "preliminary_approved"
+        assert not [e for e in logs if e["event"] == f"{event}_unknown_verdict_ignored"]
+
+
+def test_every_verdict_kind_is_known_to_both_folds() -> None:
+    """Drift-lock for the trap above: a kind added to the enum but not to a
+    fold's guard tuple is invisible to mypy — this is what makes it visible."""
+    from libs.doctor_link import DoctorVerdictKind
+
+    for kind in DoctorVerdictKind:
+        for fold, duty in (
+            (compute_doctor_1st, "surrogate_verdict"),
+            (compute_doctor_2nd, "donor_verdict"),
+        ):
+            state = fold(
+                [_dispatched(duty), _verdict(2, kind.value, duty=duty)], now=_NOW
+            )
+            assert state.kind is not TrackBStageKind.ACTIVE, (
+                f"the fold does not know `{kind.value}` — its blue wait never closes"
+            )
+
+
 def test_duty_mismatch_is_ignored_by_the_other_fold() -> None:
     events = [_dispatched("surrogate_verdict"), _verdict(2, "approved")]
     d2 = compute_doctor_2nd(events, now=_NOW)
@@ -113,9 +154,7 @@ def test_unknown_kind_is_ignored_with_warning() -> None:
         state = compute_doctor_1st([_dispatched(), _verdict(2, "maybe")], now=_NOW)
     assert state.kind is TrackBStageKind.ACTIVE  # still the blue wait
     assert state.awaiting_conclusion is True
-    assert any(
-        e["event"] == "doctor_1st_unknown_verdict_ignored" for e in logs
-    )
+    assert any(e["event"] == "doctor_1st_unknown_verdict_ignored" for e in logs)
 
 
 def test_render_smoke_bare_green_and_red_lines() -> None:

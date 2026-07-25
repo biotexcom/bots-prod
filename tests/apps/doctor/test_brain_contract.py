@@ -194,10 +194,21 @@ def test_output_language_label_matches_the_injected_directive() -> None:
     assert "OUTPUT-LANGUAGE" in _brain_text()
 
 
-def test_the_three_verdict_kinds_are_named_exactly_as_the_event_stores_them() -> None:
+# fix-4 F2-67: the engine gained `preliminary_approved`, but the doctor brain
+# is taught it only at the Conveyor-5 polygon (design §4.8 — brains change ONLY
+# there; the case bank carries the duty). Shrink-only: when the polygon lands
+# the wording, this set empties and the pin binds the kind automatically.
+_VERDICT_KIND_PENDING: frozenset[str] = frozenset({"preliminary_approved"})
+
+
+def test_every_verdict_kind_is_named_or_pending_at_the_polygon() -> None:
+    from libs.doctor_link import DoctorVerdictKind
+
     text = _brain_text()
-    for kind in ("approved", "cure_first", "rejected"):
-        assert kind in text, f"the brain never names the `{kind}` verdict kind"
+    for kind in DoctorVerdictKind:
+        if kind.value in _VERDICT_KIND_PENDING:
+            continue
+        assert kind.value in text, f"the brain never names the `{kind.value}` kind"
 
 
 def test_rebuild_directive_matches_the_engine_preamble() -> None:

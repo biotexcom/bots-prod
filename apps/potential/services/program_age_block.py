@@ -132,11 +132,20 @@ class ConduitGates:
 
 def _doctor_stage(verdict: str | None, awaiting: bool) -> str | None:
     """Bucket a doctor's folded state into the gate's vocabulary, or None when
-    the girl has NO doctor history (arming variant А keeps today's behaviour)."""
+    the girl has NO doctor history (arming variant А keeps today's behaviour).
+
+    fix-4 F2-67: `preliminary_approved` buckets as **pending**, deliberately.
+    Left unmapped it would fall through to `None` = "no doctor history" and
+    silently OPEN ДИФ/Вылет for a girl whose panel is admittedly incomplete —
+    the exact thing the state exists to prevent (F2-68 §7). «Ждём заключение
+    врача» is the honest closed-gate wording until the state earns its own
+    cause; the owner has not ruled on a dedicated popup."""
     if verdict == "rejected":
         return "rejected"
     if verdict in _CURE_FIRST_VERDICTS:
         return "cure_first"
+    if verdict == "preliminary_approved":
+        return "pending"
     if verdict in _POSITIVE_VERDICTS:
         return "approved"
     if awaiting:

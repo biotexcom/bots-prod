@@ -132,6 +132,11 @@ class DoctorBoardTemplates:
         return _t(ru="🤒🧪 Лечение и анализы", uz="🤒🧪 Davolash va tahlillar")
 
     @staticmethod
+    def tail_preliminary() -> str:
+        """Caption tail of a `preliminary_approved` verdict (fix-4 F2-67)."""
+        return _t(ru="🧪 Предварительно подходит", uz="🧪 Oldindan mos keladi")
+
+    @staticmethod
     def tail_reject() -> str:
         """Caption tail of a `rejected` verdict."""
         return _t(ru="🔴 Не подходит", uz="🔴 Mos kelmaydi")
