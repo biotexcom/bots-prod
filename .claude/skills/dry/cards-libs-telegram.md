@@ -96,7 +96,7 @@
 
 ### libs.telegram.board_card
 `libs/telegram/board_card.py`
-**Card scope:** paths `libs/telegram/board_card.py` · verified `4dec33ba`
+**Card scope:** paths `libs/telegram/board_card.py` · verified `2bedf626`
 - **Use when:** building a forum group's CARD geometry — the pieces the lab and
   doctor board renders share byte-identically: `SUPERGROUP_OFFSET` / `TITLE_MAX`,
   `jump_link(group_id, thread_id)` (the private-supergroup deep link),

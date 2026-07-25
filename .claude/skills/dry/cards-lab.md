@@ -6,7 +6,7 @@
 
 ### apps.lab.features.board.card_ops
 `apps/lab/features/board/card_ops.py`
-**Card scope:** paths `apps/lab/features/board/card_ops.py` · verified `be9f6869`
+**Card scope:** paths `apps/lab/features/board/card_ops.py` · verified `2bedf626`
 - **Use when:** posting or repainting a lab checklist card (board or topic) —
   the ONE card post/edit site; every caption edit in `apps/lab` MUST route here
   (ast-grep rule `use-card-ops-edit-card-caption`).
@@ -22,7 +22,7 @@
 
 ### apps.lab.services.board_service
 `apps/lab/services/board_service.py`
-**Card scope:** paths `apps/lab/services/board_service.py` · verified `8bc0ad34`
+**Card scope:** paths `apps/lab/services/board_service.py` · verified `2bedf626`
 - **Use when:** a lab send needs its pinned passport-card anchor posted into a
   personal topic — `post_topic_anchor(send, cfg, thread_id, snapshot, manager,
   *, restored)` is THE reuse surface, called from `open_topic`'s

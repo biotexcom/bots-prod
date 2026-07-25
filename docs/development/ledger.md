@@ -1,141 +1,164 @@
-# Ledger — conveyor-2-fix-3 · Execute session (2026-07-25)
+# Ledger — conveyor-2-fix-3 · Post-work session (2026-07-25)
 
-Stage: Execute for fix-3 «lab board». Followed
-`docs/development/plans/2026-07-24-conveyor-2-fix-3-plan.md` (2140 lines, 15 tasks) task by
-task in strict TDD, one commit per task, entirely in main context (subagents forbidden for
-Execute per `.claude/rules/process.md`). All work on `master`, no worktree.
+Stage: Post-work for fix-3 «lab board» (`dev-post-work`, strict sequential gate).
+Phase diff = `b853ba28..e50f4896` (15 task commits + docs `76ed537f`); Post-work added
+`48ffda87` (audit fixes) + `2bedf626` (reviewer-fan-out fixes) + this docs commit.
+Main checkout on `master`; the session-start checkout claim was released (no
+`session-claim` file — only a stale empty `.lock`), so no worktree was needed.
 
 ## Step ledger
 
-- [x] Step 1: DONE — `superpowers:executing-plans`: loaded the plan, reviewed it critically
-  (no blocking concerns — the plan's own self-verify gate (16 named checks) had already
-  passed at Plan), built one todo per task (T1-T15 + Step 6 + Step 7), confirmed via
-  `git log` that no task was already done (fresh Execute session, plan's Plan-commit
-  `4a34e4db` was the tip).
-  look-back: re-checked the plan's "verify via `ls`/`grep` first" flags (T1's
-  `test_intake_render.py` home, T2's repo-fixture names, T11's `test_doctor_dispatch.py`
-  pattern) against the live tree before trusting the plan's illustrative names — confirmed
-  `db_pool`/`cleanup_lab` are the real fixtures (not `lab_repo`/`make_lab_send_row` as the
-  plan's illustrative snippets implied), used the real names throughout.
-- [x] Step 2: DONE — all 14 code tasks (T1-T14) shipped TDD: ONE failing test per task
-  written first and run to confirm it failed for the right reason (RED), then the minimal
-  code to pass (GREEN — YAGNI, no extra features), then a REFACTOR pass while green. Applied
-  the plan's per-task shift-left spec (strict types, narrow except, structured logging)
-  as-you-go, per the domain skills the plan named for each touched file (postgres/async/
-  structured-logging).
-  look-back: unfamiliar-API check — no `context7` lookup was needed this stage; every call
-  shape (aiogram exceptions, asyncpg `jsonb_set`, `structlog`) was already proven at an
-  existing call site the plan cited, re-verified against the live file before reuse rather
-  than trusted from the plan's citation alone.
-- [x] Step 3: DONE — completion gate run fresh + full (never piped) at every task boundary:
-  the task's own RED/GREEN commands plus a full `uv run pytest tests/` re-run per task (not
-  just the task's scoped test file) — this is what caught 5 pre-existing tests encoding
-  now-superseded behaviour (T1 degrade test, T4 has_topic test, T5's 4 eager-topic tests +
-  E2E helper, T6 cancelled_rescheduled test, T8 apostrophe-escaping test — see Step 5) before
-  they could be mistaken for the task's own scope creep. Final post-T15 check: `uv run pytest
-  tests/` → 7849 passed, 2 skipped, 1 xfailed; `ruff check` + `mypy` clean (re-confirmed again
-  at Step 6, same counts).
-  look-back: confirmed every "done" claim in each task's commit message names its actual
-  proving command output, never "should pass" — spot-checked 4 of the 14 commit messages
-  against `git show --stat` to verify the cited file list matched the actual diff.
-- [x] Step 4: DONE — one small, single-purpose checkpoint commit per green task, in task
-  order: `642cc9ef` T1 shared card-layout core (F2-60) · `c42314ca` T2 visit/close date
-  (F2-34+доп) · `c69610b6` T3 persisted expand state (F2-54) · `24c52545` T4 no topic button
-  on closed send (F2-40) · `d4ae1e11` T5 retire eager topic-at-send (F2-32) · `ad0d2dd9` T6
-  delete old board card on reschedule (F2-35) · `a4c02aff` T7 Title Case at passport save
-  (F2-30) · `a7494f96` T8 bold verdict word (F2-50) · `8fade4a7` T9 CONCLUSION→analysis arm
-  (F2-51) · `3adf86b9` T10 mandatory УЗИ-video slot (F2-56) · `9be85a40` T11 background send +
-  watchman (F2-29) · `dbb750be` T12 dry artifact update · `fece2f01` T13 case-bank contract
-  texts · `6d472746` T14 knowledge-sync (specs + logging registries). T15 (final gate)
-  required no code fix, so no commit for it.
-  look-back: verified via `git log --oneline b853ba28..HEAD` that all 14 commits are present
-  in the right order with no gap and no task skipped.
-- [x] Step 5: DONE — zero plan/design divergences requiring a STOP; five in-task
-  reconciliations of pre-existing tests encoding NOW-superseded behaviour (all mechanical,
-  in-scope consequences of that same task's own deliberate change, fixed within the task's
-  own commit, never deferred): T1's `test_card_caption_degrade_is_html` (F2-60 keeps the
-  bold header even in degrade — tightened the assertion instead of asserting zero HTML);
-  T4's `test_no_show_card_keyboard_topic_only_when_topic_existed` (tested the exact removed
-  `has_topic=True` branch — replaced with two tests for "never shows the topic button");
-  T5's 4 `test_send_service.py` tests + the `test_lab_board_e2e.py` `_create_send` helper
-  (tested/relied on the deleted `_maybe_eager_topic` — replaced/fixed); T6's
-  `cancelled_rescheduled` test (method deleted, F2-35 hard-deletes instead of tombstoning —
-  replaced); T8's apostrophe-escaping test (`html.escape(quote=True)` turns `'` into
-  `&#x27;` — updated the expected string, confirmed against the existing
-  `md_to_telegram_html` precedent that Telegram's HTML parser decodes it correctly). No file
-  outside the plan's named scope was touched.
-  look-back: re-scanned the plan's task list once more after T14 to confirm none of these
-  five reconciliations were actually plan gaps in disguise — each traced cleanly to "old test
-  encodes behaviour THIS task deliberately changed," not to a plan error.
-- [x] Step 6: DONE — pre-hand-off self-audit, commit `e50f4896`.
-  Doc-sync (harden templates, read in full + self-review gate run): `spec-template.md` →
-  `docs/system/apps/lab/general-board.md` rewritten (card states/transitions, topic
-  lifecycle + 3-lazy-trigger model, resumable-surface + background-post section,
-  cancel_send description, status enum, Screens↔files row for `lab_send_watchman.py`) +
-  `docs/system/apps/lab/intake.md` fixed beyond the hand-off's named scope (Region
-  routing/unclear section described the now-retired per-zone video mechanism; ultrasound
-  counts 5/2→6/3, 34/36/11→35/37/12; `_ANALYSIS_ARM` category list; status-line HTML quotes)
-  — both done at T14. `spec-template.md` also covers `docs/system/apps/lab/logging-events.md`
-  (6 new F2-29 events + `lab_board_card_deleted_on_reschedule`, T14).
-  Retired-behaviour sweep (F2-32's eager-topic-at-send retirement, T5): grepped `eager`,
-  `has_topic`, `cancelled_rescheduled`, "region routing" across the whole diff + `docs/system/`
-  + every touched file's comments/docstrings/tests. 9 stale hits fixed this step (all
-  present-tense references to the DELETED eager mechanism, none of them plan-scope code
-  changes — comment/docstring/test-comment rewording only): `board_service.py`'s
-  `post_topic_anchor` docstring + the "bind thread after anchor" comment (both said "shared
-  by ... the eager create_send path", now single-path); `render.py`'s ANNOUNCED-card Mavzu
-  comment; `topic_sweep_source.py`'s idle-TTL comment + its test; `test_board_service.py`'s
-  `test_post_topic_anchor_pins_and_persists` comment; `test_render.py`'s
-  `test_announced_card_keyboard_greens_mavzu_with_jump_url` comment; `test_lab_board_e2e.py`'s
-  `test_lifecycle_came` comment; renamed+rewrote
-  `test_eager_topic_race_file_before_anchor` → `test_intake_tolerates_missing_header_before_background_post`
-  (read `_harness`: it seeds the thread-bound-no-header state via direct repo calls,
-  independent of any topic-creation mechanism — the test remains VALID, the race it proves
-  now happens via F2-29's background surface post + F2-32's lazy `mark_came` open instead of
-  the old eager path, comment rewritten accordingly, not deleted). 2 stale living-doc hits
-  fixed: `.claude/skills/dry/cards-lab.md`'s `edit_card_caption` example still showed the
-  deleted `has_topic` kwarg (now shows `closed_at`); `docs/system/libs/lab-link.md` still
-  described the deleted `cancelled_rescheduled` tombstone caption (rewrote to F2-35's
-  hard-delete-on-reschedule + the surviving `cancelled_by_manager` tombstone). `has_topic`
-  hits remaining in `docs/development/plans/`/`handoff/` left untouched (ephemeral planning
-  artifacts, deleted at Post-work, not living docs). "eager" hits remaining in
-  `apps/doctor/**` + its docs left untouched (doctor's OWN eager-topic mechanism is real and
-  unretired — its retirement is scoped to fix-4 per `cards-libs-telegram.md`).
-  `tighten-types`: read every file this phase touched against the skill's checklist (missing
-  attr annotations, `Any`/bare `dict`, `Optional[`, redundant in-body annotations) — zero
-  findings; the phase's new code (`lab_send_watchman.py` in full, every touched `__init__`)
-  was already fully annotated as-you-go; confirmed via
-  `git diff b853ba28..HEAD -- apps/lab libs/telegram/board_card.py
-  apps/potential/services/passport_service.py scheduled_jobs.py | grep -E '^\+.*(Any\b|: dict\b)'`
-  → empty.
-  `try-except`: found the phase's 2 new try/except blocks (both in `lab_send_watchman.py`):
-  `_attempt_surface`'s `except _TRANSIENT` — correctly scoped to the one external Telegram
-  await, correctly narrow (6 named aiogram exception types) — no change. `run_sweep_once`'s
-  per-row `except Exception` — the try block wrapped both the two awaits (external
-  Telegram/DB) AND the pure bookkeeping after them (counter increment, dict pop, `_page_row`
-  call) under one catch, so a bug IN the bookkeeping itself would have been silently
-  misreported as "row sweep failed" instead of surfacing as the real bug it is. Narrowed the
-  try to the two awaits only; bookkeeping now runs unprotected after a `continue` on failure
-  — behaviour-preserving (no existing test exercises the except-Exception branch;
-  re-ran `pytest tests/apps/lab/services/test_lab_send_watchman.py tests/apps/lab/` → 520
-  passed after the change).
-  Regenerated `docs/system/dry-symbols/` (all 7 shards, `uv run python -m
-  tooling.dry.symbols.build_symbols`) — the docstring/comment edits above drifted the
-  committed symbol shards (`test_committed_shards_match_code` caught it: line-number shifts
-  from a shortened comment).
-  Final full-suite + lint/type check after all Step 6 edits: `uv run pytest tests/` → 7849
-  passed, 2 skipped, 1 xfailed; `uv run ruff check apps libs scheduled_jobs.py main.py` →
-  clean; `uv run mypy apps libs scheduled_jobs.py main.py` → Success: no issues found in 633
-  source files.
-  look-back: the retired-behaviour sweep is the step most likely to be shallow if rushed —
-  re-ran the full `eager`/`has_topic`/`cancelled_rescheduled` greps a SECOND time after every
-  fix to confirm no new stale hit was introduced by my own rewording, and a final repo-wide
-  sweep to confirm the only remaining "eager" hits are doctor's own (unretired, out of
-  scope) or unrelated word senses (`claude_process_manager.py`'s "eager-rules normalizer",
-  potential's "answering eagerly" — different meaning entirely, not this phase's mechanism).
-- [x] Step 7: DONE — this ledger (replacing the Plan-stage ledger this file held before
-  Execute), the hand-off update (Execute row ticked with commit `e50f4896`, NEXT: Post-work),
-  the backlog row update, all committed together.
-  look-back: confirmed the hand-off's `## NOT DONE / residual` and `## Self-review` sections
-  are refreshed with THIS stage's own findings (not just carrying forward Plan's, which
-  described Plan-time risks that are now resolved) — see the hand-off file itself.
+- [x] Step 0: DONE — verify-gate: full `uv run pytest tests/` → 7849 passed, 2 skipped,
+  1 xfailed (32.87s), matching Execute's final counts. Anti-reward-hacking read of the
+  phase's test diff (22 files, 713+/258-): every deleted assertion traced to a deliberate
+  behaviour change (T1 degrade, T4/T5 eager retirement, T6 tombstone→hard-delete, T8/F2-50
+  HTML escaping, T10 panel counts) — replacements equal or stronger; no weakened-to-pass
+  edits. ONE real finding fixed: `drain_pending_surface_tasks` was never wired into
+  `tests/mock_server/client.py::_drain_all_renders` (testing.md §21; the old anchor drain
+  was removed without a successor) — wired, `pytest tests/mock_server/ tests/apps/lab/` →
+  737 passed.
+  look-back: re-checked the hand-off's GOTCHA claim "wired at T11" against the actual file
+  before trusting it — the claim was wrong (lab test files drained manually; the central
+  list did not), which is exactly why the gate re-verifies instead of inheriting.
+- [x] Step 1: DONE — /lint on the 38 phase-changed .py files: `ruff check` clean;
+  `ruff format` found 2 files drifted IN THIS PHASE'S OWN LINES (`libs/telegram/
+  board_card.py`, `tests/apps/lab/repositories/test_lab_repo.py`) — formatted;
+  `mypy --ignore-missing-imports` → 0 errors.
+  look-back: verified via `ruff format --diff` + `git log` that both drifts were this
+  phase's lines (T1/T11), not pre-existing debt swept in by accident.
+- [x] Step 2: DONE — conditional gates. TRIGGERED: /db-audit (repo/SQL touched — new
+  `pending_surface_sends` had NO covering index → migration
+  `db/migrations/lab/010_pending_surface_partial_index.sql` (partial, the
+  `idx_lab_sends_sweep` precedent); advisory no-actions recorded: per-row `get` in the
+  sweep loop is dominated by external I/O over a ~empty set; `closed_at` rides
+  `idx_lab_events_send`); /e2e (flow changed — 15 lab scenarios green, every changed flow
+  mapped to existing coverage, no gaps); doc-template gate (specs touched — spec-template
+  self-review re-run on 4 docs: fixed 4 stale Storage facts in `general-board.md`
+  (migration count "20"→real layout, missing 4 columns / 3 indexes, 6-item event list vs
+  the 12-member enum) + missing `lab_send_surface_task_failed` row in
+  `logging-events.md`; `intake.md` + `lab-link.md` verified clean). NOT TRIGGERED:
+  /mock-sync (no new Telegram API method — `deleteMessages` already routed in
+  `tests/mock_server/methods/messages.py`; the phase added only a call site of the
+  existing `delete_messages_chunked`); /perf (no hot path — lab board is a low-volume
+  manager surface; the watchman is a */2-min job over a ~empty set).
+  look-back: the Storage-section staleness predated fix-3 (LAB1-era text) but the spec was
+  touched this phase, so the 100%-match gate applied to the WHOLE file — checked column/
+  index/enum claims against migrations + `enums.py` line by line, not against the diff.
+- [x] Step 3: DONE — dry gate `./tooling/dry/check.sh` → GREEN (jscpd 85 pairs, 0 new,
+  0 healed; registry OK; size ratchets OK; symbols 7 shards OK; hatches 0 (+0); cards
+  freshness 8 stale / 19 fresh). delta read: 0 new symbols, 0 card candidates. Probe
+  cross-check recorded: `uv run python -m tooling.dry.probe.kpi record hit` (46 runs ·
+  11 hits · 1 miss). Do-or-drop sweep: the single `### dry` row is dated 2026-07-24 —
+  not sweep-eligible. The 3 phase-touched stale cards (board_card, card_ops,
+  board_service) content-verified current and restamped `2bedf626` at Step 9 (a stamp
+  cannot reference the commit that contains it); the other 5 stale cards are
+  pre-fix-2 debt, report-only.
+  look-back: confirmed the restamp deferral was recorded and then actually executed —
+  `grep "verified \`2bedf626\`"` → 3 hits.
+- [x] Step 4: DONE — /test-quality. REAL BUG found via property thinking and fixed TDD:
+  F2-30 shipped as bare `str.title()`, which treats the apostrophe as a word boundary and
+  mangles Uzbek oʻ/gʻ names (`"G'ANIYEVA".title()` → `G'Aniyeva` — reproduced); shipped
+  tests covered only plain+hyphen names. Fix: `_title_case_name` (space/hyphen-only
+  splitting) in `apps/potential/services/passport_service.py`; RED
+  (`test_apply_title_case_keeps_uzbek_apostrophe_letters_lower` failed showing
+  `G'Aniyeva O'G'Iloy`) → GREEN; +2 hypothesis properties (idempotence,
+  never-uppercase-after-apostrophe) — 16 passport tests green. Manual mutation walk:
+  page-once/re-arm, F2-35 both branches, layout joins, escaping — each has a killing
+  test; 3 justified equivalent-mutant survivors (stale `>` boundary ~1-tick, `_pages`
+  prune line — ids never re-enter pending, in-flight window boundary).
+  look-back: checked whether an Uzbek-aware title-case already existed
+  (`libs/core/uzbek_latin.py` — latinization only, no title-case) before authoring; kept
+  the helper private per rule-of-three.
+- [x] Step 5: DONE — /audit. radon: 3 methods at C(12-13), all inside the park C901
+  ratchet (green) — recorded, no action; vulture/bandit clean; `uv run pip-audit` → no
+  known CVEs; `gitleaks git --log-opts="b853ba28..HEAD"` → 16 commits, no leaks.
+  Fresh-eyes try-except + pre-mortem found 2 real defects, both fixed TDD: (a) F2-35's
+  post-commit `delete_messages_chunked` was unguarded — a transient would fail the whole
+  reschedule tool AFTER `mark_cancelled` committed (the replacement send would never be
+  created); degrade catch + `lab_board_card_delete_failed` ERROR + registry row; (b) the
+  naive `.date()` fallback pattern at SIX phase sites (send_service tombstone, render
+  topic_title, intake_render header ×3, dead `_date_str`) shows the UTC day for
+  early-morning Tashkent sends (timezone.md #1) — all fixed with the established
+  `astimezone(TASHKENT).date()` idiom + boundary test; dead `_date_str` (zero callers,
+  self-confessed docstring) DELETED. 522 lab tests green after fixes. Committed with
+  Steps 0-4 fixes as `48ffda87` (23 files) BEFORE reviewer dispatch (retro-P13).
+  look-back: sized the six-site fix against extracting a `business_date_of()` helper —
+  the astimezone idiom is the repo-wide established pattern (timezone.md table), a new
+  helper would be speculative abstraction; declined.
+- [x] Step 6: DONE — reviewer fan-out on `b853ba28..48ffda87` (explicit 17-sha list), all
+  6 reviewers `model: sonnet`, mutators in worktrees: code-reviewer ·
+  silent-failure-hunter · type-design-analyzer · comment-analyzer (shared tree,
+  read-only) + code-simplifier · pr-test-analyzer (isolation: worktree, PG_TEST_NS).
+  Yield: 2 CRITICAL confirmed + fixed TDD — (1) `LabSendWatchmanService` provided at
+  REQUEST scope while `scheduled_jobs` opens a fresh container per */2-min tick → the
+  page-once `_pages` dict died every sweep (a stuck row would page ERROR every 2 min
+  forever); fixed to APP scope with inline APP-graph construction (the
+  DoctorDispatchProvider precedent) + container lifecycle test
+  (`test_lab_send_watchman_page_state_survives_across_sweeps`, RED→GREEN); (2)
+  `mark_came`'s lazy `open_topic` was unguarded between the committed ARRIVED write and
+  the repaint+sink milestone — the retired eager path's transient catch was not carried
+  forward; fixed with `_TOPIC_OPEN_ERRORS` degrade + `lab_topic_open_on_came_failed`
+  (registry row) + tests. Also fixed from findings: `_page_row` exc contract (doctor
+  template: first page `logger.exception`, repeats INFO with exc_info, `error=str(exc)`)
+  + test; F2-54 completed at the two missed repaint sites (`_edit_board_card`,
+  `refresh_board_keyboard` — hardcoded `expanded=False`) + `toggle_list(show=None)`
+  restore-without-write for the confirm-row back-out (which had silently force-collapsed
+  and falsified a handler-test docstring) + 3 tests; best-effort tombstone strip when the
+  reschedule delete degrades (stale card must not keep a live keyboard) + assertion;
+  `LabCancelReason` Literal across `libs/lab_link` port/adapter/service (H4 — the file's
+  own `LabLinkProgram` precedent); `board_service._closed_date` threads the close date
+  into both toggles; 5 stale docstrings fixed (create_send "posts its card",
+  `_sync_card` "(collapsed)", `bold_card_header` short_name/dispatch claims, cancel_send
+  "history lives in the topic" contradiction, checklist_blocks F2-51 tag); simplifier
+  harvest applied (compose_card_body single join; `_block` kind → Literal); test-analyzer
+  gaps closed (+re-fetch→rename pin, MISSING_FOLLICLE_COUNT partial-bold pin, transient
+  test parametrized over all 4 types, 2 more tz-boundary tests, closed-no-close-date
+  fallback test, HTML-safety drift-lock for the 4 fixed outcome templates,
+  `board_expanded` JSONB backcompat pop-key test). Deferred with reason: SafeHtml
+  NewType (reviewer's own YAGNI call — first wrapper in codebase, single call site);
+  `EnsureSurfaceFn` alias (cosmetic); F2-56 «собрано»-gate e2e assertion (structurally
+  guaranteed by generic `all()` + panel drift-locks). Refuted with evidence: silent-hunter
+  F4's `_post_outcome_reply` HTML risk — fixed strings now drift-locked, the queue
+  re-arms failed runs (not silent). ALSO: my own migration-010 regression caught —
+  `test_migrate_fresh_db` pins the fresh-DB count (`47`→`48`); the simplifier had
+  labelled it "pre-existing" from its worktree, re-run in the MAIN checkout per the
+  worktree-verdict rule proved it mine. Worktrees + `worktree-agent-*` branch removed
+  after harvest (branch diff vs master was empty — edits harvested by hand);
+  `git worktree list` → main only.
+  look-back: the fan-out found 2 critical bugs five sequential gates had missed — the
+  step's cost is justified; recorded in the fix-4 seed so the next Post-work doesn't
+  skip it.
+- [x] Step 7: DONE — final verify AFTER all fixes: full `uv run pytest tests/` → 7870
+  passed, 2 skipped, 1 xfailed (26.84s; +21 net new tests); `ruff check` clean,
+  `ruff format --check` 44 files clean; `mypy` on the full changed set → 0 errors
+  (2 findings fixed on the way: an old test's illustrative `reason="reasoned_close"`
+  correctly rejected by the new Literal → real member; a None-narrowing assert in the
+  new keyboard tests); dry-symbols shards regenerated and in sync.
+  look-back: the Literal immediately catching a fake reason in an EXISTING test is the
+  H4 pattern proving itself on day one — kept the test's intent (else-branch coverage)
+  by switching to the real member, not by widening the type.
+- [x] Step 8: DONE — reviewer-fix commit `2bedf626` (31 files, 550+/109-); the earlier
+  steps-0-5 fix commit `48ffda87` (23 files) was committed before dispatch per the
+  fan-out rule. Untouched: `scripts/claude-account/README.md` (pre-existing uncommitted
+  edit, not this session's).
+  look-back: verified `git status` shows only the claude-account file + docs work
+  remaining before Step 9's docs commit.
+- [x] Step 9: DONE — phase closed.
+  citation-sweep: docs/development/plans/2026-07-24-conveyor-2-fix-3-plan.md + docs/development/handoff/conveyor-2-fix-3.md → 0 hits repointed
+  (grep across docs/ .claude/ ai/ apps/ libs/ — only the backlog row being
+  deleted, this ledger, and a gitignored compact-snapshot referenced them). Deleted the
+  plan + hand-off + the fix-3 backlog row; the DESIGN survives (fix-4/fix-5 pending).
+  Orphan sweep: 2 candidates (`2026-06-18-lab-system-unified-design.md`,
+  `2026-07-07-obzvon-disposition-redesign-archive.md`) checked — both reachable from
+  backlog rows (medtrack ARCHIVE note; обзвон seed §D/§Z references) → NOT orphans, kept.
+  Worktree-branch sweep: zero `worktree-agent-*` branches remain (harvested + deleted at
+  Step 6). Seeded `docs/development/handoff/conveyor-2-fix-4.md` from design §4.4 +
+  backlog row (NEXT: Plan; no stage ticked; inherited residuals + fix-3 lessons carried).
+  Backlog fix-4 row → **NEXT: Plan**. The 3 phase-touched dry cards restamped
+  `2bedf626`. selfheal observations journaled this session: 0 — every estate defect
+  found (stale specs, stale cards, missing registry rows, the drain gap) was fixed
+  in-stage per Post-work's own mandate; no broken rule/skill/hook was tripped over.
+  No deploy — deployment stays an owner-authorised step.
+  look-back: re-ran the orphan grep WITHOUT the `plans/` prefix before deleting anything
+  — that second pass is what surfaced the обзвон seed references and saved two wrongly
+  classified "orphans" from silent deletion.
