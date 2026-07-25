@@ -72,7 +72,8 @@ Only genuinely broken CODE is fixed at find time, as usual.
    with ИМТ) — the brain asked for the basis file and recorded nothing.
    Decide: record the reject on the doctor's words alone, or keep the
    one-question discipline. (T3's ask was arguably CORRECT on that fixture.)
-9. **Model bake-off** — same bank on Sonnet 5 (current observer) vs Opus 4.8;
+9. **Model bake-off** — same bank on Sonnet 5 (current observer) vs Opus 5
+   (owner 2026-07-25; contender was Opus 4.8 until the Opus 5 release);
    switch ONLY if measurably better on the frozen judge AND latency +
    $200/mo-pool burn acceptable (reopens the f8 single-tier lock, owner-gated).
 10. **Latency outlier to instrument**: case T4 run 2 took 281.7 s wall vs the

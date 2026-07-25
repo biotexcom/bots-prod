@@ -44,7 +44,7 @@ def test_fixer_attempt1_hard_gets_sonnet_plus_advisor(tmp_path: Path) -> None:
     argv = launch.argv
     assert argv[0] == "claude" and "-p" in argv
     assert argv[argv.index("--model") :][:2] == ("--model", "sonnet")
-    assert argv[argv.index("--advisor") :][:2] == ("--advisor", "claude-opus-4-8")
+    assert argv[argv.index("--advisor") :][:2] == ("--advisor", "claude-opus-5")
     assert argv[argv.index("--max-turns") :][:2] == ("--max-turns", "150")
     assert argv[argv.index("--max-budget-usd") :][:2] == ("--max-budget-usd", "4.00")
     for rule in FIXER_DENY_RULES:
@@ -157,7 +157,7 @@ def test_retro_launch_uses_opus_and_its_own_budget_cap() -> None:
     argv = launch.argv
     assert argv[0] == "claude"
     assert "--model" in argv
-    assert argv[argv.index("--model") + 1] == "claude-opus-4-8"
+    assert argv[argv.index("--model") + 1] == "claude-opus-5"
     assert argv[argv.index("--max-budget-usd") + 1] == "8.00"
     assert launch.cwd == Path("/repo")
     # the digest is what the session reasons over

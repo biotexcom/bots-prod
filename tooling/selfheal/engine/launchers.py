@@ -27,7 +27,8 @@ logger = structlog.get_logger(__name__)
 # ADVISOR CONSULT — measured live 2026-07-22 (T12 probe, CLI 2.1.217; raw JSON
 # at others/research/advisor-consult-probe-f3.txt). Both open questions from the
 # plan's ledger are now answered:
-#   1. `modelUsage` DOES gain a `claude-opus-4-8` key when the consult fires —
+#   1. `modelUsage` DOES gain a key for the advisor model when the consult
+#      fires (probed with claude-opus-4-8) —
 #      advisor usage itemizes separately, with its own inputTokens/outputTokens/
 #      costUSD, alongside the main `claude-sonnet-5` entry.
 #      `sum_model_usage_tokens` in claude_proc.py sums across every key, so
@@ -44,7 +45,7 @@ logger = structlog.get_logger(__name__)
 # `is_error: true` — which run_claude reads as a FAILED attempt (fail-closed).
 FIXER_MODEL_ATTEMPT_1 = "sonnet"
 FIXER_MODEL_ATTEMPT_2 = "claude-fable-5"
-ADVISOR_MODEL = "claude-opus-4-8"
+ADVISOR_MODEL = "claude-opus-5"  # owner 2026-07-25: bumped from 4.8, same price
 VERIFIER_MODEL = "sonnet"
 
 FIXER_DENY_RULES: tuple[str, ...] = (
@@ -243,7 +244,7 @@ def _probe_spec_or_raise(repair: QueuedRepair) -> ProbeSpec:
 # are REPORT-ONLY: they return a JSON array as their result text and the
 # conductor — which has the DB rights they do not — turns it into rows. That
 # is the C2 split: whoever reads foreign text has no write rights.
-RETRO_MODEL = "claude-opus-4-8"  # D22 "weekly deep thinking"
+RETRO_MODEL = "claude-opus-5"  # D22 "weekly deep thinking"; owner 2026-07-25
 WORKS_MODEL = "sonnet"
 
 # The old bash script's read set, minus every writing tool.

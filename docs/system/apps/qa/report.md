@@ -302,10 +302,13 @@ stays fully green, proving the file output did not move.
   forwards it through `run_once` → the free-text path exposes BOTH `report_potential`
   and `potential_counts` to Claude. `qa/__init__.py` `allowed_roles` gains OWNER +
   MANAGER.
-- **Model = Opus 4.8** (report-fixes Part A, owner decision, budget accepted):
+- **Model = the `opus` CLI alias** (report-fixes Part A, owner decision):
   `qa/providers/qa_provider.py` constructs `ClaudeProcessManager(..., model=MODEL_OPUS)`.
-  Opus draws the same $200/mo Agent-SDK pool at API rates — re-check the Usage
-  "Agent SDK" line after deploy. The metrics tool (`potential_counts`, ~300 tokens)
+  The alias floats with CLI releases — Opus 4.8 at decision time, **Opus 5 since the
+  2026-07-25 CLI update (owner accepted the float; same price, longer default answers)**;
+  prod switches when its CLI updates. Budget: draws the shared Max 20x rate limit —
+  see `.claude/rules/claude-budget.md` (the old "$200/mo Agent-SDK pool" story is
+  obsolete, corrected 2026-07-22). The metrics tool (`potential_counts`, ~300 tokens)
   offsets part of the cost vs. dumping the full `mode=data` dataset.
 - **Brain routing + manager resolution** (`ai/surfaces/qa-assistant/CLAUDE.md`, thin):
   an aggregate / "how many at stage X" / "compare" / "across how many managers"
