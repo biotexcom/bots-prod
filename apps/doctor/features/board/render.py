@@ -108,13 +108,15 @@ def board_caption(
 
 
 def question_caption(*, program: str, girl_name: str, ask_date: date) -> str:
-    """The question-stage caption `{emoji} {girl} · {дата}` — deliberately NOT
-    the F2-60 card layout (clarify #13): a pre-entry card has no checklist and
-    no verdict status, so it stays the one-liner it has always been. The free
-    field is HTML-escaped (the caption is sent HTML)."""
+    """The question-stage caption `{emoji} {Фамилия И.О.} · {дата}` —
+    deliberately NOT the F2-60 card layout (clarify #13): a pre-entry card has
+    no checklist and no verdict status, so it stays the one-liner it has always
+    been. The NAME does follow F2-57 like every other group text — surname plus
+    initials, the same form the topic title of this very case already uses. The
+    free field is HTML-escaped (the caption is sent HTML)."""
     force_ru()
     return (
-        f"{program_emoji(program)} {html.escape(girl_name)}"
+        f"{program_emoji(program)} {html.escape(short_name(girl_name))}"
         f" · {format_day_month(ask_date)}"
     )
 

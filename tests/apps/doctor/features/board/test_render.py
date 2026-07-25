@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import subprocess
 from datetime import date
+from pathlib import Path
 from typing import Literal
 
 from apps.doctor.features.board.callbacks import DoctorCardAction, DoctorCardCb
@@ -177,7 +179,49 @@ def test_question_caption_keeps_its_one_line_shape() -> None:
     cap = question_caption(
         program="surrogate", girl_name="Каримова Камила", ask_date=date(2026, 7, 9)
     )
-    assert cap == "🤰 Каримова Камила · 9 июля"
+    assert cap == "🤰 Каримова К. · 9 июля"
+
+
+def test_every_human_facing_doctor_name_render_is_surname_plus_initials() -> None:
+    """F2-57: «фамилия полностью … остальное инициалами — как в названии темы»,
+    everywhere the girl's name reaches a group MESSAGE. The question card was
+    the one caption still printing the full name while the topic title of the
+    very same case shortened it."""
+    full = "Каримова Камила Руслановна"
+    short = "Каримова К.Р."
+    assert short_name(full) == short
+    assert (
+        topic_title(passport_name=None, girl_name=full, manager=None) == f"🔵 {short}"
+    )
+    assert short in question_caption(
+        program="surrogate", girl_name=full, ask_date=date(2026, 7, 9)
+    )
+    assert short in board_caption(
+        program="surrogate",
+        girl_name=full,
+        passport_name=None,
+        dispatch_date=date(2026, 7, 9),
+        status=DoctorBoardTemplates.status_waiting(),
+    )
+
+
+def test_no_caps_name_render_in_doctor_or_lab() -> None:
+    """The caps half of F2-57 («НЕ капсом»), as a drift-lock: the sweep found
+    zero `.upper()` calls on a name today, and this is what keeps it that way."""
+    hits = subprocess.run(
+        [
+            "grep",
+            "-rn",
+            r"girl_name\.upper\|passport_name\.upper\|name\.upper()",
+            "apps/doctor/",
+            "apps/lab/",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=Path(__file__).resolve().parents[5],
+    )
+    assert hits.stdout == "", f"caps-name render found:\n{hits.stdout}"
 
 
 def test_card_keyboard_board_has_topic_button() -> None:
