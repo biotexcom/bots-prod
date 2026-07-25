@@ -9,7 +9,11 @@ from __future__ import annotations
 
 from typing import Literal
 
-from apps.doctor.services.delivery import DeliveryMessage, compose_delivery
+from apps.doctor.services.delivery import (
+    DeliveryMessage,
+    compose_delivery,
+    panel_filename,
+)
 from libs.lab_link import (
     CollectedFile,
     CollectedParameter,
@@ -102,6 +106,51 @@ def _norm(name: str) -> CollectedParameter:
 
 def _caps(msgs: tuple[DeliveryMessage, ...]) -> list[str]:
     return [m.caption for m in msgs]
+
+
+def test_panel_filename_uses_the_checklist_label() -> None:
+    # F2-55-доп-2: «файлы — названиями позиций» — ONE naming source, and it is
+    # the SAME label_ru the checklist shows.
+    assert (
+        panel_filename("Общий анализ крови + СОЭ", "document")
+        == "Общий анализ крови + СОЭ.pdf"
+    )
+    assert panel_filename("УЗИ малого таза", "photo") == "УЗИ малого таза.jpg"
+    assert panel_filename("УЗИ видео", "video") == "УЗИ видео.mp4"
+
+
+def test_panel_filename_sanitizes_unsafe_characters() -> None:
+    assert panel_filename("УЗИ: малого/таза?", "photo") == "УЗИ малого таза.jpg"
+
+
+def test_panel_filename_suffixes_the_second_file_of_one_slot() -> None:
+    assert panel_filename("Гормоны", "document", index=1) == "Гормоны.pdf"
+    assert panel_filename("Гормоны", "document", index=2) == "Гормоны (2).pdf"
+
+
+def test_panel_filename_pages_a_document_slot() -> None:
+    # clarify #8: the questionnaire's own form, verbatim from the ledger.
+    assert (
+        panel_filename("Анкета", "photo", index=1, paged=True) == "Анкета — лист 1.jpg"
+    )
+    assert (
+        panel_filename("Анкета", "photo", index=3, paged=True) == "Анкета — лист 3.jpg"
+    )
+
+
+def test_delivery_items_carry_their_slot_label_and_filename() -> None:
+    cs = _set(
+        _analysis("cbc_esr", "Общий анализ крови + СОЭ", files=[_file("f1")]),
+    )
+    item = compose_delivery(cs)[0].items[0]
+    assert item.label_ru == "Общий анализ крови + СОЭ"
+    assert item.display_filename == "Общий анализ крови + СОЭ.pdf"
+
+
+def test_anketa_pages_are_named_by_page() -> None:
+    msgs = compose_delivery(_set(_anketa([_file("a1", "photo"), _file("a2", "photo")])))
+    names = [i.display_filename for m in msgs for i in m.items]
+    assert names == ["Анкета — лист 1.jpg", "Анкета — лист 2.jpg"]
 
 
 def test_main_uzi_pack_clean_with_key_numbers() -> None:

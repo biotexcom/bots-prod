@@ -11,6 +11,7 @@ the sender service) fills in the rest of this module.
 
 from __future__ import annotations
 
+import dataclasses
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -48,6 +49,12 @@ class DeliveryItem:
     size_bytes: int | None
     gs_uri: str | None
     upload_path: str | None = None
+    # fix-4 F2-55-доп-2: the panel position this file fills, and the name the
+    # doctor will see in his file list. Both are decided HERE, by the composer,
+    # from the same `label_ru` the checklist prints — the ledger asks for ONE
+    # naming source for checklist, files and summaries.
+    label_ru: str = ""
+    display_filename: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +66,37 @@ class DeliveryMessage:
     carries_video: bool = False
 
 
+_FILE_EXT: dict[str, str] = {"document": ".pdf", "photo": ".jpg", "video": ".mp4"}
+_UNSAFE_FILENAME_CHARS = '/\\:*?"<>|'
+
+
+def panel_filename(
+    label_ru: str,
+    kind: Literal["photo", "document", "video"],
+    *,
+    index: int = 1,
+    paged: bool = False,
+) -> str:
+    """The name a delivered file wears in the doctor's topic (F2-55-доп-2).
+
+    ONE naming source: the panel position's `label_ru` — the same string the
+    checklist shows — plus an extension by kind (clarify #7). Two suffix forms,
+    both the owner's own: the pages of a document slot are «— лист {n}»
+    (clarify #8), while a second file of an ordinary slot is « ({n})»
+    (clarify #9), because filenames must stay unique inside one album.
+
+    The extension follows the file's TRUE kind, decided before the sender may
+    convert a photo into a document for album transport — a JPEG named `.pdf`
+    would open wrong on the doctor's phone."""
+    safe = "".join(" " if c in _UNSAFE_FILENAME_CHARS else c for c in label_ru)
+    stem = " ".join(safe.split())
+    if paged:
+        stem = f"{stem} — лист {index}"
+    elif index > 1:
+        stem = f"{stem} ({index})"
+    return f"{stem}{_FILE_EXT[kind]}"
+
+
 def _items(slot: CollectedSlot) -> list[DeliveryItem]:
     return [
         DeliveryItem(
@@ -66,8 +104,12 @@ def _items(slot: CollectedSlot) -> list[DeliveryItem]:
             kind=f.file_kind,
             size_bytes=f.size_bytes,
             gs_uri=f.gs_uri,
+            label_ru=slot.label_ru,
+            display_filename=panel_filename(
+                slot.label_ru, f.file_kind, index=i, paged=slot.is_document
+            ),
         )
-        for f in slot.files
+        for i, f in enumerate(slot.files, start=1)
     ]
 
 
@@ -276,37 +318,80 @@ class DoctorDeliveryService:
                 caption=caption,
             )
 
-        has_document = any(it.kind == "document" for it in items)
-        if len(items) < 2 or not has_document:
-            # Single files and all-visual packs are Telegram-legal as-is.
+        if not items:
+            # A text-only message (the ф6 doctor-1 supplement) — nothing to name.
             return await _post(items, msg.caption)
-        # A documents pack: every non-document rides as a fresh upload
-        # (F2-18 / D6); unresolvable photos go as a separate visual album.
+        # fix-4 F2-55-доп-2: EVERY file is re-uploaded from GCS so it can carry
+        # its panel-position filename («обязательно переименуем — врач быстрее
+        # найдёт»). Until fix-4 a single file or an all-visual pack took a
+        # `file_id` shortcut, and a `file_id` cannot be renamed at all. The cost
+        # is stated in the plan: up to 35 downloads+uploads per dispatch, once
+        # per girl per round, sequential, inside one TemporaryDirectory.
+        # A GCS miss degrades to the un-renamed `file_id` — never a lost dispatch.
         posted: list[PostedFile] = []
         leftovers: list[DeliveryItem] = []
         with tempfile.TemporaryDirectory() as tmp:
             album: list[DeliveryItem] = []
             for item in items:
-                if item.kind == "document":
-                    album.append(item)
-                    continue
-                if item.kind == "video":
-                    resolved = await self._resolve_video(item, Path(tmp))
-                    if resolved is not None:
-                        album.append(resolved)
-                    else:
-                        # D6 fallback: the video alone, first.
-                        posted.extend(await _post((item,), ""))
-                    continue
-                resolved = await self._resolve_photo(item, Path(tmp))
+                resolved = await self._resolve(item, Path(tmp))
                 if resolved is not None:
                     album.append(resolved)
+                elif item.kind == "document":
+                    # A document's own `file_id` is legal inside a documents
+                    # album — it just keeps the lab's meaningless name. Losing
+                    # the NAME is the acceptable degrade; losing the FILE is not.
+                    album.append(item)
+                elif item.kind == "video":
+                    # D6 fallback: an unresolvable video cannot ride a documents
+                    # album at all (400 MEDIA_INVALID) — it goes alone, first.
+                    posted.extend(await _post((item,), ""))
                 else:
+                    # F2-18: a photo `file_id` cannot ride a documents album
+                    # either — its own visual album, after the pack.
                     leftovers.append(item)
-            posted.extend(await _post(tuple(album), msg.caption))
+            if album:
+                posted.extend(await _post(tuple(album), msg.caption))
             if leftovers:
-                posted.extend(await _post(tuple(leftovers), ""))
+                # Un-renamed originals, in their own message: an unresolved
+                # photo file_id must not sit inside a documents album.
+                posted.extend(
+                    await _post(tuple(leftovers), "" if album else msg.caption)
+                )
         return posted
+
+    async def _resolve(self, item: DeliveryItem, tmp_dir: Path) -> DeliveryItem | None:
+        """Fetch a file's bytes so it can be re-uploaded under its panel name."""
+        if item.kind == "video":
+            return await self._resolve_video(item, tmp_dir)
+        if item.kind == "photo":
+            return await self._resolve_photo(item, tmp_dir)
+        return await self._resolve_document(item, tmp_dir)
+
+    async def _resolve_document(
+        self, item: DeliveryItem, tmp_dir: Path
+    ) -> DeliveryItem | None:
+        """fix-4 F2-55-доп-2: a document rides as a FRESH upload so it can be
+        renamed — a re-sent `file_id` keeps whatever name it was uploaded with.
+        Mirrors `_resolve_photo`'s degrade exactly: a GCS miss returns None and
+        the caller posts the original, unrenamed, rather than losing the file."""
+        if item.gs_uri is None:
+            logger.warning(
+                "doctor_delivery_document_fallback",
+                file_id=item.file_id,
+                reason="no_gs",
+            )
+            return None
+        dest = tmp_dir / item.file_id
+        try:
+            await self._blob.download(item.gs_uri, dest)
+        except (OSError, GoogleAPIError, GoogleAuthError):
+            logger.warning(
+                "doctor_delivery_document_fallback",
+                file_id=item.file_id,
+                reason="download_failed",
+            )
+            return None
+        return dataclasses.replace(item, upload_path=str(dest))
 
     async def _resolve_photo(
         self, item: DeliveryItem, tmp_dir: Path
@@ -332,13 +417,10 @@ class DoctorDeliveryService:
                 reason="download_failed",
             )
             return None
-        return DeliveryItem(
-            file_id=item.file_id,
-            kind="document",
-            size_bytes=item.size_bytes,
-            gs_uri=item.gs_uri,
-            upload_path=str(dest),
-        )
+        # kind → document for album transport (a photo/video `file_id` is
+        # rejected inside a documents album); `display_filename` keeps the TRUE
+        # extension the composer chose, so the doctor's phone opens it right.
+        return dataclasses.replace(item, kind="document", upload_path=str(dest))
 
     async def _resolve_video(
         self, item: DeliveryItem, tmp_dir: Path
@@ -370,10 +452,7 @@ class DoctorDeliveryService:
                 reason="download_failed",
             )
             return None
-        return DeliveryItem(
-            file_id=item.file_id,
-            kind="document",
-            size_bytes=item.size_bytes,
-            gs_uri=item.gs_uri,
-            upload_path=str(dest),
-        )
+        # kind → document for album transport (a photo/video `file_id` is
+        # rejected inside a documents album); `display_filename` keeps the TRUE
+        # extension the composer chose, so the doctor's phone opens it right.
+        return dataclasses.replace(item, kind="document", upload_path=str(dest))

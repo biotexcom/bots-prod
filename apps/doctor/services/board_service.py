@@ -159,15 +159,26 @@ def _album_media(it: DeliveryItem, caption: str | None) -> MediaUnion:
     """One album entry BY ITEM KIND (F2-18 — a photo id must never enter an
     InputMediaDocument). Chunks are homogeneous by construction: the
     delivery layer resolves every non-document out of a documents pack."""
-    src: str | FSInputFile = (
-        FSInputFile(it.upload_path) if it.upload_path else it.file_id
-    )
+    src: str | FSInputFile = _media_source(it)
     parse = "HTML" if caption else None
     if it.kind == "photo":
         return InputMediaPhoto(media=src, caption=caption, parse_mode=parse)
     if it.kind == "video":
         return InputMediaVideo(media=src, caption=caption, parse_mode=parse)
     return InputMediaDocument(media=src, caption=caption, parse_mode=parse)
+
+
+def _media_source(it: DeliveryItem) -> str | FSInputFile:
+    """What actually goes on the wire for one file.
+
+    A fresh upload carries `display_filename` (fix-4 F2-55-доп-2) — that is the
+    ONLY way to name a delivered file, since `FSInputFile.filename` is
+    independent of the temp path and a re-sent `file_id` keeps its original
+    name. No upload path (a GCS miss) → the raw `file_id`, un-renamed but
+    delivered."""
+    if it.upload_path is None:
+        return it.file_id
+    return FSInputFile(it.upload_path, filename=it.display_filename)
 
 
 def _posted_file_id(it: DeliveryItem, m: Message) -> str:
@@ -1386,7 +1397,7 @@ class DoctorBoardService:
         thread_id: int,
         *,
         kind: str,
-        file_id: str,
+        file_id: str | FSInputFile,
         caption: str | None,
     ) -> Message:
         """The ONE kind→method dispatch for a single file. Anything that is not a
@@ -1431,7 +1442,9 @@ class DoctorBoardService:
             cfg,
             thread_id,
             kind=item.kind,
-            file_id=item.file_id,
+            # fix-4 F2-55-доп-2: a lone file is renamed too — this site used to
+            # ignore `upload_path` entirely and post the raw id.
+            file_id=_media_source(item),
             caption=caption or None,
         )
         return PostedFile(

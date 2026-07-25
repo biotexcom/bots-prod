@@ -62,6 +62,10 @@ def _doc(fid: str) -> DeliveryItem:
     return DeliveryItem(file_id=fid, kind="document", size_bytes=10, gs_uri="gs://d")
 
 
+def _doc_no_gs(fid: str) -> DeliveryItem:
+    return DeliveryItem(file_id=fid, kind="document", size_bytes=10, gs_uri=None)
+
+
 async def test_oversize_video_falls_back_to_separate_send() -> None:
     board = _board()
     blob = _FakeBlob()
@@ -73,7 +77,8 @@ async def test_oversize_video_falls_back_to_separate_send() -> None:
     )
     await svc.deliver(cfg=_CFG, case_id=1, thread_id=5, messages=(msg,))
 
-    assert blob.downloaded == []  # oversize → never downloaded
+    assert blob.downloaded == ["gs://d"]  # the doc is fetched to be renamed…
+    assert "gs://v" not in blob.downloaded  # …the oversize video never is
     # two post_to_topic calls: the fallback video message + the documents album
     calls = board.post_to_topic.await_args_list
     video_call = next(c for c in calls if c.kwargs["items"][0].kind == "video")
@@ -95,7 +100,7 @@ async def test_in_cap_video_downloads_and_rides_in_album() -> None:
     )
     await svc.deliver(cfg=_CFG, case_id=1, thread_id=5, messages=(msg,))
 
-    assert blob.downloaded == ["gs://v"]  # in-cap → downloaded
+    assert blob.downloaded == ["gs://v", "gs://d"]  # in-cap video + the blank
     album_call = board.post_to_topic.await_args_list[-1]
     items = album_call.kwargs["items"]
     video_item = next(i for i in items if i.file_id == "vid")
@@ -139,7 +144,7 @@ async def test_video_without_gs_uri_falls_back() -> None:
         carries_video=True,
     )
     await svc.deliver(cfg=_CFG, case_id=1, thread_id=5, messages=(msg,))
-    assert blob.downloaded == []
+    assert blob.downloaded == ["gs://d"]  # the blank only — the video has no gs
     video_call = next(
         c
         for c in board.post_to_topic.await_args_list
@@ -148,13 +153,60 @@ async def test_video_without_gs_uri_falls_back() -> None:
     assert len(video_call.kwargs["items"]) == 1
 
 
-async def test_single_document_message_posts_as_is() -> None:
+async def test_a_single_document_is_reuploaded_with_its_panel_filename() -> None:
+    """fix-4 F2-55-доп-2: the lone-file shortcut is gone. It posted the raw
+    `file_id`, and a `file_id` cannot be renamed — so exactly the packs a doctor
+    scrolls most (one blank per position) kept the lab's «Результаты (3).pdf»."""
     board = _board()
-    svc = DoctorDeliveryService(board=board, blob=_FakeBlob())
-    msg = DeliveryMessage(items=(_doc("only"),), caption="Кровь")
-    posted = await svc.deliver(cfg=_CFG, case_id=1, thread_id=5, messages=(msg,))
+    blob = _FakeBlob()
+    svc = DoctorDeliveryService(board=board, blob=blob)
+    item = DeliveryItem(
+        file_id="only",
+        kind="document",
+        size_bytes=10,
+        gs_uri="gs://d",
+        label_ru="Группа крови + резус-фактор",
+        display_filename="Группа крови + резус-фактор.pdf",
+    )
+    posted = await svc.deliver(
+        cfg=_CFG,
+        case_id=1,
+        thread_id=5,
+        messages=(DeliveryMessage(items=(item,), caption="Кровь"),),
+    )
+
     assert [p.file_id for p in posted] == ["only"]
     board.post_to_topic.assert_awaited_once()
+    sent = board.post_to_topic.await_args.kwargs["items"][0]
+    assert sent.upload_path is not None
+    assert sent.display_filename == "Группа крови + резус-фактор.pdf"
+
+
+async def test_a_text_only_message_never_touches_storage() -> None:
+    # The ф6 doctor-1 supplement carries no files — it must not open a temp dir
+    # or reach GCS on the universal-resolve path.
+    board = _board()
+    blob = _FakeBlob()
+    svc = DoctorDeliveryService(board=board, blob=blob)
+    await svc.deliver(
+        cfg=_CFG,
+        case_id=1,
+        thread_id=5,
+        messages=(DeliveryMessage(items=(), caption="Заключение 1-го врача"),),
+    )
+    assert blob.downloaded == []
+    assert board.post_to_topic.await_args.kwargs["caption"] == "Заключение 1-го врача"
+
+
+async def test_an_unresolvable_lone_file_still_ships_with_its_caption() -> None:
+    # The degrade path of the removed shortcut: no gs_uri → the original
+    # file_id goes out, unrenamed, and the caption is NOT lost with it.
+    board = _board()
+    svc = DoctorDeliveryService(board=board, blob=_FakeBlob())
+    msg = DeliveryMessage(items=(_doc_no_gs("only"),), caption="Кровь")
+    posted = await svc.deliver(cfg=_CFG, case_id=1, thread_id=5, messages=(msg,))
+    assert [p.file_id for p in posted] == ["only"]
+    assert board.post_to_topic.await_args.kwargs["caption"] == "Кровь"
 
 
 # ---- fix-1 T8: a photo file_id can never ride inside a documents pack (F2-18) --
@@ -177,7 +229,8 @@ async def test_photo_in_document_pack_is_reuploaded_from_gcs() -> None:
 
     await svc.deliver(cfg=_CFG, case_id=1, thread_id=7, messages=(msg,))
 
-    assert blob.downloaded == ["gs://b/p1"]  # the photo's bytes were fetched
+    # fix-4: BOTH are fetched — every delivered file is re-uploaded to be named
+    assert blob.downloaded == ["gs://b/p1", "gs://d"]
     sent_items = board.post_to_topic.await_args.kwargs["items"]
     assert all(it.kind == "document" for it in sent_items)
     assert any(it.upload_path for it in sent_items)
@@ -201,22 +254,41 @@ async def test_photo_without_gcs_bytes_goes_as_separate_photo_album() -> None:
     assert [it.kind for it in leftover_items] == ["photo"]
 
 
-async def test_all_photo_pack_stays_a_native_photo_album() -> None:
-    """An all-visual pack (anketa sheets) is Telegram-legal as-is — no
-    re-upload, no document album."""
+async def test_an_all_photo_pack_is_reuploaded_so_its_pages_can_be_named() -> None:
+    """fix-4 F2-55-доп-2 RETIRES the «all-visual packs ride as-is» shortcut.
+
+    A photo carries no filename at all, and the owner's own rename list ends
+    with «Анкета — лист 1.jpg» — so the questionnaire sheets must go as named
+    documents. «ТЕХНИЧЕСКОЕ: пересылка по file_id имя не меняет — для чистых
+    имён файлы при отправке врачу перезаливаются байтами с новым именем.»"""
     board = _board()
     blob = _FakeBlob()
     svc = DoctorDeliveryService(board=board, blob=blob)
     msg = DeliveryMessage(
-        items=tuple(_photo(f"photo_{i}", f"gs://b/{i}") for i in range(3)),
+        items=tuple(
+            DeliveryItem(
+                file_id=f"photo_{i}",
+                kind="photo",
+                size_bytes=10,
+                gs_uri=f"gs://b/{i}",
+                label_ru="Анкета",
+                display_filename=f"Анкета — лист {i + 1}.jpg",
+            )
+            for i in range(3)
+        ),
         caption="анкета",
     )
 
     await svc.deliver(cfg=_CFG, case_id=1, thread_id=7, messages=(msg,))
 
-    assert blob.downloaded == []
+    assert blob.downloaded == ["gs://b/0", "gs://b/1", "gs://b/2"]
     sent_items = board.post_to_topic.await_args.kwargs["items"]
-    assert all(it.kind == "photo" for it in sent_items)
+    assert all(it.upload_path is not None for it in sent_items)
+    assert [it.display_filename for it in sent_items] == [
+        "Анкета — лист 1.jpg",
+        "Анкета — лист 2.jpg",
+        "Анкета — лист 3.jpg",
+    ]
 
 
 @pytest.mark.parametrize(

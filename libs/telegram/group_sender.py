@@ -37,6 +37,7 @@ if TYPE_CHECKING:
     from aiogram.types import (
         ForumTopic,
         InlineKeyboardMarkup,
+        InputFile,
         MediaUnion,
         Message,
         ReplyParameters,
@@ -148,7 +149,7 @@ class GroupSender:
     async def send_photo(
         self,
         chat_id: int,
-        photo: str,
+        photo: InputFile | str,
         *,
         message_thread_id: int,
         caption: str | None = None,
@@ -173,7 +174,7 @@ class GroupSender:
     async def send_document(
         self,
         chat_id: int,
-        document: str,
+        document: InputFile | str,
         *,
         message_thread_id: int,
         caption: str | None = None,
@@ -198,7 +199,7 @@ class GroupSender:
     async def send_video(
         self,
         chat_id: int,
-        video: str,
+        video: InputFile | str,
         *,
         message_thread_id: int,
         caption: str | None = None,
