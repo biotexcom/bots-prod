@@ -24,10 +24,10 @@ prior draft deferred to Execute.
 
 | # | Prior draft | This plan | Evidence |
 |---|---|---|---|
-| 0.1 | F2-58: "6 of 8 checks feasible; checks 4 (вес) + 5 (спираль) NOT DONE — no data source" | **The feasibility split was wrong in BOTH directions, and the owner then cut the scope further.** Спираль was feasible (proven on live protocols); checks 2/3/7 were not. **Final: ONE check ships** (эндометрий + фолликулы, in Task 14) — the owner cancelled спираль and the blank-date checks on 2026-07-25, and closed анкета parsing entirely. See §2.4 | The prior grep looked for a *field* named `спираль`/`iud`. The check needs the УЗИ **free-text conclusion**, which exists: `CollectedSlot.conclusion` (`libs/lab_link/__init__.py:183`), populated from `Slot.conclusion` (`apps/lab/models/snapshot.py:58`) via `apps/lab/adapters/collected_set.py:85`. Conversely checks 2/3/7 need **parsed анкета fields**, and the анкета is a `_doc(...)` panel item (`apps/lab/features/board/panels.py:50-62`) whose slot carries **zero** `parameters` — verified end-to-end |
-| 0.2 | Анкета hard-facts digest: "verify at Execute; if no structured fields, document the gap" | **NOT DONE, proven now.** No анкета parsing exists anywhere | Same chain as 0.1. `_collect_files` (`collected_set.py:113-115`) returns анкета **files only**; no reader writes `parameters` for a document slot |
+| 0.1 | F2-58: "6 of 8 checks feasible; checks 4 (weight) + 5 (IUD) NOT DONE — no data source" | **The feasibility split was wrong in BOTH directions, and the owner then cut the scope further.** Спираль was feasible (proven on live protocols); checks 2/3/7 were not. **Final: ONE check ships** (endometrium + follicles, in Task 14) — the owner cancelled IUD and the blank-date checks on 2026-07-25, and closed questionnaire parsing entirely. See §2.4 | The prior grep looked for a *field* named `спираль`/`iud`. The check needs the ultrasound **free-text conclusion**, which exists: `CollectedSlot.conclusion` (`libs/lab_link/__init__.py:183`), populated from `Slot.conclusion` (`apps/lab/models/snapshot.py:58`) via `apps/lab/adapters/collected_set.py:85`. Conversely checks 2/3/7 need **parsed questionnaire fields**, and the questionnaire is a `_doc(...)` panel item (`apps/lab/features/board/panels.py:50-62`) whose slot carries **zero** `parameters` — verified end-to-end |
+| 0.2 | Questionnaire hard-facts digest: "verify at Execute; if no structured fields, document the gap" | **NOT DONE, proven now.** No questionnaire parsing exists anywhere | Same chain as 0.1. `_collect_files` (`collected_set.py:113-115`) returns questionnaire **files only**; no reader writes `parameters` for a document slot |
 | 0.3 | Analyses summary "grouped by MEDICAL CATEGORY … grep-verify `panels.py` for a category field before inventing one" | **`PanelItem` has NO category field — it must be authored.** The full 10-category × 30-slot map is written out in §2.3 of this plan | `PanelItem` fields are `id, display, kind, label_ru, is_document` only (`panels.py:31-41`). The map is validated by the owner's own «28 позиций»: the surrogate panel has **exactly 28** non-document analysis slots |
-| 0.4 | *(absent)* | **NEW Task 12 — the 1024-char caption cap.** The new summaries ride as album captions; over-cap = `TelegramBadRequest` in prod AND a 400 from the mock validator in E2E | `tests/mock_server/validators.py:113` rejects >1024. The doctor delivery path has **no** guard; three house precedents do (`libs/telegram/dm_files.py:39`, `libs/flows/group_confirm.py:79,92`, `libs/flows/brain_dialog.py:341`). The УЗИ-with-findings variant realistically exceeds 1024 |
+| 0.4 | *(absent)* | **NEW Task 12 — the 1024-char caption cap.** The new summaries ride as album captions; over-cap = `TelegramBadRequest` in prod AND a 400 from the mock validator in E2E | `tests/mock_server/validators.py:113` rejects >1024. The doctor delivery path has **no** guard; three house precedents do (`libs/telegram/dm_files.py:39`, `libs/flows/group_confirm.py:79,92`, `libs/flows/brain_dialog.py:341`). The ultrasound-with-findings variant realistically exceeds 1024 |
 | 0.5 | Task 2: "`status` = the existing status/verdict line, unchanged text" | **There is no existing doctor status line.** F2-60 §5's five doctor states are new vocabulary this phase must author | `board_caption` (`apps/doctor/features/board/render.py:74-81`) emits `{emoji} {name} · {date}` and nothing else; the verdict arrives only as a `verdict_tail` suffix |
 | 0.6 | Task 2 never mentions the checklist shape | **F2-60 §3's three-block checklist is scoped in.** Today `checklist_block` is a flat `✅ {label}` list | `render.py:132-135` — one flat join, no grouping |
 | 0.7 | «Собираем N/34» | **35 / 37 / 12** — the real panel sizes | `uv run python -c "from apps.lab.features.board.panels import PANEL_ITEMS; ..."` → surrogate 35, surrogate_donor 37, donor 12. «34» is the owner's illustration, not a constant |
@@ -57,9 +57,9 @@ F2-62 · F2-64 · F2-67 · F2-68 (case-2 only).
 **Out of scope** (design §7 + hand-off): every brain-TEXT change (Conveyor-5 polygon; Execute
 never touches `ai/**`) · F2-68 cases 1/3/4 and the question-accordion mechanism (fix-5) ·
 F2-65 card machine (fix-5) · DM surfaces / F2-37 (fix-5) · the pre-existing repo-wide
-ruff/format debt · **F2-58 checks 2, 3, 4, 7 and the анкета digest** (no data source; the
-анкета-parsing phase that would have supplied it was cancelled by the owner 2026-07-25 — §2.4)
-· **F2-58 checks 5 (спираль) and 6 (даты бланков)**, cancelled by the owner the same day.
+ruff/format debt · **F2-58 checks 2, 3, 4, 7 and the questionnaire digest** (no data source; the
+questionnaire-parsing phase that would have supplied it was cancelled by the owner 2026-07-25 — §2.4)
+· **F2-58 checks 5 (IUD) and 6 (form dates)**, cancelled by the owner the same day.
 
 ### 1.2 Architecture — verified by reading this session
 
@@ -102,9 +102,9 @@ therefore re-dates the card to the sweep day. Nothing persists the true dispatch
 - **No caption-length guard anywhere on this path.** See §2.5.
 
 **Delivery composer.** `apps/doctor/services/delivery.py`:
-- `compose_delivery` (`:176-216`) emits: main УЗИ pack → one message per finding бланк →
+- `compose_delivery` (`:176-216`) emits: main ultrasound pack → one message per finding бланк →
   clean-analysis packs (caption on the FIRST, `:158`) → one message per deviating analysis →
-  анкета pack → optional supplement.
+  questionnaire pack → optional supplement.
 - F2-55-доп-2 **deletes** the per-bad-blank message shape (owner: «типо реплай зачем?») and
   merges everything into the batch summaries. So `_finding_uzi_message` (`:131-144`) and
   `_deviation_analysis_message` (`:163-173`) are folded away, not extended.
@@ -122,7 +122,7 @@ is_document · form_date · conclusion · recommendation · has_finding · param
 `CollectedParameter` (`:153-161`) = `name · value · unit · reference · flag("normal"|"above"|"below")`.
 `CollectedSet` (`:190-198`) = `send_id · program · passport_file_id · passport_name · slots`.
 **This is the complete input to delivery composition.** Note what is
-absent: no date of birth, no weight, no анкета parameters, no per-file extracted name.
+absent: no date of birth, no weight, no questionnaire parameters, no per-file extracted name.
 
 **Panels.** `apps/lab/features/board/panels.py` — `PanelItem` (`:31-41`) is
 `id · display · kind · label_ru · is_document`. **No category/group field.** Sizes measured
@@ -275,34 +275,34 @@ from the summary. A drift-lock test asserts every `PanelItem` of every program i
 | # | Owner's check | Verdict | Basis |
 |---|---|---|---|
 | 1 | ФИО on every blank = passport | **Covered at intake, nothing to add** | The per-file «чужое имя» verdict already rejects a foreign-name blank at intake, so a rejected file never reaches a slot; no per-file extracted name is stored (`Slot`/`FileTrail`, `apps/lab/models/snapshot.py:37-75`), so cross-doc re-checking has no input. Ledger itself: «частично есть» |
-| 2 | Возраст/ДР: анкета = паспорт | **NOT DONE** | Анкета is a document slot with zero parsed `parameters` (§0.1); no DOB in `CollectedSet` |
-| 3 | Рубец/кесарево/операции: УЗИ ↔ анкета | **NOT DONE** | The УЗИ half is available (`conclusion`), the анкета half is not — a *cross*-check needs both. A one-sided flag would silently redefine the owner's check; escalated instead |
-| 4 | Вес: анкета ↔ фактический | **NOT DONE** | Neither side is captured: анкета unparsed, and no measured weight exists anywhere (`Contact.weight` is the girl's own self-report at potential intake, not the clinic's measurement) |
-| 5 | Спираль на УЗИ → должна быть снята | **CANCELLED by the owner 2026-07-25** | It WAS implementable and was proven on live data (2 of 2 protocols the doctor complained about carry «Экспульсия ВМС к шейки» in the Заключение; 25 corpus PDFs name it there). The owner cancelled it anyway together with the caesarean check: «давай ни то и не другое не писать ни спираль ни кесарево». Evidence kept here so a later phase need not re-derive it |
-| 6 | Даты бланков: свежесть · не в будущем · сходятся | **CANCELLED — and the ledger row was MISREAD** | The live case the ledger cites for it (758643) is not about blank dates at all: the doctor caught a contradiction in the girl's **birth dates written in the анкета** («если ему 13, то он родился в 2013 и не может быть после смерти предыдущего ребёнка, потому что следующие роды были в 2015»). That is an анкета check, impossible without parsing. The blank-date checks had no live evidence behind them; owner cancelled them as invented |
-| 7 | Прошлое участие в программе | **NOT DONE** | Would need a new read across the potential seam plus an анкета field; no existing carrier |
-| 8 | Полнота заключений: эндометрий · фолликулы | **DO — the ONLY surviving check** | `_has_endometrium` + `no_endometrium_warn` already ship (`delivery.py:93-96,125`); the **follicle** half is missing and is added. Corpus basis: эндометрий present in 228 of 229 real pelvic protocols, follicles with numbers in 222 of 229 — absence is an anomaly. Implemented in **Task 14**, where its endometrium sibling already lives |
+| 2 | Возраст/ДР: questionnaire = паспорт | **NOT DONE** | Questionnaire is a document slot with zero parsed `parameters` (§0.1); no DOB in `CollectedSet` |
+| 3 | Рубец/caesarean/операции: ultrasound ↔ questionnaire | **NOT DONE** | The ultrasound half is available (`conclusion`), the questionnaire half is not — a *cross*-check needs both. A one-sided flag would silently redefine the owner's check; escalated instead |
+| 4 | Вес: questionnaire ↔ фактический | **NOT DONE** | Neither side is captured: questionnaire unparsed, and no measured weight exists anywhere (`Contact.weight` is the girl's own self-report at potential intake, not the clinic's measurement) |
+| 5 | Спираль на ultrasound → должна быть снята | **CANCELLED by the owner 2026-07-25** | It WAS implementable and was proven on live data (2 of 2 protocols the doctor complained about carry «Экспульсия ВМС к шейки» in the Заключение; 25 corpus PDFs name it there). The owner cancelled it anyway together with the caesarean check: «давай ни то и не другое не писать ни спираль ни кесарево». Evidence kept here so a later phase need not re-derive it |
+| 6 | Даты forms: свежесть · не в будущем · сходятся | **CANCELLED — and the ledger row was MISREAD** | The live case the ledger cites for it (758643) is not about blank dates at all: the doctor caught a contradiction in the girl's **birth dates written in the questionnaire** («если ему 13, то он родился в 2013 и не может быть после смерти предыдущего ребёнка, потому что следующие роды были в 2015»). That is an questionnaire check, impossible without parsing. The blank-date checks had no live evidence behind them; owner cancelled them as invented |
+| 7 | Прошлое участие в программе | **NOT DONE** | Would need a new read across the potential seam plus an questionnaire field; no existing carrier |
+| 8 | Полнота заключений: endometrium · follicles | **DO — the ONLY surviving check** | `_has_endometrium` + `no_endometrium_warn` already ship (`delivery.py:93-96,125`); the **follicle** half is missing and is added. Corpus basis: endometrium present in 228 of 229 real pelvic protocols, follicles with numbers in 222 of 229 — absence is an anomaly. Implemented in **Task 14**, where its endometrium sibling already lives |
 
 **Net after the owner's cancellations: exactly ONE check ships (8), implemented inside Task 14.
 Check 1 was already covered at intake. Checks 2, 3, 4, 7 are NOT DONE — they need parsed
-анкета data. Checks 5 and 6 were cancelled by the owner.**
+questionnaire data. Checks 5 and 6 were cancelled by the owner.**
 
 **There is no separate crosscheck module and no separate task.** An earlier draft of this plan
 carried a Task 15 building `apps/doctor/services/crosscheck.py` for three checks; with two of
 them cancelled, the single survivor is one warning line composed beside its own sibling in the
-УЗИ caption. Building a module, a typed warning dataclass and a wiring layer for one line would
+ultrasound caption. Building a module, a typed warning dataclass and a wiring layer for one line would
 be the speculative abstraction `python-design-patterns` warns about — so it is deleted, not
 kept as an empty shell.
 
-**Анкета parsing is CANCELLED as a future phase too** (owner 2026-07-25: «удали 6 фикс он нафиг
-не нужен это лишнее и вообще забудь за анкету»). Checks 2/3/4/7 and the анкета hard-facts
+**Questionnaire parsing is CANCELLED as a future phase too** (owner 2026-07-25: «удали 6 фикс он нафиг
+не нужен это лишнее и вообще забудь за анкету»). Checks 2/3/4/7 and the questionnaire hard-facts
 digest therefore have no route to being built at all — they are closed, not deferred.
 
 ### 2.5 The caption-length rule — NEW (§0.4)
 
 Telegram caps a media caption at **1024 characters**; the mock server enforces it
 (`tests/mock_server/validators.py:113` → 400 → `TelegramBadRequest`). The delivery path has no
-guard, and F2-55-доп-2's summaries are far longer than today's one-liners — the УЗИ-with-findings
+guard, and F2-55-доп-2's summaries are far longer than today's one-liners — the ultrasound-with-findings
 variant, which carries verbatim conclusions plus «Рекомендовано» per zone, realistically exceeds it.
 
 **Rule (the house pattern, from `dm_files.py:39` / `group_confirm.py:79,92` /
@@ -385,8 +385,8 @@ against the installed package or a repo-pinned constant rather than recalled.
 | 5 | Manager-card circle for it: 🟢 or 🔵? | **🟢 `CLOSED_SUCCESS`** | F2-68 СКВОЗНЫЕ: «Кружок у менеджера: 🔵 ждём → 🟢/🔴» — any non-reject closes it green. Case-2's own example shows «🟢 🥼 23 июл.» for exactly this state. The topic-title `🧪` is the richer, separate vocabulary |
 | 6 | Filename source for the rename | `slot.label_ru` — already the checklist string | `header.checklist` is built as `[s.label_ru for s in cs.slots if s.files]` (`board_service.py:279`); the ledger demands "ONE naming source for checklist+files+summaries" and it is already one string |
 | 7 | Extension by kind | `.pdf` document · `.jpg` photo · `.mp4` video | The ledger's own examples: «Общий анализ крови + СОЭ.pdf», «УЗИ видео.mp4», «Анкета — лист 1.jpg» |
-| 8 | Multi-page анкета filenames | `Анкета — лист {n}.jpg`, 1-based in slotted order | Ledger's own example, verbatim |
-| 9 | Two files in ONE slot (e.g. a УЗИ бланк + its video) | Suffix from the 2nd on: `{label}.pdf`, `{label} (2).pdf` | Filenames must stay unique inside an album; the video is separately named «УЗИ видео.mp4» by its own slot |
+| 8 | Multi-page questionnaire filenames | `Анкета — лист {n}.jpg`, 1-based in slotted order | Ledger's own example, verbatim |
+| 9 | Two files in ONE slot (e.g. a ultrasound бланк + its video) | Suffix from the 2nd on: `{label}.pdf`, `{label} (2).pdf` | Filenames must stay unique inside an album; the video is separately named «УЗИ видео.mp4» by its own slot |
 | 10 | Does F2-56's delivery gate need production code? | **No — a loud belt only.** A structured ERROR, never a raise | The intake gate shipped in fix-3 makes «собрано» impossible without the video, and `collected_set()` returns only filled slots. Crashing an unreachable-by-construction path would violate "fail fast where genuinely reachable"; the log is what would catch a regression of the intake gate |
 | 11 | ~~Does the crosscheck block on the format tasks?~~ | **MOOT** — the owner cancelled checks 5 and 6 (§2.4); the single survivor is one warning line inside Task 14's own caption, so there is nothing left to sequence |
 | 12 | Caption over budget — truncate or split? | **Split, never truncate** | A truncated medical summary can drop a deviation line. §2.5's follow-up-message rule is the house pattern |
@@ -417,14 +417,14 @@ cancelled two of its three checks (§2.4) and the survivor moved into T14.
 |---|---|
 | F2-08 plan hints by type | T6 |
 | F2-11 dispatch/ask date persistence | T1 |
-| F2-55-доп-2 delivery format | T11 (names) · T12 (caption cap) · T13 (analyses) · T14 (УЗИ + анкета) |
+| F2-55-доп-2 delivery format | T11 (names) · T12 (caption cap) · T13 (analyses) · T14 (ultrasound + questionnaire) |
 | F2-56 delivery-side video gate | T9 |
 | F2-57 name style sweep | T8 |
-| F2-58 auto-crosscheck | **T14 only** — one surviving check (эндометрий + фолликулы). Checks 5 and 6 cancelled by the owner, 2/3/4/7 NOT DONE, 1 already covered at intake (§2.4) |
+| F2-58 auto-crosscheck | **T14 only** — one surviving check (endometrium + follicles). Checks 5 and 6 cancelled by the owner, 2/3/4/7 NOT DONE, 1 already covered at intake (§2.4) |
 | F2-59 verdict never pinned + composed text | T4 (pin) · T5 (render) |
 | F2-60 card layout + toggle bug | T2 |
 | F2-62 twin-card sync | T7 |
-| F2-64 анкета as evidence + round-kind | T10 |
+| F2-64 questionnaire as evidence + round-kind | T10 |
 | F2-67 verdict vocabulary | T3 |
 | F2-68 case-2 (glyphs · order · not pinned) | T4 (glyphs + pin) · T13/T14 (message order) |
 
@@ -594,7 +594,7 @@ caption = (
 - NEW `checklist_blocks(cs: CollectedSet | None, labels: list[str]) -> tuple[str, ...]` —
   F2-60 §3's three blocks in fixed order: **analyses** (`kind == "analysis" and not
   is_document`) · **УЗИ** (`kind == "ultrasound"`, which already includes the `uzi_video`
-  slot) · **анкета** (`is_document`). An empty block is omitted entirely (never a blank
+  slot) · **questionnaire** (`is_document`). An empty block is omitted entirely (never a blank
   heading). Falls back to `labels` (the persisted `header.checklist`) when `cs is None`,
   grouping by the same rule via the slot-id map of §2.3 — the `header.checklist` list holds
   labels only, so the fallback groups by label match and any unmatched label joins the
@@ -1231,7 +1231,7 @@ its deliverable is the guard.
 Per clarify #10 this is a **belt, not a gate**: fix-3's intake gate makes «собрано» impossible
 without the video, and `collected_set()` returns only filled slots, so an ultrasound pack with
 no video is unreachable by construction. The belt is what would catch a regression **of that
-gate** instead of silently shipping an incomplete УЗИ pack to a doctor.
+gate** instead of silently shipping an incomplete ultrasound pack to a doctor.
 
 **TDD steps**
 
@@ -1257,13 +1257,13 @@ silently. **Logging:** NEW `doctor_delivery_missing_video` (ERROR).
 
 ---
 
-### Task 10 — Анкета as evidence + the round-kind mislabel (F2-64) `[P]`
+### Task 10 — Questionnaire as evidence + the round-kind mislabel (F2-64) `[P]`
 
 **Files:** `apps/potential/services/doctor_dispatch.py::_round_kind_for_send` (only if a real
 gap appears) · `tests/apps/potential/services/test_doctor_dispatch.py` ·
 `tests/apps/doctor/services/test_delivery_composer.py`.
 
-**Analysis (read-only, this session).** Анкета items already flow through the same
+**Analysis (read-only, this session).** Questionnaire items already flow through the same
 `PostedFile` → `record_round` path as every other file and therefore already receive a
 `file_no` on a genuine primary round. The ledger's live failure was upstream: the guard
 `if anketa_items and round_kind != "secondary"` (`delivery.py:206`) skipped them because
@@ -1290,7 +1290,7 @@ Execute can measure against a real Postgres.
        second = await _round_kind_for_send(pool, contact_id, send_id)
        assert first == second == "primary"
    ```
-2. Анкета numbering (`test_delivery_composer.py`):
+2. Questionnaire numbering (`test_delivery_composer.py`):
    ```python
    def test_anketa_rides_a_primary_round_as_numbered_files() -> None:
        messages = compose_delivery(_set(_anketa([_file("a1"), _file("a2")])),
@@ -1303,8 +1303,8 @@ Execute can measure against a real Postgres.
    ```
 3. **Regression** — `pytest tests/apps/doctor/services/test_delivery_composer.py tests/apps/potential/services/test_doctor_dispatch.py -x`.
 
-**DoD:** both behaviours are permanently guarded; a reject-by-анкета is possible because the
-анкета carries a `file_no` on every primary round. **Logging:** none.
+**DoD:** both behaviours are permanently guarded; a reject-by-questionnaire is possible because the
+questionnaire carries a `file_no` on every primary round. **Logging:** none.
 **Risk:** test-only unless a genuine red appears, in which case the fix is scoped to one SQL read.
 
 ---
@@ -1319,7 +1319,7 @@ Execute can measure against a real Postgres.
 - NEW pure `panel_filename(label_ru: str, kind: FileKindLiteral, *, index: int = 1) -> str` —
   the ONE naming source. Strips the filesystem-unsafe set `/\:*?"<>|`, collapses whitespace,
   appends `.pdf`/`.jpg`/`.mp4` by kind (clarify #7), and suffixes ` (n)` from the second file
-  of one slot (clarify #9). The анкета uses the `Анкета — лист {n}.jpg` form (clarify #8).
+  of one slot (clarify #9). The questionnaire uses the `Анкета — лист {n}.jpg` form (clarify #8).
 - `DeliveryItem` gains `label_ru: str = ""` and `display_filename: str | None = None` (both
   additive). `label_ru` is threaded in `_items(slot)` (`delivery.py:62-71`), which already has
   `slot.label_ru` in scope.
@@ -1586,19 +1586,19 @@ every panel slot of every program is categorized, drift-locked.
 
 ---
 
-### Task 14 — УЗИ as one album, video last · анкета album (F2-55-доп-2 + all of F2-58)
+### Task 14 — ultrasound as one album, video last · questionnaire album (F2-55-доп-2 + all of F2-58)
 
 **Depends on Tasks 11, 12.**
 
 **Files:** `apps/doctor/services/delivery.py` (`_main_uzi_message`, `_finding_uzi_message`
-folded away, анкета message) · `apps/doctor/features/board/templates.py` ·
+folded away, questionnaire message) · `apps/doctor/features/board/templates.py` ·
 `tests/apps/doctor/services/test_delivery_composer.py`.
 
 **Interfaces**
-- `_main_uzi_message` becomes the ONE УЗИ message: it accepts **all** ultrasound slots (not
+- `_main_uzi_message` becomes the ONE ultrasound message: it accepts **all** ultrasound slots (not
   only clean ones), orders `clean_blank_items + finding_blank_items + video_items` so the
   **video is last** (today `:109` is `video_items + clean_blank_items` — the exact inverse),
-  and composes one caption carrying the whole УЗИ text:
+  and composes one caption carrying the whole ultrasound text:
   ```
   <b>УЗИ</b> — видео + 5 заключений ✅ все зоны без эхопатологии
   <b>Малый таз:</b> эндометрий 8 мм, антральные фолликулы 5-8, доминантный 14 мм
@@ -1626,10 +1626,10 @@ folded away, анкета message) · `apps/doctor/features/board/templates.py` 
 - The video rides the documents album as a fresh upload — already the shipped D6 path
   (`_resolve_video`, `:332-368`), now also carrying `display_filename="УЗИ видео.mp4"`
   from Task 11.
-- Анкета: an album of its pages, filenames `Анкета — лист {n}.jpg`, and a caption that is
+- Questionnaire: an album of its pages, filenames `Анкета — лист {n}.jpg`, and a caption that is
   EXACTLY one line — `📋 <b>Анкета</b> — {n} листов` (the 📋 is the owner's own format,
-  ledger F2-55-доп-2; `anketa_header()` gains it). Nothing else goes under the анкета: the
-  hard-facts digest is **CANCELLED**, not merely deferred — no анкета field is parsed
+  ledger F2-55-доп-2; `anketa_header()` gains it). Nothing else goes under the questionnaire: the
+  hard-facts digest is **CANCELLED**, not merely deferred — no questionnaire field is parsed
   anywhere, and the phase that would have built the parsing was cancelled by the owner on
   2026-07-25. «лист / листа / листов» via `_plural_ru`.
 
@@ -1664,7 +1664,7 @@ folded away, анкета message) · `apps/doctor/features/board/templates.py` 
    follicle warning exists.
 2. **GREEN** — rewrite `_main_uzi_message`, delete `_finding_uzi_message` and its
    `compose_delivery` line, add the template. → PASS.
-3. **RED/GREEN** — the анкета album:
+3. **RED/GREEN** — the questionnaire album:
    ```python
    def test_anketa_album_names_its_pages_and_counts_them() -> None:
        msg = _anketa_message(_anketa([_file("a1"), _file("a2"), _file("a3")]))
@@ -1675,9 +1675,9 @@ folded away, анкета message) · `apps/doctor/features/board/templates.py` 
 4. **Regression** — `pytest tests/apps/doctor/services/test_delivery_composer.py -x`; rewrite
    any existing assertion on the separate-finding-message shape.
 
-**DoD:** exactly one УЗИ album per round with the video last and the whole УЗИ text in its
+**DoD:** exactly one ultrasound album per round with the video last and the whole ultrasound text in its
 caption (split by Task 12 if over budget); findings verbatim; the follicle gap flagged; the
-анкета album named and counted. **The анкета digest is NOT DONE and recorded as such.**
+questionnaire album named and counted. **The questionnaire digest is NOT DONE and recorded as such.**
 
 **Logging:** none new. **Risk:** removes a message-count guarantee; grep-confirmed no other
 consumer.
@@ -1696,7 +1696,7 @@ consumer.
 system specs), then run its self-review gate:
 1. `core.md` — add the persisted dispatch/ask date (T1); the caption-on-last-batch and the new
    1024 rule (T12); rename-on-delivery (T11); the analyses category map + both summary variants
-   (T13); the one-УЗИ-album order and the анкета album (T14); a "Twin-card recreate" section (T7).
+   (T13); the one-ultrasound-album order and the questionnaire album (T14); a "Twin-card recreate" section (T7).
 2. `verdict.md` — remove the pin from the commit chain (T4); add `preliminary_approved` to every
    table naming the three kinds (T3); record that `composed_ru` is now RENDERED (T5), closing
    the gap that section already flags as fix-4's job; add the doctor status-line vocabulary (T2).
@@ -1746,7 +1746,7 @@ reviewer need not re-derive it.
   terminology (`DoctorVerdictKind`, `CaseRound`, `board_caption`, `plan_hint_texts`,
   `CollectedSlot`, `PanelItem`) is read from source, none invented.
 - [x] **COMPLETENESS: PASS** — §5.1 has no orphan item and no orphan task; the NOT-DONE set
-  (F2-58 checks 2/3/4/7 + the анкета digest, all four now CLOSED not deferred; checks 5 and 6
+  (F2-58 checks 2/3/4/7 + the questionnaire digest, all four now CLOSED not deferred; checks 5 and 6
   owner-cancelled) is explicit and proven in §2.4, never silently dropped. The design's grill items that touch fix-4 (idempotency as point-fixes; case
   bank half-contracts) are closed by fix-1's shipped layer and §7 respectively.
 - [x] **GRANULARITY: PASS** — 15 independently testable tasks, each with RED/GREEN steps, a
