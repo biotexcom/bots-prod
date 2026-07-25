@@ -163,39 +163,52 @@ class BoardTemplates:
 
 # Per-verdict status lines. Kept as a dispatch dict so `status_line` is total over
 # FileVerdict (a new verdict without a line fails the verdict-coverage test).
+# F2-50: every line's emoji + outcome word is bold — the ONE exception is
+# MISSING_FOLLICLE_COUNT's UZ variant, where only the summary clause (before
+# the em dash) bolds; its "ask" clause stays plain (owner's rule: the text
+# next to the emoji is bold, the explanation under/after it is plain).
 _STATUS_LINES: dict[FileVerdict, Callable[[], str]] = {
-    FileVerdict.ACCEPTED: lambda: _t(ru="🟢 Принято", uz="🟢 Qabul qilindi"),
+    FileVerdict.ACCEPTED: lambda: _t(
+        ru="<b>🟢 Принято</b>", uz="<b>🟢 Qabul qilindi</b>"
+    ),
     # fix-1 D4: ACCEPTED_STALE is legacy-read only (no writer) — the line stays to
     # render pre-existing LAB dev trails that still carry the verdict.
     FileVerdict.ACCEPTED_STALE: lambda: _t(
-        ru="🟢 Принято, старше недели", uz="🟢 Qabul qilindi, bir haftadan eski"
+        ru="<b>🟢 Принято, старше недели</b>",
+        uz="<b>🟢 Qabul qilindi, bir haftadan eski</b>",
     ),
-    FileVerdict.REJECTED_FOREIGN: lambda: _t(ru="⛔ Другое имя", uz="⛔ Boshqa ism"),
+    FileVerdict.REJECTED_FOREIGN: lambda: _t(
+        ru="<b>⛔ Другое имя</b>", uz="<b>⛔ Boshqa ism</b>"
+    ),
     FileVerdict.REJECTED_OLD: lambda: _t(
-        ru="⛔ Старше 2 недель", uz="⛔ 2 haftadan eski"
+        ru="<b>⛔ Старше 2 недель</b>", uz="<b>⛔ 2 haftadan eski</b>"
     ),
-    FileVerdict.NOT_IN_PANEL: lambda: _t(ru="⛔ Нет в списке", uz="⛔ Ro'yxatda yo'q"),
-    FileVerdict.DUPLICATE: lambda: _t(ru="🔁 Дубликат", uz="🔁 Dublikat"),
+    FileVerdict.NOT_IN_PANEL: lambda: _t(
+        ru="<b>⛔ Нет в списке</b>", uz="<b>⛔ Ro'yxatda yo'q</b>"
+    ),
+    FileVerdict.DUPLICATE: lambda: _t(ru="<b>🔁 Дубликат</b>", uz="<b>🔁 Dublikat</b>"),
     FileVerdict.NOT_A_FORM: lambda: _t(
-        ru="⚠️ Не результат анализа", uz="⚠️ Tahlil natijasi emas"
+        ru="<b>⚠️ Не результат анализа</b>", uz="<b>⚠️ Tahlil natijasi emas</b>"
     ),
     FileVerdict.UNREADABLE: lambda: _t(
-        ru="⚠️ Не удалось прочитать", uz="⚠️ O'qib bo'lmadi"
+        ru="<b>⚠️ Не удалось прочитать</b>", uz="<b>⚠️ O'qib bo'lmadi</b>"
     ),
     FileVerdict.QUEUED: lambda: _t(
-        ru="⏳ Ожидает обработки", uz="⏳ Tanishishni kutmoqda"
+        ru="<b>⏳ Ожидает обработки</b>", uz="<b>⏳ Tanishishni kutmoqda</b>"
     ),
     FileVerdict.NOT_AN_ULTRASOUND: lambda: _t(
-        ru="⚠️ Это не видео УЗИ", uz="⚠️ Bu UZI videosi emas"
+        ru="<b>⚠️ Это не видео УЗИ</b>", uz="<b>⚠️ Bu UZI videosi emas</b>"
     ),
     # fix-2b §4.3: the anti-fraud reject — this file's bytes are already slotted
     # for another girl (the reply appends ": {her name}" via file_reply).
     FileVerdict.REJECTED_DUPLICATE_FOREIGN: lambda: _t(
-        ru="⛔ Файл другой девушки", uz="⛔ Boshqa qizning fayli"
+        ru="<b>⛔ Файл другой девушки</b>", uz="<b>⛔ Boshqa qizning fayli</b>"
     ),
     # ф3 §4.2 donor AFC seatbelt: slot stays open — ask the lab to add the count.
+    # F2-50 Clarify 11: only the SUMMARY clause bolds — the UZ "ask" clause
+    # after the dash stays plain (RU has no ask clause, so its whole line bolds).
     FileVerdict.MISSING_FOLLICLE_COUNT: lambda: _t(
-        ru="⚠️ Нет подсчёта фолликулов",
-        uz="⚠️ Follikulalar soni yo'q — uzistdan qo'shishni so'rang",
+        ru="<b>⚠️ Нет подсчёта фолликулов</b>",
+        uz="<b>⚠️ Follikulalar soni yo'q</b> — uzistdan qo'shishni so'rang",
     ),
 }

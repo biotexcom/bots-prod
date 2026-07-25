@@ -1,9 +1,11 @@
-"""Drift-lock: the lab parse_mode boundary (item 14, fix-2a §4.14 / plan T2).
+"""Drift-lock: the lab parse_mode boundary (item 14, fix-2a §4.14 / plan T2;
+F2-50 moved the verdict outcome reply from PLAIN to HTML).
 
 Exactly TWO classes of lab group text:
-- CARD renders (caption + keyboard) → HTML, via `card_ops.py`'s single
-  `_CARD_PARSE_MODE`; the caption escapes every embedded free field.
-- PLAIN operator / verdict / ladder / dialog text → `parse_mode=None`.
+- HTML (card renders via `card_ops.py`'s `_CARD_PARSE_MODE`, composed relayed
+  speech, and the F2-50 verdict outcome reply) — every embedded free field is
+  escaped at its own boundary.
+- PLAIN operator / ladder / dialog text → `parse_mode=None`.
 
 A card site that forgets HTML renders raw `<b>`; a plain site that switches to
 HTML throws "can't parse entities" on an unescaped `<`/`&`. This source-grep
@@ -47,9 +49,11 @@ def test_plain_sites_stay_none() -> None:
         # dialog/handlers — 0 since fix-2 F2-45: the girl-less doctor-group relay
         # post now carries composed speech, so it declares HTML.
         "apps/lab/features/dialog/handlers.py": 0,
-        # lab_intake_service — the single _post_outcome_reply post (f8c row 24;
-        # the ladder anchor / _park_unexpected edit / _edit are gone)
-        "apps/lab/services/lab_intake_service.py": 1,
+        # lab_intake_service — 0 since F2-50: the single _post_outcome_reply
+        # post now carries HTML too (the status line's own <b>; every free
+        # field — file_reply's seen_description/duplicate_of_name — is
+        # escaped at its own boundary, same discipline as the card sites).
+        "apps/lab/services/lab_intake_service.py": 0,
     }
     for rel, expected in plain.items():
         assert _src(rel).count("parse_mode=None") == expected, rel

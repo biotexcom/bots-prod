@@ -1,6 +1,9 @@
 """Bilingual board templates — UZ branch is mandatory (templates.md §11)."""
 
+import pytest
+
 from apps.lab.features.board.templates import BoardTemplates
+from apps.lab.models.enums import FileVerdict
 from libs.core.i18n import _lang_var
 
 
@@ -104,6 +107,21 @@ def test_rejected_old_says_two_weeks_uz() -> None:
 def test_send_photo_not_video_removed() -> None:
     # Video is now accepted (LAB2b) — the refusal string is gone.
     assert not hasattr(BoardTemplates, "send_photo_not_video")
+
+
+# ---- F2-50: bold verdict word in every status line -------------------------
+
+
+@pytest.mark.parametrize("verdict", list(FileVerdict))
+def test_every_status_line_is_bold_in_both_languages(verdict: FileVerdict) -> None:
+    for lang in ("ru", "uz"):
+        token = _lang_var.set(lang)
+        try:
+            line = BoardTemplates.status_line(verdict)
+        finally:
+            _lang_var.reset(token)
+        assert line.startswith("<b>")
+        assert "</b>" in line
 
 
 def test_ladder_machinery_is_gone() -> None:

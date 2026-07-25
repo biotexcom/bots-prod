@@ -9,6 +9,7 @@ signal; the card edits only on events (a ✅ lighting up, status change).
 
 from __future__ import annotations
 
+import html as _html
 from datetime import date
 from typing import TYPE_CHECKING
 
@@ -42,16 +43,18 @@ def file_reply(
 ) -> str:
     """Per-file reply = the code-set status line + the operator's UZ 'what I
     saw'. For REJECTED_DUPLICATE_FOREIGN the caller passes the OTHER girl's
-    name (from the TRAIL fields, so the poller repaint renders it too)."""
+    name (from the TRAIL fields, so the poller repaint renders it too). F2-50:
+    sent as HTML (the status line carries its own `<b>`) — every free field
+    (`duplicate_of_name`, `seen_description`) is escaped at this boundary."""
     status = BoardTemplates.status_line(verdict)
     # The VERDICT decides whether a name belongs on the line — never the mere
     # truthiness of `duplicate_of_name`. Two sources of truth for one fact let a
     # stray trail field print a girl's name under an unrelated verdict.
     if verdict is FileVerdict.REJECTED_DUPLICATE_FOREIGN and duplicate_of_name:
-        status = f"{status}: {duplicate_of_name}"
+        status = f"{status}: {_html.escape(duplicate_of_name)}"
     if not seen_description:
         return status
-    return f"{status}\n{seen_description}"
+    return f"{status}\n{_html.escape(seen_description)}"
 
 
 def _counts(snapshot: LabSnapshot) -> tuple[int, int]:

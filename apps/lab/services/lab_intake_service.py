@@ -1252,7 +1252,12 @@ class LabIntakeService:
             chat_id=group_id,
             message_thread_id=thread_id,
             text=text,
-            parse_mode=None,
+            # F2-50: the status line now carries <b> — every caller's free
+            # field (file_reply's seen_description/duplicate_of_name) is
+            # escaped at its own boundary; the 4 fixed literal callers
+            # (could_not_process/download_retrying/dead_letter_line/
+            # queued_line) carry no HTML-special characters (verified).
+            parse_mode="HTML",
             reply_parameters=reply_parameters,
         )
         return msg.message_id

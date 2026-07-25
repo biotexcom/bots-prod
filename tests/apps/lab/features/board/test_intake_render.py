@@ -21,7 +21,7 @@ def test_file_reply_two_lines_uz() -> None:
 def test_rejected_duplicate_foreign_line_uz() -> None:
     _lang_var.set("uz")
     line = BoardTemplates.status_line(FileVerdict.REJECTED_DUPLICATE_FOREIGN)
-    assert line == "⛔ Boshqa qizning fayli"
+    assert line == "<b>⛔ Boshqa qizning fayli</b>"
 
 
 def test_file_reply_names_the_other_girl_uz() -> None:
@@ -31,14 +31,25 @@ def test_file_reply_names_the_other_girl_uz() -> None:
         "qon tahlili",
         duplicate_of_name="Karimova Aziza",
     )
-    assert out.splitlines()[0] == "⛔ Boshqa qizning fayli: Karimova Aziza"
+    assert out.splitlines()[0] == "<b>⛔ Boshqa qizning fayli</b>: Karimova Aziza"
     assert out.splitlines()[1] == "qon tahlili"
 
 
 def test_file_reply_without_name_is_unchanged() -> None:
     _lang_var.set("uz")
     out = file_reply(FileVerdict.ACCEPTED, "AMH")
-    assert out.splitlines()[0] == "🟢 Qabul qilindi"
+    assert out.splitlines()[0] == "<b>🟢 Qabul qilindi</b>"
+
+
+def test_file_reply_escapes_html_specials_in_seen_description() -> None:
+    reply = file_reply(FileVerdict.ACCEPTED, "A & B <test>")
+    assert "&amp;" in reply
+    assert "<test>" not in reply  # escaped, not passed through raw
+
+
+def test_file_reply_escapes_duplicate_of_name() -> None:
+    reply = file_reply(FileVerdict.REJECTED_DUPLICATE_FOREIGN, "", "A & B")
+    assert "&amp;" in reply
 
 
 def test_file_reply_never_names_a_girl_under_a_non_duplicate_verdict() -> None:

@@ -1376,7 +1376,10 @@ async def test_known_file_reuse_posts_duplicate_without_operator(
     svc._capture.capture_and_classify.assert_awaited_once()  # total capture still ran
     post = svc._bot.send_message.await_args
     assert "🔁" in post.kwargs["text"]  # Дубликат line
-    assert "AMH ko'rdim" in post.kwargs["text"]  # stored description copied
+    # F2-50: the reply is now HTML — the stored description is escaped
+    # (html.escape's default quote=True turns "'" into "&#x27;", a numeric
+    # entity Telegram's HTML parse mode renders back to "'").
+    assert "AMH ko&#x27;rdim" in post.kwargs["text"]  # stored description copied
     assert post.kwargs["reply_parameters"].message_id == 333
     snap = await repo.read_snapshot(sid)
     assert snap.trail[-1].file_id == "NEW"
