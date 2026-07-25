@@ -141,15 +141,14 @@ own commits are pre-authorized).
   expect it changed).
 - Plan-stage self-heal: `docs/development/ledger.md` from fix-3's Post-work was
   still present at this session's start (should arguably have been cleared) —
-  overwritten with this phase's own ledger per dev-plan §8; a Tier-3 self-heal
-  observation is recorded in the new ledger's own text proposing a
-  `process.md`/`dev-post-work` fix, surfaced to the owner in this session's final
-  chat message (not applied — outside this session's 1-on-the-spot repair budget).
-- Journaled to the selfheal DB this session: **0** — the one estate-adjacent
-  finding (the stale GOTCHA above) was corrected in-hand-off directly (a doc
-  correction within the cycle's own pre-authorized `docs/development/**` scope),
-  not a DB-journal-worthy defect per selfheal ruler's own distinction (an open
-  door used, not a closed one journaled).
+  overwritten with this phase's own ledger per dev-plan §8.
+- Journaled to the selfheal DB this session: **1** — `repair 178`
+  (`ledger-ephemerality-gap`, trigger `rule-gap`): process.md's Lifecycle
+  bullet doesn't name `ledger.md` as ephemeral-at-Post-work, so fix-3's own
+  ledger survived into fix-4's Plan session. The stale GOTCHA finding (doctor
+  eager-topic) was corrected directly in this hand-off instead (an open-door
+  doc fix within the cycle's own pre-authorized scope, not a DB-journal-worthy
+  defect per the ruler's own distinction).
 
 ## Self-review (this session, fresh eyes on the Plan's own self-verify pass)
 - What did I MISS on the first draft (caught only by re-reading with fresh eyes

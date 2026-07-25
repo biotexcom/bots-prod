@@ -117,7 +117,7 @@ hand-off's `NEXT: Plan` line. Main checkout on `master`, no worktree needed
   regression-vs-fix ambiguity) so Execute inherits them explicitly instead
   of re-discovering them.
 
-## Self-heal observation (journaled, not fixed — Tier 3, out of this
+## Self-heal observation (journaled to the selfheal DB — Tier 3, out of this
 session's 1-on-the-spot budget)
 
 `docs/development/ledger.md` from fix-3's Post-work (2026-07-25) was still
@@ -128,4 +128,6 @@ explicitly include `ledger.md`, so this is a rule ambiguity (selfheal ruler
 Tier 3, propose-only per this session's repair budget): add `ledger.md` to
 process.md's "Lifecycle" bullet's ephemeral-file list, OR have `dev-post-work`
 explicitly clear it in the same commit that deletes the phase's plan/hand-off.
-Surfaced to the owner in this session's final chat message.
+Journaled: `uv run python -m tooling.selfheal.journal --trigger rule-gap
+--class ledger-ephemerality-gap` → **repair 178**. Surfaced to the owner in
+this session's final chat message.
