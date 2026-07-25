@@ -35,7 +35,7 @@ from apps.lab.features.board.render import (
     topic_title,
 )
 from apps.lab.features.board.render import jump_link as _jump_link
-from apps.lab.models.enums import LabEventType, LabSendStatus
+from apps.lab.models.enums import LabEventType
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.flows.delivered_refs import (
     DeliveredKind,
@@ -314,9 +314,6 @@ class BoardService:
         force_uz()
         snapshot = await self._repo.read_snapshot(send_id)
         jump_url = None if force_no_topic else jump_url_for(cfg.group_id, send)
-        has_topic = send.status is LabSendStatus.NO_SHOW and await self._repo.has_event(
-            send_id, LabEventType.TOPIC_CREATED
-        )
         await self._sender.edit_message_reply_markup(
             cfg.group_id,
             send.board_message_id,
@@ -326,7 +323,6 @@ class BoardService:
                 expanded=False,
                 collected=snapshot.collected,
                 jump_url=jump_url,
-                has_topic=has_topic,
             ),
         )
         logger.info("lab_board_keyboard_repainted", send_id=send_id)
@@ -362,9 +358,6 @@ class BoardService:
         manager = await self._repo.manager_pseudonym(send_id)
         force_uz()
         cfg = self._registry[send.lab_id]
-        has_topic = send.status is LabSendStatus.NO_SHOW and await self._repo.has_event(
-            send_id, LabEventType.TOPIC_CREATED
-        )
         jump_url = jump_url_for(cfg.group_id, send)
         await self._repo.set_board_expanded(send_id, show)
         return (
@@ -375,6 +368,5 @@ class BoardService:
                 expanded=show,
                 collected=snapshot.collected,
                 jump_url=jump_url,
-                has_topic=has_topic,
             ),
         )

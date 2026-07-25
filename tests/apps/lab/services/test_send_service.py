@@ -446,13 +446,14 @@ async def test_mark_no_show_no_topic_no_delete(
     repo.mark_topic_swept.assert_not_awaited()
 
 
-async def test_mark_no_show_delete_failure_keeps_topic_and_button(
+async def test_mark_no_show_delete_failure_keeps_topic_mark_but_shows_no_button(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
     # When the immediate topic delete FAILS (bot kicked / lost rights), the mark
-    # is kept: no forget_thread, no mark_topic_swept, and the no-show card still
-    # carries 📂 (has_topic=True from the surviving topic_created event) so the
-    # operator can rebuild — the sweep won't reclaim a no-show row.
+    # is kept: no forget_thread, no mark_topic_swept — but the card NEVER shows
+    # a recreate button on a closed send (F2-40's unconditional contract; the
+    # append-only topic_created event can no longer force it True, closing the
+    # reproduced thread-442 bug where a stale event outlived a successful sweep).
     repo = AsyncMock(spec=LabRepository)
     repo.get.return_value = make_lab_send(
         send_id=5,
@@ -474,10 +475,9 @@ async def test_mark_no_show_delete_failure_keeps_topic_and_button(
     topics.delete_topic.assert_awaited_once_with(group_id=GROUP_ID, thread_id=88)
     topics.forget_thread.assert_not_awaited()
     repo.mark_topic_swept.assert_not_awaited()
-    # card re-rendered (caption + keyboard in one edit) with the 📂 rebuild button
+    # card re-rendered (caption + keyboard in one edit) with NO topic button
     kwargs = bot.edit_message_caption.await_args.kwargs
-    texts = [b.text for row in kwargs["reply_markup"].inline_keyboard for b in row]
-    assert any("📂" in t for t in texts)
+    assert kwargs["reply_markup"].inline_keyboard == []
 
 
 @pytest.mark.asyncio(loop_scope="session")

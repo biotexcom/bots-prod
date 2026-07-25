@@ -58,7 +58,6 @@ async def post_card_photo(  # noqa: PLR0913
     expanded: bool,
     jump_url: str | None,
     manager: str | None,
-    has_topic: bool = False,
     closed_at: date | None = None,
 ) -> Message:
     """Post the passport photo as a checklist card (caption + keyboard) — the ONE
@@ -76,7 +75,6 @@ async def post_card_photo(  # noqa: PLR0913
             expanded=expanded,
             collected=snapshot.collected,
             jump_url=jump_url,
-            has_topic=has_topic,
         ),
         parse_mode=_CARD_PARSE_MODE,
     )
@@ -93,7 +91,6 @@ async def edit_card_caption(  # noqa: PLR0913
     expanded: bool,
     jump_url: str | None,
     manager: str | None,
-    has_topic: bool = False,
     closed_at: date | None = None,
     log_event: str = "lab_board_edit_failed",
 ) -> None:
@@ -112,7 +109,6 @@ async def edit_card_caption(  # noqa: PLR0913
             expanded=expanded,
             collected=snapshot.collected,
             jump_url=jump_url,
-            has_topic=has_topic,
         ),
         log_event=log_event,
     )

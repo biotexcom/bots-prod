@@ -41,7 +41,7 @@ from apps.lab.features.board.render import (
     topic_title,
 )
 from apps.lab.features.board.templates import BoardTemplates
-from apps.lab.models.enums import LabEventType, LabProgram, LabSendStatus
+from apps.lab.models.enums import LabProgram, LabSendStatus
 from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
@@ -341,14 +341,12 @@ class SendService:
                     group_id=cfg.group_id, key=f"send:{send_id}"
                 )
                 await self._repo.mark_topic_swept(send_id)
-        had_topic = await self._repo.has_event(send_id, LabEventType.TOPIC_CREATED)
         closed_at = await self._repo.closed_at(send_id)
         send = await self._repo.get(send_id)
         assert send is not None
         await self._edit_board_card(
             cfg.group_id,
             send,
-            has_topic=had_topic,
             closed_at=closed_at.astimezone(TASHKENT).date() if closed_at else None,
         )
         if self._sink is not None and send.contact_id is not None:
@@ -420,7 +418,6 @@ class SendService:
         group_id: int,
         send: LabSend,
         *,
-        has_topic: bool = False,
         closed_at: date | None = None,
     ) -> None:
         if send.board_message_id is None:
@@ -449,7 +446,6 @@ class SendService:
             place="board",
             expanded=False,
             jump_url=jump_url,
-            has_topic=has_topic,
             closed_at=closed_at,
             manager=manager,
         )

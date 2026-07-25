@@ -171,24 +171,29 @@ def test_list_button_goes_green_on_collected(
     assert kb.inline_keyboard[0][0].style == "success"
 
 
-def test_no_show_card_keyboard_topic_only_when_topic_existed(
+def test_no_show_card_never_shows_the_topic_button(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
-    send = make_lab_send(status="no_show")
-    empty = card_keyboard(
+    # F2-40: a NO_SHOW/CANCELLED send's topic is deleted for good — a stale
+    # topic_created event (append-only, never cleared) must never resurrect the
+    # Mavzu button (the reproduced thread-442 bug: a press re-created an empty
+    # topic after the sweep had already NULLed topic_thread_id).
+    send = make_lab_send(status="no_show", board_message_id=1)
+    kb = card_keyboard(
         send, place="board", expanded=False, collected=False, jump_url=None
     )
-    assert empty.inline_keyboard == []
+    buttons = [b.text for row in kb.inline_keyboard for b in row]
+    assert not any("Mavzu" in t or "Топик" in t for t in buttons)
+
+
+def test_cancelled_card_never_shows_the_topic_button(
+    make_lab_send: Callable[..., LabSend],
+) -> None:
+    send = make_lab_send(status="cancelled", board_message_id=1)
     kb = card_keyboard(
-        send,
-        place="board",
-        expanded=False,
-        collected=False,
-        jump_url=None,
-        has_topic=True,
+        send, place="board", expanded=False, collected=False, jump_url=None
     )
-    flat = [b for row in kb.inline_keyboard for b in row]
-    assert len(flat) == 1 and "📂" in flat[0].text
+    assert kb.inline_keyboard == []
 
 
 def test_jump_link_strips_supergroup_prefix() -> None:

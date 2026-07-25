@@ -170,7 +170,6 @@ def card_keyboard(
     expanded: bool,
     collected: bool,
     jump_url: str | None,
-    has_topic: bool = False,
 ) -> InlineKeyboardMarkup:
     """The ONE checklist-card keyboard. `place="topic"` omits the Mavzu button
     (already inside the topic) and scopes its [📋] toggle to the pinned card."""
@@ -203,9 +202,6 @@ def card_keyboard(
                 list_btn, _mavzu_btn(send, jump_url=jump_url), place="board"
             )
         )
-    # NO_SHOW (terminal): 📂 only if a topic existed (rebuild history); else none.
-    if has_topic:
-        return InlineKeyboardMarkup(
-            inline_keyboard=[[_mavzu_btn(send, jump_url=jump_url)]]
-        )
+    # NO_SHOW / CANCELLED (terminal): the topic is deleted for good — no
+    # recreate button, ever (F2-40). A new send gets its own topic.
     return InlineKeyboardMarkup(inline_keyboard=[])
