@@ -23,6 +23,7 @@ reused as-is.
 | Post card + status transitions | `lab/services/send_service.py` |
 | Topic open / rebuild / jump-link / list toggle | `lab/services/board_service.py` |
 | Sweep source (asyncpg adapter) | `lab/services/topic_sweep_source.py` |
+| Background surface post + retry watchman (F2-29) | `lab/services/lab_send_watchman.py` |
 | `lab_sends` / `lab_events` access | `lab/repositories/lab_repo.py` |
 | Program/status/event enums + `LabSend` | `lab/models/` |
 | Registry from `.env` | `lab/config.py` |
@@ -38,7 +39,7 @@ Tables live in the `call_bot` schema; tracked under namespace `lab` in
 
 `call_bot.lab_sends` — one row per send:
 `id`, `lab_id`, `program` (`surrogate` / `surrogate_donor` / `donor`),
-`passport_file_id`, `status` (`announced` / `arrived` / `no_show`),
+`passport_file_id`, `status` (`announced` / `arrived` / `no_show` / `cancelled`),
 `board_message_id`, `topic_thread_id` (NULL when no live topic), `snapshot` jsonb,
 `created_at`, `last_activity_at`. Indexes: `lab_id`, `status`, and the partial
 sweep index `(status, last_activity_at) WHERE topic_thread_id IS NOT NULL`.
@@ -56,51 +57,81 @@ without manual encoding.
 
 ## Card states + transitions
 
-**fix-2 §4.11B: ONE unified checklist card renderer** (`intake_render.card_caption`
-+ `render.card_keyboard`) — IDENTICAL on the board and pinned in the girl's topic (a
-photo caption; ≤ 1024 UTF-16 units, deterministic degrade to «✅ Yig'ildi N» +
-missing-⬜ lines if a long note overflows). The panel program glyph is per-program
-(🤰 / 👑 (ф4) / 👶 — fix-2: 👶 replaces 🥚 everywhere).
+**F2-60: ONE shared card-layout core** (`intake_render.card_caption` +
+`render.card_keyboard`, geometry from `libs/telegram/board_card.py`'s
+`bold_card_header`/`compose_card_body`) — IDENTICAL on the board and pinned in
+the girl's topic (a photo caption; ≤ 1024 UTF-16 units, deterministic degrade
+to the header + «✅ Yig'ildi N» + missing-⬜ lines if a long note overflows).
+Layout: a bold `<b>Фамилия И.О. <date></b>` header line, a blank line, the
+status/verdict line (+ manager pseudonym + note — no date, the header owns it
+exclusively), then — when expanded — a blank line and 3 blank-line-separated
+checklist blocks (`checklist_blocks`: analyses / УЗИ incl. the mandatory video
+slot / anketa). The panel program glyph is per-program (🤰 / 👑 (ф4) / 👶 —
+fix-2: 👶 replaces 🥚 everywhere).
+
+**F2-34+доп — the header date:** a live card (`announced`/`arrived`) shows
+`send.appointment_date`; a closed card (`no_show`/`cancelled`) shows the
+terminal event's date (`LabRepository.closed_at`, Tashkent-local) — never the
+send date once a real appointment/close date is known.
 
 | Status | Card line | Keyboard (board) |
 |---|---|---|
-| `announced` | `🤰 · 📅 <date> · ⏳ Kutyapmiz` | `[📋][📂 Mavzu]` · `[✅][❌]` |
-| `arrived` (no file) | `🤰 · ✅ Keldi · ⏳ natijani kutyapmiz · <date>` | `[📋][📂 Mavzu]` |
-| `arrived` (collecting) | `🤰 · 🟡 Yig'yapman N/M` + ✅/⬜ panel when expanded | `[📋][📂 Mavzu]` |
-| `no_show` | `🤰 · ❌ Kelmadi · <date>` | `[📂 Mavzu]` iff a `topic_created` event exists, else empty |
+| `announced` | header + `🤰 · ⏳ Kutyapmiz` | `[📋][📂 Mavzu]` · `[✅][❌]` |
+| `arrived` (no file) | header + `🤰 · ✅ Keldi · ⏳ natijani kutyapmiz` | `[📋][📂 Mavzu]` |
+| `arrived` (collecting) | header + `🤰 · 🟡 Yig'yapman N/M` + ✅/⬜ blocks when expanded | `[📋][📂 Mavzu]` |
+| `no_show` / `cancelled` | header + `🤰 · ❌ Kelmadi` / `🤰 · ❌ Bekor qilindi` | `[]` — ALWAYS empty (F2-40: no recreate button, ever, regardless of any past `topic_created` event) |
 
-The card caption is rendered as **Telegram HTML** (fix-2a item 14): the manager
-`pseudonym` shows as a **bold** first line (`card_caption(..., manager=…)`); every
-embedded free field (pseudonym, note) is escaped via `md_to_telegram_html`. Both
-card sends AND edits route through `board/card_ops.py` (`post_card_photo` /
-`edit_card_caption`) — the ONE `_CARD_PARSE_MODE="HTML"`; a T2 drift-lock freezes
-the 5 HTML card sites vs the 6 plain operator/verdict/ladder/dialog sites.
+The card caption is rendered as **Telegram HTML**: the header is bold, every
+per-verdict status word is bold (F2-50, all 12 `_STATUS_LINES` — the one
+exception is `MISSING_FOLLICLE_COUNT`'s UZ variant, which bolds only the
+summary clause before the em dash), and every embedded free field (manager
+pseudonym, note, `file_reply`'s `seen_description`/`duplicate_of_name`) is
+HTML-escaped at its own boundary. Both card sends AND edits route through
+`board/card_ops.py` (`post_card_photo` / `edit_card_caption`) — the ONE
+`_CARD_PARSE_MODE="HTML"`; a drift-lock (`test_card_parse_mode_boundary.py`)
+freezes the card-HTML sites vs the ONE remaining plain site
+(`board/handlers.py::on_premature_file`) — F2-50 moved the per-file outcome
+reply (`lab_intake_service._post_outcome_reply`) to HTML too.
 
-Every render forces Uzbek (`render.force_uz`). The `[📂 Mavzu]` button rides the
-ANNOUNCED card too now (fix-2a item 6 — eager topic) and has two states (§4.10):
-🟢 a `url=` deep-link straight into the live topic when the thread is known, or 🔵 a
-`TOPIC` callback that (re)creates the topic and repaints the button to 🟢
-(`refresh_board_keyboard`). The `[📋]` list toggle goes 🟢 (`success`) on
-`collected`. The topic-pinned card opens **collapsed** (fix-2a item 5,
-`expanded=False`) and scopes its own toggle (`tshow`/`thide`), never a Mavzu button.
-No dots animation anywhere in the group — the pinned card edits only on events, and
-the per-file reply ladder (⏳→👀→🧾→verdict, lively rotating pools per fix-2a
-item 11; the pack-aware anchor per item 12) carries in-flight signal.
+**F2-54 — persisted expand state:** `LabSnapshot.board_expanded` (additive
+JSONB) tracks whether the BOARD half is open; `BoardService.toggle_list`
+persists it (`LabRepository.set_board_expanded`) and `_sync_card`'s
+auto-refresh reads it — an operator who opened the list no longer loses it on
+the next accepted file, and a collapsed card stays collapsed. The TOPIC half
+is unaffected by F2-54 (its intake-sync repaint stays hardcoded `expanded=True`).
+
+Every render forces Uzbek (`render.force_uz`). The `[📂 Mavzu]` button on the
+`announced`/`arrived` card has two states (§4.10): 🟢 a `url=` deep-link
+straight into the live topic when the thread is known, or 🔵 a `TOPIC`
+callback that (re)creates the topic and repaints the button to 🟢
+(`refresh_board_keyboard`). **F2-32 retired the eager topic** — a fresh
+`announced` card's Mavzu is ALWAYS 🔵 at send time now (see Topic lifecycle
+below for the 3 lazy triggers that create it). The `[📋]` list toggle goes 🟢
+(`success`) on `collected`. The topic-pinned card's INITIAL post opens
+**collapsed** (`expanded=False`) and scopes its own toggle (`tshow`/`thide`),
+never a Mavzu button; every later intake-sync repaint re-expands it
+(unchanged, pre-fix-3). No dots animation anywhere in the group — the pinned
+card edits only on events, and the per-file reply ladder (⏳→👀→🧾→verdict,
+lively rotating pools per fix-2a item 11; the pack-aware anchor per item 12)
+carries in-flight signal.
 
 Confirm flow (writes nothing until commit): `arr`/`nsh` only swap the keyboard row to
 a confirm row; `cxl` restores it; `arr_ok` → `mark_came`, `nsh_ok` → `mark_no_show`.
 
 ## Topic lifecycle + sweep
 
-- **Eager create at send time** (fix-2a item 6, `send_service._maybe_eager_topic`):
-  `create_send` creates the personal topic on the fast path (one `createForumTopic`
-  via `ensure_personal_topic`), binds the thread EARLY (`set_topic_thread` →
-  `topic_created`, so a file dropped before the anchor lands is found `by_thread`),
-  greens the board `📂` immediately, and defers the pinned-card body to a supervised
-  f&f anchor (`board_service.post_topic_anchor`, tracked in `_ANCHOR_TASKS`). An
-  eager `createForumTopic` failure degrades to the lazy 🔵 button — the send never
-  fails. `post_topic_anchor` posts + pins + `set_header_message_id` ONLY; the caller
-  owns the `set_topic_thread` bind (so `topic_created` fires exactly once).
+- **F2-32 — 3 lazy triggers, no eager create.** The personal topic is created
+  the FIRST time one of 3 triggers fires, all calling the SAME
+  `board_service.open_topic` create/rebuild method (never a separate
+  topic-creation code path): (1) `SendService.mark_came` ("Keldi") — opens the
+  topic if `topic_thread_id is None`, re-fetches the send so the immediate
+  board-card repaint + topic-rename branch reflect the fresh thread; (2) the
+  first delivered question (`board_service.deliver_message` → `open_topic`);
+  (3) the board's blue `📂 Mavzu` callback (unchanged mechanics — item 6's
+  button-press fast shell). A fresh `announced` card's Mavzu is therefore
+  ALWAYS 🔵 (blue callback) — there is no eager 🟢 state at send time anymore.
+  `create_send` posts ONLY the board card (F2-29, below); no topic-creation
+  code runs at send time at all.
 - **Create / rebuild** (`board_service.open_topic`): `ensure_personal_topic`
   returns the live thread (Redis cache) or creates one (SET-NX lock serializes a
   race), passing the program icon (`PROGRAM_TOPIC_ICON`: 🤰/🤰/👶 by program, fix-2
@@ -121,8 +152,8 @@ a confirm row; `cxl` restores it; `arr_ok` → `mark_came`, `nsh_ok` → `mark_n
   now=…, on_deleted=…)`. The `on_deleted` write-port NULLs `topic_thread_id` +
   appends `topic_deleted` (so the next sweep cannot re-find the topic) AND calls
   `board.refresh_board_keyboard` to repaint the card's Mavzu button 🟢 → 🔵 (fix-2
-  §4.10 — a swept topic's green link never dangles). An unopened eager topic
-  self-heals to the lazy rebuild-on-press after 12h.
+  §4.10 — a swept topic's green link never dangles). A topic idle 12h with no
+  activity self-heals to the lazy rebuild-on-press.
 - **Deletable predicate (LAB1)**: a personal topic, not `no_show`, idle ≥ 12h
   (`_IDLE_HOURS`) → always deletable (no round-open / unanswered-question gate yet).
   In the normal flow the 12h trigger mostly reaps abandoned opened topics; the
@@ -216,11 +247,15 @@ at `business_today()`); `LabIntakeService._report_collected` sends
 (`_report_milestone` catches + logs) — a potential-side failure never breaks
 the lab flow. The manager-side effects: `docs/system/apps/potential/lab-receive.md`.
 
-`cancel_send(send_id, *, reason)` (1d Task 10) — the manager's reschedule/
-close reaches the lab as a CANCELLED status (`LabSendStatus.CANCELLED` +
-`LabEventType.CANCELLED`): idempotent (`lab_send_cancel_noop`), per-reason
-board caption (`BoardTemplates.cancelled_rescheduled()` «📅 Ko'chirildi» /
-`cancelled_by_manager()` «❌ Bekor qilindi»), the girl's topic deleted.
+`cancel_send(send_id, *, reason)` (1d Task 10, board card handling rewritten
+F2-35) — the manager's reschedule/close reaches the lab as a CANCELLED status
+(`LabSendStatus.CANCELLED` + `LabEventType.CANCELLED`): idempotent
+(`lab_send_cancel_noop`), the girl's topic deleted. The board card diverges by
+reason: `reason="rescheduled"` DELETES the old board card outright
+(`delete_messages_chunked` — a replacement send + card follow right after,
+history lives in the topic + DB, never a stale board tombstone); any other
+reason (a terminal close, no replacement) keeps the tombstone edit
+(`BoardTemplates.cancelled_by_manager()` «❌ Bekor qilindi»).
 
 `BoardService.deliver_message(*, lab_id, send_id, text_uz, files)` posts a
 manager message into the girl's topic, or — `send_id=None` — into the General
@@ -286,17 +321,37 @@ LAB1 has no file recognition (vision = LAB2), no manager-side producer/wiring
 a personal topic before arrival gets the 🔴 "she has not arrived yet" reply.
 
 
-## Resumable send surface (fix-1 F2-27/F2-28)
+## Resumable send surface + background post (fix-1 F2-27/F2-28, F2-29)
 
-`SendService.ensure_send_surface(send_id, *, resumed=True, snapshot=None)` posts
-ONLY the missing half of a send's surface: the board card when
-`board_message_id IS NULL` (then `set_board_message_id`), the eager topic when
-`topic_thread_id IS NULL` (via the existing `_maybe_eager_topic`, which already
-degrades to the lazy 🔵 button). It is safe to call any number of times.
+`SendService.ensure_send_surface(send_id, *, resumed=True, snapshot=None)`
+posts the board card when `board_message_id IS NULL` (then
+`set_board_message_id`) — the topic half is no longer part of this method's
+job post-F2-32 (topic creation is fully lazy, see the 3 triggers above). It
+is safe to call any number of times (idempotent — the `IS NULL` gate is the
+whole contract).
 
-`create_send` keeps its exact signature and events; its posting half is now this
-call with `resumed=False`, handing over the snapshot it just built so the happy
-path gains no extra read. The live failure this closes: a board-card crash AFTER
-the DB commit left «пол-отправки» — a send row with no card and no topic,
-invisible to everyone. Event: `lab_send_surface_posted` (`send_id`, `resumed`).
-The fix-3 background sender (F2-29) becomes its second caller.
+**F2-29 — the manager's confirm never waits on the board-card POST.**
+`create_send` no longer awaits `ensure_send_surface` inline: it fires a
+supervised background task (`lab_send_watchman.fire_lab_surface`) and returns
+immediately after the DB commit. The inline attempt swallows the 6 EXPECTED
+transient Telegram exception types (`TelegramBadRequest`/`Forbidden`/
+`NotFound`/`NetworkError`/`ServerError`/`RetryAfter`) at WARNING — never a
+page on the first try (`libs.telegram.transient_retry` deliberately excludes
+SEND methods, so a `send_photo` network blip has no session-level retry of
+its own). The live failure this closes: a board-card crash after the DB
+commit left «пол-отправки» — a send row with no card, invisible to everyone.
+
+**`LabSendWatchmanService`** (`apps/lab/services/lab_send_watchman.py`,
+`scheduled_jobs.py` — every 2 min, `CronTrigger(minute="*/2")`) is the SOLE
+retry/escalation path: `run_sweep_once` re-attempts every send whose board
+card is still missing past a 2-minute in-flight window
+(`LabRepository.pending_surface_sends`, `board_message_id IS NULL`), and a
+row still stuck 10 minutes after creation (owner-decided verbatim) pages the
+error topic ONCE (`lab_send_surface_stuck`, F2-01 one-page-per-stuck-row,
+re-arms on recovery — mirrors `apps/potential/services/doctor_dispatch.py`'s
+`_page_row` contract). Events: `lab_send_surface_backgrounded` (create_send
+fires the task), `lab_send_surface_posted` (the post lands — either
+attempt), `lab_send_surface_inline_attempt_failed` (WARNING, swallowed
+transient), `lab_send_surface_sweep_started`/`_completed`,
+`lab_send_surface_stuck` (ERROR, paged), `lab_send_surface_sweep_item_failed`
+(a genuinely unexpected per-row exception, sweep isolation).

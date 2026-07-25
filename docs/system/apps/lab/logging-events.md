@@ -9,8 +9,14 @@
 | Event | Level | Keys |
 |---|---|---|
 | `lab_send_created_started` | INFO | `lab_id`, `program`, `flow_run_id` |
+| `lab_send_surface_backgrounded` | INFO | `send_id`, `flow_run_id` — (F2-29) `create_send` fired the supervised background task instead of awaiting the board-card post inline; the manager's confirm returns immediately |
 | `lab_send_created_completed` | INFO | `send_id`, `flow_run_id` |
-| `lab_send_surface_posted` | INFO | `send_id`, `resumed` — the send's board card was posted; `resumed=True` means `ensure_send_surface` filled a half-send's gap (fix-1 F2-27/F2-28) |
+| `lab_send_surface_posted` | INFO | `send_id`, `resumed` — the send's board card was posted (`ensure_send_surface` filled the `board_message_id IS NULL` gap, fix-1 F2-27/F2-28). Post-F2-29 this fires from EITHER the background first attempt or the `LabSendWatchmanService` sweep retry — `resumed` is always `True` in practice now (nothing calls `ensure_send_surface` with `resumed=False` since `create_send`'s inline synchronous call was removed) |
+| `lab_send_surface_inline_attempt_failed` | WARNING | `send_id`, `error` — (F2-29) the background first attempt hit an EXPECTED transient Telegram exception (BadRequest/Forbidden/NotFound/NetworkError/ServerError/RetryAfter); swallowed, never a page — the watchman sweep is the sole escalation path |
+| `lab_send_surface_sweep_started` | INFO | — (F2-29, `LabSendWatchmanService.run_sweep_once`) |
+| `lab_send_surface_sweep_completed` | INFO | `posted`, `pending` — (F2-29) one sweep pass finished; `posted` = rows whose board card landed this pass |
+| `lab_send_surface_stuck` | ERROR (first) / INFO (repeat) | `send_id`, `pending_for_s` — (F2-29, F2-01 one-page-per-stuck-row) a send's board card is still missing 10 minutes after creation (owner-decided verbatim); pages ONCE, re-arms if the row recovers then sticks again |
+| `lab_send_surface_sweep_item_failed` | ERROR (first) / INFO (repeat) | `send_id`, `reason` (exception class name) — (F2-29) a genuinely unexpected per-row sweep failure; isolated, the rest of the sweep continues |
 | `lab_came_started` | INFO | `send_id` |
 | `lab_came_completed` | INFO | `send_id` |
 | `lab_no_show_started` | INFO | `send_id` |
@@ -175,6 +181,7 @@ Files in the General thread (`board/handlers.py` → `lab_intake_service.py::int
 | `lab_sink_blood_written` | INFO | (ф3 §4.5, potential adapter) `contact_id`, `value` — the `blood_type_verified` hook wrote the audit event + overwrote `contacts.blood_type` (idempotency skip reuses `lab_sink_skipped_duplicate`) |
 | `lab_send_cancelled_started` / `_completed` | INFO | `send_id`, `reason` (`rescheduled` / `closed_by_manager`) |
 | `lab_send_cancel_noop` | INFO | `send_id` — already cancelled/terminal (idempotent) |
+| `lab_board_card_deleted_on_reschedule` | INFO | `send_id`, `message_id` — (F2-35) a `reason="rescheduled"` cancel DELETED the old board card outright (a replacement send + card follow right after) instead of tombstoning it; `closed_by_manager` keeps the existing tombstone edit |
 | `lab_deliver_started` / `_completed` | INFO | `lab_id`, `send_id` — manager message posted into the girl/general topic |
 | `lab_deliver_thread_gone` | WARNING | `lab_id`, `send_id`, `thread_id` — the girl's topic was swept/hand-deleted; the deliver path aligns DB truth, drops the Redis cache, rebuilds the topic 1:1 and redelivers ONCE (fix-3 §4.6). A 2nd thread-gone propagates to the crash choke point |
 | `lab_dialog_started` / `lab_dialog_turn` / `lab_dialog_confirmed` / `lab_dialog_completed` / `lab_dialog_cancelled` | INFO | `lab_id`, `send_id`, `flow_run_id` |

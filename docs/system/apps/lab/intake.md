@@ -59,9 +59,11 @@ the queue/retry, and the invariants. English-only; never shipped as a skill.
   ffmpeg montage) — bulk lab forms / video read Gemini first, the other eye is the
   fallback on `unreadable`. Never judges/slots. For an
   ultrasound video it reports the **region(s)** shown (pelvis · abdomen · kidneys +
-  bladder · thyroid · breast) or "ultrasound, region unclear" — the input the
-  operator (denied `Read`) needs to pick the specific `us_*` slot (LAB2d). Full
-  technical detail: `docs/system/libs/vision/vision-capture.md`.
+  bladder · thyroid · breast) or "ultrasound, region unclear" — informational only
+  now (fix-3 F2-51/F2-56): the operator (denied `Read`) always fills the ONE
+  mandatory `uzi_video` slot for a video, never a per-zone `us_*` slot regardless of
+  which region(s) the reader names (LAB2d). Full technical detail:
+  `docs/system/libs/vision/vision-capture.md`.
 - **CODE — `lab/services/slotting.py` (pure, no I/O):** freshness, duplicate/replace,
   the per-file `FileVerdict`, completeness. The determinism guarantee; property +
   mutation tested.
@@ -121,8 +123,10 @@ reply at the end, or silence on a reuse/fork):
    `docs/system/libs/vision/vision-capture.md`.
 4b. **Glance fork (f8c row 27, `_fork_non_analysis`) — girl topic.** A file whose
    category is NOT in `_ANALYSIS_ARM` (`ANALYSIS_FORM` / `ULTRASOUND_VIDEO` /
-   `UNCLASSIFIED`) — a selfie, a receipt, a passport page — never touches the paid
-   operator. With a `conductor` wired it lands as a `[file f<id>] <category>` marker
+   `UNCLASSIFIED` / `CONCLUSION` — fix-3 F2-51 added `CONCLUSION`: a УЗИ protocol
+   the glance labels «заключение» IS a form for a slot, same as blood/urine, never
+   the observer's job) — a selfie, a receipt, a passport page — never touches the
+   paid operator. With a `conductor` wired it lands as a `[file f<id>] <category>` marker
    line in the girl-topic observer (`lab_glance_forked`, `mark_done`, silent — no
    reply) and the operator decides in-dialog whether it is for the manager. With no
    conductor it falls through to the analysis arm with a `lab_glance_no_conductor`
@@ -266,13 +270,16 @@ unregistered) and `register_surface(build_lab_operator_config(...))`.
 - **Panels** — `lab/features/board/panels.py`: `PanelItem{id, display, kind, label_ru,
   is_document}` (ф3 §4.6: `label_ru` = the RU medical term that rides the sink payload;
   `is_document` marks a paper document — the анкета — that has no freshness dedup);
-  ultrasound split into specific sub-slots (surrogate 5, donor 2). `id` is the slot
-  key; `display` the UZ label. Module constants `AFC_SLOT_ID`/`ANKETA_SLOT_ID`/
-  `BLOOD_SLOT_ID` (ф3 §5.1) centralize the special slot ids the seatbelt / анкета /
-  blood hook key on; a drift-lock (`test_panel_special_slots_drift.py`) pins which
-  programs carry each. Counts: surrogate 34, surrogate+donor 36, donor 11 (ф3: анкета
+  ultrasound split into specific sub-slots (surrogate 6, donor 3 — fix-3 F2-56 added
+  ONE mandatory `uzi_video` slot to every program, beside the per-zone paper-form
+  slots). `id` is the slot key; `display` the UZ label. Module constants
+  `AFC_SLOT_ID`/`ANKETA_SLOT_ID`/`BLOOD_SLOT_ID`/`UZI_VIDEO_SLOT_ID` (ф3 §5.1, F2-56)
+  centralize the special slot ids the seatbelt / анкета / blood hook / mandatory-video
+  gate key on; a drift-lock (`test_panel_special_slots_drift.py`) pins which
+  programs carry each. Counts: surrogate 35, surrogate+donor 37, donor 12 (ф3: анкета
   added to all; `fluorography` dropped from donor/surrogate+donor; the donor +
-  surrogate+donor pelvic УЗИ is the antral-follicle-count variant `us_pelvis_afc`).
+  surrogate+donor pelvic УЗИ is the antral-follicle-count variant `us_pelvis_afc`;
+  fix-3 F2-56 added the mandatory `uzi_video` slot to every program, +1 each).
 - **Freshness** — `MAX_AGE_DAYS=14` (fix-1 D4, owner: «2 weeks covers holidays»).
   ≤14d ACCEPTED · >14d REJECTED_OLD (undated forms stay accepted). The 8-60-day
   «accepted-stale» band is DEAD; `FileVerdict.ACCEPTED_STALE` + `Freshness` were
@@ -355,23 +362,30 @@ isolation (one row's failure never aborts the batch). Registered as
 **f8c LAB PARITY — one silent-intake outcome reply (row 24).** The ⏳→👀→🧾 per-file
 ladder is RETIRED (`ladder_stage` / `_LADDER_POOLS` / the rotating `seq` / `edit_reply`
 are gone). Processing runs silent; the service posts exactly ONE reply at the end
-(`_post_outcome_reply`, anchored on `source_message_id`) carrying the final
-`file_reply(verdict, seen_description, duplicate_of_name)` — a fixed code status line
-+ the operator's UZ "what I saw"; for `REJECTED_DUPLICATE_FOREIGN` the status line
-RU «⛔ Файл другой девушки» / UZ «⛔ Boshqa qizning fayli» gains `: {other girl's name}`
-from the trail field, so a poller repaint renders the same named warning (fix-2b §4.3).
+(`_post_outcome_reply`, anchored on `source_message_id`, HTML since fix-3 F2-50)
+carrying the final `file_reply(verdict, seen_description, duplicate_of_name)` — a
+fixed code status line (bold, F2-50 — every one of the 12 `_STATUS_LINES` wraps in
+`<b>`, `MISSING_FOLLICLE_COUNT`'s UZ variant excepted, summary clause only) + the
+operator's UZ "what I saw" (HTML-escaped at the embedding boundary); for
+`REJECTED_DUPLICATE_FOREIGN` the status line RU «<b>⛔ Файл другой девушки</b>» / UZ
+«<b>⛔ Boshqa qizning fayli</b>» gains `: {other girl's name}` (also escaped) from the
+trail field, so a poller repaint renders the same named warning (fix-2b §4.3).
 A download failure / dead-letter / no-trail posts its own single reply
 (`download_retrying()` / `queued_line()` / `could_not_process()`). A known-file reuse
 or a glance fork posts NOTHING (silent). A poller repaint re-posts the same outcome
 reply from the trail.
 Aggregate = the ONE unified checklist card (`card_caption`), IDENTICAL on the board and
-pinned in the girl's topic (fix-2 §4.11); its state line via `header_caption`:
-`⏳ Проверяю/Tekshiraman N/M` → `🟡 Собираю/Yig'yapman N/M` → `🟢 Собрано/Yig'ildi M/M`.
-Expanded appends the ✅/⬜ panel; over the UTF-16 caption budget it degrades
-deterministically to `collected_short` + missing-⬜ lines (§4.11C) — never a silent
-edit failure. **NO walking-dots animation anywhere in the group** — `HeaderAnimator` is
-DELETED (fix-2 §4.11); the DM `claude_runner` dots (`with_dots`) are unaffected. All
-renders go through `force_uz()` (hard-UZ).
+pinned in the girl's topic (fix-2 §4.11; layout shared via `libs/telegram/board_card.py`
+since fix-3 F2-60): a bold `<b>Фамилия И.О. <date></b>` header (F2-34+доп: visit date
+live, close date once `no_show`/`cancelled`), blank line, the state line (no date, the
+header owns it) via `header_caption`: `⏳ Проверяю/Tekshiraman N/M` → `🟡 Собираю/
+Yig'yapman N/M` → `🟢 Собрано/Yig'ildi M/M`. Expanded appends a blank line + 3
+blank-line-separated checklist blocks (`checklist_blocks`: analyses / УЗИ incl. the
+mandatory video slot / anketa) instead of one flat ✅/⬜ list; over the UTF-16 caption
+budget it degrades deterministically to the header + `collected_short` + missing-⬜
+lines (§4.11C) — never a silent edit failure. **NO walking-dots animation anywhere in
+the group** — `HeaderAnimator` is DELETED (fix-2 §4.11); the DM `claude_runner` dots
+(`with_dots`) are unaffected. All renders go through `force_uz()` (hard-UZ).
 
 ## 9. Access / video (LAB2b shipped)
 
@@ -380,8 +394,13 @@ existing handler — no new guard. **Video is now accepted** (the LAB2 refusal
 `send_photo_not_video()` is removed): the video branch in `intake_file` acquires the
 file via `bot.get_file` (on-disk path, local server) and **captures the RAW video**
 (conduit-1a — Gemini reads the `gs://` object natively, no montage at intake), then
-runs the operator/`read_file`/slotting pipeline. The ultrasound sub-slots (surrogate
-5, donor 2) are filled by photo OR video.
+runs the operator/`read_file`/slotting pipeline. **Fix-3 F2-56/F2-51 fixed a live bug
+here:** the per-zone ultrasound sub-slots (surrogate 5, donor 2 — the paper-form
+zones) are filled by their own PAPER FORM only; a video NEVER targets a per-zone slot
+anymore (the old ambiguous "which region?" prompt let the model mis-target one — the
+root cause of 5 lost УЗИ protocols). A video ALWAYS fills the separate mandatory
+`uzi_video` slot (one per program) instead — `_build_prompt`'s video branch names
+`uzi_video` explicitly, closing the ambiguity.
 
 ### 9a. Frame pipeline — `libs/vision/frames.py` (conduit-1a: the FALLBACK path only)
 
@@ -401,7 +420,7 @@ constant, owner-tuned by probing real УЗИ clips at the acceptance test. ONE m
 (not N frame files) keeps the video «just an image» so the whole downstream pipeline
 is reused unchanged and the draw on the $200/mo pool is one Sonnet 5 vision read.
 
-### 9b. УЗИ gate (deterministic), file_kind threading, region routing (LAB2d)
+### 9b. УЗИ gate (deterministic), file_kind threading, mandatory video slot (LAB2d, fix-3 F2-56)
 
 **Belt — `is_ultrasound` REQUIRED.** `is_ultrasound: bool` is now a REQUIRED field of
 `record_analysis` (`_RECORD_SCHEMA.required`): the operator answers it for EVERY file
@@ -425,15 +444,20 @@ existing `analysis_rejected` event, reply `⚠️ Bu UZI videosi emas`.
 skipped (a clip is not a paper form); DOCUMENTS keep it (a PDF conclusion IS a form).
 Since a non-video is never УЗИ-gated, the photo/document path is byte-for-byte unchanged
 regardless of the operator's `is_ultrasound` answer.
-**Region routing.** An accepted УЗИ video routes to the SPECIFIC ultrasound sub-slot(s)
-for the region(s) the clip shows (pelvis/abdomen/kidneys+bladder/thyroid/breast — one
-clip may fill several), never a generic slot: the vision brain (`read_file`/
-document-reader, §2) reports the region(s); the operator (already mandated to slot the
-specific type, `lab-operator.md` — NOT re-taught here) picks the matching `us_*` slot(s).
-**Region unclear.** When the frames do not reveal the region, the brain says
-"ultrasound, region unclear"; the operator asks for a clearer clip / which region
-rather than guessing — no new verdict, no new event, no new on-screen status string (it
-reuses the operator's existing clarifying-question behaviour). Never a silent mis-slot.
+**Mandatory `uzi_video` slot, not per-zone routing (fix-3 F2-56/F2-51 — supersedes the
+original LAB2d region-routing design).** An accepted УЗИ video ALWAYS fills the ONE
+`UZI_VIDEO_SLOT_ID = "uzi_video"` slot (`panels.py`, present on every program beside
+the per-zone paper-form slots) — it NEVER targets a specific `us_*` region slot,
+regardless of which region(s) the clip shows. `_build_prompt`'s video branch
+(`lab_intake_service.py`) names `uzi_video` explicitly in the operator instructions,
+closing the original design's ambiguity: the vision brain (`read_file`/document-reader,
+§2) may still report the region(s) shown or "ultrasound, region unclear", but that
+report is now informational only — it is NEVER the input for picking a slot. The
+per-zone `us_*` slots (pelvis/abdomen/kidneys+bladder/thyroid/breast) are filled ONLY
+by their own paper form. This closes the reproduced live bug: 5 real УЗИ protocol
+files were glance-classified `conclusion`, forked to the observer, and never slotted at
+all (F2-51's `_ANALYSIS_ARM` fix is the companion half — a `conclusion`-labelled file
+now takes the operator arm like any other analysis form).
 **Freshness.** УЗИ videos rarely carry a printed date → `form_date=None` is normal; a
 dateless first fill is ACCEPTED (the existing «missing date never replaces a dated fill»
 rule applies). No new freshness logic.
@@ -452,8 +476,10 @@ targets `AFC_SLOT_ID` (`us_pelvis_afc`) and `afc_present is False`, `apply_slott
 `FileVerdict.MISSING_FOLLICLE_COUNT` and the slot does NOT close (the file is kept in the
 trail). Placed AFTER the name/form/panel/freshness gates so a foreign/stale file still
 rejects first; fires only on a would-be-valid pelvic donor fill. The per-file reply is
-RU «⚠️ Нет подсчёта фолликулов» / UZ «⚠️ Follikulalar soni yo'q — uzistdan qo'shishni
-so'rang». `SURROGATE` (non-donor) keeps the plain `us_pelvis`.
+RU «<b>⚠️ Нет подсчёта фолликулов</b>» / UZ «<b>⚠️ Follikulalar soni yo'q</b> — uzistdan
+qo'shishni so'rang» (F2-50 — only the UZ summary clause before the em dash bolds; the
+"ask" clause after it stays plain; RU has no ask clause so its whole line bolds).
+`SURROGATE` (non-donor) keeps the plain `us_pelvis`.
 **Анкета multi-page (`apply_slotting`).** A DOCUMENT slot (`is_document`, via the
 `_document_slot_ids(snapshot)` helper) has no `form_date` and its pages legitimately repeat:
 a fill targeting an already-filled document slot with a DIFFERENT `file_id` is ACCEPTED and
