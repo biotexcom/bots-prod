@@ -12,6 +12,7 @@ the sender service) fills in the rest of this module.
 from __future__ import annotations
 
 import dataclasses
+import html
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,8 +23,9 @@ from google.api_core.exceptions import GoogleAPIError
 from google.auth.exceptions import GoogleAuthError
 
 from apps.doctor.features.board.templates import DoctorBoardTemplates
+from apps.doctor.services.analysis_categories import CATEGORY_ORDER, category_of
 from libs.doctor_link import RoundKindLiteral
-from libs.lab_link import CollectedSet, CollectedSlot
+from libs.lab_link import CollectedParameter, CollectedSet, CollectedSlot
 
 if TYPE_CHECKING:
     from apps.doctor.config import DoctorGroupConfig
@@ -197,33 +199,50 @@ def _finding_uzi_message(slot: CollectedSlot) -> DeliveryMessage:
     return DeliveryMessage(items=blank_items, caption="\n".join(lines))
 
 
-def _clean_analyses_messages(slots: list[CollectedSlot]) -> list[DeliveryMessage]:
-    """Clean analyses → packs of ≤10 items, caption on the first pack only."""
+def _deviation_line(param: CollectedParameter) -> str:
+    """«⚠️ <b>Глюкоза: 14.9 ммоль/л</b> — норма 3.9–5.6» — value and unit bold,
+    the reference AS PRINTED on the form after it. Every field is free text from
+    the reader, so each is escaped at this boundary."""
+    unit = f" {html.escape(param.unit)}" if param.unit else ""
+    head = f"⚠️ <b>{html.escape(param.name)}: {html.escape(param.value)}{unit}</b>"
+    if not param.reference:
+        return head
+    ref = html.escape(param.reference)
+    return f"{head} — {DoctorBoardTemplates.norm_prefix()} {ref}"
+
+
+def _analyses_message(slots: list[CollectedSlot]) -> DeliveryMessage | None:
+    """ONE message for every analysis of the round (F2-55-доп-2).
+
+    Replaces the old shape — a caption on the FIRST clean pack plus a separate
+    message per deviating analysis («типо реплай зачем?», the owner). Now: all
+    files ride together (the post seam batches them into albums of ten and hangs
+    this caption under the LAST one), deviations lead, and the rest is grouped
+    under medical headings. A deviating analysis is NOT repeated in its norm
+    group — «один анализ — одно место в сводке»."""
     items = [it for s in slots for it in _items(s)]
     if not items:
-        return []
-    labels = ", ".join(s.label_ru for s in slots)
-    caption = f"<b>{DoctorBoardTemplates.blood_header()}</b> {labels} — всё в норме."
-    messages: list[DeliveryMessage] = []
-    for start in range(0, len(items), _ALBUM_MAX):
-        chunk = tuple(items[start : start + _ALBUM_MAX])
-        messages.append(
-            DeliveryMessage(items=chunk, caption=caption if start == 0 else "")
-        )
-    return messages
-
-
-def _deviation_analysis_message(slot: CollectedSlot) -> DeliveryMessage:
-    """A deviation-carrying analysis as its OWN message: ⚠️ abnormal, then норма."""
-    lines = [f"<b>{slot.label_ru}:</b>"]
-    abnormal = [p for p in slot.parameters if p.flag != "normal"]
-    normal = [p for p in slot.parameters if p.flag == "normal"]
-    for p in abnormal:
-        tail = f" {p.unit}" if p.unit else ""
-        lines.append(f"⚠️ {p.name}: {p.value}{tail}")
-    if normal:
-        lines.append(", ".join(p.name for p in normal) + " — в норме.")
-    return DeliveryMessage(items=tuple(_items(slot)), caption="\n".join(lines))
+        return None
+    deviations = [p for s in slots for p in s.parameters if p.flag != "normal"]
+    verdict = (
+        DoctorBoardTemplates.deviations_count(len(deviations))
+        if deviations
+        else DoctorBoardTemplates.all_in_norm()
+    )
+    head = (
+        f"🩸 <b>{DoctorBoardTemplates.analyses_header()}</b>"
+        f" — {DoctorBoardTemplates.positions_count(len(slots))} {verdict}"
+    )
+    lines = [head, *(_deviation_line(p) for p in deviations)]
+    clean = [s for s in slots if all(p.flag == "normal" for p in s.parameters)]
+    for category in CATEGORY_ORDER:
+        labels = [
+            html.escape(s.label_ru) for s in clean if category_of(s.slot_id) is category
+        ]
+        if labels:
+            title = DoctorBoardTemplates.analysis_category(category.value)
+            lines.append(f"<b>{title}:</b> {', '.join(labels)}")
+    return DeliveryMessage(items=tuple(items), caption="\n".join(lines))
 
 
 def compose_delivery(
@@ -246,14 +265,9 @@ def compose_delivery(
         messages.append(main)
     messages.extend(_finding_uzi_message(s) for s in ultrasound if s.has_finding)
 
-    clean_analyses = [
-        s for s in analyses if all(p.flag == "normal" for p in s.parameters)
-    ]
-    deviation_analyses = [
-        s for s in analyses if any(p.flag != "normal" for p in s.parameters)
-    ]
-    messages.extend(_clean_analyses_messages(clean_analyses))
-    messages.extend(_deviation_analysis_message(s) for s in deviation_analyses)
+    analyses_message = _analyses_message(analyses)
+    if analyses_message is not None:
+        messages.append(analyses_message)
 
     anketa_items = tuple(it for s in anketa for it in _items(s))
     if anketa_items and round_kind != "secondary":

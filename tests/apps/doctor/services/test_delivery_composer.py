@@ -201,23 +201,59 @@ def test_finding_uzi_blank_is_its_own_message() -> None:
     assert msgs[1].carries_video is False
 
 
-def test_clean_analyses_pack_all_in_norm() -> None:
-    a1 = _analysis(
-        "cbc", "Общий анализ крови", files=[_file("a1")], parameters=(_norm("Hb"),)
+def test_all_normal_summary_lists_categories() -> None:
+    """F2-55-доп-2, the «ВСЁ В НОРМЕ» variant: one summary, headings in the
+    owner's reading order, space separators and no dots in the head line."""
+    a1 = _analysis("cbc_esr", "ОАК+СОЭ", files=[_file("a1")], parameters=(_norm("Hb"),))
+    a2 = _analysis(
+        "urinalysis",
+        "Общий анализ мочи",
+        files=[_file("a2")],
+        parameters=(_norm("Белок"),),
     )
-    a2 = _analysis("glu", "Глюкоза", files=[_file("a2")], parameters=(_norm("Glu"),))
-    msgs = compose_delivery(_set(a1, a2))
+    a3 = _analysis("tsh", "ТТГ", files=[_file("a3")], parameters=(_norm("ТТГ"),))
+    msgs = compose_delivery(_set(a1, a2, a3))
     assert len(msgs) == 1
+    assert [i.file_id for i in msgs[0].items] == ["a1", "a2", "a3"]
     assert msgs[0].caption == (
-        "<b>Кровь:</b> Общий анализ крови, Глюкоза — всё в норме."
+        "🩸 <b>Анализы</b> — 3 позиции ✅ все в норме\n"
+        "<b>Кровь и моча:</b> ОАК+СОЭ, Общий анализ мочи\n"
+        "<b>Гормоны:</b> ТТГ"
     )
-    assert [i.file_id for i in msgs[0].items] == ["a1", "a2"]
 
 
-def test_deviation_analysis_is_its_own_message() -> None:
+def test_deviations_come_first_and_are_not_repeated() -> None:
+    """«отклонившийся анализ в группе нормы НЕ повторяется (один анализ — одно
+    место в сводке)» — and the ⚠️ lines lead, with value, unit and reference."""
+    clean = _analysis(
+        "cbc_esr", "ОАК+СОЭ", files=[_file("a1")], parameters=(_norm("Hb"),)
+    )
+    high = _analysis(
+        "fasting_glucose",
+        "Глюкоза натощак",
+        files=[_file("a2")],
+        parameters=(
+            CollectedParameter(
+                name="Глюкоза",
+                value="14.9",
+                unit="ммоль/л",
+                reference="3.9–5.6",
+                flag="above",
+            ),
+        ),
+    )
+    msgs = compose_delivery(_set(clean, high))
+    lines = msgs[0].caption.split("\n")
+    assert lines[0] == "🩸 <b>Анализы</b> — 2 позиции ⚠️ 1 отклонение"
+    assert lines[1] == "⚠️ <b>Глюкоза: 14.9 ммоль/л</b> — норма 3.9–5.6"
+    assert lines[2] == "<b>Кровь и моча:</b> ОАК+СОЭ"
+    assert "Глюкоза натощак" not in "\n".join(lines[2:])
+
+
+def test_a_deviation_without_a_reference_prints_no_norm_tail() -> None:
     slot = _analysis(
-        "pcr",
-        "ПЦР",
+        "pcr_trichomonas",
+        "ПЦР: трихомонада",
         files=[_file("p1")],
         parameters=(
             CollectedParameter(
@@ -227,16 +263,33 @@ def test_deviation_analysis_is_its_own_message() -> None:
                 reference="",
                 flag="above",
             ),
-            CollectedParameter(
-                name="Гонококк", value="отриц", unit="", reference="", flag="normal"
-            ),
         ),
     )
     msgs = compose_delivery(_set(slot))
-    assert len(msgs) == 1
-    assert msgs[0].caption == (
-        "<b>ПЦР:</b>\n⚠️ Трихомониаз: положительно\nГонококк — в норме."
+    assert msgs[0].caption.split("\n")[1] == "⚠️ <b>Трихомониаз: положительно</b>"
+
+
+def test_an_uncategorized_slot_lands_under_other() -> None:
+    slot = _analysis(
+        "brand_new_2027", "Новый анализ", files=[_file("n1")], parameters=(_norm("X"),)
     )
+    msgs = compose_delivery(_set(slot))
+    assert msgs[0].caption.endswith("<b>Прочее:</b> Новый анализ")
+
+
+def test_a_free_text_parameter_is_escaped_into_the_caption() -> None:
+    slot = _analysis(
+        "tsh",
+        "ТТГ",
+        files=[_file("a1")],
+        parameters=(
+            CollectedParameter(
+                name="ТТГ <b>", value="8.2", unit="", reference="", flag="above"
+            ),
+        ),
+    )
+    caption = compose_delivery(_set(slot))[0].caption
+    assert "ТТГ &lt;b&gt;" in caption
 
 
 def test_anketa_pack_always_last() -> None:
@@ -288,7 +341,13 @@ def test_missing_endometrium_warns() -> None:
     assert "⚠️ Эндометрий в заключении не указан" in msgs[0].caption
 
 
-def test_eleven_clean_analyses_split_into_two_packs() -> None:
+def test_eleven_analyses_are_ONE_message_batched_by_the_post_seam() -> None:
+    """fix-4 F2-55-доп-2 moved the batching: the composer emits ONE analyses
+    message and `post_to_topic` splits it into albums of ten, hanging the
+    summary under the LAST one («Пачка №3 (последняя) — альбом, СВОДКА снизу»).
+    Until fix-4 the composer chunked and captioned the FIRST pack — the summary
+    then sat mid-delivery. The album placement itself is pinned by
+    `test_the_summary_rides_the_last_album_not_the_first`."""
     slots = [
         _analysis(
             f"a{i}", f"Анализ {i}", files=[_file(f"f{i}")], parameters=(_norm("x"),)
@@ -296,10 +355,9 @@ def test_eleven_clean_analyses_split_into_two_packs() -> None:
         for i in range(11)
     ]
     msgs = compose_delivery(_set(*slots))
-    assert len(msgs) == 2  # 10 + 1
-    assert len(msgs[0].items) == 10 and len(msgs[1].items) == 1
-    assert msgs[0].caption.startswith("<b>Кровь:</b>")  # caption on first pack
-    assert msgs[1].caption == ""  # trailing pack carries no caption
+    assert len(msgs) == 1
+    assert len(msgs[0].items) == 11
+    assert msgs[0].caption.startswith("🩸 <b>Анализы</b> — 11 позиций")
 
 
 def test_empty_set_produces_nothing() -> None:

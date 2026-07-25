@@ -7,7 +7,24 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from libs.core.i18n import _t
+from libs.core.i18n import _plural_ru, _plural_uz, _t
+
+# The analyses-summary headings (fix-4 §2.3), keyed by `AnalysisCategory` value.
+# A dict rather than eleven methods: the set is a closed vocabulary that is read
+# in ONE place, and a per-member method would only spread it out.
+_CATEGORY_TITLES: dict[str, tuple[str, str]] = {
+    "blood_urine": ("Кровь и моча", "Qon va siydik"),
+    "smears": ("Мазки", "Surtmalar"),
+    "torch": ("TORCH", "TORCH"),
+    "hormones": ("Гормоны", "Gormonlar"),
+    "coagulation": ("Свёртываемость", "Ivish"),
+    "blood_group": ("Группа крови", "Qon guruhi"),
+    "metabolism": ("Обмен", "Modda almashinuvi"),
+    "liver": ("Печень", "Jigar"),
+    "infections": ("Инфекции", "Infeksiyalar"),
+    "pcr": ("ПЦР", "PZR"),
+    "other": ("Прочее", "Boshqa"),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +70,56 @@ class DoctorBoardTemplates:
     def anketa_header() -> str:
         """The анкета delivery-caption header."""
         return _t(ru="Анкета", uz="Anketa")
+
+    # ── fix-4 F2-55-доп-2: the analyses summary ─────────────────────────────
+    # Owner's formatting rule for every head line: the separator is a SPACE,
+    # never a dot («28 позиций ✅ все в норме», NOT «28 позиций · ✅ …»).
+
+    @staticmethod
+    def analyses_header() -> str:
+        """The one analyses summary's header word."""
+        return _t(ru="Анализы", uz="Tahlillar")
+
+    @staticmethod
+    def positions_count(n: int) -> str:
+        """«28 позиций» — how many panel positions the summary covers."""
+        return _t(
+            ru=f"{n} {_plural_ru(n, 'позиция', 'позиции', 'позиций')}",
+            uz=f"{n} {_plural_uz(n, 'pozitsiya', 'pozitsiya')}",
+        )
+
+    @staticmethod
+    def all_in_norm() -> str:
+        """The clean-summary verdict."""
+        return _t(ru="✅ все в норме", uz="✅ hammasi normada")
+
+    @staticmethod
+    def deviations_count(n: int) -> str:
+        """«⚠️ 2 отклонения» — the deviating-summary verdict."""
+        return _t(
+            ru=f"⚠️ {n} {_plural_ru(n, 'отклонение', 'отклонения', 'отклонений')}",
+            uz=f"⚠️ {n} {_plural_uz(n, "og'ish", "og'ishlar")}",
+        )
+
+    @staticmethod
+    def norm_prefix() -> str:
+        """The «— норма 3.9–5.6» reference prefix on a deviation line."""
+        return _t(ru="норма", uz="norma")
+
+    @staticmethod
+    def analysis_category(category: str) -> str:
+        """A summary heading, by `AnalysisCategory` VALUE (a plain str keeps
+        this templates module free of a services import)."""
+        ru, uz = _CATEGORY_TITLES[category]
+        return _t(ru=ru, uz=uz)
+
+    @staticmethod
+    def sheets_count(n: int) -> str:
+        """«3 листа» — the questionnaire album's page count."""
+        return _t(
+            ru=f"{n} {_plural_ru(n, 'лист', 'листа', 'листов')}",
+            uz=f"{n} {_plural_uz(n, 'varaq', 'varaq')}",
+        )
 
     @staticmethod
     def recommended_prefix() -> str:
