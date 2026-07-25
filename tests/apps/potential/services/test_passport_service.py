@@ -215,6 +215,69 @@ async def test_apply_same_passport_reuses_row(pg_pool: asyncpg.Pool) -> None:
     assert count == 1
 
 
+# ---- F2-30: Title Case at passport save -------------------------------------
+
+
+async def test_apply_title_cases_the_stored_name(pg_pool: asyncpg.Pool) -> None:
+    cid = await make_contact_id(pg_pool)
+    svc = _service(pg_pool)
+    repo = PassportRepository(pg_pool)
+    passport_id, _ = await svc.apply(
+        contact_id=cid,
+        surname="SARTBAYEVA",
+        given_name="ULJAN",
+        patronymic="ARAPBOYEVNA",
+        dob=date(1992, 10, 27),
+        passport_no="AC1931575",
+        doc_type="id_card",
+        mrz=None,
+        telegram_file_id="f1",
+        file_row_id=None,
+        created_by=9,
+    )
+    row = await repo.get(passport_id)
+    assert row is not None
+    assert row.surname == "Sartbayeva"
+    assert row.given_name == "Uljan"
+    assert row.patronymic == "Arapboyevna"
+    name = await pg_pool.fetchval(
+        "SELECT name FROM call_bot.contacts WHERE id = $1", cid
+    )
+    assert name == "Sartbayeva Uljan Arapboyevna"
+
+
+async def test_apply_title_cases_hyphenated_surnames(pg_pool: asyncpg.Pool) -> None:
+    cid = await make_contact_id(pg_pool)
+    svc = _service(pg_pool)
+    repo = PassportRepository(pg_pool)
+    passport_id, _ = await svc.apply(
+        contact_id=cid,
+        surname="SARTBAYEVA-TESTOVA",
+        given_name="ULJAN",
+        patronymic=None,
+        dob=date(1992, 10, 27),
+        passport_no="AC1931576",
+        doc_type="id_card",
+        mrz=None,
+        telegram_file_id="f2",
+        file_row_id=None,
+        created_by=9,
+    )
+    row = await repo.get(passport_id)
+    assert row is not None
+    assert row.surname == "Sartbayeva-Testova"
+
+
+async def test_apply_title_case_does_not_affect_mrz_verification(
+    pg_pool: asyncpg.Pool,
+) -> None:
+    # F2-30 normalizes ONLY the stored/displayed name — the mrz string itself
+    # (verified separately by verify_mrz) must be untouched.
+    cid = await make_contact_id(pg_pool)
+    _, mrz_ok = await _apply(_service(pg_pool), cid, mrz=_TD3_OK)
+    assert mrz_ok is True
+
+
 async def test_apply_different_passport_no_appends(pg_pool: asyncpg.Pool) -> None:
     # A NEW document (e.g. a new passport after marriage) must still append.
     cid = await make_contact_id(pg_pool)

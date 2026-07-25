@@ -55,6 +55,12 @@ class PassportApplyService:
             raise PassportDobMissingError(
                 f"passport save refused: dob missing (contact {contact_id})"
             )
+        # F2-30: MRZ/vision extraction arrives ALL CAPS — normalize ONLY the
+        # stored/displayed name (this + `mrz`'s own verify_mrz stay separate;
+        # the raw `mrz` string is untouched).
+        surname = surname.title()
+        given_name = given_name.title()
+        patronymic = patronymic.title() if patronymic else patronymic
         name = " ".join(p for p in (surname, given_name, patronymic) if p)
         # F-B7 (live acceptance 2026-07-06): a re-read of the SAME document
         # (same girl, same №, no conflicting DOB) reuses the existing row —
