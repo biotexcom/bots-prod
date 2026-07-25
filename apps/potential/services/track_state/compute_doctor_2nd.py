@@ -112,6 +112,9 @@ def _apply_doctor_verdict(
             f"🔴 {motivation}" if kind_val == "rejected" and motivation else ""
         ),
         closed_event_id=ev.id,
+        # fix-4 F2-59 §2/§3 — the doctor-1 twin's read, same contract.
+        composed_ru=str(p.get("composed_ru", "")),
+        composed_uz=str(p.get("composed_uz", "")),
     )
 
 

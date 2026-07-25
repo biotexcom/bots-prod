@@ -15,6 +15,7 @@ from apps.potential.features.potential_pipeline.render.action_icon import Action
 from apps.potential.features.potential_pipeline.render.track_line import (
     TrackLine,
     build_doctor_wait_line,
+    compose_accordion_body,
     status_circle,
 )
 from apps.potential.features.potential_pipeline.render.verdict_plan_hint import (
@@ -94,12 +95,13 @@ def build_doctor_1st_lines(
             full_ru, full_uz = plan_hint_texts(
                 plan.remaining("doctor_1st"), attributed=False
             )
+        # fix-4 F2-59 §2/§3: the brain's live summary opens the accordion.
         return [
             TrackLine(
                 sort_date=d,
                 text=f"🟢 {ActionIcon.DOCTOR_1ST.value} {fmt}",
-                full_ru=full_ru,
-                full_uz=full_uz,
+                full_ru=compose_accordion_body(state.composed_ru, full_ru),
+                full_uz=compose_accordion_body(state.composed_uz, full_uz),
             )
         ]
 

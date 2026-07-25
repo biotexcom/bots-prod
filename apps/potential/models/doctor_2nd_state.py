@@ -27,3 +27,6 @@ class Doctor2ndState:
     sent_on: date | None = None
     awaiting_conclusion: bool = False
     send_id: int | None = None
+    # fix-4 F2-59 §2/§3 — the doctor-1 twin's field, same contract.
+    composed_ru: str = ""
+    composed_uz: str = ""

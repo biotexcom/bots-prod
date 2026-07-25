@@ -45,11 +45,12 @@ def _verdict(
     *,
     duty: str = "surrogate_verdict",
     at: datetime | None = None,
+    **payload: Any,
 ) -> CandidateEvent:
     return _ev(
         ev_id,
         EventType.DOCTOR_VERDICT,
-        {"duty": duty, "kind": kind, "case_id": 11, "round_no": 1},
+        {"duty": duty, "kind": kind, "case_id": 11, "round_no": 1, **payload},
         at=at,
     )
 
@@ -119,6 +120,61 @@ def test_every_verdict_kind_is_known_to_both_folds() -> None:
             assert state.kind is not TrackBStageKind.ACTIVE, (
                 f"the fold does not know `{kind.value}` — its blue wait never closes"
             )
+
+
+def test_both_folds_carry_the_composed_summary() -> None:
+    """F2-59 §2/§3: the brain composes a live human summary at the moment of the
+    verdict; the manager's card and list show what was RECORDED (no second LLM
+    turn on a redraw). It was written end to end and read by nobody."""
+    for fold, duty in (
+        (compute_doctor_1st, "surrogate_verdict"),
+        (compute_doctor_2nd, "donor_verdict"),
+    ):
+        state = fold(
+            [
+                _dispatched(duty),
+                _verdict(
+                    2,
+                    "approved",
+                    duty=duty,
+                    composed_ru="Подходит, замечаний нет.",
+                    composed_uz="Mos keladi, e'tirozlar yo'q.",
+                ),
+            ],
+            now=_NOW,
+        )
+        assert state.composed_ru == "Подходит, замечаний нет."
+        assert state.composed_uz == "Mos keladi, e'tirozlar yo'q."
+
+
+def test_a_legacy_verdict_carries_no_summary() -> None:
+    state = compute_doctor_1st([_dispatched(), _verdict(2, "approved")], now=_NOW)
+    assert state.composed_ru == ""
+    assert state.composed_uz == ""
+
+
+def test_bare_approved_renders_the_composed_summary() -> None:
+    state = compute_doctor_1st(
+        [
+            _dispatched(),
+            _verdict(
+                2,
+                "approved",
+                composed_ru="Подходит, замечаний нет.",
+                composed_uz="Mos keladi.",
+            ),
+        ],
+        now=_NOW,
+    )
+    lines = build_doctor_1st_lines(state, TreatmentState(), _NOW)
+    assert "Подходит, замечаний нет." in lines[0].full_ru
+    assert "Mos keladi." in lines[0].full_uz
+
+
+def test_a_legacy_verdict_without_a_summary_renders_byte_identically() -> None:
+    state = compute_doctor_1st([_dispatched(), _verdict(2, "approved")], now=_NOW)
+    lines = build_doctor_1st_lines(state, TreatmentState(), _NOW)
+    assert lines[0].full_ru == ""
 
 
 def test_duty_mismatch_is_ignored_by_the_other_fold() -> None:

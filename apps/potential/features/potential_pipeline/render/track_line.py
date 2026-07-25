@@ -36,6 +36,19 @@ def build_doctor_wait_line(sent_on: date, icon: str, today: date) -> TrackLine:
     return TrackLine(sort_date=sent_on, text=f"🔵 {icon} {fmt} {tail}")
 
 
+def compose_accordion_body(summary: str, hints: str) -> str:
+    """fix-4 F2-59 §2/§3: the doctor's accordion opens with the brain's live
+    summary, then a blank line, then the plan hints.
+
+    Either half may be absent: a legacy verdict has no summary and renders
+    byte-identically to before, and a bare «подходит» has no plan steps."""
+    if not summary:
+        return hints
+    if not hints:
+        return summary
+    return f"{summary}\n\n{hints}"
+
+
 _SUCCESS_REASONS: Final[frozenset[str]] = frozenset(
     {
         "period_started",

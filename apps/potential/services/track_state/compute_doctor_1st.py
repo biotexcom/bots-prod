@@ -139,6 +139,10 @@ def _apply_doctor_verdict(
         verdict=kind_val,
         full_ru=f"🔴 {motivation}" if kind_val == "rejected" and motivation else "",
         closed_event_id=ev.id,
+        # fix-4 F2-59 §2/§3: the brain's live summary rides the event; a legacy
+        # verdict has none and renders exactly as it does today.
+        composed_ru=str(p.get("composed_ru", "")),
+        composed_uz=str(p.get("composed_uz", "")),
     )
 
 

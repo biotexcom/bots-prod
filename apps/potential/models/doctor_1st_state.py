@@ -24,3 +24,10 @@ class Doctor1stState:
     sent_on: date | None = None
     awaiting_conclusion: bool = False
     send_id: int | None = None
+    # fix-4 F2-59 §2/§3: the brain's live human summary, composed once at the
+    # verdict and stored on the event — the card and the list SHOW what was
+    # recorded, never a fresh LLM turn on a redraw. Empty string (not None)
+    # mirrors `full_ru`/`full_uz` above; a legacy verdict has none and renders
+    # byte-identically to before.
+    composed_ru: str = ""
+    composed_uz: str = ""
