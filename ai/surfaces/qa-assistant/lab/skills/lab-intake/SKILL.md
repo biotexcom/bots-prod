@@ -56,10 +56,10 @@ The status is the bot's verdict on that one file:
 | 🟢 Accepted | A valid result for her list; filed (also an accepted ultrasound video) |
 | ⚠️ No follicle count | A donor's pelvic ultrasound with no antral-follicle count — the slot stays open, ask the узист to add the count and re-send (see §8a) |
 | ⚠️ Not an ultrasound video | A video that is not an ultrasound — nothing filed |
-| 🟢 Accepted, older than a week | Valid and filed, but the form is more than a week old (still counts) |
+| 🟢 Accepted, older than a week | Only on cards filed before mid-July 2026 — new files never get this status (see §4) |
 | 🔁 Duplicate | The same slot already holds a newer form; this one is kept for history, not counted |
 | ⛔ Different name | The form's name is not hers — not filed |
-| ⛔ Older than 2 months | Too old to count — kept for history only |
+| ⛔ Older than 2 weeks | Too old to count — kept for history only |
 | ⛔ Not in the list | A real result, but this analysis is not in her required list |
 | ⚠️ Not an analysis result | Not a result form (a receipt, a selfie, a random document) |
 | ⚠️ Could not read | The photo was too blurry / cropped — send a clearer one |
@@ -69,15 +69,14 @@ The status is the bot's verdict on that one file:
 
 ## 4. Freshness — how old a form may be
 
-The bot compares the form's own date with today:
+The bot compares the form's own date with today. Since mid-July 2026 there is ONE cutoff — two weeks (the two weeks leave a margin for holidays):
 
 | Age of the form | Result |
 |---|---|
-| Up to a week | 🟢 Accepted |
-| More than a week, up to two months | 🟢 Accepted, older than a week |
-| More than two months | ⛔ Older than 2 months (kept for history, not counted) |
+| Up to 2 weeks (14 days) | 🟢 Accepted |
+| More than 2 weeks | ⛔ Older than 2 weeks (kept for history, not counted) |
 
-The operator never has to compute this — it is automatic and always the same.
+The operator never has to compute this — it is automatic and always the same. The old middle band («Accepted, older than a week» for forms between a week and two months) is gone; that status still shows only on cards filed before the change.
 
 ---
 
@@ -154,9 +153,9 @@ Every on-screen word lives here once. Body sections above refer to them by emoji
 |---|---|---|
 | Accepted | `🟢 Принято` | `🟢 Qabul qilindi` |
 | No follicle count | `⚠️ Нет подсчёта фолликулов` | `⚠️ Follikulalar soni yo'q — uzistdan qo'shishni so'rang` |
-| Accepted, older than a week | `🟢 Принято, старше недели` | `🟢 Qabul qilindi, bir haftadan eski` |
+| Accepted, older than a week (old cards only) | `🟢 Принято, старше недели` | `🟢 Qabul qilindi, bir haftadan eski` |
 | Different name (rejected) | `⛔ Другое имя` | `⛔ Boshqa ism` |
-| Older than 2 months (rejected) | `⛔ Старше 2 месяцев` | `⛔ 2 oydan eski` |
+| Older than 2 weeks (rejected) | `⛔ Старше 2 недель` | `⛔ 2 haftadan eski` |
 | Not in the list (rejected) | `⛔ Нет в списке` | `⛔ Ro'yxatda yo'q` |
 | Duplicate | `🔁 Дубликат` | `🔁 Dublikat` |
 | Not an analysis result | `⚠️ Не результат анализа` | `⚠️ Tahlil natijasi emas` |
