@@ -210,6 +210,28 @@ class SelfhealStore:
             return None
         return repair_id
 
+    async def refresh_repair_seed(
+        self,
+        *,
+        seed_key: str,
+        red_evidence: str,
+        meta_patch: dict[str, object],
+    ) -> bool:
+        """Refresh a still-pending seed in place (e.g. a drift count moved).
+
+        Only `proposal` rows refresh: a retired/reviewed seed stays as the
+        owner left it, and its surviving seed_key keeps re-inserts out.
+        """
+        row_id: int | None = await self._pool.fetchval(
+            "UPDATE repairs SET red_evidence = $2, meta = meta || $3, "
+            "updated_at = now() "
+            "WHERE meta ->> 'seed_key' = $1 AND status = 'proposal' RETURNING id",
+            seed_key,
+            sanitize_for_db(red_evidence),
+            _clean_meta(meta_patch),
+        )
+        return row_id is not None
+
     async def insert_metric(
         self,
         *,

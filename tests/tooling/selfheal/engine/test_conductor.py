@@ -784,3 +784,19 @@ async def test_close_out_failure_never_rewrites_the_run_row(
         "SELECT status FROM runs WHERE id = $1", summary.run_id
     )
     assert row == "completed"
+
+
+def test_retro_digest_holds_100_rows_before_truncating() -> None:
+    """The digest cap fits a full deduped proposal shelf (owner ask 2026-07-25)."""
+
+    def _rows(n: int) -> list[dict[str, object]]:
+        return [
+            {"id": i, "repair_class": "x", "red_evidence": f"e{i}"} for i in range(n)
+        ]
+
+    full = conductor_mod.build_retro_digest(_rows(100), [])  # type: ignore[arg-type]
+    assert "more rows" not in full
+    assert "e99" in full
+
+    truncated = conductor_mod.build_retro_digest(_rows(120), [])  # type: ignore[arg-type]
+    assert "... and 20 more rows" in truncated

@@ -492,3 +492,45 @@ async def test_failed_reinstall_falls_back_to_disable_and_records_both(
     assert row["outcome"] == "rolled_back"
     assert row["meta"]["reinstalled"] is False
     assert row["meta"]["disabled"] is True
+
+
+async def test_propose_updates_refreshes_drift_in_place(
+    store: SelfhealStore,
+    selfheal_pool: asyncpg.Pool,
+    plugins_dir: Path,
+    projects_dir: Path,
+    claude_shim: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A grown drift count updates the existing seed row, never adds a second."""
+    monkeypatch.setattr(packages, "marketplace_drift", lambda clone: 3)
+    run_id = await store.insert_run(run_type="manual", triggered_by="test")
+    await refresh_package_registry(
+        selfheal_pool,
+        store,
+        plugins_dir=plugins_dir,
+        projects_dir=projects_dir,
+        claude_bin=str(claude_shim),
+        run_id=run_id,
+    )
+    kwargs = {
+        "plugins_dir": plugins_dir,
+        "run_id": run_id,
+        "doors": "closed",
+        "claude_bin": str(claude_shim),
+    }
+    await propose_updates(selfheal_pool, store, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(packages, "marketplace_drift", lambda clone: 5)
+    second = await propose_updates(selfheal_pool, store, **kwargs)  # type: ignore[arg-type]
+
+    assert second.proposals == 0
+    rows = await selfheal_pool.fetch(
+        "SELECT red_evidence, meta FROM repairs ORDER BY id"
+    )
+    assert len(rows) == 2
+    for row in rows:
+        assert "5 commit(s)" in row["red_evidence"]
+        assert row["meta"]["drift"] == 5
+        # The seed_key is the stable plugin identity — no drift count baked in.
+        assert not row["meta"]["seed_key"].split("-")[-1].isdigit()

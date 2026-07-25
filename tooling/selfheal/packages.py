@@ -371,16 +371,21 @@ async def propose_updates(
             plugin=plugin.plugin_id,
             drift=drift,
         )
+        # The seed_key is the plugin identity ALONE: baking the drift count in
+        # minted a fresh "new" proposal every run as the count grew (owner
+        # dedup pass 2026-07-25 retired two such clones).
+        seed_key = f"pkg-{plugin.plugin_id}"
+        evidence = (
+            f"{plugin.plugin_id} is {drift} commit(s) behind its "
+            f"{clone} marketplace clone (installed version "
+            f"{plugin.version}). Review and update, or pin it."
+        )
         inserted = await store.insert_repair_seed(
             RepairSeed(
-                seed_key=f"pkg-{plugin.plugin_id}-{drift}",
+                seed_key=seed_key,
                 found_by=FoundBy.CHECKER,
                 repair_class="package_stale",
-                red_evidence=(
-                    f"{plugin.plugin_id} is {drift} commit(s) behind its "
-                    f"{clone} marketplace clone (installed version "
-                    f"{plugin.version}). Review and update, or pin it."
-                ),
+                red_evidence=evidence,
                 status=RepairStatus.PROPOSAL,
                 artifact_path=plugin.registry_path,
                 meta={"run_id": run_id, "drift": drift, "marketplace": clone},
@@ -388,6 +393,12 @@ async def propose_updates(
         )
         if inserted is not None:
             proposals += 1
+        else:
+            await store.refresh_repair_seed(
+                seed_key=seed_key,
+                red_evidence=evidence,
+                meta_patch={"run_id": run_id, "drift": drift},
+            )
 
         if (
             doors == "open"

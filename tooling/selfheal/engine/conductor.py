@@ -479,7 +479,7 @@ WHERE scope = 'session' AND value IS NOT NULL AND meta ? 'stage'
 GROUP BY 1, 2 ORDER BY 1, 2
 """
 
-_DIGEST_MAX_ROWS = 50
+_DIGEST_MAX_ROWS = 100
 _DIGEST_MAX_CHARS = 500
 
 
