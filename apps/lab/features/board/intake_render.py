@@ -9,6 +9,7 @@ signal; the card edits only on events (a ✅ lighting up, status change).
 
 from __future__ import annotations
 
+from datetime import date
 from typing import TYPE_CHECKING
 
 from apps.lab.features.board.panels import panel_items
@@ -100,16 +101,22 @@ def _status_line(send: LabSend, snapshot: LabSnapshot) -> str:
     return base_caption(send)
 
 
-def _header_name_and_date(send: LabSend, snapshot: LabSnapshot) -> tuple[str, str]:
-    """Placeholder date half — T2 (F2-34+доп) replaces it with visit/close
-    date logic; for now the header carries the send date (today's fallback),
-    so T1 lands independently green."""
+def _header_name_and_date(
+    send: LabSend, snapshot: LabSnapshot, *, closed_at: date | None
+) -> tuple[str, str]:
+    """F2-34+доп: a live card (ANNOUNCED/ARRIVED) shows the visit
+    (`appointment_date`) date; a closed card (NO_SHOW/CANCELLED) shows the
+    date it was CLOSED (`closed_at`, the terminal event's timestamp) —
+    never the send date once a real appointment/close date is known."""
     name = (
         short_name(snapshot.passport_name)
         if snapshot.passport_name
         else format_day_month(send.created_at.date())
     )
-    date_str = format_day_month(send.created_at.date())
+    if send.status in (LabSendStatus.NO_SHOW, LabSendStatus.CANCELLED):
+        date_str = format_day_month(closed_at or send.created_at.date())
+    else:
+        date_str = format_day_month(send.appointment_date or send.created_at.date())
     return name, date_str
 
 
@@ -145,6 +152,7 @@ def card_caption(
     *,
     expanded: bool,
     manager: str | None,
+    closed_at: date | None = None,
 ) -> str:
     """The ONE checklist-card caption — board and pinned topic share this render.
 
@@ -157,10 +165,13 @@ def card_caption(
     If a long note ever pushes the caption over budget, degrade deterministically
     to the header + «✅ Yig'ildi N» + the missing-⬜ lines only (design §4.11C) —
     never a silent edit failure. `manager=None` (tests/legacy callers) → no
-    manager line.
+    manager line. `closed_at` (F2-34+доп) is the terminal event's date for a
+    NO_SHOW/CANCELLED send — callers resolve it via `LabRepository.closed_at`;
+    a live send ignores it.
     """
     force_uz()
-    header = bold_card_header(*_header_name_and_date(send, snapshot))
+    name, date_str = _header_name_and_date(send, snapshot, closed_at=closed_at)
+    header = bold_card_header(name, date_str)
     status_parts = [_status_line(send, snapshot)]
     if manager:
         status_parts.append(md_to_telegram_html(f"**{manager}**"))

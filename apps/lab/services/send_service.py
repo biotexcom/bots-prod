@@ -46,7 +46,7 @@ from apps.lab.models.send import LabSend
 from apps.lab.models.snapshot import build_initial_snapshot
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.core.date_format import format_day_month
-from libs.core.timezone import business_today
+from libs.core.timezone import TASHKENT, business_today
 from libs.lab_link import CandidateLabSink, LabNotLoadedError
 from libs.telegram.group_sender import GroupSender
 from libs.topics.topic_service import GENERAL_THREAD_ID, TopicService
@@ -342,9 +342,15 @@ class SendService:
                 )
                 await self._repo.mark_topic_swept(send_id)
         had_topic = await self._repo.has_event(send_id, LabEventType.TOPIC_CREATED)
+        closed_at = await self._repo.closed_at(send_id)
         send = await self._repo.get(send_id)
         assert send is not None
-        await self._edit_board_card(cfg.group_id, send, has_topic=had_topic)
+        await self._edit_board_card(
+            cfg.group_id,
+            send,
+            has_topic=had_topic,
+            closed_at=closed_at.astimezone(TASHKENT).date() if closed_at else None,
+        )
         if self._sink is not None and send.contact_id is not None:
             await self._report_milestone(
                 send_id,
@@ -385,10 +391,16 @@ class SendService:
                 if reason == "rescheduled"
                 else BoardTemplates.cancelled_by_manager()
             )
+            closed_at = await self._repo.closed_at(send_id)
+            close_date = (
+                closed_at.astimezone(TASHKENT).date()
+                if closed_at
+                else send.created_at.date()
+            )
             body = BoardTemplates.card_line(
                 program_emoji(send.program),
                 word,
-                format_day_month(send.created_at.date()),
+                format_day_month(close_date),
             )
             # Tombstone edit routes through card_ops (dry pilot rule) — the helper
             # owns the _EDIT_ERRORS suppress+warn; kb=None strips the keyboard.
@@ -404,7 +416,12 @@ class SendService:
         logger.info("lab_send_cancelled_completed", send_id=send_id, reason=reason)
 
     async def _edit_board_card(
-        self, group_id: int, send: LabSend, *, has_topic: bool = False
+        self,
+        group_id: int,
+        send: LabSend,
+        *,
+        has_topic: bool = False,
+        closed_at: date | None = None,
     ) -> None:
         if send.board_message_id is None:
             # A send whose card was never persisted (half-completed create_send) —
@@ -433,5 +450,6 @@ class SendService:
             expanded=False,
             jump_url=jump_url,
             has_topic=has_topic,
+            closed_at=closed_at,
             manager=manager,
         )

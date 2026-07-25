@@ -47,6 +47,7 @@ async def test_cancel_send_marks_and_repaints(
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="announced", board_message_id=100
     )
+    repo.closed_at.return_value = None
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
     svc = _service(repo, bot, topics)
@@ -69,6 +70,7 @@ async def test_cancel_send_close_reason_caption(
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="announced", board_message_id=100
     )
+    repo.closed_at.return_value = None
     bot = AsyncMock(spec=Bot)
     svc = _service(repo, bot, AsyncMock(spec=TopicService))
 
@@ -100,6 +102,7 @@ async def test_cancel_deletes_live_topic(
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="arrived", topic_thread_id=42
     )
+    repo.closed_at.return_value = None
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
     topics.delete_topic.return_value = True

@@ -183,6 +183,17 @@ class LabRepository:
             )
         )
 
+    async def closed_at(self, send_id: int) -> datetime | None:
+        """The terminal event's timestamp for a NO_SHOW/CANCELLED send (F2-34
+        доп: the closed card shows the CLOSE date, not the send date)."""
+        created_at: datetime | None = await self._pool.fetchval(
+            "SELECT created_at FROM call_bot.lab_events "
+            "WHERE send_id=$1 AND event_type IN ('no_show', 'cancelled') "
+            "ORDER BY id DESC LIMIT 1",
+            send_id,
+        )
+        return created_at
+
     async def passport_files(self, send_id: int) -> list[FileRef]:
         """Files to re-post on rebuild (LAB1: just the passport photo)."""
         row = await self._pool.fetchrow(

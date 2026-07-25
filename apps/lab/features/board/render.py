@@ -92,26 +92,24 @@ def program_emoji(program: LabProgram) -> str:
 
 
 def _date_str(send: LabSend) -> str:
+    # F2-34+доп: the status line no longer carries a date fragment (the card's
+    # ONE bold header line owns it, intake_render.py::_header_name_and_date) —
+    # kept as a private helper with no callers inside the status functions.
     return format_day_month(send.created_at.date())
 
 
 def base_caption(send: LabSend) -> str:
     force_uz()
     emoji = program_emoji(send.program)
-    date = _date_str(send)
     if send.status is LabSendStatus.ARRIVED:
-        return BoardTemplates.card_line(
-            emoji, BoardTemplates.arrived_waiting_results(), date
-        )
+        return BoardTemplates.card_line(emoji, BoardTemplates.arrived_waiting_results())
     if send.status is LabSendStatus.NO_SHOW:
-        return BoardTemplates.card_line(emoji, BoardTemplates.not_came(), date)
+        return BoardTemplates.card_line(emoji, BoardTemplates.not_came())
     if send.status is LabSendStatus.CANCELLED:
         # Generic repaint fallback — the per-reason word is written by
         # SendService.cancel_send at cancel time (1d №6).
-        return BoardTemplates.card_line(
-            emoji, BoardTemplates.cancelled_by_manager(), date
-        )
-    return BoardTemplates.card_line(emoji, f"📅 {date}", BoardTemplates.waiting())
+        return BoardTemplates.card_line(emoji, BoardTemplates.cancelled_by_manager())
+    return BoardTemplates.card_line(emoji, BoardTemplates.waiting())
 
 
 def _btn(text: str, act: LabCardAction, sid: int) -> InlineKeyboardButton:

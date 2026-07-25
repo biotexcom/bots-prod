@@ -12,6 +12,7 @@ text keeps a None parse mode at its own sites (frozen by the T2 drift-lock).
 
 from __future__ import annotations
 
+from datetime import date
 from typing import TYPE_CHECKING
 
 import structlog
@@ -58,6 +59,7 @@ async def post_card_photo(  # noqa: PLR0913
     jump_url: str | None,
     manager: str | None,
     has_topic: bool = False,
+    closed_at: date | None = None,
 ) -> Message:
     """Post the passport photo as a checklist card (caption + keyboard) — the ONE
     place a card is created (board create + topic create/rebuild)."""
@@ -65,7 +67,9 @@ async def post_card_photo(  # noqa: PLR0913
         group_id,
         photo,
         message_thread_id=thread_id,
-        caption=card_caption(send, snapshot, expanded=expanded, manager=manager),
+        caption=card_caption(
+            send, snapshot, expanded=expanded, manager=manager, closed_at=closed_at
+        ),
         reply_markup=card_keyboard(
             send,
             place=place,
@@ -90,6 +94,7 @@ async def edit_card_caption(  # noqa: PLR0913
     jump_url: str | None,
     manager: str | None,
     has_topic: bool = False,
+    closed_at: date | None = None,
     log_event: str = "lab_board_edit_failed",
 ) -> None:
     """Repaint a live card's caption + keyboard in ONE edit (a markup-less caption
@@ -98,7 +103,9 @@ async def edit_card_caption(  # noqa: PLR0913
         sender,
         group_id,
         message_id,
-        card_caption(send, snapshot, expanded=expanded, manager=manager),
+        card_caption(
+            send, snapshot, expanded=expanded, manager=manager, closed_at=closed_at
+        ),
         card_keyboard(
             send,
             place=place,

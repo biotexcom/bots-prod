@@ -409,6 +409,7 @@ async def test_mark_no_show_deletes_live_topic(
     )
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.has_event.return_value = True
+    repo.closed_at.return_value = None
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
     topics.delete_topic.return_value = True
@@ -434,6 +435,7 @@ async def test_mark_no_show_no_topic_no_delete(
     )
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.has_event.return_value = False
+    repo.closed_at.return_value = None
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
 
@@ -461,6 +463,7 @@ async def test_mark_no_show_delete_failure_keeps_topic_and_button(
     )
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.has_event.return_value = True
+    repo.closed_at.return_value = None
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
     topics.delete_topic.return_value = False  # delete failed
@@ -589,6 +592,7 @@ async def test_cancel_send_reschedule_shows_rescheduled_word(
         board_message_id=42,
         topic_thread_id=88,
     )
+    repo.closed_at.return_value = None
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
     topics.delete_topic.return_value = True
@@ -614,6 +618,7 @@ async def test_cancel_send_reasoned_close_shows_by_manager_word(
     repo.get.return_value = make_lab_send(
         send_id=5, lab_id=LAB_ID, status="announced", board_message_id=42
     )
+    repo.closed_at.return_value = None
     bot = AsyncMock(spec=Bot)
     topics = AsyncMock(spec=TopicService)
     svc = _service(registry, repo, bot, topics)
@@ -682,6 +687,7 @@ async def test_mark_no_show_calls_sink(
     )
     repo.read_snapshot.return_value = build_initial_snapshot(LabProgram.SURROGATE, None)
     repo.has_event.return_value = False
+    repo.closed_at.return_value = None
     sink = AsyncMock()
     svc = _sink_service(registry, repo, sink)
 

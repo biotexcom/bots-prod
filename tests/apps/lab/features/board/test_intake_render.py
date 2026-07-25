@@ -1,4 +1,7 @@
 from collections.abc import Callable
+from datetime import date
+
+import pytest
 
 from apps.lab.features.board.intake_render import card_caption, file_reply
 from apps.lab.features.board.templates import BoardTemplates
@@ -143,3 +146,31 @@ def test_card_caption_collapsed_has_no_blank_line_after_status(
     snapshot = build_initial_snapshot(LabProgram.DONOR, "Sartbayeva Uljan")
     caption = card_caption(send, snapshot, expanded=False, manager="Aziza")
     assert caption.count("\n\n") == 1  # header / blank / status only
+
+
+# ---- F2-34+доп: visit/close date on the card header -------------------------
+
+
+@pytest.mark.parametrize(
+    ("status", "appointment", "closed", "expected_fragment"),
+    [
+        ("arrived", "2026-07-25", None, "25 iyul"),  # live -> visit date
+        ("no_show", "2026-07-20", "2026-07-23", "23 iyul"),  # closed -> close date
+    ],
+)
+def test_card_header_date_by_status(
+    make_lab_send: Callable[..., LabSend],
+    status: str,
+    appointment: str,
+    closed: str | None,
+    expected_fragment: str,
+) -> None:
+    send = make_lab_send(
+        status=status, appointment_date=date.fromisoformat(appointment)
+    )
+    snapshot = build_initial_snapshot(send.program, "X")
+    closed_at = date.fromisoformat(closed) if closed else None
+    caption = card_caption(
+        send, snapshot, expanded=False, manager=None, closed_at=closed_at
+    )
+    assert expected_fragment in caption
