@@ -348,6 +348,82 @@ async def test_post_to_topic_eleven_items_chunk_into_group_plus_single(
     assert sender.send_document.await_count == 1  # the trailing single
 
 
+async def test_the_summary_rides_the_last_album_not_the_first(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    """F2-55-доп-2: «Пачка №3 (последняя) — альбом, СВОДКА снизу». Packs 1..n-1
+    go WITHOUT text; the summary hangs under the final batch, where the doctor
+    reads it after seeing every file."""
+    _repo, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+    items = tuple(
+        DeliveryItem(file_id=f"f{i}", kind="document", size_bytes=None, gs_uri=None)
+        for i in range(12)  # 10 + 2 → two albums
+    )
+
+    await svc.post_to_topic(
+        cfg=_cfg(), case_id=case.id, thread_id=2, items=items, caption="СВОДКА"
+    )
+
+    first_album, second_album = sender.send_media_group.await_args_list
+    assert all(m.caption is None for m in first_album.args[1])
+    assert second_album.args[1][-1].caption == "СВОДКА"
+
+
+async def test_an_over_budget_caption_becomes_a_follow_up_message(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    """A medical summary is NEVER truncated (clarify #12): over the 1024-char
+    media cap the album ships bare and the whole text follows as its own
+    message. Telegram rejects an over-cap caption outright — and so does the
+    mock server's validator, which is what would have caught this in E2E."""
+    _repo, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+    long_caption = "и" * 1100
+    items = tuple(
+        DeliveryItem(file_id=f"f{i}", kind="document", size_bytes=None, gs_uri=None)
+        for i in range(2)
+    )
+
+    with structlog.testing.capture_logs() as logs:
+        await svc.post_to_topic(
+            cfg=_cfg(),
+            case_id=case.id,
+            thread_id=2,
+            items=items,
+            caption=long_caption,
+        )
+
+    album = sender.send_media_group.await_args.args[1]
+    assert all(m.caption is None for m in album)
+    assert sender.send_message.await_args.kwargs["text"] == long_caption
+    assert any(e["event"] == "doctor_delivery_caption_overflow" for e in logs)
+
+
+async def test_an_over_budget_caption_on_a_lone_file_also_follows(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    _repo, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+    long_caption = "и" * 1100
+
+    await svc.post_to_topic(
+        cfg=_cfg(),
+        case_id=case.id,
+        thread_id=2,
+        items=(
+            DeliveryItem(file_id="f1", kind="document", size_bytes=None, gs_uri=None),
+        ),
+        caption=long_caption,
+    )
+
+    assert sender.send_document.await_args.kwargs["caption"] is None
+    assert sender.send_message.await_args.kwargs["text"] == long_caption
+
+
 async def test_post_to_topic_thread_gone_self_heals_once(
     db_pool: asyncpg.Pool, cleanup_doctor: None
 ) -> None:

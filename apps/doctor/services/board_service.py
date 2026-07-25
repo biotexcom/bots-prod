@@ -102,6 +102,9 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 _ALBUM_MAX = 10  # sendMediaGroup hard limit
+# 1024 UTF-16 units is the media-caption cap; 50 units of headroom absorb the
+# post-entity-parse expansion, mirroring the lab's own budget (fix-4 §2.5).
+_CAPTION_BUDGET = 1024 - 50
 
 # f9 §4.3/§4.9: the question-stage title vocabulary — ❓ open → 🟢 allowed /
 # 🔴 denied / 🚫 withdrawn before an answer → 🔵 once she enters real workup.
@@ -166,6 +169,25 @@ def _album_media(it: DeliveryItem, caption: str | None) -> MediaUnion:
     if it.kind == "video":
         return InputMediaVideo(media=src, caption=caption, parse_mode=parse)
     return InputMediaDocument(media=src, caption=caption, parse_mode=parse)
+
+
+def _utf16_len(s: str) -> int:
+    """Caption length as Telegram counts it — UTF-16 code units (an emoji = 2)."""
+    return len(s.encode("utf-16-le")) // 2
+
+
+def _caption_fits(caption: str) -> bool:
+    """Whether a composed caption may ride a media message at all (fix-4 §2.5).
+
+    Telegram caps a media caption at 1024 UTF-16 units AFTER entity parsing;
+    the same 50-unit headroom as the lab's `intake_render.CAPTION_BUDGET`
+    absorbs that expansion. The value is duplicated rather than imported: the
+    lab constant is a lab-module private and `apps/doctor` may not read it.
+    NOTE the doctor SPLITS where the lab card SHORTENS — a card is one message
+    carrying buttons and cannot be split, while an album caption can, and the
+    detail the lab drops is recoverable by expanding its list whereas a dropped
+    deviation line is not."""
+    return _utf16_len(caption) <= _CAPTION_BUDGET
 
 
 def _media_source(it: DeliveryItem) -> str | FSInputFile:
@@ -1344,14 +1366,19 @@ class DoctorBoardService:
                 parse_mode="HTML",
             )
             return []
-        if len(items) == 1:
-            return [await self._post_single(cfg, thread_id, items[0], caption)]
+        # fix-4 F2-55-доп-2 + §2.5. Two rules, both about WHERE the summary goes:
+        #  1. it rides the LAST batch («Пачка №3 (последняя) — альбом, СВОДКА
+        #     снизу»), so the doctor reads it after seeing the files — until
+        #     fix-4 it hung on the FIRST chunk, mid-pack;
+        #  2. over the media-caption cap the batches ship BARE and the text
+        #     follows as its own message. Never truncated (clarify #12): a cut
+        #     medical summary can drop the one deviation line that mattered.
+        fits = _caption_fits(caption)
+        carried = caption if fits else ""
+        chunks = list(batched(items, _ALBUM_MAX, strict=False))  # short last is normal
         posted: list[PostedFile] = []
-        first = True
-        for chunk in batched(
-            items, _ALBUM_MAX, strict=False
-        ):  # short last album is normal
-            chunk_caption = caption if first else ""
+        for i, chunk in enumerate(chunks):
+            chunk_caption = carried if i == len(chunks) - 1 else ""
             if len(chunk) == 1:
                 posted.append(
                     await self._post_single(cfg, thread_id, chunk[0], chunk_caption)
@@ -1360,7 +1387,18 @@ class DoctorBoardService:
                 posted.extend(
                     await self._post_album(cfg, thread_id, chunk, chunk_caption)
                 )
-            first = False
+        if caption and not fits:
+            logger.info(
+                "doctor_delivery_caption_overflow",
+                thread_id=thread_id,
+                chars=_utf16_len(caption),
+            )
+            await self._sender.send_message(
+                cfg.tg_group_id,
+                message_thread_id=thread_id,
+                text=caption,
+                parse_mode="HTML",
+            )
         return posted
 
     async def _post_album(
