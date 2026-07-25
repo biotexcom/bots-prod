@@ -259,15 +259,16 @@ async def test_capture_records_lab_dialog_and_links_event(
     assert ev["payload"]["dialog_id"] == row["id"]  # two-way link
 
 
-async def test_eager_topic_race_file_before_anchor(
+async def test_intake_tolerates_missing_header_before_background_post(
     db_pool: asyncpg.Pool, cleanup_lab: None
 ) -> None:
-    # item 6 / design §5 risk 3: a file dropped into the EAGER topic BEFORE the
-    # deferred anchor sets header_message_id. The thread was bound early, so intake
-    # resolves the send by_thread; _sync_card tolerates the missing header (no 404,
-    # no crash) and the verdict still posts.
+    # F2-29/F2-32: the initial board-card post backgrounds via fire_lab_surface, and
+    # mark_came can lazily bind the topic thread before that background post lands
+    # header_message_id. A file dropped in that window resolves the send by_thread;
+    # _sync_card tolerates the missing header (no 404, no crash) and the verdict
+    # still posts.
     svc, repo, _bot, _op, send_id = await _harness(db_pool, "accept")
-    # the eager mid-flight state: thread bound (in _harness) but no anchor card yet
+    # the mid-flight state: thread bound (in _harness) but no anchor card yet
     snap = await repo.read_snapshot(send_id)
     assert snap.header_message_id is None
     found = await repo.by_thread(THREAD_ID)  # resolved purely from the bound thread

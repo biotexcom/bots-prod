@@ -54,7 +54,7 @@ async def test_lifecycle_came(
 ) -> None:
     sid = await _create_send(lab_e2e_bot, LabProgram.SURROGATE)
     # the ANNOUNCED board card carries 📋 + 📂 Mavzu (blue callback, no topic
-    # yet) + ✅ + ❌ — the button exists regardless of eager vs lazy creation.
+    # yet) + ✅ + ❌ — F2-32: the topic is not created at send time at all.
     board_card = lab_e2e_bot.chat_state.find_message_with_button(
         lab_e2e_bot.chat_id, "✅ Keldi"
     )

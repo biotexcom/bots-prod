@@ -87,7 +87,8 @@ def test_announced_card_keyboard_blue_buttons_and_mavzu(
 def test_announced_card_keyboard_greens_mavzu_with_jump_url(
     make_lab_send: Callable[..., LabSend],
 ) -> None:
-    # item 6: once the eager topic is live, the ANNOUNCED card's Mavzu is a 🟢 URL.
+    # item 6: once an earlier lazy trigger (F2-32) has opened the topic, the
+    # ANNOUNCED card's Mavzu is a 🟢 URL.
     send = make_lab_send(status="announced")
     kb = card_keyboard(
         send,

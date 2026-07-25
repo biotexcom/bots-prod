@@ -242,10 +242,8 @@ class BoardService:
             await self.post_topic_anchor(
                 send, cfg, thread_id, snapshot, manager, restored=prior
             )
-            # Bind the thread AFTER the anchor (open_topic's original order). The
-            # eager path binds it BEFORE its f&f anchor (early, so a file dropped
-            # before the anchor lands is found by_thread) — the anchor itself never
-            # binds, so topic_created is emitted exactly once per path.
+            # Bind the thread AFTER the anchor — post_topic_anchor itself never
+            # binds, so topic_created is emitted exactly once.
             await self._repo.set_topic_thread(
                 send_id, thread_id, restored=prior, created_by=operator_id
             )
@@ -267,8 +265,8 @@ class BoardService:
         restored: bool,
     ) -> None:
         """Post the pinned passport card into the (already-created) personal topic
-        and persist it as the header anchor. Shared by open_topic (lazy
-        create/rebuild) and the eager create_send path (item 6). The card rebuilds
+        and persist it as the header anchor. Called from open_topic's lazy
+        create/rebuild (F2-32: the ONLY topic-open path). The card rebuilds
         1:1 from state and opens COLLAPSED (item 5); the [📋] toggle expands. The
         caller has already read `snapshot`/`manager` (passed in to avoid a redundant
         fetch) and owns the `set_topic_thread` bind (so topic_created fires once)."""

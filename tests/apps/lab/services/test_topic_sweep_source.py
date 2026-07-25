@@ -41,7 +41,7 @@ async def test_overdue_maps_known_lab_skips_unknown() -> None:
 
 
 async def test_idle_cutoff_is_12h() -> None:
-    # item 16: idle-topic TTL is 12h (not 24) — the eager-topic sweep relies on it.
+    # item 16: idle-topic TTL is 12h (not 24) — the lazy-rebuild self-heal relies on it.
     from datetime import timedelta
 
     repo = AsyncMock(spec=LabRepository)

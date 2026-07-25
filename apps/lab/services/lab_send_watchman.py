@@ -128,17 +128,6 @@ class LabSendWatchmanService:
             try:
                 await self._ensure_surface(row.id)
                 after = await self._repo.get(row.id)
-                if after is not None and after.board_message_id is not None:
-                    posted += 1
-                    self._pages.pop(row.id, None)
-                elif now - row.created_at > _STALE_AFTER:
-                    self._page_row(
-                        row.id,
-                        "lab_send_surface_stuck",
-                        reason="stuck",
-                        send_id=row.id,
-                        pending_for_s=int((now - row.created_at).total_seconds()),
-                    )
             except Exception as exc:
                 # Sweep-item isolation, mirrors doctor_dispatch.py's per-row
                 # catch: one row's failure must never abort the rest.
@@ -147,6 +136,18 @@ class LabSendWatchmanService:
                     "lab_send_surface_sweep_item_failed",
                     reason=type(exc).__name__,
                     send_id=row.id,
+                )
+                continue
+            if after is not None and after.board_message_id is not None:
+                posted += 1
+                self._pages.pop(row.id, None)
+            elif now - row.created_at > _STALE_AFTER:
+                self._page_row(
+                    row.id,
+                    "lab_send_surface_stuck",
+                    reason="stuck",
+                    send_id=row.id,
+                    pending_for_s=int((now - row.created_at).total_seconds()),
                 )
         pending_ids = {r.id for r in rows}
         self._pages = {k: v for k, v in self._pages.items() if k in pending_ids}

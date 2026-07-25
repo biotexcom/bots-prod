@@ -31,9 +31,11 @@ whitelist is DERIVED from this Literal and drift-locked to both app enums).
 the lab id is missing from its boot snapshot — the producer tool catches
 exactly this type (a deep `KeyError` from the post-commit path propagates).
 
-`cancel_send(reason)` is idempotent (`lab_send_cancel_noop`) and renders a
-per-reason UZ caption on the board (`cancelled_rescheduled` «📅 Ko'chirildi» /
-`cancelled_by_manager` «❌ Bekor qilindi») + deletes the girl's topic.
+`cancel_send(reason)` is idempotent (`lab_send_cancel_noop`) + deletes the girl's
+topic. `reason="rescheduled"` DELETES the old board card outright (F2-35 — a
+replacement card follows right after, so history lives in the topic + DB, never
+a tombstone); any other reason keeps a tombstone edit — UZ caption
+`cancelled_by_manager` «❌ Bekor qilindi».
 `deliver` posts a manager message into the girl's topic (or the lab's general
 topic when `send_id is None` — `BoardService.deliver_message`).
 

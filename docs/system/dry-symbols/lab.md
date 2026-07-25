@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 9be85a40 · symbols 172 · documented 91 · undocumented 81 -->
+<!-- generated: 6d472746 · symbols 172 · documented 91 · undocumented 81 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:175`
@@ -70,7 +70,7 @@
 `is_operator(telegram_id, lab_id) -> bool` · `apps/lab/repositories/lab_partners_repo.py:42`
 
 ## jump
-`jump_link(group_id, thread_id) -> str` · `apps/lab/services/board_service.py:298`
+`jump_link(group_id, thread_id) -> str` · `apps/lab/services/board_service.py:296`
 `jump_url_for(group_id, send) -> str | None` — The deep link into a send's personal topic, or None if it has none. · `apps/lab/features/board/render.py:50`
 
 ## list
@@ -104,10 +104,10 @@
 ## post
 `post_card_photo(sender, group_id, thread_id, photo, send, snapshot, place, expanded, jump_url, manager, closed_at) -> Message` — Post the passport photo as a checklist card (caption + keyboard) — the ONE · `apps/lab/features/board/card_ops.py:49`
 `post_notice(group_id, thread_id, source_message_id, text) -> int` — Poller entrypoint: post a one-off notice (the dead-letter line) as a fresh · `apps/lab/services/lab_intake_service.py:1268`
-`post_topic_anchor(send, cfg, thread_id, snapshot, manager, restored) -> None` — Post the pinned passport card into the (already-created) personal topic · `apps/lab/services/board_service.py:259`
+`post_topic_anchor(send, cfg, thread_id, snapshot, manager, restored) -> None` — Post the pinned passport card into the (already-created) personal topic · `apps/lab/services/board_service.py:257`
 
 ## refresh
-`refresh_board_keyboard(send_id, force_no_topic) -> None` — Repaint the board card's keyboard from current state — the Mavzu button · `apps/lab/services/board_service.py:301`
+`refresh_board_keyboard(send_id, force_no_topic) -> None` — Repaint the board card's keyboard from current state — the Mavzu button · `apps/lab/services/board_service.py:299`
 `refresh_processing_deadline(queue_id, next_attempt_at) -> bool` — CAS: re-arm the crash deadline of a still-unclaimed attempt-0 · `apps/lab/repositories/lab_repo.py:490`
 
 ## run
@@ -128,8 +128,8 @@
 `status_line(verdict) -> str` — The fixed code-set first line of a per-file reply (hard-UZ on screen). · `apps/lab/features/board/templates.py:93`
 
 ## toggle
-`toggle_list(send_id, show) -> tuple[str, InlineKeyboardMarkup]` — Recompute the board card caption + keyboard with the panel shown/hidden. · `apps/lab/services/board_service.py:353`
-`toggle_topic_card(send_id, show) -> tuple[str, InlineKeyboardMarkup]` — Recompute the pinned TOPIC card caption + keyboard (its own toggle · `apps/lab/services/board_service.py:332`
+`toggle_list(send_id, show) -> tuple[str, InlineKeyboardMarkup]` — Recompute the board card caption + keyboard with the panel shown/hidden. · `apps/lab/services/board_service.py:351`
+`toggle_topic_card(send_id, show) -> tuple[str, InlineKeyboardMarkup]` — Recompute the pinned TOPIC card caption + keyboard (its own toggle · `apps/lab/services/board_service.py:330`
 
 ## topic
 `topic() -> str` · `apps/lab/features/board/templates.py:48`

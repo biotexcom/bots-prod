@@ -15,8 +15,8 @@ from apps.lab.config import LabConfig
 from apps.lab.repositories.lab_repo import LabRepository
 from libs.topics.topic_service import OverdueTopic
 
-# item 16: idle-topic TTL — 12h in any case (the eager-topic cleanup, §4.6, relies
-# on this; an unopened eager topic self-heals to lazy rebuild-on-press after it).
+# item 16: idle-topic TTL — 12h in any case; a topic idle past this with no
+# activity self-heals to the lazy rebuild-on-press (F2-32: the only open path).
 _IDLE_HOURS = 12
 
 

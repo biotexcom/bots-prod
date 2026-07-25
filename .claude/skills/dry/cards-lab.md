@@ -18,15 +18,16 @@
   those keep a None parse mode at their own sites (frozen by the parse-mode
   boundary drift-lock `tests/apps/lab/features/board/test_card_parse_mode_boundary.py`).
 - **Example** (from `send_service._edit_board_card`):
-  `await edit_card_caption(self._sender, group_id=group_id, message_id=send.board_message_id, send=send, snapshot=snapshot, place="board", expanded=False, jump_url=jump_url, has_topic=has_topic, manager=manager)`
+  `await edit_card_caption(self._sender, group_id=group_id, message_id=send.board_message_id, send=send, snapshot=snapshot, place="board", expanded=False, jump_url=jump_url, closed_at=closed_at, manager=manager)`
 
 ### apps.lab.services.board_service
 `apps/lab/services/board_service.py`
 **Card scope:** paths `apps/lab/services/board_service.py` · verified `8bc0ad34`
 - **Use when:** a lab send needs its pinned passport-card anchor posted into a
   personal topic — `post_topic_anchor(send, cfg, thread_id, snapshot, manager,
-  *, restored)` is THE reuse surface (shared by lazy open_topic
-  create/rebuild AND the eager create_send path). A method never gets its own
+  *, restored)` is THE reuse surface, called from `open_topic`'s
+  create/rebuild (F2-32: the ONLY topic-open path — eager creation at
+  `create_send` was retired fix-3). A method never gets its own
   card key — it is documented here, inside its module's card. f7: `deliver`
   is the second reuse surface — a named UZ message into the girl's lab topic
   (doctor relays ride it; `lab_id` optional, resolved from `send_id` when the

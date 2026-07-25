@@ -184,9 +184,9 @@ def card_keyboard(
         )
 
     if send.status is LabSendStatus.ANNOUNCED:
-        # item 6: the Mavzu button lives on the ANNOUNCED card too — 🟢 URL when the
-        # eager topic is live, 🔵 callback (rebuild-on-press) until it lands / on
-        # eager-create failure.
+        # item 6: the Mavzu button lives on the ANNOUNCED card too — 🟢 URL when an
+        # earlier lazy trigger (F2-32) already opened the topic (e.g. a delivered
+        # question before arrival), 🔵 callback (rebuild-on-press) otherwise.
         return InlineKeyboardMarkup(
             inline_keyboard=[
                 [list_btn, _mavzu_btn(send, jump_url=jump_url)],

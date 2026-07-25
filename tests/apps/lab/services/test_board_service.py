@@ -170,8 +170,9 @@ async def test_post_topic_anchor_pins_and_persists(
     registry: dict[int, LabConfig], make_lab_send: Callable[..., LabSend]
 ) -> None:
     # item 6a: the extracted anchor posts the pinned card + persists the header id —
-    # the reusable tail shared by open_topic and eager create. The caller owns the
-    # set_topic_thread bind (so topic_created fires once), so the anchor never binds.
+    # the reusable tail called from open_topic (F2-32: the only topic-open path).
+    # The caller owns the set_topic_thread bind (so topic_created fires once), so
+    # the anchor never binds.
     repo = AsyncMock(spec=LabRepository)
     send = make_lab_send(send_id=5, lab_id=LAB_ID, status="arrived")
     snap = build_initial_snapshot(LabProgram.SURROGATE, "X")
