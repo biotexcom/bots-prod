@@ -2,7 +2,8 @@
 
 - DEFAULT every subagent dispatch to `model: "sonnet"` (Sonnet 5): searches, doc fetches,
   routine probes, mechanical checks, file sweeps — the bulk of all dispatches.
-- Escalate to `opus` (Opus 4.8) ONLY for genuinely heavy reasoning: multi-step analysis over
+- Escalate to `opus` (Opus 5 since 2026-07-25 — the CLI alias floats to the newest Opus)
+  ONLY for genuinely heavy reasoning: multi-step analysis over
   large context, design-level review dimensions.
 - The session model (Fable) is for the hardest calls only: adversarial verification,
   subtle-bug hunts, judgment a cheaper tier has DEMONSTRABLY failed at.
@@ -11,7 +12,7 @@
   `description` with its tier tag — `[sonnet]` / `[opus]` / `[haiku]` / `[fable]` — so the
   live agent line always shows the model.
 - **Repair-machine ladder (selfheal D26):** attempt 1 = Sonnet fixer, hard repairs launched
-  with `--advisor claude-opus-4-8` (consult BEFORE committing to an approach — two equal
+  with `--advisor claude-opus-5` (owner 2026-07-25; consult BEFORE committing to an approach — two equal
   options, an ambiguous rule, an unfamiliar area — never before-declaring-done, since
   completion belongs to the verifier); routine mechanical repairs consult nobody. Attempt 2,
   after a verifier rejection, switches the MAIN model to Fable with no advisor; a third
