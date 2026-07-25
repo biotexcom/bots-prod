@@ -103,12 +103,17 @@
   `short_name(full)` (surname + initials), `compose_topic_title(glyph, name,
   manager)` (title compose + 128-clamp), `topic_jump_button(label, *, jump_url,
   callback_data)` (🟢 URL / 🔵 callback flip), `card_button_rows(toggle, topic, *,
-  place)` (`[toggle]` in a topic, `[toggle, topic]` on a board), and the two
+  place)` (`[toggle]` in a topic, `[toggle, topic]` on a board), the two
   program maps `PROGRAM_TOPIC_ICON` / `PROGRAM_EMOJI` (str-keyed — a `StrEnum`
-  member hashes equal, so the lab's enum lookup resolves against them).
-- **Extension points:** none — pure geometry. Each surface passes its own glyph
-  (status vs verdict), label, and callback; the maps are read totally by the lab
-  and with an unknown→🩺 fallback by the doctor.
+  member hashes equal, so the lab's enum lookup resolves against them), and
+  (F2-60) `bold_card_header(name, date_str)` (the bold `<b>{name} {date}</b>`
+  header line, HTML-escaped) + `compose_card_body(*, header, status, blocks)`
+  (header/blank/status/blank-separated-blocks layout, collapsed = header+status).
+- **Extension points:** `bold_card_header` / `compose_card_body` — the F2-60
+  shared card-layout pair. Lab wires it fix-3; doctor wires it fix-4 (design
+  §4.4). Everything else is pure geometry with no extension point: each
+  surface passes its own glyph (status vs verdict), label, and callback; the
+  maps are read totally by the lab and with an unknown→🩺 fallback by the doctor.
 - **NOT for / do not merge with:** the per-surface FLAVOR — `force_uz`/`force_ru`,
   status/verdict glyphs, `base_caption`/`board_caption` (HTML-escape), the lab's
   arrival/no-show rows. Potential-pipeline cards are the 3rd surface but were NOT
