@@ -49,11 +49,14 @@ from apps.doctor.features.board.render import (
     PROGRAM_TOPIC_ICON,
     board_caption,
     card_keyboard,
-    checklist_block,
+    checklist_blocks,
+    checklist_entries,
+    doctor_status_line,
     ensure_verdict_keyboard,
     force_ru,
     jump_link,
     question_board_keyboard,
+    question_caption,
     topic_title,
     verdict_glyphs,
     verdict_tail,
@@ -210,16 +213,35 @@ def _card_date(rnd: CaseRound | None) -> date:
 
 
 def _question_caption(header: CaseHeader, glyph: str, ask_date: date | None) -> str:
-    """The `{glyph} {board_caption}` question-stage caption — shared by
+    """The `{glyph} {question_caption}` question-stage caption — shared by
     `_post_question_card` and `repaint_question_stage` (f9 §4.3/§4.6-3). The date
     is the day she ASKED (fix-4 F2-11), so a repaint days later does not re-date
-    the card; `None` (pre-fix-4 snapshots) falls back to today."""
-    caption = board_caption(
+    the card; `None` (pre-fix-4 snapshots) falls back to today. Deliberately NOT
+    the F2-60 card layout — see `question_caption` (clarify #13)."""
+    caption = question_caption(
         program=header.program,
         girl_name=header.girl_name,
-        dispatch_date=ask_date or business_today(),
+        ask_date=ask_date or business_today(),
     )
     return f"{glyph} {caption}"
+
+
+def _verdict_kind(value: str) -> DoctorVerdictKind | None:
+    """Parse a stored verdict kind. An unknown string is a real defect — the
+    value is written from the enum — so it pages the error topic and renders as
+    «waiting» rather than guessing a verdict for the doctor's card."""
+    try:
+        return DoctorVerdictKind(value)
+    except ValueError:
+        logger.error("doctor_verdict_kind_unknown", kind=value)
+        return None
+
+
+def _status_of(cv: CommittedVerdict | None) -> str:
+    """The card status line (F2-60 §5) for a committed verdict — `None` = 🔵."""
+    if cv is None:
+        return doctor_status_line(None, has_treatment=False)
+    return doctor_status_line(_verdict_kind(cv.kind), has_treatment=cv.has_treatment)
 
 
 def _file_delivered_ref(
@@ -291,6 +313,7 @@ class DoctorBoardService:
             passport_name=cs.passport_name,
             manager=manager,
             checklist=[s.label_ru for s in cs.slots if s.files],
+            checklist_entries=checklist_entries(cs),
         )
         if snapshot.header is None or snapshot.header.passport_file_id is None:
             # f9 §4.4 (clarify 5): a QUESTION-born case already carries a
@@ -304,13 +327,15 @@ class DoctorBoardService:
                 ),
             )
         # ф6 §4.8-3: chain every round ≥2 to the previous round's cards; a
-        # secondary (re-take) round also carries the previous verdict tail.
+        # secondary (re-take) round carries the previous verdict as its status —
+        # that verdict IS her current state, which is why she is back (F2-60 §6:
+        # the card is composed whole from the current state).
         prev = latest_round(snapshot)
-        tail = ""
-        if round_kind == "secondary":
-            cv = await self._case_repo.latest_verdict_committed(case.id)
-            if cv is not None:
-                tail = f" {cv.tail}"
+        status = _status_of(
+            await self._case_repo.latest_verdict_committed(case.id)
+            if round_kind == "secondary"
+            else None
+        )
         topic_reply = (
             _reply_to(prev.topic_card_message_id) if prev is not None else None
         )
@@ -377,7 +402,7 @@ class DoctorBoardService:
                 )
             else:
                 topic_card_mid = await self._post_anchor(
-                    case.id, cfg, thread_id, header, tail=tail, reply=topic_reply
+                    case.id, cfg, thread_id, header, status=status, reply=topic_reply
                 )
                 pending = pending.model_copy(
                     update={"thread_id": thread_id, "topic_card_mid": topic_card_mid}
@@ -394,7 +419,7 @@ class DoctorBoardService:
             )
         else:
             board_mid = await self._post_board_card(
-                case.id, cfg, cs, girl_name, thread_id, tail=tail, reply=board_reply
+                case.id, cfg, cs, girl_name, thread_id, status=status, reply=board_reply
             )
             pending = pending.model_copy(update={"board_mid": board_mid})
             await self._remember_pending(case.id, cs.send_id, pending)
@@ -561,9 +586,8 @@ class DoctorBoardService:
         girl_name: str,
         thread_id: int,
         *,
-        tail: str = "",
+        status: str,
         reply: ReplyParameters | None = None,
-        dispatch_date: date | None = None,
     ) -> int:
         jump_url = jump_link(cfg.tg_group_id, thread_id)
         msg = await post_card_photo(
@@ -574,9 +598,12 @@ class DoctorBoardService:
             caption=board_caption(
                 program=cs.program,
                 girl_name=girl_name,
-                dispatch_date=dispatch_date or business_today(),
-            )
-            + tail,
+                passport_name=cs.passport_name,
+                # A fresh dispatch card is stamped today; the round's frozen
+                # date only matters once a rebuild re-posts it (`_post_anchor`).
+                dispatch_date=business_today(),
+                status=status,
+            ),
             kb=card_keyboard(
                 case_id=case_id, place="board", jump_url=jump_url, expanded=False
             ),
@@ -596,7 +623,7 @@ class DoctorBoardService:
         *,
         rnd: CaseRound | None = None,
         committed: bool = False,
-        tail: str = "",
+        status: str,
         reply: ReplyParameters | None = None,
     ) -> int:
         """Post + pin the passport card as the topic anchor. Returns its id.
@@ -607,13 +634,12 @@ class DoctorBoardService:
 
         The caption's date comes from `rnd` (F2-11): a rebuild after a sweep
         re-posts the card with the day it was DISPATCHED, not the sweep day."""
-        caption = (
-            board_caption(
-                program=header.program,
-                girl_name=header.girl_name,
-                dispatch_date=_card_date(rnd),
-            )
-            + tail
+        caption = board_caption(
+            program=header.program,
+            girl_name=header.girl_name,
+            passport_name=header.passport_name,
+            dispatch_date=_card_date(rnd),
+            status=status,
         )
         kb = ensure_verdict_keyboard(case_id=case_id, rnd=rnd, committed=committed)
         msg = await self._post_photo_or_text(
@@ -720,7 +746,7 @@ class DoctorBoardService:
         }
         latest = latest_round(snapshot)
         prev_topic_mid: int | None = None
-        prev_tail = ""
+        prev_cv: CommittedVerdict | None = None
         for rnd in snapshot.rounds:
             if rnd.rebuilt_in_thread == thread_id:
                 # F2-27 resume: this round was already fully re-posted into
@@ -730,8 +756,7 @@ class DoctorBoardService:
                     "doctor_topic_rebuild_resumed", case_id=case_id, round_no=rnd.no
                 )
                 prev_topic_mid = rnd.topic_card_message_id
-                cv = verdicts.get(rnd.no)
-                prev_tail = cv.tail if cv is not None else ""
+                prev_cv = verdicts.get(rnd.no)
                 continue
             is_latest = latest is not None and rnd.no == latest.no
             committed = (
@@ -739,8 +764,14 @@ class DoctorBoardService:
                 if is_latest
                 else True
             )
-            tail = (
-                f" {prev_tail}" if rnd.kind == RoundKind.SECONDARY and prev_tail else ""
+            # F2-60 §6: each re-posted card states the state it is IN — its own
+            # verdict once decided, otherwise (a re-take round) the verdict that
+            # sent her back. Never «🔵 ждёт» on a round already decided.
+            own_cv = verdicts.get(rnd.no)
+            status = _status_of(
+                own_cv
+                if own_cv is not None
+                else (prev_cv if rnd.kind == RoundKind.SECONDARY else None)
             )
             topic_mid = await self._post_anchor(
                 case_id,
@@ -749,7 +780,7 @@ class DoctorBoardService:
                 header,
                 rnd=rnd,
                 committed=committed,
-                tail=tail,
+                status=status,
                 reply=_reply_to(prev_topic_mid),
             )
             for ref in rnd.file_refs:
@@ -765,10 +796,9 @@ class DoctorBoardService:
                     ref=_file_delivered_ref(case_id, rnd.no, ref),
                     case_id=case_id,
                 )
-            cv = verdicts.get(rnd.no)
-            if cv is not None:
+            if own_cv is not None:
                 await self._repost_round_verdict(
-                    case_id, cfg, thread_id, cv, is_latest=is_latest
+                    case_id, cfg, thread_id, own_cv, is_latest=is_latest
                 )
 
             # Stamp AFTER the round's posts — the resume skips exactly the
@@ -791,7 +821,7 @@ class DoctorBoardService:
 
             await self._case_repo.apply_to_snapshot(case_id, _stamp)
             prev_topic_mid = topic_mid
-            prev_tail = cv.tail if cv is not None else ""
+            prev_cv = own_cv
 
     async def _repost_round_verdict(
         self,
@@ -860,7 +890,7 @@ class DoctorBoardService:
                 thread_id=thread_id,
                 header=header,
                 rnd=latest,
-                tail=cv.tail,
+                status=_status_of(cv),
                 glyphs=cv.glyphs,
             )
         except _DEGRADE_ERRORS as exc:
@@ -985,7 +1015,10 @@ class DoctorBoardService:
                     thread_id=thread_id,
                     header=header,
                     rnd=latest,
-                    tail=tail,
+                    # The status is PASSED, never re-read: the VERDICT_COMMITTED
+                    # event is written after this repaint, so a lookup here would
+                    # paint the PREVIOUS verdict onto the card.
+                    status=doctor_status_line(kind, has_treatment=has_treatment),
                     glyphs=glyphs,
                 )
             except _DEGRADE_ERRORS as exc:
@@ -1023,8 +1056,14 @@ class DoctorBoardService:
                 "round_no": latest.no,
                 "kind": kind,
                 "text": verdict_text,
+                # Kept as the event's own history: since fix-4 the CARD status
+                # comes from `doctor_status_line`, not from this tail.
                 "tail": tail,
                 "glyphs": glyphs,
+                # fix-4 F2-60: the card status line reads these back instead of
+                # sniffing `glyphs` (database.md §20 — adding a key is safe).
+                "has_treatment": has_treatment,
+                "has_analyses": has_analyses,
             },
             actor_id,
         )
@@ -1137,18 +1176,23 @@ class DoctorBoardService:
         thread_id: int,
         header: CaseHeader,
         rnd: CaseRound,
-        tail: str,
+        status: str,
         glyphs: str,
     ) -> None:
-        """Tail both captions + re-title the topic. Pure surface — every failure
-        degrades (card_ops already suppresses stale-card edits)."""
-        caption = (
-            board_caption(
-                program=header.program,
-                girl_name=header.girl_name,
-                dispatch_date=_card_date(rnd),
-            )
-            + f" {tail}"
+        """Recompose both captions from the current state + re-title the topic.
+
+        F2-60 §6: a redraw builds the card WHOLE (header + status + checklist) —
+        the live 20:08 bug was one site composing a caption its own way and
+        dropping the verdict. `status` is the caller's, because the only two
+        callers hold a verdict the event log does not carry yet (a fresh commit)
+        or carries under an older round. Pure surface — every failure degrades
+        (card_ops already suppresses stale-card edits)."""
+        caption = board_caption(
+            program=header.program,
+            girl_name=header.girl_name,
+            passport_name=header.passport_name,
+            dispatch_date=_card_date(rnd),
+            status=status,
         )
         decided_kb = ensure_verdict_keyboard(case_id=case_id, rnd=rnd, committed=True)
         if rnd.topic_card_message_id is not None:
@@ -1492,19 +1536,16 @@ class DoctorBoardService:
         girl_name = header.girl_name if header is not None else ""
         program = header.program if header is not None else ""
         caption = board_caption(
-            program=program, girl_name=girl_name, dispatch_date=_card_date(latest)
+            program=program,
+            girl_name=girl_name,
+            passport_name=header.passport_name if header is not None else None,
+            dispatch_date=_card_date(latest),
+            # F2-60 §6: the toggle rebuilds the card WHOLE, verdict included —
+            # the live 20:08 bug was this site composing its own caption and
+            # silently dropping «🟢 Подходит».
+            status=_status_of(await self._case_repo.latest_verdict_committed(case_id)),
+            blocks=self._checklist_blocks_for(header, cs) if show else (),
         )
-        if show:
-            block = (
-                checklist_block(cs)
-                if cs is not None
-                else "\n".join(
-                    f"✅ {label}"
-                    for label in (header.checklist if header is not None else [])
-                )
-            )
-            if block:
-                caption = f"{caption}\n{block}"
         if thread_id is not None and thread_id == case.topic_thread_id:
             committed = (
                 await self._case_repo.has_verdict_committed(case_id, latest.no)
@@ -1531,6 +1572,26 @@ class DoctorBoardService:
                 case_id=case_id, place="board", jump_url=jump_url, expanded=show
             ),
         )
+
+    @staticmethod
+    def _checklist_blocks_for(
+        header: CaseHeader | None, cs: CollectedSet | None
+    ) -> tuple[str, ...]:
+        """The expanded card's checklist blocks (F2-60 §3).
+
+        The kinds come from the header's persisted entries — the 📋 handler has
+        no `CollectedSet` to offer (it passes `cs=None`), and the doctor may not
+        import the lab's panel table to recover a kind from a label. A header
+        written before fix-4 carries no entries: its labels render as ONE block,
+        which is exactly the flat list those cards show today."""
+        if cs is not None:
+            return checklist_blocks(checklist_entries(cs))
+        if header is None:
+            return ()
+        if header.checklist_entries:
+            return checklist_blocks(header.checklist_entries)
+        legacy = "\n".join(f"✅ {label}" for label in header.checklist)
+        return (legacy,) if legacy else ()
 
     def _cfg_for_doctor(self, case: DoctorCase) -> DoctorGroupConfig:
         # ф5а §4.9: prefer the group the case was ROUTED under (a doctor may

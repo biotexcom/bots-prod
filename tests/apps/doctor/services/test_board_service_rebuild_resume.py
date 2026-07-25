@@ -76,9 +76,7 @@ def _round(no: int) -> CaseRound:
         send_id=100 + no,
         board_card_message_id=500 + no,
         topic_card_message_id=600 + no,
-        file_refs=[
-            FileRefEntry(file_no=no, file_id=f"document_{no}", kind="document")
-        ],
+        file_refs=[FileRefEntry(file_no=no, file_id=f"document_{no}", kind="document")],
     )
 
 
@@ -186,9 +184,7 @@ async def test_rebuild_resume_skips_reposted_rounds() -> None:
     # round 1's file resend works; round 2's dies on the first pass.
     sender.send_document.side_effect = [
         MagicMock(message_id=1),
-        TelegramNetworkError(
-            method=SendMessage(chat_id=1, text="x"), message="reset"
-        ),
+        TelegramNetworkError(method=SendMessage(chat_id=1, text="x"), message="reset"),
         MagicMock(message_id=2),
     ]
     service = _service(repo, sender)

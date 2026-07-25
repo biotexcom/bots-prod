@@ -50,11 +50,27 @@ class CaseRound(BaseModel):
     # current thread instead of posting it twice. Additive (database.md §20).
     rebuilt_in_thread: int | None = None
     # fix-4 F2-11: the business day this round was DISPATCHED, stamped once at
-    # `record_round`. Every card caption reads it instead of `business_today()`,
-    # so a topic rebuilt weeks later still shows the day the doctor got the
-    # files. `None` on snapshots written before fix-4 (read-both, database.md
-    # §19/§20) — those fall back to today, i.e. exactly the old behaviour.
+    # `record_round`. Every card caption reads it back instead of asking the
+    # business clock again, so a topic rebuilt weeks later still shows the day
+    # the doctor got the files. `None` on snapshots written before fix-4
+    # (read-both, database.md §19/§20) — those fall back to today, i.e. exactly
+    # the old behaviour.
     dispatch_date: date | None = None
+
+
+class ChecklistEntry(BaseModel):
+    """One collected slot as the card's checklist remembers it (fix-4 F2-60).
+
+    The label ALONE cannot be regrouped into the three blocks later: the
+    label→kind table lives in `apps/lab`'s panel definitions and `apps/doctor`
+    may not import it (architecture.md). So the kind is frozen here beside the
+    label, at dispatch, while the `CollectedSet` is still in hand."""
+
+    model_config = ConfigDict(frozen=True)
+
+    label_ru: str
+    kind: Literal["analysis", "ultrasound"]
+    is_document: bool = False
 
 
 class CaseHeader(BaseModel):
@@ -75,6 +91,12 @@ class CaseHeader(BaseModel):
     passport_name: str | None = None
     manager: str | None = None
     checklist: list[str] = Field(default_factory=list)  # collected slot labels
+    # fix-4 F2-60: the same labels WITH their kind, so a 📋 press can render the
+    # three blocks (analyses / УЗИ / анкета). Additive (database.md §20); a
+    # pre-fix-4 header carries `[]` and its `checklist` renders as one block —
+    # exactly today's flat list. `checklist` stays written: the brain's STATE
+    # line reads it (`services/verdict_context.py`).
+    checklist_entries: list[ChecklistEntry] = Field(default_factory=list)
 
 
 class PendingSurface(BaseModel):

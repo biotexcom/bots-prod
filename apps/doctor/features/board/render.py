@@ -10,6 +10,7 @@ becomes a green (`success`) URL jump-link once the personal topic exists.
 from __future__ import annotations
 
 import html
+from collections.abc import Sequence
 from datetime import date
 from typing import Literal, assert_never
 
@@ -17,7 +18,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from apps.doctor.features.board.callbacks import DoctorCardAction, DoctorCardCb
 from apps.doctor.features.board.templates import DoctorBoardTemplates
-from apps.doctor.models.snapshot import CaseRound
+from apps.doctor.models.snapshot import CaseRound, ChecklistEntry
 from libs.core.date_format import format_day_month
 from libs.core.i18n import _lang_var
 from libs.doctor_link import DoctorVerdictKind
@@ -26,7 +27,9 @@ from libs.telegram.board_card import (
     PROGRAM_EMOJI,
     PROGRAM_TOPIC_ICON,
     TITLE_MAX,
+    bold_card_header,
     card_button_rows,
+    compose_card_body,
     compose_topic_title,
     jump_link,
     short_name,
@@ -71,14 +74,73 @@ def topic_title(
     return compose_topic_title(glyphs, short_name(passport_name or girl_name), manager)
 
 
-def board_caption(*, program: str, girl_name: str, dispatch_date: date) -> str:
-    """Board-card caption `{emoji} {girl} · {дата}` — the free field HTML-escaped
-    (the caption is sent HTML; ф5 appends a verdict tail additively)."""
+def board_caption(
+    *,
+    program: str,
+    girl_name: str,
+    passport_name: str | None,
+    dispatch_date: date,
+    status: str,
+    blocks: tuple[str, ...] = (),
+) -> str:
+    """The doctor card body (F2-60), composed through the SHARED layout core:
+
+        🤰 **Каримова К.Р. 22 июля**
+
+        🟢 Подходит
+
+        ✅ …analyses…
+
+    Header, status and blocks are blank-line separated by `compose_card_body`;
+    `bold_card_header` escapes the whole header line, so her name is safe even
+    though the caption is sent as HTML. `status` comes from
+    `doctor_status_line`; `blocks` from `checklist_blocks` (empty = collapsed).
+    """
+    force_ru()
+    name = short_name(passport_name or girl_name)
+    return compose_card_body(
+        header=bold_card_header(
+            f"{program_emoji(program)} {name}", format_day_month(dispatch_date)
+        ),
+        status=status,
+        blocks=blocks,
+    )
+
+
+def question_caption(*, program: str, girl_name: str, ask_date: date) -> str:
+    """The question-stage caption `{emoji} {girl} · {дата}` — deliberately NOT
+    the F2-60 card layout (clarify #13): a pre-entry card has no checklist and
+    no verdict status, so it stays the one-liner it has always been. The free
+    field is HTML-escaped (the caption is sent HTML)."""
     force_ru()
     return (
         f"{program_emoji(program)} {html.escape(girl_name)}"
-        f" · {format_day_month(dispatch_date)}"
+        f" · {format_day_month(ask_date)}"
     )
+
+
+def doctor_status_line(kind: DoctorVerdictKind | None, *, has_treatment: bool) -> str:
+    """The card's status line (F2-60 §5). `None` = no committed verdict = 🔵.
+
+    EXHAUSTIVE (`assert_never`) for the same reason `verdict_tail` is: a new
+    verdict kind must fail to type-check here rather than fall through to
+    «Подходит» and paint a rejected girl as accepted."""
+    force_ru()
+    if kind is None:
+        return DoctorBoardTemplates.status_waiting()
+    match kind:
+        case DoctorVerdictKind.APPROVED:
+            return (
+                DoctorBoardTemplates.status_approved_treatment()
+                if has_treatment
+                else DoctorBoardTemplates.status_approved()
+            )
+        case DoctorVerdictKind.CURE_FIRST:
+            return DoctorBoardTemplates.status_cure_first()
+        case DoctorVerdictKind.REJECTED:
+            return DoctorBoardTemplates.status_rejected()
+        case _:
+            assert_never(kind)
 
 
 def _list_toggle_btn(*, case_id: int, expanded: bool) -> InlineKeyboardButton:
@@ -129,10 +191,44 @@ def question_board_keyboard(
     )
 
 
-def checklist_block(cs: CollectedSet) -> str:
-    """The 📋 «loaded» checklist: one `✅ {label_ru}` line per slot with files."""
+def checklist_entries(cs: CollectedSet) -> list[ChecklistEntry]:
+    """The collected slots that carry files, frozen as label+kind for the card.
+
+    Called once at dispatch, while the `CollectedSet` is still in hand — the
+    doctor side keeps no copy of it, so the kind has to be persisted now
+    (`CaseHeader.checklist_entries`) or the three blocks are unrecoverable."""
+    return [
+        ChecklistEntry(
+            label_ru=slot.label_ru, kind=slot.kind, is_document=slot.is_document
+        )
+        for slot in cs.slots
+        if slot.files
+    ]
+
+
+def checklist_blocks(entries: Sequence[ChecklistEntry]) -> tuple[str, ...]:
+    """The 📋 «loaded» checklist as F2-60 §3's three blocks, in fixed order:
+    analyses / УЗИ (video included) / анкета. An empty block is omitted
+    entirely — never a blank heading.
+
+    MIRRORS `apps/lab/features/board/intake_render.py::checklist_blocks`, which
+    shipped the same rule for the lab card in fix-3. It is a parallel
+    implementation, not an import: `apps/doctor` may never import `apps/lab`
+    (architecture.md) and the two consume different types. The drift-lock
+    `test_doctor_and_lab_checklist_blocks_agree_on_order` is what keeps the two
+    mirrors honest; a THIRD surface is the moment to extract, not this one."""
     force_ru()
-    return "\n".join(f"✅ {slot.label_ru}" for slot in cs.slots if slot.files)
+
+    def _block(entries_of_kind: list[ChecklistEntry]) -> str | None:
+        lines = "\n".join(f"✅ {e.label_ru}" for e in entries_of_kind)
+        return lines or None
+
+    candidates = (
+        _block([e for e in entries if e.kind == "analysis" and not e.is_document]),
+        _block([e for e in entries if e.kind == "ultrasound"]),
+        _block([e for e in entries if e.is_document]),
+    )
+    return tuple(b for b in candidates if b is not None)
 
 
 # ── ф5 §4.7 → f7 §4.9: the verdict-kind BUTTONS are dead — the kind is

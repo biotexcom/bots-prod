@@ -35,14 +35,20 @@ _MID = 601
 
 def _registry() -> DoctorRegistry:
     row = DutyRow(
-        duty_id=1, doctor_id=10, doctor_telegram_id=_DOCTOR_TG,
-        doctor_full_name="Иванова Наталья", duty=DoctorDutyKind.SURROGATE_VERDICT,
-        group_db_id=_GROUP_DB, tg_group_id=_TG_GROUP, is_primary=True,
+        duty_id=1,
+        doctor_id=10,
+        doctor_telegram_id=_DOCTOR_TG,
+        doctor_full_name="Иванова Наталья",
+        duty=DoctorDutyKind.SURROGATE_VERDICT,
+        group_db_id=_GROUP_DB,
+        tg_group_id=_TG_GROUP,
+        is_primary=True,
     )
     return DoctorRegistry(
         groups=(
             DoctorGroupConfig(
-                group_db_id=_GROUP_DB, tg_group_id=_TG_GROUP,
+                group_db_id=_GROUP_DB,
+                tg_group_id=_TG_GROUP,
                 label=DoctorGroupLabel.DOCTOR_1,
             ),
         ),
@@ -52,8 +58,12 @@ def _registry() -> DoctorRegistry:
 
 def _case() -> DoctorCase:
     return DoctorCase(
-        id=_CASE_ID, contact_id=_CONTACT_ID, doctor_id=10, topic_thread_id=42,
-        pending_question=False, last_activity_at=datetime(2026, 7, 14, tzinfo=UTC),
+        id=_CASE_ID,
+        contact_id=_CONTACT_ID,
+        doctor_id=10,
+        topic_thread_id=42,
+        pending_question=False,
+        last_activity_at=datetime(2026, 7, 14, tzinfo=UTC),
     )
 
 

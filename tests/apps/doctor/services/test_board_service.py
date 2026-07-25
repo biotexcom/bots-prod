@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import date
 from types import SimpleNamespace
-from typing import cast
+from typing import Literal, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import asyncpg
@@ -99,6 +99,50 @@ def _collected(send_id: int = 10) -> CollectedSet:
         passport_file_id="passport-x",
         passport_name="IVANOVA",
         slots=(slot,),
+    )
+
+
+def _collected_three_kinds(send_id: int = 10) -> CollectedSet:
+    """One slot of each checklist kind — analyses / УЗИ (+video) / анкета."""
+
+    def _slot(
+        slot_id: str,
+        label: str,
+        kind: Literal["analysis", "ultrasound"],
+        *,
+        is_document: bool = False,
+    ) -> CollectedSlot:
+        return CollectedSlot(
+            slot_id=slot_id,
+            label_ru=label,
+            kind=kind,
+            is_document=is_document,
+            form_date=None,
+            conclusion=None,
+            recommendation=None,
+            has_finding=False,
+            parameters=(),
+            files=(
+                CollectedFile(
+                    file_id=f"{slot_id}-1",
+                    file_kind="document",
+                    size_bytes=None,
+                    gs_uri=None,
+                ),
+            ),
+        )
+
+    return CollectedSet(
+        send_id=send_id,
+        program="surrogate",
+        passport_file_id="passport-x",
+        passport_name="IVANOVA",
+        slots=(
+            _slot("cbc_esr", "Кровь", "analysis"),
+            _slot("us_pelvis", "УЗИ малого таза", "ultrasound"),
+            _slot("uzi_video", "Видео УЗИ", "ultrasound"),
+            _slot("anketa", "Анкета", "analysis", is_document=True),
+        ),
     )
 
 
@@ -378,6 +422,79 @@ async def test_board_caption_uses_frozen_business_today(
     assert format_day_month(frozen) in board_call.kwargs["caption"]
 
 
+async def test_toggle_list_keeps_the_verdict_status_on_a_decided_card(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    """F2-60 §6, the live 20:08 bug: after a verdict the card carried
+    «🟢 Подходит», and a 📋 press redrew it WITHOUT the verdict line."""
+    repo, case, doctor_id = await _seed(db_pool)
+    svc = await _service(db_pool, doctor_id, _sender())
+    surface = await svc.open_case_surface(
+        case=case, cfg=_cfg(), cs=_collected(), girl_name="Girl", manager="A"
+    )
+    await svc.record_round(
+        case.id,
+        send_id=10,
+        round_no=1,
+        board_mid=surface.board_mid,
+        topic_mid=surface.topic_card_mid,
+        posted=[],
+    )
+    await repo.insert_event(
+        case.id,
+        DoctorCaseEventType.VERDICT_COMMITTED,
+        {
+            "round_no": 1,
+            "kind": "approved",
+            "text": "ok",
+            "tail": "· 🟢 Подходит",
+            "glyphs": "🟢",
+            "has_treatment": False,
+            "has_analyses": False,
+        },
+        0,
+    )
+
+    shown, _kb = await svc.toggle_list(case.id, show=True, cs=None)
+    hidden, _kb2 = await svc.toggle_list(case.id, show=False, cs=None)
+
+    assert "🟢 Подходит" in shown
+    assert "🟢 Подходит" in hidden
+
+
+async def test_toggle_list_shows_waiting_before_any_verdict(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    _repo, case, doctor_id = await _seed(db_pool)
+    svc = await _service(db_pool, doctor_id, _sender())
+    await svc.open_case_surface(
+        case=case, cfg=_cfg(), cs=_collected(), girl_name="Girl", manager="A"
+    )
+    caption, _kb = await svc.toggle_list(case.id, show=False, cs=None)
+    assert "🔵 Ждёт заключения" in caption
+
+
+async def test_toggle_list_renders_the_three_checklist_blocks(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    """F2-60 §3 — and the reason the kinds are persisted: the production 📋
+    handler passes `cs=None`, so the blocks must survive on the header alone."""
+    _repo, case, doctor_id = await _seed(db_pool)
+    svc = await _service(db_pool, doctor_id, _sender())
+    await svc.open_case_surface(
+        case=case,
+        cfg=_cfg(),
+        cs=_collected_three_kinds(),
+        girl_name="Girl",
+        manager="A",
+    )
+    caption, _kb = await svc.toggle_list(case.id, show=True, cs=None)
+    body = caption.split("\n\n")
+    assert body[2] == "✅ Кровь"
+    assert body[3] == "✅ УЗИ малого таза\n✅ Видео УЗИ"
+    assert body[4] == "✅ Анкета"
+
+
 async def test_record_round_stamps_the_dispatch_date(
     db_pool: asyncpg.Pool,
     cleanup_doctor: None,
@@ -497,11 +614,12 @@ async def test_refresh_board_keyboard_edits_latest_board_card(
     sender.edit_message_reply_markup.assert_awaited()
 
 
-async def test_secondary_round_replies_to_prev_and_carries_tail(
+async def test_secondary_round_replies_to_prev_and_carries_the_verdict_status(
     db_pool: asyncpg.Pool, cleanup_doctor: None
 ) -> None:
-    """ф6 T9: a secondary round's cards reply to round 1's cards and the caption
-    carries the previous verdict tail."""
+    """ф6 T9: a secondary round's cards reply to round 1's cards and carry the
+    previous verdict — since fix-4 (F2-60) as the card's STATUS line, composed
+    from the stored `kind`, not as the free-text tail the event also records."""
     repo, case, doctor_id = await _seed(db_pool)
     sender = _sender()
     svc = await _service(db_pool, doctor_id, sender)
@@ -537,7 +655,7 @@ async def test_secondary_round_replies_to_prev_and_carries_tail(
         if c.kwargs.get("reply_parameters") is not None
     }
     assert reply_ids == {1, 2}  # board card → 1, topic anchor → 2
-    assert any("🟢 подходит" in (c.kwargs.get("caption") or "") for c in calls)
+    assert all("🟢 Подходит" in (c.kwargs.get("caption") or "") for c in calls)
 
 
 async def test_record_round_persists_secondary_kind(

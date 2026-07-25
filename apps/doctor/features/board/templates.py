@@ -75,6 +75,45 @@ class DoctorBoardTemplates:
             uz="⚠️ Xulosada endometriy ko'rsatilmagan",
         )
 
+    # ── fix-4 F2-60 §5: the card STATUS line ────────────────────────────────
+    # The card's own vocabulary, distinct from the topic-title glyphs: F2-60 §5
+    # uses 💊 on the card where F2-68 §1 uses 🤒 in the title. Both are the
+    # owner's own words for different surfaces — neither is "unified".
+    # The line carries NO date (F2-60 §1: the date lives in the header alone).
+
+    @staticmethod
+    def status_waiting() -> str:
+        """No committed verdict yet — she is waiting on the doctor."""
+        return _t(ru="🔵 Ждёт заключения", uz="🔵 Xulosa kutilmoqda")
+
+    @staticmethod
+    def status_approved() -> str:
+        """`approved` with no treatment prescribed."""
+        return _t(ru="🟢 Подходит", uz="🟢 Mos keladi")
+
+    @staticmethod
+    def status_approved_treatment() -> str:
+        """`approved` that carries a treatment plan."""
+        return _t(
+            ru="🟢 Подходит 💊 назначено лечение",
+            uz="🟢 Mos keladi 💊 davolash tayinlandi",
+        )
+
+    @staticmethod
+    def status_cure_first() -> str:
+        """`cure_first` — treat her before the programme decision."""
+        return _t(ru="💊 Сначала лечение", uz="💊 Avval davolash")
+
+    @staticmethod
+    def status_preliminary() -> str:
+        """`preliminary_approved` (F2-67) — fits, on an incomplete panel."""
+        return _t(ru="🧪 Предварительно подходит", uz="🧪 Oldindan mos keladi")
+
+    @staticmethod
+    def status_rejected() -> str:
+        """`rejected`."""
+        return _t(ru="🔴 Не подходит", uz="🔴 Mos kelmaydi")
+
     # ── ф5 caption tails after the verdict commits (§4.8-4) ─────────────────
 
     @staticmethod

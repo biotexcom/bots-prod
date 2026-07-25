@@ -41,6 +41,32 @@ class CommittedVerdict:
     text: str
     tail: str
     glyphs: str
+    # fix-4 F2-60: the card status line needs to know whether treatment came
+    # with an `approved`. Additive payload keys (database.md §20); an event
+    # written before fix-4 carries neither, so both are read back off `glyphs`,
+    # which has encoded exactly these two flags since ф5 (`verdict_glyphs`).
+    has_treatment: bool = False
+    has_analyses: bool = False
+
+
+def _committed_from_payload(p: dict[str, Any]) -> CommittedVerdict:
+    """Read one VERDICT_COMMITTED payload — the ONE place the event's jsonb
+    shape is decoded, so a new key lands in every reader at once.
+
+    `has_treatment`/`has_analyses` arrived with fix-4 (F2-60): an event written
+    before it carries neither key, and the flags are recovered from `glyphs` —
+    ф5's `verdict_glyphs` has always spelled treatment 🤒 and analyses 🧪 there
+    (database.md §20: read BOTH the old and the new shape)."""
+    glyphs = str(p.get("glyphs", ""))
+    return CommittedVerdict(
+        round_no=int(p.get("round_no", 0)),
+        kind=str(p.get("kind", "")),
+        text=str(p.get("text", "")),
+        tail=str(p.get("tail", "")),
+        glyphs=glyphs,
+        has_treatment=bool(p.get("has_treatment", "🤒" in glyphs)),
+        has_analyses=bool(p.get("has_analyses", "🧪" in glyphs)),
+    )
 
 
 def _case_from_row(row: asyncpg.Record) -> DoctorCase:
@@ -274,14 +300,7 @@ class DoctorCaseRepository:
         )
         if row is None:
             return None
-        p = row["payload"]
-        return CommittedVerdict(
-            round_no=int(p.get("round_no", 0)),
-            kind=str(p.get("kind", "")),
-            text=str(p.get("text", "")),
-            tail=str(p.get("tail", "")),
-            glyphs=str(p.get("glyphs", "")),
-        )
+        return _committed_from_payload(row["payload"])
 
     async def verdicts_committed(self, case_id: int) -> list[CommittedVerdict]:
         """Every round's latest committed verdict, ordered by round (ф6 T10
@@ -299,14 +318,7 @@ class DoctorCaseRepository:
         )
         by_round: dict[int, CommittedVerdict] = {}
         for row in rows:
-            p = row["payload"]
-            cv = CommittedVerdict(
-                round_no=int(p.get("round_no", 0)),
-                kind=str(p.get("kind", "")),
-                text=str(p.get("text", "")),
-                tail=str(p.get("tail", "")),
-                glyphs=str(p.get("glyphs", "")),
-            )
+            cv = _committed_from_payload(row["payload"])
             by_round[cv.round_no] = cv
         return [by_round[n] for n in sorted(by_round)]
 
