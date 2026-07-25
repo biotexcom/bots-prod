@@ -117,9 +117,9 @@ def plan_hint_for_row(row: CandidateRow) -> tuple[str, str]:
     """ф6 §4.3-E: the row's remaining-plan hint as (full_ru, full_uz) Markdown,
     ('', '') when nothing remains. When a partial re-take is ACTIVE, the hint
     LEADS with the bold «Сдаёт: {labels}.» line (omitted when its text is empty,
-    Clarify 1); attributed when BOTH doctors still have remaining steps."""
-    both = row.verdict_plan.both_doctors_remaining
-    hint_ru, hint_uz = plan_hint_texts(row.verdict_plan.remaining(), attributed=both)
+    Clarify 1). Both doctors' steps merge into ONE icon per type — fix-4 F2-08
+    retired the per-doctor attribution this used to switch on."""
+    hint_ru, hint_uz = plan_hint_texts(row.verdict_plan.remaining())
     a = row.analyses
     if a.kind is TrackBStageKind.ACTIVE and a.is_retake and a.full_ru:
         bold_ru = f"**Сдаёт: {a.full_ru}.**"

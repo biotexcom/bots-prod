@@ -92,9 +92,7 @@ def build_doctor_1st_lines(
         # doctor-1 step is never printed twice (plain here + attributed there).
         full_ru = full_uz = ""
         if state.verdict in _CONVEYOR_SUCCESS and not both_remaining:
-            full_ru, full_uz = plan_hint_texts(
-                plan.remaining("doctor_1st"), attributed=False
-            )
+            full_ru, full_uz = plan_hint_texts(plan.remaining("doctor_1st"))
         # fix-4 F2-59 §2/§3: the brain's live summary opens the accordion.
         return [
             TrackLine(

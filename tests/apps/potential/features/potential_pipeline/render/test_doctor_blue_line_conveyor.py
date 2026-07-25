@@ -192,7 +192,7 @@ def test_conveyor_d2_reject_fold_bakes_red_reason() -> None:
     assert state.donor_full_ru == "🔴 на донора не подходит"
 
 
-def test_doctor_2nd_close_attributed_when_both_remaining() -> None:
+def test_doctor_2nd_close_merges_both_plans_by_type_when_both_remaining() -> None:
     state = Doctor2ndState(
         kind=TrackBStageKind.CLOSED_SUCCESS,
         verdict="cure_first",
@@ -205,4 +205,6 @@ def test_doctor_2nd_close_attributed_when_both_remaining() -> None:
         )
     )
     lines = build_doctor_2nd_lines(state, today=_TODAY, plan=plan, both_remaining=True)
-    assert lines[0].full_ru == ("🤒 **1-й врач:** железо.\n🧪 **2-й врач:** мазок.")
+    # fix-4 F2-08: BOTH doctors' steps merge here, one icon per TYPE and no
+    # «1-й врач / 2-й врач» labels — attribution moved into the brain.
+    assert lines[0].full_ru == "🤒 железо.\n🧪 мазок."

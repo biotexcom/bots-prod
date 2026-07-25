@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: d249f6e5 · symbols 157 · documented 156 · undocumented 1 -->
+<!-- generated: 4eb87ed4 · symbols 157 · documented 156 · undocumented 1 -->
 
 ## board
 `board_caption(program, girl_name, passport_name, dispatch_date, status, blocks) -> str` — The doctor card body (F2-60), composed through the SHARED layout core: · `apps/doctor/features/board/render.py:77`

@@ -75,7 +75,7 @@ def build_doctor_2nd_lines(
         full_ru = full_uz = ""
         if state.verdict in _CONVEYOR_SUCCESS:
             steps = plan.remaining() if both_remaining else plan.remaining("doctor_2nd")
-            full_ru, full_uz = plan_hint_texts(steps, attributed=both_remaining)
+            full_ru, full_uz = plan_hint_texts(steps)
         # fix-4 F2-59 §2/§3: the brain's live summary opens the accordion.
         return [
             TrackLine(
