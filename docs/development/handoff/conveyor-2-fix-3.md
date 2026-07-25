@@ -8,7 +8,7 @@ self-verify gate PASS — 16 named checks).
 
 ## Checklist
 - [x] Plan · commit `4a34e4db`
-- [ ] Execute · commit `<hash>`
+- [x] Execute · commit `e50f4896`
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -46,61 +46,64 @@ existing lab voice entries.
 - `donor_answer`/`LAB_OPERATOR` are engine-added but BRAIN-named only at the polygon; the
   two enum-iteration pins scope them out until then.
 
-## SCOPE of next step (Execute)
-Invoke `dev-execute`: follow `docs/development/plans/2026-07-24-conveyor-2-fix-3-plan.md`
-task by task (T1→T15), TDD, one commit per task, starting at T1 (shared card-layout
-core). T5 (F2-32) and T7 (F2-30) are marked `[P]` — genuinely file-independent, but the
-executor still runs them in listed order (no parallel agents this stage — subagents
-FORBIDDEN for Execute per `.claude/rules/process.md`). The plan's per-task "Files" list
-names every exact path; several test-fixture names are flagged INSIDE the plan as
-"verify via `ls`/`grep` first" (T1's `test_intake_render.py` home, T2's repo-fixture
-names, T11's `test_doctor_dispatch.py` pattern to mirror) — resolve those against the
-LIVE fixture files before writing, per the plan's own notes, not by guessing.
+## SCOPE of next step (Post-work)
+Invoke `dev-post-work`. All 15 plan tasks are shipped (T1-T14 each their own commit, T15
+final gate needed no code fix) plus a Step 6 self-audit commit (`e50f4896`) — see
+`docs/development/ledger.md` for the full per-step evidence trail (Execute-session ledger,
+this session). Run the pre-deploy audits (`/lint`, `/test-quality`, `/audit` per
+`.claude/rules/process.md`'s Pre-deploy gate) and the Post-work reviewer fan-out (bug-hunting
+review of the whole diff is explicitly Post-work's job, not Execute's, per
+`.claude/rules/process.md`). fix-3 is phase 3 of 5 under ONE design (fix-1..fix-5) — the
+design SURVIVES this Post-work (only deleted at fix-5's Post-work); THIS phase's plan +
+hand-off + backlog row are what get deleted here, per the lifecycle rule. fix-4 (doctor
+delivery & cards) is next in the backlog — seed its hand-off from the design's §4.4 +
+backlog row per `dev-hand-off`'s SEED exception.
 
 ## READ-FIRST
-1. `docs/development/plans/2026-07-24-conveyor-2-fix-3-plan.md` IN FULL before touching
-   any code — it already carries every verbatim test body, every exact file:line, the
-   13-item Clarify log, and the External-API ledger. Do not re-derive decisions the Plan
-   already made (rider R1 — Execute implements against ready tests/texts, never authors
-   brain or rule wording itself).
-2. `docs/system/apps/lab/general-board.md` — T14 (knowledge-sync) resyncs it; read its
-   CURRENT state first (rider R2 — contradiction-first editing) since T1-T11 change the
-   very sections it describes (card-states table, topic-lifecycle, resumable-surface).
-3. `apps/potential/services/doctor_dispatch.py` — the F2-01/F2-29 structural template
-   T11's `LabSendWatchmanService` mirrors (`fire_*`/`run_sweep_once`/`_page_row`); read it
-   BEFORE T11 even though the plan already quotes the pattern, so the deviations
-   (Clarify 2: the inline attempt swallows transients, only the sweep pages) are
-   understood, not just copied.
+1. `docs/development/ledger.md` (THIS Execute session's ledger) — the full per-step
+   evidence trail: which 14 commits shipped which task, the 5 in-task test reconciliations
+   (Step 5), and the Step 6 self-audit's full findings (retired-behaviour sweep: 9 stale
+   comment/docstring/test hits + 2 stale living-doc hits fixed; tighten-types: zero findings;
+   try-except: 1 over-scoped catch tightened in `lab_send_watchman.py`).
+2. `docs/system/apps/lab/general-board.md` + `docs/system/apps/lab/intake.md` +
+   `docs/system/apps/lab/logging-events.md` — all three resynced at T14/Step 6 to 100% match
+   the shipped code (spec-template.md's self-review gate run on each); read the CURRENT
+   state, it already reflects fix-3's shipped behaviour.
+3. `apps/lab/services/lab_send_watchman.py` (NEW, F2-29/F2-01) — the background
+   surface-post retry + one-page-per-stuck-row escalation; mirrors
+   `apps/potential/services/doctor_dispatch.py`'s structural template with one deliberate
+   deviation (Clarify 2: the inline attempt swallows transients at WARNING, only the
+   periodic sweep pages at ERROR).
 
-## GOTCHAS (Plan session, 2026-07-25 — read BEFORE Execute touches the named file)
-- `has_topic` is computed at 3 SEPARATE call sites (`board_service.refresh_board_keyboard`,
-  `board_service.toggle_list`, `send_service._edit_board_card`'s `mark_no_show` caller) —
-  T4 must delete the computation at ALL THREE, not just the `card_keyboard` parameter, or a
-  stray site will pass a now-unused `has_topic=` kwarg and mypy/ruff will not catch a
-  SILENTLY-ignored one if the parameter deletion is done sloppily (delete the PARAMETER
-  first, let the type-checker point at every orphaned call site).
-- `_maybe_eager_topic`'s deletion (T5) drags `_ANCHOR_TASKS`/`_log_anchor_task`/
-  `drain_pending_anchor_tasks` with it — the LAST one is called from
-  `tests/mock_server/client.py::_drain_all_renders` (testing.md §21's drain list). Grep
-  `drain_pending_anchor_tasks` in `tests/mock_server/` BEFORE deleting the lab-side symbol,
-  or the E2E harness breaks on an `ImportError` that has nothing to do with lab code.
-- T11's `LabSendWatchmanService` importing `SendService` for a type hint while
-  `send_service.py` calls `fire_lab_surface` creates a CIRCULAR import if done naively — the
-  plan recommends a `Callable[[int], Awaitable[None]]` param shape instead of a `SendService`
-  instance to sidestep it. Confirm this still holds once T5/T6's edits to `send_service.py`
-  land (they do not change its import graph, but re-check).
-- `SendService`'s constructor gains a `bot: Bot` param at T6 — every one of the 4
-  `SendService(...)` construction sites (1 production, 3 test files, enumerated in T6) needs
-  the new kwarg THAT SAME COMMIT or the test suite red-lines on a `TypeError`, not a subtle
-  bug — do not let T6 land partially.
-- The `MISSING_FOLLICLE_COUNT` status line (T8) is the ONE verdict where only part of the UZ
-  string bolds (before the em dash) — do not "fix the inconsistency" by bolding the whole
-  string; the ledger's rule is explicit about label-vs-explanation, verified against the
-  live owner example in the ledger text.
-- `panels.py`'s `_SURROGATE_DONOR` tuple is DERIVED from `_SURROGATE` via a comprehension
-  (`*(_AFC_PELVIS_ITEM if i.id == "us_pelvis" else i for i in _SURROGATE), ...`) — adding
-  `_UZI_VIDEO_ITEM` to `_SURROGATE`'s tuple is enough; do NOT also add it to
-  `_SURROGATE_DONOR`'s explicit tail (that would duplicate the slot).
+## GOTCHAS (Execute session, 2026-07-25 — every Plan-session gotcha below was resolved
+during Execute; kept here as PROVEN facts about the shipped code, not open risks)
+- `has_topic` is now GONE from `apps/lab/` entirely (T4 deleted the parameter and let
+  mypy/ruff point at all 3 call sites — `board_service.refresh_board_keyboard`,
+  `board_service.toggle_list`, `send_service._edit_board_card`). `grep -rn "has_topic"
+  apps/lab/` returns empty; any remaining `has_topic` hits repo-wide are either
+  ephemeral plan/handoff docs (fine, deleted at Post-work) or `apps/doctor`'s own unrelated
+  test naming (`test_card_keyboard_board_has_topic_button` — different project, false match).
+- `_maybe_eager_topic`/`_ANCHOR_TASKS`/`_log_anchor_task`/`drain_pending_anchor_tasks` are
+  DELETED (T5). `tests/mock_server/client.py::_drain_all_renders` was checked and did NOT
+  reference them (the surface-post drain list uses `drain_pending_surface_tasks` from the
+  NEW `lab_send_watchman.py` instead, wired at T11).
+- `LabSendWatchmanService` (T11) takes `ensure_surface: Callable[[int], Awaitable[None]]`,
+  never a `SendService` instance — confirmed this sidesteps the import cycle cleanly (no
+  `TYPE_CHECKING` needed); `apps/lab/providers/lab.py`'s `lab_send_watchman` provider binds
+  `send_service.ensure_send_surface`.
+- `SendService.__init__` gained `bot: Bot` (T6) — all 4 construction sites (1 production +
+  3 test files) were updated in that same commit; confirmed by `mypy` clean at every
+  subsequent task.
+- `MISSING_FOLLICLE_COUNT`'s partial-bold UZ line (T8) shipped as designed — only the label
+  before the em dash bolds, the explanation after stays plain; drift-locked by its own test.
+- `panels.py`'s `_UZI_VIDEO_ITEM` (T10) was added ONLY to `_SURROGATE`'s tuple —
+  `_SURROGATE_DONOR` inherited it automatically via its derivation comprehension, confirmed
+  by `test_panel_special_slots_drift.py` staying green without a second edit.
+- Post-work-specific: the Step 6 self-audit's retired-behaviour sweep (ledger Step 6) fixed
+  every stale "eager topic" reference IT found — but that sweep was grep-based (`eager`,
+  `has_topic`, `cancelled_rescheduled`, "region routing"), not exhaustive by construction.
+  If Post-work's own reviewer fan-out surfaces a marker phrase this sweep's word-list
+  missed, that is a genuine NEW finding, not a re-check of ground already covered.
 
 ## NOT DONE / residual (mandatory)
 - Inherited residuals at OTHER phases (unchanged): F2-21's ✅ confirm path builds
@@ -115,53 +118,59 @@ LIVE fixture files before writing, per the plan's own notes, not by guessing.
   42-file `ruff format` drift (38 outside fix-2's scope) remain out of scope for fix-3 too.
 - 5 stale dry cards predate fix-2 (topic_turns, delivered_refs, claim_guard, vision.prompt,
   bare_capture) — report-only, earlier phases' debt, untouched by this Plan.
-- NEW (this Plan session, honest gaps left for Execute to close, not guessed at): (a) 4
-  test-fixture NAMES are illustrative in the plan (T1's `test_intake_render.py` home, T2's
-  repo-test fixture names, T6's `_service()` helper's exact bot-passthrough shape, T11's
-  4 watchman test bodies) — the plan explicitly flags each with the verification command;
-  not resolved at Plan because the repo-test conftest fixtures are Execute-time-verifiable
-  in seconds and guessing them wrong would have been worse than flagging; (b) T11's
-  `Callable` vs `SendService`-instance shape for `fire_lab_surface` is a RECOMMENDATION,
-  not a locked decision — Execute may find the circular import isn't real once it tries the
-  direct import (Python's lazy-attribute resolution sometimes tolerates what looks circular
-  on paper) and simplify; (c) no live Telegram probe was run this session for
-  `bot.delete_messages` on the specific lab group (the External-API ledger cites the
-  EXISTING `service_messages.py` usage instead, in the SAME 3 groups — judged equivalent,
-  not independently re-verified).
-- No selfheal-DB observations journaled this session (0) — no broken instruction,
-  contradiction, or estate defect was tripped over; every ambiguity found had a resolution
-  reachable from the code/ledger/design themselves (recorded in the Clarify log instead).
+- RESOLVED this Execute session (were open at Plan, closing them out here so Post-work
+  doesn't re-litigate): (a) the 4 illustrative test-fixture names all resolved cleanly
+  against the live tree (`db_pool`/`cleanup_lab` are the real fixtures, not the plan's
+  illustrative `lab_repo`/`make_lab_send_row`) — used throughout, no guessing; (b) T11's
+  `Callable[[int], Awaitable[None]]` shape for `fire_lab_surface` held — no circular import
+  materialized, confirmed by `mypy` clean; (c) still NOT independently verified — no live
+  Telegram probe was run for `bot.delete_messages` on the specific lab group this session
+  either (still judged equivalent to the existing `service_messages.py` 3-group usage, per
+  the plan's External-API ledger — a live probe was out of scope for a code-only session).
+- Post-work's reviewer fan-out (bug-hunting review of the whole diff) has NOT run yet — by
+  design, that is explicitly Post-work's job per `.claude/rules/process.md`, not Execute's.
+- The retired-behaviour sweep (Step 6, ledger) was grep-based on 4 marker-phrase searches
+  (`eager`, `has_topic`, `cancelled_rescheduled`, "region routing") — thorough but not a
+  formal exhaustive proof; if Post-work's reviewer surfaces a stale reference this word-list
+  missed, treat it as a genuine new finding.
+- Re-confirmed this session (still out of scope for fix-3): the 18 pre-existing repo-wide
+  ruff errors are all in `tests/test_hook_wiring_drift.py`, untouched by this phase's diff.
+- No selfheal-DB observations journaled this Execute session (0) — every stale
+  reference the retired-behaviour sweep found was fixed IN this stage's own commit (the
+  mandatory Step 6 duty dev-execute already assigns), not journaled as a separate estate
+  defect; no broken rule/skill/hook was tripped over.
 
-## Self-review (mandatory)
-- (Plan session, fresh eyes) MISS-avoided, not missed: I nearly designed a NEW
-  `GroupSender.delete_message` method for F2-35 before re-reading
-  `tests/apps/lab/test_no_direct_group_io.py`'s own comment, which already exempts
-  deletes from the GroupSender budget — caught before writing the task, not after.
-  Recording it here anyway (selfheal ruler §9 — "what did I almost do wrong" is as
-  valuable as "what did I miss") so a future session doesn't re-litigate the same near-miss.
-- DID TWICE (avoided): the F2-51 "auto-forward both directions" language could have been
-  read as needing a NEW code mechanism on the reverse leg — traced it to the ALREADY-SHIPPED
-  `propose_relay` (fix-2 T10) before writing any task, avoiding a redundant build.
-- SIMPLER: F2-56's video-slot fix turned out to be a pure ADDITIVE panel-data change once
-  `is_complete()` was re-read (it already gates on ALL slots filled, generically) — no new
-  gate code was needed, only the slot itself + a prompt-text precision fix. Worth noting as
-  a pattern: before designing a new gate, re-check whether an EXISTING generic gate already
-  covers the new case once the DATA changes.
-- TIME leak: none significant this session — the up-front code study (board_service.py,
-  send_service.py, lab_intake_service.py, slotting.py, panels.py, doctor_dispatch.py,
-  passport_service.py, group_sender.py, board_card.py, mcp_producer_tools.py, the 5 test
-  files this plan rewrites/extends) was the bulk of the work and is NOT reusable time-saved
-  work for Execute to skip — Execute still needs to re-read each task's cited file:line at
-  the moment it edits it (the plan's citations are pointers, not a substitute for reading).
-- Inherited from fix-2 Post-work (still true, still worth repeating): batching doc-sync at
-  ONE late task cost fix-2 a missed-registry-rows finding. THIS plan's T14 (knowledge-sync)
-  is still a single late task, not per-task — accepted risk, flagged explicitly so Execute's
-  own completion gate (not just Post-work) greps the diff for stale doc claims before
-  calling T14 done, rather than trusting the task list alone.
+## Self-review (mandatory, Execute session, 2026-07-25)
+- MISS avoided, not missed: at Step 6 I almost treated
+  `test_eager_topic_race_file_before_anchor` as a delete-candidate (its name/comment
+  screamed "tests the retired mechanism") — reading `_harness` first showed it seeds the
+  thread-bound-no-header state via direct repo calls, independent of any topic-creation
+  code path, so the scenario it proves is still real (now via F2-29's background post
+  racing F2-32's lazy open). Renamed + rewrote the comment instead of deleting a still-valid
+  test. Recording it because the near-miss was real, not because it was caught.
+- DID (effectively) TWICE, a pattern worth naming: five separate tasks (T1, T4, T5, T6, T8)
+  each hit a pre-existing test encoding behaviour that task's own change superseded, and
+  each was discovered only via the AFTER-task full-suite re-run, never up front. A faster
+  version of the same discipline: `grep` for the symbol/method being deleted or changed
+  across `tests/` BEFORE writing the task's new code, not just after — would have surfaced
+  all 5 in one pass instead of five separate red-suite iterations. Worth trying on the next
+  multi-task plan with a retirement task in it.
+- SIMPLER: the try-except tightening in `LabSendWatchmanService.run_sweep_once` (Step 6)
+  was a real, if small, defect that shipped at T11 and sat for 3 more tasks before the
+  mandatory final self-audit caught it — exactly why dev-execute reserves this as a
+  whole-diff pass rather than trusting per-task vigilance alone; still, applying the
+  try-except checklist mentally at WRITE time (not just at the Step 6 sweep) would have
+  caught the over-scoped try immediately, before it ever needed a follow-up commit.
+- TIME leak: none significant — regenerating `docs/system/dry-symbols/` twice (once at T12
+  for that task's own changes, again at Step 6 after the comment/docstring rewording) is
+  expected, not wasted: the shards are code-state-derived and MUST be regenerated after any
+  docstring edit, however small.
 
 ## NEXT
-Execute — invoke `dev-execute` → follow
-`docs/development/plans/2026-07-24-conveyor-2-fix-3-plan.md` task by task, T1 first.
+Post-work — invoke `dev-post-work` → run the pre-deploy audits (`/lint`, `/test-quality`,
+`/audit`) + the reviewer fan-out over the whole fix-3 diff (`b853ba28..e50f4896`), then
+close this phase (delete this hand-off + its plan + its backlog row per the lifecycle rule;
+the design SURVIVES — fix-4/fix-5 remain) and seed fix-4's hand-off.
 
 ## OUT of scope
 - Phases fix-4/fix-5 (backlog rows); any `ai/**` brain edit (polygon-only); the
