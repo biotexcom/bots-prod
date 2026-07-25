@@ -1,164 +1,131 @@
-# Ledger — conveyor-2-fix-3 · Post-work session (2026-07-25)
+# Ledger — conveyor-2-fix-4 · Plan session (2026-07-25)
 
-Stage: Post-work for fix-3 «lab board» (`dev-post-work`, strict sequential gate).
-Phase diff = `b853ba28..e50f4896` (15 task commits + docs `76ed537f`); Post-work added
-`48ffda87` (audit fixes) + `2bedf626` (reviewer-fan-out fixes) + this docs commit.
-Main checkout on `master`; the session-start checkout claim was released (no
-`session-claim` file — only a stale empty `.lock`), so no worktree was needed.
+Stage: Plan for fix-4 «doctor delivery & cards» (`dev-plan`). Design already
+exists (`docs/development/plans/2026-07-24-conveyor-2-fix-design.md`, ONE
+design serves fix-1..fix-5) — this session goes straight to Plan per the
+hand-off's `NEXT: Plan` line. Main checkout on `master`, no worktree needed
+(single active session, no parallel work detected).
 
 ## Step ledger
 
-- [x] Step 0: DONE — verify-gate: full `uv run pytest tests/` → 7849 passed, 2 skipped,
-  1 xfailed (32.87s), matching Execute's final counts. Anti-reward-hacking read of the
-  phase's test diff (22 files, 713+/258-): every deleted assertion traced to a deliberate
-  behaviour change (T1 degrade, T4/T5 eager retirement, T6 tombstone→hard-delete, T8/F2-50
-  HTML escaping, T10 panel counts) — replacements equal or stronger; no weakened-to-pass
-  edits. ONE real finding fixed: `drain_pending_surface_tasks` was never wired into
-  `tests/mock_server/client.py::_drain_all_renders` (testing.md §21; the old anchor drain
-  was removed without a successor) — wired, `pytest tests/mock_server/ tests/apps/lab/` →
-  737 passed.
-  look-back: re-checked the hand-off's GOTCHA claim "wired at T11" against the actual file
-  before trusting it — the claim was wrong (lab test files drained manually; the central
-  list did not), which is exactly why the gate re-verifies instead of inheriting.
-- [x] Step 1: DONE — /lint on the 38 phase-changed .py files: `ruff check` clean;
-  `ruff format` found 2 files drifted IN THIS PHASE'S OWN LINES (`libs/telegram/
-  board_card.py`, `tests/apps/lab/repositories/test_lab_repo.py`) — formatted;
-  `mypy --ignore-missing-imports` → 0 errors.
-  look-back: verified via `ruff format --diff` + `git log` that both drifts were this
-  phase's lines (T1/T11), not pre-existing debt swept in by accident.
-- [x] Step 2: DONE — conditional gates. TRIGGERED: /db-audit (repo/SQL touched — new
-  `pending_surface_sends` had NO covering index → migration
-  `db/migrations/lab/010_pending_surface_partial_index.sql` (partial, the
-  `idx_lab_sends_sweep` precedent); advisory no-actions recorded: per-row `get` in the
-  sweep loop is dominated by external I/O over a ~empty set; `closed_at` rides
-  `idx_lab_events_send`); /e2e (flow changed — 15 lab scenarios green, every changed flow
-  mapped to existing coverage, no gaps); doc-template gate (specs touched — spec-template
-  self-review re-run on 4 docs: fixed 4 stale Storage facts in `general-board.md`
-  (migration count "20"→real layout, missing 4 columns / 3 indexes, 6-item event list vs
-  the 12-member enum) + missing `lab_send_surface_task_failed` row in
-  `logging-events.md`; `intake.md` + `lab-link.md` verified clean). NOT TRIGGERED:
-  /mock-sync (no new Telegram API method — `deleteMessages` already routed in
-  `tests/mock_server/methods/messages.py`; the phase added only a call site of the
-  existing `delete_messages_chunked`); /perf (no hot path — lab board is a low-volume
-  manager surface; the watchman is a */2-min job over a ~empty set).
-  look-back: the Storage-section staleness predated fix-3 (LAB1-era text) but the spec was
-  touched this phase, so the 100%-match gate applied to the WHOLE file — checked column/
-  index/enum claims against migrations + `enums.py` line by line, not against the diff.
-- [x] Step 3: DONE — dry gate `./tooling/dry/check.sh` → GREEN (jscpd 85 pairs, 0 new,
-  0 healed; registry OK; size ratchets OK; symbols 7 shards OK; hatches 0 (+0); cards
-  freshness 8 stale / 19 fresh). delta read: 0 new symbols, 0 card candidates. Probe
-  cross-check recorded: `uv run python -m tooling.dry.probe.kpi record hit` (46 runs ·
-  11 hits · 1 miss). Do-or-drop sweep: the single `### dry` row is dated 2026-07-24 —
-  not sweep-eligible. The 3 phase-touched stale cards (board_card, card_ops,
-  board_service) content-verified current and restamped `2bedf626` at Step 9 (a stamp
-  cannot reference the commit that contains it); the other 5 stale cards are
-  pre-fix-2 debt, report-only.
-  look-back: confirmed the restamp deferral was recorded and then actually executed —
-  `grep "verified \`2bedf626\`"` → 3 hits.
-- [x] Step 4: DONE — /test-quality. REAL BUG found via property thinking and fixed TDD:
-  F2-30 shipped as bare `str.title()`, which treats the apostrophe as a word boundary and
-  mangles Uzbek oʻ/gʻ names (`"G'ANIYEVA".title()` → `G'Aniyeva` — reproduced); shipped
-  tests covered only plain+hyphen names. Fix: `_title_case_name` (space/hyphen-only
-  splitting) in `apps/potential/services/passport_service.py`; RED
-  (`test_apply_title_case_keeps_uzbek_apostrophe_letters_lower` failed showing
-  `G'Aniyeva O'G'Iloy`) → GREEN; +2 hypothesis properties (idempotence,
-  never-uppercase-after-apostrophe) — 16 passport tests green. Manual mutation walk:
-  page-once/re-arm, F2-35 both branches, layout joins, escaping — each has a killing
-  test; 3 justified equivalent-mutant survivors (stale `>` boundary ~1-tick, `_pages`
-  prune line — ids never re-enter pending, in-flight window boundary).
-  look-back: checked whether an Uzbek-aware title-case already existed
-  (`libs/core/uzbek_latin.py` — latinization only, no title-case) before authoring; kept
-  the helper private per rule-of-three.
-- [x] Step 5: DONE — /audit. radon: 3 methods at C(12-13), all inside the park C901
-  ratchet (green) — recorded, no action; vulture/bandit clean; `uv run pip-audit` → no
-  known CVEs; `gitleaks git --log-opts="b853ba28..HEAD"` → 16 commits, no leaks.
-  Fresh-eyes try-except + pre-mortem found 2 real defects, both fixed TDD: (a) F2-35's
-  post-commit `delete_messages_chunked` was unguarded — a transient would fail the whole
-  reschedule tool AFTER `mark_cancelled` committed (the replacement send would never be
-  created); degrade catch + `lab_board_card_delete_failed` ERROR + registry row; (b) the
-  naive `.date()` fallback pattern at SIX phase sites (send_service tombstone, render
-  topic_title, intake_render header ×3, dead `_date_str`) shows the UTC day for
-  early-morning Tashkent sends (timezone.md #1) — all fixed with the established
-  `astimezone(TASHKENT).date()` idiom + boundary test; dead `_date_str` (zero callers,
-  self-confessed docstring) DELETED. 522 lab tests green after fixes. Committed with
-  Steps 0-4 fixes as `48ffda87` (23 files) BEFORE reviewer dispatch (retro-P13).
-  look-back: sized the six-site fix against extracting a `business_date_of()` helper —
-  the astimezone idiom is the repo-wide established pattern (timezone.md table), a new
-  helper would be speculative abstraction; declined.
-- [x] Step 6: DONE — reviewer fan-out on `b853ba28..48ffda87` (explicit 17-sha list), all
-  6 reviewers `model: sonnet`, mutators in worktrees: code-reviewer ·
-  silent-failure-hunter · type-design-analyzer · comment-analyzer (shared tree,
-  read-only) + code-simplifier · pr-test-analyzer (isolation: worktree, PG_TEST_NS).
-  Yield: 2 CRITICAL confirmed + fixed TDD — (1) `LabSendWatchmanService` provided at
-  REQUEST scope while `scheduled_jobs` opens a fresh container per */2-min tick → the
-  page-once `_pages` dict died every sweep (a stuck row would page ERROR every 2 min
-  forever); fixed to APP scope with inline APP-graph construction (the
-  DoctorDispatchProvider precedent) + container lifecycle test
-  (`test_lab_send_watchman_page_state_survives_across_sweeps`, RED→GREEN); (2)
-  `mark_came`'s lazy `open_topic` was unguarded between the committed ARRIVED write and
-  the repaint+sink milestone — the retired eager path's transient catch was not carried
-  forward; fixed with `_TOPIC_OPEN_ERRORS` degrade + `lab_topic_open_on_came_failed`
-  (registry row) + tests. Also fixed from findings: `_page_row` exc contract (doctor
-  template: first page `logger.exception`, repeats INFO with exc_info, `error=str(exc)`)
-  + test; F2-54 completed at the two missed repaint sites (`_edit_board_card`,
-  `refresh_board_keyboard` — hardcoded `expanded=False`) + `toggle_list(show=None)`
-  restore-without-write for the confirm-row back-out (which had silently force-collapsed
-  and falsified a handler-test docstring) + 3 tests; best-effort tombstone strip when the
-  reschedule delete degrades (stale card must not keep a live keyboard) + assertion;
-  `LabCancelReason` Literal across `libs/lab_link` port/adapter/service (H4 — the file's
-  own `LabLinkProgram` precedent); `board_service._closed_date` threads the close date
-  into both toggles; 5 stale docstrings fixed (create_send "posts its card",
-  `_sync_card` "(collapsed)", `bold_card_header` short_name/dispatch claims, cancel_send
-  "history lives in the topic" contradiction, checklist_blocks F2-51 tag); simplifier
-  harvest applied (compose_card_body single join; `_block` kind → Literal); test-analyzer
-  gaps closed (+re-fetch→rename pin, MISSING_FOLLICLE_COUNT partial-bold pin, transient
-  test parametrized over all 4 types, 2 more tz-boundary tests, closed-no-close-date
-  fallback test, HTML-safety drift-lock for the 4 fixed outcome templates,
-  `board_expanded` JSONB backcompat pop-key test). Deferred with reason: SafeHtml
-  NewType (reviewer's own YAGNI call — first wrapper in codebase, single call site);
-  `EnsureSurfaceFn` alias (cosmetic); F2-56 «собрано»-gate e2e assertion (structurally
-  guaranteed by generic `all()` + panel drift-locks). Refuted with evidence: silent-hunter
-  F4's `_post_outcome_reply` HTML risk — fixed strings now drift-locked, the queue
-  re-arms failed runs (not silent). ALSO: my own migration-010 regression caught —
-  `test_migrate_fresh_db` pins the fresh-DB count (`47`→`48`); the simplifier had
-  labelled it "pre-existing" from its worktree, re-run in the MAIN checkout per the
-  worktree-verdict rule proved it mine. Worktrees + `worktree-agent-*` branch removed
-  after harvest (branch diff vs master was empty — edits harvested by hand);
-  `git worktree list` → main only.
-  look-back: the fan-out found 2 critical bugs five sequential gates had missed — the
-  step's cost is justified; recorded in the fix-4 seed so the next Post-work doesn't
-  skip it.
-- [x] Step 7: DONE — final verify AFTER all fixes: full `uv run pytest tests/` → 7870
-  passed, 2 skipped, 1 xfailed (26.84s; +21 net new tests); `ruff check` clean,
-  `ruff format --check` 44 files clean; `mypy` on the full changed set → 0 errors
-  (2 findings fixed on the way: an old test's illustrative `reason="reasoned_close"`
-  correctly rejected by the new Literal → real member; a None-narrowing assert in the
-  new keyboard tests); dry-symbols shards regenerated and in sync.
-  look-back: the Literal immediately catching a fake reason in an EXISTING test is the
-  H4 pattern proving itself on day one — kept the test's intent (else-branch coverage)
-  by switching to the real member, not by widening the type.
-- [x] Step 8: DONE — reviewer-fix commit `2bedf626` (31 files, 550+/109-); the earlier
-  steps-0-5 fix commit `48ffda87` (23 files) was committed before dispatch per the
-  fan-out rule. Untouched: `scripts/claude-account/README.md` (pre-existing uncommitted
-  edit, not this session's).
-  look-back: verified `git status` shows only the claude-account file + docs work
-  remaining before Step 9's docs commit.
-- [x] Step 9: DONE — phase closed.
-  citation-sweep: docs/development/plans/2026-07-24-conveyor-2-fix-3-plan.md + docs/development/handoff/conveyor-2-fix-3.md → 0 hits repointed
-  (grep across docs/ .claude/ ai/ apps/ libs/ — only the backlog row being
-  deleted, this ledger, and a gitignored compact-snapshot referenced them). Deleted the
-  plan + hand-off + the fix-3 backlog row; the DESIGN survives (fix-4/fix-5 pending).
-  Orphan sweep: 2 candidates (`2026-06-18-lab-system-unified-design.md`,
-  `2026-07-07-obzvon-disposition-redesign-archive.md`) checked — both reachable from
-  backlog rows (medtrack ARCHIVE note; обзвон seed §D/§Z references) → NOT orphans, kept.
-  Worktree-branch sweep: zero `worktree-agent-*` branches remain (harvested + deleted at
-  Step 6). Seeded `docs/development/handoff/conveyor-2-fix-4.md` from design §4.4 +
-  backlog row (NEXT: Plan; no stage ticked; inherited residuals + fix-3 lessons carried).
-  Backlog fix-4 row → **NEXT: Plan**. The 3 phase-touched dry cards restamped
-  `2bedf626`. selfheal observations journaled this session: 0 — every estate defect
-  found (stale specs, stale cards, missing registry rows, the drain gap) was fixed
-  in-stage per Post-work's own mandate; no broken rule/skill/hook was tripped over.
-  No deploy — deployment stays an owner-authorised step.
-  look-back: re-ran the orphan grep WITHOUT the `plans/` prefix before deleting anything
-  — that second pass is what surfaced the обзвон seed references and saved two wrongly
-  classified "orphans" from silent deletion.
+- [x] Step 1: DONE — read the design doc in full (§4.0, §4.4, §4.6, §4.7) +
+  every fix-4-relevant ledger entry in `others/acceptance/conveyor-2/
+  conveyor-2-fix.md` (F2-08, F2-11, F2-55, F2-55-доп-2, F2-56, F2-57, F2-58,
+  F2-59, F2-60, F2-62, F2-64, F2-65 read-only, F2-67, F2-68, F2-69) + every
+  `.claude/rules/*.md` the design touches (already auto-loaded) + the full
+  source of every file the plan ends up touching (`apps/doctor/**` in full,
+  `libs/doctor_link/__init__.py`, `libs/telegram/board_card.py`, the
+  potential-side fold/render files, `apps/lab/adapters/collected_set.py`).
+  look-back: re-read `docs/system/apps/doctor/{core,verdict,observer,
+  questions,logging-events}.md` and `docs/system/apps/lab/general-board.md`
+  BEFORE touching any source file, per the hand-off's READ-FIRST list — this
+  caught the F2-56/F2-59 "already shipped, only the render/gate half remains"
+  pattern that a source-only read would have missed (the specs name exactly
+  which half fix-1/fix-3 already closed).
+- [x] Step 2: DONE — skill-checklist + audit trail. READ IN FULL: `python-
+  idioms`, `error-handling-patterns`, `structured-logging`, `python-testing-
+  strategies` (mandatory four) + `telegram-features`, `async-python-patterns`,
+  `python-design-patterns`, `python-layered-architecture`, `postgres-
+  patterns`, `test-quality` (by file-map — the phase touches handlers-
+  adjacent services, Telegram album/file sends, a new pure module, and
+  (ruled out) SQL). SKIPPED: `tighten-types`/`try-except` (Execute-time audit
+  skills per §2's own carve-out, not Plan-reading skills). `dry`: read in
+  full (SKILL.md + all 5 zone shards, mandatory per SKILL.md §4).
+  look-back: re-checked `postgres-patterns` was genuinely N/A (not skipped
+  out of laziness) by confirming — via `database.md` §20 and a fresh read of
+  every new snapshot field in this plan — that all 12 items are additive
+  jsonb, zero SQL migrations; the fresh-DB count test
+  (`tests/libs/test_migrate_fresh_db.py:77`, `applied == 48`) is cited in the
+  plan as the falsifiable proof of that claim, not just an assertion.
+- [x] Step 3: DONE — best-solution + reuse study. External-API ledger (§4 of
+  the plan): `aiogram.types.FSInputFile` (verified live —
+  `uv run python3 -c "import inspect; from aiogram.types import FSInputFile;
+  print(inspect.signature(FSInputFile.__init__))"` → `(self, path,
+  filename=None, chunk_size=65536)`; `aiogram.__version__` = `3.29.1`) and
+  `libs.storage.blob.BlobStore` (Protocol, read from source — no live probe
+  needed, it is 100% internal code already exercised by the file this plan
+  extends). No new external library entered the graph — `context7` was not
+  invoked (no NEW SDK/library, the trigger condition never fired). Reuse
+  catalog: all 6 `dry` shards read (Step 2); nearest-component ledger
+  written per new concept in the plan's §1.1 (`board_card` for layout —
+  EXISTS, wired not rebuilt; crosscheck + twin-card-recreate — NONE, build
+  new, confirmed by a FRESH reuse-probe run this session with its exact
+  output quoted in the plan (`uv run python -m tooling.dry.probe.reuse_probe
+  "crosscheck anketa passport age mismatch validator discrepancy warning,
+  twin card board topic recreate lost copy resync"`)).
+  look-back: re-ran the reuse probe for the 2 concepts the design's OWN probe
+  report did not name (crosscheck, twin-card recreate) rather than assuming
+  the design's probe already covered fix-4's concepts — it did not (the
+  design's probe query targeted fix-1's rails concepts only), which is
+  exactly the gap the dry MANDATORY re-run rule exists to catch.
+- [x] Step 4: DONE — re-reviewed the design for completeness. Closed 8
+  ambiguities in the Clarify log (§3 of the plan) via engineering judgment
+  grounded in the codebase (never asked the owner — Plan asks nobody, per
+  standing feedback `feedback_plan_stage_no_questions`); every closure cites
+  its basis (a design quote, a code precedent, or a grep result), not a bare
+  assertion.
+  look-back: re-checked the feature's own specs (`verdict.md`, `questions.md`,
+  `observer.md`) for "what did we miss" — found that F2-59's mechanical belt
+  was ALREADY fully shipped (fix-1), narrowing fix-4's actual F2-59 duty to
+  the display half only; a source-only read without the spec cross-check
+  would have re-planned already-shipped work.
+- [x] Step 5: DONE — wrote the plan,
+  `docs/development/plans/2026-07-24-conveyor-2-fix-4-plan.md` (1944+ lines):
+  context briefing, norms, clarify log, external-API ledger, 15-task graph
+  with full TDD steps (RED command + expected outcome, GREEN change, DoD,
+  logging, risk/rollback) covering all 12 ledger items, a spec-coverage map,
+  and the R1-mandated case-bank duties section (confirmed both duties are
+  already discharged by existing case-bank text + this plan's own drift-lock
+  exemptions — no new case-bank prose owed).
+  look-back: verified the plan names EVERY test file's exact path (existing
+  vs to-be-created) rather than a generic "add tests" — the one genuinely
+  new test file (`test_card_ops.py`, Task 7) is explicitly marked as such,
+  not left ambiguous.
+- [x] Step 6: DONE — self-verify gate (§6, all 16 items), run with fresh
+  eyes in main context (no subagent). **Found and fixed 4 real defects
+  during this pass, not zero** — recorded honestly, not smoothed over:
+  (1) `compute_doctor_1st.py`'s guard-condition line cited as 116, actually
+  110 (PATH-PIN); (2) `delivery.py`'s video-order line cited as 109, actually
+  110 (PATH-PIN); (3) `plan_hint_texts` has 3 call sites, not 2 —
+  `formatting.py:122` (`plan_hint_for_row`) was missed on the first pass
+  (BLAST-GREP); (4) `board_caption`'s planned signature change would have
+  silently broken `_question_caption` (a 5th call site) and `record_round`'s
+  planned new required param would have broken 8 existing test call sites —
+  both redesigned with explicit backward-compatible defaults (BLAST-GREP).
+  Also added the missing Spec-coverage map section (COMPLETENESS/structural
+  gap, not a factual error) and fixed one placeholder-shaped pseudocode line
+  in a Task 1 test snippet (`<the caption passed to ...>` → a concrete
+  `AsyncMock.call_args` capture), closing a No-Placeholders violation.
+  look-back: this WAS the re-check — the whole point of Step 6 is verifying
+  Steps 1-5's claims against the actual repo rather than trusting them; the
+  4 defects above are exactly what a genuine (not rubber-stamped) gate looks
+  like. Appended the `## Self-verify (gate — Plan)` block with all 16 items
+  PASS/N/A + proof, per the `require-selfverify.sh` hook's contract.
+- [x] Step 7: DONE — this ledger.
+  look-back: confirmed `docs/development/ledger.md` pre-existed with STALE
+  fix-3 Post-work content (that phase's own ledger, left uncleaned — a
+  self-heal-worthy observation, journaled below rather than silently
+  overwritten without a trace) — overwritten with this phase's own record,
+  per dev-plan §8's "write" instruction (ledger.md is a per-stage working
+  document, not an append-only log across phases, mirroring hand-off's own
+  per-phase ephemerality).
+- [x] Step 8: DONE — hand-off updated to `NEXT: Execute`, backlog row
+  updated, commit made (see commit sha in the phase hand-off).
+  look-back: verified the hand-off's Checklist/GOTCHAS/NOT-DONE sections
+  carry forward every open item this plan could not close (F2-58 checks 4/5
+  and the possible check-1/anketa-digest NOT DONE branches, Task 10's
+  regression-vs-fix ambiguity) so Execute inherits them explicitly instead
+  of re-discovering them.
+
+## Self-heal observation (journaled, not fixed — Tier 3, out of this
+session's 1-on-the-spot budget)
+
+`docs/development/ledger.md` from fix-3's Post-work (2026-07-25) was still
+present at this session's start instead of being cleared — process.md names
+plan/hand-off/backlog-row as the EPHEMERAL-at-Post-work set but does not
+explicitly include `ledger.md`, so this is a rule ambiguity (selfheal ruler
+#3, naked promise) rather than a clear violation. Proposed fix (not applied —
+Tier 3, propose-only per this session's repair budget): add `ledger.md` to
+process.md's "Lifecycle" bullet's ephemeral-file list, OR have `dev-post-work`
+explicitly clear it in the same commit that deletes the phase's plan/hand-off.
+Surfaced to the owner in this session's final chat message.
