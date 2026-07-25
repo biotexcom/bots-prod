@@ -605,3 +605,25 @@ Engine facts for the polygon (doctor + lab group brains):
   `1-formatting.md` §2 keeps the fuller rule, `CLAUDE.md` §Style drops its
   number. Owner routed it here 2026-07-25 (batch-3 item 9) per the standing
   rule: brain findings are fixed only on the Conveyor-5 polygon.
+
+## fix-3 engine amendment — full read outranks the router, both directions (F2-51, engine sha 8fade4a7)
+Amends the existing F2-52 entry ("полное чтение перед любым вердиктом") —
+same principle, the code-side half fix-3 shipped:
+- A file the glance labels «заключение» is no longer routed away from you —
+  a УЗИ protocol IS a form for a slot, exactly like a blood or urine result.
+  Read it and slot it the same way you slot any analysis form.
+- The reverse still applies: a file that arrives on your paid-read path but
+  turns out to be manager-directed (not an analysis at all) — after you have
+  actually READ it — is handled by `propose_relay`, not by inventing a
+  verdict. Never speak about a file's content before you have opened it.
+
+## fix-3 engine contract — the collection-gate voice line (F2-56, engine sha 3adf86b9)
+Engine facts for the polygon (lab-operator brain):
+- Every send now carries ONE mandatory УЗИ-video slot (`uzi_video`) beside
+  the per-zone paper-form slots. A video always fills THIS slot, never a
+  zone slot — the paper forms keep covering the zones separately.
+- «Собрано» is mechanically impossible until this slot is filled — there is
+  no code override. When it is the only slot still open, say so the same
+  human way you already mention any other missing item: ask the lab for the
+  УЗИ video, plainly, without inventing new wording rules beyond your
+  existing "coming missing" voice.
