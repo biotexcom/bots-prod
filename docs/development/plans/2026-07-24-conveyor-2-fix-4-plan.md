@@ -557,13 +557,18 @@ bad rollout degrades to today's behaviour, never a crash.
 **BLAST-GREP** — `grep -rn "board_caption(" apps/doctor/` → 5 sites, all in `board_service.py`:
 `:203` `_question_caption` · `:549` `_post_board_card` · `:583` `_post_anchor` · `:1117`
 `_repaint_decided` · `:1456` `toggle_list`. Per clarify #13, `_question_caption` is **excluded**
-and keeps the one-line shape by inlining today's expression at its own site:
+and keeps the one-line shape:
 ```python
-caption = (
-    f"{program_emoji(header.program)} {html.escape(header.girl_name)}"
-    f" · {format_day_month(ask_date)}"
+caption = question_caption(
+    program=header.program, girl_name=header.girl_name, ask_date=ask_date
 )
 ```
+> **AMENDED AT EXECUTE (2026-07-25).** The plan showed this expression INLINED at
+> `_question_caption`'s site inside `board_service.py`. Clarify #13's requirement is the
+> question card's SHAPE (one line, no trailing blank line) — not the code's address. Inlining
+> `html.escape` + `format_day_month` into the service would move escaping out of the render
+> layer, the one thing this task is otherwise consolidating. `question_caption` in
+> `render.py` is the same bytes with the layering intact.
 `checklist_block` has 1 call site (`board_service.py:1461`); `verdict_tail` has 2
 (`:947` and — after Task 1 — the repaint path).
 
@@ -591,14 +596,25 @@ caption = (
   format_day_month(dispatch_date)), status=status, blocks=blocks)`.
   The program emoji rides the header (`f"{program_emoji(program)} {…}"`) so F2-60 §1's
   «🤰 **Sartbayeva U.A.** 22 июля» shape is exact.
-- NEW `checklist_blocks(cs: CollectedSet | None, labels: list[str]) -> tuple[str, ...]` —
+- NEW `checklist_blocks(entries: Sequence[ChecklistEntry]) -> tuple[str, ...]` —
   F2-60 §3's three blocks in fixed order: **analyses** (`kind == "analysis" and not
   is_document`) · **УЗИ** (`kind == "ultrasound"`, which already includes the `uzi_video`
   slot) · **questionnaire** (`is_document`). An empty block is omitted entirely (never a blank
-  heading). Falls back to `labels` (the persisted `header.checklist`) when `cs is None`,
-  grouping by the same rule via the slot-id map of §2.3 — the `header.checklist` list holds
-  labels only, so the fallback groups by label match and any unmatched label joins the
-  analyses block.
+  heading).
+  > **AMENDED AT EXECUTE (2026-07-25).** The plan's original signature was
+  > `checklist_blocks(cs: CollectedSet | None, labels: list[str])`, falling back to
+  > label-matching when `cs is None`. That fallback is not a rare legacy path — it is the
+  > ONLY production path: `apps/doctor/features/board/handlers.py:92` calls
+  > `board.toggle_list(..., cs=None)` unconditionally, because the doctor side never holds a
+  > `CollectedSet` after dispatch. Grouping labels back into kinds would need
+  > `apps/lab`'s `PANEL_ITEMS`, and `apps/doctor` may not import `apps/lab`
+  > (architecture.md, drift-locked) — so a label-only fallback means the doctor NEVER sees
+  > the three blocks. Fixed by persisting the kind WITH the label at dispatch:
+  > NEW frozen `ChecklistEntry(label_ru, kind, is_document)` in
+  > `apps/doctor/models/snapshot.py` and `CaseHeader.checklist_entries: list[ChecklistEntry]`
+  > (additive, database.md §20). `CaseHeader.checklist` (labels only) keeps being written —
+  > `verdict_context.py:99` reads it for the brain's STATE line. A pre-fix-4 header carries
+  > entries `[]` and renders its labels as ONE block, i.e. exactly today's flat list.
   **This MIRRORS the lab's already-shipped `apps/lab/features/board/intake_render.py::checklist_blocks`
   (`:146-155`, fix-3) — same three kinds, same order, same omit-empty rule.** It is a parallel
   implementation, not a copy-paste and not an import: `apps/doctor` may never import
