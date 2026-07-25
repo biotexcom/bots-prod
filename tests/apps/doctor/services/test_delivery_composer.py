@@ -205,6 +205,32 @@ def test_video_without_blank_warns() -> None:
     assert "⚠️ Заключение узиста не приложено" in msgs[0].caption
 
 
+def test_ultrasound_without_a_video_pages_loud() -> None:
+    """F2-56 delivery half — a BELT, not a gate (clarify #10): fix-3's intake
+    gate makes «собрано» impossible without the video, so this state is
+    unreachable by construction. If it ever happens, the belt is what catches
+    the gate's regression instead of shipping an incomplete pack to the doctor.
+    Delivery still proceeds — an unreachable state must not crash a dispatch."""
+    import structlog
+
+    slot = _us("us_pelvis", "УЗИ малого таза", files=[_file("b1")])
+    with structlog.testing.capture_logs() as logs:
+        msgs = compose_delivery(_set(slot))
+    pages = [e for e in logs if e["event"] == "doctor_delivery_missing_video"]
+    assert pages and pages[0]["log_level"] == "error"
+    assert pages[0]["slot_ids"] == ["us_pelvis"]
+    assert msgs  # …and the pack still ships
+
+
+def test_an_ultrasound_pack_with_its_video_stays_quiet() -> None:
+    import structlog
+
+    slot = _us("us_pelvis", "УЗИ малого таза", files=[_file("v1", "video")])
+    with structlog.testing.capture_logs() as logs:
+        compose_delivery(_set(slot))
+    assert not [e for e in logs if e["event"] == "doctor_delivery_missing_video"]
+
+
 def test_missing_endometrium_warns() -> None:
     slot = _us(
         "us_pelvis", "УЗИ малого таза", files=[_file("v1", "video"), _file("b1")]

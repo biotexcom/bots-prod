@@ -109,6 +109,17 @@ def _main_uzi_message(
     items = tuple(video_items + clean_blank_items)
     if not items:
         return None
+    if not video_items:
+        # F2-56 delivery half — a BELT, not a gate (clarify #10). fix-3's intake
+        # gate makes «собрано» impossible without the УЗИ video and
+        # `collected_set()` returns only filled slots, so this pack is
+        # unreachable by construction. If it ever appears, the gate regressed:
+        # page it instead of shipping an incomplete ultrasound to the doctor.
+        # NEVER a raise — an unreachable state must not kill a live dispatch.
+        logger.error(
+            "doctor_delivery_missing_video",
+            slot_ids=[s.slot_id for s in ultrasound_slots],
+        )
     lines: list[str] = []
     labels = ", ".join(s.label_ru for s in clean)
     head = f"<b>{DoctorBoardTemplates.uzi_header()}</b>"
