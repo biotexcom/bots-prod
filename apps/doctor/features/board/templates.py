@@ -58,8 +58,38 @@ class DoctorBoardTemplates:
 
     @staticmethod
     def uzi_header() -> str:
-        """The УЗИ delivery-caption header (bold applied by the composer)."""
-        return _t(ru="УЗИ:", uz="UZI:")
+        """The УЗИ summary's header word (bold applied by the composer). Lost
+        its trailing colon in fix-4 — the head line reads «УЗИ — видео + …»."""
+        return _t(ru="УЗИ", uz="UZI")
+
+    @staticmethod
+    def video_plus_conclusions(n: int) -> str:
+        """«видео + 5 заключений» — what the one ultrasound album contains."""
+        return _t(
+            ru=f"видео + {n} {_plural_ru(n, 'заключение', 'заключения', 'заключений')}",
+            uz=f"video + {n} {_plural_uz(n, 'xulosa', 'xulosa')}",
+        )
+
+    @staticmethod
+    def all_zones_clean() -> str:
+        """The clean-ultrasound verdict."""
+        return _t(
+            ru="✅ все зоны без эхопатологии",
+            uz="✅ barcha zonalar exopatologiyasiz",
+        )
+
+    @staticmethod
+    def findings_count(n: int) -> str:
+        """«⚠️ 2 с находками» — the with-findings ultrasound verdict."""
+        return _t(
+            ru=f"⚠️ {n} с находками",
+            uz=f"⚠️ {n} ta topilma bilan",
+        )
+
+    @staticmethod
+    def no_echo_pathology() -> str:
+        """The tail of the clean-zones line."""
+        return _t(ru="без эхопатологии", uz="exopatologiyasiz")
 
     @staticmethod
     def blood_header() -> str:
@@ -132,6 +162,17 @@ class DoctorBoardTemplates:
         return _t(
             ru="⚠️ Заключение узиста не приложено",
             uz="⚠️ UZI xulosasi ilova qilinmagan",
+        )
+
+    @staticmethod
+    def no_follicles_warn() -> str:
+        """Warning when the follicles are missing from the pelvic бланк — the
+        second half of F2-58's only surviving check. Corpus basis: follicles
+        with numbers appear in 222 of 229 real pelvic protocols, so their
+        absence is an anomaly worth the doctor's eye."""
+        return _t(
+            ru="⚠️ Фолликулы не указаны",
+            uz="⚠️ Follikulalar ko'rsatilmagan",
         )
 
     @staticmethod

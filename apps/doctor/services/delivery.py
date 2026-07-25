@@ -140,17 +140,32 @@ def _has_endometrium(slots: list[CollectedSlot]) -> bool:
     )
 
 
+def _has_follicles(slots: list[CollectedSlot]) -> bool:
+    return any("фолликул" in p.name.lower() for slot in slots for p in slot.parameters)
+
+
 def _main_uzi_message(
     ultrasound_slots: list[CollectedSlot],
 ) -> DeliveryMessage | None:
-    """The main УЗИ pack: every video + every CLEAN бланк, one caption."""
+    """THE ultrasound message: every бланк and the video, in ONE album, with the
+    whole ultrasound text as its caption (F2-55-доп-2, the owner's live ПРОБА-6).
+
+    Order is бланки → video LAST, so the caption — which the post seam hangs on
+    the album's last item — lands under the whole pack. Until fix-4 the video
+    came FIRST and every бланк with a finding travelled as its own message.
+
+    Findings ride VERBATIM: the sonographer's «Заключение» and «Рекомендовано»
+    are never paraphrased (the creativity boundary of F2-59 §3)."""
     clean = [s for s in ultrasound_slots if not s.has_finding]
+    findings = [s for s in ultrasound_slots if s.has_finding]
     video_items = [
         it for s in ultrasound_slots for it in _items(s) if it.kind == "video"
     ]
-    clean_blank_items = [it for s in clean for it in _items(s) if it.kind != "video"]
-    any_blank = any(it.kind != "video" for s in ultrasound_slots for it in _items(s))
-    items = tuple(video_items + clean_blank_items)
+    blank_items = [
+        it for s in (*clean, *findings) for it in _items(s) if it.kind != "video"
+    ]
+    any_blank = bool(blank_items)
+    items = tuple(blank_items + video_items)
     if not items:
         return None
     if not video_items:
@@ -164,39 +179,55 @@ def _main_uzi_message(
             "doctor_delivery_missing_video",
             slot_ids=[s.slot_id for s in ultrasound_slots],
         )
-    lines: list[str] = []
-    labels = ", ".join(s.label_ru for s in clean)
-    head = f"<b>{DoctorBoardTemplates.uzi_header()}</b>"
-    if labels:
-        head += f" {labels} — без отклонений."
-    lines.append(head)
+    verdict = (
+        DoctorBoardTemplates.findings_count(len(findings))
+        if findings
+        else DoctorBoardTemplates.all_zones_clean()
+    )
+    head = (
+        f"<b>{DoctorBoardTemplates.uzi_header()}</b>"
+        f" — {DoctorBoardTemplates.video_plus_conclusions(len(blank_items))} {verdict}"
+    )
+    lines = [head]
+    for slot in findings:
+        lines.extend(_finding_lines(slot))
     key = _key_numbers(clean)
     if key:
-        lines.append(key)
+        # The zone's own numbers under its own label, the owner's «**Малый
+        # таз:** эндометрий 8 мм …» shape. The label is the panel's `label_ru`
+        # — the doctor's checklist word for the same position.
+        pelvic = next((s for s in clean if s.slot_id.startswith("us_pelvis")), None)
+        lines.append(f"<b>{html.escape(pelvic.label_ru)}:</b> {key}" if pelvic else key)
+    clean_labels = ", ".join(html.escape(s.label_ru) for s in clean)
+    if clean_labels and findings:
+        lines.append(
+            f"<b>{clean_labels}</b> — {DoctorBoardTemplates.no_echo_pathology()}"
+        )
     if video_items and not any_blank:
         lines.append(DoctorBoardTemplates.no_uzi_conclusion_warn())
-    expects_endo = any(s.slot_id.startswith("us_pelvis") for s in clean)
-    if expects_endo and not _has_endometrium(clean):
+    # F2-58's ONE surviving check (§2.4): a pelvic protocol without its
+    # endometrium or its follicles is an anomaly in 228/229 and 222/229 real
+    # protocols respectively — the doctor is told, he is not guessed for.
+    expects_pelvic = any(s.slot_id.startswith("us_pelvis") for s in ultrasound_slots)
+    if expects_pelvic and not _has_endometrium(ultrasound_slots):
         lines.append(DoctorBoardTemplates.no_endometrium_warn())
+    if expects_pelvic and not _has_follicles(ultrasound_slots):
+        lines.append(DoctorBoardTemplates.no_follicles_warn())
     return DeliveryMessage(
         items=items, caption="\n".join(lines), carries_video=bool(video_items)
     )
 
 
-def _finding_uzi_message(slot: CollectedSlot) -> DeliveryMessage:
-    """A finding бланк as its OWN ⚠️ message — the video never travels here."""
-    lines = [f"<b>{slot.label_ru}:</b>"]
+def _finding_lines(slot: CollectedSlot) -> list[str]:
+    """One зона with a finding, inside the ONE ultrasound caption. The
+    sonographer's words ride VERBATIM — escaped, never paraphrased."""
+    lines = [f"⚠️ <b>{html.escape(slot.label_ru)}:</b>"]
     if slot.conclusion:
-        lines.append(f"⚠️ {slot.conclusion}")
-    key = _key_numbers([slot])
-    if key:
-        lines.append(key)
+        lines[-1] += f" {html.escape(slot.conclusion)}"
     if slot.recommendation:
-        lines.append(
-            f"{DoctorBoardTemplates.recommended_prefix()} {slot.recommendation}"
-        )
-    blank_items = tuple(it for it in _items(slot) if it.kind != "video")
-    return DeliveryMessage(items=blank_items, caption="\n".join(lines))
+        prefix = DoctorBoardTemplates.recommended_prefix()
+        lines.append(f"{prefix} {html.escape(slot.recommendation)}")
+    return lines
 
 
 def _deviation_line(param: CollectedParameter) -> str:
@@ -263,7 +294,6 @@ def compose_delivery(
     main = _main_uzi_message(ultrasound)
     if main is not None:
         messages.append(main)
-    messages.extend(_finding_uzi_message(s) for s in ultrasound if s.has_finding)
 
     analyses_message = _analyses_message(analyses)
     if analyses_message is not None:
@@ -271,10 +301,18 @@ def compose_delivery(
 
     anketa_items = tuple(it for s in anketa for it in _items(s))
     if anketa_items and round_kind != "secondary":
+        # F2-55-доп-2: the pages as one named album under EXACTLY one line.
+        # The hard-facts digest the ledger also specifies there is NOT DONE and
+        # will not be: it needs parsed questionnaire fields, and the owner
+        # cancelled questionnaire parsing outright on 2026-07-25 («и вообще
+        # забудь за анкету»). Plan §2.4 / the hand-off record it as CLOSED.
         messages.append(
             DeliveryMessage(
                 items=anketa_items,
-                caption=f"<b>{DoctorBoardTemplates.anketa_header()}</b>",
+                caption=(
+                    f"📋 <b>{DoctorBoardTemplates.anketa_header()}</b>"
+                    f" — {DoctorBoardTemplates.sheets_count(len(anketa_items))}"
+                ),
             )
         )
     if supplement:

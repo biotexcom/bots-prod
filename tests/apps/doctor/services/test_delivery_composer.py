@@ -154,6 +154,8 @@ def test_anketa_pages_are_named_by_page() -> None:
 
 
 def test_main_uzi_pack_clean_with_key_numbers() -> None:
+    # fix-4 F2-55-доп-2 reshaped this caption and reversed the item order —
+    # the video is LAST now, and the head line counts the бланки.
     endo = CollectedParameter(
         name="Эндометрий", value="11", unit="мм", reference="", flag="normal"
     )
@@ -170,35 +172,96 @@ def test_main_uzi_pack_clean_with_key_numbers() -> None:
     assert len(msgs) == 1
     m = msgs[0]
     assert m.carries_video is True
-    assert [i.file_id for i in m.items] == ["v1", "b1"]  # video first
+    assert [i.file_id for i in m.items] == ["b1", "v1"]  # video LAST
     assert m.caption == (
-        "<b>УЗИ:</b> УЗИ малого таза — без отклонений.\n"
-        "Эндометрий 11 мм. Фолликулы: 8–10."
+        "<b>УЗИ</b> — видео + 1 заключение ✅ все зоны без эхопатологии\n"
+        "<b>УЗИ малого таза:</b> Эндометрий 11 мм. Фолликулы: 8–10."
     )
 
 
-def test_finding_uzi_blank_is_its_own_message() -> None:
+def test_uzi_album_puts_the_video_last() -> None:
+    """F2-55-доп-2 / ПРОБА-6: ONE album — бланки first, «ВИДЕО ФАЙЛОМ последним
+    элементом», so the caption the post seam hangs on the last item reads as the
+    whole pack's summary."""
+    slot = _us(
+        "us_pelvis",
+        "УЗИ малого таза",
+        files=[_file("blank1"), _file("vid1", "video")],
+    )
+    msgs = compose_delivery(_set(slot))
+    assert [i.kind for i in msgs[0].items] == ["document", "video"]
+
+
+def test_uzi_findings_fold_into_the_one_caption_verbatim() -> None:
+    """The finding бланки no longer travel as their own messages («типо реплай
+    зачем?»). The sonographer's words ride VERBATIM — never paraphrased."""
     clean = _us(
         "us_abdomen",
         "УЗИ брюшной полости",
         files=[_file("v1", "video"), _file("bclean")],
     )
     finding = _us(
-        "us_pelvis",
-        "УЗИ малого таза",
+        "us_kidneys_bladder",
+        "УЗИ почек и мочевого пузыря",
         files=[_file("bfind")],
         has_finding=True,
-        conclusion="Аденомиоз матки.",
-        recommendation="УЗИ в динамике.",
+        conclusion="признаки хронического пиелонефрита левой почки, единичные соли.",
+        recommendation="консультация нефролога",
     )
     msgs = compose_delivery(_set(clean, finding))
-    # main pack (video + clean бланк), then the finding message
-    assert len(msgs) == 2
-    assert msgs[1].caption == (
-        "<b>УЗИ малого таза:</b>\n⚠️ Аденомиоз матки.\nРекомендовано: УЗИ в динамике."
+    assert len(msgs) == 1  # ONE ultrasound message, findings included
+    caption = msgs[0].caption
+    assert caption.startswith("<b>УЗИ</b> — видео + 2 заключения ⚠️ 1 с находками")
+    assert "⚠️ <b>УЗИ почек и мочевого пузыря:</b> признаки хронического" in caption
+    assert "Рекомендовано: консультация нефролога" in caption
+    assert "<b>УЗИ брюшной полости</b> — без эхопатологии" in caption
+    assert [i.file_id for i in msgs[0].items] == ["bclean", "bfind", "v1"]
+
+
+def test_missing_follicles_are_flagged_on_a_pelvic_scan() -> None:
+    """F2-58's ONE surviving check (§2.4) — its endometrium sibling already
+    shipped, the follicle half is added here."""
+    endo = CollectedParameter(
+        name="Эндометрий", value="8", unit="мм", reference="", flag="normal"
     )
-    assert [i.file_id for i in msgs[1].items] == ["bfind"]
-    assert msgs[1].carries_video is False
+    slot = _us(
+        "us_pelvis",
+        "УЗИ малого таза",
+        files=[_file("b1"), _file("v1", "video")],
+        parameters=(endo,),
+    )
+    caption = compose_delivery(_set(slot))[0].caption
+    assert "⚠️ Фолликулы не указаны" in caption
+    assert "⚠️ Эндометрий в заключении не указан" not in caption
+
+
+def test_a_complete_pelvic_scan_raises_no_warning() -> None:
+    endo = CollectedParameter(
+        name="Эндометрий", value="8", unit="мм", reference="", flag="normal"
+    )
+    foll = CollectedParameter(
+        name="Антральные фолликулы", value="5-8", unit="", reference="", flag="normal"
+    )
+    slot = _us(
+        "us_pelvis",
+        "УЗИ малого таза",
+        files=[_file("b1"), _file("v1", "video")],
+        parameters=(endo, foll),
+    )
+    caption = compose_delivery(_set(slot))[0].caption
+    assert "не указан" not in caption
+
+
+def test_anketa_album_names_its_pages_and_counts_them() -> None:
+    """EXACTLY one line. The hard-facts digest the ledger specifies beside it is
+    NOT DONE and closed — the questionnaire is never parsed (owner 2026-07-25)."""
+    msgs = compose_delivery(
+        _set(
+            _anketa([_file("a1", "photo"), _file("a2", "photo"), _file("a3", "photo")])
+        )
+    )
+    assert msgs[0].caption == "📋 <b>Анкета</b> — 3 листа"
+    assert msgs[0].items[0].display_filename == "Анкета — лист 1.jpg"
 
 
 def test_all_normal_summary_lists_categories() -> None:
@@ -296,7 +359,7 @@ def test_anketa_pack_always_last() -> None:
     a = _analysis("cbc", "Кровь", files=[_file("a1")], parameters=(_norm("Hb"),))
     anketa = _anketa([_file("pg1"), _file("pg2")])
     msgs = compose_delivery(_set(a, anketa))
-    assert msgs[-1].caption == "<b>Анкета</b>"
+    assert msgs[-1].caption == "📋 <b>Анкета</b> — 2 листа"
     assert [i.file_id for i in msgs[-1].items] == ["pg1", "pg2"]
 
 
