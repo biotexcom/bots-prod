@@ -683,3 +683,12 @@ the system; the manager is her only intermediary with the doctors.
   решение»). The engine's kind-filtered sweep (`_FORWARD_PENDING_SQL`,
   `kind IN ('approved','cure_first')`) is wrong VOCABULARY from fix-5 on; it
   reworks there — no interim kind-list patch (owner's no-interim-stubs rule).
+- **A scout ask rides with her analyses when they exist (owner 2026-07-26:
+  «запиши: если предварительные анализы были»).** A doctor-bound «можно
+  ей …?» question about a girl who has ALREADY submitted analyses carries ALL
+  the cycle's submissions + the prior doctor's conclusion verbatim — the same
+  package as a case-3 transition — so the doctor answers on the spot, incl.
+  «предварительно подходит» + «Досдать: …». No analyses on hand → the case-1
+  shape (card + passport only). The doctor-side view is identical for a scout
+  ask and a decided transition; the difference is manager-side only (the
+  program changes only on a confirmed switch).

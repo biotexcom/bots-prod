@@ -317,7 +317,15 @@ duplicate families (§ New components) — extraction lands FIRST.
 removed; a doctor's question lands IN the doctor-line accordion with the doctor's bold
 name; the answer thread accumulates there until the verdict replaces it; answers to
 pre-analysis questions close the action into the accordion — never a DM message);
-case-1 pre-analysis question flow (card+topic per F2-68 §1); case-3 program transitions
+case-1 pre-analysis question flow (card+topic per F2-68 §1; **owner 2026-07-26 «запиши:
+если предварительные анализы были»** — when the girl HAS submitted analyses by ask time,
+ANY doctor-bound question about her — a scout «можно ей …?» ask included, transition
+decided or not — carries them ALL beside the pinned card + passport: the cycle's
+submissions by dates + the prior doctor's conclusion verbatim when one exists, i.e. the
+same package as case-3; no analyses on hand → card + passport only, the original case-1
+shape. The doctor-side view is IDENTICAL for a scout ask and a decided transition — the
+difference is manager-side only: the program changes only on a confirmed switch. Today's
+`ask_doctor` sends card+passport only — fix-5 closes this); case-3 program transitions
 (brain gates by age/refusals — producer brain, polygon; code: auto-forward ALL documents
 + prior verdict verbatim + question to the NEW program's doctor; prior doctor line never
 touched; program shown as TEXT on card / icon in list; **owner 2026-07-26 EXPLICIT — role
