@@ -9,11 +9,17 @@ Sonnet-5-vs-Opus-4.8 bake-off. It replaces the deleted ф10 conveyor-2
 brain-polish phase (owner order 2026-07-21); the ф10 decision verbatims stay in
 memory `project_conveyor2_f10_brain_polish.md`.
 
-**THE RULE (owner 2026-07-21, applies to conveyors 1–4).** A finding that is
-fixed by BRAIN TEXT goes into this file — detailed, immediately, in the
-prescribed format — and the brain is NOT touched outside the Конвейер-5
-polygon (anti-reward-hack: no wording iteration without the frozen judge).
+**THE RULE (owner 2026-07-21; application order changed by owner 2026-07-26).**
+A finding that is fixed by BRAIN TEXT goes into this file — detailed,
+immediately, in the prescribed format — never applied ad hoc at find time.
 Only genuinely broken CODE is fixed at find time, as usual.
+**WHO APPLIES the bank (owner 2026-07-26):** the dedicated phase
+**conveyor-2-fix-6 «brain repair, conveyors 1+2»** (design §4.5b) applies this
+ENTIRE file to all brains after fix-5; texts are authored verbatim at its Plan
+(rider R1) and approved by the owner before Execute applies them. Конвейер-5
+afterwards is POLISH-ONLY: frozen-judge polygon runs, fixing only what the
+runs prove defective (anti-reward-hack: no wording iteration without the
+frozen judge stays in force there).
 
 **Entry format** — every new case records:
 - verbatim INPUT (the doctor's/manager's exact words, RU as spoken);
@@ -657,9 +663,10 @@ Owner verbatim (chat, 2026-07-26): «чёткое разделение роле�
 in full so the fix-5 Design writes first-try. The girl herself never appears in
 the system; the manager is her only intermediary with the doctors.
 - **Doctor-1's brain loses the donor-try decision.** The ф6 «doctor-driven
-  donor try» dialog (the donor-try block of
-  `ai/surfaces/doctor-operator/.claude/rules/1-observer.md`; engine tool
-  `record_donor_answer`, sink `EventDonorTrySink`) RETIRES at fix-5. A donor
+  donor try» dialog RETIRES: the engine tool `record_donor_answer` + sink
+  `EventDonorTrySink` are deleted at fix-5 (code); the donor-try block of
+  `ai/surfaces/doctor-operator/.claude/rules/1-observer.md` is removed at
+  fix-6 (brain text). A donor
   question NEVER goes to the surrogate doctor, a surrogacy question never to
   the donor doctor — no exceptions, not even a yes/no gate.
 - **The reject→donor path becomes F2-68 case-3:** the manager tells the

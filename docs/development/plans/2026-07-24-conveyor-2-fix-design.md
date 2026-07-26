@@ -1,4 +1,4 @@
-# conveyor-2-fix — design (5 phases over the acceptance fix ledger)
+# conveyor-2-fix — design (6 phases over the acceptance fix ledger)
 
 ## 1. Problem
 
@@ -6,8 +6,8 @@ The conveyor-2 live-acceptance campaign (2026-07-21..24) produced a single fix l
 `others/acceptance/conveyor-2/conveyor-2-fix.md` (1922 lines, F2-PRE1..F2-69) — where EVERY
 entry already carries the owner's decision. ~47 findings are CODE-class and must become
 shipped code; ~12 are BRAIN-class and already live in the Conveyor-5 case bank
-(`docs/development/conveyor-5-brain-case-bank.md`) per the standing rule (brains are not
-touched outside the polygon).
+(`docs/development/conveyor-5-brain-case-bank.md`); the bank is APPLIED by the dedicated
+brain phase fix-6 (owner 2026-07-26 — see §4.5b), the polygon then polishes.
 
 Decision drivers (owner, session 2026-07-24):
 - **Standardize** — many findings are explicitly «общее правило везде»: they must become
@@ -38,14 +38,15 @@ because F2-68 rewrites parts of F2-65: building them apart means building twice.
 weighted matrix — the option space was one-dimensional (granularity) and the owner decided
 directly.
 
-**Mode.** ONE design (this doc) serves all five phases — the ledger already carries the
+**Mode.** ONE design (this doc) serves all six phases — the ledger already carries the
 owner's per-finding decisions and F2-68 is the owner-closed design anchor. Each phase runs
 Plan → Execute → Post-work referencing this doc + the ledger; a new Design session happens
 only if a phase uncovers a genuine decision hole. (Foundation-design precedent:
 `2026-07-02-conduit-0-foundation-design.md`.)
 
 **Order.** fix-1 rails & belts → fix-2 group dialog → fix-3 lab board → fix-4 doctor
-delivery & cards → fix-5 manager card & four cases. Rails first because phases 2–5 ride
+delivery & cards → fix-5 manager card & four cases → fix-6 brain repair, conveyors 1+2
+(added by owner order 2026-07-26 — §4.5b; fix phases 1–5 stay code-only). Rails first because phases 2–5 ride
 them (retry, idempotency, file-type discipline, formatting boundary, guard triggers);
 lab before doctor because doctor delivery consumes what the lab collects (the UZI-video slot
 F2-56 must exist before the delivery album F2-55-доп-2 packs it).
@@ -104,16 +105,19 @@ owner approved 5 phases.
 | 2 | **fix-2 group dialog** — the F2-53 unified mechanism + its satellites | F2-06 · F2-12 · F2-45 · F2-49(route) · F2-52(seams) · F2-53 · F2-61 | 7 items, one XL |
 | 3 | **fix-3 lab board** — lab dates/topics/cards/routing/video slot | F2-28(«позже» texts) · F2-29 · F2-30 · F2-32 · F2-34(+доп) · F2-35 · F2-40 · F2-50 · F2-51 · F2-54 · F2-56(slot+gate) · F2-60(lab) | 12 items |
 | 4 | **fix-4 doctor delivery & cards** — dispatch, delivery format, doctor cards | F2-08 · F2-11 · F2-55-доп-2 · F2-56(delivery) · F2-57 · F2-58 · F2-59(doctor) · F2-60(doctor) · F2-62 · F2-64 · F2-67(verdict vocab) · F2-68(case-2 topic/delivery standards) | 12 items |
-| 5 | **fix-5 manager card & four cases** — card machine + F2-68 wiring | F2-24 · F2-33 · F2-37 · F2-39 · F2-41 · F2-42 · F2-43 · F2-44 · F2-59(manager) · F2-65 · F2-67(route) · F2-68(cases 1/3/4 + question accordion) | 12 items, two XL |
+| 5 | **fix-5 manager card & four cases** — card machine + F2-68 wiring (code only) | F2-24 · F2-33 · F2-37 · F2-39 · F2-41 · F2-42 · F2-43 · F2-44 · F2-59(manager) · F2-65 · F2-67(route) · F2-68(cases 1/3/4 + question accordion) | 12 items, two XL |
+| 6 | **fix-6 brain repair, conveyors 1+2** (owner 2026-07-26, §4.5b) — applies the ENTIRE case bank to all brains; Конвейер-5 becomes polish-only | the case bank in full: brain halves of F2-06/12/22/33/49/52/53/65/68 · F2-PRE1 · F2-14/15/19/20/31/36/48 · role-separation + preliminary teaching (2026-07-26) · conveyor-1 normalizer findings (selfheal 78 etc.) | 1 dedicated brain phase |
 
 Non-phase dispositions (completeness — every remaining ledger entry):
 - **Already fixed:** F2-05 (`0510223a`, live-proven) · F2-07 (harness).
 - **Closed, no action:** F2-PRE2 (harness) · F2-23 (downgraded — deploy-order constraint;
   row added to backlog «Pre-big-bang-deploy» block: lab NEVER ships before doctor) ·
   F2-25 (not a defect).
-- **Polygon-only (already in the case bank):** F2-PRE1 · F2-14 · F2-15 · F2-17 (incl. the
-  Sonnet→Opus builder switch — owner: «чинить НА ПОЛИГОНЕ») · F2-19 · F2-20 · F2-31 ·
-  F2-36 · F2-48 · brain halves of F2-06/12/22/33/49/52/53/65/68.
+- **Brain-class (in the case bank — APPLIED at fix-6, owner 2026-07-26; polygon polishes):**
+  F2-PRE1 · F2-14 · F2-15 · F2-19 · F2-20 · F2-31 · F2-36 · F2-48 · brain halves of
+  F2-06/12/22/33/49/52/53/65/68. Exception staying POLYGON: F2-17 — the Sonnet→Opus
+  builder switch (owner: «чинить НА ПОЛИГОНЕ», validated via the bake-off; a model choice,
+  not brain text).
 - **Deferred (F2-69):** six undiscussed topics (voice verdicts, fragment verdicts,
   conditional verdicts, doctor files, nurse/head-doctor roles, silence watchman vs new
   scheme) → polish / Conveyor-5.
@@ -326,13 +330,13 @@ same package as case-3; no analyses on hand → card + passport only, the origin
 shape. The doctor-side view is IDENTICAL for a scout ask and a decided transition — the
 difference is manager-side only: the program changes only on a confirmed switch. Today's
 `ask_doctor` sends card+passport only — fix-5 closes this); case-3 program transitions
-(brain gates by age/refusals — producer brain, polygon; code: auto-forward ALL documents
+(brain gates by age/refusals — producer brain, taught at fix-6; code: auto-forward ALL documents
 + prior verdict verbatim + question to the NEW program's doctor; prior doctor line never
 touched; program shown as TEXT on card / icon in list; **owner 2026-07-26 EXPLICIT — role
 separation is absolute**: the ф6 donor-try node RETIRES here — engine tool
 `record_donor_answer` (`apps/doctor/mcp_tools_donor.py`) + `EventDonorTrySink`
 (`apps/potential/adapters/donor_try_sink.py` + its provider) + the doctor-1 brain's
-donor-try dialog [polygon duty]; a donor question NEVER reaches the surrogate doctor nor
+donor-try dialog [brain text removed at fix-6]; a donor question NEVER reaches the surrogate doctor nor
 vice versa, not even as a yes/no gate; the forward package is ALL of the cycle's
 submissions — the `donor_slice` filter (`apps/lab/adapters/collected_set.py:44`) retires
 with the node; see §4.6 last row); case-4 queen (full combined
@@ -349,6 +353,29 @@ brain never switches programs/dispatches (enforced by tool gating — proposals 
 Case-bank duties: producer transition-gate dialogs (entry exists as F2-65/F2-68 anchors —
 verify contract-complete); the question-accordion voice.
 
+### 4.5b fix-6 — brain repair, conveyors 1+2 (added by owner order 2026-07-26)
+
+**Scope: ALL brain work, one dedicated phase after fix-5; fix phases 1–5 stay code-only.**
+Applies the ENTIRE case bank (`docs/development/conveyor-5-brain-case-bank.md`) to every
+brain it names:
+- **doctor-operator** — the donor-try dialog REMOVED (role separation, §4.6 last row);
+  «предварительно подходит» + «Досдать» composition taught (two situations only, prior
+  verdict irrelevant); scout-ask answering over the full package; all accumulated doctor
+  cases (fabrications, resurrections, taxonomy leaks, marker order…).
+- **producer** — the case-3 transition-gate dialog (refusal/age doors, «объединить или
+  полный переход?»), scout-ask flow, accumulated producer cases.
+- **lab-operator** — its accumulated cases + engine-contract entries.
+- **potential-normalizer** — the conveyor-1 findings (e.g. the numbered-list threshold
+  self-contradiction, selfheal 78).
+Texts are authored VERBATIM at this phase's Plan (rider R1) and land for the OWNER's
+approval before Execute applies them — `ai/**` stays his button (CLAUDE.md doors); this
+phase exists by his 2026-07-26 order. Stated dev-window fact (do NOT «fix» ad hoc): between
+fix-5 (new code) and fix-6 (brains taught) the dev stand runs new code with old brain
+texts — e.g. the doctor-1 brain still names the deleted donor-try tool; acceptable,
+dev-only, the big-bang deploy comes after; fix-6 follows fix-5 immediately.
+**Конвейер-5 afterwards is polish-only:** frozen-judge polygon runs over the repaired
+brains, fixing only what the runs prove defective.
+
 ### 4.6 Reconciliation table (the no-contradictions gate)
 
 | Conflict | Reconciled truth |
@@ -364,7 +391,7 @@ verify contract-complete); the question-accordion voice.
 | F2-16(a) engine reorder vs F2-46(2) displaced-CONFIRM tolerance | One implementation in fix-1 item 5 (parse-first, then tolerance, then display-strip). |
 | F2-56 mandatory video vs LAB2d UZI slotting design | Video becomes a mandatory panel position; LAB2d design is the mechanism, F2-56 the policy. |
 | F2-01 page-once vs F2-29 watchman | Same «one problem — one page» standard; two appliers. |
-| ф6 donor-try node (doctor-1 pronounces the donor try; `donor_slice` forward; kind-filtered sweep) vs F2-68 cases 3–4 role separation | F2-68 wins — made EXPLICIT by owner in chat 2026-07-26: a donor question NEVER reaches the surrogate doctor (nor vice versa); the ф6 node (`record_donor_answer` + `EventDonorTrySink` + the doctor-1 brain donor-try dialog [polygon]) RETIRES at fix-5; transition/queen forwards carry ALL cycle submissions + the prior verdict verbatim (`donor_slice` retires); the queen sweep fires after ANY verdict incl. `preliminary_approved` — resolves fix-4's open donor-forward decision; NO interim kind-list patch (no-stubs rule — closes at fix-5 by design). Brain half: case-bank entry 2026-07-26. |
+| ф6 donor-try node (doctor-1 pronounces the donor try; `donor_slice` forward; kind-filtered sweep) vs F2-68 cases 3–4 role separation | F2-68 wins — made EXPLICIT by owner in chat 2026-07-26: a donor question NEVER reaches the surrogate doctor (nor vice versa); the ф6 node (`record_donor_answer` + `EventDonorTrySink` [code, fix-5] + the doctor-1 brain donor-try dialog [brain text, fix-6]) RETIRES; transition/queen forwards carry ALL cycle submissions + the prior verdict verbatim (`donor_slice` retires); the queen sweep fires after ANY verdict incl. `preliminary_approved` — resolves fix-4's open donor-forward decision; NO interim kind-list patch (no-stubs rule — closes at fix-5 by design). Brain half: case-bank entry 2026-07-26. |
 
 **Ledger intake rule (live ledger).** The acceptance campaign continues; any NEW F2 entry
 after this design gets a phase-assignment line in its Status, and every phase's Plan opens
@@ -391,11 +418,16 @@ with a ledger-delta sweep (entries newer than 2026-07-24 → assign or defer exp
 
 ### 4.8 Brain-text protocol
 
-The standing rule holds: brains change ONLY at the Conveyor-5 polygon. What each fix phase
-OWES the case bank is the finalized CONTRACT text for every engine mechanism it ships
-(listed per phase above as «case-bank duties») — recorded in the same phase, so the
-polygon applies wording against true, current engine behaviour and meets zero
-contradictions. The reconciliation table (§4.6) is the polygon's cross-check input.
+REPLACED by owner order 2026-07-26 (was: «brains change ONLY at the Conveyor-5 polygon»).
+The new order: fix phases 1–5 stay CODE-only; ALL brain repair — the mechanics' brain
+pieces AND the accumulated case bank of conveyors 1+2 — lands at the dedicated phase
+fix-6 (§4.5b); Конвейер-5 afterwards POLISHES against the frozen judge, fixing only what
+its runs prove defective. Unchanged: what each fix phase OWES the case bank is the
+finalized CONTRACT text for every engine mechanism it ships (listed per phase above as
+«case-bank duties») — recorded in the same phase, so fix-6 applies wording against true,
+current engine behaviour and meets zero contradictions. Findings are still recorded into
+the bank AT FIND TIME, never applied ad hoc mid-phase. The reconciliation table (§4.6) is
+fix-6's and the polygon's cross-check input.
 
 ## 5. Grill results (pre-mortem, design-grill mode)
 
@@ -447,8 +479,9 @@ RetryAfter only — `group_sender.py:496-510`; ClaimGuard shape — `claim_guard
 
 ## 7. Out of scope
 
-- Every brain-text change — Conveyor-5 polygon (case bank is the carrier), including the
-  Sonnet→Opus builder switch (F2-17, owner: polygon validates via the bake-off).
+- Brain-text changes inside fix phases 1–5 (code-only phases; ALL brain repair = fix-6,
+  §4.5b — owner 2026-07-26). Still polygon-only: the Sonnet→Opus builder switch (F2-17,
+  owner: «чинить НА ПОЛИГОНЕ», validated via the bake-off).
 - F2-69's six deferred topics; the re-collection / re-testing («досдача») mechanics
   (Conveyors 3–4).
 - F2-23: no code — deploy-order row in the backlog pre-deploy block.
