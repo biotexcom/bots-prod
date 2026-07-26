@@ -1,162 +1,113 @@
-# Ledger — conveyor-2-fix-4 · Plan session RE-RUN on Opus 5 (2026-07-25)
+# Ledger — conveyor-2-fix-4 · Execute session (2026-07-25/26, Opus 5)
 
-Stage: Plan for fix-4 «doctor delivery & cards» (`dev-plan`), **re-run**. The
-first Plan pass (`bcb9242d`) was authored on `claude-sonnet-5`, which violates
-the owner's stage-model policy of 2026-07-25 (Design + Plan + Execute → Opus 5).
-The owner asked for verification, then a rewrite. Verification method + evidence
-are in the session report; the plan's own §0 records what the rewrite changed.
-Main checkout on `master`, no worktree (single active session).
+Stage: Execute for fix-4 «doctor delivery & cards» (`dev-execute`), 15 tasks
+from `docs/development/plans/2026-07-24-conveyor-2-fix-4-plan.md`. Main checkout
+on `master`, no worktree, no subagents (house rule). The previous session's Plan
+ledger lives in commit `3c5c3007`.
 
 ## Step ledger
 
-- [x] Step 1: DONE — read in full, before touching the prior draft: the design
-  (`2026-07-24-conveyor-2-fix-design.md` §§1-7), the FULL acceptance ledger
-  (`others/acceptance/conveyor-2/conveyor-2-fix.md`, all 1921 lines in five
-  reads — not only the fix-4 entries, so the reconciliation chain F2-59 →
-  F2-65 → F2-67 → F2-68 was read in its own order), the hand-off, the backlog,
-  and the source: `apps/doctor/services/board_service.py` (1510 lines, in
-  full), `delivery.py`, `models/{snapshot,enums}.py`,
-  `features/board/{render,templates,card_ops}.py`, `adapters/doctor_link.py`,
-  `libs/doctor_link/__init__.py`, `libs/lab_link/__init__.py`,
-  `libs/telegram/{board_card,media_albums}.py`,
-  `apps/lab/adapters/collected_set.py`, `apps/lab/features/board/panels.py`,
-  `apps/potential/.../verdict_plan_hint.py`.
-  look-back: I deliberately read the CODE before the prior draft, so my model
-  of the system was formed independently and could not inherit its anchors.
-  That ordering is what surfaced the F2-58 error (§0.1) — reading the prior
-  draft first would have made its "no data source" claim the default. What I
-  missed on the first pass and caught later: the lab's already-shipped
-  `checklist_blocks`/`card_caption`, found only by the §6 gate's own grep.
+- [x] Step 1: DONE — `superpowers:executing-plans` invoked; the plan read IN FULL
+  (1829 lines, three reads), plus the hand-off, the ledger rows the plan cites
+  (F2-55-доп-2 L1323-1411, F2-57, F2-59, F2-60, F2-62, F2-08), and the code each
+  task names. `git log` checked for already-done tasks: none — the phase started
+  at `3c5c3007` with zero source commits. One todo per task (15).
+  look-back: I re-derived the plan's own §1.2 file:line claims as I touched each
+  file rather than trusting them; every one held. What I did NOT do up front —
+  and should have — was check the plan's BLAST-GREPs myself before starting T3;
+  re-running its own grep command found three consumers the plan had missed
+  (below), so the lesson is that a plan's enumeration is a starting point, not a
+  finished list.
 
-- [x] Step 2: DONE — skill audit. READ IN FULL this session:
-  `error-handling-patterns`, `structured-logging`, `python-testing-strategies`,
-  `python-idioms` (§§1-4 full, remainder skimmed for the anti-pattern table).
-  Consulted for a specific fact: `telegram-features` (album/caption limits —
-  the binding numbers were then proven against repo constants + the installed
-  package rather than taken from the skill). N/A with proof, not laziness:
-  `postgres-patterns` (no task touches SQL — every new field is additive
-  jsonb; the falsifiable proof is `tests/libs/test_migrate_fresh_db.py:77`
-  `applied == 48`, cited in the plan), `async-python-patterns` (no task adds a
-  background task or watchman — checked task by task), `redis-patterns`,
-  `fastapi-patterns`, `docker-patterns`, `python-performance`. SKIPPED per the
-  skill's own carve-out: `tighten-types`, `try-except` (Execute-time audits).
-  `dry`: all six shards read.
-  look-back: reading the two global skills surfaced TWO stale-global-vs-project
-  conflicts I recorded rather than silently resolving — `structured-logging`
-  says "no PII" where `logging.md` §2 deliberately logs it, and
-  `python-testing-strategies` documents `asyncio_mode="strict"` + Supabase
-  where this repo is `auto` + asyncpg. Both are written into the plan's audit
-  trail with the project rule winning, and surfaced to the owner as findings.
+- [x] Step 2: DONE — TDD per task, `superpowers:test-driven-development`. Every
+  task ran RED → GREEN → regression; the two whose RED could not be produced by
+  a new test alone were PROVEN red by stashing the source and re-running
+  (`git stash push apps/doctor/services/board_service.py` →
+  `doctor_card_copy_lost` absent → pop; same for the lab half). T10's two guards
+  were declared expected-GREEN in the plan and were green on the first run, so
+  fix-1's idempotency layer did close that gap — recorded, not dressed up.
+  Domain skills read for the files touched: `error-handling.md`, `logging.md`,
+  `templates.md`, `testing.md`, `architecture.md`, `database.md` (all
+  auto-loaded rules, in context in full) + the `dry` cards for every component
+  reused (`board_card`, lab `card_ops`, `media_albums`, `dm_files`). `context7`
+  NOT invoked: this phase adds no library — the one external fact it leans on
+  (`FSInputFile(path, filename=…)`) was proven against the installed aiogram by
+  the Plan and re-proven here by a passing test that names a file.
+  look-back: the RED-by-stash trick is the honest way to prove a test that was
+  written after its implementation. I used it twice; a third case (T13's
+  category map) I did NOT stash because the module did not exist at all, so the
+  ImportError was the RED.
 
-- [x] Step 3: DONE — best-solution + reuse study. **External-API ledger** (plan
-  §3) proven per dep, not recalled: `aiogram` **3.29.1** and
-  `FSInputFile(path, filename=None, chunk_size=65536)` via
-  `inspect.signature` on the installed package; the album/caption limits
-  (2–10 items, **1024-char caption**, no `reply_markup` on an album) via the
-  repo's own pinned constants (`libs/telegram/dm_files.py:31`,
-  `libs/flows/group_confirm.py:40`, `libs/flows/brain_dialog.py:84`,
-  `tests/mock_server/validators.py:23`, `board_service.py:100`) plus the
-  owner's live ПРОБЫ 1–7; `BlobStore` by re-reading its two existing call
-  sites. **Reuse:** all six dry shards read; probe re-run for the four
-  genuinely new concepts (caption overflow, category grouping, crosscheck,
-  twin recreate) — output quoted in plan §2.6, build-new honest for all four.
-  look-back: the caption-limit verification is what produced the plan's
-  biggest single addition (Task 12). I went looking for the limit because the
-  new summaries are long, not because anything told me to — the prior draft
-  never asked the question. What I did twice: measured the panel item counts
-  twice (once by grep, once by importing `PANEL_ITEMS`) — the second was worth
-  it, it corrected 34 → 35/37/12 and confirmed the owner's «28 позиций».
+- [x] Step 3: DONE — every completion gate ran `uv run pytest tests/` FRESH and
+  UNPIPED (the full suite, per testing.md §1: enumerated subsets are banned as
+  "the" command), reading the exit summary line. Final: **7940 passed, 2
+  skipped, 1 xfailed**. `ruff check` + `ruff format` + `mypy` on every changed
+  file at every commit; `mypy apps/ libs/` clean over 631 source files. Two
+  surprises were root-caused, not patched: the clock-freeze drift-lock fired on
+  a COMMENT of mine that named `business_today()` (reworded the comment — the
+  guard greps prose it cannot distinguish from code), and the action-icon
+  drift-lock fired on emoji in a docstring (same class).
+  look-back: I never claimed green from a subset. The one place I nearly did was
+  after T11, where `tests/apps/doctor/` was green while the shard drift-lock in
+  `tests/tooling/` was red — the full-suite rule caught it.
 
-- [x] Step 4: DONE — design re-review for completeness. Walked design §4.4's
-  twelve items against the ledger's own text and the code. Gaps closed at Plan
-  rather than deferred: the doctor status-line vocabulary does not exist (F2-60
-  §5 — authored in plan §2.2); the three-block checklist does not exist on the
-  doctor side (§3 — Task 2, mirroring the lab); `PanelItem` has no category
-  (F2-55-доп-2 — the full map authored in plan §2.3); the анкета is unparsed,
-  so its digest and four of the eight F2-58 checks have no data source (plan
-  §2.4). No design hole found — every gap was a Plan-level under-specification,
-  so no return to Design was warranted.
-  look-back: I checked whether the F2-58 finding was a DESIGN hole (which would
-  mean stopping and returning to Design per the skill) and concluded it is not
-  — the design says "8 corpus-backed checks" and delegates the split to Plan;
-  the owner's decision is only needed for whether to BUILD the missing data
-  path, which is a scope question for him, not a design contradiction.
+- [x] Step 4: DONE — 19 commits, one per green task plus the plan amendment, the
+  T6 prose sweep, the two Step-6 audits and this close. `git log --oneline
+  3c5c3007..HEAD` is the progress ledger: T1 `287fb7db` · plan amendment
+  `f49cf369` · T2 `4a4da5fc` · T3 `612263e8` · T4 `d249f6e5` · T5 `4eb87ed4` ·
+  T6 `707afa47` + sweep `ec3f2433` · T7 `9155c459` · T8 `308b2ce4` · T9
+  `66421fd8` · T10 `fe52a3dc` · T11 `80f77686` · T12 `52751aa4` · T13
+  `02ec658a` · T14 `c60434a7` · T15 `38fe1795` · Step 6 `792525c8` + `690ac7b1`.
+  look-back: every commit message carries its own evidence line (the command and
+  its result), so a reader after a compaction can trust the history without
+  re-running anything.
 
-- [x] Step 5: DONE — plan written to
-  `docs/development/plans/2026-07-24-conveyor-2-fix-4-plan.md` (~1900 lines,
-  replacing the Sonnet draft at the same path). 16 tasks, dependency-ordered,
-  each with exact files, full signatures, RED/GREEN steps with run commands and
-  expected outcomes, Definition of Done, logging and rollback. Per rider R1
-  every RU/UZ string the phase owes is written verbatim (§2.2 status lines,
-  §2.3 category map, Tasks 13/14 caption shapes) so Execute never authors
-  wording.
-  look-back: I split the prior draft's 15 tasks into 16 by promoting the
-  caption-length rule to its own task — it is a transport-level mechanism that
-  two other tasks depend on, and burying it inside a formatting task would have
-  let Execute skip it.
+- [x] Step 5: DONE — ONE divergence found and handled by amending the PLAN
+  FIRST, in its own commit (`f49cf369`), before writing any code: the plan's
+  `checklist_blocks(cs, labels)` fallback is the ONLY production path (the 📋
+  handler passes `cs=None` unconditionally, `handlers.py:92`), and the doctor may
+  not import `apps/lab`'s panel table to map a label back to its kind — so the
+  kind is now persisted WITH the label (`ChecklistEntry`). Three smaller,
+  in-task divergences are recorded in their own commit bodies rather than the
+  plan: `question_caption` stays in `render.py` instead of being inlined into
+  the service (same bytes, escaping stays in the render layer); `_post_board_card`
+  now reads the `CaseHeader` instead of the `CollectedSet` (the F2-62 recreate
+  path holds no collected set); `libs/telegram/group_sender.py` — a file the plan
+  did not name — widened three parameter types to `InputFile | str`, which is
+  what aiogram already accepts (type-only, no behaviour).
+  look-back: the plan-amendment rule earned its keep. Writing the amendment
+  forced me to state WHY the fallback mattered, and that sentence is what made
+  the `ChecklistEntry` design obvious.
 
-- [x] Step 6: DONE — self-verify gate run, all 16 items PASS/N-A, block appended
-  to the plan. **The gate found one real omission in my own draft** (recorded
-  in the REUSE-CATALOG line, not hidden): I proposed a doctor `checklist_blocks`
-  without noticing fix-3 already shipped the identical rule on the lab side
-  (`apps/lab/features/board/intake_render.py:146-155`) and that its
-  `card_caption` already solves caption budgeting. Fixed in three places —
-  §2.6's table, Task 2's interface (MIRROR + anti-drift test), Task 12's
-  explicit "why the doctor SPLITS where the lab SHORTENS". Also fixed: one
-  code snippet at 94 columns (over the 88 lint budget) rewritten to a type alias.
-  look-back: the gate earned its keep — that omission would have shipped a
-  silent second implementation of a rule the lab already owns. The lesson for
-  next time is that a grep for the FUNCTION NAME I intend to create is a cheap
-  pre-flight check I did not run until the gate forced it.
+- [x] Step 6: DONE — `tighten-types` (one real tightening: the doctor spelled
+  the file-kind Literal inline in four places while `libs.models.enums.FileKind`
+  existed; `_FILE_EXT` is now key-typed) then `try-except` (no change needed —
+  the phase's two new blocks each wrap ONE call, `blob.download` and the
+  `DoctorVerdictKind(value)` constructor whose ValueError IS its validation API;
+  the card_ops catches were not widened, they now REPORT instead of swallowing).
+  Both in `792525c8`. NOT a mechanical-move phase → `/prove-pure-move` correctly
+  skipped. **Doc skills invoked:** `harden-skill/spec-template.md` — READ IN FULL
+  via the Read tool, then its self-review gate run over every file synced:
+  `docs/system/apps/doctor/core.md` · `verdict.md` · `logging-events.md` ·
+  `docs/system/apps/lab/general-board.md` · `logging-events.md` (+ the generated
+  `FEATURES.md`). `user-template.md` N/A — this phase changed no manager-facing
+  skill (`ai/surfaces/qa-assistant/**` untouched); `brain-template.md` N/A — no
+  `ai/**` edit (brains change only at the Conveyor-5 polygon). Retired-behaviour
+  sweep (`690ac7b1`): 15 marker phrases greped across code + specs + skills; 11
+  came back 0, and 4 real stale PROSE claims survived the symbol-level sync
+  («posted + pinned» in verdict.md's description, its Screens row, the generated
+  FEATURES.md, and a logging row) — all rewritten.
+  look-back: the sweep is what the symbol re-grep cannot do, exactly as the rule
+  says. My T15 pass checked that every cited symbol EXISTS and still missed four
+  sentences claiming the old world. I also caught two of my own template
+  violations on re-read (a bare-RU owner quote, and RU caption fragments without
+  their UZ mirrors — now covered by one convention note pointing at the
+  templates module).
 
-- [x] Step 7: DONE — test scope confirmed: `pytest tests/` is the one canonical
-  command (testing.md §1); per-task narrow `-k` runs are named for the
-  edit-run loop only, and every task's regression step widens to a subtree.
-  look-back: verified the per-task commands name real files — three are marked
-  "created by this task" (`test_card_ops.py`, `test_analysis_categories.py`,
-  `test_crosscheck.py`), each confirmed absent today via `find`.
-
-- [x] Step 8: DONE — this ledger, then the hand-off update (`NEXT: Execute`),
-  the backlog row, and the finish commit.
-  look-back: the hand-off's GOTCHAS from the Sonnet session were re-checked
-  against this plan rather than copied — the ones that survive are carried,
-  the ones this rewrite invalidates (the F2-58 "checks 4/5 NOT DONE" line and
-  the "15 tasks" count) are corrected in place.
-
-## Closing round — owner review of the written plan (same session)
-
-The owner reviewed the finished plan in chat and cut scope. Recorded here because
-the plan's own §0 explains WHAT changed, not WHY the review found it.
-
-- **F2-58 collapsed from 3 shipping checks to 1.** IUD cancelled («ни то и не
-  другое не писать ни спираль ни кесарево») despite being proven implementable
-  on live protocols; the blank-date checks cancelled because **I had misread the
-  ledger row that justified them** — its cited live case 758643 is the doctor
-  catching a contradiction in the girl's BIRTH dates written on the paper
-  questionnaire, nothing to do with lab form dates. I planned from the row's
-  left-hand label without opening the case it cited.
-- **Questionnaire parsing cancelled outright** («удали 6 фикс … и вообще забудь
-  за анкету»), so F2-58 checks 2/3/4/7 and the hard-facts digest are CLOSED, not
-  deferred. The `conveyor-2-fix-6` backlog row created earlier this session was
-  deleted (`97dab51c`).
-- **Consequence:** the separate crosscheck task was deleted, plan is 15 tasks
-  (`97b93341`). The single survivor is two warning lines inside Task 14.
-- **Language defect fixed** (`6456ab0c`): the plan's own prose used Russian
-  domain nouns inside English sentences. 211 Cyrillic lines → 184; what stays is
-  only what CLAUDE.md exempts (user-facing `_t(ru, uz)` strings, the category
-  table, the owner's «verbatim» quotes, ledger grep keys).
-- **Process defect, mine:** four backlog edits followed a single «запишешь как
-  фикс 6». One instruction is not a licence for a batch — the owner's standing
-  rule is one artefact per «делай». Those commits are moot now (the row is gone),
-  but the habit is the finding.
-
-## Self-heal observation
-
-The stage-model policy (`memory: project_stage_model_split_opus5`, owner
-2026-07-25) has **no mechanical guard**: the Sonnet Plan session ran a full
-stage on the wrong model and nothing noticed — not a hook, not a gate, not the
-hand-off. It was caught only because the owner asked. A `SessionStart` check
-that compares the resolved model against the stage named in the phase hand-off's
-`NEXT:` line would have blocked it in one line of output. Hooks are the owner's
-button (`selfheal.md` doors table), so this is a PROPOSAL, journalled here and
-surfaced in the session report — not applied.
+- [x] Step 7: DONE — this ledger, then the hand-off (`NEXT: Post-work`) + the
+  backlog row, committed together (pre-authorized), then `/clear`. No merge, no
+  PR, no deploy — the Post-work chain owns those.
+  look-back: what I owe the owner in the chat is the findings table, including
+  the two decisions only he can make (the donor-forward sweep for the new verdict
+  kind, and the ultrasound zone names printing as full panel labels). Neither is
+  a blocker; both would otherwise be invisible to him, since he reads only chat.
