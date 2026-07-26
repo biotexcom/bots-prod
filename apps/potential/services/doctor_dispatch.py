@@ -71,10 +71,12 @@ HAVING max(ce.created_at) < $1
 """
 
 # ф6 T8 — the §4.1-5 forward guarantee: a surrogate_donor girl whose latest d1
-# verdict is a non-reject (approved/cure_first) but who has NO sent_to_doctor
-# (duty=donor_verdict) newer than that verdict. The reject→donor-try forward is
-# fired directly by record_donor_answer (T7); this sweep is the belt for the
-# automatic non-reject forward (same C6 no-new-index rule as _PENDING_SQL).
+# verdict is a non-reject (approved / cure_first / preliminary_approved — owner
+# 2026-07-26; fix-5 widens to ANY verdict per F2-68 case-4) but who has NO
+# sent_to_doctor (duty=donor_verdict) newer than that verdict. The
+# reject→donor-try forward is fired directly by record_donor_answer (T7); this
+# sweep is the belt for the automatic non-reject forward (same C6 no-new-index
+# rule as _PENDING_SQL).
 _FORWARD_PENDING_SQL = """
 SELECT dv.contact_id,
        max(dv.created_at) AS verdict_at
@@ -82,7 +84,7 @@ FROM call_bot.candidate_events dv
 WHERE dv.event_type = 'doctor_verdict'
   AND dv.payload->>'duty' = 'surrogate_verdict'
   AND dv.payload->>'program' = 'surrogate_donor'
-  AND dv.payload->>'kind' IN ('approved', 'cure_first')
+  AND dv.payload->>'kind' IN ('approved', 'cure_first', 'preliminary_approved')
   AND NOT EXISTS (
       SELECT 1 FROM call_bot.candidate_events s
       WHERE s.contact_id = dv.contact_id
@@ -585,9 +587,7 @@ class DoctorDispatchService:
         )
         return "secondary" if is_retake else "primary"
 
-    async def _already_sent(
-        self, contact_id: int, send_id: int, duty: str
-    ) -> bool:
+    async def _already_sent(self, contact_id: int, send_id: int, duty: str) -> bool:
         row = await self._pool.fetchval(
             "SELECT id FROM call_bot.candidate_events "
             "WHERE contact_id=$1 AND event_type='sent_to_doctor' "

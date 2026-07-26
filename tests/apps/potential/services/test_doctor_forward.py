@@ -35,7 +35,8 @@ async def _seed_contact(pool: asyncpg.Pool, program: str) -> int:
 async def _seed_primary_send(pool: asyncpg.Pool, contact_id: int, send_id: int) -> None:
     await pool.execute(
         "INSERT INTO call_bot.candidate_events "
-        "(contact_id, event_type, payload, created_by) VALUES ($1,'sent_to_doctor',$2,0)",
+        "(contact_id, event_type, payload, created_by) "
+        "VALUES ($1,'sent_to_doctor',$2,0)",
         contact_id,
         {"send_id": send_id, "duty": "surrogate_verdict", "case_id": 1, "round_no": 1},
     )
@@ -114,9 +115,7 @@ async def test_forward_supplement_has_doctor_name_motivation_plan(
     assert "пересдать мазок" in supp
 
 
-async def test_forward_is_idempotent(
-    test_pool: asyncpg.Pool, cleanup_pg: None
-) -> None:
+async def test_forward_is_idempotent(test_pool: asyncpg.Pool, cleanup_pg: None) -> None:
     cid = await _seed_contact(test_pool, "surrogate_donor")
     await _seed_primary_send(test_pool, cid, 10)
     dispatcher = _dispatcher()
@@ -150,6 +149,31 @@ async def test_sweep_forwards_missing_donor_verdict(
             "program": "surrogate_donor",
             "motivation": "ok",
             "plan": [],
+        },
+    )
+    svc = DoctorDispatchService(test_pool, _dispatcher())
+    await svc.run_sweep_once()
+    assert len(await _donor_rows(test_pool, cid)) == 1
+
+
+async def test_sweep_forwards_a_preliminary_approved_verdict(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    """Owner 2026-07-26: «предварительно одобрена» is a non-reject — the belt
+    re-sends her like approved/cure_first (fix-5 widens to ANY verdict)."""
+    cid = await _seed_contact(test_pool, "surrogate_donor")
+    await _seed_primary_send(test_pool, cid, 10)
+    await test_pool.execute(
+        "INSERT INTO call_bot.candidate_events "
+        "(contact_id, event_type, payload, created_by, created_at) "
+        "VALUES ($1,'doctor_verdict',$2,0, now() - interval '5 minutes')",
+        cid,
+        {
+            "duty": "surrogate_verdict",
+            "kind": "preliminary_approved",
+            "program": "surrogate_donor",
+            "motivation": "предварительно подходит",
+            "plan": [{"step": "analyses", "text": "АМГ"}],
         },
     )
     svc = DoctorDispatchService(test_pool, _dispatcher())
