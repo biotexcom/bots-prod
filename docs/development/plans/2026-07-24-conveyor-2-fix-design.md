@@ -333,7 +333,11 @@ words, clipped only to the 200-char callback-answer transport limit:
 **Track B — four cases (F2-68):** question mechanism reworked (💬 counters/unread marks
 removed; a doctor's question lands IN the doctor-line accordion with the doctor's bold
 name; the answer thread accumulates there until the verdict replaces it; answers to
-pre-analysis questions close the action into the accordion — never a DM message);
+pre-analysis questions close the action into the accordion — never a DM message;
+**owner 2026-07-26: the OPEN question line carries the same growing day counter as the
+doctor wait line** — «🔵 🥼 23 июл. вопрос врачу 7 дн.», no counter on the ask day,
+mirroring `waiting_conclusion` / `waiting_conclusion_days` in shape — today
+`build_question_line` shows the bare ask date forever);
 case-1 pre-analysis question flow (card+topic per F2-68 §1; **owner 2026-07-26 «запиши:
 если предварительные анализы были»** — when the girl HAS submitted analyses by ask time,
 ANY doctor-bound question about her — a scout «можно ей …?» ask included, transition
