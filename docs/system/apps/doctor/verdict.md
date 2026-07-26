@@ -1,5 +1,5 @@
 # System — doctor verdict (conveyor-2-verdict, ф5 + group engine ф5а + observer f7)
-Technical twin of the verdict flow: the doctor pronounces IN WORDS in the girl's topic — the silent-observer brain classifies the batch (no kind buttons since f7), raises a confirm proposal, the ✅ press is matrix-gated per decision kind + code-verified cited author, `record_response` enforces the kind-dependent invariants (policy B), the `doctor_verdict` event carries motivation + evidence, the pinned normalized verdict posts, and the manager card closes its blue line. Source of truth: `apps/doctor/` + `apps/potential/services/track_state/compute_doctor_{1st,2nd}.py`.
+Technical twin of the verdict flow: the doctor pronounces IN WORDS in the girl's topic — the silent-observer brain classifies the batch (no kind buttons since f7), raises a confirm proposal, the ✅ press is matrix-gated per decision kind + code-verified cited author, `record_response` enforces the kind-dependent invariants (policy B), the `doctor_verdict` event carries motivation + evidence, the normalized verdict posts as an ordinary topic message (never pinned since fix-4), and the manager card closes its blue line. Source of truth: `apps/doctor/` + `apps/potential/services/track_state/compute_doctor_{1st,2nd}.py`.
 Cross-links: `system/apps/doctor/core.md`, `system/apps/doctor/observer.md` (the f7 proposal lifecycle), `system/apps/doctor/logging-events.md`, `system/libs/flows/topic-turns.md`, `system/apps/potential/track-b.md`, `system/apps/potential/events-catalog.md`.
 
 ## Screens ↔ files
@@ -13,7 +13,7 @@ Cross-links: `system/apps/doctor/core.md`, `system/apps/doctor/observer.md` (the
 | The batched brain turn (one per burst) | `apps/doctor/features/dialog/runner.py::build_doctor_batch_runner` |
 | ✅ on a proposal — resolve row → matrix gate → commit under the topic lock | `apps/doctor/features/dialog/handlers.py::on_doctor_confirm` |
 | ◀ cancel — drafts deleted, dialog closed, fate `cancelled` | `…::on_doctor_cancel` |
-| The posted + pinned normalized verdict | `apps/doctor/services/board_service.py::commit_verdict_surface` |
+| The posted normalized verdict (unpinned — fix-4 F2-59 §1) | `apps/doctor/services/board_service.py::commit_verdict_surface` |
 | Caption tail (`· 🟢 Подходит` …) | `apps/doctor/features/board/render.py::verdict_tail` |
 | Topic-title glyphs (`🟢🤒🧪` / `🔴`) | `…::verdict_glyphs` + `…::topic_title(glyphs=…)` |
 | Manager card — the bare close of the blue line | `apps/potential/features/potential_pipeline/render/track_b_doctor_1st_line.py::build_doctor_1st_lines` |
