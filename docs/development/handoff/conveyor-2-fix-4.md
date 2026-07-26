@@ -80,13 +80,16 @@ where the behaviour changed most).
   NEXT verdict kind fails a test instead of paging the error topic.
 
 ## NOT DONE / residual (mandatory)
-- **Two owner decisions are open** (both in the session's findings table, neither blocking):
-  (1) should a `preliminary_approved` verdict trigger the surrogate_donor→donor-doctor forward
-  sweep (`apps/potential/services/doctor_dispatch.py:85`, SQL `kind IN ('approved','cure_first')`)?
-  Left OUT — conservative, and unreachable until the polygon teaches the brain the kind.
-  (2) ultrasound zone names print as full panel labels («УЗИ почек и мочевого пузыря») where the
+- **One owner decision is open** (from the session's findings table, non-blocking):
+  ultrasound zone names print as full panel labels («УЗИ почек и мочевого пузыря») where the
   owner's mock-up shows short forms («Почки»). No short-name source exists in the data and
   Execute may not author wording (rider R1).
+- **The donor-forward decision is RESOLVED (owner in chat, 2026-07-26):** the queen forward
+  fires after ANY doctor-1 verdict (F2-68 case-4), so the sweep's kind list is wrong
+  vocabulary, not one kind short. It reworks at fix-5 together with the ф6 donor-try node
+  retirement (role separation — design §4.5 Track B, §4.6 last row, case-bank entry
+  2026-07-26); NO interim kind-list patch per the owner's no-interim-stubs rule. Post-work
+  owes nothing here.
 - **The brain's STATE plan list does not name WHICH doctor prescribed each step**
   (`advisor_context.py::_doctor_plan_part` prints `step N {icon} {text}`). F2-08's ruling assumed
   attribution «живёт в мозге»; the HISTORY line does carry «doctor 1 verdict: …», but the STATE

@@ -320,8 +320,19 @@ pre-analysis questions close the action into the accordion — never a DM messag
 case-1 pre-analysis question flow (card+topic per F2-68 §1); case-3 program transitions
 (brain gates by age/refusals — producer brain, polygon; code: auto-forward ALL documents
 + prior verdict verbatim + question to the NEW program's doctor; prior doctor line never
-touched; program shown as TEXT on card / icon in list); case-4 queen (full combined
-panel, sequential auto-routing doctor-1 → doctor-2 after ANY verdict, per-doctor
+touched; program shown as TEXT on card / icon in list; **owner 2026-07-26 EXPLICIT — role
+separation is absolute**: the ф6 donor-try node RETIRES here — engine tool
+`record_donor_answer` (`apps/doctor/mcp_tools_donor.py`) + `EventDonorTrySink`
+(`apps/potential/adapters/donor_try_sink.py` + its provider) + the doctor-1 brain's
+donor-try dialog [polygon duty]; a donor question NEVER reaches the surrogate doctor nor
+vice versa, not even as a yes/no gate; the forward package is ALL of the cycle's
+submissions — the `donor_slice` filter (`apps/lab/adapters/collected_set.py:44`) retires
+with the node; see §4.6 last row); case-4 queen (full combined
+panel, sequential auto-routing doctor-1 → doctor-2 after ANY verdict — incl.
+`preliminary_approved` and `rejected`: the `_FORWARD_PENDING_SQL` kind filter
+(`apps/potential/services/doctor_dispatch.py:85`) retires, which RESOLVES fix-4's open
+donor-forward decision; NO interim kind-list patch (owner's no-interim-stubs rule — closes
+here by design), per-doctor
 treatments never merge — the rare chain `_both_doctors_flight` §4.4-1 RETIRES per
 F2-67 «УПРОЩЕНИЕ» kept by F2-68); F2-59 manager side (verdict accordion formats per F2-68
 §2.3 — F2-68 wins where F2-59 differs); F2-67 residue: rejected cases never re-approved,
@@ -345,6 +356,7 @@ verify contract-complete); the question-accordion voice.
 | F2-16(a) engine reorder vs F2-46(2) displaced-CONFIRM tolerance | One implementation in fix-1 item 5 (parse-first, then tolerance, then display-strip). |
 | F2-56 mandatory video vs LAB2d UZI slotting design | Video becomes a mandatory panel position; LAB2d design is the mechanism, F2-56 the policy. |
 | F2-01 page-once vs F2-29 watchman | Same «one problem — one page» standard; two appliers. |
+| ф6 donor-try node (doctor-1 pronounces the donor try; `donor_slice` forward; kind-filtered sweep) vs F2-68 cases 3–4 role separation | F2-68 wins — made EXPLICIT by owner in chat 2026-07-26: a donor question NEVER reaches the surrogate doctor (nor vice versa); the ф6 node (`record_donor_answer` + `EventDonorTrySink` + the doctor-1 brain donor-try dialog [polygon]) RETIRES at fix-5; transition/queen forwards carry ALL cycle submissions + the prior verdict verbatim (`donor_slice` retires); the queen sweep fires after ANY verdict incl. `preliminary_approved` — resolves fix-4's open donor-forward decision; NO interim kind-list patch (no-stubs rule — closes at fix-5 by design). Brain half: case-bank entry 2026-07-26. |
 
 **Ledger intake rule (live ledger).** The acceptance campaign continues; any NEW F2 entry
 after this design gets a phase-assignment line in its Status, and every phase's Plan opens

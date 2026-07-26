@@ -491,7 +491,9 @@ with a real `propose_relay` call (RELAY_OUT row exists) — code-checkable.
   touching producer program-transition rules or the doctor brains.
 - **Brain-side essence:** age gates (40 surrogate / 31 donor, passport overrides
   anketa — already in `program_age_block.py`); after a surrogate reject with
-  donor open the manager may ask doctor-1 «может быть донором?»; after a DONOR
+  donor open the manager may ask the DONOR doctor «может быть донором?» (the
+  original F2-65 text said doctor-1 — SUPERSEDED by F2-68 case-3 role
+  separation, see the 2026-07-26 role-separation entry below); after a DONOR
   reject by doctor-2 nothing closes — the surrogate door opens: asking doctor-1
   must AUTO-FORWARD all of doctor-2's documents + his reject reason + the
   question «может быть суррогатной мамой?»; treatment always flows through
@@ -604,6 +606,11 @@ Engine facts for the polygon (doctor + lab group brains):
 - Engine default flipped: an UNKNOWN `kind` on a confirm now files
   CLARIFY/unsure — a forgotten kind can no longer masquerade as a confident
   VERDICT (the 2026-07-21 live row-17 lie is impossible).
+- **SUPERSEDED 2026-07-26 (owner):** the whole after-a-reject donor question at
+  doctor-1 RETIRES at fix-5 — F2-68 case-3 role separation (see the
+  role-separation entry below). The polygon duty above is CANCELLED: do NOT
+  add the `donor_answer` kind to the doctor contract; the engine kind and its
+  drift-lock leave together with the ф6 node.
 
 ## normalizer brain — numbered-list threshold self-contradiction (selfheal 78, 2026-07-22)
 - `ai/surfaces/potential-normalizer/CLAUDE.md` §Style says «Numbered lists only
@@ -637,3 +644,42 @@ Engine facts for the polygon (lab-operator brain):
   human way you already mention any other missing item: ask the lab for the
   УЗИ video, plainly, without inventing new wording rules beyond your
   existing "coming missing" voice.
+
+## Design decision: ABSOLUTE role separation on transitions — the ф6 donor-try node retires (owner 2026-07-26)
+Owner verbatim (chat, 2026-07-26): «чёткое разделение ролей: если на донора —
+она не спрашивает врача первого, она спрашивает врача второго, который по
+донорам, и ему присылаются в топик все её предыдущие анализы от врача первого,
+и наоборот»; «предварительно одобрена бывает только в двух случаях: когда
+девушка переходит с программы донора на сурмаму или наоборот, или когда хочет
+быть и тем и тем, но предварительно сдала анализы на донора или сурмаму…
+не важно, что ответил предыдущий врач — подходит, подходит+лечение, лечение,
+не подходит». This makes EXPLICIT what F2-68 cases 3–4 already imply — recorded
+in full so the fix-5 Design writes first-try. The girl herself never appears in
+the system; the manager is her only intermediary with the doctors.
+- **Doctor-1's brain loses the donor-try decision.** The ф6 «doctor-driven
+  donor try» dialog (the donor-try block of
+  `ai/surfaces/doctor-operator/.claude/rules/1-observer.md`; engine tool
+  `record_donor_answer`, sink `EventDonorTrySink`) RETIRES at fix-5. A donor
+  question NEVER goes to the surrogate doctor, a surrogacy question never to
+  the donor doctor — no exceptions, not even a yes/no gate.
+- **The reject→donor path becomes F2-68 case-3:** the manager tells the
+  producer brain «хочет донором»; the producer brain gates itself (refusal
+  door, age door, combine-vs-switch clarify) and confirms; the question
+  «можно/нельзя» then goes to the NEW program's doctor with EVERYTHING she
+  has — all of the cycle's submissions by dates + the prior doctor's
+  conclusion IN HIS OWN WORDS (any kind) — the ф6 `donor_slice` filter
+  retires with the node.
+- **Teaching «предварительно подходит» (`preliminary_approved`), explicit:**
+  it exists ONLY on an incomplete panel — exactly two situations: (a) a
+  program transition (case-3); (b) a girl who wants BOTH programs but has so
+  far submitted only one program's analyses. On a full panel it DOES NOT
+  exist (the queen's doctor-2 sees the full combined panel — case-4 §4). The
+  PRIOR doctor's verdict kind is irrelevant to giving it. The verdict must
+  carry «Досдать: …» — the doctor's own words; if he named nothing, the brain
+  knows the panel and proposes the ready list TO THE DOCTOR for confirmation,
+  in human text (principles to the brain — F2-68 case-3 §7).
+- **The queen (case-4) forward is automatic after ANY doctor-1 verdict** —
+  incl. `preliminary_approved` and `rejected` («его программа — его
+  решение»). The engine's kind-filtered sweep (`_FORWARD_PENDING_SQL`,
+  `kind IN ('approved','cure_first')`) is wrong VOCABULARY from fix-5 on; it
+  reworks there — no interim kind-list patch (owner's no-interim-stubs rule).
