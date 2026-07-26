@@ -16,7 +16,7 @@ import html
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
 import structlog
 from google.api_core.exceptions import GoogleAPIError
@@ -26,6 +26,7 @@ from apps.doctor.features.board.templates import DoctorBoardTemplates
 from apps.doctor.services.analysis_categories import CATEGORY_ORDER, category_of
 from libs.doctor_link import RoundKindLiteral
 from libs.lab_link import CollectedParameter, CollectedSet, CollectedSlot
+from libs.models.enums import FileKind
 
 if TYPE_CHECKING:
     from apps.doctor.config import DoctorGroupConfig
@@ -47,7 +48,7 @@ class DeliveryItem:
     inside a documents album is rejected 400 MEDIA_INVALID)."""
 
     file_id: str
-    kind: Literal["photo", "document", "video"]
+    kind: FileKind
     size_bytes: int | None
     gs_uri: str | None
     upload_path: str | None = None
@@ -68,13 +69,17 @@ class DeliveryMessage:
     carries_video: bool = False
 
 
-_FILE_EXT: dict[str, str] = {"document": ".pdf", "photo": ".jpg", "video": ".mp4"}
+_FILE_EXT: dict[FileKind, str] = {
+    "document": ".pdf",
+    "photo": ".jpg",
+    "video": ".mp4",
+}
 _UNSAFE_FILENAME_CHARS = '/\\:*?"<>|'
 
 
 def panel_filename(
     label_ru: str,
-    kind: Literal["photo", "document", "video"],
+    kind: FileKind,
     *,
     index: int = 1,
     paged: bool = False,

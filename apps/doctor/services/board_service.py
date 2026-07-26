@@ -84,6 +84,7 @@ from libs.flows.delivered_refs import (
     record_delivered_ref,
 )
 from libs.lab_link import LabLinkProgram
+from libs.models.enums import FileKind
 from libs.telegram.markdown_html import md_to_telegram_html
 from libs.telegram.media_albums import FilePair, post_file_albums
 from libs.topics.topic_service import GENERAL_THREAD_ID, TopicService, is_thread_gone
@@ -1434,7 +1435,7 @@ class DoctorBoardService:
         cfg: DoctorGroupConfig,
         thread_id: int,
         *,
-        kind: str,
+        kind: FileKind,
         file_id: str | FSInputFile,
         caption: str | None,
     ) -> Message:
