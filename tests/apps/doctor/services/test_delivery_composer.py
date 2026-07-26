@@ -175,7 +175,7 @@ def test_main_uzi_pack_clean_with_key_numbers() -> None:
     assert [i.file_id for i in m.items] == ["b1", "v1"]  # video LAST
     assert m.caption == (
         "<b>УЗИ</b> — видео + 1 заключение ✅ все зоны без эхопатологии\n"
-        "<b>УЗИ малого таза:</b> Эндометрий 11 мм. Фолликулы: 8–10."
+        "<b>Малый таз:</b> Эндометрий 11 мм. Фолликулы: 8–10."
     )
 
 
@@ -212,10 +212,24 @@ def test_uzi_findings_fold_into_the_one_caption_verbatim() -> None:
     assert len(msgs) == 1  # ONE ultrasound message, findings included
     caption = msgs[0].caption
     assert caption.startswith("<b>УЗИ</b> — видео + 2 заключения ⚠️ 1 с находками")
-    assert "⚠️ <b>УЗИ почек и мочевого пузыря:</b> признаки хронического" in caption
+    assert "⚠️ <b>Почки:</b> признаки хронического" in caption
     assert "Рекомендовано: консультация нефролога" in caption
-    assert "<b>УЗИ брюшной полости</b> — без эхопатологии" in caption
+    assert "<b>Брюшная полость</b> — без эхопатологии" in caption
     assert [i.file_id for i in msgs[0].items] == ["bclean", "bfind", "v1"]
+
+
+def test_an_unmapped_zone_keeps_its_full_panel_label() -> None:
+    """Owner 2026-07-26: captions use short organ names («Почки»); a zone the
+    map does not know falls back to its panel `label_ru` — never blank."""
+    finding = _us(
+        "us_future_zone",
+        "УЗИ нового органа",
+        files=[_file("b1"), _file("v1", "video")],
+        has_finding=True,
+        conclusion="находка.",
+    )
+    caption = compose_delivery(_set(finding))[0].caption
+    assert "⚠️ <b>УЗИ нового органа:</b> находка." in caption
 
 
 def test_missing_follicles_are_flagged_on_a_pelvic_scan() -> None:

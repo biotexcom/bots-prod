@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 38fe1795 · symbols 174 · documented 171 · undocumented 3 -->
+<!-- generated: bca578c1 · symbols 174 · documented 171 · undocumented 3 -->
 
 ## all
 `all_in_norm() -> str` — The clean-summary verdict. · `apps/doctor/features/board/templates.py:121`
@@ -34,7 +34,7 @@
 
 ## compose
 `compose_batch(topic, entries, first_turn, rebuild, thread_id) -> str` — The batched prompt (ф5а §4.5): every buffered line as a `#id`-tagged, · `apps/doctor/services/dialog_service.py:175`
-`compose_delivery(cs, supplement, round_kind) -> tuple[DeliveryMessage, ...]` — Compose the ordered doctor delivery. Order: 1 main УЗИ pack → 2 finding · `apps/doctor/services/delivery.py:284`
+`compose_delivery(cs, supplement, round_kind) -> tuple[DeliveryMessage, ...]` — Compose the ordered doctor delivery. Order: 1 main УЗИ pack → 2 finding · `apps/doctor/services/delivery.py:303`
 
 ## config
 `config_for(tg_group_id) -> DoctorGroupConfig | None` — The group config for a Telegram group id, or None if unknown. · `apps/doctor/config.py:61`
@@ -46,7 +46,7 @@
 `create_doctor_dialog_router() -> Router` — Build the doctor topic-dialog router (name='doctor_dialog'). · `apps/doctor/features/dialog/handlers.py:123`
 
 ## deliver
-`deliver(cfg, case_id, thread_id, messages) -> list[PostedFile]` — Post every message in order; return every PostedFile (record_round input). · `apps/doctor/services/delivery.py:344`
+`deliver(cfg, case_id, thread_id, messages) -> list[PostedFile]` — Post every message in order; return every PostedFile (record_round input). · `apps/doctor/services/delivery.py:363`
 `deliver_manager_message(contact_id, duty, text_ru, sender_name, files, reply_to_message_id, sender_id, sender_role) -> int` — f7 §4.11: the manager's named message into the girl's case topic for · `apps/doctor/adapters/doctor_link.py:206`
 
 ## doctor
@@ -240,7 +240,7 @@
 `BoardDoctorDispatcher` — Delivers a collected girl into her doctor's group (the DoctorDispatcher). · `apps/doctor/adapters/doctor_link.py:74`
 `DoctorBoardService` — Posts + repaints the doctor board card and the girl's personal topic. · `apps/doctor/services/board_service.py:295`
 `DoctorCaseRepository` — Pool-only access to one girl's case with one doctor + its event log. · `apps/doctor/repositories/case_repo.py:84`
-`DoctorDeliveryService` — Posts the composed messages, resolving the D6 video decision per message. · `apps/doctor/services/delivery.py:329`
+`DoctorDeliveryService` — Posts the composed messages, resolving the D6 video decision per message. · `apps/doctor/services/delivery.py:348`
 `DoctorDialogService` — Compose a doctor's topic turn for the brain. · `apps/doctor/services/dialog_service.py:61`
 `DoctorGroupFilter` — True only for updates from a configured doctor group. · `apps/doctor/features/board/filters.py:13`
 `DoctorOverdueTopicSource` — Yields the doctor personal topics idle past the 12 h TTL. · `apps/doctor/services/topic_sweep_source.py:34`

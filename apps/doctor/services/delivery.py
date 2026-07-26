@@ -199,11 +199,12 @@ def _main_uzi_message(
     key = _key_numbers(clean)
     if key:
         # The zone's own numbers under its own label, the owner's «**Малый
-        # таз:** эндометрий 8 мм …» shape. The label is the panel's `label_ru`
-        # — the doctor's checklist word for the same position.
+        # таз:** эндометрий 8 мм …» shape.
         pelvic = next((s for s in clean if s.slot_id.startswith("us_pelvis")), None)
-        lines.append(f"<b>{html.escape(pelvic.label_ru)}:</b> {key}" if pelvic else key)
-    clean_labels = ", ".join(html.escape(s.label_ru) for s in clean)
+        lines.append(
+            f"<b>{html.escape(_zone_name(pelvic))}:</b> {key}" if pelvic else key
+        )
+    clean_labels = ", ".join(html.escape(_zone_name(s)) for s in clean)
     if clean_labels and findings:
         lines.append(
             f"<b>{clean_labels}</b> — {DoctorBoardTemplates.no_echo_pathology()}"
@@ -223,10 +224,28 @@ def _main_uzi_message(
     )
 
 
+# Owner 2026-07-26: the УЗИ caption calls a zone by its organ, not the panel's
+# full «УЗИ …» position name — the block header already says УЗИ once. ONLY the
+# caption uses these; filenames and the card checklist keep the full `label_ru`.
+_ZONE_SHORT_RU: dict[str, str] = {
+    "us_pelvis": "Малый таз",
+    "us_pelvis_afc": "Малый таз",
+    "us_abdomen": "Брюшная полость",
+    "us_kidneys_bladder": "Почки",
+    "us_thyroid": "Щитовидная железа",
+    "us_breast": "Молочные железы",
+}
+
+
+def _zone_name(slot: CollectedSlot) -> str:
+    """The caption's short zone name; an unmapped zone keeps its panel label."""
+    return _ZONE_SHORT_RU.get(slot.slot_id, slot.label_ru)
+
+
 def _finding_lines(slot: CollectedSlot) -> list[str]:
     """One зона with a finding, inside the ONE ultrasound caption. The
     sonographer's words ride VERBATIM — escaped, never paraphrased."""
-    lines = [f"⚠️ <b>{html.escape(slot.label_ru)}:</b>"]
+    lines = [f"⚠️ <b>{html.escape(_zone_name(slot))}:</b>"]
     if slot.conclusion:
         lines[-1] += f" {html.escape(slot.conclusion)}"
     if slot.recommendation:
