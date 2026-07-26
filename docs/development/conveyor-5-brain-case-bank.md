@@ -689,7 +689,8 @@ the system; the manager is her only intermediary with the doctors.
   incl. `preliminary_approved` and `rejected` («его программа — его
   решение»). The engine's kind-filtered sweep (`_FORWARD_PENDING_SQL`,
   `kind IN ('approved','cure_first')`) is wrong VOCABULARY from fix-5 on; it
-  reworks there — no interim kind-list patch (owner's no-interim-stubs rule).
+  reworks there (the belt line itself shipped early by owner order 2026-07-26,
+  `ca9d84aa` — fix-5 replaces the list with ANY verdict).
 - **A scout ask rides with her analyses when they exist (owner 2026-07-26:
   «запиши: если предварительные анализы были»).** A doctor-bound «можно
   ей …?» question about a girl who has ALREADY submitted analyses carries ALL

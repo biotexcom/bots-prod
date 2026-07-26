@@ -87,11 +87,12 @@ where the behaviour changed most).
   card checklist keep the full panel label on purpose. Shipped `ab0e06d6`, full suite
   7941 green — Post-work audits this commit as part of the phase's follow-up range.
 - **The donor-forward decision is RESOLVED (owner in chat, 2026-07-26):** the queen forward
-  fires after ANY doctor-1 verdict (F2-68 case-4), so the sweep's kind list is wrong
-  vocabulary, not one kind short. It reworks at fix-5 together with the ф6 donor-try node
-  retirement (role separation — design §4.5 Track B, §4.6 last row, case-bank entry
-  2026-07-26); NO interim kind-list patch per the owner's no-interim-stubs rule. Post-work
-  owes nothing here.
+  fires after ANY doctor-1 verdict (F2-68 case-4); the sweep reworks at fix-5 together with
+  the ф6 donor-try node retirement (role separation — design §4.5 Track B, §4.6 last row,
+  case-bank entry 2026-07-26). The owner then explicitly ordered the belt line NOW
+  («делай»): `preliminary_approved` added to `_FORWARD_PENDING_SQL` + RED-first sweep test,
+  shipped `ca9d84aa` (full suite 7942 green) — it dissolves into fix-5's any-verdict
+  rework. Post-work audits `ab0e06d6` + `ca9d84aa` alongside the phase range.
 - **The brain's STATE plan list does not name WHICH doctor prescribed each step**
   (`advisor_context.py::_doctor_plan_part` prints `step N {icon} {text}`). F2-08's ruling assumed
   attribution «живёт в мозге»; the HISTORY line does carry «doctor 1 verdict: …», but the STATE
