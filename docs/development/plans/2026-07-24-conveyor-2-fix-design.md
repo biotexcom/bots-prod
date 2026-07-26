@@ -346,7 +346,14 @@ pre-analysis questions close the action into the accordion — never a DM messag
 **owner 2026-07-26: the OPEN question line carries the same growing day counter as the
 doctor wait line** — «🔵 🥼 23 июл. вопрос врачу 7 дн.», no counter on the ask day,
 mirroring `waiting_conclusion` / `waiting_conclusion_days` in shape — today
-`build_question_line` shows the bare ask date forever);
+`build_question_line` shows the bare ask date forever;
+**owner 2026-07-26, verbatim: «всегда без исключений одно действие в списке»** — the
+list renders EXACTLY ONE action line per girl, by hierarchy, NO exceptions: the f9
+«open question always visible» rule (clarify 11, `_append_question_line` riding beside
+the winner in every `list_view` arm) is REVOKED — the open question becomes a REGULAR
+action competing in the ladder (mechanical default: it ranks at the asked doctor's rung,
+within-rung by date, senior rung wins — «если второй врач по иерархии старше — значит
+он»); the question that loses the ladder lives on the card only);
 case-1 pre-analysis question flow (card+topic per F2-68 §1; **owner 2026-07-26 «запиши:
 если предварительные анализы были»** — when the girl HAS submitted analyses by ask time,
 ANY doctor-bound question about her — a scout «можно ей …?» ask included, transition
