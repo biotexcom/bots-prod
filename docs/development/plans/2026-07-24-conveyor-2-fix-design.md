@@ -313,8 +313,17 @@ reason; F2-41 accordion parity card↔list via ONE substitution source + drift t
 F2-42 bold «label:» sweep; F2-33 store ALL reschedule reasons + `important` flag
 (accordion renders important only); F2-24 the shared 🔵-rule: waiting-not-on-manager =
 ACTIVE list line («ожидает <кого>») — audit ALL blue states on conveyor-shaped data
-(doctor-1/2 proven broken; analyses/treatment suspected), belt cases on
-`scheduled_date=None` fixtures. Preparatory refactor: the probe's confirm-flow/picker
+(doctor-1/2 proven broken; analyses CONFIRMED by reading 2026-07-26: the list builder
+knows only `appointment_date`, so a came-and-waiting girl shows as an overdue `⚠️`
+appointment while the card says «ждём результат N дн.»; treatment still suspected), belt
+cases on `scheduled_date=None` fixtures. **Owner 2026-07-26, verbatim sharpening of
+F2-24 («да записывай»):** «список должен показывать точно так же, как и карточка —
+единообразно: как жёлтый показывается, так же должен показываться синий; неважно,
+лаборатория или врач — синие единственные, где ждут не менеджера». Mechanically: the
+LIST row line IS the CARD line — ONE shared builder renders a girl's stage line for both
+surfaces, every colour through the same pipe; list-only line copies are forbidden (the
+`track_b_stage_view.py` builders converge with the card renderers, not get patched
+beside them). Preparatory refactor: the probe's confirm-flow/picker
 duplicate families (§ New components) — extraction lands FIRST.
 
 **F2-65 door-machine toast texts — authored 2026-07-26 by owner delegation («а тут придумай
