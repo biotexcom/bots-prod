@@ -72,7 +72,9 @@ where the behaviour changed most).
 - **Two grep-based drift-locks cannot tell code from prose** and false-fired on my comments:
   `test_clock_freeze_drift` (a comment naming `business_today()`) and
   `test_no_hardcoded_action_icons` (emoji in a docstring). I reworded the prose rather than
-  weakening either guard — but the next author will hit the same wall. Surfaced to the owner.
+  weakening either guard — but the next author will hit the same wall. RESOLVED as a route:
+  owner 2026-07-26 sent it to the Saturday run — selfheal repair 179 (strip comments/
+  docstrings before grepping, guards stay strict on code). Post-work owes nothing here.
 - **`ruff format` on a whole directory reformats the inherited debt.** I did that once and had to
   revert 24 unrelated files. Format only the files you changed.
 - The two fold guard tuples in `compute_doctor_1st/2nd` are still raw strings, invisible to mypy
