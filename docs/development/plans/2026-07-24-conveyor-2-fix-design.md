@@ -317,6 +317,19 @@ ACTIVE list line («ожидает <кого>») — audit ALL blue states on co
 `scheduled_date=None` fixtures. Preparatory refactor: the probe's confirm-flow/picker
 duplicate families (§ New components) — extraction lands FIRST.
 
+**F2-65 door-machine toast texts — authored 2026-07-26 by owner delegation («а тут придумай
+сам!»), R1-ready verbatim for this phase's Plan.** All via `_t(ru, uz)`, self-dismissing
+toast (`show_alert=False`, middleware.md §5); the reason substitution is the doctor's own
+words, clipped only to the 200-char callback-answer transport limit:
+- Closed by a doctor's ruling (reject verdict or a «нельзя» question answer):
+  ru `⚠️ Врач отказал: {причина}` · uz `⚠️ Shifokor rad etdi: {sabab}`.
+- Age, surrogate door: ru `⚠️ Девушка старше 40, не может быть сурмамой` ·
+  uz `⚠️ Qiz 40 yoshdan katta, surmama bo'la olmaydi` (mirrors the shipped donor pair).
+- Age, donor door + doctor-2 donor refusal: the SHIPPED pairs stay unchanged
+  (`popup_donor_age_limit` / `popup_donor_rejected_2nd`, `analysis_templates.py`).
+- Full stop (girl closed): ru `⚠️ Работа с девушкой завершена — действие недоступно` ·
+  uz `⚠️ Qiz bilan ish yakunlangan — amal mavjud emas`.
+
 **Track B — four cases (F2-68):** question mechanism reworked (💬 counters/unread marks
 removed; a doctor's question lands IN the doctor-line accordion with the doctor's bold
 name; the answer thread accumulates there until the verdict replaces it; answers to
@@ -373,6 +386,20 @@ phase exists by his 2026-07-26 order. Stated dev-window fact (do NOT «fix» ad 
 fix-5 (new code) and fix-6 (brains taught) the dev stand runs new code with old brain
 texts — e.g. the doctor-1 brain still names the deleted donor-try tool; acceptable,
 dev-only, the big-bang deploy comes after; fix-6 follows fix-5 immediately.
+**Proof duties (owner 2026-07-26: «проверить, что противоречий в мозгу нет… не просто
+написать текст — реально он отработал; посмотреть формулировки, которые реально работали,
+и использовать для других частей»):**
+- **No-contradiction gate per brain:** every edited brain artifact gets a WHOLE-artifact
+  contradiction sweep including its paired files (R2 extended from per-edit to per-brain);
+  a found contradiction is resolved in the same edit or escalated — never left standing.
+- **Every edit proven by a RUN, not by text:** each applied case is exercised on the real
+  brain via the probe harness (the observer belt `probe_lib.py` precedent — fresh-session
+  tid fix mandatory) and judged on BEHAVIOUR (tool called / row exists / shape correct),
+  2–3 runs per case (the nondeterminism rule). Text written without a green run = NOT DONE.
+- **Reuse proven formulations:** mine the phrasings that DEMONSTRABLY worked in live runs
+  (worked-example anchoring beats prose — the F2-15/F2-20 lesson; the claim-guard retry
+  wording) and apply the same shapes to the other brain parts, instead of inventing fresh
+  wording per brain.
 **Конвейер-5 afterwards is polish-only:** frozen-judge polygon runs over the repaired
 brains, fixing only what the runs prove defective.
 

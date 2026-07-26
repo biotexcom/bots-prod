@@ -80,10 +80,12 @@ where the behaviour changed most).
   NEXT verdict kind fails a test instead of paging the error topic.
 
 ## NOT DONE / residual (mandatory)
-- **One owner decision is open** (from the session's findings table, non-blocking):
-  ultrasound zone names print as full panel labels («УЗИ почек и мочевого пузыря») where the
-  owner's mock-up shows short forms («Почки»). No short-name source exists in the data and
-  Execute may not author wording (rider R1).
+- **No owner decisions remain open.** The ultrasound zone-name decision was RESOLVED
+  (owner in chat 2026-07-26, «да сделай сейчас» + wording delegated): the УЗИ caption now
+  uses short organ names via `_ZONE_SHORT_RU` in `apps/doctor/services/delivery.py`
+  («Почки», «Малый таз», …; unmapped zone falls back to `label_ru`); filenames and the
+  card checklist keep the full panel label on purpose. Shipped `ab0e06d6`, full suite
+  7941 green — Post-work audits this commit as part of the phase's follow-up range.
 - **The donor-forward decision is RESOLVED (owner in chat, 2026-07-26):** the queen forward
   fires after ANY doctor-1 verdict (F2-68 case-4), so the sweep's kind list is wrong
   vocabulary, not one kind short. It reworks at fix-5 together with the ф6 donor-try node
