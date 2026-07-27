@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: e812f306 · symbols 1007 · documented 221 · undocumented 786 -->
+<!-- generated: 26893cf8 · symbols 1008 · documented 222 · undocumented 786 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -60,8 +60,8 @@
 `btn_back_to_list() -> str` · `apps/potential/features/potential_pipeline/templates/callback_flow.py:109`
 `btn_back_to_list() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:82`
 `btn_cancel() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:189`
-`btn_cancel() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:713`
-`btn_cancel() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:722`
+`btn_cancel() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:723`
+`btn_cancel() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:732`
 `btn_cancel() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:100`
 `btn_cancel() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:486`
 `btn_cancel() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:416`
@@ -499,7 +499,7 @@
 `lab_came(contact_id, send_id, came_on) -> None` · `apps/potential/adapters/lab_sink.py:110`
 `lab_message(contact_id, send_id, text_uz, text_ru, file_ids, reply_to_message_id, created_by) -> None` · `apps/potential/adapters/lab_sink.py:224`
 `lab_no_show(contact_id, send_id, on_date) -> None` · `apps/potential/adapters/lab_sink.py:118`
-`lab_no_show_fact() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:618`
+`lab_no_show_fact() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:628`
 `lab_not_loaded(lab_id) -> str` · `apps/potential/mcp_producer_messages.py:62`
 `lab_unknown(lab_id) -> str` · `apps/potential/mcp_producer_messages.py:58`
 
@@ -554,7 +554,7 @@
 
 ## no
 `no_candidates_yet() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:89`
-`no_deviations() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:628`
+`no_deviations() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:638`
 `no_managers() -> str` · `apps/potential/features/potential_pipeline/templates/transfer.py:16`
 
 ## not
@@ -582,8 +582,8 @@
 
 ## pending
 `pending_doctor_verdict(card) -> PendingDoctor | None` — Which doctor stage still awaits a conclusion, or None. · `apps/potential/services/track_state/pending_verdict.py:17`
-`pending_identity_full(other_contact_id) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:659`
-`pending_identity_line() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:652`
+`pending_identity_full(other_contact_id) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:669`
+`pending_identity_line() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:662`
 
 ## period
 `period_cancel_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:118`
@@ -594,7 +594,7 @@
 `period_waiting_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:103`
 
 ## picker
-`picker_title() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:706`
+`picker_title() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:716`
 `picker_title() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:94`
 `picker_title() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:40`
 `picker_title_end_date(description_preview) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:247`
@@ -631,8 +631,8 @@
 `popup_dif_surrogate_pre_entry() -> str` — f9 §4.7 (owner-APPROVED 2026-07-20): сурмама closed before analyses. · `apps/potential/features/potential_pipeline/templates/main_card.py:299`
 `popup_dif_verdict_pending() -> str` — §4.16-D: ДИФ closed while the doctor verdict is still pending. · `apps/potential/features/potential_pipeline/templates/main_card.py:256`
 `popup_doctor_rejected() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:206`
-`popup_donor_age_limit() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:680`
-`popup_donor_rejected_2nd() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:687`
+`popup_donor_age_limit() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:690`
+`popup_donor_rejected_2nd() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:697`
 `popup_door_age_surrogate() -> str` — F2-65: the surrogate door closed by age (mirrors the shipped donor pair). · `apps/potential/features/potential_pipeline/templates/main_card.py:167`
 `popup_door_doctor_refused(reason) -> str` — F2-65: a door closed by a doctor's ruling — his own words, clipped to · `apps/potential/features/potential_pipeline/templates/main_card.py:158`
 `popup_door_full_stop() -> str` — F2-65: the girl is finished — every dispatch-shaped action is closed. · `apps/potential/features/potential_pipeline/templates/main_card.py:178`
@@ -693,10 +693,11 @@
 `prompt_treatment_supplement() -> str` · `apps/potential/features/potential_pipeline/templates/doctor_1st_templates.py:32`
 
 ## question
-`question_answer_full(question_ru, question_uz, answer_ru, answer_uz, clinician_kind) -> tuple[str, str]` — The ONE Q/A expandable composer (f9 §4.10 — rule of three at birth: · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:735`
+`question_answer_full(question_ru, question_uz, answer_ru, answer_uz, clinician_kind) -> tuple[str, str]` — The ONE Q/A expandable composer (f9 §4.10 — rule of three at birth: · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:745`
 `question_cancelled() -> str` — The cancel_doctor_question success line. · `apps/potential/mcp_producer_messages.py:195`
 `question_sent(message_id) -> str` — The ask_doctor success line — the posted question's message id. · `apps/potential/mcp_producer_messages.py:190`
-`question_to_doctor() -> str` — f9 §4.10: the owner-FIXED question line wording. · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:587`
+`question_to_doctor() -> str` — f9 §4.10: the owner-FIXED question line wording (no counter yet). · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:587`
+`question_to_doctor_days(days) -> str` — fix-5 (owner 2026-07-26): an OPEN question grows the SAME day counter · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:592`
 
 ## reason
 `reason_age_ru() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:52`
@@ -865,9 +866,9 @@
 `verdict_rejected_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:170`
 
 ## waiting
-`waiting_conclusion() -> str` — The conveyor blue 🥼 tail on dispatch day (no day counter yet). · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:605`
-`waiting_conclusion_days(days) -> str` — The conveyor blue 🥼 tail with the days-waiting counter. · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:610`
-`waiting_results(days) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:598`
+`waiting_conclusion() -> str` — The conveyor blue 🥼 tail on dispatch day (no day counter yet). · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:615`
+`waiting_conclusion_days(days) -> str` — The conveyor blue 🥼 tail with the days-waiting counter. · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:620`
+`waiting_results(days) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:608`
 
 ## weekday
 `weekday_mismatch(input_text, iso_date) -> str | None` — Seatbelt: if the manager named a weekday that disagrees with `iso_date`, · `apps/potential/common/calendar_strip.py:73`
@@ -892,7 +893,7 @@
 `days_word(n) -> str` · `apps/potential/features/potential_pipeline/render/relative_date.py:8`
 `delete_cli_messages(bot, chat_id, cli_msg_ids) -> None` · `apps/potential/flows/text_input_cli.py:639`
 `delivered(message_id) -> str` · `apps/potential/mcp_producer_messages.py:155`
-`deviation_line(d) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:635`
+`deviation_line(d) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:645`
 `dispatch_one(contact_id, send_id) -> bool` — True = SENT_TO_DOCTOR now exists (dispatched or already there). · `apps/potential/services/doctor_dispatch.py:234`
 `disposition(events) -> str | None` · `apps/potential/services/report/event_query.py:97`
 `entered_col() -> str` · `apps/potential/services/report/templates/summary.py:93`
@@ -948,7 +949,7 @@
 `success(name) -> str` · `apps/potential/features/potential_pipeline/templates/transfer.py:30`
 `surrogate_age_blocked(age) -> str` · `apps/potential/mcp_producer_messages.py:226`
 `take_snapshot(contact_id) -> OutcomeSnapshot` · `apps/potential/services/producer_outcome.py:52`
-`taking_analyses() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:592`
+`taking_analyses() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:602`
 `total_row() -> str` · `apps/potential/services/report/templates/summary.py:105`
 `transfer_failed() -> str` · `apps/potential/features/potential_pipeline/templates/transfer.py:23`
 `truncation_hint() -> str` — Shown when treatment description has been truncated for display. · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:119`
@@ -1004,9 +1005,9 @@
 `Doctor2ndState` · `apps/potential/models/doctor_2nd_state.py:11`
 `DoctorRescheduleConfig` · `apps/potential/features/potential_pipeline/handlers/track_b/doctor_reschedule_flow.py:92`
 `DoctorRescheduler` · `apps/potential/services/protocols.py:172`
-`DonorVerdictOkTemplates` — [✅ Подходит] → DatePicker flow strings. · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:702`
+`DonorVerdictOkTemplates` — [✅ Подходит] → DatePicker flow strings. · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:712`
 `DonorVerdictRecorder` · `apps/potential/services/protocols.py:305`
-`DonorVerdictRejectedTemplates` — [❌ Не подходит] → LLM text-input flow strings. · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:718`
+`DonorVerdictRejectedTemplates` — [❌ Не подходит] → LLM text-input flow strings. · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:728`
 `EventBulkReader` · `apps/potential/repositories/protocols.py:74`
 `EventBulkWriter` — Atomic multi-event append (transactional). · `apps/potential/repositories/protocols.py:48`
 `EventReader` · `apps/potential/repositories/protocols.py:69`
@@ -1072,7 +1073,7 @@
 `ProducerDialogTemplates` — 1c §4.4 — the buttonless brain-conducted 🧪 dialog frame. · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:544`
 `ProducerMsg` · `apps/potential/mcp_producer_messages.py:23`
 `ProgramAgeBlock` · `apps/potential/services/program_age_block.py:44`
-`ProgramChoiceTemplates` — 1c §4.4: the 2-button program screen is GONE (the brain sets the · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:673`
+`ProgramChoiceTemplates` — 1c §4.4: the 2-button program screen is GONE (the brain sets the · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:683`
 `ProgramColumn` · `apps/potential/services/report/enums.py:56`
 `ProgramJoinedMarker` — FinaleService.mark_joined_program — atomic event + status='in_program' write. · `apps/potential/services/protocols.py:459`
 `ProgramType` · `apps/potential/models/enums.py:104`

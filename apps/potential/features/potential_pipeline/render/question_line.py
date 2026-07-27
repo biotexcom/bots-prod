@@ -57,12 +57,20 @@ def build_question_line(q: QuestionState, today: date) -> TrackLine | None:
         answer_uz=q.answer_uz,
         clinician_kind=q.clinician_kind,
     )
+    # fix-5: an OPEN question counts the days since the ASK — none on the ask
+    # day itself. A closed one shows its ruling date, so it never counts.
+    waited = (today - day).days if q.kind is QuestionStateKind.OPEN else 0
+    tail = (
+        ReceiveTemplates.question_to_doctor_days(waited)
+        if waited > 0
+        else ReceiveTemplates.question_to_doctor()
+    )
     return TrackLine(
         sort_date=day,
         text=(
             f"{circle} {ActionIcon.DOCTOR_1ST.value} "
             f"{format_day_month_short(day, today=today)} "
-            f"{ReceiveTemplates.question_to_doctor()}"
+            f"{tail}"
         ),
         full_ru=full_ru,
         full_uz=full_uz,

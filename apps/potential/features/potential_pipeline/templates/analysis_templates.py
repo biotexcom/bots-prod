@@ -586,8 +586,18 @@ class ReceiveTemplates:
 
     @staticmethod
     def question_to_doctor() -> str:
-        """f9 §4.10: the owner-FIXED question line wording."""
+        """f9 §4.10: the owner-FIXED question line wording (no counter yet)."""
         return _t(ru="вопрос врачу", uz="shifokorga savol")
+
+    @staticmethod
+    def question_to_doctor_days(days: int) -> str:
+        """fix-5 (owner 2026-07-26): an OPEN question grows the SAME day counter
+        as the doctor wait line — «he asked once» becomes «and nobody answered
+        for a week». Mirrors `waiting_conclusion_days` in shape."""
+        return _t(
+            ru=f"вопрос врачу {days} дн.",
+            uz=f"shifokorga savol {days} kun",
+        )
 
     @staticmethod
     def taking_analyses() -> str:
@@ -751,9 +761,11 @@ def question_answer_full(
     uz = f"Savol: {question_uz}" if question_uz else ""
     if not answer_ru and not answer_uz:
         return ru, uz
-    label_ru, label_uz = _CLINICIAN_LABEL.get(clinician_kind or "", ("", ""))
-    tail_ru = f" ({label_ru})" if label_ru else ""
-    tail_uz = f" ({label_uz})" if label_uz else ""
+    # fix-5 (owner 2026-07-27): NO role tag anywhere this composer renders —
+    # «Вопрос: … / Ответ: …» and nothing else. Supersedes f9's «(врач)» tail;
+    # `clinician_kind` stays on the signature because callers still pass it and
+    # the fold still records WHO answered.
+    tail_ru = tail_uz = ""
     if answer_ru:
         ru = (
             f"{ru} / Ответ: {answer_ru}{tail_ru}"

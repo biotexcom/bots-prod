@@ -83,7 +83,8 @@ def test_allowed_question_line_is_green_and_dated_by_the_ruling() -> None:
     assert line is not None
     assert line.text == f"🟢 🥼 21 июл. {ReceiveTemplates.question_to_doctor()}"
     assert line.full_ru == (
-        "Вопрос: можно ли её в сурмаму? / Ответ: можно, с марта (главврач)"
+        # fix-5 INVERSION (owner 2026-07-27): NO role tag — used to end «(главврач)».
+        "Вопрос: можно ли её в сурмаму? / Ответ: можно, с марта"
     )
 
 
@@ -92,7 +93,8 @@ def test_denied_question_line_is_red_and_carries_the_reason() -> None:
     assert line is not None
     assert line.text.startswith("🔴 🥼 21 июл.")
     assert line.full_ru == (
-        "Вопрос: можно ли её в сурмаму? / Ответ: нельзя — гипертония (врач)"
+        # fix-5 INVERSION: used to end «(врач)».
+        "Вопрос: можно ли её в сурмаму? / Ответ: нельзя — гипертония"
     )
 
 
@@ -103,7 +105,11 @@ def test_the_line_wording_has_its_uz_branch(uz_lang: None) -> None:
     assert "shifokorga savol" in line.text
 
 
-def test_the_composer_labels_the_clinician_in_both_languages() -> None:
+def test_the_composer_never_labels_the_clinician() -> None:
+    """fix-5 INVERSION of f9 (owner 2026-07-27): «Вопрос: … / Ответ: …» with NO
+    role tag ANYWHERE the composer renders — own line, host accordion, 💤 winner.
+    `clinician_kind` is still recorded by the fold and still accepted here; it
+    simply no longer reaches the manager's screen."""
     ru, uz = question_answer_full(
         question_ru="можно?",
         question_uz="mumkinmi?",
@@ -111,5 +117,5 @@ def test_the_composer_labels_the_clinician_in_both_languages() -> None:
         answer_uz="ha",
         clinician_kind="nurse",
     )
-    assert ru == "Вопрос: можно? / Ответ: да (медсестра)"
-    assert uz == "Savol: mumkinmi? / Javob: ha (hamshira)"
+    assert ru == "Вопрос: можно? / Ответ: да"
+    assert uz == "Savol: mumkinmi? / Javob: ha"
