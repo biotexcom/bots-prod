@@ -19,11 +19,11 @@
   failure is a forced demotion to the DB queue. **The verifier never gets an advisor** — it
   must stay simple and one-shot.
 
-## Session model · effort · fast — per cycle stage (owner 2026-07-27)
+## Session model · effort — per cycle stage (owner 2026-07-27)
 
 Complements the subagent tiers above: this table is about the MAIN session's own model.
 It refines the 2026-07-25 stage split (D/P/E on Opus, Post-work on Fable) with the
-effort/fast knobs and two PRINCIPLED escalations to Fable — by the stage's actual work,
+effort knob and two PRINCIPLED escalations to Fable — by the stage's actual work,
 never by phase name (phase names rot; principles don't).
 
 | Stage's actual work | Model + mode |
@@ -31,22 +31,17 @@ never by phase name (phase names rot; principles don't).
 | Design of a NEW system (no existing design doc is being extended — a fresh design file is born) | Fable + ultracode |
 | Phase-scoped design (extending an already-decided design doc) | Opus 5 + ultracode |
 | Any stage that authors BRAIN / rule wording that LANDS IN the file verbatim (exploratory drafts don't count) | Fable + ultracode |
-| Plan / Execute (code against ready decisions) | Opus 5 + xhigh + fast |
+| Plan / Execute (code against ready decisions) | Opus 5 + xhigh |
 | Post-work (writer ≠ reviewer) | Fable + ultracode (review fan-out) |
 
 - Row precedence: the brain-wording row WINS over any other matching row — a
   phase-scoped design session that also writes brain text runs on Fable.
-- Fast is toggled by the OWNER (`/fast` in the CLI), ideally at session launch —
-  enabling it mid-conversation pays the double fast price for the whole accumulated
-  context (verified 2026-07-27, code.claude.com/docs/en/fast-mode).
 - Ultracode only where agents may WORK (research at Design, review fan-out at Post-work);
   at Plan/Execute it adds nothing over plain xhigh (subagents are forbidden for their
   work; ultracode = xhigh + orchestration permission, identical reasoning depth) — use
   xhigh there.
 - At session START (the `process.md` start sequence, before invoking the stage skill)
-  the session compares its model + fast state against this table; on a mismatch it says
-  so to the owner in ONE line before working — the owner decides, the session never
-  self-switches. The same one-liner is the channel for the limit lever: when the shared
-  Max-20x pool runs hot (`claude-budget.md`), SUGGEST dropping fast first — the owner
-  toggles. (Behavioural guidance, chat-output class — no mechanical guard possible,
-  same honest ceiling as `owner-report.md`.)
+  the session compares its model against this table; on a mismatch it says so to the
+  owner in ONE line before working — the owner decides, the session never
+  self-switches. (Behavioural guidance, chat-output class — no mechanical guard
+  possible, same honest ceiling as `owner-report.md`.)
