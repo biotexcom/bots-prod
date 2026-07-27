@@ -79,6 +79,23 @@ incl. `preliminary_approved`, scout asks carry her analyses when they exist.
   age-block call site is deliberately unwired — **T14 deletes that module**.
 - **T4.** The plan's placeholder reason code `MANAGER_CANCELLED` does not exist — the real
   member is `ReasonCode.NO_SHOW` (`models/enums.py:174`).
+- **T6b — OWNER RULING 2026-07-27, do it, do NOT re-ask.** The DM standard applies to BOTH
+  writing surfaces, identically. I had flagged the older confirm card as an open question; the
+  owner's answer: «в чем проблема везде убрать и писать… кнопки с предыдущего сообщения
+  убираются — в чем проблема везде одинаково?» So `apps/potential/flows/text_input_cli.py`
+  gets the same treatment as the brain dialog:
+  1. the confirm-card state (`waiting_llm_review`) stops BLOCKING typed content — today its
+     `ContentRule` answers «используйте кнопки меню»;
+  2. text typed there is fed back through `start_cli_normalization` as the CORRECTION and the
+     card re-renders (the mechanism `producer_dialog` already runs);
+  3. the previous card's keyboard is stripped so two live button sets never coexist
+     (`brain_dialog._feed_input_body`'s strip-then-think is the precedent);
+  4. only then does ✏️ leave `_edit_btn` / its keyboards — and `FlowPrompts.edit_label()` plus
+     the parent `on_edit` handler retire with their last caller.
+  Watch out: `tests/libs/middleware/test_content_filter_drift.py` walks every `waiting_*` state
+  and asserts a registered rule — changing this state's rule means updating that drift-lock in
+  the SAME task, with the reason in its docstring. Size: comparable to one plan task; schedule
+  it beside T10.
 
 ## SCOPE of next step (Execute, resuming)
 **T10 → T11 → T12/T13/T16 (any order) → T14; then T17 knowledge sync LAST.** T15 is already
@@ -183,11 +200,10 @@ re-scoping the MCP one-open-question belt to per-performer). T11 and T12 both bu
   deletion that makes it true — `test_accordion_parity_drift.py`.
 - **T15 landed before T14** (the plan orders it after). They share a file but not a line; T15
   needed nothing from the retirement. T14 still owes the donor-try deletion.
-- **T6 did NOT touch `apps/potential/flows/text_input_cli.py`.** Its ✏️ is the OLDER confirm
-  card, whose `waiting_llm_review` state BLOCKS typed content — removing the button there
-  without first making that surface writable would strand the manager with no way to correct
-  anything. F2-37 §5 (the ❓ icon) likewise has no code affordance in the brain dialog: the icon
-  is brain-written, so it retires at fix-6. Both stated in T6's commit.
+- **T6 did NOT touch `apps/potential/flows/text_input_cli.py` — and the owner has since RULED
+  that it must.** See LOCKED → «T6b» below: this is now scheduled work, not an open question.
+  F2-37 §5 (the ❓ icon) separately has no code affordance in the brain dialog: the icon is
+  brain-written, so it retires at fix-6. Stated in T6's commit.
 - **The three guarded confirm flows keep their private copies** (T1b) — backlog `### dry` row.
 - **`sub_track_b_menu.py` needed no T2 change**: it has no full-stop collapse arm, so "the
   medicine menu follows the same law" was already true. Verified by grep, not assumed.
