@@ -196,7 +196,7 @@ Review, audit, close. The CODE is complete and green — Post-work does NOT writ
   cleanup of its own size — NOT done, recorded in the ledger for Post-work or a later phase.
 - **`compute_analyses(events, *, now)` never reads `now`.** Found while wiring T12 (the fold had
   to be called with a date it ignores). A dead parameter promising a clock dependency that does
-  not exist. NOT repaired — it touches every call site; journal candidate.
+  not exist. NOT repaired — it touches every call site. Journaled as selfheal repair **188**.
 - **T12's commit mixes the feature with its DRY extractions.** Deliberate and stated in the
   commit body: the gate regenerates its baselines over the whole tree, so a separate extraction
   commit would have carried baselines describing code that did not exist yet.
@@ -204,9 +204,9 @@ Review, audit, close. The CODE is complete and green — Post-work does NOT writ
   therefore still names the deleted `record_donor_answer` tool; that is the design's accepted,
   dev-only window (the surface is not deployed). The five brain duties fix-6 owes are recorded
   as contract text in `docs/development/conveyor-5-brain-case-bank.md`.
-- **Journaled to the selfheal DB this session: 1** — repair **183** (guard-gap: the Plan-stage
-  Self-verify gate did not fire for `f38210cc`). Honest count; the three findings in the ledger
-  are recorded there and in this hand-off, NOT as DB rows.
+- **Journaled to the selfheal DB this session: 2** — repair **183** (guard-gap: the Plan-stage
+  Self-verify gate did not fire for `f38210cc`) and repair **188** (`compute_analyses`'s dead
+  `now` parameter). The other two findings are recorded in the ledger + this hand-off only.
 - `/lint`, `/audit`, `/test-quality` were NOT run — they belong to Post-work. Per-task lint was
   `.venv/bin/ruff check` + `ruff format --check` + `mypy` on the changed files only.
 - **T8's F2-41 parity half moved into T9** (stated in both commits): writing the drift-lock

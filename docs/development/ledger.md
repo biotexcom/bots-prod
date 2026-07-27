@@ -101,8 +101,8 @@ self-audit `34a98570`.
   Removing them is a cleanup of its own — NOT done here, recorded for Post-work or a later phase.
 - **`compute_analyses(events, *, now)` never reads `now`.** A dead parameter that promises a
   clock dependency the function does not have. T12 had to pass a value anyway (the anchor's own
-  business date, which is at least semantically right if the param is ever used). Journal
-  candidate, not repaired here.
+  business date, which is at least semantically right if the param is ever used). Journaled as
+  selfheal repair **188**; not repaired here (it touches every caller).
 - **`test_no_hardcoded_action_icons` greps PROSE.** It cannot tell a comment from code, so a
   comment naming an icon by symbol reds the suite. It cost a red run this phase (T12) and is
   already owned by selfheal repair 179; the workaround (name icons as `ActionIcon.<MEMBER>` in
