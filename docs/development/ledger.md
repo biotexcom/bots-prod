@@ -1,113 +1,115 @@
-# Ledger — conveyor-2-fix-4 · Execute session (2026-07-25/26, Opus 5)
+# Ledger — conveyor-2-fix-4 · Post-work session (2026-07-27, Fable)
 
-Stage: Execute for fix-4 «doctor delivery & cards» (`dev-execute`), 15 tasks
-from `docs/development/plans/2026-07-24-conveyor-2-fix-4-plan.md`. Main checkout
-on `master`, no worktree, no subagents (house rule). The previous session's Plan
-ledger lives in commit `3c5c3007`.
+Stage: Post-work for fix-4 «doctor delivery & cards» (`dev-post-work`), phase range
+`3c5c3007..690ac7b1` (19 commits) + follow-ups `ab0e06d6` `ca9d84aa`. Ran in worktree
+`postwork-fix4` (checkout-claim: the fix-5 Design session holds the main checkout —
+`dev-setup.md` parallel-sessions rule); merged to `master` at close. Post-work commits:
+`980b38c3` (steps 1–5) · `5bbf179b` (simplifier cherry-pick) · `c143ee7e` (step 6) + this
+docs commit.
 
 ## Step ledger
 
-- [x] Step 1: DONE — `superpowers:executing-plans` invoked; the plan read IN FULL
-  (1829 lines, three reads), plus the hand-off, the ledger rows the plan cites
-  (F2-55-доп-2 L1323-1411, F2-57, F2-59, F2-60, F2-62, F2-08), and the code each
-  task names. `git log` checked for already-done tasks: none — the phase started
-  at `3c5c3007` with zero source commits. One todo per task (15).
-  look-back: I re-derived the plan's own §1.2 file:line claims as I touched each
-  file rather than trusting them; every one held. What I did NOT do up front —
-  and should have — was check the plan's BLAST-GREPs myself before starting T3;
-  re-running its own grep command found three consumers the plan had missed
-  (below), so the lesson is that a plan's enumeration is a starting point, not a
-  finished list.
-
-- [x] Step 2: DONE — TDD per task, `superpowers:test-driven-development`. Every
-  task ran RED → GREEN → regression; the two whose RED could not be produced by
-  a new test alone were PROVEN red by stashing the source and re-running
-  (`git stash push apps/doctor/services/board_service.py` →
-  `doctor_card_copy_lost` absent → pop; same for the lab half). T10's two guards
-  were declared expected-GREEN in the plan and were green on the first run, so
-  fix-1's idempotency layer did close that gap — recorded, not dressed up.
-  Domain skills read for the files touched: `error-handling.md`, `logging.md`,
-  `templates.md`, `testing.md`, `architecture.md`, `database.md` (all
-  auto-loaded rules, in context in full) + the `dry` cards for every component
-  reused (`board_card`, lab `card_ops`, `media_albums`, `dm_files`). `context7`
-  NOT invoked: this phase adds no library — the one external fact it leans on
-  (`FSInputFile(path, filename=…)`) was proven against the installed aiogram by
-  the Plan and re-proven here by a passing test that names a file.
-  look-back: the RED-by-stash trick is the honest way to prove a test that was
-  written after its implementation. I used it twice; a third case (T13's
-  category map) I did NOT stash because the module did not exist at all, so the
-  ImportError was the RED.
-
-- [x] Step 3: DONE — every completion gate ran `uv run pytest tests/` FRESH and
-  UNPIPED (the full suite, per testing.md §1: enumerated subsets are banned as
-  "the" command), reading the exit summary line. Final: **7940 passed, 2
-  skipped, 1 xfailed**. `ruff check` + `ruff format` + `mypy` on every changed
-  file at every commit; `mypy apps/ libs/` clean over 631 source files. Two
-  surprises were root-caused, not patched: the clock-freeze drift-lock fired on
-  a COMMENT of mine that named `business_today()` (reworded the comment — the
-  guard greps prose it cannot distinguish from code), and the action-icon
-  drift-lock fired on emoji in a docstring (same class).
-  look-back: I never claimed green from a subset. The one place I nearly did was
-  after T11, where `tests/apps/doctor/` was green while the shard drift-lock in
-  `tests/tooling/` was red — the full-suite rule caught it.
-
-- [x] Step 4: DONE — 19 commits, one per green task plus the plan amendment, the
-  T6 prose sweep, the two Step-6 audits and this close. `git log --oneline
-  3c5c3007..HEAD` is the progress ledger: T1 `287fb7db` · plan amendment
-  `f49cf369` · T2 `4a4da5fc` · T3 `612263e8` · T4 `d249f6e5` · T5 `4eb87ed4` ·
-  T6 `707afa47` + sweep `ec3f2433` · T7 `9155c459` · T8 `308b2ce4` · T9
-  `66421fd8` · T10 `fe52a3dc` · T11 `80f77686` · T12 `52751aa4` · T13
-  `02ec658a` · T14 `c60434a7` · T15 `38fe1795` · Step 6 `792525c8` + `690ac7b1`.
-  look-back: every commit message carries its own evidence line (the command and
-  its result), so a reader after a compaction can trust the history without
-  re-running anything.
-
-- [x] Step 5: DONE — ONE divergence found and handled by amending the PLAN
-  FIRST, in its own commit (`f49cf369`), before writing any code: the plan's
-  `checklist_blocks(cs, labels)` fallback is the ONLY production path (the 📋
-  handler passes `cs=None` unconditionally, `handlers.py:92`), and the doctor may
-  not import `apps/lab`'s panel table to map a label back to its kind — so the
-  kind is now persisted WITH the label (`ChecklistEntry`). Three smaller,
-  in-task divergences are recorded in their own commit bodies rather than the
-  plan: `question_caption` stays in `render.py` instead of being inlined into
-  the service (same bytes, escaping stays in the render layer); `_post_board_card`
-  now reads the `CaseHeader` instead of the `CollectedSet` (the F2-62 recreate
-  path holds no collected set); `libs/telegram/group_sender.py` — a file the plan
-  did not name — widened three parameter types to `InputFile | str`, which is
-  what aiogram already accepts (type-only, no behaviour).
-  look-back: the plan-amendment rule earned its keep. Writing the amendment
-  forced me to state WHY the fallback mattered, and that sentence is what made
-  the `ChecklistEntry` design obvious.
-
-- [x] Step 6: DONE — `tighten-types` (one real tightening: the doctor spelled
-  the file-kind Literal inline in four places while `libs.models.enums.FileKind`
-  existed; `_FILE_EXT` is now key-typed) then `try-except` (no change needed —
-  the phase's two new blocks each wrap ONE call, `blob.download` and the
-  `DoctorVerdictKind(value)` constructor whose ValueError IS its validation API;
-  the card_ops catches were not widened, they now REPORT instead of swallowing).
-  Both in `792525c8`. NOT a mechanical-move phase → `/prove-pure-move` correctly
-  skipped. **Doc skills invoked:** `harden-skill/spec-template.md` — READ IN FULL
-  via the Read tool, then its self-review gate run over every file synced:
-  `docs/system/apps/doctor/core.md` · `verdict.md` · `logging-events.md` ·
-  `docs/system/apps/lab/general-board.md` · `logging-events.md` (+ the generated
-  `FEATURES.md`). `user-template.md` N/A — this phase changed no manager-facing
-  skill (`ai/surfaces/qa-assistant/**` untouched); `brain-template.md` N/A — no
-  `ai/**` edit (brains change only at the Conveyor-5 polygon). Retired-behaviour
-  sweep (`690ac7b1`): 15 marker phrases greped across code + specs + skills; 11
-  came back 0, and 4 real stale PROSE claims survived the symbol-level sync
-  («posted + pinned» in verdict.md's description, its Screens row, the generated
-  FEATURES.md, and a logging row) — all rewritten.
-  look-back: the sweep is what the symbol re-grep cannot do, exactly as the rule
-  says. My T15 pass checked that every cited symbol EXISTS and still missed four
-  sentences claiming the old world. I also caught two of my own template
-  violations on re-read (a bare-RU owner quote, and RU caption fragments without
-  their UZ mirrors — now covered by one convention note pointing at the
-  templates module).
-
-- [x] Step 7: DONE — this ledger, then the hand-off (`NEXT: Post-work`) + the
-  backlog row, committed together (pre-authorized), then `/clear`. No merge, no
-  PR, no deploy — the Post-work chain owns those.
-  look-back: what I owe the owner in the chat is the findings table, including
-  the two decisions only he can make (the donor-forward sweep for the new verdict
-  kind, and the ultrasound zone names printing as full panel labels). Neither is
-  a blocker; both would otherwise be invisible to him, since he reads only chat.
+- [x] Step 0: DONE — full `PG_TEST_NS=fix4pw uv run pytest tests/` → 7942 passed, 2 skipped,
+  1 xfailed in 35.85s (matches the hand-off's baseline). Anti-reward-hacking: 36 removed
+  assert lines in the phase's test diff, every one a documented behaviour inversion with an
+  inverted replacement guard verified present (never-pin: `assert "pin" not in calls`,
+  `pin_chat_message.assert_not_awaited`; caption-on-last; video-last; download-not-skipped).
+  look-back: I checked removed asserts had REPLACEMENTS, not just reasons — the two spot-reads
+  (commit_verdict_surface pins, delivery captions) held; what I did not do is diff-read all 21
+  test files line-by-line, and step 6's analyzer later proved two assertions were silently
+  WEAKENED (heal-pin, rebuild-pin `>=2`) — the lesson: a green replacement can still be a
+  weaker one; only mutation probing showed it.
+- [x] Step 1: DONE — ruff `All checks passed!` + format no-op on the 48 phase files; mypy: 11
+  errors in 2 phase test files fixed (`ToolResult` annotation, `Mapping[MessageId,
+  TelegramUserId]` cast, `cast(int, fetchval)`) → `MYPY CLEAN`; affected 18 tests green.
+  look-back: the errors were batch-run-only (single-file mypy at Execute missed the module
+  graph) — I checked whether they were phase-introduced (formatting-only diff, so inherited)
+  but fixed them anyway since /lint's contract is clean-on-scope.
+- [x] Step 2: DONE — triggers stated: /db-audit RAN (clean on delta: no migrations; §20-compliant
+  additive JSONB keys with glyph fallback; IN-list widening changes no index story; inherited
+  service-layer SQL noted) · /mock-sync RAN (aiogram pin unchanged; FSInputFile multipart parity
+  proven at `server.py:125-135` + `test_send_document_feature.py`) · /e2e RAN (11 scenarios
+  green; fixed the silently-weakened verdict-pin assertion + stale docstring in
+  `test_verdict_flow_e2e.py`) · /perf RAN (no phase findings; 1 inherited PERF401 advisory,
+  fix-1 code, cold path — recorded not fixed) · spec-template gate RAN (133 citations
+  re-grepped → 1 stale fixed in `verdict.md`; retired-behaviour marker sweep clean; RU/UZ
+  pairs on UI strings verified). NOT triggered: user-template (no manager skills touched),
+  brain-template (no `ai/**` — polygon-only rule).
+  look-back: my first citation-verifier had a digit-less regex and wrong-file disambiguation —
+  15 false positives; I re-ran with a fixed matcher before believing any of them. The habit:
+  never act on a sweep whose false-positive rate you haven't sampled.
+- [x] Step 3: DONE — `tooling/dry/check.sh` GREEN ×3 runs (canary hit, rule-tests 3/3, jscpd
+  85 pairs 0 new 0 healed, size+symbols ratchets OK, registry/feature index staged). delta
+  read: 0 new symbols, 0 card candidates. Probe cross-check: 0 new radar pairs → recorded
+  `kpi record hit` (runs 48 · hits 12 · misses 1). hatches: 0 (+0) → no owner-proposal line.
+  Do-or-drop: `### dry` table EMPTY. Cards: restamped 2 phase-caused stale (delivery →
+  `5bbf179b` after the cherry-pick moved it again; group_sender → `80f77686` + the fix-4
+  InputFile upload line); 5 stale remain, all inherited (report-only).
+  look-back: the delivery card went stale TWICE in one session (ab0e06d6, then my own
+  cherry-pick) — restamp LAST, after the final code commit, or you restamp into staleness.
+- [x] Step 4: DONE — 2 new test modules: `test_delivery_naming_properties.py` (4 hypothesis
+  properties over `panel_filename`) + `test_committed_payload_decode.py` (8 glyph-recovery
+  cases — the §20 fallback ran in tests with its OUTPUT never asserted). Both mutants proven
+  killed LIVE: glyph-probe swap → 2 red; `index > 1`→`>= 1` → 4 red; reverted, 12 green.
+  look-back: I proved kills by mutating production code and watching red — but the revert via
+  `git checkout` later cost me (step 6): it wipes UNCOMMITTED fixes sharing the file. Mutate
+  only on a clean file, or revert with a surgical sed.
+- [x] Step 5: DONE — bandit -ll: 0 · vulture: only Protocol-param false positives · radon/lizard:
+  8 CCN>15 blocks, all inside the green C901 50/50 ratchet baseline (the governing judge) ·
+  tighten-types/try-except passes over the diff: 2 new excepts both narrow+logged (WARNING
+  severity plan-ruled at line 117 — recorded as accepted) · pre-mortem: temp lifecycle verified
+  context-managed; hand-off gotchas re-checked · pip-audit: no known vulnerabilities ·
+  gitleaks `287fb7db^..HEAD`: 34 commits, no leaks.
+  look-back: I nearly flagged the WARNING-severity download fallback as a finding before
+  checking the plan — it was ruled there verbatim. Check the plan's rulings BEFORE drafting a
+  finding against the code.
+- [x] Step 6: DONE — 6 reviewers dispatched on Sonnet (read-only in shared tree; simplifier +
+  test-analyzer in isolated worktrees, `PG_TEST_NS` per agent), pre-dispatch commit `980b38c3`.
+  Yield: 3 correctness fixes (not-modified≠lost-twin — idempotency violation, confirmed
+  reachable via the heal path's restart window; per-copy recreate isolation doctor+lab — an
+  asyncpg error inside `_recreate_copy` escaped the Telegram-only `_DEGRADE_ERRORS` and took
+  the VERDICT_COMMITTED write down; lab bind-before-pin) · 4 type fixes (checklist derived;
+  preliminary composed backstop; verdict_glyphs assert_never; PostedFile.kind=FileKind) · 14
+  new/strengthened tests incl. 5 mutation-proven gaps (heal/rebuild never-pin — mutant killed
+  2 tests live; pre-fix-4 flat-checklist fallback — branch was deletable with 491 green;
+  expects_pelvic false clinical warning; 974-boundary; document download-fallback) · 7 doc/
+  comment fixes (commit_verdict_surface pin docstring, «re-pinned», 30→«every» ×3, ATTRIBUTED
+  comment, count drop, dead `blood_header` deleted — its one caller died at T13) · simplifier
+  cherry-pick `5bbf179b`. Push-backs with reasons: CommittedVerdict-kind enum refactor
+  (fix-5 territory, shipped design documented) · ⚠️-render for corrupt kind (page+waiting is
+  the docstring's ruled contract, now test-pinned) · a distinct preliminary glyph (nine-state
+  grammar owner-pinned → owner table). All findings processed via
+  `superpowers:receiving-code-review`; commit `c143ee7e`. Reviewer worktrees removed +
+  pruned before this commit (`git worktree list` = main + postwork-fix4 only).
+  look-back: the force-removed test-analyzer worktree resurrected when I messaged its agent
+  for its held findings — its harness re-registered the path; I re-checked `git worktree
+  list` before the close instead of trusting the earlier removal. Also: one reviewer's
+  scope claim («blood_header died out-of-phase») was factually wrong — `git log -S` settled
+  it in 10 seconds; verify reviewers' history claims, not just their code claims.
+- [x] Step 7: DONE — after ALL fixes: full `pytest tests/` → **7973 passed, 2 skipped,
+  1 xfailed in 28.08s** (+31 tests vs step 0); ruff `All checks passed!` + mypy clean over
+  the 22 step-6 files; dry gate GREEN re-run.
+  look-back: re-ran the FULL suite, not the touched subset — the step-6 production changes
+  (card_ops semantics) could regress far consumers; 7973 green is the only claim-grade
+  evidence.
+- [x] Step 8: DONE — post-work fixes committed: `980b38c3` (steps 1–5) · `5bbf179b`
+  (simplifier) · `c143ee7e` (step 6) — English conventional messages, files named, no
+  secrets.
+  look-back: three commits instead of one because step 6's dispatch rule requires committing
+  BEFORE reviewers branch — the granularity is the rule's, not an accident.
+- [x] Step 9: DONE — citation-sweep: `2026-07-24-conveyor-2-fix-4-plan.md` +
+  `handoff/conveyor-2-fix-4.md` → grep across docs/ .claude/ ai/ apps/ libs/ found citations
+  only in each other + backlog row 62 + this ledger — all deleted/rewritten together, 0
+  external repoints needed. Deleted: plan + hand-off + backlog row (design SURVIVES — fix-5/
+  fix-6 pending). No feature retired → no spec deletion. Orphan sweep: 7 hand-offs + 28
+  plans all referenced by backlog rows, 0 orphans. Worktree-branch sweep: both reviewer
+  branches deleted at step 6; only `worktree-postwork-fix4` remains (merges into master at
+  close — the accepted-work merge, `dev-setup.md`). Seeded
+  `docs/development/handoff/conveyor-2-fix-5.md` (NEXT: Design — IN PROGRESS in the parallel
+  owner session; seed says so twice to prevent a double Design) + backlog row 62 status
+  synced. Journaled to selfheal DB: 0 (stated — findings went to in-session repairs + the
+  owner chat table).
+  look-back: the fix-5 hand-off seed risked colliding with the LIVE fix-5 Design session's
+  own completion write — I grounded the seed on its already-landed master commits and made
+  «do not start a second Design» the seed's loudest line; the alternative (no seed) would
+  break `dev-post-work`'s seed rule and leave a fresh session with no pointer at all.
