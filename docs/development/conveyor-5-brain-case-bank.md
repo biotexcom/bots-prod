@@ -4,8 +4,10 @@
 every conveyor (1, 2, 3, 4), collected until Конвейер-5 runs. Конвейер-5 is
 the LAST phase before the big-bang deploy (after Конвейер-4): one polygon pass
 over ALL brains — night hard-case loop with a FROZEN judge + hold-out split,
-human-toned short replies, the universal executability law, and the
-Sonnet-5-vs-Opus-4.8 bake-off. It replaces the deleted ф10 conveyor-2
+human-toned short replies, the universal executability law, and the model
+bake-off — THREE candidates (owner 2026-07-27): Sonnet 5 · Opus 5 (± fast) ·
+Fable 5, judged on answer quality (frozen judge) + response speed ONLY
+(subscription-limit burn is explicitly NOT a criterion — owner). It replaces the deleted ф10 conveyor-2
 brain-polish phase (owner order 2026-07-21); the ф10 decision verbatims stay in
 memory `project_conveyor2_f10_brain_polish.md`.
 
