@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 02830bce · symbols 1006 · documented 215 · undocumented 791 -->
+<!-- generated: 62542f6b · symbols 1008 · documented 217 · undocumented 791 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -266,10 +266,11 @@
 `complete_treatment(contact_id, telegram_id, completion_date) -> int` · `apps/potential/services/protocols.py:189`
 
 ## compute
+`compute_age_pin(events, dob) -> AgePin` — Freeze her age at the ACTIVE cycle's send-to-lab, or return an empty pin. · `apps/potential/services/track_state/age_pin.py:38`
 `compute_analyses(events, now) -> AnalysesState` · `apps/potential/services/track_state/compute_analyses.py:110`
 `compute_card_mode(events, tracks, final, block) -> CardMode` — One source of truth for the mode dispatcher (main-card.md). · `apps/potential/services/track_state/card_mode.py:25`
 `compute_coke(events, now) -> CokeState` — Pure fold for coke sub-track only. · `apps/potential/services/track_state/period.py:141`
-`compute_conduit_gates(age_block, effective_program, doctor_1st, doctor_2nd, program_switched_to_donor_after_reject, surrogate_denied_pre_entry, donor_closed) -> ConduitGates` — Compute the ДИФ/Вылет gate from folded states + the donor-switch flag. · `apps/potential/services/program_age_block.py:211`
+`compute_conduit_gates(age_block, effective_program, doctor_1st, doctor_2nd, program_switched_to_donor_after_reject, surrogate_denied_pre_entry, donor_closed) -> ConduitGates` — Compute the ДИФ/Вылет gate from folded states + the donor-switch flag. · `apps/potential/services/program_age_block.py:219`
 `compute_counts(telegram_id) -> dict[FilterCategory, int]` · `apps/potential/services/filter_counts_service.py:56`
 `compute_counts(telegram_id) -> dict[FilterCategory, int]` · `apps/potential/services/protocols.py:56`
 `compute_doctor_1st(events, now) -> Doctor1stState` · `apps/potential/services/track_state/compute_doctor_1st.py:149`
@@ -284,7 +285,7 @@
 `compute_pending_identity(events) -> PendingIdentity | None` — The LAST IDENTITY_CHECK_PENDING not yet answered by a NEWER · `apps/potential/services/track_state/fold.py:166`
 `compute_period(events, now) -> PeriodState` — Pure fold for period sub-track only. · `apps/potential/services/track_state/period.py:26`
 `compute_priority_group(row) -> PriorityGroup` · `apps/potential/services/track_state/priority.py:69`
-`compute_program_age_block(dob, anketa_age, effective_program, donor_rejected, today) -> ProgramAgeBlock` · `apps/potential/services/program_age_block.py:59`
+`compute_program_age_block(dob, anketa_age, effective_program, donor_rejected, today, pin) -> ProgramAgeBlock` · `apps/potential/services/program_age_block.py:60`
 `compute_question_state(events) -> QuestionState` — Fold the girl's latest doctor question and its ruling (§4.11). · `apps/potential/services/track_state/question_state.py:107`
 `compute_sort_key(row, today) -> tuple[int, int, float, int]` — Return `(group_order, within_group_key, -pipeline_ts, -id)`. · `apps/potential/services/track_state/sort_key.py:61`
 `compute_sub_counts(rows, category) -> dict[SubFilterKind, int]` · `apps/potential/services/track_state/filter_predicates.py:88`
@@ -338,7 +339,7 @@
 
 ## donor
 `donor_age_exceeds(age, limit) -> str` · `apps/potential/mcp_producer_messages.py:230`
-`donor_switch_after_reject(events) -> bool` — True iff a PROGRAM_SWITCHED{program:donor, decided_by:doctor} exists with · `apps/potential/services/program_age_block.py:272`
+`donor_switch_after_reject(events) -> bool` — True iff a PROGRAM_SWITCHED{program:donor, decided_by:doctor} exists with · `apps/potential/services/program_age_block.py:280`
 `donor_try_preconditions(contact_id) -> DonorTryPreconditions` — The code-checked facts the donor-try tool re-verifies (§4.1-6). · `apps/potential/adapters/donor_try_sink.py:65`
 `donor_verdict_ok_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:198`
 `donor_verdict_rejected_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:206`
@@ -381,7 +382,7 @@
 `extend_coke(contact_id, telegram_id, previous_event_id, new_start_date, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:157`
 
 ## fetch
-`fetch_card(contact_id, telegram_id) -> PotentialCardData` · `apps/potential/services/card_service.py:43`
+`fetch_card(contact_id, telegram_id) -> PotentialCardData` · `apps/potential/services/card_service.py:44`
 `fetch_card(contact_id, telegram_id) -> PotentialCardData` · `apps/potential/services/protocols.py:40`
 `fetch_page(telegram_id, filter_, page, search_query, sub_filter, counts) -> ListPageData` · `apps/potential/services/list_service.py:118`
 `fetch_page(telegram_id, filter_, page, search_query, sub_filter, counts) -> ListPageData` · `apps/potential/services/protocols.py:18`
@@ -725,7 +726,7 @@
 `record_verdict_treatment(contact_id, telegram_id, previous_analysis_event_id, original_lang, normalized_by_llm, treatment_end_date, full_ru, full_uz) -> tuple[int, int]` · `apps/potential/services/protocols.py:214`
 
 ## register
-`register() -> None` · `apps/potential/mcp_producer_tools.py:1761`
+`register() -> None` · `apps/potential/mcp_producer_tools.py:1774`
 `register() -> None` · `apps/potential/mcp_tools.py:181`
 
 ## render
@@ -886,7 +887,7 @@
 `close_pending_verdict(which) -> str` — The bilingual close-refusal shown while a doctor verdict is pending. · `apps/potential/mcp_producer_messages.py:138`
 `column_headers() -> list[str]` · `apps/potential/services/report/templates/headers.py:20`
 `compose_accordion_body(summary, hints) -> str` — fix-4 F2-59 §2/§3: the doctor's accordion opens with the brain's live · `apps/potential/features/potential_pipeline/render/track_line.py:39`
-`conduit_gates_for_card(card) -> ConduitGates` — The card-scoped wire: fold-derived states + the one events-derived flag. · `apps/potential/services/program_age_block.py:297`
+`conduit_gates_for_card(card) -> ConduitGates` — The card-scoped wire: fold-derived states + the one events-derived flag. · `apps/potential/services/program_age_block.py:305`
 `conv_col() -> str` · `apps/potential/services/report/templates/summary.py:101`
 `could_not_process() -> str` · `apps/potential/flows/normalizer_templates.py:10`
 `days_word(n) -> str` · `apps/potential/features/potential_pipeline/render/relative_date.py:8`
@@ -959,7 +960,8 @@
 `ActionIcon` · `apps/potential/features/potential_pipeline/render/action_icon.py:13`
 `ActionPrompts` — Terse bold per-action prompts (text step) + calendar titles (date step). · `apps/potential/features/potential_pipeline/templates/action_prompts.py:30`
 `AdvisorContextSource` — HISTORY + CURRENT STATE prompt block for the curator (design §4.2). · `apps/potential/services/protocols.py:622`
-`AgeSource` · `apps/potential/services/program_age_block.py:38`
+`AgePin` — The age frozen at the ACTIVE cycle's entry — empty until she enters. · `apps/potential/services/track_state/age_pin.py:29`
+`AgeSource` · `apps/potential/services/program_age_block.py:39`
 `AnalysesCancelTemplates` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:133`
 `AnalysesMenuAction` — S32: submenu 🧪🥼🤒 — 4 independent stage buttons + back. · `apps/potential/features/potential_pipeline/callbacks.py:342`
 `AnalysesState` · `apps/potential/models/analyses_state.py:32`
@@ -984,7 +986,7 @@
 `CokeState` · `apps/potential/models/track_state.py:42`
 `CokeStopTemplates` · `apps/potential/features/potential_pipeline/templates/period_templates.py:196`
 `CokeStopper` · `apps/potential/services/protocols.py:141`
-`ConduitGates` — The computed ДИФ/Вылет gate: each cause (or None=open) + the reject stop. · `apps/potential/services/program_age_block.py:124`
+`ConduitGates` — The computed ДИФ/Вылет gate: each cause (or None=open) + the reject stop. · `apps/potential/services/program_age_block.py:132`
 `ConfirmOutcome` · `apps/potential/services/producer_outcome.py:28`
 `ContactActiveIdsReader` — Bulk fetch of active (hot/warm) contact ids for a trainee. · `apps/potential/repositories/protocols.py:118`
 `ContactArchiver` — ArchiveService.archive_contact — atomic event + status flip + trash copy. · `apps/potential/services/protocols.py:503`
@@ -1070,7 +1072,7 @@
 `PriorityGroup` — List grouping order (NEW first, IDLE last). · `apps/potential/models/enums.py:202`
 `ProducerDialogTemplates` — 1c §4.4 — the buttonless brain-conducted 🧪 dialog frame. · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:544`
 `ProducerMsg` · `apps/potential/mcp_producer_messages.py:23`
-`ProgramAgeBlock` · `apps/potential/services/program_age_block.py:43`
+`ProgramAgeBlock` · `apps/potential/services/program_age_block.py:44`
 `ProgramChoiceTemplates` — 1c §4.4: the 2-button program screen is GONE (the brain sets the · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:671`
 `ProgramColumn` · `apps/potential/services/report/enums.py:56`
 `ProgramJoinedMarker` — FinaleService.mark_joined_program — atomic event + status='in_program' write. · `apps/potential/services/protocols.py:459`
@@ -1167,7 +1169,7 @@
 `RedisPotentialSession` · `apps/potential/repositories/redis_potential_session.py:37`
 `ReportContactsRepository` · `apps/potential/repositories/report_repo.py:29`
 `ReturnToQueueService` · `apps/potential/services/callback_service.py:63`
-`TraineeCardService` · `apps/potential/services/card_service.py:29`
+`TraineeCardService` · `apps/potential/services/card_service.py:30`
 
 ## constants
 `AGE_STOP_BLOCKED_ACTIONS = frozenset({CardAction.PERIOD, CardAction.PERIOD_MENU, CardAc…` · `apps/potential/features/potential_pipeline/callbacks.py:150`

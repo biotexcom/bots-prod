@@ -9,6 +9,7 @@ import structlog
 from apps.potential.models.card_data import PotentialCardData
 from apps.potential.repositories.protocols import EventReader
 from apps.potential.services.program_age_block import compute_program_age_block
+from apps.potential.services.track_state.age_pin import compute_age_pin
 from apps.potential.services.track_state.effective_program import (
     compute_effective_program,
     is_donor_rejected,
@@ -68,6 +69,10 @@ class TraineeCardService:
             dob=contact.date_of_birth,
             anketa_age=contact.age,
             effective_program=compute_effective_program(contact.program_type, events),
+            # F2-65 §7: computed ONCE per fetch and folded into the block, so
+            # every downstream reader (mode, paint, guards) sees the pinned age
+            # without re-deriving it (norm 2).
+            pin=compute_age_pin(events, dob=contact.date_of_birth),
             # f9 §4.7: a pre-entry donor deny closes her exactly like a d2
             # reject — the 🥼🥼 button, its popups and the send gate all follow
             # for free through donor_blocked_by="doctor".

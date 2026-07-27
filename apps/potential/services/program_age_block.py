@@ -21,6 +21,7 @@ from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.doctor_1st_state import Doctor1stState
 from apps.potential.models.doctor_2nd_state import Doctor2ndState
 from apps.potential.models.enums import EventType, ProgramType, TrackBStageKind
+from apps.potential.services.track_state.age_pin import AgePin
 from apps.potential.services.track_state.effective_program import (
     compute_effective_program,
 )
@@ -63,11 +64,18 @@ def compute_program_age_block(
     effective_program: str | None,
     donor_rejected: bool,
     today: date | None = None,
+    pin: AgePin | None = None,
 ) -> ProgramAgeBlock:
     t = today if today is not None else business_today()
     age: int | None
     source: AgeSource | None
-    if dob is not None:
+    if pin is not None and pin.age is not None:
+        # F2-65 §7: she is IN the process, so the gates read the age she ENTERED
+        # with — a birthday mid-process closes nothing. Still the passport age
+        # (the pin is derived from dob), so `source` does not move; a passport
+        # revealing an over-limit age re-pins it and stops her at once.
+        age, source = pin.age, AgeSource.PASSPORT
+    elif dob is not None:
         age, source = age_from_dob(dob, today=t), AgeSource.PASSPORT
     elif anketa_age is not None:
         age, source = anketa_age, AgeSource.ANKETA

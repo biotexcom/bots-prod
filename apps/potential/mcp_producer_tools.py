@@ -41,6 +41,7 @@ from apps.potential.services.identity_search import IdentitySearchService
 from apps.potential.services.passport_service import PassportApplyService
 from apps.potential.services.program_age_block import compute_program_age_block
 from apps.potential.services.protocols import CardFetcher, ProgramTypeSetter
+from apps.potential.services.track_state.age_pin import compute_age_pin
 from apps.potential.services.track_state.effective_program import is_donor_rejected
 from apps.potential.services.track_state.fold import compute_unseen_lab_msgs
 from apps.potential.services.track_state.pending_verdict import (
@@ -342,30 +343,40 @@ def _donor_rejected_blocked(events: object) -> str | None:
     return None
 
 
-def _age_blocked(dob: date | None, contact_age: int | None) -> str | None:
+def _age_blocked(
+    dob: date | None, contact_age: int | None, events: object = ()
+) -> str | None:
     """D2: tool severity UNCHANGED — passport-first-else-anketa > 40 refuses
-    (the card's two-tier softening is render-only)."""
+    (the card's two-tier softening is render-only).
+
+    F2-65 §7: reads the PINNED age once she is in the process, so a birthday
+    cannot start refusing a girl the tool accepted last week."""
     b = compute_program_age_block(
         dob=dob,
         anketa_age=contact_age,
         effective_program=None,
         donor_rejected=False,
         today=business_today(),
+        pin=compute_age_pin(events, dob=dob),  # type: ignore[arg-type]
     )
     if b.full_stop or b.soft_age_warning:
         return ProducerMsg.surrogate_age_blocked(b.age)
     return None
 
 
-def _donor_age_blocked(dob: date | None, contact_age: int | None) -> str | None:
+def _donor_age_blocked(
+    dob: date | None, contact_age: int | None, events: object = ()
+) -> str | None:
     """The AUTHORITATIVE donor gate (design §4.5): passport DOB when present,
-    else the stored anketa age. Returns the refusal reason or None."""
+    else the stored anketa age. Returns the refusal reason or None. F2-65 §7:
+    pinned once she has entered the process."""
     b = compute_program_age_block(
         dob=dob,
         anketa_age=contact_age,
         effective_program=None,
         donor_rejected=False,
         today=business_today(),
+        pin=compute_age_pin(events, dob=dob),  # type: ignore[arg-type]
     )
     if b.age is None:
         return ProducerMsg.DONOR_AGE_UNVERIFIABLE
@@ -383,7 +394,7 @@ def _program_gate(
     refusal reason or None. NOTE: reschedule_send is age-ONLY (it re-dispatches
     an already-set program) — do NOT route it through here, or it would gain a
     donor check it must not have."""
-    if (reason := _age_blocked(dob, contact_age)) is not None:
+    if (reason := _age_blocked(dob, contact_age, events)) is not None:
         return reason
     # f9 §4.7: a pre-entry deny closes the asked program for her in code — the
     # same gate that refuses donor programs after a d2 reject.
@@ -393,7 +404,9 @@ def _program_gate(
     if program in _DONOR_PROGRAMS and question.donor_denied_pre_entry:
         return ProducerMsg.DONOR_DENIED_PRE_ENTRY
     if program in _DONOR_PROGRAMS:
-        return _donor_rejected_blocked(events) or _donor_age_blocked(dob, contact_age)
+        return _donor_rejected_blocked(events) or _donor_age_blocked(
+            dob, contact_age, events
+        )
     return None
 
 
@@ -926,7 +939,7 @@ async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolRe
         row = await passports.get(passport_id)
         if row is None or row.contact_id != contact_id:
             return _text(ProducerMsg.passport_unavailable(passport_id))
-        age_block = _age_blocked(row.dob, card.contact.age)
+        age_block = _age_blocked(row.dob, card.contact.age, card.events)
         if age_block is not None:
             # §D-4.13 names reschedule_send explicitly — it re-dispatches.
             return _refuse(ctx, "reschedule_send", contact_id, age_block)
