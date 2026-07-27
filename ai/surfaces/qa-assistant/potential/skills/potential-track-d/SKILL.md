@@ -210,7 +210,7 @@ Verbatim from the bot's strings — Uzbek taken character-for-character, never i
 
 ### Per-action prompts (text step + calendar title)
 
-Each step shows its own bold `«…»` line, not a generic «Enter text…» / «Pick a date». The confirm card (✅ Подтверждаю / ✏️ Исправить / ◀ Отмена + «Подтверждаешь?») is shared — see the potential-llm-normalization skill.
+Each step shows its own bold `«…»` line, not a generic «Enter text…» / «Pick a date». The confirm card (✅ Подтверждаю / ◀ Отмена + «Подтверждаешь?»; to correct, just write) is shared — see the potential-llm-normalization skill.
 
 | Screen | RU | UZ |
 |---|---|---|

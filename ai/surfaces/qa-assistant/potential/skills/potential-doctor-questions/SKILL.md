@@ -111,16 +111,25 @@ put words in her mouth.
 
 ## The stopped card
 
-A girl the doctor stopped keeps EXACTLY three live buttons — ✏️ Edit · 🗑 To archive ·
-◀ To the list. Everything else is gone, not just greyed out. Before, a stopped card kept
-all its buttons painted red, and managers kept pressing them; now the one thing that CAN
-be done is the only thing offered.
+A girl the doctor stopped keeps her WHOLE keyboard. Every action that is no longer
+possible turns red, and pressing one pops a short note saying why — nothing
+disappears from the screen. Three things stay live: ✏️ Edit · 🗑 To archive ·
+◀ To the list.
 
-Pressing an old button on a card that was cached before the stop pops the reason:
+**Why buttons are never taken away.** A card that loses its buttons leaves the
+manager guessing what happened to them — she cannot tell a stopped girl from a
+half-loaded screen. Keeping the grid and colouring it red says the same thing out
+loud: this action existed, it is closed now, and here is the reason.
+
+What the note says depends on WHY the door is shut, not on which button was pressed:
 
 - the doctor refused BEFORE the analyses → "the doctor refused before the analyses — she
   can only go to the archive";
-- the doctor refused after them → "the doctor refused — she can only go to the archive".
+- the doctor refused after them, and he recorded his reasoning → the note quotes HIS
+  OWN words, so the manager reads the actual reason rather than a generic sentence;
+- refused with nothing recorded → "work with this girl is finished — the action is
+  not available";
+- she is over 40 → "the girl is over 40, she cannot be a surrogate".
 
 ## All strings (RU / UZ)
 
@@ -128,7 +137,10 @@ Pressing an old button on a card that was cached before the stop pops the reason
 
 | Meaning | RU | UZ |
 |---|---|---|
-| The question line wording | вопрос врачу | shifokorga savol |
+| The question line wording — to a doctor | вопрос врачу | shifokorga savol |
+| The question line wording — to the lab | вопрос лаборатории | laboratoriyaga savol |
+| The same line once it has been waiting (N = days) | вопрос врачу N дн. | shifokorga savol N kun |
+| ...to the lab | вопрос лаборатории N дн. | laboratoriyaga savol N kun |
 
 **Popups**
 
@@ -137,6 +149,9 @@ Pressing an old button on a card that was cached before the stop pops the reason
 | Refused before the analyses (full stop) | 🔴 Врач отказал до анализов — девушку можно только в архив | 🔴 Shifokor tahlillargacha rad etdi — qizni faqat arxivga |
 | Surrogacy closed before the analyses (DIF red) | 🔴 Врач отказал в программе сурмама — ДИФ закрыт | 🔴 Shifokor surmama dasturini rad etdi — DIF yopiq |
 | Refused after the analyses (the shipped stop) | 🔴 Врач отказал — девушку можно только в архив | 🔴 Shifokor rad etdi — qizni faqat arxivga |
+| A door shut by the doctor, quoting his own words | ⚠️ Врач отказал: {его слова} | ⚠️ Shifokor rad etdi: {uning so'zlari} |
+| A door shut with no words recorded | ⚠️ Работа с девушкой завершена — действие недоступно | ⚠️ Qiz bilan ish yakunlangan — amal mavjud emas |
+| A door shut by age | ⚠️ Девушка старше 40, не может быть сурмамой | ⚠️ Qiz 40 yoshdan katta, surmama bo'la olmaydi |
 
 **Buttons on a stopped card**
 

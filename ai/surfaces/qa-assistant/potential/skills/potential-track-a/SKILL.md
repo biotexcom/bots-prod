@@ -281,7 +281,6 @@ Complete verbatim reference of every on-screen string this skill can show. Emoji
 | `🟢 Готово` | `🟢 Tayyor` |
 | `📅 Продлить` | `📅 Uzaytirish` |
 | `❌ Перестала` | `❌ To'xtatdi` |
-| `✏️ Исправить` | `✏️ Tuzatish` |
 | `◀ Назад` | `◀ Orqaga` |
 | `◀ Отмена` | `◀ Bekor qilish` |
 
@@ -293,7 +292,7 @@ Complete verbatim reference of every on-screen string this skill can show. Emoji
 
 ### Per-action prompts (text step + calendar title)
 
-Each step shows its own bold `«…»` line. The confirm card (✅ Подтверждаю / ✏️ Исправить / ◀ Отмена + «Подтверждаешь?») is shared — see the potential-llm-normalization skill.
+Each step shows its own bold `«…»` line. The confirm card (✅ Подтверждаю / ◀ Отмена + «Подтверждаешь?»; to correct, just write) is shared — see the potential-llm-normalization skill.
 
 | Screen | RU | UZ |
 |---|---|---|

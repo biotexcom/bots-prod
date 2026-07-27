@@ -177,12 +177,28 @@ unless noted): `doctor_forward_started` / `doctor_forward_completed` /
 `doctor_forward_failed` (ERROR — error topic; `reason` = `no_primary_send`) ·
 `doctor_forward_stuck` (ERROR — a forward pending > 1 h) ·
 `doctor_forward_sweep_item_failed` (ERROR/exception) — the T8 donor-slice
-forward to doctor 2 · `doctor_donor_try_recorded` (INFO, `contact_id` + `case_id` + `forwarded`) —
-`adapters/donor_try_sink.py::record_donor_try_yes` ·
-`doctor_donor_try_forward_missing_payload` (ERROR — program switched to donor
-but no d1 reject on file, so the beltless forward cannot fire; post-work) ·
+forward to doctor 2. ~~`doctor_donor_try_recorded`~~ and
+~~`doctor_donor_try_forward_missing_payload`~~ are RETIRED at fix-5 T14 with the
+donor-try node (F2-68 case-3) — `adapters/donor_try_sink.py` is deleted. The
+forward now carries ALL of the cycle's submissions, not a donor slice. ·
 `producer_tool_plan_step_ignored` (INFO, `reason` = `no_verdict` / f7 `out_of_range`) —
 `mcp_producer_tools.py` T11 plan-step stamp · `verdict_treatment_no_scheduled_event`
 (WARNING) — `handlers/track_b/verdict_treatment_flow.py` conveyor treatment
 entry (T12). Doctor-side donor-tool events live in
 `system/apps/doctor/logging-events.md`.
+
+## fix-5 (conveyor-2-fix-5) — new events
+
+- `card_door_blocked` (INFO) — `handlers/card.py::_blocking_popup`. Fields: `action`
+  (the pressed `CardAction` value) + `cause` (`pre_entry_stop` / `rejected_stop`);
+  `manager_id` + `contact_id` ride the contextvars. Emitted on EVERY press of a
+  red button on a full-stop card. Since F2-65 the card keeps its whole grid, so
+  this is the normal path for a closed action, not a stale-keyboard edge — the
+  count of these lines is how often managers try a door that is shut.
+- `producer_tool_ask_lab_started` / `producer_tool_ask_lab_completed` (INFO) —
+  `mcp_producer_tools.py::_run_ask_lab`, the `ask_lab` tool (T12). Started
+  carries the raw `args`; completed carries `lab_id`, `send_id`,
+  `topic_message_id`, `general`. The pair is required by `logging.md` §13.
+- `normalizer_cancelled` (INFO) — moved, not new: T1 lifted it into the shared
+  `handlers/confirm_flow.py` bodies; the two verdict-reject flows still emit it
+  from their own modules.

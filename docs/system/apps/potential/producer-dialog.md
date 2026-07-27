@@ -61,7 +61,8 @@ deterministic frame described here.
    previous confirm's live [✅]), moves `in_dialog → normalizing`
    (content-blocked busy window) and streams via `run_once`.
 3. **Reply** (engine): `[[CONFIRM]]` as the LAST non-empty line (structural
-   check, never regex) → body + `[✅ Подтверждаю][✏️ Исправить] / [◀ Отмена]`;
+   check, never regex) → body + `[✅ Подтверждаю] / [◀ Отмена]` (fix-5 F2-37 T6
+   REMOVED ✏️ — see the write standard below);
    a marker-only reply falls back to the bare confirm question (never an
    empty message). Otherwise single `[◀ Отмена]`. Errors classify →
    `log_claude_error` → banner (fatal categories get Cancel only). The reply/
@@ -96,10 +97,20 @@ deterministic frame described here.
    engine logs `brain_dialog_success_render_failed` (ERROR), sends
    «✅ Сохранено, но экран не обновился — откройте карточку заново» and ends
    the dialog (`state.clear()`).
-5. **✏️** strips buttons only (typed input is already open — the parent
-   `on_edit` short-circuits for `in_dialog`). **◀** deletes `dialog_msg_ids`
-   EXCLUDING the entry anchor, re-renders the track-B submenu onto it,
-   `state.set_state(None)`, `leave_claude_surface`.
+5. **◀** deletes `dialog_msg_ids` EXCLUDING the entry anchor, re-renders the
+   track-B submenu onto it, `state.set_state(None)`, `leave_claude_surface`.
+
+**The DM write standard (fix-5 F2-37, T6 + T6b).** ✏️ is DELETED from every
+brain-dialog surface — it did nothing a manager could not already do. The rule
+the owner fixed, identically on BOTH text-input surfaces («в чем проблема везде
+одинаково?»): the previous message's buttons are removed, and the manager may
+simply WRITE at any moment. Typing is never blocked by a live confirm; a typed
+correction retires the previous confirm's buttons and starts the next turn.
+
+**Cancel while the brain thinks (fix-5 F2-39/F2-44, T5).** ◀ stays live during
+the busy window: pressing it while the engine is streaming ends the dialog
+rather than queuing behind the turn, and the in-flight turn's result is
+discarded instead of landing on a screen the manager has left.
 
 ## Structural markers (1d Task 3)
 Besides `[[CONFIRM]]`/`[[TOAST:]]` the engine parses two more whole-line
@@ -272,18 +283,28 @@ submenu re-render was skipped, the entry message left stale).
 outcome-missing paths).
 
 
-## f9 — `ask_doctor` + `cancel_doctor_question`
+## The question tools — `ask_doctor` · `ask_lab` · `cancel_doctor_question`
 
-Two new producer tools, both confirm-gated and girl-from-context:
+All confirm-gated and girl-from-context:
 
 - `ask_doctor` (`mcp_producer_tools.py::_run_ask_doctor`) — the doctor-bound
-  question BEFORE any lab workup. Belts, in order: one open question per girl,
-  then the shipped `_program_gate` (age gates + the pre-entry closures). A
+  question BEFORE any lab workup. Belts, in order: one open question per DOCTOR
+  (fix-5 T12 made the belt per-performer — a lab question no longer blocks it),
+  then the shipped `_program_gate` (age gates + the pre-entry closures). Since
+  fix-5 T13 the ask also carries her collected analyses + the prior conclusion
+  when she has them (`system/apps/doctor/questions.md`). A
   `kind="repeat_entry"` ask must carry `repeat_source`, `repeat_birth` (YYYY-MM)
   and `repeat_cesarean`. The captured file rides along CODE-supplied.
 - `cancel_doctor_question` (`::_run_cancel_doctor_question`) — withdraws an
   UNANSWERED question with a mandatory bilingual reason; once the doctor
   answered, the ruling is recorded and the tool refuses.
 
-`deliver_to_doctor` is UNCHANGED — it still serves plain messages into an
-EXISTING case. Detail: `system/apps/doctor/questions.md`.
+- `ask_lab` (`::_run_ask_lab`, fix-5 T12) — the LAB's mirror: a question that
+  needs an ANSWER, tracked on the card until the lab replies. `general=true` +
+  a `lab_id` sends it to the lab's General topic, where it writes no event and
+  touches no card. It shares its delivery body with `deliver_to_topic`
+  (`_deliver_into_lab_topic`).
+
+`deliver_to_doctor` and `deliver_to_topic` are UNCHANGED — they still serve
+plain, untracked messages. Detail: `system/apps/doctor/questions.md` +
+`system/apps/potential/track-b.md`.

@@ -32,7 +32,11 @@ follow-up).
 |---|---|---|
 | `action_scheduled` (kind=`period_waiting`) | `expected_date` | period WAITING |
 | `action_scheduled` (kind=`coke_course`) | `start_date` | coke ACTIVE |
-| `action_extended` (period chain) | `previous_event_id`, `new_expected_date`, `full_*` | reschedule period |
+<!-- fix-5 F2-33 T7: `important` decides DISPLAY; the words are always stored.
+     Written by the ONE builder `apps/potential/common/action_payload.py::extend_action_payload`;
+     read by `services/track_state/reason_flags.py::reason_is_important`, which
+     falls back to `bool(full_ru)` for every event written before the phase. -->
+| `action_extended` (period chain) | `previous_event_id`, `new_expected_date`, `full_*`, `important` | reschedule period |
 | `coke_extended` | `start_date?`, `full_*` | extend coke (+1; denominator 21×(1+ext)) |
 | `action_completed` (`period_started`) | `period_date` | period STARTED |
 | `action_completed` (`coke_course_finished`) | `end_date` | coke FINISHED |
@@ -44,7 +48,7 @@ follow-up).
 | `event_type` | Key payload | Effect |
 |---|---|---|
 | `action_scheduled` (kind=`analysis`) | `appointment_date`, `is_retake`, `previous_treatment_event_id?` | analyses ACTIVE |
-| `action_extended` (analysis chain) | `previous_event_id`, `new_appointment_date` \| `new_result_date`, `full_*` | reschedule analyses / result |
+| `action_extended` (analysis chain) | `previous_event_id`, `new_appointment_date` \| `new_result_date`, `full_*`, `important` | reschedule analyses / result |
 | `analysis_submitted` | `previous_event_id`, `submitted_at`, `result_date?` | analyses CLOSED_SUCCESS |
 | `action_cancelled` (`no_show`) | `previous_event_id`, `cancel_date`, `full_*` | analyses CLOSED_NEGATIVE |
 | `action_scheduled` (kind=`doctor_1st`) | `scheduled_date` | doctor 1st ACTIVE |
@@ -52,11 +56,11 @@ follow-up).
 | `analysis_result` (`verdict=treatment_needed`) | `previous_event_id`, `full_*` | doctor 1st success **+** opens treatment (paired with the next row, atomic) |
 | `action_scheduled` (kind=`treatment`) | `end_date`, `full_*` | treatment ACTIVE (written with the `treatment_needed` result) |
 | `analysis_result` (`verdict=rejected`) | `previous_event_id`, `full_*` | doctor 1st CLOSED_NEGATIVE (+ `contact_rejected`, global stop) |
-| `action_extended` (treatment chain) | `previous_event_id`, `new_end_date`, `full_*` | prolong / reschedule treatment |
+| `action_extended` (treatment chain) | `previous_event_id`, `new_end_date`, `full_*`, `important` | prolong / reschedule treatment |
 | `action_cancelled` (`treatment_completed`) | `completion_date` | treatment CLOSED_SUCCESS |
 | `action_cancelled` (`not_treated`) | `previous_event_id`, `full_*` | treatment CLOSED_NEGATIVE |
 | `action_scheduled` (kind=`doctor_2nd`) | `scheduled_date` | donor verdict ACTIVE (surrogate_donor) |
-| `action_extended` (doctor chain) | `previous_event_id`, `new_scheduled_date`, `full_*` | reschedule doctor 1st / 2nd (chain head moves; fold keys on `previous_event_id` — no stage in payload) |
+| `action_extended` (doctor chain) | `previous_event_id`, `new_scheduled_date`, `full_*`, `important` | reschedule doctor 1st / 2nd (chain head moves; fold keys on `previous_event_id` — no stage in payload) |
 | `analysis_donor_result` (`verdict=ok`) | `previous_event_id`, `donor_expected_at` | donor CLOSED_SUCCESS |
 | `analysis_donor_result` (`verdict=rejected`) | `previous_event_id`, `donor_expected_at`, `full_*`/`donor_full_*` | donor CLOSED_NEGATIVE (does NOT global-stop) |
 | `sent_to_doctor` (ф4 conveyor) | `send_id`, `case_id`, `doctor_id`, `round_no`, `round_kind='primary'`, `duty` (`surrogate_verdict`\|`donor_verdict`), `slots[{slot_id,label_ru}]` | doctor 1st/2nd ACTIVE + `awaiting_conclusion` (blue 🥼 «ждём заключение»). Writer: `DoctorDispatchService`. Readers: folds (`compute_doctor_1st/2nd`), advisor HISTORY, detailed rows, funnel DOCTOR_1/2 |
@@ -66,7 +70,7 @@ follow-up).
 | `event_type` | Key payload | Effect |
 |---|---|---|
 | `action_scheduled` (kind=`other`) | `end_date`, `full_*` | OTHER_ACTIVE (description) |
-| `action_extended` (other chain) | `previous_event_id`, `new_end_date`, `full_*` | reschedule |
+| `action_extended` (other chain) | `previous_event_id`, `new_end_date`, `full_*`, `important` | reschedule |
 | `action_completed` (`done`) | `completion_date` | CLOSED_SUCCESS |
 | `action_cancelled` (`other_cancelled`) | `cancel_date`, `full_*` | CLOSED_NEGATIVE |
 
@@ -102,7 +106,7 @@ milestone to the ACTIVE send.
 | `lab_no_show` | `send_id`, `on_date` | analyses CLOSED_NEGATIVE `lab_no_show` (empty `full_*`) → 🔴 flag until a manager resolves it |
 | `analyses_collected` | `send_id`, `collected_on`, `deviations` (list of `{panel_item, name, value, unit, reference, flag, ref_version?, extraction_confidence?, needs_review?}` numeric entries + ф3 `{kind:"finding", panel_item, label, finding_text}` УЗИ entries) | analyses CLOSED_SUCCESS, keeps `send_id` → 🟢 + deviations accordion (finding renders `⚠️ {label}: {finding_text}`) |
 | `blood_type_verified` | `value`, `file_id` | (ф3 §4.5, lab-written) audit trail behind the `contacts.blood_type` overwrite; read by nobody in the fold today (a future AI-verdict corpus consumes it); idempotent on `value` |
-| `lab_message` | `send_id?`, `direction` (`lab`/`manager`/f7 `doctor` — a doctor→lab relay), `section=analyses`, `text_uz`, `text_ru`, `file_ids`, `reply_to_event_id?`; the f7 doctor-authored rows add `case_id`, `doctor_id`, `sender_name`, `topic_message_id`, `group_key`, `answers_topic_message_id?` | no fold state change; feeds the 💬 unseen counter + advisor HISTORY |
+| `lab_message` | `send_id?`, `direction` (`lab`/`manager`/f7 `doctor` — a doctor→lab relay), `section=analyses`, `text_uz`, `text_ru`, `file_ids`, `reply_to_event_id?`; the f7 doctor-authored rows add `case_id`, `doctor_id`, `sender_name`, `topic_message_id`, `group_key`, `answers_topic_message_id?`; fix-5 T12: a MANAGER row may carry an additive `question: {kind, performer: "lab"}` key — that row IS the lab question and is an anchor `compute_question_state` folds, closed by a later `direction=lab` row whose `reply_to_event_id` names it | no fold state change; feeds the 💬 unseen counter + advisor HISTORY; a `question` row also drives the card's 🧪 question line |
 | `doctor_message` | f7 (`adapters/doctor_sink.py::doctor_message`, `recipient='manager'` picks this type over `lab_message`): `direction` (`doctor`/`manager`), `section=doctor`, `case_id`, `doctor_id`, `text_ru` (+`text_uz` on lab-bound), `sender_name`, `file_ids`, `topic_message_id` (the doctor-topic quote anchor), `group_key`, `answers_topic_message_id?` (resolved from the m-anchor event) | no fold state change; feeds `compute_unseen_doctor_msgs` (💬 badge), the inbox items (`render/inbox_items.py`) and the doctor STATE `open questions:` fold (`adapters/doctor_history.py::_open_questions`). f9 §4.2: a manager row may carry an additive `question: {kind, program, repeat}` key — that row IS the pre-entry question and is the anchor `compute_question_state` folds |
 | `repeat_entry_decision` | f7 §4.6 (`record_decision`, kind=`repeat_entry`): `answer` (`yes`/`no`/`when`), `when_date?` (ISO, iff `when`), `note?`, `case_id`, `round_no`, `clinician_id`, `clinician_kind` | registered MINIMALLY this phase: advisor HISTORY line + `_DOCTOR_EVENTS` scope; `detailed_rows`/`summary_tables` explicitly ignore it; folds no-op; f9 §4.6 added `question_event_id`, `full_ru`, `full_uz` (additive) so a ruling that ANSWERS a manager question rides the shared cascade and renders on her card |
 | `pre_entry_decision` | f9 §4.6 (`record_decision`, kind=`pre_entry`): `question_event_id`, `case_id`, `program`, `answer` (`yes`/`no`), `when_date?`, `condition?`, `motivation` (REQUIRED on a deny), `note?`, `clinician_id`, `clinician_kind`, `dialog_id`, `full_ru`, `full_uz` | the doctor's ruling on a pre-entry question — read by `compute_question_state` (the ONE fold), the advisor HISTORY renderer and the `_DOCTOR_EVENTS` scope |

@@ -435,7 +435,6 @@ Complete bilingual reference — every on-screen string Track B can show, verbat
 | RU | UZ |
 |---|---|
 | `✅ Подтверждаю` | `✅ Tasdiqlayman` |
-| `✏️ Исправить` | `✏️ Tuzatish` |
 | `◀ Отмена` | `◀ Bekor qilish` |
 
 ### Popups
@@ -452,7 +451,7 @@ Complete bilingual reference — every on-screen string Track B can show, verbat
 Anketa-gate field labels (substituted into `⚠️ Заполните: …`): `телефон`/`telefon` · `имя`/`ism` · `возраст`/`yosh` · `область`/`viloyat` · `рост`/`bo'y` · `вес`/`vazn` · `кесарево`/`kesarevo` · `дети`/`bolalar`.
 
 ### Per-action prompts (text step + calendar title)
-Each step shows its own bold `«…»` line, not a generic «Enter text…» / «Pick a date». The confirm card (✅ Подтверждаю / ✏️ Исправить / ◀ Отмена + «Подтверждаешь?») is shared across all flows — see the potential-llm-normalization skill.
+Each step shows its own bold `«…»` line, not a generic «Enter text…» / «Pick a date». The confirm card (✅ Подтверждаю / ◀ Отмена + «Подтверждаешь?»; to correct, just write) is shared across all flows — see the potential-llm-normalization skill.
 
 | Screen | RU | UZ |
 |---|---|---|

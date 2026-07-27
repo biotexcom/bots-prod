@@ -20,7 +20,7 @@ Cross-links: `system/apps/doctor/core.md`, `system/apps/doctor/observer.md` (the
 
 ## The LLM surface
 
-`Surface.DOCTOR_OPERATOR` — registered from `apps/doctor/providers/operator.py::DoctorOperatorProvider` via `libs/llm/engine/normalizer_surface.py::build_doctor_operator_config`: `output_language="ru"`, `tools=""` (the MCP tools register via the side-effect imports in the provider: `mcp_tools` · `mcp_tools_donor` · `mcp_tools_decision` · `mcp_tools_observer`), `model=MODEL_SONNET`, `memory_namespace="doctor"` (ф5а D6: `RedisSessionStore(surface="doctor")` — the interrogation RESUMES across turns; STATE/HISTORY are still rebuilt only on the FIRST turn), `disallowed_tools=DENY_ALL_FS`, own `DoctorOperatorPool` (`libs/llm/engine/claude_pool.py`). Brain bundle: `ai/surfaces/doctor-operator/CLAUDE.md` + `.claude/rules/1-observer.md` + the shared fragments (messaging · conductor · dialog-output · refusal-tone; deliberately NO `uzbek-latin.md` — the one Uzbek field is code-guarded, see invariant 7). Brain dir: `Settings.doctor_operator_project_path` (`libs/core/config.py`, defaults in-repo).
+`Surface.DOCTOR_OPERATOR` — registered from `apps/doctor/providers/operator.py::DoctorOperatorProvider` via `libs/llm/engine/normalizer_surface.py::build_doctor_operator_config`: `output_language="ru"`, `tools=""` (the MCP tools register via the side-effect imports in the provider: `mcp_tools` · `mcp_tools_decision` · `mcp_tools_observer` — `mcp_tools_donor` is deleted at fix-5 T14), `model=MODEL_SONNET`, `memory_namespace="doctor"` (ф5а D6: `RedisSessionStore(surface="doctor")` — the interrogation RESUMES across turns; STATE/HISTORY are still rebuilt only on the FIRST turn), `disallowed_tools=DENY_ALL_FS`, own `DoctorOperatorPool` (`libs/llm/engine/claude_pool.py`). Brain bundle: `ai/surfaces/doctor-operator/CLAUDE.md` + `.claude/rules/1-observer.md` + the shared fragments (messaging · conductor · dialog-output · refusal-tone; deliberately NO `uzbek-latin.md` — the one Uzbek field is code-guarded, see invariant 7). Brain dir: `Settings.doctor_operator_project_path` (`libs/core/config.py`, defaults in-repo).
 
 **Session keying (ф5а §4.4).** The Claude session is keyed by the DIALOG, not the chat: `libs/llm/engine/claude_runner.py::run_once` takes a `SessionRoute(thread_id, session_tid)`; the engine passes `session_tid=deps.dialog_key` (= `case_id` here), so the pointer `claude:sid:doctor:{case_id}`, `_active` and `stop()` all key per case. Without it every topic of one group shared one session. The 12 h idle sweep clears that memory: `scheduled_jobs.py::_run_doctor_topic_sweep_once` → `stop_background(case_id)` + `clear_memory(case_id)` (`doctor_topic_swept_memory_cleared`). The lab 24 h sweep deliberately does NOT clear lab session memory — a re-opened lab topic resumes the SAME girl's context (benign; the 7 d Redis TTL bounds it).
 
@@ -126,8 +126,9 @@ sentence human summary for the manager's card, composed fresh each turn.
 - **RENDERED since fix-4 (F2-59 §2/§3).** `Doctor1stState`/`Doctor2ndState` carry
   `composed_ru`/`composed_uz` (empty-string default), both folds read them off
   the payload, and both line builders open the accordion with the summary
-  through `render/track_line.py::compose_accordion_body(summary, hints)` —
-  summary, blank line, plan hints. A legacy verdict has neither and renders
+  through `render/track_line.py::compose_accordion_body(label, summary, hints)` —
+  the BOLD outcome label, blank line, summary, blank line, plan hints (the label
+  arrived at fix-5 T16, below). A legacy verdict has neither and renders
   byte-identically to before; the REJECT branch is untouched (F2-59 §2 keeps its
   accordion the doctor's reason «как сейчас»).
 - The CODE emergency fallback strings (for a Claude outage) are still absent —
@@ -136,6 +137,35 @@ sentence human summary for the manager's card, composed fresh each turn.
   until then `tests/apps/doctor/test_brain_contract.py::_BRAIN_PENDING_ARGS`
   carries a documented shrink-only exemption.
 
+## The verdict accordion opens with a BOLD label (fix-5 F2-59 T16)
+
+Owner 2026-07-27 («записывай»): the doctor-verdict accordion OPENS with a bold
+line naming the outcome in full, so the manager reads the verdict before the
+prose. The six labels are a closed enum
+(`apps/potential/features/potential_pipeline/templates/analysis_templates.py::VerdictLabel`)
+rendered by `verdict_label_line`, and `verdict_label_for(verdict, has_treatment=…,
+has_retake=…)` picks one from the verdict kind plus what the plan still owes:
+
+| Label | RU | When |
+|---|---|---|
+| `APPROVED` | «Подходит» | approved, nothing owed |
+| `APPROVED_TREATMENT` | «Подходит и лечение» | approved + a treatment step remains |
+| `APPROVED_RETAKE` | «Подходит и досдача» | approved + an analyses step remains |
+| `PRELIMINARY` | «Предварительно подходит» | `preliminary_approved` |
+| `CURE_FIRST` | «Сначала лечение» | `cure_first` |
+| `REJECTED` | «Не подходит» | `rejected` |
+
+Both doctor-line builders compose it through the ONE helper
+`render/track_line.py::verdict_opener(state, plan, stage)` (the stage is the only
+difference), and the card and the list are identical because they share one
+builder since T9. `test_the_label_set_is_exhaustive` uses `assert_never` over the
+enum, so a NEW outcome cannot be forgotten here.
+
+Ruling 2 of the same message — 🤒 treatment ABOVE 🧪 analyses in the plan hint —
+is already how the code renders and SUPERSEDES F2-68 case-2's «анализы выше
+лечения»; it is drift-locked by `test_treatment_paragraph_precedes_analyses` so a
+future reader cannot «fix» it back.
+
 ## Files
 
-`apps/doctor/mcp_tools.py` · `apps/doctor/mcp_tools_{donor,decision,observer}.py` · `apps/doctor/services/{verdict_rights,decision_rights,verdict_context,speakers,dialog_service,board_service,relay_executor}.py` · `apps/doctor/features/board/{callbacks,templates,render,handlers}.py` · `apps/doctor/features/dialog/{__init__,handlers,runner}.py` · `apps/doctor/providers/operator.py` · `apps/doctor/repositories/{case_repo,registry_repo}.py` · `apps/doctor/models/{enums,snapshot}.py` · `apps/doctor/config.py` · `db/migrations/doctor/002_case_group_and_thread_index.sql` · `db/migrations/lab/008_thread_index.sql` · `apps/potential/adapters/{doctor_sink,doctor_history}.py` · `apps/potential/providers/{doctor_sink,doctor_history}.py` · `apps/potential/services/track_state/compute_doctor_{1st,2nd}.py` · `apps/potential/services/advisor_context.py` · `apps/potential/services/report/detailed_rows.py` · `libs/doctor_link/__init__.py` · `libs/flows/{brain_dialog,topic_turns}.py` · `libs/providers/topic_turns.py` · `libs/llm/mcp/registry.py` · `libs/llm/engine/{claude_pool,claude_runner,redis_session_store,normalizer_surface}.py` · `libs/providers/claude_pools.py` · `scheduled_jobs.py` · `ai/surfaces/doctor-operator/`.
+`apps/doctor/mcp_tools.py` · `apps/doctor/mcp_tools_{decision,observer}.py` · `apps/doctor/services/{verdict_rights,decision_rights,verdict_context,speakers,dialog_service,board_service,relay_executor}.py` · `apps/doctor/features/board/{callbacks,templates,render,handlers}.py` · `apps/doctor/features/dialog/{__init__,handlers,runner}.py` · `apps/doctor/providers/operator.py` · `apps/doctor/repositories/{case_repo,registry_repo}.py` · `apps/doctor/models/{enums,snapshot}.py` · `apps/doctor/config.py` · `db/migrations/doctor/002_case_group_and_thread_index.sql` · `db/migrations/lab/008_thread_index.sql` · `apps/potential/adapters/{doctor_sink,doctor_history}.py` · `apps/potential/providers/{doctor_sink,doctor_history}.py` · `apps/potential/services/track_state/compute_doctor_{1st,2nd}.py` · `apps/potential/services/advisor_context.py` · `apps/potential/services/report/detailed_rows.py` · `libs/doctor_link/__init__.py` · `libs/flows/{brain_dialog,topic_turns}.py` · `libs/providers/topic_turns.py` · `libs/llm/mcp/registry.py` · `libs/llm/engine/{claude_pool,claude_runner,redis_session_store,normalizer_surface}.py` · `libs/providers/claude_pools.py` · `scheduled_jobs.py` · `ai/surfaces/doctor-operator/`.

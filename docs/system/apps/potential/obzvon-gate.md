@@ -12,7 +12,7 @@ The gate logic lives in `potential/` (it owns track-state folding) and is expose
 - `is_obzvon_locked(telegram_id) -> bool` — O(1) cached read for the render path (cold cache ⇒ `False`).
 - `recompute(telegram_id) -> bool` — fold the roster, refresh the cache, return the new flag (obzvon-entry / pipeline-entry / nightly).
 
-Implemented by `potential/services/obzvon_gate_service.py` `ObzvonGateService`; provided as `AnyOf[ObzvonGateService, ObzvonGateReader]` at REQUEST scope by `potential/providers/obzvon_gate.py` (auto-discovered). `call_bot` injects only `ObzvonGateReader` and never imports the gate implementation — drift-locked by `tests/potential/services/test_obzvon_gate_logging.py::test_call_bot_consumes_gate_only_via_libs_protocol`.
+Implemented by `potential/services/obzvon_gate_service.py` `ObzvonGateService`; provided as `AnyOf[ObzvonGateService, ObzvonGateReader]` at REQUEST scope by `potential/providers/obzvon_gate.py` (auto-discovered). `call_bot` injects only `ObzvonGateReader` and never imports the gate implementation — drift-locked by `tests/apps/potential/services/test_obzvon_gate_logging.py::test_call_bot_consumes_gate_only_via_libs_protocol`.
 
 ## Roster
 

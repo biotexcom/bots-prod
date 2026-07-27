@@ -281,7 +281,6 @@ Verbatim from the bot's strings. `{...}` marks runtime-filled values (dates, rea
 | `✅ Да` | `✅ Ha` |
 | `❌ Нет` | `❌ Yo'q` |
 | `✅ Подтверждаю` | `✅ Tasdiqlayman` |
-| `✏️ Исправить` | `✏️ Tuzatish` |
 | `◀ Отмена` | `◀ Bekor qilish` |
 | `◀ К списку` | `◀ Ro'yxatga qaytish` |
 
@@ -296,7 +295,6 @@ Verbatim from the bot's strings. `{...}` marks runtime-filled values (dates, rea
 | `✅ Да` | `✅ Ha` |
 | `❌ Нет` | `❌ Yo'q` |
 | `✅ Подтверждаю` | `✅ Tasdiqlayman` |
-| `✏️ Исправить` | `✏️ Tuzatish` |
 | `◀ К списку` | `◀ Ro'yxatga qaytish` |
 
 ### Buttons — main card (terminal actions)

@@ -149,7 +149,7 @@
 
 ### libs.telegram.speech
 `libs/telegram/speech.py`
-**Card scope:** paths `libs/telegram/speech.py` · verified `8bc0ad34`
+**Card scope:** paths `libs/telegram/speech.py` · verified `26befaa4`
 - **Use when:** the bot re-posts a HUMAN's words anywhere — a doctor's line
   relayed to a manager DM or a lab topic, a manager's question relayed into a
   doctor topic, a lab answer relayed to a manager (F2-45). One call,
@@ -164,7 +164,8 @@
   voice — `md_to_telegram_html` + `send_llm_text`); the `[HH:MM #id] Name (role)`
   prompt prefix the brains READ (`apps.doctor.services.speakers.speaker_prefix` —
   machine-facing, no icons); card / list / inbox renders of stored speech
-  (`inbox_items` — fix-5 sweep); `libs.telegram.dm_files` (that names the FILE
+  (`inbox_items` — they render what was SAID, they do not compose a speaker
+  line; the fix-5 sweep confirmed the split holds); `libs.telegram.dm_files` (that names the FILE
   sender, a different rule).
 - **Example** (lab `_general_relay_body`): `compose_relayed_speech(
   SpeakerRole.LAB_OPERATOR, cfg.name, text_ru)` → `🔬 <b>{lab name}</b>\n\n{words}`.

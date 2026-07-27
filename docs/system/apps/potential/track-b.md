@@ -79,7 +79,8 @@ The per-stage folds read events in `(created_at, id)` order, so swapping them wo
 ## Notes
 
 - `AnalysisService` deliberately groups its methods on one domain (event-write orchestration) — documented exception to the patterns 7-method threshold; stateless pool-wrapper, no shared mutable state.
-- `reschedule_analyses` / `reschedule_treatment` / `prolong_treatment` / `reschedule_doctor` all emit `ACTION_EXTENDED` with different payload keys (`new_appointment_date` / `new_end_date` / `new_scheduled_date` for doctors); the matching fold keys on the chain `previous_event_id`. `reschedule_doctor(stage=doctor_1st|doctor_2nd)` is ONE method (narrow `DoctorRescheduler` Protocol); `stage` is a log field only — the payload carries no stage.
+- `reschedule_analyses` / `reschedule_treatment` / `prolong_treatment` / `reschedule_doctor` all emit `ACTION_EXTENDED` with different payload keys (`new_appointment_date` / `new_end_date` / `new_scheduled_date` for doctors); the matching fold keys on the chain `previous_event_id`. `reschedule_doctor(stage=doctor_1st|doctor_2nd)` is ONE method (narrow `DoctorRescheduler` Protocol); `stage` is a log field only — the payload carries no stage. Since fix-5 T12 all five writers build that payload through the ONE builder `apps/potential/common/action_payload.py::extend_action_payload` (per-action date key + per-service fields ride `extra=`); a hand-built literal is an ast-grep gate error (`use-extend-action-payload`).
+- **Every reschedule reason is STORED; `important` alone decides display (fix-5 F2-33 T7).** `full_ru`/`full_uz` are written on every `ACTION_EXTENDED`, and the render shows them only when the payload's `important` flag is true. Code can judge no more than «he typed something», so the flag is set from `bool(full_ru.strip())` until fix-6 gives the brain the say. `services/track_state/reason_flags.py::reason_is_important(payload)` is the ONE reader; an event with NO flag (every event written before this phase) falls back to `bool(full_ru)`, so old cards render exactly as before.
 - Doctor ACTIVE lines (`track_b_doctor_1st_line.py` / `track_b_doctor_2nd_line.py` / `track_b_stage_view.py` builders) carry `full_*` ONLY when `extension_count > 0` (analyses pattern) — main card AND list show the reschedule reason as the expandable quote after a reschedule.
 - Models: `Doctor1stState` += `extension_count` (its existing `full_*` pair is REUSED: ACTIVE = reschedule reason, CLOSED_NEGATIVE = rejection reason — never coexist); `Doctor2ndState` += `extension_count`, `full_ru`, `full_uz` (NEW pair for the ACTIVE reschedule reason; rejection keeps `donor_full_*`).
 - Doctor folds deliberately DIVERGE from analyses: they move `scheduled_event_id` to the chain head on extension (verdict writers depend on it); `compute_analyses` leaves `appointment_event_id` unset after an extension — do NOT "unify".
@@ -96,11 +97,39 @@ The per-stage folds read events in `(created_at, id)` order, so swapping them wo
 The doctor-side machinery is in `system/apps/doctor/core.md`.
 
 
-## f9 — the question line beside the doctor lines
+## The question line beside the stage lines
 
-`render/question_line.py::build_question_line` appends the girl's doctor-question
-line after the doctor lines in `build_all_track_lines`. It uses the same
-`TrackLine`, the same `format_day_month_short` and the same
-`format_full_text_block` expandable as its siblings; the state comes from
-`compute_question_state` (the ONE fold). Detail:
-`system/apps/doctor/questions.md`.
+`render/question_line.py::build_question_line` appends the girl's question line
+after the doctor lines in `build_all_track_lines`. It uses the same `TrackLine`,
+the same `format_day_month_short` and the same `format_full_text_block`
+expandable as its siblings; the state comes from `compute_question_state` (the
+ONE fold). The icon + wording follow the PERFORMER — either doctor, or the LAB
+(fix-5 T12). Detail: `system/apps/doctor/questions.md`.
+
+## «Вопрос лаборатории» (fix-5 T12)
+
+The lab's own formal question, mirroring the doctor one a rung down. It rides
+the ALREADY-EXISTING `LAB_MESSAGE` event with the doctor question's payload
+shape plus `question: {"kind": "other", "performer": "lab"}` — one fold reads
+both, so there is no new `EventType` member and no migration.
+
+| Piece | File · symbol |
+|---|---|
+| The tool | `apps/potential/mcp_producer_tools.py::_run_ask_lab` (registered as `ask_lab`) |
+| Shared delivery body | `mcp_producer_tools.py::_deliver_into_lab_topic` (also used by `deliver_to_topic`) |
+| Fold | `services/track_state/question_state.py` — `QuestionPerformer.LAB` |
+| Wording | `templates/analysis_templates.py::ReceiveTemplates.question_to_lab` / `question_to_lab_days` |
+
+Behaviour: a girl-bound ask while the ANALYSES stage is ACTIVE rides that line's
+accordion and adds no line of its own; with no active lab stage it OWNS a line
+and ranks at the ANALYSES rung (owner-confirmed: a lab question is the same KIND
+of action as analyses). Whether the stage is open is read through
+`compute_analyses` — the fold that owns it — never re-derived. The lab's reply
+closes the question: the shipped reply resolution stamps `reply_to_event_id`, and
+since the lab has no allow/deny to record, any reply closes it as ALLOWED with the
+message text as the answer. A girl-less ask (`general=true`) rides the lab's
+General topic and writes NO event, so it can never touch a card (rule C26).
+
+The one-open-question belt is PER-PERFORMER on both `ask_doctor` and `ask_lab`:
+an open question to a doctor says nothing about the lab, and blocking one on the
+other is the single-anchor bug the per-performer fold retired.

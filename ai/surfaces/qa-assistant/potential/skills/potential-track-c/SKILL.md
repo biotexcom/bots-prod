@@ -158,7 +158,6 @@ Complete bilingual reference — every on-screen string this skill can show, UZ 
 | `❌ Отменить` | `❌ Bekor qilish` |
 | `◀ Назад` | `◀ Orqaga` |
 | `◀ Отмена` | `◀ Bekor qilish` |
-| `✏️ Исправить` | `✏️ Tuzatish` |
 
 ### Popups (exclusivity / block)
 
@@ -170,7 +169,7 @@ Complete bilingual reference — every on-screen string this skill can show, UZ 
 
 ### Per-action prompts (text step + calendar title)
 
-Each step shows its own bold `«…»` line. The confirm card itself (✅ Подтверждаю / ✏️ Исправить / ◀ Отмена + «Подтверждаешь?») is shared across all flows — see the potential-llm-normalization skill.
+Each step shows its own bold `«…»` line. The confirm card itself (✅ Подтверждаю / ◀ Отмена + «Подтверждаешь?»; to correct, just write) is shared across all flows — see the potential-llm-normalization skill.
 
 | Screen | RU | UZ |
 |---|---|---|

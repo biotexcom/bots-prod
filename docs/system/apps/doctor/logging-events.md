@@ -53,9 +53,7 @@ Every dispatch binds `flow_run_id` + carries `contact_id` + `send_id`
 | `doctor_tool_record_response_refused` | INFO | `mcp_tools.py::_refuse` (every invariant) | `reason`, `case_id`, `manager_id` |
 | `doctor_tool_record_response_committed` | INFO | `mcp_tools.py::_run_record_response` | `case_id`, `round_no`, `kind`, `clinician_kind`, `steps` |
 | `doctor_tool_record_response_no_case` / `_case_gone` / `_no_duty` / `_no_header` | ERROR | same (seam/registry defects) | `case_id`, `manager_id` / `doctor_id` |
-| `doctor_tool_donor_answer_committed` | INFO | `mcp_tools_donor.py::_run_donor_answer` (ф6 T7 — the §4.1-6 `record_donor_answer` tool) | `case_id`, `answer` |
-| `doctor_tool_donor_answer_refused` | INFO | same (`answer` not `yes`/`no`) | `reason`, `case_id`, `manager_id` |
-| `doctor_tool_donor_answer_no_case` / `_case_gone` | ERROR | same (seam defects — no ctx case / row vanished) | `manager_id` / `case_id` |
+| ~~`doctor_tool_donor_answer_*`~~ | — | RETIRED at fix-5 T14 with the whole donor-try node (F2-68 case-3): the tool module, its sink and its three events are DELETED. Role separation is absolute — a donor question never reaches the surrogate doctor. | — |
 | `doctor_sink_verdict_written` | INFO | `apps/potential/adapters/doctor_sink.py` | `contact_id`, `case_id`, `round_no`, `kind` |
 | `doctor_verdict_surface_committed` | INFO | `board_service.py::commit_verdict_surface` | `case_id`, `round_no`, `kind`, `message_id` |
 | `doctor_verdict_record_posted` | INFO | `board_service.py::commit_verdict_surface` (owner revision 2026-07-18) — the verdict record POSTED FRESH (the pressed confirm left the group at the press; edit-in-place retired). Never pinned since fix-4 | `case_id`, `message_id` |
@@ -144,7 +142,7 @@ Doctor-flow rows:
 |---|---|---|---|
 | `voice_transcribed` | INFO | `transcribe_audio` | `contact_id`, `duration_s`, `chars`, `cost_usd` |
 | `voice_transcribe_failed` | ERROR | same (API error / blocked / empty → the honest unavailable line) | `contact_id`, `reason` |
-| `voice_transcribe_task_failed` | ERROR | `features/dialog/handlers.py::_spawn_voice_task` done-callback | exception |
+| `voice_transcribe_task_failed` | ERROR | `features/dialog/media.py` voice-task done-callback | exception |
 
 ## f8b — file triage, deliveries map, evidence albums (`system/apps/doctor/observer.md`)
 

@@ -71,17 +71,21 @@ The core now lives in `services/track_state/effective_program.py::compute_effect
 - `count_active_actions` and `is_any_track_active` are distinct: the former counts the 5 parallel actions for the Другое-colour rule; the latter (includes Track C) gates the Archive/Return red colour.
 
 
-## f9 — the question line + the full-stop keyboard
+## The question line + the full-stop keyboard
 
-The girl's doctor question renders as one more track line —
-`{circle} 🥼 {date} вопрос врачу` with the question AND the answer in the
-expandable (`render/question_line.py::build_question_line`, wired into
-`build_all_track_lines`). Circle: 🔵 open · 🟢 allowed · 🔴 denied. It coexists
-with a dispatch line — a question is not a dispatch.
+The girl's question renders as one more track line —
+`{circle} {performer icon} {date} {вопрос врачу | вопрос лаборатории} [N дн.]`
+with the question AND the answer in the expandable
+(`render/question_line.py::build_question_line`, wired into
+`build_all_track_lines`). Circle: 🔵 open · 🟢 allowed · 🔴 denied. The icon and
+the wording follow the PERFORMER — `ActionIcon.DOCTOR_1ST` for either doctor,
+`ActionIcon.ANALYSES` for the lab (fix-5 T12). An OPEN question grows a day
+counter from the ASK date (`ReceiveTemplates.question_to_doctor_days` /
+`question_to_lab_days`); a closed one shows its ruling date and never counts.
 
-A FULL-STOP card (`conduit_gates_for_card(card).full_stop`) keeps EXACTLY three
-live buttons — ✏️ анкета · 🗑 Архив · ◀ к списку — instead of the former
-everything-painted-red layout, and the same layout serves the reject-stop and the
-pre-entry stop. `AGE_STOP` keeps its own shipped layout. A stale press on a
-cached keyboard pops the popup matching the STOP cause
-(`handlers/card.py::_stop_cause`). Detail: `system/apps/doctor/questions.md`.
+**Full stop (fix-5 F2-65 T2).** The old "keep exactly three live buttons" layout
+is RETIRED: a full-stop card now keeps its WHOLE grid, with every action of
+`STOP_BLOCKED_ACTIONS` painted red and its press popping the cause-routed toast.
+Three things stay live — ✏️ анкета (a WebApp button, not a `CardAction` at all) ·
+🗑 Архив · ◀ к списку. `AGE_STOP` renders through the same shared grid builder
+with its own blocked set. The full door machine: `system/card-modes.md`.

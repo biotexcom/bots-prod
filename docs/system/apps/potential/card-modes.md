@@ -36,7 +36,49 @@ card stays `NORMAL` for a new cycle.
 - **NORMAL** — full 10-button keyboard, standard three-colour rules (`system/main-card.md`).
 - **OTHER_ACTIVE** — Track C exclusivity: every other action button red, Другое green (the colour rules read `track_c.kind == OTHER_ACTIVE` directly, so this is consistent with the mode).
 - **REJECTED** — 1st-doctor rejection: all action buttons red, `[↩️ В обзвон]` blocked, `[🗑 В архив]` blue (see `system/terminal.md` / `system/track-b.md`).
-- **AGE_STOP** (fix-3 §4.5C · fix-4 §4.6) — passport age > 40: every dispatch-shaped button red (a click pops the 🔴 explanation, `MainCardTemplates.popup_age_stop`); the return/archive pair is `↩️ Return to calling` **danger** ALWAYS + `🗑 Archive` **primary** ALWAYS (Archive is the one intended exit — the keyboard builds its OWN pair, it does NOT call `_archive_callback_buttons`). Edit + back stay normal. **Guard == paint via the ONE frozenset `callbacks.py::AGE_STOP_BLOCKED_ACTIONS`:** `_blocking_popup` (the `_TRACK_ACTIONS` arms) AND the `↩️ В обзвон` (`RETURN_TO_QUEUE`) arm each pop `popup_age_stop` from it (`RETURN_TO_QUEUE` is NOT a `_TRACK_ACTIONS` member, so `handlers/card.py` gives it its own AGE_STOP check FIRST — fix-4 closed the live gap where it opened the return flow); the keyboard danger paint (`render/main_card.py::_stop_style`) derives from the SAME set, and `render/test_age_stop.py::test_age_stop_keyboard_paint_matches_guard_set` asserts danger == set ∩ present (only `PERIOD`/`ANALYSES` are guarded-but-button-less, for a cached pre-AGE_STOP keyboard). The popup text is a single sentence — RU «🔴 По паспорту ей N — программы доступны до 40.» / UZ «🔴 Pasport bo'yicha u N yoshda — dasturlar 40 yoshgacha.» (fix-4 §4.10; the ✏️/архив hint dropped).
+- **AGE_STOP** (fix-3 §4.5C · fix-4 §4.6 · fix-5 F2-65) — passport age > 40: every dispatch-shaped button red (a click pops the explanation); the return/archive pair is `↩️ Return to calling` **danger** ALWAYS + `🗑 Archive` **primary** ALWAYS (Archive is the one intended exit — the keyboard builds its OWN pair, it does NOT call `_archive_callback_buttons`). Edit + back stay normal. **Guard == paint via the ONE frozenset `callbacks.py::AGE_STOP_BLOCKED_ACTIONS`:** `_blocking_popup` (the `_TRACK_ACTIONS` arms) AND the `↩️ В обзвон` (`RETURN_TO_QUEUE`) arm each pop from it (`RETURN_TO_QUEUE` is NOT a `_TRACK_ACTIONS` member, so `handlers/card.py` gives it its own AGE_STOP check FIRST — fix-4 closed the live gap where it opened the return flow); the keyboard danger paint (`render/main_card.py::_build_stop_grid`) derives from the SAME set, and `render/test_age_stop.py::test_age_stop_keyboard_paint_matches_guard_set` asserts danger == set ∩ present (only `PERIOD`/`ANALYSES` are guarded-but-button-less, for a cached pre-AGE_STOP keyboard). fix-5 T2 replaced the older `popup_age_stop(age)` on EVERY age door with the owner-authored `MainCardTemplates.popup_door_age_surrogate()` — RU «⚠️ Девушка старше 40, не может быть сурмамой» / UZ «⚠️ Qiz 40 yoshdan katta, surmama bo'la olmaydi»; `popup_age_stop` is deleted with its last caller.
+
+## The door machine (fix-5 F2-65 T2)
+
+A closed door NEVER removes a button. The card keeps its whole grid; every
+action of the door's blocked set is painted red and its press only pops a toast
+saying WHY. Both doors render through the ONE shared grid builder
+`render/main_card.py::_build_stop_grid(card, edit_btn=…, back_btn=…, blocked=…)`,
+so a new door supplies its blocked set and inherits identical paint.
+
+| Door | Blocked set | Popup |
+|---|---|---|
+| Age | `callbacks.py::AGE_STOP_BLOCKED_ACTIONS` | `popup_door_age_surrogate()` |
+| Full stop | `callbacks.py::STOP_BLOCKED_ACTIONS` | `handlers/card.py::_full_stop_popup` — routed by CAUSE, not by button |
+
+The two sets have identical membership today but are deliberately SEPARATE: the
+doors close for different reasons and must be free to diverge without silently
+moving each other.
+
+`_full_stop_popup` routes by `handlers/card.py::_stop_cause(gates)`:
+a pre-entry stop keeps its shipped «до анализов» wording (`popup_for_cause`); a
+real doctor reject quotes the doctor's OWN motivation
+(`MainCardTemplates.popup_door_doctor_refused(reason)`, clipped to the 200-char
+callback-answer transport limit — a card-level read of the folded verdict, never
+a new event walk); a reject with no words recorded falls back to
+`popup_door_full_stop()` — RU «⚠️ Работа с девушкой завершена — действие
+недоступно» / UZ «⚠️ Qiz bilan ish yakunlangan — amal mavjud emas».
+
+Because the card keeps every button, a press on a closed action is now the
+NORMAL path rather than a stale-keyboard edge — each one logs `card_door_blocked`
+(action + cause) at INFO, with `manager_id`/`contact_id` riding the contextvars.
+
+Every door toast is a self-dismissing `callback.answer` toast, never a modal
+alert (`middleware.md` §5, owner decision 2026-07-05).
+
+## The age pin (fix-5 F2-65 §7 T3)
+
+Her age is PINNED at process entry, not recomputed from today's clock: a girl who
+passes the gate at 39 and turns 41 mid-cycle keeps her open process.
+`services/track_state/age_pin.py::compute_age_pin(events, dob=…)` anchors on the
+latest `SENT_TO_LAB` of the ACTIVE cycle and derives the age at THAT business
+date (Tashkent, `timezone.md`). Because the pin derives from `dob`, the passport
+belt needs no special case: no passport → no `dob` → no pin.
 - **IN_PROGRAM** — she joined/flew: keyboard collapses to `[✏️ Изменить]` + `[◀ К списку]` + `[🔄 Передать]`; the list filter excludes her (`matches_filter` returns False for `IN_PROGRAM`, `system/list.md`).
 
 ## Finality (`compute_finality`)

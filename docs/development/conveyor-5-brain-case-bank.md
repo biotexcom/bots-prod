@@ -702,3 +702,41 @@ the system; the manager is her only intermediary with the doctors.
   shape (card + passport only). The doctor-side view is identical for a scout
   ask and a decided transition; the difference is manager-side only (the
   program changes only on a confirmed switch).
+
+## fix-5 CODE landed — the brain duties it leaves for fix-6 (2026-07-27)
+
+fix-5 shipped the CODE half of F2-65/F2-68/F2-37/F2-33/F2-59 and the new lab
+question. No brain file was touched (design §4.5b: CODE ONLY, brains at fix-6).
+These are the CONTRACT texts fix-6 must apply — each is a promise the code now
+keeps, so a brain that still describes the old world is the only thing left out
+of sync.
+
+**1. Doctor-1 brain — the donor-try dialog must GO.**
+`ai/surfaces/doctor-operator/.claude/rules/1-observer.md` still instructs the
+brain to call `record_donor_answer` on ✅. That tool NO LONGER EXISTS (deleted at
+fix-5 T14 with `EventDonorTrySink` and its provider). Until fix-6 removes the
+block, the brain will name a tool the engine cannot serve — an accepted, dev-only
+window (the surface is not deployed). Guard on the code half:
+`tests/apps/potential/services/test_role_separation.py`.
+
+**2. Producer brain — the two transition-gate dialogs.** VERIFY the existing
+case-bank entry is contract-complete against the shipped gates: the refusal door,
+the age door and the combine-vs-switch clarify all run in CODE before the brain
+speaks, so the brain's job is to ASK and confirm, never to re-derive the gate.
+
+**3. Producer brain — the question-accordion voice.** The card now shows the
+question and its answer inside the stage line's accordion (История А) or as its
+own line (История Б). The brain composes neither — but its STATE line must not
+describe an open question as a separate action when it is riding a host line, or
+the manager reads two truths.
+
+**4. Producer brain — the lab-question voices (T12).** Two NEW voices are owed:
+the ASK («вопрос лаборатории» — what makes a question worth the lab's time versus
+a plain `deliver_to_topic` message) and the ANSWER (how the lab's reply is
+relayed back). The belt the brain must know: ONE open question per performer, so
+an open lab question refuses a second lab ask but never blocks a doctor ask.
+
+**5. Producer brain — `important` on a reschedule reason (T7).** Every reason is
+now STORED; the `important` flag alone decides whether the card shows it. Code
+can only judge «he typed something» (`bool(full_ru.strip())`). fix-6 gives the
+brain the say — that is the point of the flag existing before its author does.

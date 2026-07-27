@@ -195,7 +195,7 @@
 
 ### libs.flows.group_confirm
 `libs/flows/group_confirm.py`
-**Card scope:** paths `libs/flows/group_confirm.py` · verified `56935109`
+**Card scope:** paths `libs/flows/group_confirm.py` · verified `26befaa4`
 - **Use when:** a GROUP surface raises a confirm the humans must press (F2-53).
   `group_confirm_keyboard()` is the ONE blue confirm button (no edit, no cancel);
   `post_group_confirm(bot, sender, chat_id, thread_id, body_md=…, files=…,
@@ -223,8 +223,10 @@
   photo/video/document 3-way) and the keyboard builder. A NEW group affordance
   belongs here, never inlined into `brain_dialog` (that file sits at its
   1000-line cap — the reason this module exists).
-- **NOT for / do not merge with:** DM confirms (`libs.flows.text_input_llm`'s
-  ✅/✏️/◀ world — DM surfaces keep it, F2-37 is a later phase);
+- **NOT for / do not merge with:** DM confirms (`libs.flows.text_input_llm`) —
+  both worlds now show ✅/◀ only and take typed text at any moment (fix-5 F2-37
+  T6+T6b), but they remain SEPARATE posters: this one composes body+files+button
+  as one GROUP screen, that one is a DM reply;
   `libs.telegram.media_albums.post_file_albums` (posts files with NO body/button
   — this composes body+files+button as ONE screen); `libs.telegram.dm_files`
   (DM caption rules differ).

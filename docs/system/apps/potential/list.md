@@ -19,7 +19,7 @@ row), `system/redis-keys.md` (the persisted UI state).
 | Idle (💤) line | `render/idle_line.py::build_idle_line` |
 | Per-track active list lines | `render/track_a_list_line.py`, `track_c_list_line.py`, `track_d_list_line.py`; **track B** = per-stage winner via `render/track_b_stage_view.py` |
 | Action-icon registry | `render/action_icon.py::ActionIcon` — single source of all 9 domain action icons |
-| Track-B active stage → icon+date view | `render/track_b_stage_view.py` (`build_b_winner_line` + per-stage active-line builders) |
+| Track-B active stage → icon+date view | `render/track_b_stage_view.py::build_b_winner_line` — a SELECTOR only: it delegates to the CARD builders (fix-5 T9; the per-stage `build_*_active_line` twins are deleted) |
 | Relative-date phrase | `render/relative_date.py::relative_date_phrase` |
 | Card-selection + pagination rows | `render/keyboard_parts.py::build_card_selection_row` / `build_pagination_row` / `DEAD_END_POPUP` |
 | Filter overlay keyboard | `render/filter_view.py` (`fire_and_forget_filter_keyboard` / `fire_and_forget_filter_with_list`) |
@@ -66,8 +66,8 @@ Track-B state is ONE model: four per-stage states `AnalysesState`, `Doctor1stSta
 same four boxes to the card, the list, and the counts — one assembly site, no divergence.
 
 `compute_priority_group` selects the active stage (doctor_2nd > doctor_1st > treatment >
-analyses; treatment yields), and the `↳` line is drawn from THAT SAME stage via `build_b_winner_line`
-→ `format_date_with_relative(icon, active-stage-date, today)`. Active-stage date map (do not swap
+analyses; treatment yields), and the `↳` line is drawn from THAT SAME stage via `build_b_winner_line`,
+which hands it to the CARD builder for that stage (fix-5 T9). Active-stage date map (do not swap
 donor fields): analyses→`appointment_date`, doctor_1st→`scheduled_date`,
 treatment→`treatment_end_date`, **doctor_2nd→`scheduled_date`** (NOT `donor_verdict_at`, which is
 `None` until the stage closes — reading it reproduced the old empty-row bug). Invariant, enforced by
@@ -75,10 +75,12 @@ treatment→`treatment_end_date`, **doctor_2nd→`scheduled_date`** (NOT `donor_
 row is never empty.
 
 Action icons are a single registry `render/action_icon.py::ActionIcon` (all 9 domain actions; the
-dialing flow `call_bot` is a separate domain with its own icons). The stage-line view lives in
-`render/track_b_stage_view.py` (icon + date), called by the card, the list, idle, and the tests; the
+dialing flow `call_bot` is a separate domain with its own icons). The stage-line selector lives in
+`render/track_b_stage_view.py`, called by the card, the list, idle, and the tests; the
 only card↔list difference is the leading status circle (added by the card only). No render module
-holds a hardcoded action-icon glyph — enforced by `test_no_hardcoded_action_icons`.
+holds a hardcoded action-icon glyph — enforced by `test_no_hardcoded_action_icons`. That guard
+greps the file's TEXT and cannot tell a comment from code, so a comment naming an icon by symbol
+reds it: name icons as `ActionIcon.<MEMBER>` in prose.
 
 ## Sort & priority
 
@@ -126,12 +128,34 @@ holds a hardcoded action-icon glyph — enforced by `test_no_hardcoded_action_ic
 - `ListPageService._compute_counts` deliberately duplicates `FilterCountsService.compute_counts` so the service can fold events once; both run `matches_filter` over the full set and must stay in sync.
 
 
-## f9 — the open-question row line + the idle winner
+## The open-question row line + the idle winner
 
-While a doctor question is OPEN the row carries its line + expandable
-(`render/list_view.py::_append_question_line`). The 🆕 template ignores
-`state_lines` by construction, so a NEW girl with an open question is routed
-through the state-lines arm — the question is visible regardless of priority
-group. A CLOSED ruling reaches the list through the 💤 idle winner instead
+**One action line per row (fix-5 T11, owner 2026-07-26 «всегда без исключений одно
+действие в списке»).** An open question is a REGULAR ladder competitor, not a
+second line beside the winner: it ranks at the ASKED performer's rung
+(`services/track_state/priority.py::_group_for_track_b` — DOCTOR_2ND for a
+donor-family ask, ANALYSES for a lab ask, DOCTOR_1ST otherwise), and whichever
+of the two loses the ladder lives on the CARD only. `list_visible_tracks` counts
+track B when a question owns a line, so a girl whose ONLY live thing is a
+question no longer falls to 💤.
+
+A question OWNS a line only when it is not riding its host's accordion
+(`_question_owns_a_line`): while the performer's action is still open the
+question rides that line's expandable instead (История А — see
+`system/apps/doctor/questions.md`). The revoked f9 clarify 11 («the open
+question is always visible beside the winner») and its `_append_question_line`
+appender are DELETED.
+
+A CLOSED ruling reaches the list through the 💤 idle winner
 (`render/idle_line.py::build_idle_line`), where the existing doctor-icon rule
 renders a deny 🔴 (not ❌). Detail: `system/apps/doctor/questions.md`.
+
+## The list line IS the card line (fix-5 T9)
+
+There is no longer a second, simpler set of list-only builders. The four
+`build_*_active_line` functions are DELETED; `render/track_b_stage_view.py::build_b_winner_line`
+is a SELECTOR that delegates to the CARD builders (`build_analyses_lines`,
+`build_doctor_1st_lines`, `build_doctor_2nd_lines`, `build_treatment_lines`) and
+returns `build_question_line(...)` when the question wins the rung. Card and list
+therefore cannot drift: they render the same text from the same code, and the
+only remaining difference is the leading status circle the card adds.

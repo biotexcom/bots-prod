@@ -39,6 +39,27 @@ Trigger: `EventCandidateLabSink.analyses_collected` (`apps/potential/adapters/la
 
 Retry sweep: `DoctorDispatchService.run_sweep_once` — `analyses_collected` without `sent_to_doctor` per `send_id`, older than the 2-min in-flight window (`_PENDING_SQL`, C6 no new index); a row stuck > 1 h escalates `doctor_dispatch_stuck` at ERROR. Job `doctor-dispatch-sweep` (`*/5` Tashkent) + a startup catch-up (`main.py`).
 
+**The queen forward + its sweep (F2-68 case-4, fix-5 T15).** A сурмама+донор girl
+whose doctor-1 has ruled is forwarded to the SECOND doctor automatically —
+`DoctorDispatchService.forward_to_doctor` / `_forward_locked`, swept by
+`_sweep_forwards` over `_FORWARD_PENDING_SQL`. Owner 2026-07-26 («отказал первый
+— второму карточка ВСЁ РАВНО едет автоматом: его программа — его решение»): the
+sweep fires after ANY verdict. The old kind filter (`approved`, `cure_first`,
+`preliminary_approved`) silently stranded a REJECTED queen, who never reached the
+second doctor at all — it is DELETED from the SQL, which now selects on duty +
+program alone.
+
+**Role separation is absolute (F2-68 case-3, fix-5 T14).** A donor question never
+reaches the surrogate doctor, nor vice versa — not even as a yes/no gate. The ф6
+donor-try node RETIRES with the whole idea: the engine tool `record_donor_answer`
+(`apps/doctor/mcp_tools_donor.py`), the `EventDonorTrySink` adapter and its
+provider are DELETED, and so is the `donor_slice` filter that handed the second
+doctor only a SLICE of her submissions. `forward_donor_slice` is renamed
+`forward_to_doctor`, and a forward now carries ALL of the cycle's documents plus
+the prior verdict verbatim. The doctor-1 BRAIN still names the deleted tool until
+fix-6 — design §4.5b calls that an accepted, dev-only window;
+`tests/apps/potential/services/test_role_separation.py` guards the code half.
+
 ## Board card + personal topic (`apps/doctor/services/board_service.py`)
 
 `DoctorBoardService` — every render entrypoint calls `force_ru()` (parent design §5.1 family: dispatch runs in the lab operator's `uz` context). Sequential awaits, no f&f (a render failure must surface).
