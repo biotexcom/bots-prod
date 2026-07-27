@@ -95,10 +95,12 @@ self-audit `34a98570`.
 
 ## Findings this session owes forward
 
-- **Dead templates.** The per-flow `btn_edit()` methods (`analysis_templates.py`,
-  `period_templates.py`, `archive_flow.py`, the track-C/callback flow templates…) lost their
-  last caller when ✏️ retired at T6/T6b, but ~8 bilingual test modules still assert them.
-  Removing them is a cleanup of its own — NOT done here, recorded for Post-work or a later phase.
+- **Dead templates — OWNER RULED «на пост ворк» (2026-07-27).** The per-flow `btn_edit()`
+  methods lost their last caller when ✏️ retired at T6/T6b. Post-work deletes them in its own
+  commit; the exact 11-symbol dead set + the 3 live look-alikes are enumerated in the hand-off's
+  SCOPE §5. Worth carrying forward: `AdIntakeTemplates.btn_edit` READS dead to a class-qualified
+  grep but is called as `T.btn_edit()` through an aliased import — a mechanical sweep would have
+  deleted a live button.
 - **`compute_analyses(events, *, now)` never reads `now`.** A dead parameter that promises a
   clock dependency the function does not have. T12 had to pass a value anyway (the anchor's own
   business date, which is at least semantically right if the param is ever used). Journaled as

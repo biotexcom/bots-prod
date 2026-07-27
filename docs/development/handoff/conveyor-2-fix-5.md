@@ -111,9 +111,37 @@ Review, audit, close. The CODE is complete and green — Post-work does NOT writ
 4. **Close the phase** per `dev-post-work`: delete this hand-off + the plan + the backlog row,
    seed fix-6. The DESIGN (`2026-07-24-conveyor-2-fix-design.md`) SURVIVES — it serves fix-6 too.
 
-### The three residues Post-work should weigh (details in `docs/development/ledger.md`)
-- Dead `btn_edit()` templates left behind by the ✏️ retirement (~8 test modules assert them).
-- `compute_analyses(events, *, now)` never reads `now` — a dead parameter.
+### 5. OWNER-DECIDED work Post-work must DO (ruling 2026-07-27, in chat: «на пост ворк»)
+**Delete the dead `btn_edit()` templates.** They lost their last caller when ✏️ retired at
+T6/T6b. This is a decided cleanup, not an open question — do it in its own commit.
+
+The dead set is EXACTLY these 11, all in `apps/potential/features/potential_pipeline/templates/`
+(verified by a class-qualified grep for `<Class>.btn_edit()` across `apps/` + `libs/`, then a
+second pass ruling out aliased imports):
+
+| File | Classes |
+|---|---|
+| `analysis_templates.py` | `AnalysesCancelTemplates` · `VerdictTreatmentTemplates` · `VerdictRejectedTemplates` · `TreatmentProlongTemplates` · `TreatmentCancelTemplates` |
+| `period_templates.py` | `PeriodCancelTemplates` · `CokeStopTemplates` |
+| `archive_flow.py` | `ArchiveFlowTemplates` |
+| `track_c.py` | `OtherFlowTemplates` · `OtherCancelTemplates` |
+| `callback_flow.py` | `CallbackFlowTemplates` |
+
+**DO NOT touch these three — they are LIVE:**
+- `MainCardTemplates.btn_edit` (`templates/main_card.py:71`) — the main card's ✏️ WebApp button,
+  called from `render/main_card.py:144`. A different button entirely.
+- `ContactCardTemplates.btn_edit` (`apps/call_bot/.../contact_card.py:199`) — обзвон's own card.
+- `AdIntakeTemplates.btn_edit` (`apps/ad_telegram/.../templates.py`) — **looks dead to a
+  class-qualified grep and is NOT**: `handlers.py:31` imports it as `T`, so the call site reads
+  `T.btn_edit()`. This is the trap that would make a mechanical sweep delete a live button.
+
+Their bilingual tests must go WITH them (a test asserting a deleted symbol is not a guard):
+`tests/apps/potential/features/potential_pipeline/templates/test_callback_flow_templates_bilingual.py`,
+`test_track_c_templates_bilingual.py`, `test_archive_flow_templates_bilingual.py`, and any
+sibling module asserting one of the 11 — re-grep at the time, do not trust this list blindly.
+
+### The two remaining residues (details in `docs/development/ledger.md`)
+- `compute_analyses(events, *, now)` never reads `now` — journaled as selfheal repair **188**.
 - `test_no_hardcoded_action_icons` greps PROSE (selfheal repair 179 owns the real fix).
 
 ## READ-FIRST
@@ -191,9 +219,10 @@ Review, audit, close. The CODE is complete and green — Post-work does NOT writ
 
 ## NOT DONE / residual (mandatory)
 - **All 17 tasks are DONE.** Nothing from the plan is outstanding.
-- **Dead `btn_edit()` templates.** The per-flow `btn_edit()` methods lost their last caller when
-  ✏️ retired (T6/T6b), but ~8 bilingual test modules still assert them. Deleting them is a
-  cleanup of its own size — NOT done, recorded in the ledger for Post-work or a later phase.
+- **Dead `btn_edit()` templates — NOT deleted here; the owner ruled 2026-07-27 «на пост ворк».**
+  Now scheduled work, not an open question: the exact 11-symbol dead set, the 3 live look-alikes
+  (one of them aliased, which a mechanical sweep would delete) and the test files are enumerated
+  in SCOPE §5 above.
 - **`compute_analyses(events, *, now)` never reads `now`.** Found while wiring T12 (the fold had
   to be called with a date it ignores). A dead parameter promising a clock dependency that does
   not exist. NOT repaired — it touches every call site. Journaled as selfheal repair **188**.
