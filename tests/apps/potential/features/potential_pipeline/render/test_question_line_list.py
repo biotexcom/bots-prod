@@ -92,8 +92,7 @@ def test_an_open_question_takes_the_row_when_it_wins_the_ladder() -> None:
     assert "можно ли её в сурмаму?" in text
 
 
-def test_a_new_girl_stays_new(
-) -> None:
+def test_a_new_girl_stays_new() -> None:
     """INVERSION of f9 clarify 11: the 🆕 row is 🆕 again. Her question does not
     ride beside the badge — it lives on her card until it wins a rung."""
     text = _text(_row(question=_open_question(), priority_group=PriorityGroup.NEW))
