@@ -136,7 +136,10 @@ def create_other_text_flow_router() -> Router:  # noqa: C901, PLR0915
     parent = Router(name="other_text_flow")
     parent.include_router(create_text_input_llm_router(config))
 
-    @parent.message(OtherFlowSG.waiting_input, F.text)
+    @parent.message(
+        StateFilter(OtherFlowSG.waiting_input, OtherFlowSG.waiting_llm_review),
+        F.text,
+    )
     @inject
     async def stage1_input(
         msg: Message,

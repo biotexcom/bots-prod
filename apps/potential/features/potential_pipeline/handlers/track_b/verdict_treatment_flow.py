@@ -160,7 +160,12 @@ def create_verdict_treatment_flow_router() -> Router:  # noqa: PLR0915
     parent = Router(name="verdict_treatment_flow")
     parent.include_router(create_text_input_llm_router(config))
 
-    @parent.message(VerdictTreatmentSG.waiting_input, F.text)
+    @parent.message(
+        StateFilter(
+            VerdictTreatmentSG.waiting_input, VerdictTreatmentSG.waiting_llm_review
+        ),
+        F.text,
+    )
     @inject
     async def stage1_input(
         msg: Message,

@@ -115,8 +115,13 @@ async def test_every_waiting_state_is_registered_in_global_content_filter() -> N
 
 
 @pytest.mark.asyncio(loop_scope="session")
-async def test_waiting_llm_review_states_block_all_content() -> None:
-    """waiting_llm_review states must block ALL content (buttons only)."""
+async def test_waiting_llm_review_states_accept_typed_text() -> None:
+    """fix-5 T6b INVERSION (owner 2026-07-27): the confirm card is WRITABLE.
+
+    It used to block all content («используйте кнопки меню») and ✏️ Исправить was
+    the only way back to typing. ✏️ is gone, so the card must take text — writing
+    IS the correction. If this ever reverts to `frozenset()`, the manager is
+    stranded on the card with only ✅ and ◀."""
     dp = create_dp(storage=MemoryStorage())
     content_mw = dp["content_filter_mw"]
     assert isinstance(content_mw, ContentFilterMiddleware)
@@ -128,15 +133,17 @@ async def test_waiting_llm_review_states_block_all_content() -> None:
         if isinstance(review_state, State) and review_state.state is not None:
             rule = content_mw._rules.get(review_state.state)
             assert rule is not None, f"Missing rule for {review_state.state}"
-            assert rule.allowed == frozenset(), (
-                f"{review_state.state} blocks all content but allows {rule.allowed}"
+            assert "text" in rule.allowed, (
+                f"{review_state.state} must accept typed text (T6b) — "
+                f"allows only {rule.allowed}"
             )
 
 
 @pytest.mark.asyncio(loop_scope="session")
 async def test_normalizing_busy_vs_review_card_error_messages() -> None:
-    """Bug 8: waiting_normalizing (busy) → «дождитесь ответа»; waiting_llm_review
-    (confirm card) → «используйте кнопки меню». Both block all content."""
+    """Bug 8 + fix-5 T6b: waiting_normalizing (busy) still blocks EVERYTHING with
+    «дождитесь ответа»; waiting_llm_review (confirm card) now ACCEPTS text, so the
+    two states are no longer the same rule — that difference is what this pins."""
     from libs.templates.content_filter import ContentFilterTemplates
 
     dp = create_dp(storage=MemoryStorage())
@@ -156,10 +163,13 @@ async def test_normalizing_busy_vs_review_card_error_messages() -> None:
         busy_rule = rules.get(norm.state)
         review_rule = rules.get(review.state)
         assert busy_rule is not None and review_rule is not None
+        # The busy window is unchanged: nothing may be typed while the model
+        # streams. The confirm card is now WRITABLE (T6b) — that asymmetry is
+        # the point of this lock.
         assert busy_rule.allowed == frozenset()
-        assert review_rule.allowed == frozenset()
+        assert "text" in review_rule.allowed
         assert busy_rule.error_msg is ContentFilterTemplates.translation_in_progress
-        assert review_rule.error_msg is ContentFilterTemplates.use_menu_buttons
+        assert review_rule.error_msg is ContentFilterTemplates.send_text
         checked += 1
     assert checked == 20, f"expected 20 SGs with both states, checked {checked}"
 

@@ -71,7 +71,10 @@ def create_not_flown_router() -> Router:
     parent = Router(name="not_flown_flow")
     parent.include_router(create_text_input_llm_router(config))
 
-    @parent.message(NotFlownSG.waiting_input, F.text)
+    @parent.message(
+        StateFilter(NotFlownSG.waiting_input, NotFlownSG.waiting_llm_review),
+        F.text,
+    )
     @inject
     async def stage1_input(
         msg: Message,

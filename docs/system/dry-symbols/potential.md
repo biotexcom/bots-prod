@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 85c58b00 · symbols 1007 · documented 221 · undocumented 786 -->
+<!-- generated: e812f306 · symbols 1007 · documented 221 · undocumented 786 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -459,8 +459,8 @@
 `global_stop_on_doctor_rejection(contact_id, telegram_id, rejection_date, full_ru, full_uz, doctor_event_id, card) -> list[int]` · `apps/potential/services/protocols.py:383`
 
 ## handle
-`handle_confirm_callback(cb, state, bot, process_manager) -> CliSaveContext | None` · `apps/potential/flows/text_input_cli.py:464`
-`handle_edit_callback(cb, state) -> None` · `apps/potential/flows/text_input_cli.py:429`
+`handle_confirm_callback(cb, state, bot, process_manager) -> CliSaveContext | None` · `apps/potential/flows/text_input_cli.py:462`
+`handle_edit_callback(cb, state) -> None` · `apps/potential/flows/text_input_cli.py:427`
 
 ## has
 `has(events, etype) -> bool` · `apps/potential/services/report/event_query.py:64`
@@ -813,7 +813,7 @@
 
 ## start
 `start(event_id) -> None` · `apps/potential/services/track_state/analysis.py:28`
-`start_cli_normalization(msg, state, bot, process_manager, event_context, advisor, existing_text) -> None` · `apps/potential/flows/text_input_cli.py:147`
+`start_cli_normalization(msg, state, bot, process_manager, event_context, advisor, existing_text) -> None` · `apps/potential/flows/text_input_cli.py:144`
 `start_coke(contact_id, telegram_id, start_date) -> int` · `apps/potential/services/period_service.py:91`
 `start_coke(contact_id, telegram_id, start_date) -> int` · `apps/potential/services/protocols.py:90`
 
@@ -890,7 +890,7 @@
 `conv_col() -> str` · `apps/potential/services/report/templates/summary.py:101`
 `could_not_process() -> str` · `apps/potential/flows/normalizer_templates.py:10`
 `days_word(n) -> str` · `apps/potential/features/potential_pipeline/render/relative_date.py:8`
-`delete_cli_messages(bot, chat_id, cli_msg_ids) -> None` · `apps/potential/flows/text_input_cli.py:641`
+`delete_cli_messages(bot, chat_id, cli_msg_ids) -> None` · `apps/potential/flows/text_input_cli.py:639`
 `delivered(message_id) -> str` · `apps/potential/mcp_producer_messages.py:155`
 `deviation_line(d) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:635`
 `dispatch_one(contact_id, send_id) -> bool` — True = SENT_TO_DOCTOR now exists (dispatched or already there). · `apps/potential/services/doctor_dispatch.py:234`
@@ -976,7 +976,7 @@
 `CardAction` · `apps/potential/features/potential_pipeline/callbacks.py:129`
 `CardFetcher` · `apps/potential/services/protocols.py:38`
 `CardMode` · `apps/potential/models/enums.py:153`
-`CliSaveContext` · `apps/potential/flows/text_input_cli.py:135`
+`CliSaveContext` · `apps/potential/flows/text_input_cli.py:132`
 `CokeActiveTemplates` · `apps/potential/features/potential_pipeline/templates/period_templates.py:85`
 `CokeExtender` · `apps/potential/services/protocols.py:155`
 `CokeFinisher` · `apps/potential/services/protocols.py:129`

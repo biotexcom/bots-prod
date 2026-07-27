@@ -78,7 +78,10 @@ def create_period_cancel_router() -> Router:
     parent = Router(name="period_cancel_flow")
     parent.include_router(create_text_input_llm_router(config))
 
-    @parent.message(PeriodCancelSG.waiting_input, F.text)
+    @parent.message(
+        StateFilter(PeriodCancelSG.waiting_input, PeriodCancelSG.waiting_llm_review),
+        F.text,
+    )
     @inject
     async def stage1_input(
         msg: Message,

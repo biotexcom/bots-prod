@@ -85,7 +85,12 @@ def create_treatment_cancel_flow_router() -> Router:  # noqa: C901, PLR0915
 
     # ===== Stage 1: CLI normalization → stash in FSM → show calendar =====
 
-    @parent.message(TreatmentCancelSG.waiting_input, F.text)
+    @parent.message(
+        StateFilter(
+            TreatmentCancelSG.waiting_input, TreatmentCancelSG.waiting_llm_review
+        ),
+        F.text,
+    )
     @inject
     async def stage1_input(
         msg: Message,

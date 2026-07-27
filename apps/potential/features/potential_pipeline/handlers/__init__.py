@@ -230,8 +230,13 @@ def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
     """Register ContentRules for the waiting_input/normalizing/llm_review states.
 
     Bug 8: the busy window (waiting_normalizing, model streaming) blocks all
-    content with «дождитесь ответа модели»; the confirm card (waiting_llm_review,
-    ✅/✏️/◀ buttons) blocks typed text with «используйте кнопки меню».
+    content with «дождитесь ответа модели».
+
+    fix-5 T6b (owner 2026-07-27, «в чем проблема везде убрать и писать»): the
+    confirm card (waiting_llm_review) NO LONGER blocks typed text — it takes the
+    same rule as waiting_input. Writing IS the correction, on every surface, so
+    ✏️ Исправить could retire; `start_cli_normalization` already strips the
+    previous card's buttons and counts the correction.
     """
     text_rule = ContentRule(
         allowed=frozenset({"text"}),
@@ -241,10 +246,6 @@ def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
         allowed=frozenset(),
         error_msg=ContentFilterTemplates.translation_in_progress,
     )
-    review_rule = ContentRule(
-        allowed=frozenset(),
-        error_msg=ContentFilterTemplates.use_menu_buttons,
-    )
     for sg in _TEXT_INPUT_GROUPS:
         content_mw.register(_state_key(sg.waiting_input), text_rule)  # type: ignore[attr-defined]
         norm_state = getattr(sg, "waiting_normalizing", None)
@@ -252,7 +253,8 @@ def _register_text_states(content_mw: ContentFilterMiddleware) -> None:
             content_mw.register(_state_key(norm_state), busy_rule)
         review_state = getattr(sg, "waiting_llm_review", None)
         if review_state is not None:
-            content_mw.register(_state_key(review_state), review_rule)
+            # T6b: the same text rule — the confirm card is writable.
+            content_mw.register(_state_key(review_state), text_rule)
     content_mw.register(_state_key(SearchSG.waiting_query), text_rule)
 
     from apps.potential.flows.text_input_cli import NormalizerLockSG

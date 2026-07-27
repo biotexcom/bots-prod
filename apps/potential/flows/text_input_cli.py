@@ -118,14 +118,11 @@ def _cancel_btn() -> InlineKeyboardButton:
     return _step_btn(FlowStepAction.CANCEL, FlowPrompts.flow_cancel_label())
 
 
-def _edit_btn() -> InlineKeyboardButton:
-    return _step_btn(FlowStepAction.EDIT, FlowPrompts.edit_label())
-
-
 def _banner_keyboard(category: ErrorCategory | None) -> InlineKeyboardMarkup:
     if category in _FATAL_CATEGORIES:
         return InlineKeyboardMarkup(inline_keyboard=[[_cancel_btn()]])
-    return InlineKeyboardMarkup(inline_keyboard=[[_edit_btn(), _cancel_btn()]])
+    # fix-5 T6b: ✏️ is gone — writing IS the correction here too.
+    return InlineKeyboardMarkup(inline_keyboard=[[_cancel_btn()]])
 
 
 class NormalizerLockSG(StatesGroup):
@@ -384,7 +381,8 @@ async def _normalization_task_body(
     else:
         confirm_btn = _step_btn(FlowStepAction.CONFIRM, FlowPrompts.confirm_label())
         reply_markup = InlineKeyboardMarkup(
-            inline_keyboard=[[confirm_btn, _edit_btn()], [_cancel_btn()]],
+            # fix-5 T6b: ✅ + ◀ only — the manager corrects by writing.
+            inline_keyboard=[[confirm_btn], [_cancel_btn()]],
         )
         display_text = f"{normalized}\n\n{FlowPrompts.confirm_question()}"
 

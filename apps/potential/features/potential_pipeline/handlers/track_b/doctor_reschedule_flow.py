@@ -147,7 +147,10 @@ def create_doctor_reschedule_router(cfg: DoctorRescheduleConfig) -> Router:
     parent = Router(name=cfg.router_name)
     parent.include_router(create_text_input_llm_router(text_cfg))
 
-    @parent.message(waiting_input, F.text)
+    @parent.message(
+        StateFilter(waiting_input, waiting_llm_review),
+        F.text,
+    )
     @inject
     async def stage1_input(
         msg: Message,

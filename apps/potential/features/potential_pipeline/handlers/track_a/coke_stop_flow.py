@@ -75,7 +75,10 @@ def create_coke_stop_router() -> Router:
     parent = Router(name="coke_stop_flow")
     parent.include_router(create_text_input_llm_router(config))
 
-    @parent.message(CokeStopSG.waiting_input, F.text)
+    @parent.message(
+        StateFilter(CokeStopSG.waiting_input, CokeStopSG.waiting_llm_review),
+        F.text,
+    )
     @inject
     async def stage1_input(
         msg: Message,

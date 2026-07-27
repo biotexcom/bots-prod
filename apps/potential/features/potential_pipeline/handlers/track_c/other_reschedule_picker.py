@@ -75,7 +75,12 @@ def create_other_reschedule_router() -> Router:
     parent = Router(name="other_reschedule_flow")
     parent.include_router(create_text_input_llm_router(config))
 
-    @parent.message(OtherRescheduleSG.waiting_input, F.text)
+    @parent.message(
+        StateFilter(
+            OtherRescheduleSG.waiting_input, OtherRescheduleSG.waiting_llm_review
+        ),
+        F.text,
+    )
     @inject
     async def stage1_input(
         msg: Message,

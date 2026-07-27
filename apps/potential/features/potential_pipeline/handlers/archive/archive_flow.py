@@ -582,7 +582,10 @@ def create_archive_flow_router() -> Router:  # noqa: C901, PLR0915
 
     # ---- Text input SAVE → confirmation (not immediate archive) ----
 
-    @parent.message(ArchiveFlowSG.waiting_input, F.text)
+    @parent.message(
+        StateFilter(ArchiveFlowSG.waiting_input, ArchiveFlowSG.waiting_llm_review),
+        F.text,
+    )
     @inject
     async def on_input_save(
         msg: Message,

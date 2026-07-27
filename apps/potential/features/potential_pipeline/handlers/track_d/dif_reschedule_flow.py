@@ -69,7 +69,10 @@ def create_dif_reschedule_router() -> Router:
     parent = Router(name="dif_reschedule_flow")
     parent.include_router(create_text_input_llm_router(config))
 
-    @parent.message(DifRescheduleSG.waiting_input, F.text)
+    @parent.message(
+        StateFilter(DifRescheduleSG.waiting_input, DifRescheduleSG.waiting_llm_review),
+        F.text,
+    )
     @inject
     async def stage1_input(
         msg: Message,

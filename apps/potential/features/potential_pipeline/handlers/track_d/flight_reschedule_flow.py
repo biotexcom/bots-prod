@@ -69,7 +69,12 @@ def create_flight_reschedule_router() -> Router:
     parent = Router(name="flight_reschedule_flow")
     parent.include_router(create_text_input_llm_router(config))
 
-    @parent.message(FlightRescheduleSG.waiting_input, F.text)
+    @parent.message(
+        StateFilter(
+            FlightRescheduleSG.waiting_input, FlightRescheduleSG.waiting_llm_review
+        ),
+        F.text,
+    )
     @inject
     async def stage1_input(
         msg: Message,

@@ -79,7 +79,12 @@ def create_treatment_prolong_flow_router() -> Router:
     parent = Router(name="treatment_prolong_flow")
     parent.include_router(create_text_input_llm_router(config))
 
-    @parent.message(TreatmentProlongSG.waiting_input, F.text)
+    @parent.message(
+        StateFilter(
+            TreatmentProlongSG.waiting_input, TreatmentProlongSG.waiting_llm_review
+        ),
+        F.text,
+    )
     @inject
     async def stage1_input(
         msg: Message,

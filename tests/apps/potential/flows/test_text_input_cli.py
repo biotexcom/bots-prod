@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, MutableMapping
+from pathlib import Path
 from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -401,13 +402,14 @@ class TestNormalizationTaskStoresPureText:
         # in waiting_llm_review (typed text blocked); ✏️ leads to waiting_input.
         state.set_state.assert_awaited_once_with("OtherFlowSG:waiting_llm_review")
 
-    async def test_clarification_keyboard_has_edit_and_cancel(self) -> None:
+    async def test_clarification_keyboard_has_cancel_only(self) -> None:
         from libs.templates.flows import FlowPrompts
 
         _, bot = await self._run("❓ Уточните дозировку")
         markup = bot.send_message.await_args.kwargs["reply_markup"]
         texts = [b.text for row in markup.inline_keyboard for b in row]
-        assert FlowPrompts.edit_label() in texts
+        # fix-5 T6b: ✏️ is gone — writing IS the correction here too.
+        assert FlowPrompts.edit_label() not in texts
         assert FlowPrompts.flow_cancel_label() in texts
 
     async def test_review_message_delivered_when_text_has_html_chars(self) -> None:
@@ -628,7 +630,8 @@ class TestNormalizationErrorBranch:
         markup = bot.send_message.await_args.kwargs["reply_markup"]
         cb_datas = [b.callback_data for row in markup.inline_keyboard for b in row]
         assert FlowStepCb(step=FlowStepAction.CANCEL).pack() in cb_datas
-        assert FlowStepCb(step=FlowStepAction.EDIT).pack() in cb_datas
+        # fix-5 T6b: no EDIT step on any CLI keyboard any more.
+        assert FlowStepCb(step=FlowStepAction.EDIT).pack() not in cb_datas
         # #6 unknown → error topic. Process-per-question already reaped
         # the failed process in run_once's finally — no explicit kill here.
         evts = [e for e in cap if e["event"] == "normalizer_claude_error"]
@@ -1040,13 +1043,14 @@ class TestBannerKeyboard:
     """Design §2.4: recoverable categories retry in place — `[✏️][◀]`; fatal
     categories (credit_limit, auth) get Cancel only."""
 
-    def test_recoverable_banner_keyboard_has_edit_and_cancel(self) -> None:
+    def test_recoverable_banner_keyboard_has_cancel_only(self) -> None:
         from apps.potential.flows.text_input_cli import _banner_keyboard
         from libs.templates.flows import FlowPrompts
 
         kb = _banner_keyboard("timeout").inline_keyboard
         texts = [b.text for row in kb for b in row]
-        assert FlowPrompts.edit_label() in texts
+        # fix-5 T6b: ✏️ is gone — writing IS the correction here too.
+        assert FlowPrompts.edit_label() not in texts
         assert FlowPrompts.flow_cancel_label() in texts
 
     def test_fatal_banner_keyboard_cancel_only(self) -> None:
@@ -1065,7 +1069,8 @@ class TestBannerKeyboard:
         for category in ("unknown", None, "server_overloaded", "rate_limit"):
             kb = _banner_keyboard(category).inline_keyboard
             texts = [b.text for row in kb for b in row]
-            assert FlowPrompts.edit_label() in texts
+            # fix-5 T6b: ✏️ is gone — writing IS the correction here too.
+        assert FlowPrompts.edit_label() not in texts
 
 
 class TestEntryCatchAll:
@@ -1221,7 +1226,8 @@ class TestConfirmLastResortGuard:
         # The recoverable banner with [✏️][◀] is the LAST message sent.
         markup = bot.send_message.await_args.kwargs["reply_markup"]
         cb_datas = [b.callback_data for row in markup.inline_keyboard for b in row]
-        assert FlowStepCb(step=FlowStepAction.EDIT).pack() in cb_datas
+        # fix-5 T6b: no EDIT step on any CLI keyboard any more.
+        assert FlowStepCb(step=FlowStepAction.EDIT).pack() not in cb_datas
         assert FlowStepCb(step=FlowStepAction.CANCEL).pack() in cb_datas
 
     async def test_memory_clear_failure_does_not_fail_confirmed_save(self) -> None:
@@ -1287,3 +1293,35 @@ class TestTranslateUnknownErrorBanner:
         assert result is None
         sent_text = bot.send_message.await_args.kwargs["text"]
         assert sent_text == NormalizerBannerTemplates.could_not_process()
+
+
+class TestWritingIsTheCorrection:
+    """fix-5 T6b (owner 2026-07-27): ✏️ Исправить could only be removed because
+    the confirm card now ACCEPTS typed text — the two facts must stay together.
+
+    If a future change re-blocks the card, this reds and says why: the manager
+    would be left on a screen with ✅ and ◀ and no way to fix his own wording.
+    """
+
+    def test_every_confirm_card_state_accepts_text(self) -> None:
+        from apps.potential.features.potential_pipeline.handlers import (
+            _register_text_states,
+        )
+        from libs.middleware.dialog.content_filter import ContentFilterMiddleware
+
+        mw = ContentFilterMiddleware(default_msg=lambda: "menu")
+        _register_text_states(mw)
+        review_rules = [
+            (state, rule)
+            for state, rule in mw._rules.items()
+            if state.endswith(":waiting_llm_review")
+        ]
+        assert review_rules, "no confirm-card states registered at all"
+        for state, rule in review_rules:
+            assert "text" in rule.allowed, f"{state} stopped accepting text"
+
+    def test_no_cli_keyboard_offers_edit(self) -> None:
+        from apps.potential.flows import text_input_cli
+
+        src = Path(text_input_cli.__file__).read_text(encoding="utf-8")
+        assert "FlowStepAction.EDIT" not in src

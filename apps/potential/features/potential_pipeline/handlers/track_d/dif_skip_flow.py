@@ -67,7 +67,10 @@ def create_dif_skip_router() -> Router:
     parent = Router(name="dif_skip_flow")
     parent.include_router(create_text_input_llm_router(config))
 
-    @parent.message(DifSkipSG.waiting_input, F.text)
+    @parent.message(
+        StateFilter(DifSkipSG.waiting_input, DifSkipSG.waiting_llm_review),
+        F.text,
+    )
     @inject
     async def stage1_input(
         msg: Message,

@@ -477,7 +477,10 @@ def create_callback_flow_router() -> Router:  # noqa: C901, PLR0915
 
     # ---- Text input SAVE → confirmation (not immediate return) ----
 
-    @parent.message(CallbackFlowSG.waiting_input, F.text)
+    @parent.message(
+        StateFilter(CallbackFlowSG.waiting_input, CallbackFlowSG.waiting_llm_review),
+        F.text,
+    )
     @inject
     async def on_input_save(
         msg: Message,

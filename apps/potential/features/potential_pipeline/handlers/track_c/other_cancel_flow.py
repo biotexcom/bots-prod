@@ -67,7 +67,10 @@ def create_other_cancel_flow_router() -> Router:
     parent = Router(name="other_cancel_flow")
     parent.include_router(create_text_input_llm_router(config))
 
-    @parent.message(OtherCancelSG.waiting_input, F.text)
+    @parent.message(
+        StateFilter(OtherCancelSG.waiting_input, OtherCancelSG.waiting_llm_review),
+        F.text,
+    )
     @inject
     async def stage1_input(
         msg: Message,

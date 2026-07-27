@@ -84,7 +84,12 @@ def create_verdict_rejected_flow_router() -> Router:  # noqa: C901, PLR0915
 
     # ===== Stage 1: input → CLI normalization → store in FSM → show calendar =====
 
-    @parent.message(VerdictRejectedSG.waiting_input, F.text)
+    @parent.message(
+        StateFilter(
+            VerdictRejectedSG.waiting_input, VerdictRejectedSG.waiting_llm_review
+        ),
+        F.text,
+    )
     @inject
     async def on_input_stage1(
         msg: Message,
