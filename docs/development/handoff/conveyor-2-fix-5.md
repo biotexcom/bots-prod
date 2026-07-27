@@ -11,9 +11,11 @@ Execute — commit `16daf81b`).
 - [x] Design · commit `4890f272` — landed by the PARALLEL owner session (2026-07-26/27, range
   `9440015e..4890f272`), NOT by a cycle Design session.
 - [x] Plan · commit `f38210cc`
-- [ ] Execute · **IN PROGRESS — 6 of 17 tasks done.** T1 `18ffc12a` + T1b `02830bce` ·
+- [ ] Execute · **IN PROGRESS — 7 of 17 tasks done.** T1 `18ffc12a` + T1b `02830bce` ·
   T2 `62542f6b` + owner-ruling follow-up `6fd03e14` · T3 `616c57e5` · T4 `c3f2b268` ·
-  T5 `a185109d` · T6 `d46a8d06`. Resume at **T7**.
+  T5 `a185109d` · T6 `d46a8d06` · T7 `ebade8a9`. Resume at **T8**.
+  Every task's decisions live in its own commit message — read
+  `git log --oneline 16daf81b~1..` and then the full message of any task you touch.
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is

@@ -200,9 +200,10 @@ class CokeStopTemplates:
         # Render-time reason for a coke course auto-stopped by a DIF injection.
         # Old DIF-stop events carry no payload reason, so it is synthesized here.
         if trigger == "dif_injected":
+            # F2-42: bold label + regular words (accordion boundary converts).
             return _t(
-                ru="Причина закрытия: был укол ДИФ",
-                uz="Yopilish sababi: DIF ukoli qilindi",
+                ru="**Причина закрытия:** был укол ДИФ",
+                uz="**Yopilish sababi:** DIF ukoli qilindi",
             )
         return ""
 

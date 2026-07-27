@@ -618,9 +618,11 @@ class ReceiveTemplates:
     @staticmethod
     def lab_no_show_fact() -> str:
         # The lab knows no reason — the bare fact only (LOCKED «auto-close»).
+        # F2-42: the SOURCE label is bold, its words regular. Rendered through
+        # `md_to_telegram_html` at the accordion boundary (templates.md §13).
         return _t(
-            ru="Лаборатория: девушка не пришла",
-            uz="Laboratoriya: qiz kelmadi",
+            ru="**Лаборатория:** девушка не пришла",
+            uz="**Laboratoriya:** qiz kelmadi",
         )
 
     @staticmethod

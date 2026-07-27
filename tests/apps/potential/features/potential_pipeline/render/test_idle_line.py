@@ -115,7 +115,9 @@ class TestIdleLineTrackA:
         )
         line, full = build_idle_line(row, TODAY)
         assert line.startswith("💤 ✅ 💊")
-        assert "Причина закрытия: был укол ДИФ" in full
+        # F2-42: this surface renders POST-conversion, so the bold label
+        # arrives as HTML — proof the `**` survives md_to_telegram_html.
+        assert "<b>Причина закрытия:</b> был укол ДИФ" in full
 
     def test_idle_manual_stopped_coke_is_negative(self) -> None:
         row = _mk_row(

@@ -323,7 +323,7 @@ class TestBuildCokeLines:
         )
         lines = build_coke_lines(coke, TODAY)
         assert lines[0].text.startswith("🟢 💊")
-        assert lines[0].full_ru == "Причина закрытия: был укол ДИФ"
+        assert lines[0].full_ru == "**Причина закрытия:** был укол ДИФ"
 
     def test_stopped_manually_renders_red_with_own_text(self) -> None:
         coke = CokeState(
