@@ -30,7 +30,10 @@ incl. `preliminary_approved`, scout asks carry her analyses when they exist.
 - fix-4 shipped mechanisms fix-5 builds on: the shared `board_card` layout core, the F2-62
   twin-recreate (now failure-isolated per copy — post-work), `preliminary_approved`
   (F2-67; its composed summary is `__post_init__`-mandatory since post-work), the F2-68
-  case-2 nine-state glyph grammar (owner-pinned — do not add glyphs).
+  case-2 nine-state glyph grammar (owner-pinned — do not add glyphs). The bare-🧪
+  topic-title collision (`preliminary_approved` vs a treatment-less `cure_first`
+  both title as «🧪 Фамилия И.») is ACCEPTED — owner in chat 2026-07-27,
+  «оставляем как есть», shown the rendered list — never re-raise it.
 - Stage-model policy (owner 2026-07-27, `agent-models.md` table): phase-scoped Design on
   Opus 5 + ultracode · Plan/Execute Opus 5 + xhigh + fast · Post-work on Fable.
 
