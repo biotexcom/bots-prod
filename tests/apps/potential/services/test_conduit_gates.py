@@ -188,15 +188,20 @@ def test_surrogate_donor_flight_opens_when_both_approve() -> None:
     assert g.flight_cause is None
 
 
-def test_surrogate_donor_rare_chain_d1_approved_after_d2_cure_first() -> None:
-    # §4.4-1: d2 cure_first, then a LATER d1 approved (higher closed id) opens.
+def test_surrogate_donor_rare_chain_no_longer_opens_the_flight() -> None:
+    """fix-5 INVERSION of the §4.4-1 rare chain — F2-67 «УПРОЩЕНИЕ», kept by
+    F2-68 case-4.
+
+    A d2 «лечение» followed by a LATER d1 «добро» used to open the flight; it no
+    longer does. Only BOTH doctors finally green opens it (clarify C2 — the
+    CHAIN retires, the GATE stays). Used to assert `flight_cause is None`."""
     g = _gates(
         "surrogate_donor",
         _d1(kind=_CS, verdict="approved", closed_event_id=9),
         _d2(kind=_CS, verdict="cure_first", closed_event_id=6),
         dif_blocked=True,
     )
-    assert g.flight_cause is None
+    assert g.flight_cause == "both_doctors"
 
 
 def test_surrogate_donor_rare_chain_not_yet_when_d1_before_d2() -> None:

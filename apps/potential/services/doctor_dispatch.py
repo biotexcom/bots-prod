@@ -84,7 +84,10 @@ FROM call_bot.candidate_events dv
 WHERE dv.event_type = 'doctor_verdict'
   AND dv.payload->>'duty' = 'surrogate_verdict'
   AND dv.payload->>'program' = 'surrogate_donor'
-  AND dv.payload->>'kind' IN ('approved', 'cure_first', 'preliminary_approved')
+  -- fix-5 F2-68 case-4: NO kind filter. Owner 2026-07-26 «отказал первый —
+  -- второму карточка ВСЁ РАВНО едет автоматом: его программа — его решение».
+  -- The old list ('approved', 'cure_first', 'preliminary_approved') silently
+  -- stranded a REJECTED queen, who never reached the second doctor at all.
   AND NOT EXISTS (
       SELECT 1 FROM call_bot.candidate_events s
       WHERE s.contact_id = dv.contact_id

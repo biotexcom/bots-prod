@@ -205,13 +205,11 @@ def _both_doctors_flight(
         return None
     d1_approved = d1_stage == "approved"
     d2_approved = d2_stage == "approved"
-    # §4.4-1 rare chain: d2 «лечение», then a LATER d1 «добро» opens the flight.
-    rare_chain = (
-        d1_approved
-        and d2_stage == "cure_first"
-        and doctor_1st.closed_event_id > doctor_2nd.closed_event_id
-    )
-    if d1_approved and (d2_approved or rare_chain):
+    # fix-5: the §4.4-1 RARE CHAIN retires (F2-67 «УПРОЩЕНИЕ», kept by F2-68) —
+    # a d2 «лечение» followed by a later d1 «добро» no longer opens the flight.
+    # The GATE itself is untouched (clarify C2, F2-68 case-4 п.6): the flight
+    # opens when BOTH doctors are finally green, and only then.
+    if d1_approved and d2_approved:
         return None
     return "both_doctors"
 

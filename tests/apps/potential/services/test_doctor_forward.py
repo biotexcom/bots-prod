@@ -237,13 +237,15 @@ async def test_sink_does_not_forward(
     dispatch.forward_donor_slice.assert_not_awaited()
 
 
-async def test_sweep_never_forwards_a_rejected_verdict(
+async def test_sweep_forwards_a_rejected_verdict_too(
     test_pool: asyncpg.Pool, cleanup_pg: None
 ) -> None:
-    """fix-4 post-work coverage gap: the sweep's kind list is positively tested
-    for all three non-rejects, but nothing proved `rejected` stays OUT of the
-    belt (the reject→donor-try forward is `record_donor_answer`'s job, a
-    different route entirely)."""
+    """fix-5 INVERSION (F2-68 case-4, owner 2026-07-26): «отказал первый —
+    второму карточка ВСЁ РАВНО едет автоматом: его программа — его решение».
+
+    This test used to assert the opposite — that `rejected` stayed OUT of the
+    belt, because the reject→donor-try forward was `record_donor_answer`'s job.
+    That node retires (T14) and the sweep now covers every verdict kind."""
     cid = await _seed_contact(test_pool, "surrogate_donor")
     await _seed_primary_send(test_pool, cid, 10)
     await test_pool.execute(
@@ -261,4 +263,4 @@ async def test_sweep_never_forwards_a_rejected_verdict(
     )
     svc = DoctorDispatchService(test_pool, _dispatcher())
     await svc.run_sweep_once()
-    assert await _donor_rows(test_pool, cid) == []
+    assert await _donor_rows(test_pool, cid) != []
