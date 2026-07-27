@@ -11,11 +11,13 @@ Execute — commit `16daf81b`).
 - [x] Design · commit `4890f272` — landed by the PARALLEL owner session (2026-07-26/27, range
   `9440015e..4890f272`), NOT by a cycle Design session.
 - [x] Plan · commit `f38210cc`
-- [ ] Execute · **IN PROGRESS — 7 of 17 tasks done.** T1 `18ffc12a` + T1b `02830bce` ·
+- [ ] Execute · **IN PROGRESS — 10 of 17 tasks done.** T1 `18ffc12a` + T1b `02830bce` ·
   T2 `62542f6b` + owner-ruling follow-up `6fd03e14` · T3 `616c57e5` · T4 `c3f2b268` ·
-  T5 `a185109d` · T6 `d46a8d06` · T7 `ebade8a9`. Resume at **T8**.
+  T5 `a185109d` · T6 `d46a8d06` · T7 `ebade8a9` · T8 `5fdaf099` · T9 `85c58b00` ·
+  T15 `bc8bae17`. **REMAINING: T10 · T11 · T12 · T13 · T14 · T16 · T17.**
   Every task's decisions live in its own commit message — read
-  `git log --oneline 16daf81b~1..` and then the full message of any task you touch.
+  `git log --oneline 16daf81b~1..` and then the FULL message of any task you touch.
+  The commit messages are the durable record; this file is the map.
 - [ ] Post-work · commit `<hash>`
 
 ## WHAT this phase is
@@ -79,9 +81,28 @@ incl. `preliminary_approved`, scout asks carry her analyses when they exist.
   member is `ReasonCode.NO_SHOW` (`models/enums.py:174`).
 
 ## SCOPE of next step (Execute, resuming)
-**T5 → T17**, in the plan's §4 graph order: Track A T5/T6/T7 (any order) → T8 parity → T9 the
-line law; then Track B T10 → T11 → T12/T13/T16 (any order) → T14 → T15; **T17 knowledge sync
-LAST**. Each task: TDD, its own commit, full `pytest tests/` green before the commit.
+**T10 → T11 → T12/T13/T16 (any order) → T14; then T17 knowledge sync LAST.** T15 is already
+done (it needed nothing from T14 — see its commit). Each task: TDD, its own commit, full
+`.venv/bin/pytest tests/` green before the commit.
+
+Start with **T10** — it is the phase's largest remaining piece (the two-histories question
+model: a per-PERFORMER anchor in `compute_question_state`, the История А/Б discriminator, the
+host-line accordion injection, the growing day counter, removing the 💬 unread machinery, and
+re-scoping the MCP one-open-question belt to per-performer). T11 and T12 both build on it.
+
+### What the finished tasks changed that T10–T17 must build on
+- `handlers/confirm_flow.py` — the three shared confirm-flow bodies (T1).
+- `_build_stop_grid` + `STOP_BLOCKED_ACTIONS` + `_full_stop_popup` — the door machine (T2).
+- `services/track_state/age_pin.py` + `compute_program_age_block(pin=…)` (T3).
+- `analyses_owes_reason` read by both analysis-button sites (T4).
+- `BrainDialogSG.normalizing` accepts CANCEL; `SessionRoute.placeholder_markup` keeps ◀ on the
+  thinking placeholder (T5).
+- `build_confirm_keyboard` / `build_question_keyboard`; no ✏️ anywhere in the brain dialog (T6).
+- `reason_flags.reason_is_important` + `reason_important` on Analyses/Doctor1st states (T7).
+- **`track_b_stage_view.py` has NO line builders left** — `build_b_winner_line` delegates to the
+  CARD builders (T9). Any new list rendering MUST go through the card builders too; the parity
+  drift-lock `test_accordion_parity_drift.py` reds otherwise.
+- The queen sweep has no kind filter and the rare chain is gone (T15).
 
 ## READ-FIRST
 1. `docs/development/plans/2026-07-24-conveyor-2-fix-5-plan.md` §0 (context briefing, the
@@ -154,44 +175,57 @@ LAST**. Each task: TDD, its own commit, full `pytest tests/` green before the co
 - Size ratchet shrank on its own during T1b: **C901 50 → 38, PLR0915 36 → 24**.
 
 ## NOT DONE / residual (mandatory)
-- **13 of 17 tasks are NOT done: T5–T17.** The session ran out of context budget after T4, not
-  out of work. Nothing about T5–T17 was started, so no half-finished edits exist — the tree is
-  clean and every committed task is independently green.
-- **T2 left an open owner question** (see LOCKED → T2 toast texts). Until answered, two
-  owner-authored strings from design §4.5 are unused. This is a deliberate, stated gap.
+- **7 of 17 tasks are NOT done: T10 · T11 · T12 · T13 · T14 · T16 · T17.** None was started, so
+  no half-finished edits exist — the tree is clean and every committed task is independently
+  green. The session stopped on context budget, not on a blocker.
+- **T8's F2-41 parity half moved into T9** (stated in both commits): writing the drift-lock
+  before the twins were deleted would have meant committing a red test. It landed WITH the
+  deletion that makes it true — `test_accordion_parity_drift.py`.
+- **T15 landed before T14** (the plan orders it after). They share a file but not a line; T15
+  needed nothing from the retirement. T14 still owes the donor-try deletion.
+- **T6 did NOT touch `apps/potential/flows/text_input_cli.py`.** Its ✏️ is the OLDER confirm
+  card, whose `waiting_llm_review` state BLOCKS typed content — removing the button there
+  without first making that surface writable would strand the manager with no way to correct
+  anything. F2-37 §5 (the ❓ icon) likewise has no code affordance in the brain dialog: the icon
+  is brain-written, so it retires at fix-6. Both stated in T6's commit.
 - **The three guarded confirm flows keep their private copies** (T1b) — backlog `### dry` row.
 - **`sub_track_b_menu.py` needed no T2 change**: it has no full-stop collapse arm, so "the
   medicine menu follows the same law" was already true. Verified by grep, not assumed.
-- **An adjacent rule violation was found and NOT fixed** (out of T2's scope): the AGE_STOP
-  TRANSFER path answers with `show_alert=True`
-  (`tests/…/test_age_stop_guard_behaviour.py::test_age_stop_transfer_pops_and_shows_no_screen`),
-  which contradicts norm 4 / `middleware.md` §5 («toasts, never alerts»). Left for a task that
-  owns that surface — flagged to the owner.
 - **Journaled to the selfheal DB this session: 1** — repair **183** (guard-gap: the Plan-stage
   Self-verify gate did not fire for `f38210cc`).
 - `/lint`, `/audit`, `/test-quality` were NOT run — they belong to Post-work. Per-task lint was
   `.venv/bin/ruff check` + `ruff format --check` + `mypy` on the changed files only.
+- **RESOLVED since the last hand-off** (do not re-raise): the two 🟡 questions T2 left open were
+  decided by the owner in chat 2026-07-27 («делай это») and shipped in `6fd03e14` — the authored
+  door texts are wired (`popup_age_stop` retired with its last caller) and the AGE_STOP
+  Передать guard now answers with a toast instead of a modal alert.
 
 ## Self-review (mandatory)
-- **What I missed at first:** I wrote `age_pin.py` BEFORE its test (T3) — a TDD ordering slip.
-  Repaired honestly rather than hidden: two mutations (drop the cycle reset; swap the business
-  date for the UTC date) were run and each turned the suite red, so the green was earned. The
-  habit to fix: for a NEW module, write the failing import test first — it costs one minute.
-- **What I did twice:** I ran the full suite, then discovered the symbols shard was stale, then
-  ran it again — three times across T2/T3/T4. `build_symbols` should run BEFORE the suite in any
-  task that adds a public symbol, not after the red.
-- **What could be simpler:** T1's proof burden. The plan asked for `/prove-pure-move` on a
-  de-duplication, which cannot work; establishing the replacement proof cost the session's first
-  hour. A one-line rule — «de-dup proves purity by SET comparison, moves by MULTISET» — would
-  have made it mechanical. Proposed nowhere yet; noted here.
-- **Where time leaked:** the plan-commit gate (repair 183) blocked a legitimate amendment two
-  stages after the defect was introduced, and the `| tail` pipe made a broken baseline look
-  green. Both are now written into GOTCHAS so the next session pays nothing.
+- **What I missed at first:** two guards I wrote did not actually bite, and only a MUTATION
+  found it. In T3 I wrote `age_pin.py` before its test (a TDD ordering slip); in T5 my first
+  F2-44 test exercised `_open_placeholder` directly, so deleting the WIRING left it green. Both
+  were repaired — mutations now on record in those commits, plus a second T5 test that pins the
+  call site. The habit: after writing a guard for code that already exists, DELETE the fix and
+  watch the test fail. It costs one minute and it caught a hole twice today.
+- **What I did twice:** ran the full suite, found the symbols shard stale, ran it again — in
+  T2, T3 and T4. `build_symbols` belongs BEFORE the suite in any task that adds a public
+  symbol; from T7 on I did that and the loop disappeared.
+- **What could be simpler:** the behaviour-inversion work. Twenty-odd tests across T2/T6/T7/T8/
+  T9/T15 pinned superseded behaviour, and each needed the same three-part edit (rename, invert,
+  cite the supersession). A tiny helper convention — e.g. a `# SUPERSEDED-BY: F2-xx` marker the
+  reviewer can grep — would make the sweep mechanical instead of manual. Proposed nowhere yet.
+- **Where time leaked:** T1's proof burden (the plan asked for `/prove-pure-move` on a
+  de-duplication, which cannot work — a rule «de-dup proves purity by SET comparison, moves by
+  MULTISET» would have made it mechanical), the plan-commit gate (repair 183), and the `| tail`
+  pipe that made a broken baseline look green. All three are in GOTCHAS now, so the next
+  session pays nothing for them.
 
 ## NEXT
 Execute (resuming) — invoke `dev-execute` → continue
-`docs/development/plans/2026-07-24-conveyor-2-fix-5-plan.md` at **T5**, then T6…T17 in the §4
-graph order. T1–T4 are DONE and committed; do not redo them (`git log --oneline 16daf81b~1..`).
+`docs/development/plans/2026-07-24-conveyor-2-fix-5-plan.md` at **T10**, then T11 → T12/T13/T16
+→ T14 → **T17 last**. T1–T9 and T15 are DONE and committed; do not redo them
+(`git log --oneline 16daf81b~1..`). Suite baseline to beat: **8039 passed, 4 skipped,
+1 xfailed**.
 
 ## OUT of scope
 Any `ai/**` brain edit (fix-6 + the Conveyor-5 polygon) · fix-6's case-bank application · the
