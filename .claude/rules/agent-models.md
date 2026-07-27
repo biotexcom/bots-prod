@@ -28,22 +28,25 @@ never by phase name (phase names rot; principles don't).
 
 | Stage's actual work | Model + mode |
 |---|---|
-| Design of a NEW system (decisions that live for months) | Fable + ultracode |
-| Phase-scoped design (extending an already-decided picture) | Opus 5 + ultracode |
-| Any stage that authors BRAIN / rule wording verbatim | Fable + ultracode |
+| Design of a NEW system (no existing design doc is being extended — a fresh design file is born) | Fable + ultracode |
+| Phase-scoped design (extending an already-decided design doc) | Opus 5 + ultracode |
+| Any stage that authors BRAIN / rule wording that LANDS IN the file verbatim (exploratory drafts don't count) | Fable + ultracode |
 | Plan / Execute (code against ready decisions) | Opus 5 + xhigh + fast |
-| Post-work | Fable (writer ≠ reviewer) |
+| Post-work (writer ≠ reviewer) | Fable + ultracode (review fan-out) |
 
-- Fast goes on as the FIRST command of a session — enabling it mid-conversation pays the
-  double fast price for the whole accumulated context (official Anthropic guidance;
-  verified 2026-07-27, code.claude.com/docs/en/fast-mode).
+- Row precedence: the brain-wording row WINS over any other matching row — a
+  phase-scoped design session that also writes brain text runs on Fable.
+- Fast is toggled by the OWNER (`/fast` in the CLI), ideally at session launch —
+  enabling it mid-conversation pays the double fast price for the whole accumulated
+  context (verified 2026-07-27, code.claude.com/docs/en/fast-mode).
 - Ultracode only where agents may WORK (research at Design, review fan-out at Post-work);
   at Plan/Execute it adds nothing over plain xhigh (subagents are forbidden for their
   work; ultracode = xhigh + orchestration permission, identical reasoning depth) — use
   xhigh there.
-- At stage start the session compares itself against this table; launched on a different
-  model → say so to the owner in one line before working. (Behavioural guidance,
-  chat-output class — no mechanical guard possible, same honest ceiling as
-  `owner-report.md`.)
-- Limit note: fast and Fable both burn the shared Max-20x pool ~2x (`claude-budget.md`);
-  when the pool runs hot, fast is the first knob to drop.
+- At session START (the `process.md` start sequence, before invoking the stage skill)
+  the session compares its model + fast state against this table; on a mismatch it says
+  so to the owner in ONE line before working — the owner decides, the session never
+  self-switches. The same one-liner is the channel for the limit lever: when the shared
+  Max-20x pool runs hot (`claude-budget.md`), SUGGEST dropping fast first — the owner
+  toggles. (Behavioural guidance, chat-output class — no mechanical guard possible,
+  same honest ceiling as `owner-report.md`.)
