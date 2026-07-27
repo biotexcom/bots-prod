@@ -22,7 +22,7 @@ from apps.potential.features.potential_pipeline.render.track_line import TrackLi
 from apps.potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
 )
-from apps.potential.models.enums import PriorityGroup
+from apps.potential.models.enums import PriorityGroup, TrackBStageKind
 from apps.potential.models.list_page import CandidateRow
 
 
@@ -60,6 +60,9 @@ def build_b_winner_line(row: CandidateRow, today: date) -> TrackLine | None:
 
     Imported lazily to avoid a priority↔view import cycle.
     """
+    from apps.potential.features.potential_pipeline.render.question_line import (
+        build_question_line,
+    )
     from apps.potential.features.potential_pipeline.render.track_b_analyses_line import (  # noqa: E501
         build_analyses_lines,
     )
@@ -73,8 +76,27 @@ def build_b_winner_line(row: CandidateRow, today: date) -> TrackLine | None:
         build_treatment_lines,
     )
     from apps.potential.services.track_state.priority import group_for_track
+    from apps.potential.services.track_state.question_state import (
+        QuestionPerformer,
+        QuestionStateKind,
+    )
 
     g = group_for_track(row, "B")
+    # fix-5 T11: the winner may BE the question. It owns a line when it is open
+    # and not riding its host's accordion; the ladder already put it at its
+    # performer's rung, so here we only render what won.
+    question = row.question
+    if question.kind is QuestionStateKind.OPEN and not question.host_active:
+        owns = {
+            QuestionPerformer.DOCTOR_1ST: PriorityGroup.DOCTOR_1ST,
+            QuestionPerformer.DOCTOR_2ND: PriorityGroup.DOCTOR_2ND,
+        }.get(question.performer or QuestionPerformer.DOCTOR_1ST)
+        stage_active = {
+            PriorityGroup.DOCTOR_1ST: row.doctor_1st.kind,
+            PriorityGroup.DOCTOR_2ND: row.doctor_2nd.kind,
+        }.get(g)
+        if g == owns and stage_active is not TrackBStageKind.ACTIVE:
+            return build_question_line(question, today)
     if g == PriorityGroup.DOCTOR_1ST:
         return _first_active(
             build_doctor_1st_lines(

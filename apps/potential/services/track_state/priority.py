@@ -6,6 +6,10 @@ from apps.potential.models.enums import PriorityGroup, TrackBStageKind, TrackSta
 from apps.potential.models.list_page import CandidateRow
 from apps.potential.models.period_enums import CokeKind, PeriodKind
 from apps.potential.models.track_state import CokeState, DifTrackState, PeriodState
+from apps.potential.services.track_state.question_state import (
+    QuestionPerformer,
+    QuestionStateKind,
+)
 
 
 def is_a_active(period: PeriodState, coke: CokeState) -> bool:
@@ -31,7 +35,10 @@ def list_visible_tracks(row: CandidateRow) -> list[str]:
         row.doctor_1st.kind,
         row.treatment.kind,
         row.doctor_2nd.kind,
-    ):
+    ) or _question_owns_a_line(row):
+        # fix-5 T11: a question that owns a line IS track-B business, even when
+        # no stage is active — otherwise the girl falls to 💤 and the thing
+        # actually waiting on someone is invisible in the list.
         visible.append("B")
     if row.track_c.kind == TrackStateKind.OTHER_ACTIVE:
         visible.append("C")
@@ -40,7 +47,39 @@ def list_visible_tracks(row: CandidateRow) -> list[str]:
     return visible
 
 
-def group_for_track(row: CandidateRow, track_letter: str) -> PriorityGroup:  # noqa: C901
+def _question_owns_a_line(row: CandidateRow) -> bool:
+    """An OPEN question that is not riding its host's accordion (fix-5 T11)."""
+    q = row.question
+    return q.kind is QuestionStateKind.OPEN and not q.host_active
+
+
+def _group_for_track_b(row: CandidateRow) -> PriorityGroup:
+    """Track B's rung — the four stages plus the question that competes with them.
+
+    fix-5 (owner 2026-07-26 «всегда без исключений одно действие в списке»): an
+    OPEN question is a REGULAR ladder action at the ASKED performer's rung, and
+    the senior rung wins («если второй врач по иерархии старше — значит он»). It
+    only competes when it OWNS a line: while it rides its host's accordion
+    (История А, the action still open) the host stage already holds the rung.
+    """
+    question = row.question
+    asks_own_a_line = _question_owns_a_line(row)
+    if asks_own_a_line and question.performer is QuestionPerformer.DOCTOR_2ND:
+        return PriorityGroup.DOCTOR_2ND
+    if row.doctor_1st.kind == TrackBStageKind.ACTIVE:
+        return PriorityGroup.DOCTOR_1ST
+    if row.doctor_2nd.kind == TrackBStageKind.ACTIVE:
+        return PriorityGroup.DOCTOR_2ND
+    if asks_own_a_line:
+        return PriorityGroup.DOCTOR_1ST
+    if row.analyses.kind == TrackBStageKind.ACTIVE:
+        return PriorityGroup.ANALYSES
+    if row.treatment.kind == TrackBStageKind.ACTIVE:
+        return PriorityGroup.TREATMENT
+    return PriorityGroup.IDLE
+
+
+def group_for_track(row: CandidateRow, track_letter: str) -> PriorityGroup:
     if track_letter == "D":
         if is_d_flight(row.track_d):
             return PriorityGroup.FINAL
@@ -52,15 +91,7 @@ def group_for_track(row: CandidateRow, track_letter: str) -> PriorityGroup:  # n
             return PriorityGroup.WAITING_PERIOD
         return PriorityGroup.IDLE
     if track_letter == "B":
-        if row.doctor_1st.kind == TrackBStageKind.ACTIVE:
-            return PriorityGroup.DOCTOR_1ST
-        if row.doctor_2nd.kind == TrackBStageKind.ACTIVE:
-            return PriorityGroup.DOCTOR_2ND
-        if row.analyses.kind == TrackBStageKind.ACTIVE:
-            return PriorityGroup.ANALYSES
-        if row.treatment.kind == TrackBStageKind.ACTIVE:
-            return PriorityGroup.TREATMENT
-        return PriorityGroup.IDLE
+        return _group_for_track_b(row)
     if row.track_c.kind == TrackStateKind.OTHER_ACTIVE:
         return PriorityGroup.OTHER
     return PriorityGroup.IDLE

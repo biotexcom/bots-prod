@@ -1,12 +1,16 @@
-"""f9 §4.10 / clarify 11 — the open-question line on the LIST row.
+"""The open-question line on the LIST row — fix-5 T11 rewrote the rule.
 
-An OPEN question must be visible on the row regardless of priority group (a
-CLOSED ruling reaches the list through the 💤 idle winner instead).
+f9 clarify 11 said the question shows «regardless of priority group», riding
+BESIDE the winner. Owner 2026-07-26 revoked that: «всегда без исключений одно
+действие в списке». The question is now a REGULAR ladder competitor — it takes
+the row when it WINS its performer's rung, and lives on the card only when it
+loses. A CLOSED ruling still reaches the list through the 💤 idle winner.
 """
 
 from __future__ import annotations
 
 from collections.abc import Generator
+from copy import replace
 from datetime import date, datetime
 
 import pytest
@@ -23,6 +27,7 @@ from apps.potential.models.track_state import (
     OtherTrackState,
     PeriodState,
 )
+from apps.potential.services.track_state.priority import compute_priority_group
 from apps.potential.services.track_state.question_state import (
     QuestionState,
     QuestionStateKind,
@@ -76,17 +81,23 @@ def _open_question() -> QuestionState:
     )
 
 
-def test_an_open_question_shows_on_an_idle_row_with_its_expandable() -> None:
-    text = _text(_row(question=_open_question()))
+def test_an_open_question_takes_the_row_when_it_wins_the_ladder() -> None:
+    """An idle girl has no competing stage, so the question IS the action.
+
+    The row's group is COMPUTED here (as production does) rather than pinned to
+    IDLE — the whole point of T11 is that the question now reaches the ladder."""
+    row = _row(question=_open_question())
+    text = _text(replace(row, priority_group=compute_priority_group(row)))
     assert "вопрос врачу" in text
     assert "можно ли её в сурмаму?" in text
 
 
-def test_an_open_question_shows_on_a_NEW_girls_row_too() -> None:
-    # The 🆕 template ignores state_lines, so she is routed through the
-    # state-lines arm — the question must not vanish with her priority group.
+def test_a_new_girl_stays_new(
+) -> None:
+    """INVERSION of f9 clarify 11: the 🆕 row is 🆕 again. Her question does not
+    ride beside the badge — it lives on her card until it wins a rung."""
     text = _text(_row(question=_open_question(), priority_group=PriorityGroup.NEW))
-    assert "вопрос врачу" in text
+    assert "вопрос врачу" not in text
 
 
 def test_a_closed_question_adds_no_row_line() -> None:
