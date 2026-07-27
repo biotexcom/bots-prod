@@ -28,7 +28,7 @@ the Saturday sweep. NOTHING scans in the background of a normal session.
 |---|---|
 | Skills (every family, both worlds) | **OPEN** — write-gate hook proven |
 | Pure text moves (verbatim, no rewording) | **OPEN** — `/prove-pure-move` verbatim proof |
-| Rules `.claude/rules/*` (dev) | **OPEN — rules-gate live** (guard: `rules-gate.sh` + `battery-c`); an edit adding a promise must carry/keep a green guard test, journal, own commit — owner veto is post-hoc |
+| Rules `.claude/rules/*` (dev) | **OPEN — rules-gate live** (guard: `rules-gate.sh` + `battery-c`); an edit adding a promise must carry/keep a green guard test, journal, own commit — owner veto is post-hoc. **Wording check (owner 2026-07-27):** before its commit, a rule edit passes a FRESH zero-context reader («что двусмысленно?»); ambiguity findings are fixed by the same hand — the gate checks form, the reader checks that future sessions read it ONE way |
 | Root `CLAUDE.md` (dev) | **OPEN — rules-gate live** (ф5: `rules-gate.sh` extended to root CLAUDE.md; shape guard `tests/test_selfheal_guards.py::test_claude_md_rewrite_shape`); a promise-adding edit must carry/keep a green guard, journal, own commit — owner veto is post-hoc |
 | Prod brains (`ai/**`) | per surface: open once its frozen probe bank exists; today propose-only |
 | Hooks + gates | **CLOSED — owner button.** Prepare the diff + a green block/pass battery; the owner clicks |
