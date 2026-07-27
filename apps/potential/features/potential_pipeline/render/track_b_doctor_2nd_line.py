@@ -10,6 +10,7 @@ from apps.potential.features.potential_pipeline.render.track_line import (
     build_doctor_wait_line,
     compose_accordion_body,
     status_circle,
+    verdict_opener,
 )
 from apps.potential.features.potential_pipeline.render.verdict_plan_hint import (
     plan_hint_texts,
@@ -17,10 +18,6 @@ from apps.potential.features.potential_pipeline.render.verdict_plan_hint import 
 from apps.potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
     format_day_month_short,
-)
-from apps.potential.features.potential_pipeline.templates.analysis_templates import (
-    verdict_label_for,
-    verdict_label_line,
 )
 from apps.potential.models.doctor_2nd_state import Doctor2ndState
 from apps.potential.models.enums import TrackBStageKind
@@ -31,17 +28,6 @@ _EMPTY_PLAN = VerdictPlanState()  # module singleton — B008-safe default
 _CONVEYOR_SUCCESS: frozenset[str] = frozenset(
     {"approved", "preliminary_approved", "cure_first"}
 )
-
-
-def _label_line(state: object, plan: VerdictPlanState) -> str:
-    """F2-59: the BOLD outcome label that opens this verdict's accordion."""
-    remaining = plan.remaining("doctor_2nd")
-    label = verdict_label_for(
-        getattr(state, "verdict", None),
-        has_treatment=any(s.step == "treatment" for s in remaining),
-        has_retake=any(s.step == "analyses" for s in remaining),
-    )
-    return verdict_label_line(label) if label is not None else ""
 
 
 def build_doctor_2nd_lines(
@@ -99,10 +85,14 @@ def build_doctor_2nd_lines(
                 sort_date=d,
                 text=f"🟢 {ActionIcon.DOCTOR_2ND.value} {fmt}",
                 full_ru=compose_accordion_body(
-                    state.composed_ru, full_ru, _label_line(state, plan)
+                    state.composed_ru,
+                    full_ru,
+                    verdict_opener(state, plan, "doctor_2nd"),
                 ),
                 full_uz=compose_accordion_body(
-                    state.composed_uz, full_uz, _label_line(state, plan)
+                    state.composed_uz,
+                    full_uz,
+                    verdict_opener(state, plan, "doctor_2nd"),
                 ),
             )
         ]

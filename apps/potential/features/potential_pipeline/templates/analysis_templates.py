@@ -601,6 +601,20 @@ class ReceiveTemplates:
         )
 
     @staticmethod
+    def question_to_lab() -> str:
+        """T12: the lab's own formal question, one rung below the doctor's."""
+        return _t(ru="вопрос лаборатории", uz="laboratoriyaga savol")
+
+    @staticmethod
+    def question_to_lab_days(days: int) -> str:
+        """The same growing counter the doctor question wears — «asked once»
+        becomes «and the lab has been silent for a week»."""
+        return _t(
+            ru=f"вопрос лаборатории {days} дн.",
+            uz=f"laboratoriyaga savol {days} kun",
+        )
+
+    @staticmethod
     def taking_analyses() -> str:
         # C-Exec-5: absolute-date prefix comes from the render (DL-S14-9 —
         # no relative-date words on card surfaces).

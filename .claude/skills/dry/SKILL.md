@@ -100,6 +100,8 @@ has a card is extended or composed per its card — never re-invented.
   category map, the delivered-file naming source (`panel_filename`).
 - [cards-lab.md](cards-lab.md) — `apps/lab` components: board card post/edit
   (`card_ops`), pinned topic anchor (`board_service`).
+- [cards-potential.md](cards-potential.md) — `apps/potential` components: the
+  `ACTION_EXTENDED` payload builder (`action_payload`).
 - [cards-libs.md](cards-libs.md) — `libs/` components: flood-aware forum-group
   sender, Uzbek-Latin output guard, shared vision preamble, dialog-capture DI
   provider, per-topic queue/conductor, observer proposal fates, deliveries map.

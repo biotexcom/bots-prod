@@ -8,8 +8,9 @@
 | `apps.doctor.services.delivery` | `apps/doctor/services/delivery.py` | Doctor delivery — the pure composer and the sender service (with the | 4 | apps.doctor | feature |
 | `apps.lab.features.board.card_ops` | `apps/lab/features/board/card_ops.py` | Shared lab-card post/edit helpers — the ONE place a checklist card is created | 4 | apps.lab | feature |
 | `apps.lab.services.board_service` | `apps/lab/services/board_service.py` | BoardService — personal-topic open / rebuild, jump-link, and list toggle. | 4 | apps.lab | feature |
+| `apps.potential.common.action_payload` | `apps/potential/common/action_payload.py` | The ACTION_EXTENDED payload — one home for the shape every reschedule writes. | 3 | apps.potential | common |
 | `apps.potential.common.calendar_strip` | `apps/potential/common/calendar_strip.py` | The CALENDAR strip handed to the normalizer brain, and the weekday seatbelt. | 2 | apps.potential | common |
-| `apps.potential.common.constants` | `apps/potential/common/constants.py` | Potential constants — page size, filter keys. | 12 | apps.potential | common |
+| `apps.potential.common.constants` | `apps/potential/common/constants.py` | Potential constants — page size, filter keys. | 13 | apps.potential | common |
 | `libs.ad_intake.channel` | `libs/ad_intake/channel.py` | Channel descriptor — the per-source knobs the shared intake core needs. | 2 | libs | libs |
 | `libs.ad_intake.models` | `libs/ad_intake/models.py` | Frozen value objects crossing the repo↔service↔adapter boundary. | 5 | libs | libs |
 | `libs.ad_intake.pool_flags` | `libs/ad_intake/pool_flags.py` | Pool-flag-column → ad-source registry — the ONE mapping both AD4 gates share. | 3 | apps.call_bot, libs | libs |
@@ -64,7 +65,7 @@
 | `libs.llm.gemini.config` | `libs/llm/gemini/config.py` | Gemini reviewer knobs (primitives only — translated to the SDK config in | 1 | libs | libs |
 | `libs.llm.gemini.cost` | `libs/llm/gemini/cost.py` | Compute per-response USD from Gemini usage_metadata (vision cost tracking). | 3 | libs | libs |
 | `libs.llm.hooks.claim_guard` | `libs/llm/hooks/claim_guard.py` | Claimed-action seatbelt for brain surfaces (the relay silent-drop belt). | 1 | apps.doctor | libs |
-| `libs.llm.mcp.registry` | `libs/llm/mcp/registry.py` | The MCP foundation: a tiny registry of role-gated assistant tools. | 16 | apps.doctor, apps.lab, apps.potential, libs | libs |
+| `libs.llm.mcp.registry` | `libs/llm/mcp/registry.py` | The MCP foundation: a tiny registry of role-gated assistant tools. | 15 | apps.doctor, apps.lab, apps.potential, libs | libs |
 | `libs.llm.mcp.server` | `libs/llm/mcp/server.py` | Assemble the in-process SDK MCP server for ONE requester. Role gate is | 1 | libs | libs |
 | `libs.llm.mcp.tools.read_file` | `libs/llm/mcp/tools/read_file.py` | The `read_file` MCP tool — the operators' hands for reading documents | 1 | apps.lab | libs |
 | `libs.llm.usage` | `libs/llm/usage.py` | LlmUsageRecorder — one call_bot.llm_usage row per LLM call, 100 % coverage | 6 | libs | libs |
@@ -79,7 +80,7 @@
 | `libs.models.age` | `libs/models/age.py` | display_age — the ONE age helper for BOTH projects' renders (1c §4.7). | 6 | apps.call_bot, apps.potential, libs | libs |
 | `libs.models.contact` | `libs/models/contact.py` | Contact model — represents a row in call_bot.contacts. | 8 | apps.call_bot, apps.potential, libs | libs |
 | `libs.models.contact_phone` | `libs/models/contact_phone.py` | ContactPhone model — represents a row in call_bot.contact_phones. | 7 | apps.call_bot, apps.potential, libs | libs |
-| `libs.models.enums` | `libs/models/enums.py` | Shared enums across all bots. | 69 | apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.models.enums` | `libs/models/enums.py` | Shared enums across all bots. | 68 | apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.models.manager` | `libs/models/manager.py` | Manager model — represents a row in call_bot.managers. | 8 | apps.call_bot, apps.potential, apps.qa, libs | libs |
 | `libs.models.qa_surface` | `libs/models/qa_surface.py` | QaSurface — the assistant Home surface (text + optional keyboard). | 2 | apps.call_bot, apps.qa | libs |
 | `libs.models.report_file` | `libs/models/report_file.py` | A built report file, ready to send as a Telegram document. Generic across | 2 | apps.potential, libs | libs |

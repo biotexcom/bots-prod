@@ -1,0 +1,79 @@
+id: use-extend-action-payload
+valid:
+  # The extraction's own call shape (analysis_service.py:320, other_service.py:109).
+  - |
+    await self._writer.append(
+        contact_id=contact_id,
+        event_type=EventType.ACTION_EXTENDED,
+        payload=extend_action_payload(
+            previous_event_id=previous_event_id,
+            full_ru=full_ru,
+            full_uz=full_uz,
+            extra={"new_end_date": new_end_date.isoformat()},
+        ),
+        created_by=telegram_id,
+    )
+  # A payload that is not an action extension keeps its literal.
+  - |
+    await self._writer.append(
+        contact_id=contact_id,
+        event_type=EventType.ACTION_CANCELLED,
+        payload={"reason_code": reason_code, "full_ru": full_ru},
+        created_by=telegram_id,
+    )
+invalid:
+  # The five REAL sites this rule replaced (git diff of the extraction).
+  - |
+    await self._writer.append(
+        contact_id=contact_id,
+        event_type=EventType.ACTION_EXTENDED,
+        payload={
+            "previous_event_id": previous_event_id,
+            "new_end_date": new_end_date.isoformat(),
+            "full_ru": full_ru,
+            "full_uz": full_uz,
+            "important": bool(full_ru.strip()),
+        },
+        created_by=telegram_id,
+    )
+  - |
+    await self._writer.append(
+        contact_id=contact_id,
+        event_type=EventType.ACTION_EXTENDED,
+        payload={
+            "previous_event_id": previous_event_id,
+            "new_expected_date": new_expected_date.isoformat(),
+            "full_ru": full_ru,
+            "full_uz": full_uz,
+            "important": bool(full_ru.strip()),
+        },
+        created_by=telegram_id,
+    )
+  - |
+    await self._writer.append(
+        contact_id=contact_id,
+        event_type=EventType.ACTION_EXTENDED,
+        payload={
+            "previous_event_id": previous_event_id,
+            "new_end_date": new_end_date.isoformat(),
+            "full_ru": full_ru,
+            "full_uz": full_uz,
+            "important": bool(full_ru.strip()),
+            "original_lang": original_lang,
+            "normalized_by_llm": normalized_by_llm,
+        },
+        created_by=telegram_id,
+    )
+  - |
+    await self._writer.append(
+        contact_id=contact_id,
+        event_type=EventType.ACTION_EXTENDED,
+        payload={
+            "previous_event_id": previous_event_id,
+            "new_scheduled_date": new_scheduled_date.isoformat(),
+            "full_ru": full_ru,
+            "full_uz": full_uz,
+            "important": bool(full_ru.strip()),
+        },
+        created_by=telegram_id,
+    )

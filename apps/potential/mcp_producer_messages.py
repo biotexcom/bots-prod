@@ -170,6 +170,10 @@ class ProducerMsg:
         "refused: a doctor question is already open for this girl — wait for "
         "the answer or cancel it first"
     )
+    LAB_QUESTION_ALREADY_OPEN = (
+        "refused: a lab question is already open for this girl — wait for the "
+        "answer before asking the next one"
+    )
     REPEAT_FACTS_REQUIRED = (
         "error: kind=repeat_entry needs repeat_source, repeat_birth (YYYY-MM) "
         "and repeat_cesarean"

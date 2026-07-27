@@ -9,10 +9,16 @@ from apps.potential.features.potential_pipeline.render.weekday import (
 )
 from apps.potential.features.potential_pipeline.templates.analysis_templates import (
     ReceiveTemplates,
+    verdict_label_for,
+    verdict_label_line,
 )
 
 if TYPE_CHECKING:
     from apps.potential.models.card_data import PotentialCardData
+    from apps.potential.services.track_state.verdict_plan import (
+        PlanDoctor,
+        VerdictPlanState,
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,6 +53,22 @@ def compose_accordion_body(summary: str, hints: str, label: str = "") -> str:
     summary, a bare «подходит» has no plan steps)."""
     parts = [part for part in (label, summary, hints) if part]
     return "\n\n".join(parts)
+
+
+def verdict_opener(state: object, plan: VerdictPlanState, stage: PlanDoctor) -> str:
+    """F2-59: the BOLD outcome label that opens THIS doctor's accordion.
+
+    Both doctor-line builders compose it identically off their own stage's
+    remaining steps — the only difference was the stage name, so it lives here
+    beside `compose_accordion_body`, its only consumer.
+    """
+    remaining = plan.remaining(stage)
+    label = verdict_label_for(
+        getattr(state, "verdict", None),
+        has_treatment=any(s.step == "treatment" for s in remaining),
+        has_retake=any(s.step == "analyses" for s in remaining),
+    )
+    return verdict_label_line(label) if label is not None else ""
 
 
 _SUCCESS_REASONS: Final[frozenset[str]] = frozenset(

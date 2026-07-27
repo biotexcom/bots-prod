@@ -70,9 +70,13 @@ def _group_for_track_b(row: CandidateRow) -> PriorityGroup:
         return PriorityGroup.DOCTOR_1ST
     if row.doctor_2nd.kind == TrackBStageKind.ACTIVE:
         return PriorityGroup.DOCTOR_2ND
-    if asks_own_a_line:
+    # T12: a lab question is the same KIND of action as analyses (owner), so it
+    # ranks at the 🧪 rung — never with the doctors.
+    if asks_own_a_line and question.performer is not QuestionPerformer.LAB:
         return PriorityGroup.DOCTOR_1ST
     if row.analyses.kind == TrackBStageKind.ACTIVE:
+        return PriorityGroup.ANALYSES
+    if asks_own_a_line:
         return PriorityGroup.ANALYSES
     if row.treatment.kind == TrackBStageKind.ACTIVE:
         return PriorityGroup.TREATMENT

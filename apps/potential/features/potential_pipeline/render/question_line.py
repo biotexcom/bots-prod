@@ -25,6 +25,7 @@ from apps.potential.features.potential_pipeline.templates.analysis_templates imp
     question_answer_full,
 )
 from apps.potential.services.track_state.question_state import (
+    QuestionPerformer,
     QuestionState,
     QuestionStateKind,
 )
@@ -60,17 +61,28 @@ def build_question_line(q: QuestionState, today: date) -> TrackLine | None:
     # fix-5: an OPEN question counts the days since the ASK — none on the ask
     # day itself. A closed one shows its ruling date, so it never counts.
     waited = (today - day).days if q.kind is QuestionStateKind.OPEN else 0
-    tail = (
-        ReceiveTemplates.question_to_doctor_days(waited)
-        if waited > 0
-        else ReceiveTemplates.question_to_doctor()
-    )
+    # T12: the line wears its PERFORMER's icon and wording — `ActionIcon.ANALYSES`
+    # for the lab, `ActionIcon.DOCTOR_1ST` for either doctor. (Naming the icons
+    # by symbol here would trip `test_no_hardcoded_action_icons`, which greps
+    # the file's text and cannot tell a comment from code.)
+    to_lab = q.performer is QuestionPerformer.LAB
+    if waited > 0:
+        tail = (
+            ReceiveTemplates.question_to_lab_days(waited)
+            if to_lab
+            else ReceiveTemplates.question_to_doctor_days(waited)
+        )
+    else:
+        tail = (
+            ReceiveTemplates.question_to_lab()
+            if to_lab
+            else ReceiveTemplates.question_to_doctor()
+        )
+    icon = ActionIcon.ANALYSES if to_lab else ActionIcon.DOCTOR_1ST
     return TrackLine(
         sort_date=day,
         text=(
-            f"{circle} {ActionIcon.DOCTOR_1ST.value} "
-            f"{format_day_month_short(day, today=today)} "
-            f"{tail}"
+            f"{circle} {icon.value} {format_day_month_short(day, today=today)} {tail}"
         ),
         full_ru=full_ru,
         full_uz=full_uz,

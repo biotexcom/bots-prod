@@ -1,0 +1,39 @@
+id: use-extend-action-payload
+language: python
+severity: error
+message: Hand-built ACTION_EXTENDED payload — use extend_action_payload()
+note: |
+  The new home: apps/potential/common/action_payload.py::extend_action_payload
+  (it owns the F2-33 `important` rule for all five reschedule writers).
+  Pass the per-action date key and any per-service fields through `extra=`.
+rule:
+  kind: call
+  all:
+    # `event_type=EventType.ACTION_EXTENDED` — the rule must NOT fire on the
+    # many other payloads that also chain by `previous_event_id` (verdicts,
+    # analysis results, cancels): only the extension shape is shared.
+    - has:
+        stopBy: end
+        kind: keyword_argument
+        all:
+          - has:
+              field: name
+              regex: ^event_type$
+          - has:
+              field: value
+              regex: ^EventType\.ACTION_EXTENDED$
+    # ...and a payload written as a dict LITERAL rather than through the builder.
+    - has:
+        stopBy: end
+        kind: keyword_argument
+        all:
+          - has:
+              field: name
+              regex: ^payload$
+          - has:
+              field: value
+              kind: dictionary
+files:
+  - apps/potential/**
+ignores:
+  - apps/potential/common/action_payload.py

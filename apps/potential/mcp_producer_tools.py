@@ -25,6 +25,7 @@ from typing import Any, NamedTuple, get_args
 import structlog
 from aiogram.exceptions import TelegramBadRequest, TelegramNetworkError
 from aiogram.types import BufferedInputFile
+from dishka import AsyncContainer
 
 from apps.potential.common.constants import (
     DONOR_AGE_MAX_INCLUSIVE,
@@ -48,6 +49,7 @@ from apps.potential.services.track_state.pending_verdict import (
     pending_doctor_verdict,
 )
 from apps.potential.services.track_state.question_state import (
+    QuestionPerformer,
     QuestionStateKind,
     compute_question_state,
 )
@@ -1136,6 +1138,18 @@ async def _close_answered_inbox_item(
         )
 
 
+def _attached_files(ctx: ToolContext) -> list[tuple[str, str]]:
+    """The dialog's LAST captured file, in the (file_id, kind) shape every
+    dispatcher takes — or an empty list when the turn carried none.
+
+    Media are CODE-supplied, never model args: the brain cannot invent a
+    file_id, so a tool only ever forwards what the manager actually dropped.
+    """
+    if ctx.file_id is None:
+        return []
+    return [(ctx.file_id, "photo" if ctx.file_kind == "photo" else "document")]
+
+
 async def _run_deliver_to_doctor(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     """f7 §4.11: post the manager's message into the girl's DOCTOR topic —
     confirm-gated like deliver_to_topic; the girl + the captured file + the
@@ -1162,10 +1176,7 @@ async def _run_deliver_to_doctor(args: dict[str, Any], ctx: ToolContext) -> Tool
         managers = await req.get(ManagerAuthChecker)
         manager = await managers.get_by_telegram_id(ctx.telegram_id)
         name = manager.pseudonym if manager is not None else str(ctx.telegram_id)
-        files: list[tuple[str, str]] = []
-        if ctx.file_id is not None:
-            kind = "photo" if ctx.file_kind == "photo" else "document"
-            files = [(ctx.file_id, kind)]
+        files = _attached_files(ctx)
         dispatcher = await req.get(DoctorDispatcher)
         try:
             posted = await dispatcher.deliver_manager_message(
@@ -1343,8 +1354,13 @@ async def _run_ask_doctor(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         card = await fetcher.fetch_card(
             contact_id=contact_id, telegram_id=ctx.telegram_id
         )
-        # Belt 1 (§4.14-10): ONE open question per girl.
-        if compute_question_state(card.events).kind is QuestionStateKind.OPEN:
+        # Belt 1 (§4.14-10): ONE open question per PERFORMER. It was «per girl»
+        # until T12 gave the lab its own formal question — with one global
+        # anchor, asking the lab would have refused a doctor question and vice
+        # versa, though two different people are being waited on.
+        asked = compute_question_state(card.events)
+        doctors = (QuestionPerformer.DOCTOR_1ST, QuestionPerformer.DOCTOR_2ND)
+        if any(asked.for_performer(p).kind is QuestionStateKind.OPEN for p in doctors):
             return _refuse(
                 ctx, "ask_doctor", contact_id, ProducerMsg.QUESTION_ALREADY_OPEN
             )
@@ -1359,11 +1375,7 @@ async def _run_ask_doctor(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         managers = await req.get(ManagerAuthChecker)
         manager = await managers.get_by_telegram_id(ctx.telegram_id)
         name = manager.pseudonym if manager is not None else str(ctx.telegram_id)
-        files: list[tuple[str, str]] = []
-        if ctx.file_id is not None:
-            files.append(
-                (ctx.file_id, "photo" if ctx.file_kind == "photo" else "document")
-            )
+        files = _attached_files(ctx)
         dispatcher = await req.get(DoctorDispatcher)
         # A mis-seeded registry is a BUG, not a manager-facing refusal — it
         # rides the mcp_tool_crashed choke point.
@@ -1522,7 +1534,211 @@ def _latest_send_target(card: Any) -> tuple[int | None, int | None]:
     return None, None
 
 
-async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolResult:  # noqa: C901
+_ASK_LAB_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "text_ru": {
+            "type": "string",
+            "description": "the question to the lab, Russian (the card mirror)",
+        },
+        "text_uz": {
+            "type": "string",
+            "description": "the question as the LAB reads it, Uzbek",
+        },
+        "general": {
+            "type": "boolean",
+            "description": (
+                "true = not about the open girl — it goes to the lab's General "
+                "topic and stays out of every card"
+            ),
+        },
+        "lab_id": {
+            "type": "integer",
+            "description": "general only: which lab to ask",
+        },
+    },
+    "required": ["text_ru", "text_uz"],
+}
+
+# The lab has no program family and no admission ruling, so its ask carries the
+# single neutral kind the fold needs to recognise it as a formal question.
+_LAB_ASK_QUESTION: dict[str, Any] = {"kind": "other", "performer": "lab"}
+
+
+class _LabAskArgs(NamedTuple):
+    """The validated `ask_lab` arguments (parsing split out of the runner)."""
+
+    text_ru: str
+    text_uz: str
+    general: bool
+    lab_id: int | None
+
+
+def _parse_lab_ask_args(args: dict[str, Any]) -> _LabAskArgs | ToolResult:
+    """Validate the model's `ask_lab` args, or the error text naming the one
+    thing that is wrong (the brain re-asks for exactly that)."""
+    text_ru = str(args.get("text_ru", "") or "").strip()
+    text_uz = str(args.get("text_uz", "") or "").strip()
+    if not text_ru:
+        return _error(ProducerMsg.TEXT_RU_REQUIRED)
+    if not text_uz:
+        return _error(ProducerMsg.TEXT_UZ_REQUIRED)
+    lab_raw = args.get("lab_id")
+    try:
+        lab_id = int(lab_raw) if lab_raw is not None else None
+    except (ValueError, TypeError):
+        return _error(ProducerMsg.DELIVER_IDS_INT)
+    return _LabAskArgs(text_ru, text_uz, bool(args.get("general")), lab_id)
+
+
+class _LabPost(NamedTuple):
+    """What a completed post into a lab topic leaves behind for the event."""
+
+    topic_message_id: int
+    lab_id: int
+    sender_name: str
+    file_ids: list[str]
+
+
+async def _deliver_into_lab_topic(
+    req: AsyncContainer,
+    ctx: ToolContext,
+    *,
+    tool: str,
+    contact_id: int | None,
+    lab_id: int | None,
+    send_id: int | None,
+    text_uz: str,
+) -> _LabPost | ToolResult:
+    """Post the manager's words into a lab topic — the ONE body `deliver` and
+    `ask_lab` share (T12; they differ only in the event they then write).
+
+    Returns the refusal when there is nothing to post into: no live send and no
+    lab named by the model.
+    """
+    if lab_id is None:
+        return _refuse(
+            ctx,
+            tool,
+            contact_id,
+            "no send and no lab_id",
+            reply=ProducerMsg.NOT_DISPATCHED_YET,
+        )
+    managers = await req.get(ManagerAuthChecker)
+    manager = await managers.get_by_telegram_id(ctx.telegram_id)
+    name = manager.pseudonym if manager is not None else str(ctx.telegram_id)
+    files = _attached_files(ctx)
+    dispatcher = await req.get(LabDispatcher)
+    topic_message_id = await dispatcher.deliver(
+        lab_id=lab_id,
+        send_id=send_id,
+        text_uz=compose_relayed_speech(SpeakerRole.MANAGER, name, text_uz),
+        files=files,
+        sender_id=ctx.telegram_id,
+    )
+    # fix-4 §4.1: the delivery is COMMITTED the moment the Telegram call
+    # returns — record the code-set truth BEFORE the event append (an append
+    # crash must not turn a real delivery into a failure banner; same principle
+    # as brain_dialog_success_render_failed).
+    ctx.signals.deliver_committed = True
+    return _LabPost(topic_message_id, lab_id, name, [f for f, _k in files])
+
+
+async def _run_ask_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
+    """T12 (design §4.5 Track B): the manager's FORMAL question to the lab.
+
+    `deliver_to_topic` posts a message and forgets it; this one is answerable —
+    it writes the `question` payload, so the card grows a 🧪 question line and
+    the lab's own reply closes it (the shipped reply resolution stamps
+    `reply_to_event_id`, which is what the fold reads).
+
+    Unlike `ask_doctor` there are no age/program gates: those decide ADMISSION,
+    and a tube is not an admission question.
+    """
+    logger.info(
+        "producer_tool_ask_lab_started",
+        manager_id=ctx.telegram_id,
+        contact_id=ctx.contact_id,
+        args=args,
+    )
+    if (refusal := _not_confirmed(ctx, "ask_lab")) is not None:
+        return refusal
+    parsed = _parse_lab_ask_args(args)
+    if not isinstance(parsed, _LabAskArgs):
+        return parsed
+    text_ru, text_uz, general, lab_id = parsed
+    contact_id: int | None = None
+    if not general:
+        if (refusal := _no_contact(ctx, "ask_lab")) is not None:
+            return refusal
+        contact_id = ctx.contact_id
+    async with ctx.container() as req:
+        send_id: int | None = None
+        if contact_id is not None:
+            fetcher = await req.get(CardFetcher)
+            card = await fetcher.fetch_card(
+                contact_id=contact_id, telegram_id=ctx.telegram_id
+            )
+            # The belt is PER-PERFORMER: an open question to a DOCTOR says
+            # nothing about the lab, and blocking one on the other is exactly
+            # the single-anchor bug the T10 fold retired.
+            open_at_lab = compute_question_state(card.events).for_performer(
+                QuestionPerformer.LAB
+            )
+            if open_at_lab.kind is QuestionStateKind.OPEN:
+                return _refuse(
+                    ctx, "ask_lab", contact_id, ProducerMsg.LAB_QUESTION_ALREADY_OPEN
+                )
+            send_id, send_lab_id = _latest_send_target(card)
+            if send_lab_id is not None:
+                lab_id = send_lab_id
+        posted = await _deliver_into_lab_topic(
+            req,
+            ctx,
+            tool="ask_lab",
+            contact_id=contact_id,
+            lab_id=lab_id,
+            send_id=send_id,
+            text_uz=text_uz,
+        )
+        if not isinstance(posted, _LabPost):
+            return posted
+        topic_message_id, lab_id, name, file_ids = posted
+        ctx.signals.delivered_message_id = topic_message_id
+        if contact_id is not None:
+            events = await req.get(EventWriter)
+            await events.append(
+                contact_id=contact_id,
+                event_type=EventType.LAB_MESSAGE,
+                payload={
+                    "dialog_id": ctx.signals.dialog_id,
+                    "direction": "manager",
+                    "section": "analyses",
+                    "send_id": send_id,
+                    "lab_id": lab_id,
+                    "text_ru": text_ru,
+                    "text_uz": text_uz,
+                    "sender_name": name,
+                    "file_ids": file_ids,
+                    "topic_message_id": topic_message_id,
+                    "question": dict(_LAB_ASK_QUESTION),
+                },
+                created_by=ctx.telegram_id,
+            )
+        # else: C26 — a girl-less ask is DELIVER-ONLY and touches no card.
+    logger.info(
+        "producer_tool_ask_lab_completed",
+        manager_id=ctx.telegram_id,
+        contact_id=contact_id,
+        lab_id=lab_id,
+        send_id=send_id,
+        topic_message_id=topic_message_id,
+        general=general,
+    )
+    return _text(ProducerMsg.question_sent(topic_message_id))
+
+
+async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
     logger.info(
         "producer_tool_deliver_started",
         manager_id=ctx.telegram_id,
@@ -1558,36 +1774,18 @@ async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolR
             send_id, send_lab_id = _latest_send_target(card)
             if send_lab_id is not None:
                 lab_id = send_lab_id
-        if lab_id is None:
-            return _refuse(
-                ctx,
-                "deliver",
-                contact_id,
-                "no send and no lab_id",
-                reply=ProducerMsg.NOT_DISPATCHED_YET,
-            )
-        managers = await req.get(ManagerAuthChecker)
-        manager = await managers.get_by_telegram_id(ctx.telegram_id)
-        name = manager.pseudonym if manager is not None else str(ctx.telegram_id)
-        # Media are CODE-supplied (never model args): the dialog's LAST
-        # captured file rides along when the triggering turn carried one.
-        files: list[tuple[str, str]] = []
-        if ctx.file_id is not None:
-            kind = "photo" if ctx.file_kind == "photo" else "document"
-            files = [(ctx.file_id, kind)]
-        dispatcher = await req.get(LabDispatcher)
-        topic_message_id = await dispatcher.deliver(
+        posted = await _deliver_into_lab_topic(
+            req,
+            ctx,
+            tool="deliver",
+            contact_id=contact_id,
             lab_id=lab_id,
             send_id=send_id,
-            text_uz=compose_relayed_speech(SpeakerRole.MANAGER, name, text_uz),
-            files=files,
-            sender_id=ctx.telegram_id,
+            text_uz=text_uz,
         )
-        # fix-4 §4.1: the delivery is COMMITTED the moment the Telegram call
-        # returns — record the code-set truth BEFORE the event append (an
-        # append crash must not turn a real delivery into a failure banner;
-        # same principle as brain_dialog_success_render_failed).
-        ctx.signals.deliver_committed = True
+        if not isinstance(posted, _LabPost):
+            return posted
+        topic_message_id, lab_id, _name, file_ids = posted
         if contact_id is not None:
             events = await req.get(EventWriter)
             await events.append(
@@ -1601,7 +1799,7 @@ async def _run_deliver_to_topic(args: dict[str, Any], ctx: ToolContext) -> ToolR
                     "lab_id": lab_id,
                     "text_uz": text_uz,
                     "text_ru": str(args.get("text_ru", "") or ""),
-                    "file_ids": [f for f, _k in files],
+                    "file_ids": file_ids,
                     # C12: the posted topic message id — the lab's native
                     # reply resolves the Q↔A pair through it.
                     "topic_message_id": topic_message_id,
@@ -1866,6 +2064,22 @@ def register() -> None:
             input_schema=_ASK_DOCTOR_SCHEMA,
             roles=frozenset(),
             run=_run_ask_doctor,
+            surfaces=manager_surface,
+        ),
+        AssistantTool(
+            name="ask_lab",
+            description=(
+                "Ask the LAB a question that needs an ANSWER (which tube, is "
+                "the sample usable, when is the result ready). Unlike "
+                "deliver_to_topic this one is tracked: the girl's card grows a "
+                "🧪 question line until the lab replies. Set general=true with "
+                "a lab_id for a question that is not about the open girl — it "
+                "goes to the lab's General topic and touches no card. Use "
+                "after the ✅ confirm."
+            ),
+            input_schema=_ASK_LAB_SCHEMA,
+            roles=frozenset(),
+            run=_run_ask_lab,
             surfaces=manager_surface,
         ),
         AssistantTool(

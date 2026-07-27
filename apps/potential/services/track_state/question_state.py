@@ -25,7 +25,8 @@ from datetime import date
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
-from apps.potential.models.enums import EventType
+from apps.potential.models.enums import EventType, TrackBStageKind
+from apps.potential.services.track_state.compute_analyses import compute_analyses
 from libs.core.timezone import TASHKENT
 
 if TYPE_CHECKING:
@@ -110,7 +111,10 @@ class QuestionState:
 
 def _performer_of(question: dict[str, Any]) -> QuestionPerformer:
     """Donor-family asks belong to the SECOND doctor; everything else to the
-    first. The lab performer arrives with the lab question (T12)."""
+    first. A lab ask names its performer outright (T12) — the lab has no
+    program family to infer it from."""
+    if str(question.get("performer") or "") == QuestionPerformer.LAB:
+        return QuestionPerformer.LAB
     program = str(question.get("program") or "")
     if program in _DONOR_PROGRAMS and program not in _SURROGATE_PROGRAMS:
         return QuestionPerformer.DOCTOR_2ND
@@ -124,16 +128,21 @@ _DUTY_PERFORMER = {
 
 
 def _open_actions_at(
-    ordered: list[CandidateEvent], upto_id: int
+    ordered: list[CandidateEvent], upto_id: int, *, asof: date
 ) -> set[QuestionPerformer]:
     """Which performers had an OPEN action just before `upto_id`.
 
-    A dispatch opens the performer's action, his verdict closes it — the same
-    pairing the doctor folds use, read here only to tell История А from Б."""
+    A dispatch opens the doctor's action, his verdict closes it — the same
+    pairing the doctor folds use, read here only to tell История А from Б.
+
+    The LAB's action is the whole 🧪 ANALYSES stage, whose lifecycle is far
+    richer (no-show, cancel, submit, retake). It is read through
+    `compute_analyses`, the ONE fold that owns it — re-deriving «is the lab
+    busy» here is exactly the drift §5.3 forbids.
+    """
+    before = [ev for ev in ordered if ev.id < upto_id]
     open_now: set[QuestionPerformer] = set()
-    for ev in ordered:
-        if ev.id >= upto_id:
-            break
+    for ev in before:
         duty = str(ev.payload.get("duty") or "")
         performer = _DUTY_PERFORMER.get(duty)
         if performer is None:
@@ -142,6 +151,8 @@ def _open_actions_at(
             open_now.add(performer)
         elif ev.event_type is EventType.DOCTOR_VERDICT:
             open_now.discard(performer)
+    if compute_analyses(before, now=asof).kind is TrackBStageKind.ACTIVE:
+        open_now.add(QuestionPerformer.LAB)
     return open_now
 
 
@@ -150,11 +161,30 @@ def _business_date(ev: CandidateEvent) -> date:
     return ev.created_at.astimezone(TASHKENT).date()
 
 
+# A formal ask lives on the performer's own message type — the doctor's on
+# DOCTOR_MESSAGE, the lab's on LAB_MESSAGE (T12). Both carry the SAME `question`
+# payload shape, so ONE fold reads both and no new EventType member was needed.
+_ASK_TYPES = frozenset({EventType.DOCTOR_MESSAGE, EventType.LAB_MESSAGE})
+
+
 def _is_question(ev: CandidateEvent) -> bool:
     return (
-        ev.event_type is EventType.DOCTOR_MESSAGE
+        ev.event_type in _ASK_TYPES
         and ev.payload.get("direction") == "manager"
         and isinstance(ev.payload.get("question"), dict)
+    )
+
+
+def _is_lab_answer(ev: CandidateEvent, anchor_id: int) -> bool:
+    """The lab replies in its own topic — the shipped reply resolution stamps
+    `reply_to_event_id` on it, which is what closes the question (T12).
+
+    The lab has no ruling to record: unlike a doctor's pre-entry decision there
+    is no allow/deny, so any reply closes it as ALLOWED («ответ получен»)."""
+    return (
+        ev.event_type is EventType.LAB_MESSAGE
+        and ev.payload.get("direction") == "lab"
+        and ev.payload.get("reply_to_event_id") == anchor_id
     )
 
 
@@ -188,8 +218,11 @@ def _fold_one(
     """One performer's latest question + its ruling (the shipped §4.11 logic)."""
     question: dict[str, Any] = anchor.payload["question"]
     performer = _performer_of(question)
-    was_open = performer in _open_actions_at(ordered, anchor.id)
-    still_open = performer in _open_actions_at(ordered, ordered[-1].id + 1)
+    asof = _business_date(anchor)
+    was_open = performer in _open_actions_at(ordered, anchor.id, asof=asof)
+    still_open = performer in _open_actions_at(
+        ordered, ordered[-1].id + 1, asof=_business_date(ordered[-1])
+    )
     history = (
         QuestionHistory.DURING_OPEN_ACTION if was_open else QuestionHistory.AFTER_CLOSE
     )
@@ -213,8 +246,13 @@ def _fold_one(
         ev
         for ev in ordered
         if ev.id > anchor.id
-        and ev.payload.get("question_event_id") == anchor.id
-        and (ev.event_type in _RULING_TYPES or ev.event_type is _CANCELLED)
+        and (
+            (
+                ev.payload.get("question_event_id") == anchor.id
+                and (ev.event_type in _RULING_TYPES or ev.event_type is _CANCELLED)
+            )
+            or _is_lab_answer(ev, anchor.id)
+        )
     ]
     if not answering:
         return base
@@ -227,6 +265,10 @@ def _fold_one(
             donor_denied_pre_entry=donor_denied,
         )
     denied = latest.payload.get("answer") == _DENY_ANSWER
+    # A doctor's RULING carries its words in `full_*`; the lab simply writes a
+    # message, so its answer is the message text (T12).
+    answer_ru = latest.payload.get("full_ru") or latest.payload.get("text_ru")
+    answer_uz = latest.payload.get("full_uz") or latest.payload.get("text_uz")
     return QuestionState(
         kind=QuestionStateKind.DENIED if denied else QuestionStateKind.ALLOWED,
         ask_date=base.ask_date,
@@ -235,8 +277,8 @@ def _fold_one(
         program=base.program,
         question_ru=base.question_ru,
         question_uz=base.question_uz,
-        answer_ru=str(latest.payload.get("full_ru") or ""),
-        answer_uz=str(latest.payload.get("full_uz") or ""),
+        answer_ru=str(answer_ru or ""),
+        answer_uz=str(answer_uz or ""),
         clinician_kind=latest.payload.get("clinician_kind"),
         surrogate_denied_pre_entry=surrogate_denied,
         donor_denied_pre_entry=donor_denied,

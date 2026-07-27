@@ -21,6 +21,7 @@ from datetime import date
 
 import structlog
 
+from apps.potential.common.action_payload import extend_action_payload
 from apps.potential.models.enums import EventType, ReasonCode
 from apps.potential.repositories.protocols import EventWriter
 
@@ -106,17 +107,14 @@ class OtherService:
         eid = await self._writer.append(
             contact_id=contact_id,
             event_type=EventType.ACTION_EXTENDED,
-            payload={
-                "previous_event_id": previous_event_id,
-                "new_end_date": new_end_date.isoformat(),
-                "full_ru": full_ru,
-                "full_uz": full_uz,
-                # F2-33: the words are ALWAYS stored; this flag alone decides
-                # whether the card shows them. Code can only judge «he typed
-                # something» — fix-6 gives the brain the say, and the reader's
-                # legacy fallback keeps old events rendering unchanged.
-                "important": bool(full_ru.strip()),
-            },
+            payload=extend_action_payload(
+                previous_event_id=previous_event_id,
+                full_ru=full_ru,
+                full_uz=full_uz,
+                extra={
+                    "new_end_date": new_end_date.isoformat(),
+                },
+            ),
             created_by=telegram_id,
         )
         logger.info(
