@@ -24,6 +24,7 @@ line builder — these template methods receive already-escaped values.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from enum import StrEnum
 
 from apps.potential.models.analyses_state import Deviation
 from libs.core.i18n import _t
@@ -740,6 +741,68 @@ _CLINICIAN_LABEL: dict[str, tuple[str, str]] = {
     "chief_doctor": ("главврач", "bosh shifokor"),
     "nurse": ("медсестра", "hamshira"),
 }
+
+
+class VerdictLabel(StrEnum):
+    """The six outcomes the doctor accordion names in full (owner 2026-07-27).
+
+    A closed set, so a new outcome cannot be invented at a render site — and the
+    exhaustiveness test reds until every member has a rendering."""
+
+    APPROVED = "approved"
+    APPROVED_TREATMENT = "approved_treatment"
+    APPROVED_RETAKE = "approved_retake"
+    PRELIMINARY = "preliminary_approved"
+    CURE_FIRST = "cure_first"
+    REJECTED = "rejected"
+
+
+_VERDICT_LABEL_TEXT: dict[VerdictLabel, tuple[str, str]] = {
+    VerdictLabel.APPROVED: ("Подходит", "To'g'ri keladi"),
+    VerdictLabel.APPROVED_TREATMENT: (
+        "Подходит и лечение",
+        "To'g'ri keladi va davolash",
+    ),
+    VerdictLabel.APPROVED_RETAKE: (
+        "Подходит и досдача",
+        "To'g'ri keladi va qayta topshirish",
+    ),
+    VerdictLabel.PRELIMINARY: ("Предварительно подходит", "Dastlabki to'g'ri keladi"),
+    VerdictLabel.CURE_FIRST: ("Сначала лечение", "Avval davolash"),
+    VerdictLabel.REJECTED: ("Не подходит", "Mos emas"),
+}
+
+
+def verdict_label_line(label: VerdictLabel) -> str:
+    """`**Подходит**` — bold, own line, bilingual (F2-59, owner 2026-07-27).
+
+    The RENDER bolds it: fix phases 1-5 are code-only, so the brain-writes-bold
+    branch is off the table. `md_to_telegram_html` converts it at the accordion
+    boundary, like every other bold label (templates.md §13)."""
+    ru, uz = _VERDICT_LABEL_TEXT[label]
+    return _t(ru=f"**{ru}**", uz=f"**{uz}**")
+
+
+def verdict_label_for(
+    verdict: str | None, *, has_treatment: bool, has_retake: bool
+) -> VerdictLabel | None:
+    """Map a folded verdict + its plan to the label — ONE pure function, so the
+    card and the list can never name the same outcome differently."""
+    if verdict is None:
+        return None
+    if verdict == "rejected":
+        return VerdictLabel.REJECTED
+    if verdict == "cure_first":
+        return VerdictLabel.CURE_FIRST
+    if verdict == "preliminary_approved":
+        return VerdictLabel.PRELIMINARY
+    if verdict in {"approved", "ok"}:
+        if has_treatment:
+            return VerdictLabel.APPROVED_TREATMENT
+        if has_retake:
+            return VerdictLabel.APPROVED_RETAKE
+        return VerdictLabel.APPROVED
+    return None
 
 
 def question_answer_full(

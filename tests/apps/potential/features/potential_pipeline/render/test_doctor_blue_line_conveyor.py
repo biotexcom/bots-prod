@@ -118,10 +118,11 @@ def test_conveyor_cure_first_close_shows_remaining_plan() -> None:
     )
     lines = build_doctor_1st_lines(state, TreatmentState(), today=_TODAY, plan=plan)
     assert lines[0].text.startswith("🟢 🥼")
-    assert lines[0].full_ru == "🧪 пересдать мазок."
+    assert lines[0].full_ru == "**Сначала лечение**\n\n🧪 пересдать мазок."
 
 
 def test_conveyor_cure_first_plan_suppressed_when_both_remaining() -> None:
+    """F2-59: the label stays even when the merged plan moves to the other line."""
     # Post-work (double-render): when BOTH doctors have remaining steps,
     # the MERGED plan rides the DOCTOR_2ND line — the DOCTOR_1ST line must
     # NOT also print its own steps (else a step shows twice).
@@ -138,7 +139,9 @@ def test_conveyor_cure_first_plan_suppressed_when_both_remaining() -> None:
         state, TreatmentState(), today=_TODAY, plan=plan, both_remaining=True
     )
     assert lines[0].text.startswith("🟢 🥼")
-    assert lines[0].full_ru == ""
+    assert (
+        lines[0].full_ru == "**Сначала лечение**"
+    )
 
 
 def test_conveyor_approved_close_empty_remaining_is_bare() -> None:
@@ -150,7 +153,9 @@ def test_conveyor_approved_close_empty_remaining_is_bare() -> None:
     lines = build_doctor_1st_lines(
         state, TreatmentState(), today=_TODAY, plan=VerdictPlanState()
     )
-    assert lines[0].full_ru == ""
+    assert (
+        lines[0].full_ru == "**Подходит**"
+    )
 
 
 def test_legacy_ok_close_never_shows_plan_hint() -> None:
@@ -161,7 +166,9 @@ def test_legacy_ok_close_never_shows_plan_hint() -> None:
         steps=(_plan_step(1, "analyses", "doctor_1st", "пересдать мазок."),)
     )
     lines = build_doctor_1st_lines(state, TreatmentState(), today=_TODAY, plan=plan)
-    assert lines[0].full_ru == ""
+    assert (
+        lines[0].full_ru == "**Подходит и досдача**"
+    )
 
 
 def test_cure_first_line_not_hidden_under_active_treatment() -> None:
@@ -207,4 +214,4 @@ def test_doctor_2nd_close_merges_both_plans_by_type_when_both_remaining() -> Non
     lines = build_doctor_2nd_lines(state, today=_TODAY, plan=plan, both_remaining=True)
     # fix-4 F2-08: BOTH doctors' steps merge here, one icon per TYPE and no
     # «1-й врач / 2-й врач» labels — attribution moved into the brain.
-    assert lines[0].full_ru == "🤒 железо.\n🧪 мазок."
+    assert lines[0].full_ru == "**Сначала лечение**\n\n🤒 железо.\n🧪 мазок."

@@ -174,7 +174,9 @@ def test_bare_approved_renders_the_composed_summary() -> None:
 def test_a_legacy_verdict_without_a_summary_renders_byte_identically() -> None:
     state = compute_doctor_1st([_dispatched(), _verdict(2, "approved")], now=_NOW)
     lines = build_doctor_1st_lines(state, TreatmentState(), _NOW)
-    assert lines[0].full_ru == ""
+    assert (
+        lines[0].full_ru == "**Подходит**"
+    )  # F2-59: the accordion opens with the outcome label
 
 
 def test_duty_mismatch_is_ignored_by_the_other_fold() -> None:
@@ -234,7 +236,9 @@ def test_render_smoke_bare_green_and_red_lines() -> None:
     lines = build_doctor_1st_lines(ok, TreatmentState(), _NOW)
     assert len(lines) == 1
     assert lines[0].text.startswith("🟢 🥼")
-    assert lines[0].full_ru == ""
+    assert (
+        lines[0].full_ru == "**Подходит**"
+    )  # F2-59: the accordion opens with the outcome label
 
     bad = compute_doctor_1st([_dispatched(), _verdict(2, "rejected")], now=_NOW)
     red = build_doctor_1st_lines(bad, TreatmentState(), _NOW)

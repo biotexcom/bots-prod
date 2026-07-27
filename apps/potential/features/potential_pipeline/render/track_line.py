@@ -36,17 +36,17 @@ def build_doctor_wait_line(sent_on: date, icon: str, today: date) -> TrackLine:
     return TrackLine(sort_date=sent_on, text=f"🔵 {icon} {fmt} {tail}")
 
 
-def compose_accordion_body(summary: str, hints: str) -> str:
-    """fix-4 F2-59 §2/§3: the doctor's accordion opens with the brain's live
-    summary, then a blank line, then the plan hints.
+def compose_accordion_body(summary: str, hints: str, label: str = "") -> str:
+    """The doctor's accordion: BOLD outcome label, the brain's live summary, then
+    the plan hints — each separated by a blank line.
 
-    Either half may be absent: a legacy verdict has no summary and renders
-    byte-identically to before, and a bare «подходит» has no plan steps."""
-    if not summary:
-        return hints
-    if not hints:
-        return summary
-    return f"{summary}\n\n{hints}"
+    fix-5 F2-59 (owner 2026-07-27): the label opens the body and names the
+    outcome in full, so the manager reads the verdict before the prose. It is
+    optional so every non-verdict caller composes byte-identically to before;
+    likewise either of the other halves may be absent (a legacy verdict has no
+    summary, a bare «подходит» has no plan steps)."""
+    parts = [part for part in (label, summary, hints) if part]
+    return "\n\n".join(parts)
 
 
 _SUCCESS_REASONS: Final[frozenset[str]] = frozenset(
