@@ -358,10 +358,13 @@ def test_normal_mode_keyboard_row_count() -> None:
 # unreachable in the UI (contact filters out via `status='in_program'`).
 
 
-def test_keyboard_rejected_keeps_exactly_the_three_stop_buttons() -> None:
-    """f9 §4.8 (owner item 9) — a full-stop card keeps EXACTLY three live
-    buttons: ✏️ анкета · 🗑 Архив · ◀ к списку. The former layout kept all ten,
-    painted red; the owner replaced it so the one intended exit is obvious.
+def test_keyboard_rejected_keeps_the_whole_grid_with_three_live() -> None:
+    """fix-5 F2-65 §1 INVERTS f9 §4.8 — the owner annulled the collapse on
+    2026-07-23 («я так изначально хотел [красные с тостом]»).
+
+    A full-stop card keeps ALL its buttons so it looks normal; exactly three are
+    LIVE (✏️ анкета · 🗑 Архив · ◀ к списку) and the rest are red with a toast.
+    This used to assert `len(flat) == 3`.
     """
     card = PotentialCardData(
         contact=Contact(
@@ -386,11 +389,13 @@ def test_keyboard_rejected_keeps_exactly_the_three_stop_buttons() -> None:
     kb = build_main_card_keyboard(card, webapp_url="https://example.test")
     flat = [b for row in kb.inline_keyboard for b in row]
     texts = [b.text for b in flat]
-    assert len(flat) == 3
     assert any("Изменить" in t for t in texts)
     assert any("архив" in t.lower() for t in texts)
     assert any("К списку" in t for t in texts)
-    assert not any("🌙💊" in t for t in texts)
+    # the track row is BACK — visible and red
+    assert any("🌙💊" in t for t in texts)
+    live = {b.text for b in flat if b.style != "danger"}
+    assert not any("🌙💊" in t for t in live)
 
 
 # S14 Task 5.4: `test_keyboard_not_joined_has_edit_return_history_back`

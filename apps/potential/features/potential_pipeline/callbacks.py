@@ -162,6 +162,27 @@ AGE_STOP_BLOCKED_ACTIONS: frozenset[CardAction] = frozenset(
 )
 
 
+# fix-5 F2-65 §1: the FULL-STOP door. The card keeps its whole grid; every action
+# in this set is RED and its press only pops a toast. Exactly three stay live —
+# ✏️ Изменить (a WebApp button, so it is not a CardAction at all), 🗑 В архив and
+# ◀ К списку. Same membership as AGE_STOP_BLOCKED_ACTIONS today, but a SEPARATE
+# door: the two close for different reasons and must be free to diverge without
+# silently moving each other.
+STOP_BLOCKED_ACTIONS: frozenset[CardAction] = frozenset(
+    {
+        CardAction.PERIOD,
+        CardAction.PERIOD_MENU,
+        CardAction.ANALYSES,
+        CardAction.ANALYSES_MENU,
+        CardAction.OTHER,
+        CardAction.FLIGHT,
+        CardAction.DIF,
+        CardAction.TRANSFER,
+        CardAction.RETURN_TO_QUEUE,
+    }
+)
+
+
 class PotCard(CallbackData, prefix="c"):
     action: CardAction
 

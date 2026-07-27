@@ -11,6 +11,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 
 from apps.potential.features.potential_pipeline.callbacks import (
     AGE_STOP_BLOCKED_ACTIONS,
+    STOP_BLOCKED_ACTIONS,
     CardAction,
     PotCard,
 )
@@ -214,9 +215,10 @@ def _action_btn_style(
     *,
     is_active: bool,
 ) -> ButtonStyle:
-    # f9 §4.8: the old `_is_doctor_rejected → danger` arm is GONE — a full-stop
-    # card now returns 3 buttons before reaching any paint, so nothing here can
-    # be reached in a stopped state.
+    # fix-5 F2-65: no `_is_doctor_rejected → danger` arm here. A stopped card
+    # renders through `_build_stop_grid`, whose paint derives from the door's own
+    # blocked set (norm 5) — so this helper is never reached in a stopped state
+    # and a red arm here would be dead code, not a second opinion.
     if card.track_c.kind == TrackStateKind.OTHER_ACTIVE:
         return "danger"
     if is_active:
@@ -228,7 +230,7 @@ def _compute_other_style(
     card: PotentialCardData,
     active_count: int,
 ) -> ButtonStyle:
-    # f9 §4.8: full-stop arm removed — see `_action_btn_style`.
+    # fix-5 F2-65: no full-stop arm — see `_action_btn_style`.
     if active_count > 0:
         return "danger"
     if card.track_c.kind == TrackStateKind.OTHER_ACTIVE:
@@ -253,9 +255,9 @@ def compute_track_b_btn_style(
 ) -> ButtonStyle:
     """S32 color rules: other_active > own_active > anketa > blue.
 
-    f9 §4.8: the `rejected → danger` rule is GONE — a full-stop card returns
-    its 3-button keyboard before any track button is painted, so the arm had
-    become unreachable."""
+    fix-5 F2-65: no `rejected → danger` rule here — a full-stop card is painted
+    by `_build_stop_grid` from the door's blocked set, so this helper only ever
+    sees a LIVE girl."""
     if track_c.kind == TrackStateKind.OTHER_ACTIVE:
         return "danger"
     if _is_track_b_any_stage_active(card):
@@ -280,8 +282,8 @@ def _archive_callback_buttons(
     """S17a §1 — return AND archive danger while tracks are active, else both
     primary.
 
-    f9 §4.8: the old full-stop arm is GONE — a stopped card never reaches here
-    (its 3-button keyboard returns first)."""
+    fix-5 F2-65: no full-stop arm — a stopped card never reaches here (
+    `_build_stop_grid` returns first, painting from the door's blocked set)."""
     if is_any_track_active(card):
         return (
             styled_button(
@@ -299,6 +301,78 @@ def _archive_callback_buttons(
         _btn(MainCardTemplates.btn_return_to_queue(), CardAction.RETURN_TO_QUEUE),
         _btn(MainCardTemplates.btn_archive(), CardAction.ARCHIVE),
     )
+
+
+def _build_stop_grid(
+    card: PotentialCardData,
+    *,
+    edit_btn: InlineKeyboardButton | None,
+    back_btn: InlineKeyboardButton,
+    blocked: frozenset[CardAction],
+) -> InlineKeyboardMarkup:
+    """The FULL button grid of a stopped card — closed actions red, three live.
+
+    Shared by both stop doors (age and full stop, fix-5 F2-65 §1): the card never
+    loses a button, so a manager always sees the same shape and learns WHY from
+    the toast. `blocked` is the door's own set, so paint and press guard read the
+    same source (norm 5) — return=danger / archive=primary follow from membership
+    (fix-3 §4.5C: Архив is the one intended exit; do NOT call
+    `_archive_callback_buttons` here, its active-tracks branch would paint both).
+    """
+
+    def _stop_style(action: CardAction) -> ButtonStyle:
+        return "danger" if action in blocked else "primary"
+
+    return_stop = styled_button(
+        MainCardTemplates.btn_return_to_queue(),
+        PotCard(action=CardAction.RETURN_TO_QUEUE).pack(),
+        style=_stop_style(CardAction.RETURN_TO_QUEUE),
+    )
+    archive_stop = _btn(MainCardTemplates.btn_archive(), CardAction.ARCHIVE)
+    rows_stop: list[list[InlineKeyboardButton]] = [
+        _row(
+            _styled_track_btn(
+                _track_a_label(),
+                CardAction.PERIOD_MENU,
+                _stop_style(CardAction.PERIOD_MENU),
+            ),
+            _styled_track_btn(
+                _track_b_label(card.unseen_lab_msgs + card.unseen_doctor_msgs),
+                CardAction.ANALYSES_MENU,
+                _stop_style(CardAction.ANALYSES_MENU),
+            ),
+        ),
+        _row(
+            _styled_track_btn(
+                MainCardTemplates.btn_other(),
+                CardAction.OTHER,
+                _stop_style(CardAction.OTHER),
+            ),
+            _styled_track_btn(
+                MainCardTemplates.btn_dif(),
+                CardAction.DIF,
+                _stop_style(CardAction.DIF),
+            ),
+        ),
+        _row(
+            _styled_track_btn(
+                MainCardTemplates.btn_final(),
+                CardAction.FLIGHT,
+                _stop_style(CardAction.FLIGHT),
+            ),
+            edit_btn,
+        ),
+        _row(return_stop, archive_stop),
+        _row(
+            back_btn,
+            _styled_track_btn(
+                MainCardTemplates.btn_transfer(),
+                CardAction.TRANSFER,
+                _stop_style(CardAction.TRANSFER),
+            ),
+        ),
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=[r for r in rows_stop if r])
 
 
 def build_main_card_keyboard(
@@ -323,83 +397,27 @@ def build_main_card_keyboard(
         )
 
     if mode == CardMode.AGE_STOP:
-        # §D-4.13/C11: dispatch-shaped buttons render red (the click pops the
-        # explanation); back + edit stay normal.
-        # fix-3 §4.5C (owner spec): return=danger ALWAYS, archive=primary
-        # ALWAYS — Архив is the one intended exit for a >40 girl (do NOT call
-        # _archive_callback_buttons here — its active-tracks branch would paint
-        # both danger).
-        def _stop_style(action: CardAction) -> ButtonStyle:
-            # fix-4 §4.6: the paint derives from the guard set — a new red
-            # button either joins AGE_STOP_BLOCKED_ACTIONS or the paint assert
-            # fails. Visual output unchanged (every button here is in the set).
-            return "danger" if action in AGE_STOP_BLOCKED_ACTIONS else "primary"
-
-        return_stop = styled_button(
-            MainCardTemplates.btn_return_to_queue(),
-            PotCard(action=CardAction.RETURN_TO_QUEUE).pack(),
-            style=_stop_style(CardAction.RETURN_TO_QUEUE),
+        return _build_stop_grid(
+            card,
+            edit_btn=edit_btn,
+            back_btn=back_btn,
+            blocked=AGE_STOP_BLOCKED_ACTIONS,
         )
-        archive_stop = _btn(MainCardTemplates.btn_archive(), CardAction.ARCHIVE)
-        rows_stop: list[list[InlineKeyboardButton]] = [
-            _row(
-                _styled_track_btn(
-                    _track_a_label(),
-                    CardAction.PERIOD_MENU,
-                    _stop_style(CardAction.PERIOD_MENU),
-                ),
-                _styled_track_btn(
-                    _track_b_label(card.unseen_lab_msgs + card.unseen_doctor_msgs),
-                    CardAction.ANALYSES_MENU,
-                    _stop_style(CardAction.ANALYSES_MENU),
-                ),
-            ),
-            _row(
-                _styled_track_btn(
-                    MainCardTemplates.btn_other(),
-                    CardAction.OTHER,
-                    _stop_style(CardAction.OTHER),
-                ),
-                _styled_track_btn(
-                    MainCardTemplates.btn_dif(),
-                    CardAction.DIF,
-                    _stop_style(CardAction.DIF),
-                ),
-            ),
-            _row(
-                _styled_track_btn(
-                    MainCardTemplates.btn_final(),
-                    CardAction.FLIGHT,
-                    _stop_style(CardAction.FLIGHT),
-                ),
-                edit_btn,
-            ),
-            _row(return_stop, archive_stop),
-            _row(
-                back_btn,
-                _styled_track_btn(
-                    MainCardTemplates.btn_transfer(),
-                    CardAction.TRANSFER,
-                    _stop_style(CardAction.TRANSFER),
-                ),
-            ),
-        ]
-        return InlineKeyboardMarkup(inline_keyboard=[r for r in rows_stop if r])
 
     # ф6 §4.4-5: ONE gate computed once — the full-stop branch and the DIF /
     # flight paints below both read it.
     gates = conduit_gates_for_card(card)
     if gates.full_stop:
-        # f9 §4.8 (owner item 9): a stopped card keeps EXACTLY three live
-        # buttons — ✏️ Изменить, 🗑 В архив, ◀ К списку. Applied to the EXISTING
-        # reject-stop too, so both stops look identical. AGE_STOP keeps its own
-        # shipped layout (the owner named the reject-stop only).
-        stop_rows = (
-            _row(edit_btn),
-            _row(_btn(MainCardTemplates.btn_archive(), CardAction.ARCHIVE)),
-            _row(back_btn),
+        # fix-5 F2-65 §1 (owner ANNULLED f9 §4.8's three-button collapse
+        # 2026-07-23): a stopped card looks NORMAL — the whole grid is there,
+        # closed actions are RED and their press pops a human toast. Both stops
+        # now render the same layout; only the door set differs.
+        return _build_stop_grid(
+            card,
+            edit_btn=edit_btn,
+            back_btn=back_btn,
+            blocked=STOP_BLOCKED_ACTIONS,
         )
-        return InlineKeyboardMarkup(inline_keyboard=[r for r in stop_rows if r])
 
     return_btn, archive_btn = _archive_callback_buttons(card)
 

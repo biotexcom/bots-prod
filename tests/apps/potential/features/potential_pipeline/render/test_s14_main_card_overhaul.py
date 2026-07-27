@@ -199,7 +199,7 @@ class TestWaitingCokeButtonStyle:
 class TestDoctorRejectedDanger:
     """S14 Rule 1 — doctor-rejected card has danger-styled track buttons."""
 
-    def test_rejected_card_keeps_only_the_three_stop_buttons(self) -> None:
+    def test_rejected_card_keeps_its_track_buttons_red(self) -> None:
         card = PotentialCardData(
             contact=_contact(),
             phones=[],
@@ -211,9 +211,14 @@ class TestDoctorRejectedDanger:
             final=None,
             mode=CardMode.NORMAL,
         )
-        # f9 §4.8 (owner item 9): the stop card no longer paints everything
-        # red — it REMOVES everything but ✏️ анкета · 🗑 Архив · ◀ к списку.
+        # fix-5 F2-65 INVERTS f9 §4.8 (owner annulled it 2026-07-23): the stop
+        # card keeps every button and paints the closed ones red — it does NOT
+        # remove them. This used to assert `len(flat) <= 3`.
         kb = build_main_card_keyboard(card)
         flat = [b for row in kb.inline_keyboard for b in row]
-        assert len(flat) <= 3
-        assert all("🥼" not in b.text and "🌙" not in b.text for b in flat)
+        assert any("🥼" in b.text or "🌙" in b.text for b in flat)
+        assert all(
+            b.style == "danger"
+            for b in flat
+            if b.text and ("🥼" in b.text or "🌙" in b.text)
+        )

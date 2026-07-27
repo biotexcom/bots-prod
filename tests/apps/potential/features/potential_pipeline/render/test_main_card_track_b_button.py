@@ -160,14 +160,13 @@ class TestS32ColorRules:
         btn = _track_b_btn(card)
         assert btn.style == "primary"
 
-    def test_doctor_rejected_card_has_no_track_b_button(self) -> None:
-        # f9 §4.8: a d1 reject is a FULL STOP — the card keeps ✏️/🗑/◀ only,
-        # so there is no track-B button left to paint red.
+    def test_doctor_rejected_card_keeps_a_red_track_b_button(self) -> None:
+        # fix-5 F2-65 INVERTS f9 §4.8: a d1 reject keeps the whole grid, so the
+        # track-B button IS there — red, and its press pops the doctor's words.
         card = _mk_card(
             doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
         )
-        with pytest.raises(AssertionError, match="not found"):
-            _track_b_btn(card)
+        assert _track_b_btn(card).style == "danger"
 
     def test_a_rejected_girl_on_a_running_donor_try_keeps_her_buttons(self) -> None:
         # The donor try LIFTS the stop (§4.4-4), so the full keyboard returns.

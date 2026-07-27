@@ -11,6 +11,7 @@ import pytest
 
 from apps.potential.features.potential_pipeline.callbacks import (
     AGE_STOP_BLOCKED_ACTIONS,
+    STOP_BLOCKED_ACTIONS,
     CardAction,
     PotCard,
 )
@@ -23,7 +24,8 @@ from apps.potential.features.potential_pipeline.templates.main_card import (
 )
 from apps.potential.models.analyses_state import AnalysesState
 from apps.potential.models.card_data import PotentialCardData
-from apps.potential.models.enums import CardMode, TrackStateKind
+from apps.potential.models.doctor_1st_state import Doctor1stState
+from apps.potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
 from apps.potential.models.track_state import CokeState, OtherTrackState, PeriodState
 from libs.models.contact import Contact
 
@@ -81,6 +83,84 @@ async def test_age_stop_action_pops_and_enters_no_flow(action: CardAction) -> No
     )
     assert callback_answer.text == MainCardTemplates.popup_age_stop(42)
     state.set_state.assert_not_awaited()  # no flow entered
+
+
+def _stopped_card(reason: str = "Гидросальпинкс") -> PotentialCardData:
+    """fix-5 F2-65: a FULL STOP — doctor-1 rejected, no donor try. Not AGE_STOP:
+    this door is gate-derived (`compute_conduit_gates`), not mode-derived."""
+    return PotentialCardData(
+        contact=Contact(
+            id=42,
+            name="Марьям",
+            age=30,
+            date_of_birth=None,
+            created_at=datetime(2026, 4, 1),
+            updated_at=datetime(2026, 4, 1),
+        ),
+        phones=[],
+        events=[],
+        period=PeriodState(),
+        coke=CokeState(),
+        analyses=AnalysesState(),
+        track_c=OtherTrackState(kind=TrackStateKind.EMPTY),
+        final=None,
+        doctor_1st=Doctor1stState(
+            kind=TrackBStageKind.CLOSED_NEGATIVE,
+            verdict="rejected",
+            full_ru=reason,
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    "action",
+    sorted(STOP_BLOCKED_ACTIONS - {CardAction.TRANSFER}, key=str),
+)
+async def test_full_stop_action_pops_the_doctors_own_words(action: CardAction) -> None:
+    """F2-65 §1: the press does nothing but explain itself, in the doctor's words."""
+    card = _stopped_card()
+    session = AsyncMock()
+    session.get_ui_state.return_value = {"opened_contact_id": 42}
+    fetcher = AsyncMock()
+    fetcher.fetch_card.return_value = card
+    state = AsyncMock()
+    callback_answer = MagicMock()
+    await handle_pot_card_action(
+        _callback(action),
+        PotCard(action=action),
+        callback_answer,
+        state,
+        session=session,
+        list_fetcher=AsyncMock(),
+        card_fetcher=fetcher,
+    )
+    assert callback_answer.text == MainCardTemplates.popup_door_doctor_refused(
+        "Гидросальпинкс"
+    )
+    state.set_state.assert_not_awaited()  # no flow entered
+
+
+async def test_full_stop_without_doctor_words_keeps_the_shipped_cause_text() -> None:
+    """No motivation recorded → the SHIPPED cause text, never an empty tail.
+
+    fix-5 deliberately did NOT replace it with the design's generic «действие
+    недоступно»: the shipped line names who refused AND what is still possible."""
+    card = _stopped_card(reason="")
+    session = AsyncMock()
+    session.get_ui_state.return_value = {"opened_contact_id": 42}
+    fetcher = AsyncMock()
+    fetcher.fetch_card.return_value = card
+    callback_answer = MagicMock()
+    await handle_pot_card_action(
+        _callback(CardAction.DIF),
+        PotCard(action=CardAction.DIF),
+        callback_answer,
+        AsyncMock(),
+        session=session,
+        list_fetcher=AsyncMock(),
+        card_fetcher=fetcher,
+    )
+    assert callback_answer.text == "🔴 Врач отказал — девушку можно только в архив"
 
 
 async def test_age_stop_transfer_pops_and_shows_no_screen() -> None:

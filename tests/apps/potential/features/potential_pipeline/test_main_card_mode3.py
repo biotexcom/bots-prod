@@ -103,31 +103,30 @@ def test_doctor_rejected_card_body_renders_track_b_line_no_banner() -> None:
     assert "Не подходит по анализам" not in text
 
 
-def test_doctor_rejected_card_keyboard_keeps_exactly_three_buttons() -> None:
-    """f9 §4.8 (owner item 9): a full-stop card keeps EXACTLY three live
-    buttons — ✏️ анкета · 🗑 Архив · ◀ к списку. Everything else is REMOVED
-    (the old layout kept all 10, painted red)."""
+def test_doctor_rejected_card_keyboard_keeps_the_whole_grid() -> None:
+    """fix-5 F2-65 §1 INVERTS f9 §4.8 (owner annulled it 2026-07-23: «что за
+    бред… я так изначально хотел [красные с тостом]»).
+
+    A full-stop card no longer collapses to three buttons — it keeps its WHOLE
+    grid so the card looks normal; the closed actions are RED and their press
+    only pops a toast. This test used to assert `len(flat) == 3`."""
     card = _card(
         CardMode.REJECTED,
         doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
     )
     kb = build_main_card_keyboard(card, webapp_url="https://example/webapp")
-    flat = [b for row in kb.inline_keyboard for b in row]
-    assert len(flat) == 3
-    texts = [b.text for b in flat]
+    texts = [b.text for row in kb.inline_keyboard for b in row]
     assert MainCardTemplates.btn_archive() in texts
     assert MainCardTemplates.btn_back_to_list() in texts
-    # No track / DIF / flight / transfer / return button survives the stop.
-    for gone in (
-        "🌙💊",
-        "🧪🥼🤒",
+    # Every button the collapse used to REMOVE is back — visible, and red.
+    for kept in (
         MainCardTemplates.btn_other(),
         MainCardTemplates.btn_dif(),
         MainCardTemplates.btn_final(),
         MainCardTemplates.btn_transfer(),
         MainCardTemplates.btn_return_to_queue(),
     ):
-        assert gone not in texts
+        assert kept in texts
 
 
 def test_normal_mode_track_buttons_have_no_danger_style() -> None:
@@ -162,12 +161,14 @@ def _pre_entry_stop_card() -> MagicMock:
     return card
 
 
-def test_pre_entry_stopped_card_also_keeps_exactly_three_buttons() -> None:
+def test_pre_entry_stopped_card_also_keeps_the_whole_grid() -> None:
+    """The same inversion for the OTHER stop — both doors render one layout."""
     kb = build_main_card_keyboard(
         _pre_entry_stop_card(), webapp_url="https://example/webapp"
     )
-    flat = [b for row in kb.inline_keyboard for b in row]
-    assert len(flat) == 3
+    texts = [b.text for row in kb.inline_keyboard for b in row]
+    assert MainCardTemplates.btn_dif() in texts
+    assert MainCardTemplates.btn_archive() in texts
 
 
 def test_the_two_stops_render_identical_keyboards() -> None:

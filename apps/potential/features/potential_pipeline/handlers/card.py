@@ -74,6 +74,24 @@ def _stop_cause(gates: ConduitGates) -> GateCause:
     return "pre_entry_stop" if gates.dif_cause == "pre_entry_stop" else "rejected_stop"
 
 
+def _full_stop_popup(card: PotentialCardData, gates: ConduitGates) -> str:
+    """fix-5 F2-65: WHY this door is shut, in words the manager can act on.
+
+    Routed by CAUSE, not by button: a pre-entry stop wears the shipped «до
+    анализов»; a real doctor reject quotes the doctor's OWN motivation (a
+    card-level read of the folded verdict — never a new event walk); a reject
+    with no words recorded falls back to the plain «работа завершена»."""
+    cause = _stop_cause(gates)
+    if cause == "rejected_stop":
+        reason = card.doctor_1st.full_ru.strip()
+        if reason:
+            return MainCardTemplates.popup_door_doctor_refused(reason)
+    # No words recorded (or a pre-entry stop): the SHIPPED cause texts already
+    # name who refused and what is still possible — strictly more useful than a
+    # generic «действие недоступно», so they stay.
+    return popup_for_cause(cause, gate="dif")
+
+
 def _blocking_popup(card: PotentialCardData, action: CardAction) -> str | None:
     if card.mode is CardMode.AGE_STOP and action in AGE_STOP_BLOCKED_ACTIONS:
         # C11 (owner: only Архив alive) — every dispatch-shaped action pops.
@@ -81,11 +99,15 @@ def _blocking_popup(card: PotentialCardData, action: CardAction) -> str | None:
         return MainCardTemplates.popup_age_stop(display_age(card.contact) or 0)
     gates = conduit_gates_for_card(card)
     if gates.full_stop:
-        # f9 §4.8: a stale press on a cached stop keyboard pops the popup that
-        # matches the CAUSE — «до анализов» for a pre-entry stop, the shipped
-        # «Врач отказал» for a real d1 reject. Read the STOP cause, not
-        # `dif_cause`: a program cause (surrogate_donor) masks it there.
-        return popup_for_cause(_stop_cause(gates), gate="dif")
+        # fix-5 F2-65 §1: the card keeps every button, so this is the NORMAL
+        # press path for a closed action, not just a stale-keyboard edge.
+        # manager_id + contact_id ride the contextvars (logging.md §3/§10).
+        logger.info(
+            "card_door_blocked",
+            action=action.value,
+            cause=_stop_cause(gates),
+        )
+        return _full_stop_popup(card, gates)
     if action == CardAction.OTHER:
         if count_active_actions(card) > 0:
             return MainCardTemplates.popup_close_actions_for_other()
@@ -437,7 +459,9 @@ async def handle_pot_card_action(  # noqa: C901, PLR0912, PLR0915
             return
         gates = conduit_gates_for_card(card)
         if gates.full_stop:
-            callback_answer.text = popup_for_cause(_stop_cause(gates), gate="dif")
+            # fix-5 F2-65: ONE door text for every closed action — В обзвон is a
+            # blocked button like any other, so it reads the same rule (norm 2).
+            callback_answer.text = _full_stop_popup(card, gates)
             logger.info(
                 "return_blocked_doctor_rejected",
                 telegram_id=telegram_id,

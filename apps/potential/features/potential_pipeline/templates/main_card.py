@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
+from apps.potential.common.constants import POPUP_MAX_LEN
 from libs.core.i18n import _t
 
 if TYPE_CHECKING:
@@ -162,6 +163,15 @@ class MainCardTemplates:
             ru=f"🔴 По паспорту ей {age} — программы доступны до 40.",
             uz=f"🔴 Pasport bo'yicha u {age} yoshda — dasturlar 40 yoshgacha.",
         )
+
+    @staticmethod
+    def popup_door_doctor_refused(reason: str) -> str:
+        """F2-65: a door closed by a doctor's ruling — his own words, clipped to
+        the 200-char callback-answer transport limit."""
+        return _t(
+            ru=f"⚠️ Врач отказал: {reason}",
+            uz=f"⚠️ Shifokor rad etdi: {reason}",
+        )[:POPUP_MAX_LEN]
 
     @staticmethod
     def popup_dif_blocked_donor() -> str:

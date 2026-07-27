@@ -206,7 +206,7 @@ class TestBlueDefaultButtons:
 
 
 class TestRedBlockedButtons:
-    def test_doctor_rejected_card_has_no_track_buttons_at_all(self) -> None:
+    def test_doctor_rejected_card_keeps_every_track_button_red(self) -> None:
         card = PotentialCardData(
             contact=_contact(),
             phones=[MagicMock()],
@@ -218,18 +218,21 @@ class TestRedBlockedButtons:
             final=None,
             mode=CardMode.NORMAL,
         )
-        # f9 §4.8 (owner item 9): the stop card keeps ✏️/🗑/◀ only — the track
-        # buttons are REMOVED, not repainted red.
+        # fix-5 F2-65 INVERTS f9 §4.8 (owner annulled it 2026-07-23): the stop
+        # card keeps every track button, repainted red — it does NOT remove
+        # them. This used to assert each `track` was ABSENT.
         kb = build_main_card_keyboard(card)
-        callbacks = [
-            btn.callback_data
+        styles = {
+            btn.callback_data: btn.style
             for row in kb.inline_keyboard
             for btn in row
             if btn.callback_data
-        ]
+        }
         for track in ("period_menu", "analyses_menu", "other", "dif", "flight"):
-            assert not any(track in cb for cb in callbacks), (
-                f"track action {track} survived the full stop: {callbacks}"
+            hits = [s for cb, s in styles.items() if track in cb]
+            assert hits, f"track action {track} vanished from the stop card"
+            assert all(s == "danger" for s in hits), (
+                f"track action {track} must be RED on a stopped card: {hits}"
             )
 
     def test_other_active_blocks_period_and_analyses_red(self) -> None:
