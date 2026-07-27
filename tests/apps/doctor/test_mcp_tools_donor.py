@@ -7,8 +7,9 @@ DonorTrySink, «no» writes nothing.
 from __future__ import annotations
 
 import importlib
+from collections.abc import Mapping
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock
 
 import pytest
@@ -19,7 +20,15 @@ from apps.doctor.models.enums import DoctorDutyKind, DoctorGroupLabel
 from apps.doctor.repositories.case_repo import DoctorCaseRepository
 from apps.doctor.repositories.registry_repo import DoctorRegistryRepository
 from libs.doctor_link import DonorTryPreconditions, DonorTrySink
-from libs.llm.mcp.registry import AssistantTool, ToolContext, all_tools, clear_registry
+from libs.llm.mcp.registry import (
+    AssistantTool,
+    MessageId,
+    TelegramUserId,
+    ToolContext,
+    ToolResult,
+    all_tools,
+    clear_registry,
+)
 from libs.models.enums import Surface
 
 pytestmark = [pytest.mark.asyncio]
@@ -124,7 +133,10 @@ def _ctx(
         contact_id=_CONTACT_ID,
         case_id=case_id,
         confirmed=confirmed,
-        speakers={_MID: _DOCTOR_TG} if speakers is None else speakers,
+        speakers=cast(
+            Mapping[MessageId, TelegramUserId],
+            {_MID: _DOCTOR_TG} if speakers is None else speakers,
+        ),
     )
 
 
@@ -134,7 +146,7 @@ def _args(**over: Any) -> dict[str, Any]:
     return a
 
 
-def _is_error(result: dict[str, Any]) -> bool:
+def _is_error(result: ToolResult) -> bool:
     return bool(result.get("is_error"))
 
 

@@ -26,7 +26,7 @@
 
 ### apps.doctor.services.delivery
 `apps/doctor/services/delivery.py`
-**Card scope:** paths `apps/doctor/services/delivery.py` · verified `c60434a7`
+**Card scope:** paths `apps/doctor/services/delivery.py` · verified `ab0e06d6`
 - **Use when:** composing or sending a doctor package. `compose_delivery(cs)` is
   the pure composer (one ultrasound message, one analyses message, the
   questionnaire album, an optional text supplement);

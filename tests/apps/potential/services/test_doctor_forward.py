@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 from unittest.mock import AsyncMock
 
 import asyncpg
@@ -25,11 +25,12 @@ pytestmark = [pytest.mark.asyncio(loop_scope="session")]
 
 
 async def _seed_contact(pool: asyncpg.Pool, program: str) -> int:
-    return await pool.fetchval(
+    contact_id = await pool.fetchval(
         "INSERT INTO call_bot.contacts (name, program_type) VALUES ('Girl', $1) "
         "RETURNING id",
         program,
     )
+    return cast(int, contact_id)
 
 
 async def _seed_primary_send(pool: asyncpg.Pool, contact_id: int, send_id: int) -> None:

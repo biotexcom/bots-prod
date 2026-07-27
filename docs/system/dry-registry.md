@@ -4,6 +4,8 @@
 | component | path | description | consumers | projects | level |
 |---|---|---|---|---|---|
 | `apps.call_bot.common.constants` | `apps/call_bot/common/constants.py` | (no docstring) | 1 | apps.call_bot | common |
+| `apps.doctor.services.analysis_categories` | `apps/doctor/services/analysis_categories.py` | Medical categories for the doctor's analyses summary (fix-4 F2-55-доп-2). | 1 | apps.doctor | feature |
+| `apps.doctor.services.delivery` | `apps/doctor/services/delivery.py` | Doctor delivery — the pure composer and the sender service (with the | 4 | apps.doctor | feature |
 | `apps.lab.features.board.card_ops` | `apps/lab/features/board/card_ops.py` | Shared lab-card post/edit helpers — the ONE place a checklist card is created | 4 | apps.lab | feature |
 | `apps.lab.services.board_service` | `apps/lab/services/board_service.py` | BoardService — personal-topic open / rebuild, jump-link, and list toggle. | 4 | apps.lab | feature |
 | `apps.potential.common.calendar_strip` | `apps/potential/common/calendar_strip.py` | The CALENDAR strip handed to the normalizer brain, and the weekday seatbelt. | 2 | apps.potential | common |
@@ -28,7 +30,7 @@
 | `libs.core.mrz` | `libs/core/mrz.py` | ICAO 9303 MRZ check digits — TD3 (passport booklet) + TD1 (ID card). | 1 | apps.potential | libs |
 | `libs.core.passport_dates` | `libs/core/passport_dates.py` | Passport date facts computed by CODE (fix-1 #2, harden-skill brain-template.md | 1 | libs | libs |
 | `libs.core.phone` | `libs/core/phone.py` | Phone helpers shared across projects (DRY — see AD1 design §2a/§2). | 6 | apps.ad_telegram, apps.call_bot, apps.potential, libs | libs |
-| `libs.core.timezone` | `libs/core/timezone.py` | Timezone helpers — the single source of truth for clocks in the monorepo. | 58 | apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.core.timezone` | `libs/core/timezone.py` | Timezone helpers — the single source of truth for clocks in the monorepo. | 62 | apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.core.uzbek_latin` | `libs/core/uzbek_latin.py` | Deterministic Uzbek Latin-script guard (design §4.23-H item 8). | 4 | apps.doctor, apps.lab, libs | libs |
 | `libs.dev.redis_hooks` | `libs/dev/redis_hooks.py` | Dev Redis lifecycle hooks — flush on startup/shutdown, preserve session keys. | 0 | — | libs |
 | `libs.files.bare_capture` | `libs/files/bare_capture.py` | The shared bare-file capture→glance seam (f8c row 30, extracted from the doctor | 2 | apps.doctor, apps.lab | libs |
@@ -77,7 +79,7 @@
 | `libs.models.age` | `libs/models/age.py` | display_age — the ONE age helper for BOTH projects' renders (1c §4.7). | 6 | apps.call_bot, apps.potential, libs | libs |
 | `libs.models.contact` | `libs/models/contact.py` | Contact model — represents a row in call_bot.contacts. | 8 | apps.call_bot, apps.potential, libs | libs |
 | `libs.models.contact_phone` | `libs/models/contact_phone.py` | ContactPhone model — represents a row in call_bot.contact_phones. | 7 | apps.call_bot, apps.potential, libs | libs |
-| `libs.models.enums` | `libs/models/enums.py` | Shared enums across all bots. | 67 | apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.models.enums` | `libs/models/enums.py` | Shared enums across all bots. | 69 | apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.models.manager` | `libs/models/manager.py` | Manager model — represents a row in call_bot.managers. | 8 | apps.call_bot, apps.potential, apps.qa, libs | libs |
 | `libs.models.qa_surface` | `libs/models/qa_surface.py` | QaSurface — the assistant Home surface (text + optional keyboard). | 2 | apps.call_bot, apps.qa | libs |
 | `libs.models.report_file` | `libs/models/report_file.py` | A built report file, ready to send as a Telegram document. Generic across | 2 | apps.potential, libs | libs |
@@ -137,7 +139,7 @@
 | `libs.templates.report_picker` | `libs/templates/report_picker.py` | Shared period-picker for report tools (Потенциальные now, Обзвон in MCP2). | 1 | apps.qa | libs |
 | `libs.templates.topic_group` | `libs/templates/topic_group.py` | Bilingual texts for the topic-group surfaces — `TopicGroupGuard` and the | 6 | apps.doctor, apps.lab, libs | libs |
 | `libs.templates.waiting_phrases` | `libs/templates/waiting_phrases.py` | (no docstring) | 1 | libs | libs |
-| `libs.topics.topic_service` | `libs/topics/topic_service.py` | Forum-topic lifecycle engine (design §3.4 / §7.1, reuse §0b). ONE generic | 15 | apps.doctor, apps.lab | libs |
+| `libs.topics.topic_service` | `libs/topics/topic_service.py` | Forum-topic lifecycle engine (design §3.4 / §7.1, reuse §0b). ONE generic | 16 | apps.doctor, apps.lab | libs |
 | `libs.vision.classifier` | `libs/vision/classifier.py` | FileClassifier — the Gemini-Flash per-file label at capture (1d §D-4.11). | 3 | libs | libs |
 | `libs.vision.claude_reader` | `libs/vision/claude_reader.py` | ClaudeVisionReader — the Claude-side VisionReader adapter (1a design §2.1/§4.3). | 1 | libs | libs |
 | `libs.vision.errors` | `libs/vision/errors.py` | Vision error taxonomy — the source + cause of an infra-level vision failure. | 4 | libs | libs |

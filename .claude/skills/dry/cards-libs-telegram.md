@@ -11,12 +11,15 @@
 
 ### libs.telegram.group_sender
 `libs/telegram/group_sender.py`
-**Card scope:** paths `libs/telegram/group_sender.py` · verified `8bc0ad34`
+**Card scope:** paths `libs/telegram/group_sender.py` · verified `80f77686`
 - **Use when:** ANY send/edit into a forum group — the ONE flood-aware gateway
   (per-chat FIFO paced at ~20 actions/min, RetryAfter pauses the whole queue,
   no-op edit suppression, same-message edit coalescing). Never call
   `bot.send_*`/`bot.edit_*` directly for group traffic.
 - **Extension points:** `send_message/photo/document/video`,
+  all file sends take `InputFile | str` (fix-4 T11: an `FSInputFile` upload
+  carries a display filename — the only way to NAME a delivered file, since a
+  `file_id` cannot be renamed),
   `send_media_group` (2–10 items — a `Sequence[MediaUnion]`, caption on the
   LAST item (F2-55 — it renders under the whole pack), one paced group action;
   the CALLER partitions for Telegram homogeneity — see

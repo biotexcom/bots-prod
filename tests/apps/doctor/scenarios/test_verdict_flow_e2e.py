@@ -4,7 +4,8 @@ Drives the REAL chain over real Postgres: dispatch (ф4) → the doctor taps a k
 → people WRITE into the topic (enqueue-only handlers) → the conductor debounces
 the burst into ONE batched brain turn → ✅ (rights-gated, off-handler) runs the
 REAL `record_response` tool → the real sink writes the candidate event → the
-real board service pins the verdict → the manager's fold closes the blue line.
+real board service posts the verdict fresh into the topic — never pinned since
+fix-4 (F2-59 §1) — → the manager's fold closes the blue line.
 
 Only two boundaries are faked: the Telegram Bot (`AsyncMock(spec=Bot)`) and the
 model turn (`run_once` — testing.md §25: a real `claude` subprocess is never
@@ -512,6 +513,7 @@ async def test_two_writers_one_dialog_citation_double_lock_and_fold_close(
 
         # 4. the DOCTOR presses ✅ — the real tool verifies the CITED author
         file_no = snap["rounds"][-1]["file_refs"][0]["file_no"]
+        pins_before_verdict = bot.pin_chat_message.await_count  # card pin only
         await _press_confirm(
             container,
             bot,
@@ -531,7 +533,9 @@ async def test_two_writers_one_dialog_citation_double_lock_and_fold_close(
         assert p["evidence_file_ids"]  # numbers resolved to ids by the CODE
         assert p["clinician_kind"] == "doctor"  # the CITED author's right
         assert evs[0].created_by == _DOCTOR_TG  # the presser (event-row column)
-        assert bot.pin_chat_message.await_count >= 1
+        # fix-4 F2-59 §1: committing the verdict adds NO pin — the card pin
+        # from dispatch is the only one this journey ever makes.
+        assert bot.pin_chat_message.await_count == pins_before_verdict
 
         # the dialog is over on the SHARED topic state
         await _wait_state_none(container)
