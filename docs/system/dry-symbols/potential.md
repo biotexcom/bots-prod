@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 616c57e5 · symbols 1009 · documented 218 · undocumented 791 -->
+<!-- generated: 767539bf · symbols 1010 · documented 220 · undocumented 790 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -619,51 +619,52 @@
 ## popup
 `popup_active_tracks_block_action() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:137`
 `popup_age_normal() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:85`
-`popup_age_stop(age) -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:158`
 `popup_already_archived() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:154`
 `popup_already_first_page() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:196`
 `popup_already_last_page() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:200`
 `popup_archive_failed() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:161`
-`popup_archived() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:279`
+`popup_archived() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:292`
 `popup_blocked_by_rejected() -> str` · `apps/potential/features/potential_pipeline/templates/callback_flow.py:115`
 `popup_cesarean_low() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:89`
 `popup_close_actions_for_other() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:151`
 `popup_close_other_first() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:144`
 `popup_contact_not_found() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:99`
-`popup_dif_blocked_donor() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:176`
-`popup_dif_blocked_surrogate_donor() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:184`
-`popup_dif_cure_first() -> str` — §4.16-D: ДИФ closed until the doctor clears his cure-first plan. · `apps/potential/features/potential_pipeline/templates/main_card.py:201`
-`popup_dif_surrogate_pre_entry() -> str` — f9 §4.7 (owner-APPROVED 2026-07-20): сурмама closed before analyses. · `apps/potential/features/potential_pipeline/templates/main_card.py:286`
-`popup_dif_verdict_pending() -> str` — §4.16-D: ДИФ closed while the doctor verdict is still pending. · `apps/potential/features/potential_pipeline/templates/main_card.py:243`
-`popup_doctor_rejected() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:193`
+`popup_dif_blocked_donor() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:189`
+`popup_dif_blocked_surrogate_donor() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:197`
+`popup_dif_cure_first() -> str` — §4.16-D: ДИФ closed until the doctor clears his cure-first plan. · `apps/potential/features/potential_pipeline/templates/main_card.py:214`
+`popup_dif_surrogate_pre_entry() -> str` — f9 §4.7 (owner-APPROVED 2026-07-20): сурмама closed before analyses. · `apps/potential/features/potential_pipeline/templates/main_card.py:299`
+`popup_dif_verdict_pending() -> str` — §4.16-D: ДИФ closed while the doctor verdict is still pending. · `apps/potential/features/potential_pipeline/templates/main_card.py:256`
+`popup_doctor_rejected() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:206`
 `popup_donor_age_limit() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:678`
 `popup_donor_rejected_2nd() -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:685`
-`popup_door_doctor_refused(reason) -> str` — F2-65: a door closed by a doctor's ruling — his own words, clipped to · `apps/potential/features/potential_pipeline/templates/main_card.py:167`
+`popup_door_age_surrogate() -> str` — F2-65: the surrogate door closed by age (mirrors the shipped donor pair). · `apps/potential/features/potential_pipeline/templates/main_card.py:167`
+`popup_door_doctor_refused(reason) -> str` — F2-65: a door closed by a doctor's ruling — his own words, clipped to · `apps/potential/features/potential_pipeline/templates/main_card.py:158`
+`popup_door_full_stop() -> str` — F2-65: the girl is finished — every dispatch-shaped action is closed. · `apps/potential/features/potential_pipeline/templates/main_card.py:178`
 `popup_empty_in_category() -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:63`
 `popup_extend_limit() -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:124`
 `popup_filter_reset() -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:70`
-`popup_flight_both_doctors() -> str` — §4.16-D: сурмама+донор Вылет closed until both doctors approve. · `apps/potential/features/potential_pipeline/templates/main_card.py:235`
-`popup_flight_cure_first() -> str` — §4.16-D: Вылет closed until the doctor clears his cure-first plan. · `apps/potential/features/potential_pipeline/templates/main_card.py:210`
-`popup_flight_doctor2_pending() -> str` — §4.16-D: pure-donor Вылет closed until doctor 2 approves. · `apps/potential/features/potential_pipeline/templates/main_card.py:219`
-`popup_flight_doctor2_rejected() -> str` — f7 T14 bug #3 (owner Q5): pure-donor Вылет closed by d2's reject. · `apps/potential/features/potential_pipeline/templates/main_card.py:227`
-`popup_flight_verdict_pending() -> str` — §4.16-D: Вылет closed while the doctor verdict is still pending. · `apps/potential/features/potential_pipeline/templates/main_card.py:251`
-`popup_flown() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:272`
-`popup_for_cause(cause, gate) -> str` — Map a ConduitGates cause to its owner-approved toast (§4.16-D). The global · `apps/potential/features/potential_pipeline/templates/main_card.py:327`
+`popup_flight_both_doctors() -> str` — §4.16-D: сурмама+донор Вылет closed until both doctors approve. · `apps/potential/features/potential_pipeline/templates/main_card.py:248`
+`popup_flight_cure_first() -> str` — §4.16-D: Вылет closed until the doctor clears his cure-first plan. · `apps/potential/features/potential_pipeline/templates/main_card.py:223`
+`popup_flight_doctor2_pending() -> str` — §4.16-D: pure-donor Вылет closed until doctor 2 approves. · `apps/potential/features/potential_pipeline/templates/main_card.py:232`
+`popup_flight_doctor2_rejected() -> str` — f7 T14 bug #3 (owner Q5): pure-donor Вылет closed by d2's reject. · `apps/potential/features/potential_pipeline/templates/main_card.py:240`
+`popup_flight_verdict_pending() -> str` — §4.16-D: Вылет closed while the doctor verdict is still pending. · `apps/potential/features/potential_pipeline/templates/main_card.py:264`
+`popup_flown() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:285`
+`popup_for_cause(cause, gate) -> str` — Map a ConduitGates cause to its owner-approved toast (§4.16-D). The global · `apps/potential/features/potential_pipeline/templates/main_card.py:340`
 `popup_has_children() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:96`
 `popup_no_next_page() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:204`
 `popup_no_prev_page() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:208`
 `popup_no_ready_reason() -> str` · `apps/potential/features/potential_pipeline/templates/archive_flow.py:78`
 `popup_no_ready_reason() -> str` · `apps/potential/features/potential_pipeline/templates/callback_flow.py:45`
 `popup_nothing_to_reset() -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:45`
-`popup_pre_entry_stop() -> str` — f9 §4.7 (owner-APPROVED 2026-07-20): both programs closed pre-entry. · `apps/potential/features/potential_pipeline/templates/main_card.py:294`
+`popup_pre_entry_stop() -> str` — f9 §4.7 (owner-APPROVED 2026-07-20): both programs closed pre-entry. · `apps/potential/features/potential_pipeline/templates/main_card.py:307`
 `popup_refreshed(time_str) -> str` · `apps/potential/features/potential_pipeline/templates/list.py:212`
-`popup_returned_to_queue() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:302`
+`popup_returned_to_queue() -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:315`
 `popup_save_failed_retry() -> str` · `apps/potential/features/potential_pipeline/templates/callback_flow.py:122`
 `popup_save_failed_retry() -> str` — Shown when an infra error (`FinaleWriteError`) blocks the write. · `apps/potential/features/potential_pipeline/templates/main_card.py:129`
 `popup_search_nothing_to_reset() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:238`
 `popup_search_reset() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:227`
 `popup_search_too_long() -> str` · `apps/potential/features/potential_pipeline/templates/list.py:231`
-`popup_session_expired() -> str` — FSM data evicted (Redis TTL / restart) while the trainee was mid-flow. · `apps/potential/features/potential_pipeline/templates/main_card.py:259`
+`popup_session_expired() -> str` — FSM data evicted (Redis TTL / restart) while the trainee was mid-flow. · `apps/potential/features/potential_pipeline/templates/main_card.py:272`
 `popup_sub_already_active() -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:56`
 `popup_treatment_not_active() -> str` · `apps/potential/features/potential_pipeline/templates/track_b_menu.py:30`
 `popup_validation_required(missing) -> str` · `apps/potential/features/potential_pipeline/templates/main_card.py:106`

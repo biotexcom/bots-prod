@@ -49,7 +49,6 @@ from apps.potential.services.protocols import (
 )
 from apps.potential.services.safe_fetch import safe_fetch_card
 from libs.core.config import Settings
-from libs.models.age import display_age
 from libs.repositories.protocols import ManagerRoleReader
 
 logger = structlog.get_logger(__name__)
@@ -82,21 +81,20 @@ def _full_stop_popup(card: PotentialCardData, gates: ConduitGates) -> str:
     card-level read of the folded verdict — never a new event walk); a reject
     with no words recorded falls back to the plain «работа завершена»."""
     cause = _stop_cause(gates)
-    if cause == "rejected_stop":
-        reason = card.doctor_1st.full_ru.strip()
-        if reason:
-            return MainCardTemplates.popup_door_doctor_refused(reason)
-    # No words recorded (or a pre-entry stop): the SHIPPED cause texts already
-    # name who refused and what is still possible — strictly more useful than a
-    # generic «действие недоступно», so they stay.
-    return popup_for_cause(cause, gate="dif")
+    if cause == "pre_entry_stop":
+        # Its own shipped wording — «отказал ДО анализов» is a different fact.
+        return popup_for_cause(cause, gate="dif")
+    reason = card.doctor_1st.full_ru.strip()
+    if reason:
+        return MainCardTemplates.popup_door_doctor_refused(reason)
+    return MainCardTemplates.popup_door_full_stop()
 
 
 def _blocking_popup(card: PotentialCardData, action: CardAction) -> str | None:
     if card.mode is CardMode.AGE_STOP and action in AGE_STOP_BLOCKED_ACTIONS:
         # C11 (owner: only Архив alive) — every dispatch-shaped action pops.
         # fix-4 §4.6: the guard set is the ONE source of truth (== the paint).
-        return MainCardTemplates.popup_age_stop(display_age(card.contact) or 0)
+        return MainCardTemplates.popup_door_age_surrogate()
     gates = conduit_gates_for_card(card)
     if gates.full_stop:
         # fix-5 F2-65 §1: the card keeps every button, so this is the NORMAL
@@ -447,9 +445,7 @@ async def handle_pot_card_action(  # noqa: C901, PLR0912, PLR0915
             # fix-4 §4.6: red must behave red — В обзвон pops, never opens
             # the return flow (C11: only Архив moves a >40 girl). RETURN is
             # NOT in _TRACK_ACTIONS so it needs its OWN AGE_STOP check.
-            callback_answer.text = MainCardTemplates.popup_age_stop(
-                display_age(card.contact) or 0
-            )
+            callback_answer.text = MainCardTemplates.popup_door_age_surrogate()
             logger.info(
                 "action_blocked_popup",
                 telegram_id=telegram_id,
@@ -523,9 +519,11 @@ async def handle_transfer_screen(
     )
     if card.mode is CardMode.AGE_STOP:
         # C11: Передать is blocked too — only Архив moves a >40 girl.
+        # middleware.md §5 / norm 4: a blocked button gets a self-dismissing
+        # TOAST, never a modal alert (owner ruling 2026-07-27).
         await callback.answer(
-            MainCardTemplates.popup_age_stop(display_age(card.contact) or 0),
-            show_alert=True,
+            MainCardTemplates.popup_door_age_surrogate(),
+            show_alert=False,
         )
         return
     await show_transfer_screen(callback, card, manager_repo, tid)

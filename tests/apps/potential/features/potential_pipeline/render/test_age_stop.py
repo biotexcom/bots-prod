@@ -75,7 +75,7 @@ def _card(
     )
 
 
-def test_popup_age_stop_for_track_actions_and_transfer() -> None:
+def test_popup_door_age_surrogate_for_track_actions_and_transfer() -> None:
     card = _card()
     for action in (
         CardAction.PERIOD_MENU,
@@ -86,7 +86,7 @@ def test_popup_age_stop_for_track_actions_and_transfer() -> None:
         CardAction.TRANSFER,
     ):
         popup = _blocking_popup(card, action)
-        assert popup == MainCardTemplates.popup_age_stop(42), action
+        assert popup == MainCardTemplates.popup_door_age_surrogate(), action
 
 
 def test_age_stop_keyboard_red_actions_archive_alive() -> None:
@@ -117,10 +117,12 @@ def test_doctor2_style_uses_dob() -> None:
     assert "danger" in styles
 
 
-def test_popup_age_stop_uz_branch(uz: None) -> None:
+def test_popup_door_age_surrogate_uz_branch(uz: None) -> None:
     _ = uz
-    text = MainCardTemplates.popup_age_stop(42)
-    assert "42" in text and text != ""
+    assert (
+        MainCardTemplates.popup_door_age_surrogate()
+        == "⚠️ Qiz 40 yoshdan katta, surmama bo'la olmaydi"
+    )
 
 
 def test_age_stop_keyboard_paint_matches_guard_set() -> None:

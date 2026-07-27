@@ -186,9 +186,12 @@ def test_the_two_stops_render_identical_keyboards() -> None:
     assert texts_reject == texts_pre
 
 
-def test_a_stale_press_pops_the_popup_matching_the_stop_cause() -> None:
-    # f9 §4.8: «до анализов» for the pre-entry stop, the shipped wording for a
-    # real d1 reject — the manager must be able to tell them apart.
+def test_a_press_pops_the_popup_matching_the_stop_cause() -> None:
+    """The manager must be able to tell the two stops apart.
+
+    The pre-entry stop keeps its own shipped «до анализов» line; a real d1
+    reject with no recorded words wears the owner-authored full-stop text
+    (fix-5, ruling 2026-07-27 — it replaced the older «Врач отказал» fallback)."""
     assert _blocking_popup(_pre_entry_stop_card(), CardAction.ANALYSES_MENU) == (
         "🔴 Врач отказал до анализов — девушку можно только в архив"
     )
@@ -197,5 +200,5 @@ def test_a_stale_press_pops_the_popup_matching_the_stop_cause() -> None:
         doctor_1st=Doctor1stState(kind=TrackBStageKind.CLOSED_NEGATIVE),
     )
     assert _blocking_popup(reject, CardAction.ANALYSES_MENU) == (
-        "🔴 Врач отказал — девушку можно только в архив"
+        MainCardTemplates.popup_door_full_stop()
     )

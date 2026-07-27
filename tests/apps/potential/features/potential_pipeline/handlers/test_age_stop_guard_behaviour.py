@@ -81,7 +81,7 @@ async def test_age_stop_action_pops_and_enters_no_flow(action: CardAction) -> No
         list_fetcher=AsyncMock(),
         card_fetcher=fetcher,
     )
-    assert callback_answer.text == MainCardTemplates.popup_age_stop(42)
+    assert callback_answer.text == MainCardTemplates.popup_door_age_surrogate()
     state.set_state.assert_not_awaited()  # no flow entered
 
 
@@ -140,11 +140,9 @@ async def test_full_stop_action_pops_the_doctors_own_words(action: CardAction) -
     state.set_state.assert_not_awaited()  # no flow entered
 
 
-async def test_full_stop_without_doctor_words_keeps_the_shipped_cause_text() -> None:
-    """No motivation recorded → the SHIPPED cause text, never an empty tail.
-
-    fix-5 deliberately did NOT replace it with the design's generic «действие
-    недоступно»: the shipped line names who refused AND what is still possible."""
+async def test_full_stop_without_doctor_words_uses_the_plain_door_text() -> None:
+    """No motivation recorded → the owner-authored «работа завершена», never an
+    empty «Врач отказал: » tail (owner ruling 2026-07-27)."""
     card = _stopped_card(reason="")
     session = AsyncMock()
     session.get_ui_state.return_value = {"opened_contact_id": 42}
@@ -160,7 +158,7 @@ async def test_full_stop_without_doctor_words_keeps_the_shipped_cause_text() -> 
         list_fetcher=AsyncMock(),
         card_fetcher=fetcher,
     )
-    assert callback_answer.text == "🔴 Врач отказал — девушку можно только в архив"
+    assert callback_answer.text == MainCardTemplates.popup_door_full_stop()
 
 
 async def test_age_stop_transfer_pops_and_shows_no_screen() -> None:
@@ -178,7 +176,9 @@ async def test_age_stop_transfer_pops_and_shows_no_screen() -> None:
         await handle_transfer_screen(
             cb, session=session, card_fetcher=fetcher, manager_repo=AsyncMock()
         )
+    # fix-5 (owner 2026-07-27): a blocked button gets a self-dismissing TOAST,
+    # never a modal alert — middleware.md §5 / norm 4. Used to assert show_alert=True.
     cb.answer.assert_awaited_once_with(
-        MainCardTemplates.popup_age_stop(42), show_alert=True
+        MainCardTemplates.popup_door_age_surrogate(), show_alert=False
     )
     screen.assert_not_awaited()

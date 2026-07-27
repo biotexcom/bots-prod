@@ -157,8 +157,14 @@ async def test_mode_guard_blocks_doctor_rejected_track_actions(
         list_fetcher=AsyncMock(),
         card_fetcher=card_fetcher,
     )
+    from apps.potential.features.potential_pipeline.templates.main_card import (
+        MainCardTemplates,
+    )
+
     assert ca.text is not None
-    assert "отказал" in ca.text.lower()
+    # fix-5 (owner ruling 2026-07-27): a reject with NO recorded words wears the
+    # authored full-stop line; the doctor's own words appear when he left any.
+    assert ca.text == MainCardTemplates.popup_door_full_stop()
 
 
 async def test_back_to_list_renders_list(

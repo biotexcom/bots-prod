@@ -156,15 +156,6 @@ class MainCardTemplates:
         )
 
     @staticmethod
-    def popup_age_stop(age: int) -> str:
-        # fix-4 §4.10 (owner text): one sentence — the ✏️/архив hint dropped.
-        # Stays a toast (middleware.md §5).
-        return _t(
-            ru=f"🔴 По паспорту ей {age} — программы доступны до 40.",
-            uz=f"🔴 Pasport bo'yicha u {age} yoshda — dasturlar 40 yoshgacha.",
-        )
-
-    @staticmethod
     def popup_door_doctor_refused(reason: str) -> str:
         """F2-65: a door closed by a doctor's ruling — his own words, clipped to
         the 200-char callback-answer transport limit."""
@@ -172,6 +163,28 @@ class MainCardTemplates:
             ru=f"⚠️ Врач отказал: {reason}",
             uz=f"⚠️ Shifokor rad etdi: {reason}",
         )[:POPUP_MAX_LEN]
+
+    @staticmethod
+    def popup_door_age_surrogate() -> str:
+        """F2-65: the surrogate door closed by age (mirrors the shipped donor pair).
+
+        Owner-authored 2026-07-26, wired by his ruling 2026-07-27 — it REPLACES
+        the older `popup_age_stop(age)` on every age door."""
+        return _t(
+            ru="⚠️ Девушка старше 40, не может быть сурмамой",
+            uz="⚠️ Qiz 40 yoshdan katta, surmama bo'la olmaydi",
+        )
+
+    @staticmethod
+    def popup_door_full_stop() -> str:
+        """F2-65: the girl is finished — every dispatch-shaped action is closed.
+
+        Owner-authored 2026-07-26, wired by his ruling 2026-07-27: it is the
+        full-stop door's text when no doctor's words were recorded."""
+        return _t(
+            ru="⚠️ Работа с девушкой завершена — действие недоступно",
+            uz="⚠️ Qiz bilan ish yakunlangan — amal mavjud emas",
+        )
 
     @staticmethod
     def popup_dif_blocked_donor() -> str:

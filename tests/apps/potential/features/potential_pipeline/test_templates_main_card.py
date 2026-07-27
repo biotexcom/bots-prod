@@ -88,14 +88,19 @@ def test_line_anketa_age_unconfirmed_bilingual() -> None:
     assert "pasport" in MainCardTemplates.line_anketa_age_unconfirmed(43)
 
 
-def test_popup_age_stop_texts() -> None:
-    ru = MainCardTemplates.popup_age_stop(46)
-    assert ru == "🔴 По паспорту ей 46 — программы доступны до 40."
+def test_popup_door_age_surrogate_texts() -> None:
+    """fix-5 (owner ruling 2026-07-27): the age door wears the AUTHORED wording;
+    it supersedes `popup_age_stop(age)`, which is retired with its last caller."""
+    _lang_var.set("ru")
+    assert (
+        MainCardTemplates.popup_door_age_surrogate()
+        == "⚠️ Девушка старше 40, не может быть сурмамой"
+    )
     _lang_var.set("uz")
     try:
         assert (
-            MainCardTemplates.popup_age_stop(46)
-            == "🔴 Pasport bo'yicha u 46 yoshda — dasturlar 40 yoshgacha."
+            MainCardTemplates.popup_door_age_surrogate()
+            == "⚠️ Qiz 40 yoshdan katta, surmama bo'la olmaydi"
         )
     finally:
         _lang_var.set("ru")
