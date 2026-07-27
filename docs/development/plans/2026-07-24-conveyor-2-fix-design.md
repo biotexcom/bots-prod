@@ -381,7 +381,15 @@ donor-forward decision; the owner explicitly ordered the belt line early («де
 replaces the list with ANY verdict, per-doctor
 treatments never merge — the rare chain `_both_doctors_flight` §4.4-1 RETIRES per
 F2-67 «УПРОЩЕНИЕ» kept by F2-68); F2-59 manager side (verdict accordion formats per F2-68
-§2.3 — F2-68 wins where F2-59 differs); F2-67 residue: rejected cases never re-approved,
+§2.3 — F2-68 wins where F2-59 differs; **owner 2026-07-27, two format rulings («записывай»):**
+(1) the doctor-verdict accordion OPENS with a BOLD verdict label on its own line, naming
+the outcome in full — «Подходит» / «Подходит и лечение» / «Подходит и досдача» /
+«Предварительно подходит» / «Сначала лечение» / «Не подходит» — the doctor's words and
+prescriptions follow below in regular font, each plan paragraph keeping its icon (🤒/🧪);
+identical on card and list (F2-41 parity); the mechanism — render bolds the label vs the
+brain writes it bold — is the Plan's choice; (2) plan-paragraph ORDER confirmed as the
+code renders today: 🤒 treatment ABOVE 🧪 analyses — supersedes F2-68 case-2's «всё
+вместе: анализы выше лечения», see §4.6); F2-67 residue: rejected cases never re-approved,
 brain never switches programs/dispatches (enforced by tool gating — proposals only).
 
 Case-bank duties: producer transition-gate dialogs (entry exists as F2-65/F2-68 anchors —
@@ -439,6 +447,7 @@ brains, fixing only what the runs prove defective.
 | F2-16(a) engine reorder vs F2-46(2) displaced-CONFIRM tolerance | One implementation in fix-1 item 5 (parse-first, then tolerance, then display-strip). |
 | F2-56 mandatory video vs LAB2d UZI slotting design | Video becomes a mandatory panel position; LAB2d design is the mechanism, F2-56 the policy. |
 | F2-01 page-once vs F2-29 watchman | Same «one problem — one page» standard; two appliers. |
+| F2-68 case-2 «всё вместе: анализы (🧪-абзац) ВЫШЕ лечения (🤒-абзац)» vs the shipped hint order (🤒 above 🧪) | Owner re-decided LIVE 2026-07-27 («да пусть так и будет — лечение выше анализов»): 🤒 ABOVE 🧪 stays; the F2-68 sentence is superseded on this one point. |
 | ф6 donor-try node (doctor-1 pronounces the donor try; `donor_slice` forward; kind-filtered sweep) vs F2-68 cases 3–4 role separation | F2-68 wins — made EXPLICIT by owner in chat 2026-07-26: a donor question NEVER reaches the surrogate doctor (nor vice versa); the ф6 node (`record_donor_answer` + `EventDonorTrySink` [code, fix-5] + the doctor-1 brain donor-try dialog [brain text, fix-6]) RETIRES; transition/queen forwards carry ALL cycle submissions + the prior verdict verbatim (`donor_slice` retires); the queen sweep fires after ANY verdict incl. `preliminary_approved` — resolves fix-4's open donor-forward decision (belt line shipped early by owner order, `ca9d84aa`; fix-5 replaces the list with ANY verdict). Brain half: case-bank entry 2026-07-26. |
 
 **Ledger intake rule (live ledger).** The acceptance campaign continues; any NEW F2 entry
