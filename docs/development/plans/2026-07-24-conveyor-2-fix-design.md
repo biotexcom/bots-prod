@@ -353,7 +353,31 @@ list renders EXACTLY ONE action line per girl, by hierarchy, NO exceptions: the 
 the winner in every `list_view` arm) is REVOKED — the open question becomes a REGULAR
 action competing in the ladder (mechanical default: it ranks at the asked doctor's rung,
 within-rung by date, senior rung wins — «если второй врач по иерархии старше — значит
-он»); the question that loses the ladder lives on the card only);
+он»); the question that loses the ladder lives on the card only;
+**owner 2026-07-27, the QUESTION model — manager-asked, doctor AND lab («делай это в
+fix-5»):**
+- a question is NOT its own action when the asked performer already has an ACTIVE line
+  for the girl — it drops into that line's accordion; the answer lands there too, as
+  «Вопрос: … / Ответ: …» with NO role tag (supersedes f9's «(врач)» clinician tail in
+  `question_answer_full`); the host line's colour is untouched (a 🟡 waiting-for-girl
+  lab line stays 🟡);
+- ONE line per performer, always; a question gets its OWN line only when the asked
+  performer has no active business with the girl (scout ask to the donor doctor while
+  doctor-1 reviews → a 🥼🥼 question line beside the 🥼 wait line — different performers);
+- verdict lands while the question is unanswered → the performer's line STAYS
+  «🔵 … вопрос врачу N дн.» with the verdict already readable in its accordion (bold
+  label + prescriptions + the open question); the answer arrives → the line flips to the
+  verdict colour and the answer is appended under the verdict in the accordion; mirror
+  for the lab (result collected + question unanswered → the line stays the 🔵 question);
+- NEW FEATURE «вопрос лаборатории» — formal question→answer mirroring the doctor one:
+  girl-bound ask rides the active 🧪 line's accordion; no active lab line → own line
+  «🔵 🧪 … вопрос лаборатории N дн.», answered → 🟢 with the answer in the accordion; a
+  NON-girl question goes to the lab's GENERAL topic and never touches cards;
+- the day counter lives on a question LINE only — a question inside an accordion has no
+  counter, the host line counts its own days;
+- history: every question/answer is a `candidate_events` row — accordions show the
+  current slice, brains read the full history (case-bank duty: the lab-question ask/answer
+  voices join the question-accordion voice);
 case-1 pre-analysis question flow (card+topic per F2-68 §1; **owner 2026-07-26 «запиши:
 если предварительные анализы были»** — when the girl HAS submitted analyses by ask time,
 ANY doctor-bound question about her — a scout «можно ей …?» ask included, transition
