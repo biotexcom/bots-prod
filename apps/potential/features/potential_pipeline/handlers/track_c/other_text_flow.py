@@ -13,13 +13,16 @@ from aiogram.types import CallbackQuery, InlineKeyboardButton, Message
 from dishka import FromDishka
 from dishka.integrations.aiogram import inject
 
+from apps.potential.features.potential_pipeline.handlers.confirm_flow import (
+    CalendarHandoff,
+    confirm_stage1_to_calendar,
+)
 from apps.potential.features.potential_pipeline.handlers.track_c.states import (
     OtherFlowSG,
 )
 from apps.potential.features.potential_pipeline.render.flow_screen import (
     build_flow_screen_text,
     make_flow_screen_builder,
-    show_stage2_calendar,
 )
 from apps.potential.features.potential_pipeline.render.main_card import (
     fire_and_forget_card_render,
@@ -33,10 +36,7 @@ from apps.potential.features.potential_pipeline.templates.action_prompts import 
 from apps.potential.features.potential_pipeline.templates.track_c import (
     OtherFlowTemplates,
 )
-from apps.potential.flows.text_input_cli import (
-    handle_confirm_callback,
-    start_cli_normalization,
-)
+from apps.potential.flows.text_input_cli import start_cli_normalization
 from apps.potential.providers.normalizer import NormalizerProcessManager
 from apps.potential.repositories.redis_potential_session import RedisPotentialSession
 from apps.potential.services.protocols import (
@@ -168,29 +168,20 @@ def create_other_text_flow_router() -> Router:  # noqa: C901, PLR0915
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
-        ctx = await handle_confirm_callback(cb, state, bot, process_manager)
-        if ctx is None:
-            return
-        await state.update_data(
-            full_ru=ctx.full_ru,
-            full_uz=ctx.full_uz,
+        await confirm_stage1_to_calendar(
+            cb,
+            state,
+            bot,
+            card_fetcher,
+            process_manager,
+            CalendarHandoff(
+                next_state=OtherFlowSG.waiting_end_date,
+                track_context="other",
+                title_text=ActionPrompts.other_until_date(),
+                stash_ru_key="full_ru",
+                stash_uz_key="full_uz",
+            ),
         )
-        await state.set_state(OtherFlowSG.waiting_end_date)
-        calendar_msg = await show_stage2_calendar(
-            bot=bot,
-            cancel_label=FlowPrompts.calendar_cancel_label(),
-            card_fetcher=card_fetcher,
-            lang=_lang_var.get(),
-            track_context="other",
-            full_ru_override=ctx.full_ru,
-            full_uz_override=ctx.full_uz,
-            telegram_id=ctx.telegram_id,
-            entity_id=ctx.entity_id,
-            send_new=True,
-            title_text=ActionPrompts.other_until_date(),
-        )
-        if calendar_msg:
-            await state.update_data(calendar_msg_id=calendar_msg.message_id)
 
     @parent.callback_query(
         StateFilter(

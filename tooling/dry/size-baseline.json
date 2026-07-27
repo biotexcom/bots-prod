@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "noqa": {
-    "C901": 50,
+    "C901": 38,
     "PLR0912": 8,
     "PLR0913": 59,
-    "PLR0915": 36
+    "PLR0915": 24
   },
   "file_length_allowlist": [
     "apps/doctor/services/board_service.py",

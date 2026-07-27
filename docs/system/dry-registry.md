@@ -25,7 +25,7 @@
 | `libs.core.date_format` | `libs/core/date_format.py` | Bilingual day-month date formatting (RU / UZ), shared across projects. | 5 | apps.doctor, apps.lab, apps.potential | libs |
 | `libs.core.discovery` | `libs/core/discovery.py` | Auto-discovery utilities for routers and Dishka providers. | 12 | apps.ad_telegram, apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa | libs |
 | `libs.core.errors` | `libs/core/errors.py` | Base error hierarchy for all bots in the monorepo. | 11 | apps.call_bot, apps.doctor, apps.potential, apps.qa | libs |
-| `libs.core.i18n` | `libs/core/i18n.py` | Bilingual i18n helpers with per-request language via ContextVar. | 98 | apps.ad_telegram, apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.core.i18n` | `libs/core/i18n.py` | Bilingual i18n helpers with per-request language via ContextVar. | 99 | apps.ad_telegram, apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.core.logging_config` | `libs/core/logging_config.py` | structlog configuration — shared across all bots. | 0 | — | libs |
 | `libs.core.mrz` | `libs/core/mrz.py` | ICAO 9303 MRZ check digits — TD3 (passport booklet) + TD1 (ID card). | 1 | apps.potential | libs |
 | `libs.core.passport_dates` | `libs/core/passport_dates.py` | Passport date facts computed by CODE (fix-1 #2, harden-skill brain-template.md | 1 | libs | libs |
@@ -55,7 +55,7 @@
 | `libs.llm.capture.recorder` | `libs/llm/capture/recorder.py` | DialogRecorder + DialogHandle — the ONE writer of brain_dialogs (ф2 §4.4). | 13 | apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.llm.capture.repo` | `libs/llm/capture/repo.py` | BrainDialogsRepo — asyncpg writes for call_bot.brain_dialogs (+turns). | 3 | libs | libs |
 | `libs.llm.engine.claude_pool` | `libs/llm/engine/claude_pool.py` | Per-pool Claude concurrency (design §2 / reuse §1.2). | 9 | apps.doctor, apps.lab, apps.potential, libs | libs |
-| `libs.llm.engine.claude_process_manager` | `libs/llm/engine/claude_process_manager.py` | (no docstring) | 18 | apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
+| `libs.llm.engine.claude_process_manager` | `libs/llm/engine/claude_process_manager.py` | (no docstring) | 19 | apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.llm.engine.claude_runner` | `libs/llm/engine/claude_runner.py` | Shared Claude runner: placeholder + waiting animation + run-once, fire-and-forget. | 9 | apps.call_bot, apps.doctor, apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.llm.engine.document_reader` | `libs/llm/engine/document_reader.py` | The ONE shared vision service — the caller of the `VisionReader` port (ports & | 6 | apps.doctor, libs | libs |
 | `libs.llm.engine.normalizer_surface` | `libs/llm/engine/normalizer_surface.py` | Surface = DATA (design §3 / reuse §1.3). A surface is one registry row that | 5 | apps.doctor, apps.lab, apps.potential, libs | libs |
@@ -130,7 +130,7 @@
 | `libs.templates.channel_icons` | `libs/templates/channel_icons.py` | Single source of truth for channel→icon: Telegram = 📣, WhatsApp = 💬. | 3 | apps.ad_telegram, apps.call_bot, libs | libs |
 | `libs.templates.claude_banners` | `libs/templates/claude_banners.py` | Shared Claude infra banner templates — errors and status. | 6 | apps.lab, apps.potential, apps.qa, libs | libs |
 | `libs.templates.content_filter` | `libs/templates/content_filter.py` | Content filter middleware templates (shared across features). | 5 | apps.ad_telegram, apps.call_bot, apps.potential, apps.qa, libs | libs |
-| `libs.templates.flows` | `libs/templates/flows.py` | Universal prompts for `libs/flows/` consumers. | 39 | apps.doctor, apps.potential, libs | libs |
+| `libs.templates.flows` | `libs/templates/flows.py` | Universal prompts for `libs/flows/` consumers. | 40 | apps.doctor, apps.potential, libs | libs |
 | `libs.templates.main_keyboard` | `libs/templates/main_keyboard.py` | Inline-tab anchor keyboard for the single-chat tab UX (Phase S5c). | 5 | apps.call_bot | libs |
 | `libs.templates.manager_access` | `libs/templates/manager_access.py` | Manager access middleware templates (shared across features). | 3 | apps.call_bot, apps.potential, apps.qa | libs |
 | `libs.templates.observer` | `libs/templates/observer.py` | Bilingual toasts for the observer proposal surfaces — the wrong-presser | 3 | apps.doctor, apps.lab | libs |
