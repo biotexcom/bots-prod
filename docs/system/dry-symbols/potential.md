@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 26893cf8 · symbols 1008 · documented 222 · undocumented 786 -->
+<!-- generated: c74b5877 · symbols 1011 · documented 225 · undocumented 786 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -283,7 +283,7 @@
 `compute_period(events, now) -> PeriodState` — Pure fold for period sub-track only. · `apps/potential/services/track_state/period.py:26`
 `compute_priority_group(row) -> PriorityGroup` · `apps/potential/services/track_state/priority.py:69`
 `compute_program_age_block(dob, anketa_age, effective_program, donor_rejected, today, pin) -> ProgramAgeBlock` · `apps/potential/services/program_age_block.py:60`
-`compute_question_state(events) -> QuestionState` — Fold the girl's latest doctor question and its ruling (§4.11). · `apps/potential/services/track_state/question_state.py:107`
+`compute_question_state(events) -> QuestionState` — Fold the girl's questions — one per PERFORMER (fix-5), plus the shipped · `apps/potential/services/track_state/question_state.py:249`
 `compute_sort_key(row, today) -> tuple[int, int, float, int]` — Return `(group_order, within_group_key, -pipeline_ts, -id)`. · `apps/potential/services/track_state/sort_key.py:61`
 `compute_sub_counts(rows, category) -> dict[SubFilterKind, int]` · `apps/potential/services/track_state/filter_predicates.py:88`
 `compute_track_b_btn_style(card, track_c, anketa_incomplete) -> ButtonStyle` — S32 color rules: other_active > own_active > anketa > blue. · `apps/potential/features/potential_pipeline/render/main_card.py:269`
@@ -905,6 +905,7 @@
 `find_last_negative_event(events) -> CandidateEvent | None` — Find the LATEST negative event, with CONTACT_REJECTED priority. · `apps/potential/services/history_suggestion.py:168`
 `flew_col() -> str` · `apps/potential/services/report/templates/summary.py:109`
 `fly_ok_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:290`
+`for_performer(performer) -> QuestionState` — This performer's latest question, or an empty state when he has none. · `apps/potential/services/track_state/question_state.py:106`
 `forward_donor_slice(contact_id, verdict_payload) -> bool` — ф6 §4.7: forward the DONOR slice + the doctor-1 supplement to doctor 2. · `apps/potential/services/doctor_dispatch.py:441`
 `funnel_label(col) -> str` · `apps/potential/services/report/templates/summary.py:124`
 `group_for_track(row, track_letter) -> PriorityGroup` · `apps/potential/services/track_state/priority.py:43`
@@ -1079,8 +1080,10 @@
 `ProgramType` · `apps/potential/models/enums.py:104`
 `ProgramTypeSetter` — Service surface for the program-choice handler. Upsert semantics — · `apps/potential/services/protocols.py:325`
 `ProgramTypeWriter` — Upsert contacts.program_type via the call_bot.set_program_type RPC. · `apps/potential/repositories/protocols.py:129`
-`QuestionState` — The folded question picture — the ONE source (§4.11). · `apps/potential/services/track_state/question_state.py:56`
-`QuestionStateKind` — Where the girl's latest doctor question stands. · `apps/potential/services/track_state/question_state.py:47`
+`QuestionHistory` — Which of the owner's two histories this question is living (2026-07-27). · `apps/potential/services/track_state/question_state.py:58`
+`QuestionPerformer` — WHO was asked. A question belongs to a performer, never to «the girl» — · `apps/potential/services/track_state/question_state.py:48`
+`QuestionState` — The folded question picture — the ONE source (§4.11). · `apps/potential/services/track_state/question_state.py:77`
+`QuestionStateKind` — Where the girl's latest doctor question stands. · `apps/potential/services/track_state/question_state.py:68`
 `QueueReturner` — ReturnToQueueService — atomic event + contact-fields write. · `apps/potential/services/protocols.py:482`
 `ReasonCode` — Persisted reason codes -- renaming requires data migration (PM-1). · `apps/potential/models/enums.py:163`
 `ReceiveTemplates` — 1d §D-4.3 — receive-side card lines (lab milestones + identity). · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:583`

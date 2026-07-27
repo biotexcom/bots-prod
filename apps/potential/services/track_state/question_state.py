@@ -19,7 +19,8 @@ a REAL doctor verdict for that duty supersedes it (§4.7).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field, replace
 from datetime import date
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any
@@ -42,6 +43,26 @@ _RULING_TYPES = frozenset(
     {EventType.PRE_ENTRY_DECISION, EventType.REPEAT_ENTRY_DECISION}
 )
 _CANCELLED = EventType.DOCTOR_QUESTION_CANCELLED
+
+
+class QuestionPerformer(StrEnum):
+    """WHO was asked. A question belongs to a performer, never to «the girl» —
+    a scout ask to the donor doctor while doctor-1 reviews is two live
+    questions, and one global anchor made the newer erase the older (case-3)."""
+
+    DOCTOR_1ST = "doctor_1st"
+    DOCTOR_2ND = "doctor_2nd"
+    LAB = "lab"
+
+
+class QuestionHistory(StrEnum):
+    """Which of the owner's two histories this question is living (2026-07-27).
+
+    «вопрос во время действия держит его открытым; вопрос после закрытия —
+    новое действие, которое перезаписывает»."""
+
+    DURING_OPEN_ACTION = "during_open_action"  # История А — keeps the action open
+    AFTER_CLOSE = "after_close"  # История Б — a new action, rewrites the line
 
 
 class QuestionStateKind(StrEnum):
@@ -69,6 +90,59 @@ class QuestionState:
     clinician_kind: str | None = None  # ClinicianKind value
     surrogate_denied_pre_entry: bool = False
     donor_denied_pre_entry: bool = False
+    # fix-5 (F2-68 + owner 2026-07-27) — additive, so every shipped consumer
+    # keeps reading the fields it already knows.
+    performer: QuestionPerformer | None = None
+    history: QuestionHistory | None = None
+    # True → the question rides its HOST line's accordion instead of owning a
+    # line: История А while the performer's action is still open. It flips to
+    # False the moment the verdict lands with the answer still owed, because
+    # then the question is the only thing left undone.
+    host_active: bool = False
+    by_performer: Mapping[QuestionPerformer, QuestionState] = field(
+        default_factory=dict, repr=False, compare=False
+    )
+
+    def for_performer(self, performer: QuestionPerformer) -> QuestionState:
+        """This performer's latest question, or an empty state when he has none."""
+        return self.by_performer.get(performer, QuestionState())
+
+
+def _performer_of(question: dict[str, Any]) -> QuestionPerformer:
+    """Donor-family asks belong to the SECOND doctor; everything else to the
+    first. The lab performer arrives with the lab question (T12)."""
+    program = str(question.get("program") or "")
+    if program in _DONOR_PROGRAMS and program not in _SURROGATE_PROGRAMS:
+        return QuestionPerformer.DOCTOR_2ND
+    return QuestionPerformer.DOCTOR_1ST
+
+
+_DUTY_PERFORMER = {
+    _SURROGATE_DUTY: QuestionPerformer.DOCTOR_1ST,
+    _DONOR_DUTY: QuestionPerformer.DOCTOR_2ND,
+}
+
+
+def _open_actions_at(
+    ordered: list[CandidateEvent], upto_id: int
+) -> set[QuestionPerformer]:
+    """Which performers had an OPEN action just before `upto_id`.
+
+    A dispatch opens the performer's action, his verdict closes it — the same
+    pairing the doctor folds use, read here only to tell История А from Б."""
+    open_now: set[QuestionPerformer] = set()
+    for ev in ordered:
+        if ev.id >= upto_id:
+            break
+        duty = str(ev.payload.get("duty") or "")
+        performer = _DUTY_PERFORMER.get(duty)
+        if performer is None:
+            continue
+        if ev.event_type is EventType.SENT_TO_DOCTOR:
+            open_now.add(performer)
+        elif ev.event_type is EventType.DOCTOR_VERDICT:
+            open_now.discard(performer)
+    return open_now
 
 
 def _business_date(ev: CandidateEvent) -> date:
@@ -104,18 +178,21 @@ def _closure_flags(events: list[CandidateEvent]) -> tuple[bool, bool]:
     return surrogate, donor
 
 
-def compute_question_state(events: list[CandidateEvent]) -> QuestionState:
-    """Fold the girl's latest doctor question and its ruling (§4.11)."""
-    surrogate_denied, donor_denied = _closure_flags(events)
-    ordered = sorted(events, key=lambda e: e.id)
-    anchor = next((ev for ev in reversed(ordered) if _is_question(ev)), None)
-    if anchor is None:
-        return QuestionState(
-            surrogate_denied_pre_entry=surrogate_denied,
-            donor_denied_pre_entry=donor_denied,
-        )
-
+def _fold_one(
+    anchor: CandidateEvent,
+    ordered: list[CandidateEvent],
+    *,
+    surrogate_denied: bool,
+    donor_denied: bool,
+) -> QuestionState:
+    """One performer's latest question + its ruling (the shipped §4.11 logic)."""
     question: dict[str, Any] = anchor.payload["question"]
+    performer = _performer_of(question)
+    was_open = performer in _open_actions_at(ordered, anchor.id)
+    still_open = performer in _open_actions_at(ordered, ordered[-1].id + 1)
+    history = (
+        QuestionHistory.DURING_OPEN_ACTION if was_open else QuestionHistory.AFTER_CLOSE
+    )
     base = QuestionState(
         kind=QuestionStateKind.OPEN,
         ask_date=_business_date(anchor),
@@ -125,6 +202,11 @@ def compute_question_state(events: list[CandidateEvent]) -> QuestionState:
         question_uz=str(anchor.payload.get("text_uz") or ""),
         surrogate_denied_pre_entry=surrogate_denied,
         donor_denied_pre_entry=donor_denied,
+        performer=performer,
+        history=history,
+        # История А rides the host line ONLY while that action is still open;
+        # once the verdict lands with the answer owed, the question owns the line.
+        host_active=history is QuestionHistory.DURING_OPEN_ACTION and still_open,
     )
 
     answering = [
@@ -158,4 +240,43 @@ def compute_question_state(events: list[CandidateEvent]) -> QuestionState:
         clinician_kind=latest.payload.get("clinician_kind"),
         surrogate_denied_pre_entry=surrogate_denied,
         donor_denied_pre_entry=donor_denied,
+        performer=performer,
+        history=history,
+        host_active=False,  # answered: it closes into its host's line
     )
+
+
+def compute_question_state(events: list[CandidateEvent]) -> QuestionState:
+    """Fold the girl's questions — one per PERFORMER (fix-5), plus the shipped
+    single-question view.
+
+    The returned object keeps every field the pre-fix-5 consumers read (the
+    LATEST question overall), and additionally carries `by_performer` so a
+    surface that must show «one line per performer» can ask for each.
+    """
+    surrogate_denied, donor_denied = _closure_flags(events)
+    ordered = sorted(events, key=lambda e: e.id)
+    anchors: dict[QuestionPerformer, CandidateEvent] = {}
+    for ev in ordered:
+        if _is_question(ev):
+            anchors[_performer_of(ev.payload["question"])] = ev
+    if not anchors:
+        return QuestionState(
+            surrogate_denied_pre_entry=surrogate_denied,
+            donor_denied_pre_entry=donor_denied,
+        )
+
+    by_performer = {
+        performer: _fold_one(
+            anchor,
+            ordered,
+            surrogate_denied=surrogate_denied,
+            donor_denied=donor_denied,
+        )
+        for performer, anchor in anchors.items()
+    }
+    # The shipped view stays the LATEST ask overall, so no consumer changes in
+    # the same step that introduces the per-performer map (norm 7).
+    latest_performer = max(anchors, key=lambda perf: anchors[perf].id)
+    latest = by_performer[latest_performer]
+    return replace(latest, by_performer=by_performer)
