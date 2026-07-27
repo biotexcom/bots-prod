@@ -350,9 +350,9 @@ async def _normalization_task_body(
         banner = classified.banner_or(NormalizerBannerTemplates.could_not_process())
         # Bug 8 (+ C1): leave the busy window BEFORE sending the banner so a
         # transient Telegram send failure can never strand the manager in
-        # waiting_normalizing (a hard content block with no buttons). Recoverable
-        # categories carry [✏️ Исправить][◀ Отмена] — retry in place with the
-        # session memory intact (design §2.4); fatal ones carry Cancel only.
+        # waiting_normalizing (a hard content block with no buttons). Every
+        # category carries [◀ Отмена] only (fix-5 T6b) — the manager retries by
+        # WRITING (the review state accepts text); session memory stays intact.
         review_state = current.replace("waiting_normalizing", "waiting_llm_review")
         await state.set_state(review_state)
         err_msg = await bot.send_message(
@@ -373,9 +373,9 @@ async def _normalization_task_body(
     normalized = final_text if is_clarification else strip_confirm_line(final_text)
 
     if is_clarification:
-        # Uniform ✏️ rule (design §2.6): the ❓ screen is buttons-only —
-        # [✏️ Исправить][◀ Отмена]; the manager answers via ✏️ → waiting_input;
-        # the ❓ turn itself is in session memory.
+        # fix-5 T6b: the ❓ screen carries [◀ Отмена] only — the manager answers
+        # by WRITING (waiting_llm_review accepts text); the ❓ turn itself is in
+        # session memory.
         reply_markup = _banner_keyboard(None)
         display_text = final_text  # a question — show as-is
     else:
@@ -388,7 +388,7 @@ async def _normalization_task_body(
 
     # Bug 8 (+ C1): leave the busy window BEFORE sending the card. BOTH a
     # clarification «❓…» and a normalized result land in waiting_llm_review
-    # (typed text blocked — the uniform ✏️ rule, design §2.6). Transitioning
+    # (typed text ACCEPTED — writing is the correction, fix-5 T6b). Transitioning
     # first guarantees a transient Telegram send failure can never strand the
     # manager in waiting_normalizing (a hard content block with no buttons).
     await state.set_state(current.replace("waiting_normalizing", "waiting_llm_review"))
@@ -580,9 +580,10 @@ async def _confirm_callback_body(
         ):
             if cli_msg_ids:
                 await bot.delete_messages(tid, cli_msg_ids)
-        # The restored pre_confirm_state is the flow's waiting_llm_review, so the
-        # recoverable [✏️ Исправить] works via the same review→input edit handler
-        # (design edge 13); the session memory survives for the retry. Unknown
+        # The restored pre_confirm_state is the flow's waiting_llm_review, which
+        # accepts typed text (fix-5 T6b) — the manager recovers by writing; the
+        # session memory survives for the retry. (Old messages' ✏️ buttons still
+        # route via the parent on_edit handler — stale-click tolerance.) Unknown
         # crashes show the surface's own wording (banner_or, design §5 row #6).
         err_msg = await bot.send_message(
             chat_id=tid,

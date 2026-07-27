@@ -59,9 +59,7 @@ def _question(ev_id: int, program: str = "surrogate") -> CandidateEvent:
 
 
 def _verdict(ev_id: int, duty: str = "surrogate_verdict") -> CandidateEvent:
-    return _ev(
-        ev_id, EventType.DOCTOR_VERDICT, {"duty": duty, "kind": "approved"}
-    )
+    return _ev(ev_id, EventType.DOCTOR_VERDICT, {"duty": duty, "kind": "approved"})
 
 
 def _answer(ev_id: int, question_event_id: int) -> CandidateEvent:
@@ -80,9 +78,9 @@ def _answer(ev_id: int, question_event_id: int) -> CandidateEvent:
 def test_a_question_during_an_open_action_rides_its_host_line() -> None:
     """История А stage 1: the wait line is untouched, the question is in its
     accordion — it is NOT its own action."""
-    q = compute_question_state(
-        [_sent_to_doctor(1), _question(2)]
-    ).for_performer(QuestionPerformer.DOCTOR_1ST)
+    q = compute_question_state([_sent_to_doctor(1), _question(2)]).for_performer(
+        QuestionPerformer.DOCTOR_1ST
+    )
     assert q.kind is QuestionStateKind.OPEN
     assert q.history is QuestionHistory.DURING_OPEN_ACTION
     assert q.host_active is True
@@ -108,8 +106,7 @@ def test_a_question_after_the_action_closed_is_a_new_action() -> None:
     assert q.host_active is False
 
 
-def test_an_answered_question_closes(
-) -> None:
+def test_an_answered_question_closes() -> None:
     q = compute_question_state(
         [_sent_to_doctor(1), _question(2), _verdict(3), _answer(4, 2)]
     ).for_performer(QuestionPerformer.DOCTOR_1ST)
@@ -131,6 +128,10 @@ def test_two_performers_hold_two_live_questions() -> None:
     assert d2.kind is QuestionStateKind.OPEN
     assert d1.ask_event_id == 2
     assert d2.ask_event_id == 3
+    # Mutation-proven gap (post-work): with two live performers the TOP-level
+    # single-question view must be the NEWEST ask — min() survived every test.
+    assert state.ask_event_id == 3
+    assert state.performer is QuestionPerformer.DOCTOR_2ND
 
 
 def test_the_shipped_single_question_read_still_works() -> None:
@@ -139,3 +140,19 @@ def test_the_shipped_single_question_read_still_works() -> None:
     state = compute_question_state([_sent_to_doctor(1), _question(2)])
     assert state.kind is QuestionStateKind.OPEN
     assert state.ask_event_id == 2
+
+
+def test_a_queen_question_belongs_to_the_first_doctor() -> None:
+    """Mutation-proven gap (post-work): `surrogate_donor` is in BOTH program
+    families, and dropping the surrogate-exclusion in `_performer_of` routed a
+    queen's question to DOCTOR_2ND with every test still green. The queen's
+    primary is the SURROGATE doctor (case-4: doctor-1 first, auto-forward
+    after); only a pure-donor ask belongs to the donor doctor."""
+    state = compute_question_state([_question(2, program="surrogate_donor")])
+    assert state.for_performer(QuestionPerformer.DOCTOR_1ST).kind is (
+        QuestionStateKind.OPEN
+    )
+    assert state.for_performer(QuestionPerformer.DOCTOR_2ND).kind is (
+        QuestionStateKind.NONE
+    )
+    assert state.performer is QuestionPerformer.DOCTOR_1ST

@@ -1,6 +1,6 @@
 # FEATURES — generated, do not edit
 <!-- regenerate: uv run python -m tooling.dry.features.build_feature_index -->
-<!-- generated: 26befaa4 -->
+<!-- generated: 3230fa2b -->
 features: 84 · specs without a description: 15 ⚠️
 
 ## ad_telegram
@@ -36,9 +36,9 @@ features: 84 · specs without a description: 15 ⚠️
 |---|---|---|
 | [doctor conduit (conveyor-2-core, ф4)](apps/doctor/core.md) | Technical twin of the doctor conveyor: when a girl's lab work reads «собрано», a deterministic path delivers her card + personal topic + full file set into the right doctor's Telegram group and turns the manager card blue. Source of truth: `apps/doctor/` + `apps/potential/services/doctor_dispatch.py`. | 2026-07-27 |
 | [doctor verdict (conveyor-2-verdict, ф5 + group engine ф5а + observer f7)](apps/doctor/verdict.md) | Technical twin of the verdict flow: the doctor pronounces IN WORDS in the girl's topic — the silent-observer brain classifies the batch (no kind buttons since f7), raises a confirm proposal, the ✅ press is matrix-gated per decision kind + code-verified cited author, `record_response` enforces the kind-dependent invariants (policy B), the `doctor_verdict` event carries motivation + evidence, the normalized verdict posts as an ordinary topic message (never pinned since fix-4), and the manager card closes its blue line. Source of truth: `apps/doctor/` + `apps/potential/services/track_state/compute_doctor_{1st,2nd}.py`. | 2026-07-27 |
-| [logging events (ф4 conveyor-2-core)](apps/doctor/logging-events.md) | The `module` tag for every doctor logger is `doctor` | 2026-07-26 |
-| [observer proposals (conveyor-2-messaging, f7)](apps/doctor/observer.md) | Technical twin of the silent-observer layer over BOTH group surfaces (doctor + lab): the brain stops leading dialogs and raises PROPOSALS — every raise persists a fate row in `call_bot.observer_proposals`, ✅ commits what is on screen, relays execute as pure code from the row payload, and the manager gets a per-girl inbox of doctor messages. Source of truth: `libs/flows/observer_proposals.py` + `apps/doctor/` + `apps/lab/features/dialog/` + `apps/potential/`. | 2026-07-24 |
-| [pre-entry doctor questions (conveyor-2-questions, f9)](apps/doctor/questions.md) | Technical twin of the manager's doctor-bound question BEFORE any lab workup: the first question births the girl's doctor case + topic (❓), the doctor answers in words, the observer raises a `pre_entry` decision proposal, the duty doctor presses ✅, and the ruling lands as a candidate event that feeds her card gates. Source of truth: `apps/potential/mcp_producer_tools.py` + `apps/doctor/adapters/doctor_link.py` + `apps/doctor/services/board_service.py` + `apps/potential/services/track_state/question_state.py`. | 2026-07-20 |
+| [logging events (ф4 conveyor-2-core)](apps/doctor/logging-events.md) | The `module` tag for every doctor logger is `doctor` | 2026-07-27 |
+| [observer proposals (conveyor-2-messaging, f7)](apps/doctor/observer.md) | Technical twin of the silent-observer layer over BOTH group surfaces (doctor + lab): the brain stops leading dialogs and raises PROPOSALS — every raise persists a fate row in `call_bot.observer_proposals`, ✅ commits what is on screen, relays execute as pure code from the row payload, and the manager gets a per-girl inbox of doctor messages. Source of truth: `libs/flows/observer_proposals.py` + `apps/doctor/` + `apps/lab/features/dialog/` + `apps/potential/`. | 2026-07-27 |
+| [pre-entry doctor questions (conveyor-2-questions, f9)](apps/doctor/questions.md) | Technical twin of the manager's doctor-bound question BEFORE any lab workup: the first question births the girl's doctor case + topic (❓), the doctor answers in words, the observer raises a `pre_entry` decision proposal, the duty doctor presses ✅, and the ruling lands as a candidate event that feeds her card gates. Source of truth: `apps/potential/mcp_producer_tools.py` + `apps/doctor/adapters/doctor_link.py` + `apps/doctor/services/board_service.py` + `apps/potential/services/track_state/question_state.py`. | 2026-07-27 |
 
 ## lab
 
@@ -71,26 +71,26 @@ features: 84 · specs without a description: 15 ⚠️
 | feature | description | last modified |
 |---|---|---|
 | [Advisor history scoping (MED0 D5)](apps/potential/normalizer/history-scoping.md) | System reference for the role-scoped slice of the curator/advisor HISTORY + CURRENT | 2026-06-30 |
-| [Logging Event Registry](apps/potential/logging-events.md) | > Analytics keys. Renaming any `event` breaks dashboards — add, never rename. | 2026-07-24 |
+| [Logging Event Registry](apps/potential/logging-events.md) | > Analytics keys. Renaming any `event` breaks dashboards — add, never rename. | 2026-07-27 |
 | [Model per Flow, Process Lifecycle & Error Matrix](apps/potential/normalizer/potential-normalizer-lifecycle.md) | Technical reference for the CLI-normalization process lifecycle, model routing, | 2026-07-15 |
 | [Redis keys (Потенциальные)](apps/potential/redis-keys.md) | Technical reference for the Redis state the Потенциальные tab uses. Source of | 2026-06-30 |
 | [Track A (period + coke)](apps/potential/track-a.md) | Technical twin of `potential-track-a`. Source of truth: `potential/` code. | 2026-06-30 |
-| [Track B (analyses, doctor 1st, treatment, doctor 2nd)](apps/potential/track-b.md) | Technical twin of the `potential-track-b` skill. Source of truth: `potential/` | 2026-07-20 |
+| [Track B (analyses, doctor 1st, treatment, doctor 2nd)](apps/potential/track-b.md) | Technical twin of the `potential-track-b` skill. Source of truth: `potential/` | 2026-07-27 |
 | [Track C (Другое)](apps/potential/track-c.md) | Technical twin of `potential-track-c`. Source of truth: `potential/` code. | 2026-06-30 |
 | [Track D (DIF + flight)](apps/potential/track-d.md) | Technical twin of `potential-track-d`. Source of truth: `potential/` code. | 2026-06-30 |
-| [candidate_events catalog](apps/potential/events-catalog.md) | The single source for every `candidate_events.event_type` and its payload keys. | 2026-07-20 |
-| [card modes](apps/potential/card-modes.md) | Technical reference for the four main-card modes. Source of truth: | 2026-07-09 |
+| [candidate_events catalog](apps/potential/events-catalog.md) | The single source for every `candidate_events.event_type` and its payload keys. | 2026-07-27 |
+| [card modes](apps/potential/card-modes.md) | Technical reference for the four main-card modes. Source of truth: | 2026-07-27 |
 | [choosing a program & running the lab work](apps/potential/normalizer/analyses.md) | ONE text entry (the ✍️ write button) drives the whole analyses life of a girl: choosing her | 2026-06-30 |
 | [database schema (Потенциальные)](apps/potential/db-schema.md) | Technical reference for the tables, columns and event structures the Потенциальные | 2026-06-30 |
 | [lab receive loop (Conveyor-1d)](apps/potential/lab-receive.md) | What happens on the MANAGER's side after a girl was dispatched to a lab | 2026-07-13 |
-| [obzvon-lock gate (potential → call_bot via libs Protocol)](apps/potential/obzvon-gate.md) | Engine-only — no manager twin (the manager-facing behaviour lives in `ai/surfaces/qa-assistant/call/skills/call-batch-list/SKILL.md` §8 + `ai/surfaces/qa-assistant/call/skills/call-tabs/SKILL.md`). Source of truth: `potential/` + `call_bot/` code. Feature 2 of the `trainee-batch-and-list-fixes` phase. | 2026-06-30 |
+| [obzvon-lock gate (potential → call_bot via libs Protocol)](apps/potential/obzvon-gate.md) | Engine-only — no manager twin (the manager-facing behaviour lives in `ai/surfaces/qa-assistant/call/skills/call-batch-list/SKILL.md` §8 + `ai/surfaces/qa-assistant/call/skills/call-tabs/SKILL.md`). Source of truth: `potential/` + `call_bot/` code. Feature 2 of the `trainee-batch-and-list-fixes` phase. | 2026-07-27 |
 | [pipeline overview (entry, re-entry, event fold)](apps/potential/pipeline-overview.md) | Cross-cutting technical reference for how a contact enters, moves through, and | 2026-06-30 |
-| [potential candidate list](apps/potential/list.md) | Technical twin of the `potential-list`, `potential-list-sorting`, and | 2026-07-20 |
+| [potential candidate list](apps/potential/list.md) | Technical twin of the `potential-list`, `potential-list-sorting`, and | 2026-07-27 |
 | [required analyses per program](apps/potential/normalizer/program-panels.md) | Knowledge for `program.md`. The normalizer reads this to know what each program requires | 2026-06-30 |
 | [terminal flows (archive, return-to-queue, flight finale)](apps/potential/terminal.md) | Technical twin of the `potential-terminal` skill. Source of truth: `potential/` | 2026-06-30 |
 | [text normalization (reason notes)](apps/potential/llm-normalization.md) | Technical twin of `potential-llm-normalization`. Source of truth: `potential/` + | 2026-07-12 |
-| [the buttonless brain-conducted 🧪 surface (1c)](apps/potential/producer-dialog.md) | The manager sends a girl to a lab through a FREE-TEXT dialog with the | 2026-07-20 |
-| [the candidate main card](apps/potential/main-card.md) | Technical twin of `potential-main-card`, `potential-main-card-buttons`, and | 2026-07-20 |
+| [the buttonless brain-conducted 🧪 surface (1c)](apps/potential/producer-dialog.md) | The manager sends a girl to a lab through a FREE-TEXT dialog with the | 2026-07-27 |
+| [the candidate main card](apps/potential/main-card.md) | Technical twin of `potential-main-card`, `potential-main-card-buttons`, and | 2026-07-27 |
 | [transfer (Передать)](apps/potential/transfer.md) | Technical twin of `potential-transfer`. Source of truth: `potential/` code. | 2026-06-30 |
 
 ## qa

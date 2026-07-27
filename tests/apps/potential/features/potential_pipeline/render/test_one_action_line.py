@@ -24,6 +24,7 @@ from apps.potential.models.track_state import (
 )
 from apps.potential.services.track_state.priority import compute_priority_group
 from apps.potential.services.track_state.question_state import (
+    QuestionPerformer,
     QuestionState,
     QuestionStateKind,
 )
@@ -98,3 +99,22 @@ def test_an_idle_girl_with_an_open_question_shows_one_line() -> None:
         question=_OPEN_QUESTION,
     )
     assert len(_state_lines(build_list_text(_page(row)))) == 1
+
+
+def test_a_second_doctor_question_outranks_the_first_doctors_stage() -> None:
+    """Owner: «если второй врач по иерархии старше — значит он». Mutation-proven
+    gap (post-work): routing an own-line DOCTOR_2ND question to the DOCTOR_1ST
+    rung survived every test — the seniority override was unpinned."""
+    row = _row(
+        doctor_1st=Doctor1stState(
+            kind=TrackBStageKind.ACTIVE,
+            awaiting_conclusion=True,
+            sent_on=date(2026, 7, 21),
+        ),
+        question=replace(
+            _OPEN_QUESTION,
+            performer=QuestionPerformer.DOCTOR_2ND,
+            host_active=False,
+        ),
+    )
+    assert row.priority_group is PriorityGroup.DOCTOR_2ND

@@ -57,9 +57,12 @@ def compose_accordion_body(summary: str, hints: str, label: str = "") -> str:
 
 class _HasVerdict(Protocol):
     """The one field `verdict_opener` reads — `Doctor1stState` and
-    `Doctor2ndState` both satisfy it without sharing a base class."""
+    `Doctor2ndState` both satisfy it without sharing a base class. A property,
+    not an attribute: the states are frozen dataclasses, so their fields are
+    read-only and would not satisfy a settable Protocol member."""
 
-    verdict: str | None
+    @property
+    def verdict(self) -> str | None: ...
 
 
 def verdict_opener(

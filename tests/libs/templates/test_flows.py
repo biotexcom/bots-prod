@@ -47,14 +47,6 @@ class TestFlowPromptsConfirmEdit:
         _ = uz_lang
         assert "Tasdiqlayman" in FlowPrompts.confirm_label()
 
-    def test_edit_label_ru(self) -> None:
-        _lang_var.set("ru")
-        assert "Исправить" in FlowPrompts.edit_label()
-
-    def test_edit_label_uz(self, uz_lang: None) -> None:
-        _ = uz_lang
-        assert "Tuzatish" in FlowPrompts.edit_label()
-
 
 class TestFlowPromptsConfirmQuestion:
     def test_confirm_question_ru(self) -> None:

@@ -35,7 +35,9 @@ def test_no_tool_named_record_donor_answer() -> None:
     # The registry is shared by every MCP surface (libs/llm/mcp/registry.py).
     from libs.llm.mcp.registry import all_tools
 
-    assert not [t for t in all_tools() if getattr(t, "name", "") == "record_donor_answer"]
+    assert not [
+        t for t in all_tools() if getattr(t, "name", "") == "record_donor_answer"
+    ]
 
 
 def test_donor_slice_is_not_callable_anywhere() -> None:

@@ -58,10 +58,6 @@ class FlowPrompts:
         return _t(ru="✅ Подтверждаю", uz="✅ Tasdiqlayman")
 
     @staticmethod
-    def edit_label() -> str:
-        return _t(ru="✏️ Исправить", uz="✏️ Tuzatish")
-
-    @staticmethod
     def group_confirm_label() -> str:
         """The ONE blue group confirm button (F2-53 §3) — both halves
         owner-confirmed 2026-07-24."""

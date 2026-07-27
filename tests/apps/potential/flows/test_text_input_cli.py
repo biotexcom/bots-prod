@@ -398,8 +398,8 @@ class TestNormalizationTaskStoresPureText:
         assert stored == "❓ Уточните дозировку"
         shown = bot.send_message.await_args.kwargs["text"]
         assert shown == "❓ Уточните дозировку"
-        # Design §2.6 (uniform ✏️ rule): the ❓ screen is buttons-only — it lands
-        # in waiting_llm_review (typed text blocked); ✏️ leads to waiting_input.
+        # fix-5 T6b: the ❓ screen lands in waiting_llm_review, which ACCEPTS
+        # typed text — the manager answers the question by writing.
         state.set_state.assert_awaited_once_with("OtherFlowSG:waiting_llm_review")
 
     async def test_clarification_keyboard_has_cancel_only(self) -> None:
@@ -408,8 +408,9 @@ class TestNormalizationTaskStoresPureText:
         _, bot = await self._run("❓ Уточните дозировку")
         markup = bot.send_message.await_args.kwargs["reply_markup"]
         texts = [b.text for row in markup.inline_keyboard for b in row]
-        # fix-5 T6b: ✏️ is gone — writing IS the correction here too.
-        assert FlowPrompts.edit_label() not in texts
+        # fix-5 T6b: ✏️ is gone — writing IS the correction here too. Literal
+        # probe: the retired label must never resurface under any template name.
+        assert "✏️ Исправить" not in texts
         assert FlowPrompts.flow_cancel_label() in texts
 
     async def test_review_message_delivered_when_text_has_html_chars(self) -> None:
@@ -1040,8 +1041,8 @@ class TestConfirmMissingContactGuard:
 
 
 class TestBannerKeyboard:
-    """Design §2.4: recoverable categories retry in place — `[✏️][◀]`; fatal
-    categories (credit_limit, auth) get Cancel only."""
+    """fix-5 T6b: EVERY category's banner carries Cancel only — the manager
+    retries by WRITING (the review state accepts typed text)."""
 
     def test_recoverable_banner_keyboard_has_cancel_only(self) -> None:
         from apps.potential.flows.text_input_cli import _banner_keyboard
@@ -1050,7 +1051,7 @@ class TestBannerKeyboard:
         kb = _banner_keyboard("timeout").inline_keyboard
         texts = [b.text for row in kb for b in row]
         # fix-5 T6b: ✏️ is gone — writing IS the correction here too.
-        assert FlowPrompts.edit_label() not in texts
+        assert "✏️ Исправить" not in texts
         assert FlowPrompts.flow_cancel_label() in texts
 
     def test_fatal_banner_keyboard_cancel_only(self) -> None:
@@ -1064,13 +1065,14 @@ class TestBannerKeyboard:
 
     def test_unknown_and_unexpected_are_recoverable(self) -> None:
         from apps.potential.flows.text_input_cli import _banner_keyboard
-        from libs.templates.flows import FlowPrompts
 
         for category in ("unknown", None, "server_overloaded", "rate_limit"):
             kb = _banner_keyboard(category).inline_keyboard
             texts = [b.text for row in kb for b in row]
             # fix-5 T6b: ✏️ is gone — writing IS the correction here too.
-        assert FlowPrompts.edit_label() not in texts
+            # (post-work: the assert used to sit OUTSIDE the loop, so only the
+            # LAST category was ever checked.)
+            assert "✏️ Исправить" not in texts
 
 
 class TestEntryCatchAll:

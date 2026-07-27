@@ -89,7 +89,8 @@ flow on this router: non-CLI flows re-populate `cli_msg_ids` /
   translation (`not translated`) — an empty result routes to the error topic
   like every category (#6 `unknown`), never saved as a blank field; this
   mirrors `_normalization_task`'s `not final_text` guard. The session memory is
-  NOT cleared — the recoverable `[✏️]` retry keeps the dialog context.
+  NOT cleared — the manager retries by WRITING (fix-5 T6b: the restored review
+  state accepts typed text) and the dialog context survives.
 - **Unexpected raise in the confirm/translate window**: the last-resort guard
   in `handle_confirm_callback` logs `normalizer_confirm_failed`, restores the
   flow's `pre_confirm_state`, and appends a recoverable banner — the manager is
@@ -114,18 +115,20 @@ falls to #6 `unknown` → the surface's own fallback via `banner_or`.
 
 | # | Category | Detect substrings | Banner (English meaning) | Keyboard (normalizer) |
 |---|---|---|---|---|
-| 1 | `server_overloaded` | `overloaded` / `503` / `529` | server temporarily unavailable, try in a couple of minutes | `[✏️][◀]` |
-| 2 | `timeout` | `timeout` | Claude did not answer, try again | `[✏️][◀]` |
-| 3 | `rate_limit` | `rate limit` / `rate_limit` / `ratelimit` / `429` | request limit reached, try later | `[✏️][◀]` |
-| 4 | `credit_limit` | `credit` / `usage limit` | daily limit reached, tell the developer | `[◀]` only |
-| 5 | `auth` | `auth` / `credential` / `api key` / `oauth` | access failure, tell the developer | `[◀]` only |
-| 6 | `unknown` | else | the SURFACE's own fallback via `banner_or` | `[✏️][◀]` |
+| 1 | `server_overloaded` | `overloaded` / `503` / `529` | server temporarily unavailable, try in a couple of minutes | `[◀]` |
+| 2 | `timeout` | `timeout` | Claude did not answer, try again | `[◀]` |
+| 3 | `rate_limit` | `rate limit` / `rate_limit` / `ratelimit` / `429` | request limit reached, try later | `[◀]` |
+| 4 | `credit_limit` | `credit` / `usage limit` | daily limit reached, tell the developer | `[◀]` |
+| 5 | `auth` | `auth` / `credential` / `api key` / `oauth` | access failure, tell the developer | `[◀]` |
+| 6 | `unknown` | else | the SURFACE's own fallback via `banner_or` | `[◀]` |
 
 Each banner is a `_t(ru, uz)` pair in `claude_banners.py` (canonical RU/UZ
-strings live in the manager spec's "All strings" table). Fatal categories
-(`credit_limit`, `auth`) get Cancel-only keyboards (`_FATAL_CATEGORIES` in
-`text_input_cli.py`); the rest carry `[✏️ Исправить][◀ Отмена]` — retry in
-place with session memory intact. The per-read idle deadline is
+strings live in the manager spec's "All strings" table). fix-5 T6b: EVERY
+category's banner carries `[◀ Отмена]` only — the manager retries a recoverable
+error by WRITING (the review state accepts typed text; session memory intact),
+while fatal categories (`credit_limit`, `auth` — `_FATAL_CATEGORIES` in
+`text_input_cli.py`, kept as the semantic split even though the keyboards now
+coincide) have nothing to retry. The per-read idle deadline is
 `_STREAM_IDLE_TIMEOUT = 120 s` (kills the stream, yields the literal `timeout`
 error text that classifies to #2). The QA assistant has no buttons — banner
 text instead of the answer; the next question just types away.

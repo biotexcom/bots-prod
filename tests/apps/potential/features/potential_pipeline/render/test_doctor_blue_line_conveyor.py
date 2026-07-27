@@ -139,9 +139,7 @@ def test_conveyor_cure_first_plan_suppressed_when_both_remaining() -> None:
         state, TreatmentState(), today=_TODAY, plan=plan, both_remaining=True
     )
     assert lines[0].text.startswith("🟢 🥼")
-    assert (
-        lines[0].full_ru == "**Сначала лечение**"
-    )
+    assert lines[0].full_ru == "**Сначала лечение**"
 
 
 def test_conveyor_approved_close_empty_remaining_is_bare() -> None:
@@ -153,9 +151,7 @@ def test_conveyor_approved_close_empty_remaining_is_bare() -> None:
     lines = build_doctor_1st_lines(
         state, TreatmentState(), today=_TODAY, plan=VerdictPlanState()
     )
-    assert (
-        lines[0].full_ru == "**Подходит**"
-    )
+    assert lines[0].full_ru == "**Подходит**"
 
 
 def test_legacy_ok_close_never_shows_plan_hint() -> None:
@@ -166,9 +162,7 @@ def test_legacy_ok_close_never_shows_plan_hint() -> None:
         steps=(_plan_step(1, "analyses", "doctor_1st", "пересдать мазок."),)
     )
     lines = build_doctor_1st_lines(state, TreatmentState(), today=_TODAY, plan=plan)
-    assert (
-        lines[0].full_ru == "**Подходит и досдача**"
-    )
+    assert lines[0].full_ru == "**Подходит и досдача**"
 
 
 def test_cure_first_line_not_hidden_under_active_treatment() -> None:

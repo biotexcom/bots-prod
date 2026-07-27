@@ -75,7 +75,7 @@ def test_treatment_paragraph_precedes_analyses() -> None:
             text_ru=ru,
             text_uz=ru,
             closing=False,
-            doctor="doctor_1st",  # type: ignore[arg-type]
+            doctor="doctor_1st",
             verdict_event_id=1,
             started=False,
             done=False,

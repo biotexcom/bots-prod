@@ -24,7 +24,9 @@ from apps.potential.services.track_state.compute_analyses import compute_analyse
 _TODAY = date(2026, 7, 27)
 
 
-def _ev(ev_id: int, event_type: EventType, payload: dict[str, object]) -> CandidateEvent:
+def _ev(
+    ev_id: int, event_type: EventType, payload: dict[str, object]
+) -> CandidateEvent:
     return CandidateEvent(
         id=ev_id,
         contact_id=1,
@@ -69,7 +71,8 @@ def test_an_unimportant_reason_renders_no_accordion() -> None:
     state = compute_analyses(
         _scheduled_then_rescheduled(
             {"full_ru": "перенос на пятницу", "important": False}
-        ), now=_TODAY
+        ),
+        now=_TODAY,
     )
     line = build_analyses_lines(state, _TODAY)[0]
     assert line.full_ru == ""
@@ -77,7 +80,8 @@ def test_an_unimportant_reason_renders_no_accordion() -> None:
 
 def test_an_important_reason_does_render() -> None:
     state = compute_analyses(
-        _scheduled_then_rescheduled({"full_ru": "легла в больницу", "important": True}), now=_TODAY
+        _scheduled_then_rescheduled({"full_ru": "легла в больницу", "important": True}),
+        now=_TODAY,
     )
     assert state.reason_important is True
     line = build_analyses_lines(state, _TODAY)[0]

@@ -97,9 +97,7 @@ def _shuffled_scenarios(
     events: list[CandidateEvent] = []
     eid = 10
     for _ in range(draw(st.integers(min_value=0, max_value=4))):
-        program = draw(
-            st.sampled_from(["surrogate", "donor", "surrogate_donor"])
-        )
+        program = draw(st.sampled_from(["surrogate", "donor", "surrogate_donor"]))
         qid = eid
         events.append(_question_ev(qid, program))
         eid += 1
@@ -128,6 +126,23 @@ def test_fold_is_order_independent(
     scenario: tuple[list[CandidateEvent], list[CandidateEvent]],
 ) -> None:
     chronological, shuffled = scenario
-    assert compute_question_state(shuffled) == compute_question_state(
-        chronological
-    )
+    assert compute_question_state(shuffled) == compute_question_state(chronological)
+
+
+@given(scenario=_shuffled_scenarios())
+def test_per_performer_map_is_well_formed(
+    scenario: tuple[list[CandidateEvent], list[CandidateEvent]],
+) -> None:
+    """fix-5 post-work: invariants of the by_performer map for ANY event mix.
+
+    Each entry folds ITS key's question (a withdrawn one folds to the empty
+    state, whose performer is None); entries never nest; and the top-level
+    single-question view is always one of the entries (`compare=False` on
+    by_performer makes direct equality compare the scalar fields)."""
+    chronological, _ = scenario
+    state = compute_question_state(chronological)
+    for performer, sub in state.by_performer.items():
+        assert sub.performer in (performer, None)
+        assert not sub.by_performer
+    if state.by_performer:
+        assert any(state == sub for sub in state.by_performer.values())
