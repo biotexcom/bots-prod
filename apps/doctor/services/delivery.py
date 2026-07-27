@@ -35,7 +35,6 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger(__name__)
 
-_ALBUM_MAX = 10  # sendMediaGroup hard limit — the composer splits clean packs ≤10
 _CLOUD_UPLOAD_CAP_BYTES = 50 * 1024 * 1024  # Bot API cloud upload cap
 
 
@@ -443,6 +442,24 @@ class DoctorDeliveryService:
             return await self._resolve_photo(item, tmp_dir)
         return await self._resolve_document(item, tmp_dir)
 
+    async def _download_or_none(
+        self, gs_uri: str, item: DeliveryItem, tmp_dir: Path, *, event: str
+    ) -> Path | None:
+        """The shared tail of every `_resolve_*` fallback (D6 / F2-18 / F2-55-
+        доп-2): download `gs_uri`'s bytes for a fresh re-upload, or None on ANY
+        failure — a local FS error OR the two DISJOINT google families
+        (`GoogleAuthError` like RefreshError is NOT a `GoogleAPIError`). A
+        download failure must NOT abort the whole delivery: the caller degrades
+        to the un-renamed `file_id` fallback (the vision reader's
+        `libs/vision/claude_reader.py` download-catch precedent)."""
+        dest = tmp_dir / item.file_id
+        try:
+            await self._blob.download(gs_uri, dest)
+        except (OSError, GoogleAPIError, GoogleAuthError):
+            logger.warning(event, file_id=item.file_id, reason="download_failed")
+            return None
+        return dest
+
     async def _resolve_document(
         self, item: DeliveryItem, tmp_dir: Path
     ) -> DeliveryItem | None:
@@ -450,22 +467,12 @@ class DoctorDeliveryService:
         renamed — a re-sent `file_id` keeps whatever name it was uploaded with.
         Mirrors `_resolve_photo`'s degrade exactly: a GCS miss returns None and
         the caller posts the original, unrenamed, rather than losing the file."""
+        event = "doctor_delivery_document_fallback"
         if item.gs_uri is None:
-            logger.warning(
-                "doctor_delivery_document_fallback",
-                file_id=item.file_id,
-                reason="no_gs",
-            )
+            logger.warning(event, file_id=item.file_id, reason="no_gs")
             return None
-        dest = tmp_dir / item.file_id
-        try:
-            await self._blob.download(item.gs_uri, dest)
-        except (OSError, GoogleAPIError, GoogleAuthError):
-            logger.warning(
-                "doctor_delivery_document_fallback",
-                file_id=item.file_id,
-                reason="download_failed",
-            )
+        dest = await self._download_or_none(item.gs_uri, item, tmp_dir, event=event)
+        if dest is None:
             return None
         return dataclasses.replace(item, upload_path=str(dest))
 
@@ -476,22 +483,12 @@ class DoctorDeliveryService:
         blank's bytes come fresh from GCS and ride as a document (full
         quality, one pack — owner: «перезалить!»). None → the caller posts
         the photo in a SEPARATE visual album; dispatch never dies."""
+        event = "doctor_delivery_photo_fallback"
         if item.gs_uri is None:
-            logger.warning(
-                "doctor_delivery_photo_fallback",
-                file_id=item.file_id,
-                reason="no_gs",
-            )
+            logger.warning(event, file_id=item.file_id, reason="no_gs")
             return None
-        dest = tmp_dir / item.file_id
-        try:
-            await self._blob.download(item.gs_uri, dest)
-        except (OSError, GoogleAPIError, GoogleAuthError):
-            logger.warning(
-                "doctor_delivery_photo_fallback",
-                file_id=item.file_id,
-                reason="download_failed",
-            )
+        dest = await self._download_or_none(item.gs_uri, item, tmp_dir, event=event)
+        if dest is None:
             return None
         # kind → document for album transport (a photo/video `file_id` is
         # rejected inside a documents album); `display_filename` keeps the TRUE
@@ -502,31 +499,16 @@ class DoctorDeliveryService:
         self, item: DeliveryItem, tmp_dir: Path
     ) -> DeliveryItem | None:
         """Download an in-cap GCS video to `tmp_dir` for album upload, else None."""
+        event = "doctor_delivery_video_fallback"
         if (
             item.gs_uri is None
             or item.size_bytes is None
             or item.size_bytes > _CLOUD_UPLOAD_CAP_BYTES
         ):
-            logger.warning(
-                "doctor_delivery_video_fallback",
-                file_id=item.file_id,
-                reason="no_gs_or_oversize",
-            )
+            logger.warning(event, file_id=item.file_id, reason="no_gs_or_oversize")
             return None
-        dest = tmp_dir / item.file_id
-        try:
-            await self._blob.download(item.gs_uri, dest)
-        except (OSError, GoogleAPIError, GoogleAuthError):
-            # A GCS download failure (local FS error OR the two DISJOINT google
-            # families — GoogleAuthError like RefreshError is NOT a GoogleAPIError)
-            # must NOT abort the whole delivery: D6 promises the dispatch never
-            # blocks on the video, so degrade to the file_id fallback (the vision
-            # reader's `libs/vision/claude_reader.py` download-catch precedent).
-            logger.warning(
-                "doctor_delivery_video_fallback",
-                file_id=item.file_id,
-                reason="download_failed",
-            )
+        dest = await self._download_or_none(item.gs_uri, item, tmp_dir, event=event)
+        if dest is None:
             return None
         # kind → document for album transport (a photo/video `file_id` is
         # rejected inside a documents album); `display_filename` keeps the TRUE
