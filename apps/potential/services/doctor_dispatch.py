@@ -542,6 +542,32 @@ class DoctorDispatchService:
             )
             return True
 
+    async def question_package(self, contact_id: int) -> tuple[int | None, str]:
+        """fix-5 F2-68 case-1: what a doctor-bound QUESTION carries beside the
+        card + passport — `(send_id, supplement)`.
+
+        `send_id` names the newest cycle whose lab set actually reached the
+        clinic (a pending send has nothing to show yet); `supplement` is the
+        prior doctor-1 conclusion verbatim, empty when he has not ruled. Both
+        are empty for a girl with no workup, which is the original case-1
+        package.
+
+        The SAME two pieces case-3 forwards (`_forward_locked`) — one reader, so
+        a scout ask and a decided transition can never diverge.
+        """
+        send_id: int | None = await self._pool.fetchval(
+            "SELECT (payload->>'send_id')::bigint FROM call_bot.candidate_events "
+            "WHERE contact_id=$1 AND event_type=$2 AND payload ? 'send_id' "
+            "ORDER BY id DESC LIMIT 1",
+            contact_id,
+            EventType.ANALYSES_COLLECTED.value,
+        )
+        if send_id is None:
+            return None, ""
+        verdict = await self._latest_d1_verdict_payload(contact_id)
+        supplement = "" if verdict is None else await self._build_supplement(verdict)
+        return send_id, supplement
+
     async def _build_supplement(self, verdict_payload: dict[str, Any]) -> str:
         """The doctor-2 «Заключение 1-го врача» text (§4.6-9) — the doctor's own
         words: motivation + the plan step texts (empty for a reject)."""

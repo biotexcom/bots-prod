@@ -38,6 +38,7 @@ from apps.potential.models.enums import EventType, TrackBStageKind
 from apps.potential.repositories.lab_partners_reader import LabPartnersReader
 from apps.potential.repositories.passport_repo import DOC_TYPES, PassportRepository
 from apps.potential.repositories.protocols import EventReader, EventWriter
+from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from apps.potential.services.identity_search import IdentitySearchService
 from apps.potential.services.passport_service import PassportApplyService
 from apps.potential.services.program_age_block import compute_program_age_block
@@ -1377,6 +1378,11 @@ async def _run_ask_doctor(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         name = manager.pseudonym if manager is not None else str(ctx.telegram_id)
         files = _attached_files(ctx)
         dispatcher = await req.get(DoctorDispatcher)
+        # F2-68 case-1: her analyses ride along when she has them. The package
+        # is read through the SAME service case-3 forwards with, so a scout ask
+        # and a decided transition can never show the doctor different things.
+        dispatch_service = await req.get(DoctorDispatchService)
+        send_id, supplement = await dispatch_service.question_package(contact_id)
         # A mis-seeded registry is a BUG, not a manager-facing refusal — it
         # rides the mcp_tool_crashed choke point.
         posted = await dispatcher.ask_question(
@@ -1390,6 +1396,8 @@ async def _run_ask_doctor(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
                 manager=name,
                 passport_file_id=row.telegram_file_id if row else None,
                 files=files,
+                send_id=send_id,
+                supplement=supplement,
             )
         )
         ctx.signals.deliver_committed = True

@@ -296,6 +296,17 @@ class BoardDoctorDispatcher:
                 if live is not None
                 else await self._board.ensure_topic(case.id, operator_id=0)
             )
+        # fix-5 F2-68 case-1: her analyses go in BEFORE the question, so the
+        # doctor reads the evidence and then what is being asked of it. With no
+        # collected set the package stays card + passport — byte-identical to f9.
+        if ask.send_id is not None:
+            cs = await self._reader.collected_set(ask.send_id)
+            await self._delivery.deliver(
+                cfg=cfg,
+                case_id=case.id,
+                thread_id=thread_id,
+                messages=compose_delivery(cs, supplement=ask.supplement),
+            )
         posted_id = await self._deliver_named(
             cfg,
             case,

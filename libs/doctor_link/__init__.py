@@ -80,6 +80,14 @@ class QuestionAsk:
     manager: str | None
     passport_file_id: str | None
     files: Sequence[tuple[str, str]] = ()  # (file_id, "photo"|"document")
+    # fix-5 F2-68 case-1 (owner 2026-07-26): when she HAS submitted analyses by
+    # ask time, ANY doctor-bound question carries them ALL beside the card +
+    # passport — the same package case-3 forwards. `send_id` names the cycle
+    # whose collected set rides along (None = she has none yet, the original
+    # card+passport shape); `supplement` is the prior doctor's conclusion
+    # VERBATIM, empty when there is none.
+    send_id: int | None = None
+    supplement: str = ""
 
 
 class DoctorDispatcher(Protocol):

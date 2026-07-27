@@ -23,6 +23,7 @@ from apps.potential.repositories.passport_repo import (
     PassportRepository,
 )
 from apps.potential.repositories.protocols import EventWriter
+from apps.potential.services.doctor_dispatch import DoctorDispatchService
 from apps.potential.services.protocols import CardFetcher
 from libs.doctor_link import DoctorCaseNotFoundError, DoctorDispatcher, QuestionAsk
 from libs.llm.mcp.registry import ToolContext, all_tools, clear_registry
@@ -37,6 +38,10 @@ class _Mocks:
         self.events = AsyncMock()
         self.doctor_dispatcher = AsyncMock()
         self.doctor_dispatcher.ask_question.return_value = 909
+        # F2-68 case-1: the package reader. Default = a girl with no workup,
+        # so every pre-fix-5 test keeps asserting the card+passport shape.
+        self.dispatch_service = AsyncMock(spec=DoctorDispatchService)
+        self.dispatch_service.question_package.return_value = (None, "")
         self.managers = AsyncMock()
 
 
@@ -64,6 +69,10 @@ class _Deps(Provider):
     @provide(scope=Scope.REQUEST)
     def managers(self) -> ManagerAuthChecker:
         return self._m.managers
+
+    @provide(scope=Scope.REQUEST)
+    def dispatch_service(self) -> DoctorDispatchService:
+        return self._m.dispatch_service
 
 
 def _passport_row(*, dob: date | None) -> PassportRecord:
@@ -452,3 +461,29 @@ async def test_cancel_survives_a_missing_doctor_case(
     mocks.events.append.assert_awaited_once()  # the record landed first
     assert not result.get("is_error"), _text_of(result)
     assert ProducerMsg.QUESTION_ALREADY_ANSWERED not in _text_of(result)
+
+
+async def test_her_analyses_ride_along_when_she_has_them(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """F2-68 case-1 (owner 2026-07-26 «если предварительные анализы были»): the
+    ask carries her collected set + the prior conclusion, read through the SAME
+    service case-3 forwards with."""
+    mocks.dispatch_service.question_package.return_value = (77, "🥼 Заключение: ок")
+
+    await tools["ask_doctor"].run(_args(), _ctx(container))
+
+    ask = mocks.doctor_dispatcher.ask_question.await_args.args[0]
+    assert ask.send_id == 77
+    assert ask.supplement == "🥼 Заключение: ок"
+
+
+async def test_a_girl_with_no_workup_keeps_the_card_and_passport_package(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """The original f9 shape — provably unchanged for the no-analyses path."""
+    await tools["ask_doctor"].run(_args(), _ctx(container))
+
+    ask = mocks.doctor_dispatcher.ask_question.await_args.args[0]
+    assert ask.send_id is None
+    assert ask.supplement == ""
