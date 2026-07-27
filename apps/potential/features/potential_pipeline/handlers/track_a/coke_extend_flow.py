@@ -5,11 +5,8 @@ Phase S50 — interactive CLI normalization, then direct save (no calendar).
 
 from __future__ import annotations
 
-import contextlib
-
 import structlog
 from aiogram import Bot, F, Router, flags
-from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -22,6 +19,10 @@ from apps.potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
 )
+from apps.potential.features.potential_pipeline.handlers.confirm_flow import (
+    cancel_stage1_to_subcard,
+    render_sub_coke,
+)
 from apps.potential.features.potential_pipeline.render.flow_screen import (
     build_flow_screen_text,
     make_flow_screen_builder,
@@ -31,9 +32,6 @@ from apps.potential.features.potential_pipeline.render.main_card import (
 )
 from apps.potential.features.potential_pipeline.render.repost import (
     repost_main_card_fresh,
-)
-from apps.potential.features.potential_pipeline.render.sub_coke import (
-    fire_and_forget_sub_coke_render,
 )
 from apps.potential.features.potential_pipeline.templates.action_prompts import (
     ActionPrompts,
@@ -66,8 +64,6 @@ from libs.templates.flows import FlowPrompts, static_prompt
 
 logger = structlog.get_logger(__name__)
 
-_TG_ERRORS = (TelegramBadRequest, TelegramNotFound)
-
 
 class CokeExtendSG(StatesGroup):
     waiting_input = State()
@@ -75,7 +71,7 @@ class CokeExtendSG(StatesGroup):
     waiting_llm_review = State()
 
 
-def create_coke_extend_router() -> Router:  # noqa: PLR0915
+def create_coke_extend_router() -> Router:
     config = TextInputLLMConfig(
         states=CokeExtendSG,
         entry_filter=PeriodSub.filter(F.action == PeriodSubAction.COKE_EXTEND),
@@ -234,32 +230,12 @@ def create_coke_extend_router() -> Router:  # noqa: PLR0915
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
-        assert cb.from_user is not None
-        data = await state.get_data()
-        telegram_id = cb.from_user.id
-        entity_id = int(data.get("contact_id", 0))
-        entry_msg_id = int(data.get("entry_msg_id", 0))
-        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
-        logger.info(
-            "normalizer_cancelled",
-            tid=telegram_id,
-            contact_id=entity_id,
-            correction_count=int(data.get("correction_count", 0)),
-        )
-        await state.set_state(None)
-        if cli_msg_ids:
-            with contextlib.suppress(*_TG_ERRORS):
-                await bot.delete_messages(telegram_id, cli_msg_ids)
-        card = await card_fetcher.fetch_card(
-            contact_id=entity_id,
-            telegram_id=telegram_id,
-        )
-        fire_and_forget_sub_coke_render(
+        await cancel_stage1_to_subcard(
+            cb,
+            state,
+            card_fetcher,
             bot,
-            telegram_id,
-            card=card,
-            state=card.coke,
-            msg_id=entry_msg_id,
+            render=render_sub_coke,
         )
 
     return parent

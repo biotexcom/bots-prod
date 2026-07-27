@@ -5,11 +5,8 @@ reason text → stop_date (Phase S14 Rule 12).
 
 from __future__ import annotations
 
-import contextlib
-
 import structlog
 from aiogram import Bot, F, Router
-from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 from aiogram.filters import StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
@@ -21,23 +18,23 @@ from apps.potential.features.potential_pipeline.callbacks import (
     PeriodSub,
     PeriodSubAction,
 )
+from apps.potential.features.potential_pipeline.handlers.confirm_flow import (
+    CalendarHandoff,
+    cancel_stage1_to_subcard,
+    cancel_stage2_to_subcard,
+    confirm_stage1_to_calendar,
+    render_sub_coke,
+)
 from apps.potential.features.potential_pipeline.render.flow_screen import (
     make_flow_screen_builder,
-    show_stage2_calendar,
 )
 from apps.potential.features.potential_pipeline.render.repost import (
     repost_main_card_fresh,
 )
-from apps.potential.features.potential_pipeline.render.sub_coke import (
-    fire_and_forget_sub_coke_render,
-)
 from apps.potential.features.potential_pipeline.templates.action_prompts import (
     ActionPrompts,
 )
-from apps.potential.flows.text_input_cli import (
-    handle_confirm_callback,
-    start_cli_normalization,
-)
+from apps.potential.flows.text_input_cli import start_cli_normalization
 from apps.potential.providers.normalizer import NormalizerProcessManager
 from apps.potential.repositories.redis_potential_session import RedisPotentialSession
 from apps.potential.services.protocols import (
@@ -59,8 +56,6 @@ from libs.templates.flows import FlowPrompts, static_prompt
 
 logger = structlog.get_logger(__name__)
 
-_TG_ERRORS = (TelegramBadRequest, TelegramNotFound)
-
 
 class CokeStopSG(StatesGroup):
     waiting_input = State()
@@ -69,7 +64,7 @@ class CokeStopSG(StatesGroup):
     waiting_new_date = State()
 
 
-def create_coke_stop_router() -> Router:  # noqa: C901, PLR0915
+def create_coke_stop_router() -> Router:
     config = TextInputLLMConfig(
         states=CokeStopSG,
         entry_filter=PeriodSub.filter(F.action == PeriodSubAction.COKE_STOP),
@@ -111,29 +106,20 @@ def create_coke_stop_router() -> Router:  # noqa: C901, PLR0915
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
-        ctx = await handle_confirm_callback(cb, state, bot, process_manager)
-        if ctx is None:
-            return
-        await state.update_data(
-            reason_full_ru=ctx.full_ru,
-            reason_full_uz=ctx.full_uz,
+        await confirm_stage1_to_calendar(
+            cb,
+            state,
+            bot,
+            card_fetcher,
+            process_manager,
+            CalendarHandoff(
+                next_state=CokeStopSG.waiting_new_date,
+                track_context="coke",
+                title_text=ActionPrompts.coke_stop_date(),
+                stash_ru_key="reason_full_ru",
+                stash_uz_key="reason_full_uz",
+            ),
         )
-        await state.set_state(CokeStopSG.waiting_new_date)
-        calendar_msg = await show_stage2_calendar(
-            bot=bot,
-            cancel_label=FlowPrompts.calendar_cancel_label(),
-            card_fetcher=card_fetcher,
-            lang=_lang_var.get(),
-            track_context="coke",
-            full_ru_override=ctx.full_ru,
-            full_uz_override=ctx.full_uz,
-            telegram_id=ctx.telegram_id,
-            entity_id=ctx.entity_id,
-            send_new=True,
-            title_text=ActionPrompts.coke_stop_date(),
-        )
-        if calendar_msg:
-            await state.update_data(calendar_msg_id=calendar_msg.message_id)
 
     @parent.callback_query(
         StateFilter(
@@ -149,32 +135,12 @@ def create_coke_stop_router() -> Router:  # noqa: C901, PLR0915
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
-        assert cb.from_user is not None
-        data = await state.get_data()
-        telegram_id = cb.from_user.id
-        entity_id = int(data.get("contact_id", 0))
-        entry_msg_id = int(data.get("entry_msg_id", 0))
-        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
-        logger.info(
-            "normalizer_cancelled",
-            tid=telegram_id,
-            contact_id=entity_id,
-            correction_count=int(data.get("correction_count", 0)),
-        )
-        await state.set_state(None)
-        if cli_msg_ids:
-            with contextlib.suppress(*_TG_ERRORS):
-                await bot.delete_messages(telegram_id, cli_msg_ids)
-        card = await card_fetcher.fetch_card(
-            contact_id=entity_id,
-            telegram_id=telegram_id,
-        )
-        fire_and_forget_sub_coke_render(
+        await cancel_stage1_to_subcard(
+            cb,
+            state,
+            card_fetcher,
             bot,
-            telegram_id,
-            card=card,
-            state=card.coke,
-            msg_id=entry_msg_id,
+            render=render_sub_coke,
         )
 
     @parent.callback_query(
@@ -256,28 +222,12 @@ def create_coke_stop_router() -> Router:  # noqa: C901, PLR0915
         card_fetcher: FromDishka[CardFetcher],
         bot: FromDishka[Bot],
     ) -> None:
-        assert cb.from_user is not None
-        data = await state.get_data()
-        telegram_id = cb.from_user.id
-        entity_id = int(data.get("contact_id", 0))
-        entry_msg_id = int(data.get("entry_msg_id", 0))
-        calendar_msg_id = int(data.get("calendar_msg_id", 0))
-        cli_msg_ids: list[int] = list(data.get("cli_msg_ids", []))
-        await state.set_state(None)
-        card = await card_fetcher.fetch_card(
-            contact_id=entity_id,
-            telegram_id=telegram_id,
-        )
-        delete_ids = [i for i in [calendar_msg_id, *cli_msg_ids] if i]
-        if delete_ids:
-            with contextlib.suppress(*_TG_ERRORS):
-                await bot.delete_messages(telegram_id, delete_ids)
-        fire_and_forget_sub_coke_render(
+        await cancel_stage2_to_subcard(
+            cb,
+            state,
+            card_fetcher,
             bot,
-            telegram_id,
-            card=card,
-            state=card.coke,
-            msg_id=entry_msg_id,
+            render=render_sub_coke,
         )
 
     return parent
