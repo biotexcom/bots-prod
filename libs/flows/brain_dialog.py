@@ -247,19 +247,24 @@ def _cancel_btn() -> InlineKeyboardButton:
     return _step_btn(FlowStepAction.CANCEL, FlowPrompts.flow_cancel_label())
 
 
-def _edit_btn() -> InlineKeyboardButton:
-    return _step_btn(FlowStepAction.EDIT, FlowPrompts.edit_label())
+def build_confirm_keyboard() -> InlineKeyboardMarkup:
+    """F2-37: a DM confirmation offers ✅ and ◀ — nothing else.
 
-
-def _confirm_keyboard() -> InlineKeyboardMarkup:
+    ✏️ Исправить is GONE (owner 2026-07-22): typed input is always open in this
+    dialog, so the manager just WRITES and his text IS the correction. A button
+    that only re-opened what was never closed was pure noise."""
     confirm = _step_btn(FlowStepAction.CONFIRM, FlowPrompts.confirm_label())
-    return InlineKeyboardMarkup(
-        inline_keyboard=[[confirm, _edit_btn()], [_cancel_btn()]]
-    )
+    return InlineKeyboardMarkup(inline_keyboard=[[confirm], [_cancel_btn()]])
 
 
-def _cancel_keyboard() -> InlineKeyboardMarkup:
+def build_question_keyboard() -> InlineKeyboardMarkup:
+    """F2-37: a DM question offers ◀ only — the answer is typed, not pressed."""
     return InlineKeyboardMarkup(inline_keyboard=[[_cancel_btn()]])
+
+
+# The engine's own name for the question/idle keyboard (also the thinking
+# placeholder's, F2-44). `build_question_keyboard` is the public spelling.
+_cancel_keyboard = build_question_keyboard
 
 
 def _reply_keyboard(
@@ -272,7 +277,7 @@ def _reply_keyboard(
     if is_confirm:
         if deps.observer_seam is not None:
             return group_confirm_keyboard()
-        return _confirm_keyboard()
+        return build_confirm_keyboard()
     return None if deps.observer_seam is not None else _cancel_keyboard()
 
 
@@ -294,12 +299,6 @@ async def _notify_reply_posted(
             body=body, is_confirm=is_confirm, facts_raw=facts, msg_ids=tuple(msg_ids)
         )
     )
-
-
-def _banner_keyboard(category: ErrorCategory | None) -> InlineKeyboardMarkup:
-    if category in _FATAL_CATEGORIES:
-        return InlineKeyboardMarkup(inline_keyboard=[[_cancel_btn()]])
-    return InlineKeyboardMarkup(inline_keyboard=[[_edit_btn(), _cancel_btn()]])
 
 
 async def append_dialog_msgs(state: FSMContext, msg_ids: list[int]) -> None:
@@ -421,7 +420,9 @@ async def _send_plain(
 async def _send_banner(
     deps: BrainTurnDeps, text: str, category: ErrorCategory | None
 ) -> None:
-    msg = await _send_plain(deps, text, _banner_keyboard(category))
+    # F2-37: a banner's way forward is to write again, its way out is ◀ —
+    # so every category (fatal or not) now wears the same single button.
+    msg = await _send_plain(deps, text, build_question_keyboard())
     await append_dialog_msgs(deps.state, [msg.message_id])
 
 

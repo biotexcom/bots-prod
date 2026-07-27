@@ -118,7 +118,7 @@ def test_appending_marker_line_always_confirms(text: str) -> None:
     assert body == text.rstrip()
 
 
-async def test_confirm_reply_gets_three_buttons(
+async def test_confirm_reply_gets_confirm_and_cancel_only(
     engine_deps: BrainTurnDeps, ctx: ToolContext
 ) -> None:
     await engine_deps.state.set_state(BrainDialogSG.in_dialog)
@@ -138,8 +138,10 @@ async def test_confirm_reply_gets_three_buttons(
         await drain_pending_streams()
     kb = last_send_kwargs(_as_mock(engine_deps.bot))["reply_markup"]
     labels = [b.text for row in kb.inline_keyboard for b in row]
+    # fix-5 F2-37 INVERSION: the DM confirmation is ✅ + ◀. The middle button
+    # (✏️ Исправить) is gone — the manager just writes. Used to assert three.
     assert any("Подтверждаю" in t for t in labels)
-    assert any("Исправить" in t for t in labels)
+    assert not any("Исправить" in t for t in labels)
     assert any("Отмена" in t for t in labels)
     assert await engine_deps.state.get_state() == BrainDialogSG.in_dialog.state
 
@@ -219,7 +221,11 @@ async def test_error_reply_shows_banner_and_reopens_input(
     kwargs = last_send_kwargs(_as_mock(engine_deps.bot))
     kb = kwargs["reply_markup"]
     labels = [b.text for row in kb.inline_keyboard for b in row]
-    assert any("Исправить" in t for t in labels)  # recoverable → ✏️ present
+    # fix-5 F2-37 INVERSION (owner 2026-07-22): ✏️ Исправить is GONE everywhere in
+    # this dialog — a banner's way FORWARD is to write again (typed input is
+    # already open), its way OUT is ◀. Used to assert «Исправить» was present.
+    assert not any("Исправить" in t for t in labels)
+    assert any("Отмена" in t or "Назад" in t for t in labels)
 
 
 async def test_stale_state_discards_answer(

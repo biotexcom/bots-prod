@@ -1,19 +1,34 @@
-"""register_all's shared ✏️ (EDIT) dispatch + the brain-dialog ContentRules
-(Post-work review: both were unasserted — a state-check drift would route the
-brain dialog's Edit into the normalizer review flow, and a dropped ContentRule
-registration would swallow typed input during `normalizing` in dead silence)."""
+"""register_all's shared ✏️ (EDIT) dispatch + the brain-dialog ContentRules.
+
+fix-5 F2-37 changed what this file guards. The brain dialog no longer OFFERS
+✏️ — the manager just writes, and his text IS the correction (owner
+2026-07-22). The shared handler stays for two reasons, both still asserted
+below: the normalizer review flow still uses EDIT, and a manager pressing ✏️ on
+a CACHED brain-dialog keyboard must land somewhere graceful instead of the
+stale-flow notice.
+
+The positive half of the new standard — that plain TEXT after a confirmation is
+accepted as the correction — is pinned by `test_writing_is_the_correction_path`.
+"""
 
 from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State
 from aiogram.fsm.storage.base import StorageKey
 from aiogram.fsm.storage.memory import MemoryStorage
 
 from apps.potential.features.potential_pipeline.handlers import _register_text_states
 from libs.flows.brain_dialog import BrainDialogSG
 from libs.middleware.dialog.content_filter import ContentFilterMiddleware
+
+
+def _state_name(state: State) -> str:
+    """`State.state` is `str | None`; a registered StatesGroup member never is."""
+    assert state.state is not None
+    return state.state
 
 
 def _state() -> FSMContext:
@@ -78,10 +93,24 @@ def test_brain_dialog_states_have_content_rules() -> None:
     mw = ContentFilterMiddleware(default_msg=lambda: "menu")
     _register_text_states(mw)
     rules = mw._rules
-    in_dialog = rules[BrainDialogSG.in_dialog.state]
+    in_dialog = rules[_state_name(BrainDialogSG.in_dialog)]
     assert in_dialog.allowed == frozenset({"text", "photo", "document"})
-    assert BrainDialogSG.normalizing.state in rules
-    assert BrainDialogSG.committing.state in rules
+    assert _state_name(BrainDialogSG.normalizing) in rules
+    assert _state_name(BrainDialogSG.committing) in rules
     # both busy windows block everything typed (content-blocked busy rule)
-    assert "text" not in rules[BrainDialogSG.normalizing.state].allowed
-    assert "text" not in rules[BrainDialogSG.committing.state].allowed
+    assert "text" not in rules[_state_name(BrainDialogSG.normalizing)].allowed
+    assert "text" not in rules[_state_name(BrainDialogSG.committing)].allowed
+
+
+def test_writing_is_the_correction_path() -> None:
+    """F2-37 §1: ✏️ was removed because typed input is ALWAYS open here.
+
+    That claim is only safe while the confirmation state accepts text — if the
+    content rule ever blocked it, removing the button would have stranded the
+    manager with no way to correct anything. This is the guard for the removal.
+    """
+    mw = ContentFilterMiddleware(default_msg=lambda: "menu")
+    _register_text_states(mw)
+    # A brain confirmation leaves the dialog in `in_dialog` (the engine's own
+    # tests pin that), and `in_dialog` takes typed text.
+    assert "text" in mw._rules[_state_name(BrainDialogSG.in_dialog)].allowed
