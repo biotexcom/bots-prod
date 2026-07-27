@@ -1242,3 +1242,31 @@ async def test_double_failure_pages_fallback_send_failed(
         e["event"] == "brain_dialog_fallback_send_failed" and e["log_level"] == "error"
         for e in logs
     )
+
+
+async def test_the_thinking_placeholder_keeps_the_cancel_button(
+    engine_deps: BrainTurnDeps, ctx: ToolContext
+) -> None:
+    """F2-44: the manager is never locked in while the model thinks.
+
+    `_feed_input_body` strips every earlier keyboard before it thinks, so the ◀
+    has to ride the thinking placeholder itself — the engine passes it to
+    `run_once`. Pins the WIRING, not just `_open_placeholder`'s ability to
+    forward a markup (a mutation proved the mechanism test alone stays green
+    with the wiring removed)."""
+    await engine_deps.state.set_state(BrainDialogSG.in_dialog)
+    with patch(
+        "libs.flows.brain_dialog.run_once",
+        AsyncMock(return_value=("Готово", None)),
+    ) as run:
+        await feed_input(
+            engine_deps,
+            prompt="INPUT: x",
+            tool_context=ctx,
+            log_extra={"flow_run_id": "t"},
+        )
+        await drain_pending_streams()
+    assert run.await_args is not None
+    markup = run.await_args.kwargs["route"].placeholder_markup
+    labels = [b.text for row in markup.inline_keyboard for b in row]
+    assert any("Отмена" in t or "Назад" in t for t in labels), labels

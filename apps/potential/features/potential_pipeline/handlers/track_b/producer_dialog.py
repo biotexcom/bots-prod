@@ -632,7 +632,11 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
         )
 
     @router.callback_query(
-        StateFilter(BrainDialogSG.in_dialog),
+        # fix-5 F2-39: `normalizing` joins `in_dialog`. The kill middleware already
+        # stopped the model, but NO handler claimed the click — it fell through to
+        # the stale-flow catch-all and told the manager «Сессия истекла» about a
+        # LIVE dialog. §34: the StateFilter stays adjacent to the step filter.
+        StateFilter(BrainDialogSG.in_dialog, BrainDialogSG.normalizing),
         FlowStepCb.filter(F.step == FlowStepAction.CANCEL),
     )
     @inject

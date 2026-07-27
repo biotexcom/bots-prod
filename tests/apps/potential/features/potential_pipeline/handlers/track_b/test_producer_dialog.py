@@ -819,3 +819,23 @@ async def test_active_stage_enters_dialog(
                 dishka_container=req,
             )
     enter.assert_awaited_once()
+
+
+async def test_cancel_from_the_thinking_state_closes_the_action(
+    state: FSMContext, app_container: AsyncContainer
+) -> None:
+    """F2-39 (BODY half; the registration half lives in
+    `test_cancel_while_thinking.py`): a ◀ pressed while «мозг думает» runs the
+    REAL cancel — the action closes and the manager is never told his live
+    dialog expired. Before fix-5 this click reached no handler at all."""
+    await _seed_entry(state, AsyncMock())
+    await state.set_state(BrainDialogSG.normalizing)
+
+    router = create_producer_dialog_router()
+    handler = _handler(router.callback_query, "on_cancel")
+    cb = _cb()
+    cb.bot = AsyncMock()
+    async with app_container() as req:
+        await handler(cb, state=state, dishka_container=req)
+
+    assert await state.get_state() is None

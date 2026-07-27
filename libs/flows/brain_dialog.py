@@ -685,7 +685,13 @@ async def _turn_task_body(
         tool_context=tool_context,
         capture=capture,
         route=SessionRoute(
-            thread_id=deps.target.thread_id, session_tid=deps.dialog_key
+            thread_id=deps.target.thread_id,
+            session_tid=deps.dialog_key,
+            # fix-5 F2-44: the way OUT stays on screen while the model thinks —
+            # the strip-then-think pass above clears every earlier keyboard, so
+            # without this the manager is locked in for the whole turn. DM only:
+            # a group gets no placeholder at all (F2-47).
+            placeholder_markup=_cancel_keyboard(),
         ),
     )
 
