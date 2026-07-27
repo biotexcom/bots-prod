@@ -265,27 +265,69 @@ Plan». The dry ladder's rule of three is met many times over; T5/T6/T7 each add
 - NEW: `apps/potential/features/potential_pipeline/handlers/confirm_flow.py`.
 - EDIT: the eight files above, to call it.
 
-**Interfaces (produced)**
+**Interfaces (produced)** — AMENDED at Execute 2026-07-27 (see the amendment note below)
 
 ```python
-@dataclass(frozen=True, slots=True)
-class ConfirmFlowSpec:
-    """Everything that differs between two confirm flows — nothing else may."""
-    flow_state: State                 # the flow's own waiting_input state
-    prompt: Callable[[], str]         # per-action text (handlers-potential.md §39)
-    on_save: SaveCallback             # the transactional service call
-    source_render: RenderCallback     # which sub-card CANCEL returns to
+# handlers/confirm_flow.py — the three duplicated handler BODIES, written once.
+SubCardRender = Callable[[Bot, int, PotentialCardData, int], None]
 
-def create_confirm_flow_router(spec: ConfirmFlowSpec) -> Router: ...
+async def cancel_stage1_to_subcard(
+    cb: CallbackQuery, state: FSMContext, card_fetcher: CardFetcher, bot: Bot,
+    *, render: SubCardRender,
+) -> None: ...
+
+async def cancel_stage2_to_subcard(
+    cb: CallbackQuery, state: FSMContext, card_fetcher: CardFetcher, bot: Bot,
+    *, render: SubCardRender,
+) -> None: ...
+
+async def confirm_stage1_to_calendar(
+    cb: CallbackQuery, state: FSMContext, bot: Bot, card_fetcher: CardFetcher,
+    process_manager: ClaudeProcessManager,
+    *, next_state: State, track_context: TrackContext, title_text: str,
+    stash_ru_key: str, stash_uz_key: str,
+    extra_stash: Mapping[str, object] | None = None,
+) -> None: ...
 ```
+
+Every flow file KEEPS its own `@router.callback_query(...)` decorators, its `@inject`
+signature and its registration order — only the handler BODY becomes a delegation. The three
+flows whose sub-card renderer takes a `state=` argument (coke · period · other) add a
+three-line module-level adapter of the `SubCardRender` shape.
+
+**Amendment note (Execute 2026-07-27) — why the sketched interface was replaced.** Reading all
+eight files showed `ConfirmFlowSpec` + `create_confirm_flow_router(spec)` cannot be built as
+written:
+1. **Dishka annotations are static per function.** Each flow's stage-2 save injects a DIFFERENT
+   service (`CokeStopper`, `PeriodCanceller`, `PeriodReschedule`, `OtherRescheduler`,
+   `TreatmentProlonger`, `DoctorRescheduler`, `AnalysisVerdictRecorder`). A single registering
+   factory could reach them only through `container.get()` in business code, which
+   `.claude/rules/dependency-injection.md` §5 forbids. The save therefore stays in the module
+   whose annotation declares it.
+2. **The measured duplication is three handler BODIES, not the whole router.** The step-1 reuse
+   probe reports families of 8 / 7 / 6 — stage-1 CANCEL, stage-1 CONFIRM→calendar, stage-2
+   CANCEL. `stage1_input` and `stage2_calendar_step` are in NO family: they carry per-flow logic
+   (the `existing_text` merge, the conveyor branch, the `prev is None` race arms, per-flow
+   post-save logging). Extracting them would be the speculative abstraction the `dry` ladder
+   forbids.
+
+Net effect on the phase: unchanged. The duplication T5/T6/T7 would multiply is exactly what is
+removed, and `coke_extend_flow.py` (one-stage, entry guard) still joins via the stage-1 helper.
 
 **TDD steps**
 
 1. `uv run python -m tooling.dry.probe.reuse_probe "confirm flow cancel save render sub card"` —
    record the family in the task's commit message.
-2. **Prove the move is pure before touching anything else:** run `/prove-pure-move` over the
-   extraction diff. A confirm flow whose behaviour changes is NOT part of this task — it moves
-   to the task that needs the change (T5/T6/T7).
+2. **Prove the extraction is behaviour-neutral before touching anything else.**
+   `/prove-pure-move` is NOT the instrument here and cannot return `IDENTICAL`: it compares a
+   line MULTISET, and a de-duplication legitimately removes seven copies of a line — the exact
+   inverse of the copy case its own «when NOT to use» §iv describes. The proof for a de-dup is:
+   (a) the full suite green with **zero test edits**;
+   (b) a SET-level comparison (`sort -u` over significant lines, baseline vs now) showing every
+   disappearing line still exists in the shared helper and every new line is delegation plumbing;
+   (c) a per-flow difference table in the commit message naming what each flow keeps and why.
+   A confirm flow whose behaviour changes is NOT part of this task — it moves to the task that
+   needs the change (T5/T6/T7).
 3. Existing tests are the guard: `pytest tests/apps/potential/features/potential_pipeline/handlers/ -q`
    must be green BEFORE and AFTER with **zero test edits**. A test that needs editing means the
    move was not pure — revert and narrow.
@@ -296,8 +338,10 @@ def create_confirm_flow_router(spec: ConfirmFlowSpec) -> Router: ...
    drift-lock's regex is updated IN THIS TASK and its docstring says why.
 
 **Definition of Done**
-- Eight flow files reduced to a `ConfirmFlowSpec` + `create_confirm_flow_router(spec)` call.
-- `/prove-pure-move` reports a clean line-multiset match; no behaviour delta.
+- The three duplicate families are gone: each of the eight flow files delegates its stage-1
+  CANCEL — and, where it has them, its stage-1 CONFIRM→calendar and stage-2 CANCEL — to
+  `handlers/confirm_flow.py`; no flow keeps a private copy.
+- The step-2 proof holds in all three parts (a)+(b)+(c).
 - `pytest tests/` green with zero test-file edits except the §34 drift-lock regex (if needed).
 - `tooling/dry/check.sh` shows the jscpd duplicate-pair count DROP; record before/after numbers
   in the commit message.
@@ -1861,7 +1905,7 @@ DoD runs the FULL suite. DB tests need the always-on container:
 
 ---
 
-## 11. Self-verify (gate — Plan)
+## Self-verify (gate — Plan) — §11
 
 - [x] CONSISTENCY: PASS — every design §4.5 decision has a task (§8 map, both directions);
   terminology matches the code (`TrackLine`, `QuestionState`, `ConduitGates`, `PriorityGroup`)
