@@ -110,6 +110,23 @@ def test_approved_constructs_with_empty_motivation_and_evidence() -> None:
             {"kind": DoctorVerdictKind.PRELIMINARY_APPROVED, "plan": []},
             "analyses step",
         ),
+        # fix-4 plan Clarify #4 (post-work backstop): preliminary ALWAYS
+        # carries the composed intro — a plan step cannot derive it.
+        (
+            {
+                "kind": DoctorVerdictKind.PRELIMINARY_APPROVED,
+                "plan": [
+                    VerdictPlanStep(
+                        order=1,
+                        step="analyses",
+                        text_ru="Досдать ОАК",
+                        text_uz="OAK topshirish",
+                        closing=False,
+                    )
+                ],
+            },
+            "composed summary",
+        ),
     ],
 )
 def test_a_void_verdict_cannot_be_constructed(

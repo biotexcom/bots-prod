@@ -24,7 +24,12 @@ from uuid import uuid4
 import asyncpg
 import stamina
 import structlog
-from aiogram.exceptions import TelegramNetworkError
+from aiogram.exceptions import (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNetworkError,
+    TelegramServerError,
+)
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.storage.base import BaseStorage, StorageKey
 from aiogram.types import ReplyParameters
@@ -82,6 +87,15 @@ if TYPE_CHECKING:
     from libs.templates.claude_banners import ClassifiedError
 
 logger = structlog.get_logger(__name__)
+
+# The F2-62 recreate path's "degrade, never fail" set — transient-complete per
+# error-handling.md §5 (the doctor twin's `_DEGRADE_ERRORS` mirror).
+_RECREATE_DEGRADE = (
+    TelegramBadRequest,
+    TelegramForbiddenError,
+    TelegramNetworkError,
+    TelegramServerError,
+)
 
 # ACCEPTED_STALE: legacy-read only (fix-1 D4) — kept so pre-existing LAB dev
 # trails still count as accepted; NO writer emits it (drift-locked).
@@ -1470,10 +1484,26 @@ class LabIntakeService:
         # branch was the ledger's own complaint. Only a card that EXISTED and
         # went missing is recreated; a send with no board card yet is the
         # normal pre-surface state and belongs to `ensure_surface`.
-        if snapshot.header_message_id is not None and not topic_ok:
-            await self._recreate_card(send, group_id, snapshot, manager, copy="topic")
-        if send.board_message_id is not None and not board_ok:
-            await self._recreate_card(send, group_id, snapshot, manager, copy="board")
+        # Each recreate degrades on its OWN (fix-4 post-work, the doctor twin's
+        # rule): a failed topic recreate must not skip the board one, and a DB
+        # error inside must not blow through the caller.
+        recreates: tuple[tuple[Literal["topic", "board"], bool], ...] = (
+            ("topic", snapshot.header_message_id is not None and not topic_ok),
+            ("board", send.board_message_id is not None and not board_ok),
+        )
+        for copy, lost in recreates:
+            if not lost:
+                continue
+            try:
+                await self._recreate_card(send, group_id, snapshot, manager, copy=copy)
+            except (
+                *_RECREATE_DEGRADE,
+                asyncpg.PostgresError,
+                asyncpg.InterfaceError,
+            ):
+                logger.exception(
+                    "lab_card_copy_recreate_failed", send_id=send.id, copy=copy
+                )
 
     async def _recreate_card(
         self,
@@ -1517,10 +1547,16 @@ class LabIntakeService:
             manager=manager,
         )
         if is_topic:
-            await self._sender.pin_chat_message(
-                group_id, msg.message_id, disable_notification=True
-            )
+            # Bind FIRST: a pin failure must not orphan the fresh post — with
+            # the id unbound, every later sync would recreate yet another
+            # duplicate card instead of reusing this one.
             await self._repo.set_header_message_id(send.id, msg.message_id)
+            try:
+                await self._sender.pin_chat_message(
+                    group_id, msg.message_id, disable_notification=True
+                )
+            except _RECREATE_DEGRADE:
+                logger.exception("lab_card_recreate_pin_failed", send_id=send.id)
         else:
             await self._repo.set_board_message_id(send.id, msg.message_id)
         logger.info(

@@ -37,9 +37,10 @@ class AnalysisCategory(StrEnum):
     OTHER = "other"
 
 
-# The map, slot id → category. Covers all 30 distinct analysis slot ids across
-# the three programs (surrogate 28 non-document analysis slots, + donor's amh /
-# infection_smears / cbc). A new panel item that lands here unmapped falls into
+# The map, slot id → category. Covers every analysis slot id across the three
+# programs (the surrogate non-document analysis slots + donor's amh /
+# infection_smears / cbc — the drift-lock walks them all, so the count lives
+# in the test, not here). A new panel item that lands here unmapped falls into
 # OTHER and pages a WARNING — it must never vanish from a doctor's summary.
 CATEGORY_BY_SLOT: dict[str, AnalysisCategory] = {
     "cbc_esr": AnalysisCategory.BLOOD_URINE,

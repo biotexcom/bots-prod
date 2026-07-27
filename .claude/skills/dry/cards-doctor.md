@@ -9,7 +9,7 @@
 **Card scope:** paths `apps/doctor/services/analysis_categories.py` · verified `c60434a7`
 - **Use when:** anything needs analyses grouped under medical headings (blood and
   urine, hormones, PCR, …) — `AnalysisCategory` (10 + `OTHER`),
-  `CATEGORY_BY_SLOT` (all 30 analysis slot ids of the three programs),
+  `CATEGORY_BY_SLOT` (every analysis slot id of the three programs),
   `CATEGORY_ORDER` (the owner's reading order, `OTHER` last) and
   `category_of(slot_id)`. Authored for the doctor's delivery summary
   (fix-4 F2-55 supplement 2); it is the only such map in the repo.
@@ -26,7 +26,7 @@
 
 ### apps.doctor.services.delivery
 `apps/doctor/services/delivery.py`
-**Card scope:** paths `apps/doctor/services/delivery.py` · verified `ab0e06d6`
+**Card scope:** paths `apps/doctor/services/delivery.py` · verified `5bbf179b`
 - **Use when:** composing or sending a doctor package. `compose_delivery(cs)` is
   the pure composer (one ultrasound message, one analyses message, the
   questionnaire album, an optional text supplement);

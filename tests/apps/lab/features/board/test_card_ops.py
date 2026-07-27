@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import structlog
 from aiogram import Bot
-from aiogram.exceptions import TelegramNotFound
+from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
 from aiogram.types import InlineKeyboardMarkup
 
 from apps.lab.features.board.card_ops import (
@@ -38,6 +38,21 @@ async def test_edit_card_caption_raw_suppresses_edit_errors() -> None:
         e["event"] == "lab_board_edit_failed" and e["log_level"] == "warning"
         for e in logs
     )
+    await sender.stop()
+
+
+async def test_a_not_modified_400_reads_as_landed_not_lost() -> None:
+    """fix-4 F2-62 post-work: the card already shows this content — a benign
+    «message is not modified» must return True, or `_sync_card` re-posts a
+    DUPLICATE card the first time a repeat edit reaches Telegram (post-restart,
+    the GroupSender no-op dedup cache is empty)."""
+    bot = AsyncMock(spec=Bot)
+    bot.edit_message_caption.side_effect = TelegramBadRequest(
+        method=MagicMock(), message="Bad Request: message is not modified"
+    )
+    sender = GroupSender(bot, sleeper=_instant)
+    kb = InlineKeyboardMarkup(inline_keyboard=[])
+    assert await edit_card_caption_raw(sender, -100, 42, "cap", kb) is True
     await sender.stop()
 
 

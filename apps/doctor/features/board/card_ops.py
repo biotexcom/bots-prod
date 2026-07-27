@@ -95,6 +95,15 @@ async def edit_card_caption(
             parse_mode=_CARD_PARSE_MODE,
         )
     except _EDIT_ERRORS as exc:
+        if "message is not modified" in str(exc):
+            # The card already shows exactly this content — the edit LANDED in
+            # every sense that matters. Reporting False here would misread a
+            # benign 400 as a LOST twin and F2-62 would post a duplicate card
+            # (reachable: GroupSender's no-op dedup is in-memory, so the first
+            # repeat edit after a restart reaches Telegram — the heal path's
+            # documented crash window).
+            logger.debug("doctor_board_edit_not_modified", message_id=message_id)
+            return True
         logger.warning(
             "doctor_board_edit_failed", message_id=message_id, error=exc.message
         )

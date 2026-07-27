@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import date
 from types import SimpleNamespace
-from typing import Literal, cast
+from typing import Any, Literal, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import asyncpg
@@ -552,6 +552,73 @@ async def test_a_lost_topic_copy_is_paged_and_recreated(
     assert snap.rounds[-1].board_card_message_id == surface.board_mid  # untouched
 
 
+async def test_a_failed_recreate_never_takes_the_verdict_event_down(
+    db_pool: asyncpg.Pool, cleanup_doctor: None
+) -> None:
+    """fix-4 post-work (silent-failure review): `_recreate_copy` ends with a DB
+    rebind, and asyncpg errors are NOT in the Telegram-only `_DEGRADE_ERRORS`.
+    Unguarded, a rebind failure blew through `commit_verdict_surface`: the
+    VERDICT_COMMITTED event was never written (`has_verdict_committed` False
+    forever → every rebuild re-posts the verdict), and the SIBLING recreate was
+    skipped. Each recreate now degrades on its own."""
+    repo, case, doctor_id = await _seed(db_pool)
+    sender = _sender()
+    svc = await _service(db_pool, doctor_id, sender)
+    surface = await svc.open_case_surface(
+        case=case, cfg=_cfg(), cs=_collected(), girl_name="Girl", manager="A"
+    )
+    await svc.record_round(
+        case.id,
+        send_id=10,
+        round_no=1,
+        board_mid=surface.board_mid,
+        topic_mid=surface.topic_card_mid,
+        posted=[],
+    )
+    # BOTH twins are lost; the FIRST rebind blows up with a DB error.
+    sender.edit_message_caption.side_effect = [
+        TelegramNotFound(method=MagicMock(), message="message to edit not found"),
+        TelegramNotFound(method=MagicMock(), message="message to edit not found"),
+    ]
+    real_apply = DoctorCaseRepository.apply_to_snapshot
+    rebind_calls = 0
+
+    async def _flaky(self: DoctorCaseRepository, case_id: int, fn: Any) -> Any:
+        nonlocal rebind_calls
+        rebind_calls += 1
+        if rebind_calls == 1:  # the topic copy's rebind
+            raise asyncpg.PostgresError("connection blip")
+        return await real_apply(self, case_id, fn)
+
+    with (
+        structlog.testing.capture_logs() as logs,
+        patch.object(DoctorCaseRepository, "apply_to_snapshot", _flaky),
+    ):
+        await svc.commit_verdict_surface(  # must NOT raise
+            case_id=case.id,
+            thread_id=surface.thread_id,
+            verdict=RecordedVerdict(
+                text="Подходит.",
+                kind=DoctorVerdictKind.APPROVED,
+                has_treatment=False,
+                has_analyses=False,
+            ),
+            actor_id=1,
+        )
+
+    failed = [e for e in logs if e["event"] == "doctor_card_copy_recreate_failed"]
+    assert [e["copy"] for e in failed] == ["topic"]  # paged, not swallowed
+    recreated = [e for e in logs if e["event"] == "doctor_card_copy_recreated"]
+    assert [e["copy"] for e in recreated] == ["board"]  # the sibling still ran
+    # …and rebound the CORRECT field: the board id moved to the fresh post,
+    # the topic id stayed on the old (dead) one whose rebind failed.
+    snap = await repo.read_snapshot(case.id)
+    assert snap.rounds[-1].board_card_message_id == recreated[0]["message_id"]
+    assert snap.rounds[-1].topic_card_message_id == surface.topic_card_mid
+    # the whole point: the VERDICT_COMMITTED event still landed
+    assert await repo.has_verdict_committed(case.id, 1) is True
+
+
 async def test_toggle_list_keeps_the_verdict_status_on_a_decided_card(
     db_pool: asyncpg.Pool, cleanup_doctor: None
 ) -> None:
@@ -623,6 +690,24 @@ async def test_toggle_list_renders_the_three_checklist_blocks(
     assert body[2] == "✅ Кровь"
     assert body[3] == "✅ УЗИ малого таза\n✅ Видео УЗИ"
     assert body[4] == "✅ Анкета"
+
+
+def test_a_pre_fix4_header_still_shows_its_flat_checklist() -> None:
+    """fix-4 post-work (mutation-proven gap): every case dispatched BEFORE
+    fix-4 carries `checklist` labels but NO `checklist_entries` — deleting the
+    legacy branch left the whole suite green, yet the first 📋 press on any
+    such card would render an EMPTY checklist. Pin the flat-list fallback."""
+    header = CaseHeader(
+        passport_file_id=None,
+        program="surrogate",
+        girl_name="Girl",
+        passport_name=None,
+        manager=None,
+        checklist=["Кровь", "УЗИ малого таза"],
+        checklist_entries=[],
+    )
+    blocks = DoctorBoardService._checklist_blocks_for(header, None)
+    assert blocks == ("✅ Кровь\n✅ УЗИ малого таза",)
 
 
 async def test_record_round_stamps_the_dispatch_date(
@@ -806,11 +891,12 @@ async def test_record_round_persists_secondary_kind(
     assert snap.rounds[0].kind == RoundKind.SECONDARY
 
 
-async def test_rebuild_reposts_all_rounds_verdicts_and_pins(
+async def test_rebuild_reposts_all_rounds_verdicts_never_pinned(
     db_pool: asyncpg.Pool, cleanup_doctor: None
 ) -> None:
-    """ф6 T10: a swept 2-round decided case rebuilds the FULL history — both
-    round cards (reply-chained), their files, both verdicts, re-pinned."""
+    """ф6 T10 + fix-4 F2-59 §1: a swept 2-round decided case rebuilds the FULL
+    history — both round cards (reply-chained), their files, both verdicts —
+    and only the ANCHORS are pinned; a rebuilt verdict is an ordinary message."""
     repo, case, doctor_id = await _seed(db_pool)
     sender = _sender()
     delivered = AsyncMock(spec=DeliveredRefsRepo)
@@ -876,7 +962,10 @@ async def test_rebuild_reposts_all_rounds_verdicts_and_pins(
     texts = [c.kwargs.get("text") for c in sender.send_message.call_args_list]
     assert "verdict 1" in texts
     assert "verdict 2" in texts
-    assert sender.pin_chat_message.call_count >= 2  # anchors + verdicts pinned
+    # fix-4 post-work (mutation-proven gap): `>= 2` was satisfied by anchor pins
+    # alone, so a reintroduced verdict pin in `_repost_round_verdict` passed
+    # every test. EXACTLY the two anchors are pinned — verdicts never (F2-59 §1).
+    assert sender.pin_chat_message.call_count == 2
 
 
 async def test_open_question_surface_births_the_photo_card_and_one_board_card(
@@ -1136,3 +1225,33 @@ async def test_a_failed_sweep_release_propagates_and_never_degrades(
     ):
         fresh_svc = await _service(db_pool, case.doctor_id, sender)
         await fresh_svc.commit_question_ruling_surface(case_id=case.id, allow=True)
+
+
+def test_caption_budget_boundary_is_exact() -> None:
+    """fix-4 post-work (mutation-proven gap): `<=` → `<` in `_caption_fits`
+    survived — nothing pinned the exact 974-unit budget (1024 − 50 headroom)."""
+    from apps.doctor.services.board_service import _CAPTION_BUDGET, _caption_fits
+
+    assert _caption_fits("и" * _CAPTION_BUDGET) is True
+    assert _caption_fits("и" * (_CAPTION_BUDGET + 1)) is False
+
+
+def test_an_unknown_stored_kind_renders_waiting_and_pages() -> None:
+    """fix-4 post-work (type-design review): a corrupt stored kind is a real
+    defect — it pages the error topic and renders as the WAITING line rather
+    than guessing a verdict (the `_verdict_kind` docstring's own contract;
+    previously the fallback ran in tests with its output never asserted)."""
+    from apps.doctor.features.board.render import doctor_status_line
+    from apps.doctor.repositories.case_repo import CommittedVerdict
+    from apps.doctor.services.board_service import _status_of
+
+    cv = CommittedVerdict(
+        round_no=1, kind="maybe-later", text="т", tail="", glyphs="🟢"
+    )
+    with structlog.testing.capture_logs() as logs:
+        line = _status_of(cv)
+    assert line == doctor_status_line(None, has_treatment=False)
+    assert any(
+        e["event"] == "doctor_verdict_kind_unknown" and e["log_level"] == "error"
+        for e in logs
+    )

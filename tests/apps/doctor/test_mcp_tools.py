@@ -330,10 +330,14 @@ async def test_refuses_without_a_case_in_context() -> None:
     assert any(e["log_level"] == "error" for e in logs)  # the seam lost the case
 
 
-async def test_refuses_an_unknown_kind_naming_the_three() -> None:
+async def test_refuses_an_unknown_kind_naming_all_four() -> None:
+    """fix-4 post-work: `_KINDS` is enum-derived, so the refusal names every
+    kind — incl. `preliminary_approved` (F2-67); a hardcoded 3-member list
+    would silently stop teaching the brain the fourth kind exists."""
     _sink, _repo, _reg, container = _stubs()
     text = _refused(await _tool().run(_args(kind="maybe"), _ctx(container)))
     assert "approved" in text and "cure_first" in text and "rejected" in text
+    assert "preliminary_approved" in text
 
 
 async def test_refuses_when_the_cited_author_is_a_stranger() -> None:

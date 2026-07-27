@@ -122,7 +122,7 @@ def test_conveyor_cure_first_close_shows_remaining_plan() -> None:
 
 
 def test_conveyor_cure_first_plan_suppressed_when_both_remaining() -> None:
-    # Post-work (double-render): when BOTH doctors have remaining steps the
+    # Post-work (double-render): when BOTH doctors have remaining steps,
     # the MERGED plan rides the DOCTOR_2ND line — the DOCTOR_1ST line must
     # NOT also print its own steps (else a step shows twice).
     state = Doctor1stState(

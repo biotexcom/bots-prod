@@ -44,6 +44,15 @@ _THREAD = 42
 _CASE_ID = 11
 
 
+def _pinned_ids(sender: AsyncMock) -> list[int]:
+    """Every message id that reached `pin_chat_message`, however it was passed."""
+    ids: list[int] = []
+    for c in sender.pin_chat_message.await_args_list:
+        ids.extend(a for a in c.args if isinstance(a, int))
+        ids.extend(v for v in c.kwargs.values() if isinstance(v, int))
+    return ids
+
+
 def _registry() -> DoctorRegistry:
     return DoctorRegistry(
         groups=(
@@ -310,6 +319,10 @@ async def test_rebuild_reposts_a_committed_verdict_that_never_reached_the_topic(
     posted = [c.kwargs["text"] for c in sender.send_message.await_args_list]
     assert "Вердикт: не подходит." in posted
     sender.pin_chat_message.assert_awaited()
+    # fix-4 post-work (mutation-proven gap): the generic assert above is
+    # satisfied by the ANCHOR pin alone — pin down that the re-posted verdict
+    # message (888) itself is NEVER pinned on the rebuild path (F2-59 §1).
+    assert 888 not in _pinned_ids(sender)
     # and the anchor keyboard is the decided one — no kind buttons (G6)
     anchor_kb = sender.send_photo.await_args.kwargs["reply_markup"]
     assert [b.text for row in anchor_kb.inline_keyboard for b in row] == ["📋 Список"]
@@ -437,6 +450,9 @@ async def test_a_transient_caption_failure_on_heal_still_records_the_id() -> Non
 
     assert any(e["event"] == "doctor_verdict_repaint_failed" for e in logs)
     repo.apply_to_snapshot.assert_awaited()  # the message id IS recorded
+    # fix-4 post-work: the healed verdict (888) is never pinned either —
+    # reintroducing the pin in `_heal_verdict` passed every test before this.
+    assert 888 not in _pinned_ids(sender)
 
 
 # ---- fix-1 T6: the ONE brain→human formatting boundary (F2-63) ----------------

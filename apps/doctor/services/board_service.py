@@ -21,6 +21,7 @@ from itertools import batched
 from typing import TYPE_CHECKING, Any, Literal
 from uuid import uuid4
 
+import asyncpg
 import structlog
 from aiogram.exceptions import (
     TelegramBadRequest,
@@ -141,7 +142,7 @@ class PostedFile:
     """One file actually posted into the topic — the record_round input."""
 
     file_id: str
-    kind: Literal["photo", "document", "video"]
+    kind: FileKind
     caption: str
     message_id: int
 
@@ -340,14 +341,18 @@ class DoctorBoardService:
                 thread_id=case.topic_thread_id,
                 topic_card_mid=existing.topic_card_message_id,
             )
+        # ONE filter decides what "collected" means: `checklist` is DERIVED
+        # from the typed entries, so the two can never desync (fix-4 post-work,
+        # type-design review).
+        entries = checklist_entries(cs)
         header = CaseHeader(
             passport_file_id=cs.passport_file_id,
             program=cs.program,
             girl_name=girl_name,
             passport_name=cs.passport_name,
             manager=manager,
-            checklist=[s.label_ru for s in cs.slots if s.files],
-            checklist_entries=checklist_entries(cs),
+            checklist=[e.label_ru for e in entries],
+            checklist_entries=entries,
         )
         if snapshot.header is None or snapshot.header.passport_file_id is None:
             # f9 §4.4 (clarify 5): a QUESTION-born case already carries a
@@ -757,7 +762,8 @@ class DoctorBoardService:
         snapshot: DoctorCaseSnapshot,
     ) -> None:
         """ф6 §4.8-7: re-post the FULL history — each round's card (reply-chained
-        in walk order), its files, and its committed verdict (re-pinned). Earlier
+        in walk order), its files, and its committed verdict (an ordinary
+        message — never pinned, F2-59 §1). Earlier
         rounds pass committed=True so their kind buttons never resurrect; only the
         LATEST round keeps its live keyboard, and only its verdict_message_id is
         recorded on the snapshot (the _heal_verdict belt then no-ops)."""
@@ -959,17 +965,16 @@ class DoctorBoardService:
         """Everything the doctor SEES after ✅ (§4.8) — the verdict event is
         already committed, so nothing here may undo it.
 
-        Order is fixed (the verdict record is its own NEW pinned post,
-        independent of the confirm screen — which stays, keyboard-stripped at
-        the press, F2-53 §8): (1) post
-        the verdict record into the topic, (2) pin it, (3) repaint both
-        captions' tails and the topic title, (4) record the message on the
-        snapshot, (5) append the VERDICT_COMMITTED case event (the rebuild's
-        truth).
+        Order is fixed (the verdict record is its own NEW post — an ordinary
+        topic message, never pinned since fix-4 F2-59 §1 — independent of the
+        confirm screen, which stays, keyboard-stripped at the press, F2-53 §8):
+        (1) post the verdict record into the topic, (2) repaint both captions'
+        tails and the topic title, (3) record the message on the snapshot,
+        (4) append the VERDICT_COMMITTED case event (the rebuild's truth).
 
-        Steps 2–3 are pure surface: a failure logs and the chain continues (a
-        doctor who pronounced must not see his verdict "fail" because a pin was
-        refused). Steps 4–5 propagate — losing them would blind the heal path.
+        Step 2 is pure surface: a failure logs and the chain continues (a
+        doctor who pronounced must not see his verdict "fail" over a repaint).
+        Steps 3–4 propagate — losing them would blind the heal path.
         """
         force_ru()
         kind = verdict.kind
@@ -1235,26 +1240,38 @@ class DoctorBoardService:
         # error topic and re-post it, so the two copies converge without a
         # manual UPDATE. `rnd` still points at the old id — the fresh one is
         # persisted right after the post.
-        if not topic_ok:
-            await self._recreate_copy(
-                case_id=case_id,
-                cfg=cfg,
-                thread_id=thread_id,
-                header=header,
-                rnd=rnd,
-                status=status,
-                copy="topic",
-            )
-        if not board_ok:
-            await self._recreate_copy(
-                case_id=case_id,
-                cfg=cfg,
-                thread_id=thread_id,
-                header=header,
-                rnd=rnd,
-                status=status,
-                copy="board",
-            )
+        # Each recreate is guarded on its OWN: `_recreate_copy` ends with a DB
+        # rebind, and an asyncpg error there is NOT in the caller's Telegram-only
+        # `_DEGRADE_ERRORS` — unguarded it would blow through
+        # `commit_verdict_surface` and take the VERDICT_COMMITTED write down
+        # with it (the exact rebuild-duplicates bug that net exists to stop).
+        # A failed recreate must also never skip the SIBLING recreate or the
+        # retitle below; the next repaint retries and pages again.
+        copies: tuple[tuple[Literal["topic", "board"], bool], ...] = (
+            ("topic", not topic_ok),
+            ("board", not board_ok),
+        )
+        for copy, lost in copies:
+            if not lost:
+                continue
+            try:
+                await self._recreate_copy(
+                    case_id=case_id,
+                    cfg=cfg,
+                    thread_id=thread_id,
+                    header=header,
+                    rnd=rnd,
+                    status=status,
+                    copy=copy,
+                )
+            except (
+                *_DEGRADE_ERRORS,
+                asyncpg.PostgresError,
+                asyncpg.InterfaceError,
+            ):
+                logger.exception(
+                    "doctor_card_copy_recreate_failed", case_id=case_id, copy=copy
+                )
         try:
             await self._sender.edit_forum_topic(
                 cfg.tg_group_id,
@@ -1523,8 +1540,8 @@ class DoctorBoardService:
 
         This is also the ONE dispatch-date stamping site (F2-11): the day is
         frozen here, and every card caption reads it back instead of asking the
-        clock again. `dispatch_date` is defaulted so the 10 existing test call
-        sites keep working; the production caller passes it explicitly."""
+        clock again. `dispatch_date` is defaulted so every existing test call
+        site keeps working; the production caller passes it explicitly."""
         stamp = dispatch_date or business_today()
 
         def mutate(snap: DoctorCaseSnapshot) -> DoctorCaseSnapshot:

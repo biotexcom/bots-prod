@@ -322,3 +322,40 @@ async def test_photo_download_failure_falls_back_to_photo_album(
     calls = board.post_to_topic.await_args_list
     assert len(calls) == 2  # document pack + the photo leftover album
     assert [it.kind for it in calls[1].kwargs["items"]] == ["photo"]
+
+
+@pytest.mark.parametrize(
+    "download_error",
+    [
+        GoogleAPIError("gcs 503"),
+        GoogleAuthError("token refresh"),  # type: ignore[no-untyped-call]
+        OSError("disk"),
+    ],
+)
+async def test_document_download_failure_ships_unrenamed(
+    download_error: Exception,
+) -> None:
+    """fix-4 post-work coverage gap: the DOCUMENT mirror of the photo/video
+    fallback tests — each member of the except-tuple degrades to the raw
+    `file_id` in the SAME album (never the photo-leftover route, never an
+    aborted dispatch), and the fallback is paged at WARNING."""
+    import structlog
+
+    board = _board()
+    blob = _FakeBlob()
+    blob.download = AsyncMock(  # type: ignore[method-assign]
+        side_effect=download_error
+    )
+    svc = DoctorDeliveryService(board=board, blob=blob)
+    msg = DeliveryMessage(items=(_doc("d1"), _doc("d2")), caption="Кровь")
+
+    with structlog.testing.capture_logs() as logs:
+        await svc.deliver(cfg=_CFG, case_id=1, thread_id=7, messages=(msg,))
+
+    board.post_to_topic.assert_awaited_once()  # ONE album, nothing rerouted
+    sent = board.post_to_topic.await_args.kwargs["items"]
+    assert [it.file_id for it in sent] == ["d1", "d2"]
+    assert all(it.upload_path is None for it in sent)  # raw ids, un-renamed
+    fallback = [e for e in logs if e["event"] == "doctor_delivery_document_fallback"]
+    assert [e["reason"] for e in fallback] == ["download_failed", "download_failed"]
+    assert all(e["log_level"] == "warning" for e in fallback)

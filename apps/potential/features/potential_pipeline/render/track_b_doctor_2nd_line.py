@@ -70,8 +70,10 @@ def build_doctor_2nd_lines(
             return []
         fmt = format_day_month_short(d, today=today)
         # ф6 §4.2/§4.4-2: a conveyor close carries the plan. When BOTH doctors
-        # still have remaining steps, the DOCTOR_2ND line shows the ATTRIBUTED
-        # merge of everyone's plan; else only its own steps. Legacy 'ok' bare.
+        # still have remaining steps, the DOCTOR_2ND line shows the MERGED
+        # plan of everyone's steps; else only its own. (Until fix-4 the merge
+        # carried per-doctor labels; F2-08 retired them — the merge itself is
+        # unchanged.) Legacy 'ok' bare.
         full_ru = full_uz = ""
         if state.verdict in _CONVEYOR_SUCCESS:
             steps = plan.remaining() if both_remaining else plan.remaining("doctor_2nd")

@@ -92,11 +92,6 @@ class DoctorBoardTemplates:
         return _t(ru="без эхопатологии", uz="exopatologiyasiz")
 
     @staticmethod
-    def blood_header() -> str:
-        """The blood-analyses delivery-caption header."""
-        return _t(ru="Кровь:", uz="Qon:")
-
-    @staticmethod
     def anketa_header() -> str:
         """The анкета delivery-caption header."""
         return _t(ru="Анкета", uz="Anketa")

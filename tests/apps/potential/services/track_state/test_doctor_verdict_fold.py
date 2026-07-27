@@ -213,6 +213,22 @@ def test_unknown_kind_is_ignored_with_warning() -> None:
     assert any(e["event"] == "doctor_1st_unknown_verdict_ignored" for e in logs)
 
 
+def test_unknown_kind_is_ignored_by_the_second_fold_too() -> None:
+    """fix-4 post-work coverage gap: the 2nd fold's guard tuple is the 1st's
+    twin, but only the 1st ever saw a garbage string — a typo dropping a kind
+    from ONLY the doctor_2nd tuple went uncaught."""
+    from structlog.testing import capture_logs
+
+    with capture_logs() as logs:
+        state = compute_doctor_2nd(
+            [_dispatched("donor_verdict"), _verdict(2, "maybe", duty="donor_verdict")],
+            now=_NOW,
+        )
+    assert state.kind is TrackBStageKind.ACTIVE  # still the blue wait
+    assert state.awaiting_conclusion is True
+    assert any(e["event"] == "doctor_2nd_unknown_verdict_ignored" for e in logs)
+
+
 def test_render_smoke_bare_green_and_red_lines() -> None:
     ok = compute_doctor_1st([_dispatched(), _verdict(2, "approved")], now=_NOW)
     lines = build_doctor_1st_lines(ok, TreatmentState(), _NOW)

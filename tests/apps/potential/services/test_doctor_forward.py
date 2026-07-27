@@ -235,3 +235,30 @@ async def test_sink_does_not_forward(
     await sink.doctor_verdict(_record(cid, kind=kind, program=program))
     await drain_pending_dispatch_tasks()
     dispatch.forward_donor_slice.assert_not_awaited()
+
+
+async def test_sweep_never_forwards_a_rejected_verdict(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    """fix-4 post-work coverage gap: the sweep's kind list is positively tested
+    for all three non-rejects, but nothing proved `rejected` stays OUT of the
+    belt (the reject→donor-try forward is `record_donor_answer`'s job, a
+    different route entirely)."""
+    cid = await _seed_contact(test_pool, "surrogate_donor")
+    await _seed_primary_send(test_pool, cid, 10)
+    await test_pool.execute(
+        "INSERT INTO call_bot.candidate_events "
+        "(contact_id, event_type, payload, created_by, created_at) "
+        "VALUES ($1,'doctor_verdict',$2,0, now() - interval '5 minutes')",
+        cid,
+        {
+            "duty": "surrogate_verdict",
+            "kind": "rejected",
+            "program": "surrogate_donor",
+            "motivation": "анемия",
+            "plan": [],
+        },
+    )
+    svc = DoctorDispatchService(test_pool, _dispatcher())
+    await svc.run_sweep_once()
+    assert await _donor_rows(test_pool, cid) == []

@@ -223,6 +223,19 @@ class DoctorVerdictRecord:
         ):
             msg = "preliminary_approved without an analyses step is a bare approved"
             raise ValueError(msg)
+        # fix-4 plan Clarify #4: the case-2 accordion ALWAYS opens with an
+        # explicit «▎Предварительно подходит.» intro no plan step can derive —
+        # the composed summary is mandatory for preliminary, both languages.
+        # The tool boundary (`mcp_tools`) enforces it first; this is the same
+        # second-writer backstop its sibling invariants above already have.
+        if self.kind is DoctorVerdictKind.PRELIMINARY_APPROVED and not (
+            (self.composed_ru or "").strip() and (self.composed_uz or "").strip()
+        ):
+            msg = (
+                "preliminary_approved without its composed summary "
+                "shows the manager nothing"
+            )
+            raise ValueError(msg)
 
 
 type PreEntryAnswer = Literal["yes", "no"]

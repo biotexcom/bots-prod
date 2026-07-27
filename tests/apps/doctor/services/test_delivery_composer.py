@@ -469,3 +469,53 @@ def test_secondary_round_skips_anketa() -> None:
     secondary = compose_delivery(_set(a, anketa), round_kind="secondary")
     assert any("Анкета" in m.caption for m in primary)
     assert not any("Анкета" in m.caption for m in secondary)
+
+
+def test_a_non_pelvic_scan_gets_no_endometrium_warning() -> None:
+    """fix-4 post-work (mutation-proven gap): `expects_pelvic` hardcoded True
+    survived the suite — a kidneys-only pack would carry a false clinical
+    «⚠️ … не указаны» warning it has no business showing (F2-58 check 8 is
+    DEFINED on the pelvic scan only)."""
+    slot = _us("us_kidneys", "УЗИ почек", files=[_file("b1")])
+    caption = compose_delivery(_set(slot))[0].caption
+    assert "не указан" not in caption
+
+
+def test_two_files_in_one_slot_wear_the_suffixed_names_end_to_end() -> None:
+    """clarify #9 through the REAL composer, not just the pure function: the
+    second file of one slot rides as «label (2).ext»."""
+    slot = _analysis(
+        "cbc_esr", "ОАК+СОЭ", files=[_file("a1"), _file("a2")], parameters=()
+    )
+    msgs = compose_delivery(_set(slot))
+    names = [it.display_filename for m in msgs for it in m.items]
+    assert names == ["ОАК+СОЭ.pdf", "ОАК+СОЭ (2).pdf"]
+
+
+def test_a_deviating_slot_is_not_repeated_inside_its_own_category() -> None:
+    """The cross-category exclusion is proven elsewhere; this pins the riskier
+    SAME-category shape — a deviating slot beside a normal sibling of the same
+    category appears exactly once in the summary."""
+    clean = _analysis(
+        "cbc_esr", "ОАК+СОЭ", files=[_file("a1")], parameters=(_norm("Hb"),)
+    )
+    high = _analysis(
+        "urinalysis",
+        "Общий анализ мочи",
+        files=[_file("a2")],
+        parameters=(
+            CollectedParameter(
+                name="Белок",
+                value="1.2",
+                unit="г/л",
+                reference="0–0.1",
+                flag="above",
+            ),
+        ),
+    )
+    caption = compose_delivery(_set(clean, high))[0].caption
+    lines = caption.split("\n")
+    assert lines[0] == "🩸 <b>Анализы</b> — 2 позиции ⚠️ 1 отклонение"
+    assert lines[1] == "⚠️ <b>Белок: 1.2 г/л</b> — норма 0–0.1"  # the ⚠️ leads
+    assert lines[2] == "<b>Кровь и моча:</b> ОАК+СОЭ"  # sibling stays listed
+    assert "Общий анализ мочи" not in caption  # never re-listed in its category

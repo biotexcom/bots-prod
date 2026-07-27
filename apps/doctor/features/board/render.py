@@ -274,11 +274,21 @@ def verdict_glyphs(
     kind: DoctorVerdictKind, *, has_treatment: bool, has_analyses: bool
 ) -> str:
     """The topic-title glyphs of a decided case (parent §4.6-3): `approved` wears
-    the green circle plus what the plan asks for; `cure_first` wears the plan
-    only — no circle until he actually approves her; `rejected` is the red one."""
-    if kind is DoctorVerdictKind.REJECTED:
-        return "🔴"
-    parts = "🟢" if kind is DoctorVerdictKind.APPROVED else ""
+    the green circle plus what the plan asks for; `cure_first` and
+    `preliminary_approved` wear the plan only — no circle until he actually
+    approves her for real (the F2-68 case-2 nine-state table, owner's own);
+    `rejected` is the red one. EXHAUSTIVE (`assert_never`) like its two
+    siblings: a 5th verdict kind must fail to type-check here, not fall
+    through circle-less."""
+    match kind:
+        case DoctorVerdictKind.REJECTED:
+            return "🔴"
+        case DoctorVerdictKind.APPROVED:
+            parts = "🟢"
+        case DoctorVerdictKind.CURE_FIRST | DoctorVerdictKind.PRELIMINARY_APPROVED:
+            parts = ""
+        case _:
+            assert_never(kind)
     if has_treatment:
         parts += "🤒"
     if has_analyses:

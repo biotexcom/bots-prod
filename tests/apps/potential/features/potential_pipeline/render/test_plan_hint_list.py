@@ -130,3 +130,28 @@ def test_idle_row_carries_plan_hint() -> None:
     )
     text = build_list_text(data, today=_TODAY)
     assert "пересдать мазок." in text
+
+
+def test_plan_hint_for_row_merges_both_doctors_without_attribution() -> None:
+    """fix-4 F2-08 through the LIST-row call site (the plan's own T6 step 4
+    test, shipped at post-work): steps from BOTH doctors merge into one hint —
+    ONE icon per type, no per-doctor labels, treatment before analyses."""
+    from apps.potential.features.potential_pipeline.render.formatting import (
+        plan_hint_for_row,
+    )
+
+    row = _row(
+        analyses=AnalysesState(
+            kind=TrackBStageKind.ACTIVE, appointment_date=date(2026, 7, 20), send_id=1
+        ),
+        verdict_plan=VerdictPlanState(
+            steps=(
+                _step(1, "analyses", "doctor_1st", "пересдать мазок."),
+                _step(1, "treatment", "doctor_2nd", "курс железа."),
+                _step(2, "analyses", "doctor_2nd", "ОАК контроль."),
+            )
+        ),
+    )
+    hint_ru, _hint_uz = plan_hint_for_row(row)
+    assert hint_ru == "🤒 курс железа.\n🧪 пересдать мазок.\nОАК контроль."
+    assert "врач" not in hint_ru  # F2-08: attribution labels retired

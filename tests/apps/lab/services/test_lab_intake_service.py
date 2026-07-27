@@ -322,6 +322,66 @@ async def test_a_lost_lab_twin_is_paged_and_recreated(
     assert fresh.header_message_id not in (None, 99)  # rebound to the new card
 
 
+async def test_a_recreate_pin_failure_still_binds_the_fresh_card(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    """fix-4 post-work (silent-failure review): the fresh post is bound BEFORE
+    the pin — a pin refusal (no rights, transient) must not orphan the card, or
+    every later sync would post yet another duplicate."""
+    import structlog
+    from aiogram.exceptions import TelegramForbiddenError, TelegramNotFound
+
+    svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
+    await repo.set_header_message_id(send_id, 99)
+    await repo.set_topic_thread(send_id, 500, restored=False, created_by=0)
+    snap = await repo.read_snapshot(send_id)
+    svc._bot.edit_message_caption.side_effect = TelegramNotFound(
+        method=MagicMock(), message="message to edit not found"
+    )
+    svc._bot.pin_chat_message.side_effect = TelegramForbiddenError(
+        method=MagicMock(), message="not enough rights"
+    )
+
+    with structlog.testing.capture_logs() as logs:
+        await svc._sync_card(send_id, group_id=-100, snapshot=snap)  # no raise
+
+    assert any(e["event"] == "lab_card_recreate_pin_failed" for e in logs)
+    fresh = await repo.read_snapshot(send_id)
+    assert fresh.header_message_id not in (None, 99)  # bound despite the pin
+
+
+async def test_a_failed_topic_recreate_never_skips_the_board_one(
+    make_intake_service: Callable[..., Awaitable[Any]],
+) -> None:
+    """fix-4 post-work (silent-failure review): each recreate degrades on its
+    own — a topic recreate that dies must still let the board twin recover."""
+    import structlog
+    from aiogram.exceptions import TelegramBadRequest, TelegramNotFound
+
+    svc, repo, send_id = await make_intake_service(LabProgram.DONOR)
+    await repo.set_board_message_id(send_id, 42)
+    await repo.set_header_message_id(send_id, 99)
+    await repo.set_topic_thread(send_id, 500, restored=False, created_by=0)
+    snap = await repo.read_snapshot(send_id)
+    # BOTH twins are lost; the topic RE-POST itself then dies
+    svc._bot.edit_message_caption.side_effect = TelegramNotFound(
+        method=MagicMock(), message="message to edit not found"
+    )
+    svc._bot.send_photo.side_effect = [
+        TelegramBadRequest(method=MagicMock(), message="thread is gone"),
+        MagicMock(message_id=777),
+    ]
+
+    with structlog.testing.capture_logs() as logs:
+        await svc._sync_card(send_id, group_id=-100, snapshot=snap)  # no raise
+
+    failed = [e for e in logs if e["event"] == "lab_card_copy_recreate_failed"]
+    assert [e["copy"] for e in failed] == ["topic"]
+    fresh_send = await repo.get(send_id)
+    assert fresh_send is not None
+    assert fresh_send.board_message_id == 777  # the sibling still recovered
+
+
 async def test_run_operator_gets_no_stage_hook(
     make_intake_service: Callable[..., Awaitable[Any]],
 ) -> None:
