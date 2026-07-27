@@ -63,7 +63,7 @@ from libs.flows.topic_turns import (
     TurnOutcome,
 )
 from libs.llm.capture.model import DialogMeta
-from libs.llm.engine.claude_process_manager import MODEL_SONNET
+from libs.llm.engine.claude_process_manager import MODEL_OPUS
 from libs.llm.mcp.registry import ToolContext
 from libs.models.enums import Surface
 from libs.telegram.group_sender import GroupSender
@@ -301,7 +301,7 @@ async def _lab_observer_seam(
         surface="lab",
         contact_id=int(data["contact_id"]) if data.get("contact_id") else None,
         topic=(key.chat_id, key.thread_id),
-        model=MODEL_SONNET,
+        model=MODEL_OPUS,
         trigger_span=TriggerSpan(
             from_message_id=lines[0].message_id,
             to_message_id=lines[-1].message_id,

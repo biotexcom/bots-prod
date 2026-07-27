@@ -1,4 +1,5 @@
-"""TreatmentNormalizerProvider — treatment normalizer runs on Sonnet 5."""
+"""TreatmentNormalizerProvider — every normalizer surface runs on Opus 5
+(owner 2026-07-27: Opus 5 everywhere)."""
 
 from __future__ import annotations
 
@@ -32,15 +33,15 @@ def test_regular_normalizer_can_run_opus() -> None:
     assert mgr._model == MODEL_OPUS
 
 
-def test_both_providers_wire_sonnet() -> None:
-    # All normalization runs on Sonnet 5 (fix-2b §4.1, owner 2026-07-07; QA alone
-    # stays Opus). The model choice lives in build_normalizer_config; assert (a)
-    # the builder pins model=MODEL_SONNET and (b) BOTH providers construct via it
-    # under the two conduit surfaces.
+def test_both_providers_wire_opus() -> None:
+    # Every brain surface runs on Opus 5 (owner 2026-07-27: «везде просто Опус 5»,
+    # supersedes fix-2b §4.1 Sonnet). The model choice lives in
+    # build_normalizer_config; assert (a) the builder pins model=MODEL_OPUS and
+    # (b) BOTH providers construct via it under the two conduit surfaces.
     builder_src = Path("libs/llm/engine/normalizer_surface.py").read_text()
     assert "def build_normalizer_config(" in builder_src
-    assert "model=MODEL_SONNET" in builder_src
-    assert "model=MODEL_OPUS" not in builder_src  # no surface here regressed to Opus
+    assert "model=MODEL_OPUS" in builder_src
+    assert "model=MODEL_SONNET" not in builder_src  # no surface regressed to Sonnet
 
     prov_src = Path("apps/potential/providers/normalizer.py").read_text()
     assert prov_src.count("build_normalizer_config(") == 2

@@ -25,7 +25,7 @@ from libs.doctor_link import CandidateDoctorSink, CaseHistoryReader
 from libs.files.capture import FileCaptureService
 from libs.lab_link import LabDispatcher
 from libs.llm.engine.claude_pool import DoctorOperatorPool, LabOperatorPool
-from libs.llm.engine.claude_process_manager import DENY_ALL_FS, MODEL_SONNET
+from libs.llm.engine.claude_process_manager import DENY_ALL_FS, MODEL_OPUS
 from libs.llm.engine.normalizer_surface import SURFACES, surface_config
 from libs.models.enums import Surface
 from libs.providers.claude_pools import ClaudePoolProvider
@@ -158,7 +158,7 @@ async def test_surface_row_is_equality_pinned(settings: Settings) -> None:
             str(ai / "common/rules/refusal-tone.md"),
         )
         assert cfg.output_language == "ru"
-        assert cfg.model == MODEL_SONNET
+        assert cfg.model == MODEL_OPUS
         assert cfg.memory_namespace == "doctor"  # ф5а D6: keyed session memory
         assert cfg.disallowed_tools == DENY_ALL_FS
         assert cfg.tools == ""

@@ -39,13 +39,13 @@ def test_unregistered_surface_raises() -> None:
         surface_config(Surface.LAB_OPERATOR)
 
 
-def test_document_reader_config_uses_sonnet() -> None:
-    from libs.llm.engine.claude_process_manager import MODEL_SONNET
+def test_document_reader_config_uses_opus() -> None:
+    from libs.llm.engine.claude_process_manager import MODEL_OPUS
 
     pool = ClaudePool("lab", asyncio.Semaphore(2))
     cfg = build_document_reader_config(brain_dir="/x", lab_pool=pool)
-    # fix-2b §4.1: the Claude VISION manager runs Sonnet 5 (frontier vision).
-    assert cfg.model == MODEL_SONNET
+    # owner 2026-07-27: Opus 5 everywhere (vision incl.).
+    assert cfg.model == MODEL_OPUS
     assert cfg.surface is Surface.DOCUMENT_READER
     assert cfg.memory is False
 
@@ -62,9 +62,9 @@ def test_lab_operator_config() -> None:
     assert cfg.output_language == "uz"
     assert cfg.tools == ""  # no SDK built-ins; MCP tools only
     assert cfg.memory is False  # context rebuilt from the DB snapshot each call
-    from libs.llm.engine.claude_process_manager import MODEL_SONNET
+    from libs.llm.engine.claude_process_manager import MODEL_OPUS
 
-    assert cfg.model == MODEL_SONNET  # fix-2b §4.1 (owner 2026-07-07)
+    assert cfg.model == MODEL_OPUS  # owner 2026-07-27: Opus 5 everywhere
 
 
 def test_document_reader_config_denies_write_tools() -> None:
@@ -94,7 +94,7 @@ def test_lab_operator_config_folds_messaging_and_denies_read() -> None:
 
 
 def test_build_normalizer_config_shape_manager() -> None:
-    from libs.llm.engine.claude_process_manager import DENY_ALL_FS, MODEL_SONNET
+    from libs.llm.engine.claude_process_manager import DENY_ALL_FS, MODEL_OPUS
     from libs.llm.engine.normalizer_surface import build_normalizer_config
 
     pool = ClaudePool("default", asyncio.Semaphore(2))
@@ -106,7 +106,7 @@ def test_build_normalizer_config_shape_manager() -> None:
     assert cfg.pool is pool
     assert cfg.memory is True
     assert cfg.memory_namespace == "norm"
-    assert cfg.model == MODEL_SONNET
+    assert cfg.model == MODEL_OPUS
     assert cfg.tools == ""
     assert cfg.output_language is None
     assert cfg.disallowed_tools == DENY_ALL_FS
