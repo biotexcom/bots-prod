@@ -300,12 +300,20 @@ guarding it.
 ### 4.5 fix-5 — manager card & four cases (internal split: two Execute tracks)
 
 **Track A — card machine:** F2-65 buttons never removed (closed action = RED + human-toast
-with reason; full stop keeps 3 live buttons; f9 §4.8 3-button branch deleted); age gates
+with reason; full stop keeps 3 live buttons; f9 §4.8 3-button branch deleted; F2-65 §3's
+«спросить врача-1 „может быть донором?"» branch is SUPERSEDED by role separation — that
+ask now runs as a case-3 transition to the DONOR doctor, the door machine reads recorded
+verdicts only, no doctor-1 donor gate); age gates
 with passport-over-anketa (existing `program_age_block.py`) + NEW age PINNED at process
 entry (anchor = the active cycle's send-to-lab moment; re-entry re-pins; birthday
-mid-process closes nothing; daily recompute only pre-process); F2-37 DM dialog: ✏️
+mid-process closes nothing; daily recompute only pre-process; the pinned age is the
+PASSPORT age — the send runs on the passport, so a later passport cannot normally
+contradict the pin; BELT, owner 2026-07-27 «паспорт закрывает»: if a passport surfacing
+mid-process DOES reveal an over-limit age → full stop immediately, the pin shields
+birthdays, never a discovered truth); F2-37 DM dialog: ✏️
 removed, ◀ eternal on every live brain message, buttons only on the LAST reply, ❓ icon
-gone (+ update memory `feedback_passport_lab_standard_buttons`); F2-39 ◀ during «мозг
+gone (memory `feedback_passport_lab_standard_buttons` ALREADY updated 2026-07-22 — no
+fix-5 task); F2-39 ◀ during «мозг
 думает» = real cancel (kill exists; add the `normalizing`-state handler; «Сессия истекла»
 only for truly dead buttons); F2-44 ◀ never removed on the girl card (incl. thinking);
 F2-43 lab no-show keeps both analysis buttons GREEN until the manager closes with a
@@ -346,7 +354,9 @@ pre-analysis questions close the action into the accordion — never a DM messag
 **owner 2026-07-26: the OPEN question line carries the same growing day counter as the
 doctor wait line** — «🔵 🥼 23 июл. вопрос врачу 7 дн.», no counter on the ask day,
 mirroring `waiting_conclusion` / `waiting_conclusion_days` in shape — today
-`build_question_line` shows the bare ask date forever;
+`build_question_line` shows the bare ask date forever; the line text is «вопрос врачу» in
+EVERY question state, open and closed — supersedes F2-68 case-1's «ждём вердикт» tail
+(§4.6 row);
 **owner 2026-07-26, verbatim: «всегда без исключений одно действие в списке»** — the
 list renders EXACTLY ONE action line per girl, by hierarchy, NO exceptions: the f9
 «open question always visible» rule (clarify 11, `_append_question_line` riding beside
@@ -358,31 +368,44 @@ within-rung by date, senior rung wins — «если второй врач по 
 fix-5»):**
 - a question is NOT its own action when the asked performer already has an ACTIVE line
   for the girl — it drops into that line's accordion; the answer lands there too, as
-  «Вопрос: … / Ответ: …» with NO role tag (supersedes f9's «(врач)» clinician tail in
-  `question_answer_full`); the host line's colour is untouched (a 🟡 waiting-for-girl
-  lab line stays 🟡);
-- ONE line per performer, always; a question gets its OWN line only when the asked
-  performer has no active business with the girl (scout ask to the donor doctor while
-  doctor-1 reviews → a 🥼🥼 question line beside the 🥼 wait line — different performers);
-- **UNIVERSAL LAW (owner 2026-07-27, «так ведёт себя любое действие — неважно, другое,
-  ДИФ, вылет»):** ANY entity's line — doctor, lab, ДИФ, вылет, кока, другое, question —
-  shows ONLY its CURRENT state; a new action rewrites the line AND its accordion WHOLE
-  (a closed verdict displaced by a new question disappears from the surface — «вердикт
-  пропадает, я прав»). An open question during an ACTIVE wait is part of that current
-  state and rides its accordion (the rule above). Displaced content is never lost: it is
-  `candidate_events` history, the brain remembers it in full and retells on ask — this
-  is already the folds' latest-wins contract, the question flow joins it with no
-  exception;
-- verdict lands while the question is unanswered → the performer's line STAYS
-  «🔵 … вопрос врачу N дн.», its accordion shows the QUESTION ONLY — the verdict is in
-  history, NOT in this accordion; the answer arrives → «🟢 … вопрос врачу» with
-  «Вопрос: / Ответ:» in the accordion; the verdict returns to the line whenever the
-  question stops being the newest state; mirror for the lab (result collected + question
-  unanswered → the line stays the 🔵 question);
+  «Вопрос: … / Ответ: …» with NO role tag ANYWHERE `question_answer_full` renders (own
+  line, host accordion, 💤 winner — supersedes f9's «(врач)» clinician tail); the host
+  line's colour is untouched (a 🟡 waiting-for-girl lab line stays 🟡);
+- ONE line per performer, always — the CARD model; the LIST still renders exactly ONE
+  ladder winner per girl, no exceptions. A question gets its OWN line only when the
+  asked performer has no active business with the girl (scout ask to the donor doctor
+  while doctor-1 reviews → on the CARD a 🥼🥼 question line beside the 🥼 wait line —
+  different performers; the LIST picks one by the ladder);
+- **TWO histories (owner 2026-07-27, FINAL — «вопрос во время действия держит его
+  открытым; вопрос после закрытия — новое действие, которое перезаписывает»):**
+  **История А — the question was asked WHILE the performer's action was open:** the
+  question keeps the action OPEN — a landed verdict does NOT close it while the answer
+  is owed. Stages: (1) ask → the wait line unchanged, question in its accordion;
+  (2) verdict lands, question unanswered → the line becomes «🔵 … вопрос врачу N дн.»
+  (ask date; counter = days since the ask, the owner's counter rule) and its accordion
+  shows the VERDICT IN FULL (bold label + prescriptions) with the open question below —
+  the manager never loses the verdict; (3) the answer arrives → the action closes
+  WHOLE: the normal verdict line (colour and date of the verdict) whose accordion is
+  the verdict on top and «Вопрос: / Ответ:» below. Mirror for the lab (result collected
+  + question unanswered → the blue question line with the result readable in the
+  accordion);
+  **История Б — the question was asked AFTER the action closed:** it is a NEW action
+  and REWRITES the line whole — the owner's UNIVERSAL LAW («так ведёт себя любое
+  действие — неважно, другое, ДИФ, вылет»): any entity's line shows only its CURRENT
+  state, the displaced verdict leaves the surface into `candidate_events` history and
+  the brain retells it on ask. Open → «🔵 … вопрос врачу N дн.»; answered → «можно» 🟢
+  / «нельзя» 🔴 (F2-68 case-1 + shipped `_CIRCLE_BY_KIND`), accordion «Вопрос: /
+  Ответ:»; as the newest closed state it holds the line until anything newer lands; a
+  girl with nothing open falls to 💤 whose winner may be this ruling (f9 §4.10 idle
+  rule unchanged). The plan hints (ф6 §4.3-E, untouched) keep riding under the girl's
+  list row throughout, so prescriptions stay reachable even inside История Б's question
+  window;
 - NEW FEATURE «вопрос лаборатории» — formal question→answer mirroring the doctor one:
   girl-bound ask rides the active 🧪 line's accordion; no active lab line → own line
-  «🔵 🧪 … вопрос лаборатории N дн.», answered → 🟢 with the answer in the accordion; a
-  NON-girl question goes to the lab's GENERAL topic and never touches cards;
+  «🔵 🧪 … вопрос лаборатории N дн.» ranking at the 🧪 ANALYSES rung of the ladder
+  (owner-confirmed: a lab question is the same kind of action as analyses); answered →
+  🟢 with the answer in the accordion; a NON-girl question goes to the lab's GENERAL
+  topic and never touches cards;
 - the day counter lives on a question LINE only — a question inside an accordion has no
   counter, the host line counts its own days;
 - history: every question/answer is a `candidate_events` row — accordions show the
@@ -420,8 +443,8 @@ F2-67 «УПРОЩЕНИЕ» kept by F2-68); F2-59 manager side (verdict accordi
 the outcome in full — «Подходит» / «Подходит и лечение» / «Подходит и досдача» /
 «Предварительно подходит» / «Сначала лечение» / «Не подходит» — the doctor's words and
 prescriptions follow below in regular font, each plan paragraph keeping its icon (🤒/🧪);
-identical on card and list (F2-41 parity); the mechanism — render bolds the label vs the
-brain writes it bold — is the Plan's choice; (2) plan-paragraph ORDER confirmed as the
+identical on card and list (F2-41 parity); the RENDER bolds the label — code, since fix
+phases 1–5 stay code-only (the brain-writes-bold branch is off the table); (2) plan-paragraph ORDER confirmed as the
 code renders today: 🤒 treatment ABOVE 🧪 analyses — supersedes F2-68 case-2's «всё
 вместе: анализы выше лечения», see §4.6); F2-67 residue: rejected cases never re-approved,
 brain never switches programs/dispatches (enforced by tool gating — proposals only).
@@ -473,9 +496,10 @@ brains, fixing only what the runs prove defective.
 | F2-21 (placeholder via GroupSender) vs F2-47 (no placeholders in groups) | Groups: placeholder REMOVED (F2-47 wins). F2-21 residue: remaining raw group sends → GroupSender. DM unchanged. |
 | F2-67 route vs F2-68 | F2-68 главнее (ledger already marks F2-67 replaced): doctor's answer → accordion, not a DM message; question = the entry to the new program's doctor; «предварительно подходит» only on incomplete panels. |
 | F2-65 §5 treatment-via-doctor-1 vs F2-67 «УПРОЩЕНИЕ» vs F2-68 case 4 | Each doctor owns HIS treatment; `_both_doctors_flight` rare chain retires. |
-| F2-59 §2 verdict accordion vs F2-68 §2.3 formats | F2-68's exact formats win; F2-59 keeps «accordion everywhere / never pinned / stored live texts». |
+| F2-59 §2 verdict accordion vs F2-68 §2.3 formats | F2-68's exact formats win; F2-59 keeps «accordion everywhere / never pinned / stored live texts». AMENDED 2026-07-27: the owner's BOLD verdict-label opener (§4.5) is ADDED ON TOP of F2-68 §2.3 — where an F2-68 example opens without a label («Сначала лечение» opens straight with the 🤒 paragraph), the bold label line is inserted above it. |
+| F2-68 case-1 «ждём вердикт» line tail vs the owner's 2026-07-26 counter ruling | The question line reads «вопрос врачу N дн.» in EVERY state — F2-68 case-1's «ждём вердикт» tail is superseded; closed question states keep the «вопрос врачу» text with 🟢/🔴 per the answer (История Б) or close into the verdict line (История А). |
 | F2-53 §8 «bot messages never deleted» vs delete-at-press cleanup (`collect_dialog_screen_ids`) | New mechanism: buttons are LIFTED, messages stay; delete-at-press + ✅/✏️/◀ cards retire in fix-2. Dev stands may hold in-flight old-style proposals at deploy — drain/expire them (prod is empty pre-big-bang). |
-| F2-37 vs memory `feedback_passport_lab_standard_buttons` (✅/✏️/◀ standard) | Owner replaced the standard 2026-07-22: ✅/◀ + always-writable; memory updated in fix-5. |
+| F2-37 vs memory `feedback_passport_lab_standard_buttons` (✅/✏️/◀ standard) | Owner replaced the standard 2026-07-22: ✅/◀ + always-writable; memory ALREADY updated 2026-07-22 — no fix-5 task. |
 | F2-32 vs fix-2a «eager topic» item 6 | Owner re-scoped: fix-2a was about BUTTON speed (kept); eager-create-at-send retires. Spec synced in fix-3. |
 | F2-40 vs `general-board.md` «[📂 Mavzu] iff topic_created» | Closed sends lose the button; spec row updated in fix-3. |
 | F2-16(a) engine reorder vs F2-46(2) displaced-CONFIRM tolerance | One implementation in fix-1 item 5 (parse-first, then tolerance, then display-strip). |
