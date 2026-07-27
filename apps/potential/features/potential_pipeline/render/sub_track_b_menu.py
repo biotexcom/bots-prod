@@ -24,6 +24,7 @@ from apps.potential.features.potential_pipeline.render.header import (
     build_main_card_header,
 )
 from apps.potential.features.potential_pipeline.render.main_card import (
+    analyses_owes_reason,
     build_pending_identity_part,
 )
 from apps.potential.features.potential_pipeline.render.program_line import (
@@ -35,6 +36,7 @@ from apps.potential.features.potential_pipeline.render.track_line import (
 from apps.potential.features.potential_pipeline.templates.track_b_menu import (
     TrackBMenuTemplates,
 )
+from apps.potential.models.analyses_state import AnalysesState
 from apps.potential.models.card_data import PotentialCardData
 from apps.potential.models.enums import TrackBStageKind
 from libs.core.timezone import business_today
@@ -51,6 +53,15 @@ def _stage_btn_style(kind: TrackBStageKind) -> ButtonStyle:
     if kind == TrackBStageKind.ACTIVE:
         return "success"
     return "primary"
+
+
+def _analyses_btn_style(analyses: AnalysesState) -> ButtonStyle:
+    """F2-43: the analyses stage button follows the main card — a lab no-show the
+    manager has not yet closed with a reason keeps it GREEN
+    (`analyses_owes_reason`). Icon named in words: the drift-lock greps prose."""
+    if analyses_owes_reason(analyses):
+        return "success"
+    return _stage_btn_style(analyses.kind)
 
 
 def _doctor_2nd_btn_style(
@@ -104,7 +115,7 @@ def build_sub_track_b_menu_keyboard(
     analyses_btn = styled_button(
         analyses_label,
         AnalysesMenuSub(action=AnalysesMenuAction.ANALYSES).pack(),
-        style=_stage_btn_style(card.analyses.kind),
+        style=_analyses_btn_style(card.analyses),
     )
     doctor_1st_label = TrackBMenuTemplates.btn_doctor_1st()
     if card.unseen_doctor_msgs > 0:

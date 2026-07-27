@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Generator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 from aiogram.types import InlineKeyboardButton
@@ -21,6 +21,7 @@ from apps.potential.models.doctor_2nd_state import Doctor2ndState
 from apps.potential.models.enums import (
     CardMode,
     EventType,
+    ReasonCode,
     TrackBStageKind,
     TrackStateKind,
 )
@@ -159,6 +160,30 @@ class TestS32ColorRules:
         card = _mk_card()
         btn = _track_b_btn(card)
         assert btn.style == "primary"
+
+    def test_lab_no_show_keeps_the_button_green(self) -> None:
+        """F2-43: the lab's «не пришла» is a bare FACT, not the end of the action
+        — the manager still owes the reason, so the button stays GREEN until he
+        closes it himself."""
+        card = _mk_card(
+            analyses=AnalysesState(
+                kind=TrackBStageKind.CLOSED_NEGATIVE,
+                closed_reason_code=ReasonCode.LAB_NO_SHOW.value,
+                closed_at=date(2026, 7, 22),
+            ),
+        )
+        assert _track_b_btn(card).style == "success"
+
+    def test_manager_reasoned_close_turns_the_button_blue(self) -> None:
+        """…and once he HAS closed it with a reason, the action is really over."""
+        card = _mk_card(
+            analyses=AnalysesState(
+                kind=TrackBStageKind.CLOSED_NEGATIVE,
+                closed_reason_code=ReasonCode.NO_SHOW.value,
+                closed_at=date(2026, 7, 22),
+            ),
+        )
+        assert _track_b_btn(card).style == "primary"
 
     def test_doctor_rejected_card_keeps_a_red_track_b_button(self) -> None:
         # fix-5 F2-65 INVERTS f9 §4.8: a d1 reject keeps the whole grid, so the

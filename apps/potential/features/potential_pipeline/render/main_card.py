@@ -31,8 +31,14 @@ from apps.potential.features.potential_pipeline.templates.analysis_templates imp
 from apps.potential.features.potential_pipeline.templates.main_card import (
     MainCardTemplates,
 )
+from apps.potential.models.analyses_state import AnalysesState
 from apps.potential.models.card_data import PotentialCardData
-from apps.potential.models.enums import CardMode, TrackBStageKind, TrackStateKind
+from apps.potential.models.enums import (
+    CardMode,
+    ReasonCode,
+    TrackBStageKind,
+    TrackStateKind,
+)
 from apps.potential.models.period_enums import CokeKind, PeriodKind
 from apps.potential.models.track_state import OtherTrackState
 from apps.potential.services.program_age_block import conduit_gates_for_card
@@ -238,6 +244,19 @@ def _compute_other_style(
     return "primary"
 
 
+def analyses_owes_reason(analyses: AnalysesState) -> bool:
+    """F2-43: the lab's bare-fact auto-close is NOT the end of the action —
+    the manager still owes the no-show reason, so the buttons stay green.
+
+    The ONE predicate both analysis-button sites read (norm 2): the main card's
+    track-B button and the medicine menu's analyses stage button. (Icons named in
+    words on purpose — `test_no_hardcoded_action_icons` greps prose too.)"""
+    return (
+        analyses.kind is TrackBStageKind.CLOSED_NEGATIVE
+        and analyses.closed_reason_code == ReasonCode.LAB_NO_SHOW.value
+    )
+
+
 def _is_track_b_any_stage_active(card: PotentialCardData) -> bool:
     return TrackBStageKind.ACTIVE in (
         card.analyses.kind,
@@ -260,7 +279,8 @@ def compute_track_b_btn_style(
     sees a LIVE girl."""
     if track_c.kind == TrackStateKind.OTHER_ACTIVE:
         return "danger"
-    if _is_track_b_any_stage_active(card):
+    # F2-43: an unreasoned lab no-show still OWES the manager an action.
+    if _is_track_b_any_stage_active(card) or analyses_owes_reason(card.analyses):
         return "success"
     if anketa_incomplete:
         return "danger"
