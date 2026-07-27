@@ -198,6 +198,8 @@ async def test_prolong_treatment(
             "new_end_date": "2026-05-15",
             "full_ru": "ещё неделя",
             "full_uz": "yana 1 hafta",
+            # F2-33: the payload gained the display flag.
+            "important": True,
             "original_lang": "uz",
             "normalized_by_llm": True,
         },
@@ -304,6 +306,8 @@ async def test_reschedule_doctor_writes_action_extended(
             "new_scheduled_date": "2026-06-20",
             "full_ru": "Заболела",
             "full_uz": "Kasal bo'ldi",
+            # F2-33: the payload gained the display flag.
+            "important": True,
         },
         created_by=9,
     )

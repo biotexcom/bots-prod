@@ -289,6 +289,11 @@ class AnalysisService:
                 "new_end_date": new_end_date.isoformat(),
                 "full_ru": full_ru,
                 "full_uz": full_uz,
+                # F2-33: the words are ALWAYS stored; this flag alone decides
+                # whether the card shows them. Code can only judge «he typed
+                # something» — fix-6 gives the brain the say, and the reader's
+                # legacy fallback keeps old events rendering unchanged.
+                "important": bool(full_ru.strip()),
                 "original_lang": original_lang,
                 "normalized_by_llm": normalized_by_llm,
             },
@@ -320,6 +325,11 @@ class AnalysisService:
                 "new_end_date": new_end_date.isoformat(),
                 "full_ru": full_ru,
                 "full_uz": full_uz,
+                # F2-33: the words are ALWAYS stored; this flag alone decides
+                # whether the card shows them. Code can only judge «he typed
+                # something» — fix-6 gives the brain the say, and the reader's
+                # legacy fallback keeps old events rendering unchanged.
+                "important": bool(full_ru.strip()),
             },
             created_by=telegram_id,
         )
@@ -474,6 +484,11 @@ class AnalysisService:
                 "new_scheduled_date": new_scheduled_date.isoformat(),
                 "full_ru": full_ru,
                 "full_uz": full_uz,
+                # F2-33: the words are ALWAYS stored; this flag alone decides
+                # whether the card shows them. Code can only judge «he typed
+                # something» — fix-6 gives the brain the say, and the reader's
+                # legacy fallback keeps old events rendering unchanged.
+                "important": bool(full_ru.strip()),
             },
             created_by=telegram_id,
         )

@@ -101,6 +101,8 @@ async def test_reschedule_other(service: OtherService, writer: AsyncMock) -> Non
         "new_end_date": "2026-05-15",
         "full_ru": "",
         "full_uz": "",
+        # F2-33: the payload gained the display flag.
+        "important": False,
     }
 
 

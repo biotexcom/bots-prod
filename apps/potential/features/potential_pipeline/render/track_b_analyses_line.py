@@ -40,13 +40,16 @@ def _active_line(state: AnalysesState, today: date) -> TrackLine:
     assert state.appointment_date is not None  # guarded by the caller
     circle = status_circle(state.appointment_date, today)
     fmt = format_date_with_relative(_ICON, state.appointment_date, today)
-    # C8: the accordion gate (extension_count > 0) is REMOVED — the
-    # brain-composed dispatch fact-sheet shows whenever non-empty.
+    # C8 removed the old `extension_count > 0` gate so the brain-composed
+    # dispatch fact-sheet shows whenever non-empty; F2-33 keeps that and adds the
+    # one exception — a reason explicitly marked UNIMPORTANT stays in the archive
+    # but off the card. Legacy and brain-written payloads carry no flag and fall
+    # back to «non-empty», so C8's behaviour is unchanged for them.
     return TrackLine(
         sort_date=state.appointment_date,
         text=f"{circle} {fmt}",
-        full_ru=state.full_ru,
-        full_uz=state.full_uz,
+        full_ru=state.full_ru if state.reason_important else "",
+        full_uz=state.full_uz if state.reason_important else "",
     )
 
 

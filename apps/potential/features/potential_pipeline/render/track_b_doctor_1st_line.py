@@ -65,13 +65,14 @@ def build_doctor_1st_lines(
         fmt = format_date_with_relative(
             ActionIcon.DOCTOR_1ST.value, state.scheduled_date, today, warn=True
         )
-        # Reschedule reason quoted only after a reschedule (analyses pattern).
+        # F2-33: the accordion follows IMPORTANCE, not a reschedule counter —
+        # the words are stored either way, only worth-showing decides display.
         return [
             TrackLine(
                 sort_date=state.scheduled_date,
                 text=f"{circle} {fmt}",
-                full_ru=state.full_ru if state.extension_count > 0 else "",
-                full_uz=state.full_uz if state.extension_count > 0 else "",
+                full_ru=state.full_ru if state.reason_important else "",
+                full_uz=state.full_uz if state.reason_important else "",
             )
         ]
 

@@ -40,6 +40,12 @@ class AnalysesState:
     closed_at: date | None = None
     closed_reason_code: str | None = None
     full_ru: str = ""
+    # F2-33: does this reason belong on the CARD? The words are stored either
+    # way — the archive must never lose a manager's formulation — and only this
+    # flag decides whether the accordion shows them. Defaults TRUE so an absent
+    # flag means «show it», mirroring the reader's legacy fallback: hiding is
+    # something a writer must ASK for, never something silence causes.
+    reason_important: bool = True
     full_uz: str = ""
     closed_event_id: int = 0
     # 1d receive (§D-4.2): the lab send this stage is anchored to (kept on a

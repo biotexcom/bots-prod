@@ -18,6 +18,8 @@ class Doctor1stState:
     extension_count: int = 0
     # ACTIVE = reschedule reason; CLOSED_NEGATIVE = rejection reason (never coexist)
     full_ru: str = ""
+    # F2-33 — see AnalysesState.reason_important.
+    reason_important: bool = True
     full_uz: str = ""
     closed_event_id: int = 0
     # ф4: the conveyor blue «ждём заключение» wait (SENT_TO_DOCTOR fold branch).

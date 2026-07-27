@@ -23,6 +23,9 @@ from apps.potential.models.analyses_state import AnalysesState, Deviation
 from apps.potential.models.candidate_event import CandidateEvent
 from apps.potential.models.enums import EventType, ReasonCode, TrackBStageKind
 from apps.potential.services.track_state.analysis import EventChain, parse_iso_date
+from apps.potential.services.track_state.reason_flags import (
+    reason_is_important,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -144,6 +147,7 @@ def compute_analyses(  # noqa: C901, PLR0912, PLR0915
                 appointment_event_id=ev.id,
                 is_retake=bool(p.get("is_retake", False)),
                 full_ru=str(p.get("full_ru", "")),
+                reason_important=reason_is_important(p),
                 full_uz=str(p.get("full_uz", "")),
                 # 1d §D-4.2: the lab-milestone anchor — receive events land
                 # only on the ACTIVE stage of the SAME send.
@@ -224,6 +228,7 @@ def compute_analyses(  # noqa: C901, PLR0912, PLR0915
                 is_retake=state.is_retake,
                 extension_count=state.extension_count + 1,
                 full_ru=str(p.get("full_ru", "")),
+                reason_important=reason_is_important(p),
                 full_uz=str(p.get("full_uz", "")),
             )
 
@@ -277,6 +282,7 @@ def compute_analyses(  # noqa: C901, PLR0912, PLR0915
                     closed_at=closed_at,
                     closed_reason_code=ReasonCode.NO_SHOW.value,
                     full_ru=str(p.get("full_ru", "")),
+                    reason_important=reason_is_important(p),
                     full_uz=str(p.get("full_uz", "")),
                     closed_event_id=ev.id,
                 )
@@ -301,6 +307,7 @@ def compute_analyses(  # noqa: C901, PLR0912, PLR0915
                 closed_at=closed_at,
                 closed_reason_code=rc,
                 full_ru=str(p.get("full_ru", "")),
+                reason_important=reason_is_important(p),
                 full_uz=str(p.get("full_uz", "")),
                 closed_event_id=ev.id,
             )

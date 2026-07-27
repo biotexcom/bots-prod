@@ -19,6 +19,9 @@ from apps.potential.models.doctor_1st_state import Doctor1stState
 from apps.potential.models.enums import EventType, TrackBStageKind
 from apps.potential.services.track_state.analysis import EventChain, parse_iso_date
 from apps.potential.services.track_state.doctor_dispatch_fold import send_id_int
+from apps.potential.services.track_state.reason_flags import (
+    reason_is_important,
+)
 from libs.core.timezone import TASHKENT
 
 logger = structlog.get_logger(__name__)
@@ -38,6 +41,7 @@ def _apply_analysis_result(
             closed_at=closed_at,
             verdict="rejected",
             full_ru=str(p.get("full_ru", "")),
+            reason_important=reason_is_important(p),
             full_uz=str(p.get("full_uz", "")),
             closed_event_id=ev.id,
         )
@@ -86,6 +90,7 @@ def _apply_extended(
         scheduled_event_id=ev.id,
         extension_count=state.extension_count + 1,
         full_ru=str(p.get("full_ru", "")),
+        reason_important=reason_is_important(p),
         full_uz=str(p.get("full_uz", "")),
     )
 

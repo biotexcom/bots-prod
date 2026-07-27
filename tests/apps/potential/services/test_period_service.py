@@ -111,6 +111,8 @@ async def test_reschedule_waiting(
         "new_expected_date": "2026-04-28",
         "full_ru": "",
         "full_uz": "",
+        # F2-33: the payload gained the display flag.
+        "important": False,
     }
 
 
