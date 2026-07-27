@@ -189,11 +189,6 @@ def test_btn_save_uz(uz_lang: None) -> None:
     assert ArchiveFlowTemplates.btn_save() == "✅ Saqlash"
 
 
-def test_btn_edit_uz(uz_lang: None) -> None:
-    _ = uz_lang
-    assert ArchiveFlowTemplates.btn_edit() == "✏️ To'g'irlash"
-
-
 def test_confirm_card_uz_differs_from_ru(uz_lang: None) -> None:
     _ = uz_lang
     uz = ArchiveFlowTemplates.confirm_card(archived_iso="2026-04-25", reason="rsn")
@@ -240,7 +235,6 @@ def test_all_translatable_methods_uz_differs_from_ru(uz_lang: None) -> None:
         ArchiveFlowTemplates.popup_has_children(),
         ArchiveFlowTemplates.text_prompt(),
         ArchiveFlowTemplates.btn_save(),
-        ArchiveFlowTemplates.btn_edit(),
         ArchiveFlowTemplates.btn_back_to_list(),
         ArchiveFlowTemplates.popup_already_archived(),
         ArchiveFlowTemplates.popup_archive_failed(),
@@ -263,7 +257,6 @@ def test_all_translatable_methods_uz_differs_from_ru(uz_lang: None) -> None:
         ArchiveFlowTemplates.popup_has_children(),
         ArchiveFlowTemplates.text_prompt(),
         ArchiveFlowTemplates.btn_save(),
-        ArchiveFlowTemplates.btn_edit(),
         ArchiveFlowTemplates.btn_back_to_list(),
         ArchiveFlowTemplates.popup_already_archived(),
         ArchiveFlowTemplates.popup_archive_failed(),

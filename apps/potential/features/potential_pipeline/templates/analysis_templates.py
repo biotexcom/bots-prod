@@ -184,10 +184,6 @@ class AnalysesCancelTemplates:
         return _t(ru="✅ Сохранить", uz="✅ Saqlash")
 
     @staticmethod
-    def btn_edit() -> str:
-        return _t(ru="✏️ Исправить", uz="✏️ To'g'irlash")
-
-    @staticmethod
     def btn_cancel() -> str:
         return _t(ru="◀ Отмена", uz="◀ Bekor qilish")
 
@@ -257,10 +253,6 @@ class VerdictTreatmentTemplates:
         return _t(ru="✅ Сохранить", uz="✅ Saqlash")
 
     @staticmethod
-    def btn_edit() -> str:
-        return _t(ru="✏️ Исправить", uz="✏️ To'g'irlash")
-
-    @staticmethod
     def btn_cancel() -> str:
         return _t(ru="◀ Отмена", uz="◀ Bekor qilish")
 
@@ -325,10 +317,6 @@ class VerdictRejectedTemplates:
     @staticmethod
     def btn_save() -> str:
         return _t(ru="✅ Сохранить", uz="✅ Saqlash")
-
-    @staticmethod
-    def btn_edit() -> str:
-        return _t(ru="✏️ Исправить", uz="✏️ To'g'irlash")
 
     @staticmethod
     def btn_cancel() -> str:
@@ -411,10 +399,6 @@ class TreatmentProlongTemplates:
         return _t(ru="✅ Сохранить", uz="✅ Saqlash")
 
     @staticmethod
-    def btn_edit() -> str:
-        return _t(ru="✏️ Исправить", uz="✏️ To'g'irlash")
-
-    @staticmethod
     def btn_cancel() -> str:
         return _t(ru="◀ Отмена", uz="◀ Bekor qilish")
 
@@ -479,10 +463,6 @@ class TreatmentCancelTemplates:
     @staticmethod
     def btn_save() -> str:
         return _t(ru="✅ Сохранить", uz="✅ Saqlash")
-
-    @staticmethod
-    def btn_edit() -> str:
-        return _t(ru="✏️ Исправить", uz="✏️ To'g'irlash")
 
     @staticmethod
     def btn_cancel() -> str:

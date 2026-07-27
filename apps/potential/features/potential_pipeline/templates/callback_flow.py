@@ -79,10 +79,6 @@ class CallbackFlowTemplates:
     def btn_save() -> str:
         return _t(ru="✅ Сохранить", uz="✅ Saqlash")
 
-    @staticmethod
-    def btn_edit() -> str:
-        return _t(ru="✏️ Исправить", uz="✏️ To'g'irlash")
-
     # --- Final confirmation card ("Вернули в обзвон") ---
 
     @staticmethod

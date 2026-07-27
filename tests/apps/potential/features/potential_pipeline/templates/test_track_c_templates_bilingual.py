@@ -138,7 +138,6 @@ def test_other_flow_templates_bilingual() -> None:
 def test_other_flow_buttons_bilingual() -> None:
     for cb in (
         OtherFlowTemplates.btn_save,
-        OtherFlowTemplates.btn_edit,
         OtherFlowTemplates.btn_cancel,
     ):
         ru, uz = _both(cb)
@@ -151,7 +150,6 @@ def test_other_cancel_templates_bilingual() -> None:
         OtherCancelTemplates.prompt,
         OtherCancelTemplates.manual_prompt,
         OtherCancelTemplates.btn_save,
-        OtherCancelTemplates.btn_edit,
         OtherCancelTemplates.btn_cancel,
     ):
         ru, uz = _both(nullary)
