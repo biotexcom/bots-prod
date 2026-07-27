@@ -364,11 +364,21 @@ fix-5»):**
 - ONE line per performer, always; a question gets its OWN line only when the asked
   performer has no active business with the girl (scout ask to the donor doctor while
   doctor-1 reviews → a 🥼🥼 question line beside the 🥼 wait line — different performers);
+- **UNIVERSAL LAW (owner 2026-07-27, «так ведёт себя любое действие — неважно, другое,
+  ДИФ, вылет»):** ANY entity's line — doctor, lab, ДИФ, вылет, кока, другое, question —
+  shows ONLY its CURRENT state; a new action rewrites the line AND its accordion WHOLE
+  (a closed verdict displaced by a new question disappears from the surface — «вердикт
+  пропадает, я прав»). An open question during an ACTIVE wait is part of that current
+  state and rides its accordion (the rule above). Displaced content is never lost: it is
+  `candidate_events` history, the brain remembers it in full and retells on ask — this
+  is already the folds' latest-wins contract, the question flow joins it with no
+  exception;
 - verdict lands while the question is unanswered → the performer's line STAYS
-  «🔵 … вопрос врачу N дн.» with the verdict already readable in its accordion (bold
-  label + prescriptions + the open question); the answer arrives → the line flips to the
-  verdict colour and the answer is appended under the verdict in the accordion; mirror
-  for the lab (result collected + question unanswered → the line stays the 🔵 question);
+  «🔵 … вопрос врачу N дн.», its accordion shows the QUESTION ONLY — the verdict is in
+  history, NOT in this accordion; the answer arrives → «🟢 … вопрос врачу» with
+  «Вопрос: / Ответ:» in the accordion; the verdict returns to the line whenever the
+  question stops being the newest state; mirror for the lab (result collected + question
+  unanswered → the line stays the 🔵 question);
 - NEW FEATURE «вопрос лаборатории» — formal question→answer mirroring the doctor one:
   girl-bound ask rides the active 🧪 line's accordion; no active lab line → own line
   «🔵 🧪 … вопрос лаборатории N дн.», answered → 🟢 with the answer in the accordion; a
