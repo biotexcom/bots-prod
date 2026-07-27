@@ -40,7 +40,9 @@ incl. `preliminary_approved`, scout asks carry her analyses when they exist.
   both title as «🧪 Фамилия И.») is ACCEPTED — owner in chat 2026-07-27,
   «оставляем как есть», shown the rendered list — never re-raise it.
 - Stage-model policy (owner 2026-07-27, `agent-models.md` table): phase-scoped Design on
-  Opus 5 + ultracode · Plan/Execute Opus 5 + xhigh + fast · Post-work on Fable.
+  Opus 5 + ultracode · **Plan/Execute Opus 5 + xhigh** · Post-work on Fable. (Fast mode is
+  GONE from the policy — owner 2026-07-27 `0fb8ae06`: it needs usage credits our org disables,
+  so it never applied. Do not re-introduce it.)
 - Plan decisions the executor inherits (full reasoning in the plan's clarify log §2):
   the blue-state audit covers doctor-1 / doctor-2 / analyses — treatment does NOT diverge ·
   the one-open-question belt becomes per-PERFORMER, not per girl · F2-37 is DM-only, groups
