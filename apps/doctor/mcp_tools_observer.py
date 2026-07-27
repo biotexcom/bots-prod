@@ -44,7 +44,7 @@ from libs.flows.observer_proposals import (
     RelayOutPayload,
     build_strip_keyboard_cb,
 )
-from libs.llm.engine.claude_process_manager import MODEL_SONNET
+from libs.llm.engine.claude_process_manager import MODEL_OPUS
 from libs.llm.engine.document_reader import DocumentReaderService
 from libs.llm.mcp.registry import (
     AssistantTool,
@@ -493,7 +493,7 @@ async def _run_propose_relay(args: dict[str, Any], ctx: ToolContext) -> ToolResu
             summary=valid.text_ru.splitlines()[0][:200],
             payload=payload,
             trigger_span=None,
-            model=MODEL_SONNET,
+            model=MODEL_OPUS,
             designated_presser=presser,
             presser_criterion=criterion,
             presser_rationale=valid.press_rationale,

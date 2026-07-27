@@ -16,7 +16,7 @@ from libs.llm.capture.recorder import DialogRecorder
 from libs.llm.engine.claude_pool import DEFAULT_POOL
 from libs.llm.engine.claude_process_manager import (
     DENY_ALL_FS,
-    MODEL_SONNET,
+    MODEL_OPUS,
     _read_brain,
 )
 from libs.providers.claude_pools import ClaudePoolProvider
@@ -63,11 +63,11 @@ async def test_normalizer_provider_injects_brain_and_deny_list(
     mgr = await container.get(NormalizerProcessManager)
     assert mgr._system_prompt is not None  # brain injected, not legacy
     assert mgr._disallowed == DENY_ALL_FS
-    # fix-2b §4.1 (owner 2026-07-07): both manager surfaces run Sonnet 5.
-    # NOTE (C11): the model pin documents the Sonnet lock; it can no longer
+    # owner 2026-07-27: every brain surface runs Opus 5 («везде просто Опус 5»).
+    # NOTE (C11): the model pin documents the Opus lock; it can no longer
     # catch a dropped cfg.model forward (the class default IS sonnet) — the
     # _pool / _tools pins below still guard the forwarding.
-    assert mgr._model == MODEL_SONNET
+    assert mgr._model == MODEL_OPUS
     assert mgr._pool is DEFAULT_POOL
     assert mgr._tools == ""
     from libs.llm.engine.normalizer_surface import SURFACES
@@ -96,8 +96,8 @@ async def test_treatment_normalizer_provider_injects_brain_and_deny_list(
     mgr = await container.get(TreatmentNormalizerProcessManager)
     assert mgr._system_prompt is not None
     assert mgr._disallowed == DENY_ALL_FS
-    # Same Sonnet-lock pin as the regular normalizer (fix-2b §4.1; C11).
-    assert mgr._model == MODEL_SONNET
+    # Same Opus-lock pin as the regular normalizer (owner 2026-07-27; C11).
+    assert mgr._model == MODEL_OPUS
     assert mgr._pool is DEFAULT_POOL
     assert mgr._tools == ""
     from libs.llm.engine.normalizer_surface import SURFACES

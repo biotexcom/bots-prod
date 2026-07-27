@@ -54,7 +54,7 @@ from libs.flows.topic_turns import (
     TurnOutcome,
 )
 from libs.llm.capture.model import DialogMeta
-from libs.llm.engine.claude_process_manager import MODEL_SONNET
+from libs.llm.engine.claude_process_manager import MODEL_OPUS
 from libs.llm.mcp.registry import MessageId, TelegramUserId, ToolContext
 from libs.models.enums import Surface
 from libs.telegram.group_sender import GroupSender
@@ -302,7 +302,7 @@ def build_doctor_batch_runner(container: AsyncContainer) -> TopicBatchRunner:
                 surface=dialog.observer_surface(topic),
                 contact_id=topic.case.contact_id,
                 topic=(key.chat_id, key.thread_id),
-                model=MODEL_SONNET,
+                model=MODEL_OPUS,
                 trigger_span=TriggerSpan(
                     from_message_id=entries[0][1].message_id,
                     to_message_id=entries[-1][1].message_id,

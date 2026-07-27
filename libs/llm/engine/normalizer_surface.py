@@ -26,7 +26,7 @@ from libs.llm.engine.claude_pool import ClaudePool
 from libs.llm.engine.claude_process_manager import (
     DENY_ALL_FS,
     DENY_WRITE_EXEC,
-    MODEL_SONNET,
+    MODEL_OPUS,
     ClaudeModel,
 )
 from libs.llm.engine.redis_session_store import Surface as MemoryNamespace
@@ -42,7 +42,7 @@ class SurfaceConfig:
     output_language: Literal["ru", "uz"] | None
     tools: str  # SDK built-in preset: "" none · "default" all · "WebSearch"
     pool: ClaudePool  # default vs lab
-    model: ClaudeModel = MODEL_SONNET  # fix-2b §4.1: Sonnet 5 default (greppable)
+    model: ClaudeModel = MODEL_OPUS  # owner 2026-07-27: Opus 5 everywhere (greppable)
     # Named shared fragments appended after the brain's own rules (DRY common/).
     common: tuple[str, ...] = ()
     # qa per-project plugin roots; empty for the single-brain surfaces.
@@ -89,7 +89,7 @@ def build_document_reader_config(
         output_language=None,
         tools="default",
         pool=lab_pool,
-        model=MODEL_SONNET,  # fix-2b §4.1: Sonnet 5 frontier vision (passports)
+        model=MODEL_OPUS,  # owner 2026-07-27: Opus 5 everywhere (vision incl.)
         disallowed_tools=DENY_WRITE_EXEC,  # Read ALLOWED — the vision tool
     )
 
@@ -111,7 +111,7 @@ def build_lab_operator_config(
         output_language="uz",
         tools="",
         pool=operator_pool,
-        model=MODEL_SONNET,  # fix-2b §4.1 (owner 2026-07-07)
+        model=MODEL_OPUS,  # owner 2026-07-27: Opus 5 everywhere
         common=common_paths,
         disallowed_tools=DENY_ALL_FS,
     )
@@ -136,7 +136,7 @@ def build_doctor_operator_config(
         output_language="ru",
         tools="",
         pool=operator_pool,
-        model=MODEL_SONNET,
+        model=MODEL_OPUS,  # owner 2026-07-27: Opus 5 everywhere
         common=common_paths,
         disallowed_tools=DENY_ALL_FS,
         memory_namespace="doctor",  # ф5а D6: the doctor holds session memory now
@@ -163,9 +163,9 @@ def build_normalizer_config(
         tools="",  # no SDK built-ins
         pool=claude_pool,  # == DEFAULT_POOL (behaviour preserved)
         memory_namespace="norm",  # one memory per manager-person
-        model=MODEL_SONNET,  # fix-2b §4.1 (owner 2026-07-07): Sonnet 5 on the
-        # reasoning surfaces; escape hatch = revert THIS builder to MODEL_OPUS
-        # if per-surface acceptance shows a quality drop
+        model=MODEL_OPUS,  # owner 2026-07-27: Opus 5 everywhere (supersedes
+        # fix-2b §4.1 Sonnet default); the Конвейер-5 bake-off is the final
+        # pre-prod check of this choice
         common=common,  # shared fragments (1c: conductor + dialog-output)
         disallowed_tools=DENY_ALL_FS,
     )
