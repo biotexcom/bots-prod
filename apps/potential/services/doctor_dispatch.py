@@ -18,7 +18,7 @@ import html as _html
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
-from typing import Any, TypeVar, cast
+from typing import Any, NamedTuple, TypeVar, cast
 from uuid import uuid4
 
 import asyncpg
@@ -190,6 +190,14 @@ async def drain_pending_dispatch_tasks() -> None:
     pending = _DISPATCH_TASKS | _FORWARD_TASKS
     if pending:
         await asyncio.gather(*pending, return_exceptions=True)
+
+
+class QuestionPackage(NamedTuple):
+    """What a doctor-bound QUESTION carries beside the card + passport (F2-68
+    case-1). Both members empty = a girl with no workup, the original shape."""
+
+    send_id: int | None
+    supplement: str
 
 
 class DoctorDispatchService:
@@ -542,7 +550,7 @@ class DoctorDispatchService:
             )
             return True
 
-    async def question_package(self, contact_id: int) -> tuple[int | None, str]:
+    async def question_package(self, contact_id: int) -> QuestionPackage:
         """fix-5 F2-68 case-1: what a doctor-bound QUESTION carries beside the
         card + passport — `(send_id, supplement)`.
 
@@ -563,10 +571,10 @@ class DoctorDispatchService:
             EventType.ANALYSES_COLLECTED.value,
         )
         if send_id is None:
-            return None, ""
+            return QuestionPackage(None, "")
         verdict = await self._latest_d1_verdict_payload(contact_id)
         supplement = "" if verdict is None else await self._build_supplement(verdict)
-        return send_id, supplement
+        return QuestionPackage(send_id, supplement)
 
     async def _build_supplement(self, verdict_payload: dict[str, Any]) -> str:
         """The doctor-2 «Заключение 1-го врача» text (§4.6-9) — the doctor's own

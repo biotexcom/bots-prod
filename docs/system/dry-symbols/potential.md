@@ -1,13 +1,13 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 26befaa4 · symbols 1016 · documented 230 · undocumented 786 -->
+<!-- generated: f88e7408 · symbols 1017 · documented 231 · undocumented 786 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
 `action_word(icon) -> str` · `apps/potential/services/report/templates/detail.py:64`
 
 ## active
-`active_circle(due, today) -> str` — Circle for an ACTIVE stage sub-card: 🟡 upcoming / 🟠 overdue. · `apps/potential/features/potential_pipeline/render/track_line.py:97`
+`active_circle(due, today) -> str` — Circle for an ACTIVE stage sub-card: 🟡 upcoming / 🟠 overdue. · `apps/potential/features/potential_pipeline/render/track_line.py:106`
 `active_labs() -> list[LabRow]` · `apps/potential/repositories/lab_partners_reader.py:29`
 
 ## analyses
@@ -163,7 +163,7 @@
 ## build
 `build_advisor_context(contact_id, telegram_id) -> str` · `apps/potential/services/protocols.py:626`
 `build_advisor_context(contact_id, telegram_id, scope) -> str` · `apps/potential/services/advisor_context.py:509`
-`build_all_track_lines(card, today) -> list[TrackLine]` — S32 Bug 1 fix: build ALL track lines from ALL tracks. · `apps/potential/features/potential_pipeline/render/track_line.py:107`
+`build_all_track_lines(card, today) -> list[TrackLine]` — S32 Bug 1 fix: build ALL track lines from ALL tracks. · `apps/potential/features/potential_pipeline/render/track_line.py:116`
 `build_analyses_lines(state, today) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_b_analyses_line.py:74`
 `build_archive_confirm_keyboard(contact_id) -> InlineKeyboardMarkup` — Single `[◀ К списку]` row using the existing BACK_TO_LIST callback. · `apps/potential/features/potential_pipeline/render/archive_confirm.py:58`
 `build_archive_confirm_text(card) -> str` — Header + body for the 'В архиве' confirmation card. · `apps/potential/features/potential_pipeline/render/archive_confirm.py:41`
@@ -695,7 +695,7 @@
 ## question
 `question_answer_full(question_ru, question_uz, answer_ru, answer_uz, clinician_kind) -> tuple[str, str]` — The ONE Q/A expandable composer (f9 §4.10 — rule of three at birth: · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:822`
 `question_cancelled() -> str` — The cancel_doctor_question success line. · `apps/potential/mcp_producer_messages.py:199`
-`question_package(contact_id) -> tuple[int | None, str]` — fix-5 F2-68 case-1: what a doctor-bound QUESTION carries beside the · `apps/potential/services/doctor_dispatch.py:545`
+`question_package(contact_id) -> QuestionPackage` — fix-5 F2-68 case-1: what a doctor-bound QUESTION carries beside the · `apps/potential/services/doctor_dispatch.py:553`
 `question_sent(message_id) -> str` — The ask_doctor success line — the posted question's message id. · `apps/potential/mcp_producer_messages.py:194`
 `question_to_doctor() -> str` — f9 §4.10: the owner-FIXED question line wording (no counter yet). · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:588`
 `question_to_doctor_days(days) -> str` — fix-5 (owner 2026-07-26): an OPEN question grows the SAME day counter · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:593`
@@ -866,7 +866,7 @@
 `verdict_label_for(verdict, has_treatment, has_retake) -> VerdictLabel | None` — Map a folded verdict + its plan to the label — ONE pure function, so the · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:800`
 `verdict_label_line(label) -> str` — `**Подходит**` — bold, own line, bilingual (F2-59, owner 2026-07-27). · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:790`
 `verdict_ok_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:151`
-`verdict_opener(state, plan, stage) -> str` — F2-59: the BOLD outcome label that opens THIS doctor's accordion. · `apps/potential/features/potential_pipeline/render/track_line.py:58`
+`verdict_opener(state, plan, stage) -> str` — F2-59: the BOLD outcome label that opens THIS doctor's accordion. · `apps/potential/features/potential_pipeline/render/track_line.py:65`
 `verdict_rejected_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:174`
 `verdict_rejected_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:170`
 
@@ -899,7 +899,7 @@
 `delete_cli_messages(bot, chat_id, cli_msg_ids) -> None` · `apps/potential/flows/text_input_cli.py:639`
 `delivered(message_id) -> str` · `apps/potential/mcp_producer_messages.py:155`
 `deviation_line(d) -> str` · `apps/potential/features/potential_pipeline/templates/analysis_templates.py:660`
-`dispatch_one(contact_id, send_id) -> bool` — True = SENT_TO_DOCTOR now exists (dispatched or already there). · `apps/potential/services/doctor_dispatch.py:234`
+`dispatch_one(contact_id, send_id) -> bool` — True = SENT_TO_DOCTOR now exists (dispatched or already there). · `apps/potential/services/doctor_dispatch.py:242`
 `disposition(events) -> str | None` · `apps/potential/services/report/event_query.py:97`
 `entered_col() -> str` · `apps/potential/services/report/templates/summary.py:93`
 `entry_token(disposition) -> str` · `apps/potential/services/report/templates/detail.py:46`
@@ -911,7 +911,7 @@
 `flew_col() -> str` · `apps/potential/services/report/templates/summary.py:109`
 `fly_ok_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:290`
 `for_performer(performer) -> QuestionState` — This performer's latest question, or an empty state when he has none. · `apps/potential/services/track_state/question_state.py:107`
-`forward_to_doctor(contact_id, verdict_payload) -> bool` — Forward her case to the NEXT doctor — ALL of the cycle's submissions · `apps/potential/services/doctor_dispatch.py:441`
+`forward_to_doctor(contact_id, verdict_payload) -> bool` — Forward her case to the NEXT doctor — ALL of the cycle's submissions · `apps/potential/services/doctor_dispatch.py:449`
 `funnel_label(col) -> str` · `apps/potential/services/report/templates/summary.py:124`
 `group_for_track(row, track_letter) -> PriorityGroup` · `apps/potential/services/track_state/priority.py:86`
 `icon_label(category) -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:33`
@@ -942,14 +942,14 @@
 `resolve_date(payload) -> date | None` · `apps/potential/services/report/event_query.py:113`
 `row(index, name, view, state_lines, is_new, program_icon) -> str` · `apps/potential/features/potential_pipeline/templates/list.py:108`
 `rows_to_cells(rows) -> list[list[object]]` · `apps/potential/services/report/detailed_rows.py:806`
-`run_sweep_once() -> int` — Re-dispatch every pending collected girl (ANALYSES_COLLECTED without a · `apps/potential/services/doctor_dispatch.py:345`
+`run_sweep_once() -> int` — Re-dispatch every pending collected girl (ANALYSES_COLLECTED without a · `apps/potential/services/doctor_dispatch.py:353`
 `safe_fetch_card(fetcher, contact_id, telegram_id) -> PotentialCardData | None` — Returns None if the contact was deleted between clicks (graceful no-op). · `apps/potential/services/safe_fetch.py:16`
 `scheduled(events, kind) -> bool` · `apps/potential/services/report/event_query.py:73`
 `search(passport_no, dob, phones, exclude_contact_id) -> list[IdentityCandidate]` · `apps/potential/services/identity_search.py:149`
 `show_stage2_calendar(bot, ctx, cancel_label, card_fetcher, lang, track_context, full_ru_override, full_uz_override, telegram_id, entity_id, send_new, title_text) -> Message | None` · `apps/potential/features/potential_pipeline/render/flow_screen.py:156`
 `sort_report_items(items, now, folded) -> list[_Item]` · `apps/potential/services/report/girl_sort.py:183`
 `sources_sheet_title() -> str` · `apps/potential/services/report/templates/summary.py:81`
-`status_circle(expected, today, prev_close) -> str` · `apps/potential/features/potential_pipeline/render/track_line.py:87`
+`status_circle(expected, today, prev_close) -> str` · `apps/potential/features/potential_pipeline/render/track_line.py:96`
 `strip_confirm_line(text) -> str` — Safety net: the normalizer prompt no longer appends a confirmation line, · `apps/potential/flows/text_input_cli.py:92`
 `sub_icon(sub) -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:52`
 `success(name) -> str` · `apps/potential/features/potential_pipeline/templates/transfer.py:30`
@@ -1086,6 +1086,7 @@
 `ProgramTypeSetter` — Service surface for the program-choice handler. Upsert semantics — · `apps/potential/services/protocols.py:325`
 `ProgramTypeWriter` — Upsert contacts.program_type via the call_bot.set_program_type RPC. · `apps/potential/repositories/protocols.py:129`
 `QuestionHistory` — Which of the owner's two histories this question is living (2026-07-27). · `apps/potential/services/track_state/question_state.py:59`
+`QuestionPackage` — What a doctor-bound QUESTION carries beside the card + passport (F2-68 · `apps/potential/services/doctor_dispatch.py:195`
 `QuestionPerformer` — WHO was asked. A question belongs to a performer, never to «the girl» — · `apps/potential/services/track_state/question_state.py:49`
 `QuestionState` — The folded question picture — the ONE source (§4.11). · `apps/potential/services/track_state/question_state.py:78`
 `QuestionStateKind` — Where the girl's latest doctor question stands. · `apps/potential/services/track_state/question_state.py:69`
@@ -1153,7 +1154,7 @@
 `CandidateEventsRepository` · `apps/potential/repositories/candidate_events_repo.py:74`
 `ContactPotentialRepository` · `apps/potential/repositories/contact_potential_repo.py:14`
 `DifService` · `apps/potential/services/dif_service.py:23`
-`DoctorDispatchService` — Reads the girl, routes her to her doctor, writes the SENT_TO_DOCTOR mark. · `apps/potential/services/doctor_dispatch.py:195`
+`DoctorDispatchService` — Reads the girl, routes her to her doctor, writes the SENT_TO_DOCTOR mark. · `apps/potential/services/doctor_dispatch.py:203`
 `EventCandidateDoctorSink` — Insert `doctor_verdict` rows into the girl's event history. · `apps/potential/adapters/doctor_sink.py:52`
 `EventCandidateLabSink` · `apps/potential/adapters/lab_sink.py:29`
 `EventChain` — previous_event_id bookkeeping for one ACTION_SCHEDULED chain. · `apps/potential/services/track_state/analysis.py:14`

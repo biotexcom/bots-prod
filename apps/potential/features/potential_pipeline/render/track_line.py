@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, Protocol
 
 from apps.potential.features.potential_pipeline.render.weekday import (
     format_day_month_short,
@@ -55,7 +55,16 @@ def compose_accordion_body(summary: str, hints: str, label: str = "") -> str:
     return "\n\n".join(parts)
 
 
-def verdict_opener(state: object, plan: VerdictPlanState, stage: PlanDoctor) -> str:
+class _HasVerdict(Protocol):
+    """The one field `verdict_opener` reads — `Doctor1stState` and
+    `Doctor2ndState` both satisfy it without sharing a base class."""
+
+    verdict: str | None
+
+
+def verdict_opener(
+    state: _HasVerdict, plan: VerdictPlanState, stage: PlanDoctor
+) -> str:
     """F2-59: the BOLD outcome label that opens THIS doctor's accordion.
 
     Both doctor-line builders compose it identically off their own stage's
@@ -64,7 +73,7 @@ def verdict_opener(state: object, plan: VerdictPlanState, stage: PlanDoctor) -> 
     """
     remaining = plan.remaining(stage)
     label = verdict_label_for(
-        getattr(state, "verdict", None),
+        state.verdict,
         has_treatment=any(s.step == "treatment" for s in remaining),
         has_retake=any(s.step == "analyses" for s in remaining),
     )
