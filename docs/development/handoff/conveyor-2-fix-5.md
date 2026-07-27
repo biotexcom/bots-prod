@@ -107,6 +107,11 @@ LAST**. Each task: TDD, its own commit, full `pytest tests/` green before the co
   blocked by the same hook.
 - **After adding any public symbol** run `.venv/bin/python -m tooling.dry.symbols.build_symbols`
   or `tests/tooling/dry/test_build_symbols.py` goes red.
+- **`tooling/dry/check.sh` STAGES generated artifacts** (its step 8 `git add`s the registry,
+  baselines, symbol shards, FEATURES.md and `probe/kpi.json`). Anything already dirty is then
+  swept into your NEXT commit — that is how a pre-existing `probe/kpi.json` drift landed in
+  `16daf81b` this session (harmless: the probe counters it carries are ones this session really
+  moved). Check `git status` after running the gate, before committing.
 
 ### Code traps
 - `card_ops.edit_card_caption` returns True on a benign «message is not modified» — callers must
