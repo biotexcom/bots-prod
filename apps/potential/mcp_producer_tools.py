@@ -1330,10 +1330,12 @@ def _parse_ask_args(args: dict[str, Any]) -> _AskArgs | ToolResult:
 
 
 async def _run_ask_doctor(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
-    """f9 §4.1: the manager's doctor-bound question about the girl, BEFORE any
-    lab workup. Her first question births her doctor topic (§4.3). Every belt —
-    one open question, the age/program gates — runs in CODE, before the doctor
-    is bothered (item 4)."""
+    """f9 §4.1: the manager's doctor-bound question about the girl — with or
+    without lab workup (fix-5 T13: when she HAS submissions by ask time, the
+    package carries them ALL + the prior verdict verbatim; none → card +
+    passport only). Her first question births her doctor topic (§4.3). Every
+    belt — one open question per performer, the age/program gates — runs in
+    CODE, before the doctor is bothered (item 4)."""
     logger.info(
         "producer_tool_ask_doctor_started",
         manager_id=ctx.telegram_id,
@@ -1472,18 +1474,33 @@ async def _run_cancel_doctor_question(
         card = await fetcher.fetch_card(
             contact_id=contact_id, telegram_id=ctx.telegram_id
         )
-        question = compute_question_state(card.events)
-        if question.kind in (QuestionStateKind.ALLOWED, QuestionStateKind.DENIED):
-            return _refuse(
-                ctx,
-                "cancel_question",
-                contact_id,
-                ProducerMsg.QUESTION_ALREADY_ANSWERED,
-            )
-        if question.kind is not QuestionStateKind.OPEN:
+        # Post-work fix (reviewer fan-out, executed proof): the TOP-level fold
+        # view is the latest ask OVERALL, so once ask_lab existed a newer lab
+        # question hijacked this DOCTOR tool — it cancelled the lab's question
+        # through the doctor dispatcher, and a newer ANSWERED lab question made
+        # it refuse a still-open doctor one. Select among the DOCTOR performers
+        # only: the latest OPEN ask is the target.
+        state = compute_question_state(card.events)
+        doctor_states = [
+            state.for_performer(perf)
+            for perf in (QuestionPerformer.DOCTOR_1ST, QuestionPerformer.DOCTOR_2ND)
+        ]
+        open_questions = [q for q in doctor_states if q.kind is QuestionStateKind.OPEN]
+        if not open_questions:
+            if any(
+                q.kind in (QuestionStateKind.ALLOWED, QuestionStateKind.DENIED)
+                for q in doctor_states
+            ):
+                return _refuse(
+                    ctx,
+                    "cancel_question",
+                    contact_id,
+                    ProducerMsg.QUESTION_ALREADY_ANSWERED,
+                )
             return _refuse(
                 ctx, "cancel_question", contact_id, ProducerMsg.NO_QUESTION_TO_CANCEL
             )
+        question = max(open_questions, key=lambda q: q.ask_event_id)
         # The EVENT first — it is the record the fold reads.
         events = await req.get(EventWriter)
         await events.append(
@@ -1714,6 +1731,10 @@ async def _run_ask_lab(args: dict[str, Any], ctx: ToolContext) -> ToolResult:
         topic_message_id, lab_id, name, file_ids = posted
         ctx.signals.delivered_message_id = topic_message_id
         if contact_id is not None:
+            # Send-then-record (the repo-wide deliver precedent): a crash in
+            # THIS append leaves the lab already asked but the ask un-belted —
+            # the retry the manager is told to make can post a duplicate. Known
+            # trade-off; a repeat «the lab got it twice» report is this window.
             events = await req.get(EventWriter)
             await events.append(
                 contact_id=contact_id,
@@ -2063,11 +2084,12 @@ def register() -> None:
         AssistantTool(
             name="ask_doctor",
             description=(
-                "Ask the girl's DOCTOR a question BEFORE any lab workup "
-                "(repeat entry, pre-entry health, program asks). The girl must "
-                "be open in the dialog; her first question creates her doctor "
-                "topic. Code verifies: one open question, age gates, repeat "
-                "facts. Use after the ✅ confirm."
+                "Ask the girl's DOCTOR a question (repeat entry, pre-entry "
+                "health, program asks) — before OR after lab workup: when she "
+                "has submissions, they ride along with the prior verdict. The "
+                "girl must be open in the dialog; her first question creates "
+                "her doctor topic. Code verifies: one open question per "
+                "performer, age gates, repeat facts. Use after the ✅ confirm."
             ),
             input_schema=_ASK_DOCTOR_SCHEMA,
             roles=frozenset(),

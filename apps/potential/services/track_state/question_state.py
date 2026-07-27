@@ -214,21 +214,26 @@ def _fold_one(
     *,
     surrogate_denied: bool,
     donor_denied: bool,
+    currently_open: set[QuestionPerformer],
 ) -> QuestionState:
-    """One performer's latest question + its ruling (the shipped §4.11 logic)."""
+    """One performer's latest question + its ruling (the shipped §4.11 logic).
+
+    `currently_open` is which performers have an action open as of the LAST
+    event in `ordered` — the same snapshot for every performer folded in one
+    `compute_question_state` call, so the caller computes it once instead of
+    this function re-walking `ordered` per performer.
+    """
     question: dict[str, Any] = anchor.payload["question"]
     performer = _performer_of(question)
     asof = _business_date(anchor)
     was_open = performer in _open_actions_at(ordered, anchor.id, asof=asof)
-    still_open = performer in _open_actions_at(
-        ordered, ordered[-1].id + 1, asof=_business_date(ordered[-1])
-    )
+    still_open = performer in currently_open
     history = (
         QuestionHistory.DURING_OPEN_ACTION if was_open else QuestionHistory.AFTER_CLOSE
     )
     base = QuestionState(
         kind=QuestionStateKind.OPEN,
-        ask_date=_business_date(anchor),
+        ask_date=asof,
         ask_event_id=anchor.id,
         program=question.get("program"),
         question_ru=str(anchor.payload.get("text_ru") or ""),
@@ -308,12 +313,18 @@ def compute_question_state(events: list[CandidateEvent]) -> QuestionState:
             donor_denied_pre_entry=donor_denied,
         )
 
+    # Every performer folded below shares the SAME "as of now" open-action
+    # snapshot — compute it once rather than re-walking `ordered` per performer.
+    currently_open = _open_actions_at(
+        ordered, ordered[-1].id + 1, asof=_business_date(ordered[-1])
+    )
     by_performer = {
         performer: _fold_one(
             anchor,
             ordered,
             surrogate_denied=surrogate_denied,
             donor_denied=donor_denied,
+            currently_open=currently_open,
         )
         for performer, anchor in anchors.items()
     }

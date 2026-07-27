@@ -87,13 +87,20 @@ def build_b_winner_line(row: CandidateRow, today: date) -> TrackLine | None:
     # performer's rung, so here we only render what won.
     question = row.question
     if question.kind is QuestionStateKind.OPEN and not question.host_active:
+        # Post-work fix: T11 wrote these maps before QuestionPerformer.LAB
+        # existed and T12 never revisited them — a ladder-winning lab question
+        # fell through to the stale analyses line (or to NO line at all when
+        # analyses was empty/closed). The LAB entry mirrors priority.py's rule:
+        # a lab question ranks — and renders — at the ActionIcon.ANALYSES rung.
         owns = {
             QuestionPerformer.DOCTOR_1ST: PriorityGroup.DOCTOR_1ST,
             QuestionPerformer.DOCTOR_2ND: PriorityGroup.DOCTOR_2ND,
+            QuestionPerformer.LAB: PriorityGroup.ANALYSES,
         }.get(question.performer or QuestionPerformer.DOCTOR_1ST)
         stage_active = {
             PriorityGroup.DOCTOR_1ST: row.doctor_1st.kind,
             PriorityGroup.DOCTOR_2ND: row.doctor_2nd.kind,
+            PriorityGroup.ANALYSES: row.analyses.kind,
         }.get(g)
         if g == owns and stage_active is not TrackBStageKind.ACTIVE:
             return build_question_line(question, today)

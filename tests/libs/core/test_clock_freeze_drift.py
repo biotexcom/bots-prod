@@ -41,7 +41,6 @@ _LEGACY_UNFROZEN = frozenset(
         "tests/apps/potential/features/potential_pipeline/render/test_flow_screen.py",
         "tests/apps/potential/features/potential_pipeline/render/test_sub_doctor_1st.py",
         "tests/apps/potential/features/potential_pipeline/render/test_sub_donor_verdict.py",
-        "tests/apps/potential/services/test_card_service.py",
         "tests/apps/potential/services/test_filter_counts_service.py",
         "tests/apps/potential/services/test_list_service.py",
         "tests/apps/potential/services/test_other_service.py",

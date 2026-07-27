@@ -70,13 +70,13 @@ GROUP BY ce.contact_id, ce.payload->>'send_id'
 HAVING max(ce.created_at) < $1
 """
 
-# ф6 T8 — the §4.1-5 forward guarantee: a surrogate_donor girl whose latest d1
-# verdict is a non-reject (approved / cure_first / preliminary_approved — owner
-# 2026-07-26; fix-5 widens to ANY verdict per F2-68 case-4) but who has NO
-# sent_to_doctor (duty=donor_verdict) newer than that verdict. The
-# reject→donor-try forward is fired directly by record_donor_answer (T7); this
-# sweep is the belt for the automatic non-reject forward (same C6 no-new-index
-# rule as _PENDING_SQL).
+# The §4.1-5 forward guarantee (fix-5 F2-68 case-4): a surrogate_donor girl
+# whose latest d1 verdict — of ANY kind, rejects included — has NO
+# sent_to_doctor (duty=donor_verdict) newer than that verdict. The instant
+# path (doctor_sink.fire_forward) fires on every such verdict too; this sweep
+# is its belt. (The ф6 donor-try node that used to own the reject case —
+# record_donor_answer — retired at T14.) Same C6 no-new-index rule as
+# _PENDING_SQL.
 _FORWARD_PENDING_SQL = """
 SELECT dv.contact_id,
        max(dv.created_at) AS verdict_at
@@ -404,10 +404,10 @@ class DoctorDispatchService:
         return dispatched
 
     async def _sweep_forwards(self, now: datetime) -> int:
-        """The §4.1-5 belt for the automatic non-reject donor forward: any
-        surrogate_donor girl with an approved/cure_first d1 verdict and no newer
-        donor_verdict dispatch. A row stuck past _STALE_AFTER escalates
-        doctor_forward_stuck at ERROR (error topic)."""
+        """The §4.1-5 belt for the automatic donor forward: any surrogate_donor
+        girl with a d1 verdict of ANY kind (F2-68 case-4 — rejects included)
+        and no newer donor_verdict dispatch. A row stuck past _STALE_AFTER
+        escalates doctor_forward_stuck at ERROR (error topic)."""
         rows = await self._pool.fetch(_FORWARD_PENDING_SQL, now - _IN_FLIGHT_WINDOW)
         pending_ids = {r["contact_id"] for r in rows}
         self._forward_pages = {

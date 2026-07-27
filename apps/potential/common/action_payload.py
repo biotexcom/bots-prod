@@ -31,6 +31,12 @@ def extend_action_payload(
     fix-6 gives the brain the say, and the reader's legacy fallback keeps old
     events (which carry no flag) rendering exactly as before.
     """
+    overlap = {"previous_event_id", "full_ru", "full_uz", "important"} & extra.keys()
+    if overlap:
+        # `extra` is splatted last — without this, a colliding key would
+        # silently override the derived value and defeat the single
+        # derivation point this module exists for.
+        raise ValueError(f"extra must not override reserved keys: {sorted(overlap)}")
     return {
         "previous_event_id": previous_event_id,
         "full_ru": full_ru,

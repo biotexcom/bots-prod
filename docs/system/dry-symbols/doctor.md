@@ -1,6 +1,6 @@
 # dry symbols — doctor — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: 3230fa2b · symbols 172 · documented 169 · undocumented 3 -->
+<!-- generated: 4b4c074f · symbols 172 · documented 169 · undocumented 3 -->
 
 ## all
 `all_in_norm() -> str` — The clean-summary verdict. · `apps/doctor/features/board/templates.py:116`
@@ -47,7 +47,7 @@
 
 ## deliver
 `deliver(cfg, case_id, thread_id, messages) -> list[PostedFile]` — Post every message in order; return every PostedFile (record_round input). · `apps/doctor/services/delivery.py:362`
-`deliver_manager_message(contact_id, duty, text_ru, sender_name, files, reply_to_message_id, sender_id, sender_role) -> int` — f7 §4.11: the manager's named message into the girl's case topic for · `apps/doctor/adapters/doctor_link.py:205`
+`deliver_manager_message(contact_id, duty, text_ru, sender_name, files, reply_to_message_id, sender_id, sender_role) -> int` — f7 §4.11: the manager's named message into the girl's case topic for · `apps/doctor/adapters/doctor_link.py:206`
 
 ## doctor
 `doctor_ids(tg_group_id) -> frozenset[int]` — DB doctor ids serving this group — the case-lookup scope (ф5): a · `apps/doctor/config.py:76`
@@ -111,7 +111,7 @@
 
 ## register
 `register() -> None` — Register `record_response` on import (idempotent — the registry is global). · `apps/doctor/mcp_tools.py:516`
-`register() -> None` — Register `record_decision` on import (idempotent — global registry). · `apps/doctor/mcp_tools_decision.py:380`
+`register() -> None` — Register `record_decision` on import (idempotent — global registry). · `apps/doctor/mcp_tools_decision.py:381`
 `register() -> None` — Register both observer tools on import (idempotent — global registry). · `apps/doctor/mcp_tools_observer.py:628`
 
 ## resolve
@@ -158,8 +158,8 @@
 `analysis_category(category) -> str` — A summary heading, by `AnalysisCategory` VALUE (a plain str keeps · `apps/doctor/features/board/templates.py:134`
 `anketa_header() -> str` — The анкета delivery-caption header. · `apps/doctor/features/board/templates.py:94`
 `apply_to_snapshot(case_id, mutate) -> DoctorCaseSnapshot` — Atomic read-modify-write in ONE txn under the row's `FOR UPDATE` lock. · `apps/doctor/repositories/case_repo.py:165`
-`ask_question(ask) -> int` — f9 §4.3: the manager's doctor-bound question about the girl. · `apps/doctor/adapters/doctor_link.py:258`
-`cancel_question(contact_id, reason_ru, sender_name, sender_id) -> None` — f9 §4.9: the manager withdrew an unanswered question. The reason · `apps/doctor/adapters/doctor_link.py:329`
+`ask_question(ask) -> int` — f9 §4.3: the manager's doctor-bound question about the girl. · `apps/doctor/adapters/doctor_link.py:259`
+`cancel_question(contact_id, reason_ru, sender_name, sender_id) -> None` — f9 §4.9: the manager withdrew an unanswered question. The reason · `apps/doctor/adapters/doctor_link.py:330`
 `card_keyboard(case_id, place, jump_url, expanded) -> InlineKeyboardMarkup` — The doctor card keyboard. `place="topic"` omits the 📂 Топик button (the · `apps/doctor/features/board/render.py:170`
 `category_of(slot_id) -> AnalysisCategory` — The heading a slot belongs under. An unknown id lands in OTHER and pages · `apps/doctor/services/analysis_categories.py:96`
 `designated_presser_for(topic) -> DesignatedPresser | None` — The case DUTY doctor as the row-stamped designated presser (f8a) — · `apps/doctor/services/dialog_service.py:121`

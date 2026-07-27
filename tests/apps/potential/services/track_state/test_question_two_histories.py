@@ -156,3 +156,17 @@ def test_a_queen_question_belongs_to_the_first_doctor() -> None:
         QuestionStateKind.NONE
     )
     assert state.performer is QuestionPerformer.DOCTOR_1ST
+
+
+def test_cancel_then_reask_opens_the_new_question() -> None:
+    """Post-work pin (proven correct by execution, previously unpinned): a
+    cancelled ask must not shadow a LATER re-ask — the per-performer anchor is
+    the newest ask, and the stale cancel targets only the old id."""
+    events = [
+        _question(2),
+        _ev(3, EventType.DOCTOR_QUESTION_CANCELLED, {"question_event_id": 2}),
+        _question(5),
+    ]
+    q = compute_question_state(events).for_performer(QuestionPerformer.DOCTOR_1ST)
+    assert q.kind is QuestionStateKind.OPEN
+    assert q.ask_event_id == 5

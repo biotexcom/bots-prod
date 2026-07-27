@@ -88,3 +88,21 @@ def test_treatment_paragraph_precedes_analyses() -> None:
     )
     ru, _uz = plan_hint_texts(steps)
     assert ru.index("🤒") < ru.index("🧪"), ru
+
+
+def test_the_legacy_treatment_needed_verdict_gets_the_treatment_label() -> None:
+    """Post-work (reviewer fan-out): `record_verdict_treatment` still writes the
+    legacy `treatment_needed` — approval WITH prescribed treatment, written as
+    ANALYSIS_RESULT + ACTION_SCHEDULED(treatment) in ONE batch — and its sibling
+    legacy value `ok` IS mapped, so falling to None here silently dropped the
+    bold opener for a live verdict. The truthful label is «Подходит и лечение»:
+    the flow approves and treats, it never orders a re-check the way a conveyor
+    `cure_first` does."""
+    from apps.potential.features.potential_pipeline.templates import (
+        analysis_templates,
+    )
+
+    label = analysis_templates.verdict_label_for(
+        "treatment_needed", has_treatment=False, has_retake=False
+    )
+    assert label is VerdictLabel.APPROVED_TREATMENT

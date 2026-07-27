@@ -470,7 +470,7 @@ class AnalysisService:
         full_uz: str = "",
     ) -> int:
         # Payload carries NO stage — the matching fold chains by
-        # previous_event_id alone (same contract as reschedule_analyses).
+        # previous_event_id alone (the shared `extend_action_payload` contract).
         eid = await self._writer.append(
             contact_id=contact_id,
             event_type=EventType.ACTION_EXTENDED,

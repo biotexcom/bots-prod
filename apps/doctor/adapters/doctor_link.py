@@ -117,8 +117,9 @@ class BoardDoctorDispatcher:
     ) -> DispatchResult:
         """Route + deliver one girl to her doctor. Raises DoctorNotConfiguredError
         when the registry has no active primary for the routed duty. `duty` is
-        passed explicitly by the ф6 donor-slice forward (else routed by program);
-        that forward reads the DONOR slice + carries the doctor-1 supplement."""
+        passed explicitly by `forward_to_doctor` (else routed by program); since
+        fix-5 F2-68 case-3 that forward carries ALL of the cycle's submissions
+        + the doctor-1 supplement — the donor SLICE retired with the node."""
         resolved_duty = duty if duty is not None else _duty_for_program(program)
         holder = self._registry.primary_for(DoctorDutyKind(resolved_duty))
         if holder is None:

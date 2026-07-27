@@ -336,6 +336,67 @@ async def test_cancel_writes_the_event_and_flips_the_topic(
     assert "cancelled" in _text_of(result)
 
 
+def _lab_question_event(eid: int) -> CandidateEvent:
+    return CandidateEvent(
+        id=eid,
+        contact_id=101,
+        event_type=EventType.LAB_MESSAGE,
+        payload={
+            "direction": "manager",
+            "text_ru": "какая пробирка?",
+            "question": {"kind": "other", "performer": "lab"},
+        },
+        created_at=datetime(2026, 7, 21, tzinfo=UTC),
+        created_by=777,
+    )
+
+
+async def test_cancel_targets_the_doctor_not_a_newer_lab_question(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """Post-work (reviewer fan-out, executed proof): the tool read the TOP-level
+    fold view — the latest ask overall — so a newer open LAB question was the
+    one it cancelled, through the DOCTOR dispatcher. The cancel must target the
+    doctor's own question and leave the lab's untouched."""
+    mocks.fetcher.fetch_card.return_value = _card(
+        events=[_question_event(10), _lab_question_event(20)]
+    )
+
+    await tools["cancel_doctor_question"].run(
+        {"full_ru": "передумали", "full_uz": "fikrimizdan qaytdik"}, _ctx(container)
+    )
+
+    payload = mocks.events.append.await_args.kwargs["payload"]
+    assert payload["question_event_id"] == 10
+
+
+async def test_cancel_works_when_a_newer_lab_question_is_already_answered(
+    tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
+) -> None:
+    """Sibling of the targeting bug: with the lab's newer question ANSWERED the
+    top-level view read ALLOWED and the tool refused «already answered» — for a
+    doctor question that was still open and perfectly cancellable."""
+    lab_reply = CandidateEvent(
+        id=21,
+        contact_id=101,
+        event_type=EventType.LAB_MESSAGE,
+        payload={"direction": "lab", "reply_to_event_id": 20, "text_ru": "ЭДТА"},
+        created_at=datetime(2026, 7, 21, tzinfo=UTC),
+        created_by=0,
+    )
+    mocks.fetcher.fetch_card.return_value = _card(
+        events=[_question_event(10), _lab_question_event(20), lab_reply]
+    )
+
+    result = await tools["cancel_doctor_question"].run(
+        {"full_ru": "передумали", "full_uz": "fikrimizdan qaytdik"}, _ctx(container)
+    )
+
+    assert ProducerMsg.QUESTION_ALREADY_ANSWERED not in _text_of(result)
+    payload = mocks.events.append.await_args.kwargs["payload"]
+    assert payload["question_event_id"] == 10
+
+
 async def test_cancel_after_the_answer_is_refused(
     tools: dict[str, Any], container: AsyncContainer, mocks: _Mocks
 ) -> None:

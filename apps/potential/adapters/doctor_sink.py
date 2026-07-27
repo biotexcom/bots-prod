@@ -23,7 +23,6 @@ from apps.potential.services.doctor_dispatch import (
     fire_forward,
 )
 from libs.doctor_link import (
-    DoctorVerdictKind,
     DoctorVerdictRecord,
     PreEntryRuling,
 )
@@ -113,14 +112,14 @@ class EventCandidateDoctorSink:
             round_no=record.round_no,
             kind=record.kind.value,
         )
-        # ф6 §4.7: a committed non-reject d1 verdict on a сурмама+донор girl
-        # forwards the donor slice to doctor 2 — deterministic code, supervised
-        # f&f (the reject→donor-try forward is fired by record_donor_answer, T7).
-        if (
-            record.duty == "surrogate_verdict"
-            and record.program == "surrogate_donor"
-            and record.kind is not DoctorVerdictKind.REJECTED
-        ):
+        # F2-68 case-4 (owner: «отказал первый — второму карточка ВСЁ РАВНО едет
+        # автоматом»): a committed d1 verdict of ANY kind on a сурмама+донор
+        # girl forwards her whole case to doctor 2 — deterministic code,
+        # supervised f&f. Post-work fix: the reject-exclusion here stood on the
+        # ф6 donor-try node (record_donor_answer), which T14 deleted — T15 had
+        # already widened the sweep to ANY verdict, so the instant path was the
+        # only place still skipping rejects, for no live reason.
+        if record.duty == "surrogate_verdict" and record.program == "surrogate_donor":
             fire_forward(
                 self._dispatch, contact_id=record.contact_id, verdict_payload=payload
             )

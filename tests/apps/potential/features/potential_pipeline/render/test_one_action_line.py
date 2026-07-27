@@ -101,6 +101,28 @@ def test_an_idle_girl_with_an_open_question_shows_one_line() -> None:
     assert len(_state_lines(build_list_text(_page(row)))) == 1
 
 
+def test_a_lab_question_that_owns_its_rung_wins_the_list_line() -> None:
+    """Post-work (reviewer fan-out, triple-confirmed): `build_b_winner_line`'s
+    `owns` map knew only the two doctors — T11 wrote it before
+    QuestionPerformer.LAB existed and T12 never revisited it. A ladder-winning
+    lab question fell through to the stale (or empty) analyses line, so the
+    thing actually waiting on someone was invisible in the list."""
+    row = _row(
+        analyses=AnalysesState(
+            kind=TrackBStageKind.CLOSED_NEGATIVE, closed_at=date(2026, 7, 20)
+        ),
+        question=replace(
+            _OPEN_QUESTION,
+            performer=QuestionPerformer.LAB,
+            host_active=False,
+        ),
+    )
+    assert row.priority_group is PriorityGroup.ANALYSES
+    lines = _state_lines(build_list_text(_page(row)))
+    assert len(lines) == 1
+    assert "вопрос лаборатории" in lines[0]
+
+
 def test_a_second_doctor_question_outranks_the_first_doctors_stage() -> None:
     """Owner: «если второй врач по иерархии старше — значит он». Mutation-proven
     gap (post-work): routing an own-line DOCTOR_2ND question to the DOCTOR_1ST

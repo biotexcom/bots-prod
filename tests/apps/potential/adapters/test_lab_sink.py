@@ -249,3 +249,64 @@ async def test_analyses_collected_without_dispatch_stays_inert(
     )
     evs = await _events_of(test_pool, cid, EventType.ANALYSES_COLLECTED)
     assert len(evs) == 1
+
+
+async def test_ask_lab_reply_closes_the_question_end_to_end(
+    test_pool: asyncpg.Pool,
+    cleanup_pg: None,
+) -> None:
+    """Post-work (reviewer fan-out): the T12 chain — ask event, real reply
+    resolution, question fold — was tested per-hop with three DIFFERENT fixture
+    shapes, so a seam mismatch (e.g. deliver returning a different message id,
+    or the ask payload drifting from what the fold reads) would pass every
+    layer green. This walks the real DB shape end to end: the EXACT payload
+    `_run_ask_lab` writes, the real `lab_message` resolver, the real fold."""
+    from apps.potential.mcp_producer_tools import _LAB_ASK_QUESTION
+    from apps.potential.services.track_state.question_state import (
+        QuestionPerformer,
+        QuestionStateKind,
+        compute_question_state,
+    )
+
+    cid = await _seed_contact(test_pool)
+    repo = CandidateEventsRepository(test_pool)
+    ask_id = await repo.append(
+        contact_id=cid,
+        event_type=EventType.LAB_MESSAGE,
+        payload={
+            "dialog_id": None,
+            "direction": "manager",
+            "section": "analyses",
+            "send_id": 5,
+            "lab_id": 1,
+            "text_ru": "Какая пробирка нужна?",
+            "text_uz": "Qaysi probirka kerak?",
+            "sender_name": "Зухра",
+            "file_ids": [],
+            "topic_message_id": 333,
+            "question": dict(_LAB_ASK_QUESTION),
+        },
+        created_by=77,
+    )
+    open_q = compute_question_state(await repo.get_for_contact(cid)).for_performer(
+        QuestionPerformer.LAB
+    )
+    assert open_q.kind is QuestionStateKind.OPEN
+    assert open_q.ask_event_id == ask_id
+
+    sink = EventCandidateLabSink(test_pool)
+    await sink.lab_message(
+        contact_id=cid,
+        send_id=5,
+        text_uz="Binafsha, EDTA",
+        text_ru="Фиолетовая, ЭДТА",
+        file_ids=[],
+        reply_to_message_id=333,
+        created_by=9,
+    )
+
+    closed = compute_question_state(await repo.get_for_contact(cid)).for_performer(
+        QuestionPerformer.LAB
+    )
+    assert closed.kind is QuestionStateKind.ALLOWED
+    assert closed.answer_ru == "Фиолетовая, ЭДТА"

@@ -1,7 +1,8 @@
 """[📅 Перенести] doctor 1st / 2nd compound 2-stage flow — ONE factory, 2 configs.
 
-The compound 2-stage text+date flow (handlers-potential.md §37): stage 1 = reason text
-→ LLM normalize → confirm/✏️ (writes ZERO DB events); stage 2 = calendar →
+The compound 2-stage text+date flow (handlers-potential.md §37): stage 1 = reason
+text → LLM normalize → writable confirm card (T6b), ZERO DB events; stage 2 =
+calendar →
 AnalysisService.reschedule_doctor (ACTION_EXTENDED on the schedule chain) →
 repost main card. CANCEL at any step re-renders the SOURCE sub-card via
 state.set_state(None) (§33/§34). Stays in potential (uses

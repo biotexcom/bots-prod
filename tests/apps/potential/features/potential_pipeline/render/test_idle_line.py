@@ -23,6 +23,7 @@ from apps.potential.models.track_state import (
     PeriodState,
 )
 from apps.potential.services.track_state.question_state import (
+    QuestionPerformer,
     QuestionState,
     QuestionStateKind,
 )
@@ -242,6 +243,26 @@ class TestIdleLineQuestion:
         line, full = build_idle_line(row, TODAY)
         assert "🥼" in line
         assert "можно, с марта" in full
+
+    def test_a_closed_lab_question_wears_the_lab_icon(self) -> None:
+        """Post-work (reviewer fan-out): the idle candidate hardcoded the
+        doctor icon from the pre-T12 world where every closed question WAS a
+        doctor question. A closed lab question must wear the lab's own icon,
+        mirroring question_line.py's performer rule."""
+        row = self._row_with_question(
+            QuestionState(
+                kind=QuestionStateKind.ALLOWED,
+                ask_event_id=10,
+                close_date=date(2026, 5, 12),
+                question_ru="какая пробирка нужна?",
+                answer_ru="фиолетовая, ЭДТА",
+                performer=QuestionPerformer.LAB,
+            )
+        )
+        line, full = build_idle_line(row, TODAY)
+        assert "🧪" in line
+        assert "🥼" not in line
+        assert "фиолетовая, ЭДТА" in full
 
     def test_an_open_question_never_reaches_the_idle_line(self) -> None:
         # An OPEN question shows as its own list line, not as a 💤 winner.

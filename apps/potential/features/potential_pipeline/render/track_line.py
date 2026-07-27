@@ -166,6 +166,11 @@ def build_all_track_lines(card: PotentialCardData, today: date) -> list[TrackLin
     lines.extend(build_track_d_lines(card.track_d, today))
     # f9 §4.10: the question line coexists with one dispatch line (a question
     # is not a dispatch, §4.14-10) — it sits after the doctor lines.
+    # KNOWN SCOPE CUT (fix-5 plan, norm 7 — tracked in backlog «per-performer
+    # question render»): this reads the SINGLE latest-ask view, so when TWO
+    # performers hold open questions (a case-3 scout ask beside a doctor-1
+    # review) only the newest gets a line — design §4.5's per-performer card
+    # model awaits its consumer step; the fold's by_performer is ready.
     from apps.potential.features.potential_pipeline.render.question_line import (
         build_question_line,
     )

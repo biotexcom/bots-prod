@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any, cast
 from unittest.mock import AsyncMock
 
@@ -215,10 +216,30 @@ async def test_sink_forwards_on_approved_surrogate_donor(
     dispatch.forward_to_doctor.assert_awaited_once()
 
 
+async def test_sink_forwards_a_rejected_queen_instantly_too(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    """Post-work INVERSION (reviewer fan-out): the instant path excluded
+    REJECTED on the ф6-era comment «the reject→donor-try forward is fired by
+    record_donor_answer» — a node T14 deleted in this same phase. T15 widened
+    the SWEEP to ANY verdict (owner: «отказал первый — второму карточка ВСЁ
+    РАВНО едет автоматом») but the sink kept the dead exclusion, leaving
+    rejects the only kind riding the 5-minute belt instead of the instant
+    path. This test used to be the (REJECTED, surrogate_donor) row of
+    test_sink_does_not_forward."""
+    cid = await _seed_contact(test_pool, "surrogate_donor")
+    dispatch = AsyncMock(spec=DoctorDispatchService)
+    sink = EventCandidateDoctorSink(test_pool, dispatch=dispatch)
+    await sink.doctor_verdict(
+        _record(cid, kind=DoctorVerdictKind.REJECTED, program="surrogate_donor")
+    )
+    await drain_pending_dispatch_tasks()
+    dispatch.forward_to_doctor.assert_awaited_once()
+
+
 @pytest.mark.parametrize(
     ("kind", "program"),
     [
-        (DoctorVerdictKind.REJECTED, "surrogate_donor"),  # reject never auto-forwards
         (DoctorVerdictKind.APPROVED, "surrogate"),  # pure surrogate never forwards
         (DoctorVerdictKind.APPROVED, "donor"),  # pure donor never forwards
     ],
@@ -264,3 +285,35 @@ async def test_sweep_forwards_a_rejected_verdict_too(
     svc = DoctorDispatchService(test_pool, _dispatcher())
     await svc.run_sweep_once()
     assert await _donor_rows(test_pool, cid) != []
+
+
+async def test_sweep_honors_the_in_flight_window_boundary(
+    test_pool: asyncpg.Pool, cleanup_pg: None
+) -> None:
+    """Post-work pin (reviewer fan-out): every seeded verdict in this module is
+    backdated far past _IN_FLIGHT_WINDOW, so a broken `HAVING max(created_at) <
+    $1` (wrong operator or interval) passed every test. Inside the 2-minute
+    window the sweep must SKIP the row (the inline attempt owns it); past it,
+    forward."""
+    payload = {
+        "duty": "surrogate_verdict",
+        "kind": "rejected",
+        "program": "surrogate_donor",
+        "motivation": "анемия",
+        "plan": [],
+    }
+    insert = (
+        "INSERT INTO call_bot.candidate_events "
+        "(contact_id, event_type, payload, created_by, created_at) "
+        "VALUES ($1,'doctor_verdict',$2,0, now() - $3::interval)"
+    )
+    fresh = await _seed_contact(test_pool, "surrogate_donor")
+    await _seed_primary_send(test_pool, fresh, 10)
+    await test_pool.execute(insert, fresh, payload, timedelta(minutes=1))
+    stale = await _seed_contact(test_pool, "surrogate_donor")
+    await _seed_primary_send(test_pool, stale, 11)
+    await test_pool.execute(insert, stale, payload, timedelta(minutes=3))
+    svc = DoctorDispatchService(test_pool, _dispatcher())
+    await svc.run_sweep_once()
+    assert await _donor_rows(test_pool, fresh) == []  # inside the window: skipped
+    assert await _donor_rows(test_pool, stale) != []  # past the window: forwarded

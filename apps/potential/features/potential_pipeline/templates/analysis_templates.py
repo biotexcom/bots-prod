@@ -790,6 +790,13 @@ def verdict_label_for(
         return VerdictLabel.CURE_FIRST
     if verdict == "preliminary_approved":
         return VerdictLabel.PRELIMINARY
+    if verdict == "treatment_needed":
+        # Legacy manual verdict (`record_verdict_treatment`): approval WITH a
+        # prescribed treatment, written as ANALYSIS_RESULT + a scheduled
+        # treatment in ONE batch — so the treatment is attached by construction
+        # and never rides the plan flags below. Post-work fix: this live value
+        # fell through to None and lost its bold opener entirely.
+        return VerdictLabel.APPROVED_TREATMENT
     if verdict in {"approved", "ok"}:
         if has_treatment:
             return VerdictLabel.APPROVED_TREATMENT

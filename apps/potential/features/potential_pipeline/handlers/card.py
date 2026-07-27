@@ -68,8 +68,9 @@ _TRACK_ACTIONS: frozenset[CardAction] = frozenset(
 
 
 def _stop_cause(gates: ConduitGates) -> GateCause:
-    """Which full stop this is (f9 §4.8): the pre-entry one wears «до анализов»,
-    every other stop keeps the shipped «Врач отказал»."""
+    """Which full stop this is (f9 §4.8): the pre-entry one wears «до анализов»;
+    every other stop shows «Врач отказал: {his words}» when the doctor's words
+    were recorded, else the plain door text (`_full_stop_popup`)."""
     return "pre_entry_stop" if gates.dif_cause == "pre_entry_stop" else "rejected_stop"
 
 
@@ -497,7 +498,8 @@ async def handle_transfer_screen(
     manager_repo: ManagerRoleReader,
 ) -> None:
     # Extracted from the router closure (handlers-obzvon.md §28) so the AGE_STOP
-    # behavioural sweep covers TRANSFER too (fix-4 §4.6). Body unchanged.
+    # behavioural sweep covers TRANSFER too (fix-4 §4.6). fix-5 changed the
+    # body: toast-not-modal on the age door, and the full-stop door below.
     from apps.potential.features.potential_pipeline.handlers.transfer_flow import (
         show_transfer_screen,
     )
@@ -524,6 +526,21 @@ async def handle_transfer_screen(
         await callback.answer(
             MainCardTemplates.popup_door_age_surrogate(),
             show_alert=False,
+        )
+        return
+    gates = conduit_gates_for_card(card)
+    if gates.full_stop:
+        # Post-work fix (F2-65): TRANSFER is in STOP_BLOCKED_ACTIONS — the red
+        # paint and the guard must agree. This handler bypasses _blocking_popup
+        # (own callback), so it needs the same full-stop door RETURN_TO_QUEUE
+        # carries above; without it a doctor-rejected girl's red Передать
+        # opened the real transfer screen.
+        await callback.answer(_full_stop_popup(card, gates), show_alert=False)
+        logger.info(
+            "action_blocked_popup",
+            telegram_id=tid,
+            contact_id=contact_id,
+            action=CardAction.TRANSFER.value,
         )
         return
     await show_transfer_screen(callback, card, manager_repo, tid)

@@ -5,8 +5,9 @@ Confirm-gated (the ✅ turn only), DOCTOR_OPERATOR. Two kinds: `repeat_entry`
 (motivation REQUIRED — policy B). Rights: the CITED author resolved through
 `ctx.speakers` (B1 — code's word, never the model's) against the full decision
 matrix — a nurse's repeat-entry ruling COUNTS in group 1; she may never switch
-a program. The doctor-driven donor-try after a reject KEEPS its dedicated
-`record_donor_answer` flow — this tool is for switches OUTSIDE it.
+a program. The doctor-driven donor-try flow retired at fix-5 (F2-68 case-3 —
+a donor question never crosses to the wrong-program doctor now); this tool is
+for manager-decided program switches.
 """
 
 from __future__ import annotations

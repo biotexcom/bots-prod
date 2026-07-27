@@ -1,8 +1,9 @@
 """Shared bodies of the potential-pipeline confirm flows (handlers-potential.md §33/37).
 
-Three handler bodies were literal duplicates across the eight text→calendar flows
-(reuse probe 2026-07-27 — families of 8 / 7 / 6): the stage-1 CANCEL, the stage-1
-CONFIRM hand-off to the calendar, and the stage-2 CANCEL. They live here once.
+Three handler bodies were literal duplicates across the text→calendar flows (T1
+found them via the reuse probe 2026-07-27; T1b widened the family — count the
+callers, don't trust a written number): the stage-1 CANCEL, the stage-1 CONFIRM
+hand-off to the calendar, and the stage-2 CANCEL. They live here once.
 
 Every flow keeps its OWN decorators, its ``@inject`` signature and its registration
 order — only the body delegates here. What genuinely differs never moved: the

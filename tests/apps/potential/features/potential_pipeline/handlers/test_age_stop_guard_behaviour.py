@@ -161,6 +161,34 @@ async def test_full_stop_without_doctor_words_uses_the_plain_door_text() -> None
     assert callback_answer.text == MainCardTemplates.popup_door_full_stop()
 
 
+async def test_full_stop_transfer_pops_and_shows_no_screen() -> None:
+    """Post-work (reviewer fan-out, triple-confirmed): TRANSFER is a
+    STOP_BLOCKED_ACTIONS member, but `handle_transfer_screen` checked only
+    AGE_STOP — a doctor-rejected girl's red Передать opened the real transfer
+    screen. The full-stop parametrized loop above excludes TRANSFER (own
+    handler), and unlike the AGE_STOP door its dedicated test was never
+    written — so the gap survived every suite run."""
+    card = _stopped_card()
+    session = AsyncMock()
+    session.get_ui_state.return_value = {"opened_contact_id": 42}
+    fetcher = AsyncMock()
+    fetcher.fetch_card.return_value = card
+    cb = _callback(CardAction.TRANSFER)
+    with patch(
+        "apps.potential.features.potential_pipeline.handlers.transfer_flow"
+        ".show_transfer_screen",
+        new=AsyncMock(),
+    ) as screen:
+        await handle_transfer_screen(
+            cb, session=session, card_fetcher=fetcher, manager_repo=AsyncMock()
+        )
+    cb.answer.assert_awaited_once_with(
+        MainCardTemplates.popup_door_doctor_refused("Гидросальпинкс"),
+        show_alert=False,
+    )
+    screen.assert_not_awaited()
+
+
 async def test_age_stop_transfer_pops_and_shows_no_screen() -> None:
     card = _card()
     session = AsyncMock()
