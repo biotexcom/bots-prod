@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: ebade8a9 · symbols 1011 · documented 221 · undocumented 790 -->
+<!-- generated: 5fdaf099 · symbols 1007 · documented 221 · undocumented 786 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -164,11 +164,10 @@
 `build_advisor_context(contact_id, telegram_id) -> str` · `apps/potential/services/protocols.py:626`
 `build_advisor_context(contact_id, telegram_id, scope) -> str` · `apps/potential/services/advisor_context.py:509`
 `build_all_track_lines(card, today) -> list[TrackLine]` — S32 Bug 1 fix: build ALL track lines from ALL tracks. · `apps/potential/features/potential_pipeline/render/track_line.py:85`
-`build_analyses_active_line(a, today, circle) -> TrackLine | None` · `apps/potential/features/potential_pipeline/render/track_b_stage_view.py:49`
 `build_analyses_lines(state, today) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_b_analyses_line.py:74`
 `build_archive_confirm_keyboard(contact_id) -> InlineKeyboardMarkup` — Single `[◀ К списку]` row using the existing BACK_TO_LIST callback. · `apps/potential/features/potential_pipeline/render/archive_confirm.py:58`
 `build_archive_confirm_text(card) -> str` — Header + body for the 'В архиве' confirmation card. · `apps/potential/features/potential_pipeline/render/archive_confirm.py:41`
-`build_b_winner_line(row, today) -> TrackLine | None` — The active line of the B stage selected by `group_for_track(row, "B")`. · `apps/potential/features/potential_pipeline/render/track_b_stage_view.py:111`
+`build_b_winner_line(row, today) -> TrackLine | None` — The girl's ONE track-B line — the SAME line the card renders (F2-24). · `apps/potential/features/potential_pipeline/render/track_b_stage_view.py:50`
 `build_callback_confirm_keyboard(contact_id) -> InlineKeyboardMarkup` — Single `[◀ К списку]` row using the existing BACK_TO_LIST callback. · `apps/potential/features/potential_pipeline/render/callback_confirm.py:99`
 `build_callback_confirm_text(card) -> str` — Header + body for the '↩️ Вернули в обзвон' confirmation card. · `apps/potential/features/potential_pipeline/render/callback_confirm.py:60`
 `build_candidate_row(contact, events, now) -> CandidateRow` — Fold one contact into a fully-computed CandidateRow. · `apps/potential/services/track_state/fold.py:240`
@@ -177,9 +176,7 @@
 `build_coke_track_line(coke, today, prev_close) -> TrackLine | None` · `apps/potential/features/potential_pipeline/render/track_a_line.py:36`
 `build_detail_rows(contact, events, now, folded) -> list[RowOut]` · `apps/potential/services/report/detailed_rows.py:631`
 `build_dif_line(state, today) -> TrackLine | None` · `apps/potential/features/potential_pipeline/render/track_d_line.py:18`
-`build_doctor_1st_active_line(d, today, circle) -> TrackLine | None` · `apps/potential/features/potential_pipeline/render/track_b_stage_view.py:66`
 `build_doctor_1st_lines(state, treatment, today, plan, both_remaining) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_b_doctor_1st_line.py:42`
-`build_doctor_2nd_active_line(d, today, circle) -> TrackLine | None` · `apps/potential/features/potential_pipeline/render/track_b_stage_view.py:81`
 `build_doctor_2nd_lines(state, today, plan, both_remaining) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_b_doctor_2nd_line.py:32`
 `build_doctor_wait_line(sent_on, icon, today) -> TrackLine` — The ф4 conveyor blue «ждём заключение» wait line (SENT_TO_DOCTOR fold). · `apps/potential/features/potential_pipeline/render/track_line.py:26`
 `build_file(start, end, kind) -> ReportFile | None` · `apps/potential/services/pipeline_report_service.py:113`
@@ -230,7 +227,6 @@
 `build_track_d_block(state) -> str | None` · `apps/potential/features/potential_pipeline/render/track_d_line.py:92`
 `build_track_d_lines(state, today) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_d_line.py:77`
 `build_track_d_list_line(state, today) -> TrackLine | None` · `apps/potential/features/potential_pipeline/render/track_d_list_line.py:15`
-`build_treatment_active_line(t, today, circle) -> TrackLine | None` · `apps/potential/features/potential_pipeline/render/track_b_stage_view.py:96`
 `build_treatment_lines(state, today) -> list[TrackLine]` · `apps/potential/features/potential_pipeline/render/track_b_treatment_line.py:20`
 
 ## calendar
@@ -424,9 +420,9 @@
 `fold_report_contact(contact, events, now) -> CandidateRow` · `apps/potential/services/report/contact_fold.py:15`
 
 ## format
-`format_candidate_state_lines(row, today, filter_) -> list[str]` · `apps/potential/features/potential_pipeline/render/formatting.py:222`
-`format_candidate_view(row, today, filter_) -> CandidateListView | None` · `apps/potential/features/potential_pipeline/render/formatting.py:132`
-`format_card_header(contact, phones) -> str` — Multi-line top block per main-card.md. Hides empty fields. · `apps/potential/features/potential_pipeline/render/formatting.py:279`
+`format_candidate_state_lines(row, today, filter_) -> list[str]` · `apps/potential/features/potential_pipeline/render/formatting.py:227`
+`format_candidate_view(row, today, filter_) -> CandidateListView | None` · `apps/potential/features/potential_pipeline/render/formatting.py:134`
+`format_card_header(contact, phones) -> str` — Multi-line top block per main-card.md. Hides empty fields. · `apps/potential/features/potential_pipeline/render/formatting.py:284`
 `format_date_with_relative(emoji, target, today, warn) -> str` · `apps/potential/features/potential_pipeline/render/weekday.py:56`
 `format_full_text_block(full_ru, full_uz) -> str` — Return `<blockquote expandable>{converted}</blockquote>` or `""`. · `apps/potential/features/potential_pipeline/render/full_text_block.py:15`
 `format_list_name(raw) -> str` · `apps/potential/features/potential_pipeline/render/name_format.py:8`
@@ -613,7 +609,7 @@
 `picker_title_stop_with_preview(preview) -> str` · `apps/potential/features/potential_pipeline/templates/period_templates.py:261`
 
 ## plan
-`plan_hint_for_row(row) -> tuple[str, str]` — ф6 §4.3-E: the row's remaining-plan hint as (full_ru, full_uz) Markdown, · `apps/potential/features/potential_pipeline/render/formatting.py:116`
+`plan_hint_for_row(row) -> tuple[str, str]` — ф6 §4.3-E: the row's remaining-plan hint as (full_ru, full_uz) Markdown, · `apps/potential/features/potential_pipeline/render/formatting.py:118`
 `plan_hint_texts(steps) -> tuple[str, str]` — Render remaining steps into (full_ru, full_uz) Markdown accordion text. · `apps/potential/features/potential_pipeline/render/verdict_plan_hint.py:32`
 
 ## popup
@@ -975,7 +971,7 @@
 `CalendarHandoff` — Where stage 1 stashes its text and which calendar screen follows it (§37). · `apps/potential/features/potential_pipeline/handlers/confirm_flow.py:183`
 `CallbackFlowTemplates` — All trainee-facing texts for the [↩️ В обзвон] flow. · `apps/potential/features/potential_pipeline/templates/callback_flow.py:19`
 `CandidateEvent` — Shallow-immutable projection of one event row. · `apps/potential/models/candidate_event.py:12`
-`CandidateListView` · `apps/potential/features/potential_pipeline/render/formatting.py:55`
+`CandidateListView` · `apps/potential/features/potential_pipeline/render/formatting.py:57`
 `CandidateRow` — Fully computed row for list rendering. · `apps/potential/models/list_page.py:39`
 `CardAction` · `apps/potential/features/potential_pipeline/callbacks.py:129`
 `CardFetcher` · `apps/potential/services/protocols.py:38`
@@ -1037,7 +1033,7 @@
 `InboxItem` — One unread partner-message cluster, ready to render. · `apps/potential/features/potential_pipeline/render/inbox_items.py:23`
 `InboxTemplates` — The two blue buttons under an unread partner-message item. · `apps/potential/features/potential_pipeline/templates/inbox.py:9`
 `LabRow` · `apps/potential/repositories/lab_partners_reader.py:14`
-`ListExpandable` · `apps/potential/features/potential_pipeline/render/formatting.py:48`
+`ListExpandable` · `apps/potential/features/potential_pipeline/render/formatting.py:50`
 `ListPageData` · `apps/potential/models/list_page.py:81`
 `ListPageFetcher` · `apps/potential/services/protocols.py:16`
 `ListTemplates` · `apps/potential/features/potential_pipeline/templates/list.py:32`

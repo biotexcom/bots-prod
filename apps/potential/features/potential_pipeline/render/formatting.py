@@ -14,7 +14,9 @@ from apps.potential.features.potential_pipeline.render.track_a_list_line import 
 )
 from apps.potential.features.potential_pipeline.render.track_b_stage_view import (
     build_b_winner_line,
-    build_treatment_active_line,
+)
+from apps.potential.features.potential_pipeline.render.track_b_treatment_line import (
+    build_treatment_lines,
 )
 from apps.potential.features.potential_pipeline.render.track_c_list_line import (
     build_track_c_list_line,
@@ -167,7 +169,10 @@ def format_candidate_view(  # noqa: C901, PLR0912
     if row.treatment.kind == TrackBStageKind.ACTIVE:
         if group_for_track(row, "B") != PriorityGroup.TREATMENT:
             # (a) a non-treatment B stage won the row → treatment → accordion.
-            treatment_tl = build_treatment_active_line(row.treatment, today)
+            # F2-24: the deleted list twin is replaced by the CARD builder, so
+            # the demoted accordion reads the same rule as everything else.
+            demoted = build_treatment_lines(row.treatment, today)
+            treatment_tl = demoted[0] if demoted else None
         elif len(track_lines) > 1:
             # (b) treatment is the sole B stage but other tracks (A/C/D) are
             # active → demote it from the main line to the accordion.

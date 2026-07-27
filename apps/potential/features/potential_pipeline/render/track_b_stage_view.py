@@ -18,17 +18,12 @@ from __future__ import annotations
 
 from datetime import date
 
-from apps.potential.features.potential_pipeline.render.action_icon import ActionIcon
 from apps.potential.features.potential_pipeline.render.track_line import TrackLine
 from apps.potential.features.potential_pipeline.render.weekday import (
     format_date_with_relative,
 )
-from apps.potential.models.analyses_state import AnalysesState
-from apps.potential.models.doctor_1st_state import Doctor1stState
-from apps.potential.models.doctor_2nd_state import Doctor2ndState
-from apps.potential.models.enums import PriorityGroup, TrackBStageKind
+from apps.potential.models.enums import PriorityGroup
 from apps.potential.models.list_page import CandidateRow
-from apps.potential.models.treatment_state import TreatmentState
 
 
 def _active_line(
@@ -46,82 +41,52 @@ def _active_line(
     return TrackLine(sort_date=when, text=text, full_ru=full_ru, full_uz=full_uz)
 
 
-def build_analyses_active_line(
-    a: AnalysesState, today: date, *, circle: str = ""
-) -> TrackLine | None:
-    if a.kind == TrackBStageKind.ACTIVE and a.appointment_date is not None:
-        full_ru = a.full_ru if a.extension_count > 0 else ""
-        full_uz = a.full_uz if a.extension_count > 0 else ""
-        return _active_line(
-            ActionIcon.ANALYSES.value,
-            a.appointment_date,
-            today,
-            circle=circle,
-            full_ru=full_ru,
-            full_uz=full_uz,
-        )
-    return None
-
-
-def build_doctor_1st_active_line(
-    d: Doctor1stState, today: date, *, circle: str = ""
-) -> TrackLine | None:
-    if d.kind == TrackBStageKind.ACTIVE and d.scheduled_date is not None:
-        return _active_line(
-            ActionIcon.DOCTOR_1ST.value,
-            d.scheduled_date,
-            today,
-            circle=circle,
-            full_ru=d.full_ru if d.extension_count > 0 else "",
-            full_uz=d.full_uz if d.extension_count > 0 else "",
-        )
-    return None
-
-
-def build_doctor_2nd_active_line(
-    d: Doctor2ndState, today: date, *, circle: str = ""
-) -> TrackLine | None:
-    if d.kind == TrackBStageKind.ACTIVE and d.scheduled_date is not None:
-        return _active_line(
-            ActionIcon.DOCTOR_2ND.value,
-            d.scheduled_date,
-            today,
-            circle=circle,
-            full_ru=d.full_ru if d.extension_count > 0 else "",
-            full_uz=d.full_uz if d.extension_count > 0 else "",
-        )
-    return None
-
-
-def build_treatment_active_line(
-    t: TreatmentState, today: date, *, circle: str = ""
-) -> TrackLine | None:
-    if t.kind == TrackBStageKind.ACTIVE and t.treatment_end_date is not None:
-        return _active_line(
-            ActionIcon.TREATMENT.value,
-            t.treatment_end_date,
-            today,
-            circle=circle,
-            full_ru=t.full_ru,
-            full_uz=t.full_uz,
-        )
-    return None
+def _first_active(lines: list[TrackLine]) -> TrackLine | None:
+    """The stage's live line — the card builders return a list (a stage can add
+    a question line beside its own); the list shows one."""
+    return lines[0] if lines else None
 
 
 def build_b_winner_line(row: CandidateRow, today: date) -> TrackLine | None:
-    """The active line of the B stage selected by `group_for_track(row, "B")`.
+    """The girl's ONE track-B line — the SAME line the card renders (F2-24).
+
+    Selection stays `group_for_track`; the LINE now comes from the CARD builders,
+    so a list-only rendering rule cannot exist any more. The four list twins this
+    module used to own are DELETED: they knew only the pre-conveyor date fields
+    (`scheduled_date`/`appointment_date`), so a conveyor girl — sent to a doctor,
+    or came to the lab and waiting — rendered as 💤 «nothing is happening» in the
+    list while her card said «ждём заключение N дн.» (live, three girls,
+    2026-07-21).
 
     Imported lazily to avoid a priority↔view import cycle.
     """
+    from apps.potential.features.potential_pipeline.render.track_b_analyses_line import (  # noqa: E501
+        build_analyses_lines,
+    )
+    from apps.potential.features.potential_pipeline.render.track_b_doctor_1st_line import (  # noqa: E501
+        build_doctor_1st_lines,
+    )
+    from apps.potential.features.potential_pipeline.render.track_b_doctor_2nd_line import (  # noqa: E501
+        build_doctor_2nd_lines,
+    )
+    from apps.potential.features.potential_pipeline.render.track_b_treatment_line import (  # noqa: E501
+        build_treatment_lines,
+    )
     from apps.potential.services.track_state.priority import group_for_track
 
     g = group_for_track(row, "B")
     if g == PriorityGroup.DOCTOR_1ST:
-        return build_doctor_1st_active_line(row.doctor_1st, today)
+        return _first_active(
+            build_doctor_1st_lines(
+                row.doctor_1st, row.treatment, today, row.verdict_plan
+            )
+        )
     if g == PriorityGroup.DOCTOR_2ND:
-        return build_doctor_2nd_active_line(row.doctor_2nd, today)
+        return _first_active(
+            build_doctor_2nd_lines(row.doctor_2nd, today, row.verdict_plan)
+        )
     if g == PriorityGroup.ANALYSES:
-        return build_analyses_active_line(row.analyses, today)
+        return _first_active(build_analyses_lines(row.analyses, today))
     if g == PriorityGroup.TREATMENT:
-        return build_treatment_active_line(row.treatment, today)
+        return _first_active(build_treatment_lines(row.treatment, today))
     return None

@@ -82,6 +82,33 @@ ROWS = [
             kind=TrackBStageKind.ACTIVE, appointment_date=date(2026, 6, 10)
         )
     ),
+    # fix-5 F2-24: CONVEYOR-shaped rows. Every fixture above carries a
+    # `scheduled_date`/`appointment_date` — the PRE-conveyor data shape — which
+    # is why this lock stayed green for months while the defect was live in
+    # production. These four are what the conveyor actually produces.
+    _row(
+        doctor_1st=Doctor1stState(
+            kind=TrackBStageKind.ACTIVE,
+            awaiting_conclusion=True,
+            sent_on=date(2026, 5, 30),
+            send_id=10,
+        )
+    ),
+    _row(
+        doctor_2nd=Doctor2ndState(
+            kind=TrackBStageKind.ACTIVE,
+            awaiting_conclusion=True,
+            sent_on=date(2026, 5, 31),
+            send_id=11,
+        )
+    ),
+    _row(
+        analyses=AnalysesState(
+            kind=TrackBStageKind.ACTIVE,
+            came_on=date(2026, 6, 2),
+            appointment_date=None,
+        )
+    ),
 ]
 
 
