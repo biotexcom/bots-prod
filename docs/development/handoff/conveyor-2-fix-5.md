@@ -11,10 +11,11 @@ Execute — commit `16daf81b`).
 - [x] Design · commit `4890f272` — landed by the PARALLEL owner session (2026-07-26/27, range
   `9440015e..4890f272`), NOT by a cycle Design session.
 - [x] Plan · commit `f38210cc`
-- [ ] Execute · **IN PROGRESS — 10 of 17 tasks done.** T1 `18ffc12a` + T1b `02830bce` ·
-  T2 `62542f6b` + owner-ruling follow-up `6fd03e14` · T3 `616c57e5` · T4 `c3f2b268` ·
-  T5 `a185109d` · T6 `d46a8d06` · T7 `ebade8a9` · T8 `5fdaf099` · T9 `85c58b00` ·
-  T15 `bc8bae17`. **REMAINING: T10 · T11 · T12 · T13 · T14 · T16 · T17.**
+- [x] Execute · **ALL 17 tasks DONE.** T1 `18ffc12a`+`02830bce` · T2 `62542f6b`+`6fd03e14` ·
+  T3 `616c57e5` · T4 `c3f2b268` · T5 `a185109d` · T6 `d46a8d06` · T6b `26893cf8` ·
+  T7 `ebade8a9` · T8 `5fdaf099` · T9 `85c58b00` · T10a `c74b5877` · T10b `c9dde0c5` ·
+  T11 `83b9452e`+`fbd7242a` · T12 `1ecc5238` · T13 `26befaa4` · T14 `0063cc2c` · T15 `bc8bae17` ·
+  T16 `d106b367` · T17 `f88e7408` · self-audit `34a98570`.
   Every task's decisions live in its own commit message — read
   `git log --oneline 16daf81b~1..` and then the FULL message of any task you touch.
   The commit messages are the durable record; this file is the map.
@@ -97,41 +98,34 @@ incl. `preliminary_approved`, scout asks carry her analyses when they exist.
   the SAME task, with the reason in its docstring. Size: comparable to one plan task; schedule
   it beside T10.
 
-## SCOPE of next step (Execute, resuming)
-**T10 → T11 → T12/T13/T16 (any order) → T14; then T17 knowledge sync LAST.** T15 is already
-done (it needed nothing from T14 — see its commit). Each task: TDD, its own commit, full
-`.venv/bin/pytest tests/` green before the commit.
+## SCOPE of next step (Post-work)
+Review, audit, close. The CODE is complete and green — Post-work does NOT write features.
 
-Start with **T10** — it is the phase's largest remaining piece (the two-histories question
-model: a per-PERFORMER anchor in `compute_question_state`, the История А/Б discriminator, the
-host-line accordion injection, the growing day counter, removing the 💬 unread machinery, and
-re-scoping the MCP one-open-question belt to per-performer). T11 and T12 both build on it.
+1. **The audit chain** (`process.md` pre-deploy gate): `/lint` → `/test-quality` → `/audit`.
+   Execute ran only per-file `ruff check` + `ruff format --check` + `mypy` on changed files, so
+   these three are genuinely new information, not a repeat.
+2. **Reviewer fan-out** (`/pr-review-toolkit:review-pr` — the ONE place subagents are allowed in
+   this cycle) over `git diff 8c831d23..HEAD`. fix-4's fan-out found 3 live bugs + 5
+   mutation-proven test holes on a smaller diff; expect real findings here.
+3. **Fix every finding**, then re-run the full suite + `tooling/dry/check.sh`.
+4. **Close the phase** per `dev-post-work`: delete this hand-off + the plan + the backlog row,
+   seed fix-6. The DESIGN (`2026-07-24-conveyor-2-fix-design.md`) SURVIVES — it serves fix-6 too.
 
-### What the finished tasks changed that T10–T17 must build on
-- `handlers/confirm_flow.py` — the three shared confirm-flow bodies (T1).
-- `_build_stop_grid` + `STOP_BLOCKED_ACTIONS` + `_full_stop_popup` — the door machine (T2).
-- `services/track_state/age_pin.py` + `compute_program_age_block(pin=…)` (T3).
-- `analyses_owes_reason` read by both analysis-button sites (T4).
-- `BrainDialogSG.normalizing` accepts CANCEL; `SessionRoute.placeholder_markup` keeps ◀ on the
-  thinking placeholder (T5).
-- `build_confirm_keyboard` / `build_question_keyboard`; no ✏️ anywhere in the brain dialog (T6).
-- `reason_flags.reason_is_important` + `reason_important` on Analyses/Doctor1st states (T7).
-- **`track_b_stage_view.py` has NO line builders left** — `build_b_winner_line` delegates to the
-  CARD builders (T9). Any new list rendering MUST go through the card builders too; the parity
-  drift-lock `test_accordion_parity_drift.py` reds otherwise.
-- The queen sweep has no kind filter and the rare chain is gone (T15).
+### The three residues Post-work should weigh (details in `docs/development/ledger.md`)
+- Dead `btn_edit()` templates left behind by the ✏️ retirement (~8 test modules assert them).
+- `compute_analyses(events, *, now)` never reads `now` — a dead parameter.
+- `test_no_hardcoded_action_icons` greps PROSE (selfheal repair 179 owns the real fix).
 
 ## READ-FIRST
-1. `docs/development/plans/2026-07-24-conveyor-2-fix-5-plan.md` §0 (context briefing, the
-   two-render-worlds map, the exact limits) and §1 (norms) — BEFORE any task. T1's section
-   carries the Execute amendment note.
+1. `docs/development/ledger.md` — the Execute step ledger, its look-back lines and the three
+   findings owed forward. It is the shortest complete account of what this phase did.
 2. Design §4.5 + §4.6 — §4.6 decides every conflict between ledger entries.
 3. The plan's §3 RED evidence — the live proof of the phase's headline defect and the shape
    T9's first fixture must reproduce.
 4. `.claude/rules/handlers-potential.md` §33/§34 (flow-cancel + `StateFilter`) — T5 rides it and
    it is source-grep drift-locked.
-5. `apps/potential/features/potential_pipeline/handlers/confirm_flow.py` — T1's product; T7's
-   write path runs through it.
+5. `git log --oneline 16daf81b~1..` then the FULL message of any commit you review — each
+   carries its own evidence line (suite counts, mutation proofs, gate output).
 
 ## GOTCHAS
 ### Session mechanics (cost time this session — do not rediscover)
@@ -185,63 +179,73 @@ re-scoping the MCP one-open-question belt to per-performer). T11 and T12 both bu
   `--snapshot`.
 
 ## Numbers to compare against (measured this session)
-- Suite at session start: **7973 passed, 2 skipped, 1 xfailed** (`.venv/bin/pytest tests/`, 26.8s).
-- Suite after T4: **7999 passed, 2 skipped, 1 xfailed**, exit 0.
-- DRY gate at session start: **85 clone pairs / 2050 duplicated lines**, 12 rule-of-three
-  candidates. After T1b: **61 pairs / 1310 lines**, gate GREEN.
-- Size ratchet shrank on its own during T1b: **C901 50 → 38, PLR0915 36 → 24**.
+- Suite at phase start: **7973 passed, 2 skipped, 1 xfailed**. At the LAST task: **8082 passed,
+  4 skipped, 1 xfailed** (`.venv/bin/pytest tests/`, ~27s) — +109 tests, no regressions.
+- DRY gate at phase start: **85 clone pairs / 2050 duplicated lines**. Now: **62 pairs**,
+  `== dry gate: GREEN ==`, 0 new clones. The 3 new clones the gate caught mid-phase (all mine:
+  T7's payload copies, T12's delivery body, T16's `_label_line` copies) were EXTRACTED, not
+  waived.
+- Size ratchet shrank on its own during T1b: **C901 50 → 38, PLR0915 36 → 24**; T12's extraction
+  also freed `_run_deliver_to_topic`'s `# noqa: C901`.
+- Spec citation re-grep across `docs/system/`: **8 stale → 0**.
 
 ## NOT DONE / residual (mandatory)
-- **7 of 17 tasks are NOT done: T10 · T11 · T12 · T13 · T14 · T16 · T17.** None was started, so
-  no half-finished edits exist — the tree is clean and every committed task is independently
-  green. The session stopped on context budget, not on a blocker.
-- **T8's F2-41 parity half moved into T9** (stated in both commits): writing the drift-lock
-  before the twins were deleted would have meant committing a red test. It landed WITH the
-  deletion that makes it true — `test_accordion_parity_drift.py`.
-- **T15 landed before T14** (the plan orders it after). They share a file but not a line; T15
-  needed nothing from the retirement. T14 still owes the donor-try deletion.
-- **T6 did NOT touch `apps/potential/flows/text_input_cli.py` — and the owner has since RULED
-  that it must.** See LOCKED → «T6b» below: this is now scheduled work, not an open question.
-  F2-37 §5 (the ❓ icon) separately has no code affordance in the brain dialog: the icon is
-  brain-written, so it retires at fix-6. Stated in T6's commit.
-- **The three guarded confirm flows keep their private copies** (T1b) — backlog `### dry` row.
-- **`sub_track_b_menu.py` needed no T2 change**: it has no full-stop collapse arm, so "the
-  medicine menu follows the same law" was already true. Verified by grep, not assumed.
+- **All 17 tasks are DONE.** Nothing from the plan is outstanding.
+- **Dead `btn_edit()` templates.** The per-flow `btn_edit()` methods lost their last caller when
+  ✏️ retired (T6/T6b), but ~8 bilingual test modules still assert them. Deleting them is a
+  cleanup of its own size — NOT done, recorded in the ledger for Post-work or a later phase.
+- **`compute_analyses(events, *, now)` never reads `now`.** Found while wiring T12 (the fold had
+  to be called with a date it ignores). A dead parameter promising a clock dependency that does
+  not exist. NOT repaired — it touches every call site; journal candidate.
+- **T12's commit mixes the feature with its DRY extractions.** Deliberate and stated in the
+  commit body: the gate regenerates its baselines over the whole tree, so a separate extraction
+  commit would have carried baselines describing code that did not exist yet.
+- **`ai/**` brains are UNTOUCHED** — design §4.5b scopes fix-5 to CODE ONLY. The doctor-1 brain
+  therefore still names the deleted `record_donor_answer` tool; that is the design's accepted,
+  dev-only window (the surface is not deployed). The five brain duties fix-6 owes are recorded
+  as contract text in `docs/development/conveyor-5-brain-case-bank.md`.
 - **Journaled to the selfheal DB this session: 1** — repair **183** (guard-gap: the Plan-stage
-  Self-verify gate did not fire for `f38210cc`).
+  Self-verify gate did not fire for `f38210cc`). Honest count; the three findings in the ledger
+  are recorded there and in this hand-off, NOT as DB rows.
 - `/lint`, `/audit`, `/test-quality` were NOT run — they belong to Post-work. Per-task lint was
   `.venv/bin/ruff check` + `ruff format --check` + `mypy` on the changed files only.
-- **RESOLVED since the last hand-off** (do not re-raise): the two 🟡 questions T2 left open were
-  decided by the owner in chat 2026-07-27 («делай это») and shipped in `6fd03e14` — the authored
-  door texts are wired (`popup_age_stop` retired with its last caller) and the AGE_STOP
-  Передать guard now answers with a toast instead of a modal alert.
+- **T8's F2-41 parity half moved into T9** (stated in both commits): writing the drift-lock
+  before the twins were deleted would have meant committing a red test.
+- **T15 landed before T14** (the plan orders it after). They share a file but not a line.
+- **The three guarded confirm flows keep their private copies** (T1b) — backlog `### dry` row.
+- **RESOLVED, do not re-raise:** the two 🟡 questions T2 left open were decided by the owner in
+  chat 2026-07-27 («делай это») and shipped in `6fd03e14`; the F2-37 fork was ruled by the owner
+  («везде одинаково») and shipped as T6b `26893cf8`.
 
 ## Self-review (mandatory)
-- **What I missed at first:** two guards I wrote did not actually bite, and only a MUTATION
-  found it. In T3 I wrote `age_pin.py` before its test (a TDD ordering slip); in T5 my first
-  F2-44 test exercised `_open_placeholder` directly, so deleting the WIRING left it green. Both
-  were repaired — mutations now on record in those commits, plus a second T5 test that pins the
-  call site. The habit: after writing a guard for code that already exists, DELETE the fix and
-  watch the test fail. It costs one minute and it caught a hole twice today.
-- **What I did twice:** ran the full suite, found the symbols shard stale, ran it again — in
-  T2, T3 and T4. `build_symbols` belongs BEFORE the suite in any task that adds a public
-  symbol; from T7 on I did that and the loop disappeared.
-- **What could be simpler:** the behaviour-inversion work. Twenty-odd tests across T2/T6/T7/T8/
-  T9/T15 pinned superseded behaviour, and each needed the same three-part edit (rename, invert,
-  cite the supersession). A tiny helper convention — e.g. a `# SUPERSEDED-BY: F2-xx` marker the
-  reviewer can grep — would make the sweep mechanical instead of manual. Proposed nowhere yet.
-- **Where time leaked:** T1's proof burden (the plan asked for `/prove-pure-move` on a
-  de-duplication, which cannot work — a rule «de-dup proves purity by SET comparison, moves by
-  MULTISET» would have made it mechanical), the plan-commit gate (repair 183), and the `| tail`
-  pipe that made a broken baseline look green. All three are in GOTCHAS now, so the next
-  session pays nothing for them.
+- **What I missed:** the retired-behaviour sweep, run first over `docs/system/` only, came back
+  clean — and that clean result was WRONG. Re-running it over `ai/surfaces/qa-assistant/` found
+  the `potential-llm-normalization` manager skill still teaching «typing reaches the model ONLY
+  after the bot asks for text» and «press ✏️ Edit to correct», the exact rule T6b inverted. That
+  skill is the in-bot assistant's ONLY knowledge of the flow, so a docs-only sweep would have
+  shipped a bot telling managers to press a button that no longer exists. The rule I now hold:
+  the sweep's scope is every place a HUMAN or a BRAIN reads, not just `docs/`.
+- **What I missed, second:** two guards I wrote earlier in the phase did not bite, and only a
+  MUTATION found it (T3's TDD ordering slip, T5's test that exercised the helper instead of the
+  wiring). I carried the habit forward — T12 and T13 each ended with a deliberate mutation, and
+  T13's caught nothing only because the guards were already right.
+- **What I did twice:** ran the full suite, found the symbols shard stale, ran it again. Three
+  times before T12, zero after — `build_symbols` belongs BEFORE the suite in any task that adds
+  a public symbol.
+- **What could be simpler:** the DRY gate found 3 new clones I had created across three separate
+  tasks (T7, T12, T16), each one a copy-paste I made deliberately and meant to clean later. If I
+  had run `tooling/dry/check.sh` after each task instead of at the end, each would have been a
+  30-second fix in its own commit instead of a 40-minute extraction sweep folded into T12.
+- **Where time leaked:** the DRY sweep above, and the ast-grep rule for `extend_action_payload`
+  — my first rule keyed on `previous_event_id` alone and matched 6 unrelated payloads. The
+  RULE_TEMPLATE's item (e) ripgrep cross-audit is exactly the step that caught it; running it
+  BEFORE writing the rule-test would have saved a round.
 
 ## NEXT
-Execute (resuming) — invoke `dev-execute` → continue
-`docs/development/plans/2026-07-24-conveyor-2-fix-5-plan.md` at **T10**, then T11 → T12/T13/T16
-→ T14 → **T17 last**. T1–T9 and T15 are DONE and committed; do not redo them
-(`git log --oneline 16daf81b~1..`). Suite baseline to beat: **8039 passed, 4 skipped,
-1 xfailed**.
+Post-work — invoke `dev-post-work`. Run `/lint` → `/test-quality` → `/audit`, then the reviewer
+fan-out over `git diff 8c831d23..HEAD`, fix every finding, and close the phase (delete this
+hand-off + the plan + the backlog row; SEED fix-6; the DESIGN survives).
+Suite baseline to beat: **8082 passed, 4 skipped, 1 xfailed**. DRY gate: GREEN.
 
 ## OUT of scope
 Any `ai/**` brain edit (fix-6 + the Conveyor-5 polygon) · fix-6's case-bank application · the

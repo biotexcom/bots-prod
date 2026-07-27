@@ -1,111 +1,110 @@
-# Ledger — conveyor-2-fix-5 · Plan session (2026-07-27, Opus 5)
+# Ledger — conveyor-2-fix-5 · Execute session (2026-07-27, Opus 5 1M)
 
-Stage: Plan for fix-5 «manager card & four cases» (`dev-plan`). Ran in worktree `plan-fix5`
-(checkout-claim: the fix-5 Design session — PID 3937943, alive — holds the main checkout;
-`dev-setup.md` parallel-sessions rule). Deliverable:
-`docs/development/plans/2026-07-24-conveyor-2-fix-5-plan.md` (1958 lines, 17 tasks, two Execute
-tracks). Merged to `master` at close.
+Stage: Execute for fix-5 «manager card & four cases» (`dev-execute`). Ran in the MAIN checkout
+on `master`. Plan: `docs/development/plans/2026-07-24-conveyor-2-fix-5-plan.md` (17 tasks, two
+Execute tracks). All 17 shipped, one commit per task. (This file REPLACES the Plan session's
+ledger — it is a per-session artefact, and the Plan's copy lives in `git log`.)
+
+Task → commit: T1 `18ffc12a`+`02830bce` · T2 `62542f6b`+`6fd03e14` · T3 `616c57e5` ·
+T4 `c3f2b268` · T5 `a185109d` · T6 `d46a8d06` · T6b `26893cf8` · T7 `ebade8a9` · T8 `5fdaf099` ·
+T9 `85c58b00` · T10a `c74b5877` · T10b `c9dde0c5` · T11 `83b9452e`+`fbd7242a` · T12 `1ecc5238` ·
+T13 `26befaa4` · T14 `0063cc2c` · T15 `bc8bae17` · T16 `d106b367` · T17 `f88e7408` ·
+self-audit `34a98570`.
 
 ## Step ledger
 
-- [x] Step 1: DONE — read IN FULL: the design (`2026-07-24-conveyor-2-fix-design.md`, 606 lines,
-  §4.5 + §4.6 + §4.7 verbatim), all 12 fix-5 ledger findings in
-  `others/acceptance/conveyor-2/conveyor-2-fix.md` (F2-24 · 33 · 37 · 39 · 41 · 42 · 43 · 44 ·
-  59 · 65 · 67 · 68 — the last three read whole, incl. the four cases and the cross-cutting
-  standards), the hand-off, `docs/development/ledger.md` (fix-4 Post-work gotchas), and the
-  source: `render/{track_line,track_b_stage_view,track_b_analyses_line,track_b_doctor_1st_line,
-  track_b_treatment_line,idle_line,list_view,formatting,main_card,sub_track_b_menu,question_line}.py`,
-  `services/{program_age_block,doctor_dispatch}.py`,
-  `services/track_state/{question_state,priority}.py`, `handlers/{card,stale_flow_button}.py`,
-  `handlers/track_b/inbox.py`, `mcp_producer_tools.py::_run_ask_doctor`,
-  `adapters/donor_try_sink.py`, `lab/adapters/collected_set.py`, plus `handlers-potential.md`
-  (auto-loaded) and the rules the design touches.
-  look-back: I re-checked that I had read the CARD builders as well as the LIST ones before
-  claiming they diverge — that pairing is the whole of T9, and a one-sided read would have
-  produced a wrong plan. What I did NOT read end-to-end: `brain_dialog.py` (985 lines) and
-  `producer_dialog.py` (682) — I greped their keyboards and states instead, so T5/T6 carry
-  explicit executor notes («find the stripping path with this grep») rather than pretending I
-  had pinned every line. That is stated in the tasks, not hidden.
-- [x] Step 2: DONE — skill audit trail written into the plan §0.6, one line per skill.
-  READ IN FULL: `python-idioms`, `error-handling-patterns`, `structured-logging`,
-  `python-testing-strategies` (the four mandatory), `telegram-features`, `test-quality`,
-  `python-design-patterns`, `python-layered-architecture`, `async-python-patterns`,
-  `postgres-patterns`, `mock-telegram-server`, `dry` + all six `cards-*.md` + `dry-registry.md`.
-  READ TARGETED: `redis-patterns` (FSM/session only). SKIPPED WITH PROOF: `fastapi-patterns`
-  (no `api/` file in the phase map), `docker-*` (no deployment file), `python-performance`
-  (no hot path — renders are ≤20 rows/page). `tighten-types`/`try-except` deferred to Execute
-  by the skill's own rule.
-  look-back: one real finding — `python-testing-strategies` contradicts `.claude/rules/testing.md`
-  (strict-vs-auto asyncio mode, Supabase-vs-asyncpg). I did NOT edit the shared skill (not
-  ours) and did NOT silently follow it either; it is proposed to the owner in plan §9. The
-  habit I nearly missed: reading a skill and then quietly using the PROJECT rule without
-  recording the conflict.
-- [x] Step 3: DONE — reuse before new. Catalog check recorded as the REUSE-CATALOG ledger line
-  (plan §0.7): all six card shards + `docs/system/dry-registry.md` read; per-concept verdicts —
-  REUSE the card line builders (T9 is a de-duplication; the list twins ARE the N+1 instance),
-  REUSE `format_full_text_block`/`compose_accordion_body` (T8), EXTEND `compute_question_state`
-  (T10/T12) and `collected_set` (T14); explicit NON-reuse with reasons for
-  `libs.telegram.speech`, `libs.telegram.board_card` (its card's own «3rd surface not migrated»
-  verdict) and the group confirm keyboard. No probe re-run owed — the design's own probe
-  (`others/acceptance/conveyor-2/reuse-probe-2026-07-24.txt`) covers every concept this Plan
-  introduces.
-  External-API ledger (plan §0.8) filled: aiogram `CallbackQuery.answer` (signature read from
-  the INSTALLED package, `.venv/.../aiogram/types/callback_query.py`; 200-char text cap),
-  `InlineKeyboardMarkup`/`styled_button`, `StatesGroup`/`StateFilter`
-  (`brain_dialog.py:91-95` + the §34 drift-lock), asyncpg parameterized JSONB
-  (`doctor_dispatch.py:80-97`). Zero new dependencies; zero deferred lines.
-  look-back: I checked whether this phase introduces ANY new library before writing the ledger
-  — it does not, which is why that ledger is short rather than absent. Two dry cards are
-  FALSIFIED by this phase (`group_confirm`'s «F2-37 is a later phase», `speech`'s «inbox_items
-  — fix-5 sweep»); I caught them while reading the cards and turned them into T17 restamp
-  duties instead of leaving them to rot.
-- [x] Step 4: DONE — design re-review for completeness. Ten ambiguities found and CLOSED by
-  evidence, not by assumption (plan §2, C1–C10): the blue-state audit resolved to «doctor-1,
-  doctor-2, analyses diverge; treatment does NOT» (proved by reading both builder sets);
-  `_both_doctors_flight` resolved to «only the rare chain retires» (F2-67 «УПРОЩЕНИЕ» names the
-  chain; F2-68 case-4 п.6 keeps the both-approved gate); the one-open-question belt resolved to
-  per-performer (case-3 requires a scout ask beside an active doctor-1). One design claim that
-  is a CODE claim without proof — the F2-67 residue («rejected never re-approved; the brain
-  never dispatches, enforced by tool gating») — was NOT assumed true: it became an explicit
-  verify-and-close step (T14 step 7) that must answer with file:line evidence.
-  look-back: I did not ask the owner a single question this stage, which is correct only because
-  every fork closed against the code or a verbatim owner ruling — I re-read each of the ten to
-  confirm none was closed by my own preference. The one I nearly closed by assumption was C2
-  (the rare chain): my first reading retired the whole gate, which would have opened the queen's
-  flight early. Re-reading F2-68 case-4 п.6 caught it.
-- [x] Step 5: DONE — plan written to
-  `docs/development/plans/2026-07-24-conveyor-2-fix-5-plan.md` (1958 lines): context briefing +
-  architecture map + read-first + exact limits · norms & safeguards (10) · clarify log (10
-  closed rows) · the RED evidence section · task graph · 17 tasks each with files (exact paths +
-  line numbers), produced interfaces with signatures, TDD steps (RED → run cmd → expect FAIL →
-  GREEN → re-run), a concrete Definition of Done and risk/rollback · the knowledge-sync task
-  with per-artefact template invocations · spec-coverage map · owner proposals · test scope.
-  Rider R1 honoured: the ten load-bearing guard/drift-lock tests are written verbatim and
-  copy-pasteable, and the F2-65 toast texts are the owner's own authored strings, not re-worded.
-  look-back: I checked that the two XL items the design warned about (grill §5.6) actually got
-  split — T2/T3 and T10/T11/T12 — rather than shipped as monoliths. Where a test cites a symbol
-  that does not exist YET (T6's `build_confirm_keyboard`, T9's helpers), I added an executor
-  note saying so instead of letting him hit a red import and think the plan was wrong.
-- [x] Step 6: DONE — self-verify gate run over the finished plan, one item per gate, all 16
-  PASS/N-A, none left `[ ]` (plan §11). Machine-checked during the pass, not asserted:
-  PATH-PIN — a 14-path existence sweep plus the spec files named in T17; it found ONE bad
-  citation (`all_tools` is in `libs/llm/mcp/registry.py:192`, not `apps/doctor/mcp_tools.py`) and
-  I fixed the test snippet before claiming the gate. CROSS-REFS — re-greped after the final
-  numbering: 17 task headings vs 17 referenced ids, every §-pointer resolves, every clarify id
-  used is within C1–C10. RED-FIXTURES — the headline fixture was RUN against live master
-  (§3 quotes the output verbatim) and the false-green belt was identified with its cause.
-  look-back: the gate earned its keep — I would have shipped the wrong `all_tools` path
-  otherwise. What I did NOT do: run the OTHER tasks' fixtures live (only T9's headline and the
-  structural T15 asymmetry were probed); T3/T14's new-module fixtures are the trivially-red
-  class the skill exempts, but T10's two-histories fixtures are NOT probed — the plan says so
-  in §11 rather than implying every fixture was executed.
-- [x] Step 7: DONE — test scope recorded as the ONE canonical command `pytest tests/`
-  (`testing.md` §1), with the note that subdir narrowing is for the edit-run loop only and every
-  DoD «green» claim runs the full suite; the DB-container prerequisite is named.
-  look-back: I did not re-run the full suite in this session — Plan writes no production code,
-  so there is nothing of mine to go green; the only executions were the read-only RED probe and
-  the path/cross-ref sweeps. Stating that plainly beats an unearned «suite green».
-- [x] Step 8: DONE — this ledger + the hand-off update (`NEXT: Execute`) + the backlog row +
-  the commit; worktree merged to `master`.
-  look-back: I re-read the plan's §11 block before writing this ledger to confirm the gate block
-  really is complete (the commit hook checks form, not truth — the truth check is mine).
+- [x] Step 1: DONE — `superpowers:executing-plans` invoked; the plan read critically and turned
+  into 18 todos (17 tasks + T6b, added mid-phase by owner ruling). `git log` re-read after the
+  context compaction to establish the resume point (T10 onward) instead of redoing T1–T9/T15.
+  look-back: re-checked that the todo list matched the plan's task graph and that no committed
+  task was queued again — the compaction summary named T14 as in-flight and `git log` confirmed
+  it was NOT committed, which is exactly the check that stopped a redo of T1–T9.
+
+- [x] Step 2: DONE — TDD on every task. RED first, and the RED failure read for its REASON, not
+  just its redness: T12's fold tests failed on a missing `performer` branch (not an import
+  error) before the fold gained `QuestionPerformer.LAB`; T13's four adapter tests failed on
+  `QuestionAsk` having no `send_id` while the no-analyses pin ALREADY passed, which is what
+  proved the change was scoped. `context7` not needed — no unfamiliar library entered this
+  phase (aiogram/dishka/asyncpg surfaces were all already in the touched files).
+  look-back: one TDD ordering slip earlier in the phase (T3 wrote the module before its test)
+  was repaired by two mutations, both red. I did NOT repeat it after T10 — every later task
+  wrote the test file first. What I nearly missed: T13's producer-side wiring had no RED (the
+  harness lacked the DI provider, so the first run errored rather than failed); I closed that
+  with two mutations instead of claiming a RED I never saw.
+
+- [x] Step 3: DONE — `pytest tests/` run FULL and UNPIPED at every completion gate (the
+  `| tail` lesson: a pipe reports its own exit code). Final: `.venv/bin/pytest tests/` →
+  `8082 passed, 4 skipped, 1 xfailed`. `bash tooling/dry/check.sh` → `== dry gate: GREEN ==`.
+  `superpowers:systematic-debugging` used on every surprise — the DRY gate's 3 NEW clones were
+  root-caused (my own T7/T12/T16 copies) rather than waived.
+  look-back: what I did twice — rebuilding the symbols shard AFTER a suite run instead of
+  before, so `test_committed_shards_match_code` red once per task. The fix is mechanical
+  (`build_symbols` first, then pytest) and I applied it from T12 on.
+
+- [x] Step 4: DONE — one small single-purpose commit per green task (list above). Two tasks
+  needed a follow-up commit for formatting/wiring (T1b, T11), kept separate rather than
+  amended so `git log` stays an honest ledger.
+  look-back: T12's commit is the one place I did NOT split cleanly — the DRY extractions
+  (`extend_action_payload`, `verdict_opener`, `_attached_files`, `_deliver_into_lab_topic`)
+  landed WITH the feature because the gate regenerates its baselines over the whole tree, so a
+  separate extraction commit would have carried baselines describing code that did not exist
+  yet. Stated plainly in the commit body rather than hidden.
+
+- [x] Step 5: DONE — no divergence from the plan required a Design return. Two AMENDMENTS were
+  made and committed before the code: T1's Interfaces/TDD/DoD (`16daf81b`) and the plan's
+  `## Self-verify` heading (hook matcher). ONE scope addition came from the owner mid-phase
+  (T6b, «в чем проблема везде убрать и писать… везде одинаково?») and was implemented as ruled.
+  look-back: I checked whether T6b needed a design amendment — it does not; it applies an
+  EXISTING design decision (F2-37) to the second surface, which the design already covers.
+
+- [x] Step 6: DONE — `tighten-types` + `try-except` run over the whole diff (`34a98570`).
+  tighten-types found two weak signatures the phase itself introduced (`verdict_opener(state:
+  object …)` → a `_HasVerdict` Protocol; `question_package`'s bare tuple → `QuestionPackage`
+  NamedTuple); try-except found the phase added exactly one try block and it is clean
+  (validation-as-parsing, single expression, precise exception pair, explicit error return).
+  NOT a mechanical-move phase → `/prove-pure-move` N/A.
+  **Doc skills invoked (T17, `f88e7408`):** `harden-skill/spec-template.md` — Read IN FULL, its
+  self-review gate run, synced `docs/system/apps/potential/{list,main-card,track-b,card-modes,
+  producer-dialog,events-catalog,logging-events,obzvon-gate}.md` +
+  `docs/system/apps/doctor/{questions,verdict,core,logging-events,observer}.md`.
+  `harden-skill/user-template.md` — Read IN FULL, gate run, synced
+  `ai/surfaces/qa-assistant/potential/skills/{potential-llm-normalization,potential-doctor-questions,
+  potential-track-a,potential-track-b,potential-track-c,potential-track-d,potential-terminal}/SKILL.md`;
+  every RU/UZ string re-verified byte-for-byte against `_t(...)`. `brain-template.md` — N/A: the
+  design (§4.5b) scopes fix-5 to CODE ONLY, brains at fix-6; the duties are recorded as contract
+  text in `docs/development/conveyor-5-brain-case-bank.md`. `dry` skill — two cards rewritten +
+  restamped `26befaa4`, one new card (`cards-potential.md`).
+  **Retired-behaviour sweep:** phrase list = `_append_question_line` · `build_*_active_line` ·
+  `record_donor_answer` · `donor_slice` · `EventDonorTrySink` · `popup_age_stop` · «EXACTLY three
+  live buttons» · «✏️ Исправить» · «buttons-only screen blocks typed text» · `forward_donor_slice`.
+  Grepped across the diff, `docs/system/`, `ai/surfaces/qa-assistant/`, `.claude/skills/dry/` and
+  every touched file's comments: 24 hits, all rewritten to the new truth or marked RETIRED.
+  A scripted citation re-grep over every spec (resolving the specs' shorthand paths by suffix)
+  went from 8 stale to 0 — 4 caused by this phase, 4 pre-existing and cleared boy-scout.
+  look-back: what I missed on the first pass — the sweep initially only covered `docs/system/`;
+  re-running it over `ai/surfaces/qa-assistant/` found the `potential-llm-normalization` skill
+  still teaching «typing reaches the model ONLY after the bot asks for text», the exact rule
+  T6b inverted. That skill is the assistant's ONLY knowledge of the flow, so a docs-only sweep
+  would have left the bot telling managers to press a button that no longer exists.
+
+- [x] Step 7: DONE — this ledger, then the hand-off (`NEXT: Post-work`) + its backlog row,
+  committed together (pre-authorized), then `/clear`. No merge, no PR — Post-work owns that.
+  look-back: re-read `dev-hand-off`'s skip-ledger before writing the hand-off and confirmed
+  each of its six items; the journaled-observation count is stated honestly in the hand-off's
+  NOT DONE section.
+
+## Findings this session owes forward
+
+- **Dead templates.** The per-flow `btn_edit()` methods (`analysis_templates.py`,
+  `period_templates.py`, `archive_flow.py`, the track-C/callback flow templates…) lost their
+  last caller when ✏️ retired at T6/T6b, but ~8 bilingual test modules still assert them.
+  Removing them is a cleanup of its own — NOT done here, recorded for Post-work or a later phase.
+- **`compute_analyses(events, *, now)` never reads `now`.** A dead parameter that promises a
+  clock dependency the function does not have. T12 had to pass a value anyway (the anchor's own
+  business date, which is at least semantically right if the param is ever used). Journal
+  candidate, not repaired here.
+- **`test_no_hardcoded_action_icons` greps PROSE.** It cannot tell a comment from code, so a
+  comment naming an icon by symbol reds the suite. It cost a red run this phase (T12) and is
+  already owned by selfheal repair 179; the workaround (name icons as `ActionIcon.<MEMBER>` in
+  prose) is now written into `docs/system/apps/potential/list.md` so the next session does not
+  rediscover it.
