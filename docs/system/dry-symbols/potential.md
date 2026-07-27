@@ -1,6 +1,6 @@
 # dry symbols — potential — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: fbd7242a · symbols 1014 · documented 228 · undocumented 786 -->
+<!-- generated: d106b367 · symbols 1011 · documented 225 · undocumented 786 -->
 
 ## action
 `action_label(icon, repeat, supplement) -> str` · `apps/potential/services/report/templates/detail.py:86`
@@ -337,7 +337,6 @@
 ## donor
 `donor_age_exceeds(age, limit) -> str` · `apps/potential/mcp_producer_messages.py:230`
 `donor_switch_after_reject(events) -> bool` — True iff a PROGRAM_SWITCHED{program:donor, decided_by:doctor} exists with · `apps/potential/services/program_age_block.py:278`
-`donor_try_preconditions(contact_id) -> DonorTryPreconditions` — The code-checked facts the donor-try tool re-verifies (§4.1-6). · `apps/potential/adapters/donor_try_sink.py:65`
 `donor_verdict_ok_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:198`
 `donor_verdict_rejected_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:206`
 `donor_verdict_rejected_text() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:202`
@@ -715,7 +714,6 @@
 ## record
 `record_conveyor_treatment(contact_id, telegram_id, verdict_event_id, plan_step, original_lang, normalized_by_llm, treatment_end_date, full_ru, full_uz) -> int` — ф6 GRILL-9: a conveyor cure-first treatment — ONE ACTION_SCHEDULED · `apps/potential/services/analysis_service.py:175`
 `record_conveyor_treatment(contact_id, telegram_id, verdict_event_id, plan_step, original_lang, normalized_by_llm, treatment_end_date, full_ru, full_uz) -> int` — ф6: record a conveyor cure-first treatment (one ACTION_SCHEDULED). · `apps/potential/services/protocols.py:227`
-`record_donor_try_yes(contact_id, case_id, dialog_id, created_by) -> None` — Switch the girl to the donor branch + fire the donor-slice forward. · `apps/potential/adapters/donor_try_sink.py:102`
 `record_donor_verdict(contact_id, telegram_id, previous_event_id, verdict, donor_expected_at, original_lang, normalized_by_llm, full_ru, full_uz) -> int` · `apps/potential/services/analysis_service.py:378`
 `record_donor_verdict(contact_id, telegram_id, previous_event_id, verdict, donor_expected_at, original_lang, normalized_by_llm, full_ru, full_uz) -> int` · `apps/potential/services/protocols.py:307`
 `record_verdict_ok(contact_id, telegram_id, previous_event_id, verdict_date) -> int` · `apps/potential/services/analysis_service.py:93`
@@ -908,7 +906,7 @@
 `flew_col() -> str` · `apps/potential/services/report/templates/summary.py:109`
 `fly_ok_date() -> str` · `apps/potential/features/potential_pipeline/templates/action_prompts.py:290`
 `for_performer(performer) -> QuestionState` — This performer's latest question, or an empty state when he has none. · `apps/potential/services/track_state/question_state.py:106`
-`forward_donor_slice(contact_id, verdict_payload) -> bool` — ф6 §4.7: forward the DONOR slice + the doctor-1 supplement to doctor 2. · `apps/potential/services/doctor_dispatch.py:441`
+`forward_to_doctor(contact_id, verdict_payload) -> bool` — Forward her case to the NEXT doctor — ALL of the cycle's submissions · `apps/potential/services/doctor_dispatch.py:441`
 `funnel_label(col) -> str` · `apps/potential/services/report/templates/summary.py:124`
 `group_for_track(row, track_letter) -> PriorityGroup` · `apps/potential/services/track_state/priority.py:82`
 `icon_label(category) -> str` · `apps/potential/features/potential_pipeline/templates/filter_menu.py:33`
@@ -1154,7 +1152,6 @@
 `EventCandidateDoctorSink` — Insert `doctor_verdict` rows into the girl's event history. · `apps/potential/adapters/doctor_sink.py:52`
 `EventCandidateLabSink` · `apps/potential/adapters/lab_sink.py:29`
 `EventChain` — previous_event_id bookkeeping for one ACTION_SCHEDULED chain. · `apps/potential/services/track_state/analysis.py:14`
-`EventDonorTrySink` — Cross the doctor donor-try answer into the girl's event history. · `apps/potential/adapters/donor_try_sink.py:55`
 `FilterCountsService` · `apps/potential/services/filter_counts_service.py:44`
 `FinalePreconditionsNotMet` — Finale-write blocked by stale-keyboard re-check. · `apps/potential/errors.py:65`
 `FinaleService` — Track-finalization writes for the [🏁 Финал] sub-card (Phase S6.6/7). · `apps/potential/services/finale_service.py:54`

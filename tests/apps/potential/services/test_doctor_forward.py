@@ -67,7 +67,7 @@ async def test_d1_mark_does_not_suppress_the_forward(
     cid = await _seed_contact(test_pool, "surrogate_donor")
     await _seed_primary_send(test_pool, cid, 10)  # a d1 (surrogate_verdict) mark
     svc = DoctorDispatchService(test_pool, _dispatcher())
-    ok = await svc.forward_donor_slice(
+    ok = await svc.forward_to_doctor(
         contact_id=cid, verdict_payload={"motivation": "ok", "plan": []}
     )
     assert ok is True
@@ -76,14 +76,14 @@ async def test_d1_mark_does_not_suppress_the_forward(
     assert donor[0]["duty"] == "donor_verdict"
 
 
-async def test_forward_calls_dispatch_with_donor_duty_and_slice(
+async def test_forward_calls_dispatch_with_donor_duty_and_the_whole_set(
     test_pool: asyncpg.Pool, cleanup_pg: None
 ) -> None:
     cid = await _seed_contact(test_pool, "surrogate_donor")
     await _seed_primary_send(test_pool, cid, 10)
     dispatcher = _dispatcher()
     svc = DoctorDispatchService(test_pool, dispatcher)
-    await svc.forward_donor_slice(
+    await svc.forward_to_doctor(
         contact_id=cid, verdict_payload={"motivation": "ok", "plan": []}
     )
     kwargs = dispatcher.dispatch_case.await_args.kwargs
@@ -102,7 +102,7 @@ async def test_forward_supplement_has_doctor_name_motivation_plan(
     )
     dispatcher = _dispatcher()
     svc = DoctorDispatchService(test_pool, dispatcher)
-    await svc.forward_donor_slice(
+    await svc.forward_to_doctor(
         contact_id=cid,
         verdict_payload={
             "doctor_id": did,
@@ -121,11 +121,11 @@ async def test_forward_is_idempotent(test_pool: asyncpg.Pool, cleanup_pg: None) 
     await _seed_primary_send(test_pool, cid, 10)
     dispatcher = _dispatcher()
     svc = DoctorDispatchService(test_pool, dispatcher)
-    await svc.forward_donor_slice(
+    await svc.forward_to_doctor(
         contact_id=cid, verdict_payload={"motivation": "ok", "plan": []}
     )
     with capture_logs() as logs:
-        ok = await svc.forward_donor_slice(
+        ok = await svc.forward_to_doctor(
             contact_id=cid, verdict_payload={"motivation": "ok", "plan": []}
         )
     assert ok is True
@@ -212,7 +212,7 @@ async def test_sink_forwards_on_approved_surrogate_donor(
         _record(cid, kind=DoctorVerdictKind.APPROVED, program="surrogate_donor")
     )
     await drain_pending_dispatch_tasks()
-    dispatch.forward_donor_slice.assert_awaited_once()
+    dispatch.forward_to_doctor.assert_awaited_once()
 
 
 @pytest.mark.parametrize(
@@ -234,7 +234,7 @@ async def test_sink_does_not_forward(
     sink = EventCandidateDoctorSink(test_pool, dispatch=dispatch)
     await sink.doctor_verdict(_record(cid, kind=kind, program=program))
     await drain_pending_dispatch_tasks()
-    dispatch.forward_donor_slice.assert_not_awaited()
+    dispatch.forward_to_doctor.assert_not_awaited()
 
 
 async def test_sweep_forwards_a_rejected_verdict_too(

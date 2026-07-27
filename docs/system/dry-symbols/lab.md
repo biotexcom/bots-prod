@@ -1,6 +1,6 @@
 # dry symbols — lab — GENERATED, do not edit
 <!-- regenerate: uv run python -m tooling.dry.symbols.build_symbols -->
-<!-- generated: fbd7242a · symbols 172 · documented 91 · undocumented 81 -->
+<!-- generated: d106b367 · symbols 171 · documented 90 · undocumented 81 -->
 
 ## apply
 `apply_slotting(snapshot, inp, today, operator_id, now, file_kind) -> tuple[LabSnapshot, FileVerdict]` — The whole code rulebook. Returns the NEW snapshot + the file verdict, and · `apps/lab/services/slotting.py:175`
@@ -30,7 +30,7 @@
 
 ## collected
 `collected_header(m) -> str` · `apps/lab/features/board/templates.py:148`
-`collected_set(send_id) -> CollectedSet` — Read + assemble the fully-collected lab set for `send_id`. · `apps/lab/adapters/collected_set.py:58`
+`collected_set(send_id) -> CollectedSet` — Read + assemble the fully-collected lab set for `send_id`. · `apps/lab/adapters/collected_set.py:43`
 `collected_short(n) -> str` · `apps/lab/features/board/templates.py:152`
 
 ## confirm
@@ -152,7 +152,6 @@
 `could_not_process() -> str` · `apps/lab/features/board/templates.py:122`
 `dead_letter_line() -> str` · `apps/lab/features/board/templates.py:106`
 `deviations(snap) -> list[tuple[str, Parameter]]` — Derived view: every filled slot's parameter whose flag is not normal, · `apps/lab/models/snapshot.py:114`
-`donor_slice(send_id) -> CollectedSet` — ф6 §4.5-4: the DONOR-panel subset of the collected set — the doctor-2 · `apps/lab/adapters/collected_set.py:44`
 `download_retrying() -> str` · `apps/lab/features/board/templates.py:99`
 `enqueue(send_id, file_id, file_kind, thread_id, category, next_attempt_at, status, source_message_id) -> int` — Insert the file's queue-journal row (fix-2 §4.11б: created FIRST OF ALL, · `apps/lab/repositories/lab_repo.py:398`
 `ensure_send_surface(send_id, resumed, snapshot) -> None` — fix-1 F2-27/F2-28: (re)post the send's surface half — each step · `apps/lab/services/send_service.py:154`
@@ -221,7 +220,7 @@
 `LabSendWatchmanService` — Re-attempts every send whose board card never landed; pages the error · `apps/lab/services/lab_send_watchman.py:97`
 `SendService` · `apps/lab/services/send_service.py:75`
 `SendServiceLabDispatcher` · `apps/lab/adapters/lab_link.py:18`
-`SnapshotCollectedSetReader` — Builds a CollectedSet from a send's snapshot + journal + files rows. · `apps/lab/adapters/collected_set.py:34`
+`SnapshotCollectedSetReader` — Builds a CollectedSet from a send's snapshot + journal + files rows. · `apps/lab/adapters/collected_set.py:33`
 
 ## constants
 `AFC_SLOT_ID = 'us_pelvis_afc'` · `apps/lab/features/board/panels.py:25`

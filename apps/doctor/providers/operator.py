@@ -135,7 +135,6 @@ class DoctorOperatorProvider(Provider):
             )
         import apps.doctor.mcp_tools
         import apps.doctor.mcp_tools_decision
-        import apps.doctor.mcp_tools_donor
         import apps.doctor.mcp_tools_observer  # noqa: F401 — registers propose_relay + read_case_file (f7)
 
         cfg = build_doctor_operator_config(

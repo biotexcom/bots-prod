@@ -382,30 +382,3 @@ class CaseHistoryReader(Protocol):
     """Read the girl's doctor-scope brain facts across the boundary."""
 
     async def case_brain_facts(self, contact_id: int) -> CaseBrainFacts: ...
-
-
-@dataclass(frozen=True, slots=True)
-class DonorTryPreconditions:
-    """The code-checked facts the donor-try tool (§4.1-6) re-verifies before it
-    switches a rejected сурмама onto the donor branch."""
-
-    latest_d1_rejected: bool
-    donor_age_gate_open: bool
-    effective_program: str | None
-
-
-class DonorTrySink(Protocol):
-    """REVERSE port (ф6 §4.6): the doctor donor-try answer crosses into the girl's
-    history without apps/doctor importing apps/potential."""
-
-    async def donor_try_preconditions(
-        self, contact_id: int
-    ) -> DonorTryPreconditions: ...
-    async def record_donor_try_yes(
-        self,
-        *,
-        contact_id: int,
-        case_id: int,
-        dialog_id: int | None,
-        created_by: int,
-    ) -> None: ...

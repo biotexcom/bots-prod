@@ -77,7 +77,6 @@ _TOOL_MODULES = (
     "apps.potential.mcp_producer_tools",
     "apps.lab.mcp_tools",
     "apps.doctor.mcp_tools",
-    "apps.doctor.mcp_tools_donor",
     "apps.doctor.mcp_tools_observer",
     "apps.doctor.mcp_tools_decision",
 )

@@ -176,7 +176,7 @@ def fire_forward(
     verdict sink never waits on doctor Telegram I/O; a failure logs
     doctor_forward_failed at ERROR (error topic)."""
     task = asyncio.create_task(
-        service.forward_donor_slice(
+        service.forward_to_doctor(
             contact_id=contact_id, verdict_payload=verdict_payload
         )
     )
@@ -413,7 +413,7 @@ class DoctorDispatchService:
                 payload = await self._latest_d1_verdict_payload(contact_id)
                 if payload is None:
                     continue
-                if await self.forward_donor_slice(
+                if await self.forward_to_doctor(
                     contact_id=contact_id, verdict_payload=payload
                 ):
                     forwarded += 1
@@ -438,10 +438,12 @@ class DoctorDispatchService:
                 )
         return forwarded
 
-    async def forward_donor_slice(
+    async def forward_to_doctor(
         self, *, contact_id: int, verdict_payload: dict[str, Any]
     ) -> bool:
-        """ф6 §4.7: forward the DONOR slice + the doctor-1 supplement to doctor 2.
+        """Forward her case to the NEXT doctor — ALL of the cycle's submissions
+        plus the prior verdict verbatim (fix-5 F2-68 case-3; was
+        `forward_donor_slice`, which handed him only the donor slice).
         Serialized on the same (contact_id, send_id) lock as the primary dispatch;
         the donor-verdict mark is duty-scoped so it never collides with the
         primary's surrogate-verdict mark (GRILL-2)."""

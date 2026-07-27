@@ -129,11 +129,10 @@ class BoardDoctorDispatcher:
             msg = f"no active group for {resolved_duty}"
             raise DoctorNotConfiguredError(msg)
 
-        cs = await (
-            self._reader.donor_slice(send_id)
-            if duty == "donor_verdict"
-            else self._reader.collected_set(send_id)
-        )
+        # fix-5 F2-68 case-3: ALL of the cycle's submissions, for every duty.
+        # `donor_slice` handed the second doctor a partial set — the owner
+        # retired the whole donor-try node, so there is one reader now.
+        cs = await self._reader.collected_set(send_id)
         slots = tuple((s.slot_id, s.label_ru) for s in cs.slots)
         case = await self._case_repo.get_or_create(
             contact_id=contact_id,

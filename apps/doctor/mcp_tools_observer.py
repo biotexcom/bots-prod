@@ -1,5 +1,5 @@
 """The observer's relay + deep-read hands (f7 §4.3/§4.4) — own file, the
-`mcp_tools_donor.py` size-gate precedent; self-registers on import.
+`mcp_tools_decision.py` size-gate precedent; self-registers on import.
 
 `propose_relay` is NOT confirm-gated: it CREATES the confirm surface — the
 fate row is inserted BEFORE the post (G4: an insert failure logs to the error

@@ -40,10 +40,13 @@ BELT_ROWS: tuple[BeltRow, ...] = (
         "outcome_ok",
     ),
     BeltRow(
-        "record a decision / donor answer after ✅",
+        # fix-5 F2-68 case-3 (rider R3 — the belt map is a LIVING table): the
+        # «donor answer» half of this duty retired with the donor-try node, so
+        # the row follows the surviving decision tool.
+        "record a decision after ✅",
         "doctor",
         "outcome_seatbelt",
-        "apps/doctor/mcp_tools_donor.py",
+        "apps/doctor/mcp_tools_decision.py",
         "decision_committed",
     ),
     BeltRow(
