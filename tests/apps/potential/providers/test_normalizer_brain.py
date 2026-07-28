@@ -201,9 +201,7 @@ def _producer_rules() -> str:
     )
 
 
-@pytest.mark.parametrize(
-    "tool", ["ask_doctor", "cancel_doctor_question", "ask_lab"]
-)
+@pytest.mark.parametrize("tool", ["ask_doctor", "cancel_doctor_question", "ask_lab"])
 def test_the_manager_brain_names_the_f9_question_tools(tool: str) -> None:
     # f9 §4.13: a tool the brain never names is a tool the brain never calls.
     # fix-6 T3 adds `ask_lab` — the tracked lab question (per-PERFORMER belts).

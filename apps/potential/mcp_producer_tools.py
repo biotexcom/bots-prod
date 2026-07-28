@@ -893,6 +893,46 @@ def _newest_send_payload(events: object, send_id: int) -> dict[str, Any] | None:
     return newest
 
 
+def _reason_missing(args: dict[str, Any]) -> bool:
+    """fix-6 T5 Step 4b (F2-36): a reschedule arriving without the manager's
+    reason in BOTH languages. Whitespace does not count as a reason."""
+    return not all(
+        str(args.get(key, "") or "").strip() for key in ("full_ru", "full_uz")
+    )
+
+
+def _reschedule_preflight(
+    ctx: ToolContext,
+    args: dict[str, Any],
+    contact_id: int,
+    row: Any,
+    card: Any,
+) -> ToolResult | None:
+    """Every refusal that must fire BEFORE the first side effect (`cancel_send`),
+    so a refused reschedule leaves the live send untouched.
+
+    Two gates: the age/program block (§D-4.13 names `reschedule_send` — it
+    re-dispatches) and the fix-6 T5 F2-36 reason belt (owner 2026-07-28
+    «добавь»). Each refusal IS the one free in-turn retry.
+    """
+    age_block = _age_blocked(row.dob, card.contact.age, card.events)
+    if age_block is not None:
+        return _refuse(ctx, "reschedule_send", contact_id, age_block)
+    if _reason_missing(args):
+        return _refuse(
+            ctx,
+            "reschedule_send",
+            contact_id,
+            "reason_required",
+            reply=(
+                "refused: reason_required — every reschedule carries the "
+                "manager's reason; ask her one short question and call "
+                "reschedule_send again with full_ru and full_uz"
+            ),
+        )
+    return None
+
+
 async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolResult:  # noqa: C901
     logger.info(
         "producer_tool_reschedule_send_started",
@@ -948,28 +988,10 @@ async def _run_reschedule_send(args: dict[str, Any], ctx: ToolContext) -> ToolRe
         row = await passports.get(passport_id)
         if row is None or row.contact_id != contact_id:
             return _text(ProducerMsg.passport_unavailable(passport_id))
-        age_block = _age_blocked(row.dob, card.contact.age, card.events)
-        if age_block is not None:
-            # §D-4.13 names reschedule_send explicitly — it re-dispatches.
-            return _refuse(ctx, "reschedule_send", contact_id, age_block)
-        # fix-6 T5 Step 4b — the F2-36 reason belt (owner 2026-07-28 «добавь»).
-        # LAST gate before the first side effect (`cancel_send`), so a refusal
-        # leaves the live send untouched; the refusal IS the one free in-turn
-        # retry (the `composed_summary_required` shape).
-        if not str(args.get("full_ru", "") or "").strip() or not str(
-            args.get("full_uz", "") or ""
-        ).strip():
-            return _refuse(
-                ctx,
-                "reschedule_send",
-                contact_id,
-                "reason_required",
-                reply=(
-                    "refused: reason_required — every reschedule carries the "
-                    "manager's reason; ask her one short question and call "
-                    "reschedule_send again with full_ru and full_uz"
-                ),
-            )
+        if (
+            refusal := _reschedule_preflight(ctx, args, contact_id, row, card)
+        ) is not None:
+            return refusal
         dispatcher = await req.get(LabDispatcher)
         await dispatcher.cancel_send(state.send_id, reason="rescheduled")
         try:

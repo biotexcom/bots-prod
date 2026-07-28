@@ -177,7 +177,6 @@
     "apps/lab/features/board/handlers.py::create_board_router",
     "apps/lab/features/board/panels.py::PanelItem",
     "apps/lab/features/board/render.py::base_caption",
-    "apps/lab/features/board/render.py::program_emoji",
     "apps/lab/features/board/templates.py::BoardTemplates",
     "apps/lab/features/board/templates.py::BoardTemplates.arrived_waiting_results",
     "apps/lab/features/board/templates.py::BoardTemplates.back_no",

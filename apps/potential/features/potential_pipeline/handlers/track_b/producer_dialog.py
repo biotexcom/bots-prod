@@ -11,7 +11,6 @@ from __future__ import annotations
 import contextlib
 import json
 import tempfile
-from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -42,7 +41,6 @@ from apps.potential.features.potential_pipeline.templates.analysis_templates imp
     ProducerDialogTemplates,
 )
 from apps.potential.providers.normalizer import NormalizerProcessManager
-from apps.potential.repositories.lab_partners_reader import LabPartnersReader
 from apps.potential.repositories.redis_potential_session import (
     RedisPotentialSession,
 )
@@ -50,12 +48,12 @@ from apps.potential.services.producer_outcome import (
     ConfirmOutcome,
     ProducerOutcomeService,
 )
+from apps.potential.services.producer_state import ProducerStateSource
 from apps.potential.services.protocols import (
     AdvisorContextSource,
     CardFetcher,
 )
 from libs.core.config import Settings
-from libs.doctor_link import DoctorDispatcher
 from libs.files.capture import FileCaptureService
 from libs.flows.brain_dialog import (
     BrainDialogSG,
@@ -228,27 +226,6 @@ async def enter_producer_dialog(  # noqa: PLR0913 — f7: +the inbox reply seed
     )
 
 
-_DOCTOR_LINE_LABELS: tuple[tuple[str, str], ...] = (
-    ("surrogate_verdict", "surrogate"),
-    ("donor_verdict", "donor"),
-)
-
-
-def _doctors_line(names: Mapping[str, str]) -> str:
-    """fix-6 T5c: the `doctors:` STATE line — the clinic's doctors per program,
-    by name, straight from the registry (owner 2026-07-28).
-
-    Empty mapping → empty string, and the caller omits the line entirely: an
-    unseeded dev stand must never ship a dangling header.
-    """
-    parts = [
-        f"{label} — {names[duty]}"
-        for duty, label in _DOCTOR_LINE_LABELS
-        if names.get(duty)
-    ]
-    return f"doctors: {' · '.join(parts)}" if parts else ""
-
-
 def _first_turn_prompt(
     *, history: str, labs_lines: str, input_text: str, doctors_line: str = ""
 ) -> str:
@@ -280,7 +257,10 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
         dishka_container: AsyncContainer,
         process_manager: FromDishka[NormalizerProcessManager],
         advisor: FromDishka[AdvisorContextSource],
-        labs_reader: FromDishka[LabPartnersReader],
+        # fix-6 T5c: ONE source for the code-composed STATE blocks (labs +
+        # the doctors' names) — handlers.md §2's coordinator, so the crossing
+        # is injected, never resolved off the container (DI rule 5).
+        producer_state: FromDishka[ProducerStateSource],
         capture: FromDishka[FileCaptureService],
     ) -> None:
         assert msg.from_user is not None
@@ -364,24 +344,8 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
                 # Degrade, don't dead-end (same as the normalizer entry):
                 # history is an enhancement; the dialog still works without it.
                 logger.exception("producer_advisor_context_failed", **log_extra)
-            labs = await labs_reader.active_labs()
-            labs_lines = (
-                "\n".join(
-                    f"- {r.id} · {r.name}" + (f" · {r.address}" if r.address else "")
-                    for r in labs
-                )
-                or "- (no active labs)"
-            )
-            # fix-6 T5c: the doctors' real names as STATE DATA, through the ONE
-            # legal potential→doctor crossing. Resolved off the APP container
-            # (no 6th FromDishka — handlers.md §2 dep cap). A registry hiccup
-            # must never kill a dialog: degrade to no line.
-            doctors_line = ""
-            try:
-                dispatcher = await dishka_container.get(DoctorDispatcher)
-                doctors_line = _doctors_line(await dispatcher.doctor_names())
-            except Exception:  # noqa: BLE001 — cosmetic STATE line, never fatal
-                logger.debug("producer_doctor_names_unavailable", **log_extra)
+            labs_lines = await producer_state.labs_lines()
+            doctors_line = await producer_state.doctors_line()
             prompt = _first_turn_prompt(
                 history=history,
                 labs_lines=labs_lines,

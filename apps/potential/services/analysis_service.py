@@ -281,8 +281,10 @@ class AnalysisService:
         new_end_date: date,
         full_ru: str = "",
         full_uz: str = "",
-        important: bool | None = None,
     ) -> int:
+        # fix-6 T5 scopes the brain's `important` flag to RESCHEDULE-class
+        # normalizations («Reason Quality» §3b). A treatment PROLONG is an
+        # addition, not a reschedule — no flag is asked for, so none is passed.
         eid = await self._writer.append(
             contact_id=contact_id,
             event_type=EventType.ACTION_EXTENDED,
@@ -290,7 +292,6 @@ class AnalysisService:
                 previous_event_id=previous_event_id,
                 full_ru=full_ru,
                 full_uz=full_uz,
-                important=important,
                 extra={
                     "new_end_date": new_end_date.isoformat(),
                     "original_lang": original_lang,
@@ -316,8 +317,11 @@ class AnalysisService:
         new_end_date: date,
         full_ru: str = "",
         full_uz: str = "",
-        important: bool | None = None,
     ) -> int:
+        # fix-6 T5 deliberately did NOT add `important` here: this method has no
+        # caller anywhere (verified by grep over apps/ libs/ tests/), so a
+        # brain judgment could never reach it — YAGNI. Whoever wires it adds the
+        # keyword then. Its dead-code status is reported to the owner.
         eid = await self._writer.append(
             contact_id=contact_id,
             event_type=EventType.ACTION_EXTENDED,
@@ -325,7 +329,6 @@ class AnalysisService:
                 previous_event_id=previous_event_id,
                 full_ru=full_ru,
                 full_uz=full_uz,
-                important=important,
                 extra={
                     "new_end_date": new_end_date.isoformat(),
                 },

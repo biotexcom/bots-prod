@@ -10,25 +10,30 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock
 
-from apps.potential.features.potential_pipeline.handlers.track_b.producer_dialog import (
-    _doctors_line,
-    _first_turn_prompt,
+from apps.potential.features.potential_pipeline.handlers.track_b import (
+    producer_dialog,
 )
+from apps.potential.services.producer_state import compose_doctors_line
+
+_first_turn_prompt = producer_dialog._first_turn_prompt
 
 
 def test_the_line_names_each_program_s_doctor() -> None:
-    line = _doctors_line(
+    line = compose_doctors_line(
         {"surrogate_verdict": "Беletskaya Natalya", "donor_verdict": "Ivanov Ivan"}
     )
     assert line == "doctors: surrogate — Беletskaya Natalya · donor — Ivanov Ivan"
 
 
 def test_a_half_seeded_registry_names_only_what_it_holds() -> None:
-    assert _doctors_line({"donor_verdict": "Ivanov Ivan"}) == "doctors: donor — Ivanov Ivan"
+    assert (
+        compose_doctors_line({"donor_verdict": "Ivanov Ivan"})
+        == "doctors: donor — Ivanov Ivan"
+    )
 
 
 def test_an_unseeded_registry_yields_no_line() -> None:
-    assert _doctors_line({}) == ""
+    assert compose_doctors_line({}) == ""
 
 
 def test_the_prompt_carries_the_line_when_there_is_one() -> None:
@@ -53,12 +58,8 @@ def test_the_prompt_omits_the_line_entirely_when_empty() -> None:
 
 async def test_the_adapter_reads_the_names_off_the_registry() -> None:
     from apps.doctor.adapters.doctor_link import BoardDoctorDispatcher
-    from apps.doctor.config import (
-        DoctorGroupConfig,
-        DoctorGroupLabel,
-        DoctorRegistry,
-        DutyRow,
-    )
+    from apps.doctor.config import DoctorGroupConfig, DoctorRegistry, DutyRow
+    from apps.doctor.models.enums import DoctorGroupLabel
     from apps.doctor.models.enums import DoctorDutyKind
 
     registry = DoctorRegistry(

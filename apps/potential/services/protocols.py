@@ -107,6 +107,7 @@ class PeriodReschedule(Protocol):
         new_expected_date: date,
         full_ru: str = "",
         full_uz: str = "",
+        important: bool | None = None,  # fix-6 T5: the brain's materiality flag
     ) -> int: ...
 
 
@@ -181,6 +182,7 @@ class DoctorRescheduler(Protocol):
         stage: Literal["doctor_1st", "doctor_2nd"],
         full_ru: str = "",
         full_uz: str = "",
+        important: bool | None = None,  # fix-6 T5: the brain's materiality flag
     ) -> int: ...
 
 
@@ -434,6 +436,7 @@ class OtherRescheduler(Protocol):
         new_end_date: date,
         full_ru: str = "",
         full_uz: str = "",
+        important: bool | None = None,  # fix-6 T5: the brain's materiality flag
     ) -> int: ...
 
 

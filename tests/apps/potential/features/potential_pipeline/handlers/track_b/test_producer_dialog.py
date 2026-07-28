@@ -33,11 +33,13 @@ from apps.potential.repositories.redis_potential_session import (
     RedisPotentialSession,
 )
 from apps.potential.services.producer_outcome import ProducerOutcomeService
+from apps.potential.services.producer_state import ProducerStateSource
 from apps.potential.services.protocols import (
     AdvisorContextSource,
     CardFetcher,
 )
 from libs.core.config import Settings
+from libs.doctor_link import DoctorDispatcher
 from libs.files.capture import FileCaptureService
 from libs.flows.brain_dialog import BrainDialogSG
 from libs.models.enums import ManagerRole
@@ -68,6 +70,10 @@ class _Mocks:
         self.program.get_program_type.return_value = None
         self.fetcher = AsyncMock()
         self.session = AsyncMock(spec=RedisPotentialSession)
+        # fix-6 T5c: the `doctors:` STATE line reads the registry through the
+        # doctor_link port. Default: an UNSEEDED stand — no line at all.
+        self.doctor_link = AsyncMock(spec=DoctorDispatcher)
+        self.doctor_link.doctor_names.return_value = {}
         self.settings = settings
 
 
@@ -115,6 +121,16 @@ class _Deps(Provider):
     @provide(scope=Scope.REQUEST)
     def settings_(self) -> Settings:
         return self._m.settings
+
+    @provide(scope=Scope.REQUEST)
+    def doctor_link(self) -> DoctorDispatcher:
+        return self._m.doctor_link
+
+    @provide(scope=Scope.REQUEST)
+    def producer_state(self) -> ProducerStateSource:
+        # The REAL coordinator over the mocked sources — the STATE blocks are
+        # composed by shipped code, not stubbed.
+        return ProducerStateSource(labs=self._m.labs, doctors=self._m.doctor_link)
 
     @provide(scope=Scope.REQUEST)
     def outcome(self) -> ProducerOutcomeService:

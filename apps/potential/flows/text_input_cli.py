@@ -187,9 +187,7 @@ def _parse_normalizer_reply(final_text: str) -> _NormalizerReply:
     parsed = parse_reply_markers(final_text)
     body = parsed.body
     stored = body if is_clarification else strip_confirm_line(body)
-    display = (
-        body.lstrip().removeprefix("❓").lstrip() if is_clarification else stored
-    )
+    display = body.lstrip().removeprefix("❓").lstrip() if is_clarification else stored
     return _NormalizerReply(
         is_clarification=is_clarification,
         stored_text=stored,

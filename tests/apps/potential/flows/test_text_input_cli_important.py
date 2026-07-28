@@ -44,9 +44,7 @@ def test_the_clarification_icon_is_detected_raw_and_stripped_for_display() -> No
 
 
 def test_a_clarification_may_also_carry_the_flag() -> None:
-    parsed = _parse_normalizer_reply(
-        '❓ Чем болеет?\n[[FACTS: {"important": true}]]'
-    )
+    parsed = _parse_normalizer_reply('❓ Чем болеет?\n[[FACTS: {"important": true}]]')
     assert parsed.is_clarification is True
     assert parsed.important is True
     assert "[[FACTS:" not in parsed.display_text
@@ -54,7 +52,7 @@ def test_a_clarification_may_also_carry_the_flag() -> None:
 
 @pytest.mark.parametrize(
     "facts",
-    ['[[FACTS: {not json}]]', "[[FACTS: 123]]", '[[FACTS: ["a"]]]'],
+    ["[[FACTS: {not json}]]", "[[FACTS: 123]]", '[[FACTS: ["a"]]]'],
 )
 def test_malformed_facts_degrade_to_the_legacy_fallback(facts: str) -> None:
     # A cosmetic display flag must never cost the manager her note: the text
