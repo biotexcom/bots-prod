@@ -19,7 +19,7 @@ async def test_fresh_migrate_creates_six_tables(
     selfheal_pool: asyncpg.Pool,
 ) -> None:
     applied = await run_selfheal_migrations(selfheal_pool)
-    assert applied == 1
+    assert applied == 2
     for table in _TABLES:
         exists = await selfheal_pool.fetchval(
             "SELECT EXISTS(SELECT 1 FROM information_schema.tables "
@@ -30,7 +30,7 @@ async def test_fresh_migrate_creates_six_tables(
 
 
 async def test_migrate_is_idempotent(selfheal_pool: asyncpg.Pool) -> None:
-    assert await run_selfheal_migrations(selfheal_pool) == 1
+    assert await run_selfheal_migrations(selfheal_pool) == 2
     assert await run_selfheal_migrations(selfheal_pool) == 0
 
 
@@ -45,3 +45,28 @@ async def test_repairs_status_check_rejects_unknown(
             "checker",
             "bogus",
         )
+
+
+async def test_closed_status_is_accepted_after_002(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    await run_selfheal_migrations(selfheal_pool)
+    rid = await selfheal_pool.fetchval(
+        "INSERT INTO repairs (found_by, status) VALUES ('checker', 'closed') "
+        "RETURNING id"
+    )
+    assert rid is not None
+
+
+async def test_002_adds_the_three_lifecycle_columns(
+    selfheal_pool: asyncpg.Pool,
+) -> None:
+    await run_selfheal_migrations(selfheal_pool)
+    columns = {
+        row["column_name"]
+        for row in await selfheal_pool.fetch(
+            "SELECT column_name FROM information_schema.columns "
+            "WHERE table_name = 'repairs'"
+        )
+    }
+    assert {"result_summary", "close_label", "close_reason"} <= columns

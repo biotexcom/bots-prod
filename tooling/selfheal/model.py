@@ -36,10 +36,19 @@ class FoundBy(StrEnum):
 class RepairStatus(StrEnum):
     OPEN = "open"
     FIXED = "fixed"
-    OWNER_REVIEWED = "owner_reviewed"
+    OWNER_REVIEWED = "owner_reviewed"  # removed in 003 (f5a contract step)
     REVERTED = "reverted"
     WAITING = "waiting"
     PROPOSAL = "proposal"
+    CLOSED = "closed"
+
+
+class CloseLabel(StrEnum):
+    """Why a repair row is terminal — DB-CHECKed from migration 003."""
+
+    BECAME_TASK = "became_task"
+    REJECTED = "rejected"
+    OBSOLETE = "obsolete"
 
 
 class Provenance(StrEnum):

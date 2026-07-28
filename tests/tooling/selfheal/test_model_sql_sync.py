@@ -2,16 +2,22 @@
 
 model.py's own contract says "a NEW member = enum member + a new migration
 widening the CHECK" — a two-file edit that drifts silently without this pin.
+
+The comparison reads the EFFECTIVE constraint from `pg_constraint` after every
+migration has run, not the text of one migration file: from f5a on, the status
+CHECK is dropped and re-added across files, so a regex over `001_init.sql`
+would pin a set that no longer exists (plan C5).
 """
 
 from __future__ import annotations
 
 import re
 from enum import StrEnum
-from pathlib import Path
 
+import asyncpg
 import pytest
 
+from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.model import (
     FoundBy,
     Importance,
@@ -22,24 +28,18 @@ from tooling.selfheal.model import (
     World,
 )
 
-_SQL = (
-    Path(__file__).parents[3] / "tooling/selfheal/db/migrations/001_init.sql"
-).read_text(encoding="utf-8")
 
-
-def _check_values(table: str, column: str) -> set[str]:
-    """The quoted values of the column's CHECK list inside one CREATE TABLE."""
-    block_match = re.search(
-        rf"CREATE TABLE {table} \((.*?)\n\);", _SQL, flags=re.DOTALL
+async def _check_values(pool: asyncpg.Pool, table: str, column: str) -> set[str]:
+    """The EFFECTIVE CHECK list after every migration — the real contract."""
+    definition: str | None = await pool.fetchval(
+        "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+        "WHERE conrelid = $1::regclass AND contype = 'c' "
+        "AND pg_get_constraintdef(oid) LIKE '%' || $2 || ' = ANY%'",
+        table,
+        column,
     )
-    assert block_match is not None, f"no CREATE TABLE {table} block found"
-    check_match = re.search(
-        rf"{column}[^,]*?CHECK \({column} IN\s*\(([^)]*)\)",
-        block_match.group(1),
-        flags=re.DOTALL,
-    )
-    assert check_match is not None, f"no CHECK list for {table}.{column}"
-    return set(re.findall(r"'([a-z_]+)'", check_match.group(1)))
+    assert definition is not None, f"no CHECK list for {table}.{column}"
+    return set(re.findall(r"'([a-z_]+)'", definition))
 
 
 @pytest.mark.parametrize(
@@ -54,7 +54,13 @@ def _check_values(table: str, column: str) -> set[str]:
         (RepairStatus, "repairs", "status"),
     ],
 )
-def test_enum_matches_sql_check(
-    enum_type: type[StrEnum], table: str, column: str
+async def test_enum_matches_sql_check(
+    selfheal_pool: asyncpg.Pool,
+    enum_type: type[StrEnum],
+    table: str,
+    column: str,
 ) -> None:
-    assert {member.value for member in enum_type} == _check_values(table, column)
+    await run_selfheal_migrations(selfheal_pool)
+    assert {member.value for member in enum_type} == await _check_values(
+        selfheal_pool, table, column
+    )
