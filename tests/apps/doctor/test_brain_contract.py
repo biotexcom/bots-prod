@@ -100,9 +100,15 @@ def test_the_self_report_line_is_taught() -> None:
     # owner 2026-07-28: the self-report belt. The brain must NAME the marker and
     # both fields — the Stop-time guard parses exactly these keys, so a rename
     # on either side silently disarms the belt.
-    text = _brain_text()
+    # The duty itself moved to `ai/common/rules/self-report.md` (owner
+    # 2026-07-28 — shared by both group surfaces, one home). The bundle keeps
+    # only its own `travels_out` cases and CITES the shared section.
+    shared = (_REPO / "ai" / "common" / "rules" / "self-report.md").read_text(
+        encoding="utf-8"
+    )
     for token in ("[[SELF:", '"rests_on"', '"travels_out"'):
-        assert token in text, f"the brain never names `{token}`"
+        assert token in shared, f"the shared rule never names `{token}`"
+    assert "«Self-report»" in _brain_text(), "the brain stopped citing the rule"
 
 
 def test_press_class_vocabulary_pinned() -> None:

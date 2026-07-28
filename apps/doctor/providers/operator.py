@@ -204,6 +204,9 @@ class DoctorOperatorProvider(Provider):
                 # one Uzbek output (plan[].text_uz) is code-guarded inside
                 # record_response instead.
                 str(settings.ai_root / "common/rules/refusal-tone.md"),
+                # owner 2026-07-28: the self-report duty is shared by every
+                # GROUP surface — one home, not a copy per bundle.
+                str(settings.ai_root / "common/rules/self-report.md"),
             ),
         )
         if Surface.DOCTOR_OPERATOR not in SURFACES:

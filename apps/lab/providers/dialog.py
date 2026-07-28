@@ -104,6 +104,9 @@ class LabDialogProvider(Provider):
                 str(settings.ai_root / "common/rules/conductor.md"),
                 str(settings.ai_root / "common/rules/dialog-output.md"),
                 str(settings.ai_root / "common/rules/uzbek-latin.md"),  # ф1 §4.23-B1
+                # owner 2026-07-28: the self-report duty is shared by every
+                # GROUP surface — one home, not a copy per bundle.
+                str(settings.ai_root / "common/rules/self-report.md"),
             ),
         )
         return LabDialogProcessManager(

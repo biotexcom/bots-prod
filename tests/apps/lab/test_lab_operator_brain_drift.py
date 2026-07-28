@@ -55,6 +55,10 @@ def test_fix6_interface_tokens_are_pinned() -> None:
 def test_the_self_report_line_is_taught() -> None:
     # owner 2026-07-28: the lab had NO seatbelt at all. Its belt reads exactly
     # these keys off the reply, so a rename on either side disarms it silently.
-    brain = Path("ai/surfaces/lab-operator/CLAUDE.md").read_text()
+    # The duty moved to the shared rule (owner 2026-07-28); the bundle keeps
+    # its own `travels_out` cases and cites the section.
+    shared = Path("ai/common/rules/self-report.md").read_text()
     for token in ("[[SELF:", '"rests_on"', '"travels_out"'):
-        assert token in brain, f"the lab brain never names `{token}`"
+        assert token in shared, f"the shared rule never names `{token}`"
+    brain = Path("ai/surfaces/lab-operator/CLAUDE.md").read_text()
+    assert "«Self-report»" in brain, "the lab brain stopped citing the rule"
