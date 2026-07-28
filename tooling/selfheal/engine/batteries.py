@@ -17,15 +17,19 @@ witness:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import subprocess
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Protocol
 
 import structlog
+
+from tooling.selfheal.model import FoundBy, RepairStatus
+from tooling.selfheal.store import RepairSeed
 
 logger = structlog.get_logger(__name__)
 
@@ -38,6 +42,12 @@ BATTERY_TIMEOUT_S = 600
 _OUTPUT_TAIL_CHARS = 4000
 
 BatteryStatus = Literal["green", "red", "error"]
+
+
+class SweepStore(Protocol):
+    """The one write the sweep needs — narrow, so a test needs no DB."""
+
+    async def insert_repair_seed(self, seed: RepairSeed) -> int | None: ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -211,3 +221,82 @@ def _run_with_retry(
     if result.status != "error":
         return result
     return run_battery(repo_root=repo_root, entry=entry, hooks_dir=hooks_dir)
+
+
+async def sweep_all_batteries(
+    store: SweepStore, *, repo_root: Path, run_id: int
+) -> tuple[int, int]:
+    """Run EVERY distinct battery against the installed hooks; queue each red.
+
+    Deterministic and tokenless. Hooks corrupt SILENTLY — `install.sh` once
+    double-applied its diffs and a guard simply stopped guarding, unnoticed
+    until an audit (design E11 / repair 119). A red on an untouched hook is
+    exactly that, so it becomes an `open` row with a prefilled action and a
+    `cmd:` probe that reruns the battery.
+
+    Deduplicated by battery FILE: battery-c alone covers seven hooks, and
+    running it seven times would prove nothing extra.
+
+    Returns (batteries run, findings opened).
+    """
+    try:
+        manifest = load_manifest(repo_root)
+    except (OSError, json.JSONDecodeError, KeyError) as exc:
+        # DEGRADE, never kill: the sweep is an additive weekly check, and
+        # taking the run down would also cost the repairs, the decoy
+        # evaluation and the honest remainder. Hook repairs stay safe
+        # independently — `battery_admits` refuses any hook with no manifest
+        # entry, so a missing manifest shuts those doors rather than opening
+        # them.
+        logger.warning(
+            "battery_sweep_no_manifest", repo_root=str(repo_root), error=str(exc)
+        )
+        return 0, 0
+    by_file: dict[str, BatteryEntry] = {}
+    for entry in manifest.values():
+        by_file.setdefault(entry.battery, entry)
+
+    logger.info("battery_sweep_started", run_id=run_id, batteries=len(by_file))
+    opened = 0
+    for battery, entry in sorted(by_file.items()):
+        result = await asyncio.to_thread(
+            run_battery,
+            repo_root=repo_root,
+            entry=entry,
+            hooks_dir=repo_root / ".claude/hooks",
+        )
+        if result.status == "green":
+            continue
+        covered = sorted(e.hook_path for e in manifest.values() if e.battery == battery)
+        inserted = await store.insert_repair_seed(
+            RepairSeed(
+                seed_key=f"battery-sweep-{battery}-{run_id}",
+                found_by=FoundBy.CHECKER,
+                repair_class="battery_sweep_red",
+                red_evidence=(
+                    f"The weekly sweep found {battery} {result.status.upper()} "
+                    f"against the INSTALLED hooks (exit {result.exit_code}). It "
+                    f"covers: {', '.join(covered)}. Nothing repaired these this "
+                    f"week, so a guard has stopped guarding on its own. Output "
+                    f"tail:\n{result.output[-1500:]}"
+                ),
+                status=RepairStatus.OPEN,
+                artifact_path=entry.hook_path,
+                probe=f"cmd: bash tooling/selfheal/batteries/{battery}",
+                action=(
+                    f"Run `bash tooling/selfheal/batteries/{battery}` and repair "
+                    f"whichever hook it names — or the battery itself if the "
+                    f"scenario has rotted."
+                ),
+                meta={"run_id": run_id, "battery": battery},
+            )
+        )
+        if inserted is not None:
+            opened += 1
+    logger.info(
+        "battery_sweep_completed",
+        run_id=run_id,
+        batteries=len(by_file),
+        findings=opened,
+    )
+    return len(by_file), opened

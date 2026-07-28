@@ -283,3 +283,68 @@ async def run_checker(
         skipped_leased=skipped_leased,
         passport_missing=passport_missing,
     )
+
+
+#: A run whose report nobody rendered for this long re-escalates itself.
+UNREPORTED_RUN_DAYS = 7
+
+_UNREPORTED_RUNS = """\
+SELECT r.id FROM runs r
+WHERE r.finished_at IS NOT NULL
+  AND r.finished_at < $1::timestamptz - make_interval(days => $2::int)
+  AND NOT EXISTS (
+      SELECT 1 FROM metrics m
+      WHERE m.name = 'report_shown' AND m.meta ->> 'run_id' = r.id::text)
+ORDER BY r.id
+"""
+
+
+async def find_unreported_runs(
+    pool: asyncpg.Pool,
+    store: SelfhealStore,
+    *,
+    run_id: int,
+    now: datetime,
+    days: int = UNREPORTED_RUN_DAYS,
+) -> int:
+    """Queue a repair for every run whose report was never rendered.
+
+    PagerDuty's law: an ack must never permanently silence an unresolved
+    thing. The report flag can be cleared only by the store call that also
+    stamps `report_shown`, so a MISSING metric means the report genuinely
+    never happened — and a skipped report becomes a repair the machine queues
+    against itself (S4).
+    """
+    opened = 0
+    for row in await pool.fetch(_UNREPORTED_RUNS, now, days):
+        stale_run = row["id"]
+        inserted = await store.insert_repair_seed(
+            RepairSeed(
+                seed_key=f"unreported-run-{stale_run}",
+                found_by=FoundBy.CHECKER,
+                repair_class="report_missing",
+                red_evidence=(
+                    f"Run {stale_run} finished more than {days} days ago and no "
+                    f"`report_shown` metric exists for it, so its outcome never "
+                    f"reached the owner. The chat report is his only channel."
+                ),
+                status=RepairStatus.OPEN,
+                artifact_path=".claude/rules/selfheal.md",
+                probe=(
+                    f'cmd: test "$(psql -d selfheal -tAc \\"SELECT count(*) FROM '
+                    f"metrics WHERE name='report_shown' AND "
+                    f"meta->>'run_id'='{stale_run}'\\\")\" = 1"
+                ),
+                action=(
+                    f"Render the pending report for run {stale_run} per "
+                    f"selfheal.md §Report, then call mark_report_shown({stale_run})."
+                ),
+                meta={"run_id": run_id, "unreported_run": stale_run},
+            )
+        )
+        if inserted is not None:
+            opened += 1
+            logger.info(
+                "unreported_run_queued", run_id=run_id, unreported_run=stale_run
+            )
+    return opened

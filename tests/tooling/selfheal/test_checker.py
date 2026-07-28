@@ -12,6 +12,7 @@ from tooling.selfheal.checker import (
     ArtifactRow,
     RotSpeedName,
     cited_paths,
+    find_unreported_runs,
     run_checker,
     scan_artifact,
 )
@@ -351,3 +352,68 @@ def test_every_rot_finding_carries_an_action() -> None:
 
     assert findings
     assert all(f.action.strip() for f in findings)
+
+
+async def _finished_run(pool: asyncpg.Pool, *, days_ago: int) -> int:
+    run_id: int = await pool.fetchval(
+        "INSERT INTO runs (run_type, triggered_by, finished_at) "
+        "VALUES ('saturday', 'timer', now() - make_interval(days => $1)) "
+        "RETURNING id",
+        days_ago,
+    )
+    return run_id
+
+
+async def test_a_run_unreported_for_seven_days_becomes_a_finding(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    stale = await _finished_run(selfheal_pool, days_ago=9)
+    await store.upsert_artifact(
+        ArtifactSeed(path=".claude/rules/selfheal.md", world=World.DEV, kind=Kind.RULE)
+    )
+
+    opened = await find_unreported_runs(
+        selfheal_pool, store, run_id=stale, now=datetime.now(UTC)
+    )
+
+    assert opened == 1
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, action, probe FROM repairs "
+        "WHERE repair_class = 'report_missing'"
+    )
+    assert row is not None
+    assert row["status"] == "open"
+    assert str(stale) in row["action"]
+
+
+async def test_a_reported_run_produces_no_finding(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    reported = await _finished_run(selfheal_pool, days_ago=9)
+    await store.insert_metric(
+        scope="estate",
+        name="report_shown",
+        value=1.0,
+        recorded_at=datetime.now(UTC),
+        meta={"run_id": str(reported)},
+    )
+
+    opened = await find_unreported_runs(
+        selfheal_pool, store, run_id=reported, now=datetime.now(UTC)
+    )
+
+    assert opened == 0
+
+
+async def test_a_fresh_unreported_run_is_left_alone(
+    store: SelfhealStore, selfheal_pool: asyncpg.Pool
+) -> None:
+    """Inside the window the owner simply has not opened a session yet."""
+    fresh = await _finished_run(selfheal_pool, days_ago=2)
+
+    assert (
+        await find_unreported_runs(
+            selfheal_pool, store, run_id=fresh, now=datetime.now(UTC)
+        )
+        == 0
+    )

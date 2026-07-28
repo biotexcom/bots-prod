@@ -830,9 +830,7 @@ async def _seed_hook_repair(pool: asyncpg.Pool, sandbox: Path, battery: str) -> 
     store = SelfhealStore(pool)
     hook_path = ".claude/hooks/x.sh"
     await store.upsert_artifact(
-        ArtifactSeed(
-            path=hook_path, world=World.DEV, kind=Kind.HOOK, has_battery=True
-        )
+        ArtifactSeed(path=hook_path, world=World.DEV, kind=Kind.HOOK, has_battery=True)
     )
     manifest = sandbox / "tooling/selfheal/batteries/manifest.json"
     manifest.parent.mkdir(parents=True, exist_ok=True)
@@ -926,9 +924,7 @@ def _sandbox_config_files(sandbox: Path) -> None:
     (hooks / "lib-config-sha.sh").write_text(
         real_lib.read_text(encoding="utf-8"), encoding="utf-8"
     )
-    (sandbox / ".claude/approved-config.sha256").write_text(
-        "stale\n", encoding="utf-8"
-    )
+    (sandbox / ".claude/approved-config.sha256").write_text("stale\n", encoding="utf-8")
     _git(sandbox, "add", "-A")
     _git(sandbox, "commit", "-qm", "config")
 
@@ -942,15 +938,12 @@ async def test_a_post_merge_red_battery_reverts_and_records_why(
 ) -> None:
     """Green before the merge, red after it => the landed commit is undone."""
     repair_id = await _seed_hook_repair(selfheal_pool, sandbox, "flip.sh")
-    # green on the first three invocations (pre-merge judge), red afterwards
-    # (the post-merge run against the installed set).
-    counter = tmp_path / "flip-count"
-    counter.write_text("0", encoding="utf-8")
+    # Red exactly when the fix is PRESENT in the checkout the battery runs in.
+    # run_battery uses cwd=repo_root (master), so it is green before the merge
+    # and red after — deterministic however many times it is invoked, which
+    # matters because the weekly sweep runs it too.
     (sandbox / "tooling/selfheal/batteries/flip.sh").write_text(
-        "#!/usr/bin/env bash\n"
-        f'N=$(cat "{counter}")\n'
-        f'echo $((N + 1)) > "{counter}"\n'
-        '[ "$N" -ge 1 ] && exit 1\nexit 0\n',
+        "#!/usr/bin/env bash\n[ -f tests/marker-added-by-shim ] && exit 1\nexit 0\n",
         encoding="utf-8",
     )
     await _open_doors(selfheal_pool)
@@ -971,9 +964,8 @@ async def test_a_post_merge_red_battery_reverts_and_records_why(
     assert row["meta"]["revert_reason"] == "battery_red"
     # a revert is a NEW commit, so HEAD moved on — but the TREE is back
     assert _git(sandbox, "rev-parse", "HEAD") != master_before
-    assert (
-        _git(sandbox, "rev-parse", "HEAD^{tree}")
-        == _git(sandbox, "rev-parse", f"{master_before}^{{tree}}")
+    assert _git(sandbox, "rev-parse", "HEAD^{tree}") == _git(
+        sandbox, "rev-parse", f"{master_before}^{{tree}}"
     )
 
 
@@ -999,9 +991,9 @@ async def test_a_landed_hook_repair_restamps_the_config_manifest(
     )
 
     assert summary.done == 1
-    stamped = (sandbox / ".claude/approved-config.sha256").read_text(
-        encoding="utf-8"
-    ).strip()
+    stamped = (
+        (sandbox / ".claude/approved-config.sha256").read_text(encoding="utf-8").strip()
+    )
     expected = subprocess.run(
         ["bash", ".claude/hooks/lib-config-sha.sh"],
         cwd=sandbox,
@@ -1095,3 +1087,46 @@ async def test_zero_trial_runs_left_lands_on_master(
     assert summary.done == 1
     assert _git(sandbox, "rev-parse", "HEAD") != master_before  # landed on master
     assert _git(sandbox, "branch", "--list", "selfheal/trial-*") == ""
+
+
+async def test_the_saturday_bundle_runs_the_battery_sweep(
+    selfheal_pool: asyncpg.Pool,
+    claude_shim: Path,
+    sandbox: Path,
+    tmp_path: Path,
+) -> None:
+    """The sweep is deterministic and tokenless, so it runs with doors CLOSED."""
+    await run_selfheal_migrations(selfheal_pool)
+    (sandbox / "tooling/selfheal/batteries").mkdir(parents=True, exist_ok=True)
+    (sandbox / "tooling/selfheal/batteries/manifest.json").write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "batteries": {
+                    ".claude/hooks/x.sh": {"battery": "red.sh", "scenarios": 1}
+                },
+                "uncovered": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (sandbox / "tooling/selfheal/batteries/red.sh").write_text(
+        "#!/usr/bin/env bash\necho corrupted\nexit 1\n", encoding="utf-8"
+    )
+    await SelfhealStore(selfheal_pool).upsert_artifact(
+        ArtifactSeed(path=".claude/hooks/x.sh", world=World.DEV, kind=Kind.HOOK)
+    )
+
+    summary = await run_conductor(
+        _config(sandbox, claude_shim, tmp_path, limits=_TEST_LIMITS),
+        pool=selfheal_pool,
+    )
+
+    assert summary.doors != "open" and summary.planned == 0  # loop dormant
+    row = await selfheal_pool.fetchrow(
+        "SELECT status, action, probe FROM repairs "
+        "WHERE repair_class = 'battery_sweep_red'"
+    )
+    assert row is not None, "silent hook corruption was not queued"
+    assert row["status"] == "open"
+    assert row["probe"].startswith("cmd: bash tooling/selfheal/batteries/red.sh")

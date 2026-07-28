@@ -36,9 +36,10 @@ from tooling.selfheal.archive import (
     prune_dumps,
 )
 from tooling.selfheal.backfill_metrics import default_project_dirs
-from tooling.selfheal.checker import run_checker
+from tooling.selfheal.checker import find_unreported_runs, run_checker
 from tooling.selfheal.db.migrate import run_selfheal_migrations
 from tooling.selfheal.db.pool import open_selfheal_pool
+from tooling.selfheal.engine.batteries import sweep_all_batteries
 from tooling.selfheal.engine.claude_proc import (
     ClaudeOutcome,
     run_claude,
@@ -174,6 +175,9 @@ class _Tally:
     skipped: int = 0
     demoted: int = 0
     decoys_planted: int = 0
+    #: Findings the weekly battery sweep opened — part of "the run did
+    #: something", so it feeds the report flag (T18).
+    sweep_findings: int = 0
     limit_hit: LimitHit | None = None
     breaker_tripped: bool = False
     doors: str = "closed"
@@ -434,6 +438,15 @@ async def _run_workload(
         run_id=run_id,
         today=now.date(),
     )
+    tally.sweep_findings += await find_unreported_runs(
+        pool, store, run_id=run_id, now=now
+    )
+    # Deterministic and tokenless, so it runs on EVERY Saturday regardless of
+    # the doors: silent hook corruption must surface even in a dormant week.
+    _, sweep_findings = await sweep_all_batteries(
+        store, repo_root=config.repo_root, run_id=run_id
+    )
+    tally.sweep_findings += sweep_findings
     await mine_window(
         pool,
         store,

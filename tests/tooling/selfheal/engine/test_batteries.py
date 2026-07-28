@@ -13,6 +13,7 @@ from tooling.selfheal.engine.batteries import (
     judge_hook_change,
     load_manifest,
     run_battery,
+    sweep_all_batteries,
 )
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -216,3 +217,85 @@ def test_a_transient_error_that_clears_on_retry_is_judged_normally(
     )
 
     assert verdict == "green"
+
+
+def _manifest_repo(tmp_path: Path, entries: dict[str, tuple[str, int]]) -> Path:
+    repo = tmp_path / "repo"
+    (repo / "tooling/selfheal/batteries").mkdir(parents=True, exist_ok=True)
+    (repo / "tooling/selfheal/batteries/manifest.json").write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "batteries": {
+                    hook: {"battery": b, "scenarios": n}
+                    for hook, (b, n) in entries.items()
+                },
+                "uncovered": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    return repo
+
+
+async def test_sweep_runs_each_battery_file_once(tmp_path: Path) -> None:
+    """battery-c covers seven hooks — it must not run seven times."""
+    repo = _manifest_repo(
+        tmp_path,
+        {
+            ".claude/hooks/a.sh": ("shared.sh", 1),
+            ".claude/hooks/b.sh": ("shared.sh", 1),
+            ".claude/hooks/c.sh": ("shared.sh", 1),
+        },
+    )
+    counter = tmp_path / "runs"
+    counter.write_text("0", encoding="utf-8")
+    (repo / "tooling/selfheal/batteries/shared.sh").write_text(
+        f'#!/usr/bin/env bash\nN=$(cat "{counter}")\necho $((N + 1)) > "{counter}"\n'
+        "exit 0\n",
+        encoding="utf-8",
+    )
+
+    ran, opened = await sweep_all_batteries(_NullStore(), repo_root=repo, run_id=1)
+
+    assert (ran, opened) == (1, 0)
+    assert counter.read_text(encoding="utf-8").strip() == "1"
+
+
+async def test_sweep_opens_a_finding_for_a_red_battery(tmp_path: Path) -> None:
+    """Silent hook corruption (design E11) becomes queued work within 7 days."""
+    repo = _manifest_repo(tmp_path, {".claude/hooks/x.sh": ("red.sh", 2)})
+    (repo / "tooling/selfheal/batteries/red.sh").write_text(
+        "#!/usr/bin/env bash\necho broken\nexit 1\n", encoding="utf-8"
+    )
+    store = _NullStore()
+
+    ran, opened = await sweep_all_batteries(store, repo_root=repo, run_id=7)
+
+    assert (ran, opened) == (1, 1)
+    (seed,) = store.seeds
+    assert seed.status.value == "open"
+    assert seed.artifact_path == ".claude/hooks/x.sh"
+    assert seed.action and seed.probe.startswith("cmd: ")
+
+
+async def test_sweep_is_silent_when_everything_is_green(tmp_path: Path) -> None:
+    repo = _manifest_repo(tmp_path, {".claude/hooks/x.sh": ("ok.sh", 1)})
+    (repo / "tooling/selfheal/batteries/ok.sh").write_text(
+        "#!/usr/bin/env bash\nexit 0\n", encoding="utf-8"
+    )
+    store = _NullStore()
+
+    assert await sweep_all_batteries(store, repo_root=repo, run_id=1) == (1, 0)
+    assert store.seeds == []
+
+
+class _NullStore:
+    """Captures the seeds the sweep would write, without a database."""
+
+    def __init__(self) -> None:
+        self.seeds: list[object] = []
+
+    async def insert_repair_seed(self, seed: object) -> int:
+        self.seeds.append(seed)
+        return len(self.seeds)
