@@ -232,6 +232,13 @@ def test_the_manager_brain_names_every_question_argument(arg: str) -> None:
     assert arg in _producer_rules()
 
 
+def test_the_producer_knows_the_doctors_state_line() -> None:
+    # fix-6 T5c: the names arrive as registry DATA in a `doctors:` STATE line —
+    # nothing is hardcoded in the brain (owner 2026-07-28 «правильно не надо»),
+    # so the brain must at least NAME the line it is meant to read.
+    assert "doctors:" in _producer_rules()
+
+
 def test_the_responsibility_map_ships_as_its_own_rule() -> None:
     # §4.15-8: manager-only knowledge — what the conveyor does by itself vs what
     # she does by hand vs what to ADVISE when she asks for an automatic thing.

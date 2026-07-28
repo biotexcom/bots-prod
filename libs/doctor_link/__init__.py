@@ -10,7 +10,7 @@ history through `CandidateDoctorSink` without importing `apps.potential`.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Literal, Protocol
@@ -125,6 +125,16 @@ class DoctorDispatcher(Protocol):
         """f7 §4.11 (Clarify 5): post the manager's named message into the
         girl's case topic for `duty`; returns the posted topic message id.
         Raises `DoctorCaseNotFoundError` when she has no case for that duty."""
+        ...
+
+    async def doctor_names(self) -> Mapping[str, str]:
+        """fix-6 T5c: the clinic's doctors per duty, by name, straight from the
+        registry — `{duty value: primary holder's full name}`.
+
+        The manager's producer dialog speaks of doctors BY NAME instead of
+        «doctor 1» / «doctor 2», and the names stay DATA: nothing is hardcoded
+        in a brain file. An unseeded duty is simply omitted.
+        """
         ...
 
     async def ask_question(self, ask: QuestionAsk) -> int:

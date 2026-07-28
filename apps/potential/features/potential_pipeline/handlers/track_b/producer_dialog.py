@@ -11,6 +11,7 @@ from __future__ import annotations
 import contextlib
 import json
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
@@ -54,6 +55,7 @@ from apps.potential.services.protocols import (
     CardFetcher,
 )
 from libs.core.config import Settings
+from libs.doctor_link import DoctorDispatcher
 from libs.files.capture import FileCaptureService
 from libs.flows.brain_dialog import (
     BrainDialogSG,
@@ -226,16 +228,41 @@ async def enter_producer_dialog(  # noqa: PLR0913 — f7: +the inbox reply seed
     )
 
 
-def _first_turn_prompt(*, history: str, labs_lines: str, input_text: str) -> str:
+_DOCTOR_LINE_LABELS: tuple[tuple[str, str], ...] = (
+    ("surrogate_verdict", "surrogate"),
+    ("donor_verdict", "donor"),
+)
+
+
+def _doctors_line(names: Mapping[str, str]) -> str:
+    """fix-6 T5c: the `doctors:` STATE line — the clinic's doctors per program,
+    by name, straight from the registry (owner 2026-07-28).
+
+    Empty mapping → empty string, and the caller omits the line entirely: an
+    unseeded dev stand must never ship a dangling header.
+    """
+    parts = [
+        f"{label} — {names[duty]}"
+        for duty, label in _DOCTOR_LINE_LABELS
+        if names.get(duty)
+    ]
+    return f"doctors: {' · '.join(parts)}" if parts else ""
+
+
+def _first_turn_prompt(
+    *, history: str, labs_lines: str, input_text: str, doctors_line: str = ""
+) -> str:
     """C16 labelled blocks — first turn only; later turns ride the SDK session
     memory and send INPUT: alone. `history` arrives ALREADY labelled — the
     advisor context opens with its own `HISTORY:` header (adding one here
     doubled it — live-acceptance finding, 2026-07-06)."""
+    doctors = f"{doctors_line}\n" if doctors_line else ""
     return (
         "ROLE: producer\n"
         f"{history}\n"
         "STATE:\n"
         f"LABS:\n{labs_lines}\n"
+        f"{doctors}"
         f"{calendar_strip()}\n"
         f"INPUT: {input_text}"
     )
@@ -345,8 +372,21 @@ def create_producer_dialog_router() -> Router:  # noqa: C901, PLR0915
                 )
                 or "- (no active labs)"
             )
+            # fix-6 T5c: the doctors' real names as STATE DATA, through the ONE
+            # legal potential→doctor crossing. Resolved off the APP container
+            # (no 6th FromDishka — handlers.md §2 dep cap). A registry hiccup
+            # must never kill a dialog: degrade to no line.
+            doctors_line = ""
+            try:
+                dispatcher = await dishka_container.get(DoctorDispatcher)
+                doctors_line = _doctors_line(await dispatcher.doctor_names())
+            except Exception:  # noqa: BLE001 — cosmetic STATE line, never fatal
+                logger.debug("producer_doctor_names_unavailable", **log_extra)
             prompt = _first_turn_prompt(
-                history=history, labs_lines=labs_lines, input_text=input_text
+                history=history,
+                labs_lines=labs_lines,
+                input_text=input_text,
+                doctors_line=doctors_line,
             )
             await state.update_data(first_turn_done=True)
         else:

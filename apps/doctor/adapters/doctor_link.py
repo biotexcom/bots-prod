@@ -103,6 +103,17 @@ class BoardDoctorDispatcher:
         self._sender = sender
         self._delivered = delivered
 
+    async def doctor_names(self) -> dict[str, str]:
+        """fix-6 T5c: `{duty value: primary holder's full name}` off the
+        registry. A duty with no seeded primary is omitted, so an unseeded dev
+        stand yields `{}` and the caller simply renders no line."""
+        out: dict[str, str] = {}
+        for duty in DoctorDutyKind:
+            holder = self._registry.primary_for(duty)
+            if holder is not None and holder.doctor_full_name:
+                out[duty.value] = holder.doctor_full_name
+        return out
+
     async def dispatch_case(
         self,
         *,

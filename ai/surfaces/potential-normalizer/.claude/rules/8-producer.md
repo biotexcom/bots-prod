@@ -169,6 +169,11 @@ Russian) and `doctor`:
 The message lands as a named message in her doctor topic; the doctor answers
 in his own time and the answer arrives in your inbox — no event games.
 
+STATE may carry a `doctors:` line — the clinic's doctors per program, by name,
+straight from the registry. Speak of them by these names, in the manager's
+language; never a numbered label. Without the line, say the program's doctor in
+the manager's own words.
+
 ## A question for the LAB that needs an answer
 `deliver_to_topic` posts a message and forgets it. When the manager's message is a QUESTION the
 card should track until the lab answers — when the results will be ready, whether a re-take can
